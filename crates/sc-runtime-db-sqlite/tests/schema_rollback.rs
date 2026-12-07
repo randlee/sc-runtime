@@ -1,4 +1,4 @@
-#![cfg(any(feature = "async", feature = "blocking"))]
+#![cfg(any(feature = "async", feature = "sync"))]
 use sc_runtime_db_sqlite::{
     SharedDb, SharedReadPoolConfig, SqliteObservability, SqliteObservabilityEvent,
 };
@@ -70,12 +70,12 @@ fn item() -> Item {
 }
 #[cfg(feature = "async")]
 async fn async_case(sql: &str, native_failure: bool) {
-    use sc_storage::Storage;
+    use sc_storage::{Reader, Writer};
     let _guard = hexide_testing::HangGuard::new();
     let (_directory, db) = recovered(sql, native_failure);
-    db.write(&item()).await.unwrap();
+    db.upsert(&item()).await.unwrap();
     assert_eq!(
-        db.read(&[StorageValue::Integer(1)]).await.unwrap(),
+        db.get(&[StorageValue::Integer(1)]).await.unwrap(),
         Some(item())
     );
 }
@@ -89,20 +89,20 @@ async fn failed_schema_rolls_back_and_async_writer_recovers() {
 async fn unclosed_schema_is_refused_and_async_writer_recovers() {
     async_case(UNCLOSED_SCHEMA, false).await;
 }
-#[cfg(feature = "blocking")]
+#[cfg(feature = "sync")]
 fn blocking_case(sql: &str, native_failure: bool) {
-    use sc_storage::blocking::BlockingStorage;
+    use sc_storage::sync::{Reader, Writer};
     let _guard = hexide_testing::HangGuard::new();
     let (_directory, db) = recovered(sql, native_failure);
-    db.write(&item()).unwrap();
-    assert_eq!(db.read(&[StorageValue::Integer(1)]).unwrap(), Some(item()));
+    db.upsert(&item()).unwrap();
+    assert_eq!(db.get(&[StorageValue::Integer(1)]).unwrap(), Some(item()));
 }
-#[cfg(feature = "blocking")]
+#[cfg(feature = "sync")]
 #[test]
 fn failed_schema_rolls_back_and_blocking_writer_recovers() {
     blocking_case(FAILED_SCHEMA, true);
 }
-#[cfg(feature = "blocking")]
+#[cfg(feature = "sync")]
 #[test]
 fn unclosed_schema_is_refused_and_blocking_writer_recovers() {
     blocking_case(UNCLOSED_SCHEMA, false);

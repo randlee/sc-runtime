@@ -1,12 +1,12 @@
 use super::{Begin, Completion, closed, serve};
-#[cfg(feature = "blocking")]
+#[cfg(feature = "sync")]
 use super::{Command, Driver};
 use crate::SharedDb;
-#[cfg(feature = "blocking")]
+#[cfg(feature = "sync")]
 use crate::reply::{ReplySlot, Sender};
 use sc_storage::{StorageError, StorageErrorKind};
 use std::sync::{Arc, OnceLock};
-#[cfg(feature = "blocking")]
+#[cfg(feature = "sync")]
 use std::{sync::mpsc as std_mpsc, time::Instant};
 use tokio::sync::mpsc;
 
@@ -57,13 +57,15 @@ impl Bridge {
                 while let Some(begin) = receiver.blocking_recv() {
                     let mut begin = Some(begin);
                     let mut completion: Option<Completion> = None;
-                    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                        database.with_transaction(|transaction| {
-                            completion = serve(transaction, begin.take().ok_or_else(closed)?);
-                            Ok(())
+                    let result = database.writer_queue.with_connection(|connection| {
+                        crate::revision3::raw_guard::scope(connection, |connection| {
+                            let mut transaction = connection
+                                .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
+                                .map_err(crate::error::writer_error)?;
+                            completion = serve(&mut transaction, begin.take().ok_or_else(closed)?);
+                            transaction.commit().map_err(crate::error::commit_error)
                         })
-                    }))
-                    .unwrap_or_else(|_| Err(closed()));
+                    });
                     let error = result.err();
                     if let Some(begin) = begin {
                         begin.ready.send(Err(error.unwrap_or_else(closed)));
@@ -113,7 +115,7 @@ impl Drop for Bridge {
     }
 }
 
-#[cfg(feature = "blocking")]
+#[cfg(feature = "sync")]
 impl Driver {
     /// Must not run on a writer/bridge thread or an async runtime worker: it waits synchronously.
     pub(crate) fn open_blocking(db: &SharedDb) -> Result<Self, StorageError> {
@@ -169,7 +171,7 @@ impl Driver {
     }
 }
 
-#[cfg(feature = "blocking")]
+#[cfg(feature = "sync")]
 fn receive<T>(receiver: std_mpsc::Receiver<T>) -> Result<T, StorageError> {
     receiver
         .recv_timeout(crate::SQLITE_WRITER_REPLY_TIMEOUT)
@@ -178,7 +180,7 @@ fn receive<T>(receiver: std_mpsc::Receiver<T>) -> Result<T, StorageError> {
             std_mpsc::RecvTimeoutError::Timeout => deadline(),
         })
 }
-#[cfg(feature = "blocking")]
+#[cfg(feature = "sync")]
 fn send<T>(sender: &tokio::sync::mpsc::Sender<T>, mut message: T) -> Result<(), StorageError> {
     let expires = Instant::now() + crate::SQLITE_WRITER_REPLY_TIMEOUT;
     loop {
@@ -195,7 +197,7 @@ fn send<T>(sender: &tokio::sync::mpsc::Sender<T>, mut message: T) -> Result<(), 
         }
     }
 }
-#[cfg(feature = "blocking")]
+#[cfg(feature = "sync")]
 fn deadline() -> StorageError {
     crate::error::failure(
         StorageErrorKind::Timeout,
@@ -204,7 +206,7 @@ fn deadline() -> StorageError {
     )
 }
 
-#[cfg(feature = "blocking")]
+#[cfg(feature = "sync")]
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -336,20 +338,10 @@ mod tests {
         let (done, finished) = std::sync::mpsc::channel();
         std::thread::spawn(move || {
             let mut next = Driver::open_blocking(&db).unwrap();
-            let op = crate::writer::ops::ReadOp::from_description(
-                sc_storage::RowDescription {
-                    table: "item",
-                    columns: &["id"],
-                    key_columns: &["id"],
-                },
-                crate::writer::ops::ReadKind::All,
-            );
+            let op = crate::writer::ops::ReadOp::raw("SELECT id FROM item".into(), vec![]);
             let rows = next
                 .call_blocking(|reply| Command::Read(op, reply))
                 .unwrap();
-            let crate::writer::ops::ReadOutput::Rows(rows) = rows else {
-                panic!("rows required")
-            };
             assert!(rows.is_empty());
             next.finish_blocking(true).unwrap();
             done.send(()).unwrap();

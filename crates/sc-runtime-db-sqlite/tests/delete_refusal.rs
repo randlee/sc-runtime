@@ -1,4 +1,4 @@
-#![cfg(any(feature = "async", feature = "blocking"))]
+#![cfg(any(feature = "async", feature = "sync"))]
 use sc_runtime_db_sqlite::{
     SharedDb, SharedReadPoolConfig, SqliteObservability, SqliteObservabilityEvent,
 };
@@ -57,29 +57,28 @@ fn assert_refusal(path: &Path, result: Result<bool, StorageError>) {
 #[cfg(feature = "async")]
 #[tokio::test]
 async fn async_refused_delete_preserves_the_row_and_rolls_back_trigger_effects() {
-    use sc_storage::{Storage, StorageQuery};
+    use sc_storage::{Reader, Writer};
     hexide_testing::await_guarded(
         async {
             let (_dir, db, path) = fixture();
             for id in [1, 2] {
-                db.write(&item(id)).await.unwrap();
+                db.upsert(&item(id)).await.unwrap();
             }
-            let result =
-                <SharedDb as StorageQuery<Item>>::delete(&db, &[StorageValue::Integer(1)]).await;
+            let result = <SharedDb as Writer<Item>>::delete(&db, &[StorageValue::Integer(1)]).await;
             assert_refusal(&path, result);
             assert_eq!(
-                <SharedDb as Storage<Item>>::read(&db, &[StorageValue::Integer(1)])
+                <SharedDb as Reader<Item>>::get(&db, &[StorageValue::Integer(1)])
                     .await
                     .unwrap(),
                 Some(item(1))
             );
             assert!(
-                <SharedDb as StorageQuery<Item>>::delete(&db, &[StorageValue::Integer(2)])
+                <SharedDb as Writer<Item>>::delete(&db, &[StorageValue::Integer(2)])
                     .await
                     .unwrap()
             );
             assert!(
-                !<SharedDb as StorageQuery<Item>>::delete(&db, &[StorageValue::Integer(2)])
+                !<SharedDb as Writer<Item>>::delete(&db, &[StorageValue::Integer(2)])
                     .await
                     .unwrap()
             );
@@ -88,28 +87,31 @@ async fn async_refused_delete_preserves_the_row_and_rolls_back_trigger_effects()
     )
     .await;
 }
-#[cfg(feature = "blocking")]
+#[cfg(feature = "sync")]
 fn blocking_case() {
-    use sc_storage::blocking::{BlockingStorage, BlockingStorageQuery};
+    use sc_storage::sync::Writer;
     let (_dir, db, path) = fixture();
     for id in [1, 2] {
-        db.write(&item(id)).unwrap();
+        db.upsert(&item(id)).unwrap();
     }
-    let result = <SharedDb as BlockingStorageQuery<Item>>::delete(&db, &[StorageValue::Integer(1)]);
+    let result =
+        <SharedDb as sc_storage::sync::Writer<Item>>::delete(&db, &[StorageValue::Integer(1)]);
     assert_refusal(&path, result);
     assert_eq!(
-        <SharedDb as BlockingStorage<Item>>::read(&db, &[StorageValue::Integer(1)]).unwrap(),
+        <SharedDb as sc_storage::sync::Reader<Item>>::get(&db, &[StorageValue::Integer(1)])
+            .unwrap(),
         Some(item(1))
     );
     assert!(
-        <SharedDb as BlockingStorageQuery<Item>>::delete(&db, &[StorageValue::Integer(2)]).unwrap()
+        <SharedDb as sc_storage::sync::Writer<Item>>::delete(&db, &[StorageValue::Integer(2)])
+            .unwrap()
     );
     assert!(
-        !<SharedDb as BlockingStorageQuery<Item>>::delete(&db, &[StorageValue::Integer(2)])
+        !<SharedDb as sc_storage::sync::Writer<Item>>::delete(&db, &[StorageValue::Integer(2)])
             .unwrap()
     );
 }
-#[cfg(feature = "blocking")]
+#[cfg(feature = "sync")]
 #[test]
 fn blocking_refused_delete_preserves_the_row_and_rolls_back_trigger_effects() {
     let (done, completion) = std::sync::mpsc::sync_channel(1);

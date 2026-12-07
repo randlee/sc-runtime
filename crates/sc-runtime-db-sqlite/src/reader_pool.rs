@@ -11,7 +11,7 @@ mod native_async_submit {
     use super::*;
     include!("copied/reader_async_submit.rs");
 }
-#[cfg(feature = "blocking")]
+#[cfg(feature = "sync")]
 mod native_blocking_submit {
     use super::*;
     include!("copied/reader_blocking_submit.rs");
@@ -221,7 +221,7 @@ struct Request {
 }
 
 impl ReaderPool {
-    #[cfg(feature = "blocking")]
+    #[cfg(feature = "sync")]
     fn submit_blocking_with_class_at<T, F>(
         &self,
         expires_at: Instant,
@@ -273,7 +273,7 @@ impl ReaderPool {
 
     /// Pushes `request` onto the worker's bounded queue, retrying until the
     /// deadline elapses or the queue accepts the request.
-    #[cfg(feature = "blocking")]
+    #[cfg(feature = "sync")]
     fn enqueue_request(
         &self,
         reservation: &WorkerReservation,
@@ -1089,7 +1089,7 @@ mod tests {
         }
     }
 
-    #[cfg(feature = "blocking")]
+    #[cfg(feature = "sync")]
     #[test]
     fn enqueue_after_join_reports_closed_owner() {
         let pool = test_pool(test_config(1, 1, Duration::ZERO, 1));

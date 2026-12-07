@@ -27,7 +27,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for crate in sc-config sc-transport sc-command sc-runtime sc-storage sc-runtime-db-sqlite sc-cron sc-cron-commands sc-invoke; do
+          for crate in sc-config sc-transport sc-command sc-runtime sc-storage sc-runtime-db-sqlite sc-runtime-db-sqlx sc-invoke; do
             cargo +nightly-2026-10-02 public-api -p "$crate" --all-features -sss --color never > "$RUNNER_TEMP/$crate.txt"
             if ! diff -u "docs/api/$crate.txt" "$RUNNER_TEMP/$crate.txt"; then
               echo "::error::ADR-RUN-0024 public API snapshot differs for $crate"

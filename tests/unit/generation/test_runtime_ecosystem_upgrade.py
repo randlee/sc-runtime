@@ -5,10 +5,8 @@ import argparse
 import importlib.util
 import io
 import json
-import os
 import re
 from pathlib import Path
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -227,8 +225,6 @@ class RuntimeIdentityTests(unittest.TestCase):
             "sc-transport",
             "sc-command",
             "sc-runtime",
-            "sc-cron",
-            "sc-cron-commands",
         ]:
             manifest = tomllib.loads(
                 (ROOT / "crates" / name / "Cargo.toml").read_text()
@@ -244,8 +240,6 @@ class RuntimeIdentityTests(unittest.TestCase):
             "sc-runtime",
             "sc-storage",
             "sc-runtime-db-sqlite",
-            "sc-cron",
-            "sc-cron-commands",
         ]:
             for template in ["Cargo.toml", "workspace.template.toml"]:
                 spec = tomllib.loads((ROOT / "template" / template).read_text())
@@ -281,12 +275,9 @@ class RuntimeIdentityTests(unittest.TestCase):
         native = tomllib.loads(
             (ROOT / "crates/sc-runtime-db-sqlite/Cargo.toml").read_text()
         )
-        cron = tomllib.loads((ROOT / "crates/sc-cron/Cargo.toml").read_text())
         self.assertTrue(
             native["dependencies"]["rusqlite"]["version"].startswith("0.43")
         )
-        self.assertNotIn("rusqlite", cron["dependencies"])
-        self.assertEqual(cron["dependencies"]["sc-storage"]["version"], "0.5.0")
 
 
 class GenericProjectionTests(unittest.TestCase):
@@ -341,52 +332,6 @@ class GenericProjectionTests(unittest.TestCase):
             verify_identities(
                 metadata(app), ["sc-runtime", "cron-projection-probe-daemon"]
             )
-            support = app / "tests/support"
-            support.mkdir(parents=True)
-            shutil.copyfile(
-                ROOT / "tests/contracts/phase-c/executor_double.rs",
-                support / "executor_double.rs",
-            )
-            target = app / "crates/cli/tests/c3_cron_projections.rs"
-            shutil.copyfile(
-                ROOT / "tests/contracts/phase-c/projection_tests.rs", target
-            )
-            result = run_cargo(
-                [
-                    "cargo",
-                    "test",
-                    "-p",
-                    "cron-projection-probe-cli",
-                    "--test",
-                    "c3_cron_projections",
-                ],
-                cwd=app,
-                timeout=OWNED.FAILURE_GUARD,
-                capture_output=True,
-                text=True,
-                stdin=subprocess.DEVNULL,
-            )
-            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            self.assertIn("test result: ok.", result.stdout)
-            timeout_test = run_cargo(
-                [
-                    "cargo",
-                    "test",
-                    "-p",
-                    cli,
-                    "--lib",
-                    "uncertain_cron_mutations_reconcile_in_human_and_json_outputs",
-                ],
-                cwd=app,
-                timeout=OWNED.FAILURE_GUARD,
-                capture_output=True,
-                text=True,
-                stdin=subprocess.DEVNULL,
-            )
-            self.assertEqual(
-                timeout_test.returncode, 0, timeout_test.stdout + timeout_test.stderr
-            )
-            self.assertIn("test result: ok.", timeout_test.stdout)
             mcp_test = run_cargo(
                 ["cargo", "test", "-p", cli, "--test", "widget_mcp"],
                 cwd=app,

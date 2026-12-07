@@ -184,17 +184,6 @@ jobs:
         if: ${{ needs.ci-scope.outputs.runtime == 'true' }}
         run: just lint
 
-      - name: Validate standard cron adapter feature matrix
-        if: ${{ needs.ci-scope.outputs.runtime == 'true' }}
-        run: |
-          set -euo pipefail
-          for features in schema scheduler schema,scheduler; do
-            cargo +1.98.1 test -p sc-cron-commands --no-default-features --features "$features"
-          done
-          cargo +1.98.1 clippy -p sc-cron-commands --all-targets --no-default-features --features schema,scheduler -- -D warnings -D clippy::await_holding_lock
-          cargo +1.98.1 test -p sc-cron-commands --no-default-features --features schema,scheduler,monty
-          cargo +1.98.1 clippy -p sc-cron-commands --all-targets --no-default-features --features schema,scheduler,monty -- -D warnings -D clippy::await_holding_lock
-
       - name: Test
         if: ${{ needs.ci-scope.outputs.runtime == 'true' }}
         run: just test
@@ -232,12 +221,8 @@ jobs:
           compose: 'false'
       - name: Verify owned process cleanup on Windows
         run: just test owned-process-windows
-      - name: Execute default shared hook environment root
-        run: just test windows-hook-default
       - name: Execute runtime fixture ownership on Windows
         run: cargo test -p sc-runtime --features test-util --lib
-      - name: Execute standard cron adapter on Windows
-        run: cargo +1.98.1 test -p sc-cron-commands --no-default-features --features schema,scheduler
       - name: Verify console notice and early-exit decisions
         run: python -m unittest tests.unit.ci.test_windows_console_driver
       - name: Execute isolated runtime Ctrl-C and Ctrl-Break lifecycle
@@ -245,9 +230,3 @@ jobs:
           SC_RUNTIME_EPHEMERAL_CI: '1'
           SC_RUNTIME_GHA_EPHEMERAL_SIGNAL_TEST: '1'
         run: python crates/sc-runtime/tests/windows_console_driver.py
-      - name: Execute Monty shared hook environment root
-        run: just test windows-hook-monty
-      - name: Execute Monty host bridge root
-        run: just test windows-host-monty
-      - name: Execute Monty cron adapter on Windows
-        run: cargo +1.98.1 test -p sc-cron-commands --no-default-features --features schema,scheduler,monty

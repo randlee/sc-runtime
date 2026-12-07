@@ -4,7 +4,7 @@ owner_crate_path = "sc_storage"
 name = "sc-storage"
 
 [public]
-facade = "StorageValue, StorageRow, validate_key, validate_row_type, StorageError, StorageErrorKind, FilterOperator, Condition, Filter, Order, Storage, StorageQuery, AtomicStorage, Transaction, TransactionDriver, TransactionFuture, TransactionMode, TransactionSpec, RowDescription, blocking, conformance"
+facade = "StorageValue, StorageRow, StorageError, StorageErrorKind, Filter, Dir, Query, Reader, Writer, Tx, Transactional, sync, conformance"
 
 [implementation]
 type = "library"
@@ -16,17 +16,15 @@ constructor = "public"
 roots = []
 
 [dependencies]
-allowed_dependents = ["sc-runtime-db-sqlite", "sc-cron"]
-allowed_dependencies = []
-allowed_dev_dependencies = ["hexide-testing"]
+allowed_dependents = ["sc-runtime-db-sqlite"]
+allowed_dependencies = ["async-trait", "futures", "sc-lint-attributes"]
+allowed_dev_dependencies = []
 forbidden_edges = [
   "sc-storage -> sc-config",
   "sc-storage -> sc-config-py",
   "sc-storage -> sc-transport",
   "sc-storage -> sc-command",
   "sc-storage -> sc-runtime",
-  "sc-storage -> sc-cron",
-  "sc-storage -> sc-cron-commands",
   "sc-storage -> sc-runtime-db-sqlite",
 ]
 
@@ -37,7 +35,6 @@ forbidden = []
 [testing]
 allowed_test_double_paths = [
   "crates/sc-storage/src/conformance.rs",
-  "crates/sc-storage/src/blocking/conformance.rs",
 ]
 forbidden_test_bypasses = []
 

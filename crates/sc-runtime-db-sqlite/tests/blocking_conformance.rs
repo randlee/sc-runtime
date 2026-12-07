@@ -10,19 +10,21 @@ impl SqliteObservability for Observer {
 #[test]
 fn blocking_suite_without_runtime() {
     let _guard = hexide_testing::HangGuard::new();
-    std::thread::spawn(|| sc_storage::blocking::conformance::run_blocking_suite(|| {
+    sc_storage::conformance::run_sync_suite(|| {
         let db = SharedDb::open_in_memory_with_observability(Arc::new(Observer)).unwrap();
-        db.apply_schema(r#"CREATE TABLE conformance_items(id INTEGER PRIMARY KEY CHECK(id>=0), label TEXT NOT NULL, score INTEGER, ratio REAL NOT NULL); CREATE TABLE conformance_pairs(tenant TEXT NOT NULL, sequence INTEGER NOT NULL, payload BLOB NOT NULL, PRIMARY KEY(tenant,sequence))"#).unwrap();
+        for sql in sc_storage::conformance::SQLITE_CREATE_STATEMENTS {
+            db.apply_schema(sql).unwrap();
+        }
         db
     })
-    .unwrap()).join().unwrap();
+    .unwrap();
 }
 
 #[test]
 fn confirmed_producer_rollback_retains_the_failure_and_the_writer() {
-    use sc_storage::blocking::{BlockingAtomicStorage, BlockingStorage};
+    use sc_storage::StorageErrorKind;
     use sc_storage::conformance::Item;
-    use sc_storage::{StorageErrorKind, TransactionMode, TransactionSpec};
+    use sc_storage::sync::{Transactional, Tx, Writer};
 
     let _guard = hexide_testing::HangGuard::new();
     let item = |id, label: &str, score| Item {
@@ -34,19 +36,16 @@ fn confirmed_producer_rollback_retains_the_failure_and_the_writer() {
     let db = SharedDb::open_in_memory_with_observability(Arc::new(Observer)).unwrap();
     db.apply_schema("CREATE TABLE conformance_items(id INTEGER PRIMARY KEY, label TEXT NOT NULL, score INTEGER, ratio REAL NOT NULL)").unwrap();
     let error = db
-        .transaction(
-            TransactionSpec::new("veto", TransactionMode::ReadWrite),
-            |tx| {
-                tx.write(&item(1, "discarded", None))?;
-                Err::<(), _>(StorageError::new(
-                    StorageErrorKind::Other,
-                    "TEST.VETO",
-                    "refused",
-                    false,
-                    "inspect",
-                ))
-            },
-        )
+        .transaction(|tx| {
+            tx.upsert(&item(1, "discarded", None))?;
+            Err::<(), _>(StorageError::new(
+                StorageErrorKind::Other,
+                "TEST.VETO",
+                "refused",
+                false,
+                "inspect",
+            ))
+        })
         .unwrap_err();
     assert_eq!(error.kind(), StorageErrorKind::RolledBack);
     let cause = std::error::Error::source(&error)
@@ -55,13 +54,20 @@ fn confirmed_producer_rollback_retains_the_failure_and_the_writer() {
         .unwrap();
     assert_eq!(cause.code(), "TEST.VETO");
     assert!(
-        <SharedDb as BlockingStorage<Item>>::read_all(&db)
-            .unwrap()
-            .is_empty()
+        <SharedDb as sc_storage::sync::Reader<Item>>::select(
+            &db,
+            &sc_storage::Query::new(sc_storage::Filter::all())
+        )
+        .unwrap()
+        .is_empty()
     );
-    db.write(&item(2, "next", None)).unwrap();
+    db.upsert(&item(2, "next", None)).unwrap();
     assert_eq!(
-        <SharedDb as BlockingStorage<Item>>::read_all(&db).unwrap(),
+        <SharedDb as sc_storage::sync::Reader<Item>>::select(
+            &db,
+            &sc_storage::Query::new(sc_storage::Filter::all())
+        )
+        .unwrap(),
         [item(2, "next", None)]
     );
 }
@@ -69,28 +75,24 @@ fn confirmed_producer_rollback_retains_the_failure_and_the_writer() {
 #[test]
 fn producer_conflict_retries_and_exhausts_the_same_five_attempt_cap() {
     let _guard = hexide_testing::HangGuard::new();
-    use sc_storage::{StorageErrorKind, TransactionMode, TransactionSpec};
+    use sc_storage::StorageErrorKind;
     for failures in [1, 5] {
         let db = SharedDb::open_in_memory_with_observability(Arc::new(Observer)).unwrap();
         let mut attempts = 0;
-        let result = sc_storage::blocking::BlockingAtomicStorage::transaction(
-            &db,
-            TransactionSpec::new("producer conflict", TransactionMode::ReadWrite),
-            |_| {
-                attempts += 1;
-                if attempts <= failures {
-                    Err(StorageError::new(
-                        StorageErrorKind::Conflict,
-                        "PRODUCER.CONFLICT",
-                        "producer refused this run",
-                        true,
-                        "Retry the producer.",
-                    ))
-                } else {
-                    Ok(attempts)
-                }
-            },
-        );
+        let result = sc_storage::sync::Transactional::transaction(&db, |_| {
+            attempts += 1;
+            if attempts <= failures {
+                Err(StorageError::new(
+                    StorageErrorKind::Conflict,
+                    "PRODUCER.CONFLICT",
+                    "producer refused this run",
+                    true,
+                    "Retry the producer.",
+                ))
+            } else {
+                Ok(attempts)
+            }
+        });
         if failures == 1 {
             assert_eq!(result.unwrap(), 2);
             assert_eq!(attempts, 2);
@@ -113,8 +115,8 @@ fn schema_with_if_not_exists_applies_twice() {
 #[test]
 fn failed_statement_is_rolled_back_alone_and_producer_commits_the_rest() {
     let _guard = hexide_testing::HangGuard::new();
-    use sc_storage::blocking::{BlockingAtomicStorage, BlockingStorage};
-    use sc_storage::{StorageErrorKind, TransactionMode, TransactionSpec, conformance::Item};
+    use sc_storage::sync::{Transactional, Tx};
+    use sc_storage::{StorageErrorKind, conformance::Item};
     let db = SharedDb::open_in_memory_with_observability(Arc::new(Observer)).unwrap();
     db.apply_schema("CREATE TABLE conformance_items(id INTEGER PRIMARY KEY CHECK(id>=0),label TEXT NOT NULL,score INTEGER,ratio REAL NOT NULL)").unwrap();
     let item = |id| Item {
@@ -123,19 +125,20 @@ fn failed_statement_is_rolled_back_alone_and_producer_commits_the_rest() {
         score: None,
         ratio: 1.5,
     };
-    db.transaction(
-        TransactionSpec::new("statement isolation", TransactionMode::ReadWrite),
-        |tx| {
-            assert_eq!(
-                tx.write(&item(-1)).unwrap_err().kind(),
-                StorageErrorKind::Constraint
-            );
-            tx.write(&item(2))
-        },
-    )
+    db.transaction(|tx| {
+        assert_eq!(
+            tx.upsert(&item(-1)).unwrap_err().kind(),
+            StorageErrorKind::Constraint
+        );
+        tx.upsert(&item(2))
+    })
     .unwrap();
     assert_eq!(
-        <SharedDb as BlockingStorage<Item>>::read_all(&db).unwrap(),
+        <SharedDb as sc_storage::sync::Reader<Item>>::select(
+            &db,
+            &sc_storage::Query::new(sc_storage::Filter::all())
+        )
+        .unwrap(),
         vec![item(2)]
     );
 }

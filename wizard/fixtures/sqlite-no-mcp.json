@@ -3,6 +3,5 @@
   "db": "sqlite",
   "mcp": false,
   "licence": "MIT",
-  "cron": false,
-  "cron_commands": false
+  "cron": false
 }

@@ -27,31 +27,20 @@ name = "line-counts"
 command = ["sc-lint", "lint", "line-counts", "--root", ".", "--config", "sc-lint.toml"]
 
 [[tool.sc-lint.lint]]
+name = "crate-budgets"
+command = ["bash", "-c", "sc-lint lint line-counts --root . --config sc-lint.toml --json | python3 scripts/check_crate_budgets.py docs/plans/phase-h/plan.toml"]
+
+[[tool.sc-lint.lint]]
 name = "fmt"
 command = ["cargo", "fmt", "--all", "--check"]
 
 [[tool.sc-lint.lint]]
 name = "clippy"
-command = ["cargo", "clippy", "--workspace", "--exclude", "sc-cron", "--all-targets", "--", "-D", "warnings", "-D", "clippy::await_holding_lock"]
+command = ["cargo", "clippy", "--workspace", "--all-targets", "--", "-D", "warnings", "-D", "clippy::await_holding_lock"]
 
 [[tool.sc-lint.lint]]
 name = "clippy-sc-config-all-features"
 command = ["cargo", "clippy", "-p", "sc-config", "--all-features", "--all-targets", "--", "-D", "warnings", "-D", "clippy::await_holding_lock"]
-
-# `monty` 1.6 requires rustc 1.98, the single toolchain for the workspace.
-[[tool.sc-lint.lint]]
-name = "clippy-sc-cron"
-command = ["bash", "-lc", "rustup run 1.98.1 cargo clippy -p sc-cron --all-targets --features monty -- -D warnings -D clippy::await_holding_lock"]
-
-# Check consumers without dev-target feature unification (the dev-self edge
-# enables blocking for tests and can hide unused blocking-only imports).
-[[tool.sc-lint.lint]]
-name = "clippy-sc-cron-default-lib"
-command = ["cargo", "clippy", "-p", "sc-cron", "--lib", "--", "-D", "warnings", "-D", "clippy::await_holding_lock"]
-
-[[tool.sc-lint.lint]]
-name = "clippy-sc-cron-async-lib"
-command = ["cargo", "clippy", "-p", "sc-cron", "--lib", "--no-default-features", "--features", "async", "--", "-D", "warnings", "-D", "clippy::await_holding_lock"]
 
 [[tool.sc-lint.lint]]
 name = "sc-portability"
@@ -78,29 +67,24 @@ command = ["sc-lint", "compatibility", "check", "--config", "sc-lint.toml"]
 name = "adr-run-0011"
 command = ["just", "adr-run-0011"]
 
-# Keep the existing workspace-root exclusions. --all-targets still follows
-# sc-cron-commands' SQLite-backed dev dependency, so cross builds need LLVM's
-# llvm-lib on PATH. CI installs it explicitly before running the full profile.
+# Keep the existing workspace-root exclusion. CI installs LLVM's llvm-lib on
+# PATH for the cross builds before running the full profile.
 [[tool.sc-lint.lint]]
 name = "xwin-check"
-command = ["cargo", "xwin", "check", "--workspace", "--exclude", "sc-runtime-db-sqlite", "--exclude", "sc-cron", "--target", "x86_64-pc-windows-msvc"]
+command = ["cargo", "xwin", "check", "--workspace", "--exclude", "sc-runtime-db-sqlite", "--target", "x86_64-pc-windows-msvc"]
 
 [[tool.sc-lint.lint]]
 name = "xwin-clippy"
-command = ["cargo", "xwin", "clippy", "--workspace", "--exclude", "sc-runtime-db-sqlite", "--exclude", "sc-cron", "--all-targets", "--target", "x86_64-pc-windows-msvc", "--", "-D", "warnings", "-D", "clippy::await_holding_lock"]
+command = ["cargo", "xwin", "clippy", "--workspace", "--exclude", "sc-runtime-db-sqlite", "--all-targets", "--target", "x86_64-pc-windows-msvc", "--", "-D", "warnings", "-D", "clippy::await_holding_lock"]
 
 [tool.sc-lint.lint_profiles]
 # Fast boundary-only pass while leaf crates land (a-2..a-4).
-gates = ["boundary", "production-tool-boundary", "observability-boundary", "line-counts"]
+gates = ["boundary", "production-tool-boundary", "observability-boundary", "line-counts", "crate-budgets"]
 # Full maintainer gate once the workspace exists (a-5+).
-full = ["boundary", "production-tool-boundary", "observability-boundary", "line-counts", "fmt", "clippy", "clippy-sc-config-all-features", "clippy-sc-cron", "clippy-sc-cron-default-lib", "clippy-sc-cron-async-lib", "sc-portability", "sc-runtime", "function-length", "identity-literals", "compatibility", "adr-run-0011", "xwin-check", "xwin-clippy"]
+full = ["boundary", "production-tool-boundary", "observability-boundary", "line-counts", "crate-budgets", "fmt", "clippy", "clippy-sc-config-all-features", "sc-portability", "sc-runtime", "function-length", "identity-literals", "compatibility", "adr-run-0011", "xwin-check", "xwin-clippy"]
 
-# Cargo removes the versionless checkout-only cron dev-self edge at packaging.
-# sc-lint 0.8.6 requires a version on that edge. The mandatory observability
-# guard checks every other cron path version and the exact self-test exception.
 [tool.sc-lint.analyzers.boundary.exclude_paths_by_rule]
 "SCB-MANIFEST-002" = [
-    "crates/sc-cron/Cargo.toml",
     # X3: hexide-testing is publish=false and only a dev-dependency; Cargo
     # removes these local-only test edges when packaging publishable crates.
     # scripts/check_observability_dependencies.py checks the exact helper dev
@@ -110,7 +94,6 @@ full = ["boundary", "production-tool-boundary", "observability-boundary", "line-
     "crates/sc-config/Cargo.toml",
     "crates/sc-runtime/Cargo.toml",
     "crates/sc-runtime-db-sqlite/Cargo.toml",
-    "crates/sc-storage/Cargo.toml",
     "crates/sc-transport/Cargo.toml",
 ]
 
@@ -133,8 +116,6 @@ paths = ["crates/*/src/**/*.rs", "template/**/*.rs"]
 [line_counts.exclusions]
 "crates/sc-command/src/constants.rs" = "data-only constants (Rand 2026-12-02)"
 "crates/sc-config/src/constants.rs" = "data-only constants (Rand 2026-12-02)"
-"crates/sc-cron/src/constants.rs" = "data-only constants (Rand 2026-12-02)"
-"crates/sc-cron-commands/src/constants.rs" = "data-only constants (Rand 2026-12-02)"
 "crates/sc-runtime/src/constants.rs" = "data-only constants (Rand 2026-12-02)"
 "crates/sc-runtime-db-sqlite/src/constants.rs" = "data-only constants (Rand 2026-12-02)"
 "crates/sc-runtime-db-sqlite/src/test_util.rs" = "test-only: compiled only through dev-dependency feature test-util"
@@ -156,11 +137,7 @@ command = ["python3", "-m", "unittest", "discover", "-s", "tests/unit/boundaries
 
 [[tool.sc-lint.test]]
 name = "workspace"
-command = ["cargo", "test", "--workspace", "--exclude", "sc-cron"]
-
-[[tool.sc-lint.test]]
-name = "sc-cron-default"
-command = ["cargo", "test", "-p", "sc-cron"]
+command = ["cargo", "test", "--workspace", ]
 
 [[tool.sc-lint.test]]
 name = "sc-config"
@@ -207,41 +184,29 @@ name = "generation"
 command = ["python3", "scripts/run_generation_tests.py"]
 
 [[tool.sc-lint.test]]
-name = "sc-cron-monty"
-command = ["bash", "-lc", "rustup run 1.98.1 cargo test -p sc-cron --features monty"]
-
-[[tool.sc-lint.test]]
-name = "sc-cron-tree-default"
-command = ["bash", "-lc", "tree=$(cargo tree -p sc-cron -e normal --prefix none); echo \"$tree\" | grep -Eq '^monty' && exit 1; echo \"$tree\" | grep -Eq '^sqlx' && exit 1; echo \"$tree\" | grep -Eq '^(sc-runtime-db-sqlite|sc-config|sc-transport|sc-runtime) ' && exit 1; true"]
-
-[[tool.sc-lint.test]]
-name = "sc-cron-tree-monty"
-command = ["bash", "-lc", "tree=$(rustup run 1.98.1 cargo tree -p sc-cron --features monty -e normal --prefix none); echo \"$tree\" | grep -Eq '^monty ' || exit 1; echo \"$tree\" | grep -Eq '^monty-types ' || exit 1; echo \"$tree\" | grep -Eq 'monty-pool|monty-fs|monty-runtime' && exit 1; echo \"$tree\" | grep -Eq '^(sc-runtime-db-sqlite|sc-config|sc-transport|sc-runtime) ' && exit 1; true"]
-
-[[tool.sc-lint.test]]
 name = "sc-runtime-db-sqlite-tree"
-command = ["bash", "-lc", "tree=$(cargo tree -p sc-runtime-db-sqlite -e normal --prefix none); echo \"$tree\" | grep -Eq '^sqlx' && exit 1; echo \"$tree\" | grep -Eq '^sc-observability' && exit 1; echo \"$tree\" | grep -Eq '^(sc-config|sc-transport|sc-command|sc-runtime|sc-cron) ' && exit 1; true"]
+command = ["bash", "-lc", "tree=$(cargo tree -p sc-runtime-db-sqlite -e normal --prefix none); echo \"$tree\" | grep -Eq '^sqlx' && exit 1; echo \"$tree\" | grep -Eq '^sc-observability' && exit 1; echo \"$tree\" | grep -Eq '^(sc-config|sc-transport|sc-command|sc-runtime) ' && exit 1; true"]
 
 [[tool.sc-lint.test]]
-name = "sc-storage-blocking"
-command = ["cargo", "test", "-p", "sc-storage", "--no-default-features", "--features", "blocking"]
+name = "sc-storage-sync"
+command = ["cargo", "test", "-p", "sc-storage", "--no-default-features", "--features", "sync"]
 
 [[tool.sc-lint.test]]
-name = "sc-storage-both"
-command = ["cargo", "test", "-p", "sc-storage", "--features", "async,blocking"]
+name = "sc-storage-async-sync"
+command = ["cargo", "test", "-p", "sc-storage", "--features", "async,sync"]
 
 [[tool.sc-lint.test]]
 name = "sc-storage-conformance-async"
 command = ["cargo", "test", "-p", "sc-storage", "--features", "conformance"]
 
 [[tool.sc-lint.test]]
-name = "sc-storage-conformance-blocking"
-command = ["cargo", "test", "-p", "sc-storage", "--no-default-features", "--features", "blocking,conformance"]
+name = "sc-storage-conformance-sync"
+command = ["cargo", "test", "-p", "sc-storage", "--no-default-features", "--features", "sync,conformance"]
 
 [[tool.sc-lint.test]]
-name = "sc-runtime-db-sqlite-blocking"
-command = ["cargo", "test", "-p", "sc-runtime-db-sqlite", "--no-default-features", "--features", "blocking"]
+name = "sc-runtime-db-sqlite-sync"
+command = ["cargo", "test", "-p", "sc-runtime-db-sqlite", "--no-default-features", "--features", "sync"]
 
 [[tool.sc-lint.test]]
-name = "sc-runtime-db-sqlite-both"
-command = ["cargo", "test", "-p", "sc-runtime-db-sqlite", "--features", "async,blocking"]
+name = "sc-runtime-db-sqlite-async-sync"
+command = ["cargo", "test", "-p", "sc-runtime-db-sqlite", "--features", "async,sync"]

@@ -343,14 +343,14 @@ mod tests {
                 "INSERT INTO \"scalar\"\" rows\" VALUES(1, CAST(x'80' AS TEXT), 1.25, x'00')",
             )
             .unwrap();
-        let operation = crate::writer::ops::ReadOp::new::<crate::test_rows::Scalar>(
-            crate::writer::ops::ReadKind::All,
+        let (sql, values) = crate::revision3::select_sql::<crate::test_rows::Scalar>(
+            &sc_storage::Query::new(sc_storage::Filter::all()),
         )
         .unwrap();
+        let operation = crate::writer::ops::ReadOp::raw(sql, values);
         let error = operation
             .execute(&connection)
-            .err()
-            .expect("invalid UTF-8 is refused");
+            .expect_err("invalid UTF-8 is refused");
         assert_eq!(error.kind(), K::SchemaMismatch);
         assert_eq!(error.code(), CODE_SQLITE);
         assert!(!error.retryable());

@@ -9,9 +9,9 @@ pub struct AppConfig {
     /// Endpoint fields passed through to the daemon builder.
     #[serde(flatten)]
     pub daemon: DaemonConfig,
-    /// Schedule row ceiling from sc-config. See [`cron::CronConfig`].
+    /// Reserved cron configuration for the scheduler integration.
     #[serde(default)]
-    pub cron: cron::CronConfig,
+    pub cron: serde_json::Value,
 }
 
 impl std::fmt::Debug for AppConfig {
@@ -77,7 +77,7 @@ pub async fn open_stores(
 #[cfg(test)]
 mod credential_debug_tests {
     use super::{AppConfig, StoreTargets, database_url};
-    use crate::{cron::CronConfig, observability::LoggingConfig};
+    use crate::observability::LoggingConfig;
     use sc_runtime::DaemonConfig;
 
     #[test]
@@ -88,7 +88,7 @@ mod credential_debug_tests {
             database: url.clone(),
             logging: LoggingConfig::default(),
             daemon: DaemonConfig::default(),
-            cron: CronConfig::default(),
+            cron: serde_json::Value::Null,
         };
         let targets = StoreTargets { url };
         for debug in [format!("{config:?}"), format!("{targets:?}")] {

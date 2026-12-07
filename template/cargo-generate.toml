@@ -36,11 +36,6 @@ type = "bool"
 prompt = "Include cron scheduler support?"
 default = false
 
-[placeholders.cron_commands]
-type = "bool"
-prompt = "Include standard cron commands (requires cron)?"
-default = false
-
 [placeholders.licence]
 type = "string"
 prompt = "Licence?"
@@ -54,6 +49,7 @@ ignore = [
 
 [conditional.'db == "none"']
 ignore = [
+    "crates/daemon/tests/cron_storage.rs",
     "crates/service/src/layouts/sqlite",
     "crates/service/src/layouts/remote",
     "crates/service/src/layouts/sqlite-remote",
@@ -98,6 +94,7 @@ ignore = [
 
 [conditional.'db == "postgres"']
 ignore = [
+    "crates/daemon/tests/cron_storage.rs",
     "crates/service/src/layouts/none",
     "crates/service/src/layouts/sqlite",
     "crates/service/src/layouts/sqlite-remote",
@@ -121,6 +118,7 @@ ignore = [
 
 [conditional.'db == "mysql"']
 ignore = [
+    "crates/daemon/tests/cron_storage.rs",
     "crates/service/src/layouts/none",
     "crates/service/src/layouts/sqlite",
     "crates/service/src/layouts/sqlite-remote",

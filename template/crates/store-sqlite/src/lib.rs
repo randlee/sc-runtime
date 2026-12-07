@@ -1,11 +1,11 @@
 //! SQLite widget store backed by the application's shared database.
 
-use std::{num::NonZeroU32, sync::Arc};
+use std::sync::Arc;
 #[cfg(test)]
 use std::path::PathBuf;
 use schema::{EngineStore, RowRecord, StoreTarget, TableName, check_read_limit, check_write_limit};
 use sc_runtime_db_sqlite::{SharedDb, SharedReadPoolConfig, SqliteObservability, SqliteObservabilityEvent};
-use sc_storage::{AtomicStorage, Filter, Order, Storage, StorageError, StorageErrorKind, StorageQuery, StorageRow, StorageValue, TransactionMode, TransactionSpec};
+use sc_storage::{Dir, Filter, Query, Reader, StorageError, StorageErrorKind, StorageRow, StorageValue, Transactional, Tx, Writer};
 
 #[doc(inline)]
 pub use schema::{OpenConfig, StoreCode, StoreError, WidgetId, WidgetRow};
@@ -80,23 +80,22 @@ pub async fn open(config: &OpenConfig) -> Result<Store, StoreError> { Store::con
 /// Inserts a widget with a new identifier.
 pub async fn insert_widget(store: &Store, name: &str) -> Result<WidgetRow, StoreError> {
     let row = WidgetData { id: uuid::Uuid::new_v4().simple().to_string(), name: name.to_owned() };
-    let spec = TransactionSpec::new("insert-widget", TransactionMode::ReadWrite);
-    store.db.transaction(&spec, |tx| { let row = row.clone(); Box::pin(async move { tx.insert(&row).await }) }).await.map_err(|e| map_error(StoreCode::Query, e))?;
+    <SharedDb as Writer<WidgetData>>::insert(&store.db, &row).await.map_err(|e| map_error(StoreCode::Query, e))?;
     Ok(WidgetRow { id: WidgetId::from_column(row.id), name: row.name })
 }
 /// Reads a widget by identifier.
 pub async fn get_widget(store: &Store, id: impl AsRef<str>) -> Result<Option<WidgetRow>, StoreError> {
-    let row = <SharedDb as Storage<WidgetData>>::read(&store.db, &[StorageValue::Text(id.as_ref().to_owned())]).await.map_err(|e| map_error(StoreCode::Query, e))?;
+    let row = <SharedDb as Reader<WidgetData>>::get(&store.db, &[StorageValue::Text(id.as_ref().to_owned())]).await.map_err(|e| map_error(StoreCode::Query, e))?;
     Ok(row.map(|row| WidgetRow { id: WidgetId::from_column(row.id), name: row.name }))
 }
 /// Deletes a widget by identifier.
 pub async fn delete_widget(store: &Store, id: &str) -> Result<bool, StoreError> {
-    <SharedDb as StorageQuery<WidgetData>>::delete(&store.db, &[StorageValue::Text(id.to_owned())]).await.map_err(|e| map_error(StoreCode::Query, e))
+    <SharedDb as Writer<WidgetData>>::delete(&store.db, &[StorageValue::Text(id.to_owned())]).await.map_err(|e| map_error(StoreCode::Query, e))
 }
 /// Checks that the widget table can be queried.
 pub async fn probe(store: &Store) -> Result<(), StoreError> {
-    let filter = Filter::new(Vec::new()).map_err(|e| map_error(StoreCode::Query, e))?;
-    <SharedDb as StorageQuery<WidgetData>>::count(&store.db, &filter).await.map(|_| ()).map_err(|e| map_error(StoreCode::Query, e))
+    let filter = Filter::all();
+    <SharedDb as Reader<WidgetData>>::count(&store.db, &filter).await.map(|_| ()).map_err(|e| map_error(StoreCode::Query, e))
 }
 
 impl Store {
@@ -116,15 +115,9 @@ impl Store {
         Ok(Self { db, #[cfg(test)] path: path.clone() })
     }
     async fn read_widget_rows(&self) -> Result<Vec<RowRecord>, StoreError> {
-        let rows = StorageQuery::<WidgetData>::read_where(
-            &self.db,
-            &Filter::new(Vec::new()).map_err(|e| map_error(StoreCode::Query, e))?,
-            &Order::new::<WidgetData>("id", false).map_err(|e| map_error(StoreCode::Query, e))?,
-            NonZeroU32::new(schema::MAX_PAIRING_ROWS as u32 + 1)
-                .ok_or_else(|| StoreError::new(StoreCode::Query, "pairing read limit must be nonzero"))?,
-        )
-        .await
-        .map_err(|e| map_error(StoreCode::Query, e))?;
+        let query = Query::new(Filter::all()).order("id", Dir::Asc).limit(schema::MAX_PAIRING_ROWS as u64 + 1);
+        let rows = <SharedDb as Reader<WidgetData>>::select(&self.db, &query)
+            .await.map_err(|e| map_error(StoreCode::Query, e))?;
         check_read_limit(&TableName::widgets(), rows.len())?;
         rows.into_iter().map(|row| schema::widget_record_from_columns(row.id, row.name)).collect()
     }
@@ -134,13 +127,12 @@ impl Store {
             let value = schema::widget_from_payload(&row.payload)?;
             Ok(WidgetData { id: value.id.as_str().to_owned(), name: value.name })
         }).collect::<Result<Vec<_>, StoreError>>()?;
-        let spec = TransactionSpec::new("write-widget-rows", TransactionMode::ReadWrite);
-        self.db.transaction(&spec, |tx| { let values = values.clone(); Box::pin(async move { for row in &values { tx.write(row).await?; } Ok(()) }) }).await.map_err(|e| map_error(StoreCode::Query, e))
+        self.db.transaction(|tx| { let values = values.clone(); Box::pin(async move { for row in &values { tx.upsert(row).await?; } Ok(()) }) }).await.map_err(|e| map_error(StoreCode::Query, e))
     }
     #[cfg(test)]
     async fn count_widgets(&self) -> Result<i64, StoreError> {
-        let filter = sc_storage::Filter::new(Vec::new()).map_err(|e| map_error(StoreCode::Query, e))?;
-        <SharedDb as StorageQuery<WidgetData>>::count(&self.db, &filter).await.map(|n| n as i64).map_err(|e| map_error(StoreCode::Query, e))
+        let filter = sc_storage::Filter::all();
+        <SharedDb as Reader<WidgetData>>::count(&self.db, &filter).await.map(|n| n as i64).map_err(|e| map_error(StoreCode::Query, e))
     }
     #[cfg(test)]
     async fn journal_mode(&self) -> Result<String, StoreError> {

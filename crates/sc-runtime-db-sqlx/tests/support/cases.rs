@@ -1,0 +1,111 @@
+#[tokio::test]
+async fn shared_storage_conformance_on_live_database() {
+    let Some(first) = live_database().await else {
+        return;
+    };
+    let mut databases = vec![first];
+    for _ in 1..4 {
+        databases.push(Ephemeral::create().await.expect("live database"));
+    }
+    let mut stores = std::collections::VecDeque::new();
+    for db in &databases {
+        let pool = EnginePoolOptions::new()
+            .connect(&db.url())
+            .await
+            .expect("connect conformance database");
+        for statement in CREATE_STATEMENTS {
+            sqlx::query(sqlx::AssertSqlSafe(*statement))
+                .execute(&pool)
+                .await
+                .expect("create conformance table");
+        }
+        stores.push_back(EngineStore::new(pool));
+    }
+    let stores = std::sync::Mutex::new(stores);
+    let result = sc_storage::conformance::run_async_suite(|| {
+        stores.lock().unwrap().pop_front().expect("fresh store")
+    })
+    .await;
+    drop(stores);
+    for db in databases {
+        db.close().await;
+    }
+    result.expect("shared storage conformance");
+}
+
+#[tokio::test]
+async fn narrow_numeric_columns_and_generated_keys_round_trip() {
+    use sc_storage::{Reader, StorageError, StorageRow, StorageValue as V, Writer};
+    #[derive(Debug, PartialEq)]
+    struct Narrow {
+        id: i64,
+        small: i64,
+        ratio: f64,
+    }
+    impl StorageRow for Narrow {
+        const TABLE: &'static str = "narrow_numbers";
+        const COLUMNS: &'static [&'static str] = &["id", "small", "ratio"];
+        const KEY_COLUMNS: &'static [&'static str] = &["id"];
+        const GENERATED_KEY: bool = true;
+        fn encode(&self) -> Result<Vec<V>, StorageError> {
+            Ok(vec![
+                V::Integer(self.id),
+                V::Integer(self.small),
+                V::Real(self.ratio),
+            ])
+        }
+        fn decode(values: Vec<V>) -> Result<Self, StorageError> {
+            match values.as_slice() {
+                [V::Integer(id), V::Integer(small), V::Real(ratio)] => Ok(Self {
+                    id: *id,
+                    small: *small,
+                    ratio: *ratio,
+                }),
+                _ => Err(StorageError::new(
+                    sc_storage::StorageErrorKind::Other,
+                    "TEST.ROW",
+                    "bad narrow row",
+                    false,
+                    "check values",
+                )),
+            }
+        }
+    }
+    let Some(db) = live_database().await else {
+        return;
+    };
+    let pool = EnginePoolOptions::new()
+        .connect(&db.url())
+        .await
+        .expect("connect");
+    sqlx::query(NARROW_SQL).execute(&pool).await.unwrap();
+    let store = EngineStore::new(pool);
+    let key = Writer::<Narrow>::insert(
+        &store,
+        &Narrow {
+            id: 0,
+            small: 7,
+            ratio: 1.5,
+        },
+    )
+    .await
+    .expect("insert");
+    assert!(matches!(key.as_slice(), [V::Integer(_)]));
+    let row = Reader::<Narrow>::get(&store, &key).await.unwrap().unwrap();
+    assert_eq!(row.small, 7);
+    assert_eq!(row.ratio, 1.5);
+    let explicit = Narrow {
+        id: 321,
+        small: 11,
+        ratio: 2.5,
+    };
+    Writer::<Narrow>::upsert(&store, &explicit).await.unwrap();
+    assert_eq!(
+        Reader::<Narrow>::get(&store, &[V::Integer(321)])
+            .await
+            .unwrap(),
+        Some(explicit)
+    );
+    drop(store);
+    db.close().await;
+}

@@ -1,11 +1,8 @@
 """Generated Monty feature and checkout/release inventory contracts."""
 
 import ast
-import hashlib
 import importlib.util
-import os
 import re
-import sys
 from pathlib import Path
 import shutil
 import tempfile
@@ -19,9 +16,8 @@ INTERNAL = {
     "sc-transport",
     "sc-command",
     "sc-runtime",
-    "sc-cron",
-    "sc-cron-commands",
     "sc-runtime-db-sqlite",
+    "sc-runtime-db-sqlx",
     "sc-storage",
 }
 
@@ -75,21 +71,9 @@ class MontyExampleTests(unittest.TestCase):
                 app = base / db
                 cargo_generate(ROOT, app, "default-off-probe", values)
                 manifest = tomllib.loads((app / "crates/daemon/Cargo.toml").read_text())
-                self.assertEqual(
-                    set(manifest["features"]["cron"]),
-                    {"dep:sc-cron", "dep:async-trait"},
-                )
-                self.assertEqual(
-                    set(manifest["features"]["monty"]),
-                    {"cron", "sc-cron/monty", "sc-cron-commands?/monty"},
-                )
-                self.assertNotIn("cron", manifest["features"]["default"])
-                self.assertNotIn("monty", manifest["features"]["default"])
-                self.assertNotIn("cron-commands", manifest["features"]["default"])
-                self.assertEqual(
-                    manifest["dependencies"]["sc-cron"],
-                    {"workspace": True, "optional": True},
-                )
+                self.assertNotIn("cron", manifest["features"])
+                self.assertNotIn("monty", manifest["features"])
+                self.assertNotIn("sc-cron", manifest["dependencies"])
         for path in (ROOT / "template/crates").glob("*/Cargo.toml"):
             if path.parent.name != "daemon":
                 sections = re.findall(
@@ -149,12 +133,6 @@ class MontyExampleTests(unittest.TestCase):
             "deadline",
         ):
             self.assertIn(token, doc)
-        bench = (ROOT / "crates/sc-cron/tests/sc_compose_bench.rs").read_text()
-        production = bench.split("fn production_bridge_once()", 1)[1].split(
-            "async fn production_bridge_run", 1
-        )[0]
-        self.assertIn('sc_compose_run("render",', production)
-        self.assertNotIn("render_template(", production)
 
     def test_fresh_temp_render_and_checkout_release_patch_contract(self):
         if shutil.which("cargo") is None:
@@ -198,10 +176,6 @@ class MontyExampleTests(unittest.TestCase):
             generation.apply_checkout_patch(output, ROOT)
             checkout = tomllib.loads((output / "Cargo.toml").read_text())
             self.assertEqual(set(checkout["patch"]["crates-io"]), INTERNAL)
-            self.assertEqual(
-                Path(checkout["patch"]["crates-io"]["sc-cron"]["path"]),
-                ROOT / "crates/sc-cron",
-            )
             source = (output / "crates/daemon/src/observability.rs").read_text()
             self.assertIn("struct LoggerAdapter", source)
             self.assertIn("self.logger.try_log(event)", source)

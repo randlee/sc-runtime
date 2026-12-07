@@ -1,4 +1,4 @@
-"""Cron config schema stays out of generated projects and matches CronConfig."""
+"""Cron config schema stays out of generated projects and matches retained defaults."""
 
 import json
 import jsonschema
@@ -13,7 +13,6 @@ from tests.integration.generation.generate_owned import run_generation
 ROOT = Path(__file__).resolve().parents[3]
 SCHEMA_PATH = ROOT / "template" / "config" / "cron.schema.json"
 DEFAULT_PATH = ROOT / "template" / "config" / "default.json"
-CRON_RS = ROOT / "template" / "crates" / "daemon" / "src" / "cron.rs"
 
 
 def load_json(path: Path):
@@ -72,7 +71,7 @@ class CronSchemaTests(unittest.TestCase):
         self.assertEqual(field["default"], 10)
         self.assertNotIn("cargo-generate excludes this file", schema["description"])
 
-    def test_schema_matches_default_json_and_cron_config(self):
+    def test_schema_matches_default_json(self):
         schema = self.schema()
         validator = jsonschema.Draft202012Validator(schema)
         for db in (
@@ -92,16 +91,6 @@ class CronSchemaTests(unittest.TestCase):
         validator.validate({})
         errors = list(validator.iter_errors({"cron": {"max_schedule_rows": -1}}))
         self.assertTrue(errors)
-
-        source = CRON_RS.read_text(encoding="utf-8")
-        self.assertIn("pub max_schedule_rows: Option<u64>", source)
-        self.assertIn(
-            "fn default_max_schedule_rows() -> Option<u64> {\n    Some(10)\n}", source
-        )
-        self.assertIn("fn json_null_is_unlimited", source)
-        self.assertIn("NonZeroUsize::new(width)", source)
-        self.assertIn('r#"{"max_schedule_rows": null}"#', source)
-        self.assertIn('r#"{"max_schedule_rows":0}"#', source)
 
     def test_generated_project_omits_the_cron_schema(self):
         if shutil.which("cargo") is None:

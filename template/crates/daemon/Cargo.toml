@@ -11,14 +11,11 @@ rust-version.workspace = true
 
 [features]
 {% if db == "none" %}
-default = [{% if cron %}"cron"{% endif %}{% if cron_commands %}, "cron-commands"{% endif %}]
+default = []
 {% else %}
-default = ["general-db"{% if cron %}, "cron"{% endif %}{% if cron_commands %}, "cron-commands"{% endif %}]
+default = ["general-db"]
 {% endif %}
 general-db = []
-cron-commands = ["dep:sc-cron-commands", "service/cron-commands", "sc-cron-commands/scheduler", "cron"]
-cron = ["dep:sc-cron", "dep:async-trait"]
-monty = ["cron", "sc-cron/monty", "sc-cron-commands?/monty"]
 
 [dependencies]
 async-trait = { version = "0.1", optional = true }
@@ -26,9 +23,7 @@ api-types = { path = "../api-types", version = "0.1.1", features = ["schema"] }
 service = { path = "../service", version = "0.1.1" }
 clap.workspace = true
 sc-command = { workspace = true, features = ["server"] }
-sc-cron-commands = { workspace = true, features = ["schema"], optional = true }
 sc-config.workspace = true
-sc-cron = { workspace = true, optional = true }
 {% if db == "sqlite" or db == "sqlite-postgres" or db == "sqlite-mysql" %}
 sc-runtime-db-sqlite.workspace = true
 {% endif %}
