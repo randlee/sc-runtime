@@ -306,7 +306,6 @@ fn map_storage_error(error: sc_storage::StorageError) -> StoreError {
         Kind::Conflict if error.retryable() => StoreCode::Unavailable,
         Kind::Conflict => StoreCode::Conflict,
         Kind::Timeout | Kind::Closed | Kind::Unavailable => StoreCode::Unavailable,
-        Kind::SchemaMismatch | Kind::Other => StoreCode::Query,
         _ => StoreCode::Query,
     };
     StoreError::new(code, error.to_string())
