@@ -33,7 +33,7 @@ impl Stores {
     }
 
     async fn check_connectivity(&self) -> Result<(), OpError> {
-        schema::probe(&self.sqlite.database()).await.map_err(store_query)
+        store_sqlite::probe(&self.sqlite).await.map_err(store_query)
     }
 
     async fn insert_widget_row(&self, name: &str) -> Result<RowText, OpError> {
@@ -44,7 +44,7 @@ impl Stores {
     }
 
     async fn fetch_widget_row(&self, id: &str) -> Result<Option<RowText>, OpError> {
-        match schema::get_widget(&self.sqlite.database(), id)
+        match store_sqlite::get_widget(&self.sqlite, id)
             .await
             .map_err(store_query)?
         {
@@ -54,7 +54,7 @@ impl Stores {
     }
 
     async fn remove_widget_row(&self, id: &str) -> Result<Remove, OpError> {
-        let removed = schema::delete_widget(&self.sqlite.database(), id)
+        let removed = store_sqlite::delete_widget(&self.sqlite, id)
             .await
             .map_err(store_query)?;
         Ok(if removed { Remove::Gone } else { Remove::Missing })

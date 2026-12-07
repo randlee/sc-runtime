@@ -57,10 +57,10 @@ impl Stores {
     }
 
     async fn check_connectivity(&self) -> Result<(), OpError> {
-        schema::probe(&self.sqlite.database())
+        store_adaptor::probe_sqlite(&self.sqlite)
             .await
             .map_err(store_query)?;
-        schema::probe(self.remote.storage())
+        store_adaptor::probe_{{ db | remove: "sqlite-" }}(&self.remote)
             .await
             .map_err(store_query)
     }
@@ -82,7 +82,7 @@ impl Stores {
     }
 
     async fn fetch_widget_row(&self, id: &str) -> Result<Option<RowText>, OpError> {
-        match schema::get_widget(&self.sqlite.database(), id)
+        match store_adaptor::get_widget(&self.sqlite, id)
             .await
             .map_err(store_query)?
         {
@@ -95,8 +95,8 @@ impl Stores {
         let removed = with_pairing_lock(
             &self.sync_delete,
             store_adaptor::delete_paired(
-                schema::delete_widget(self.remote.storage(), id),
-                schema::delete_widget(&self.sqlite.database(), id),
+                store_adaptor::delete_{{ db | remove: "sqlite-" }}(&self.remote, id),
+                store_adaptor::delete_sqlite(&self.sqlite, id),
             ),
         )
         .await
@@ -196,7 +196,7 @@ mod tests {
             .expect_err("scheduled sync");
 
         assert_eq!(error.code.as_str(), "STORE.UNAVAILABLE");
-        let stored = schema::get_widget(&sqlite.database(), created.id.as_str())
+        let stored = store_adaptor::get_widget(&sqlite, created.id.as_str())
             .await
             .expect("read local row");
         assert!(stored.is_some());

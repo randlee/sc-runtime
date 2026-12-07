@@ -3,10 +3,12 @@
 use sc_runtime_db_sqlite::{
     SharedDb, SharedReadPoolConfig, SqliteObservability, SqliteObservabilityEvent,
 };
-use sc_storage::StorageError;
 #[cfg(test)]
-use sc_storage::{Reader, StorageErrorKind};
-use schema::{EngineStore, RowRecord, StoreTarget, TableName};
+use sc_storage::StorageErrorKind;
+use sc_storage::{
+    Dir, Filter, Query, Reader, StorageError, StorageValue, Transactional, Tx, Writer,
+};
+use schema::{EngineStore, RowRecord, StoreTarget, TableName, check_read_limit, check_write_limit};
 #[cfg(test)]
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -47,10 +49,13 @@ impl EngineStore for Store {
         Self::connect(cfg)
     }
     async fn read_rows(&self, table: &TableName) -> Result<Vec<RowRecord>, StoreError> {
-        schema::read_rows(&self.db, table).await
+        table.require_widgets()?;
+        self.read_widget_rows().await
     }
     async fn write_rows(&self, table: &TableName, rows: &[RowRecord]) -> Result<(), StoreError> {
-        schema::write_rows(&self.db, table, rows, |_| Ok(())).await
+        table.require_widgets()?;
+        check_write_limit(rows)?;
+        self.write_widget_rows(rows).await
     }
 }
 
@@ -64,8 +69,35 @@ pub async fn insert_widget(store: &Store, name: &str) -> Result<WidgetRow, Store
         id: WidgetId::from_column(uuid::Uuid::new_v4().simple().to_string()),
         name: name.to_owned(),
     };
-    schema::insert_widget(&store.db, &row).await?;
+    Writer::<WidgetRow>::insert(&store.db, &row)
+        .await
+        .map_err(StoreError::from)?;
     Ok(row)
+}
+
+/// Reads a widget by identifier.
+pub async fn get_widget(
+    store: &Store,
+    id: impl AsRef<str>,
+) -> Result<Option<WidgetRow>, StoreError> {
+    Reader::<WidgetRow>::get(&store.db, &[StorageValue::Text(id.as_ref().to_owned())])
+        .await
+        .map_err(StoreError::from)
+}
+
+/// Deletes a widget by identifier.
+pub async fn delete_widget(store: &Store, id: &str) -> Result<bool, StoreError> {
+    Writer::<WidgetRow>::delete(&store.db, &[StorageValue::Text(id.to_owned())])
+        .await
+        .map_err(StoreError::from)
+}
+
+/// Checks that the widget table can be queried.
+pub async fn probe(store: &Store) -> Result<(), StoreError> {
+    Reader::<WidgetRow>::count(&store.db, &Filter::all())
+        .await
+        .map(|_| ())
+        .map_err(StoreError::from)
 }
 
 impl Store {
@@ -98,6 +130,44 @@ impl Store {
             #[cfg(test)]
             path: path.clone(),
         })
+    }
+    async fn read_widget_rows(&self) -> Result<Vec<RowRecord>, StoreError> {
+        let query = Query::new(Filter::all())
+            .order("id", Dir::Asc)
+            .limit(u64::try_from(schema::MAX_PAIRING_ROWS + 1).expect("pairing limit fits u64"));
+        let rows = Reader::<WidgetRow>::select(&self.db, &query)
+            .await
+            .map_err(StoreError::from)?;
+        check_read_limit(&TableName::widgets(), rows.len())?;
+        rows.into_iter()
+            .map(|row| schema::widget_record_from_columns(row.id.to_string(), row.name))
+            .collect()
+    }
+    async fn write_widget_rows(&self, rows: &[RowRecord]) -> Result<(), StoreError> {
+        let widgets = rows
+            .iter()
+            .map(|row| {
+                if row.table != TableName::widgets() {
+                    return Err(StoreError::new(
+                        StoreCode::Query,
+                        "row table does not match the destination table",
+                    ));
+                }
+                schema::widget_from_payload(&row.payload)
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        self.db
+            .transaction(|tx| {
+                let widgets = widgets.clone();
+                Box::pin(async move {
+                    for widget in &widgets {
+                        tx.upsert(widget).await?;
+                    }
+                    Ok(())
+                })
+            })
+            .await
+            .map_err(StoreError::from)
     }
     #[cfg(test)]
     async fn count_widgets(&self) -> Result<i64, StoreError> {
@@ -150,24 +220,24 @@ mod tests {
         let first = insert_widget(&store, "first").await.expect("first");
         let second = insert_widget(&store, "second").await.expect("second");
         assert!(
-            schema::delete_widget(&store.db, first.id.as_str())
+            delete_widget(&store, first.id.as_str())
                 .await
                 .expect("delete")
         );
         assert!(
-            schema::get_widget(&store.db, first.id.as_str())
+            get_widget(&store, first.id.as_str())
                 .await
                 .expect("get")
                 .is_none()
         );
         assert!(
-            schema::get_widget(&store.db, second.id.as_str())
+            get_widget(&store, second.id.as_str())
                 .await
                 .expect("get")
                 .is_some()
         );
         assert!(
-            !schema::delete_widget(&store.db, first.id.as_str())
+            !delete_widget(&store, first.id.as_str())
                 .await
                 .expect("delete again")
         );
