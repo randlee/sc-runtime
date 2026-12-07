@@ -121,7 +121,9 @@ class BenchmarkTagGateTests(unittest.TestCase):
             for case in ("write", "transaction"):
                 runs = {}
                 for side in ("sc-runtime", "atm-core"):
-                    rate = 50_000 if side == "sc-runtime" else 48_000
+                    rate = 140_000 if case == "write" else 24_000
+                    if side == "atm-core":
+                        rate -= 1_000
                     runs[side] = [
                         dict(
                             case=case,
@@ -331,18 +333,36 @@ class BenchmarkTagGateTests(unittest.TestCase):
         self.tag()
         self.refused("not an ancestor")
 
-    def test_sqlite_floor_reference_and_errors_fail(self):
-        def below_floor(p):
-            for x in p["cases"]["write"]["runs"]["sc-runtime"]:
-                x["interval_rates"] = [47_000] * 10
-            for x in p["cases"]["write"]["runs"]["atm-core"]:
-                x["interval_rates"] = [45_000] * 10
-            for x in p["cases"]["write"]["runs"]["sc-runtime"]:
-                x["interval_rates"] = [45_999] * 10
+    def test_sqlite_exact_median_floors_pass(self):
+        self.tag()
+        self.reports()
+        payload = json.loads(
+            (
+                self.root
+                / GATE.SQLITE_REPORTS
+                / "20260101T000000Z-rand-m5.campaign.json"
+            ).read_text()
+        )
+        for case, floor in (("write", 140_000), ("transaction", 24_000)):
+            self.assertEqual(payload["cases"][case]["medians"]["sc-runtime"], floor)
+        self.assertIn(self.measured, GATE.check(self.root))
 
-        def below_reference(p):
+    def test_sqlite_floor_reference_and_errors_fail(self):
+        def below_write_floor(p):
+            for x in p["cases"]["write"]["runs"]["sc-runtime"]:
+                x["interval_rates"] = [139_999] * 10
+
+        def below_transaction_floor(p):
+            for x in p["cases"]["transaction"]["runs"]["sc-runtime"]:
+                x["interval_rates"] = [23_999] * 10
+
+        def below_write_reference(p):
             for x in p["cases"]["write"]["runs"]["atm-core"]:
-                x["interval_rates"] = [51_000] * 10
+                x["interval_rates"] = [140_001] * 10
+
+        def below_transaction_reference(p):
+            for x in p["cases"]["transaction"]["runs"]["atm-core"]:
+                x["interval_rates"] = [24_001] * 10
 
         def errors(p):
             p["cases"]["write"]["runs"]["sc-runtime"][0]["errors"] = 1
@@ -351,8 +371,10 @@ class BenchmarkTagGateTests(unittest.TestCase):
             p["cases"]["write"]["runs"]["sc-runtime"][0]["rows_found"] = 99
 
         for change, reason in (
-            (below_floor, "below 46000"),
-            (below_reference, "below reference"),
+            (below_write_floor, "below 140000"),
+            (below_transaction_floor, "below 24000"),
+            (below_write_reference, "below reference"),
+            (below_transaction_reference, "below reference"),
             (errors, "errors or row accounting"),
             (mismatch, "errors or row accounting"),
         ):

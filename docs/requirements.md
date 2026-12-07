@@ -4670,7 +4670,7 @@ and optional adapters are documented in [the generated example](sc-cron/monty-ge
 
 **MUST statements:**
 
-- On the release source, the SQLite write benchmark MUST reach at least 46,000 writes per second.
+- On the release source, the SQLite write and transaction benchmarks MUST reach median rates of at least 140,000 and 24,000 row writes per second respectively, each at least the atm-core median on the same host.
 - On the release source, the SQLite write benchmark MUST complete with zero errors.
 - On the release source, the SQLite write benchmark MUST reach at least the median write rate of atm-core on the same host.
 - The hook benchmark MUST run the same hook through sc-cron as a monty-invoke job.
@@ -4688,7 +4688,7 @@ and optional adapters are documented in [the generated example](sc-cron/monty-ge
 
 ### Rationale
 
-Performance must meet or exceed atm-core for SQLite; the SQLite floor stays 46,000 writes/s until a valid final-source run supports more (phase-h PRD section 2, Performance). The hook benchmark is a comparable report; its threshold is open (phase-h PRD section 8, item 2).
+Performance must meet or exceed the corresponding atm-core median for both SQLite cases; Rand raised the median floors to 140,000 row writes/s for write and 24,000 row writes/s for transaction after the phase-h campaign. The hook benchmark is a comparable report; its threshold is open (phase-h PRD section 8, item 2).
 
 ### Success Criteria
 
