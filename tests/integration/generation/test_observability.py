@@ -736,7 +736,7 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
         )
         self.assertEqual(
             checks["benchmark-pass"],
-            r"""V=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1); git ls-remote --exit-code --tags origin "refs/tags/benchmark-v$V" >/dev/null || { echo "benchmark tag benchmark-v$V missing" >&2; exit 1; }""",
+            "python3 scripts/check_benchmark_tag.py",
         )
         preflight = consumer["preflight_checks"]
         self.assertLess(
