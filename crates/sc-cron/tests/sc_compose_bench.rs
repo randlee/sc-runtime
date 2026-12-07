@@ -14,7 +14,7 @@
 //!
 //! Run:
 //! ```text
-//! just benchmark monty
+//! just --justfile scripts/benchmark/justfile benchmark-monty
 //! ```
 
 #![cfg(unix)]
@@ -637,7 +637,7 @@ pre {{ background:#0b0f14; border:1px solid var(--border); border-radius:6px; pa
 
 <section>
 <h2>Reproduce</h2>
-<pre>just benchmark monty</pre>
+<pre>just --justfile scripts/benchmark/justfile benchmark-monty</pre>
 <p class="muted">Harness output (not published): <code>target/sc-compose-bench/sc-compose-hook-comparison.report.html</code> and <code>target/sc-compose-bench/sc-compose-hook-comparison.report.json</code>. Published copies: <code>site/reports/benchmark-monty/</code>.</p>
 </section>
 </body>

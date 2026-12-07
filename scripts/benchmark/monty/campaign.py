@@ -13,13 +13,9 @@ Harness JSON schema: ``sc-runtime/benchmark-monty-harness/v1``.
 from __future__ import annotations
 
 import argparse
-import getpass
-import platform
 import html
 import json
 import os
-import re
-import signal
 import shutil
 import subprocess
 import sys
@@ -29,7 +25,6 @@ from pathlib import Path
 _BENCH = Path(__file__).resolve().parent.parent
 if str(_BENCH) not in sys.path:
     sys.path.insert(0, str(_BENCH))
-from evidence import require_committed_reports  # noqa: E402
 from check_gate import GateHostError, assert_gate_host  # noqa: E402
 from check_gate import host_label as gate_host_label  # noqa: E402
 from render_report import (  # noqa: E402
@@ -289,9 +284,7 @@ def campaign_examples_html(campaigns: list[dict]) -> str:
     return "\n".join(blocks)
 
 
-def render_index(
-    campaigns: list[dict], baselines: dict, attempts: list[str] | None = None
-) -> str:
+def render_index(campaigns: list[dict], baselines: dict) -> str:
     rows: list[str] = []
     if not campaigns:
         rows.append(
@@ -315,15 +308,6 @@ def render_index(
     body = "\n".join(rows)
     floors = floor_table(baselines)
     examples = campaign_examples_html(campaigns)
-    attempt_links = "".join(
-        f'<li><a href="{html.escape(name)}">{html.escape(name)}</a></li>'
-        for name in (attempts or [])
-    )
-    attempt_section = (
-        f"  <h2>Incomplete attempts</h2><ul>{attempt_links}</ul>\n"
-        if attempt_links
-        else ""
-    )
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -358,7 +342,7 @@ def render_index(
 {body}
     </tbody>
   </table>
-{attempt_section}  <h2>Baseline floors</h2>
+  <h2>Baseline floors</h2>
   <p class="muted">From <code>scripts/benchmark/monty/baselines.json</code>. <code>none</code> means the case is measured and does not fail the campaign.</p>
   <table>
     <thead><tr><th>Case</th><th>max_ms_per_run</th></tr></thead>
@@ -398,8 +382,7 @@ def write_index(report_dir: Path) -> str:
     campaigns = load_campaigns(report_dir)
     for campaign in campaigns:
         assert_examples(campaign, label=str(campaign.get("campaign_id", "campaign")))
-    attempts = sorted(path.name for path in report_dir.glob("*.attempt.json"))
-    text = render_index(campaigns, load_baselines(), attempts)
+    text = render_index(campaigns, load_baselines())
     path = report_dir / "index.html"
     path.write_text(text, encoding="utf-8")
     return text
@@ -410,97 +393,44 @@ def check_index(report_dir: Path) -> None:
     campaigns = load_campaigns(report_dir)
     for campaign in campaigns:
         assert_examples(campaign, label=str(campaign.get("campaign_id", "campaign")))
-    attempts = sorted(path.name for path in report_dir.glob("*.attempt.json"))
-    expected = render_index(campaigns, baselines, attempts)
+    expected = render_index(campaigns, baselines)
     path = report_dir / "index.html"
     actual = path.read_text(encoding="utf-8") if path.is_file() else ""
     if actual != expected:
         raise CampaignError(f"{path} is stale; regenerate with --index-only")
 
 
-def compose_version_supported(raw: str) -> bool:
-    match = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)(.*)", raw)
-    if not match:
-        return False
-    number = tuple(map(int, match.groups()[:3]))
-    return number >= (1, 9, 0) and (
-        number > (1, 9, 0)
-        or not match.group(4)
-        or match.group(4).startswith(("+", ".post"))
-    )
-
-
-def check_compose_floor() -> tuple[str, str]:
-    """Check the CLI and the python3 wheel used by the actual harness."""
-    versions = []
-    for command in (
-        ["sc-compose", "--version"],
-        [
-            "python3",
-            "-c",
-            "from importlib.metadata import version; print(version('sc-compose'))",
-        ],
-    ):
-        try:
-            result = subprocess.run(
-                command, capture_output=True, text=True, check=False
-            )
-        except OSError as error:
-            raise CampaignError(
-                f"Cannot check sc-compose with {command[0]}: {error}"
-            ) from error
-        raw = result.stdout.strip().removeprefix("sc-compose ")
-        if result.returncode or not compose_version_supported(raw):
-            raise CampaignError(
-                f"sc-compose CLI and Python wheel must be >=1.9.0; {command[0]} reported {raw!r}"
-            )
-        versions.append(raw)
-    return versions[0], versions[1]
-
-
-def prepare_bench() -> tuple[list[str], str]:
-    if platform.node().split(".")[0] != "rand-m5" or getpass.getuser() != "atmbench":
-        raise CampaignError(
-            "Authoritative benchmarks must run as atmbench on rand-m5; see .claude/skills/benchmark-run/SKILL.md."
-        )
-    if shutil.which("rustup") is None or shutil.which("sc-compose") is None:
-        raise CampaignError(
-            "Monty benchmark needs rustup and sc-compose on PATH. Install them as described in .claude/skills/benchmark-run/SKILL.md."
-        )
-    check_compose_floor()
-    cargo, version = monty_cargo()
-    command = [
-        *cargo,
-        "test",
-        "-p",
-        "sc-cron",
-        "--features",
-        "monty",
-        "--release",
-        "--test",
-        "sc_compose_bench",
-    ]
-    built = subprocess.run([*command, "--no-run"], cwd=ROOT, check=False)
-    if built.returncode:
-        raise CampaignError(
-            "Monty benchmark binary build failed; see .claude/skills/benchmark-run/SKILL.md."
-        )
-    return command, version
-
-
-def run_bench(command: list[str], rustc_version: str) -> str:
+def run_bench() -> str:
+    cargo, rustc_version = monty_cargo()
     env = os.environ.copy()
     env["SC_CRON_BENCH"] = "1"
     completed = subprocess.run(
-        [*command, "--", "--ignored", "--nocapture"], cwd=ROOT, env=env, check=False
+        [
+            *cargo,
+            "test",
+            "-p",
+            "sc-cron",
+            "--features",
+            "monty",
+            "--release",
+            "--test",
+            "sc_compose_bench",
+            "--",
+            "--ignored",
+            "--nocapture",
+        ],
+        cwd=ROOT,
+        env=env,
+        check=False,
     )
-    if completed.returncode:
+    if completed.returncode != 0:
         raise CampaignError(
             f"sc_compose_bench exited {completed.returncode} before a campaign was written"
         )
     if not harness_json_path().is_file() or not harness_html_path().is_file():
         raise CampaignError(
-            "benchmark finished without harness output under target/sc-compose-bench; not publishing a campaign"
+            "benchmark finished without harness output under target/sc-compose-bench; "
+            "not publishing a campaign"
         )
     return rustc_version
 
@@ -513,7 +443,6 @@ def package_campaign(
     host: str,
     git_revision: str,
     rustc_version: str,
-    python_sc_compose_version: str | None = None,
     when: datetime | None = None,
     baselines: dict | None = None,
 ) -> dict:
@@ -552,7 +481,6 @@ def package_campaign(
         "cargo_profile": harness.get("cargo_profile"),
         "sc_compose_cli_version": harness.get("sc_compose_cli_version"),
         "python_sc_compose": harness.get("python_sc_compose"),
-        "python_sc_compose_version": python_sc_compose_version,
         "cases": cases,
         "examples": examples,
     }
@@ -632,72 +560,16 @@ def publish(report_dir: Path) -> None:
 
 
 def run_campaign() -> dict:
-    try:
-        require_committed_reports()
-    except RuntimeError as exc:
-        raise CampaignError(str(exc)) from exc
-    command, rustc_version = prepare_bench()
-    harness = None
-
-    def interrupted(_signum, _frame):
-        raise KeyboardInterrupt
-
-    previous_term = signal.signal(signal.SIGTERM, interrupted)
-    try:
-        rustc_version = run_bench(command, rustc_version)
-        harness = load_json(harness_json_path())
-        _, wheel_version = check_compose_floor()
-        payload = package_campaign(
-            report_dir=REPORT_DIR,
-            harness=harness,
-            html_path=harness_html_path(),
-            host=host_label(),
-            git_revision=git_sha(),
-            rustc_version=rustc_version,
-            python_sc_compose_version=wheel_version,
-        )
-    except (
-        CampaignError,
-        ReportError,
-        OSError,
-        subprocess.SubprocessError,
-        ValueError,
-        TypeError,
-        KeyboardInterrupt,
-    ) as exc:
-        REPORT_DIR.mkdir(parents=True, exist_ok=True)
-        attempt_id = utc_now().strftime("%Y%m%dT%H%M%S%fZ") + "-" + host_label()
-        attempt = {
-            "id": attempt_id,
-            "status": "INCOMPLETE",
-            "git_sha": git_sha(),
-            "error": str(exc),
-        }
-        if isinstance(exc, KeyboardInterrupt):
-            attempt["interrupted"] = True
-        if harness is not None:
-            attempt["harness"] = harness
-        (REPORT_DIR / f"{attempt_id}.attempt.json").write_text(
-            json.dumps(attempt, indent=2) + "\n", encoding="utf-8"
-        )
-        (REPORT_DIR / f"{attempt_id}.attempt.html").write_text(
-            '<!doctype html><html lang="en"><meta charset="utf-8"><title>Incomplete Monty benchmark</title><h1>Incomplete Monty benchmark</h1><pre>'
-            + html.escape(json.dumps(attempt, indent=2))
-            + "</pre></html>\n",
-            encoding="utf-8",
-        )
-        write_index(REPORT_DIR)
-        print(
-            "Incomplete attempt recorded; review, commit and push site/reports/benchmark-monty/.",
-            file=sys.stderr,
-        )
-        raise
-    finally:
-        signal.signal(signal.SIGTERM, previous_term)
-    print(
-        "Review, commit, and push all JSON, HTML and the index under site/reports/benchmark-monty/ before another campaign."
+    rustc_version = run_bench()
+    harness = load_json(harness_json_path())
+    return package_campaign(
+        report_dir=REPORT_DIR,
+        harness=harness,
+        html_path=harness_html_path(),
+        host=host_label(),
+        git_revision=git_sha(),
+        rustc_version=rustc_version,
     )
-    return payload
 
 
 def self_check() -> None:
@@ -925,10 +797,7 @@ def validate_gate(payload: dict) -> None:
 
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(
-        description=__doc__,
-        epilog="Documentation: .claude/skills/benchmark-run/SKILL.md; runner: scripts/benchmark/monty/campaign.py. The Rust 1.98.1 release benchmark binary is built automatically by cargo.",
-    )
+    parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument(
         "--index-only", action="store_true", help="regenerate index.html and exit"

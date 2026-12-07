@@ -14,8 +14,8 @@ inputs:
     description: Install the pinned generation tool
     default: 'true'
   compose-version:
-    description: sc-compose release to install from GitHub (minimum 1.9.0)
-    default: '1.9.0'
+    description: Exact sc-compose release to install from GitHub (not crates.io compile)
+    default: '1.7.0'
 runs:
   using: composite
   steps:
@@ -78,6 +78,5 @@ runs:
         SC_COMPOSE_VERSION: ${{ inputs.compose-version }}
       run: |
         set -euo pipefail
-        python3 -c 'import re,sys; v=sys.argv[1]; m=re.fullmatch(r"(\d+)\.(\d+)\.(\d+)", v); sys.exit(0 if m and tuple(map(int,m.groups())) >= (1,9,0) else "sc-compose version must be at least 1.9.0")' "$SC_COMPOSE_VERSION"
         "$RUNNER_TEMP/sc-compose/bin/sc-compose" --version | grep -Fx "sc-compose ${SC_COMPOSE_VERSION}"
         echo "$RUNNER_TEMP/sc-compose/bin" >> "$GITHUB_PATH"

@@ -132,19 +132,14 @@ Workspace membership lists all nine crates explicitly so the qualified kit's
 literal manifest validator retains the seven public crates and the unpublished
 SQLite and sc-config-py crates.
 
-The benchmark release preflight invokes `scripts/benchmark/check_release_evidence.py` for committed Monty and SQLite reports. Use a merge commit when promoting a prerelease branch so its tag remains ancestral; squashing breaks that ancestry. The release version must match the newest ancestral prerelease; an applicable ancestral prerelease tag must precede the measured and release commits; evidence must be committed after it. Material Rust, build and benchmark inputs must match, while publishing and workflow-only changes and lockstep version-only bumps do not invalidate evidence. When a later prerelease changes only those inputs, a report after an earlier ancestral prerelease may remain applicable.
-
-A developer runs both existing campaigns on `atmbench@rand-m5` from clean, pushed
-source, submits their JSON/HTML, SQLite raw samples and regenerated indexes under
-`site/reports/benchmark-monty/` and `site/reports/benchmark-sqlite/`, and quality
-manager reviews the committed results. The workstation can invoke the optional
-Monty remote helper `scripts/benchmark/run_remote_gate.py` using its existing
-SSH connection; hosted workflows never need Tailscale or SSH access to the
-benchmark host. Follow
-[benchmark-run](../../.claude/skills/benchmark-run/SKILL.md) for production,
-review, and publication of every measured campaign, including failures.
-
-The preflight evidence script checks committed canonical reports and raw data, controlled host and toolchain, complete cases, baselines, prerelease-tag ancestry and material input equivalence. Non-material publishing or workflow changes can follow measurement. The public QA report records independent review and the measured build; the verifier checks evidence consistency, not its authorship.
+Release preflight runs `scripts/benchmark/check_release_evidence.py` and requires
+both Monty and SQLite results. Run `just benchmark monty` and `just benchmark
+sqlite` on `atmbench@rand-m5`; follow [benchmark-run](../../.claude/skills/benchmark-run/SKILL.md)
+and [the SQLite instructions](../benchmarks/phase-g/sqlite-copy.md) to commit
+and review their reports and raw data. An ancestral prerelease tag must precede
+the measured source and reports. Material source, dependency, toolchain and
+benchmark changes invalidate evidence; publishing-only and documentation
+changes do not. Hosted preflight does not contact the benchmark host.
 
 The initial release measures the workspace build, without requiring an
 installed prerelease archive or already-published SDK. Registry-only consumer
@@ -227,16 +222,11 @@ The 0.5.0 prep lifts that hold and makes `sc-storage` and
 `sc-cron-commands`. The Phase C handoff above records the earlier six-package
 release.
 
-## Kit revision
+## 0.4.0 kit revision
 
-The current pin is `280dd370c9bf24cc3e88c167618eb2d347ba3061`, with 108
-installer destinations. The earlier 0.4.0 pin was
-`b8cd818cf03c5c23da671b42d20cbdfbf0647185`, which included
+The pin is `b8cd818cf03c5c23da671b42d20cbdfbf0647185`, which includes
 [sc-publish#221](https://github.com/randlee/sc-publish/pull/221) (dynamic Python
 version), [#222](https://github.com/randlee/sc-publish/pull/222) (the release tag
 is created after the builds, only at the built commit) and
 [#224](https://github.com/randlee/sc-publish/pull/224) (publish-list check). It
-had 106 installer destinations.
-
-
-The sc-publish prerelease wrapper requires explicit operator authorization before it creates a tag. The consumer tagger pushes its branch and tag atomically.
+has 106 installer destinations.

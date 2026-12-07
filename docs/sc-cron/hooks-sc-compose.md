@@ -96,9 +96,9 @@ Campaign documentation: [benchmark-monty.md](benchmark-monty.md).
 Reports: [benchmark-monty](../../site/reports/benchmark-monty/).
 
 ```bash
-just benchmark monty
-just benchmark monty --show
-just benchmark monty --publish
+just --justfile scripts/benchmark/justfile benchmark-monty
+just --justfile scripts/benchmark/justfile benchmark-monty-show
+just --justfile scripts/benchmark/justfile benchmark-monty-publish
 SC_CRON_BENCH=1 cargo test -p sc-cron --features monty --test sc_compose_bench -- --ignored --nocapture
 ```
 

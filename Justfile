@@ -54,6 +54,7 @@ test-generation:
 new dest *args:
     {{python}} scripts/new_project.py {{dest}} {{args}}
 
-# Run Monty or SQLite benchmarks; `just benchmark` describes scripts and docs.
-benchmark *args:
-    {{python}} scripts/benchmark/benchmark.py {{args}}
+# Benchmarks: Monty docs .claude/skills/benchmark-run/SKILL.md; SQLite docs docs/benchmarks/phase-g/sqlite-copy.md.
+benchmark kind="help" *args:
+    @{{ if kind == "sqlite" { "echo 'Runner: docs/benchmarks/phase-g/sqlite-copy-results/20261206T001158Z-rand-m5/measured-campaign.py.txt. Build probes as described in docs/benchmarks/phase-g/sqlite-copy.md.' >&2" } else { "echo 'Monty runner: scripts/benchmark/monty/campaign.py; documentation: .claude/skills/benchmark-run/SKILL.md.' >&2" } }}
+    @{{ if kind == "monty" { python + " scripts/benchmark/monty/campaign.py" } else if kind == "sqlite" { python + " docs/benchmarks/phase-g/sqlite-copy-results/20261206T001158Z-rand-m5/measured-campaign.py.txt" } else { "echo 'Use just benchmark monty or just benchmark sqlite --help; see .claude/skills/benchmark-run/SKILL.md and docs/benchmarks/phase-g/sqlite-copy.md.'" } }} {{args}}

@@ -15,19 +15,15 @@ this skill is how an operator produces the next campaign.
 | Campaign | Command | Published under |
 |----------|---------|-----------------|
 | Monty compose hooks | `just benchmark monty` | `site/reports/benchmark-monty/` |
-| SQLite paired write/transaction | `just benchmark sqlite` | `site/reports/benchmark-sqlite/` |
+| SQLite paired throughput | `just benchmark sqlite` | `site/reports/benchmark-sqlite/` |
 
-Monty harness: `crates/sc-cron/tests/sc_compose_bench.rs`. Interpretation
+Underlying harness: `crates/sc-cron/tests/sc_compose_bench.rs`. Interpretation
 notes: `docs/sc-cron/hooks-sc-compose.md`.
 
 The harness writes HTML and JSON under `target/sc-compose-bench/`. The publisher
 turns those into immutable `{campaign-id}.campaign.json` and `{campaign-id}.html`
 files and regenerates `index.html` from every `*.campaign.json`. Default CI
 does not run this campaign.
-
-SQLite uses `scripts/benchmark/sqlite/build.py` and `scripts/benchmark/sqlite/run.py`; follow the build, controlled-host and evidence procedure in [the SQLite campaign documentation](../../../docs/benchmarks/phase-g/sqlite-copy.md). Use `just benchmark sqlite --help` for its arguments. The SQLite campaign currently uses the Phase G 46,000 writes/s criterion.
-
-The steps below describe Monty. `just benchmark` lists both campaigns. Every measured run, including failures, must be reviewed, committed and pushed with its JSON and HTML under the matching `site/reports/benchmark-*` directory; SQLite also retains raw JSONL. A new campaign requires a branch with an upstream and refuses to start when either directory has uncommitted evidence or evidence commits not pushed to that upstream.
 
 ## 1. Preflight
 
@@ -41,21 +37,22 @@ ssh atmbench@rand-m5
 ```
 
 On `atmbench@rand-m5`, the tree must be clean before you publish. Install the
-Rust 1.98.1 toolchain and have `sc-compose` on `PATH`. The CLI and the
-Python wheel used by the benchmark must both be version 1.9.0 or newer.
+Rust 1.98.1 toolchain and have `sc-compose` on `PATH`. Python cases
+also need `import sc_compose`.
 
 ```sh
 git status --short
 command -v sc-compose
 python3 -c "import sc_compose" || true
-sc-compose --version
-python3 -c "from importlib.metadata import version; print(version('sc-compose'))"
 rustup run 1.98.1 rustc --version
 hostname -s
 ```
 
-The controlled host is `atmbench@rand-m5`. The campaign requires that account
-and host; local labels or environment overrides do not bypass this requirement.
+`hostname -s` on the controlled host is `rand-m5`. `SC_BENCH_HOST_LABEL`
+overrides the label recorded in the campaign. The publish gate allowlist is
+`rand-m5` plus every label in `scripts/benchmark/<subsystem>/baselines.json`
+(`allowed_hosts`). `SC_BENCH_GATE_ALLOW_ANY_HOST=1` bypasses that check for
+local development only. Do not set it for publish preflight.
 
 Keep the host quiet. A campaign is a measurement of this checkout, this
 toolchain, and this machine. Do not run it on a shared developer session that
@@ -67,10 +64,10 @@ Run the recipe on `atmbench@rand-m5` (the SSH session from preflight when you
 were not already on that host):
 
 ```sh
-just benchmark monty
+just --justfile scripts/benchmark/justfile benchmark monty
 ```
 
-The recipe runs release
+`benchmark-monty` is the same Monty campaign. The recipe runs release
 `sc_compose_bench` with `SC_CRON_BENCH=1` on Rust 1.98.1, then writes the
 campaign under `site/reports/benchmark-monty/`. A campaign id looks like
 `20261027T180000Z-rand-m5`. The runner refuses to overwrite an existing
@@ -83,15 +80,19 @@ case is slower, the campaign status is `FAIL`. The result is still written.
 `execute_feed_with_compose_program` (not cfg(test) `execute_feed`). A skip is not a
 performance result and fails `benchmark-gate`.
 
-`just benchmark monty --gate` checks the controlled-host requirement before
-measuring.
+`just --justfile scripts/benchmark/justfile benchmark-gate` and
+`scripts/benchmark/monty/campaign.py --gate` reject a host label outside the
+allowlist before they measure anything, unless
+`SC_BENCH_GATE_ALLOW_ANY_HOST=1`.
 
-Setup errors before measurement exit non-zero without creating a report. Once the harness starts, failures record an incomplete attempt under the Monty report directory; review and publish it before retrying.
+A harness or environment error before measurement (missing toolchain, missing
+`sc-compose`, test failure before harness output exists) exits non-zero and writes
+no campaign. Fix the cause and run again.
 
 ## 3. Review
 
 ```sh
-just benchmark monty --show
+just --justfile scripts/benchmark/justfile benchmark-monty-show
 ```
 
 The command rebuilds `index.html` from the campaign JSON, prints the newest
@@ -115,12 +116,12 @@ refuses to run when the index already has other staged files. It does not
 commit.
 
 ```sh
-just benchmark monty --publish
+just --justfile scripts/benchmark/justfile benchmark-monty-publish
 git commit -m "evidence(benchmark-monty): <campaign-id> <host-label>"
 git push
 ```
 
-`just benchmark monty --publish` regenerates the index and checks that the
+`just --justfile scripts/benchmark/justfile benchmark-monty-publish` regenerates the index and checks that the
 checked-in `index.html` matches the campaign JSON. Do not amend or delete an
 older campaign to make a result look better. Changing a floor in
 `baselines.json` requires the new floor, the campaigns that justify it, and a
@@ -131,15 +132,17 @@ rationale in the same commit. Existing campaign JSON stays immutable.
 A developer runs a fresh campaign from a clean, pushed source revision on
 `atmbench@rand-m5`, then submits the JSON/HTML and regenerated index using the
 publication steps above. A workstation may invoke
-`just benchmark monty --remote` over its existing SSH route;
+`python3 scripts/benchmark/run_remote_gate.py` over its existing SSH route;
 GitHub-hosted workflows do not contact the controlled host. Quality manager
 reviews the committed campaign and identifies the measured source revision in
 the public QA report; it may tag that build using the existing release policy.
 No new tag namespace or signing process is required.
 
-Release preflight runs `python3 scripts/benchmark/check_release_evidence.py` for both Monty and SQLite.
-It verifies committed reports, canonical index, host/profile/tool metadata, all
-five cases, current baselines, and material input equivalence. The tag must be an ancestor of both the measured commit and the release HEAD; the campaign files must be committed after the tag. Material benchmark inputs (Rust and native source, dependencies, toolchain and Cargo configuration, crate inputs, benchmark harnesses and baselines) must match the tagged and measured trees at release HEAD. Publishing scripts, workflows, documentation and other non-material changes may differ. A squash that breaks tag ancestry is not eligible. QA review supplies the independent assessment; this verifier
+Release preflight runs `python3 scripts/benchmark/check_release_evidence.py`.
+It verifies both benchmarks' committed reports after an ancestral prerelease,
+their measured source and current baselines. Rust, dependency, toolchain and
+benchmark changes require a new campaign; publishing and documentation changes
+do not. QA review supplies the independent assessment; this verifier
 does not authenticate report authors or prove measurements were honestly made.
 
 For the first release, build the benchmark against the pinned workspace source.
@@ -149,17 +152,18 @@ proof. Existing release-candidate provenance requirements still apply.
 
 ## 5. Failure policy
 
-- Setup error before measurement: no performance result or attempt record. Fix the cause and rerun.
+- Harness or environment error before measurement: not a campaign. Fix it and
+  rerun. Do not publish a partial tree.
 - Measured `FAIL`: publish it, then root-cause the regression on a product
   branch.
-- `INCOMPLETE`: publish it. The reason is in the attempt JSON. Run a new
+- `INCOMPLETE`: publish it. The reason is in the campaign JSON. Run a new
   campaign after the harness or environment is fixed.
 - A stale `index.html` is unsafe to push. Stop and rerun
-  `just benchmark monty --publish` so the index matches the JSON.
+  `just --justfile scripts/benchmark/justfile benchmark-monty-publish` so the index matches the JSON.
 
 ## Extending
 
-Add a catalog row, a `just benchmark <name>` entry, a runner under
+Add a catalog row, a `just benchmark-<name>` recipe, a runner under
 `scripts/benchmark/`, and a subdirectory under `site/reports/`. Keep default
 CI free of benchmark workloads. Campaign JSON stays the source the index is
 regenerated from.

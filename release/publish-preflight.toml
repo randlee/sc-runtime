@@ -14,7 +14,7 @@ description = "Verify prepublication release-generation source contracts."
 run = "bash scripts/check_release_contract_sources.sh"
 [[checks]]
 id = "benchmark-pass"
-description = "Verify committed Monty and SQLite evidence against an ancestral prerelease and material benchmark inputs."
+description = "Require committed Monty and SQLite benchmark evidence after an ancestral prerelease."
 run = "python3 scripts/benchmark/check_release_evidence.py"
 [[checks]]
 id = "publish-list"

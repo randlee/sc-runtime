@@ -76,42 +76,27 @@ The reference retains ATM envelope/projection/FTS work and a transaction `spawn_
 
 ## Evidence and reproduction
 
-[Campaign JSON](../../../site/reports/benchmark-sqlite/historical/20261206T001158Z-rand-m5/campaign.json), [raw samples](../../../site/reports/benchmark-sqlite/historical/20261206T001158Z-rand-m5/samples.jsonl), [preflight and hashes](../../../site/reports/benchmark-sqlite/historical/20261206T001158Z-rand-m5/preflight.json), [stderr](../../../site/reports/benchmark-sqlite/historical/20261206T001158Z-rand-m5/stderr.log). The historical manifests, probe sources, runner, lock refresh and build logs remain beside those files. Matching locks and workload source are in `scripts/benchmark/sqlite/inputs/`; the large Cargo metadata captures remain available in Git history.
-
-The [historical HTML report](../../../site/reports/benchmark-sqlite/historical/index.html) and its archived runner, manifests, lockfiles and probes preserve the original evidence. The live sources are in `scripts/benchmark/sqlite/`.
-For a repeatable current run, use the build and `just` entry points below;
-do not execute the historical runner directly. The recorded macOS build used
-Xcode's SDK 26.5 when the Command Line Tools SDK failed to link.
-
-## Running a new campaign
-
-`just benchmark sqlite --help` describes the runner
-[`scripts/benchmark/sqlite/run.py`](../../../scripts/benchmark/sqlite/run.py).
-Use clean, committed source checkouts on the quiet `atmbench@rand-m5` host.
-The comparison source for this campaign is atm-core at `08db61f4f4e5057b1f6b77301a9a6766b2224a1d`;
-check out that revision in your own atm-core worktree. Install Rust 1.98.1 and,
-on macOS, select the appropriate Xcode SDK as above. From the sc-runtime
-checkout whose revision is to be measured:
+[Campaign JSON](sqlite-copy-results/20261206T001158Z-rand-m5/campaign.json), [raw samples](sqlite-copy-results/20261206T001158Z-rand-m5/samples.jsonl), [preflight and hashes](sqlite-copy-results/20261206T001158Z-rand-m5/preflight.json), [normal-feature Cargo metadata](sqlite-copy-results/20261206T001158Z-rand-m5/runtime-metadata.json), [stderr](sqlite-copy-results/20261206T001158Z-rand-m5/stderr.log). Exact manifests, locks, probe/workload sources, runner, lock refresh and build logs are retained beside those files.
 
 ```sh
-just benchmark sqlite --build --reference-source /path/to/atm-core
-just benchmark sqlite --reference-source /path/to/atm-core
+export DEVELOPER_DIR=/Applications/Xcode-26.6.0.app/Contents/Developer
+export SDKROOT="$DEVELOPER_DIR/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.5.sdk"
+CARGO_BUILD_JOBS=4 cargo +1.98.1 build --release --locked --manifest-path <runtime-harness>/Cargo.toml
+python3 <measured-campaign.py.txt> --runtime <runtime-probe> --reference <reference-probe> --runtime-source <clean-source-at-4b2a54b> --reference-source <clean-atm-core-at-08db61f4> --output <campaign.json> > <samples.jsonl> 2> <stderr.log>
 ```
 
-The build script reconstructs both external harnesses from the archived source,
-manifest and lockfiles and builds the release binaries with `--locked` under
-`target/benchmark/sqlite/`. It refreshes only the runtime workspace’s two local package version fields in the copied lockfile, preserving all registry pins. It records the source revisions and binary hashes;
-the runner rejects changed or missing binaries and dirty or changed checkouts.
-If dependencies or source versions no longer resolve with the archived locks,
-resolve and review that change before measuring; do not silently remove `--locked`.
-Build and measure without unrelated workload on the controlled host. The
-campaign alternates 40 samples and takes at least about 13 minutes.
+For a new release, use the same archived runner through `just benchmark sqlite`.
+Build the probes as above, select a unique directory under
+`site/reports/benchmark-sqlite/`, and run after creating a prerelease tag:
 
-Every completed or failed campaign writes JSON, raw sample JSONL, an HTML
-report and index under `site/reports/benchmark-sqlite/`. Review **all** results,
-including failures and partial runs, then commit and push those files to a
-review branch. A subsequent campaign refuses to start while either benchmark's
-report directory contains uncommitted evidence or evidence commits not pushed
-to the branch upstream. Push the source branch with `git push -u` before the
-first campaign. A file on disk or staged in
-Git is not published until its evidence commit is pushed. Release preflight validates both benchmark reports against the ancestral prerelease tag and their material inputs. Review the measured revision and evidence independently before release.
+```sh
+run_id="$(date -u +%Y%m%dT%H%M%SZ)-rand-m5"
+mkdir -p site/reports/benchmark-sqlite
+mkdir "site/reports/benchmark-sqlite/$run_id"
+just benchmark sqlite --runtime <runtime-probe> --reference <reference-probe> --runtime-source <source-checkout> --reference-source <atm-core-checkout> --output "site/reports/benchmark-sqlite/$run_id/campaign.json" > "site/reports/benchmark-sqlite/$run_id/samples.jsonl" 2> "site/reports/benchmark-sqlite/$run_id/stderr.log"
+```
+
+Review, commit and push the campaign JSON, raw samples and stderr for every
+run, including failures. Release preflight requires both SQLite and Monty
+evidence committed after an ancestral prerelease, with no intervening material
+source, dependency or benchmark changes. Publishing-only changes can follow.
