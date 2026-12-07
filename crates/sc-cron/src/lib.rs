@@ -1,9 +1,11 @@
 #![forbid(unsafe_code)]
 use sc_invoke::{Env, InvokeError, Job, Output};
 use sc_invoke::{ErrorKind, Invokers};
+use sc_observability_types::Level::{Error, Info};
 use sc_storage::{Filter, Query, Transactional, Tx, Writer};
 use sc_storage::{StorageError, StorageErrorKind, StorageRow, StorageValue};
 use serde::{Deserialize, Serialize};
+use std::time::Duration;
 use std::{collections::HashMap, num::NonZeroU64, time::Instant};
 use std::{
     str::FromStr,
@@ -116,7 +118,7 @@ impl StorageRow for Schedule {
                     row.id = ScheduleId(*id);
                     Ok(row)
                 } else {
-                    Err(codec_error("row key mismatch"))
+                    Err(codec_error("row name mismatch"))
                 }
             }
             _ => Err(codec_error("invalid schedule row")),
@@ -156,7 +158,7 @@ impl Clock for SystemClock {
     }
     async fn sleep_until(&self, t: Timestamp) {
         let duration = (t - self.now()).to_std().unwrap_or_default();
-        tokio::time::sleep(duration).await;
+        tokio::time::sleep(duration).await; // allow: Clock adapter waits for its deadline (ADR-RUN-0011 point 6).
     }
 }
 #[cfg(test)]
@@ -349,56 +351,56 @@ impl<S: Writer<Schedule> + Transactional + 'static> Cron<S> {
             })
             .await;
         self.app.on_result(&row, &result).await;
-        self.log_result(row.id, &result, start.elapsed());
+        self.log_result(Some((row.id, &result, start.elapsed())), None);
         written?;
         result.map_err(CronError::Invoke)
     }
     fn log_result(
         &self,
-        id: ScheduleId,
-        result: &Result<Output, InvokeError>,
-        duration: std::time::Duration,
+        run: Option<(ScheduleId, &Result<Output, InvokeError>, Duration)>,
+        failure: Option<String>,
     ) {
         let Some((log, level)) = &self.log else {
             return;
         };
-        if matches!(level, LogLevel::Off) || matches!(level, LogLevel::Errors) && result.is_ok() {
+        let failed = failure.is_some() || run.is_some_and(|(_, result, _)| result.is_err());
+        if matches!(level, LogLevel::Off) || matches!(level, LogLevel::Errors) && !failed {
             return;
         }
-        let outcome = result.as_ref().map(|_| "success").unwrap_or("failure");
         if let Some(mut event) = sc_command::observability::event(
             log.service_name().clone(),
             "cron.run",
             "invoke",
-            sc_observability_types::Level::Info,
-            Some(outcome),
+            if failed { Error } else { Info },
+            Some(if failed { "failure" } else { "success" }),
             None,
         ) {
-            event
-                .fields
-                .insert("schedule_id".into(), serde_json::json!(id.0));
-            event.fields.insert(
-                "outcome_kind".into(),
-                serde_json::json!(
-                    result
-                        .as_ref()
-                        .err()
-                        .map(|e| format!("{:?}", e.kind))
-                        .unwrap_or_else(|| "Ok".into())
-                ),
-            );
-            event.fields.insert(
-                "duration_ns".into(),
-                serde_json::json!(duration.as_nanos().min(u64::MAX as u128) as u64),
-            );
-            event.fields.insert(
-                "output".into(),
-                serde_json::json!(result.as_ref().map(Vec::as_slice).unwrap_or(&[])),
-            );
-            if let Err(error) = result {
-                event
-                    .fields
-                    .insert("error".into(), serde_json::json!(error));
+            let fields = &mut event.fields;
+            if let Some((id, result, duration)) = run {
+                fields.extend([
+                    ("schedule_id".into(), serde_json::json!(id.0)),
+                    (
+                        "outcome_kind".into(),
+                        serde_json::json!(match result {
+                            Ok(_) => "Ok".into(),
+                            Err(error) => format!("{:?}", error.kind),
+                        }),
+                    ),
+                    (
+                        "duration_ns".into(),
+                        serde_json::json!(duration.as_nanos().min(u64::MAX as u128) as u64),
+                    ),
+                    (
+                        "output".into(),
+                        serde_json::json!(result.as_ref().map(Vec::as_slice).unwrap_or(&[])),
+                    ),
+                ]);
+                if let Err(error) = result {
+                    fields.insert("error".into(), serde_json::json!(error));
+                }
+            }
+            if let Some(error) = failure {
+                fields.insert("error".into(), serde_json::json!(error));
             }
             let _ = log.emit(event);
         }
@@ -469,7 +471,11 @@ impl<S: Writer<Schedule> + Transactional + 'static> Cron<S> {
                 _ = self.wake.notified() => {},
                 _ = self.clock.sleep_until(next) => {},
                 result = tasks.join_next(), if !tasks.is_empty() => {
-                    if let Some(Ok(Err(CronError::Storage(error)))) = result { return Err(CronError::Storage(error)); }
+                    match result {
+                        Some(Ok(Err(CronError::Storage(error)))) => self.log_result(None, Some(format!("{error:?}"))),
+                        Some(Err(error)) => self.log_result(None, Some(format!("{error:?}"))),
+                        _ => {},
+                    }
                 }
             }
         }

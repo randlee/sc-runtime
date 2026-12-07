@@ -93,6 +93,9 @@ impl Invoker for TestInvoker {
         cancel: CancellationToken,
     ) -> Result<Output, InvokeError> {
         self.started.send(env.clone()).unwrap();
+        if job.spec == serde_json::json!("panic") {
+            panic!("controlled invoker panic");
+        }
         if job.spec == serde_json::json!("held") {
             cancel.cancelled().await;
             self.cancelled.send(()).unwrap();
@@ -621,6 +624,7 @@ async fn log_levels_emit_each_run_output_and_original_error_without_persisting_l
         let events = log.events();
         assert_eq!(events.len(), 2);
         for event in events {
+            assert_eq!(event.level, sc_observability_types::Level::Info);
             assert_eq!(event.fields["schedule_id"], serde_json::json!(id.get()));
             assert_eq!(event.fields["outcome_kind"], "Ok");
             assert!(event.fields["duration_ns"].is_u64());
@@ -638,6 +642,7 @@ async fn log_levels_emit_each_run_output_and_original_error_without_persisting_l
         };
         let events = log.events();
         assert_eq!(events.len(), 1);
+        assert_eq!(events[0].level, sc_observability_types::Level::Error);
         assert_eq!(
             events[0].fields["error"],
             serde_json::to_value(error).unwrap()

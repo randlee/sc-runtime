@@ -76,3 +76,78 @@ async fn result_write_failure_still_delivers_original_success_and_failure() {
         }
     }).await;
 }
+
+struct ChannelLog {
+    service: sc_observability_types::ServiceName,
+    events: mpsc::UnboundedSender<sc_observability_types::LogEvent>,
+}
+impl sc_command::observability::CanonicalLog for ChannelLog {
+    fn service_name(&self) -> &sc_observability_types::ServiceName {
+        &self.service
+    }
+    fn emit(
+        &self,
+        event: sc_observability_types::LogEvent,
+    ) -> Result<(), sc_observability_types::v2::EventError> {
+        self.events.send(event).unwrap();
+        Ok(())
+    }
+}
+
+#[tokio::test]
+async fn scheduler_logs_completion_write_and_join_failures_and_keeps_running() {
+    guard(async {
+        for spec in ["release", "panic"] {
+            let mut r = rig();
+            let store = FaultStore::default();
+            let (events, mut logged) = mpsc::unbounded_channel();
+            let log = Arc::new(ChannelLog {
+                service: sc_observability_types::ServiceName::new("scheduler-errors").unwrap(),
+                events,
+            });
+            let cron = Cron::new(store.clone(), r.registry.clone(), r.app.clone())
+                .with_clock(r.clock.clone()).with_log(log, LogLevel::Errors);
+            let id = cron.add(new("fault", spec)).await.unwrap();
+            let cancel = CancellationToken::new();
+            let runner = cron.run(cancel.clone());
+            tokio::pin!(runner);
+            settled(runner.as_mut(), &mut r.waits, r.clock.now()).await;
+            r.clock.advance(60);
+            tokio::select! {
+                result = &mut runner => panic!("scheduler exited before invocation: {result:?}"),
+                started = r.started.recv() => { started.unwrap(); }
+            }
+            if spec == "release" {
+                // Only the completion transaction can run while this job is held.
+                store.fail_transaction.store(true, Ordering::SeqCst);
+                r.finish.cancel();
+                tokio::select! {
+                    result = &mut runner => panic!("scheduler exited after write failure: {result:?}"),
+                    result = r.results.recv() => assert!(result.unwrap().1.is_ok()),
+                }
+                assert!(!store.fail_transaction.load(Ordering::SeqCst));
+            }
+            let event = tokio::select! {
+                result = &mut runner => panic!("scheduler exited instead of logging failure: {result:?}"),
+                event = logged.recv() => event.unwrap(),
+            };
+            assert_eq!(event.level, sc_observability_types::Level::Error);
+            let error = event.fields["error"].as_str().unwrap();
+            assert!(error.contains(if spec == "release" { "TEST.RESULT_WRITE" } else { "controlled invoker panic" }));
+            assert!(cron.list().await.unwrap()[0].last_run_at.is_none());
+            cron.remove(&id).await.unwrap();
+            cron.add(new("next", "ok")).await.unwrap();
+            r.clock.advance(60);
+            tokio::select! {
+                result = &mut runner => panic!("scheduler did not continue: {result:?}"),
+                started = r.started.recv() => { started.unwrap(); }
+            }
+            tokio::select! {
+                result = &mut runner => panic!("scheduler exited on next job: {result:?}"),
+                result = r.results.recv() => assert!(result.unwrap().1.is_ok()),
+            }
+            cancel.cancel();
+            runner.await.unwrap();
+        }
+    }).await;
+}
