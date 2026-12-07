@@ -99,8 +99,9 @@ def validate(payload: dict, source: str) -> dict[str, dict[str, float]]:
                 raise ValueError("SQLite reported rates do not match raw samples")
         if medians["sc-runtime"] < medians["atm-core"]:
             raise ValueError(f"SQLite {case} rate below reference median")
-        if case == "write" and medians["sc-runtime"] < 46_000:
-            raise ValueError("SQLite write rate below 46000")
+        floor = 140_000 if case == "write" else 24_000
+        if medians["sc-runtime"] < floor:
+            raise ValueError(f"SQLite {case} rate below {floor}")
         summary[case] = medians
     return summary
 
@@ -118,7 +119,7 @@ def render(payload: dict, summary: dict) -> str:
             if payload.get("status") == "FAIL"
             else "Ten processes per side and case; zero errors and admitted = completed = persisted. "
         )
-        + "Write floor: 46,000 rows/s and at least the reference median.</p>"
+        + "Write median floor: 140,000 rows/s; transaction median floor: 24,000 rows/s; both at least the reference median.</p>"
         "<table><tr><th>Case</th><th>sc-runtime rows/s</th><th>atm-core rows/s</th></tr>"
         + rows
         + "</table></html>\n"

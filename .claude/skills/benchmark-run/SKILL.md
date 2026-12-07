@@ -16,7 +16,8 @@ processes per side and case, 512 callers, 1,000 rows per interval, two rows per
 transaction, at least ten intervals and twenty seconds per process. It compares
 the runtime to the qualified atm-core `08db61f4` binary. Each sample must have
 zero errors and admitted = completed = persisted rows; write median must be at
-least 46,000 rows/s and at least the reference median. The hook campaign runs
+least 140,000 rows/s and transaction median at least 24,000 rows/s. Both medians
+must be at least the corresponding reference median. The hook campaign runs
 the same JSON transformation through sc-cron as Monty, Python and bash, with
 logging Off; it reports cold and warm median and p99 without a latency floor.
 Every invocation must return the expected output.
