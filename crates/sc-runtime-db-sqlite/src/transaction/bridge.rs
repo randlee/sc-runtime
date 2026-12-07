@@ -18,6 +18,23 @@ pub(crate) struct Bridge {
     completed: Arc<std::sync::Mutex<Option<tokio::sync::oneshot::Sender<()>>>>,
 }
 impl Bridge {
+    #[cfg(test)]
+    pub(crate) fn install_closed_for_test(database: &SharedDb, accept_one: bool) {
+        let (sender, mut receiver) = mpsc::channel(1);
+        let worker = if accept_one {
+            Some(std::thread::spawn(move || drop(receiver.blocking_recv())))
+        } else {
+            drop(receiver);
+            None
+        };
+        let bridge = Self {
+            sender: Some(sender),
+            worker,
+            #[cfg(feature = "async")]
+            completed: Default::default(),
+        };
+        assert!(database.transaction_bridge.set(Ok(bridge)).is_ok());
+    }
     #[cfg(feature = "async")]
     #[cfg(test)]
     pub(crate) fn next_completion(&self) -> tokio::sync::oneshot::Receiver<()> {

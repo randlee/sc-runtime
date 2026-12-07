@@ -27,3 +27,20 @@ impl SharedDb {
             .map_err(E::from)?
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn open_reports_closed_bridge_and_dropped_ready_as_closed() {
+        for accept_one in [false, true] {
+            let db = SharedDb::open_in_memory_with_observability(crate::test_util::observability())
+                .unwrap();
+            crate::transaction::Bridge::install_closed_for_test(&db, accept_one);
+            let error = SqliteTx::open(&db).err().expect("closed bridge");
+            assert_eq!(error.kind(), K::Closed);
+            assert_eq!(error.code(), crate::constants::CODE_CHANNEL_CLOSED);
+        }
+    }
+}

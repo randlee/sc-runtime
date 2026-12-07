@@ -23,10 +23,8 @@ impl SqliteTx {
         crate::transaction::Bridge::ingress(db)?
             .send(begin)
             .await
-            .map_err(|_| E::invalid("bridge closed"))?;
-        receiver
-            .await
-            .map_err(|_| E::invalid("ready channel closed"))???;
+            .map_err(|_| closed())?;
+        receiver.await.map_err(|_| closed())???;
         Ok(Self {
             driver,
             pending: false,
@@ -82,6 +80,17 @@ impl Driver {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[tokio::test]
+    async fn open_reports_closed_bridge_and_dropped_ready_as_closed() {
+        for accept_one in [false, true] {
+            let (_dir, path) = crate::test_rows::file();
+            let db = crate::test_rows::open(path).unwrap();
+            crate::transaction::Bridge::install_closed_for_test(&db, accept_one);
+            let error = SqliteTx::open(&db).await.err().expect("closed bridge");
+            assert_eq!(error.kind(), K::Closed);
+            assert_eq!(error.code(), crate::constants::CODE_CHANNEL_CLOSED);
+        }
+    }
     #[tokio::test]
     async fn dropped_producer_rolls_back_before_bridge_reuse() {
         let (_dir, path) = crate::test_rows::file();

@@ -12,7 +12,7 @@ use std::sync::{
 };
 use tokio::sync::mpsc;
 mod bridge;
-#[cfg(feature = "async")]
+#[cfg(any(feature = "async", test))]
 pub(crate) use bridge::Bridge;
 pub(crate) use bridge::Owner;
 pub(crate) type Completion = Box<dyn FnOnce(Option<&StorageError>) + Send>;
