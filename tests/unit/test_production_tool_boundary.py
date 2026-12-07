@@ -27,24 +27,17 @@ RELEASE = (
     "sc-transport",
     "sc-command",
     "sc-runtime",
-    "sc-cron",
-    "sc-cron-commands",
+    "sc-runtime-db-sqlx",
+    "sc-invoke",
 )
 FEATURES = {
-    "sc-storage": (None, "blocking", "async,blocking"),
+    "sc-storage": (None, "sync", "async,sync"),
     "sc-config": (None,),
     "sc-transport": (None, "server"),
     "sc-command": (None, "server"),
     "sc-runtime": (None,),
-    "sc-cron": (None, "monty"),
-    "sc-cron-commands": (
-        None,
-        "schema",
-        "scheduler",
-        "schema,scheduler",
-        "monty",
-        "schema,monty",
-    ),
+    "sc-runtime-db-sqlx": (None, "postgres", "mysql", "postgres,mysql"),
+    "sc-invoke": (None,),
 }
 
 
@@ -199,7 +192,7 @@ def production_path_targets(source, production, parent, candidates):
     return targets
 
 
-def test_only_module_files(files):
+def find_test_only_module_files(files):
     """Keep only test-context modules with no production-reachable path."""
     exempt = module_context._exempt_module_files(files)
     queue = [path.resolve() for path in files if path.resolve() not in exempt]
@@ -234,7 +227,7 @@ def scan(root):
             if tool_package(package):
                 violations.append(f"{crate}: production dependency {package}")
         files = list((folder / "src").rglob("*.rs"))
-        exempt = test_only_module_files(files)
+        exempt = find_test_only_module_files(files)
         for path in files:
             if path.resolve() in exempt:
                 continue
@@ -391,7 +384,7 @@ class ProductionToolBoundaryTests(unittest.TestCase):
             ),
             ["agent-team-mail-core"],
         )
-        self.assertEqual(tree_violations("sc-cron v0.1.1\nmonty v1.6.0\n"), [])
+        self.assertEqual(tree_violations("sc-invoke v0.1.1\nmonty v1.6.0\n"), [])
 
     def test_real_fixture_manifests_reject_production_and_allow_dev_only(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -439,10 +432,10 @@ class ProductionToolBoundaryTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="adapter-tool-guard-") as tmp:
             root = Path(tmp)
             (root / "Cargo.toml").write_text(
-                '[workspace]\nmembers=["crates/sc-cron-commands", "bridge", "forbidden"]\nresolver="2"\n'
+                '[workspace]\nmembers=["crates/sc-runtime-db-sqlx", "bridge", "forbidden"]\nresolver="2"\n'
             )
             for path, name in (
-                ("crates/sc-cron-commands", "sc-cron-commands"),
+                ("crates/sc-runtime-db-sqlx", "sc-runtime-db-sqlx"),
                 ("bridge", "bridge"),
                 ("forbidden", "sc-compose-render"),
             ):
@@ -457,38 +450,36 @@ class ProductionToolBoundaryTests(unittest.TestCase):
                 bridge.read_text()
                 + '[dependencies]\ninnocent={package="sc-compose-render", path="../forbidden"}\n'
             )
-            manifest = root / "crates/sc-cron-commands/Cargo.toml"
+            manifest = root / "crates/sc-runtime-db-sqlx/Cargo.toml"
             base = manifest.read_text()
-            feature_table = '[features]\ndefault=[]\nschema=[]\nmonty=["scheduler"]\n'
+            feature_table = "[features]\ndefault=[]\npostgres=[]\n"
             manifest.write_text(
-                base + feature_table + 'scheduler=["dep:bridge"]\n'
+                base + feature_table + 'mysql=["dep:bridge"]\n'
                 '[dependencies]\nbridge={path="../../bridge", optional=true}\n'
             )
-            profiles = {"sc-cron-commands": FEATURES["sc-cron-commands"]}
+            profiles = {"sc-runtime-db-sqlx": FEATURES["sc-runtime-db-sqlx"]}
             with mock.patch.dict(FEATURES, profiles, clear=True):
                 errors = check_trees(root)
                 self.assertTrue(
-                    any(
-                        "/scheduler links sc-compose-render" in error
-                        for error in errors
-                    ),
+                    any("/mysql links sc-compose-render" in error for error in errors),
                     errors,
                 )
                 self.assertFalse(
                     any(
-                        "/default " in error or "/schema " in error for error in errors
+                        "/default " in error or "/postgres " in error
+                        for error in errors
                     ),
                     errors,
                 )
                 self.assertTrue(
                     any(
-                        "/schema,monty links sc-compose-render" in error
+                        "/postgres,mysql links sc-compose-render" in error
                         for error in errors
                     ),
                     errors,
                 )
                 manifest.write_text(
-                    base + feature_table + "scheduler=[]\n"
+                    base + feature_table + "mysql=[]\n"
                     '[dev-dependencies]\nbridge={path="../../bridge"}\n'
                 )
                 self.assertEqual(check_trees(root), [])
@@ -497,14 +488,14 @@ class ProductionToolBoundaryTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="adapter-source-guard-") as tmp:
             root = Path(tmp)
             (root / "Cargo.toml").write_text('[workspace]\nmembers=["crates/*"]\n')
-            for name in sorted(set(RELEASE) | {"sc-cron-commands"}):
+            for name in sorted(set(RELEASE) | {"sc-runtime-db-sqlx"}):
                 crate = root / "crates" / name
                 (crate / "src").mkdir(parents=True)
                 (crate / "Cargo.toml").write_text(
                     f'[package]\nname="{name}"\nversion="0.0.0"\n'
                 )
                 (crate / "src/lib.rs").write_text("pub fn marker() {}\n")
-            adapter = root / "crates/sc-cron-commands"
+            adapter = root / "crates/sc-runtime-db-sqlx"
             manifest = adapter / "Cargo.toml"
             base = manifest.read_text()
             for kind in ("dependencies", "build-dependencies"):
@@ -514,7 +505,7 @@ class ProductionToolBoundaryTests(unittest.TestCase):
                 )
                 self.assertTrue(
                     any(
-                        "sc-cron-commands: production dependency" in error
+                        "sc-runtime-db-sqlx: production dependency" in error
                         for error in scan(root)
                     )
                 )
@@ -610,6 +601,6 @@ if __name__ == "__main__":
         if errors:
             print("\n".join(errors), file=sys.stderr)
             raise SystemExit(1)
-        print("production tool boundary: PASS (all six release crates)")
+        print(f"production tool boundary: PASS ({len(RELEASE)} production crates)")
     else:
         unittest.main()

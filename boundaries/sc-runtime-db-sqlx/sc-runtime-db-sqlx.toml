@@ -17,7 +17,7 @@ constructor = "public"
 roots = []
 
 [dependencies]
-allowed_dependents = []
+allowed_dependents = ["store-postgres", "store-mysql"]
 allowed_dev_dependencies = ["sc-storage", "tokio"]
 allowed_dev_dependents = []
 allowed_dependencies = ["async-trait", "futures-util", "sc-storage", "sqlx"]

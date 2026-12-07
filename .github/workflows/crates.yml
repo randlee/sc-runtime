@@ -198,9 +198,8 @@ jobs:
           timeout 20s du -sh -- "$RUNNER_TEMP/cargo-target" "$HOME/.cargo/registry" "$GITHUB_WORKSPACE/target" || true
 
 
-  cron-environment-windows:
+  runtime-environment-windows:
     name: Windows hook environment execution
-    # Console build (30 min) + worker (60 min), with setup/other checks margin.
     timeout-minutes: 120
     needs: ci-scope
     if: ${{ needs.ci-scope.outputs.runtime == 'true' }}
