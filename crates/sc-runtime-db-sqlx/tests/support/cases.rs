@@ -109,3 +109,34 @@ async fn narrow_numeric_columns_and_generated_keys_round_trip() {
     drop(store);
     db.close().await;
 }
+
+#[tokio::test]
+async fn failed_generated_key_insert_leaves_no_row() {
+    use sc_storage::conformance::Generated;
+    use sc_storage::{Filter, Reader, Writer};
+    let Some(db) = live_database().await else {
+        return;
+    };
+    let pool = EnginePoolOptions::new()
+        .connect(&db.url())
+        .await
+        .expect("connect");
+    sqlx::query(UNREADABLE_GENERATED_KEY_SQL)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let store = EngineStore::new(pool);
+    let row = Generated {
+        id: 0,
+        label: "unreadable key".into(),
+    };
+    assert!(Writer::<Generated>::insert(&store, &row).await.is_err());
+    assert_eq!(
+        Reader::<Generated>::count(&store, &Filter::all())
+            .await
+            .unwrap(),
+        0
+    );
+    drop(store);
+    db.close().await;
+}

@@ -8,7 +8,8 @@ use sc_storage::{
 use sqlx::{MySql, MySqlConnection};
 use sqlx::{Row, ValueRef};
 
-const CONFLICTS: &[&str] = &["40001", "1213", "1205"];
+// sqlx reports the SQLSTATE; MySQL deadlock 1213 arrives as 40001.
+const CONFLICTS: &[&str] = &["40001"];
 async fn begin(pool: &sqlx::MySqlPool) -> Result<sqlx::Transaction<'static, MySql>, E> {
     let mut connection = pool.acquire().await.map_err(driver)?;
     sqlx::query("SET TRANSACTION ISOLATION LEVEL SERIALIZABLE")

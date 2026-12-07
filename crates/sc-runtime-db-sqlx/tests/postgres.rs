@@ -6,6 +6,8 @@ type EngineStore = PostgresStore;
 type EnginePoolOptions = PgPoolOptions;
 const CREATE_STATEMENTS: &[&str] = sc_storage::conformance::POSTGRES_CREATE_STATEMENTS;
 const NARROW_SQL: &str = "CREATE TABLE narrow_numbers (id SERIAL PRIMARY KEY, small SMALLINT NOT NULL, ratio REAL NOT NULL)";
+// The generated key cannot be read back as i64, so insert must fail and leave no row.
+const UNREADABLE_GENERATED_KEY_SQL: &str = "CREATE TABLE conformance_generated (id TEXT PRIMARY KEY DEFAULT 'not-a-number', label TEXT NOT NULL)";
 const ACQUIRE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
 fn fresh_database_name(prefix: &str) -> String {
     static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
@@ -168,6 +170,47 @@ async fn transaction_uses_serializable_isolation() {
     )
     .await
     .unwrap();
+    drop(store);
+    db.close().await;
+}
+
+#[tokio::test]
+async fn transaction_with_caught_statement_error_commits_nothing() {
+    use sc_storage::conformance::Item;
+    use sc_storage::{Filter, Reader, Transactional, Tx};
+    let Some(db) = live_database().await else {
+        return;
+    };
+    let pool = PgPoolOptions::new().connect(&db.url).await.unwrap();
+    sqlx::query(sqlx::AssertSqlSafe(
+        sc_storage::conformance::POSTGRES_CREATE_STATEMENTS[0],
+    ))
+    .execute(&pool)
+    .await
+    .unwrap();
+    let store = PostgresStore::new(pool);
+    let row = Item {
+        id: 1,
+        label: "first".into(),
+        score: None,
+        ratio: 1.0,
+    };
+    let result = store
+        .transaction(|tx| {
+            let row = row.clone();
+            Box::pin(async move {
+                tx.insert(&row).await?;
+                // The duplicate key aborts the Postgres transaction; the closure ignores the error.
+                let _ = tx.insert(&row).await;
+                Ok(())
+            })
+        })
+        .await;
+    assert!(result.is_err());
+    assert_eq!(
+        Reader::<Item>::count(&store, &Filter::all()).await.unwrap(),
+        0
+    );
     drop(store);
     db.close().await;
 }

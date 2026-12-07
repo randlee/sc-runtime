@@ -32,33 +32,33 @@ macro_rules! adapter_traits {
             where
                 F: for<'t> FnMut(&'t mut Self::Tx) -> BoxFuture<'t, Result<R, E>> + Send,
             {
-                for attempt in 0..5 {
+                let mut attempt = 0;
+                loop {
+                    attempt += 1;
                     let mut tx = $tx {
                         tx: begin(&self.pool).await?,
                     };
-                    let result = match f(&mut tx).await {
+                    let mut result = f(&mut tx).await;
+                    if result.is_ok() {
+                        // Postgres turns COMMIT of an aborted transaction into ROLLBACK and reports Ok.
+                        if let Err(error) = sqlx::query("SELECT 1").execute(&mut *tx.tx).await {
+                            result = Err(driver(error));
+                        }
+                    }
+                    let result = match result {
                         Ok(value) => tx.tx.commit().await.map(|_| value).map_err(driver),
                         Err(error) => {
-                            tx.tx.rollback().await.map_err(driver)?;
+                            // The producer's error is the result; a failed rollback drops the connection.
+                            let _ = tx.tx.rollback().await;
                             Err(error)
                         }
                     };
                     match result {
-                        Err(error) if error.kind() == K::Conflict && attempt < 4 => continue,
-                        Err(error) if error.kind() == K::Conflict => {
-                            return Err(E::new(
-                                K::Conflict,
-                                error.code(),
-                                error.to_string(),
-                                true,
-                                error.recovery(),
-                            )
-                            .with_source(error));
-                        }
+                        // Conflicts carry retryable() true from driver(); the last one is returned as is.
+                        Err(error) if error.kind() == K::Conflict && attempt < 5 => continue,
                         result => return result,
                     }
                 }
-                unreachable!()
             }
         }
         #[async_trait::async_trait]
@@ -76,7 +76,11 @@ macro_rules! adapter_traits {
         #[async_trait::async_trait]
         impl<T: StorageRow> Writer<T> for $store {
             async fn insert(&self, r: &T) -> Result<Vec<V>, E> {
-                insert(&mut *self.pool.acquire().await.map_err(driver)?, r).await
+                // A generated-key conversion error must roll the row back, so insert in a transaction.
+                let mut tx = begin(&self.pool).await?;
+                let key = insert(&mut tx, r).await?;
+                tx.commit().await.map_err(driver)?;
+                Ok(key)
             }
             async fn upsert(&self, r: &T) -> Result<(), E> {
                 let encoded = values(r)?;
