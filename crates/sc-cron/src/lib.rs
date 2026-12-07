@@ -446,12 +446,16 @@ impl<S: Writer<Schedule> + Transactional + 'static> Cron<S> {
     ) -> Result<(), CronError> {
         while !cancel.is_cancelled() {
             let now = self.clock.now();
-            let mut next = now + chrono::Duration::days(1);
-            let rows = self.storage.select(&Query::new(Filter::all())).await?;
+            let mut next = now + chrono::Duration::minutes(1);
+            // REQ-CRON-0110: a storage error is logged; the next tick (at most a minute) retries.
+            let log = |error: CronError| self.log_result(None, Some(format!("{error:?}")));
+            let rows = self.storage.select(&Query::new(Filter::all())).await;
+            let rows = rows.map_err(|error| log(error.into())).unwrap_or_default();
             for mut row in rows.into_iter().filter(|r| r.enabled) {
                 let due = row.next_due_at <= now;
                 if due {
-                    let Some(advanced) = self.advance_due(row.id, now).await? else {
+                    let advanced = self.advance_due(row.id, now).await.map_err(log);
+                    let Some(advanced) = advanced.ok().flatten() else {
                         continue;
                     };
                     row = advanced;

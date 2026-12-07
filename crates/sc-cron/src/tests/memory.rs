@@ -18,6 +18,7 @@ struct State {
 pub(super) struct MemoryStorage {
     state: Arc<Mutex<State>>,
     gate: Arc<Mutex<Option<CommitGate>>>,
+    fail_select: Arc<AtomicBool>,
 }
 pub(super) struct MemoryTx(State);
 #[derive(Clone, Default)]
@@ -47,6 +48,9 @@ impl CommitGate {
     }
 }
 impl MemoryStorage {
+    pub(super) fn fail_next_select(&self) {
+        self.fail_select.store(true, Ordering::SeqCst);
+    }
     pub(super) fn hold_commit(&self) -> CommitGate {
         let gate = CommitGate::default();
         *self.gate.lock().unwrap() = Some(gate.clone());
@@ -126,6 +130,9 @@ impl Reader<Schedule> for MemoryStorage {
         get(&self.state.lock().unwrap(), keys)
     }
     async fn select(&self, q: &Query) -> Result<Vec<Schedule>, E> {
+        if self.fail_select.swap(false, Ordering::SeqCst) {
+            return Err(E::invalid("controlled select failure"));
+        }
         select(&self.state.lock().unwrap(), q)
     }
     async fn count(&self, f: &Filter) -> Result<u64, E> {

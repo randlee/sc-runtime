@@ -589,6 +589,37 @@ async fn schedule_without_future_occurrence_is_never_due() {
 }
 
 #[tokio::test]
+async fn storage_error_is_logged_and_the_next_tick_retries() {
+    guard(async {
+        let mut r = rig();
+        let log = Arc::new(sc_command::observability::RecordingCanonicalLog::new(
+            sc_observability_types::ServiceName::new("cron-test").unwrap(),
+        ));
+        let storage = MemoryStorage::default();
+        let c = Cron::new(storage.clone(), r.registry.clone(), r.app.clone())
+            .with_clock(r.clock.clone())
+            .with_log(log.clone(), LogLevel::Errors);
+        c.add(new("retried", "ok")).await.unwrap();
+        storage.fail_next_select();
+        let cancel = CancellationToken::new();
+        let runner = c.run(cancel.clone());
+        tokio::pin!(runner);
+        // The failed scan leaves the loop waiting for its next tick, not returned.
+        settled(runner.as_mut(), &mut r.waits, r.clock.now()).await;
+        let events = log.events();
+        assert_eq!(events.len(), 1);
+        assert_eq!(events[0].level, sc_observability_types::Level::Error);
+        assert!(events[0].fields["error"].as_str().unwrap().contains("controlled select failure"));
+        assert!(r.started.try_recv().is_err());
+        r.clock.advance(60);
+        tokio::select! { _ = &mut runner => panic!("early exit"), result = r.results.recv() => { assert!(result.unwrap().1.is_ok()); } }
+        cancel.cancel();
+        runner.await.unwrap();
+    })
+    .await;
+}
+
+#[tokio::test]
 async fn add_at_half_minute_uses_next_full_minute() {
     guard(async {
         let r = rig();
