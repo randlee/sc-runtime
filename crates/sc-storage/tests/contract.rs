@@ -173,6 +173,7 @@ fn errors_retain_machine_fields_and_share_original_engine_source() {
 }
 // Compiler checks for external adapter callers in every selected mode.
 #[cfg(feature = "async")]
+#[sc_lint_attributes::sc_lint(record("REQ-STO-0101"))]
 pub fn async_reader_consumer<S: sc_storage::Reader<Record>>(s: &S, q: &Query, f: &Filter) {
     fn send(_: impl Send) {}
     send(s.get(&[V::Text("t".into()), V::Integer(1)]));
@@ -180,6 +181,7 @@ pub fn async_reader_consumer<S: sc_storage::Reader<Record>>(s: &S, q: &Query, f:
     send(s.count(f));
 }
 #[cfg(feature = "async")]
+#[sc_lint_attributes::sc_lint(record("REQ-STO-0102"))]
 pub fn async_writer_consumer<S: sc_storage::Writer<Record>>(s: &S, row: &Record, f: &Filter) {
     fn send(_: impl Send) {}
     send(s.insert(row));
@@ -188,6 +190,7 @@ pub fn async_writer_consumer<S: sc_storage::Writer<Record>>(s: &S, row: &Record,
     send(s.delete_where(f));
 }
 #[cfg(feature = "sync")]
+#[sc_lint_attributes::sc_lint(record("REQ-STO-0105"))]
 pub fn sync_consumer<S: sc_storage::sync::Writer<Record>>(
     s: &S,
     row: &Record,

@@ -1,10 +1,13 @@
 use crate::{StorageError, StorageRow, StorageValue};
+use sc_lint_attributes::sc_lint;
 #[derive(Clone, Copy, Debug)]
+#[sc_lint(record("REQ-STO-0103"))]
 pub enum Dir {
     Asc,
     Desc,
 }
 #[derive(Clone, Debug, Default)]
+#[sc_lint(record("REQ-STO-0103"))]
 pub struct Filter(Vec<(String, &'static str, Vec<StorageValue>)>);
 impl Filter {
     pub fn all() -> Self {
@@ -60,6 +63,7 @@ impl Filter {
     }
 }
 #[derive(Clone, Debug)]
+#[sc_lint(record("REQ-STO-0103"))]
 pub struct Query {
     filter: Filter,
     order: Vec<(String, Dir)>,

@@ -1,11 +1,13 @@
 //! Phase-h revision 3 storage contract; async and sync storage ports.
 #![forbid(unsafe_code)]
+use sc_lint_attributes::sc_lint;
 mod error;
 mod query;
 mod value;
 pub use error::{StorageError, StorageErrorKind};
 pub use query::{Dir, Filter, Query};
 pub use value::StorageValue;
+#[sc_lint(record("REQ-STO-0002"))]
 pub trait StorageRow: Sized + Send + Sync + 'static {
     const TABLE: &'static str;
     const COLUMNS: &'static [&'static str];

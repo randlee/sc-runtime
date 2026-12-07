@@ -25,6 +25,7 @@ pub const MYSQL_CREATE_STATEMENTS: &[&str] = &[
     "CREATE TABLE conformance_generated(id BIGINT AUTO_INCREMENT PRIMARY KEY,label TEXT NOT NULL)",
 ];
 #[derive(Clone, Debug, PartialEq)]
+#[sc_lint_attributes::sc_lint(record("REQ-STO-0006"))]
 pub struct Item {
     pub id: i64,
     pub label: String,
@@ -63,6 +64,7 @@ impl StorageRow for Item {
     }
 }
 #[derive(Clone, Debug, PartialEq)]
+#[sc_lint_attributes::sc_lint(record("REQ-STO-0006"))]
 pub struct Pair {
     pub tenant: String,
     pub sequence: i64,
@@ -91,6 +93,7 @@ impl StorageRow for Pair {
     }
 }
 #[derive(Clone, Debug, PartialEq)]
+#[sc_lint_attributes::sc_lint(record("REQ-STO-0006"))]
 pub struct Generated {
     pub id: i64,
     pub label: String,
@@ -111,6 +114,7 @@ impl StorageRow for Generated {
     }
 }
 /// Seed these rows before invoking a reader-only suite.
+#[sc_lint_attributes::sc_lint(record("REQ-STO-0006"))]
 pub fn reader_rows() -> Vec<Item> {
     vec![
         item(1, "alpha", Some(10)),
@@ -196,8 +200,10 @@ struct State {
 }
 /// Generic in-memory test adapter. Transactions make at most five attempts.
 #[derive(Clone, Default)]
+#[sc_lint_attributes::sc_lint(record("REQ-STO-0006"))]
 pub struct MemoryStorage(Arc<Mutex<State>>);
 /// Exclusive transaction handle of the memory test adapter.
+#[sc_lint_attributes::sc_lint(record("REQ-STO-0006"))]
 pub struct MemoryTx {
     state: State,
 }
@@ -543,6 +549,7 @@ mod async_model {
         }
     }
     /// Reader-only conformance; seed reader_rows() through the adapter's write port first.
+    #[sc_lint_attributes::sc_lint(record("REQ-STO-0006"))]
     pub async fn run_reader_suite<R: Reader<Item>>(reader: &R) -> Result<(), E> {
         assert_eq!(Reader::<Item>::count(reader, &Filter::all()).await?, 4);
         assert_eq!(
@@ -586,6 +593,7 @@ mod async_model {
         Ok(())
     }
     /// Runs the writer, key-shape, predicate, paging and transaction acceptance cases.
+    #[sc_lint_attributes::sc_lint(record("REQ-STO-0006"))]
     pub async fn run_suite<A, F>(make: F) -> Result<(), E>
     where
         A: Writer<Item> + Writer<Pair> + Writer<Generated> + Transactional,
@@ -798,6 +806,7 @@ mod sync_model {
         }
     }
     /// Reader-only conformance; seed reader_rows() through the adapter's write port first.
+    #[sc_lint_attributes::sc_lint(record("REQ-STO-0006"))]
     pub fn run_reader_suite<R: Reader<Item>>(reader: &R) -> Result<(), E> {
         assert_eq!(Reader::<Item>::count(reader, &Filter::all())?, 4);
         assert_eq!(
@@ -834,6 +843,7 @@ mod sync_model {
         Ok(())
     }
     /// Runs the writer, key-shape, predicate, paging and transaction acceptance cases.
+    #[sc_lint_attributes::sc_lint(record("REQ-STO-0006"))]
     pub fn run_suite<A, F>(make: F) -> Result<(), E>
     where
         A: Writer<Item> + Writer<Pair> + Writer<Generated> + Transactional,

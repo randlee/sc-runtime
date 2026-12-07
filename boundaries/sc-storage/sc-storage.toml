@@ -17,7 +17,7 @@ roots = []
 
 [dependencies]
 allowed_dependents = ["sc-runtime-db-sqlite", "sc-cron"]
-allowed_dependencies = ["async-trait", "futures"]
+allowed_dependencies = ["async-trait", "futures", "sc-lint-attributes"]
 allowed_dev_dependencies = []
 forbidden_edges = [
   "sc-storage -> sc-config",
