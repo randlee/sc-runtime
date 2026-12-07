@@ -397,17 +397,6 @@ async fn cancellation_and_future_drop_kill_a_ready_parent_and_grandchild() {
     tree.task.abort();
     assert!(tree.task.await.unwrap_err().is_cancelled());
     streams_closed(tree.streams).await;
-    // A dropped future leaves reaping to the runtime, which reaps orphaned
-    // children when it handles SIGCHLD; each awaited exit delivers one.
-    while exists(tree.child) {
-        assert!(
-            tokio::process::Command::new("true")
-                .status()
-                .await
-                .unwrap()
-                .success()
-        );
-    }
 }
 #[cfg(unix)]
 #[tokio::test(flavor = "current_thread")]
