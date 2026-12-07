@@ -272,66 +272,158 @@ async fn spawn_and_pre_cancel_fail_without_successful_output() {
         ErrorKind::Cancelled
     );
 }
+// The child points its stdout and stderr at FIFOs the test reads, then forks;
+// the grandchild inherits both. Each stream reaches EOF only once every holder
+// has exited. Both processes then block reading a FIFO the test holds open.
 #[cfg(unix)]
-async fn running_tree() -> (
-    tokio::task::JoinHandle<Result<Vec<Value>, InvokeError>>,
-    CancellationToken,
-    tokio::net::TcpStream,
-) {
-    use tokio::io::AsyncReadExt;
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let address = listener.local_addr().unwrap();
-    let j = job(&format!(
-        "import os,socket,struct\ns=socket.create_connection(('127.0.0.1',{}))\nr,w=os.pipe()\npid=os.fork()\nif pid == 0:\n os.close(r); os.write(w,b'R'); os.close(w); s.recv(1)\nelse:\n os.close(w); assert os.read(r,1)==b'R'; os.close(r); print(os.getpid(),pid,flush=True); s.sendall(struct.pack('!II',os.getpid(),pid)); s.recv(1)",
-        address.port()
-    ));
-    let cancel = CancellationToken::new();
-    let token = cancel.clone();
+struct Tree {
+    task: tokio::task::JoinHandle<Result<Vec<Value>, InvokeError>>,
+    child: u32,
+    streams: [std::thread::JoinHandle<()>; 2],
+    _hold: std::fs::File,
+    _dir: tempfile::TempDir,
+}
+#[cfg(unix)]
+async fn running_tree(timeout: Duration, cancel: CancellationToken) -> Tree {
+    use std::io::{BufRead, Read};
+    let dir = tempfile::tempdir().unwrap();
+    let fifo = |name: &str| {
+        let path = dir.path().join(name);
+        assert!(
+            std::process::Command::new("mkfifo")
+                .arg(&path)
+                .status()
+                .unwrap()
+                .success()
+        );
+        path
+    };
+    let (out, err, hold) = (fifo("out"), fifo("err"), fifo("hold"));
+    // Read-write open never blocks, so the test is a writer before the child reads.
+    let hold_file = std::fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open(&hold)
+        .unwrap();
+    let mut j = job(
+        "import os,sys\nfor fd,path in ((1,sys.argv[1]),(2,sys.argv[2])):\n f=os.open(path,os.O_WRONLY); os.dup2(f,fd); os.close(f)\nh=os.open(sys.argv[3],os.O_RDONLY)\nr,w=os.pipe()\npid=os.fork()\nif pid == 0:\n os.close(r); os.write(w,b'R'); os.close(w); os.read(h,1)\nelse:\n os.close(w); assert os.read(r,1)==b'R'; os.close(r); os.write(1,f'{os.getpid()} {pid}\\n'.encode()); os.read(h,1)",
+    );
+    for path in [&out, &err, &hold] {
+        j.spec["argv"].as_array_mut().unwrap().push(json!(path));
+    }
+    j.timeout = timeout;
     let task = tokio::spawn(async move {
         ProcessInvoker
-            .invoke(&j, &json!(null), &Env::new(), token)
+            .invoke(&j, &json!(null), &Env::new(), cancel)
             .await
     });
-    let (mut stream, _) = tokio::time::timeout(Duration::from_secs(1800), listener.accept())
-        .await
+    // Opening a FIFO for reading blocks until the child opens it for writing.
+    let (ids, ready) = tokio::sync::oneshot::channel();
+    let stdout = std::thread::spawn(move || {
+        let mut reader = std::io::BufReader::new(std::fs::File::open(out).unwrap());
+        let mut line = String::new();
+        reader.read_line(&mut line).unwrap();
+        ids.send(line).unwrap();
+        let mut rest = Vec::new();
+        reader.read_to_end(&mut rest).unwrap();
+        assert!(rest.is_empty());
+    });
+    let stderr = std::thread::spawn(move || {
+        let mut rest = Vec::new();
+        std::fs::File::open(err)
+            .unwrap()
+            .read_to_end(&mut rest)
+            .unwrap();
+    });
+    let line = ready.await.unwrap();
+    let pids: Vec<u32> = line
+        .split_whitespace()
+        .map(|p| p.parse().unwrap())
+        .collect();
+    assert!(pids.len() == 2 && pids[0] > 0 && pids[1] > 0 && pids[0] != pids[1]);
+    assert!(exists(pids[0]));
+    Tree {
+        task,
+        child: pids[0],
+        streams: [stdout, stderr],
+        _hold: hold_file,
+        _dir: dir,
+    }
+}
+#[cfg(unix)]
+fn exists(pid: u32) -> bool {
+    std::process::Command::new("kill")
+        .args(["-0", &pid.to_string()])
+        .stderr(std::process::Stdio::null())
+        .status()
         .unwrap()
-        .unwrap();
-    let mut ready = [0; 8];
-    tokio::time::timeout(Duration::from_secs(1800), stream.read_exact(&mut ready))
-        .await
-        .unwrap()
-        .unwrap();
-    let parent = u32::from_be_bytes(ready[..4].try_into().unwrap());
-    let grandchild = u32::from_be_bytes(ready[4..].try_into().unwrap());
-    assert!(parent > 0 && grandchild > 0 && parent != grandchild);
-    (task, cancel, stream)
+        .success()
+}
+// Both inherited streams reach EOF: the grandchild and the child have exited.
+#[cfg(unix)]
+async fn streams_closed(streams: [std::thread::JoinHandle<()>; 2]) {
+    tokio::task::spawn_blocking(move || {
+        for stream in streams {
+            stream.join().unwrap();
+        }
+    })
+    .await
+    .unwrap();
 }
 #[cfg(unix)]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn cancellation_and_future_drop_kill_a_ready_parent_and_grandchild() {
-    use tokio::io::AsyncReadExt;
-    let (task, cancel, mut stream) = running_tree().await;
+    let cancel = CancellationToken::new();
+    let tree = running_tree(Duration::from_secs(1800), cancel.clone()).await;
     cancel.cancel();
-    assert_eq!(task.await.unwrap().unwrap_err().kind, ErrorKind::Cancelled);
     assert_eq!(
-        tokio::time::timeout(Duration::from_secs(1800), stream.read_u8())
-            .await
-            .unwrap()
-            .unwrap_err()
-            .kind(),
-        std::io::ErrorKind::UnexpectedEof
+        tree.task.await.unwrap().unwrap_err().kind,
+        ErrorKind::Cancelled
     );
-    let (task, _, mut stream) = running_tree().await;
-    task.abort();
-    assert!(task.await.unwrap_err().is_cancelled());
+    streams_closed(tree.streams).await;
+    assert!(!exists(tree.child));
+
+    let tree = running_tree(Duration::from_secs(1800), CancellationToken::new()).await;
+    tree.task.abort();
+    assert!(tree.task.await.unwrap_err().is_cancelled());
+    streams_closed(tree.streams).await;
+    // A dropped future leaves reaping to the runtime, which reaps orphaned
+    // children when it handles SIGCHLD; each awaited exit delivers one.
+    while exists(tree.child) {
+        assert!(
+            tokio::process::Command::new("true")
+                .status()
+                .await
+                .unwrap()
+                .success()
+        );
+    }
+}
+#[cfg(unix)]
+#[tokio::test(flavor = "current_thread")]
+async fn timeout_kills_a_ready_parent_and_grandchild() {
+    // The paused clock moves only when the runtime is idle; the spinner keeps
+    // it busy, so the 1 ms timeout cannot expire until the tree is ready.
+    tokio::time::pause();
+    let busy = CancellationToken::new();
+    let spinner = tokio::spawn({
+        let busy = busy.clone();
+        async move {
+            while !busy.is_cancelled() {
+                tokio::task::yield_now().await;
+            }
+        }
+    });
+    let tree = running_tree(Duration::from_millis(1), CancellationToken::new()).await;
+    tokio::time::advance(Duration::from_millis(1)).await;
+    busy.cancel();
+    spinner.await.unwrap();
     assert_eq!(
-        tokio::time::timeout(Duration::from_secs(1800), stream.read_u8())
-            .await
-            .unwrap()
-            .unwrap_err()
-            .kind(),
-        std::io::ErrorKind::UnexpectedEof
+        tree.task.await.unwrap().unwrap_err().kind,
+        ErrorKind::TimedOut
     );
+    streams_closed(tree.streams).await;
+    assert!(!exists(tree.child));
 }
 #[cfg(unix)]
 #[tokio::test]
