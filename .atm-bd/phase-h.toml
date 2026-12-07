@@ -1,7 +1,7 @@
 # Copied from atm-bd docs/atm-bd/phase-template.toml at da9ee97.
 phase = "h"
 team = "run"
-phase-lead = "run-lead"
+phase-lead = "apyr"
 integration_branch = "integrate/phase-h"
 
 [[hooks]]

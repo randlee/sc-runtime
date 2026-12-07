@@ -4,7 +4,7 @@ phase = "h"
 epic = "run-phase-h"
 mode = "lite"
 team = "run"
-phase-lead = "run-lead"          # pyr (fable) is unavailable for phase-h
+phase-lead = "apyr"              # pyr and run-lead are unavailable for phase-h (Rand 17:55: "apyr will start")
 architect = "apyr"               # wave triage assignee; wave teammate name hex-arch-<wave> is not on the run roster
 reviewer = "apyr"                # hexide-bd-reviewer assignee
 quality = "run-qa"               # qa-role member
@@ -22,7 +22,7 @@ waves = ["run-qg3t", "run-3f8d", "run-49h5", "run-faw6", "run-phase-h.11"]  # wa
 decisions = ["run-phase-h.1", "run-phase-h.2", "run-phase-h.3", "run-phase-h.8"]  # all closed: .1 .2 .8 by Rand 14:40, .3 by Rand 14:49
 landing = ["run-phase-h.4", "run-phase-h.5", "run-phase-h.6", "run-phase-h.7"]
 plan_review = "run-phase-h.9"
-sc_lint_release = "run-phase-h.10"  # owner task (publish = Rand); run-cytb and run-o4ow depend on it
+sc_lint_release = "run-phase-h.10"  # owner task (publish = Rand); blocks only LandPhase run-phase-h.7 (Rand 17:47: no dev bead waits)
 
 # Devs on the run roster (codex). Level f = runl (luna), n = runt (terra), h = runs (sol).
 [devs]
@@ -64,7 +64,7 @@ frozen = true
 target = 4080
 frozen = true
 
-# Deleted in wave 1 (limit 0; sc-lint takes no zero budget, so the entry is removed).
+# Deleted in wave 1 (limit 0).
 [budget.removed]
 crates = ["sc-cron (old)", "sc-cron-commands"]
 target = 0

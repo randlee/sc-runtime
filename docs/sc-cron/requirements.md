@@ -353,7 +353,7 @@ The app supplies a function that builds each run's environment (phase-h PRD sect
 ## REQ-CRON-0110: Runs are logged unless the app turns logging down
 
 **Status:** Proposed
-**Version:** 0.1.0
+**Version:** 0.2.0
 **Created:** 2026-12-06
 **Last Updated:** 2026-12-06
 **Owner:** arch-ai
@@ -366,7 +366,9 @@ The app supplies a function that builds each run's environment (phase-h PRD sect
 - Each event emitted at `LogLevel::All` MUST contain the schedule id.
 - Each event emitted at `LogLevel::All` MUST contain the outcome kind.
 - Each event emitted at `LogLevel::All` MUST contain the run duration.
+- Each event emitted at `LogLevel::All` MUST contain the output lines returned by the hook.
 - At `LogLevel::Errors`, sc-cron MUST emit events only for failed runs.
+- Each event emitted at `LogLevel::Errors` MUST contain the run error.
 - At `LogLevel::Off`, sc-cron MUST emit no events.
 - The generated daemon MUST pass its sc-observability canonical log to `Cron::with_log`.
 - When its configuration sets no `cron.log_level`, the generated daemon MUST select `LogLevel::All`.
@@ -377,18 +379,18 @@ The app supplies a function that builds each run's environment (phase-h PRD sect
 **MUST NOT statements:**
 
 - sc-cron MUST NOT include environment values in log events.
-- The run log MUST NOT contain output lines returned by the hook.
 
 ### Rationale
 
-Logging defaults to all; the app can set errors-only or off, and benchmarks run with off (phase-h PRD section 2, Cron output). The log receiver is the app's `sc_command::observability::SharedCanonicalLog`; this record is the one place the event content and levels are defined. The scaffolded daemon is set up to log with the sc-observability logger injected (Rand, 6 Dec 2026 16:09).
+Cron logs the lines a hook returns instead of storing them (REQ-CRON-0108). Logging defaults to all; the app can set errors-only or off, and benchmarks run with off (phase-h PRD section 2, Cron output). The log receiver is the app's `sc_command::observability::SharedCanonicalLog`; this record is the one place the event content and levels are defined. The scaffolded daemon is set up to log with the sc-observability logger injected (Rand, 6 Dec 2026 16:09).
 
 ### Success Criteria
 
 **Acceptance Criteria:**
 
 - [ ] A recording receiver sees 2 events for 2 runs at `All`.
-- [ ] A recording receiver sees 1 event for one failure at `Errors`.
+- [ ] A recording receiver sees 1 event for one failure at `Errors`, and that event contains the run error.
+- [ ] At `All`, a run whose hook returns two lines produces an event that contains both lines.
 - [ ] A recording receiver sees 0 events at `Off`.
 - [ ] A daemon generated with its default configuration emits one cron run event for each run to its sc-observability log.
 

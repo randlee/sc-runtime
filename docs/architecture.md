@@ -3039,9 +3039,7 @@ this record, and this record does not change when the guideline does.
 A review checks a new edge, a new public item and a new copy of a capability
 against decisions 2 to 5, and asks for the stated reason when one departs.
 Code is not written for a rule alone: a port is added when two crates need
-it, not before. The first application is the test harness for child
-processes, which is cut to one implementation over
-`sc_cron::process::supervise` with one stated Python departure.
+it, not before.
 
 Enforced by: decision 2: the boundary manifests and `sc-lint-boundary`
 ([REQ-RUN-0005](requirements.md)). Decision 4:

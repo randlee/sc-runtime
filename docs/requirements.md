@@ -484,18 +484,13 @@ state it.
    | Crate | Workspace crates it depends on | Forbidden edges (`forbidden_edges`) |
    |---|---|---|
    | `sc-config` | none | `sc-transport`, `sc-command`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-cron`, `sc-observability`, `sc-observability-otlp`, `sc-observability-types`, `tokio` |
-   | `sc-config-py` | MUST: `sc-config` with its `yaml` and `toml` cargo features. No workspace crate depends on `sc-config-py` | `sc-transport`, `sc-command`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-cron`, `sc-cron-commands` |
+   | `sc-config-py` | MUST: `sc-config` with its `yaml` and `toml` cargo features. No workspace crate depends on `sc-config-py` | `sc-transport`, `sc-command`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-cron` |
    | `sc-transport` | none | `sc-config`, `sc-command`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-cron`, `sc-observability`, `sc-observability-otlp`, `sc-observability-types` |
    | `sc-command` | none | `sc-config`, `sc-transport`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-cron`, `sc-observability`, `sc-observability-otlp` |
    | `sc-runtime` | MUST: `sc-transport` with its `server` cargo feature, `sc-command` with its `server` cargo feature, and `sc-observability-types` for the injected canonical logger contract. The edge `sc-runtime` -> `sc-config` is absent | `sc-runtime-db-sqlite`, `sc-cron`, `sqlx` (cargo tree; not a workspace member), `sc-observability`, `sc-observability-otlp` |
 | `sc-runtime-db-sqlite` | none | `sc-config`, `sc-transport`, `sc-command`, `sc-runtime`, `sc-cron`. `sqlx` is absent and is checked with `cargo tree`, because it is not a workspace member |
 | `sc-cron` | MUST: registry `sc-observability-types`; TEMPORARY `sc-command` at the shared workspace version, defaults off/no features, for the contract (ADR-RUN-0017) | `sc-config`, `sc-transport`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-observability`, `sc-observability-otlp`. `sqlx` is absent and is checked with `cargo tree` |
-| `sc-cron-commands` (Phase C target) | defaults-off `sc-command`; optional `sc-cron` under non-default scheduler feature | `sc-config`, `sc-transport`, `sc-runtime`, `sc-runtime-db-sqlite`, full observability/OTLP and production tool crates |
 
-Phase C also forbids sc-command→sc-cron-commands and
-sc-runtime→sc-cron-commands. The adapter is an allowed dependent of command
-and, only with scheduler enabled, cron. These planned edges are implemented
-by c-1 boundary manifests and checked by c-6/c-4 isolated graph tests.
 
 `sc-observability-types` is an allowed dependency of `sc-command`,
 `sc-runtime`, and `sc-cron`; the latter two import the temporary command
@@ -3854,17 +3849,6 @@ workflow bypass or publication authority follows from these declarations.
 
 ## NFR-RUN-0001: A CLI never links server-side dependencies
 
-Phase C planned amendment, owned by c-1: the closed generated-CLI allowlist
-below additionally permits defaults-only sc-cron-commands DTOs when standard
-cron commands are explicitly selected, directly or through api-types. This is
-the sole shared CronRequest identity, not a copied wire DTO. The exception
-introduces no scheduler/server/SQLite/Tokio/Monty dependency through the adapter
-edge and changes
-none of the existing forbidden normal edges. C-3's isolated CLI graph proof
-and c-4's registry repetition verify the amended rule; default-off generation
-is unchanged. Phase-h removes that narrow optional adapter edge with the
-sc-cron-commands crate (ADR-RUN-0025).
-
 **Status:** Active  
 **Version:** 0.1.0  
 
@@ -4712,8 +4696,7 @@ Performance must meet or exceed atm-core for SQLite; the SQLite floor stays 46,0
 
 **MUST NOT statements:**
 
-- A pull request MUST NOT set a crate's budget to a value other than the frozen value recorded in its bead.
-- A per-crate budget change other than setting the frozen value recorded in a bead MUST NOT merge without the owner's approval.
+- A per-crate budget change MUST NOT merge in the same pull request as code scored against that budget.
 - A production-line count exclusion change MUST NOT merge in the same pull request as the code the exclusion measures.
 
 ### Rationale
