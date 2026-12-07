@@ -28,7 +28,11 @@ Anchor: Each phase-h crate is a reusable library that follows Hexide patterns an
 
 > sc-runtime is scaffolding and re-usable crates following hexide patterns
 
-Said by Rand, Rand's verbatim words, relayed by arch-ai to the phase-h planner on 6 Dec 2026; original message time not given, 2026-12-06. Status: locked. Version 2.
+Said by Rand, Rand's verbatim words, relayed by arch-ai to the phase-h planner on 6 Dec 2026; original message time not given, 2026-12-06. Status: locked. Version 3.
+
+> keep it moving; Hexide review --aggressive EVERY wave and triage.
+
+Amended by Rand 2026-12-07 (direct instruction relayed by apyr): the final wave is aggressive too; the final phase review mode is unchanged.
 
 Summary: reusable Hexide crates
 
@@ -180,7 +184,7 @@ Scope: sc-invoke, monty-invoke, sc-cron
 
 ## ANC-014
 
-Anchor: Every phase-h wave except the final one has a hexide-review --aggressive bead, the final wave has a --conservative one, and every wave has a hexide-bd-architect triage of its QA and hexide-review findings.
+Anchor: Every phase-h wave, the final wave included, has a hexide-review --aggressive bead, and every wave has a hexide-bd-architect triage of its QA and hexide-review findings.
 
 > We must have hexide-review --aggressive on all waves (excluding the final which is conservative). hexide-bd-architect triage of every wave qa + hex-review findings mandetory.
 
