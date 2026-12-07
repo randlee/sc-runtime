@@ -126,6 +126,7 @@ pub(crate) struct ReadOp {
     sql: String,
     params: Vec<StorageValue>,
     readonly: bool,
+    pub(crate) validate: fn(ReadOutput) -> Result<ReadOutput, StorageError>,
 }
 impl ReadOp {
     pub(crate) fn raw(sql: String, params: Vec<StorageValue>) -> Self {
@@ -133,6 +134,7 @@ impl ReadOp {
             sql,
             params,
             readonly: false,
+            validate: Ok,
         }
     }
     pub(crate) fn read_only(mut self, readonly: bool) -> Self {
@@ -156,7 +158,8 @@ impl ReadOp {
                     .collect()
             })
             .map_err(writer_error)?;
-        rows.collect::<Result<Vec<_>, _>>().map_err(writer_error)
+        let rows = rows.collect::<Result<Vec<_>, _>>().map_err(writer_error)?;
+        (self.validate)(rows)
     }
 }
 fn native_values(values: &[StorageValue]) -> Result<Vec<SqlValue>, rusqlite::Error> {

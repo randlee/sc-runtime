@@ -17,15 +17,21 @@ pub trait SqlWriter: SqlReader {
     $($async)? fn execute(&mut self, sql: &str, params: &[V]) -> Result<u64, E>;
 }
 impl SqliteTx {
-    $($async)? fn raw_query(&mut self, sql: &str, params: &[V], readonly: bool) -> Result<Vec<Vec<V>>, E> {
-        let op = ReadOp::raw(sql.into(), {
-            params.iter().try_for_each(V::validate)?;
-            params.to_vec()
-        }).read_only(readonly);
+    $($async)? fn read(&mut self, op: ReadOp) -> Result<Vec<Vec<V>>, E> {
         self.pending = true;
         let result = self.driver.$call(|reply| Command::Read(op, reply))$($wait)*;
         self.pending = false;
         result
+    }
+    $($async)? fn raw_query(&mut self, sql: &str, params: &[V], readonly: bool) -> Result<Vec<Vec<V>>, E> {
+        params.iter().try_for_each(V::validate)?;
+        self.read(ReadOp::raw(sql.into(), params.to_vec()).read_only(readonly))$($wait)*
+    }
+    $($async)? fn insert_row<T: StorageRow>(&mut self, sql: &str, values: &[V]) -> Result<Vec<V>, E> {
+        let mut op = ReadOp::raw(sql.into(), values.to_vec());
+        op.validate = |rows| inserted::<T>(rows).map(|key| vec![key]);
+        self.read(op)$($wait)*?
+            .pop().ok_or_else(|| E::invalid("missing inserted key"))
     }
     $($async)? fn write(&mut self, op: WriteOp) -> Result<u64, E> {
         self.pending = true;
@@ -88,7 +94,7 @@ impl Tx for SqliteTx {
     }
     $($async)? fn insert<T: StorageRow>(&mut self, row: &T) -> Result<Vec<V>, E> {
         let (sql, values) = insert_sql(row)?;
-        inserted::<T>(self.raw_query(&sql, &values, false)$($wait)*?)
+        self.insert_row::<T>(&sql, &values)$($wait)*
     }
     $($async)? fn upsert<T: StorageRow>(&mut self, row: &T) -> Result<(), E> {
         let op = WriteOp::write(row)?;
@@ -139,7 +145,7 @@ impl SharedDb {
         values: Vec<V>,
     ) -> Result<Vec<V>, E> {
         Transactional::transaction(self, move |tx| {
-            producer!((sql, values) { inserted::<T>(tx.raw_query(&sql, &values, false)$($wait)*?) })
+            producer!((sql, values) { tx.insert_row::<T>(&sql, &values)$($wait)* })
         })
         $($wait)*
     }

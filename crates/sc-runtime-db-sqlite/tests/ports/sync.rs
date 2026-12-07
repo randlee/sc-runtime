@@ -274,3 +274,34 @@ fn sql_reader_refuses_writes_with_returning_and_transaction_remains_usable() {
     .unwrap();
     assert_eq!(Reader::<Item>::count(&db, &Filter::all()).unwrap(), 1);
 }
+
+#[test]
+fn rejected_insert_rolls_back_its_trigger_effects_when_error_is_caught() {
+    let (_directory, db) = database();
+    db.apply_schema("CREATE TABLE audit(message TEXT); CREATE TABLE text_keys(id TEXT PRIMARY KEY DEFAULT 'bad', body TEXT); CREATE TRIGGER ignore_item BEFORE INSERT ON items WHEN NEW.name='refused' BEGIN INSERT INTO audit VALUES('leaked'); SELECT RAISE(IGNORE); END;").unwrap();
+    Transactional::transaction(&db, |tx| {
+        assert_eq!(
+            Tx::insert(tx, &item("refused", None)).unwrap_err().code(),
+            "STO.INVALID"
+        );
+        assert_eq!(
+            Tx::insert(tx, &BadGenerated).unwrap_err().code(),
+            "STO.INVALID"
+        );
+        Tx::insert(tx, &item("accepted", None))?;
+        Ok(())
+    })
+    .unwrap();
+    Transactional::transaction(&db, |tx| {
+        assert_eq!(
+            (
+                SqlReader::query(tx, "SELECT message FROM audit", &[])?,
+                SqlReader::query(tx, "SELECT id FROM text_keys", &[])?
+            ),
+            (Vec::<Vec<V>>::new(), Vec::<Vec<V>>::new())
+        );
+        assert_eq!(Tx::count::<Item>(tx, &Filter::all())?, 1);
+        Ok(())
+    })
+    .unwrap();
+}
