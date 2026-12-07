@@ -28,7 +28,6 @@ use std::time::Duration;
 
 #[cfg(test)]
 use sc_storage::{Filter, Reader};
-#[cfg(test)]
 use schema::{EngineStore, RowRecord, StoreTarget, TableName};
 #[cfg(test)]
 use sqlx::mysql::MySqlPool;
