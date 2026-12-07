@@ -188,25 +188,25 @@ name = "sc-runtime-db-sqlite-tree"
 command = ["bash", "-lc", "tree=$(cargo tree -p sc-runtime-db-sqlite -e normal --prefix none); echo \"$tree\" | grep -Eq '^sqlx' && exit 1; echo \"$tree\" | grep -Eq '^sc-observability' && exit 1; echo \"$tree\" | grep -Eq '^(sc-config|sc-transport|sc-command|sc-runtime) ' && exit 1; true"]
 
 [[tool.sc-lint.test]]
-name = "sc-storage-blocking"
-command = ["cargo", "test", "-p", "sc-storage", "--no-default-features", "--features", "blocking"]
+name = "sc-storage-sync"
+command = ["cargo", "test", "-p", "sc-storage", "--no-default-features", "--features", "sync"]
 
 [[tool.sc-lint.test]]
-name = "sc-storage-both"
-command = ["cargo", "test", "-p", "sc-storage", "--features", "async,blocking"]
+name = "sc-storage-async-sync"
+command = ["cargo", "test", "-p", "sc-storage", "--features", "async,sync"]
 
 [[tool.sc-lint.test]]
 name = "sc-storage-conformance-async"
 command = ["cargo", "test", "-p", "sc-storage", "--features", "conformance"]
 
 [[tool.sc-lint.test]]
-name = "sc-storage-conformance-blocking"
-command = ["cargo", "test", "-p", "sc-storage", "--no-default-features", "--features", "blocking,conformance"]
+name = "sc-storage-conformance-sync"
+command = ["cargo", "test", "-p", "sc-storage", "--no-default-features", "--features", "sync,conformance"]
 
 [[tool.sc-lint.test]]
-name = "sc-runtime-db-sqlite-blocking"
-command = ["cargo", "test", "-p", "sc-runtime-db-sqlite", "--no-default-features", "--features", "blocking"]
+name = "sc-runtime-db-sqlite-sync"
+command = ["cargo", "test", "-p", "sc-runtime-db-sqlite", "--no-default-features", "--features", "sync"]
 
 [[tool.sc-lint.test]]
-name = "sc-runtime-db-sqlite-both"
-command = ["cargo", "test", "-p", "sc-runtime-db-sqlite", "--features", "async,blocking"]
+name = "sc-runtime-db-sqlite-async-sync"
+command = ["cargo", "test", "-p", "sc-runtime-db-sqlite", "--features", "async,sync"]
