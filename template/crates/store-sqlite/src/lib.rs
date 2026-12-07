@@ -64,20 +64,8 @@ pub async fn insert_widget(store: &Store, name: &str) -> Result<WidgetRow, Store
         id: WidgetId::from_column(uuid::Uuid::new_v4().simple().to_string()),
         name: name.to_owned(),
     };
-    sc_storage::Writer::<WidgetRow>::insert(&store.db, &row)
-        .await
-        .map_err(StoreError::from)?;
+    schema::insert_widget(&store.db, &row).await?;
     Ok(row)
-}
-
-/// Deletes one widget by its column-text identifier.
-pub async fn delete_widget(store: &Store, id: &str) -> Result<bool, StoreError> {
-    sc_storage::Writer::<WidgetRow>::delete(
-        &store.db,
-        &[sc_storage::StorageValue::Text(id.to_owned())],
-    )
-    .await
-    .map_err(StoreError::from)
 }
 
 impl Store {
@@ -162,7 +150,7 @@ mod tests {
         let first = insert_widget(&store, "first").await.expect("first");
         let second = insert_widget(&store, "second").await.expect("second");
         assert!(
-            delete_widget(&store, first.id.as_str())
+            schema::delete_widget(&store.db, first.id.as_str())
                 .await
                 .expect("delete")
         );
@@ -179,7 +167,7 @@ mod tests {
                 .is_some()
         );
         assert!(
-            !delete_widget(&store, first.id.as_str())
+            !schema::delete_widget(&store.db, first.id.as_str())
                 .await
                 .expect("delete again")
         );

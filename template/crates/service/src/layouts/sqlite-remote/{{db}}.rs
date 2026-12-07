@@ -95,8 +95,8 @@ impl Stores {
         let removed = with_pairing_lock(
             &self.sync_delete,
             store_adaptor::delete_paired(
-                store_adaptor::delete_{{ db | remove: "sqlite-" }}(&self.remote, id),
-                store_adaptor::delete_sqlite(&self.sqlite, id),
+                schema::delete_widget(self.remote.storage(), id),
+                schema::delete_widget(&self.sqlite.database(), id),
             ),
         )
         .await

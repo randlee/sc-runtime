@@ -694,12 +694,33 @@ where
         .map_err(StoreError::from)
 }
 
+/// Inserts one already-constructed widget row.
+pub async fn insert_widget<S>(storage: &S, row: &WidgetRow) -> Result<(), StoreError>
+where
+    S: sc_storage::Writer<WidgetRow>,
+{
+    sc_storage::Writer::<WidgetRow>::insert(storage, row)
+        .await
+        .map(|_| ())
+        .map_err(StoreError::from)
+}
+
 /// Reads one widget by its column-text identifier.
 pub async fn get_widget<S>(storage: &S, id: &str) -> Result<Option<WidgetRow>, StoreError>
 where
     S: sc_storage::Reader<WidgetRow>,
 {
     Reader::<WidgetRow>::get(storage, &[StorageValue::Text(id.to_owned())])
+        .await
+        .map_err(StoreError::from)
+}
+
+/// Deletes one widget by its column-text identifier.
+pub async fn delete_widget<S>(storage: &S, id: &str) -> Result<bool, StoreError>
+where
+    S: sc_storage::Writer<WidgetRow>,
+{
+    sc_storage::Writer::<WidgetRow>::delete(storage, &[StorageValue::Text(id.to_owned())])
         .await
         .map_err(StoreError::from)
 }

@@ -137,16 +137,6 @@ pub async fn insert_widget(store: &Store, name: &str) -> Result<WidgetRow, Store
     store.insert_widget(name).await
 }
 
-/// Deletes one widget by its column-text identifier.
-pub async fn delete_widget(store: &Store, id: &str) -> Result<bool, StoreError> {
-    sc_storage::Writer::<WidgetRow>::delete(
-        &store.storage,
-        &[sc_storage::StorageValue::Text(id.to_owned())],
-    )
-    .await
-    .map_err(StoreError::from)
-}
-
 impl Store {
     /// Rejects an id or name the `widgets` columns cannot store.
     ///
@@ -271,9 +261,7 @@ impl Store {
             name: name.to_owned(),
         };
         Self::check_column_limits(row.id.as_str(), &row.name)?;
-        sc_storage::Writer::<WidgetRow>::insert(&self.storage, &row)
-            .await
-            .map_err(StoreError::from)?;
+        schema::insert_widget(&self.storage, &row).await?;
         Ok(row)
     }
 
@@ -715,7 +703,7 @@ mod tests {
         let first = insert_widget(&store, "first").await.expect("first");
         let second = insert_widget(&store, "second").await.expect("second");
         assert!(
-            delete_widget(&store, first.id.as_str())
+            schema::delete_widget(&store.storage, first.id.as_str())
                 .await
                 .expect("delete")
         );
@@ -732,7 +720,7 @@ mod tests {
                 .is_some()
         );
         assert!(
-            !delete_widget(&store, first.id.as_str())
+            !schema::delete_widget(&store.storage, first.id.as_str())
                 .await
                 .expect("delete again")
         );

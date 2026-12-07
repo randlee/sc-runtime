@@ -46,10 +46,7 @@ impl Stores {
     }
 
     async fn remove_widget_row(&self, id: &str) -> Result<Remove, OpError> {
-        let removed = store_{{ db | remove: "sqlite-" }}::delete_widget(
-            &self.{{ db | remove: "sqlite-" }},
-            id,
-        )
+        let removed = schema::delete_widget(self.{{ db | remove: "sqlite-" }}.storage(), id)
             .await
             .map_err(store_query)?;
         Ok(if removed { Remove::Gone } else { Remove::Missing })
