@@ -219,8 +219,8 @@ async fn drain<R: AsyncRead + Unpin>(pipe: Option<R>, sink: &mut Capped) -> io::
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::{future, time::Duration};
-    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use std::future;
+    use tokio::io::AsyncWriteExt;
 
     #[tokio::test]
     async fn capture_keeps_exactly_the_limit_while_draining_excess() {
@@ -252,6 +252,8 @@ mod tests {
     #[cfg(unix)]
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn controlled_timeout_uses_real_native_group_termination_path() {
+        use std::time::Duration;
+        use tokio::io::AsyncReadExt;
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let port = listener.local_addr().unwrap().port();
         let script = format!(

@@ -133,7 +133,7 @@ async fn environment_is_exact_and_arguments_are_literal_and_cwd_is_used() {
         .unwrap()
         .push(json!("$(echo hi)"));
     j.spec["cwd"] = json!(cwd.path());
-    let mut env = Env::from([
+    let env = Env::from([
         ("A".into(), "1".into()),
         ("PYTHONCOERCECLOCALE".into(), "0".into()),
         ("PYTHONUTF8".into(), "1".into()),
@@ -141,7 +141,8 @@ async fn environment_is_exact_and_arguments_are_literal_and_cwd_is_used() {
     // macOS Python may initialize this variable itself; supply it explicitly
     // so the assertion still compares every key to the caller's entire map.
     #[cfg(target_os = "macos")]
-    {
+    let env = {
+        let mut env = env;
         let uid = std::process::Command::new("/usr/bin/id")
             .arg("-u")
             .output()
@@ -155,7 +156,8 @@ async fn environment_is_exact_and_arguments_are_literal_and_cwd_is_used() {
             "__CF_USER_TEXT_ENCODING".into(),
             format!("0x{uid:X}:0x0:0x0"),
         );
-    }
+        env
+    };
     let output = ProcessInvoker
         .invoke(&j, &json!(null), &env, CancellationToken::new())
         .await
