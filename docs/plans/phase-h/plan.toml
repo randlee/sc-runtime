@@ -60,8 +60,8 @@ frozen = true
 
 [[reduce]]
 crate = "sc-runtime-db-sqlx"
-optimal = 400
-target = 460
+optimal = 575   # architect re-estimate after design review, Rand 2026-12-07: cap = optimal +10-20%
+target = 660
 frozen = true
 
 # Not a reduce crate (atm-core copy kept for performance): 3940 baseline + ~121 raw SQL,
