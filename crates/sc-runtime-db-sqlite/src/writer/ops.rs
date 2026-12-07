@@ -67,9 +67,6 @@ impl WriteOp {
             key: key.to_vec(),
         })
     }
-    pub(crate) fn stored(&self, changed: u64) -> bool {
-        !matches!(self, Self::Write { .. }) || changed == 1
-    }
     pub(crate) fn execute(&self, connection: &Connection) -> Result<u64, StorageError> {
         let (sql, params) = match self {
             #[cfg(all(test, feature = "async"))]
@@ -191,28 +188,20 @@ fn storage_value(value: SqlValue) -> StorageValue {
     }
 }
 
-pub(crate) fn written(changed: u64) -> Result<(), StorageError> {
-    if changed == 1 {
-        Ok(())
-    } else {
-        Err(StorageError::new(
-            StorageErrorKind::Constraint,
-            crate::constants::CODE_SQLITE,
-            "row was not stored; its unique key conflicts under a different comparison",
-            false,
-            "Use a binary primary or unique key for the row's declared key columns.",
-        ))
-    }
-}
-
 pub(crate) type WriteOpResult = u64;
 pub(crate) fn execute(
     op: &WriteOp,
     connection: &Connection,
 ) -> Result<WriteOpResult, StorageError> {
     let changed = op.execute(connection)?;
-    if !op.stored(changed) {
-        written(changed)?;
+    if matches!(op, WriteOp::Write { .. }) && changed != 1 {
+        return Err(StorageError::new(
+            StorageErrorKind::Constraint,
+            crate::constants::CODE_SQLITE,
+            "row was not stored; its unique key conflicts under a different comparison",
+            false,
+            "Use a binary primary or unique key for the row's declared key columns.",
+        ));
     }
     Ok(changed)
 }

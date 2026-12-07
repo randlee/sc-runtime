@@ -109,7 +109,7 @@ production/test diagnostics refer to the same deletion, rather than extra scope.
 | --- | --- |
 | 1–2 | `blocking/error.rs`: unconstructed `Open`, `ChannelClosed`, `QueueFull`, `DeadlineExceeded`, `Commit` variants and `commit`, `share`, `open` constructors, match arms and orphaned vocabulary. Native SQLite error/source remains. |
 | 3–4 | `CheckpointStatus` variants/type and `load`, `from_result`, `as_option`. |
-| 5–7 | `ReaderLaneMetricsSnapshot`, `ReaderLanesMetricsSnapshot`, `from_lanes`, `lane`, `iter`. |
+| 5–7 | `from_lanes`, `lane`, `iter`. The two reader metrics snapshot types were restored at `f0faaa6` and stay exported. |
 | 8–9 | Only unread metric fields `lane`, `last_checkpoint_succeeded`, `current_wal_frames`, and their `snapshot` / `record_wal_health` methods. Live counter updates stay. |
 | 10–11, 26 | `tool_class_slots`, allocation, metrics/health wrappers, unused tool-submit and blocking-submit ports and orphaned helpers. Four tests of deleted metric/tool/sync ports leave with them. |
 | 12–13 | Uncalled `SharedDb` compatibility/startup/tool reads, synchronous connection/transaction wrappers, writer-op/error wrappers, `target_path` and `debug_assert_blocking_only`. Three synchronous connection-borrow tests and their orphaned instrumentation leave with that port. |

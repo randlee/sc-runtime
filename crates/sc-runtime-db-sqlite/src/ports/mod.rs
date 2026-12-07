@@ -111,12 +111,8 @@ pub(crate) fn select_sql<T: StorageRow>(query: &Query) -> Result<(String, Vec<V>
     }
     Ok((sql, values))
 }
-type Insert = (String, Vec<V>);
-fn insert_sql<T: StorageRow>(row: &T) -> Result<Insert, E> {
+fn insert_sql<T: StorageRow>(row: &T) -> Result<(String, Vec<V>), E> {
     let values = row.values()?;
-    if !T::GENERATED_KEY {
-        T::key_values(&values)?;
-    }
     let pairs: Vec<_> = T::COLUMNS
         .iter()
         .zip(values)
