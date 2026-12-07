@@ -5,7 +5,7 @@ name = "sc-runtime-db-sqlx"
 
 [public]
 facade = "PostgresStore, PostgresTx, MySqlStore, MySqlTx"
-notes = "SQLx adapters share an application-owned PostgreSQL or MySQL pool."
+notes = "SQLx adapters share an application-owned pool; template store-postgres and store-mysql consume them outside this workspace."
 
 [implementation]
 type = "library"
@@ -17,7 +17,7 @@ constructor = "public"
 roots = []
 
 [dependencies]
-allowed_dependents = ["store-postgres", "store-mysql"]
+allowed_dependents = []
 allowed_dev_dependencies = ["sc-storage", "tokio"]
 allowed_dev_dependents = []
 allowed_dependencies = ["async-trait", "futures-util", "sc-storage", "sqlx"]
