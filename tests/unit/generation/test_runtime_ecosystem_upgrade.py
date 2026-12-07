@@ -217,13 +217,13 @@ class RuntimeIdentityTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "exactly one"):
             verify_identities(document, ["sc-runtime"])
 
-    def test_invoke_monty_and_cron_inherit_workspace_version_without_publishing(self):
+    def test_invoke_monty_and_cron_inherit_workspace_version_and_publish(self):
         for name in ("sc-invoke", "monty-invoke", "sc-cron"):
             package = tomllib.loads(
                 (ROOT / "crates" / name / "Cargo.toml").read_text()
             )["package"]
             self.assertEqual(package["version"], {"workspace": True}, name)
-            self.assertIs(package["publish"], False, name)
+            self.assertNotIn("publish", package, name)
 
     def test_fresh_checkout_resolves_local_invoke_monty_and_cron(self):
         driver = load_file("local_checkout_driver", ROOT / "scripts/new_project.py")

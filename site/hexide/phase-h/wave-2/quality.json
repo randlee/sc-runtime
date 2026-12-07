@@ -1,0 +1,299 @@
+{
+ "reviewer": "quality-mgr",
+ "mode": "quality",
+ "scope": [
+  "run-3f8d"
+ ],
+ "frozen_head": "",
+ "crates": [],
+ "findings": [
+  {
+   "id": "run-3f8d.wave_end-quality_wave_review-f1",
+   "severity": "blocking",
+   "location": "docs/architecture.md:3139",
+   "summary": "ARCH-001 docs/architecture.md:3139: sc-invoke crate (structural) rests only on ADR-RUN-0025, which is Proposed",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-3f8d.wave_end-quality_wave_review-f10",
+   "severity": "blocking",
+   "location": "-",
+   "summary": "REQ-QA-004 run-3f8d: wave molecule has no requirements list; fix beads .1-.16 have no Records section (REQ-STO-0002/0004/0006/0101, REQ-DBSQ-0020, REQ-DBSX-0001, NFR-RUN-0102)",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-3f8d.wave_end-quality_wave_review-f2",
+   "severity": "blocking",
+   "location": "docs/architecture.md:3059",
+   "summary": "ARCH-002 docs/architecture.md:3059: ADR-RUN-0023/0026 (storage contract, adapters, sync/async folders) are Proposed; sc-storage rewrite, sqlite ports, sqlx adapters implement them",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-3f8d.wave_end-quality_wave_review-f3",
+   "severity": "blocking",
+   "location": "crates/sc-runtime-db-sqlite/Cargo.toml:24",
+   "summary": "ARCH-003 crates/sc-runtime-db-sqlite/Cargo.toml:24: Active ADR-RUN-0012 point 1 (sqlite depends on no workspace crate) and point 2 (no sc-runtime-db-sqlx) violated; amendment not Active",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-3f8d.wave_end-quality_wave_review-f4",
+   "severity": "blocking",
+   "location": "template/crates/store-sqlite/Cargo.toml:16",
+   "summary": "ARCH-004 template/crates/store-sqlite/Cargo.toml:16: ADR-RUN-0012 point 1 'template store-sqlite does not depend on it' violated; store-sqlite sqlx artifacts deleted",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-3f8d.wave_end-quality_wave_review-f5",
+   "severity": "blocking",
+   "location": "template/crates/store-sqlite/src/lib.rs:1",
+   "summary": "ARCH-005 template/crates/store-sqlite/src/lib.rs:1: ADR-RUN-0301 points 1,3,4 violated (stores depend on sc-runtime-db-sqlx; one shared contract over several engines)",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-3f8d.wave_end-quality_wave_review-f7",
+   "severity": "blocking",
+   "location": "crates/sc-invoke/tests/contract.rs:311",
+   "summary": "REQ-QA-001 crates/sc-invoke/tests/contract.rs:311: REQ-INV-0007 acceptance unevidenced: tests assert socket EOF, never that child/grandchild PIDs are gone; 1 ms timeout test drives internal supervise(), not public invoke() TimedOu",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-3f8d.wave_end-quality_wave_review-f8",
+   "severity": "blocking",
+   "location": "crates/sc-runtime-db-sqlite/src/lib.rs:40",
+   "summary": "REQ-QA-002 crates/sc-runtime-db-sqlite/src/lib.rs:40: REQ-DBSQ-0021/0022 violated as written (extra exports SqlReader/SqlWriter/SqliteTx/sync; text still names Storage<T>/AtomicStorage/blocking) (run-3f8d.15 open)",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-3f8d.wave_end-quality_wave_review-f9",
+   "severity": "blocking",
+   "location": "docs/sc-runtime-db-sqlite/architecture.md:24",
+   "summary": "REQ-QA-003 docs/sc-runtime-db-sqlite/architecture.md:24: architecture doc stale (five facade items, StorageQuery<T>, no revision3 difference row) (run-3f8d.16 open)",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-3f8d.wave_end-quality_wave_review-f11",
+   "severity": "important",
+   "location": "crates/sc-runtime-db-sqlx/src/mysql.rs:33",
+   "summary": "REQ-QA-005 crates/sc-runtime-db-sqlx/src/mysql.rs:33: REQ-STO-0103 has no LIKE case rule; MySQL utf8mb4_0900_as_ci folds Unicode case, conformance data ASCII-only, MySQL 8.0 minimum undocumented",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-3f8d.wave_end-quality_wave_review-f12",
+   "severity": "important",
+   "location": "docs/sc-runtime-db-sqlx/requirements.md:17",
+   "summary": "REQ-QA-006 docs/sc-runtime-db-sqlx/requirements.md:17: sqlx requirements predate phase-h (Storage<T>/AtomicStorage, REQ-DBSX-0003 register_schema/advisory locks absent, missing .raptor file, NFR-DBSX-0001 benchmark)",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-3f8d.wave_end-quality_wave_review-f13",
+   "severity": "important",
+   "location": "scripts/check_crate_budgets.py:19",
+   "summary": "REQ-QA-007 scripts/check_crate_budgets.py:19: crate-budgets gate fails on this tree because plan lists sc-cron and monty-invoke that land later; wave command list omits the gate; sc-lint.toml:123-127 stale exclusions (PR #315)",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-3f8d.wave_end-quality_wave_review-f14",
+   "severity": "important",
+   "location": "template/sqlx.toml",
+   "summary": "REQ-QA-008 template/sqlx.toml: run-3f8d.13 open: three sqlx.toml files and db-prepare recipes remain",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-3f8d.wave_end-quality_wave_review-f15",
+   "severity": "important",
+   "location": "docs/architecture.md:3139",
+   "summary": "REQ-QA-009 docs/architecture.md:3139: all in-scope REQ-INV/STO/DBSX/DBSQ records and ADR-RUN-0023/0025 are Proposed; code depends on unmerged records PR",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-3f8d.wave_end-quality_wave_review-f17",
+   "severity": "important",
+   "location": "crates/sc-invoke/src/lib.rs:679",
+   "summary": "EXT-001 crates/sc-invoke/src/lib.rs:679: sc-invoke errors not actionable: DuplicateKind and SpawnFailed messages omit kind/program/PATH, Display prints Debug of kind, no code/recovery, no Invokers::kinds()",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-3f8d.wave_end-quality_wave_review-f22",
+   "severity": "important",
+   "location": "crates/sc-runtime-db-sqlx/src/mysql.rs:34",
+   "summary": "RBQA-F001 crates/sc-runtime-db-sqlx/src/mysql.rs:34: MySQL LIKE collation utf8mb4_0900_as_ci folds Unicode case; ruling 01M97TP7FC2252RVFT7XXWC26D requires ASCII-only in every adapter; no non-ASCII conformance case",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-3f8d.wave_end-quality_wave_review-f23",
+   "severity": "important",
+   "location": "crates/sc-runtime-db-sqlite/src/ports/async.rs:26",
+   "summary": "RBQA-F002 crates/sc-runtime-db-sqlite/src/ports/async.rs:26: SqliteTx::open async maps closed bridge/ready channel to E::invalid (STO.INVALID, non-retryable) while sync open_blocking and Driver::call use closed()",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-3f8d.wave_end-quality_wave_review-f24",
+   "severity": "important",
+   "location": "crates/sc-runtime-db-sqlx/src/common.rs:8",
+   "summary": "RBQA-F003 crates/sc-runtime-db-sqlx/src/common.rs:8: driver() matches MySQL numeric error numbers (1040,1205,1213,2006,2013) against sqlx code() which is SQLSTATE; never matches; 1205 lock-wait now falls to Other; test uses hand-b",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-3f8d.wave_end-quality_wave_review-f25",
+   "severity": "important",
+   "location": "template/crates/schema/src/lib.rs:515",
+   "summary": "RBQA-F004 template/crates/schema/src/lib.rs:515: credential redaction implemented twice (sqlx common.rs:37 and schema) with differing userinfo handling",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-3f8d.wave_end-quality_wave_review-f30",
+   "severity": "important",
+   "location": "crates/sc-invoke/src/lib.rs:47",
+   "summary": "RBP-F001 crates/sc-invoke/src/lib.rs:47: InvokeError has no stable code, cause chain or recovery; e.to_string() drops sources; current_dir failure misclassified InvalidSpec; duplicate-kind message omits kind",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-3f8d.wave_end-quality_wave_review-f31",
+   "severity": "important",
+   "location": "crates/sc-storage/src/error.rs:97",
+   "summary": "RBP-F002 crates/sc-storage/src/error.rs:97: StorageError::invalid collapses distinct codes into one STO.INVALID with generic recovery and context-free messages",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-3f8d.wave_end-quality_wave_review-f6",
+   "severity": "important",
+   "location": "docs/architecture.md:127",
+   "summary": "ARCH-006 docs/architecture.md:127: dependency table has no sc-invoke row; no ADR binds its error/async rules",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-3f8d.wave_end-quality_wave_review-f34",
+   "severity": "minor",
+   "location": "crates/sc-invoke/src/spec.rs:61",
+   "summary": "RBP-F005 crates/sc-invoke/src/spec.rs:61: validated values re-checked at each use (timeout, Env, ProcessSpec)",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-3f8d.wave_end-quality_wave_review-f35",
+   "severity": "minor",
+   "location": "crates/sc-invoke/src/spec.rs:52",
+   "summary": "RBP-F006 crates/sc-invoke/src/spec.rs:52: PythonSpec serialised to json! and re-deserialised; spec Value cloned each validate/invoke",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-3f8d.wave_end-quality_wave_review-f36",
+   "severity": "minor",
+   "location": "crates/sc-invoke/src/lib.rs:23",
+   "summary": "RBP-F007 crates/sc-invoke/src/lib.rs:23: JobKind has only as_str; no Display/AsRef/Borrow<str>",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-3f8d.wave_end-quality_wave_review-f37",
+   "severity": "minor",
+   "location": "crates/sc-invoke/src/invoker.rs:6",
+   "summary": "RBP-F008 crates/sc-invoke/src/invoker.rs:6: Invoker, SqlReader/SqlWriter, StorageRow provided methods have no documented open/sealed decision; StorageRow implementors can override check/values",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-3f8d.wave_end-quality_wave_review-f38",
+   "severity": "minor",
+   "location": "crates/sc-storage/src/async/mod.rs:21",
+   "summary": "RBP-F009 crates/sc-storage/src/async/mod.rs:21: Tx/Transactional are not dyn-compatible, undocumented",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-3f8d.wave_end-quality_wave_review-f39",
+   "severity": "minor",
+   "location": "crates/sc-storage/src/error.rs:88",
+   "summary": "RBP-F010 crates/sc-storage/src/error.rs:88: StorageError::retry mutates error with out-parameter counter and magic 5",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-3f8d.wave_end-quality_wave_review-f40",
+   "severity": "minor",
+   "location": "crates/sc-invoke/src/process.rs:54",
+   "summary": "RSH-001 crates/sc-invoke/src/process.rs:54: on child exit the supervisor still waits for stdout/stderr EOF; a descendant holding the pipe holds the slot until timeout (up to 24h) and a succeeded job reports TimedOut",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-3f8d.wave_end-quality_wave_review-f41",
+   "severity": "minor",
+   "location": "crates/sc-invoke/src/spec.rs:61",
+   "summary": "RSH-002 crates/sc-invoke/src/spec.rs:61: Job.timeout (1ms..=24h) checked only in execute(), not at validate/registration; 24h magic value",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-3f8d.wave_end-quality_wave_review-f16",
+   "severity": "minor",
+   "location": "crates/sc-invoke/Cargo.toml:16",
+   "summary": "REQ-QA-010 crates/sc-invoke/Cargo.toml:16: dead public ErrorKind::UnknownKind/Panicked, tokio `net` in production deps, hard-coded /usr/bin/python3 in two unit tests, failure message wording differs from REQ-INV-0007",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-3f8d.wave_end-quality_wave_review-f18",
+   "severity": "minor",
+   "location": "crates/sc-invoke/src/lib.rs:656",
+   "summary": "EXT-002 crates/sc-invoke/src/lib.rs:656: public ErrorKind and StorageErrorKind not #[non_exhaustive]",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-3f8d.wave_end-quality_wave_review-f19",
+   "severity": "minor",
+   "location": "crates/sc-invoke/src/lib.rs:690",
+   "summary": "EXT-003 crates/sc-invoke/src/lib.rs:690: output cap 64 KiB, 5 s reap bound and 5-attempt retry are hard-coded constants",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-3f8d.wave_end-quality_wave_review-f20",
+   "severity": "minor",
+   "location": "template/crates/store-postgres/src/lib.rs:1",
+   "summary": "EXT-004 template/crates/store-postgres/src/lib.rs:1: template keeps parallel schema::EngineStore/RowRecord/StoreError taxonomy beside sc-storage ports",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-3f8d.wave_end-quality_wave_review-f21",
+   "severity": "minor",
+   "location": "crates/sc-invoke/README.md:500",
+   "summary": "EXT-005 crates/sc-invoke/README.md:500: Unix containment limited to inherited process group; Windows path unverified; REQ-INV-0007 wording stronger",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-3f8d.wave_end-quality_wave_review-f26",
+   "severity": "minor",
+   "location": "template/crates/store-mysql/src/lib.rs:80",
+   "summary": "RBQA-F005 template/crates/store-mysql/src/lib.rs:80: read_rows/write_rows/check_column_limits triplicated across three stores; #[cfg(test)] pool field changes struct layout",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-3f8d.wave_end-quality_wave_review-f27",
+   "severity": "minor",
+   "location": "crates/sc-invoke/Cargo.toml:16",
+   "summary": "RBQA-F006 crates/sc-invoke/Cargo.toml:16: production tokio features rt-multi-thread and net, tokio-util rt, process-wrap std only used by tests/unused",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-3f8d.wave_end-quality_wave_review-f28",
+   "severity": "minor",
+   "location": "crates/sc-invoke/src/spec.rs:41",
+   "summary": "RBQA-F007 crates/sc-invoke/src/spec.rs:41: PythonInvoker/ProcessInvoker parallel; python() json!-serializes then re-parses via process(); kind() unwraps JobKind::new each call",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-3f8d.wave_end-quality_wave_review-f29",
+   "severity": "minor",
+   "location": "docs/plans/phase-h/plan.toml:57",
+   "summary": "RBQA-F008 docs/plans/phase-h/plan.toml:57: sc-storage budget raised optimal 303/target 350 to 350/400 with only an inline comment, no ruling id, frozen still true",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-3f8d.wave_end-quality_wave_review-f32",
+   "severity": "minor",
+   "location": "crates/sc-invoke/src/lib.rs:59",
+   "summary": "RBP-F003 crates/sc-invoke/src/lib.rs:59: ErrorKind::Panicked never constructed; enum not non_exhaustive",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-3f8d.wave_end-quality_wave_review-f33",
+   "severity": "minor",
+   "location": "crates/sc-invoke/src/invoker.rs:46",
+   "summary": "RBP-F004 crates/sc-invoke/src/invoker.rs:46: JobKind::new(\"process\").unwrap() on each kind(); Captured{status:Option,stopped:Option} with .expect",
+   "net_line_delta": 0
+  }
+ ],
+ "net_line_delta": 0
+}

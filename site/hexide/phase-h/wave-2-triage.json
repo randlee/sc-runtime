@@ -1,0 +1,229 @@
+{
+ "wave": 2,
+ "frozen_commit": "ed6ad8c2870b7394c9e1a9a78207e8d330ac0ffe",
+ "base": "4638b18b8646c9cb8f5683014a1f8240ab7d2912",
+ "reviews": [
+  "run-3f8d.wave_end-hexide_wave_review_1",
+  "run-3f8d.wave_end-hexide_wave_review_2"
+ ],
+ "findings": [
+  {
+   "id": "run-3f8d.17",
+   "decision": "reject",
+   "severity": "important",
+   "reason": "Removing the reap thread needs the paused-clock 1 ms timeout test gone, and run-3f8d.14 (accepted, REQ-INV-0007 ruling) just added a contract timeout case that needs the paused clock to be deterministic. A real-clock 1 ms test would race the tree's readiness (flaky tests prohibited). Keep the thread timer."
+  },
+  {
+   "id": "run-3f8d.18",
+   "decision": "accept",
+   "severity": "important",
+   "reason": "No record requires a PATH search. Condition: if existing tests show a bare-name launch (e.g. python3) breaks after env_clear, keep resolve_program and report instead."
+  },
+  {
+   "id": "run-3f8d.19",
+   "decision": "accept",
+   "severity": "minor",
+   "reason": "-4 lines; errors as values."
+  },
+  {
+   "id": "run-3f8d.20",
+   "decision": "accept",
+   "severity": "minor",
+   "reason": "-12 lines."
+  },
+  {
+   "id": "run-3f8d.21",
+   "decision": "accept",
+   "severity": "minor",
+   "reason": "-4 lines."
+  },
+  {
+   "id": "run-3f8d.22",
+   "decision": "accept",
+   "severity": "minor",
+   "reason": "-3 lines."
+  },
+  {
+   "id": "run-3f8d.23",
+   "decision": "accept",
+   "severity": "minor",
+   "reason": "3 production features fewer, 0 lines."
+  },
+  {
+   "id": "run-3f8d.24",
+   "decision": "accept",
+   "severity": "minor",
+   "reason": "Test fixture only."
+  },
+  {
+   "id": "run-3f8d.25",
+   "decision": "reject",
+   "severity": "minor",
+   "reason": "The scratch/** trigger is what runs CI on the phase-h wave branches, all five workflows included. Keep it; deletion condition recorded on run-phase-h: remove at phase-h end."
+  },
+  {
+   "id": "run-3f8d.26",
+   "decision": "accept",
+   "severity": "important",
+   "reason": "sslmode=require must work as the template documents. Uses a feature of the existing sqlx dependency (no new direct dependency); template -4 lines. This enables a capability and does not enforce TLS, so it does not conflict with 'never limit consumer choice'."
+  },
+  {
+   "id": "run-3f8d.27",
+   "decision": "accept",
+   "severity": "minor",
+   "reason": "pyr decision: refuse NULL key parts in every adapter (sc-storage Filter::key) and delete SQLite's nullable-key support. Net <=0 required. If a REQ-DBSQ record requires nullable keys, stop and report."
+  },
+  {
+   "id": "run-3f8d.28",
+   "decision": "accept",
+   "severity": "minor",
+   "reason": "PoolClosed -> Closed, not retryable. Must be net <=0 lines (fold into the existing match)."
+  },
+  {
+   "id": "run-3f8d.29",
+   "decision": "partial",
+   "severity": "minor",
+   "reason": "Accept only using CODE_SQLITE at writer/ops.rs:206 (net 0). Reject the two new constants (+2 lines)."
+  },
+  {
+   "id": "run-3f8d.30",
+   "decision": "accept",
+   "severity": "important",
+   "reason": "-45 lines. The adapter receives application-owned pools and never sees a URL. Condition: if a record requires adapter-side redaction, keep a single copy."
+  },
+  {
+   "id": "run-3f8d.31",
+   "decision": "accept",
+   "severity": "important",
+   "reason": "prepare -> prepare_cached, +0 lines."
+  },
+  {
+   "id": "run-3f8d.32",
+   "decision": "accept",
+   "severity": "important",
+   "reason": "Keep key columns out of the MySQL BINARY() wrapping (crate doc already requires bytewise no-pad key collation), net <=0."
+  },
+  {
+   "id": "run-3f8d.33",
+   "decision": "accept",
+   "severity": "minor",
+   "reason": "Borrowed bind if it compiles; +0 lines."
+  },
+  {
+   "id": "run-3f8d.34",
+   "decision": "accept",
+   "severity": "minor",
+   "reason": "-12 lines."
+  },
+  {
+   "id": "run-3f8d.35",
+   "decision": "accept",
+   "severity": "minor",
+   "reason": "-5 lines."
+  },
+  {
+   "id": "run-3f8d.36",
+   "decision": "accept",
+   "severity": "minor",
+   "reason": "-4 lines. NFR-RUN-0102: sc-lint.toml line-count exclusion change goes in its own config-only PR."
+  },
+  {
+   "id": "run-3f8d.37",
+   "decision": "accept",
+   "severity": "important",
+   "reason": "-30 lines; also removes the engine-dependent Conflict mapping (sqlite Conflict vs schema's retryable->Unavailable)."
+  },
+  {
+   "id": "run-3f8d.38",
+   "decision": "accept",
+   "severity": "important",
+   "reason": "Estimated -150 lines. Constraint: net public items <=0 across schema and the three stores (move, don't add), measured in the close reason."
+  }
+ ],
+ "fix_beads": [
+  {
+   "id": "run-3f8d.39",
+   "title": "sc-invoke: launch argv[0] without a hand-written PATH search (wave-2 B-2)",
+   "priority": 1,
+   "assignee": "run-lead",
+   "findings": [
+    "run-3f8d.18"
+   ]
+  },
+  {
+   "id": "run-3f8d.40",
+   "title": "sc-invoke: minor reductions from wave-2 review (Captured outcome enum, one invoker impl, no python round trip, floor_char_boundary, tokio features, boundary fixture)",
+   "priority": 3,
+   "assignee": "run-lead",
+   "findings": [
+    "run-3f8d.19",
+    "run-3f8d.20",
+    "run-3f8d.21",
+    "run-3f8d.22",
+    "run-3f8d.23",
+    "run-3f8d.24"
+   ]
+  },
+  {
+   "id": "run-3f8d.41",
+   "title": "sc-runtime-db-sqlx: Postgres TLS feature, drop duplicate URL redaction, MySQL key columns without BINARY() (wave-2 A-1, B-1, B-3)",
+   "priority": 1,
+   "assignee": "run-lead",
+   "findings": [
+    "run-3f8d.26",
+    "run-3f8d.30",
+    "run-3f8d.32"
+   ]
+  },
+  {
+   "id": "run-3f8d.42",
+   "title": "sc-runtime-db-sqlx: PoolClosed is Closed; borrowed binds (wave-2 A-3, B-4)",
+   "priority": 3,
+   "assignee": "run-lead",
+   "findings": [
+    "run-3f8d.28",
+    "run-3f8d.33"
+   ]
+  },
+  {
+   "id": "run-3f8d.43",
+   "title": "sc-runtime-db-sqlite: cache prepared statements (wave-2 B-2)",
+   "priority": 1,
+   "assignee": "runt",
+   "findings": [
+    "run-3f8d.31"
+   ]
+  },
+  {
+   "id": "run-3f8d.44",
+   "title": "sc-runtime-db-sqlite + sc-storage: refuse NULL key parts, one key predicate, no empty wrappers, CODE_SQLITE reuse (wave-2 A-2, A-4, B-5, B-6)",
+   "priority": 3,
+   "assignee": "runt",
+   "findings": [
+    "run-3f8d.27",
+    "run-3f8d.29",
+    "run-3f8d.34",
+    "run-3f8d.35"
+   ]
+  },
+  {
+   "id": "run-3f8d.45",
+   "title": "template stores: store-sqlite uses schema WidgetRow and StoreError::from; one generic read/write/insert/get/delete/probe in schema (wave-2 B-8, B-9)",
+   "priority": 1,
+   "assignee": "runl",
+   "findings": [
+    "run-3f8d.37",
+    "run-3f8d.38"
+   ]
+  },
+  {
+   "id": "run-3f8d.46",
+   "title": "sc-lint.toml: delete four stale sc-storage line_counts exclusions (wave-2 B-7; config-only PR per NFR-RUN-0102)",
+   "priority": 3,
+   "assignee": "run-lead",
+   "findings": [
+    "run-3f8d.36"
+   ]
+  }
+ ]
+}

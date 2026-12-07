@@ -133,15 +133,17 @@ literal manifest validator retains the seven public crates and the unpublished
 SQLite and sc-config-py crates.
 
 The benchmark release preflight check (`scripts/check_benchmark_tag.py`) passes
-only when the tag `benchmark-v<version>` exists on origin, a committed campaign
-under `site/reports/benchmark-monty/` names that tag's commit, and no `*.rs`,
+only when the tag `benchmark-v<version>` exists on origin, committed campaigns
+under `site/reports/benchmark-hook/` and `site/reports/benchmark-sqlite/` name
+that tag's commit, and no `*.rs`,
 `*Cargo.toml`, `Cargo.lock`, `rust-toolchain*` or `scripts/benchmark` path
 differs between the tag and the release commit. A failed publish or a change
 outside those paths needs no new campaign.
 
 A developer produces a fresh campaign on `atmbench@rand-m5` from clean, pushed
-source, submits JSON/HTML and the regenerated index under
-`site/reports/benchmark-monty/`, and quality manager reviews the committed
+source, submits JSON/HTML and the regenerated indexes under
+`site/reports/benchmark-hook/` and `site/reports/benchmark-sqlite/`, and quality
+manager reviews the committed
 results. The workstation can invoke `scripts/benchmark/run_remote_gate.py`
 using its existing SSH connection; hosted workflows never need Tailscale or
 SSH access to the benchmark host. Follow

@@ -1,0 +1,212 @@
+{
+ "wave": 2,
+ "source": "quality_wave_review",
+ "frozen_commit": "ed6ad8c2870b7394c9e1a9a78207e8d330ac0ffe",
+ "findings": [
+  {
+   "id": "run-3f8d.wave_end-quality_wave_review-f1",
+   "decision": "covered",
+   "reason": "covered: records PR #316 (run-3f8d.11) per Rand ruling 01M97TJQCKV601SASE7P4MJYT1, which names ADR-RUN-0012/0301 explicitly; closes when Rand merges."
+  },
+  {
+   "id": "run-3f8d.wave_end-quality_wave_review-f2",
+   "decision": "covered",
+   "reason": "covered: records PR #316 (run-3f8d.11) per Rand ruling 01M97TJQCKV601SASE7P4MJYT1, which names ADR-RUN-0012/0301 explicitly; closes when Rand merges."
+  },
+  {
+   "id": "run-3f8d.wave_end-quality_wave_review-f3",
+   "decision": "covered",
+   "reason": "covered: records PR #316 (run-3f8d.11) per Rand ruling 01M97TJQCKV601SASE7P4MJYT1, which names ADR-RUN-0012/0301 explicitly; closes when Rand merges."
+  },
+  {
+   "id": "run-3f8d.wave_end-quality_wave_review-f4",
+   "decision": "covered",
+   "reason": "covered: records PR #316 (run-3f8d.11) per Rand ruling 01M97TJQCKV601SASE7P4MJYT1, which names ADR-RUN-0012/0301 explicitly; closes when Rand merges."
+  },
+  {
+   "id": "run-3f8d.wave_end-quality_wave_review-f5",
+   "decision": "covered",
+   "reason": "covered: records PR #316 (run-3f8d.11) per Rand ruling 01M97TJQCKV601SASE7P4MJYT1, which names ADR-RUN-0012/0301 explicitly; closes when Rand merges."
+  },
+  {
+   "id": "run-3f8d.wave_end-quality_wave_review-f6",
+   "decision": "accept-records",
+   "reason": "Add an sc-invoke row to the dependency table in docs/architecture.md, in PR #316."
+  },
+  {
+   "id": "run-3f8d.wave_end-quality_wave_review-f7",
+   "decision": "covered",
+   "reason": "run-3f8d.14 accepted at 5156647 (stdout/stderr EOF, child PID gone, cancel/drop/timeout)."
+  },
+  {
+   "id": "run-3f8d.wave_end-quality_wave_review-f8",
+   "decision": "covered",
+   "reason": "covered: records PR #316 (run-3f8d.11) per Rand ruling 01M97TJQCKV601SASE7P4MJYT1, which names ADR-RUN-0012/0301 explicitly; closes when Rand merges. REQ-DBSQ-0021/0022 amended to the delivered surface."
+  },
+  {
+   "id": "run-3f8d.wave_end-quality_wave_review-f9",
+   "decision": "covered",
+   "reason": "done in PR #316 (run-3f8d.16)."
+  },
+  {
+   "id": "run-3f8d.wave_end-quality_wave_review-f10",
+   "decision": "reject",
+   "reason": "Ceremony screen: concern_valid_remedy_ceremony. Records are listed on the fix beads that need them; a requirements list on the wave molecule gates nothing."
+  },
+  {
+   "id": "run-3f8d.wave_end-quality_wave_review-f11",
+   "decision": "reject",
+   "reason": "REQ-STO-0103 now states the LIKE rule (PR #316). Rand's 00:42 ruling defines LIKE as ASCII case-insensitive and puts non-ASCII folding outside the contract; utf8mb4_0900_as_ci meets the contract."
+  },
+  {
+   "id": "run-3f8d.wave_end-quality_wave_review-f12",
+   "decision": "accept-records",
+   "reason": "Amend docs/sc-runtime-db-sqlx/requirements.md to the phase-h contract (Reader/Writer/Tx/Transactional) in PR #316; wording only."
+  },
+  {
+   "id": "run-3f8d.wave_end-quality_wave_review-f13",
+   "decision": "reject",
+   "reason": "Fails closed by design (run-3f8d.8): sc-cron and monty-invoke land in wave 3. Failing until then is the honest state."
+  },
+  {
+   "id": "run-3f8d.wave_end-quality_wave_review-f14",
+   "decision": "covered",
+   "reason": "run-3f8d.13."
+  },
+  {
+   "id": "run-3f8d.wave_end-quality_wave_review-f15",
+   "decision": "covered",
+   "reason": "covered: records PR #316 (run-3f8d.11) per Rand ruling 01M97TJQCKV601SASE7P4MJYT1, which names ADR-RUN-0012/0301 explicitly; closes when Rand merges."
+  },
+  {
+   "id": "run-3f8d.wave_end-quality_wave_review-f16",
+   "decision": "partial",
+   "reason": "tokio net and unused features: run-3f8d.40. Hard-coded /usr/bin/python3 in two unit tests: accepted into run-3f8d.40 (use the python3 found on PATH, as contract.rs does). ErrorKind::Panicked is reserved by REQ-INV-0006: kept."
+  },
+  {
+   "id": "run-3f8d.wave_end-quality_wave_review-f17",
+   "decision": "reject",
+   "reason": "Adds production lines and API (codes, recovery text) with no record requiring it; loop rule."
+  },
+  {
+   "id": "run-3f8d.wave_end-quality_wave_review-f18",
+   "decision": "reject",
+   "reason": "Adds attributes and changes the public contract with no record requiring it."
+  },
+  {
+   "id": "run-3f8d.wave_end-quality_wave_review-f19",
+   "decision": "reject",
+   "reason": "Configurability adds API; no record or consumer asks for it."
+  },
+  {
+   "id": "run-3f8d.wave_end-quality_wave_review-f20",
+   "decision": "partial",
+   "reason": "Store duplication is run-3f8d.45; replacing the schema EngineStore taxonomy is out of phase-h scope."
+  },
+  {
+   "id": "run-3f8d.wave_end-quality_wave_review-f21",
+   "decision": "reject",
+   "reason": "Windows containment is outside phase-h verification; README describes the Unix behaviour REQ-INV-0007 tests."
+  },
+  {
+   "id": "run-3f8d.wave_end-quality_wave_review-f22",
+   "decision": "reject",
+   "reason": "Same as f11: non-ASCII folding is outside the contract (not forbidden). ILIKE/as_ci satisfy A-Z=a-z."
+  },
+  {
+   "id": "run-3f8d.wave_end-quality_wave_review-f23",
+   "decision": "accept",
+   "reason": "Real defect: closed bridge on async open must be Closed like sync open_blocking. Net <=0. New bead."
+  },
+  {
+   "id": "run-3f8d.wave_end-quality_wave_review-f24",
+   "decision": "accept",
+   "reason": "Real defect: MySQL error numbers compared against SQLSTATE never match. Use the MySQL error number from the database error. Net <=0. New bead."
+  },
+  {
+   "id": "run-3f8d.wave_end-quality_wave_review-f25",
+   "decision": "covered",
+   "reason": "run-3f8d.41 removed the sqlx copy (accepted at 4ba5379)."
+  },
+  {
+   "id": "run-3f8d.wave_end-quality_wave_review-f26",
+   "decision": "covered",
+   "reason": "run-3f8d.45."
+  },
+  {
+   "id": "run-3f8d.wave_end-quality_wave_review-f27",
+   "decision": "covered",
+   "reason": "run-3f8d.40."
+  },
+  {
+   "id": "run-3f8d.wave_end-quality_wave_review-f28",
+   "decision": "covered",
+   "reason": "run-3f8d.40."
+  },
+  {
+   "id": "run-3f8d.wave_end-quality_wave_review-f29",
+   "decision": "reject",
+   "reason": "plan.toml comment cites Rand 2026-12-07 'Option 2'; the ruling is recorded in beads memory and the triage notes."
+  },
+  {
+   "id": "run-3f8d.wave_end-quality_wave_review-f30",
+   "decision": "reject",
+   "reason": "Same as f17. The current_dir case now maps to SpawnFailed via resolve_program (run-3f8d.39)."
+  },
+  {
+   "id": "run-3f8d.wave_end-quality_wave_review-f31",
+   "decision": "reject",
+   "reason": "Distinct codes add lines and API; no record requires them."
+  },
+  {
+   "id": "run-3f8d.wave_end-quality_wave_review-f32",
+   "decision": "reject",
+   "reason": "Panicked is reserved by REQ-INV-0006."
+  },
+  {
+   "id": "run-3f8d.wave_end-quality_wave_review-f33",
+   "decision": "covered",
+   "reason": "run-3f8d.40."
+  },
+  {
+   "id": "run-3f8d.wave_end-quality_wave_review-f34",
+   "decision": "accept",
+   "reason": "Into run-3f8d.40 only where removing a re-check is net negative."
+  },
+  {
+   "id": "run-3f8d.wave_end-quality_wave_review-f35",
+   "decision": "covered",
+   "reason": "run-3f8d.40."
+  },
+  {
+   "id": "run-3f8d.wave_end-quality_wave_review-f36",
+   "decision": "reject",
+   "reason": "Adds API with no consumer."
+  },
+  {
+   "id": "run-3f8d.wave_end-quality_wave_review-f37",
+   "decision": "reject",
+   "reason": "Documentation of sealing decisions gates nothing; no defect."
+  },
+  {
+   "id": "run-3f8d.wave_end-quality_wave_review-f38",
+   "decision": "reject",
+   "reason": "No consumer needs dyn Tx; documentation-only ask."
+  },
+  {
+   "id": "run-3f8d.wave_end-quality_wave_review-f39",
+   "decision": "reject",
+   "reason": "The 5-attempt limit is the single documented REQ-STO-0104 limit, shared by both adapters through StorageError::retry."
+  },
+  {
+   "id": "run-3f8d.wave_end-quality_wave_review-f40",
+   "decision": "reject",
+   "reason": "By contract the job runs until its tree's output closes or the timeout fires (REQ-INV-0007). No defect."
+  },
+  {
+   "id": "run-3f8d.wave_end-quality_wave_review-f41",
+   "decision": "accept",
+   "reason": "Into run-3f8d.40: validate the timeout range in validate (move the check, net 0)."
+  }
+ ]
+}

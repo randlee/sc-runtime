@@ -1,0 +1,432 @@
+{
+ "reviewer": "quality-mgr",
+ "mode": "quality",
+ "scope": [
+  "run-qg3t"
+ ],
+ "frozen_head": "4638b18b8646c9cb8f5683014a1f8240ab7d2912",
+ "crates": [],
+ "findings": [
+  {
+   "id": "run-qg3t.wave_end-quality_wave_review-f1",
+   "severity": "blocking",
+   "location": "docs/architecture.md:3059,3139,3195",
+   "summary": "ARCH-002 docs/architecture.md:3059,3139,3195: ADR-RUN-0023/0025/0026 are Proposed; wave (new crate, contract replacement, cron deletion) depends on them",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.wave_end-quality_wave_review-f10",
+   "severity": "blocking",
+   "location": "architecture.md",
+   "summary": "REQ-QA-005 REQ-DBSQ-0021/0022: and REQ-DBSX-0001/0002 (Proposed status, old Storage<T>/AtomicStorage terms), sqlite architecture.md StorageQuery contradict implementation",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.wave_end-quality_wave_review-f2",
+   "severity": "blocking",
+   "location": "crates/sc-runtime-db-sqlx/Cargo.toml",
+   "summary": "ARCH-003 crates/sc-runtime-db-sqlx/Cargo.toml: + template/crates/store-sqlite/Cargo.toml:16 Active ADR-RUN-0012 points 1-2 (no sc-runtime-db-sqlx; sqlite adapter depends on no workspace crate; store-sqlite not on it) violated",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.wave_end-quality_wave_review-f27",
+   "severity": "blocking",
+   "location": "boundaries/sc-storage/sc-storage.toml:19",
+   "summary": "RBQA-F001 boundaries/sc-storage/sc-storage.toml:19: allowed_dependents lacks sc-runtime-db-sqlx; no forbidden edge",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.wave_end-quality_wave_review-f3",
+   "severity": "blocking",
+   "location": "crates/sc-runtime-db-sqlx/src/adapter.rs:231",
+   "summary": "ARCH-004 crates/sc-runtime-db-sqlx/src/adapter.rs:231: ADR-RUN-0301 points 1,3,4 (one backend per SQL, only store-* use sqlx) violated by shared sqlx adapter",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.wave_end-quality_wave_review-f4",
+   "severity": "blocking",
+   "location": "Cargo.toml",
+   "summary": "ARCH-005 Cargo.toml: structural decisions (new public crate, sync/async features, sc-cron deletion, crate-budget gate) have no Active ADR",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.wave_end-quality_wave_review-f5",
+   "severity": "blocking",
+   "location": "crates/sc-storage/src/conformance.rs:1078,1115,1182",
+   "summary": "ARCH-006 crates/sc-storage/src/conformance.rs:1078,1115,1182: block_on exemption under cfg(any(test,feature=\"conformance\")) not verifiable against ADR-RUN-0011 point 4",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.wave_end-quality_wave_review-f6",
+   "severity": "blocking",
+   "location": "tests/unit/test_production_tool_boundary.py:24,33,231,604",
+   "summary": "REQ-QA-001 tests/unit/test_production_tool_boundary.py:24,33,231,604: lint part of just lint still names sc-cron/sc-cron-commands and removed `blocking` feature (predicted, not run)",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.wave_end-quality_wave_review-f7",
+   "severity": "blocking",
+   "location": "docs/api/sc-storage.txt",
+   "summary": "REQ-QA-002 docs/api/sc-storage.txt,: docs/api/sc-runtime-db-sqlite.txt still describe the old API; public-api.yml diff fails",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.wave_end-quality_wave_review-f8",
+   "severity": "blocking",
+   "location": "-",
+   "summary": "REQ-QA-003b wave: bead run-qg3t has no requirements list naming REQ/NFR ids (qg3t.6 omits REQ-STO-0002/0004, REQ-DBSQ-0021/0022, NFR-RUN-0102)",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.wave_end-quality_wave_review-f9",
+   "severity": "blocking",
+   "location": "docs/sc-runtime-db-sqlx/requirements.md:40,43,84,85",
+   "summary": "REQ-QA-004 docs/sc-runtime-db-sqlx/requirements.md:40,43,84,85: acceptance unevidenced: per-engine SQL-text unit test, real held-pool deadline test, cargo-tree gate for sqlx crate (no sqlx-sqlite/libsqlite3-sys), sqlx conflict-ret",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.wave_end-quality_wave_review-f11",
+   "severity": "important",
+   "location": "crates/sc-storage/src/conformance.rs:485,800",
+   "summary": "REQ-QA-006 crates/sc-storage/src/conformance.rs:485,800: REQ-STO-0105 feature code must live in src/async/ and src/sync/",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.wave_end-quality_wave_review-f12",
+   "severity": "important",
+   "location": "scripts/check_crate_budgets.py:20",
+   "summary": "REQ-QA-007 scripts/check_crate_budgets.py:20: + sc-lint.toml:123-124 missing crate counts as 0 and passes; four stale line_counts exclusions; conformance.rs exclusion unrecorded",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.wave_end-quality_wave_review-f13",
+   "severity": "important",
+   "location": "crates/sc-runtime-db-sqlx/tests/postgres.rs:126,",
+   "summary": "REQ-QA-008 crates/sc-runtime-db-sqlx/tests/postgres.rs:126,: mysql.rs:121 live tests skip as pass without REQUIRE_*; just test is vacuous for sqlx",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.wave_end-quality_wave_review-f14",
+   "severity": "important",
+   "location": "adapter.rs:39",
+   "summary": "REQ-QA-009 sqlx: adapter.rs:39 vs sqlite revision3/async.rs:155 Transactional closure error: sqlite RolledBack wrapper, sqlx raw error; conformance does not pin it",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.wave_end-quality_wave_review-f16",
+   "severity": "important",
+   "location": "tests/contracts/phase-c/*.rs",
+   "summary": "REQ-QA-011 orphan: refs to deleted crates: tests/contracts/phase-c/*.rs, boundaries/README.md:16, test_published_runtime_ecosystem.py:18, benchmark scripts, sqlite Cargo.toml:51 blocking_conformance target",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.wave_end-quality_wave_review-f20",
+   "severity": "important",
+   "location": "common.rs:72-78",
+   "summary": "EXT-001 sqlx: common.rs:72-78 + adapter.rs:49-56 one code STO.SQLX and one recovery text for all kinds; exhaustion error double-prints",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.wave_end-quality_wave_review-f21",
+   "severity": "important",
+   "location": "common.rs:74-79",
+   "summary": "EXT-002 sqlx: common.rs:74-79 raw e.to_string() and source bypass template URL-credential redaction on storage() path",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.wave_end-quality_wave_review-f22",
+   "severity": "important",
+   "location": "template/cargo-generate.toml:34-37,",
+   "summary": "EXT-003 template/cargo-generate.toml:34-37,: hooks/drop-template-exclude.rhai, api-types CRON_* consts, dependency_policy.py:94-104 cron option inert after sc-cron deleted",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.wave_end-quality_wave_review-f23",
+   "severity": "important",
+   "location": "CHANGELOG.md:7-8,",
+   "summary": "EXT-004 CHANGELOG.md:7-8,: README.md:15-18, docs/sc-cron/* no 0.5.0 Breaking entries for crate removals, trait deletion, blocking->sync rename, new crate",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.wave_end-quality_wave_review-f28",
+   "severity": "important",
+   "location": "boundaries/sc-runtime-db-sqlx/sc-runtime-db-sqlx.toml:20",
+   "summary": "RBQA-F002 boundaries/sc-runtime-db-sqlx/sc-runtime-db-sqlx.toml:20: dependents empty though template store-* depend on it; no forbidden_edges; no sqlx tree gate in sc-lint.toml",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.wave_end-quality_wave_review-f29",
+   "severity": "important",
+   "location": "lib.rs:238",
+   "summary": "RBQA-F003 template: store-mysql lib.rs:238 + sqlx common.rs:52-80 driver error classification duplicated (different transient/conflict sets)",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.wave_end-quality_wave_review-f30",
+   "severity": "important",
+   "location": "scripts/check_crate_budgets.py:20",
+   "summary": "RBQA-F004 scripts/check_crate_budgets.py:20: missing crate = 0; sqlite special case from plan['budget']; frozen/optimal unread",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.wave_end-quality_wave_review-f31",
+   "severity": "important",
+   "location": "crates/sc-storage/src/conformance.rs:12",
+   "summary": "RBQA-F005 crates/sc-storage/src/conformance.rs:12: public per-engine DDL consts in neutral crate",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.wave_end-quality_wave_review-f36",
+   "severity": "important",
+   "location": "query.rs:11",
+   "summary": "RBP-F001 sc-storage: query.rs:11 filter op is &'static str; adapters carry unreachable unknown-operator arms",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.wave_end-quality_wave_review-f37",
+   "severity": "important",
+   "location": "common.rs:11",
+   "summary": "RBP-F002 sqlx: common.rs:11 row description consts revalidated per op; row_type duplicated in sqlx and sqlite",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.wave_end-quality_wave_review-f38",
+   "severity": "important",
+   "location": "common.rs:52",
+   "summary": "RBP-F003 sqlx: common.rs:52 thin error context, rollback error drops producer error",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.wave_end-quality_wave_review-f39",
+   "severity": "important",
+   "location": "common.rs:58",
+   "summary": "RBP-F004 sqlx: common.rs:58 StorageErrorKind classified differently across engines (RolledBack/SchemaMismatch/Closed/Timeout only sqlite)",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.wave_end-quality_wave_review-f40",
+   "severity": "important",
+   "location": "revision3/async.rs:16",
+   "summary": "RBP-F005 sqlite: revision3/async.rs:16 SqlReader/SqlWriter pub traits unsealed, safety depends on private guard",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.wave_end-quality_wave_review-f41",
+   "severity": "important",
+   "location": "adapter.rs:81",
+   "summary": "RBP-F006 sqlx: adapter.rs:81 upsert encode-decode-encode round trip inside serializable transaction",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.wave_end-quality_wave_review-f49",
+   "severity": "important",
+   "location": "lib.rs:253,313",
+   "summary": "RSH-001 template: store-postgres/mysql lib.rs:253,313 pools set only acquire_timeout, no statement/lock/idle-in-tx timeouts",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.wave_end-quality_wave_review-f50",
+   "severity": "important",
+   "location": "adapter.rs:31",
+   "summary": "RSH-002 sqlx: adapter.rs:31 Transactional runs closure + 5 retries with no deadline; MySQL 1205 retried",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.wave_end-quality_wave_review-f51",
+   "severity": "important",
+   "location": "adapter.rs:46",
+   "summary": "RSH-003 sqlx: adapter.rs:46 retry loop with no backoff/jitter",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.wave_end-quality_wave_review-f52",
+   "severity": "important",
+   "location": "lib.rs:167",
+   "summary": "RSH-004 template: store-postgres/mysql lib.rs:167 no TLS posture enforced; sqlx prefers plaintext; mysql-rsa for no-TLS",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.wave_end-quality_wave_review-f53",
+   "severity": "important",
+   "location": "adapter.rs:246",
+   "summary": "RSH-005 sqlx: adapter.rs:246 select fetch_all with no row cap; unbounded IN list",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.wave_end-quality_wave_review-f60",
+   "severity": "important",
+   "location": "crates/sc-storage/src/conformance.rs:660-795",
+   "summary": "QA-004 crates/sc-storage/src/conformance.rs:660-795: and :959-1053 function-length gate: two `run_suite` fns (136 and 95 code lines) are new, not eligible for baseline ratcheting",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.wave_end-quality_wave_review-f15",
+   "severity": "minor",
+   "location": "mysql.rs:11",
+   "summary": "REQ-QA-010 sqlx: mysql.rs:11 CONFLICTS \"1213\",\"1205\" compared with sqlx code() (SQLSTATE) probably never match",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.wave_end-quality_wave_review-f17",
+   "severity": "minor",
+   "location": "template/cargo-generate.toml:34",
+   "summary": "REQ-QA-012 template/cargo-generate.toml:34: inert cron placeholder/verbs/policy with no scheduler",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.wave_end-quality_wave_review-f18",
+   "severity": "minor",
+   "location": "-",
+   "summary": "REQ-QA-013 sqlx: prod 593 vs optimal 575 (unverified)",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.wave_end-quality_wave_review-f19",
+   "severity": "minor",
+   "location": "-",
+   "summary": "REQ-QA-014 sc-storage: publish=true with git-rev sc-lint-attributes dep (run-phase-h.10 owner gate)",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.wave_end-quality_wave_review-f24",
+   "severity": "minor",
+   "location": "adapter.rs:142",
+   "summary": "EXT-005 sqlx: adapter.rs:142 unsupported column type error names no column/type",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.wave_end-quality_wave_review-f25",
+   "severity": "minor",
+   "location": "adapter.rs:335-341",
+   "summary": "EXT-006 sqlx: adapter.rs:335-341 schema-qualified TABLE silently unsupported; TLS features inconsistent",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.wave_end-quality_wave_review-f26",
+   "severity": "minor",
+   "location": "-",
+   "summary": "EXT-007 template: store-sqlite map_error flattens StorageError; store-postgres/mysql parallel pattern, storage() accessor",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.wave_end-quality_wave_review-f32",
+   "severity": "minor",
+   "location": "sc-lint.toml:123",
+   "summary": "RBQA-F006 sc-lint.toml:123: test-only exemptions name nonexistent async_impl/blocking files",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.wave_end-quality_wave_review-f33",
+   "severity": "minor",
+   "location": "Cargo.toml:15",
+   "summary": "RBQA-F007 sqlx: Cargo.toml:15 library hard-wires TLS/RSA features and default postgres",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.wave_end-quality_wave_review-f34",
+   "severity": "minor",
+   "location": "lib.rs:66",
+   "summary": "RBQA-F008 template: store-mysql lib.rs:66 public storage() accessor used only by tests",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.wave_end-quality_wave_review-f35",
+   "severity": "minor",
+   "location": "adapter.rs:41",
+   "summary": "RBQA-F009 sqlx: adapter.rs:41 rollback error replaces user error; text_columns() per operation",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.wave_end-quality_wave_review-f42",
+   "severity": "minor",
+   "location": "raw_guard.rs:7",
+   "summary": "RBP-F007 sqlite: raw_guard.rs:7 thread-local flag + separate authorizer (fail-open if forgotten)",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.wave_end-quality_wave_review-f43",
+   "severity": "minor",
+   "location": "common.rs:36",
+   "summary": "RBP-F008 sqlx: common.rs:36 invariant-backed unwraps/unreachable/duplicated 0..5",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.wave_end-quality_wave_review-f44",
+   "severity": "minor",
+   "location": "error.rs:76",
+   "summary": "RBP-F009 sqlite: error.rs:76 stringified causes, duplicated code/recovery in Display, invalid() reuses CODE_OPEN",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.wave_end-quality_wave_review-f45",
+   "severity": "minor",
+   "location": "async/mod.rs:21",
+   "summary": "RBP-F010 sc-storage: async/mod.rs:21 open/sealed and dyn intent of port traits undocumented",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.wave_end-quality_wave_review-f46",
+   "severity": "minor",
+   "location": "reader_pool.rs:130",
+   "summary": "RBP-F011 sqlite: reader_pool.rs:130 OwnedWorkerRegistry Deref/DerefMut breaks paired invariant",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.wave_end-quality_wave_review-f47",
+   "severity": "minor",
+   "location": "copied/writer_mod.rs:83",
+   "summary": "RBP-F012 sqlite: copied/writer_mod.rs:83 write-once Mutex<Option<Instant>> with poison swallowed (copied file)",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.wave_end-quality_wave_review-f48",
+   "severity": "minor",
+   "location": "writer/ops.rs:175",
+   "summary": "RBP-F013 sqlite: writer/ops.rs:175 repeated value copies on bind paths",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.wave_end-quality_wave_review-f54",
+   "severity": "minor",
+   "location": "adapter.rs:153",
+   "summary": "RSH-006 sqlx: adapter.rs:153 information_schema lookup per operation",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.wave_end-quality_wave_review-f55",
+   "severity": "minor",
+   "location": "adapter.rs:42",
+   "summary": "RSH-007 sqlx: adapter.rs:42 rollback failure loses closure error; crate has no tracing",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.wave_end-quality_wave_review-f56",
+   "severity": "minor",
+   "location": "common.rs:72",
+   "summary": "RSH-008 sqlx: common.rs:72 error text not credential-redacted",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.wave_end-quality_wave_review-f57",
+   "severity": "minor",
+   "location": "common.rs:76",
+   "summary": "RSH-009 sqlx: common.rs:76 retryable inconsistent with Unavailable/template classification",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.wave_end-quality_wave_review-f58",
+   "severity": "minor",
+   "location": "-",
+   "summary": "RSH-010 template: store-postgres/mysql no close()",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.wave_end-quality_wave_review-f59",
+   "severity": "minor",
+   "location": "tests/unit/ci/test_build_cache.py:128",
+   "summary": "QA-002 tests/unit/ci/test_build_cache.py:128: ruff-format would reformat the `for selector in (...)`",
+   "net_line_delta": 0
+  }
+ ],
+ "net_line_delta": 0
+}
