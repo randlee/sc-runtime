@@ -64,6 +64,14 @@ publish = true
 publish_order = 6
 wait_after_publish_seconds = 60
 verify_registry_visibility = true
+[[crates]]
+artifact = "sc-storage-sqlx"
+package = "sc-storage-sqlx"
+cargo_toml = "crates/sc-storage-sqlx/Cargo.toml"
+publish = true
+publish_order = 7
+wait_after_publish_seconds = 60
+verify_registry_visibility = true
 [[python_packages]]
 artifact = "sc-config-wheel"
 package = "sc-config-py"

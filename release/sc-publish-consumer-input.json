@@ -89,6 +89,18 @@
       "wait_after_publish_seconds": 60,
       "verify_install": false,
       "verify_registry_visibility": true
+    },
+    {
+      "artifact": "sc-storage-sqlx",
+      "package": "sc-storage-sqlx",
+      "cargo_toml": "crates/sc-storage-sqlx/Cargo.toml",
+      "required": true,
+      "publish": true,
+      "publish_order": 7,
+      "preflight_check": "locked",
+      "wait_after_publish_seconds": 60,
+      "verify_install": false,
+      "verify_registry_visibility": true
     }
   ],
   "release_binaries": [],
