@@ -12,7 +12,7 @@ publish = true
 
 [features]
 default = ["postgres"]
-postgres = ["sqlx/postgres"]
+postgres = ["sqlx/postgres", "sqlx/tls-rustls-ring-webpki"]
 mysql = ["sqlx/mysql", "sqlx/mysql-rsa", "sqlx/tls-rustls-ring-webpki"]
 
 [dependencies]

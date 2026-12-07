@@ -21,7 +21,7 @@ async fn begin(pool: &sqlx::MySqlPool) -> Result<sqlx::Transaction<'static, MySq
         .map_err(driver)
 }
 async fn text_columns<T: StorageRow>(c: &mut MySqlConnection) -> Result<Vec<String>, E> {
-    sqlx::query_scalar::<_, String>("SELECT COLUMN_NAME FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = ? AND collation_name IS NOT NULL").bind(T::TABLE).fetch_all(c).await.map_err(driver)
+    sqlx::query_scalar::<_, String>("SELECT COLUMN_NAME FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = ? AND collation_name IS NOT NULL").bind(T::TABLE).fetch_all(c).await.map(|names| names.into_iter().filter(|name| !T::KEY_COLUMNS.contains(&name.as_str())).collect()).map_err(driver)
 }
 fn ordered_column(name: &str, text_columns: &[String]) -> String {
     if text_columns.iter().any(|column| column == name) {

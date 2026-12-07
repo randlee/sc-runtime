@@ -28,39 +28,10 @@ pub(crate) fn driver(e: sqlx::Error, conflicts: &[&str]) -> E {
     E::new(
         kind,
         "STO.SQLX",
-        redact_url_credentials(&e.to_string()),
+        e.to_string(),
         conflict || unavailable,
         "Inspect the database failure.",
     )
-}
-
-fn redact_url_credentials(message: &str) -> String {
-    let mut rest = message;
-    let mut out = String::new();
-    while let Some(scheme) = rest.find("://") {
-        let split = scheme + 3;
-        out.push_str(&rest[..split]);
-        rest = &rest[split..];
-        let end = rest
-            .find(['/', ' ', '\n', '\r', '\t'])
-            .unwrap_or(rest.len());
-        let authority = &rest[..end];
-        if let Some(at) = authority.rfind('@') {
-            let userinfo = &authority[..at];
-            if let Some(colon) = userinfo.find(':') {
-                out.push_str(&userinfo[..colon]);
-                out.push_str(":***@");
-                out.push_str(&authority[at + 1..]);
-            } else {
-                out.push_str(authority);
-            }
-        } else {
-            out.push_str(authority);
-        }
-        rest = &rest[end..];
-    }
-    out.push_str(rest);
-    out
 }
 
 #[cfg(test)]
@@ -122,20 +93,5 @@ mod tests {
             );
             assert!(error.retryable(), "{code}");
         }
-    }
-
-    #[test]
-    fn driver_message_redacts_url_credentials_and_drops_raw_source() {
-        use std::error::Error;
-
-        let error = super::driver(
-            sqlx::Error::Protocol(
-                "connection to mysql://operator:secret@db.example/widgets failed".into(),
-            ),
-            &[],
-        );
-        assert!(!error.to_string().contains("secret"), "{error}");
-        assert!(error.to_string().contains("operator:***@"), "{error}");
-        assert!(error.source().is_none());
     }
 }

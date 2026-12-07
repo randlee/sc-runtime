@@ -99,3 +99,24 @@ async fn mysql_pool_deadline_is_retryable_when_every_connection_is_held() {
     drop(held);
     pool.close().await;
 }
+
+// The postgres feature must carry a TLS backend so a URL's sslmode is honoured.
+// Without one, sqlx refuses sslmode=require before it reaches the server.
+#[cfg(feature = "postgres")]
+#[tokio::test]
+async fn postgres_sslmode_require_reaches_tls_negotiation() {
+    let Some(url) = database_url("POSTGRES_DATABASE_URL", "REQUIRE_POSTGRES") else {
+        return;
+    };
+    let separator = if url.contains('?') { '&' } else { '?' };
+    let result = sqlx::postgres::PgPoolOptions::new()
+        .max_connections(1)
+        .connect(&format!("{url}{separator}sslmode=require"))
+        .await;
+    if let Err(error) = result {
+        assert!(
+            !error.to_string().contains("without TLS support"),
+            "{error}"
+        );
+    }
+}
