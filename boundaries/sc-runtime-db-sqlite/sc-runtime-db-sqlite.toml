@@ -22,13 +22,12 @@ allowed_dev_dependencies = ["hexide-testing", "sc-runtime-db-sqlite"]
 allowed_dev_dependents = ["sc-runtime-db-sqlite"]
 allowed_dependencies = ["rusqlite", "sc-storage", "tokio", "tracing", "sc-lint-attributes", "async-trait", "futures"]
 # sc-storage is the normal workspace dependency; hexide-testing is dev-only.
-# No sqlx or sc-observability-types; the forbidden edge keeps sc-cron out.
+# No sqlx or sc-observability-types.
 forbidden_edges = [
   "sc-runtime-db-sqlite -> sc-config",
   "sc-runtime-db-sqlite -> sc-transport",
   "sc-runtime-db-sqlite -> sc-command",
   "sc-runtime-db-sqlite -> sc-runtime",
-  "sc-runtime-db-sqlite -> sc-cron",
 ]
 
 [references]

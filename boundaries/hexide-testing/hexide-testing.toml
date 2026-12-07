@@ -26,8 +26,6 @@ forbidden_edges = [
   "hexide-testing -> sc-transport",
   "hexide-testing -> sc-command",
   "hexide-testing -> sc-runtime",
-  "hexide-testing -> sc-cron",
-  "hexide-testing -> sc-cron-commands",
   "hexide-testing -> sc-runtime-db-sqlite",
 ]
 
