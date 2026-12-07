@@ -331,7 +331,7 @@ macro_rules! engine_store {
             tx: sqlx::Transaction<'static, $database>,
         }
         fn driver(error: sqlx::Error) -> E {
-            crate::common::driver(error, CONFLICTS)
+            crate::common::driver(error, CONFLICTS, error_code)
         }
         fn quote(s: &str) -> String {
             format!(

@@ -1,9 +1,11 @@
 use sc_storage::{StorageError as E, StorageErrorKind as K};
-pub(crate) fn driver(e: sqlx::Error, conflicts: &[&str]) -> E {
-    let code = e
-        .as_database_error()
-        .and_then(|e| e.code())
-        .map(|c| c.into_owned());
+// `code` names a database error the way the engine documents it.
+pub(crate) fn driver(
+    e: sqlx::Error,
+    conflicts: &[&str],
+    code: fn(&dyn sqlx::error::DatabaseError) -> Option<String>,
+) -> E {
+    let code = e.as_database_error().and_then(code);
     let conflict = code.as_deref().is_some_and(|c| conflicts.contains(&c));
     let unavailable = matches!(
         e,
@@ -36,9 +38,12 @@ pub(crate) fn driver(e: sqlx::Error, conflicts: &[&str]) -> E {
 
 #[cfg(test)]
 mod tests {
+    fn postgres_code(e: &dyn sqlx::error::DatabaseError) -> Option<String> {
+        e.code().map(|c| c.into_owned())
+    }
     #[test]
     fn pool_timeout_is_retryable() {
-        let error = super::driver(sqlx::Error::PoolTimedOut, &[]);
+        let error = super::driver(sqlx::Error::PoolTimedOut, &[], postgres_code);
         assert_eq!(error.kind(), sc_storage::StorageErrorKind::Unavailable);
         assert!(error.retryable());
     }
@@ -85,7 +90,7 @@ mod tests {
         for code in [
             "57P03", "08S01", "08004", "1040", "1205", "1213", "2006", "2013",
         ] {
-            let error = super::driver(sqlx::Error::from(CodedError(code)), &[]);
+            let error = super::driver(sqlx::Error::from(CodedError(code)), &[], postgres_code);
             assert_eq!(
                 error.kind(),
                 sc_storage::StorageErrorKind::Unavailable,

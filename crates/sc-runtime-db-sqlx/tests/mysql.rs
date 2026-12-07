@@ -195,3 +195,58 @@ async fn transaction_uses_serializable_isolation() {
     drop(store);
     db.close().await;
 }
+
+// MySQL reports a lock wait timeout as error 1205 with SQLSTATE HY000; the
+// adapter must classify it by the error number as Unavailable and retryable.
+// The lock is held for the whole wait, so the server timeout always fires.
+#[tokio::test]
+async fn lock_wait_timeout_is_unavailable_and_retryable() {
+    use sc_storage::conformance::Item;
+    use sc_storage::{StorageErrorKind, Writer};
+    let Some(db) = live_database().await else {
+        return;
+    };
+    let admin = MySqlPoolOptions::new().connect(&db.url()).await.unwrap();
+    sqlx::query(sqlx::AssertSqlSafe(CREATE_STATEMENTS[0]))
+        .execute(&admin)
+        .await
+        .unwrap();
+    sqlx::query("INSERT INTO conformance_items VALUES (1,'held',NULL,1.0)")
+        .execute(&admin)
+        .await
+        .unwrap();
+    let mut holder = admin.begin().await.unwrap();
+    sqlx::query("SELECT id FROM conformance_items WHERE id = 1 FOR UPDATE")
+        .fetch_one(&mut *holder)
+        .await
+        .unwrap();
+    let pool = MySqlPoolOptions::new()
+        .max_connections(1)
+        .after_connect(|c, _| {
+            Box::pin(async move {
+                sqlx::query("SET SESSION innodb_lock_wait_timeout = 1")
+                    .execute(c)
+                    .await
+                    .map(|_| ())
+            })
+        })
+        .connect(&db.url())
+        .await
+        .unwrap();
+    let store = MySqlStore::new(pool);
+    let error = store
+        .upsert(&Item {
+            id: 1,
+            label: "waiting".into(),
+            score: None,
+            ratio: 1.0,
+        })
+        .await
+        .unwrap_err();
+    assert_eq!(error.kind(), StorageErrorKind::Unavailable, "{error}");
+    assert!(error.retryable(), "{error}");
+    holder.rollback().await.unwrap();
+    drop(store);
+    admin.close().await;
+    db.close().await;
+}
