@@ -46,14 +46,10 @@ class CronEnvironmentTests(unittest.TestCase):
             )
             self.assertFalse(destination.exists())
 
-    def test_empty_administrator_defaults_and_absolute_authorization_schema(self):
+    def test_cron_defaults_limit_environment_and_log_level(self):
         schema = json.loads((ROOT / "template/config/cron.schema.json").read_text())
         validator = jsonschema.Draft202012Validator(schema)
-        empty = {
-            "allow_process": [],
-            "allow_dotenv_files": [],
-            "allow_dotenv_roots": [],
-        }
+        default_environment = {"allow_process": ["PATH", "HOME"]}
         for db in (
             "none",
             "sqlite",
@@ -64,16 +60,13 @@ class CronEnvironmentTests(unittest.TestCase):
         ):
             config = render_default(db)
             validator.validate(config)
-            self.assertEqual(config["cron"]["environment"], empty)
-        for field in ("allow_dotenv_files", "allow_dotenv_roots"):
-            validator.validate(
-                {"cron": {"environment": {field: ["/var/lib/app/agent.env"]}}}
-            )
-            validator.validate(
-                {"cron": {"environment": {field: [r"C:\app\agent.env"]}}}
-            )
-            with self.assertRaises(jsonschema.ValidationError):
-                validator.validate({"cron": {"environment": {field: ["relative.env"]}}})
+            self.assertEqual(config["cron"]["environment"], default_environment)
+            self.assertEqual(config["cron"]["log_level"], "all")
+            self.assertEqual(config["cron"]["max_schedule_rows"], 10)
+        for level in ("all", "errors", "off"):
+            validator.validate({"cron": {"log_level": level}})
+        with self.assertRaises(jsonschema.ValidationError):
+            validator.validate({"cron": {"log_level": "debug"}})
         with self.assertRaises(jsonschema.ValidationError):
             validator.validate(
                 {"cron": {"environment": {"allow_process": ["bad-name"]}}}
@@ -95,14 +88,18 @@ class CronEnvironmentTests(unittest.TestCase):
                 validator.validate({"cron": {"database_path": path}})
 
     def test_cron_wiring_is_optional_until_enabled(self):
-        self.assertFalse((ROOT / "template/crates/daemon/src/cron.rs").exists())
+        self.assertTrue((ROOT / "template/crates/daemon/src/cron.rs").exists())
         manifest = (ROOT / "template/crates/daemon/Cargo.toml").read_text()
         self.assertIn('cron = ["dep:sc-cron",', manifest)
         self.assertIn('sc-cron = { workspace = true, optional = true }', manifest)
+        self.assertIn('"dep:tokio-util"', manifest)
         self.assertIn(
             'default = ["general-db"{% if cron %}, "cron"{% endif %}]', manifest
         )
-        self.assertNotIn("cron-commands", manifest)
+        source = (ROOT / "template/crates/daemon/src/cron.rs").read_text()
+        self.assertIn('"PATH".to_owned()', source)
+        self.assertIn('"HOME".to_owned()', source)
+        self.assertNotIn("std::env::vars()", source)
 
     def test_checked_example_receives_identity_team_clear_reference_dotenv_without_render_helper(
         self,
