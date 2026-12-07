@@ -620,6 +620,59 @@ async fn storage_error_is_logged_and_the_next_tick_retries() {
 }
 
 #[tokio::test]
+async fn advance_failure_is_logged_and_retried_a_minute_later() {
+    guard(async {
+        let mut r = rig();
+        let log = Arc::new(sc_command::observability::RecordingCanonicalLog::new(
+            sc_observability_types::ServiceName::new("cron-test").unwrap(),
+        ));
+        let storage = MemoryStorage::default();
+        let c = Cron::new(storage.clone(), r.registry.clone(), r.app.clone())
+            .with_clock(r.clock.clone())
+            .with_log(log.clone(), LogLevel::Errors);
+        let mut hourly = new("hourly", "ok");
+        hourly.cron = "0 0 * * * *".into();
+        c.add(hourly).await.unwrap();
+        let cancel = CancellationToken::new();
+        let runner = c.run(cancel.clone());
+        tokio::pin!(runner);
+        settled(runner.as_mut(), &mut r.waits, r.clock.now()).await;
+        // Bring the hourly row due, then fail its advance transaction once.
+        let due = c.list().await.unwrap()[0].next_due_at;
+        storage.fail_next_transaction();
+        r.clock.advance((due - r.clock.now()).num_seconds());
+        settled(runner.as_mut(), &mut r.waits, r.clock.now()).await;
+        let events = log.events();
+        assert_eq!(events.len(), 1);
+        assert!(events[0].fields["error"].as_str().unwrap().contains("controlled transaction failure"));
+        assert!(r.started.try_recv().is_err());
+        // The retry wakes one minute later, well before the next hourly occurrence.
+        r.clock.advance(60);
+        tokio::select! { _ = &mut runner => panic!("early exit"), result = r.results.recv() => { assert!(result.unwrap().1.is_ok()); } }
+        cancel.cancel();
+        runner.await.unwrap();
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn healthy_idle_loop_keeps_its_one_day_wake() {
+    guard(async {
+        let mut r = rig();
+        let c = memory(&r);
+        let cancel = CancellationToken::new();
+        let runner = c.run(cancel.clone());
+        tokio::pin!(runner);
+        let now = r.clock.now();
+        let (_, target) = tokio::select! { _ = &mut runner => panic!("early exit"), sample = r.waits.recv() => sample.unwrap() };
+        assert_eq!(target, now + chrono::Duration::days(1));
+        cancel.cancel();
+        runner.await.unwrap();
+    })
+    .await;
+}
+
+#[tokio::test]
 async fn add_at_half_minute_uses_next_full_minute() {
     guard(async {
         let r = rig();

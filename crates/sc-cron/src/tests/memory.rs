@@ -19,6 +19,7 @@ pub(super) struct MemoryStorage {
     state: Arc<Mutex<State>>,
     gate: Arc<Mutex<Option<CommitGate>>>,
     fail_select: Arc<AtomicBool>,
+    fail_transaction: Arc<AtomicBool>,
 }
 pub(super) struct MemoryTx(State);
 #[derive(Clone, Default)]
@@ -50,6 +51,9 @@ impl CommitGate {
 impl MemoryStorage {
     pub(super) fn fail_next_select(&self) {
         self.fail_select.store(true, Ordering::SeqCst);
+    }
+    pub(super) fn fail_next_transaction(&self) {
+        self.fail_transaction.store(true, Ordering::SeqCst);
     }
     pub(super) fn hold_commit(&self) -> CommitGate {
         let gate = CommitGate::default();
@@ -199,6 +203,9 @@ impl Transactional for MemoryStorage {
         F: for<'t> FnMut(&'t mut MemoryTx) -> futures_util::future::BoxFuture<'t, Result<R, E>>
             + Send,
     {
+        if self.fail_transaction.swap(false, Ordering::SeqCst) {
+            return Err(E::invalid("controlled transaction failure"));
+        }
         let mut attempts = 0;
         loop {
             let snapshot = self.state.lock().unwrap().clone();
