@@ -125,9 +125,9 @@ The child gets the map the application builds, not the daemon's environment (pha
 ## REQ-INV-0005: A process job runs its argv without a shell
 
 **Status:** Proposed
-**Version:** 0.1.0
+**Version:** 0.2.0
 **Created:** 2026-12-06
-**Last Updated:** 2026-12-06
+**Last Updated:** 2026-12-07
 **Owner:** arch-ai
 
 ### Requirement Statement
@@ -137,20 +137,27 @@ The child gets the map the application builds, not the daemon's environment (pha
 - `ProcessInvoker` MUST start the executable at `argv[0]`.
 - `ProcessInvoker` MUST pass `argv[1..]` as the arguments to that executable.
 - When `cwd` is given, `ProcessInvoker` MUST use it as the working directory.
+- When `argv[0]` is a relative path that contains a path separator, `validate` of `ProcessInvoker` MUST return `InvalidSpec`.
+- When `argv[0]` is a bare program name, `ProcessInvoker` MUST search for it in the directories of the daemon's `PATH`.
 
 **MUST NOT statements:**
 
-- `ProcessInvoker` MUST NOT run the command through a shell.
+- `ProcessInvoker` MUST NOT run `argv` through a shell.
 
 ### Rationale
 
 Arguments reach the child as given, with no shell expansion.
+
+Amended 2026-12-07: `argv[0]` is either an absolute path or a bare program name. Resolving a relative path such as `bin/hook` against the parent's or the job's `cwd` is platform-specific in `std::process`, so refusing it gives one behaviour on every platform. A bare program name is searched in the daemon's `PATH`, not in the job's environment, which `ProcessInvoker` clears; after `env_clear`, `std::process` alone searches only the platform default path.
 
 ### Success Criteria
 
 **Acceptance Criteria:**
 
 - [ ] The argument `$(echo hi)` reaches the child as that literal string.
+- [ ] `validate` of argv `["bin/hook"]` returns `InvalidSpec`.
+- [ ] A bare program name found only in a directory of the daemon's `PATH` runs with an empty job environment.
+- [ ] A bare program name absent from every directory of the daemon's `PATH` returns `SpawnFailed`.
 
 ## REQ-INV-0006: A failed run is an error with an id and a message
 

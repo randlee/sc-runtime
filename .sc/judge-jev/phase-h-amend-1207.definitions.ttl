@@ -64,3 +64,16 @@ a:amend1207-rlms-0021 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#RE
 
 d:amend1207-rlsms a jj:Definition ; jj:term "`ReaderLanesMetricsSnapshot`" ; jj:text "The copied struct holding a point-in-time copy of the metrics of every reader lane in the reader pool of `sc-runtime-db-sqlite`." ; jj:source "crates/sc-runtime-db-sqlite/src/reader_pool.rs" ; jj:attachedTo a:amend1207-rlsms-0021 .
 a:amend1207-rlsms-0021 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSQ-0021> .
+
+# Phase-h amendment 2026-12-07 (architect ruling): terms of REQ-INV-0005.
+d:amend1207-validate-inv5 a jj:Definition ; jj:term "`validate`" ; jj:text "The Invoker method that checks a job specification before invocation and returns an error for a specification it rejects." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" ; jj:attachedTo a:amend1207-validate-inv5-0005 .
+a:amend1207-validate-inv5-0005 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0005> .
+
+d:amend1207-invalidspec-inv5 a jj:Definition ; jj:term "`InvalidSpec`" ; jj:text "The ErrorKind for a job specification the invoker rejects." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" ; jj:attachedTo a:amend1207-invalidspec-inv5-0005 .
+a:amend1207-invalidspec-inv5-0005 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0005> .
+
+d:amend1207-bare-inv5 a jj:Definition ; jj:term "bare program name" ; jj:text "An `argv[0]` that contains no path separator, such as `git`." ; jj:source "docs/sc-invoke/requirements.md#REQ-INV-0005" ; jj:attachedTo a:amend1207-bare-inv5-0005 .
+a:amend1207-bare-inv5-0005 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0005> .
+
+d:amend1207-dpath-inv5 a jj:Definition ; jj:term "daemon's `PATH`" ; jj:text "The `PATH` environment variable of the running daemon process, as distinct from the environment passed to a job." ; jj:source "crates/sc-invoke (commit 0d622e1, test bare_program_name_uses_daemon_path_with_empty_env)" ; jj:attachedTo a:amend1207-dpath-inv5-0005 .
+a:amend1207-dpath-inv5-0005 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0005> .
