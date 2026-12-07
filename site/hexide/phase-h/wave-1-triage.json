@@ -1,0 +1,242 @@
+{
+ "phase": "h",
+ "wave": 1,
+ "wave_bead": "run-qg3t",
+ "frozen_commit": "4638b18b8646c9cb8f5683014a1f8240ab7d2912",
+ "architect": "pyr (hexide-bd-architect)",
+ "date": "2026-12-07",
+ "triage_bead": "run-qg3t.wave_end-hexide_wave_triage",
+ "reviews": {
+  "hexide_review_1": "crates/sc-storage, aggressive, run-qg3t.7..20",
+  "hexide_review_2": "sc-runtime-db-sqlite + sc-runtime-db-sqlx, aggressive, run-qg3t.32..45",
+  "hexide_review_3": "template/crates + cron deletion, aggressive, run-qg3t.21..31",
+  "quality": "run-qa quality-wave-review FAIL, run-qg3t.wave_end-quality_wave_review-f1..f60 (f8, f18 ceremony-closed)"
+ },
+ "fixes": [
+  {
+   "key": "F1",
+   "bead": "run-3f8d.1",
+   "module": "sc-runtime-db-sqlx",
+   "priority": 1,
+   "title": "sqlx: Transactional must not report Ok for an aborted Postgres transaction; insert must not report Err for a committed row",
+   "findings": [
+    "run-qg3t.32",
+    "run-qg3t.33",
+    "run-qg3t.34",
+    "run-qg3t.42",
+    "run-qg3t.wave_end-quality_wave_review-f14",
+    "run-qg3t.wave_end-quality_wave_review-f15",
+    "run-qg3t.wave_end-quality_wave_review-f35",
+    "run-qg3t.wave_end-quality_wave_review-f38",
+    "run-qg3t.wave_end-quality_wave_review-f39",
+    "run-qg3t.wave_end-quality_wave_review-f41",
+    "run-qg3t.wave_end-quality_wave_review-f43",
+    "run-qg3t.wave_end-quality_wave_review-f55",
+    "run-qg3t.wave_end-quality_wave_review-f57"
+   ],
+   "crate_limit": {
+    "sc-runtime-db-sqlx": 660
+   }
+  },
+  {
+   "key": "F2",
+   "bead": "run-3f8d.2",
+   "module": "sc-storage",
+   "priority": 1,
+   "title": "sc-storage: one copy of row/value/key/retry/operator helpers shared by both adapters; conformance suite written once with no MemoryStorage or engine DDL",
+   "findings": [
+    "run-qg3t.10",
+    "run-qg3t.11",
+    "run-qg3t.12",
+    "run-qg3t.13",
+    "run-qg3t.14",
+    "run-qg3t.15",
+    "run-qg3t.16",
+    "run-qg3t.17",
+    "run-qg3t.19",
+    "run-qg3t.wave_end-quality_wave_review-f11",
+    "run-qg3t.wave_end-quality_wave_review-f31",
+    "run-qg3t.wave_end-quality_wave_review-f36",
+    "run-qg3t.wave_end-quality_wave_review-f37",
+    "run-qg3t.wave_end-quality_wave_review-f44",
+    "run-qg3t.wave_end-quality_wave_review-f60"
+   ],
+   "crate_limit": {
+    "sc-storage": 350,
+    "sc-runtime-db-sqlx": 660,
+    "sc-runtime-db-sqlite": 4080
+   }
+  },
+  {
+   "key": "F3",
+   "bead": "run-3f8d.3",
+   "module": "sc-runtime-db-sqlite",
+   "priority": 1,
+   "title": "sc-runtime-db-sqlite: one revision3 port body for async and sync; no import cycle with writer/ops; SqlReader::query refuses writes",
+   "findings": [
+    "run-qg3t.35",
+    "run-qg3t.37",
+    "run-qg3t.40",
+    "run-qg3t.41",
+    "run-qg3t.43"
+   ],
+   "crate_limit": {
+    "sc-runtime-db-sqlite": 4080
+   }
+  },
+  {
+   "key": "F4",
+   "bead": "run-3f8d.4",
+   "module": "template",
+   "priority": 1,
+   "title": "template: store-postgres/store-mysql use sc-storage through the shared adapter; delete dead layout files, orphan copies and stale sqlx artifacts",
+   "findings": [
+    "run-qg3t.21",
+    "run-qg3t.22",
+    "run-qg3t.23",
+    "run-qg3t.24",
+    "run-qg3t.25",
+    "run-qg3t.26",
+    "run-qg3t.18",
+    "run-qg3t.27",
+    "run-qg3t.28",
+    "run-qg3t.29",
+    "run-qg3t.wave_end-quality_wave_review-f21",
+    "run-qg3t.wave_end-quality_wave_review-f22",
+    "run-qg3t.wave_end-quality_wave_review-f26",
+    "run-qg3t.wave_end-quality_wave_review-f29",
+    "run-qg3t.wave_end-quality_wave_review-f56"
+   ],
+   "crate_limit": {}
+  },
+  {
+   "key": "F5",
+   "bead": "run-3f8d.5",
+   "module": "gate",
+   "priority": 1,
+   "title": "gates: just lint passes except the known sc-lint 0.8.9 parser steps; budget gate fails on a missing crate; no references to deleted crates",
+   "findings": [
+    "run-qg3t.7",
+    "run-qg3t.8",
+    "run-qg3t.wave_end-quality_wave_review-f5",
+    "run-qg3t.wave_end-quality_wave_review-f6",
+    "run-qg3t.wave_end-quality_wave_review-f7",
+    "run-qg3t.wave_end-quality_wave_review-f12",
+    "run-qg3t.wave_end-quality_wave_review-f16",
+    "run-qg3t.wave_end-quality_wave_review-f27",
+    "run-qg3t.wave_end-quality_wave_review-f28",
+    "run-qg3t.wave_end-quality_wave_review-f30",
+    "run-qg3t.wave_end-quality_wave_review-f32",
+    "run-qg3t.wave_end-quality_wave_review-f59"
+   ],
+   "crate_limit": {}
+  },
+  {
+   "key": "F6",
+   "bead": "run-3f8d.6",
+   "module": "sc-runtime-db-sqlx",
+   "priority": 1,
+   "title": "sqlx: acceptance tests for REQ-DBSX-0001 SQL text per engine and REQ-DBSX-0002 held-pool deadline; CI runs the live suites",
+   "findings": [
+    "run-qg3t.36",
+    "run-qg3t.wave_end-quality_wave_review-f9",
+    "run-qg3t.wave_end-quality_wave_review-f13"
+   ],
+   "crate_limit": {
+    "sc-runtime-db-sqlx": 660
+   }
+  },
+  {
+   "key": "F7",
+   "bead": "run-3f8d.7",
+   "module": "docs",
+   "priority": 3,
+   "title": "docs: SQLite README/requirements agree on run-4gev differences; 0.5.0 Breaking entries for removed crates and traits",
+   "findings": [
+    "run-qg3t.38",
+    "run-qg3t.wave_end-quality_wave_review-f23"
+   ],
+   "crate_limit": {}
+  }
+ ],
+ "delta_rule": "each fix states net production-line, public-item and dependency delta vs frozen head; bundle must be <= 0 on all three or stop and report",
+ "rejected": {
+  "run-qg3t.wave_end-quality_wave_review-f20": "Rejected: separate codes and recovery texts per kind add public surface with no record; the double-printed exhaustion text is removed by F1/F2.",
+  "run-qg3t.wave_end-quality_wave_review-f24": "Rejected: adds code; no record requires the column in the error.",
+  "run-qg3t.wave_end-quality_wave_review-f25": "Rejected: schema-qualified tables are a new feature; TLS feature choice is the consumer's (never limit consumer choice).",
+  "run-qg3t.wave_end-quality_wave_review-f33": "Rejected: no defect; feature reshaping is not required by any record.",
+  "run-qg3t.wave_end-quality_wave_review-f34": "Rejected: storage() accessor is the architect's ruling for the template (run-lgn5); F4 may delete it only if it becomes unused.",
+  "run-qg3t.wave_end-quality_wave_review-f40": "Rejected: sealing adds items; the private raw_guard is the enforcement and is tested (B1/S1/S2 verified correct).",
+  "run-qg3t.wave_end-quality_wave_review-f42": "Rejected: raw_guard flag scope is verified install/clear on success, error and unwind (review_2); no defect shown.",
+  "run-qg3t.wave_end-quality_wave_review-f45": "Rejected: documentation addition with no defect.",
+  "run-qg3t.wave_end-quality_wave_review-f46": "Rejected: copied atm-core code pinned by REQ-DBSQ-0023; no defect shown here.",
+  "run-qg3t.wave_end-quality_wave_review-f47": "Rejected: copied atm-core code pinned by REQ-DBSQ-0023.",
+  "run-qg3t.wave_end-quality_wave_review-f48": "Rejected: performance claim with no measurement; NFR-RUN-0101 benchmark owns write throughput.",
+  "run-qg3t.wave_end-quality_wave_review-f49": "Rejected: adds pool timeouts with no record; consumer configures the pool.",
+  "run-qg3t.wave_end-quality_wave_review-f50": "Rejected: no deadline in any record; MySQL 1205 is not retried (code never matches; F1 removes it).",
+  "run-qg3t.wave_end-quality_wave_review-f51": "Rejected: backoff/jitter adds code; REQ-STO-0104 sets only the attempt limit.",
+  "run-qg3t.wave_end-quality_wave_review-f52": "Rejected: enforcing TLS limits consumer choice (blastr agrees: document-only, user decision). No record requires it.",
+  "run-qg3t.wave_end-quality_wave_review-f53": "Rejected: row cap adds API; Query has limit for callers that need it.",
+  "run-qg3t.wave_end-quality_wave_review-f54": "Rejected: per-query text-column lookup is the accepted design for bytewise ordering (live regression evidence, run-qg3t.6).",
+  "run-qg3t.wave_end-quality_wave_review-f58": "Rejected: adds close(); pools close on drop.",
+  "run-qg3t.wave_end-quality_wave_review-f17": "Rejected: intent H3 keeps the cron placeholder, verbs and policy in the template.",
+  "run-qg3t.wave_end-quality_wave_review-f19": "Rejected here: publish gate is owned by run-phase-h.10.",
+  "run-qg3t.39": "Rejected here: copied atm-core code (REQ-DBSQ-0023); only a metrics counter drifts. Upstream fix then re-copy; reported to arch-ai.",
+  "run-qg3t.30": "Closed: scenario finding. F4 removes the per-engine widget SQL it counts; no separate work.",
+  "run-qg3t.31": "Closed: scenario finding. F4 reduces the engine switch to data; no separate work.",
+  "run-qg3t.44": "Closed: scenario finding; adding an engine is out of scope (no record).",
+  "run-qg3t.45": "Closed: scenario works with no crate change; pragma introspection refusal is intended by raw_guard."
+ },
+ "owner_decisions": {
+  "run-qg3t.wave_end-quality_wave_review-f1": "Owner record decision (arch-ai/Rand): ADR-RUN-0023/0025/0026 are Proposed while the wave implements them. No code fix.",
+  "run-qg3t.wave_end-quality_wave_review-f2": "Owner record decision: Active ADR-RUN-0012 contradicts store-sqlite leaving sqlx and the shared adapter. No code fix.",
+  "run-qg3t.wave_end-quality_wave_review-f3": "Owner record decision: Active ADR-RUN-0301 (only store-* use sqlx) contradicts Rand's ruling to create sc-runtime-db-sqlx. No code fix.",
+  "run-qg3t.wave_end-quality_wave_review-f4": "Owner record decision: structural decisions need Active ADRs or a ruling that the PRD covers them. No new records without Rand.",
+  "run-qg3t.wave_end-quality_wave_review-f10": "Owner record decision: REQ-DBSQ-0021/0022 Proposed with old trait names (REQ-DBSX done in PR #309).",
+  "run-qg3t.9": "Owner record decision: LIKE case and bytewise semantics differ across adapters (Postgres LIKE case-sensitive). Needs a ruling on the intended semantics before code changes; no new record without Rand.",
+  "run-qg3t.20": "Owner scope decision: intent goal 3 says the contract replaces beads-cache storage; the finding lists gaps. Any addition needs Rand."
+ },
+ "dependencies": {
+  "run-3f8d.2": [
+   "run-3f8d.1"
+  ],
+  "run-3f8d.3": [
+   "run-3f8d.2"
+  ],
+  "run-3f8d.4": [
+   "run-3f8d.1",
+   "run-3f8d.2"
+  ],
+  "run-3f8d.5": [
+   "run-3f8d.2",
+   "run-3f8d.3"
+  ],
+  "run-3f8d.6": [
+   "run-3f8d.1"
+  ],
+  "run-3f8d.7": [
+   "run-3f8d.3"
+  ]
+ },
+ "estimated_effect": {
+  "sc-runtime-db-sqlx": "593 -> about 560 (optimal 575, cap 660)",
+  "sc-runtime-db-sqlite": "4072 -> about 3830 (limit 4080)",
+  "template": "about -1000 production and test lines (review_3 estimates, unmeasured)"
+ },
+ "open_for_rand": [
+  "SQLite limit: baseline 3922 + 140 -> 4062 vs plan 4080",
+  "Owner record rulings listed under owner_decisions"
+ ],
+ "not_verified": [
+  "line estimates are reviewer estimates, not measured",
+  "sc-lint 0.8.9 boundary/portability/runtime steps cannot parse the record directive, so those gates did not analyze the workspace",
+  "no independent verifier has closed any fix yet"
+ ],
+ "counts": {
+  "findings_total": 99,
+  "accepted_into_fixes": 65,
+  "rejected_or_closed": 25,
+  "owner_decisions": 7,
+  "ceremony_closed_by_qa": 2
+ }
+}

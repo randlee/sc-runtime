@@ -1,0 +1,475 @@
+{
+ "reviewer": "hexide-bd-architect pyr",
+ "mode": "triage",
+ "scope": [
+  "run-49h5"
+ ],
+ "frozen_head": "7cedb753afe833990dfd013d7a3f02b58598c6a0",
+ "crates": [],
+ "findings": [],
+ "net_line_delta": 0,
+ "triage": [
+  {
+   "finding": "run-49h5.33",
+   "call": "fix",
+   "fix_bead": "run-faw6.7",
+   "reason": "accepted"
+  },
+  {
+   "finding": "run-49h5.31",
+   "call": "fix",
+   "fix_bead": "run-faw6.7",
+   "reason": "accepted"
+  },
+  {
+   "finding": "run-49h5.28",
+   "call": "fix",
+   "fix_bead": "run-faw6.7",
+   "reason": "accepted"
+  },
+  {
+   "finding": "run-49h5.29",
+   "call": "fix",
+   "fix_bead": "run-faw6.7",
+   "reason": "accepted"
+  },
+  {
+   "finding": "run-49h5.10",
+   "call": "fix",
+   "fix_bead": "run-faw6.2",
+   "reason": "accepted"
+  },
+  {
+   "finding": "run-49h5.11",
+   "call": "fix",
+   "fix_bead": "run-faw6.2",
+   "reason": "accepted"
+  },
+  {
+   "finding": "run-49h5.9",
+   "call": "fix",
+   "fix_bead": "run-faw6.2",
+   "reason": "accepted"
+  },
+  {
+   "finding": "run-49h5.8",
+   "call": "fix",
+   "fix_bead": "run-faw6.2",
+   "reason": "accepted"
+  },
+  {
+   "finding": "run-49h5.6",
+   "call": "fix",
+   "fix_bead": "run-faw6.2",
+   "reason": "accepted"
+  },
+  {
+   "finding": "run-49h5.7",
+   "call": "fix",
+   "fix_bead": "run-faw6.2",
+   "reason": "accepted"
+  },
+  {
+   "finding": "run-49h5.5",
+   "call": "fix",
+   "fix_bead": "run-faw6.2",
+   "reason": "accepted"
+  },
+  {
+   "finding": "run-49h5.36",
+   "call": "fix",
+   "fix_bead": "run-faw6.7",
+   "reason": "accepted"
+  },
+  {
+   "finding": "run-49h5.37",
+   "call": "fix",
+   "fix_bead": "run-faw6.7",
+   "reason": "accepted"
+  },
+  {
+   "finding": "run-49h5.35",
+   "call": "fix",
+   "fix_bead": "run-faw6.7",
+   "reason": "accepted"
+  },
+  {
+   "finding": "run-49h5.34",
+   "call": "fix",
+   "fix_bead": "run-faw6.7",
+   "reason": "accepted"
+  },
+  {
+   "finding": "run-49h5.32",
+   "call": "fix",
+   "fix_bead": "run-faw6.7",
+   "reason": "accepted"
+  },
+  {
+   "finding": "run-49h5.30",
+   "call": "fix",
+   "fix_bead": "run-faw6.7",
+   "reason": "accepted"
+  },
+  {
+   "finding": "run-49h5.27",
+   "call": "decision",
+   "fix_bead": "run-faw6.8",
+   "reason": "needs owner ruling"
+  },
+  {
+   "finding": "run-49h5.25",
+   "call": "fix",
+   "fix_bead": "run-faw6.6",
+   "reason": "accepted"
+  },
+  {
+   "finding": "run-49h5.26",
+   "call": "declined",
+   "fix_bead": "run-faw6.5",
+   "reason": "partly accepted"
+  },
+  {
+   "finding": "run-49h5.24",
+   "call": "fix",
+   "fix_bead": "run-faw6.6",
+   "reason": "accepted"
+  },
+  {
+   "finding": "run-49h5.23",
+   "call": "fix",
+   "fix_bead": "run-faw6.5",
+   "reason": "accepted"
+  },
+  {
+   "finding": "run-49h5.21",
+   "call": "fix",
+   "fix_bead": "run-faw6.6",
+   "reason": "accepted"
+  },
+  {
+   "finding": "run-49h5.22",
+   "call": "fix",
+   "fix_bead": "run-faw6.5",
+   "reason": "accepted"
+  },
+  {
+   "finding": "run-49h5.20",
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "rejected"
+  },
+  {
+   "finding": "run-49h5.19",
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "rejected"
+  },
+  {
+   "finding": "run-49h5.18",
+   "call": "fix",
+   "fix_bead": "run-faw6.4",
+   "reason": "accepted"
+  },
+  {
+   "finding": "run-49h5.17",
+   "call": "fix",
+   "fix_bead": "run-faw6.4",
+   "reason": "accepted"
+  },
+  {
+   "finding": "run-49h5.16",
+   "call": "fix",
+   "fix_bead": "run-faw6.4",
+   "reason": "accepted"
+  },
+  {
+   "finding": "run-49h5.14",
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "rejected"
+  },
+  {
+   "finding": "run-49h5.15",
+   "call": "fix",
+   "fix_bead": "run-faw6.4",
+   "reason": "accepted"
+  },
+  {
+   "finding": "run-49h5.13",
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "rejected"
+  },
+  {
+   "finding": "run-49h5.12",
+   "call": "fix",
+   "fix_bead": "run-faw6.4",
+   "reason": "accepted"
+  },
+  {
+   "finding": "run-49h5.4",
+   "call": "fix",
+   "fix_bead": "run-faw6.3",
+   "reason": "accepted"
+  },
+  {
+   "finding": "run-49h5.2",
+   "call": "fix",
+   "fix_bead": "run-faw6.3",
+   "reason": "accepted"
+  },
+  {
+   "finding": "run-49h5.3",
+   "call": "fix",
+   "fix_bead": "run-faw6.3",
+   "reason": "accepted"
+  },
+  {
+   "finding": "run-49h5.wave_end-quality_wave_review-f1",
+   "call": "decision",
+   "fix_bead": "run-faw6.13",
+   "reason": "owner decision"
+  },
+  {
+   "finding": "run-49h5.wave_end-quality_wave_review-f2",
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "records"
+  },
+  {
+   "finding": "run-49h5.wave_end-quality_wave_review-f3",
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "records"
+  },
+  {
+   "finding": "run-49h5.wave_end-quality_wave_review-f4",
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "records"
+  },
+  {
+   "finding": "run-49h5.wave_end-quality_wave_review-f5",
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "rejected"
+  },
+  {
+   "finding": "run-49h5.wave_end-quality_wave_review-f6",
+   "call": "fix",
+   "fix_bead": "run-faw6.9",
+   "reason": "accepted"
+  },
+  {
+   "finding": "run-49h5.wave_end-quality_wave_review-f25",
+   "call": "declined",
+   "fix_bead": "run-faw6.11",
+   "reason": "partly accepted"
+  },
+  {
+   "finding": "run-49h5.wave_end-quality_wave_review-f26",
+   "call": "declined",
+   "fix_bead": "run-faw6.11",
+   "reason": "partly accepted"
+  },
+  {
+   "finding": "run-49h5.wave_end-quality_wave_review-f27",
+   "call": "duplicate",
+   "fix_bead": "",
+   "reason": "duplicate"
+  },
+  {
+   "finding": "run-49h5.wave_end-quality_wave_review-f35",
+   "call": "fix",
+   "fix_bead": "run-faw6.12",
+   "reason": "accepted"
+  },
+  {
+   "finding": "run-49h5.wave_end-quality_wave_review-f36",
+   "call": "fix",
+   "fix_bead": "run-faw6.9",
+   "reason": "accepted"
+  },
+  {
+   "finding": "run-49h5.wave_end-quality_wave_review-f37",
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "rejected"
+  },
+  {
+   "finding": "run-49h5.wave_end-quality_wave_review-f13",
+   "call": "declined",
+   "fix_bead": "run-faw6.11",
+   "reason": "partly accepted"
+  },
+  {
+   "finding": "run-49h5.wave_end-quality_wave_review-f14",
+   "call": "declined",
+   "fix_bead": "run-faw6.7",
+   "reason": "partly accepted"
+  },
+  {
+   "finding": "run-49h5.wave_end-quality_wave_review-f15",
+   "call": "decision",
+   "fix_bead": "run-faw6.15",
+   "reason": "owner decision"
+  },
+  {
+   "finding": "run-49h5.wave_end-quality_wave_review-f19",
+   "call": "duplicate",
+   "fix_bead": "",
+   "reason": "duplicate"
+  },
+  {
+   "finding": "run-49h5.wave_end-quality_wave_review-f20",
+   "call": "decision",
+   "fix_bead": "run-faw6.14",
+   "reason": "owner decision"
+  },
+  {
+   "finding": "run-49h5.wave_end-quality_wave_review-f21",
+   "call": "fix",
+   "fix_bead": "run-faw6.12",
+   "reason": "accepted"
+  },
+  {
+   "finding": "run-49h5.wave_end-quality_wave_review-f7",
+   "call": "fix",
+   "fix_bead": "run-faw6.9",
+   "reason": "accepted"
+  },
+  {
+   "finding": "run-49h5.wave_end-quality_wave_review-f8",
+   "call": "fix",
+   "fix_bead": "run-faw6.9",
+   "reason": "accepted"
+  },
+  {
+   "finding": "run-49h5.wave_end-quality_wave_review-f24",
+   "call": "fix",
+   "fix_bead": "run-faw6.9",
+   "reason": "accepted"
+  },
+  {
+   "finding": "run-49h5.wave_end-quality_wave_review-f28",
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "rejected"
+  },
+  {
+   "finding": "run-49h5.wave_end-quality_wave_review-f29",
+   "call": "declined",
+   "fix_bead": "run-faw6.7",
+   "reason": "partly accepted"
+  },
+  {
+   "finding": "run-49h5.wave_end-quality_wave_review-f30",
+   "call": "fix",
+   "fix_bead": "run-faw6.9",
+   "reason": "accepted"
+  },
+  {
+   "finding": "run-49h5.wave_end-quality_wave_review-f31",
+   "call": "declined",
+   "fix_bead": "run-faw6.10",
+   "reason": "partly accepted"
+  },
+  {
+   "finding": "run-49h5.wave_end-quality_wave_review-f32",
+   "call": "declined",
+   "fix_bead": "run-faw6.11",
+   "reason": "partly accepted"
+  },
+  {
+   "finding": "run-49h5.wave_end-quality_wave_review-f33",
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "rejected"
+  },
+  {
+   "finding": "run-49h5.wave_end-quality_wave_review-f34",
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "rejected"
+  },
+  {
+   "finding": "run-49h5.wave_end-quality_wave_review-f38",
+   "call": "declined",
+   "fix_bead": "run-faw6.10",
+   "reason": "partly accepted"
+  },
+  {
+   "finding": "run-49h5.wave_end-quality_wave_review-f39",
+   "call": "fix",
+   "fix_bead": "run-faw6.12",
+   "reason": "accepted"
+  },
+  {
+   "finding": "run-49h5.wave_end-quality_wave_review-f40",
+   "call": "fix",
+   "fix_bead": "run-faw6.9",
+   "reason": "accepted"
+  },
+  {
+   "finding": "run-49h5.wave_end-quality_wave_review-f41",
+   "call": "declined",
+   "fix_bead": "run-faw6.11",
+   "reason": "partly accepted"
+  },
+  {
+   "finding": "run-49h5.wave_end-quality_wave_review-f10",
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "records"
+  },
+  {
+   "finding": "run-49h5.wave_end-quality_wave_review-f11",
+   "call": "declined",
+   "fix_bead": "run-faw6.11",
+   "reason": "partly accepted"
+  },
+  {
+   "finding": "run-49h5.wave_end-quality_wave_review-f12",
+   "call": "fix",
+   "fix_bead": "run-faw6.9",
+   "reason": "accepted"
+  },
+  {
+   "finding": "run-49h5.wave_end-quality_wave_review-f16",
+   "call": "declined",
+   "fix_bead": "run-faw6.10",
+   "reason": "partly accepted"
+  },
+  {
+   "finding": "run-49h5.wave_end-quality_wave_review-f17",
+   "call": "fix",
+   "fix_bead": "run-faw6.9",
+   "reason": "accepted"
+  },
+  {
+   "finding": "run-49h5.wave_end-quality_wave_review-f18",
+   "call": "declined",
+   "fix_bead": "run-faw6.10",
+   "reason": "partly accepted"
+  },
+  {
+   "finding": "run-49h5.wave_end-quality_wave_review-f22",
+   "call": "declined",
+   "fix_bead": "run-faw6.10",
+   "reason": "partly accepted"
+  },
+  {
+   "finding": "run-49h5.wave_end-quality_wave_review-f23",
+   "call": "declined",
+   "fix_bead": "run-faw6.7",
+   "reason": "partly accepted"
+  },
+  {
+   "finding": "run-49h5.wave_end-quality_wave_review-f9",
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "rejected"
+  }
+ ]
+}
