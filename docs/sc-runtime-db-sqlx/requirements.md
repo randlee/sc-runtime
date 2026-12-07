@@ -4,13 +4,19 @@
 
 <!-- run-gh3i draft: proposed records below -->
 
-## REQ-DBSX-0001: One sqlx adapter crate with an engine per cargo feature
+# Requirement: One sqlx adapter crate with an engine per cargo feature
 
 **Status:** Active  
 **Version:** 0.1.1  
 **Created:** 2026-12-02  
 **Last Updated:** 2026-12-06  
 **Owner:** sc-runtime maintainers  
+
+---
+
+## REQ-DBSX-0001: One sqlx adapter crate with an engine per cargo feature
+
+**Status:** Active  
 
 ### Requirement Statement
 
@@ -48,13 +54,19 @@ Postgres and MySQL are where sqlx is used (PRD-STO-2). One crate with a feature 
 
 - ADR-RUN-0023
 
-## REQ-DBSX-0002: The sqlx adapter uses a connection pool
+# Requirement: The sqlx adapter uses a connection pool
 
 **Status:** Active  
 **Version:** 0.2.0  
 **Created:** 2026-12-02  
 **Last Updated:** 2026-12-06  
 **Owner:** sc-runtime maintainers  
+
+---
+
+## REQ-DBSX-0002: The sqlx adapter uses a connection pool
+
+**Status:** Active  
 
 ### Requirement Statement
 

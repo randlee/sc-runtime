@@ -78,13 +78,19 @@ PRD-STO-2 requires interchangeable storage adapters.
 
 - [ ] Each adapter crate calls the conformance suite in its tests.
 
+# Requirement: Readers can only read
+
+**Status:** Active  
+**Version:** 0.1.0  
+**Created:** 2026-12-06  
+**Last Updated:** 2026-12-06  
+**Owner:** arch-ai  
+
+---
+
 ## REQ-STO-0101: Readers can only read
 
-**Status:** Active
-**Version:** 0.1.0
-**Created:** 2026-12-06
-**Last Updated:** 2026-12-06
-**Owner:** arch-ai
+**Status:** Active  
 
 ### Requirement Statement
 
@@ -109,13 +115,19 @@ PRD-STO-2 requires interchangeable storage adapters.
 
 - [ ] A read-only adapter implementing only `Reader<T>` compiles and passes the shared reader conformance suite.
 
+# Requirement: Writers can read and change rows
+
+**Status:** Active  
+**Version:** 0.2.0  
+**Created:** 2026-12-06  
+**Last Updated:** 2026-12-06  
+**Owner:** arch-ai  
+
+---
+
 ## REQ-STO-0102: Writers can read and change rows
 
-**Status:** Active
-**Version:** 0.2.0
-**Created:** 2026-12-06
-**Last Updated:** 2026-12-06
-**Owner:** arch-ai
+**Status:** Active  
 
 ### Requirement Statement
 
@@ -140,13 +152,19 @@ Editors read and change rows through one trait, and an insert returns the row's 
 - [ ] The shared conformance suite inserts a row with a generated key and reads it back by the returned key.
 - [ ] The shared conformance suite inserts a row with a two-column caller-owned key and gets those two values back.
 
+# Requirement: Queries cover filtering, ordering and paging
+
+**Status:** Active  
+**Version:** 0.2.0  
+**Created:** 2026-12-06  
+**Last Updated:** 2026-12-06  
+**Owner:** arch-ai  
+
+---
+
 ## REQ-STO-0103: Queries cover filtering, ordering and paging
 
-**Status:** Active
-**Version:** 0.2.0
-**Created:** 2026-12-06
-**Last Updated:** 2026-12-06
-**Owner:** arch-ai
+**Status:** Active  
 
 ### Requirement Statement
 
@@ -181,13 +199,19 @@ beads-cache's common query set must be expressible through the traits (phase-h P
 
 - [ ] The conformance suite checks each operator, a two-column order and limit/offset paging against SQLite and the sqlx adapter.
 
+# Requirement: Groups of reads and writes can run atomically
+
+**Status:** Active  
+**Version:** 0.2.0  
+**Created:** 2026-12-06  
+**Last Updated:** 2026-12-06  
+**Owner:** arch-ai  
+
+---
+
 ## REQ-STO-0104: Groups of reads and writes can run atomically
 
-**Status:** Active
-**Version:** 0.2.0
-**Created:** 2026-12-06
-**Last Updated:** 2026-12-06
-**Owner:** arch-ai
+**Status:** Active  
 
 ### Requirement Statement
 
@@ -222,13 +246,19 @@ beads-cache's common query set must be expressible through the traits (phase-h P
 - [ ] A closure that deletes a row through the handle and returns `Ok` removes it.
 - [ ] A test adapter that reports one write conflict runs the closure twice and commits once.
 
+# Requirement: Sync and async are separate features with the same traits
+
+**Status:** Active  
+**Version:** 0.1.0  
+**Created:** 2026-12-06  
+**Last Updated:** 2026-12-06  
+**Owner:** arch-ai  
+
+---
+
 ## REQ-STO-0105: Sync and async are separate features with the same traits
 
-**Status:** Active
-**Version:** 0.1.0
-**Created:** 2026-12-06
-**Last Updated:** 2026-12-06
-**Owner:** arch-ai
+**Status:** Active  
 
 ### Requirement Statement
 
@@ -252,13 +282,19 @@ Sync and async are feature flags, like reqwest's `blocking`, with flagged code i
 - [ ] The crate builds with `--features async`.
 - [ ] The crate builds with both features.
 
+# Requirement: Public storage items name their record
+
+**Status:** Active  
+**Version:** 0.2.0  
+**Created:** 2026-12-06  
+**Last Updated:** 2026-12-06  
+**Owner:** arch-ai  
+
+---
+
 ## REQ-STO-0106: Public storage items name their record
 
-**Status:** Active
-**Version:** 0.2.0
-**Created:** 2026-12-06
-**Last Updated:** 2026-12-06
-**Owner:** arch-ai
+**Status:** Active  
 
 ### Requirement Statement
 
@@ -280,3 +316,4 @@ Public storage items carry a `#[sc_lint(...)]` attribute naming their record (ph
 **Acceptance Criteria:**
 
 - [ ] sc-lint reports zero public sc-storage items without a record attribute.
+

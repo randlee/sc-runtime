@@ -191,13 +191,19 @@ Plan item 7 preserves the copied writer’s performance.
 
 - [ ] The write benchmark reports at least 46,000 writes per second, zero write errors and a write rate no lower than atm-core on the same host.
 
+# Requirement: Raw SQL is available on SQLite
+
+**Status:** Active  
+**Version:** 0.2.0  
+**Created:** 2026-12-06  
+**Last Updated:** 2026-12-06  
+**Owner:** arch-ai  
+
+---
+
 ## REQ-DBSQ-0101: Raw SQL is available on SQLite
 
-**Status:** Active
-**Version:** 0.2.0
-**Created:** 2026-12-06
-**Last Updated:** 2026-12-06
-**Owner:** arch-ai
+**Status:** Active  
 
 ### Requirement Statement
 
@@ -223,3 +229,4 @@ Queries the storage traits do not cover (JOIN, UNION, GROUP BY, triggers, FTS) g
 - [ ] A JOIN with a `?` parameter returns the expected rows.
 - [ ] A parameter containing `'; DROP TABLE x; --` is stored as text.
 - [ ] A closure that makes a typed insert and a raw `DELETE` and then returns `Err` leaves both undone.
+
