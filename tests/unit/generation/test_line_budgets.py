@@ -114,9 +114,7 @@ class GeneratedLineBudgets(unittest.TestCase):
                         # destination is created; test that contract separately.
                         if db == "none" and cron:
                             continue
-                        with self.subTest(
-                            db=db, mcp=mcp, cron=cron
-                        ):
+                        with self.subTest(db=db, mcp=mcp, cron=cron):
                             answers = {
                                 "project_name": "widget-app",
                                 "db": db,

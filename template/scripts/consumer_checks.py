@@ -37,9 +37,9 @@ def fail(message: str) -> None:
 
 def manifest_package_name(crate: Path) -> str:
     """`[package] name` from a crate manifest."""
-    return tomllib.loads((crate / "Cargo.toml").read_text(encoding="utf-8"))[
-        "package"
-    ]["name"]
+    return tomllib.loads((crate / "Cargo.toml").read_text(encoding="utf-8"))["package"][
+        "name"
+    ]
 
 
 def cli_package() -> str:
