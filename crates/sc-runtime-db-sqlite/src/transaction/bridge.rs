@@ -58,7 +58,7 @@ impl Bridge {
                     let mut begin = Some(begin);
                     let mut completion: Option<Completion> = None;
                     let result = database.writer_queue.with_connection(|connection| {
-                        crate::revision3::raw_guard::scope(connection, |connection| {
+                        crate::sql::raw_guard::scope(connection, |connection| {
                             let mut transaction = connection
                                 .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
                                 .map_err(crate::error::writer_error)?;

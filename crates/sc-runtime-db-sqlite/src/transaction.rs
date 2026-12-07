@@ -149,13 +149,7 @@ pub(crate) fn execute(savepoint: &mut Savepoint<'_>, op: &WriteOp) -> Result<u64
     statement.commit().map_err(commit)?;
     Ok(count)
 }
-pub(crate) fn closed() -> StorageError {
-    crate::error::failure(
-        StorageErrorKind::Closed,
-        crate::constants::CODE_CHANNEL_CLOSED,
-        "sqlite transaction channel closed",
-    )
-}
+pub(crate) use crate::error::closed;
 
 /// A failed terminal rollback is not a retryable producer conflict.
 pub(crate) fn finish_result<T>(

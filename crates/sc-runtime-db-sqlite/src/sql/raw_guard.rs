@@ -24,7 +24,7 @@ pub(crate) fn scope<T>(
         }))
         .map_err(crate::error::writer_error)?;
     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| operation(connection)))
-        .unwrap_or_else(|_| Err(crate::transaction::closed()));
+        .unwrap_or_else(|_| Err(crate::error::closed()));
     connection
         .authorizer(None::<fn(AuthContext<'_>) -> Authorization>)
         .map_err(crate::error::writer_error)?;
@@ -52,7 +52,7 @@ mod tests {
         for outcome in 0..3 {
             let result = super::scope(&mut connection, |_| match outcome {
                 0 => Ok(()),
-                1 => Err(crate::transaction::closed()),
+                1 => Err(crate::error::closed()),
                 _ => panic!("controlled raw-scope unwind"),
             });
             assert_eq!(result.is_ok(), outcome == 0);

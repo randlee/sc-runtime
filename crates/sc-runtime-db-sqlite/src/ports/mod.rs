@@ -6,23 +6,15 @@ use crate::{
 use sc_storage::{
     Dir, Filter, Op, Query, StorageError as E, StorageErrorKind as K, StorageRow, StorageValue as V,
 };
+#[macro_use]
+mod body;
+use crate::sql::{names, quote};
 #[cfg(feature = "async")]
 #[path = "async.rs"]
 pub(crate) mod asynchronous;
-pub(crate) mod raw_guard;
 #[cfg(feature = "sync")]
 #[path = "sync.rs"]
 pub mod sync;
-pub(crate) fn quote(name: &str) -> String {
-    format!("\"{}\"", name.replace('"', "\"\""))
-}
-pub(crate) fn names(columns: &[&str]) -> String {
-    columns
-        .iter()
-        .map(|c| quote(c))
-        .collect::<Vec<_>>()
-        .join(",")
-}
 pub(crate) fn key_sql<T: StorageRow>(key: &[V]) -> Result<String, E> {
     let filter = Filter::key::<T>(key)?;
     Ok(format!(
@@ -189,3 +181,6 @@ fn duplicate_key() -> E {
         "Use upsert to replace the existing row, or choose another full key.",
     )
 }
+
+#[cfg(test)]
+mod lock_tests;

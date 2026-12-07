@@ -248,3 +248,29 @@ fn invalid_generated_key_shape_rolls_back_before_reporting_failure() {
         0
     );
 }
+
+#[test]
+fn sql_reader_refuses_writes_with_returning_and_transaction_remains_usable() {
+    let _guard = hexide_testing::HangGuard::new();
+    let (_directory, db) = database();
+    Transactional::transaction(&db, |tx| {
+        SqlWriter::execute(tx, "INSERT INTO items(id,name) VALUES (1,'retained')", &[])?;
+        for sql in [
+            "DELETE FROM items RETURNING id",
+            "UPDATE items SET name='changed' RETURNING id",
+            "INSERT INTO items(id,name) VALUES(2,'injected') RETURNING id",
+        ] {
+            let error = SqlReader::query(tx, sql, &[]).unwrap_err();
+            assert_eq!(error.kind(), K::Other);
+            assert_eq!(error.code(), "STO.INVALID");
+            assert!(!error.retryable());
+        }
+        assert_eq!(
+            SqlReader::query(tx, "SELECT id FROM items ORDER BY id", &[])?,
+            vec![vec![V::Integer(1)]]
+        );
+        Ok(())
+    })
+    .unwrap();
+    assert_eq!(Reader::<Item>::count(&db, &Filter::all()).unwrap(), 1);
+}

@@ -153,6 +153,14 @@ pub(crate) fn commit_error(error: rusqlite::Error) -> StorageError {
     failure(sqlite_kind(&error), CODE_COMMIT, error.to_string()).with_source(error)
 }
 
+pub(crate) fn closed() -> StorageError {
+    crate::error::failure(
+        K::Closed,
+        crate::constants::CODE_CHANNEL_CLOSED,
+        "sqlite transaction channel closed",
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -343,7 +351,7 @@ mod tests {
                 "INSERT INTO \"scalar\"\" rows\" VALUES(1, CAST(x'80' AS TEXT), 1.25, x'00')",
             )
             .unwrap();
-        let (sql, values) = crate::revision3::select_sql::<crate::test_rows::Scalar>(
+        let (sql, values) = crate::ports::select_sql::<crate::test_rows::Scalar>(
             &sc_storage::Query::new(sc_storage::Filter::all()),
         )
         .unwrap();

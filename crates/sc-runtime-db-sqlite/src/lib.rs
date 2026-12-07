@@ -34,10 +34,11 @@ mod test_rows;
 mod reply;
 mod transaction;
 
-mod revision3;
+mod ports;
+mod sql;
 #[cfg(feature = "async")]
-pub use revision3::asynchronous::{SqlReader, SqlWriter, SqliteTx};
+pub use ports::asynchronous::{SqlReader, SqlWriter, SqliteTx};
 #[cfg(feature = "sync")]
-pub use revision3::sync;
+pub use ports::sync;
 #[cfg(all(feature = "sync", not(feature = "async")))]
 pub use sync::{SqlReader, SqlWriter, SqliteTx};

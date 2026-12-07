@@ -93,10 +93,10 @@ fn failure(kind: K, message: &str) -> E {
     E::new(kind, "TEST", message, kind == K::Conflict, "inspect test")
 }
 #[cfg(feature = "async")]
-#[path = "revision3/async.rs"]
+#[path = "ports/async.rs"]
 mod async_contract;
 #[cfg(feature = "sync")]
-#[path = "revision3/sync.rs"]
+#[path = "ports/sync.rs"]
 mod sync_contract;
 struct BadGenerated;
 impl StorageRow for BadGenerated {

@@ -48,5 +48,5 @@ name = "conformance"
 required-features = ["async"]
 
 [[test]]
-name = "blocking_conformance"
+name = "sync_conformance"
 required-features = ["sync"]

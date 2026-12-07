@@ -1,5 +1,5 @@
 //! Typed operations: statement text is constructed only on a native worker.
-use crate::revision3::{names, quote};
+use crate::sql::{names, quote};
 use crate::{
     SqlValue,
     error::{prepare_error, writer_error},
@@ -78,7 +78,7 @@ impl WriteOp {
             #[cfg(test)]
             Self::Raw { sql, params } => return crate::batch::execute_sql(connection, sql, params),
             Self::UserRaw { sql, params } => {
-                let _guard = crate::revision3::raw_guard::Guard::enter();
+                let _guard = crate::sql::raw_guard::Guard::enter();
                 return crate::batch::execute_sql(
                     connection,
                     sql,
@@ -134,15 +134,29 @@ pub(crate) type ReadOutput = Vec<Vec<StorageValue>>;
 pub(crate) struct ReadOp {
     sql: String,
     params: Vec<StorageValue>,
+    readonly: bool,
 }
 impl ReadOp {
     pub(crate) fn raw(sql: String, params: Vec<StorageValue>) -> Self {
-        Self { sql, params }
+        Self {
+            sql,
+            params,
+            readonly: false,
+        }
+    }
+    pub(crate) fn read_only(mut self, readonly: bool) -> Self {
+        self.readonly = readonly;
+        self
     }
     pub(crate) fn execute(&self, connection: &Connection) -> Result<ReadOutput, StorageError> {
-        let _guard = crate::revision3::raw_guard::Guard::enter();
+        let _guard = crate::sql::raw_guard::Guard::enter();
         let values = native_values(&self.params).map_err(writer_error)?;
         let mut statement = connection.prepare(&self.sql).map_err(prepare_error)?;
+        if self.readonly && !statement.readonly() {
+            return Err(StorageError::invalid(
+                "SqlReader requires a read-only statement",
+            ));
+        }
         let count = statement.column_count();
         let rows = statement
             .query_map(params_from_iter(&values), |row| {
@@ -246,4 +260,27 @@ fn delete(
 #[cfg(test)]
 fn panic_operation_for_test() -> ! {
     panic!("controlled native operation panic")
+}
+
+#[cfg(test)]
+mod read_only_test {
+    #[test]
+    fn raw_reader_refuses_delete_returning_without_changing_rows() {
+        let connection = rusqlite::Connection::open_in_memory().unwrap();
+        connection
+            .execute_batch("CREATE TABLE items(id INTEGER); INSERT INTO items VALUES(1)")
+            .unwrap();
+        let op =
+            super::ReadOp::raw("DELETE FROM items RETURNING id".into(), vec![]).read_only(true);
+        let error = op.execute(&connection).unwrap_err();
+        assert_eq!(error.kind(), sc_storage::StorageErrorKind::Other);
+        assert_eq!(error.code(), "STO.INVALID");
+        assert!(!error.retryable());
+        assert_eq!(
+            connection
+                .query_row("SELECT COUNT(*) FROM items", [], |row| row.get::<_, i64>(0))
+                .unwrap(),
+            1
+        );
+    }
 }
