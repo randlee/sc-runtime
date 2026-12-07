@@ -1,7 +1,7 @@
 {
   "metadata": {
     "repository": "urn:raptor:repo:sc-runtime",
-    "generated": "2026-12-07T00:41:52.136011+00:00",
+    "generated": "2026-12-07T00:49:09.312585+00:00",
     "files": 29,
     "records": 89
   },
@@ -2296,6 +2296,10 @@
           },
           {
             "modal": "Must",
+            "text": "`Schedule::TABLE` MUST be `scratch_schedules`."
+          },
+          {
+            "modal": "Must",
             "text": "The scheduler MUST store each `Schedule` row through `sc_storage::Writer<Schedule>`."
           },
           {
@@ -2304,7 +2308,7 @@
           }
         ]
       },
-      "rationale": "Cron keeps its rows in the application's database through the storage traits and opens no database of its own (PRD-CRON-2, PRD-CRON-3).",
+      "rationale": "Cron keeps its rows in the application's database through the storage traits and opens no database of its own (PRD-CRON-2, PRD-CRON-3). The table name is the one scratch sc-cron uses at 1dd4710 (draft PR #305; arch-ai 2026-12-06).",
       "success_criteria": {
         "text": "",
         "acceptance_criteria": [
@@ -3021,15 +3025,19 @@
           },
           {
             "modal": "Must",
-            "text": "When its configuration names no cron log level, the generated daemon MUST select `LogLevel::All`."
+            "text": "When its configuration sets no `cron.log_level`, the generated daemon MUST select `LogLevel::All`."
           },
           {
             "modal": "Must",
-            "text": "The generated daemon's configuration MUST accept `Errors` as the cron log level."
+            "text": "When `cron.log_level` is `errors`, the generated daemon MUST select `LogLevel::Errors`."
           },
           {
             "modal": "Must",
-            "text": "The generated daemon's configuration MUST accept `Off` as the cron log level."
+            "text": "When `cron.log_level` is `off`, the generated daemon MUST select `LogLevel::Off`."
+          },
+          {
+            "modal": "Must",
+            "text": "When `cron.log_level` is `all`, the generated daemon MUST select `LogLevel::All`."
           },
           {
             "modal": "MustNot",
@@ -5649,23 +5657,31 @@
         "statements": [
           {
             "modal": "Must",
-            "text": "Each public trait in sc-storage MUST carry a `#[sc_lint(record(\"<ID>\"))]` attribute naming the record that requires the trait."
+            "text": "Each public trait in sc-storage MUST carry a record attribute."
           },
           {
             "modal": "Must",
-            "text": "Each public struct in sc-storage MUST carry a `#[sc_lint(record(\"<ID>\"))]` attribute naming the record that requires the struct."
+            "text": "Each public struct in sc-storage MUST carry a record attribute."
           },
           {
             "modal": "Must",
-            "text": "Each public method in sc-storage MUST carry a `#[sc_lint(record(\"<ID>\"))]` attribute naming the record that requires the method."
+            "text": "Each public enum in sc-storage MUST carry a record attribute."
           },
           {
             "modal": "Must",
-            "text": "When the same item has declarations in both `src/async/` and `src/sync/`, each declaration MUST carry `#[sc_lint(record(\"<ID>\"))]`."
+            "text": "Each public type alias in sc-storage MUST carry a record attribute."
+          },
+          {
+            "modal": "Must",
+            "text": "Each public free function in sc-storage MUST carry a record attribute."
+          },
+          {
+            "modal": "Must",
+            "text": "When the same item has declarations in both `src/async/` and `src/sync/`, each declaration MUST carry a record attribute."
           }
         ]
       },
-      "rationale": "Public storage items carry a `#[sc_lint(...)]` attribute naming their record (phase-h PRD section 2, Records in code). Coverage is declarations only: a re-export is covered by the item it re-exports, and the crate has no macro-generated public items. Depends on sc-lint adding the `record` directive (phase-h PRD section 8, item 1).",
+      "rationale": "Public storage items carry a `#[sc_lint(...)]` attribute naming their record (phase-h PRD section 2, Records in code). A record attribute is a `#[sc_lint(record(\"<ID>\"))]` attribute whose `<ID>` names the record that requires the item it marks. Coverage is item declarations only (traits, structs, enums, type aliases and free functions); methods and impl items are covered by their type or trait (arch-ai 2026-12-06). A re-export is covered by the item it re-exports, and the crate has no macro-generated public items. Depends on sc-lint adding the `record` directive (phase-h PRD section 8, item 1).",
       "success_criteria": {
         "text": "",
         "acceptance_criteria": [

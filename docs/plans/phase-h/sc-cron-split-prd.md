@@ -48,10 +48,10 @@ Rows marked (rev 3) changed in this revision.
 | Shutdown | Cancel and join. |
 | Enable/disable | Every schedule can be enabled and disabled. |
 | Cron grammar | Same as atm-core: the `cron` crate, 6 or 7 fields (seconds first, optional year) or `@hourly`..`@yearly`. No jitter. |
-| Cron output | Cron neither stores nor logs hook output; it passes it to the app. It logs one run event (id, outcome kind, duration) to the app's canonical log when one is supplied: all by default, errors-only or off (benchmarks run off) (rev 3). The generated daemon injects its sc-observability logger with `with_log` at `All` by default; its configuration selects `Errors` or `Off` (Rand, 6 Dec 16:09). |
+| Cron output | Cron neither stores nor logs hook output; it passes it to the app. It logs one run event (id, outcome kind, duration) to the app's canonical log when one is supplied: all by default, errors-only or off (benchmarks run off) (rev 3). The generated daemon injects its sc-observability logger with `with_log` at `All` by default; its configuration key `cron.log_level` takes `all` (default), `errors` or `off` (Rand, 6 Dec 16:09; key: arch-ai 2026-12-06). |
 | Sync/async | (rev 3, Rand 6 Dec) sc-invoke, monty-invoke and sc-cron are async only. sc-storage keeps `sync` and `async` features with code in `sync/` and `async/`. |
 | Storage traits | `Reader` for read-only access, `Writer: Reader` for editors, `Transactional` for atomic groups through one exclusive `Tx` handle. The same traits serve rusqlite and sqlx. |
-| Records in code | Public storage items carry a `#[sc_lint(record(...))]` attribute naming their record. |
+| Records in code | Public storage traits, structs, enums, type aliases and free functions carry a `#[sc_lint(record(...))]` attribute naming their record; methods are covered by their type or trait (arch-ai 2026-12-06). |
 | Raw SQL | Parameterized raw SQL on the SQLite transaction handle (rev 3). A Python wheel for it is a future customer's choice, not this phase. |
 | Command admission | Authorizing process specs before storage is a future concern. |
 | Monty | Compiled bytecode cached per invoker by source SHA-256; each call runs on a fresh heap; time limit through Monty's `ResourceLimits`; no dependency on upstream warm-call APIs; host functions the app registers (denied by default) (rev 3). |
@@ -193,7 +193,7 @@ pub struct Schedule {
     pub last_run_at: Option<Timestamp>, pub last_error: Option<sc_invoke::InvokeError>,
 }
 /// The schedule table: one row per schedule (REQ-CRON-0101); id is the generated key.
-impl sc_storage::StorageRow for Schedule { /* ... */ }
+impl sc_storage::StorageRow for Schedule { const TABLE: &'static str = "scratch_schedules"; /* ... */ }
 pub struct NewSchedule { pub name: String, pub cron: String, pub job: sc_invoke::Job, pub input: serde_json::Value }
 
 #[derive(Debug)]

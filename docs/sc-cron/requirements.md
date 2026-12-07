@@ -84,6 +84,7 @@ command adapter was permitted by a Phase C decision that phase-h removes (ADR-RU
 **MUST statements:**
 
 - Each schedule MUST occupy one `Schedule` row.
+- `Schedule::TABLE` MUST be `scratch_schedules`.
 - The scheduler MUST store each `Schedule` row through `sc_storage::Writer<Schedule>`.
 
 **MUST NOT statements:**
@@ -92,7 +93,7 @@ command adapter was permitted by a Phase C decision that phase-h removes (ADR-RU
 
 ### Rationale
 
-Cron keeps its rows in the application's database through the storage traits and opens no database of its own (PRD-CRON-2, PRD-CRON-3).
+Cron keeps its rows in the application's database through the storage traits and opens no database of its own (PRD-CRON-2, PRD-CRON-3). The table name is the one scratch sc-cron uses at 1dd4710 (draft PR #305; arch-ai 2026-12-06).
 
 ### Success Criteria
 
@@ -368,9 +369,10 @@ The app supplies a function that builds each run's environment (phase-h PRD sect
 - At `LogLevel::Errors`, sc-cron MUST emit events only for failed runs.
 - At `LogLevel::Off`, sc-cron MUST emit no events.
 - The generated daemon MUST pass its sc-observability canonical log to `Cron::with_log`.
-- When its configuration names no cron log level, the generated daemon MUST select `LogLevel::All`.
-- The generated daemon's configuration MUST accept `Errors` as the cron log level.
-- The generated daemon's configuration MUST accept `Off` as the cron log level.
+- When its configuration sets no `cron.log_level`, the generated daemon MUST select `LogLevel::All`.
+- When `cron.log_level` is `errors`, the generated daemon MUST select `LogLevel::Errors`.
+- When `cron.log_level` is `off`, the generated daemon MUST select `LogLevel::Off`.
+- When `cron.log_level` is `all`, the generated daemon MUST select `LogLevel::All`.
 
 **MUST NOT statements:**
 

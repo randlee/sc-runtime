@@ -264,14 +264,16 @@ Sync and async are feature flags, like reqwest's `blocking`, with flagged code i
 
 **MUST statements:**
 
-- Each public trait in sc-storage MUST carry a `#[sc_lint(record("<ID>"))]` attribute naming the record that requires the trait.
-- Each public struct in sc-storage MUST carry a `#[sc_lint(record("<ID>"))]` attribute naming the record that requires the struct.
-- Each public method in sc-storage MUST carry a `#[sc_lint(record("<ID>"))]` attribute naming the record that requires the method.
-- When the same item has declarations in both `src/async/` and `src/sync/`, each declaration MUST carry `#[sc_lint(record("<ID>"))]`.
+- Each public trait in sc-storage MUST carry a record attribute.
+- Each public struct in sc-storage MUST carry a record attribute.
+- Each public enum in sc-storage MUST carry a record attribute.
+- Each public type alias in sc-storage MUST carry a record attribute.
+- Each public free function in sc-storage MUST carry a record attribute.
+- When the same item has declarations in both `src/async/` and `src/sync/`, each declaration MUST carry a record attribute.
 
 ### Rationale
 
-Public storage items carry a `#[sc_lint(...)]` attribute naming their record (phase-h PRD section 2, Records in code). Coverage is declarations only: a re-export is covered by the item it re-exports, and the crate has no macro-generated public items. Depends on sc-lint adding the `record` directive (phase-h PRD section 8, item 1).
+Public storage items carry a `#[sc_lint(...)]` attribute naming their record (phase-h PRD section 2, Records in code). A record attribute is a `#[sc_lint(record("<ID>"))]` attribute whose `<ID>` names the record that requires the item it marks. Coverage is item declarations only (traits, structs, enums, type aliases and free functions); methods and impl items are covered by their type or trait (arch-ai 2026-12-06). A re-export is covered by the item it re-exports, and the crate has no macro-generated public items. Depends on sc-lint adding the `record` directive (phase-h PRD section 8, item 1).
 
 ### Success Criteria
 
