@@ -76,7 +76,7 @@ command adapter was permitted by a Phase C decision that phase-h removes (ADR-RU
 **Status:** Proposed
 **Version:** 0.1.0
 **Created:** 2026-12-06
-**Last Updated:** 2026-12-06
+**Last Updated:** 2026-12-07
 **Owner:** arch-ai
 
 ### Requirement Statement
@@ -89,7 +89,7 @@ command adapter was permitted by a Phase C decision that phase-h removes (ADR-RU
 
 **MUST NOT statements:**
 
-- sc-cron MUST NOT depend on a database client crate.
+- sc-cron MUST NOT have a normal (non-dev) dependency on a database client crate. Dev-dependencies used only by its tests, such as the SQLite adapter for the acceptance criterion below, are permitted. Amended 2026-12-07.
 
 ### Rationale
 
