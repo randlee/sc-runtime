@@ -1,6 +1,5 @@
 #![cfg(test)]
 use super::*;
-use crate::implementation::Cron;
 use sc_invoke::{ErrorKind, Invoker, Invokers, JobKind};
 #[path = "tests/memory.rs"]
 mod memory;
@@ -685,4 +684,74 @@ async fn real_sqlite_limit_and_completion_survive_reopen() {
         reopened.remove(&id).await.unwrap();
         assert!(reopened.add(new("replacement", "ok")).await.unwrap().get() > id.get());
     }).await;
+}
+
+#[tokio::test]
+async fn invoke_owns_timeout_validation_after_add() {
+    guard(async {
+        let mut r = rig();
+        let mut registry = Invokers::new();
+        registry
+            .register(Box::new(sc_invoke::ProcessInvoker))
+            .unwrap();
+        let cron = Cron::new(MemoryStorage::default(), Arc::new(registry), r.app.clone())
+            .with_clock(r.clock.clone());
+        for timeout in [Duration::ZERO, Duration::from_secs(86_401)] {
+            let mut schedule = new("invoke-timeout", "unused");
+            schedule.job = Job {
+                kind: JobKind::new("process").unwrap(),
+                spec: serde_json::json!({"argv": ["unused-timeout-command"]}),
+                timeout,
+            };
+            let id = cron.add(schedule).await.expect("timeout belongs to invoke");
+            let Err(CronError::Invoke(error)) = cron.trigger(&id).await else {
+                panic!("expected invoke-owned validation error");
+            };
+            assert_eq!(error.kind, ErrorKind::InvalidSpec);
+            assert_eq!(error.message, "timeout must be 1ms..=24h");
+            assert_eq!(r.results.recv().await.unwrap().1.unwrap_err(), error);
+        }
+        assert_eq!(cron.list().await.unwrap().len(), 2);
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn clone_builders_keep_configuration_local_and_share_storage() {
+    fn requires_clone<T: Clone>() {}
+    requires_clone::<Cron<std::sync::Mutex<()>>>();
+    guard(async {
+        let r = rig();
+        let log = Arc::new(sc_command::observability::RecordingCanonicalLog::new(
+            sc_observability_types::ServiceName::new("clone-test").unwrap(),
+        ));
+        let original = memory(&r).with_log(log.clone(), LogLevel::All);
+        let (other_clock, _waits) = ManualClock::new();
+        other_clock.advance(120);
+        let fork = original
+            .clone()
+            .with_clock(other_clock.clone())
+            .with_log(log.clone(), LogLevel::Off)
+            .with_max_schedules(std::num::NonZeroU64::new(1).unwrap());
+        let id = fork.add(new("fork", "ok")).await.unwrap();
+        original.add(new("original", "ok")).await.unwrap();
+        assert!(matches!(
+            fork.add(new("limited", "ok")).await,
+            Err(CronError::LimitReached { limit: 1 })
+        ));
+        assert_eq!(original.list().await.unwrap().len(), 2);
+        original.trigger(&id).await.unwrap();
+        assert_eq!(log.events().len(), 1);
+        assert_eq!(
+            fork.list().await.unwrap()[0].last_run_at,
+            Some(r.clock.now())
+        );
+        fork.trigger(&id).await.unwrap();
+        assert_eq!(log.events().len(), 1);
+        assert_eq!(
+            original.list().await.unwrap()[0].last_run_at,
+            Some(other_clock.now())
+        );
+    })
+    .await;
 }

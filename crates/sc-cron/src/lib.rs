@@ -1,8 +1,16 @@
 #![forbid(unsafe_code)]
 use sc_invoke::{Env, InvokeError, Job, Output};
+use sc_invoke::{ErrorKind, Invokers};
+use sc_storage::{Filter, Query, Transactional, Tx, Writer};
 use sc_storage::{StorageError, StorageErrorKind, StorageRow, StorageValue};
 use serde::{Deserialize, Serialize};
-use std::{str::FromStr, sync::Arc};
+use std::{collections::HashMap, num::NonZeroU64, time::Instant};
+use std::{
+    str::FromStr,
+    sync::{Arc, Mutex, PoisonError},
+};
+use tokio::{sync::Notify, task::JoinSet};
+use tokio_util::sync::CancellationToken;
 pub type Timestamp = chrono::DateTime<chrono::Utc>;
 
 #[derive(Clone, Debug)]
@@ -150,19 +158,349 @@ impl Clock for SystemClock {
         tokio::time::sleep(duration).await;
     }
 }
-#[path = "async/mod.rs"]
-mod implementation;
-pub use implementation::Cron;
 #[cfg(test)]
 mod tests;
 
 fn invoke_error(kind: sc_invoke::ErrorKind, message: &str) -> InvokeError {
-    let mut end = message.len().min(4096);
-    while !message.is_char_boundary(end) {
-        end -= 1;
-    }
     InvokeError {
         kind,
-        message: message[..end].to_owned(),
+        message: message.into(),
     }
+}
+
+pub struct Cron<S> {
+    storage: Arc<S>,
+    max_schedules: Option<NonZeroU64>,
+    invokers: Arc<Invokers>,
+    app: Arc<dyn CronApp>,
+    clock: Arc<dyn Clock>,
+    log: Option<(sc_command::observability::SharedCanonicalLog, LogLevel)>,
+    wake: Arc<Notify>,
+    active: Active,
+}
+impl<S> Clone for Cron<S> {
+    fn clone(&self) -> Self {
+        Self {
+            storage: self.storage.clone(),
+            max_schedules: self.max_schedules,
+            invokers: self.invokers.clone(),
+            app: self.app.clone(),
+            clock: self.clock.clone(),
+            log: self.log.clone(),
+            wake: self.wake.clone(),
+            active: self.active.clone(),
+        }
+    }
+}
+impl<S: Writer<Schedule> + Transactional + 'static> Cron<S> {
+    pub fn new(storage: S, invokers: Arc<Invokers>, app: Arc<dyn CronApp>) -> Self {
+        Self {
+            storage: Arc::new(storage),
+            max_schedules: None,
+            invokers,
+            app,
+            clock: Arc::new(SystemClock),
+            log: None,
+            wake: Arc::new(Notify::new()),
+            active: Arc::new(Mutex::new(HashMap::new())),
+        }
+    }
+    pub fn with_log(
+        mut self,
+        log: sc_command::observability::SharedCanonicalLog,
+        level: LogLevel,
+    ) -> Self {
+        self.log = Some((log, level));
+        self
+    }
+    pub fn with_clock(mut self, clock: Arc<dyn Clock>) -> Self {
+        self.clock = clock;
+        self
+    }
+    pub fn with_max_schedules(mut self, limit: NonZeroU64) -> Self {
+        self.max_schedules = Some(limit);
+        self
+    }
+    pub async fn add(&self, new: NewSchedule) -> Result<ScheduleId, CronError> {
+        let cron = CronExpr::parse(&new.cron)?;
+        let invoker = self
+            .invokers
+            .get(&new.job.kind)
+            .ok_or_else(|| invoke_error(ErrorKind::UnknownKind, "Unregistered job kind"))?;
+        invoker.validate(&new.job.spec)?;
+        let next_due_at = due_after(&cron, self.clock.now());
+        let limit = self.max_schedules;
+        let template = Schedule {
+            id: ScheduleId(0),
+            name: new.name,
+            cron,
+            job: new.job,
+            input: new.input,
+            enabled: true,
+            next_due_at,
+            last_run_at: None,
+            last_error: None,
+        };
+        let id = self
+            .storage
+            .transaction(|tx| {
+                let row = template.clone();
+                Box::pin(async move {
+                    if let Some(limit) = limit
+                        && tx.count::<Schedule>(&Filter::all()).await? >= limit.get()
+                    {
+                        return Ok(Err(limit.get()));
+                    }
+                    let key = tx.insert(&row).await?;
+                    match key.as_slice() {
+                        [StorageValue::Integer(id)] => Ok(Ok(ScheduleId(*id))),
+                        _ => Err(codec_error("generated schedule key must be one integer")),
+                    }
+                })
+            })
+            .await?
+            .map_err(|limit| CronError::LimitReached { limit })?;
+        self.wake.notify_one();
+        Ok(id)
+    }
+    pub async fn list(&self) -> Result<Vec<Schedule>, CronError> {
+        let mut rows = self.storage.select(&Query::new(Filter::all())).await?;
+        rows.sort_by(|a, b| a.name.cmp(&b.name).then(a.id.0.cmp(&b.id.0)));
+        Ok(rows)
+    }
+    pub async fn remove(&self, id: &ScheduleId) -> Result<(), CronError> {
+        if !self.storage.delete(&[StorageValue::Integer(id.0)]).await? {
+            return Err(CronError::NotFound(*id));
+        }
+        self.wake.notify_one();
+        Ok(())
+    }
+    pub async fn set_enabled(&self, id: &ScheduleId, enabled: bool) -> Result<(), CronError> {
+        let id = *id;
+        let now = self.clock.now();
+        let found = self
+            .storage
+            .transaction(|tx| {
+                Box::pin(async move {
+                    let Some(mut row) = tx.get::<Schedule>(&[StorageValue::Integer(id.0)]).await?
+                    else {
+                        return Ok(false);
+                    };
+                    if enabled && !row.enabled {
+                        row.next_due_at = due_after(&row.cron, now);
+                    }
+                    row.enabled = enabled;
+                    tx.upsert(&row).await?;
+                    Ok(true)
+                })
+            })
+            .await?;
+        if !found {
+            return Err(CronError::NotFound(id));
+        }
+        self.wake.notify_one();
+        Ok(())
+    }
+    pub async fn trigger(&self, id: &ScheduleId) -> Result<Output, CronError> {
+        let row = self
+            .storage
+            .get(&[StorageValue::Integer(id.0)])
+            .await?
+            .ok_or(CronError::NotFound(*id))?;
+        let _activity = Activity::enter(self.active.clone(), *id);
+        self.invoke(row, CancellationToken::new()).await
+    }
+    async fn invoke(&self, row: Schedule, cancel: CancellationToken) -> Result<Output, CronError> {
+        let start = Instant::now();
+        let future = async {
+            let env = self.app.env(&row)?;
+            let invoker = self
+                .invokers
+                .get(&row.job.kind)
+                .ok_or_else(|| invoke_error(ErrorKind::UnknownKind, "Unregistered job kind"))?;
+            invoker.invoke(&row.job, &row.input, &env, cancel).await
+        };
+        let result = future.await;
+        let when = self.clock.now();
+        let error = result.as_ref().err().cloned();
+        let written = self
+            .storage
+            .transaction(|tx| {
+                let error = error.clone();
+                Box::pin(async move {
+                    if let Some(mut current) = tx
+                        .get::<Schedule>(&[StorageValue::Integer(row.id.0)])
+                        .await?
+                    {
+                        current.last_run_at = Some(when);
+                        current.last_error = error;
+                        tx.upsert(&current).await?;
+                    }
+                    Ok(())
+                })
+            })
+            .await;
+        self.app.on_result(&row, &result).await;
+        self.log_result(row.id, &result, start.elapsed());
+        written?;
+        result.map_err(CronError::Invoke)
+    }
+    fn log_result(
+        &self,
+        id: ScheduleId,
+        result: &Result<Output, InvokeError>,
+        duration: std::time::Duration,
+    ) {
+        let Some((log, level)) = &self.log else {
+            return;
+        };
+        if matches!(level, LogLevel::Off) || matches!(level, LogLevel::Errors) && result.is_ok() {
+            return;
+        }
+        let outcome = result.as_ref().map(|_| "success").unwrap_or("failure");
+        if let Some(mut event) = sc_command::observability::event(
+            log.service_name().clone(),
+            "cron.run",
+            "invoke",
+            sc_observability_types::Level::Info,
+            Some(outcome),
+            None,
+        ) {
+            event
+                .fields
+                .insert("schedule_id".into(), serde_json::json!(id.0));
+            event.fields.insert(
+                "outcome_kind".into(),
+                serde_json::json!(
+                    result
+                        .as_ref()
+                        .err()
+                        .map(|e| format!("{:?}", e.kind))
+                        .unwrap_or_else(|| "Ok".into())
+                ),
+            );
+            event.fields.insert(
+                "duration_ns".into(),
+                serde_json::json!(duration.as_nanos().min(u64::MAX as u128) as u64),
+            );
+            event.fields.insert(
+                "output".into(),
+                serde_json::json!(result.as_ref().map(Vec::as_slice).unwrap_or(&[])),
+            );
+            if let Err(error) = result {
+                event
+                    .fields
+                    .insert("error".into(), serde_json::json!(error));
+            }
+            let _ = log.emit(event);
+        }
+    }
+    pub async fn run(&self, cancel: CancellationToken) -> Result<(), CronError> {
+        let jobs_cancel = cancel.child_token();
+        let mut tasks = JoinSet::new();
+        let result = self.run_loop(&cancel, &jobs_cancel, &mut tasks).await;
+        jobs_cancel.cancel();
+        while tasks.join_next().await.is_some() {}
+        result
+    }
+    async fn advance_due(
+        &self,
+        id: ScheduleId,
+        now: Timestamp,
+    ) -> Result<Option<Schedule>, CronError> {
+        Ok(self
+            .storage
+            .transaction(|tx| {
+                Box::pin(async move {
+                    let Some(mut row) = tx.get::<Schedule>(&[StorageValue::Integer(id.0)]).await?
+                    else {
+                        return Ok(None);
+                    };
+                    if !row.enabled || row.next_due_at > now {
+                        return Ok(None);
+                    }
+                    row.next_due_at = due_after(&row.cron, now);
+                    tx.upsert(&row).await?;
+                    Ok(Some(row))
+                })
+            })
+            .await?)
+    }
+    async fn run_loop(
+        &self,
+        cancel: &CancellationToken,
+        jobs_cancel: &CancellationToken,
+        tasks: &mut JoinSet<Result<Output, CronError>>,
+    ) -> Result<(), CronError> {
+        while !cancel.is_cancelled() {
+            let now = self.clock.now();
+            let mut next = now + chrono::Duration::days(1);
+            let rows = self.storage.select(&Query::new(Filter::all())).await?;
+            for mut row in rows.into_iter().filter(|r| r.enabled) {
+                let due = row.next_due_at <= now;
+                if due {
+                    let Some(advanced) = self.advance_due(row.id, now).await? else {
+                        continue;
+                    };
+                    row = advanced;
+                }
+                next = next.min(row.next_due_at);
+                if due && let Some(activity) = Activity::try_enter(self.active.clone(), row.id) {
+                    let this = self.clone();
+                    let token = jobs_cancel.child_token();
+                    tasks.spawn(async move {
+                        let _activity = activity;
+                        this.invoke(row, token).await
+                    });
+                }
+            }
+            tokio::select! {
+                _ = cancel.cancelled() => return Ok(()),
+                _ = self.wake.notified() => {},
+                _ = self.clock.sleep_until(next) => {},
+                result = tasks.join_next(), if !tasks.is_empty() => {
+                    if let Some(Ok(Err(CronError::Storage(error)))) = result { return Err(CronError::Storage(error)); }
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+type Active = Arc<Mutex<HashMap<ScheduleId, usize>>>;
+struct Activity {
+    active: Active,
+    id: ScheduleId,
+}
+impl Activity {
+    fn enter(active: Active, id: ScheduleId) -> Self {
+        let mut entries = active.lock().unwrap_or_else(PoisonError::into_inner);
+        *entries.entry(id).or_default() += 1;
+        drop(entries);
+        Self { active, id }
+    }
+    fn try_enter(active: Active, id: ScheduleId) -> Option<Self> {
+        let mut entries = active.lock().unwrap_or_else(PoisonError::into_inner);
+        if entries.contains_key(&id) {
+            return None;
+        }
+        entries.insert(id, 1);
+        drop(entries);
+        Some(Self { active, id })
+    }
+}
+impl Drop for Activity {
+    fn drop(&mut self) {
+        let mut entries = self.active.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(count) = entries.get_mut(&self.id) {
+            *count -= 1;
+            if *count == 0 {
+                entries.remove(&self.id);
+            }
+        }
+    }
+}
+
+fn due_after(cron: &CronExpr, now: Timestamp) -> Timestamp {
+    cron.next(now).unwrap_or(Timestamp::MAX_UTC)
 }
