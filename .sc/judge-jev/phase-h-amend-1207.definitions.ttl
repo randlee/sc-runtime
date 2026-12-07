@@ -58,3 +58,9 @@ a:amend1207-simpls-0022 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#
 
 d:amend1207-crate-root-exports a jj:Definition ; jj:term "crate-root exports" ; jj:text "The public items, including modules, that a Rust crate makes reachable directly under its crate root." ; jj:source "Rust reference" ; jj:attachedTo a:amend1207-crate-root-exports-0021 .
 a:amend1207-crate-root-exports-0021 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSQ-0021> .
+
+d:amend1207-rlms a jj:Definition ; jj:term "`ReaderLaneMetricsSnapshot`" ; jj:text "The copied struct holding a point-in-time copy of one reader lane's metrics in the reader pool of `sc-runtime-db-sqlite`." ; jj:source "crates/sc-runtime-db-sqlite/src/reader_pool.rs" ; jj:attachedTo a:amend1207-rlms-0021 .
+a:amend1207-rlms-0021 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSQ-0021> .
+
+d:amend1207-rlsms a jj:Definition ; jj:term "`ReaderLanesMetricsSnapshot`" ; jj:text "The copied struct holding a point-in-time copy of the metrics of every reader lane in the reader pool of `sc-runtime-db-sqlite`." ; jj:source "crates/sc-runtime-db-sqlite/src/reader_pool.rs" ; jj:attachedTo a:amend1207-rlsms-0021 .
+a:amend1207-rlsms-0021 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSQ-0021> .

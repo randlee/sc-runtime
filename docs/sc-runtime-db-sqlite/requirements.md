@@ -40,21 +40,21 @@ Plan item 1 copies the atm-core SQLite implementation into a workspace crate.
 
 **MUST statements:**
 
-- With the cargo feature `sync`, the set of crate-root exports of `sc-runtime-db-sqlite` MUST equal `SharedDb`, `SharedReadPoolConfig`, `SqliteObservability`, `SqliteObservabilityEvent`, `SqliteObservabilityOutcome`, `SqliteTx`, `SqlReader`, `SqlWriter` and the module `sync`.
-- Without the cargo feature `sync`, the set of crate-root exports of `sc-runtime-db-sqlite` MUST equal `SharedDb`, `SharedReadPoolConfig`, `SqliteObservability`, `SqliteObservabilityEvent`, `SqliteObservabilityOutcome`, `SqliteTx`, `SqlReader` and `SqlWriter`.
+- With the cargo feature `sync`, the set of crate-root exports of `sc-runtime-db-sqlite` MUST equal `SharedDb`, `SharedReadPoolConfig`, `SqliteObservability`, `SqliteObservabilityEvent`, `SqliteObservabilityOutcome`, `ReaderLaneMetricsSnapshot`, `ReaderLanesMetricsSnapshot`, `SqliteTx`, `SqlReader`, `SqlWriter` and the module `sync`.
+- Without the cargo feature `sync`, the set of crate-root exports of `sc-runtime-db-sqlite` MUST equal `SharedDb`, `SharedReadPoolConfig`, `SqliteObservability`, `SqliteObservabilityEvent`, `SqliteObservabilityOutcome`, `ReaderLaneMetricsSnapshot`, `ReaderLanesMetricsSnapshot`, `SqliteTx`, `SqlReader` and `SqlWriter`.
 
 ### Rationale
 
 The SQLite adapter exposes the copied handle, pool configuration and observer types, plus the transaction handle and raw-SQL traits of REQ-DBSQ-0101, without an additional public surface. The module `sync` holds the sync forms of those items (REQ-STO-0105).
 
-Amended 2026-12-07 (owner ruling, phase-h design, ADR-RUN-0026): admits `SqliteTx`, `SqlReader`, `SqlWriter` and the `sync` module.
+Amended 2026-12-07 (owner ruling, phase-h design, ADR-RUN-0026): admits `SqliteTx`, `SqlReader`, `SqlWriter`, the `sync` module and the reader-lane metrics snapshots `ReaderLaneMetricsSnapshot` and `ReaderLanesMetricsSnapshot`.
 
 ### Success Criteria
 
 **Acceptance Criteria:**
 
-- [ ] Without the cargo feature `sync`, the crate-root exports are exactly the eight named items.
-- [ ] With the cargo feature `sync`, the crate-root exports are exactly the eight named items and the module `sync`.
+- [ ] Without the cargo feature `sync`, the crate-root exports are exactly the ten named items.
+- [ ] With the cargo feature `sync`, the crate-root exports are exactly the ten named items and the module `sync`.
 
 ## REQ-DBSQ-0022: Storage traits on SQLite
 
