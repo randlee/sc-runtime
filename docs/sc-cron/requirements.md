@@ -1,6 +1,6 @@
 # sc-cron Requirements
 
-Phase-h (2026-12-06, PRD revision 3): REQ-CRON-0101..0112 define the thin, async-only scheduler over sc-invoke (ADR-RUN-0025); the schedule row limit is ADR-RUN-0014. REQ-CRON-0001 and 0005 remain active; the other earlier records are superseded; superseded records that did not parse were deleted (Rand, 6 Dec 2026 14:40).
+Phase-h (2026-12-06, PRD revision 3): REQ-CRON-0101..0112 define the thin, async-only scheduler over sc-invoke (ADR-RUN-0025); the schedule row limit is in ADR-RUN-0025. REQ-CRON-0001 and 0005 remain; superseded records were deleted (Rand, 6 Dec 2026 16:09).
 
 ## REQ-CRON-0001: sc-cron is a workspace member layered on sc-runtime
 
@@ -30,33 +30,6 @@ sc-cron is an independent crate layered on sc-runtime (phase-g plan decision 5),
 
 - [ ] The workspace manifest lists `sc-cron` in its `members` array.
 - [ ] The `sc-runtime` crate's `Cargo.toml` has no `sc-cron` dependency entry.
-
-## REQ-CRON-0004: Schedule table created by the application
-
-**Status:** Superseded  
-**Superseded By:** REQ-CRON-0101  
-**Version:** 0.2.0
-**Created:** 2026-12-04
-**Last Updated:** 2026-12-05
-**Owner:** pyr
-
-Superseded on 2026-12-06 by the phase-h PRD.
-
-### Requirement Statement
-
-**MUST statements:**
-
-- sc-cron MUST export the SQLite create statement of the `sc_cron_schedule` table as the public string constant `SQLITE_SCHEMA`.
-
-### Rationale
-
-The application creates and updates its tables from one management point, so sc-cron supplies the text and the application runs it (PRD-CRON-2, PRD-CRON-3).
-
-### Success Criteria
-
-**Acceptance Criteria:**
-
-- [ ] The sc-cron crate exposes the SQLite `sc_cron_schedule` create statement as the text constant `SQLITE_SCHEMA`.
 
 ## REQ-CRON-0005: One error enum
 
@@ -91,101 +64,12 @@ sc-cron keeps one error enum (phase-h PRD section 6 keeps REQ-CRON-0005). PRD re
 - [ ] The `CronError` declaration lists exactly the five variants above.
 - [ ] Every public method of `Cron` that can fail returns `Result<_, CronError>`.
 
-## NFR-CRON-0001: sc-cron links no database client
-
-**Status:** Deprecated  
-<!-- superseded by REQ-CRON-0101 (phase-h PRD) -->
-**Version:** 0.1.0  
-**Created:** 2026-12-04  
-**Last Updated:** 2026-12-04  
-**Owner:** pyr  
-
-Superseded on 2026-12-06 by the phase-h PRD.
-
-### Requirement Statement
-
-**MUST NOT statements:**
-
-- The normal dependency tree of `sc-cron` MUST NOT contain a database client crate.
-
-### Rationale
-
-Cron keeps its rows in the application's database through the storage traits and opens no database of its own (PRD-CRON-2, PRD-CRON-3).
-
-### Success Criteria
-
-**Acceptance Criteria:**
-
-- [ ] `cargo tree -p sc-cron -e normal` lists no database client crate.
-
 ## Phase C approved target contract (planned, not implemented)
 
 The following additive requirements describe the approved next release; they
 do not claim current implementation or alter Phase B provenance. The existing
 core remains free of product HTTP/MCP/CLI APIs. A separate optional standard
 command adapter was permitted by a Phase C decision that phase-h removes (ADR-RUN-0025).
-
-## REQ-CRON-0020: Schedule store on the storage traits, sync and async per feature
-
-**Status:** Superseded  
-**Superseded By:** REQ-CRON-0101  
-**Version:** 0.2.0
-**Created:** 2026-12-04
-**Last Updated:** 2026-12-05
-**Owner:** pyr
-
-Superseded on 2026-12-06 by the phase-h PRD: sc-cron is async only, ADR-RUN-0025.
-
-### Requirement Statement
-
-**MUST statements:**
-
-- With the cargo feature `async` enabled, sc-cron MUST export the trait `AsyncStore`.
-- With the cargo feature `blocking` enabled, sc-cron MUST export the trait `ScheduleStore`.
-- `CronStorage` MUST implement `AsyncStore`.
-- With the cargo feature `blocking` enabled, `BlockingCronStorage` MUST implement `ScheduleStore`.
-- `BlockingCronStorage` MUST take its adapter as `BlockingStorageQuery<CronRow> + BlockingAtomicStorage`.
-
-### Rationale
-
-Async and blocking cron stores use the application storage adapter (plan items 6 and 6b).
-
-### Success Criteria
-
-**Acceptance Criteria:**
-
-- [ ] Each feature exports its store trait and corresponding implementation.
-- [ ] The blocking constructor requires the storage adapter bounds.
-
-## REQ-CRON-0021: Bounded schedule queries
-
-**Status:** Superseded  
-**Superseded By:** REQ-STO-0103  
-**Version:** 0.2.0
-**Created:** 2026-12-04
-**Last Updated:** 2026-12-05
-**Owner:** pyr
-
-Superseded on 2026-12-06 by the phase-h PRD: operator `list` is bounded by the row limit, ADR-RUN-0014.
-
-
-### Requirement Statement
-
-**MUST statements:**
-
-- A schedule query method MUST return no more rows than the supplied `ScheduleQuery` specifies in `limit`.
-- A schedule query method MUST return rows in ascending schedule id order.
-- A schedule query method MUST return only rows selected by the supplied `ScheduleQuery`.
-
-### Rationale
-
-A caller reads matching schedules one bounded page at a time.
-
-### Success Criteria
-
-**Acceptance Criteria:**
-
-- [ ] Query matching schedules across pages and assert the row limit, ascending ids and selected rows.
 
 ## REQ-CRON-0101: A schedule is one row in the app's database
 
@@ -297,7 +181,7 @@ A schedule that cannot run is refused when it is added, not when it is due.
 
 ### Rationale
 
-Every schedule can be enabled and disabled (phase-h PRD section 2, Enable/disable); these methods are the cron commands. `list` is unpaged because the schedule row limit bounds it (ADR-RUN-0014).
+Every schedule can be enabled and disabled (phase-h PRD section 2, Enable/disable); these methods are the cron commands. `list` is unpaged because the schedule row limit bounds it (ADR-RUN-0025).
 
 ### Success Criteria
 
@@ -484,6 +368,10 @@ The app supplies a function that builds each run's environment (phase-h PRD sect
 - Each event emitted at `LogLevel::All` MUST contain the run duration.
 - At `LogLevel::Errors`, sc-cron MUST emit events only for failed runs.
 - At `LogLevel::Off`, sc-cron MUST emit no events.
+- The generated daemon MUST pass its sc-observability canonical log to `Cron::with_log`.
+- When its configuration names no cron log level, the generated daemon MUST select `LogLevel::All`.
+- The generated daemon's configuration MUST accept `Errors` as the cron log level.
+- The generated daemon's configuration MUST accept `Off` as the cron log level.
 
 **MUST NOT statements:**
 
@@ -492,7 +380,7 @@ The app supplies a function that builds each run's environment (phase-h PRD sect
 
 ### Rationale
 
-Logging defaults to all; the app can set errors-only or off, and benchmarks run with off (phase-h PRD section 2, Cron output). The log receiver is the app's `sc_command::observability::SharedCanonicalLog`; this record is the one place the event content and levels are defined.
+Logging defaults to all; the app can set errors-only or off, and benchmarks run with off (phase-h PRD section 2, Cron output). The log receiver is the app's `sc_command::observability::SharedCanonicalLog`; this record is the one place the event content and levels are defined. The scaffolded daemon is set up to log with the sc-observability logger injected (Rand, 6 Dec 2026 16:09).
 
 ### Success Criteria
 
@@ -501,6 +389,7 @@ Logging defaults to all; the app can set errors-only or off, and benchmarks run 
 - [ ] A recording receiver sees 2 events for 2 runs at `All`.
 - [ ] A recording receiver sees 1 event for one failure at `Errors`.
 - [ ] A recording receiver sees 0 events at `Off`.
+- [ ] A daemon generated with its default configuration emits one cron run event for each run to its sc-observability log.
 
 ## REQ-CRON-0111: Shutdown cancels and joins
 

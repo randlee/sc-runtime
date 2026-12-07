@@ -72,7 +72,7 @@ each waits until a project asks for it.
 | SQL Server | never; sqlx has no driver |
 | SQLite batched write actor inside template `store-sqlite` | forbidden; that crate stays the sqlx two-pool store ([ADR-RUN-0301](architecture.md) points 1–7) |
 | SQLite adapter `sc-runtime-db-sqlite` of the storage port `sc-storage` | phase `g`; one of two adapters of one contract ([ADR-RUN-0023](architecture.md)) |
-| `sc-cron` | phase `b`; cron stored through `Storage<CronRow>` ported from beads-cache ([ADR-RUN-0013](architecture.md)) |
+| `sc-cron` | phase `b`; cron stored through `Storage<CronRow>` ported from beads-cache ([ADR-RUN-0025](architecture.md)) |
 | `tracing` bridge into `sc-observability` | undecided |
 | Bearer token for TCP; Origin and Host checks on `/mcp` | ideas only; relevant only on TCP |
 | Surface snapshots and adapter-drift tooling | owned by sc-lint |
@@ -100,7 +100,7 @@ each waits until a project asks for it.
 The GitHub repository `randlee/sc-runtime` MUST contain one Cargo workspace,
 declared in the root `Cargo.toml`.
 
-The workspace members MUST be exactly these crates. Amended 2026-10-25 ([ADR-RUN-0012](architecture.md), [ADR-RUN-0013](architecture.md)): `sc-runtime-db-sqlite` and `sc-cron` are members. `sc-runtime-db-sqlite` is not a store the generated daemon opens and is not a template dependency. The generated daemon may depend on `sc-cron` only through the optional `cron` feature fixed by [REQ-RUN-0301](requirements.md); feature-off generated builds do not link it.
+The workspace members MUST be exactly these crates. Amended 2026-10-25 ([ADR-RUN-0012](architecture.md)): `sc-runtime-db-sqlite` and `sc-cron` are members. `sc-runtime-db-sqlite` is not a store the generated daemon opens and is not a template dependency. The generated daemon may depend on `sc-cron` only through the optional `cron` feature fixed by [REQ-RUN-0301](requirements.md); feature-off generated builds do not link it.
 
 | Member path | Crate name | Purpose |
 |---|---|---|
@@ -115,7 +115,7 @@ The workspace members MUST be exactly these crates. Amended 2026-10-25 ([ADR-RUN
 
 Phase C amendment: the new adapter member is planned, not yet implemented.
 Its default DTO graph and optional scheduler edge are defined by
-REQ-RUN-0332; no reverse core command/runtime edge is allowed. Phase-h removes the
+no reverse core command/runtime edge is allowed. Phase-h removes the
 adapter member (ADR-RUN-0025).
 
 The repository root MUST also contain these directories and files, none of
@@ -449,13 +449,15 @@ test. Routing CI through the same recipes means a green local `just lint` and
 
 ## REQ-RUN-0005: Boundary manifests for every crate
 
-**2026-10-31 amendment:** ADR-RUN-0017 permits exactly cron -> command
+
+**Status:** Active  
+**Version:** 0.1.0  
+
+2026-10-31 amendment: ADR-RUN-0017 permits exactly cron -> command
 (defaults off/no features). All five SDK normal/build
 closures must exclude full logger/OTLP by resolved identity, including aliases
 and transitive edges. Direct-depth normal-only checks below are historical
 minimum checks and no longer sufficient proof. All tool-crate exclusions remain.
-
-**Status:** Active  
 
 ### Requirement Statement
 
@@ -536,7 +538,7 @@ for the other edges, and sprint a-5 for this absent edge.
    [NFR-TRN-0001](sc-transport/requirements.md) for `sc-transport`,
    [NFR-CMD-0001](sc-command/requirements.md) for `sc-command`,
    [NFR-RT-0003](sc-runtime/requirements.md) for `sc-runtime`,
-   [NFR-CRON-0001](sc-cron/requirements.md) for `sc-cron`, and
+   [REQ-CRON-0101](sc-cron/requirements.md) for `sc-cron`, and
    [REQ-DBSQ-0001](sc-runtime-db-sqlite/requirements.md) for `sc-runtime-db-sqlite`.
 5. The manifest format has no key for cargo features, so `sc-lint-boundary`
    enforces only the inter-crate edges and the public facade list. The three
@@ -2843,19 +2845,6 @@ A layout with no database renders none of these commands.
 1. A generated project with a store registers `delete row <table> <id>` on the CLI, on MCP, and over HTTP.
 2. A flag removes those three commands.
 3. An application command calls the same delete operation through its own CLI command, MCP tool, and HTTP route.
-
-## REQ-RUN-0332: Optional shared cron command projections
-
-Phase C target, planned: generation defaults `cron_commands` to false. When
-explicitly selected with cron enabled, the generated application wires the
-same standard start/end/list DTO/handler into its CLI and HTTP and, only when
-MCP is selected, MCP. REQ-CRNC-0001/0002 governs JSON, errors and existing
-Rust/Python/Monty options. Feature-off core and generated builds gain no
-scheduler/server dependency from DTO use. This amends REQ-RUN-0301's optional
-cron composition and REQ-RUN-0401/0402/0403's schema/fixture key set; a docs-only
-example or DTO library does not satisfy selected generation. REQ-RUN-0702's
-shared public release includes the optional new adapter. CLI clients remain
-free of cron/server implementation under NFR-RUN-0001.
 
 ## REQ-RUN-0333: Generated applications use storage traits and one table management function
 

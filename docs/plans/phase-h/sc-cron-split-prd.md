@@ -11,7 +11,7 @@ Revision 3 applies the Hexide design review (H01–H21) and the scratch sketches
 - H08/H09: Monty caches bytecode per invoker and runs each call on a fresh heap; host functions receive the call's context and deadline.
 - H10/H11: one termination path for timeout and cancel; output capped while draining; `Panicked` is Monty only.
 - H12/H13: one run path for scheduled and triggered runs; a persisted `next_due_at` per schedule.
-- H14/H15: one id conversion and one `Timestamp`; the schedule row limit (ADR-RUN-0014) is kept, enforced with a generic count.
+- H14/H15: one id conversion and one `Timestamp`; the schedule row limit is kept (now in ADR-RUN-0025), enforced with a generic count.
 - H16–H21: logger boundary named; record-attribute coverage defined; hook benchmark report-only; public surface completed; measured sketch sizes; app-owned input enrichment.
 
 Revision 3.1 (Rand, 6 Dec 14:10: records lock the public items to what the scratch code implements) corrects section 4 against the scratch heads #303 23b65e0, #304 b0ec454, #305 1dd4710 and #306 6857d94: derives and conversions, the `sc_command::observability::SharedCanonicalLog` path, `Cron<S>: Clone`, the `Filter`/`Query` accessors adapters read, `StorageValue::validate`, `SqliteTx` and the `sync` raw-SQL traits. Where scratch departs from a ruling (sc-cron on the old storage traits; sc-storage and sc-runtime-db-sqlite refusing both features at once), the record stands and the dev bead names the delta.
@@ -48,14 +48,14 @@ Rows marked (rev 3) changed in this revision.
 | Shutdown | Cancel and join. |
 | Enable/disable | Every schedule can be enabled and disabled. |
 | Cron grammar | Same as atm-core: the `cron` crate, 6 or 7 fields (seconds first, optional year) or `@hourly`..`@yearly`. No jitter. |
-| Cron output | Cron neither stores nor logs hook output; it passes it to the app. It logs one run event (id, outcome kind, duration) to the app's canonical log when one is supplied: all by default, errors-only or off (benchmarks run off) (rev 3). |
+| Cron output | Cron neither stores nor logs hook output; it passes it to the app. It logs one run event (id, outcome kind, duration) to the app's canonical log when one is supplied: all by default, errors-only or off (benchmarks run off) (rev 3). The generated daemon injects its sc-observability logger with `with_log` at `All` by default; its configuration selects `Errors` or `Off` (Rand, 6 Dec 16:09). |
 | Sync/async | (rev 3, Rand 6 Dec) sc-invoke, monty-invoke and sc-cron are async only. sc-storage keeps `sync` and `async` features with code in `sync/` and `async/`. |
 | Storage traits | `Reader` for read-only access, `Writer: Reader` for editors, `Transactional` for atomic groups through one exclusive `Tx` handle. The same traits serve rusqlite and sqlx. |
 | Records in code | Public storage items carry a `#[sc_lint(record(...))]` attribute naming their record. |
 | Raw SQL | Parameterized raw SQL on the SQLite transaction handle (rev 3). A Python wheel for it is a future customer's choice, not this phase. |
 | Command admission | Authorizing process specs before storage is a future concern. |
 | Monty | Compiled bytecode cached per invoker by source SHA-256; each call runs on a fresh heap; time limit through Monty's `ResourceLimits`; no dependency on upstream warm-call APIs; host functions the app registers (denied by default) (rev 3). |
-| Schedule row limit | Kept (ADR-RUN-0014), enforced by a count in the insert's transaction (rev 3). |
+| Schedule row limit | Kept (ADR-RUN-0025), enforced by a count in the insert's transaction (rev 3). |
 | Performance | Meet or exceed atm-core for SQLite. The SQLite floor stays 46,000 writes/s until a valid final-source run supports more. The hook benchmark is report-only until a threshold is approved (rev 3). |
 | Name | `monty-invoke` (free on crates.io). |
 
@@ -235,7 +235,7 @@ impl<S: sc_storage::Writer<Schedule> + sc_storage::Transactional + 'static> Cron
 pub trait Clock: Send + Sync { fn now(&self) -> Timestamp; async fn sleep_until(&self, t: Timestamp); }
 ```
 
-The six commands (add, list, remove, enable, disable, trigger) are these methods. sc-command maps their results and errors to `Envelope`/`OpError`; the generated app registers them on CLI, HTTP and MCP. The generated app's add command maps the incoming input (adding the app's own data, PRD-CRON-6) before it builds `NewSchedule`; sc-cron stores `input` as given. `list` is unpaged; it is bounded by the schedule row limit, which the generated app sets (default 10, ADR-RUN-0014). One `run` loop owns a schedule table. The schema is the row's `StorageRow` table; the app creates it with the storage adapter, as for any table.
+The six commands (add, list, remove, enable, disable, trigger) are these methods. The generated daemon passes its sc-observability canonical log to `with_log` at `LogLevel::All` unless its configuration selects `Errors` or `Off`. sc-command maps their results and errors to `Envelope`/`OpError`; the generated app registers them on CLI, HTTP and MCP. The generated app's add command maps the incoming input (adding the app's own data, PRD-CRON-6) before it builds `NewSchedule`; sc-cron stores `input` as given. `list` is unpaged; it is bounded by the schedule row limit, which the generated app sets (default 10, ADR-RUN-0025). One `run` loop owns a schedule table. The schema is the row's `StorageRow` table; the app creates it with the storage adapter, as for any table.
 
 ### sc-storage
 
@@ -348,7 +348,7 @@ The records are canonical; this section only lists them. All Proposed, owner arc
 | --- | --- | --- |
 | H1 sc-invoke | [REQ-INV-0001..0009](../../sc-invoke/requirements.md) | One object-safe invoker, registry, process and Python jobs with JSON in and bounded JSON lines out, explicit env, one termination path. |
 | H2 monty-invoke | [REQ-MINV-0001..0005](../../monty-invoke/requirements.md) | Monty jobs through the same trait; bytecode cached per invoker, fresh heap, time limit, host functions with call context. |
-| H3 sc-cron | [REQ-CRON-0101..0112](../../sc-cron/requirements.md), [ADR-RUN-0014](../../architecture.md) | Schedule rows, persisted next due time, one run path, app env and results, run logging, cancel and join, row limit. |
+| H3 sc-cron | [REQ-CRON-0101..0112](../../sc-cron/requirements.md), [ADR-RUN-0025](../../architecture.md) | Schedule rows, persisted next due time, one run path, app env and results, run logging, cancel and join, row limit. |
 | H4 storage | [REQ-STO-0101..0105](../../sc-storage/requirements.md), [REQ-DBSQ-0101](../../sc-runtime-db-sqlite/requirements.md) | Reader/Writer/Tx/Transactional with Filter and Query; raw SQL on the SQLite Tx. |
 | H5 record attributes | [REQ-STO-0106](../../sc-storage/requirements.md) | Public storage declarations name their record. |
 | H6 benchmarks | [NFR-RUN-0101](../../requirements.md) | SQLite gate on release source; hook latency report. |
@@ -362,20 +362,13 @@ Acceptance tests use controlled inputs only: no sleeps, timing races or load.
 | Record | Action | Becomes |
 | --- | --- | --- |
 | REQ-CRON-0001 cron layered on sc-runtime | Keep | |
-| REQ-CRON-0004 schedule table created by the app | Retire | REQ-CRON-0101 |
 | REQ-CRON-0005 one error enum | Keep | |
-| REQ-CRON-0020 store on the storage traits, sync and async | Retire | REQ-CRON-0101 (cron is async only) |
-| REQ-CRON-0021 bounded schedule queries | Retire | `list` is bounded by the row limit (ADR-RUN-0014) |
-| NFR-CRON-0001 no database client | Retire | REQ-CRON-0101 |
 | The three sc-cron-commands records | Deleted (Rand, 6 Dec 14:40: superseded and did not parse) | the crate is removed; commands are sc-cron methods |
-| REQ-STO-0001, 0003, 0005, 0012 | Retire | REQ-STO-0101..0105 (0003's conflict rerun moves into 0104) |
 | REQ-STO-0002 (row describes its table), 0004 (errors, `retryable()`), 0006 (conformance suite) | Keep | |
 | PRD-CRON-1..6 | Keep | PRD-CRON-2 now reads `Writer<CronRow>`; PRD-CRON-6 is the `input` JSON, enriched by the app's add command |
 | PRD-MONTY-2, -3 | Amend | monty-invoke depends on Monty; JSON at the invoke edge |
 | PRD-MONTY-5 | Amend | bytecode cached in memory per invoker by SHA-256 (REQ-MINV-0002), no table |
-| ADR-RUN-0013 sc-cron is the SQLite cron crate | Amend | storage-generic through `Writer` |
-| ADR-RUN-0014 optional schedule row limit | Keep, amended | `Cron::with_max_schedules`; count in the insert's transaction; `LimitReached` |
-| ADR-RUN-0016 | Retire | ADR-RUN-0025 |
+| Every other superseded or retired record, the schedule-table, storage-store, bounded-query and no-database-client cron records, the four old storage-trait records, the SQLite-cron, row-limit and hook-environment ADRs, and the cron command projection and adapter records | Deleted (Rand, 6 Dec 16:09: "remove superceeded records, we want a single set of records that accurately describe the intended build") | REQ-CRON-0101, REQ-STO-0101..0105, ADR-RUN-0025 (now holding the row limit) |
 | Six superseded records that did not parse (crontab strings, hook kinds, hook environment, env isolation, cooperative operation, command adapter) | Deleted (Rand, 6 Dec 14:40: "delete superceeded records that do not parse") | REQ-CRON-0102, REQ-INV-0001..0008, REQ-MINV-0001..0004, REQ-INV-0004, REQ-CRON-0109, REQ-CRON-0110, ADR-RUN-0025 |
 | ADR-RUN-0023 one storage contract | Amend | ADR-RUN-0026 |
 | ADR-RUN-0024 public API | Amend | new crate rows (sc-invoke, monty-invoke) and storage rows; note added when ADR-RUN-0024 lands (draft on `records/adr-run-0024-api-develop`) |

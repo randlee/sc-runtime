@@ -153,7 +153,7 @@ This section is not a set of owner requirements. It applies the requirements abo
 | 1 | That sc-runtime may never contain a command or operation registry, a macro, a generator or a public trait. Those lists were design recommendations. They bind as "not built in this release". | PRD-ENG-5, PRD-ENG-7, PRD-CMD-11 | NFR-RUN-0003, NFR-RT-0001, ADR-RUN-0001 |
 | 2 | That `sc-config` must never be async, watch a file, reload or notify. | PRD-ENG-5 | NFR-CFG-0003, ADR-CFG-0003 |
 | 3 | That a dependency is pinned to one exact version or capped. | PRD-ENG-9 | REQ-RUN-0309, REQ-CMD-0002, NFR-CMD-0001, NFR-CMD-0002, REQ-CRON-0001 |
-| 4 | That sc-cron may depend on no other crate of this workspace, or links Monty directly. | PRD-MONTY-1, PRD-MONTY-2, PRD-CRON-2 | NFR-CRON-0001, REQ-CRON-0001 |
+| 4 | That sc-cron may depend on no other crate of this workspace, or links Monty directly. | PRD-MONTY-1, PRD-MONTY-2, PRD-CRON-2 | REQ-CRON-0101, REQ-CRON-0001 |
 | 5 | That the SQLite storage crate may depend on nothing but its SQLite client library. It implements `Storage<T>` with an async channel input. | PRD-STO-2, PRD-STO-3 | REQ-DBSQ-0001 |
 | 6 | That a crate must avoid tokio or stay usable without an async runtime. | PRD-ENG-1 | `sc-runtime-core` NF-CORE-02 |
 | 7 | That today's wiring is permanent: a fixed list of daemon startup steps, stores the daemon never touches, configuration the daemon never loads, or one service function per operation. These describe this release. | PRD-ENG-7 | REQ-RT-0001, REQ-RT-0003, NFR-RT-0002, NFR-RT-0003, REQ-RUN-0201, REQ-RUN-0302 |

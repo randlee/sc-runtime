@@ -2,7 +2,7 @@
 
 This note defines the Phase B application-extension examples. sc-cron is a
 general-purpose scheduler; neither CLI is a required dependency or privileged
-class of job. Binding authority is [ADR-RUN-0013](../architecture.md),
+class of job. Binding authority is [ADR-RUN-0025](../architecture.md),
 [ADR-RUN-0025](../architecture.md), and approved ANC-027 through ANC-042.
 
 ## Host registration
@@ -71,7 +71,7 @@ Row deadlines, process-group termination, and per-stream output caps apply to
 both adapters through the same supervisor.
 
 Python, Monty environment reads, and both adapter children receive the same
-resolved occurrence snapshot under [ADR-RUN-0016](../architecture.md).
+resolved occurrence snapshot under [ADR-RUN-0025](../architecture.md).
 Children never inherit the full daemon environment implicitly.
 Configured values echoed into hook failures, stderr, stop reasons, or
 scheduled events are redacted before persistence/logging.
