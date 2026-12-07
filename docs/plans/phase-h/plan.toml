@@ -10,15 +10,15 @@ reviewer = "apyr"                # hexide-bd-reviewer assignee
 quality = "run-qa"               # qa-role member
 integration_branch = "integrate/phase-h"
 base = "develop"
-ceiling = "aggressive"           # every wave except the final; the final wave is conservative
-final_mode = "conservative"
+ceiling = "aggressive"           # every wave, the final wave included (Rand, 2026-12-07)
+final_mode = "conservative"      # the final phase review only; not changed by the 2026-12-07 instruction
 intent = "docs/plans/phase-h/intent.md"
 prd = "docs/plans/phase-h/sc-cron-split-prd.md"
 anchors = "docs/plans/phase-h/anchors.json"
 
 # Beads (bd prefix run). Decisions are phase children (decisions.md).
 [beads]
-waves = ["run-qg3t", "run-3f8d", "run-49h5", "run-faw6", "run-phase-h.11"]  # wave 5: final, conservative, fix-only
+waves = ["run-qg3t", "run-3f8d", "run-49h5", "run-faw6", "run-phase-h.11"]  # wave 5: final, aggressive, fix-only
 decisions = ["run-phase-h.1", "run-phase-h.2", "run-phase-h.3", "run-phase-h.8"]  # all closed: .1 .2 .8 by Rand 14:40, .3 by Rand 14:49
 landing = ["run-phase-h.4", "run-phase-h.5", "run-phase-h.6", "run-phase-h.7"]
 plan_review = "run-phase-h.9"
@@ -112,11 +112,11 @@ deliverables = ["H6"]
 branch = "scratch/phase-h-4"
 worktree = "/Users/randlee/github/sc-runtime-worktrees/scratch/phase-h-4"
 
-# The final wave is fix-only (ADR-HXB-0001): root run-phase-h.11 with conservative review, QA and triage
+# The final wave is fix-only (ADR-HXB-0001): root run-phase-h.11 with aggressive review, QA and triage
 # attached now; its fix beads are poured by wave 4's triage. LandStack is blocked by it.
 [[waves]]
 n = 5
-mode = "conservative"
+mode = "aggressive"
 deliverables = []
 final = true
 branch = "scratch/phase-h-5"

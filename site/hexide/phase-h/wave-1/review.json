@@ -1,0 +1,285 @@
+{
+ "reviewer": "hexide-bd-reviewer (aggressive)",
+ "mode": "aggressive",
+ "scope": [
+  "run-qg3t"
+ ],
+ "frozen_head": "4638b18b8646c9cb8f5683014a1f8240ab7d2912",
+ "crates": [],
+ "findings": [
+  {
+   "id": "run-qg3t.32",
+   "severity": "blocking",
+   "location": "sc-runtime-db-sqlx/src/adapter.rs:31-62",
+   "summary": "Transactional commits an aborted Postgres transaction and returns Ok, so a caught statement error silently loses all the transaction's writes",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.22",
+   "severity": "blocking",
+   "location": "template/crates/store-mysql/src/lib.rs:225-463",
+   "summary": "widget SQL and driver-error mapping re-implement what the shared sc-runtime-db-sqlx adapter (storage()) already provides",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.21",
+   "severity": "blocking",
+   "location": "template/crates/store-postgres/src/lib.rs:177-378",
+   "summary": "widget SQL and driver-error mapping re-implement what the shared sc-runtime-db-sqlx adapter (storage()) already provides",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.41",
+   "severity": "important",
+   "location": "sc-runtime-db-sqlite/src/revision3/{async.rs:1-296,",
+   "summary": "the sync and async ports are the same code line for line (176 of 211 sync lines match) (run-4gev S3, still open)",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.33",
+   "severity": "important",
+   "location": "sc-runtime-db-sqlx/src/{adapter.rs:78-80,",
+   "summary": "standalone Writer::insert of a generated-key row converts the returned key after the statement has autocommitted, so it can return Err for a row that was inserted",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.30",
+   "severity": "important",
+   "location": "-",
+   "summary": "second table beside widgets touches about 17 files with table dispatch in code",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.27",
+   "severity": "important",
+   "location": "template/crates/store-{postgres,mysql,sqlite}/src/lib.rs",
+   "summary": "the same EngineStore contract tests, fake DatabaseError and adapter conformance re-run copied three times",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.25",
+   "severity": "important",
+   "location": "template/crates/store-sqlx-common.rs:1-96",
+   "summary": "orphan third copy of the EngineStore impl and widget write/probe, referenced by nothing",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.23",
+   "severity": "important",
+   "location": "template/crates/store-sqlite/{.sqlx,migrations,sqlx.toml",
+   "summary": "sqlx artifacts and a duplicate schema remain after store-sqlite left sqlx; ADR-RUN-0012 and requirements.md rows stale",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.24",
+   "severity": "important",
+   "location": "template/crates/daemon/src/open/*.rs:1-68",
+   "summary": "six unreferenced duplicate layout files (336 lines) beside the {{db}} templates",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.20",
+   "severity": "important",
+   "location": "sc-storage/src/query.rs:12-65,",
+   "summary": "beads-cache replacing its storage is not fully served by the contract for Postgres/MySQL, and four likely needs have no extension point",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.19",
+   "severity": "important",
+   "location": "sc-storage/src/conformance.rs:12-26",
+   "summary": "a new storage engine cannot pass the suite without editing sc-storage, because per-engine CREATE TABLE text lives in the engine-neutral crate",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.17",
+   "severity": "important",
+   "location": "sc-storage/src/conformance.rs:577-795",
+   "summary": "run_suite and run_reader_suite bodies are written twice (async and sync), identical except for .await/Box::pin",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.16",
+   "severity": "important",
+   "location": "sc-storage/src/conformance.rs:196-483,486-690,801-1050,1058-1194",
+   "summary": "MemoryStorage is a fourth, public implementation of filter/order/page/key semantics that no other crate uses; delete it or make it test-only",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.15",
+   "severity": "important",
+   "location": "sc-storage/src/query.rs:9-65",
+   "summary": "sqlite revision3/mod.rs:78-157, sqlx adapter.rs:150-215, conformance.rs:381-419): the stringly-typed operator is mapped to SQL symbols and the limit/offset u64->i64 conversion is repeated per adapter, each with an unreachable 'unknown operator' arm",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.14",
+   "severity": "important",
+   "location": "sc-storage/src/async/mod.rs:34-44",
+   "summary": "sqlx adapter.rs:35-62, sqlite revision3/async.rs:150-168, revision3/sync.rs:121-132, revision3/mod.rs:204-212, transaction.rs:191-194; conformance.rs:548-560, :858-870): the 5-attempt conflict-retry loop and the 'promote last conflict to retryable' wrapper are copied in every adapter",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.13",
+   "severity": "important",
+   "location": "sc-storage/src/lib.rs:7-15",
+   "summary": "sqlite revision3/mod.rs:63-77, :216-231, writer/ops.rs:93-110; sqlx common.rs:33-50; conformance.rs:256-285): key arity/validation and key-from-row-values extraction are implemented four times",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.12",
+   "severity": "important",
+   "location": "sc-storage/src/lib.rs:7-15",
+   "summary": "sqlite revision3/mod.rs:54-62, sqlite writer/ops.rs:67-75, sqlx common.rs:24-31, sc-storage conformance.rs:286-292): 'encode, check width == COLUMNS.len(), validate every value' is written four times with four messages",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.11",
+   "severity": "important",
+   "location": "sc-storage/src/lib.rs:7-15",
+   "summary": "sc-runtime-db-sqlite/src/revision3/mod.rs:36-52, sc-runtime-db-sqlx/src/common.rs:11-23): the StorageRow description check row_type<T>() is copied verbatim in both adapters and then re-run 3 times per call",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.9",
+   "severity": "important",
+   "location": "sc-storage/docs/sc-storage/requirements.md",
+   "summary": "value and predicate semantics that adapters must agree on (text byte order, LIKE case/escape, NaN refusal, STO.COLUMN) are in no record, and the conformance cases cannot detect the divergence that exists",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.7",
+   "severity": "important",
+   "location": "sc-storage/docs/api/sc-storage.txt:1-296",
+   "summary": "the ADR-RUN-0024 public API snapshot still describes the deleted blocking/Storage<T> surface, so the public-api CI gate fails for the new contract",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.44",
+   "severity": "minor",
+   "location": "sc-runtime-db-sqlx/src/lib.rs:5-14,",
+   "summary": "scenario 'add a third sqlx engine' edits two cfg(any(...)) lines in lib.rs, copies a ~170-line test file, and edits sc-storage",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.45",
+   "severity": "minor",
+   "location": "sc-runtime-db-sqlite/src/revision3/raw_guard.rs:12-20",
+   "summary": "scenario 'app runs raw SQL inside a SQLite transaction' works with no crate change, except read-only pragma introspection is refused",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.43",
+   "severity": "minor",
+   "location": "sc-runtime-db-sqlite/Cargo.toml",
+   "summary": "names describe history, not role (run-4gev N4/N6, still open)",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.42",
+   "severity": "minor",
+   "location": "sc-runtime-db-sqlx/src/adapter.rs:81-86",
+   "summary": "Writer::upsert encodes, decodes into T and re-encodes the row to satisfy the transaction closure",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.39",
+   "severity": "minor",
+   "location": "sc-runtime-db-sqlite/src/reader_pool.rs:432-436,437-453",
+   "summary": "cancelling the async submit future while it waits on a full worker queue leaks queue_depth +1 permanently",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.40",
+   "severity": "minor",
+   "location": "sc-runtime-db-sqlite/src/error.rs:104-110,",
+   "summary": "no test drives Transactional against a real external write lock (run-4gev S5, narrowed)",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.38",
+   "severity": "minor",
+   "location": "docs/sc-runtime-db-sqlite/{requirements.md:194-230,",
+   "summary": "run-4gev differences and the raw-SQL refusal policy (PRAGMA/ATTACH/DETACH/transaction/savepoint) are in the README only (N5, still open)",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.36",
+   "severity": "minor",
+   "location": "src/common.rs:78-89",
+   "summary": "two active acceptance criteria have no test (REQ-DBSX-0001 SQL-text unit test per engine; REQ-DBSX-0002 held-pool deadline test)",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.37",
+   "severity": "minor",
+   "location": "sc-runtime-db-sqlite/src/revision3/async.rs:17,83",
+   "summary": "SqlReader::query runs any statement on the writer connection, including DELETE/INSERT (run-4gev N3, still open)",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.35",
+   "severity": "minor",
+   "location": "sc-runtime-db-sqlite/src/writer/ops.rs:2,18,68",
+   "summary": "the copied-core writer imports names/quote/row_type/key_sql from the port module that imports it back (module cycle; run-4gev S4, still open)",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.34",
+   "severity": "minor",
+   "location": "sc-runtime-db-sqlx/src/adapter.rs:41-44",
+   "summary": "a failed rollback returns the rollback error and drops the producer's original error",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.31",
+   "severity": "minor",
+   "location": "-",
+   "summary": "switching postgres to mysql replaces a whole store crate plus manifests and dialect data",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.29",
+   "severity": "minor",
+   "location": "template/crates/store-adaptor/src/shared.rs:276,385",
+   "summary": "copy_rows and aggregate_host are unused public items/alias; EngineStore/RowRecord is a second storage contract (owner decision)",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.28",
+   "severity": "minor",
+   "location": "template/crates/cli/src/lib.rs:83-126",
+   "summary": "hand-written Debug equals derive(Debug); unused _path parameter",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.26",
+   "severity": "minor",
+   "location": "-",
+   "summary": "dead cron constants, unused async-trait/chrono deps, stale cron_storage test name and comments after run-bau2/run-bh9n",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.18",
+   "severity": "minor",
+   "location": "crates/sc-runtime-db-sqlx/tests/{mysql.rs:1-135,",
+   "summary": "the live-database harness (Ephemeral database, replace_database, statement_for_ident, live_database_gate) and the live conformance runner are pasted in 4 places",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.10",
+   "severity": "minor",
+   "location": "sc-storage/src/error.rs:89-97",
+   "summary": "one 'invalid input' error class is rebuilt in five places under three different stable codes, none recorded",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-qg3t.8",
+   "severity": "minor",
+   "location": "sc-storage/boundaries/sc-storage/sc-storage.toml:21",
+   "summary": "allowed_dependents lists only sc-runtime-db-sqlite; sc-runtime-db-sqlx and the template store crates also depend on sc-storage",
+   "net_line_delta": 0
+  }
+ ],
+ "net_line_delta": 0
+}

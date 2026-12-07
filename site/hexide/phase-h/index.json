@@ -1,0 +1,8 @@
+{
+ "phase": "h",
+ "epic": "run-phase-h",
+ "intent": "docs/plans/phase-h/intent.md",
+ "waves": [
+  {"wave": 1, "bead": "run-qg3t", "frozen_commit": "4638b18b8646c9cb8f5683014a1f8240ab7d2912", "triage": "wave-1-triage.json", "status": "triaged; fixes run-3f8d.1..7 in wave 2"}
+ ]
+}

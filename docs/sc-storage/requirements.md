@@ -143,9 +143,9 @@ Editors read and change rows through one trait, and an insert returns the row's 
 ## REQ-STO-0103: Queries cover filtering, ordering and paging
 
 **Status:** Proposed
-**Version:** 0.2.0
+**Version:** 0.3.0
 **Created:** 2026-12-06
-**Last Updated:** 2026-12-06
+**Last Updated:** 2026-12-07
 **Owner:** arch-ai
 
 ### Requirement Statement
@@ -160,6 +160,7 @@ Editors read and change rows through one trait, and an insert returns the row's 
 - `Filter` MUST support the `ge` filter operator.
 - `Filter` MUST support the `in` filter operator.
 - `Filter` MUST support the `like` filter operator.
+- In every adapter, the `like` filter operator MUST treat each ASCII uppercase letter as equal to its lowercase letter.
 - `Filter` MUST support the `is_null` filter operator.
 - `Filter` MUST support the `is_not_null` filter operator.
 - `Filter` MUST combine its conditions with AND.
@@ -175,11 +176,14 @@ Editors read and change rows through one trait, and an insert returns the row's 
 
 beads-cache's common query set must be expressible through the traits (phase-h PRD section 1). One predicate serves reads, counts and deletes; ordering and paging apply to reads only, so no engine needs ordered or limited deletes. Anything else is raw SQL (REQ-DBSQ-0101).
 
+Amended 2026-12-07 (owner ruling): `like` is ASCII case-insensitive (A-Z equals a-z) in every adapter, for example SQLite's native LIKE, PostgreSQL ILIKE, or MySQL with an explicit case-insensitive collation on the comparison. Non-ASCII case folding is not part of the contract. Keys, equality and ordering stay binary.
+
 ### Success Criteria
 
 **Acceptance Criteria:**
 
 - [ ] The conformance suite checks each operator, a two-column order and limit/offset paging against SQLite and the sqlx adapter.
+- [ ] In the conformance suite, `like` with pattern `ab%` matches a stored `ABc`.
 
 ## REQ-STO-0104: Groups of reads and writes can run atomically
 
