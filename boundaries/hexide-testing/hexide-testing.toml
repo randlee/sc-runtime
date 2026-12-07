@@ -20,6 +20,7 @@ allowed_dependents = []
 allowed_dev_dependents = ["sc-config", "sc-runtime", "sc-transport", "sc-runtime-db-sqlite"]
 allowed_dependencies = []
 forbidden_edges = [
+  "hexide-testing -> sc-cron",
   "hexide-testing -> sc-storage",
   "hexide-testing -> sc-config",
   "hexide-testing -> sc-config-py",

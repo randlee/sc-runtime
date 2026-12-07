@@ -16,7 +16,7 @@ constructor = "public"
 roots = []
 
 [dependencies]
-allowed_dependents = []
+allowed_dependents = ["sc-cron", "monty-invoke"]
 allowed_dependencies = ["async-trait", "process-wrap", "serde", "serde_json", "tokio", "tokio-util"]
 allowed_dev_dependencies = ["tempfile"]
 forbidden_edges = []

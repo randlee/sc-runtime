@@ -2,7 +2,9 @@
 use super::*;
 use crate::implementation::Cron;
 use sc_invoke::{ErrorKind, Invoker, Invokers, JobKind};
-use sc_storage::conformance::MemoryStorage;
+#[path = "tests/memory.rs"]
+mod memory;
+use memory::MemoryStorage;
 use std::{
     sync::atomic::{AtomicBool, AtomicI64, Ordering},
     time::Duration,
@@ -104,6 +106,12 @@ impl Invoker for TestInvoker {
         if job.spec == serde_json::json!("fail") {
             return Err(invoke_error(ErrorKind::Exited { code: Some(3) }, "failed"));
         }
+        if job.spec == serde_json::json!("two-lines") {
+            return Ok(vec![
+                serde_json::json!({"hook_line": "first"}),
+                serde_json::json!({"hook_line": "second"}),
+            ]);
+        }
         Ok(vec![input.clone()])
     }
 }
@@ -161,7 +169,7 @@ fn memory(r: &Rig) -> Cron<MemoryStorage> {
     Cron::new(MemoryStorage::default(), r.registry.clone(), r.app.clone())
         .with_clock(r.clock.clone())
 }
-async fn roundtrip<S: sc_storage::StorageQuery<Schedule> + sc_storage::AtomicStorage + 'static>(
+async fn roundtrip<S: sc_storage::Writer<Schedule> + sc_storage::Transactional + 'static>(
     cron: &Cron<S>,
 ) {
     let id = cron.add(new("b", "ok")).await.unwrap();
@@ -196,7 +204,7 @@ async fn row_commands_memory_and_real_sqlite() {
     roundtrip(&memory(&r)).await;
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("cron.db");
-    rusqlite::Connection::open(&path).unwrap().execute_batch("CREATE TABLE scratch_schedules(id INTEGER PRIMARY KEY,name TEXT NOT NULL,body TEXT NOT NULL); CREATE TABLE scratch_cron_sequence(key INTEGER PRIMARY KEY,next_id INTEGER NOT NULL)").unwrap();
+    rusqlite::Connection::open(&path).unwrap().execute_batch("CREATE TABLE sc_cron_schedules(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL,body TEXT NOT NULL)").unwrap();
     struct Observer;
     impl sc_runtime_db_sqlite::SqliteObservability for Observer {
         fn emit(
@@ -556,11 +564,125 @@ async fn distinct_schedule_environments_reach_real_process_children() {
     }).await;
 }
 
-#[test]
-fn finite_year_without_future_occurrence_is_an_explicit_model_gap() {
-    let expired = CronExpr::parse("0 0 0 1 1 * 2020").unwrap();
-    let now = Timestamp::from_timestamp(1_700_000_000, 0).unwrap();
-    assert!(expired.next(now).is_none());
-    // Nonoptional next_due_at cannot express this terminal condition as a real
-    // future occurrence. Documented as unmet/ambiguous 0102/0105, not conformance.
+#[tokio::test]
+async fn schedule_without_future_occurrence_is_never_due() {
+    guard(async {
+        let mut r = rig();
+        let c = memory(&r);
+        let mut expired = new("expired", "ok");
+        expired.cron = "0 0 0 1 1 * 2020".into();
+        let id = c.add(expired).await.unwrap();
+        assert_eq!(c.list().await.unwrap()[0].next_due_at, Timestamp::MAX_UTC);
+        let cancel = CancellationToken::new();
+        let runner = c.run(cancel.clone());
+        tokio::pin!(runner);
+        settled(runner.as_mut(), &mut r.waits, r.clock.now()).await;
+        assert!(r.started.try_recv().is_err());
+        cancel.cancel();
+        runner.await.unwrap();
+        c.trigger(&id).await.unwrap();
+        assert!(r.results.recv().await.unwrap().1.is_ok());
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn add_at_half_minute_uses_next_full_minute() {
+    guard(async {
+        let r = rig();
+        let added = chrono::DateTime::parse_from_rfc3339("2030-01-01T12:00:30Z")
+            .unwrap()
+            .with_timezone(&chrono::Utc);
+        r.clock.seconds.store(added.timestamp(), Ordering::SeqCst);
+        let cron = memory(&r);
+        cron.add(new("half-minute", "ok")).await.unwrap();
+        let expected = chrono::DateTime::parse_from_rfc3339("2030-01-01T12:01:00Z")
+            .unwrap()
+            .with_timezone(&chrono::Utc);
+        assert_eq!(cron.list().await.unwrap()[0].next_due_at, expected);
+    })
+    .await;
+}
+#[tokio::test]
+async fn log_levels_emit_each_run_output_and_original_error_without_persisting_lines() {
+    guard(async {
+        let mut r = rig();
+        let log = Arc::new(sc_command::observability::RecordingCanonicalLog::new(
+            sc_observability_types::ServiceName::new("cron-test").unwrap(),
+        ));
+        let cron = memory(&r).with_log(log.clone(), LogLevel::All);
+        let id = cron.add(new("logged", "two-lines")).await.unwrap();
+        let expected = serde_json::json!([{"hook_line": "first"},{"hook_line": "second"}]);
+        for _ in 0..2 {
+            let output = cron.trigger(&id).await.unwrap();
+            assert_eq!(serde_json::to_value(output).unwrap(), expected);
+            r.started.recv().await.unwrap();
+            assert!(r.results.recv().await.unwrap().1.is_ok());
+        }
+        let events = log.events();
+        assert_eq!(events.len(), 2);
+        for event in events {
+            assert_eq!(event.fields["schedule_id"], serde_json::json!(id.get()));
+            assert_eq!(event.fields["outcome_kind"], "Ok");
+            assert!(event.fields["duration_ns"].is_u64());
+            assert_eq!(event.fields["output"], expected);
+            assert!(!serde_json::to_string(&event).unwrap().contains("SCHEDULE"));
+        }
+        let row = cron.list().await.unwrap().remove(0);
+        assert!(!format!("{:?}", row.encode().unwrap()).contains("hook_line"));
+        log.clear();
+        let errors = cron.clone().with_log(log.clone(), LogLevel::Errors);
+        errors.trigger(&id).await.unwrap();
+        let failed = errors.add(new("failed", "fail")).await.unwrap();
+        let Err(CronError::Invoke(error)) = errors.trigger(&failed).await else {
+            panic!("expected invocation failure");
+        };
+        let events = log.events();
+        assert_eq!(events.len(), 1);
+        assert_eq!(
+            events[0].fields["error"],
+            serde_json::to_value(error).unwrap()
+        );
+        log.clear();
+        let off = cron.with_log(log.clone(), LogLevel::Off);
+        assert!(off.trigger(&failed).await.is_err());
+        assert!(log.events().is_empty());
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn real_sqlite_limit_and_completion_survive_reopen() {
+    guard(async {
+        struct Observer;
+        impl sc_runtime_db_sqlite::SqliteObservability for Observer {
+            fn emit(&self, _: sc_runtime_db_sqlite::SqliteObservabilityEvent) -> Result<(), StorageError> { Ok(()) }
+        }
+        let r = rig();
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("persisted.db");
+        rusqlite::Connection::open(&path).unwrap().execute_batch("CREATE TABLE sc_cron_schedules(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL,body TEXT NOT NULL)").unwrap();
+        let open = || sc_runtime_db_sqlite::SharedDb::new(&path, Arc::new(Observer), Default::default()).unwrap();
+        let c = Cron::new(open(), r.registry.clone(), r.app.clone()).with_clock(r.clock.clone()).with_max_schedules(std::num::NonZeroU64::new(1).unwrap());
+        let (first, second) = tokio::join!(c.add(new("one", "fail")), c.add(new("two", "fail")));
+        let id = match (first, second) {
+            (Ok(id), Err(CronError::LimitReached { limit: 1 })) | (Err(CronError::LimitReached { limit: 1 }), Ok(id)) => id,
+            other => panic!("exactly one insert must fit: {other:?}"),
+        };
+        c.set_enabled(&id, false).await.unwrap();
+        assert!(matches!(c.add(new("disabled-counts", "ok")).await, Err(CronError::LimitReached { limit: 1 })));
+        let Err(CronError::Invoke(error)) = c.trigger(&id).await else { panic!("expected invoke error"); };
+        let due = c.list().await.unwrap()[0].next_due_at;
+        drop(c);
+        let reopened = Cron::new(open(), r.registry, r.app).with_clock(r.clock.clone());
+        let rows = reopened.list().await.unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].id, id);
+        assert!(!rows[0].enabled);
+        assert_eq!(rows[0].next_due_at, due);
+        assert_eq!(rows[0].last_run_at, Some(r.clock.now()));
+        assert_eq!(serde_json::to_value(&rows[0].last_error).unwrap(), serde_json::json!(error));
+        reopened.remove(&id).await.unwrap();
+        assert!(reopened.add(new("replacement", "ok")).await.unwrap().get() > id.get());
+    }).await;
 }

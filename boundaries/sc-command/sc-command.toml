@@ -21,13 +21,14 @@ roots = []
 # aliases/package identity and checks external/transitive cargo trees too;
 # dev-only test/benchmark references remain permitted (REQ-RUN-0005).
 [dependencies]
-allowed_dependents = ["sc-runtime"]
+allowed_dependents = ["sc-runtime", "sc-cron"]
 allowed_dependencies = ["serde", "serde_json", "sc-observability-types"]
 # `sc-observability` and `sc-observability-otlp` are not workspace members.
 # sc-lint 0.8.0 rejects a forbidden edge whose target is absent, so cargo tree
 # enforces those edges. `sc-observability-types` is not a forbidden edge.
 # `axum` and `rmcp` stay out of this table; cargo tree checks the `server` feature.
 forbidden_edges = [
+  "sc-command -> sc-cron",
   "sc-command -> sc-config",
   "sc-command -> sc-transport",
   "sc-command -> sc-runtime",

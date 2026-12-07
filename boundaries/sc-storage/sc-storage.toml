@@ -16,10 +16,11 @@ constructor = "public"
 roots = []
 
 [dependencies]
-allowed_dependents = ["sc-runtime-db-sqlite", "sc-runtime-db-sqlx"]
+allowed_dependents = ["sc-runtime-db-sqlite", "sc-runtime-db-sqlx", "sc-cron"]
 allowed_dependencies = ["async-trait", "futures", "sc-lint-attributes"]
 allowed_dev_dependencies = []
 forbidden_edges = [
+  "sc-storage -> sc-cron",
   "sc-storage -> sc-config",
   "sc-storage -> sc-config-py",
   "sc-storage -> sc-transport",

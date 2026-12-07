@@ -1,6 +1,6 @@
 use super::*;
 use sc_invoke::{ErrorKind, Invokers};
-use sc_storage::{AtomicStorage, Filter, StorageQuery, TransactionMode, TransactionSpec};
+use sc_storage::{Filter, Query, Transactional, Tx, Writer};
 use std::{collections::HashMap, num::NonZeroU64, time::Instant};
 use tokio::{sync::Notify, task::JoinSet};
 use tokio_util::sync::CancellationToken;
@@ -29,7 +29,7 @@ impl<S> Clone for Cron<S> {
         }
     }
 }
-impl<S: StorageQuery<Schedule> + AtomicStorage + 'static> Cron<S> {
+impl<S: Writer<Schedule> + Transactional + 'static> Cron<S> {
     pub fn new(storage: S, invokers: Arc<Invokers>, app: Arc<dyn CronApp>) -> Self {
         Self {
             storage: Arc::new(storage),
@@ -87,25 +87,19 @@ impl<S: StorageQuery<Schedule> + AtomicStorage + 'static> Cron<S> {
         };
         let id = self
             .storage
-            .transaction(&spec(), |tx| {
-                let mut row = template.clone();
+            .transaction(|tx| {
+                let row = template.clone();
                 Box::pin(async move {
                     if let Some(limit) = limit
-                        && tx.count::<Schedule>(&Filter::new(vec![])?).await? >= limit.get()
+                        && tx.count::<Schedule>(&Filter::all()).await? >= limit.get()
                     {
                         return Ok(None);
                     }
-                    let id = tx
-                        .read::<IdSequence>(&[StorageValue::Integer(1)])
-                        .await?
-                        .map_or(1, |r| r.0);
-                    let next = id
-                        .checked_add(1)
-                        .ok_or_else(|| codec_error("id exhausted"))?;
-                    tx.write(&IdSequence(next)).await?;
-                    row.id = ScheduleId(id);
-                    tx.insert(&row).await?;
-                    Ok(Some(row.id))
+                    let key = tx.insert(&row).await?;
+                    match key.as_slice() {
+                        [StorageValue::Integer(id)] => Ok(Some(ScheduleId(*id))),
+                        _ => Err(codec_error("generated schedule key must be one integer")),
+                    }
                 })
             })
             .await?;
@@ -116,7 +110,7 @@ impl<S: StorageQuery<Schedule> + AtomicStorage + 'static> Cron<S> {
         Ok(id)
     }
     pub async fn list(&self) -> Result<Vec<Schedule>, CronError> {
-        let mut rows = self.storage.read_all().await?;
+        let mut rows = self.storage.select(&Query::new(Filter::all())).await?;
         rows.sort_by(|a, b| a.name.cmp(&b.name).then(a.id.0.cmp(&b.id.0)));
         Ok(rows)
     }
@@ -132,9 +126,9 @@ impl<S: StorageQuery<Schedule> + AtomicStorage + 'static> Cron<S> {
         let now = self.clock.now();
         let found = self
             .storage
-            .transaction(&spec(), |tx| {
+            .transaction(|tx| {
                 Box::pin(async move {
-                    let Some(mut row) = tx.read::<Schedule>(&[StorageValue::Integer(id.0)]).await?
+                    let Some(mut row) = tx.get::<Schedule>(&[StorageValue::Integer(id.0)]).await?
                     else {
                         return Ok(false);
                     };
@@ -142,7 +136,7 @@ impl<S: StorageQuery<Schedule> + AtomicStorage + 'static> Cron<S> {
                         row.next_due_at = due_after(&row.cron, now);
                     }
                     row.enabled = enabled;
-                    tx.write(&row).await?;
+                    tx.upsert(&row).await?;
                     Ok(true)
                 })
             })
@@ -156,7 +150,7 @@ impl<S: StorageQuery<Schedule> + AtomicStorage + 'static> Cron<S> {
     pub async fn trigger(&self, id: &ScheduleId) -> Result<Output, CronError> {
         let row = self
             .storage
-            .read(&[StorageValue::Integer(id.0)])
+            .get(&[StorageValue::Integer(id.0)])
             .await?
             .ok_or(CronError::NotFound(*id))?;
         let _activity = Activity::enter(self.active.clone(), *id, true)
@@ -178,16 +172,16 @@ impl<S: StorageQuery<Schedule> + AtomicStorage + 'static> Cron<S> {
         let error = result.as_ref().err().cloned();
         let written = self
             .storage
-            .transaction(&spec(), |tx| {
+            .transaction(|tx| {
                 let error = error.clone();
                 Box::pin(async move {
                     if let Some(mut current) = tx
-                        .read::<Schedule>(&[StorageValue::Integer(row.id.0)])
+                        .get::<Schedule>(&[StorageValue::Integer(row.id.0)])
                         .await?
                     {
                         current.last_run_at = Some(when);
                         current.last_error = error;
-                        tx.write(&current).await?;
+                        tx.upsert(&current).await?;
                     }
                     Ok(())
                 })
@@ -236,6 +230,15 @@ impl<S: StorageQuery<Schedule> + AtomicStorage + 'static> Cron<S> {
                 "duration_ns".into(),
                 serde_json::json!(duration.as_nanos().min(u64::MAX as u128) as u64),
             );
+            event.fields.insert(
+                "output".into(),
+                serde_json::json!(result.as_ref().map(Vec::as_slice).unwrap_or(&[])),
+            );
+            if let Err(error) = result {
+                event
+                    .fields
+                    .insert("error".into(), serde_json::json!(error));
+            }
             let _ = log.emit(event);
         }
     }
@@ -254,9 +257,9 @@ impl<S: StorageQuery<Schedule> + AtomicStorage + 'static> Cron<S> {
     ) -> Result<Option<Schedule>, CronError> {
         Ok(self
             .storage
-            .transaction(&spec(), |tx| {
+            .transaction(|tx| {
                 Box::pin(async move {
-                    let Some(mut row) = tx.read::<Schedule>(&[StorageValue::Integer(id.0)]).await?
+                    let Some(mut row) = tx.get::<Schedule>(&[StorageValue::Integer(id.0)]).await?
                     else {
                         return Ok(None);
                     };
@@ -264,7 +267,7 @@ impl<S: StorageQuery<Schedule> + AtomicStorage + 'static> Cron<S> {
                         return Ok(None);
                     }
                     row.next_due_at = due_after(&row.cron, now);
-                    tx.write(&row).await?;
+                    tx.upsert(&row).await?;
                     Ok(Some(row))
                 })
             })
@@ -310,9 +313,6 @@ impl<S: StorageQuery<Schedule> + AtomicStorage + 'static> Cron<S> {
             }
         }
     }
-}
-fn spec() -> TransactionSpec {
-    TransactionSpec::new("scratch-cron", TransactionMode::ReadWrite)
 }
 
 struct Activity {

@@ -27,6 +27,7 @@ allowed_dependencies = ["serde", "serde_json", "serde-saphyr", "toml"]
 # crates.io names (tokio, sc-observability, sc-observability-otlp,
 # sc-observability-types) stay on the cargo tree check.
 forbidden_edges = [
+  "sc-config -> sc-cron",
   "sc-config -> sc-transport",
   "sc-config -> sc-command",
   "sc-config -> sc-runtime",

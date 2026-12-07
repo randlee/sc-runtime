@@ -30,6 +30,7 @@ allowed_dependencies = ["tokio", "reqwest", "serde", "serde_json"]
 # sc-observability, sc-observability-types, and sc-observability-otlp are
 # enforced by cargo tree.
 forbidden_edges = [
+  "sc-transport -> sc-cron",
   "sc-transport -> sc-config",
   "sc-transport -> sc-command",
   "sc-transport -> sc-runtime",

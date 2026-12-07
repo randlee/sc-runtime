@@ -1,51 +1,49 @@
 #![cfg(test)]
 use super::*;
-use sc_storage::{
-    AtomicStorage, Storage, StorageQuery, Transaction, TransactionFuture, TransactionSpec,
-};
-use std::{num::NonZeroU32, sync::atomic::AtomicBool};
-
+use sc_storage::{Filter, Query, Reader, Transactional, Writer};
+use std::sync::atomic::AtomicBool;
 #[derive(Clone, Default)]
 struct FaultStore {
     inner: MemoryStorage,
     fail_transaction: Arc<AtomicBool>,
 }
-impl Storage<Schedule> for FaultStore {
-    async fn read(&self, key: &[StorageValue]) -> Result<Option<Schedule>, StorageError> {
-        self.inner.read(key).await
+#[async_trait::async_trait]
+impl Reader<Schedule> for FaultStore {
+    async fn get(&self, key: &[StorageValue]) -> Result<Option<Schedule>, StorageError> {
+        self.inner.get(key).await
     }
-    async fn read_all(&self) -> Result<Vec<Schedule>, StorageError> {
-        self.inner.read_all().await
+    async fn select(&self, query: &Query) -> Result<Vec<Schedule>, StorageError> {
+        self.inner.select(query).await
     }
-    async fn write(&self, row: &Schedule) -> Result<(), StorageError> {
-        self.inner.write(row).await
+    async fn count(&self, filter: &Filter) -> Result<u64, StorageError> {
+        self.inner.count(filter).await
     }
 }
-impl StorageQuery<Schedule> for FaultStore {
-    async fn read_where(
-        &self,
-        filter: &sc_storage::Filter,
-        order: &sc_storage::Order,
-        limit: NonZeroU32,
-    ) -> Result<Vec<Schedule>, StorageError> {
-        self.inner.read_where(filter, order, limit).await
+#[async_trait::async_trait]
+impl Writer<Schedule> for FaultStore {
+    async fn insert(&self, row: &Schedule) -> Result<Vec<StorageValue>, StorageError> {
+        self.inner.insert(row).await
     }
-    async fn count(&self, filter: &sc_storage::Filter) -> Result<u64, StorageError> {
-        <MemoryStorage as StorageQuery<Schedule>>::count(&self.inner, filter).await
+    async fn upsert(&self, row: &Schedule) -> Result<(), StorageError> {
+        self.inner.upsert(row).await
     }
     async fn delete(&self, key: &[StorageValue]) -> Result<bool, StorageError> {
-        <MemoryStorage as StorageQuery<Schedule>>::delete(&self.inner, key).await
+        self.inner.delete(key).await
+    }
+    async fn delete_where(&self, filter: &Filter) -> Result<u64, StorageError> {
+        self.inner.delete_where(filter).await
     }
 }
-impl AtomicStorage for FaultStore {
-    async fn transaction<R, F>(
-        &self,
-        spec: &TransactionSpec,
-        producer: F,
-    ) -> Result<R, StorageError>
+#[async_trait::async_trait]
+impl Transactional for FaultStore {
+    type Tx = <MemoryStorage as Transactional>::Tx;
+    async fn transaction<R: Send, F>(&self, producer: F) -> Result<R, StorageError>
     where
-        R: Send,
-        F: for<'a> FnMut(&'a mut Transaction<'_>) -> TransactionFuture<'a, R> + Send,
+        F: for<'t> FnMut(
+                &'t mut Self::Tx,
+            )
+                -> futures_util::future::BoxFuture<'t, Result<R, StorageError>>
+            + Send,
     {
         if self.fail_transaction.swap(false, Ordering::SeqCst) {
             return Err(StorageError::new(
@@ -56,7 +54,7 @@ impl AtomicStorage for FaultStore {
                 "test-only controlled failure",
             ));
         }
-        self.inner.transaction(spec, producer).await
+        self.inner.transaction(producer).await
     }
 }
 

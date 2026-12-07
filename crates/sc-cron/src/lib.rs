@@ -84,9 +84,10 @@ impl From<InvokeError> for CronError {
     }
 }
 impl StorageRow for Schedule {
-    const TABLE: &'static str = "scratch_schedules";
+    const TABLE: &'static str = "sc_cron_schedules";
     const COLUMNS: &'static [&'static str] = &["id", "name", "body"];
     const KEY_COLUMNS: &'static [&'static str] = &["id"];
+    const GENERATED_KEY: bool = true;
     fn encode(&self) -> Result<Vec<StorageValue>, StorageError> {
         Ok(vec![
             StorageValue::Integer(self.id.0),
@@ -101,8 +102,9 @@ impl StorageRow for Schedule {
                 StorageValue::Text(name),
                 StorageValue::Text(body),
             ] => {
-                let row: Self = serde_json::from_str(body).map_err(codec_error)?;
-                if row.id.0 == *id && row.name == *name {
+                let mut row: Self = serde_json::from_str(body).map_err(codec_error)?;
+                if row.name == *name {
+                    row.id = ScheduleId(*id);
                     Ok(row)
                 } else {
                     Err(codec_error("row key mismatch"))
@@ -120,26 +122,6 @@ fn codec_error(e: impl std::fmt::Display) -> StorageError {
         false,
         "Check schedule schema.",
     )
-}
-// Current Storage::write cannot return an adapter-generated key. This private
-// sequence is an explicit stand-in cost, removed when Writer::insert supplies it.
-struct IdSequence(i64);
-impl StorageRow for IdSequence {
-    const TABLE: &'static str = "scratch_cron_sequence";
-    const COLUMNS: &'static [&'static str] = &["key", "next_id"];
-    const KEY_COLUMNS: &'static [&'static str] = &["key"];
-    fn encode(&self) -> Result<Vec<StorageValue>, StorageError> {
-        Ok(vec![
-            StorageValue::Integer(1),
-            StorageValue::Integer(self.0),
-        ])
-    }
-    fn decode(values: Vec<StorageValue>) -> Result<Self, StorageError> {
-        match values.as_slice() {
-            [StorageValue::Integer(1), StorageValue::Integer(next)] if *next > 0 => Ok(Self(*next)),
-            _ => Err(codec_error("invalid sequence row")),
-        }
-    }
 }
 #[async_trait::async_trait]
 pub trait CronApp: Send + Sync {
