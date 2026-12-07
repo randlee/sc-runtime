@@ -96,8 +96,8 @@ impl Tx for SqliteTx {
         )?)
     }
     fn insert<T: StorageRow>(&mut self, row: &T) -> Result<Vec<V>, E> {
-        let (sql, values) = insert_sql(row)?;
-        self.insert_encoded::<T>(&sql, &values, nullable_key(row)?.as_deref())
+        let (sql, values, key) = insert_sql(row)?;
+        self.insert_encoded::<T>(&sql, &values, key.as_deref())
     }
     fn upsert<T: StorageRow>(&mut self, row: &T) -> Result<(), E> {
         let op = WriteOp::write(row)?;
@@ -122,13 +122,17 @@ impl Transactional for SharedDb {
             let mut tx = SqliteTx::open(self)?;
             let mut result = f(&mut tx);
             if result.is_ok() && (tx.pending || tx.driver.aborted()) {
-                result = Err(invalid("operation was incomplete or SQLite aborted"));
+                result = Err(E::invalid("operation was incomplete or SQLite aborted"));
             }
             let ending = tx.driver.finish_blocking(result.is_ok());
             let result = crate::transaction::finish_result(result, ending);
             match result {
-                Err(e) if crate::transaction::retry(&e, &mut attempts) => continue,
-                Err(e) if e.kind() == K::Conflict => return Err(exhausted(e)),
+                Err(mut error) => {
+                    if error.retry(&mut attempts) {
+                        continue;
+                    }
+                    return Err(error);
+                }
                 result => return result,
             }
         }
@@ -148,14 +152,12 @@ impl SharedDb {
         values: Vec<V>,
         key: Option<Vec<V>>,
     ) -> Result<Vec<V>, E> {
-        statement_result(Transactional::transaction(self, |tx| {
+        Transactional::transaction(self, |tx| {
             tx.insert_encoded::<T>(&sql, &values, key.as_deref())
-        }))
+        })
     }
     fn sync_execute(&self, sql: String, values: Vec<V>) -> Result<u64, E> {
-        statement_result(Transactional::transaction(self, |tx| {
-            tx.raw_execute(&sql, &values)
-        }))
+        Transactional::transaction(self, |tx| tx.raw_execute(&sql, &values))
     }
     fn sync_upsert<T: StorageRow>(&self, row: &T) -> Result<(), E> {
         self.writer.submit(WriteOp::write(row)?).map(|_| ())
@@ -194,8 +196,8 @@ impl<T: StorageRow> Reader<T> for SharedDb {
 }
 impl<T: StorageRow> Writer<T> for SharedDb {
     fn insert(&self, row: &T) -> Result<Vec<V>, E> {
-        let (sql, values) = insert_sql(row)?;
-        self.sync_insert::<T>(sql, values, nullable_key(row)?)
+        let (sql, values, key) = insert_sql(row)?;
+        self.sync_insert::<T>(sql, values, key)
     }
     fn upsert(&self, row: &T) -> Result<(), E> {
         self.sync_upsert(row)

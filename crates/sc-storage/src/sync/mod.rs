@@ -34,3 +34,6 @@ pub trait Transactional: Send + Sync {
     where
         F: FnMut(&mut Self::Tx) -> Result<R, StorageError> + Send;
 }
+
+#[cfg(any(test, feature = "conformance"))]
+pub(crate) mod conformance;

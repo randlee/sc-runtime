@@ -4,7 +4,11 @@ use sqlx::MySqlPool;
 use sqlx::mysql::MySqlPoolOptions;
 type EngineStore = MySqlStore;
 type EnginePoolOptions = MySqlPoolOptions;
-const CREATE_STATEMENTS: &[&str] = sc_storage::conformance::MYSQL_CREATE_STATEMENTS;
+const CREATE_STATEMENTS: &[&str] = &[
+    "CREATE TABLE conformance_items(id BIGINT PRIMARY KEY,label TEXT NOT NULL,score BIGINT,ratio DOUBLE NOT NULL)",
+    "CREATE TABLE conformance_pairs(tenant VARCHAR(191) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin,sequence BIGINT,payload LONGBLOB,PRIMARY KEY(tenant,sequence))",
+    "CREATE TABLE conformance_generated(id BIGINT AUTO_INCREMENT PRIMARY KEY,label TEXT NOT NULL)",
+];
 const NARROW_SQL: &str = "CREATE TABLE narrow_numbers (id INT AUTO_INCREMENT PRIMARY KEY, small SMALLINT NOT NULL, ratio REAL NOT NULL)";
 // The generated key cannot be read back as i64, so insert must fail and leave no row.
 const UNREADABLE_GENERATED_KEY_SQL: &str = "CREATE TABLE conformance_generated (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, label TEXT NOT NULL) AUTO_INCREMENT = 9223372036854775808";
@@ -162,12 +166,10 @@ async fn transaction_uses_serializable_isolation() {
         return;
     };
     let pool = MySqlPoolOptions::new().connect(&db.url()).await.unwrap();
-    sqlx::query(sqlx::AssertSqlSafe(
-        sc_storage::conformance::MYSQL_CREATE_STATEMENTS[0],
-    ))
-    .execute(&pool)
-    .await
-    .unwrap();
+    sqlx::query(sqlx::AssertSqlSafe(CREATE_STATEMENTS[0]))
+        .execute(&pool)
+        .await
+        .unwrap();
     sqlx::query("CREATE VIEW isolation_probe AS SELECT 1 AS id, tx.ISOLATION_LEVEL AS level FROM performance_schema.events_transactions_current tx JOIN performance_schema.threads th ON tx.THREAD_ID = th.THREAD_ID WHERE th.PROCESSLIST_ID = CONNECTION_ID()")
         .execute(&pool).await.unwrap();
     let store = MySqlStore::new(pool);

@@ -10,13 +10,7 @@ pub struct Record<const LAYOUT: u8 = 0> {
 
 #[sc_lint_attributes::sc_lint(record("REQ-STO-0004"))]
 pub fn invalid_value() -> StorageError {
-    StorageError::new(
-        StorageErrorKind::Other,
-        "STO.INVALID_VALUE",
-        "invalid encoded row",
-        false,
-        "Supply the declared column values.",
-    )
+    StorageError::invalid("invalid encoded row")
 }
 
 impl<const LAYOUT: u8> StorageRow for Record<LAYOUT> {

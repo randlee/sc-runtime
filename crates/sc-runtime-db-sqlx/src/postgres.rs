@@ -1,9 +1,9 @@
 //! Engine-specific sc-storage adapter.
-use crate::common::{invalid, key_filter, row_type, values};
+
 use futures_util::future::BoxFuture;
 use sc_storage::{
-    Dir, Filter, Query, Reader, StorageError as E, StorageErrorKind as K, StorageRow,
-    StorageValue as V, Transactional, Tx, Writer,
+    Dir, Filter, Op, Query, Reader, StorageError as E, StorageRow, StorageValue as V,
+    Transactional, Tx, Writer,
 };
 use sqlx::{PgConnection, Postgres};
 use sqlx::{Row, ValueRef};
@@ -73,8 +73,8 @@ async fn finish_insert(
     }
 }
 insert_ops!(Postgres, PgConnection);
-async fn upsert<T: StorageRow>(c: &mut PgConnection, row: &T) -> Result<(), E> {
-    insert_with_mode(c, row, true).await.map(|_| ())
+async fn upsert<T: StorageRow>(c: &mut PgConnection, vals: &[V]) -> Result<(), E> {
+    insert_with_mode::<T>(c, vals, true).await.map(|_| ())
 }
 engine_store!(PostgresStore, PostgresTx, sqlx::PgPool, Postgres, '"');
 

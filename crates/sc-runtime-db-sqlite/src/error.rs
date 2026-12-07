@@ -74,7 +74,7 @@ pub(crate) fn failure(kind: K, code: &'static str, message: impl Into<String>) -
 }
 
 pub(crate) fn invalid(message: impl Into<String>) -> StorageError {
-    failure(K::Other, CODE_OPEN, message)
+    StorageError::invalid(message)
 }
 pub(crate) fn unavailable(message: impl Into<String>) -> StorageError {
     failure(K::Unavailable, CODE_SQLITE, message)

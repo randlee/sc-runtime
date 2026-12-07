@@ -43,10 +43,10 @@ impl SqliteTx {
         crate::transaction::Bridge::ingress(db)?
             .send(begin)
             .await
-            .map_err(|_| invalid("bridge closed"))?;
+            .map_err(|_| E::invalid("bridge closed"))?;
         receiver
             .await
-            .map_err(|_| invalid("ready channel closed"))???;
+            .map_err(|_| E::invalid("ready channel closed"))???;
         Ok(Self {
             driver,
             pending: false,
@@ -125,8 +125,8 @@ impl Tx for SqliteTx {
         )
     }
     async fn insert<T: StorageRow>(&mut self, row: &T) -> Result<Vec<V>, E> {
-        let (sql, values) = insert_sql(row)?;
-        self.insert_encoded::<T>(&sql, &values, nullable_key(row)?.as_deref())
+        let (sql, values, key) = insert_sql(row)?;
+        self.insert_encoded::<T>(&sql, &values, key.as_deref())
             .await
     }
     async fn upsert<T: StorageRow>(&mut self, row: &T) -> Result<(), E> {
@@ -154,13 +154,17 @@ impl Transactional for SharedDb {
             let mut tx = SqliteTx::open(self).await?;
             let mut result = f(&mut tx).await;
             if result.is_ok() && (tx.pending || tx.driver.aborted()) {
-                result = Err(invalid("operation was incomplete or SQLite aborted"));
+                result = Err(E::invalid("operation was incomplete or SQLite aborted"));
             }
             let ending = tx.driver.finish(result.is_ok()).await;
             let result = crate::transaction::finish_result(result, ending);
             match result {
-                Err(e) if crate::transaction::retry(&e, &mut attempts) => continue,
-                Err(e) if e.kind() == K::Conflict => return Err(exhausted(e)),
+                Err(mut error) => {
+                    if error.retry(&mut attempts) {
+                        continue;
+                    }
+                    return Err(error);
+                }
                 result => return result,
             }
         }
@@ -179,22 +183,18 @@ impl SharedDb {
         values: Vec<V>,
         key: Option<Vec<V>>,
     ) -> Result<Vec<V>, E> {
-        statement_result(
-            Transactional::transaction(self, move |tx| {
-                let (sql, values, key) = (sql.clone(), values.clone(), key.clone());
-                Box::pin(async move { tx.insert_encoded::<T>(&sql, &values, key.as_deref()).await })
-            })
-            .await,
-        )
+        Transactional::transaction(self, move |tx| {
+            let (sql, values, key) = (sql.clone(), values.clone(), key.clone());
+            Box::pin(async move { tx.insert_encoded::<T>(&sql, &values, key.as_deref()).await })
+        })
+        .await
     }
     async fn async_execute(&self, sql: String, values: Vec<V>) -> Result<u64, E> {
-        statement_result(
-            Transactional::transaction(self, move |tx| {
-                let (sql, values) = (sql.clone(), values.clone());
-                Box::pin(async move { tx.raw_execute(&sql, &values).await })
-            })
-            .await,
-        )
+        Transactional::transaction(self, move |tx| {
+            let (sql, values) = (sql.clone(), values.clone());
+            Box::pin(async move { tx.raw_execute(&sql, &values).await })
+        })
+        .await
     }
     async fn async_upsert<T: StorageRow>(&self, row: &T) -> Result<(), E> {
         self.writer
@@ -243,9 +243,8 @@ impl<T: StorageRow> Reader<T> for SharedDb {
 #[async_trait::async_trait]
 impl<T: StorageRow> Writer<T> for SharedDb {
     async fn insert(&self, row: &T) -> Result<Vec<V>, E> {
-        let (sql, values) = insert_sql(row)?;
-        self.async_insert::<T>(sql, values, nullable_key(row)?)
-            .await
+        let (sql, values, key) = insert_sql(row)?;
+        self.async_insert::<T>(sql, values, key).await
     }
     async fn upsert(&self, row: &T) -> Result<(), E> {
         self.async_upsert(row).await

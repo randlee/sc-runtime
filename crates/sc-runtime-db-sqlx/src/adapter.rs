@@ -16,7 +16,7 @@ macro_rules! adapter_traits {
                 insert(&mut self.tx, r).await
             }
             async fn upsert<T: StorageRow>(&mut self, r: &T) -> Result<(), E> {
-                upsert(&mut self.tx, r).await
+                upsert::<T>(&mut self.tx, &r.values()?).await
             }
             async fn delete<T: StorageRow>(&mut self, k: &[V]) -> Result<bool, E> {
                 delete_key::<T>(&mut self.tx, k).await
@@ -34,7 +34,6 @@ macro_rules! adapter_traits {
             {
                 let mut attempt = 0;
                 loop {
-                    attempt += 1;
                     let mut tx = $tx {
                         tx: begin(&self.pool).await?,
                     };
@@ -54,8 +53,12 @@ macro_rules! adapter_traits {
                         }
                     };
                     match result {
-                        // Conflicts carry retryable() true from driver(); the last one is returned as is.
-                        Err(error) if error.kind() == K::Conflict && attempt < 5 => continue,
+                        Err(mut error) => {
+                            if error.retry(&mut attempt) {
+                                continue;
+                            }
+                            return Err(error);
+                        }
                         result => return result,
                     }
                 }
@@ -83,10 +86,10 @@ macro_rules! adapter_traits {
                 Ok(key)
             }
             async fn upsert(&self, r: &T) -> Result<(), E> {
-                let encoded = values(r)?;
+                let encoded = r.values()?;
                 self.transaction(move |tx| {
                     let encoded = encoded.clone();
-                    Box::pin(async move { tx.upsert(&T::decode(encoded)?).await })
+                    Box::pin(async move { upsert::<T>(&mut tx.tx, &encoded).await })
                 })
                 .await
             }
@@ -119,7 +122,7 @@ macro_rules! value_codec {
                 V::Blob(s) => {
                     b.push_bind(s.clone());
                 }
-                _ => return Err(invalid("unsupported value")),
+                _ => return Err(E::invalid("unsupported value")),
             };
             Ok(())
         }
@@ -143,7 +146,7 @@ macro_rules! value_codec {
                 } else if let Ok(x) = row.try_get::<Vec<u8>, _>(i) {
                     v.push(V::Blob(x))
                 } else {
-                    return Err(invalid("unsupported database column type"));
+                    return Err(E::invalid("unsupported database column type"));
                 }
             }
             T::decode(v)
@@ -160,37 +163,31 @@ macro_rules! query_ops {
                 b.push(" LIMIT ")
                     .push_bind(
                         i64::try_from(limit.unwrap_or(i64::MAX as u64))
-                            .map_err(|_| invalid("limit"))?,
+                            .map_err(|_| E::invalid("limit"))?,
                     )
                     .push(" OFFSET ")
-                    .push_bind(i64::try_from(offset).map_err(|_| invalid("offset"))?);
+                    .push_bind(i64::try_from(offset).map_err(|_| E::invalid("offset"))?);
             }
             Ok(())
         }
-        fn filter<T: StorageRow>(
+        fn filter(
             b: &mut sqlx::QueryBuilder<$database>,
             f: &Filter,
             text_columns: &[String],
         ) -> Result<(), E> {
-            row_type::<T>()?;
-            f.validate::<T>()?;
             let mut first = true;
             for (col, op, vs) in f.terms() {
                 b.push(if first { " WHERE " } else { " AND " });
                 first = false;
-                if op == "in" && vs.is_empty() {
+                if op == Op::In && vs.is_empty() {
                     b.push("1=0");
                     continue;
                 }
                 b.push(ordered_column(col, text_columns));
-                match op {
-                    "is_null" => {
-                        b.push(" IS NULL");
-                    }
-                    "is_not_null" => {
-                        b.push(" IS NOT NULL");
-                    }
-                    "in" => {
+                let sym = match op {
+                    Op::IsNull => " IS NULL",
+                    Op::IsNotNull => " IS NOT NULL",
+                    Op::In => {
                         b.push(" IN (");
                         for (i, v) in vs.iter().enumerate() {
                             if i > 0 {
@@ -199,35 +196,30 @@ macro_rules! query_ops {
                             bind(b, v)?;
                         }
                         b.push(")");
+                        continue;
                     }
-                    _ => {
-                        let sym = match op {
-                            "eq" => " = ",
-                            "ne" => " <> ",
-                            "lt" => " < ",
-                            "le" => " <= ",
-                            "gt" => " > ",
-                            "ge" => " >= ",
-                            "like" => " LIKE ",
-                            _ => return Err(invalid("unknown filter")),
-                        };
-                        b.push(sym);
-                        bind(
-                            b,
-                            vs.first().ok_or_else(|| invalid("missing filter value"))?,
-                        )?;
-                    }
+                    Op::Eq => " = ",
+                    Op::Ne => " <> ",
+                    Op::Lt => " < ",
+                    Op::Le => " <= ",
+                    Op::Gt => " > ",
+                    Op::Ge => " >= ",
+                    Op::Like => " LIKE ",
+                };
+                b.push(sym);
+                if let Some(value) = vs.first() {
+                    bind(b, value)?;
                 }
             }
             Ok(())
         }
         async fn get<T: StorageRow>(c: &mut $connection, key: &[V]) -> Result<Option<T>, E> {
-            Ok(select::<T>(c, &Query::new(key_filter::<T>(key)?).limit(1))
+            Ok(select::<T>(c, &Query::new(Filter::key::<T>(key)?).limit(1))
                 .await?
                 .pop())
         }
         async fn delete_key<T: StorageRow>(c: &mut $connection, key: &[V]) -> Result<bool, E> {
-            Ok(delete::<T>(c, &key_filter::<T>(key)?).await? > 0)
+            Ok(delete::<T>(c, &Filter::key::<T>(key)?).await? > 0)
         }
         async fn select<T: StorageRow>(c: &mut $connection, q: &Query) -> Result<Vec<T>, E> {
             q.validate::<T>()?;
@@ -237,7 +229,7 @@ macro_rules! query_ops {
                 names(T::COLUMNS),
                 quote(T::TABLE)
             ));
-            filter::<T>(&mut b, q.filter(), &text_columns)?;
+            filter(&mut b, q.filter(), &text_columns)?;
             for (i, (col, dir)) in q.ordering().iter().enumerate() {
                 b.push(if i == 0 { " ORDER BY " } else { "," })
                     .push(ordered_column(col, &text_columns))
@@ -251,21 +243,23 @@ macro_rules! query_ops {
             rows.into_iter().map(decode::<T>).collect()
         }
         async fn count<T: StorageRow>(c: &mut $connection, f: &Filter) -> Result<u64, E> {
+            f.validate::<T>()?;
             let text_columns = text_columns::<T>(c).await?;
             let mut b = sqlx::QueryBuilder::<$database>::new(format!(
                 "SELECT COUNT(*) FROM {}",
                 quote(T::TABLE)
             ));
-            filter::<T>(&mut b, f, &text_columns)?;
+            filter(&mut b, f, &text_columns)?;
             let r = b.build().fetch_one(c).await.map_err(driver)?;
             let n: i64 = r.try_get(0).map_err(driver)?;
-            u64::try_from(n).map_err(|_| invalid("negative count"))
+            u64::try_from(n).map_err(|_| E::invalid("negative count"))
         }
         async fn delete<T: StorageRow>(c: &mut $connection, f: &Filter) -> Result<u64, E> {
+            f.validate::<T>()?;
             let text_columns = text_columns::<T>(c).await?;
             let mut b =
                 sqlx::QueryBuilder::<$database>::new(format!("DELETE FROM {}", quote(T::TABLE)));
-            filter::<T>(&mut b, f, &text_columns)?;
+            filter(&mut b, f, &text_columns)?;
             Ok(b.build().execute(c).await.map_err(driver)?.rows_affected())
         }
     };
@@ -276,11 +270,10 @@ macro_rules! insert_ops {
     ($database:ty, $connection:ty) => {
         async fn insert_with_mode<T: StorageRow>(
             c: &mut $connection,
-            row: &T,
+            vals: &[V],
             upsert: bool,
         ) -> Result<Vec<V>, E> {
-            let vals = values(row)?;
-            let key = crate::common::key_values::<T>(&vals);
+            let key = T::key_values(vals)?;
             let pairs = T::COLUMNS
                 .iter()
                 .zip(vals.iter())
@@ -311,7 +304,7 @@ macro_rules! insert_ops {
             finish_insert(&mut b, c, T::GENERATED_KEY && !upsert, key).await
         }
         async fn insert<T: StorageRow>(c: &mut $connection, row: &T) -> Result<Vec<V>, E> {
-            insert_with_mode(c, row, false).await
+            insert_with_mode::<T>(c, &row.values()?, false).await
         }
     };
 }

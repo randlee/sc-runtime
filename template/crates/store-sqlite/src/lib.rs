@@ -51,9 +51,6 @@ impl StorageRow for WidgetData {
 }
 fn map_error(fallback: StoreCode, error: StorageError) -> StoreError {
     let code = match error.kind() {
-        StorageErrorKind::RolledBack => std::error::Error::source(&error)
-            .and_then(|source| source.downcast_ref::<StorageError>())
-            .map_or(fallback, |source| map_error(fallback, source.clone()).code),
         StorageErrorKind::Constraint | StorageErrorKind::Conflict => StoreCode::Conflict,
         StorageErrorKind::Timeout | StorageErrorKind::Unavailable | StorageErrorKind::Closed => StoreCode::Unavailable,
         _ => fallback,
@@ -317,7 +314,7 @@ mod tests {
     }
 
     #[test]
-    fn rolled_back_errors_keep_constraint_and_timeout_classification() {
+    fn producer_errors_keep_constraint_and_timeout_classification() {
         for (cause_kind, expected) in [
             (StorageErrorKind::Constraint, StoreCode::Conflict),
             (StorageErrorKind::Timeout, StoreCode::Unavailable),
@@ -329,15 +326,7 @@ mod tests {
                 false,
                 "inspect the operation",
             );
-            let rolled_back = StorageError::new(
-                StorageErrorKind::RolledBack,
-                "TEST.ROLLBACK",
-                "transaction rolled back",
-                false,
-                "retry only after inspecting the cause",
-            )
-            .with_source(cause);
-            assert_eq!(map_error(StoreCode::Query, rolled_back).code, expected);
+            assert_eq!(map_error(StoreCode::Query, cause).code, expected);
         }
     }
 

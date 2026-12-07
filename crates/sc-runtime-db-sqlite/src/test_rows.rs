@@ -1,6 +1,5 @@
 #![cfg(test)]
 //! Consumer-defined rows and native fixtures, compiled only in tests.
-use crate::writer::ops::invalid_value;
 use sc_storage::{StorageError, StorageRow, StorageValue as V};
 
 #[derive(Clone, Debug, PartialEq)]
@@ -28,7 +27,7 @@ impl StorageRow for Scalar {
                 let label = match label {
                     V::Null => None,
                     V::Text(text) => Some(text),
-                    _ => return Err(invalid_value("label")),
+                    _ => return Err(StorageError::invalid("label")),
                 };
                 Ok(Self {
                     id,
@@ -37,7 +36,7 @@ impl StorageRow for Scalar {
                     bytes,
                 })
             }
-            _ => Err(invalid_value("scalar row")),
+            _ => Err(StorageError::invalid("scalar row")),
         }
     }
 }
@@ -61,7 +60,7 @@ impl StorageRow for Composite {
     fn decode(values: Vec<V>) -> Result<Self, StorageError> {
         match <[V; 3]>::try_from(values) {
             Ok([V::Integer(n), V::Text(value), V::Text(tenant)]) => Ok(Self { tenant, n, value }),
-            _ => Err(invalid_value("composite row")),
+            _ => Err(StorageError::invalid("composite row")),
         }
     }
 }

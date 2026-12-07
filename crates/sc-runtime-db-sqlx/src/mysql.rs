@@ -1,9 +1,9 @@
 //! Engine-specific sc-storage adapter.
-use crate::common::{invalid, key_filter, row_type, values};
+
 use futures_util::future::BoxFuture;
 use sc_storage::{
-    Dir, Filter, Query, Reader, StorageError as E, StorageErrorKind as K, StorageRow,
-    StorageValue as V, Transactional, Tx, Writer,
+    Dir, Filter, Op, Query, Reader, StorageError as E, StorageRow, StorageValue as V,
+    Transactional, Tx, Writer,
 };
 use sqlx::{MySql, MySqlConnection};
 use sqlx::{Row, ValueRef};
@@ -44,19 +44,18 @@ async fn finish_insert(
     if generated {
         Ok(vec![V::Integer(
             i64::try_from(result.last_insert_id())
-                .map_err(|_| invalid("generated key overflow"))?,
+                .map_err(|_| E::invalid("generated key overflow"))?,
         )])
     } else {
         Ok(key)
     }
 }
 insert_ops!(MySql, MySqlConnection);
-async fn upsert<T: StorageRow>(c: &mut MySqlConnection, row: &T) -> Result<(), E> {
-    let vals = values(row)?;
-    let key = key_filter::<T>(&crate::common::key_values::<T>(&vals))?;
+async fn upsert<T: StorageRow>(c: &mut MySqlConnection, vals: &[V]) -> Result<(), E> {
+    let key = Filter::key::<T>(&T::key_values(vals)?)?;
     let text_columns = text_columns::<T>(c).await?;
     let mut lookup = sqlx::QueryBuilder::<MySql>::new(format!("SELECT 1 FROM {}", quote(T::TABLE)));
-    filter::<T>(&mut lookup, &key, &text_columns)?;
+    filter(&mut lookup, &key, &text_columns)?;
     lookup.push(" FOR UPDATE");
     if lookup
         .build()
@@ -65,7 +64,7 @@ async fn upsert<T: StorageRow>(c: &mut MySqlConnection, row: &T) -> Result<(), E
         .map_err(driver)?
         .is_none()
     {
-        return insert_with_mode(c, row, true).await.map(|_| ());
+        return insert_with_mode::<T>(c, vals, true).await.map(|_| ());
     }
     let updates = T::COLUMNS
         .iter()
@@ -83,7 +82,7 @@ async fn upsert<T: StorageRow>(c: &mut MySqlConnection, row: &T) -> Result<(), E
         query.push(quote(column)).push(" = ");
         bind(&mut query, value)?;
     }
-    filter::<T>(&mut query, &key, &text_columns)?;
+    filter(&mut query, &key, &text_columns)?;
     query.build().execute(c).await.map_err(driver)?;
     Ok(())
 }

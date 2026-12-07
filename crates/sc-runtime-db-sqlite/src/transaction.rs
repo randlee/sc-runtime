@@ -163,19 +163,7 @@ pub(crate) fn finish_result<T>(
     terminal: Result<Terminal, StorageError>,
 ) -> Result<T, StorageError> {
     match terminal {
-        Ok(_) => result.map_err(|cause| {
-            if cause.kind() == StorageErrorKind::Conflict {
-                return cause;
-            }
-            StorageError::new(
-                StorageErrorKind::RolledBack,
-                cause.code(),
-                cause.to_string(),
-                cause.retryable(),
-                cause.recovery(),
-            )
-            .with_source(cause)
-        }),
+        Ok(_) => result,
         Err(error) if result.is_err() => Err(StorageError::new(
             StorageErrorKind::Other,
             "DBSQ.ROLLBACK_UNCERTAIN",
@@ -188,17 +176,11 @@ pub(crate) fn finish_result<T>(
     }
 }
 
-pub(crate) fn retry(error: &StorageError, attempts: &mut usize) -> bool {
-    *attempts += 1;
-    error.kind() == StorageErrorKind::Conflict && *attempts < 5
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     #[test]
     fn confirmed_rollback_retains_cause_and_conflict_retry() {
-        use std::error::Error;
         for terminal in [Terminal::Finished, Terminal::EngineAborted] {
             let cause = StorageError::new(
                 StorageErrorKind::Other,
@@ -208,15 +190,9 @@ mod tests {
                 "inspect",
             );
             let error = finish_result::<()>(Err(cause), Ok(terminal)).unwrap_err();
-            assert_eq!(error.kind(), StorageErrorKind::RolledBack);
-            let cause = error
-                .source()
-                .unwrap()
-                .downcast_ref::<StorageError>()
-                .unwrap();
-            assert_eq!(cause.kind(), StorageErrorKind::Other);
-            assert_eq!(cause.code(), "TEST.CAUSE");
-            assert!(!retry(&error, &mut 0));
+            assert_eq!(error.kind(), StorageErrorKind::Other);
+            assert_eq!(error.code(), "TEST.CAUSE");
+            assert!(!error.clone().retry(&mut 0));
         }
         let conflict = StorageError::new(
             StorageErrorKind::Conflict,
@@ -227,8 +203,8 @@ mod tests {
         );
         let error = finish_result::<()>(Err(conflict), Ok(Terminal::Finished)).unwrap_err();
         assert_eq!(error.kind(), StorageErrorKind::Conflict);
-        assert!(retry(&error, &mut 0));
-        assert!(!retry(&error, &mut 4));
+        assert!(error.clone().retry(&mut 0));
+        assert!(!error.clone().retry(&mut 4));
     }
     #[test]
     fn failed_rollback_overrides_producer_refusal_and_cannot_be_retried() {
@@ -247,7 +223,7 @@ mod tests {
                 .to_string()
                 .contains("TEST.ROLLBACK")
         );
-        assert!(!retry(&error, &mut 0));
+        assert!(!error.clone().retry(&mut 0));
     }
     #[test]
     fn writer_ops_execute_rejects_unstored_row_before_transaction_statement_commit() {
@@ -262,6 +238,10 @@ mod tests {
         };
         let op = WriteOp::Write {
             row: row.clone(),
+            key: vec![
+                sc_storage::StorageValue::Text("A".into()),
+                sc_storage::StorageValue::Integer(1),
+            ],
             values: vec![
                 sc_storage::StorageValue::Integer(1),
                 sc_storage::StorageValue::Text("refused".into()),
@@ -285,6 +265,10 @@ mod tests {
         );
         let op = WriteOp::Write {
             row: row.clone(),
+            key: vec![
+                sc_storage::StorageValue::Text("b".into()),
+                sc_storage::StorageValue::Integer(1),
+            ],
             values: vec![
                 sc_storage::StorageValue::Integer(1),
                 sc_storage::StorageValue::Text("committed".into()),

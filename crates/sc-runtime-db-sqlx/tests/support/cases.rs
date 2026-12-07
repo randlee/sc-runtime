@@ -140,3 +140,50 @@ async fn failed_generated_key_insert_leaves_no_row() {
     drop(store);
     db.close().await;
 }
+
+#[tokio::test]
+async fn upsert_encodes_once_without_decoding_its_input() {
+    use sc_storage::{Filter, Reader, StorageError, StorageRow, StorageValue as V, Writer};
+    use std::sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering::SeqCst},
+    };
+    struct EncodeOnly(Arc<AtomicUsize>);
+    impl StorageRow for EncodeOnly {
+        const TABLE: &'static str = "encode_only";
+        const COLUMNS: &'static [&'static str] = &["id"];
+        const KEY_COLUMNS: &'static [&'static str] = &["id"];
+        fn encode(&self) -> Result<Vec<V>, StorageError> {
+            self.0.fetch_add(1, SeqCst);
+            Ok(vec![V::Integer(7)])
+        }
+        fn decode(_: Vec<V>) -> Result<Self, StorageError> {
+            Err(StorageError::invalid("upsert must not decode its input"))
+        }
+    }
+    let Some(db) = live_database().await else {
+        return;
+    };
+    let pool = EnginePoolOptions::new()
+        .connect(&db.url())
+        .await
+        .expect("connect");
+    sqlx::query("CREATE TABLE encode_only(id BIGINT PRIMARY KEY)")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let store = EngineStore::new(pool);
+    let calls = Arc::new(AtomicUsize::new(0));
+    Writer::upsert(&store, &EncodeOnly(calls.clone()))
+        .await
+        .unwrap();
+    assert_eq!(calls.load(SeqCst), 1);
+    assert_eq!(
+        Reader::<EncodeOnly>::count(&store, &Filter::all())
+            .await
+            .unwrap(),
+        1
+    );
+    drop(store);
+    db.close().await;
+}

@@ -1,6 +1,6 @@
 //! External consumers of the declared phase-h surface, not a database proof.
 use sc_storage::{
-    Dir, Filter, Query, StorageError, StorageErrorKind, StorageRow, StorageValue as V,
+    Dir, Filter, Op, Query, StorageError, StorageErrorKind, StorageRow, StorageValue as V,
 };
 use std::error::Error;
 #[path = "support/contract_row.rs"]
@@ -34,7 +34,7 @@ fn row_description_and_owned_codec_preserve_keys_text_and_blobs() {
     assert_eq!(row.tenant, "owned consumer text");
     assert_eq!(row.payload, [4, 2, 0, 255]);
     assert_eq!(Record::decode(row.encode().unwrap()).unwrap(), row);
-    assert_error(Record::<0>::decode(vec![V::Null]), "STO.INVALID_VALUE");
+    assert_error(Record::<0>::decode(vec![V::Null]), "STO.INVALID");
 }
 #[test]
 fn column_values_preserve_non_json_numbers_and_bytes() {
@@ -49,7 +49,7 @@ fn column_values_preserve_non_json_numbers_and_bytes() {
         v.validate().unwrap();
         assert_eq!(v.clone(), v);
     }
-    assert_error(V::Real(f64::NAN).validate(), "STO.INVALID_VALUE");
+    assert_error(V::Real(f64::NAN).validate(), "STO.INVALID");
 }
 #[test]
 fn all_ten_filter_operators_keep_order_and_validate_each_operand() {
@@ -68,16 +68,16 @@ fn all_ten_filter_operators_keep_order_and_validate_each_operand() {
     assert_eq!(
         f.terms().map(|(_, op, _)| op).collect::<Vec<_>>(),
         [
-            "eq",
-            "ne",
-            "lt",
-            "le",
-            "gt",
-            "ge",
-            "in",
-            "like",
-            "is_null",
-            "is_not_null"
+            Op::Eq,
+            Op::Ne,
+            Op::Lt,
+            Op::Le,
+            Op::Gt,
+            Op::Ge,
+            Op::In,
+            Op::Like,
+            Op::IsNull,
+            Op::IsNotNull
         ]
     );
     assert_eq!(f.terms().nth(6).unwrap().2, &[V::Integer(1), V::Integer(2)]);
@@ -85,13 +85,13 @@ fn all_ten_filter_operators_keep_order_and_validate_each_operand() {
         Filter::all()
             .eq("sequence", V::Real(f64::NAN))
             .validate::<Record>(),
-        "STO.INVALID_VALUE",
+        "STO.INVALID",
     );
     let err = Filter::all()
         .eq("absent", V::Integer(1))
         .validate::<Record>()
         .unwrap_err();
-    assert_eq!(err.code(), "STO.COLUMN");
+    assert_eq!(err.code(), "STO.INVALID");
     assert!(!err.retryable());
     assert_eq!(
         Filter::all()
@@ -99,7 +99,7 @@ fn all_ten_filter_operators_keep_order_and_validate_each_operand() {
             .validate::<Record<7>>()
             .unwrap_err()
             .code(),
-        "STO.COLUMN"
+        "STO.INVALID"
     );
 }
 #[test]
@@ -112,7 +112,7 @@ fn null_comparison_empty_in_and_null_tests_remain_distinct() {
     f.validate::<Record>().unwrap();
     assert_eq!(
         f.terms().map(|(_, op, _)| op).collect::<Vec<_>>(),
-        ["eq", "in", "is_null", "is_not_null"]
+        [Op::Eq, Op::In, Op::IsNull, Op::IsNotNull]
     );
     assert_eq!(Filter::all().terms().count(), 0);
 }
@@ -135,7 +135,7 @@ fn query_holds_one_filter_and_read_only_order_and_page() {
             .validate::<Record>()
             .unwrap_err()
             .code(),
-        "STO.COLUMN"
+        "STO.INVALID"
     );
 }
 #[test]
@@ -143,7 +143,7 @@ fn errors_retain_machine_fields_and_share_original_engine_source() {
     let e = invalid_value().with_source(std::io::Error::other("original error"));
     let c = e.clone();
     assert_eq!(e.kind(), StorageErrorKind::Other);
-    assert_eq!(e.code(), "STO.INVALID_VALUE");
+    assert_eq!(e.code(), "STO.INVALID");
     assert!(!e.retryable());
     assert!(!e.recovery().is_empty());
     assert!(e.to_string().contains(e.code()));
@@ -205,4 +205,61 @@ pub fn sync_consumer<S: sc_storage::sync::Writer<Record>>(
     let _: bool = s.delete(&[V::Text("t".into()), V::Integer(1)])?;
     let _: u64 = s.delete_where(f)?;
     Ok(())
+}
+
+#[test]
+fn shared_row_and_key_validation_refuses_every_invalid_description_and_value() {
+    fn validate<const N: u8>() -> Result<Vec<V>, StorageError> {
+        Record::<N> {
+            tenant: "t".into(),
+            sequence: 9,
+            payload: vec![0],
+        }
+        .values()
+    }
+    for result in [
+        validate::<1>(),
+        validate::<2>(),
+        validate::<3>(),
+        validate::<4>(),
+        validate::<5>(),
+        validate::<6>(),
+    ] {
+        assert_error(result, "STO.INVALID");
+    }
+    let values = validate::<0>().unwrap();
+    let key = Record::<0>::key_values(&values).unwrap();
+    assert_eq!(key, [V::Text("t".into()), V::Integer(9)]);
+    let filter = Filter::key::<Record>(&key).unwrap();
+    assert_eq!(
+        filter.terms().map(|(c, _, _)| c).collect::<Vec<_>>(),
+        ["tenant", "sequence"]
+    );
+    assert_error(Filter::key::<Record>(&[]), "STO.INVALID");
+    assert_error(
+        Filter::key::<Record>(&[V::Real(f64::NAN), V::Integer(9)]),
+        "STO.INVALID",
+    );
+    assert_error(Record::<0>::key_values(&[]), "STO.INVALID");
+}
+#[test]
+fn retry_policy_is_bounded_and_preserves_conflict_fields_and_source() {
+    let mut error = StorageError::new(
+        StorageErrorKind::Conflict,
+        "TEST.CONFLICT",
+        "conflict",
+        false,
+        "retry",
+    )
+    .with_source(std::io::Error::other("original conflict"));
+    let mut attempts = 0;
+    for expected in [true, true, true, true, false] {
+        assert_eq!(error.retry(&mut attempts), expected);
+    }
+    assert_eq!(attempts, 5);
+    assert_eq!(error.kind(), StorageErrorKind::Conflict);
+    assert_eq!(error.code(), "TEST.CONFLICT");
+    assert!(error.retryable());
+    assert_eq!(error.source().unwrap().to_string(), "original conflict");
+    assert!(!StorageError::invalid("bad input").retry(&mut 0));
 }

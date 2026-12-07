@@ -42,3 +42,6 @@ pub trait Transactional: Send + Sync {
             ) -> futures::future::BoxFuture<'t, Result<R, StorageError>>
             + Send;
 }
+
+#[cfg(any(test, feature = "conformance"))]
+pub(crate) mod conformance;

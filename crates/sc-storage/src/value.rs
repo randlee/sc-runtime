@@ -22,13 +22,10 @@ impl StorageValue {
     /// Checks that a value has the same representation on every engine.
     ///
     /// # Errors
-    /// Returns `STO.INVALID_VALUE` for NaN, which SQLite would store as null.
+    /// Returns `STO.INVALID` for NaN, which SQLite would store as null.
     pub fn validate(&self) -> Result<(), StorageError> {
         if matches!(self, Self::Real(value) if value.is_nan()) {
-            return Err(StorageError::invalid(
-                "STO.INVALID_VALUE",
-                "NaN is not a storage value",
-            ));
+            return Err(StorageError::invalid("NaN is not a storage value"));
         }
         Ok(())
     }

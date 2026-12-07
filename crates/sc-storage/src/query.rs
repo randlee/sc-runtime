@@ -6,56 +6,70 @@ pub enum Dir {
     Asc,
     Desc,
 }
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[sc_lint(record("REQ-STO-0103"))]
+pub enum Op {
+    Eq,
+    Ne,
+    Lt,
+    Le,
+    Gt,
+    Ge,
+    In,
+    Like,
+    IsNull,
+    IsNotNull,
+}
+macro_rules! value_filters {
+    ($($name:ident => $op:ident),*) => { $(
+        pub fn $name(self, col: &str, value: StorageValue) -> Self {
+            self.push(col, Op::$op, vec![value])
+        }
+    )* };
+}
 #[derive(Clone, Debug, Default)]
 #[sc_lint(record("REQ-STO-0103"))]
-pub struct Filter(Vec<(String, &'static str, Vec<StorageValue>)>);
+pub struct Filter(Vec<(String, Op, Vec<StorageValue>)>);
 impl Filter {
     pub fn all() -> Self {
         Self::default()
     }
-    fn push(mut self, col: &str, op: &'static str, values: Vec<StorageValue>) -> Self {
+    fn push(mut self, col: &str, op: Op, values: Vec<StorageValue>) -> Self {
         self.0.push((col.into(), op, values));
         self
     }
-    pub fn eq(self, col: &str, v: StorageValue) -> Self {
-        self.push(col, "eq", vec![v])
-    }
-    pub fn ne(self, col: &str, v: StorageValue) -> Self {
-        self.push(col, "ne", vec![v])
-    }
-    pub fn lt(self, col: &str, v: StorageValue) -> Self {
-        self.push(col, "lt", vec![v])
-    }
-    pub fn le(self, col: &str, v: StorageValue) -> Self {
-        self.push(col, "le", vec![v])
-    }
-    pub fn gt(self, col: &str, v: StorageValue) -> Self {
-        self.push(col, "gt", vec![v])
-    }
-    pub fn ge(self, col: &str, v: StorageValue) -> Self {
-        self.push(col, "ge", vec![v])
-    }
+    value_filters!(eq => Eq, ne => Ne, lt => Lt, le => Le, gt => Gt, ge => Ge, like => Like);
     pub fn r#in(self, col: &str, values: Vec<StorageValue>) -> Self {
-        self.push(col, "in", values)
-    }
-    pub fn like(self, col: &str, v: StorageValue) -> Self {
-        self.push(col, "like", vec![v])
+        self.push(col, Op::In, values)
     }
     pub fn is_null(self, col: &str) -> Self {
-        self.push(col, "is_null", vec![])
+        self.push(col, Op::IsNull, vec![])
     }
     pub fn is_not_null(self, col: &str) -> Self {
-        self.push(col, "is_not_null", vec![])
+        self.push(col, Op::IsNotNull, vec![])
     }
-    pub fn terms(&self) -> impl Iterator<Item = (&str, &str, &[StorageValue])> {
+    pub fn terms(&self) -> impl Iterator<Item = (&str, Op, &[StorageValue])> {
         self.0
             .iter()
             .map(|(c, o, v)| (c.as_str(), *o, v.as_slice()))
     }
+    /// Builds the full primary-key predicate in declared key order.
+    pub fn key<T: StorageRow>(keys: &[StorageValue]) -> Result<Self, StorageError> {
+        T::check()?;
+        if keys.len() != T::KEY_COLUMNS.len() {
+            return Err(StorageError::invalid("key width"));
+        }
+        keys.iter().try_for_each(StorageValue::validate)?;
+        Ok(T::KEY_COLUMNS
+            .iter()
+            .zip(keys)
+            .fold(Self::all(), |f, (c, v)| f.eq(c, v.clone())))
+    }
     pub fn validate<T: StorageRow>(&self) -> Result<(), StorageError> {
+        T::check()?;
         for (column, _, values) in &self.0 {
             if !T::COLUMNS.contains(&column.as_str()) {
-                return Err(StorageError::invalid("STO.COLUMN", "unknown filter column"));
+                return Err(StorageError::invalid("unknown filter column"));
             }
             values.iter().try_for_each(StorageValue::validate)?;
         }
@@ -107,7 +121,7 @@ impl Query {
             .iter()
             .any(|(c, _)| !T::COLUMNS.contains(&c.as_str()))
         {
-            return Err(StorageError::invalid("STO.COLUMN", "unknown order column"));
+            return Err(StorageError::invalid("unknown order column"));
         }
         Ok(())
     }

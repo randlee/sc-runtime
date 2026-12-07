@@ -37,7 +37,7 @@ async fn application_database_preserves_rows_and_rolls_back_failed_transactions(
         tx.upsert(&Widget { id: "doomed".into(), name: "rollback".into() }).await?;
         Err::<(), _>(StorageError::new(StorageErrorKind::Other, "TEST.ROLLBACK", "producer refused", false, "retry"))
     })).await.expect_err("producer failure");
-    assert_eq!(error.kind(), StorageErrorKind::RolledBack);
+    assert_eq!(error.kind(), StorageErrorKind::Other);
     assert_eq!(error.code(), "TEST.ROLLBACK");
     assert!(<SharedDb as Reader<Widget>>::get(&db, &[StorageValue::Text("doomed".into())]).await.unwrap().is_none());
     drop(db);

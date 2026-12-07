@@ -5,7 +5,7 @@ use crate::{
     error::{prepare_error, writer_error},
 };
 use rusqlite::{Connection, params_from_iter};
-use sc_storage::{StorageError, StorageErrorKind, StorageRow, StorageValue};
+use sc_storage::{Filter, StorageError, StorageErrorKind, StorageRow, StorageValue};
 
 #[derive(Clone)]
 pub(crate) struct RowType {
@@ -14,13 +14,12 @@ pub(crate) struct RowType {
     pub(crate) keys: &'static [&'static str],
 }
 impl RowType {
-    pub(crate) fn of<T: StorageRow>() -> Result<Self, StorageError> {
-        crate::revision3::row_type::<T>()?;
-        Ok(Self {
+    pub(crate) fn of<T: StorageRow>() -> Self {
+        Self {
             table: T::TABLE,
             columns: T::COLUMNS,
             keys: T::KEY_COLUMNS,
-        })
+        }
     }
     fn table(&self) -> String {
         quote(self.table)
@@ -48,6 +47,7 @@ pub(crate) enum WriteOp {
     Write {
         row: RowType,
         values: Vec<StorageValue>,
+        key: Vec<StorageValue>,
     },
     Delete {
         row: RowType,
@@ -56,18 +56,15 @@ pub(crate) enum WriteOp {
 }
 impl WriteOp {
     pub(crate) fn write<T: StorageRow>(value: &T) -> Result<Self, StorageError> {
-        let row = RowType::of::<T>()?;
-        let values = value.encode()?;
-        if values.len() != T::COLUMNS.len() {
-            return Err(invalid_value("encoded value count differs from columns"));
-        }
-        values.iter().try_for_each(StorageValue::validate)?;
-        Ok(Self::Write { row, values })
+        let values = value.values()?;
+        let row = RowType::of::<T>();
+        let key = T::key_values(&values)?;
+        Ok(Self::Write { row, values, key })
     }
     pub(crate) fn delete<T: StorageRow>(key: &[StorageValue]) -> Result<Self, StorageError> {
-        crate::revision3::key_sql::<T>(key)?;
+        Filter::key::<T>(key)?;
         Ok(Self::Delete {
-            row: RowType::of::<T>()?,
+            row: RowType::of::<T>(),
             key: key.to_vec(),
         })
     }
@@ -88,26 +85,11 @@ impl WriteOp {
                     &native_values(params).map_err(writer_error)?,
                 );
             }
-            Self::Write { row, values } => {
-                let key = row
-                    .keys
-                    .iter()
-                    .map(|name| {
-                        row.columns
-                            .iter()
-                            .position(|c| c == name)
-                            .and_then(|i| values.get(i))
-                            .cloned()
-                            .ok_or_else(|| {
-                                rusqlite::Error::InvalidParameterName("missing key column".into())
-                            })
-                    })
-                    .collect::<Result<Vec<_>, _>>()
-                    .map_err(writer_error)?;
+            Self::Write { row, values, key } => {
                 // SQLite unique constraints do not conflict on NULL. Keep the
                 // storage key's replacement semantics in that case as well.
                 if key.iter().any(|v| matches!(v, StorageValue::Null)) {
-                    delete(connection, row, &key)?;
+                    delete(connection, row, key)?;
                 }
                 let binds = vec!["?"; row.columns.len()].join(",");
                 let updates = row
@@ -200,15 +182,7 @@ fn storage_value(value: SqlValue) -> StorageValue {
         SqlValue::Blob(v) => StorageValue::Blob(v),
     }
 }
-pub(crate) fn invalid_value(message: &str) -> StorageError {
-    StorageError::new(
-        StorageErrorKind::Other,
-        "STO.INVALID_VALUE",
-        message,
-        false,
-        "Supply the declared column values.",
-    )
-}
+
 pub(crate) fn written(changed: u64) -> Result<(), StorageError> {
     if changed == 1 {
         Ok(())
