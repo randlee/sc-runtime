@@ -845,7 +845,8 @@ be upgraded.
    [REQ-RUN-0307](requirements.md) states, and
    `template/.sc-lint/bootstrap.py`.
 4. The public recipes are `setup`, `lint`, `test`, and `upgrade`. The
-   consumer-owned recipe `db-prepare` MUST survive repeated `sc-lint init`.
+   consumer-owned recipes MUST survive repeated `sc-lint init`
+   (amended 2026-12-07: the template no longer ships `db-prepare`).
    SDK custom profiles and edits to external boundary policies MUST also
    survive repeated native initialization and the public setup/upgrade flow.
    a-6 owns the generated consumer install.
@@ -865,8 +866,8 @@ be upgraded.
 When sc-lint's rules or the standard `just` system change, generated projects
 pick that up from `sc-lint init` and nothing in this repository's hand-written
 lint policy changes, because the template does not carry one. The consumer
-pin is `template/sc-lint.toml`. `db-prepare` is consumer-owned and survives
-a later init. a-6 owns the generated install.
+pin is `template/sc-lint.toml`. Consumer-owned recipes survive a later init
+(amended 2026-12-07: `db-prepare` removed). a-6 owns the generated install.
 
 ### Alternatives Considered
 
@@ -905,7 +906,7 @@ and incoming `allowed_dependents` restricted to actual selected direct edges
 from ADR-RUN-0303. Include api-types/service/daemon/CLI and only selected store
 and MCP components; never list absent optional owners or permissions. The
 policy is consumer-owned after setup; subsequent setup/upgrade and repeated
-`sc-lint init --just` must preserve its edits, `db-prepare`, all three analyzer
+`sc-lint init --just` must preserve its edits, consumer-owned recipes, all three analyzer
 entries, and ordinary/default/full execution. This exception supplies missing
 consumer policy; it does not copy maintainer manifests, clippy/rustfmt/deny,
 custom rules or `just` modules.
@@ -1886,8 +1887,8 @@ aggregate across hosts), with different schemas and roles. Phase-h puts every
 store behind the `sc-storage` contract: `sc-runtime-db-sqlite` is the SQLite
 adapter on rusqlite, and `sc-runtime-db-sqlx` is the Postgres and MySQL adapter
 on sqlx ([ADR-RUN-0023](architecture.md) points 1 to 3). The two adapters have
-different dependency sets, and sqlx's `sqlx.toml` lets each sqlx store name its
-own database URL variable, so the stores build in one workspace.
+different dependency sets and no store needs offline query data or a
+`sqlx.toml`, so the stores build in one workspace.
 Amended 2026-12-07.
 
 **Problem Statement:** a project that pairs SQLite with Postgres or MySQL
@@ -1902,7 +1903,6 @@ engines, and both stores must build in one workspace. Amended 2026-12-07.
    | | `store-sqlite` | `store-postgres` | `store-mysql` |
    |---|---|---|---|
    | Adapter | `sc-runtime-db-sqlite` (rusqlite) | `sc-runtime-db-sqlx`, feature `postgres` | `sc-runtime-db-sqlx`, feature `mysql` |
-   | URL variable in `sqlx.toml` | none; the store opens a file path | `POSTGRES_DATABASE_URL` | `MYSQL_DATABASE_URL` |
    | Schema | the store's schema SQL, applied with `SharedDb::apply_schema` | `migrations/`, embedded with `sqlx::migrate!` | same as `store-postgres` |
    | Offline query data | none | none | none |
    | Default pool | read pool of N connections plus the one writer thread of `sc-runtime-db-sqlite`, WAL on | single pool | single pool |
