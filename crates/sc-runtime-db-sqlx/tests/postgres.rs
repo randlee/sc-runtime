@@ -2,6 +2,10 @@
 use sc_runtime_db_sqlx::PostgresStore;
 use sqlx::PgPool;
 use sqlx::postgres::PgPoolOptions;
+type EngineStore = PostgresStore;
+type EnginePoolOptions = PgPoolOptions;
+const CREATE_STATEMENTS: &[&str] = sc_storage::conformance::POSTGRES_CREATE_STATEMENTS;
+const NARROW_SQL: &str = "CREATE TABLE narrow_numbers (id SERIAL PRIMARY KEY, small SMALLINT NOT NULL, ratio REAL NOT NULL)";
 const ACQUIRE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
 fn fresh_database_name(prefix: &str) -> String {
     static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
@@ -70,6 +74,10 @@ impl Ephemeral {
         })
     }
 
+    fn url(&self) -> String {
+        self.url.clone()
+    }
+
     async fn close(self) {
         sqlx::query(sqlx::AssertSqlSafe(statement_for_ident(
             "DROP DATABASE",
@@ -128,105 +136,7 @@ async fn live_database() -> Option<Ephemeral> {
     Ephemeral::create().await
 }
 
-#[tokio::test]
-async fn shared_storage_conformance_on_live_database() {
-    let Some(first) = live_database().await else {
-        return;
-    };
-    let mut databases = vec![first];
-    for _ in 1..4 {
-        databases.push(Ephemeral::create().await.expect("live database"));
-    }
-    let mut stores = std::collections::VecDeque::new();
-    for db in &databases {
-        let pool = PgPoolOptions::new()
-            .connect(&db.url.clone())
-            .await
-            .expect("connect conformance database");
-        for statement in sc_storage::conformance::POSTGRES_CREATE_STATEMENTS {
-            sqlx::query(sqlx::AssertSqlSafe(*statement))
-                .execute(&pool)
-                .await
-                .expect("create conformance table");
-        }
-        stores.push_back(PostgresStore::new(pool));
-    }
-    let stores = std::sync::Mutex::new(stores);
-    let result = sc_storage::conformance::run_async_suite(|| {
-        stores.lock().unwrap().pop_front().expect("fresh store")
-    })
-    .await;
-    drop(stores);
-    for db in databases {
-        db.close().await;
-    }
-    result.expect("shared storage conformance");
-}
-
-#[tokio::test]
-async fn narrow_numeric_columns_and_generated_keys_round_trip() {
-    use sc_storage::{Reader, StorageError, StorageRow, StorageValue as V, Writer};
-    #[derive(Debug, PartialEq)]
-    struct Narrow {
-        id: i64,
-        small: i64,
-        ratio: f64,
-    }
-    impl StorageRow for Narrow {
-        const TABLE: &'static str = "narrow_numbers";
-        const COLUMNS: &'static [&'static str] = &["id", "small", "ratio"];
-        const KEY_COLUMNS: &'static [&'static str] = &["id"];
-        const GENERATED_KEY: bool = true;
-        fn encode(&self) -> Result<Vec<V>, StorageError> {
-            Ok(vec![
-                V::Integer(self.id),
-                V::Integer(self.small),
-                V::Real(self.ratio),
-            ])
-        }
-        fn decode(values: Vec<V>) -> Result<Self, StorageError> {
-            match values.as_slice() {
-                [V::Integer(id), V::Integer(small), V::Real(ratio)] => Ok(Self {
-                    id: *id,
-                    small: *small,
-                    ratio: *ratio,
-                }),
-                _ => Err(StorageError::new(
-                    sc_storage::StorageErrorKind::Other,
-                    "TEST.ROW",
-                    "bad narrow row",
-                    false,
-                    "check values",
-                )),
-            }
-        }
-    }
-    let Some(db) = live_database().await else {
-        return;
-    };
-    let pool = PgPoolOptions::new()
-        .connect(&db.url.clone())
-        .await
-        .expect("connect");
-    sqlx::query("CREATE TABLE narrow_numbers (id SERIAL PRIMARY KEY, small SMALLINT NOT NULL, ratio REAL NOT NULL)").execute(&pool).await.unwrap();
-    let store = PostgresStore::new(pool);
-    let key = Writer::<Narrow>::insert(
-        &store,
-        &Narrow {
-            id: 0,
-            small: 7,
-            ratio: 1.5,
-        },
-    )
-    .await
-    .expect("insert");
-    assert!(matches!(key.as_slice(), [V::Integer(_)]));
-    let row = Reader::<Narrow>::get(&store, &key).await.unwrap().unwrap();
-    assert_eq!(row.small, 7);
-    assert_eq!(row.ratio, 1.5);
-    drop(store);
-    db.close().await;
-}
+include!("support/cases.rs");
 
 #[tokio::test]
 async fn transaction_uses_serializable_isolation() {

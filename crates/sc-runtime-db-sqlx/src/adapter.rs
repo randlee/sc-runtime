@@ -165,6 +165,19 @@ macro_rules! value_codec {
 // Expanded separately for each engine; neither engine calls the other.
 macro_rules! query_ops {
     ($database:ty, $connection:ty) => {
+        fn page(b: &mut sqlx::QueryBuilder<$database>, q: &Query) -> Result<(), E> {
+            let (limit, offset) = q.page();
+            if limit.is_some() || offset > 0 {
+                b.push(" LIMIT ")
+                    .push_bind(
+                        i64::try_from(limit.unwrap_or(i64::MAX as u64))
+                            .map_err(|_| invalid("limit"))?,
+                    )
+                    .push(" OFFSET ")
+                    .push_bind(i64::try_from(offset).map_err(|_| invalid("offset"))?);
+            }
+            Ok(())
+        }
         fn filter<T: StorageRow>(
             b: &mut sqlx::QueryBuilder<$database>,
             f: &Filter,
@@ -258,5 +271,87 @@ macro_rules! query_ops {
             filter::<T>(&mut b, f, &text_columns)?;
             Ok(b.build().execute(c).await.map_err(driver)?.rows_affected())
         }
+    };
+}
+
+// Shared insertion flow; engine hooks own their SQL and generated-key handling.
+macro_rules! insert_ops {
+    ($database:ty, $connection:ty) => {
+        async fn insert_with_mode<T: StorageRow>(
+            c: &mut $connection,
+            row: &T,
+            upsert: bool,
+        ) -> Result<Vec<V>, E> {
+            let vals = values(row)?;
+            let key = T::KEY_COLUMNS
+                .iter()
+                .map(|k| vals[T::COLUMNS.iter().position(|c| c == k).unwrap()].clone())
+                .collect();
+            let pairs = T::COLUMNS
+                .iter()
+                .zip(vals.iter())
+                .filter(|(col, _)| upsert || !T::GENERATED_KEY || !T::KEY_COLUMNS.contains(col))
+                .collect::<Vec<_>>();
+            let mut b =
+                sqlx::QueryBuilder::<$database>::new(format!("INSERT INTO {}", quote(T::TABLE)));
+            if pairs.is_empty() {
+                b.push(EMPTY_INSERT);
+            } else {
+                b.push(format!(
+                    " ({}) VALUES (",
+                    pairs
+                        .iter()
+                        .map(|(col, _)| quote(col))
+                        .collect::<Vec<_>>()
+                        .join(",")
+                ));
+                for (i, (_, value)) in pairs.iter().enumerate() {
+                    if i > 0 {
+                        b.push(",");
+                    }
+                    bind(&mut b, value)?;
+                }
+                b.push(")");
+            }
+            insert_tail::<T>(&mut b, upsert);
+            finish_insert(&mut b, c, T::GENERATED_KEY && !upsert, key).await
+        }
+        async fn insert<T: StorageRow>(c: &mut $connection, row: &T) -> Result<Vec<V>, E> {
+            insert_with_mode(c, row, false).await
+        }
+    };
+}
+
+macro_rules! engine_store {
+    ($store:ident, $tx:ident, $pool:ty, $database:ty, $delimiter:literal) => {
+        /// Storage adapter sharing an existing SQLx connection pool.
+        #[derive(Clone, Debug)]
+        pub struct $store {
+            pool: $pool,
+        }
+        impl $store {
+            /// Uses the supplied pool without creating a separate pool.
+            pub fn new(pool: $pool) -> Self {
+                Self { pool }
+            }
+        }
+        /// Exclusive transaction handle. Conflicts are retried at most five times.
+        pub struct $tx {
+            tx: sqlx::Transaction<'static, $database>,
+        }
+        fn driver(error: sqlx::Error) -> E {
+            crate::common::driver(error, CONFLICTS)
+        }
+        fn quote(s: &str) -> String {
+            format!(
+                "{0}{1}{0}",
+                $delimiter,
+                s.replace($delimiter, &format!("{0}{0}", $delimiter))
+            )
+        }
+        fn names(s: &[&str]) -> String {
+            s.iter().map(|s| quote(s)).collect::<Vec<_>>().join(",")
+        }
+        adapter_traits!($store, $tx);
     };
 }
