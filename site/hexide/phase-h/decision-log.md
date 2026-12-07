@@ -45,10 +45,27 @@ Every decision taken in phase H after the plan was locked: what was decided, who
 | run-phase-h.11.7 | monty-invoke and sc-cron inherit authors/edition; internal path deps state version "0.5.0". | Rand 11:09 PT via arch-ai | sc-lint SCB-MANIFEST-001/002. | workspace manifest policy |
 | run-phase-h.11.5 | The 10 SCB-CYCLE-003 findings are a linter false positive (single-owner StorageRow/UpstreamValidation self-loops); path-scoped exclusion over 6 files with a deletion condition. | pyr for arch-ai 01M98YJJYX5SE13MC42JYWQSY7 | sc-lint ignores the same shape for From/Clone but the list is not configurable; SCB-CYCLE-001 still guards real cycles. | sc-lint.toml analyser policy |
 | run-phase-h.11.8 | Supply chain: update serde_json (RUSTSEC-2026-0649/0650); ignore unmaintained atomic-polyfill (via pinned monty 1.6.0, no safe upgrade); allow CDLA-Permissive-2.0 (webpki-roots via sqlx); allow the sc-lint git source until #998 is released. | pyr | `just lint` runs cargo deny/audit, which the sc-lint failure had hidden. | deny.toml policy, run-phase-h.10 |
+| run-phase-h.12 | SQLite median floors raised: write ≥ 140,000 rows/s and transaction ≥ 24,000 rows/s, each also ≥ the atm-core median. Accepted evidence passes (159,790 / 25,910). | Rand via run-lead | Locks in the measured margin. | docs/requirements.md, REQ-DBSQ benchmark lines (ff2a3a6, verified pyr) |
+| run-phase-h.13 | sc-cron's real-SQLite tests move to the publish=false crate sc-cron-sqlite-tests; sc-cron loses its rusqlite/sc-runtime-db-sqlite dev-deps; `forbidden_edges` sc-cron → rusqlite, sc-runtime-db-sqlite, sc-runtime-db-sqlx, sqlx. Transitive forbidden edges filed upstream as sc-lint#1000. | Rand ("agreed") | Allow-listed test-only deps let non-test code create the same edge; sc-lint-boundary checks direct edges only. | sc-cron boundary, intent (cron is storage-agnostic) |
+| run-phase-h.14 | Site index links the hook and SQLite benchmark reports; sc-publish.md names their paths; REQ-STO-0103 amendment states the MySQL `utf8mb4_0900_as_ci` collation needs MySQL 8.0+. | pyr | Records state delivered facts. | docs/sc-storage/requirements.md:179 |
+| develop merge-forward | Records conflicts in docs/sc-runtime-db-sqlite: kept #316 facade/sync/raw-SQL amendments; kept delivered NULL-key refusal (run-3f8d.27) and restored reader metrics snapshots; dropped develop's nullable-replacement sections (fe1c4d9). | pyr under apyr | No stale capability restored. | REQ-DBSQ-0021 |
+| run-phase-h.15 | Template test `concurrent_inserts_do_not_lock` was flaky (two independent pools racing the 5 s busy_timeout). Now one Store, 100 concurrent tasks, count == 100. The second pool (0edf1bd, pre-SharedDb) was not a record obligation. | pyr; design question raised by runt | Flaky tests prohibited; the single SharedDb writer serializes by construction. | REQ-RUN-0308 SC2 (2d67038, verified pyr x5) |
+| run-phase-h.16 | Closeout: sc-cron-sqlite-tests facade is empty (`""`); generation tests assert the accepted .11.2 publish contract (no `publish` key; inventory of 10 crates, orders 8–10). | pyr | Assertions were stale against accepted changes, not relaxed. | release/sc-publish-consumer-input.json |
+| run-phase-h.5 | Conservative review: null result. A note's non-dev wording was withdrawn; the actual resolution is .13. | pyr | Null results are successes. | — |
+| run-49h5 | Wave-3 root closed bottom-up; last finding f20 (publish=false) resolved by .11.2. | pyr under apyr | Child evidence. | — |
+
+## Closeout
+
+- LandStack merged to integrate/phase-h at b873f4d; develop (records PRs #315/#316) merged forward before the final check.
+- Benchmark tag `benchmark-v0.5.0` stays at its immutable source 48f8ed0. Material source changed after the tag (.11–.16), so `check_benchmark_tag.py` refuses freshness by design; no exemption, no tag move. A re-tag or fresh campaign is a release decision.
+- Supply chain: `just lint` passes with 11 allowed audit warnings (deny.toml, .11.8).
+- Post-mortem run-phase-h.6 (29 rows): 2 covered by the develop merge-forward, 4 verified (fmt/ruff), 1 resolved (49h5 f20), 1 out of scope, 18 declined with a reason, 3 fixed in .14. Systemic gap: records PRs were not in the integration branch until the merge-forward.
+- Final verification by pyr at 25da244: `just lint` rc 0; `cargo fmt --check` clean; `ruff format --check` 460 clean; `cargo test --workspace --all-features` 522 passed, 0 failed; `cargo tree -p sc-cron` has no SQLite/SQLx crate; tests/unit/ci 70 passed. .15 re-verified at 2d67038 (generated sqlite-mysql, store tests 7/7 ×5).
+- Limits: the 25da244 local run covered tests/unit/ci, not the boundary and generation Python suites; hosted CI found the .16 failures. .16 is accepted on its scoped tests; the final integration SHA's hosted CI is the evidence for the rest. Verification is by pyr, the phase architect, re-running; it is not independent of the team.
 
 ## Still owner-only
 
 - Publishing to crates.io (sc-invoke, monty-invoke, sc-cron; and any crate with the sc-lint git dependency).
-- The sc-lint release carrying the record directive (run-phase-h.10).
+- The sc-lint release carrying the record directive (run-phase-h.10), and transitive forbidden edges (sc-lint#1000).
 - Whether a fresh benchmark campaign under a new tag is needed before release.
 - run-faw6.8: reader metrics kept by reversible default; removal remains Rand's call.
