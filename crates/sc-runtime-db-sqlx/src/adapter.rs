@@ -117,10 +117,10 @@ macro_rules! value_codec {
                     b.push_bind(*n);
                 }
                 V::Text(s) => {
-                    b.push_bind(s.clone());
+                    b.push_bind(s);
                 }
                 V::Blob(s) => {
-                    b.push_bind(s.clone());
+                    b.push_bind(s);
                 }
                 _ => return Err(E::invalid("unsupported value")),
             };

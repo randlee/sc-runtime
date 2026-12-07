@@ -5,13 +5,13 @@ pub(crate) fn driver(e: sqlx::Error, conflicts: &[&str]) -> E {
         .and_then(|e| e.code())
         .map(|c| c.into_owned());
     let conflict = code.as_deref().is_some_and(|c| conflicts.contains(&c));
-    let unavailable = matches!(
-        e,
-        sqlx::Error::PoolClosed | sqlx::Error::PoolTimedOut | sqlx::Error::Io(_)
-    ) || code
-        .as_deref()
-        .is_some_and(|code| matches!(code, "57P03" | "08S01" | "08004"));
-    let kind = if conflict {
+    let unavailable = matches!(e, sqlx::Error::PoolTimedOut | sqlx::Error::Io(_))
+        || code
+            .as_deref()
+            .is_some_and(|code| matches!(code, "57P03" | "08S01" | "08004"));
+    let kind = if matches!(e, sqlx::Error::PoolClosed) {
+        K::Closed
+    } else if conflict {
         K::Conflict
     } else if e.as_database_error().is_some_and(|e| {
         e.is_unique_violation() || e.is_foreign_key_violation() || e.is_check_violation()
@@ -38,6 +38,13 @@ mod tests {
         let error = super::driver(sqlx::Error::PoolTimedOut, &[]);
         assert_eq!(error.kind(), sc_storage::StorageErrorKind::Unavailable);
         assert!(error.retryable());
+    }
+
+    #[test]
+    fn closed_pool_is_closed_and_not_retryable() {
+        let error = super::driver(sqlx::Error::PoolClosed, &[]);
+        assert_eq!(error.kind(), sc_storage::StorageErrorKind::Closed);
+        assert!(!error.retryable());
     }
 
     #[derive(Debug)]
