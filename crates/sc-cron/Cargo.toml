@@ -2,6 +2,11 @@
 name = "sc-cron"
 version.workspace = true
 edition = "2024"
+description = "Async cron scheduler built on sc-storage and sc-invoke."
+homepage.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
 
 [dependencies]
 sc-invoke = { version = ">=0.5.0", path = "../sc-invoke" }

@@ -3,6 +3,7 @@ name = "sc-invoke"
 version.workspace = true
 edition.workspace = true
 authors.workspace = true
+description = "General asynchronous process and Python invocation contracts and implementations."
 homepage.workspace = true
 license.workspace = true
 repository.workspace = true
