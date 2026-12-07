@@ -95,6 +95,7 @@ jobs:
           set -euo pipefail
           log="$RUNNER_TEMP/store-postgres-test.log"
           cargo test -p store-postgres --manifest-path template/Cargo.toml 2>&1 | tee "$log"
+          cargo test -p sc-runtime-db-sqlx --no-default-features --features postgres 2>&1 | tee -a "$log"
           if grep -q 'skipping: POSTGRES_DATABASE_URL' "$log"; then
             echo "live store-postgres tests skipped; REQUIRE_POSTGRES=1 must run them" >&2
             exit 1
