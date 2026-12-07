@@ -29,11 +29,13 @@ pub(crate) fn process(spec: &Value) -> Result<ProcessSpec, InvokeError> {
         serde_json::from_value(spec.clone()).map_err(|e| invalid(e.to_string()))?;
     if spec.argv.is_empty()
         || spec.argv[0].is_empty()
+        || (std::path::Path::new(&spec.argv[0]).is_relative()
+            && std::path::Path::new(&spec.argv[0]).components().count() > 1)
         || spec.argv.iter().any(|s| s.contains('\0'))
         || spec.cwd.as_ref().is_some_and(|s| s.contains('\0'))
     {
         return Err(invalid(
-            "argv must contain an executable and have no NUL bytes",
+            "argv[0] must be an absolute path or a bare name, and no argument may contain NUL",
         ));
     }
     Ok(spec)
@@ -140,9 +142,6 @@ fn resolve_program(program: &str) -> std::io::Result<PathBuf> {
         return Ok(program);
     }
     let cwd = std::env::current_dir()?;
-    if program.components().count() > 1 {
-        return Ok(cwd.join(program));
-    }
     let path = std::env::var_os("PATH").ok_or_else(|| {
         std::io::Error::new(std::io::ErrorKind::NotFound, "launch PATH unavailable")
     })?;

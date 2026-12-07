@@ -85,6 +85,16 @@ async fn registry_runs_two_objects_and_rejects_duplicates_and_invalid_kinds() {
         assert!(JobKind::new(kind).is_err());
     }
     assert!(ProcessInvoker.validate(&json!({"argv": []})).is_err());
+    // A relative argv[0] with a separator resolves differently per platform.
+    for relative in ["bin/hook", "./hook", "../hook"] {
+        assert_eq!(
+            ProcessInvoker
+                .validate(&json!({"argv": [relative]}))
+                .unwrap_err()
+                .kind,
+            ErrorKind::InvalidSpec
+        );
+    }
 }
 #[tokio::test]
 async fn json_input_output_and_bad_line_number() {
