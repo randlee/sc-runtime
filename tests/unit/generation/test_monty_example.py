@@ -17,6 +17,7 @@ INTERNAL = {
     "sc-command",
     "sc-runtime",
     "sc-runtime-db-sqlite",
+    "sc-runtime-db-sqlx",
     "sc-storage",
 }
 
