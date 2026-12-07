@@ -101,7 +101,7 @@ def discover_subsystems() -> list[str]:
     for entry in sorted(BENCH.iterdir()):
         if not entry.is_dir():
             continue
-        if entry.name != "monty" and (entry / "campaign.py").is_file():
+        if (entry / "campaign.py").is_file():
             names.append(entry.name)
     return names
 

@@ -448,7 +448,7 @@ class ActiveBenchmarkDiscoveryTests(unittest.TestCase):
         self.add("monty")
         with contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(self.gate.main(), 1)
-        self.assertEqual(self.gate.discover_subsystems(), [])
+        self.assertEqual(self.gate.discover_subsystems(), ["monty"])
 
     def test_missing_sqlite_does_not_pass_with_hook_alone(self):
         self.add("hook")
@@ -456,7 +456,6 @@ class ActiveBenchmarkDiscoveryTests(unittest.TestCase):
             self.assertEqual(self.gate.main(), 1)
 
     def test_hook_failure_fails_and_unrelated_subsystems_are_discovered(self):
-        self.add("monty")
         self.add("hook")
         self.add("sqlite")
         self.add("other")
