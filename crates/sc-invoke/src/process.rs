@@ -24,10 +24,9 @@ pub(crate) struct ChildSpec<'a> {
     pub env: &'a crate::Env,
 }
 pub(crate) struct Captured {
-    pub status: Option<ExitStatus>,
+    pub outcome: Result<ExitStatus, (ErrorKind, String)>,
     pub stdout: Capped,
     pub stderr: Capped,
-    pub stopped: Option<(ErrorKind, String)>,
 }
 struct Tree {
     child: Box<dyn ChildWrapper>,
@@ -75,10 +74,9 @@ pub(crate) async fn supervise(
             let _ = tree.child.start_kill();
             tree.reaped = true;
             Ok(Captured {
-                status: Some(status),
+                outcome: Ok(status),
                 stdout: out,
                 stderr: err,
-                stopped: None,
             })
         }
         Err(kind) => {
@@ -87,10 +85,9 @@ pub(crate) async fn supervise(
                 Err(error) => format!("invoke stopped; {error}"),
             };
             Ok(Captured {
-                status: None,
+                outcome: Err((kind, message)),
                 stdout: out,
                 stderr: err,
-                stopped: Some((kind, message)),
             })
         }
     }
@@ -289,8 +286,7 @@ mod tests {
         assert_eq!(&ready, b"CP");
         expire.send(()).unwrap();
         let captured = task.await.unwrap();
-        assert!(matches!(captured.stopped, Some((ErrorKind::TimedOut, _))));
-        assert!(captured.status.is_none());
+        assert!(matches!(captured.outcome, Err((ErrorKind::TimedOut, _))));
         assert_eq!(
             tokio::time::timeout(Duration::from_secs(1800), stream.read_u8())
                 .await

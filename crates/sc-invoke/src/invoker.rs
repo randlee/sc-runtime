@@ -38,41 +38,28 @@ impl Invokers {
         self.items.get(kind).map(Box::as_ref)
     }
 }
-pub struct ProcessInvoker;
-pub struct PythonInvoker;
-#[async_trait::async_trait]
-impl Invoker for ProcessInvoker {
-    fn kind(&self) -> JobKind {
-        JobKind::new("process").unwrap()
-    }
-    fn validate(&self, spec: &serde_json::Value) -> Result<(), InvokeError> {
-        crate::spec::process(spec).map(|_| ())
-    }
-    async fn invoke(
-        &self,
-        job: &Job,
-        input: &serde_json::Value,
-        env: &Env,
-        cancel: CancellationToken,
-    ) -> Result<Output, InvokeError> {
-        crate::spec::execute(job, crate::spec::process(&job.spec)?, input, env, cancel).await
-    }
+macro_rules! spec_invoker {
+    ($name:ident, $kind:literal, $parse:path) => {
+        pub struct $name;
+        #[async_trait::async_trait]
+        impl Invoker for $name {
+            fn kind(&self) -> JobKind {
+                JobKind::new($kind).unwrap()
+            }
+            fn validate(&self, spec: &serde_json::Value) -> Result<(), InvokeError> {
+                $parse(spec).map(|_| ())
+            }
+            async fn invoke(
+                &self,
+                job: &Job,
+                input: &serde_json::Value,
+                env: &Env,
+                cancel: CancellationToken,
+            ) -> Result<Output, InvokeError> {
+                crate::spec::execute(job, $parse(&job.spec)?, input, env, cancel).await
+            }
+        }
+    };
 }
-#[async_trait::async_trait]
-impl Invoker for PythonInvoker {
-    fn kind(&self) -> JobKind {
-        JobKind::new("python").unwrap()
-    }
-    fn validate(&self, spec: &serde_json::Value) -> Result<(), InvokeError> {
-        crate::spec::python(spec).map(|_| ())
-    }
-    async fn invoke(
-        &self,
-        job: &Job,
-        input: &serde_json::Value,
-        env: &Env,
-        cancel: CancellationToken,
-    ) -> Result<Output, InvokeError> {
-        crate::spec::execute(job, crate::spec::python(&job.spec)?, input, env, cancel).await
-    }
-}
+spec_invoker!(ProcessInvoker, "process", crate::spec::process);
+spec_invoker!(PythonInvoker, "python", crate::spec::python);

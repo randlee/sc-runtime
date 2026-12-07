@@ -63,11 +63,7 @@ pub enum ErrorKind {
 impl InvokeError {
     pub(crate) fn new(kind: ErrorKind, message: impl Into<String>) -> Self {
         let mut message = message.into();
-        let mut end = message.len().min(4096);
-        while !message.is_char_boundary(end) {
-            end -= 1;
-        }
-        message.truncate(end);
+        message.truncate(message.floor_char_boundary(4096));
         Self { kind, message }
     }
 }

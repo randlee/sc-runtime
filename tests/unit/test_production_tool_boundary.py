@@ -384,7 +384,7 @@ class ProductionToolBoundaryTests(unittest.TestCase):
             ),
             ["agent-team-mail-core"],
         )
-        self.assertEqual(tree_violations("sc-invoke v0.1.1\nmonty v1.6.0\n"), [])
+        self.assertEqual(tree_violations("hook-consumer v0.1.1\nmonty v1.6.0\n"), [])
 
     def test_real_fixture_manifests_reject_production_and_allow_dev_only(self):
         with tempfile.TemporaryDirectory() as tmp:

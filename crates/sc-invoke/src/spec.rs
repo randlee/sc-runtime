@@ -25,8 +25,9 @@ fn invalid(message: impl Into<String>) -> InvokeError {
     InvokeError::new(ErrorKind::InvalidSpec, message)
 }
 pub(crate) fn process(spec: &Value) -> Result<ProcessSpec, InvokeError> {
-    let spec: ProcessSpec =
-        serde_json::from_value(spec.clone()).map_err(|e| invalid(e.to_string()))?;
+    validate(ProcessSpec::deserialize(spec).map_err(|e| invalid(e.to_string()))?)
+}
+fn validate(spec: ProcessSpec) -> Result<ProcessSpec, InvokeError> {
     if spec.argv.is_empty()
         || spec.argv[0].is_empty()
         || (std::path::Path::new(&spec.argv[0]).is_relative()
@@ -41,8 +42,7 @@ pub(crate) fn process(spec: &Value) -> Result<ProcessSpec, InvokeError> {
     Ok(spec)
 }
 pub(crate) fn python(spec: &Value) -> Result<ProcessSpec, InvokeError> {
-    let spec: PythonSpec =
-        serde_json::from_value(spec.clone()).map_err(|e| invalid(e.to_string()))?;
+    let spec = PythonSpec::deserialize(spec).map_err(|e| invalid(e.to_string()))?;
     if spec.script.is_empty() {
         return Err(invalid("script must not be empty"));
     }
@@ -51,7 +51,10 @@ pub(crate) fn python(spec: &Value) -> Result<ProcessSpec, InvokeError> {
         spec.script,
     ];
     argv.extend(spec.args);
-    process(&serde_json::json!({ "argv": argv, "cwd": spec.cwd }))
+    validate(ProcessSpec {
+        argv,
+        cwd: spec.cwd,
+    })
 }
 pub(crate) async fn execute(
     job: &Job,
@@ -90,12 +93,9 @@ pub(crate) async fn execute(
     let captured = supervise(&spec, expiry)
         .await
         .map_err(|e| InvokeError::new(ErrorKind::SpawnFailed, e.to_string()))?;
-    if let Some((kind, message)) = captured.stopped {
-        return Err(InvokeError::new(kind, message));
-    }
     let status = captured
-        .status
-        .expect("completed supervisor returns status");
+        .outcome
+        .map_err(|(kind, message)| InvokeError::new(kind, message))?;
     if !status.success() {
         return Err(InvokeError::new(
             ErrorKind::Exited {
@@ -262,7 +262,7 @@ mod tests {
         ready.await.unwrap();
         tokio::time::advance(Duration::from_millis(1)).await;
         let captured = task.await.unwrap();
-        assert!(matches!(captured.stopped, Some((ErrorKind::TimedOut, _))));
+        assert!(matches!(captured.outcome, Err((ErrorKind::TimedOut, _))));
         assert_eq!(
             stream.read_u8().await.unwrap_err().kind(),
             std::io::ErrorKind::UnexpectedEof
