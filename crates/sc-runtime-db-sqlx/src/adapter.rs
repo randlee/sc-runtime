@@ -99,7 +99,6 @@ macro_rules! adapter_traits {
 macro_rules! value_codec {
     ($database:ty, $row:ty) => {
         fn bind(b: &mut sqlx::QueryBuilder<$database>, v: &V) -> Result<(), E> {
-            v.validate()?;
             match v {
                 V::Null => {
                     b.push("NULL");
