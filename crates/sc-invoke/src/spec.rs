@@ -169,7 +169,10 @@ fn resolve_program(program: &str) -> std::io::Result<PathBuf> {
 }
 
 async fn stop_reason(timeout: Duration, cancel: CancellationToken) -> ErrorKind {
-    tokio::select! { biased; _ = cancel.cancelled() => ErrorKind::Cancelled, _ = tokio::time::sleep(timeout) => ErrorKind::TimedOut }
+    match tokio::time::timeout(timeout, cancel.cancelled()).await {
+        Ok(()) => ErrorKind::Cancelled,
+        Err(_) => ErrorKind::TimedOut,
+    }
 }
 
 #[cfg(test)]
@@ -194,6 +197,17 @@ mod tests {
             stop_reason(Duration::from_secs(7), cancel).await,
             ErrorKind::Cancelled
         );
+        let cancel = CancellationToken::new();
+        let both = stop_reason(Duration::from_secs(7), cancel.clone());
+        tokio::pin!(both);
+        std::future::poll_fn(|cx| {
+            assert!(both.as_mut().poll(cx).is_pending());
+            Poll::Ready(())
+        })
+        .await;
+        tokio::time::advance(Duration::from_secs(7)).await;
+        cancel.cancel();
+        assert_eq!(both.await, ErrorKind::Cancelled);
     }
 
     #[cfg(unix)]

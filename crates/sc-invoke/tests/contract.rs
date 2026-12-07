@@ -391,8 +391,8 @@ async fn bounded_capture_drains_megabyte_streams_and_reports_incomplete_line() {
     assert_eq!(sc_invoke::MAX_OUTPUT_BYTES, 65536);
 }
 
-#[test]
-fn isolated_daemon_environment() {
+#[tokio::test]
+async fn isolated_daemon_environment() {
     if std::env::var_os("SC_INVOKE_ENV_FIXTURE").is_none() {
         let output = std::process::Command::new(std::env::current_exe().unwrap())
             .args(["--exact", "isolated_daemon_environment", "--nocapture"])
@@ -409,20 +409,14 @@ fn isolated_daemon_environment() {
         return;
     }
     assert_eq!(std::env::var("SECRET").unwrap(), "x");
-    let runtime = tokio::runtime::Builder::new_current_thread()
-        .enable_all()
-        .build()
+    let j = job("import os,json; print(json.dumps(dict(os.environ)))");
+    let env = Env::from([("A".into(), "1".into())]);
+    let output = ProcessInvoker
+        .invoke(&j, &json!(null), &env, CancellationToken::new())
+        .await
         .unwrap();
-    runtime.block_on(async {
-        let j = job("import os,json; print(json.dumps(dict(os.environ)))");
-        let env = Env::from([("A".into(), "1".into())]);
-        let output = ProcessInvoker
-            .invoke(&j, &json!(null), &env, CancellationToken::new())
-            .await
-            .unwrap();
-        assert_eq!(output[0]["A"], "1");
-        assert!(output[0].get("SECRET").is_none());
-        assert!(output[0].get("HOME").is_none());
-        assert!(output[0].get("SC_INVOKE_ENV_FIXTURE").is_none());
-    });
+    assert_eq!(output[0]["A"], "1");
+    assert!(output[0].get("SECRET").is_none());
+    assert!(output[0].get("HOME").is_none());
+    assert!(output[0].get("SC_INVOKE_ENV_FIXTURE").is_none());
 }
