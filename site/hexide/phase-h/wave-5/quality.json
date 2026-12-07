@@ -1,0 +1,236 @@
+{
+ "reviewer": "quality-mgr",
+ "mode": "quality",
+ "scope": [
+  "run-phase-h.11"
+ ],
+ "frozen_head": "48f8ed02a4fc0c22bad8226768f141f639094c3b",
+ "crates": [],
+ "findings": [
+  {
+   "id": "run-phase-h.11.wave_end-quality_wave_review-f1",
+   "severity": "blocking",
+   "location": "docs/architecture.md:2723",
+   "summary": "ARCH-001 docs/architecture.md:2723: Active ADR-RUN-0015 point 4 names scripts/benchmark/check_release_evidence.py as publish verifier and point 2 puts baselines in baselines.json; delta deletes the script and its test, removes the",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-phase-h.11.wave_end-quality_wave_review-f2",
+   "severity": "blocking",
+   "location": "docs/architecture.md:3139",
+   "summary": "ARCH-002 docs/architecture.md:3139: sprint doc has no adrs list; the delta rests on ADR-RUN-0022, 0023, 0025 and 0026 which are Proposed (lines 2981, 3059, 3139, 3195) and not binding; ratification is in unmerged PR #316",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-phase-h.11.wave_end-quality_wave_review-f3",
+   "severity": "blocking",
+   "location": "sprint.md:1",
+   "summary": "REQ-QA-001 sprint.md:1: wave-5 sprint doc run-phase-h.11 carries no requirements list although the delta touches sc-cron, monty-invoke, sc-runtime-db-sqlite, sc-invoke, the template and benchmark scripts; fix beads cite no REQ or ",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-phase-h.11.wave_end-quality_wave_review-f4",
+   "severity": "blocking",
+   "location": "crates/sc-runtime-db-sqlite/src/ports/body.rs:26",
+   "summary": "REQ-QA-002 crates/sc-runtime-db-sqlite/src/ports/body.rs:26: run-faw6.41 insert_row calls self.read(op) directly and drops the per-parameter V::validate that raw_query applied to insert (Tx::insert and SharedDb insert previously w",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-phase-h.11.wave_end-quality_wave_review-f11",
+   "severity": "important",
+   "location": "template/crates/daemon/Cargo.toml:42",
+   "summary": "EXT-001 template/crates/daemon/Cargo.toml:42: generated daemon rmcp requirement loosened from ~3.9 to >=3.9 so any future rmcp 4.x can break the MCP mount of every generated project",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-phase-h.11.wave_end-quality_wave_review-f15",
+   "severity": "important",
+   "location": "crates/sc-cron/src/lib.rs:455",
+   "summary": "RBQA-F001 crates/sc-cron/src/lib.rs:455: run_loop turns every storage failure into log_result(None, Some(..)) and keeps looping; log_result returns early when no log is configured or level Off so a persistently failing store is in",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-phase-h.11.wave_end-quality_wave_review-f16",
+   "severity": "important",
+   "location": "docs/sc-cron/requirements.md:410",
+   "summary": "RBQA-F002 docs/sc-cron/requirements.md:410: three new sc-cron behaviours lack requirement text: REQ-CRON-0111 bounded drain (5 s) versus must wait, scheduler storage-failure retry and its observability under REQ-CRON-0110 citation",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-phase-h.11.wave_end-quality_wave_review-f18",
+   "severity": "important",
+   "location": "scripts/benchmark/sqlite/publish.py:34",
+   "summary": "RBQA-F004 scripts/benchmark/sqlite/publish.py:34: new FAIL path publishes summary = {} but evidence.render() is unchanged and still asserts zero errors, admitted = completed = persisted and the 46,000 rows/s floor above an empty t",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-phase-h.11.wave_end-quality_wave_review-f25",
+   "severity": "important",
+   "location": "crates/sc-cron/src/tests.rs:635",
+   "summary": "QA-001 crates/sc-cron/src/tests.rs:635: new sc-cron tests contain plain assert! statements over rustfmt width (line 635 about 129 columns, line 670 about 136), so cargo fmt --all --check is likely to fail; pyr's evidence lists no ",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-phase-h.11.wave_end-quality_wave_review-f26",
+   "severity": "important",
+   "location": "crates/monty-invoke/src/lib.rs:80",
+   "summary": "QA-002 crates/monty-invoke/src/lib.rs:80: host-binding order is exercised only with a single registered host; compile-time names and start-time values both come from hosts.keys() so a positional mismatch with two or more hosts wou",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-phase-h.11.wave_end-quality_wave_review-f5",
+   "severity": "important",
+   "location": "docs/sc-cron/requirements.md:409",
+   "summary": "REQ-QA-003 docs/sc-cron/requirements.md:409: REQ-CRON-0111 says run MUST wait for each in-progress invocation; code gives up after DRAIN_GRACE 5 s and drops the JoinSet which aborts jobs; README and shutdown test assert the bounde",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-phase-h.11.wave_end-quality_wave_review-f6",
+   "severity": "important",
+   "location": "docs/sc-cron/requirements.md:353",
+   "summary": "REQ-QA-004 docs/sc-cron/requirements.md:353: scheduler storage-failure behaviour has no requirement text: lib.rs:455 cites REQ-CRON-0110 which only defines run events and levels; storage-failure events are emitted as cron.run with",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-phase-h.11.wave_end-quality_wave_review-f7",
+   "severity": "important",
+   "location": "crates/monty-invoke/src/tests.rs:1",
+   "summary": "REQ-QA-005 crates/monty-invoke/src/tests.rs:1: recorded exact-source evidence on run-faw6.50 lists generation suite, sc-cron, clippy, API snapshot and layout counts but no run of the new or changed tests in monty-invoke, sc-runtim",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-phase-h.11.wave_end-quality_wave_review-f31",
+   "severity": "minor",
+   "location": "tests/unit/ci/test_benchmark_tag.py:229",
+   "summary": "QA-007 tests/unit/ci/test_benchmark_tag.py:229: new test runs publish.py with hardcoded python3 instead of sys.executable and depends on a copied fixture tree; unverified without running",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-phase-h.11.wave_end-quality_wave_review-f32",
+   "severity": "minor",
+   "location": "docs/architecture.md:2723",
+   "summary": "QA-008 docs/architecture.md:2723: architecture doc still names the deleted check_release_evidence.py; sprint b-11 plan has the same stale references and docs/sc-runtime-db-sqlx/requirements.md:184 cites the removed just benchmark-",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-phase-h.11.wave_end-quality_wave_review-f10",
+   "severity": "minor",
+   "location": "crates/sc-invoke/tests/contract.rs:396",
+   "summary": "REQ-QA-008 crates/sc-invoke/tests/contract.rs:396: run-faw6.42 removed the reaper loop and with it the only assertion that the child is gone after the future is dropped; abort half now relies on stream EOF alone",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-phase-h.11.wave_end-quality_wave_review-f12",
+   "severity": "minor",
+   "location": "template/crates/service/src/layouts/sqlite-remote/{{db}}.rs:66",
+   "summary": "EXT-002 template/crates/service/src/layouts/sqlite-remote/{{db}}.rs:66: paired layouts lost sync_shared_widgets and the pairing lock but still delete from the remote store; copy_shared_rows stays public",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-phase-h.11.wave_end-quality_wave_review-f13",
+   "severity": "minor",
+   "location": "crates/sc-cron/src/lib.rs:456",
+   "summary": "EXT-003 crates/sc-cron/src/lib.rs:456: scheduler storage failures are logged as a Debug-formatted string and the 1-minute retry delay is a fixed literal",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-phase-h.11.wave_end-quality_wave_review-f14",
+   "severity": "minor",
+   "location": "crates/sc-cron/src/lib.rs:303",
+   "summary": "EXT-004 crates/sc-cron/src/lib.rs:303: LogLevel gained a public serde Deserialize with a lowercase wire format and is not non_exhaustive, so adding a variant is a semver break and the strings all/errors/off are now an API",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-phase-h.11.wave_end-quality_wave_review-f17",
+   "severity": "minor",
+   "location": "crates/sc-cron/src/lib.rs:339",
+   "summary": "RBQA-F003 crates/sc-cron/src/lib.rs:339: the 4096-byte error bound is hand-written in sc-invoke InvokeError::new, monty-invoke error() and sc-cron truncate with no mechanical tie; sc-invoke exports no bound",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-phase-h.11.wave_end-quality_wave_review-f19",
+   "severity": "minor",
+   "location": "template/crates/store-adaptor/src/membership.rs:9",
+   "summary": "RBQA-F005 template/crates/store-adaptor/src/membership.rs:9: after sync_shared_widgets was deleted nothing in the generated service calls copy_shared_rows with CopyRollup; CopyRollup is pub with only store-adaptor tests as users",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-phase-h.11.wave_end-quality_wave_review-f20",
+   "severity": "minor",
+   "location": "crates/sc-cron/src/lib.rs:456",
+   "summary": "RBP-F001 crates/sc-cron/src/lib.rs:456: scheduler-failure path logs storage errors via log_result(None, Some(format!(\"{e:?}\"))) (same at 485-486, codec errors line 46) so log consumers cannot match a stable code",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-phase-h.11.wave_end-quality_wave_review-f21",
+   "severity": "minor",
+   "location": "crates/sc-cron/src/lib.rs:418",
+   "summary": "RSH-001 crates/sc-cron/src/lib.rs:418: comment says a job ignoring cancellation keeps running after the 5 s grace but dropping the JoinSet aborts it at the next await, possibly before the last_run_at / last_error transaction commi",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-phase-h.11.wave_end-quality_wave_review-f22",
+   "severity": "minor",
+   "location": "crates/sc-cron/src/lib.rs:456",
+   "summary": "RSH-002 crates/sc-cron/src/lib.rs:456: with no log or level Off, scheduler select and advance storage failures are swallowed and run never reports them, so a scheduler that cannot reach its database looks healthy",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-phase-h.11.wave_end-quality_wave_review-f23",
+   "severity": "minor",
+   "location": "crates/sc-cron/src/lib.rs:403",
+   "summary": "RSH-003 crates/sc-cron/src/lib.rs:403: last_error is bounded to 4096 bytes but log_result serializes the full InvokeError and untruncated job output; Debug-formatted StorageError strings at 485-486 are unbounded",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-phase-h.11.wave_end-quality_wave_review-f24",
+   "severity": "minor",
+   "location": "template/crates/daemon/Cargo.toml:42",
+   "summary": "RSH-004 template/crates/daemon/Cargo.toml:42: rmcp loosened from ~3.9 to >=3.9 allows any future major for a server-facing MCP transport; sc-cron manifest uses the same open-ended style (tokio >=1, tokio-util >=0.7)",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-phase-h.11.wave_end-quality_wave_review-f27",
+   "severity": "minor",
+   "location": "crates/monty-invoke/src/engine.rs:108",
+   "summary": "QA-003 crates/monty-invoke/src/engine.rs:108: genuine budget expiry through the new step() wrapper including the max_turn_duration clamp has no new test; only script-raised TimeoutError (Panicked) and the exception() unit test",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-phase-h.11.wave_end-quality_wave_review-f28",
+   "severity": "minor",
+   "location": "crates/sc-cron/src/lib.rs:419",
+   "summary": "QA-004 crates/sc-cron/src/lib.rs:419: no test covers a scheduler failure coinciding with shutdown (cancel during the retry wait after a failed select)",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-phase-h.11.wave_end-quality_wave_review-f29",
+   "severity": "minor",
+   "location": "template/crates/daemon/Cargo.toml:42",
+   "summary": "QA-005 template/crates/daemon/Cargo.toml:42: rmcp pin changed from ~3.9 to >=3.9, dropping the upper bound and reproducibility of generated builds",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-phase-h.11.wave_end-quality_wave_review-f30",
+   "severity": "minor",
+   "location": "scripts/benchmark/hook/campaign.py:21",
+   "summary": "QA-006 scripts/benchmark/hook/campaign.py:21: two adjacent from source_state import lines (21 and 22) remain and new lines exceed 88 columns (source_state.py:42 94 columns)",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-phase-h.11.wave_end-quality_wave_review-f8",
+   "severity": "minor",
+   "location": "crates/sc-cron/src/lib.rs:418",
+   "summary": "REQ-QA-006 crates/sc-cron/src/lib.rs:418: comment says a job that ignores cancellation keeps running but dropping the JoinSet aborts it (test shows no result reported)",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-phase-h.11.wave_end-quality_wave_review-f9",
+   "severity": "minor",
+   "location": "tests/unit/ci/test_benchmark_tag.py:229",
+   "summary": "REQ-QA-007 tests/unit/ci/test_benchmark_tag.py:229: run-faw6.46 required a test that publish.py on a failing payload writes no sqlite-write.md; test checks FAIL, error text and refusal but never asserts the file is absent, so the ",
+   "net_line_delta": 0
+  }
+ ],
+ "net_line_delta": 0
+}

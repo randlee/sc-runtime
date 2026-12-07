@@ -1,0 +1,173 @@
+{
+ "reviewer": "hexide-bd-reviewer (aggressive)",
+ "mode": "aggressive",
+ "scope": [
+  "run-faw6"
+ ],
+ "frozen_head": "1046f60c3d2a240bedf66c9e5dccbfe4ae1744d3",
+ "crates": [],
+ "findings": [
+  {
+   "id": "run-faw6.43",
+   "severity": "important",
+   "location": "-",
+   "summary": "A-1 important sc-cron run returns without joining held invocations",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-faw6.42",
+   "severity": "minor",
+   "location": "-",
+   "summary": "B-1 minor sc-invoke test has unbounded PID reaper polling after EOF",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-faw6.41",
+   "severity": "important",
+   "location": "sc-runtime-db-sqlite/src/ports/body.rs:91",
+   "summary": "failed typed insert can commit its trigger effects",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-faw6.40",
+   "severity": "important",
+   "location": "monty-invoke/src/lib.rs:49-55",
+   "summary": "accepted builtin host names bypass the registered callback",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-faw6.39",
+   "severity": "important",
+   "location": "monty-invoke/src/engine.rs:142-147",
+   "summary": "script TimeoutError is classified as a job timeout",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-faw6.28",
+   "severity": "important",
+   "location": "template/crates/service/src/layouts/sqlite-remote/{{db}}.rs:72",
+   "summary": "sync_shared_widgets is never called; its lock and helpers exist only for it",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-faw6.27",
+   "severity": "important",
+   "location": "Cargo.<engine>.toml",
+   "summary": "sidecar crates and Cargo.<engine>.toml duplicate store-adaptor manifest and engine files",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-faw6.26",
+   "severity": "important",
+   "location": "template/crates/store-{postgres,mysql,sqlite}/src/lib.rs",
+   "summary": "EngineStore read_rows/write_rows/insert/get bodies triplicated",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-faw6.22",
+   "severity": "important",
+   "location": "hook/campaign.py",
+   "summary": "report index, tag derivation, controlled-host test and evidence write duplicated between hook/campaign.py and sqlite/{campaign,publish,evidence}.py (removes ~30)",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-faw6.20",
+   "severity": "important",
+   "location": "scripts/benchmark/check_gate.py:49-79",
+   "summary": "baselines.json allowlist parser reads a file that exists in no subsystem (removes ~28)",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-faw6.21",
+   "severity": "important",
+   "location": "scripts/benchmark/hook/campaign.py:44-69,128-146",
+   "summary": "validate_gate is called twice and re-checks percentiles it just computed (removes ~15)",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-faw6.38",
+   "severity": "minor",
+   "location": "-",
+   "summary": "B-1 minor SQLx integration tests duplicate shared database helpers",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-faw6.35",
+   "severity": "minor",
+   "location": "template/scripts/dependency_policy.py",
+   "summary": "guard for a normal tempfile edge that no longer exists (record-bound)",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-faw6.36",
+   "severity": "minor",
+   "location": "template/crates/store-adaptor/src/lib.rs:25",
+   "summary": "crate doc says no dependency on a store-* crate, but every layout manifest depends on store-sqlite and store-mysql/postgres",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-faw6.34",
+   "severity": "minor",
+   "location": "template/crates/daemon/Cargo.toml:42",
+   "summary": "rmcp uses a tilde cap ~3.9 against the version-floors-only policy",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-faw6.33",
+   "severity": "minor",
+   "location": "template/crates/schema/src/lib.rs:176,284",
+   "summary": "StoreError pass-through wrappers and test-only target_text",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-faw6.31",
+   "severity": "minor",
+   "location": "template/crates/daemon/src/open/*/{{db}}.rs",
+   "summary": "AppConfig common fields, database_path and credential-redacting Debug impls repeated across layouts",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-faw6.32",
+   "severity": "minor",
+   "location": "-",
+   "summary": "Stores wrapper bodies repeated; empty 'general-db' feature; allow(dead_code)",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-faw6.30",
+   "severity": "minor",
+   "location": "template/crates/daemon/src/cron.rs:23-50",
+   "summary": "ConfigLogLevel mirrors sc_cron::LogLevel; on_result is an empty impl",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-faw6.29",
+   "severity": "minor",
+   "location": "template/crates/daemon/src/mcp.rs:55",
+   "summary": "pub fn service and Option<Cron>/CRON.DISABLED exist only for one cli test",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-faw6.24",
+   "severity": "minor",
+   "location": "scripts/benchmark/run_remote_gate.py:109-250",
+   "summary": "artifact emit/transfer validates twice and re-implements bundle copy (removes ~40)",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-faw6.25",
+   "severity": "minor",
+   "location": "scripts/benchmark/sqlite/runtime/src/main.rs:45-50",
+   "summary": "identical no-op SqliteObservability Observer in both probes (removes ~6)",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-faw6.23",
+   "severity": "minor",
+   "location": "scripts/benchmark/sqlite/runtime/src/workload.rs:122-150",
+   "summary": "source-grep 'settings citation' and constant evidence fields (removes ~35)",
+   "net_line_delta": 0
+  }
+ ],
+ "net_line_delta": 0
+}
