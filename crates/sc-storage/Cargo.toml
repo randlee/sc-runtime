@@ -12,9 +12,10 @@ publish = true
 
 [features]
 default = ["async"]
-async = []
-blocking = []
+async = ["dep:async-trait", "dep:futures"]
+sync = []
 conformance = []
 
-[dev-dependencies]
-hexide-testing = { path = "../hexide-testing" }
+[dependencies]
+async-trait = { version = "0.1.89", optional = true }
+futures = { version = "0.3.31", optional = true }

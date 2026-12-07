@@ -1,39 +1,28 @@
-//! Engine-neutral row storage, query values and checked row descriptions.
-//!
-//! Consumers define [`StorageRow`]; database adapters implement `Storage`.
-//! The default `async` feature exposes Send futures.
-
+//! Phase-h revision 3 storage contract; async and sync storage ports.
+#![forbid(unsafe_code)]
 mod error;
 mod query;
-mod row;
-mod transaction;
 mod value;
-
 pub use error::{StorageError, StorageErrorKind};
-pub use query::{Condition, Filter, FilterOperator, Order};
-#[cfg(any(
-    test,
-    all(feature = "conformance", any(feature = "async", feature = "blocking"))
-))]
-pub(crate) use row::key_values;
-pub use row::{StorageRow, validate_key, validate_row_type};
-pub use transaction::{RowDescription, TransactionMode, TransactionSpec};
+pub use query::{Dir, Filter, Query};
 pub use value::StorageValue;
+pub trait StorageRow: Sized + Send + Sync + 'static {
+    const TABLE: &'static str;
+    const COLUMNS: &'static [&'static str];
+    const KEY_COLUMNS: &'static [&'static str];
+    const GENERATED_KEY: bool = false;
+    fn encode(&self) -> Result<Vec<StorageValue>, StorageError>;
+    fn decode(values: Vec<StorageValue>) -> Result<Self, StorageError>;
+}
+#[cfg(feature = "async")]
+#[path = "async/mod.rs"]
+mod asynchronous;
+#[cfg(feature = "async")]
+pub use asynchronous::{Reader, Transactional, Tx, Writer};
+#[cfg(feature = "sync")]
+pub mod sync;
+#[cfg(all(feature = "sync", not(feature = "async")))]
+pub use sync::{Reader, Transactional, Tx, Writer};
 
-#[cfg(feature = "async")]
-mod async_impl;
-#[cfg(feature = "async")]
-pub use async_impl::Storage;
-#[cfg(feature = "async")]
-pub use async_impl::StorageQuery;
-#[cfg(feature = "async")]
-pub use async_impl::{AtomicStorage, Transaction, TransactionDriver, TransactionFuture};
-#[cfg(feature = "blocking")]
-pub mod blocking;
-#[cfg(feature = "conformance")]
+#[cfg(any(test, feature = "conformance"))]
 pub mod conformance;
-
-#[cfg(test)]
-extern crate self as sc_storage;
-#[cfg(test)]
-mod test_contract;
