@@ -132,9 +132,13 @@ Workspace membership lists all nine crates explicitly so the qualified kit's
 literal manifest validator retains the seven public crates and the unpublished
 SQLite and sc-config-py crates.
 
-The benchmark release preflight check fails only when the tag
-`benchmark-v<version>` is missing on origin (owner ruling, 0.4.0). It does not
-run `scripts/benchmark/check_release_evidence.py`.
+The benchmark release preflight check (`scripts/check_benchmark_tag.py`) passes
+only when the tag `benchmark-v<version>` exists on origin, a committed campaign
+under `site/reports/benchmark-monty/` names that tag's commit, and no `*.rs`,
+`*Cargo.toml`, `Cargo.lock`, `rust-toolchain*` or `scripts/benchmark` path
+differs between the tag and the release commit. A failed publish or a change
+outside those paths needs no new campaign. It does not run
+`scripts/benchmark/check_release_evidence.py`.
 
 A developer produces a fresh campaign on `atmbench@rand-m5` from clean, pushed
 source, submits JSON/HTML and the regenerated index under
