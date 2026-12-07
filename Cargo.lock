@@ -2212,7 +2212,18 @@ checksum = "a7d1e7c9e896e5ad6591b2eee95806064746f7c57e4db8c0e033db4a128be00a"
 dependencies = [
  "proc-macro2",
  "quote",
- "sc-lint-directives 0.8.9",
+ "sc-lint-directives 0.8.9 (registry+https://github.com/rust-lang/crates.io-index)",
+ "syn 3.0.9",
+]
+
+[[package]]
+name = "sc-lint-attributes"
+version = "0.8.9"
+source = "git+https://github.com/randlee/sc-lint?rev=507a2f6112f3a1e0a4888ebabf590604c3bcc007#507a2f6112f3a1e0a4888ebabf590604c3bcc007"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "sc-lint-directives 0.8.9 (git+https://github.com/randlee/sc-lint?rev=507a2f6112f3a1e0a4888ebabf590604c3bcc007)",
  "syn 3.0.9",
 ]
 
@@ -2230,6 +2241,15 @@ name = "sc-lint-directives"
 version = "0.8.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cc91ca0b7ef503176b274406f416d34d2c05dfdf0f70c7aa9134c307b80d307e"
+dependencies = [
+ "proc-macro2",
+ "syn 3.0.9",
+]
+
+[[package]]
+name = "sc-lint-directives"
+version = "0.8.9"
+source = "git+https://github.com/randlee/sc-lint?rev=507a2f6112f3a1e0a4888ebabf590604c3bcc007#507a2f6112f3a1e0a4888ebabf590604c3bcc007"
 dependencies = [
  "proc-macro2",
  "syn 3.0.9",
@@ -2277,7 +2297,7 @@ dependencies = [
  "futures",
  "hexide-testing",
  "rusqlite",
- "sc-lint-attributes 0.8.9",
+ "sc-lint-attributes 0.8.9 (registry+https://github.com/rust-lang/crates.io-index)",
  "sc-runtime-db-sqlite",
  "sc-storage",
  "tempfile",
@@ -2291,6 +2311,7 @@ version = "0.5.0"
 dependencies = [
  "async-trait",
  "futures",
+ "sc-lint-attributes 0.8.9 (git+https://github.com/randlee/sc-lint?rev=507a2f6112f3a1e0a4888ebabf590604c3bcc007)",
 ]
 
 [[package]]
