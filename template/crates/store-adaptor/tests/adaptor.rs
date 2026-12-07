@@ -69,10 +69,8 @@ impl MemoryStore {
 }
 
 impl EngineStore for MemoryStore {
-    fn open(
-        _cfg: &OpenConfig,
-    ) -> impl std::future::Future<Output = Result<Self, StoreError>> + Send {
-        async move { Ok(Self::with_rows(Vec::new())) }
+    async fn open(_cfg: &OpenConfig) -> Result<Self, StoreError> {
+        Ok(Self::with_rows(Vec::new()))
     }
 
     fn read_rows(

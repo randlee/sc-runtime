@@ -69,7 +69,9 @@ impl WidgetServer {
         // `#[tool_router]` records every `#[tool]` fn in that impl. It does not
         // honor `#[cfg]` on one fn, so delete tools are a second router. Create
         // and get are written once.
-        let mut tool_router = Self::tool_router();
+        let tool_router = Self::tool_router();
+        #[cfg(any(feature = "general-db", feature = "cron"))]
+        let mut tool_router = tool_router;
         #[cfg(feature = "general-db")]
         tool_router.merge(Self::delete_tools());
         #[cfg(feature = "cron")]
