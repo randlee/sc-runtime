@@ -1,0 +1,735 @@
+{
+  "schema": "plan-anchoring/anchors/1",
+  "plan": "phase-h",
+  "intent_ref": "docs/plans/phase-h/intent.md",
+  "anchors": [
+    {
+      "id": "ANC-001",
+      "source_type": "ANC",
+      "source_ref": null,
+      "statement": "Each phase-h crate is a reusable library that follows Hexide patterns and contains no application-specific code.",
+      "quote": "sc-runtime is scaffolding and re-usable crates following hexide patterns",
+      "kind": "directive",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-06",
+      "context": "Rand's verbatim words, relayed by arch-ai to the phase-h planner on 6 Dec 2026; original message time not given",
+      "summary": "reusable Hexide crates",
+      "scope": "all phase-h crates",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      },
+      "question_overrides": {},
+      "version": 2,
+      "status": "locked",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-06T22:10:09+00:00",
+          "event": "created",
+          "status": "proposed"
+        },
+        {
+          "at": "2026-12-06T22:49:00+00:00",
+          "event": "locked",
+          "status": "locked",
+          "note": "locked by Rand 2026-12-06 14:49 ('lock-anchors')",
+          "screen": {
+            "run": "docs/plans/phase-h/anchor-runs/rubric-2026-12-06T2255Z.json",
+            "verdict": "inconclusive",
+            "failing": [
+              "single_constraint",
+              "faithful",
+              "self_contained",
+              "observable"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "ANC-002",
+      "source_type": "ANC",
+      "source_ref": null,
+      "statement": "Each phase-h crate implements the general solution at its smallest size; a crate over its budget is redesigned toward the general solution instead of growing.",
+      "quote": "a 1200 line optimal feature isn't 5000 lines. The 5000 line version will not perform better, be more modular, extensible. It is worse in every metric. I want general solution (small) not specific solution.",
+      "kind": "directive",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-06",
+      "context": "Rand's verbatim words, relayed by arch-ai to the phase-h planner on 6 Dec 2026; original message time not given",
+      "summary": "general and small",
+      "scope": "sc-cron, sc-invoke, monty-invoke, sc-storage, sc-runtime-db-sqlite",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      },
+      "question_overrides": {},
+      "version": 2,
+      "status": "locked",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-06T22:10:09+00:00",
+          "event": "created",
+          "status": "proposed"
+        },
+        {
+          "at": "2026-12-06T22:49:00+00:00",
+          "event": "locked",
+          "status": "locked",
+          "note": "locked by Rand 2026-12-06 14:49 ('lock-anchors')",
+          "screen": {
+            "run": "docs/plans/phase-h/anchor-runs/rubric-2026-12-06T2255Z.json",
+            "verdict": "inconclusive",
+            "failing": [
+              "faithful",
+              "self_contained",
+              "single_constraint",
+              "observable"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "ANC-003",
+      "source_type": "ANC",
+      "source_ref": null,
+      "statement": "monty-invoke runs Monty for any caller through the general Invoker trait and does not depend on sc-cron; sc-cron stores each cron string in a table row.",
+      "quote": "Monty is the only thing I really want + a table to save the cron string. Monty should be a general solution though, not cron only.",
+      "kind": "directive",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-06",
+      "context": "Rand's verbatim words, relayed by arch-ai to the phase-h planner on 6 Dec 2026; original message time not given",
+      "summary": "Monty general, cron string in a table",
+      "scope": "monty-invoke, sc-cron",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      },
+      "question_overrides": {},
+      "version": 2,
+      "status": "locked",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-06T22:10:09+00:00",
+          "event": "created",
+          "status": "proposed"
+        },
+        {
+          "at": "2026-12-06T22:49:00+00:00",
+          "event": "locked",
+          "status": "locked",
+          "note": "locked by Rand 2026-12-06 14:49 ('lock-anchors')",
+          "screen": {
+            "run": "docs/plans/phase-h/anchor-runs/rubric-2026-12-06T2255Z.json",
+            "verdict": "inconclusive",
+            "failing": [
+              "single_constraint",
+              "faithful",
+              "self_contained"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "ANC-004",
+      "source_type": "ANC",
+      "source_ref": null,
+      "statement": "sc-cron provides add, list, remove and trigger, and schedules can launch process, Python and Monty jobs.",
+      "quote": "Sure, I need add,list,remove,trigger. Launch a process/python/monty",
+      "kind": "directive",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-06",
+      "context": "Rand's verbatim words, relayed by arch-ai to the phase-h planner on 6 Dec 2026; original message time not given",
+      "summary": "cron commands and job kinds",
+      "scope": "sc-cron, sc-invoke, monty-invoke, generated daemon",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      },
+      "question_overrides": {},
+      "version": 2,
+      "status": "locked",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-06T22:10:09+00:00",
+          "event": "created",
+          "status": "proposed"
+        },
+        {
+          "at": "2026-12-06T22:49:00+00:00",
+          "event": "locked",
+          "status": "locked",
+          "note": "locked by Rand 2026-12-06 14:49 ('lock-anchors')",
+          "screen": {
+            "run": "docs/plans/phase-h/anchor-runs/rubric-2026-12-06T2255Z.json",
+            "verdict": "inconclusive",
+            "failing": [
+              "single_constraint",
+              "faithful",
+              "self_contained",
+              "not phrased as a testable requirement"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "ANC-005",
+      "source_type": "ANC",
+      "source_ref": null,
+      "statement": "A failed run is reported as an error message plus an exit status or error kind; no further failure machinery is built.",
+      "quote": "Failure, 'error message + exit status'. Is sufficient.",
+      "kind": "directive",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-06",
+      "context": "Rand's verbatim words, relayed by arch-ai to the phase-h planner on 6 Dec 2026; original message time not given",
+      "summary": "failure is message + status",
+      "scope": "sc-invoke, monty-invoke, sc-cron",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      },
+      "question_overrides": {},
+      "version": 2,
+      "status": "locked",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-06T22:10:09+00:00",
+          "event": "created",
+          "status": "proposed"
+        },
+        {
+          "at": "2026-12-06T22:49:00+00:00",
+          "event": "locked",
+          "status": "locked",
+          "note": "locked by Rand 2026-12-06 14:49 ('lock-anchors')",
+          "screen": {
+            "run": "docs/plans/phase-h/anchor-runs/rubric-2026-12-06T2255Z.json",
+            "verdict": "inconclusive",
+            "failing": [
+              "single_constraint",
+              "faithful"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "ANC-006",
+      "source_type": "ANC",
+      "source_ref": null,
+      "statement": "Where a crate offers both sync and async code, Cargo feature flags select them.",
+      "quote": "sync/async should be feature flagged",
+      "kind": "directive",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-06",
+      "context": "Rand's verbatim words, relayed by arch-ai to the phase-h planner on 6 Dec 2026; original message time not given",
+      "summary": "sync/async by feature",
+      "scope": "sc-storage, sc-runtime-db-sqlite",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      },
+      "question_overrides": {},
+      "version": 2,
+      "status": "locked",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-06T22:10:09+00:00",
+          "event": "created",
+          "status": "proposed"
+        },
+        {
+          "at": "2026-12-06T22:49:00+00:00",
+          "event": "locked",
+          "status": "locked",
+          "note": "locked by Rand 2026-12-06 14:49 ('lock-anchors')",
+          "screen": {
+            "run": "docs/plans/phase-h/anchor-runs/rubric-2026-12-06T2255Z.json",
+            "verdict": "needs_work",
+            "failing": [
+              "not phrased as a testable requirement"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "ANC-007",
+      "source_type": "ANC",
+      "source_ref": null,
+      "statement": "Each invocation receives its own environment map passed in explicitly by the caller.",
+      "quote": "Every invoker gets a separate env",
+      "kind": "directive",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-06",
+      "context": "Rand's verbatim words, relayed by arch-ai to the phase-h planner on 6 Dec 2026; original message time not given",
+      "summary": "separate env per invoke",
+      "scope": "sc-invoke, monty-invoke, sc-cron",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      },
+      "question_overrides": {},
+      "version": 2,
+      "status": "locked",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-06T22:10:09+00:00",
+          "event": "created",
+          "status": "proposed"
+        },
+        {
+          "at": "2026-12-06T22:49:00+00:00",
+          "event": "locked",
+          "status": "locked",
+          "note": "locked by Rand 2026-12-06 14:49 ('lock-anchors')",
+          "screen": {
+            "run": "docs/plans/phase-h/anchor-runs/rubric-2026-12-06T2255Z.json",
+            "verdict": "inconclusive",
+            "failing": [
+              "faithful",
+              "not phrased as a testable requirement"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "ANC-008",
+      "source_type": "ANC",
+      "source_ref": null,
+      "statement": "A hook's child process does not inherit the daemon's environment.",
+      "quote": "Daemon env is dangerous",
+      "kind": "directive",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-06",
+      "context": "Rand's verbatim words, relayed by arch-ai to the phase-h planner on 6 Dec 2026; original message time not given",
+      "summary": "no daemon env inheritance",
+      "scope": "sc-invoke",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      },
+      "question_overrides": {},
+      "version": 2,
+      "status": "locked",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-06T22:10:09+00:00",
+          "event": "created",
+          "status": "proposed"
+        },
+        {
+          "at": "2026-12-06T22:49:00+00:00",
+          "event": "locked",
+          "status": "locked",
+          "note": "locked by Rand 2026-12-06 14:49 ('lock-anchors')",
+          "screen": {
+            "run": "docs/plans/phase-h/anchor-runs/rubric-2026-12-06T2255Z.json",
+            "verdict": "needs_work",
+            "failing": [
+              "faithful"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "ANC-009",
+      "source_type": "ANC",
+      "source_ref": null,
+      "statement": "After a daemon crash a scheduled job may run twice; no exactly-once machinery is built.",
+      "quote": "Running 2× on crash OK",
+      "kind": "directive",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-06",
+      "context": "Rand's verbatim words, relayed by arch-ai to the phase-h planner on 6 Dec 2026; original message time not given",
+      "summary": "at-least-once is fine",
+      "scope": "sc-cron",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      },
+      "question_overrides": {},
+      "version": 2,
+      "status": "locked",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-06T22:10:09+00:00",
+          "event": "created",
+          "status": "proposed"
+        },
+        {
+          "at": "2026-12-06T22:49:00+00:00",
+          "event": "locked",
+          "status": "locked",
+          "note": "locked by Rand 2026-12-06 14:49 ('lock-anchors')",
+          "screen": {
+            "run": "docs/plans/phase-h/anchor-runs/rubric-2026-12-06T2255Z.json",
+            "verdict": "inconclusive",
+            "failing": [
+              "single_constraint",
+              "faithful"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "ANC-010",
+      "source_type": "ANC",
+      "source_ref": null,
+      "statement": "Every schedule can be enabled and disabled.",
+      "quote": "Every scheduled item has enable/disable.",
+      "kind": "directive",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-06",
+      "context": "Rand's verbatim words, relayed by arch-ai to the phase-h planner on 6 Dec 2026; original message time not given",
+      "summary": "enable/disable",
+      "scope": "sc-cron, generated daemon",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      },
+      "question_overrides": {},
+      "version": 2,
+      "status": "locked",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-06T22:10:09+00:00",
+          "event": "created",
+          "status": "proposed"
+        },
+        {
+          "at": "2026-12-06T22:49:00+00:00",
+          "event": "locked",
+          "status": "locked",
+          "note": "locked by Rand 2026-12-06 14:49 ('lock-anchors')",
+          "screen": {
+            "run": "docs/plans/phase-h/anchor-runs/rubric-2026-12-06T2255Z.json",
+            "verdict": "needs_work",
+            "failing": [
+              "not phrased as a testable requirement"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "ANC-011",
+      "source_type": "ANC",
+      "source_ref": null,
+      "statement": "A hook returns JSON lines that the calling app parses as actions, so hooks never call a CLI or post to HTTP.",
+      "quote": "we really want to return jsonl[] from hook calls. in atm, the jsonl[] is parsed as input. this eliminates the hook invoking the atm-cli or posting to http.",
+      "kind": "directive",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-06",
+      "context": "Rand's verbatim words, relayed by arch-ai to the phase-h planner on 6 Dec 2026; original message time not given",
+      "summary": "hooks return JSON lines",
+      "scope": "sc-invoke, monty-invoke, sc-cron, generated daemon",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      },
+      "question_overrides": {},
+      "version": 2,
+      "status": "locked",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-06T22:10:09+00:00",
+          "event": "created",
+          "status": "proposed"
+        },
+        {
+          "at": "2026-12-06T22:49:00+00:00",
+          "event": "locked",
+          "status": "locked",
+          "note": "locked by Rand 2026-12-06 14:49 ('lock-anchors')",
+          "screen": {
+            "run": "docs/plans/phase-h/anchor-runs/rubric-2026-12-06T2255Z.json",
+            "verdict": "inconclusive",
+            "failing": [
+              "faithful"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "ANC-012",
+      "source_type": "ANC",
+      "source_ref": null,
+      "statement": "Run logging is on by default, the app can turn it off or limit it to errors, and benchmarks run with logging off.",
+      "quote": "logging should be defaut w/ ability for user to disable or only log on error if it impacts performance. i.e. no logging for benchmarks",
+      "kind": "directive",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-06",
+      "context": "Rand's verbatim words, relayed by arch-ai to the phase-h planner on 6 Dec 2026; original message time not given",
+      "summary": "logging default, can be off",
+      "scope": "sc-cron, benchmarks",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      },
+      "question_overrides": {},
+      "version": 2,
+      "status": "locked",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-06T22:10:09+00:00",
+          "event": "created",
+          "status": "proposed"
+        },
+        {
+          "at": "2026-12-06T22:49:00+00:00",
+          "event": "locked",
+          "status": "locked",
+          "note": "locked by Rand 2026-12-06 14:49 ('lock-anchors')",
+          "screen": {
+            "run": "docs/plans/phase-h/anchor-runs/rubric-2026-12-06T2255Z.json",
+            "verdict": "inconclusive",
+            "failing": [
+              "single_constraint"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "ANC-013",
+      "source_type": "ANC",
+      "source_ref": null,
+      "statement": "sc-invoke, monty-invoke and sc-cron have no sync API; a sync CLI that runs a Monty script goes through the process invoker.",
+      "quote": "i don't see a realistic 'sync' invoker unless we wanted a cli which invoked a monty script.",
+      "kind": "directive",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-06",
+      "context": "Rand's verbatim words, relayed by arch-ai to the phase-h planner on 6 Dec 2026; original message time not given",
+      "summary": "no sync invoker",
+      "scope": "sc-invoke, monty-invoke, sc-cron",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      },
+      "question_overrides": {},
+      "version": 2,
+      "status": "locked",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-06T22:10:10+00:00",
+          "event": "created",
+          "status": "proposed"
+        },
+        {
+          "at": "2026-12-06T22:49:00+00:00",
+          "event": "locked",
+          "status": "locked",
+          "note": "locked by Rand 2026-12-06 14:49 ('lock-anchors')",
+          "screen": {
+            "run": "docs/plans/phase-h/anchor-runs/rubric-2026-12-06T2255Z.json",
+            "verdict": "inconclusive",
+            "failing": [
+              "single_constraint",
+              "faithful",
+              "self_contained",
+              "not phrased as a testable requirement"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "ANC-014",
+      "source_type": "ANC",
+      "source_ref": null,
+      "statement": "Every phase-h wave except the final one has a hexide-review --aggressive bead, the final wave has a --conservative one, and every wave has a hexide-bd-architect triage of its QA and hexide-review findings.",
+      "quote": "We must have hexide-review --aggressive on all waves (excluding the final which is conservative). hexide-bd-architect triage of every wave qa + hex-review findings mandetory.",
+      "kind": "directive",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-06",
+      "context": "Rand's verbatim words, relayed by arch-ai to the phase-h planner on 6 Dec 2026; original message time not given",
+      "summary": "wave review and triage",
+      "scope": "phase-h waves",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      },
+      "question_overrides": {},
+      "version": 2,
+      "status": "locked",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-06T22:10:10+00:00",
+          "event": "created",
+          "status": "proposed"
+        },
+        {
+          "at": "2026-12-06T22:49:00+00:00",
+          "event": "locked",
+          "status": "locked",
+          "note": "locked by Rand 2026-12-06 14:49 ('lock-anchors')",
+          "screen": {
+            "run": "docs/plans/phase-h/anchor-runs/rubric-2026-12-06T2255Z.json",
+            "verdict": "inconclusive",
+            "failing": [
+              "single_constraint",
+              "self_contained",
+              "not phrased as a testable requirement"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "ANC-015",
+      "source_type": "ANC",
+      "source_ref": null,
+      "statement": "Each review, fix, triage or redesign round removes complexity and adds no net production lines, public items or dependencies.",
+      "quote": "The only thing loops should do is REMOVE complexity",
+      "kind": "directive",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-06",
+      "context": "Rand's verbatim words, relayed by arch-ai to the phase-h planner on 6 Dec 2026; original message time not given",
+      "summary": "loops only remove",
+      "scope": "phase-h review and fix rounds",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      },
+      "question_overrides": {},
+      "version": 2,
+      "status": "locked",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-06T22:10:10+00:00",
+          "event": "created",
+          "status": "proposed"
+        },
+        {
+          "at": "2026-12-06T22:49:00+00:00",
+          "event": "locked",
+          "status": "locked",
+          "note": "locked by Rand 2026-12-06 14:49 ('lock-anchors')",
+          "screen": {
+            "run": "docs/plans/phase-h/anchor-runs/rubric-2026-12-06T2255Z.json",
+            "verdict": "inconclusive",
+            "failing": [
+              "faithful",
+              "single_constraint",
+              "observable",
+              "self_contained",
+              "not phrased as a testable requirement"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

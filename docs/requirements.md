@@ -21,8 +21,7 @@ Crate-level requirements live beside each crate's architecture:
 | `sc-transport` | [requirements](sc-transport/requirements.md) | [architecture](sc-transport/architecture.md) |
 | `sc-command` | [requirements](sc-command/requirements.md) | [architecture](sc-command/architecture.md) |
 | `sc-runtime` | [requirements](sc-runtime/requirements.md) | [architecture](sc-runtime/architecture.md) |
-| `sc-cron` | [requirements](sc-cron/requirements.md) | [architecture](sc-cron/architecture.md) |
-| `sc-cron-commands` (Phase C planned) | [requirements](sc-cron-commands/requirements.md) | [architecture](sc-cron-commands/architecture.md) |
+| `sc-cron` | [requirements](sc-cron/requirements.md) | - |
 
 ## Product purpose
 
@@ -72,7 +71,7 @@ each waits until a project asks for it.
 | SQL Server | never; sqlx has no driver |
 | SQLite batched write actor inside template `store-sqlite` | forbidden; that crate stays the sqlx two-pool store ([ADR-RUN-0301](architecture.md) points 1–7) |
 | SQLite adapter `sc-runtime-db-sqlite` of the storage port `sc-storage` | phase `g`; one of two adapters of one contract ([ADR-RUN-0023](architecture.md)) |
-| `sc-cron` | phase `b`; cron stored through `Storage<CronRow>` ported from beads-cache ([ADR-RUN-0013](architecture.md)) |
+| `sc-cron` | phase `h`; thin async scheduler over `sc-invoke` and the `sc-storage` traits ([ADR-RUN-0025](architecture.md)) |
 | `tracing` bridge into `sc-observability` | undecided |
 | Bearer token for TCP; Origin and Host checks on `/mcp` | ideas only; relevant only on TCP |
 | Surface snapshots and adapter-drift tooling | owned by sc-lint |
@@ -93,13 +92,14 @@ each waits until a project asks for it.
 ## REQ-RUN-0001: Repository layout: one workspace and its library crates
 
 **Status:** Active  
+**Version:** 0.1.0  
 
 ### Requirement Statement
 
 The GitHub repository `randlee/sc-runtime` MUST contain one Cargo workspace,
 declared in the root `Cargo.toml`.
 
-The workspace members MUST be exactly these crates. Amended 2026-10-25 ([ADR-RUN-0012](architecture.md), [ADR-RUN-0013](architecture.md)): `sc-runtime-db-sqlite` and `sc-cron` are members. `sc-runtime-db-sqlite` is not a store the generated daemon opens and is not a template dependency. The generated daemon may depend on `sc-cron` only through the optional `cron` feature fixed by [REQ-RUN-0301](requirements.md); feature-off generated builds do not link it.
+The workspace members MUST be exactly these crates. Amended 2026-10-25 ([ADR-RUN-0012](architecture.md)) and in phase-h ([ADR-RUN-0025](architecture.md), [ADR-RUN-0026](architecture.md)): `sc-storage`, `sc-runtime-db-sqlite`, `sc-invoke`, `monty-invoke` and `sc-cron` are members. `sc-runtime-db-sqlite` is not a store the generated daemon opens and is not a template dependency. The generated daemon may depend on `sc-cron` only through the optional `cron` feature fixed by [REQ-RUN-0301](requirements.md); feature-off generated builds do not link it.
 
 | Member path | Crate name | Purpose |
 |---|---|---|
@@ -107,14 +107,16 @@ The workspace members MUST be exactly these crates. Amended 2026-10-25 ([ADR-RUN
 | `crates/sc-transport` | `sc-transport` | UDS/TCP listener and client connector |
 | `crates/sc-command` | `sc-command` | response envelope, `OpError`, REST and MCP conversions |
 | `crates/sc-runtime` | `sc-runtime` | daemon assembly: `Daemon::builder()`, `daemon.lock`, `DaemonFixture` |
-| `crates/sc-runtime-db-sqlite` | `sc-runtime-db-sqlite` | rusqlite write actor; one connection, one thread |
-| `crates/sc-cron` | `sc-cron` | SQLite-backed cron; the app registers the job |
-| `crates/sc-cron-commands` (Phase C target) | `sc-cron-commands` | optional standard cron DTOs and scheduler adapter; ADR-RUN-0019 |
+| `crates/sc-storage` | `sc-storage` | storage contract: `Reader`, `Writer`, `Tx`, `Transactional` in `async/` and `sync/` |
+| `crates/sc-runtime-db-sqlite` | `sc-runtime-db-sqlite` | rusqlite write actor (atm-core copy); SQLite adapter of `sc-storage` with raw SQL on its transaction |
+| `crates/sc-invoke` | `sc-invoke` | `Invoker` trait, registry, process and Python invokers |
+| `crates/monty-invoke` | `monty-invoke` | Monty invoker through the `Invoker` trait |
+| `crates/sc-cron` | `sc-cron` | thin async scheduler: schedule table, due-time loop, six commands; runs jobs through registered invokers |
+| `crates/hexide-testing` | `hexide-testing` | test tools: one hang guard, virtual time, guarded waits, declared child environments |
 | `crates/sc-config-py` | `sc-config-py` | Python binding of `sc-config`, shipped only as the `sc-config` wheel; [REQ-CFGPY-0001](sc-config-py/requirements.md) |
 
-Phase C amendment: the new adapter member is planned, not yet implemented.
-Its default DTO graph and optional scheduler edge are defined by
-REQ-RUN-0332 and NFR-CRNC-0001; no reverse core command/runtime edge is allowed.
+There is no cron command adapter crate: the cron commands are `sc-cron` methods ([ADR-RUN-0025](architecture.md)).
+No reverse core command/runtime edge is allowed.
 
 The repository root MUST also contain these directories and files, none of
 which is a workspace member:
@@ -447,13 +449,15 @@ test. Routing CI through the same recipes means a green local `just lint` and
 
 ## REQ-RUN-0005: Boundary manifests for every crate
 
-**2026-10-31 amendment:** ADR-RUN-0017 permits exactly cron -> command
+
+**Status:** Active  
+**Version:** 0.1.0  
+
+2026-10-31 amendment: ADR-RUN-0017 permits exactly cron -> command
 (defaults off/no features). All five SDK normal/build
 closures must exclude full logger/OTLP by resolved identity, including aliases
 and transitive edges. Direct-depth normal-only checks below are historical
 minimum checks and no longer sufficient proof. All tool-crate exclusions remain.
-
-**Status:** Active  
 
 ### Requirement Statement
 
@@ -480,18 +484,13 @@ state it.
    | Crate | Workspace crates it depends on | Forbidden edges (`forbidden_edges`) |
    |---|---|---|
    | `sc-config` | none | `sc-transport`, `sc-command`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-cron`, `sc-observability`, `sc-observability-otlp`, `sc-observability-types`, `tokio` |
-   | `sc-config-py` | MUST: `sc-config` with its `yaml` and `toml` cargo features. No workspace crate depends on `sc-config-py` | `sc-transport`, `sc-command`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-cron`, `sc-cron-commands` |
+   | `sc-config-py` | MUST: `sc-config` with its `yaml` and `toml` cargo features. No workspace crate depends on `sc-config-py` | `sc-transport`, `sc-command`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-cron` |
    | `sc-transport` | none | `sc-config`, `sc-command`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-cron`, `sc-observability`, `sc-observability-otlp`, `sc-observability-types` |
    | `sc-command` | none | `sc-config`, `sc-transport`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-cron`, `sc-observability`, `sc-observability-otlp` |
    | `sc-runtime` | MUST: `sc-transport` with its `server` cargo feature, `sc-command` with its `server` cargo feature, and `sc-observability-types` for the injected canonical logger contract. The edge `sc-runtime` -> `sc-config` is absent | `sc-runtime-db-sqlite`, `sc-cron`, `sqlx` (cargo tree; not a workspace member), `sc-observability`, `sc-observability-otlp` |
 | `sc-runtime-db-sqlite` | none | `sc-config`, `sc-transport`, `sc-command`, `sc-runtime`, `sc-cron`. `sqlx` is absent and is checked with `cargo tree`, because it is not a workspace member |
 | `sc-cron` | MUST: registry `sc-observability-types`; TEMPORARY `sc-command` at the shared workspace version, defaults off/no features, for the contract (ADR-RUN-0017) | `sc-config`, `sc-transport`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-observability`, `sc-observability-otlp`. `sqlx` is absent and is checked with `cargo tree` |
-| `sc-cron-commands` (Phase C target) | defaults-off `sc-command`; optional `sc-cron` under non-default scheduler feature | `sc-config`, `sc-transport`, `sc-runtime`, `sc-runtime-db-sqlite`, full observability/OTLP and production tool crates |
 
-Phase C also forbids sc-command→sc-cron-commands and
-sc-runtime→sc-cron-commands. The adapter is an allowed dependent of command
-and, only with scheduler enabled, cron. These planned edges are implemented
-by c-1 boundary manifests and checked by c-6/c-4 isolated graph tests.
 
 `sc-observability-types` is an allowed dependency of `sc-command`,
 `sc-runtime`, and `sc-cron`; the latter two import the temporary command
@@ -534,7 +533,7 @@ for the other edges, and sprint a-5 for this absent edge.
    [NFR-TRN-0001](sc-transport/requirements.md) for `sc-transport`,
    [NFR-CMD-0001](sc-command/requirements.md) for `sc-command`,
    [NFR-RT-0003](sc-runtime/requirements.md) for `sc-runtime`,
-   [NFR-CRON-0001](sc-cron/requirements.md) for `sc-cron`, and
+   [REQ-CRON-0101](sc-cron/requirements.md) for `sc-cron`, and
    [REQ-DBSQ-0001](sc-runtime-db-sqlite/requirements.md) for `sc-runtime-db-sqlite`.
 5. The manifest format has no key for cargo features, so `sc-lint-boundary`
    enforces only the inter-crate edges and the public facade list. The three
@@ -2842,19 +2841,6 @@ A layout with no database renders none of these commands.
 2. A flag removes those three commands.
 3. An application command calls the same delete operation through its own CLI command, MCP tool, and HTTP route.
 
-## REQ-RUN-0332: Optional shared cron command projections
-
-Phase C target, planned: generation defaults `cron_commands` to false. When
-explicitly selected with cron enabled, the generated application wires the
-same standard start/end/list DTO/handler into its CLI and HTTP and, only when
-MCP is selected, MCP. REQ-CRNC-0001/0002 governs JSON, errors and existing
-Rust/Python/Monty options. Feature-off core and generated builds gain no
-scheduler/server dependency from DTO use. This amends REQ-RUN-0301's optional
-cron composition and REQ-RUN-0401/0402/0403's schema/fixture key set; a docs-only
-example or DTO library does not satisfy selected generation. REQ-RUN-0702's
-shared public release includes the optional new adapter. CLI clients remain
-free of cron/server implementation under NFR-RUN-0001.
-
 ## REQ-RUN-0333: Generated applications use storage traits and one table management function
 
 **Status:** Proposed
@@ -3863,18 +3849,8 @@ workflow bypass or publication authority follows from these declarations.
 
 ## NFR-RUN-0001: A CLI never links server-side dependencies
 
-**Phase C planned amendment, owned by c-1:** the closed generated-CLI allowlist
-below additionally permits defaults-only sc-cron-commands DTOs when standard
-cron commands are explicitly selected, directly or through api-types. This is
-the sole shared CronRequest identity, not a copied wire DTO. The exception
-introduces no scheduler/server/SQLite/Tokio/Monty dependency through the adapter
-edge and changes
-none of the existing forbidden normal edges. C-3's isolated CLI graph proof
-and c-4's registry repetition verify the amended rule; default-off generation
-is unchanged. REQ-CRNC-0002/NFR-CRNC-0001 and ADR-RUN-0019 govern that narrow
-optional adapter edge.
-
 **Status:** Active  
+**Version:** 0.1.0  
 
 ### Requirement Statement
 
@@ -3920,7 +3896,7 @@ may contain `axum`, `rmcp`, and `sqlx` because cargo unifies the `server`
 feature. Splitting `sc-transport` and `sc-command` into client and server
 crates is rejected for v0.1. a-5 does not run that command. The measurement
 is the sprint a-1 evidence record in `docs/architecture.md`.  
-**OPEN:** the recipe or command by which a generated project builds and
+Open question: the recipe or command by which a generated project builds and
 releases its `cli` binary (so that it is built with `-p`) is not decided. The
 public recipes of the sc-lint 0.8.4 install do not include a build recipe.
 
@@ -4511,6 +4487,7 @@ into four different lists of banned constructs.
 ## NFR-RUN-0010: Daemon-process tests run on an isolated machine; no test daemon
 
 **Status:** Active  
+**Version:** 0.1.0  
 
 ### Requirement Statement
 
@@ -4591,11 +4568,11 @@ undecided ([REQ-TRN-0002](sc-transport/requirements.md)).
    v0.1 of this repository (decided by the owner). In v0.1 the isolated
    machine for this repository's own tests is the CI runner.
 
-**OPEN:** the standard wording of what `just test` runs is not decided: only
+Open question: the standard wording of what `just test` runs is not decided: only
 host-safe tests, or also the daemon-process tests by executing them inside an
 isolated machine when one can be started. It belongs to the standard SC
 `just` system (sc-lint) and applies to every repository, not only this one.  
-**OPEN:** beyond the binding Phase B generated SIGINT/SIGTERM scheme above,
+Open question: beyond the binding Phase B generated SIGINT/SIGTERM scheme above,
 how other tests of obligation 2 are selected and detect an isolated machine
 (a runner marker, cargo test filter, `#[ignore]`, or separate `just` recipe)
 is not decided. If that broader answer adds a `just` recipe, the closed
@@ -4659,3 +4636,76 @@ identity checks cover normal/build, renamed and target-specific dependencies,
 production Rust imports, and Cargo normal/build transitive trees for supported
 production features. Dev-only fixtures remain permitted. The Monty registry
 and optional adapters are documented in [the generated example](sc-cron/monty-generated-example.md).
+
+---
+
+## NFR-RUN-0101: Performance meets or exceeds atm-core
+
+**Status:** Proposed
+**Version:** 0.2.0
+**Created:** 2026-12-06
+**Last Updated:** 2026-12-06
+**Owner:** arch-ai
+
+### Requirement Statement
+
+**MUST statements:**
+
+- On the release source, the SQLite write benchmark MUST reach at least 46,000 writes per second.
+- On the release source, the SQLite write benchmark MUST complete with zero errors.
+- On the release source, the SQLite write benchmark MUST reach at least the median write rate of atm-core on the same host.
+- The hook benchmark MUST run the same hook through sc-cron as a monty-invoke job.
+- The hook benchmark MUST run that same hook through sc-cron as a Python job.
+- The hook benchmark MUST run that same hook through sc-cron as a bash job.
+- The three hook jobs MUST read the same input.
+- The three hook jobs MUST produce the same output.
+- The hook benchmark MUST report cold latency, the first call on a new invoker, separately from warm latency, later calls with the same source.
+- The hook benchmark MUST publish each job's median call latency in `site/reports/`.
+- The hook benchmark MUST publish each job's 99th percentile call latency in `site/reports/`.
+
+**MUST NOT statements:**
+
+- The hook benchmark MUST NOT fail a build or release until a pass threshold is approved.
+
+### Rationale
+
+Performance must meet or exceed atm-core for SQLite; the SQLite floor stays 46,000 writes/s until a valid final-source run supports more (phase-h PRD section 2, Performance). The hook benchmark is a comparable report; its threshold is open (phase-h PRD section 8, item 2).
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] The SQLite campaign report in `site/reports/` shows the floor and the atm-core comparison at the release tag.
+- [ ] The hook report in `site/reports/` shows cold and warm median and 99th percentile latency for each of the three jobs at the release tag.
+
+---
+
+## NFR-RUN-0102: Each crate stays within its approved size
+
+**Status:** Proposed
+**Version:** 0.2.0
+**Created:** 2026-12-06
+**Last Updated:** 2026-12-06
+**Owner:** arch-ai
+
+### Requirement Statement
+
+**MUST statements:**
+
+- Continuous integration MUST fail if sc-lint counts more production lines for a crate than its frozen budget in [Phase H PRD section 7](plans/phase-h/sc-cron-split-prd.md#7-size-and-footprint).
+
+**MUST NOT statements:**
+
+- A per-crate budget change MUST NOT merge in the same pull request as code scored against that budget.
+- A production-line count exclusion change MUST NOT merge in the same pull request as the code the exclusion measures.
+
+### Rationale
+
+Phase-h removes code overall; the budgets keep each crate at its approved size (phase-h PRD section 7).
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A pull request one line over budget fails.
+- [ ] A pull request at exactly the budget passes.
