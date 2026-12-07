@@ -378,6 +378,8 @@ Method: eight read-only hexide-bd-reviewer readers, one disjoint packet each, re
 
 
 - Deltas recorded, not re-reviewed whole-phase: 25da244 (closeout docs, records merge-forward, sc-cron SQLite tests moved to sc-cron-sqlite-tests, SQLite floors 140_000/24_000) read by run-qa read-only; 2d67038 (one deterministic test-only fix in template/crates/store-sqlite/src/lib.rs, branch fix/phase-h-deterministic-sqlite-test) accepted per apyr/pyr, not read by run-qa. Reconciliation verdict is pinned at b873f4d. Final CI green is NOT claimed; run-phase-h.16 (stale boundary/publish-contract checks exposed by hosted CI) remains open with runl. scripts/benchmark edit differs from tag benchmark-v0.5.0 (owner decision).
+- Deltas recorded, not re-reviewed whole-phase: 25da244 (closeout docs, records merge-forward, sc-cron SQLite tests moved to sc-cron-sqlite-tests, SQLite floors 140_000/24_000) read by run-qa read-only; 2d67038 (one deterministic test-only fix in template/crates/store-sqlite/src/lib.rs, branch fix/phase-h-deterministic-sqlite-test) accepted per apyr/pyr, not read by run-qa. Reconciliation verdict is pinned at b873f4d. Final CI green is NOT claimed; run-phase-h.16 (stale boundary/publish-contract checks exposed by hosted CI) remains open with runl. scripts/benchmark edit differs from tag benchmark-v0.5.0 (owner decision).
+
 ## Architect dispositions of the 29 carried findings (pyr)
 
 The report above is unchanged. Each carried finding was later disposed as follows (also in each bead's notes). Hosted CI limits are in the [decision log](decision-log.md#closeout).
