@@ -91,15 +91,6 @@ impl Store for Database {
             .await?;
         Ok(())
     }
-    fn source() -> (&'static str, &'static str) {
-        (
-            "crates/sc-runtime-db-sqlite/src/copied/shared_db.rs",
-            include_str!(concat!(
-                env!("CARGO_MANIFEST_DIR"),
-                "/../../../../crates/sc-runtime-db-sqlite/src/copied/shared_db.rs"
-            )),
-        )
-    }
     fn rows(path: &Path) -> Result<u64, Error> {
         Ok(rusqlite::Connection::open(path)?
             .query_row("SELECT count(*) FROM probe_messages", [], |row| {

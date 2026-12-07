@@ -23,7 +23,6 @@ pub trait Store: Clone + Send + Sync + 'static {
     fn open(path: &Path) -> Result<Self, Error>;
     fn write(&self, row: &Record) -> impl Future<Output = Result<(), Error>> + Send;
     fn transaction(&self, rows: Vec<Record>) -> impl Future<Output = Result<(), Error>> + Send;
-    fn source() -> (&'static str, &'static str);
     fn rows(path: &Path) -> Result<u64, Error>;
 }
 fn record(i: usize, run: &str) -> Record {
@@ -93,8 +92,7 @@ async fn measure<S: Store>(db: S, case: &str, run: String) -> serde_json::Value 
         }
     }
     let seconds = started.elapsed().as_secs_f64();
-    let transactions = (case == "transaction").then_some(admitted / 2);
-    serde_json::json!({"admitted": admitted, "errors": errors, "completed": admitted, "seconds": seconds, "interval_rates": rates, "transactions": transactions})
+    serde_json::json!({"admitted": admitted, "errors": errors, "completed": admitted, "seconds": seconds, "interval_rates": rates})
 }
 pub async fn entry<S: Store>() -> Result<(), Error> {
     let args: Vec<_> = std::env::args().collect();
@@ -115,39 +113,6 @@ pub async fn entry<S: Store>() -> Result<(), Error> {
         .ok_or("missing rates")?
         .len()
         .into();
-    sample["rate_unit"] = "row_writes/s".into();
-    sample["transaction_rates"] = if args[1] == "transaction" {
-        sample["interval_rates"]
-            .as_array()
-            .ok_or("missing rates")?
-            .iter()
-            .map(|x| x.as_f64().map(|x| x / 2.0))
-            .collect::<Option<Vec<_>>>()
-            .ok_or("invalid rate")?
-            .into()
-    } else {
-        serde_json::Value::Null
-    };
-    let (file, text) = S::source();
-    let settings: Vec<_> = text
-        .lines()
-        .enumerate()
-        .filter(|(_, line)| {
-            [
-                "busy_timeout(",
-                "foreign_keys",
-                "cache_size",
-                "WRITER_CACHE_KIB",
-                "synchronous",
-            ]
-            .iter()
-            .any(|needle| line.contains(needle))
-        })
-        .map(|(line, code)| format!("{file}:{} {code}", line + 1))
-        .collect();
-    sample["source_cited_per_connection_settings"] = settings.into();
-    sample["synchronous"] =
-        "not explicitly set by cited source; not observed on writer connection".into();
     println!("{sample}");
     Ok(())
 }
