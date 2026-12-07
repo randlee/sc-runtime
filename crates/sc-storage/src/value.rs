@@ -1,10 +1,10 @@
 use crate::StorageError;
-use sc_lint_attributes::sc_lint;
+use sc_lint_attributes::sc_lint as sc_record;
 
 /// One engine-neutral column value. Text and blobs retain their owned buffers.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
-#[sc_lint(record("REQ-STO-0002"))]
+#[sc_record(record("REQ-STO-0002"))]
 pub enum StorageValue {
     /// SQL null.
     Null,

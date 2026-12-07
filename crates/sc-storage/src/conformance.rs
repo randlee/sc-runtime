@@ -1,8 +1,9 @@
 //! Shared engine-neutral adapter fixtures and acceptance cases.
 //! Factories supply empty stores and create their own engine-specific schema.
 use crate::{Filter, StorageError as E, StorageErrorKind as K, StorageRow, StorageValue as V};
+use sc_lint_attributes::sc_lint as sc_record;
 #[derive(Clone, Debug, PartialEq)]
-#[sc_lint_attributes::sc_lint(record("REQ-STO-0006"))]
+#[sc_record(record("REQ-STO-0006"))]
 pub struct Item {
     pub id: i64,
     pub label: String,
@@ -41,7 +42,7 @@ impl StorageRow for Item {
     }
 }
 #[derive(Clone, Debug, PartialEq)]
-#[sc_lint_attributes::sc_lint(record("REQ-STO-0006"))]
+#[sc_record(record("REQ-STO-0006"))]
 pub struct Pair {
     pub tenant: String,
     pub sequence: i64,
@@ -70,7 +71,7 @@ impl StorageRow for Pair {
     }
 }
 #[derive(Clone, Debug, PartialEq)]
-#[sc_lint_attributes::sc_lint(record("REQ-STO-0006"))]
+#[sc_record(record("REQ-STO-0006"))]
 pub struct Generated {
     pub id: i64,
     pub label: String,
@@ -91,7 +92,7 @@ impl StorageRow for Generated {
     }
 }
 /// Seed these rows before invoking a reader-only suite.
-#[sc_lint_attributes::sc_lint(record("REQ-STO-0006"))]
+#[sc_record(record("REQ-STO-0006"))]
 pub fn reader_rows() -> Vec<Item> {
     vec![
         item(1, "alpha", Some(10)),
@@ -168,7 +169,7 @@ pub(crate) fn cases() -> Vec<(Filter, Vec<i64>)> {
 macro_rules! conformance_suite {
     ($($async:ident)?; $($wait:tt)*) => {
     /// Reader-only conformance; seed reader_rows() through the adapter's write port first.
-    #[sc_lint_attributes::sc_lint(record("REQ-STO-0006"))]
+    #[sc_record(record("REQ-STO-0006"))]
     pub $($async)? fn run_reader_suite<R: Reader<Item>>(reader: &R) -> Result<(), E> {
         assert_eq!(Reader::<Item>::count(reader, &Filter::all())$($wait)*?, 4);
         assert_eq!(
@@ -402,7 +403,7 @@ macro_rules! conformance_suite {
         Ok(())
     }
     /// Runs the writer, key-shape, predicate, paging and transaction acceptance cases.
-    #[sc_lint_attributes::sc_lint(record("REQ-STO-0006"))]
+    #[sc_record(record("REQ-STO-0006"))]
     pub $($async)? fn run_suite<A, F>(make: F) -> Result<(), E>
     where
         A: Writer<Item> + Writer<Pair> + Writer<Generated> + Transactional,

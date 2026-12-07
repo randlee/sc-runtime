@@ -1,14 +1,15 @@
+use sc_lint_attributes::sc_lint as sc_record;
 use sc_storage::{StorageError, StorageErrorKind, StorageRow, StorageValue as V};
 
 #[derive(Debug, PartialEq)]
-#[sc_lint_attributes::sc_lint(record("REQ-STO-0002"))]
+#[sc_record(record("REQ-STO-0002"))]
 pub struct Record<const LAYOUT: u8 = 0> {
     pub tenant: String,
     pub sequence: i64,
     pub payload: Vec<u8>,
 }
 
-#[sc_lint_attributes::sc_lint(record("REQ-STO-0004"))]
+#[sc_record(record("REQ-STO-0004"))]
 pub fn invalid_value() -> StorageError {
     StorageError::invalid("invalid encoded row")
 }
@@ -53,7 +54,7 @@ impl<const LAYOUT: u8> StorageRow for Record<LAYOUT> {
     }
 }
 
-#[sc_lint_attributes::sc_lint(record("REQ-STO-0004"))]
+#[sc_record(record("REQ-STO-0004"))]
 pub fn assert_error<T: std::fmt::Debug>(result: Result<T, StorageError>, code: &str) {
     let error = result.unwrap_err();
     assert_eq!(error.code(), code);

@@ -1,4 +1,4 @@
-use sc_lint_attributes::sc_lint;
+use sc_lint_attributes::sc_lint as sc_record;
 use std::error::Error;
 use std::fmt;
 use std::sync::Arc;
@@ -6,7 +6,7 @@ use std::sync::Arc;
 /// Error classification shared by database engines.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-#[sc_lint(record("REQ-STO-0004"))]
+#[sc_record(record("REQ-STO-0004"))]
 pub enum StorageErrorKind {
     /// An engine constraint refused the write.
     Constraint,
@@ -27,7 +27,7 @@ pub enum StorageErrorKind {
 
 /// Typed storage failure, retaining the original engine source when present.
 #[derive(Clone, Debug)]
-#[sc_lint(record("REQ-STO-0004"))]
+#[sc_record(record("REQ-STO-0004"))]
 pub struct StorageError {
     kind: StorageErrorKind,
     code: &'static str,

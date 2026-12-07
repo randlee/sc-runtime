@@ -1,14 +1,14 @@
 use crate::{Filter, Query, StorageError, StorageRow, StorageValue};
-use sc_lint_attributes::sc_lint;
+use sc_lint_attributes::sc_lint as sc_record;
 #[async_trait::async_trait]
-#[sc_lint(record("REQ-STO-0101"))]
+#[sc_record(record("REQ-STO-0101"))]
 pub trait Reader<T: StorageRow>: Send + Sync {
     async fn get(&self, key: &[StorageValue]) -> Result<Option<T>, StorageError>;
     async fn select(&self, query: &Query) -> Result<Vec<T>, StorageError>;
     async fn count(&self, filter: &Filter) -> Result<u64, StorageError>;
 }
 #[async_trait::async_trait]
-#[sc_lint(record("REQ-STO-0102"))]
+#[sc_record(record("REQ-STO-0102"))]
 pub trait Writer<T: StorageRow>: Reader<T> {
     async fn insert(&self, row: &T) -> Result<Vec<StorageValue>, StorageError>;
     async fn upsert(&self, row: &T) -> Result<(), StorageError>;
@@ -17,7 +17,7 @@ pub trait Writer<T: StorageRow>: Reader<T> {
 }
 #[async_trait::async_trait]
 /// Exclusive handle for reads and writes within one open native transaction.
-#[sc_lint(record("REQ-STO-0104"))]
+#[sc_record(record("REQ-STO-0104"))]
 pub trait Tx: Send {
     async fn get<T: StorageRow>(&mut self, key: &[StorageValue])
     -> Result<Option<T>, StorageError>;
@@ -32,7 +32,7 @@ pub trait Tx: Send {
 /// documented attempt bound, returning a retryable conflict at exhaustion. Keep all effects
 /// inside `tx`: the producer may run more than once, so external side effects are unsafe.
 #[async_trait::async_trait]
-#[sc_lint(record("REQ-STO-0104"))]
+#[sc_record(record("REQ-STO-0104"))]
 pub trait Transactional: Send + Sync {
     type Tx: Tx;
     async fn transaction<R: Send, F>(&self, f: F) -> Result<R, StorageError>
