@@ -132,7 +132,8 @@ Workspace membership lists all nine crates explicitly so the qualified kit's
 literal manifest validator retains the seven public crates and the unpublished
 SQLite and sc-config-py crates.
 
-Release preflight runs `scripts/benchmark/check_release_evidence.py` and requires
+Create the prerelease with the sc-publish `/prerelease --publish` skill before
+running the benchmarks. Release preflight runs `scripts/benchmark/check_release_evidence.py` and requires
 both Monty and SQLite results. Run `just benchmark monty` and `just benchmark
 sqlite` on `atmbench@rand-m5`; follow [benchmark-run](../../.claude/skills/benchmark-run/SKILL.md)
 and [the SQLite instructions](../benchmarks/phase-g/sqlite-copy.md) to commit
