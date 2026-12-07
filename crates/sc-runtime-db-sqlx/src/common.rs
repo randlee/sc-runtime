@@ -72,3 +72,13 @@ pub(crate) fn driver(e: sqlx::Error, conflicts: &[&str]) -> E {
     )
     .with_source(e)
 }
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn pool_timeout_is_retryable() {
+        let error = super::driver(sqlx::Error::PoolTimedOut, &[]);
+        assert_eq!(error.kind(), sc_storage::StorageErrorKind::Unavailable);
+        assert!(error.retryable());
+    }
+}
