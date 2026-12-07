@@ -27,6 +27,10 @@ name = "line-counts"
 command = ["sc-lint", "lint", "line-counts", "--root", ".", "--config", "sc-lint.toml"]
 
 [[tool.sc-lint.lint]]
+name = "crate-budgets"
+command = ["bash", "-c", "sc-lint lint line-counts --root . --config sc-lint.toml --json | python3 scripts/check_crate_budgets.py docs/plans/phase-h/plan.toml"]
+
+[[tool.sc-lint.lint]]
 name = "fmt"
 command = ["cargo", "fmt", "--all", "--check"]
 
@@ -91,9 +95,9 @@ command = ["cargo", "xwin", "clippy", "--workspace", "--exclude", "sc-runtime-db
 
 [tool.sc-lint.lint_profiles]
 # Fast boundary-only pass while leaf crates land (a-2..a-4).
-gates = ["boundary", "production-tool-boundary", "observability-boundary", "line-counts"]
+gates = ["boundary", "production-tool-boundary", "observability-boundary", "line-counts", "crate-budgets"]
 # Full maintainer gate once the workspace exists (a-5+).
-full = ["boundary", "production-tool-boundary", "observability-boundary", "line-counts", "fmt", "clippy", "clippy-sc-config-all-features", "clippy-sc-cron", "clippy-sc-cron-default-lib", "clippy-sc-cron-async-lib", "sc-portability", "sc-runtime", "function-length", "identity-literals", "compatibility", "adr-run-0011", "xwin-check", "xwin-clippy"]
+full = ["boundary", "production-tool-boundary", "observability-boundary", "line-counts", "crate-budgets", "fmt", "clippy", "clippy-sc-config-all-features", "clippy-sc-cron", "clippy-sc-cron-default-lib", "clippy-sc-cron-async-lib", "sc-portability", "sc-runtime", "function-length", "identity-literals", "compatibility", "adr-run-0011", "xwin-check", "xwin-clippy"]
 
 # Cargo removes the versionless checkout-only cron dev-self edge at packaging.
 # sc-lint 0.8.6 requires a version on that edge. The mandatory observability
