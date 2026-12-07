@@ -130,3 +130,64 @@ async fn live_database() -> Option<Ephemeral> {
 }
 
 include!("support/cases.rs");
+
+#[tokio::test]
+async fn transaction_uses_serializable_isolation() {
+    use sc_storage::conformance::Item;
+    use sc_storage::{StorageError, StorageRow, StorageValue as V, Transactional, Tx};
+    struct Isolation(String);
+    impl StorageRow for Isolation {
+        const TABLE: &'static str = "isolation_probe";
+        const COLUMNS: &'static [&'static str] = &["id", "level"];
+        const KEY_COLUMNS: &'static [&'static str] = &["id"];
+        fn encode(&self) -> Result<Vec<V>, StorageError> {
+            Ok(vec![V::Integer(1), V::Text(self.0.clone())])
+        }
+        fn decode(values: Vec<V>) -> Result<Self, StorageError> {
+            match values.as_slice() {
+                [V::Integer(1), V::Text(level)] => Ok(Self(level.clone())),
+                _ => Err(StorageError::new(
+                    sc_storage::StorageErrorKind::Other,
+                    "TEST.ISOLATION",
+                    "invalid isolation row",
+                    false,
+                    "check test view",
+                )),
+            }
+        }
+    }
+    let Some(db) = live_database().await else {
+        return;
+    };
+    let pool = MySqlPoolOptions::new().connect(&db.url()).await.unwrap();
+    sqlx::query(sqlx::AssertSqlSafe(
+        sc_storage::conformance::MYSQL_CREATE_STATEMENTS[0],
+    ))
+    .execute(&pool)
+    .await
+    .unwrap();
+    sqlx::query("CREATE VIEW isolation_probe AS SELECT 1 AS id, tx.ISOLATION_LEVEL AS level FROM performance_schema.events_transactions_current tx JOIN performance_schema.threads th ON tx.THREAD_ID = th.THREAD_ID WHERE th.PROCESSLIST_ID = CONNECTION_ID()")
+        .execute(&pool).await.unwrap();
+    let store = MySqlStore::new(pool);
+    let level = store
+        .transaction(|tx| {
+            Box::pin(async move {
+                tx.insert(&Item {
+                    id: 7,
+                    label: "isolation".into(),
+                    score: None,
+                    ratio: 1.0,
+                })
+                .await?;
+                Ok(tx
+                    .get::<Isolation>(&[V::Integer(1)])
+                    .await?
+                    .map(|row| row.0))
+            })
+        })
+        .await
+        .unwrap();
+    assert_eq!(level.as_deref(), Some("SERIALIZABLE"));
+    drop(store);
+    db.close().await;
+}
