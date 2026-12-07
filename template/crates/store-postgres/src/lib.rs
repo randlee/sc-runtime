@@ -16,6 +16,9 @@
 //! belong in the database URL. Pool size and acquire timeout are the constants
 //! in this crate.
 //!
+//! Text key columns in externally managed tables need bytewise, no-padding
+//! unique indexes. Query collation cannot repair an incompatible unique index.
+//!
 //! Live tests read `POSTGRES_DATABASE_URL` and skip when it is unset.
 //! `REQUIRE_POSTGRES=1` makes those tests panic instead of skipping. The
 //! `store-postgres live SQL` job in `.github/workflows/store-postgres.yml`
@@ -42,6 +45,14 @@ const ACQUIRE_TIMEOUT: Duration = Duration::from_secs(5);
 #[derive(Debug, Clone)]
 pub struct Store {
     pool: PgPool,
+    storage: sc_runtime_db_sqlx::PostgresStore,
+}
+
+impl Store {
+    /// Returns the storage adapter sharing this store's connection pool.
+    pub fn storage(&self) -> &sc_runtime_db_sqlx::PostgresStore {
+        &self.storage
+    }
 }
 
 impl EngineStore for Store {
@@ -249,7 +260,8 @@ impl Store {
             .run(&pool)
             .await
             .map_err(|err| Self::from_driver(StoreCode::Migration, err.into()))?;
-        Ok(Store { pool })
+        let storage = sc_runtime_db_sqlx::PostgresStore::new(pool.clone());
+        Ok(Store { pool, storage })
     }
 
     /// Inserts one widget and returns the stored row.
@@ -504,6 +516,118 @@ mod tests {
             return None;
         }
         Ephemeral::create().await
+    }
+
+    #[tokio::test]
+    async fn widget_schema_keeps_distinct_text_key_bytes() {
+        let Some(db) = live_database().await else {
+            return;
+        };
+        let store = open(&OpenConfig::postgres(db.url.clone()))
+            .await
+            .expect("open");
+        for id in ["A", "a", "A "] {
+            sqlx::query("INSERT INTO widgets (id, name) VALUES ($1, $2)")
+                .bind(id)
+                .bind("name")
+                .execute(&store.pool)
+                .await
+                .expect("distinct key");
+        }
+        let rows: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM widgets")
+            .fetch_one(&store.pool)
+            .await
+            .unwrap();
+        assert_eq!(rows, 3);
+        drop(store);
+        db.close().await;
+    }
+
+    #[tokio::test]
+    async fn text_comparison_and_order_use_bytes() {
+        use sc_storage::conformance::Item;
+        use sc_storage::{Dir, Filter, Query, Reader, StorageValue, Writer};
+        let Some(db) = live_database().await else {
+            return;
+        };
+        let pool = PgPoolOptions::new()
+            .connect(&db.url.clone())
+            .await
+            .expect("connect");
+        sqlx::query(sqlx::AssertSqlSafe(
+            sc_storage::conformance::POSTGRES_CREATE_STATEMENTS[0],
+        ))
+        .execute(&pool)
+        .await
+        .unwrap();
+        let store = sc_runtime_db_sqlx::PostgresStore::new(pool);
+        for (id, label) in [(1, "a"), (2, "A"), (3, "é"), (4, "A ")] {
+            Writer::<Item>::insert(
+                &store,
+                &Item {
+                    id,
+                    label: label.into(),
+                    score: None,
+                    ratio: 1.0,
+                },
+            )
+            .await
+            .unwrap();
+        }
+        let only = Reader::<Item>::select(
+            &store,
+            &Query::new(Filter::all().eq("label", StorageValue::Text("A".into()))),
+        )
+        .await
+        .unwrap();
+        assert_eq!(only.iter().map(|row| row.id).collect::<Vec<_>>(), [2]);
+        let rows =
+            Reader::<Item>::select(&store, &Query::new(Filter::all()).order("label", Dir::Asc))
+                .await
+                .unwrap();
+        assert_eq!(
+            rows.iter()
+                .map(|row| row.label.as_str())
+                .collect::<Vec<_>>(),
+            ["A", "A ", "a", "é"]
+        );
+        drop(store);
+        db.close().await;
+    }
+
+    #[tokio::test]
+    async fn shared_storage_conformance_on_live_database() {
+        let Some(first) = live_database().await else {
+            return;
+        };
+        let mut databases = vec![first];
+        for _ in 1..4 {
+            databases.push(Ephemeral::create().await.expect("live database"));
+        }
+        let mut stores = std::collections::VecDeque::new();
+        for db in &databases {
+            let pool = PgPoolOptions::new()
+                .connect(&db.url.clone())
+                .await
+                .expect("connect conformance database");
+            for statement in sc_storage::conformance::POSTGRES_CREATE_STATEMENTS {
+                sqlx::query(sqlx::AssertSqlSafe(*statement))
+                    .execute(&pool)
+                    .await
+                    .expect("create conformance table");
+            }
+            stores.push_back(sc_runtime_db_sqlx::PostgresStore::new(pool));
+        }
+        let stores = std::sync::Mutex::new(stores);
+        let result = sc_storage::conformance::run_async_suite(|| {
+            stores.lock().unwrap().pop_front().expect("fresh store")
+        })
+        .await;
+        drop(stores);
+        for db in databases {
+            db.close().await;
+        }
+        result.expect("shared storage conformance");
     }
 
     #[derive(Debug)]
