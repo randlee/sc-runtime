@@ -65,6 +65,9 @@ class PublishPreflightTests(unittest.TestCase):
                 "sc-storage",
                 "sc-runtime-db-sqlite",
                 "sc-runtime-db-sqlx",
+                "sc-invoke",
+                "monty-invoke",
+                "sc-cron",
             ],
         )
         for name in ("sc-storage", "sc-runtime-db-sqlite", "sc-runtime-db-sqlx"):

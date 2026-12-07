@@ -2,11 +2,11 @@
 name = "sc-cron"
 version.workspace = true
 edition = "2024"
-publish = false
+
 [dependencies]
-sc-invoke = { path = "../sc-invoke" }
-sc-storage = { path = "../sc-storage", default-features = false, features = ["async"] }
-sc-command = { path = "../sc-command", default-features = false }
+sc-invoke = { version = ">=0.5.0", path = "../sc-invoke" }
+sc-storage = { version = ">=0.5.0", path = "../sc-storage", default-features = false, features = ["async"] }
+sc-command = { version = ">=0.5.0", path = "../sc-command", default-features = false }
 sc-observability-types = ">=1.5.0"
 async-trait = ">=0.1"
 chrono = { version = ">=0.4", features = ["serde"] }
@@ -17,7 +17,7 @@ tokio = { version = ">=1", features = ["macros", "rt", "sync", "time"] }
 tokio-util = { version = ">=0.7", features = ["rt"] }
 [dev-dependencies]
 futures-util = ">=0.3"
-sc-storage = { path = "../sc-storage", default-features = false, features = ["async", "conformance"] }
+sc-storage = { version = ">=0.5.0", path = "../sc-storage", default-features = false, features = ["async", "conformance"] }
 sc-runtime-db-sqlite = { path = "../sc-runtime-db-sqlite" }
 sc-command = { path = "../sc-command", default-features = false, features = ["test-util"] }
 rusqlite = { version = ">=0.43", features = ["bundled"] }
