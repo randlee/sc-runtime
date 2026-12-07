@@ -91,7 +91,7 @@ impl Observability {
         Ok(Self { logger, shared })
     }
 
-    /// Handle for library injection (`Daemon::builder().logger(...)`, cron scheduler).
+    /// Handle for library injection (`Daemon::builder().logger(...)`).
     #[must_use]
     pub fn logger(&self) -> SharedCanonicalLog {
         Arc::clone(&self.shared)

@@ -18,7 +18,6 @@ default = ["general-db"]
 general-db = []
 
 [dependencies]
-async-trait = { version = "0.1", optional = true }
 api-types = { path = "../api-types", version = "0.1.1", features = ["schema"] }
 service = { path = "../service", version = "0.1.1" }
 clap.workspace = true
@@ -50,7 +49,6 @@ name = "{{project-name}}-daemon"
 path = "src/main.rs"
 
 [dev-dependencies]
-async-trait = "0.1"
 sc-storage.workspace = true
 sc-runtime = { workspace = true, features = ["test-util"] }
 tempfile = "3"

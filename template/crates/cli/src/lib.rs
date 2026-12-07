@@ -31,7 +31,7 @@ const DAEMON_EXEC_RECOVERY: &str = "build the sibling daemon binary and run daem
 const DAEMON_EXEC_MESSAGE: &str = "the daemon binary could not be started";
 
 /// Parsed argv, excluding the program name.
-#[derive(Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Command {
     /// Exec the daemon binary. Report-only commands never produce this.
     DaemonStart {
@@ -80,52 +80,6 @@ pub enum Command {
     },
 }
 
-impl fmt::Debug for Command {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::DaemonStart { json } => {
-                f.debug_struct("DaemonStart").field("json", json).finish()
-            }
-            Self::WidgetCreate {
-                name,
-                endpoint,
-                json,
-            } => f
-                .debug_struct("WidgetCreate")
-                .field("name", name)
-                .field("endpoint", endpoint)
-                .field("json", json)
-                .finish(),
-            Self::WidgetGet { id, endpoint, json } => f
-                .debug_struct("WidgetGet")
-                .field("id", id)
-                .field("endpoint", endpoint)
-                .field("json", json)
-                .finish(),
-            #[cfg(feature = "general-db")]
-            Self::WidgetDelete { id, endpoint, json } => f
-                .debug_struct("WidgetDelete")
-                .field("id", id)
-                .field("endpoint", endpoint)
-                .field("json", json)
-                .finish(),
-            #[cfg(feature = "general-db")]
-            Self::DeleteRow {
-                table,
-                id,
-                endpoint,
-                json,
-            } => f
-                .debug_struct("DeleteRow")
-                .field("table", table)
-                .field("id", id)
-                .field("endpoint", endpoint)
-                .field("json", json)
-                .finish(),
-        }
-    }
-}
-
 /// Structured parse failure. `--help` carries clap's rendered text.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ParseError {
@@ -143,7 +97,11 @@ pub struct ParseError {
 
 impl fmt::Display for ParseError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(&api_types::agent_line(self.code, &self.cause, self.recovery))
+        formatter.write_str(&api_types::agent_line(
+            self.code,
+            &self.cause,
+            self.recovery,
+        ))
     }
 }
 
@@ -450,7 +408,7 @@ async fn execute_inner(
     }
 }
 
-fn transport_report(error: &TransportError, _path: &str, json: bool) -> (ExitCode, String) {
+fn transport_report(error: &TransportError, json: bool) -> (ExitCode, String) {
     let text = if json {
         let envelope: Envelope<Value> = Envelope::failure(map_transport(error));
         serde_json::to_string(&envelope).unwrap_or_else(|_| "{}".to_owned())
@@ -523,7 +481,11 @@ struct DaemonExecError {
 
 impl fmt::Display for DaemonExecError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(&api_types::agent_line(self.code, &self.cause, self.recovery))
+        formatter.write_str(&api_types::agent_line(
+            self.code,
+            &self.cause,
+            self.recovery,
+        ))
     }
 }
 
@@ -646,7 +608,7 @@ async fn post_widget(
     match result {
         Ok(value) => Ok(Reply::Value(value)),
         Err(RequestError::Transport(error)) => {
-            let (code, text) = transport_report(&error, path, json);
+            let (code, text) = transport_report(&error, json);
             Ok(Reply::Report(code, text))
         }
         Err(RequestError::Config(error)) => Err(error),
