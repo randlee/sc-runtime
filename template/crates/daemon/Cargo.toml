@@ -13,9 +13,10 @@ rust-version.workspace = true
 {% if db == "none" %}
 default = []
 {% else %}
-default = ["general-db"]
+default = ["general-db"{% if cron %}, "cron"{% endif %}]
 {% endif %}
 general-db = []
+cron = ["dep:sc-cron", "dep:sc-invoke", "dep:monty-invoke", "dep:monty-types"]
 
 [dependencies]
 api-types = { path = "../api-types", version = "0.1.1", features = ["schema"] }
@@ -30,6 +31,10 @@ sc-observability-types.workspace = true
 sc-observability.workspace = true
 sc-runtime.workspace = true
 sc-transport.workspace = true
+sc-cron = { workspace = true, optional = true }
+sc-invoke = { workspace = true, optional = true }
+monty-invoke = { workspace = true, optional = true }
+monty-types = { workspace = true, optional = true }
 axum = { version = "0.8.9", features = ["http1", "json", "tokio"] }
 {% if mcp %}
 rmcp = { version = "~3.9", default-features = false, features = [
