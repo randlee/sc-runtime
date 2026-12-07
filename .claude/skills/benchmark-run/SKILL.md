@@ -56,7 +56,7 @@ just --justfile scripts/benchmark/justfile benchmark-publish sqlite
 The publish commands stage evidence; they do not commit or push it. Commit the
 raw data and reports together after review. Preserve failed or incomplete raw
 runs as evidence; never overwrite an older campaign. Historical Monty reports
-remain unchanged and can be checked with `python3 scripts/benchmark/check_release_evidence.py --historical-monty`.
+remain unchanged.
 
 Release preflight uses `python3 scripts/check_benchmark_tag.py` and
 `python3 scripts/benchmark/check_release_evidence.py`. Both campaigns and the
