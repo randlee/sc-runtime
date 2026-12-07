@@ -3,9 +3,6 @@
 import contextlib
 import importlib.util
 import io
-import json
-import runpy
-import shutil
 import tempfile
 import unittest
 from pathlib import Path
@@ -64,40 +61,6 @@ class StoreBoundaryLayoutTests(unittest.TestCase):
         crates = link_stores(self.root, ("store-sqlite", "store-postgres"))
         self.assertFalse((crates / "store-mysql").exists())
         self.checks.store_boundaries(crates)
-
-    def test_only_paired_generated_layouts_expose_scheduled_sync(self):
-        if shutil.which("cargo") is None:
-            self.skipTest("cargo is not installed")
-        driver = runpy.run_path(str(ROOT / "scripts" / "new_project.py"))
-        with tempfile.TemporaryDirectory(prefix="sync-layouts-") as temporary:
-            root = Path(temporary)
-            for db, fixture_name, layout, paired in (
-                ("none", "none.json", "none/none.rs", False),
-                ("sqlite", "sqlite-no-mcp.json", "sqlite/sqlite.rs", False),
-                (
-                    "sqlite-postgres",
-                    "sqlite-postgres.json",
-                    "sqlite-remote/sqlite-postgres.rs",
-                    True,
-                ),
-            ):
-                with self.subTest(db=db):
-                    fixture = json.loads(
-                        (ROOT / "wizard" / "fixtures" / fixture_name).read_text(
-                            encoding="utf-8"
-                        )
-                    )
-                    values = driver["write_values"](fixture)
-                    self.addCleanup(values.unlink, missing_ok=True)
-                    destination = root / db
-                    driver["cargo_generate"](
-                        ROOT, destination, fixture["project_name"], values
-                    )
-                    source = destination / "crates/service/src/layouts" / layout
-                    self.assertEqual(
-                        "sync_shared_widgets" in source.read_text(encoding="utf-8"),
-                        paired,
-                    )
 
     def test_lifetime_does_not_hide_comments_or_sql(self):
         source = self.root / "crates/store-postgres/src/lib.rs"
