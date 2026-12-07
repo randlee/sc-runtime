@@ -78,6 +78,14 @@ pub enum Command {
         /// `--json` was present.
         json: bool,
     },
+    /// Cron schedule management. Present only when cron was selected at generation.
+    #[cfg(feature = "cron")]
+    Cron {
+        verb: String,
+        body: Value,
+        endpoint: Option<String>,
+        json: bool,
+    },
 }
 
 /// Structured parse failure. `--help` carries clap's rendered text.
@@ -174,6 +182,12 @@ enum CliCommand {
         #[command(subcommand)]
         action: DeleteAction,
     },
+    /// Cron schedule commands.
+    #[cfg(feature = "cron")]
+    Cron {
+        #[command(subcommand)]
+        action: CronAction,
+    },
 }
 
 #[derive(Subcommand, Debug)]
@@ -216,6 +230,36 @@ enum DeleteAction {
         /// Row id.
         id: String,
     },
+}
+
+#[cfg(feature = "cron")]
+#[derive(Subcommand, Debug)]
+enum CronAction {
+    /// Add a schedule. `--spec-json` and `--input-json` must be JSON values.
+    Add {
+        #[arg(long)]
+        name: String,
+        #[arg(long)]
+        cron: String,
+        #[arg(long)]
+        kind: String,
+        #[arg(long)]
+        spec_json: String,
+        #[arg(long, default_value_t = 60_000)]
+        timeout_ms: u64,
+        #[arg(long, default_value = "{}")]
+        input_json: String,
+    },
+    /// List schedules.
+    List,
+    /// Remove one schedule by id.
+    Remove { id: i64 },
+    /// Enable one schedule by id.
+    Enable { id: i64 },
+    /// Disable one schedule by id.
+    Disable { id: i64 },
+    /// Trigger one schedule by id.
+    Trigger { id: i64 },
 }
 
 /// Loads the endpoint fields and ignores the daemon-only keys.
@@ -264,6 +308,52 @@ pub fn parse(args: &[String]) -> Result<Command, ParseError> {
             endpoint,
             json,
         },
+        #[cfg(feature = "cron")]
+        CliCommand::Cron { action } => {
+            let (verb, body) = match action {
+                CronAction::Add {
+                    name,
+                    cron,
+                    kind,
+                    spec_json,
+                    timeout_ms,
+                    input_json,
+                } => {
+                    let spec: Value = serde_json::from_str(&spec_json)
+                        .map_err(|_| ParseError::usage("--spec-json must be a JSON value"))?;
+                    let input: Value = serde_json::from_str(&input_json)
+                        .map_err(|_| ParseError::usage("--input-json must be a JSON value"))?;
+                    let timeout = std::time::Duration::from_millis(timeout_ms);
+                    (
+                        "add",
+                        serde_json::json!({
+                            "name": name,
+                            "cron": cron,
+                            "job": {
+                                "kind": kind,
+                                "spec": spec,
+                                "timeout": {
+                                    "secs": timeout.as_secs(),
+                                    "nanos": timeout.subsec_nanos()
+                                }
+                            },
+                            "input": input
+                        }),
+                    )
+                }
+                CronAction::List => ("list", serde_json::json!({})),
+                CronAction::Remove { id } => ("remove", serde_json::json!({"id": id})),
+                CronAction::Enable { id } => ("enable", serde_json::json!({"id": id})),
+                CronAction::Disable { id } => ("disable", serde_json::json!({"id": id})),
+                CronAction::Trigger { id } => ("trigger", serde_json::json!({"id": id})),
+            };
+            Command::Cron {
+                verb: verb.to_owned(),
+                body,
+                endpoint,
+                json,
+            }
+        }
     };
     Ok(command)
 }
@@ -388,6 +478,24 @@ async fn execute_inner(
             api_types::DELETE_ROW_PATH,
             WidgetBody::DeleteRow(DeleteRow { table, id }),
         ),
+        #[cfg(feature = "cron")]
+        Command::Cron {
+            verb,
+            body,
+            endpoint,
+            json,
+        } => {
+            let path = match verb.as_str() {
+                "add" => api_types::CRON_ADD_PATH,
+                "list" => api_types::CRON_LIST_PATH,
+                "remove" => api_types::CRON_REMOVE_PATH,
+                "enable" => api_types::CRON_ENABLE_PATH,
+                "disable" => api_types::CRON_DISABLE_PATH,
+                "trigger" => api_types::CRON_TRIGGER_PATH,
+                _ => return Ok(usage_result("unknown cron command")),
+            };
+            (endpoint, json, path, WidgetBody::Raw(body))
+        }
     };
     match post(endpoint_flag.as_deref(), path, &body, json).await? {
         Reply::Value(value) => {
@@ -579,6 +687,8 @@ enum WidgetBody {
     Delete(DeleteWidget),
     #[cfg(feature = "general-db")]
     DeleteRow(DeleteRow),
+    #[cfg(feature = "cron")]
+    Raw(Value),
 }
 
 fn usage_result(cause: &str) -> (ExitCode, String) {

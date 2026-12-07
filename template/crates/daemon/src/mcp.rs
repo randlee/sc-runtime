@@ -17,13 +17,19 @@ use sc_command::IntoMcp;
 use service::Stores;
 
 /// Binds the existing MCP service to the application-owned composition root.
-pub(crate) fn runtime_service(state: crate::composition::RuntimeStores)
-    -> StreamableHttpService<WidgetServer, LocalSessionManager> {
-    service(state.stores)
+pub(crate) fn runtime_service(
+    state: crate::composition::RuntimeStores,
+) -> StreamableHttpService<WidgetServer, LocalSessionManager> {
+    service(
+        state.stores,
+        #[cfg(feature = "cron")]
+        state.cron,
+    )
 }
 
-fn build(factory: impl Fn() -> WidgetServer + Send + Sync + 'static)
-    -> StreamableHttpService<WidgetServer, LocalSessionManager> {
+fn build(
+    factory: impl Fn() -> WidgetServer + Send + Sync + 'static,
+) -> StreamableHttpService<WidgetServer, LocalSessionManager> {
     StreamableHttpService::new(
         move || Ok(factory()),
         Arc::new(LocalSessionManager::default()),
@@ -34,32 +40,45 @@ fn build(factory: impl Fn() -> WidgetServer + Send + Sync + 'static)
 }
 
 /// Builds the stateless MCP service mounted at `/mcp`.
-pub fn service(stores: Stores) -> StreamableHttpService<WidgetServer, LocalSessionManager> {
-    build(move || WidgetServer::new(stores.clone()))
+pub fn service(
+    stores: Stores,
+    #[cfg(feature = "cron")] cron: sc_cron::Cron<sc_runtime_db_sqlite::SharedDb>,
+) -> StreamableHttpService<WidgetServer, LocalSessionManager> {
+    build(move || {
+        WidgetServer::new(
+            stores.clone(),
+            #[cfg(feature = "cron")]
+            cron.clone(),
+        )
+    })
 }
 
 /// Tool host holding the shared stores value.
 #[derive(Clone)]
 pub struct WidgetServer {
     stores: Stores,
+    #[cfg(feature = "cron")]
+    cron: sc_cron::Cron<sc_runtime_db_sqlite::SharedDb>,
     tool_router: ToolRouter<Self>,
 }
 
 impl WidgetServer {
-    fn new(stores: Stores) -> Self {
+    fn new(
+        stores: Stores,
+        #[cfg(feature = "cron")] cron: sc_cron::Cron<sc_runtime_db_sqlite::SharedDb>,
+    ) -> Self {
         // `#[tool_router]` records every `#[tool]` fn in that impl. It does not
         // honor `#[cfg]` on one fn, so delete tools are a second router. Create
         // and get are written once.
+        let mut tool_router = Self::tool_router();
         #[cfg(feature = "general-db")]
-        let tool_router = {
-            let mut tool_router = Self::tool_router();
-            tool_router.merge(Self::delete_tools());
-            tool_router
-        };
-        #[cfg(not(feature = "general-db"))]
-        let tool_router = Self::tool_router();
+        tool_router.merge(Self::delete_tools());
+        #[cfg(feature = "cron")]
+        tool_router.merge(Self::cron_tools());
         Self {
             stores,
+            #[cfg(feature = "cron")]
+            cron,
             tool_router,
         }
     }
@@ -83,6 +102,76 @@ impl WidgetServer {
         Parameters(body): Parameters<api_types::GetWidget>,
     ) -> Result<rmcp::model::CallToolResult, sc_command::McpError> {
         service::get_widget(&self.stores, body).await.into_mcp()
+    }
+}
+
+#[cfg(feature = "cron")]
+#[tool_router(router = cron_tools)]
+impl WidgetServer {
+    /// Adds one application schedule.
+    #[tool(name = "cron_add", description = "Add one cron schedule.")]
+    async fn cron_add(
+        &self,
+        Parameters(body): Parameters<serde_json::Value>,
+    ) -> Result<rmcp::model::CallToolResult, sc_command::McpError> {
+        crate::cron::invoke(&self.cron, "add", body)
+            .await
+            .into_mcp()
+    }
+
+    /// Lists all application schedules.
+    #[tool(name = "cron_list", description = "List cron schedules.")]
+    async fn cron_list(
+        &self,
+        Parameters(body): Parameters<serde_json::Value>,
+    ) -> Result<rmcp::model::CallToolResult, sc_command::McpError> {
+        crate::cron::invoke(&self.cron, "list", body)
+            .await
+            .into_mcp()
+    }
+
+    /// Removes one application schedule.
+    #[tool(name = "cron_remove", description = "Remove one cron schedule.")]
+    async fn cron_remove(
+        &self,
+        Parameters(body): Parameters<serde_json::Value>,
+    ) -> Result<rmcp::model::CallToolResult, sc_command::McpError> {
+        crate::cron::invoke(&self.cron, "remove", body)
+            .await
+            .into_mcp()
+    }
+
+    /// Enables one application schedule.
+    #[tool(name = "cron_enable", description = "Enable one cron schedule.")]
+    async fn cron_enable(
+        &self,
+        Parameters(body): Parameters<serde_json::Value>,
+    ) -> Result<rmcp::model::CallToolResult, sc_command::McpError> {
+        crate::cron::invoke(&self.cron, "enable", body)
+            .await
+            .into_mcp()
+    }
+
+    /// Disables one application schedule.
+    #[tool(name = "cron_disable", description = "Disable one cron schedule.")]
+    async fn cron_disable(
+        &self,
+        Parameters(body): Parameters<serde_json::Value>,
+    ) -> Result<rmcp::model::CallToolResult, sc_command::McpError> {
+        crate::cron::invoke(&self.cron, "disable", body)
+            .await
+            .into_mcp()
+    }
+
+    /// Triggers one application schedule now.
+    #[tool(name = "cron_trigger", description = "Trigger one cron schedule now.")]
+    async fn cron_trigger(
+        &self,
+        Parameters(body): Parameters<serde_json::Value>,
+    ) -> Result<rmcp::model::CallToolResult, sc_command::McpError> {
+        crate::cron::invoke(&self.cron, "trigger", body)
+            .await
+            .into_mcp()
     }
 }
 

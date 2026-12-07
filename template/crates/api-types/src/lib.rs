@@ -24,6 +24,19 @@ pub const WIDGET_DELETE_PATH: &str = "/ops/widget.delete";
 /// REST path for `delete row`.
 pub const DELETE_ROW_PATH: &str = "/ops/delete.row";
 
+/// HTTP path for adding a cron schedule.
+pub const CRON_ADD_PATH: &str = "/ops/cron.add";
+/// HTTP path for listing cron schedules.
+pub const CRON_LIST_PATH: &str = "/ops/cron.list";
+/// HTTP path for removing a cron schedule.
+pub const CRON_REMOVE_PATH: &str = "/ops/cron.remove";
+/// HTTP path for enabling a cron schedule.
+pub const CRON_ENABLE_PATH: &str = "/ops/cron.enable";
+/// HTTP path for disabling a cron schedule.
+pub const CRON_DISABLE_PATH: &str = "/ops/cron.disable";
+/// HTTP path for manually triggering a cron schedule.
+pub const CRON_TRIGGER_PATH: &str = "/ops/cron.trigger";
+
 /// Body of `widget.create`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema, ToSchema))]

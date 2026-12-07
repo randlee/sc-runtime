@@ -3,11 +3,11 @@
 //! `/health` is mounted by sc-runtime and reports process liveness. It does
 //! not check the widget database. `GET /ready` probes the configured stores.
 
-{% if mcp %}
-pub mod mcp;
-{% endif %}
+{% if mcp %}pub mod mcp;{% endif %}
 pub mod agent_error;
 pub mod composition;
+#[cfg(feature = "cron")]
+pub mod cron;
 pub mod observability;
 pub mod routes;
 

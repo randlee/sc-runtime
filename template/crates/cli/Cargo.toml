@@ -13,9 +13,10 @@ rust-version.workspace = true
 {% if db == "none" %}
 default = []
 {% else %}
-default = ["general-db"]
+default = ["general-db"{% if cron %}, "cron"{% endif %}]
 {% endif %}
 general-db = ["daemon/general-db"]
+cron = []
 
 [dependencies]
 api-types = { path = "../api-types", version = "0.1.1" }
