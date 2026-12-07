@@ -539,6 +539,29 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(rows, 3);
+        // The typed adapter operates on the same migrated pool as the widget API.
+        sqlx::query(sqlx::AssertSqlSafe(
+            sc_storage::conformance::POSTGRES_CREATE_STATEMENTS[0],
+        ))
+        .execute(&store.pool)
+        .await
+        .unwrap();
+        sc_storage::Writer::<sc_storage::conformance::Item>::insert(
+            store.storage(),
+            &sc_storage::conformance::Item {
+                id: 19,
+                label: "shared".into(),
+                score: None,
+                ratio: 1.0,
+            },
+        )
+        .await
+        .unwrap();
+        let stored: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM conformance_items")
+            .fetch_one(&store.pool)
+            .await
+            .unwrap();
+        assert_eq!(stored, 1);
         drop(store);
         db.close().await;
     }
