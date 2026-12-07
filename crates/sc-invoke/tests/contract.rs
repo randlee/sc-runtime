@@ -280,7 +280,7 @@ async fn running_tree() -> (
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
     let j = job(&format!(
-        "import socket,os; s=socket.create_connection(('127.0.0.1',{})); pid=os.fork(); s.sendall(b'C' if pid==0 else b'P'); s.recv(1)",
+        "import os,socket,struct\ns=socket.create_connection(('127.0.0.1',{}))\nr,w=os.pipe()\npid=os.fork()\nif pid == 0:\n os.close(r); os.write(w,b'R'); os.close(w); s.recv(1)\nelse:\n os.close(w); assert os.read(r,1)==b'R'; os.close(r); print(os.getpid(),pid,flush=True); s.sendall(struct.pack('!II',os.getpid(),pid)); s.recv(1)",
         address.port()
     ));
     let cancel = CancellationToken::new();
@@ -294,13 +294,14 @@ async fn running_tree() -> (
         .await
         .unwrap()
         .unwrap();
-    let mut ready = [0; 2];
+    let mut ready = [0; 8];
     tokio::time::timeout(Duration::from_secs(1800), stream.read_exact(&mut ready))
         .await
         .unwrap()
         .unwrap();
-    ready.sort();
-    assert_eq!(&ready, b"CP");
+    let parent = u32::from_be_bytes(ready[..4].try_into().unwrap());
+    let grandchild = u32::from_be_bytes(ready[4..].try_into().unwrap());
+    assert!(parent > 0 && grandchild > 0 && parent != grandchild);
     (task, cancel, stream)
 }
 #[cfg(unix)]
