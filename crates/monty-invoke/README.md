@@ -1,4 +1,4 @@
-# monty-invoke phase-h revision 3
+# monty-invoke
 
 This isolated crate implements the public interface and canonical
 REQ-MINV-0001..0005 at spec commit
@@ -54,32 +54,3 @@ executable to install and arm monty-alloc. REQ-MINV-0001..0005 do not require a
 library-owned global allocator. No unrequested allocator or cache policy is
 introduced. Cache entries live for the configured invoker's lifetime, matching
 REQ-MINV-0002's compile-once requirement.
-
-## Verification and production size
-
-The real sc-invoke dependency is Git-pinned to
-`a392b6b1c1857f807882f30edf9dd966bfb00f40`; Cargo metadata verifies that source,
-with no local path dependency. Final formatted sc-lint 0.8.9 counts are
-**414 production lines**, **331 test lines**, across five source files.
-That is 286 production lines below the 700-line budget.
-
-- `cargo test --manifest-path scratch/Cargo.toml --all-features`: 15 passed.
-- `cargo clippy --manifest-path scratch/Cargo.toml --locked --all-targets --all-features -- -D warnings`: passed.
-- `cargo fmt --manifest-path scratch/Cargo.toml -- --check`: passed.
-- `cargo tree --manifest-path scratch/Cargo.toml --locked --all-features -e normal,build,dev`:
-  no sc-cron dependency.
-- `sc-lint lint line-counts --root scratch --config sc-lint.toml --json`:
-  five-file inventory, no missing-source success.
-
-Cargo's recursive Git package discovery emits nonfatal parse diagnostics for
-unrendered template manifests elsewhere in the source repository. The commands
-exit successfully and compile the exact pinned sc-invoke package. All five `src/` files are in the
-counter denominator. Both test modules are actually `#[cfg(test)]`;
-`src/tests.rs` repeats `#![cfg(test)]` so the source-only counter classifies its
-helpers correctly. No exclusions, external `include!`, packed formatting or
-source omissions reduce the count. The tiny `scratch/Cargo.toml` wrapper lists
-the package explicitly so sc-lint's workspace-members scanner sees it.
-
-The production budget is 700. There are no known unimplemented
-REQ-MINV-0001..0005 obligations at this revision; independent verification is
-still required.

@@ -28,9 +28,6 @@ impl State {
         cancel: &CancellationToken,
         started: Instant,
     ) -> Result<Output, InvokeError> {
-        if job.kind.as_str() != "monty" {
-            return Err(error(ErrorKind::UnknownKind, job.kind.as_str()));
-        }
         if job.timeout < Duration::from_millis(1) || job.timeout > Duration::from_secs(86_400) {
             return Err(error(
                 ErrorKind::InvalidSpec,
@@ -65,10 +62,7 @@ impl State {
         let mut suspensions = 0;
         loop {
             checkpoint(cancel, deadline)?;
-            if let RunProgress::Complete(result) = progress {
-                return output(result);
-            }
-            suspensions += 1;
+            suspensions += usize::from(!matches!(progress, RunProgress::Complete(_)));
             if suspensions > self.limits.max_suspensions {
                 return Err(error(
                     ErrorKind::Panicked,
@@ -112,7 +106,7 @@ impl State {
                         "unregistered asynchronous operation",
                     ));
                 }
-                RunProgress::Complete(_) => unreachable!(),
+                RunProgress::Complete(result) => return output(result),
             };
         }
     }

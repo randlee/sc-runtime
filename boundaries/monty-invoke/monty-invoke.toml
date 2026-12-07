@@ -18,7 +18,7 @@ roots = []
 [dependencies]
 allowed_dependents = []
 allowed_dependencies = ["async-trait", "monty", "monty-types", "sc-invoke", "serde_json", "sha2", "tokio", "tokio-util"]
-allowed_dev_dependencies = []
+allowed_dev_dependencies = ["tokio"]
 forbidden_edges = []
 
 [references]
