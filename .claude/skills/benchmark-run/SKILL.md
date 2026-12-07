@@ -58,8 +58,7 @@ raw data and reports together after review. Preserve failed or incomplete raw
 runs as evidence; never overwrite an older campaign. Historical Monty reports
 remain unchanged.
 
-Release preflight uses `python3 scripts/check_benchmark_tag.py` and
-`python3 scripts/benchmark/check_release_evidence.py`. Both campaigns and the
+Release preflight uses `python3 scripts/check_benchmark_tag.py`. Both campaigns and the
 SQLite raw samples must be committed after the remote benchmark tag, name its
 commit, and retain matching report twins. The tag must be an ancestor of HEAD.
 Changes to `*.rs`, Cargo manifests and locks, rust-toolchain files or

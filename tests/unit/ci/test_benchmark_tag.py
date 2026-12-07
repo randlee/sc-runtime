@@ -36,6 +36,7 @@ class BenchmarkTagGateTests(unittest.TestCase):
             "scripts/benchmark/source_state.py",
             "scripts/benchmark/hook/campaign.py",
             "scripts/benchmark/sqlite/evidence.py",
+            "scripts/benchmark/sqlite/publish.py",
         ):
             dest = self.root / name
             dest.parent.mkdir(parents=True, exist_ok=True)
@@ -225,15 +226,24 @@ class BenchmarkTagGateTests(unittest.TestCase):
         self.reports("0" * 40)
         self.refused("no committed campaign")
 
-    def test_newer_failed_sqlite_campaign_for_the_commit_fails_the_gate(self):
+    def test_published_failed_sqlite_campaign_fails_the_gate(self):
         self.tag()
         self.reports()
-        name = f"{GATE.SQLITE_REPORTS}/20260101T000000Z-rand-m5.campaign.json"
-        failed = json.loads((self.root / name).read_text())
-        failed.update(status="FAIL", passed=False, error="SQLite campaign did not pass")
-        failed["report_html"] = "20260102T000000Z-rand-m5.html"
-        self.write(name.replace("20260101", "20260102"), json.dumps(failed))
-        self.write(f"{GATE.SQLITE_REPORTS}/20260102T000000Z-rand-m5.html", "failed")
+        prefix = "docs/benchmarks/phase-h/sqlite-write-results"
+        raw = json.loads((self.root / prefix / "20260101T000000Z-rand-m5/campaign.json").read_text())
+        raw["passed"] = False
+        failed = self.root / prefix / "20260102T000000Z-rand-m5/campaign.json"
+        self.write(str(failed.relative_to(self.root)), json.dumps(raw))
+        shutil.copyfile(
+            self.root / prefix / "20260101T000000Z-rand-m5/samples.jsonl",
+            failed.with_name("samples.jsonl"),
+        )
+        subprocess.run(
+            ["python3", str(self.root / "scripts/benchmark/sqlite/publish.py"), str(failed)],
+            check=True, capture_output=True, text=True, timeout=60,
+        )
+        twin = json.loads((self.root / GATE.SQLITE_REPORTS / "20260102T000000Z-rand-m5.campaign.json").read_text())
+        self.assertEqual((twin["status"], twin["error"]), ("FAIL", "SQLite campaign did not pass"))
         self.commit("failed campaign")
         self.refused("did not pass")
 
