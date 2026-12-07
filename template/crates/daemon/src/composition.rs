@@ -41,7 +41,9 @@ pub async fn run(
                         )
                     })?;
                 let cancel = CancellationToken::new();
-                let worker = tokio::spawn(cron.clone().run(cancel.clone()));
+                let worker_cron = cron.clone();
+                let worker_cancel = cancel.clone();
+                let worker = tokio::spawn(async move { worker_cron.run(worker_cancel).await });
                 let _ = worker_tx.send((cancel, worker));
                 Ok(RuntimeStores { stores, cron })
             }
@@ -65,7 +67,7 @@ pub async fn run(
                     cancel.cancel();
                     match worker.await {
                         Ok(Ok(())) => {}
-                        Ok(Err(error)) => cron_failure = Some(error.to_string()),
+                        Ok(Err(error)) => cron_failure = Some(format!("{error:?}")),
                         Err(error) => cron_failure = Some(format!("cron worker failed: {error}")),
                     }
                 }

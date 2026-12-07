@@ -274,7 +274,7 @@ async fn http_dispatch(
     }
 }
 
-#[utoipa::path(post, path = api_types::CRON_ADD_PATH, request_body = Value, responses((status = 200, body = Envelope<Value>)))]
+#[utoipa::path(post, path = api_types::CRON_ADD_PATH, request_body = Value, responses((status = 200)))]
 async fn add_route(
     State(cron): State<Cron<SharedDb>>,
     body: Result<Json<Value>, JsonRejection>,
@@ -282,7 +282,7 @@ async fn add_route(
     http_dispatch(cron, "add", body).await
 }
 
-#[utoipa::path(post, path = api_types::CRON_LIST_PATH, request_body = Value, responses((status = 200, body = Envelope<Value>)))]
+#[utoipa::path(post, path = api_types::CRON_LIST_PATH, request_body = Value, responses((status = 200)))]
 async fn list_route(
     State(cron): State<Cron<SharedDb>>,
     body: Result<Json<Value>, JsonRejection>,
@@ -290,7 +290,7 @@ async fn list_route(
     http_dispatch(cron, "list", body).await
 }
 
-#[utoipa::path(post, path = api_types::CRON_REMOVE_PATH, request_body = Value, responses((status = 200, body = Envelope<Value>)))]
+#[utoipa::path(post, path = api_types::CRON_REMOVE_PATH, request_body = Value, responses((status = 200)))]
 async fn remove_route(
     State(cron): State<Cron<SharedDb>>,
     body: Result<Json<Value>, JsonRejection>,
@@ -298,7 +298,7 @@ async fn remove_route(
     http_dispatch(cron, "remove", body).await
 }
 
-#[utoipa::path(post, path = api_types::CRON_ENABLE_PATH, request_body = Value, responses((status = 200, body = Envelope<Value>)))]
+#[utoipa::path(post, path = api_types::CRON_ENABLE_PATH, request_body = Value, responses((status = 200)))]
 async fn enable_route(
     State(cron): State<Cron<SharedDb>>,
     body: Result<Json<Value>, JsonRejection>,
@@ -306,7 +306,7 @@ async fn enable_route(
     http_dispatch(cron, "enable", body).await
 }
 
-#[utoipa::path(post, path = api_types::CRON_DISABLE_PATH, request_body = Value, responses((status = 200, body = Envelope<Value>)))]
+#[utoipa::path(post, path = api_types::CRON_DISABLE_PATH, request_body = Value, responses((status = 200)))]
 async fn disable_route(
     State(cron): State<Cron<SharedDb>>,
     body: Result<Json<Value>, JsonRejection>,
@@ -314,7 +314,7 @@ async fn disable_route(
     http_dispatch(cron, "disable", body).await
 }
 
-#[utoipa::path(post, path = api_types::CRON_TRIGGER_PATH, request_body = Value, responses((status = 200, body = Envelope<Value>)))]
+#[utoipa::path(post, path = api_types::CRON_TRIGGER_PATH, request_body = Value, responses((status = 200)))]
 async fn trigger_route(
     State(cron): State<Cron<SharedDb>>,
     body: Result<Json<Value>, JsonRejection>,
@@ -327,11 +327,14 @@ mod tests {
     use super::{http_dispatch, invoke, open};
     use axum::Json;
     use sc_command::observability::{CanonicalLog, SharedCanonicalLog};
+    use sc_cron::CronApp;
     use sc_observability_types::{LogEvent, ServiceName, v2};
     use sc_runtime_db_sqlite::{SharedDb, SqliteObservability, SqliteObservabilityEvent};
     use sc_storage::StorageError;
     use serde_json::{Value, json};
     use std::sync::{Arc, Mutex};
+
+    const ENV_TEST_CHILD: &str = "SC_CRON_ENV_TEST_CHILD";
 
     #[derive(Debug)]
     struct EventLog {
@@ -429,6 +432,63 @@ mod tests {
         let config: Value = serde_json::from_str(include_str!("../../../config/default.json"))
             .expect("generated default config is valid JSON");
         config.get("cron").cloned().unwrap_or(Value::Null)
+    }
+
+    #[test]
+    fn app_env_filters_process_environment_in_isolated_child() {
+        if std::env::var_os(ENV_TEST_CHILD).is_some() {
+            let config: super::Config = serde_json::from_value(default_cron_config())
+                .expect("generated cron defaults are valid");
+            let app = super::App {
+                allowed_environment: config.environment.allow_process,
+            };
+            let schedule: sc_cron::Schedule = serde_json::from_value(json!({
+                "id": 1,
+                "name": "environment-check",
+                "cron": "* * * * * *",
+                "job": {
+                    "kind": "process",
+                    "spec": {"argv": ["unused"]},
+                    "timeout": {"secs": 1, "nanos": 0}
+                },
+                "input": null,
+                "enabled": true,
+                "next_due_at": "1970-01-01T00:00:00Z",
+                "last_run_at": null,
+                "last_error": null
+            }))
+            .expect("fixed schedule is valid");
+            let env = app
+                .env(&schedule)
+                .expect("allowlisted environment is valid");
+            assert_eq!(
+                env,
+                std::collections::BTreeMap::from([
+                    ("PATH".to_owned(), "/fixture/path".to_owned()),
+                    ("HOME".to_owned(), "/fixture/home".to_owned()),
+                ])
+            );
+            return;
+        }
+
+        let output = std::process::Command::new(
+            std::env::current_exe().expect("test executable path is available"),
+        )
+        .arg("--exact")
+        .arg("cron::tests::app_env_filters_process_environment_in_isolated_child")
+        .env_clear()
+        .env("PATH", "/fixture/path")
+        .env("HOME", "/fixture/home")
+        .env("OUTSIDE_CRON_ALLOWLIST", "must-not-leak")
+        .env(ENV_TEST_CHILD, "1")
+        .output()
+        .expect("isolated environment test child starts");
+        assert!(
+            output.status.success(),
+            "isolated environment assertion failed: {}{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
     }
 
     fn python_command() -> &'static str {

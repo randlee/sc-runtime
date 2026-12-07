@@ -390,6 +390,20 @@ class GenericProjectionTests(unittest.TestCase):
             self.assertEqual(mcp_test.returncode, 0, mcp_test.stdout + mcp_test.stderr)
             self.assertIn("test result: ok.", mcp_test.stdout)
 
+            cron_tests = run_cargo(
+                ["cargo", "test", "-p", "cron-projection-probe-daemon", "--lib", "cron::tests"],
+                cwd=app,
+                timeout=OWNED.FAILURE_GUARD,
+                capture_output=True,
+                text=True,
+                stdin=subprocess.DEVNULL,
+            )
+            self.assertEqual(
+                cron_tests.returncode, 0, cron_tests.stdout + cron_tests.stderr
+            )
+            self.assertIn("default_generated_cron_runs_process_and_monty", cron_tests.stdout)
+            self.assertIn("app_env_filters_process_environment_in_isolated_child", cron_tests.stdout)
+
 
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--metadata"]:
