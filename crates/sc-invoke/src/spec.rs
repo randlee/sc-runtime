@@ -195,4 +195,63 @@ mod tests {
             ErrorKind::Cancelled
         );
     }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn one_millisecond_expiry_stops_a_ready_process_tree() {
+        use tokio::io::AsyncReadExt;
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let script = format!(
+            "import os,socket; s=socket.create_connection(('127.0.0.1',{port})); pid=os.fork(); s.sendall(b'C' if pid==0 else b'P'); s.recv(1)"
+        );
+        let (start, started) = tokio::sync::oneshot::channel();
+        let (armed, ready) = tokio::sync::oneshot::channel();
+        let task = tokio::spawn(async move {
+            let env = Env::new();
+            let spec = ChildSpec {
+                program: std::path::Path::new("/usr/bin/python3"),
+                args: vec!["-c".into(), script.into()],
+                cwd: std::path::Path::new("/"),
+                input: b"null",
+                env: &env,
+            };
+            supervise(&spec, async {
+                started.await.unwrap();
+                let expiry = stop_reason(Duration::from_millis(1), CancellationToken::new());
+                tokio::pin!(expiry);
+                std::future::poll_fn(|cx| {
+                    assert!(expiry.as_mut().poll(cx).is_pending());
+                    Poll::Ready(())
+                })
+                .await;
+                armed.send(()).unwrap();
+                expiry.await
+            })
+            .await
+            .unwrap()
+        });
+        let (mut stream, _) = tokio::time::timeout(Duration::from_secs(1800), listener.accept())
+            .await
+            .unwrap()
+            .unwrap();
+        let mut witnesses = [0; 2];
+        tokio::time::timeout(Duration::from_secs(1800), stream.read_exact(&mut witnesses))
+            .await
+            .unwrap()
+            .unwrap();
+        witnesses.sort();
+        assert_eq!(&witnesses, b"CP");
+        tokio::time::pause();
+        start.send(()).unwrap();
+        ready.await.unwrap();
+        tokio::time::advance(Duration::from_millis(1)).await;
+        let captured = task.await.unwrap();
+        assert!(matches!(captured.stopped, Some((ErrorKind::TimedOut, _))));
+        assert_eq!(
+            stream.read_u8().await.unwrap_err().kind(),
+            std::io::ErrorKind::UnexpectedEof
+        );
+    }
 }
