@@ -357,7 +357,7 @@ The app supplies a function that builds each run's environment (phase-h PRD sect
 **Status:** Proposed
 **Version:** 0.2.0
 **Created:** 2026-12-06
-**Last Updated:** 2026-12-06
+**Last Updated:** 2026-12-07
 **Owner:** arch-ai
 
 ### Requirement Statement
@@ -372,6 +372,7 @@ The app supplies a function that builds each run's environment (phase-h PRD sect
 - At `LogLevel::Errors`, sc-cron MUST emit events only for failed runs.
 - Each event emitted at `LogLevel::Errors` MUST contain the run error.
 - At `LogLevel::Off`, sc-cron MUST emit no events.
+- At `LogLevel::All` and `LogLevel::Errors`, a scheduler failure that is not a run (a storage error while recording a run, a job task that fails to join) MUST be emitted as one error event containing the failure. Such an event is not a run event and is not counted against the one-event-per-run rule. Amended 2026-12-07 (architect ruling on run-faw6.9).
 - The generated daemon MUST pass its sc-observability canonical log to `Cron::with_log`.
 - When its configuration sets no `cron.log_level`, the generated daemon MUST select `LogLevel::All`.
 - When `cron.log_level` is `errors`, the generated daemon MUST select `LogLevel::Errors`.

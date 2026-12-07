@@ -2736,8 +2736,9 @@ Amended 2026-12-07: this section names the alternative the Context already rejec
 ## ADR-RUN-0015: Benchmark campaigns in a controlled environment
 
 **Status:** Active  
-**Version:** 0.1.0  
+**Version:** 0.2.0  
 **Decision Date:** 2026-10-27  
+**Amended:** 2026-12-07 (phase-h benchmark campaigns: hook and SQLite subsystems, tag gate, failed campaigns committed)  
 
 ### Context
 
@@ -2746,10 +2747,10 @@ Monty and sc-cron performance campaigns produce HTML and JSON under `site/report
 ### Decision
 
 1. Benchmarks are **automated procedures**: agents follow `.claude/skills/benchmark-run/SKILL.md` (the `/benchmark-run` skill), which drives `scripts/benchmark/` recipes (`just --justfile scripts/benchmark/justfile …`) and subsystem `campaign.py` runners. This is repeatable automation, not ad-hoc manual timing.
-2. **Authoritative timings** come only from a **controlled benchmark environment**. The primary reference host is **`atmbench@rand-m5`** (SSH). Campaign JSON records git SHA, `rustc` version, subsystem, cases, and a **host label** (`SC_BENCH_HOST_LABEL` or hostname). Baselines in `baselines.json` belong to that environment class.
+2. **Authoritative timings** come only from a **controlled benchmark environment**. The primary reference host is **`atmbench@rand-m5`** (SSH). Campaign JSON records git SHA, `rustc` version, subsystem, cases, and a **host label** (`SC_BENCH_HOST_LABEL` or hostname). Gate thresholds live in each subsystem's campaign code; there is no `baselines.json` (amended 2026-12-07, phase-h).
 3. **Default PR CI and root `just test`** do not run benchmark campaigns or `benchmark-gate`. CI may compile ignored bench tests; it does not produce benchmark regressions.
-4. **Publish preflight** verifies committed controlled-host benchmark evidence using `scripts/benchmark/check_release_evidence.py` ([sprint b-11](plans/phase-b/sprint-b-11-benchmark-monty-reports.md)). A developer first runs the fresh workspace campaign on `atmbench@rand-m5`, commits JSON/HTML and the regenerated index under `site/reports/`, and quality manager reviews the results and measured build. Hosted preflight does not SSH to the controlled host. It fails closed on missing or invalid evidence, skipped cases, baseline failures, or release source differing from the measured source beyond added campaign reports/index updates. Identical source after a squash merge remains eligible. First-release measurement requires neither a published SDK nor an installed prerelease archive; registry-only consumer proof remains separate. Existing release-candidate tag policy is unchanged.
-5. The platform layout is multi-subsystem: `scripts/benchmark/<subsystem>/` and `site/reports/benchmark-<subsystem>/`. The first subsystem is `monty`.
+4. **Publish preflight** verifies committed controlled-host benchmark evidence using `scripts/check_benchmark_tag.py` (amended 2026-12-07, phase-h; originally [sprint b-11](plans/phase-b/sprint-b-11-benchmark-monty-reports.md)). Every campaign run for a benchmark tag, including a failed one, is committed under `site/reports/`, and the gate judges the newest committed campaign that names the measured commit, so a later failure cannot be hidden behind an earlier pass. A developer first runs the fresh workspace campaign on `atmbench@rand-m5`, commits JSON/HTML and the regenerated index under `site/reports/`, and quality manager reviews the results and measured build. Hosted preflight does not SSH to the controlled host. It fails closed on missing or invalid evidence, skipped cases, baseline failures, or release source differing from the measured source beyond added campaign reports/index updates. Identical source after a squash merge remains eligible. First-release measurement requires neither a published SDK nor an installed prerelease archive; registry-only consumer proof remains separate. Existing release-candidate tag policy is unchanged.
+5. The platform layout is multi-subsystem: `scripts/benchmark/<subsystem>/` and `site/reports/benchmark-<subsystem>/`. The subsystems are `hook` and `sqlite`; the `monty` subsystem was retired in phase-h (run-lco4), and its committed reports under `site/reports/benchmark-monty/` remain as history. Amended 2026-12-07.
 
 ### Rationale
 
