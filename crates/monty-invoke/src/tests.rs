@@ -26,6 +26,36 @@ fn call(
     )
 }
 #[test]
+fn validation_compiles_and_reuses_success() {
+    let invoker = MontyInvoker::new(ResourceLimits::default());
+    let valid = "[input]";
+    invoker.validate(&json!({"source": valid})).unwrap();
+    assert_eq!(call(&invoker, valid, json!({})).unwrap(), vec![json!({})]);
+    assert_eq!(invoker.state.compiles.load(Ordering::Relaxed), 1);
+
+    assert_eq!(
+        invoker
+            .validate(&json!({"source": "def invalid_source("}))
+            .unwrap_err()
+            .kind,
+        ErrorKind::InvalidSpec
+    );
+}
+#[test]
+fn invalid_source_compile_errors_are_not_cached() {
+    let invoker = MontyInvoker::new(ResourceLimits::default());
+    let invalid = "def invalid_source(";
+    for _ in 0..2 {
+        assert_eq!(
+            call(&invoker, invalid, json!({})).unwrap_err().kind,
+            ErrorKind::Panicked
+        );
+    }
+    assert_eq!(invoker.state.compiles.load(Ordering::Relaxed), 2);
+    let hash: [u8; 32] = Sha256::digest(invalid.as_bytes()).into();
+    assert!(!invoker.state.cache.lock().unwrap().contains_key(&hash));
+}
+#[test]
 fn minv_0001_input_final_expression_shape_and_script_exception() {
     let invoker = MontyInvoker::new(ResourceLimits::default());
     assert_eq!(
@@ -86,7 +116,7 @@ fn minv_0002_bytecode_cache_belongs_to_each_configured_invoker() {
     for _ in 0..2 {
         assert!(call(&first, broken, json!({})).is_err());
     }
-    assert_eq!(first.state.compiles.load(Ordering::Relaxed), 2);
+    assert_eq!(first.state.compiles.load(Ordering::Relaxed), 3);
     let hash: [u8; 32] = Sha256::digest(source.as_bytes()).into();
     assert!(first.state.cache.lock().unwrap().contains_key(&hash));
 }

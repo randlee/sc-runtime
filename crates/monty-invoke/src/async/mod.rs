@@ -10,7 +10,10 @@ impl Invoker for MontyInvoker {
         JobKind::new("monty").expect("literal kind")
     }
     fn validate(&self, spec: &Value) -> Result<(), InvokeError> {
-        crate::source(spec).map(|_| ())
+        self.state
+            .compiled(crate::source(spec)?)
+            .map(|_| ())
+            .map_err(|failure| crate::error(ErrorKind::InvalidSpec, failure.message))
     }
     async fn invoke(
         &self,

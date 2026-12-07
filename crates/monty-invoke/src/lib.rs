@@ -27,7 +27,7 @@ pub struct MontyInvoker {
 struct State {
     limits: ResourceLimits,
     hosts: BTreeMap<String, HostFn>,
-    cache: Mutex<BTreeMap<[u8; 32], Result<MontyRun, String>>>,
+    cache: Mutex<BTreeMap<[u8; 32], MontyRun>>,
     #[cfg(test)]
     compiles: std::sync::atomic::AtomicUsize,
 }
@@ -70,22 +70,21 @@ impl State {
             .cache
             .lock()
             .unwrap_or_else(|poison| poison.into_inner());
-        entries
-            .entry(hash)
-            .or_insert_with(|| {
-                #[cfg(test)]
-                self.compiles
-                    .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                MontyRun::new(
-                    source.to_owned(),
-                    "hook.py",
-                    vec!["input".to_owned()],
-                    Default::default(),
-                )
-                .map_err(|error| error.to_string())
-            })
-            .clone()
-            .map_err(|message| error(ErrorKind::Panicked, message))
+        if let Some(program) = entries.get(&hash) {
+            return Ok(program.clone());
+        }
+        #[cfg(test)]
+        self.compiles
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let program = MontyRun::new(
+            source.to_owned(),
+            "hook.py",
+            vec!["input".to_owned()],
+            Default::default(),
+        )
+        .map_err(|failure| error(ErrorKind::Panicked, failure.to_string()))?;
+        entries.insert(hash, program.clone());
+        Ok(program)
     }
 }
 fn source(spec: &Value) -> Result<&str, InvokeError> {
