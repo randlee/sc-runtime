@@ -223,27 +223,12 @@ async fn roundtrip<S: sc_storage::Writer<Schedule> + sc_storage::Transactional +
     ));
 }
 #[tokio::test]
-async fn row_commands_memory_and_real_sqlite() {
+async fn row_commands_memory() {
     guard(async {
-    let r = rig();
-    roundtrip(&memory(&r)).await;
-    let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("cron.db");
-    rusqlite::Connection::open(&path).unwrap().execute_batch("CREATE TABLE sc_cron_schedules(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL,body TEXT NOT NULL)").unwrap();
-    struct Observer;
-    impl sc_runtime_db_sqlite::SqliteObservability for Observer {
-        fn emit(
-            &self,
-            _: sc_runtime_db_sqlite::SqliteObservabilityEvent,
-        ) -> Result<(), StorageError> {
-            Ok(())
-        }
-    }
-    let db =
-        sc_runtime_db_sqlite::SharedDb::new(&path, Arc::new(Observer), Default::default()).unwrap();
-    roundtrip(&Cron::new(db, r.registry, r.app).with_clock(r.clock)).await;
-
-    }).await;
+        let r = rig();
+        roundtrip(&memory(&r)).await;
+    })
+    .await;
 }
 #[tokio::test]
 async fn validation_is_before_write_and_concurrent_add_is_atomic() {
@@ -781,42 +766,6 @@ async fn log_levels_emit_each_run_output_and_original_error_without_persisting_l
         assert!(log.events().is_empty());
     })
     .await;
-}
-
-#[tokio::test]
-async fn real_sqlite_limit_and_completion_survive_reopen() {
-    guard(async {
-        struct Observer;
-        impl sc_runtime_db_sqlite::SqliteObservability for Observer {
-            fn emit(&self, _: sc_runtime_db_sqlite::SqliteObservabilityEvent) -> Result<(), StorageError> { Ok(()) }
-        }
-        let r = rig();
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("persisted.db");
-        rusqlite::Connection::open(&path).unwrap().execute_batch("CREATE TABLE sc_cron_schedules(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL,body TEXT NOT NULL)").unwrap();
-        let open = || sc_runtime_db_sqlite::SharedDb::new(&path, Arc::new(Observer), Default::default()).unwrap();
-        let c = Cron::new(open(), r.registry.clone(), r.app.clone()).with_clock(r.clock.clone()).with_max_schedules(std::num::NonZeroU64::new(1).unwrap());
-        let (first, second) = tokio::join!(c.add(new("one", "fail")), c.add(new("two", "fail")));
-        let id = match (first, second) {
-            (Ok(id), Err(CronError::LimitReached { limit: 1 })) | (Err(CronError::LimitReached { limit: 1 }), Ok(id)) => id,
-            other => panic!("exactly one insert must fit: {other:?}"),
-        };
-        c.set_enabled(&id, false).await.unwrap();
-        assert!(matches!(c.add(new("disabled-counts", "ok")).await, Err(CronError::LimitReached { limit: 1 })));
-        let Err(CronError::Invoke(error)) = c.trigger(&id).await else { panic!("expected invoke error"); };
-        let due = c.list().await.unwrap()[0].next_due_at;
-        drop(c);
-        let reopened = Cron::new(open(), r.registry, r.app).with_clock(r.clock.clone());
-        let rows = reopened.list().await.unwrap();
-        assert_eq!(rows.len(), 1);
-        assert_eq!(rows[0].id, id);
-        assert!(!rows[0].enabled);
-        assert_eq!(rows[0].next_due_at, due);
-        assert_eq!(rows[0].last_run_at, Some(r.clock.now()));
-        assert_eq!(serde_json::to_value(&rows[0].last_error).unwrap(), serde_json::json!(error));
-        reopened.remove(&id).await.unwrap();
-        assert!(reopened.add(new("replacement", "ok")).await.unwrap().get() > id.get());
-    }).await;
 }
 
 #[tokio::test]

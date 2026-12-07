@@ -2568,13 +2568,26 @@ dependencies = [
  "chrono",
  "cron",
  "futures-util",
- "rusqlite",
  "sc-command",
  "sc-invoke",
  "sc-observability-types",
- "sc-runtime-db-sqlite",
  "sc-storage",
  "serde",
+ "serde_json",
+ "tokio",
+ "tokio-util",
+]
+
+[[package]]
+name = "sc-cron-sqlite-tests"
+version = "0.5.0"
+dependencies = [
+ "async-trait",
+ "rusqlite",
+ "sc-cron",
+ "sc-invoke",
+ "sc-runtime-db-sqlite",
+ "sc-storage",
  "serde_json",
  "tempfile",
  "tokio",

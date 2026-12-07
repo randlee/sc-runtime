@@ -1,0 +1,33 @@
+boundary_id = "BOUNDARY-sc-cron-sqlite-tests"
+owner_package = "sc-cron-sqlite-tests"
+owner_crate_path = "sc_cron_sqlite_tests"
+name = "sc-cron-sqlite-tests"
+
+[public]
+facade = "sc_cron_sqlite_tests"
+
+[implementation]
+type = "library"
+module = "sc_cron_sqlite_tests"
+visibility = "public"
+constructor = "public"
+
+[composition]
+roots = []
+
+[dependencies]
+allowed_dependents = []
+allowed_dependencies = []
+allowed_dev_dependencies = ["async-trait", "rusqlite", "sc-cron", "sc-invoke", "sc-runtime-db-sqlite", "sc-storage", "serde_json", "tempfile", "tokio", "tokio-util"]
+forbidden_edges = []
+
+[references]
+scope = "outside_owner_crate"
+forbidden = []
+
+[testing]
+allowed_test_double_paths = ["crates/sc-cron-sqlite-tests/tests/sqlite.rs"]
+forbidden_test_bypasses = []
+
+[status]
+state = "concrete_landed"
