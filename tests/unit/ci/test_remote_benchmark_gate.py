@@ -455,6 +455,18 @@ class ActiveBenchmarkDiscoveryTests(unittest.TestCase):
         with contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(self.gate.main(), 1)
 
+    def test_gate_host_refuses_labels_other_than_rand_m5_without_bypass(self):
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("SC_BENCH_GATE_ALLOW_ANY_HOST", None)
+            self.assertEqual(self.gate.assert_gate_host("rand-m5"), "rand-m5")
+            with self.assertRaises(self.gate.GateHostError):
+                self.gate.assert_gate_host("other-host")
+            with mock.patch.dict(os.environ, {"SC_BENCH_GATE_ALLOW_ANY_HOST": "0"}):
+                with self.assertRaises(self.gate.GateHostError):
+                    self.gate.assert_gate_host("other-host")
+            with mock.patch.dict(os.environ, {"SC_BENCH_GATE_ALLOW_ANY_HOST": "1"}):
+                self.assertEqual(self.gate.assert_gate_host("other-host"), "other-host")
+
     def test_hook_failure_fails_and_unrelated_subsystems_are_discovered(self):
         self.add("hook")
         self.add("sqlite")

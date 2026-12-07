@@ -133,7 +133,7 @@ def command(*args: str) -> str:
 
 
 def run_campaign() -> dict:
-    host = assert_gate_host(BENCH / "hook/baselines.json")
+    host = assert_gate_host()
     require_clean_source(ROOT)
     sha = command("git", "rev-parse", "HEAD")
     tag = (
