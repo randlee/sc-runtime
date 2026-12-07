@@ -70,15 +70,13 @@ pub(crate) async fn execute(
     if cancel.is_cancelled() {
         return Err(InvokeError::new(ErrorKind::Cancelled, "invoke cancelled"));
     }
-    let program = resolve_program(&launch.argv[0])
-        .map_err(|e| InvokeError::new(ErrorKind::SpawnFailed, e.to_string()))?;
     let cwd = match launch.cwd {
         Some(path) => PathBuf::from(path),
         None => std::env::current_dir().map_err(|e| invalid(e.to_string()))?,
     };
     let input = serde_json::to_vec(input).map_err(|e| invalid(e.to_string()))?;
     let spec = ChildSpec {
-        program: &program,
+        program: std::path::Path::new(&launch.argv[0]),
         args: launch.argv[1..].iter().map(OsString::from).collect(),
         cwd: &cwd,
         input: &input,
@@ -134,40 +132,6 @@ fn output(stdout: &[u8]) -> Result<Output, InvokeError> {
         })
         .collect()
 }
-fn resolve_program(program: &str) -> std::io::Result<PathBuf> {
-    let program = PathBuf::from(program);
-    if program.is_absolute() {
-        return Ok(program);
-    }
-    let cwd = std::env::current_dir()?;
-    if program.components().count() > 1 {
-        return Ok(cwd.join(program));
-    }
-    let path = std::env::var_os("PATH").ok_or_else(|| {
-        std::io::Error::new(std::io::ErrorKind::NotFound, "launch PATH unavailable")
-    })?;
-    for dir in std::env::split_paths(&path) {
-        let candidate = cwd.join(dir).join(&program);
-        if candidate.is_file() {
-            return Ok(candidate);
-        }
-        #[cfg(windows)]
-        for extension in std::env::var("PATHEXT")
-            .unwrap_or_else(|_| ".COM;.EXE;.BAT;.CMD".into())
-            .split(';')
-        {
-            let candidate = PathBuf::from(format!("{}{extension}", candidate.display()));
-            if candidate.is_file() {
-                return Ok(candidate);
-            }
-        }
-    }
-    Err(std::io::Error::new(
-        std::io::ErrorKind::NotFound,
-        "configured executable not found on launch PATH",
-    ))
-}
-
 async fn stop_reason(timeout: Duration, cancel: CancellationToken) -> ErrorKind {
     match tokio::time::timeout(timeout, cancel.cancelled()).await {
         Ok(()) => ErrorKind::Cancelled,
