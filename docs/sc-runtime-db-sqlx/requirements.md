@@ -1,12 +1,12 @@
 # sc-runtime-db-sqlx Requirements
 
-**Status:** Proposed. Decisions: [ADR-RUN-0023](../architecture.md) and [ADR-RUN-0026](../architecture.md). Amended 2026-12-07 to the phase-h storage design (owner ruling): the adapters implement the `sc-storage` traits `Reader<T>`, `Writer<T>` and `Transactional`.
+**Status:** REQ-DBSX-0001 is Active (phase-h); REQ-DBSX-0002 and NFR-DBSX-0001 are Proposed; REQ-DBSX-0003 is Deprecated. Decisions: [ADR-RUN-0023](../architecture.md) and [ADR-RUN-0026](../architecture.md). Amended 2026-12-07 to the phase-h storage design (owner ruling): the adapters implement the `sc-storage` traits `Reader<T>`, `Writer<T>` and `Transactional`.
 
-<!-- run-gh3i draft: proposed records below -->
+<!-- Statuses are tracked per record below. -->
 
 ## REQ-DBSX-0001: One sqlx adapter crate with an engine per cargo feature
 
-**Status:** Proposed  
+**Status:** Active
 **Version:** 0.1.0  
 **Created:** 2026-12-02  
 **Last Updated:** 2026-12-07  
@@ -177,7 +177,6 @@ Definitions: The admission workload is the worker count and the admission count 
 
 - In a Postgres campaign, the p50 writes per second of `sc-runtime-db-sqlx` MUST be at least the p50 writes per second of the old store.
 - In a MySQL campaign, the p50 writes per second of `sc-runtime-db-sqlx` MUST be at least the p50 writes per second of the old store.
-- The campaign report MUST be committed under `site/reports/benchmark-storage/`.
 
 ### Rationale
 
