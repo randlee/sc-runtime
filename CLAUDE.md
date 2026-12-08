@@ -98,3 +98,5 @@ Goal: working, deployable capability. Process serves it and never becomes the pr
 - **Null results are successes** ("checked X, found no material increment"). Unsupported claims are worse than silence.
 - **Metrics** predeclare their denominator and countermetric. Agreement between agents can raise confidence but is never independent evidence. Never silence stderr in commands that produce evidence.
 - **Name pathologies when they occur:** gate self-weakening, proof-class inflation, golden regeneration, tolerance widening, suppression-pragma laundering, refusal farming, follow-up laundering. The full catalog and countermeasures are in the `just-say-no-to-process-porn-and-ceremony` skill. Ask the operator for it if you can't find it.
+
+Standing rule (Rand, 2026-12-08): every non-compliant REQ, NFR or ADR record you touch must become Raptor-compatible and judge-jev approved, using judge-jev's req-author to write or repair it.
