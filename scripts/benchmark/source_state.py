@@ -58,7 +58,32 @@ def on_controlled_host() -> bool:
 
 def render_index(report_dir: Path, title: str) -> str:
     links = "".join(
-        f'<li><a href="{html.escape(p.name.replace(".campaign.json", ".html"))}">{html.escape(p.name)}</a></li>'
-        for p in sorted(report_dir.glob("*.campaign.json"), reverse=True)
+        f'<li><a href="{html.escape(p.name.replace(".summary.json", ".summary.html"))}">{html.escape(p.name.removesuffix(".summary.json"))}</a> · <a href="{html.escape(p.name)}">JSON values</a></li>'
+        for p in sorted(report_dir.glob("*.summary.json"), reverse=True)
     )
     return f'<!doctype html>\n<html lang="en"><meta charset="utf-8"><title>{title}</title><h1>{title}</h1><ul>{links}</ul></html>\n'
+
+
+def require_summary_values(payload) -> None:
+    """Prevent accidental publication/transfer of legacy samples or metadata dumps."""
+    raw_keys = {
+        "runs",
+        "rates",
+        "interval_rates",
+        "cold_ns",
+        "warm_ns",
+        "samples",
+        "processes",
+        "packages",
+        "resolve",
+    }
+    if isinstance(payload, dict):
+        if raw_keys.intersection(payload):
+            raise ValueError(
+                "raw measurements or metadata are not allowed in a summary"
+            )
+        for value in payload.values():
+            require_summary_values(value)
+    elif isinstance(payload, list):
+        for value in payload:
+            require_summary_values(value)

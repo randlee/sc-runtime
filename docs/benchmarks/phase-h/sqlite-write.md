@@ -1,15 +1,27 @@
-# Phase H SQLite write benchmark
+# SQLite benchmark summaries
 
-Source: `48f8ed02a4fc0c22bad8226768f141f639094c3b`. Reference: atm-core `08db61f4f4e5057b1f6b77301a9a6766b2224a1d`.
+These are recorded values for the named sources, not a fresh measurement of later code.
+The producer computes statistics once; the release gate checks compact-summary consistency,
+provenance and source freshness. It cannot recompute raw samples absent from Git.
 
-Write median: 159790.46 rows/s; reference: 44586.17 rows/s. Transaction median: 25909.63 rows/s; reference: 21564.86 rows/s.
+| Campaign | Write median / reference (rows/s) | Transaction median / reference (rows/s) | Samples | Errors |
+|---|---:|---:|---:|---:|
+| [2026-12-08 report](../../../site/reports/benchmark-sqlite/20261208T073701Z-rand-m5.summary.html) | 159,949.11 / 44,936.59 | 25,594.74 / 20,570.41 | 40 | 0 |
+| [2026-12-07 report](../../../site/reports/benchmark-sqlite/20261207T163841Z-rand-m5.summary.html) | 159,790.46 / 44,586.17 | 25,909.63 / 21,564.86 | 40 | 0 |
 
-Zero errors and admitted = completed = persisted for all samples. Raw campaign: [20261207T163841Z-rand-m5/campaign.json](sqlite-write-results/20261207T163841Z-rand-m5/campaign.json); [samples](sqlite-write-results/20261207T163841Z-rand-m5/samples.jsonl).
+The compact JSON summaries beside each report retain full-precision values and the recorded
+full source commit, benchmark tag, host, toolchain, start/end times, qualified reference
+and contention disposition. Unrecorded historical source branches remain unavailable.
+Both campaigns meet the current write median floor of 140,000 rows/s and transaction
+median floor of 24,000 rows/s, and exceed their corresponding reference medians.
+Row accounting is equal for all recorded samples.
 
-Measured tag: `benchmark-v0.5.0`. All 40 predeclared samples were retained, with no exclusions or reruns. Every sample has zero errors and admitted = completed = persisted rows; raw sample stderr is empty. Both cases exceed the reference median, and write exceeds the 46,000 rows/s floor. These measurements describe the named source, not full release acceptance.
+The December 7 source is `48f8ed02a4fc0c22bad8226768f141f639094c3b`
+(tag `benchmark-v0.5.0`); its original write floor was 46,000 rows/s.
+The December 8 source is `69320c25bc91a3e090450ec67cb6ab4b32ed42f5`
+(tag `benchmark-v0.5.0-rc.2`). The qualified reference is atm-core
+`08db61f4f4e5057b1f6b77301a9a6766b2224a1d`.
 
-The probes were freshly built with locked dependencies using Rust 1.98.1 and macOS SDK 26.5. SQLite and storage features resolve to `async` only, without `test-util`. The controller used Python 3.14.7; the Python hook used `/usr/bin/python3` 3.9.6 and the bash hook used Apple's jq 1.7.1. One pre-sample setup attempt selected Homebrew Cargo, which rejected Rustup's `+1.98.1`; its failure log is retained. The successful attempt selected Rustup shims before Homebrew in the process-local PATH, with an explicit Xcode SDK. No persistent host configuration changed.
-
-The team held builds and tests during the measured window. Jev work observed during setup had exited before the first sample; the final start snapshot showed no replacement Jev process or Cargo/Rust compiler/test gate. Ordinary herdr/cmux background activity remained. This was not a zero-load host, and the snapshots are not continuous monitoring. See [preflight, build hashes and tool versions](campaign-support/20261207T163253Z-rand-m5/preflight.json), [measurement start/end and exact commands](campaign-support/20261207T163253Z-rand-m5/measurement-state.json), and [retained setup logs and process snapshots](campaign-support/20261207T163253Z-rand-m5/).
-
-The companion [hook report](../../../site/reports/benchmark-hook/20261207T163836Z-rand-m5.html) retains 50 cold and 50 warm samples for each of Monty, Python and bash through sc-cron, with logging Off. Every invocation returned the expected output. Hook latency remains report-only.
+[All suites](../../../site/reports/benchmarks/index.html) include the companion hook
+latencies (report-only) and historical Monty compose reports. Statistical raw samples,
+CPU/process dumps, build logs and metadata dumps are not tracked.

@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>sc-runtime benchmark results</title>
+  <style type="text/css">
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; margin: 0; padding: 24px; color: #1f2937; background: #ffffff; line-height: 1.5; }
+    @media (prefers-color-scheme: dark) {
+      body { background: #0b1220; color: #e5e7eb; }
+      .section { background: #111827; border-color: #1f2937; }
+      table { background: #0f172a; }
+      th, td { border-color: #1f2937 !important; }
+      .icon-button { background: #1f2937; color: #cbd5e1; border-color: #374151; }
+      code { background: #1f2937; color: #e5e7eb; }
+      a { color: #93c5fd; }
+    }
+    :root[data-theme="dark"] body { background: #0b1220; color: #e5e7eb; }
+    :root[data-theme="dark"] .section { background: #111827; border-color: #1f2937; }
+    :root[data-theme="light"] body { background: #ffffff; color: #1f2937; }
+    header { border-bottom: 1px solid #e5e7eb; padding-bottom: 16px; margin-bottom: 20px; }
+    h1 { margin: 0 0 6px 0; font-size: 1.6rem; }
+    .subtitle { margin: 0 0 4px 0; color: #6b7280; }
+    .generated-at, .source-label { margin: 2px 0; font-size: 0.85rem; color: #6b7280; }
+    .status { font-weight: 700; padding: 4px 10px; border-radius: 999px; display: inline-block; font-size: 0.85em; border: 1px solid transparent; }
+    .status-pass { color: #065f46; background: #d1fae5; border-color: #6ee7b7; }
+    .status-drift { color: #92400e; background: #fef3c7; border-color: #f59e0b; }
+    .status-error { color: #991b1b; background: #fee2e2; border-color: #ef4444; }
+    .status-fail { color: #991b1b; background: #fee2e2; border-color: #ef4444; }
+    .status-info { color: #1e40af; background: #dbeafe; border-color: #3b82f6; }
+    .top-status { margin-top: 8px; }
+    nav.toc { margin: 16px 0; padding: 12px 16px; border: 1px solid #e5e7eb; border-radius: 10px; }
+    nav.toc ul { margin: 8px 0 0 0; padding-left: 20px; }
+    .summary-block { border: 1px solid #e5e7eb; border-radius: 10px; padding: 16px; margin: 16px 0; }
+    .section { border: 1px solid #e5e7eb; border-radius: 10px; padding: 16px; margin-top: 16px; }
+    .section-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+    .section-head h2 { margin: 0; font-size: 1.15rem; display: flex; align-items: center; gap: 10px; }
+    .section-actions { display: flex; gap: 8px; flex-shrink: 0; }
+    .icon-button { width: 30px; height: 30px; border-radius: 999px; border: 1px solid #cbd5e1; background: #ffffff; color: #334155; font-size: 14px; cursor: pointer; }
+    .icon-button:hover { filter: brightness(0.95); }
+    .section-summary { color: #374151; font-style: italic; }
+    .fragment-link { font-size: 0.9rem; }
+    .fragment-source { color: #6b7280; }
+    table { border-collapse: collapse; width: 100%; margin: 10px 0; }
+    th, td { border: 1px solid #e5e7eb; padding: 6px 10px; text-align: left; vertical-align: top; font-size: 0.9rem; }
+    thead th { background: #f3f4f6; }
+    :root[data-theme="dark"] thead th { background: #1f2937; }
+    @media (prefers-color-scheme: dark) { thead th { background: #1f2937; } }
+    code { background: #f3f4f6; padding: 1px 4px; border-radius: 4px; font-size: 0.9em; white-space: pre-wrap; word-break: break-word; }
+    .finding { border-top: 1px dashed #e5e7eb; padding-top: 10px; margin-top: 10px; }
+    dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 8px 0; }
+    dt { font-weight: 600; }
+    dd { margin: 0; }
+    .scratchpad { background: #f9fafb; border-left: 4px solid #3b82f6; padding: 12px; margin-top: 12px; border-radius: 4px; }
+    :root[data-theme="dark"] .scratchpad { background: #0f172a; }
+    .recommendations ul { padding-left: 20px; }
+    .metadata-table th { width: 260px; }
+    footer { margin-top: 24px; padding-top: 12px; border-top: 1px solid #e5e7eb; font-size: 0.85rem; color: #6b7280; }
+    table { display: block; overflow-x: auto; }
+    .benchmark-provenance { white-space: pre-wrap; overflow-wrap: anywhere; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>sc-runtime benchmark results</h1>
+    <p class="subtitle">All retained benchmark suites. SQLite floors: 140,000 write and 24,000 transaction rows/s plus the reference median. Hooks report latency only.</p>
+    <div class="top-status"><span class="status status-values">VALUES</span></div>
+  </header>
+
+  <section class="summary-block">
+    <div class="section-head">
+      <h2>Summary</h2>
+    </div>
+    <p>Producer-computed summary values. Raw measurements are not retained in Git or recomputed by the gate.</p>
+    <table class="session-summary">
+      <thead><tr><th scope="col">Benchmark suite</th><th scope="col">Samples</th><th scope="col">Errors</th><th scope="col">Result</th></tr></thead>
+      <tbody>
+        <tr>
+          <th scope="row">sc-runtime benchmark results</th>
+          <td>unavailable</td>
+          <td>unavailable</td>
+          <td><span class="status status-values">VALUES</span></td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+
+<section xmlns="http://www.w3.org/1999/xhtml" class="fuzz-agent fuzz-agent-values">
+  <header class="agent-header fuzz-agent-header">
+    <div>
+      <p class="eyebrow">Benchmark campaign</p>
+      <h2>sc-runtime benchmark results</h2>
+      <p class="agent-meta">sc-runtime benchmark results · historical</p>
+    </div>
+    <div class="agent-actions" role="group" aria-label="Copy worker data">
+      <button type="button" class="icon-button" title="Copy JSON" data-copy-text="{&quot;values&quot;: [{&quot;case_id&quot;: &quot;SQLite paired storage / 20261208T073701Z-rand-m5&quot;, &quot;description&quot;: &quot;write: 159,949.11 vs reference 44,936.59 rows/s; transaction: 25,594.74 vs reference 20,570.41 rows/s&quot;, &quot;outcome&quot;: &quot;PASS&quot;, &quot;href&quot;: &quot;../benchmark-sqlite/20261208T073701Z-rand-m5.summary.html&quot;}, {&quot;case_id&quot;: &quot;SQLite paired storage / 20261207T163841Z-rand-m5&quot;, &quot;description&quot;: &quot;write: 159,790.46 vs reference 44,586.17 rows/s; transaction: 25,909.63 vs reference 21,564.86 rows/s&quot;, &quot;outcome&quot;: &quot;PASS&quot;, &quot;href&quot;: &quot;../benchmark-sqlite/20261207T163841Z-rand-m5.summary.html&quot;}, {&quot;case_id&quot;: &quot;SQLite paired storage / 20261206T001158Z-rand-m5&quot;, &quot;description&quot;: &quot;write: 122,534.34 vs reference 42,805.77 rows/s; transaction: 25,108.12 vs reference 20,593.04 rows/s&quot;, &quot;outcome&quot;: &quot;FAIL&quot;, &quot;href&quot;: &quot;../benchmark-sqlite/20261206T001158Z-rand-m5.summary.html&quot;}, {&quot;case_id&quot;: &quot;Cron hooks / 20261208T073656Z-rand-m5&quot;, &quot;description&quot;: &quot;monty: cold median/p99 0.0747/0.7225, warm 0.0784/0.1125 ms; python: cold median/p99 42.5337/54.7930, warm 42.2679/43.2813 ms; process: cold median/p99 4.6625/5.4335, warm 4.7550/5.8806 ms&quot;, &quot;outcome&quot;: &quot;MEASURED&quot;, &quot;href&quot;: &quot;../benchmark-hook/20261208T073656Z-rand-m5.summary.html&quot;}, {&quot;case_id&quot;: &quot;Cron hooks / 20261207T163836Z-rand-m5&quot;, &quot;description&quot;: &quot;monty: cold median/p99 0.1449/1.8034, warm 0.1169/0.1590 ms; python: cold median/p99 43.6793/104.1940, warm 43.5300/49.1208 ms; process: cold median/p99 4.5562/5.6880, warm 4.8316/5.8522 ms&quot;, &quot;outcome&quot;: &quot;MEASURED&quot;, &quot;href&quot;: &quot;../benchmark-hook/20261207T163836Z-rand-m5.summary.html&quot;}, {&quot;case_id&quot;: &quot;Historical Monty compose / 20261204T013527Z-rand-m5&quot;, &quot;description&quot;: &quot;cli: 3.562843 ms/run; py_render: 20.0187 ms/run; py_hook: 61.950086 ms/run; monty: 2.772886 ms/run; production_bridge: 2.84523 ms/run&quot;, &quot;outcome&quot;: &quot;MEASURED&quot;, &quot;href&quot;: &quot;../benchmark-monty/20261204T013527Z-rand-m5.summary.html&quot;}, {&quot;case_id&quot;: &quot;Historical Monty compose / 20261204T001503Z-rand-m5&quot;, &quot;description&quot;: &quot;cli: 3.306438 ms/run; py_render: 20.821591 ms/run; py_hook: 61.504101 ms/run; monty: 2.751555 ms/run; production_bridge: 2.56964 ms/run&quot;, &quot;outcome&quot;: &quot;MEASURED&quot;, &quot;href&quot;: &quot;../benchmark-monty/20261204T001503Z-rand-m5.summary.html&quot;}, {&quot;case_id&quot;: &quot;Historical Monty compose / 20261204T000149Z-rand-m5&quot;, &quot;description&quot;: &quot;cli: 2.9248979999999998 ms/run; py_render: 18.846337000000002 ms/run; py_hook: 60.258919 ms/run; monty: 2.9295839999999997 ms/run; production_bridge: 2.4944830000000002 ms/run&quot;, &quot;outcome&quot;: &quot;MEASURED&quot;, &quot;href&quot;: &quot;../benchmark-monty/20261204T000149Z-rand-m5.summary.html&quot;}, {&quot;case_id&quot;: &quot;Historical Monty compose / 20261123T075626Z-rand-m5&quot;, &quot;description&quot;: &quot;cli: 2.067837 ms/run; py_render: 13.312201 ms/run; py_hook: 16.248287 ms/run; monty: 2.09705 ms/run; production_bridge: 3.009937 ms/run&quot;, &quot;outcome&quot;: &quot;MEASURED&quot;, &quot;href&quot;: &quot;../benchmark-monty/20261123T075626Z-rand-m5.summary.html&quot;}, {&quot;case_id&quot;: &quot;Historical Monty compose / 20261123T012529Z-rand-m5&quot;, &quot;description&quot;: &quot;cli: 2.334308 ms/run; py_render: 14.023990999999999 ms/run; py_hook: 17.345064999999998 ms/run; monty: 2.155658 ms/run; production_bridge: 3.510495 ms/run&quot;, &quot;outcome&quot;: &quot;MEASURED&quot;, &quot;href&quot;: &quot;../benchmark-monty/20261123T012529Z-rand-m5.summary.html&quot;}, {&quot;case_id&quot;: &quot;Historical Monty compose / 20261106T105610Z-rand-m5&quot;, &quot;description&quot;: &quot;cli: 2.2266220000000003 ms/run; py_render: 14.246256 ms/run; py_hook: 17.695465000000002 ms/run; monty: 2.285784 ms/run; production_bridge: 3.5098260000000003 ms/run&quot;, &quot;outcome&quot;: &quot;MEASURED&quot;, &quot;href&quot;: &quot;../benchmark-monty/20261106T105610Z-rand-m5.summary.html&quot;}, {&quot;case_id&quot;: &quot;Historical Monty compose / 20261102T055137Z-rand-m5&quot;, &quot;description&quot;: &quot;cli: 2.200204 ms/run; py_render: 13.793804999999999 ms/run; py_hook: 16.846043 ms/run; monty: 2.1723250000000003 ms/run; production_bridge: 3.476308 ms/run&quot;, &quot;outcome&quot;: &quot;MEASURED&quot;, &quot;href&quot;: &quot;../benchmark-monty/20261102T055137Z-rand-m5.summary.html&quot;}, {&quot;case_id&quot;: &quot;Historical Monty compose / 20261102T032516Z-rand-m5&quot;, &quot;description&quot;: &quot;cli: 2.418344 ms/run; py_render: 14.493559 ms/run; py_hook: 17.697213 ms/run; monty: 2.1467359999999998 ms/run; production_bridge: 3.024016 ms/run&quot;, &quot;outcome&quot;: &quot;MEASURED&quot;, &quot;href&quot;: &quot;../benchmark-monty/20261102T032516Z-rand-m5.summary.html&quot;}, {&quot;case_id&quot;: &quot;Historical Monty compose / 20261102T031602Z-rand-m5&quot;, &quot;description&quot;: &quot;cli: 2.204806 ms/run; py_render: 14.159879 ms/run; py_hook: 17.174495 ms/run; monty: 2.144494 ms/run; production_bridge: 3.537705 ms/run&quot;, &quot;outcome&quot;: &quot;MEASURED&quot;, &quot;href&quot;: &quot;../benchmark-monty/20261102T031602Z-rand-m5.summary.html&quot;}, {&quot;case_id&quot;: &quot;Historical Monty compose / 20261102T013737Z-rand-m5&quot;, &quot;description&quot;: &quot;cli: 2.156945 ms/run; py_render: 13.970687 ms/run; py_hook: 17.224733 ms/run; monty: 2.1228879999999997 ms/run; production_bridge: 3.545201 ms/run&quot;, &quot;outcome&quot;: &quot;MEASURED&quot;, &quot;href&quot;: &quot;../benchmark-monty/20261102T013737Z-rand-m5.summary.html&quot;}, {&quot;case_id&quot;: &quot;Historical Monty compose / 20261102T010758Z-rand-m5&quot;, &quot;description&quot;: &quot;cli: 2.308381 ms/run; py_render: 14.729975 ms/run; py_hook: 18.005615 ms/run; monty: 2.26597 ms/run; production_bridge: 3.53298 ms/run&quot;, &quot;outcome&quot;: &quot;MEASURED&quot;, &quot;href&quot;: &quot;../benchmark-monty/20261102T010758Z-rand-m5.summary.html&quot;}, {&quot;case_id&quot;: &quot;Historical Monty compose / 20261031T233507Z-rand-m5&quot;, &quot;description&quot;: &quot;cli: 2.559593 ms/run; py_render: 14.016356 ms/run; py_hook: 17.153154999999998 ms/run; monty: 2.1409089999999997 ms/run; production_bridge: 3.026118 ms/run&quot;, &quot;outcome&quot;: &quot;MEASURED&quot;, &quot;href&quot;: &quot;../benchmark-monty/20261031T233507Z-rand-m5.summary.html&quot;}, {&quot;case_id&quot;: &quot;Historical Monty compose / 20261031T230610Z-rand-m5&quot;, &quot;description&quot;: &quot;cli: 2.4189469999999997 ms/run; py_render: 14.003593 ms/run; py_hook: 17.104913 ms/run; monty: 2.2277310000000003 ms/run; production_bridge: 3.526326 ms/run&quot;, &quot;outcome&quot;: &quot;MEASURED&quot;, &quot;href&quot;: &quot;../benchmark-monty/20261031T230610Z-rand-m5.summary.html&quot;}, {&quot;case_id&quot;: &quot;Historical Monty compose / 20261031T230456Z-rand-m5&quot;, &quot;description&quot;: &quot;cli: 2.506248 ms/run; py_render: 14.389434 ms/run; py_hook: 17.657626 ms/run; monty: 2.55872 ms/run; production_bridge: 3.507095 ms/run&quot;, &quot;outcome&quot;: &quot;MEASURED&quot;, &quot;href&quot;: &quot;../benchmark-monty/20261031T230456Z-rand-m5.summary.html&quot;}, {&quot;case_id&quot;: &quot;Historical Monty compose / 20261031T225222Z-rand-m5&quot;, &quot;description&quot;: &quot;cli: 2.557177 ms/run; py_render: 15.988148 ms/run; py_hook: 21.134418 ms/run; monty: 2.653844 ms/run; production_bridge: 3.746862 ms/run&quot;, &quot;outcome&quot;: &quot;MEASURED&quot;, &quot;href&quot;: &quot;../benchmark-monty/20261031T225222Z-rand-m5.summary.html&quot;}, {&quot;case_id&quot;: &quot;Historical Monty compose / 20261031T225057Z-rand-m5&quot;, &quot;description&quot;: &quot;cli: 2.308395 ms/run; py_render: 14.986009 ms/run; py_hook: 18.850413 ms/run; monty: 2.434793 ms/run; production_bridge: 3.566509 ms/run&quot;, &quot;outcome&quot;: &quot;MEASURED&quot;, &quot;href&quot;: &quot;../benchmark-monty/20261031T225057Z-rand-m5.summary.html&quot;}, {&quot;case_id&quot;: &quot;Historical Monty compose / 20261028T230213Z-Mac&quot;, &quot;description&quot;: &quot;cli: 3.051487 ms/run; py_render: 19.409991 ms/run; py_hook: 21.288075 ms/run; monty: 3.138726 ms/run; production_bridge: 13.74277 ms/run&quot;, &quot;outcome&quot;: &quot;MEASURED&quot;, &quot;href&quot;: &quot;../benchmark-monty/20261028T230213Z-Mac.summary.html&quot;}], &quot;provenance&quot;: {&quot;Suites&quot;: &quot;SQLite paired storage; Cron hooks (Monty, Python, process); historical Monty compose.&quot;, &quot;Audit&quot;: &quot;Each linked report shows its recorded branch, full source commit, benchmark tag, host, toolchain and timestamps. Missing historical provenance is marked unavailable.&quot;, &quot;Gate&quot;: &quot;Producer-computed values only. No raw-sample recomputation by the gate; source freshness is still required for release.&quot;}}">{}</button>
+      <button type="button" class="icon-button" title="Copy Context" data-copy-text="Suites: SQLite paired storage; Cron hooks (Monty, Python, process); historical Monty compose.
+Audit: Each linked report shows its recorded branch, full source commit, benchmark tag, host, toolchain and timestamps. Missing historical provenance is marked unavailable.
+Gate: Producer-computed values only. No raw-sample recomputation by the gate; source freshness is still required for release.">⎘</button>
+    </div>
+  </header>
+
+  <p class="status">
+    <span class="status status-info">VALUES</span>
+  </p>
+
+  <table class="agent-results">
+    <thead><tr><th scope="col">Benchmark</th><th scope="col">Samples</th><th scope="col">Errors</th><th scope="col">Result</th></tr></thead>
+    <tbody>
+      <tr>
+        <th scope="row">All retained benchmark suites. SQLite floors: 140,000 write and 24,000 transaction rows/s plus the reference median. Hooks report latency only.</th>
+        <td>unavailable</td>
+        <td>unavailable</td>
+        <td>
+          <span class="status status-info">VALUES</span>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <p class="benchmark-provenance">Suites: SQLite paired storage; Cron hooks (Monty, Python, process); historical Monty compose.
+Audit: Each linked report shows its recorded branch, full source commit, benchmark tag, host, toolchain and timestamps. Missing historical provenance is marked unavailable.
+Gate: Producer-computed values only. No raw-sample recomputation by the gate; source freshness is still required for release.</p>
+
+  <section class="test-inputs">
+    <h3>Results</h3>
+    <table>
+      <thead><tr><th scope="col">Case</th><th scope="col">Summary values</th><th scope="col">Outcome</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">SQLite paired storage / 20261208T073701Z-rand-m5</th><td><a href="../benchmark-sqlite/20261208T073701Z-rand-m5.summary.html">write: 159,949.11 vs reference 44,936.59 rows/s; transaction: 25,594.74 vs reference 20,570.41 rows/s</a></td><td>PASS</td></tr>
+        <tr><th scope="row">SQLite paired storage / 20261207T163841Z-rand-m5</th><td><a href="../benchmark-sqlite/20261207T163841Z-rand-m5.summary.html">write: 159,790.46 vs reference 44,586.17 rows/s; transaction: 25,909.63 vs reference 21,564.86 rows/s</a></td><td>PASS</td></tr>
+        <tr><th scope="row">SQLite paired storage / 20261206T001158Z-rand-m5</th><td><a href="../benchmark-sqlite/20261206T001158Z-rand-m5.summary.html">write: 122,534.34 vs reference 42,805.77 rows/s; transaction: 25,108.12 vs reference 20,593.04 rows/s</a></td><td>FAIL</td></tr>
+        <tr><th scope="row">Cron hooks / 20261208T073656Z-rand-m5</th><td><a href="../benchmark-hook/20261208T073656Z-rand-m5.summary.html">monty: cold median/p99 0.0747/0.7225, warm 0.0784/0.1125 ms; python: cold median/p99 42.5337/54.7930, warm 42.2679/43.2813 ms; process: cold median/p99 4.6625/5.4335, warm 4.7550/5.8806 ms</a></td><td>MEASURED</td></tr>
+        <tr><th scope="row">Cron hooks / 20261207T163836Z-rand-m5</th><td><a href="../benchmark-hook/20261207T163836Z-rand-m5.summary.html">monty: cold median/p99 0.1449/1.8034, warm 0.1169/0.1590 ms; python: cold median/p99 43.6793/104.1940, warm 43.5300/49.1208 ms; process: cold median/p99 4.5562/5.6880, warm 4.8316/5.8522 ms</a></td><td>MEASURED</td></tr>
+        <tr><th scope="row">Historical Monty compose / 20261204T013527Z-rand-m5</th><td><a href="../benchmark-monty/20261204T013527Z-rand-m5.summary.html">cli: 3.562843 ms/run; py_render: 20.0187 ms/run; py_hook: 61.950086 ms/run; monty: 2.772886 ms/run; production_bridge: 2.84523 ms/run</a></td><td>MEASURED</td></tr>
+        <tr><th scope="row">Historical Monty compose / 20261204T001503Z-rand-m5</th><td><a href="../benchmark-monty/20261204T001503Z-rand-m5.summary.html">cli: 3.306438 ms/run; py_render: 20.821591 ms/run; py_hook: 61.504101 ms/run; monty: 2.751555 ms/run; production_bridge: 2.56964 ms/run</a></td><td>MEASURED</td></tr>
+        <tr><th scope="row">Historical Monty compose / 20261204T000149Z-rand-m5</th><td><a href="../benchmark-monty/20261204T000149Z-rand-m5.summary.html">cli: 2.9248979999999998 ms/run; py_render: 18.846337000000002 ms/run; py_hook: 60.258919 ms/run; monty: 2.9295839999999997 ms/run; production_bridge: 2.4944830000000002 ms/run</a></td><td>MEASURED</td></tr>
+        <tr><th scope="row">Historical Monty compose / 20261123T075626Z-rand-m5</th><td><a href="../benchmark-monty/20261123T075626Z-rand-m5.summary.html">cli: 2.067837 ms/run; py_render: 13.312201 ms/run; py_hook: 16.248287 ms/run; monty: 2.09705 ms/run; production_bridge: 3.009937 ms/run</a></td><td>MEASURED</td></tr>
+        <tr><th scope="row">Historical Monty compose / 20261123T012529Z-rand-m5</th><td><a href="../benchmark-monty/20261123T012529Z-rand-m5.summary.html">cli: 2.334308 ms/run; py_render: 14.023990999999999 ms/run; py_hook: 17.345064999999998 ms/run; monty: 2.155658 ms/run; production_bridge: 3.510495 ms/run</a></td><td>MEASURED</td></tr>
+        <tr><th scope="row">Historical Monty compose / 20261106T105610Z-rand-m5</th><td><a href="../benchmark-monty/20261106T105610Z-rand-m5.summary.html">cli: 2.2266220000000003 ms/run; py_render: 14.246256 ms/run; py_hook: 17.695465000000002 ms/run; monty: 2.285784 ms/run; production_bridge: 3.5098260000000003 ms/run</a></td><td>MEASURED</td></tr>
+        <tr><th scope="row">Historical Monty compose / 20261102T055137Z-rand-m5</th><td><a href="../benchmark-monty/20261102T055137Z-rand-m5.summary.html">cli: 2.200204 ms/run; py_render: 13.793804999999999 ms/run; py_hook: 16.846043 ms/run; monty: 2.1723250000000003 ms/run; production_bridge: 3.476308 ms/run</a></td><td>MEASURED</td></tr>
+        <tr><th scope="row">Historical Monty compose / 20261102T032516Z-rand-m5</th><td><a href="../benchmark-monty/20261102T032516Z-rand-m5.summary.html">cli: 2.418344 ms/run; py_render: 14.493559 ms/run; py_hook: 17.697213 ms/run; monty: 2.1467359999999998 ms/run; production_bridge: 3.024016 ms/run</a></td><td>MEASURED</td></tr>
+        <tr><th scope="row">Historical Monty compose / 20261102T031602Z-rand-m5</th><td><a href="../benchmark-monty/20261102T031602Z-rand-m5.summary.html">cli: 2.204806 ms/run; py_render: 14.159879 ms/run; py_hook: 17.174495 ms/run; monty: 2.144494 ms/run; production_bridge: 3.537705 ms/run</a></td><td>MEASURED</td></tr>
+        <tr><th scope="row">Historical Monty compose / 20261102T013737Z-rand-m5</th><td><a href="../benchmark-monty/20261102T013737Z-rand-m5.summary.html">cli: 2.156945 ms/run; py_render: 13.970687 ms/run; py_hook: 17.224733 ms/run; monty: 2.1228879999999997 ms/run; production_bridge: 3.545201 ms/run</a></td><td>MEASURED</td></tr>
+        <tr><th scope="row">Historical Monty compose / 20261102T010758Z-rand-m5</th><td><a href="../benchmark-monty/20261102T010758Z-rand-m5.summary.html">cli: 2.308381 ms/run; py_render: 14.729975 ms/run; py_hook: 18.005615 ms/run; monty: 2.26597 ms/run; production_bridge: 3.53298 ms/run</a></td><td>MEASURED</td></tr>
+        <tr><th scope="row">Historical Monty compose / 20261031T233507Z-rand-m5</th><td><a href="../benchmark-monty/20261031T233507Z-rand-m5.summary.html">cli: 2.559593 ms/run; py_render: 14.016356 ms/run; py_hook: 17.153154999999998 ms/run; monty: 2.1409089999999997 ms/run; production_bridge: 3.026118 ms/run</a></td><td>MEASURED</td></tr>
+        <tr><th scope="row">Historical Monty compose / 20261031T230610Z-rand-m5</th><td><a href="../benchmark-monty/20261031T230610Z-rand-m5.summary.html">cli: 2.4189469999999997 ms/run; py_render: 14.003593 ms/run; py_hook: 17.104913 ms/run; monty: 2.2277310000000003 ms/run; production_bridge: 3.526326 ms/run</a></td><td>MEASURED</td></tr>
+        <tr><th scope="row">Historical Monty compose / 20261031T230456Z-rand-m5</th><td><a href="../benchmark-monty/20261031T230456Z-rand-m5.summary.html">cli: 2.506248 ms/run; py_render: 14.389434 ms/run; py_hook: 17.657626 ms/run; monty: 2.55872 ms/run; production_bridge: 3.507095 ms/run</a></td><td>MEASURED</td></tr>
+        <tr><th scope="row">Historical Monty compose / 20261031T225222Z-rand-m5</th><td><a href="../benchmark-monty/20261031T225222Z-rand-m5.summary.html">cli: 2.557177 ms/run; py_render: 15.988148 ms/run; py_hook: 21.134418 ms/run; monty: 2.653844 ms/run; production_bridge: 3.746862 ms/run</a></td><td>MEASURED</td></tr>
+        <tr><th scope="row">Historical Monty compose / 20261031T225057Z-rand-m5</th><td><a href="../benchmark-monty/20261031T225057Z-rand-m5.summary.html">cli: 2.308395 ms/run; py_render: 14.986009 ms/run; py_hook: 18.850413 ms/run; monty: 2.434793 ms/run; production_bridge: 3.566509 ms/run</a></td><td>MEASURED</td></tr>
+        <tr><th scope="row">Historical Monty compose / 20261028T230213Z-Mac</th><td><a href="../benchmark-monty/20261028T230213Z-Mac.summary.html">cli: 3.051487 ms/run; py_render: 19.409991 ms/run; py_hook: 21.288075 ms/run; monty: 3.138726 ms/run; production_bridge: 13.74277 ms/run</a></td><td>MEASURED</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+</section>
+
+
+
+  <footer>
+  </footer>
+
+  <script>
+    document.addEventListener("click", async function (event) {
+      var button = event.target.closest("[data-copy-text]");
+      if (!button) return;
+      var text = button.getAttribute("data-copy-text") || "";
+      try {
+        await navigator.clipboard.writeText(text);
+        button.setAttribute("title", "Copied");
+      } catch (err) {
+        button.setAttribute("title", "Copy failed");
+      }
+    });
+  </script>
+</body>
+</html>

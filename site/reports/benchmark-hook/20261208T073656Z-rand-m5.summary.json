@@ -1,0 +1,54 @@
+{
+  "campaign_id": "20261208T073656Z-rand-m5",
+  "git_sha": "69320c25bc91a3e090450ec67cb6ab4b32ed42f5",
+  "benchmark_tag": "benchmark-v0.5.0-rc.2",
+  "host": "rand-m5",
+  "account": "atmbench",
+  "controlled_host": true,
+  "rustc": "rustc 1.98.1 (48a229cea 2026-09-01)",
+  "cargo_profile": "release",
+  "harness": "scripts/benchmark/hook/harness",
+  "utc": "2026-12-08T07:36:56Z",
+  "status": "MEASURED",
+  "schema": "sc-runtime/benchmark-hook-summary/v1",
+  "source_branch": null,
+  "cases": [
+    {
+      "kind": "monty",
+      "output_matches": true,
+      "error_count": 0,
+      "cold_count": 50,
+      "cold_median_ms": 0.074708,
+      "cold_p99_ms": 0.7225,
+      "warm_count": 50,
+      "warm_median_ms": 0.0783955,
+      "warm_p99_ms": 0.1125
+    },
+    {
+      "kind": "python",
+      "output_matches": true,
+      "error_count": 0,
+      "cold_count": 50,
+      "cold_median_ms": 42.5336665,
+      "cold_p99_ms": 54.793041,
+      "warm_count": 50,
+      "warm_median_ms": 42.267875,
+      "warm_p99_ms": 43.281292
+    },
+    {
+      "kind": "process",
+      "output_matches": true,
+      "error_count": 0,
+      "cold_count": 50,
+      "cold_median_ms": 4.662521,
+      "cold_p99_ms": 5.433458,
+      "warm_count": 50,
+      "warm_median_ms": 4.755042,
+      "warm_p99_ms": 5.880625
+    }
+  ],
+  "report_html": "20261208T073656Z-rand-m5.summary.html",
+  "start_utc": "2026-12-08T07:36:56.032944+00:00",
+  "end_utc": "2026-12-08T07:37:01.348062+00:00",
+  "contention": "Team heavy jobs held; observed OS activity retained under lead disposition 01M9A99BHJXP7NJ6MZDN37SZPA. Post-launch syspolicyd about 9\u201314% CPU. No zero-load or continuous-monitoring claim."
+}

@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Historical Monty compose benchmark</title>
+  <style type="text/css">
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; margin: 0; padding: 24px; color: #1f2937; background: #ffffff; line-height: 1.5; }
+    @media (prefers-color-scheme: dark) {
+      body { background: #0b1220; color: #e5e7eb; }
+      .section { background: #111827; border-color: #1f2937; }
+      table { background: #0f172a; }
+      th, td { border-color: #1f2937 !important; }
+      .icon-button { background: #1f2937; color: #cbd5e1; border-color: #374151; }
+      code { background: #1f2937; color: #e5e7eb; }
+      a { color: #93c5fd; }
+    }
+    :root[data-theme="dark"] body { background: #0b1220; color: #e5e7eb; }
+    :root[data-theme="dark"] .section { background: #111827; border-color: #1f2937; }
+    :root[data-theme="light"] body { background: #ffffff; color: #1f2937; }
+    header { border-bottom: 1px solid #e5e7eb; padding-bottom: 16px; margin-bottom: 20px; }
+    h1 { margin: 0 0 6px 0; font-size: 1.6rem; }
+    .subtitle { margin: 0 0 4px 0; color: #6b7280; }
+    .generated-at, .source-label { margin: 2px 0; font-size: 0.85rem; color: #6b7280; }
+    .status { font-weight: 700; padding: 4px 10px; border-radius: 999px; display: inline-block; font-size: 0.85em; border: 1px solid transparent; }
+    .status-pass { color: #065f46; background: #d1fae5; border-color: #6ee7b7; }
+    .status-drift { color: #92400e; background: #fef3c7; border-color: #f59e0b; }
+    .status-error { color: #991b1b; background: #fee2e2; border-color: #ef4444; }
+    .status-fail { color: #991b1b; background: #fee2e2; border-color: #ef4444; }
+    .status-info { color: #1e40af; background: #dbeafe; border-color: #3b82f6; }
+    .top-status { margin-top: 8px; }
+    nav.toc { margin: 16px 0; padding: 12px 16px; border: 1px solid #e5e7eb; border-radius: 10px; }
+    nav.toc ul { margin: 8px 0 0 0; padding-left: 20px; }
+    .summary-block { border: 1px solid #e5e7eb; border-radius: 10px; padding: 16px; margin: 16px 0; }
+    .section { border: 1px solid #e5e7eb; border-radius: 10px; padding: 16px; margin-top: 16px; }
+    .section-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+    .section-head h2 { margin: 0; font-size: 1.15rem; display: flex; align-items: center; gap: 10px; }
+    .section-actions { display: flex; gap: 8px; flex-shrink: 0; }
+    .icon-button { width: 30px; height: 30px; border-radius: 999px; border: 1px solid #cbd5e1; background: #ffffff; color: #334155; font-size: 14px; cursor: pointer; }
+    .icon-button:hover { filter: brightness(0.95); }
+    .section-summary { color: #374151; font-style: italic; }
+    .fragment-link { font-size: 0.9rem; }
+    .fragment-source { color: #6b7280; }
+    table { border-collapse: collapse; width: 100%; margin: 10px 0; }
+    th, td { border: 1px solid #e5e7eb; padding: 6px 10px; text-align: left; vertical-align: top; font-size: 0.9rem; }
+    thead th { background: #f3f4f6; }
+    :root[data-theme="dark"] thead th { background: #1f2937; }
+    @media (prefers-color-scheme: dark) { thead th { background: #1f2937; } }
+    code { background: #f3f4f6; padding: 1px 4px; border-radius: 4px; font-size: 0.9em; white-space: pre-wrap; word-break: break-word; }
+    .finding { border-top: 1px dashed #e5e7eb; padding-top: 10px; margin-top: 10px; }
+    dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 8px 0; }
+    dt { font-weight: 600; }
+    dd { margin: 0; }
+    .scratchpad { background: #f9fafb; border-left: 4px solid #3b82f6; padding: 12px; margin-top: 12px; border-radius: 4px; }
+    :root[data-theme="dark"] .scratchpad { background: #0f172a; }
+    .recommendations ul { padding-left: 20px; }
+    .metadata-table th { width: 260px; }
+    footer { margin-top: 24px; padding-top: 12px; border-top: 1px solid #e5e7eb; font-size: 0.85rem; color: #6b7280; }
+    table { display: block; overflow-x: auto; }
+    .benchmark-provenance { white-space: pre-wrap; overflow-wrap: anywhere; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Historical Monty compose benchmark</h1>
+    <p class="subtitle">Historical Monty compose suite; missing branch/tag provenance is unavailable, not inferred.</p>
+    <p class="source-label">Source: 2a1fffb4003c9797ea22c022617db80f8d3bc437</p>
+    <div class="top-status"><span class="status status-measured">MEASURED</span></div>
+  </header>
+
+  <section class="summary-block">
+    <div class="section-head">
+      <h2>Summary</h2>
+    </div>
+    <p>Producer-computed summary values. Raw measurements are not retained in Git or recomputed by the gate.</p>
+    <table class="session-summary">
+      <thead><tr><th scope="col">Benchmark suite</th><th scope="col">Samples</th><th scope="col">Errors</th><th scope="col">Result</th></tr></thead>
+      <tbody>
+        <tr>
+          <th scope="row">Historical Monty compose benchmark</th>
+          <td>150</td>
+          <td>unavailable</td>
+          <td><span class="status status-measured">MEASURED</span></td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+
+<section xmlns="http://www.w3.org/1999/xhtml" class="fuzz-agent fuzz-agent-measured">
+  <header class="agent-header fuzz-agent-header">
+    <div>
+      <p class="eyebrow">Benchmark campaign</p>
+      <h2>Historical Monty compose benchmark</h2>
+      <p class="agent-meta">20261028T230213Z-Mac · Mac</p>
+    </div>
+    <div class="agent-actions" role="group" aria-label="Copy worker data">
+      <button type="button" class="icon-button" title="Copy JSON" data-copy-text="{&quot;campaign_id&quot;: &quot;20261028T230213Z-Mac&quot;, &quot;host&quot;: &quot;Mac&quot;, &quot;git_sha&quot;: &quot;2a1fffb4003c9797ea22c022617db80f8d3bc437&quot;, &quot;rustc&quot;: &quot;rustc 1.96.1 (31fca3adb 2026-06-26)&quot;, &quot;utc&quot;: &quot;2026-10-28T23:02:13Z&quot;, &quot;status&quot;: &quot;MEASURED&quot;, &quot;cargo_profile&quot;: &quot;release&quot;, &quot;sc_compose_cli_version&quot;: &quot;sc-compose 1.7.0&quot;, &quot;schema&quot;: &quot;sc-runtime/benchmark-monty-summary/v1&quot;, &quot;source_branch&quot;: null, &quot;benchmark_tag&quot;: null, &quot;report_html&quot;: &quot;20261028T230213Z-Mac.summary.html&quot;, &quot;cases&quot;: [{&quot;id&quot;: &quot;cli&quot;, &quot;label&quot;: &quot;sc_compose_cli_only&quot;, &quot;strategy&quot;: &quot;Direct `sc-compose render --mode file` against a fixed temp-root template and JSON var-file. No sc-cron, no Monty, no Python\u2014baseline for what a host bridge should call.&quot;, &quot;ms_per_run&quot;: 3.051487, &quot;skipped&quot;: false, &quot;skip_reason&quot;: null, &quot;timed_iters&quot;: 30, &quot;total_ms&quot;: 91.54462500000001, &quot;max_ms_per_run&quot;: null, &quot;status&quot;: &quot;MEASURED&quot;, &quot;in_process_rss_bytes&quot;: null, &quot;in_process_rss_note&quot;: null, &quot;subprocess_rss_bytes&quot;: 6455296, &quot;subprocess_rss_note&quot;: &quot;One-shot subprocess via /usr/bin/time -l (peak memory footprint)&quot;}, {&quot;id&quot;: &quot;py_render&quot;, &quot;label&quot;: &quot;python_render_only&quot;, &quot;strategy&quot;: &quot;Fresh `python3 -c` each tick: import PyO3 `sc_compose`, call `render_template(str, dict)`. Models per-tick cold subprocess + interpreter startup (worst case for compose in Python).&quot;, &quot;ms_per_run&quot;: 19.409991, &quot;skipped&quot;: false, &quot;skip_reason&quot;: null, &quot;timed_iters&quot;: 30, &quot;total_ms&quot;: 582.29975, &quot;max_ms_per_run&quot;: null, &quot;status&quot;: &quot;MEASURED&quot;, &quot;in_process_rss_bytes&quot;: null, &quot;in_process_rss_note&quot;: null, &quot;subprocess_rss_bytes&quot;: 14614528, &quot;subprocess_rss_note&quot;: &quot;One-shot subprocess via /usr/bin/time -l (peak memory footprint)&quot;}, {&quot;id&quot;: &quot;py_hook&quot;, &quot;label&quot;: &quot;cpython_hook (PythonHook::invoke)&quot;, &quot;strategy&quot;: &quot;Full sc-cron path: `PythonHook` spawns `python3 &lt;fixture&gt;` with `cron.tick`, hook JSON on stdin; fixture calls `sc_compose.render_template` from payload. Production `HookTarget::Python` pattern (isolated child + timeout/kill).&quot;, &quot;ms_per_run&quot;: 21.288075, &quot;skipped&quot;: false, &quot;skip_reason&quot;: null, &quot;timed_iters&quot;: 30, &quot;total_ms&quot;: 638.64225, &quot;max_ms_per_run&quot;: null, &quot;status&quot;: &quot;MEASURED&quot;, &quot;in_process_rss_bytes&quot;: null, &quot;in_process_rss_note&quot;: null, &quot;subprocess_rss_bytes&quot;: 14811136, &quot;subprocess_rss_note&quot;: &quot;One-shot subprocess via /usr/bin/time -l (peak memory footprint)&quot;}, {&quot;id&quot;: &quot;monty&quot;, &quot;label&quot;: &quot;monty_host_bridge + sc-compose CLI&quot;, &quot;strategy&quot;: &quot;Lab only (not production sc-cron yet): `MontyRepl::feed_start` runs snippet `render_template(...)`; host registers ext fn `render_template`, resumes with output from Rust `sc-compose` CLI (same temp-root files). Hook logic stays in Monty; compose stays out of CPython.&quot;, &quot;ms_per_run&quot;: 3.138726, &quot;skipped&quot;: false, &quot;skip_reason&quot;: null, &quot;timed_iters&quot;: 30, &quot;total_ms&quot;: 94.16179199999999, &quot;max_ms_per_run&quot;: null, &quot;status&quot;: &quot;MEASURED&quot;, &quot;in_process_rss_bytes&quot;: 7782400, &quot;in_process_rss_note&quot;: &quot;getrusage(RUSAGE_SELF) high-water after timed loop (includes cargo test + Monty VM; not an isolated Monty-only process)&quot;, &quot;subprocess_rss_bytes&quot;: 6406144, &quot;subprocess_rss_note&quot;: &quot;One-shot subprocess via /usr/bin/time -l (peak memory footprint)&quot;}, {&quot;id&quot;: &quot;production_bridge&quot;, &quot;label&quot;: &quot;production monty_host bridge&quot;, &quot;strategy&quot;: &quot;Production path: `HookTarget::Monty` schedule row, `Scheduler::run_due`, `drive_feed` \u2192 `execute_feed_with_compose_program` resumes `render_template` and spawns `sc-compose` (no lab `feed_start` in this harness).&quot;, &quot;ms_per_run&quot;: 13.74277, &quot;skipped&quot;: false, &quot;skip_reason&quot;: null, &quot;timed_iters&quot;: 30, &quot;total_ms&quot;: 412.283125, &quot;max_ms_per_run&quot;: null, &quot;status&quot;: &quot;MEASURED&quot;, &quot;in_process_rss_bytes&quot;: 11059200, &quot;in_process_rss_note&quot;: &quot;getrusage(RUSAGE_SELF) high-water after timed loop (includes cargo test + Monty VM; not an isolated Monty-only process)&quot;, &quot;subprocess_rss_bytes&quot;: 6438912, &quot;subprocess_rss_note&quot;: &quot;One-shot subprocess via /usr/bin/time -l (peak memory footprint)&quot;}]}">{}</button>
+      <button type="button" class="icon-button" title="Copy Context" data-copy-text="Campaign: 20261028T230213Z-Mac
+Source branch: unavailable
+Source commit: 2a1fffb4003c9797ea22c022617db80f8d3bc437
+Benchmark tag: unavailable
+Host: Mac
+Toolchain: rustc 1.96.1 (31fca3adb 2026-06-26)
+Start UTC: 2026-10-28T23:02:13Z
+End UTC: unavailable
+Reference commit: unavailable
+Qualified reference SHA256: unavailable
+Observed contention: unavailable">⎘</button>
+    </div>
+  </header>
+
+  <p class="status">
+    <span class="status status-info">MEASURED</span>
+  </p>
+
+  <table class="agent-results">
+    <thead><tr><th scope="col">Benchmark</th><th scope="col">Samples</th><th scope="col">Errors</th><th scope="col">Result</th></tr></thead>
+    <tbody>
+      <tr>
+        <th scope="row">Historical Monty compose suite; missing branch/tag provenance is unavailable, not inferred.</th>
+        <td>150</td>
+        <td>unavailable</td>
+        <td>
+          <span class="status status-info">MEASURED</span>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <p class="benchmark-provenance">Campaign: 20261028T230213Z-Mac
+Source branch: unavailable
+Source commit: 2a1fffb4003c9797ea22c022617db80f8d3bc437
+Benchmark tag: unavailable
+Host: Mac
+Toolchain: rustc 1.96.1 (31fca3adb 2026-06-26)
+Start UTC: 2026-10-28T23:02:13Z
+End UTC: unavailable
+Reference commit: unavailable
+Qualified reference SHA256: unavailable
+Observed contention: unavailable</p>
+
+  <section class="test-inputs">
+    <h3>Results</h3>
+    <table>
+      <thead><tr><th scope="col">Case</th><th scope="col">Summary values</th><th scope="col">Outcome</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">cli</th><td>3.051487 ms/run; iterations 30; configured limit None; skipped False; </td><td>MEASURED</td></tr>
+        <tr><th scope="row">py_render</th><td>19.409991 ms/run; iterations 30; configured limit None; skipped False; </td><td>MEASURED</td></tr>
+        <tr><th scope="row">py_hook</th><td>21.288075 ms/run; iterations 30; configured limit None; skipped False; </td><td>MEASURED</td></tr>
+        <tr><th scope="row">monty</th><td>3.138726 ms/run; iterations 30; configured limit None; skipped False; </td><td>MEASURED</td></tr>
+        <tr><th scope="row">production_bridge</th><td>13.74277 ms/run; iterations 30; configured limit None; skipped False; </td><td>MEASURED</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+</section>
+
+
+
+  <footer>
+    <p><a href="20261028T230213Z-Mac.summary.json">Full-precision summary JSON</a></p>
+  </footer>
+
+  <script>
+    document.addEventListener("click", async function (event) {
+      var button = event.target.closest("[data-copy-text]");
+      if (!button) return;
+      var text = button.getAttribute("data-copy-text") || "";
+      try {
+        await navigator.clipboard.writeText(text);
+        button.setAttribute("title", "Copied");
+      } catch (err) {
+        button.setAttribute("title", "Copy failed");
+      }
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,86 @@
+{
+  "schema": "sc-runtime/benchmark-sqlite-summary/v1",
+  "campaign_id": "20261207T163841Z-rand-m5",
+  "git_sha": "48f8ed02a4fc0c22bad8226768f141f639094c3b",
+  "source_branch": null,
+  "benchmark_tag": "benchmark-v0.5.0",
+  "host": "rand-m5",
+  "account": "atmbench",
+  "controlled_host": true,
+  "rustc": "rustc 1.98.1 (48a229cea 2026-09-01)",
+  "cargo_profile": "release",
+  "reference_commit": "08db61f4f4e5057b1f6b77301a9a6766b2224a1d",
+  "reference_sha256": "6c98846450ce09dbe0c00d3d572fc7e8870216d5684cd822861e2407e7c716c9",
+  "start_utc": "2026-12-07T16:38:41.587147+00:00",
+  "end_utc": "2026-12-07T16:52:04.051151+00:00",
+  "contention": "ordinary herdr/cmux background retained in snapshots; no zero-load claim",
+  "producer_passed": true,
+  "error": null,
+  "cases": {
+    "write": {
+      "sides": {
+        "sc-runtime": {
+          "median": 159790.46042718703,
+          "p50": 159790.46042718703,
+          "p90": 160910.7548725788,
+          "p99": 160996.03740453135,
+          "min": 158347.89938840858,
+          "max": 160996.03740453135,
+          "sample_count": 10,
+          "error_count": 0,
+          "row_accounting_equal": true
+        },
+        "atm-core": {
+          "median": 44586.16997773155,
+          "p50": 44586.16997773155,
+          "p90": 45189.22921951829,
+          "p99": 45362.27446444165,
+          "min": 42704.4743613012,
+          "max": 45362.27446444165,
+          "sample_count": 10,
+          "error_count": 0,
+          "row_accounting_equal": true
+        }
+      },
+      "floor": 140000,
+      "passes_floor": true,
+      "passes_reference": true,
+      "passed": true
+    },
+    "transaction": {
+      "sides": {
+        "sc-runtime": {
+          "median": 25909.632032906797,
+          "p50": 25909.632032906797,
+          "p90": 26001.082300612383,
+          "p99": 26094.473385886075,
+          "min": 25274.970191963905,
+          "max": 26094.473385886075,
+          "sample_count": 10,
+          "error_count": 0,
+          "row_accounting_equal": true
+        },
+        "atm-core": {
+          "median": 21564.85676596842,
+          "p50": 21564.85676596842,
+          "p90": 21732.533585900354,
+          "p99": 21859.157643807517,
+          "min": 21238.87744342052,
+          "max": 21859.157643807517,
+          "sample_count": 10,
+          "error_count": 0,
+          "row_accounting_equal": true
+        }
+      },
+      "floor": 24000,
+      "passes_floor": true,
+      "passes_reference": true,
+      "passed": true
+    }
+  },
+  "sample_count": 40,
+  "error_count": 0,
+  "passed": true,
+  "status": "PASS",
+  "report_html": "20261207T163841Z-rand-m5.summary.html"
+}

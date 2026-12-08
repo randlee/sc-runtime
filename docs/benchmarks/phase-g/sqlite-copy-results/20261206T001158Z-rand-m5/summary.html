@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>SQLite paired benchmark</title>
+  <style type="text/css">
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; margin: 0; padding: 24px; color: #1f2937; background: #ffffff; line-height: 1.5; }
+    @media (prefers-color-scheme: dark) {
+      body { background: #0b1220; color: #e5e7eb; }
+      .section { background: #111827; border-color: #1f2937; }
+      table { background: #0f172a; }
+      th, td { border-color: #1f2937 !important; }
+      .icon-button { background: #1f2937; color: #cbd5e1; border-color: #374151; }
+      code { background: #1f2937; color: #e5e7eb; }
+      a { color: #93c5fd; }
+    }
+    :root[data-theme="dark"] body { background: #0b1220; color: #e5e7eb; }
+    :root[data-theme="dark"] .section { background: #111827; border-color: #1f2937; }
+    :root[data-theme="light"] body { background: #ffffff; color: #1f2937; }
+    header { border-bottom: 1px solid #e5e7eb; padding-bottom: 16px; margin-bottom: 20px; }
+    h1 { margin: 0 0 6px 0; font-size: 1.6rem; }
+    .subtitle { margin: 0 0 4px 0; color: #6b7280; }
+    .generated-at, .source-label { margin: 2px 0; font-size: 0.85rem; color: #6b7280; }
+    .status { font-weight: 700; padding: 4px 10px; border-radius: 999px; display: inline-block; font-size: 0.85em; border: 1px solid transparent; }
+    .status-pass { color: #065f46; background: #d1fae5; border-color: #6ee7b7; }
+    .status-drift { color: #92400e; background: #fef3c7; border-color: #f59e0b; }
+    .status-error { color: #991b1b; background: #fee2e2; border-color: #ef4444; }
+    .status-fail { color: #991b1b; background: #fee2e2; border-color: #ef4444; }
+    .status-info { color: #1e40af; background: #dbeafe; border-color: #3b82f6; }
+    .top-status { margin-top: 8px; }
+    nav.toc { margin: 16px 0; padding: 12px 16px; border: 1px solid #e5e7eb; border-radius: 10px; }
+    nav.toc ul { margin: 8px 0 0 0; padding-left: 20px; }
+    .summary-block { border: 1px solid #e5e7eb; border-radius: 10px; padding: 16px; margin: 16px 0; }
+    .section { border: 1px solid #e5e7eb; border-radius: 10px; padding: 16px; margin-top: 16px; }
+    .section-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+    .section-head h2 { margin: 0; font-size: 1.15rem; display: flex; align-items: center; gap: 10px; }
+    .section-actions { display: flex; gap: 8px; flex-shrink: 0; }
+    .icon-button { width: 30px; height: 30px; border-radius: 999px; border: 1px solid #cbd5e1; background: #ffffff; color: #334155; font-size: 14px; cursor: pointer; }
+    .icon-button:hover { filter: brightness(0.95); }
+    .section-summary { color: #374151; font-style: italic; }
+    .fragment-link { font-size: 0.9rem; }
+    .fragment-source { color: #6b7280; }
+    table { border-collapse: collapse; width: 100%; margin: 10px 0; }
+    th, td { border: 1px solid #e5e7eb; padding: 6px 10px; text-align: left; vertical-align: top; font-size: 0.9rem; }
+    thead th { background: #f3f4f6; }
+    :root[data-theme="dark"] thead th { background: #1f2937; }
+    @media (prefers-color-scheme: dark) { thead th { background: #1f2937; } }
+    code { background: #f3f4f6; padding: 1px 4px; border-radius: 4px; font-size: 0.9em; white-space: pre-wrap; word-break: break-word; }
+    .finding { border-top: 1px dashed #e5e7eb; padding-top: 10px; margin-top: 10px; }
+    dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 8px 0; }
+    dt { font-weight: 600; }
+    dd { margin: 0; }
+    .scratchpad { background: #f9fafb; border-left: 4px solid #3b82f6; padding: 12px; margin-top: 12px; border-radius: 4px; }
+    :root[data-theme="dark"] .scratchpad { background: #0f172a; }
+    .recommendations ul { padding-left: 20px; }
+    .metadata-table th { width: 260px; }
+    footer { margin-top: 24px; padding-top: 12px; border-top: 1px solid #e5e7eb; font-size: 0.85rem; color: #6b7280; }
+    table { display: block; overflow-x: auto; }
+    .benchmark-provenance { white-space: pre-wrap; overflow-wrap: anywhere; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>SQLite paired benchmark</h1>
+    <p class="subtitle">Write median floor 140,000 rows/s; transaction median floor 24,000 rows/s; both at least the reference median.</p>
+    <p class="source-label">Source: 4b2a54b94791571ddfc7685a7ee72fb64593544c</p>
+    <div class="top-status"><span class="status status-fail">FAIL</span></div>
+  </header>
+
+  <section class="summary-block">
+    <div class="section-head">
+      <h2>Summary</h2>
+    </div>
+    <p>Producer-computed summary values. Raw measurements are not retained in Git or recomputed by the gate.</p>
+    <table class="session-summary">
+      <thead><tr><th scope="col">Benchmark suite</th><th scope="col">Samples</th><th scope="col">Errors</th><th scope="col">Result</th></tr></thead>
+      <tbody>
+        <tr>
+          <th scope="row">SQLite paired benchmark</th>
+          <td>40</td>
+          <td>0</td>
+          <td><span class="status status-fail">FAIL</span></td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+
+<section xmlns="http://www.w3.org/1999/xhtml" class="fuzz-agent fuzz-agent-fail">
+  <header class="agent-header fuzz-agent-header">
+    <div>
+      <p class="eyebrow">Benchmark campaign</p>
+      <h2>SQLite paired benchmark</h2>
+      <p class="agent-meta">20261206T001158Z-rand-m5 · rand-m5</p>
+    </div>
+    <div class="agent-actions" role="group" aria-label="Copy worker data">
+      <button type="button" class="icon-button" title="Copy JSON" data-copy-text="{&quot;schema&quot;: &quot;sc-runtime/benchmark-sqlite-summary/v1&quot;, &quot;campaign_id&quot;: &quot;20261206T001158Z-rand-m5&quot;, &quot;git_sha&quot;: &quot;4b2a54b94791571ddfc7685a7ee72fb64593544c&quot;, &quot;source_branch&quot;: null, &quot;benchmark_tag&quot;: null, &quot;host&quot;: &quot;rand-m5&quot;, &quot;account&quot;: &quot;atmbench&quot;, &quot;controlled_host&quot;: true, &quot;rustc&quot;: &quot;rustc 1.98.1 (48a229cea 2026-09-01)&quot;, &quot;cargo_profile&quot;: &quot;release&quot;, &quot;reference_commit&quot;: &quot;08db61f4f4e5057b1f6b77301a9a6766b2224a1d&quot;, &quot;reference_sha256&quot;: &quot;6c98846450ce09dbe0c00d3d572fc7e8870216d5684cd822861e2407e7c716c9&quot;, &quot;start_utc&quot;: &quot;2026-12-06T00:11:58.555980+00:00&quot;, &quot;end_utc&quot;: &quot;2026-12-06T00:25:22.521334+00:00&quot;, &quot;contention&quot;: &quot;Historical phase-g limitations were recorded; branch/tag and any missing host-contention details are unavailable.&quot;, &quot;producer_passed&quot;: true, &quot;error&quot;: null, &quot;cases&quot;: {&quot;write&quot;: {&quot;sides&quot;: {&quot;sc-runtime&quot;: {&quot;median&quot;: 122534.33622967565, &quot;p50&quot;: 122534.33622967565, &quot;p90&quot;: 125974.99925359813, &quot;p99&quot;: 125991.19640807755, &quot;min&quot;: 104453.64216793534, &quot;max&quot;: 125991.19640807755, &quot;sample_count&quot;: 10, &quot;error_count&quot;: 0, &quot;row_accounting_equal&quot;: true}, &quot;atm-core&quot;: {&quot;median&quot;: 42805.77008936508, &quot;p50&quot;: 42805.77008936508, &quot;p90&quot;: 44637.626171040225, &quot;p99&quot;: 44723.09328467262, &quot;min&quot;: 22342.40502449581, &quot;max&quot;: 44723.09328467262, &quot;sample_count&quot;: 10, &quot;error_count&quot;: 0, &quot;row_accounting_equal&quot;: true}}, &quot;floor&quot;: 140000, &quot;passes_floor&quot;: false, &quot;passes_reference&quot;: true, &quot;passed&quot;: false}, &quot;transaction&quot;: {&quot;sides&quot;: {&quot;sc-runtime&quot;: {&quot;median&quot;: 25108.123021502288, &quot;p50&quot;: 25108.123021502288, &quot;p90&quot;: 25335.270181665255, &quot;p99&quot;: 25755.273392973322, &quot;min&quot;: 24458.69843036303, &quot;max&quot;: 25755.273392973322, &quot;sample_count&quot;: 10, &quot;error_count&quot;: 0, &quot;row_accounting_equal&quot;: true}, &quot;atm-core&quot;: {&quot;median&quot;: 20593.04265591789, &quot;p50&quot;: 20593.04265591789, &quot;p90&quot;: 20984.89102535598, &quot;p99&quot;: 21143.20421112881, &quot;min&quot;: 18540.39206106345, &quot;max&quot;: 21143.20421112881, &quot;sample_count&quot;: 10, &quot;error_count&quot;: 0, &quot;row_accounting_equal&quot;: true}}, &quot;floor&quot;: 24000, &quot;passes_floor&quot;: true, &quot;passes_reference&quot;: true, &quot;passed&quot;: true}}, &quot;sample_count&quot;: 40, &quot;error_count&quot;: 0, &quot;passed&quot;: false, &quot;status&quot;: &quot;FAIL&quot;, &quot;report_html&quot;: &quot;summary.html&quot;}">{}</button>
+      <button type="button" class="icon-button" title="Copy Context" data-copy-text="Campaign: 20261206T001158Z-rand-m5
+Source branch: unavailable
+Source commit: 4b2a54b94791571ddfc7685a7ee72fb64593544c
+Benchmark tag: unavailable
+Host: rand-m5
+Toolchain: rustc 1.98.1 (48a229cea 2026-09-01)
+Start UTC: 2026-12-06T00:11:58.555980+00:00
+End UTC: 2026-12-06T00:25:22.521334+00:00
+Reference commit: 08db61f4f4e5057b1f6b77301a9a6766b2224a1d
+Qualified reference SHA256: 6c98846450ce09dbe0c00d3d572fc7e8870216d5684cd822861e2407e7c716c9
+Observed contention: Historical phase-g limitations were recorded; branch/tag and any missing host-contention details are unavailable.">⎘</button>
+    </div>
+  </header>
+
+  <p class="status">
+    <span class="status status-error">FAIL</span>
+  </p>
+
+  <table class="agent-results">
+    <thead><tr><th scope="col">Benchmark</th><th scope="col">Samples</th><th scope="col">Errors</th><th scope="col">Result</th></tr></thead>
+    <tbody>
+      <tr>
+        <th scope="row">Write median floor 140,000 rows/s; transaction median floor 24,000 rows/s; both at least the reference median.</th>
+        <td>40</td>
+        <td>0</td>
+        <td>
+          <span class="status status-error">FAIL</span>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <p class="benchmark-provenance">Campaign: 20261206T001158Z-rand-m5
+Source branch: unavailable
+Source commit: 4b2a54b94791571ddfc7685a7ee72fb64593544c
+Benchmark tag: unavailable
+Host: rand-m5
+Toolchain: rustc 1.98.1 (48a229cea 2026-09-01)
+Start UTC: 2026-12-06T00:11:58.555980+00:00
+End UTC: 2026-12-06T00:25:22.521334+00:00
+Reference commit: 08db61f4f4e5057b1f6b77301a9a6766b2224a1d
+Qualified reference SHA256: 6c98846450ce09dbe0c00d3d572fc7e8870216d5684cd822861e2407e7c716c9
+Observed contention: Historical phase-g limitations were recorded; branch/tag and any missing host-contention details are unavailable.</p>
+
+  <section class="test-inputs">
+    <h3>Results</h3>
+    <table>
+      <thead><tr><th scope="col">Case</th><th scope="col">Summary values</th><th scope="col">Outcome</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">write / sc-runtime</th><td>Median/p50 122,534.34; p90 125,975.00; p99 125,991.20; min 104,453.64; max 125,991.20 rows/s. Samples 10; errors 0; row counts equal: True.</td><td>FAIL</td></tr>
+        <tr><th scope="row">write / atm-core</th><td>Median/p50 42,805.77; p90 44,637.63; p99 44,723.09; min 22,342.41; max 44,723.09 rows/s. Samples 10; errors 0; row counts equal: True.</td><td>FAIL</td></tr>
+        <tr><th scope="row">transaction / sc-runtime</th><td>Median/p50 25,108.12; p90 25,335.27; p99 25,755.27; min 24,458.70; max 25,755.27 rows/s. Samples 10; errors 0; row counts equal: True.</td><td>PASS</td></tr>
+        <tr><th scope="row">transaction / atm-core</th><td>Median/p50 20,593.04; p90 20,984.89; p99 21,143.20; min 18,540.39; max 21,143.20 rows/s. Samples 10; errors 0; row counts equal: True.</td><td>PASS</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="findings">
+    <h3>Findings</h3>
+  </section>
+</section>
+
+
+
+  <footer>
+    <p><a href="summary.json">Full-precision summary JSON</a></p>
+  </footer>
+
+  <script>
+    document.addEventListener("click", async function (event) {
+      var button = event.target.closest("[data-copy-text]");
+      if (!button) return;
+      var text = button.getAttribute("data-copy-text") || "";
+      try {
+        await navigator.clipboard.writeText(text);
+        button.setAttribute("title", "Copied");
+      } catch (err) {
+        button.setAttribute("title", "Copy failed");
+      }
+    });
+  </script>
+</body>
+</html>

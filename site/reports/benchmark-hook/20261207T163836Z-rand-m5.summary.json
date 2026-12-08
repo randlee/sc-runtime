@@ -1,0 +1,54 @@
+{
+  "campaign_id": "20261207T163836Z-rand-m5",
+  "git_sha": "48f8ed02a4fc0c22bad8226768f141f639094c3b",
+  "benchmark_tag": "benchmark-v0.5.0",
+  "host": "rand-m5",
+  "account": "atmbench",
+  "controlled_host": true,
+  "rustc": "rustc 1.98.1 (48a229cea 2026-09-01)",
+  "cargo_profile": "release",
+  "harness": "scripts/benchmark/hook/harness",
+  "utc": "2026-12-07T16:38:36Z",
+  "status": "MEASURED",
+  "schema": "sc-runtime/benchmark-hook-summary/v1",
+  "source_branch": null,
+  "cases": [
+    {
+      "kind": "monty",
+      "output_matches": true,
+      "error_count": 0,
+      "cold_count": 50,
+      "cold_median_ms": 0.1449375,
+      "cold_p99_ms": 1.803417,
+      "warm_count": 50,
+      "warm_median_ms": 0.1168965,
+      "warm_p99_ms": 0.158958
+    },
+    {
+      "kind": "python",
+      "output_matches": true,
+      "error_count": 0,
+      "cold_count": 50,
+      "cold_median_ms": 43.679334,
+      "cold_p99_ms": 104.194042,
+      "warm_count": 50,
+      "warm_median_ms": 43.5299585,
+      "warm_p99_ms": 49.120833
+    },
+    {
+      "kind": "process",
+      "output_matches": true,
+      "error_count": 0,
+      "cold_count": 50,
+      "cold_median_ms": 4.5562295,
+      "cold_p99_ms": 5.687959,
+      "warm_count": 50,
+      "warm_median_ms": 4.831584,
+      "warm_p99_ms": 5.852166
+    }
+  ],
+  "report_html": "20261207T163836Z-rand-m5.summary.html",
+  "start_utc": "2026-12-07T16:38:36.073460+00:00",
+  "end_utc": "2026-12-07T16:38:41.586862+00:00",
+  "contention": "ordinary herdr/cmux background retained in snapshots; no zero-load claim"
+}

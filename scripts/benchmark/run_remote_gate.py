@@ -7,7 +7,6 @@ import base64
 import importlib.util
 import json
 import os
-from pathlib import Path
 import re
 import shlex
 import shutil
@@ -16,6 +15,7 @@ import socket
 import subprocess
 import sys
 import tempfile
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 OWNED_HELPER = ROOT / "tests/integration/generation/owned_process.py"
@@ -73,20 +73,22 @@ def validate_sha(sha: str) -> None:
         raise ValueError("benchmark source must be an exact full commit SHA")
 
 
-def emit_reports(
-    source: Path, previous: set[Path], sha: str, previous_raw: set[Path] | None = None
-) -> int:
-    """Retain and transfer new report twins and SQLite raw evidence, even on failure."""
+def emit_reports(source: Path, previous: set[Path], sha: str) -> int:
+    """Retain and transfer compact summary/HTML pairs only, even on failure."""
     reports = sorted(
-        set(source.glob("site/reports/benchmark-*/*.campaign.json")) - previous
+        set(source.glob("site/reports/benchmark-*/*.summary.json")) - previous
     )
-    raw = sorted(
-        set(source.glob("docs/benchmarks/phase-h/sqlite-write-results/*/*"))
-        - (previous_raw or set())
-    )
-    paths = list(raw)
+    paths = []
     for report in reports:
         campaign = json.loads(report.read_text())
+        source_state = source / "scripts/benchmark/source_state.py"
+        if source_state.is_file():
+            spec = importlib.util.spec_from_file_location(
+                "bridge_summary_state", source_state
+            )
+            state = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(state)
+            state.require_summary_values(campaign)
         html_name = campaign["report_html"]
         if Path(html_name).name != html_name or not html_name.endswith(".html"):
             raise ValueError("campaign HTML must be a sibling filename")
@@ -95,9 +97,6 @@ def emit_reports(
         index = directory / "index.html"
         if index.is_file():
             paths.append(index)
-    summary = source / "docs/benchmarks/phase-h/sqlite-write.md"
-    if raw and summary.is_file():
-        paths.append(summary)
     if not paths:
         return 0
     destination = REMOTE_EVIDENCE_ROOT / sha
@@ -142,23 +141,9 @@ def save_reports(output: str, sha: str, destination: Path) -> set[str]:
                 len(path.parts) == 4
                 and path.parts[:2] == ("site", "reports")
                 and path.parts[2].startswith("benchmark-")
-                and path.name.endswith((".campaign.json", ".html"))
+                and path.name.endswith((".summary.json", ".html"))
             )
-            raw = (
-                len(path.parts) == 6
-                and path.parts[:4]
-                == ("docs", "benchmarks", "phase-h", "sqlite-write-results")
-                and re.fullmatch(r"[0-9]{8}T[0-9]{6}Z-rand-m5", path.parts[4])
-                and path.name
-                in {
-                    "campaign.json",
-                    "samples.jsonl",
-                    "stderr.log",
-                    "runtime-sha256.txt",
-                }
-            )
-            summary = path.parts == ("docs", "benchmarks", "phase-h", "sqlite-write.md")
-            if ".." in path.parts or "\\" in relative or not (report or raw or summary):
+            if ".." in path.parts or "\\" in relative or not report:
                 raise ValueError("invalid benchmark artifact destination")
             content = base64.b64decode(encoded, validate=True)
             size += len(content)
@@ -168,9 +153,13 @@ def save_reports(output: str, sha: str, destination: Path) -> set[str]:
         campaigns = {
             path: json.loads(content)
             for path, content in files.items()
-            if path.name.endswith(".campaign.json")
+            if path.name.endswith(".summary.json")
         }
         for path, campaign in campaigns.items():
+            sys.path.insert(0, str(ROOT / "scripts/benchmark"))
+            from source_state import require_summary_values
+
+            require_summary_values(campaign)
             if (
                 not isinstance(campaign, dict)
                 or campaign.get("git_sha") != sha
@@ -185,6 +174,10 @@ def save_reports(output: str, sha: str, destination: Path) -> set[str]:
             (evidence / path).write_bytes(content)
         # Keep all bytes before validation/logging can reject a measured result.
         for path, campaign in campaigns.items():
+            sys.path.insert(0, str(ROOT / "scripts/benchmark"))
+            from source_state import require_summary_values
+
+            require_summary_values(campaign)
             status = campaign.get("status")
             if not isinstance(status, str) or status not in {
                 "PASS",
@@ -255,8 +248,7 @@ def run_remote(sha: str, source: Path, owned, python: str | None = None) -> int:
     if git("status", "--porcelain", capture_output=True).stdout.strip():
         raise RuntimeError("controlled-host checkout is not clean")
     print(f"benchmark-ssh: fresh gate on {SSH_TARGET} source={sha}", flush=True)
-    previous = set(source.glob("site/reports/benchmark-*/*.campaign.json"))
-    previous_raw = set(source.glob("docs/benchmarks/phase-h/sqlite-write-results/*/*"))
+    previous = set(source.glob("site/reports/benchmark-*/*.summary.json"))
     try:
         result = owned.run(
             [interpreter, "scripts/benchmark/check_gate.py"],
@@ -266,7 +258,7 @@ def run_remote(sha: str, source: Path, owned, python: str | None = None) -> int:
             check=False,
         )
     finally:
-        written = emit_reports(source, previous, sha, previous_raw)
+        written = emit_reports(source, previous, sha)
     if result.returncode == 0 and not written:
         raise RuntimeError("fresh benchmark gate returned success without a campaign")
     if git("rev-parse", "HEAD", capture_output=True).stdout.strip() != sha:

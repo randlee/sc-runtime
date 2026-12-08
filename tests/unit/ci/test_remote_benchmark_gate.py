@@ -6,11 +6,11 @@ import importlib.util
 import io
 import json
 import os
-from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 from unittest import mock
 
 from tests.integration.generation.owned_process import tool_environment
@@ -40,7 +40,7 @@ class RemoteBenchmarkGateTests(unittest.TestCase):
                 reports = source / "site/reports/benchmark-monty"
                 reports.mkdir(parents=True)
                 for status in ("FAIL", "INCOMPLETE"):
-                    (reports / f"{status}.campaign.json").write_text(
+                    (reports / f"{status}.summary.json").write_text(
                         json.dumps(
                             {
                                 "git_sha": SHA,
@@ -91,7 +91,7 @@ class RemoteBenchmarkGateTests(unittest.TestCase):
                     if status is not missing:
                         campaign["status"] = status
                     files = {
-                        "site/reports/benchmark-monty/fresh.campaign.json": json.dumps(
+                        "site/reports/benchmark-monty/fresh.summary.json": json.dumps(
                             campaign
                         ).encode(),
                         "site/reports/benchmark-monty/fresh.html": b"<html>measurement</html>",
@@ -158,7 +158,7 @@ class RemoteBenchmarkGateTests(unittest.TestCase):
                     "report_html": "fresh.html",
                     "status": "FAIL",
                 }
-                (reports / "fresh.campaign.json").write_text(json.dumps(payload))
+                (reports / "fresh.summary.json").write_text(json.dumps(payload))
                 (reports / "fresh.html").write_text("<html>measured failure</html>")
             return subprocess.CompletedProcess(
                 command, status if command[0] != "git" else 0
@@ -174,11 +174,13 @@ class RemoteBenchmarkGateTests(unittest.TestCase):
                 tempfile.TemporaryDirectory() as directory,
             ):
                 owned = self.remote_owner(sha=sha, dirty=dirty)
-                with mock.patch.object(
-                    BRIDGE.socket, "gethostname", return_value="rand-m5.local"
+                with (
+                    mock.patch.object(
+                        BRIDGE.socket, "gethostname", return_value="rand-m5.local"
+                    ),
+                    self.assertRaises(RuntimeError),
                 ):
-                    with self.assertRaises(RuntimeError):
-                        BRIDGE.run_remote(SHA, Path(directory) / "source", owned)
+                    BRIDGE.run_remote(SHA, Path(directory) / "source", owned)
                 self.assertFalse(
                     any(
                         "scripts/benchmark/check_gate.py" in call.args[0]
@@ -250,7 +252,7 @@ class RemoteBenchmarkGateTests(unittest.TestCase):
             )
             remote_reports = list(
                 (Path(directory) / "remote-evidence").glob(
-                    "*/run-*/site/reports/benchmark-monty/fresh.campaign.json"
+                    "*/run-*/site/reports/benchmark-monty/fresh.summary.json"
                 )
             )
             self.assertEqual(len(remote_reports), 1)
@@ -260,7 +262,7 @@ class RemoteBenchmarkGateTests(unittest.TestCase):
                 BRIDGE.save_reports(output.getvalue(), SHA, destination)
             saved = sorted(
                 destination.glob(
-                    "run-*/site/reports/benchmark-monty/fresh.campaign.json"
+                    "run-*/site/reports/benchmark-monty/fresh.summary.json"
                 )
             )
             self.assertEqual(
@@ -286,7 +288,7 @@ class RemoteBenchmarkGateTests(unittest.TestCase):
         for source, files in (
             ("b" * 40, {}),
             (SHA, {"site/reports/benchmark-monty/../../escape.html": ""}),
-            (SHA, {"site/reports/benchmark-monty/fresh.campaign.json": campaign}),
+            (SHA, {"site/reports/benchmark-monty/fresh.summary.json": campaign}),
         ):
             with tempfile.TemporaryDirectory() as directory:
                 destination = Path(directory) / "evidence"
@@ -302,7 +304,7 @@ class RemoteBenchmarkGateTests(unittest.TestCase):
             root = Path(directory)
             reports = root / "source/site/reports/benchmark-monty"
             reports.mkdir(parents=True)
-            (reports / "fresh.campaign.json").write_text(
+            (reports / "fresh.summary.json").write_text(
                 json.dumps(
                     {
                         "git_sha": SHA,
@@ -321,7 +323,7 @@ class RemoteBenchmarkGateTests(unittest.TestCase):
                     BRIDGE.emit_reports(root / "source", set(), SHA)
             saved = list(
                 (root / "retained").glob(
-                    "*/run-*/site/reports/benchmark-monty/fresh.campaign.json"
+                    "*/run-*/site/reports/benchmark-monty/fresh.summary.json"
                 )
             )
             self.assertEqual(len(saved), 1)
@@ -482,7 +484,7 @@ class ActiveBenchmarkDiscoveryTests(unittest.TestCase):
         ):
             self.assertEqual(self.gate.main(), 7)
 
-    def test_remote_transfer_retains_raw_sqlite_evidence(self):
+    def test_remote_transfer_summaries_excludes_raw_sqlite_evidence(self):
         with tempfile.TemporaryDirectory() as directory:
             source = Path(directory) / "source"
             raw = (
@@ -499,7 +501,7 @@ class ActiveBenchmarkDiscoveryTests(unittest.TestCase):
                 (raw / name).write_text(name)
             report = source / "site/reports/benchmark-sqlite"
             report.mkdir(parents=True)
-            (report / "run.campaign.json").write_text(
+            (report / "run.summary.json").write_text(
                 json.dumps(
                     {"git_sha": SHA, "report_html": "run.html", "status": "PASS"}
                 )
@@ -518,15 +520,20 @@ class ActiveBenchmarkDiscoveryTests(unittest.TestCase):
                 BRIDGE.save_reports(output.getvalue(), SHA, destination), {"PASS"}
             )
             self.assertEqual(
-                next(
-                    destination.glob(
-                        "run-*/docs/benchmarks/phase-h/sqlite-write-results/*/samples.jsonl"
+                list(destination.glob("run-*/docs/benchmarks/**/samples.jsonl")), []
+            )
+            self.assertEqual(
+                len(
+                    list(
+                        destination.glob(
+                            "run-*/site/reports/benchmark-sqlite/*.summary.json"
+                        )
                     )
-                ).read_text(),
-                "samples.jsonl",
+                ),
+                1,
             )
 
-    def test_failed_sqlite_campaign_raw_evidence_is_retained_without_report(self):
+    def test_raw_failure_files_are_not_transferred_without_a_summary(self):
         with tempfile.TemporaryDirectory() as directory:
             source = Path(directory) / "source"
             raw = (
@@ -549,12 +556,8 @@ class ActiveBenchmarkDiscoveryTests(unittest.TestCase):
             self.assertEqual(
                 BRIDGE.save_reports(output.getvalue(), SHA, destination), set()
             )
-            path = next(
-                destination.glob(
-                    "run-*/docs/benchmarks/phase-h/sqlite-write-results/*/samples.jsonl"
-                )
-            )
-            self.assertEqual(path.read_text(), "partial samples\n")
+            self.assertFalse(destination.exists())
+            self.assertNotIn(BRIDGE.ARTIFACT_PREFIX, output.getvalue())
 
 
 class SharedBenchmarkHelperTests(unittest.TestCase):
@@ -569,15 +572,13 @@ class SharedBenchmarkHelperTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             reports = Path(directory)
             for name in ("20260101T000000Z-rand-m5", "20260102T000000Z-a&b"):
-                (reports / f"{name}.campaign.json").write_text("{}")
+                (reports / f"{name}.summary.json").write_text("{}")
             (reports / "notes.txt").write_text("")
-            self.assertEqual(
-                self.state.render_index(reports, "SQLite benchmarks"),
-                '<!doctype html>\n<html lang="en"><meta charset="utf-8"><title>SQLite benchmarks</title><h1>SQLite benchmarks</h1><ul>'
-                '<li><a href="20260102T000000Z-a&amp;b.html">20260102T000000Z-a&amp;b.campaign.json</a></li>'
-                '<li><a href="20260101T000000Z-rand-m5.html">20260101T000000Z-rand-m5.campaign.json</a></li>'
-                "</ul></html>\n",
-            )
+            page = self.state.render_index(reports, "SQLite benchmarks")
+            self.assertIn('href="20260102T000000Z-a&amp;b.summary.html"', page)
+            self.assertIn('href="20260102T000000Z-a&amp;b.summary.json"', page)
+            self.assertLess(page.index("20260102"), page.index("20260101"))
+            self.assertNotIn("notes.txt", page)
 
     def test_benchmark_tag_uses_workspace_package_version(self):
         with tempfile.TemporaryDirectory() as directory:

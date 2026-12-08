@@ -5,25 +5,29 @@ from __future__ import annotations
 
 import argparse
 import getpass
-import html
 import json
 import math
-from pathlib import Path
+import os
 import statistics
 import subprocess
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
+from pathlib import Path
 
 BENCH = Path(__file__).resolve().parent.parent
 ROOT = BENCH.parents[1]
 sys.path.insert(0, str(BENCH))
-from check_gate import GateHostError, assert_gate_host  # noqa: E402
-from source_state import benchmark_tag, on_controlled_host, render_index  # noqa: E402
-from source_state import require_clean_source  # noqa: E402
+from check_gate import GateHostError, assert_gate_host
+from source_state import (
+    benchmark_tag,
+    on_controlled_host,
+    render_index,
+    require_clean_source,
+)
 
 REPORT_DIR = ROOT / "site/reports/benchmark-hook"
 MANIFEST = ROOT / "scripts/benchmark/hook/harness/Cargo.toml"
-CAMPAIGN_SCHEMA = "sc-runtime/benchmark-hook-campaign/v1"
+CAMPAIGN_SCHEMA = "sc-runtime/benchmark-hook-summary/v1"
 KINDS = {"monty", "python", "process"}
 SAMPLES = 50
 
@@ -46,62 +50,119 @@ def percentiles(samples: list[int]) -> tuple[float, float]:
     ] / 1_000_000
 
 
+def summarize(payload: dict) -> dict:
+    """Convert measured arrays once; only values and provenance are published."""
+    result = {
+        key: payload.get(key)
+        for key in (
+            "campaign_id",
+            "git_sha",
+            "source_branch",
+            "benchmark_tag",
+            "host",
+            "account",
+            "controlled_host",
+            "rustc",
+            "cargo_profile",
+            "harness",
+            "utc",
+            "start_utc",
+            "end_utc",
+            "contention",
+            "status",
+            "error",
+        )
+        if key in payload
+    }
+    result["schema"] = CAMPAIGN_SCHEMA
+    result["source_branch"] = payload.get("source_branch")
+    result["cases"] = []
+    for case in payload.get("cases", []):
+        row = {
+            "kind": case["kind"],
+            "output_matches": case.get("input") == {"n": 41}
+            and case.get("output") == [{"n": 42}],
+            "error_count": case.get("error_count", 0),
+        }
+        for state in ("cold", "warm"):
+            samples = case[state + "_ns"]
+            if not samples or any(type(n) is not int or n <= 0 for n in samples):
+                raise CampaignError("invalid hook measurements")
+            median, p99 = percentiles(samples)
+            row.update(
+                {
+                    state + "_count": len(samples),
+                    state + "_median_ms": median,
+                    state + "_p99_ms": p99,
+                }
+            )
+        result["cases"].append(row)
+    result["report_html"] = result["campaign_id"] + ".summary.html"
+    return result
+
+
 def validate_gate(payload: dict) -> None:
+    """Validate summary consistency; raw timings and outputs are not retained."""
+    from source_state import require_summary_values
+
+    require_summary_values(payload)
     cases = payload.get("cases")
     if (
-        payload.get("status") != "MEASURED"
+        payload.get("schema") != CAMPAIGN_SCHEMA
+        or payload.get("status") != "MEASURED"
         or not isinstance(cases, list)
         or len(cases) != len(KINDS)
     ):
-        raise CampaignError("hook campaign must contain all measured cases")
-    if {case.get("kind") for case in cases if isinstance(case, dict)} != KINDS:
-        raise CampaignError(
-            "hook campaign must contain each of monty, python and process"
-        )
+        raise CampaignError("hook summary must contain all measured cases")
+    if {c.get("kind") for c in cases if isinstance(c, dict)} != KINDS:
+        raise CampaignError("hook summary requires each of monty, python and process")
     for case in cases:
-        if case.get("input") != {"n": 41} or case.get("output") != [{"n": 42}]:
+        if case.get("output_matches") is not True:
             raise CampaignError("hook input/output mismatch")
+        if type(case.get("error_count")) is not int or case["error_count"] != 0:
+            raise CampaignError("hook summary has errors")
         for state in ("cold", "warm"):
-            samples = case.get(f"{state}_ns")
             if (
-                not isinstance(samples, list)
-                or len(samples) != SAMPLES
-                or any(type(n) is not int or n <= 0 for n in samples)
+                type(case.get(state + "_count")) is not int
+                or case[state + "_count"] != SAMPLES
             ):
-                raise CampaignError(f"invalid {state} samples for {case['kind']}")
-            median, p99 = percentiles(samples)
+                raise CampaignError(f"invalid {state} sample count")
+            median, p99 = case.get(state + "_median_ms"), case.get(state + "_p99_ms")
             if (
-                case.get(f"{state}_median_ms") != median
-                or case.get(f"{state}_p99_ms") != p99
+                any(
+                    type(n) not in (int, float) or not math.isfinite(n) or n <= 0
+                    for n in (median, p99)
+                )
+                or median > p99
             ):
-                raise CampaignError(f"invalid {state} summary for {case['kind']}")
+                raise CampaignError(f"invalid {state} summary")
 
 
 def render_campaign_html(campaign: dict) -> str:
-    rows = []
-    for c in campaign.get("cases", []):
-        rows.append(
-            "<tr>"
-            + "".join(
-                f"<td>{html.escape(str(c.get(k, '')))}</td>"
-                for k in (
-                    "kind",
-                    "cold_median_ms",
-                    "cold_p99_ms",
-                    "warm_median_ms",
-                    "warm_p99_ms",
-                )
-            )
-            + "</tr>"
-        )
-    return (
-        '<!doctype html>\n<html lang="en"><meta charset="utf-8"><title>Hook benchmark</title>'
-        f"<h1>Hook benchmark {html.escape(str(campaign.get('campaign_id', '')))}</h1>"
-        f"<p>Source: {html.escape(str(campaign.get('git_sha', '')))}; tag: {html.escape(str(campaign.get('benchmark_tag', '')))}; status: {html.escape(str(campaign.get('status', '')))}. "
-        "50 cold and 50 warm calls per kind through sc-cron with logging Off; times in milliseconds. No latency threshold is applied.</p>"
-        "<table><tr><th>Kind</th><th>Cold median</th><th>Cold p99</th><th>Warm median</th><th>Warm p99</th></tr>"
-        + "".join(rows)
-        + f"</table><pre>{html.escape(str(campaign.get('error', '')))}</pre></html>\n"
+    from reporting import provenance
+    from reporting import render as render_report
+
+    rows = [
+        {
+            "case_id": c["kind"],
+            "description": f"Cold median {c['cold_median_ms']:.6f}, p99 {c['cold_p99_ms']:.6f} ms; warm median {c['warm_median_ms']:.6f}, p99 {c['warm_p99_ms']:.6f} ms. 50 cold + 50 warm; expected output matched: {c['output_matches']}.",
+            "outcome": "MEASURED" if campaign["status"] == "MEASURED" else "FAIL",
+        }
+        for c in campaign.get("cases", [])
+    ]
+    return render_report(
+        "Hook benchmark",
+        campaign["status"],
+        rows,
+        provenance(campaign),
+        samples=sum(
+            c.get("cold_count", 0) + c.get("warm_count", 0)
+            for c in campaign.get("cases", [])
+        ),
+        errors=sum(c.get("error_count", 0) for c in campaign.get("cases", [])),
+        description="Monty, Python and process hooks through sc-cron. Milliseconds; report-only, no latency threshold.",
+        templates=BENCH / "templates",
+        summary=campaign,
     )
 
 
@@ -130,7 +191,7 @@ def run_campaign() -> dict:
     sha = command("git", "rev-parse", "HEAD")
     tag = benchmark_tag(ROOT)
     rustc = command("rustup", "run", "1.98.1", "rustc", "--version")
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     ident = now.strftime("%Y%m%dT%H%M%SZ") + "-" + host
     payload = {
         "schema": CAMPAIGN_SCHEMA,
@@ -145,6 +206,18 @@ def run_campaign() -> dict:
         "cargo_profile": "release",
         "harness": "scripts/benchmark/hook/harness",
         "status": "FAIL",
+        "source_branch": subprocess.run(
+            ["git", "symbolic-ref", "--short", "-q", "HEAD"],
+            cwd=ROOT,
+            text=True,
+            capture_output=True,
+            check=False,
+        ).stdout.strip()
+        or None,
+        "start_utc": now.isoformat(),
+        "contention": os.environ.get(
+            "SC_BENCH_CONTENTION", "Unavailable; operator did not record contention."
+        ),
         "cases": [],
     }
     try:
@@ -164,25 +237,23 @@ def run_campaign() -> dict:
             check=False,
         )
         if result.returncode:
-            raise CampaignError(
-                f"hook probe failed ({result.returncode}): {result.stderr}"
-            )
+            print(result.stderr, file=sys.stderr)
+            raise CampaignError(f"hook probe failed ({result.returncode})")
         payload["cases"] = json.loads(result.stdout)["cases"]
-        for case in payload["cases"]:
-            for state in ("cold", "warm"):
-                case[f"{state}_median_ms"], case[f"{state}_p99_ms"] = percentiles(
-                    case[f"{state}_ns"]
-                )
         payload["status"] = "MEASURED"
+        payload = summarize(payload)
         validate_gate(payload)
     except (CampaignError, ValueError, KeyError, TypeError) as exc:
         payload["status"] = "FAIL"
         payload["error"] = str(exc)
+        payload["cases"] = []
+    payload["end_utc"] = datetime.now(UTC).isoformat()
+    payload["report_html"] = ident + ".summary.html"
     REPORT_DIR.mkdir(parents=True, exist_ok=True)
-    path = REPORT_DIR / f"{ident}.campaign.json"
+    path = REPORT_DIR / f"{ident}.summary.json"
     if path.exists():
         raise CampaignError(f"refusing to overwrite {path}")
-    payload["report_html"] = f"{ident}.html"
+    payload["report_html"] = f"{ident}.summary.html"
     path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
     (REPORT_DIR / payload["report_html"]).write_text(
         render_campaign_html(payload), encoding="utf-8"

@@ -76,7 +76,7 @@ The reference retains ATM envelope/projection/FTS work and a transaction `spawn_
 
 ## Evidence and reproduction
 
-[Campaign JSON](sqlite-copy-results/20261206T001158Z-rand-m5/campaign.json), [raw samples](sqlite-copy-results/20261206T001158Z-rand-m5/samples.jsonl), [preflight and hashes](sqlite-copy-results/20261206T001158Z-rand-m5/preflight.json), [normal-feature Cargo metadata](sqlite-copy-results/20261206T001158Z-rand-m5/runtime-metadata.json), [stderr](sqlite-copy-results/20261206T001158Z-rand-m5/stderr.log). Exact manifests, locks, probe/workload sources, runner, lock refresh and build logs are retained beside those files.
+[Compact summary JSON](sqlite-copy-results/20261206T001158Z-rand-m5/summary.json) and [rendered summary](sqlite-copy-results/20261206T001158Z-rand-m5/summary.html) preserve recorded values and available provenance. Probe/workload/runner source assets remain beside them; raw samples, metadata dumps and build logs are no longer tracked.
 
 ```sh
 export DEVELOPER_DIR=/Applications/Xcode-26.6.0.app/Contents/Developer

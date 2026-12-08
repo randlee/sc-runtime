@@ -1,5 +1,0 @@
-UNMEASURED PREPARATION: not a campaign; hypothesis only: first launch may allow security assessment to settle.
-Tue Dec  8 07:32:30 UTC 2026
-SQLite no-argument usage exit=1 (no database/samples)
-Hook warm-up exit=0 (excluded from declared campaign count)
-Tue Dec  8 07:32:36 UTC 2026

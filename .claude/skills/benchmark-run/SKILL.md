@@ -43,10 +43,19 @@ toolchain, reference or release binary is unavailable, prepare it as described
 in [the historical SQLite procedure](../../../docs/benchmarks/phase-g/sqlite-copy.md)
 and rerun; never substitute a different workload or host.
 
-Hook results are retained as JSON and HTML in `site/reports/benchmark-hook/`.
-SQLite raw campaign JSON, sample JSONL and stderr are retained in
-`docs/benchmarks/phase-h/sqlite-write-results/`; its JSON/HTML report is in
-`site/reports/benchmark-sqlite/`. Inspect the source, all samples, failure and
+Hook results are retained as compact summary JSON and HTML in `site/reports/benchmark-hook/`.
+SQLite retains compact summary JSON and HTML in
+`site/reports/benchmark-sqlite/`. Raw timing arrays, samples, database files,
+process/CPU dumps, build logs and metadata dumps are never committed. SQLite
+raw data may remain outside the checkout under the operator's host-local
+`~/.local/state/sc-runtime/benchmark-sqlite/` directory. Summary values are
+computed once by the producer. SQLite percentiles and min/max are computed
+over the ten per-process median rates for each case and side. The gate checks their consistency and provenance;
+it cannot re-verify raw measurements that are absent from Git.
+Use `SC_BENCH_CONTENTION` to record observed host contention in the summary.
+Unknown branch/timestamp provenance must remain explicitly unavailable.
+
+Inspect the source, all samples, failure and
 accounting fields before staging:
 
 ```sh
@@ -56,22 +65,28 @@ just --justfile scripts/benchmark/justfile benchmark-publish hook
 just --justfile scripts/benchmark/justfile benchmark-publish sqlite
 ```
 
-The publish commands stage evidence; they do not commit or push it. Commit the
-raw data and reports together after review. Preserve failed or incomplete raw
-runs as evidence; never overwrite an older campaign. Historical Monty reports
-remain unchanged.
+The publish commands stage evidence; they do not commit or push it. Commit only compact summary values and rendered reports after review. Retain
+failed/incomplete status and any available summary values. Raw data may remain
+host-local, outside Git; never overwrite an older summary. Historical Monty values are preserved in compact summaries.
 
 Release preflight uses `python3 scripts/check_benchmark_tag.py --tag benchmark-v0.5.0-rc.2`.
 The gate selects its tag from `--tag` (or the version-based default), ignoring
 `SC_BENCHMARK_TAG`; the environment selection is for campaign recording and
-SQLite publication. Both campaigns and the
-SQLite raw samples must be committed after the remote benchmark tag, name its
+SQLite publication. Both compact campaign summaries must be committed after the remote benchmark tag, name its
 commit, and retain matching report twins. The tag must be an ancestor of HEAD.
 Changes to `*.rs`, Cargo manifests and locks, rust-toolchain files or
 `scripts/benchmark` after the tag require new measurements; changes outside
 those material paths do not. Run the selected-tag campaigns directly on the
 controlled host: `run_remote_gate.py` does not forward `SC_BENCHMARK_TAG`.
 For the default tag, a workstation can run the controlled-host gate with
-`python3 scripts/benchmark/run_remote_gate.py`; preserve its returned raw
-and report files and commit them before preflight. Independent review remains
+`python3 scripts/benchmark/run_remote_gate.py`; preserve only its returned summary JSON and HTML files and commit them before preflight. Independent review remains
 necessary: these checks validate recorded data, not the honesty of its author.
+
+
+The public overview is rendered with `python3 scripts/benchmark/render_site.py`.
+It uses the actual sc-compose XHTML panel/report pattern copied from
+`sc-compose@c4dd08c1ac35514102ed80c519819aac051e6e08`,
+`.claude/skills/html-report/templates/fuzz-run-agent.xhtml.j2` and
+`fuzz-run-report.html.j2`; the installed `sc-compose render` renders both.
+The one-time `convert_summaries.py` conversion computes historical values through
+the same producer functions. It never runs a benchmark or moves a tag.

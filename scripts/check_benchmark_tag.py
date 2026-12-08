@@ -6,6 +6,9 @@ Passes only when all three hold for the selected workspace-version tag:
 1. the selected tag exists on origin;
 2. a committed campaign records that tag's commit as its measured source;
 3. no measured path differs between the tag and HEAD.
+
+Producers compute summary values once. This gate checks their consistency,
+counts, flags and provenance; it does not recompute statistics from absent raw data.
 """
 
 from __future__ import annotations
@@ -87,7 +90,7 @@ def require_added_after(root: Path, commit: str, path: str) -> None:
 def campaign_naming(root: Path, commit: str, directory: str) -> tuple[str, dict]:
     listing = output(root, "ls-tree", "-r", "--name-only", "HEAD", "--", directory)
     for path in sorted(listing.splitlines(), reverse=True):
-        if path.endswith(".campaign.json"):
+        if path.endswith(".summary.json"):
             try:
                 payload = json.loads(output(root, "show", f"HEAD:{path}"))
             except ValueError as exc:
@@ -97,7 +100,7 @@ def campaign_naming(root: Path, commit: str, directory: str) -> tuple[str, dict]
             if payload.get("git_sha") == commit:
                 require_added_after(root, commit, path)
                 return path, payload
-    raise GateError(f"no committed campaign under {directory} names commit {commit}")
+    raise GateError(f"no committed summary under {directory} names commit {commit}")
 
 
 def module_at(root: Path, name: str, relative: str):
@@ -154,7 +157,7 @@ def check(root: Path = ROOT, tag: str | None = None) -> str:
             or hook.get("harness") != "scripts/benchmark/hook/harness"
             or not str(hook.get("rustc", "")).startswith("rustc 1.98.1 ")
             or hook.get("report_html")
-            != Path(hook_path).name.removesuffix(".campaign.json") + ".html"
+            != Path(hook_path).name.removesuffix(".summary.json") + ".summary.html"
         ):
             raise ValueError("hook campaign has wrong provenance or profile")
         hook_html = str(Path(hook_path).with_name(hook["report_html"]))
@@ -169,55 +172,12 @@ def check(root: Path = ROOT, tag: str | None = None) -> str:
         if sqlite.get("benchmark_tag") != tag:
             raise ValueError("SQLite report has wrong benchmark tag")
         summary = sqlite_module.validate(sqlite, commit)
-        raw_path, samples_path = sqlite["raw_campaign"], sqlite["raw_samples"]
-        prefix = "docs/benchmarks/phase-h/sqlite-write-results/"
         if (
-            not raw_path.startswith(prefix)
-            or not samples_path.startswith(prefix)
-            or ".." in Path(raw_path).parts
-            or ".." in Path(samples_path).parts
-            or Path(raw_path).name != "campaign.json"
-            or Path(samples_path).name != "samples.jsonl"
-            or Path(raw_path).parent != Path(samples_path).parent
-            or Path(raw_path).parent.name
-            != Path(sqlite_path).name.removesuffix(".campaign.json")
-            or sqlite.get("report_html")
-            != Path(sqlite_path).name.removesuffix(".campaign.json") + ".html"
-            or sqlite.get("status") != "PASS"
+            sqlite.get("report_html")
+            != Path(sqlite_path).name.removesuffix(".summary.json") + ".summary.html"
         ):
-            raise ValueError("invalid raw SQLite evidence paths")
-        require_added_after(root, commit, raw_path)
-        require_added_after(root, commit, samples_path)
-        raw = json.loads(output(root, "show", f"HEAD:{raw_path}"))
-        if raw != {
-            k: v
-            for k, v in sqlite.items()
-            if k
-            not in {
-                "git_sha",
-                "raw_campaign",
-                "raw_samples",
-                "status",
-                "report_html",
-                "benchmark_tag",
-            }
-        }:
-            raise ValueError("SQLite report differs from raw campaign")
-        samples = [
-            json.loads(line)
-            for line in output(root, "show", f"HEAD:{samples_path}").splitlines()
-        ]
-        recorded = [
-            row
-            for case in ("write", "transaction")
-            for side in ("sc-runtime", "atm-core")
-            for row in raw["cases"][case]["runs"][side]
-        ]
-        if len(samples) != 40 or sorted(
-            samples, key=lambda x: (x["case"], x["side"], x["repetition"])
-        ) != sorted(recorded, key=lambda x: (x["case"], x["side"], x["repetition"])):
-            raise ValueError("SQLite raw samples differ from campaign")
-        sqlite_html = sqlite_path.removesuffix(".campaign.json") + ".html"
+            raise ValueError("invalid SQLite summary HTML name")
+        sqlite_html = sqlite_path.removesuffix(".summary.json") + ".summary.html"
         require_added_after(root, commit, sqlite_html)
         if output(root, "show", f"HEAD:{sqlite_html}") != sqlite_module.render(
             sqlite, summary
