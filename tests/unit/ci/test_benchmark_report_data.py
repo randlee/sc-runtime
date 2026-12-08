@@ -336,3 +336,15 @@ class ReportDataTests(unittest.TestCase):
             self.assertEqual("attested at conversion (rand-m5)" in fields["Python"], not recorded)
             for label in page["ui"]["machine_labels"].values():
                 self.assertIn("attested at conversion (rand-m5)", fields[label])
+
+    def test_hooks_recipes_route_to_internal_hook_campaign(self):
+        import subprocess
+
+        for recipe, flag in (("benchmark", ""), ("benchmark-show", "--show"), ("benchmark-publish", "--publish")):
+            result = subprocess.run(
+                ["just", "--justfile", "scripts/benchmark/justfile", "--dry-run", recipe, "hooks"],
+                cwd=ROOT, text=True, capture_output=True, check=True,
+            )
+            self.assertIn("scripts/benchmark/hook/campaign.py" + (" " + flag if flag else ""), result.stderr)
+            root = subprocess.run(["just", "--dry-run", recipe, "hooks"], cwd=ROOT, text=True, capture_output=True, check=True)
+            self.assertIn(recipe + " hooks", root.stderr)

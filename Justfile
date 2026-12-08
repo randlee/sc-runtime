@@ -54,10 +54,10 @@ test-generation:
 new dest *args:
     {{python}} scripts/new_project.py {{dest}} {{args}}
 
-# Benchmarks (sqlite, hook). Delegates to scripts/benchmark/justfile; with no
+# Benchmarks (sqlite, hooks). Delegates to scripts/benchmark/justfile; with no
 # name, `just benchmark` prints the available benchmarks and recipes.
 benchmark name="":
-    @{{ if name == "" { "echo 'Benchmarks: sqlite, hook' && echo '  just benchmark <name>          run a campaign (controlled host rand-m5)' && echo '  just benchmark-show <name>     show retained evidence' && echo '  just benchmark-publish <name>  stage retained evidence for publication' && echo '  just benchmark-gate            run the benchmark gate'" } else { "just --justfile scripts/benchmark/justfile benchmark " + name } }}
+    @{{ if name == "" { "echo 'Benchmarks: sqlite, hooks' && echo '  just benchmark <name>          run a campaign (controlled host rand-m5)' && echo '  just benchmark-show <name>     show retained evidence' && echo '  just benchmark-publish <name>  stage retained evidence for publication' && echo '  just benchmark-gate            run the benchmark gate'" } else { "just --justfile scripts/benchmark/justfile benchmark " + name } }}
 
 benchmark-show name:
     just --justfile scripts/benchmark/justfile benchmark-show {{name}}

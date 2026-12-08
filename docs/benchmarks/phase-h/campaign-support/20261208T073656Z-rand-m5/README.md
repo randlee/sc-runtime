@@ -20,7 +20,7 @@ After reviewing all intervals, lead disposition `01M9A99BHJXP7NJ6MZDN37SZPA` and
 Commands, on the direct controlled host with selected-tag environment:
 
 ```sh
-just --justfile scripts/benchmark/justfile benchmark hook
+just --justfile scripts/benchmark/justfile benchmark hooks
 just --justfile scripts/benchmark/justfile benchmark sqlite
 ```
 
