@@ -140,3 +140,55 @@ a:nfr-cron-0001-normal-dependency-tree-1 a jj:Attachment ; jj:record <urn:raptor
 d:req-cron-0020-blockingcronstorage a jj:Definition ; jj:term "BlockingCronStorage" ; jj:text "The bundled sync schedule store of sc-cron: a struct that implements ScheduleStore over an adapter implementing BlockingStorageQuery<CronRow> and BlockingAtomicStorage." ;
     jj:source "docs/plans/phase-g/plan-d1-d5.md" ; jj:attachedTo a:req-cron-0020-blockingcronstorage-1 .
 a:req-cron-0020-blockingcronstorage-1 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0020> .
+
+# REQ-DBSX-0001, REQ-DBSX-0002 (phase-h storage records)
+d:req-dbsx-0001-sqlx-sqlite a jj:Definition ; jj:term "`sqlx-sqlite`" ; jj:text "The sqlx crate that provides the SQLite driver." ;
+    jj:source "docs/sc-runtime-db-sqlx/requirements.md#REQ-DBSX-0001" ; jj:attachedTo a:req-dbsx-0001-sqlx-sqlite-1 .
+a:req-dbsx-0001-sqlx-sqlite-1 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSX-0001> .
+
+d:req-dbsx-0001-libsqlite3-sys a jj:Definition ; jj:term "`libsqlite3-sys`" ; jj:text "The crate that binds the SQLite C library." ;
+    jj:source "docs/sc-runtime-db-sqlx/requirements.md#REQ-DBSX-0001" ; jj:attachedTo a:req-dbsx-0001-libsqlite3-sys-1 .
+a:req-dbsx-0001-libsqlite3-sys-1 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSX-0001> .
+
+# Reuse the phase-h storage definition of adapter and attach it to this record.
+a:req-dbsx-0001-adapter a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:74> ;
+    jj:record <urn:raptor:repo:sc-runtime#REQ-DBSX-0001> .
+
+# The cargo feature definition is shared with REQ-CRON-0020.
+a:req-dbsx-0001-cargo-feature a jj:Attachment ; jj:definition d:req-cron-0020-cargo-feature ;
+    jj:record <urn:raptor:repo:sc-runtime#REQ-DBSX-0001> .
+
+d:req-dbsx-0002-pool a jj:Definition ; jj:term "pool" ; jj:text "The `sqlx` connection pool that the application creates and passes to `PostgresStore::new` or `MySqlStore::new`." ;
+    jj:source "docs/sc-runtime-db-sqlx/requirements.md#REQ-DBSX-0002" ; jj:attachedTo a:req-dbsx-0002-pool-1 .
+a:req-dbsx-0002-pool-1 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSX-0002> .
+
+d:req-dbsx-0002-operation a jj:Definition ; jj:term "operation" ; jj:text "A `Reader<T>` call, a `Writer<T>` call or a `Transactional::transaction` call." ;
+    jj:source "docs/sc-runtime-db-sqlx/requirements.md#REQ-DBSX-0002" ; jj:attachedTo a:req-dbsx-0002-operation-1 .
+a:req-dbsx-0002-operation-1 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSX-0002> .
+
+d:req-dbsx-0002-transaction a jj:Definition ; jj:term "transaction" ; jj:text "A `Transactional::transaction` call." ;
+    jj:source "docs/sc-runtime-db-sqlx/requirements.md#REQ-DBSX-0002" ; jj:attachedTo a:req-dbsx-0002-transaction-1 .
+a:req-dbsx-0002-transaction-1 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSX-0002> .
+
+d:req-dbsx-0002-serialization-failure a jj:Definition ; jj:term "serialization failure" ; jj:text "The engine's report that a transaction must be run again." ;
+    jj:source "docs/sc-runtime-db-sqlx/requirements.md#REQ-DBSX-0002" ; jj:attachedTo a:req-dbsx-0002-serialization-failure-1 .
+a:req-dbsx-0002-serialization-failure-1 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSX-0002> .
+
+d:req-dbsx-0002-serializable-isolation-level a jj:Definition ; jj:term "serializable isolation level" ; jj:text "The SQL isolation level `SERIALIZABLE`." ;
+    jj:source "docs/sc-runtime-db-sqlx/requirements.md#REQ-DBSX-0002" ; jj:attachedTo a:req-dbsx-0002-serializable-isolation-level-1 .
+a:req-dbsx-0002-serializable-isolation-level-1 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSX-0002> .
+
+a:req-dbsx-0002-storage-error a jj:Attachment ; jj:definition <urn:judge-jev:definition:jhxb-REQ-STO-0004/storageerror> ;
+    jj:record <urn:raptor:repo:sc-runtime#REQ-DBSX-0002> .
+
+d:req-dbsx-0002-attempt a jj:Definition ; jj:term "attempt" ; jj:text "One run of the closure of a transaction." ;
+    jj:source "docs/sc-runtime-db-sqlx/requirements.md#REQ-DBSX-0002" ; jj:attachedTo a:req-dbsx-0002-attempt-1 .
+a:req-dbsx-0002-attempt-1 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSX-0002> .
+
+d:req-dbsx-0002-pool-deadline a jj:Definition ; jj:term "pool deadline" ; jj:text "The longest time an operation waits for a pool connection." ;
+    jj:source "docs/sc-runtime-db-sqlx/requirements.md#REQ-DBSX-0002" ; jj:attachedTo a:req-dbsx-0002-pool-deadline-1 .
+a:req-dbsx-0002-pool-deadline-1 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSX-0002> .
+
+d:req-dbsx-0002-retryable a jj:Definition ; jj:term "`retryable()`" ; jj:text "The `StorageError::retryable()` method that returns a boolean stating whether repeating the failed call is safe." ;
+    jj:source "crates/sc-storage/src/error.rs" ; jj:attachedTo a:req-dbsx-0002-retryable-1 .
+a:req-dbsx-0002-retryable-1 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSX-0002> .
