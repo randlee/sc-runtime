@@ -125,8 +125,8 @@
   },
   {
    "finding": "run-qg3t.9",
-   "call": "declined",
-   "fix_bead": "",
+   "call": "fix",
+   "fix_bead": "run-3f8d.12",
    "reason": "no triage call recorded"
   },
   {
@@ -245,7 +245,7 @@
   },
   {
    "finding": "run-qg3t.wave_end-quality_wave_review-f1",
-   "call": "declined",
+   "call": "fix",
    "fix_bead": "",
    "reason": "no triage call recorded"
   },
@@ -257,7 +257,7 @@
   },
   {
    "finding": "run-qg3t.wave_end-quality_wave_review-f2",
-   "call": "declined",
+   "call": "fix",
    "fix_bead": "",
    "reason": "no triage call recorded"
   },
@@ -269,13 +269,13 @@
   },
   {
    "finding": "run-qg3t.wave_end-quality_wave_review-f3",
-   "call": "declined",
+   "call": "fix",
    "fix_bead": "",
    "reason": "no triage call recorded"
   },
   {
    "finding": "run-qg3t.wave_end-quality_wave_review-f4",
-   "call": "declined",
+   "call": "fix",
    "fix_bead": "",
    "reason": "no triage call recorded"
   },
