@@ -1,0 +1,46 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d: <urn:judge-jev:definition:> .
+@prefix a: <urn:judge-jev:attachment:> .
+# Record-only terms of NFR-CMD-0003.
+
+d:cmd0003-panic-construct a jj:Definition ; jj:term "panic construct" ; jj:text "A call of `unwrap`, `expect`, `panic!`, `unreachable!`, `todo!` or `unimplemented!`, or panicking `[]` indexing, that is reachable from a public function." ; jj:source "docs/sc-command/requirements.md#NFR-CMD-0003" ; jj:attachedTo a:cmd0003-panic-construct .
+a:cmd0003-panic-construct a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-CMD-0003> .
+
+d:cmd0003-noop-expect a jj:Definition ; jj:term "noop service-name `expect`" ; jj:text "The one `expect` on the fixed `ServiceName::new(\"noop\")` value in `crates/sc-command/src/observability.rs`, allowed by the 2026-10-31 exception of ADR-RUN-0017." ; jj:source "docs/sc-command/requirements.md#NFR-CMD-0003" ; jj:attachedTo a:cmd0003-noop-expect .
+a:cmd0003-noop-expect a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-CMD-0003> .
+
+d:cmd0003-conversion a jj:Definition ; jj:term "conversion" ; jj:text "The work `into_response` or `into_mcp` does to turn an `Envelope<T>` or a `Result` into a response, including serializing `T`." ; jj:source "docs/sc-command/requirements.md#NFR-CMD-0003" ; jj:attachedTo a:cmd0003-conversion .
+a:cmd0003-conversion a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-CMD-0003> .
+
+d:cmd0003-serr a jj:Definition ; jj:term "serialization-error response" ; jj:text "An HTTP response with status 500 whose JSON envelope has `error.code` equal to `ENVELOPE.SERIALIZATION`." ; jj:source "docs/sc-command/requirements.md#REQ-CMD-0004" ; jj:attachedTo a:cmd0003-serr .
+a:cmd0003-serr a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-CMD-0003> .
+
+d:cmd0003-into-response a jj:Definition ; jj:term "`into_response`" ; jj:text "The axum `IntoResponse::into_response` method that `sc-command` implements for `Envelope<T>`; it turns an envelope into an HTTP response and cannot return an error." ; jj:source "docs/sc-command/requirements.md#REQ-CMD-0004" ; jj:attachedTo a:cmd0003-into-response .
+a:cmd0003-into-response a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-CMD-0003> .
+
+d:cmd0003-into-mcp a jj:Definition ; jj:term "`into_mcp`" ; jj:text "The `IntoMcp::into_mcp` method of `sc-command`; it turns a result into an rmcp `CallToolResult` and returns `Result<CallToolResult, McpError>`." ; jj:source "docs/sc-command/requirements.md#REQ-CMD-0005" ; jj:attachedTo a:cmd0003-into-mcp .
+a:cmd0003-into-mcp a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-CMD-0003> .
+
+d:cmd0003-intomcp a jj:Definition ; jj:term "`IntoMcp::into_mcp`" ; jj:text "The `into_mcp` method of the `sc-command` trait `IntoMcp`; it turns a result into an rmcp `CallToolResult` and returns `Result<CallToolResult, McpError>`." ; jj:source "docs/sc-command/requirements.md#REQ-CMD-0005" ; jj:attachedTo a:cmd0003-intomcp .
+a:cmd0003-intomcp a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-CMD-0003> .
+
+d:cmd0003-mcperr a jj:Definition ; jj:term "`Err(McpError)`" ; jj:text "The error value of `into_mcp`: rmcp's `ErrorData` (imported as `McpError`) built by `ErrorData::internal_error`, carrying the code `ENVELOPE.SERIALIZATION`." ; jj:source "docs/sc-command/requirements.md#REQ-CMD-0005" ; jj:attachedTo a:cmd0003-mcperr .
+a:cmd0003-mcperr a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-CMD-0003> .
+
+d:cmd0003-crate a jj:Definition ; jj:term "`sc-command`" ; jj:text "The Rust library crate in `crates/sc-command` that defines the response envelope `Envelope<T>`, the error type `OpError` and their HTTP and MCP conversions." ; jj:source "docs/sc-command/requirements.md#Purpose" ; jj:attachedTo a:cmd0003-crate .
+a:cmd0003-crate a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-CMD-0003> .
+
+d:cmd0003-result a jj:Definition ; jj:term "`Result`" ; jj:text "The Rust standard type `Result<T, E>`: a value that is either `Ok` with a success value or `Err` with an error value." ; jj:source "Rust standard library" ; jj:attachedTo a:cmd0003-result .
+a:cmd0003-result a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-CMD-0003> .
+
+d:cmd0003-src a jj:Definition ; jj:term "`crates/sc-command/src`" ; jj:text "The source directory of the `sc-command` crate." ; jj:source "docs/sc-command/requirements.md" ; jj:attachedTo a:cmd0003-src .
+a:cmd0003-src a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-CMD-0003> .
+
+d:cmd0003-serde a jj:Definition ; jj:term "serde implementations" ; jj:text "The `serde::Serialize` and `serde::Deserialize` implementations of `sc-command` types, whose error types serde dictates." ; jj:source "docs/sc-command/requirements.md#NFR-CMD-0003" ; jj:attachedTo a:cmd0003-serde .
+a:cmd0003-serde a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-CMD-0003> .
+
+d:cmd0003-caller a jj:Definition ; jj:term "caller input" ; jj:text "Any argument or value a caller passes to a public function, method or trait implementation." ; jj:source "docs/sc-command/requirements.md#NFR-CMD-0003" ; jj:attachedTo a:cmd0003-caller .
+a:cmd0003-caller a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-CMD-0003> .
+
+d:cmd0003-nontest a jj:Definition ; jj:term "Non-test code" ; jj:text "Code outside `#[cfg(test)]` modules and outside `crates/sc-command/tests/`." ; jj:source "docs/sc-command/requirements.md#NFR-CMD-0003" ; jj:attachedTo a:cmd0003-nontest .
+a:cmd0003-nontest a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-CMD-0003> .
