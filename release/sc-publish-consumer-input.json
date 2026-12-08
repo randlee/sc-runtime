@@ -213,7 +213,22 @@
     }
   ],
   "npm_packages": [],
-  "channels": {},
+  "channels": {
+    "pypi": {
+      "workflow": "pypi-publish.yml",
+      "dispatch_inputs": {
+        "target": "production"
+      },
+      "credential_rehearsal_workflow": "release.yml",
+      "credential_rehearsal_tag_input": "version",
+      "credential_rehearsal_inputs": {
+        "target": "testpypi",
+        "rehearsal_dispatch_ref": "true"
+      },
+      "test_repository": "testpypi",
+      "production_repository": "pypi"
+    }
+  },
   "preflight_checks": [
     {
       "id": "observability-registry-only",
