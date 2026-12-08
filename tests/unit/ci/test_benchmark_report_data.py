@@ -109,7 +109,6 @@ class ReportDataTests(unittest.TestCase):
                 "index.json",
                 "sqlite-benchmark-v0.5.0-rc.2.json",
                 "sqlite-benchmark-v0.5.0.json",
-                "sqlite-unavailable.json",
             ],
         )
         main = json.loads((base / "pages/index.json").read_text())
