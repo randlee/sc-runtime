@@ -35,11 +35,8 @@
       ],
       "properties": {
         "benchmark": {
-          "enum": [
-            "sqlite",
-            "hook",
-            "monty"
-          ]
+          "type": "string",
+          "minLength": 1
         },
         "measured_commit": {
           "type": "string",

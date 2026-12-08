@@ -68,6 +68,19 @@ class ReportDataTests(unittest.TestCase):
                         statistics.median(side["samples"]) / 1_000_000,
                     )
 
+    def test_schema_supports_another_repository_benchmark(self):
+        import jsonschema
+
+        schema = json.loads(
+            (ROOT / "schemas/sc-bench-report-1.schema.json").read_text()
+        )
+        data = json.loads(
+            (ROOT / "site/benchmarks/sqlite/20261208T073701Z-rand-m5.json").read_text()
+        )
+        data["provenance"]["benchmark"] = "compiler-throughput"
+        data["provenance"]["repo"] = "https://example.invalid/another-repository"
+        jsonschema.validate(data, schema)
+
     def test_schema(self):
         import jsonschema
 
