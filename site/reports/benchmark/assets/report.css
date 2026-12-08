@@ -8,3 +8,5 @@ body.variant-c header{border-bottom:0}body.variant-c header::after{content:"";di
 
 .scorecards{grid-template-columns:repeat(3,minmax(0,1fr))}.metric-chart.sqlite-chart{height:340px}.variant-c .metric-chart.sqlite-chart{height:300px}@media(max-width:700px){.scorecards{grid-template-columns:minmax(0,1fr)}.metric-chart.sqlite-chart{height:310px}}
 .run{margin-top:22px}.run dl{display:grid;grid-template-columns:9em minmax(0,1fr);gap:4px 18px;font-size:12px}.run dd{margin:0;overflow-wrap:anywhere}.run dt{color:var(--muted)}main>.card{margin-bottom:24px}.variant-c main>.grid{grid-template-columns:repeat(2,minmax(0,1fr))}header nav{float:right}@media(max-width:700px){.variant-c main>.grid{grid-template-columns:1fr}.run dl{grid-template-columns:6em minmax(0,1fr)}}
+
+.provenance-table{table-layout:fixed;width:100%;font-size:12px}.provenance-table th{width:8em;text-align:left;vertical-align:top}.provenance-table th,.provenance-table td{padding:4px 8px;white-space:normal;overflow-wrap:anywhere;text-align:left;font-size:12px}

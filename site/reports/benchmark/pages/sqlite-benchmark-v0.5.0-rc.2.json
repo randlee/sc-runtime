@@ -6,7 +6,7 @@
     "title": "Benchmark results",
     "intro": "Runtime throughput and latency across measured releases.",
     "recent": "Recent results",
-    "history": "Final run per release",
+    "history": "Performance history",
     "runs": "All runs, newest first",
     "provenance": "Provenance",
     "method": "Method",
@@ -14,7 +14,7 @@
     "data": "JSON",
     "home": "Benchmarks",
     "statistics": "Every measured metric",
-    "footer": "Final run = newest recorded time within a recorded release; ties are errors. Untagged releases are unavailable. Raw audit files are retained.",
+    "footer": "Tagged releases use their newest recorded run; ties are errors. Untagged campaigns are plotted individually, with release unavailable. Raw audit files are retained.",
     "historical": "Historical average = mean of earlier campaign values, excluding this run. Historical Monty measurements are original campaign means.",
     "benchmark": "Benchmark",
     "release": "Release",
@@ -66,7 +66,7 @@
   "charts": [
     {
       "title": "sqlite / write + transaction",
-      "caption": "Box chart p10\u2013p90 \u00b7 wick chart p1\u2013p99 (linear) \u00b7 median dot",
+      "caption": "Box chart p10\u2013p90 \u00b7 wick chart p1\u2013p99 (linear) \u00b7 median dot \u00b7 row writes/s",
       "coordinate_scale": 1000,
       "option": {
         "animation": false,
@@ -94,7 +94,7 @@
         },
         "grid": {
           "left": 68,
-          "right": 20,
+          "right": 68,
           "top": 60,
           "bottom": 72
         },
@@ -105,36 +105,77 @@
         "xAxis": {
           "type": "category",
           "data": [
-            "0.5-rc.2"
+            "",
+            "0.5-rc.2",
+            ""
           ],
           "axisLabel": {
             "hideOverlap": true,
-            "interval": "auto",
+            "interval": 0,
             "rotate": 45,
             "fontSize": 10
           }
         },
-        "yAxis": {
-          "type": "value",
-          "name": "row writes/s",
-          "axisLabel": {
-            "hideOverlap": true,
-            "showMinLabel": false,
-            "formatter": "{value}k"
+        "yAxis": [
+          {
+            "type": "value",
+            "name": "write",
+            "axisLabel": {
+              "hideOverlap": true,
+              "showMinLabel": false,
+              "color": "#376bb2",
+              "formatter": "{value}k"
+            },
+            "axisLine": {
+              "show": true,
+              "lineStyle": {
+                "color": "#376bb2"
+              }
+            },
+            "nameTextStyle": {
+              "align": "left",
+              "fontSize": 11,
+              "color": "#376bb2"
+            },
+            "splitLine": {
+              "lineStyle": {
+                "color": "#edf0f4"
+              }
+            },
+            "min": 130,
+            "max": 170,
+            "interval": 10
           },
-          "nameTextStyle": {
-            "align": "left",
-            "fontSize": 11
-          },
-          "splitLine": {
-            "lineStyle": {
-              "color": "#edf0f4"
-            }
-          },
-          "min": 0,
-          "max": 200,
-          "interval": 50
-        },
+          {
+            "type": "value",
+            "name": "transaction",
+            "axisLabel": {
+              "hideOverlap": true,
+              "showMinLabel": false,
+              "color": "#07856e",
+              "formatter": "{value}k"
+            },
+            "axisLine": {
+              "show": true,
+              "lineStyle": {
+                "color": "#07856e"
+              }
+            },
+            "nameTextStyle": {
+              "align": "right",
+              "fontSize": 11,
+              "color": "#07856e"
+            },
+            "splitLine": {
+              "lineStyle": {
+                "color": "#edf0f4"
+              }
+            },
+            "min": 22.0,
+            "max": 27.0,
+            "interval": 1.0
+          }
+        ],
         "series": [
           {
             "name": "write",
@@ -155,7 +196,9 @@
                   "borderColor0": "#376bb2",
                   "borderWidth": 1
                 }
-              }
+              },
+              null,
+              null
             ],
             "yAxisIndex": 0,
             "itemStyle": {
@@ -174,7 +217,8 @@
               "silent": true,
               "label": {
                 "formatter": "floor",
-                "position": "insideEndTop"
+                "position": "insideEndTop",
+                "color": "#376bb2"
               },
               "lineStyle": {
                 "type": "dashed",
@@ -194,12 +238,14 @@
               {
                 "value": 159.94910615251243,
                 "tooltip": "20261208T073701Z-rand-m5<br>Release: benchmark-v0.5.0-rc.2<br>Time: 2026-12-08T07:37:01Z<br>write \u00b7 row writes/s<br>Median: 159,949<br>Chart p1 (linear): 158,366<br>Chart p10 (linear): 158,711<br>Chart p90 (linear): 162,004<br>Chart p99 (linear): 164,297<br>Aggregate p99 (nearest rank): 164,552<br>Mean: 160,257<br>Floor: 140,000<br>PASS"
-              }
+              },
+              null,
+              null
             ],
             "yAxisIndex": 0,
             "symbolSize": 7,
             "symbolOffset": [
-              -9.6,
+              0,
               0
             ],
             "itemStyle": {
@@ -210,6 +256,8 @@
             "name": "transaction",
             "type": "candlestick",
             "data": [
+              null,
+              null,
               {
                 "value": [
                   25.36172494599139,
@@ -227,7 +275,7 @@
                 }
               }
             ],
-            "yAxisIndex": 0,
+            "yAxisIndex": 1,
             "itemStyle": {
               "color": "#07856e",
               "color0": "#07856e",
@@ -244,7 +292,8 @@
               "silent": true,
               "label": {
                 "formatter": "floor",
-                "position": "insideEndTop"
+                "position": "insideStartBottom",
+                "color": "#07856e"
               },
               "lineStyle": {
                 "type": "dashed",
@@ -261,15 +310,17 @@
             "name": "transaction \u00b7 Median",
             "type": "scatter",
             "data": [
+              null,
+              null,
               {
                 "value": 25.594737732722677,
                 "tooltip": "20261208T073701Z-rand-m5<br>Release: benchmark-v0.5.0-rc.2<br>Time: 2026-12-08T07:37:01Z<br>transaction \u00b7 row writes/s<br>Median: 25,595<br>Chart p1 (linear): 25,349<br>Chart p10 (linear): 25,362<br>Chart p90 (linear): 25,852<br>Chart p99 (linear): 25,905<br>Aggregate p99 (nearest rank): 25,910<br>Mean: 25,612<br>Floor: 24,000<br>PASS"
               }
             ],
-            "yAxisIndex": 0,
+            "yAxisIndex": 1,
             "symbolSize": 7,
             "symbolOffset": [
-              9.6,
+              0,
               0
             ],
             "itemStyle": {
@@ -337,8 +388,8 @@
           "value": "benchmark-v0.5.0-rc.2"
         },
         {
-          "label": "Toolchain \u00b7 recorded at run",
-          "value": "rustc 1.98.1 (48a229cea 2026-09-01)\nbinary: rustc\ncommit-hash: 48a229ceaefd4985c50990b14116b6d856af0985\ncommit-date: 2026-09-01\nhost: aarch64-apple-darwin\nrelease: 1.98.1\nLLVM version: 22.1.8"
+          "label": "Toolchain",
+          "value": "rustc 1.98.1 (48a229cea 2026-09-01)"
         },
         {
           "label": "Time (UTC)",
@@ -361,37 +412,30 @@
           "value": "scripts/benchmark/sqlite/runtime"
         },
         {
-          "label": "Toolchain at commit",
-          "value": "unavailable (no rust-toolchain file at the run commit)"
+          "label": "Model",
+          "value": "MacBook Pro (Mac17,7) *"
         },
         {
-          "label": "Attestation",
-          "value": "attested at conversion (rand-m5); captured 2026-12-08; owner states no reboot/upgrade since the runs \u00b7 2026-12-08T21:37:14.628939+00:00 \u00b7 rand-m5 per owner statement 2026-12-08"
+          "label": "CPU",
+          "value": "Apple M5 Max *"
         },
         {
-          "label": "Model \u00b7 attested at conversion (rand-m5)",
-          "value": "MacBook Pro (Mac17,7)"
+          "label": "Cores",
+          "value": "18 physical / 18 logical *"
         },
         {
-          "label": "CPU \u00b7 attested at conversion (rand-m5)",
-          "value": "Apple M5 Max"
+          "label": "Memory",
+          "value": "128 GB *"
         },
         {
-          "label": "Cores \u00b7 attested at conversion (rand-m5)",
-          "value": "18 physical / 18 logical"
-        },
-        {
-          "label": "Memory \u00b7 attested at conversion (rand-m5)",
-          "value": "128 GB"
-        },
-        {
-          "label": "OS \u00b7 attested at conversion (rand-m5)",
-          "value": "macOS 27.2.1 (26B131)"
+          "label": "OS",
+          "value": "macOS 27.2.1 (26B131) *"
         }
       ]
     }
   ],
   "percentile_method": "Chart percentiles use Hyndman\u2013Fan type 7 linear interpolation: h=(N\u22121)p, linear between adjacent ordered observations (NumPy default). Aggregate p01/p99 retain the qualified nearest-rank definition; recorded hook p99 is unchanged. Median is the arithmetic median.",
+  "provenance_note": "* attested: captured on rand-m5 2026-12-08, owner statement",
   "source_data": [
     "../data/sqlite/20261208T073701Z-rand-m5-report-3.json"
   ]

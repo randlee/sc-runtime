@@ -6,7 +6,7 @@
     "title": "Benchmark results",
     "intro": "Runtime throughput and latency across measured releases.",
     "recent": "Recent results",
-    "history": "Final run per release",
+    "history": "Performance history",
     "runs": "All runs, newest first",
     "provenance": "Provenance",
     "method": "Method",
@@ -14,7 +14,7 @@
     "data": "JSON",
     "home": "Benchmarks",
     "statistics": "Every measured metric",
-    "footer": "Final run = newest recorded time within a recorded release; ties are errors. Untagged releases are unavailable. Raw audit files are retained.",
+    "footer": "Tagged releases use their newest recorded run; ties are errors. Untagged campaigns are plotted individually, with release unavailable. Raw audit files are retained.",
     "historical": "Historical average = mean of earlier campaign values, excluding this run. Historical Monty measurements are original campaign means.",
     "benchmark": "Benchmark",
     "release": "Release",
@@ -128,11 +128,19 @@
           "name": "ms",
           "axisLabel": {
             "hideOverlap": true,
-            "showMinLabel": false
+            "showMinLabel": false,
+            "color": "#627289"
+          },
+          "axisLine": {
+            "show": false,
+            "lineStyle": {
+              "color": "#376bb2"
+            }
           },
           "nameTextStyle": {
             "align": "left",
-            "fontSize": 11
+            "fontSize": 11,
+            "color": "#627289"
           },
           "splitLine": {
             "lineStyle": {
@@ -413,11 +421,19 @@
           "name": "ms",
           "axisLabel": {
             "hideOverlap": true,
-            "showMinLabel": false
+            "showMinLabel": false,
+            "color": "#627289"
+          },
+          "axisLine": {
+            "show": false,
+            "lineStyle": {
+              "color": "#376bb2"
+            }
           },
           "nameTextStyle": {
             "align": "left",
-            "fontSize": 11
+            "fontSize": 11,
+            "color": "#627289"
           },
           "splitLine": {
             "lineStyle": {
@@ -698,11 +714,19 @@
           "name": "ms",
           "axisLabel": {
             "hideOverlap": true,
-            "showMinLabel": false
+            "showMinLabel": false,
+            "color": "#627289"
+          },
+          "axisLine": {
+            "show": false,
+            "lineStyle": {
+              "color": "#376bb2"
+            }
           },
           "nameTextStyle": {
             "align": "left",
-            "fontSize": 11
+            "fontSize": 11,
+            "color": "#627289"
           },
           "splitLine": {
             "lineStyle": {
@@ -983,11 +1007,19 @@
           "name": "ms",
           "axisLabel": {
             "hideOverlap": true,
-            "showMinLabel": false
+            "showMinLabel": false,
+            "color": "#627289"
+          },
+          "axisLine": {
+            "show": false,
+            "lineStyle": {
+              "color": "#376bb2"
+            }
           },
           "nameTextStyle": {
             "align": "left",
-            "fontSize": 11
+            "fontSize": 11,
+            "color": "#627289"
           },
           "splitLine": {
             "lineStyle": {
@@ -1268,11 +1300,19 @@
           "name": "ms",
           "axisLabel": {
             "hideOverlap": true,
-            "showMinLabel": false
+            "showMinLabel": false,
+            "color": "#627289"
+          },
+          "axisLine": {
+            "show": false,
+            "lineStyle": {
+              "color": "#376bb2"
+            }
           },
           "nameTextStyle": {
             "align": "left",
-            "fontSize": 11
+            "fontSize": 11,
+            "color": "#627289"
           },
           "splitLine": {
             "lineStyle": {
@@ -1553,11 +1593,19 @@
           "name": "bytes",
           "axisLabel": {
             "hideOverlap": true,
-            "showMinLabel": false
+            "showMinLabel": false,
+            "color": "#627289"
+          },
+          "axisLine": {
+            "show": false,
+            "lineStyle": {
+              "color": "#376bb2"
+            }
           },
           "nameTextStyle": {
             "align": "left",
-            "fontSize": 11
+            "fontSize": 11,
+            "color": "#627289"
           },
           "splitLine": {
             "lineStyle": {
@@ -1838,11 +1886,19 @@
           "name": "ms",
           "axisLabel": {
             "hideOverlap": true,
-            "showMinLabel": false
+            "showMinLabel": false,
+            "color": "#627289"
+          },
+          "axisLine": {
+            "show": false,
+            "lineStyle": {
+              "color": "#376bb2"
+            }
           },
           "nameTextStyle": {
             "align": "left",
-            "fontSize": 11
+            "fontSize": 11,
+            "color": "#627289"
           },
           "splitLine": {
             "lineStyle": {
@@ -2123,11 +2179,19 @@
           "name": "bytes",
           "axisLabel": {
             "hideOverlap": true,
-            "showMinLabel": false
+            "showMinLabel": false,
+            "color": "#627289"
+          },
+          "axisLine": {
+            "show": false,
+            "lineStyle": {
+              "color": "#376bb2"
+            }
           },
           "nameTextStyle": {
             "align": "left",
-            "fontSize": 11
+            "fontSize": 11,
+            "color": "#627289"
           },
           "splitLine": {
             "lineStyle": {
@@ -2408,11 +2472,19 @@
           "name": "ms",
           "axisLabel": {
             "hideOverlap": true,
-            "showMinLabel": false
+            "showMinLabel": false,
+            "color": "#627289"
+          },
+          "axisLine": {
+            "show": false,
+            "lineStyle": {
+              "color": "#376bb2"
+            }
           },
           "nameTextStyle": {
             "align": "left",
-            "fontSize": 11
+            "fontSize": 11,
+            "color": "#627289"
           },
           "splitLine": {
             "lineStyle": {
@@ -2693,11 +2765,19 @@
           "name": "bytes",
           "axisLabel": {
             "hideOverlap": true,
-            "showMinLabel": false
+            "showMinLabel": false,
+            "color": "#627289"
+          },
+          "axisLine": {
+            "show": false,
+            "lineStyle": {
+              "color": "#376bb2"
+            }
           },
           "nameTextStyle": {
             "align": "left",
-            "fontSize": 11
+            "fontSize": 11,
+            "color": "#627289"
           },
           "splitLine": {
             "lineStyle": {
@@ -2978,11 +3058,19 @@
           "name": "ms",
           "axisLabel": {
             "hideOverlap": true,
-            "showMinLabel": false
+            "showMinLabel": false,
+            "color": "#627289"
+          },
+          "axisLine": {
+            "show": false,
+            "lineStyle": {
+              "color": "#376bb2"
+            }
           },
           "nameTextStyle": {
             "align": "left",
-            "fontSize": 11
+            "fontSize": 11,
+            "color": "#627289"
           },
           "splitLine": {
             "lineStyle": {
@@ -3263,11 +3351,19 @@
           "name": "bytes",
           "axisLabel": {
             "hideOverlap": true,
-            "showMinLabel": false
+            "showMinLabel": false,
+            "color": "#627289"
+          },
+          "axisLine": {
+            "show": false,
+            "lineStyle": {
+              "color": "#376bb2"
+            }
           },
           "nameTextStyle": {
             "align": "left",
-            "fontSize": 11
+            "fontSize": 11,
+            "color": "#627289"
           },
           "splitLine": {
             "lineStyle": {
@@ -3548,11 +3644,19 @@
           "name": "bytes",
           "axisLabel": {
             "hideOverlap": true,
-            "showMinLabel": false
+            "showMinLabel": false,
+            "color": "#627289"
+          },
+          "axisLine": {
+            "show": false,
+            "lineStyle": {
+              "color": "#376bb2"
+            }
           },
           "nameTextStyle": {
             "align": "left",
-            "fontSize": 11
+            "fontSize": 11,
+            "color": "#627289"
           },
           "splitLine": {
             "lineStyle": {
@@ -3833,11 +3937,19 @@
           "name": "ms",
           "axisLabel": {
             "hideOverlap": true,
-            "showMinLabel": false
+            "showMinLabel": false,
+            "color": "#627289"
+          },
+          "axisLine": {
+            "show": false,
+            "lineStyle": {
+              "color": "#376bb2"
+            }
           },
           "nameTextStyle": {
             "align": "left",
-            "fontSize": 11
+            "fontSize": 11,
+            "color": "#627289"
           },
           "splitLine": {
             "lineStyle": {
@@ -4118,11 +4230,19 @@
           "name": "bytes",
           "axisLabel": {
             "hideOverlap": true,
-            "showMinLabel": false
+            "showMinLabel": false,
+            "color": "#627289"
+          },
+          "axisLine": {
+            "show": false,
+            "lineStyle": {
+              "color": "#376bb2"
+            }
           },
           "nameTextStyle": {
             "align": "left",
-            "fontSize": 11
+            "fontSize": 11,
+            "color": "#627289"
           },
           "splitLine": {
             "lineStyle": {
@@ -4403,11 +4523,19 @@
           "name": "bytes",
           "axisLabel": {
             "hideOverlap": true,
-            "showMinLabel": false
+            "showMinLabel": false,
+            "color": "#627289"
+          },
+          "axisLine": {
+            "show": false,
+            "lineStyle": {
+              "color": "#376bb2"
+            }
           },
           "nameTextStyle": {
             "align": "left",
-            "fontSize": 11
+            "fontSize": 11,
+            "color": "#627289"
           },
           "splitLine": {
             "lineStyle": {
@@ -4688,11 +4816,19 @@
           "name": "ms",
           "axisLabel": {
             "hideOverlap": true,
-            "showMinLabel": false
+            "showMinLabel": false,
+            "color": "#627289"
+          },
+          "axisLine": {
+            "show": false,
+            "lineStyle": {
+              "color": "#376bb2"
+            }
           },
           "nameTextStyle": {
             "align": "left",
-            "fontSize": 11
+            "fontSize": 11,
+            "color": "#627289"
           },
           "splitLine": {
             "lineStyle": {
@@ -5222,7 +5358,7 @@
           "value": "unavailable"
         },
         {
-          "label": "Toolchain \u00b7 recorded at run",
+          "label": "Toolchain",
           "value": "rustc 1.98.1 (48a229cea 2026-09-01)"
         },
         {
@@ -5246,32 +5382,24 @@
           "value": "crates/sc-cron/tests/sc_compose_bench.rs"
         },
         {
-          "label": "Toolchain at commit",
-          "value": "unavailable (no rust-toolchain file at the run commit)"
+          "label": "Model",
+          "value": "MacBook Pro (Mac17,7) *"
         },
         {
-          "label": "Attestation",
-          "value": "attested at conversion (rand-m5); captured 2026-12-08; owner states no reboot/upgrade since the runs \u00b7 2026-12-08T21:37:14.628939+00:00 \u00b7 rand-m5 per owner statement 2026-12-08"
+          "label": "CPU",
+          "value": "Apple M5 Max *"
         },
         {
-          "label": "Model \u00b7 attested at conversion (rand-m5)",
-          "value": "MacBook Pro (Mac17,7)"
+          "label": "Cores",
+          "value": "18 physical / 18 logical *"
         },
         {
-          "label": "CPU \u00b7 attested at conversion (rand-m5)",
-          "value": "Apple M5 Max"
+          "label": "Memory",
+          "value": "128 GB *"
         },
         {
-          "label": "Cores \u00b7 attested at conversion (rand-m5)",
-          "value": "18 physical / 18 logical"
-        },
-        {
-          "label": "Memory \u00b7 attested at conversion (rand-m5)",
-          "value": "128 GB"
-        },
-        {
-          "label": "OS \u00b7 attested at conversion (rand-m5)",
-          "value": "macOS 27.2.1 (26B131)"
+          "label": "OS",
+          "value": "macOS 27.2.1 (26B131) *"
         }
       ]
     },
@@ -5586,7 +5714,7 @@
           "value": "unavailable"
         },
         {
-          "label": "Toolchain \u00b7 recorded at run",
+          "label": "Toolchain",
           "value": "rustc 1.98.1 (48a229cea 2026-09-01)"
         },
         {
@@ -5610,32 +5738,24 @@
           "value": "crates/sc-cron/tests/sc_compose_bench.rs"
         },
         {
-          "label": "Toolchain at commit",
-          "value": "unavailable (no rust-toolchain file at the run commit)"
+          "label": "Model",
+          "value": "MacBook Pro (Mac17,7) *"
         },
         {
-          "label": "Attestation",
-          "value": "attested at conversion (rand-m5); captured 2026-12-08; owner states no reboot/upgrade since the runs \u00b7 2026-12-08T21:37:14.628939+00:00 \u00b7 rand-m5 per owner statement 2026-12-08"
+          "label": "CPU",
+          "value": "Apple M5 Max *"
         },
         {
-          "label": "Model \u00b7 attested at conversion (rand-m5)",
-          "value": "MacBook Pro (Mac17,7)"
+          "label": "Cores",
+          "value": "18 physical / 18 logical *"
         },
         {
-          "label": "CPU \u00b7 attested at conversion (rand-m5)",
-          "value": "Apple M5 Max"
+          "label": "Memory",
+          "value": "128 GB *"
         },
         {
-          "label": "Cores \u00b7 attested at conversion (rand-m5)",
-          "value": "18 physical / 18 logical"
-        },
-        {
-          "label": "Memory \u00b7 attested at conversion (rand-m5)",
-          "value": "128 GB"
-        },
-        {
-          "label": "OS \u00b7 attested at conversion (rand-m5)",
-          "value": "macOS 27.2.1 (26B131)"
+          "label": "OS",
+          "value": "macOS 27.2.1 (26B131) *"
         }
       ]
     },
@@ -5950,7 +6070,7 @@
           "value": "unavailable"
         },
         {
-          "label": "Toolchain \u00b7 recorded at run",
+          "label": "Toolchain",
           "value": "rustc 1.98.1 (48a229cea 2026-09-01)"
         },
         {
@@ -5974,32 +6094,24 @@
           "value": "crates/sc-cron/tests/sc_compose_bench.rs"
         },
         {
-          "label": "Toolchain at commit",
-          "value": "unavailable (no rust-toolchain file at the run commit)"
+          "label": "Model",
+          "value": "MacBook Pro (Mac17,7) *"
         },
         {
-          "label": "Attestation",
-          "value": "attested at conversion (rand-m5); captured 2026-12-08; owner states no reboot/upgrade since the runs \u00b7 2026-12-08T21:37:14.628939+00:00 \u00b7 rand-m5 per owner statement 2026-12-08"
+          "label": "CPU",
+          "value": "Apple M5 Max *"
         },
         {
-          "label": "Model \u00b7 attested at conversion (rand-m5)",
-          "value": "MacBook Pro (Mac17,7)"
+          "label": "Cores",
+          "value": "18 physical / 18 logical *"
         },
         {
-          "label": "CPU \u00b7 attested at conversion (rand-m5)",
-          "value": "Apple M5 Max"
+          "label": "Memory",
+          "value": "128 GB *"
         },
         {
-          "label": "Cores \u00b7 attested at conversion (rand-m5)",
-          "value": "18 physical / 18 logical"
-        },
-        {
-          "label": "Memory \u00b7 attested at conversion (rand-m5)",
-          "value": "128 GB"
-        },
-        {
-          "label": "OS \u00b7 attested at conversion (rand-m5)",
-          "value": "macOS 27.2.1 (26B131)"
+          "label": "OS",
+          "value": "macOS 27.2.1 (26B131) *"
         }
       ]
     },
@@ -6314,7 +6426,7 @@
           "value": "unavailable"
         },
         {
-          "label": "Toolchain \u00b7 recorded at run",
+          "label": "Toolchain",
           "value": "rustc 1.98.1 (48a229cea 2026-09-01)"
         },
         {
@@ -6338,32 +6450,24 @@
           "value": "crates/sc-cron/tests/sc_compose_bench.rs"
         },
         {
-          "label": "Toolchain at commit",
-          "value": "unavailable (no rust-toolchain file at the run commit)"
+          "label": "Model",
+          "value": "MacBook Pro (Mac17,7) *"
         },
         {
-          "label": "Attestation",
-          "value": "attested at conversion (rand-m5); captured 2026-12-08; owner states no reboot/upgrade since the runs \u00b7 2026-12-08T21:37:14.628939+00:00 \u00b7 rand-m5 per owner statement 2026-12-08"
+          "label": "CPU",
+          "value": "Apple M5 Max *"
         },
         {
-          "label": "Model \u00b7 attested at conversion (rand-m5)",
-          "value": "MacBook Pro (Mac17,7)"
+          "label": "Cores",
+          "value": "18 physical / 18 logical *"
         },
         {
-          "label": "CPU \u00b7 attested at conversion (rand-m5)",
-          "value": "Apple M5 Max"
+          "label": "Memory",
+          "value": "128 GB *"
         },
         {
-          "label": "Cores \u00b7 attested at conversion (rand-m5)",
-          "value": "18 physical / 18 logical"
-        },
-        {
-          "label": "Memory \u00b7 attested at conversion (rand-m5)",
-          "value": "128 GB"
-        },
-        {
-          "label": "OS \u00b7 attested at conversion (rand-m5)",
-          "value": "macOS 27.2.1 (26B131)"
+          "label": "OS",
+          "value": "macOS 27.2.1 (26B131) *"
         }
       ]
     },
@@ -6678,7 +6782,7 @@
           "value": "unavailable"
         },
         {
-          "label": "Toolchain \u00b7 recorded at run",
+          "label": "Toolchain",
           "value": "rustc 1.98.1 (48a229cea 2026-09-01)"
         },
         {
@@ -6702,32 +6806,24 @@
           "value": "crates/sc-cron/tests/sc_compose_bench.rs"
         },
         {
-          "label": "Toolchain at commit",
-          "value": "unavailable (no rust-toolchain file at the run commit)"
+          "label": "Model",
+          "value": "MacBook Pro (Mac17,7) *"
         },
         {
-          "label": "Attestation",
-          "value": "attested at conversion (rand-m5); captured 2026-12-08; owner states no reboot/upgrade since the runs \u00b7 2026-12-08T21:37:14.628939+00:00 \u00b7 rand-m5 per owner statement 2026-12-08"
+          "label": "CPU",
+          "value": "Apple M5 Max *"
         },
         {
-          "label": "Model \u00b7 attested at conversion (rand-m5)",
-          "value": "MacBook Pro (Mac17,7)"
+          "label": "Cores",
+          "value": "18 physical / 18 logical *"
         },
         {
-          "label": "CPU \u00b7 attested at conversion (rand-m5)",
-          "value": "Apple M5 Max"
+          "label": "Memory",
+          "value": "128 GB *"
         },
         {
-          "label": "Cores \u00b7 attested at conversion (rand-m5)",
-          "value": "18 physical / 18 logical"
-        },
-        {
-          "label": "Memory \u00b7 attested at conversion (rand-m5)",
-          "value": "128 GB"
-        },
-        {
-          "label": "OS \u00b7 attested at conversion (rand-m5)",
-          "value": "macOS 27.2.1 (26B131)"
+          "label": "OS",
+          "value": "macOS 27.2.1 (26B131) *"
         }
       ]
     },
@@ -7042,7 +7138,7 @@
           "value": "unavailable"
         },
         {
-          "label": "Toolchain \u00b7 recorded at run",
+          "label": "Toolchain",
           "value": "rustc 1.96.1 (31fca3adb 2026-06-26)"
         },
         {
@@ -7066,32 +7162,24 @@
           "value": "crates/sc-cron/tests/sc_compose_bench.rs"
         },
         {
-          "label": "Toolchain at commit",
-          "value": "unavailable (no rust-toolchain file at the run commit)"
+          "label": "Model",
+          "value": "MacBook Pro (Mac17,7) *"
         },
         {
-          "label": "Attestation",
-          "value": "attested at conversion (rand-m5); captured 2026-12-08; owner states no reboot/upgrade since the runs \u00b7 2026-12-08T21:37:14.628939+00:00 \u00b7 rand-m5 per owner statement 2026-12-08"
+          "label": "CPU",
+          "value": "Apple M5 Max *"
         },
         {
-          "label": "Model \u00b7 attested at conversion (rand-m5)",
-          "value": "MacBook Pro (Mac17,7)"
+          "label": "Cores",
+          "value": "18 physical / 18 logical *"
         },
         {
-          "label": "CPU \u00b7 attested at conversion (rand-m5)",
-          "value": "Apple M5 Max"
+          "label": "Memory",
+          "value": "128 GB *"
         },
         {
-          "label": "Cores \u00b7 attested at conversion (rand-m5)",
-          "value": "18 physical / 18 logical"
-        },
-        {
-          "label": "Memory \u00b7 attested at conversion (rand-m5)",
-          "value": "128 GB"
-        },
-        {
-          "label": "OS \u00b7 attested at conversion (rand-m5)",
-          "value": "macOS 27.2.1 (26B131)"
+          "label": "OS",
+          "value": "macOS 27.2.1 (26B131) *"
         }
       ]
     },
@@ -7406,7 +7494,7 @@
           "value": "unavailable"
         },
         {
-          "label": "Toolchain \u00b7 recorded at run",
+          "label": "Toolchain",
           "value": "rustc 1.96.1 (31fca3adb 2026-06-26)"
         },
         {
@@ -7430,32 +7518,24 @@
           "value": "crates/sc-cron/tests/sc_compose_bench.rs"
         },
         {
-          "label": "Toolchain at commit",
-          "value": "unavailable (no rust-toolchain file at the run commit)"
+          "label": "Model",
+          "value": "MacBook Pro (Mac17,7) *"
         },
         {
-          "label": "Attestation",
-          "value": "attested at conversion (rand-m5); captured 2026-12-08; owner states no reboot/upgrade since the runs \u00b7 2026-12-08T21:37:14.628939+00:00 \u00b7 rand-m5 per owner statement 2026-12-08"
+          "label": "CPU",
+          "value": "Apple M5 Max *"
         },
         {
-          "label": "Model \u00b7 attested at conversion (rand-m5)",
-          "value": "MacBook Pro (Mac17,7)"
+          "label": "Cores",
+          "value": "18 physical / 18 logical *"
         },
         {
-          "label": "CPU \u00b7 attested at conversion (rand-m5)",
-          "value": "Apple M5 Max"
+          "label": "Memory",
+          "value": "128 GB *"
         },
         {
-          "label": "Cores \u00b7 attested at conversion (rand-m5)",
-          "value": "18 physical / 18 logical"
-        },
-        {
-          "label": "Memory \u00b7 attested at conversion (rand-m5)",
-          "value": "128 GB"
-        },
-        {
-          "label": "OS \u00b7 attested at conversion (rand-m5)",
-          "value": "macOS 27.2.1 (26B131)"
+          "label": "OS",
+          "value": "macOS 27.2.1 (26B131) *"
         }
       ]
     },
@@ -7770,7 +7850,7 @@
           "value": "unavailable"
         },
         {
-          "label": "Toolchain \u00b7 recorded at run",
+          "label": "Toolchain",
           "value": "rustc 1.96.1 (31fca3adb 2026-06-26)"
         },
         {
@@ -7794,32 +7874,24 @@
           "value": "crates/sc-cron/tests/sc_compose_bench.rs"
         },
         {
-          "label": "Toolchain at commit",
-          "value": "unavailable (no rust-toolchain file at the run commit)"
+          "label": "Model",
+          "value": "MacBook Pro (Mac17,7) *"
         },
         {
-          "label": "Attestation",
-          "value": "attested at conversion (rand-m5); captured 2026-12-08; owner states no reboot/upgrade since the runs \u00b7 2026-12-08T21:37:14.628939+00:00 \u00b7 rand-m5 per owner statement 2026-12-08"
+          "label": "CPU",
+          "value": "Apple M5 Max *"
         },
         {
-          "label": "Model \u00b7 attested at conversion (rand-m5)",
-          "value": "MacBook Pro (Mac17,7)"
+          "label": "Cores",
+          "value": "18 physical / 18 logical *"
         },
         {
-          "label": "CPU \u00b7 attested at conversion (rand-m5)",
-          "value": "Apple M5 Max"
+          "label": "Memory",
+          "value": "128 GB *"
         },
         {
-          "label": "Cores \u00b7 attested at conversion (rand-m5)",
-          "value": "18 physical / 18 logical"
-        },
-        {
-          "label": "Memory \u00b7 attested at conversion (rand-m5)",
-          "value": "128 GB"
-        },
-        {
-          "label": "OS \u00b7 attested at conversion (rand-m5)",
-          "value": "macOS 27.2.1 (26B131)"
+          "label": "OS",
+          "value": "macOS 27.2.1 (26B131) *"
         }
       ]
     },
@@ -8134,7 +8206,7 @@
           "value": "unavailable"
         },
         {
-          "label": "Toolchain \u00b7 recorded at run",
+          "label": "Toolchain",
           "value": "rustc 1.96.1 (31fca3adb 2026-06-26)"
         },
         {
@@ -8158,32 +8230,24 @@
           "value": "crates/sc-cron/tests/sc_compose_bench.rs"
         },
         {
-          "label": "Toolchain at commit",
-          "value": "unavailable (no rust-toolchain file at the run commit)"
+          "label": "Model",
+          "value": "MacBook Pro (Mac17,7) *"
         },
         {
-          "label": "Attestation",
-          "value": "attested at conversion (rand-m5); captured 2026-12-08; owner states no reboot/upgrade since the runs \u00b7 2026-12-08T21:37:14.628939+00:00 \u00b7 rand-m5 per owner statement 2026-12-08"
+          "label": "CPU",
+          "value": "Apple M5 Max *"
         },
         {
-          "label": "Model \u00b7 attested at conversion (rand-m5)",
-          "value": "MacBook Pro (Mac17,7)"
+          "label": "Cores",
+          "value": "18 physical / 18 logical *"
         },
         {
-          "label": "CPU \u00b7 attested at conversion (rand-m5)",
-          "value": "Apple M5 Max"
+          "label": "Memory",
+          "value": "128 GB *"
         },
         {
-          "label": "Cores \u00b7 attested at conversion (rand-m5)",
-          "value": "18 physical / 18 logical"
-        },
-        {
-          "label": "Memory \u00b7 attested at conversion (rand-m5)",
-          "value": "128 GB"
-        },
-        {
-          "label": "OS \u00b7 attested at conversion (rand-m5)",
-          "value": "macOS 27.2.1 (26B131)"
+          "label": "OS",
+          "value": "macOS 27.2.1 (26B131) *"
         }
       ]
     },
@@ -8498,7 +8562,7 @@
           "value": "unavailable"
         },
         {
-          "label": "Toolchain \u00b7 recorded at run",
+          "label": "Toolchain",
           "value": "rustc 1.96.1 (31fca3adb 2026-06-26)"
         },
         {
@@ -8522,32 +8586,24 @@
           "value": "crates/sc-cron/tests/sc_compose_bench.rs"
         },
         {
-          "label": "Toolchain at commit",
-          "value": "unavailable (no rust-toolchain file at the run commit)"
+          "label": "Model",
+          "value": "MacBook Pro (Mac17,7) *"
         },
         {
-          "label": "Attestation",
-          "value": "attested at conversion (rand-m5); captured 2026-12-08; owner states no reboot/upgrade since the runs \u00b7 2026-12-08T21:37:14.628939+00:00 \u00b7 rand-m5 per owner statement 2026-12-08"
+          "label": "CPU",
+          "value": "Apple M5 Max *"
         },
         {
-          "label": "Model \u00b7 attested at conversion (rand-m5)",
-          "value": "MacBook Pro (Mac17,7)"
+          "label": "Cores",
+          "value": "18 physical / 18 logical *"
         },
         {
-          "label": "CPU \u00b7 attested at conversion (rand-m5)",
-          "value": "Apple M5 Max"
+          "label": "Memory",
+          "value": "128 GB *"
         },
         {
-          "label": "Cores \u00b7 attested at conversion (rand-m5)",
-          "value": "18 physical / 18 logical"
-        },
-        {
-          "label": "Memory \u00b7 attested at conversion (rand-m5)",
-          "value": "128 GB"
-        },
-        {
-          "label": "OS \u00b7 attested at conversion (rand-m5)",
-          "value": "macOS 27.2.1 (26B131)"
+          "label": "OS",
+          "value": "macOS 27.2.1 (26B131) *"
         }
       ]
     },
@@ -8862,7 +8918,7 @@
           "value": "unavailable"
         },
         {
-          "label": "Toolchain \u00b7 recorded at run",
+          "label": "Toolchain",
           "value": "rustc 1.96.1 (31fca3adb 2026-06-26)"
         },
         {
@@ -8886,32 +8942,24 @@
           "value": "crates/sc-cron/tests/sc_compose_bench.rs"
         },
         {
-          "label": "Toolchain at commit",
-          "value": "unavailable (no rust-toolchain file at the run commit)"
+          "label": "Model",
+          "value": "MacBook Pro (Mac17,7) *"
         },
         {
-          "label": "Attestation",
-          "value": "attested at conversion (rand-m5); captured 2026-12-08; owner states no reboot/upgrade since the runs \u00b7 2026-12-08T21:37:14.628939+00:00 \u00b7 rand-m5 per owner statement 2026-12-08"
+          "label": "CPU",
+          "value": "Apple M5 Max *"
         },
         {
-          "label": "Model \u00b7 attested at conversion (rand-m5)",
-          "value": "MacBook Pro (Mac17,7)"
+          "label": "Cores",
+          "value": "18 physical / 18 logical *"
         },
         {
-          "label": "CPU \u00b7 attested at conversion (rand-m5)",
-          "value": "Apple M5 Max"
+          "label": "Memory",
+          "value": "128 GB *"
         },
         {
-          "label": "Cores \u00b7 attested at conversion (rand-m5)",
-          "value": "18 physical / 18 logical"
-        },
-        {
-          "label": "Memory \u00b7 attested at conversion (rand-m5)",
-          "value": "128 GB"
-        },
-        {
-          "label": "OS \u00b7 attested at conversion (rand-m5)",
-          "value": "macOS 27.2.1 (26B131)"
+          "label": "OS",
+          "value": "macOS 27.2.1 (26B131) *"
         }
       ]
     },
@@ -9226,7 +9274,7 @@
           "value": "unavailable"
         },
         {
-          "label": "Toolchain \u00b7 recorded at run",
+          "label": "Toolchain",
           "value": "rustc 1.96.1 (31fca3adb 2026-06-26)"
         },
         {
@@ -9250,32 +9298,24 @@
           "value": "crates/sc-cron/tests/sc_compose_bench.rs"
         },
         {
-          "label": "Toolchain at commit",
-          "value": "unavailable (no rust-toolchain file at the run commit)"
+          "label": "Model",
+          "value": "MacBook Pro (Mac17,7) *"
         },
         {
-          "label": "Attestation",
-          "value": "attested at conversion (rand-m5); captured 2026-12-08; owner states no reboot/upgrade since the runs \u00b7 2026-12-08T21:37:14.628939+00:00 \u00b7 rand-m5 per owner statement 2026-12-08"
+          "label": "CPU",
+          "value": "Apple M5 Max *"
         },
         {
-          "label": "Model \u00b7 attested at conversion (rand-m5)",
-          "value": "MacBook Pro (Mac17,7)"
+          "label": "Cores",
+          "value": "18 physical / 18 logical *"
         },
         {
-          "label": "CPU \u00b7 attested at conversion (rand-m5)",
-          "value": "Apple M5 Max"
+          "label": "Memory",
+          "value": "128 GB *"
         },
         {
-          "label": "Cores \u00b7 attested at conversion (rand-m5)",
-          "value": "18 physical / 18 logical"
-        },
-        {
-          "label": "Memory \u00b7 attested at conversion (rand-m5)",
-          "value": "128 GB"
-        },
-        {
-          "label": "OS \u00b7 attested at conversion (rand-m5)",
-          "value": "macOS 27.2.1 (26B131)"
+          "label": "OS",
+          "value": "macOS 27.2.1 (26B131) *"
         }
       ]
     },
@@ -9590,7 +9630,7 @@
           "value": "unavailable"
         },
         {
-          "label": "Toolchain \u00b7 recorded at run",
+          "label": "Toolchain",
           "value": "rustc 1.96.1 (31fca3adb 2026-06-26)"
         },
         {
@@ -9614,32 +9654,24 @@
           "value": "crates/sc-cron/tests/sc_compose_bench.rs"
         },
         {
-          "label": "Toolchain at commit",
-          "value": "unavailable (no rust-toolchain file at the run commit)"
+          "label": "Model",
+          "value": "MacBook Pro (Mac17,7) *"
         },
         {
-          "label": "Attestation",
-          "value": "attested at conversion (rand-m5); captured 2026-12-08; owner states no reboot/upgrade since the runs \u00b7 2026-12-08T21:37:14.628939+00:00 \u00b7 rand-m5 per owner statement 2026-12-08"
+          "label": "CPU",
+          "value": "Apple M5 Max *"
         },
         {
-          "label": "Model \u00b7 attested at conversion (rand-m5)",
-          "value": "MacBook Pro (Mac17,7)"
+          "label": "Cores",
+          "value": "18 physical / 18 logical *"
         },
         {
-          "label": "CPU \u00b7 attested at conversion (rand-m5)",
-          "value": "Apple M5 Max"
+          "label": "Memory",
+          "value": "128 GB *"
         },
         {
-          "label": "Cores \u00b7 attested at conversion (rand-m5)",
-          "value": "18 physical / 18 logical"
-        },
-        {
-          "label": "Memory \u00b7 attested at conversion (rand-m5)",
-          "value": "128 GB"
-        },
-        {
-          "label": "OS \u00b7 attested at conversion (rand-m5)",
-          "value": "macOS 27.2.1 (26B131)"
+          "label": "OS",
+          "value": "macOS 27.2.1 (26B131) *"
         }
       ]
     },
@@ -9954,7 +9986,7 @@
           "value": "unavailable"
         },
         {
-          "label": "Toolchain \u00b7 recorded at run",
+          "label": "Toolchain",
           "value": "rustc 1.96.1 (31fca3adb 2026-06-26)"
         },
         {
@@ -9978,32 +10010,24 @@
           "value": "crates/sc-cron/tests/sc_compose_bench.rs"
         },
         {
-          "label": "Toolchain at commit",
-          "value": "unavailable (no rust-toolchain file at the run commit)"
+          "label": "Model",
+          "value": "MacBook Pro (Mac17,7) *"
         },
         {
-          "label": "Attestation",
-          "value": "attested at conversion (rand-m5); captured 2026-12-08; owner states no reboot/upgrade since the runs \u00b7 2026-12-08T21:37:14.628939+00:00 \u00b7 rand-m5 per owner statement 2026-12-08"
+          "label": "CPU",
+          "value": "Apple M5 Max *"
         },
         {
-          "label": "Model \u00b7 attested at conversion (rand-m5)",
-          "value": "MacBook Pro (Mac17,7)"
+          "label": "Cores",
+          "value": "18 physical / 18 logical *"
         },
         {
-          "label": "CPU \u00b7 attested at conversion (rand-m5)",
-          "value": "Apple M5 Max"
+          "label": "Memory",
+          "value": "128 GB *"
         },
         {
-          "label": "Cores \u00b7 attested at conversion (rand-m5)",
-          "value": "18 physical / 18 logical"
-        },
-        {
-          "label": "Memory \u00b7 attested at conversion (rand-m5)",
-          "value": "128 GB"
-        },
-        {
-          "label": "OS \u00b7 attested at conversion (rand-m5)",
-          "value": "macOS 27.2.1 (26B131)"
+          "label": "OS",
+          "value": "macOS 27.2.1 (26B131) *"
         }
       ]
     },
@@ -10318,7 +10342,7 @@
           "value": "unavailable"
         },
         {
-          "label": "Toolchain \u00b7 recorded at run",
+          "label": "Toolchain",
           "value": "rustc 1.96.1 (31fca3adb 2026-06-26)"
         },
         {
@@ -10342,32 +10366,24 @@
           "value": "crates/sc-cron/tests/sc_compose_bench.rs"
         },
         {
-          "label": "Toolchain at commit",
-          "value": "unavailable (no rust-toolchain file at the run commit)"
+          "label": "Model",
+          "value": "MacBook Pro (Mac17,7) *"
         },
         {
-          "label": "Attestation",
-          "value": "attested at conversion (rand-m5); captured 2026-12-08; owner states no reboot/upgrade since the runs \u00b7 2026-12-08T21:37:14.628939+00:00 \u00b7 rand-m5 per owner statement 2026-12-08"
+          "label": "CPU",
+          "value": "Apple M5 Max *"
         },
         {
-          "label": "Model \u00b7 attested at conversion (rand-m5)",
-          "value": "MacBook Pro (Mac17,7)"
+          "label": "Cores",
+          "value": "18 physical / 18 logical *"
         },
         {
-          "label": "CPU \u00b7 attested at conversion (rand-m5)",
-          "value": "Apple M5 Max"
+          "label": "Memory",
+          "value": "128 GB *"
         },
         {
-          "label": "Cores \u00b7 attested at conversion (rand-m5)",
-          "value": "18 physical / 18 logical"
-        },
-        {
-          "label": "Memory \u00b7 attested at conversion (rand-m5)",
-          "value": "128 GB"
-        },
-        {
-          "label": "OS \u00b7 attested at conversion (rand-m5)",
-          "value": "macOS 27.2.1 (26B131)"
+          "label": "OS",
+          "value": "macOS 27.2.1 (26B131) *"
         }
       ]
     },
@@ -10682,7 +10698,7 @@
           "value": "unavailable"
         },
         {
-          "label": "Toolchain \u00b7 recorded at run",
+          "label": "Toolchain",
           "value": "rustc 1.96.1 (31fca3adb 2026-06-26)"
         },
         {
@@ -10706,32 +10722,24 @@
           "value": "crates/sc-cron/tests/sc_compose_bench.rs"
         },
         {
-          "label": "Toolchain at commit",
-          "value": "unavailable (no rust-toolchain file at the run commit)"
+          "label": "Model",
+          "value": "MacBook Pro (Mac17,7) *"
         },
         {
-          "label": "Attestation",
-          "value": "attested at conversion (rand-m5); captured 2026-12-08; owner states no reboot/upgrade since the runs \u00b7 2026-12-08T21:37:14.628939+00:00 \u00b7 rand-m5 per owner statement 2026-12-08"
+          "label": "CPU",
+          "value": "Apple M5 Max *"
         },
         {
-          "label": "Model \u00b7 attested at conversion (rand-m5)",
-          "value": "MacBook Pro (Mac17,7)"
+          "label": "Cores",
+          "value": "18 physical / 18 logical *"
         },
         {
-          "label": "CPU \u00b7 attested at conversion (rand-m5)",
-          "value": "Apple M5 Max"
+          "label": "Memory",
+          "value": "128 GB *"
         },
         {
-          "label": "Cores \u00b7 attested at conversion (rand-m5)",
-          "value": "18 physical / 18 logical"
-        },
-        {
-          "label": "Memory \u00b7 attested at conversion (rand-m5)",
-          "value": "128 GB"
-        },
-        {
-          "label": "OS \u00b7 attested at conversion (rand-m5)",
-          "value": "macOS 27.2.1 (26B131)"
+          "label": "OS",
+          "value": "macOS 27.2.1 (26B131) *"
         }
       ]
     },
@@ -11046,7 +11054,7 @@
           "value": "unavailable"
         },
         {
-          "label": "Toolchain \u00b7 recorded at run",
+          "label": "Toolchain",
           "value": "rustc 1.96.1 (31fca3adb 2026-06-26)"
         },
         {
@@ -11070,37 +11078,30 @@
           "value": "crates/sc-cron/tests/sc_compose_bench.rs"
         },
         {
-          "label": "Toolchain at commit",
-          "value": "unavailable (no rust-toolchain file at the run commit)"
+          "label": "Model",
+          "value": "MacBook Pro (Mac17,7) *"
         },
         {
-          "label": "Attestation",
-          "value": "attested at conversion (rand-m5); captured 2026-12-08; owner states no reboot/upgrade since the runs \u00b7 2026-12-08T21:37:14.628939+00:00 \u00b7 host recorded as Mac; rand-m5 per owner statement 2026-12-08"
+          "label": "CPU",
+          "value": "Apple M5 Max *"
         },
         {
-          "label": "Model \u00b7 attested at conversion (rand-m5)",
-          "value": "MacBook Pro (Mac17,7)"
+          "label": "Cores",
+          "value": "18 physical / 18 logical *"
         },
         {
-          "label": "CPU \u00b7 attested at conversion (rand-m5)",
-          "value": "Apple M5 Max"
+          "label": "Memory",
+          "value": "128 GB *"
         },
         {
-          "label": "Cores \u00b7 attested at conversion (rand-m5)",
-          "value": "18 physical / 18 logical"
-        },
-        {
-          "label": "Memory \u00b7 attested at conversion (rand-m5)",
-          "value": "128 GB"
-        },
-        {
-          "label": "OS \u00b7 attested at conversion (rand-m5)",
-          "value": "macOS 27.2.1 (26B131)"
+          "label": "OS",
+          "value": "macOS 27.2.1 (26B131) *"
         }
       ]
     }
   ],
   "percentile_method": "Chart percentiles use Hyndman\u2013Fan type 7 linear interpolation: h=(N\u22121)p, linear between adjacent ordered observations (NumPy default). Aggregate p01/p99 retain the qualified nearest-rank definition; recorded hook p99 is unchanged. Median is the arithmetic median.",
+  "provenance_note": "* attested: captured on rand-m5 2026-12-08, owner statement",
   "source_data": [
     "../data/monty/20261204T013527Z-rand-m5-report-3.json",
     "../data/monty/20261204T001503Z-rand-m5-report-3.json",

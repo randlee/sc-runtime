@@ -14,7 +14,7 @@ UI = dict(
     title="Benchmark results",
     intro="Runtime throughput and latency across measured releases.",
     recent="Recent results",
-    history="Final run per release",
+    history="Performance history",
     runs="All runs, newest first",
     provenance="Provenance",
     method="Method",
@@ -22,7 +22,7 @@ UI = dict(
     data="JSON",
     home="Benchmarks",
     statistics="Every measured metric",
-    footer="Final run = newest recorded time within a recorded release; ties are errors. Untagged releases are unavailable. Raw audit files are retained.",
+    footer="Tagged releases use their newest recorded run; ties are errors. Untagged campaigns are plotted individually, with release unavailable. Raw audit files are retained.",
     historical="Historical average = mean of earlier campaign values, excluding this run. Historical Monty measurements are original campaign means.",
     benchmark="Benchmark",
     release="Release",
@@ -118,40 +118,34 @@ def rows_for(report):
 
 def provenance_rows(report):
     p = report["provenance"]
-    rows = [
-        dict(
-            label=label + (" · recorded at run" if key == "toolchain" else ""),
-            value=fmt(p.get(key) or UNAVAILABLE),
-        )
-        for key, label in UI["provenance_labels"].items()
-    ]
-    rows.append(dict(label="Toolchain at commit", value=p["toolchain_at_commit"]))
-    attested = p["attestation"]
-    rows.append(
-        dict(
-            label="Attestation",
-            value=attested["classification"]
-            + " · "
-            + attested["captured_utc"]
-            + " · "
-            + attested["host_note"],
-        )
-    )
+    rows = []
+    for key, label in UI["provenance_labels"].items():
+        value = fmt(p.get(key) or UNAVAILABLE)
+        if key == "toolchain":
+            value = value.splitlines()[0]
+        rows.append(dict(label=label, value=value))
     rows.extend(
-        dict(
-            label=label + " · attested at conversion (rand-m5)",
-            value=fmt(attested["machine"][key]),
-        )
+        dict(label=label, value=fmt(p["attestation"]["machine"][key]) + " *")
         for key, label in UI["machine_labels"].items()
     )
     if "python" in p:
-        rows.append(
-            dict(
-                label="Hook Python · " + p["python"]["classification"],
-                value=p["python"]["value"] + " · " + p["python"]["interpreter"],
-            )
-        )
+        marker = "" if p["python"]["classification"] == "recorded at run" else " *"
+        rows.append(dict(label="Python", value=p["python"]["value"] + marker))
     return rows
+
+
+def axis_bounds(lows, highs, extra_lower_step=False):
+    pad = max((max(highs) - min(lows)) * 0.15, 1)
+    low = max(0, min(lows) - pad)
+    high = max(highs) + pad
+    target = (high - low) / 4
+    magnitude = 10 ** math.floor(math.log10(target))
+    step = next(n * magnitude for n in (1, 2, 2.5, 5, 10) if n * magnitude >= target)
+    return dict(
+        min=max(0, math.floor(low / step) * step - (step if extra_lower_step else 0)),
+        max=math.ceil(high / step) * step,
+        interval=step,
+    )
 
 
 def release_label(report):
@@ -170,6 +164,8 @@ def chart_for(benchmark, metric_id, items):
     sqlite = benchmark == "sqlite"
     scale = 1000 if sqlite else 1
     all_lows, all_highs = [], []
+    dual = sqlite and len(ids) == 2
+    positioned_series = []
     series = []
     axes = []
     labels = [release_label(r) for r in items]
@@ -237,7 +233,7 @@ def chart_for(benchmark, metric_id, items):
             )
             lows.append((q["p01"] if distributed else metric_value(metric)) / scale)
             highs.append((q["p99"] if distributed else metric_value(metric)) / scale)
-        axis_index = 0
+        axis_index = index if dual else 0
         item = dict(
             name=key,
             type="candlestick" if distributed else "line",
@@ -262,68 +258,86 @@ def chart_for(benchmark, metric_id, items):
             item["markLine"] = dict(
                 symbol="none",
                 silent=True,
-                label=dict(formatter=UI["floor"], position="insideEndTop"),
+                label=dict(
+                    formatter=UI["floor"],
+                    position="insideStartBottom" if dual and index else "insideEndTop",
+                    color=color,
+                ),
                 lineStyle=dict(type="dashed", color=color),
                 data=[dict(yAxis=floor)],
             )
         all_lows.extend(lows)
         all_highs.extend(highs)
         series.append(item)
+        positioned_series.append((item, index))
         legend.append(dict(name=key, itemStyle=dict(color=color, borderWidth=0)))
         if distributed:
-            offset = (-9.6 if index == 0 else 9.6) if len(ids) == 2 else 0
-            series.append(
-                dict(
-                    name=key + " · " + UI["median"],
-                    type="scatter",
-                    data=medians,
-                    yAxisIndex=axis_index,
-                    symbolSize=7,
-                    symbolOffset=[offset, 0],
-                    itemStyle=dict(color="#182d44"),
-                )
+            dot = dict(
+                name=key + " · " + UI["median"],
+                type="scatter",
+                data=medians,
+                yAxisIndex=axis_index,
+                symbolSize=7,
+                symbolOffset=[0, 0],
+                itemStyle=dict(color="#182d44"),
             )
-        if not axes:
+            series.append(dot)
+            positioned_series.append((dot, index))
+        if not axes or dual:
             axis = dict(
                 type="value",
-                name=first["unit"],
-                axisLabel=dict(hideOverlap=True, showMinLabel=False),
-                nameTextStyle=dict(align="left", fontSize=11),
+                name=key if dual else first["unit"],
+                axisLabel=dict(
+                    hideOverlap=True,
+                    showMinLabel=False,
+                    color=color if dual else "#627289",
+                ),
+                axisLine=dict(show=dual, lineStyle=dict(color=color)),
+                nameTextStyle=dict(
+                    align="right" if dual and index else "left",
+                    fontSize=11,
+                    color=color if dual else "#627289",
+                ),
                 splitLine=dict(lineStyle=dict(color="#edf0f4")),
             )
+            if dual:
+                axis.update(axis_bounds(lows, highs, extra_lower_step=index == 1))
+                axis["axisLabel"]["formatter"] = "{value}k"
             axes.append(axis)
-    if sqlite:
-        pad = max((max(all_highs) - min(all_lows)) * 0.15, 1)
-        low = max(0, min(all_lows) - pad)
-        high = max(all_highs) + pad
-        target = (high - low) / 4
-        magnitude = 10 ** math.floor(math.log10(target))
-        step = next(
-            n * magnitude for n in (1, 2, 2.5, 5, 10) if n * magnitude >= target
-        )
-        axes[0].update(
-            min=math.floor(low / step) * step,
-            max=math.ceil(high / step) * step,
-            interval=step,
-        )
+    if sqlite and not dual:
+        axes[0].update(axis_bounds(all_lows, all_highs))
         axes[0]["axisLabel"]["formatter"] = "{value}k"
+    if len(ids) == 2:
+        # Three precomputed sub-slots put the release label between both boxes.
+        labels = [text for release in labels for text in ("", release, "")]
+        for item, index in positioned_series:
+            item["data"] = [
+                slot
+                for point in item["data"]
+                for slot in ((point, None, None) if index == 0 else (None, None, point))
+            ]
     return dict(
         title=benchmark + " / " + " + ".join(ids),
-        caption=UI["band"] if spread else available[ids[0]]["rule"],
+        caption=(UI["band"] + " · " + available[ids[0]]["unit"])
+        if spread
+        else available[ids[0]]["rule"],
         coordinate_scale=scale,
         option=dict(
             animation=False,
             legend=dict(data=legend, top=0, textStyle=dict(fontSize=10)),
-            grid=dict(left=68, right=20, top=60, bottom=72),
+            grid=dict(left=68, right=68 if dual else 20, top=60, bottom=72),
             tooltip=dict(trigger="axis", confine=True),
             xAxis=dict(
                 type="category",
                 data=labels,
                 axisLabel=dict(
-                    hideOverlap=True, interval="auto", rotate=45, fontSize=10
+                    hideOverlap=True,
+                    interval=0 if len(ids) == 2 else "auto",
+                    rotate=45,
+                    fontSize=10,
                 ),
             ),
-            yAxis=axes[0],
+            yAxis=axes if dual else axes[0],
             series=series,
         ),
     )
@@ -393,6 +407,9 @@ def build_pages(root, reports, config):
             charts=charts,
             sections=sections,
             percentile_method=runs[0]["percentile_method"],
+            provenance_note="* attested: captured on rand-m5 "
+            + runs[0]["provenance"]["attestation"]["captured_utc"][:10]
+            + ", owner statement",
             source_data=[
                 f"../data/{benchmark}/{r['provenance']['campaign_id']}-report-3.json"
                 for r in runs
@@ -429,7 +446,21 @@ def build_pages(root, reports, config):
         )
     charts = []
     for benchmark in ("sqlite", "hook", "monty"):
-        items = [r for r in final if r["provenance"]["benchmark"] == benchmark]
+        items = sorted(
+            [
+                r
+                for r in reports
+                if r["provenance"]["benchmark"] == benchmark
+                and r["release"] == "unavailable"
+            ]
+            + [
+                r
+                for r in final
+                if r["provenance"]["benchmark"] == benchmark
+                and r["release"] != "unavailable"
+            ],
+            key=lambda r: r["provenance"]["utc"],
+        )
         if not items:
             continue
         if benchmark == "hook":
@@ -456,6 +487,7 @@ def build_pages(root, reports, config):
         charts=charts,
         sections=[],
         percentile_method=reports[0]["percentile_method"],
+        provenance_note="",
         source_data=[
             f"../data/{r['provenance']['benchmark']}/{r['provenance']['campaign_id']}-report-3.json"
             for r in reports

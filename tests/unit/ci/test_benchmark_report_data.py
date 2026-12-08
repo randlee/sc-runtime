@@ -96,7 +96,7 @@ class ReportDataTests(unittest.TestCase):
         self.assertEqual(record["historical_average"], statistics.mean(prior))
         self.assertEqual(record["historical_count"], 2)
 
-    def test_release_pages_keep_all_untagged_runs_and_main_uses_final_only(self):
+    def test_release_pages_keep_all_runs_and_main_plots_untagged_individually(self):
         pages = ROOT / "site/reports/benchmark/pages"
         history = json.loads((pages / "monty-unavailable.json").read_text())
         self.assertEqual(len(history["sections"]), 17)
@@ -104,8 +104,8 @@ class ReportDataTests(unittest.TestCase):
         self.assertEqual(times, sorted(times, reverse=True))
         main = json.loads((pages / "index.json").read_text())
         chart = next(c for c in main["charts"] if c["title"] == "monty / monty")
-        self.assertEqual(len(chart["option"]["series"][0]["data"]), 1)
-        self.assertEqual(len(chart["option"]["xAxis"]["data"]), 1)
+        self.assertEqual(len(chart["option"]["series"][0]["data"]), 17)
+        self.assertEqual(len(chart["option"]["xAxis"]["data"]), 17)
 
     def test_sqlite_chart_axis_uses_precomputed_k_units(self):
         base = ROOT / "site/reports/benchmark"
@@ -173,12 +173,30 @@ class ReportDataTests(unittest.TestCase):
         self.assertEqual(
             [s["markLine"]["label"]["formatter"] for s in candles], ["floor", "floor"]
         )
+        axes = sqlite["charts"][0]["option"]["yAxis"]
+        self.assertEqual(len(axes), 2)
+        self.assertEqual([s["yAxisIndex"] for s in candles], [0, 1])
+        self.assertLess(axes[1]["max"], axes[0]["min"])
         hook = json.loads((base / "pages/hook-benchmark-v0.5.0-rc.2.json").read_text())
         self.assertEqual(len(hook["charts"]), 3)
         for c in hook["charts"]:
             self.assertEqual(
                 len([s for s in c["option"]["series"] if s["type"] == "candlestick"]), 2
             )
+        for chart in hook["charts"]:
+            candles = [
+                s for s in chart["option"]["series"] if s["type"] == "candlestick"
+            ]
+            positions = [
+                [i for i, p in enumerate(s["data"]) if p is not None] for s in candles
+            ]
+            self.assertEqual(positions, [[0], [2]])
+            dots = [s for s in chart["option"]["series"] if s["type"] == "scatter"]
+            self.assertEqual(
+                [[i for i, p in enumerate(s["data"]) if p is not None] for s in dots],
+                positions,
+            )
+            self.assertEqual([s["symbolOffset"] for s in dots], [[0, 0], [0, 0]])
         old = json.loads(
             (base / "data/hook/20261207T163836Z-rand-m5-report-3.json").read_text()
         )

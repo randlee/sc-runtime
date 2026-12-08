@@ -5,7 +5,7 @@
   document.querySelectorAll('[data-chart]').forEach(element => {
     const chart = echarts.init(element, null, {renderer:'svg'});
     const option = page.charts[element.dataset.chart].option;
-    option.tooltip.formatter = params => (Array.isArray(params) ? params[0] : params).data.tooltip;
+    option.tooltip.formatter = params => (Array.isArray(params) ? params[0] : params)?.data?.tooltip ?? "";
     chart.setOption(option);
     charts.push(chart);
   });
