@@ -1,42 +1,42 @@
-//! SQLite store for the example widget operation.
-//!
-//! [`schema::StoreTarget::SqlitePath`] is a filesystem path for this engine.
-//! Postgres and MySQL take a database URL in their own [`schema::StoreTarget`]
-//! variants. This
-//! crate does not re-export [`EngineStore`] or [`RowRecord`]: the adaptor
-//! imports those from the schema crate. It re-exports the open config, the
-//! error, and [`WidgetRow`] because a one-store `service` depends on this
-//! crate and not on the schema crate.
-//!
-//! [`EngineStore`] is the adaptor seam (`read_rows` and `write_rows`).
-//! [`insert_widget`] and [`get_widget`] are the application functions for this
-//! engine. They are not on the trait. A Postgres store writes its own
-//! functions and `service` points at those.
-//!
-//! The read pool allows [`READ_POOL_SIZE`] connections. The write pool
-//! maximum is 1. Every `INSERT`, `UPDATE`, and `DELETE` uses that write pool.
-//! There is no write actor and no queue.
+//! SQLite widget store backed by the application's shared database.
 
-use std::time::Duration;
-
-use futures_util::TryStreamExt;
+use sc_runtime_db_sqlite::{
+    SharedDb, SharedReadPoolConfig, SqliteObservability, SqliteObservabilityEvent,
+};
+#[cfg(test)]
+use sc_storage::StorageErrorKind;
+use sc_storage::{
+    Dir, Filter, Query, Reader, StorageError, StorageValue, Transactional, Tx, Writer,
+};
 use schema::{EngineStore, RowRecord, StoreTarget, TableName, check_read_limit, check_write_limit};
-use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePool, SqlitePoolOptions};
+#[cfg(test)]
+use std::path::PathBuf;
+use std::sync::Arc;
 
 #[doc(inline)]
 pub use schema::{OpenConfig, StoreCode, StoreError, WidgetId, WidgetRow};
 
-/// Example choice: how many read connections the pool opens.
-const READ_POOL_SIZE: u32 = 4;
+const WIDGETS_SCHEMA: &str =
+    "CREATE TABLE IF NOT EXISTS widgets (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL);";
 
-/// How long a handler waits for a pooled connection before failing.
-const ACQUIRE_TIMEOUT: Duration = Duration::from_secs(5);
+/// Applies the application's widget table.
+pub fn apply_schema(database: &SharedDb) -> Result<(), StorageError> {
+    database.apply_schema(WIDGETS_SCHEMA)
+}
 
-/// Read pool plus a single-connection write pool on the same file.
 #[derive(Debug, Clone)]
 pub struct Store {
-    read: SqlitePool,
-    write: SqlitePool,
+    db: SharedDb,
+    #[cfg(test)]
+    path: PathBuf,
+}
+
+struct LogSqlite;
+impl SqliteObservability for LogSqlite {
+    fn emit(&self, event: SqliteObservabilityEvent) -> Result<(), StorageError> {
+        tracing::warn!(action = event.action, outcome = event.outcome.as_str(), message = %event.message, code = ?event.error_code, "sqlite storage event");
+        Ok(())
+    }
 }
 
 impl EngineStore for Store {
@@ -45,12 +45,10 @@ impl EngineStore for Store {
     ) -> impl std::future::Future<Output = Result<Self, StoreError>> + Send {
         Self::connect(cfg)
     }
-
     async fn read_rows(&self, table: &TableName) -> Result<Vec<RowRecord>, StoreError> {
         table.require_widgets()?;
         self.read_widget_rows().await
     }
-
     async fn write_rows(&self, table: &TableName, rows: &[RowRecord]) -> Result<(), StoreError> {
         table.require_widgets()?;
         check_write_limit(rows)?;
@@ -58,279 +56,142 @@ impl EngineStore for Store {
     }
 }
 
-/// Opens the database at the SQLite path in `config`, enables WAL, and runs migrations.
-///
-/// The parent directory is created when it is missing. A Postgres or MySQL
-/// URL is rejected.
-///
-/// # Errors
-///
-/// Returns [`StoreCode::Connection`] when the file or a pool cannot be opened,
-/// [`StoreCode::Unavailable`] when a pool acquire times out, and
-/// [`StoreCode::Migration`] when a migration fails.
+/// Opens the application SQLite database and applies its widget schema.
 pub async fn open(config: &OpenConfig) -> Result<Store, StoreError> {
     Store::connect(config).await
 }
-
-/// Inserts one widget on the write pool and returns the stored row.
-///
-/// Duplicate names are allowed. The identifier comes from SQLite.
-///
-/// # Errors
-///
-/// Returns [`StoreCode::Query`] when the insert fails, [`StoreCode::Conflict`]
-/// when a constraint rejects it, and [`StoreCode::Unavailable`] when the write
-/// pool times out.
+/// Inserts a widget with a new identifier.
 pub async fn insert_widget(store: &Store, name: &str) -> Result<WidgetRow, StoreError> {
-    store.insert_widget(name).await
+    let row = WidgetRow {
+        id: WidgetId::from_column(uuid::Uuid::new_v4().simple().to_string()),
+        name: name.to_owned(),
+    };
+    Writer::<WidgetRow>::insert(&store.db, &row)
+        .await
+        .map_err(StoreError::from)?;
+    Ok(row)
 }
 
-/// Reads one widget by id from the read pool.
-///
-/// `id` is a [`WidgetId`] or any other column text, including a value the
-/// application newtype already validated.
-///
-/// # Errors
-///
-/// Returns [`StoreCode::Query`] when the query fails, and
-/// [`StoreCode::Unavailable`] when the read pool times out.
+/// Reads a widget by identifier.
 pub async fn get_widget(
     store: &Store,
     id: impl AsRef<str>,
 ) -> Result<Option<WidgetRow>, StoreError> {
-    store.get_widget(id).await
-}
-
-/// Deletes one widget by id and reports whether a row was removed.
-///
-/// # Errors
-///
-/// Returns a mapped store error when the delete statement fails.
-pub async fn delete_widget(store: &Store, id: &str) -> Result<bool, StoreError> {
-    let result = sqlx::query("DELETE FROM widgets WHERE id = ?")
-        .bind(id)
-        .execute(&store.write)
+    Reader::<WidgetRow>::get(&store.db, &[StorageValue::Text(id.as_ref().to_owned())])
         .await
-        .map_err(|err| Store::from_driver(StoreCode::Query, err))?;
-    Ok(result.rows_affected() > 0)
+        .map_err(StoreError::from)
 }
 
-/// Checks that the read pool can run a statement.
-///
-/// # Errors
-///
-/// Returns [`StoreCode::Query`] when the probe statement fails, and
-/// [`StoreCode::Unavailable`] when the read pool times out.
+/// Deletes a widget by identifier.
+pub async fn delete_widget(store: &Store, id: &str) -> Result<bool, StoreError> {
+    Writer::<WidgetRow>::delete(&store.db, &[StorageValue::Text(id.to_owned())])
+        .await
+        .map_err(StoreError::from)
+}
+
+/// Checks that the widget table can be queried.
 pub async fn probe(store: &Store) -> Result<(), StoreError> {
-    store.probe().await
+    Reader::<WidgetRow>::count(&store.db, &Filter::all())
+        .await
+        .map(|_| ())
+        .map_err(StoreError::from)
 }
 
 impl Store {
-    fn from_driver(fallback: StoreCode, err: sqlx::Error) -> StoreError {
-        if matches!(err, sqlx::Error::PoolTimedOut) {
-            return StoreError::new(StoreCode::Unavailable, "sqlite pool acquire timed out");
-        }
-        if let Some(db) = err.as_database_error()
-            && (db.is_unique_violation()
-                || db.is_foreign_key_violation()
-                || db.is_check_violation())
-        {
-            return StoreError::new(StoreCode::Conflict, err.to_string());
-        }
-        StoreError::new(fallback, err.to_string())
+    /// Shares the application database with the scheduler.
+    pub fn database(&self) -> SharedDb {
+        self.db.clone()
     }
-
-    /// Opens the database at the SQLite path in `config`, enables WAL, and runs migrations.
-    ///
-    /// The parent directory is created when it is missing. A Postgres or MySQL
-    /// URL is rejected.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`StoreCode::Connection`] when the file or a pool cannot be opened,
-    /// [`StoreCode::Unavailable`] when a pool acquire times out, and
-    /// [`StoreCode::Migration`] when a migration fails.
-    async fn connect(config: &OpenConfig) -> Result<Store, StoreError> {
+    async fn connect(config: &OpenConfig) -> Result<Self, StoreError> {
         let StoreTarget::SqlitePath(path) = &config.target else {
             return Err(StoreError::new(
                 StoreCode::Connection,
                 "sqlite OpenConfig must be a filesystem path, not a database URL",
             ));
         };
-        let path = path.clone();
-        if let Some(parent) = path.parent()
-            && !parent.as_os_str().is_empty()
-        {
-            tokio::fs::create_dir_all(parent)
-                .await
-                .map_err(sqlx::Error::Io)
-                .map_err(|err| Self::from_driver(StoreCode::Connection, err))?;
-        }
-        let options = SqliteConnectOptions::new()
-            .filename(&path)
-            .create_if_missing(true)
-            .journal_mode(SqliteJournalMode::Wal)
-            .busy_timeout(Duration::from_secs(5));
-        let write = SqlitePoolOptions::new()
-            .max_connections(1)
-            .acquire_timeout(ACQUIRE_TIMEOUT)
-            .connect_with(options.clone())
-            .await
-            .map_err(|err| Self::from_driver(StoreCode::Connection, err))?;
-        let read = SqlitePoolOptions::new()
-            .max_connections(READ_POOL_SIZE)
-            .acquire_timeout(ACQUIRE_TIMEOUT)
-            .connect_with(options)
-            .await
-            .map_err(|err| Self::from_driver(StoreCode::Connection, err))?;
-        sqlx::migrate!("./migrations")
-            .run(&write)
-            .await
-            .map_err(|err| Self::from_driver(StoreCode::Migration, err.into()))?;
-        Ok(Store { read, write })
-    }
-
-    /// Inserts one widget on the write pool and returns the stored row.
-    ///
-    /// Duplicate names are allowed. The identifier comes from SQLite.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`StoreCode::Query`] when the insert fails, [`StoreCode::Conflict`]
-    /// when a constraint rejects it, and [`StoreCode::Unavailable`] when the write
-    /// pool times out.
-    async fn insert_widget(&self, name: &str) -> Result<WidgetRow, StoreError> {
-        let row = sqlx::query!(
-        "INSERT INTO widgets (id, name) VALUES (lower(hex(randomblob(16))), ?1) RETURNING id, name",
-        name,
-    )
-    .fetch_one(&self.write)
-    .await
-    .map_err(|err| Self::from_driver(StoreCode::Query, err))?;
-        Ok(WidgetRow {
-            id: WidgetId::from_column(row.id),
-            name: row.name,
+        let database_path = path.clone();
+        let db = tokio::task::spawn_blocking(move || {
+            let db = SharedDb::new(
+                database_path,
+                Arc::new(LogSqlite),
+                SharedReadPoolConfig::default(),
+            )?;
+            apply_schema(&db)?;
+            Ok::<_, StorageError>(db)
+        })
+        .await
+        .map_err(|e| StoreError::new(StoreCode::Connection, e.to_string()))?
+        .map_err(StoreError::from)?;
+        Ok(Self {
+            db,
+            #[cfg(test)]
+            path: path.clone(),
         })
     }
-
-    /// Reads one widget by id from the read pool.
-    ///
-    /// `id` is a [`WidgetId`] or any other column text, including a value the
-    /// application newtype already validated.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`StoreCode::Query`] when the query fails, and
-    /// [`StoreCode::Unavailable`] when the read pool times out.
-    async fn get_widget(&self, id: impl AsRef<str>) -> Result<Option<WidgetRow>, StoreError> {
-        let id = id.as_ref();
-        let row = sqlx::query!("SELECT id, name FROM widgets WHERE id = ?1", id,)
-            .fetch_optional(&self.read)
-            .await
-            .map_err(|err| Self::from_driver(StoreCode::Query, err))?;
-        Ok(row.map(|row| WidgetRow {
-            id: WidgetId::from_column(row.id),
-            name: row.name,
-        }))
-    }
-
     async fn read_widget_rows(&self) -> Result<Vec<RowRecord>, StoreError> {
-        let widgets = TableName::widgets();
-        let mut fetched = sqlx::query!("SELECT id, name FROM widgets").fetch(&self.read);
-        let mut rows = Vec::new();
-        while let Some(row) = fetched
-            .try_next()
+        let query = Query::new(Filter::all())
+            .order("id", Dir::Asc)
+            .limit(u64::try_from(schema::MAX_PAIRING_ROWS + 1).expect("pairing limit fits u64"));
+        let rows = Reader::<WidgetRow>::select(&self.db, &query)
             .await
-            .map_err(|err| Self::from_driver(StoreCode::Query, err))?
-        {
-            check_read_limit(&widgets, rows.len() + 1)?;
-            rows.push(schema::widget_record_from_columns(row.id, row.name)?);
-        }
-        Ok(rows)
+            .map_err(StoreError::from)?;
+        check_read_limit(&TableName::widgets(), rows.len())?;
+        rows.into_iter()
+            .map(|row| schema::widget_record_from_columns(row.id.to_string(), row.name))
+            .collect()
     }
-
     async fn write_widget_rows(&self, rows: &[RowRecord]) -> Result<(), StoreError> {
-        let mut tx = self
-            .write
-            .begin()
+        let widgets = rows
+            .iter()
+            .map(|row| {
+                if row.table != TableName::widgets() {
+                    return Err(StoreError::new(
+                        StoreCode::Query,
+                        "row table does not match the destination table",
+                    ));
+                }
+                schema::widget_from_payload(&row.payload)
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        self.db
+            .transaction(|tx| {
+                let widgets = widgets.clone();
+                Box::pin(async move {
+                    for widget in &widgets {
+                        tx.upsert(widget).await?;
+                    }
+                    Ok(())
+                })
+            })
             .await
-            .map_err(|err| Self::from_driver(StoreCode::Connection, err))?;
-        for row in rows {
-            if row.table != schema::WIDGETS_TABLE {
-                return Err(StoreError::new(
-                    StoreCode::Query,
-                    "row table does not match the destination table",
-                ));
-            }
-            let widget = schema::widget_from_payload(&row.payload)?;
-            let id = widget.id.as_str();
-            let name = widget.name.as_str();
-            // ADR-RUN-0307: upsert this identity only. Deleting the table would drop
-            // a distinct id such as `abc` when a later call writes `ABC`. The same
-            // id still replaces, so a second copy does not conflict on insert.
-            sqlx::query(
-                "INSERT INTO widgets (id, name) VALUES (?1, ?2) \
-             ON CONFLICT(id) DO UPDATE SET name = excluded.name",
-            )
-            .bind(id)
-            .bind(name)
-            .execute(&mut *tx)
-            .await
-            .map_err(|err| Self::from_driver(StoreCode::Query, err))?;
-        }
-        tx.commit()
-            .await
-            .map_err(|err| Self::from_driver(StoreCode::Query, err))?;
-        Ok(())
+            .map_err(StoreError::from)
     }
-
-    /// Checks that the read pool can run a statement.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`StoreCode::Query`] when the probe statement fails, and
-    /// [`StoreCode::Unavailable`] when the read pool times out.
-    async fn probe(&self) -> Result<(), StoreError> {
-        sqlx::query("SELECT 1")
-            .fetch_optional(&self.read)
-            .await
-            .map_err(|err| Self::from_driver(StoreCode::Query, err))?;
-        Ok(())
-    }
-
-    /// Counts widgets from the read pool.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`StoreCode::Query`] when the query fails.
     #[cfg(test)]
     async fn count_widgets(&self) -> Result<i64, StoreError> {
-        let count = sqlx::query_scalar!(r#"SELECT COUNT(*) as "count!: i64" FROM widgets"#)
-            .fetch_one(&self.read)
+        Reader::<WidgetRow>::count(&self.db, &sc_storage::Filter::all())
             .await
-            .map_err(|err| Self::from_driver(StoreCode::Query, err))?;
-        Ok(count)
+            .map(|n| n as i64)
+            .map_err(StoreError::from)
     }
-
-    /// Reads `PRAGMA journal_mode` from the write pool.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`StoreCode::Query`] when the pragma fails.
     #[cfg(test)]
     async fn journal_mode(&self) -> Result<String, StoreError> {
-        sqlx::query_scalar::<_, String>("PRAGMA journal_mode")
-            .fetch_one(&self.write)
-            .await
-            .map_err(|err| Self::from_driver(StoreCode::Query, err))
+        let db = rusqlite::Connection::open(&self.path)
+            .map_err(|e| StoreError::new(StoreCode::Query, e.to_string()))?;
+        db.query_row("PRAGMA journal_mode", [], |row| row.get(0))
+            .map_err(|e| StoreError::new(StoreCode::Query, e.to_string()))
     }
 }
 
 #[cfg(test)]
 mod tests {
+    mod contract {
+        include!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../schema/tests/support/engine_store_contract.rs"
+        ));
+    }
     use super::*;
     use schema::MAX_PAIRING_ROWS;
-    use schema::MAX_ROW_PAYLOAD_BYTES;
 
     fn db_url(dir: &std::path::Path) -> String {
         dir.join("widgets.db").to_string_lossy().into_owned()
@@ -342,6 +203,12 @@ mod tests {
             .await
             .expect("open");
         (dir, store)
+    }
+
+    #[tokio::test]
+    async fn engine_store_contract() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        contract::run::<Store>(&OpenConfig::sqlite(db_url(dir.path()))).await;
     }
 
     #[tokio::test]
@@ -381,179 +248,94 @@ mod tests {
         assert_eq!(store.count_widgets().await.expect("count"), 0);
     }
 
-    #[tokio::test]
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn concurrent_inserts_do_not_lock() {
-        let (dir, store) = empty().await;
-        let second = Store::open(&OpenConfig::sqlite(db_url(dir.path())))
-            .await
-            .expect("second connection pool");
-        for round in 0..50 {
-            let barrier = std::sync::Arc::new(tokio::sync::Barrier::new(2));
-            let first_start = std::sync::Arc::clone(&barrier);
-            let second_start = std::sync::Arc::clone(&barrier);
-            let first_insert = async {
-                first_start.wait().await;
-                store.insert_widget(&format!("widget-first-{round}")).await
-            };
-            let second_insert = async {
-                second_start.wait().await;
-                second
-                    .insert_widget(&format!("widget-second-{round}"))
-                    .await
-            };
-            let (first, second) = tokio::join!(first_insert, second_insert);
-            assert!(!first.expect("first insert").id.is_empty());
-            assert!(!second.expect("second insert").id.is_empty());
+        let (_dir, store) = empty().await;
+        let start = Arc::new(tokio::sync::Barrier::new(101));
+        let mut tasks = tokio::task::JoinSet::new();
+        for index in 0..100 {
+            let store = store.clone();
+            let start = Arc::clone(&start);
+            tasks.spawn(async move {
+                start.wait().await;
+                insert_widget(&store, &format!("widget-{index}")).await
+            });
+        }
+        start.wait().await;
+        while let Some(result) = tasks.join_next().await {
+            assert!(!result.expect("task").expect("insert").id.is_empty());
         }
         assert_eq!(store.count_widgets().await.expect("count"), 100);
     }
 
     #[tokio::test]
-    async fn engine_store_round_trips_widget_rows() {
-        let (dir, _) = empty().await;
-        let store = <Store as EngineStore>::open(&OpenConfig::sqlite(db_url(dir.path())))
-            .await
-            .expect("trait open");
-        let written = RowRecord {
-            table: TableName::widgets(),
-            payload: br#"{"id":"abc","name":"bolt"}"#.to_vec(),
-        };
-        store
-            .write_rows(&TableName::widgets(), &[written])
-            .await
-            .expect("write");
-        let rows = store.read_rows(&TableName::widgets()).await.expect("read");
-        assert_eq!(rows.len(), 1);
-        assert_eq!(rows[0].table, schema::WIDGETS_TABLE);
-        let payload: serde_json::Value =
-            serde_json::from_slice(&rows[0].payload).expect("json object");
-        assert_eq!(payload["id"], "abc");
-        assert_eq!(payload["name"], "bolt");
-        let loaded = store
-            .get_widget(WidgetId::from_column("abc"))
-            .await
-            .expect("get");
-        assert_eq!(loaded.expect("row").id.as_str(), "abc");
-        let upper = RowRecord {
-            table: TableName::widgets(),
-            payload: br#"{"id":"ABC","name":"nut"}"#.to_vec(),
-        };
-        store
-            .write_rows(&TableName::widgets(), &[upper])
-            .await
-            .expect("case-distinct id");
-        assert_eq!(store.count_widgets().await.expect("count"), 2);
-        let loaded = store
-            .get_widget(WidgetId::from_column("abc"))
-            .await
-            .expect("get");
-        assert_eq!(loaded.expect("row").id.as_str(), "abc");
-    }
-
-    #[tokio::test]
-    async fn failed_write_rolls_back() {
+    async fn read_widget_rows_accepts_the_limit_and_rejects_one_more() {
         let (_dir, store) = empty().await;
-        let good = RowRecord {
-            table: TableName::widgets(),
-            payload: br#"{"id":"abc","name":"bolt"}"#.to_vec(),
-        };
-        let bad = RowRecord {
-            table: TableName::widgets(),
-            payload: b"not-json".to_vec(),
-        };
-        let err = store
-            .write_rows(&TableName::widgets(), &[good, bad])
+        let mut connection = rusqlite::Connection::open(&store.path).expect("seed connection");
+        let transaction = connection.transaction().expect("seed transaction");
+        for id in 0..MAX_PAIRING_ROWS {
+            transaction
+                .execute(
+                    "INSERT INTO widgets (id, name) VALUES (?1, ?2)",
+                    rusqlite::params![format!("widget-{id:05}"), "bounded"],
+                )
+                .expect("seed row");
+        }
+        transaction.commit().expect("commit seed rows");
+
+        let rows = store
+            .read_rows(&TableName::widgets())
             .await
-            .expect_err("bad payload");
-        assert_eq!(err.code, StoreCode::Query);
-        assert!(err.to_string().starts_with("Query:"));
-        assert!(std::error::Error::source(&err).is_none());
-        assert!(!err.is_retryable());
-        let rows = store.read_rows(&TableName::widgets()).await.expect("read");
-        assert!(rows.is_empty());
+            .expect("exact limit");
+        assert_eq!(rows.len(), MAX_PAIRING_ROWS);
+
+        connection
+            .execute(
+                "INSERT INTO widgets (id, name) VALUES (?1, ?2)",
+                rusqlite::params!["widget-overflow", "bounded"],
+            )
+            .expect("seed overflow row");
+        let error = store
+            .read_rows(&TableName::widgets())
+            .await
+            .expect_err("limit plus one");
+        assert_eq!(error.code, StoreCode::Query);
+    }
+
+    #[test]
+    fn producer_errors_keep_constraint_and_timeout_classification() {
+        for (cause_kind, retryable, expected) in [
+            (StorageErrorKind::Constraint, false, StoreCode::Conflict),
+            (StorageErrorKind::Timeout, false, StoreCode::Unavailable),
+            (StorageErrorKind::Conflict, true, StoreCode::Unavailable),
+        ] {
+            let cause = StorageError::new(
+                cause_kind,
+                "TEST.CAUSE",
+                "original operation failed",
+                retryable,
+                "inspect the operation",
+            );
+            assert_eq!(StoreError::from(cause).code, expected);
+        }
     }
 
     #[tokio::test]
-    async fn second_write_replaces_rows() {
-        let (_dir, store) = empty().await;
-        let row = RowRecord {
-            table: TableName::widgets(),
-            payload: br#"{"id":"abc","name":"bolt"}"#.to_vec(),
-        };
-        store
-            .write_rows(&TableName::widgets(), std::slice::from_ref(&row))
-            .await
-            .expect("first");
-        let replaced = RowRecord {
-            table: TableName::widgets(),
-            payload: br#"{"id":"abc","name":"nut"}"#.to_vec(),
-        };
-        store
-            .write_rows(&TableName::widgets(), std::slice::from_ref(&replaced))
-            .await
-            .expect("replace");
-        let rows = store.read_rows(&TableName::widgets()).await.expect("read");
-        assert_eq!(rows.len(), 1);
-        let payload: serde_json::Value = serde_json::from_slice(&rows[0].payload).expect("json");
-        assert_eq!(payload["name"], "nut");
-    }
-
-    #[tokio::test]
-    async fn unknown_table_is_not_found() {
-        let (_dir, store) = empty().await;
-        let err = store
-            .read_rows(&TableName::new("missing").expect("table"))
-            .await
-            .expect_err("missing");
-        assert_eq!(err.code, StoreCode::NotFound);
-        let err = store
-            .write_rows(&TableName::new("missing").expect("table"), &[])
-            .await
-            .expect_err("missing write");
-        assert_eq!(err.code, StoreCode::NotFound);
-    }
-
-    #[tokio::test]
-    async fn oversized_batch_and_payload_are_rejected() {
-        let (_dir, store) = empty().await;
-        let too_many = vec![
-            RowRecord {
-                table: TableName::widgets(),
-                payload: br#"{"id":"abc","name":"bolt"}"#.to_vec(),
-            };
-            MAX_PAIRING_ROWS + 1
-        ];
-        let err = store
-            .write_rows(&TableName::widgets(), &too_many)
-            .await
-            .expect_err("batch");
-        assert_eq!(err.code, StoreCode::Query);
-        assert_eq!(store.count_widgets().await.expect("count"), 0);
-
-        let huge = RowRecord {
-            table: TableName::widgets(),
-            payload: vec![b'x'; MAX_ROW_PAYLOAD_BYTES + 1],
-        };
-        let err = store
-            .write_rows(&TableName::widgets(), &[huge])
-            .await
-            .expect_err("payload");
-        assert_eq!(err.code, StoreCode::Query);
-        assert_eq!(store.count_widgets().await.expect("count"), 0);
-    }
-
-    #[tokio::test]
-    async fn open_failure_uses_connection_code() {
+    async fn open_failure_preserves_storage_classification() {
         let dir = tempfile::tempdir().expect("temp dir");
         let blocker = dir.path().join("not-a-directory");
         std::fs::write(&blocker, b"x").expect("blocker");
-        let err = open(&OpenConfig::sqlite(
-            blocker.join("widgets.db").to_string_lossy().into_owned(),
-        ))
-        .await
-        .expect_err("open");
-        assert_eq!(err.code, StoreCode::Connection);
-        assert!(err.to_string().starts_with("Connection:"));
-        assert!(!err.is_retryable());
+        let path = blocker.join("widgets.db");
+        let cause = SharedDb::new(&path, Arc::new(LogSqlite), SharedReadPoolConfig::default())
+            .expect_err("producer rejects blocked parent");
+        assert_eq!(cause.kind(), StorageErrorKind::Other);
+        assert_eq!(cause.code(), "STO.INVALID");
+        let err = open(&OpenConfig::sqlite(path.to_string_lossy().into_owned()))
+            .await
+            .expect_err("open");
+        assert_eq!(err.code, StoreCode::Query);
+        assert_eq!(err.message, cause.to_string());
+        assert!(err.to_string().starts_with("Query:"));
+        assert!(!err.code.is_retryable());
     }
 }

@@ -48,14 +48,13 @@ class PublishPreflightTests(unittest.TestCase):
         except subprocess.TimeoutExpired:
             self.fail("publish manifest validator exceeded its 30s deadline")
 
-    def test_sc_storage_is_held_for_0_5_0_and_has_no_published_dependent(self):
+    def test_storage_and_sqlite_are_published_before_their_dependents(self):
         consumer = json.loads(
             (ROOT / "release/sc-publish-consumer-input.json").read_text()
         )
-        self.assertNotIn("sc-storage", [c["package"] for c in consumer["crates"]])
-        manifest = tomllib.loads((ROOT / "crates/sc-storage/Cargo.toml").read_text())
-        self.assertIs(manifest["package"]["publish"], False)
-        published = [c["package"] for c in consumer["crates"] if c["publish"]]
+        published = [
+            crate["package"] for crate in consumer["crates"] if crate["publish"]
+        ]
         self.assertEqual(
             published,
             [
@@ -63,14 +62,24 @@ class PublishPreflightTests(unittest.TestCase):
                 "sc-transport",
                 "sc-command",
                 "sc-runtime",
+                "sc-storage",
+                "sc-runtime-db-sqlite",
+                "sc-runtime-db-sqlx",
+                "sc-invoke",
+                "monty-invoke",
                 "sc-cron",
-                "sc-cron-commands",
             ],
         )
-        for name in published:
-            deps = tomllib.loads((ROOT / "crates" / name / "Cargo.toml").read_text())
-            for table in ("dependencies", "build-dependencies", "dev-dependencies"):
-                self.assertNotIn("sc-storage", deps.get(table, {}), name)
+        for name in ("sc-storage", "sc-runtime-db-sqlite", "sc-runtime-db-sqlx"):
+            manifest = tomllib.loads(
+                (ROOT / "crates" / name / "Cargo.toml").read_text()
+            )
+            self.assertIs(manifest["package"]["publish"], True)
+        for name in ("sc-runtime-db-sqlite", "sc-runtime-db-sqlx"):
+            manifest = tomllib.loads(
+                (ROOT / "crates" / name / "Cargo.toml").read_text()
+            )
+            self.assertEqual(manifest["dependencies"]["sc-storage"]["version"], "0.5.0")
 
     def test_declared_publish_list_check_passes(self):
         result = subprocess.run(
@@ -121,7 +130,9 @@ class PublishPreflightTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             cargo = (
-                (ROOT / "Cargo.toml").read_text().replace('    "crates/sc-cron",\n', "")
+                (ROOT / "Cargo.toml")
+                .read_text()
+                .replace('    "crates/sc-runtime-db-sqlite",\n', "")
             )
             (root / "Cargo.toml").write_text(cargo)
             for relative in [
@@ -137,6 +148,6 @@ class PublishPreflightTests(unittest.TestCase):
             result = self.validate(root)
             self.assertNotEqual(result.returncode, 0)
             self.assertIn(
-                "manifest references non-member crates: crates/sc-cron/Cargo.toml",
+                "manifest references non-member crates: crates/sc-runtime-db-sqlite/Cargo.toml",
                 result.stderr,
             )

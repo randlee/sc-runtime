@@ -78,14 +78,13 @@ impl FileSource {
         }
         let bytes = match std::fs::read(&self.path) {
             Ok(bytes) => bytes,
+            Err(source) if source.kind() == std::io::ErrorKind::NotFound && self.optional => {
+                return Ok(None);
+            }
             Err(source) if source.kind() == std::io::ErrorKind::NotFound => {
-                return if self.optional {
-                    Ok(None)
-                } else {
-                    Err(ConfigError::MissingDefault {
-                        path: self.path.clone(),
-                    })
-                };
+                return Err(ConfigError::MissingDefault {
+                    path: self.path.clone(),
+                });
             }
             Err(source) => {
                 return Err(ConfigError::Read {
@@ -175,9 +174,7 @@ impl EnvSource {
     pub(crate) fn aliases_only(environment: Vec<(OsString, OsString)>) -> Self {
         Self {
             prefix: None,
-            environment,
-            aliases: Vec::new(),
-            excluded: None,
+            ..Self::new("", environment)
         }
     }
 
@@ -248,7 +245,8 @@ impl LayerSource for EnvSource {
                 Some(path) => path.clone(),
                 None => key_segments(name, self.prefix.as_deref().unwrap_or_default()),
             };
-            let parsed = parse_value(value);
+            let parsed =
+                serde_json::from_str(value).unwrap_or_else(|_| Value::String(value.to_owned()));
             let failed = || ConfigError::Override {
                 variable: name.to_owned(),
             };
@@ -260,12 +258,7 @@ impl LayerSource for EnvSource {
             Source::env(self.prefix.clone().unwrap_or_default()),
             overlay,
         );
-        for (path, origin) in applied {
-            layer = layer
-                .replace_at(path.clone())
-                .applied_variable(origin.name.clone())
-                .attribute(path, origin);
-        }
+        layer.attributes = applied;
         Ok(Some(layer))
     }
 }
@@ -277,10 +270,6 @@ fn key_segments(name: &str, prefix: &str) -> Vec<String> {
         .split("__")
         .map(|segment| segment.to_ascii_lowercase())
         .collect()
-}
-
-fn parse_value(raw: &str) -> Value {
-    serde_json::from_str(raw).unwrap_or_else(|_| Value::String(raw.to_owned()))
 }
 
 /// Sets `value` at `path`, creating missing objects on the way.

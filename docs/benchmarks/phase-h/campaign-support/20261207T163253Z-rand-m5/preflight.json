@@ -1,0 +1,112 @@
+{
+  "source": "48f8ed02a4fc0c22bad8226768f141f639094c3b",
+  "tag": "benchmark-v0.5.0",
+  "tag_object": "6e11c7e500ed489e35c17714ee40acd65dcb97cb",
+  "utc": "2026-12-07T16:33:32.717268+00:00",
+  "host": "rand-m5",
+  "account": "atmbench",
+  "quiet_authorization": "ATM01M98NF0Y9JSJNNDCMM0MQJJGD: five teammate quiet holds; runs owns build/measurement window",
+  "uptime_before_build": "8:33  up 2 days, 12:52, 5 users, load averages: 4.46 4.60 7.85",
+  "rustc": "rustc 1.98.1 (48a229cea 2026-09-01)\nbinary: rustc\ncommit-hash: 48a229ceaefd4985c50990b14116b6d856af0985\ncommit-date: 2026-09-01\nhost: aarch64-apple-darwin\nrelease: 1.98.1\nLLVM version: 22.1.8",
+  "controller_python": "Python 3.14.7",
+  "hook_python": "Python 3.9.6",
+  "jq": "jq-1.7.1-apple",
+  "just": "just 1.58.0",
+  "sdk": "26.5",
+  "environment": {
+    "PATH": "/Users/atmbench/.cargo/bin:/opt/homebrew/bin:/Users/atmbench/.cargo/bin:/usr/bin:/bin:/usr/sbin:/sbin",
+    "DEVELOPER_DIR": "/Applications/Xcode-26.6.0.app/Contents/Developer",
+    "SDKROOT": "/Applications/Xcode-26.6.0.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.5.sdk",
+    "CARGO_BUILD_JOBS": "4",
+    "CARGO_TARGET_DIR": "/Users/atmbench/atm-evidence/phase-h-20261207T163253Z-48f8ed02/target",
+    "RUSTFLAGS": "",
+    "CARGO_ENCODED_RUSTFLAGS": "",
+    "RUSTC_WRAPPER": "",
+    "SC_BENCH_PYTHON": ""
+  },
+  "reference_binary": "/Users/atmbench/atm-evidence/phase-g2-copy-4b2a54b/reference-probe",
+  "reference_sha256": "6c98846450ce09dbe0c00d3d572fc7e8870216d5684cd822861e2407e7c716c9",
+  "reference_source": "/Users/atmbench/github/sc-phase-g2-54-reference",
+  "locks": {
+    "Cargo.lock": "dbf8a0eefedd77e488caac1c89db81cb67265d71a96817ff5e03ae168233552f",
+    "scripts/benchmark/sqlite/runtime/Cargo.lock": "6eec811e94fcbac76e67a347a7350ebdcd8bbb308cec93a85c26939e471bb1a6",
+    "scripts/benchmark/hook/harness/Cargo.lock": "6acc5144881a695087bc6ccdf7c52b4b8eeccf0ddd46b580011ffd5f67c7c406"
+  },
+  "builds": [
+    {
+      "kind": "sqlite",
+      "argv": [
+        "cargo",
+        "+1.98.1",
+        "build",
+        "--release",
+        "--locked",
+        "--manifest-path",
+        "/Users/atmbench/github/sc-phase-h-campaign-48f8ed02/scripts/benchmark/sqlite/runtime/Cargo.toml"
+      ],
+      "start": "2026-12-07T16:33:32.910282+00:00",
+      "end": "2026-12-07T16:33:49.566001+00:00",
+      "binary": "/Users/atmbench/atm-evidence/phase-h-20261207T163253Z-48f8ed02/target/release/phase-h-runtime-probe",
+      "sha256": "21c1c138ad2cc1867e4c2fca92279dfda75e9af8ca1bac06a629f47a1bffc712",
+      "storage_features": {
+        "sc-runtime-db-sqlite": [
+          "async"
+        ],
+        "sc-storage": [
+          "async"
+        ]
+      }
+    },
+    {
+      "kind": "hook",
+      "argv": [
+        "cargo",
+        "+1.98.1",
+        "build",
+        "--release",
+        "--locked",
+        "--manifest-path",
+        "/Users/atmbench/github/sc-phase-h-campaign-48f8ed02/scripts/benchmark/hook/harness/Cargo.toml"
+      ],
+      "start": "2026-12-07T16:33:49.630056+00:00",
+      "end": "2026-12-07T16:34:45.580102+00:00",
+      "binary": "/Users/atmbench/atm-evidence/phase-h-20261207T163253Z-48f8ed02/target/release/phase-h-hook-probe",
+      "sha256": "a5f93fa0a1a597f4119f5e5c627aac581225bde75e148c2ebb2de530d211efa7",
+      "storage_features": {
+        "sc-runtime-db-sqlite": [
+          "async"
+        ],
+        "sc-storage": [
+          "async"
+        ]
+      }
+    }
+  ],
+  "setup_failures": [
+    {
+      "stage": "initial sqlite locked release build",
+      "exit": 101,
+      "log": "sqlite-build.log",
+      "cause": "Homebrew cargo does not support rustup +toolchain selector; fixed process-local PATH only"
+    }
+  ],
+  "cargo": "cargo 1.98.1 (797e8a9bc 2026-08-05)",
+  "measurement_preflight": {
+    "utc": "2026-12-07T16:35:20.778020+00:00",
+    "uptime": "8:35  up 2 days, 12:54, 5 users, load averages: 4.13 4.60 7.47",
+    "process_snapshot": "processes-before-measurement.txt"
+  },
+  "post_campaign": {
+    "utc": "2026-12-07T16:53:19.694168+00:00",
+    "uptime": "8:53  up 2 days, 13:12, 5 users, load averages: 1.55 3.05 4.50",
+    "binary_hashes": {
+      "sqlite": "21c1c138ad2cc1867e4c2fca92279dfda75e9af8ca1bac06a629f47a1bffc712",
+      "hook": "a5f93fa0a1a597f4119f5e5c627aac581225bde75e148c2ebb2de530d211efa7"
+    },
+    "samples": 40,
+    "accounting_equal": true,
+    "errors": 0,
+    "sqlite_stderr_bytes": 0,
+    "hook_report": "site/reports/benchmark-hook/20261207T163836Z-rand-m5.campaign.json"
+  }
+}

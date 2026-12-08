@@ -10,7 +10,7 @@ use schema::{EngineStore, Membership, RowRecord, StoreCode, StoreError, TableNam
 /// side of a shared table. Build it with [`TableFlags::from_membership`] from
 /// the schema crate's membership description.
 ///
-/// Payloads stay JSON objects. [`copy_shared_rows`] and [`aggregate_host`]
+/// Payloads stay JSON objects. [`copy_shared_rows`]
 /// pass `column_on_one_side` to the consumer [`Rollup`], which decides whether
 /// a one-sided column stays in the object. This crate does not parse the
 /// payload. [`schema::Membership`] remains the per-engine owner of those
@@ -129,8 +129,8 @@ impl TableFlags {
 
 /// Consumer mapping from stored rows into the rows written on the other store.
 ///
-/// The consumer owns the implementation. [`copy_shared_rows`] and
-/// [`aggregate_host`] both call it, so one function decides whether a
+/// The consumer owns the implementation. [`copy_shared_rows`] calls it,
+/// so one function decides whether a
 /// one-sided column is dropped. This crate does not choose how hosts fold
 /// into the Postgres or MySQL aggregate.
 ///
@@ -190,106 +190,13 @@ pub trait Rollup {
     fn rollup(&self, host_rows: &[RowRecord], one_sided_columns: &[String]) -> Vec<RowRecord>;
 }
 
-/// Copies one table from `source` to `dest`.
-///
-/// This is the copy function both engines use. It reads the whole `table` and
-/// writes those rows. It does not read [`TableFlags`] and it does not roll
-/// rows up. [`copy_shared_rows`] applies membership, calls [`Rollup`], and
-/// then writes.
-///
-/// A second call writes the table again. The replace contract is ADR-RUN-0307
-/// on [`EngineStore::write_rows`]: that call upserts each row identity and
-/// does not clear the destination. A second copy of the same identities does
-/// not return [`StoreCode::Conflict`]. Identities that this call does not
-/// write stay in the table.
-/// The batch is bounded by [`schema::MAX_PAIRING_ROWS`] and
-/// [`schema::MAX_ROW_PAYLOAD_BYTES`].
-///
-/// # Errors
-///
-/// Returns the source [`EngineStore::read_rows`] error or the destination
-/// [`EngineStore::write_rows`] error unchanged. [`StoreCode::Conflict`] means
-/// the destination rejected a row that is already present. [`StoreCode::Query`]
-/// means the table or a payload is over the pairing limit.
-///
-/// # Examples
-///
-/// ```
-/// use schema::{EngineStore, OpenConfig, RowRecord, StoreError, TableName};
-/// use store_adaptor::copy_rows;
-///
-/// # struct Memory {
-/// #     rows: std::sync::Mutex<Vec<RowRecord>>,
-/// # }
-/// #
-/// # impl EngineStore for Memory {
-/// #     fn open(
-/// #         cfg: &OpenConfig,
-/// #     ) -> impl std::future::Future<Output = Result<Self, StoreError>> + Send {
-/// #         let _ = cfg;
-/// #         async { Ok(Self { rows: std::sync::Mutex::new(Vec::new()) }) }
-/// #     }
-/// #
-/// #     fn read_rows(
-/// #         &self,
-/// #         table: &TableName,
-/// #     ) -> impl std::future::Future<Output = Result<Vec<RowRecord>, StoreError>> + Send {
-/// #         let rows = self
-/// #             .rows
-/// #             .lock()
-/// #             .expect("rows")
-/// #             .iter()
-/// #             .filter(|row| &row.table == table)
-/// #             .cloned()
-/// #             .collect();
-/// #         async move { Ok(rows) }
-/// #     }
-/// #
-/// #     fn write_rows(
-/// #         &self,
-/// #         table: &TableName,
-/// #         rows: &[RowRecord],
-/// #     ) -> impl std::future::Future<Output = Result<(), StoreError>> + Send {
-/// #         let _ = table;
-/// #         self.rows.lock().expect("rows").extend(rows.iter().cloned());
-/// #         async move { Ok(()) }
-/// #     }
-/// # }
-/// #
-/// # #[tokio::main(flavor = "current_thread")]
-/// # async fn main() -> Result<(), StoreError> {
-/// let source = Memory {
-///     rows: std::sync::Mutex::new(vec![RowRecord {
-///         table: TableName::widgets(),
-///         payload: br#"{"id":"w1","name":"bolt"}"#.to_vec(),
-///     }]),
-/// };
-/// let dest = Memory {
-///     rows: std::sync::Mutex::new(Vec::new()),
-/// };
-/// copy_rows(&source, &dest, &TableName::widgets()).await?;
-/// # let copied = dest.read_rows(&TableName::widgets()).await?;
-/// # assert_eq!(copied.len(), 1);
-/// # Ok(())
-/// # }
-/// ```
-pub async fn copy_rows<S, D>(source: &S, dest: &D, table: &TableName) -> Result<(), StoreError>
-where
-    S: EngineStore,
-    D: EngineStore,
-{
-    let rows = source.read_rows(table).await?;
-    dest.write_rows(table, &rows).await
-}
-
 /// Copies a table that [`TableFlags`] says exists on both stores.
 ///
 /// This is the copy pattern: a local SQLite database with the remote schema.
 /// One-sided tables stay where membership put them. The function reads the
 /// whole table, passes the rows and `flags.column_on_one_side` to `rollup`,
-/// and writes what `rollup` returns. The same [`Rollup`] is the owner
-/// [`aggregate_host`] uses. A repeated call replaces each copied identity, as
-/// [`copy_rows`] states (ADR-RUN-0307). This function does not clear the
+/// and writes what `rollup` returns. A repeated call replaces each copied
+/// identity (ADR-RUN-0307). This function does not clear the
 /// destination.
 ///
 /// # Errors
@@ -313,7 +220,7 @@ where
 /// assert!(flags.ensure_shared_table("widgets").is_ok());
 /// let err = flags.ensure_shared_table("local_notes").expect_err("sqlite only");
 /// assert_eq!(err.code, StoreCode::NotFound);
-/// assert!(!err.remediation().is_empty());
+/// assert!(!err.code.remediation().is_empty());
 /// ```
 pub async fn copy_shared_rows<S, D, U>(
     source: &S,
@@ -331,70 +238,6 @@ where
     let rows = source.read_rows(table).await?;
     let moved = rollup.rollup(&rows, &flags.column_on_one_side);
     dest.write_rows(table, &moved).await
-}
-
-/// Rolls one host's rows into the remote aggregate.
-///
-/// This is the host-aggregate path. `host` is this host's SQLite database.
-/// `remote` is the Postgres database that aggregates many hosts, or the MySQL
-/// database when MySQL is the layout's sqlx engine. The application calls this
-/// once per host, and again on the next schedule. `rollup` is the same
-/// consumer-owned mapping [`copy_shared_rows`] uses.
-///
-/// Sqlite-only and remote-only tables are not aggregated. A shared table is
-/// read whole from the host. `rollup` receives those rows and
-/// `flags.column_on_one_side`, and the returned rows are written to `remote`.
-/// A repeated call replaces each copied identity on `remote`, as [`copy_rows`]
-/// states. This function does not clear `remote`. The store upserts those
-/// identities (ADR-RUN-0307), so a second copy does not conflict on insert.
-/// The batch is bounded by [`schema::MAX_PAIRING_ROWS`] and
-/// [`schema::MAX_ROW_PAYLOAD_BYTES`].
-///
-/// # Errors
-///
-/// Returns [`StoreCode::NotFound`] when `table` is sqlite-only or remote-only,
-/// before either store is called. Otherwise returns the host read error or the
-/// remote write error, including [`StoreCode::Conflict`] when a constraint
-/// other than replacement of an existing identity rejects a row.
-/// [`Rollup::rollup`] does not fail.
-///
-/// # Examples
-///
-/// ```
-/// use schema::{RowRecord, TableName};
-/// use store_adaptor::Rollup;
-///
-/// struct Identity;
-///
-/// impl Rollup for Identity {
-///     fn rollup(
-///         &self,
-///         host_rows: &[RowRecord],
-///         _one_sided_columns: &[String],
-///     ) -> Vec<RowRecord> {
-///         host_rows.to_vec()
-///     }
-/// }
-///
-/// let host_rows = [RowRecord {
-///     table: TableName::widgets(),
-///     payload: br#"{"id":"w1","host_id":"h1"}"#.to_vec(),
-/// }];
-/// assert_eq!(Identity.rollup(&host_rows, &[]), host_rows);
-/// ```
-pub async fn aggregate_host<H, R, U>(
-    host: &H,
-    remote: &R,
-    table: &TableName,
-    flags: &TableFlags,
-    rollup: &U,
-) -> Result<(), StoreError>
-where
-    H: EngineStore,
-    R: EngineStore,
-    U: Rollup,
-{
-    copy_shared_rows(host, remote, table, flags, rollup).await
 }
 
 fn side_tables(membership: &Membership, engine: &str) -> Vec<String> {

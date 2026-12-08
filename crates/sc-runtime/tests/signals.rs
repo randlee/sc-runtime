@@ -9,9 +9,11 @@ mod child_env;
 #[cfg(unix)]
 use std::path::PathBuf;
 #[cfg(unix)]
-use std::process::{Child, ExitStatus};
+use std::process::ExitStatus;
 #[cfg(unix)]
 use std::time::Duration;
+#[cfg(unix)]
+use tokio::process::Child;
 
 #[cfg(unix)]
 use sc_runtime::DaemonConfig;
@@ -162,6 +164,8 @@ impl ChildGuard {
             .env("SC_RUNTIME_SIGNAL_DIR", dir)
             .env("SC_RUNTIME_SIGNAL_ENDPOINT", endpoint)
             .env(common::SYNC_SOCK_ENV, sync_sock);
+        let mut command = tokio::process::Command::from(command);
+        command.kill_on_drop(true);
         Self {
             child: Some(command.spawn().expect("spawn")),
         }
@@ -170,42 +174,32 @@ impl ChildGuard {
     fn signal(&self, signal: &str) {
         let child = self.child.as_ref().expect("child still owned");
         let status = child_env::command("kill")
-            .args([format!("-{signal}"), child.id().to_string()])
+            .args([
+                format!("-{signal}"),
+                child.id().expect("child id").to_string(),
+            ])
             .status()
             .expect("kill");
         assert!(status.success(), "kill -{signal}");
     }
 
     async fn wait_or_kill(&mut self, timeout: Duration) -> ExitStatus {
-        let mut child = self.child.take().expect("child still owned");
-        let pid = child.id();
-        let (tx, rx) = std::sync::mpsc::channel();
-        let waiter = std::thread::spawn(move || {
-            let waited = child.wait();
-            let _ = tx.send(waited);
-        });
-        match rx.recv_timeout(timeout) {
+        let child = self.child.as_mut().expect("child still owned");
+        let pid = child.id().expect("child id");
+        match tokio::time::timeout(timeout, child.wait()).await {
             Ok(Ok(status)) => {
-                let _ = waiter.join();
+                self.child.take();
                 status
             }
             Ok(Err(err)) => panic!("wait for child: {err}"),
-            Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => {
-                panic!("child wait disconnected");
-            }
-            Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
-                let _ = child_env::command("kill")
-                    .args(["-KILL", &pid.to_string()])
-                    .status();
-                match rx.recv_timeout(common::HANG_GUARD) {
-                    Ok(Ok(status)) => {
-                        let _ = waiter.join();
-                        panic!("child {pid} did not exit within {timeout:?}; killed ({status})");
-                    }
-                    other => panic!(
-                        "child {pid} did not exit within {timeout:?}; kill follow-up {other:?}"
-                    ),
-                }
+            Err(_) => {
+                child.start_kill().expect("kill timed-out child");
+                let status = tokio::time::timeout(common::HANG_GUARD, child.wait())
+                    .await
+                    .expect("reap guard")
+                    .expect("reap child");
+                self.child.take();
+                panic!("child {pid} did not exit within {timeout:?}; killed ({status})");
             }
         }
     }
@@ -222,10 +216,10 @@ impl ChildGuard {
         }
     }
 
-    fn kill_and_reap(&mut self) {
+    async fn kill_and_reap(&mut self) {
         if let Some(mut child) = self.child.take() {
-            let _ = child.kill();
-            let _ = child.wait();
+            let _ = child.start_kill();
+            let _ = child.wait().await;
         }
     }
 }
@@ -233,8 +227,63 @@ impl ChildGuard {
 #[cfg(unix)]
 impl Drop for ChildGuard {
     fn drop(&mut self) {
-        self.kill_and_reap();
+        if let Some(child) = &mut self.child {
+            let _ = child.start_kill();
+        }
     }
+}
+
+#[cfg(unix)]
+async fn drain_witness(sock: &std::path::Path) -> tokio::io::BufReader<tokio::net::UnixStream> {
+    // The idle keep-alive connection closes when axum observes graceful
+    // shutdown, while the slow request is still held by the parent.
+    let mut witness = tokio::net::UnixStream::connect(&sock)
+        .await
+        .expect("drain witness connection");
+    tokio::io::AsyncWriteExt::write_all(
+        &mut witness,
+        b"GET /health HTTP/1.1\r\nHost: localhost\r\nConnection: keep-alive\r\n\r\n",
+    )
+    .await
+    .expect("drain witness request");
+    let mut witness = tokio::io::BufReader::new(witness);
+    let mut length = None;
+    let mut status = false;
+    loop {
+        let mut line = String::new();
+        let count = tokio::time::timeout(
+            common::HANG_GUARD,
+            tokio::io::AsyncBufReadExt::read_line(&mut witness, &mut line),
+        )
+        .await
+        .expect("witness response guard")
+        .expect("witness response");
+        assert!(count > 0, "witness closed before response");
+        status |= line.starts_with("HTTP/1.1 200 ");
+        if line == "\r\n" {
+            break;
+        }
+        if let Some((name, value)) = line.split_once(':') {
+            assert!(
+                !name.eq_ignore_ascii_case("connection")
+                    || !value.trim().eq_ignore_ascii_case("close"),
+                "witness must remain open"
+            );
+            if name.eq_ignore_ascii_case("content-length") {
+                length = Some(value.trim().parse::<usize>().expect("content length"));
+            }
+        }
+    }
+    assert!(status, "witness health request failed");
+    let mut body = vec![0; length.expect("health content length")];
+    tokio::time::timeout(
+        common::HANG_GUARD,
+        tokio::io::AsyncReadExt::read_exact(&mut witness, &mut body),
+    )
+    .await
+    .expect("witness body guard")
+    .expect("health response body");
+    witness
 }
 
 #[cfg(unix)]
@@ -277,7 +326,17 @@ async fn drive_signal(signal: &str) {
         "request never reached the handler",
     )
     .await;
+    let mut witness = drain_witness(&sock).await;
     child.signal(signal);
+    let mut byte = [0_u8; 1];
+    let count = tokio::time::timeout(
+        common::HANG_GUARD,
+        tokio::io::AsyncReadExt::read(&mut witness, &mut byte),
+    )
+    .await
+    .expect("drain witness guard")
+    .expect("drain witness read");
+    assert_eq!(count, 0, "unexpected data on drain witness");
     tokio::io::AsyncWriteExt::write_all(&mut inflight, b"release\n")
         .await
         .expect("release");
@@ -328,7 +387,7 @@ async fn expect_sync(
             if let Some(status) = child.try_wait() {
                 panic!("{failure} at {endpoint}: child exited {status} ({err})");
             }
-            child.kill_and_reap();
+            child.kill_and_reap().await;
             panic!("{failure} at {endpoint} ({err})");
         }
     }

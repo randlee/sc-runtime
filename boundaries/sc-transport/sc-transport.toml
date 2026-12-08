@@ -22,17 +22,19 @@ roots = []
 # dev-only test/benchmark references remain permitted (REQ-RUN-0005).
 [dependencies]
 allowed_dependents = ["sc-runtime"]
+allowed_dev_dependents = []
+allowed_dev_dependencies = ["hexide-testing"]
 allowed_dependencies = ["tokio", "reqwest", "serde", "serde_json"]
 # Crates.io names are not listed here. sc-lint 0.8.0 exits 3 when a
 # forbidden target is absent from the workspace and from the resolve.
 # sc-observability, sc-observability-types, and sc-observability-otlp are
-# enforced by cargo tree. sc-cron is a workspace member; the forbidden edge below keeps this crate off it.
+# enforced by cargo tree.
 forbidden_edges = [
+  "sc-transport -> sc-cron",
   "sc-transport -> sc-config",
   "sc-transport -> sc-command",
   "sc-transport -> sc-runtime",
   "sc-transport -> sc-runtime-db-sqlite",
-  "sc-transport -> sc-cron",
 ]
 
 [references]

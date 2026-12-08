@@ -1,7 +1,5 @@
 //! Daemon settings the application loads before [`crate::Daemon::builder`].
 
-use std::ffi::OsString;
-
 use sc_transport::TransportConfig;
 use serde::Deserialize;
 
@@ -42,10 +40,4 @@ pub struct DaemonConfig {
     /// not fall through to the environment or the platform default.
     #[serde(default)]
     pub endpoint_flag: Option<String>,
-}
-
-impl DaemonConfig {
-    pub(crate) fn flag_os(&self) -> Option<OsString> {
-        self.endpoint_flag.as_ref().map(OsString::from)
-    }
 }

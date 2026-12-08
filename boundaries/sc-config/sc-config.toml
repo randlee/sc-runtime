@@ -4,8 +4,8 @@ owner_crate_path = "sc_config"
 name = "sc-config"
 
 [public]
-facade = "sc_config::AppName, sc_config::ConfigError, sc_config::load, sc_config::Loader, sc_config::Layers, sc_config::Layer, sc_config::LayerSource, sc_config::Resolved, sc_config::FileSource, sc_config::EnvSource, sc_config::ValueSource, sc_config::Source, sc_config::SourceKind, sc_config::ResolvedRow, sc_config::StandardLayers, sc_config::StandardContext, sc_config::Slot"
-notes = "AppName::new, AppName::env_prefix, load, Loader::new, Loader::load, ConfigError; layered engine: Layers, LayerSource, Layer, Resolved, FileSource, EnvSource, ValueSource; standard order: StandardLayers, StandardContext, Slot"
+facade = "sc_config::AppName, sc_config::ConfigError, sc_config::load, sc_config::Layers, sc_config::Layer, sc_config::LayerSource, sc_config::Resolved, sc_config::FileSource, sc_config::EnvSource, sc_config::ValueSource, sc_config::Source, sc_config::SourceKind, sc_config::ResolvedRow, sc_config::StandardLayers, sc_config::StandardContext, sc_config::Slot"
+notes = "AppName::new, AppName::env_prefix, load, Layers::new, Layers::push, Layers::load, ConfigError; layered engine: Layers, LayerSource, Layer, Resolved, FileSource, EnvSource, ValueSource; standard order: StandardLayers, StandardContext, Slot"
 
 [implementation]
 type = "marker"
@@ -21,17 +21,17 @@ roots = []
 # aliases/package identity and checks external/transitive cargo trees too;
 # dev-only test/benchmark references remain permitted (REQ-RUN-0005).
 [dependencies]
+allowed_dev_dependencies = ["hexide-testing"]
 allowed_dependents = ["sc-config-py"]
 allowed_dependencies = ["serde", "serde_json", "serde-saphyr", "toml"]
 # crates.io names (tokio, sc-observability, sc-observability-otlp,
-# sc-observability-types) stay on the cargo tree check. sc-cron is a
-# workspace member; the forbidden edge below keeps this crate off it.
+# sc-observability-types) stay on the cargo tree check.
 forbidden_edges = [
+  "sc-config -> sc-cron",
   "sc-config -> sc-transport",
   "sc-config -> sc-command",
   "sc-config -> sc-runtime",
   "sc-config -> sc-runtime-db-sqlite",
-  "sc-config -> sc-cron",
 ]
 
 [references]

@@ -1,9 +1,12 @@
+use sc_lint_attributes::sc_lint as sc_record;
 use std::error::Error;
 use std::fmt;
+use std::sync::Arc;
 
 /// Error classification shared by database engines.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
+#[sc_record(record("REQ-STO-0004"))]
 pub enum StorageErrorKind {
     /// An engine constraint refused the write.
     Constraint,
@@ -11,7 +14,10 @@ pub enum StorageErrorKind {
     Timeout,
     /// The storage owner has shut down.
     Closed,
-    /// A transaction must be repeated after a serialization failure.
+    /// No worker or owner can take the request now; inspect `retryable` before retrying.
+    Unavailable,
+    /// A transaction must be repeated after a serialization failure; the
+    /// failed attempt has been rolled back.
     Conflict,
     /// A schema registration was refused.
     SchemaMismatch,
@@ -20,14 +26,15 @@ pub enum StorageErrorKind {
 }
 
 /// Typed storage failure, retaining the original engine source when present.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
+#[sc_record(record("REQ-STO-0004"))]
 pub struct StorageError {
     kind: StorageErrorKind,
     code: &'static str,
     message: String,
     retryable: bool,
     recovery: String,
-    source: Option<Box<dyn Error + Send + Sync>>,
+    source: Option<Arc<dyn Error + Send + Sync>>,
 }
 
 impl StorageError {
@@ -52,7 +59,7 @@ impl StorageError {
     /// Retains the original engine error without replacing its classification.
     #[must_use]
     pub fn with_source(mut self, source: impl Error + Send + Sync + 'static) -> Self {
-        self.source = Some(Box::new(source));
+        self.source = Some(Arc::new(source));
         self
     }
 
@@ -77,10 +84,20 @@ impl StorageError {
         &self.recovery
     }
 
-    pub(crate) fn invalid(code: &'static str, message: &str) -> Self {
+    /// Retries a confirmed conflict up to five completed attempts, preserving its source.
+    pub fn retry(&mut self, attempts: &mut usize) -> bool {
+        *attempts += 1;
+        if self.kind != StorageErrorKind::Conflict {
+            return false;
+        }
+        self.retryable = true;
+        *attempts < 5
+    }
+    /// Reports malformed row, value, key, filter or query input as `STO.INVALID`.
+    pub fn invalid(message: impl Into<String>) -> Self {
         Self::new(
             StorageErrorKind::Other,
-            code,
+            "STO.INVALID",
             message,
             false,
             "Correct the row description or input before retrying.",

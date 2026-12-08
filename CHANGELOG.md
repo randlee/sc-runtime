@@ -3,11 +3,31 @@
 All notable changes to the sc-runtime SDK crates are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the crates follow [Semantic Versioning](https://semver.org/) (pre-1.0:
-a minor bump may break the API). All published crates share one version:
-`sc-config`, `sc-transport`, `sc-command`, `sc-runtime`, `sc-cron` and
-`sc-cron-commands`.
+a minor bump may break the API). All published SDK crates share one version.
 
 Releases before 0.3.0 are described in `site/announcements/`.
+
+## [0.5.0] - Unreleased
+
+### Breaking
+
+- **sc-config:** `Loader` is no longer public. Use `load(app)` for the
+  standard preset, or compose `Layers` with explicit `FileSource` and
+  `EnvSource` values for a caller-selected directory and environment.
+
+- **sc-cron:** The `sc_cron_schedule` table gains `last_occurrence_at`.
+  Databases created by sc-cron 0.4.x are unsupported; no migration is provided.
+
+- **sc-cron-commands:** The crate is removed. Scheduler integration moves to the
+  rebuilt `sc-cron` in phase H.
+- **sc-storage:** The legacy async/blocking storage trait families are removed.
+  Replace `Storage`, `StorageQuery`, `AtomicStorage` and transaction-driver usage
+  with `Reader<T>`, `Writer<T>`, `Tx` and `Transactional`; use the corresponding
+  `sc_storage::sync` traits for synchronous callers. `StorageRow` remains the
+  shared row description and codec contract.
+- **sc-storage / sc-runtime-db-sqlite:** The `blocking` feature is renamed to
+  `sync`. Update Cargo feature selections and replace blocking trait imports
+  with the `sync` ports; the default feature remains `async`.
 
 ## [0.4.0] - 2026-12-03
 

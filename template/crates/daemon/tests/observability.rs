@@ -1,13 +1,11 @@
 //! Production JSONL composition proof without delivering process signals.
 
-#[cfg(feature = "cron")]
 #[tokio::test]
-async fn production_http_and_cron_share_jsonl_and_release_handles() {
+async fn production_http_writes_jsonl_and_releases_handles() {
     use std::sync::Arc;
-    use std::time::Duration;
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
-    use daemon::{cron, observability::Observability};
+    use daemon::observability::Observability;
     use sc_observability_types::LogEvent;
     use sc_runtime::{DaemonConfig, testing::DaemonFixture};
     use utoipa_axum::router::OpenApiRouter;
@@ -21,11 +19,6 @@ async fn production_http_and_cron_share_jsonl_and_release_handles() {
         .unwrap_or_else(|error| panic!("logger init: {error}"));
     let shared = observability.logger();
     let weak = Arc::downgrade(&shared);
-    let config = cron::CronConfig::default();
-    let scheduler = daemon::composition::CronServices::default()
-        .open_scheduler(&config, root.path(), Arc::clone(&shared))
-        .expect("production scheduler composition");
-    let worker = scheduler.spawn_worker(Arc::new(cron::ApplicationJob));
     let mut config = DaemonConfig::default();
     config.endpoint_flag = Some("tcp:127.0.0.1:0".to_owned());
     let daemon = DaemonFixture::start_with(
@@ -80,12 +73,6 @@ async fn production_http_and_cron_share_jsonl_and_release_handles() {
         }
     }
     daemon.shutdown().await.expect("runtime drained and joined");
-    assert!(
-        worker
-            .shutdown(tokio::time::Instant::now() + Duration::from_secs(5))
-            .await
-    );
-    drop(scheduler);
     drop(shared);
     assert_eq!(
         weak.strong_count(),
@@ -111,12 +98,6 @@ async fn production_http_and_cron_share_jsonl_and_release_handles() {
         events
             .iter()
             .all(|event| event.service.as_str() == daemon::APP_NAME)
-    );
-    assert!(
-        events
-            .iter()
-            .any(|event| event.target.as_str() == "cron.scheduler"
-                && event.action.as_str() == "logger.attached")
     );
     let start = events
         .iter()

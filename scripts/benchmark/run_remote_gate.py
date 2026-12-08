@@ -73,52 +73,55 @@ def validate_sha(sha: str) -> None:
         raise ValueError("benchmark source must be an exact full commit SHA")
 
 
-def emit_reports(source: Path, previous: set[Path], sha: str) -> int:
-    """Transfer new canonical JSON/HTML pairs, including measured failures."""
+def emit_reports(
+    source: Path, previous: set[Path], sha: str, previous_raw: set[Path] | None = None
+) -> int:
+    """Retain and transfer new report twins and SQLite raw evidence, even on failure."""
     reports = sorted(
         set(source.glob("site/reports/benchmark-*/*.campaign.json")) - previous
     )
-    if not reports:
-        return 0
-    # A broken connection or transfer limit must not destroy a measured campaign.
-    destination = REMOTE_EVIDENCE_ROOT / sha
-    destination.mkdir(parents=True, exist_ok=True)
-    retained = Path(tempfile.mkdtemp(prefix="run-", dir=destination))
-    for report in reports:
-        for path in (
-            report,
-            report.with_name(report.name.removesuffix(".campaign.json") + ".html"),
-        ):
-            if path.is_symlink():
-                raise ValueError(
-                    "benchmark artifacts must be regular files, not symlinks"
-                )
-            target = retained / path.relative_to(source)
-            target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(path, target)
-    # Complete every pair before touching a potentially disconnected SSH pipe.
-    print(f"benchmark-ssh: retained remote evidence at {retained}", flush=True)
-    files = {}
-    size = 0
+    raw = sorted(
+        set(source.glob("docs/benchmarks/phase-h/sqlite-write-results/*/*"))
+        - (previous_raw or set())
+    )
+    paths = list(raw)
     for report in reports:
         campaign = json.loads(report.read_text())
         html_name = campaign["report_html"]
         if Path(html_name).name != html_name or not html_name.endswith(".html"):
             raise ValueError("campaign HTML must be a sibling filename")
-        for path in (report, report.parent / html_name):
-            size += path.stat().st_size
-            if size > MAX_ARTIFACT_BYTES:
-                raise ValueError(
-                    "fresh benchmark artifacts exceed the 8 MiB transfer bound"
-                )
-            files[path.relative_to(source).as_posix()] = base64.b64encode(
-                path.read_bytes()
-            ).decode()
-    if files:
-        print(
-            ARTIFACT_PREFIX + json.dumps({"source_sha": sha, "files": files}),
-            flush=True,
-        )
+        paths.extend((report, report.parent / html_name))
+    for directory in {report.parent for report in reports}:
+        index = directory / "index.html"
+        if index.is_file():
+            paths.append(index)
+    summary = source / "docs/benchmarks/phase-h/sqlite-write.md"
+    if raw and summary.is_file():
+        paths.append(summary)
+    if not paths:
+        return 0
+    destination = REMOTE_EVIDENCE_ROOT / sha
+    destination.mkdir(parents=True, exist_ok=True)
+    retained = Path(tempfile.mkdtemp(prefix="run-", dir=destination))
+    for path in paths:
+        if path.is_symlink() or not path.is_file():
+            raise ValueError("benchmark artifacts must be regular files, not symlinks")
+        target = retained / path.relative_to(source)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(path, target)
+    print(f"benchmark-ssh: retained remote evidence at {retained}", flush=True)
+    files = {}
+    size = 0
+    for path in paths:
+        size += path.stat().st_size
+        if size > MAX_ARTIFACT_BYTES:
+            raise ValueError(
+                "fresh benchmark artifacts exceed the 8 MiB transfer bound"
+            )
+        files[path.relative_to(source).as_posix()] = base64.b64encode(
+            path.read_bytes()
+        ).decode()
+    print(ARTIFACT_PREFIX + json.dumps({"source_sha": sha, "files": files}), flush=True)
     return len(reports)
 
 
@@ -135,58 +138,70 @@ def save_reports(output: str, sha: str, destination: Path) -> set[str]:
         size = 0
         for relative, encoded in artifact["files"].items():
             path = Path(relative)
-            if (
-                len(path.parts) != 4
-                or path.parts[:2] != ("site", "reports")
-                or not path.parts[2].startswith("benchmark-")
-                or ".." in path.parts
-                or "\\" in relative
-                or not path.name.endswith((".campaign.json", ".html"))
-            ):
+            report = (
+                len(path.parts) == 4
+                and path.parts[:2] == ("site", "reports")
+                and path.parts[2].startswith("benchmark-")
+                and path.name.endswith((".campaign.json", ".html"))
+            )
+            raw = (
+                len(path.parts) == 6
+                and path.parts[:4]
+                == ("docs", "benchmarks", "phase-h", "sqlite-write-results")
+                and re.fullmatch(r"[0-9]{8}T[0-9]{6}Z-rand-m5", path.parts[4])
+                and path.name
+                in {
+                    "campaign.json",
+                    "samples.jsonl",
+                    "stderr.log",
+                    "runtime-sha256.txt",
+                }
+            )
+            summary = path.parts == ("docs", "benchmarks", "phase-h", "sqlite-write.md")
+            if ".." in path.parts or "\\" in relative or not (report or raw or summary):
                 raise ValueError("invalid benchmark artifact destination")
             content = base64.b64decode(encoded, validate=True)
             size += len(content)
             if size > MAX_ARTIFACT_BYTES:
                 raise ValueError("benchmark artifacts exceed the 8 MiB transfer bound")
             files[path] = content
-        for path, content in files.items():
-            if path.name.endswith(".campaign.json"):
-                campaign = json.loads(content)
-                if (
-                    not isinstance(campaign, dict)
-                    or campaign.get("git_sha") != sha
-                    or not isinstance(campaign.get("report_html"), str)
-                    or path.parent / campaign["report_html"] not in files
-                ):
-                    raise ValueError(
-                        "benchmark campaign source or HTML pair is invalid"
-                    )
+        campaigns = {
+            path: json.loads(content)
+            for path, content in files.items()
+            if path.name.endswith(".campaign.json")
+        }
+        for path, campaign in campaigns.items():
+            if (
+                not isinstance(campaign, dict)
+                or campaign.get("git_sha") != sha
+                or not isinstance(campaign.get("report_html"), str)
+                or path.parent / campaign["report_html"] not in files
+            ):
+                raise ValueError("benchmark campaign source or HTML pair is invalid")
         destination.mkdir(parents=True, exist_ok=True)
         evidence = Path(tempfile.mkdtemp(prefix="run-", dir=destination))
         for path, content in files.items():
             (evidence / path).parent.mkdir(parents=True, exist_ok=True)
             (evidence / path).write_bytes(content)
         # Keep all bytes before validation/logging can reject a measured result.
-        for path, content in files.items():
-            if path.name.endswith(".campaign.json"):
-                campaign = json.loads(content)
-                status = campaign.get("status")
-                if not isinstance(status, str) or status not in {
-                    "PASS",
-                    "MEASURED",
-                    "FAIL",
-                    "INCOMPLETE",
-                    "SKIPPED",
-                }:
-                    raise ValueError(
-                        f"invalid benchmark campaign status in {evidence / path}"
-                    )
-                statuses.add(status)
-                print(
-                    f"benchmark-ssh: retained source={sha} status={status} "
-                    f"campaign={evidence / path}",
-                    flush=True,
+        for path, campaign in campaigns.items():
+            status = campaign.get("status")
+            if not isinstance(status, str) or status not in {
+                "PASS",
+                "MEASURED",
+                "FAIL",
+                "INCOMPLETE",
+                "SKIPPED",
+            }:
+                raise ValueError(
+                    f"invalid benchmark campaign status in {evidence / path}"
                 )
+            statuses.add(status)
+            print(
+                f"benchmark-ssh: retained source={sha} status={status} "
+                f"campaign={evidence / path}",
+                flush=True,
+            )
         print(f"benchmark-ssh: retained JSON/HTML evidence at {evidence}", flush=True)
     return statuses
 
@@ -206,14 +221,14 @@ def run_remote(sha: str, source: Path, owned, python: str | None = None) -> int:
         raise ValueError("SC_BENCH_PYTHON must be an absolute remote interpreter path")
     env["PATH"] = str(Path(interpreter).parent) + os.pathsep + env.get("PATH", "")
     prerequisite = owned.run(
-        [interpreter, "-c", "import sc_compose"],
+        [interpreter, "-c", "import json"],
         env=env,
         timeout=SETUP_TIMEOUT,
         check=False,
     )
     if prerequisite.returncode:
         raise RuntimeError(
-            "benchmark Python needs sc_compose; prepare ~/.cache/sc-runtime/benchmark-python "
+            "benchmark Python is unavailable; prepare ~/.cache/sc-runtime/benchmark-python "
             "or set SC_BENCH_PYTHON to an existing remote virtual-environment bin/python3"
         )
 
@@ -241,6 +256,7 @@ def run_remote(sha: str, source: Path, owned, python: str | None = None) -> int:
         raise RuntimeError("controlled-host checkout is not clean")
     print(f"benchmark-ssh: fresh gate on {SSH_TARGET} source={sha}", flush=True)
     previous = set(source.glob("site/reports/benchmark-*/*.campaign.json"))
+    previous_raw = set(source.glob("docs/benchmarks/phase-h/sqlite-write-results/*/*"))
     try:
         result = owned.run(
             [interpreter, "scripts/benchmark/check_gate.py"],
@@ -250,7 +266,7 @@ def run_remote(sha: str, source: Path, owned, python: str | None = None) -> int:
             check=False,
         )
     finally:
-        written = emit_reports(source, previous, sha)
+        written = emit_reports(source, previous, sha, previous_raw)
     if result.returncode == 0 and not written:
         raise RuntimeError("fresh benchmark gate returned success without a campaign")
     if git("rev-parse", "HEAD", capture_output=True).stdout.strip() != sha:

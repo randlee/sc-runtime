@@ -3,6 +3,5 @@
   "db": "mysql",
   "mcp": true,
   "licence": "MIT",
-  "cron": false,
-  "cron_commands": false
+  "cron": false
 }

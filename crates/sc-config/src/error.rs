@@ -150,17 +150,7 @@ impl ConfigError {
             Self::SourceFailed { .. } => "Follow the message from that source.",
         }
     }
-}
 
-impl fmt::Display for ConfigError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(formatter, "{}: ", self.code())?;
-        self.fmt_cause(formatter)?;
-        write!(formatter, "; {}", self.recovery())
-    }
-}
-
-impl ConfigError {
     fn fmt_cause(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::MissingDefault { path } => write!(
@@ -226,6 +216,14 @@ impl ConfigError {
     }
 }
 
+impl fmt::Display for ConfigError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{}: ", self.code())?;
+        self.fmt_cause(formatter)?;
+        write!(formatter, "; {}", self.recovery())
+    }
+}
+
 impl std::error::Error for ConfigError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
@@ -236,14 +234,11 @@ impl std::error::Error for ConfigError {
 }
 
 fn join_list(items: impl IntoIterator<Item = impl fmt::Display>) -> String {
-    let mut rendered = String::new();
-    for (index, item) in items.into_iter().enumerate() {
-        if index > 0 {
-            rendered.push_str(", ");
-        }
-        rendered.push_str(&item.to_string());
-    }
-    rendered
+    items
+        .into_iter()
+        .map(|item| item.to_string())
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 #[cfg(test)]

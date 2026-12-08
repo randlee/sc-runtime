@@ -38,15 +38,12 @@ pub fn instance_root(app: &AppName) -> Result<PathBuf, TransportError> {
     instance_root_from_base(app, Some(&base))
 }
 
-/// Builds `<base>/<app>`, or fails when `base` is absent.
+/// Builds `<base>/<app>`.
 ///
 /// `instance_root` obtains `base` from the operating system and calls this
 /// function. The directory is not created. The function stays crate-private
 /// so tests can supply a base without publishing a second resolver.
 ///
-/// # Errors
-///
-/// Returns [`TransportError::InstanceRootUnavailable`] when `base` is `None`.
 pub(crate) fn instance_root_from_base(
     app: &AppName,
     base: Option<&Path>,
@@ -195,7 +192,7 @@ mod tests {
         assert!(matches!(
             &err,
             TransportError::MissingTcpPort { code, detail }
-                if *code == "TRANSPORT.MISSING_TCP_PORT" && detail.contains("tcp_port")
+                if *code == "TRANSPORT.MISSING_TCP_PORT" && *detail == crate::constants::MISSING_TCP_PORT_DETAIL
         ));
         assert!(err.to_string().contains("tcp_port"), "{err}");
     }
@@ -213,13 +210,16 @@ mod tests {
     }
 
     #[test]
-    fn absent_base_is_an_error() {
-        let err = instance_root_from_base(&AppName::new("app-a").unwrap(), None).unwrap_err();
-        assert!(matches!(
-            err,
-            TransportError::InstanceRootUnavailable { .. }
-        ));
-        assert_eq!(err.code(), "TRANSPORT.INSTANCE_ROOT_UNAVAILABLE");
+    fn absent_and_empty_bases_are_typed_errors() {
+        let name = AppName::new("app-a").unwrap();
+        for base in [None, Some(Path::new(""))] {
+            let error = instance_root_from_base(&name, base).unwrap_err();
+            assert!(matches!(
+                error,
+                TransportError::InstanceRootUnavailable { .. }
+            ));
+            assert_eq!(error.code(), "TRANSPORT.INSTANCE_ROOT_UNAVAILABLE");
+        }
     }
 
     #[test]

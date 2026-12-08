@@ -1,34 +1,51 @@
 # sc-runtime-db-sqlite
 
-`sc-runtime-db-sqlite` is an unpublished building block under the MIT license. The repository is <https://github.com/randlee/sc-runtime>.
+SQLite substrate copied from atm-core `08db61f4f4e5057b1f6b77301a9a6766b2224a1d`.
+The imported tree is sc-runtime commit `4aee24a`, formatted by `b98c850`.
+The public facade contains `SharedDb`, `SharedReadPoolConfig`,
+`SqliteObservability`, `SqliteObservabilityEvent`, `SqliteObservabilityOutcome`,
+`ReaderLaneMetricsSnapshot` and `ReaderLanesMetricsSnapshot`, with the
+feature-gated transaction ports described below.
 
-`sc-runtime-db-sqlite` keeps one rusqlite connection on one writer thread. Callers enqueue `execute` and `transaction` work and block until the reply that follows the commit. The crate does not implement a trait shared with sqlx, and template `store-sqlite` does not depend on it.
+`SharedDb::new` opens a file database with one writer and a bounded reader pool.
+`SharedDb::open_in_memory_with_observability` opens a shared-memory database.
+With the default `async` feature, `SharedDb` implements `Reader<T>`,
+`Writer<T>` and `Transactional`, with an exclusive `SqliteTx` handle.
+The `sync` feature provides the same ports to plain native callers; enable both
+features to use root async ports alongside `sc_storage::sync` and this crate's
+`sync::{SqliteTx, SqlReader, SqlWriter}`. Transactions make at most five attempts
+on `Conflict`, rolling back before retry. Raw `query` and `execute` bind positional
+parameters on the same handle as typed operations and share its terminal outcome.
+`SqlReader::query` checks SQLite's statement read-only flag before execution and
+refuses writes, including `DELETE ... RETURNING`. `SqlWriter::execute` is the
+write port.
+External writer-lock contention returns a non-retryable `Timeout` without replay.
+A confirmed rollback returns the producer's original error; an uncertain rollback
+returns a non-retryable terminal error.
+Use a native caller thread for blocking transactions, never a writer thread or
+an async runtime worker. `SharedDb::apply_schema` applies application-owned SQL
+on the same serial writer connection; `IF NOT EXISTS` statements can be repeated.
+The implementation modules are private.
 
-```rust
-use sc_runtime_db_sqlite::{SqlValue, SqliteWriter};
+Historical copy provenance, dependencies and departures are described in
+[the architecture document](../../docs/sc-runtime-db-sqlite/architecture.md).
+The phase-H storage contract is defined by
+[ADR-RUN-0026](../../docs/architecture.md#adr-run-0026-one-readerwriter-storage-contract-for-rusqlite-and-sqlx).
 
-fn main() -> Result<(), sc_runtime_db_sqlite::SqliteWriterError> {
-    let writer = SqliteWriter::open(":memory:")?;
-    writer.execute("CREATE TABLE note (id INTEGER PRIMARY KEY, body TEXT)", &[])?;
-    let inserted = writer.execute(
-        "INSERT INTO note (body) VALUES (?1)",
-        &[SqlValue::Text("hello".to_owned())],
-    )?;
-    assert_eq!(inserted, 1);
-    Ok(())
-}
-```
+Phase-h adaptation (`run-4gev`) copies the revision-3 port from
+`scratch/sc-storage` at `6857d945bd3a3fe01b2f4af7bbb5087b1ec56dd1` into
+the current `src/ports/` module. It removes legacy traits, value/error conversions
+and old statement descriptors; changes local feature glue from `blocking` to `sync`;
+keeps independent reads on the existing reader pool and ordinary upserts/deletes
+on the copied writer; installs raw SQL authorization at the native connection
+boundary; and adapts `writer/ops.rs` to the row/query contract. The async and sync
+ports share one implementation body. SQL quoting and raw authorization live in
+`src/sql/`, shared by the port and worker layers. The native transaction bridge
+retains per-statement savepoints and the actual commit or rollback outcome.
+Files in `src/copied/` are unchanged. The native conformance and regression tests use real temporary/shared-memory SQLite databases.
 
-`SqliteWriter` is cheap to clone. Every clone shares the writer thread. Dropping the last handle waits up to five seconds for completion and joins the thread; on timeout, it detaches. `open` takes a filesystem path and nothing else.
-
-`open`, `execute`, and `transaction` block the calling thread. From async code, call them inside `tokio::task::spawn_blocking`. Do not drop the last handle on a runtime worker. This crate does not add an async wrapper.
-
-`open` sets `foreign_keys = ON`, a 5 second `busy_timeout`, and `journal_mode = WAL` before the first transaction. An in-memory database stays on SQLite's memory journal. Those settings are fixed.
-
-`execute` and `WriterConn::execute` are write-only. They reject a statement that returns rows, including `SELECT`, `INSERT ... RETURNING`, and `SELECT last_insert_rowid()`. Put the new primary key in the bound parameters. Read committed rows from a separate connection after the call returns. The reply is sent only after the commit.
-
-A `transaction` body must use only the `WriterConn` it is given. Do not capture a `SqliteWriter`. Calling `execute` or `transaction` on a captured handle deadlocks until the write deadline, because the body is running on the only writer thread.
-
-`QueueFull` means the job was not accepted and is safe to retry. `DeadlineExceeded` means the job was accepted and the outcome is unknown: the write may still commit, so do not retry a non-idempotent write until you check the database. `ChannelClosed` means the writer thread is gone; reopen with `SqliteWriter::open`.
-
-The writer thread is named `sqlite-writer:<file name>`.
+Raw SQL refuses PRAGMA, ATTACH/DETACH and transaction/savepoint control in both
+query and execute. These commands can escape rollback or change native connection
+state. The owned transaction installs the authorizer at the mutable connection
+boundary, activates its policy only during raw prepare/use, and clears it before
+returning to the copied batch path on success, error or a recovered unwind.

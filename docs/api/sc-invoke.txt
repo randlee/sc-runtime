@@ -1,0 +1,62 @@
+pub mod sc_invoke
+pub enum sc_invoke::ErrorKind
+pub sc_invoke::ErrorKind::BadOutput
+pub sc_invoke::ErrorKind::BadOutput::item: usize
+pub sc_invoke::ErrorKind::Cancelled
+pub sc_invoke::ErrorKind::DuplicateKind
+pub sc_invoke::ErrorKind::Exited
+pub sc_invoke::ErrorKind::Exited::code: core::option::Option<i32>
+pub sc_invoke::ErrorKind::InvalidSpec
+pub sc_invoke::ErrorKind::Panicked
+pub sc_invoke::ErrorKind::SpawnFailed
+pub sc_invoke::ErrorKind::TimedOut
+pub sc_invoke::ErrorKind::UnknownKind
+pub struct sc_invoke::InvokeError
+pub sc_invoke::InvokeError::kind: sc_invoke::ErrorKind
+pub sc_invoke::InvokeError::message: alloc::string::String
+impl core::error::Error for sc_invoke::InvokeError
+impl core::fmt::Display for sc_invoke::InvokeError
+pub fn sc_invoke::InvokeError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct sc_invoke::Invokers
+impl sc_invoke::Invokers
+pub fn sc_invoke::Invokers::get(&self, &sc_invoke::JobKind) -> core::option::Option<&dyn sc_invoke::Invoker>
+pub fn sc_invoke::Invokers::new() -> Self
+pub fn sc_invoke::Invokers::register(&mut self, alloc::boxed::Box<dyn sc_invoke::Invoker>) -> core::result::Result<(), sc_invoke::InvokeError>
+pub struct sc_invoke::Job
+pub sc_invoke::Job::kind: sc_invoke::JobKind
+pub sc_invoke::Job::spec: serde_json::value::Value
+pub sc_invoke::Job::timeout: core::time::Duration
+pub struct sc_invoke::JobKind(_)
+impl sc_invoke::JobKind
+pub fn sc_invoke::JobKind::as_str(&self) -> &str
+pub fn sc_invoke::JobKind::new(&str) -> core::result::Result<Self, sc_invoke::InvokeError>
+impl core::convert::From<sc_invoke::JobKind> for alloc::string::String
+pub fn alloc::string::String::from(sc_invoke::JobKind) -> Self
+impl core::convert::TryFrom<alloc::string::String> for sc_invoke::JobKind
+pub type sc_invoke::JobKind::Error = sc_invoke::InvokeError
+pub fn sc_invoke::JobKind::try_from(alloc::string::String) -> core::result::Result<Self, Self::Error>
+pub struct sc_invoke::ProcessInvoker
+impl sc_invoke::Invoker for sc_invoke::ProcessInvoker
+pub fn sc_invoke::ProcessInvoker::invoke<'life0, 'life1, 'life2, 'life3, 'async_trait>(&'life0 self, &'life1 sc_invoke::Job, &'life2 serde_json::value::Value, &'life3 sc_invoke::Env, tokio_util::sync::cancellation_token::CancellationToken) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<sc_invoke::Output, sc_invoke::InvokeError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait, 'life2: 'async_trait, 'life3: 'async_trait
+pub fn sc_invoke::ProcessInvoker::kind(&self) -> sc_invoke::JobKind
+pub fn sc_invoke::ProcessInvoker::validate(&self, &serde_json::value::Value) -> core::result::Result<(), sc_invoke::InvokeError>
+pub struct sc_invoke::PythonInvoker
+impl sc_invoke::Invoker for sc_invoke::PythonInvoker
+pub fn sc_invoke::PythonInvoker::invoke<'life0, 'life1, 'life2, 'life3, 'async_trait>(&'life0 self, &'life1 sc_invoke::Job, &'life2 serde_json::value::Value, &'life3 sc_invoke::Env, tokio_util::sync::cancellation_token::CancellationToken) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<sc_invoke::Output, sc_invoke::InvokeError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait, 'life2: 'async_trait, 'life3: 'async_trait
+pub fn sc_invoke::PythonInvoker::kind(&self) -> sc_invoke::JobKind
+pub fn sc_invoke::PythonInvoker::validate(&self, &serde_json::value::Value) -> core::result::Result<(), sc_invoke::InvokeError>
+pub const sc_invoke::MAX_OUTPUT_BYTES: usize
+pub trait sc_invoke::Invoker: core::marker::Send + core::marker::Sync
+pub fn sc_invoke::Invoker::invoke<'life0, 'life1, 'life2, 'life3, 'async_trait>(&'life0 self, &'life1 sc_invoke::Job, &'life2 serde_json::value::Value, &'life3 sc_invoke::Env, tokio_util::sync::cancellation_token::CancellationToken) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<sc_invoke::Output, sc_invoke::InvokeError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait, 'life2: 'async_trait, 'life3: 'async_trait
+pub fn sc_invoke::Invoker::kind(&self) -> sc_invoke::JobKind
+pub fn sc_invoke::Invoker::validate(&self, &serde_json::value::Value) -> core::result::Result<(), sc_invoke::InvokeError>
+impl sc_invoke::Invoker for sc_invoke::ProcessInvoker
+pub fn sc_invoke::ProcessInvoker::invoke<'life0, 'life1, 'life2, 'life3, 'async_trait>(&'life0 self, &'life1 sc_invoke::Job, &'life2 serde_json::value::Value, &'life3 sc_invoke::Env, tokio_util::sync::cancellation_token::CancellationToken) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<sc_invoke::Output, sc_invoke::InvokeError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait, 'life2: 'async_trait, 'life3: 'async_trait
+pub fn sc_invoke::ProcessInvoker::kind(&self) -> sc_invoke::JobKind
+pub fn sc_invoke::ProcessInvoker::validate(&self, &serde_json::value::Value) -> core::result::Result<(), sc_invoke::InvokeError>
+impl sc_invoke::Invoker for sc_invoke::PythonInvoker
+pub fn sc_invoke::PythonInvoker::invoke<'life0, 'life1, 'life2, 'life3, 'async_trait>(&'life0 self, &'life1 sc_invoke::Job, &'life2 serde_json::value::Value, &'life3 sc_invoke::Env, tokio_util::sync::cancellation_token::CancellationToken) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<sc_invoke::Output, sc_invoke::InvokeError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait, 'life2: 'async_trait, 'life3: 'async_trait
+pub fn sc_invoke::PythonInvoker::kind(&self) -> sc_invoke::JobKind
+pub fn sc_invoke::PythonInvoker::validate(&self, &serde_json::value::Value) -> core::result::Result<(), sc_invoke::InvokeError>
+pub type sc_invoke::Env = alloc::collections::btree::map::BTreeMap<alloc::string::String, alloc::string::String>
+pub type sc_invoke::Output = alloc::vec::Vec<serde_json::value::Value>

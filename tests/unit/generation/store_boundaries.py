@@ -35,6 +35,16 @@ _SCHEMA_FUNCTIONS = (
     "widget_from_payload",
     "redact_url_credentials",
     "redact_authority",
+    "check_read_limit",
+    "check_write_limit",
+)
+_SCHEMA_STORE_OPERATIONS = (
+    "read_rows",
+    "write_rows",
+    "insert_widget",
+    "get_widget",
+    "delete_widget",
+    "probe",
 )
 _STORE_HELPERS = (
     "known_table",
@@ -259,19 +269,25 @@ def scan_shared_functions(crates: Path) -> None:
     schema = strip_comments(schema_path.read_text(encoding="utf-8"), sql=False)
     for name in _SCHEMA_FUNCTIONS:
         rust_function(schema, name)
+    for name in _SCHEMA_STORE_OPERATIONS:
+        if re.search(rf"\bpub\s+(?:async\s+)?fn\s+{name}\s*(?:<|\()", schema):
+            fail(f"store-boundaries: schema still defines generic {name}")
     for name in sorted(present):
         path = crates / name / "src" / "lib.rs"
         code = strip_comments(path.read_text(encoding="utf-8"), sql=False)
         for helper in _STORE_HELPERS:
             if re.search(rf"\bfn\s+{helper}\s*\(", code):
                 fail(f"store-boundaries: {name} defines local {helper}")
-        for call in (
-            ".require_widgets()",
-            "schema::widget_record_from_columns(",
-            "schema::widget_from_payload(",
-        ):
-            if call not in code:
-                fail(f"store-boundaries: {name} missing {call}")
+        for operation in ("read_rows", "write_rows"):
+            if not re.search(rf"\basync\s+fn\s+{operation}\s*\(", code):
+                fail(
+                    f"store-boundaries: {name} missing local {operation} implementation"
+                )
+        for call in ("schema::read_rows(", "schema::write_rows("):
+            if call in code:
+                fail(f"store-boundaries: {name} calls removed {call[:-1]} helper")
+        if "table.require_widgets()?;" not in canonical_rust(code):
+            fail(f"store-boundaries: {name} missing table.require_widgets()")
         if name != "store-sqlite" and "schema::redact_url_credentials(" not in code:
             fail(f"store-boundaries: {name} missing schema credential redaction")
 

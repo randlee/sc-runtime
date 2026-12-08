@@ -1,8 +1,5 @@
 //! Report-only CLI. `daemon start` is the one command that execs the daemon.
 
-#[cfg(feature = "cron-commands")]
-pub mod cron_commands;
-
 use std::ffi::OsStr;
 use std::fmt;
 use std::path::{Path, PathBuf};
@@ -34,18 +31,8 @@ const DAEMON_EXEC_RECOVERY: &str = "build the sibling daemon binary and run daem
 const DAEMON_EXEC_MESSAGE: &str = "the daemon binary could not be started";
 
 /// Parsed argv, excluding the program name.
-#[derive(Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Command {
-    #[cfg(feature = "cron-commands")]
-    /// Standard cron request sent unchanged through the daemon boundary.
-    Cron {
-        /// Canonical version-1 JSON request.
-        request: Value,
-        /// Endpoint override.
-        endpoint: Option<String>,
-        /// Print the canonical JSON envelope.
-        json: bool,
-    },
     /// Exec the daemon binary. Report-only commands never produce this.
     DaemonStart {
         /// `--json` was present.
@@ -91,57 +78,14 @@ pub enum Command {
         /// `--json` was present.
         json: bool,
     },
-}
-
-impl fmt::Debug for Command {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            #[cfg(feature = "cron-commands")]
-            Self::Cron { json, .. } => f
-                .debug_struct("Cron")
-                .field("json", json)
-                .finish_non_exhaustive(),
-            Self::DaemonStart { json } => {
-                f.debug_struct("DaemonStart").field("json", json).finish()
-            }
-            Self::WidgetCreate {
-                name,
-                endpoint,
-                json,
-            } => f
-                .debug_struct("WidgetCreate")
-                .field("name", name)
-                .field("endpoint", endpoint)
-                .field("json", json)
-                .finish(),
-            Self::WidgetGet { id, endpoint, json } => f
-                .debug_struct("WidgetGet")
-                .field("id", id)
-                .field("endpoint", endpoint)
-                .field("json", json)
-                .finish(),
-            #[cfg(feature = "general-db")]
-            Self::WidgetDelete { id, endpoint, json } => f
-                .debug_struct("WidgetDelete")
-                .field("id", id)
-                .field("endpoint", endpoint)
-                .field("json", json)
-                .finish(),
-            #[cfg(feature = "general-db")]
-            Self::DeleteRow {
-                table,
-                id,
-                endpoint,
-                json,
-            } => f
-                .debug_struct("DeleteRow")
-                .field("table", table)
-                .field("id", id)
-                .field("endpoint", endpoint)
-                .field("json", json)
-                .finish(),
-        }
-    }
+    /// Cron schedule management. Present only when cron was selected at generation.
+    #[cfg(feature = "cron")]
+    Cron {
+        path: &'static str,
+        body: Value,
+        endpoint: Option<String>,
+        json: bool,
+    },
 }
 
 /// Structured parse failure. `--help` carries clap's rendered text.
@@ -161,7 +105,11 @@ pub struct ParseError {
 
 impl fmt::Display for ParseError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(&api_types::agent_line(self.code, &self.cause, self.recovery))
+        formatter.write_str(&api_types::agent_line(
+            self.code,
+            &self.cause,
+            self.recovery,
+        ))
     }
 }
 
@@ -218,12 +166,6 @@ struct CliArgs {
 
 #[derive(Subcommand, Debug)]
 enum CliCommand {
-    #[cfg(feature = "cron-commands")]
-    /// Optional standard cron management commands.
-    Cron {
-        #[command(subcommand)]
-        action: cron_commands::CronAction,
-    },
     /// Daemon process commands.
     Daemon {
         #[command(subcommand)]
@@ -239,6 +181,12 @@ enum CliCommand {
     Delete {
         #[command(subcommand)]
         action: DeleteAction,
+    },
+    /// Cron schedule commands.
+    #[cfg(feature = "cron")]
+    Cron {
+        #[command(subcommand)]
+        action: CronAction,
     },
 }
 
@@ -284,6 +232,36 @@ enum DeleteAction {
     },
 }
 
+#[cfg(feature = "cron")]
+#[derive(Subcommand, Debug)]
+enum CronAction {
+    /// Add a schedule. `--spec-json` and `--input-json` must be JSON values.
+    Add {
+        #[arg(long)]
+        name: String,
+        #[arg(long)]
+        cron: String,
+        #[arg(long)]
+        kind: String,
+        #[arg(long)]
+        spec_json: String,
+        #[arg(long, default_value_t = 60_000)]
+        timeout_ms: u64,
+        #[arg(long, default_value = "{}")]
+        input_json: String,
+    },
+    /// List schedules.
+    List,
+    /// Remove one schedule by id.
+    Remove { id: i64 },
+    /// Enable one schedule by id.
+    Enable { id: i64 },
+    /// Disable one schedule by id.
+    Disable { id: i64 },
+    /// Trigger one schedule by id.
+    Trigger { id: i64 },
+}
+
 /// Loads the endpoint fields and ignores the daemon-only keys.
 #[derive(Debug, serde::Deserialize)]
 struct CliConfig {
@@ -304,12 +282,6 @@ pub fn parse(args: &[String]) -> Result<Command, ParseError> {
     let endpoint = parsed.endpoint;
     let json = parsed.json;
     let command = match parsed.command {
-        #[cfg(feature = "cron-commands")]
-        CliCommand::Cron { action } => Command::Cron {
-            request: cron_commands::parse(action)?,
-            endpoint,
-            json,
-        },
         CliCommand::Daemon {
             action: DaemonAction::Start,
         } => Command::DaemonStart { json },
@@ -336,6 +308,60 @@ pub fn parse(args: &[String]) -> Result<Command, ParseError> {
             endpoint,
             json,
         },
+        #[cfg(feature = "cron")]
+        CliCommand::Cron { action } => {
+            let (path, body) = match action {
+                CronAction::Add {
+                    name,
+                    cron,
+                    kind,
+                    spec_json,
+                    timeout_ms,
+                    input_json,
+                } => {
+                    let spec: Value = serde_json::from_str(&spec_json)
+                        .map_err(|_| ParseError::usage("--spec-json must be a JSON value"))?;
+                    let input: Value = serde_json::from_str(&input_json)
+                        .map_err(|_| ParseError::usage("--input-json must be a JSON value"))?;
+                    let timeout = std::time::Duration::from_millis(timeout_ms);
+                    (
+                        api_types::CRON_ADD_PATH,
+                        serde_json::json!({
+                            "name": name,
+                            "cron": cron,
+                            "job": {
+                                "kind": kind,
+                                "spec": spec,
+                                "timeout": {
+                                    "secs": timeout.as_secs(),
+                                    "nanos": timeout.subsec_nanos()
+                                }
+                            },
+                            "input": input
+                        }),
+                    )
+                }
+                CronAction::List => (api_types::CRON_LIST_PATH, serde_json::json!({})),
+                CronAction::Remove { id } => {
+                    (api_types::CRON_REMOVE_PATH, serde_json::json!({"id": id}))
+                }
+                CronAction::Enable { id } => {
+                    (api_types::CRON_ENABLE_PATH, serde_json::json!({"id": id}))
+                }
+                CronAction::Disable { id } => {
+                    (api_types::CRON_DISABLE_PATH, serde_json::json!({"id": id}))
+                }
+                CronAction::Trigger { id } => {
+                    (api_types::CRON_TRIGGER_PATH, serde_json::json!({"id": id}))
+                }
+            };
+            Command::Cron {
+                path,
+                body,
+                endpoint,
+                json,
+            }
+        }
     };
     Ok(command)
 }
@@ -344,7 +370,7 @@ pub fn parse(args: &[String]) -> Result<Command, ParseError> {
 ///
 /// `DAEMON.NOT_RUNNING` uses `run <app> daemon start` from this application's
 /// name. Transport does not carry that string. This mapping has no operation
-/// context; [`execute`] adds reconciliation guidance for uncertain cron mutations.
+/// context.
 #[must_use]
 pub fn map_transport(error: &TransportError) -> OpError {
     let code = error.code();
@@ -400,23 +426,6 @@ async fn execute_inner(
     ) -> Result<Reply, sc_config::ConfigError>,
 ) -> Result<(ExitCode, String), sc_config::ConfigError> {
     let (endpoint_flag, json, path, body) = match command {
-        #[cfg(feature = "cron-commands")]
-        Command::Cron {
-            request,
-            endpoint,
-            json,
-        } => {
-            let parsed: sc_cron_commands::CronRequest = match serde_json::from_value(request) {
-                Ok(parsed) => parsed,
-                Err(_) => return Ok(usage_result("invalid versioned cron request")),
-            };
-            let path = match parsed.operation.verb() {
-                api_types::CRON_START_VERB => api_types::CRON_START_PATH,
-                api_types::CRON_END_VERB => api_types::CRON_END_PATH,
-                _ => api_types::CRON_LIST_PATH,
-            };
-            (endpoint, json, path, WidgetBody::Cron(parsed))
-        }
         Command::DaemonStart { .. } => {
             return Ok((
                 ExitCode::from(1),
@@ -477,6 +486,13 @@ async fn execute_inner(
             api_types::DELETE_ROW_PATH,
             WidgetBody::DeleteRow(DeleteRow { table, id }),
         ),
+        #[cfg(feature = "cron")]
+        Command::Cron {
+            path,
+            body,
+            endpoint,
+            json,
+        } => (endpoint, json, path, WidgetBody::Raw(body)),
     };
     match post(endpoint_flag.as_deref(), path, &body, json).await? {
         Reply::Value(value) => {
@@ -497,26 +513,10 @@ async fn execute_inner(
     }
 }
 
-const CRON_UNCERTAIN_RECOVERY: &str = "Completion is unknown. Do not replay this mutation. Use a separately authorized cron.list request and application persistence evidence to reconcile the schedule name and generation before deciding what to do next.";
-
-fn transport_report(error: &TransportError, path: &str, json: bool) -> (ExitCode, String) {
-    let uncertain = matches!(path, api_types::CRON_START_PATH | api_types::CRON_END_PATH)
-        && matches!(
-            error,
-            TransportError::TimedOut { .. }
-                | TransportError::Request { .. }
-                | TransportError::ResponseDecode { .. }
-        );
-    let mapped = if uncertain {
-        map_transport(error).with_suggestion(CRON_UNCERTAIN_RECOVERY)
-    } else {
-        map_transport(error)
-    };
+fn transport_report(error: &TransportError, json: bool) -> (ExitCode, String) {
     let text = if json {
-        let envelope: Envelope<Value> = Envelope::failure(mapped);
+        let envelope: Envelope<Value> = Envelope::failure(map_transport(error));
         serde_json::to_string(&envelope).unwrap_or_else(|_| "{}".to_owned())
-    } else if uncertain {
-        format!("{mapped} — {CRON_UNCERTAIN_RECOVERY}")
     } else {
         error.to_string()
     };
@@ -586,7 +586,11 @@ struct DaemonExecError {
 
 impl fmt::Display for DaemonExecError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(&api_types::agent_line(self.code, &self.cause, self.recovery))
+        formatter.write_str(&api_types::agent_line(
+            self.code,
+            &self.cause,
+            self.recovery,
+        ))
     }
 }
 
@@ -674,14 +678,14 @@ fn exec_operation(error: &DaemonExecError) -> OpError {
 #[derive(Serialize)]
 #[serde(untagged)]
 enum WidgetBody {
-    #[cfg(feature = "cron-commands")]
-    Cron(sc_cron_commands::CronRequest),
     Create(CreateWidget),
     Get(GetWidget),
     #[cfg(feature = "general-db")]
     Delete(DeleteWidget),
     #[cfg(feature = "general-db")]
     DeleteRow(DeleteRow),
+    #[cfg(feature = "cron")]
+    Raw(Value),
 }
 
 fn usage_result(cause: &str) -> (ExitCode, String) {
@@ -711,7 +715,7 @@ async fn post_widget(
     match result {
         Ok(value) => Ok(Reply::Value(value)),
         Err(RequestError::Transport(error)) => {
-            let (code, text) = transport_report(&error, path, json);
+            let (code, text) = transport_report(&error, json);
             Ok(Reply::Report(code, text))
         }
         Err(RequestError::Config(error)) => Err(error),
@@ -760,107 +764,6 @@ mod report_only_tests;
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[cfg(feature = "cron-commands")]
-    fn cron_timeout_request(verb: &str) -> Value {
-        let request = match verb {
-            "cron.start" => serde_json::json!({"name":"daily", "cron":"0 * * * *",
-                "timeout_ms":1000, "target":{"kind":"rust"}, "payload":null,
-                "environment":{"dotenv":[], "variables":{}}}),
-            "cron.end" => serde_json::json!({"name":"daily", "generation":1, "reason":"test"}),
-            _ => serde_json::json!({"state":"active", "limit":10, "cursor":null}),
-        };
-        serde_json::json!({"version":"1", "command":verb, "request":request})
-    }
-
-    #[cfg(feature = "cron-commands")]
-    #[tokio::test(start_paused = true)]
-    async fn uncertain_cron_mutations_reconcile_in_human_and_json_outputs() {
-        use tokio::io::AsyncReadExt;
-        let cases = [
-            ("cron.start", false),
-            ("cron.start", true),
-            ("cron.end", false),
-            ("cron.end", true),
-            ("cron.list", false),
-        ];
-        let listener = tokio::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0))
-            .await
-            .expect("bind");
-        let address = listener.local_addr().expect("address");
-        // Prevent Tokio from auto-advancing while network I/O is in flight.
-        let (guard_started_tx, guard_started_rx) = tokio::sync::oneshot::channel();
-        let (guard_release_tx, guard_release_rx) = std::sync::mpsc::channel();
-        let clock_guard = tokio::task::spawn_blocking(move || {
-            let _ = guard_started_tx.send(());
-            let _ = guard_release_rx.recv();
-        });
-        guard_started_rx.await.expect("clock guard started");
-        let (entered_tx, mut entered_rx) = tokio::sync::mpsc::unbounded_channel();
-        let server = tokio::spawn(async move {
-            let mut streams = Vec::new();
-            for _ in 0..cases.len() {
-                let (mut stream, _) = listener.accept().await.expect("accept");
-                let mut bytes = [0_u8; 1024];
-                assert!(stream.read(&mut bytes).await.expect("request read") > 0);
-                entered_tx.send(()).expect("request observed");
-                streams.push(stream);
-            }
-            std::future::pending::<()>().await;
-            drop(streams);
-        });
-        let mut reports = Vec::new();
-        for (verb, json) in cases {
-            let request = tokio::spawn(execute(Command::Cron {
-                request: cron_timeout_request(verb),
-                endpoint: Some(format!("tcp:{address}")),
-                json,
-            }));
-            entered_rx.recv().await.expect("server received request");
-            tokio::time::advance(std::time::Duration::from_secs(2)).await;
-            reports.push(request.await.expect("command task"));
-        }
-        guard_release_tx.send(()).expect("release clock guard");
-        clock_guard.await.expect("clock guard completed");
-        server.abort();
-        assert!(server.await.expect_err("aborted server").is_cancelled());
-        for ((verb, json), (code, text)) in cases.into_iter().zip(reports) {
-            assert_eq!(code, ExitCode::from(1));
-            if verb == "cron.list" {
-                assert!(text.contains("TRANSPORT.TIMED_OUT"), "{text}");
-                assert!(text.contains("Retry the call"), "{text}");
-                assert!(!text.contains("Completion is unknown"));
-                continue;
-            }
-            if json {
-                let envelope: Value = serde_json::from_str(&text).expect("envelope");
-                assert_eq!(envelope["version"], "1");
-                assert_eq!(envelope["ok"], false);
-                assert_eq!(envelope["error"]["code"], "TRANSPORT.TIMED_OUT");
-                assert_eq!(
-                    envelope["error"]["details"]["endpoint"],
-                    format!("tcp:{address}")
-                );
-                assert!(
-                    !envelope["error"]["details"]["cause"]
-                        .as_str()
-                        .expect("cause")
-                        .is_empty()
-                );
-                assert_eq!(
-                    envelope["error"]["suggested_action"],
-                    CRON_UNCERTAIN_RECOVERY
-                );
-            } else {
-                assert!(text.contains("TRANSPORT.TIMED_OUT"), "{text}");
-                assert!(text.contains(&address.to_string()), "{text}");
-            }
-            assert!(text.contains("Completion is unknown"), "{text}");
-            assert!(text.contains("Do not replay"), "{text}");
-            assert!(text.contains("separately authorized cron.list"), "{text}");
-            assert!(!text.contains("Retry the call"), "{text}");
-        }
-    }
 
     #[test]
     fn unknown_flag_uses_the_usage_code() {

@@ -21,6 +21,7 @@ roots = []
 # aliases/package identity and checks external/transitive cargo trees too;
 # dev-only test/benchmark references remain permitted (REQ-RUN-0005).
 [dependencies]
+allowed_dev_dependencies = ["hexide-testing"]
 allowed_dependents = []
 allowed_dependencies = [
   "sc-observability-types",
@@ -38,10 +39,9 @@ allowed_dependencies = [
 # use scripts/check_observability_dependencies.py in the existing CI test path
 # to inspect resolved normal package identities, including aliases/transitive edges.
 forbidden_edges = [
-  "sc-runtime -> sc-cron-commands",
+  "sc-runtime -> sc-cron",
   "sc-runtime -> sc-config",
   "sc-runtime -> sc-runtime-db-sqlite",
-  "sc-runtime -> sc-cron",
 ]
 
 [references]

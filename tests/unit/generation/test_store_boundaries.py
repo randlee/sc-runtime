@@ -98,17 +98,44 @@ class StoreBoundaryLayoutTests(unittest.TestCase):
         lib = store / "src" / "lib.rs"
         lib.parent.mkdir(parents=True)
         lib.write_text(
-            source.replace(
-                "schema::widget_from_payload(", "other::widget_from_payload("
-            ),
+            source.replace("async fn write_rows(", "async fn write_batch(", 1),
             encoding="utf-8",
         )
         stderr = io.StringIO()
         with contextlib.redirect_stderr(stderr), self.assertRaises(SystemExit):
             self.checks.store_boundaries(crates)
         self.assertIn(
-            "store-mysql missing schema::widget_from_payload(", stderr.getvalue()
+            "store-mysql missing local write_rows implementation", stderr.getvalue()
         )
+
+    def test_shared_widget_guard_is_required(self):
+        crates = link_stores(self.root, ("store-sqlite",))
+        store = crates / "store-sqlite"
+        source = (store / "src" / "lib.rs").read_text(encoding="utf-8")
+        store.unlink()
+        lib = store / "src" / "lib.rs"
+        lib.parent.mkdir(parents=True)
+        lib.write_text(
+            source.replace("table.require_widgets()?;", "", 2),
+            encoding="utf-8",
+        )
+        stderr = io.StringIO()
+        with contextlib.redirect_stderr(stderr), self.assertRaises(SystemExit):
+            self.checks.store_boundaries(crates)
+        self.assertIn("store-sqlite missing table.require_widgets()", stderr.getvalue())
+
+    def test_generic_store_operation_is_rejected_from_schema(self):
+        crates = link_stores(self.root, ("store-sqlite",))
+        schema = crates / "schema"
+        source = (schema / "src" / "lib.rs").read_text(encoding="utf-8")
+        schema.unlink()
+        lib = schema / "src" / "lib.rs"
+        lib.parent.mkdir(parents=True)
+        lib.write_text(source + "\npub async fn read_rows() {}\n", encoding="utf-8")
+        stderr = io.StringIO()
+        with contextlib.redirect_stderr(stderr), self.assertRaises(SystemExit):
+            self.checks.store_boundaries(crates)
+        self.assertIn("schema still defines generic read_rows", stderr.getvalue())
 
     def test_duplicate_schema_helper_is_rejected(self):
         crates = link_stores(self.root, ("store-sqlite",))

@@ -20,6 +20,8 @@ pub(crate) struct RunControl {
     /// Unit tests drive drain expiry without pausing a runtime doing real I/O.
     #[cfg(test)]
     pub(crate) drain_test: Option<crate::router::DrainTestControl>,
+    #[cfg(test)]
+    pub(crate) bound_gate: Option<oneshot::Receiver<()>>,
 }
 
 impl RunControl {
@@ -31,6 +33,8 @@ impl RunControl {
             drain: DRAIN_TIMEOUT,
             #[cfg(test)]
             drain_test: None,
+            #[cfg(test)]
+            bound_gate: None,
         }
     }
 
@@ -38,12 +42,9 @@ impl RunControl {
     #[cfg(feature = "test-util")]
     pub(crate) fn detached(shutdown: Option<oneshot::Receiver<()>>) -> Self {
         Self {
-            on_bound: None,
             shutdown,
             listen_for_signals: false,
-            drain: DRAIN_TIMEOUT,
-            #[cfg(test)]
-            drain_test: None,
+            ..Self::production()
         }
     }
 }

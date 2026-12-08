@@ -1,5 +1,4 @@
-#[path = "support/mod.rs"]
-mod support;
+use super::support;
 
 use serde::Deserialize;
 use serde_json::json;

@@ -1,223 +1,370 @@
-use crate::constants::{
-    CODE_CHANNEL_CLOSED, CODE_COMMIT, CODE_DEADLINE_EXCEEDED, CODE_OPEN, CODE_QUEUE_FULL,
-    CODE_SQLITE, RECOVERY_CHANNEL_CLOSED, RECOVERY_COMMIT, RECOVERY_DEADLINE_EXCEEDED,
-    RECOVERY_OPEN, RECOVERY_QUEUE_FULL, RECOVERY_SQLITE,
-};
-use std::error::Error;
-use std::fmt;
-use std::sync::Arc;
+//! Classification copied from 2f3e118/49b09f4 and policy from fb0924c/f0cff44.
+use crate::constants::*;
+use sc_storage::{StorageError, StorageErrorKind as K};
 
-/// Failure from opening the database or from a writer call.
-///
-/// [`Self::code`] is the stable code. [`Self::recovery`] is the next step.
-/// Display text is `{code}: {symptom}; {recovery}`.
-///
-/// `QueueFull` means the job was not accepted and is safe to retry.
-/// `DeadlineExceeded` means the job was accepted and the outcome is unknown:
-/// the write may still commit, so a non-idempotent write must not be retried
-/// until the caller checks the database. `ChannelClosed` means the writer
-/// thread is gone; reopen with [`crate::SqliteWriter::open`].
-///
-/// `Error::source` on `Sqlite` and `Commit` is the underlying
-/// [`rusqlite::Error`]. That type is part of this crate's public contract, so
-/// the rusqlite 0.43 pin is the semver boundary. `Open` carries that same
-/// rusqlite error, or the `std::io::Error` from starting the thread, when one
-/// exists.
-#[derive(Debug)]
-#[non_exhaustive]
-pub enum SqliteWriterError {
-    /// The database file could not be opened or the writer thread did not start.
-    ///
-    /// Open did not accept a write. Fix the path and open again.
-    Open {
-        /// SQLite or thread-start message.
-        message: String,
-        /// Underlying rusqlite or I/O failure.
-        ///
-        /// May be absent when no underlying error is available.
-        source: Option<Box<dyn Error + Send + Sync>>,
-    },
-
-    /// The writer thread has exited, or the reply channel closed before a reply.
-    ///
-    /// The handle cannot be reused. Reopen the database.
-    ChannelClosed,
-
-    /// The bounded queue could not accept the job.
-    ///
-    /// The statement did not run. Retrying the call is safe.
-    QueueFull,
-
-    /// The job was accepted and no reply arrived within the ten second reply deadline.
-    ///
-    /// The outcome is unknown. The writer may still commit the statement after
-    /// this error is returned. Do not retry a non-idempotent write until the
-    /// database has been checked.
-    DeadlineExceeded,
-
-    /// rusqlite reported a statement or transaction failure.
-    ///
-    /// `source` is the original [`rusqlite::Error`], not a reconstructed
-    /// `SqliteFailure`.
-    Sqlite {
-        /// SQLite extended result code.
-        sqlite_code: i32,
-        /// SQLite message without the numeric code.
-        message: String,
-        /// Underlying rusqlite error.
-        ///
-        /// Shared across every caller in a failed batch. `rusqlite::Error` is
-        /// not `Clone` on rusqlite 0.43, and this crate does not build a new
-        /// `SqliteFailure`.
-        source: Arc<rusqlite::Error>,
-    },
-
-    /// The outer commit or a savepoint commit failed.
-    ///
-    /// The commit did not succeed. `source` is the original rusqlite error and
-    /// `sqlite_code` is its extended result code.
-    Commit {
-        /// SQLite extended result code.
-        sqlite_code: i32,
-        /// Commit failure message.
-        message: String,
-        /// Underlying rusqlite error, shared with every caller of the commit.
-        source: Arc<rusqlite::Error>,
-    },
+// Copied observability code asks for a message view. The storage boundary
+// formats the neutral error while retaining its code, recovery and source.
+pub(crate) trait UpstreamMessage {
+    fn message(&self) -> FormattedMessage<'_>;
+}
+pub(crate) struct FormattedMessage<'a>(&'a StorageError);
+impl FormattedMessage<'_> {
+    pub(crate) fn to_owned(&self) -> String {
+        self.0.to_string()
+    }
+}
+impl UpstreamMessage for StorageError {
+    fn message(&self) -> FormattedMessage<'_> {
+        FormattedMessage(self)
+    }
 }
 
-impl SqliteWriterError {
-    /// Returns the stable code for this failure.
-    #[must_use]
-    pub fn code(&self) -> &'static str {
-        match self {
-            Self::Open { .. } => CODE_OPEN,
-            Self::ChannelClosed => CODE_CHANNEL_CLOSED,
-            Self::QueueFull => CODE_QUEUE_FULL,
-            Self::DeadlineExceeded => CODE_DEADLINE_EXCEEDED,
-            Self::Sqlite { .. } => CODE_SQLITE,
-            Self::Commit { .. } => CODE_COMMIT,
-        }
+// The copied native budget validator uses its upstream constructor spelling;
+// the storage boundary owns the corresponding backend-neutral error policy.
+pub(crate) trait UpstreamValidation {
+    fn validation(message: impl Into<String>) -> Self;
+}
+impl UpstreamValidation for StorageError {
+    fn validation(message: impl Into<String>) -> Self {
+        StorageError::invalid(message)
     }
+}
 
-    /// Returns the recovery step for this failure.
-    ///
-    /// `QueueFull` is retryable. `DeadlineExceeded` is not a signal to retry
-    /// a non-idempotent write. `ChannelClosed` means reopen.
-    #[must_use]
-    pub fn recovery(&self) -> &'static str {
-        match self {
-            Self::Open { .. } => RECOVERY_OPEN,
-            Self::ChannelClosed => RECOVERY_CHANNEL_CLOSED,
-            Self::QueueFull => RECOVERY_QUEUE_FULL,
-            Self::DeadlineExceeded => RECOVERY_DEADLINE_EXCEEDED,
-            Self::Sqlite { .. } => RECOVERY_SQLITE,
-            Self::Commit { .. } => RECOVERY_COMMIT,
+pub(crate) fn failure(kind: K, code: &'static str, message: impl Into<String>) -> StorageError {
+    let recovery = match (kind, code) {
+        (_, "DBSQ.BLOCKING_CONTEXT") => {
+            "Run the blocking transaction on a separate native caller thread, outside the SQLite writer and transaction bridge threads."
         }
-    }
-
-    pub(crate) fn sqlite(error: rusqlite::Error) -> Self {
-        let (sqlite_code, message, source) = sqlite_parts(error);
-        Self::Sqlite {
-            sqlite_code,
-            message,
-            source,
+        (K::Unavailable, CODE_OPEN) => {
+            "Inspect native thread and runtime resources and the source error, then reopen the database."
         }
-    }
-
-    pub(crate) fn commit(error: rusqlite::Error) -> Self {
-        let (sqlite_code, message, source) = sqlite_parts(error);
-        Self::Commit {
-            sqlite_code,
-            message,
-            source,
+        (_, CODE_OPEN) => {
+            "Check the database path, configuration and access permissions, then open it again."
         }
-    }
+        (_, CODE_CHANNEL_CLOSED) => {
+            "An accepted mutation has an unknown outcome if its reply was lost; inspect the database and do not retry automatically. Reopen with SharedDb::new before submitting another operation."
+        }
+        (_, CODE_QUEUE_FULL) => {
+            "Retry after capacity becomes available; this operation was not accepted."
+        }
+        (_, CODE_DEADLINE_EXCEEDED) => {
+            "An accepted write may still commit after this deadline. Inspect the database to determine its outcome; do not retry automatically."
+        }
+        (K::Conflict, _) => {
+            "Repeat the whole transaction with a fresh producer after the serialization conflict."
+        }
+        (K::SchemaMismatch, _) => {
+            "Compare the registered row columns and types with the database schema before retrying."
+        }
+        (K::Constraint, _) => {
+            "Correct the refused row or inspect the table constraints and triggers before retrying."
+        }
+        (K::Unavailable, _) => {
+            "Inspect the source error and restore the storage resources before retrying."
+        }
+        _ => "Inspect the source error and correct the SQLite operation before retrying.",
+    };
+    StorageError::new(
+        kind,
+        code,
+        message,
+        code == CODE_QUEUE_FULL || kind == K::Conflict,
+        recovery,
+    )
+}
 
-    /// Copies a sqlite or commit failure so each caller in a batch holds the
-    /// same underlying rusqlite error.
-    pub(crate) fn share(&self) -> Self {
-        match self {
-            Self::Sqlite {
-                sqlite_code,
-                message,
-                source,
-            } => Self::Sqlite {
-                sqlite_code: *sqlite_code,
-                message: message.clone(),
-                source: Arc::clone(source),
-            },
-            Self::Commit {
-                sqlite_code,
-                message,
-                source,
-            } => Self::Commit {
-                sqlite_code: *sqlite_code,
-                message: message.clone(),
-                source: Arc::clone(source),
-            },
-            Self::Open { .. } | Self::ChannelClosed | Self::QueueFull | Self::DeadlineExceeded => {
-                unreachable!("only sqlite and commit failures are shared across a batch")
+pub(crate) fn unavailable(message: impl Into<String>) -> StorageError {
+    failure(K::Unavailable, CODE_SQLITE, message)
+}
+
+#[derive(Debug)]
+struct PanicSource(String);
+impl std::fmt::Display for PanicSource {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(&self.0)
+    }
+}
+impl std::error::Error for PanicSource {}
+
+pub(crate) fn writer_panic(payload: Box<dyn std::any::Any + Send>) -> StorageError {
+    let message = payload
+        .downcast_ref::<&str>()
+        .map(|text| (*text).to_owned())
+        .or_else(|| payload.downcast_ref::<String>().cloned())
+        .unwrap_or_else(|| "non-string operation panic payload".into());
+    unavailable("sqlite writer operation panicked").with_source(PanicSource(message))
+}
+
+pub(crate) fn sqlite_kind(error: &rusqlite::Error) -> K {
+    match error {
+        rusqlite::Error::SqliteFailure(error, _)
+            if error.extended_code == rusqlite::ffi::SQLITE_BUSY_SNAPSHOT =>
+        {
+            K::Conflict
+        }
+        rusqlite::Error::SqliteFailure(error, _) => match error.code {
+            rusqlite::ffi::ErrorCode::DatabaseBusy | rusqlite::ffi::ErrorCode::DatabaseLocked => {
+                K::Timeout
+            }
+            rusqlite::ffi::ErrorCode::DiskFull | rusqlite::ffi::ErrorCode::ReadOnly => {
+                K::Unavailable
+            }
+            rusqlite::ffi::ErrorCode::ConstraintViolation => K::Constraint,
+            rusqlite::ffi::ErrorCode::SchemaChanged => K::SchemaMismatch,
+            _ => K::Other,
+        },
+        rusqlite::Error::Utf8Error(..)
+        | rusqlite::Error::InvalidColumnType(..)
+        | rusqlite::Error::FromSqlConversionFailure(..)
+        | rusqlite::Error::IntegralValueOutOfRange(..) => K::SchemaMismatch,
+        _ => K::Other,
+    }
+}
+
+pub(crate) fn writer_error(error: rusqlite::Error) -> StorageError {
+    failure(sqlite_kind(&error), CODE_SQLITE, error.to_string()).with_source(error)
+}
+
+// Only missing schema objects use SQLite's stable diagnostic prefixes.
+pub(crate) fn prepare_error(error: rusqlite::Error) -> StorageError {
+    let kind = match &error {
+        rusqlite::Error::SqlInputError { error, msg, .. }
+        | rusqlite::Error::SqliteFailure(error, Some(msg))
+            if error.extended_code & 0xff == rusqlite::ffi::SQLITE_ERROR =>
+        {
+            if msg.starts_with("no such table")
+                || msg.starts_with("no such column")
+                || msg.contains(" has no column named ")
+            {
+                K::SchemaMismatch
+            } else {
+                K::Other
             }
         }
+        _ => sqlite_kind(&error),
+    };
+    failure(kind, CODE_SQLITE, error.to_string()).with_source(error)
+}
+
+pub(crate) fn commit_error(error: rusqlite::Error) -> StorageError {
+    failure(sqlite_kind(&error), CODE_COMMIT, error.to_string()).with_source(error)
+}
+
+pub(crate) fn closed() -> StorageError {
+    crate::error::failure(
+        K::Closed,
+        crate::constants::CODE_CHANNEL_CLOSED,
+        "sqlite transaction channel closed",
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::error::Error;
+
+    fn assert_native(error: StorageError, kind: K, native_code: i32) {
+        assert_eq!(error.kind(), kind);
+        assert_eq!(error.code(), CODE_SQLITE);
+        assert_eq!(error.retryable(), kind == K::Conflict);
+        let source = error
+            .source()
+            .expect("original engine source")
+            .downcast_ref::<rusqlite::Error>()
+            .expect("native SQLite error");
+        assert_eq!(
+            source
+                .sqlite_error()
+                .expect("native error code")
+                .extended_code,
+            native_code
+        );
     }
 
-    pub(crate) fn open(error: impl Error + Send + Sync + 'static) -> Self {
-        Self::Open {
-            message: error.to_string(),
-            source: Some(Box::new(error)),
+    #[test]
+    fn startup_and_lost_reply_recovery_match_the_failure() {
+        let startup = failure(K::Unavailable, CODE_OPEN, "timer runtime creation failed");
+        assert!(startup.recovery().contains("resources"));
+        assert!(!startup.recovery().contains("database path"));
+        let lost = failure(K::Closed, CODE_CHANNEL_CLOSED, "reply sender disappeared");
+        assert!(lost.recovery().contains("outcome"));
+        assert!(lost.recovery().contains("do not retry automatically"));
+        assert!(!lost.retryable());
+    }
+
+    #[test]
+    fn busy_at_prepare_keeps_timeout_and_native_source() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("prepare-busy.sqlite");
+        let owner = rusqlite::Connection::open(&path).unwrap();
+        owner.execute_batch("CREATE TABLE item(id)").unwrap();
+        let peer = rusqlite::Connection::open(&path).unwrap();
+        peer.busy_timeout(std::time::Duration::ZERO).unwrap();
+        owner.execute_batch("BEGIN EXCLUSIVE").unwrap();
+        let error = peer.prepare("SELECT id FROM item").unwrap_err();
+        assert_native(prepare_error(error), K::Timeout, rusqlite::ffi::SQLITE_BUSY);
+        owner.execute_batch("ROLLBACK").unwrap();
+    }
+
+    #[test]
+    fn native_schema_code_at_prepare_keeps_schema_mismatch() {
+        // SQLite normally recompiles schema changes; this controlled native code proves the fallback policy.
+        let error = rusqlite::Error::SqliteFailure(
+            rusqlite::ffi::Error::new(rusqlite::ffi::SQLITE_SCHEMA),
+            Some("controlled schema change".into()),
+        );
+        assert_native(
+            prepare_error(error),
+            K::SchemaMismatch,
+            rusqlite::ffi::SQLITE_SCHEMA,
+        );
+    }
+
+    #[test]
+    fn executing_schema_error_keeps_native_source() {
+        let connection = rusqlite::Connection::open_in_memory().unwrap();
+        // Fault injection executes SQLite's result-code path; this is not a
+        // claim that normal schema edits defeat SQLite's automatic reprepare.
+        connection
+            .create_scalar_function(
+                "schema_failure",
+                0,
+                rusqlite::functions::FunctionFlags::SQLITE_UTF8,
+                |_| -> rusqlite::Result<i64> {
+                    Err(rusqlite::Error::SqliteFailure(
+                        rusqlite::ffi::Error::new(rusqlite::ffi::SQLITE_SCHEMA),
+                        // A message makes rusqlite call sqlite3_result_error,
+                        // which replaces the result code with SQLITE_ERROR.
+                        None,
+                    ))
+                },
+            )
+            .unwrap();
+        let error = connection
+            .query_row("SELECT schema_failure()", [], |row| row.get::<_, i64>(0))
+            .unwrap_err();
+        assert_native(
+            writer_error(error),
+            K::SchemaMismatch,
+            rusqlite::ffi::SQLITE_SCHEMA,
+        );
+    }
+
+    #[test]
+    fn invalid_sql_at_prepare_is_other_with_original_source() {
+        let connection = rusqlite::Connection::open_in_memory().unwrap();
+        let error = connection.prepare("SELECT FROM").unwrap_err();
+        assert!(matches!(error, rusqlite::Error::SqlInputError { .. }));
+        let error = prepare_error(error);
+        assert_eq!(error.kind(), K::Other);
+        assert_eq!(error.code(), CODE_SQLITE);
+        assert!(!error.retryable());
+        match error
+            .source()
+            .unwrap()
+            .downcast_ref::<rusqlite::Error>()
+            .unwrap()
+        {
+            rusqlite::Error::SqlInputError { error, .. } => {
+                assert_eq!(error.extended_code, rusqlite::ffi::SQLITE_ERROR)
+            }
+            source => panic!("original SQL input error required: {source:?}"),
         }
     }
-}
 
-impl fmt::Display for SqliteWriterError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let symptom: std::borrow::Cow<'_, str> = match self {
-            Self::Open { message, .. } => format!("open failed: {message}").into(),
-            Self::ChannelClosed => "writer channel closed".into(),
-            Self::QueueFull => "write queue full".into(),
-            Self::DeadlineExceeded => "write deadline exceeded".into(),
-            Self::Sqlite {
-                sqlite_code,
-                message,
-                ..
-            } => format!("sqlite error {sqlite_code}: {message}").into(),
-            Self::Commit {
-                sqlite_code,
-                message,
-                ..
-            } => format!("commit failed: sqlite error {sqlite_code}: {message}").into(),
-        };
-        write!(formatter, "{}: {symptom}; {}", self.code(), self.recovery())
+    #[test]
+    fn runtime_sqlite_error_remains_other_with_original_source() {
+        let connection = rusqlite::Connection::open_in_memory().unwrap();
+        let mut statement = connection
+            .prepare("SELECT abs(-9223372036854775808)")
+            .unwrap();
+        let native = statement
+            .query_row([], |row| row.get::<_, i64>(0))
+            .unwrap_err();
+        assert_native(writer_error(native), K::Other, rusqlite::ffi::SQLITE_ERROR);
     }
-}
 
-impl Error for SqliteWriterError {
-    fn source(&self) -> Option<&(dyn Error + 'static)> {
-        match self {
-            Self::Open { source, .. } => source
-                .as_ref()
-                .map(|error| error.as_ref() as &(dyn Error + 'static)),
-            Self::Sqlite { source, .. } | Self::Commit { source, .. } => Some(source.as_ref()),
-            Self::ChannelClosed | Self::QueueFull | Self::DeadlineExceeded => None,
+    #[test]
+    fn locked_native_database_is_timeout_with_original_source() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("busy.sqlite");
+        let owner = rusqlite::Connection::open(&path).unwrap();
+        owner
+            .execute_batch("CREATE TABLE item(id); BEGIN IMMEDIATE")
+            .unwrap();
+        let peer = rusqlite::Connection::open(&path).unwrap();
+        peer.busy_timeout(std::time::Duration::ZERO).unwrap();
+        let error = peer.execute("INSERT INTO item VALUES(1)", []).unwrap_err();
+        assert_native(writer_error(error), K::Timeout, rusqlite::ffi::SQLITE_BUSY);
+        owner.execute_batch("ROLLBACK").unwrap();
+    }
+
+    #[test]
+    fn stale_wal_snapshot_is_conflict_with_original_source() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("snapshot.sqlite");
+        let stale = rusqlite::Connection::open(&path).unwrap();
+        stale.pragma_update(None, "journal_mode", "WAL").unwrap();
+        stale.busy_timeout(std::time::Duration::ZERO).unwrap();
+        stale
+            .execute_batch("CREATE TABLE item(id); BEGIN DEFERRED")
+            .unwrap();
+        stale
+            .query_row("SELECT COUNT(*) FROM item", [], |row| row.get::<_, i64>(0))
+            .unwrap();
+        let writer = rusqlite::Connection::open(&path).unwrap();
+        writer.execute("INSERT INTO item VALUES(1)", []).unwrap();
+        let error = stale.execute("INSERT INTO item VALUES(2)", []).unwrap_err();
+        let error = writer_error(error);
+        assert!(error.retryable());
+        assert_native(error, K::Conflict, rusqlite::ffi::SQLITE_BUSY_SNAPSHOT);
+        stale.execute_batch("ROLLBACK").unwrap();
+    }
+
+    #[test]
+    fn full_read_only_locked_and_schema_codes_preserve_native_classification() {
+        // Controlled native error inputs cover engine states that need filesystem fault injection to reproduce.
+        for (code, expected) in [
+            (rusqlite::ffi::SQLITE_FULL, K::Unavailable),
+            (rusqlite::ffi::SQLITE_READONLY, K::Unavailable),
+            (rusqlite::ffi::SQLITE_LOCKED, K::Timeout),
+            (rusqlite::ffi::SQLITE_SCHEMA, K::SchemaMismatch),
+        ] {
+            let source = rusqlite::Error::SqliteFailure(
+                rusqlite::ffi::Error::new(code),
+                Some("controlled native condition".into()),
+            );
+            assert_native(writer_error(source), expected, code);
         }
     }
-}
 
-fn sqlite_parts(error: rusqlite::Error) -> (i32, String, Arc<rusqlite::Error>) {
-    (sqlite_code(&error), sqlite_message(&error), Arc::new(error))
-}
-
-fn sqlite_code(error: &rusqlite::Error) -> i32 {
-    error
-        .sqlite_error()
-        .map(|sqlite| sqlite.extended_code)
-        .unwrap_or(0)
-}
-
-fn sqlite_message(error: &rusqlite::Error) -> String {
-    match error {
-        rusqlite::Error::SqliteFailure(_, Some(message)) => message.clone(),
-        other => other.to_string(),
+    #[cfg(feature = "async")]
+    #[test]
+    fn malformed_native_text_is_schema_mismatch_with_original_source() {
+        let connection = rusqlite::Connection::open_in_memory().unwrap();
+        connection.execute_batch(crate::test_rows::SCHEMA).unwrap();
+        connection
+            .execute_batch(
+                "INSERT INTO \"scalar\"\" rows\" VALUES(1, CAST(x'80' AS TEXT), 1.25, x'00')",
+            )
+            .unwrap();
+        let (sql, values) = crate::ports::select_sql::<crate::test_rows::Scalar>(
+            &sc_storage::Query::new(sc_storage::Filter::all()),
+        )
+        .unwrap();
+        let operation = crate::writer::ops::ReadOp::raw(sql, values);
+        let error = operation
+            .execute(&connection)
+            .expect_err("invalid UTF-8 is refused");
+        assert_eq!(error.kind(), K::SchemaMismatch);
+        assert_eq!(error.code(), CODE_SQLITE);
+        assert!(!error.retryable());
+        assert!(
+            error
+                .source()
+                .unwrap()
+                .downcast_ref::<rusqlite::Error>()
+                .is_some()
+        );
     }
 }

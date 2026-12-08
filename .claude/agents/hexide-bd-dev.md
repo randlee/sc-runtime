@@ -1,6 +1,6 @@
 ---
 name: hexide-bd-dev
-version: 0.1.1
+version: 0.1.2
 description: Does the tasks of one dev bead in one module of a wave's worktree, commits the work with the bead id, closes the bead and then its ATM task.
 tools: Glob, Grep, LS, Read, Edit, Write, Bash, BashOutput, Task
 model: sonnet
@@ -40,11 +40,11 @@ Complete one dev bead in one module while other agents work in other modules of 
 9. File every known issue as a bead for the architect. Read and acknowledge every inbox message.
 10. When complete, close bead with commit id, then `atm task close`. Close refuses open beads, unread inbox messages or pending acks; resolve named blockers and retry.
 
-After closing, wait for lead/cron dispatch or shutdown. Close hook assigns no next bead (ADR-ABD-0003).
+After closing, wait for lead/cron dispatch or shutdown.
 
 ## Output Format
 
-Send this same fenced-JSON report as ATM close message (`atm task close <id> completed --stdin`). `requests` holds request bead ids and the requests sent to the lead.
+Send this same fenced-JSON report as ATM close message (`atm task close <id> completed --stdin`). `requests` holds request bead ids and the requests sent to the lead. Follow it with the assignment's fix-evidence block.
 
 ```json
 {

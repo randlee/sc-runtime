@@ -114,7 +114,7 @@ pub struct OpenConfig {
 /// Filesystem path or database URL for one engine.
 ///
 /// SQLite, Postgres, and MySQL do not share one string shape.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum StoreTarget {
     /// Filesystem path. Not a database URL.
@@ -123,6 +123,22 @@ pub enum StoreTarget {
     PostgresUrl(String),
     /// `mysql://` database URL.
     MysqlUrl(String),
+}
+
+impl std::fmt::Debug for StoreTarget {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::SqlitePath(path) => formatter.debug_tuple("SqlitePath").field(path).finish(),
+            Self::PostgresUrl(url) => formatter
+                .debug_tuple("PostgresUrl")
+                .field(&redact_url_credentials(url))
+                .finish(),
+            Self::MysqlUrl(url) => formatter
+                .debug_tuple("MysqlUrl")
+                .field(&redact_url_credentials(url))
+                .finish(),
+        }
+    }
 }
 
 impl OpenConfig {
@@ -152,15 +168,6 @@ impl OpenConfig {
     pub fn mysql(url: impl Into<String>) -> Self {
         Self {
             target: StoreTarget::MysqlUrl(url.into()),
-        }
-    }
-
-    /// Path or URL text, for logs and messages.
-    #[must_use]
-    pub fn target_text(&self) -> String {
-        match &self.target {
-            StoreTarget::SqlitePath(path) => path.display().to_string(),
-            StoreTarget::PostgresUrl(url) | StoreTarget::MysqlUrl(url) => url.clone(),
         }
     }
 }
@@ -239,8 +246,8 @@ impl StoreCode {
 /// use schema::{StoreCode, StoreError};
 ///
 /// let err = StoreError::new(StoreCode::Unavailable, "sqlite pool acquire timed out");
-/// assert!(err.is_retryable());
-/// assert!(!err.remediation().is_empty());
+/// assert!(err.code.is_retryable());
+/// assert!(!err.code.remediation().is_empty());
 /// assert!(std::error::Error::source(&err).is_none());
 /// ```
 #[derive(Debug, PartialEq, Eq)]
@@ -260,18 +267,25 @@ impl StoreError {
             message: message.into(),
         }
     }
+}
 
-    /// Recovery text for [`StoreError::code`].
-    #[must_use]
-    pub fn remediation(&self) -> &'static str {
-        self.code.remediation()
+impl From<sc_storage::StorageError> for StoreError {
+    fn from(error: sc_storage::StorageError) -> Self {
+        map_storage_error(error)
     }
+}
 
-    /// Whether [`StoreError::code`] is retryable.
-    #[must_use]
-    pub fn is_retryable(&self) -> bool {
-        self.code.is_retryable()
-    }
+fn map_storage_error(error: sc_storage::StorageError) -> StoreError {
+    use sc_storage::StorageErrorKind as Kind;
+
+    let code = match error.kind() {
+        Kind::Constraint => StoreCode::Conflict,
+        Kind::Conflict if error.retryable() => StoreCode::Unavailable,
+        Kind::Conflict => StoreCode::Conflict,
+        Kind::Timeout | Kind::Closed | Kind::Unavailable => StoreCode::Unavailable,
+        _ => StoreCode::Query,
+    };
+    StoreError::new(code, error.to_string())
 }
 
 impl std::fmt::Display for StoreError {
@@ -446,6 +460,32 @@ pub struct WidgetRow {
     pub name: String,
 }
 
+impl sc_storage::StorageRow for WidgetRow {
+    const TABLE: &'static str = WIDGETS_TABLE;
+    const COLUMNS: &'static [&'static str] = &["id", "name"];
+    const KEY_COLUMNS: &'static [&'static str] = &["id"];
+
+    fn encode(&self) -> Result<Vec<sc_storage::StorageValue>, sc_storage::StorageError> {
+        Ok(vec![
+            sc_storage::StorageValue::Text(self.id.to_string()),
+            sc_storage::StorageValue::Text(self.name.clone()),
+        ])
+    }
+
+    fn decode(values: Vec<sc_storage::StorageValue>) -> Result<Self, sc_storage::StorageError> {
+        match values.as_slice() {
+            [
+                sc_storage::StorageValue::Text(id),
+                sc_storage::StorageValue::Text(name),
+            ] => Ok(Self {
+                id: WidgetId::from_column(id.clone()),
+                name: name.clone(),
+            }),
+            _ => Err(sc_storage::StorageError::invalid("widget row columns")),
+        }
+    }
+}
+
 /// Replaces URL passwords so a driver message cannot echo credentials.
 #[must_use]
 pub fn redact_url_credentials(message: &str) -> String {
@@ -582,9 +622,9 @@ pub trait EngineStore: Send + Sync {
     ///
     /// # Errors
     ///
-    /// Returns [`StoreError`] with [`StoreCode::Connection`] when the database
-    /// cannot be opened, [`StoreCode::Unavailable`] when a pool acquire times
-    /// out, and [`StoreCode::Migration`] when migrations fail.
+    /// Preserves the storage producer's error classification. Invalid targets or
+    /// driver setup can return [`StoreCode::Connection`]; pool acquire timeouts
+    /// return [`StoreCode::Unavailable`], and migrations can return [`StoreCode::Migration`].
     fn open(cfg: &OpenConfig) -> impl std::future::Future<Output = Result<Self, StoreError>> + Send
     where
         Self: Sized;
@@ -645,5 +685,25 @@ mod widget_record_tests {
             )
         );
         assert!(widget_record(vec![b'x'; limit]).is_ok());
+    }
+}
+
+#[cfg(test)]
+mod target_debug_tests {
+    use super::{OpenConfig, StoreTarget};
+
+    #[test]
+    fn target_debug_and_diagnostic_text_redact_passwords_but_keep_raw_config() {
+        let password = "target-password-canary";
+        let url = format!("postgres://operator:{password}@db.example/widgets");
+        let config = OpenConfig::postgres(url.clone());
+
+        let debug = format!("{config:?}");
+        let diagnostic = format!("{:?}", config.target);
+        assert!(!debug.contains(password), "{debug}");
+        assert!(!diagnostic.contains(password), "{diagnostic}");
+        assert!(debug.contains("operator:***@"), "{debug}");
+        assert!(diagnostic.contains("operator:***@"), "{diagnostic}");
+        assert!(matches!(&config.target, StoreTarget::PostgresUrl(raw) if raw == &url));
     }
 }

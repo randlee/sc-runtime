@@ -1,7 +1,6 @@
 //! `StandardLayers`: REQ-CFG-0010.
 
-#[path = "support/mod.rs"]
-mod support;
+use super::support;
 
 use std::fs;
 use std::path::Path;

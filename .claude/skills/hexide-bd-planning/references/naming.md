@@ -10,7 +10,7 @@ Status: **existing** = sc-agent convention; **owner** = owner-stated; **proposal
 | Plan branch / worktree | `plan/phase-<x>` / `<repo>-worktrees/plan/phase-<x>`, off trunk | owner |
 | Integration branch / worktree | `integrate/phase-<x>` / `<repo>-worktrees/integrate/phase-<x>`, off trunk or planning's named branch | owner |
 | Hexide plugin | `[plugin] profile = "hexide_bd:PhaseProfile"` | owner (Rand Q35, 15:45) |
-| Phase file | `.atm-bd/phase-<x>.toml`; render with sc-compose from profile's `phase-<x>.toml.j2`; implementation status: `../../../references/scripts-needed.md`; layout below | owner |
+| Phase file | `.atm-bd/phase-<x>.toml`; fields: `../../../references/atm-bd-profile.md`; template: `../../../references/phase.toml.j2` | owner |
 | Phase plan, intent, anchors | `docs/plans/phase-<x>/plan.toml`, `intent.md`, `anchors.json`, `anchors.md`; ids `ANC-nnn` | existing; plan.toml: owner |
 | Records | `docs/<module>/requirements/`, `docs/<module>/adr/`; cross-module: `docs/requirements/`, `docs/adr/` | existing |
 | Module boundaries | `boundaries/<module>/<module>.toml` | existing |
@@ -22,7 +22,7 @@ Status: **existing** = sc-agent convention; **owner** = owner-stated; **proposal
 | Finding bead | Child of discovering wave (ADR-HXB-0001) | proposal |
 | Phase landing | LandStack → conservative phase review → post-mortem and any integration fixes/re-review → LandPhase; `../../../references/wave-lifecycle.md` | owner |
 | Wave-0 (scratch) branch | `scratch/phase-<x>`, first stack layer on integration branch | as run |
-| Wave branch / worktree / formula | `.beads/formulas/<wave>.formula.toml`; `bd mol pour`; `scratch/phase-<x>-<wave>`; one main worktree per wave, matching main worktree in each other repository it touches; additional parallel worktrees per `../../../references/parallel-work.md` rule 9 | owner (main worktrees); as run (name) |
+| Wave branch / worktree / formula | `.beads/formulas/hexide-wave.formula.toml.j2`; sc-compose via `atm_bd.compose("pour", ...)`; `scratch/phase-<x>-<wave>`; `base_commit` = full 40-hex SHA (`git rev-parse HEAD`); one main worktree per wave and touched repo; parallel worktrees per `../../../references/parallel-work.md` rule 9 | owner (main worktrees); as run (name) |
 | Wave architect | teammate `hex-arch-<wave>` | owner |
 | Dev agent / dev bead assignee (set at pour) | `<level>-<short>-<prefix>`; e.g. `f-types-agt` = fast, module `sc-agent-types`, project bead prefix `agt`; level `f`, `n` or `h`; no wave | owner |
 | Module short name | One `module:<short>` label per module (`sc-agent-types` = `types`) | owner (Rand Q35, 15:45) |
@@ -32,6 +32,6 @@ Status: **existing** = sc-agent convention; **owner** = owner-stated; **proposal
 
 ## Phase file and close hook
 
-Phase-file fields, mode selection and the shared close-hook target: `../../../references/atm-bd-profile.md`. Look up ADR-ABD-0001 and ADR-ABD-0003 through `records.md`.
+Phase-file fields, mode selection and the close-hook target: `../../../references/atm-bd-profile.md`. Look up ADR-ABD-0001 through `records.md`.
 
 Wave freeze, fix-only convergence and fix-to-finding `related` links: ADR-HXB-0001 and `../../../references/parallel-work.md`. Resolve record ids using `records.md`.
