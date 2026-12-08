@@ -113,7 +113,7 @@
   },
   {
    "finding": "run-49h5.27",
-   "call": "decision",
+   "call": "fix",
    "fix_bead": "run-faw6.8",
    "reason": "needs owner ruling"
   },
@@ -125,7 +125,7 @@
   },
   {
    "finding": "run-49h5.26",
-   "call": "declined",
+   "call": "fix",
    "fix_bead": "run-faw6.5",
    "reason": "partly accepted"
   },
@@ -227,31 +227,31 @@
   },
   {
    "finding": "run-49h5.wave_end-quality_wave_review-f1",
-   "call": "decision",
+   "call": "fix",
    "fix_bead": "run-faw6.13",
    "reason": "owner decision"
   },
   {
    "finding": "run-49h5.wave_end-quality_wave_review-f2",
-   "call": "declined",
+   "call": "fix",
    "fix_bead": "",
    "reason": "records"
   },
   {
    "finding": "run-49h5.wave_end-quality_wave_review-f3",
-   "call": "declined",
+   "call": "fix",
    "fix_bead": "",
    "reason": "records"
   },
   {
    "finding": "run-49h5.wave_end-quality_wave_review-f4",
-   "call": "declined",
+   "call": "fix",
    "fix_bead": "",
    "reason": "records"
   },
   {
    "finding": "run-49h5.wave_end-quality_wave_review-f5",
-   "call": "declined",
+   "call": "duplicate",
    "fix_bead": "",
    "reason": "rejected"
   },
@@ -263,13 +263,13 @@
   },
   {
    "finding": "run-49h5.wave_end-quality_wave_review-f25",
-   "call": "declined",
+   "call": "fix",
    "fix_bead": "run-faw6.11",
    "reason": "partly accepted"
   },
   {
    "finding": "run-49h5.wave_end-quality_wave_review-f26",
-   "call": "declined",
+   "call": "fix",
    "fix_bead": "run-faw6.11",
    "reason": "partly accepted"
   },
@@ -299,19 +299,19 @@
   },
   {
    "finding": "run-49h5.wave_end-quality_wave_review-f13",
-   "call": "declined",
+   "call": "fix",
    "fix_bead": "run-faw6.11",
    "reason": "partly accepted"
   },
   {
    "finding": "run-49h5.wave_end-quality_wave_review-f14",
-   "call": "declined",
+   "call": "fix",
    "fix_bead": "run-faw6.7",
    "reason": "partly accepted"
   },
   {
    "finding": "run-49h5.wave_end-quality_wave_review-f15",
-   "call": "decision",
+   "call": "fix",
    "fix_bead": "run-faw6.15",
    "reason": "owner decision"
   },
@@ -323,7 +323,7 @@
   },
   {
    "finding": "run-49h5.wave_end-quality_wave_review-f20",
-   "call": "decision",
+   "call": "fix",
    "fix_bead": "run-faw6.14",
    "reason": "owner decision"
   },
@@ -359,7 +359,7 @@
   },
   {
    "finding": "run-49h5.wave_end-quality_wave_review-f29",
-   "call": "declined",
+   "call": "fix",
    "fix_bead": "run-faw6.7",
    "reason": "partly accepted"
   },
@@ -371,13 +371,13 @@
   },
   {
    "finding": "run-49h5.wave_end-quality_wave_review-f31",
-   "call": "declined",
+   "call": "fix",
    "fix_bead": "run-faw6.10",
    "reason": "partly accepted"
   },
   {
    "finding": "run-49h5.wave_end-quality_wave_review-f32",
-   "call": "declined",
+   "call": "fix",
    "fix_bead": "run-faw6.11",
    "reason": "partly accepted"
   },
@@ -395,7 +395,7 @@
   },
   {
    "finding": "run-49h5.wave_end-quality_wave_review-f38",
-   "call": "declined",
+   "call": "fix",
    "fix_bead": "run-faw6.10",
    "reason": "partly accepted"
   },
@@ -413,19 +413,19 @@
   },
   {
    "finding": "run-49h5.wave_end-quality_wave_review-f41",
-   "call": "declined",
+   "call": "fix",
    "fix_bead": "run-faw6.11",
    "reason": "partly accepted"
   },
   {
    "finding": "run-49h5.wave_end-quality_wave_review-f10",
-   "call": "declined",
+   "call": "fix",
    "fix_bead": "",
    "reason": "records"
   },
   {
    "finding": "run-49h5.wave_end-quality_wave_review-f11",
-   "call": "declined",
+   "call": "fix",
    "fix_bead": "run-faw6.11",
    "reason": "partly accepted"
   },
@@ -437,7 +437,7 @@
   },
   {
    "finding": "run-49h5.wave_end-quality_wave_review-f16",
-   "call": "declined",
+   "call": "fix",
    "fix_bead": "run-faw6.10",
    "reason": "partly accepted"
   },
@@ -449,25 +449,25 @@
   },
   {
    "finding": "run-49h5.wave_end-quality_wave_review-f18",
-   "call": "declined",
+   "call": "fix",
    "fix_bead": "run-faw6.10",
    "reason": "partly accepted"
   },
   {
    "finding": "run-49h5.wave_end-quality_wave_review-f22",
-   "call": "declined",
+   "call": "fix",
    "fix_bead": "run-faw6.10",
    "reason": "partly accepted"
   },
   {
    "finding": "run-49h5.wave_end-quality_wave_review-f23",
-   "call": "declined",
+   "call": "fix",
    "fix_bead": "run-faw6.7",
    "reason": "partly accepted"
   },
   {
    "finding": "run-49h5.wave_end-quality_wave_review-f9",
-   "call": "declined",
+   "call": "duplicate",
    "fix_bead": "",
    "reason": "rejected"
   }

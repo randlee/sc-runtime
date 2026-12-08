@@ -10,7 +10,7 @@
  "net_line_delta": 0,
  "triage": [
   {
-   "call": "duplicate",
+   "call": "fix",
    "fix_bead": "",
    "reason": "fixed: records PR #316 merged 2026-12-07T16:09:56Z (develop contains 4cc717f, f38e16f, aa07b3c, aba1722)",
    "finding": "run-faw6.wave_end-quality_wave_review-f1"
@@ -34,13 +34,13 @@
    "finding": "run-faw6.wave_end-quality_wave_review-f21"
   },
   {
-   "call": "duplicate",
+   "call": "fix",
    "fix_bead": "",
    "reason": "fixed: records PR #316 merged 2026-12-07T16:09:56Z (develop contains 4cc717f, f38e16f, aa07b3c, aba1722)",
    "finding": "run-faw6.wave_end-quality_wave_review-f3"
   },
   {
-   "call": "duplicate",
+   "call": "fix",
    "fix_bead": "",
    "reason": "fixed: records PR #316 merged 2026-12-07T16:09:56Z (develop contains 4cc717f, f38e16f, aa07b3c, aba1722)",
    "finding": "run-faw6.wave_end-quality_wave_review-f4"
@@ -58,13 +58,13 @@
    "finding": "run-faw6.wave_end-quality_wave_review-f7"
   },
   {
-   "call": "duplicate",
+   "call": "fix",
    "fix_bead": "",
    "reason": "fixed at 6f422e5d783b664f690574ec32af49a38aaca08a",
    "finding": "run-faw6.43"
   },
   {
-   "call": "duplicate",
+   "call": "fix",
    "fix_bead": "",
    "reason": "fixed at 9bb5991fad9b684925b645c95a05593d1c2f784b",
    "finding": "run-faw6.42"
@@ -106,13 +106,13 @@
    "finding": "run-faw6.26"
   },
   {
-   "call": "duplicate",
+   "call": "fix",
    "fix_bead": "",
    "reason": "fixed at 12aae82b862c7cd004c4576f2e6ab67f4be34456. scripts/benchmark/source_state.py adds benchmark_tag(root), on_controlled_host() and render_index(report_dir, title). hook/campaign.py drops its render_index, tag derivation and hostname/user test (plus socket/tomllib imports); sqlite/campaign.py us",
    "finding": "run-faw6.22"
   },
   {
-   "call": "duplicate",
+   "call": "fix",
    "fix_bead": "",
    "reason": "fixed at bcde22f026cd75eadb456852d9297678587dc8ac. check_gate.py: removed allowed_gate_hosts (baselines.json reader with its 4 GateHostError branches), json import, and the per-subsystem baselines loop; assert_gate_host(label=None) now checks DEFAULT_GATE_HOSTS directly. hook/campaign.py: assert_gat",
    "finding": "run-faw6.20"
@@ -130,13 +130,13 @@
    "finding": "run-faw6.wave_end-quality_wave_review-f10"
   },
   {
-   "call": "duplicate",
+   "call": "fix",
    "fix_bead": "",
    "reason": "fixed: records PR #316 merged 2026-12-07T16:09:56Z (develop contains 4cc717f, f38e16f, aa07b3c, aba1722)",
    "finding": "run-faw6.wave_end-quality_wave_review-f12"
   },
   {
-   "call": "duplicate",
+   "call": "fix",
    "fix_bead": "",
    "reason": "fixed: REQ-DBSQ-0023 difference row aba1722, merged with #316",
    "finding": "run-faw6.wave_end-quality_wave_review-f13"
@@ -262,7 +262,7 @@
    "finding": "run-faw6.29"
   },
   {
-   "call": "duplicate",
+   "call": "fix",
    "fix_bead": "",
    "reason": "fixed at 206595d343316189e5c81b15a3e40279d34f9903",
    "finding": "run-faw6.24"
@@ -274,7 +274,7 @@
    "finding": "run-faw6.25"
   },
   {
-   "call": "duplicate",
+   "call": "fix",
    "fix_bead": "",
    "reason": "fixed at 0d94501a5a1dbd7e79e9436b137898d76f1c998e",
    "finding": "run-faw6.23"
