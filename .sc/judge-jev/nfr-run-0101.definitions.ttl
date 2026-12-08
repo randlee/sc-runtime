@@ -41,3 +41,43 @@ d:release-source a jj:Definition ; jj:term "release source" ;
     jj:text "The commit a release is published from. Benchmark preflight measures it through the committed benchmark campaign data for the benchmark tag (benchmark-v<workspace-version>), whose measured source commit has the same content in every measured file (scripts/check_benchmark_tag.py)." ;
     jj:source "scripts/check_benchmark_tag.py" ; jj:attachedTo a:release-source .
 a:release-source a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0101> .
+
+d:hook-campaign-data a jj:Definition ; jj:term "hook campaign data" ;
+    jj:text "The committed hook benchmark campaign JSON file that names the measured source commit and records, for each hook job, 50 cold and 50 warm call latency samples and their median and 99th percentile in milliseconds." ;
+    jj:source "scripts/benchmark/hook/campaign.py" ; jj:attachedTo a:hook-campaign-data .
+a:hook-campaign-data a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0101> .
+
+d:monty-invoke-job a jj:Definition ; jj:term "monty-invoke job" ;
+    jj:text "The hook benchmark job that runs the hook through sc-cron with the monty-invoke invoker; its case kind in the hook campaign data is monty." ;
+    jj:source "scripts/benchmark/hook/campaign.py" ; jj:attachedTo a:monty-invoke-job .
+a:monty-invoke-job a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0101> .
+
+d:python-job a jj:Definition ; jj:term "Python job" ;
+    jj:text "The hook benchmark job that runs the hook through sc-cron as a Python script; its case kind in the hook campaign data is python." ;
+    jj:source "scripts/benchmark/hook/campaign.py" ; jj:attachedTo a:python-job .
+a:python-job a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0101> .
+
+d:bash-job a jj:Definition ; jj:term "bash job" ;
+    jj:text "The hook benchmark job that runs the hook through sc-cron as a bash process; its case kind in the hook campaign data is process." ;
+    jj:source "scripts/benchmark/hook/campaign.py" ; jj:attachedTo a:bash-job .
+a:bash-job a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0101> .
+
+d:cold-median-call-latency a jj:Definition ; jj:term "cold median call latency" ;
+    jj:text "For one hook job, the median of that job's 50 cold call latency samples, in milliseconds; the cold_median_ms value of that job's case in the hook campaign data." ;
+    jj:source "scripts/benchmark/hook/campaign.py" ; jj:attachedTo a:cold-median-call-latency .
+a:cold-median-call-latency a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0101> .
+
+d:cold-99th-percentile-call-latency a jj:Definition ; jj:term "cold 99th percentile call latency" ;
+    jj:text "For one hook job, the nearest-rank 99th percentile of that job's 50 cold call latency samples, in milliseconds; the cold_p99_ms value of that job's case in the hook campaign data." ;
+    jj:source "scripts/benchmark/hook/campaign.py" ; jj:attachedTo a:cold-99th-percentile-call-latency .
+a:cold-99th-percentile-call-latency a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0101> .
+
+d:warm-median-call-latency a jj:Definition ; jj:term "warm median call latency" ;
+    jj:text "For one hook job, the median of that job's 50 warm call latency samples, in milliseconds; the warm_median_ms value of that job's case in the hook campaign data." ;
+    jj:source "scripts/benchmark/hook/campaign.py" ; jj:attachedTo a:warm-median-call-latency .
+a:warm-median-call-latency a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0101> .
+
+d:warm-99th-percentile-call-latency a jj:Definition ; jj:term "warm 99th percentile call latency" ;
+    jj:text "For one hook job, the nearest-rank 99th percentile of that job's 50 warm call latency samples, in milliseconds; the warm_p99_ms value of that job's case in the hook campaign data." ;
+    jj:source "scripts/benchmark/hook/campaign.py" ; jj:attachedTo a:warm-99th-percentile-call-latency .
+a:warm-99th-percentile-call-latency a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0101> .

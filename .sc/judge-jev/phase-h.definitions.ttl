@@ -337,11 +337,9 @@
 <urn:judge-jev:phase-h:definition:84> a jj:Definition ; jj:term "host" ; jj:text "The machine used to run a benchmark." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" ; jj:attachedTo <urn:judge-jev:phase-h:attachment:84:NFR-RUN-0101> .
 <urn:judge-jev:phase-h:attachment:84:NFR-RUN-0101> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0101> .
 
-<urn:judge-jev:phase-h:definition:85> a jj:Definition ; jj:term "release source" ; jj:text "The source revision used for the release measurement." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" ; jj:attachedTo <urn:judge-jev:phase-h:attachment:85:NFR-RUN-0101> .
-<urn:judge-jev:phase-h:attachment:85:NFR-RUN-0101> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0101> .
+<urn:judge-jev:phase-h:definition:85> a jj:Definition ; jj:term "release source" ; jj:text "The source revision used for the release measurement." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
 
-<urn:judge-jev:phase-h:definition:86> a jj:Definition ; jj:term "atm-core" ; jj:text "The existing implementation whose median SQLite write rate on the same host is the comparison baseline." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" ; jj:attachedTo <urn:judge-jev:phase-h:attachment:86:NFR-RUN-0101> .
-<urn:judge-jev:phase-h:attachment:86:NFR-RUN-0101> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0101> .
+<urn:judge-jev:phase-h:definition:86> a jj:Definition ; jj:term "atm-core" ; jj:text "The existing implementation whose median SQLite write rate on the same host is the comparison baseline." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" .
 
 <urn:judge-jev:phase-h:definition:87> a jj:Definition ; jj:term "hook benchmark" ; jj:text "The comparison of call latency for the same hook through sc-cron with Monty, Python and bash." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" ; jj:attachedTo <urn:judge-jev:phase-h:attachment:87:NFR-RUN-0101> .
 <urn:judge-jev:phase-h:attachment:87:NFR-RUN-0101> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0101> .
