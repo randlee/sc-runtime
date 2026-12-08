@@ -4680,22 +4680,16 @@ and optional adapters are documented in [the generated example](sc-cron/monty-ge
 - The three hook jobs MUST produce the same output.
 - The hook benchmark MUST report cold latency, the first call on a new invoker, separately from warm latency, later calls with the same source.
 - On the release source, the monty-invoke job's warm median call latency MUST be at most 0.25 ms.
-- On the release source, the monty-invoke job's warm 99th percentile call latency MUST be at most 1 ms.
 - On the release source, the monty-invoke job's cold median call latency MUST be at most 0.5 ms.
-- On the release source, the monty-invoke job's cold 99th percentile call latency MUST be at most 5 ms.
 - On the release source, the Python job's warm median call latency MUST be at most 60 ms.
-- On the release source, the Python job's warm 99th percentile call latency MUST be at most 100 ms.
 - On the release source, the Python job's cold median call latency MUST be at most 60 ms.
-- On the release source, the Python job's cold 99th percentile call latency MUST be at most 150 ms.
 - On the release source, the bash job's warm median call latency MUST be at most 8 ms.
-- On the release source, the bash job's warm 99th percentile call latency MUST be at most 12 ms.
 - On the release source, the bash job's cold median call latency MUST be at most 8 ms.
-- On the release source, the bash job's cold 99th percentile call latency MUST be at most 12 ms.
 
 
 ### Rationale
 
-Rand raised the median floors to 140,000 row writes/s for write and 24,000 row writes/s for transaction after the phase-h campaign. The 2026-12-08 owner ruling removed the atm-core comparison; SQLite pass/fail is the sc-runtime floors and zero errors only. The hook benchmark's latency ceilings per hook job and phase were approved by the 2026-12-08 owner ruling and are checked against the hook campaign data.
+Rand raised the median floors to 140,000 row writes/s for write and 24,000 row writes/s for transaction after the phase-h campaign. The 2026-12-08 owner ruling removed the atm-core comparison; SQLite pass/fail is the sc-runtime floors and zero errors only. The hook benchmark's latency ceilings per hook job and phase apply to the median only, per the 2026-12-08 owner ruling: the median is the performance estimate, and the 99th percentile is shown in the reports to flag suspicious activity but is not gated. The ceilings are checked against the hook campaign data.
 
 ### Success Criteria
 
@@ -4704,7 +4698,7 @@ Rand raised the median floors to 140,000 row writes/s for write and 24,000 row w
 - [ ] At the release tag, the measured SQLite write and transaction medians are at least 140,000 and 24,000 row writes per second.
 - [ ] At the release tag, the SQLite write benchmark records zero errors.
 - [ ] At the release tag, cold and warm median and 99th percentile call latency are measured for each of the three hook jobs.
-- [ ] At the release tag, the hook campaign data meets every hook call latency ceiling in this record.
+- [ ] At the release tag, the hook campaign data meets every hook median call latency ceiling in this record.
 
 ---
 

@@ -67,17 +67,9 @@ d:cold-median-call-latency a jj:Definition ; jj:term "cold median call latency" 
     jj:source "scripts/benchmark/hook/campaign.py" ; jj:attachedTo a:cold-median-call-latency .
 a:cold-median-call-latency a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0101> .
 
-d:cold-99th-percentile-call-latency a jj:Definition ; jj:term "cold 99th percentile call latency" ;
-    jj:text "For one hook job, the nearest-rank 99th percentile of that job's 50 cold call latency samples, in milliseconds; the cold_p99_ms value of that job's case in the hook campaign data." ;
-    jj:source "scripts/benchmark/hook/campaign.py" ; jj:attachedTo a:cold-99th-percentile-call-latency .
-a:cold-99th-percentile-call-latency a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0101> .
 
 d:warm-median-call-latency a jj:Definition ; jj:term "warm median call latency" ;
     jj:text "For one hook job, the median of that job's 50 warm call latency samples, in milliseconds; the warm_median_ms value of that job's case in the hook campaign data." ;
     jj:source "scripts/benchmark/hook/campaign.py" ; jj:attachedTo a:warm-median-call-latency .
 a:warm-median-call-latency a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0101> .
 
-d:warm-99th-percentile-call-latency a jj:Definition ; jj:term "warm 99th percentile call latency" ;
-    jj:text "For one hook job, the nearest-rank 99th percentile of that job's 50 warm call latency samples, in milliseconds; the warm_p99_ms value of that job's case in the hook campaign data." ;
-    jj:source "scripts/benchmark/hook/campaign.py" ; jj:attachedTo a:warm-99th-percentile-call-latency .
-a:warm-99th-percentile-call-latency a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0101> .
