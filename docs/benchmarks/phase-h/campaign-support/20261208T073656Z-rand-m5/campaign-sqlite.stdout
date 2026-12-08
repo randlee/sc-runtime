@@ -1,0 +1,3 @@
+retained site/reports/benchmark-sqlite/20261208T073701Z-rand-m5.campaign.json and its HTML twin; commit with the raw campaign and samples
+retained docs/benchmarks/phase-h/sqlite-write-results/20261208T073701Z-rand-m5
+run benchmark-publish sqlite to stage the report and raw evidence
