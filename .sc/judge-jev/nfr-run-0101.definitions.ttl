@@ -3,12 +3,12 @@
 @prefix a:  <urn:judge-jev:attachment:nfr-run-0101/> .
 
 d:sqlite-transaction-benchmark a jj:Definition ; jj:term "SQLite transaction benchmark" ;
-    jj:text "The transaction case of the SQLite write benchmark, in which each write is one transaction of two rows; its rates are in row writes per second." ;
+    jj:text "The SQLite benchmark case in which each write is one multi-row transaction; its rates count each row of a committed transaction as one row write." ;
     jj:source "scripts/benchmark/sqlite/runtime/src/workload.rs" ; jj:attachedTo a:sqlite-transaction-benchmark .
 a:sqlite-transaction-benchmark a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0101> .
 
 d:interval a jj:Definition ; jj:term "interval" ;
-    jj:text "One batch of 1,000 row writes that a benchmark run issues from 512 concurrent tasks. A run repeats intervals until it has at least 10 and has lasted at least 20 seconds." ;
+    jj:text "One measured batch of row writes, as the SQLite benchmark harness defines it." ;
     jj:source "scripts/benchmark/sqlite/runtime/src/workload.rs" ; jj:attachedTo a:interval .
 a:interval a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0101> .
 

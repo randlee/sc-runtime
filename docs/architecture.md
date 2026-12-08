@@ -2753,6 +2753,8 @@ Benchmark timing data is meaningful only on a stable, controlled host; on a shar
 3. **Default PR CI and root `just test`** do not run benchmark campaigns or `benchmark-gate`. CI may compile ignored bench tests; it does not produce benchmark regressions.
 4. A passing benchmark is required for publish preflight. The owner may waive this requirement in extraordinary circumstances.
 5. HTML benchmark reports are saved under `site/`.
+6. Every benchmark campaign run for a release, including a failed one, is committed as data, and preflight judges the newest committed campaign that names the measured source commit, so a later failure cannot be hidden behind an earlier pass.
+7. Preflight fails closed when that data is missing or invalid, or when the release source differs from the measured source in any measured file.
 
 ### Alternatives Considered
 
@@ -2768,6 +2770,7 @@ Owner ruling: Owner, 2026-10-27. Sprint plan: [sprint-b-11-benchmark-monty-repor
 
 - Positive: release timings are comparable across runs, and a regression blocks publishing unless the owner waives it.
 - Positive: HTML reports have one known home under `site/`.
+- Negative: every campaign run, including failed ones, adds committed data, so the repository grows with each release attempt.
 - Negative: publishing depends on access to the `atmbench` controlled host; operators coordinate that access, and a host outage delays releases or forces an owner waiver.
 - Negative: hosted CI gives no benchmark signal, so regressions are found only when a campaign is run.
 
