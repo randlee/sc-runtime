@@ -2736,21 +2736,31 @@ Amended 2026-12-07: this section names the alternative the Context already rejec
 ## ADR-RUN-0015: Benchmark campaigns in a controlled environment
 
 **Status:** Active  
-**Version:** 0.2.0  
+**Version:** 0.3.0  
 **Decision Date:** 2026-10-27  
-**Amended:** 2026-12-07 (phase-h benchmark campaigns: hook and SQLite subsystems, tag gate, failed campaigns committed)  
+**Created:** 2026-10-27  
+**Last Updated:** 2026-12-08  
+**Owner:** arch-ai  
 
 ### Context
 
-Monty and sc-cron performance campaigns produce HTML and JSON under `site/reports/benchmark-<subsystem>/`. Timing data is meaningful only on a stable host. GitHub Actions runners are not a controlled benchmark environment and must not be treated as regression authority ([NFR-RUN-0005](requirements.md)).
+Benchmark timing data is meaningful only on a stable, controlled host; on a shared or variable host, noise hides or invents regressions. GitHub Actions runners are not a controlled benchmark environment and must not be treated as regression authority ([NFR-RUN-0005](requirements.md)). Releases still need evidence that performance has not regressed, so publishing depends on results that can only be produced outside hosted CI.
 
 ### Decision
 
 1. Benchmarks are **automated procedures**: agents follow `.claude/skills/benchmark-run/SKILL.md` (the `/benchmark-run` skill), which drives `scripts/benchmark/` recipes (`just --justfile scripts/benchmark/justfile …`) and subsystem `campaign.py` runners. This is repeatable automation, not ad-hoc manual timing.
 2. **Authoritative timings** come only from a **controlled benchmark environment**. The primary reference host is **`atmbench@rand-m5`** (SSH). Campaign JSON records git SHA, `rustc` version, subsystem, cases, and a **host label** (`SC_BENCH_HOST_LABEL` or hostname). Gate thresholds live in each subsystem's campaign code; there is no `baselines.json` (amended 2026-12-07, phase-h).
 3. **Default PR CI and root `just test`** do not run benchmark campaigns or `benchmark-gate`. CI may compile ignored bench tests; it does not produce benchmark regressions.
-4. **Publish preflight** verifies committed controlled-host benchmark evidence using `scripts/check_benchmark_tag.py` (amended 2026-12-07, phase-h; originally [sprint b-11](plans/phase-b/sprint-b-11-benchmark-monty-reports.md)). Every campaign run for a benchmark tag, including a failed one, is committed under `site/reports/`, and the gate judges the newest committed campaign that names the measured commit, so a later failure cannot be hidden behind an earlier pass. A developer first runs the fresh workspace campaign on `atmbench@rand-m5`, commits JSON/HTML and the regenerated index under `site/reports/`, and quality manager reviews the results and measured build. Hosted preflight does not SSH to the controlled host. It fails closed on missing or invalid evidence, skipped cases, baseline failures, or release source differing from the measured source beyond added campaign reports/index updates. Identical source after a squash merge remains eligible. First-release measurement requires neither a published SDK nor an installed prerelease archive; registry-only consumer proof remains separate. Existing release-candidate tag policy is unchanged.
-5. The platform layout is multi-subsystem: `scripts/benchmark/<subsystem>/` and `site/reports/benchmark-<subsystem>/`. The subsystems are `hook` and `sqlite`; the `monty` subsystem was retired in phase-h (run-lco4), and its committed reports under `site/reports/benchmark-monty/` remain as history. Amended 2026-12-07.
+4. A passing benchmark is required for publish preflight. The owner may waive this requirement in extraordinary circumstances.
+5. HTML benchmark reports are saved under `site/`.
+6. Every benchmark campaign run for a release, including a failed one, is committed as data, and preflight judges the newest committed campaign that names the measured source commit, so a later failure cannot be hidden behind an earlier pass.
+7. Preflight fails closed when that data is missing or invalid, or when the release source differs from the measured source in any measured file.
+
+### Alternatives Considered
+
+- **Run benchmark campaigns in hosted CI runners:** rejected because runner hardware and load vary, so timings are not comparable between runs.
+- **Ad-hoc manual timing by developers:** rejected because it is not repeatable and records no comparable host or build data.
+- **Publish without a benchmark pass:** rejected because a performance regression could ship unnoticed; the owner waiver covers the rare case where waiting is worse.
 
 ### Rationale
 
@@ -2758,7 +2768,11 @@ Owner ruling: Owner, 2026-10-27. Sprint plan: [sprint-b-11-benchmark-monty-repor
 
 ### Consequences
 
-Sprint `b-11` implements the skill, layout, `benchmark-gate`, and the `benchmark-pass` entry in publish preflight. Operators coordinate access to the `atmbench` account; agents run the documented procedure.
+- Positive: release timings are comparable across runs, and a regression blocks publishing unless the owner waives it.
+- Positive: HTML reports have one known home under `site/`.
+- Negative: every campaign run, including failed ones, adds committed data, so the repository grows with each release attempt.
+- Negative: publishing depends on access to the `atmbench` controlled host; operators coordinate that access, and a host outage delays releases or forces an owner waiver.
+- Negative: hosted CI gives no benchmark signal, so regressions are found only when a campaign is run.
 
 ### Related Documents
 
