@@ -1,0 +1,30 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+
+<urn:judge-jev:definition:req-run-0401-0> a jj:Definition ; jj:term "answers object" ; jj:text "The JSON object that drives project generation; it is written by hand, by an agent, or by the wizard under `wizard/`." ; jj:source "docs/requirements.md" ; jj:attachedTo <urn:judge-jev:attachment:req-run-0401-0> .
+<urn:judge-jev:attachment:req-run-0401-0> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0401> .
+<urn:judge-jev:definition:req-run-0401-1> a jj:Definition ; jj:term "schema" ; jj:text "The JSON Schema file `wizard/answers.schema.json`, which describes the answers object." ; jj:source "docs/requirements.md" ; jj:attachedTo <urn:judge-jev:attachment:req-run-0401-1> .
+<urn:judge-jev:attachment:req-run-0401-1> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0401> .
+<urn:judge-jev:definition:req-run-0401-2> a jj:Definition ; jj:term "generation options" ; jj:text "The properties of the answers object that choose how a project is generated." ; jj:source "docs/requirements.md" ; jj:attachedTo <urn:judge-jev:attachment:req-run-0401-2> .
+<urn:judge-jev:attachment:req-run-0401-2> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0401> .
+<urn:judge-jev:definition:req-run-0401-3> a jj:Definition ; jj:term "option" ; jj:text "One of the generation options." ; jj:source "docs/requirements.md" ; jj:attachedTo <urn:judge-jev:attachment:req-run-0401-3> .
+<urn:judge-jev:attachment:req-run-0401-3> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0401> .
+<urn:judge-jev:definition:req-run-0401-5> a jj:Definition ; jj:term "v0.1" ; jj:text "The first release of sc-runtime." ; jj:source "docs/requirements.md" ; jj:attachedTo <urn:judge-jev:attachment:req-run-0401-5> .
+<urn:judge-jev:attachment:req-run-0401-5> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0401> .
+<urn:judge-jev:definition:req-run-0401-6> a jj:Definition ; jj:term "generated project" ; jj:text "The project that generation renders from `template/`." ; jj:source "docs/requirements.md" ; jj:attachedTo <urn:judge-jev:attachment:req-run-0401-6> .
+<urn:judge-jev:attachment:req-run-0401-6> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0401> .
+<urn:judge-jev:definition:req-run-0401-7> a jj:Definition ; jj:term "generation" ; jj:text "Rendering a new project from `template/` with the values of one answers object." ; jj:source "docs/requirements.md" ; jj:attachedTo <urn:judge-jev:attachment:req-run-0401-7> .
+<urn:judge-jev:attachment:req-run-0401-7> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0401> .
+<urn:judge-jev:definition:req-run-0401-8> a jj:Definition ; jj:term "driver" ; jj:text "The script `scripts/new_project.py`, which validates an answers object against the schema and runs generation." ; jj:source "docs/requirements.md" ; jj:attachedTo <urn:judge-jev:attachment:req-run-0401-8> .
+<urn:judge-jev:attachment:req-run-0401-8> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0401> .
+<urn:judge-jev:definition:req-run-0401-9> a jj:Definition ; jj:term "template" ; jj:text "The `template/` directory from which generation renders a project." ; jj:source "docs/requirements.md" ; jj:attachedTo <urn:judge-jev:attachment:req-run-0401-9> .
+<urn:judge-jev:attachment:req-run-0401-9> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0401> .
+<urn:judge-jev:definition:req-run-0401-10> a jj:Definition ; jj:term "schema version" ; jj:text "A value in the schema that identifies which version of the schema it is." ; jj:source "docs/requirements.md" ; jj:attachedTo <urn:judge-jev:attachment:req-run-0401-10> .
+<urn:judge-jev:attachment:req-run-0401-10> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0401> .
+<urn:judge-jev:definition:req-run-0401-11> a jj:Definition ; jj:term "licence" ; jj:text "The licence of a generated project's crates." ; jj:source "docs/requirements.md" ; jj:attachedTo <urn:judge-jev:attachment:req-run-0401-11> .
+<urn:judge-jev:attachment:req-run-0401-11> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0401> .
+<urn:judge-jev:definition:req-run-0401-12> a jj:Definition ; jj:term "option names" ; jj:text "The property keys of the generation options." ; jj:source "docs/requirements.md" ; jj:attachedTo <urn:judge-jev:attachment:req-run-0401-12> .
+<urn:judge-jev:attachment:req-run-0401-12> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0401> .
+<urn:judge-jev:definition:req-run-0401-13> a jj:Definition ; jj:term "option defaults" ; jj:text "The default values of the generation options." ; jj:source "docs/requirements.md" ; jj:attachedTo <urn:judge-jev:attachment:req-run-0401-13> .
+<urn:judge-jev:attachment:req-run-0401-13> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0401> .
+<urn:judge-jev:definition:req-run-0401-14> a jj:Definition ; jj:term "v0.1 options" ; jj:text "The five options listed in the table of REQ-RUN-0401: project name, `db`, `mcp`, `cron` and licence." ; jj:source "docs/requirements.md" ; jj:attachedTo <urn:judge-jev:attachment:req-run-0401-14> .
+<urn:judge-jev:attachment:req-run-0401-14> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0401> .
