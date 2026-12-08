@@ -87,6 +87,10 @@ drift review) follows the owner's guidelines in
 asked, take the stricter reading, never limit consumer choice, and no open
 options as work items.
 
+## Records (REQ, NFR, ADR)
+
+Standing rule (Rand, 2026-12-08): every non-compliant record you touch must become Raptor-compatible and judge-jev approved. Use judge-jev's req-author to write or repair it.
+
 ## Honest Work, No Ceremony (binding on agents and humans)
 
 Goal: working, deployable capability. Process serves it and never becomes the product.
