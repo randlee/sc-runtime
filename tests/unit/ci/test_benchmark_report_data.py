@@ -358,3 +358,11 @@ class ReportDataTests(unittest.TestCase):
             self.assertFalse(any(link["href"].startswith("monty-") for link in data["links"]))
         hook = json.loads((ROOT / "site/reports/benchmark/pages/hook-benchmark-v0.5.0.json").read_text())
         self.assertTrue(any("monty" in chart["title"].lower() for chart in hook["charts"]))
+
+    def test_untagged_campaign_stays_in_summary_without_run_page(self):
+        base = ROOT / "site/reports/benchmark"
+        summary = json.loads((base / "pages/index.json").read_text())
+        self.assertFalse(any("unavailable" in link["href"] for link in summary["links"]))
+        self.assertFalse(any(base.rglob("sqlite-unavailable.*")))
+        points = [p for chart in summary["charts"] for series in chart["option"]["series"] for p in series.get("data", []) if isinstance(p, dict)]
+        self.assertTrue(any("20261206T001158Z-rand-m5" in p.get("tooltip", "") for p in points))

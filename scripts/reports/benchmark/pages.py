@@ -401,6 +401,9 @@ def build_pages(root, reports, config):
         runs = sorted(runs, key=lambda r: r["provenance"]["utc"], reverse=True)
         if len({r["provenance"]["utc"] for r in runs}) != len(runs):
             raise ValueError("ambiguous final run")
+        # Untagged campaigns remain in summary charts, without a run page.
+        if release == UNAVAILABLE:
+            continue
         filename = benchmark + "-" + slug(release)
         final.append(runs[0])
         run_links.append(

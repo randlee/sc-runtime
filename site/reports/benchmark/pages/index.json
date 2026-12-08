@@ -178,10 +178,6 @@
     {
       "label": "sqlite \u00b7 benchmark-v0.5.0-rc.2",
       "href": "sqlite-benchmark-v0.5.0-rc.2.html"
-    },
-    {
-      "label": "sqlite \u00b7 unavailable",
-      "href": "sqlite-unavailable.html"
     }
   ],
   "charts": [
