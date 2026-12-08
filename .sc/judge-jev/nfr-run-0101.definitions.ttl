@@ -1,0 +1,38 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d:  <urn:judge-jev:definition:nfr-run-0101/> .
+@prefix a:  <urn:judge-jev:attachment:nfr-run-0101/> .
+
+d:sqlite-transaction-benchmark a jj:Definition ; jj:term "SQLite transaction benchmark" ;
+    jj:text "The transaction case of the SQLite write benchmark, in which each write is one transaction of two rows; its rates are in row writes per second." ;
+    jj:source "scripts/benchmark/sqlite/runtime/src/workload.rs" ; jj:attachedTo a:sqlite-transaction-benchmark .
+a:sqlite-transaction-benchmark a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0101> .
+
+d:interval a jj:Definition ; jj:term "interval" ;
+    jj:text "One batch of 1,000 row writes that a benchmark run issues from 512 concurrent tasks. A run repeats intervals until it has at least 10 and has lasted at least 20 seconds." ;
+    jj:source "scripts/benchmark/sqlite/runtime/src/workload.rs" ; jj:attachedTo a:interval .
+a:interval a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0101> .
+
+d:interval-rate a jj:Definition ; jj:term "interval rate" ;
+    jj:text "The number of rows written without error in one interval divided by that interval's elapsed seconds; the value the run records in interval_rates for that interval." ;
+    jj:source "scripts/benchmark/sqlite/runtime/src/workload.rs" ; jj:attachedTo a:interval-rate .
+a:interval-rate a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0101> .
+
+d:run-rate a jj:Definition ; jj:term "run rate" ;
+    jj:text "The median of the interval rates of one benchmark run." ;
+    jj:source "scripts/benchmark/sqlite/evidence.py" ; jj:attachedTo a:run-rate .
+a:run-rate a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0101> .
+
+d:row-writes-per-second a jj:Definition ; jj:term "row writes per second" ;
+    jj:text "The unit of an interval rate: rows written without error per second of interval elapsed time." ;
+    jj:source "scripts/benchmark/sqlite/runtime/src/workload.rs" ; jj:attachedTo a:row-writes-per-second .
+a:row-writes-per-second a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0101> .
+
+d:median-rate a jj:Definition ; jj:term "median rate" ;
+    jj:text "For one implementation in one benchmark case, the median of the run rates of its 10 runs, as recorded in the benchmark campaign data." ;
+    jj:source "scripts/benchmark/sqlite/evidence.py" ; jj:attachedTo a:median-rate .
+a:median-rate a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0101> .
+
+d:benchmark-campaign-data a jj:Definition ; jj:term "benchmark campaign data" ;
+    jj:text "The committed campaign JSON file that names the measured source commit and records, for each implementation and case, every run's interval rates and error count, its run rates and its median rate." ;
+    jj:source "scripts/check_benchmark_tag.py; scripts/benchmark/sqlite/evidence.py" ; jj:attachedTo a:benchmark-campaign-data .
+a:benchmark-campaign-data a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0101> .
