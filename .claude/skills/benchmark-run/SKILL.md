@@ -43,7 +43,7 @@ toolchain, reference or release binary is unavailable, prepare it as described
 in [the historical SQLite procedure](../../../docs/benchmarks/phase-g/sqlite-copy.md)
 and rerun; never substitute a different workload or host.
 
-Hook results are retained as JSON and HTML in `site/reports/benchmark-hook/`.
+The public [benchmark overview](../../../site/benchmarks/index.html) includes hooks, SQLite and historical Monty comparisons. Original hook audit results remain in `site/reports/benchmark-hook/`.
 SQLite raw campaign JSON, sample JSONL and stderr are retained in
 `docs/benchmarks/phase-h/sqlite-write-results/`; its JSON/HTML report is in
 `site/reports/benchmark-sqlite/`. Inspect the source, all samples, failure and
@@ -66,7 +66,7 @@ The gate selects its tag from `--tag` (or the version-based default), ignoring
 `SC_BENCHMARK_TAG`; the environment selection is for campaign recording and
 SQLite publication. Both campaigns and the
 SQLite raw samples must be committed after the remote benchmark tag, name its
-commit, and retain matching report twins. The tag must be an ancestor of HEAD.
+commit, and retain matching source blobs. The new data JSONs under `site/benchmarks/hook/` and `site/benchmarks/sqlite/` are converted with `python3 scripts/reports/benchmark/convert.py` and independently reviewed, then rendered with `python3 scripts/reports/benchmark/render.py`. The gate re-verifies statistics against the original Git blobs; HTML is never compared. Original audit files stay unchanged for 0.5.0. The tag must be an ancestor of HEAD.
 Changes to `*.rs`, Cargo manifests and locks, rust-toolchain files or
 `scripts/benchmark` after the tag require new measurements; changes outside
 those material paths do not. Run the selected-tag campaigns directly on the

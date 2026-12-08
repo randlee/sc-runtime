@@ -1,11 +1,11 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Benchmark results</title><link rel="stylesheet" href="{{ asset_prefix }}report.css"></head>
 <body class="variant-{{ variant }}">
-<header><div class="topline"><span class="wordmark">Runtime / Benchmarks</span><nav><a href="{{ link_prefix }}index.html">All results</a><a href="{{ link_prefix }}index.json">Data</a></nav></div>
+<header><div class="topline"><span class="wordmark">Runtime / Benchmarks</span><nav><a href="{{ link_prefix }}index.html">All results</a><a href="{% if provenance is defined %}{{ data_filename }}{% else %}{{ link_prefix }}index.json{% endif %}">Data</a></nav></div>
 <p class="eyebrow">Measured performance · retained campaign data</p>
 {% if variant == 'a' %}<h1>Performance, with the evidence.</h1><p class="intro">Throughput above the floor. Latency without guesswork. Real measurements, their distributions, and the conditions behind them.</p>
 {% elif variant == 'b' %}<h1>Compare the result.<br>Understand the range.</h1><p class="intro">Median performance across measured releases. Distributions stay visible, floors stay fixed, and failed campaigns stay in the picture.</p>
-{% else %}<h1>Benchmark measurements</h1><p class="intro">Full metric table, release trends, and source provenance. Operations/s for SQLite; milliseconds for hooks and historical rendering comparisons.</p>{% endif %}
+{% else %}<h1>Benchmark measurements</h1><p class="intro">Full metric table, release trends, and source provenance. Row writes/s for SQLite; milliseconds for hooks and historical rendering comparisons.</p>{% endif %}
 <span class="tag">Release builds · controlled-host campaign history</span></header>
 <main>
 {% if reports is defined %}
@@ -21,6 +21,7 @@
 {% else %}
 <script id="report-data" type="application/json">[{{ {'provenance':provenance,'metrics':metrics,'description':description,'limitations':limitations,'verdict':verdict,'rule':rule,'source':source} | tojson }}]</script>
 <section class="card">
+{% set embedded = true %}
 @<panel.xhtml.j2>
 </section>
 <div class="section-heading"><h2>Measurement distribution</h2></div><p class="legend">Body = mean ±1σ across run medians. Whiskers = min…p99. Dot = median. Sample details are available in the chart tooltip.</p><section class="grid" id="charts"></section>

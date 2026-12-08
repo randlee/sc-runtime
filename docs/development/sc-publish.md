@@ -134,38 +134,23 @@ SQLite and sc-config-py crates.
 
 The benchmark release preflight check (`scripts/check_benchmark_tag.py`) passes
 only when the tag `benchmark-v<version>` exists on origin, committed campaigns
-under `site/reports/benchmark-hook/` and `site/reports/benchmark-sqlite/` name
+under `site/benchmarks/hook/` and `site/benchmarks/sqlite/` name
 that tag's commit, and no `*.rs`,
 `*Cargo.toml`, `Cargo.lock`, `rust-toolchain*` or `scripts/benchmark` path
 differs between the tag and the release commit. A failed publish or a change
 outside those paths needs no new campaign.
 
-A developer produces a fresh campaign on `atmbench@rand-m5` from clean, pushed
-source, submits JSON/HTML and the regenerated indexes under
-`site/reports/benchmark-hook/` and `site/reports/benchmark-sqlite/`, and quality
-manager reviews the committed
-results. The workstation can invoke `scripts/benchmark/run_remote_gate.py`
-using its existing SSH connection; hosted workflows never need Tailscale or
-SSH access to the benchmark host. Follow
-[benchmark-run](../../.claude/skills/benchmark-run/SKILL.md) for production,
-review, and publication of every measured campaign, including failures.
+The [benchmark overview](../../site/benchmarks/index.html) includes all suites.
+New report data is converted from the retained audit trail and independently
+reviewed; HTML and XHTML are rendered with sc-compose. The existing sc-publish
+`benchmark-pass` check validates data against source blobs in Git history,
+including raw interval statistics, counts and provenance. It never reads HTML.
+For 0.5.0 all original audit files remain unchanged. See the
+[adoption note](../benchmarks/reporting-standard.md) and
+[benchmark-run](../../.claude/skills/benchmark-run/SKILL.md).
 
-The evidence script, run outside preflight, checks committed evidence: canonical index and report metadata,
-controlled host, release profile, five complete cases, current baseline
-semantics, and exact measured-source equivalence. Only new benchmark
-JSON/HTML and updated benchmark indexes may differ from the measured source;
-any other tracked change requires another campaign. Squash merges preserve
-validity when that source content remains identical. The measured commit must
-exist locally or be fetchable from origin by its exact SHA. The public QA
-report records independent review and the build used; no new approval-file
-schema, signing gate, or tag namespace is introduced. The existing
-release-candidate workflow/tag policy remains in force.
-
-The initial release measures the workspace build, without requiring an
-installed prerelease archive or already-published SDK. Registry-only consumer
-proof runs after publication as described above. Existing numeric baselines
-are all null: complete evidence has status `MEASURED`, not proof of ratified
-performance ceilings.
+The original JSON/HTML audit trail remains available. Hook latency is descriptive;
+SQLite comparisons include the configured throughput floors and reference rates.
 
 ## Install (a-7 or release maintainer)
 

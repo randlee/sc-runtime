@@ -43,3 +43,5 @@ On a development checkout the driver adds a `[patch.crates-io]` entry that point
 Release notes: [docs/releases/v0.1.0.md](docs/releases/v0.1.0.md).
 
 The v0.1.0 release included four crates, the template, and the Wyvern wizard (`wizard/wizard.json`, `wizard/pages/`, `scripts/run_wizard.py`). CLI auto-start, attribute-generated CLI tests, and a separate minimum Cargo version beyond Cargo from the 1.98.1 toolchain (including `cargo publish --workspace`) stay deferred.
+
+[Benchmark results](site/benchmarks/index.html) cover SQLite throughput, hook latency and historical Monty rendering comparisons.
