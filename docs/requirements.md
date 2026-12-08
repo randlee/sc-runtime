@@ -4661,16 +4661,18 @@ and optional adapters are documented in [the generated example](sc-cron/monty-ge
 ## NFR-RUN-0101: Performance meets or exceeds atm-core
 
 **Status:** Proposed
-**Version:** 0.2.0
+**Version:** 0.3.0
 **Created:** 2026-12-06
-**Last Updated:** 2026-12-06
+**Last Updated:** 2026-12-08
 **Owner:** arch-ai
 
 ### Requirement Statement
 
 **MUST statements:**
 
-- On the release source, the SQLite write and transaction benchmarks MUST reach median rates of at least 140,000 and 24,000 row writes per second respectively, each at least the atm-core median on the same host.
+- On the release source, the SQLite write benchmark MUST reach a median rate of at least 140,000 row writes per second.
+- On the release source, the SQLite transaction benchmark MUST reach a median rate of at least 24,000 row writes per second.
+- On the release source, the SQLite transaction benchmark MUST reach at least the median rate that atm-core reaches in the same benchmark on the same host.
 - On the release source, the SQLite write benchmark MUST complete with zero errors.
 - On the release source, the SQLite write benchmark MUST reach at least the median write rate of atm-core on the same host.
 - The hook benchmark MUST run the same hook through sc-cron as a monty-invoke job.
@@ -4679,8 +4681,6 @@ and optional adapters are documented in [the generated example](sc-cron/monty-ge
 - The three hook jobs MUST read the same input.
 - The three hook jobs MUST produce the same output.
 - The hook benchmark MUST report cold latency, the first call on a new invoker, separately from warm latency, later calls with the same source.
-- The hook benchmark MUST publish each job's median call latency in `site/reports/`.
-- The hook benchmark MUST publish each job's 99th percentile call latency in `site/reports/`.
 
 **MUST NOT statements:**
 
@@ -4688,14 +4688,15 @@ and optional adapters are documented in [the generated example](sc-cron/monty-ge
 
 ### Rationale
 
-Performance must meet or exceed the corresponding atm-core median for both SQLite cases; Rand raised the median floors to 140,000 row writes/s for write and 24,000 row writes/s for transaction after the phase-h campaign. The hook benchmark is a comparable report; its threshold is open (phase-h PRD section 8, item 2).
+Performance must meet or exceed the corresponding atm-core median for both SQLite cases; Rand raised the median floors to 140,000 row writes/s for write and 24,000 row writes/s for transaction after the phase-h campaign. The hook benchmark is a comparison; its pass threshold is open (phase-h PRD section 8, item 2).
 
 ### Success Criteria
 
 **Acceptance Criteria:**
 
-- [ ] The SQLite campaign report in `site/reports/` shows the floor and the atm-core comparison at the release tag.
-- [ ] The hook report in `site/reports/` shows cold and warm median and 99th percentile latency for each of the three jobs at the release tag.
+- [ ] At the release tag, the measured SQLite write and transaction medians are at least 140,000 and 24,000 row writes per second, and each is at least the atm-core median on the same host.
+- [ ] At the release tag, the SQLite write benchmark records zero errors.
+- [ ] At the release tag, cold and warm median and 99th percentile call latency are measured for each of the three hook jobs.
 
 ---
 
