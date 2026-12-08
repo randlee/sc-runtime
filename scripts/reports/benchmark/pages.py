@@ -46,7 +46,6 @@ UI = dict(
         "Metric / unit",
         "Median",
         "Mean / observed",
-        "p99 (nearest rank)",
         "Sigma",
         "Min",
         "Max",
@@ -110,7 +109,6 @@ def rows_for(report):
                             for k in (
                                 "median",
                                 "mean",
-                                "p99",
                                 "sigma",
                                 "min",
                                 "max",
