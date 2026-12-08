@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
-"""Convert retained campaign values without changing the original audit trail."""
+"""One-time qualified conversion from immutable campaign blobs to report data."""
 
 from __future__ import annotations
-
 import argparse
 import hashlib
 import json
@@ -13,8 +12,9 @@ import subprocess
 import tomllib
 
 ROOT = Path(__file__).resolve().parents[3]
-VERSION = "1"
+VERSION = "2"
 CONFIG = "release/benchmark-report.toml"
+DATA_ROOT = "site/reports/benchmark/data"
 
 
 def git(root, *args):
@@ -50,99 +50,105 @@ def source(root, commit, path):
 
 
 def convert(payload, benchmark, campaign_id, config):
-    """Pure conversion: all numeric values derive from the supplied campaign."""
-    sqlite = benchmark == "sqlite"
-    measured = payload.get("git_sha") or payload.get("commits", {}).get("sc-runtime")
     stamp = campaign_id.split("-")[0]
     utc = (
         payload.get("utc")
         or f"{stamp[:4]}-{stamp[4:6]}-{stamp[6:8]}T{stamp[9:11]}:{stamp[11:13]}:{stamp[13:15]}Z"
     )
     result = dict(
-        schema="sc-bench-report/1",
+        schema="sc-bench-report/2",
+        revision=2,
+        release=payload.get("benchmark_tag") or "unavailable",
         provenance=dict(
             repo=config["repo"],
             benchmark=benchmark,
             campaign_id=campaign_id,
             utc=utc,
-            host=payload.get("host"),
-            account=payload.get("account"),
+            host=payload.get("host", "unavailable"),
+            account=payload.get("account", "unavailable"),
             controlled_host=payload.get("controlled_host"),
-            measured_commit=measured,
+            measured_commit=payload.get("git_sha")
+            or payload.get("commits", {}).get("sc-runtime"),
             benchmark_tag=payload.get("benchmark_tag"),
-            toolchain=payload.get("rustc"),
-            profile=payload.get("cargo_profile"),
-            harness=payload.get("harness"),
-            references=payload.get("commits", {}),
+            toolchain=payload.get("rustc", "unavailable"),
+            profile=payload.get("cargo_profile", "unavailable"),
+            harness=payload.get("harness", "unavailable"),
+            branch=payload.get("branch", "unavailable"),
+            machine={
+                k: payload.get("machine", {}).get(k, "unavailable")
+                for k in ("model", "cpu", "cores", "memory", "os")
+            },
         ),
         description=config[benchmark]["description"],
-        limitations=payload.get("limitations", []),
         metrics=[],
+        recorded_passed=payload.get("passed"),
         verdict="MEASURED",
         rule="Descriptive measurement; no threshold",
     )
-    if sqlite:
-        # The original SQLite runner always uses release, documented by its retained source.
-        result["provenance"]["profile"] = "release"
-        result["provenance"]["harness"] = config["sqlite"]["harness"]
+    if benchmark == "sqlite":
+        result["provenance"].update(
+            profile="release", harness=config["sqlite"]["harness"]
+        )
         for case, data in payload["cases"].items():
-            sides = {}
-            for side, samples in data["runs"].items():
-                runs = []
-                for sample in samples:
-                    interval = stats(sample["interval_rates"])
-                    runs.append(
-                        {
-                            **{
-                                k: sample[k]
-                                for k in (
-                                    "repetition",
-                                    "execution_index",
-                                    "seconds",
-                                    "admitted",
-                                    "completed",
-                                    "rows_found",
-                                    "errors",
-                                    "interval_count",
-                                )
-                            },
-                            "value": interval["median"],
-                            "interval_stats": interval,
-                        }
+            runs = []
+            for sample in data["runs"]["sc-runtime"]:
+                interval = stats(sample["interval_rates"])
+                run = {
+                    k: sample[k]
+                    for k in (
+                        "repetition",
+                        "execution_index",
+                        "seconds",
+                        "admitted",
+                        "completed",
+                        "rows_found",
+                        "errors",
+                        "interval_count",
                     )
-                sides[side] = dict(
-                    runs=runs, aggregates=stats([r["value"] for r in runs])
-                )
+                }
+                run.update(value=interval["median"], interval_stats=interval)
+                for key in (
+                    "observed_journal_mode",
+                    "synchronous",
+                    "source_cited_per_connection_settings",
+                    "transactions",
+                    "rate_unit",
+                ):
+                    if key in sample:
+                        run[key] = sample[key]
+                runs.append(run)
+            aggregate = stats([r["value"] for r in runs])
             floor = config["sqlite"]["floors"][case]
-            passed = sides["sc-runtime"]["aggregates"]["median"] >= max(
-                floor, sides["atm-core"]["aggregates"]["median"]
+            passed = aggregate["median"] >= floor and all(
+                r["errors"] == 0 and r["admitted"] == r["completed"] == r["rows_found"]
+                for r in runs
             )
             result["metrics"].append(
                 dict(
                     id=case,
-                    unit="operations/s",
+                    unit="row writes/s",
                     direction="higher",
                     floor=floor,
-                    rule="runtime median >= floor and reference median",
-                    sides=sides,
+                    rule="runtime median >= floor; zero errors; equal row accounting",
                     verdict="PASS" if passed else "FAIL",
+                    sides={"sc-runtime": dict(runs=runs, aggregates=aggregate)},
                 )
             )
         result["verdict"] = (
             "PASS" if all(m["verdict"] == "PASS" for m in result["metrics"]) else "FAIL"
         )
-        result["rule"] = "All throughput floors and reference comparisons pass"
+        result["rule"] = (
+            "Current throughput floors, zero errors and equal row accounting"
+        )
     elif benchmark == "hook":
         for case in payload["cases"]:
             for state in ("cold", "warm"):
                 samples = case[state + "_ns"]
-                values = [v / 1_000_000 for v in samples]
-                aggregates = stats(values)
-                aggregates["median"] = statistics.median(samples) / 1_000_000
-                aggregates["p99"] = (
+                aggregate = stats([v / 1_000_000 for v in samples])
+                aggregate["median"] = statistics.median(samples) / 1_000_000
+                aggregate["p99"] = (
                     sorted(samples)[math.ceil(len(samples) * 0.99) - 1] / 1_000_000
                 )
-                result["revision"] = 1
                 result["metrics"].append(
                     dict(
                         id=case["kind"] + "-" + state,
@@ -158,15 +164,14 @@ def convert(payload, benchmark, campaign_id, config):
                                 samples=samples,
                                 sample_unit="ns",
                                 runs=[],
-                                aggregates=aggregates,
+                                aggregates=aggregate,
                             )
                         },
                     )
                 )
     else:
         for case in payload.get("cases", []):
-            value = case.get("ms_per_run")
-            if value is None:
+            if case.get("ms_per_run") is None:
                 continue
             result["metrics"].append(
                 dict(
@@ -174,14 +179,14 @@ def convert(payload, benchmark, campaign_id, config):
                     unit="ms",
                     direction="lower",
                     floor=None,
-                    rule="Historical mean only; distribution unavailable",
+                    rule="Historical mean from original campaign; distribution unavailable",
                     verdict=case.get("status", "MEASURED"),
                     sides={
                         case.get("label", case["id"]): dict(
                             runs=[],
                             aggregates=dict(
                                 count=case.get("timed_iters"),
-                                mean=value,
+                                mean=case["ms_per_run"],
                                 median=None,
                                 p99=None,
                                 sigma=None,
@@ -192,10 +197,44 @@ def convert(payload, benchmark, campaign_id, config):
                     },
                 )
             )
+        for case in payload.get("cases", []):
+            for field, unit in (
+                ("in_process_rss_bytes", "bytes"),
+                ("subprocess_rss_bytes", "bytes"),
+                ("total_ms", "ms"),
+            ):
+                value = case.get(field)
+                if value is None:
+                    continue
+                result["metrics"].append(
+                    dict(
+                        id=case["id"] + "-" + field,
+                        unit=unit,
+                        direction="lower",
+                        floor=None,
+                        rule="Original campaign observation: " + field,
+                        verdict=case.get("status", "MEASURED"),
+                        measurement="observed",
+                        sides={
+                            case.get("label", case["id"]): dict(
+                                runs=[],
+                                aggregates=dict(
+                                    count=1,
+                                    mean=value,
+                                    median=None,
+                                    p99=None,
+                                    sigma=None,
+                                    min=None,
+                                    max=None,
+                                ),
+                            )
+                        },
+                    )
+                )
     return result
 
 
-def convert_file(root, path, benchmark, config):
+def convert_one(root, path, benchmark, config):
     commit = config["source_commit"]
     raw = json.loads(git(root, "show", f"{commit}:{path}"))
     campaign_id = raw.get("campaign_id") or (
@@ -215,19 +254,23 @@ def convert_file(root, path, benchmark, config):
             "status",
             "report_html",
             "benchmark_tag",
+            "error",
         }
         if original != {k: v for k, v in raw.items() if k not in excluded}:
-            raise ValueError("SQLite report differs from original campaign")
+            raise ValueError("SQLite report differs from raw campaign")
         rows = [
             json.loads(line)
             for line in git(root, "show", f"{commit}:{raw['raw_samples']}").splitlines()
         ]
         recorded = [
-            r for c in original["cases"].values() for s in c["runs"].values() for r in s
+            r
+            for c in original["cases"].values()
+            for side in c["runs"].values()
+            for r in side
         ]
         key = lambda r: (r["case"], r["side"], r["repetition"])
         if sorted(rows, key=key) != sorted(recorded, key=key):
-            raise ValueError("SQLite samples differ from original campaign")
+            raise ValueError("SQLite raw samples differ from campaign")
     result["source"] = dict(
         files=[source(root, commit, p) for p in paths],
         converter="scripts/reports/benchmark/convert.py",
@@ -236,17 +279,13 @@ def convert_file(root, path, benchmark, config):
     return result
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--root", type=Path, default=ROOT)
-    args = parser.parse_args()
-    config = tomllib.loads((args.root / CONFIG).read_text())
+def conversions(root, config):
+    reports = []
     files = (
-        git(args.root, "ls-tree", "-r", "--name-only", config["source_commit"])
+        git(root, "ls-tree", "-r", "--name-only", config["source_commit"])
         .decode()
         .splitlines()
     )
-    count = 0
     for path in files:
         benchmark = next(
             (
@@ -262,21 +301,83 @@ def main():
         ) and path.endswith("/campaign.json"):
             benchmark = "sqlite"
         if benchmark:
-            report = convert_file(args.root, path, benchmark, config)
-            target = (
-                args.root
-                / "site/benchmarks"
-                / benchmark
-                / (
-                    report["provenance"]["campaign_id"]
-                    + ("-report-1" if benchmark == "hook" else "")
-                    + ".json"
-                )
+            reports.append(convert_one(root, path, benchmark, config))
+    return annotate(reports)
+
+
+def annotate(reports):
+    reports.sort(key=lambda r: (r["provenance"]["utc"], r["provenance"]["campaign_id"]))
+    history = {}
+    seen = set()
+    for report in reports:
+        unique = (
+            report["provenance"]["benchmark"],
+            report["release"],
+            report["provenance"]["utc"],
+        )
+        if unique in seen:
+            raise ValueError(
+                "ambiguous final run: duplicate recorded time within release"
             )
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_text(json.dumps(report, indent=2, allow_nan=False) + "\n")
-            count += 1
-    print(f"Converted {count} retained campaigns; originals unchanged")
+        seen.add(unique)
+        for metric in report["metrics"]:
+            for side, record in metric["sides"].items():
+                key = (report["provenance"]["benchmark"], metric["id"], side)
+                previous = history.get(key, [])
+                average = statistics.mean(previous) if previous else None
+                value = record["aggregates"].get("median")
+                if value is None:
+                    value = record["aggregates"]["mean"]
+                record.update(
+                    historical_average=average,
+                    historical_count=len(previous),
+                    change_percent=((value / average - 1) * 100) if average else None,
+                )
+                history.setdefault(key, []).append(value)
+        report["historical_rule"] = (
+            "Mean of earlier campaign metric values, excluding this run; historical Monty values are original campaign means."
+        )
+        report["verdict_origin"] = (
+            "Derived from current floors at conversion"
+            if report["provenance"]["benchmark"] == "sqlite"
+            else "Descriptive measurement; no threshold"
+        )
+        report["recorded_flag_note"] = (
+            "Raw recorded passed=true differs from current floor verdict FAIL."
+            if report["recorded_passed"] is True and report["verdict"] == "FAIL"
+            else ""
+        )
+    return reports
+
+
+def convert_file(root, path, benchmark, config):
+    return next(
+        r
+        for r in conversions(root, config)
+        if r["source"]["files"][0]["path"] == path
+        and r["provenance"]["benchmark"] == benchmark
+    )
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--root", type=Path, default=ROOT)
+    args = parser.parse_args()
+    config = tomllib.loads((args.root / CONFIG).read_text())
+    reports = conversions(args.root, config)
+    for report in reports:
+        target = (
+            args.root
+            / DATA_ROOT
+            / report["provenance"]["benchmark"]
+            / (report["provenance"]["campaign_id"] + "-report-2.json")
+        )
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(json.dumps(report, indent=2, allow_nan=False) + "\n")
+    from pages import build_pages
+
+    build_pages(args.root, reports, config)
+    print(f"Converted {len(reports)} retained campaigns; original audit unchanged")
 
 
 if __name__ == "__main__":

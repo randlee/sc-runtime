@@ -1,31 +1,8 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Benchmark results</title><link rel="stylesheet" href="{{ asset_prefix }}report.css"></head>
-<body class="variant-{{ variant }}">
-<header><div class="topline"><span class="wordmark">Runtime / Benchmarks</span><nav><a href="{{ link_prefix }}index.html">All results</a><a href="{% if provenance is defined %}{{ data_filename }}{% else %}{{ link_prefix }}index.json{% endif %}">Data</a></nav></div>
-<p class="eyebrow">Measured performance · retained campaign data</p>
-{% if variant == 'a' %}<h1>Performance, with the evidence.</h1><p class="intro">Throughput above the floor. Latency without guesswork. Real measurements, their distributions, and the conditions behind them.</p>
-{% elif variant == 'b' %}<h1>Compare the result.<br>Understand the range.</h1><p class="intro">Median performance across measured releases. Distributions stay visible, floors stay fixed, and failed campaigns stay in the picture.</p>
-{% else %}<h1>Benchmark measurements</h1><p class="intro">Full metric table, release trends, and source provenance. Row writes/s for SQLite; milliseconds for hooks and historical rendering comparisons.</p>{% endif %}
-<span class="tag">Release builds · controlled-host campaign history</span></header>
-<main>
-{% if reports is defined %}
-<script id="report-data" type="application/json">{{ reports | tojson }}</script>
-<section class="scorecards" aria-label="Latest SQLite summary" id="scorecards"></section>
-{% if variant == 'c' %}<div class="section-heading"><h2>Latest measurements</h2><span class="muted">One row per case and side · trends use retained campaigns</span></div><section class="card table-wrap" id="metric-table"></section>{% endif %}
-<div class="section-heading"><h2>{% if variant == 'a' %}A history of measured results{% elif variant == 'b' %}Throughput against the floor{% else %}Metric trends across releases{% endif %}</h2><span class="muted">No interpolated or invented measurements</span></div>
-<p class="legend">SQLite: body = mean ±1σ across run medians; whiskers = min…p99; dot = median. Reference is grey. Dotted line = required floor. Historical rendering comparisons show means only.</p>
-<section class="grid" id="charts" aria-label="Metric history charts"></section>
-{% if variant != 'c' %}<div class="section-heading"><h2>Latest measurements</h2><span class="muted">Full precision is retained in the linked JSON</span></div><section class="card table-wrap" id="metric-table"></section>{% endif %}
-<div class="section-heading"><h2>What each benchmark measures</h2></div><section class="card" id="descriptions"></section>
-<div class="section-heading"><h2>Campaigns &amp; provenance</h2><span class="muted">All retained results, including failures</span></div><section class="card table-wrap" id="archive"></section>
-{% else %}
-<script id="report-data" type="application/json">[{{ {'provenance':provenance,'metrics':metrics,'description':description,'limitations':limitations,'verdict':verdict,'rule':rule,'source':source} | tojson }}]</script>
-<section class="card">
-{% set embedded = true %}
-@<panel.xhtml.j2>
-</section>
-<div class="section-heading"><h2>Measurement distribution</h2></div><p class="legend">Body = mean ±1σ across run medians. Whiskers = min…p99. Dot = median. Sample details are available in the chart tooltip.</p><section class="grid" id="charts"></section>
-{% endif %}
-</main><footer>Statistics are derived from retained observations; missing historical values are shown as unavailable. Presentation does not determine release eligibility. Charts: Apache ECharts 5.6.0 (vendored locally).</footer>
-<script>window.benchmarkView = {variant: "{{ variant }}", linkPrefix: "{{ link_prefix }}"};</script><script src="{{ asset_prefix }}echarts-5.6.0.min.js"></script><script src="{{ asset_prefix }}report.js"></script>
-</body></html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{{ title | e }}</title><style>@@BENCHMARK_CSS@@</style></head>
+<body class="variant-{{ variant }}"><header><nav><a href="{{ ui.home_href | e }}">{{ ui.home | e }}</a></nav><h1>{{ title | e }}</h1><p class="intro">{{ intro | e }}</p></header><main>
+{% if recent %}<section class="card table-wrap"><h2>{{ ui.recent | e }}</h2><table><thead><tr><th>{{ ui.benchmark | e }}</th><th>{{ ui.release | e }}</th><th>{{ ui.metric | e }}</th><th>{{ ui.value | e }}</th><th>{{ ui.result | e }}</th><th>{{ ui.report | e }}</th></tr></thead><tbody>{% for row in recent %}<tr>{% for cell in row.cells %}<td>{{ cell | e }}</td>{% endfor %}<td><a href="{{ row.href | e }}">{{ ui.report | e }}</a></td></tr>{% endfor %}</tbody></table></section>{% endif %}
+{% if charts %}<div class="section-heading"><h2>{{ ui.history | e }}</h2></div><section class="grid">{% for chart in charts %}<article class="card chart-card"><div class="chart-label"><h3>{{ chart.title | e }}</h3><p class="legend">{{ chart.caption | e }}</p></div><div class="metric-chart" data-chart="{{ loop.index0 }}" role="img" aria-label="{{ chart.title | e }}"></div></article>{% endfor %}</section>{% endif %}
+{% if links %}<section class="card"><h2>{{ ui.details | e }}</h2><ul>{% for link in links %}<li><a href="{{ link.href | e }}">{{ link.label | e }}</a></li>{% endfor %}</ul></section>{% endif %}
+{% if sections %}<div class="section-heading"><h2>{{ ui.runs | e }}</h2></div><p>{{ ui.historical | e }}</p>{% for run in sections %}<section class="card run"><h2>{{ run.title | e }}</h2><p>{{ run.time | e }} · <strong class="{{ run.verdict | lower | e }}">{{ run.verdict | e }}</strong></p><p>{{ run.verdict_origin | e }}</p>{% if run.note %}<p class="fail">{{ run.note | e }}</p>{% endif %}<div class="table-wrap"><table><thead><tr>{% for label in ui.table_headers %}<th>{{ label | e }}</th>{% endfor %}</tr></thead><tbody>{% for row in run.rows %}<tr>{% for cell in row.cells %}<td>{{ cell | e }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div><h3>{{ ui.provenance | e }}</h3><dl>{% for field in run.provenance %}<dt>{{ field.label | e }}</dt><dd>{{ field.value | e }}</dd>{% endfor %}</dl></section>{% endfor %}{% endif %}
+</main><footer>{{ ui.footer | e }}</footer><script id="report-data" type="application/json">{{ {'charts':charts} | tojson }}</script><script>@@ECHARTS_JS@@</script><script>@@BENCHMARK_JS@@</script></body></html>

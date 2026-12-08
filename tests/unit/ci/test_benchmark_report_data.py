@@ -24,7 +24,7 @@ class ReportDataTests(unittest.TestCase):
 
     def test_each_conversion_matches_retained_git_input(self):
         config = tomllib.loads((ROOT / converter.CONFIG).read_text())
-        for path in (ROOT / "site/benchmarks").glob("*/*.json"):
+        for path in (ROOT / "site/reports/benchmark/data").glob("*/*.json"):
             with self.subTest(path=path.name):
                 actual = json.loads(path.read_text())
                 original = converter.convert_file(
@@ -37,20 +37,25 @@ class ReportDataTests(unittest.TestCase):
 
     def test_current_sqlite_values_preserve_full_precision(self):
         data = json.loads(
-            (ROOT / "site/benchmarks/sqlite/20261208T073701Z-rand-m5.json").read_text()
+            (
+                ROOT
+                / "site/reports/benchmark/data/sqlite/20261208T073701Z-rand-m5-report-2.json"
+            ).read_text()
         )
-        expected = [
-            (159949.10615251242, 44936.58761481897),
-            (25594.73773272268, 20570.413840806847),
-        ]
-        for metric, values in zip(data["metrics"], expected):
-            for side, value in zip(("sc-runtime", "atm-core"), values):
-                self.assertEqual(metric["sides"][side]["aggregates"]["median"], value)
-                self.assertEqual(len(metric["sides"][side]["runs"]), 10)
+        expected = [159949.10615251242, 25594.73773272268]
+        for metric, value in zip(data["metrics"], expected):
+            self.assertEqual(
+                metric["sides"]["sc-runtime"]["aggregates"]["median"], value
+            )
+            self.assertEqual(len(metric["sides"]["sc-runtime"]["runs"]), 10)
+            self.assertEqual(set(metric["sides"]), {"sc-runtime"})
 
     def test_historical_floor_miss_stays_fail(self):
         data = json.loads(
-            (ROOT / "site/benchmarks/sqlite/20261206T001158Z-rand-m5.json").read_text()
+            (
+                ROOT
+                / "site/reports/benchmark/data/sqlite/20261206T001158Z-rand-m5-report-2.json"
+            ).read_text()
         )
         self.assertEqual(data["verdict"], "FAIL")
         self.assertEqual(
@@ -59,7 +64,7 @@ class ReportDataTests(unittest.TestCase):
         )
 
     def test_hook_medians_match_integer_first_calculation(self):
-        for path in (ROOT / "site/benchmarks/hook").glob("*.json"):
+        for path in (ROOT / "site/reports/benchmark/data/hook").glob("*.json"):
             data = json.loads(path.read_text())
             for metric in data["metrics"]:
                 for side in metric["sides"].values():
@@ -68,14 +73,49 @@ class ReportDataTests(unittest.TestCase):
                         statistics.median(side["samples"]) / 1_000_000,
                     )
 
+    def test_historical_average_recomputes_from_prior_raw_runs(self):
+        root = ROOT / "site/reports/benchmark/data/sqlite"
+        reports = [json.loads(p.read_text()) for p in sorted(root.glob("*.json"))]
+        prior = []
+        for report in reports[:-1]:
+            entry = report["source"]["files"][0]
+            raw = json.loads(
+                converter.git(ROOT, "show", entry["commit"] + ":" + entry["path"])
+            )
+            prior.append(
+                statistics.median(
+                    [
+                        statistics.median(r["interval_rates"])
+                        for r in raw["cases"]["write"]["runs"]["sc-runtime"]
+                    ]
+                )
+            )
+        record = reports[-1]["metrics"][0]["sides"]["sc-runtime"]
+        self.assertEqual(record["historical_average"], statistics.mean(prior))
+        self.assertEqual(record["historical_count"], 2)
+
+    def test_release_pages_keep_all_untagged_runs_and_main_uses_final_only(self):
+        pages = ROOT / "site/reports/benchmark/pages"
+        history = json.loads((pages / "monty-unavailable.json").read_text())
+        self.assertEqual(len(history["sections"]), 17)
+        times = [run["time"] for run in history["sections"]]
+        self.assertEqual(times, sorted(times, reverse=True))
+        main = json.loads((pages / "index.json").read_text())
+        chart = next(c for c in main["charts"] if c["title"] == "monty / monty")
+        self.assertEqual(len(chart["option"]["series"][0]["data"]), 1)
+        self.assertEqual(len(chart["option"]["xAxis"]["data"]), 1)
+
     def test_schema_supports_another_repository_benchmark(self):
         import jsonschema
 
         schema = json.loads(
-            (ROOT / "schemas/sc-bench-report-1.schema.json").read_text()
+            (ROOT / "schemas/sc-bench-report-2.schema.json").read_text()
         )
         data = json.loads(
-            (ROOT / "site/benchmarks/sqlite/20261208T073701Z-rand-m5.json").read_text()
+            (
+                ROOT
+                / "site/reports/benchmark/data/sqlite/20261208T073701Z-rand-m5-report-2.json"
+            ).read_text()
         )
         data["provenance"]["benchmark"] = "compiler-throughput"
         data["provenance"]["repo"] = "https://example.invalid/another-repository"
@@ -85,7 +125,7 @@ class ReportDataTests(unittest.TestCase):
         import jsonschema
 
         schema = json.loads(
-            (ROOT / "schemas/sc-bench-report-1.schema.json").read_text()
+            (ROOT / "schemas/sc-bench-report-2.schema.json").read_text()
         )
-        for path in (ROOT / "site/benchmarks").glob("*/*.json"):
+        for path in (ROOT / "site/reports/benchmark/data").glob("*/*.json"):
             jsonschema.validate(json.loads(path.read_text()), schema)

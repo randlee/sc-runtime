@@ -134,13 +134,13 @@ SQLite and sc-config-py crates.
 
 The benchmark release preflight check (`scripts/check_benchmark_tag.py`) passes
 only when the tag `benchmark-v<version>` exists on origin, committed campaigns
-under `site/benchmarks/hook/` and `site/benchmarks/sqlite/` name
+under `site/reports/benchmark/data/hook/` and `site/reports/benchmark/data/sqlite/` name
 that tag's commit, and no `*.rs`,
 `*Cargo.toml`, `Cargo.lock`, `rust-toolchain*` or `scripts/benchmark` path
 differs between the tag and the release commit. A failed publish or a change
 outside those paths needs no new campaign.
 
-The [benchmark overview](../../site/benchmarks/index.html) includes all suites.
+The [benchmark overview](../../site/reports/benchmark/index.html) includes all suites.
 New report data is converted from the retained audit trail and independently
 reviewed; HTML and XHTML are rendered with sc-compose. The existing sc-publish
 `benchmark-pass` check validates data against source blobs in Git history,

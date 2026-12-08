@@ -1,0 +1,396 @@
+{
+  "schema": "sc-bench-page/1",
+  "kind": "runs",
+  "ui": {
+    "home_href": "index.html",
+    "title": "Benchmark results",
+    "intro": "Runtime throughput and latency across measured releases.",
+    "recent": "Recent results",
+    "history": "Final run per release",
+    "runs": "All runs, newest first",
+    "provenance": "Provenance",
+    "method": "Method",
+    "details": "Run reports",
+    "data": "JSON",
+    "home": "Benchmarks",
+    "statistics": "Every measured metric",
+    "footer": "Final run = newest recorded time within a recorded release; ties are errors. Untagged releases are unavailable. Raw audit files are retained.",
+    "historical": "Historical average = mean of earlier campaign values, excluding this run. Historical Monty measurements are original campaign means.",
+    "benchmark": "Benchmark",
+    "release": "Release",
+    "metric": "Metric",
+    "value": "Value",
+    "result": "Result",
+    "report": "Run report",
+    "table_headers": [
+      "Metric / unit",
+      "Median",
+      "Mean / observed",
+      "p99",
+      "Sigma",
+      "Min",
+      "Max",
+      "Count",
+      "Floor",
+      "Prior average",
+      "Change",
+      "Result"
+    ],
+    "provenance_labels": {
+      "branch": "Branch",
+      "measured_commit": "Commit",
+      "benchmark_tag": "Tag",
+      "toolchain": "Toolchain",
+      "utc": "Time (UTC)",
+      "host": "Machine",
+      "account": "Account",
+      "profile": "Profile",
+      "harness": "Harness"
+    },
+    "machine_labels": {
+      "model": "Model",
+      "cpu": "CPU",
+      "cores": "Cores",
+      "memory": "Memory",
+      "os": "OS"
+    },
+    "median": "Median",
+    "band": "Mean \u00b11\u03c3; whiskers min\u2026p99",
+    "floor": "Floor",
+    "distribution": "Distribution across run medians"
+  },
+  "title": "sqlite \u00b7 benchmark-v0.5.0-rc.2",
+  "intro": "Ten alternating 20-second processes per side and case. Each run value is the median interval rate; the reported median is the median of ten run values. Writes use fresh connections. Read fanout and mixed workloads are excluded.",
+  "recent": [],
+  "links": [],
+  "charts": [
+    {
+      "title": "sqlite / write",
+      "caption": "Mean \u00b11\u03c3; whiskers min\u2026p99",
+      "option": {
+        "animation": false,
+        "grid": {
+          "left": 68,
+          "right": 20,
+          "top": 38,
+          "bottom": 58
+        },
+        "tooltip": {
+          "trigger": "axis",
+          "confine": true
+        },
+        "xAxis": {
+          "type": "category",
+          "data": [
+            "v0.5.0-rc.2 \u00b7 2026-12-08"
+          ],
+          "axisLabel": {
+            "hideOverlap": true,
+            "interval": "auto",
+            "fontSize": 10
+          }
+        },
+        "yAxis": {
+          "type": "value",
+          "name": "row writes/s",
+          "axisLabel": {
+            "hideOverlap": true,
+            "showMinLabel": false
+          },
+          "nameTextStyle": {
+            "align": "left",
+            "fontSize": 11
+          },
+          "splitLine": {
+            "lineStyle": {
+              "color": "#edf0f4"
+            }
+          },
+          "min": 136317.27381807053,
+          "max": 168234.23406145928
+        },
+        "series": [
+          {
+            "name": "Mean \u00b11\u03c3; whiskers min\u2026p99",
+            "type": "candlestick",
+            "data": [
+              {
+                "value": [
+                  158530.2502627612,
+                  161983.73042975477,
+                  158328.05573147562,
+                  164551.50787952982
+                ],
+                "tooltip": "20261208T073701Z-rand-m5<br>write \u00b7 row writes/s<br>Median: 159,949<br>Mean: 160,257<br>p99: 164,552<br>Sigma: 1,727<br>Min: 158,328<br>Floor: 140,000<br>PASS<br>Run 1: 164,552; errors 0<br>Run 2: 161,721; errors 0<br>Run 3: 159,177; errors 0<br>Run 4: 159,883; errors 0<br>Run 5: 158,328; errors 0<br>Run 6: 158,753; errors 0<br>Run 7: 159,040; errors 0<br>Run 8: 160,890; errors 0<br>Run 9: 160,211; errors 0<br>Run 10: 160,015; errors 0",
+                "itemStyle": {
+                  "color": "#087c65",
+                  "color0": "#087c65",
+                  "borderColor": "#087c65",
+                  "borderColor0": "#087c65"
+                }
+              }
+            ],
+            "itemStyle": {
+              "color": "#087c65",
+              "color0": "#087c65",
+              "borderColor": "#087c65",
+              "borderColor0": "#087c65",
+              "borderWidth": 0
+            },
+            "barMaxWidth": 30,
+            "symbolSize": 7,
+            "connectNulls": false,
+            "markLine": {
+              "symbol": "none",
+              "silent": true,
+              "label": {
+                "formatter": "Floor 140,000",
+                "position": "insideEndTop"
+              },
+              "lineStyle": {
+                "type": "dashed",
+                "color": "#a8b3c0"
+              },
+              "data": [
+                {
+                  "yAxis": 140000
+                }
+              ]
+            }
+          },
+          {
+            "name": "Median",
+            "type": "scatter",
+            "data": [
+              {
+                "value": 159949.10615251242,
+                "tooltip": "20261208T073701Z-rand-m5<br>write \u00b7 row writes/s<br>Median: 159,949<br>Mean: 160,257<br>p99: 164,552<br>Sigma: 1,727<br>Min: 158,328<br>Floor: 140,000<br>PASS<br>Run 1: 164,552; errors 0<br>Run 2: 161,721; errors 0<br>Run 3: 159,177; errors 0<br>Run 4: 159,883; errors 0<br>Run 5: 158,328; errors 0<br>Run 6: 158,753; errors 0<br>Run 7: 159,040; errors 0<br>Run 8: 160,890; errors 0<br>Run 9: 160,211; errors 0<br>Run 10: 160,015; errors 0"
+              }
+            ],
+            "symbolSize": 7,
+            "itemStyle": {
+              "color": "#182d44"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "title": "sqlite / transaction",
+      "caption": "Mean \u00b11\u03c3; whiskers min\u2026p99",
+      "option": {
+        "animation": false,
+        "grid": {
+          "left": 68,
+          "right": 20,
+          "top": 38,
+          "bottom": 58
+        },
+        "tooltip": {
+          "trigger": "axis",
+          "confine": true
+        },
+        "xAxis": {
+          "type": "category",
+          "data": [
+            "v0.5.0-rc.2 \u00b7 2026-12-08"
+          ],
+          "axisLabel": {
+            "hideOverlap": true,
+            "interval": "auto",
+            "fontSize": 10
+          }
+        },
+        "yAxis": {
+          "type": "value",
+          "name": "row writes/s",
+          "axisLabel": {
+            "hideOverlap": true,
+            "showMinLabel": false
+          },
+          "nameTextStyle": {
+            "align": "left",
+            "fontSize": 11
+          },
+          "splitLine": {
+            "lineStyle": {
+              "color": "#edf0f4"
+            }
+          },
+          "min": 23000,
+          "max": 26910.34373309755
+        },
+        "series": [
+          {
+            "name": "Mean \u00b11\u03c3; whiskers min\u2026p99",
+            "type": "candlestick",
+            "data": [
+              {
+                "value": [
+                  25419.082910710265,
+                  25804.64498788252,
+                  25347.5253451807,
+                  25910.34373309755
+                ],
+                "tooltip": "20261208T073701Z-rand-m5<br>transaction \u00b7 row writes/s<br>Median: 25,595<br>Mean: 25,612<br>p99: 25,910<br>Sigma: 193<br>Min: 25,348<br>Floor: 24,000<br>PASS<br>Run 1: 25,666; errors 0<br>Run 2: 25,845; errors 0<br>Run 3: 25,499; errors 0<br>Run 4: 25,348; errors 0<br>Run 5: 25,524; errors 0<br>Run 6: 25,363; errors 0<br>Run 7: 25,756; errors 0<br>Run 8: 25,765; errors 0<br>Run 9: 25,443; errors 0<br>Run 10: 25,910; errors 0",
+                "itemStyle": {
+                  "color": "#087c65",
+                  "color0": "#087c65",
+                  "borderColor": "#087c65",
+                  "borderColor0": "#087c65"
+                }
+              }
+            ],
+            "itemStyle": {
+              "color": "#087c65",
+              "color0": "#087c65",
+              "borderColor": "#087c65",
+              "borderColor0": "#087c65",
+              "borderWidth": 0
+            },
+            "barMaxWidth": 30,
+            "symbolSize": 7,
+            "connectNulls": false,
+            "markLine": {
+              "symbol": "none",
+              "silent": true,
+              "label": {
+                "formatter": "Floor 24,000",
+                "position": "insideEndTop"
+              },
+              "lineStyle": {
+                "type": "dashed",
+                "color": "#a8b3c0"
+              },
+              "data": [
+                {
+                  "yAxis": 24000
+                }
+              ]
+            }
+          },
+          {
+            "name": "Median",
+            "type": "scatter",
+            "data": [
+              {
+                "value": 25594.73773272268,
+                "tooltip": "20261208T073701Z-rand-m5<br>transaction \u00b7 row writes/s<br>Median: 25,595<br>Mean: 25,612<br>p99: 25,910<br>Sigma: 193<br>Min: 25,348<br>Floor: 24,000<br>PASS<br>Run 1: 25,666; errors 0<br>Run 2: 25,845; errors 0<br>Run 3: 25,499; errors 0<br>Run 4: 25,348; errors 0<br>Run 5: 25,524; errors 0<br>Run 6: 25,363; errors 0<br>Run 7: 25,756; errors 0<br>Run 8: 25,765; errors 0<br>Run 9: 25,443; errors 0<br>Run 10: 25,910; errors 0"
+              }
+            ],
+            "symbolSize": 7,
+            "itemStyle": {
+              "color": "#182d44"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "sections": [
+    {
+      "title": "20261208T073701Z-rand-m5",
+      "time": "2026-12-08T07:37:01Z",
+      "verdict": "PASS",
+      "note": "",
+      "verdict_origin": "Derived from current floors at conversion",
+      "rows": [
+        {
+          "cells": [
+            "write / sc-runtime \u00b7 row writes/s",
+            "159,949",
+            "160,257",
+            "164,552",
+            "1,727",
+            "158,328",
+            "164,552",
+            "10",
+            "140,000",
+            "141,162",
+            "+13.31%",
+            "PASS"
+          ],
+          "verdict": "PASS"
+        },
+        {
+          "cells": [
+            "transaction / sc-runtime \u00b7 row writes/s",
+            "25,595",
+            "25,612",
+            "25,910",
+            "193",
+            "25,348",
+            "25,910",
+            "10",
+            "24,000",
+            "25,509",
+            "+0.34%",
+            "PASS"
+          ],
+          "verdict": "PASS"
+        }
+      ],
+      "provenance": [
+        {
+          "label": "Branch",
+          "value": "unavailable"
+        },
+        {
+          "label": "Commit",
+          "value": "69320c25bc91a3e090450ec67cb6ab4b32ed42f5"
+        },
+        {
+          "label": "Tag",
+          "value": "benchmark-v0.5.0-rc.2"
+        },
+        {
+          "label": "Toolchain",
+          "value": "rustc 1.98.1 (48a229cea 2026-09-01)\nbinary: rustc\ncommit-hash: 48a229ceaefd4985c50990b14116b6d856af0985\ncommit-date: 2026-09-01\nhost: aarch64-apple-darwin\nrelease: 1.98.1\nLLVM version: 22.1.8"
+        },
+        {
+          "label": "Time (UTC)",
+          "value": "2026-12-08T07:37:01Z"
+        },
+        {
+          "label": "Machine",
+          "value": "rand-m5.local"
+        },
+        {
+          "label": "Account",
+          "value": "atmbench"
+        },
+        {
+          "label": "Profile",
+          "value": "release"
+        },
+        {
+          "label": "Harness",
+          "value": "scripts/benchmark/sqlite/runtime"
+        },
+        {
+          "label": "Model",
+          "value": "unavailable"
+        },
+        {
+          "label": "CPU",
+          "value": "unavailable"
+        },
+        {
+          "label": "Cores",
+          "value": "unavailable"
+        },
+        {
+          "label": "Memory",
+          "value": "unavailable"
+        },
+        {
+          "label": "OS",
+          "value": "unavailable"
+        }
+      ]
+    }
+  ],
+  "source_data": [
+    "../data/sqlite/20261208T073701Z-rand-m5-report-2.json"
+  ]
+}

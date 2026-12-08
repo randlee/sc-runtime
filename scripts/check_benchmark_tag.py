@@ -95,7 +95,7 @@ def module_at(root: Path, name: str, relative: str):
 
 
 def report_naming(root, commit, benchmark):
-    directory = f"site/benchmarks/{benchmark}"
+    directory = f"site/reports/benchmark/data/{benchmark}"
     paths = output(root, "ls-tree", "-r", "--name-only", "HEAD", "--", directory)
     candidates = []
     for path in paths.splitlines():
@@ -119,6 +119,74 @@ def report_naming(root, commit, benchmark):
     _, path, payload = candidates[0]
     require_added_after(root, commit, path)
     return path, payload
+
+
+def validate_sqlite_runtime(raw, commit, config):
+    """Current owner-approved contract: runtime floors and accounting only.
+
+    The original aggregate passed flag includes the retired comparison, so it
+    is not an acceptance input. Recompute the runtime contract from raw runs.
+    """
+    import math
+    import statistics
+
+    if (
+        raw.get("git_sha") != commit
+        or raw.get("commits", {}).get("sc-runtime") != commit
+    ):
+        raise GateError("SQLite campaign has wrong measured source")
+    for case in ("write", "transaction"):
+        data = raw["cases"][case]
+        runs = data["runs"]["sc-runtime"]
+        if len(runs) != 10:
+            raise GateError("SQLite campaign requires ten samples per side and case")
+        if sorted(r.get("repetition") for r in runs) != list(range(10)):
+            raise GateError("SQLite repetitions must be unique and complete")
+        values = []
+        for run in runs:
+            rep = run["repetition"]
+            if run.get("case") != case or run.get("side") != "sc-runtime":
+                raise GateError("SQLite sample case or side mismatch")
+            if run.get("execution_index") != 2 * rep + (rep % 2):
+                raise GateError("SQLite sample order is not paired and alternating")
+            seconds = run.get("seconds")
+            if (
+                type(seconds) not in (int, float)
+                or not math.isfinite(seconds)
+                or seconds < 20
+            ):
+                raise GateError("SQLite sample duration is less than 20 seconds")
+            counts = [run[k] for k in ("admitted", "completed", "rows_found", "errors")]
+            if (
+                any(type(n) is not int or n < 0 for n in counts)
+                or counts[0] == 0
+                or counts[3] != 0
+                or len(set(counts[:3])) != 1
+            ):
+                raise GateError("SQLite errors or row accounting mismatch")
+            intervals = run["interval_rates"]
+            if (
+                type(run["interval_count"]) is not int
+                or run["interval_count"] < 10
+                or len(intervals) != run["interval_count"]
+                or any(
+                    type(v) not in (int, float) or not math.isfinite(v) or v < 0
+                    for v in intervals
+                )
+            ):
+                raise GateError("invalid SQLite interval rates")
+            values.append(statistics.median(intervals))
+        median = statistics.median(values)
+        rates = data["rates"]["sc-runtime"]
+        if (
+            len(rates) != len(values)
+            or any(not math.isclose(a, b, rel_tol=1e-9) for a, b in zip(rates, values))
+            or not math.isclose(data["medians"]["sc-runtime"], median, rel_tol=1e-9)
+        ):
+            raise GateError("SQLite reported rates do not match raw samples")
+        floor = config["sqlite"]["floors"][case]
+        if median < floor:
+            raise GateError(f"SQLite {case} rate below {floor}")
 
 
 def verify_report(root, commit, tag, benchmark, report, config):
@@ -148,18 +216,47 @@ def verify_report(root, commit, tag, benchmark, report, config):
             raise GateError("source blob or SHA256 mismatch")
         require_added_after(root, commit, entry["path"])
     raw = json.loads(output(root, "show", f"{files[0]['commit']}:{files[0]['path']}"))
+    primary = files[0]["path"]
+    directory = REPORTS if benchmark == "hook" else SQLITE_REPORTS
+    name = Path(primary).name.removesuffix(".campaign.json")
+    if (
+        not primary.startswith(directory + "/")
+        or ".." in Path(primary).parts
+        or not primary.endswith(".campaign.json")
+        or raw.get("report_html") != name + ".html"
+    ):
+        raise GateError("invalid original report provenance")
+    # Audit-file immutability is retained; HTML contents are never read.
+    require_added_after(root, commit, str(Path(primary).with_name(raw["report_html"])))
     if benchmark == "hook":
-        module_at(
+        hook_module = module_at(
             root, "hook_campaign", "scripts/benchmark/hook/campaign.py"
-        ).validate_gate(raw)
-        if raw.get("git_sha") != commit or raw.get("benchmark_tag") != tag:
+        )
+        hook_module.validate_gate(raw)
+        if (
+            raw.get("schema") != hook_module.CAMPAIGN_SCHEMA
+            or raw.get("host") != config["controlled_host"]
+            or raw.get("git_sha") != commit
+            or raw.get("benchmark_tag") != tag
+        ):
             raise GateError("hook campaign has wrong provenance or profile")
     else:
         if raw.get("benchmark_tag") != tag:
             raise GateError("SQLite report has wrong benchmark tag")
-        module_at(
-            root, "sqlite_evidence", "scripts/benchmark/sqlite/evidence.py"
-        ).validate(raw, commit)
+        campaign, samples = raw["raw_campaign"], raw["raw_samples"]
+        prefix = "docs/benchmarks/phase-h/sqlite-write-results/"
+        if (
+            not campaign.startswith(prefix)
+            or not samples.startswith(prefix)
+            or ".." in Path(campaign).parts
+            or ".." in Path(samples).parts
+            or Path(campaign).name != "campaign.json"
+            or Path(samples).name != "samples.jsonl"
+            or Path(campaign).parent != Path(samples).parent
+            or Path(campaign).parent.name != name
+        ):
+            raise GateError("invalid raw SQLite evidence paths")
+        validate_sqlite_runtime(raw, commit, config)
     historical_config = dict(config, source_commit=files[0]["commit"])
     reconstructed = converter.convert_file(
         root, files[0]["path"], benchmark, historical_config
@@ -186,7 +283,7 @@ def check(root: Path = ROOT, tag: str | None = None) -> str:
         REPORTS,
         SQLITE_REPORTS,
         "docs/benchmarks/phase-h",
-        "site/benchmarks",
+        "site/reports/benchmark",
     )
     if evidence_status.strip():
         raise GateError("benchmark evidence must be committed")

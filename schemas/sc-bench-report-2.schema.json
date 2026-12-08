@@ -1,0 +1,343 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "sc-bench-report/2",
+  "title": "Benchmark report data",
+  "type": "object",
+  "required": [
+    "schema",
+    "provenance",
+    "source",
+    "description",
+    "metrics",
+    "verdict",
+    "rule"
+  ],
+  "properties": {
+    "schema": {
+      "const": "sc-bench-report/2"
+    },
+    "provenance": {
+      "type": "object",
+      "required": [
+        "repo",
+        "benchmark",
+        "campaign_id",
+        "utc",
+        "host",
+        "account",
+        "controlled_host",
+        "measured_commit",
+        "benchmark_tag",
+        "toolchain",
+        "profile",
+        "harness",
+        "branch",
+        "machine"
+      ],
+      "properties": {
+        "benchmark": {
+          "type": "string",
+          "minLength": 1
+        },
+        "measured_commit": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "branch": {
+          "type": "string"
+        },
+        "machine": {
+          "type": "object",
+          "required": [
+            "model",
+            "cpu",
+            "cores",
+            "memory",
+            "os"
+          ],
+          "properties": {
+            "model": {
+              "type": [
+                "string",
+                "integer"
+              ]
+            },
+            "cpu": {
+              "type": [
+                "string",
+                "integer"
+              ]
+            },
+            "cores": {
+              "type": [
+                "string",
+                "integer"
+              ]
+            },
+            "memory": {
+              "type": [
+                "string",
+                "integer"
+              ]
+            },
+            "os": {
+              "type": [
+                "string",
+                "integer"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "source": {
+      "type": "object",
+      "required": [
+        "files",
+        "converter",
+        "version"
+      ],
+      "properties": {
+        "converter": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        },
+        "files": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "commit",
+              "path",
+              "blob",
+              "sha256"
+            ],
+            "properties": {
+              "commit": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{40}$"
+              },
+              "blob": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{40}$"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "path": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "description": {
+      "type": "string"
+    },
+    "metrics": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/metric"
+      }
+    },
+    "verdict": {
+      "type": "string"
+    },
+    "rule": {
+      "type": "string"
+    }
+  },
+  "$defs": {
+    "stats": {
+      "type": "object",
+      "required": [
+        "count",
+        "median",
+        "mean",
+        "sigma",
+        "p99",
+        "min",
+        "max"
+      ],
+      "properties": {
+        "count": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "p01": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "median": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "mean": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "sigma": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "p99": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "min": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "max": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      }
+    },
+    "run": {
+      "type": "object",
+      "required": [
+        "repetition",
+        "execution_index",
+        "seconds",
+        "admitted",
+        "completed",
+        "rows_found",
+        "errors",
+        "interval_count",
+        "value",
+        "interval_stats"
+      ],
+      "properties": {
+        "repetition": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "execution_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "admitted": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "completed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "rows_found": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "errors": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "interval_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "seconds": {
+          "type": "number",
+          "minimum": 0
+        },
+        "value": {
+          "type": "number",
+          "minimum": 0
+        },
+        "interval_stats": {
+          "$ref": "#/$defs/stats"
+        }
+      }
+    },
+    "metric": {
+      "type": "object",
+      "required": [
+        "id",
+        "unit",
+        "direction",
+        "floor",
+        "rule",
+        "verdict",
+        "sides"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "unit": {
+          "type": "string"
+        },
+        "direction": {
+          "enum": [
+            "higher",
+            "lower"
+          ]
+        },
+        "floor": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "rule": {
+          "type": "string"
+        },
+        "verdict": {
+          "type": "string"
+        },
+        "sides": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "object",
+            "required": [
+              "runs",
+              "aggregates"
+            ],
+            "properties": {
+              "runs": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/run"
+                }
+              },
+              "aggregates": {
+                "$ref": "#/$defs/stats"
+              },
+              "samples": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

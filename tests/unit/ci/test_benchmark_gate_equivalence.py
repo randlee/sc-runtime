@@ -1,4 +1,4 @@
-"""Exercise the frozen gate and the replacement against the same Git fixtures."""
+"""Check retained guards against the frozen gate; reference acceptance is retired."""
 
 import copy
 import json
@@ -55,7 +55,6 @@ class GateEquivalenceTests(unittest.TestCase):
             "wrong-host",
             "modified-after-publish",
             "missing-run",
-            "reference-faster",
             "later-failure",
         ):
             with self.subTest(mutation=name):
@@ -82,25 +81,79 @@ class GateEquivalenceTests(unittest.TestCase):
                     )
                     payload = json.loads(source.read_text())
                     payload.update(passed=False, status="FAIL")
+                    for run in payload["cases"]["write"]["runs"]["sc-runtime"]:
+                        run["errors"] = 1
                     target = str(source.relative_to(f.root)).replace(
                         "20260101", "20260102"
                     )
+                    payload["raw_campaign"] = payload["raw_campaign"].replace(
+                        "20260101", "20260102"
+                    )
+                    payload["raw_samples"] = payload["raw_samples"].replace(
+                        "20260101", "20260102"
+                    )
+                    payload["report_html"] = "20260102T000000Z-rand-m5.html"
+                    raw = {
+                        k: v
+                        for k, v in payload.items()
+                        if k
+                        not in {
+                            "git_sha",
+                            "raw_campaign",
+                            "raw_samples",
+                            "status",
+                            "report_html",
+                            "benchmark_tag",
+                            "error",
+                        }
+                    }
+                    f.write(payload["raw_campaign"], json.dumps(raw))
+                    runs = [
+                        r
+                        for c in raw["cases"].values()
+                        for side in c["runs"].values()
+                        for r in side
+                    ]
+                    f.write(
+                        payload["raw_samples"],
+                        "".join(json.dumps(r) + "\n" for r in runs),
+                    )
                     f.write(target, json.dumps(payload))
+                    f.write(
+                        str(Path(target).with_name(payload["report_html"])),
+                        "retained failed publication",
+                    )
                     f.commit("later failed campaign")
                     f.publish_data()
                 for gate in (old_gate(), GATE):
                     with self.assertRaises(gate.GateError):
                         gate.check(f.root)
 
+    def test_retired_comparison_is_not_a_new_gate_requirement(self):
+        f = self.fixture()
+
+        def reference_faster(payload):
+            payload["passed"] = False
+            for run in payload["cases"]["write"]["runs"]["atm-core"]:
+                run["interval_rates"] = [999999] * 10
+
+        f.reports(bad=reference_faster)
+        frozen = old_gate()
+        with self.assertRaises(frozen.GateError):
+            frozen.check(f.root)
+        self.assertIn(f.measured, GATE.check(f.root))
+
     def test_same_campaign_uses_explicit_revision_not_filename(self):
         f = self.fixture()
         f.reports()
-        path = next((f.root / "site/benchmarks/hook").glob("*.json"))
+        path = next((f.root / "site/reports/benchmark/data/hook").glob("*.json"))
         report = json.loads(path.read_text())
         # Lexically earlier path must win by revision, then fail validation.
-        report["revision"] = 2
+        report["revision"] = 3
         report["provenance"]["host"] = "wrong-host"
-        f.write("site/benchmarks/hook/000-correction.json", json.dumps(report))
+        f.write(
+            "site/reports/benchmark/data/hook/000-correction.json", json.dumps(report)
+        )
         f.commit("newer failed correction")
         with self.assertRaisesRegex(GATE.GateError, "wrong provenance"):
             GATE.check(f.root)
@@ -108,11 +161,13 @@ class GateEquivalenceTests(unittest.TestCase):
     def test_unresolvable_source_blob_fails_closed(self):
         f = self.fixture()
         f.reports()
-        path = next((f.root / "site/benchmarks/hook").glob("*.json"))
+        path = next((f.root / "site/reports/benchmark/data/hook").glob("*.json"))
         report = json.loads(path.read_text())
         report["source"]["files"][0]["blob"] = "0" * 40
-        report["revision"] = 2
-        f.write("site/benchmarks/hook/000-correction.json", json.dumps(report))
+        report["revision"] = 3
+        f.write(
+            "site/reports/benchmark/data/hook/000-correction.json", json.dumps(report)
+        )
         f.commit("bad history locator")
         with self.assertRaisesRegex(GATE.GateError, "blob or SHA256"):
             GATE.check(f.root)

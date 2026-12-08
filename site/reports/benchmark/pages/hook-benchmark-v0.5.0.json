@@ -1,0 +1,680 @@
+{
+  "schema": "sc-bench-page/1",
+  "kind": "runs",
+  "ui": {
+    "home_href": "index.html",
+    "title": "Benchmark results",
+    "intro": "Runtime throughput and latency across measured releases.",
+    "recent": "Recent results",
+    "history": "Final run per release",
+    "runs": "All runs, newest first",
+    "provenance": "Provenance",
+    "method": "Method",
+    "details": "Run reports",
+    "data": "JSON",
+    "home": "Benchmarks",
+    "statistics": "Every measured metric",
+    "footer": "Final run = newest recorded time within a recorded release; ties are errors. Untagged releases are unavailable. Raw audit files are retained.",
+    "historical": "Historical average = mean of earlier campaign values, excluding this run. Historical Monty measurements are original campaign means.",
+    "benchmark": "Benchmark",
+    "release": "Release",
+    "metric": "Metric",
+    "value": "Value",
+    "result": "Result",
+    "report": "Run report",
+    "table_headers": [
+      "Metric / unit",
+      "Median",
+      "Mean / observed",
+      "p99",
+      "Sigma",
+      "Min",
+      "Max",
+      "Count",
+      "Floor",
+      "Prior average",
+      "Change",
+      "Result"
+    ],
+    "provenance_labels": {
+      "branch": "Branch",
+      "measured_commit": "Commit",
+      "benchmark_tag": "Tag",
+      "toolchain": "Toolchain",
+      "utc": "Time (UTC)",
+      "host": "Machine",
+      "account": "Account",
+      "profile": "Profile",
+      "harness": "Harness"
+    },
+    "machine_labels": {
+      "model": "Model",
+      "cpu": "CPU",
+      "cores": "Cores",
+      "memory": "Memory",
+      "os": "OS"
+    },
+    "median": "Median",
+    "band": "Mean \u00b11\u03c3; whiskers min\u2026p99",
+    "floor": "Floor",
+    "distribution": "Distribution across run medians"
+  },
+  "title": "hook \u00b7 benchmark-v0.5.0",
+  "intro": "Fifty cold and fifty warm invocations per kind through sc-cron with logging Off. Each call maps n=41 to n=42. Cold and warm latency are reported separately; no latency threshold applies.",
+  "recent": [],
+  "links": [],
+  "charts": [
+    {
+      "title": "hook / monty-cold",
+      "caption": "No latency threshold",
+      "option": {
+        "animation": false,
+        "grid": {
+          "left": 68,
+          "right": 20,
+          "top": 38,
+          "bottom": 58
+        },
+        "tooltip": {
+          "trigger": "axis",
+          "confine": true
+        },
+        "xAxis": {
+          "type": "category",
+          "data": [
+            "v0.5.0 \u00b7 2026-12-07"
+          ],
+          "axisLabel": {
+            "hideOverlap": true,
+            "interval": "auto",
+            "fontSize": 10
+          }
+        },
+        "yAxis": {
+          "type": "value",
+          "name": "ms",
+          "axisLabel": {
+            "hideOverlap": true,
+            "showMinLabel": false
+          },
+          "nameTextStyle": {
+            "align": "left",
+            "fontSize": 11
+          },
+          "splitLine": {
+            "lineStyle": {
+              "color": "#edf0f4"
+            }
+          }
+        },
+        "series": [
+          {
+            "name": "monty-cold",
+            "type": "line",
+            "data": [
+              {
+                "value": 0.1449375,
+                "tooltip": "20261207T163836Z-rand-m5<br>monty-cold \u00b7 ms<br>Median: 0.14<br>Mean: 0.20<br>p99: 1.80<br>Sigma: 0.23<br>Min: 0.13<br>Floor: unavailable<br>MEASURED",
+                "itemStyle": {
+                  "color": "#087c65",
+                  "color0": "#087c65",
+                  "borderColor": "#087c65",
+                  "borderColor0": "#087c65"
+                }
+              }
+            ],
+            "itemStyle": {
+              "color": "#087c65",
+              "color0": "#087c65",
+              "borderColor": "#087c65",
+              "borderColor0": "#087c65",
+              "borderWidth": 0
+            },
+            "barMaxWidth": 30,
+            "symbolSize": 7,
+            "connectNulls": false
+          }
+        ]
+      }
+    },
+    {
+      "title": "hook / monty-warm",
+      "caption": "No latency threshold",
+      "option": {
+        "animation": false,
+        "grid": {
+          "left": 68,
+          "right": 20,
+          "top": 38,
+          "bottom": 58
+        },
+        "tooltip": {
+          "trigger": "axis",
+          "confine": true
+        },
+        "xAxis": {
+          "type": "category",
+          "data": [
+            "v0.5.0 \u00b7 2026-12-07"
+          ],
+          "axisLabel": {
+            "hideOverlap": true,
+            "interval": "auto",
+            "fontSize": 10
+          }
+        },
+        "yAxis": {
+          "type": "value",
+          "name": "ms",
+          "axisLabel": {
+            "hideOverlap": true,
+            "showMinLabel": false
+          },
+          "nameTextStyle": {
+            "align": "left",
+            "fontSize": 11
+          },
+          "splitLine": {
+            "lineStyle": {
+              "color": "#edf0f4"
+            }
+          }
+        },
+        "series": [
+          {
+            "name": "monty-warm",
+            "type": "line",
+            "data": [
+              {
+                "value": 0.1168965,
+                "tooltip": "20261207T163836Z-rand-m5<br>monty-warm \u00b7 ms<br>Median: 0.12<br>Mean: 0.11<br>p99: 0.16<br>Sigma: 0.01<br>Min: 0.09<br>Floor: unavailable<br>MEASURED",
+                "itemStyle": {
+                  "color": "#087c65",
+                  "color0": "#087c65",
+                  "borderColor": "#087c65",
+                  "borderColor0": "#087c65"
+                }
+              }
+            ],
+            "itemStyle": {
+              "color": "#087c65",
+              "color0": "#087c65",
+              "borderColor": "#087c65",
+              "borderColor0": "#087c65",
+              "borderWidth": 0
+            },
+            "barMaxWidth": 30,
+            "symbolSize": 7,
+            "connectNulls": false
+          }
+        ]
+      }
+    },
+    {
+      "title": "hook / python-cold",
+      "caption": "No latency threshold",
+      "option": {
+        "animation": false,
+        "grid": {
+          "left": 68,
+          "right": 20,
+          "top": 38,
+          "bottom": 58
+        },
+        "tooltip": {
+          "trigger": "axis",
+          "confine": true
+        },
+        "xAxis": {
+          "type": "category",
+          "data": [
+            "v0.5.0 \u00b7 2026-12-07"
+          ],
+          "axisLabel": {
+            "hideOverlap": true,
+            "interval": "auto",
+            "fontSize": 10
+          }
+        },
+        "yAxis": {
+          "type": "value",
+          "name": "ms",
+          "axisLabel": {
+            "hideOverlap": true,
+            "showMinLabel": false
+          },
+          "nameTextStyle": {
+            "align": "left",
+            "fontSize": 11
+          },
+          "splitLine": {
+            "lineStyle": {
+              "color": "#edf0f4"
+            }
+          }
+        },
+        "series": [
+          {
+            "name": "python-cold",
+            "type": "line",
+            "data": [
+              {
+                "value": 43.679334,
+                "tooltip": "20261207T163836Z-rand-m5<br>python-cold \u00b7 ms<br>Median: 43.68<br>Mean: 45.46<br>p99: 104.19<br>Sigma: 8.59<br>Min: 41.68<br>Floor: unavailable<br>MEASURED",
+                "itemStyle": {
+                  "color": "#087c65",
+                  "color0": "#087c65",
+                  "borderColor": "#087c65",
+                  "borderColor0": "#087c65"
+                }
+              }
+            ],
+            "itemStyle": {
+              "color": "#087c65",
+              "color0": "#087c65",
+              "borderColor": "#087c65",
+              "borderColor0": "#087c65",
+              "borderWidth": 0
+            },
+            "barMaxWidth": 30,
+            "symbolSize": 7,
+            "connectNulls": false
+          }
+        ]
+      }
+    },
+    {
+      "title": "hook / python-warm",
+      "caption": "No latency threshold",
+      "option": {
+        "animation": false,
+        "grid": {
+          "left": 68,
+          "right": 20,
+          "top": 38,
+          "bottom": 58
+        },
+        "tooltip": {
+          "trigger": "axis",
+          "confine": true
+        },
+        "xAxis": {
+          "type": "category",
+          "data": [
+            "v0.5.0 \u00b7 2026-12-07"
+          ],
+          "axisLabel": {
+            "hideOverlap": true,
+            "interval": "auto",
+            "fontSize": 10
+          }
+        },
+        "yAxis": {
+          "type": "value",
+          "name": "ms",
+          "axisLabel": {
+            "hideOverlap": true,
+            "showMinLabel": false
+          },
+          "nameTextStyle": {
+            "align": "left",
+            "fontSize": 11
+          },
+          "splitLine": {
+            "lineStyle": {
+              "color": "#edf0f4"
+            }
+          }
+        },
+        "series": [
+          {
+            "name": "python-warm",
+            "type": "line",
+            "data": [
+              {
+                "value": 43.5299585,
+                "tooltip": "20261207T163836Z-rand-m5<br>python-warm \u00b7 ms<br>Median: 43.53<br>Mean: 43.77<br>p99: 49.12<br>Sigma: 1.57<br>Min: 41.21<br>Floor: unavailable<br>MEASURED",
+                "itemStyle": {
+                  "color": "#087c65",
+                  "color0": "#087c65",
+                  "borderColor": "#087c65",
+                  "borderColor0": "#087c65"
+                }
+              }
+            ],
+            "itemStyle": {
+              "color": "#087c65",
+              "color0": "#087c65",
+              "borderColor": "#087c65",
+              "borderColor0": "#087c65",
+              "borderWidth": 0
+            },
+            "barMaxWidth": 30,
+            "symbolSize": 7,
+            "connectNulls": false
+          }
+        ]
+      }
+    },
+    {
+      "title": "hook / process-cold",
+      "caption": "No latency threshold",
+      "option": {
+        "animation": false,
+        "grid": {
+          "left": 68,
+          "right": 20,
+          "top": 38,
+          "bottom": 58
+        },
+        "tooltip": {
+          "trigger": "axis",
+          "confine": true
+        },
+        "xAxis": {
+          "type": "category",
+          "data": [
+            "v0.5.0 \u00b7 2026-12-07"
+          ],
+          "axisLabel": {
+            "hideOverlap": true,
+            "interval": "auto",
+            "fontSize": 10
+          }
+        },
+        "yAxis": {
+          "type": "value",
+          "name": "ms",
+          "axisLabel": {
+            "hideOverlap": true,
+            "showMinLabel": false
+          },
+          "nameTextStyle": {
+            "align": "left",
+            "fontSize": 11
+          },
+          "splitLine": {
+            "lineStyle": {
+              "color": "#edf0f4"
+            }
+          }
+        },
+        "series": [
+          {
+            "name": "process-cold",
+            "type": "line",
+            "data": [
+              {
+                "value": 4.5562295,
+                "tooltip": "20261207T163836Z-rand-m5<br>process-cold \u00b7 ms<br>Median: 4.56<br>Mean: 4.61<br>p99: 5.69<br>Sigma: 0.27<br>Min: 4.20<br>Floor: unavailable<br>MEASURED",
+                "itemStyle": {
+                  "color": "#087c65",
+                  "color0": "#087c65",
+                  "borderColor": "#087c65",
+                  "borderColor0": "#087c65"
+                }
+              }
+            ],
+            "itemStyle": {
+              "color": "#087c65",
+              "color0": "#087c65",
+              "borderColor": "#087c65",
+              "borderColor0": "#087c65",
+              "borderWidth": 0
+            },
+            "barMaxWidth": 30,
+            "symbolSize": 7,
+            "connectNulls": false
+          }
+        ]
+      }
+    },
+    {
+      "title": "hook / process-warm",
+      "caption": "No latency threshold",
+      "option": {
+        "animation": false,
+        "grid": {
+          "left": 68,
+          "right": 20,
+          "top": 38,
+          "bottom": 58
+        },
+        "tooltip": {
+          "trigger": "axis",
+          "confine": true
+        },
+        "xAxis": {
+          "type": "category",
+          "data": [
+            "v0.5.0 \u00b7 2026-12-07"
+          ],
+          "axisLabel": {
+            "hideOverlap": true,
+            "interval": "auto",
+            "fontSize": 10
+          }
+        },
+        "yAxis": {
+          "type": "value",
+          "name": "ms",
+          "axisLabel": {
+            "hideOverlap": true,
+            "showMinLabel": false
+          },
+          "nameTextStyle": {
+            "align": "left",
+            "fontSize": 11
+          },
+          "splitLine": {
+            "lineStyle": {
+              "color": "#edf0f4"
+            }
+          }
+        },
+        "series": [
+          {
+            "name": "process-warm",
+            "type": "line",
+            "data": [
+              {
+                "value": 4.831584,
+                "tooltip": "20261207T163836Z-rand-m5<br>process-warm \u00b7 ms<br>Median: 4.83<br>Mean: 4.86<br>p99: 5.85<br>Sigma: 0.32<br>Min: 4.32<br>Floor: unavailable<br>MEASURED",
+                "itemStyle": {
+                  "color": "#087c65",
+                  "color0": "#087c65",
+                  "borderColor": "#087c65",
+                  "borderColor0": "#087c65"
+                }
+              }
+            ],
+            "itemStyle": {
+              "color": "#087c65",
+              "color0": "#087c65",
+              "borderColor": "#087c65",
+              "borderColor0": "#087c65",
+              "borderWidth": 0
+            },
+            "barMaxWidth": 30,
+            "symbolSize": 7,
+            "connectNulls": false
+          }
+        ]
+      }
+    }
+  ],
+  "sections": [
+    {
+      "title": "20261207T163836Z-rand-m5",
+      "time": "2026-12-07T16:38:36Z",
+      "verdict": "MEASURED",
+      "note": "",
+      "verdict_origin": "Descriptive measurement; no threshold",
+      "rows": [
+        {
+          "cells": [
+            "monty-cold / monty \u00b7 ms",
+            "0.14",
+            "0.20",
+            "1.80",
+            "0.23",
+            "0.13",
+            "1.80",
+            "50",
+            "unavailable",
+            "unavailable",
+            "unavailable",
+            "MEASURED"
+          ],
+          "verdict": "MEASURED"
+        },
+        {
+          "cells": [
+            "monty-warm / monty \u00b7 ms",
+            "0.12",
+            "0.11",
+            "0.16",
+            "0.01",
+            "0.09",
+            "0.16",
+            "50",
+            "unavailable",
+            "unavailable",
+            "unavailable",
+            "MEASURED"
+          ],
+          "verdict": "MEASURED"
+        },
+        {
+          "cells": [
+            "python-cold / python \u00b7 ms",
+            "43.68",
+            "45.46",
+            "104.19",
+            "8.59",
+            "41.68",
+            "104.19",
+            "50",
+            "unavailable",
+            "unavailable",
+            "unavailable",
+            "MEASURED"
+          ],
+          "verdict": "MEASURED"
+        },
+        {
+          "cells": [
+            "python-warm / python \u00b7 ms",
+            "43.53",
+            "43.77",
+            "49.12",
+            "1.57",
+            "41.21",
+            "49.12",
+            "50",
+            "unavailable",
+            "unavailable",
+            "unavailable",
+            "MEASURED"
+          ],
+          "verdict": "MEASURED"
+        },
+        {
+          "cells": [
+            "process-cold / process \u00b7 ms",
+            "4.56",
+            "4.61",
+            "5.69",
+            "0.27",
+            "4.20",
+            "5.69",
+            "50",
+            "unavailable",
+            "unavailable",
+            "unavailable",
+            "MEASURED"
+          ],
+          "verdict": "MEASURED"
+        },
+        {
+          "cells": [
+            "process-warm / process \u00b7 ms",
+            "4.83",
+            "4.86",
+            "5.85",
+            "0.32",
+            "4.32",
+            "5.85",
+            "50",
+            "unavailable",
+            "unavailable",
+            "unavailable",
+            "MEASURED"
+          ],
+          "verdict": "MEASURED"
+        }
+      ],
+      "provenance": [
+        {
+          "label": "Branch",
+          "value": "unavailable"
+        },
+        {
+          "label": "Commit",
+          "value": "48f8ed02a4fc0c22bad8226768f141f639094c3b"
+        },
+        {
+          "label": "Tag",
+          "value": "benchmark-v0.5.0"
+        },
+        {
+          "label": "Toolchain",
+          "value": "rustc 1.98.1 (48a229cea 2026-09-01)"
+        },
+        {
+          "label": "Time (UTC)",
+          "value": "2026-12-07T16:38:36Z"
+        },
+        {
+          "label": "Machine",
+          "value": "rand-m5"
+        },
+        {
+          "label": "Account",
+          "value": "atmbench"
+        },
+        {
+          "label": "Profile",
+          "value": "release"
+        },
+        {
+          "label": "Harness",
+          "value": "scripts/benchmark/hook/harness"
+        },
+        {
+          "label": "Model",
+          "value": "unavailable"
+        },
+        {
+          "label": "CPU",
+          "value": "unavailable"
+        },
+        {
+          "label": "Cores",
+          "value": "unavailable"
+        },
+        {
+          "label": "Memory",
+          "value": "unavailable"
+        },
+        {
+          "label": "OS",
+          "value": "unavailable"
+        }
+      ]
+    }
+  ],
+  "source_data": [
+    "../data/hook/20261207T163836Z-rand-m5-report-2.json"
+  ]
+}
