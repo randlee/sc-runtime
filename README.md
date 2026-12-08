@@ -2,6 +2,8 @@
 
 MIT-licensed SDK crates and a `cargo-generate` template for a JSON CLI, an HTTP daemon, SQLite, and optional MCP.
 
+Website: <https://randlee.github.io/sc-runtime/>
+
 ## Crates
 
 | Crate | Role |
@@ -10,6 +12,7 @@ MIT-licensed SDK crates and a `cargo-generate` template for a JSON CLI, an HTTP 
 | `sc-transport` | Local endpoint resolution and HTTP between a daemon and its CLI |
 | `sc-command` | Response envelope and REST/MCP conversions |
 | `sc-runtime` | Daemon assembly: instance lock, one router, graceful shutdown |
+| `sc-record-attr` | No-op stand-in for `sc-lint-attributes`' `sc_lint` attribute, used by `sc-storage` until that release is on crates.io |
 | `sc-storage` | Engine-neutral typed row storage contract (`Reader`, `Writer`, `Transactional`) |
 | `sc-runtime-db-sqlite` | SQLite adapter for `sc-storage`: one serial writer plus a reader pool |
 | `sc-runtime-db-sqlx` | PostgreSQL and MySQL adapters for `sc-storage` |
@@ -17,7 +20,7 @@ MIT-licensed SDK crates and a `cargo-generate` template for a JSON CLI, an HTTP 
 | `monty-invoke` | Monty script invoker for `sc-invoke` |
 | `sc-cron` | Persistent cron scheduling over `sc-storage`, running jobs through `sc-invoke` |
 
-The shared workspace package version is 0.5.0 and the workspace `rust-version` is 1.98.1. The publish order is `sc-config`, `sc-transport`, `sc-command`, `sc-runtime`, `sc-storage`, `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-invoke`, `monty-invoke`, then `sc-cron` ([release/sc-publish-consumer-input.json](release/sc-publish-consumer-input.json)). `sc-cron-commands` was removed in 0.5.0; see [CHANGELOG.md](CHANGELOG.md).
+The shared workspace package version is 0.5.0 and the workspace `rust-version` is 1.98.1. The publish order is `sc-config`, `sc-transport`, `sc-command`, `sc-runtime`, `sc-record-attr`, `sc-storage`, `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-invoke`, `monty-invoke`, then `sc-cron` ([release/sc-publish-consumer-input.json](release/sc-publish-consumer-input.json)). `sc-cron-commands` was removed in 0.5.0; see [CHANGELOG.md](CHANGELOG.md).
 
 ## Generate a project
 

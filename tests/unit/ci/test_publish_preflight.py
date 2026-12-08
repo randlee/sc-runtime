@@ -62,6 +62,7 @@ class PublishPreflightTests(unittest.TestCase):
                 "sc-transport",
                 "sc-command",
                 "sc-runtime",
+                "sc-record-attr",
                 "sc-storage",
                 "sc-runtime-db-sqlite",
                 "sc-runtime-db-sqlx",

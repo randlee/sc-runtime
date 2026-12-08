@@ -594,6 +594,7 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
                 "sc-transport",
                 "sc-command",
                 "sc-runtime",
+                "sc-record-attr",
                 "sc-storage",
                 "sc-runtime-db-sqlite",
                 "sc-runtime-db-sqlx",
@@ -693,7 +694,7 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
         self.assertEqual(
             [c["publish_order"] for c in crates], list(range(1, len(crates) + 1))
         )
-        self.assertEqual(len(crates), 10)
+        self.assertEqual(len(crates), 11)
         checks = {c["id"]: c["run"] for c in consumer["preflight_checks"]}
         self.assertEqual(
             checks["observability-registry-only"],

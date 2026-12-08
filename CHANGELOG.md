@@ -45,6 +45,10 @@ Releases before 0.3.0 are described in `site/announcements/`.
 - **monty-invoke (new, first publish):** `MontyInvoker` runs Monty scripts as
   an `sc-invoke` invoker, with host functions through `HostCtx` and `HostFn`.
 - **sc-cron:** published again at 0.5.0 (see Breaking).
+- **sc-record-attr (new, first publish):** a no-op `sc_lint` attribute macro.
+  `sc-storage` depends on it under the name `sc-lint-attributes`, so its record
+  annotations compile from crates.io. It will be removed once a
+  `sc-lint-attributes` release with `record(...)` is published.
 - **sc-storage:** `Query`, `Filter`, `Op` and `Dir` for bounded typed queries;
   `Reader<T>`, `Writer<T>`, `Tx` and `Transactional`, with matching
   `sc_storage::sync` traits; a `conformance` module for adapter tests. `like`
@@ -57,7 +61,8 @@ Releases before 0.3.0 are described in `site/announcements/`.
   default) and `MySqlStore`/`MySqlTx` (feature `mysql`) implement the
   `sc-storage` contract. MySQL requires 8.0 or later (`utf8mb4_0900_as_ci`).
 - **Release:** sc-invoke, monty-invoke and sc-cron join the publish order
-  (8, 9, 10 after sc-config, sc-transport, sc-command, sc-runtime, sc-storage,
+  (9, 10, 11 after sc-config, sc-transport, sc-command, sc-runtime,
+  sc-record-attr, sc-storage,
   sc-runtime-db-sqlite, sc-runtime-db-sqlx). Each published crate has a
   crates.io README and keywords/categories.
 
