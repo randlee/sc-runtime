@@ -1,0 +1,28 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d:  <urn:judge-jev:definition:req-cmd-0005:> .
+@prefix a:  <urn:judge-jev:attachment:req-cmd-0005:> .
+
+# Record-only terms of REQ-CMD-0005 (fix-strategy "When term is weak", step 1). Texts from docs/sc-command/requirements.md.
+
+d:sc-command a jj:Definition ; jj:term "`sc-command`" ; jj:text "The Rust crate that provides the response envelope `Envelope<T>`, the typed error `OpError`, and their conversions to an axum response and an rmcp tool result." ; jj:source "docs/sc-command/requirements.md" ; jj:attachedTo a:sc-command .
+a:sc-command a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CMD-0005> .
+d:server a jj:Definition ; jj:term "`server`" ; jj:text "The cargo feature of `sc-command` that enables its axum and rmcp conversions; it is off by default." ; jj:source "docs/sc-command/requirements.md" ; jj:attachedTo a:server .
+a:server a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CMD-0005> .
+d:IntoMcp a jj:Definition ; jj:term "`sc_command::IntoMcp`" ; jj:text "The trait of `sc-command` whose one method, `into_mcp()`, turns a `Result<T, OpError>` into an rmcp tool result." ; jj:source "docs/sc-command/requirements.md" ; jj:attachedTo a:IntoMcp .
+a:IntoMcp a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CMD-0005> .
+d:into_mcp a jj:Definition ; jj:term "`into_mcp()`" ; jj:text "The one method of the trait `sc_command::IntoMcp`; it takes a `Result<T, OpError>` and returns `Result<CallToolResult, McpError>`." ; jj:source "docs/sc-command/requirements.md" ; jj:attachedTo a:into_mcp .
+a:into_mcp a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CMD-0005> .
+d:OpError a jj:Definition ; jj:term "`OpError`" ; jj:text "The typed error of `sc-command`, with the five fields kind, code, message, details and suggested_action; service functions return it in `Result<T, OpError>`." ; jj:source "docs/sc-command/requirements.md" ; jj:attachedTo a:OpError .
+a:OpError a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CMD-0005> .
+d:CallToolResult a jj:Definition ; jj:term "`CallToolResult`" ; jj:text "The rmcp type `rmcp::model::CallToolResult`: the result of one MCP tool call, holding content items and the error flag `is_error`." ; jj:source "docs/sc-command/requirements.md" ; jj:attachedTo a:CallToolResult .
+a:CallToolResult a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CMD-0005> .
+d:envelope a jj:Definition ; jj:term "envelope" ; jj:text "The JSON object with the keys version, ok, data and error that `Envelope<T>` serialises to (REQ-CMD-0001)." ; jj:source "docs/sc-command/requirements.md" ; jj:attachedTo a:envelope .
+a:envelope a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CMD-0005> .
+d:McpError a jj:Definition ; jj:term "`McpError`" ; jj:text "The rmcp protocol error type `rmcp::ErrorData`, which `sc-command` re-exports as `sc_command::McpError`." ; jj:source "docs/sc-command/requirements.md" ; jj:attachedTo a:McpError .
+a:McpError a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CMD-0005> .
+d:MCP a jj:Definition ; jj:term "MCP" ; jj:text "Model Context Protocol, the protocol through which an AI client calls a server's tools." ; jj:source "docs/sc-command/requirements.md" ; jj:attachedTo a:MCP .
+a:MCP a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CMD-0005> .
+d:rmcp a jj:Definition ; jj:term "rmcp" ; jj:text "The Rust MCP library whose tool functions `sc-command` serves; ADR-RUN-0203 fixes its version." ; jj:source "docs/sc-command/requirements.md" ; jj:attachedTo a:rmcp .
+a:rmcp a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CMD-0005> .
+d:axum a jj:Definition ; jj:term "axum" ; jj:text "The Rust HTTP server library whose response type `sc-command` converts the envelope into (REQ-CMD-0004)." ; jj:source "docs/sc-command/requirements.md" ; jj:attachedTo a:axum .
+a:axum a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CMD-0005> .

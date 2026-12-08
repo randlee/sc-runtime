@@ -1,0 +1,76 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d: <urn:judge-jev:definition:> .
+@prefix a: <urn:judge-jev:attachment:> .
+# Record-only terms of NFR-CMD-0001.
+
+d:nfrcmd1-server a jj:Definition ; jj:term "`server` feature" ; jj:text "The Cargo feature of `sc-command` named `server`, listed in the `[features]` table of `crates/sc-command/Cargo.toml`." ; jj:source "docs/sc-command/requirements.md#NFR-CMD-0001" ; jj:attachedTo a:nfrcmd1-server .
+a:nfrcmd1-server a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-CMD-0001> .
+
+d:nfrcmd1-schema a jj:Definition ; jj:term "`schema` feature" ; jj:text "The Cargo feature of `sc-command` named `schema`, listed in the `[features]` table of `crates/sc-command/Cargo.toml`." ; jj:source "docs/sc-command/requirements.md#NFR-CMD-0001" ; jj:attachedTo a:nfrcmd1-schema .
+a:nfrcmd1-schema a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-CMD-0001> .
+
+d:nfrcmd1-testutil a jj:Definition ; jj:term "`test-util` feature" ; jj:text "The Cargo feature of `sc-command` named `test-util`, which compiles test doubles." ; jj:source "docs/sc-command/requirements.md#NFR-CMD-0001" ; jj:attachedTo a:nfrcmd1-testutil .
+a:nfrcmd1-testutil a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-CMD-0001> .
+
+d:nfrcmd1-default a jj:Definition ; jj:term "default features" ; jj:text "Building `sc-command` with only the Cargo features in its `default` feature list, that is, with no `--features` flag." ; jj:source "docs/sc-command/requirements.md#NFR-CMD-0001" ; jj:attachedTo a:nfrcmd1-default .
+a:nfrcmd1-default a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-CMD-0001> .
+
+d:nfrcmd1-direct a jj:Definition ; jj:term "direct non-dev dependencies" ; jj:text "The crates listed under `[dependencies]` of `crates/sc-command/Cargo.toml` that are enabled in a build; the depth-1 lines of `cargo tree -e normal`." ; jj:source "docs/sc-command/requirements.md#NFR-CMD-0001" ; jj:attachedTo a:nfrcmd1-direct .
+a:nfrcmd1-direct a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-CMD-0001> .
+
+d:nfrcmd1-envelope a jj:Definition ; jj:term "`Envelope<T>`" ; jj:text "The `sc-command` response envelope type whose JSON shape REQ-CMD-0001 specifies." ; jj:source "docs/sc-command/requirements.md#REQ-CMD-0001" ; jj:attachedTo a:nfrcmd1-envelope .
+a:nfrcmd1-envelope a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-CMD-0001> .
+
+d:nfrcmd1-operror a jj:Definition ; jj:term "`OpError`" ; jj:text "The `sc-command` typed error with five fields that REQ-CMD-0002 specifies." ; jj:source "docs/sc-command/requirements.md#REQ-CMD-0002" ; jj:attachedTo a:nfrcmd1-operror .
+a:nfrcmd1-operror a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-CMD-0001> .
+
+d:nfrcmd1-errorkind a jj:Definition ; jj:term "`ErrorKind`" ; jj:text "The `sc-command` enum naming the category of an `OpError` (REQ-CMD-0002)." ; jj:source "docs/sc-command/requirements.md#REQ-CMD-0002" ; jj:attachedTo a:nfrcmd1-errorkind .
+a:nfrcmd1-errorkind a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-CMD-0001> .
+
+d:nfrcmd1-errorcode a jj:Definition ; jj:term "`ErrorCode`" ; jj:text "`sc_observability_types::ErrorCode`, a newtype over a string from the crate `sc-observability-types`, used as the type of `OpError`'s `code` field." ; jj:source "docs/sc-command/requirements.md#REQ-CMD-0002" ; jj:attachedTo a:nfrcmd1-errorcode .
+a:nfrcmd1-errorcode a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-CMD-0001> .
+
+d:nfrcmd1-intomcp a jj:Definition ; jj:term "`IntoMcp::into_mcp`" ; jj:text "The method of the `sc-command` extension trait `IntoMcp` that converts an `Envelope<T>` to an rmcp `CallToolResult` (REQ-CMD-0005)." ; jj:source "docs/sc-command/requirements.md#REQ-CMD-0005" ; jj:attachedTo a:nfrcmd1-intomcp .
+a:nfrcmd1-intomcp a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-CMD-0001> .
+
+d:nfrcmd1-owned a jj:Definition ; jj:term "owned schema" ; jj:text "The JSON schema `sc-command` implements for its own type `OpError`." ; jj:source "docs/sc-command/requirements.md#NFR-CMD-0001" ; jj:attachedTo a:nfrcmd1-owned .
+a:nfrcmd1-owned a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-CMD-0001> .
+
+d:nfrcmd1-leaf a jj:Definition ; jj:term "canonical serialized leaf shape" ; jj:text "The JSON value `ErrorCode` serializes to: a single JSON string." ; jj:source "docs/sc-command/requirements.md#REQ-CMD-0002" ; jj:attachedTo a:nfrcmd1-leaf .
+a:nfrcmd1-leaf a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-CMD-0001> .
+
+d:nfrcmd1-defset a jj:Definition ; jj:term "default dependency set" ; jj:text "The three crates `serde`, `serde_json` and `sc-observability-types`, and no other crate." ; jj:source "docs/sc-command/requirements.md#NFR-CMD-0001" ; jj:attachedTo a:nfrcmd1-defset .
+a:nfrcmd1-defset a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-CMD-0001> .
+
+d:nfrcmd1-intoresp a jj:Definition ; jj:term "`IntoResponse`" ; jj:text "The axum trait `axum::response::IntoResponse`, which turns a value into an HTTP response." ; jj:source "docs/sc-command/requirements.md#REQ-CMD-0004" ; jj:attachedTo a:nfrcmd1-intoresp .
+a:nfrcmd1-intoresp a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-CMD-0001> .
+
+d:nfrcmd1-ssitem a jj:Definition ; jj:term "server-stack item" ; jj:text "A `use` declaration, type or function in `sc-command`'s non-test code that names `axum` or `rmcp`." ; jj:source "docs/sc-command/requirements.md#NFR-CMD-0001" ; jj:attachedTo a:nfrcmd1-ssitem .
+a:nfrcmd1-ssitem a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-CMD-0001> .
+
+d:nfrcmd1-jsonschema a jj:Definition ; jj:term "`JsonSchema`" ; jj:text "The trait `schemars::JsonSchema`, which produces a JSON schema for a type." ; jj:source "docs/architecture.md#ADR-RUN-0203" ; jj:attachedTo a:nfrcmd1-jsonschema .
+a:nfrcmd1-jsonschema a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-CMD-0001> .
+
+d:nfrcmd1-toschema a jj:Definition ; jj:term "`ToSchema`" ; jj:text "The trait `utoipa::ToSchema`, which produces an OpenAPI schema for a type." ; jj:source "docs/architecture.md#ADR-RUN-0203" ; jj:attachedTo a:nfrcmd1-toschema .
+a:nfrcmd1-toschema a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-CMD-0001> .
+
+d:nfrcmd1-schemaimpl a jj:Definition ; jj:term "schema trait implementation" ; jj:text "An implementation of `schemars::JsonSchema` or `utoipa::ToSchema` for `Envelope<T>`, `OpError` or `ErrorKind`." ; jj:source "docs/sc-command/requirements.md#NFR-CMD-0001" ; jj:attachedTo a:nfrcmd1-schemaimpl .
+a:nfrcmd1-schemaimpl a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-CMD-0001> .
+
+d:nfrcmd1-obs a jj:Definition ; jj:term "`observability` module" ; jj:text "The neutral observability contract module of `sc-command` that ADR-RUN-0017 adds." ; jj:source "docs/architecture.md#ADR-RUN-0017" ; jj:attachedTo a:nfrcmd1-obs .
+a:nfrcmd1-obs a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-CMD-0001> .
+
+d:nfrcmd1-orphan a jj:Definition ; jj:term "orphan impl" ; jj:text "A Rust trait implementation in which neither the trait nor the type belongs to the implementing crate." ; jj:source "Rust reference" ; jj:attachedTo a:nfrcmd1-orphan .
+a:nfrcmd1-orphan a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-CMD-0001> .
+
+d:nfrcmd1-errmodel a jj:Definition ; jj:term "error model" ; jj:text "A Rust type that represents an operation error and its fields, as `OpError` does." ; jj:source "docs/sc-command/requirements.md#REQ-CMD-0002" ; jj:attachedTo a:nfrcmd1-errmodel .
+a:nfrcmd1-errmodel a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-CMD-0001> .
+
+d:nfrcmd1-frozenver a jj:Definition ; jj:term "the version ADR-RUN-0203 freezes" ; jj:text "The exact crate version that ADR-RUN-0203 in `docs/architecture.md` records as frozen, including its dated updates; a tester compares it with the version `Cargo.lock` resolves for that crate." ; jj:source "docs/architecture.md#ADR-RUN-0203" ; jj:attachedTo a:nfrcmd1-frozenver .
+a:nfrcmd1-frozenver a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-CMD-0001> .
+
+d:nfrcmd1-frozenid a jj:Definition ; jj:term "the identity ADR-RUN-0203 freezes" ; jj:text "The crate name and exact version that ADR-RUN-0203 in `docs/architecture.md` records as frozen; a tester compares it with the name and version `Cargo.lock` resolves." ; jj:source "docs/architecture.md#ADR-RUN-0203" ; jj:attachedTo a:nfrcmd1-frozenid .
+a:nfrcmd1-frozenid a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-CMD-0001> .
+
+d:nfrcmd1-existser a jj:Definition ; jj:term "existing serialization" ; jj:text "The JSON a type's serde `Serialize` implementation emits, as REQ-CMD-0001 (the four-field envelope) and REQ-CMD-0002 (the five-field error object) specify it." ; jj:source "docs/sc-command/requirements.md#REQ-CMD-0001" ; jj:attachedTo a:nfrcmd1-existser .
+a:nfrcmd1-existser a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-CMD-0001> .
