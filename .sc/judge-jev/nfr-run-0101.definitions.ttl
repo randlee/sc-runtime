@@ -28,7 +28,7 @@ d:row-writes-per-second a jj:Definition ; jj:term "row writes per second" ;
 a:row-writes-per-second a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0101> .
 
 d:median-rate a jj:Definition ; jj:term "median rate" ;
-    jj:text "For one implementation in one benchmark case, the median of the run rates of its 10 runs, as recorded in the benchmark campaign data." ;
+    jj:text "For one implementation in one benchmark case, the median of the run rates of its runs, as recorded in the benchmark campaign data; a campaign of the historical format has exactly 10 runs per implementation and case, and a campaign of the new format (owner ruling 2026-12-08) has exactly 11." ;
     jj:source "scripts/benchmark/sqlite/evidence.py" ; jj:attachedTo a:median-rate .
 a:median-rate a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0101> .
 
