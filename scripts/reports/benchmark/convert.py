@@ -12,7 +12,7 @@ import subprocess
 import tomllib
 
 ROOT = Path(__file__).resolve().parents[3]
-VERSION = "2"
+VERSION = "3"
 CONFIG = "release/benchmark-report.toml"
 DATA_ROOT = "site/reports/benchmark/data"
 
@@ -39,6 +39,21 @@ def stats(values):
     )
 
 
+def chart_percentiles(values):
+    ordered = sorted(values)
+    if not ordered or any(
+        type(v) not in (int, float) or not math.isfinite(v) for v in ordered
+    ):
+        raise ValueError("chart percentiles require finite observations")
+    result = {}
+    for key, p in (("p01", 0.01), ("p10", 0.10), ("p90", 0.90), ("p99", 0.99)):
+        h = (len(ordered) - 1) * p
+        lo = math.floor(h)
+        hi = math.ceil(h)
+        result[key] = ordered[lo] + (ordered[hi] - ordered[lo]) * (h - lo)
+    return result
+
+
 def source(root, commit, path):
     raw = git(root, "show", f"{commit}:{path}")
     return dict(
@@ -57,7 +72,7 @@ def convert(payload, benchmark, campaign_id, config):
     )
     result = dict(
         schema="sc-bench-report/2",
-        revision=2,
+        revision=3,
         release=payload.get("benchmark_tag") or "unavailable",
         provenance=dict(
             repo=config["repo"],
@@ -131,7 +146,15 @@ def convert(payload, benchmark, campaign_id, config):
                     floor=floor,
                     rule="runtime median >= floor; zero errors; equal row accounting",
                     verdict="PASS" if passed else "FAIL",
-                    sides={"sc-runtime": dict(runs=runs, aggregates=aggregate)},
+                    sides={
+                        "sc-runtime": dict(
+                            runs=runs,
+                            aggregates=aggregate,
+                            chart_percentiles=chart_percentiles(
+                                [r["value"] for r in runs]
+                            ),
+                        )
+                    },
                 )
             )
         result["verdict"] = (
@@ -165,6 +188,10 @@ def convert(payload, benchmark, campaign_id, config):
                                 sample_unit="ns",
                                 runs=[],
                                 aggregates=aggregate,
+                                chart_percentiles={
+                                    k: v / 1_000_000
+                                    for k, v in chart_percentiles(samples).items()
+                                },
                             )
                         },
                     )
@@ -276,7 +303,126 @@ def convert_one(root, path, benchmark, config):
         converter="scripts/reports/benchmark/convert.py",
         version=VERSION,
     )
+    add_provenance(root, result)
     return result
+
+
+CAPTURE = "release/benchmark-provenance/rand-m5-20261208.json"
+PYTHON_RECORD = (
+    "docs/benchmarks/phase-h/campaign-support/20261207T163253Z-rand-m5/preflight.json"
+)
+
+
+def add_provenance(root, report):
+    path = root / CAPTURE
+    raw = path.read_bytes()
+    added = (
+        git(root, "log", "--diff-filter=A", "--format=%H", "HEAD", "--", CAPTURE)
+        .decode()
+        .splitlines()
+    )
+    if added and git(root, "show", added[-1] + ":" + CAPTURE) != raw:
+        raise ValueError("provenance capture changed after first commit")
+    capture = json.loads(raw)
+    commands = capture["commands"]
+    hardware = json.loads(commands["hardware"]["stdout"])
+    cores = dict(
+        line.split(":", 1) for line in commands["cores"]["stdout"].splitlines()
+    )
+    os = dict(line.split(":", 1) for line in commands["os"]["stdout"].splitlines())
+    p = report["provenance"]
+    p["attestation"] = dict(
+        captured_utc=capture["captured_utc"],
+        capture_path=CAPTURE,
+        sha256=hashlib.sha256(raw).hexdigest(),
+        classification="attested at conversion (rand-m5); captured 2026-12-08; owner states no reboot/upgrade since the runs",
+        authority=capture["authority"],
+        host=commands["host"]["stdout"].strip(),
+        host_note="host recorded as Mac; rand-m5 per owner statement 2026-12-08"
+        if p["host"] == "Mac"
+        else "rand-m5 per owner statement 2026-12-08",
+        machine=dict(
+            model=hardware["machine_name"] + " (" + hardware["machine_model"] + ")",
+            cpu=hardware["chip_type"],
+            cores=cores["hw.physicalcpu"].strip()
+            + " physical / "
+            + cores["hw.logicalcpu"].strip()
+            + " logical",
+            memory=hardware["physical_memory"],
+            os=os["ProductName"].strip()
+            + " "
+            + os["ProductVersion"].strip()
+            + " ("
+            + os["BuildVersion"].strip()
+            + ")",
+        ),
+    )
+    commit = p["measured_commit"]
+    toolchain = subprocess.run(
+        [
+            "git",
+            "ls-tree",
+            "--name-only",
+            commit,
+            "--",
+            "rust-toolchain",
+            "rust-toolchain.toml",
+        ],
+        cwd=root,
+        text=True,
+        capture_output=True,
+    )
+    names = toolchain.stdout.splitlines() if toolchain.returncode == 0 else []
+    if names:
+        data = git(root, "show", commit + ":" + names[0]).decode()
+        p["toolchain_at_commit"] = (
+            tomllib.loads(data)["toolchain"]["channel"]
+            if names[0].endswith(".toml")
+            else data.strip()
+        )
+        report["source"]["toolchain"] = source(root, commit, names[0])
+    else:
+        p["toolchain_at_commit"] = (
+            "unavailable (no rust-toolchain file at the run commit)"
+        )
+    if p["benchmark"] == "hook":
+        if p["campaign_id"] == "20261207T163836Z-rand-m5":
+            anchor = report["source"]["files"][0]["commit"]
+            recorded = json.loads(git(root, "show", anchor + ":" + PYTHON_RECORD))
+            p["python"] = dict(
+                value=recorded["hook_python"],
+                classification="recorded at run",
+                interpreter="/usr/bin/python3",
+            )
+            report["source"]["python"] = source(root, anchor, PYTHON_RECORD)
+        else:
+            harness = "scripts/benchmark/hook/harness/src/main.rs"
+            r = subprocess.run(
+                ["git", "show", commit + ":" + harness],
+                cwd=root,
+                text=True,
+                capture_output=True,
+            )
+            if (
+                r.returncode == 0
+                and '"SC_BENCH_PYTHON"' in r.stdout
+                and '"/usr/bin/python3"' in r.stdout
+            ):
+                p["python"] = dict(
+                    value=commands["python"]["stdout"].strip(),
+                    classification="attested at conversion (rand-m5); captured 2026-12-08; harness default path, no override recorded",
+                    interpreter="/usr/bin/python3",
+                )
+                report["source"]["python_harness"] = source(root, commit, harness)
+            else:
+                p["python"] = dict(
+                    value="unavailable",
+                    classification="interpreter not identified",
+                    interpreter="unavailable",
+                )
+    report["percentile_method"] = (
+        "Chart percentiles use Hyndman–Fan type 7 linear interpolation: h=(N−1)p, linear between adjacent ordered observations (NumPy default). Aggregate p01/p99 retain the qualified nearest-rank definition; recorded hook p99 is unchanged. Median is the arithmetic median."
+    )
 
 
 def conversions(root, config):
@@ -370,7 +516,7 @@ def main():
             args.root
             / DATA_ROOT
             / report["provenance"]["benchmark"]
-            / (report["provenance"]["campaign_id"] + "-report-2.json")
+            / (report["provenance"]["campaign_id"] + "-report-3.json")
         )
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(json.dumps(report, indent=2, allow_nan=False) + "\n")

@@ -1,0 +1,503 @@
+{
+  "schema": "sc-bench-report/2",
+  "revision": 3,
+  "release": "unavailable",
+  "provenance": {
+    "repo": "https://github.com/randlee/sc-runtime",
+    "benchmark": "monty",
+    "campaign_id": "20261031T230610Z-rand-m5",
+    "utc": "2026-10-31T23:06:10Z",
+    "host": "rand-m5",
+    "account": "unavailable",
+    "controlled_host": null,
+    "measured_commit": "a3dcf0f16260178cb72af0f3ea3e009d6f1a60ad",
+    "benchmark_tag": null,
+    "toolchain": "rustc 1.96.1 (31fca3adb 2026-06-26)",
+    "profile": "release",
+    "harness": "crates/sc-cron/tests/sc_compose_bench.rs",
+    "branch": "unavailable",
+    "machine": {
+      "model": "unavailable",
+      "cpu": "unavailable",
+      "cores": "unavailable",
+      "memory": "unavailable",
+      "os": "unavailable"
+    },
+    "attestation": {
+      "captured_utc": "2026-12-08T21:37:14.628939+00:00",
+      "capture_path": "release/benchmark-provenance/rand-m5-20261208.json",
+      "sha256": "57f4e50576a7c665ceca696b1a0f0e2abe7d8d8290cf59fef6061f75e0f71b26",
+      "classification": "attested at conversion (rand-m5); captured 2026-12-08; owner states no reboot/upgrade since the runs",
+      "authority": "Rand, via pyr ATM01M9BS9A8PZGBW5H65YFCVEHXW: all on rand-m5, no reboot/upgrade since",
+      "host": "rand-m5",
+      "host_note": "rand-m5 per owner statement 2026-12-08",
+      "machine": {
+        "model": "MacBook Pro (Mac17,7)",
+        "cpu": "Apple M5 Max",
+        "cores": "18 physical / 18 logical",
+        "memory": "128 GB",
+        "os": "macOS 27.2.1 (26B131)"
+      }
+    },
+    "toolchain_at_commit": "unavailable (no rust-toolchain file at the run commit)"
+  },
+  "description": "Historical sc-compose rendering comparisons. Reported means and iteration counts come from the original campaigns. Per-run distributions were not retained; missing percentiles are unavailable.",
+  "metrics": [
+    {
+      "id": "cli",
+      "unit": "ms",
+      "direction": "lower",
+      "floor": null,
+      "rule": "Historical mean from original campaign; distribution unavailable",
+      "verdict": "MEASURED",
+      "sides": {
+        "sc_compose_cli_only": {
+          "runs": [],
+          "aggregates": {
+            "count": 30,
+            "mean": 2.4189469999999997,
+            "median": null,
+            "p99": null,
+            "sigma": null,
+            "min": null,
+            "max": null
+          },
+          "historical_average": 2.60582675,
+          "historical_count": 4,
+          "change_percent": -7.171610698984498
+        }
+      }
+    },
+    {
+      "id": "py_render",
+      "unit": "ms",
+      "direction": "lower",
+      "floor": null,
+      "rule": "Historical mean from original campaign; distribution unavailable",
+      "verdict": "MEASURED",
+      "sides": {
+        "python_render_only": {
+          "runs": [],
+          "aggregates": {
+            "count": 30,
+            "mean": 14.003593,
+            "median": null,
+            "p99": null,
+            "sigma": null,
+            "min": null,
+            "max": null
+          },
+          "historical_average": 16.1933955,
+          "historical_count": 4,
+          "change_percent": -13.522812433007026
+        }
+      }
+    },
+    {
+      "id": "py_hook",
+      "unit": "ms",
+      "direction": "lower",
+      "floor": null,
+      "rule": "Historical mean from original campaign; distribution unavailable",
+      "verdict": "MEASURED",
+      "sides": {
+        "cpython_hook (PythonHook::invoke)": {
+          "runs": [],
+          "aggregates": {
+            "count": 30,
+            "mean": 17.104913,
+            "median": null,
+            "p99": null,
+            "sigma": null,
+            "min": null,
+            "max": null
+          },
+          "historical_average": 19.732633,
+          "historical_count": 4,
+          "change_percent": -13.316621253737404
+        }
+      }
+    },
+    {
+      "id": "monty",
+      "unit": "ms",
+      "direction": "lower",
+      "floor": null,
+      "rule": "Historical mean from original campaign; distribution unavailable",
+      "verdict": "MEASURED",
+      "sides": {
+        "monty_host_bridge + sc-compose CLI": {
+          "runs": [],
+          "aggregates": {
+            "count": 30,
+            "mean": 2.2277310000000003,
+            "median": null,
+            "p99": null,
+            "sigma": null,
+            "min": null,
+            "max": null
+          },
+          "historical_average": 2.69652075,
+          "historical_count": 4,
+          "change_percent": -17.384985819226483
+        }
+      }
+    },
+    {
+      "id": "production_bridge",
+      "unit": "ms",
+      "direction": "lower",
+      "floor": null,
+      "rule": "Historical mean from original campaign; distribution unavailable",
+      "verdict": "MEASURED",
+      "sides": {
+        "production monty_host bridge": {
+          "runs": [],
+          "aggregates": {
+            "count": 30,
+            "mean": 3.526326,
+            "median": null,
+            "p99": null,
+            "sigma": null,
+            "min": null,
+            "max": null
+          },
+          "historical_average": 6.140809,
+          "historical_count": 4,
+          "change_percent": -42.57554664214438
+        }
+      }
+    },
+    {
+      "id": "cli-subprocess_rss_bytes",
+      "unit": "bytes",
+      "direction": "lower",
+      "floor": null,
+      "rule": "Original campaign observation: subprocess_rss_bytes",
+      "verdict": "MEASURED",
+      "measurement": "observed",
+      "sides": {
+        "sc_compose_cli_only": {
+          "runs": [],
+          "aggregates": {
+            "count": 1,
+            "mean": 6782976,
+            "median": null,
+            "p99": null,
+            "sigma": null,
+            "min": null,
+            "max": null
+          },
+          "historical_average": 6692864,
+          "historical_count": 4,
+          "change_percent": 1.346389228886169
+        }
+      }
+    },
+    {
+      "id": "cli-total_ms",
+      "unit": "ms",
+      "direction": "lower",
+      "floor": null,
+      "rule": "Original campaign observation: total_ms",
+      "verdict": "MEASURED",
+      "measurement": "observed",
+      "sides": {
+        "sc_compose_cli_only": {
+          "runs": [],
+          "aggregates": {
+            "count": 1,
+            "mean": 72.568417,
+            "median": null,
+            "p99": null,
+            "sigma": null,
+            "min": null,
+            "max": null
+          },
+          "historical_average": 78.17482275,
+          "historical_count": 4,
+          "change_percent": -7.171625790478697
+        }
+      }
+    },
+    {
+      "id": "py_render-subprocess_rss_bytes",
+      "unit": "bytes",
+      "direction": "lower",
+      "floor": null,
+      "rule": "Original campaign observation: subprocess_rss_bytes",
+      "verdict": "MEASURED",
+      "measurement": "observed",
+      "sides": {
+        "python_render_only": {
+          "runs": [],
+          "aggregates": {
+            "count": 1,
+            "mean": 17104896,
+            "median": null,
+            "p99": null,
+            "sigma": null,
+            "min": null,
+            "max": null
+          },
+          "historical_average": 16502784,
+          "historical_count": 4,
+          "change_percent": 3.6485480268056536
+        }
+      }
+    },
+    {
+      "id": "py_render-total_ms",
+      "unit": "ms",
+      "direction": "lower",
+      "floor": null,
+      "rule": "Original campaign observation: total_ms",
+      "verdict": "MEASURED",
+      "measurement": "observed",
+      "sides": {
+        "python_render_only": {
+          "runs": [],
+          "aggregates": {
+            "count": 1,
+            "mean": 420.10779199999996,
+            "median": null,
+            "p99": null,
+            "sigma": null,
+            "min": null,
+            "max": null
+          },
+          "historical_average": 485.8018855,
+          "historical_count": 4,
+          "change_percent": -13.522815670504439
+        }
+      }
+    },
+    {
+      "id": "py_hook-subprocess_rss_bytes",
+      "unit": "bytes",
+      "direction": "lower",
+      "floor": null,
+      "rule": "Original campaign observation: subprocess_rss_bytes",
+      "verdict": "MEASURED",
+      "measurement": "observed",
+      "sides": {
+        "cpython_hook (PythonHook::invoke)": {
+          "runs": [],
+          "aggregates": {
+            "count": 1,
+            "mean": 17104896,
+            "median": null,
+            "p99": null,
+            "sigma": null,
+            "min": null,
+            "max": null
+          },
+          "historical_average": 16551936,
+          "historical_count": 4,
+          "change_percent": 3.340757238307357
+        }
+      }
+    },
+    {
+      "id": "py_hook-total_ms",
+      "unit": "ms",
+      "direction": "lower",
+      "floor": null,
+      "rule": "Original campaign observation: total_ms",
+      "verdict": "MEASURED",
+      "measurement": "observed",
+      "sides": {
+        "cpython_hook (PythonHook::invoke)": {
+          "runs": [],
+          "aggregates": {
+            "count": 1,
+            "mean": 513.147417,
+            "median": null,
+            "p99": null,
+            "sigma": null,
+            "min": null,
+            "max": null
+          },
+          "historical_average": 591.97899975,
+          "historical_count": 4,
+          "change_percent": -13.316618120455537
+        }
+      }
+    },
+    {
+      "id": "monty-in_process_rss_bytes",
+      "unit": "bytes",
+      "direction": "lower",
+      "floor": null,
+      "rule": "Original campaign observation: in_process_rss_bytes",
+      "verdict": "MEASURED",
+      "measurement": "observed",
+      "sides": {
+        "monty_host_bridge + sc-compose CLI": {
+          "runs": [],
+          "aggregates": {
+            "count": 1,
+            "mean": 11419648,
+            "median": null,
+            "p99": null,
+            "sigma": null,
+            "min": null,
+            "max": null
+          },
+          "historical_average": 10522624,
+          "historical_count": 4,
+          "change_percent": 8.524717789022972
+        }
+      }
+    },
+    {
+      "id": "monty-subprocess_rss_bytes",
+      "unit": "bytes",
+      "direction": "lower",
+      "floor": null,
+      "rule": "Original campaign observation: subprocess_rss_bytes",
+      "verdict": "MEASURED",
+      "measurement": "observed",
+      "sides": {
+        "monty_host_bridge + sc-compose CLI": {
+          "runs": [],
+          "aggregates": {
+            "count": 1,
+            "mean": 6782976,
+            "median": null,
+            "p99": null,
+            "sigma": null,
+            "min": null,
+            "max": null
+          },
+          "historical_average": 6688768,
+          "historical_count": 4,
+          "change_percent": 1.4084507042253502
+        }
+      }
+    },
+    {
+      "id": "monty-total_ms",
+      "unit": "ms",
+      "direction": "lower",
+      "floor": null,
+      "rule": "Original campaign observation: total_ms",
+      "verdict": "MEASURED",
+      "measurement": "observed",
+      "sides": {
+        "monty_host_bridge + sc-compose CLI": {
+          "runs": [],
+          "aggregates": {
+            "count": 1,
+            "mean": 66.831958,
+            "median": null,
+            "p99": null,
+            "sigma": null,
+            "min": null,
+            "max": null
+          },
+          "historical_average": 80.8956355,
+          "historical_count": 4,
+          "change_percent": -17.384964483034437
+        }
+      }
+    },
+    {
+      "id": "production_bridge-in_process_rss_bytes",
+      "unit": "bytes",
+      "direction": "lower",
+      "floor": null,
+      "rule": "Original campaign observation: in_process_rss_bytes",
+      "verdict": "MEASURED",
+      "measurement": "observed",
+      "sides": {
+        "production monty_host bridge": {
+          "runs": [],
+          "aggregates": {
+            "count": 1,
+            "mean": 14073856,
+            "median": null,
+            "p99": null,
+            "sigma": null,
+            "min": null,
+            "max": null
+          },
+          "historical_average": 13328384,
+          "historical_count": 4,
+          "change_percent": 5.593116164720335
+        }
+      }
+    },
+    {
+      "id": "production_bridge-subprocess_rss_bytes",
+      "unit": "bytes",
+      "direction": "lower",
+      "floor": null,
+      "rule": "Original campaign observation: subprocess_rss_bytes",
+      "verdict": "MEASURED",
+      "measurement": "observed",
+      "sides": {
+        "production monty_host bridge": {
+          "runs": [],
+          "aggregates": {
+            "count": 1,
+            "mean": 6766592,
+            "median": null,
+            "p99": null,
+            "sigma": null,
+            "min": null,
+            "max": null
+          },
+          "historical_average": 6696960,
+          "historical_count": 4,
+          "change_percent": 1.039755351681948
+        }
+      }
+    },
+    {
+      "id": "production_bridge-total_ms",
+      "unit": "ms",
+      "direction": "lower",
+      "floor": null,
+      "rule": "Original campaign observation: total_ms",
+      "verdict": "MEASURED",
+      "measurement": "observed",
+      "sides": {
+        "production monty_host bridge": {
+          "runs": [],
+          "aggregates": {
+            "count": 1,
+            "mean": 105.78979199999999,
+            "median": null,
+            "p99": null,
+            "sigma": null,
+            "min": null,
+            "max": null
+          },
+          "historical_average": 184.22429175,
+          "historical_count": 4,
+          "change_percent": -42.57554690802604
+        }
+      }
+    }
+  ],
+  "recorded_passed": null,
+  "verdict": "MEASURED",
+  "rule": "Descriptive measurement; no threshold",
+  "source": {
+    "files": [
+      {
+        "commit": "f7513c5d42d458ae821e047af1a0704655f01e71",
+        "path": "site/reports/benchmark-monty/20261031T230610Z-rand-m5.campaign.json",
+        "blob": "3dcf0f8bcc521ee09bff0bc6536ff33d53aa808f",
+        "sha256": "47e6f28c7b6d2047d7c9be7bbfa520c77c5fab0f5e003e2df1d8d5f991eb6744"
+      }
+    ],
+    "converter": "scripts/reports/benchmark/convert.py",
+    "version": "3"
+  },
+  "percentile_method": "Chart percentiles use Hyndman\u2013Fan type 7 linear interpolation: h=(N\u22121)p, linear between adjacent ordered observations (NumPy default). Aggregate p01/p99 retain the qualified nearest-rank definition; recorded hook p99 is unchanged. Median is the arithmetic median.",
+  "historical_rule": "Mean of earlier campaign metric values, excluding this run; historical Monty values are original campaign means.",
+  "verdict_origin": "Descriptive measurement; no threshold",
+  "recorded_flag_note": ""
+}

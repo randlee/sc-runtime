@@ -49,7 +49,7 @@ def main():
                 BASE / "preview" / variant / (data.stem + ".html"),
             )
     for data in paths:
-        render(TEMPLATES / "b.html.j2", data, BASE / (data.stem + ".html"))
+        render(TEMPLATES / "c.html.j2", data, BASE / (data.stem + ".html"))
     print(f"Rendered {len(paths)} complete pages in each of three layouts")
 
 

@@ -184,7 +184,7 @@ class GateEquivalenceTests(unittest.TestCase):
         path = next((f.root / "site/reports/benchmark/data/hook").glob("*.json"))
         report = json.loads(path.read_text())
         # Lexically earlier path must win by revision, then fail validation.
-        report["revision"] = 3
+        report["revision"] = 4
         report["provenance"]["host"] = "wrong-host"
         f.write(
             "site/reports/benchmark/data/hook/000-correction.json", json.dumps(report)
@@ -193,13 +193,26 @@ class GateEquivalenceTests(unittest.TestCase):
         with self.assertRaisesRegex(GATE.GateError, "wrong provenance"):
             GATE.check(f.root)
 
+    def test_committed_provenance_capture_cannot_change(self):
+        f = self.fixture()
+        f.reports()
+        path = f.root / "release/benchmark-provenance/rand-m5-20261208.json"
+        value = json.loads(path.read_text())
+        value["commands"]["hardware"]["stdout"] = "{}"
+        path.write_text(json.dumps(value))
+        f.commit("change named provenance capture")
+        with self.assertRaisesRegex(
+            GATE.GateError, "provenance capture changed after first commit"
+        ):
+            GATE.check(f.root)
+
     def test_unresolvable_source_blob_fails_closed(self):
         f = self.fixture()
         f.reports()
         path = next((f.root / "site/reports/benchmark/data/hook").glob("*.json"))
         report = json.loads(path.read_text())
         report["source"]["files"][0]["blob"] = "0" * 40
-        report["revision"] = 3
+        report["revision"] = 4
         f.write(
             "site/reports/benchmark/data/hook/000-correction.json", json.dumps(report)
         )

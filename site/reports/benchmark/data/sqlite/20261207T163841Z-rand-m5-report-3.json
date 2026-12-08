@@ -1,0 +1,584 @@
+{
+  "schema": "sc-bench-report/2",
+  "revision": 3,
+  "release": "benchmark-v0.5.0",
+  "provenance": {
+    "repo": "https://github.com/randlee/sc-runtime",
+    "benchmark": "sqlite",
+    "campaign_id": "20261207T163841Z-rand-m5",
+    "utc": "2026-12-07T16:38:41Z",
+    "host": "rand-m5",
+    "account": "atmbench",
+    "controlled_host": true,
+    "measured_commit": "48f8ed02a4fc0c22bad8226768f141f639094c3b",
+    "benchmark_tag": "benchmark-v0.5.0",
+    "toolchain": "rustc 1.98.1 (48a229cea 2026-09-01)\nbinary: rustc\ncommit-hash: 48a229ceaefd4985c50990b14116b6d856af0985\ncommit-date: 2026-09-01\nhost: aarch64-apple-darwin\nrelease: 1.98.1\nLLVM version: 22.1.8",
+    "profile": "release",
+    "harness": "scripts/benchmark/sqlite/runtime",
+    "branch": "unavailable",
+    "machine": {
+      "model": "unavailable",
+      "cpu": "unavailable",
+      "cores": "unavailable",
+      "memory": "unavailable",
+      "os": "unavailable"
+    },
+    "attestation": {
+      "captured_utc": "2026-12-08T21:37:14.628939+00:00",
+      "capture_path": "release/benchmark-provenance/rand-m5-20261208.json",
+      "sha256": "57f4e50576a7c665ceca696b1a0f0e2abe7d8d8290cf59fef6061f75e0f71b26",
+      "classification": "attested at conversion (rand-m5); captured 2026-12-08; owner states no reboot/upgrade since the runs",
+      "authority": "Rand, via pyr ATM01M9BS9A8PZGBW5H65YFCVEHXW: all on rand-m5, no reboot/upgrade since",
+      "host": "rand-m5",
+      "host_note": "rand-m5 per owner statement 2026-12-08",
+      "machine": {
+        "model": "MacBook Pro (Mac17,7)",
+        "cpu": "Apple M5 Max",
+        "cores": "18 physical / 18 logical",
+        "memory": "128 GB",
+        "os": "macOS 27.2.1 (26B131)"
+      }
+    },
+    "toolchain_at_commit": "unavailable (no rust-toolchain file at the run commit)"
+  },
+  "description": "Ten alternating 20-second processes per side and case. Each run value is the median interval rate; the reported median is the median of ten run values. Writes use fresh connections. Read fanout and mixed workloads are excluded.",
+  "metrics": [
+    {
+      "id": "write",
+      "unit": "row writes/s",
+      "direction": "higher",
+      "floor": 140000,
+      "rule": "runtime median >= floor; zero errors; equal row accounting",
+      "verdict": "PASS",
+      "sides": {
+        "sc-runtime": {
+          "runs": [
+            {
+              "repetition": 0,
+              "execution_index": 0,
+              "seconds": 20.001446583,
+              "admitted": 3071000,
+              "completed": 3071000,
+              "rows_found": 3071000,
+              "errors": 0,
+              "interval_count": 3071,
+              "value": 160996.03740453135,
+              "interval_stats": {
+                "count": 3071,
+                "min": 59935.86862057598,
+                "p01": 102954.3576564376,
+                "median": 160996.03740453135,
+                "mean": 156065.35304668793,
+                "sigma": 16836.288766498794,
+                "p99": 170829.46760483933,
+                "max": 174451.56788346634
+              },
+              "observed_journal_mode": "wal"
+            },
+            {
+              "repetition": 1,
+              "execution_index": 3,
+              "seconds": 20.006731458,
+              "admitted": 3067000,
+              "completed": 3067000,
+              "rows_found": 3067000,
+              "errors": 0,
+              "interval_count": 3067,
+              "value": 160910.7548725788,
+              "interval_stats": {
+                "count": 3067,
+                "min": 51593.70903459502,
+                "p01": 102727.41281010838,
+                "median": 160910.7548725788,
+                "mean": 155874.79810224604,
+                "sigma": 16777.511027899895,
+                "p99": 169527.44225471496,
+                "max": 171395.5263710871
+              },
+              "observed_journal_mode": "wal"
+            },
+            {
+              "repetition": 2,
+              "execution_index": 4,
+              "seconds": 20.003097916,
+              "admitted": 3027000,
+              "completed": 3027000,
+              "rows_found": 3027000,
+              "errors": 0,
+              "interval_count": 3027,
+              "value": 158988.83103461983,
+              "interval_stats": {
+                "count": 3027,
+                "min": 59369.93537345055,
+                "p01": 96932.88832090524,
+                "median": 158988.83103461983,
+                "mean": 153911.34216478397,
+                "sigma": 16735.462232242346,
+                "p99": 167120.42647795874,
+                "max": 175892.46075663308
+              },
+              "observed_journal_mode": "wal"
+            },
+            {
+              "repetition": 3,
+              "execution_index": 7,
+              "seconds": 20.001107625,
+              "admitted": 3038000,
+              "completed": 3038000,
+              "rows_found": 3038000,
+              "errors": 0,
+              "interval_count": 3038,
+              "value": 158960.91701035295,
+              "interval_stats": {
+                "count": 3038,
+                "min": 83471.29050872162,
+                "p01": 103430.4465930166,
+                "median": 158960.91701035295,
+                "mean": 154200.00255780973,
+                "sigma": 16067.623326939462,
+                "p99": 167459.78411419553,
+                "max": 171127.8557816573
+              },
+              "observed_journal_mode": "wal"
+            },
+            {
+              "repetition": 4,
+              "execution_index": 8,
+              "seconds": 20.0030685,
+              "admitted": 3059000,
+              "completed": 3059000,
+              "rows_found": 3059000,
+              "errors": 0,
+              "interval_count": 3059,
+              "value": 160321.72080357093,
+              "interval_stats": {
+                "count": 3059,
+                "min": 63177.67932589417,
+                "p01": 101754.40881502513,
+                "median": 160321.72080357093,
+                "mean": 155412.77025455167,
+                "sigma": 16616.784316473568,
+                "p99": 169143.92033321352,
+                "max": 172819.77058175456
+              },
+              "observed_journal_mode": "wal"
+            },
+            {
+              "repetition": 5,
+              "execution_index": 11,
+              "seconds": 20.005576833,
+              "admitted": 3053000,
+              "completed": 3053000,
+              "rows_found": 3053000,
+              "errors": 0,
+              "interval_count": 3053,
+              "value": 159702.9525083345,
+              "interval_stats": {
+                "count": 3053,
+                "min": 64189.48736670651,
+                "p01": 103373.41568610951,
+                "median": 159702.9525083345,
+                "mean": 155027.45709791686,
+                "sigma": 16391.24420287663,
+                "p99": 168747.89065136685,
+                "max": 172655.65986835005
+              },
+              "observed_journal_mode": "wal"
+            },
+            {
+              "repetition": 6,
+              "execution_index": 12,
+              "seconds": 20.002783458,
+              "admitted": 3036000,
+              "completed": 3036000,
+              "rows_found": 3036000,
+              "errors": 0,
+              "interval_count": 3036,
+              "value": 158962.50893763045,
+              "interval_stats": {
+                "count": 3036,
+                "min": 61532.78158939175,
+                "p01": 102568.93119378645,
+                "median": 158962.50893763045,
+                "mean": 154216.31354237843,
+                "sigma": 16355.253020242695,
+                "p99": 167404.86632554018,
+                "max": 170991.32219039885
+              },
+              "observed_journal_mode": "wal"
+            },
+            {
+              "repetition": 7,
+              "execution_index": 15,
+              "seconds": 20.002447125,
+              "admitted": 3062000,
+              "completed": 3062000,
+              "rows_found": 3062000,
+              "errors": 0,
+              "interval_count": 3062,
+              "value": 160338.84086562452,
+              "interval_stats": {
+                "count": 3062,
+                "min": 71713.50454932544,
+                "p01": 103236.46311877355,
+                "median": 160338.84086562452,
+                "mean": 155521.9570506165,
+                "sigma": 16515.102760665108,
+                "p99": 168936.75430260797,
+                "max": 182094.10404784267
+              },
+              "observed_journal_mode": "wal"
+            },
+            {
+              "repetition": 8,
+              "execution_index": 16,
+              "seconds": 20.001390167,
+              "admitted": 3030000,
+              "completed": 3030000,
+              "rows_found": 3030000,
+              "errors": 0,
+              "interval_count": 3030,
+              "value": 158347.89938840858,
+              "interval_stats": {
+                "count": 3030,
+                "min": 76765.3654323103,
+                "p01": 103581.32428723102,
+                "median": 158347.89938840858,
+                "mean": 153782.59128830195,
+                "sigma": 16012.888156110277,
+                "p99": 167743.01769688836,
+                "max": 170369.85421281203
+              },
+              "observed_journal_mode": "wal"
+            },
+            {
+              "repetition": 9,
+              "execution_index": 19,
+              "seconds": 20.004004458,
+              "admitted": 3052000,
+              "completed": 3052000,
+              "rows_found": 3052000,
+              "errors": 0,
+              "interval_count": 3052,
+              "value": 159877.96834603956,
+              "interval_stats": {
+                "count": 3052,
+                "min": 77770.57881453219,
+                "p01": 101288.04974215609,
+                "median": 159877.96834603956,
+                "mean": 154994.10864924063,
+                "sigma": 16472.953544131422,
+                "p99": 168702.82541804982,
+                "max": 172180.01420485118
+              },
+              "observed_journal_mode": "wal"
+            }
+          ],
+          "aggregates": {
+            "count": 10,
+            "min": 158347.89938840858,
+            "p01": 158347.89938840858,
+            "median": 159790.46042718703,
+            "mean": 159740.84311716916,
+            "sigma": 859.0325177631773,
+            "p99": 160996.03740453135,
+            "max": 160996.03740453135
+          },
+          "chart_percentiles": {
+            "p01": 158403.07097438356,
+            "p10": 158899.61524815852,
+            "p90": 160919.28312577406,
+            "p99": 160988.36197665564
+          },
+          "historical_average": 122534.33622967565,
+          "historical_count": 1,
+          "change_percent": 30.404640318677156
+        }
+      }
+    },
+    {
+      "id": "transaction",
+      "unit": "row writes/s",
+      "direction": "higher",
+      "floor": 24000,
+      "rule": "runtime median >= floor; zero errors; equal row accounting",
+      "verdict": "PASS",
+      "sides": {
+        "sc-runtime": {
+          "runs": [
+            {
+              "repetition": 0,
+              "execution_index": 0,
+              "seconds": 20.020086334,
+              "admitted": 516000,
+              "completed": 516000,
+              "rows_found": 516000,
+              "errors": 0,
+              "interval_count": 516,
+              "value": 26001.082300612383,
+              "interval_stats": {
+                "count": 516,
+                "min": 18129.599660729924,
+                "p01": 21889.32211505575,
+                "median": 26001.082300612383,
+                "mean": 25808.184448825188,
+                "sigma": 870.0874478231851,
+                "p99": 26736.716864852584,
+                "max": 27010.571748708444
+              },
+              "observed_journal_mode": "wal"
+            },
+            {
+              "repetition": 1,
+              "execution_index": 3,
+              "seconds": 20.026714209,
+              "admitted": 510000,
+              "completed": 510000,
+              "rows_found": 510000,
+              "errors": 0,
+              "interval_count": 510,
+              "value": 25812.849504339625,
+              "interval_stats": {
+                "count": 510,
+                "min": 7650.465530827551,
+                "p01": 20864.031713328204,
+                "median": 25812.849504339625,
+                "mean": 25590.18582535036,
+                "sigma": 1232.2192299661924,
+                "p99": 26733.559736286268,
+                "max": 26985.42425485553
+              },
+              "observed_journal_mode": "wal"
+            },
+            {
+              "repetition": 2,
+              "execution_index": 4,
+              "seconds": 20.022327417,
+              "admitted": 516000,
+              "completed": 516000,
+              "rows_found": 516000,
+              "errors": 0,
+              "interval_count": 516,
+              "value": 25940.43521221336,
+              "interval_stats": {
+                "count": 516,
+                "min": 18090.95226249972,
+                "p01": 22432.9468562816,
+                "median": 25940.43521221336,
+                "mean": 25799.059156985524,
+                "sigma": 785.9737904723893,
+                "p99": 26680.59963153558,
+                "max": 26935.724385264144
+              },
+              "observed_journal_mode": "wal"
+            },
+            {
+              "repetition": 3,
+              "execution_index": 7,
+              "seconds": 20.012353584,
+              "admitted": 513000,
+              "completed": 513000,
+              "rows_found": 513000,
+              "errors": 0,
+              "interval_count": 513,
+              "value": 25843.2991555702,
+              "interval_stats": {
+                "count": 513,
+                "min": 17815.784785319793,
+                "p01": 21375.133746883745,
+                "median": 25843.2991555702,
+                "mean": 25670.95296021061,
+                "sigma": 883.9989823287483,
+                "p99": 26575.247814185866,
+                "max": 26787.26866481297
+              },
+              "observed_journal_mode": "wal"
+            },
+            {
+              "repetition": 4,
+              "execution_index": 8,
+              "seconds": 20.036731458,
+              "admitted": 510000,
+              "completed": 510000,
+              "rows_found": 510000,
+              "errors": 0,
+              "interval_count": 510,
+              "value": 25944.24907312246,
+              "interval_stats": {
+                "count": 510,
+                "min": 15856.289249667389,
+                "p01": 20182.483150603486,
+                "median": 25944.24907312246,
+                "mean": 25542.80887528724,
+                "sigma": 1368.0280144166506,
+                "p99": 26884.822302616205,
+                "max": 27056.39930786484
+              },
+              "observed_journal_mode": "wal"
+            },
+            {
+              "repetition": 5,
+              "execution_index": 11,
+              "seconds": 20.00307625,
+              "admitted": 499000,
+              "completed": 499000,
+              "rows_found": 499000,
+              "errors": 0,
+              "interval_count": 499,
+              "value": 25274.970191963905,
+              "interval_stats": {
+                "count": 499,
+                "min": 16454.890037893638,
+                "p01": 20053.91173306848,
+                "median": 25274.970191963905,
+                "mean": 25017.948800759623,
+                "sigma": 1210.295466343423,
+                "p99": 26643.693408462153,
+                "max": 26769.640550651508
+              },
+              "observed_journal_mode": "wal"
+            },
+            {
+              "repetition": 6,
+              "execution_index": 12,
+              "seconds": 20.004991958,
+              "admitted": 509000,
+              "completed": 509000,
+              "rows_found": 509000,
+              "errors": 0,
+              "interval_count": 509,
+              "value": 25724.24489244474,
+              "interval_stats": {
+                "count": 509,
+                "min": 15877.66802974859,
+                "p01": 21380.427287839346,
+                "median": 25724.24489244474,
+                "mean": 25499.743015162734,
+                "sigma": 1084.0150824721295,
+                "p99": 26710.382659619576,
+                "max": 26828.232003145775
+              },
+              "observed_journal_mode": "wal"
+            },
+            {
+              "repetition": 7,
+              "execution_index": 15,
+              "seconds": 20.030000833,
+              "admitted": 513000,
+              "completed": 513000,
+              "rows_found": 513000,
+              "errors": 0,
+              "interval_count": 513,
+              "value": 25878.828853600233,
+              "interval_stats": {
+                "count": 513,
+                "min": 16298.80056474692,
+                "p01": 21494.59022003883,
+                "median": 25878.828853600233,
+                "mean": 25658.503371282455,
+                "sigma": 985.5852425812044,
+                "p99": 26624.62886265789,
+                "max": 26739.36779898798
+              },
+              "observed_journal_mode": "wal"
+            },
+            {
+              "repetition": 8,
+              "execution_index": 16,
+              "seconds": 20.023849333,
+              "admitted": 518000,
+              "completed": 518000,
+              "rows_found": 518000,
+              "errors": 0,
+              "interval_count": 518,
+              "value": 26094.473385886075,
+              "interval_stats": {
+                "count": 518,
+                "min": 17899.72117962313,
+                "p01": 22479.445525593375,
+                "median": 26094.473385886075,
+                "mean": 25900.093094118416,
+                "sigma": 836.0429772527102,
+                "p99": 26858.676119201704,
+                "max": 27178.929328478232
+              },
+              "observed_journal_mode": "wal"
+            },
+            {
+              "repetition": 9,
+              "execution_index": 19,
+              "seconds": 20.003280166,
+              "admitted": 515000,
+              "completed": 515000,
+              "rows_found": 515000,
+              "errors": 0,
+              "interval_count": 515,
+              "value": 25992.536035337165,
+              "interval_stats": {
+                "count": 515,
+                "min": 15479.516729487705,
+                "p01": 22023.703010364905,
+                "median": 25992.536035337165,
+                "mean": 25788.80119797048,
+                "sigma": 937.4456234780293,
+                "p99": 26761.01458606424,
+                "max": 27045.788763789194
+              },
+              "observed_journal_mode": "wal"
+            }
+          ],
+          "aggregates": {
+            "count": 10,
+            "min": 25274.970191963905,
+            "p01": 25274.970191963905,
+            "median": 25909.632032906797,
+            "mean": 25850.696860509015,
+            "sigma": 216.49387271501442,
+            "p99": 26094.473385886075,
+            "max": 26094.473385886075
+          },
+          "chart_percentiles": {
+            "p01": 25315.40491500718,
+            "p10": 25679.317422396656,
+            "p90": 26010.42140913975,
+            "p99": 26086.068188211444
+          },
+          "historical_average": 25108.123021502288,
+          "historical_count": 1,
+          "change_percent": 3.192229903916388
+        }
+      }
+    }
+  ],
+  "recorded_passed": true,
+  "verdict": "PASS",
+  "rule": "Current throughput floors, zero errors and equal row accounting",
+  "source": {
+    "files": [
+      {
+        "commit": "f7513c5d42d458ae821e047af1a0704655f01e71",
+        "path": "site/reports/benchmark-sqlite/20261207T163841Z-rand-m5.campaign.json",
+        "blob": "817825c1c4a02462d80c5ae242dfb78267ddd9e9",
+        "sha256": "f7c958a6ad96844161c8ced3271ed154d66c293f435df0649f2b285e88cd9e66"
+      },
+      {
+        "commit": "f7513c5d42d458ae821e047af1a0704655f01e71",
+        "path": "docs/benchmarks/phase-h/sqlite-write-results/20261207T163841Z-rand-m5/campaign.json",
+        "blob": "f12da0095b9f2bd07f611915aa8eb18266107abb",
+        "sha256": "35b704a9f7f1ae279ef8aab670e39f2eb7734197b4dc958782da0c11c903e25c"
+      },
+      {
+        "commit": "f7513c5d42d458ae821e047af1a0704655f01e71",
+        "path": "docs/benchmarks/phase-h/sqlite-write-results/20261207T163841Z-rand-m5/samples.jsonl",
+        "blob": "057fe31ea4e117660b036e94880200483a54842d",
+        "sha256": "f6f16083af0b06079e17f078d70382f9d7d5a7370d815790ea6c52d3762d2f74"
+      }
+    ],
+    "converter": "scripts/reports/benchmark/convert.py",
+    "version": "3"
+  },
+  "percentile_method": "Chart percentiles use Hyndman\u2013Fan type 7 linear interpolation: h=(N\u22121)p, linear between adjacent ordered observations (NumPy default). Aggregate p01/p99 retain the qualified nearest-rank definition; recorded hook p99 is unchanged. Median is the arithmetic median.",
+  "historical_rule": "Mean of earlier campaign metric values, excluding this run; historical Monty values are original campaign means.",
+  "verdict_origin": "Derived from current floors at conversion",
+  "recorded_flag_note": ""
+}

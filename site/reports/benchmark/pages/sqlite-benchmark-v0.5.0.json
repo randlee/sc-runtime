@@ -26,7 +26,7 @@
       "Metric / unit",
       "Median",
       "Mean / observed",
-      "p99",
+      "p99 (nearest rank)",
       "Sigma",
       "Min",
       "Max",
@@ -55,8 +55,8 @@
       "os": "OS"
     },
     "median": "Median",
-    "band": "Mean \u00b11\u03c3; whiskers min\u2026p99",
-    "floor": "Floor",
+    "band": "Box chart p10\u2013p90 \u00b7 wick chart p1\u2013p99 (linear) \u00b7 median dot",
+    "floor": "floor",
     "distribution": "Distribution across run medians"
   },
   "title": "sqlite \u00b7 benchmark-v0.5.0",
@@ -65,16 +65,38 @@
   "links": [],
   "charts": [
     {
-      "title": "sqlite / write",
-      "caption": "Mean \u00b11\u03c3; whiskers min\u2026p99",
+      "title": "sqlite / write + transaction",
+      "caption": "Box chart p10\u2013p90 \u00b7 wick chart p1\u2013p99 (linear) \u00b7 median dot",
       "coordinate_scale": 1000,
       "option": {
         "animation": false,
+        "legend": {
+          "data": [
+            {
+              "name": "write",
+              "itemStyle": {
+                "color": "#376bb2",
+                "borderWidth": 0
+              }
+            },
+            {
+              "name": "transaction",
+              "itemStyle": {
+                "color": "#07856e",
+                "borderWidth": 0
+              }
+            }
+          ],
+          "top": 0,
+          "textStyle": {
+            "fontSize": 10
+          }
+        },
         "grid": {
           "left": 68,
           "right": 20,
-          "top": 38,
-          "bottom": 58
+          "top": 60,
+          "bottom": 72
         },
         "tooltip": {
           "trigger": "axis",
@@ -83,11 +105,12 @@
         "xAxis": {
           "type": "category",
           "data": [
-            "v0.5.0 \u00b7 2026-12-07"
+            "0.5"
           ],
           "axisLabel": {
             "hideOverlap": true,
             "interval": "auto",
+            "rotate": 45,
             "fontSize": 10
           }
         },
@@ -108,51 +131,54 @@
               "color": "#edf0f4"
             }
           },
-          "min": 130,
-          "max": 170,
-          "interval": 10
+          "min": 0,
+          "max": 200,
+          "interval": 50
         },
         "series": [
           {
-            "name": "Mean \u00b11\u03c3; whiskers min\u2026p99",
+            "name": "write",
             "type": "candlestick",
             "data": [
               {
                 "value": [
-                  158.88181059940598,
-                  160.59987563493235,
-                  158.3478993884086,
-                  160.99603740453136
+                  158.8996152481585,
+                  160.91928312577406,
+                  158.40307097438355,
+                  160.98836197665563
                 ],
-                "tooltip": "20261207T163841Z-rand-m5<br>write \u00b7 row writes/s<br>Median: 159,790<br>Mean: 159,741<br>p99: 160,996<br>Sigma: 859<br>Min: 158,348<br>Floor: 140,000<br>PASS<br>Run 1: 160,996; errors 0<br>Run 2: 160,911; errors 0<br>Run 3: 158,989; errors 0<br>Run 4: 158,961; errors 0<br>Run 5: 160,322; errors 0<br>Run 6: 159,703; errors 0<br>Run 7: 158,963; errors 0<br>Run 8: 160,339; errors 0<br>Run 9: 158,348; errors 0<br>Run 10: 159,878; errors 0",
+                "tooltip": "20261207T163841Z-rand-m5<br>Release: benchmark-v0.5.0<br>Time: 2026-12-07T16:38:41Z<br>write \u00b7 row writes/s<br>Median: 159,790<br>Chart p1 (linear): 158,403<br>Chart p10 (linear): 158,900<br>Chart p90 (linear): 160,919<br>Chart p99 (linear): 160,988<br>Aggregate p99 (nearest rank): 160,996<br>Mean: 159,741<br>Floor: 140,000<br>PASS",
                 "itemStyle": {
-                  "color": "#087c65",
-                  "color0": "#087c65",
-                  "borderColor": "#087c65",
-                  "borderColor0": "#087c65"
+                  "color": "#376bb2",
+                  "color0": "#376bb2",
+                  "borderColor": "#376bb2",
+                  "borderColor0": "#376bb2",
+                  "borderWidth": 1
                 }
               }
             ],
+            "yAxisIndex": 0,
             "itemStyle": {
-              "color": "#087c65",
-              "color0": "#087c65",
-              "borderColor": "#087c65",
-              "borderColor0": "#087c65",
-              "borderWidth": 0
+              "color": "#376bb2",
+              "color0": "#376bb2",
+              "borderColor": "#376bb2",
+              "borderColor0": "#376bb2",
+              "borderWidth": 1
             },
-            "barMaxWidth": 30,
+            "barWidth": 16,
+            "barGap": "20%",
             "symbolSize": 7,
             "connectNulls": false,
             "markLine": {
               "symbol": "none",
               "silent": true,
               "label": {
-                "formatter": "Floor 140,000",
+                "formatter": "floor",
                 "position": "insideEndTop"
               },
               "lineStyle": {
                 "type": "dashed",
-                "color": "#a8b3c0"
+                "color": "#376bb2"
               },
               "data": [
                 {
@@ -162,111 +188,67 @@
             }
           },
           {
-            "name": "Median",
+            "name": "write \u00b7 Median",
             "type": "scatter",
             "data": [
               {
                 "value": 159.79046042718704,
-                "tooltip": "20261207T163841Z-rand-m5<br>write \u00b7 row writes/s<br>Median: 159,790<br>Mean: 159,741<br>p99: 160,996<br>Sigma: 859<br>Min: 158,348<br>Floor: 140,000<br>PASS<br>Run 1: 160,996; errors 0<br>Run 2: 160,911; errors 0<br>Run 3: 158,989; errors 0<br>Run 4: 158,961; errors 0<br>Run 5: 160,322; errors 0<br>Run 6: 159,703; errors 0<br>Run 7: 158,963; errors 0<br>Run 8: 160,339; errors 0<br>Run 9: 158,348; errors 0<br>Run 10: 159,878; errors 0"
+                "tooltip": "20261207T163841Z-rand-m5<br>Release: benchmark-v0.5.0<br>Time: 2026-12-07T16:38:41Z<br>write \u00b7 row writes/s<br>Median: 159,790<br>Chart p1 (linear): 158,403<br>Chart p10 (linear): 158,900<br>Chart p90 (linear): 160,919<br>Chart p99 (linear): 160,988<br>Aggregate p99 (nearest rank): 160,996<br>Mean: 159,741<br>Floor: 140,000<br>PASS"
               }
             ],
+            "yAxisIndex": 0,
             "symbolSize": 7,
+            "symbolOffset": [
+              -9.6,
+              0
+            ],
             "itemStyle": {
               "color": "#182d44"
             }
-          }
-        ]
-      }
-    },
-    {
-      "title": "sqlite / transaction",
-      "caption": "Mean \u00b11\u03c3; whiskers min\u2026p99",
-      "coordinate_scale": 1000,
-      "option": {
-        "animation": false,
-        "grid": {
-          "left": 68,
-          "right": 20,
-          "top": 38,
-          "bottom": 58
-        },
-        "tooltip": {
-          "trigger": "axis",
-          "confine": true
-        },
-        "xAxis": {
-          "type": "category",
-          "data": [
-            "v0.5.0 \u00b7 2026-12-07"
-          ],
-          "axisLabel": {
-            "hideOverlap": true,
-            "interval": "auto",
-            "fontSize": 10
-          }
-        },
-        "yAxis": {
-          "type": "value",
-          "name": "row writes/s",
-          "axisLabel": {
-            "hideOverlap": true,
-            "showMinLabel": false,
-            "formatter": "{value}k"
           },
-          "nameTextStyle": {
-            "align": "left",
-            "fontSize": 11
-          },
-          "splitLine": {
-            "lineStyle": {
-              "color": "#edf0f4"
-            }
-          },
-          "min": 22,
-          "max": 28,
-          "interval": 2
-        },
-        "series": [
           {
-            "name": "Mean \u00b11\u03c3; whiskers min\u2026p99",
+            "name": "transaction",
             "type": "candlestick",
             "data": [
               {
                 "value": [
-                  25.634202987794,
-                  26.06719073322403,
-                  25.274970191963906,
-                  26.094473385886076
+                  25.679317422396657,
+                  26.010421409139752,
+                  25.315404915007182,
+                  26.086068188211446
                 ],
-                "tooltip": "20261207T163841Z-rand-m5<br>transaction \u00b7 row writes/s<br>Median: 25,910<br>Mean: 25,851<br>p99: 26,094<br>Sigma: 216<br>Min: 25,275<br>Floor: 24,000<br>PASS<br>Run 1: 26,001; errors 0<br>Run 2: 25,813; errors 0<br>Run 3: 25,940; errors 0<br>Run 4: 25,843; errors 0<br>Run 5: 25,944; errors 0<br>Run 6: 25,275; errors 0<br>Run 7: 25,724; errors 0<br>Run 8: 25,879; errors 0<br>Run 9: 26,094; errors 0<br>Run 10: 25,993; errors 0",
+                "tooltip": "20261207T163841Z-rand-m5<br>Release: benchmark-v0.5.0<br>Time: 2026-12-07T16:38:41Z<br>transaction \u00b7 row writes/s<br>Median: 25,910<br>Chart p1 (linear): 25,315<br>Chart p10 (linear): 25,679<br>Chart p90 (linear): 26,010<br>Chart p99 (linear): 26,086<br>Aggregate p99 (nearest rank): 26,094<br>Mean: 25,851<br>Floor: 24,000<br>PASS",
                 "itemStyle": {
-                  "color": "#087c65",
-                  "color0": "#087c65",
-                  "borderColor": "#087c65",
-                  "borderColor0": "#087c65"
+                  "color": "#07856e",
+                  "color0": "#07856e",
+                  "borderColor": "#07856e",
+                  "borderColor0": "#07856e",
+                  "borderWidth": 1
                 }
               }
             ],
+            "yAxisIndex": 0,
             "itemStyle": {
-              "color": "#087c65",
-              "color0": "#087c65",
-              "borderColor": "#087c65",
-              "borderColor0": "#087c65",
-              "borderWidth": 0
+              "color": "#07856e",
+              "color0": "#07856e",
+              "borderColor": "#07856e",
+              "borderColor0": "#07856e",
+              "borderWidth": 1
             },
-            "barMaxWidth": 30,
+            "barWidth": 16,
+            "barGap": "20%",
             "symbolSize": 7,
             "connectNulls": false,
             "markLine": {
               "symbol": "none",
               "silent": true,
               "label": {
-                "formatter": "Floor 24,000",
+                "formatter": "floor",
                 "position": "insideEndTop"
               },
               "lineStyle": {
                 "type": "dashed",
-                "color": "#a8b3c0"
+                "color": "#07856e"
               },
               "data": [
                 {
@@ -276,15 +258,20 @@
             }
           },
           {
-            "name": "Median",
+            "name": "transaction \u00b7 Median",
             "type": "scatter",
             "data": [
               {
                 "value": 25.909632032906796,
-                "tooltip": "20261207T163841Z-rand-m5<br>transaction \u00b7 row writes/s<br>Median: 25,910<br>Mean: 25,851<br>p99: 26,094<br>Sigma: 216<br>Min: 25,275<br>Floor: 24,000<br>PASS<br>Run 1: 26,001; errors 0<br>Run 2: 25,813; errors 0<br>Run 3: 25,940; errors 0<br>Run 4: 25,843; errors 0<br>Run 5: 25,944; errors 0<br>Run 6: 25,275; errors 0<br>Run 7: 25,724; errors 0<br>Run 8: 25,879; errors 0<br>Run 9: 26,094; errors 0<br>Run 10: 25,993; errors 0"
+                "tooltip": "20261207T163841Z-rand-m5<br>Release: benchmark-v0.5.0<br>Time: 2026-12-07T16:38:41Z<br>transaction \u00b7 row writes/s<br>Median: 25,910<br>Chart p1 (linear): 25,315<br>Chart p10 (linear): 25,679<br>Chart p90 (linear): 26,010<br>Chart p99 (linear): 26,086<br>Aggregate p99 (nearest rank): 26,094<br>Mean: 25,851<br>Floor: 24,000<br>PASS"
               }
             ],
+            "yAxisIndex": 0,
             "symbolSize": 7,
+            "symbolOffset": [
+              9.6,
+              0
+            ],
             "itemStyle": {
               "color": "#182d44"
             }
@@ -350,7 +337,7 @@
           "value": "benchmark-v0.5.0"
         },
         {
-          "label": "Toolchain",
+          "label": "Toolchain \u00b7 recorded at run",
           "value": "rustc 1.98.1 (48a229cea 2026-09-01)\nbinary: rustc\ncommit-hash: 48a229ceaefd4985c50990b14116b6d856af0985\ncommit-date: 2026-09-01\nhost: aarch64-apple-darwin\nrelease: 1.98.1\nLLVM version: 22.1.8"
         },
         {
@@ -374,29 +361,38 @@
           "value": "scripts/benchmark/sqlite/runtime"
         },
         {
-          "label": "Model",
-          "value": "unavailable"
+          "label": "Toolchain at commit",
+          "value": "unavailable (no rust-toolchain file at the run commit)"
         },
         {
-          "label": "CPU",
-          "value": "unavailable"
+          "label": "Attestation",
+          "value": "attested at conversion (rand-m5); captured 2026-12-08; owner states no reboot/upgrade since the runs \u00b7 2026-12-08T21:37:14.628939+00:00 \u00b7 rand-m5 per owner statement 2026-12-08"
         },
         {
-          "label": "Cores",
-          "value": "unavailable"
+          "label": "Model \u00b7 attested at conversion (rand-m5)",
+          "value": "MacBook Pro (Mac17,7)"
         },
         {
-          "label": "Memory",
-          "value": "unavailable"
+          "label": "CPU \u00b7 attested at conversion (rand-m5)",
+          "value": "Apple M5 Max"
         },
         {
-          "label": "OS",
-          "value": "unavailable"
+          "label": "Cores \u00b7 attested at conversion (rand-m5)",
+          "value": "18 physical / 18 logical"
+        },
+        {
+          "label": "Memory \u00b7 attested at conversion (rand-m5)",
+          "value": "128 GB"
+        },
+        {
+          "label": "OS \u00b7 attested at conversion (rand-m5)",
+          "value": "macOS 27.2.1 (26B131)"
         }
       ]
     }
   ],
+  "percentile_method": "Chart percentiles use Hyndman\u2013Fan type 7 linear interpolation: h=(N\u22121)p, linear between adjacent ordered observations (NumPy default). Aggregate p01/p99 retain the qualified nearest-rank definition; recorded hook p99 is unchanged. Median is the arithmetic median.",
   "source_data": [
-    "../data/sqlite/20261207T163841Z-rand-m5-report-2.json"
+    "../data/sqlite/20261207T163841Z-rand-m5-report-3.json"
   ]
 }

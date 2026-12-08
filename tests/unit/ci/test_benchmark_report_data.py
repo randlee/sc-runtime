@@ -24,7 +24,7 @@ class ReportDataTests(unittest.TestCase):
 
     def test_each_conversion_matches_retained_git_input(self):
         config = tomllib.loads((ROOT / converter.CONFIG).read_text())
-        for path in (ROOT / "site/reports/benchmark/data").glob("*/*.json"):
+        for path in (ROOT / "site/reports/benchmark/data").glob("*/*-report-3.json"):
             with self.subTest(path=path.name):
                 actual = json.loads(path.read_text())
                 original = converter.convert_file(
@@ -39,7 +39,7 @@ class ReportDataTests(unittest.TestCase):
         data = json.loads(
             (
                 ROOT
-                / "site/reports/benchmark/data/sqlite/20261208T073701Z-rand-m5-report-2.json"
+                / "site/reports/benchmark/data/sqlite/20261208T073701Z-rand-m5-report-3.json"
             ).read_text()
         )
         expected = [159949.10615251242, 25594.73773272268]
@@ -54,7 +54,7 @@ class ReportDataTests(unittest.TestCase):
         data = json.loads(
             (
                 ROOT
-                / "site/reports/benchmark/data/sqlite/20261206T001158Z-rand-m5-report-2.json"
+                / "site/reports/benchmark/data/sqlite/20261206T001158Z-rand-m5-report-3.json"
             ).read_text()
         )
         self.assertEqual(data["verdict"], "FAIL")
@@ -64,7 +64,7 @@ class ReportDataTests(unittest.TestCase):
         )
 
     def test_hook_medians_match_integer_first_calculation(self):
-        for path in (ROOT / "site/reports/benchmark/data/hook").glob("*.json"):
+        for path in (ROOT / "site/reports/benchmark/data/hook").glob("*-report-3.json"):
             data = json.loads(path.read_text())
             for metric in data["metrics"]:
                 for side in metric["sides"].values():
@@ -75,7 +75,9 @@ class ReportDataTests(unittest.TestCase):
 
     def test_historical_average_recomputes_from_prior_raw_runs(self):
         root = ROOT / "site/reports/benchmark/data/sqlite"
-        reports = [json.loads(p.read_text()) for p in sorted(root.glob("*.json"))]
+        reports = [
+            json.loads(p.read_text()) for p in sorted(root.glob("*-report-3.json"))
+        ]
         prior = []
         for report in reports[:-1]:
             entry = report["source"]["files"][0]
@@ -114,16 +116,76 @@ class ReportDataTests(unittest.TestCase):
         self.assertEqual((axis["min"], axis["max"], axis["interval"]), (80, 180, 20))
         self.assertEqual(axis["axisLabel"]["formatter"], "{value}k")
         data = json.loads(
-            (base / "data/sqlite/20261208T073701Z-rand-m5-report-2.json").read_text()
+            (base / "data/sqlite/20261208T073701Z-rand-m5-report-3.json").read_text()
         )
         aggregate = data["metrics"][0]["sides"]["sc-runtime"]["aggregates"]
         point = chart["option"]["series"][0]["data"][-1]
         self.assertEqual(
-            point["value"][1], (aggregate["mean"] + aggregate["sigma"]) / 1000
+            point["value"][1],
+            data["metrics"][0]["sides"]["sc-runtime"]["chart_percentiles"]["p90"]
+            / 1000,
         )
         self.assertEqual(
             chart["option"]["series"][0]["markLine"]["data"][0]["yAxis"], 140
         )
+
+    def test_chart_percentiles_are_type_7_and_do_not_replace_recorded_p99(self):
+        values = list(range(1, 51))
+        result = converter.chart_percentiles(values)
+        for key, expected in (
+            ("p01", 1.49),
+            ("p10", 5.9),
+            ("p90", 45.1),
+            ("p99", 49.51),
+        ):
+            self.assertAlmostEqual(result[key], expected, places=12)
+        self.assertEqual(converter.stats(values)["p99"], 50)
+
+    def test_report_3_preserves_published_report_2_fields(self):
+        def old_fields(current, old):
+            if isinstance(old, dict):
+                return {k: old_fields(current[k], v) for k, v in old.items()}
+            if isinstance(old, list):
+                return [old_fields(n, o) for n, o in zip(current, old)]
+            return current
+
+        for path in (ROOT / "site/reports/benchmark/data").glob("*/*-report-2.json"):
+            old = json.loads(path.read_text())
+            new = json.loads(
+                path.with_name(path.name.replace("report-2", "report-3")).read_text()
+            )
+            old["revision"] = 3
+            old["source"]["version"] = "3"
+            self.assertEqual(old_fields(new, old), old, path.name)
+
+    def test_combined_run_charts_and_recorded_python(self):
+        base = ROOT / "site/reports/benchmark"
+        sqlite = json.loads(
+            (base / "pages/sqlite-benchmark-v0.5.0-rc.2.json").read_text()
+        )
+        self.assertEqual(len(sqlite["charts"]), 1)
+        candles = [
+            s
+            for s in sqlite["charts"][0]["option"]["series"]
+            if s["type"] == "candlestick"
+        ]
+        self.assertEqual([s["name"] for s in candles], ["write", "transaction"])
+        self.assertEqual(
+            [s["markLine"]["label"]["formatter"] for s in candles], ["floor", "floor"]
+        )
+        hook = json.loads((base / "pages/hook-benchmark-v0.5.0-rc.2.json").read_text())
+        self.assertEqual(len(hook["charts"]), 3)
+        for c in hook["charts"]:
+            self.assertEqual(
+                len([s for s in c["option"]["series"] if s["type"] == "candlestick"]), 2
+            )
+        old = json.loads(
+            (base / "data/hook/20261207T163836Z-rand-m5-report-3.json").read_text()
+        )
+        self.assertEqual(
+            old["provenance"]["python"]["classification"], "recorded at run"
+        )
+        self.assertEqual(old["provenance"]["python"]["value"], "Python 3.9.6")
 
     def test_schema_supports_another_repository_benchmark(self):
         import jsonschema
@@ -134,7 +196,7 @@ class ReportDataTests(unittest.TestCase):
         data = json.loads(
             (
                 ROOT
-                / "site/reports/benchmark/data/sqlite/20261208T073701Z-rand-m5-report-2.json"
+                / "site/reports/benchmark/data/sqlite/20261208T073701Z-rand-m5-report-3.json"
             ).read_text()
         )
         data["provenance"]["benchmark"] = "compiler-throughput"
@@ -147,5 +209,5 @@ class ReportDataTests(unittest.TestCase):
         schema = json.loads(
             (ROOT / "schemas/sc-bench-report-2.schema.json").read_text()
         )
-        for path in (ROOT / "site/reports/benchmark/data").glob("*/*.json"):
+        for path in (ROOT / "site/reports/benchmark/data").glob("*/*-report-3.json"):
             jsonschema.validate(json.loads(path.read_text()), schema)

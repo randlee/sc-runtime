@@ -34,7 +34,7 @@ UI = dict(
         "Metric / unit",
         "Median",
         "Mean / observed",
-        "p99",
+        "p99 (nearest rank)",
         "Sigma",
         "Min",
         "Max",
@@ -59,8 +59,8 @@ UI = dict(
         model="Model", cpu="CPU", cores="Cores", memory="Memory", os="OS"
     ),
     median="Median",
-    band="Mean ±1σ; whiskers min…p99",
-    floor="Floor",
+    band="Box chart p10–p90 · wick chart p1–p99 (linear) · median dot",
+    floor="floor",
     distribution="Distribution across run medians",
 )
 
@@ -119,154 +119,211 @@ def rows_for(report):
 def provenance_rows(report):
     p = report["provenance"]
     rows = [
-        dict(label=label, value=fmt(p.get(key) or UNAVAILABLE))
+        dict(
+            label=label + (" · recorded at run" if key == "toolchain" else ""),
+            value=fmt(p.get(key) or UNAVAILABLE),
+        )
         for key, label in UI["provenance_labels"].items()
     ]
+    rows.append(dict(label="Toolchain at commit", value=p["toolchain_at_commit"]))
+    attested = p["attestation"]
+    rows.append(
+        dict(
+            label="Attestation",
+            value=attested["classification"]
+            + " · "
+            + attested["captured_utc"]
+            + " · "
+            + attested["host_note"],
+        )
+    )
     rows.extend(
-        dict(label=label, value=fmt(p["machine"][key]))
+        dict(
+            label=label + " · attested at conversion (rand-m5)",
+            value=fmt(attested["machine"][key]),
+        )
         for key, label in UI["machine_labels"].items()
     )
+    if "python" in p:
+        rows.append(
+            dict(
+                label="Hook Python · " + p["python"]["classification"],
+                value=p["python"]["value"] + " · " + p["python"]["interpreter"],
+            )
+        )
     return rows
 
 
+def release_label(report):
+    if report["release"] == "unavailable":
+        return report["provenance"]["utc"][5:7] + "/" + report["provenance"]["utc"][:4]
+    label = report["release"].removeprefix("benchmark-").removeprefix("v")
+    return re.sub(r"^(\d+\.\d+)\.0(?=$|-)", r"\1", label)
+
+
 def chart_for(benchmark, metric_id, items):
-    points = []
-    for report in items:
-        metric = next((m for m in report["metrics"] if m["id"] == metric_id), None)
-        if metric:
-            points.append((report, metric))
-    if not points:
+    ids = metric_id if isinstance(metric_id, list) else [metric_id]
+    available = {m["id"]: m for r in items for m in r["metrics"]}
+    ids = [key for key in ids if key in available]
+    if not ids:
         return None
-    first = points[0][1]
     sqlite = benchmark == "sqlite"
-    floor = first["floor"]
-    labels = [
-        r["release"].removeprefix("benchmark-") + " · " + r["provenance"]["utc"][:10]
-        for r, m in points
-    ]
-    values = []
-    medians = []
-    for report, metric in points:
-        record = next(iter(metric["sides"].values()))
-        s = record["aggregates"]
-        integer = sqlite
-        tooltip = "<br>".join(
-            html.escape(v)
-            for v in [
+    scale = 1000 if sqlite else 1
+    all_lows, all_highs = [], []
+    series = []
+    axes = []
+    labels = [release_label(r) for r in items]
+    legend = []
+    spread = False
+    for index, key in enumerate(ids):
+        first = available[key]
+        values, medians, lows, highs = [], [], [], []
+        color = ("#376bb2", "#07856e")[index % 2]
+        distributed = any(
+            next(iter(m["sides"].values())).get("chart_percentiles") is not None
+            for r in items
+            for m in r["metrics"]
+            if m["id"] == key
+        )
+        spread = spread or distributed
+        for report in items:
+            metric = next((m for m in report["metrics"] if m["id"] == key), None)
+            if metric is None:
+                values.append(None)
+                medians.append(None)
+                continue
+            record = next(iter(metric["sides"].values()))
+            s = record["aggregates"]
+            q = record.get("chart_percentiles") or {}
+            text = [
                 report["provenance"]["campaign_id"],
-                metric_id + " · " + metric["unit"],
-                "Median: " + fmt(s["median"], integer),
-                "Mean: " + fmt(s["mean"], integer),
-                "p99: " + fmt(s["p99"], integer),
-                "Sigma: " + fmt(s["sigma"], integer),
-                "Min: " + fmt(s["min"], integer),
-                "Floor: " + fmt(floor, integer),
+                "Release: " + report["release"],
+                "Time: " + report["provenance"]["utc"],
+                key + " · " + metric["unit"],
+                "Median: " + fmt(s["median"], sqlite),
+                "Chart p1 (linear): " + fmt(q.get("p01"), sqlite),
+                "Chart p10 (linear): " + fmt(q.get("p10"), sqlite),
+                "Chart p90 (linear): " + fmt(q.get("p90"), sqlite),
+                "Chart p99 (linear): " + fmt(q.get("p99"), sqlite),
+                "Aggregate p99 (nearest rank): " + fmt(s["p99"], sqlite),
+                "Mean: " + fmt(s["mean"], sqlite),
+                "Floor: " + fmt(metric["floor"], sqlite),
                 metric["verdict"],
-                *[
-                    f"Run {r['repetition'] + 1}: {fmt(r['value'], integer)}; errors {r['errors']}"
-                    for r in record["runs"]
-                ],
             ]
-        )
-        color = "#be394b" if metric["verdict"] == "FAIL" else "#087c65"
-        value = (
-            [s["mean"] - s["sigma"], s["mean"] + s["sigma"], s["min"], s["p99"]]
-            if sqlite
-            else metric_value(metric)
-        )
-        values.append(
-            dict(
-                value=value,
-                tooltip=tooltip,
-                itemStyle=dict(
-                    color=color, color0=color, borderColor=color, borderColor0=color
-                ),
+            tooltip = "<br>".join(html.escape(t) for t in text)
+            tint = "#be394b" if metric["verdict"] == "FAIL" else color
+            value = (
+                [q["p10"] / scale, q["p90"] / scale, q["p01"] / scale, q["p99"] / scale]
+                if distributed
+                else metric_value(metric) / scale
             )
-        )
-        medians.append(dict(value=s["median"], tooltip=tooltip))
-    series = [
-        dict(
-            name=UI["band"] if sqlite else metric_id,
-            type="candlestick" if sqlite else "line",
+            values.append(
+                dict(
+                    value=value,
+                    tooltip=tooltip,
+                    itemStyle=dict(
+                        color=tint,
+                        color0=tint,
+                        borderColor=tint,
+                        borderColor0=tint,
+                        borderWidth=1,
+                    ),
+                )
+            )
+            medians.append(
+                dict(
+                    value=s["median"] / scale if distributed else None, tooltip=tooltip
+                )
+            )
+            lows.append((q["p01"] if distributed else metric_value(metric)) / scale)
+            highs.append((q["p99"] if distributed else metric_value(metric)) / scale)
+        axis_index = 0
+        item = dict(
+            name=key,
+            type="candlestick" if distributed else "line",
             data=values,
+            yAxisIndex=axis_index,
             itemStyle=dict(
-                color="#087c65",
-                color0="#087c65",
-                borderColor="#087c65",
-                borderColor0="#087c65",
-                borderWidth=0,
+                color=color,
+                color0=color,
+                borderColor=color,
+                borderColor0=color,
+                borderWidth=1,
             ),
-            barMaxWidth=30,
+            barWidth=16,
+            barGap="20%",
             symbolSize=7,
             connectNulls=False,
         )
-    ]
-    y_axis = dict(
-        type="value",
-        name=first["unit"],
-        axisLabel=dict(hideOverlap=True, showMinLabel=False),
-        nameTextStyle=dict(align="left", fontSize=11),
-        splitLine=dict(lineStyle=dict(color="#edf0f4")),
-    )
-    if sqlite:
-        series.append(
-            dict(
-                name=UI["median"],
-                type="scatter",
-                data=medians,
-                symbolSize=7,
-                itemStyle=dict(color="#182d44"),
+        if first["floor"] is not None:
+            floor = first["floor"] / scale
+            lows.append(floor)
+            highs.append(floor)
+            item["markLine"] = dict(
+                symbol="none",
+                silent=True,
+                label=dict(formatter=UI["floor"], position="insideEndTop"),
+                lineStyle=dict(type="dashed", color=color),
+                data=[dict(yAxis=floor)],
             )
-        )
-        series[0]["markLine"] = dict(
-            symbol="none",
-            silent=True,
-            label=dict(
-                formatter=UI["floor"] + " " + fmt(floor, True), position="insideEndTop"
-            ),
-            lineStyle=dict(type="dashed", color="#a8b3c0"),
-            data=[dict(yAxis=floor)],
-        )
-        lows = [m["sides"]["sc-runtime"]["aggregates"]["min"] for r, m in points] + [
-            floor
-        ]
-        highs = [m["sides"]["sc-runtime"]["aggregates"]["p99"] for r, m in points]
-        pad = max((max(highs) - min(lows)) * 0.15, 1000)
-        # Coordinate scaling and rounded ticks are presentation values in JSON.
-        # Preserve source statistics and raw-rate tooltips at full precision.
-        scale = 1000
-        low = max(0, min(lows) - pad) / scale
-        high = (max(highs) + pad) / scale
+        all_lows.extend(lows)
+        all_highs.extend(highs)
+        series.append(item)
+        legend.append(dict(name=key, itemStyle=dict(color=color, borderWidth=0)))
+        if distributed:
+            offset = (-9.6 if index == 0 else 9.6) if len(ids) == 2 else 0
+            series.append(
+                dict(
+                    name=key + " · " + UI["median"],
+                    type="scatter",
+                    data=medians,
+                    yAxisIndex=axis_index,
+                    symbolSize=7,
+                    symbolOffset=[offset, 0],
+                    itemStyle=dict(color="#182d44"),
+                )
+            )
+        if not axes:
+            axis = dict(
+                type="value",
+                name=first["unit"],
+                axisLabel=dict(hideOverlap=True, showMinLabel=False),
+                nameTextStyle=dict(align="left", fontSize=11),
+                splitLine=dict(lineStyle=dict(color="#edf0f4")),
+            )
+            axes.append(axis)
+    if sqlite:
+        pad = max((max(all_highs) - min(all_lows)) * 0.15, 1)
+        low = max(0, min(all_lows) - pad)
+        high = max(all_highs) + pad
         target = (high - low) / 4
         magnitude = 10 ** math.floor(math.log10(target))
         step = next(
             n * magnitude for n in (1, 2, 2.5, 5, 10) if n * magnitude >= target
         )
-        y_axis.update(
+        axes[0].update(
             min=math.floor(low / step) * step,
             max=math.ceil(high / step) * step,
             interval=step,
         )
-        y_axis["axisLabel"]["formatter"] = "{value}k"
-        for point in values:
-            point["value"] = [v / scale for v in point["value"]]
-        for point in medians:
-            point["value"] /= scale
-        series[0]["markLine"]["data"][0]["yAxis"] = floor / scale
+        axes[0]["axisLabel"]["formatter"] = "{value}k"
     return dict(
-        title=benchmark + " / " + metric_id,
-        caption=UI["band"] if sqlite else first["rule"],
-        coordinate_scale=1000 if sqlite else 1,
+        title=benchmark + " / " + " + ".join(ids),
+        caption=UI["band"] if spread else available[ids[0]]["rule"],
+        coordinate_scale=scale,
         option=dict(
             animation=False,
-            grid=dict(left=68, right=20, top=38, bottom=58),
+            legend=dict(data=legend, top=0, textStyle=dict(fontSize=10)),
+            grid=dict(left=68, right=20, top=60, bottom=72),
             tooltip=dict(trigger="axis", confine=True),
             xAxis=dict(
                 type="category",
                 data=labels,
-                axisLabel=dict(hideOverlap=True, interval="auto", fontSize=10),
+                axisLabel=dict(
+                    hideOverlap=True, interval="auto", rotate=45, fontSize=10
+                ),
             ),
-            yAxis=y_axis,
+            yAxis=axes[0],
             series=series,
         ),
     )
@@ -308,10 +365,23 @@ def build_pages(root, reports, config):
             )
             for r in runs
         ]
-        charts = [
-            chart_for(benchmark, m["id"], list(reversed(runs)))
-            for m in runs[0]["metrics"]
-        ]
+        chronological = list(reversed(runs))
+        if benchmark == "sqlite":
+            charts = [chart_for(benchmark, ["write", "transaction"], chronological)]
+        elif benchmark == "hook":
+            runtimes = list(
+                dict.fromkeys(m["id"].rsplit("-", 1)[0] for m in runs[0]["metrics"])
+            )
+            charts = [
+                chart_for(
+                    benchmark, [runtime + "-cold", runtime + "-warm"], chronological
+                )
+                for runtime in runtimes
+            ]
+        else:
+            charts = [
+                chart_for(benchmark, m["id"], chronological) for m in runs[0]["metrics"]
+            ]
         page = dict(
             schema="sc-bench-page/1",
             kind="runs",
@@ -322,8 +392,9 @@ def build_pages(root, reports, config):
             links=[],
             charts=charts,
             sections=sections,
+            percentile_method=runs[0]["percentile_method"],
             source_data=[
-                f"../data/{benchmark}/{r['provenance']['campaign_id']}-report-2.json"
+                f"../data/{benchmark}/{r['provenance']['campaign_id']}-report-3.json"
                 for r in runs
             ],
         )
@@ -361,8 +432,19 @@ def build_pages(root, reports, config):
         items = [r for r in final if r["provenance"]["benchmark"] == benchmark]
         if not items:
             continue
-        ids = config[benchmark]["main_metrics"]
-        charts.extend(c for metric in ids if (c := chart_for(benchmark, metric, items)))
+        if benchmark == "hook":
+            runtimes = list(
+                dict.fromkeys(m["id"].rsplit("-", 1)[0] for m in items[-1]["metrics"])
+            )
+            charts.extend(
+                chart_for(benchmark, [runtime + "-cold", runtime + "-warm"], items)
+                for runtime in runtimes
+            )
+        else:
+            ids = config[benchmark]["main_metrics"]
+            charts.extend(
+                c for metric in ids if (c := chart_for(benchmark, metric, items))
+            )
     page = dict(
         schema="sc-bench-page/1",
         kind="main",
@@ -373,8 +455,9 @@ def build_pages(root, reports, config):
         links=run_links,
         charts=charts,
         sections=[],
+        percentile_method=reports[0]["percentile_method"],
         source_data=[
-            f"../data/{r['provenance']['benchmark']}/{r['provenance']['campaign_id']}-report-2.json"
+            f"../data/{r['provenance']['benchmark']}/{r['provenance']['campaign_id']}-report-3.json"
             for r in reports
         ],
     )

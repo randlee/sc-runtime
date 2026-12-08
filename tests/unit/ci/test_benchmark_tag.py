@@ -38,6 +38,7 @@ class BenchmarkTagGateTests(unittest.TestCase):
         for name in (
             "scripts/reports/benchmark/convert.py",
             "release/benchmark-report.toml",
+            "release/benchmark-provenance/rand-m5-20261208.json",
             "scripts/benchmark/check_gate.py",
             "scripts/benchmark/source_state.py",
             "scripts/benchmark/hook/campaign.py",

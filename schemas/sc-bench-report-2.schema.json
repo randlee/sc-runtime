@@ -150,6 +150,9 @@
     },
     "rule": {
       "type": "string"
+    },
+    "percentile_method": {
+      "type": "string"
     }
   },
   "$defs": {
@@ -333,9 +336,35 @@
                   "type": "integer",
                   "minimum": 1
                 }
+              },
+              "chart_percentiles": {
+                "$ref": "#/$defs/chart_percentiles"
               }
             }
           }
+        }
+      }
+    },
+    "chart_percentiles": {
+      "type": "object",
+      "required": [
+        "p01",
+        "p10",
+        "p90",
+        "p99"
+      ],
+      "properties": {
+        "p01": {
+          "type": "number"
+        },
+        "p10": {
+          "type": "number"
+        },
+        "p90": {
+          "type": "number"
+        },
+        "p99": {
+          "type": "number"
         }
       }
     }
