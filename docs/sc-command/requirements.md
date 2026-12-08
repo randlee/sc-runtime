@@ -166,43 +166,51 @@ serialization remain unchanged; upstream cleanup removes the pin.
 
 **MUST statements:**
 
-- The crate `sc-command` MUST export a public type `sc_command::OpError` from
-  its crate root, available with default features. `OpError` is the error half
-  of the response envelope `Envelope<T>` ([REQ-CMD-0001](requirements.md)) and
-  the error type service functions return in `Result<T, OpError>`. A generated
-  project's `service` crate therefore uses `sc-command` with default features;
-  the generated workspace's crate graph, including how `service` and `daemon`
-  obtain `sc-command`, is owned by [REQ-RUN-0301](../requirements.md).
+- The crate `sc-command` MUST export a public type `sc_command::OpError` from its crate root, available with default features.
 
 **MUST statements:**
 
-- `OpError` MUST carry exactly these five wire keys. It MUST serialise to a JSON
-  object whose keys are drawn from exactly these five names and no others. The
-  keys `kind`, `code`, `message`, `details`, and `suggested_action` are always
-  present. `details` and `suggested_action` are JSON `null` when the Rust field
-  is empty. This item is the owner of which `OpError` keys are present on the
-  wire; other items refer to "the keys defined by REQ-CMD-0002".
-
-  | Field | Meaning | Type |
-  |---|---|---|
-  | `kind` | coarse error category; the HTTP status is derived from it | `sc_command::ErrorKind`, a public enum exported from the crate root (the type name `ErrorKind` is decided in this document) |
-  | `code` | stable machine-readable code that automation branches on, for example `DAEMON.NOT_RUNNING` | `sc_observability_types::ErrorCode` |
-  | `message` | human-readable summary | `String` |
-  | `details` | structured machine-readable context | `Option<serde_json::Value>`; JSON `null` when absent |
-  | `suggested_action` | wire name for remediation | Rust field `remediation: Option<sc_observability_types::Remediation>`; on the wire a JSON string, or JSON `null` when absent |
+- `OpError` MUST serialise to a JSON object.
+- `OpError` MUST serialise with only the five wire keys defined by REQ-CMD-0002.
+- `OpError` MUST always include the wire key `kind`.
+- `OpError` MUST always include the wire key `code`.
+- `OpError` MUST always include the wire key `message`.
+- `OpError` MUST always include the wire key `details`.
+- `OpError` MUST always include the wire key `suggested_action`.
+- `OpError` MUST use `sc_command::ErrorKind` for `kind`.
+- `sc_command::ErrorKind` MUST be a public enum.
+- `sc-command` MUST export `sc_command::ErrorKind` from its crate root.
+- The HTTP status MUST be derived from the `kind` of `OpError`.
+- `OpError` MUST use `sc_observability_types::ErrorCode` for `code`.
+- `OpError` MUST use `String` for `message`.
+- `OpError` MUST use `Option<serde_json::Value>` for `details`.
+- When the Rust field is empty, `OpError` MUST serialise `details` as JSON `null`.
+- `OpError` MUST use the Rust field `remediation: Option<sc_observability_types::Remediation>` for `suggested_action`.
+- When the Rust field is empty, `OpError` MUST serialise `suggested_action` as JSON `null`.
+- `OpError` MUST serialise a non-null `suggested_action` as a JSON string.
 
 **MUST statements:**
 
-- `OpError` and `ErrorKind` MUST implement `serde::Serialize` and
-  `serde::Deserialize`, because the CLI parses errors it receives from the
-  daemon. `OpError` and `ErrorKind` MUST also implement `Debug`, `Clone`,
-  `PartialEq`, and `Display`. `OpError` MUST implement `std::error::Error`.
-  `Display` for `OpError` is `{code}: {message}`. `Display` for `ErrorKind`
-  is its wire spelling. There is no `From<anyhow::Error>` and no constructor
-  from `Box<dyn Error>`. (The comparison traits are decided in this document;
-  the round-trip tests need them, and `sc_observability_types::ErrorCode`
-  already implements them. `Display` and `std::error::Error` let a consumer
-  use `?` without a local wrapper.)
+- `OpError` MUST implement `serde::Serialize`.
+- `OpError` MUST implement `serde::Deserialize`.
+- `OpError` MUST implement `Debug`.
+- `OpError` MUST implement `Clone`.
+- `OpError` MUST implement `PartialEq`.
+- `OpError` MUST implement `Display`.
+- `ErrorKind` MUST implement `serde::Serialize`.
+- `ErrorKind` MUST implement `serde::Deserialize`.
+- `ErrorKind` MUST implement `Debug`.
+- `ErrorKind` MUST implement `Clone`.
+- `ErrorKind` MUST implement `PartialEq`.
+- `ErrorKind` MUST implement `Display`.
+- `OpError` MUST implement `std::error::Error`.
+- `Display` for `OpError` MUST be `{code}: {message}`.
+- `Display` for `ErrorKind` MUST be its wire spelling.
+
+**MUST NOT statements:**
+
+- `OpError` MUST NOT have a `From<anyhow::Error>` implementation.
+- `OpError` MUST NOT have a constructor from `Box<dyn Error>`.
 
 **MUST statements:**
 
@@ -246,42 +254,47 @@ serialization remain unchanged; upstream cleanup removes the pin.
 
 **MUST statements:**
 
-- Whatever type is chosen for `details` MUST be able to hold arbitrary JSON and
-  return it unchanged when re-serialised
-  ([REQ-CMD-0006](requirements.md) depends on this). Serialising
-  `Remediation::NotRecoverable` is the one projection that inserts
-  `justification` into the wire `details` value.
-
-  `ErrorKind` variants and their wire spellings are `invalid_input`,
-  `not_found`, `conflict`, `unavailable`, and `internal`. The enum is
-  `#[non_exhaustive]`. An unrecognised `kind` string fails deserialization.
-  HTTP status is 400, 404, 409, 503, and 500 in that order, and that mapping
-  lives in `ErrorKind::http_status_code` only. `Remediation::Recoverable` serialises as a JSON string equal to the
-  first recovery step when that step is non-empty. Later steps are not on the
-  wire. An empty step list, an empty first step, and
-  `Remediation::NotRecoverable` serialise `suggested_action` as JSON `null`,
-  never as `""`. A not-recoverable justification is copied into wire `details`
-  under `justification` and is not an instruction on `suggested_action`.
-  Deserialising a non-empty string builds a one-step `Recoverable`.
-  Deserialising `null` or `""` builds `None`. Multi-step lists and
-  `NotRecoverable` do not round-trip as the same Rust value. The tagged
-  `Remediation` object is not the wire form. `OpError` does not convert to or
-  from `sc_observability_types::Diagnostic`. `ErrorKind` is defined in
-  `sc-command`. `sc-observability-types` 1.5.0 has no `ErrorKind`, `OpError`,
-  or `suggested_action`. The bridge dependency requirement is temporary exact `=1.5.0`
-  under ADR-RUN-0017.
-
-  `OpError::from_transport_strings` maps the plain strings `code`, `endpoint`,
-  `cause`, and `suggested_action` into this type without a dependency on
-  `sc-transport`. The code `DAEMON.NOT_RUNNING` selects
-  `ErrorKind::Unavailable` and the message `the daemon is not running`. Any
-  other code selects `ErrorKind::Internal` and the message
-  `transport failure {code} at {endpoint}: {cause}`. `suggested_action` is the
-  caller's already-rendered recovery text. `None`, or text that is empty after
-  trimming, leaves remediation unset. The crate does not emit a placeholder
-  application name. `endpoint` and `cause` are stored in `details`.
+- Whatever type is chosen for `details` MUST be able to hold arbitrary JSON.
+- Whatever type is chosen for `details` MUST return arbitrary JSON unchanged when re-serialised ([REQ-CMD-0006](requirements.md) depends on this). Serialising `Remediation::NotRecoverable` is the one projection that inserts `justification` into the wire `details` value.
+- `ErrorKind` variants and their wire spellings are `invalid_input`, `not_found`, `conflict`, `unavailable`, and `internal`.
+- The `ErrorKind` enum is `#[non_exhaustive]`.
+- An unrecognised `kind` string fails deserialization.
+- HTTP status is 400, 404, 409, 503, and 500 for `invalid_input`, `not_found`, `conflict`, `unavailable`, and `internal` in that order.
+- The HTTP status mapping lives in `ErrorKind::http_status_code` only.
+- `Remediation::Recoverable` serialises as a JSON string equal to the first recovery step when that step is non-empty.
+- Later recovery steps are not on the wire.
+- An empty step list serialises `suggested_action` as JSON `null`, never as `""`.
+- An empty first step serialises `suggested_action` as JSON `null`, never as `""`.
+- `Remediation::NotRecoverable` serialises `suggested_action` as JSON `null`, never as `""`.
+- A not-recoverable justification is copied into wire `details` under `justification`.
+- A not-recoverable justification is not an instruction on `suggested_action`.
+- Deserialising a non-empty `suggested_action` string builds a one-step `Recoverable`.
+- Deserialising `suggested_action` as `null` or `""` builds `None`.
+- Multi-step lists do not round-trip as the same Rust value.
+- `NotRecoverable` does not round-trip as the same Rust value.
+- The tagged `Remediation` object is not the wire form.
+- `OpError` does not convert to or from `sc_observability_types::Diagnostic`.
+- `ErrorKind` is defined in `sc-command`.
+- The bridge dependency requirement is temporary exact `=1.5.0` under ADR-RUN-0017. `sc-observability-types` 1.5.0 has no `ErrorKind`, `OpError`, nor `suggested_action`.
+- `OpError::from_transport_strings` maps the plain strings `code`, `endpoint`, `cause`, and `suggested_action` into `OpError`.
+- `OpError::from_transport_strings` maps the strings without a dependency on `sc-transport`.
+- In `OpError::from_transport_strings`, the code `DAEMON.NOT_RUNNING` selects `ErrorKind::Unavailable`.
+- In `OpError::from_transport_strings`, the code `DAEMON.NOT_RUNNING` selects the message `the daemon is not running`.
+- In `OpError::from_transport_strings`, any other code selects `ErrorKind::Internal`.
+- In `OpError::from_transport_strings`, any other code selects the message `transport failure {code} at {endpoint}: {cause}`.
+- In `OpError::from_transport_strings`, `suggested_action` is the caller's already-rendered recovery text.
+- In `OpError::from_transport_strings`, `None`, or text that is empty after trimming, leaves remediation unset.
+- The crate does not emit a placeholder application name.
+- In `OpError::from_transport_strings`, `endpoint` is stored in `details`.
+- In `OpError::from_transport_strings`, `cause` is stored in `details`.
 
 ### Rationale
+
+The serde traits are required because the CLI parses errors it receives from the daemon. The comparison traits are decided in this document; the round-trip tests need them, and `sc_observability_types::ErrorCode` already implements them. `Display` and `std::error::Error` let a consumer use `?` without a local wrapper.
+
+REQ-CMD-0002 owns which `OpError` keys are present on the wire; other items refer to "the keys defined by REQ-CMD-0002". `kind` is the coarse error category, and this document decides the type name `ErrorKind`. `code` is the stable machine-readable code that automation branches on, for example `DAEMON.NOT_RUNNING`. `message` is the human-readable summary. `details` is structured machine-readable context. `suggested_action` is the wire name for remediation.
+
+`OpError` is the error half of the response envelope `Envelope<T>` ([REQ-CMD-0001](requirements.md)) and the error type service functions return in `Result<T, OpError>`. A generated project's `service` crate therefore uses `sc-command` with default features; the generated workspace's crate graph, including how `service` and `daemon` obtain `sc-command`, is owned by [REQ-RUN-0301](../requirements.md).
 
 `code` is what automation branches on. `suggested_action` is what lets an
 agent recover without a human. `kind` lets the REST edge pick an HTTP status
@@ -348,21 +361,26 @@ act on.
 
 **MUST statements:**
 
-- The conversion MUST behave as follows:
-
-  | Input | Resulting envelope |
-  |---|---|
-  | `Ok(value)` | `ok` is `true`, `data` is `value`, `error` is null |
-  | `Err(op_error)` | `ok` is `false`, `data` is null, `error` is `op_error` |
+- For input `Ok(value)`, the conversion MUST produce an envelope whose `ok` is `true`.
+- For input `Ok(value)`, the conversion MUST produce an envelope whose `data` is `value`.
+- For input `Ok(value)`, the conversion MUST produce an envelope whose `error` is null.
+- For input `Err(op_error)`, the conversion MUST produce an envelope whose `ok` is `false`.
+- For input `Err(op_error)`, the conversion MUST produce an envelope whose `data` is null.
+- For input `Err(op_error)`, the conversion MUST produce an envelope whose `error` is `op_error`.
 
 **MUST statements:**
 
-- In both cases `version` MUST be the crate's single envelope contract version; the caller does not supply it.
+- In both cases `version` MUST be the crate's single envelope contract version.
 
 **MUST NOT statements:**
 
-- The implementation MUST NOT require any trait bound on `T`. The conversion
-  MUST NOT alter `value` or `op_error`.
+- The conversion MUST NOT take `version` from the caller.
+
+**MUST NOT statements:**
+
+- The implementation MUST NOT require any trait bound on `T`.
+- The conversion MUST NOT alter `value`.
+- The conversion MUST NOT alter `op_error`.
 
 ### Rationale
 
@@ -506,48 +524,42 @@ crate means every SC daemon maps the same error kind to the same status.
 
 **MUST statements:**
 
-- `into_mcp()` MUST first form the same envelope that
-  `Envelope::<T>::from(result)` produces (JSON keys `version`, `ok`, `data`,
-  `error`; [REQ-CMD-0001](requirements.md) and
-  [REQ-CMD-0003](requirements.md)) and MUST place that envelope, as JSON, in
-  the content of the returned `CallToolResult`.
-
-  | Input | Returned value |
-  |---|---|
-  | `Ok(value)` | `Ok(CallToolResult)` whose content is the success envelope and whose `is_error` is not `Some(true)` |
-  | `Err(op_error)` | `Ok(CallToolResult)` whose content is the failure envelope and whose `is_error` is `Some(true)` |
+- `into_mcp()` MUST first form the same envelope that `Envelope::<T>::from(result)` produces (JSON keys `version`, `ok`, `data`, `error`; [REQ-CMD-0001](requirements.md) and [REQ-CMD-0003](requirements.md)).
+- When serialising the envelope succeeds, `into_mcp()` MUST return `Ok(CallToolResult)`.
+- For `Ok(value)`, `into_mcp()` MUST place the success envelope as JSON in the content of the returned `CallToolResult`.
+- For `Err(op_error)`, `into_mcp()` MUST place the failure envelope as JSON in the content of the returned `CallToolResult`.
+- For `Ok(value)`, `into_mcp()` MUST return a `CallToolResult` whose `is_error` is other than `Some(true)` when it returns `Ok(CallToolResult)`.
+- For `Err(op_error)`, `into_mcp()` MUST return a `CallToolResult` whose `is_error` is `Some(true)` when it returns `Ok(CallToolResult)`.
 
 **MUST NOT statements:**
 
-- Setting `is_error` to `Some(true)` exactly when the envelope's `ok` is
-  `false` is decided in this document. An `OpError` from the service MUST NOT
-  be turned into `Err(McpError)`: an MCP protocol error would hide the
-  envelope from the client.
+- Setting `is_error` to `Some(true)` exactly when the envelope's `ok` is `false` is decided in this document. An `OpError` from the service MUST NOT be turned into `Err(McpError)`.
 
 **MUST statements:**
 
-- The envelope JSON delivered through MCP MUST equal, as a JSON value, the
-  body the axum conversion produces for the same `Result<T, OpError>`
-  ([REQ-CMD-0004](requirements.md)).
+- The envelope JSON delivered through MCP MUST equal, as a JSON value, the body the axum conversion produces for the same `Result<T, OpError>` ([REQ-CMD-0004](requirements.md)).
+- The envelope delivered through MCP MUST be carried as one text content item holding the JSON string.
+- The envelope delivered through MCP MUST be carried as `structured_content`.
+- For a success envelope delivered through MCP, `into_mcp()` MUST use `CallToolResult::structured`, so `is_error` is `Some(false)`.
+- For a failure envelope delivered through MCP, `into_mcp()` MUST use `CallToolResult::structured_error`, so `is_error` is `Some(true)`.
 
-  The envelope is carried as both one text content item holding the JSON
-  string and as `structured_content`. Success uses `CallToolResult::structured`,
-  so `is_error` is `Some(false)`. Failure uses
-  `CallToolResult::structured_error`, so `is_error` is `Some(true)`.
-
-**MUST NOT statements:**
-
-- `into_mcp()` returns `Err(McpError)` only when serialising the envelope
-  fails. That error is `ErrorData::internal_error`, and its data carries the
-  code `ENVELOPE.SERIALIZATION`. An `OpError` is not this `Err`. The function
-  MUST NOT panic ([NFR-CMD-0003](requirements.md)).
+- When `into_mcp()` returns `Err(McpError)`, the error MUST be `ErrorData::internal_error`.
+- When `into_mcp()` returns `Err(McpError)`, the error data MUST carry the code `ENVELOPE.SERIALIZATION`.
 
 **MUST NOT statements:**
 
-- When the `server` feature is disabled the trait MUST NOT exist and the crate
-  MUST NOT reference rmcp.
+- `into_mcp()` MUST NOT return `Err(McpError)` unless serialising the envelope fails.
+- An `OpError` MUST NOT itself be the `Err(McpError)` returned by `into_mcp()`.
+- `into_mcp()` MUST NOT panic ([NFR-CMD-0003](requirements.md)).
+
+**MUST NOT statements:**
+
+- When the `server` feature is disabled, the trait MUST NOT exist.
+- When the `server` feature is disabled, the crate MUST NOT reference rmcp.
 
 ### Rationale
+
+An MCP protocol error would hide the envelope from the client.
 
 An rmcp tool body in a generated project is one line,
 `service::create_widget(&self.stores, input).await.into_mcp()`, mirroring the
@@ -683,6 +695,12 @@ no third-party dependency is added.
 
 ### Requirement Statement
 
+**Definitions**
+
+`Envelope<T>` is the generic response type. `OpError` is the typed error held by a failed envelope, `ErrorKind` is the enum for its coarse error category, and `details` is its optional structured context of type `serde_json::Value`. `From<Result<T, OpError>> for Envelope<T>` converts a service result into a success or failure envelope. Direct non-dev dependencies are the first-level dependencies in Cargo's normal dependency graph. The frozen resolved identity is the exact `rmcp` version selected in the Phase C matrix in ADR-RUN-0203. ADR-RUN-0017 is the initial release observability shim that temporarily pins `sc-observability-types`.
+
+`impl IntoResponse for Envelope<T>` is the implementation of axum's `IntoResponse` trait that converts an `Envelope<T>` to an HTTP response. `IntoMcp::into_mcp` is the method that converts `Result<T, OpError>` to a Model Context Protocol (MCP) tool result carrying the envelope as JSON.
+
 **MUST statements:**
 
 - In `crates/sc-command/Cargo.toml` the dependencies `axum` and `rmcp` MUST be
@@ -782,13 +800,13 @@ transitive identities for every production feature, not just direct normal edges
 **MUST statements:**
 
 - `sc-command` MUST depend on the published crate `sc-observability-types`
-  at exact `=1.5.0` during the ADR-RUN-0017 bridge; remove this temporary pin
+  at exact `=1.5.0` during the [ADR-RUN-0017 bridge](../architecture.md#adr-run-0017-initial-release-observability-shim) (the initial release observability shim); remove this temporary pin
   when the actual upstream capability is consumed.
 
 **MUST NOT statements:**
 
 - `sc-command` MUST NOT depend, directly or transitively, on the crate
-  `sc-observability` (the logging runtime) or on its OTel export crate
+  `sc-observability` (the logging runtime) or on its OpenTelemetry export crate
   `sc-observability-otlp`.
 
   These rules apply to every feature combination, including `server`.
@@ -877,7 +895,8 @@ implementations, `IntoResponse::into_response` for `Envelope<T>`, and
   with code `ENVELOPE.SERIALIZATION` from `into_response`, and
   `Err(McpError)` from `into_mcp`.
 
-  The same repository rule requires a fallible public function to return
+  The repository's [library error rule (NFR-RUN-0009)](../requirements.md)
+  requires a fallible public function to return
   `Result<T, E>` where `E` is a typed error enum owned by the crate
   (`ConfigError`, `TransportError` and `RuntimeError` in the other three
   crates). It applies to errors a crate itself originates, and it is decided
