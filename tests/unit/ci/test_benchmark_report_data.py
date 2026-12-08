@@ -348,3 +348,13 @@ class ReportDataTests(unittest.TestCase):
             self.assertIn("scripts/benchmark/hook/campaign.py" + (" " + flag if flag else ""), result.stderr)
             root = subprocess.run(["just", "--dry-run", recipe, "hooks"], cwd=ROOT, text=True, capture_output=True, check=True)
             self.assertIn(recipe + " hooks", root.stderr)
+
+    def test_public_pages_exclude_phase_b_render_benchmark(self):
+        pages = list((ROOT / "site/reports/benchmark/pages").glob("*.json"))
+        self.assertTrue(pages)
+        for path in pages:
+            data = json.loads(path.read_text())
+            self.assertNotIn("monty · monty", data["title"].lower())
+            self.assertFalse(any(link["href"].startswith("monty-") for link in data["links"]))
+        hook = json.loads((ROOT / "site/reports/benchmark/pages/hook-benchmark-v0.5.0.json").read_text())
+        self.assertTrue(any("monty" in chart["title"].lower() for chart in hook["charts"]))

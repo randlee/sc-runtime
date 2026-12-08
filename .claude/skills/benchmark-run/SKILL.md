@@ -43,7 +43,7 @@ toolchain, reference or release binary is unavailable, prepare it as described
 in [the historical SQLite procedure](../../../docs/benchmarks/phase-g/sqlite-copy.md)
 and rerun; never substitute a different workload or host.
 
-The public [benchmark overview](../../../site/reports/benchmark/index.html) includes hooks, SQLite and historical Monty comparisons. Original hook audit results remain in `site/reports/benchmark-hook/`.
+The public [benchmark overview](../../../site/reports/benchmark/index.html) includes exactly two benchmarks: hooks and SQLite. Original hook audit results remain in `site/reports/benchmark-hook/`.
 SQLite raw campaign JSON, sample JSONL and stderr are retained in
 `docs/benchmarks/phase-h/sqlite-write-results/`; its JSON/HTML report is in
 `site/reports/benchmark-sqlite/`. Inspect the source, all samples, failure and
@@ -58,8 +58,7 @@ just --justfile scripts/benchmark/justfile benchmark-publish sqlite
 
 The publish commands stage evidence; they do not commit or push it. Commit the
 raw data and reports together after review. Preserve failed or incomplete raw
-runs as evidence; never overwrite an older campaign. Historical Monty reports
-remain unchanged.
+runs as evidence; never overwrite an older campaign. Phase-B render data remain in Git for historical audit and are excluded from the public benchmark pages.
 
 Release preflight uses `python3 scripts/check_benchmark_tag.py --tag benchmark-v0.5.0-rc.2`.
 The gate selects its tag from `--tag` (or the version-based default), ignoring
