@@ -15,7 +15,17 @@
     "home": "Benchmarks",
     "statistics": "Every measured metric",
     "footer": "Tagged releases use their newest recorded run; ties are errors. Untagged campaigns are plotted individually, with release unavailable. Raw audit files are retained.",
-    "historical": "Historical average = mean of earlier campaign values, excluding this run. Historical Monty measurements are original campaign means.",
+    "historical": "Historical average = mean of earlier campaign values, excluding this run.",
+    "tested": "What is tested",
+    "tested_labels": {
+      "operation": "Operation",
+      "inputs": "Inputs",
+      "samples": "Samples and repetitions",
+      "metric": "Metric and unit",
+      "statistic": "Statistic",
+      "host": "Host"
+    },
+    "pass_label": "Pass condition",
     "benchmark": "Benchmark",
     "release": "Release",
     "metric": "Metric",
@@ -61,6 +71,41 @@
   },
   "title": "sqlite \u00b7 benchmark-v0.5.0",
   "intro": "Ten alternating 20-second processes per side and case. Each run value is the median interval rate; the reported median is the median of ten run values. Writes use fresh connections. Read fanout and mixed workloads are excluded.",
+  "tested": [
+    {
+      "title": "What is tested: sqlite",
+      "rows": [
+        {
+          "label": "Operation",
+          "value": "Row upserts through sc-runtime SharedDb into a new SQLite file in a temporary directory, one file per run. Each interval runs 512 concurrent tasks that together write 1,000 rows. A run repeats intervals until it has at least 10 intervals and at least 20 seconds. Read fanout and mixed workloads are excluded."
+        },
+        {
+          "label": "Inputs",
+          "value": "write case: one row per call. transaction case: two rows per call, committed in one transaction. Each row is a generated message record (key, team, agent, text, timestamp)."
+        },
+        {
+          "label": "Samples and repetitions",
+          "value": "10 repetitions per case. Each repetition is a separate process, alternating in order with a reference store whose results are not reported."
+        },
+        {
+          "label": "Metric and unit",
+          "value": "Row writes per second (rows accepted divided by interval wall time). The transaction case counts both rows of each transaction."
+        },
+        {
+          "label": "Statistic",
+          "value": "Each run value is the median of its interval rates. The reported value is the median of the 10 run values. Chart box p10-p90 and wick p1-p99 are type-7 linear percentiles over the 10 run values; the dot is the median."
+        },
+        {
+          "label": "Pass condition",
+          "value": "PASS when the median is at least 140,000 row writes/s for the write case and at least 24,000 row writes/s for the transaction case, with zero errors and rows admitted = completed = rows found in the file in every run."
+        },
+        {
+          "label": "Host",
+          "value": "rand-m5 (atmbench account), the controlled benchmark host. The campaign refuses to run elsewhere."
+        }
+      ]
+    }
+  ],
   "recent": [],
   "links": [],
   "charts": [
@@ -328,7 +373,15 @@
             }
           }
         ]
-      }
+      },
+      "tested": [
+        "write: single-row writes, row writes/s.",
+        "transaction: two-row transactions, row writes/s (2 per transaction).",
+        "10 repetitions per case. Each repetition is a separate process, alternating in order with a reference store whose results are not reported.",
+        "Row writes per second (rows accepted divided by interval wall time). The transaction case counts both rows of each transaction.",
+        "Each run value is the median of its interval rates. The reported value is the median of the 10 run values. Chart box p10-p90 and wick p1-p99 are type-7 linear percentiles over the 10 run values; the dot is the median.",
+        "Pass condition: PASS when the median is at least 140,000 row writes/s for the write case and at least 24,000 row writes/s for the transaction case, with zero errors and rows admitted = completed = rows found in the file in every run."
+      ]
     }
   ],
   "sections": [

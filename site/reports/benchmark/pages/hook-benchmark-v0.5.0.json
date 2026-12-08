@@ -15,7 +15,17 @@
     "home": "Benchmarks",
     "statistics": "Every measured metric",
     "footer": "Tagged releases use their newest recorded run; ties are errors. Untagged campaigns are plotted individually, with release unavailable. Raw audit files are retained.",
-    "historical": "Historical average = mean of earlier campaign values, excluding this run. Historical Monty measurements are original campaign means.",
+    "historical": "Historical average = mean of earlier campaign values, excluding this run.",
+    "tested": "What is tested",
+    "tested_labels": {
+      "operation": "Operation",
+      "inputs": "Inputs",
+      "samples": "Samples and repetitions",
+      "metric": "Metric and unit",
+      "statistic": "Statistic",
+      "host": "Host"
+    },
+    "pass_label": "Pass condition",
     "benchmark": "Benchmark",
     "release": "Release",
     "metric": "Metric",
@@ -61,6 +71,41 @@
   },
   "title": "hook \u00b7 benchmark-v0.5.0",
   "intro": "Fifty cold and fifty warm invocations per kind through sc-cron with logging Off. Each call maps n=41 to n=42. Cold and warm latency are reported separately; no latency threshold applies.",
+  "tested": [
+    {
+      "title": "What is tested: hook",
+      "rows": [
+        {
+          "label": "Operation",
+          "value": "One sc-cron trigger of an @hourly schedule whose hook maps the input n=41 to the output n=42. Time is wall time from the trigger call to its result, with sc-cron logging Off and an in-memory SQLite database. Every call is checked to return n=42."
+        },
+        {
+          "label": "Inputs",
+          "value": "The same n->n+1 hook run three ways: in-process Monty (monty), a /usr/bin/python3 hook.py subprocess (python), and a /bin/bash hook.sh subprocess that uses jq (process)."
+        },
+        {
+          "label": "Samples and repetitions",
+          "value": "50 cold and 50 warm calls per kind. Cold is the first call on a new invoker: each cold call creates a new sc-cron instance. Warm is later calls on one reused instance, after one untimed warm-up call."
+        },
+        {
+          "label": "Metric and unit",
+          "value": "Latency in milliseconds, recorded in nanoseconds."
+        },
+        {
+          "label": "Statistic",
+          "value": "The reported value is the median of the 50 calls. Chart box p10-p90 and wick p1-p99 are type-7 linear percentiles over the 50 calls; the dot is the median."
+        },
+        {
+          "label": "Pass condition",
+          "value": "No gate yet; the latency gate is a later layer. Reported only."
+        },
+        {
+          "label": "Host",
+          "value": "rand-m5, the controlled benchmark host. The campaign refuses other host labels."
+        }
+      ]
+    }
+  ],
   "recent": [],
   "links": [],
   "charts": [
@@ -257,7 +302,15 @@
             }
           }
         ]
-      }
+      },
+      "tested": [
+        "monty: in-process Monty hook.",
+        "monty: in-process Monty hook.",
+        "Cold (monty-cold). Warm (monty-warm). 50 cold and 50 warm calls per kind. Cold is the first call on a new invoker: each cold call creates a new sc-cron instance. Warm is later calls on one reused instance, after one untimed warm-up call.",
+        "Latency in milliseconds, recorded in nanoseconds.",
+        "The reported value is the median of the 50 calls. Chart box p10-p90 and wick p1-p99 are type-7 linear percentiles over the 50 calls; the dot is the median.",
+        "Pass condition: No gate yet; the latency gate is a later layer. Reported only."
+      ]
     },
     {
       "title": "hook / python-cold + python-warm",
@@ -452,7 +505,15 @@
             }
           }
         ]
-      }
+      },
+      "tested": [
+        "python: /usr/bin/python3 hook.py subprocess.",
+        "python: /usr/bin/python3 hook.py subprocess.",
+        "Cold (python-cold). Warm (python-warm). 50 cold and 50 warm calls per kind. Cold is the first call on a new invoker: each cold call creates a new sc-cron instance. Warm is later calls on one reused instance, after one untimed warm-up call.",
+        "Latency in milliseconds, recorded in nanoseconds.",
+        "The reported value is the median of the 50 calls. Chart box p10-p90 and wick p1-p99 are type-7 linear percentiles over the 50 calls; the dot is the median.",
+        "Pass condition: No gate yet; the latency gate is a later layer. Reported only."
+      ]
     },
     {
       "title": "hook / process-cold + process-warm",
@@ -647,7 +708,15 @@
             }
           }
         ]
-      }
+      },
+      "tested": [
+        "process: /bin/bash hook.sh subprocess.",
+        "process: /bin/bash hook.sh subprocess.",
+        "Cold (process-cold). Warm (process-warm). 50 cold and 50 warm calls per kind. Cold is the first call on a new invoker: each cold call creates a new sc-cron instance. Warm is later calls on one reused instance, after one untimed warm-up call.",
+        "Latency in milliseconds, recorded in nanoseconds.",
+        "The reported value is the median of the 50 calls. Chart box p10-p90 and wick p1-p99 are type-7 linear percentiles over the 50 calls; the dot is the median.",
+        "Pass condition: No gate yet; the latency gate is a later layer. Reported only."
+      ]
     }
   ],
   "sections": [

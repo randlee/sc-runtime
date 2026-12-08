@@ -96,16 +96,82 @@ class ReportDataTests(unittest.TestCase):
         self.assertEqual(record["historical_average"], statistics.mean(prior))
         self.assertEqual(record["historical_count"], 2)
 
-    def test_release_pages_keep_all_runs_and_main_plots_untagged_individually(self):
-        pages = ROOT / "site/reports/benchmark/pages"
-        history = json.loads((pages / "monty-unavailable.json").read_text())
-        self.assertEqual(len(history["sections"]), 17)
-        times = [run["time"] for run in history["sections"]]
-        self.assertEqual(times, sorted(times, reverse=True))
-        main = json.loads((pages / "index.json").read_text())
-        chart = next(c for c in main["charts"] if c["title"] == "monty / monty")
-        self.assertEqual(len(chart["option"]["series"][0]["data"]), 17)
-        self.assertEqual(len(chart["option"]["xAxis"]["data"]), 17)
+    def test_only_sqlite_and_hook_are_reported(self):
+        base = ROOT / "site/reports/benchmark"
+        self.assertEqual(
+            sorted(p.name for p in (base / "data").iterdir()), ["hook", "sqlite"]
+        )
+        self.assertEqual(
+            sorted(p.name for p in (base / "pages").glob("*.json")),
+            [
+                "hook-benchmark-v0.5.0-rc.2.json",
+                "hook-benchmark-v0.5.0.json",
+                "index.json",
+                "sqlite-benchmark-v0.5.0-rc.2.json",
+                "sqlite-benchmark-v0.5.0.json",
+                "sqlite-unavailable.json",
+            ],
+        )
+        main = json.loads((base / "pages/index.json").read_text())
+        self.assertNotIn("monty-unavailable", json.dumps(main))
+        self.assertEqual(
+            {c["title"].split(" / ")[0] for c in main["charts"]}, {"sqlite", "hook"}
+        )
+        self.assertTrue((ROOT / "site/reports/benchmark-monty/README.md").is_file())
+
+    def test_main_page_hook_is_warm_only_and_run_pages_keep_cold(self):
+        base = ROOT / "site/reports/benchmark/pages"
+        main = json.loads((base / "index.json").read_text())
+        hook = [c for c in main["charts"] if c["title"].startswith("hook / ")]
+        self.assertEqual(
+            [c["title"] for c in hook],
+            ["hook / monty-warm", "hook / python-warm", "hook / process-warm"],
+        )
+        for chart in hook:
+            names = {s["name"] for s in chart["option"]["series"]}
+            self.assertFalse(any("cold" in n for n in names))
+        self.assertTrue(all(r["cells"][2].endswith("-warm") for r in main["recent"] if r["cells"][0] == "hook"))
+        run = json.loads((base / "hook-benchmark-v0.5.0-rc.2.json").read_text())
+        for chart in run["charts"]:
+            names = [s["name"] for s in chart["option"]["series"] if s["type"] == "candlestick"]
+            self.assertEqual([n.rsplit("-", 1)[1] for n in names], ["cold", "warm"])
+
+    def test_what_is_tested_comes_from_config_on_every_page_and_chart(self):
+        config = tomllib.loads((ROOT / converter.CONFIG).read_text())
+        base = ROOT / "site/reports/benchmark/pages"
+        for path in base.glob("*.json"):
+            page = json.loads(path.read_text())
+            with self.subTest(page=path.name):
+                benchmarks = (
+                    ["sqlite", "hook"] if path.name == "index.json" else [path.name.split("-")[0]]
+                )
+                self.assertEqual(
+                    [b["title"] for b in page["tested"]],
+                    ["What is tested: " + b for b in benchmarks],
+                )
+                for block, name in zip(page["tested"], benchmarks):
+                    self.assertEqual(
+                        [r["value"] for r in block["rows"]],
+                        [config[name]["tested"][k] for k in ("operation", "inputs", "samples", "metric", "statistic", "pass", "host")],
+                    )
+                for chart in page["charts"]:
+                    name = chart["title"].split(" / ")[0]
+                    self.assertIn(config[name]["tested"]["statistic"], chart["tested"])
+                    self.assertIn(
+                        "Pass condition: " + config[name]["tested"]["pass"], chart["tested"]
+                    )
+        self.assertIn("140,000", config["sqlite"]["tested"]["pass"])
+        self.assertIn("24,000", config["sqlite"]["tested"]["pass"])
+        self.assertIn("Reported only", config["hook"]["tested"]["pass"])
+
+    def test_html_pages_are_self_contained(self):
+        base = ROOT / "site/reports/benchmark"
+        for path in [*base.glob("*.html"), *base.glob("preview/*/*.html")]:
+            text = path.read_text()
+            with self.subTest(page=str(path.relative_to(base))):
+                self.assertNotIn("@@", text)
+                self.assertNotRegex(text, r"<script[^>]+src=|<link[^>]+href=")
+                self.assertNotIn("monty-unavailable", text)
 
     def test_sqlite_chart_axis_uses_precomputed_k_units(self):
         base = ROOT / "site/reports/benchmark"

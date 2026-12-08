@@ -23,7 +23,17 @@ UI = dict(
     home="Benchmarks",
     statistics="Every measured metric",
     footer="Tagged releases use their newest recorded run; ties are errors. Untagged campaigns are plotted individually, with release unavailable. Raw audit files are retained.",
-    historical="Historical average = mean of earlier campaign values, excluding this run. Historical Monty measurements are original campaign means.",
+    historical="Historical average = mean of earlier campaign values, excluding this run.",
+    tested="What is tested",
+    tested_labels=dict(
+        operation="Operation",
+        inputs="Inputs",
+        samples="Samples and repetitions",
+        metric="Metric and unit",
+        statistic="Statistic",
+        host="Host",
+    ),
+    pass_label="Pass condition",
     benchmark="Benchmark",
     release="Release",
     metric="Metric",
@@ -343,6 +353,35 @@ def chart_for(benchmark, metric_id, items):
     )
 
 
+BENCHMARKS = ("sqlite", "hook")
+
+
+def tested_block(config, benchmark):
+    t = config[benchmark]["tested"]
+    rows = [dict(label=label, value=t[key]) for key, label in UI["tested_labels"].items()]
+    rows.insert(5, dict(label=UI["pass_label"], value=t["pass"]))
+    return dict(title=UI["tested"] + ": " + benchmark, rows=rows)
+
+
+def chart_tested(config, benchmark, chart):
+    t = config[benchmark]["tested"]
+    cases = config[benchmark]["cases"]
+    names = [s["name"] for s in chart["option"]["series"] if s["type"] != "scatter"]
+    lines = [cases[n.rsplit("-", 1)[0] if benchmark == "hook" else n] for n in names]
+    if benchmark == "hook":
+        lines.append(
+            " ".join(
+                ("Cold" if n.endswith("-cold") else "Warm") + " (" + n + ")."
+                for n in names
+            )
+            + " "
+            + t["samples"]
+        )
+    else:
+        lines.append(t["samples"])
+    return lines + [t["metric"], t["statistic"], UI["pass_label"] + ": " + t["pass"]]
+
+
 def slug(value):
     return re.sub(r"[^A-Za-z0-9.-]+", "-", value)
 
@@ -393,15 +432,16 @@ def build_pages(root, reports, config):
                 for runtime in runtimes
             ]
         else:
-            charts = [
-                chart_for(benchmark, m["id"], chronological) for m in runs[0]["metrics"]
-            ]
+            raise ValueError("unknown benchmark " + benchmark)
+        for chart in charts:
+            chart["tested"] = chart_tested(config, benchmark, chart)
         page = dict(
             schema="sc-bench-page/1",
             kind="runs",
             ui=copy.deepcopy(UI),
             title=benchmark + " · " + release,
             intro=runs[0]["description"],
+            tested=[tested_block(config, benchmark)],
             recent=[],
             links=[],
             charts=charts,
@@ -423,12 +463,12 @@ def build_pages(root, reports, config):
     for r in final:
         latest[r["provenance"]["benchmark"]] = r
     recent = []
-    for benchmark in ("sqlite", "hook", "monty"):
+    for benchmark in BENCHMARKS:
         if benchmark not in latest:
             continue
         r = latest[benchmark]
         m = next(
-            (m for m in r["metrics"] if m["id"] in ("write", "monty-warm", "monty")),
+            (m for m in r["metrics"] if m["id"] in ("write", "monty-warm")),
             r["metrics"][0],
         )
         recent.append(
@@ -445,7 +485,7 @@ def build_pages(root, reports, config):
             )
         )
     charts = []
-    for benchmark in ("sqlite", "hook", "monty"):
+    for benchmark in BENCHMARKS:
         items = sorted(
             [
                 r
@@ -467,21 +507,21 @@ def build_pages(root, reports, config):
             runtimes = list(
                 dict.fromkeys(m["id"].rsplit("-", 1)[0] for m in items[-1]["metrics"])
             )
-            charts.extend(
-                chart_for(benchmark, [runtime + "-cold", runtime + "-warm"], items)
-                for runtime in runtimes
-            )
+            # Main page: warm only; run reports keep cold and warm.
+            added = [chart_for(benchmark, runtime + "-warm", items) for runtime in runtimes]
         else:
             ids = config[benchmark]["main_metrics"]
-            charts.extend(
-                c for metric in ids if (c := chart_for(benchmark, metric, items))
-            )
+            added = [c for metric in ids if (c := chart_for(benchmark, metric, items))]
+        for chart in added:
+            chart["tested"] = chart_tested(config, benchmark, chart)
+        charts.extend(added)
     page = dict(
         schema="sc-bench-page/1",
         kind="main",
         ui=copy.deepcopy(UI),
         title=UI["title"],
         intro=UI["intro"],
+        tested=[tested_block(config, b) for b in BENCHMARKS],
         recent=recent,
         links=run_links,
         charts=charts,

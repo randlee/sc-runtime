@@ -197,67 +197,7 @@ def convert(payload, benchmark, campaign_id, config):
                     )
                 )
     else:
-        for case in payload.get("cases", []):
-            if case.get("ms_per_run") is None:
-                continue
-            result["metrics"].append(
-                dict(
-                    id=case["id"],
-                    unit="ms",
-                    direction="lower",
-                    floor=None,
-                    rule="Historical mean from original campaign; distribution unavailable",
-                    verdict=case.get("status", "MEASURED"),
-                    sides={
-                        case.get("label", case["id"]): dict(
-                            runs=[],
-                            aggregates=dict(
-                                count=case.get("timed_iters"),
-                                mean=case["ms_per_run"],
-                                median=None,
-                                p99=None,
-                                sigma=None,
-                                min=None,
-                                max=case.get("max_ms_per_run"),
-                            ),
-                        )
-                    },
-                )
-            )
-        for case in payload.get("cases", []):
-            for field, unit in (
-                ("in_process_rss_bytes", "bytes"),
-                ("subprocess_rss_bytes", "bytes"),
-                ("total_ms", "ms"),
-            ):
-                value = case.get(field)
-                if value is None:
-                    continue
-                result["metrics"].append(
-                    dict(
-                        id=case["id"] + "-" + field,
-                        unit=unit,
-                        direction="lower",
-                        floor=None,
-                        rule="Original campaign observation: " + field,
-                        verdict=case.get("status", "MEASURED"),
-                        measurement="observed",
-                        sides={
-                            case.get("label", case["id"]): dict(
-                                runs=[],
-                                aggregates=dict(
-                                    count=1,
-                                    mean=value,
-                                    median=None,
-                                    p99=None,
-                                    sigma=None,
-                                    min=None,
-                                    max=None,
-                                ),
-                            )
-                        },
-                    )
-                )
+        raise ValueError("unknown benchmark " + benchmark)
     return result
 
 
@@ -436,7 +376,7 @@ def conversions(root, config):
         benchmark = next(
             (
                 b
-                for b in ("hook", "sqlite", "monty")
+                for b in ("hook", "sqlite")
                 if path.startswith(f"site/reports/benchmark-{b}/")
                 and path.endswith(".campaign.json")
             ),

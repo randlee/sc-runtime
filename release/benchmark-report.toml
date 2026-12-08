@@ -13,11 +13,40 @@ floors = {write = 140000, transaction = 24000}
 description = "Ten alternating 20-second processes per side and case. Each run value is the median interval rate; the reported median is the median of ten run values. Writes use fresh connections. Read fanout and mixed workloads are excluded."
 harness = "scripts/benchmark/sqlite/runtime"
 
+# "What is tested" text, rendered on the report pages. Sources:
+# scripts/benchmark/sqlite/runtime/src/workload.rs, the phase-g
+# measured-campaign.py.txt runner that scripts/benchmark/sqlite/campaign.py
+# calls, scripts/benchmark/source_state.py, and convert.py.
+[sqlite.tested]
+operation = "Row upserts through sc-runtime SharedDb into a new SQLite file in a temporary directory, one file per run. Each interval runs 512 concurrent tasks that together write 1,000 rows. A run repeats intervals until it has at least 10 intervals and at least 20 seconds. Read fanout and mixed workloads are excluded."
+inputs = "write case: one row per call. transaction case: two rows per call, committed in one transaction. Each row is a generated message record (key, team, agent, text, timestamp)."
+samples = "10 repetitions per case. Each repetition is a separate process, alternating in order with a reference store whose results are not reported."
+metric = "Row writes per second (rows accepted divided by interval wall time). The transaction case counts both rows of each transaction."
+statistic = "Each run value is the median of its interval rates. The reported value is the median of the 10 run values. Chart box p10-p90 and wick p1-p99 are type-7 linear percentiles over the 10 run values; the dot is the median."
+pass = "PASS when the median is at least 140,000 row writes/s for the write case and at least 24,000 row writes/s for the transaction case, with zero errors and rows admitted = completed = rows found in the file in every run."
+host = "rand-m5 (atmbench account), the controlled benchmark host. The campaign refuses to run elsewhere."
+
+[sqlite.cases]
+write = "write: single-row writes, row writes/s."
+transaction = "transaction: two-row transactions, row writes/s (2 per transaction)."
+
 [hook]
 main_metrics = ["monty-warm", "python-warm"]
 description = "Fifty cold and fifty warm invocations per kind through sc-cron with logging Off. Each call maps n=41 to n=42. Cold and warm latency are reported separately; no latency threshold applies."
 harness = "scripts/benchmark/hook/harness"
 
-[monty]
-main_metrics = ["monty"]
-description = "Historical sc-compose rendering comparisons. Reported means and iteration counts come from the original campaigns. Per-run distributions were not retained; missing percentiles are unavailable."
+# Sources: scripts/benchmark/hook/harness/src/main.rs, hook.py, hook.sh,
+# scripts/benchmark/hook/campaign.py, scripts/benchmark/check_gate.py.
+[hook.tested]
+operation = "One sc-cron trigger of an @hourly schedule whose hook maps the input n=41 to the output n=42. Time is wall time from the trigger call to its result, with sc-cron logging Off and an in-memory SQLite database. Every call is checked to return n=42."
+inputs = "The same n->n+1 hook run three ways: in-process Monty (monty), a /usr/bin/python3 hook.py subprocess (python), and a /bin/bash hook.sh subprocess that uses jq (process)."
+samples = "50 cold and 50 warm calls per kind. Cold is the first call on a new invoker: each cold call creates a new sc-cron instance. Warm is later calls on one reused instance, after one untimed warm-up call."
+metric = "Latency in milliseconds, recorded in nanoseconds."
+statistic = "The reported value is the median of the 50 calls. Chart box p10-p90 and wick p1-p99 are type-7 linear percentiles over the 50 calls; the dot is the median."
+pass = "No gate yet; the latency gate is a later layer. Reported only."
+host = "rand-m5, the controlled benchmark host. The campaign refuses other host labels."
+
+[hook.cases]
+monty = "monty: in-process Monty hook."
+python = "python: /usr/bin/python3 hook.py subprocess."
+process = "process: /bin/bash hook.sh subprocess."
