@@ -2754,7 +2754,7 @@ Benchmark timing data is meaningful only on a stable, controlled host; on a shar
 4. A passing benchmark is required for publish preflight. The owner may waive this requirement in extraordinary circumstances.
 5. HTML benchmark reports are saved under `site/`.
 6. Every benchmark campaign run for a release, including a failed one, is committed as data, and preflight judges the newest committed campaign that names the measured source commit, so a later failure cannot be hidden behind an earlier pass.
-7. Preflight fails closed when that data is missing or invalid, or when the release source differs from the measured source in any measured file.
+7. Preflight fails closed when the committed campaign data is missing or invalid, contains skipped cases, contains baseline failures, or when the release source differs from the measured source in a measured file. A measured file is any file the benchmark build or harness reads; added campaign data does not count.
 
 ### Alternatives Considered
 
