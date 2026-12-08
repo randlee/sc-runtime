@@ -4,18 +4,18 @@
   <p>Ten alternating 20-second processes per side and case. Each run value is the median interval rate; the reported median is the median of ten run values. Writes use fresh connections and transactions include reference dispatch overhead. Read fanout and mixed workloads are excluded.</p>
   <p><strong class="pass">PASS</strong> · All throughput floors and reference comparisons pass</p>
   <div class="table-wrap"><table>
-    <thead><tr><th>Case / unit</th><th>Side</th><th>Median</th><th>p99</th><th>σ</th><th>Min</th><th>Floor</th><th>Result</th></tr></thead>
+    <thead><tr><th>Case / unit</th><th>Side</th><th>Median</th><th>Mean</th><th>p99</th><th>σ</th><th>Min</th><th>Floor</th><th>Result</th></tr></thead>
     <tbody>      <tr><td>write <small>row writes/s</small></td><td>atm-core</td>
-<td><span data-number="44586.16997773155">44586.16997773155</span></td><td><span data-number="45362.27446444165">45362.27446444165</span></td><td><span data-number="788.053360943406">788.053360943406</span></td><td><span data-number="42704.4743613012">42704.4743613012</span></td>      <td><span data-number="140000">140000</span></td>
+<td><span data-number="44586.16997773155">44586.16997773155</span></td><td><span data-number="44445.0343749865">44445.0343749865</span></td><td><span data-number="45362.27446444165">45362.27446444165</span></td><td><span data-number="788.053360943406">788.053360943406</span></td><td><span data-number="42704.4743613012">42704.4743613012</span></td>      <td><span data-number="140000">140000</span></td>
       <td class="pass">REFERENCE</td></tr>
       <tr><td>write <small>row writes/s</small></td><td>sc-runtime</td>
-<td><span data-number="159790.46042718703">159790.46042718703</span></td><td><span data-number="160996.03740453135">160996.03740453135</span></td><td><span data-number="859.0325177631773">859.0325177631773</span></td><td><span data-number="158347.89938840858">158347.89938840858</span></td>      <td><span data-number="140000">140000</span></td>
+<td><span data-number="159790.46042718703">159790.46042718703</span></td><td><span data-number="159740.84311716916">159740.84311716916</span></td><td><span data-number="160996.03740453135">160996.03740453135</span></td><td><span data-number="859.0325177631773">859.0325177631773</span></td><td><span data-number="158347.89938840858">158347.89938840858</span></td>      <td><span data-number="140000">140000</span></td>
       <td class="pass">PASS</td></tr>
       <tr><td>transaction <small>row writes/s</small></td><td>atm-core</td>
-<td><span data-number="21564.85676596842">21564.85676596842</span></td><td><span data-number="21859.157643807517">21859.157643807517</span></td><td><span data-number="189.74858891559012">189.74858891559012</span></td><td><span data-number="21238.87744342052">21238.87744342052</span></td>      <td><span data-number="24000">24000</span></td>
+<td><span data-number="21564.85676596842">21564.85676596842</span></td><td><span data-number="21558.26914978113">21558.26914978113</span></td><td><span data-number="21859.157643807517">21859.157643807517</span></td><td><span data-number="189.74858891559012">189.74858891559012</span></td><td><span data-number="21238.87744342052">21238.87744342052</span></td>      <td><span data-number="24000">24000</span></td>
       <td class="pass">REFERENCE</td></tr>
       <tr><td>transaction <small>row writes/s</small></td><td>sc-runtime</td>
-<td><span data-number="25909.632032906797">25909.632032906797</span></td><td><span data-number="26094.473385886075">26094.473385886075</span></td><td><span data-number="216.4938727150144">216.4938727150144</span></td><td><span data-number="25274.970191963905">25274.970191963905</span></td>      <td><span data-number="24000">24000</span></td>
+<td><span data-number="25909.632032906797">25909.632032906797</span></td><td><span data-number="25850.696860509015">25850.696860509015</span></td><td><span data-number="26094.473385886075">26094.473385886075</span></td><td><span data-number="216.4938727150144">216.4938727150144</span></td><td><span data-number="25274.970191963905">25274.970191963905</span></td>      <td><span data-number="24000">24000</span></td>
       <td class="pass">PASS</td></tr>
 </tbody>
   </table></div>

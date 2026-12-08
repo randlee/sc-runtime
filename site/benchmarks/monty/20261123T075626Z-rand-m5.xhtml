@@ -4,21 +4,21 @@
   <p>Historical sc-compose rendering comparisons. Reported means and iteration counts come from the original campaigns. Per-run distributions were not retained; missing percentiles are unavailable.</p>
   <p><strong class="measured">MEASURED</strong> · Descriptive measurement; no threshold</p>
   <div class="table-wrap"><table>
-    <thead><tr><th>Case / unit</th><th>Side</th><th>Median</th><th>p99</th><th>σ</th><th>Min</th><th>Floor</th><th>Result</th></tr></thead>
+    <thead><tr><th>Case / unit</th><th>Side</th><th>Median</th><th>Mean</th><th>p99</th><th>σ</th><th>Min</th><th>Floor</th><th>Result</th></tr></thead>
     <tbody>      <tr><td>cli <small>ms</small></td><td>sc_compose_cli_only</td>
-<td>—</td><td>—</td><td>—</td><td>—</td>      <td>—</td>
+<td>—</td><td><span data-number="2.067837">2.067837</span></td><td>—</td><td>—</td><td>—</td>      <td>—</td>
       <td class="measured">MEASURED</td></tr>
       <tr><td>py_render <small>ms</small></td><td>python_render_only</td>
-<td>—</td><td>—</td><td>—</td><td>—</td>      <td>—</td>
+<td>—</td><td><span data-number="13.312201">13.312201</span></td><td>—</td><td>—</td><td>—</td>      <td>—</td>
       <td class="measured">MEASURED</td></tr>
       <tr><td>py_hook <small>ms</small></td><td>cpython_hook (PythonHook::invoke)</td>
-<td>—</td><td>—</td><td>—</td><td>—</td>      <td>—</td>
+<td>—</td><td><span data-number="16.248287">16.248287</span></td><td>—</td><td>—</td><td>—</td>      <td>—</td>
       <td class="measured">MEASURED</td></tr>
       <tr><td>monty <small>ms</small></td><td>monty_host_bridge + sc-compose CLI</td>
-<td>—</td><td>—</td><td>—</td><td>—</td>      <td>—</td>
+<td>—</td><td><span data-number="2.09705">2.09705</span></td><td>—</td><td>—</td><td>—</td>      <td>—</td>
       <td class="measured">MEASURED</td></tr>
       <tr><td>production_bridge <small>ms</small></td><td>production monty_host bridge</td>
-<td>—</td><td>—</td><td>—</td><td>—</td>      <td>—</td>
+<td>—</td><td><span data-number="3.009937">3.009937</span></td><td>—</td><td>—</td><td>—</td>      <td>—</td>
       <td class="measured">MEASURED</td></tr>
 </tbody>
   </table></div>

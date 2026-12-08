@@ -58,7 +58,7 @@
       });
       series.push({name:side,xAxisIndex:sqlite&&!spark&&side==='atm-core'?1:0,yAxisIndex:sqlite&&!spark&&side==='atm-core'?1:0,type:sqlite && !spark ? 'candlestick':'line',data:points,
         symbol:'circle',symbolSize:spark?3:7,showSymbol:!spark || history.length===1,
-        connectNulls:false,lineStyle:{width:2},itemStyle:{color:side==='atm-core'?'#99a8ba':'#376bc6'},
+        connectNulls:false,lineStyle:{width:2},itemStyle:{color:side==='atm-core'?'#99a8ba':sqlite?'#087d63':'#376bc6',color0:'#087d63',borderWidth:0,borderColor:'#087d63',borderColor0:'#087d63'},
         barWidth:16,barGap:'12%'});
       if (sqlite && !spark) series.push({name:side+' median',type:'scatter',symbolSize:7,z:5,symbolOffset:[0,0],xAxisIndex:side==='atm-core'?1:0,yAxisIndex:side==='atm-core'?1:0,
         itemStyle:{color:side==='atm-core'?'#596a80':'#132b40'},
@@ -69,7 +69,7 @@
     if (floor != null && !spark) series[0].markLine={silent:true,symbol:'none',label:{formatter:`Floor ${compact(floor)}`,color:'#7e8793',position:'insideEndTop'},lineStyle:{type:'dashed',width:1,color:'#aeb7c2'},data:[{yAxis:floor}]};
     const axisLabels=history.map(p=>label(p.report));
     const xAxis={type:'category',data:axisLabels,show:!spark,axisTick:{show:false},axisLine:{lineStyle:{color:'#dce4ec'}},axisLabel:{color:'#627289',fontSize:11,interval:'auto',hideOverlap:true,formatter:txt=>/^20[0-9]{2}-/.test(txt)?new Date(txt+'T00:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'}):txt}};
-    const axis={type:'value',show:!spark,min:spark?'dataMin':0,axisLabel:{formatter:compact,color:'#627289',fontSize:11},splitLine:{lineStyle:{color:'#edf0f3'}},name:spark?'':history[0].metric.unit,nameTextStyle:{color:'#627289',fontSize:11},nameGap:12};
+    const axis={type:'value',show:!spark,min:spark?'dataMin':0,axisLabel:{formatter:compact,color:'#627289',fontSize:11,showMinLabel:false,showMaxLabel:false},splitLine:{lineStyle:{color:'#edf0f3'}},name:spark?'':history[0].metric.unit,nameTextStyle:{color:'#627289',fontSize:11,align:'left'},nameGap:12};
     let grids=spark?{left:2,right:2,top:4,bottom:4}:{left:58,right:20,top:26,bottom:48};
     let xAxes=xAxis,yAxes=axis;
     if(sqlite&&!spark){
@@ -84,7 +84,7 @@
     }
     chart.setOption({animation:false,color:['#376bc6','#8e9db1','#8a65b5'],
       aria:{enabled:true,description:`${history[0].metric.id}: ${history[0].metric.unit} across retained campaigns`},
-      legend:sqlite&&!spark?{top:0,data:['sc-runtime','atm-core'],textStyle:{fontSize:11,color:'#627289'}}:undefined,
+      legend:sqlite&&!spark?{top:0,data:[{name:'sc-runtime',itemStyle:{color:'#087d63',borderWidth:0}},{name:'atm-core',itemStyle:{color:'#99a8ba',borderWidth:0}}],textStyle:{fontSize:11,color:'#627289'}}:undefined,
       grid:grids,
       tooltip:spark?{show:false}:{trigger:'axis',confine:true,formatter:tooltip,textStyle:{fontSize:12},extraCssText:'max-height:390px;overflow:auto;max-width:360px'},
       xAxis:xAxes,yAxis:yAxes,series});
@@ -101,9 +101,9 @@
     let rows = '';
     for (const [benchmark,report] of [...latest].sort((a,b)=>({sqlite:0,hook:1,monty:2}[a[0]]-({sqlite:0,hook:1,monty:2}[b[0]])))) for (const metric of report.metrics) for (const [side,record] of Object.entries(metric.sides)) {
       const s=record.aggregates;
-      rows += `<tr><td>${escape(benchmark)} / ${escape(metric.id)}<br><small>${escape(benchmark==='sqlite'?'row writes/s':metric.unit)}</small></td><td>${escape(side)}</td>${['median','p99','sigma','min'].map(k=>`<td>${benchmark==='sqlite'?rate(s[k]):number(s[k])}</td>`).join('')}<td>${number(metric.floor)}</td><td><span class="badge ${metric.verdict.toLowerCase()}">${side==='atm-core'?'REFERENCE':escape(metric.verdict)}</span></td>${view.variant==='c'?`<td><span class="spark" data-key="${escape(benchmark+'/'+metric.id)}" data-side="${escape(side)}"></span></td>`:''}</tr>`;
+      rows += `<tr><td>${escape(benchmark)} / ${escape(metric.id)}<br><small>${escape(benchmark==='sqlite'?'row writes/s':metric.unit)}</small></td><td>${escape(side)}</td>${['median','mean','p99','sigma','min'].map(k=>`<td>${benchmark==='sqlite'?rate(s[k]):number(s[k])}</td>`).join('')}<td>${number(metric.floor)}</td><td><span class="badge ${metric.verdict.toLowerCase()}">${side==='atm-core'?'REFERENCE':escape(metric.verdict)}</span></td>${view.variant==='c'?`<td><span class="spark" data-key="${escape(benchmark+'/'+metric.id)}" data-side="${escape(side)}"></span></td>`:''}</tr>`;
     }
-    table.innerHTML=`<table><thead><tr><th>Case / unit</th><th>Side</th><th>Median</th><th>p99</th><th>σ</th><th>Min</th><th>Floor</th><th>Result</th>${view.variant==='c'?'<th>Trend</th>':''}</tr></thead><tbody>${rows}</tbody></table>`;
+    table.innerHTML=`<table><thead><tr><th>Case / unit</th><th>Side</th><th>Median</th><th>Mean</th><th>p99</th><th>σ</th><th>Min</th><th>Floor</th><th>Result</th>${view.variant==='c'?'<th>Trend</th>':''}</tr></thead><tbody>${rows}</tbody></table>`;
     document.querySelectorAll('.spark').forEach(el=>plot(el,histories.get(el.dataset.key),true,el.dataset.side));
   }
   const descriptions = document.getElementById('descriptions');

@@ -5,10 +5,10 @@
   <p>{{ description | e }}</p>
   <p><strong class="{{ verdict | lower | e }}">{{ verdict | e }}</strong> · {{ rule | e }}</p>
   <div class="table-wrap"><table>
-    <thead><tr><th>Case / unit</th><th>Side</th><th>Median</th><th>p99</th><th>σ</th><th>Min</th><th>Floor</th><th>Result</th></tr></thead>
+    <thead><tr><th>Case / unit</th><th>Side</th><th>Median</th><th>Mean</th><th>p99</th><th>σ</th><th>Min</th><th>Floor</th><th>Result</th></tr></thead>
     <tbody>{% for metric in metrics %}{% for name, side in metric.sides | items %}
       <tr><td>{{ metric.id | e }} <small>{% if provenance.benchmark == 'sqlite' %}row writes/s{% else %}{{ metric.unit | e }}{% endif %}</small></td><td>{{ name | e }}</td>
-      {% for field in ['median','p99','sigma','min'] %}<td>{% if side.aggregates[field] is not none %}<span data-number="{{ side.aggregates[field] }}">{{ side.aggregates[field] }}</span>{% else %}—{% endif %}</td>{% endfor %}
+      {% for field in ['median','mean','p99','sigma','min'] %}<td>{% if side.aggregates[field] is not none %}<span data-number="{{ side.aggregates[field] }}">{{ side.aggregates[field] }}</span>{% else %}—{% endif %}</td>{% endfor %}
       <td>{% if metric.floor is not none %}<span data-number="{{ metric.floor }}">{{ metric.floor }}</span>{% else %}—{% endif %}</td>
       <td class="{{ metric.verdict | lower | e }}">{% if name == 'atm-core' %}REFERENCE{% else %}{{ metric.verdict | e }}{% endif %}</td></tr>
     {% endfor %}{% endfor %}</tbody>
