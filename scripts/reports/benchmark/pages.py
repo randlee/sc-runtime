@@ -135,11 +135,19 @@ def provenance_rows(report):
             value = value.splitlines()[0]
         rows.append(dict(label=label, value=value))
     rows.extend(
-        dict(label=label, value=fmt(p["attestation"]["machine"][key]) + " · attested at conversion (rand-m5)")
+        dict(
+            label=label,
+            value=fmt(p["attestation"]["machine"][key])
+            + " · attested at conversion (rand-m5)",
+        )
         for key, label in UI["machine_labels"].items()
     )
     if "python" in p:
-        marker = "" if p["python"]["classification"] == "recorded at run" else " · attested at conversion (rand-m5)"
+        marker = (
+            ""
+            if p["python"]["classification"] == "recorded at run"
+            else " · attested at conversion (rand-m5)"
+        )
         rows.append(dict(label="Python", value=p["python"]["value"] + marker))
     return rows
 
@@ -324,7 +332,9 @@ def chart_for(benchmark, metric_id, items):
             item["data"] = [
                 slot
                 for point in item["data"]
-                for slot in ((point, EMPTY, EMPTY) if index == 0 else (EMPTY, EMPTY, point))
+                for slot in (
+                    (point, EMPTY, EMPTY) if index == 0 else (EMPTY, EMPTY, point)
+                )
             ]
     return dict(
         title=benchmark + " / " + " + ".join(ids),
@@ -358,7 +368,9 @@ BENCHMARKS = ("sqlite", "hook")
 
 def tested_block(config, benchmark):
     t = config[benchmark]["tested"]
-    rows = [dict(label=label, value=t[key]) for key, label in UI["tested_labels"].items()]
+    rows = [
+        dict(label=label, value=t[key]) for key, label in UI["tested_labels"].items()
+    ]
     rows.insert(5, dict(label=UI["pass_label"], value=t["pass"]))
     return dict(title=UI["tested"] + ": " + benchmark, rows=rows)
 
@@ -509,7 +521,9 @@ def build_pages(root, reports, config):
                 dict.fromkeys(m["id"].rsplit("-", 1)[0] for m in items[-1]["metrics"])
             )
             # Main page: warm only; run reports keep cold and warm.
-            added = [chart_for(benchmark, runtime + "-warm", items) for runtime in runtimes]
+            added = [
+                chart_for(benchmark, runtime + "-warm", items) for runtime in runtimes
+            ]
         else:
             ids = config[benchmark]["main_metrics"]
             added = [c for metric in ids if (c := chart_for(benchmark, metric, items))]

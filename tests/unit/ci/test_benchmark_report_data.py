@@ -129,10 +129,20 @@ class ReportDataTests(unittest.TestCase):
         for chart in hook:
             names = {s["name"] for s in chart["option"]["series"]}
             self.assertFalse(any("cold" in n for n in names))
-        self.assertTrue(all(r["cells"][2].endswith("-warm") for r in main["recent"] if r["cells"][0] == "hook"))
+        self.assertTrue(
+            all(
+                r["cells"][2].endswith("-warm")
+                for r in main["recent"]
+                if r["cells"][0] == "hook"
+            )
+        )
         run = json.loads((base / "hook-benchmark-v0.5.0-rc.2.json").read_text())
         for chart in run["charts"]:
-            names = [s["name"] for s in chart["option"]["series"] if s["type"] == "candlestick"]
+            names = [
+                s["name"]
+                for s in chart["option"]["series"]
+                if s["type"] == "candlestick"
+            ]
             self.assertEqual([n.rsplit("-", 1)[1] for n in names], ["cold", "warm"])
 
     def test_what_is_tested_comes_from_config_on_every_page_and_chart(self):
@@ -142,7 +152,9 @@ class ReportDataTests(unittest.TestCase):
             page = json.loads(path.read_text())
             with self.subTest(page=path.name):
                 benchmarks = (
-                    ["sqlite", "hook"] if path.name == "index.json" else [path.name.split("-")[0]]
+                    ["sqlite", "hook"]
+                    if path.name == "index.json"
+                    else [path.name.split("-")[0]]
                 )
                 self.assertEqual(
                     [b["title"] for b in page["tested"]],
@@ -151,13 +163,25 @@ class ReportDataTests(unittest.TestCase):
                 for block, name in zip(page["tested"], benchmarks):
                     self.assertEqual(
                         [r["value"] for r in block["rows"]],
-                        [config[name]["tested"][k] for k in ("operation", "inputs", "samples", "metric", "statistic", "pass", "host")],
+                        [
+                            config[name]["tested"][k]
+                            for k in (
+                                "operation",
+                                "inputs",
+                                "samples",
+                                "metric",
+                                "statistic",
+                                "pass",
+                                "host",
+                            )
+                        ],
                     )
                 for chart in page["charts"]:
                     name = chart["title"].split(" / ")[0]
                     self.assertIn(config[name]["tested"]["statistic"], chart["tested"])
                     self.assertIn(
-                        "Pass condition: " + config[name]["tested"]["pass"], chart["tested"]
+                        "Pass condition: " + config[name]["tested"]["pass"],
+                        chart["tested"],
                     )
         self.assertIn("140,000", config["sqlite"]["tested"]["pass"])
         self.assertIn("24,000", config["sqlite"]["tested"]["pass"])
@@ -170,7 +194,9 @@ class ReportDataTests(unittest.TestCase):
         node = shutil.which("node")
         self.assertIsNotNone(node, "node is required for the page script check")
         base = ROOT / "site/reports/benchmark"
-        pages = sorted(str(p) for p in [*base.glob("*.html"), *base.glob("preview/*/*.html")])
+        pages = sorted(
+            str(p) for p in [*base.glob("*.html"), *base.glob("preview/*/*.html")]
+        )
         run = subprocess.run(
             [
                 node,
@@ -326,26 +352,57 @@ class ReportDataTests(unittest.TestCase):
             ("20261207T163836Z", "v0.5.0", True),
             ("20261208T073656Z", "v0.5.0-rc.2", False),
         ):
-            data = json.loads((base / f"data/hook/{campaign}-rand-m5-report-3.json").read_text())
+            data = json.loads(
+                (base / f"data/hook/{campaign}-rand-m5-report-3.json").read_text()
+            )
             python = data["provenance"]["python"]
             self.assertEqual(python["value"], "Python 3.9.6")
             self.assertEqual(python["classification"] == "recorded at run", recorded)
-            page = json.loads((base / f"pages/hook-benchmark-{release}.json").read_text())
-            fields = {row["label"]: row["value"] for row in page["sections"][0]["provenance"]}
-            self.assertEqual("attested at conversion (rand-m5)" in fields["Python"], not recorded)
+            page = json.loads(
+                (base / f"pages/hook-benchmark-{release}.json").read_text()
+            )
+            fields = {
+                row["label"]: row["value"] for row in page["sections"][0]["provenance"]
+            }
+            self.assertEqual(
+                "attested at conversion (rand-m5)" in fields["Python"], not recorded
+            )
             for label in page["ui"]["machine_labels"].values():
                 self.assertIn("attested at conversion (rand-m5)", fields[label])
 
     def test_hooks_recipes_route_to_internal_hook_campaign(self):
         import subprocess
 
-        for recipe, flag in (("benchmark", ""), ("benchmark-show", "--show"), ("benchmark-publish", "--publish")):
+        for recipe, flag in (
+            ("benchmark", ""),
+            ("benchmark-show", "--show"),
+            ("benchmark-publish", "--publish"),
+        ):
             result = subprocess.run(
-                ["just", "--justfile", "scripts/benchmark/justfile", "--dry-run", recipe, "hooks"],
-                cwd=ROOT, text=True, capture_output=True, check=True,
+                [
+                    "just",
+                    "--justfile",
+                    "scripts/benchmark/justfile",
+                    "--dry-run",
+                    recipe,
+                    "hooks",
+                ],
+                cwd=ROOT,
+                text=True,
+                capture_output=True,
+                check=True,
             )
-            self.assertIn("scripts/benchmark/hook/campaign.py" + (" " + flag if flag else ""), result.stderr)
-            root = subprocess.run(["just", "--dry-run", recipe, "hooks"], cwd=ROOT, text=True, capture_output=True, check=True)
+            self.assertIn(
+                "scripts/benchmark/hook/campaign.py" + (" " + flag if flag else ""),
+                result.stderr,
+            )
+            root = subprocess.run(
+                ["just", "--dry-run", recipe, "hooks"],
+                cwd=ROOT,
+                text=True,
+                capture_output=True,
+                check=True,
+            )
             self.assertIn(recipe + " hooks", root.stderr)
 
     def test_public_pages_exclude_phase_b_render_benchmark(self):
@@ -354,14 +411,32 @@ class ReportDataTests(unittest.TestCase):
         for path in pages:
             data = json.loads(path.read_text())
             self.assertNotIn("monty · monty", data["title"].lower())
-            self.assertFalse(any(link["href"].startswith("monty-") for link in data["links"]))
-        hook = json.loads((ROOT / "site/reports/benchmark/pages/hook-benchmark-v0.5.0.json").read_text())
-        self.assertTrue(any("monty" in chart["title"].lower() for chart in hook["charts"]))
+            self.assertFalse(
+                any(link["href"].startswith("monty-") for link in data["links"])
+            )
+        hook = json.loads(
+            (
+                ROOT / "site/reports/benchmark/pages/hook-benchmark-v0.5.0.json"
+            ).read_text()
+        )
+        self.assertTrue(
+            any("monty" in chart["title"].lower() for chart in hook["charts"])
+        )
 
     def test_untagged_campaign_stays_in_summary_without_run_page(self):
         base = ROOT / "site/reports/benchmark"
         summary = json.loads((base / "pages/index.json").read_text())
-        self.assertFalse(any("unavailable" in link["href"] for link in summary["links"]))
+        self.assertFalse(
+            any("unavailable" in link["href"] for link in summary["links"])
+        )
         self.assertFalse(any(base.rglob("sqlite-unavailable.*")))
-        points = [p for chart in summary["charts"] for series in chart["option"]["series"] for p in series.get("data", []) if isinstance(p, dict)]
-        self.assertTrue(any("20261206T001158Z-rand-m5" in p.get("tooltip", "") for p in points))
+        points = [
+            p
+            for chart in summary["charts"]
+            for series in chart["option"]["series"]
+            for p in series.get("data", [])
+            if isinstance(p, dict)
+        ]
+        self.assertTrue(
+            any("20261206T001158Z-rand-m5" in p.get("tooltip", "") for p in points)
+        )
