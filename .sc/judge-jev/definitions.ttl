@@ -192,3 +192,7 @@ a:req-dbsx-0002-pool-deadline-1 a jj:Attachment ; jj:record <urn:raptor:repo:sc-
 d:req-dbsx-0002-retryable a jj:Definition ; jj:term "`retryable()`" ; jj:text "The `StorageError::retryable()` method that returns a boolean stating whether repeating the failed call is safe." ;
     jj:source "crates/sc-storage/src/error.rs" ; jj:attachedTo a:req-dbsx-0002-retryable-1 .
 a:req-dbsx-0002-retryable-1 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSX-0002> .
+
+d:nfr-cmd-0003-conversion a jj:Definition ; jj:term "conversion" ; jj:text "A conversion is `From<Result<T, OpError>> for Envelope<T>`, a serde implementation, `IntoResponse::into_response` for `Envelope<T>`, or `IntoMcp::into_mcp`." ;
+    jj:source "docs/sc-command/requirements.md#NFR-CMD-0003" ; jj:attachedTo a:nfr-cmd-0003-conversion-1 .
+a:nfr-cmd-0003-conversion-1 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-CMD-0003> .
