@@ -1,6 +1,7 @@
 [workspace]
 resolver = "2"
 members = [
+    "crates/sc-record-attr",
     "crates/sc-storage",
     "crates/sc-runtime-db-sqlx",
     "crates/sc-config",

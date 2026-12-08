@@ -1,56 +1,71 @@
 # monty-invoke
 
-This isolated crate implements the public interface and canonical
-REQ-MINV-0001..0005 at spec commit
-`d29260a26d90b1899b842579b3e3aaac07907255`. It is async-only. The old
-workspace and application wiring are untouched; the same draft PR remains a
-reviewable implementation base, not a merge or a release claim.
+[Monty](https://crates.io/crates/monty) implementation of the
+[`sc-invoke`](https://crates.io/crates/sc-invoke) `Invoker` interface. It runs
+Python source on Monty, an embedded Python interpreter written in Rust, so a
+job can execute a script in-process with no external `python` binary.
 
-Public items are `MontyInvoker`, `HostCtx` and `HostFn`. Monty 1.6.0 executes
-the source; its final expression is the result. Each configured invoker owns a
-SHA-256 bytecode cache, including failed compilations. Worker handles share that
-configured state internally; different invokers never share caches. Every call
-clones the compiled `MontyRun` and starts a fresh heap. JSON conversion is
-adapted from sc-cron at `f7712de`; no sc-cron code is linked.
+`MontyInvoker` registers under the job kind `monty`. Its job spec is
+`{"source": "<python>"}`; the script sees the JSON input as the global `input`,
+and its final expression is the result, which must be a list of JSON objects.
 
-## Record coverage
+## Key types
 
-| Record | Implementation and tests |
-| --- | --- |
-| REQ-MINV-0001 | Dynamic `Invoker` execution; input arithmetic and ordered list output; non-list `item: 0`; non-dictionary item position; exact 65,536-byte JSON cap and one-byte/escaped-output refusals; script exception text; private runtime-boundary panic with the `runtime panic:` prefix; capped UTF-8 messages. |
-| REQ-MINV-0002 | SHA-256 cache per configured instance; 100 same-source calls compile once, a second invoker compiles independently, failed source is cached, a global assigned by the first call is absent in the second call's fresh heap. |
-| REQ-MINV-0003 | Registered echo receives one JSON value and `HostCtx`; env and exact call-start-plus-timeout deadline are checked through two host resumes; unknown `rm` is refused and named. |
-| REQ-MINV-0004 | The adapter captures call start before cloning/spawn waiting. Monty `ResourceLimits` receives the job timeout; the remaining original deadline is applied after preparation and before host resumes. An actual infinite-loop invocation at 1 ms returns `TimedOut`; a direct, precompiled infinite-loop engine call with a zero turn budget requires the `turn time limit exceeded` VM exception, while a real host-calling loop fires its context's cancel token and returns `Cancelled`. A controlled old start proves waiting does not restart the deadline. |
-| REQ-MINV-0005 | Actual all-feature normal/build/dev dependency-tree inspection shows no sc-cron. |
+- `MontyInvoker`: built with `MontyInvoker::new(ResourceLimits)` (limits come
+  from `monty-types`) and extended with `with_host_fn`. It implements
+  `sc_invoke::Invoker` (async-only).
+- `HostFn`: `Arc<dyn Fn(&HostCtx, serde_json::Value) -> Result<Value,
+  InvokeError> + Send + Sync>`, callable from the script by name.
+- `HostCtx`: passed to each host function; carries `env`, the call `deadline`
+  and the `cancel` token. Host functions are cooperative and must honour them.
 
-The deadline is computed once from the call start. Compile work, blocking-pool
-waiting and host execution do not reset it. `HostCtx` carries that same deadline
-and cancel token, not a new budget. The async adapter awaits its interpreter
-worker; it does not report cancellation by selecting away from a running worker.
-Private deadline-injection and panic-boundary helpers are crate-private, with
-no public test feature or seam.
+Compiled bytecode is cached per invoker by SHA-256 of the source. Every call
+starts from a fresh heap. The deadline is fixed at call start; the job timeout
+yields `ErrorKind::TimedOut`, and cancellation is observed at the next host
+call and yields `ErrorKind::Cancelled`. Script exceptions return
+`ErrorKind::Panicked`.
 
-Tests use explicit input states and host callbacks, with no sleeps, timing
-races, elapsed-time assertions or load-dependent success thresholds. The one
-1 ms real-interpreter timeout is the canonical REQ-MINV-0004 acceptance case;
-it asserts only the typed result, never how long the call took. Because that
-public call can expire while waiting for its blocking worker, a separate direct
-engine test precompiles the infinite loop, gives the call a 1,800-second
-failure-only guard, sets Monty's turn budget to zero, and requires the specific
-`turn time limit exceeded` exception. That proves the real VM timeout path,
-independently of queue/precheck expiry, without elapsed assertions.
+## Example
 
-## Deliberate record scope
+```rust
+use monty_invoke::{HostFn, MontyInvoker};
+use monty_types::ResourceLimits;
+use sc_invoke::{Env, Invoker, Job, JobKind};
+use serde_json::json;
+use std::{sync::Arc, time::Duration};
+use tokio_util::sync::CancellationToken;
 
-REQ-MINV-0002 requires a fresh heap, not warm interpreter reuse.
-REQ-MINV-0004 explicitly takes cancellation at the next host function call;
-pure computation is bounded by the interpreter time limit. Synchronous host
-functions are cooperative, as required by REQ-MINV-0003: a host that blocks or
-starts a process must honour `HostCtx.deadline` and `HostCtx.cancel` itself.
-These are the recorded design, not missing implementation claims.
+#[tokio::main(flavor = "current_thread")]
+async fn main() {
+    let echo: HostFn = Arc::new(|_ctx, value| Ok(value));
+    let invoker = MontyInvoker::new(ResourceLimits::default())
+        .with_host_fn("echo", echo)
+        .expect("valid host function name");
 
-Monty documents that allocator-backed memory limits additionally require the
-executable to install and arm monty-alloc. REQ-MINV-0001..0005 do not require a
-library-owned global allocator. No unrequested allocator or cache policy is
-introduced. Cache entries live for the configured invoker's lifetime, matching
-REQ-MINV-0002's compile-once requirement.
+    let job = Job {
+        kind: JobKind::new("monty").unwrap(),
+        spec: json!({"source": "[{'n': echo(input['a']) + 1}]"}),
+        timeout: Duration::from_secs(5),
+    };
+    let out = invoker
+        .invoke(&job, &json!({"a": 1}), &Env::new(), CancellationToken::new())
+        .await
+        .expect("script succeeds");
+    assert_eq!(out, vec![json!({"n": 2})]);
+}
+```
+
+Add `monty-types` (same version as Monty) alongside this crate to build
+`ResourceLimits`.
+
+## Feature flags
+
+None.
+
+## MSRV
+
+Rust 1.98.1.
+
+## License
+
+MIT

@@ -7,6 +7,9 @@ description = "Async cron scheduler built on sc-storage and sc-invoke."
 homepage.workspace = true
 license.workspace = true
 repository.workspace = true
+readme = "README.md"
+keywords = ["cron", "scheduler", "async", "storage", "jobs"]
+categories = ["date-and-time", "asynchronous"]
 rust-version.workspace = true
 
 [dependencies]

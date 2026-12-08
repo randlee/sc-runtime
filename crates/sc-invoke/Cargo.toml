@@ -7,6 +7,9 @@ description = "General asynchronous process and Python invocation contracts and 
 homepage.workspace = true
 license.workspace = true
 repository.workspace = true
+readme = "README.md"
+keywords = ["async", "process", "python", "invoke", "jobs"]
+categories = ["asynchronous", "os"]
 rust-version.workspace = true
 [dependencies]
 async-trait = "0.1"
