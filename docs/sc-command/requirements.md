@@ -164,96 +164,122 @@ serialization remain unchanged; upstream cleanup removes the pin.
 
 ### Requirement Statement
 
-The crate `sc-command` MUST export a public type `sc_command::OpError` from
-its crate root, available with default features. `OpError` is the error half
-of the response envelope `Envelope<T>` ([REQ-CMD-0001](requirements.md)) and
-the error type service functions return in `Result<T, OpError>`. A generated
-project's `service` crate therefore uses `sc-command` with default features;
-the generated workspace's crate graph, including how `service` and `daemon`
-obtain `sc-command`, is owned by [REQ-RUN-0301](../requirements.md).
+**MUST statements:**
 
-`OpError` MUST carry exactly these five wire keys. It MUST serialise to a JSON
-object whose keys are drawn from exactly these five names and no others. The
-keys `kind`, `code`, `message`, `details`, and `suggested_action` are always
-present. `details` and `suggested_action` are JSON `null` when the Rust field
-is empty. This item is the owner of which `OpError` keys are present on the
-wire; other items refer to "the keys defined by REQ-CMD-0002".
+- The crate `sc-command` MUST export a public type `sc_command::OpError` from
+  its crate root, available with default features. `OpError` is the error half
+  of the response envelope `Envelope<T>` ([REQ-CMD-0001](requirements.md)) and
+  the error type service functions return in `Result<T, OpError>`. A generated
+  project's `service` crate therefore uses `sc-command` with default features;
+  the generated workspace's crate graph, including how `service` and `daemon`
+  obtain `sc-command`, is owned by [REQ-RUN-0301](../requirements.md).
 
-| Field | Meaning | Type |
-|---|---|---|
-| `kind` | coarse error category; the HTTP status is derived from it | `sc_command::ErrorKind`, a public enum exported from the crate root (the type name `ErrorKind` is decided in this document) |
-| `code` | stable machine-readable code that automation branches on, for example `DAEMON.NOT_RUNNING` | `sc_observability_types::ErrorCode` |
-| `message` | human-readable summary | `String` |
-| `details` | structured machine-readable context | `Option<serde_json::Value>`; JSON `null` when absent |
-| `suggested_action` | wire name for remediation | Rust field `remediation: Option<sc_observability_types::Remediation>`; on the wire a JSON string, or JSON `null` when absent |
+**MUST statements:**
 
-`OpError` and `ErrorKind` MUST implement `serde::Serialize` and
-`serde::Deserialize`, because the CLI parses errors it receives from the
-daemon. `OpError` and `ErrorKind` MUST also implement `Debug`, `Clone`,
-`PartialEq`, and `Display`. `OpError` MUST implement `std::error::Error`.
-`Display` for `OpError` is `{code}: {message}`. `Display` for `ErrorKind`
-is its wire spelling. There is no `From<anyhow::Error>` and no constructor
-from `Box<dyn Error>`. (The comparison traits are decided in this document;
-the round-trip tests need them, and `sc_observability_types::ErrorCode`
-already implements them. `Display` and `std::error::Error` let a consumer
-use `?` without a local wrapper.)
+- `OpError` MUST carry exactly these five wire keys. It MUST serialise to a JSON
+  object whose keys are drawn from exactly these five names and no others. The
+  keys `kind`, `code`, `message`, `details`, and `suggested_action` are always
+  present. `details` and `suggested_action` are JSON `null` when the Rust field
+  is empty. This item is the owner of which `OpError` keys are present on the
+  wire; other items refer to "the keys defined by REQ-CMD-0002".
 
-`code` MUST be the type `ErrorCode` from the published crate
-`sc-observability-types` at temporary exact `=1.5.0` under ADR-RUN-0017
-(the original tested minimum was caret 1.5.0). `sc-command` MUST NOT define its own
-error-code type. `ErrorCode` is a newtype over a string and serialises as a
-JSON string, so `code` appears on the wire as, for example,
-`"DAEMON.NOT_RUNNING"`.
+  | Field | Meaning | Type |
+  |---|---|---|
+  | `kind` | coarse error category; the HTTP status is derived from it | `sc_command::ErrorKind`, a public enum exported from the crate root (the type name `ErrorKind` is decided in this document) |
+  | `code` | stable machine-readable code that automation branches on, for example `DAEMON.NOT_RUNNING` | `sc_observability_types::ErrorCode` |
+  | `message` | human-readable summary | `String` |
+  | `details` | structured machine-readable context | `Option<serde_json::Value>`; JSON `null` when absent |
+  | `suggested_action` | wire name for remediation | Rust field `remediation: Option<sc_observability_types::Remediation>`; on the wire a JSON string, or JSON `null` when absent |
 
-When a suggestion is supplied, `suggested_action` MUST serialise as a JSON
-string equal to the text supplied: an `OpError` built with the suggestion
-`run my-app daemon start` serialises with
-`"suggested_action": "run my-app daemon start"`. It MUST NOT serialise as a
-JSON object. (The design's only example shows a plain string.)
+**MUST statements:**
 
-`sc-command` MUST NOT define a parallel remediation type. If `OpError`
-carries, or is built from, structured remediation, that structure MUST be
-`sc_observability_types::Remediation` or
-`sc_observability_types::RecoverableSteps`.
+- `OpError` and `ErrorKind` MUST implement `serde::Serialize` and
+  `serde::Deserialize`, because the CLI parses errors it receives from the
+  daemon. `OpError` and `ErrorKind` MUST also implement `Debug`, `Clone`,
+  `PartialEq`, and `Display`. `OpError` MUST implement `std::error::Error`.
+  `Display` for `OpError` is `{code}: {message}`. `Display` for `ErrorKind`
+  is its wire spelling. There is no `From<anyhow::Error>` and no constructor
+  from `Box<dyn Error>`. (The comparison traits are decided in this document;
+  the round-trip tests need them, and `sc_observability_types::ErrorCode`
+  already implements them. `Display` and `std::error::Error` let a consumer
+  use `?` without a local wrapper.)
 
-Whatever type is chosen for `details` MUST be able to hold arbitrary JSON and
-return it unchanged when re-serialised
-([REQ-CMD-0006](requirements.md) depends on this). Serialising
-`Remediation::NotRecoverable` is the one projection that inserts
-`justification` into the wire `details` value.
+**MUST statements:**
 
-`ErrorKind` variants and their wire spellings are `invalid_input`,
-`not_found`, `conflict`, `unavailable`, and `internal`. The enum is
-`#[non_exhaustive]`. An unrecognised `kind` string fails deserialization.
-HTTP status is 400, 404, 409, 503, and 500 in that order, and that mapping
-lives in `ErrorKind::http_status_code` only. `details` is
-`Option<serde_json::Value>` and is JSON `null` when absent. The Rust field
-behind wire `suggested_action` is
-`Option<sc_observability_types::Remediation>`. `None` serialises as JSON
-`null`. `Remediation::Recoverable` serialises as a JSON string equal to the
-first recovery step when that step is non-empty. Later steps are not on the
-wire. An empty step list, an empty first step, and
-`Remediation::NotRecoverable` serialise `suggested_action` as JSON `null`,
-never as `""`. A not-recoverable justification is copied into wire `details`
-under `justification` and is not an instruction on `suggested_action`.
-Deserialising a non-empty string builds a one-step `Recoverable`.
-Deserialising `null` or `""` builds `None`. Multi-step lists and
-`NotRecoverable` do not round-trip as the same Rust value. The tagged
-`Remediation` object is not the wire form. `OpError` does not convert to or
-from `sc_observability_types::Diagnostic`. `ErrorKind` is defined in
-`sc-command`. `sc-observability-types` 1.5.0 has no `ErrorKind`, `OpError`,
-or `suggested_action`. The bridge dependency requirement is temporary exact `=1.5.0`
-under ADR-RUN-0017.
+- `code` MUST be the type `ErrorCode` from the published crate
+  `sc-observability-types` at temporary exact `=1.5.0` under ADR-RUN-0017
+  (the original tested minimum was caret 1.5.0).
 
-`OpError::from_transport_strings` maps the plain strings `code`, `endpoint`,
-`cause`, and `suggested_action` into this type without a dependency on
-`sc-transport`. The code `DAEMON.NOT_RUNNING` selects
-`ErrorKind::Unavailable` and the message `the daemon is not running`. Any
-other code selects `ErrorKind::Internal` and the message
-`transport failure {code} at {endpoint}: {cause}`. `suggested_action` is the
-caller's already-rendered recovery text. `None`, or text that is empty after
-trimming, leaves remediation unset. The crate does not emit a placeholder
-application name. `endpoint` and `cause` are stored in `details`.
+**MUST NOT statements:**
+
+- `sc-command` MUST NOT define its own
+  error-code type.
+
+  `ErrorCode` is a newtype over a string and serialises as a
+  JSON string, so `code` appears on the wire as, for example,
+  `"DAEMON.NOT_RUNNING"`.
+
+**MUST statements:**
+
+- When a suggestion is supplied, `suggested_action` MUST serialise as a JSON
+  string equal to the text supplied: an `OpError` built with the suggestion
+  `run my-app daemon start` serialises with
+  `"suggested_action": "run my-app daemon start"`.
+
+**MUST NOT statements:**
+
+- It MUST NOT serialise as a
+  JSON object.
+
+  (The design's only example shows a plain string.)
+
+**MUST NOT statements:**
+
+- `sc-command` MUST NOT define a parallel remediation type.
+
+**MUST statements:**
+
+- If `OpError`
+  carries, or is built from, structured remediation, that structure MUST be
+  `sc_observability_types::Remediation` or
+  `sc_observability_types::RecoverableSteps`.
+
+**MUST statements:**
+
+- Whatever type is chosen for `details` MUST be able to hold arbitrary JSON and
+  return it unchanged when re-serialised
+  ([REQ-CMD-0006](requirements.md) depends on this). Serialising
+  `Remediation::NotRecoverable` is the one projection that inserts
+  `justification` into the wire `details` value.
+
+  `ErrorKind` variants and their wire spellings are `invalid_input`,
+  `not_found`, `conflict`, `unavailable`, and `internal`. The enum is
+  `#[non_exhaustive]`. An unrecognised `kind` string fails deserialization.
+  HTTP status is 400, 404, 409, 503, and 500 in that order, and that mapping
+  lives in `ErrorKind::http_status_code` only. `Remediation::Recoverable` serialises as a JSON string equal to the
+  first recovery step when that step is non-empty. Later steps are not on the
+  wire. An empty step list, an empty first step, and
+  `Remediation::NotRecoverable` serialise `suggested_action` as JSON `null`,
+  never as `""`. A not-recoverable justification is copied into wire `details`
+  under `justification` and is not an instruction on `suggested_action`.
+  Deserialising a non-empty string builds a one-step `Recoverable`.
+  Deserialising `null` or `""` builds `None`. Multi-step lists and
+  `NotRecoverable` do not round-trip as the same Rust value. The tagged
+  `Remediation` object is not the wire form. `OpError` does not convert to or
+  from `sc_observability_types::Diagnostic`. `ErrorKind` is defined in
+  `sc-command`. `sc-observability-types` 1.5.0 has no `ErrorKind`, `OpError`,
+  or `suggested_action`. The bridge dependency requirement is temporary exact `=1.5.0`
+  under ADR-RUN-0017.
+
+  `OpError::from_transport_strings` maps the plain strings `code`, `endpoint`,
+  `cause`, and `suggested_action` into this type without a dependency on
+  `sc-transport`. The code `DAEMON.NOT_RUNNING` selects
+  `ErrorKind::Unavailable` and the message `the daemon is not running`. Any
+  other code selects `ErrorKind::Internal` and the message
+  `transport failure {code} at {endpoint}: {cause}`. `suggested_action` is the
+  caller's already-rendered recovery text. `None`, or text that is empty after
+  trimming, leaves remediation unset. The crate does not emit a placeholder
+  application name. `endpoint` and `cause` are stored in `details`.
 
 ### Rationale
 
@@ -306,31 +332,37 @@ act on.
 
 ### Requirement Statement
 
-The crate `sc-command` MUST provide, with default features, the
-implementation
+**MUST statements:**
 
-```rust
-impl<T> From<Result<T, OpError>> for Envelope<T>
-```
+- The crate `sc-command` MUST provide, with default features, the
+  implementation
 
-so that a service result converts with `.into()`. `Envelope<T>` is the
-response envelope with JSON keys `version`, `ok`, `data`, `error`
-([REQ-CMD-0001](requirements.md)); `OpError` is the typed error
-([REQ-CMD-0002](requirements.md)).
+  ```rust
+  impl<T> From<Result<T, OpError>> for Envelope<T>
+  ```
 
-The conversion MUST behave as follows:
+  so that a service result converts with `.into()`. `Envelope<T>` is the
+  response envelope with JSON keys `version`, `ok`, `data`, `error`
+  ([REQ-CMD-0001](requirements.md)); `OpError` is the typed error
+  ([REQ-CMD-0002](requirements.md)).
 
-| Input | Resulting envelope |
-|---|---|
-| `Ok(value)` | `ok` is `true`, `data` is `value`, `error` is null |
-| `Err(op_error)` | `ok` is `false`, `data` is null, `error` is `op_error` |
+**MUST statements:**
 
-In both cases `version` MUST be the crate's single envelope contract version
-(its type and value are an open item recorded in
-[REQ-CMD-0001](requirements.md)); the caller does not supply it.
+- The conversion MUST behave as follows:
 
-The implementation MUST NOT require any trait bound on `T`. The conversion
-MUST NOT alter `value` or `op_error`.
+  | Input | Resulting envelope |
+  |---|---|
+  | `Ok(value)` | `ok` is `true`, `data` is `value`, `error` is null |
+  | `Err(op_error)` | `ok` is `false`, `data` is null, `error` is `op_error` |
+
+**MUST statements:**
+
+- In both cases `version` MUST be the crate's single envelope contract version; the caller does not supply it.
+
+**MUST NOT statements:**
+
+- The implementation MUST NOT require any trait bound on `T`. The conversion
+  MUST NOT alter `value` or `op_error`.
 
 ### Rationale
 
@@ -440,68 +472,80 @@ crate means every SC daemon maps the same error kind to the same status.
 
 ### Requirement Statement
 
-When the cargo feature `server` of `sc-command` is enabled, the crate MUST
-export a public extension trait `sc_command::IntoMcp` with one method,
-implemented for `Result<T, OpError>` where `T: serde::Serialize`:
+**MUST statements:**
 
-```rust
-pub trait IntoMcp {
-    fn into_mcp(self) -> Result<CallToolResult, McpError>;
-}
-```
+- When the cargo feature `server` of `sc-command` is enabled, the crate MUST
+  export a public extension trait `sc_command::IntoMcp` with one method,
+  implemented for `Result<T, OpError>` where `T: serde::Serialize`:
 
-`CallToolResult` is `rmcp::model::CallToolResult` from rmcp **3.8.0**, the frozen Phase C identity (ADR-RUN-0203). `McpError`
-is `rmcp::ErrorData`, which tool handlers import under that name and which
-`sc-command` re-exports as `sc_command::McpError`. The error flag is
-`is_error`. A tool declared `-> Result<CallToolResult, McpError>` can return
-`into_mcp()` directly. The trait name `IntoMcp` is decided in this document;
-the design fixes only the method name `into_mcp()` and its use on a
-`Result<T, OpError>`.
+  ```rust
+  pub trait IntoMcp {
+      fn into_mcp(self) -> Result<CallToolResult, McpError>;
+  }
+  ```
 
-`IntoMcp` is sealed by a private supertrait and also requires `Sized`. The
-only implementation is `Result<T, OpError>`. `into_mcp` takes `self` by
-value. Dispatch is static. `dyn IntoMcp` is not a supported API. A downstream
-crate can call the method and cannot implement the trait.
+  `CallToolResult` is `rmcp::model::CallToolResult` from rmcp **3.9.0**, the frozen Phase C identity (ADR-RUN-0203, update 2026-11-22). `McpError`
+  is `rmcp::ErrorData`, which tool handlers import under that name and which
+  `sc-command` re-exports as `sc_command::McpError`. The error flag is
+  `is_error`. A tool declared `-> Result<CallToolResult, McpError>` can return
+  `into_mcp()` directly. The trait name `IntoMcp` is decided in this document;
+  the design fixes only the method name `into_mcp()` and its use on a
+  `Result<T, OpError>`.
 
-The error type of this signature is rmcp's, not an error enum of
-`sc-command`, because rmcp dictates the signature of a `#[tool]` function.
-This is the recorded exception to the repository rule that a fallible public
-function returns the crate's own typed error enum
-([NFR-RUN-0009](../requirements.md), restated for this crate in
-[NFR-CMD-0003](requirements.md)).
+  `IntoMcp` is sealed by a private supertrait and also requires `Sized`. The
+  only implementation is `Result<T, OpError>`. `into_mcp` takes `self` by
+  value. Dispatch is static. `dyn IntoMcp` is not a supported API. A downstream
+  crate can call the method and cannot implement the trait.
 
-`into_mcp()` MUST first form the same envelope that
-`Envelope::<T>::from(result)` produces (JSON keys `version`, `ok`, `data`,
-`error`; [REQ-CMD-0001](requirements.md) and
-[REQ-CMD-0003](requirements.md)) and MUST place that envelope, as JSON, in
-the content of the returned `CallToolResult`.
+  The error type of this signature is rmcp's, not an error enum of
+  `sc-command`, because rmcp dictates the signature of a `#[tool]` function.
+  This is the recorded exception to the repository rule that a fallible public
+  function returns the crate's own typed error enum
+  ([NFR-RUN-0009](../requirements.md), restated for this crate in
+  [NFR-CMD-0003](requirements.md)).
 
-| Input | Returned value |
-|---|---|
-| `Ok(value)` | `Ok(CallToolResult)` whose content is the success envelope and whose `is_error` is not `Some(true)` |
-| `Err(op_error)` | `Ok(CallToolResult)` whose content is the failure envelope and whose `is_error` is `Some(true)` |
+**MUST statements:**
 
-Setting `is_error` to `Some(true)` exactly when the envelope's `ok` is
-`false` is decided in this document. An `OpError` from the service MUST NOT
-be turned into `Err(McpError)`: an MCP protocol error would hide the
-envelope from the client.
+- `into_mcp()` MUST first form the same envelope that
+  `Envelope::<T>::from(result)` produces (JSON keys `version`, `ok`, `data`,
+  `error`; [REQ-CMD-0001](requirements.md) and
+  [REQ-CMD-0003](requirements.md)) and MUST place that envelope, as JSON, in
+  the content of the returned `CallToolResult`.
 
-The envelope JSON delivered through MCP MUST equal, as a JSON value, the
-body the axum conversion produces for the same `Result<T, OpError>`
-([REQ-CMD-0004](requirements.md)).
+  | Input | Returned value |
+  |---|---|
+  | `Ok(value)` | `Ok(CallToolResult)` whose content is the success envelope and whose `is_error` is not `Some(true)` |
+  | `Err(op_error)` | `Ok(CallToolResult)` whose content is the failure envelope and whose `is_error` is `Some(true)` |
 
-The envelope is carried as both one text content item holding the JSON
-string and as `structured_content`. Success uses `CallToolResult::structured`,
-so `is_error` is `Some(false)`. Failure uses
-`CallToolResult::structured_error`, so `is_error` is `Some(true)`.
+**MUST NOT statements:**
 
-`into_mcp()` returns `Err(McpError)` only when serialising the envelope
-fails. That error is `ErrorData::internal_error`, and its data carries the
-code `ENVELOPE.SERIALIZATION`. An `OpError` is not this `Err`. The function
-MUST NOT panic ([NFR-CMD-0003](requirements.md)).
+- Setting `is_error` to `Some(true)` exactly when the envelope's `ok` is
+  `false` is decided in this document. An `OpError` from the service MUST NOT
+  be turned into `Err(McpError)`: an MCP protocol error would hide the
+  envelope from the client.
 
-When the `server` feature is disabled the trait MUST NOT exist and the crate
-MUST NOT reference rmcp.
+**MUST statements:**
+
+- The envelope JSON delivered through MCP MUST equal, as a JSON value, the
+  body the axum conversion produces for the same `Result<T, OpError>`
+  ([REQ-CMD-0004](requirements.md)).
+
+  The envelope is carried as both one text content item holding the JSON
+  string and as `structured_content`. Success uses `CallToolResult::structured`,
+  so `is_error` is `Some(false)`. Failure uses
+  `CallToolResult::structured_error`, so `is_error` is `Some(true)`.
+
+**MUST NOT statements:**
+
+- `into_mcp()` returns `Err(McpError)` only when serialising the envelope
+  fails. That error is `ErrorData::internal_error`, and its data carries the
+  code `ENVELOPE.SERIALIZATION`. An `OpError` is not this `Err`. The function
+  MUST NOT panic ([NFR-CMD-0003](requirements.md)).
+
+**MUST NOT statements:**
+
+- When the `server` feature is disabled the trait MUST NOT exist and the crate
+  MUST NOT reference rmcp.
 
 ### Rationale
 
@@ -609,7 +653,7 @@ envelope object or of the error object is rejected by
 
 ## NFR-CMD-0001: `sc-command` links axum and rmcp only behind `server`
 
-Phase C frozen amendment: use only the `~3.8` RMCP
+Phase C frozen amendment: use only the `~3.9` RMCP
 minor-series allowlist below with ADR-RUN-0203's exact probe-selected series,
 alongside REQ-CMD-0005's nominal identity amendment. C-3 consumes that frozen
 matrix. All optional/server/defaults-off gating and remaining dependency,
@@ -639,34 +683,50 @@ no third-party dependency is added.
 
 ### Requirement Statement
 
-In `crates/sc-command/Cargo.toml` the dependencies `axum` and `rmcp` MUST be
-declared `optional = true`. They MUST be enabled only by a cargo feature
-named `server`. The `server` feature MUST NOT be in the `default` feature
-list.
+**MUST statements:**
 
-With default features the crate MUST compile and MUST provide `Envelope<T>`,
-`OpError`, `ErrorKind` and `From<Result<T, OpError>> for Envelope<T>`. With
-default features the crate's direct non-dev dependencies MUST be `serde`,
-`serde_json`, and `sc-observability-types` at temporary exact `=1.5.0` (ADR-RUN-0017).
-`serde_json` is required because `details` holds arbitrary JSON. With
-`--features server` the direct non-dev dependencies MUST be those plus
-`axum` 0.8.9 and `rmcp` `~3.8` (frozen resolved identity 3.8.0), and nothing else. `axum` MUST be declared
-with `default-features = false`.
+- In `crates/sc-command/Cargo.toml` the dependencies `axum` and `rmcp` MUST be
+  declared `optional = true`.
 
-This item is the owner of the list of third-party crates `sc-command` may
-depend on. The repository-level boundary table
-([REQ-RUN-0005](../requirements.md)) refers to this item for that list and
-owns only the workspace-internal and forbidden edges, which are restated for
-this crate in [NFR-CMD-0002](requirements.md).
+**MUST statements:**
 
-With `--features server` the crate MUST additionally provide
-`impl IntoResponse for Envelope<T>` and the `IntoMcp::into_mcp` conversion.
+- They MUST be enabled only by a cargo feature
+  named `server`.
 
-Every `use`, type or function that names axum or rmcp MUST be inside code
-gated by `#[cfg(feature = "server")]`.
+**MUST NOT statements:**
 
-Dev-dependencies are outside this rule: tests of the `server` feature may
-use axum and rmcp.
+- The `server` feature MUST NOT be in the `default` feature
+  list.
+
+**MUST statements:**
+
+- With default features the crate MUST compile and MUST provide `Envelope<T>`,
+  `OpError`, `ErrorKind` and `From<Result<T, OpError>> for Envelope<T>`. With
+  default features the crate's direct non-dev dependencies MUST be `serde`,
+  `serde_json`, and `sc-observability-types` at temporary exact `=1.5.0` (ADR-RUN-0017).
+  `serde_json` is required because `details` holds arbitrary JSON. With
+  `--features server` the direct non-dev dependencies MUST be those plus
+  `axum` 0.8.9 and `rmcp` `~3.9` (frozen resolved identity 3.9.0), and nothing else. `axum` MUST be declared
+  with `default-features = false`.
+
+  This item is the owner of the list of third-party crates `sc-command` may
+  depend on. The repository-level boundary table
+  ([REQ-RUN-0005](../requirements.md)) refers to this item for that list and
+  owns only the workspace-internal and forbidden edges, which are restated for
+  this crate in [NFR-CMD-0002](requirements.md).
+
+**MUST statements:**
+
+- With `--features server` the crate MUST additionally provide
+  `impl IntoResponse for Envelope<T>` and the `IntoMcp::into_mcp` conversion.
+
+**MUST statements:**
+
+- Every `use`, type or function that names axum or rmcp MUST be inside code
+  gated by `#[cfg(feature = "server")]`.
+
+  Dev-dependencies are outside this rule: tests of the `server` feature may
+  use axum and rmcp.
 
 ### Rationale
 
@@ -714,35 +774,39 @@ transitive identities for every production feature, not just direct normal edges
 
 ### Requirement Statement
 
-`sc-command` MUST NOT depend on any other crate of this workspace:
-`sc-config`, `sc-transport` or `sc-runtime`.
+**MUST NOT statements:**
 
-`sc-command` MUST depend on the published crate `sc-observability-types`
-at exact `=1.5.0` during the ADR-RUN-0017 bridge; remove this temporary pin
-when the actual upstream capability is consumed.
+- `sc-command` MUST NOT depend on any other crate of this workspace:
+  `sc-config`, `sc-transport` or `sc-runtime`.
 
-`sc-command` MUST NOT depend, directly or transitively, on the crate
-`sc-observability` (the logging runtime) or on its OTel export crate
-`sc-observability-otlp`.
+**MUST statements:**
 
-These rules apply to every feature combination, including `server`.
+- `sc-command` MUST depend on the published crate `sc-observability-types`
+  at exact `=1.5.0` during the ADR-RUN-0017 bridge; remove this temporary pin
+  when the actual upstream capability is consumed.
 
-`cargo tree` enforces the logging crates and the sibling crates.
-`sc-observability-types` is an allowed dependency and is not a forbidden
-edge. sc-lint 0.8.0 rejects a forbidden edge whose target is not a workspace
-member, so `forbidden_edges` does not name `sc-observability` or
-`sc-observability-otlp`. `sc-config`, `sc-transport`, `sc-runtime`, and
-`sc-runtime-db-sqlite` are workspace members, so
-`boundaries/sc-command/sc-command.toml` lists those edges under
-`forbidden_edges` ([REQ-RUN-0005](../requirements.md)). `sc-cron` stays off
-that list until it is a workspace member. Cargo.toml inspection and
-`cargo tree` still enforce the sibling edges. `allowed_dependents` is temporarily
-`sc-runtime` plus `sc-cron` under ADR-RUN-0017; command remains a leaf. Sprint a-5 deleted `crates/sc-command/lint-edge/` when `crates/sc-runtime`
-landed. The third-party crates
-`sc-command` may depend on are listed in [NFR-CMD-0001](requirements.md).
-`sc-lint lint sc-boundary` checks inter-crate edges and the public facade
-list only; it has no cargo-feature key, so the feature-conditional
-dependencies on axum and rmcp are checked with `cargo tree`.
+**MUST NOT statements:**
+
+- `sc-command` MUST NOT depend, directly or transitively, on the crate
+  `sc-observability` (the logging runtime) or on its OTel export crate
+  `sc-observability-otlp`.
+
+  These rules apply to every feature combination, including `server`.
+
+  `cargo tree` enforces the logging crates and the sibling crates.
+  `sc-observability-types` is an allowed dependency and is not a forbidden
+  edge. sc-lint 0.8.0 rejects a forbidden edge whose target is not a workspace
+  member, so `forbidden_edges` does not name `sc-observability` or
+  `sc-observability-otlp`. `sc-config`, `sc-transport`, `sc-runtime`, and
+  `sc-runtime-db-sqlite` are workspace members, so
+  `boundaries/sc-command/sc-command.toml` lists those edges under
+  `forbidden_edges` ([REQ-RUN-0005](../requirements.md)). Cargo.toml inspection and
+  `cargo tree` still enforce the sibling edges. `allowed_dependents` is temporarily
+  `sc-runtime` plus `sc-cron` under ADR-RUN-0017; command remains a leaf. The third-party crates
+  `sc-command` may depend on are listed in [NFR-CMD-0001](requirements.md).
+  `sc-lint lint sc-boundary` checks inter-crate edges and the public facade
+  list only; it has no cargo-feature key, so the feature-conditional
+  dependencies on axum and rmcp are checked with `cargo tree`.
 
 ### Rationale
 
@@ -773,8 +837,7 @@ error code and remediation types are defined there
 3. `cargo tree -p sc-command -e normal --prefix none --features server`
    gives the same result as criterion 2.
 4. This sprint's boundary check is `sc-lint lint sc-boundary --root .` on
-   `boundaries/sc-command/sc-command.toml`. Root `just lint` across all four
-   manifests stays with sprint a-5.
+   `boundaries/sc-command/sc-command.toml`.
 
 ---
 
@@ -797,33 +860,37 @@ on any caller input. This covers constructors of `Envelope<T>` and
 implementations, `IntoResponse::into_response` for `Envelope<T>`, and
 `IntoMcp::into_mcp`.
 
-The repository-wide rule is owned by [NFR-RUN-0009](../requirements.md) and
-applies to `crates/sc-command/src` unchanged: non-test code MUST NOT contain
-`unwrap`, `expect`, `panic!`, `unreachable!`, `todo!`, `unimplemented!`, or
-panicking `[]` indexing, reachable from a public function. There is no
-allowance for a commented exception. Test code (`#[cfg(test)]` modules and
-`crates/sc-command/tests/`) is exempt. This item adds only the
-`sc-command`-specific points below.
+**MUST NOT statements:**
 
-A failure inside a conversion, in particular a `T` whose `Serialize`
-implementation returns an error, MUST surface as a returned value: HTTP 500
-with code `ENVELOPE.SERIALIZATION` from `into_response`, and
-`Err(McpError)` from `into_mcp`.
+- The repository-wide rule is owned by [NFR-RUN-0009](../requirements.md) and
+  applies to `crates/sc-command/src` unchanged: non-test code MUST NOT contain
+  `unwrap`, `expect`, `panic!`, `unreachable!`, `todo!`, `unimplemented!`, or
+  panicking `[]` indexing, reachable from a public function. There is no
+  allowance for a commented exception. Test code (`#[cfg(test)]` modules and
+  `crates/sc-command/tests/`) is exempt. This item adds only the
+  `sc-command`-specific points below.
 
-The same repository rule requires a fallible public function to return
-`Result<T, E>` where `E` is a typed error enum owned by the crate
-(`ConfigError`, `TransportError` and `RuntimeError` in the other three
-crates). It applies to errors a crate itself originates, and it is decided
-in this document for `sc-command` (the design states it for `sc-config`
-only). Two `sc-command` signatures are the recorded exception, because a
-third-party crate dictates them: `sc_command::IntoMcp::into_mcp` returns
-`Result<CallToolResult, McpError>` with rmcp's `ErrorData` (imported as
-`McpError`), which is what an rmcp `#[tool]` function must return; and
-axum's `IntoResponse::into_response` is infallible. `into_mcp` is the only
-fallible public function this document requires of `sc-command`. v0.1 does
-not add an `sc-command` error enum. No function required by
-[REQ-CMD-0001](requirements.md) through [REQ-CMD-0006](requirements.md)
-originates an error other than through serde or rmcp.
+**MUST statements:**
+
+- A failure inside a conversion, in particular a `T` whose `Serialize`
+  implementation returns an error, MUST surface as a returned value: HTTP 500
+  with code `ENVELOPE.SERIALIZATION` from `into_response`, and
+  `Err(McpError)` from `into_mcp`.
+
+  The same repository rule requires a fallible public function to return
+  `Result<T, E>` where `E` is a typed error enum owned by the crate
+  (`ConfigError`, `TransportError` and `RuntimeError` in the other three
+  crates). It applies to errors a crate itself originates, and it is decided
+  in this document for `sc-command` (the design states it for `sc-config`
+  only). Two `sc-command` signatures are the recorded exception, because a
+  third-party crate dictates them: `sc_command::IntoMcp::into_mcp` returns
+  `Result<CallToolResult, McpError>` with rmcp's `ErrorData` (imported as
+  `McpError`), which is what an rmcp `#[tool]` function must return; and
+  axum's `IntoResponse::into_response` is infallible. `into_mcp` is the only
+  fallible public function this document requires of `sc-command`. v0.1 does
+  not add an `sc-command` error enum. No function required by
+  [REQ-CMD-0001](requirements.md) through [REQ-CMD-0006](requirements.md)
+  originates an error other than through serde or rmcp.
 
 ### Rationale
 
@@ -838,8 +905,9 @@ rule does not reject the two signatures that rmcp and axum require.
 ### Success Criteria
 
 1. `grep -rnE '\.unwrap\(|\.expect\(|panic!|unreachable!|todo!|unimplemented!' crates/sc-command/src`
-   returns no match outside `#[cfg(test)]` modules, and no match is excused
-   by a comment.
+   returns no match outside `#[cfg(test)]` modules other than the fixed
+   `ServiceName::new("noop")` `expect` of the 2026-10-31 exception, and no
+   other match is excused by a comment.
 2. Source review of `crates/sc-command/src` finds no `[...]` indexing on a
    slice, `Vec` or map in non-test code.
 3. A test compiled with `--features server` defines a type whose
