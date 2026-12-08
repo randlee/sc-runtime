@@ -9,6 +9,8 @@ repository.workspace = true
 rust-version.workspace = true
 description = "Lossless JSON CLI/API response envelope and REST/MCP conversions."
 readme = "README.md"
+keywords = ["json", "envelope", "cli", "mcp", "axum"]
+categories = ["command-line-interface", "web-programming"]
 
 [features]
 default = []

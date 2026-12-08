@@ -7,7 +7,9 @@ homepage.workspace = true
 license.workspace = true
 repository.workspace = true
 rust-version.workspace = true
-description = "One rusqlite connection on one writer thread."
+description = "SQLite adapter for the sc-storage contract: one serial writer plus a reader pool."
+keywords = ["sqlite", "rusqlite", "storage", "async", "database"]
+categories = ["database", "asynchronous"]
 readme = "README.md"
 publish = true
 

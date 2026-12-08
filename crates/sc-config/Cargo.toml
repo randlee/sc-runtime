@@ -10,6 +10,8 @@ repository.workspace = true
 rust-version.workspace = true
 description = "Synchronous layered JSON, YAML, and TOML configuration with environment overrides and provenance."
 readme = "README.md"
+keywords = ["config", "configuration", "yaml", "toml", "layered"]
+categories = ["config"]
 
 [features]
 default = []

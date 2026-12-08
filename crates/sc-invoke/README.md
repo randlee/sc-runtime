@@ -1,46 +1,70 @@
 # sc-invoke
 
-Spec revision 3: `plan/phase-h` at `d29260a26d90b1899b842579b3e3aaac07907255`, PRD section 4 and canonical `docs/sc-invoke/requirements.md` REQ-INV-0001..0009. Base: `integrate/phase-h`, initially `f7712deada44089a527491771cf949d313ca864d`. This implements the invocation records; cron and app consumers migrate separately.
+Async invocation contracts and built-in invokers for process and Python jobs.
 
-## Design and size
+`sc-invoke` defines the boundary that schedulers call to run a unit of work:
 
-The private supervisor adapts `crates/sc-cron/src/process.rs` at the base: process-wrap group/job ownership, kill-on-drop, concurrent input/drain/wait, runtime-clock bounded reaping, and interrupted-read retry. Cron logging/correlation, inherited-environment choices and TempCwd are removed. The crate is async only, with no mode feature flags or sync facade.
+- `Job` (`kind: JobKind`, JSON `spec`, `timeout: Duration`), `JobKind` (1..=32
+  lowercase letters, digits or hyphens), `Env` (`BTreeMap<String, String>`) and
+  `Output` (`Vec<serde_json::Value>`, one JSON object per stdout line).
+- The `Invoker` trait (`kind`, `validate`, async `invoke` with a
+  `CancellationToken`) and the `Invokers` registry (`register` refuses a
+  duplicate kind, `get` looks one up by `JobKind`).
+- `InvokeError { kind: ErrorKind, message }`. `ErrorKind` is `InvalidSpec`,
+  `UnknownKind`, `DuplicateKind`, `SpawnFailed`, `Exited { code }`,
+  `BadOutput { item }`, `Panicked`, `TimedOut` or `Cancelled`. Messages are
+  capped at 4096 bytes.
+- `ProcessInvoker` (kind `process`, spec `{"argv": [...], "cwd": ...}`) and
+  `PythonInvoker` (kind `python`, spec `{"script", "args", "cwd",
+  "interpreter"}`, default interpreter `python3`).
 
-Both streams retain at most `MAX_OUTPUT_BYTES = 65,536` bytes and continue draining excess. A successful process whose stdout overflowed returns `BadOutput { item }` for its first incomplete line. Nonzero/signal exits remain `Exited`, including Python exceptions/crashes; `ProcessInvoker` has no `Panicked` path. If a process both fails and overflows stdout, `Exited` takes precedence: this interprets the JSON parsing/overflow contract as applying to exit 0, preserving REQ-INV-0006's failed-exit result.
+The job `input` is written to the child's stdin as one JSON document. Each of
+stdout and stderr retains at most `MAX_OUTPUT_BYTES` (64 KiB) and is drained
+past that. The child runs in its own process group (Unix) or job object
+(Windows) and is killed on timeout, cancellation or drop. It receives only the
+variables in the `Env` you pass.
 
-Timeout and cancellation use the same supervisor termination branch. Kill/reap failures append concrete detail to the original `TimedOut`/`Cancelled` error rather than replacing its kind. Reaping uses a Tokio-clock 5-second bound; dropping an unfinished future kills its group/job and leaves reaping to Tokio.
+## Where it fits
 
-Production size and budgets come from sc-lint using the repository `sc-lint.toml` configuration.
+`sc-cron` uses these contracts to run scheduled jobs. `monty-invoke` adds a
+Monty invoker implementing the same `Invoker` trait; this crate has no Monty
+dependency.
 
-The public root items match the PRD. `InvokeError`'s capped construction helper is private; Clone/serde/comparison implementations support registry/storage callers. There are no public async/sync namespaces. Because the PRD exposes error fields, a caller can construct oversized errors directly; this crate caps every error it constructs.
+## Example
 
-## Record coverage and deterministic proof
+```rust,no_run
+use sc_invoke::{Env, Invoker, Job, JobKind, ProcessInvoker};
+use std::time::Duration;
+use tokio_util::sync::CancellationToken;
 
-| Record | Real happy path and failure coverage |
-| --- | --- |
-| REQ-INV-0001 | External integration test invokes a process and distinct custom invoker through trait objects; malformed spec is rejected. |
-| REQ-INV-0002 | A distinct duplicate implementation is refused and the original implementation still runs; unknown kind returns None. |
-| REQ-INV-0003 | One JSON stdin document plus EOF; ordered objects/blank lines; malformed/non-object lines; real 1 MiB stdout/stderr; first incomplete line; generic drain verifies exactly 65,536 bytes retained while consuming excess. |
-| REQ-INV-0004 | An isolated test-daemon subprocess receives `SECRET=x`, invokes a child with `{A:1}`, and checks SECRET/HOME/fixture state are absent. No test mutates the shared process environment. Separate full-key comparison explicitly supplies macOS's OS-injected encoding value, as permitted by revision 3. Invalid env entries are rejected. |
-| REQ-INV-0005 | Literal `$(echo hi)` argv and a real private cwd; executable spawn failure. |
-| REQ-INV-0006 | Real nonzero exit/stderr, signal exit with None, long ASCII stderr exact 4,096-byte message, UTF-8-safe truncation. Native/Python failures remain Exited. |
-| REQ-INV-0007 | Parent/grandchild readiness socket followed by controlled cancel and dropped future; EOF proves the helper-held socket handles closed. Private controlled expiry drives the same real native tree termination as timeout. Separate manual-clock timer test has no native I/O. Unit fault inputs verify kill/reap failure text. |
-| REQ-INV-0008 | Actual Python JSON echo and exit 2 through the shared execution path; invalid Python spec rejected. |
-| REQ-INV-0009 | Complete normal/build/dev dependency tree contains no Monty package. |
-
-No sleeps, timing retry loops, load-based assertions or event-loop-order success proxies are used. Real process I/O uses real time and a failure-only 1,800-second hang guard.
-
-REQ-INV-0007 also has an unmet literal universality on Unix: a process group contains the child and descendants that retain the inherited group, but a descendant can deliberately call `setsid()` (or otherwise leave the group) and escape its kill. This is the existing limitation explicitly documented by the original `crates/sc-cron/src/process.rs` supervisor, not a new containment mechanism. This prototype guarantees killing the inherited Unix process group, or the Windows job object through process-wrap; it does not prove the record's literal "every process it starts" for escaping Unix descendants. The tests use descendants that retain their inherited group. No cgroup, sandbox, or extra containment scope has been added. The record needs a Unix process-group qualification; this gap is not claimed closed.
-
-REQ-INV-0007's literal acceptance examples are not claimed: a fixed 1 ms timeout cannot also guarantee a spawned OS helper has printed readiness under arbitrary load, so the proof separates the timer selector from the same real termination path driven after readiness. Also killing/reaping the immediate child cannot synchronously reap an orphan grandchild PID; that belongs to the OS reaper. The controlled EOF proof demonstrates the blocked helper processes are no longer executing, and completed supervision waits for its own child. There is no timing poll that pretends to prove immediate orphan-PID removal. The termination path is implemented within inherited group/job membership; the universality and acceptance-wording gaps above are reported for review.
-
-## Reproduce
-
-```sh
-cargo test -p sc-invoke --all-features --locked
-cargo clippy -p sc-invoke --all-features --all-targets --locked -- -D warnings
-python3 .sc-lint/bootstrap.py lint --config sc-lint.toml line-counts
-cargo tree -p sc-invoke --all-features -e normal,build,dev
+#[tokio::main]
+async fn main() -> Result<(), sc_invoke::InvokeError> {
+    let job = Job {
+        kind: JobKind::new("process")?,
+        spec: serde_json::json!({ "argv": ["echo", "{\"ok\":true}"] }),
+        timeout: Duration::from_secs(10),
+    };
+    let invoker = ProcessInvoker;
+    invoker.validate(&job.spec)?;
+    let output = invoker
+        .invoke(&job, &serde_json::json!({}), &Env::new(), CancellationToken::new())
+        .await?;
+    assert_eq!(output, vec![serde_json::json!({ "ok": true })]);
+    Ok(())
+}
 ```
 
-Out of scope: generated app/cron migration (PRD H3), new storage traits (H4), release benchmarking (H6) and publishing. Windows job-object behavior is implemented through the reused process-wrap path; runtime execution on Windows remains unverified on this macOS host. No record implementation is replaced by a placeholder or a fabricated success result.
+A nonzero exit returns `ErrorKind::Exited { code }` with stderr as the message;
+stdout lines that are not JSON objects return `BadOutput { item }`.
+
+## Feature flags
+
+None. The crate is async only (Tokio).
+
+## MSRV
+
+Rust 1.98.1.
+
+## License
+
+MIT

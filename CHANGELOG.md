@@ -15,8 +15,16 @@ Releases before 0.3.0 are described in `site/announcements/`.
   standard preset, or compose `Layers` with explicit `FileSource` and
   `EnvSource` values for a caller-selected directory and environment.
 
-- **sc-cron:** The `sc_cron_schedule` table gains `last_occurrence_at`.
-  Databases created by sc-cron 0.4.x are unsupported; no migration is provided.
+- **sc-cron:** Rebuilt as a thin scheduler over the `sc-storage` contract. The
+  0.4 scheduler, hook protocol, worker and Monty host APIs are removed; the
+  public API is `Cron<S>` (`new`, `with_log`, `with_clock`,
+  `with_max_schedules`, `add`, `list`, `remove`, `set_enabled`, `trigger`,
+  `run`) with `CronExpr`, `Schedule`, `NewSchedule`, `ScheduleId`, `CronError`,
+  `CronApp`, `LogLevel`, `Clock` and `Timestamp`. Schedules are stored as rows
+  of `sc_cron_schedules` (`id`, `name`, `body`) through any `sc-storage`
+  adapter; jobs run through `sc-invoke` invokers. sc-cron depends on no
+  database engine. Databases created by sc-cron 0.4.x are unsupported; no
+  migration is provided.
 
 - **sc-cron-commands:** The crate is removed. Scheduler integration moves to the
   rebuilt `sc-cron` in phase H.
@@ -28,6 +36,30 @@ Releases before 0.3.0 are described in `site/announcements/`.
 - **sc-storage / sc-runtime-db-sqlite:** The `blocking` feature is renamed to
   `sync`. Update Cargo feature selections and replace blocking trait imports
   with the `sync` ports; the default feature remains `async`.
+
+### Added
+
+- **sc-invoke (new, first publish):** async invocation contracts (`Job`,
+  `JobKind`, `Env`, `Output`, `Invoker`, `Invokers`, `InvokeError`,
+  `ErrorKind`, `MAX_OUTPUT_BYTES`) with `ProcessInvoker` and `PythonInvoker`.
+- **monty-invoke (new, first publish):** `MontyInvoker` runs Monty scripts as
+  an `sc-invoke` invoker, with host functions through `HostCtx` and `HostFn`.
+- **sc-cron:** published again at 0.5.0 (see Breaking).
+- **sc-storage:** `Query`, `Filter`, `Op` and `Dir` for bounded typed queries;
+  `Reader<T>`, `Writer<T>`, `Tx` and `Transactional`, with matching
+  `sc_storage::sync` traits; a `conformance` module for adapter tests. `like`
+  is ASCII case-insensitive in every adapter; keys, equality and ordering stay
+  binary. A NULL key value is refused.
+- **sc-runtime-db-sqlite:** `SqliteTx` with raw SQL through `SqlReader` and
+  `SqlWriter`, the `sync` module, and the reader-lane metrics snapshots
+  `ReaderLaneMetricsSnapshot` and `ReaderLanesMetricsSnapshot`.
+- **sc-runtime-db-sqlx:** `PostgresStore`/`PostgresTx` (feature `postgres`,
+  default) and `MySqlStore`/`MySqlTx` (feature `mysql`) implement the
+  `sc-storage` contract. MySQL requires 8.0 or later (`utf8mb4_0900_as_ci`).
+- **Release:** sc-invoke, monty-invoke and sc-cron join the publish order
+  (8, 9, 10 after sc-config, sc-transport, sc-command, sc-runtime, sc-storage,
+  sc-runtime-db-sqlite, sc-runtime-db-sqlx). Each published crate has a
+  crates.io README and keywords/categories.
 
 ## [0.4.0] - 2026-12-03
 

@@ -9,6 +9,9 @@ repository.workspace = true
 rust-version.workspace = true
 description = "Engine-neutral row storage contracts with ordered composite keys."
 publish = true
+readme = "README.md"
+keywords = ["storage", "database", "rows", "query", "async"]
+categories = ["database", "asynchronous"]
 
 [features]
 default = ["async"]

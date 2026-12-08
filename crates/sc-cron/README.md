@@ -1,58 +1,86 @@
 # sc-cron
 
-An async scheduler using `sc-storage` and `sc-invoke`. Applications supply storage,
-registered invokers, and `CronApp` callbacks for per-run environments and results.
-The library does not depend on a database client or a Monty implementation.
+Persistent cron scheduling over the `sc-storage` contract. Schedules are rows
+stored through any `sc-storage` adapter (for example `sc-runtime-db-sqlite`);
+due jobs run through `sc-invoke` `Invokers`. The crate itself depends on no
+database engine and no Monty implementation.
 
-`Cron::add`, `list`, `remove`, `set_enabled`, and `trigger` manage schedules;
-`run` waits for due occurrences; on shutdown it cancels active jobs and joins them for up to a 5-second grace.
-Expressions accept six or seven fields and the cron aliases; five-field crontab
-expressions are rejected. An expression with no remaining occurrence is accepted
-with `next_due_at = Timestamp::MAX_UTC`; scheduled execution never starts it,
-while manual trigger remains available.
+Facade: `Timestamp`, `CronExpr`, `ScheduleId`, `Schedule`, `NewSchedule`,
+`CronError`, `CronApp`, `LogLevel`, `Clock`, `Cron`.
 
-## Storage
+## Usage
 
-`Cron<S>` requires `Writer<Schedule> + Transactional`. Applications create the
-`sc_cron_schedules` table with a generated integer `id`, text `name`, and text
-`body` containing the serialized schedule. For SQLite:
+`Cron<S>` needs a store implementing `Writer<Schedule> + Transactional` and a
+`CronApp` that supplies the per-run environment. The store is generic here so
+any adapter fits:
 
-```sql
-CREATE TABLE sc_cron_schedules (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    name TEXT NOT NULL,
-    body TEXT NOT NULL
-);
+```rust
+use std::{sync::Arc, time::Duration};
+
+use sc_cron::{Cron, CronApp, CronError, NewSchedule, Schedule, ScheduleId};
+use sc_invoke::{Env, InvokeError, Job, JobKind, Invokers, ProcessInvoker};
+use sc_storage::{Transactional, Writer};
+use tokio_util::sync::CancellationToken;
+
+struct App;
+
+#[async_trait::async_trait]
+impl CronApp for App {
+    fn env(&self, schedule: &Schedule) -> Result<Env, InvokeError> {
+        Ok(Env::from([("SCHEDULE".into(), schedule.name.clone())]))
+    }
+}
+
+async fn schedule_and_run<S>(store: S) -> Result<ScheduleId, CronError>
+where
+    S: Writer<Schedule> + Transactional + 'static,
+{
+    let mut invokers = Invokers::new();
+    invokers.register(Box::new(ProcessInvoker))?;
+    let cron = Cron::new(store, Arc::new(invokers), Arc::new(App));
+
+    let id = cron
+        .add(NewSchedule {
+            name: "nightly".into(),
+            cron: "0 0 3 * * *".into(), // six fields: sec min hour dom mon dow
+            job: Job {
+                kind: JobKind::new("process")?,
+                spec: serde_json::json!({"argv": ["/bin/echo", "hello"]}),
+                timeout: Duration::from_secs(60),
+            },
+            input: serde_json::json!({}),
+        })
+        .await?;
+
+    let cancel = CancellationToken::new();
+    let runner = cron.clone();
+    let token = cancel.clone();
+    tokio::spawn(async move { runner.run(token).await });
+    // ... later: cron.trigger(&id).await, cron.set_enabled(&id, false).await ...
+    cancel.cancel();
+    Ok(id)
+}
 ```
 
-Admission counts all rows, including disabled rows, and inserts within one
-transaction. `with_max_schedules` sets a nonzero limit; the library default is
-unlimited. Deleting frees capacity. Lowering a limit leaves existing rows intact.
-IDs come from the storage adapter; there is no sequence table.
+Notes:
 
-The persisted due cursor advances before invocation, including skipped overlaps.
-Catchup runs once after a restart. Completion updates `last_run_at` and
-`last_error` without changing that cursor. Trigger also leaves the cursor intact.
-A completion-write failure still delivers the original result to `CronApp` and
-returns the storage error.
+- Expressions take six or seven fields or the `@hourly`/`@daily`/`@weekly`/
+  `@monthly`/`@yearly` aliases; five-field crontab is rejected.
+- Applications create the `sc_cron_schedules` table (`id` generated integer,
+  `name` text, `body` text) in their store.
+- `with_max_schedules`, `with_clock`, and `with_log` (`LogLevel::{All, Errors,
+  Off}`) configure admission, time, and run logging.
+- The due cursor advances before invocation; overlapping runs of one schedule
+  are skipped; `run` cancels active jobs on shutdown and waits up to 5 seconds.
 
-## Logging
+## Features
 
-`with_log` accepts a canonical log receiver and `LogLevel`. `All` emits an event
-per run with schedule id, outcome, duration and output lines; `Errors` emits only
-failures with the original run error; `Off` emits nothing. Environment maps are
-not logged. Output lines are delivered to the app and receiver, never persisted
-in the schedule row. The generated daemon chooses its logging default.
+None.
 
-## Verification
+## MSRV
 
-```sh
-cargo test -p sc-cron --locked
-cargo clippy -p sc-cron --all-targets --locked -- -D warnings
-```
+Rust 1.98.1.
 
-Tests drive clocks, cancellation and competing transactions using explicit gates.
-The timeout is a failure-only hang backstop. Private storage doubles test logic;
-SQLite persistence/transactions and process environment delivery use real engines.
-Invoker and callback panics remain bugs outside the `Result<Output, InvokeError>`
-contract; the scheduler does not manufacture invocation errors from them.
+## License
+
+MIT.

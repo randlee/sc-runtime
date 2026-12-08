@@ -9,6 +9,8 @@ repository.workspace = true
 rust-version.workspace = true
 description = "Daemon assembly: singleton lock, one router, and graceful shutdown."
 readme = "README.md"
+keywords = ["daemon", "runtime", "axum", "shutdown", "singleton"]
+categories = ["asynchronous", "network-programming"]
 
 [features]
 default = []

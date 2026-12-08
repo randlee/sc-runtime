@@ -8,6 +8,9 @@ license.workspace = true
 repository.workspace = true
 rust-version.workspace = true
 description = "SQLx storage adapter for PostgreSQL and MySQL"
+readme = "README.md"
+keywords = ["sqlx", "postgres", "mysql", "storage", "async"]
+categories = ["database", "asynchronous"]
 publish = true
 
 [features]
