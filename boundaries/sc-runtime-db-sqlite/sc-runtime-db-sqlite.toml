@@ -4,8 +4,8 @@ owner_crate_path = "sc_runtime_db_sqlite"
 name = "sc-runtime-db-sqlite"
 
 [public]
-facade = "SqliteWriter, WriterConn, SqlValue, SqliteWriterError"
-notes = "execute and transaction are inherent methods. The writer thread is the only rusqlite caller. sqlx is absent and is checked with cargo tree."
+facade = "SharedDb, SharedReadPoolConfig, SqliteObservability, SqliteObservabilityEvent, SqliteObservabilityOutcome, ReaderLaneMetricsSnapshot, ReaderLanesMetricsSnapshot, SqlReader, SqlWriter, SqliteTx, sync"
+notes = "Copied native SQLite core and metrics facade retained. Phase-h revision-3 Reader/Writer/Tx/Transactional implementations replace the legacy storage bridge. Root ports use async when enabled; sync ports are under sync and re-exported at root in sync-only builds. Raw SqlReader/SqlWriter share the owned SqliteTx with typed operations; user transaction control is refused. test-util remains dev-only."
 
 [implementation]
 type = "library"
@@ -18,14 +18,17 @@ roots = []
 
 [dependencies]
 allowed_dependents = []
-allowed_dependencies = ["rusqlite"]
-# No workspace crate, sqlx, or sc-observability-types. sc-cron is a workspace member; the forbidden edge below keeps this crate off it.
+allowed_dev_dependencies = ["hexide-testing", "sc-runtime-db-sqlite"]
+allowed_dev_dependents = ["sc-runtime-db-sqlite", "sc-cron-sqlite-tests"]
+allowed_dependencies = ["rusqlite", "sc-storage", "tokio", "tracing", "sc-lint-attributes", "async-trait", "futures"]
+# sc-storage is the normal workspace dependency; hexide-testing is dev-only.
+# No sqlx or sc-observability-types.
 forbidden_edges = [
+  "sc-runtime-db-sqlite -> sc-cron",
   "sc-runtime-db-sqlite -> sc-config",
   "sc-runtime-db-sqlite -> sc-transport",
   "sc-runtime-db-sqlite -> sc-command",
   "sc-runtime-db-sqlite -> sc-runtime",
-  "sc-runtime-db-sqlite -> sc-cron",
 ]
 
 [references]

@@ -1,0 +1,5 @@
+python3 scripts/benchmark/sqlite/campaign.py
+    Finished `release` profile [optimized] target(s) in 0.03s
+retained site/reports/benchmark-sqlite/20261207T163841Z-rand-m5.campaign.json and its HTML twin; commit with the raw campaign and samples
+retained docs/benchmarks/phase-h/sqlite-write-results/20261207T163841Z-rand-m5
+run benchmark-publish sqlite to stage the report and raw evidence

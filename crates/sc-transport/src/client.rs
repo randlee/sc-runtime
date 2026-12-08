@@ -38,6 +38,7 @@ pub struct Client {
     http: reqwest::Client,
     base: String,
     headers: reqwest::header::HeaderMap,
+    request_timeout: std::time::Duration,
 }
 
 impl Client {
@@ -54,9 +55,29 @@ impl Client {
     /// Returns [`TransportError::Request`] when the reqwest client cannot be
     /// built, or on a non-Unix target when `endpoint` is a UDS path.
     pub fn new(endpoint: Endpoint) -> Result<Self, TransportError> {
-        let builder = reqwest::Client::builder()
-            .connect_timeout(CONNECT_TIMEOUT)
-            .timeout(REQUEST_TIMEOUT);
+        let (connect, request) = default_timeouts();
+        Self::with_timeouts(endpoint, connect, request)
+    }
+
+    /// Builds a client with caller-supplied failure guards for integration tests.
+    ///
+    /// # Errors
+    /// Returns the same construction errors as [`Self::new`].
+    #[cfg(feature = "test-hooks")]
+    pub fn new_with_test_timeouts(
+        endpoint: Endpoint,
+        connect: std::time::Duration,
+        request: std::time::Duration,
+    ) -> Result<Self, TransportError> {
+        Self::with_timeouts(endpoint, connect, request)
+    }
+
+    fn with_timeouts(
+        endpoint: Endpoint,
+        connect: std::time::Duration,
+        request: std::time::Duration,
+    ) -> Result<Self, TransportError> {
+        let builder = reqwest::Client::builder().connect_timeout(connect);
         let (builder, base) = match &endpoint {
             Endpoint::Tcp(addr) => (builder, format!("http://{addr}")),
             Endpoint::Uds(path) => {
@@ -85,6 +106,7 @@ impl Client {
             http,
             base,
             headers: reqwest::header::HeaderMap::new(),
+            request_timeout: request,
         })
     }
 
@@ -119,6 +141,23 @@ impl Client {
             .await
     }
 
+    /// Sends a GET with a controlled whole-request expiry in integration tests.
+    ///
+    /// # Errors
+    /// Returns the same errors as [`Self::get`].
+    #[cfg(feature = "test-hooks")]
+    pub async fn get_with_test_expiry<T: DeserializeOwned>(
+        &self,
+        path: &str,
+        expiry: impl std::future::Future<Output = ()>,
+    ) -> Result<T, TransportError> {
+        tokio::select! {
+            biased;
+            result = self.send_inner(self.http.get(request_url(&self.base, path))) => result,
+            () = expiry => Err(self.request_timed_out()),
+        }
+    }
+
     /// Sends `POST path` with `body` as JSON and deserializes the response as `T`.
     ///
     /// # Errors
@@ -138,6 +177,19 @@ impl Client {
         &self,
         request: reqwest::RequestBuilder,
     ) -> Result<T, TransportError> {
+        tokio::time::timeout(self.request_timeout, self.send_inner(request))
+            .await
+            .map_err(|_| self.request_timed_out())?
+    }
+
+    fn request_timed_out(&self) -> TransportError {
+        TransportError::timed_out(self.endpoint.clone(), "request deadline elapsed")
+    }
+
+    async fn send_inner<T: DeserializeOwned>(
+        &self,
+        request: reqwest::RequestBuilder,
+    ) -> Result<T, TransportError> {
         let response = request
             .headers(self.headers.clone())
             .send()
@@ -145,6 +197,10 @@ impl Client {
             .map_err(|err| classify(&self.endpoint, err))?;
         read_json(&self.endpoint, response).await
     }
+}
+
+fn default_timeouts() -> (std::time::Duration, std::time::Duration) {
+    (CONNECT_TIMEOUT, REQUEST_TIMEOUT)
 }
 
 impl std::fmt::Debug for Client {
@@ -187,13 +243,19 @@ fn body_preview(bytes: &[u8]) -> String {
 }
 
 fn classify(endpoint: &Endpoint, err: reqwest::Error) -> TransportError {
-    if err.is_timeout() {
-        return TransportError::timed_out(endpoint.clone(), err.to_string());
+    let timeout = err.is_timeout();
+    let down = !timeout && is_daemon_down(&err);
+    classify_parts(endpoint, timeout, down, err.to_string())
+}
+
+fn classify_parts(endpoint: &Endpoint, timeout: bool, down: bool, cause: String) -> TransportError {
+    if timeout {
+        TransportError::timed_out(endpoint.clone(), cause)
+    } else if down {
+        TransportError::daemon_not_running(endpoint.clone(), cause)
+    } else {
+        TransportError::request(endpoint.clone(), cause)
     }
-    if is_daemon_down(&err) {
-        return TransportError::daemon_not_running(endpoint.clone(), err.to_string());
-    }
-    TransportError::request(endpoint.clone(), err.to_string())
 }
 
 fn is_daemon_down(err: &reqwest::Error) -> bool {
@@ -252,6 +314,7 @@ mod tests {
             http,
             base: "http://controlled.invalid".into(),
             headers: reqwest::header::HeaderMap::new(),
+            request_timeout: super::REQUEST_TIMEOUT,
         };
         let error = client
             .get::<serde_json::Value>("/doc")
@@ -279,6 +342,17 @@ mod tests {
         assert!(!rendered.contains("suggested_action"));
         assert!(!rendered.contains("my-app"));
         assert!(!rendered.contains("other-app"));
+    }
+
+    #[test]
+    fn production_timeouts_are_two_seconds() {
+        assert_eq!(
+            super::default_timeouts(),
+            (
+                std::time::Duration::from_secs(2),
+                std::time::Duration::from_secs(2)
+            )
+        );
     }
 
     #[test]

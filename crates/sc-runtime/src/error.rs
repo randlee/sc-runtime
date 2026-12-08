@@ -8,6 +8,8 @@ use std::fmt;
 
 use sc_transport::TransportError;
 
+const INSTANCE_FAILED_MESSAGE: &str = "the instance root could not be prepared";
+
 /// Which assembly step produced a [`TransportError`].
 pub(crate) enum TransportStep {
     /// Instance-root resolution.
@@ -34,18 +36,6 @@ impl PartialEq for IoCause {
 }
 
 impl Eq for IoCause {}
-
-impl std::error::Error for IoCause {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        Some(self.0.as_ref())
-    }
-}
-
-impl std::fmt::Display for IoCause {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        self.0.fmt(formatter)
-    }
-}
 
 /// The assembly phase associated with a runtime failure.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -147,14 +137,27 @@ impl RuntimeError {
         )
     }
 
-    pub(crate) fn instance_failed(cause: impl Into<String>) -> Self {
-        Self::new(
+    pub(crate) fn instance_failed(cause: std::io::Error) -> Self {
+        let mut failure = Self::new(
             RuntimeErrorKind::InstanceFailed,
             CODE_INSTANCE_FAILED,
-            "the instance root could not be prepared",
+            INSTANCE_FAILED_MESSAGE,
             "pass a directory the process can create as TransportConfig::instance_root",
-            Some(cause.into()),
-        )
+            Some(cause.to_string()),
+        );
+        failure.io = Some(IoCause(std::sync::Arc::new(cause)));
+        failure
+    }
+
+    pub(crate) fn instance_failed_at(
+        operation: &str,
+        path: &std::path::Path,
+        cause: std::io::Error,
+    ) -> Self {
+        let detail = format!("{operation} {}: {cause}", path.display());
+        let mut failure = Self::instance_failed(cause);
+        failure.cause = Some(detail);
+        failure
     }
 
     /// Maps a transport failure onto the assembly step that produced it.
@@ -165,7 +168,7 @@ impl RuntimeError {
             TransportStep::Instance => (
                 RuntimeErrorKind::InstanceFailed,
                 CODE_INSTANCE_FAILED,
-                "the instance root could not be prepared",
+                INSTANCE_FAILED_MESSAGE,
             ),
             TransportStep::Endpoint => (
                 RuntimeErrorKind::EndpointFailed,

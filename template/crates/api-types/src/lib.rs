@@ -15,24 +15,6 @@ pub const MAX_WIDGET_ID_LEN: usize = 64;
 /// REST path for `widget.create`.
 pub const WIDGET_CREATE_PATH: &str = "/ops/widget.create";
 
-/// Command verb for `cron.start`.
-pub const CRON_START_VERB: &str = "cron.start";
-
-/// REST path for `cron.start`.
-pub const CRON_START_PATH: &str = "/ops/cron.start";
-
-/// Command verb for `cron.end`.
-pub const CRON_END_VERB: &str = "cron.end";
-
-/// REST path for `cron.end`.
-pub const CRON_END_PATH: &str = "/ops/cron.end";
-
-/// Command verb for `cron.list`.
-pub const CRON_LIST_VERB: &str = "cron.list";
-
-/// REST path for `cron.list`.
-pub const CRON_LIST_PATH: &str = "/ops/cron.list";
-
 /// REST path for `widget.get`.
 pub const WIDGET_GET_PATH: &str = "/ops/widget.get";
 
@@ -41,6 +23,19 @@ pub const WIDGET_DELETE_PATH: &str = "/ops/widget.delete";
 
 /// REST path for `delete row`.
 pub const DELETE_ROW_PATH: &str = "/ops/delete.row";
+
+/// HTTP path for adding a cron schedule.
+pub const CRON_ADD_PATH: &str = "/ops/cron.add";
+/// HTTP path for listing cron schedules.
+pub const CRON_LIST_PATH: &str = "/ops/cron.list";
+/// HTTP path for removing a cron schedule.
+pub const CRON_REMOVE_PATH: &str = "/ops/cron.remove";
+/// HTTP path for enabling a cron schedule.
+pub const CRON_ENABLE_PATH: &str = "/ops/cron.enable";
+/// HTTP path for disabling a cron schedule.
+pub const CRON_DISABLE_PATH: &str = "/ops/cron.disable";
+/// HTTP path for manually triggering a cron schedule.
+pub const CRON_TRIGGER_PATH: &str = "/ops/cron.trigger";
 
 /// Body of `widget.create`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

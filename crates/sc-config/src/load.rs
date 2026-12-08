@@ -17,21 +17,8 @@ use crate::sources::{EnvSource, FileSource};
 /// `Loader` is a preset stack on [`Layers`]: `default.json`, `local.json`, then
 /// the environment.
 ///
-/// # Examples
-///
-/// ```no_run
-/// use std::path::PathBuf;
-///
-/// use sc_config::{AppName, Loader};
-///
-/// let app = AppName::new("my-app")?;
-/// let loader = Loader::new(app, PathBuf::from("config"), Vec::new());
-/// let value: serde_json::Value = loader.load()?;
-/// # let _ = value;
-/// # Ok::<(), sc_config::ConfigError>(())
-/// ```
 #[derive(Clone, Debug)]
-pub struct Loader {
+pub(crate) struct Loader {
     app: AppName,
     config_dir: PathBuf,
     environment: Vec<(OsString, OsString)>,
@@ -42,7 +29,11 @@ impl Loader {
     ///
     /// The constructor does not read files and cannot fail. `app` is already
     /// validated. `environment` is the only override source `load` will see.
-    pub fn new(app: AppName, config_dir: PathBuf, environment: Vec<(OsString, OsString)>) -> Self {
+    pub(crate) fn new(
+        app: AppName,
+        config_dir: PathBuf,
+        environment: Vec<(OsString, OsString)>,
+    ) -> Self {
         Self {
             app,
             config_dir,
@@ -73,7 +64,7 @@ impl Loader {
     /// Returns [`ConfigError`] when the default file is missing, a file cannot
     /// be read or parsed, an override cannot be applied, a prefix-matching
     /// variable is not Unicode, or the merged document does not match `T`.
-    pub fn load<T: DeserializeOwned>(&self) -> Result<T, ConfigError> {
+    pub(crate) fn load<T: DeserializeOwned>(&self) -> Result<T, ConfigError> {
         self.layers().load()
     }
 }
@@ -86,8 +77,10 @@ impl Loader {
 ///
 /// # Errors
 ///
-/// Returns the same failures as [`Loader::load`]. Also returns
-/// [`ConfigError::Read`] when the current directory cannot be read.
+/// Returns [`ConfigError`] when a required file is missing, a file cannot
+/// be read or parsed, an override is invalid, or the merged value does not
+/// match `T`. Also returns [`ConfigError::Read`] when the current directory
+/// cannot be read.
 ///
 /// # Examples
 ///

@@ -59,10 +59,10 @@ fn store_error_display_includes_the_code_and_has_no_source() {
     };
     assert_eq!(err.to_string(), "Query: missing column");
     assert!(std::error::Error::source(&err).is_none());
-    assert!(!err.is_retryable());
-    assert!(!err.remediation().is_empty());
+    assert!(!err.code.is_retryable());
+    assert!(!err.code.remediation().is_empty());
     let retry = StoreError::new(StoreCode::Unavailable, "sqlite pool acquire timed out");
-    assert!(retry.is_retryable());
+    assert!(retry.code.is_retryable());
     assert!(retry.to_string().starts_with("Unavailable:"));
 }
 
@@ -215,7 +215,13 @@ struct EngineStub {
 
 impl EngineStub {
     fn open(engine: &'static str, cfg: &OpenConfig) -> Result<Self, StoreError> {
-        let url = cfg.target_text();
+        let url = match &cfg.target {
+            schema::StoreTarget::SqlitePath(path) => path.display().to_string(),
+            schema::StoreTarget::PostgresUrl(url) | schema::StoreTarget::MysqlUrl(url) => {
+                schema::redact_url_credentials(url)
+            }
+            _ => return Err(StoreError::new(StoreCode::Connection, "unknown target")),
+        };
         if url.is_empty() {
             return Err(StoreError::new(
                 StoreCode::Connection,

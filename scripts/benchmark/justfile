@@ -8,24 +8,17 @@ set working-directory := "../.."
 
 python := if os_family() == "windows" { "python" } else { "python3" }
 
+# Run hook/sqlite campaign.py; see .claude/skills/benchmark-run/SKILL.md.
 benchmark subsystem:
     {{python}} scripts/benchmark/{{subsystem}}/campaign.py
 
+# Show hook/sqlite retained evidence; see .claude/skills/benchmark-run/SKILL.md.
 benchmark-show subsystem:
     {{python}} scripts/benchmark/{{subsystem}}/campaign.py --show
 
+# Stage hook/sqlite retained evidence; see .claude/skills/benchmark-run/SKILL.md.
 benchmark-publish subsystem:
     {{python}} scripts/benchmark/{{subsystem}}/campaign.py --publish
 
 benchmark-gate:
     {{python}} scripts/benchmark/check_gate.py
-
-# Backward-compatible Monty recipe names.
-benchmark-monty:
-    {{python}} scripts/benchmark/monty/campaign.py
-
-benchmark-monty-show:
-    {{python}} scripts/benchmark/monty/campaign.py --show
-
-benchmark-monty-publish:
-    {{python}} scripts/benchmark/monty/campaign.py --publish

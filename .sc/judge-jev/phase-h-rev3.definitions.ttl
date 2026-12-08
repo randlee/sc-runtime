@@ -1,0 +1,76 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+
+<urn:judge-jev:phase-h:rev3:0> a jj:Definition ; jj:term "next_due_at" ; jj:text "The stored timestamp for the schedule's next due time." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" ; jj:attachedTo <urn:judge-jev:phase-h:rev3:0:CRON-0105>, <urn:judge-jev:phase-h:rev3:0:CRON-0106>, <urn:judge-jev:phase-h:rev3:0:CRON-0107> .
+<urn:judge-jev:phase-h:rev3:0:CRON-0105> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0105> .
+<urn:judge-jev:phase-h:rev3:0:CRON-0106> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0106> .
+<urn:judge-jev:phase-h:rev3:0:CRON-0107> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0107> .
+
+<urn:judge-jev:phase-h:rev3:1> a jj:Definition ; jj:term "run-state field" ; jj:text "The persisted last_run_at or last_error field of a schedule row." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" ; jj:attachedTo <urn:judge-jev:phase-h:rev3:1:CRON-0108> .
+<urn:judge-jev:phase-h:rev3:1:CRON-0108> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0108> .
+
+<urn:judge-jev:phase-h:rev3:2> a jj:Definition ; jj:term "run operation" ; jj:text "The shared scheduler operation defined by REQ-CRON-0108 and used by due runs and trigger." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" ; jj:attachedTo <urn:judge-jev:phase-h:rev3:2:CRON-0107>, <urn:judge-jev:phase-h:rev3:2:CRON-0108> .
+<urn:judge-jev:phase-h:rev3:2:CRON-0107> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0107> .
+<urn:judge-jev:phase-h:rev3:2:CRON-0108> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0108> .
+
+<urn:judge-jev:phase-h:rev3:3> a jj:Definition ; jj:term "CronError::Invoke" ; jj:text "The scheduler error variant containing an underlying invocation error." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" ; jj:attachedTo <urn:judge-jev:phase-h:rev3:3:CRON-0107> .
+<urn:judge-jev:phase-h:rev3:3:CRON-0107> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0107> .
+
+<urn:judge-jev:phase-h:rev3:4> a jj:Definition ; jj:term "CronError::Storage" ; jj:text "The scheduler error variant containing a storage error." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" ; jj:attachedTo <urn:judge-jev:phase-h:rev3:4:CRON-0108> .
+<urn:judge-jev:phase-h:rev3:4:CRON-0108> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0108> .
+
+<urn:judge-jev:phase-h:rev3:5> a jj:Definition ; jj:term "MAX_OUTPUT_BYTES" ; jj:text "65,536 bytes, the byte limit for retained output." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" ; jj:attachedTo <urn:judge-jev:phase-h:rev3:5:INV-0003>, <urn:judge-jev:phase-h:rev3:5:MINV-0001> .
+<urn:judge-jev:phase-h:rev3:5:INV-0003> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0003> .
+<urn:judge-jev:phase-h:rev3:5:MINV-0001> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-MINV-0001> .
+
+<urn:judge-jev:phase-h:rev3:6> a jj:Definition ; jj:term "sc_invoke::MAX_OUTPUT_BYTES" ; jj:text "The output byte limit exported by sc-invoke." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" ; jj:attachedTo <urn:judge-jev:phase-h:rev3:6:MINV-0001> .
+<urn:judge-jev:phase-h:rev3:6:MINV-0001> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-MINV-0001> .
+
+<urn:judge-jev:phase-h:rev3:7> a jj:Definition ; jj:term "HostCtx" ; jj:text "The context passed to a registered host function with the invocation environment, deadline and cancellation token." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" ; jj:attachedTo <urn:judge-jev:phase-h:rev3:7:MINV-0003> .
+<urn:judge-jev:phase-h:rev3:7:MINV-0003> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-MINV-0003> .
+
+<urn:judge-jev:phase-h:rev3:8> a jj:Definition ; jj:term "ResourceLimits" ; jj:text "Monty’s interpreter settings for resource limits, including the time limit." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" ; jj:attachedTo <urn:judge-jev:phase-h:rev3:8:MINV-0004> .
+<urn:judge-jev:phase-h:rev3:8:MINV-0004> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-MINV-0004> .
+
+<urn:judge-jev:phase-h:rev3:9> a jj:Definition ; jj:term "bytecode" ; jj:text "The compiled form of a Monty script." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" ; jj:attachedTo <urn:judge-jev:phase-h:rev3:9:MINV-0002> .
+<urn:judge-jev:phase-h:rev3:9:MINV-0002> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-MINV-0002> .
+
+<urn:judge-jev:phase-h:rev3:10> a jj:Definition ; jj:term "job object" ; jj:text "The Windows kernel object used to group the processes started by the job." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" ; jj:attachedTo <urn:judge-jev:phase-h:rev3:10:INV-0007> .
+<urn:judge-jev:phase-h:rev3:10:INV-0007> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0007> .
+
+<urn:judge-jev:phase-h:rev3:11> a jj:Definition ; jj:term "process group" ; jj:text "The operating-system group that contains the process and the child processes it starts on Unix." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" ; jj:attachedTo <urn:judge-jev:phase-h:rev3:11:INV-0007> .
+<urn:judge-jev:phase-h:rev3:11:INV-0007> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0007> .
+
+<urn:judge-jev:phase-h:rev3:12> a jj:Definition ; jj:term "termination path" ; jj:text "The common cleanup for timeout and cancellation that kills the group or job object before waiting no more than 5 seconds for the direct child to be reaped." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" ; jj:attachedTo <urn:judge-jev:phase-h:rev3:12:INV-0007> .
+<urn:judge-jev:phase-h:rev3:12:INV-0007> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0007> .
+
+<urn:judge-jev:phase-h:rev3:13> a jj:Definition ; jj:term "Tx" ; jj:text "The transaction handle that provides typed operations within one transaction. The SQLite implementation also exposes its raw SQL methods on that handle." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" ; jj:attachedTo <urn:judge-jev:phase-h:rev3:13:STO-0104>, <urn:judge-jev:phase-h:rev3:13:DBSQ-0101> .
+<urn:judge-jev:phase-h:rev3:13:STO-0104> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-STO-0104> .
+<urn:judge-jev:phase-h:rev3:13:DBSQ-0101> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSQ-0101> .
+
+<urn:judge-jev:phase-h:rev3:14> a jj:Definition ; jj:term "Filter" ; jj:text "The set of row conditions combined with AND and supplied to select, count or delete_where." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" ; jj:attachedTo <urn:judge-jev:phase-h:rev3:14:STO-0102>, <urn:judge-jev:phase-h:rev3:14:STO-0103> .
+<urn:judge-jev:phase-h:rev3:14:STO-0102> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-STO-0102> .
+<urn:judge-jev:phase-h:rev3:14:STO-0103> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-STO-0103> .
+
+<urn:judge-jev:phase-h:rev3:15> a jj:Definition ; jj:term "T::GENERATED_KEY" ; jj:text "The StorageRow flag identifying whether the database assigns a single integer key for an inserted row." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" ; jj:attachedTo <urn:judge-jev:phase-h:rev3:15:STO-0102> .
+<urn:judge-jev:phase-h:rev3:15:STO-0102> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-STO-0102> .
+
+<urn:judge-jev:phase-h:rev3:16> a jj:Definition ; jj:term "KEY_COLUMNS" ; jj:text "The StorageRow list of column names that comprise the row key." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" ; jj:attachedTo <urn:judge-jev:phase-h:rev3:16:STO-0102> .
+<urn:judge-jev:phase-h:rev3:16:STO-0102> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-STO-0102> .
+
+<urn:judge-jev:phase-h:rev3:17> a jj:Definition ; jj:term "retryable()" ; jj:text "The storage error method that reports whether the failure is retryable." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" ; jj:attachedTo <urn:judge-jev:phase-h:rev3:17:STO-0104> .
+<urn:judge-jev:phase-h:rev3:17:STO-0104> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-STO-0104> .
+
+<urn:judge-jev:phase-h:rev3:18> a jj:Definition ; jj:term "async fn" ; jj:text "Rust syntax declaring a function that returns a future." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" ; jj:attachedTo <urn:judge-jev:phase-h:rev3:18:STO-0105> .
+<urn:judge-jev:phase-h:rev3:18:STO-0105> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-STO-0105> .
+
+<urn:judge-jev:phase-h:rev3:19> a jj:Definition ; jj:term "cold-call latency" ; jj:text "The elapsed time of the first hook call on a new invoker." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" ; jj:attachedTo <urn:judge-jev:phase-h:rev3:19:RUN-0101> .
+<urn:judge-jev:phase-h:rev3:19:RUN-0101> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0101> .
+
+<urn:judge-jev:phase-h:rev3:20> a jj:Definition ; jj:term "warm-call latency" ; jj:text "The elapsed time of a later hook call on the same invoker with the same source." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" ; jj:attachedTo <urn:judge-jev:phase-h:rev3:20:RUN-0101> .
+<urn:judge-jev:phase-h:rev3:20:RUN-0101> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0101> .
+
+<urn:judge-jev:phase-h:rev3:21> a jj:Definition ; jj:term "pass threshold" ; jj:text "A previously approved benchmark result required for a passing build or release." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" ; jj:attachedTo <urn:judge-jev:phase-h:rev3:21:RUN-0101> .
+<urn:judge-jev:phase-h:rev3:21:RUN-0101> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0101> .
+
+<urn:judge-jev:phase-h:rev3:22> a jj:Definition ; jj:term "log receiver" ; jj:text "The application-provided destination for run events." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" ; jj:attachedTo <urn:judge-jev:phase-h:rev3:22:CRON-0110> .
+<urn:judge-jev:phase-h:rev3:22:CRON-0110> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0110> .

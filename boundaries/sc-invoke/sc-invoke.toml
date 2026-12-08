@@ -1,0 +1,34 @@
+boundary_id = "BOUNDARY-sc-invoke"
+owner_package = "sc-invoke"
+owner_crate_path = "sc_invoke"
+name = "sc-invoke"
+
+[public]
+facade = "JobKind, Job, Env, Output, InvokeError, ErrorKind, Invoker, Invokers, ProcessInvoker, PythonInvoker, MAX_OUTPUT_BYTES"
+
+[implementation]
+type = "library"
+module = "sc_invoke"
+visibility = "public"
+constructor = "public"
+
+[composition]
+roots = []
+
+[dependencies]
+allowed_dependents = ["sc-cron", "monty-invoke"]
+allowed_dev_dependents = ["sc-cron-sqlite-tests"]
+allowed_dependencies = ["async-trait", "process-wrap", "serde", "serde_json", "tokio", "tokio-util"]
+allowed_dev_dependencies = ["tempfile"]
+forbidden_edges = []
+
+[references]
+scope = "outside_owner_crate"
+forbidden = []
+
+[testing]
+allowed_test_double_paths = ["crates/sc-invoke/tests/contract.rs"]
+forbidden_test_bypasses = []
+
+[status]
+state = "concrete_landed"

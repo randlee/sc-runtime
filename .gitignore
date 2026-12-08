@@ -39,3 +39,8 @@ template/Cargo.lock
 __pycache__/
 
 /artifacts/
+
+# plan-anchor run artifacts (evidence, not plan)
+docs/plans/*/anchor-runs/
+.sc/judge-jev/runs/
+.atm-bd/python

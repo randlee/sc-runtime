@@ -3,6 +3,8 @@
 // Store layouts include this file. The no-database layout does not. The
 // comment is `//` because this file is included after `common.rs`.
 
+pub use schema::redact_url_credentials;
+
 fn store_code_name(code: schema::StoreCode) -> &'static str {
     match code {
         schema::StoreCode::Connection => "STORE.CONNECTION",
@@ -27,7 +29,7 @@ fn store_kind(code: schema::StoreCode) -> ErrorKind {
 
 fn open_error(err: schema::StoreError) -> StoreOpenError {
     let code = store_code_name(err.code);
-    let recovery = err.remediation();
+    let recovery = err.code.remediation();
     let detail = err.to_string();
     StoreOpenError {
         code,
@@ -37,21 +39,11 @@ fn open_error(err: schema::StoreError) -> StoreOpenError {
     }
 }
 
-/// Membership failures keep the store code and say the file that failed.
-///
-/// One-store layouts include this file and do not read `membership.toml`.
-#[allow(dead_code)]
-fn membership_error(err: schema::StoreError) -> StoreOpenError {
-    let mut error = open_error(err);
-    error.cause = format!("membership.toml: {}", error.cause);
-    error
-}
-
 fn store_query(err: schema::StoreError) -> OpError {
     let code = store_code_name(err.code);
     let kind = store_kind(err.code);
-    let retryable = err.is_retryable();
-    let recovery = err.remediation();
+    let retryable = err.code.is_retryable();
+    let recovery = err.code.remediation();
     OpError::from_code(kind, code, err.message)
     .with_suggestion(recovery)
     .with_details(serde_json::json!({

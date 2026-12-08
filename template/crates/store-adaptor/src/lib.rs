@@ -1,21 +1,9 @@
 //! Copy and host-aggregate paths between a local SQLite store and one remote
 //! SQL engine.
 //!
-//! The copy path is a local SQLite database with the remote schema, for faster
-//! or offline access. [`copy_rows`] reads one table through [`EngineStore::read_rows`]
-//! and writes it through [`EngineStore::write_rows`]. [`copy_shared_rows`] is
-//! that copy after [`TableFlags`] rejects a table that exists on only one side.
-//!
-//! The host-aggregate path is one SQLite database for this host and a Postgres
-//! database that aggregates many hosts. The same function serves MySQL when
-//! MySQL is the layout's one sqlx engine: pass that engine's store as the
-//! remote side. [`aggregate_host`] reads this host, asks the consumer's
-//! [`Rollup`] to map the rows, and writes the aggregate. The application calls
-//! it once per host.
-//!
-//! This crate starts no timer. The application schedules the call. A pattern
-//! other than copy or host-aggregate is a file the consumer writes. The
-//! sc-runtime crates do not move rows between stores.
+//! [`copy_shared_rows`] reads a shared table, applies the consumer's [`Rollup`],
+//! and writes the result to the destination. The application schedules calls
+//! for copy or host-aggregate use; this crate starts no timer.
 //!
 //! [`TableFlags`] comes from [`schema::Membership`]. Generation input is the
 //! schema crate's `membership.toml`, not an answers-schema property. That file
@@ -25,13 +13,9 @@
 //! file fails closed with [`schema::StoreCode::Membership`]. Sprint `b-8`
 //! renders the layout key as a generated constant.
 //!
-//! Both patterns move one whole table on each call. [`copy_rows`] writes the
-//! source rows unchanged. [`copy_shared_rows`] and [`aggregate_host`] pass
-//! those rows and [`TableFlags::column_on_one_side`] to the consumer
-//! [`Rollup`], then write what it returns. A call is bounded by
-//! [`schema::MAX_PAIRING_ROWS`] (10_000 rows) and
-//! [`schema::MAX_ROW_PAYLOAD_BYTES`] (1 MiB). A larger table or payload
-//! returns [`schema::StoreCode::Query`] from the store.
+//! Each call moves one whole table through [`copy_shared_rows`], passing
+//! [`TableFlags::column_on_one_side`] to the consumer's [`Rollup`]. Calls are
+//! bounded by [`schema::MAX_PAIRING_ROWS`] and [`schema::MAX_ROW_PAYLOAD_BYTES`].
 //!
 //! A repeated call replaces each copied row identity on the destination. It
 //! does not insert a second copy of those identities, and it does not keep a
@@ -47,7 +31,7 @@
 //!
 //! ```
 //! use schema::{EngineStore, OpenConfig, RowRecord, StoreError, TableName};
-//! use store_adaptor::{Rollup, TableFlags, aggregate_host, copy_shared_rows};
+//! use store_adaptor::{Rollup, TableFlags, copy_shared_rows};
 //!
 //! # struct Memory {
 //! #     rows: std::sync::Mutex<Vec<RowRecord>>,
@@ -130,7 +114,6 @@
 //!     rows: std::sync::Mutex::new(Vec::new()),
 //! };
 //! copy_shared_rows(&local, &remote, &schema::TableName::widgets(), &flags, &CountHost).await?;
-//! aggregate_host(&local, &remote, &schema::TableName::widgets(), &flags, &CountHost).await?;
 //! # Ok(())
 //! # }
 //! ```

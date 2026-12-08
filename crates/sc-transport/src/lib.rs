@@ -62,6 +62,3 @@ pub use resolve::{instance_root, resolve_endpoint, resolve_endpoint_from_env};
 #[cfg(feature = "server")]
 #[doc(inline)]
 pub use server::{Listener, bind};
-#[cfg(feature = "server")]
-#[doc(hidden)]
-pub use server::{ListenerAddr, ListenerStream};

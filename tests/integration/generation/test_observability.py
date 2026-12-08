@@ -6,6 +6,7 @@ import io
 import json
 import os
 import queue
+import re
 import signal
 import shlex
 import shutil
@@ -143,8 +144,6 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
                 "test",
                 "-p",
                 package,
-                "--features",
-                "monty" if monty else "cron",
                 *target,
                 name,
                 "--",
@@ -171,25 +170,8 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
             app,
             package,
             ["--test", "observability"],
-            "production_http_and_cron_share_jsonl_and_release_handles",
+            "production_http_writes_jsonl_and_releases_handles",
         )
-        self.run_generated_test(
-            app,
-            package,
-            ["--test", "cron_environment"],
-            "generated_policy_resolver_and_custom_registry_preserve_python_monty_snapshots",
-            monty=True,
-        )
-
-    def test_schedule_limit_mapping(self):
-        app, package = self.generated_app()
-        for name in (
-            "zero_is_unlimited_and_the_default_is_ten",
-            "json_null_is_unlimited",
-            "configured_database_and_row_limits_reach_store",
-        ):
-            with self.subTest(name=name):
-                self.run_generated_test(app, package, ["--lib"], "cron::tests::" + name)
 
     def test_agent_error_inventory(self):
         app, package = self.generated_app()
@@ -211,18 +193,12 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
             ["--bin", "widget-app-daemon"],
             "tests::runtime_failure_before_stores_releases_handles_without_waiting_for_worker",
         )
+
         self.run_generated_test(
             app,
             package,
             ["--bin", "widget-app-daemon"],
-            "tests::lock_loser_leaves_fresh_cron_database_absent_and_never_starts_worker",
-        )
-        self.run_generated_test(
-            app,
-            package,
-            ["--bin", "widget-app-daemon"],
-            "tests::cron_startup_failure_preserves_exact_code_cause_and_recovery",
-            ignored=True,
+            "tests::lock_loser_does_not_open_database",
         )
 
     def test_pr_fixture_matrix_one_entry_per_fixture(self):
@@ -372,7 +348,7 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
                 return Path(executables[0])
 
             binary = build_executable(
-                ["cargo", "build", "-p", "widget-app-daemon", "--features", "cron"],
+                ["cargo", "build", "-p", "widget-app-daemon"],
                 app,
                 "widget-app-daemon",
             )
@@ -511,14 +487,6 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
                     )
                     self.assertTrue(
                         any(
-                            event["target"] == "cron.scheduler"
-                            and event["action"] == "logger.attached"
-                            for event in events
-                        ),
-                        events,
-                    )
-                    self.assertTrue(
-                        any(
                             event["target"] == "http.server"
                             and event["action"].startswith("request.")
                             for event in events
@@ -582,7 +550,8 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
                 "sc-transport",
                 "sc-command",
                 "sc-runtime",
-                "sc-cron",
+                "sc-storage",
+                "sc-runtime-db-sqlite",
                 "sc-observability",
                 "sc-observability-types",
             }
@@ -591,18 +560,17 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
             for item in packages:
                 self.assertTrue((item["source"] or "").startswith("registry+"), item)
                 expected_version = (
-                    "1.5.0" if item["name"].startswith("sc-observability") else "0.4.0"
+                    "1.5.0" if item["name"].startswith("sc-observability") else "0.5.0"
                 )
                 self.assertEqual(item["version"], expected_version)
-            for feature in ("cron", "monty"):
-                run_owned(
-                    ["cargo", "+1.98.1", "test", "-p", package, "--features", feature],
-                    cwd=app,
-                    env=dict(os.environ),
-                    check=True,
-                    timeout=900,
-                    stdin=subprocess.DEVNULL,
-                )
+            run_owned(
+                ["cargo", "+1.98.1", "test", "-p", package],
+                cwd=app,
+                env=dict(os.environ),
+                check=True,
+                timeout=900,
+                stdin=subprocess.DEVNULL,
+            )
 
     def test_pinned_publish_kit_inventory(self):
         pin = tomllib.loads((ROOT / "release/sc-publish-pin.toml").read_text())[
@@ -616,10 +584,26 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
         rendered = tomllib.loads((ROOT / "release/publish-artifacts.toml").read_text())[
             "crates"
         ]
-        # A held crate (sc-storage, held for 0.5.0) is absent from the inventory:
-        # release.yml publishes every crate the manifest lists.
         expected = {crate["package"]: True for crate in declared}
-        self.assertNotIn("sc-storage", expected)
+        self.assertEqual(
+            [
+                crate["package"]
+                for crate in sorted(declared, key=lambda item: item["publish_order"])
+            ],
+            [
+                "sc-config",
+                "sc-transport",
+                "sc-command",
+                "sc-runtime",
+                "sc-record-attr",
+                "sc-storage",
+                "sc-runtime-db-sqlite",
+                "sc-runtime-db-sqlx",
+                "sc-invoke",
+                "monty-invoke",
+                "sc-cron",
+            ],
+        )
         for crates in (declared, rendered):
             self.assertEqual(len(crates), len(expected))
             self.assertEqual(
@@ -655,7 +639,7 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
         spec.loader.exec_module(module)
         copies = module.install_inventory(ROOT)
         paths = [relative for _, relative in copies] + list(module.TEMPLATES.values())
-        self.assertEqual(len(paths), 89)
+        self.assertEqual(len(paths), 109)
         self.assertEqual(len(paths), len(set(paths)))
         for path in paths:
             self.assertFalse(
@@ -682,10 +666,10 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
             "sc-transport",
             "sc-command",
             "sc-runtime",
-            "sc-cron",
-            "sc-cron-commands",
+            "sc-storage",
+            "sc-runtime-db-sqlite",
         ):
-            self.assertEqual(dependencies[name]["version"], "0.4.0")
+            self.assertEqual(dependencies[name]["version"], "0.5.0")
             self.assertNotIn("path", dependencies[name])
         for name in ("sc-observability", "sc-observability-types"):
             self.assertEqual(dependencies[name]["version"], "=1.5.0")
@@ -711,7 +695,7 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
         self.assertEqual(
             [c["publish_order"] for c in crates], list(range(1, len(crates) + 1))
         )
-        self.assertNotIn("sc-storage", [c["package"] for c in consumer["crates"]])
+        self.assertEqual(len(crates), 11)
         checks = {c["id"]: c["run"] for c in consumer["preflight_checks"]}
         self.assertEqual(
             checks["observability-registry-only"],
@@ -722,8 +706,9 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
             "bash scripts/check_release_contract_sources.sh",
         )
         self.assertEqual(
-            checks["release-plan-dry-run"],
-            "python3 scripts/check_release_plan_dry_run.py",
+            checks["publish-list"],
+            "python3 .github/scripts/check_publish_plan.py "
+            "--manifest release/publish-artifacts.toml --workspace-toml Cargo.toml",
         )
         contract_runner = (
             ROOT / "scripts/check_release_contract_sources.py"
@@ -733,9 +718,28 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
             "GeneratedObservabilityIntegration.test_release_contract_sources",
             contract_runner,
         )
+        benchmark_command = shlex.split(checks["benchmark-pass"])
+        self.assertEqual(
+            benchmark_command[:3],
+            ["python3", "scripts/check_benchmark_tag.py", "--tag"],
+        )
+        self.assertEqual(len(benchmark_command), 4)
+        version = tomllib.loads((ROOT / "Cargo.toml").read_text())["workspace"][
+            "package"
+        ]["version"]
+        self.assertRegex(
+            benchmark_command[3], rf"^benchmark-v{re.escape(version)}-rc\.[0-9]+$"
+        )
+        rendered_checks = tomllib.loads(
+            (ROOT / "release/publish-preflight.toml").read_text()
+        )["checks"]
         self.assertEqual(
             checks["benchmark-pass"],
-            "python3 scripts/check_benchmark_tag.py",
+            next(
+                check["run"]
+                for check in rendered_checks
+                if check["id"] == "benchmark-pass"
+            ),
         )
         preflight = consumer["preflight_checks"]
         self.assertLess(
@@ -761,9 +765,9 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
             "tests.integration.generation.test_observability.GeneratedObservabilityIntegration.test_release_mode_uses_registry"
         )
         guide = (ROOT / "docs/development/sc-publish.md").read_text()
-        self.assertIn("after all seven publications", guide)
+        self.assertIn("after all eight Rust crate publications", guide)
         self.assertLess(
-            guide.index("after all seven publications"), guide.index(command)
+            guide.index("after all eight Rust crate publications"), guide.index(command)
         )
         plan = (
             ROOT

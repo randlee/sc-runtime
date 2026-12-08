@@ -21,8 +21,7 @@ Crate-level requirements live beside each crate's architecture:
 | `sc-transport` | [requirements](sc-transport/requirements.md) | [architecture](sc-transport/architecture.md) |
 | `sc-command` | [requirements](sc-command/requirements.md) | [architecture](sc-command/architecture.md) |
 | `sc-runtime` | [requirements](sc-runtime/requirements.md) | [architecture](sc-runtime/architecture.md) |
-| `sc-cron` | [requirements](sc-cron/requirements.md) | [architecture](sc-cron/architecture.md) |
-| `sc-cron-commands` (Phase C planned) | [requirements](sc-cron-commands/requirements.md) | [architecture](sc-cron-commands/architecture.md) |
+| `sc-cron` | [requirements](sc-cron/requirements.md) | - |
 
 ## Product purpose
 
@@ -71,8 +70,8 @@ each waits until a project asks for it.
 | `store-mysql` | when the first project needs it |
 | SQL Server | never; sqlx has no driver |
 | SQLite batched write actor inside template `store-sqlite` | forbidden; that crate stays the sqlx two-pool store ([ADR-RUN-0301](architecture.md) points 1–7) |
-| Library rusqlite writer `sc-runtime-db-sqlite` | phase `b`; not a portable query layer and not a template dependency ([ADR-RUN-0012](architecture.md)) |
-| `sc-cron` | phase `b`; SQLite-backed cron ported from beads-cache ([ADR-RUN-0013](architecture.md)) |
+| SQLite adapter `sc-runtime-db-sqlite` of the storage port `sc-storage` | phase `g`; one of two adapters of one contract ([ADR-RUN-0023](architecture.md)) |
+| `sc-cron` | phase `h`; thin async scheduler over `sc-invoke` and the `sc-storage` traits ([ADR-RUN-0025](architecture.md)) |
 | `tracing` bridge into `sc-observability` | undecided |
 | Bearer token for TCP; Origin and Host checks on `/mcp` | ideas only; relevant only on TCP |
 | Surface snapshots and adapter-drift tooling | owned by sc-lint |
@@ -93,13 +92,14 @@ each waits until a project asks for it.
 ## REQ-RUN-0001: Repository layout: one workspace and its library crates
 
 **Status:** Active  
+**Version:** 0.1.0  
 
 ### Requirement Statement
 
 The GitHub repository `randlee/sc-runtime` MUST contain one Cargo workspace,
 declared in the root `Cargo.toml`.
 
-The workspace members MUST be exactly these crates. Amended 2026-10-25 ([ADR-RUN-0012](architecture.md), [ADR-RUN-0013](architecture.md)): `sc-runtime-db-sqlite` and `sc-cron` are members. `sc-runtime-db-sqlite` is not a store the generated daemon opens and is not a template dependency. The generated daemon may depend on `sc-cron` only through the optional `cron` feature fixed by [REQ-RUN-0301](requirements.md); feature-off generated builds do not link it.
+The workspace members MUST be exactly these crates. Amended 2026-10-25 ([ADR-RUN-0012](architecture.md)) and in phase-h ([ADR-RUN-0025](architecture.md), [ADR-RUN-0026](architecture.md)): `sc-storage`, `sc-runtime-db-sqlite`, `sc-invoke`, `monty-invoke` and `sc-cron` are members. `sc-runtime-db-sqlite` is not a store the generated daemon opens and is not a template dependency. The generated daemon may depend on `sc-cron` only through the optional `cron` feature fixed by [REQ-RUN-0301](requirements.md); feature-off generated builds do not link it.
 
 | Member path | Crate name | Purpose |
 |---|---|---|
@@ -107,14 +107,16 @@ The workspace members MUST be exactly these crates. Amended 2026-10-25 ([ADR-RUN
 | `crates/sc-transport` | `sc-transport` | UDS/TCP listener and client connector |
 | `crates/sc-command` | `sc-command` | response envelope, `OpError`, REST and MCP conversions |
 | `crates/sc-runtime` | `sc-runtime` | daemon assembly: `Daemon::builder()`, `daemon.lock`, `DaemonFixture` |
-| `crates/sc-runtime-db-sqlite` | `sc-runtime-db-sqlite` | rusqlite write actor; one connection, one thread |
-| `crates/sc-cron` | `sc-cron` | SQLite-backed cron; the app registers the job |
-| `crates/sc-cron-commands` (Phase C target) | `sc-cron-commands` | optional standard cron DTOs and scheduler adapter; ADR-RUN-0019 |
-| `crates/sc-config-py` | `sc-config-py` | Python binding of `sc-config`, shipped only as the `sc-config-py` wheel; [REQ-CFGPY-0001](sc-config-py/requirements.md) |
+| `crates/sc-storage` | `sc-storage` | storage contract: `Reader`, `Writer`, `Tx`, `Transactional` in `async/` and `sync/` |
+| `crates/sc-runtime-db-sqlite` | `sc-runtime-db-sqlite` | rusqlite write actor (atm-core copy); SQLite adapter of `sc-storage` with raw SQL on its transaction |
+| `crates/sc-invoke` | `sc-invoke` | `Invoker` trait, registry, process and Python invokers |
+| `crates/monty-invoke` | `monty-invoke` | Monty invoker through the `Invoker` trait |
+| `crates/sc-cron` | `sc-cron` | thin async scheduler: schedule table, due-time loop, six commands; runs jobs through registered invokers |
+| `crates/hexide-testing` | `hexide-testing` | test tools: one hang guard, virtual time, guarded waits, declared child environments |
+| `crates/sc-config-py` | `sc-config-py` | Python binding of `sc-config`, shipped only as the `sc-config` wheel; [REQ-CFGPY-0001](sc-config-py/requirements.md) |
 
-Phase C amendment: the new adapter member is planned, not yet implemented.
-Its default DTO graph and optional scheduler edge are defined by
-REQ-RUN-0332 and NFR-CRNC-0001; no reverse core command/runtime edge is allowed.
+There is no cron command adapter crate: the cron commands are `sc-cron` methods ([ADR-RUN-0025](architecture.md)).
+No reverse core command/runtime edge is allowed.
 
 The repository root MUST also contain these directories and files, none of
 which is a workspace member:
@@ -447,13 +449,15 @@ test. Routing CI through the same recipes means a green local `just lint` and
 
 ## REQ-RUN-0005: Boundary manifests for every crate
 
-**2026-10-31 amendment:** ADR-RUN-0017 permits exactly cron -> command
+
+**Status:** Active  
+**Version:** 0.1.0  
+
+2026-10-31 amendment: ADR-RUN-0017 permits exactly cron -> command
 (defaults off/no features). All five SDK normal/build
 closures must exclude full logger/OTLP by resolved identity, including aliases
 and transitive edges. Direct-depth normal-only checks below are historical
 minimum checks and no longer sufficient proof. All tool-crate exclusions remain.
-
-**Status:** Active  
 
 ### Requirement Statement
 
@@ -479,19 +483,18 @@ state it.
 
    | Crate | Workspace crates it depends on | Forbidden edges (`forbidden_edges`) |
    |---|---|---|
-   | `sc-config` | none | `sc-transport`, `sc-command`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-cron`, `sc-observability`, `sc-observability-otlp`, `sc-observability-types`, `tokio` |
+   | `sc-config` | none | `sc-transport`, `sc-command`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-storage`, `sc-cron`, `sc-observability`, `sc-observability-otlp`, `sc-observability-types`, `tokio` |
    | `sc-config-py` | MUST: `sc-config` with its `yaml` and `toml` cargo features. No workspace crate depends on `sc-config-py` | `sc-transport`, `sc-command`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-cron`, `sc-cron-commands` |
-   | `sc-transport` | none | `sc-config`, `sc-command`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-cron`, `sc-observability`, `sc-observability-otlp`, `sc-observability-types` |
-   | `sc-command` | none | `sc-config`, `sc-transport`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-cron`, `sc-observability`, `sc-observability-otlp` |
-   | `sc-runtime` | MUST: `sc-transport` with its `server` cargo feature, `sc-command` with its `server` cargo feature, and `sc-observability-types` for the injected canonical logger contract. The edge `sc-runtime` -> `sc-config` is absent | `sc-runtime-db-sqlite`, `sc-cron`, `sqlx` (cargo tree; not a workspace member), `sc-observability`, `sc-observability-otlp` |
-| `sc-runtime-db-sqlite` | none | `sc-config`, `sc-transport`, `sc-command`, `sc-runtime`, `sc-cron`. `sqlx` is absent and is checked with `cargo tree`, because it is not a workspace member |
-| `sc-cron` | MUST: registry `sc-observability-types`; TEMPORARY `sc-command` at the shared workspace version, defaults off/no features, for the contract (ADR-RUN-0017) | `sc-config`, `sc-transport`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-observability`, `sc-observability-otlp`. `sqlx` is absent and is checked with `cargo tree` |
-| `sc-cron-commands` (Phase C target) | defaults-off `sc-command`; optional `sc-cron` under non-default scheduler feature | `sc-config`, `sc-transport`, `sc-runtime`, `sc-runtime-db-sqlite`, full observability/OTLP and production tool crates |
+   | `sc-transport` | none | `sc-config`, `sc-command`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-storage`, `sc-cron`, `sc-observability`, `sc-observability-otlp`, `sc-observability-types` |
+   | `sc-command` | none | `sc-config`, `sc-transport`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-storage`, `sc-cron`, `sc-observability`, `sc-observability-otlp` |
+   | `sc-runtime` | MUST: `sc-transport` with its `server` cargo feature, `sc-command` with its `server` cargo feature, and `sc-observability-types` for injected canonical events. The edge `sc-runtime` -> `sc-config` is absent | `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-storage`, `sc-cron`, `sqlx` (cargo tree; not a workspace member), `sc-observability`, `sc-observability-otlp` |
+   | `sc-storage` | none ([ADR-RUN-0023](architecture.md)) | every workspace crate, `rusqlite`, `sqlx` |
+   | `sc-runtime-db-sqlite` | MUST: `sc-storage` ([ADR-RUN-0023](architecture.md)) | `sc-runtime-db-sqlx`, `sc-config`, `sc-transport`, `sc-command`, `sc-runtime`, `sc-cron`. `sqlx` is absent and is checked with `cargo tree`, because it is not a workspace member |
+   | `sc-runtime-db-sqlx` | MUST: `sc-storage` ([ADR-RUN-0023](architecture.md)) | `sc-runtime-db-sqlite`, `sc-config`, `sc-transport`, `sc-command`, `sc-runtime`, `sc-cron`. The `sqlx` SQLite driver is absent and is checked with `cargo tree` |
+   | `sc-cron` | MUST: `sc-invoke` ([ADR-RUN-0025](architecture.md)); registry `sc-observability-types`; `sc-storage` with its `async` cargo feature for the schedule store (PRD-CRON-2); TEMPORARY `sc-command` at the shared workspace version, defaults off/no features, for the contract (ADR-RUN-0017) | `sc-config`, `sc-transport`, `sc-runtime`, `sc-runtime-db-sqlite` as a normal dependency (dev-dependencies for tests are permitted, [REQ-CRON-0101](sc-cron/requirements.md)), `sc-observability`, `sc-observability-otlp`. `sqlx` is absent and is checked with `cargo tree` |
+   | `sc-invoke` | none; its dependencies are crates.io only (`async-trait`, `process-wrap`, `serde`, `serde_json`, `tokio`, `tokio-util`). Allowed dependents: `sc-cron`, `monty-invoke` | none declared (`forbidden_edges = []` in `boundaries/sc-invoke/sc-invoke.toml`) |
+   | `monty-invoke` | MUST: `sc-invoke` ([ADR-RUN-0025](architecture.md)) | none declared (`forbidden_edges = []` in `boundaries/monty-invoke/monty-invoke.toml`) |
 
-Phase C also forbids sc-command→sc-cron-commands and
-sc-runtime→sc-cron-commands. The adapter is an allowed dependent of command
-and, only with scheduler enabled, cron. These planned edges are implemented
-by c-1 boundary manifests and checked by c-6/c-4 isolated graph tests.
 
 `sc-observability-types` is an allowed dependency of `sc-command`,
 `sc-runtime`, and `sc-cron`; the latter two import the temporary command
@@ -520,7 +523,7 @@ so b-13's types-only rule is measured with direct-depth `cargo tree` checks
 for `sc-runtime` and `sc-cron`; each may print `sc-observability-types ` but
 must print no direct `sc-observability ` or `sc-observability-otlp ` line.
 `allowed_dependents` is `sc-config-py` only for `sc-config`; it is empty for
-`sc-config-py`, `sc-runtime`, `sc-runtime-db-sqlite`, and `sc-cron`; it is `sc-runtime` for
+`sc-config-py`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `monty-invoke` and `sc-cron`; it is `sc-cron` and `monty-invoke` for `sc-invoke`, and `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx` and `sc-cron` for `sc-storage` (amended 2026-12-07, phase-h); it is `sc-runtime` for
 `sc-transport`, and temporarily runtime+cron for `sc-command` under ADR-RUN-0017. The edge `sc-runtime` -> `sc-config` is absent, so it is not an
 `allowed_dependents` entry and it is a `forbidden_edges` entry
 `sc-runtime -> sc-config`. The measurement is the sprint a-1 evidence record
@@ -534,7 +537,7 @@ for the other edges, and sprint a-5 for this absent edge.
    [NFR-TRN-0001](sc-transport/requirements.md) for `sc-transport`,
    [NFR-CMD-0001](sc-command/requirements.md) for `sc-command`,
    [NFR-RT-0003](sc-runtime/requirements.md) for `sc-runtime`,
-   [NFR-CRON-0001](sc-cron/requirements.md) for `sc-cron`, and
+   [REQ-CRON-0101](sc-cron/requirements.md) for `sc-cron`, and
    [REQ-DBSQ-0001](sc-runtime-db-sqlite/requirements.md) for `sc-runtime-db-sqlite`.
 5. The manifest format has no key for cargo features, so `sc-lint-boundary`
    enforces only the inter-crate edges and the public facade list. The three
@@ -1498,7 +1501,7 @@ layout renders SQLite, that layout's one sqlx engine, and the adaptor.
    |---|---|---|
    | `<project>-types` | `serde`, `schemars`, `utoipa` | shared by `daemon` and `cli`, so both compile against the same structs and no client code generator is needed |
    | `<project>-schema`, when the layout has a store | no SQL crate | row structs |
-   | each `<project>-store-*` the layout renders | `sqlx` with that engine's feature | `sqlx` 0.9 checks queries against one database per crate |
+   | each `<project>-store-*` the layout renders | `store-sqlite`: `sc-runtime-db-sqlite` and `sc-storage`; `store-postgres` and `store-mysql`: `sc-runtime-db-sqlx` and `sqlx` with that engine's feature, and `sc-storage` | one crate per engine, each bound through one `sc-storage` adapter ([ADR-RUN-0301](architecture.md) point 1, amended 2026-12-07) |
    | `<project>-store-adaptor`, on a two-store layout | `<project>-schema` and the store crates whose rows it moves | moves rows between those stores |
    | `<project>-service` | `<project>-types`; the adaptor on a two-store layout, or that one store on a one-store layout; the `sc-command` items `OpError` (default features, see below) | the single code path to SQL, called by REST handlers and MCP tools |
    | `<project>-daemon` | `<project>-service`, `<project>-types`, `sc-runtime`, `sc-config`, `sc-transport`, `sc-observability`, and `sc-observability-types`; direct `sc-command` with its `server` cargo feature; optional `sc-cron` behind generated feature `cron` | owns the wiring and the full-observability composition root; optional cron is embedding policy |
@@ -1612,9 +1615,11 @@ REST and MCP have exactly one place to call.
 ## REQ-RUN-0302: Template example operations `widget.create`, `widget.get`
 
 **Status:** Active  
-**Amended:** 2026-10-25 by [REQ-RUN-0331](requirements.md). The widget pair remains the worked example. A layout with a store also has the general database commands in that requirement.
+**Version:** 0.2.0  
 
 ### Requirement Statement
+
+Amended 2026-10-25 by [REQ-RUN-0331](requirements.md). The widget pair remains the worked example. A layout with a store also has the general database commands in that requirement. Amended 2026-12-07 (phase-h): the SQLite store creates the widget table from a schema statement, not a migration.
 
 The project rendered from `template/` MUST contain exactly one worked
 example, made of two operations named `widget.create` and `widget.get`, each
@@ -1623,7 +1628,7 @@ wired through all three surfaces:
 | Piece | Where in the generated project | What it MUST contain |
 |---|---|---|
 | Types | `crates/api-types` | `pub struct CreateWidget { pub name: String }` and a response struct `Widget`, each deriving `Serialize`, `Deserialize`, `schemars::JsonSchema` and `utoipa::ToSchema`; plus the request struct for `widget.get` |
-| Storage | `crates/store-sqlite` | a migration under `migrations/` creating the widget table, and typed query functions to insert and to fetch a widget |
+| Storage | `crates/store-sqlite` | the widget table's `CREATE TABLE` statement, applied when the store opens, and typed functions to insert and to fetch a widget through the `sc-storage` contract (Amended 2026-12-07: phase-h, [ADR-RUN-0023](architecture.md), [ADR-RUN-0026](architecture.md)) |
 | Service | `crates/service` | `pub async fn create_widget(s: &Stores, input: CreateWidget) -> Result<Widget, OpError>` and the matching function for `widget.get` |
 | REST | `crates/daemon/src/routes.rs` | `POST /ops/widget.create` and `POST /ops/widget.get`, each an `axum` handler annotated with `#[utoipa::path(...)]`, registered with `utoipa_axum` `routes!` on an `OpenApiRouter`, returning `Envelope<Widget>` |
 | MCP | `crates/daemon/src/mcp.rs` (only when option `mcp` is `true`) | `rmcp` `#[tool]` methods named `widget_create` and `widget_get`, taking `Parameters<...>` of the same `api-types` request structs and returning through `.into_mcp()`. The service returned by `mcp::service` MUST be an `rmcp` `StreamableHttpService` configured in stateless mode, and the template MUST NOT contain an MCP session store |
@@ -1644,7 +1649,7 @@ function does not depend on it.
    Nothing in the `sc-runtime` crate may depend on it.
 3. The template MUST NOT contain a second example operation.
 
-**OPEN:** which generated crate or directory hosts the example test, and how
+OPEN: which generated crate or directory hosts the example test, and how
 it reaches the `cli` crate's request-construction and rendering functions and
 the `daemon` crate's router (library targets in `cli` and `daemon`, or
 another arrangement), is not decided. Whichever crate hosts it needs
@@ -1652,9 +1657,9 @@ another arrangement), is not decided. Whichever crate hosts it needs
 dependency rules count normal dependencies only
 ([NFR-RUN-0001](requirements.md)).
 
-**OPEN:** the name of the example test function is not decided.
+OPEN: the name of the example test function is not decided.
 
-**OPEN:** the fields of `Widget`, the name and fields of the `widget.get`
+OPEN: the fields of `Widget`, the name and fields of the `widget.get`
 request struct, the name of the `widget.get` service function, the widget
 table's columns, and the spelling of the two CLI commands and their
 arguments are not stated.
@@ -1985,6 +1990,7 @@ use and the path CI tests cannot drift apart.
 ## REQ-RUN-0307: sc-lint consumer install
 
 **Status:** Active  
+**Version:** 0.2.0  
 
 ### Requirement Statement
 
@@ -2001,9 +2007,9 @@ retired.
    `minimum_version`. `sc-lint.toml` is the consumer pin.
    The only additional invocation wiring is the three analyzer entries below.
 3. The public recipes are `setup`, `lint`, `test`, and `upgrade`.
-4. The consumer-owned recipe `db-prepare` regenerates the checked-in `sqlx`
-   offline query data in `crates/store-sqlite/.sqlx/`. It MUST survive a
-   later `sc-lint init`.
+4. Amended 2026-12-07: removed with offline query data. Phase-h stores
+   have no offline query data and no `db-prepare` step
+   ([ADR-RUN-0301](architecture.md), point 1).
 5. The recipe names `lint` and `test` are the standard SC base command names
    and MUST NOT be changed. `setup` and `upgrade` are part of the same
    public set.
@@ -2022,8 +2028,7 @@ retired.
 sc-lint owns the `just` and lint install, so a generated project picks up
 rule changes from sc-lint. The template commits the consumer pin and the
 bootstrap file that `sc-lint init --just` expects, and it does not freeze a
-hand-written lint policy. `db-prepare` is the project's own recipe and has to
-remain after a later init.
+hand-written lint policy.
 
 ### Success Criteria
 
@@ -2032,14 +2037,13 @@ remain after a later init.
    exists. `template/` contains no placeholder `Justfile` that stands in
    for this install.
 2. In a project generated from `wizard/fixtures/sqlite-mcp.json`,
-   `just --list` shows `setup`, `lint`, `test`, `upgrade`, and `db-prepare`.
+   `just --list` shows `setup`, `lint`, `test`, and `upgrade`. Amended
+   2026-12-07: `db-prepare` removed.
 3. In that project `just lint` and `just test` exit 0 with no edits.
-4. In that project, copy `crates/store-sqlite/.sqlx/` to a directory outside
-   the project, delete the original, and run `just db-prepare`: it recreates
-   the directory, and `diff -r` of the copy and the recreated directory
-   prints nothing. After customization, repeated native `sc-lint init --just`
+4. Amended 2026-12-07: the `db-prepare` check is removed with offline
+   query data. After customization, repeated native `sc-lint init --just`
    and the public `just setup` and `just upgrade` commands succeed and preserve
-   the SDK's custom profiles, `db-prepare`, and edited external boundary policy.
+   the SDK's custom profiles and edited external boundary policy.
 5. The rendered `.github/workflows/ci.yml` has at least one `run:` step that
    is `just lint` and at least one that is `just test`; every `run:` step
    that lints or tests is one of those two; the file contains no direct
@@ -2070,7 +2074,7 @@ Fresh generation derives inventory only from selected application crates and
 allowed direct edges (ADR-RUN-0303), omitting disabled store/MCP components.
 After setup it is consumer-owned: later setup/upgrade and repeated
 `sc-lint init --just` must preserve policy edits, analyzer declarations, both
-profiles and `db-prepare`. Bootstrap execution receipts must identify all three
+profiles (Amended 2026-12-07: `db-prepare` removed). Bootstrap execution receipts must identify all three
 exact analyzer commands and zero statuses; TOML inspection alone is insufficient.
 ADR-RUN-0005 records the active contract. Native repeated initialization
 must succeed while preserving customized consumer files. Historical Phase C
@@ -2081,30 +2085,40 @@ evidence records the 0.8.4 exit-3 behavior and remains unchanged.
 ## REQ-RUN-0308: Generated `store-sqlite` crate
 
 **Status:** Active  
+**Version:** 0.2.0  
 
 ### Requirement Statement
 
+Amended 2026-12-07 (phase-h, [ADR-RUN-0023](architecture.md),
+[ADR-RUN-0026](architecture.md)): the crate stores through
+`sc-runtime-db-sqlite` and the `sc-storage` contract and has no `sqlx`
+dependency.
+
 `crates/store-sqlite` in a project rendered from `template/` is template
 code that the project owns. The `sc-runtime` crate constructs nothing in it.
-It MUST have these properties:
+Its properties:
 
 | Aspect | Requirement |
 |---|---|
-| Driver | depends on `sqlx` 0.9 with the `sqlite` feature. Only a `store-*` crate has a direct `sqlx` dependency. Amended 2026-10-25: `store-postgres` and `store-mysql` are the other engine crates |
-| Pools | two `sqlx` SQLite pools on the same database file: a read pool of N connections, and a write pool of exactly 1 connection; all writes go through the write pool |
-| Journal mode | WAL (write-ahead logging) is turned on when the pools are opened |
-| Migrations | SQL files in `crates/store-sqlite/migrations/`, embedded in the binary with `sqlx::migrate!` and run when the store is opened |
-| Queries | written with `sqlx`'s compile-time-checked macros (`query!`, `query_as!`) |
-| Database URL variable | `crates/store-sqlite/sqlx.toml` names `SQLITE_DATABASE_URL` as the variable the `sqlx` macros read, so a second store crate with a different variable can build in the same workspace later |
-| Offline data | `crates/store-sqlite/.sqlx/` is produced by `just db-prepare`. It is checked in to git in this repository as `template/crates/store-sqlite/.sqlx/` and rendered into every generated project, which checks it in with its first commit |
-| Public API | `open(cfg) -> Result<Store>`, which opens both pools and runs the migrations, plus typed async query functions (for the example: insert a widget, fetch a widget) |
+| Driver | depends on `sc-runtime-db-sqlite`, the SQLite adapter, and on `sc-storage`; it has no `sqlx` dependency. Only a `store-*` crate has a direct `sqlx` dependency: `store-postgres` and `store-mysql`, the other engine crates. Amended 2026-10-25; amended 2026-12-07 |
+| Connections | one `sc_runtime_db_sqlite::SharedDb` on the database file: its read pool serves reads, and its single writer connection serves every write. Amended 2026-12-07 |
+| Journal mode | WAL (write-ahead logging) is turned on when the store is opened |
+| Schema | the widget table's `CREATE TABLE IF NOT EXISTS` statement is a constant in the crate, applied with `SharedDb::apply_schema` when the store is opened. The crate has no `migrations/` directory. Amended 2026-12-07 |
+| Queries | go through the `sc-storage` `Reader`, `Writer` and `Transactional` traits on the `SharedDb`. The crate uses no `sqlx` query macros. Amended 2026-12-07 |
+| Widget id | a new widget's id is a UUID v4 generated in Rust. Amended 2026-12-07 |
+| Public API | `open(cfg) -> Result<Store>`, which opens the `SharedDb` and applies the schema, plus typed async functions (for the example: insert a widget, fetch a widget). Amended 2026-12-07 |
 | Callers | A two-store layout: the adaptor depends on each `store-*` crate whose rows it moves, and `service` depends on the adaptor. A one-store layout has no adaptor, and `service` depends on that store. `daemon` and `cli` do not depend on a store crate. REST handlers, MCP tools, and the CLI never call a store crate. Amended 2026-10-25 |
 
-The crate MUST NOT contain a write actor, a queue or any other custom
-concurrency code; the two-pool arrangement is the whole mechanism.
+Amended 2026-12-07: the rows for `sqlx.toml` and its URL variable and for
+offline query data in `.sqlx/` are removed; the crate has neither.
 
-**OPEN:** the value of N (the read pool size) and whether it is configurable
-are not stated.
+Custom concurrency code is a write actor, a queue, or any other thread,
+task or channel that the crate defines to order its own reads and writes.
+The `SharedDb` writer in `sc-runtime-db-sqlite` is the whole concurrency
+mechanism. Amended 2026-12-07.
+
+OPEN: the size of the `SharedDb` read pool and whether the generated
+project makes it configurable are not stated. Amended 2026-12-07.
 
 `open` takes `OpenConfig { url: String }` and returns `StoreError` with
 `StoreCode` (`Connection`, `Query`, `Migration`, `NotFound`, `Conflict`,
@@ -2124,46 +2138,50 @@ per-user directory resolved by sc-transport, or an explicitly supplied path;
 its default location is undecided
 ([REQ-TRN-0002](sc-transport/requirements.md)).
 
+**MUST statements:**
+
+- `crates/store-sqlite` MUST match the store-sqlite property table.
+
+**MUST NOT statements:**
+
+- `crates/store-sqlite` MUST NOT contain custom concurrency code.
+
 ### Rationale
 
-SQLite allows one writer at a time. Many read connections plus one write
-connection, with WAL on, is the standard `sqlx` arrangement: it is correct
-under concurrent requests with no custom code, where a single shared pool
-can produce "database is locked" errors. A batched write actor is the known
-upgrade for a project that measures write contention and is deliberately not
-in v0.1. One crate per database with its own URL variable is what `sqlx` 0.9
-requires for checked queries, and is what lets `store-postgres` be added
-beside this crate later. Offline data in git lets the project build in CI
-and on a fresh clone without a database.
+SQLite allows one writer at a time. `sc-runtime-db-sqlite` is a copy of the
+measured atm-core writer: one write connection plus a read pool, with WAL on
+([ADR-RUN-0023](architecture.md)). Using it through the `sc-storage` contract
+([ADR-RUN-0026](architecture.md)) keeps this crate free of concurrency code.
+Applying a schema
+statement on open needs no build-time database, so the crate builds in CI and
+on a fresh clone with no offline query data. `store-postgres` and
+`store-mysql` keep `sqlx`, each with its own URL variable. Amended 2026-12-07.
 
 ### Success Criteria
 
-1. In a generated project, with `SQLITE_DATABASE_URL` unset,
-   `SQLX_OFFLINE=true cargo build -p <project>-store-sqlite` exits 0.
+1. In a generated project, with no database URL variable set and no
+   `.sqlx/` directory, `cargo build -p <project>-store-sqlite` exits 0.
    The template workspace, before sprint `b-8` renders the package name,
    builds `-p store-sqlite --manifest-path template/Cargo.toml`. Amended
-   2026-10-25.
+   2026-10-25; amended 2026-12-07.
 2. A test opens a `Store` on a tempdir database and issues at least 100
    inserts from concurrently running tasks; every insert returns `Ok`, none
    fails with a busy or locked error, and a count query then returns the
    number inserted.
 3. A test opens a `Store` on an empty tempdir database and asserts the widget
-   table exists afterwards (migrations ran), and that
-   `PRAGMA journal_mode` returns `wal`.
-4. Rendered `crates/store-sqlite/sqlx.toml` names `SQLITE_DATABASE_URL`. In
-   the `randlee/sc-runtime` repository,
-   `git ls-files template/crates/store-sqlite/.sqlx` lists at least one
-   file, and a freshly rendered project contains the same files under
-   `crates/store-sqlite/.sqlx/` (`diff -r` prints nothing). A freshly
-   rendered project has no commit, so `git ls-files` inside it proves
-   nothing and is not used.
+   table exists afterwards (the schema was applied), and that
+   `PRAGMA journal_mode` returns `wal`. Amended 2026-12-07.
+4. `template/crates/store-sqlite` in the `randlee/sc-runtime` repository, and
+   `crates/store-sqlite` in a freshly rendered project, contain no
+   `migrations/` directory, no `sqlx.toml` and no `.sqlx/` directory.
+   Amended 2026-12-07.
 5. `cargo metadata` in the generated project shows `sqlx` as a direct
-   dependency of each `store-*` crate that layout renders, and of no other
-   generated crate. Amended 2026-10-25. A layout that renders only
-   `store-sqlite` still shows `sqlx` on that crate alone.
-6. Inspect the source: the write pool is built with a maximum of 1
-   connection, and every `INSERT`, `UPDATE` or `DELETE` query function uses
-   it.
+   dependency of each rendered `store-postgres` or `store-mysql` crate, and
+   of no other generated crate. A layout that renders only `store-sqlite`
+   shows no direct `sqlx` dependency. Amended 2026-10-25; amended 2026-12-07.
+6. Inspect the source: every insert, update or delete in the crate calls the
+   `sc-storage` `Writer` or `Transactional` traits on its `SharedDb`, and the
+   crate defines no writer thread, channel or queue. Amended 2026-12-07.
 
 ---
 
@@ -2842,18 +2860,33 @@ A layout with no database renders none of these commands.
 2. A flag removes those three commands.
 3. An application command calls the same delete operation through its own CLI command, MCP tool, and HTTP route.
 
-## REQ-RUN-0332: Optional shared cron command projections
+## REQ-RUN-0333: Generated applications use storage traits and one table management function
 
-Phase C target, planned: generation defaults `cron_commands` to false. When
-explicitly selected with cron enabled, the generated application wires the
-same standard start/end/list DTO/handler into its CLI and HTTP and, only when
-MCP is selected, MCP. REQ-CRNC-0001/0002 governs JSON, errors and existing
-Rust/Python/Monty options. Feature-off core and generated builds gain no
-scheduler/server dependency from DTO use. This amends REQ-RUN-0301's optional
-cron composition and REQ-RUN-0401/0402/0403's schema/fixture key set; a docs-only
-example or DTO library does not satisfy selected generation. REQ-RUN-0702's
-shared public release includes the optional new adapter. CLI clients remain
-free of cron/server implementation under NFR-RUN-0001.
+**Status:** Proposed
+**Version:** 0.2.0
+**Created:** 2026-12-02
+**Last Updated:** 2026-12-05
+**Owner:** sc-runtime maintainers
+
+### Requirement Statement
+
+**MUST statements:**
+
+- A generated application MUST store its rows only through the storage traits.
+- A generated application MUST run every table statement through one table management function.
+- With the cron option, a generated application MUST pass its application database to the cron scheduler.
+
+### Rationale
+
+Plan item 9 gives generated applications one storage path and one table management point.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] Generated row storage uses the storage traits.
+- [ ] Generated table creation and updates occur in one function.
+- [ ] Generated cron setup receives the application database.
 
 ## REQ-RUN-0401: Options contract `wizard/answers.schema.json`
 
@@ -3835,18 +3868,8 @@ workflow bypass or publication authority follows from these declarations.
 
 ## NFR-RUN-0001: A CLI never links server-side dependencies
 
-**Phase C planned amendment, owned by c-1:** the closed generated-CLI allowlist
-below additionally permits defaults-only sc-cron-commands DTOs when standard
-cron commands are explicitly selected, directly or through api-types. This is
-the sole shared CronRequest identity, not a copied wire DTO. The exception
-introduces no scheduler/server/SQLite/Tokio/Monty dependency through the adapter
-edge and changes
-none of the existing forbidden normal edges. C-3's isolated CLI graph proof
-and c-4's registry repetition verify the amended rule; default-off generation
-is unchanged. REQ-CRNC-0002/NFR-CRNC-0001 and ADR-RUN-0019 govern that narrow
-optional adapter edge.
-
 **Status:** Active  
+**Version:** 0.1.0  
 
 ### Requirement Statement
 
@@ -3892,7 +3915,7 @@ may contain `axum`, `rmcp`, and `sqlx` because cargo unifies the `server`
 feature. Splitting `sc-transport` and `sc-command` into client and server
 crates is rejected for v0.1. a-5 does not run that command. The measurement
 is the sprint a-1 evidence record in `docs/architecture.md`.  
-**OPEN:** the recipe or command by which a generated project builds and
+Open question: the recipe or command by which a generated project builds and
 releases its `cli` binary (so that it is built with `-p`) is not decided. The
 public recipes of the sc-lint 0.8.4 install do not include a build recipe.
 
@@ -4483,6 +4506,7 @@ into four different lists of banned constructs.
 ## NFR-RUN-0010: Daemon-process tests run on an isolated machine; no test daemon
 
 **Status:** Active  
+**Version:** 0.1.0  
 
 ### Requirement Statement
 
@@ -4563,11 +4587,11 @@ undecided ([REQ-TRN-0002](sc-transport/requirements.md)).
    v0.1 of this repository (decided by the owner). In v0.1 the isolated
    machine for this repository's own tests is the CI runner.
 
-**OPEN:** the standard wording of what `just test` runs is not decided: only
+Open question: the standard wording of what `just test` runs is not decided: only
 host-safe tests, or also the daemon-process tests by executing them inside an
 isolated machine when one can be started. It belongs to the standard SC
 `just` system (sc-lint) and applies to every repository, not only this one.  
-**OPEN:** beyond the binding Phase B generated SIGINT/SIGTERM scheme above,
+Open question: beyond the binding Phase B generated SIGINT/SIGTERM scheme above,
 how other tests of obligation 2 are selected and detect an isolated machine
 (a runner marker, cargo test filter, `#[ignore]`, or separate `just` recipe)
 is not decided. If that broader answer adds a `just` recipe, the closed
@@ -4632,63 +4656,75 @@ production Rust imports, and Cargo normal/build transitive trees for supported
 production features. Dev-only fixtures remain permitted. The Monty registry
 and optional adapters are documented in [the generated example](sc-cron/monty-generated-example.md).
 
-<!-- run-gh3i draft: proposed records below -->
+---
 
-## REQ-RUN-0333: Generated applications use the published storage adapters
+## NFR-RUN-0101: Performance meets or exceeds atm-core
 
-**Status:** Proposed  
-**Version:** 0.1.0  
-**Created:** 2026-12-02  
-**Last Updated:** 2026-12-02  
-**Owner:** sc-runtime maintainers  
+**Status:** Proposed
+**Version:** 0.2.0
+**Created:** 2026-12-06
+**Last Updated:** 2026-12-06
+**Owner:** arch-ai
 
 ### Requirement Statement
 
-Definitions: A generated application is the workspace that the template produces. The server engine is Postgres or MySQL. The cargo tree of a generated application is the output of `cargo tree --workspace -e normal --prefix none` in it. A round-trip test of a row type writes one row of that type through `Storage<T>` to a database whose tables the application's schema spec created, reads the row back and compares every column. A schema spec is the value of the type `SchemaSpec` that one schema owner gives to register its schema. A row type is a Rust type that implements `StorageRow`. `sc-runtime-db-sqlite` is the workspace crate that implements the storage traits on SQLite. `sc-runtime-db-sqlx` is the workspace crate that implements the storage traits on Postgres and MySQL with the `sqlx` library. `sc-cron` is the workspace crate that holds the cron scheduler. A cargo feature is a named entry of the `[features]` table of a crate's `Cargo.toml`. The scheduler is the component of `sc-cron` that runs schedules when they are due. Cron is the scheduler feature of a generated application. The no-database layout is the template choice that generates an application with no database. An application database is a database that a generated application opens for its own rows.
-
 **MUST statements:**
 
-- A generated application with SQLite MUST store its rows through `sc-runtime-db-sqlite`.
-- A generated application with a server engine MUST store that engine's rows through `sc-runtime-db-sqlx`.
-- A generated application MUST select its server engine with a cargo feature of `sc-runtime-db-sqlx`.
-- A generated daemon with cron MUST pass the storage of an application database to the cron scheduler.
-- A generated daemon with cron and SQLite MUST pass the storage of the SQLite database by default.
-- Generation MUST reject cron together with the no-database layout.
-- A generated application MUST ship one schema spec for its own tables.
-- A generated daemon MUST register every schema spec of its application before it accepts a request.
-- A generated daemon with cron MUST register the schema spec of `sc-cron` before it starts the cron scheduler.
-- A generated application MUST have one round-trip test for each of its row types.
-- A round-trip test MUST run on each engine that the application was generated for.
+- On the release source, the SQLite write and transaction benchmarks MUST reach median rates of at least 140,000 and 24,000 row writes per second respectively, each at least the atm-core median on the same host.
+- On the release source, the SQLite write benchmark MUST complete with zero errors.
+- On the release source, the SQLite write benchmark MUST reach at least the median write rate of atm-core on the same host.
+- The hook benchmark MUST run the same hook through sc-cron as a monty-invoke job.
+- The hook benchmark MUST run that same hook through sc-cron as a Python job.
+- The hook benchmark MUST run that same hook through sc-cron as a bash job.
+- The three hook jobs MUST read the same input.
+- The three hook jobs MUST produce the same output.
+- The hook benchmark MUST report cold latency, the first call on a new invoker, separately from warm latency, later calls with the same source.
+- The hook benchmark MUST publish each job's median call latency in `site/reports/`.
+- The hook benchmark MUST publish each job's 99th percentile call latency in `site/reports/`.
 
 **MUST NOT statements:**
 
-- The cargo tree of a generated application MUST NOT list `sqlx-sqlite`.
-- The cargo tree of a generated application MUST NOT list two versions of `libsqlite3-sys`.
-- A generated application MUST NOT call `sqlx::query!`.
-- A generated application MUST NOT call `sqlx::query_as!`.
-- A generated application MUST NOT contain a `.sqlx` directory.
-- A generated application MUST NOT contain a `migrations` directory.
+- The hook benchmark MUST NOT fail a build or release until a pass threshold is approved.
 
 ### Rationale
 
-One storage path per engine for application rows and cron rows (PRD-STO-2, PRD-CRON-3, PRD-CRON-4). An application with SQLite links one SQLite client library. The owner ruled on 2026-12-02 that compile-time-checked `query!` is given up, because the SQL is generated, and that a round-trip test per row type is added; schemas follow ADR-RUN-0024.
+Performance must meet or exceed the corresponding atm-core median for both SQLite cases; Rand raised the median floors to 140,000 row writes/s for write and 24,000 row writes/s for transaction after the phase-h campaign. The hook benchmark is a comparable report; its threshold is open (phase-h PRD section 8, item 2).
 
 ### Success Criteria
 
 **Acceptance Criteria:**
 
-- [ ] The generation test for each database layout builds and its cargo tree passes both MUST NOT checks.
-- [ ] The generation test with cron and the `none` layout fails with the cron-needs-a-database error.
-- [ ] A generated daemon test writes a schedule and reads it from the application's SQLite file.
-- [ ] The generation test for each database layout runs the generated round-trip tests, and they pass.
-- [ ] `rg 'query!|query_as!'` over a generated application prints nothing, and it has no `.sqlx` and no `migrations` directory.
-- [ ] A generated daemon test starts on an empty database and reads the stored version of the application's schema owner and of `sc-cron`.
+- [ ] The SQLite campaign report in `site/reports/` shows the floor and the atm-core comparison at the release tag.
+- [ ] The hook report in `site/reports/` shows cold and warm median and 99th percentile latency for each of the three jobs at the release tag.
 
-### Related Documents
+---
 
-**Architecture Decisions:**
+## NFR-RUN-0102: Each crate stays within its approved size
 
-- ADR-RUN-0023
-- ADR-RUN-0024
-- ADR-RUN-0301
-- ADR-RUN-0305
+**Status:** Proposed
+**Version:** 0.2.0
+**Created:** 2026-12-06
+**Last Updated:** 2026-12-06
+**Owner:** arch-ai
+
+### Requirement Statement
+
+**MUST statements:**
+
+- Continuous integration MUST fail if sc-lint counts more production lines for a crate than its frozen budget in [Phase H PRD section 7](plans/phase-h/sc-cron-split-prd.md#7-size-and-footprint).
+
+**MUST NOT statements:**
+
+- A per-crate budget change MUST NOT merge in the same pull request as code scored against that budget.
+- A production-line count exclusion change MUST NOT merge in the same pull request as the code the exclusion measures.
+
+### Rationale
+
+Phase-h removes code overall; the budgets keep each crate at its approved size (phase-h PRD section 7).
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A pull request one line over budget fails.
+- [ ] A pull request at exactly the budget passes.

@@ -41,34 +41,6 @@
     "cron": {
       "type": "boolean",
       "default": false
-    },
-    "cron_commands": {
-      "type": "boolean",
-      "default": false
     }
-  },
-  "allOf": [
-    {
-      "if": {
-        "properties": {
-          "cron_commands": {
-            "const": true
-          }
-        },
-        "required": [
-          "cron_commands"
-        ]
-      },
-      "then": {
-        "properties": {
-          "cron": {
-            "const": true
-          }
-        },
-        "required": [
-          "cron"
-        ]
-      }
-    }
-  ]
+  }
 }

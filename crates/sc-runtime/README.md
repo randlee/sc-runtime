@@ -1,54 +1,55 @@
 # sc-runtime
 
-`sc-runtime` 0.1.0 is published on crates.io under the MIT license. The repository is <https://github.com/randlee/sc-runtime>. It is published after `sc-config`, `sc-transport`, and `sc-command`.
+Daemon assembly for the sc-runtime workspace: one instance lock, the project's
+stores, one router, and one listener, with graceful shutdown. The application
+loads its configuration first and passes a `DaemonConfig` and an
+`sc_transport::AppName` to `Daemon::builder`; this crate does not read a config
+file. It builds on `sc-transport` (endpoint, listener) and `sc-command`
+(request envelope).
 
-`sc-runtime` assembles one daemon: the instance lock, the project's stores,
-one router, and one listener. The application loads configuration before
-`Daemon::builder`. This crate does not read a config file and does not depend
-on `sc-config`.
+`run` is available only after `stores` and `routes` are set; `mcp` is optional.
+Inside `run` the order is signals, instance lock, stores, routes and optional
+MCP, then bind. SIGINT, SIGTERM, and Windows Ctrl-C stop accepting
+connections, drain in-flight requests up to a bound, and return `Ok(())`.
+Each request has a handler timeout. Applications with background work can use
+`run_with_cleanup` to stop and join their tasks after the listener is disposed.
 
-`run` is available only after `stores` and `routes`. `mcp` is optional.
-Inside `run` the order is signals, lock, stores, routes and optional MCP,
-then bind. On Windows, Ctrl-C is registered and polled before the lock.
-SIGINT, SIGTERM, and Windows Ctrl-C stop accepting connections, drain
-in-flight requests up to a bound, and return `Ok(())`. Each request has a
-handler timeout.
+Built-in routes: `GET /health` is a liveness probe (it does not check stores),
+`GET /openapi.json` serves the project router's OpenAPI document, and an rmcp
+service passed to `mcp` is mounted at `/mcp`.
 
-Applications with background work can use ready-state
-`run_with_cleanup(|| async { /* stop and join application tasks */ })`.
-The callback runs on success and startup errors after the listener is disposed,
-while successful stores, the instance lock, and the runtime logger remain owned.
-Unused startup closures drop before cleanup, so an ownership-channel receiver
-can observe that no worker started. Await the run future to completion; dropping
-it cannot await cleanup. `run()` keeps its existing behavior with empty cleanup.
+## Example
 
 ```rust,no_run
-use sc_runtime::{Daemon, DaemonConfig};
+use sc_runtime::{Daemon, DaemonConfig, RuntimeError};
 use sc_transport::AppName;
 use utoipa_axum::router::OpenApiRouter;
 
 #[tokio::main(flavor = "current_thread")]
-async fn main() -> Result<(), sc_runtime::RuntimeError> {
-    let app = AppName::new("my-app").expect("app name");
+async fn main() -> Result<(), RuntimeError> {
+    let app = AppName::new("my-app").expect("valid app name");
     let config = DaemonConfig::default();
     Daemon::builder(&app, &config)
         .stores(|| async { Ok(()) })
         .routes(|()| OpenApiRouter::new())
         .run()
-        .await?;
-    Ok(())
+        .await
 }
 ```
 
-`GET /health` is a liveness probe. It returns status 200 and an
-`sc_command::Envelope` success body (`{ "status": "ok" }`) while the process
-is serving HTTP. It does not check stores or other dependencies. A project
-that needs dependency-aware readiness registers its own route, such as
-`GET /ready`, on the project router. `sc-runtime` does not reserve that path
-and does not treat `/health` as readiness.
+Crate-root exports: `Daemon`, `DaemonBuilder`, `DaemonConfig`, `RuntimeError`,
+`RuntimeErrorKind`, and `mcp_request_body`.
 
-`GET /openapi.json` returns the OpenAPI document from the project's router.
-An rmcp service passed to `mcp` is mounted at `/mcp`.
+## Feature flags
 
-The in-process fixture `sc_runtime::testing::DaemonFixture` is behind the
-non-default feature `test-util`. A production build leaves that feature off.
+- `test-util` (off by default): enables `sc_runtime::testing::DaemonFixture`,
+  an in-process daemon for tests, and pulls in `tempfile` and
+  `sc-transport/test-hooks`. Leave it off in production builds.
+
+## MSRV
+
+Rust 1.98.1.
+
+## License
+
+MIT

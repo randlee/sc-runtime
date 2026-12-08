@@ -1,0 +1,919 @@
+{
+  "utc": "2026-12-07T16:37:09.114069+00:00",
+  "elapsed_seconds": 10.068121292017167,
+  "processes": {
+    "3014": {
+      "before": {
+        "cpu_time": "20:52.32",
+        "command": "/Applications/Claude.app/Contents/MacOS/Claude"
+      },
+      "after": {
+        "cpu_time": "20:52.35",
+        "command": "/Applications/Claude.app/Contents/MacOS/Claude"
+      }
+    },
+    "3253": {
+      "before": {
+        "cpu_time": "0:00.10",
+        "command": "/Applications/Claude.app/Contents/Frameworks/Electron Framework.framework/Helpers/chrome_crashpad_handler"
+      },
+      "after": {
+        "cpu_time": "0:00.10",
+        "command": "/Applications/Claude.app/Contents/Frameworks/Electron Framework.framework/Helpers/chrome_crashpad_handler"
+      }
+    },
+    "3342": {
+      "before": {
+        "cpu_time": "20:31.98",
+        "command": "/Applications/Claude.app/Contents/Frameworks/Claude Helper.app/Contents/MacOS/Claude Helper"
+      },
+      "after": {
+        "cpu_time": "20:31.98",
+        "command": "/Applications/Claude.app/Contents/Frameworks/Claude Helper.app/Contents/MacOS/Claude Helper"
+      }
+    },
+    "3343": {
+      "before": {
+        "cpu_time": "1:16.37",
+        "command": "/Applications/Claude.app/Contents/Frameworks/Claude Helper.app/Contents/MacOS/Claude Helper"
+      },
+      "after": {
+        "cpu_time": "1:16.37",
+        "command": "/Applications/Claude.app/Contents/Frameworks/Claude Helper.app/Contents/MacOS/Claude Helper"
+      }
+    },
+    "3373": {
+      "before": {
+        "cpu_time": "47:25.67",
+        "command": "/Applications/Claude.app/Contents/Frameworks/Claude Helper (Renderer).app/Contents/MacOS/Claude Helper (Renderer)"
+      },
+      "after": {
+        "cpu_time": "47:25.67",
+        "command": "/Applications/Claude.app/Contents/Frameworks/Claude Helper (Renderer).app/Contents/MacOS/Claude Helper (Renderer)"
+      }
+    },
+    "3407": {
+      "before": {
+        "cpu_time": "0:00.00",
+        "command": "/Applications/Claude.app/Contents/Helpers/disclaimer"
+      },
+      "after": {
+        "cpu_time": "0:00.00",
+        "command": "/Applications/Claude.app/Contents/Helpers/disclaimer"
+      }
+    },
+    "3408": {
+      "before": {
+        "cpu_time": "0:00.00",
+        "command": "/Applications/Claude.app/Contents/Helpers/disclaimer"
+      },
+      "after": {
+        "cpu_time": "0:00.00",
+        "command": "/Applications/Claude.app/Contents/Helpers/disclaimer"
+      }
+    },
+    "3409": {
+      "before": {
+        "cpu_time": "4:21.34",
+        "command": "/opt/homebrew/Cellar/python@3.11/3.11.16/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python"
+      },
+      "after": {
+        "cpu_time": "4:21.35",
+        "command": "/opt/homebrew/Cellar/python@3.11/3.11.16/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python"
+      }
+    },
+    "3418": {
+      "before": {
+        "cpu_time": "0:00.00",
+        "command": "/Applications/Claude.app/Contents/Helpers/disclaimer"
+      },
+      "after": {
+        "cpu_time": "0:00.00",
+        "command": "/Applications/Claude.app/Contents/Helpers/disclaimer"
+      }
+    },
+    "3469": {
+      "before": {
+        "cpu_time": "292:47.86",
+        "command": "/opt/homebrew/opt/herdr/bin/herdr"
+      },
+      "after": {
+        "cpu_time": "292:48.93",
+        "command": "/opt/homebrew/opt/herdr/bin/herdr"
+      }
+    },
+    "3472": {
+      "before": {
+        "cpu_time": "7:08.98",
+        "command": "/opt/homebrew/Cellar/python@3.14/3.14.7/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/Python"
+      },
+      "after": {
+        "cpu_time": "7:09.00",
+        "command": "/opt/homebrew/Cellar/python@3.14/3.14.7/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/Python"
+      }
+    },
+    "3484": {
+      "before": {
+        "cpu_time": "30:23.40",
+        "command": "/opt/homebrew/Cellar/python@3.14/3.14.7/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/Python"
+      },
+      "after": {
+        "cpu_time": "30:23.45",
+        "command": "/opt/homebrew/Cellar/python@3.14/3.14.7/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/Python"
+      }
+    },
+    "3486": {
+      "before": {
+        "cpu_time": "33:20.00",
+        "command": "/opt/homebrew/Cellar/python@3.14/3.14.7/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/Python"
+      },
+      "after": {
+        "cpu_time": "33:20.04",
+        "command": "/opt/homebrew/Cellar/python@3.14/3.14.7/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/Python"
+      }
+    },
+    "3487": {
+      "before": {
+        "cpu_time": "26:29.96",
+        "command": "/opt/homebrew/Cellar/python@3.14/3.14.7/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/Python"
+      },
+      "after": {
+        "cpu_time": "26:30.00",
+        "command": "/opt/homebrew/Cellar/python@3.14/3.14.7/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/Python"
+      }
+    },
+    "3491": {
+      "before": {
+        "cpu_time": "26:11.39",
+        "command": "/opt/homebrew/Cellar/python@3.14/3.14.7/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/Python"
+      },
+      "after": {
+        "cpu_time": "26:11.56",
+        "command": "/opt/homebrew/Cellar/python@3.14/3.14.7/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/Python"
+      }
+    },
+    "3493": {
+      "before": {
+        "cpu_time": "27:13.98",
+        "command": "/opt/homebrew/Cellar/python@3.14/3.14.7/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/Python"
+      },
+      "after": {
+        "cpu_time": "27:14.15",
+        "command": "/opt/homebrew/Cellar/python@3.14/3.14.7/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/Python"
+      }
+    },
+    "3494": {
+      "before": {
+        "cpu_time": "25:29.99",
+        "command": "/opt/homebrew/Cellar/python@3.14/3.14.7/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/Python"
+      },
+      "after": {
+        "cpu_time": "25:30.04",
+        "command": "/opt/homebrew/Cellar/python@3.14/3.14.7/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/Python"
+      }
+    },
+    "3496": {
+      "before": {
+        "cpu_time": "30:30.98",
+        "command": "/opt/homebrew/Cellar/python@3.14/3.14.7/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/Python"
+      },
+      "after": {
+        "cpu_time": "30:31.03",
+        "command": "/opt/homebrew/Cellar/python@3.14/3.14.7/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/Python"
+      }
+    },
+    "3497": {
+      "before": {
+        "cpu_time": "26:25.78",
+        "command": "/opt/homebrew/Cellar/python@3.14/3.14.7/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/Python"
+      },
+      "after": {
+        "cpu_time": "26:25.94",
+        "command": "/opt/homebrew/Cellar/python@3.14/3.14.7/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/Python"
+      }
+    },
+    "3498": {
+      "before": {
+        "cpu_time": "29:20.90",
+        "command": "/opt/homebrew/Cellar/python@3.14/3.14.7/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/Python"
+      },
+      "after": {
+        "cpu_time": "29:21.10",
+        "command": "/opt/homebrew/Cellar/python@3.14/3.14.7/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/Python"
+      }
+    },
+    "3500": {
+      "before": {
+        "cpu_time": "27:16.99",
+        "command": "/opt/homebrew/Cellar/python@3.14/3.14.7/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/Python"
+      },
+      "after": {
+        "cpu_time": "27:17.17",
+        "command": "/opt/homebrew/Cellar/python@3.14/3.14.7/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/Python"
+      }
+    },
+    "3501": {
+      "before": {
+        "cpu_time": "0:19.85",
+        "command": "/opt/homebrew/Cellar/python@3.14/3.14.7/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/Python"
+      },
+      "after": {
+        "cpu_time": "0:19.85",
+        "command": "/opt/homebrew/Cellar/python@3.14/3.14.7/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/Python"
+      }
+    },
+    "3502": {
+      "before": {
+        "cpu_time": "31:53.01",
+        "command": "/opt/homebrew/Cellar/python@3.14/3.14.7/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/Python"
+      },
+      "after": {
+        "cpu_time": "31:53.06",
+        "command": "/opt/homebrew/Cellar/python@3.14/3.14.7/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/Python"
+      }
+    },
+    "3503": {
+      "before": {
+        "cpu_time": "30:02.16",
+        "command": "/opt/homebrew/Cellar/python@3.14/3.14.7/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/Python"
+      },
+      "after": {
+        "cpu_time": "30:02.22",
+        "command": "/opt/homebrew/Cellar/python@3.14/3.14.7/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/Python"
+      }
+    },
+    "3658": {
+      "before": {
+        "cpu_time": "0:00.00",
+        "command": "/Applications/Claude.app/Contents/Helpers/disclaimer"
+      },
+      "after": {
+        "cpu_time": "0:00.00",
+        "command": "/Applications/Claude.app/Contents/Helpers/disclaimer"
+      }
+    },
+    "4439": {
+      "before": {
+        "cpu_time": "0:00.00",
+        "command": "/Applications/Claude.app/Contents/Helpers/disclaimer"
+      },
+      "after": {
+        "cpu_time": "0:00.00",
+        "command": "/Applications/Claude.app/Contents/Helpers/disclaimer"
+      }
+    },
+    "4440": {
+      "before": {
+        "cpu_time": "3:59.05",
+        "command": "/opt/homebrew/Cellar/python@3.11/3.11.16/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python"
+      },
+      "after": {
+        "cpu_time": "3:59.06",
+        "command": "/opt/homebrew/Cellar/python@3.11/3.11.16/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python"
+      }
+    },
+    "4581": {
+      "before": {
+        "cpu_time": "0:12.89",
+        "command": "/Applications/Claude.app/Contents/Frameworks/Claude Helper.app/Contents/MacOS/Claude Helper"
+      },
+      "after": {
+        "cpu_time": "0:12.90",
+        "command": "/Applications/Claude.app/Contents/Frameworks/Claude Helper.app/Contents/MacOS/Claude Helper"
+      }
+    },
+    "4582": {
+      "before": {
+        "cpu_time": "0:13.22",
+        "command": "/Applications/Claude.app/Contents/Frameworks/Claude Helper.app/Contents/MacOS/Claude Helper"
+      },
+      "after": {
+        "cpu_time": "0:13.22",
+        "command": "/Applications/Claude.app/Contents/Frameworks/Claude Helper.app/Contents/MacOS/Claude Helper"
+      }
+    },
+    "36322": {
+      "before": {
+        "cpu_time": "0:00.02",
+        "command": "herdr"
+      },
+      "after": {
+        "cpu_time": "0:00.02",
+        "command": "herdr"
+      }
+    },
+    "36323": {
+      "before": {
+        "cpu_time": "0:00.03",
+        "command": "herdr"
+      },
+      "after": {
+        "cpu_time": "0:00.03",
+        "command": "herdr"
+      }
+    },
+    "45101": {
+      "before": {
+        "cpu_time": "0:00.31",
+        "command": "/Applications/Claude.app/Contents/Frameworks/Claude Helper (Renderer).app/Contents/MacOS/Claude Helper (Renderer)"
+      },
+      "after": {
+        "cpu_time": "0:00.31",
+        "command": "/Applications/Claude.app/Contents/Frameworks/Claude Helper (Renderer).app/Contents/MacOS/Claude Helper (Renderer)"
+      }
+    },
+    "54189": {
+      "before": {
+        "cpu_time": "0:00.03",
+        "command": "/opt/homebrew/Cellar/python@3.14/3.14.7/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/Python"
+      },
+      "after": {
+        "cpu_time": "0:00.03",
+        "command": "/opt/homebrew/Cellar/python@3.14/3.14.7/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/Python"
+      }
+    },
+    "56567": {
+      "before": {
+        "cpu_time": "0:00.03",
+        "command": "/opt/homebrew/Cellar/python@3.14/3.14.7/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/Python"
+      },
+      "after": {
+        "cpu_time": "0:00.03",
+        "command": "/opt/homebrew/Cellar/python@3.14/3.14.7/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/Python"
+      }
+    },
+    "56636": {
+      "before": {
+        "cpu_time": "0:00.25",
+        "command": "/Users/randlee/.cache/uv/environments-v2/jev-judge-20f00eea0d3355ef/bin/python3"
+      },
+      "after": {
+        "cpu_time": "0:01.30",
+        "command": "/Users/randlee/.cache/uv/environments-v2/jev-judge-20f00eea0d3355ef/bin/python3"
+      }
+    },
+    "56728": {
+      "before": {
+        "cpu_time": "0:00.03",
+        "command": "/opt/homebrew/Cellar/python@3.14/3.14.7/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/Python"
+      },
+      "after": {
+        "cpu_time": "0:00.03",
+        "command": "/opt/homebrew/Cellar/python@3.14/3.14.7/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/Python"
+      }
+    },
+    "57019": {
+      "before": {
+        "cpu_time": "0:00.02",
+        "command": "/opt/homebrew/Cellar/python@3.14/3.14.7/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/Python"
+      },
+      "after": {
+        "cpu_time": "0:00.02",
+        "command": "/opt/homebrew/Cellar/python@3.14/3.14.7/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/Python"
+      }
+    },
+    "57066": {
+      "before": {
+        "cpu_time": "0:00.02",
+        "command": "/opt/homebrew/Cellar/python@3.14/3.14.7/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/Python"
+      },
+      "after": {
+        "cpu_time": "0:00.02",
+        "command": "/opt/homebrew/Cellar/python@3.14/3.14.7/Frameworks/Python.framework/Versions/3.14/Resources/Python.app/Contents/MacOS/Python"
+      }
+    },
+    "57073": {
+      "before": {
+        "cpu_time": "0:00.02",
+        "command": "(Python)"
+      },
+      "after": null
+    },
+    "81626": {
+      "before": {
+        "cpu_time": "77:58.86",
+        "command": "/Applications/cmux.app/Contents/MacOS/cmux"
+      },
+      "after": {
+        "cpu_time": "77:59.21",
+        "command": "/Applications/cmux.app/Contents/MacOS/cmux"
+      }
+    },
+    "81657": {
+      "before": {
+        "cpu_time": "0:00.00",
+        "command": "/Applications/cmux.app/Contents/Resources/bin/cmux-paste-text-worker"
+      },
+      "after": {
+        "cpu_time": "0:00.00",
+        "command": "/Applications/cmux.app/Contents/Resources/bin/cmux-paste-text-worker"
+      }
+    },
+    "81873": {
+      "before": {
+        "cpu_time": "1:54.10",
+        "command": "/Users/randlee/Library/Application Support/cmux/cmux-cua/helper/com.cmuxterm.app/cmux Computer Use.app/Contents/MacOS/cmux-cua"
+      },
+      "after": {
+        "cpu_time": "1:54.11",
+        "command": "/Users/randlee/Library/Application Support/cmux/cmux-cua/helper/com.cmuxterm.app/cmux Computer Use.app/Contents/MacOS/cmux-cua"
+      }
+    },
+    "81907": {
+      "before": {
+        "cpu_time": "1:00.43",
+        "command": "/Users/randlee/Library/Application Support/cmux/cmux-cua/helper/com.cmuxterm.app/cmux Computer Use.app/Contents/MacOS/cmux-cua"
+      },
+      "after": {
+        "cpu_time": "1:00.43",
+        "command": "/Users/randlee/Library/Application Support/cmux/cmux-cua/helper/com.cmuxterm.app/cmux Computer Use.app/Contents/MacOS/cmux-cua"
+      }
+    },
+    "5895": {
+      "before": {
+        "cpu_time": "28:43.41",
+        "command": "herdr"
+      },
+      "after": {
+        "cpu_time": "28:43.64",
+        "command": "herdr"
+      }
+    },
+    "6608": {
+      "before": {
+        "cpu_time": "34:22.97",
+        "command": "/opt/homebrew/bin/claude"
+      },
+      "after": {
+        "cpu_time": "34:23.01",
+        "command": "/opt/homebrew/bin/claude"
+      }
+    },
+    "6687": {
+      "before": {
+        "cpu_time": "3:56.88",
+        "command": "/opt/homebrew/Cellar/python@3.11/3.11.16/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python"
+      },
+      "after": {
+        "cpu_time": "3:56.89",
+        "command": "/opt/homebrew/Cellar/python@3.11/3.11.16/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python"
+      }
+    },
+    "6815": {
+      "before": {
+        "cpu_time": "30:23.89",
+        "command": "/opt/homebrew/bin/claude"
+      },
+      "after": {
+        "cpu_time": "30:24.01",
+        "command": "/opt/homebrew/bin/claude"
+      }
+    },
+    "6835": {
+      "before": {
+        "cpu_time": "3:42.20",
+        "command": "/opt/homebrew/Cellar/python@3.11/3.11.16/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python"
+      },
+      "after": {
+        "cpu_time": "3:42.21",
+        "command": "/opt/homebrew/Cellar/python@3.11/3.11.16/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python"
+      }
+    },
+    "6930": {
+      "before": {
+        "cpu_time": "19:07.22",
+        "command": "/opt/homebrew/bin/claude"
+      },
+      "after": {
+        "cpu_time": "19:07.30",
+        "command": "/opt/homebrew/bin/claude"
+      }
+    },
+    "6950": {
+      "before": {
+        "cpu_time": "3:11.21",
+        "command": "/opt/homebrew/Cellar/python@3.11/3.11.16/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python"
+      },
+      "after": {
+        "cpu_time": "3:11.22",
+        "command": "/opt/homebrew/Cellar/python@3.11/3.11.16/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python"
+      }
+    },
+    "7462": {
+      "before": {
+        "cpu_time": "30:50.36",
+        "command": "/opt/homebrew/bin/claude"
+      },
+      "after": {
+        "cpu_time": "30:50.43",
+        "command": "/opt/homebrew/bin/claude"
+      }
+    },
+    "7481": {
+      "before": {
+        "cpu_time": "3:34.17",
+        "command": "/opt/homebrew/Cellar/python@3.11/3.11.16/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python"
+      },
+      "after": {
+        "cpu_time": "3:34.17",
+        "command": "/opt/homebrew/Cellar/python@3.11/3.11.16/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python"
+      }
+    },
+    "7645": {
+      "before": {
+        "cpu_time": "37:46.85",
+        "command": "/opt/homebrew/bin/claude"
+      },
+      "after": {
+        "cpu_time": "37:46.90",
+        "command": "/opt/homebrew/bin/claude"
+      }
+    },
+    "7664": {
+      "before": {
+        "cpu_time": "3:29.12",
+        "command": "/opt/homebrew/Cellar/python@3.11/3.11.16/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python"
+      },
+      "after": {
+        "cpu_time": "3:29.12",
+        "command": "/opt/homebrew/Cellar/python@3.11/3.11.16/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python"
+      }
+    },
+    "7705": {
+      "before": {
+        "cpu_time": "22:47.91",
+        "command": "/opt/homebrew/bin/claude"
+      },
+      "after": {
+        "cpu_time": "22:47.95",
+        "command": "/opt/homebrew/bin/claude"
+      }
+    },
+    "7723": {
+      "before": {
+        "cpu_time": "3:30.94",
+        "command": "/opt/homebrew/Cellar/python@3.11/3.11.16/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python"
+      },
+      "after": {
+        "cpu_time": "3:30.95",
+        "command": "/opt/homebrew/Cellar/python@3.11/3.11.16/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python"
+      }
+    },
+    "7928": {
+      "before": {
+        "cpu_time": "33:57.55",
+        "command": "/opt/homebrew/bin/claude"
+      },
+      "after": {
+        "cpu_time": "33:57.87",
+        "command": "/opt/homebrew/bin/claude"
+      }
+    },
+    "7946": {
+      "before": {
+        "cpu_time": "3:14.61",
+        "command": "/opt/homebrew/Cellar/python@3.11/3.11.16/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python"
+      },
+      "after": {
+        "cpu_time": "3:14.61",
+        "command": "/opt/homebrew/Cellar/python@3.11/3.11.16/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python"
+      }
+    },
+    "8075": {
+      "before": {
+        "cpu_time": "25:48.64",
+        "command": "/opt/homebrew/bin/claude"
+      },
+      "after": {
+        "cpu_time": "25:48.69",
+        "command": "/opt/homebrew/bin/claude"
+      }
+    },
+    "8094": {
+      "before": {
+        "cpu_time": "3:26.50",
+        "command": "/opt/homebrew/Cellar/python@3.11/3.11.16/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python"
+      },
+      "after": {
+        "cpu_time": "3:26.50",
+        "command": "/opt/homebrew/Cellar/python@3.11/3.11.16/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python"
+      }
+    },
+    "8277": {
+      "before": {
+        "cpu_time": "38:05.47",
+        "command": "/opt/homebrew/bin/claude"
+      },
+      "after": {
+        "cpu_time": "38:05.55",
+        "command": "/opt/homebrew/bin/claude"
+      }
+    },
+    "8304": {
+      "before": {
+        "cpu_time": "3:30.63",
+        "command": "/opt/homebrew/Cellar/python@3.11/3.11.16/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python"
+      },
+      "after": {
+        "cpu_time": "3:30.63",
+        "command": "/opt/homebrew/Cellar/python@3.11/3.11.16/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python"
+      }
+    },
+    "8480": {
+      "before": {
+        "cpu_time": "28:51.55",
+        "command": "/opt/homebrew/bin/claude"
+      },
+      "after": {
+        "cpu_time": "28:51.81",
+        "command": "/opt/homebrew/bin/claude"
+      }
+    },
+    "8506": {
+      "before": {
+        "cpu_time": "3:26.23",
+        "command": "/opt/homebrew/Cellar/python@3.11/3.11.16/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python"
+      },
+      "after": {
+        "cpu_time": "3:26.24",
+        "command": "/opt/homebrew/Cellar/python@3.11/3.11.16/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python"
+      }
+    },
+    "8546": {
+      "before": {
+        "cpu_time": "14:53.58",
+        "command": "/opt/homebrew/bin/claude"
+      },
+      "after": {
+        "cpu_time": "14:53.59",
+        "command": "/opt/homebrew/bin/claude"
+      }
+    },
+    "8583": {
+      "before": {
+        "cpu_time": "3:37.26",
+        "command": "/opt/homebrew/Cellar/python@3.11/3.11.16/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python"
+      },
+      "after": {
+        "cpu_time": "3:37.26",
+        "command": "/opt/homebrew/Cellar/python@3.11/3.11.16/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python"
+      }
+    },
+    "48470": {
+      "before": {
+        "cpu_time": "15:34.22",
+        "command": "/opt/homebrew/bin/claude"
+      },
+      "after": {
+        "cpu_time": "15:34.45",
+        "command": "/opt/homebrew/bin/claude"
+      }
+    },
+    "48510": {
+      "before": {
+        "cpu_time": "2:39.83",
+        "command": "/opt/homebrew/Cellar/python@3.11/3.11.16/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python"
+      },
+      "after": {
+        "cpu_time": "2:39.84",
+        "command": "/opt/homebrew/Cellar/python@3.11/3.11.16/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python"
+      }
+    },
+    "9966": {
+      "before": {
+        "cpu_time": "4:01.81",
+        "command": "/opt/homebrew/bin/claude"
+      },
+      "after": {
+        "cpu_time": "4:01.86",
+        "command": "/opt/homebrew/bin/claude"
+      }
+    },
+    "10077": {
+      "before": {
+        "cpu_time": "0:58.49",
+        "command": "/opt/homebrew/Cellar/python@3.11/3.11.16/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python"
+      },
+      "after": {
+        "cpu_time": "0:58.50",
+        "command": "/opt/homebrew/Cellar/python@3.11/3.11.16/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python"
+      }
+    },
+    "8946": {
+      "before": {
+        "cpu_time": "18:12.90",
+        "command": "/opt/homebrew/bin/claude"
+      },
+      "after": {
+        "cpu_time": "18:12.96",
+        "command": "/opt/homebrew/bin/claude"
+      }
+    },
+    "8983": {
+      "before": {
+        "cpu_time": "3:24.34",
+        "command": "/opt/homebrew/Cellar/python@3.11/3.11.16/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python"
+      },
+      "after": {
+        "cpu_time": "3:24.34",
+        "command": "/opt/homebrew/Cellar/python@3.11/3.11.16/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python"
+      }
+    },
+    "9169": {
+      "before": {
+        "cpu_time": "18:57.76",
+        "command": "/opt/homebrew/bin/claude"
+      },
+      "after": {
+        "cpu_time": "18:57.83",
+        "command": "/opt/homebrew/bin/claude"
+      }
+    },
+    "9196": {
+      "before": {
+        "cpu_time": "2:52.45",
+        "command": "/opt/homebrew/Cellar/python@3.11/3.11.16/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python"
+      },
+      "after": {
+        "cpu_time": "2:52.45",
+        "command": "/opt/homebrew/Cellar/python@3.11/3.11.16/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python"
+      }
+    },
+    "9241": {
+      "before": {
+        "cpu_time": "18:40.74",
+        "command": "/opt/homebrew/bin/claude"
+      },
+      "after": {
+        "cpu_time": "18:40.79",
+        "command": "/opt/homebrew/bin/claude"
+      }
+    },
+    "9276": {
+      "before": {
+        "cpu_time": "2:59.36",
+        "command": "/opt/homebrew/Cellar/python@3.11/3.11.16/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python"
+      },
+      "after": {
+        "cpu_time": "2:59.36",
+        "command": "/opt/homebrew/Cellar/python@3.11/3.11.16/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python"
+      }
+    },
+    "9366": {
+      "before": {
+        "cpu_time": "18:45.05",
+        "command": "/opt/homebrew/bin/claude"
+      },
+      "after": {
+        "cpu_time": "18:45.09",
+        "command": "/opt/homebrew/bin/claude"
+      }
+    },
+    "9404": {
+      "before": {
+        "cpu_time": "3:02.71",
+        "command": "/opt/homebrew/Cellar/python@3.11/3.11.16/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python"
+      },
+      "after": {
+        "cpu_time": "3:02.71",
+        "command": "/opt/homebrew/Cellar/python@3.11/3.11.16/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python"
+      }
+    },
+    "9591": {
+      "before": {
+        "cpu_time": "19:08.61",
+        "command": "/opt/homebrew/bin/claude"
+      },
+      "after": {
+        "cpu_time": "19:08.67",
+        "command": "/opt/homebrew/bin/claude"
+      }
+    },
+    "9624": {
+      "before": {
+        "cpu_time": "2:50.53",
+        "command": "/opt/homebrew/Cellar/python@3.11/3.11.16/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python"
+      },
+      "after": {
+        "cpu_time": "2:50.53",
+        "command": "/opt/homebrew/Cellar/python@3.11/3.11.16/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python"
+      }
+    },
+    "9681": {
+      "before": {
+        "cpu_time": "18:54.53",
+        "command": "/opt/homebrew/bin/claude"
+      },
+      "after": {
+        "cpu_time": "18:54.58",
+        "command": "/opt/homebrew/bin/claude"
+      }
+    },
+    "9725": {
+      "before": {
+        "cpu_time": "2:51.67",
+        "command": "/opt/homebrew/Cellar/python@3.11/3.11.16/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python"
+      },
+      "after": {
+        "cpu_time": "2:51.67",
+        "command": "/opt/homebrew/Cellar/python@3.11/3.11.16/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python"
+      }
+    },
+    "32950": {
+      "before": {
+        "cpu_time": "14:14.44",
+        "command": "/opt/homebrew/bin/claude"
+      },
+      "after": {
+        "cpu_time": "14:14.51",
+        "command": "/opt/homebrew/bin/claude"
+      }
+    },
+    "32996": {
+      "before": {
+        "cpu_time": "3:21.92",
+        "command": "/opt/homebrew/Cellar/python@3.11/3.11.16/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python"
+      },
+      "after": {
+        "cpu_time": "3:21.92",
+        "command": "/opt/homebrew/Cellar/python@3.11/3.11.16/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python"
+      }
+    },
+    "33202": {
+      "before": {
+        "cpu_time": "14:06.37",
+        "command": "/opt/homebrew/bin/claude"
+      },
+      "after": {
+        "cpu_time": "14:06.41",
+        "command": "/opt/homebrew/bin/claude"
+      }
+    },
+    "33446": {
+      "before": {
+        "cpu_time": "3:22.39",
+        "command": "/opt/homebrew/Cellar/python@3.11/3.11.16/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python"
+      },
+      "after": {
+        "cpu_time": "3:22.39",
+        "command": "/opt/homebrew/Cellar/python@3.11/3.11.16/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python"
+      }
+    },
+    "65223": {
+      "before": {
+        "cpu_time": "3:16.89",
+        "command": "/opt/homebrew/Cellar/python@3.11/3.11.16/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python"
+      },
+      "after": {
+        "cpu_time": "3:16.90",
+        "command": "/opt/homebrew/Cellar/python@3.11/3.11.16/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python"
+      }
+    },
+    "86287": {
+      "before": {
+        "cpu_time": "5:38.19",
+        "command": "/opt/homebrew/bin/claude"
+      },
+      "after": {
+        "cpu_time": "5:38.21",
+        "command": "/opt/homebrew/bin/claude"
+      }
+    },
+    "3280": {
+      "before": {
+        "cpu_time": "5:33.61",
+        "command": "herdr"
+      },
+      "after": {
+        "cpu_time": "5:33.85",
+        "command": "herdr"
+      }
+    },
+    "24221": {
+      "before": {
+        "cpu_time": "0:00.40",
+        "command": "herdr"
+      },
+      "after": {
+        "cpu_time": "0:00.41",
+        "command": "herdr"
+      }
+    },
+    "24225": {
+      "before": {
+        "cpu_time": "0:00.54",
+        "command": "herdr"
+      },
+      "after": {
+        "cpu_time": "0:00.55",
+        "command": "herdr"
+      }
+    }
+  },
+  "host_iostat": {
+    "exit": 0,
+    "stdout": "              disk0       cpu    load average\n    KB/t  tps  MB/s  us sy id   1m   5m   15m\n   18.96 2110 39.07  20  7 74  2.09 3.70 6.77\n    7.88  978  7.53  16  5 79  2.08 3.67 6.75\n",
+    "stderr": ""
+  },
+  "uptime": "8:37  up 2 days, 12:56, 5 users, load averages: 2.08 3.67 6.75"
+}

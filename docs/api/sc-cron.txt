@@ -1,0 +1,72 @@
+pub mod sc_cron
+pub enum sc_cron::CronError
+pub sc_cron::CronError::InvalidCron(alloc::string::String)
+pub sc_cron::CronError::Invoke(sc_invoke::InvokeError)
+pub sc_cron::CronError::LimitReached
+pub sc_cron::CronError::LimitReached::limit: u64
+pub sc_cron::CronError::NotFound(sc_cron::ScheduleId)
+pub sc_cron::CronError::Storage(sc_storage::error::StorageError)
+impl core::convert::From<sc_invoke::InvokeError> for sc_cron::CronError
+pub fn sc_cron::CronError::from(sc_invoke::InvokeError) -> Self
+impl core::convert::From<sc_storage::error::StorageError> for sc_cron::CronError
+pub fn sc_cron::CronError::from(sc_storage::error::StorageError) -> Self
+pub enum sc_cron::LogLevel
+pub sc_cron::LogLevel::All
+pub sc_cron::LogLevel::Errors
+pub sc_cron::LogLevel::Off
+pub struct sc_cron::Cron<S>
+impl<S: sc_storage::asynchronous::Writer<sc_cron::Schedule> + sc_storage::asynchronous::Transactional + 'static> sc_cron::Cron<S>
+pub async fn sc_cron::Cron<S>::add(&self, sc_cron::NewSchedule) -> core::result::Result<sc_cron::ScheduleId, sc_cron::CronError>
+pub async fn sc_cron::Cron<S>::list(&self) -> core::result::Result<alloc::vec::Vec<sc_cron::Schedule>, sc_cron::CronError>
+pub fn sc_cron::Cron<S>::new(S, alloc::rcs::arc::Arc<sc_invoke::invoker::Invokers>, alloc::rcs::arc::Arc<dyn sc_cron::CronApp>) -> Self
+pub async fn sc_cron::Cron<S>::remove(&self, &sc_cron::ScheduleId) -> core::result::Result<(), sc_cron::CronError>
+pub async fn sc_cron::Cron<S>::run(&self, tokio_util::sync::cancellation_token::CancellationToken) -> core::result::Result<(), sc_cron::CronError>
+pub async fn sc_cron::Cron<S>::set_enabled(&self, &sc_cron::ScheduleId, bool) -> core::result::Result<(), sc_cron::CronError>
+pub async fn sc_cron::Cron<S>::trigger(&self, &sc_cron::ScheduleId) -> core::result::Result<sc_invoke::Output, sc_cron::CronError>
+pub fn sc_cron::Cron<S>::with_clock(self, alloc::rcs::arc::Arc<dyn sc_cron::Clock>) -> Self
+pub fn sc_cron::Cron<S>::with_log(self, sc_command::observability::SharedCanonicalLog, sc_cron::LogLevel) -> Self
+pub fn sc_cron::Cron<S>::with_max_schedules(self, core::num::nonzero::NonZeroU64) -> Self
+impl<S> core::clone::Clone for sc_cron::Cron<S>
+pub fn sc_cron::Cron<S>::clone(&self) -> Self
+pub struct sc_cron::CronExpr(_, _)
+impl sc_cron::CronExpr
+pub fn sc_cron::CronExpr::as_str(&self) -> &str
+pub fn sc_cron::CronExpr::parse(&str) -> core::result::Result<Self, sc_cron::CronError>
+impl serde_core::ser::Serialize for sc_cron::CronExpr
+pub fn sc_cron::CronExpr::serialize<S: serde_core::ser::Serializer>(&self, S) -> core::result::Result<<S as serde_core::ser::Serializer>::Ok, <S as serde_core::ser::Serializer>::Error>
+impl<'de> serde_core::de::Deserialize<'de> for sc_cron::CronExpr
+pub fn sc_cron::CronExpr::deserialize<D: serde_core::de::Deserializer<'de>>(D) -> core::result::Result<Self, <D as serde_core::de::Deserializer>::Error>
+pub struct sc_cron::NewSchedule
+pub sc_cron::NewSchedule::cron: alloc::string::String
+pub sc_cron::NewSchedule::input: serde_json::value::Value
+pub sc_cron::NewSchedule::job: sc_invoke::Job
+pub sc_cron::NewSchedule::name: alloc::string::String
+pub struct sc_cron::Schedule
+pub sc_cron::Schedule::cron: sc_cron::CronExpr
+pub sc_cron::Schedule::enabled: bool
+pub sc_cron::Schedule::id: sc_cron::ScheduleId
+pub sc_cron::Schedule::input: serde_json::value::Value
+pub sc_cron::Schedule::job: sc_invoke::Job
+pub sc_cron::Schedule::last_error: core::option::Option<sc_invoke::InvokeError>
+pub sc_cron::Schedule::last_run_at: core::option::Option<sc_cron::Timestamp>
+pub sc_cron::Schedule::name: alloc::string::String
+pub sc_cron::Schedule::next_due_at: sc_cron::Timestamp
+impl sc_storage::StorageRow for sc_cron::Schedule
+pub const sc_cron::Schedule::COLUMNS: &'static [&'static str]
+pub const sc_cron::Schedule::GENERATED_KEY: bool
+pub const sc_cron::Schedule::KEY_COLUMNS: &'static [&'static str]
+pub const sc_cron::Schedule::TABLE: &'static str
+pub fn sc_cron::Schedule::decode(alloc::vec::Vec<sc_storage::value::StorageValue>) -> core::result::Result<Self, sc_storage::error::StorageError>
+pub fn sc_cron::Schedule::encode(&self) -> core::result::Result<alloc::vec::Vec<sc_storage::value::StorageValue>, sc_storage::error::StorageError>
+pub struct sc_cron::ScheduleId(_)
+impl sc_cron::ScheduleId
+pub fn sc_cron::ScheduleId::get(&self) -> i64
+impl core::convert::From<i64> for sc_cron::ScheduleId
+pub fn sc_cron::ScheduleId::from(i64) -> Self
+pub trait sc_cron::Clock: core::marker::Send + core::marker::Sync
+pub fn sc_cron::Clock::now(&self) -> sc_cron::Timestamp
+pub fn sc_cron::Clock::sleep_until<'life0, 'async_trait>(&'life0 self, sc_cron::Timestamp) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = ()> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait
+pub trait sc_cron::CronApp: core::marker::Send + core::marker::Sync
+pub fn sc_cron::CronApp::env(&self, &sc_cron::Schedule) -> core::result::Result<sc_invoke::Env, sc_invoke::InvokeError>
+pub fn sc_cron::CronApp::on_result<'life0, 'life1, 'life2, 'async_trait>(&'life0 self, &'life1 sc_cron::Schedule, &'life2 core::result::Result<sc_invoke::Output, sc_invoke::InvokeError>) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = ()> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait, 'life2: 'async_trait
+pub type sc_cron::Timestamp = chrono::datetime::DateTime<chrono::offset::utc::Utc>

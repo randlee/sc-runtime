@@ -11,31 +11,35 @@ rust-version.workspace = true
 
 [features]
 {% if db == "none" %}
-default = [{% if cron %}"cron"{% endif %}{% if cron_commands %}, "cron-commands"{% endif %}]
+default = []
 {% else %}
-default = ["general-db"{% if cron %}, "cron"{% endif %}{% if cron_commands %}, "cron-commands"{% endif %}]
+default = ["general-db"{% if cron %}, "cron"{% endif %}]
 {% endif %}
 general-db = []
-cron-commands = ["dep:sc-cron-commands", "service/cron-commands", "sc-cron-commands/scheduler", "cron"]
-cron = ["dep:sc-cron", "dep:async-trait"]
-monty = ["cron", "sc-cron/monty", "sc-cron-commands?/monty"]
+cron = ["dep:sc-cron", "dep:sc-invoke", "dep:monty-invoke", "dep:monty-types", "dep:async-trait", "dep:tokio-util"]
 
 [dependencies]
-async-trait = { version = "0.1", optional = true }
 api-types = { path = "../api-types", version = "0.1.1", features = ["schema"] }
 service = { path = "../service", version = "0.1.1" }
 clap.workspace = true
 sc-command = { workspace = true, features = ["server"] }
-sc-cron-commands = { workspace = true, features = ["schema"], optional = true }
 sc-config.workspace = true
-sc-cron = { workspace = true, optional = true }
+{% if db == "sqlite" or db == "sqlite-postgres" or db == "sqlite-mysql" %}
+sc-runtime-db-sqlite.workspace = true
+{% endif %}
 sc-observability-types.workspace = true
 sc-observability.workspace = true
 sc-runtime.workspace = true
 sc-transport.workspace = true
+sc-cron = { workspace = true, optional = true }
+sc-invoke = { workspace = true, optional = true }
+monty-invoke = { workspace = true, optional = true }
+monty-types = { workspace = true, optional = true }
+async-trait = { workspace = true, optional = true }
+tokio-util = { workspace = true, optional = true }
 axum = { version = "0.8.9", features = ["http1", "json", "tokio"] }
 {% if mcp %}
-rmcp = { version = "~3.9", default-features = false, features = [
+rmcp = { version = ">=3.9", default-features = false, features = [
     "macros",
     "server",
     "transport-streamable-http-server",
@@ -52,6 +56,6 @@ name = "{{project-name}}-daemon"
 path = "src/main.rs"
 
 [dev-dependencies]
-async-trait = "0.1"
+sc-storage.workspace = true
 sc-runtime = { workspace = true, features = ["test-util"] }
 tempfile = "3"

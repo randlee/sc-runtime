@@ -1,3 +1,5 @@
+use hexide_testing::HANG_GUARD;
+
 use axum::routing::get;
 use axum::{Json, Router};
 use sc_transport::{Client, Endpoint, TransportError, bind};
@@ -16,7 +18,13 @@ fn health_router() -> Router {
 }
 
 async fn assert_health(endpoint: &Endpoint) {
-    let client = Client::new(endpoint.clone()).unwrap();
+    tokio::time::timeout(HANG_GUARD, assert_health_inner(endpoint))
+        .await
+        .unwrap_or_else(|_| panic!("health hang guard; endpoint={endpoint:?}"));
+}
+
+async fn assert_health_inner(endpoint: &Endpoint) {
+    let client = Client::new_with_test_timeouts(endpoint.clone(), HANG_GUARD, HANG_GUARD).unwrap();
     let body: Health = client.get("/health").await.unwrap();
     assert!(body.ok);
 

@@ -1,0 +1,20 @@
+[package]
+name = "sc-record-attr"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+homepage.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+description = "No-op stand-in for sc-lint-attributes' `sc_lint` attribute, so record annotations compile until sc-lint-attributes with record(...) is on crates.io."
+readme = "README.md"
+keywords = ["sc-lint", "attributes", "records"]
+categories = ["development-tools"]
+
+# Removal condition: delete this crate and point sc-storage's
+# `sc-lint-attributes` dependency back at the real crate once a
+# sc-lint-attributes release with `record(...)` is on crates.io.
+
+[lib]
+proc-macro = true

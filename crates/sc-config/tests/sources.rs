@@ -1,7 +1,6 @@
 //! Built-in sources: REQ-CFG-0006.
 
-#[path = "support/mod.rs"]
-mod support;
+use super::support;
 
 use sc_config::{ConfigError, EnvSource, FileSource, LayerSource, Layers, Source, ValueSource};
 use serde_json::{Value, json};

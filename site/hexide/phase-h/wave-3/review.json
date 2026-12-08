@@ -1,0 +1,300 @@
+{
+ "reviewer": "hexide-bd-reviewer (aggressive)",
+ "mode": "aggressive",
+ "scope": [
+  "run-49h5"
+ ],
+ "frozen_head": "7cedb753afe833990dfd013d7a3f02b58598c6a0",
+ "crates": [],
+ "findings": [
+  {
+   "id": "run-49h5.33",
+   "severity": "important",
+   "location": "template/crates/cli/src/lib.rs:481",
+   "summary": "cron verb is parsed from clap to a string then matched back to a path constant",
+   "net_line_delta": 0,
+   "outcome": "fixed 1b4976b (run-faw6.7)"
+  },
+  {
+   "id": "run-49h5.31",
+   "severity": "important",
+   "location": "template/crates/store-sqlite/src/lib.rs:23",
+   "summary": "apply_schema component_tables parameter is dead; every caller passes an empty slice",
+   "net_line_delta": 0,
+   "outcome": "fixed 1b4976b (run-faw6.7)"
+  },
+  {
+   "id": "run-49h5.28",
+   "severity": "important",
+   "location": "docs/requirements.md:2034",
+   "summary": "records still require db-prepare, sqlx.toml and .sqlx that this wave deleted",
+   "net_line_delta": 0,
+   "outcome": "fixed 1b4976b (run-faw6.7)"
+  },
+  {
+   "id": "run-49h5.29",
+   "severity": "important",
+   "location": "template/crates/daemon/src/mcp.rs:43",
+   "summary": "public mcp::service signature changes with the cron feature (non-additive); cli MCP fixture binds it",
+   "net_line_delta": 0,
+   "outcome": "fixed 1b4976b (run-faw6.7)"
+  },
+  {
+   "id": "run-49h5.10",
+   "severity": "minor",
+   "location": "sc-cron/Cargo.toml:15",
+   "summary": "tokio feature rt-multi-thread is unused by the library and its tests",
+   "net_line_delta": 0,
+   "outcome": "fixed 2509ea3 (run-faw6.2)"
+  },
+  {
+   "id": "run-49h5.11",
+   "severity": "minor",
+   "location": "sc-cron/src/lib.rs:144-149",
+   "summary": "single-implementation module indirection via #[path] async/mod.rs and use super::*",
+   "net_line_delta": 0,
+   "outcome": "fixed 2509ea3 (run-faw6.2)"
+  },
+  {
+   "id": "run-49h5.9",
+   "severity": "minor",
+   "location": "sc-cron/src/async/mod.rs:259-262,206-210",
+   "summary": "run_loop calls list() (full select plus in-memory sort) every wake, then advance_due re-reads each due row",
+   "net_line_delta": 0,
+   "outcome": "fixed 2509ea3 (run-faw6.2)"
+  },
+  {
+   "id": "run-49h5.8",
+   "severity": "minor",
+   "location": "sc-cron/src/async/mod.rs:19-34,40-50",
+   "summary": "manual Clone impl plus eight Arc fields; one Arc<Inner<S>> removes the impl",
+   "net_line_delta": 0,
+   "outcome": "fixed 2509ea3 (run-faw6.2)"
+  },
+  {
+   "id": "run-49h5.6",
+   "severity": "minor",
+   "location": "sc-cron/src/async/mod.rs:127,165",
+   "summary": "production expect() encodes impossible states instead of values",
+   "net_line_delta": 0,
+   "outcome": "fixed 2509ea3 (run-faw6.2)"
+  },
+  {
+   "id": "run-49h5.7",
+   "severity": "minor",
+   "location": "sc-cron/src/lib.rs:135-146",
+   "summary": "invoke_error re-implements sc-invoke's 4 KiB truncation for constant strings",
+   "net_line_delta": 0,
+   "outcome": "fixed 2509ea3 (run-faw6.2)"
+  },
+  {
+   "id": "run-49h5.5",
+   "severity": "important",
+   "location": "sc-cron/src/async/mod.rs:84-90",
+   "summary": "add re-implements sc-invoke's timeout range (1ms..=24h), a fact owned by sc-invoke and in no REQ-CRON record",
+   "net_line_delta": 0,
+   "outcome": "fixed 2509ea3 (run-faw6.2)"
+  },
+  {
+   "id": "run-49h5.36",
+   "severity": "minor",
+   "location": "template/crates/store-mysql/src/lib.rs:700",
+   "summary": "a unit test shells out to cargo tree --offline to check another crate's features",
+   "net_line_delta": 0,
+   "outcome": "fixed 1b4976b (run-faw6.7)"
+  },
+  {
+   "id": "run-49h5.37",
+   "severity": "minor",
+   "location": "tests/unit/generation/test_monty_example.py:69",
+   "summary": "dead cron_commands input and constant commands loop value",
+   "net_line_delta": 0,
+   "outcome": "fixed 1b4976b (run-faw6.7)"
+  },
+  {
+   "id": "run-49h5.35",
+   "severity": "minor",
+   "location": "scripts/new_project.py:302",
+   "summary": "patch_crate_names is a test-only wrapper over checkout_crates",
+   "net_line_delta": 0,
+   "outcome": "fixed 1b4976b (run-faw6.7)"
+  },
+  {
+   "id": "run-49h5.34",
+   "severity": "minor",
+   "location": "template/scripts/consumer_checks.py:37",
+   "summary": "hand-rolled TOML parsing duplicates tomllib that the template already requires",
+   "net_line_delta": 0,
+   "outcome": "fixed 1b4976b (run-faw6.7)"
+  },
+  {
+   "id": "run-49h5.32",
+   "severity": "minor",
+   "location": "template/crates/daemon/src/cron.rs:151",
+   "summary": "execute is a one-call wrapper over invoke",
+   "net_line_delta": 0,
+   "outcome": "fixed 1b4976b (run-faw6.7)"
+  },
+  {
+   "id": "run-49h5.30",
+   "severity": "minor",
+   "location": "template/crates/store-mysql/src/lib.rs:16",
+   "summary": "docs say this crate enables sqlx mysql-rsa and tls-rustls-ring-webpki; its manifest no longer does",
+   "net_line_delta": 0,
+   "outcome": "fixed 1b4976b (run-faw6.7)"
+  },
+  {
+   "id": "run-49h5.27",
+   "severity": "minor",
+   "location": "sc-runtime-db-sqlite/src/reader_metrics_access.rs",
+   "summary": "reader-lane metrics API has no caller outside one in-crate test",
+   "net_line_delta": 0,
+   "outcome": "fixed (run-faw6.8)"
+  },
+  {
+   "id": "run-49h5.25",
+   "severity": "minor",
+   "location": "sc-runtime-db-sqlite/src/writer/ops.rs:70,194-216",
+   "summary": "WriteOp::stored plus written() is a two-step check that only ever errors; collapse into execute",
+   "net_line_delta": 0,
+   "outcome": "fixed d4c5b7b (run-faw6.6)"
+  },
+  {
+   "id": "run-49h5.26",
+   "severity": "important",
+   "location": "sc-runtime-db-sqlx/src/adapter.rs:230,251,263",
+   "summary": "every get/select/count/delete_where runs an information_schema query first; postgres also wraps key columns in COLLATE C",
+   "net_line_delta": 0,
+   "outcome": "fixed 8e9e9a2 (run-faw6.5)"
+  },
+  {
+   "id": "run-49h5.24",
+   "severity": "minor",
+   "location": "sc-runtime-db-sqlite/src/ports/mod.rs:114-119",
+   "summary": "insert_sql repeats the key check that StorageRow::values already performs; one-use Insert alias",
+   "net_line_delta": 0,
+   "outcome": "fixed d4c5b7b (run-faw6.6)"
+  },
+  {
+   "id": "run-49h5.23",
+   "severity": "minor",
+   "location": "sc-runtime-db-sqlx/Cargo.toml:15",
+   "summary": "postgres feature gains tls-rustls-ring-webpki with no requirement or architecture record",
+   "net_line_delta": 0,
+   "outcome": "fixed 8e9e9a2 (run-faw6.5)"
+  },
+  {
+   "id": "run-49h5.21",
+   "severity": "minor",
+   "location": "docs/sc-runtime-db-sqlite/architecture.md:112",
+   "summary": "prune map says the reader metrics snapshot types were deleted, but lib.rs exports them and requirements.md:43 mandates them",
+   "net_line_delta": 0,
+   "outcome": "fixed d4c5b7b (run-faw6.6)"
+  },
+  {
+   "id": "run-49h5.22",
+   "severity": "minor",
+   "location": "sc-runtime-db-sqlx/src/common.rs:8",
+   "summary": "pool acquire deadline classed Unavailable while StorageErrorKind::Timeout is the neutral deadline kind and sqlite maps deadlines to Timeout",
+   "net_line_delta": 0,
+   "outcome": "fixed 8e9e9a2 (run-faw6.5)"
+  },
+  {
+   "id": "run-49h5.20",
+   "severity": "minor",
+   "location": "crates/monty-invoke/src/lib.rs:81",
+   "summary": "script name hard-coded to \"hook.py\" (cron/hook wording in a general crate)",
+   "net_line_delta": 0,
+   "outcome": "declined"
+  },
+  {
+   "id": "run-49h5.19",
+   "severity": "minor",
+   "location": "crates/monty-invoke/src/async/mod.rs:10",
+   "summary": "kind is fixed to \"monty\", so two differently configured Monty invokers cannot coexist (generality)",
+   "net_line_delta": 0,
+   "outcome": "declined"
+  },
+  {
+   "id": "run-49h5.18",
+   "severity": "minor",
+   "location": "crates/monty-invoke/src/engine.rs:57-115",
+   "summary": "drive() uses unreachable!() after an early Complete check; host() re-checks registration already guaranteed by NameLookup",
+   "net_line_delta": 0,
+   "outcome": "fixed e5fc4ad (run-faw6.4)"
+  },
+  {
+   "id": "run-49h5.17",
+   "severity": "minor",
+   "location": "crates/monty-invoke/src/lib.rs:31-32,41-42,76-78",
+   "summary": "#[cfg(test)] compile counter lives in production State",
+   "net_line_delta": 0,
+   "outcome": "fixed e5fc4ad (run-faw6.4)"
+  },
+  {
+   "id": "run-49h5.16",
+   "severity": "minor",
+   "location": "crates/monty-invoke/Cargo.toml:12-14",
+   "summary": "unused feature flags tokio 'macros' (tests only) and tokio-util 'rt'",
+   "net_line_delta": 0,
+   "outcome": "fixed e5fc4ad (run-faw6.4)"
+  },
+  {
+   "id": "run-49h5.14",
+   "severity": "minor",
+   "location": "crates/monty-invoke/src/engine.rs:34-39",
+   "summary": "timeout range check copies sc-invoke spec.rs:66",
+   "net_line_delta": 0,
+   "outcome": "declined"
+  },
+  {
+   "id": "run-49h5.15",
+   "severity": "minor",
+   "location": "crates/monty-invoke/src/engine.rs:31-33",
+   "summary": "job.kind re-check is dead against the dispatcher and absent from sc-invoke's own invokers",
+   "net_line_delta": 0,
+   "outcome": "fixed e5fc4ad (run-faw6.4)"
+  },
+  {
+   "id": "run-49h5.13",
+   "severity": "minor",
+   "location": "crates/monty-invoke/src/lib.rs:102-110",
+   "summary": "private error() reimplements sc-invoke InvokeError::new (4096-byte char-boundary truncation)",
+   "net_line_delta": 0,
+   "outcome": "declined"
+  },
+  {
+   "id": "run-49h5.12",
+   "severity": "minor",
+   "location": "crates/monty-invoke/README.md:56-85",
+   "summary": "README carries stale verification/size claims contradicting Cargo.toml and the PRD (one source of truth)",
+   "net_line_delta": 0,
+   "outcome": "fixed e5fc4ad (run-faw6.4)"
+  },
+  {
+   "id": "run-49h5.4",
+   "severity": "minor",
+   "location": "crates/sc-invoke/README.md:17-19",
+   "summary": "hard-coded per-file line counts and test counts duplicate sc-lint and are already stale",
+   "net_line_delta": 0,
+   "outcome": "fixed 3c6d5d0 (run-faw6.3)"
+  },
+  {
+   "id": "run-49h5.2",
+   "severity": "minor",
+   "location": "crates/sc-invoke/src/process.rs:119-168",
+   "summary": "bounded reap uses a dedicated OS thread, mpsc and oneshot where tokio::time::timeout would do",
+   "net_line_delta": 0,
+   "outcome": "fixed 3c6d5d0 (run-faw6.3)"
+  },
+  {
+   "id": "run-49h5.3",
+   "severity": "minor",
+   "location": "crates/sc-invoke/src/spec.rs:31-34",
+   "summary": "argv[0] path parsed twice in validate",
+   "net_line_delta": 0,
+   "outcome": "fixed 3c6d5d0 (run-faw6.3)"
+  }
+ ],
+ "net_line_delta": 0
+}

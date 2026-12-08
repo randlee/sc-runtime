@@ -1,0 +1,391 @@
+{
+ "reviewer": "hexide-bd-architect pyr",
+ "mode": "triage",
+ "scope": [
+  "run-3f8d"
+ ],
+ "frozen_head": "",
+ "crates": [],
+ "findings": [],
+ "net_line_delta": 0,
+ "triage": [
+  {
+   "finding": "run-3f8d.38",
+   "call": "fix",
+   "fix_bead": "run-3f8d.45",
+   "reason": "Estimated -150 lines. Constraint: net public items <=0 across schema and the three stores (move, don't add), measured in the close reason."
+  },
+  {
+   "finding": "run-3f8d.37",
+   "call": "fix",
+   "fix_bead": "run-3f8d.45",
+   "reason": "-30 lines; also removes the engine-dependent Conflict mapping (sqlite Conflict vs schema's retryable->Unavailable)."
+  },
+  {
+   "finding": "run-3f8d.31",
+   "call": "fix",
+   "fix_bead": "run-3f8d.43",
+   "reason": "prepare -> prepare_cached, +0 lines."
+  },
+  {
+   "finding": "run-3f8d.32",
+   "call": "fix",
+   "fix_bead": "run-3f8d.41",
+   "reason": "Keep key columns out of the MySQL BINARY() wrapping (crate doc already requires bytewise no-pad key collation), net <=0."
+  },
+  {
+   "finding": "run-3f8d.30",
+   "call": "fix",
+   "fix_bead": "run-3f8d.41",
+   "reason": "-45 lines. The adapter receives application-owned pools and never sees a URL. Condition: if a record requires adapter-side redaction, keep a single copy."
+  },
+  {
+   "finding": "run-3f8d.26",
+   "call": "fix",
+   "fix_bead": "run-3f8d.41",
+   "reason": "sslmode=require must work as the template documents. Uses a feature of the existing sqlx dependency (no new direct dependency); template -4 lines. This enables a capability and does not enforce TLS, so it does not conflict with 'never limit consumer choice'."
+  },
+  {
+   "finding": "run-3f8d.17",
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "Removing the reap thread needs the paused-clock 1 ms timeout test gone, and run-3f8d.14 (accepted, REQ-INV-0007 ruling) just added a contract timeout case that needs the paused clock to be deterministic. A real-clock 1 ms test would race the tree's readiness (flaky tests prohibited). Keep the thread"
+  },
+  {
+   "finding": "run-3f8d.18",
+   "call": "fix",
+   "fix_bead": "run-3f8d.39",
+   "reason": "No record requires a PATH search. Condition: if existing tests show a bare-name launch (e.g. python3) breaks after env_clear, keep resolve_program and report instead."
+  },
+  {
+   "finding": "run-3f8d.36",
+   "call": "fix",
+   "fix_bead": "run-3f8d.46",
+   "reason": "-4 lines. NFR-RUN-0102: sc-lint.toml line-count exclusion change goes in its own config-only PR."
+  },
+  {
+   "finding": "run-3f8d.35",
+   "call": "fix",
+   "fix_bead": "run-3f8d.44",
+   "reason": "-5 lines."
+  },
+  {
+   "finding": "run-3f8d.33",
+   "call": "fix",
+   "fix_bead": "run-3f8d.42",
+   "reason": "Borrowed bind if it compiles; +0 lines."
+  },
+  {
+   "finding": "run-3f8d.34",
+   "call": "fix",
+   "fix_bead": "run-3f8d.44",
+   "reason": "-12 lines."
+  },
+  {
+   "finding": "run-3f8d.28",
+   "call": "fix",
+   "fix_bead": "run-3f8d.42",
+   "reason": "PoolClosed -> Closed, not retryable. Must be net <=0 lines (fold into the existing match)."
+  },
+  {
+   "finding": "run-3f8d.29",
+   "call": "fix",
+   "fix_bead": "run-3f8d.44",
+   "reason": "Accept only using CODE_SQLITE at writer/ops.rs:206 (net 0). Reject the two new constants (+2 lines)."
+  },
+  {
+   "finding": "run-3f8d.27",
+   "call": "fix",
+   "fix_bead": "run-3f8d.44",
+   "reason": "pyr decision: refuse NULL key parts in every adapter (sc-storage Filter::key) and delete SQLite's nullable-key support. Net <=0 required. If a REQ-DBSQ record requires nullable keys, stop and report."
+  },
+  {
+   "finding": "run-3f8d.25",
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "The scratch/** trigger is what runs CI on the phase-h wave branches, all five workflows included. Keep it; deletion condition recorded on run-phase-h: remove at phase-h end."
+  },
+  {
+   "finding": "run-3f8d.24",
+   "call": "fix",
+   "fix_bead": "run-3f8d.40",
+   "reason": "Test fixture only."
+  },
+  {
+   "finding": "run-3f8d.22",
+   "call": "fix",
+   "fix_bead": "run-3f8d.40",
+   "reason": "-3 lines."
+  },
+  {
+   "finding": "run-3f8d.23",
+   "call": "fix",
+   "fix_bead": "run-3f8d.40",
+   "reason": "3 production features fewer, 0 lines."
+  },
+  {
+   "finding": "run-3f8d.21",
+   "call": "fix",
+   "fix_bead": "run-3f8d.40",
+   "reason": "-4 lines."
+  },
+  {
+   "finding": "run-3f8d.19",
+   "call": "fix",
+   "fix_bead": "run-3f8d.40",
+   "reason": "-4 lines; errors as values."
+  },
+  {
+   "finding": "run-3f8d.20",
+   "call": "fix",
+   "fix_bead": "run-3f8d.40",
+   "reason": "-12 lines."
+  },
+  {
+   "finding": "run-3f8d.wave_end-quality_wave_review-f1",
+   "call": "fix",
+   "fix_bead": "",
+   "reason": "covered: records PR #316 (run-3f8d.11) per Rand ruling 01M97TJQCKV601SASE7P4MJYT1, which names ADR-RUN-0012/0301 explicitly; closes when Rand merges."
+  },
+  {
+   "finding": "run-3f8d.wave_end-quality_wave_review-f10",
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "Ceremony screen: concern_valid_remedy_ceremony. Records are listed on the fix beads that need them; a requirements list on the wave molecule gates nothing."
+  },
+  {
+   "finding": "run-3f8d.wave_end-quality_wave_review-f2",
+   "call": "fix",
+   "fix_bead": "",
+   "reason": "covered: records PR #316 (run-3f8d.11) per Rand ruling 01M97TJQCKV601SASE7P4MJYT1, which names ADR-RUN-0012/0301 explicitly; closes when Rand merges."
+  },
+  {
+   "finding": "run-3f8d.wave_end-quality_wave_review-f3",
+   "call": "fix",
+   "fix_bead": "",
+   "reason": "covered: records PR #316 (run-3f8d.11) per Rand ruling 01M97TJQCKV601SASE7P4MJYT1, which names ADR-RUN-0012/0301 explicitly; closes when Rand merges."
+  },
+  {
+   "finding": "run-3f8d.wave_end-quality_wave_review-f4",
+   "call": "fix",
+   "fix_bead": "",
+   "reason": "covered: records PR #316 (run-3f8d.11) per Rand ruling 01M97TJQCKV601SASE7P4MJYT1, which names ADR-RUN-0012/0301 explicitly; closes when Rand merges."
+  },
+  {
+   "finding": "run-3f8d.wave_end-quality_wave_review-f5",
+   "call": "fix",
+   "fix_bead": "",
+   "reason": "covered: records PR #316 (run-3f8d.11) per Rand ruling 01M97TJQCKV601SASE7P4MJYT1, which names ADR-RUN-0012/0301 explicitly; closes when Rand merges."
+  },
+  {
+   "finding": "run-3f8d.wave_end-quality_wave_review-f7",
+   "call": "duplicate",
+   "fix_bead": "",
+   "reason": "run-3f8d.14 accepted at 5156647 (stdout/stderr EOF, child PID gone, cancel/drop/timeout)."
+  },
+  {
+   "finding": "run-3f8d.wave_end-quality_wave_review-f8",
+   "call": "fix",
+   "fix_bead": "",
+   "reason": "covered: records PR #316 (run-3f8d.11) per Rand ruling 01M97TJQCKV601SASE7P4MJYT1, which names ADR-RUN-0012/0301 explicitly; closes when Rand merges. REQ-DBSQ-0021/0022 amended to the delivered surface."
+  },
+  {
+   "finding": "run-3f8d.wave_end-quality_wave_review-f9",
+   "call": "fix",
+   "fix_bead": "run-3f8d.16",
+   "reason": "done in PR #316 (run-3f8d.16)."
+  },
+  {
+   "finding": "run-3f8d.wave_end-quality_wave_review-f11",
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "REQ-STO-0103 now states the LIKE rule (PR #316). Rand's 00:42 ruling defines LIKE as ASCII case-insensitive and puts non-ASCII folding outside the contract; utf8mb4_0900_as_ci meets the contract."
+  },
+  {
+   "finding": "run-3f8d.wave_end-quality_wave_review-f12",
+   "call": "fix",
+   "fix_bead": "",
+   "reason": "Amend docs/sc-runtime-db-sqlx/requirements.md to the phase-h contract (Reader/Writer/Tx/Transactional) in PR #316; wording only."
+  },
+  {
+   "finding": "run-3f8d.wave_end-quality_wave_review-f13",
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "Fails closed by design (run-3f8d.8): sc-cron and monty-invoke land in wave 3. Failing until then is the honest state."
+  },
+  {
+   "finding": "run-3f8d.wave_end-quality_wave_review-f14",
+   "call": "fix",
+   "fix_bead": "",
+   "reason": "run-3f8d.13."
+  },
+  {
+   "finding": "run-3f8d.wave_end-quality_wave_review-f15",
+   "call": "fix",
+   "fix_bead": "",
+   "reason": "covered: records PR #316 (run-3f8d.11) per Rand ruling 01M97TJQCKV601SASE7P4MJYT1, which names ADR-RUN-0012/0301 explicitly; closes when Rand merges."
+  },
+  {
+   "finding": "run-3f8d.wave_end-quality_wave_review-f17",
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "Adds production lines and API (codes, recovery text) with no record requiring it; loop rule."
+  },
+  {
+   "finding": "run-3f8d.wave_end-quality_wave_review-f22",
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "Same as f11: non-ASCII folding is outside the contract (not forbidden). ILIKE/as_ci satisfy A-Z=a-z."
+  },
+  {
+   "finding": "run-3f8d.wave_end-quality_wave_review-f23",
+   "call": "fix",
+   "fix_bead": "",
+   "reason": "Real defect: closed bridge on async open must be Closed like sync open_blocking. Net <=0. New bead."
+  },
+  {
+   "finding": "run-3f8d.wave_end-quality_wave_review-f24",
+   "call": "fix",
+   "fix_bead": "",
+   "reason": "Real defect: MySQL error numbers compared against SQLSTATE never match. Use the MySQL error number from the database error. Net <=0. New bead."
+  },
+  {
+   "finding": "run-3f8d.wave_end-quality_wave_review-f25",
+   "call": "duplicate",
+   "fix_bead": "",
+   "reason": "run-3f8d.41 removed the sqlx copy (accepted at 4ba5379)."
+  },
+  {
+   "finding": "run-3f8d.wave_end-quality_wave_review-f30",
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "Same as f17. The current_dir case now maps to SpawnFailed via resolve_program (run-3f8d.39)."
+  },
+  {
+   "finding": "run-3f8d.wave_end-quality_wave_review-f31",
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "Distinct codes add lines and API; no record requires them."
+  },
+  {
+   "finding": "run-3f8d.wave_end-quality_wave_review-f6",
+   "call": "fix",
+   "fix_bead": "",
+   "reason": "Add an sc-invoke row to the dependency table in docs/architecture.md, in PR #316."
+  },
+  {
+   "finding": "run-3f8d.wave_end-quality_wave_review-f34",
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "Into run-3f8d.40 only where removing a re-check is net negative."
+  },
+  {
+   "finding": "run-3f8d.wave_end-quality_wave_review-f35",
+   "call": "fix",
+   "fix_bead": "run-3f8d.40",
+   "reason": "run-3f8d.40."
+  },
+  {
+   "finding": "run-3f8d.wave_end-quality_wave_review-f36",
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "Adds API with no consumer."
+  },
+  {
+   "finding": "run-3f8d.wave_end-quality_wave_review-f37",
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "Documentation of sealing decisions gates nothing; no defect."
+  },
+  {
+   "finding": "run-3f8d.wave_end-quality_wave_review-f38",
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "No consumer needs dyn Tx; documentation-only ask."
+  },
+  {
+   "finding": "run-3f8d.wave_end-quality_wave_review-f39",
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "The 5-attempt limit is the single documented REQ-STO-0104 limit, shared by both adapters through StorageError::retry."
+  },
+  {
+   "finding": "run-3f8d.wave_end-quality_wave_review-f40",
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "By contract the job runs until its tree's output closes or the timeout fires (REQ-INV-0007). No defect."
+  },
+  {
+   "finding": "run-3f8d.wave_end-quality_wave_review-f41",
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "Into run-3f8d.40: validate the timeout range in validate (move the check, net 0)."
+  },
+  {
+   "finding": "run-3f8d.wave_end-quality_wave_review-f16",
+   "call": "fix",
+   "fix_bead": "",
+   "reason": "tokio net and unused features: run-3f8d.40. Hard-coded /usr/bin/python3 in two unit tests: accepted into run-3f8d.40 (use the python3 found on PATH, as contract.rs does). ErrorKind::Panicked is reserved by REQ-INV-0006: kept."
+  },
+  {
+   "finding": "run-3f8d.wave_end-quality_wave_review-f18",
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "Adds attributes and changes the public contract with no record requiring it."
+  },
+  {
+   "finding": "run-3f8d.wave_end-quality_wave_review-f19",
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "Configurability adds API; no record or consumer asks for it."
+  },
+  {
+   "finding": "run-3f8d.wave_end-quality_wave_review-f20",
+   "call": "fix",
+   "fix_bead": "run-3f8d.45",
+   "reason": "Store duplication is run-3f8d.45; replacing the schema EngineStore taxonomy is out of phase-h scope."
+  },
+  {
+   "finding": "run-3f8d.wave_end-quality_wave_review-f21",
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "Windows containment is outside phase-h verification; README describes the Unix behaviour REQ-INV-0007 tests."
+  },
+  {
+   "finding": "run-3f8d.wave_end-quality_wave_review-f26",
+   "call": "fix",
+   "fix_bead": "run-3f8d.45",
+   "reason": "run-3f8d.45."
+  },
+  {
+   "finding": "run-3f8d.wave_end-quality_wave_review-f27",
+   "call": "fix",
+   "fix_bead": "run-3f8d.40",
+   "reason": "run-3f8d.40."
+  },
+  {
+   "finding": "run-3f8d.wave_end-quality_wave_review-f28",
+   "call": "fix",
+   "fix_bead": "run-3f8d.40",
+   "reason": "run-3f8d.40."
+  },
+  {
+   "finding": "run-3f8d.wave_end-quality_wave_review-f29",
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "plan.toml comment cites Rand 2026-12-07 'Option 2'; the ruling is recorded in beads memory and the triage notes."
+  },
+  {
+   "finding": "run-3f8d.wave_end-quality_wave_review-f32",
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "Panicked is reserved by REQ-INV-0006."
+  },
+  {
+   "finding": "run-3f8d.wave_end-quality_wave_review-f33",
+   "call": "fix",
+   "fix_bead": "run-3f8d.40",
+   "reason": "run-3f8d.40."
+  }
+ ]
+}

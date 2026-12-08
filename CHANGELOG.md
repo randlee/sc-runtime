@@ -3,11 +3,68 @@
 All notable changes to the sc-runtime SDK crates are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the crates follow [Semantic Versioning](https://semver.org/) (pre-1.0:
-a minor bump may break the API). All published crates share one version:
-`sc-config`, `sc-transport`, `sc-command`, `sc-runtime`, `sc-cron` and
-`sc-cron-commands`.
+a minor bump may break the API). All published SDK crates share one version.
 
 Releases before 0.3.0 are described in `site/announcements/`.
+
+## [0.5.0] - Unreleased
+
+### Breaking
+
+- **sc-config:** `Loader` is no longer public. Use `load(app)` for the
+  standard preset, or compose `Layers` with explicit `FileSource` and
+  `EnvSource` values for a caller-selected directory and environment.
+
+- **sc-cron:** Rebuilt as a thin scheduler over the `sc-storage` contract. The
+  0.4 scheduler, hook protocol, worker and Monty host APIs are removed; the
+  public API is `Cron<S>` (`new`, `with_log`, `with_clock`,
+  `with_max_schedules`, `add`, `list`, `remove`, `set_enabled`, `trigger`,
+  `run`) with `CronExpr`, `Schedule`, `NewSchedule`, `ScheduleId`, `CronError`,
+  `CronApp`, `LogLevel`, `Clock` and `Timestamp`. Schedules are stored as rows
+  of `sc_cron_schedules` (`id`, `name`, `body`) through any `sc-storage`
+  adapter; jobs run through `sc-invoke` invokers. sc-cron depends on no
+  database engine. Databases created by sc-cron 0.4.x are unsupported; no
+  migration is provided.
+
+- **sc-cron-commands:** The crate is removed. Scheduler integration moves to the
+  rebuilt `sc-cron` in phase H.
+- **sc-storage:** The legacy async/blocking storage trait families are removed.
+  Replace `Storage`, `StorageQuery`, `AtomicStorage` and transaction-driver usage
+  with `Reader<T>`, `Writer<T>`, `Tx` and `Transactional`; use the corresponding
+  `sc_storage::sync` traits for synchronous callers. `StorageRow` remains the
+  shared row description and codec contract.
+- **sc-storage / sc-runtime-db-sqlite:** The `blocking` feature is renamed to
+  `sync`. Update Cargo feature selections and replace blocking trait imports
+  with the `sync` ports; the default feature remains `async`.
+
+### Added
+
+- **sc-invoke (new, first publish):** async invocation contracts (`Job`,
+  `JobKind`, `Env`, `Output`, `Invoker`, `Invokers`, `InvokeError`,
+  `ErrorKind`, `MAX_OUTPUT_BYTES`) with `ProcessInvoker` and `PythonInvoker`.
+- **monty-invoke (new, first publish):** `MontyInvoker` runs Monty scripts as
+  an `sc-invoke` invoker, with host functions through `HostCtx` and `HostFn`.
+- **sc-cron:** published again at 0.5.0 (see Breaking).
+- **sc-record-attr (new, first publish):** a no-op `sc_lint` attribute macro.
+  `sc-storage` depends on it under the name `sc-lint-attributes`, so its record
+  annotations compile from crates.io. It will be removed once a
+  `sc-lint-attributes` release with `record(...)` is published.
+- **sc-storage:** `Query`, `Filter`, `Op` and `Dir` for bounded typed queries;
+  `Reader<T>`, `Writer<T>`, `Tx` and `Transactional`, with matching
+  `sc_storage::sync` traits; a `conformance` module for adapter tests. `like`
+  is ASCII case-insensitive in every adapter; keys, equality and ordering stay
+  binary. A NULL key value is refused.
+- **sc-runtime-db-sqlite:** `SqliteTx` with raw SQL through `SqlReader` and
+  `SqlWriter`, the `sync` module, and the reader-lane metrics snapshots
+  `ReaderLaneMetricsSnapshot` and `ReaderLanesMetricsSnapshot`.
+- **sc-runtime-db-sqlx:** `PostgresStore`/`PostgresTx` (feature `postgres`,
+  default) and `MySqlStore`/`MySqlTx` (feature `mysql`) implement the
+  `sc-storage` contract. MySQL requires 8.0 or later (`utf8mb4_0900_as_ci`).
+- **Release:** sc-invoke, monty-invoke and sc-cron join the publish order
+  (9, 10, 11 after sc-config, sc-transport, sc-command, sc-runtime,
+  sc-record-attr, sc-storage,
+  sc-runtime-db-sqlite, sc-runtime-db-sqlx). Each published crate has a
+  crates.io README and keywords/categories.
 
 ## [0.4.0] - 2026-12-03
 

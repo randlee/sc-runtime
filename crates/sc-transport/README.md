@@ -1,29 +1,62 @@
 # sc-transport
 
-`sc-transport` 0.1.0 is published on crates.io under the MIT license. The repository is <https://github.com/randlee/sc-runtime>.
+Endpoint resolution and local HTTP between a daemon and its CLI, part of
+[sc-runtime](https://github.com/randlee/sc-runtime). `sc-transport` resolves a
+UDS or loopback-TCP `Endpoint` from an override, config, or the platform default,
+computes a per-user instance root, and provides a `Client` that sends JSON `GET`
+and `POST` requests over that endpoint. With the `server` feature, `bind`
+returns a `Listener` that `axum::serve` accepts. Failures are `TransportError`
+values. The crate does not start daemons, retry for readiness, or decode
+application envelopes.
 
-`sc-transport` resolves local daemon endpoints, sends JSON `GET` and `POST`
-requests with reqwest, and optionally binds UDS/TCP listeners when built with
-the `server` feature. Failures are `TransportError` values; the crate does not
-start daemons or decode application envelopes.
+## Example
 
-```rust,no_run
-use sc_transport::{resolve_endpoint, AppName, Endpoint, TransportConfig};
+Requires the `server` feature, plus `axum`, `serde` (with `derive`), and `tokio`
+in your own dependencies.
 
-fn main() -> Result<(), sc_transport::TransportError> {
-    let app = AppName::new("my-app")?;
-    let mut config = TransportConfig::default();
-    config.instance_root = Some(std::env::temp_dir());
-    let endpoint = resolve_endpoint(
-        &app,
-        Some(std::ffi::OsStr::new("tcp:127.0.0.1:9")),
-        None,
-        &config,
-    )?;
-    let _endpoint: Endpoint = endpoint;
+```rust
+use axum::{routing::get, Json, Router};
+use sc_transport::{bind, Client, TransportError};
+use serde::{Deserialize, Serialize};
+
+#[derive(Serialize, Deserialize)]
+struct Health {
+    ok: bool,
+}
+
+#[tokio::main]
+async fn main() -> Result<(), TransportError> {
+    // Bind an ephemeral loopback port and serve a router on it.
+    let listener = bind(&"tcp:127.0.0.1:0".parse()?).await?;
+    let endpoint = listener.local_endpoint()?;
+    let app = Router::new().route("/health", get(|| async { Json(Health { ok: true }) }));
+    tokio::spawn(async move {
+        let _ = axum::serve(listener, app).await;
+    });
+
+    // Call it with the client.
+    let client = Client::new(endpoint)?;
+    let health: Health = client.get("/health").await?;
+    assert!(health.ok);
     Ok(())
 }
 ```
 
-Use [`Client`](src/client.rs) for async calls after you have an [`Endpoint`].
-Enable `server` for [`bind`](src/server.rs) when wiring `axum::serve`.
+Without `server`, use `resolve_endpoint`, `resolve_endpoint_from_env`,
+`instance_root`, `AppName`, and `TransportConfig` to pick the endpoint, then
+`Client::new(endpoint)`.
+
+## Feature flags
+
+- `server`: enables `bind` and `Listener` (pulls in `axum`).
+- `test-hooks`: exposes test-only timeout hooks on `Client`; not for production use.
+
+Default features: none.
+
+## MSRV
+
+Rust 1.98.1.
+
+## License
+
+MIT

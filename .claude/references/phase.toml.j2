@@ -1,0 +1,54 @@
+---
+name: hexide-bd-phase
+version: 0.1.0
+description: Hexide phase configuration
+format: toml
+required_variables:
+  - phase
+  - team
+  - root
+  - phase_lead
+defaults:
+  integration_branch: ""
+  external_repo: ""
+  retry_limit: "10 tries, 1 minute apart"
+  reduce: []
+  scope: []
+  hexide_root: ""
+  consumers: []
+---
+# Copied from atm-bd docs/atm-bd/phase-template.toml at da9ee97.
+phase = {{ phase | tojson }}
+team = {{ team | tojson }}
+phase-lead = {{ phase_lead | tojson }}
+{% if integration_branch %}
+integration_branch = {{ integration_branch | tojson }}
+{% endif %}
+{% if external_repo %}
+external_repo = {{ external_repo | tojson }}
+{% endif %}
+
+[[hooks]]
+name = "task.start"
+module = "hexide_bd.task_start_hook"
+timeout_ms = 2500
+
+[[hooks]]
+name = "task.close"
+module = "hexide_bd.task_close_hook"
+timeout_ms = 2500
+
+[[cron]]
+name = "hexide-dispatch"
+expression = "*/30 * * * * *"
+module = "hexide_bd.phase_cron"
+stop = {{ ("atm cron end --phase " ~ phase) | tojson }}
+
+[plugin]
+profile = "hexide_bd:PhaseProfile"
+root = {{ root | tojson }}
+reduce = {{ reduce | tojson }}
+scope = {{ scope | tojson }}
+hexide_root = {{ hexide_root | tojson }}
+consumers = {{ consumers | tojson }}
+retry_limit = {{ retry_limit | tojson }}

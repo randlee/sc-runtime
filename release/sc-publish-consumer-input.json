@@ -67,9 +67,9 @@
       "verify_registry_visibility": true
     },
     {
-      "artifact": "sc-cron",
-      "package": "sc-cron",
-      "cargo_toml": "crates/sc-cron/Cargo.toml",
+      "artifact": "sc-record-attr",
+      "package": "sc-record-attr",
+      "cargo_toml": "crates/sc-record-attr/Cargo.toml",
       "required": true,
       "publish": true,
       "publish_order": 5,
@@ -79,14 +79,74 @@
       "verify_registry_visibility": true
     },
     {
-      "artifact": "sc-cron-commands",
-      "package": "sc-cron-commands",
-      "cargo_toml": "crates/sc-cron-commands/Cargo.toml",
+      "artifact": "sc-storage",
+      "package": "sc-storage",
+      "cargo_toml": "crates/sc-storage/Cargo.toml",
       "required": true,
       "publish": true,
       "publish_order": 6,
       "preflight_check": "locked",
-      "wait_after_publish_seconds": 0,
+      "wait_after_publish_seconds": 60,
+      "verify_install": false,
+      "verify_registry_visibility": true
+    },
+    {
+      "artifact": "sc-runtime-db-sqlite",
+      "package": "sc-runtime-db-sqlite",
+      "cargo_toml": "crates/sc-runtime-db-sqlite/Cargo.toml",
+      "required": true,
+      "publish": true,
+      "publish_order": 7,
+      "preflight_check": "locked",
+      "wait_after_publish_seconds": 60,
+      "verify_install": false,
+      "verify_registry_visibility": true
+    },
+    {
+      "artifact": "sc-runtime-db-sqlx",
+      "package": "sc-runtime-db-sqlx",
+      "cargo_toml": "crates/sc-runtime-db-sqlx/Cargo.toml",
+      "required": true,
+      "publish": true,
+      "publish_order": 8,
+      "preflight_check": "locked",
+      "wait_after_publish_seconds": 60,
+      "verify_install": false,
+      "verify_registry_visibility": true
+    },
+    {
+      "artifact": "sc-invoke",
+      "package": "sc-invoke",
+      "cargo_toml": "crates/sc-invoke/Cargo.toml",
+      "required": true,
+      "publish": true,
+      "publish_order": 9,
+      "preflight_check": "locked",
+      "wait_after_publish_seconds": 60,
+      "verify_install": false,
+      "verify_registry_visibility": true
+    },
+    {
+      "artifact": "monty-invoke",
+      "package": "monty-invoke",
+      "cargo_toml": "crates/monty-invoke/Cargo.toml",
+      "required": true,
+      "publish": true,
+      "publish_order": 10,
+      "preflight_check": "locked",
+      "wait_after_publish_seconds": 60,
+      "verify_install": false,
+      "verify_registry_visibility": true
+    },
+    {
+      "artifact": "sc-cron",
+      "package": "sc-cron",
+      "cargo_toml": "crates/sc-cron/Cargo.toml",
+      "required": true,
+      "publish": true,
+      "publish_order": 11,
+      "preflight_check": "locked",
+      "wait_after_publish_seconds": 60,
       "verify_install": false,
       "verify_registry_visibility": true
     }
@@ -153,7 +213,22 @@
     }
   ],
   "npm_packages": [],
-  "channels": {},
+  "channels": {
+    "pypi": {
+      "workflow": "pypi-publish.yml",
+      "dispatch_inputs": {
+        "target": "production"
+      },
+      "credential_rehearsal_workflow": "release.yml",
+      "credential_rehearsal_tag_input": "version",
+      "credential_rehearsal_inputs": {
+        "target": "testpypi",
+        "rehearsal_dispatch_ref": "true"
+      },
+      "test_repository": "testpypi",
+      "production_repository": "pypi"
+    }
+  },
   "preflight_checks": [
     {
       "id": "observability-registry-only",
@@ -167,13 +242,13 @@
     },
     {
       "id": "benchmark-pass",
-      "description": "Benchmark tag benchmark-v<version> exists, a committed campaign names its commit, and measured paths are unchanged.",
-      "run": "python3 scripts/check_benchmark_tag.py"
+      "description": "Benchmark tag benchmark-v0.5.0-rc.2 exists, committed campaigns name its commit, and measured paths are unchanged.",
+      "run": "python3 scripts/check_benchmark_tag.py --tag benchmark-v0.5.0-rc.2"
     },
     {
-      "id": "release-plan-dry-run",
-      "description": "Dry-run the crates.io publish plan and the Python version sync used by release.yml.",
-      "run": "python3 scripts/check_release_plan_dry_run.py"
+      "id": "publish-list",
+      "description": "The publish list matches the publishable crates and maturin projects.",
+      "run": "python3 .github/scripts/check_publish_plan.py --manifest release/publish-artifacts.toml --workspace-toml Cargo.toml"
     }
   ]
 }

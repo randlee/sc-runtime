@@ -3,14 +3,11 @@
 //! `/health` is mounted by sc-runtime and reports process liveness. It does
 //! not check the widget database. `GET /ready` probes the configured stores.
 
-{% if mcp %}
-pub mod mcp;
-{% endif %}
+{% if mcp %}pub mod mcp;{% endif %}
 pub mod agent_error;
 pub mod composition;
+#[cfg(feature = "cron")]
 pub mod cron;
-#[cfg(feature = "cron-commands")]
-pub mod cron_commands;
 pub mod observability;
 pub mod routes;
 
@@ -22,8 +19,6 @@ use serde::Deserialize;
 
 /// Generated application name. cargo-generate fills this from `--name`.
 pub const APP_NAME: &str = "{{project-name}}";
-
-include!("open/{{db}}.rs");
 
 /// Resolves the instance root from configuration or the transport default.
 ///
@@ -47,3 +42,5 @@ pub fn instance_root(config: &AppConfig, app: &AppName) -> Result<PathBuf, Trans
 pub fn map_store_open(err: service::StoreOpenError) -> sc_runtime::RuntimeError {
     sc_runtime::RuntimeError::stores_failed(err.code, err.cause, err.recovery, Some(err.detail))
 }
+
+include!("open/{{ db | replace: "postgres", "remote" | replace: "mysql", "remote" }}/{{db}}.rs");

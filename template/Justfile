@@ -3,7 +3,7 @@ set windows-shell := ["cmd.exe", "/c"]
 python := if os_family() == "windows" { "python" } else { "python3" }
 
 # sc-lint managed recipes: default, setup, lint, test, upgrade.
-# Consumer-owned recipes (repeat-init currently conflicts; sc-runtime#117): db-prepare,
+# Consumer-owned recipes (repeat-init currently conflicts; sc-runtime#117):
 # build-cli, build-daemon.
 
 default: lint
@@ -22,9 +22,6 @@ upgrade:
     {% raw %}{{python}}{% endraw %} .sc-lint/bootstrap.py upgrade --config sc-lint.toml
 
 # Consumer-owned. Setup and upgrade preserve these recipes.
-db-prepare:
-    {% raw %}{{python}}{% endraw %} scripts/consumer_checks.py db-prepare
-
 build-cli:
     cargo build -p {{project-name}}-cli --release
     cargo tree -p {{project-name}}-cli -e normal --prefix none

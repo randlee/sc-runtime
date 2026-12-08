@@ -1,0 +1,22 @@
+{% if wave | string != wave | int | string or wave | int < 1 %}{{ wave_must_be_a_positive_integer }}{% endif %}
+formula = "hexide-wave"
+description = "Work for phase {{ phase }}, wave {{ wave }}."
+version = 1
+type = "workflow"
+
+{% for item in work %}
+[[steps]]
+id = "{{ item.id }}"
+title = "{{ item.title }}"
+description = "{{ item.description }}"
+assignee = "{{ item.assignee }}"
+labels = ["stage:dev", "phase-{{ phase }}"]
+{% if item.needs %}needs = [{% for dep in item.needs %}"{{ dep }}"{% if not loop.last %}, {% endif %}{% endfor %}]
+{% endif %}
+[steps.metadata]
+phase = "{{ phase }}"
+wave = "{{ wave }}"
+branch = "{{ branch }}"
+worktree = "{{ worktree }}"
+base_commit = "{{ base_commit }}"
+{% endfor %}

@@ -169,9 +169,9 @@ PRD-STO-6 through PRD-STO-8. Their binding requirements are not duplicated here.
 **[D]** The owner's additional later-phase use is extension to slotted plug-ins.
 
 **[D, scope clarification]** Custom transaction retry does not override cron's
-no-replay rule. An uncertain mutation is never replayed (REQ-CRON-0020), and the
+no-replay rule. An uncertain mutation is never replayed, and the
 standard public command path does not automatically replay work
-(REQ-CRON-0021). A transaction's retry policy must respect those rules and the
+(REQ-STO-0104). A transaction's retry policy must respect those rules and the
 existing admission, deadline and outcome contract; cancellation or a timeout
 cannot be treated as evidence of rollback.
 
@@ -361,9 +361,9 @@ must justify any finding sent to the Phase D team.
 | SNA-6 | NFR-RT-0001; REQ-RT-0003; ADR-RUN-0021 | Registration contracts live outside sc-runtime; its opaque Stores parameter does not become a resource interface. |
 | SNA-7 | NFR-RT-0001; ADR-RUN-0001; ADR-RUN-0021 | Rust contract types and registration APIs belong outside the closed facade; do not turn Rust compile-time checking into a claim about other backends. |
 | SNA-8 | REQ-RT-0001; REQ-RT-0003; REQ-RUN-0201; REQ-RUN-0302; NFR-RT-0001 | Preserve current startup, store opacity and service entry points; PRD-ENG-7 keeps extension possible without current work. |
-| SNA-MONTY-1 | REQ-CRON-0001; NFR-CRON-0001 | Dependency descriptions must preserve the separate sc-monty implementation under PRD-MONTY-2. |
+| SNA-MONTY-1 | REQ-CRON-0001; REQ-CRON-0101 | Dependency descriptions must preserve the separate sc-monty implementation under PRD-MONTY-2. |
 | SNA-MONTY-2 | ADR-RUN-0021; REQ-CRON-0001 | Transform and cron calling paths must not duplicate Monty implementation (PRD-MONTY-1). |
-| SNA-MONTY-3 | REQ-CRON-0001; NFR-CRON-0001 | Blanket workspace-dependency bans must not prevent cron using sc-monty; serialization remains a cron concern. |
-| SNA-MONTY-4 | ADR-RUN-0020; ADR-RUN-0021; REQ-CRON-0020; REQ-CRON-0021 | Later calling forms remain possible; transaction retry never authorizes replay of uncertain cron mutations. |
-| SNA-MONTY-5 | ADR-RUN-0021; REQ-CRON-0003 | Do not turn a schedule generation or transform binding into a permanent prohibition on replacing source. |
+| SNA-MONTY-3 | REQ-CRON-0001; REQ-CRON-0101 | Blanket workspace-dependency bans must not prevent cron using sc-monty; serialization remains a cron concern. |
+| SNA-MONTY-4 | ADR-RUN-0020; ADR-RUN-0021; REQ-STO-0104 | Later calling forms remain possible; transaction retry never authorizes replay of uncertain cron mutations. |
+| SNA-MONTY-5 | ADR-RUN-0021; ADR-RUN-0025 | Do not turn a schedule generation or transform binding into a permanent prohibition on replacing source. |
 | SNA-MONTY-6 | ADR-RUN-0021; REQ-CRON-0001 | Do not claim the type checker is integrated before its Rust interface is verified; no Phase D work follows from this draft. |

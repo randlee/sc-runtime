@@ -1,0 +1,72 @@
+Processes: 1306 total, 4 running, 1302 sleeping, 9585 threads 
+2026/12/07 23:30:18
+Load Avg: 3.05, 4.80, 5.33 
+CPU usage: 4.74% user, 6.46% sys, 88.78% idle 
+SharedLibs: 1380M resident, 170M data, 246M linkedit.
+MemRegions: 1070555 total, 25G resident, 677M private, 5571M shared.
+PhysMem: 59G used (4871M wired, 6600M compressor), 68G unused.
+VM: 671T vsize, 57G framework vsize, 1340584(0) swapins, 1851137(0) swapouts.
+Networks: packets: 33103070/13G in, 33301088/12G out.
+Disks: 190286600/3270G read, 325265870/5897G written.
+
+PID    COMMAND          %CPU TIME     #TH
+99882  node_repl        0.0  00:00.37 25 
+99881  node_repl        0.0  00:00.38 25 
+99873  codex            0.0  16:18.52 40 
+99018  codex-code-mode- 0.0  00:06.21 19 
+98704  node_repl        0.0  00:00.40 25 
+98703  node_repl        0.0  00:00.40 25 
+98601  com.apple.WebKit 0.0  00:55.39 2  
+98293  com.apple.WebKit 0.0  00:00.85 2  
+98274  com.apple.WebKit 0.0  00:00.13 10 
+98221  CallHistoryPlugi 0.0  00:01.14 2  
+98003  codex            0.0  09:12.69 42 
+97421  ciphermld        0.0  00:01.04 2  
+Processes: 1314 total, 5 running, 1309 sleeping, 9733 threads 
+2026/12/07 23:30:23
+Load Avg: 3.44, 4.85, 5.34 
+CPU usage: 9.43% user, 4.61% sys, 85.95% idle 
+SharedLibs: 1380M resident, 170M data, 246M linkedit.
+MemRegions: 1043 total, 201M resident, 677M private, 5623M shared.
+PhysMem: 59G used (4877M wired, 6600M compressor), 68G unused.
+VM: 674T vsize, 57G framework vsize, 1340584(0) swapins, 1851137(0) swapouts.
+Networks: packets: 33104860/13G in, 33303179/12G out.
+Disks: 190288545/3270G read, 325268566/5898G written.
+
+PID    COMMAND          %CPU TIME     #TH   
+583    syspolicyd       21.5 05:58:00 7     
+3020   ghostty          14.1 02:44:49 10    
+69606  atm-daemon       9.3  80:58.14 36/1  
+3477   dolt             8.1  07:01:26 26    
+0      kernel_task      7.6  07:38:23 967/18
+48470  claude.exe       6.8  25:43.56 31    
+3469   herdr            6.6  05:52:50 127   
+3496   Python           5.2  38:05.65 92    
+80610  AppleCentauriAlp 3.9  05:21.03 18    
+3486   Python           3.4  41:26.92 100   
+99873  codex            3.2  16:18.71 40    
+81988  codex            3.1  09:53.43 41    
+Processes: 1313 total, 5 running, 1308 sleeping, 9633 threads 
+2026/12/07 23:30:29
+Load Avg: 3.49, 4.84, 5.33 
+CPU usage: 6.39% user, 3.65% sys, 89.95% idle 
+SharedLibs: 1380M resident, 170M data, 246M linkedit.
+MemRegions: 164 total, 12M resident, 677M private, 5626M shared.
+PhysMem: 59G used (4874M wired, 6600M compressor), 68G unused.
+VM: 674T vsize, 57G framework vsize, 1340584(0) swapins, 1851137(0) swapouts.
+Networks: packets: 33106695/13G in, 33305096/12G out.
+Disks: 190291177/3270G read, 325270224/5898G written.
+
+PID    COMMAND          %CPU TIME     #TH   
+583    syspolicyd       29.9 05:58:01 7/1   
+15117  Python           14.5 00:01.64 1/1   
+3020   ghostty          14.3 02:44:50 10/1  
+0      kernel_task      7.7  07:38:23 967/18
+3469   herdr            7.2  05:52:50 127   
+80610  AppleCentauriAlp 5.4  05:21.31 18    
+48470  claude.exe       5.2  25:43.84 31    
+81626  cmux             4.4  01:54:09 18    
+3533   codex            3.6  16:35.05 39    
+4512   bun              3.6  97:51.48 34    
+69606  atm-daemon       3.3  80:58.32 36    
+1      launchd          3.2  51:47.07 3     

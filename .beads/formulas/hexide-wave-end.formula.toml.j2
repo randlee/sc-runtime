@@ -1,0 +1,76 @@
+{% if wave | string != wave | int | string or wave | int < 1 %}{{ wave_must_be_a_positive_integer }}{% endif %}
+{% if mode not in ["aggressive", "normal", "conservative"] %}{{ mode_must_be_aggressive_normal_or_conservative }}{% endif %}
+formula = "hexide-wave-end"
+description = "Review and triage a frozen wave before pouring fixes into the next wave."
+version = 3
+type = "workflow"
+
+{% set targets = [reduce] if reduce is string and reduce else (reduce if reduce else []) %}
+{% set selected %}
+{% if mode == "aggressive" %}
+{% for target in targets %}
+{% set parts = target | split(":") | list %}
+{% set crate = parts[0] if "/" in parts[0] else "crates/" ~ parts[0] %}
+{% set module = parts[1] if parts | length > 1 and (parts[1] | list | reject("in", "0123456789") | list | length > 0) else "" %}
+{% set scope = crate ~ "/" ~ module if module else crate %}
+{{ scope }}
+
+{% endfor %}
+{% endif %}
+{% endset %}
+{% set unique_scopes = selected | split("\n") | reject("equalto", "") | unique | list %}
+{% set scopes = unique_scopes if unique_scopes else [""] %}
+{% for scope in scopes %}
+[[steps]]
+id = "hexide_wave_review_{{ loop.index }}"
+title = "hexide-wave-review{% if scope %} {{ scope }}{% endif %}"
+description = """
+Assignee: {{ reviewer }} (hexide-bd-reviewer). Mode: {{ mode }}.
+{% if scope %}Review the entire listed scope {{ scope }} at frozen commit {{ frozen_commit }}, not the wave diff or an earlier review. Report lines reviewed per crate.{% else %}Inherit scope and reduction targets from the phase; preserve the selected mode.{% endif %}
+Base commit: {{ base_commit }}. Report bead: {{ report_bead }}.
+"""
+assignee = "{{ reviewer }}"
+labels = ["stage:review"]
+[steps.metadata]
+mode = "{{ mode }}"
+{% if scope %}reduce = ["{{ scope }}"]
+scope = ["{{ scope }}"]
+{% endif %}
+base_commit = "{{ base_commit }}"
+frozen_commit = "{{ frozen_commit }}"
+report_bead = "{{ report_bead }}"
+{% endfor %}
+
+[[steps]]
+id = "quality_wave_review"
+title = "quality-wave-review"
+description = """
+Assignee: {{ quality }}. Wave: {{ wave }}. Mode: {{ mode }}.
+Base commit: {{ base_commit }}. Frozen commit: {{ frozen_commit }}. Report bead: {{ report_bead }}.
+"""
+assignee = "{{ quality }}"
+labels = ["stage:qa"]
+[steps.metadata]
+wave_end_role = "quality-wave-review"
+wave = "{{ wave }}"
+mode = "{{ mode }}"
+base_commit = "{{ base_commit }}"
+frozen_commit = "{{ frozen_commit }}"
+report_bead = "{{ report_bead }}"
+
+[[steps]]
+id = "hexide_wave_triage"
+title = "hexide-wave-triage"
+description = """
+Assignee: {{ architect }} (hexide-bd-architect).
+Base commit: {{ base_commit }}. Frozen commit: {{ frozen_commit }}. Report bead: {{ report_bead }}.
+"""
+assignee = "{{ architect }}"
+labels = ["stage:review"]
+needs = [{% for target in scopes %}"hexide_wave_review_{{ loop.index }}", {% endfor %}"quality_wave_review"]
+[steps.metadata]
+wave_end_role = "triage"
+mode = "{{ mode }}"
+base_commit = "{{ base_commit }}"
+frozen_commit = "{{ frozen_commit }}"
+report_bead = "{{ report_bead }}"

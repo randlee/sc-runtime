@@ -1,0 +1,25 @@
+[package]
+name = "monty-invoke"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+description = "Monty (embedded Python) implementation of the sc-invoke Invoker interface."
+readme = "README.md"
+keywords = ["python", "monty", "invoker", "interpreter", "embedded"]
+categories = ["asynchronous", "development-tools"]
+homepage.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+[dependencies]
+sc-invoke = { version = "0.5.0", path = "../sc-invoke" }
+async-trait = "0.1.89"
+monty = "=1.6.0"
+monty-types = "=1.6.0"
+serde_json = "1.0.154"
+sha2 = "0.10.9"
+tokio = { version = "1.54.1", features = ["rt"] }
+tokio-util = "0.7.18"
+
+[dev-dependencies]
+tokio = { version = "1.54.1", features = ["macros"] }

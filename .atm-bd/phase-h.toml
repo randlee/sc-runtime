@@ -1,0 +1,30 @@
+# Copied from atm-bd docs/atm-bd/phase-template.toml at da9ee97.
+phase = "h"
+team = "run"
+phase-lead = "apyr"
+integration_branch = "integrate/phase-h"
+
+[[hooks]]
+name = "task.start"
+module = "hexide_bd.task_start_hook"
+timeout_ms = 2500
+
+[[hooks]]
+name = "task.close"
+module = "hexide_bd.task_close_hook"
+timeout_ms = 2500
+
+[[cron]]
+name = "hexide-dispatch"
+expression = "*/30 * * * * *"
+module = "hexide_bd.phase_cron"
+stop = "atm cron end --phase h"
+
+[plugin]
+profile = "hexide_bd:PhaseProfile"
+root = "run-phase-h"
+reduce = ["sc-cron:620","sc-invoke:630","monty-invoke:480","sc-storage:350","sc-runtime-db-sqlx:460"]
+scope = []
+hexide_root = "/Users/randlee/github/hexide"
+consumers = []
+retry_limit = "10 tries, 1 minute apart"

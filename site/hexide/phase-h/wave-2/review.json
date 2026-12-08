@@ -1,0 +1,188 @@
+{
+ "reviewer": "hexide-bd-reviewer (aggressive)",
+ "mode": "aggressive",
+ "scope": [
+  "run-3f8d"
+ ],
+ "frozen_head": "",
+ "crates": [],
+ "findings": [
+  {
+   "id": "run-3f8d.38",
+   "severity": "important",
+   "location": "-",
+   "summary": "read_rows/write_rows/insert/get/delete/probe bodies copied three times",
+   "net_line_delta": 0,
+   "outcome": "fixed 60284fa (run-3f8d.45)"
+  },
+  {
+   "id": "run-3f8d.37",
+   "severity": "important",
+   "location": "template/crates/store-sqlite/src/lib.rs:37-59",
+   "summary": "WidgetData and map_error duplicate schema WidgetRow StorageRow impl and map_storage_error, with divergent semantics",
+   "net_line_delta": 0,
+   "outcome": "fixed 60284fa (run-3f8d.45)"
+  },
+  {
+   "id": "run-3f8d.31",
+   "severity": "important",
+   "location": "sc-runtime-db-sqlite/src/batch.rs:14",
+   "summary": "statements re-prepared on every call although rusqlite cache feature is enabled",
+   "net_line_delta": 0,
+   "outcome": "fixed 444f742 (run-3f8d.43)"
+  },
+  {
+   "id": "run-3f8d.32",
+   "severity": "important",
+   "location": "sc-runtime-db-sqlx/src/mysql.rs:26-31",
+   "summary": "BINARY() on key columns defeats primary-key index; every get/delete by text key scans",
+   "net_line_delta": 0,
+   "outcome": "fixed 4ba5379 (run-3f8d.41)"
+  },
+  {
+   "id": "run-3f8d.30",
+   "severity": "important",
+   "location": "sc-runtime-db-sqlx/src/common.rs:37-64,128-145",
+   "summary": "duplicate redact_url_credentials; adapter never sees connection URLs",
+   "net_line_delta": 0,
+   "outcome": "fixed 4ba5379 (run-3f8d.41)"
+  },
+  {
+   "id": "run-3f8d.26",
+   "severity": "important",
+   "location": "sc-runtime-db-sqlx/Cargo.toml:8-9",
+   "summary": "postgres feature enables no TLS backend although records and template promise sslmode in the URL",
+   "net_line_delta": 0,
+   "outcome": "fixed 4ba5379 (run-3f8d.41)"
+  },
+  {
+   "id": "run-3f8d.17",
+   "severity": "important",
+   "location": "sc-invoke/process.rs:119-190",
+   "summary": "reap bound hand-rolls a std thread + mpsc + oneshot timer where tokio::time::timeout suffices",
+   "net_line_delta": 0,
+   "outcome": "declined"
+  },
+  {
+   "id": "run-3f8d.18",
+   "severity": "important",
+   "location": "sc-invoke/spec.rs:137-169",
+   "summary": "resolve_program reimplements PATH search with no record requiring it",
+   "net_line_delta": 0,
+   "outcome": "fixed 6c14d4c (run-3f8d.39)"
+  },
+  {
+   "id": "run-3f8d.36",
+   "severity": "minor",
+   "location": "sc-lint.toml:124-127",
+   "summary": "four line_counts exclusions name paths that do not exist",
+   "net_line_delta": 0,
+   "outcome": "fixed 1173933 (run-3f8d.46)"
+  },
+  {
+   "id": "run-3f8d.35",
+   "severity": "minor",
+   "location": "sc-runtime-db-sqlite/src/error.rs:76-78,",
+   "summary": "empty wrappers error::invalid and transaction::closed re-export",
+   "net_line_delta": 0,
+   "outcome": "fixed e99c24e (run-3f8d.44)"
+  },
+  {
+   "id": "run-3f8d.33",
+   "severity": "minor",
+   "location": "sc-runtime-db-sqlx/src/adapter.rs:120,123",
+   "summary": "bind clones every text and blob value",
+   "net_line_delta": 0,
+   "outcome": "fixed beb6e59 (run-3f8d.42)"
+  },
+  {
+   "id": "run-3f8d.34",
+   "severity": "minor",
+   "location": "sc-runtime-db-sqlite/src/ports/mod.rs:18-28",
+   "summary": "key predicate rendered twice in the crate",
+   "net_line_delta": 0,
+   "outcome": "fixed e99c24e (run-3f8d.44)"
+  },
+  {
+   "id": "run-3f8d.28",
+   "severity": "minor",
+   "location": "sc-runtime-db-sqlx/src/common.rs:10",
+   "summary": "sqlx PoolClosed classified Unavailable and retryable although StorageErrorKind::Closed exists",
+   "net_line_delta": 0,
+   "outcome": "fixed beb6e59 (run-3f8d.42)"
+  },
+  {
+   "id": "run-3f8d.29",
+   "severity": "minor",
+   "location": "sc-runtime-db-sqlite/src/writer/ops.rs:206",
+   "summary": "error code literals duplicated outside constants.rs",
+   "net_line_delta": 0,
+   "outcome": "fixed e99c24e (run-3f8d.44)"
+  },
+  {
+   "id": "run-3f8d.27",
+   "severity": "minor",
+   "location": "sc-runtime-db-sqlite/src/ports/mod.rs:18-28",
+   "summary": "NULL key parts match in SQLite get/delete but never in sqlx",
+   "net_line_delta": 0,
+   "outcome": "fixed e99c24e (run-3f8d.44)"
+  },
+  {
+   "id": "run-3f8d.25",
+   "severity": "minor",
+   "location": ".github/workflows/{crates,sc-config-py,store-mysql,store-postgres,template}.yml",
+   "summary": "'scratch/**' push trigger added to five workflows with no stated consumer or deletion condition",
+   "net_line_delta": 0,
+   "outcome": "declined"
+  },
+  {
+   "id": "run-3f8d.24",
+   "severity": "minor",
+   "location": "tests/unit/test_production_tool_boundary.py:387",
+   "summary": "fixture asserts a Monty tree under sc-invoke yields no violation, contradicting REQ-INV-0009",
+   "net_line_delta": 0,
+   "outcome": "fixed a4447fb (run-3f8d.40)"
+  },
+  {
+   "id": "run-3f8d.22",
+   "severity": "minor",
+   "location": "sc-invoke/lib.rs:66-70",
+   "summary": "hand-written char-boundary truncation loop; str::floor_char_boundary exists at rust-version 1.98.1",
+   "net_line_delta": 0,
+   "outcome": "fixed a4447fb (run-3f8d.40)"
+  },
+  {
+   "id": "run-3f8d.23",
+   "severity": "minor",
+   "location": "sc-invoke/Cargo.toml:16-17",
+   "summary": "production tokio features rt-multi-thread and net, and tokio-util feature rt, are used only by tests or by nothing",
+   "net_line_delta": 0,
+   "outcome": "fixed a4447fb (run-3f8d.40)"
+  },
+  {
+   "id": "run-3f8d.21",
+   "severity": "minor",
+   "location": "sc-invoke/spec.rs:27-53",
+   "summary": "python() serialises to json! and re-parses through process(), and process() clones the Value",
+   "net_line_delta": 0,
+   "outcome": "fixed a4447fb (run-3f8d.40)"
+  },
+  {
+   "id": "run-3f8d.19",
+   "severity": "minor",
+   "location": "sc-invoke/spec.rs:94-96",
+   "summary": "two Options encode an enum, then production code panics with expect",
+   "net_line_delta": 0,
+   "outcome": "fixed a4447fb (run-3f8d.40)"
+  },
+  {
+   "id": "run-3f8d.20",
+   "severity": "minor",
+   "location": "sc-invoke/invoker.rs:41-78",
+   "summary": "ProcessInvoker and PythonInvoker duplicate a 19-line impl differing only in kind string and parser",
+   "net_line_delta": 0,
+   "outcome": "fixed a4447fb (run-3f8d.40)"
+  }
+ ],
+ "net_line_delta": 0
+}

@@ -60,14 +60,10 @@ pub(crate) const DRAIN_BACKSTOP: Duration = Duration::from_secs(1);
 
 #[cfg(feature = "test-util")]
 /// Failure-only hang guard, not a startup performance measurement.
-pub(crate) const STARTUP_BUDGET: Duration = HANG_GUARD;
+pub(crate) const STARTUP_BUDGET: Duration = test_guard::HANG_GUARD;
 
 #[cfg(feature = "test-util")]
-/// Failure-only guard for the in-thread `GET /health` probe.
-pub(crate) const SERVING_PROBE: Duration = HANG_GUARD;
-
-#[cfg(any(test, feature = "test-util"))]
 #[path = "test_guard.rs"]
 mod test_guard;
-#[cfg(any(test, feature = "test-util"))]
-pub(crate) use test_guard::HANG_GUARD;
+#[cfg(test)]
+pub(crate) use hexide_testing::HANG_GUARD;

@@ -37,7 +37,10 @@ class LiquidTests(unittest.TestCase):
                 bodies.append(text.strip())
         self.assertEqual(
             bodies,
-            [".mcp(crate::mcp::runtime_service)", "pub mod mcp;"],
+            [
+                "let builder = builder.mcp(crate::mcp::runtime_service);",
+                "pub mod mcp;",
+            ],
         )
 
     def test_whole_file_differences_are_ignored(self):

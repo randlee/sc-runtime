@@ -108,9 +108,9 @@ migration version strategy.
 
 Pre-publication consumer preflight runs static release source contracts and
 its active dependency guard. It cannot execute the registry-only generated
-proof before all seven public workspace crates are published. The qualified
+proof before all eight Rust crate publications are complete. The qualified
 kit has no consumer command hook after the crate-publication stage. The later `run-h0h`
-release owner must run the explicit proof after all seven publications and
+release owner must run the explicit proof after all eight Rust crate publications and
 before accepting the same-source release/tag evidence:
 
 ```sh
@@ -133,16 +133,17 @@ literal manifest validator retains the seven public crates and the unpublished
 SQLite and sc-config-py crates.
 
 The benchmark release preflight check (`scripts/check_benchmark_tag.py`) passes
-only when the tag `benchmark-v<version>` exists on origin, a committed campaign
-under `site/reports/benchmark-monty/` names that tag's commit, and no `*.rs`,
+only when the tag `benchmark-v<version>` exists on origin, committed campaigns
+under `site/reports/benchmark-hook/` and `site/reports/benchmark-sqlite/` name
+that tag's commit, and no `*.rs`,
 `*Cargo.toml`, `Cargo.lock`, `rust-toolchain*` or `scripts/benchmark` path
 differs between the tag and the release commit. A failed publish or a change
-outside those paths needs no new campaign. It does not run
-`scripts/benchmark/check_release_evidence.py`.
+outside those paths needs no new campaign.
 
 A developer produces a fresh campaign on `atmbench@rand-m5` from clean, pushed
-source, submits JSON/HTML and the regenerated index under
-`site/reports/benchmark-monty/`, and quality manager reviews the committed
+source, submits JSON/HTML and the regenerated indexes under
+`site/reports/benchmark-hook/` and `site/reports/benchmark-sqlite/`, and quality
+manager reviews the committed
 results. The workstation can invoke `scripts/benchmark/run_remote_gate.py`
 using its existing SSH connection; hosted workflows never need Tailscale or
 SSH access to the benchmark host. Follow
@@ -233,8 +234,19 @@ no published 0.4.0 crate depends on it. It is not listed as `publish=false`
 because the pinned kit's `list-publish-plan` emits every listed crate. The six
 original packages publish in order (sc-config, sc-transport, sc-command,
 sc-runtime, sc-cron, sc-cron-commands) and verify registry visibility. The
-SQLite helper also remains unpublished. The `release-plan-dry-run` preflight
-check runs the publish plan and the Python version sync before any release.
-Lifting the hold for 0.5.0 means removing the Cargo flag, adding sc-storage to
-the consumer input as the first publication and re-running the installer. The
-Phase C handoff above records the earlier six-package release.
+SQLite helper also remained unpublished in 0.4.0. The `publish-list` preflight
+check (the kit's opt-in `check_publish_plan.py`) fails when the manifest publish
+list differs from the publishable crates and maturin projects.
+The 0.5.0 prep lifts that hold and makes `sc-storage` and
+`sc-runtime-db-sqlite` publishable in positions 5 and 6, before `sc-cron` and
+`sc-cron-commands`. The Phase C handoff above records the earlier six-package
+release.
+
+## 0.4.0 kit revision
+
+The pin is `b8cd818cf03c5c23da671b42d20cbdfbf0647185`, which includes
+[sc-publish#221](https://github.com/randlee/sc-publish/pull/221) (dynamic Python
+version), [#222](https://github.com/randlee/sc-publish/pull/222) (the release tag
+is created after the builds, only at the built commit) and
+[#224](https://github.com/randlee/sc-publish/pull/224) (publish-list check). It
+has 106 installer destinations.

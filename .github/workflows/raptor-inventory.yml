@@ -24,6 +24,49 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+      - name: Clean-install the pinned Raptor Rust toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY' > "$RUNNER_TEMP/raptor-toolchain-config"
+          import tomllib
+          from pathlib import Path
+
+          toolchain = tomllib.loads(
+              Path(".raptor-tool/rust-toolchain.toml").read_text(encoding="utf-8")
+          )["toolchain"]
+          channel = toolchain["channel"]
+          profile = toolchain.get("profile", "default")
+          components = toolchain.get("components", [])
+          if not isinstance(channel, str) or not channel:
+              raise SystemExit("Raptor rust-toolchain.toml must declare a channel")
+          if not isinstance(profile, str) or not profile:
+              raise SystemExit("Raptor rust-toolchain.toml has an invalid profile")
+          if not isinstance(components, list) or not all(
+              isinstance(component, str) and component for component in components
+          ):
+              raise SystemExit("Raptor rust-toolchain.toml has invalid components")
+          print(channel)
+          print(profile)
+          for component in components:
+              print(component)
+          PY
+          mapfile -t toolchain_config < "$RUNNER_TEMP/raptor-toolchain-config"
+          channel="${toolchain_config[0]}"
+          profile="${toolchain_config[1]}"
+          components=("${toolchain_config[@]:2}")
+
+          installed_toolchains="$(rustup toolchain list)"
+          if printf '%s\n' "$installed_toolchains" | awk -v channel="$channel" \
+            '$1 == channel || index($1, channel "-") == 1 { found = 1 } END { exit !found }'; then
+            rustup toolchain uninstall "$channel"
+          fi
+
+          install_args=(--profile "$profile")
+          for component in "${components[@]}"; do
+            install_args+=(--component "$component")
+          done
+          rustup toolchain install "$channel" "${install_args[@]}"
       - name: Install Raptor
         working-directory: .raptor-tool
         run: |

@@ -74,11 +74,7 @@ pub(crate) fn probe(folder: &Path, stem: &str) -> Result<Option<PathBuf>, Config
             Err(source) => return Err(ConfigError::Read { path, source }),
         }
     }
-    paths.sort_by(|a, b| {
-        a.as_os_str()
-            .as_encoded_bytes()
-            .cmp(b.as_os_str().as_encoded_bytes())
-    });
+    paths.sort();
     if paths.len() > 1 {
         return Err(ConfigError::AmbiguousFile { paths });
     }

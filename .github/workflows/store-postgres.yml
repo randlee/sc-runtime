@@ -11,6 +11,7 @@ on:
       - "integrate/**"
       - "integration/*"
       - "wave/*"
+      - "scratch/**"
       - "sprint/*"
       - "fix/*"
       - "hotfix/*"
@@ -73,6 +74,9 @@ jobs:
       - name: Install Rust
         uses: dtolnay/rust-toolchain@1.98.1
 
+      - name: Resolve runtime crates from checkout
+        run: python3 scripts/new_project.py --patch-checkout template
+
       - name: Install sqlx-cli
         run: cargo install sqlx-cli --version 0.9.0 --locked --no-default-features --features postgres,rustls,sqlx-toml
 
@@ -92,6 +96,7 @@ jobs:
           set -euo pipefail
           log="$RUNNER_TEMP/store-postgres-test.log"
           cargo test -p store-postgres --manifest-path template/Cargo.toml 2>&1 | tee "$log"
+          cargo test -p sc-runtime-db-sqlx --no-default-features --features postgres 2>&1 | tee -a "$log"
           if grep -q 'skipping: POSTGRES_DATABASE_URL' "$log"; then
             echo "live store-postgres tests skipped; REQUIRE_POSTGRES=1 must run them" >&2
             exit 1

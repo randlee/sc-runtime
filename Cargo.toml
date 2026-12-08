@@ -1,19 +1,24 @@
 [workspace]
 resolver = "2"
 members = [
+    "crates/sc-record-attr",
     "crates/sc-storage",
+    "crates/sc-runtime-db-sqlx",
     "crates/sc-config",
     "crates/sc-config-py",
     "crates/sc-transport",
     "crates/sc-command",
     "crates/sc-runtime",
+    "crates/sc-invoke",
+    "crates/monty-invoke",
     "crates/sc-cron",
-    "crates/sc-cron-commands",
+    "crates/sc-cron-sqlite-tests",
     "crates/sc-runtime-db-sqlite",
+    "crates/hexide-testing",
 ]
 
 [workspace.package]
-version = "0.4.0"
+version = "0.5.0"
 authors = ["Rand Lee"]
 edition = "2024"
 homepage = "https://github.com/randlee/sc-runtime"

@@ -1,0 +1,397 @@
+{
+ "reviewer": "hexide-bd-architect pyr",
+ "mode": "triage",
+ "scope": [
+  "run-faw6"
+ ],
+ "frozen_head": "1046f60c3d2a240bedf66c9e5dccbfe4ae1744d3",
+ "crates": [],
+ "findings": [],
+ "net_line_delta": 0,
+ "triage": [
+  {
+   "call": "fix",
+   "fix_bead": "",
+   "reason": "fixed: records PR #316 merged 2026-12-07T16:09:56Z (develop contains 4cc717f, f38e16f, aa07b3c, aba1722)",
+   "finding": "run-faw6.wave_end-quality_wave_review-f1"
+  },
+  {
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "pyr triage 2026-12-07: REJECTED. A requirements list and id mapping on every bead is a traceability matrix (screen: concern_valid_remedy_ceremony). The rulings cite their records on each bead.",
+   "finding": "run-faw6.wave_end-quality_wave_review-f11"
+  },
+  {
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "pyr triage 2026-12-07: REJECTED. ADR-RUN-0023/0025/0026 are Active on records/phase-h (PR #316). An extra adrs list on wave beads is ceremony (screen: concern_valid_remedy_ceremony).",
+   "finding": "run-faw6.wave_end-quality_wave_review-f2"
+  },
+  {
+   "call": "fix",
+   "fix_bead": "run-faw6.44",
+   "reason": "fixed: run-faw6.44 f2c008c",
+   "finding": "run-faw6.wave_end-quality_wave_review-f21"
+  },
+  {
+   "call": "fix",
+   "fix_bead": "",
+   "reason": "fixed: records PR #316 merged 2026-12-07T16:09:56Z (develop contains 4cc717f, f38e16f, aa07b3c, aba1722)",
+   "finding": "run-faw6.wave_end-quality_wave_review-f3"
+  },
+  {
+   "call": "fix",
+   "fix_bead": "",
+   "reason": "fixed: records PR #316 merged 2026-12-07T16:09:56Z (develop contains 4cc717f, f38e16f, aa07b3c, aba1722)",
+   "finding": "run-faw6.wave_end-quality_wave_review-f4"
+  },
+  {
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "pyr triage 2026-12-07: REJECTED. REQ-CRON-0111 amended to a bounded grace in f38e16f (PR #316), per the run-faw6.12 ruling (Monty cannot be interrupted); the code is intended.",
+   "finding": "run-faw6.wave_end-quality_wave_review-f6"
+  },
+  {
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "pyr triage 2026-12-07: REJECTED. REQ-CRON-0110 amended in aa07b3c: scheduler failures are one error event each and are not run events (the run-faw6.9 ruling).",
+   "finding": "run-faw6.wave_end-quality_wave_review-f7"
+  },
+  {
+   "call": "fix",
+   "fix_bead": "",
+   "reason": "fixed at 6f422e5d783b664f690574ec32af49a38aaca08a",
+   "finding": "run-faw6.43"
+  },
+  {
+   "call": "fix",
+   "fix_bead": "",
+   "reason": "fixed at 9bb5991fad9b684925b645c95a05593d1c2f784b",
+   "finding": "run-faw6.42"
+  },
+  {
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "verified by pyr at f308ae6",
+   "finding": "run-faw6.41"
+  },
+  {
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "verified by pyr at 86f970b",
+   "finding": "run-faw6.40"
+  },
+  {
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "verified by pyr at bfa3666",
+   "finding": "run-faw6.39"
+  },
+  {
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "accepted by pyr at 639a1ec: generated sqlite-postgres and sqlite-mysql service packages build and cargo test --all-targets exit 0 at that SHA; test_store_boundaries 11 passed. Removed test asserted only that the deleted function exists. Production delta -42 per paired layout as reported by runs (not",
+   "finding": "run-faw6.28"
+  },
+  {
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "null result: 9218e40 failed the wave-head pass (test_liquid: Liquid conditionals in store-adaptor Rust sources); reverted at 48f8ed0 under the one-push rule.",
+   "finding": "run-faw6.27"
+  },
+  {
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "null result (runl, measured at 8c1ced6): helper shape nets +34/+40/+40 on single-store layouts and adds 4 pub items; EngineStore default methods cannot reach the wrapped DB without forwarding impls that add code. No qualifying shape; no source changed. Accepted by pyr.",
+   "finding": "run-faw6.26"
+  },
+  {
+   "call": "fix",
+   "fix_bead": "",
+   "reason": "fixed at 12aae82b862c7cd004c4576f2e6ab67f4be34456. scripts/benchmark/source_state.py adds benchmark_tag(root), on_controlled_host() and render_index(report_dir, title). hook/campaign.py drops its render_index, tag derivation and hostname/user test (plus socket/tomllib imports); sqlite/campaign.py us",
+   "finding": "run-faw6.22"
+  },
+  {
+   "call": "fix",
+   "fix_bead": "",
+   "reason": "fixed at bcde22f026cd75eadb456852d9297678587dc8ac. check_gate.py: removed allowed_gate_hosts (baselines.json reader with its 4 GateHostError branches), json import, and the per-subsystem baselines loop; assert_gate_host(label=None) now checks DEFAULT_GATE_HOSTS directly. hook/campaign.py: assert_gat",
+   "finding": "run-faw6.20"
+  },
+  {
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "rejected on re-triage: the external tag gate consumes validate_gate (null result)",
+   "finding": "run-faw6.21"
+  },
+  {
+   "call": "fix",
+   "fix_bead": "run-faw6.49",
+   "reason": "fixed: run-faw6.49 73d386b",
+   "finding": "run-faw6.wave_end-quality_wave_review-f10"
+  },
+  {
+   "call": "fix",
+   "fix_bead": "",
+   "reason": "fixed: records PR #316 merged 2026-12-07T16:09:56Z (develop contains 4cc717f, f38e16f, aa07b3c, aba1722)",
+   "finding": "run-faw6.wave_end-quality_wave_review-f12"
+  },
+  {
+   "call": "fix",
+   "fix_bead": "",
+   "reason": "fixed: REQ-DBSQ-0023 difference row aba1722, merged with #316",
+   "finding": "run-faw6.wave_end-quality_wave_review-f13"
+  },
+  {
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "pyr triage 2026-12-07: REJECTED. Already ruled for wave-3 (run-faw6.11): InvalidSpec and UnknownKind map to INVALID_JOB/InvalidInput, other kinds to JOB_FAILED/Internal with the original text. A typed failure-kind surface would be new public surface that no record requires.",
+   "finding": "run-faw6.wave_end-quality_wave_review-f16"
+  },
+  {
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "pyr triage 2026-12-07: REJECTED. Ruled in run-faw6.11 (4661751): open keeps the storage classification through StoreError::from, and the EngineStore::open doc says driver setup 'can' return Connection. No record requires Connection for every SQLite open failure.",
+   "finding": "run-faw6.wave_end-quality_wave_review-f17"
+  },
+  {
+   "call": "fix",
+   "fix_bead": "run-faw6.49",
+   "reason": "fixed: run-faw6.49 73d386b",
+   "finding": "run-faw6.wave_end-quality_wave_review-f18"
+  },
+  {
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "pyr triage 2026-12-07: REJECTED. Duplicate of f6; REQ-CRON-0111 amended in f38e16f.",
+   "finding": "run-faw6.wave_end-quality_wave_review-f22"
+  },
+  {
+   "call": "fix",
+   "fix_bead": "run-faw6.46",
+   "reason": "fixed: run-faw6.46 d9211c8",
+   "finding": "run-faw6.wave_end-quality_wave_review-f23"
+  },
+  {
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "pyr triage 2026-12-07: REJECTED. A new boundary manifest or scanning rule for the benchmark harness crates has no observed incident (screen: concern_valid_remedy_ceremony).",
+   "finding": "run-faw6.wave_end-quality_wave_review-f24"
+  },
+  {
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "pyr triage 2026-12-07: REJECTED. Duplicate of f17 (run-faw6.11 ruling).",
+   "finding": "run-faw6.wave_end-quality_wave_review-f28"
+  },
+  {
+   "call": "fix",
+   "fix_bead": "run-faw6.45",
+   "reason": "fixed: run-faw6.45 918dc74",
+   "finding": "run-faw6.wave_end-quality_wave_review-f35"
+  },
+  {
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "declined: comment wording, no behaviour defect (Rand 07:45/07:47)",
+   "finding": "run-faw6.wave_end-quality_wave_review-f5"
+  },
+  {
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "pyr triage 2026-12-07: REJECTED. Stale against the beads: run-faw6.2 was re-triaged (I rejected dropping the check; it was restored in 2509ea3 for REQ-CRON-0103), and f38/f16 'no cached compile errors' was rejected for REQ-MINV-0002 (bdce52d keeps caching).",
+   "finding": "run-faw6.wave_end-quality_wave_review-f8"
+  },
+  {
+   "call": "fix",
+   "fix_bead": "run-faw6.46",
+   "reason": "fixed: run-faw6.46 d9211c8",
+   "finding": "run-faw6.wave_end-quality_wave_review-f9"
+  },
+  {
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "declined: test-helper tidiness, not a defect or production removal (Rand 07:45 via arch-ai 01M98JXB3QN7BMBP9NZAQ8P1Y3 re-screen)",
+   "finding": "run-faw6.38"
+  },
+  {
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "pyr triage: REJECTED. The premise is not fully gone: sc-runtime still declares tempfile as an optional NORMAL dependency behind test-util (crates/sc-runtime/Cargo.toml:17,33), and the generated daemon enables test-util only through dev-dependencies. The REQ-RUN-0503 criterion 6 guard is the live che",
+   "finding": "run-faw6.35"
+  },
+  {
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "declined: doc wording, no behaviour defect (Rand 07:45 via arch-ai 01M98JXB3QN7BMBP9NZAQ8P1Y3 re-screen)",
+   "finding": "run-faw6.36"
+  },
+  {
+   "call": "fix",
+   "fix_bead": "run-faw6.50",
+   "reason": "fixed: run-faw6.50 5ddb57e (accepted at 48f8ed0)",
+   "finding": "run-faw6.34"
+  },
+  {
+   "call": "fix",
+   "fix_bead": "run-faw6.50",
+   "reason": "fixed: run-faw6.50 5ddb57e (accepted at 48f8ed0)",
+   "finding": "run-faw6.33"
+  },
+  {
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "declined: duplication across generated layouts; a single generated project does not shrink (Rand 07:45 via arch-ai 01M98JXB3QN7BMBP9NZAQ8P1Y3 re-screen)",
+   "finding": "run-faw6.31"
+  },
+  {
+   "call": "fix",
+   "fix_bead": "run-faw6.50",
+   "reason": "fixed: run-faw6.50 5ddb57e (accepted at 48f8ed0)",
+   "finding": "run-faw6.32"
+  },
+  {
+   "call": "fix",
+   "fix_bead": "run-faw6.50",
+   "reason": "fixed: run-faw6.50 5ddb57e (accepted at 48f8ed0)",
+   "finding": "run-faw6.30"
+  },
+  {
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "pyr triage: REJECTED. It conflicts with the accepted .7 ruling (1b4976b): mcp::service with optional cron is the stable entry point for the external consumer test widget_mcp, which is kept deliberately (runl and pyr agreed).",
+   "finding": "run-faw6.29"
+  },
+  {
+   "call": "fix",
+   "fix_bead": "",
+   "reason": "fixed at 206595d343316189e5c81b15a3e40279d34f9903",
+   "finding": "run-faw6.24"
+  },
+  {
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "pyr triage: no action. sc-runtime-db-sqlite exports no no-op observer (grep: none), and sharing one would add a dependency edge between the separate probe workspaces, which phase-h forbids.",
+   "finding": "run-faw6.25"
+  },
+  {
+   "call": "fix",
+   "fix_bead": "",
+   "reason": "fixed at 0d94501a5a1dbd7e79e9436b137898d76f1c998e",
+   "finding": "run-faw6.23"
+  },
+  {
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "declined: README wording (Rand 07:45/07:47)",
+   "finding": "run-faw6.wave_end-quality_wave_review-f14"
+  },
+  {
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "declined: no Active record requires a cargo-tree TLS assertion; sqlx Cargo.toml already enables tls-rustls-ring-webpki (Rand 07:45/07:47)",
+   "finding": "run-faw6.wave_end-quality_wave_review-f15"
+  },
+  {
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "pyr triage 2026-12-07: REJECTED. Ruling run-faw6.7 (1b4976b): the public mcp::service with optional cron is the stable entry point for the external widget_mcp consumer test, kept deliberately.",
+   "finding": "run-faw6.wave_end-quality_wave_review-f19"
+  },
+  {
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "pyr triage 2026-12-07: REJECTED. The template is consumer-owned example code; the SQLite layout wires Cron<SharedDb>, and a consumer on another store wires its own. Generalising adds code with no record requiring it.",
+   "finding": "run-faw6.wave_end-quality_wave_review-f20"
+  },
+  {
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "pyr triage 2026-12-07: REJECTED. The copies are test, harness and README text (0 production lines). A public DDL constant in sc-cron would add surface that no record requires.",
+   "finding": "run-faw6.wave_end-quality_wave_review-f25"
+  },
+  {
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "pyr triage 2026-12-07: REJECTED. Duplicate of f17 (run-faw6.11 ruling).",
+   "finding": "run-faw6.wave_end-quality_wave_review-f26"
+  },
+  {
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "pyr triage 2026-12-07: REJECTED. Duplicate of f19 (run-faw6.7 ruling).",
+   "finding": "run-faw6.wave_end-quality_wave_review-f27"
+  },
+  {
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "pyr triage 2026-12-07: REJECTED. The run-faw6.9 bounded logging ruling (+8 cap) chose the error text; the kind is in the text.",
+   "finding": "run-faw6.wave_end-quality_wave_review-f29"
+  },
+  {
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "pyr triage 2026-12-07: REJECTED. The run-faw6.9 ruling: splitting log_result adds lines for representational purity.",
+   "finding": "run-faw6.wave_end-quality_wave_review-f30"
+  },
+  {
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "pyr triage 2026-12-07: REJECTED. The std Mutex is held only during synchronous compile and never across .await (ADR-RUN-0011 point 4). Serialising compiles is fine at REQ-MINV-0002's compile-once rate.",
+   "finding": "run-faw6.wave_end-quality_wave_review-f31"
+  },
+  {
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "pyr triage 2026-12-07: REJECTED. A comment request with no defect.",
+   "finding": "run-faw6.wave_end-quality_wave_review-f32"
+  },
+  {
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "pyr triage 2026-12-07: REJECTED. Follows from the run-faw6.7 ruling: the None arm is the typed refusal for a service built without cron; removing it would need a panic or a second type.",
+   "finding": "run-faw6.wave_end-quality_wave_review-f33"
+  },
+  {
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "pyr triage 2026-12-07: REJECTED. The daemon-side verb strings are consumer template code; the run-faw6.7 change already typed the CLI path. No defect.",
+   "finding": "run-faw6.wave_end-quality_wave_review-f34"
+  },
+  {
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "pyr triage 2026-12-07: REJECTED. Manual triggers are bounded by each job's own timeout (REQ-CRON-0103); no record requires shutdown to cancel manual triggers. No defect observed.",
+   "finding": "run-faw6.wave_end-quality_wave_review-f36"
+  },
+  {
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "pyr triage 2026-12-07: REJECTED. Schedules are bounded by Cron::with_max_schedules (ADR-RUN-0025), which the generated app sets (default 10); one task per due schedule is the design.",
+   "finding": "run-faw6.wave_end-quality_wave_review-f37"
+  },
+  {
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "pyr triage 2026-12-07: REJECTED. LogLevel::Off is the operator's explicit choice to silence cron events (REQ-CRON-0110); with a receiver, failures are logged per the run-faw6.9 ruling.",
+   "finding": "run-faw6.wave_end-quality_wave_review-f38"
+  },
+  {
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "declined: comment wording, no behaviour defect (Rand 07:45/07:47)",
+   "finding": "run-faw6.wave_end-quality_wave_review-f39"
+  },
+  {
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "ceremony: open >= ranges are the owner's version-floors-only policy (run-faw6.34); a new audit/deny CI gate has no consumer, observed defect or deletion condition",
+   "finding": "run-faw6.wave_end-quality_wave_review-f40"
+  },
+  {
+   "call": "fix",
+   "fix_bead": "run-faw6.48",
+   "reason": "fixed: run-faw6.48 0a26eb9",
+   "finding": "run-faw6.wave_end-quality_wave_review-f41"
+  }
+ ]
+}

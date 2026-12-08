@@ -15,6 +15,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import tomllib
 from pathlib import Path
 
 # cargo generate takes this key through --name, not a placeholder.
@@ -280,23 +281,22 @@ def cargo_generate(root: Path, dest: Path, name: str, values: Path) -> None:
     run_command(["cargo", "fmt", "--all"], dest, "cargo-generate")
 
 
-def patch_crate_names(root: Path) -> list[str]:
-    text = (root / "template" / "Cargo.toml").read_text(encoding="utf-8")
-    in_section = False
-    names: list[str] = []
-    for line in text.splitlines():
-        stripped = line.strip()
-        if stripped.startswith("[") and stripped.endswith("]"):
-            in_section = stripped == "[workspace.dependencies]"
-            continue
-        if not in_section or not stripped or stripped.startswith("#"):
-            continue
-        name = stripped.split("=", 1)[0].strip()
-        if name.startswith("sc-") and (root / "crates" / name / "Cargo.toml").is_file():
-            names.append(name)
-    if not names:
+def checkout_crates(root: Path) -> dict[str, Path]:
+    workspace = tomllib.loads((root / "Cargo.toml").read_text())["workspace"]
+    excluded = {
+        path.resolve()
+        for pattern in workspace.get("exclude", [])
+        for path in root.glob(pattern)
+    }
+    crates = {}
+    for pattern in workspace["members"]:
+        for path in sorted(root.glob(pattern)):
+            if path.resolve() not in excluded:
+                package = tomllib.loads((path / "Cargo.toml").read_text())["package"]
+                crates[package["name"]] = path.resolve()
+    if not crates:
         fail_step("cargo-generate")
-    return names
+    return crates
 
 
 def release_mode(explicit: bool) -> bool:
@@ -311,18 +311,23 @@ def apply_checkout_patch(dest: Path, root: Path) -> None:
         text = manifest.read_text(encoding="utf-8")
     except OSError:
         fail_step("cargo-generate")
-    if "[patch.crates-io]" in text:
+    existing = tomllib.loads(text).get("patch", {}).get("crates-io", {})
+    lines = [
+        f"{name} = {{ path = {json.dumps(crate.as_posix())} }}"
+        for name, crate in checkout_crates(root).items()
+        if name not in existing
+    ]
+    if not lines:
         return
-    lines = ["", "[patch.crates-io]"]
-    for name in patch_crate_names(root):
-        crate = (root / "crates" / name).resolve()
-        if not (crate / "Cargo.toml").is_file():
-            fail_step("cargo-generate")
-        lines.append(f'{name} = {{ path = "{crate.as_posix()}" }}')
+    section = re.search(r"(?m)^\[patch\.crates-io\][ \t]*(?:#.*)?$", text)
+    if section:
+        following = re.search(r"(?m)^\[", text[section.end() :])
+        end = section.end() + following.start() if following else len(text)
+        text = text[:end].rstrip() + "\n" + "\n".join(lines) + "\n\n" + text[end:]
+    else:
+        text = text.rstrip() + "\n\n[patch.crates-io]\n" + "\n".join(lines) + "\n"
     try:
-        manifest.write_text(
-            text.rstrip() + "\n" + "\n".join(lines) + "\n", encoding="utf-8"
-        )
+        manifest.write_text(text, encoding="utf-8")
     except OSError:
         fail_step("cargo-generate")
 
@@ -385,6 +390,16 @@ def generate(dest: Path, var_file: Path, release: bool) -> None:
     root = repo_root()
     schema = load_schema(root)
     answers = validate(schema, load_json(var_file))
+    if answers.get("cron") and answers.get("db") not in {
+        "sqlite",
+        "sqlite-postgres",
+        "sqlite-mysql",
+    }:
+        fail(
+            "GEN.SCHEMA_INVALID",
+            "cron is stored in the application's SQLite database",
+            "choose a layout with SQLite or disable cron; the destination is not created",
+        )
     if dest.exists():
         fail("GEN.DEST_CONFLICT")
     compose = locate_sc_compose()

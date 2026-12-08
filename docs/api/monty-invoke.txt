@@ -1,0 +1,14 @@
+pub mod monty_invoke
+pub struct monty_invoke::HostCtx<'a>
+pub monty_invoke::HostCtx::cancel: &'a tokio_util::sync::cancellation_token::CancellationToken
+pub monty_invoke::HostCtx::deadline: std::time::Instant
+pub monty_invoke::HostCtx::env: &'a sc_invoke::Env
+pub struct monty_invoke::MontyInvoker
+impl monty_invoke::MontyInvoker
+pub fn monty_invoke::MontyInvoker::new(monty_types::resource::ResourceLimits) -> Self
+pub fn monty_invoke::MontyInvoker::with_host_fn(self, &str, monty_invoke::HostFn) -> core::result::Result<Self, sc_invoke::InvokeError>
+impl sc_invoke::invoker::Invoker for monty_invoke::MontyInvoker
+pub fn monty_invoke::MontyInvoker::invoke<'life0, 'life1, 'life2, 'life3, 'async_trait>(&'life0 self, &'life1 sc_invoke::Job, &'life2 serde_json::value::Value, &'life3 sc_invoke::Env, tokio_util::sync::cancellation_token::CancellationToken) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<sc_invoke::Output, sc_invoke::InvokeError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait, 'life2: 'async_trait, 'life3: 'async_trait
+pub fn monty_invoke::MontyInvoker::kind(&self) -> sc_invoke::JobKind
+pub fn monty_invoke::MontyInvoker::validate(&self, &serde_json::value::Value) -> core::result::Result<(), sc_invoke::InvokeError>
+pub type monty_invoke::HostFn = alloc::rcs::arc::Arc<(dyn core::ops::function::Fn(&monty_invoke::HostCtx<'_>, serde_json::value::Value) -> core::result::Result<serde_json::value::Value, sc_invoke::InvokeError> + core::marker::Send + core::marker::Sync)>

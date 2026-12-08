@@ -1,0 +1,205 @@
+{
+ "reviewer": "hexide-bd-architect pyr",
+ "mode": "triage",
+ "scope": [
+  "run-phase-h.11"
+ ],
+ "frozen_head": "48f8ed02a4fc0c22bad8226768f141f639094c3b",
+ "crates": [],
+ "findings": [],
+ "net_line_delta": 0,
+ "triage": [
+  {
+   "call": "duplicate",
+   "fix_bead": "",
+   "reason": "covered: ADR-RUN-0015 point 4 names scripts/check_benchmark_tag.py in records #316 aa07b3c; closes as records with Rand's merge",
+   "finding": "run-phase-h.11.wave_end-quality_wave_review-f1"
+  },
+  {
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "declined: sprint-doc lists and evidence inventory are process artifacts with no gated feature (Rand 07:45 rule)",
+   "finding": "run-phase-h.11.wave_end-quality_wave_review-f2"
+  },
+  {
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "declined: sprint-doc lists and evidence inventory are process artifacts with no gated feature (Rand 07:45 rule)",
+   "finding": "run-phase-h.11.wave_end-quality_wave_review-f3"
+  },
+  {
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "rejected: not a defect. Both insert paths build values with insert_sql -> StorageRow::values(), which runs StorageValue::validate on every value (sc-storage lib.rs:39), so a NaN Real insert is still STO.INVALID; raw_query keeps its own validate.",
+   "finding": "run-phase-h.11.wave_end-quality_wave_review-f4"
+  },
+  {
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "declined: version-floors-only is the owner dependency policy (PRD-ENG-4/5/6); the remedy contradicts it (Rand 07:45 rule)",
+   "finding": "run-phase-h.11.wave_end-quality_wave_review-f11"
+  },
+  {
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "declined: LogLevel::Off is the operator's choice to drop scheduler logs; the scheduler keeps running and retries; no record requires it (Rand 07:45 rule)",
+   "finding": "run-phase-h.11.wave_end-quality_wave_review-f15"
+  },
+  {
+   "call": "duplicate",
+   "fix_bead": "",
+   "reason": "covered: drain bound and scheduler failure in #316 (f38e16f, aa07b3c); the error-text bound is an implementation limit, and no record is required (Rand 07:45 rule)",
+   "finding": "run-phase-h.11.wave_end-quality_wave_review-f16"
+  },
+  {
+   "call": "fix",
+   "fix_bead": "",
+   "reason": "Fixed in run-phase-h.11.1 at 14a09ff.",
+   "finding": "run-phase-h.11.wave_end-quality_wave_review-f18"
+  },
+  {
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "rejected: rustfmt --check --edition 2024 crates/sc-cron/src/tests.rs exits 0 at 48f8ed0",
+   "finding": "run-phase-h.11.wave_end-quality_wave_review-f25"
+  },
+  {
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "declined: test coverage/tidiness, not a defect or removal (Rand 07:45 rule)",
+   "finding": "run-phase-h.11.wave_end-quality_wave_review-f26"
+  },
+  {
+   "call": "duplicate",
+   "fix_bead": "",
+   "reason": "covered: REQ-CRON-0111 amended to bounded 5 s grace in #316 f38e16f",
+   "finding": "run-phase-h.11.wave_end-quality_wave_review-f5"
+  },
+  {
+   "call": "duplicate",
+   "fix_bead": "",
+   "reason": "covered: REQ-CRON-0110 amended for scheduler failures in #316 aa07b3c",
+   "finding": "run-phase-h.11.wave_end-quality_wave_review-f6"
+  },
+  {
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "declined: sprint-doc lists and evidence inventory are process artifacts with no gated feature (Rand 07:45 rule)",
+   "finding": "run-phase-h.11.wave_end-quality_wave_review-f7"
+  },
+  {
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "declined: test coverage/tidiness, not a defect or removal (Rand 07:45 rule)",
+   "finding": "run-phase-h.11.wave_end-quality_wave_review-f31"
+  },
+  {
+   "call": "duplicate",
+   "fix_bead": "",
+   "reason": "covered: ADR-RUN-0015 point 4 names scripts/check_benchmark_tag.py in records #316 aa07b3c; closes as records with Rand's merge",
+   "finding": "run-phase-h.11.wave_end-quality_wave_review-f32"
+  },
+  {
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "declined: test coverage/tidiness, not a defect or removal (Rand 07:45 rule)",
+   "finding": "run-phase-h.11.wave_end-quality_wave_review-f10"
+  },
+  {
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "declined: store-adaptor copy helpers are documented extension points; removal needs a record change (Rand 07:45 rule)",
+   "finding": "run-phase-h.11.wave_end-quality_wave_review-f12"
+  },
+  {
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "declined: log formatting style (Rand 07:45 rule)",
+   "finding": "run-phase-h.11.wave_end-quality_wave_review-f13"
+  },
+  {
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "declined: adds API ((Rand 07:45 rule))",
+   "finding": "run-phase-h.11.wave_end-quality_wave_review-f14"
+  },
+  {
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "declined: duplication that would not shrink code without a new public item (Rand 07:45 rule)",
+   "finding": "run-phase-h.11.wave_end-quality_wave_review-f17"
+  },
+  {
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "declined: store-adaptor copy helpers are documented extension points; removal needs a record change (Rand 07:45 rule)",
+   "finding": "run-phase-h.11.wave_end-quality_wave_review-f19"
+  },
+  {
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "declined: log formatting style (Rand 07:45 rule)",
+   "finding": "run-phase-h.11.wave_end-quality_wave_review-f20"
+  },
+  {
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "declined: comment wording, no behaviour defect (Rand 07:45 rule)",
+   "finding": "run-phase-h.11.wave_end-quality_wave_review-f21"
+  },
+  {
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "declined: LogLevel::Off is the operator's choice to drop scheduler logs; the scheduler keeps running and retries; no record requires it (Rand 07:45 rule)",
+   "finding": "run-phase-h.11.wave_end-quality_wave_review-f22"
+  },
+  {
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "declined: log text size; no record requires it (Rand 07:45 rule)",
+   "finding": "run-phase-h.11.wave_end-quality_wave_review-f23"
+  },
+  {
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "declined: version-floors-only is the owner dependency policy (PRD-ENG-4/5/6); the remedy contradicts it (Rand 07:45 rule)",
+   "finding": "run-phase-h.11.wave_end-quality_wave_review-f24"
+  },
+  {
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "declined: test coverage/tidiness, not a defect or removal (Rand 07:45 rule)",
+   "finding": "run-phase-h.11.wave_end-quality_wave_review-f27"
+  },
+  {
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "declined: test coverage/tidiness, not a defect or removal (Rand 07:45 rule)",
+   "finding": "run-phase-h.11.wave_end-quality_wave_review-f28"
+  },
+  {
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "declined: version-floors-only is the owner dependency policy (PRD-ENG-4/5/6); the remedy contradicts it (Rand 07:45 rule)",
+   "finding": "run-phase-h.11.wave_end-quality_wave_review-f29"
+  },
+  {
+   "call": "fix",
+   "fix_bead": "",
+   "reason": "Fixed in run-phase-h.11.1 at 14a09ff.",
+   "finding": "run-phase-h.11.wave_end-quality_wave_review-f30"
+  },
+  {
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "declined: comment wording, no behaviour defect (Rand 07:45 rule)",
+   "finding": "run-phase-h.11.wave_end-quality_wave_review-f8"
+  },
+  {
+   "call": "declined",
+   "fix_bead": "",
+   "reason": "declined: test coverage/tidiness, not a defect or removal (Rand 07:45 rule)",
+   "finding": "run-phase-h.11.wave_end-quality_wave_review-f9"
+  }
+ ]
+}

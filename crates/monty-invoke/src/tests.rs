@@ -1,0 +1,365 @@
+#![cfg(test)]
+use super::*;
+use sc_invoke::{Env, Invoker, Job};
+use serde_json::json;
+use std::sync::atomic::Ordering;
+use std::time::Duration;
+
+fn job(source: &str) -> Job {
+    Job {
+        kind: sc_invoke::JobKind::new("monty").unwrap(),
+        spec: json!({"source": source}),
+        timeout: Duration::from_secs(60),
+    }
+}
+fn call(
+    invoker: &MontyInvoker,
+    source: &str,
+    input: Value,
+) -> Result<sc_invoke::Output, InvokeError> {
+    invoker.state.execute_at(
+        &job(source),
+        &input,
+        &Env::new(),
+        &CancellationToken::new(),
+        Instant::now(),
+    )
+}
+#[test]
+fn validation_compiles_and_reuses_success() {
+    let invoker = MontyInvoker::new(ResourceLimits::default());
+    let valid = "[input]";
+    invoker.validate(&json!({"source": valid})).unwrap();
+    assert_eq!(call(&invoker, valid, json!({})).unwrap(), vec![json!({})]);
+    assert_eq!(invoker.state.compiles.load(Ordering::Relaxed), 1);
+
+    for _ in 0..2 {
+        assert_eq!(
+            invoker
+                .validate(&json!({"source": "def invalid_source("}))
+                .unwrap_err()
+                .kind,
+            ErrorKind::InvalidSpec
+        );
+    }
+    assert_eq!(invoker.state.compiles.load(Ordering::Relaxed), 2);
+}
+#[test]
+fn minv_0001_input_final_expression_shape_and_script_exception() {
+    let invoker = MontyInvoker::new(ResourceLimits::default());
+    assert_eq!(
+        call(&invoker, "[{'n': input['a'] + 1}]", json!({"a": 1})).unwrap(),
+        vec![json!({"n": 2})]
+    );
+    assert_eq!(
+        call(&invoker, "[{'n': 1}, {'n': 2}]", json!({})).unwrap(),
+        vec![json!({"n": 1}), json!({"n": 2})]
+    );
+    assert_eq!(
+        call(&invoker, "5", json!({})).unwrap_err().kind,
+        ErrorKind::BadOutput { item: 0 }
+    );
+    assert_eq!(
+        call(&invoker, "[{}, 3]", json!({})).unwrap_err().kind,
+        ErrorKind::BadOutput { item: 2 }
+    );
+    let error = call(&invoker, "raise ValueError('script failure')", json!({})).unwrap_err();
+    assert_eq!(error.kind, ErrorKind::Panicked);
+    assert!(error.message.contains("script failure"));
+    assert!(!error.message.starts_with("runtime panic:"));
+}
+#[test]
+fn minv_0001_script_timeout_exception_is_a_panicked_run() {
+    let invoker = MontyInvoker::new(ResourceLimits::default())
+        .with_host_fn("echo", Arc::new(|_, value| Ok(value)))
+        .unwrap();
+    for source in [
+        "raise TimeoutError('script failure')",
+        "echo(input)\nraise TimeoutError('script failure')",
+        "import os\nos.getenv('PUBLIC')\nraise TimeoutError('script failure')",
+    ] {
+        let mut schedule = job(source);
+        schedule.timeout = Duration::from_secs(3600);
+        let error = invoker
+            .state
+            .execute_at(
+                &schedule,
+                &json!({}),
+                &Env::new(),
+                &CancellationToken::new(),
+                Instant::now(),
+            )
+            .unwrap_err();
+        assert_eq!(error.kind, ErrorKind::Panicked, "{source}");
+        assert!(error.message.ends_with("TimeoutError: script failure"));
+    }
+}
+#[test]
+fn minv_0001_json_encoding_limit_is_shared_with_sc_invoke() {
+    let invoker = MontyInvoker::new(ResourceLimits::default());
+    let empty_bytes = serde_json::to_vec(&json!([{"text": ""}])).unwrap().len();
+    let exact = json!({"text": "x".repeat(sc_invoke::MAX_OUTPUT_BYTES - empty_bytes)});
+    assert_eq!(
+        call(&invoker, "[input]", exact.clone()).unwrap(),
+        vec![exact]
+    );
+    let oversized = json!({"text": "x".repeat(sc_invoke::MAX_OUTPUT_BYTES - empty_bytes + 1)});
+    assert_eq!(
+        call(&invoker, "[input]", oversized).unwrap_err().kind,
+        ErrorKind::BadOutput { item: 0 }
+    );
+    let escaped = json!({"text": "\n".repeat(sc_invoke::MAX_OUTPUT_BYTES / 2)});
+    assert_eq!(
+        call(&invoker, "[input]", escaped).unwrap_err().kind,
+        ErrorKind::BadOutput { item: 0 }
+    );
+}
+#[test]
+fn minv_0002_bytecode_cache_belongs_to_each_configured_invoker() {
+    let first = MontyInvoker::new(ResourceLimits::default());
+    let second = MontyInvoker::new(ResourceLimits::default());
+    let source = "[{'cached': input}]";
+    for _ in 0..100 {
+        call(&first, source, json!(1)).unwrap();
+    }
+    assert_eq!(first.state.compiles.load(Ordering::Relaxed), 1);
+    assert_eq!(second.state.compiles.load(Ordering::Relaxed), 0);
+    call(&second, source, json!(2)).unwrap();
+    assert_eq!(second.state.compiles.load(Ordering::Relaxed), 1);
+    assert!(!Arc::ptr_eq(&first.state, &second.state));
+    let broken = "def invalid_source(";
+    for _ in 0..2 {
+        assert!(call(&first, broken, json!({})).is_err());
+    }
+    assert_eq!(first.state.compiles.load(Ordering::Relaxed), 2);
+    let hash: [u8; 32] = Sha256::digest(source.as_bytes()).into();
+    assert!(first.state.cache.lock().unwrap().contains_key(&hash));
+}
+#[test]
+fn minv_0002_each_call_has_a_fresh_heap_and_no_previous_global() {
+    let invoker = MontyInvoker::new(ResourceLimits::default());
+    let source = "if input:\n    private_marker = 7\n[{'value': private_marker}]";
+    assert_eq!(
+        call(&invoker, source, json!(true)).unwrap(),
+        vec![json!({"value": 7})]
+    );
+    let absent = call(&invoker, source, json!(false)).unwrap_err();
+    assert!(absent.message.contains("private_marker"));
+    assert_eq!(invoker.state.compiles.load(Ordering::Relaxed), 1);
+}
+#[test]
+fn minv_0003_registered_hosts_unknown_names_and_os_denial() {
+    let invoker = MontyInvoker::new(ResourceLimits::default())
+        .with_host_fn("echo", Arc::new(|_, value| Ok(value)))
+        .unwrap();
+    assert_eq!(
+        call(&invoker, "[echo(input)]", json!({"a": 1})).unwrap(),
+        vec![json!({"a": 1})]
+    );
+    let error = call(&invoker, "[rm(input)]", json!({})).unwrap_err();
+    assert_eq!(error.kind, ErrorKind::InvalidSpec);
+    assert!(error.message.contains("rm"));
+    assert_eq!(
+        call(&invoker, "open('/tmp/monty-denied')", json!({}))
+            .unwrap_err()
+            .kind,
+        ErrorKind::InvalidSpec
+    );
+    assert!(
+        MontyInvoker::new(ResourceLimits::default())
+            .with_host_fn("input", Arc::new(|_, value| Ok(value)))
+            .is_err()
+    );
+}
+#[test]
+fn minv_0003_builtin_host_names_reach_callbacks_after_validation() {
+    for name in ["len", "str", "list", "ValueError"] {
+        for validate_first in [false, true] {
+            let invoker = MontyInvoker::new(ResourceLimits::default());
+            let source = format!("[{{'result': {name}(input)}}]");
+            if validate_first {
+                invoker.validate(&json!({"source": source})).unwrap();
+            }
+            let invoker = invoker
+                .with_host_fn(
+                    name,
+                    Arc::new(|_, input| {
+                        assert_eq!(input, json!({"a": 1}));
+                        Ok(json!(99))
+                    }),
+                )
+                .unwrap();
+            assert_eq!(
+                call(&invoker, &source, json!({"a": 1})).unwrap(),
+                vec![json!({"result": 99})],
+                "{name}, validate_first={validate_first}"
+            );
+        }
+    }
+}
+#[test]
+fn minv_0003_host_context_preserves_exact_start_deadline_and_environment_across_resumes() {
+    let started = Instant::now();
+    let env = Env::from([("PUBLIC".into(), "value".into())]);
+    let expected_env = env.clone();
+    let schedule = job("probe(input)\n[probe(input)]");
+    let expected_deadline = started + schedule.timeout;
+    let invoker = MontyInvoker::new(ResourceLimits::default())
+        .with_host_fn(
+            "probe",
+            Arc::new(move |ctx, value| {
+                assert_eq!(ctx.env, &expected_env);
+                assert_eq!(ctx.deadline, expected_deadline);
+                assert!(!ctx.cancel.is_cancelled());
+                Ok(value)
+            }),
+        )
+        .unwrap();
+    assert_eq!(
+        invoker
+            .state
+            .execute_at(
+                &schedule,
+                &json!({"ok": true}),
+                &env,
+                &CancellationToken::new(),
+                started
+            )
+            .unwrap(),
+        vec![json!({"ok": true})]
+    );
+}
+#[test]
+fn minv_0004_host_checkpoint_cancels_the_actual_infinite_host_loop() {
+    let token = CancellationToken::new();
+    let invoker = MontyInvoker::new(ResourceLimits::default())
+        .with_host_fn(
+            "cancel_here",
+            Arc::new(|ctx, _| {
+                ctx.cancel.cancel();
+                Ok(json!({}))
+            }),
+        )
+        .unwrap();
+    let error = invoker
+        .state
+        .execute_at(
+            &job("while True:\n    cancel_here(input)"),
+            &json!({}),
+            &Env::new(),
+            &token,
+            Instant::now(),
+        )
+        .unwrap_err();
+    assert_eq!(error.kind, ErrorKind::Cancelled);
+    assert!(token.is_cancelled());
+}
+#[tokio::test]
+async fn minv_0004_actual_invoker_infinite_computation_is_limited_by_resource_tracker() {
+    let invoker = MontyInvoker::new(ResourceLimits::default());
+    let mut spin = job("while True:\n    pass");
+    spin.timeout = Duration::from_millis(1);
+    invoker.state.compiled("while True:\n    pass").unwrap();
+    let result = invoker
+        .invoke(&spin, &json!({}), &Env::new(), CancellationToken::new())
+        .await;
+    assert_eq!(result.unwrap_err().kind, ErrorKind::TimedOut);
+}
+#[test]
+fn minv_0004_zero_turn_budget_forces_the_actual_vm_timeout_branch() {
+    const HANG_GUARD: Duration = Duration::from_secs(1800);
+    let invoker = MontyInvoker::new(ResourceLimits::default().max_turn_duration(Duration::ZERO));
+    let mut spin = job("while True:\n    pass");
+    spin.timeout = HANG_GUARD;
+    invoker.state.compiled("while True:\n    pass").unwrap();
+    let error = invoker
+        .state
+        .execute_at(
+            &spin,
+            &json!({}),
+            &Env::new(),
+            &CancellationToken::new(),
+            Instant::now(),
+        )
+        .unwrap_err();
+    assert_eq!(error.kind, ErrorKind::TimedOut);
+    assert!(
+        error.message.contains("turn time limit exceeded"),
+        "{}",
+        error.message
+    );
+    assert_ne!(error.message, "Monty invocation timed out");
+}
+#[tokio::test]
+async fn minv_0004_waiting_before_engine_entry_does_not_restart_deadline() {
+    let invoker = MontyInvoker::new(ResourceLimits::default());
+    let mut schedule = job("[input]");
+    schedule.timeout = Duration::from_secs(1);
+    let old_start = Instant::now() - Duration::from_secs(2);
+    let result = invoker
+        .invoke_started(
+            &schedule,
+            &json!({}),
+            &Env::new(),
+            CancellationToken::new(),
+            old_start,
+        )
+        .await;
+    assert_eq!(result.unwrap_err().kind, ErrorKind::TimedOut);
+    assert_eq!(invoker.state.compiles.load(Ordering::Relaxed), 0);
+}
+#[test]
+fn host_panics_are_failed_runs_and_messages_are_bounded() {
+    let invoker = MontyInvoker::new(ResourceLimits::default())
+        .with_host_fn(
+            "panic_here",
+            Arc::new(|_, _| panic!("{}", "界".repeat(4000))),
+        )
+        .unwrap();
+    let error = call(&invoker, "[panic_here(input)]", json!({})).unwrap_err();
+    assert_eq!(error.kind, ErrorKind::Panicked);
+    assert!(error.message.starts_with("runtime panic:"));
+    assert!(error.message.len() <= 4096);
+}
+#[test]
+fn explicit_environment_and_json_integer_boundaries_are_preserved() {
+    let invoker = MontyInvoker::new(ResourceLimits::default());
+    let env = Env::from([("PUBLIC".into(), "value".into())]);
+    let output = invoker
+        .state
+        .execute_at(
+            &job("import os\n[dict(os.environ)]"),
+            &json!({}),
+            &env,
+            &CancellationToken::new(),
+            Instant::now(),
+        )
+        .unwrap();
+    assert_eq!(output, vec![json!({"PUBLIC": "value"})]);
+    assert_eq!(
+        call(
+            &invoker,
+            "[input]",
+            json!({"high": u64::MAX, "low": i64::MIN})
+        )
+        .unwrap(),
+        vec![json!({"high": u64::MAX, "low": i64::MIN})]
+    );
+}
+#[tokio::test]
+async fn minv_0001_dyn_invoker_calls_the_real_engine() {
+    let invoker: Box<dyn Invoker> = Box::new(MontyInvoker::new(ResourceLimits::default()));
+    assert_eq!(invoker.kind().as_str(), "monty");
+    assert!(invoker.validate(&json!({"source": "[input]"})).is_ok());
+    assert!(invoker.validate(&json!({"source": 7})).is_err());
+    let output = invoker
+        .invoke(
+            &job("[input]"),
+            &json!({"dyn": true}),
+            &Env::new(),
+            CancellationToken::new(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(output, vec![json!({"dyn": true})]);
+}

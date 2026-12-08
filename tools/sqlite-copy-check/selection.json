@@ -1,0 +1,635 @@
+{
+  "revision": "08db61f4f4e5057b1f6b77301a9a6766b2224a1d",
+  "upstream_files": [
+    "crates/atm-storage-rusqlite/src/observability.rs",
+    "crates/atm-storage-rusqlite/src/reader_pool.rs",
+    "crates/atm-storage-rusqlite/src/shared_db.rs",
+    "crates/atm-storage-rusqlite/src/shared_db_diagnostics.rs",
+    "crates/atm-storage-rusqlite/src/shared_db_reader_lanes.rs",
+    "crates/atm-storage-rusqlite/src/shared_db_support.rs",
+    "crates/atm-storage-rusqlite/src/writer/batch.rs",
+    "crates/atm-storage-rusqlite/src/writer/mod.rs",
+    "crates/atm-storage-rusqlite/src/writer/shutdown_support.rs"
+  ],
+  "files": [
+    {
+      "upstream": "crates/atm-storage-rusqlite/src/reader_pool.rs",
+      "target": "crates/sc-runtime-db-sqlite/src/copied/reader_pool.rs",
+      "items": [
+        "enum:RequestDisposition",
+        "enum:WorkerLifecycleEvent",
+        "enum:WorkerMessage",
+        "fn:deadline_expired",
+        "method:Drop for PoolShutdownGuard::drop",
+        "method:PoolInner::emit_lifecycle_event",
+        "method:PoolInner::shutdown_count",
+        "method:PoolInner::worker_exit_count",
+        "method:ReaderPool::request_deadline",
+        "method:ReaderPool::reserve_worker",
+        "method:RequestId::next",
+        "method:std :: fmt :: Debug for ReaderPool::fmt",
+        "struct:PoolShutdownGuard",
+        "struct:ReaderPool",
+        "struct:RequestId",
+        "struct:Worker",
+        "struct:WorkerReservation",
+        "type:ReaderJob",
+        "fn:deadline_at",
+        "struct:ReaderPoolConfig",
+        "method:ReaderPoolConfig::shared_defaults",
+        "struct:WorkerRegistry",
+        "method:PoolInner::join_workers"
+      ]
+    },
+    {
+      "upstream": "crates/atm-storage-rusqlite/src/shared_db.rs",
+      "target": "crates/sc-runtime-db-sqlite/src/copied/shared_db.rs",
+      "items": [
+        "const:BUSY_TIMEOUT_MARGIN",
+        "const:WRITER_CACHE_KIB",
+        "fn:open_writer_connection_for_target",
+        "method:std :: fmt :: Debug for SharedDb::fmt",
+        "const:SQLITE_BUSY_TIMEOUT",
+        "const:_",
+        "fn:configure_connection"
+      ]
+    },
+    {
+      "upstream": "crates/atm-storage-rusqlite/src/shared_db_support.rs",
+      "target": "crates/sc-runtime-db-sqlite/src/copied/shared_db_support.rs",
+      "items": [
+        "type:SqliteConnection"
+      ]
+    },
+    {
+      "upstream": "crates/atm-storage-rusqlite/src/writer/mod.rs",
+      "target": "crates/sc-runtime-db-sqlite/src/copied/writer_mod.rs",
+      "items": [
+        "const:BATCH_TIME_BUDGET",
+        "const:CHANNEL_CAPACITY",
+        "method:SerialWriterQueue::signal_next_contention",
+        "method:SerialWriterQueue::with_connection",
+        "method:SqliteWriter::join_worker",
+        "method:WriteTiming::new",
+        "method:WriteTiming::snapshot",
+        "method:WriteTiming::start",
+        "struct:QueuedWrite",
+        "struct:WriteTiming",
+        "enum:WriterMessage",
+        "struct:SerialWriterQueue",
+        "const:WRITE_OP_DEADLINE",
+        "const:WRITER_SHUTDOWN_JOIN_DEADLINE",
+        "fn:fail_submit"
+      ]
+    },
+    {
+      "upstream": "crates/atm-storage-rusqlite/src/writer/batch.rs",
+      "target": "crates/sc-runtime-db-sqlite/src/copied/writer_batch.rs",
+      "items": [
+        "fn:commit_savepoint",
+        "fn:collect_batch",
+        "fn:copy_error",
+        "fn:send_batch_transaction_open_error"
+      ]
+    },
+    {
+      "upstream": "crates/atm-storage-rusqlite/src/observability.rs",
+      "target": "crates/sc-runtime-db-sqlite/src/copied/observability.rs",
+      "items": [
+        "enum:SqliteObservabilityOutcome",
+        "method:SqliteObservability for NullSqliteObservability::emit",
+        "method:SqliteObservabilityOutcome::as_str",
+        "struct:NullSqliteObservability",
+        "trait:SqliteObservability"
+      ]
+    },
+    {
+      "upstream": "crates/atm-storage-rusqlite/src/reader_pool.rs",
+      "target": "crates/sc-runtime-db-sqlite/src/copied/reader_config.rs",
+      "items": [
+        "const:DEFAULT_MAX_READER_CONNECTIONS",
+        "struct:SharedReadPoolConfig",
+        "method:Default for SharedReadPoolConfig::default",
+        "method:SharedReadPoolConfig::validate",
+        "fn:validate_connection_budget"
+      ]
+    },
+    {
+      "upstream": "crates/atm-storage-rusqlite/src/shared_db_support.rs",
+      "target": "crates/sc-runtime-db-sqlite/src/copied/native_target.rs",
+      "items": [
+        "enum:SharedDbTarget",
+        "method:SharedDbTarget::display"
+      ]
+    },
+    {
+      "upstream": "crates/atm-storage-rusqlite/src/writer/mod.rs",
+      "target": "crates/sc-runtime-db-sqlite/src/copied/blocking_timing.rs",
+      "items": [
+        "const:SUBMIT_RETRY_INTERVAL"
+      ]
+    },
+    {
+      "upstream": "crates/atm-storage-rusqlite/src/reader_pool.rs",
+      "target": "crates/sc-runtime-db-sqlite/src/copied/reader_metrics.rs",
+      "items": [
+        "enum:CheckpointStatus",
+        "method:CheckpointStatus::load",
+        "method:CheckpointStatus::as_option",
+        "struct:ReaderLaneMetricsSnapshot",
+        "struct:ReaderLanesMetricsSnapshot",
+        "method:ReaderLanesMetricsSnapshot::from_lanes",
+        "method:ReaderLanesMetricsSnapshot::lane",
+        "method:ReaderLanesMetricsSnapshot::iter",
+        "struct:ReaderLaneMetrics",
+        "method:ReaderLaneMetrics::new",
+        "method:ReaderLaneMetrics::snapshot",
+        "method:ReaderPool::metrics"
+      ]
+    },
+    {
+      "upstream": "crates/atm-storage-rusqlite/src/shared_db_diagnostics.rs",
+      "target": "crates/sc-runtime-db-sqlite/src/copied/reader_metrics_access.rs",
+      "items": [
+        "method:SharedDb::reader_lane_metrics"
+      ]
+    },
+    {
+      "upstream": "crates/atm-storage-rusqlite/src/reader_pool.rs",
+      "target": "crates/sc-runtime-db-sqlite/src/copied/reader_async_submit.rs",
+      "items": [
+        "method:ReaderPool::submit"
+      ]
+    },
+    {
+      "upstream": "crates/atm-storage-rusqlite/src/reader_pool.rs",
+      "target": "crates/sc-runtime-db-sqlite/src/copied/reader_blocking_submit.rs",
+      "items": [
+        "method:ReaderPool::submit_blocking"
+      ]
+    }
+  ],
+  "defect_fixes": [
+    {
+      "upstream": "crates/atm-storage-rusqlite/src/reader_pool.rs",
+      "target": "crates/sc-runtime-db-sqlite/src/reader_pool.rs",
+      "item": "method:PoolInner::worker_count",
+      "test": "reader_pool::tests::poisoned_registry_preserves_admission_and_joinable_worker_ownership",
+      "evidence_revision": "0bea95c",
+      "fixed_item": "impl PoolInner {\n    fn worker_count(&self) -> usize {\n        self.workers\n            .lock()\n            .unwrap_or_else(std::sync::PoisonError::into_inner)\n            .active\n            .len()\n    }\n}",
+      "decision": "needs Rand/upstream",
+      "upstream_log": "tools/sqlite-copy-check/qualification/worker-count-upstream.txt",
+      "fixed_log": "tools/sqlite-copy-check/qualification/worker-count-fixed.txt",
+      "remove_when": "upstream adopts poison recovery and the item can be copied unchanged"
+    },
+    {
+      "upstream": "crates/atm-storage-rusqlite/src/reader_pool.rs",
+      "target": "crates/sc-runtime-db-sqlite/src/reader_pool.rs",
+      "item": "method:PoolInner::shutdown_and_join",
+      "test": "reader_pool::tests::poisoned_registry_preserves_admission_and_joinable_worker_ownership",
+      "evidence_revision": "04b0317",
+      "fixed_item": "impl PoolInner {\n    fn shutdown_and_join(&self) {\n        if self.shutting_down.swap(true, Ordering::AcqRel) {\n            return;\n        }\n        #[cfg(test)]\n        self.shutdown_count.fetch_add(1, Ordering::Relaxed);\n        let (active, mut handles) = {\n            let mut workers = self\n                .workers\n                .lock()\n                .unwrap_or_else(std::sync::PoisonError::into_inner);\n            (std::mem::take(&mut workers.active), workers.take_retired())\n        };\n        for worker in &active {\n            worker.interrupt.interrupt();\n            match worker.sender.try_send(WorkerMessage::Shutdown) {\n                Ok(()) | Err(tokio::sync::mpsc::error::TrySendError::Closed(_)) => {}\n                Err(tokio::sync::mpsc::error::TrySendError::Full(_)) => {\n                    tracing::warn!(\n                        lane = self.lane,\n                        worker_id = worker.id,\n                        \"SQLite reader shutdown signal skipped because the bounded queue was full; relying on channel disconnect after queued work drains\"\n                    );\n                }\n            }\n        }\n        handles.extend(active.into_iter().map(|worker| worker.handle));\n        self.join_workers_owned(handles);\n    }\n}",
+      "decision": "needs Rand/upstream",
+      "upstream_log": "tools/sqlite-copy-check/qualification/shutdown-upstream.txt",
+      "fixed_log": "tools/sqlite-copy-check/qualification/shutdown-fixed.txt",
+      "remove_when": "upstream adopts poison recovery and the item can be copied unchanged"
+    },
+    {
+      "qualification_group": "coupled native reader worker/request state, turnover and required constructors (Pyr 01M949J2TKM73KSZF62ZGHHB1B)",
+      "upstream": "crates/atm-storage-rusqlite/src/reader_pool.rs",
+      "target": "crates/sc-runtime-db-sqlite/src/reader_pool.rs",
+      "item": "struct:WorkerState",
+      "test": "reader_pool::tests::panicking_read_does_not_destroy_the_only_worker",
+      "evidence_revision": "f0faaa6",
+      "fixed_item": "struct WorkerState { completed : AtomicBool , quarantined : AtomicBool , active_request : Mutex < Option < RequestId > > , # [cfg (test)] after_clear : Mutex < Option < RequestTransitionGate > > , # [cfg (test)] before_interrupt : Mutex < Option < RequestTransitionGate > > , # [cfg (test)] before_quarantine : Mutex < Option < RequestTransitionGate > > , # [cfg (test)] reclaimed : Mutex < Option < std :: sync :: mpsc :: Sender < RequestId > > > , # [cfg (test)] exited : Mutex < Option < mpsc :: Sender < () > > > , }",
+      "decision": "needs Rand/upstream",
+      "upstream_log": "tools/sqlite-copy-check/qualification/reader-group-upstream.txt",
+      "fixed_log": "tools/sqlite-copy-check/qualification/reader-group-fixed.txt",
+      "remove_when": "upstream provides panic containment and request-turnover safety so the coupled reader group can be copied unchanged",
+      "replaced_items": [
+        "enum:WorkerStatus",
+        "method:WorkerStatus::load",
+        "method:WorkerStatus::compare_exchange",
+        "associated-const:RequestId::NONE",
+        "method:RequestId::activate",
+        "method:RequestId::clear",
+        "method:RequestId::is_active"
+      ]
+    },
+    {
+      "qualification_group": "coupled native reader worker/request state, turnover and required constructors (Pyr 01M949J2TKM73KSZF62ZGHHB1B)",
+      "upstream": "crates/atm-storage-rusqlite/src/reader_pool.rs",
+      "target": "crates/sc-runtime-db-sqlite/src/reader_pool.rs",
+      "item": "struct:Request",
+      "test": "reader_pool::tests::panicking_read_does_not_destroy_the_only_worker",
+      "evidence_revision": "f0faaa6",
+      "fixed_item": "struct Request { id : RequestId , _tool_class_slot : Option < tokio :: sync :: OwnedSemaphorePermit > , queued_at : Instant , # [cfg (test)] now : Option < Instant > , deadline : Instant , run : Box < ReaderJob > , }",
+      "decision": "needs Rand/upstream",
+      "upstream_log": "tools/sqlite-copy-check/qualification/reader-group-upstream.txt",
+      "fixed_log": "tools/sqlite-copy-check/qualification/reader-group-fixed.txt",
+      "remove_when": "upstream provides panic containment and request-turnover safety so the coupled reader group can be copied unchanged"
+    },
+    {
+      "qualification_group": "coupled native reader worker/request state, turnover and required constructors (Pyr 01M949J2TKM73KSZF62ZGHHB1B)",
+      "upstream": "crates/atm-storage-rusqlite/src/reader_pool.rs",
+      "target": "crates/sc-runtime-db-sqlite/src/reader_pool.rs",
+      "item": "struct:PoolInner",
+      "test": "reader_pool::tests::panicking_read_does_not_destroy_the_only_worker",
+      "evidence_revision": "f0faaa6",
+      "fixed_item": "struct PoolInner { lane : & 'static str , target : Arc < SharedDbTarget > , config : ReaderPoolConfig , queue_per_worker : usize , workers : Mutex < OwnedWorkerRegistry > , shutting_down : AtomicBool , next_worker_index : AtomicUsize , next_worker_id : AtomicUsize , next_request : AtomicUsize , metrics : Arc < OwnedReaderLaneMetrics > , watchdog : QuarantineWatchdog , # [cfg (test)] join_waiter : Mutex < Option < JoinWaiter > > , # [cfg (test)] now : Mutex < Option < Instant > > , # [cfg (test)] lifecycle_events : Mutex < Option < tokio :: sync :: mpsc :: UnboundedSender < WorkerLifecycleEvent > > > , # [cfg (test)] worker_exit_count : Arc < AtomicUsize > , # [cfg (test)] shutdown_count : AtomicUsize , }",
+      "decision": "needs Rand/upstream",
+      "upstream_log": "tools/sqlite-copy-check/qualification/reader-group-upstream.txt",
+      "fixed_log": "tools/sqlite-copy-check/qualification/reader-group-fixed.txt",
+      "remove_when": "upstream provides panic containment and request-turnover safety so the coupled reader group can be copied unchanged"
+    },
+    {
+      "qualification_group": "coupled native reader worker/request state, turnover and required constructors (Pyr 01M949J2TKM73KSZF62ZGHHB1B)",
+      "upstream": "crates/atm-storage-rusqlite/src/reader_pool.rs",
+      "target": "crates/sc-runtime-db-sqlite/src/reader_pool.rs",
+      "item": "fn:run_worker",
+      "test": "reader_pool::tests::panicking_read_does_not_destroy_the_only_worker",
+      "evidence_revision": "f0faaa6",
+      "fixed_item": "fn run_worker (connection : Connection , target : Arc < SharedDbTarget > , mut receiver : tokio :: sync :: mpsc :: Receiver < WorkerMessage > , state : Arc < WorkerState > , metrics : Arc < OwnedReaderLaneMetrics > ,) -> bool { while let Some (message) = receiver . blocking_recv () { let WorkerMessage :: Request (request) = message else { return false ; } ; # [cfg (test)] let now = request . now . unwrap_or_else (Instant :: now) ; # [cfg (not (test))] let now = Instant :: now () ; metrics . queue_depth . fetch_update (Ordering :: Relaxed , Ordering :: Relaxed , | depth | { depth . checked_sub (1) }) . ok () ; metrics . wait_nanos . fetch_add (u64 :: try_from (Instant :: now () . saturating_duration_since (request . queued_at) . as_nanos () ,) . unwrap_or (u64 :: MAX) , Ordering :: Relaxed ,) ; # [cfg (test)] metrics . changed . notify_one () ; let disposition = { let mut active = state . active_request . lock () . unwrap_or_else (std :: sync :: PoisonError :: into_inner) ; if state . quarantined . load (Ordering :: Acquire) { Some (RequestDisposition :: Rejected (ReadLaneError :: Saturated { reason : \"reader worker is quarantined\" , })) } else if now >= request . deadline { metrics . expired_in_queue . fetch_add (1 , Ordering :: Relaxed) ; Some (RequestDisposition :: ExpiredInQueue) } else { * active = Some (request . id) ; None } } ; if let Some (disposition) = disposition { (request . run) (& connection , target . as_ref () , disposition) ; continue ; } metrics . in_flight . fetch_add (1 , Ordering :: Relaxed) ; let started = Instant :: now () ; let retired = handle_active_request (& connection , target . as_ref () , request , & state) ; metrics . execution_nanos . fetch_add (u64 :: try_from (started . elapsed () . as_nanos ()) . unwrap_or (u64 :: MAX) , Ordering :: Relaxed ,) ; metrics . in_flight . fetch_sub (1 , Ordering :: Relaxed) ; if retired { return true ; } } false }",
+      "decision": "needs Rand/upstream",
+      "upstream_log": "tools/sqlite-copy-check/qualification/reader-group-upstream.txt",
+      "fixed_log": "tools/sqlite-copy-check/qualification/reader-group-fixed.txt",
+      "remove_when": "upstream provides panic containment and request-turnover safety so the coupled reader group can be copied unchanged"
+    },
+    {
+      "qualification_group": "coupled native reader worker/request state, turnover and required constructors (Pyr 01M949J2TKM73KSZF62ZGHHB1B)",
+      "upstream": "crates/atm-storage-rusqlite/src/reader_pool.rs",
+      "target": "crates/sc-runtime-db-sqlite/src/reader_pool.rs",
+      "item": "method:ReaderPool::start",
+      "test": "reader_pool::tests::panicking_read_does_not_destroy_the_only_worker",
+      "evidence_revision": "f0faaa6",
+      "fixed_item": "impl ReaderPool { pub (crate) fn start (lane : & 'static str , target : Arc < SharedDbTarget > , config : ReaderPoolConfig ,) -> Result < Self , StorageError > { Self :: start_with_watchdog (lane , target , config , Arc :: new (spawn_quarantine_watchdog)) } }",
+      "decision": "needs Rand/upstream",
+      "upstream_log": "tools/sqlite-copy-check/qualification/reader-group-upstream.txt",
+      "fixed_log": "tools/sqlite-copy-check/qualification/reader-group-fixed.txt",
+      "remove_when": "upstream provides panic containment and request-turnover safety so the coupled reader group can be copied unchanged"
+    },
+    {
+      "qualification_group": "coupled native reader worker/request state, turnover and required constructors (Pyr 01M949J2TKM73KSZF62ZGHHB1B)",
+      "upstream": "crates/atm-storage-rusqlite/src/reader_pool.rs",
+      "target": "crates/sc-runtime-db-sqlite/src/reader_pool.rs",
+      "item": "method:ReaderPool::submit_with_class",
+      "test": "reader_pool::tests::panicking_read_does_not_destroy_the_only_worker",
+      "evidence_revision": "f0faaa6",
+      "fixed_item": "impl ReaderPool { # [cfg (any (feature = \"async\" , test))] async fn submit_with_class < T , F > (& self , deadline : Duration , tool_class_slot : Option < tokio :: sync :: OwnedSemaphorePermit > , operation : F ,) -> Result < T , ReadLaneError > where T : Send + 'static , F : FnOnce (& Connection , & SharedDbTarget) -> Result < T , ReadLaneError > + Send + 'static , { self . submit_with_class_at (self . scoped_deadline (deadline) ? , deadline , tool_class_slot , operation ,) . await } }",
+      "decision": "needs Rand/upstream",
+      "upstream_log": "tools/sqlite-copy-check/qualification/reader-group-upstream.txt",
+      "fixed_log": "tools/sqlite-copy-check/qualification/reader-group-fixed.txt",
+      "remove_when": "upstream provides panic containment and request-turnover safety so the coupled reader group can be copied unchanged"
+    },
+    {
+      "qualification_group": "coupled native reader worker/request state, turnover and required constructors (Pyr 01M949J2TKM73KSZF62ZGHHB1B)",
+      "upstream": "crates/atm-storage-rusqlite/src/reader_pool.rs",
+      "target": "crates/sc-runtime-db-sqlite/src/reader_pool.rs",
+      "item": "method:ReaderPool::submit_with_class_at",
+      "test": "reader_pool::tests::panicking_read_does_not_destroy_the_only_worker",
+      "evidence_revision": "f0faaa6",
+      "fixed_item": "impl ReaderPool { # [cfg (any (feature = \"async\" , test))] async fn submit_with_class_at < T , F > (& self , expires_at : Instant , deadline : Duration , tool_class_slot : Option < tokio :: sync :: OwnedSemaphorePermit > , operation : F ,) -> Result < T , ReadLaneError > where T : Send + 'static , F : FnOnce (& Connection , & SharedDbTarget) -> Result < T , ReadLaneError > + Send + 'static , { let reservation = self . reserve_worker () ? ; let request_id = RequestId :: next (& self . inner . next_request) ; let (reply , response) = tokio :: sync :: oneshot :: channel () ; let request = Request { id : request_id , _tool_class_slot : tool_class_slot , queued_at : Instant :: now () , # [cfg (test)] now : * self . inner . now . lock () . unwrap_or_else (std :: sync :: PoisonError :: into_inner) , deadline : expires_at , run : Box :: new (move | connection , target , disposition | { let result = match disposition { RequestDisposition :: Execute => execute_read (connection , target , operation) , RequestDisposition :: ExpiredInQueue => { Err (deadline_expired (\"waiting in queue\" , deadline)) } RequestDisposition :: Rejected (error) => Err (error) , } ; let _ = reply . send (result) ; }) , } ; self . inner . metrics . queue_depth . fetch_add (1 , Ordering :: Relaxed) ; let remaining = expires_at . saturating_duration_since (self . now ()) ; match tokio :: time :: timeout (remaining , reservation . sender . send (WorkerMessage :: Request (request)) ,) . await { Err (_) => { self . inner . metrics . queue_depth . fetch_sub (1 , Ordering :: Relaxed) ; self . inner . metrics . expired_in_queue . fetch_add (1 , Ordering :: Relaxed) ; return Err (deadline_expired (\"waiting in queue\" , deadline)) ; } Ok (Err (_)) => { self . inner . metrics . queue_depth . fetch_sub (1 , Ordering :: Relaxed) ; return Err (ReadLaneError :: Closed { message : \"reader worker stopped\" . to_owned () , }) ; } Ok (Ok (())) => { } } let remaining = expires_at . saturating_duration_since (self . now ()) ; match tokio :: time :: timeout (remaining , response) . await { Err (_) => Err (self . expire_waiting_request (reservation , request_id , deadline)) , Ok (Err (_)) => Err (ReadLaneError :: Closed { message : \"reader worker closed its reply channel\" . to_owned () , }) , Ok (Ok (result)) => result , } } }",
+      "decision": "needs Rand/upstream",
+      "upstream_log": "tools/sqlite-copy-check/qualification/reader-group-upstream.txt",
+      "fixed_log": "tools/sqlite-copy-check/qualification/reader-group-fixed.txt",
+      "remove_when": "upstream provides panic containment and request-turnover safety so the coupled reader group can be copied unchanged"
+    },
+    {
+      "qualification_group": "coupled native reader worker/request state, turnover and required constructors (Pyr 01M949J2TKM73KSZF62ZGHHB1B)",
+      "upstream": "crates/atm-storage-rusqlite/src/reader_pool.rs",
+      "target": "crates/sc-runtime-db-sqlite/src/reader_pool.rs",
+      "item": "method:ReaderPool::submit_blocking_with_class_at",
+      "test": "reader_pool::tests::panicking_read_does_not_destroy_the_only_worker",
+      "evidence_revision": "f0faaa6",
+      "fixed_item": "impl ReaderPool { # [cfg (feature = \"sync\")] fn submit_blocking_with_class_at < T , F > (& self , expires_at : Instant , deadline : Duration , tool_class_slot : Option < tokio :: sync :: OwnedSemaphorePermit > , operation : F ,) -> Result < T , ReadLaneError > where T : Send + 'static , F : FnOnce (& Connection , & SharedDbTarget) -> Result < T , ReadLaneError > + Send + 'static , { let reservation = self . reserve_worker () ? ; let request_id = RequestId :: next (& self . inner . next_request) ; let (reply , response) = mpsc :: sync_channel (1) ; let request = Request { id : request_id , _tool_class_slot : tool_class_slot , queued_at : Instant :: now () , # [cfg (test)] now : * self . inner . now . lock () . unwrap_or_else (std :: sync :: PoisonError :: into_inner) , deadline : expires_at , run : Box :: new (move | connection , target , disposition | { let result = match disposition { RequestDisposition :: Execute => execute_read (connection , target , operation) , RequestDisposition :: ExpiredInQueue => { Err (deadline_expired (\"waiting in queue\" , deadline)) } RequestDisposition :: Rejected (error) => Err (error) , } ; let _ = reply . send (result) ; }) , } ; self . enqueue_request (& reservation , request , expires_at , deadline) ? ; response . recv_timeout (expires_at . saturating_duration_since (Instant :: now ())) . map_err (| error | match error { mpsc :: RecvTimeoutError :: Timeout => { self . expire_waiting_request (reservation , request_id , deadline) } mpsc :: RecvTimeoutError :: Disconnected => ReadLaneError :: Closed { message : \"reader worker closed its reply channel\" . to_owned () , } , }) ? } }",
+      "decision": "needs Rand/upstream",
+      "upstream_log": "tools/sqlite-copy-check/qualification/reader-group-upstream.txt",
+      "fixed_log": "tools/sqlite-copy-check/qualification/reader-group-fixed.txt",
+      "remove_when": "upstream provides panic containment and request-turnover safety so the coupled reader group can be copied unchanged"
+    },
+    {
+      "qualification_group": "coupled native reader worker/request state, turnover and required constructors (Pyr 01M949J2TKM73KSZF62ZGHHB1B)",
+      "upstream": "crates/atm-storage-rusqlite/src/reader_pool.rs",
+      "target": "crates/sc-runtime-db-sqlite/src/reader_pool.rs",
+      "item": "method:PoolInner::spawn_worker",
+      "test": "reader_pool::tests::panicking_read_does_not_destroy_the_only_worker",
+      "evidence_revision": "f0faaa6",
+      "fixed_item": "impl PoolInner { fn spawn_worker (self : & Arc < Self > , id : usize) -> Result < () , StorageError > { let mut workers = self . workers . lock () . unwrap_or_else (std :: sync :: PoisonError :: into_inner) ; if self . shutting_down . load (Ordering :: Acquire) { return Err (crate :: error :: failure (sc_storage :: StorageErrorKind :: Closed , crate :: constants :: CODE_CHANNEL_CLOSED , format ! (\"SQLite {} reader pool is shutting down\" , self . lane) ,)) ; } let connection = open_read_connection_for_target (self . target . as_ref ()) ? ; let interrupt = Arc :: new (connection . get_interrupt_handle ()) ; let (sender , receiver) = tokio :: sync :: mpsc :: channel (self . queue_per_worker) ; let state = Arc :: new (WorkerState { completed : AtomicBool :: new (false) , quarantined : AtomicBool :: new (false) , active_request : Mutex :: new (None) , # [cfg (test)] after_clear : Mutex :: new (None) , # [cfg (test)] before_interrupt : Mutex :: new (None) , # [cfg (test)] before_quarantine : Mutex :: new (None) , # [cfg (test)] reclaimed : Mutex :: new (None) , # [cfg (test)] exited : Mutex :: new (None) , }) ; let weak = Arc :: downgrade (self) ; let worker_state = Arc :: clone (& state) ; let worker_metrics = Arc :: clone (& self . metrics) ; let worker_target = Arc :: clone (& self . target) ; let lane = self . lane ; # [cfg (test)] let worker_exit_count = Arc :: clone (& self . worker_exit_count) ; let exit_state = Arc :: clone (& worker_state) ; let handle = thread :: Builder :: new () . name (format ! (\"atm-sqlite-{lane}-reader-{id}\")) . spawn (move | | { let retired = run_worker (connection , Arc :: clone (& worker_target) , receiver , worker_state , worker_metrics ,) ; if retired && let Some (pool) = Weak :: upgrade (& weak) { pool . retire_and_replace (id) ; } exit_state . completed . store (true , Ordering :: Release) ; # [cfg (test)] exit_state . record_exit (& worker_exit_count) ; }) . map_err (| error | { crate :: error :: failure (sc_storage :: StorageErrorKind :: Unavailable , crate :: constants :: CODE_OPEN , format ! (\"failed to start SQLite {lane} reader worker {id}: {error}\") ,) . with_source (error) }) ? ; workers . active . push (Worker { id , sender , interrupt , state , handle , }) ; Ok (()) } }",
+      "decision": "needs Rand/upstream",
+      "upstream_log": "tools/sqlite-copy-check/qualification/reader-group-upstream.txt",
+      "fixed_log": "tools/sqlite-copy-check/qualification/reader-group-fixed.txt",
+      "remove_when": "upstream provides panic containment and request-turnover safety so the coupled reader group can be copied unchanged"
+    },
+    {
+      "qualification_group": "coupled native reader worker/request state, turnover and required constructors (Pyr 01M949J2TKM73KSZF62ZGHHB1B)",
+      "upstream": "crates/atm-storage-rusqlite/src/reader_pool.rs",
+      "target": "crates/sc-runtime-db-sqlite/src/reader_pool.rs",
+      "item": "method:PoolInner::reserve_worker",
+      "test": "reader_pool::tests::panicking_read_does_not_destroy_the_only_worker",
+      "evidence_revision": "f0faaa6",
+      "fixed_item": "impl PoolInner { fn reserve_worker (& self) -> Result < WorkerReservation , ReadLaneError > { if self . shutting_down . load (Ordering :: Acquire) { return Err (ReadLaneError :: Closed { message : \"reader pool is shutting down\" . to_owned () , }) ; } let workers = self . workers . lock () . unwrap_or_else (std :: sync :: PoisonError :: into_inner) ; let quarantined = workers . active . iter () . filter (| worker | worker . state . quarantined . load (Ordering :: Acquire)) . count () ; if quarantined >= self . config . max_quarantined . get () { self . metrics . quarantine_exhausted_rejections . fetch_add (1 , Ordering :: Relaxed) ; self . metrics . saturated . fetch_add (1 , Ordering :: Relaxed) ; return Err (ReadLaneError :: Saturated { reason : \"reader quarantine budget exhausted\" , }) ; } let count = workers . active . len () ; if count == 0 { return Err (ReadLaneError :: Unavailable { message : \"reader pool has no workers\" . to_owned () , }) ; } let start = self . next_worker_index . fetch_add (1 , Ordering :: Relaxed) ; for worker in workers . active . iter () . cycle () . skip (start % count) . take (count) { if ! worker . state . quarantined . load (Ordering :: Acquire) && ! worker . sender . is_closed () && worker . sender . capacity () > 0 { return Ok (WorkerReservation { id : worker . id , sender : worker . sender . clone () , interrupt : Arc :: clone (& worker . interrupt) , state : Arc :: clone (& worker . state) , }) ; } } self . metrics . saturated . fetch_add (1 , Ordering :: Relaxed) ; Err (ReadLaneError :: Saturated { reason : \"all bounded reader queues are full\" , }) } }",
+      "decision": "needs Rand/upstream",
+      "upstream_log": "tools/sqlite-copy-check/qualification/reader-group-upstream.txt",
+      "fixed_log": "tools/sqlite-copy-check/qualification/reader-group-fixed.txt",
+      "remove_when": "upstream provides panic containment and request-turnover safety so the coupled reader group can be copied unchanged"
+    },
+    {
+      "qualification_group": "coupled native reader worker/request state, turnover and required constructors (Pyr 01M949J2TKM73KSZF62ZGHHB1B)",
+      "upstream": "crates/atm-storage-rusqlite/src/reader_pool.rs",
+      "target": "crates/sc-runtime-db-sqlite/src/reader_pool.rs",
+      "item": "method:PoolInner::quarantine_if_still_active",
+      "test": "reader_pool::tests::panicking_read_does_not_destroy_the_only_worker",
+      "evidence_revision": "f0faaa6",
+      "fixed_item": "impl PoolInner { fn quarantine_if_still_active (& self , worker_id : usize , request_id : RequestId) { let workers = self . workers . lock () . unwrap_or_else (std :: sync :: PoisonError :: into_inner) ; let Some (worker) = workers . active . iter () . find (| worker | worker . id == worker_id) else { return ; } ; let active = worker . state . active_request . lock () . unwrap_or_else (std :: sync :: PoisonError :: into_inner) ; if * active != Some (request_id) { return ; } let existing = workers . active . iter () . filter (| candidate | candidate . state . quarantined . load (Ordering :: Acquire)) . count () ; if existing >= self . config . max_quarantined . get () { return ; } # [cfg (test)] if let Some (gate) = worker . state . before_quarantine . lock () . expect (\"test quarantine gate\") . take () { gate . arrived . send (()) . expect (\"test observes checked request\") ; hexide_testing :: recv_guarded (& gate . release , & \"test releases quarantine\") ; } let _changed = worker . state . quarantined . compare_exchange (false , true , Ordering :: AcqRel , Ordering :: Acquire ,) ; if _changed . is_ok () { self . metrics . quarantined . fetch_add (1 , Ordering :: Relaxed) ; self . metrics . current_quarantined_workers . fetch_add (1 , Ordering :: Relaxed) ; # [cfg (test)] self . emit_lifecycle_event (WorkerLifecycleEvent :: Quarantined) ; } } }",
+      "decision": "needs Rand/upstream",
+      "upstream_log": "tools/sqlite-copy-check/qualification/reader-group-upstream.txt",
+      "fixed_log": "tools/sqlite-copy-check/qualification/reader-group-fixed.txt",
+      "remove_when": "upstream provides panic containment and request-turnover safety so the coupled reader group can be copied unchanged"
+    },
+    {
+      "qualification_group": "coupled native reader worker/request state, turnover and required constructors (Pyr 01M949J2TKM73KSZF62ZGHHB1B)",
+      "upstream": "crates/atm-storage-rusqlite/src/reader_pool.rs",
+      "target": "crates/sc-runtime-db-sqlite/src/reader_pool.rs",
+      "item": "method:PoolInner::retire_and_replace",
+      "test": "reader_pool::tests::panicking_read_does_not_destroy_the_only_worker",
+      "evidence_revision": "f0faaa6",
+      "fixed_item": "impl PoolInner { fn retire_and_replace (self : & Arc < Self > , worker_id : usize) { let (was_quarantined , completed) = { let mut workers = self . workers . lock () . unwrap_or_else (std :: sync :: PoisonError :: into_inner) ; let Some (position) = workers . active . iter () . position (| worker | worker . id == worker_id) else { return ; } ; let worker = workers . active . remove (position) ; let was_quarantined = worker . state . quarantined . load (Ordering :: Acquire) ; workers . retire_handle (worker . handle , worker . state) ; let completed = workers . take_completed () ; (was_quarantined , completed) } ; for handle in completed { if handle . join () . is_err () { tracing :: warn ! (lane = self . lane , \"retired SQLite reader panicked\") ; } } if ! was_quarantined { return ; } self . metrics . current_quarantined_workers . fetch_sub (1 , Ordering :: Relaxed) ; self . metrics . retired_replaced_workers . fetch_add (1 , Ordering :: Relaxed) ; self . metrics . pool_size . fetch_sub (1 , Ordering :: Relaxed) ; if self . shutting_down . load (Ordering :: Acquire) { return ; } let replacement_id = self . next_worker_id . fetch_add (1 , Ordering :: Relaxed) ; let replacement = self . spawn_worker (replacement_id) ; if let Err (error) = & replacement { tracing :: warn ! (worker_id , replacement_id , % error , \"reader worker replacement failed\") ; } if replacement . is_ok () { self . metrics . pool_size . fetch_add (1 , Ordering :: Relaxed) ; # [cfg (test)] self . emit_lifecycle_event (WorkerLifecycleEvent :: RetiredReplaced) ; } } }",
+      "decision": "needs Rand/upstream",
+      "upstream_log": "tools/sqlite-copy-check/qualification/reader-group-upstream.txt",
+      "fixed_log": "tools/sqlite-copy-check/qualification/reader-group-fixed.txt",
+      "remove_when": "upstream provides panic containment and request-turnover safety so the coupled reader group can be copied unchanged"
+    },
+    {
+      "qualification_group": "coupled native reader worker/request state, turnover and required constructors (Pyr 01M949J2TKM73KSZF62ZGHHB1B)",
+      "upstream": "crates/atm-storage-rusqlite/src/reader_pool.rs",
+      "target": "crates/sc-runtime-db-sqlite/src/reader_pool.rs",
+      "item": "method:ReaderPool::expire_waiting_request",
+      "test": "reader_pool::tests::panicking_read_does_not_destroy_the_only_worker",
+      "evidence_revision": "f0faaa6",
+      "fixed_item": "impl ReaderPool { fn expire_waiting_request (& self , reservation : WorkerReservation , request_id : RequestId , deadline : Duration ,) -> ReadLaneError { let interrupted = { let active = reservation . state . active_request . lock () . unwrap_or_else (std :: sync :: PoisonError :: into_inner) ; if * active == Some (request_id) { # [cfg (test)] if let Some (gate) = reservation . state . before_interrupt . lock () . expect (\"test interrupt gate\") . take () { gate . arrived . send (()) . expect (\"test observes checked request\") ; hexide_testing :: recv_guarded (& gate . release , & \"test releases interruption\") ; } reservation . interrupt . interrupt () ; true } else { false } } ; if interrupted { self . inner . metrics . interrupted_while_active . fetch_add (1 , Ordering :: Relaxed) ; self . schedule_quarantine (reservation , request_id) ; deadline_expired (\"executing active query\" , deadline) } else { self . inner . metrics . expired_in_queue . fetch_add (1 , Ordering :: Relaxed) ; deadline_expired (\"waiting in queue\" , deadline) } } }",
+      "decision": "needs Rand/upstream",
+      "upstream_log": "tools/sqlite-copy-check/qualification/reader-group-upstream.txt",
+      "fixed_log": "tools/sqlite-copy-check/qualification/reader-group-fixed.txt",
+      "remove_when": "upstream provides panic containment and request-turnover safety so the coupled reader group can be copied unchanged"
+    },
+    {
+      "qualification_group": "coupled native reader worker/request state, turnover and required constructors (Pyr 01M949J2TKM73KSZF62ZGHHB1B)",
+      "upstream": "crates/atm-storage-rusqlite/src/reader_pool.rs",
+      "target": "crates/sc-runtime-db-sqlite/src/reader_pool.rs",
+      "item": "method:ReaderPool::schedule_quarantine",
+      "test": "reader_pool::tests::panicking_read_does_not_destroy_the_only_worker",
+      "evidence_revision": "f0faaa6",
+      "fixed_item": "impl ReaderPool { fn schedule_quarantine (& self , reservation : WorkerReservation , request_id : RequestId) { let grace = self . inner . config . interrupt_grace ; let pool = Arc :: clone (& self . inner) ; (self . inner . watchdog) (grace , Box :: new (move | | { if ! pool . shutting_down . load (Ordering :: Acquire) { pool . quarantine_if_still_active (reservation . id , request_id) ; } }) ,) ; } }",
+      "decision": "needs Rand/upstream",
+      "upstream_log": "tools/sqlite-copy-check/qualification/reader-group-upstream.txt",
+      "fixed_log": "tools/sqlite-copy-check/qualification/reader-group-fixed.txt",
+      "remove_when": "upstream provides panic containment and request-turnover safety so the coupled reader group can be copied unchanged"
+    },
+    {
+      "upstream": "crates/atm-storage-rusqlite/src/reader_pool.rs",
+      "target": "crates/sc-runtime-db-sqlite/src/reader_pool.rs",
+      "item": "method:ReaderPool::enqueue_request",
+      "test": "reader_pool::tests::enqueue_after_join_reports_closed_owner",
+      "evidence_revision": "869993d",
+      "fixed_item": "impl ReaderPool {\n    /// Pushes `request` onto the worker's bounded queue, retrying until the\n    /// deadline elapses or the queue accepts the request.\n    #[cfg(feature = \"sync\")]\n    fn enqueue_request(\n        &self,\n        reservation: &WorkerReservation,\n        mut request: Request,\n        expires_at: Instant,\n        deadline: Duration,\n    ) -> Result<(), ReadLaneError> {\n        let metrics = &self.inner.metrics;\n        loop {\n            metrics.queue_depth.fetch_add(1, Ordering::Relaxed);\n            match reservation.sender.try_send(WorkerMessage::Request(request)) {\n                Ok(()) => return Ok(()),\n                Err(tokio::sync::mpsc::error::TrySendError::Full(WorkerMessage::Request(\n                    returned,\n                ))) => {\n                    metrics.queue_depth.fetch_sub(1, Ordering::Relaxed);\n                    if Instant::now() >= expires_at {\n                        metrics.expired_in_queue.fetch_add(1, Ordering::Relaxed);\n                        return Err(deadline_expired(\"waiting in queue\", deadline));\n                    }\n                    request = returned;\n                    thread::park_timeout(Duration::from_millis(2));\n                }\n                Err(tokio::sync::mpsc::error::TrySendError::Full(WorkerMessage::Shutdown)) => {\n                    return Err(ReadLaneError::Closed {\n                        message: \"invalid reader message\".to_owned(),\n                    });\n                }\n                Err(tokio::sync::mpsc::error::TrySendError::Closed(_)) => {\n                    metrics.queue_depth.fetch_sub(1, Ordering::Relaxed);\n                    return Err(ReadLaneError::Closed {\n                        message: \"reader worker stopped\".to_owned(),\n                    });\n                }\n            }\n        }\n    }\n}",
+      "decision": "needs Rand/upstream",
+      "upstream_log": "tools/sqlite-copy-check/qualification/enqueue-upstream.txt",
+      "fixed_log": "tools/sqlite-copy-check/qualification/enqueue-fixed.txt",
+      "remove_when": "upstream distinguishes the joined/closed owner from a transient unavailable reader"
+    }
+  ],
+  "omissions": [
+    {
+      "upstream": "crates/atm-storage-rusqlite/src/writer/mod.rs",
+      "items": [
+        "const:DIAGNOSTIC_BATCH_MAX",
+        "const:DIAGNOSTIC_QUEUE_BATCHES",
+        "enum:DiagnosticBatchOffer",
+        "enum:DiagnosticWriterMessage",
+        "enum:ReplyTx",
+        "method:DiagnosticTimelinePersistenceStats::increment_persist_error_total_for_test",
+        "method:DiagnosticTimelinePersistenceStats::persist_error_total",
+        "method:DiagnosticTimelinePersistenceStats::written_total",
+        "method:Drop for SqliteWriter::drop",
+        "method:ReplyTx::send",
+        "method:SerialWriterQueue::open",
+        "method:SqliteWriter::diagnostic_stats",
+        "method:SqliteWriter::finish_failed_join",
+        "method:SqliteWriter::finish_timed_out_join",
+        "method:SqliteWriter::prune_diagnostics",
+        "method:SqliteWriter::start_with_queue",
+        "method:SqliteWriter::start_with_runtime_builder",
+        "method:SqliteWriter::start_with_settings",
+        "method:SqliteWriter::submit",
+        "method:SqliteWriter::submit_async",
+        "method:SqliteWriter::submit_committed",
+        "method:SqliteWriter::submit_committed_async",
+        "method:SqliteWriter::try_record_diagnostics",
+        "method:SqliteWriter::writer_reply_timeout",
+        "method:std :: fmt :: Debug for SqliteWriter::fmt",
+        "struct:DiagnosticTimelinePersistenceStats",
+        "struct:SqliteWriter"
+      ],
+      "reason": "ATM-domain writer graph: SqliteWriter owns DiagnosticWriterMessage and DiagnosticTimelinePersistenceStats; ReplyTx carries CommittedTaskWrite; Drop/finish helpers carry AtmErrorCode. Omit the original domain graph and its constructors, formatting, submissions and diagnostic counters. The generic Storage writer/typed errors are owned glue. Pyr 01M946P1CPT3NPA0J8K6WK3XN0 and 01M949B9S3EX6W7M822D2MNBW8."
+    },
+    {
+      "upstream": "crates/atm-storage-rusqlite/src/writer/batch.rs",
+      "items": [
+        "enum:WriterWork",
+        "fn:finalize_committed_reply",
+        "fn:finalize_queued_write",
+        "fn:is_batchable_message_admission",
+        "fn:process_batch",
+        "fn:process_diagnostic_batch",
+        "fn:process_diagnostic_prune",
+        "fn:process_message_admission_group",
+        "fn:process_queued_write",
+        "fn:receive_next_work",
+        "fn:writer_loop"
+      ],
+      "reason": "ATM-domain batch graph: WriterWork receives DiagnosticWriterMessage; process_batch/process_queued_write/finalize_committed_reply carry CommittedTaskWrite; diagnostic processing names DiagnosticEvent and DiagnosticTimelinePersistenceStats; message batching matches WriteOp::UpsertMessage. Generic Storage batch execution is owned glue. Pyr 01M946P1CPT3NPA0J8K6WK3XN0."
+    },
+    {
+      "upstream": "crates/atm-storage-rusqlite/src/writer/shutdown_support.rs",
+      "items": [
+        "fn:checkpoint_writer_connection",
+        "fn:drain_submit_replies",
+        "fn:writer_channel_closed_error",
+        "fn:writer_queue_timeout_error",
+        "fn:writer_reply_channel_closed_error",
+        "fn:writer_reply_timeout_error",
+        "fn:writer_unavailable_reply_error"
+      ],
+      "reason": "ATM-domain error/reply/observability policy: native error factories call AtmError::daemon_unavailable; drain sends that native error through the CommittedTaskWrite ReplyTx; checkpoint emission uses the SqliteObservabilityEvent carrying AtmErrorCode. Typed Closed/Timeout errors and the Storage reply/checkpoint port stay owned glue. Pyr 01M948SRESTQYQQG35QD570BGG and 01M949B9S3EX6W7M822D2MNBW8."
+    },
+    {
+      "upstream": "crates/atm-storage-rusqlite/src/observability.rs",
+      "items": [
+        "struct:SqliteObservabilityEvent",
+        "method:SqliteObservabilityEvent::new"
+      ],
+      "reason": "The native event and constructor carry AtmErrorCode, whose ATM-domain catalog was retired in .49. Keep the neutral event as owned glue. Pyr 01M949B9S3EX6W7M822D2MNBW8."
+    },
+    {
+      "upstream": "crates/atm-storage-rusqlite/src/reader_pool.rs",
+      "items": [
+        "method:ReaderPool::record_wal_health",
+        "method:ReaderLaneMetrics::record_wal_health",
+        "method:CheckpointStatus::from_result"
+      ],
+      "reason": "No WAL-health writer or checkpoint consumer is named by ADR-RUN-0024; omit per the 13:55 dead-item rule and Pyr 01M94912G50M85N44AJY8ZWV04. Native snapshot types and sampling are restored and consumed."
+    },
+    {
+      "upstream": "crates/atm-storage-rusqlite/src/shared_db_diagnostics.rs",
+      "items": [
+        "method:SharedDb::checkpoint_wal"
+      ],
+      "reason": "No WAL-health surface or consumer named by ADR-RUN-0024; omit per 13:55 and Pyr 01M94912G50M85N44AJY8ZWV04. Writer final checkpoint remains owned code."
+    },
+    {
+      "upstream": "crates/atm-storage-rusqlite/src/observability.rs",
+      "items": [
+        "struct:PassiveSqliteObservability",
+        "method:SqliteObservability for PassiveSqliteObservability::emit"
+      ],
+      "reason": "No current Storage/template constructor consumes the passive default observer, and ADR-RUN-0024 does not name it. Production requires caller-injected SqliteObservability; omit under the 13:55 rule (not a silent no-op fallback). Pyr 01M94ACD8PSPBFV27QWFE4MBMB."
+    },
+    {
+      "upstream": "crates/atm-storage-rusqlite/src/reader_pool.rs",
+      "items": [
+        "method:ReaderPool::submit_tool",
+        "method:ReaderPool::submit_tool_blocking"
+      ],
+      "reason": "Private tool-class submission API has no Storage/template consumer and is not named by ADR-RUN-0024. Generic shared submit methods are restored; omit unused tool entrypoints under 13:55. Pyr 01M94ACD8PSPBFV27QWFE4MBMB."
+    },
+    {
+      "upstream": "crates/atm-storage-rusqlite/src/shared_db.rs",
+      "items": [
+        "method:SharedDb::error",
+        "method:SharedDb::mailbox_reader",
+        "method:SharedDb::read",
+        "method:SharedDb::read_startup",
+        "method:SharedDb::read_tool",
+        "method:SharedDb::read_with_deadline",
+        "method:SharedDb::read_with_deadline_async",
+        "method:SharedDb::submit_acknowledgement",
+        "method:SharedDb::submit_acknowledgement_async",
+        "method:SharedDb::submit_committed_writer_op",
+        "method:SharedDb::submit_delete_message",
+        "method:SharedDb::submit_expired_search_for_test",
+        "method:SharedDb::submit_message_admission",
+        "method:SharedDb::submit_message_admission_async",
+        "method:SharedDb::submit_read_display_state_async",
+        "method:SharedDb::submit_search",
+        "method:SharedDb::submit_search_async",
+        "method:SharedDb::submit_template_message_admission_async",
+        "method:SharedDb::submit_upsert_message",
+        "method:SharedDb::submit_upsert_message_async",
+        "method:SharedDb::submit_upsert_message_with_provenance",
+        "method:SharedDb::submit_upsert_message_with_provenance_async",
+        "method:SharedDb::submit_upsert_messages_atomically",
+        "method:SharedDb::submit_writer_op",
+        "method:SharedDb::target_path",
+        "method:SharedDb::task_ledger_reader",
+        "method:SharedDb::with_connection",
+        "method:SharedDb::with_transaction"
+      ],
+      "reason": "Original methods belong to the ATM SharedDb composition (SearchReader, AsyncMailboxReader, AsyncTaskLedgerReader; message/admission/acknowledgement WriteOp variants). The Storage composition and mutable transaction command bridge are owned boundary glue. Original target_path is an accessor on the native test-only-memory target; the owned target wrapper additionally supports production memory (constructor/accessor permission). Pyr 01M94ACD8PSPBFV27QWFE4MBMB."
+    },
+    {
+      "upstream": "crates/atm-storage-rusqlite/src/shared_db.rs",
+      "items": [
+        "fn:open_connection_for_target"
+      ],
+      "reason": "Native target constructor supports SharedDbTarget::InMemory only under cfg(test). The owned target wrapper supports production memory; its constructor supplies the real defensive configuration, DQS disabling and typed error boundary without changing the native enum cfg/visibility. Pyr 01M94ACD8PSPBFV27QWFE4MBMB."
+    },
+    {
+      "upstream": "crates/atm-storage-rusqlite/src/shared_db.rs",
+      "items": [
+        "fn:enable_write_ahead_log"
+      ],
+      "reason": "ATM-domain WAL refusal calls AtmError::mailbox_write and assumes native test-only memory. The owned target constructor retains actual WAL setup and refusal with typed StorageError, including production memory handling. Pyr 01M94ACD8PSPBFV27QWFE4MBMB."
+    },
+    {
+      "upstream": "crates/atm-storage-rusqlite/src/shared_db.rs",
+      "items": [
+        "fn:read_lane_storage_error"
+      ],
+      "reason": "Converts the ATM AtmError catalog into ReadLaneError::Storage carrying AtmErrorCode/message/cause. The catalog and that variant were retired by .49; the neutral typed StorageError/read boundary is owned glue. Pyr 01M94ACD8PSPBFV27QWFE4MBMB."
+    },
+    {
+      "upstream": "crates/atm-storage-rusqlite/src/shared_db.rs",
+      "items": [
+        "static:NEXT_IN_MEMORY_DB_ID",
+        "static:OPENED_CONNECTIONS",
+        "fn:opened_connection_count",
+        "fn:record_opened_connection",
+        "fn:reset_opened_connection_count"
+      ],
+      "reason": "Original cfg(test) connection-count probes/test IDs have no current consumer. Existing deterministic native worker/resource tests use real operation/exit signals; the owned production-memory constructor owns its ID namespace. Omit unused original test instrumentation under 13:55. Pyr 01M94ACD8PSPBFV27QWFE4MBMB."
+    },
+    {
+      "upstream": "crates/atm-storage-rusqlite/src/shared_db.rs",
+      "items": [
+        "fn:debug_assert_blocking_only"
+      ],
+      "reason": "No remaining caller after the ATM SharedDb synchronous methods are omitted. The owned transaction bridge runs on its real named native thread; do not retain an unused original guard or create a synthetic caller. Pyr 01M94ACD8PSPBFV27QWFE4MBMB."
+    },
+    {
+      "upstream": "crates/atm-storage-rusqlite/src/shared_db.rs",
+      "items": [
+        "fn:sqlite_thread_mode"
+      ],
+      "reason": "ATM ThreadMode (Root/Child) message-thread projection; no generic SQLite or Storage consumer. Pyr 01M94ACD8PSPBFV27QWFE4MBMB."
+    },
+    {
+      "upstream": "crates/atm-storage-rusqlite/src/shared_db.rs",
+      "items": [
+        "const:DB_MIGRATIONS",
+        "fn:admission_from_template_result",
+        "fn:admission_from_upsert_result",
+        "fn:deserialize_json",
+        "fn:ensure_mail_message_columns",
+        "fn:ensure_mail_message_states_nudge_columns",
+        "fn:ensure_mail_messages_message_id_compat",
+        "fn:ensure_schema",
+        "fn:ensure_team_roster_columns",
+        "fn:json_error",
+        "fn:serialize_json",
+        "fn:table_exists"
+      ],
+      "reason": "Private ATM schema/message helpers: DB_MIGRATIONS/mail_messages/team_roster migration and compatibility fields, admission result conversion, and serializers/errors used only by the omitted ATM message/template workflows. No current Storage/template caller; application schema and row encoding belong to the owner boundary. Pyr 01M94ACD8PSPBFV27QWFE4MBMB."
+    },
+    {
+      "upstream": "crates/atm-storage-rusqlite/src/shared_db_reader_lanes.rs",
+      "items": [
+        "fn:open_read_connection_for_target",
+        "method:SharedDb::assemble",
+        "method:SharedDb::new",
+        "method:SharedDb::open_in_memory_for_test",
+        "method:SharedDb::open_in_memory_with_observability",
+        "method:SharedDb::open_in_memory_with_reader_lanes",
+        "method:SharedDb::open_with_observability",
+        "method:SharedDb::target",
+        "static:NEXT_IN_MEMORY_DB_ID",
+        "struct:SharedDb"
+      ],
+      "reason": "ATM SharedDb composition owns SearchReader, AsyncMailboxReader and AsyncTaskLedgerReader with their constructors/assembly and test-only IDs. The Storage boundary constructs its own SharedDb/target/transaction owners. open_read_connection_for_target is the owned production-memory target constructor: keep original native target cfg unchanged and build the host constructor in glue, as permitted. Pyr 01M94ACD8PSPBFV27QWFE4MBMB."
+    },
+    {
+      "upstream": "crates/atm-storage-rusqlite/src/shared_db_support.rs",
+      "items": [
+        "fn:sqlite_error",
+        "fn:sqlite_open_error"
+      ],
+      "reason": "Native error policy maps to AtmError::mailbox_lock_timeout/mailbox_read/mailbox_write, including ATM code/cause. The retired catalog is replaced by the neutral typed StorageError policy; retain it in owned error glue. Pyr 01M94ACD8PSPBFV27QWFE4MBMB."
+    },
+    {
+      "upstream": "crates/atm-storage-rusqlite/src/shared_db_support.rs",
+      "items": [
+        "fn:ensure_column"
+      ],
+      "reason": "Private schema migration helper is used only by omitted ATM mailbox/roster schema migrations; no Storage/template consumer. Application-owned schema is applied through the real boundary instead. Pyr 01M94ACD8PSPBFV27QWFE4MBMB."
+    }
+  ]
+}

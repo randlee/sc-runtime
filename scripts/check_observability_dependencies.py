@@ -3,11 +3,9 @@
 
 import json
 import importlib.util
-import os
 from pathlib import Path
 import subprocess
 import tomllib
-import tempfile
 
 ROOT = Path(__file__).resolve().parent.parent
 # Repo-only preflight reuses the shared process-group/taskkill owner. Resolve
@@ -23,8 +21,7 @@ OWNERS = (
     "sc-transport",
     "sc-command",
     "sc-runtime",
-    "sc-cron",
-    "sc-cron-commands",
+    "sc-runtime-db-sqlite",
 )
 NO_TYPES = frozenset({"sc-storage", "sc-config", "sc-transport"})
 FORBIDDEN = frozenset(
@@ -72,63 +69,55 @@ def check_command_manifest(manifest):
         raise ValueError("command must pin registry sc-observability-types to =1.5.0")
 
 
-def check_cron_manifest(manifest):
-    """Enforce the single, defaults-off temporary command edge."""
-    expected = {"version": "0.4.0", "path": "../sc-command", "default-features": False}
-    deps = manifest.get("dependencies", {})
-    if deps.get("sc-command") != expected:
-        raise ValueError(
-            "cron requires the exact defaults-off sc-command normal dependency"
-        )
+def check_testing_manifest(manifest, version):
+    """Replace broad manifest exclusions with one exact checkout-only dev edge."""
+    owner = manifest["package"]["name"]
+    expected = {"path": "../hexide-testing"}
+    if owner == "sc-runtime-db-sqlite":
+        expected["features"] = ["tokio"]
+    if manifest.get("dev-dependencies", {}).get("hexide-testing") != expected:
+        raise ValueError(f"{owner}: expected the exact hexide-testing dev edge")
 
-    def reject_extra(entries):
-        for alias, spec in entries.items():
-            name = spec.get("package", alias) if isinstance(spec, dict) else alias
-            if name == "sc-command" or alias == "sc-command":
-                raise ValueError("extra cron sc-command normal/build edge")
-
-    reject_extra({k: v for k, v in deps.items() if k != "sc-command"})
-    reject_extra(manifest.get("build-dependencies", {}))
-    for tables in manifest.get("target", {}).values():
-        for kind in ("dependencies", "build-dependencies"):
-            reject_extra(tables.get(kind, {}))
-
-    # SCB-MANIFEST-002 cannot represent Cargo's versionless checkout-only
-    # dev self edge. Its one manifest/rule exclusion is replaced here with
-    # exact equivalent alignment checks for every other path dependency.
-    def check_path_versions(entries, global_dev=False):
-        for alias, spec in entries.items():
-            if not isinstance(spec, dict) or "path" not in spec:
-                continue
-            if spec.get("path") == "." or spec.get("package", alias) == "sc-cron":
+    def check(table, global_table=False):
+        for kind in ("dependencies", "dev-dependencies", "build-dependencies"):
+            for alias, spec in table.get(kind, {}).items():
+                if not isinstance(spec, dict):
+                    continue
+                # Cargo omits a versionless checkout self edge from published metadata.
                 if (
-                    global_dev
-                    and alias == "sc-cron"
-                    and spec == {"path": ".", "features": ["test-utils"]}
+                    owner == "sc-runtime-db-sqlite"
+                    and global_table
+                    and kind == "dev-dependencies"
+                    and alias == owner
+                    and spec
+                    == {
+                        "path": ".",
+                        "default-features": False,
+                        "features": ["test-util"],
+                    }
                 ):
                     continue
-                raise ValueError(
-                    "cron workspace self edge must be exactly checkout-only dev test-utils"
+                helper = (
+                    alias == "hexide-testing"
+                    or spec.get("package") == "hexide-testing"
+                    or spec.get("path") == "../hexide-testing"
                 )
-            expected_version = "0.4.0"
-            if spec.get("version") != expected_version:
-                raise ValueError(
-                    f"cron path dependency {alias} must match frozen package version {expected_version}"
-                )
+                if helper:
+                    if not (
+                        global_table
+                        and kind == "dev-dependencies"
+                        and alias == "hexide-testing"
+                        and spec == expected
+                    ):
+                        raise ValueError(f"{owner}: extra hexide-testing edge")
+                elif "path" in spec and spec.get("version") != version:
+                    raise ValueError(
+                        f"{owner}: path dependency {alias} must use {version}"
+                    )
 
-    for kind in ("dependencies", "build-dependencies", "dev-dependencies"):
-        check_path_versions(
-            manifest.get(kind, {}), global_dev=kind == "dev-dependencies"
-        )
-    for tables in manifest.get("target", {}).values():
-        for kind in ("dependencies", "build-dependencies", "dev-dependencies"):
-            check_path_versions(tables.get(kind, {}))
-    for feature, entries in manifest.get("features", {}).items():
-        if any(
-            entry.startswith(("sc-command/", "sc-command?/", "dep:sc-command"))
-            for entry in entries
-        ):
-            raise ValueError(f"cron feature {feature} activates sc-command")
+    check(manifest, True)
+    for table in manifest.get("target", {}).values():
+        check(table)
 
 
 def run_metadata(command, cwd, context, timeout=_owned.FAILURE_GUARD):
@@ -158,8 +147,7 @@ def run_metadata(command, cwd, context, timeout=_owned.FAILURE_GUARD):
 
 
 def resolved_metadata():
-    # All supported features include cron's optional Monty production graph.
-    # Cargo metadata resolves packages without compiling the higher-MSRV feature.
+    # Resolve all supported workspace features without compiling them.
     return run_metadata(
         ["cargo", "metadata", "--locked", "--all-features", "--format-version", "1"],
         ROOT,
@@ -167,78 +155,23 @@ def resolved_metadata():
     )
 
 
-def check_isolated_features():
-    """Resolve cron and command adapter without workspace feature unification."""
-    probes = (
-        ("sc-cron", ((), ("monty",))),
-        (
-            "sc-cron-commands",
-            (
-                (),
-                ("schema",),
-                ("scheduler",),
-                ("schema", "scheduler"),
-                ("monty",),
-                ("schema", "monty"),
-            ),
-        ),
-    )
-    with tempfile.TemporaryDirectory(prefix="sc-runtime-cron-boundary-") as directory:
-        root = Path(directory)
-        (root / "src").mkdir()
-        (root / "src/lib.rs").write_text("")
-        for owner, configurations in probes:
-            for features in configurations:
-                (root / "Cargo.toml").write_text(
-                    '[package]\nname = "cron-boundary-probe"\nversion = "0.0.0"\nedition = "2024"\n'
-                    f"[workspace]\n[dependencies.{owner}]\n"
-                    f"path = {json.dumps(str(ROOT / 'crates' / owner))}\n"
-                    f"default-features = false\nfeatures = {json.dumps(features)}\n"
-                )
-                label = (
-                    "Monty"
-                    if features == ("monty",)
-                    else ",".join(features) or "default"
-                )
-                context = f"isolated {owner} {label} graph"
-                metadata = run_metadata(
-                    ["cargo", "metadata", "--offline", "--format-version", "1"],
-                    root,
-                    context,
-                )
-                check_isolated_graph(metadata, owner, features)
-
-
-def check_isolated_graph(metadata, owner="sc-cron", features=()):
-    visited = check_graph(metadata, owner)
-    packages = {package["id"]: package for package in metadata["packages"]}
-    adapter = owner == "sc-cron-commands"
-    scheduler = "scheduler" in features or "monty" in features
-    for node in metadata["resolve"]["nodes"]:
-        if node["id"] not in visited:
-            continue
-        name = packages[node["id"]]["name"]
-        forbidden = name in {"axum", "rmcp"} or (adapter and name == "sc-runtime")
-        if adapter and not scheduler:
-            forbidden |= name in {"sc-cron", "rusqlite", "tokio", "monty"}
-        if forbidden:
-            raise ValueError(f"isolated {owner} unexpectedly links {name}")
-        if name == "sc-command" and {"server", "test-util"}.intersection(
-            node.get("features", [])
-        ):
-            raise ValueError(f"isolated {owner} activates command server/test-util")
-
-
 def main():
     check_command_manifest(
         tomllib.loads((ROOT / "crates/sc-command/Cargo.toml").read_text())
     )
-    check_cron_manifest(tomllib.loads((ROOT / "crates/sc-cron/Cargo.toml").read_text()))
+    config = tomllib.loads((ROOT / "sc-lint.toml").read_text())
+    excluded = config["tool"]["sc-lint"]["analyzers"]["boundary"][
+        "exclude_paths_by_rule"
+    ]["SCB-MANIFEST-002"]
+    version = tomllib.loads((ROOT / "Cargo.toml").read_text())["workspace"]["package"][
+        "version"
+    ]
+    for path in excluded:
+        check_testing_manifest(tomllib.loads((ROOT / path).read_text()), version)
     metadata = resolved_metadata()
     for owner in OWNERS:
         check_graph(metadata, owner)
-    check_isolated_features()
-    print("observability normal/build dependency boundary: PASS (seven SDKs)")
+    print("observability normal/build dependency boundary: PASS (six SDKs)")
 
 
 if __name__ == "__main__":

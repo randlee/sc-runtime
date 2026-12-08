@@ -1,0 +1,340 @@
+{
+ "reviewer": "quality-mgr",
+ "mode": "quality",
+ "scope": [
+  "run-49h5"
+ ],
+ "frozen_head": "7cedb753afe833990dfd013d7a3f02b58598c6a0",
+ "crates": [],
+ "findings": [
+  {
+   "id": "run-49h5.wave_end-quality_wave_review-f1",
+   "severity": "blocking",
+   "location": "crates/sc-cron/src/lib.rs:150",
+   "summary": "ARCH-001 crates/sc-cron/src/lib.rs:150: SystemClock::sleep_until uses tokio::time::sleep in production code, ADR-RUN-0011 point 1, no same-line allow",
+   "net_line_delta": 0,
+   "outcome": "fixed (run-faw6.13)"
+  },
+  {
+   "id": "run-49h5.wave_end-quality_wave_review-f2",
+   "severity": "blocking",
+   "location": "docs/architecture.md:3139",
+   "summary": "ARCH-002 docs/architecture.md:3139: sprint depends on ADR-RUN-0023, ADR-RUN-0025 and ADR-RUN-0026 which are Proposed (also lines 3059, 3195)",
+   "net_line_delta": 0,
+   "outcome": "fixed 4cc717f"
+  },
+  {
+   "id": "run-49h5.wave_end-quality_wave_review-f3",
+   "severity": "blocking",
+   "location": "template/crates/store-sqlite/Cargo.toml:16",
+   "summary": "ARCH-003 template/crates/store-sqlite/Cargo.toml:16: depends on sc-runtime-db-sqlite (and sc-storage at line 15) against Active ADR-RUN-0012 point 1 and ADR-RUN-0301",
+   "net_line_delta": 0,
+   "outcome": "fixed 4cc717f"
+  },
+  {
+   "id": "run-49h5.wave_end-quality_wave_review-f4",
+   "severity": "blocking",
+   "location": "crates/sc-cron/Cargo.toml:8",
+   "summary": "ARCH-004 crates/sc-cron/Cargo.toml:8: sc-cron, sc-invoke and monty-invoke edges and monty dependencies are absent from the Active ADR-RUN-0003 crate-graph table",
+   "net_line_delta": 0,
+   "outcome": "fixed 4cc717f"
+  },
+  {
+   "id": "run-49h5.wave_end-quality_wave_review-f5",
+   "severity": "blocking",
+   "location": "sprint.md:37-83",
+   "summary": "REQ-QA-001 sprint.md:37-83: wave-3 molecule run-49h5 has no requirements list; per-bead Records exist only on run-jk4d, run-g1ga, run-8prs",
+   "net_line_delta": 0,
+   "outcome": "duplicate"
+  },
+  {
+   "id": "run-49h5.wave_end-quality_wave_review-f6",
+   "severity": "blocking",
+   "location": "crates/sc-cron/src/async/mod.rs:106",
+   "summary": "REQ-QA-002 crates/sc-cron/src/async/mod.rs:106: NFR-RUN-0009 Active names sc-cron and bans expect reachable from public fns; Cron::add limit.expect(...) at 106-108 and Cron::trigger Activity::enter(..., true).expect(...) at 156-15",
+   "net_line_delta": 0,
+   "outcome": "fixed 7849656 (run-faw6.9)"
+  },
+  {
+   "id": "run-49h5.wave_end-quality_wave_review-f25",
+   "severity": "important",
+   "location": "crates/sc-cron/src/lib.rs:69",
+   "summary": "RBP-F001 crates/sc-cron/src/lib.rs:69: CronError has no Display or Error impl, no stable code or recovery; InvalidCron(String) gives no hint; downstream uses format!(\"{e:?}\") at lib.rs:35 and composition.rs:70",
+   "net_line_delta": 0,
+   "outcome": "fixed 4661751 (run-faw6.11)"
+  },
+  {
+   "id": "run-49h5.wave_end-quality_wave_review-f26",
+   "severity": "important",
+   "location": "template/crates/daemon/src/cron.rs:233",
+   "summary": "RBP-F002 template/crates/daemon/src/cron.rs:233: map_error sends every CronError::Invoke to InvalidInput CRON.INVALID_JOB including run failures, drops the InvokeError kind, Storage arm has no recovery text",
+   "net_line_delta": 0,
+   "outcome": "fixed 4661751 (run-faw6.11)"
+  },
+  {
+   "id": "run-49h5.wave_end-quality_wave_review-f27",
+   "severity": "important",
+   "location": "crates/sc-cron/src/async/mod.rs:68",
+   "summary": "RBP-F003 crates/sc-cron/src/async/mod.rs:68: job timeout range validated by hand in three crates (Cron::add, monty-invoke engine.rs:34, sc-invoke spec.rs:66), Job.timeout is a bare Duration",
+   "net_line_delta": 0,
+   "outcome": "fixed 2509ea3 (run-faw6.2)"
+  },
+  {
+   "id": "run-49h5.wave_end-quality_wave_review-f35",
+   "severity": "important",
+   "location": "crates/monty-invoke/src/engine.rs:58",
+   "summary": "RSH-001 crates/monty-invoke/src/engine.rs:58: a cron-driven Monty job cannot be cancelled while computing (checkpoint only per suspension, spawn_blocking not stoppable); Cron::run joins without bound and daemon cleanup awaits run,",
+   "net_line_delta": 0,
+   "outcome": "fixed 74268e8 (run-faw6.12)"
+  },
+  {
+   "id": "run-49h5.wave_end-quality_wave_review-f36",
+   "severity": "important",
+   "location": "crates/sc-cron/src/async/mod.rs:288",
+   "summary": "RSH-002 crates/sc-cron/src/async/mod.rs:288: any storage error in the scheduler loop ends Cron::run permanently; the daemon spawns the worker once and never watches it, so HTTP stays ready while no schedule fires",
+   "net_line_delta": 0,
+   "outcome": "fixed 7849656 (run-faw6.9)"
+  },
+  {
+   "id": "run-49h5.wave_end-quality_wave_review-f37",
+   "severity": "important",
+   "location": "crates/sc-cron/src/async/mod.rs:297",
+   "summary": "RSH-003 crates/sc-cron/src/async/mod.rs:297: no global concurrency cap on jobs; manual trigger allows overlap and the trigger route is uncapped, max_schedule_rows=0 disables the row cap",
+   "net_line_delta": 0,
+   "outcome": "declined"
+  },
+  {
+   "id": "run-49h5.wave_end-quality_wave_review-f13",
+   "severity": "important",
+   "location": "crates/sc-cron/src/lib.rs:69",
+   "summary": "EXT-001 crates/sc-cron/src/lib.rs:69: CronError is only Debug with no Display, Error, stable code or remediation; template daemon cron.rs map_error maps every Invoke to InvalidInput CRON.INVALID_JOB, InvalidCron to fixed text, Sto",
+   "net_line_delta": 0,
+   "outcome": "fixed 4661751 (run-faw6.11)"
+  },
+  {
+   "id": "run-49h5.wave_end-quality_wave_review-f14",
+   "severity": "important",
+   "location": "template/crates/daemon/src/mcp.rs:150",
+   "summary": "EXT-002 template/crates/daemon/src/mcp.rs:150: cron MCP tools take untyped serde_json::Value, utoipa request_body=Value, private AddRequest, api-types only path constants, CLI hand-builds {\"timeout\":{\"secs\",\"nanos\"}}, verb strings",
+   "net_line_delta": 0,
+   "outcome": "fixed 1b4976b (run-faw6.7)"
+  },
+  {
+   "id": "run-49h5.wave_end-quality_wave_review-f15",
+   "severity": "important",
+   "location": "template/crates/daemon/src/composition.rs:17",
+   "summary": "EXT-003 template/crates/daemon/src/composition.rs:17: daemon welds Cron<SharedDb> in composition.rs, cron::open, router, handlers and mcp.rs, SQLite-only DDL",
+   "net_line_delta": 0,
+   "outcome": "fixed (run-faw6.15)"
+  },
+  {
+   "id": "run-49h5.wave_end-quality_wave_review-f19",
+   "severity": "important",
+   "location": "crates/sc-cron/src/lib.rs:156",
+   "summary": "RBQA-F001 crates/sc-cron/src/lib.rs:156: job timeout bound (1 ms to 24 h) and 4096-byte message truncation decided in several places: spec.rs:66, monty-invoke engine.rs:34, sc-cron async/mod.rs:68, sc-cron lib.rs:160 invoke_error,",
+   "net_line_delta": 0,
+   "outcome": "fixed 2509ea3 (run-faw6.2)"
+  },
+  {
+   "id": "run-49h5.wave_end-quality_wave_review-f20",
+   "severity": "important",
+   "location": "template/workspace.template.toml:24",
+   "summary": "RBQA-F002 template/workspace.template.toml:24: generated workspace takes sc-invoke, monty-invoke and sc-cron from crates.io 0.5.0 but all three are publish=false; cron feature is on by default; release mode has no patch and no tes",
+   "net_line_delta": 0,
+   "outcome": "fixed eec0549 (run-faw6.14)"
+  },
+  {
+   "id": "run-49h5.wave_end-quality_wave_review-f21",
+   "severity": "important",
+   "location": "crates/sc-cron/src/async/mod.rs:186",
+   "summary": "RBQA-F003 crates/sc-cron/src/async/mod.rs:186: Cron::run joins every in-flight job after cancel with no bound, and daemon cleanup awaits it unbounded; a Monty job sees cancel only at host calls so SIGTERM can hang until the job ti",
+   "net_line_delta": 0,
+   "outcome": "fixed 74268e8 (run-faw6.12)"
+  },
+  {
+   "id": "run-49h5.wave_end-quality_wave_review-f7",
+   "severity": "important",
+   "location": "crates/sc-cron/src/tests.rs:416",
+   "summary": "REQ-QA-003 crates/sc-cron/src/tests.rs:416: several statements per line and over-long lines in formattable closures; cargo fmt --check on sc-cron most likely fails; no wave bead runs fmt (unverified by reviewer)",
+   "net_line_delta": 0,
+   "outcome": "fixed 7849656 (run-faw6.9)"
+  },
+  {
+   "id": "run-49h5.wave_end-quality_wave_review-f8",
+   "severity": "important",
+   "location": "crates/sc-cron/src/async/mod.rs:310",
+   "summary": "REQ-QA-004 crates/sc-cron/src/async/mod.rs:310: run returns Err and stops scheduling on the first CronError::Storage from a completion write; a JoinError from a panicking task is dropped; the daemon never watches the worker handle",
+   "net_line_delta": 0,
+   "outcome": "fixed 7849656 (run-faw6.9)"
+  },
+  {
+   "id": "run-49h5.wave_end-quality_wave_review-f24",
+   "severity": "minor",
+   "location": "crates/sc-cron/src/lib.rs:123",
+   "summary": "RBQA-F006 crates/sc-cron/src/lib.rs:123: Schedule::encode stores id and name redundantly in the body; decode cross-checks name and overwrites id, error says row key mismatch; run_loop lists every row on every wake",
+   "net_line_delta": 0,
+   "outcome": "fixed 7849656 (run-faw6.9)"
+  },
+  {
+   "id": "run-49h5.wave_end-quality_wave_review-f28",
+   "severity": "minor",
+   "location": "crates/sc-cron/src/async/mod.rs:356",
+   "summary": "RBP-F004 crates/sc-cron/src/async/mod.rs:356: no remaining occurrence is the sentinel Timestamp::MAX_UTC and new rows use ScheduleId(0) as placeholder id",
+   "net_line_delta": 0,
+   "outcome": "declined"
+  },
+  {
+   "id": "run-49h5.wave_end-quality_wave_review-f29",
+   "severity": "minor",
+   "location": "template/crates/cli/src/lib.rs:81",
+   "summary": "RBP-F005 template/crates/cli/src/lib.rs:81: Command::Cron carries verb String and body Value, re-matched at runtime; MCP tools take Parameters<Value> with no schema; CLI hand-encodes timeout as {secs,nanos}",
+   "net_line_delta": 0,
+   "outcome": "fixed 1b4976b (run-faw6.7)"
+  },
+  {
+   "id": "run-49h5.wave_end-quality_wave_review-f30",
+   "severity": "minor",
+   "location": "crates/sc-cron/src/async/mod.rs:157",
+   "summary": "RBP-F006 crates/sc-cron/src/async/mod.rs:157: Activity::enter returns Option but None is only possible when overlap is false; trigger expects it; Cron::add uses limit.expect; monty-invoke calls JobKind::new(\"monty\").expect on ever",
+   "net_line_delta": 0,
+   "outcome": "fixed 7849656 (run-faw6.9)"
+  },
+  {
+   "id": "run-49h5.wave_end-quality_wave_review-f31",
+   "severity": "minor",
+   "location": "crates/monty-invoke/src/lib.rs:98",
+   "summary": "RBP-F007 crates/monty-invoke/src/lib.rs:98: Monty compile failures stored as Result<MontyRun,String> and reported as ErrorKind::Panicked, as are script exceptions",
+   "net_line_delta": 0,
+   "outcome": "fixed bdce52d (run-faw6.10)"
+  },
+  {
+   "id": "run-49h5.wave_end-quality_wave_review-f32",
+   "severity": "minor",
+   "location": "template/crates/store-sqlite/src/lib.rs:127",
+   "summary": "RBP-F008 template/crates/store-sqlite/src/lib.rs:127: Store::connect maps any StorageError to StoreCode::Connection via to_string, flattening Unavailable and Conflict; log_result outcome_kind uses format!(\"{:?}\", e.kind)",
+   "net_line_delta": 0,
+   "outcome": "fixed 4661751 (run-faw6.11)"
+  },
+  {
+   "id": "run-49h5.wave_end-quality_wave_review-f33",
+   "severity": "minor",
+   "location": "crates/monty-invoke/src/lib.rs:30",
+   "summary": "RBP-F009 crates/monty-invoke/src/lib.rs:30: three production std::sync::Mutex uses without rationale (monty cache lib.rs:30, sc-cron active map async/mod.rs:16, Activity guard async/mod.rs:319); cache lock covers compilation",
+   "net_line_delta": 0,
+   "outcome": "declined"
+  },
+  {
+   "id": "run-49h5.wave_end-quality_wave_review-f34",
+   "severity": "minor",
+   "location": "crates/sc-cron/src/lib.rs:127",
+   "summary": "RBP-F010 crates/sc-cron/src/lib.rs:127: public traits CronApp (lib.rs:127) and Clock (lib.rs:138) have no documented open-or-sealed decision",
+   "net_line_delta": 0,
+   "outcome": "declined"
+  },
+  {
+   "id": "run-49h5.wave_end-quality_wave_review-f38",
+   "severity": "minor",
+   "location": "crates/monty-invoke/src/lib.rs:67",
+   "summary": "RSH-004 crates/monty-invoke/src/lib.rs:67: Monty bytecode cache grows without bound, source has no size limit, compile runs under the cache Mutex, failed compiles cached",
+   "net_line_delta": 0,
+   "outcome": "fixed bdce52d (run-faw6.10)"
+  },
+  {
+   "id": "run-49h5.wave_end-quality_wave_review-f39",
+   "severity": "minor",
+   "location": "crates/sc-cron/src/async/mod.rs:158",
+   "summary": "RSH-005 crates/sc-cron/src/async/mod.rs:158: manual trigger uses a fresh CancellationToken::new() never cancelled, so shutdown does not stop triggered jobs and a Monty job continues after client disconnect",
+   "net_line_delta": 0,
+   "outcome": "fixed 74268e8 (run-faw6.12)"
+  },
+  {
+   "id": "run-49h5.wave_end-quality_wave_review-f40",
+   "severity": "minor",
+   "location": "crates/sc-cron/src/async/mod.rs:310",
+   "summary": "RSH-006 crates/sc-cron/src/async/mod.rs:310: JoinError and non-Storage job errors are dropped silently, let _ = log.emit at 242 discards emit failures, every wake re-lists and sorts the whole table",
+   "net_line_delta": 0,
+   "outcome": "fixed 7849656 (run-faw6.9)"
+  },
+  {
+   "id": "run-49h5.wave_end-quality_wave_review-f41",
+   "severity": "minor",
+   "location": "tests/unit/generation/test_cron_environment.py:94",
+   "summary": "QA-002 tests/unit/generation/test_cron_environment.py:94: just lint ruff-format step fails: test_cron_environment.py:94 and test_runtime_ecosystem_upgrade.py:393-418 would be reformatted (run, 2 files)",
+   "net_line_delta": 0,
+   "outcome": "fixed 4661751 (run-faw6.11)"
+  },
+  {
+   "id": "run-49h5.wave_end-quality_wave_review-f10",
+   "severity": "minor",
+   "location": "crates/sc-cron/Cargo.toml:21",
+   "summary": "REQ-QA-006 crates/sc-cron/Cargo.toml:21: REQ-CRON-0101 says sc-cron MUST NOT depend on a database client crate but its acceptance test needs dev-dependencies rusqlite and sc-runtime-db-sqlite",
+   "net_line_delta": 0,
+   "outcome": "fixed 4cc717f"
+  },
+  {
+   "id": "run-49h5.wave_end-quality_wave_review-f11",
+   "severity": "minor",
+   "location": "template/crates/daemon/src/cron.rs:233",
+   "summary": "REQ-QA-007 template/crates/daemon/src/cron.rs:233: map_error sends every CronError::Invoke to InvalidInput CRON.INVALID_JOB including Exited, TimedOut, Cancelled",
+   "net_line_delta": 0,
+   "outcome": "fixed 4661751 (run-faw6.11)"
+  },
+  {
+   "id": "run-49h5.wave_end-quality_wave_review-f12",
+   "severity": "minor",
+   "location": "crates/monty-invoke/src/async/mod.rs:10",
+   "summary": "REQ-QA-008 crates/monty-invoke/src/async/mod.rs:10: monty-invoke has three expect calls and one unreachable! reachable from public methods (NFR-RUN-0009 does not list monty-invoke); bytecode cache unbounded; sc-cron declares open-",
+   "net_line_delta": 0,
+   "outcome": "fixed 7849656 (run-faw6.9)"
+  },
+  {
+   "id": "run-49h5.wave_end-quality_wave_review-f16",
+   "severity": "minor",
+   "location": "crates/monty-invoke/src/lib.rs:30",
+   "summary": "EXT-004 crates/monty-invoke/src/lib.rs:30: unbounded bytecode cache Mutex<BTreeMap<[u8;32], Result<MontyRun,String>>> that also caches compile errors",
+   "net_line_delta": 0,
+   "outcome": "fixed bdce52d (run-faw6.10)"
+  },
+  {
+   "id": "run-49h5.wave_end-quality_wave_review-f17",
+   "severity": "minor",
+   "location": "crates/sc-cron/src/async/mod.rs:225",
+   "summary": "EXT-005 crates/sc-cron/src/async/mod.rs:225: Cron::log_result emits Level::Info even for failures; invoker list hard-coded in template cron.rs",
+   "net_line_delta": 0,
+   "outcome": "fixed 7849656 (run-faw6.9)"
+  },
+  {
+   "id": "run-49h5.wave_end-quality_wave_review-f18",
+   "severity": "minor",
+   "location": "crates/sc-invoke/src/spec.rs:139",
+   "summary": "EXT-006 crates/sc-invoke/src/spec.rs:139: sc-invoke rejects multi-component relative argv[0] undocumented; MontyInvoker::with_host_fn returns InvalidSpec invocation is still running; Monty compile errors reported as ErrorKind::Pan",
+   "net_line_delta": 0,
+   "outcome": "fixed bdce52d (run-faw6.10)"
+  },
+  {
+   "id": "run-49h5.wave_end-quality_wave_review-f22",
+   "severity": "minor",
+   "location": "crates/monty-invoke/src/lib.rs:77",
+   "summary": "RBQA-F004 crates/monty-invoke/src/lib.rs:77: Monty compile failure is ErrorKind::Panicked and Invoker::validate only checks non-empty source, so Cron::add accepts uncompilable source",
+   "net_line_delta": 0,
+   "outcome": "fixed bdce52d (run-faw6.10)"
+  },
+  {
+   "id": "run-49h5.wave_end-quality_wave_review-f23",
+   "severity": "minor",
+   "location": "template/crates/cli/src/lib.rs:308",
+   "summary": "RBQA-F005 template/crates/cli/src/lib.rs:308: cron CLI is stringly typed (verb String, body Value, dead unknown cron command arm), verbs repeated in daemon routes, MCP tools and cron::invoke literals",
+   "net_line_delta": 0,
+   "outcome": "fixed 1b4976b (run-faw6.7)"
+  },
+  {
+   "id": "run-49h5.wave_end-quality_wave_review-f9",
+   "severity": "minor",
+   "location": "crates/sc-invoke/src/spec.rs:30",
+   "summary": "REQ-QA-005 crates/sc-invoke/src/spec.rs:30: REQ-INV-0005 at this commit says only start the executable at argv[0]; code refuses relative argv[0] with a separator and resolves bare names against PATH with relative PATH entries join",
+   "net_line_delta": 0,
+   "outcome": "duplicate"
+  }
+ ],
+ "net_line_delta": 0
+}
