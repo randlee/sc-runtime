@@ -1,12 +1,12 @@
 # sc-runtime-db-sqlx Requirements
 
-**Status:** Proposed. Decisions: [ADR-RUN-0023](../architecture.md) and [ADR-RUN-0026](../architecture.md). Amended 2026-12-07 to the phase-h storage design (owner ruling): the adapters implement the `sc-storage` traits `Reader<T>`, `Writer<T>` and `Transactional`.
+**Status:** REQ-DBSX-0001 and REQ-DBSX-0002 are Active (phase-h); REQ-DBSX-0003 is Deprecated. NFR-DBSX-0001 is Proposed. Decisions: [ADR-RUN-0023](../architecture.md) and [ADR-RUN-0026](../architecture.md). Amended 2026-12-07 to the phase-h storage design (owner ruling): the adapters implement the `sc-storage` traits `Reader<T>`, `Writer<T>` and `Transactional`.
 
-<!-- run-gh3i draft: proposed records below -->
+<!-- Statuses are tracked per record below. -->
 
 ## REQ-DBSX-0001: One sqlx adapter crate with an engine per cargo feature
 
-**Status:** Proposed  
+**Status:** Active
 **Version:** 0.1.0  
 **Created:** 2026-12-02  
 **Last Updated:** 2026-12-07  
@@ -51,7 +51,7 @@ Postgres and MySQL are where sqlx is used (PRD-STO-2). One crate with a feature 
 
 ## REQ-DBSX-0002: The sqlx adapter uses a connection pool
 
-**Status:** Proposed  
+**Status:** Active
 **Version:** 0.2.0  
 **Created:** 2026-12-02  
 **Last Updated:** 2026-12-07  
