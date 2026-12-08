@@ -41,7 +41,7 @@ def render(template, data, target):
 
 def main():
     paths = sorted((BASE / "pages").glob("*.json"))
-    for variant in ("a", "b", "c"):
+    for variant in ("a", "b"):
         for data in paths:
             render(
                 TEMPLATES / (variant + ".html.j2"),
@@ -50,7 +50,7 @@ def main():
             )
     for data in paths:
         render(TEMPLATES / "c.html.j2", data, BASE / (data.stem + ".html"))
-    print(f"Rendered {len(paths)} complete pages in each of three layouts")
+    print(f"Rendered {len(paths)} pages in published C and previews A/B")
 
 
 if __name__ == "__main__":
