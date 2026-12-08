@@ -443,7 +443,7 @@ def build_pages(root, reports, config):
             kind="runs",
             ui=copy.deepcopy(UI),
             title=benchmark + " · " + release,
-            intro=runs[0]["description"],
+            intro=config[benchmark].get("run_description", runs[0]["description"]),
             tested=[tested_block(config, benchmark)],
             recent=[],
             links=[],

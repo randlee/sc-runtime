@@ -32,7 +32,8 @@ transaction = "transaction: two-row transactions, row writes/s (2 per transactio
 
 [hook]
 main_metrics = ["monty-warm", "python-warm"]
-description = "Fifty cold and fifty warm invocations per kind through sc-cron with logging Off. Each call maps n=41 to n=42. Cold and warm latency appear side by side in one chart per runtime; the summary shows warm latency only. No latency threshold applies."
+description = "Fifty cold and fifty warm invocations per kind through sc-cron with logging Off. Each call maps n=41 to n=42. Cold and warm latency are reported separately; no latency threshold applies."
+run_description = "Fifty cold and fifty warm invocations per kind through sc-cron with logging Off. Each call maps n=41 to n=42. Cold and warm latency appear side by side in one chart per runtime; the summary shows warm latency only. No latency threshold applies."
 harness = "scripts/benchmark/hook/harness"
 
 # Sources: scripts/benchmark/hook/harness/src/main.rs, hook.py, hook.sh,
