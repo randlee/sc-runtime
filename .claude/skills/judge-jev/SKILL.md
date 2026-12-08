@@ -59,6 +59,15 @@ A missing tool or credential: read `references/installation-and-troubleshooting.
 
 Exit 0 with `"issues": 0` means every record imported. Otherwise fix each diagnostic it prints (file, line, rule, fix) and rerun. judge-jev judges only records Raptor imported without diagnostics.
 
+## Write or revise a record
+
+Every new or revised REQ, NFR or ADR record takes two steps, in order:
+
+1. Render it from Raptor's record template, `assets/templates/raptor-<kind>-record.md.j2`, with `sc-compose`. Never hand-write a record's structure.
+2. Write or repair it with the `req-author` agent (`.claude/agents/req-author.md` in Claude Code, `.codex/agents/req-author.md` in Codex), one record per agent. It judges with Jev and edits only the part Jev names. Do not hand-edit records in ad-hoc quality or diagnostic loops.
+
+Run the `quality` and `fix-strategy.md` loop yourself only when `req-author` returns `blocked`, and then only on the question it raised.
+
 ## Select the mode
 
 | Mode | Question | Read |
