@@ -1,0 +1,9 @@
+{
+ "H1": "delivered",
+ "H2": "delivered",
+ "H3": "delivered (old sc-cron and sc-cron-commands deleted)",
+ "H4": "delivered",
+ "H5": "partly: annotations written as #[sc_record(record(..))] alias until sc-lint #998 is released",
+ "H6": "delivered: SQLite 159,790 vs reference 44,586 rows/s; benchmark tag freshness is an owner call",
+ "H7": "delivered (crate-budgets gate in CI)"
+}

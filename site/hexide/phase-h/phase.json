@@ -1,0 +1,1533 @@
+{
+ "phase": "h",
+ "pr": {
+  "url": "https://github.com/randlee/sc-runtime/pull/334",
+  "number": "334"
+ },
+ "base": "3f4cfb4",
+ "final": "51e7fb4",
+ "start": "2026-12-07 03:06 UTC",
+ "end": "2026-12-08 05:55 UTC",
+ "wall_h": 26.8,
+ "headline": {
+  "prod_base": 21052,
+  "prod_final": 11146,
+  "prod_delta": -9906,
+  "dev_hours": 57.6,
+  "findings": 335,
+  "fixed": 201,
+  "fix_beads": 34
+ },
+ "deliverables": [
+  {
+   "id": "H1",
+   "what": "sc-invoke: Invoker trait, registry, process and Python invokers, JSON-in and JSON-lines-out, explicit environment, timeout and cancel that kill the process tree.",
+   "wave": 2,
+   "status": "delivered"
+  },
+  {
+   "id": "H2",
+   "what": "monty-invoke: a Monty invoker that caches compiled scripts per invoker, runs each call on a fresh heap, and calls host functions the app registers.",
+   "wave": 3,
+   "status": "delivered"
+  },
+  {
+   "id": "H3",
+   "what": "Thin sc-cron: table, loop, six commands, CronApp for environment and results, optional logging.",
+   "wave": 3,
+   "status": "delivered (old sc-cron and sc-cron-commands deleted)"
+  },
+  {
+   "id": "H4",
+   "what": "Storage contract: Reader/Writer/Transactional in async/ and sync/, conformance suite on SQLite and sqlx, raw-SQL extension on SQLite.",
+   "wave": 1,
+   "status": "delivered"
+  },
+  {
+   "id": "H5",
+   "what": "Record attributes: public storage items name their record with #[sc_lint(record(...))].",
+   "wave": 2,
+   "status": "partly: annotations written as #[sc_record(record(..))] alias until sc-lint #998 is released"
+  },
+  {
+   "id": "H6",
+   "what": "Benchmarks: the SQLite write campaign and the hook latency campaign on the release source.",
+   "wave": 4,
+   "status": "delivered: SQLite 159,790 vs reference 44,586 rows/s; benchmark tag freshness is an owner call"
+  },
+  {
+   "id": "H7",
+   "what": "Size gate: per-crate budgets enforced in CI.",
+   "wave": 1,
+   "status": "delivered (crate-budgets gate in CI)"
+  }
+ ],
+ "agents": [
+  {
+   "agent": "runt",
+   "dev_h": 24.7
+  },
+  {
+   "agent": "runs",
+   "dev_h": 12.2
+  },
+  {
+   "agent": "runl",
+   "dev_h": 9.7
+  },
+  {
+   "agent": "pyr",
+   "dev_h": 9.2
+  },
+  {
+   "agent": "run-lead",
+   "dev_h": 1.8
+  }
+ ],
+ "waves": [
+  {
+   "wave": 1,
+   "deliverables": "H4, H7",
+   "start": "12-07 03:06",
+   "end": "12-07 06:13",
+   "wall_h": 3.1,
+   "dev_h": 4.2,
+   "freeze_to_triage_h": 0.4,
+   "blocked_h": 0.0
+  },
+  {
+   "wave": 2,
+   "deliverables": "H1, H5",
+   "start": "12-07 03:43",
+   "end": "12-07 17:15",
+   "wall_h": 13.5,
+   "dev_h": 31.1,
+   "freeze_to_triage_h": "",
+   "blocked_h": 1.2
+  },
+  {
+   "wave": 3,
+   "deliverables": "H2, H3",
+   "start": "12-07 08:42",
+   "end": "12-07 13:04",
+   "wall_h": 4.4,
+   "dev_h": 6.3,
+   "freeze_to_triage_h": 0.4,
+   "blocked_h": 0.0
+  },
+  {
+   "wave": 4,
+   "deliverables": "H6",
+   "start": "12-07 10:40",
+   "end": "12-07 16:56",
+   "wall_h": 6.3,
+   "dev_h": 13.7,
+   "freeze_to_triage_h": 0.7,
+   "blocked_h": 2.4
+  },
+  {
+   "wave": 5,
+   "deliverables": "fix-only",
+   "start": "12-07 16:31",
+   "end": "12-07 19:23",
+   "wall_h": 2.9,
+   "dev_h": 0.5,
+   "freeze_to_triage_h": "",
+   "blocked_h": 0.9
+  }
+ ],
+ "points": [
+  "base",
+  "w1",
+  "w2",
+  "w3",
+  "w4",
+  "w5",
+  "final"
+ ],
+ "crates": [
+  {
+   "crate": "hexide-testing",
+   "limit": "",
+   "sizes": [
+    84,
+    84,
+    84,
+    84,
+    84,
+    84,
+    84
+   ],
+   "delta": 0
+  },
+  {
+   "crate": "monty-invoke",
+   "limit": 480,
+   "sizes": [
+    "",
+    "",
+    "",
+    414,
+    411,
+    414,
+    414
+   ],
+   "delta": 414
+  },
+  {
+   "crate": "sc-command",
+   "limit": "",
+   "sizes": [
+    815,
+    815,
+    815,
+    815,
+    815,
+    815,
+    815
+   ],
+   "delta": 0
+  },
+  {
+   "crate": "sc-config",
+   "limit": "",
+   "sizes": [
+    1567,
+    1567,
+    1567,
+    1567,
+    1567,
+    1567,
+    1567
+   ],
+   "delta": 0
+  },
+  {
+   "crate": "sc-config-py",
+   "limit": "",
+   "sizes": [
+    165,
+    165,
+    165,
+    165,
+    165,
+    165,
+    165
+   ],
+   "delta": 0
+  },
+  {
+   "crate": "sc-cron",
+   "limit": 620,
+   "sizes": [
+    10779,
+    "",
+    "",
+    516,
+    512,
+    520,
+    520
+   ],
+   "delta": -10259
+  },
+  {
+   "crate": "sc-cron-commands",
+   "limit": "",
+   "sizes": [
+    711,
+    "",
+    "",
+    "",
+    "",
+    "",
+    ""
+   ],
+   "delta": -711
+  },
+  {
+   "crate": "sc-cron-sqlite-tests",
+   "limit": "",
+   "sizes": [
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    0
+   ],
+   "delta": 0
+  },
+  {
+   "crate": "sc-invoke",
+   "limit": 630,
+   "sizes": [
+    "",
+    "",
+    546,
+    525,
+    476,
+    476,
+    476
+   ],
+   "delta": 476
+  },
+  {
+   "crate": "sc-runtime",
+   "limit": "",
+   "sizes": [
+    1303,
+    1303,
+    1303,
+    1303,
+    1303,
+    1303,
+    1303
+   ],
+   "delta": 0
+  },
+  {
+   "crate": "sc-runtime-db-sqlite",
+   "limit": 4080,
+   "sizes": [
+    3922,
+    4072,
+    3889,
+    3836,
+    3822,
+    3831,
+    3831
+   ],
+   "delta": -91
+  },
+  {
+   "crate": "sc-runtime-db-sqlx",
+   "limit": 660,
+   "sizes": [
+    "",
+    593,
+    580,
+    553,
+    553,
+    553,
+    553
+   ],
+   "delta": 553
+  },
+  {
+   "crate": "sc-storage",
+   "limit": 400,
+   "sizes": [
+    682,
+    320,
+    388,
+    392,
+    392,
+    392,
+    394
+   ],
+   "delta": -288
+  },
+  {
+   "crate": "sc-transport",
+   "limit": "",
+   "sizes": [
+    1024,
+    1024,
+    1024,
+    1024,
+    1024,
+    1024,
+    1024
+   ],
+   "delta": 0
+  }
+ ],
+ "totals": [
+  21052,
+  9943,
+  10361,
+  11194,
+  11124,
+  11144,
+  11146
+ ],
+ "growth": [
+  {
+   "crate": "monty-invoke",
+   "delta": 414,
+   "top_growth": "run-g1ga (+754), run-faw6.39 (+51), run-faw6.40 (+24)",
+   "top_title": "monty-invoke: MontyInvoker with per-invoker bytecode cache, fresh heap and host functions"
+  },
+  {
+   "crate": "sc-cron",
+   "delta": -10259,
+   "top_growth": "run-jk4d (+1291), run-faw6.45 (+89), run-faw6.9 (+86)",
+   "top_title": "sc-cron: thin async scheduler on Writer<Schedule> + Transactional and sc-invoke"
+  },
+  {
+   "crate": "sc-cron-commands",
+   "delta": -711,
+   "top_growth": "",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-cron-sqlite-tests",
+   "delta": 0,
+   "top_growth": "Move cron SQLite tests to isolated crate (+1)",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-invoke",
+   "delta": 476,
+   "top_growth": "run-8l4q (+738)",
+   "top_title": "sc-invoke: Invoker, Invokers, ProcessInvoker and PythonInvoker (async only)"
+  },
+  {
+   "crate": "sc-runtime-db-sqlite",
+   "delta": -91,
+   "top_growth": "run-qg3t.1 (+176), run-3f8d.47 (+43), run-faw6.41 (+9)",
+   "top_title": "Wave 1 SQLite raw SQL must not leave connection state outside its transaction"
+  },
+  {
+   "crate": "sc-runtime-db-sqlx",
+   "delta": 553,
+   "top_growth": "WIP: share PostgreSQL and MySQL storage adapter (+639), test(sqlx): cover SQL text and pool deadlines (run-3f8d.6) (+122), run-3f8d.4 (+101)",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-storage",
+   "delta": -288,
+   "top_growth": "run-zgez (+113), run-o4ow (+31), run-3f8d.44 (+28)",
+   "top_title": "Conformance MySQL text keys require no-pad byte collation"
+  }
+ ],
+ "reviewers": [
+  {
+   "reviewer": "hexide-bd-reviewer",
+   "findings": 120,
+   "fixed": 95,
+   "declined": 25,
+   "duplicate": 0,
+   "decline_rate": "21%"
+  },
+  {
+   "reviewer": "REQ-QA",
+   "findings": 49,
+   "fixed": 25,
+   "declined": 19,
+   "duplicate": 5,
+   "decline_rate": "39%"
+  },
+  {
+   "reviewer": "RBP-F",
+   "findings": 41,
+   "fixed": 16,
+   "declined": 25,
+   "duplicate": 0,
+   "decline_rate": "61%"
+  },
+  {
+   "reviewer": "RBQA-F",
+   "findings": 35,
+   "fixed": 21,
+   "declined": 12,
+   "duplicate": 2,
+   "decline_rate": "34%"
+  },
+  {
+   "reviewer": "RSH",
+   "findings": 28,
+   "fixed": 9,
+   "declined": 19,
+   "duplicate": 0,
+   "decline_rate": "68%"
+  },
+  {
+   "reviewer": "EXT",
+   "findings": 27,
+   "fixed": 12,
+   "declined": 15,
+   "duplicate": 0,
+   "decline_rate": "56%"
+  },
+  {
+   "reviewer": "ARCH",
+   "findings": 22,
+   "fixed": 18,
+   "declined": 3,
+   "duplicate": 1,
+   "decline_rate": "14%"
+  },
+  {
+   "reviewer": "QA",
+   "findings": 12,
+   "fixed": 5,
+   "declined": 6,
+   "duplicate": 1,
+   "decline_rate": "50%"
+  },
+  {
+   "reviewer": "quality-mgr",
+   "findings": 1,
+   "fixed": 0,
+   "declined": 1,
+   "duplicate": 0,
+   "decline_rate": "100%"
+  }
+ ],
+ "repeats": [
+  {
+   "file": "docs/architecture.md",
+   "first": "wave 1 run-qg3t.wave_end-quality_wave_review-f1",
+   "again": "wave 2 run-3f8d.wave_end-quality_wave_review-f1"
+  },
+  {
+   "file": "docs/architecture.md",
+   "first": "wave 1 run-qg3t.wave_end-quality_wave_review-f1",
+   "again": "wave 2 run-3f8d.wave_end-quality_wave_review-f2"
+  },
+  {
+   "file": "docs/architecture.md",
+   "first": "wave 1 run-qg3t.wave_end-quality_wave_review-f1",
+   "again": "wave 2 run-3f8d.wave_end-quality_wave_review-f15"
+  },
+  {
+   "file": "docs/architecture.md",
+   "first": "wave 1 run-qg3t.wave_end-quality_wave_review-f1",
+   "again": "wave 3 run-49h5.wave_end-quality_wave_review-f2"
+  },
+  {
+   "file": "docs/architecture.md",
+   "first": "wave 1 run-qg3t.wave_end-quality_wave_review-f1",
+   "again": "wave 4 run-faw6.wave_end-quality_wave_review-f2"
+  },
+  {
+   "file": "docs/architecture.md",
+   "first": "wave 1 run-qg3t.wave_end-quality_wave_review-f1",
+   "again": "wave 5 run-phase-h.11.wave_end-quality_wave_review-f2"
+  },
+  {
+   "file": "docs/architecture.md",
+   "first": "wave 2 run-3f8d.wave_end-quality_wave_review-f1",
+   "again": "wave 3 run-49h5.wave_end-quality_wave_review-f2"
+  },
+  {
+   "file": "docs/architecture.md",
+   "first": "wave 2 run-3f8d.wave_end-quality_wave_review-f1",
+   "again": "wave 4 run-faw6.wave_end-quality_wave_review-f2"
+  },
+  {
+   "file": "docs/architecture.md",
+   "first": "wave 2 run-3f8d.wave_end-quality_wave_review-f1",
+   "again": "wave 5 run-phase-h.11.wave_end-quality_wave_review-f2"
+  },
+  {
+   "file": "template/crates/store-sqlite/Cargo.toml",
+   "first": "wave 2 run-3f8d.wave_end-quality_wave_review-f4",
+   "again": "wave 3 run-49h5.wave_end-quality_wave_review-f3"
+  },
+  {
+   "file": "template/crates/store-sqlite/Cargo.toml",
+   "first": "wave 2 run-3f8d.wave_end-quality_wave_review-f4",
+   "again": "wave 4 run-faw6.wave_end-quality_wave_review-f1"
+  },
+  {
+   "file": "docs/architecture.md",
+   "first": "wave 2 run-3f8d.wave_end-quality_wave_review-f15",
+   "again": "wave 3 run-49h5.wave_end-quality_wave_review-f2"
+  },
+  {
+   "file": "docs/architecture.md",
+   "first": "wave 2 run-3f8d.wave_end-quality_wave_review-f15",
+   "again": "wave 4 run-faw6.wave_end-quality_wave_review-f2"
+  },
+  {
+   "file": "docs/architecture.md",
+   "first": "wave 2 run-3f8d.wave_end-quality_wave_review-f15",
+   "again": "wave 5 run-phase-h.11.wave_end-quality_wave_review-f2"
+  },
+  {
+   "file": "crates/monty-invoke/src/engine.rs",
+   "first": "wave 3 run-49h5.18",
+   "again": "wave 5 run-phase-h.11.wave_end-quality_wave_review-f27"
+  },
+  {
+   "file": "docs/architecture.md",
+   "first": "wave 3 run-49h5.wave_end-quality_wave_review-f2",
+   "again": "wave 4 run-faw6.wave_end-quality_wave_review-f2"
+  },
+  {
+   "file": "docs/architecture.md",
+   "first": "wave 3 run-49h5.wave_end-quality_wave_review-f2",
+   "again": "wave 5 run-phase-h.11.wave_end-quality_wave_review-f2"
+  },
+  {
+   "file": "template/crates/store-sqlite/Cargo.toml",
+   "first": "wave 3 run-49h5.wave_end-quality_wave_review-f3",
+   "again": "wave 4 run-faw6.wave_end-quality_wave_review-f1"
+  },
+  {
+   "file": "template/crates/daemon/src/cron.rs",
+   "first": "wave 3 run-49h5.wave_end-quality_wave_review-f26",
+   "again": "wave 4 run-faw6.wave_end-quality_wave_review-f16"
+  },
+  {
+   "file": "template/workspace.template.toml",
+   "first": "wave 3 run-49h5.wave_end-quality_wave_review-f20",
+   "again": "wave 4 run-faw6.wave_end-quality_wave_review-f4"
+  },
+  {
+   "file": "crates/monty-invoke/src/lib.rs",
+   "first": "wave 3 run-49h5.wave_end-quality_wave_review-f33",
+   "again": "wave 4 run-faw6.wave_end-quality_wave_review-f31"
+  },
+  {
+   "file": "template/crates/daemon/src/cron.rs",
+   "first": "wave 3 run-49h5.wave_end-quality_wave_review-f11",
+   "again": "wave 4 run-faw6.wave_end-quality_wave_review-f16"
+  },
+  {
+   "file": "crates/monty-invoke/src/lib.rs",
+   "first": "wave 3 run-49h5.wave_end-quality_wave_review-f16",
+   "again": "wave 4 run-faw6.wave_end-quality_wave_review-f31"
+  },
+  {
+   "file": "template/crates/daemon/Cargo.toml",
+   "first": "wave 4 run-faw6.34",
+   "again": "wave 5 run-phase-h.11.wave_end-quality_wave_review-f11"
+  },
+  {
+   "file": "template/crates/daemon/Cargo.toml",
+   "first": "wave 4 run-faw6.34",
+   "again": "wave 5 run-phase-h.11.wave_end-quality_wave_review-f24"
+  },
+  {
+   "file": "template/crates/daemon/Cargo.toml",
+   "first": "wave 4 run-faw6.34",
+   "again": "wave 5 run-phase-h.11.wave_end-quality_wave_review-f29"
+  },
+  {
+   "file": "docs/architecture.md",
+   "first": "wave 4 run-faw6.wave_end-quality_wave_review-f2",
+   "again": "wave 5 run-phase-h.11.wave_end-quality_wave_review-f2"
+  }
+ ],
+ "verify": {
+  "fix touches file": 118,
+  "fix does not touch file": 65
+ },
+ "caused": [
+  {
+   "bead": "pre-phase or unlabelled",
+   "findings": 61,
+   "title": ""
+  },
+  {
+   "bead": "run-jk4d",
+   "findings": 21,
+   "title": "sc-cron: thin async scheduler on Writer<Schedule> + Transactional and sc-invoke"
+  },
+  {
+   "bead": "run-g1ga",
+   "findings": 17,
+   "title": "monty-invoke: MontyInvoker with per-invoker bytecode cache, fresh heap and host "
+  },
+  {
+   "bead": "run-8prs",
+   "findings": 10,
+   "title": "template: generated daemon registers invokers, CronApp and the six cron commands"
+  },
+  {
+   "bead": "run-faw6.2",
+   "findings": 8,
+   "title": "sc-cron: drop duplicated timeout range check (run-49h5.5) + minors .6-.11"
+  },
+  {
+   "bead": "run-faw6.7",
+   "findings": 6,
+   "title": "template: wave-3 fixes run-49h5.28,.29,.31,.33 (P1) + minors .30,.32,.34-.37"
+  },
+  {
+   "bead": "run-faw6.12",
+   "findings": 5,
+   "title": "cron shutdown: SIGTERM can hang until a job's timeout (f21/f35/f39)"
+  },
+  {
+   "bead": "run-faw6.45",
+   "findings": 5,
+   "title": "cron scheduler stops on a storage error while the daemon keeps serving (QA f35)"
+  },
+  {
+   "bead": "run-tvdx",
+   "findings": 4,
+   "title": "sc-storage: Reader/Writer/Tx/Transactional in async/ and sync/; delete the old t"
+  },
+  {
+   "bead": "run-faw6.9",
+   "findings": 4,
+   "title": "sc-cron: wave-3 QA fixes (f6/f30 expects, f8/f36/f40 loop stops on storage error"
+  }
+ ],
+ "gantt": {
+  "width": 1040,
+  "height": 208,
+  "rows": [
+   {
+    "agent": "apyr",
+    "y": 20
+   },
+   {
+    "agent": "pyr",
+    "y": 44
+   },
+   {
+    "agent": "run-lead",
+    "y": 68
+   },
+   {
+    "agent": "run-qa",
+    "y": 92
+   },
+   {
+    "agent": "runl",
+    "y": 116
+   },
+   {
+    "agent": "runs",
+    "y": 140
+   },
+   {
+    "agent": "runt",
+    "y": 164
+   }
+  ],
+  "ticks": [
+   {
+    "x": 236.9,
+    "label": "07 06h"
+   },
+   {
+    "x": 337.5,
+    "label": "07 09h"
+   },
+   {
+    "x": 438.2,
+    "label": "07 12h"
+   },
+   {
+    "x": 538.9,
+    "label": "07 15h"
+   },
+   {
+    "x": 639.6,
+    "label": "07 18h"
+   },
+   {
+    "x": 740.3,
+    "label": "07 21h"
+   },
+   {
+    "x": 841.0,
+    "label": "08 00h"
+   },
+   {
+    "x": 941.6,
+    "label": "08 03h"
+   }
+  ],
+  "bars": [
+   {
+    "x": 684.0,
+    "w": 2.5,
+    "y": 118,
+    "stage": "fix",
+    "label": "run-phase-h.11.8 (fix, 0.1 h)"
+   },
+   {
+    "x": 1038.2,
+    "w": 2,
+    "y": 118,
+    "stage": "dev",
+    "label": "run-phase-h.17.2 (dev, 0.1 h)"
+   },
+   {
+    "x": 1027.3,
+    "w": 8.8,
+    "y": 118,
+    "stage": "dev",
+    "label": "run-phase-h.17.1 (dev, 0.3 h)"
+   },
+   {
+    "x": 738.8,
+    "w": 20.0,
+    "y": 118,
+    "stage": "dev",
+    "label": "run-phase-h.16 (dev, 0.6 h)"
+   },
+   {
+    "x": 725.2,
+    "w": 2.6,
+    "y": 166,
+    "stage": "dev",
+    "label": "run-phase-h.15 (dev, 0.1 h)"
+   },
+   {
+    "x": 714.1,
+    "w": 8.8,
+    "y": 166,
+    "stage": "fix",
+    "label": "run-phase-h.13 (fix, 0.3 h)"
+   },
+   {
+    "x": 712.2,
+    "w": 7.5,
+    "y": 142,
+    "stage": "fix",
+    "label": "run-phase-h.12 (fix, 0.2 h)"
+   },
+   {
+    "x": 680.8,
+    "w": 2.7,
+    "y": 166,
+    "stage": "fix",
+    "label": "run-phase-h.11.5 (fix, 0.1 h)"
+   },
+   {
+    "x": 644.5,
+    "w": 2,
+    "y": 46,
+    "stage": "fix",
+    "label": "run-phase-h.11.4 (fix, 0.0 h)"
+   },
+   {
+    "x": 622.3,
+    "w": 3.6,
+    "y": 166,
+    "stage": "fix",
+    "label": "run-phase-h.11.3 (fix, 0.1 h)"
+   },
+   {
+    "x": 641.0,
+    "w": 2,
+    "y": 46,
+    "stage": "fix",
+    "label": "run-phase-h.11.1 (fix, 0.0 h)"
+   },
+   {
+    "x": 568.3,
+    "w": 18.0,
+    "y": 166,
+    "stage": "fix",
+    "label": "run-faw6.50 (fix, 0.5 h)"
+   },
+   {
+    "x": 560.1,
+    "w": 5.5,
+    "y": 70,
+    "stage": "fix",
+    "label": "run-faw6.46 (fix, 0.2 h)"
+   },
+   {
+    "x": 559.9,
+    "w": 7.4,
+    "y": 142,
+    "stage": "fix",
+    "label": "run-faw6.45 (fix, 0.2 h)"
+   },
+   {
+    "x": 559.8,
+    "w": 2,
+    "y": 70,
+    "stage": "fix",
+    "label": "run-faw6.44 (fix, 0.0 h)"
+   },
+   {
+    "x": 558.3,
+    "w": 2,
+    "y": 70,
+    "stage": "dev",
+    "label": "run-faw6.43 (dev, 0.0 h)"
+   },
+   {
+    "x": 556.7,
+    "w": 2.7,
+    "y": 70,
+    "stage": "dev",
+    "label": "run-faw6.42 (dev, 0.1 h)"
+   },
+   {
+    "x": 545.8,
+    "w": 14.9,
+    "y": 166,
+    "stage": "review",
+    "label": "run-faw6.41 (review, 0.4 h)"
+   },
+   {
+    "x": 558.6,
+    "w": 2.7,
+    "y": 142,
+    "stage": "review",
+    "label": "run-faw6.40 (review, 0.1 h)"
+   },
+   {
+    "x": 547.1,
+    "w": 11.3,
+    "y": 142,
+    "stage": "review",
+    "label": "run-faw6.39 (review, 0.3 h)"
+   },
+   {
+    "x": 563.4,
+    "w": 5.9,
+    "y": 142,
+    "stage": "review",
+    "label": "run-faw6.28 (review, 0.2 h)"
+   },
+   {
+    "x": 565.9,
+    "w": 16.9,
+    "y": 118,
+    "stage": "review",
+    "label": "run-faw6.27 (review, 0.5 h)"
+   },
+   {
+    "x": 549.8,
+    "w": 15.4,
+    "y": 118,
+    "stage": "review",
+    "label": "run-faw6.26 (review, 0.5 h)"
+   },
+   {
+    "x": 539.8,
+    "w": 2,
+    "y": 70,
+    "stage": "review",
+    "label": "run-faw6.22 (review, 0.0 h)"
+   },
+   {
+    "x": 538.3,
+    "w": 2,
+    "y": 70,
+    "stage": "review",
+    "label": "run-faw6.20 (review, 0.0 h)"
+   },
+   {
+    "x": 539.3,
+    "w": 2,
+    "y": 70,
+    "stage": "review",
+    "label": "run-faw6.21 (review, 0.0 h)"
+   },
+   {
+    "x": 473.9,
+    "w": 10.2,
+    "y": 70,
+    "stage": "dev",
+    "label": "run-faw6.12 (dev, 0.3 h)"
+   },
+   {
+    "x": 510.5,
+    "w": 22.0,
+    "y": 142,
+    "stage": "dev",
+    "label": "run-faw6.11 (dev, 0.7 h)"
+   },
+   {
+    "x": 475.0,
+    "w": 11.1,
+    "y": 142,
+    "stage": "dev",
+    "label": "run-faw6.9 (dev, 0.3 h)"
+   },
+   {
+    "x": 470.2,
+    "w": 51.9,
+    "y": 118,
+    "stage": "dev",
+    "label": "run-faw6.7 (dev, 1.5 h)"
+   },
+   {
+    "x": 465.0,
+    "w": 6.6,
+    "y": 70,
+    "stage": "dev",
+    "label": "run-faw6.5 (dev, 0.2 h)"
+   },
+   {
+    "x": 465.1,
+    "w": 15.7,
+    "y": 142,
+    "stage": "dev",
+    "label": "run-faw6.2 (dev, 0.5 h)"
+   },
+   {
+    "x": 351.0,
+    "w": 7.2,
+    "y": 142,
+    "stage": "dev",
+    "label": "run-49h5.1 (dev, 0.2 h)"
+   },
+   {
+    "x": 339.7,
+    "w": 2,
+    "y": 70,
+    "stage": "dev",
+    "label": "run-3f8d.48 (dev, 0.1 h)"
+   },
+   {
+    "x": 341.9,
+    "w": 2.2,
+    "y": 166,
+    "stage": "dev",
+    "label": "run-3f8d.47 (dev, 0.1 h)"
+   },
+   {
+    "x": 339.8,
+    "w": 2.8,
+    "y": 166,
+    "stage": "dev",
+    "label": "run-3f8d.43 (dev, 0.1 h)"
+   },
+   {
+    "x": 334.8,
+    "w": 2,
+    "y": 70,
+    "stage": "dev",
+    "label": "run-3f8d.41 (dev, 0.0 h)"
+   },
+   {
+    "x": 336.0,
+    "w": 2,
+    "y": 70,
+    "stage": "dev",
+    "label": "run-3f8d.39 (dev, 0.0 h)"
+   },
+   {
+    "x": 331.3,
+    "w": 2,
+    "y": 70,
+    "stage": "dev",
+    "label": "run-3f8d.14 (dev, 0.0 h)"
+   },
+   {
+    "x": 328.4,
+    "w": 2,
+    "y": 70,
+    "stage": "dev",
+    "label": "run-3f8d.12 (dev, 0.0 h)"
+   },
+   {
+    "x": 270.1,
+    "w": 35.5,
+    "y": 166,
+    "stage": "fix",
+    "label": "run-3f8d.10 (fix, 1.1 h)"
+   },
+   {
+    "x": 258.6,
+    "w": 18.0,
+    "y": 70,
+    "stage": "fix",
+    "label": "run-3f8d.9 (fix, 0.5 h)"
+   },
+   {
+    "x": 254.7,
+    "w": 360.1,
+    "y": 166,
+    "stage": "fix",
+    "label": "run-3f8d.8 (fix, 10.7 h)"
+   },
+   {
+    "x": 253.8,
+    "w": 16.3,
+    "y": 118,
+    "stage": "fix",
+    "label": "run-3f8d.6 (fix, 0.5 h)"
+   },
+   {
+    "x": 285.0,
+    "w": 2,
+    "y": 142,
+    "stage": "fix",
+    "label": "run-3f8d.5 (fix, 0.0 h)"
+   },
+   {
+    "x": 276.6,
+    "w": 52.7,
+    "y": 118,
+    "stage": "fix",
+    "label": "run-3f8d.4 (fix, 1.6 h)"
+   },
+   {
+    "x": 275.7,
+    "w": 8.6,
+    "y": 142,
+    "stage": "fix",
+    "label": "run-3f8d.3 (fix, 0.3 h)"
+   },
+   {
+    "x": 252.4,
+    "w": 22.7,
+    "y": 142,
+    "stage": "fix",
+    "label": "run-3f8d.2 (fix, 0.7 h)"
+   },
+   {
+    "x": 249.7,
+    "w": 2,
+    "y": 46,
+    "stage": "fix",
+    "label": "run-3f8d.1 (fix, 0.0 h)"
+   },
+   {
+    "x": 198.0,
+    "w": 18.5,
+    "y": 166,
+    "stage": "dev",
+    "label": "run-qg3t.6 (dev, 0.6 h)"
+   },
+   {
+    "x": 191.4,
+    "w": 3.5,
+    "y": 142,
+    "stage": "fix",
+    "label": "run-zgez (fix, 0.1 h)"
+   },
+   {
+    "x": 179.3,
+    "w": 2,
+    "y": 118,
+    "stage": "fix",
+    "label": "run-qg3t.5 (fix, 0.0 h)"
+   },
+   {
+    "x": 176.3,
+    "w": 2,
+    "y": 142,
+    "stage": "fix",
+    "label": "run-qg3t.4 (fix, 0.0 h)"
+   },
+   {
+    "x": 176.3,
+    "w": 2.4,
+    "y": 118,
+    "stage": "fix",
+    "label": "run-qg3t.3 (fix, 0.1 h)"
+   },
+   {
+    "x": 167.3,
+    "w": 4.4,
+    "y": 142,
+    "stage": "fix",
+    "label": "run-qg3t.1 (fix, 0.1 h)"
+   },
+   {
+    "x": 711.3,
+    "w": 28.5,
+    "y": 94,
+    "stage": "qa",
+    "label": "run-phase-h.6 (qa, 0.8 h)"
+   },
+   {
+    "x": 711.2,
+    "w": 2,
+    "y": 46,
+    "stage": "review",
+    "label": "run-phase-h.5 (review, 0.0 h)"
+   },
+   {
+    "x": 716.6,
+    "w": 6.2,
+    "y": 118,
+    "stage": "fix",
+    "label": "run-phase-h.14 (fix, 0.2 h)"
+   },
+   {
+    "x": 680.5,
+    "w": 2.9,
+    "y": 118,
+    "stage": "fix",
+    "label": "run-phase-h.11.7 (fix, 0.1 h)"
+   },
+   {
+    "x": 680.7,
+    "w": 2.9,
+    "y": 142,
+    "stage": "fix",
+    "label": "run-phase-h.11.6 (fix, 0.1 h)"
+   },
+   {
+    "x": 535.4,
+    "w": 4.1,
+    "y": 118,
+    "stage": "review",
+    "label": "run-faw6.19 (review, 0.1 h)"
+   },
+   {
+    "x": 535.4,
+    "w": 7.1,
+    "y": 142,
+    "stage": "review",
+    "label": "run-faw6.18 (review, 0.2 h)"
+   },
+   {
+    "x": 535.2,
+    "w": 2,
+    "y": 46,
+    "stage": "review",
+    "label": "run-faw6.17 (review, 0.0 h)"
+   },
+   {
+    "x": 171.9,
+    "w": 3.0,
+    "y": 142,
+    "stage": "fix",
+    "label": "run-qg3t.2 (fix, 0.1 h)"
+   },
+   {
+    "x": 590.1,
+    "w": 2,
+    "y": 46,
+    "stage": "review",
+    "label": "run-phase-h.11.wave_end-hexide_wave_review_1 (review, 0.0 h)"
+   },
+   {
+    "x": 590.2,
+    "w": 3.7,
+    "y": 94,
+    "stage": "qa",
+    "label": "run-phase-h.11.wave_end-quality_wave_review (qa, 0.1 h)"
+   },
+   {
+    "x": 556.7,
+    "w": 2.6,
+    "y": 46,
+    "stage": "triage",
+    "label": "run-faw6.wave_end-hexide_wave_triage (triage, 0.1 h)"
+   },
+   {
+    "x": 537.1,
+    "w": 18.7,
+    "y": 94,
+    "stage": "qa",
+    "label": "run-faw6.wave_end-quality_wave_review (qa, 0.6 h)"
+   },
+   {
+    "x": 535.4,
+    "w": 8.0,
+    "y": 142,
+    "stage": "review",
+    "label": "run-faw6.wave_end-hexide_wave_review_1 (review, 0.2 h)"
+   },
+   {
+    "x": 543.0,
+    "w": 2.6,
+    "y": 118,
+    "stage": "review",
+    "label": "run-faw6.wave_end-hexide_wave_review_2 (review, 0.1 h)"
+   },
+   {
+    "x": 535.4,
+    "w": 8.0,
+    "y": 142,
+    "stage": "review",
+    "label": "run-faw6.wave_end-hexide_wave_review_3 (review, 0.2 h)"
+   },
+   {
+    "x": 545.8,
+    "w": 3.2,
+    "y": 118,
+    "stage": "review",
+    "label": "run-faw6.wave_end-hexide_wave_review_4 (review, 0.1 h)"
+   },
+   {
+    "x": 461.1,
+    "w": 4.1,
+    "y": 46,
+    "stage": "review",
+    "label": "run-49h5.wave_end-hexide_wave_review_1 (review, 0.1 h)"
+   },
+   {
+    "x": 461.1,
+    "w": 4.2,
+    "y": 46,
+    "stage": "review",
+    "label": "run-49h5.wave_end-hexide_wave_review_2 (review, 0.1 h)"
+   },
+   {
+    "x": 461.2,
+    "w": 4.1,
+    "y": 46,
+    "stage": "review",
+    "label": "run-49h5.wave_end-hexide_wave_review_3 (review, 0.1 h)"
+   },
+   {
+    "x": 461.2,
+    "w": 4.2,
+    "y": 46,
+    "stage": "review",
+    "label": "run-49h5.wave_end-hexide_wave_review_4 (review, 0.1 h)"
+   },
+   {
+    "x": 461.2,
+    "w": 4.2,
+    "y": 46,
+    "stage": "review",
+    "label": "run-49h5.wave_end-hexide_wave_review_5 (review, 0.1 h)"
+   },
+   {
+    "x": 473.4,
+    "w": 2,
+    "y": 46,
+    "stage": "triage",
+    "label": "run-49h5.wave_end-hexide_wave_triage (triage, 0.0 h)"
+   },
+   {
+    "x": 461.1,
+    "w": 10.5,
+    "y": 94,
+    "stage": "qa",
+    "label": "run-49h5.wave_end-quality_wave_review (qa, 0.3 h)"
+   },
+   {
+    "x": 330.1,
+    "w": 8.3,
+    "y": 94,
+    "stage": "qa",
+    "label": "run-3f8d.wave_end-quality_wave_review (qa, 0.2 h)"
+   },
+   {
+    "x": 232.0,
+    "w": 2,
+    "y": 22,
+    "stage": "review",
+    "label": "run-qg3t.wave_end-hexide_wave_review_1 (review, 0.0 h)"
+   },
+   {
+    "x": 232.0,
+    "w": 3.7,
+    "y": 22,
+    "stage": "review",
+    "label": "run-qg3t.wave_end-hexide_wave_review_2 (review, 0.1 h)"
+   },
+   {
+    "x": 241.9,
+    "w": 2.4,
+    "y": 46,
+    "stage": "triage",
+    "label": "run-qg3t.wave_end-hexide_wave_triage (triage, 0.1 h)"
+   },
+   {
+    "x": 232.0,
+    "w": 9.2,
+    "y": 94,
+    "stage": "qa",
+    "label": "run-qg3t.wave_end-quality_wave_review (qa, 0.3 h)"
+   },
+   {
+    "x": 393.5,
+    "w": 210.7,
+    "y": 142,
+    "stage": "dev",
+    "label": "run-lco4 (dev, 6.3 h)"
+   },
+   {
+    "x": 328.5,
+    "w": 131.5,
+    "y": 118,
+    "stage": "dev",
+    "label": "run-8prs (dev, 3.9 h)"
+   },
+   {
+    "x": 328.0,
+    "w": 64.8,
+    "y": 166,
+    "stage": "dev",
+    "label": "run-g1ga (dev, 1.9 h)"
+   },
+   {
+    "x": 328.5,
+    "w": 8.9,
+    "y": 142,
+    "stage": "dev",
+    "label": "run-jk4d (dev, 0.3 h)"
+   },
+   {
+    "x": 160.4,
+    "w": 166.3,
+    "y": 166,
+    "stage": "dev",
+    "label": "run-8l4q (dev, 5.0 h)"
+   },
+   {
+    "x": 160.3,
+    "w": 3.3,
+    "y": 142,
+    "stage": "dev",
+    "label": "run-o4ow (dev, 0.1 h)"
+   },
+   {
+    "x": 150.8,
+    "w": 7.4,
+    "y": 142,
+    "stage": "dev",
+    "label": "run-4gev (dev, 0.2 h)"
+   },
+   {
+    "x": 158.4,
+    "w": 8.7,
+    "y": 118,
+    "stage": "dev",
+    "label": "run-bau2 (dev, 0.3 h)"
+   },
+   {
+    "x": 167.4,
+    "w": 18.5,
+    "y": 166,
+    "stage": "dev",
+    "label": "run-bh9n (dev, 0.6 h)"
+   },
+   {
+    "x": 140.0,
+    "w": 12.3,
+    "y": 118,
+    "stage": "dev",
+    "label": "run-cytb (dev, 0.4 h)"
+   },
+   {
+    "x": 186.5,
+    "w": 43.2,
+    "y": 166,
+    "stage": "dev",
+    "label": "run-lgn5 (dev, 1.3 h)"
+   },
+   {
+    "x": 140.2,
+    "w": 10.4,
+    "y": 142,
+    "stage": "dev",
+    "label": "run-tvdx (dev, 0.3 h)"
+   },
+   {
+    "x": 560.4,
+    "w": 7.2,
+    "y": 142,
+    "stage": "fix",
+    "label": "run-faw6.49 (fix, 0.2 h)"
+   },
+   {
+    "x": 566.3,
+    "w": 2,
+    "y": 166,
+    "stage": "fix",
+    "label": "run-faw6.48 (fix, 0.0 h)"
+   },
+   {
+    "x": 560.4,
+    "w": 4.4,
+    "y": 142,
+    "stage": "fix",
+    "label": "run-faw6.47 (fix, 0.1 h)"
+   },
+   {
+    "x": 562.9,
+    "w": 2,
+    "y": 166,
+    "stage": "dev",
+    "label": "run-faw6.38 (dev, 0.1 h)"
+   },
+   {
+    "x": 541.1,
+    "w": 14.6,
+    "y": 70,
+    "stage": "review",
+    "label": "run-faw6.23 (review, 0.4 h)"
+   },
+   {
+    "x": 484.6,
+    "w": 2,
+    "y": 70,
+    "stage": "dev",
+    "label": "run-faw6.16 (dev, 0.0 h)"
+   },
+   {
+    "x": 488.3,
+    "w": 34.7,
+    "y": 166,
+    "stage": "dev",
+    "label": "run-faw6.10 (dev, 1.0 h)"
+   },
+   {
+    "x": 471.8,
+    "w": 11.7,
+    "y": 70,
+    "stage": "dev",
+    "label": "run-faw6.6 (dev, 0.3 h)"
+   },
+   {
+    "x": 465.1,
+    "w": 22.6,
+    "y": 166,
+    "stage": "dev",
+    "label": "run-faw6.4 (dev, 0.7 h)"
+   },
+   {
+    "x": 486.7,
+    "w": 17.3,
+    "y": 142,
+    "stage": "dev",
+    "label": "run-faw6.3 (dev, 0.5 h)"
+   },
+   {
+    "x": 533.9,
+    "w": 2,
+    "y": 70,
+    "stage": "dev",
+    "label": "run-faw6.1 (dev, 0.0 h)"
+   },
+   {
+    "x": 355.1,
+    "w": 13.3,
+    "y": 166,
+    "stage": "dev",
+    "label": "run-3f8d.44 (dev, 0.4 h)"
+   },
+   {
+    "x": 342.4,
+    "w": 2.3,
+    "y": 142,
+    "stage": "dev",
+    "label": "run-3f8d.42 (dev, 0.1 h)"
+   },
+   {
+    "x": 342.3,
+    "w": 2.5,
+    "y": 70,
+    "stage": "dev",
+    "label": "run-3f8d.40 (dev, 0.1 h)"
+   },
+   {
+    "x": 368.4,
+    "w": 17.8,
+    "y": 142,
+    "stage": "dev",
+    "label": "run-3f8d.13 (dev, 0.5 h)"
+   },
+   {
+    "x": 305.8,
+    "w": 309.1,
+    "y": 46,
+    "stage": "fix",
+    "label": "run-3f8d.11 (fix, 9.2 h)"
+   },
+   {
+    "x": 287.0,
+    "w": 2.5,
+    "y": 142,
+    "stage": "fix",
+    "label": "run-3f8d.7 (fix, 0.1 h)"
+   }
+  ]
+ }
+}
