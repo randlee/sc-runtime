@@ -227,8 +227,8 @@
     },
     {
       "id": "benchmark-pass",
-      "description": "Benchmark tag benchmark-v<version> exists, a committed campaign names its commit, and measured paths are unchanged.",
-      "run": "python3 scripts/check_benchmark_tag.py"
+      "description": "Benchmark tag benchmark-v0.5.0-rc.2 exists, committed campaigns name its commit, and measured paths are unchanged.",
+      "run": "python3 scripts/check_benchmark_tag.py --tag benchmark-v0.5.0-rc.2"
     },
     {
       "id": "publish-list",

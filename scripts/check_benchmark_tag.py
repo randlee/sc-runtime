@@ -1,23 +1,26 @@
 #!/usr/bin/env python3
 """Release preflight benchmark gate. No campaign is run here.
 
-Passes only when all three hold for the workspace version:
+Passes only when all three hold for the selected workspace-version tag:
 
-1. the tag benchmark-v<version> exists on origin;
+1. the selected tag exists on origin;
 2. a committed campaign records that tag's commit as its measured source;
 3. no measured path differs between the tag and HEAD.
 """
 
 from __future__ import annotations
 
+import argparse
 import importlib.util
 import json
 import subprocess
 import sys
-import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts/benchmark"))
+from source_state import benchmark_tag
+
 REPORTS = "site/reports/benchmark-hook"
 SQLITE_REPORTS = "site/reports/benchmark-sqlite"
 MEASURED_PATHS = (
@@ -107,7 +110,7 @@ def module_at(root: Path, name: str, relative: str):
     return module
 
 
-def check(root: Path = ROOT) -> str:
+def check(root: Path = ROOT, tag: str | None = None) -> str:
     evidence_status = output(
         root,
         "status",
@@ -120,8 +123,10 @@ def check(root: Path = ROOT) -> str:
     )
     if evidence_status.strip():
         raise GateError("benchmark evidence must be committed")
-    manifest = tomllib.loads((root / "Cargo.toml").read_text(encoding="utf-8"))
-    tag = f"benchmark-v{manifest['workspace']['package']['version']}"
+    try:
+        tag = benchmark_tag(root, tag, use_env=False)
+    except ValueError as exc:
+        raise GateError(str(exc)) from exc
     commit = tag_commit(root, tag)
     if git(root, "merge-base", "--is-ancestor", commit, "HEAD").returncode:
         raise GateError(f"benchmark tag {tag} is not an ancestor of HEAD")
@@ -226,8 +231,13 @@ def check(root: Path = ROOT) -> str:
 
 
 def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--tag", help="benchmark tag (default: benchmark-v<workspace-version>)"
+    )
+    args = parser.parse_args()
     try:
-        print(f"benchmark gate: OK: {check()}")
+        print(f"benchmark gate: OK: {check(tag=args.tag)}")
         return 0
     except GateError as exc:
         print(f"benchmark gate: FAIL: {exc}", file=sys.stderr)

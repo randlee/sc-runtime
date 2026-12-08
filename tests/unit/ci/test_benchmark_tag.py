@@ -3,12 +3,15 @@
 import copy
 import importlib.util
 import json
+import os
 from pathlib import Path
 import shutil
 import statistics
 import subprocess
 import tempfile
+from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[3]
 SPEC = importlib.util.spec_from_file_location(
@@ -63,11 +66,20 @@ class BenchmarkTagGateTests(unittest.TestCase):
         self.git("commit", "--quiet", "-m", message)
         return self.git("rev-parse", "HEAD")
 
-    def tag(self):
-        self.git("tag", "-a", "benchmark-v1.2.3", "-m", "measured", self.measured)
-        self.git("push", "--quiet", "origin", "benchmark-v1.2.3")
+    def tag(self, name="benchmark-v1.2.3"):
+        self.git("tag", "-a", name, "-m", "measured", self.measured)
+        self.git("push", "--quiet", "origin", name)
 
-    def reports(self, sha=None, *, hook=True, sqlite=True, bad=None, hook_bad=None):
+    def reports(
+        self,
+        sha=None,
+        *,
+        hook=True,
+        sqlite=True,
+        bad=None,
+        hook_bad=None,
+        tag="benchmark-v1.2.3",
+    ):
         sha = sha or self.measured
         name = "20260101T000000Z-rand-m5"
         if hook:
@@ -98,7 +110,7 @@ class BenchmarkTagGateTests(unittest.TestCase):
                 account="atmbench",
                 controlled_host=True,
                 git_sha=sha,
-                benchmark_tag="benchmark-v1.2.3",
+                benchmark_tag=tag,
                 rustc="rustc 1.98.1 test",
                 cargo_profile="release",
                 harness="scripts/benchmark/hook/harness",
@@ -170,7 +182,7 @@ class BenchmarkTagGateTests(unittest.TestCase):
             payload = {
                 **copy.deepcopy(raw),
                 "git_sha": sha,
-                "benchmark_tag": "benchmark-v1.2.3",
+                "benchmark_tag": tag,
                 "raw_campaign": raw_path,
                 "raw_samples": sample_path,
                 "status": "PASS",
@@ -205,6 +217,167 @@ class BenchmarkTagGateTests(unittest.TestCase):
         self.write(".github/workflows/release.yml", "changed")
         self.commit("workflow")
         self.assertIn(self.measured, GATE.check(self.root))
+
+    def test_tag_selector_precedence_and_validation(self):
+        with patch.dict("os.environ", {"SC_BENCHMARK_TAG": "benchmark-v1.2.3-rc.2"}):
+            self.assertEqual(GATE.benchmark_tag(self.root), "benchmark-v1.2.3-rc.2")
+            self.assertEqual(
+                GATE.benchmark_tag(self.root, "benchmark-v1.2.3"), "benchmark-v1.2.3"
+            )
+            self.assertEqual(
+                GATE.benchmark_tag(self.root, use_env=False), "benchmark-v1.2.3"
+            )
+        for value in (
+            "",
+            "benchmark-v1.2.4-rc.2",
+            "benchmark-v1.2.3-rc.foo",
+            "benchmark-v1.2.3-extra",
+        ):
+            with (
+                self.subTest(value=value),
+                patch.dict("os.environ", {"SC_BENCHMARK_TAG": value}),
+            ):
+                with self.assertRaises(ValueError):
+                    GATE.benchmark_tag(self.root)
+                with self.assertRaises(GATE.GateError):
+                    GATE.check(self.root, value)
+
+    def test_selected_tag_requires_its_own_matching_evidence(self):
+        selected = "benchmark-v1.2.3-rc.2"
+        self.tag(selected)
+        self.reports(tag=selected)
+        with patch.dict("os.environ", {"SC_BENCHMARK_TAG": "benchmark-v1.2.3"}):
+            self.assertIn(self.measured, GATE.check(self.root, selected))
+            self.refused("missing on origin")
+
+    def test_cli_selects_tag_without_trusting_environment(self):
+        selected = "benchmark-v1.2.3-rc.2"
+        self.tag(selected)
+        self.reports(tag=selected)
+        script = self.root / "scripts/check_benchmark_tag.py"
+        shutil.copyfile(ROOT / "scripts/check_benchmark_tag.py", script)
+        env = {**os.environ, "SC_BENCHMARK_TAG": selected}
+        explicit = subprocess.run(
+            ["python3", str(script), "--tag", selected],
+            check=False,
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        self.assertEqual(explicit.returncode, 0, explicit.stderr)
+        default = subprocess.run(
+            ["python3", str(script)],
+            check=False,
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        self.assertNotEqual(default.returncode, 0)
+        self.assertIn("benchmark-v1.2.3 is missing on origin", default.stderr)
+
+    def test_selected_tag_rejects_default_tagged_evidence(self):
+        selected = "benchmark-v1.2.3-rc.2"
+        self.tag(selected)
+        self.reports()
+        with self.assertRaisesRegex(GATE.GateError, "wrong provenance or profile"):
+            GATE.check(self.root, selected)
+
+    def test_selected_tag_rejects_default_sqlite_metadata(self):
+        selected = "benchmark-v1.2.3-rc.2"
+        self.tag(selected)
+        self.reports(
+            tag=selected, bad=lambda p: p.update(benchmark_tag="benchmark-v1.2.3")
+        )
+        with self.assertRaisesRegex(
+            GATE.GateError, "SQLite report has wrong benchmark tag"
+        ):
+            GATE.check(self.root, selected)
+
+    def test_recorders_write_selected_tag(self):
+        selected = "benchmark-v1.2.3-rc.2"
+        hook = GATE.module_at(
+            self.root, "selected_hook", "scripts/benchmark/hook/campaign.py"
+        )
+        cases = [
+            {
+                "kind": kind,
+                "input": {"n": 41},
+                "output": [{"n": 42}],
+                "cold_ns": [1_000_000] * 50,
+                "warm_ns": [1_000_000] * 50,
+            }
+            for kind in ("monty", "python", "process")
+        ]
+        with (
+            patch.dict("os.environ", {"SC_BENCHMARK_TAG": selected}),
+            patch.object(hook, "ROOT", self.root),
+            patch.object(hook, "REPORT_DIR", self.root / GATE.REPORTS),
+            patch.object(hook, "assert_gate_host", return_value="rand-m5"),
+            patch.object(hook, "require_clean_source"),
+            patch.object(
+                hook, "command", side_effect=[self.measured, "rustc 1.98.1 test"]
+            ),
+            patch.object(
+                hook.subprocess,
+                "run",
+                return_value=SimpleNamespace(
+                    returncode=0, stdout=json.dumps({"cases": cases})
+                ),
+            ),
+        ):
+            payload = hook.run_campaign()
+        written = next((self.root / GATE.REPORTS).glob("*.campaign.json"))
+        self.assertEqual(json.loads(written.read_text())["benchmark_tag"], selected)
+        self.assertEqual(payload["benchmark_tag"], selected)
+
+        self.reports(hook=False, tag=selected)
+        raw = (
+            self.root
+            / "docs/benchmarks/phase-h/sqlite-write-results/20260101T000000Z-rand-m5/campaign.json"
+        )
+        reports = self.root / GATE.SQLITE_REPORTS
+        for path in reports.glob("20260101T000000Z-rand-m5.*"):
+            path.unlink()
+        result = subprocess.run(
+            [
+                "python3",
+                str(self.root / "scripts/benchmark/sqlite/publish.py"),
+                str(raw),
+            ],
+            check=False,
+            env={**os.environ, "SC_BENCHMARK_TAG": selected},
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        twin = json.loads(
+            (reports / "20260101T000000Z-rand-m5.campaign.json").read_text()
+        )
+        self.assertEqual(twin["benchmark_tag"], selected)
+
+    def test_selected_tag_rejects_missing_wrong_source_and_stale(self):
+        selected = "benchmark-v1.2.3-rc.2"
+        for case in ("missing", "wrong_source", "stale"):
+            with self.subTest(case=case):
+                self.setUp()
+                self.tag(selected)
+                if case != "missing":
+                    self.reports(
+                        "0" * 40 if case == "wrong_source" else None, tag=selected
+                    )
+                if case == "stale":
+                    self.write("crates/a/src/lib.rs", "changed")
+                    self.commit("material change")
+                reason = (
+                    "measured paths changed"
+                    if case == "stale"
+                    else "no committed campaign"
+                )
+                with self.assertRaisesRegex(GATE.GateError, reason):
+                    GATE.check(self.root, selected)
 
     def test_missing_and_unpushed_tag_fail(self):
         self.reports()
