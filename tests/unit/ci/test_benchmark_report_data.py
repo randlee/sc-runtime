@@ -105,6 +105,26 @@ class ReportDataTests(unittest.TestCase):
         self.assertEqual(len(chart["option"]["series"][0]["data"]), 1)
         self.assertEqual(len(chart["option"]["xAxis"]["data"]), 1)
 
+    def test_sqlite_chart_axis_uses_precomputed_k_units(self):
+        base = ROOT / "site/reports/benchmark"
+        page = json.loads((base / "pages/index.json").read_text())
+        chart = next(c for c in page["charts"] if c["title"] == "sqlite / write")
+        axis = chart["option"]["yAxis"]
+        self.assertEqual(chart["coordinate_scale"], 1000)
+        self.assertEqual((axis["min"], axis["max"], axis["interval"]), (80, 180, 20))
+        self.assertEqual(axis["axisLabel"]["formatter"], "{value}k")
+        data = json.loads(
+            (base / "data/sqlite/20261208T073701Z-rand-m5-report-2.json").read_text()
+        )
+        aggregate = data["metrics"][0]["sides"]["sc-runtime"]["aggregates"]
+        point = chart["option"]["series"][0]["data"][-1]
+        self.assertEqual(
+            point["value"][1], (aggregate["mean"] + aggregate["sigma"]) / 1000
+        )
+        self.assertEqual(
+            chart["option"]["series"][0]["markLine"]["data"][0]["yAxis"], 140
+        )
+
     def test_schema_supports_another_repository_benchmark(self):
         import jsonschema
 

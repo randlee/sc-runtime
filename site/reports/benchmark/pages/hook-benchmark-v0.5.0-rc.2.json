@@ -67,6 +67,7 @@
     {
       "title": "hook / monty-cold",
       "caption": "No latency threshold",
+      "coordinate_scale": 1,
       "option": {
         "animation": false,
         "grid": {
@@ -140,6 +141,7 @@
     {
       "title": "hook / monty-warm",
       "caption": "No latency threshold",
+      "coordinate_scale": 1,
       "option": {
         "animation": false,
         "grid": {
@@ -213,6 +215,7 @@
     {
       "title": "hook / python-cold",
       "caption": "No latency threshold",
+      "coordinate_scale": 1,
       "option": {
         "animation": false,
         "grid": {
@@ -286,6 +289,7 @@
     {
       "title": "hook / python-warm",
       "caption": "No latency threshold",
+      "coordinate_scale": 1,
       "option": {
         "animation": false,
         "grid": {
@@ -359,6 +363,7 @@
     {
       "title": "hook / process-cold",
       "caption": "No latency threshold",
+      "coordinate_scale": 1,
       "option": {
         "animation": false,
         "grid": {
@@ -432,6 +437,7 @@
     {
       "title": "hook / process-warm",
       "caption": "No latency threshold",
+      "coordinate_scale": 1,
       "option": {
         "animation": false,
         "grid": {

@@ -126,6 +126,7 @@
     {
       "title": "sqlite / write",
       "caption": "Mean \u00b11\u03c3; whiskers min\u2026p99",
+      "coordinate_scale": 1000,
       "option": {
         "animation": false,
         "grid": {
@@ -156,7 +157,8 @@
           "name": "row writes/s",
           "axisLabel": {
             "hideOverlap": true,
-            "showMinLabel": false
+            "showMinLabel": false,
+            "formatter": "{value}k"
           },
           "nameTextStyle": {
             "align": "left",
@@ -167,8 +169,9 @@
               "color": "#edf0f4"
             }
           },
-          "min": 95438.96231119617,
-          "max": 173566.187736269
+          "min": 80,
+          "max": 180,
+          "interval": 20
         },
         "series": [
           {
@@ -177,10 +180,10 @@
             "data": [
               {
                 "value": [
-                  111091.03284893883,
-                  126956.32459258585,
-                  104453.64216793534,
-                  125991.19640807755
+                  111.09103284893884,
+                  126.95632459258584,
+                  104.45364216793534,
+                  125.99119640807756
                 ],
                 "tooltip": "20261206T001158Z-rand-m5<br>write \u00b7 row writes/s<br>Median: 122,534<br>Mean: 119,024<br>p99: 125,991<br>Sigma: 7,933<br>Min: 104,454<br>Floor: 140,000<br>FAIL<br>Run 1: 120,931; errors 0<br>Run 2: 120,450; errors 0<br>Run 3: 107,785; errors 0<br>Run 4: 109,925; errors 0<br>Run 5: 104,454; errors 0<br>Run 6: 125,975; errors 0<br>Run 7: 124,775; errors 0<br>Run 8: 125,814; errors 0<br>Run 9: 125,991; errors 0<br>Run 10: 124,137; errors 0",
                 "itemStyle": {
@@ -192,10 +195,10 @@
               },
               {
                 "value": [
-                  158881.810599406,
-                  160599.87563493234,
-                  158347.89938840858,
-                  160996.03740453135
+                  158.88181059940598,
+                  160.59987563493235,
+                  158.3478993884086,
+                  160.99603740453136
                 ],
                 "tooltip": "20261207T163841Z-rand-m5<br>write \u00b7 row writes/s<br>Median: 159,790<br>Mean: 159,741<br>p99: 160,996<br>Sigma: 859<br>Min: 158,348<br>Floor: 140,000<br>PASS<br>Run 1: 160,996; errors 0<br>Run 2: 160,911; errors 0<br>Run 3: 158,989; errors 0<br>Run 4: 158,961; errors 0<br>Run 5: 160,322; errors 0<br>Run 6: 159,703; errors 0<br>Run 7: 158,963; errors 0<br>Run 8: 160,339; errors 0<br>Run 9: 158,348; errors 0<br>Run 10: 159,878; errors 0",
                 "itemStyle": {
@@ -207,10 +210,10 @@
               },
               {
                 "value": [
-                  158530.2502627612,
-                  161983.73042975477,
-                  158328.05573147562,
-                  164551.50787952982
+                  158.5302502627612,
+                  161.98373042975476,
+                  158.32805573147562,
+                  164.55150787952982
                 ],
                 "tooltip": "20261208T073701Z-rand-m5<br>write \u00b7 row writes/s<br>Median: 159,949<br>Mean: 160,257<br>p99: 164,552<br>Sigma: 1,727<br>Min: 158,328<br>Floor: 140,000<br>PASS<br>Run 1: 164,552; errors 0<br>Run 2: 161,721; errors 0<br>Run 3: 159,177; errors 0<br>Run 4: 159,883; errors 0<br>Run 5: 158,328; errors 0<br>Run 6: 158,753; errors 0<br>Run 7: 159,040; errors 0<br>Run 8: 160,890; errors 0<br>Run 9: 160,211; errors 0<br>Run 10: 160,015; errors 0",
                 "itemStyle": {
@@ -244,7 +247,7 @@
               },
               "data": [
                 {
-                  "yAxis": 140000
+                  "yAxis": 140.0
                 }
               ]
             }
@@ -254,15 +257,15 @@
             "type": "scatter",
             "data": [
               {
-                "value": 122534.33622967565,
+                "value": 122.53433622967566,
                 "tooltip": "20261206T001158Z-rand-m5<br>write \u00b7 row writes/s<br>Median: 122,534<br>Mean: 119,024<br>p99: 125,991<br>Sigma: 7,933<br>Min: 104,454<br>Floor: 140,000<br>FAIL<br>Run 1: 120,931; errors 0<br>Run 2: 120,450; errors 0<br>Run 3: 107,785; errors 0<br>Run 4: 109,925; errors 0<br>Run 5: 104,454; errors 0<br>Run 6: 125,975; errors 0<br>Run 7: 124,775; errors 0<br>Run 8: 125,814; errors 0<br>Run 9: 125,991; errors 0<br>Run 10: 124,137; errors 0"
               },
               {
-                "value": 159790.46042718703,
+                "value": 159.79046042718704,
                 "tooltip": "20261207T163841Z-rand-m5<br>write \u00b7 row writes/s<br>Median: 159,790<br>Mean: 159,741<br>p99: 160,996<br>Sigma: 859<br>Min: 158,348<br>Floor: 140,000<br>PASS<br>Run 1: 160,996; errors 0<br>Run 2: 160,911; errors 0<br>Run 3: 158,989; errors 0<br>Run 4: 158,961; errors 0<br>Run 5: 160,322; errors 0<br>Run 6: 159,703; errors 0<br>Run 7: 158,963; errors 0<br>Run 8: 160,339; errors 0<br>Run 9: 158,348; errors 0<br>Run 10: 159,878; errors 0"
               },
               {
-                "value": 159949.10615251242,
+                "value": 159.94910615251243,
                 "tooltip": "20261208T073701Z-rand-m5<br>write \u00b7 row writes/s<br>Median: 159,949<br>Mean: 160,257<br>p99: 164,552<br>Sigma: 1,727<br>Min: 158,328<br>Floor: 140,000<br>PASS<br>Run 1: 164,552; errors 0<br>Run 2: 161,721; errors 0<br>Run 3: 159,177; errors 0<br>Run 4: 159,883; errors 0<br>Run 5: 158,328; errors 0<br>Run 6: 158,753; errors 0<br>Run 7: 159,040; errors 0<br>Run 8: 160,890; errors 0<br>Run 9: 160,211; errors 0<br>Run 10: 160,015; errors 0"
               }
             ],
@@ -277,6 +280,7 @@
     {
       "title": "sqlite / transaction",
       "caption": "Mean \u00b11\u03c3; whiskers min\u2026p99",
+      "coordinate_scale": 1000,
       "option": {
         "animation": false,
         "grid": {
@@ -307,7 +311,8 @@
           "name": "row writes/s",
           "axisLabel": {
             "hideOverlap": true,
-            "showMinLabel": false
+            "showMinLabel": false,
+            "formatter": "{value}k"
           },
           "nameTextStyle": {
             "align": "left",
@@ -318,8 +323,9 @@
               "color": "#edf0f4"
             }
           },
-          "min": 23000,
-          "max": 27094.473385886075
+          "min": 22,
+          "max": 28,
+          "interval": 2
         },
         "series": [
           {
@@ -328,10 +334,10 @@
             "data": [
               {
                 "value": [
-                  24780.726165107142,
-                  25429.963213614228,
-                  24458.69843036303,
-                  25755.273392973322
+                  24.780726165107144,
+                  25.42996321361423,
+                  24.458698430363032,
+                  25.755273392973322
                 ],
                 "tooltip": "20261206T001158Z-rand-m5<br>transaction \u00b7 row writes/s<br>Median: 25,108<br>Mean: 25,105<br>p99: 25,755<br>Sigma: 325<br>Min: 24,459<br>Floor: 24,000<br>PASS<br>Run 1: 25,755; errors 0<br>Run 2: 25,335; errors 0<br>Run 3: 24,818; errors 0<br>Run 4: 25,147; errors 0<br>Run 5: 24,930; errors 0<br>Run 6: 25,273; errors 0<br>Run 7: 25,069; errors 0<br>Run 8: 25,218; errors 0<br>Run 9: 24,459; errors 0<br>Run 10: 25,048; errors 0",
                 "itemStyle": {
@@ -343,10 +349,10 @@
               },
               {
                 "value": [
-                  25634.202987794,
-                  26067.19073322403,
-                  25274.970191963905,
-                  26094.473385886075
+                  25.634202987794,
+                  26.06719073322403,
+                  25.274970191963906,
+                  26.094473385886076
                 ],
                 "tooltip": "20261207T163841Z-rand-m5<br>transaction \u00b7 row writes/s<br>Median: 25,910<br>Mean: 25,851<br>p99: 26,094<br>Sigma: 216<br>Min: 25,275<br>Floor: 24,000<br>PASS<br>Run 1: 26,001; errors 0<br>Run 2: 25,813; errors 0<br>Run 3: 25,940; errors 0<br>Run 4: 25,843; errors 0<br>Run 5: 25,944; errors 0<br>Run 6: 25,275; errors 0<br>Run 7: 25,724; errors 0<br>Run 8: 25,879; errors 0<br>Run 9: 26,094; errors 0<br>Run 10: 25,993; errors 0",
                 "itemStyle": {
@@ -358,10 +364,10 @@
               },
               {
                 "value": [
-                  25419.082910710265,
-                  25804.64498788252,
-                  25347.5253451807,
-                  25910.34373309755
+                  25.419082910710266,
+                  25.80464498788252,
+                  25.3475253451807,
+                  25.91034373309755
                 ],
                 "tooltip": "20261208T073701Z-rand-m5<br>transaction \u00b7 row writes/s<br>Median: 25,595<br>Mean: 25,612<br>p99: 25,910<br>Sigma: 193<br>Min: 25,348<br>Floor: 24,000<br>PASS<br>Run 1: 25,666; errors 0<br>Run 2: 25,845; errors 0<br>Run 3: 25,499; errors 0<br>Run 4: 25,348; errors 0<br>Run 5: 25,524; errors 0<br>Run 6: 25,363; errors 0<br>Run 7: 25,756; errors 0<br>Run 8: 25,765; errors 0<br>Run 9: 25,443; errors 0<br>Run 10: 25,910; errors 0",
                 "itemStyle": {
@@ -395,7 +401,7 @@
               },
               "data": [
                 {
-                  "yAxis": 24000
+                  "yAxis": 24.0
                 }
               ]
             }
@@ -405,15 +411,15 @@
             "type": "scatter",
             "data": [
               {
-                "value": 25108.123021502288,
+                "value": 25.108123021502287,
                 "tooltip": "20261206T001158Z-rand-m5<br>transaction \u00b7 row writes/s<br>Median: 25,108<br>Mean: 25,105<br>p99: 25,755<br>Sigma: 325<br>Min: 24,459<br>Floor: 24,000<br>PASS<br>Run 1: 25,755; errors 0<br>Run 2: 25,335; errors 0<br>Run 3: 24,818; errors 0<br>Run 4: 25,147; errors 0<br>Run 5: 24,930; errors 0<br>Run 6: 25,273; errors 0<br>Run 7: 25,069; errors 0<br>Run 8: 25,218; errors 0<br>Run 9: 24,459; errors 0<br>Run 10: 25,048; errors 0"
               },
               {
-                "value": 25909.632032906797,
+                "value": 25.909632032906796,
                 "tooltip": "20261207T163841Z-rand-m5<br>transaction \u00b7 row writes/s<br>Median: 25,910<br>Mean: 25,851<br>p99: 26,094<br>Sigma: 216<br>Min: 25,275<br>Floor: 24,000<br>PASS<br>Run 1: 26,001; errors 0<br>Run 2: 25,813; errors 0<br>Run 3: 25,940; errors 0<br>Run 4: 25,843; errors 0<br>Run 5: 25,944; errors 0<br>Run 6: 25,275; errors 0<br>Run 7: 25,724; errors 0<br>Run 8: 25,879; errors 0<br>Run 9: 26,094; errors 0<br>Run 10: 25,993; errors 0"
               },
               {
-                "value": 25594.73773272268,
+                "value": 25.594737732722677,
                 "tooltip": "20261208T073701Z-rand-m5<br>transaction \u00b7 row writes/s<br>Median: 25,595<br>Mean: 25,612<br>p99: 25,910<br>Sigma: 193<br>Min: 25,348<br>Floor: 24,000<br>PASS<br>Run 1: 25,666; errors 0<br>Run 2: 25,845; errors 0<br>Run 3: 25,499; errors 0<br>Run 4: 25,348; errors 0<br>Run 5: 25,524; errors 0<br>Run 6: 25,363; errors 0<br>Run 7: 25,756; errors 0<br>Run 8: 25,765; errors 0<br>Run 9: 25,443; errors 0<br>Run 10: 25,910; errors 0"
               }
             ],
@@ -428,6 +434,7 @@
     {
       "title": "hook / monty-warm",
       "caption": "No latency threshold",
+      "coordinate_scale": 1,
       "option": {
         "animation": false,
         "grid": {
@@ -512,6 +519,7 @@
     {
       "title": "hook / python-warm",
       "caption": "No latency threshold",
+      "coordinate_scale": 1,
       "option": {
         "animation": false,
         "grid": {
@@ -596,6 +604,7 @@
     {
       "title": "monty / monty",
       "caption": "Historical mean from original campaign; distribution unavailable",
+      "coordinate_scale": 1,
       "option": {
         "animation": false,
         "grid": {

@@ -67,6 +67,7 @@
     {
       "title": "monty / cli",
       "caption": "Historical mean from original campaign; distribution unavailable",
+      "coordinate_scale": 1,
       "option": {
         "animation": false,
         "grid": {
@@ -316,6 +317,7 @@
     {
       "title": "monty / py_render",
       "caption": "Historical mean from original campaign; distribution unavailable",
+      "coordinate_scale": 1,
       "option": {
         "animation": false,
         "grid": {
@@ -565,6 +567,7 @@
     {
       "title": "monty / py_hook",
       "caption": "Historical mean from original campaign; distribution unavailable",
+      "coordinate_scale": 1,
       "option": {
         "animation": false,
         "grid": {
@@ -814,6 +817,7 @@
     {
       "title": "monty / monty",
       "caption": "Historical mean from original campaign; distribution unavailable",
+      "coordinate_scale": 1,
       "option": {
         "animation": false,
         "grid": {
@@ -1063,6 +1067,7 @@
     {
       "title": "monty / production_bridge",
       "caption": "Historical mean from original campaign; distribution unavailable",
+      "coordinate_scale": 1,
       "option": {
         "animation": false,
         "grid": {
@@ -1312,6 +1317,7 @@
     {
       "title": "monty / cli-subprocess_rss_bytes",
       "caption": "Original campaign observation: subprocess_rss_bytes",
+      "coordinate_scale": 1,
       "option": {
         "animation": false,
         "grid": {
@@ -1561,6 +1567,7 @@
     {
       "title": "monty / cli-total_ms",
       "caption": "Original campaign observation: total_ms",
+      "coordinate_scale": 1,
       "option": {
         "animation": false,
         "grid": {
@@ -1810,6 +1817,7 @@
     {
       "title": "monty / py_render-subprocess_rss_bytes",
       "caption": "Original campaign observation: subprocess_rss_bytes",
+      "coordinate_scale": 1,
       "option": {
         "animation": false,
         "grid": {
@@ -2059,6 +2067,7 @@
     {
       "title": "monty / py_render-total_ms",
       "caption": "Original campaign observation: total_ms",
+      "coordinate_scale": 1,
       "option": {
         "animation": false,
         "grid": {
@@ -2308,6 +2317,7 @@
     {
       "title": "monty / py_hook-subprocess_rss_bytes",
       "caption": "Original campaign observation: subprocess_rss_bytes",
+      "coordinate_scale": 1,
       "option": {
         "animation": false,
         "grid": {
@@ -2557,6 +2567,7 @@
     {
       "title": "monty / py_hook-total_ms",
       "caption": "Original campaign observation: total_ms",
+      "coordinate_scale": 1,
       "option": {
         "animation": false,
         "grid": {
@@ -2806,6 +2817,7 @@
     {
       "title": "monty / monty-in_process_rss_bytes",
       "caption": "Original campaign observation: in_process_rss_bytes",
+      "coordinate_scale": 1,
       "option": {
         "animation": false,
         "grid": {
@@ -3055,6 +3067,7 @@
     {
       "title": "monty / monty-subprocess_rss_bytes",
       "caption": "Original campaign observation: subprocess_rss_bytes",
+      "coordinate_scale": 1,
       "option": {
         "animation": false,
         "grid": {
@@ -3304,6 +3317,7 @@
     {
       "title": "monty / monty-total_ms",
       "caption": "Original campaign observation: total_ms",
+      "coordinate_scale": 1,
       "option": {
         "animation": false,
         "grid": {
@@ -3553,6 +3567,7 @@
     {
       "title": "monty / production_bridge-in_process_rss_bytes",
       "caption": "Original campaign observation: in_process_rss_bytes",
+      "coordinate_scale": 1,
       "option": {
         "animation": false,
         "grid": {
@@ -3802,6 +3817,7 @@
     {
       "title": "monty / production_bridge-subprocess_rss_bytes",
       "caption": "Original campaign observation: subprocess_rss_bytes",
+      "coordinate_scale": 1,
       "option": {
         "animation": false,
         "grid": {
@@ -4051,6 +4067,7 @@
     {
       "title": "monty / production_bridge-total_ms",
       "caption": "Original campaign observation: total_ms",
+      "coordinate_scale": 1,
       "option": {
         "animation": false,
         "grid": {

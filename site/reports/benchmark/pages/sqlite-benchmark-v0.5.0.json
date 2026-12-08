@@ -67,6 +67,7 @@
     {
       "title": "sqlite / write",
       "caption": "Mean \u00b11\u03c3; whiskers min\u2026p99",
+      "coordinate_scale": 1000,
       "option": {
         "animation": false,
         "grid": {
@@ -95,7 +96,8 @@
           "name": "row writes/s",
           "axisLabel": {
             "hideOverlap": true,
-            "showMinLabel": false
+            "showMinLabel": false,
+            "formatter": "{value}k"
           },
           "nameTextStyle": {
             "align": "left",
@@ -106,8 +108,9 @@
               "color": "#edf0f4"
             }
           },
-          "min": 136850.5943893203,
-          "max": 164145.44301521106
+          "min": 130,
+          "max": 170,
+          "interval": 10
         },
         "series": [
           {
@@ -116,10 +119,10 @@
             "data": [
               {
                 "value": [
-                  158881.810599406,
-                  160599.87563493234,
-                  158347.89938840858,
-                  160996.03740453135
+                  158.88181059940598,
+                  160.59987563493235,
+                  158.3478993884086,
+                  160.99603740453136
                 ],
                 "tooltip": "20261207T163841Z-rand-m5<br>write \u00b7 row writes/s<br>Median: 159,790<br>Mean: 159,741<br>p99: 160,996<br>Sigma: 859<br>Min: 158,348<br>Floor: 140,000<br>PASS<br>Run 1: 160,996; errors 0<br>Run 2: 160,911; errors 0<br>Run 3: 158,989; errors 0<br>Run 4: 158,961; errors 0<br>Run 5: 160,322; errors 0<br>Run 6: 159,703; errors 0<br>Run 7: 158,963; errors 0<br>Run 8: 160,339; errors 0<br>Run 9: 158,348; errors 0<br>Run 10: 159,878; errors 0",
                 "itemStyle": {
@@ -153,7 +156,7 @@
               },
               "data": [
                 {
-                  "yAxis": 140000
+                  "yAxis": 140.0
                 }
               ]
             }
@@ -163,7 +166,7 @@
             "type": "scatter",
             "data": [
               {
-                "value": 159790.46042718703,
+                "value": 159.79046042718704,
                 "tooltip": "20261207T163841Z-rand-m5<br>write \u00b7 row writes/s<br>Median: 159,790<br>Mean: 159,741<br>p99: 160,996<br>Sigma: 859<br>Min: 158,348<br>Floor: 140,000<br>PASS<br>Run 1: 160,996; errors 0<br>Run 2: 160,911; errors 0<br>Run 3: 158,989; errors 0<br>Run 4: 158,961; errors 0<br>Run 5: 160,322; errors 0<br>Run 6: 159,703; errors 0<br>Run 7: 158,963; errors 0<br>Run 8: 160,339; errors 0<br>Run 9: 158,348; errors 0<br>Run 10: 159,878; errors 0"
               }
             ],
@@ -178,6 +181,7 @@
     {
       "title": "sqlite / transaction",
       "caption": "Mean \u00b11\u03c3; whiskers min\u2026p99",
+      "coordinate_scale": 1000,
       "option": {
         "animation": false,
         "grid": {
@@ -206,7 +210,8 @@
           "name": "row writes/s",
           "axisLabel": {
             "hideOverlap": true,
-            "showMinLabel": false
+            "showMinLabel": false,
+            "formatter": "{value}k"
           },
           "nameTextStyle": {
             "align": "left",
@@ -217,8 +222,9 @@
               "color": "#edf0f4"
             }
           },
-          "min": 23000,
-          "max": 27094.473385886075
+          "min": 22,
+          "max": 28,
+          "interval": 2
         },
         "series": [
           {
@@ -227,10 +233,10 @@
             "data": [
               {
                 "value": [
-                  25634.202987794,
-                  26067.19073322403,
-                  25274.970191963905,
-                  26094.473385886075
+                  25.634202987794,
+                  26.06719073322403,
+                  25.274970191963906,
+                  26.094473385886076
                 ],
                 "tooltip": "20261207T163841Z-rand-m5<br>transaction \u00b7 row writes/s<br>Median: 25,910<br>Mean: 25,851<br>p99: 26,094<br>Sigma: 216<br>Min: 25,275<br>Floor: 24,000<br>PASS<br>Run 1: 26,001; errors 0<br>Run 2: 25,813; errors 0<br>Run 3: 25,940; errors 0<br>Run 4: 25,843; errors 0<br>Run 5: 25,944; errors 0<br>Run 6: 25,275; errors 0<br>Run 7: 25,724; errors 0<br>Run 8: 25,879; errors 0<br>Run 9: 26,094; errors 0<br>Run 10: 25,993; errors 0",
                 "itemStyle": {
@@ -264,7 +270,7 @@
               },
               "data": [
                 {
-                  "yAxis": 24000
+                  "yAxis": 24.0
                 }
               ]
             }
@@ -274,7 +280,7 @@
             "type": "scatter",
             "data": [
               {
-                "value": 25909.632032906797,
+                "value": 25.909632032906796,
                 "tooltip": "20261207T163841Z-rand-m5<br>transaction \u00b7 row writes/s<br>Median: 25,910<br>Mean: 25,851<br>p99: 26,094<br>Sigma: 216<br>Min: 25,275<br>Floor: 24,000<br>PASS<br>Run 1: 26,001; errors 0<br>Run 2: 25,813; errors 0<br>Run 3: 25,940; errors 0<br>Run 4: 25,843; errors 0<br>Run 5: 25,944; errors 0<br>Run 6: 25,275; errors 0<br>Run 7: 25,724; errors 0<br>Run 8: 25,879; errors 0<br>Run 9: 26,094; errors 0<br>Run 10: 25,993; errors 0"
               }
             ],

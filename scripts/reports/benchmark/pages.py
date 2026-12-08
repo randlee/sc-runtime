@@ -3,6 +3,7 @@
 import copy
 import html
 import json
+import math
 from pathlib import Path
 import re
 
@@ -231,10 +232,31 @@ def chart_for(benchmark, metric_id, items):
         ]
         highs = [m["sides"]["sc-runtime"]["aggregates"]["p99"] for r, m in points]
         pad = max((max(highs) - min(lows)) * 0.15, 1000)
-        y_axis.update(min=max(0, min(lows) - pad), max=max(highs) + pad)
+        # Coordinate scaling and rounded ticks are presentation values in JSON.
+        # Preserve source statistics and raw-rate tooltips at full precision.
+        scale = 1000
+        low = max(0, min(lows) - pad) / scale
+        high = (max(highs) + pad) / scale
+        target = (high - low) / 4
+        magnitude = 10 ** math.floor(math.log10(target))
+        step = next(
+            n * magnitude for n in (1, 2, 2.5, 5, 10) if n * magnitude >= target
+        )
+        y_axis.update(
+            min=math.floor(low / step) * step,
+            max=math.ceil(high / step) * step,
+            interval=step,
+        )
+        y_axis["axisLabel"]["formatter"] = "{value}k"
+        for point in values:
+            point["value"] = [v / scale for v in point["value"]]
+        for point in medians:
+            point["value"] /= scale
+        series[0]["markLine"]["data"][0]["yAxis"] = floor / scale
     return dict(
         title=benchmark + " / " + metric_id,
         caption=UI["band"] if sqlite else first["rule"],
+        coordinate_scale=1000 if sqlite else 1,
         option=dict(
             animation=False,
             grid=dict(left=68, right=20, top=38, bottom=58),
