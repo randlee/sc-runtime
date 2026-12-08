@@ -16,6 +16,17 @@ for (const page of pages) {
       const chart = echarts.init(null, null, {renderer: 'svg', ssr: true, width: 600, height: 300});
       return {
         setOption: option => {
+          for (const series of option.series) {
+            for (const point of series.data || []) {
+              if (!point || !point.tooltip) continue;
+              for (const params of [{data: point}, [{data: point}]]) {
+                const tooltip = option.tooltip.formatter(params);
+                if (tooltip !== point.tooltip || !tooltip.includes('Release: ') || !tooltip.includes('Time: ')) {
+                  throw new Error('Tooltip lost the full release or UTC date');
+                }
+              }
+            }
+          }
           chart.setOption(option);
           if (chart.renderToSVGString().includes('<path')) drawn += 1;
           chart.dispose();
