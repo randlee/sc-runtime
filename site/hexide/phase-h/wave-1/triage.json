@@ -125,8 +125,8 @@
   },
   {
    "finding": "run-qg3t.9",
-   "call": "declined",
-   "fix_bead": "",
+   "call": "fix",
+   "fix_bead": "run-3f8d.12",
    "reason": "no triage call recorded"
   },
   {

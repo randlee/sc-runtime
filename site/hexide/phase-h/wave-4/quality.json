@@ -12,287 +12,328 @@
    "severity": "blocking",
    "location": "template/crates/store-sqlite/Cargo.toml:16",
    "summary": "ARCH-001 template/crates/store-sqlite/Cargo.toml:16: template store-sqlite depends on sc-runtime-db-sqlite and builds on SharedDb; Active ADR-RUN-0012 point 1 and ADR-RUN-0301 point 1 bind it to sqlx; wave 4 extended the code (app",
-   "net_line_delta": 0
+   "net_line_delta": 0,
+   "outcome": "fixed 4cc717f"
   },
   {
    "id": "run-faw6.wave_end-quality_wave_review-f11",
    "severity": "blocking",
    "location": "sprint.md:2",
    "summary": "REQ-QA-006 sprint.md:2: neither the wave bead nor any child carries a requirements list; run-lco4 names only NFR-RUN-0101 and NFR-DBSQ-0001; NFR-RUN-0102 and REQ-CRON-0105/0108/0110/0111, REQ-INV-0007, REQ-MINV-0002 and the sqlx/s",
-   "net_line_delta": 0
+   "net_line_delta": 0,
+   "outcome": "declined"
   },
   {
    "id": "run-faw6.wave_end-quality_wave_review-f2",
    "severity": "blocking",
    "location": "docs/architecture.md:3139",
    "summary": "ARCH-002 docs/architecture.md:3139: wave depends on ADR-RUN-0023, ADR-RUN-0025 and ADR-RUN-0026 which are Proposed (lines 3059, 3195); sprint doc has no adrs list",
-   "net_line_delta": 0
+   "net_line_delta": 0,
+   "outcome": "declined"
   },
   {
    "id": "run-faw6.wave_end-quality_wave_review-f21",
    "severity": "blocking",
    "location": "crates/sc-cron/Cargo.toml:25",
    "summary": "RBQA-F001 crates/sc-cron/Cargo.toml:25: wave adds dev-dependency sc-cron -> tokio with test-util but boundaries/sc-cron/sc-cron.toml allowed_dev_dependencies does not list tokio (same gap pre-existing for the sc-invoke dev tokio e",
-   "net_line_delta": 0
+   "net_line_delta": 0,
+   "outcome": "fixed f2c008c (run-faw6.44)"
   },
   {
    "id": "run-faw6.wave_end-quality_wave_review-f3",
    "severity": "blocking",
    "location": "scripts/check_benchmark_tag.py:110",
    "summary": "ARCH-003 scripts/check_benchmark_tag.py:110: wave changes the benchmark and release-evidence contract (deletes monty subsystem, campaign.py, baselines.json; check_release_evidence.py now wraps check_benchmark_tag; index verificati",
-   "net_line_delta": 0
+   "net_line_delta": 0,
+   "outcome": "fixed 4cc717f"
   },
   {
    "id": "run-faw6.wave_end-quality_wave_review-f4",
    "severity": "blocking",
    "location": "template/workspace.template.toml:24",
    "summary": "ARCH-004 template/workspace.template.toml:24: generated workspace names sc-invoke, monty-invoke and sc-cron by crates.io 0.5.0 but all three are publish=false; ADR-RUN-0002 points 2, 4, 5; wave-3 finding f20 still visible; decisio",
-   "net_line_delta": 0
+   "net_line_delta": 0,
+   "outcome": "fixed 4cc717f"
   },
   {
    "id": "run-faw6.wave_end-quality_wave_review-f6",
    "severity": "blocking",
    "location": "crates/sc-cron/src/lib.rs:408",
    "summary": "REQ-QA-001 crates/sc-cron/src/lib.rs:408: REQ-CRON-0111 requires run() to wait for each in-progress invocation before returning; run-faw6.12 wraps the drain in tokio::time::timeout(DRAIN_GRACE 5 s) and drops the JoinSet, aborting ",
-   "net_line_delta": 0
+   "net_line_delta": 0,
+   "outcome": "declined"
   },
   {
    "id": "run-faw6.wave_end-quality_wave_review-f7",
    "severity": "blocking",
    "location": "crates/sc-cron/src/lib.rs:358",
    "summary": "REQ-QA-002 crates/sc-cron/src/lib.rs:358: REQ-CRON-0110 says one event per run at LogLevel::All and events only for failed runs at Errors; new log_result(None, Some(error)) emits scheduler-level storage and join failures without s",
-   "net_line_delta": 0
+   "net_line_delta": 0,
+   "outcome": "declined"
   },
   {
    "id": "run-faw6.wave_end-quality_wave_review-f10",
    "severity": "important",
    "location": "-",
    "summary": "REQ-QA-005 Justfile:56: root Justfile gains four recipes (benchmark, benchmark-show, benchmark-publish, benchmark-gate) wrapping scripts/benchmark/justfile; run-lco4 says no new recipe and the Justfile is outside the bead's editab",
-   "net_line_delta": 0
+   "net_line_delta": 0,
+   "outcome": "fixed 73d386b (run-faw6.49)"
   },
   {
    "id": "run-faw6.wave_end-quality_wave_review-f12",
    "severity": "important",
    "location": "scripts/benchmark/check_release_evidence.py:1",
    "summary": "REQ-QA-007 scripts/benchmark/check_release_evidence.py:1: Active ADR-RUN-0015 still describes a Monty-first platform with baselines.json and a verifier of skipped cases and baseline failures; code now has hook and sqlite subsystem",
-   "net_line_delta": 0
+   "net_line_delta": 0,
+   "outcome": "fixed 4cc717f"
   },
   {
    "id": "run-faw6.wave_end-quality_wave_review-f13",
    "severity": "important",
    "location": "crates/sc-runtime-db-sqlite/src/writer/ops.rs:188",
    "summary": "REQ-QA-008 crates/sc-runtime-db-sqlite/src/writer/ops.rs:188: REQ-DBSQ-0023 requires every difference from atm-core 08db61f4 to be listed; wave edits non-copied sqlite code (removes insert_sql key_values check, WriteOp::stored and",
-   "net_line_delta": 0
+   "net_line_delta": 0,
+   "outcome": "fixed aba1722"
   },
   {
    "id": "run-faw6.wave_end-quality_wave_review-f16",
    "severity": "important",
    "location": "template/crates/daemon/src/cron.rs:233",
    "summary": "EXT-001 template/crates/daemon/src/cron.rs:233: cron run failures collapse into CRON.JOB_FAILED/Internal, the failure kind is only a Debug-formatted prefix in the message, no remediation; TimedOut and Cancelled map to Internal/500",
-   "net_line_delta": 0
+   "net_line_delta": 0,
+   "outcome": "declined"
   },
   {
    "id": "run-faw6.wave_end-quality_wave_review-f17",
    "severity": "important",
    "location": "template/crates/schema/src/lib.rs:645",
    "summary": "EXT-002 template/crates/schema/src/lib.rs:645: EngineStore::open contract loosened and SQLite open failure now maps to StoreCode::Query while MySQL maps to Connection; the test asserts Query -> keep the trait contract stable, say ",
-   "net_line_delta": 0
+   "net_line_delta": 0,
+   "outcome": "declined"
   },
   {
    "id": "run-faw6.wave_end-quality_wave_review-f18",
    "severity": "important",
    "location": "crates/sc-cron/src/lib.rs:836",
    "summary": "EXT-003 crates/sc-cron/src/lib.rs:836: sc-cron no longer bounds InvokeError messages before persisting them to Schedule.last_error and the canonical log; the Invoker trait is the plug-in seam so third-party invokers can store unbo",
-   "net_line_delta": 0
+   "net_line_delta": 0,
+   "outcome": "fixed 73d386b (run-faw6.49)"
   },
   {
    "id": "run-faw6.wave_end-quality_wave_review-f22",
    "severity": "important",
    "location": "crates/sc-cron/src/lib.rs:1086",
    "summary": "RBQA-F002 crates/sc-cron/src/lib.rs:1086: run stops waiting for invocations after DRAIN_GRACE (5 s) while REQ-CRON-0111 says wait for each in-progress invocation; new test asserts the opposite; comment says the job keeps running b",
-   "net_line_delta": 0
+   "net_line_delta": 0,
+   "outcome": "declined"
   },
   {
    "id": "run-faw6.wave_end-quality_wave_review-f23",
    "severity": "important",
    "location": "scripts/benchmark/check_release_evidence.py:1",
    "summary": "RBQA-F003 scripts/benchmark/check_release_evidence.py:1: check_release_evidence.py is a thin alias that loads check_benchmark_tag.py via importlib and adds only a clean-tree check; docs/development/sc-publish.md:137,145 still name",
-   "net_line_delta": 0
+   "net_line_delta": 0,
+   "outcome": "fixed d9211c8 (run-faw6.46)"
   },
   {
    "id": "run-faw6.wave_end-quality_wave_review-f24",
    "severity": "important",
    "location": "scripts/benchmark/hook/harness/Cargo.toml:5",
    "summary": "RBQA-F004 scripts/benchmark/hook/harness/Cargo.toml:5: new harness crates phase-h-hook-probe and phase-h-runtime-probe declare their own [workspace], appear in no sc-lint.toml, workspace member list or boundaries manifest; hook pr",
-   "net_line_delta": 0
+   "net_line_delta": 0,
+   "outcome": "declined"
   },
   {
    "id": "run-faw6.wave_end-quality_wave_review-f28",
    "severity": "important",
    "location": "template/crates/store-sqlite/src/lib.rs:124",
    "summary": "RBP-F001 template/crates/store-sqlite/src/lib.rs:124: SQLite open failure mapped via StoreError::from becomes StoreCode::Query not Connection; EngineStore::open doc says Connection; test asserts Query",
-   "net_line_delta": 0
+   "net_line_delta": 0,
+   "outcome": "declined"
   },
   {
    "id": "run-faw6.wave_end-quality_wave_review-f35",
    "severity": "important",
    "location": "template/crates/daemon/src/composition.rs:46",
    "summary": "RSH-001 template/crates/daemon/src/composition.rs:46: cron worker is a detached task whose JoinHandle is awaited only in shutdown cleanup; Cron::run returns Err on any storage failure in the scan or advance step and wave 4 kept it",
-   "net_line_delta": 0
+   "net_line_delta": 0,
+   "outcome": "fixed 918dc74 (run-faw6.45)"
   },
   {
    "id": "run-faw6.wave_end-quality_wave_review-f5",
    "severity": "important",
    "location": "crates/sc-cron/src/lib.rs:161",
    "summary": "ARCH-005 crates/sc-cron/src/lib.rs:161: SystemClock::sleep_until has a same-line allow, but the comment restates what the call does and not why ADR-RUN-0011 point 1/6 must be broken; only backing is decision bead run-faw6.13",
-   "net_line_delta": 0
+   "net_line_delta": 0,
+   "outcome": "declined"
   },
   {
    "id": "run-faw6.wave_end-quality_wave_review-f8",
    "severity": "important",
    "location": "crates/sc-cron/src/lib.rs:234",
    "summary": "REQ-QA-003 crates/sc-cron/src/lib.rs:234: closed beads run-faw6.2 (drop duplicated timeout range check) and run-faw6.10 (f38 no cached compile errors) not demonstrably delivered: 1 ms to 24 h check remains in sc-cron add(), sc-inv",
-   "net_line_delta": 0
+   "net_line_delta": 0,
+   "outcome": "declined"
   },
   {
    "id": "run-faw6.wave_end-quality_wave_review-f9",
    "severity": "important",
    "location": "scripts/check_benchmark_tag.py:84",
    "summary": "REQ-QA-004 scripts/check_benchmark_tag.py:84: ADR-RUN-0015 point 4: a failed SQLite run raises before any site/reports/benchmark-sqlite entry is published, its raw dir is retained, campaign_naming() scans only site/reports so a la",
-   "net_line_delta": 0
+   "net_line_delta": 0,
+   "outcome": "fixed d9211c8 (run-faw6.46)"
   },
   {
    "id": "run-faw6.wave_end-quality_wave_review-f14",
    "severity": "minor",
    "location": "template/crates/store-sqlite/src/lib.rs:22",
    "summary": "REQ-QA-009 template/crates/store-sqlite/src/lib.rs:22: template/README.md:5 still says apply_sqlite_schema applies any component table statements; component_tables parameter was removed",
-   "net_line_delta": 0
+   "net_line_delta": 0,
+   "outcome": "declined"
   },
   {
    "id": "run-faw6.wave_end-quality_wave_review-f15",
    "severity": "minor",
    "location": "template/crates/store-mysql/src/lib.rs:697",
    "summary": "REQ-QA-010 template/crates/store-mysql/src/lib.rs:697: cargo-tree assertions that sqlx resolves with mysql-rsa and tls-rustls-ring-webpki were deleted; doc comments at lines 127 and 255 still claim the capability; no test checks i",
-   "net_line_delta": 0
+   "net_line_delta": 0,
+   "outcome": "declined"
   },
   {
    "id": "run-faw6.wave_end-quality_wave_review-f19",
    "severity": "minor",
    "location": "template/crates/daemon/src/mcp.rs:88",
    "summary": "EXT-004 template/crates/daemon/src/mcp.rs:88: generated MCP server has two construction paths with different tool sets: public service(stores) omits cron tools with the cron feature on, runtime_service() registers them; CRON.DISAB",
-   "net_line_delta": 0
+   "net_line_delta": 0,
+   "outcome": "declined"
   },
   {
    "id": "run-faw6.wave_end-quality_wave_review-f20",
    "severity": "minor",
    "location": "template/crates/daemon/src/mcp.rs:86",
    "summary": "EXT-005 template/crates/daemon/src/mcp.rs:86: cron composition hard-wired to sc_runtime_db_sqlite::SharedDb (Cron<SharedDb> in cron.rs and mcp.rs) though sc-cron is generic over storage",
-   "net_line_delta": 0
+   "net_line_delta": 0,
+   "outcome": "declined"
   },
   {
    "id": "run-faw6.wave_end-quality_wave_review-f25",
    "severity": "minor",
    "location": "scripts/benchmark/hook/harness/src/main.rs:62",
    "summary": "RBQA-F005 scripts/benchmark/hook/harness/src/main.rs:62: sc_cron_schedules DDL hand-copied into the hook harness; copies also in sc-cron README, tests.rs (twice) and template daemon cron.rs:17, and they differ (IF NOT EXISTS)",
-   "net_line_delta": 0
+   "net_line_delta": 0,
+   "outcome": "declined"
   },
   {
    "id": "run-faw6.wave_end-quality_wave_review-f26",
    "severity": "minor",
    "location": "template/crates/store-sqlite/src/lib.rs:122",
    "summary": "RBQA-F006 template/crates/store-sqlite/src/lib.rs:122: SQLite open failures surface as StoreCode::Query while the EngineStore::open doc says Connection; the join-error branch still uses Connection",
-   "net_line_delta": 0
+   "net_line_delta": 0,
+   "outcome": "declined"
   },
   {
    "id": "run-faw6.wave_end-quality_wave_review-f27",
    "severity": "minor",
    "location": "template/crates/daemon/src/mcp.rs:86",
    "summary": "RBQA-F007 template/crates/daemon/src/mcp.rs:86: WidgetServer holds cron: Option<Cron> only for a feature-stable public service(stores) signature, cron_tools merged only when Some, so the CRON.DISABLED arm is unreachable",
-   "net_line_delta": 0
+   "net_line_delta": 0,
+   "outcome": "declined"
   },
   {
    "id": "run-faw6.wave_end-quality_wave_review-f29",
    "severity": "minor",
    "location": "crates/sc-cron/src/lib.rs:475",
    "summary": "RBP-F002 crates/sc-cron/src/lib.rs:475: scheduler-level failures (storage error and JoinError) logged as format!(\"{error:?}\") strings, losing the StorageError kind, code, retryable and recovery; no stable code",
-   "net_line_delta": 0
+   "net_line_delta": 0,
+   "outcome": "declined"
   },
   {
    "id": "run-faw6.wave_end-quality_wave_review-f30",
    "severity": "minor",
    "location": "crates/sc-cron/src/lib.rs:358",
    "summary": "RBP-F003 crates/sc-cron/src/lib.rs:358: log_result takes run: Option<(...)> and failure: Option<String>; both-None and both-Some are representable but meaningless",
-   "net_line_delta": 0
+   "net_line_delta": 0,
+   "outcome": "declined"
   },
   {
    "id": "run-faw6.wave_end-quality_wave_review-f31",
    "severity": "minor",
    "location": "crates/monty-invoke/src/lib.rs:30",
    "summary": "RBP-F004 crates/monty-invoke/src/lib.rs:30: compile cache is a std Mutex around a BTreeMap with no rationale; State::compiled holds the lock while MontyRun::new compiles; validate() compiles at add time and the cache stores failur",
-   "net_line_delta": 0
+   "net_line_delta": 0,
+   "outcome": "declined"
   },
   {
    "id": "run-faw6.wave_end-quality_wave_review-f32",
    "severity": "minor",
    "location": "crates/sc-cron/src/lib.rs:486",
    "summary": "RBP-F005 crates/sc-cron/src/lib.rs:486: type Active = Arc<Mutex<HashMap<ScheduleId, usize>>> has no comment explaining shared mutation or the overlap rule (trigger may overlap, scheduler must not)",
-   "net_line_delta": 0
+   "net_line_delta": 0,
+   "outcome": "declined"
   },
   {
    "id": "run-faw6.wave_end-quality_wave_review-f33",
    "severity": "minor",
    "location": "template/crates/daemon/src/mcp.rs:88",
    "summary": "RBP-F006 template/crates/daemon/src/mcp.rs:88: invoke_cron None arm (CRON.DISABLED) is unreachable because cron_tools() is merged only when cron.is_some()",
-   "net_line_delta": 0
+   "net_line_delta": 0,
+   "outcome": "declined"
   },
   {
    "id": "run-faw6.wave_end-quality_wave_review-f34",
    "severity": "minor",
    "location": "template/crates/daemon/src/cron.rs:150",
    "summary": "RBP-F007 template/crates/daemon/src/cron.rs:150: generated cron dispatcher takes verb: &str and MCP handlers repeat string literals; CLI side now uses typed path constants",
-   "net_line_delta": 0
+   "net_line_delta": 0,
+   "outcome": "declined"
   },
   {
    "id": "run-faw6.wave_end-quality_wave_review-f36",
    "severity": "minor",
    "location": "crates/sc-cron/src/lib.rs:436",
    "summary": "RSH-002 crates/sc-cron/src/lib.rs:436: Cron::trigger passes a fresh CancellationToken::new() nothing can cancel, so a manual trigger from an HTTP or MCP handler is not tied to shutdown; Cron::invoke has no scheduler-level timeout ",
-   "net_line_delta": 0
+   "net_line_delta": 0,
+   "outcome": "declined"
   },
   {
    "id": "run-faw6.wave_end-quality_wave_review-f37",
    "severity": "minor",
    "location": "crates/sc-cron/src/lib.rs:480",
    "summary": "RSH-003 crates/sc-cron/src/lib.rs:480: run_loop spawns one task per due schedule into an unbounded JoinSet, no concurrency cap, max_schedules defaults to None",
-   "net_line_delta": 0
+   "net_line_delta": 0,
+   "outcome": "declined"
   },
   {
    "id": "run-faw6.wave_end-quality_wave_review-f38",
    "severity": "minor",
    "location": "crates/sc-cron/src/lib.rs:475",
    "summary": "RSH-004 crates/sc-cron/src/lib.rs:475: background task failures are only logged now; with no logger or LogLevel::Off a failed last_run write or JoinError is silently dropped and log_result returns early at Off even when failed; no",
-   "net_line_delta": 0
+   "net_line_delta": 0,
+   "outcome": "declined"
   },
   {
    "id": "run-faw6.wave_end-quality_wave_review-f39",
    "severity": "minor",
    "location": "crates/sc-cron/src/lib.rs:413",
    "summary": "RSH-005 crates/sc-cron/src/lib.rs:413: DRAIN_GRACE comment says a job that ignores cancellation keeps running but dropping the JoinSet aborts it and skips the last_run write and on_result; the 5 s constant has no documented ration",
-   "net_line_delta": 0
+   "net_line_delta": 0,
+   "outcome": "declined"
   },
   {
    "id": "run-faw6.wave_end-quality_wave_review-f40",
    "severity": "minor",
    "location": "crates/sc-cron/Cargo.toml:17",
    "summary": "RSH-006 crates/sc-cron/Cargo.toml:17: runtime dependencies use open-ended >= requirements (tokio, tokio-util, cron, chrono, serde, serde_json, rusqlite); benchmark harness manifests pin exact versions",
-   "net_line_delta": 0
+   "net_line_delta": 0,
+   "outcome": "declined"
   },
   {
    "id": "run-faw6.wave_end-quality_wave_review-f41",
    "severity": "minor",
    "location": "template/scripts/consumer_checks.py:40",
    "summary": "QA-001 template/scripts/consumer_checks.py:40: just lint ruff-format step fails: template/scripts/consumer_checks.py:40 and tests/unit/generation/test_line_budgets.py:117 would be reformatted (run, 2 files; the wave-3 ruff-format ",
-   "net_line_delta": 0
+   "net_line_delta": 0,
+   "outcome": "fixed 0a26eb9 (run-faw6.48)"
   }
  ],
  "net_line_delta": 0
