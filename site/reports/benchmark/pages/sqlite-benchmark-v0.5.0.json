@@ -81,7 +81,7 @@
         },
         {
           "label": "Inputs",
-          "value": "write case: one row per call. transaction case: two rows per call, committed in one transaction. Each row is a generated message record (key, team, agent, text, timestamp)."
+          "value": "write case: one row per call. transaction case: two rows per call, committed in one transaction. Each row has 4 columns: key, team, agent and envelope, a JSON object holding from, text, timestamp, read, source_team and requires_ack."
         },
         {
           "label": "Samples and repetitions",
@@ -242,8 +242,8 @@
                   "borderWidth": 1
                 }
               },
-              null,
-              null
+              "-",
+              "-"
             ],
             "yAxisIndex": 0,
             "itemStyle": {
@@ -284,8 +284,8 @@
                 "value": 159.79046042718704,
                 "tooltip": "20261207T163841Z-rand-m5<br>Release: benchmark-v0.5.0<br>Time: 2026-12-07T16:38:41Z<br>write \u00b7 row writes/s<br>Median: 159,790<br>Chart p1 (linear): 158,403<br>Chart p10 (linear): 158,900<br>Chart p90 (linear): 160,919<br>Chart p99 (linear): 160,988<br>Aggregate p99 (nearest rank): 160,996<br>Mean: 159,741<br>Floor: 140,000<br>PASS"
               },
-              null,
-              null
+              "-",
+              "-"
             ],
             "yAxisIndex": 0,
             "symbolSize": 7,
@@ -301,8 +301,8 @@
             "name": "transaction",
             "type": "candlestick",
             "data": [
-              null,
-              null,
+              "-",
+              "-",
               {
                 "value": [
                   25.679317422396657,
@@ -355,8 +355,8 @@
             "name": "transaction \u00b7 Median",
             "type": "scatter",
             "data": [
-              null,
-              null,
+              "-",
+              "-",
               {
                 "value": 25.909632032906796,
                 "tooltip": "20261207T163841Z-rand-m5<br>Release: benchmark-v0.5.0<br>Time: 2026-12-07T16:38:41Z<br>transaction \u00b7 row writes/s<br>Median: 25,910<br>Chart p1 (linear): 25,315<br>Chart p10 (linear): 25,679<br>Chart p90 (linear): 26,010<br>Chart p99 (linear): 26,086<br>Aggregate p99 (nearest rank): 26,094<br>Mean: 25,851<br>Floor: 24,000<br>PASS"

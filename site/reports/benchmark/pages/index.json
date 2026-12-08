@@ -81,7 +81,7 @@
         },
         {
           "label": "Inputs",
-          "value": "write case: one row per call. transaction case: two rows per call, committed in one transaction. Each row is a generated message record (key, team, agent, text, timestamp)."
+          "value": "write case: one row per call. transaction case: two rows per call, committed in one transaction. Each row has 4 columns: key, team, agent and envelope, a JSON object holding from, text, timestamp, read, source_team and requires_ack."
         },
         {
           "label": "Samples and repetitions",
@@ -114,7 +114,7 @@
         },
         {
           "label": "Inputs",
-          "value": "The same n->n+1 hook run three ways: in-process Monty (monty), a /usr/bin/python3 hook.py subprocess (python), and a /bin/bash hook.sh subprocess that uses jq (process)."
+          "value": "The same n->n+1 hook run three ways: in-process Monty (monty), a hook.py subprocess (python; interpreter default /usr/bin/python3, SC_BENCH_PYTHON overrides), and a /bin/bash hook.sh subprocess that uses jq (process)."
         },
         {
           "label": "Samples and repetitions",
@@ -877,7 +877,7 @@
         ]
       },
       "tested": [
-        "python: /usr/bin/python3 hook.py subprocess.",
+        "python: hook.py subprocess; interpreter default /usr/bin/python3 (SC_BENCH_PYTHON overrides).",
         "Warm (python-warm). 50 cold and 50 warm calls per kind. Cold is the first call on a new invoker: each cold call creates a new sc-cron instance. Warm is later calls on one reused instance, after one untimed warm-up call.",
         "Latency in milliseconds, recorded in nanoseconds.",
         "The reported value is the median of the 50 calls. Chart box p10-p90 and wick p1-p99 are type-7 linear percentiles over the 50 calls; the dot is the median.",

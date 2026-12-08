@@ -9,6 +9,8 @@ import re
 
 ROOT_PATH = "site/reports/benchmark"
 UNAVAILABLE = "unavailable"
+# ECharts empty data value; a null data item makes ECharts throw.
+EMPTY = "-"
 UI = dict(
     home_href="index.html",
     title="Benchmark results",
@@ -195,8 +197,8 @@ def chart_for(benchmark, metric_id, items):
         for report in items:
             metric = next((m for m in report["metrics"] if m["id"] == key), None)
             if metric is None:
-                values.append(None)
-                medians.append(None)
+                values.append(EMPTY)
+                medians.append(EMPTY)
                 continue
             record = next(iter(metric["sides"].values()))
             s = record["aggregates"]
@@ -324,7 +326,7 @@ def chart_for(benchmark, metric_id, items):
             item["data"] = [
                 slot
                 for point in item["data"]
-                for slot in ((point, None, None) if index == 0 else (None, None, point))
+                for slot in ((point, EMPTY, EMPTY) if index == 0 else (EMPTY, EMPTY, point))
             ]
     return dict(
         title=benchmark + " / " + " + ".join(ids),

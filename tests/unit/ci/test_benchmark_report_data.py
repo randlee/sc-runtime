@@ -164,6 +164,31 @@ class ReportDataTests(unittest.TestCase):
         self.assertIn("24,000", config["sqlite"]["tested"]["pass"])
         self.assertIn("Reported only", config["hook"]["tested"]["pass"])
 
+    def test_page_script_draws_every_chart_without_error(self):
+        import shutil
+        import subprocess
+
+        node = shutil.which("node")
+        self.assertIsNotNone(node, "node is required for the page script check")
+        base = ROOT / "site/reports/benchmark"
+        pages = sorted(str(p) for p in [*base.glob("*.html"), *base.glob("preview/*/*.html")])
+        run = subprocess.run(
+            [
+                node,
+                str(ROOT / "tests/unit/ci/benchmark_page_check.js"),
+                str(base / "assets/echarts-5.6.0.min.js"),
+                str(base / "assets/report.js"),
+                *pages,
+            ],
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(run.returncode, 0, run.stderr[-2000:])
+        result = json.loads(run.stdout)
+        self.assertEqual(sorted(result), pages)
+        for page, counts in result.items():
+            self.assertEqual(counts["drawn"], counts["charts"], page)
+
     def test_html_pages_are_self_contained(self):
         base = ROOT / "site/reports/benchmark"
         for path in [*base.glob("*.html"), *base.glob("preview/*/*.html")]:
@@ -254,12 +279,12 @@ class ReportDataTests(unittest.TestCase):
                 s for s in chart["option"]["series"] if s["type"] == "candlestick"
             ]
             positions = [
-                [i for i, p in enumerate(s["data"]) if p is not None] for s in candles
+                [i for i, p in enumerate(s["data"]) if p != "-"] for s in candles
             ]
             self.assertEqual(positions, [[0], [2]])
             dots = [s for s in chart["option"]["series"] if s["type"] == "scatter"]
             self.assertEqual(
-                [[i for i, p in enumerate(s["data"]) if p is not None] for s in dots],
+                [[i for i, p in enumerate(s["data"]) if p != "-"] for s in dots],
                 positions,
             )
             self.assertEqual([s["symbolOffset"] for s in dots], [[0, 0], [0, 0]])

@@ -81,7 +81,7 @@
         },
         {
           "label": "Inputs",
-          "value": "The same n->n+1 hook run three ways: in-process Monty (monty), a /usr/bin/python3 hook.py subprocess (python), and a /bin/bash hook.sh subprocess that uses jq (process)."
+          "value": "The same n->n+1 hook run three ways: in-process Monty (monty), a hook.py subprocess (python; interpreter default /usr/bin/python3, SC_BENCH_PYTHON overrides), and a /bin/bash hook.sh subprocess that uses jq (process)."
         },
         {
           "label": "Samples and repetitions",
@@ -207,8 +207,8 @@
                   "borderWidth": 1
                 }
               },
-              null,
-              null
+              "-",
+              "-"
             ],
             "yAxisIndex": 0,
             "itemStyle": {
@@ -231,8 +231,8 @@
                 "value": 0.1449375,
                 "tooltip": "20261207T163836Z-rand-m5<br>Release: benchmark-v0.5.0<br>Time: 2026-12-07T16:38:36Z<br>monty-cold \u00b7 ms<br>Median: 0.14<br>Chart p1 (linear): 0.13<br>Chart p10 (linear): 0.13<br>Chart p90 (linear): 0.24<br>Chart p99 (linear): 1.07<br>Aggregate p99 (nearest rank): 1.80<br>Mean: 0.20<br>Floor: unavailable<br>MEASURED"
               },
-              null,
-              null
+              "-",
+              "-"
             ],
             "yAxisIndex": 0,
             "symbolSize": 7,
@@ -248,8 +248,8 @@
             "name": "monty-warm",
             "type": "candlestick",
             "data": [
-              null,
-              null,
+              "-",
+              "-",
               {
                 "value": [
                   0.1042089,
@@ -284,8 +284,8 @@
             "name": "monty-warm \u00b7 Median",
             "type": "scatter",
             "data": [
-              null,
-              null,
+              "-",
+              "-",
               {
                 "value": 0.1168965,
                 "tooltip": "20261207T163836Z-rand-m5<br>Release: benchmark-v0.5.0<br>Time: 2026-12-07T16:38:36Z<br>monty-warm \u00b7 ms<br>Median: 0.12<br>Chart p1 (linear): 0.10<br>Chart p10 (linear): 0.10<br>Chart p90 (linear): 0.12<br>Chart p99 (linear): 0.16<br>Aggregate p99 (nearest rank): 0.16<br>Mean: 0.11<br>Floor: unavailable<br>MEASURED"
@@ -410,8 +410,8 @@
                   "borderWidth": 1
                 }
               },
-              null,
-              null
+              "-",
+              "-"
             ],
             "yAxisIndex": 0,
             "itemStyle": {
@@ -434,8 +434,8 @@
                 "value": 43.679334,
                 "tooltip": "20261207T163836Z-rand-m5<br>Release: benchmark-v0.5.0<br>Time: 2026-12-07T16:38:36Z<br>python-cold \u00b7 ms<br>Median: 43.68<br>Chart p1 (linear): 41.81<br>Chart p10 (linear): 42.45<br>Chart p90 (linear): 47.06<br>Chart p99 (linear): 77.23<br>Aggregate p99 (nearest rank): 104.19<br>Mean: 45.46<br>Floor: unavailable<br>MEASURED"
               },
-              null,
-              null
+              "-",
+              "-"
             ],
             "yAxisIndex": 0,
             "symbolSize": 7,
@@ -451,8 +451,8 @@
             "name": "python-warm",
             "type": "candlestick",
             "data": [
-              null,
-              null,
+              "-",
+              "-",
               {
                 "value": [
                   42.138099700000005,
@@ -487,8 +487,8 @@
             "name": "python-warm \u00b7 Median",
             "type": "scatter",
             "data": [
-              null,
-              null,
+              "-",
+              "-",
               {
                 "value": 43.5299585,
                 "tooltip": "20261207T163836Z-rand-m5<br>Release: benchmark-v0.5.0<br>Time: 2026-12-07T16:38:36Z<br>python-warm \u00b7 ms<br>Median: 43.53<br>Chart p1 (linear): 41.54<br>Chart p10 (linear): 42.14<br>Chart p90 (linear): 46.24<br>Chart p99 (linear): 48.63<br>Aggregate p99 (nearest rank): 49.12<br>Mean: 43.77<br>Floor: unavailable<br>MEASURED"
@@ -507,8 +507,8 @@
         ]
       },
       "tested": [
-        "python: /usr/bin/python3 hook.py subprocess.",
-        "python: /usr/bin/python3 hook.py subprocess.",
+        "python: hook.py subprocess; interpreter default /usr/bin/python3 (SC_BENCH_PYTHON overrides).",
+        "python: hook.py subprocess; interpreter default /usr/bin/python3 (SC_BENCH_PYTHON overrides).",
         "Cold (python-cold). Warm (python-warm). 50 cold and 50 warm calls per kind. Cold is the first call on a new invoker: each cold call creates a new sc-cron instance. Warm is later calls on one reused instance, after one untimed warm-up call.",
         "Latency in milliseconds, recorded in nanoseconds.",
         "The reported value is the median of the 50 calls. Chart box p10-p90 and wick p1-p99 are type-7 linear percentiles over the 50 calls; the dot is the median.",
@@ -613,8 +613,8 @@
                   "borderWidth": 1
                 }
               },
-              null,
-              null
+              "-",
+              "-"
             ],
             "yAxisIndex": 0,
             "itemStyle": {
@@ -637,8 +637,8 @@
                 "value": 4.5562295,
                 "tooltip": "20261207T163836Z-rand-m5<br>Release: benchmark-v0.5.0<br>Time: 2026-12-07T16:38:36Z<br>process-cold \u00b7 ms<br>Median: 4.56<br>Chart p1 (linear): 4.24<br>Chart p10 (linear): 4.37<br>Chart p90 (linear): 4.89<br>Chart p99 (linear): 5.51<br>Aggregate p99 (nearest rank): 5.69<br>Mean: 4.61<br>Floor: unavailable<br>MEASURED"
               },
-              null,
-              null
+              "-",
+              "-"
             ],
             "yAxisIndex": 0,
             "symbolSize": 7,
@@ -654,8 +654,8 @@
             "name": "process-warm",
             "type": "candlestick",
             "data": [
-              null,
-              null,
+              "-",
+              "-",
               {
                 "value": [
                   4.4762465,
@@ -690,8 +690,8 @@
             "name": "process-warm \u00b7 Median",
             "type": "scatter",
             "data": [
-              null,
-              null,
+              "-",
+              "-",
               {
                 "value": 4.831584,
                 "tooltip": "20261207T163836Z-rand-m5<br>Release: benchmark-v0.5.0<br>Time: 2026-12-07T16:38:36Z<br>process-warm \u00b7 ms<br>Median: 4.83<br>Chart p1 (linear): 4.32<br>Chart p10 (linear): 4.48<br>Chart p90 (linear): 5.23<br>Chart p99 (linear): 5.66<br>Aggregate p99 (nearest rank): 5.85<br>Mean: 4.86<br>Floor: unavailable<br>MEASURED"

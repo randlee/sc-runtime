@@ -81,7 +81,7 @@
         },
         {
           "label": "Inputs",
-          "value": "write case: one row per call. transaction case: two rows per call, committed in one transaction. Each row is a generated message record (key, team, agent, text, timestamp)."
+          "value": "write case: one row per call. transaction case: two rows per call, committed in one transaction. Each row has 4 columns: key, team, agent and envelope, a JSON object holding from, text, timestamp, read, source_team and requires_ack."
         },
         {
           "label": "Samples and repetitions",
@@ -242,8 +242,8 @@
                   "borderWidth": 1
                 }
               },
-              null,
-              null
+              "-",
+              "-"
             ],
             "yAxisIndex": 0,
             "itemStyle": {
@@ -284,8 +284,8 @@
                 "value": 122.53433622967566,
                 "tooltip": "20261206T001158Z-rand-m5<br>Release: unavailable<br>Time: 2026-12-06T00:11:58Z<br>write \u00b7 row writes/s<br>Median: 122,534<br>Chart p1 (linear): 104,753<br>Chart p10 (linear): 107,452<br>Chart p90 (linear): 125,977<br>Chart p99 (linear): 125,990<br>Aggregate p99 (nearest rank): 125,991<br>Mean: 119,024<br>Floor: 140,000<br>FAIL"
               },
-              null,
-              null
+              "-",
+              "-"
             ],
             "yAxisIndex": 0,
             "symbolSize": 7,
@@ -301,8 +301,8 @@
             "name": "transaction",
             "type": "candlestick",
             "data": [
-              null,
-              null,
+              "-",
+              "-",
               {
                 "value": [
                   24.78209394703853,
@@ -355,8 +355,8 @@
             "name": "transaction \u00b7 Median",
             "type": "scatter",
             "data": [
-              null,
-              null,
+              "-",
+              "-",
               {
                 "value": 25.108123021502287,
                 "tooltip": "20261206T001158Z-rand-m5<br>Release: unavailable<br>Time: 2026-12-06T00:11:58Z<br>transaction \u00b7 row writes/s<br>Median: 25,108<br>Chart p1 (linear): 24,491<br>Chart p10 (linear): 24,782<br>Chart p90 (linear): 25,377<br>Chart p99 (linear): 25,717<br>Aggregate p99 (nearest rank): 25,755<br>Mean: 25,105<br>Floor: 24,000<br>PASS"

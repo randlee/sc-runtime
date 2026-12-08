@@ -19,7 +19,7 @@ harness = "scripts/benchmark/sqlite/runtime"
 # calls, scripts/benchmark/source_state.py, and convert.py.
 [sqlite.tested]
 operation = "Row upserts through sc-runtime SharedDb into a new SQLite file in a temporary directory, one file per run. Each interval runs 512 concurrent tasks that together write 1,000 rows. A run repeats intervals until it has at least 10 intervals and at least 20 seconds. Read fanout and mixed workloads are excluded."
-inputs = "write case: one row per call. transaction case: two rows per call, committed in one transaction. Each row is a generated message record (key, team, agent, text, timestamp)."
+inputs = "write case: one row per call. transaction case: two rows per call, committed in one transaction. Each row has 4 columns: key, team, agent and envelope, a JSON object holding from, text, timestamp, read, source_team and requires_ack."
 samples = "10 repetitions per case. Each repetition is a separate process, alternating in order with a reference store whose results are not reported."
 metric = "Row writes per second (rows accepted divided by interval wall time). The transaction case counts both rows of each transaction."
 statistic = "Each run value is the median of its interval rates. The reported value is the median of the 10 run values. Chart box p10-p90 and wick p1-p99 are type-7 linear percentiles over the 10 run values; the dot is the median."
@@ -39,7 +39,7 @@ harness = "scripts/benchmark/hook/harness"
 # scripts/benchmark/hook/campaign.py, scripts/benchmark/check_gate.py.
 [hook.tested]
 operation = "One sc-cron trigger of an @hourly schedule whose hook maps the input n=41 to the output n=42. Time is wall time from the trigger call to its result, with sc-cron logging Off and an in-memory SQLite database. Every call is checked to return n=42."
-inputs = "The same n->n+1 hook run three ways: in-process Monty (monty), a /usr/bin/python3 hook.py subprocess (python), and a /bin/bash hook.sh subprocess that uses jq (process)."
+inputs = "The same n->n+1 hook run three ways: in-process Monty (monty), a hook.py subprocess (python; interpreter default /usr/bin/python3, SC_BENCH_PYTHON overrides), and a /bin/bash hook.sh subprocess that uses jq (process)."
 samples = "50 cold and 50 warm calls per kind. Cold is the first call on a new invoker: each cold call creates a new sc-cron instance. Warm is later calls on one reused instance, after one untimed warm-up call."
 metric = "Latency in milliseconds, recorded in nanoseconds."
 statistic = "The reported value is the median of the 50 calls. Chart box p10-p90 and wick p1-p99 are type-7 linear percentiles over the 50 calls; the dot is the median."
@@ -48,5 +48,5 @@ host = "rand-m5, the controlled benchmark host. The campaign refuses other host 
 
 [hook.cases]
 monty = "monty: in-process Monty hook."
-python = "python: /usr/bin/python3 hook.py subprocess."
+python = "python: hook.py subprocess; interpreter default /usr/bin/python3 (SC_BENCH_PYTHON overrides)."
 process = "process: /bin/bash hook.sh subprocess."
