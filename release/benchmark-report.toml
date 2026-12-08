@@ -1,0 +1,21 @@
+schema = "sc-bench-report/1"
+repo = "https://github.com/randlee/sc-runtime"
+source_commit = "f7513c5d42d458ae821e047af1a0704655f01e71"
+controlled_host = "rand-m5"
+account = "atmbench"
+toolchain_prefix = "rustc 1.98.1 "
+profile = "release"
+reference_commit = "08db61f4f4e5057b1f6b77301a9a6766b2224a1d"
+measured_paths = ["*.rs", "*Cargo.toml", "Cargo.lock", "rust-toolchain*", "scripts/benchmark"]
+
+[sqlite]
+floors = {write = 140000, transaction = 24000}
+description = "Ten alternating 20-second processes per side and case. Each run value is the median interval rate; the reported median is the median of ten run values. Writes use fresh connections and transactions include reference dispatch overhead. Read fanout and mixed workloads are excluded."
+harness = "scripts/benchmark/sqlite/runtime"
+
+[hook]
+description = "Fifty cold and fifty warm invocations per kind through sc-cron with logging Off. Each call maps n=41 to n=42. Cold and warm latency are reported separately; no latency threshold applies."
+harness = "scripts/benchmark/hook/harness"
+
+[monty]
+description = "Historical sc-compose rendering comparisons. Reported means and iteration counts come from the original campaigns. Per-run distributions were not retained; missing percentiles are unavailable."

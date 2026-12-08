@@ -1,0 +1,146 @@
+{
+  "schema": "sc-bench-report/1",
+  "provenance": {
+    "repo": "https://github.com/randlee/sc-runtime",
+    "benchmark": "monty",
+    "campaign_id": "20261123T075626Z-rand-m5",
+    "utc": "2026-11-23T07:56:26Z",
+    "host": "rand-m5",
+    "account": null,
+    "controlled_host": null,
+    "measured_commit": "02512842388b2616719cc2239618122e596e0ce5",
+    "benchmark_tag": null,
+    "toolchain": "rustc 1.98.1 (48a229cea 2026-09-01)",
+    "profile": "release",
+    "harness": "crates/sc-cron/tests/sc_compose_bench.rs",
+    "references": {}
+  },
+  "description": "Historical sc-compose rendering comparisons. Reported means and iteration counts come from the original campaigns. Per-run distributions were not retained; missing percentiles are unavailable.",
+  "limitations": [],
+  "metrics": [
+    {
+      "id": "cli",
+      "unit": "ms",
+      "direction": "lower",
+      "floor": null,
+      "rule": "Historical mean only; distribution unavailable",
+      "verdict": "MEASURED",
+      "sides": {
+        "sc_compose_cli_only": {
+          "runs": [],
+          "aggregates": {
+            "count": 30,
+            "mean": 2.067837,
+            "median": null,
+            "p99": null,
+            "sigma": null,
+            "min": null,
+            "max": null
+          }
+        }
+      }
+    },
+    {
+      "id": "py_render",
+      "unit": "ms",
+      "direction": "lower",
+      "floor": null,
+      "rule": "Historical mean only; distribution unavailable",
+      "verdict": "MEASURED",
+      "sides": {
+        "python_render_only": {
+          "runs": [],
+          "aggregates": {
+            "count": 30,
+            "mean": 13.312201,
+            "median": null,
+            "p99": null,
+            "sigma": null,
+            "min": null,
+            "max": null
+          }
+        }
+      }
+    },
+    {
+      "id": "py_hook",
+      "unit": "ms",
+      "direction": "lower",
+      "floor": null,
+      "rule": "Historical mean only; distribution unavailable",
+      "verdict": "MEASURED",
+      "sides": {
+        "cpython_hook (PythonHook::invoke)": {
+          "runs": [],
+          "aggregates": {
+            "count": 30,
+            "mean": 16.248287,
+            "median": null,
+            "p99": null,
+            "sigma": null,
+            "min": null,
+            "max": null
+          }
+        }
+      }
+    },
+    {
+      "id": "monty",
+      "unit": "ms",
+      "direction": "lower",
+      "floor": null,
+      "rule": "Historical mean only; distribution unavailable",
+      "verdict": "MEASURED",
+      "sides": {
+        "monty_host_bridge + sc-compose CLI": {
+          "runs": [],
+          "aggregates": {
+            "count": 30,
+            "mean": 2.09705,
+            "median": null,
+            "p99": null,
+            "sigma": null,
+            "min": null,
+            "max": null
+          }
+        }
+      }
+    },
+    {
+      "id": "production_bridge",
+      "unit": "ms",
+      "direction": "lower",
+      "floor": null,
+      "rule": "Historical mean only; distribution unavailable",
+      "verdict": "MEASURED",
+      "sides": {
+        "production monty_host bridge": {
+          "runs": [],
+          "aggregates": {
+            "count": 30,
+            "mean": 3.009937,
+            "median": null,
+            "p99": null,
+            "sigma": null,
+            "min": null,
+            "max": null
+          }
+        }
+      }
+    }
+  ],
+  "verdict": "MEASURED",
+  "rule": "Descriptive measurement; no threshold",
+  "source": {
+    "files": [
+      {
+        "commit": "f7513c5d42d458ae821e047af1a0704655f01e71",
+        "path": "site/reports/benchmark-monty/20261123T075626Z-rand-m5.campaign.json",
+        "blob": "73cf6fbbb58ebf3f80026abdc1ad954af2a2d3ee",
+        "sha256": "3fd158de27a1fcf207d380037a468e373c53edff813a0127d668adab59e34f45"
+      }
+    ],
+    "converter": "scripts/reports/benchmark/convert.py",
+    "version": "1"
+  }
+}

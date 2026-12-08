@@ -1,0 +1,961 @@
+{
+  "schema": "sc-bench-report/1",
+  "provenance": {
+    "repo": "https://github.com/randlee/sc-runtime",
+    "benchmark": "sqlite",
+    "campaign_id": "20261206T001158Z-rand-m5",
+    "utc": "2026-12-06T00:11:58Z",
+    "host": "rand-m5",
+    "account": "atmbench",
+    "controlled_host": true,
+    "measured_commit": "4b2a54b94791571ddfc7685a7ee72fb64593544c",
+    "benchmark_tag": null,
+    "toolchain": "rustc 1.98.1 (48a229cea 2026-09-01)\nbinary: rustc\ncommit-hash: 48a229ceaefd4985c50990b14116b6d856af0985\ncommit-date: 2026-09-01\nhost: aarch64-apple-darwin\nrelease: 1.98.1\nLLVM version: 22.1.8",
+    "profile": "release",
+    "harness": "scripts/benchmark/sqlite/runtime",
+    "references": {
+      "sc-runtime": "4b2a54b94791571ddfc7685a7ee72fb64593544c",
+      "atm-core": "08db61f4f4e5057b1f6b77301a9a6766b2224a1d"
+    }
+  },
+  "description": "Ten alternating 20-second processes per side and case. Each run value is the median interval rate; the reported median is the median of ten run values. Writes use fresh connections and transactions include reference dispatch overhead. Read fanout and mixed workloads are excluded.",
+  "limitations": [
+    "Owned reference backend omits LocalServiceRuntime forwarding.",
+    "Reference retains envelope/projection/FTS work.",
+    "Reference atomic operation includes a spawn_blocking hop.",
+    "Read-fanout and mixed-read cases omitted to fit the 450-line scope.",
+    "Transaction rates do not isolate Box allocation cost."
+  ],
+  "metrics": [
+    {
+      "id": "write",
+      "unit": "operations/s",
+      "direction": "higher",
+      "floor": 140000,
+      "rule": "runtime median >= floor and reference median",
+      "sides": {
+        "sc-runtime": {
+          "runs": [
+            {
+              "repetition": 0,
+              "execution_index": 0,
+              "seconds": 20.003977375,
+              "admitted": 2299000,
+              "completed": 2299000,
+              "rows_found": 2299000,
+              "errors": 0,
+              "interval_count": 2299,
+              "value": 120931.17975863589,
+              "interval_stats": {
+                "count": 2299,
+                "min": 43401.67954951487,
+                "p01": 68648.31468387452,
+                "median": 120931.17975863589,
+                "mean": 117048.33198217844,
+                "sigma": 13117.007493669233,
+                "p99": 128548.4679786409,
+                "max": 131288.14412917494
+              }
+            },
+            {
+              "repetition": 1,
+              "execution_index": 3,
+              "seconds": 20.013778083,
+              "admitted": 2112000,
+              "completed": 2112000,
+              "rows_found": 2112000,
+              "errors": 0,
+              "interval_count": 2112,
+              "value": 120449.8779333474,
+              "interval_stats": {
+                "count": 2112,
+                "min": 18775.170227897146,
+                "p01": 41226.41663449632,
+                "median": 120449.8779333474,
+                "mean": 111092.27155185156,
+                "sigma": 19257.971131911017,
+                "p99": 128330.57957298,
+                "max": 132303.57054261002
+              }
+            },
+            {
+              "repetition": 2,
+              "execution_index": 4,
+              "seconds": 20.003056375,
+              "admitted": 1795000,
+              "completed": 1795000,
+              "rows_found": 1795000,
+              "errors": 0,
+              "interval_count": 1795,
+              "value": 107784.7538465684,
+              "interval_stats": {
+                "count": 1795,
+                "min": 19560.013534746966,
+                "p01": 33441.74030816564,
+                "median": 107784.7538465684,
+                "mean": 98813.48282015408,
+                "sigma": 24892.67338136306,
+                "p99": 126508.87130809162,
+                "max": 127828.19890067748
+              }
+            },
+            {
+              "repetition": 3,
+              "execution_index": 7,
+              "seconds": 20.00123975,
+              "admitted": 1830000,
+              "completed": 1830000,
+              "rows_found": 1830000,
+              "errors": 0,
+              "interval_count": 1830,
+              "value": 109924.63932568266,
+              "interval_stats": {
+                "count": 1830,
+                "min": 25011.28071288353,
+                "p01": 34424.14854020095,
+                "median": 109924.63932568266,
+                "mean": 99665.52822522903,
+                "sigma": 23911.080586539643,
+                "p99": 124868.63819262135,
+                "max": 127040.58946833514
+              }
+            },
+            {
+              "repetition": 4,
+              "execution_index": 8,
+              "seconds": 20.00114425,
+              "admitted": 1791000,
+              "completed": 1791000,
+              "rows_found": 1791000,
+              "errors": 0,
+              "interval_count": 1791,
+              "value": 104453.64216793534,
+              "interval_stats": {
+                "count": 1791,
+                "min": 22135.585998135077,
+                "p01": 34779.181585341525,
+                "median": 104453.64216793534,
+                "mean": 97658.74460021002,
+                "sigma": 23793.353122651206,
+                "p99": 126082.21089695767,
+                "max": 128937.9919145564
+              }
+            },
+            {
+              "repetition": 5,
+              "execution_index": 11,
+              "seconds": 20.004746,
+              "admitted": 2419000,
+              "completed": 2419000,
+              "rows_found": 2419000,
+              "errors": 0,
+              "interval_count": 2419,
+              "value": 125974.99925359813,
+              "interval_stats": {
+                "count": 2419,
+                "min": 52719.676301187515,
+                "p01": 84971.09453306175,
+                "median": 125974.99925359813,
+                "mean": 122309.14573154687,
+                "sigma": 11248.211214276467,
+                "p99": 130345.53558719881,
+                "max": 133401.51039858104
+              }
+            },
+            {
+              "repetition": 6,
+              "execution_index": 12,
+              "seconds": 20.004609208,
+              "admitted": 2390000,
+              "completed": 2390000,
+              "rows_found": 2390000,
+              "errors": 0,
+              "interval_count": 2390,
+              "value": 124775.14741656028,
+              "interval_stats": {
+                "count": 2390,
+                "min": 59875.75780255969,
+                "p01": 78358.39169401048,
+                "median": 124775.14741656028,
+                "mean": 121022.797010879,
+                "sigma": 11796.178335786642,
+                "p99": 130339.14767581839,
+                "max": 131649.6917554117
+              }
+            },
+            {
+              "repetition": 7,
+              "execution_index": 15,
+              "seconds": 20.010112959,
+              "admitted": 2405000,
+              "completed": 2405000,
+              "rows_found": 2405000,
+              "errors": 0,
+              "interval_count": 2405,
+              "value": 125813.85839650237,
+              "interval_stats": {
+                "count": 2405,
+                "min": 55427.379739907024,
+                "p01": 78247.00419607385,
+                "median": 125813.85839650237,
+                "mean": 121755.75362957589,
+                "sigma": 11812.135106143593,
+                "p99": 130638.55603636352,
+                "max": 132047.3505953553
+              }
+            },
+            {
+              "repetition": 8,
+              "execution_index": 16,
+              "seconds": 20.003456542,
+              "admitted": 2416000,
+              "completed": 2416000,
+              "rows_found": 2416000,
+              "errors": 0,
+              "interval_count": 2416,
+              "value": 125991.19640807755,
+              "interval_stats": {
+                "count": 2416,
+                "min": 24841.84007782253,
+                "p01": 84710.16290696138,
+                "median": 125991.19640807755,
+                "mean": 122286.33957502784,
+                "sigma": 11336.861821426503,
+                "p99": 130522.74358807023,
+                "max": 131589.04163306212
+              }
+            },
+            {
+              "repetition": 9,
+              "execution_index": 19,
+              "seconds": 20.001852292,
+              "admitted": 2393000,
+              "completed": 2393000,
+              "rows_found": 2393000,
+              "errors": 0,
+              "interval_count": 2393,
+              "value": 124137.49270071543,
+              "interval_stats": {
+                "count": 2393,
+                "min": 67619.53866569746,
+                "p01": 85615.82262593317,
+                "median": 124137.49270071543,
+                "mean": 120880.5381616386,
+                "sigma": 10715.117143496156,
+                "p99": 129248.378029792,
+                "max": 131620.078642997
+              }
+            }
+          ],
+          "aggregates": {
+            "count": 10,
+            "min": 104453.64216793534,
+            "p01": 104453.64216793534,
+            "median": 122534.33622967565,
+            "mean": 119023.67872076234,
+            "sigma": 7932.645871823501,
+            "p99": 125991.19640807755,
+            "max": 125991.19640807755
+          }
+        },
+        "atm-core": {
+          "runs": [
+            {
+              "repetition": 0,
+              "execution_index": 1,
+              "seconds": 20.013273292,
+              "admitted": 815000,
+              "completed": 815000,
+              "rows_found": 815000,
+              "errors": 0,
+              "interval_count": 815,
+              "value": 42577.65099099483,
+              "interval_stats": {
+                "count": 815,
+                "min": 11578.557816984267,
+                "p01": 23241.895841443788,
+                "median": 42577.65099099483,
+                "mean": 41586.22904392564,
+                "sigma": 4991.330515300577,
+                "p99": 49510.568228830714,
+                "max": 51425.229670218236
+              }
+            },
+            {
+              "repetition": 1,
+              "execution_index": 2,
+              "seconds": 20.016009583,
+              "admitted": 823000,
+              "completed": 823000,
+              "rows_found": 823000,
+              "errors": 0,
+              "interval_count": 823,
+              "value": 43033.88918773534,
+              "interval_stats": {
+                "count": 823,
+                "min": 11548.238632618333,
+                "p01": 23643.666305115603,
+                "median": 43033.88918773534,
+                "mean": 41998.57493170132,
+                "sigma": 5080.515673039489,
+                "p99": 49205.93915685623,
+                "max": 52242.168572417446
+              }
+            },
+            {
+              "repetition": 2,
+              "execution_index": 5,
+              "seconds": 20.033618333,
+              "admitted": 420000,
+              "completed": 420000,
+              "rows_found": 420000,
+              "errors": 0,
+              "interval_count": 420,
+              "value": 22342.40502449581,
+              "interval_stats": {
+                "count": 420,
+                "min": 5523.806465198973,
+                "p01": 8909.936138032732,
+                "median": 22342.40502449581,
+                "mean": 25998.792657223166,
+                "sigma": 11638.809983528485,
+                "p99": 47072.30060597113,
+                "max": 48424.00211206128
+              }
+            },
+            {
+              "repetition": 3,
+              "execution_index": 6,
+              "seconds": 20.001587583,
+              "admitted": 421000,
+              "completed": 421000,
+              "rows_found": 421000,
+              "errors": 0,
+              "interval_count": 421,
+              "value": 24412.001545377345,
+              "interval_stats": {
+                "count": 421,
+                "min": 5210.352806379126,
+                "p01": 8405.936669236025,
+                "median": 24412.001545377345,
+                "mean": 27156.62433629574,
+                "sigma": 12661.412853841424,
+                "p99": 47566.0092536817,
+                "max": 49389.118342501184
+              }
+            },
+            {
+              "repetition": 4,
+              "execution_index": 9,
+              "seconds": 20.015805042,
+              "admitted": 612000,
+              "completed": 612000,
+              "rows_found": 612000,
+              "errors": 0,
+              "interval_count": 612,
+              "value": 36913.48993251387,
+              "interval_stats": {
+                "count": 612,
+                "min": 7255.165340357146,
+                "p01": 10635.040495203219,
+                "median": 36913.48993251387,
+                "mean": 34714.96626269103,
+                "sigma": 9239.63387079674,
+                "p99": 46296.83213926087,
+                "max": 47201.81726996489
+              }
+            },
+            {
+              "repetition": 5,
+              "execution_index": 10,
+              "seconds": 20.000420916,
+              "admitted": 844000,
+              "completed": 844000,
+              "rows_found": 844000,
+              "errors": 0,
+              "interval_count": 844,
+              "value": 44485.76592368213,
+              "interval_stats": {
+                "count": 844,
+                "min": 11437.710747683952,
+                "p01": 20000.016800014113,
+                "median": 44485.76592368213,
+                "mean": 43129.51827885781,
+                "sigma": 5251.234589582498,
+                "p99": 49833.9905190833,
+                "max": 50762.17373374265
+              }
+            },
+            {
+              "repetition": 6,
+              "execution_index": 13,
+              "seconds": 20.018631125,
+              "admitted": 845000,
+              "completed": 845000,
+              "rows_found": 845000,
+              "errors": 0,
+              "interval_count": 845,
+              "value": 44637.626171040225,
+              "interval_stats": {
+                "count": 845,
+                "min": 11052.705789140922,
+                "p01": 22145.16541253797,
+                "median": 44637.626171040225,
+                "mean": 43074.91818013754,
+                "sigma": 5031.078491032529,
+                "p99": 49839.06219232166,
+                "max": 52476.79725290264
+              }
+            },
+            {
+              "repetition": 7,
+              "execution_index": 14,
+              "seconds": 20.007170959,
+              "admitted": 823000,
+              "completed": 823000,
+              "rows_found": 823000,
+              "errors": 0,
+              "interval_count": 823,
+              "value": 42575.308909411324,
+              "interval_stats": {
+                "count": 823,
+                "min": 10387.735201048123,
+                "p01": 23610.776166017,
+                "median": 42575.308909411324,
+                "mean": 42072.570386111634,
+                "sigma": 5200.944759214749,
+                "p99": 49983.86021153769,
+                "max": 53032.110943176085
+              }
+            },
+            {
+              "repetition": 8,
+              "execution_index": 17,
+              "seconds": 20.001157167,
+              "admitted": 848000,
+              "completed": 848000,
+              "rows_found": 848000,
+              "errors": 0,
+              "interval_count": 848,
+              "value": 44723.09328467262,
+              "interval_stats": {
+                "count": 848,
+                "min": 11421.886818261984,
+                "p01": 19932.51210187523,
+                "median": 44723.09328467262,
+                "mean": 43332.52900531319,
+                "sigma": 5161.848910029247,
+                "p99": 50463.95296759583,
+                "max": 53211.42100141979
+              }
+            },
+            {
+              "repetition": 9,
+              "execution_index": 18,
+              "seconds": 20.003781958,
+              "admitted": 834000,
+              "completed": 834000,
+              "rows_found": 834000,
+              "errors": 0,
+              "interval_count": 834,
+              "value": 43354.02660044661,
+              "interval_stats": {
+                "count": 834,
+                "min": 11163.54878052184,
+                "p01": 20428.626912722124,
+                "median": 43354.02660044661,
+                "mean": 42680.283408582654,
+                "sigma": 5301.825363540225,
+                "p99": 50492.93730039511,
+                "max": 51710.31879411536
+              }
+            }
+          ],
+          "aggregates": {
+            "count": 10,
+            "min": 22342.40502449581,
+            "p01": 22342.40502449581,
+            "median": 42805.77008936508,
+            "mean": 38905.52575703701,
+            "sigma": 8062.207657349218,
+            "p99": 44723.09328467262,
+            "max": 44723.09328467262
+          }
+        }
+      },
+      "verdict": "FAIL"
+    },
+    {
+      "id": "transaction",
+      "unit": "operations/s",
+      "direction": "higher",
+      "floor": 24000,
+      "rule": "runtime median >= floor and reference median",
+      "sides": {
+        "sc-runtime": {
+          "runs": [
+            {
+              "repetition": 0,
+              "execution_index": 0,
+              "seconds": 20.011235041,
+              "admitted": 506000,
+              "completed": 506000,
+              "rows_found": 506000,
+              "errors": 0,
+              "interval_count": 506,
+              "value": 25755.273392973322,
+              "interval_stats": {
+                "count": 506,
+                "min": 7586.16936332482,
+                "p01": 22203.554460456515,
+                "median": 25755.273392973322,
+                "mean": 25477.840656605134,
+                "sigma": 1399.6720604434367,
+                "p99": 26444.707422368254,
+                "max": 26899.859033978715
+              }
+            },
+            {
+              "repetition": 1,
+              "execution_index": 3,
+              "seconds": 20.037317333,
+              "admitted": 500000,
+              "completed": 500000,
+              "rows_found": 500000,
+              "errors": 0,
+              "interval_count": 500,
+              "value": 25335.270181665255,
+              "interval_stats": {
+                "count": 500,
+                "min": 5684.299669298246,
+                "p01": 21784.53461426397,
+                "median": 25335.270181665255,
+                "mean": 25111.687119145965,
+                "sigma": 1153.959390300659,
+                "p99": 26028.476871576975,
+                "max": 26152.394132689453
+              }
+            },
+            {
+              "repetition": 2,
+              "execution_index": 4,
+              "seconds": 20.407827,
+              "admitted": 345000,
+              "completed": 345000,
+              "rows_found": 345000,
+              "errors": 0,
+              "interval_count": 345,
+              "value": 24818.026782224693,
+              "interval_stats": {
+                "count": 345,
+                "min": 405.6067563825385,
+                "p01": 1469.4925082053744,
+                "median": 24818.026782224693,
+                "mean": 23342.321328226837,
+                "sigma": 4105.219477487282,
+                "p99": 25937.758250911134,
+                "max": 26346.41093645841
+              }
+            },
+            {
+              "repetition": 3,
+              "execution_index": 7,
+              "seconds": 20.025466667,
+              "admitted": 341000,
+              "completed": 341000,
+              "rows_found": 341000,
+              "errors": 0,
+              "interval_count": 341,
+              "value": 25146.952503693457,
+              "interval_stats": {
+                "count": 341,
+                "min": 984.1647885521952,
+                "p01": 1471.363314868077,
+                "median": 25146.952503693457,
+                "mean": 23078.838201756495,
+                "sigma": 5296.247160650845,
+                "p99": 25940.028366458617,
+                "max": 26261.566939985674
+              }
+            },
+            {
+              "repetition": 4,
+              "execution_index": 8,
+              "seconds": 20.0526345,
+              "admitted": 173000,
+              "completed": 173000,
+              "rows_found": 173000,
+              "errors": 0,
+              "interval_count": 173,
+              "value": 24930.402418827423,
+              "interval_stats": {
+                "count": 173,
+                "min": 179.4628018813893,
+                "p01": 218.60661254809014,
+                "median": 24930.402418827423,
+                "mean": 21952.04376443669,
+                "sigma": 6216.633088397074,
+                "p99": 26096.600690719606,
+                "max": 26391.432876399103
+              }
+            },
+            {
+              "repetition": 5,
+              "execution_index": 11,
+              "seconds": 20.654174417,
+              "admitted": 328000,
+              "completed": 328000,
+              "rows_found": 328000,
+              "errors": 0,
+              "interval_count": 328,
+              "value": 25273.000972741494,
+              "interval_stats": {
+                "count": 328,
+                "min": 1344.6816992318252,
+                "p01": 1436.2302123526117,
+                "median": 25273.000972741494,
+                "mean": 23613.23843356555,
+                "sigma": 5039.5559397050365,
+                "p99": 26016.485554203304,
+                "max": 26065.962315708435
+              }
+            },
+            {
+              "repetition": 6,
+              "execution_index": 12,
+              "seconds": 20.280861833,
+              "admitted": 228000,
+              "completed": 228000,
+              "rows_found": 228000,
+              "errors": 0,
+              "interval_count": 228,
+              "value": 25069.29353931112,
+              "interval_stats": {
+                "count": 228,
+                "min": 994.3502678346583,
+                "p01": 1405.0703720714162,
+                "median": 25069.29353931112,
+                "mean": 21676.317937859472,
+                "sigma": 6682.002573227569,
+                "p99": 25973.71631335616,
+                "max": 26172.672479285706
+              }
+            },
+            {
+              "repetition": 7,
+              "execution_index": 15,
+              "seconds": 20.038538292,
+              "admitted": 448000,
+              "completed": 448000,
+              "rows_found": 448000,
+              "errors": 0,
+              "interval_count": 448,
+              "value": 25218.389275614813,
+              "interval_stats": {
+                "count": 448,
+                "min": 1436.5715064844999,
+                "p01": 8518.501273285941,
+                "median": 25218.389275614813,
+                "mean": 24230.92961266062,
+                "sigma": 2968.249752928139,
+                "p99": 26116.735277506636,
+                "max": 26221.79950350596
+              }
+            },
+            {
+              "repetition": 8,
+              "execution_index": 16,
+              "seconds": 20.000698584,
+              "admitted": 413000,
+              "completed": 413000,
+              "rows_found": 413000,
+              "errors": 0,
+              "interval_count": 413,
+              "value": 24458.69843036303,
+              "interval_stats": {
+                "count": 413,
+                "min": 1302.666962055953,
+                "p01": 7082.117463603652,
+                "median": 24458.69843036303,
+                "mean": 22820.332794554644,
+                "sigma": 3914.5868286281775,
+                "p99": 25981.983884518602,
+                "max": 26215.841577669344
+              }
+            },
+            {
+              "repetition": 9,
+              "execution_index": 19,
+              "seconds": 20.026304792,
+              "admitted": 436000,
+              "completed": 436000,
+              "rows_found": 436000,
+              "errors": 0,
+              "interval_count": 436,
+              "value": 25048.13939619225,
+              "interval_stats": {
+                "count": 436,
+                "min": 692.3441137621409,
+                "p01": 6690.080118459376,
+                "median": 25048.13939619225,
+                "mean": 24191.910448567298,
+                "sigma": 2962.299794936118,
+                "p99": 26087.268434731282,
+                "max": 26216.41408637291
+              }
+            }
+          ],
+          "aggregates": {
+            "count": 10,
+            "min": 24458.69843036303,
+            "p01": 24458.69843036303,
+            "median": 25108.123021502288,
+            "mean": 25105.344689360685,
+            "sigma": 324.61852425354124,
+            "p99": 25755.273392973322,
+            "max": 25755.273392973322
+          }
+        },
+        "atm-core": {
+          "runs": [
+            {
+              "repetition": 0,
+              "execution_index": 1,
+              "seconds": 20.041933792,
+              "admitted": 417000,
+              "completed": 417000,
+              "rows_found": 417000,
+              "errors": 0,
+              "interval_count": 417,
+              "value": 20984.89102535598,
+              "interval_stats": {
+                "count": 417,
+                "min": 12497.32479141184,
+                "p01": 15575.585966783317,
+                "median": 20984.89102535598,
+                "mean": 20926.687223736342,
+                "sigma": 1468.0896393363669,
+                "p99": 23152.36863201336,
+                "max": 23337.654222220397
+              }
+            },
+            {
+              "repetition": 1,
+              "execution_index": 2,
+              "seconds": 20.014558541,
+              "admitted": 382000,
+              "completed": 382000,
+              "rows_found": 382000,
+              "errors": 0,
+              "interval_count": 382,
+              "value": 20507.553620755585,
+              "interval_stats": {
+                "count": 382,
+                "min": 11399.708409138544,
+                "p01": 12163.686683038908,
+                "median": 20507.553620755585,
+                "mean": 19575.63195318482,
+                "sigma": 2851.099684692605,
+                "p99": 23118.24694333429,
+                "max": 23575.082523987
+              }
+            },
+            {
+              "repetition": 2,
+              "execution_index": 5,
+              "seconds": 20.033279875,
+              "admitted": 377000,
+              "completed": 377000,
+              "rows_found": 377000,
+              "errors": 0,
+              "interval_count": 377,
+              "value": 19063.959584405682,
+              "interval_stats": {
+                "count": 377,
+                "min": 11997.636465616273,
+                "p01": 15169.270092646317,
+                "median": 19063.959584405682,
+                "mean": 18960.628105436055,
+                "sigma": 1586.5563212581635,
+                "p99": 22283.253577854903,
+                "max": 22878.64878700264
+              }
+            },
+            {
+              "repetition": 3,
+              "execution_index": 6,
+              "seconds": 20.02865475,
+              "admitted": 367000,
+              "completed": 367000,
+              "rows_found": 367000,
+              "errors": 0,
+              "interval_count": 367,
+              "value": 18540.39206106345,
+              "interval_stats": {
+                "count": 367,
+                "min": 12219.032213059061,
+                "p01": 13397.47741845133,
+                "median": 18540.39206106345,
+                "mean": 18452.54093415473,
+                "sigma": 1484.434109664882,
+                "p99": 21552.691686568603,
+                "max": 22375.953475738526
+              }
+            },
+            {
+              "repetition": 4,
+              "execution_index": 9,
+              "seconds": 20.005458208,
+              "admitted": 394000,
+              "completed": 394000,
+              "rows_found": 394000,
+              "errors": 0,
+              "interval_count": 394,
+              "value": 20184.32489061071,
+              "interval_stats": {
+                "count": 394,
+                "min": 12779.573130308516,
+                "p01": 14461.664607301522,
+                "median": 20184.32489061071,
+                "mean": 19887.28111799355,
+                "sigma": 1866.5647672783905,
+                "p99": 22821.80166713261,
+                "max": 23212.94180931
+              }
+            },
+            {
+              "repetition": 5,
+              "execution_index": 10,
+              "seconds": 20.008679709,
+              "admitted": 422000,
+              "completed": 422000,
+              "rows_found": 422000,
+              "errors": 0,
+              "interval_count": 422,
+              "value": 21143.20421112881,
+              "interval_stats": {
+                "count": 422,
+                "min": 13273.051557509645,
+                "p01": 14472.652786456747,
+                "median": 21143.20421112881,
+                "mean": 21202.988019163087,
+                "sigma": 1419.9097043952504,
+                "p99": 23593.3681118454,
+                "max": 24175.90387660619
+              }
+            },
+            {
+              "repetition": 6,
+              "execution_index": 13,
+              "seconds": 20.03231725,
+              "admitted": 412000,
+              "completed": 412000,
+              "rows_found": 412000,
+              "errors": 0,
+              "interval_count": 412,
+              "value": 20887.701695101303,
+              "interval_stats": {
+                "count": 412,
+                "min": 6588.076405216109,
+                "p01": 13958.463103419997,
+                "median": 20887.701695101303,
+                "mean": 20779.997278190407,
+                "sigma": 1689.0578637891822,
+                "p99": 23247.92966143598,
+                "max": 23755.437768176624
+              }
+            },
+            {
+              "repetition": 7,
+              "execution_index": 14,
+              "seconds": 20.031864583,
+              "admitted": 407000,
+              "completed": 407000,
+              "rows_found": 407000,
+              "errors": 0,
+              "interval_count": 407,
+              "value": 20678.531691080192,
+              "interval_stats": {
+                "count": 407,
+                "min": 12509.029955999486,
+                "p01": 14651.352818743731,
+                "median": 20678.531691080192,
+                "mean": 20485.579471873807,
+                "sigma": 1734.570436905876,
+                "p99": 23339.46966890045,
+                "max": 23708.737964436987
+              }
+            },
+            {
+              "repetition": 8,
+              "execution_index": 17,
+              "seconds": 20.016941958,
+              "admitted": 351000,
+              "completed": 351000,
+              "rows_found": 351000,
+              "errors": 0,
+              "interval_count": 351,
+              "value": 20365.130082981184,
+              "interval_stats": {
+                "count": 351,
+                "min": 1318.4043100556494,
+                "p01": 4307.852809009519,
+                "median": 20365.130082981184,
+                "mean": 19347.149788286126,
+                "sigma": 3324.8508017962095,
+                "p99": 22990.487685720032,
+                "max": 23745.825068401038
+              }
+            },
+            {
+              "repetition": 9,
+              "execution_index": 18,
+              "seconds": 20.007770791,
+              "admitted": 416000,
+              "completed": 416000,
+              "rows_found": 416000,
+              "errors": 0,
+              "interval_count": 416,
+              "value": 20956.820174742476,
+              "interval_stats": {
+                "count": 416,
+                "min": 11948.436569776875,
+                "p01": 15025.045022171784,
+                "median": 20956.820174742476,
+                "mean": 20931.929393284343,
+                "sigma": 1586.4779657076806,
+                "p99": 23325.83648723912,
+                "max": 24148.707353503556
+              }
+            }
+          ],
+          "aggregates": {
+            "count": 10,
+            "min": 18540.39206106345,
+            "p01": 18540.39206106345,
+            "median": 20593.04265591789,
+            "mean": 20331.25090372254,
+            "sigma": 823.1107037240319,
+            "p99": 21143.20421112881,
+            "max": 21143.20421112881
+          }
+        }
+      },
+      "verdict": "PASS"
+    }
+  ],
+  "verdict": "FAIL",
+  "rule": "All throughput floors and reference comparisons pass",
+  "source": {
+    "files": [
+      {
+        "commit": "f7513c5d42d458ae821e047af1a0704655f01e71",
+        "path": "docs/benchmarks/phase-g/sqlite-copy-results/20261206T001158Z-rand-m5/campaign.json",
+        "blob": "e3e6039fddd51cbb65e8395caf69506829abef0f",
+        "sha256": "cdbfecdf1baa770e6bcf00ca7c4605b16e2f2033d69d62fb9a5c66563054fcf9"
+      }
+    ],
+    "converter": "scripts/reports/benchmark/convert.py",
+    "version": "1"
+  }
+}
