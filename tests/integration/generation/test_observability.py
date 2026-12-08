@@ -6,6 +6,7 @@ import io
 import json
 import os
 import queue
+import re
 import signal
 import shlex
 import shutil
@@ -717,9 +718,28 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
             "GeneratedObservabilityIntegration.test_release_contract_sources",
             contract_runner,
         )
+        benchmark_command = shlex.split(checks["benchmark-pass"])
+        self.assertEqual(
+            benchmark_command[:3],
+            ["python3", "scripts/check_benchmark_tag.py", "--tag"],
+        )
+        self.assertEqual(len(benchmark_command), 4)
+        version = tomllib.loads((ROOT / "Cargo.toml").read_text())["workspace"][
+            "package"
+        ]["version"]
+        self.assertRegex(
+            benchmark_command[3], rf"^benchmark-v{re.escape(version)}-rc\.[0-9]+$"
+        )
+        rendered_checks = tomllib.loads(
+            (ROOT / "release/publish-preflight.toml").read_text()
+        )["checks"]
         self.assertEqual(
             checks["benchmark-pass"],
-            "python3 scripts/check_benchmark_tag.py",
+            next(
+                check["run"]
+                for check in rendered_checks
+                if check["id"] == "benchmark-pass"
+            ),
         )
         preflight = consumer["preflight_checks"]
         self.assertLess(
