@@ -52,7 +52,7 @@
    "finding": "run-phase-h.11.wave_end-quality_wave_review-f16"
   },
   {
-   "call": "duplicate",
+   "call": "fix",
    "fix_bead": "",
    "reason": "Fixed in run-phase-h.11.1 at 14a09ff.",
    "finding": "run-phase-h.11.wave_end-quality_wave_review-f18"
@@ -184,7 +184,7 @@
    "finding": "run-phase-h.11.wave_end-quality_wave_review-f29"
   },
   {
-   "call": "duplicate",
+   "call": "fix",
    "fix_bead": "",
    "reason": "Fixed in run-phase-h.11.1 at 14a09ff.",
    "finding": "run-phase-h.11.wave_end-quality_wave_review-f30"

@@ -89,7 +89,7 @@
   },
   {
    "finding": "run-3f8d.29",
-   "call": "declined",
+   "call": "fix",
    "fix_bead": "run-3f8d.44",
    "reason": "Accept only using CODE_SQLITE at writer/ops.rs:206 (net 0). Reject the two new constants (+2 lines)."
   },
@@ -143,7 +143,7 @@
   },
   {
    "finding": "run-3f8d.wave_end-quality_wave_review-f1",
-   "call": "duplicate",
+   "call": "fix",
    "fix_bead": "",
    "reason": "covered: records PR #316 (run-3f8d.11) per Rand ruling 01M97TJQCKV601SASE7P4MJYT1, which names ADR-RUN-0012/0301 explicitly; closes when Rand merges."
   },
@@ -155,25 +155,25 @@
   },
   {
    "finding": "run-3f8d.wave_end-quality_wave_review-f2",
-   "call": "duplicate",
+   "call": "fix",
    "fix_bead": "",
    "reason": "covered: records PR #316 (run-3f8d.11) per Rand ruling 01M97TJQCKV601SASE7P4MJYT1, which names ADR-RUN-0012/0301 explicitly; closes when Rand merges."
   },
   {
    "finding": "run-3f8d.wave_end-quality_wave_review-f3",
-   "call": "duplicate",
+   "call": "fix",
    "fix_bead": "",
    "reason": "covered: records PR #316 (run-3f8d.11) per Rand ruling 01M97TJQCKV601SASE7P4MJYT1, which names ADR-RUN-0012/0301 explicitly; closes when Rand merges."
   },
   {
    "finding": "run-3f8d.wave_end-quality_wave_review-f4",
-   "call": "duplicate",
+   "call": "fix",
    "fix_bead": "",
    "reason": "covered: records PR #316 (run-3f8d.11) per Rand ruling 01M97TJQCKV601SASE7P4MJYT1, which names ADR-RUN-0012/0301 explicitly; closes when Rand merges."
   },
   {
    "finding": "run-3f8d.wave_end-quality_wave_review-f5",
-   "call": "duplicate",
+   "call": "fix",
    "fix_bead": "",
    "reason": "covered: records PR #316 (run-3f8d.11) per Rand ruling 01M97TJQCKV601SASE7P4MJYT1, which names ADR-RUN-0012/0301 explicitly; closes when Rand merges."
   },
@@ -185,7 +185,7 @@
   },
   {
    "finding": "run-3f8d.wave_end-quality_wave_review-f8",
-   "call": "duplicate",
+   "call": "fix",
    "fix_bead": "",
    "reason": "covered: records PR #316 (run-3f8d.11) per Rand ruling 01M97TJQCKV601SASE7P4MJYT1, which names ADR-RUN-0012/0301 explicitly; closes when Rand merges. REQ-DBSQ-0021/0022 amended to the delivered surface."
   },
@@ -215,13 +215,13 @@
   },
   {
    "finding": "run-3f8d.wave_end-quality_wave_review-f14",
-   "call": "duplicate",
+   "call": "fix",
    "fix_bead": "",
    "reason": "run-3f8d.13."
   },
   {
    "finding": "run-3f8d.wave_end-quality_wave_review-f15",
-   "call": "duplicate",
+   "call": "fix",
    "fix_bead": "",
    "reason": "covered: records PR #316 (run-3f8d.11) per Rand ruling 01M97TJQCKV601SASE7P4MJYT1, which names ADR-RUN-0012/0301 explicitly; closes when Rand merges."
   },
@@ -275,7 +275,7 @@
   },
   {
    "finding": "run-3f8d.wave_end-quality_wave_review-f34",
-   "call": "fix",
+   "call": "declined",
    "fix_bead": "",
    "reason": "Into run-3f8d.40 only where removing a re-check is net negative."
   },
@@ -317,13 +317,13 @@
   },
   {
    "finding": "run-3f8d.wave_end-quality_wave_review-f41",
-   "call": "fix",
+   "call": "declined",
    "fix_bead": "",
    "reason": "Into run-3f8d.40: validate the timeout range in validate (move the check, net 0)."
   },
   {
    "finding": "run-3f8d.wave_end-quality_wave_review-f16",
-   "call": "declined",
+   "call": "fix",
    "fix_bead": "",
    "reason": "tokio net and unused features: run-3f8d.40. Hard-coded /usr/bin/python3 in two unit tests: accepted into run-3f8d.40 (use the python3 found on PATH, as contract.rs does). ErrorKind::Panicked is reserved by REQ-INV-0006: kept."
   },
