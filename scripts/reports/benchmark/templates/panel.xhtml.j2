@@ -1,0 +1,20 @@
+<!-- XHTML panel pattern adapted from sc-compose c4dd08c1ac35514102ed80c519819aac051e6e08, .claude/skills/html-report/templates/fuzz-run-agent.xhtml.j2; benchmark content replaces fuzz fields. -->
+<div xmlns="http://www.w3.org/1999/xhtml" class="report-panel">
+  <style type="text/css">.report-panel{font:14px/1.5 system-ui,sans-serif;color:#233047}.report-panel table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}.report-panel th,.report-panel td{padding:10px 12px;border-bottom:1px solid #e0e6ee;text-align:right;white-space:nowrap}.report-panel th:first-child,.report-panel td:first-child{text-align:left}.report-panel .table-wrap{overflow-x:auto}.report-panel dl{display:grid;grid-template-columns:8em minmax(0,1fr);gap:4px 16px}.report-panel dd{margin:0;overflow-wrap:anywhere}.report-panel dt{color:#66758a}.report-panel h3{margin-top:28px}.report-panel .pass{color:#097754}.report-panel .fail{color:#bf3348}</style>
+  <h2>{{ provenance.benchmark | title | e }} · {{ provenance.campaign_id | e }}</h2>
+  <p>{{ description | e }}</p>
+  <p><strong class="{{ verdict | lower | e }}">{{ verdict | e }}</strong> · {{ rule | e }}</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Case / unit</th><th>Side</th><th>Median</th><th>p99</th><th>σ</th><th>Min</th><th>Floor</th><th>Result</th></tr></thead>
+    <tbody>{% for metric in metrics %}{% for name, side in metric.sides | items %}
+      <tr><td>{{ metric.id | e }} <small>{{ metric.unit | e }}</small></td><td>{{ name | e }}</td>
+      {% for field in ['median','p99','sigma','min'] %}<td>{% if side.aggregates[field] is not none %}<span data-number="{{ side.aggregates[field] }}">{{ side.aggregates[field] }}</span>{% else %}—{% endif %}</td>{% endfor %}
+      <td>{% if metric.floor is not none %}<span data-number="{{ metric.floor }}">{{ metric.floor }}</span>{% else %}—{% endif %}</td>
+      <td class="{{ metric.verdict | lower | e }}">{% if name == 'atm-core' %}REFERENCE{% else %}{{ metric.verdict | e }}{% endif %}</td></tr>
+    {% endfor %}{% endfor %}</tbody>
+  </table></div>
+  {% if provenance.benchmark == 'monty' %}<p>Historical means only: median, p99 and σ are unavailable. See the exact data JSON for means and iteration counts.</p>{% endif %}
+  <h3>Measurement provenance</h3>
+  <dl><dt>Source</dt><dd>{{ provenance.measured_commit | e }}</dd><dt>Tag</dt><dd>{{ provenance.benchmark_tag | default('Unavailable', true) | e }}</dd><dt>UTC</dt><dd>{{ provenance.utc | e }}</dd><dt>Host / account</dt><dd>{{ provenance.host | e }} / {{ provenance.account | default('Unavailable', true) | e }}</dd><dt>Toolchain</dt><dd>{{ provenance.toolchain | default('Unavailable', true) | e }}</dd><dt>Profile / harness</dt><dd>{{ provenance.profile | default('Unavailable', true) | e }} / {{ provenance.harness | default('Unavailable', true) | e }}</dd>{% for name, sha in provenance.references | items %}<dt>{{ name | e }}</dt><dd>{{ sha | e }}</dd>{% endfor %}</dl>
+  {% if limitations %}<h3>Limits of comparison</h3><ul>{% for limit in limitations %}<li>{{ limit | e }}</li>{% endfor %}</ul>{% endif %}
+</div>

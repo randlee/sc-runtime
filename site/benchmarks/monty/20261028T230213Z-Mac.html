@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Benchmark results</title><link rel="stylesheet" href="../assets/report.css"></head>
+<body class="variant-b">
+<header><div class="topline"><span class="wordmark">Runtime / Benchmarks</span><nav><a href="../index.html">All results</a><a href="../index.json">Data</a></nav></div>
+<p class="eyebrow">Measured performance · retained campaign data</p>
+<h1>Compare the result.<br>Understand the range.</h1><p class="intro">Median performance across measured releases. Distributions stay visible, floors stay fixed, and failed campaigns stay in the picture.</p>
+<span class="tag">Release builds · controlled-host campaign history</span></header>
+<main>
+<script id="report-data" type="application/json">[{"description":"Historical sc-compose rendering comparisons. Reported means and iteration counts come from the original campaigns. Per-run distributions were not retained; missing percentiles are unavailable.","limitations":[],"metrics":[{"direction":"lower","floor":null,"id":"cli","rule":"Historical mean only; distribution unavailable","sides":{"sc_compose_cli_only":{"aggregates":{"count":30,"max":null,"mean":3.051487,"median":null,"min":null,"p99":null,"sigma":null},"runs":[]}},"unit":"ms","verdict":"MEASURED"},{"direction":"lower","floor":null,"id":"py_render","rule":"Historical mean only; distribution unavailable","sides":{"python_render_only":{"aggregates":{"count":30,"max":null,"mean":19.409991,"median":null,"min":null,"p99":null,"sigma":null},"runs":[]}},"unit":"ms","verdict":"MEASURED"},{"direction":"lower","floor":null,"id":"py_hook","rule":"Historical mean only; distribution unavailable","sides":{"cpython_hook (PythonHook::invoke)":{"aggregates":{"count":30,"max":null,"mean":21.288075,"median":null,"min":null,"p99":null,"sigma":null},"runs":[]}},"unit":"ms","verdict":"MEASURED"},{"direction":"lower","floor":null,"id":"monty","rule":"Historical mean only; distribution unavailable","sides":{"monty_host_bridge + sc-compose CLI":{"aggregates":{"count":30,"max":null,"mean":3.138726,"median":null,"min":null,"p99":null,"sigma":null},"runs":[]}},"unit":"ms","verdict":"MEASURED"},{"direction":"lower","floor":null,"id":"production_bridge","rule":"Historical mean only; distribution unavailable","sides":{"production monty_host bridge":{"aggregates":{"count":30,"max":null,"mean":13.74277,"median":null,"min":null,"p99":null,"sigma":null},"runs":[]}},"unit":"ms","verdict":"MEASURED"}],"provenance":{"account":null,"benchmark":"monty","benchmark_tag":null,"campaign_id":"20261028T230213Z-Mac","controlled_host":null,"harness":"crates/sc-cron/tests/sc_compose_bench.rs","host":"Mac","measured_commit":"2a1fffb4003c9797ea22c022617db80f8d3bc437","profile":"release","references":{},"repo":"https://github.com/randlee/sc-runtime","toolchain":"rustc 1.96.1 (31fca3adb 2026-06-26)","utc":"2026-10-28T23:02:13Z"},"rule":"Descriptive measurement; no threshold","source":{"converter":"scripts/reports/benchmark/convert.py","files":[{"blob":"89b4f4326a434e35c11293883706b732d253b509","commit":"f7513c5d42d458ae821e047af1a0704655f01e71","path":"site/reports/benchmark-monty/20261028T230213Z-Mac.campaign.json","sha256":"ee9256c681a8e01c0a575c65b8ddb7a40a2de4f7b6cea2355e4885e295ff227d"}],"version":"1"},"verdict":"MEASURED"}]</script>
+<section class="card">
+<!-- XHTML panel pattern adapted from sc-compose c4dd08c1ac35514102ed80c519819aac051e6e08, .claude/skills/html-report/templates/fuzz-run-agent.xhtml.j2; benchmark content replaces fuzz fields. -->
+<div xmlns="http://www.w3.org/1999/xhtml" class="report-panel">
+  <style type="text/css">.report-panel{font:14px/1.5 system-ui,sans-serif;color:#233047}.report-panel table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}.report-panel th,.report-panel td{padding:10px 12px;border-bottom:1px solid #e0e6ee;text-align:right;white-space:nowrap}.report-panel th:first-child,.report-panel td:first-child{text-align:left}.report-panel .table-wrap{overflow-x:auto}.report-panel dl{display:grid;grid-template-columns:8em minmax(0,1fr);gap:4px 16px}.report-panel dd{margin:0;overflow-wrap:anywhere}.report-panel dt{color:#66758a}.report-panel h3{margin-top:28px}.report-panel .pass{color:#097754}.report-panel .fail{color:#bf3348}</style>
+  <h2>Monty · 20261028T230213Z-Mac</h2>
+  <p>Historical sc-compose rendering comparisons. Reported means and iteration counts come from the original campaigns. Per-run distributions were not retained; missing percentiles are unavailable.</p>
+  <p><strong class="measured">MEASURED</strong> · Descriptive measurement; no threshold</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Case / unit</th><th>Side</th><th>Median</th><th>p99</th><th>σ</th><th>Min</th><th>Floor</th><th>Result</th></tr></thead>
+    <tbody>      <tr><td>cli <small>ms</small></td><td>sc_compose_cli_only</td>
+<td>—</td><td>—</td><td>—</td><td>—</td>      <td>—</td>
+      <td class="measured">MEASURED</td></tr>
+      <tr><td>py_render <small>ms</small></td><td>python_render_only</td>
+<td>—</td><td>—</td><td>—</td><td>—</td>      <td>—</td>
+      <td class="measured">MEASURED</td></tr>
+      <tr><td>py_hook <small>ms</small></td><td>cpython_hook (PythonHook::invoke)</td>
+<td>—</td><td>—</td><td>—</td><td>—</td>      <td>—</td>
+      <td class="measured">MEASURED</td></tr>
+      <tr><td>monty <small>ms</small></td><td>monty_host_bridge + sc-compose CLI</td>
+<td>—</td><td>—</td><td>—</td><td>—</td>      <td>—</td>
+      <td class="measured">MEASURED</td></tr>
+      <tr><td>production_bridge <small>ms</small></td><td>production monty_host bridge</td>
+<td>—</td><td>—</td><td>—</td><td>—</td>      <td>—</td>
+      <td class="measured">MEASURED</td></tr>
+</tbody>
+  </table></div>
+<p>Historical means only: median, p99 and σ are unavailable. See the exact data JSON for means and iteration counts.</p>  <h3>Measurement provenance</h3>
+  <dl><dt>Source</dt><dd>2a1fffb4003c9797ea22c022617db80f8d3bc437</dd><dt>Tag</dt><dd>Unavailable</dd><dt>UTC</dt><dd>2026-10-28T23:02:13Z</dd><dt>Host / account</dt><dd>Mac / Unavailable</dd><dt>Toolchain</dt><dd>rustc 1.96.1 (31fca3adb 2026-06-26)</dd><dt>Profile / harness</dt><dd>release / crates/sc-cron/tests/sc_compose_bench.rs</dd></dl>
+</div>
+</section>
+<div class="section-heading"><h2>Measurement distribution</h2></div><p class="legend">Body = mean ±1σ across run medians. Whiskers = min…p99. Dot = median. Sample details are available in the chart tooltip.</p><section class="grid" id="charts"></section>
+</main><footer>Statistics are derived from retained observations; missing historical values are shown as unavailable. Presentation does not determine release eligibility. Charts: Apache ECharts 5.6.0 (vendored locally).</footer>
+<script>window.benchmarkView = {variant: "b", linkPrefix: "../"};</script><script src="../assets/echarts-5.6.0.min.js"></script><script src="../assets/report.js"></script>
+</body></html>

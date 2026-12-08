@@ -1,0 +1,28 @@
+<!-- XHTML panel pattern adapted from sc-compose c4dd08c1ac35514102ed80c519819aac051e6e08, .claude/skills/html-report/templates/fuzz-run-agent.xhtml.j2; benchmark content replaces fuzz fields. -->
+<div xmlns="http://www.w3.org/1999/xhtml" class="report-panel">
+  <style type="text/css">.report-panel{font:14px/1.5 system-ui,sans-serif;color:#233047}.report-panel table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}.report-panel th,.report-panel td{padding:10px 12px;border-bottom:1px solid #e0e6ee;text-align:right;white-space:nowrap}.report-panel th:first-child,.report-panel td:first-child{text-align:left}.report-panel .table-wrap{overflow-x:auto}.report-panel dl{display:grid;grid-template-columns:8em minmax(0,1fr);gap:4px 16px}.report-panel dd{margin:0;overflow-wrap:anywhere}.report-panel dt{color:#66758a}.report-panel h3{margin-top:28px}.report-panel .pass{color:#097754}.report-panel .fail{color:#bf3348}</style>
+  <h2>Monty · 20261123T075626Z-rand-m5</h2>
+  <p>Historical sc-compose rendering comparisons. Reported means and iteration counts come from the original campaigns. Per-run distributions were not retained; missing percentiles are unavailable.</p>
+  <p><strong class="measured">MEASURED</strong> · Descriptive measurement; no threshold</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Case / unit</th><th>Side</th><th>Median</th><th>p99</th><th>σ</th><th>Min</th><th>Floor</th><th>Result</th></tr></thead>
+    <tbody>      <tr><td>cli <small>ms</small></td><td>sc_compose_cli_only</td>
+<td>—</td><td>—</td><td>—</td><td>—</td>      <td>—</td>
+      <td class="measured">MEASURED</td></tr>
+      <tr><td>py_render <small>ms</small></td><td>python_render_only</td>
+<td>—</td><td>—</td><td>—</td><td>—</td>      <td>—</td>
+      <td class="measured">MEASURED</td></tr>
+      <tr><td>py_hook <small>ms</small></td><td>cpython_hook (PythonHook::invoke)</td>
+<td>—</td><td>—</td><td>—</td><td>—</td>      <td>—</td>
+      <td class="measured">MEASURED</td></tr>
+      <tr><td>monty <small>ms</small></td><td>monty_host_bridge + sc-compose CLI</td>
+<td>—</td><td>—</td><td>—</td><td>—</td>      <td>—</td>
+      <td class="measured">MEASURED</td></tr>
+      <tr><td>production_bridge <small>ms</small></td><td>production monty_host bridge</td>
+<td>—</td><td>—</td><td>—</td><td>—</td>      <td>—</td>
+      <td class="measured">MEASURED</td></tr>
+</tbody>
+  </table></div>
+<p>Historical means only: median, p99 and σ are unavailable. See the exact data JSON for means and iteration counts.</p>  <h3>Measurement provenance</h3>
+  <dl><dt>Source</dt><dd>02512842388b2616719cc2239618122e596e0ce5</dd><dt>Tag</dt><dd>Unavailable</dd><dt>UTC</dt><dd>2026-11-23T07:56:26Z</dd><dt>Host / account</dt><dd>rand-m5 / Unavailable</dd><dt>Toolchain</dt><dd>rustc 1.98.1 (48a229cea 2026-09-01)</dd><dt>Profile / harness</dt><dd>release / crates/sc-cron/tests/sc_compose_bench.rs</dd></dl>
+</div>

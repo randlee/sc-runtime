@@ -1,0 +1,31 @@
+<!-- XHTML panel pattern adapted from sc-compose c4dd08c1ac35514102ed80c519819aac051e6e08, .claude/skills/html-report/templates/fuzz-run-agent.xhtml.j2; benchmark content replaces fuzz fields. -->
+<div xmlns="http://www.w3.org/1999/xhtml" class="report-panel">
+  <style type="text/css">.report-panel{font:14px/1.5 system-ui,sans-serif;color:#233047}.report-panel table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}.report-panel th,.report-panel td{padding:10px 12px;border-bottom:1px solid #e0e6ee;text-align:right;white-space:nowrap}.report-panel th:first-child,.report-panel td:first-child{text-align:left}.report-panel .table-wrap{overflow-x:auto}.report-panel dl{display:grid;grid-template-columns:8em minmax(0,1fr);gap:4px 16px}.report-panel dd{margin:0;overflow-wrap:anywhere}.report-panel dt{color:#66758a}.report-panel h3{margin-top:28px}.report-panel .pass{color:#097754}.report-panel .fail{color:#bf3348}</style>
+  <h2>Sqlite · 20261207T163841Z-rand-m5</h2>
+  <p>Ten alternating 20-second processes per side and case. Each run value is the median interval rate; the reported median is the median of ten run values. Writes use fresh connections and transactions include reference dispatch overhead. Read fanout and mixed workloads are excluded.</p>
+  <p><strong class="pass">PASS</strong> · All throughput floors and reference comparisons pass</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Case / unit</th><th>Side</th><th>Median</th><th>p99</th><th>σ</th><th>Min</th><th>Floor</th><th>Result</th></tr></thead>
+    <tbody>      <tr><td>write <small>operations/s</small></td><td>atm-core</td>
+<td><span data-number="44586.16997773155">44586.16997773155</span></td><td><span data-number="45362.27446444165">45362.27446444165</span></td><td><span data-number="788.053360943406">788.053360943406</span></td><td><span data-number="42704.4743613012">42704.4743613012</span></td>      <td><span data-number="140000">140000</span></td>
+      <td class="pass">REFERENCE</td></tr>
+      <tr><td>write <small>operations/s</small></td><td>sc-runtime</td>
+<td><span data-number="159790.46042718703">159790.46042718703</span></td><td><span data-number="160996.03740453135">160996.03740453135</span></td><td><span data-number="859.0325177631773">859.0325177631773</span></td><td><span data-number="158347.89938840858">158347.89938840858</span></td>      <td><span data-number="140000">140000</span></td>
+      <td class="pass">PASS</td></tr>
+      <tr><td>transaction <small>operations/s</small></td><td>atm-core</td>
+<td><span data-number="21564.85676596842">21564.85676596842</span></td><td><span data-number="21859.157643807517">21859.157643807517</span></td><td><span data-number="189.74858891559012">189.74858891559012</span></td><td><span data-number="21238.87744342052">21238.87744342052</span></td>      <td><span data-number="24000">24000</span></td>
+      <td class="pass">REFERENCE</td></tr>
+      <tr><td>transaction <small>operations/s</small></td><td>sc-runtime</td>
+<td><span data-number="25909.632032906797">25909.632032906797</span></td><td><span data-number="26094.473385886075">26094.473385886075</span></td><td><span data-number="216.4938727150144">216.4938727150144</span></td><td><span data-number="25274.970191963905">25274.970191963905</span></td>      <td><span data-number="24000">24000</span></td>
+      <td class="pass">PASS</td></tr>
+</tbody>
+  </table></div>
+  <h3>Measurement provenance</h3>
+  <dl><dt>Source</dt><dd>48f8ed02a4fc0c22bad8226768f141f639094c3b</dd><dt>Tag</dt><dd>benchmark-v0.5.0</dd><dt>UTC</dt><dd>2026-12-07T16:38:41Z</dd><dt>Host / account</dt><dd>rand-m5 / atmbench</dd><dt>Toolchain</dt><dd>rustc 1.98.1 (48a229cea 2026-09-01)
+binary: rustc
+commit-hash: 48a229ceaefd4985c50990b14116b6d856af0985
+commit-date: 2026-09-01
+host: aarch64-apple-darwin
+release: 1.98.1
+LLVM version: 22.1.8</dd><dt>Profile / harness</dt><dd>release / scripts/benchmark/sqlite/runtime</dd><dt>atm-core</dt><dd>08db61f4f4e5057b1f6b77301a9a6766b2224a1d</dd><dt>sc-runtime</dt><dd>48f8ed02a4fc0c22bad8226768f141f639094c3b</dd></dl>
+<h3>Limits of comparison</h3><ul><li>Owned reference backend omits LocalServiceRuntime forwarding.</li><li>Reference retains envelope/projection/FTS work.</li><li>Reference atomic operation includes a spawn_blocking hop.</li><li>Read-fanout and mixed-read cases omitted to fit the 450-line scope.</li><li>Transaction rates do not isolate Box allocation cost.</li></ul></div>

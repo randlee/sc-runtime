@@ -1,0 +1,31 @@
+<!-- XHTML panel pattern adapted from sc-compose c4dd08c1ac35514102ed80c519819aac051e6e08, .claude/skills/html-report/templates/fuzz-run-agent.xhtml.j2; benchmark content replaces fuzz fields. -->
+<div xmlns="http://www.w3.org/1999/xhtml" class="report-panel">
+  <style type="text/css">.report-panel{font:14px/1.5 system-ui,sans-serif;color:#233047}.report-panel table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}.report-panel th,.report-panel td{padding:10px 12px;border-bottom:1px solid #e0e6ee;text-align:right;white-space:nowrap}.report-panel th:first-child,.report-panel td:first-child{text-align:left}.report-panel .table-wrap{overflow-x:auto}.report-panel dl{display:grid;grid-template-columns:8em minmax(0,1fr);gap:4px 16px}.report-panel dd{margin:0;overflow-wrap:anywhere}.report-panel dt{color:#66758a}.report-panel h3{margin-top:28px}.report-panel .pass{color:#097754}.report-panel .fail{color:#bf3348}</style>
+  <h2>Hook · 20261208T073656Z-rand-m5</h2>
+  <p>Fifty cold and fifty warm invocations per kind through sc-cron with logging Off. Each call maps n=41 to n=42. Cold and warm latency are reported separately; no latency threshold applies.</p>
+  <p><strong class="measured">MEASURED</strong> · Descriptive measurement; no threshold</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Case / unit</th><th>Side</th><th>Median</th><th>p99</th><th>σ</th><th>Min</th><th>Floor</th><th>Result</th></tr></thead>
+    <tbody>      <tr><td>monty-cold <small>ms</small></td><td>monty</td>
+<td><span data-number="0.074708">0.074708</span></td><td><span data-number="0.7225">0.7225</span></td><td><span data-number="0.09175743115489012">0.09175743115489012</span></td><td><span data-number="0.058167">0.058167</span></td>      <td>—</td>
+      <td class="measured">MEASURED</td></tr>
+      <tr><td>monty-warm <small>ms</small></td><td>monty</td>
+<td><span data-number="0.0783955">0.0783955</span></td><td><span data-number="0.1125">0.1125</span></td><td><span data-number="0.021728384572259393">0.021728384572259393</span></td><td><span data-number="0.047625">0.047625</span></td>      <td>—</td>
+      <td class="measured">MEASURED</td></tr>
+      <tr><td>python-cold <small>ms</small></td><td>python</td>
+<td><span data-number="42.5336665">42.5336665</span></td><td><span data-number="54.793041">54.793041</span></td><td><span data-number="2.3722042301838977">2.3722042301838977</span></td><td><span data-number="41.766208">41.766208</span></td>      <td>—</td>
+      <td class="measured">MEASURED</td></tr>
+      <tr><td>python-warm <small>ms</small></td><td>python</td>
+<td><span data-number="42.267875">42.267875</span></td><td><span data-number="43.281292">43.281292</span></td><td><span data-number="0.35995766737792384">0.35995766737792384</span></td><td><span data-number="41.433708">41.433708</span></td>      <td>—</td>
+      <td class="measured">MEASURED</td></tr>
+      <tr><td>process-cold <small>ms</small></td><td>process</td>
+<td><span data-number="4.662521">4.662521</span></td><td><span data-number="5.433458">5.433458</span></td><td><span data-number="0.28332554933491194">0.28332554933491194</span></td><td><span data-number="4.227833">4.227833</span></td>      <td>—</td>
+      <td class="measured">MEASURED</td></tr>
+      <tr><td>process-warm <small>ms</small></td><td>process</td>
+<td><span data-number="4.755042">4.755042</span></td><td><span data-number="5.880625">5.880625</span></td><td><span data-number="0.305341775918305">0.305341775918305</span></td><td><span data-number="4.167083">4.167083</span></td>      <td>—</td>
+      <td class="measured">MEASURED</td></tr>
+</tbody>
+  </table></div>
+  <h3>Measurement provenance</h3>
+  <dl><dt>Source</dt><dd>69320c25bc91a3e090450ec67cb6ab4b32ed42f5</dd><dt>Tag</dt><dd>benchmark-v0.5.0-rc.2</dd><dt>UTC</dt><dd>2026-12-08T07:36:56Z</dd><dt>Host / account</dt><dd>rand-m5 / atmbench</dd><dt>Toolchain</dt><dd>rustc 1.98.1 (48a229cea 2026-09-01)</dd><dt>Profile / harness</dt><dd>release / scripts/benchmark/hook/harness</dd></dl>
+</div>
