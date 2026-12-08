@@ -1,8 +1,11 @@
 """Require clean source while allowing newly generated benchmark evidence."""
 
 from __future__ import annotations
+
 import getpass
 import html
+import os
+import re
 import socket
 import subprocess
 import tomllib
@@ -33,9 +36,17 @@ def require_clean_source(root: Path) -> None:
         raise ValueError(f"commit all source changes before measuring: {line}")
 
 
-def benchmark_tag(root: Path) -> str:
+def benchmark_tag(root: Path, tag: str | None = None, *, use_env: bool = True) -> str:
     version = tomllib.loads((root / "Cargo.toml").read_text())["workspace"]["package"]
-    return "benchmark-v" + version["version"]
+    default = "benchmark-v" + version["version"]
+    selected = (
+        tag
+        if tag is not None
+        else (os.environ.get("SC_BENCHMARK_TAG", default) if use_env else default)
+    )
+    if not re.fullmatch(re.escape(default) + r"(?:-rc\.[0-9]+)?", selected):
+        raise ValueError(f"benchmark tag must be {default} or {default}-rc.N")
+    return selected
 
 
 def on_controlled_host() -> bool:
