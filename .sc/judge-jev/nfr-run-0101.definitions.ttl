@@ -36,3 +36,8 @@ d:benchmark-campaign-data a jj:Definition ; jj:term "benchmark campaign data" ;
     jj:text "The committed campaign JSON file that names the measured source commit and records, for each implementation and case, every run's interval rates and error count, its run rates and its median rate." ;
     jj:source "scripts/check_benchmark_tag.py; scripts/benchmark/sqlite/evidence.py" ; jj:attachedTo a:benchmark-campaign-data .
 a:benchmark-campaign-data a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0101> .
+
+d:release-source a jj:Definition ; jj:term "release source" ;
+    jj:text "The commit a release is published from. Benchmark preflight measures it through the committed benchmark campaign data for the benchmark tag (benchmark-v<workspace-version>), whose measured source commit has the same content in every measured file (scripts/check_benchmark_tag.py)." ;
+    jj:source "scripts/check_benchmark_tag.py" ; jj:attachedTo a:release-source .
+a:release-source a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0101> .

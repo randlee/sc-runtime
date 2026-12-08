@@ -4658,10 +4658,10 @@ and optional adapters are documented in [the generated example](sc-cron/monty-ge
 
 ---
 
-## NFR-RUN-0101: Performance meets or exceeds atm-core
+## NFR-RUN-0101: SQLite and hook benchmark performance
 
 **Status:** Proposed
-**Version:** 0.3.0
+**Version:** 0.4.0
 **Created:** 2026-12-06
 **Last Updated:** 2026-12-08
 **Owner:** arch-ai
@@ -4672,9 +4672,7 @@ and optional adapters are documented in [the generated example](sc-cron/monty-ge
 
 - On the release source, the SQLite write benchmark MUST reach a median rate of at least 140,000 row writes per second.
 - On the release source, the SQLite transaction benchmark MUST reach a median rate of at least 24,000 row writes per second.
-- On the release source, the SQLite transaction benchmark MUST reach at least the median rate that atm-core reaches in the same benchmark on the same host.
 - On the release source, the SQLite write benchmark MUST complete with zero errors.
-- On the release source, the SQLite write benchmark MUST reach at least the median write rate of atm-core on the same host.
 - The hook benchmark MUST run the same hook through sc-cron as a monty-invoke job.
 - The hook benchmark MUST run that same hook through sc-cron as a Python job.
 - The hook benchmark MUST run that same hook through sc-cron as a bash job.
@@ -4688,13 +4686,13 @@ and optional adapters are documented in [the generated example](sc-cron/monty-ge
 
 ### Rationale
 
-Performance must meet or exceed the corresponding atm-core median for both SQLite cases; Rand raised the median floors to 140,000 row writes/s for write and 24,000 row writes/s for transaction after the phase-h campaign. The hook benchmark is a comparison; its pass threshold is open (phase-h PRD section 8, item 2).
+Rand raised the median floors to 140,000 row writes/s for write and 24,000 row writes/s for transaction after the phase-h campaign. The 2026-12-08 owner ruling removed the atm-core comparison; pass/fail is the sc-runtime floors and zero errors only. The hook benchmark is a comparison; its pass threshold is open (phase-h PRD section 8, item 2).
 
 ### Success Criteria
 
 **Acceptance Criteria:**
 
-- [ ] At the release tag, the measured SQLite write and transaction medians are at least 140,000 and 24,000 row writes per second, and each is at least the atm-core median on the same host.
+- [ ] At the release tag, the measured SQLite write and transaction medians are at least 140,000 and 24,000 row writes per second.
 - [ ] At the release tag, the SQLite write benchmark records zero errors.
 - [ ] At the release tag, cold and warm median and 99th percentile call latency are measured for each of the three hook jobs.
 
