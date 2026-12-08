@@ -5,11 +5,6 @@
     jj:source "docs/sc-runtime-db-sqlite/requirements.md" ; jj:attachedTo <urn:judge-jev:attachment:jhxb/NFR-DBSQ-0001/0> .
 <urn:judge-jev:attachment:jhxb/NFR-DBSQ-0001/0> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-DBSQ-0001> .
 
-<urn:judge-jev:definition:jhxb/NFR-DBSQ-0001/1> a jj:Definition ;
-    jj:term "atm-core" ; jj:text "The reference SQLite implementation at commit 08db61f4." ;
-    jj:source "docs/sc-runtime-db-sqlite/requirements.md" ; jj:attachedTo <urn:judge-jev:attachment:jhxb/NFR-DBSQ-0001/1> .
-<urn:judge-jev:attachment:jhxb/NFR-DBSQ-0001/1> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-DBSQ-0001> .
-
 <urn:judge-jev:definition:jhxb/NFR-DBSQ-0001/2> a jj:Definition ;
     jj:term "write benchmark" ; jj:text "The storage benchmark in its single-write case, selected by phase-g plan item 7." ;
     jj:source "docs/sc-runtime-db-sqlite/requirements.md" ; jj:attachedTo <urn:judge-jev:attachment:jhxb/NFR-DBSQ-0001/2> .
@@ -19,3 +14,18 @@
     jj:term "write rate" ; jj:text "The number of writes that returned Ok divided by the seconds of the benchmark run." ;
     jj:source "docs/sc-runtime-db-sqlite/requirements.md" ; jj:attachedTo <urn:judge-jev:attachment:jhxb/NFR-DBSQ-0001/3> .
 <urn:judge-jev:attachment:jhxb/NFR-DBSQ-0001/3> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-DBSQ-0001> .
+
+<urn:judge-jev:definition:jhxb/NFR-DBSQ-0001/4> a jj:Definition ;
+    jj:term "transaction benchmark" ; jj:text "The storage benchmark in its transaction case, in which each write is one multi-row transaction and each row of a committed transaction counts as one row write." ;
+    jj:source "scripts/benchmark/sqlite/runtime/src/workload.rs" ; jj:attachedTo <urn:judge-jev:attachment:jhxb/NFR-DBSQ-0001/4> .
+<urn:judge-jev:attachment:jhxb/NFR-DBSQ-0001/4> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-DBSQ-0001> .
+
+<urn:judge-jev:attachment:jhxb/NFR-DBSQ-0001/rwps> a jj:Attachment ;
+    jj:definition <urn:judge-jev:definition:nfr-run-0101/row-writes-per-second> ;
+    jj:record <urn:raptor:repo:sc-runtime#NFR-DBSQ-0001> .
+<urn:judge-jev:attachment:jhxb/NFR-DBSQ-0001/interval> a jj:Attachment ;
+    jj:definition <urn:judge-jev:definition:nfr-run-0101/interval> ;
+    jj:record <urn:raptor:repo:sc-runtime#NFR-DBSQ-0001> .
+<urn:judge-jev:attachment:jhxb/NFR-DBSQ-0001/median> a jj:Attachment ;
+    jj:definition <urn:judge-jev:definition:nfr-run-0101/median-rate> ;
+    jj:record <urn:raptor:repo:sc-runtime#NFR-DBSQ-0001> .

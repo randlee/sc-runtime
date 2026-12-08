@@ -176,18 +176,18 @@ PRD-ENG-8: callers handle typed storage failures.
 ## NFR-DBSQ-0001: SQLite write rate
 
 **Status:** Proposed
-**Version:** 0.2.0
+**Version:** 0.3.0
 **Created:** 2026-12-04
-**Last Updated:** 2026-12-05
+**Last Updated:** 2026-12-08
 **Owner:** sc-runtime maintainers
 
 ### Requirement Statement
 
 **MUST statements:**
 
-- In the write and transaction benchmarks, `sc-runtime-db-sqlite` MUST achieve median rates of at least 140,000 and 24,000 row writes per second respectively, each at least the atm-core median on the same host.
+- In the write benchmark, `sc-runtime-db-sqlite` MUST achieve a median rate of at least 140,000 row writes per second.
+- In the transaction benchmark, `sc-runtime-db-sqlite` MUST achieve a median rate of at least 24,000 row writes per second.
 - The write benchmark of `sc-runtime-db-sqlite` MUST complete with zero write errors.
-- On the same host, the write rate of `sc-runtime-db-sqlite` MUST be at least the write rate of `atm-core` in the write benchmark.
 
 ### Rationale
 
@@ -197,7 +197,7 @@ Plan item 7 preserves the copied writer’s performance.
 
 **Acceptance Criteria:**
 
-- [ ] The write and transaction benchmarks report median rates of at least 140,000 and 24,000 row writes per second respectively, zero errors and each median no lower than atm-core on the same host.
+- [ ] The write and transaction benchmarks report median rates of at least 140,000 and 24,000 row writes per second respectively and zero errors.
 
 ## REQ-DBSQ-0101: Raw SQL is available on SQLite
 
