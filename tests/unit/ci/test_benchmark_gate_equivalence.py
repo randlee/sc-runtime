@@ -129,6 +129,41 @@ class GateEquivalenceTests(unittest.TestCase):
                     with self.assertRaises(gate.GateError):
                         gate.check(f.root)
 
+    def test_lowered_floor_rejects_a_newly_generated_campaign(self):
+        for metric, configured in (("write", 140000), ("transaction", 24000)):
+            with self.subTest(metric=metric):
+                f = self.fixture()
+                config_path = f.root / "release/benchmark-report.toml"
+                config_path.write_text(
+                    config_path.read_text().replace(
+                        metric + " = " + str(configured), metric + " = 1000"
+                    )
+                )
+                f.commit("lower unmeasured floor before campaign publication")
+                f.reports()
+                path = next(
+                    (f.root / "site/reports/benchmark/data/sqlite").glob("*.json")
+                )
+                data = json.loads(path.read_text())
+                self.assertEqual(
+                    next(m for m in data["metrics"] if m["id"] == metric)["floor"], 1000
+                )
+                self.assertEqual(
+                    f.git(
+                        "log",
+                        "--diff-filter=M",
+                        "--format=%H",
+                        "HEAD",
+                        "--",
+                        str(path.relative_to(f.root)),
+                    ),
+                    "",
+                )
+                with self.assertRaisesRegex(
+                    GATE.GateError, "configured throughput floors changed"
+                ):
+                    GATE.check(f.root)
+
     def test_retired_comparison_is_not_a_new_gate_requirement(self):
         f = self.fixture()
 

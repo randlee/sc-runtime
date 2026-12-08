@@ -302,6 +302,8 @@ def check(root: Path = ROOT, tag: str | None = None) -> str:
         config = tomllib.loads((root / "release/benchmark-report.toml").read_text())
         if tuple(config["measured_paths"]) != MEASURED_PATHS:
             raise GateError("configured measured path set changed")
+        if config["sqlite"]["floors"] != {"write": 140000, "transaction": 24000}:
+            raise GateError("configured throughput floors changed")
         paths = []
         for benchmark in ("hook", "sqlite"):
             path, report = report_naming(root, commit, benchmark)
