@@ -137,6 +137,12 @@ def convert(payload, benchmark, campaign_id, config):
             for state in ("cold", "warm"):
                 samples = case[state + "_ns"]
                 values = [v / 1_000_000 for v in samples]
+                aggregates = stats(values)
+                aggregates["median"] = statistics.median(samples) / 1_000_000
+                aggregates["p99"] = (
+                    sorted(samples)[math.ceil(len(samples) * 0.99) - 1] / 1_000_000
+                )
+                result["revision"] = 1
                 result["metrics"].append(
                     dict(
                         id=case["kind"] + "-" + state,
@@ -152,7 +158,7 @@ def convert(payload, benchmark, campaign_id, config):
                                 samples=samples,
                                 sample_unit="ns",
                                 runs=[],
-                                aggregates=stats(values),
+                                aggregates=aggregates,
                             )
                         },
                     )
@@ -261,7 +267,11 @@ def main():
                 args.root
                 / "site/benchmarks"
                 / benchmark
-                / (report["provenance"]["campaign_id"] + ".json")
+                / (
+                    report["provenance"]["campaign_id"]
+                    + ("-report-1" if benchmark == "hook" else "")
+                    + ".json"
+                )
             )
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(json.dumps(report, indent=2, allow_nan=False) + "\n")

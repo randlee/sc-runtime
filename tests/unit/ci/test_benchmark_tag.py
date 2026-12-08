@@ -9,6 +9,7 @@ import shutil
 import statistics
 import subprocess
 import tempfile
+import tomllib
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
@@ -35,6 +36,8 @@ class BenchmarkTagGateTests(unittest.TestCase):
         self.write(".gitignore", "__pycache__/\n")
         self.write("Cargo.toml", '[workspace.package]\nversion = "1.2.3"\n')
         for name in (
+            "scripts/reports/benchmark/convert.py",
+            "release/benchmark-report.toml",
             "scripts/benchmark/check_gate.py",
             "scripts/benchmark/source_state.py",
             "scripts/benchmark/hook/campaign.py",
@@ -168,6 +171,7 @@ class BenchmarkTagGateTests(unittest.TestCase):
                     "medians": {side: statistics.median(rates[side]) for side in rates},
                 }
             raw = dict(
+                rustc="rustc 1.98.1 test",
                 host="rand-m5",
                 account="atmbench",
                 controlled_host=True,
@@ -206,6 +210,37 @@ class BenchmarkTagGateTests(unittest.TestCase):
                 rendered = "invalid test fixture"
             self.write(f"{GATE.SQLITE_REPORTS}/{name}.html", rendered)
         self.commit("benchmark evidence")
+        self.publish_data()
+
+    def publish_data(self):
+        converter = GATE.module_at(
+            self.root, "test_converter", "scripts/reports/benchmark/convert.py"
+        )
+        config = tomllib.loads(
+            (self.root / "release/benchmark-report.toml").read_text()
+        )
+        commit = self.git("rev-parse", "HEAD")
+        for benchmark, directory in (
+            ("hook", GATE.REPORTS),
+            ("sqlite", GATE.SQLITE_REPORTS),
+        ):
+            for path in (self.root / directory).glob("*.campaign.json"):
+                name = path.name.removesuffix(".campaign.json")
+                target = f"site/benchmarks/{benchmark}/{name}.json"
+                if (self.root / target).exists():
+                    continue
+                raw = json.loads(path.read_text())
+                result = converter.convert(raw, benchmark, name, config)
+                paths = [str(path.relative_to(self.root))]
+                if benchmark == "sqlite":
+                    paths += [raw["raw_campaign"], raw["raw_samples"]]
+                result["source"] = dict(
+                    files=[converter.source(self.root, commit, p) for p in paths],
+                    converter="scripts/reports/benchmark/convert.py",
+                    version=converter.VERSION,
+                )
+                self.write(target, json.dumps(result))
+        self.commit("report data")
 
     def refused(self, reason):
         with self.assertRaisesRegex(GATE.GateError, reason):
@@ -291,7 +326,7 @@ class BenchmarkTagGateTests(unittest.TestCase):
             tag=selected, bad=lambda p: p.update(benchmark_tag="benchmark-v1.2.3")
         )
         with self.assertRaisesRegex(
-            GATE.GateError, "SQLite report has wrong benchmark tag"
+            GATE.GateError, "sqlite campaign has wrong provenance or profile"
         ):
             GATE.check(self.root, selected)
 
@@ -442,6 +477,7 @@ class BenchmarkTagGateTests(unittest.TestCase):
         self.assertIn("<strong>FAIL</strong>: SQLite campaign did not pass", page)
         self.assertNotIn("zero errors", page)
         self.commit("failed campaign")
+        self.publish_data()
         self.refused("did not pass")
 
     def test_uncommitted_campaign_is_not_accepted(self):

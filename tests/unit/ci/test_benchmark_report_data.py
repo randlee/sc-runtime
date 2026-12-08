@@ -58,6 +58,16 @@ class ReportDataTests(unittest.TestCase):
             122534.33622967565,
         )
 
+    def test_hook_medians_match_integer_first_calculation(self):
+        for path in (ROOT / "site/benchmarks/hook").glob("*.json"):
+            data = json.loads(path.read_text())
+            for metric in data["metrics"]:
+                for side in metric["sides"].values():
+                    self.assertEqual(
+                        side["aggregates"]["median"],
+                        statistics.median(side["samples"]) / 1_000_000,
+                    )
+
     def test_schema(self):
         import jsonschema
 

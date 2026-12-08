@@ -84,22 +84,6 @@ def require_added_after(root: Path, commit: str, path: str) -> None:
         raise GateError(f"committed evidence {path} was changed after publication")
 
 
-def campaign_naming(root: Path, commit: str, directory: str) -> tuple[str, dict]:
-    listing = output(root, "ls-tree", "-r", "--name-only", "HEAD", "--", directory)
-    for path in sorted(listing.splitlines(), reverse=True):
-        if path.endswith(".campaign.json"):
-            try:
-                payload = json.loads(output(root, "show", f"HEAD:{path}"))
-            except ValueError as exc:
-                raise GateError(f"invalid campaign JSON: {path}") from exc
-            if not isinstance(payload, dict):
-                raise GateError(f"invalid campaign object: {path}")
-            if payload.get("git_sha") == commit:
-                require_added_after(root, commit, path)
-                return path, payload
-    raise GateError(f"no committed campaign under {directory} names commit {commit}")
-
-
 def module_at(root: Path, name: str, relative: str):
     spec = importlib.util.spec_from_file_location(name, root / relative)
     if spec is None or spec.loader is None:
@@ -110,7 +94,89 @@ def module_at(root: Path, name: str, relative: str):
     return module
 
 
+def report_naming(root, commit, benchmark):
+    directory = f"site/benchmarks/{benchmark}"
+    paths = output(root, "ls-tree", "-r", "--name-only", "HEAD", "--", directory)
+    candidates = []
+    for path in paths.splitlines():
+        if path.endswith(".json"):
+            payload = json.loads(output(root, "show", f"HEAD:{path}"))
+            provenance = payload.get("provenance", {})
+            if provenance.get("measured_commit") == commit:
+                key = (
+                    provenance["utc"],
+                    provenance["campaign_id"],
+                    payload.get("revision", 0),
+                )
+                candidates.append((key, path, payload))
+    if not candidates:
+        raise GateError(
+            f"no committed campaign under benchmark-{benchmark} data names commit {commit}"
+        )
+    candidates.sort(key=lambda item: item[0], reverse=True)
+    if len(candidates) > 1 and candidates[0][0] == candidates[1][0]:
+        raise GateError("ambiguous newest campaign revision")
+    _, path, payload = candidates[0]
+    require_added_after(root, commit, path)
+    return path, payload
+
+
+def verify_report(root, commit, tag, benchmark, report, config):
+    converter = module_at(
+        root, "report_converter", "scripts/reports/benchmark/convert.py"
+    )
+    provenance = report["provenance"]
+    if (
+        provenance["benchmark_tag"] != tag
+        or provenance["host"].split(".")[0] != config["controlled_host"]
+        or provenance["account"] != config["account"]
+        or provenance["controlled_host"] is not True
+        or provenance["profile"] != config["profile"]
+        or not str(provenance["toolchain"]).startswith(config["toolchain_prefix"])
+        or provenance["harness"] != config[benchmark]["harness"]
+    ):
+        raise GateError(
+            f"{benchmark} campaign has wrong provenance or profile (including benchmark tag)"
+        )
+    files = report["source"]["files"]
+    if not files:
+        raise GateError("missing original source files")
+    for entry in files:
+        if git(root, "merge-base", "--is-ancestor", entry["commit"], "HEAD").returncode:
+            raise GateError("source history is not an ancestor")
+        if converter.source(root, entry["commit"], entry["path"]) != entry:
+            raise GateError("source blob or SHA256 mismatch")
+        require_added_after(root, commit, entry["path"])
+    raw = json.loads(output(root, "show", f"{files[0]['commit']}:{files[0]['path']}"))
+    if benchmark == "hook":
+        module_at(
+            root, "hook_campaign", "scripts/benchmark/hook/campaign.py"
+        ).validate_gate(raw)
+        if raw.get("git_sha") != commit or raw.get("benchmark_tag") != tag:
+            raise GateError("hook campaign has wrong provenance or profile")
+    else:
+        if raw.get("benchmark_tag") != tag:
+            raise GateError("SQLite report has wrong benchmark tag")
+        module_at(
+            root, "sqlite_evidence", "scripts/benchmark/sqlite/evidence.py"
+        ).validate(raw, commit)
+    historical_config = dict(config, source_commit=files[0]["commit"])
+    reconstructed = converter.convert_file(
+        root, files[0]["path"], benchmark, historical_config
+    )
+    if reconstructed != report:
+        raise GateError("data JSON differs from recomputed historical source values")
+
+
 def check(root: Path = ROOT, tag: str | None = None) -> str:
+    """Validate data against retained Git blobs; presentation is never read.
+
+    Interval statistics in compact JSON are recomputed from the original Git
+    blobs. Missing history fails closed. The sole integration is sc-publish's
+    existing benchmark-pass check; this command never runs a benchmark.
+    """
+    import tomllib
+
     evidence_status = output(
         root,
         "status",
@@ -120,114 +186,35 @@ def check(root: Path = ROOT, tag: str | None = None) -> str:
         REPORTS,
         SQLITE_REPORTS,
         "docs/benchmarks/phase-h",
+        "site/benchmarks",
     )
     if evidence_status.strip():
         raise GateError("benchmark evidence must be committed")
     try:
         tag = benchmark_tag(root, tag, use_env=False)
-    except ValueError as exc:
-        raise GateError(str(exc)) from exc
-    commit = tag_commit(root, tag)
-    if git(root, "merge-base", "--is-ancestor", commit, "HEAD").returncode:
-        raise GateError(f"benchmark tag {tag} is not an ancestor of HEAD")
-    changed = output(
-        root, "diff", "--name-only", commit, "HEAD", "--", *MEASURED_PATHS
-    ).splitlines()
-    if changed:
-        raise GateError(
-            f"measured paths changed since {tag}:\n  " + "\n  ".join(changed)
-        )
-    hook_path, hook = campaign_naming(root, commit, REPORTS)
-    sqlite_path, sqlite = campaign_naming(root, commit, SQLITE_REPORTS)
-    try:
-        hook_module = module_at(
-            root, "hook_campaign", "scripts/benchmark/hook/campaign.py"
-        )
-        hook_module.validate_gate(hook)
-        if (
-            hook.get("benchmark_tag") != tag
-            or hook.get("host") != "rand-m5"
-            or hook.get("account") != "atmbench"
-            or hook.get("controlled_host") is not True
-            or hook.get("cargo_profile") != "release"
-            or hook.get("schema") != hook_module.CAMPAIGN_SCHEMA
-            or hook.get("harness") != "scripts/benchmark/hook/harness"
-            or not str(hook.get("rustc", "")).startswith("rustc 1.98.1 ")
-            or hook.get("report_html")
-            != Path(hook_path).name.removesuffix(".campaign.json") + ".html"
-        ):
-            raise ValueError("hook campaign has wrong provenance or profile")
-        hook_html = str(Path(hook_path).with_name(hook["report_html"]))
-        require_added_after(root, commit, hook_html)
-        if output(
-            root, "show", f"HEAD:{hook_html}"
-        ) != hook_module.render_campaign_html(hook):
-            raise ValueError("hook HTML differs from its JSON twin")
-        sqlite_module = module_at(
-            root, "sqlite_evidence", "scripts/benchmark/sqlite/evidence.py"
-        )
-        if sqlite.get("benchmark_tag") != tag:
-            raise ValueError("SQLite report has wrong benchmark tag")
-        summary = sqlite_module.validate(sqlite, commit)
-        raw_path, samples_path = sqlite["raw_campaign"], sqlite["raw_samples"]
-        prefix = "docs/benchmarks/phase-h/sqlite-write-results/"
-        if (
-            not raw_path.startswith(prefix)
-            or not samples_path.startswith(prefix)
-            or ".." in Path(raw_path).parts
-            or ".." in Path(samples_path).parts
-            or Path(raw_path).name != "campaign.json"
-            or Path(samples_path).name != "samples.jsonl"
-            or Path(raw_path).parent != Path(samples_path).parent
-            or Path(raw_path).parent.name
-            != Path(sqlite_path).name.removesuffix(".campaign.json")
-            or sqlite.get("report_html")
-            != Path(sqlite_path).name.removesuffix(".campaign.json") + ".html"
-            or sqlite.get("status") != "PASS"
-        ):
-            raise ValueError("invalid raw SQLite evidence paths")
-        require_added_after(root, commit, raw_path)
-        require_added_after(root, commit, samples_path)
-        raw = json.loads(output(root, "show", f"HEAD:{raw_path}"))
-        if raw != {
-            k: v
-            for k, v in sqlite.items()
-            if k
-            not in {
-                "git_sha",
-                "raw_campaign",
-                "raw_samples",
-                "status",
-                "report_html",
-                "benchmark_tag",
-            }
-        }:
-            raise ValueError("SQLite report differs from raw campaign")
-        samples = [
-            json.loads(line)
-            for line in output(root, "show", f"HEAD:{samples_path}").splitlines()
-        ]
-        recorded = [
-            row
-            for case in ("write", "transaction")
-            for side in ("sc-runtime", "atm-core")
-            for row in raw["cases"][case]["runs"][side]
-        ]
-        if len(samples) != 40 or sorted(
-            samples, key=lambda x: (x["case"], x["side"], x["repetition"])
-        ) != sorted(recorded, key=lambda x: (x["case"], x["side"], x["repetition"])):
-            raise ValueError("SQLite raw samples differ from campaign")
-        sqlite_html = sqlite_path.removesuffix(".campaign.json") + ".html"
-        require_added_after(root, commit, sqlite_html)
-        if output(root, "show", f"HEAD:{sqlite_html}") != sqlite_module.render(
-            sqlite, summary
-        ):
-            raise ValueError("SQLite HTML differs from its JSON twin")
+        commit = tag_commit(root, tag)
+        if git(root, "merge-base", "--is-ancestor", commit, "HEAD").returncode:
+            raise GateError(f"benchmark tag {tag} is not an ancestor of HEAD")
+        changed = output(
+            root, "diff", "--name-only", commit, "HEAD", "--", *MEASURED_PATHS
+        ).splitlines()
+        if changed:
+            raise GateError(
+                f"measured paths changed since {tag}:\n  " + "\n  ".join(changed)
+            )
+        config = tomllib.loads((root / "release/benchmark-report.toml").read_text())
+        if tuple(config["measured_paths"]) != MEASURED_PATHS:
+            raise GateError("configured measured path set changed")
+        paths = []
+        for benchmark in ("hook", "sqlite"):
+            path, report = report_naming(root, commit, benchmark)
+            verify_report(root, commit, tag, benchmark, report, config)
+            paths.append(path)
     except Exception as exc:
         if isinstance(exc, GateError):
             raise
         raise GateError(str(exc)) from exc
-    return f"{tag} at {commit}; hook {hook_path}; SQLite {sqlite_path}; measured paths unchanged"
+    return f"{tag} at {commit}; data {', '.join(paths)}; measured paths unchanged"
 
 
 def main() -> int:
