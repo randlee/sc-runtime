@@ -1,0 +1,10 @@
+Authoritative serial campaign; lead quiet policy excludes team workloads; retained OS contention as observed, no numeric quiet threshold.
+SC_BENCHMARK_TAG=benchmark-v0.5.0-rc.2
+69320c25bc91a3e090450ec67cb6ab4b32ed42f5
+69320c25bc91a3e090450ec67cb6ab4b32ed42f5
+hook_start=2026-12-08T07:36:56.032944+00:00
+hook_exit=0
+hook_end=2026-12-08T07:37:01.348062+00:00
+sqlite_start=2026-12-08T07:37:01.363897+00:00
+sqlite_exit=0
+sqlite_end=2026-12-08T07:50:23.748024+00:00

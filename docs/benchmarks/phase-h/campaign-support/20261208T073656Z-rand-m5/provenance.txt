@@ -1,0 +1,21 @@
+Tue Dec  8 07:26:45 UTC 2026
+rand-m5.local
+atmbench
+69320c25bc91a3e090450ec67cb6ab4b32ed42f5
+cd74b0c8556a831620035514047d9575196b1be9
+69320c25bc91a3e090450ec67cb6ab4b32ed42f5
+rustc 1.98.1 (48a229cea 2026-09-01)
+cargo 1.98.1 (797e8a9bc 2026-08-05)
+Python 3.14.7
+Python 3.9.6
+just 1.58.0
+ProductName:		macOS
+ProductVersion:		27.2.1
+BuildVersion:		26B131
+SC_BENCHMARK_TAG=benchmark-v0.5.0-rc.2
+PATH=/Users/atmbench/.cargo/bin:/opt/homebrew/bin:/Users/atmbench/.cargo/bin:/usr/bin:/bin:/usr/sbin:/sbin
+DEVELOPER_DIR=/Applications/Xcode-26.6.0.app/Contents/Developer
+SDKROOT=/Applications/Xcode-26.6.0.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.5.sdk
+CARGO_TARGET_DIR=/Users/atmbench/atm-evidence/phase-h-release-20261208-69320c25/target
+9efcf8d3cb8ea5ead179f3c4620cc4f0cf034fbf3a15fcec74ba6b898f5c1489  Cargo.lock
+6c98846450ce09dbe0c00d3d572fc7e8870216d5684cd822861e2407e7c716c9  /Users/atmbench/atm-evidence/phase-g2-copy-4b2a54b/reference-probe
