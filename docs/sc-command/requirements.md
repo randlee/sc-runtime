@@ -436,7 +436,7 @@ crate means every SC daemon maps the same error kind to the same status.
 ## REQ-CMD-0005: `into_mcp()` to rmcp `CallToolResult` (`server` feature)
 
 **Status:** Active  
-**Version:** 1.0.0  
+**Version:** 1.0.1  
 
 ### Requirement Statement
 
@@ -481,6 +481,8 @@ code `ENVELOPE.SERIALIZATION`. An `OpError` is not this `Err`.
 
 **MUST statements:**
 
+- When the `server` feature is enabled, `sc-command` MUST export the trait `sc_command::IntoMcp` as public API.
+- The trait `sc_command::IntoMcp` MUST have `into_mcp()` as its only method.
 - When the `server` feature is enabled, `sc-command` MUST implement its exported trait `sc_command::IntoMcp` for `Result<T, OpError>` where `T: serde::Serialize`.
 - `into_mcp()` MUST first form the same envelope that `Envelope::<T>::from(result)` produces (JSON keys `version`, `ok`, `data`, `error`; [REQ-CMD-0001](requirements.md) and [REQ-CMD-0003](requirements.md)).
 - `into_mcp()` MUST place the envelope it formed, as JSON, in the content of the `CallToolResult` it returns.
@@ -536,6 +538,11 @@ the same JSON as a string.
 5. `cargo test -p sc-command --features server` exits 0, and
    `grep -rn "rmcp" crates/sc-command/src` shows every occurrence is inside
    an item or module gated by `#[cfg(feature = "server")]`.
+6. A doc test compiled with `--features server`, outside the crate, writes
+   `use sc_command::IntoMcp;` and calls `into_mcp()` on a
+   `Result<T, OpError>` for a serializable `T`; it compiles. The existing
+   `IntoMcp` doc test in `crates/sc-command/src/server.rs` is such a test. In the `pub trait IntoMcp` item
+   of `crates/sc-command/src`, `into_mcp` is the only `fn`.
 
 ---
 
