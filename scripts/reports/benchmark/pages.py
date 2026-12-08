@@ -135,11 +135,11 @@ def provenance_rows(report):
             value = value.splitlines()[0]
         rows.append(dict(label=label, value=value))
     rows.extend(
-        dict(label=label, value=fmt(p["attestation"]["machine"][key]) + " *")
+        dict(label=label, value=fmt(p["attestation"]["machine"][key]) + " · attested at conversion (rand-m5)")
         for key, label in UI["machine_labels"].items()
     )
     if "python" in p:
-        marker = "" if p["python"]["classification"] == "recorded at run" else " *"
+        marker = "" if p["python"]["classification"] == "recorded at run" else " · attested at conversion (rand-m5)"
         rows.append(dict(label="Python", value=p["python"]["value"] + marker))
     return rows
 
@@ -447,9 +447,7 @@ def build_pages(root, reports, config):
             charts=charts,
             sections=sections,
             percentile_method=runs[0]["percentile_method"],
-            provenance_note="* attested: captured on rand-m5 "
-            + runs[0]["provenance"]["attestation"]["captured_utc"][:10]
-            + ", owner statement",
+            provenance_note="Attested fields: attested at conversion (rand-m5). Details are retained in the JSON.",
             source_data=[
                 f"../data/{benchmark}/{r['provenance']['campaign_id']}-report-3.json"
                 for r in runs

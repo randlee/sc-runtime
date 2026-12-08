@@ -463,29 +463,29 @@
         },
         {
           "label": "Model",
-          "value": "MacBook Pro (Mac17,7) *"
+          "value": "MacBook Pro (Mac17,7) \u00b7 attested at conversion (rand-m5)"
         },
         {
           "label": "CPU",
-          "value": "Apple M5 Max *"
+          "value": "Apple M5 Max \u00b7 attested at conversion (rand-m5)"
         },
         {
           "label": "Cores",
-          "value": "18 physical / 18 logical *"
+          "value": "18 physical / 18 logical \u00b7 attested at conversion (rand-m5)"
         },
         {
           "label": "Memory",
-          "value": "128 GB *"
+          "value": "128 GB \u00b7 attested at conversion (rand-m5)"
         },
         {
           "label": "OS",
-          "value": "macOS 27.2.1 (26B131) *"
+          "value": "macOS 27.2.1 (26B131) \u00b7 attested at conversion (rand-m5)"
         }
       ]
     }
   ],
   "percentile_method": "Chart percentiles use Hyndman\u2013Fan type 7 linear interpolation: h=(N\u22121)p, linear between adjacent ordered observations (NumPy default). Aggregate p01/p99 retain the qualified nearest-rank definition; recorded hook p99 is unchanged. Median is the arithmetic median.",
-  "provenance_note": "* attested: captured on rand-m5 2026-12-08, owner statement",
+  "provenance_note": "Attested fields: attested at conversion (rand-m5). Details are retained in the JSON.",
   "source_data": [
     "../data/sqlite/20261208T073701Z-rand-m5-report-3.json"
   ]

@@ -320,3 +320,19 @@ class ReportDataTests(unittest.TestCase):
         )
         for path in (ROOT / "site/reports/benchmark/data").glob("*/*-report-3.json"):
             jsonschema.validate(json.loads(path.read_text()), schema)
+
+    def test_python_provenance_distinguishes_recorded_and_attested(self):
+        base = ROOT / "site/reports/benchmark"
+        for campaign, release, recorded in (
+            ("20261207T163836Z", "v0.5.0", True),
+            ("20261208T073656Z", "v0.5.0-rc.2", False),
+        ):
+            data = json.loads((base / f"data/hook/{campaign}-rand-m5-report-3.json").read_text())
+            python = data["provenance"]["python"]
+            self.assertEqual(python["value"], "Python 3.9.6")
+            self.assertEqual(python["classification"] == "recorded at run", recorded)
+            page = json.loads((base / f"pages/hook-benchmark-{release}.json").read_text())
+            fields = {row["label"]: row["value"] for row in page["sections"][0]["provenance"]}
+            self.assertEqual("attested at conversion (rand-m5)" in fields["Python"], not recorded)
+            for label in page["ui"]["machine_labels"].values():
+                self.assertIn("attested at conversion (rand-m5)", fields[label])
