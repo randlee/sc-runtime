@@ -191,8 +191,8 @@
   },
   {
    "finding": "run-3f8d.wave_end-quality_wave_review-f9",
-   "call": "duplicate",
-   "fix_bead": "",
+   "call": "fix",
+   "fix_bead": "run-3f8d.16",
    "reason": "done in PR #316 (run-3f8d.16)."
   },
   {
@@ -281,8 +281,8 @@
   },
   {
    "finding": "run-3f8d.wave_end-quality_wave_review-f35",
-   "call": "duplicate",
-   "fix_bead": "",
+   "call": "fix",
+   "fix_bead": "run-3f8d.40",
    "reason": "run-3f8d.40."
   },
   {
@@ -341,8 +341,8 @@
   },
   {
    "finding": "run-3f8d.wave_end-quality_wave_review-f20",
-   "call": "declined",
-   "fix_bead": "",
+   "call": "fix",
+   "fix_bead": "run-3f8d.45",
    "reason": "Store duplication is run-3f8d.45; replacing the schema EngineStore taxonomy is out of phase-h scope."
   },
   {
@@ -353,20 +353,20 @@
   },
   {
    "finding": "run-3f8d.wave_end-quality_wave_review-f26",
-   "call": "duplicate",
-   "fix_bead": "",
+   "call": "fix",
+   "fix_bead": "run-3f8d.45",
    "reason": "run-3f8d.45."
   },
   {
    "finding": "run-3f8d.wave_end-quality_wave_review-f27",
-   "call": "duplicate",
-   "fix_bead": "",
+   "call": "fix",
+   "fix_bead": "run-3f8d.40",
    "reason": "run-3f8d.40."
   },
   {
    "finding": "run-3f8d.wave_end-quality_wave_review-f28",
-   "call": "duplicate",
-   "fix_bead": "",
+   "call": "fix",
+   "fix_bead": "run-3f8d.40",
    "reason": "run-3f8d.40."
   },
   {
@@ -383,8 +383,8 @@
   },
   {
    "finding": "run-3f8d.wave_end-quality_wave_review-f33",
-   "call": "duplicate",
-   "fix_bead": "",
+   "call": "fix",
+   "fix_bead": "run-3f8d.40",
    "reason": "run-3f8d.40."
   }
  ]

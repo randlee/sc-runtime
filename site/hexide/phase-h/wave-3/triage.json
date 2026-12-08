@@ -275,8 +275,8 @@
   },
   {
    "finding": "run-49h5.wave_end-quality_wave_review-f27",
-   "call": "duplicate",
-   "fix_bead": "",
+   "call": "fix",
+   "fix_bead": "run-faw6.2",
    "reason": "duplicate"
   },
   {
@@ -317,8 +317,8 @@
   },
   {
    "finding": "run-49h5.wave_end-quality_wave_review-f19",
-   "call": "duplicate",
-   "fix_bead": "",
+   "call": "fix",
+   "fix_bead": "run-faw6.2",
    "reason": "duplicate"
   },
   {
