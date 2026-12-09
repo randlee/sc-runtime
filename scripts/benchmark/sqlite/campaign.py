@@ -5,21 +5,26 @@ from __future__ import annotations
 import argparse
 from datetime import datetime, timezone
 import hashlib
+import json
 import os
 from pathlib import Path
+import statistics
 import subprocess
 import sys
+import tempfile
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "scripts/benchmark"))
-from source_state import on_controlled_host, require_clean_source  # noqa: E402
+from source_state import benchmark_tag, on_controlled_host, require_clean_source  # noqa: E402
+from panel_data import make_vars  # noqa: E402
+from thresholds import load_thresholds  # noqa: E402
 
 RUNNER = (
     ROOT
     / "docs/benchmarks/phase-g/sqlite-copy-results/20261206T001158Z-rand-m5/measured-campaign.py.txt"
 )
 MANIFEST = ROOT / "scripts/benchmark/sqlite/runtime/Cargo.toml"
-RESULTS = ROOT / "docs/benchmarks/phase-h/sqlite-write-results"
+RESULTS = Path(tempfile.gettempdir()) / "sc-runtime-benchmarks/sqlite"
 REFERENCE = "08db61f4f4e5057b1f6b77301a9a6766b2224a1d"
 REFERENCE_HASH = "6c98846450ce09dbe0c00d3d572fc7e8870216d5684cd822861e2407e7c716c9"
 
@@ -103,14 +108,79 @@ def run_campaign() -> Path:
         result = subprocess.run(
             cmd, cwd=ROOT, stdout=samples, stderr=errors, check=False
         )
+    campaign_file = output / "campaign.json"
+    try:
+        campaign = (
+            json.loads(campaign_file.read_text()) if campaign_file.exists() else {}
+        )
+    except (OSError, ValueError):
+        campaign = {}
+    if not isinstance(campaign, dict):
+        campaign = {}
+    campaign["git_sha"] = git(ROOT, "rev-parse", "HEAD")
+    campaign["branch"] = git(ROOT, "branch", "--show-current") or "unavailable"
+    campaign["cargo_profile"] = "release"
+    campaign["harness"] = "scripts/benchmark/sqlite/runtime"
+    campaign["benchmark_tag"] = benchmark_tag(ROOT)
+    measurements = [
+        (
+            case,
+            "row writes/s",
+            data.get("rates", {}).get("sc-runtime", []),
+            floor,
+            "PASS"
+            if data.get("rates", {}).get("sc-runtime")
+            and len(data.get("runs", {}).get("sc-runtime", []))
+            == len(data["rates"]["sc-runtime"])
+            and statistics.median(data["rates"]["sc-runtime"]) >= floor
+            and all(
+                sample.get("errors") == 0
+                and sample.get("admitted")
+                == sample.get("completed")
+                == sample.get("rows_found")
+                for sample in data.get("runs", {}).get("sc-runtime", [])
+            )
+            else "FAIL",
+        )
+        for case, floor in load_thresholds(ROOT)["sqlite"].items()
+        if (data := campaign.get("cases", {}).get(case))
+    ]
+    timestamp = datetime.strptime(name[:16], "%Y%m%dT%H%M%SZ").strftime(
+        "%Y-%m-%dT%H:%M:%SZ"
+    )
+    panel = make_vars(
+        "sqlite",
+        campaign,
+        name,
+        timestamp,
+        "PASS" if result.returncode == 0 else "FAIL",
+        measurements,
+        campaign.get("error", "")
+        or (f"SQLite runner exited {result.returncode}" if result.returncode else ""),
+    )
+    counts = {len(item[2]) for item in measurements if item[2]}
+    if len(measurements) == 2 and len(counts) == 1:
+        count = counts.pop()
+        panel["what_is_tested"] = (
+            f"{count} alternating 20-second processes per side and case. Each run value "
+            f"is the median interval rate; the reported median is the median of {count} "
+            "run values. Writes use fresh connections. Read fanout and mixed workloads are excluded."
+        )
+    else:
+        panel["what_is_tested"] = (
+            "The run did not produce complete SQLite measurements."
+        )
+    panel_path = ROOT / "site/reports/benchmark/data" / f"sqlite-{name}.json"
+    panel_path.parent.mkdir(parents=True, exist_ok=True)
+    panel_path.write_text(json.dumps(panel, indent=2) + "\n", encoding="utf-8")
     (output / "runtime-sha256.txt").write_text(
         hashlib.sha256(runtime.read_bytes()).hexdigest() + "\n", encoding="utf-8"
     )
     if result.returncode:
         raise ValueError(
-            f"SQLite campaign failed ({result.returncode}); raw evidence retained at {output}"
+            f"SQLite campaign failed ({result.returncode}); temporary measurements at {output}"
         )
-    print(f"retained {output.relative_to(ROOT)}")
+    print(f"temporary measurements at {output}")
     return output
 
 
@@ -138,8 +208,8 @@ def main() -> int:
                 "git",
                 "add",
                 "--",
-                "docs/benchmarks/phase-h",
                 "site/reports/benchmark-sqlite",
+                "site/reports/benchmark/data",
             ],
             cwd=ROOT,
             check=True,
@@ -158,7 +228,7 @@ def main() -> int:
             cwd=ROOT,
             check=True,
         )
-        print("run benchmark-publish sqlite to stage the report and raw evidence")
+        print("run benchmark-publish sqlite to stage the report")
     return 0
 
 

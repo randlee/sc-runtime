@@ -35,7 +35,9 @@ class BenchmarkTagGateTests(unittest.TestCase):
         self.write(".gitignore", "__pycache__/\n")
         self.write("Cargo.toml", '[workspace.package]\nversion = "1.2.3"\n')
         for name in (
-            "scripts/benchmark/check_gate.py",
+            "scripts/benchmark/thresholds.py",
+            "release/benchmark-thresholds.toml",
+            "scripts/benchmark/panel_data.py",
             "scripts/benchmark/source_state.py",
             "scripts/benchmark/hook/campaign.py",
             "scripts/benchmark/sqlite/evidence.py",
@@ -79,6 +81,8 @@ class BenchmarkTagGateTests(unittest.TestCase):
         bad=None,
         hook_bad=None,
         tag="benchmark-v1.2.3",
+        repetitions=11,
+        commit=True,
     ):
         sha = sha or self.measured
         name = "20260101T000000Z-rand-m5"
@@ -88,7 +92,7 @@ class BenchmarkTagGateTests(unittest.TestCase):
             )
             cases = []
             for kind in ("monty", "python", "process"):
-                samples = [1_000_000] * 50
+                samples = [100_000] * 50
                 cases.append(
                     dict(
                         kind=kind,
@@ -96,10 +100,10 @@ class BenchmarkTagGateTests(unittest.TestCase):
                         output=[{"n": 42}],
                         cold_ns=samples,
                         warm_ns=samples,
-                        cold_median_ms=1.0,
-                        cold_p99_ms=1.0,
-                        warm_median_ms=1.0,
-                        warm_p99_ms=1.0,
+                        cold_median_ms=0.1,
+                        cold_p99_ms=0.1,
+                        warm_median_ms=0.1,
+                        warm_p99_ms=0.1,
                     )
                 )
             payload = dict(
@@ -155,7 +159,7 @@ class BenchmarkTagGateTests(unittest.TestCase):
                             interval_count=10,
                             interval_rates=[rate] * 10,
                         )
-                        for i in range(10)
+                        for i in range(repetitions)
                     ]
                     samples.extend(runs[side])
                 rates = {
@@ -197,19 +201,220 @@ class BenchmarkTagGateTests(unittest.TestCase):
                             for x in case["runs"][side]
                         ]
                         case["medians"][side] = statistics.median(case["rates"][side])
+            report = {
+                key: value
+                for key, value in payload.items()
+                if key not in ("cases", "raw_campaign", "raw_samples")
+            }
+            report["cases"] = {
+                case: {
+                    "medians": data["medians"],
+                    "sample_count": {
+                        side: len(data["runs"][side])
+                        for side in ("sc-runtime", "atm-core")
+                    },
+                    "zero_errors": all(
+                        row["errors"] == 0 for row in data["runs"]["sc-runtime"]
+                    ),
+                    "equal_rows": all(
+                        row["admitted"] == row["completed"] == row["rows_found"]
+                        for row in data["runs"]["sc-runtime"]
+                    ),
+                }
+                for case, data in payload["cases"].items()
+            }
             self.write(
-                f"{GATE.SQLITE_REPORTS}/{name}.campaign.json", json.dumps(payload)
+                f"{GATE.SQLITE_REPORTS}/{name}.campaign.json", json.dumps(report)
+            )
+            medians = {
+                case: data["medians"]["sc-runtime"]
+                for case, data in report["cases"].items()
+            }
+            panel = {
+                "kind": "sqlite",
+                "release": tag,
+                "run": {
+                    "title": name,
+                    "verdict": "PASS",
+                    "provenance": {
+                        "commit": sha,
+                        "tag": tag,
+                        "machine": "rand-m5",
+                        "account": "atmbench",
+                        "profile": "release",
+                    },
+                    "rows": [
+                        {
+                            "cells": [
+                                series + " / test",
+                                "",
+                                "",
+                                "",
+                                "",
+                                "",
+                                "",
+                                str(repetitions),
+                            ]
+                        }
+                        for series in medians
+                    ],
+                },
+                "charts": [
+                    {
+                        "data": {
+                            "points": [
+                                {"series": series, "median": median}
+                                for series, median in medians.items()
+                            ]
+                        }
+                    }
+                ],
+            }
+            self.write(
+                f"site/reports/benchmark/data/sqlite-{name}.json", json.dumps(panel)
             )
             try:
-                rendered = mod.render(payload, mod.validate(payload, sha))
+                rendered = mod.render(report, mod.validate_report(report, sha))
             except ValueError:
                 rendered = "invalid test fixture"
             self.write(f"{GATE.SQLITE_REPORTS}/{name}.html", rendered)
-        self.commit("benchmark evidence")
+        if commit:
+            self.commit("benchmark evidence")
+
+    def test_summary_reports_pass_without_committed_raw_measurements(self):
+        self.tag()
+        self.reports(repetitions=11, commit=False)
+        name = "20260101T000000Z-rand-m5"
+        hook_path = self.root / GATE.REPORTS / f"{name}.campaign.json"
+        hook = json.loads(hook_path.read_text())
+        for case in hook["cases"]:
+            for state in ("cold", "warm"):
+                case[f"{state}_count"] = len(case.pop(f"{state}_ns"))
+        hook["status"] = "PASS"
+        hook_path.write_text(json.dumps(hook))
+        hook_module = GATE.module_at(
+            self.root, "summary_hook", "scripts/benchmark/hook/campaign.py"
+        )
+        (hook_path.with_name(name + ".html")).write_text(
+            hook_module.render_campaign_html(hook)
+        )
+        sqlite_path = self.root / GATE.SQLITE_REPORTS / f"{name}.campaign.json"
+        sqlite = json.loads(sqlite_path.read_text())
+        raw = self.root / "docs/benchmarks/phase-h/sqlite-write-results" / name
+        shutil.rmtree(raw)
+        for kind, report, medians in (
+            (
+                "hook",
+                hook,
+                {
+                    f"{case['kind']}-{state}": case[f"{state}_median_ms"]
+                    for case in hook["cases"]
+                    for state in ("cold", "warm")
+                },
+            ),
+            (
+                "sqlite",
+                sqlite,
+                {
+                    case: data["medians"]["sc-runtime"]
+                    for case, data in sqlite["cases"].items()
+                },
+            ),
+        ):
+            count = 50 if kind == "hook" else 11
+            panel = {
+                "kind": kind,
+                "release": "benchmark-v1.2.3",
+                "run": {
+                    "title": name,
+                    "verdict": "PASS",
+                    "provenance": {
+                        "commit": self.measured,
+                        "tag": "benchmark-v1.2.3",
+                        "machine": "rand-m5",
+                        "account": "atmbench",
+                        "profile": "release",
+                    },
+                    "rows": [
+                        {
+                            "cells": [
+                                series + " / test",
+                                "",
+                                "",
+                                "",
+                                "",
+                                "",
+                                "",
+                                str(count),
+                            ]
+                        }
+                        for series in medians
+                    ],
+                },
+                "charts": [
+                    {
+                        "data": {
+                            "points": [
+                                {"series": series, "median": median}
+                                for series, median in medians.items()
+                            ]
+                        }
+                    }
+                ],
+            }
+            self.write(
+                f"site/reports/benchmark/data/{kind}-{name}.json", json.dumps(panel)
+            )
+        self.commit("summary-only benchmark evidence")
+        self.assertIn(self.measured, GATE.check(self.root))
+        self.assertFalse(raw.exists())
+
+    def test_panel_values_must_match_retained_sqlite_report(self):
+        for field, reason in (
+            ("median", "panel median differs from report"),
+            ("count", "panel sample count differs from report"),
+        ):
+            with self.subTest(field=field):
+                self.setUp()
+                self.tag()
+                self.reports(commit=False)
+                path = (
+                    self.root
+                    / "site/reports/benchmark/data/sqlite-20260101T000000Z-rand-m5.json"
+                )
+                panel = json.loads(path.read_text())
+                if field == "median":
+                    panel["charts"][0]["data"]["points"][0]["median"] += 1
+                else:
+                    panel["run"]["rows"][0]["cells"][7] = "10"
+                path.write_text(json.dumps(panel))
+                self.commit("benchmark evidence with mismatched panel")
+                self.refused(reason)
 
     def refused(self, reason):
         with self.assertRaisesRegex(GATE.GateError, reason):
             GATE.check(self.root)
+
+    def publish_from_temp(self, raw: Path, *, tag: str | None = None):
+        target = self.root.parent / "sc-runtime-benchmarks/sqlite" / raw.parent.name
+        target.mkdir(parents=True)
+        shutil.copyfile(raw, target / "campaign.json")
+        shutil.copyfile(raw.with_name("samples.jsonl"), target / "samples.jsonl")
+        env = {**os.environ, "TMPDIR": str(self.root.parent)}
+        if tag is not None:
+            env["SC_BENCHMARK_TAG"] = tag
+        return subprocess.run(
+            [
+                "python3",
+                str(self.root / "scripts/benchmark/sqlite/publish.py"),
+                str(target / "campaign.json"),
+            ],
+            check=False,
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
 
     def test_pass_with_non_material_changes(self):
         self.tag()
@@ -305,10 +510,10 @@ class BenchmarkTagGateTests(unittest.TestCase):
                 "kind": kind,
                 "input": {"n": 41},
                 "output": [{"n": 42}],
-                "cold_ns": [1_000_000] * 50,
-                "warm_ns": [1_000_000] * 50,
+                "cold_ns": [100_000] * 50,
+                "warm_ns": [100_000] * 50,
             }
-            for kind in ("monty", "python", "process")
+            for kind in ("monty", "python3.11", "python3.15", "process")
         ]
         with (
             patch.dict("os.environ", {"SC_BENCHMARK_TAG": selected}),
@@ -317,20 +522,56 @@ class BenchmarkTagGateTests(unittest.TestCase):
             patch.object(hook, "assert_gate_host", return_value="rand-m5"),
             patch.object(hook, "require_clean_source"),
             patch.object(
-                hook, "command", side_effect=[self.measured, "rustc 1.98.1 test"]
+                hook.shutil, "which", side_effect=lambda name: "/mock/" + name
+            ),
+            patch.object(
+                hook,
+                "command",
+                side_effect=[self.measured, "rustc 1.98.1 test", "test-branch"],
             ),
             patch.object(
                 hook.subprocess,
                 "run",
-                return_value=SimpleNamespace(
-                    returncode=0, stdout=json.dumps({"cases": cases})
-                ),
+                side_effect=[
+                    SimpleNamespace(returncode=0, stdout="Python 3.11.0", stderr=""),
+                    SimpleNamespace(returncode=0, stdout="Python 3.15.0", stderr=""),
+                    SimpleNamespace(
+                        returncode=0, stdout=json.dumps({"cases": cases}), stderr=""
+                    ),
+                ],
             ),
         ):
             payload = hook.run_campaign()
         written = next((self.root / GATE.REPORTS).glob("*.campaign.json"))
-        self.assertEqual(json.loads(written.read_text())["benchmark_tag"], selected)
+        retained = json.loads(written.read_text())
+        self.assertEqual(retained["benchmark_tag"], selected)
+        for case in retained["cases"]:
+            self.assertNotIn("cold_ns", case)
+            self.assertNotIn("warm_ns", case)
+            self.assertEqual((case["cold_count"], case["warm_count"]), (50, 50))
         self.assertEqual(payload["benchmark_tag"], selected)
+        self.assertEqual(payload["status"], "PASS")
+        panel_path = next(
+            (self.root / "site/reports/benchmark/data").glob("hook-*.json")
+        )
+        panel = json.loads(panel_path.read_text())
+        points = [
+            point for chart in panel["charts"] for point in chart["data"]["points"]
+        ]
+        self.assertEqual(
+            {point["series"]: point["ceiling"] for point in points},
+            {
+                "monty-cold": 0.5,
+                "monty-warm": 0.25,
+                "python3.11-cold": 60.0,
+                "python3.11-warm": 60.0,
+                "python3.15-cold": 60.0,
+                "python3.15-warm": 60.0,
+                "process-cold": 8.0,
+                "process-warm": 8.0,
+            },
+        )
+        self.assertTrue(all(point["status"] == "PASS" for point in points))
 
         self.reports(hook=False, tag=selected)
         raw = (
@@ -340,6 +581,24 @@ class BenchmarkTagGateTests(unittest.TestCase):
         reports = self.root / GATE.SQLITE_REPORTS
         for path in reports.glob("20260101T000000Z-rand-m5.*"):
             path.unlink()
+        result = self.publish_from_temp(raw, tag=selected)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        twin = json.loads(
+            (reports / "20260101T000000Z-rand-m5.campaign.json").read_text()
+        )
+        self.assertEqual(twin["benchmark_tag"], selected)
+        self.assertNotIn("raw_campaign", twin)
+        self.assertNotIn("raw_samples", twin)
+        for case in twin["cases"].values():
+            self.assertNotIn("runs", case)
+            self.assertNotIn("rates", case)
+
+    def test_publish_rejects_repository_raw_path(self):
+        self.reports(hook=False)
+        raw = (
+            self.root
+            / "docs/benchmarks/phase-h/sqlite-write-results/20260101T000000Z-rand-m5/campaign.json"
+        )
         result = subprocess.run(
             [
                 "python3",
@@ -347,16 +606,12 @@ class BenchmarkTagGateTests(unittest.TestCase):
                 str(raw),
             ],
             check=False,
-            env={**os.environ, "SC_BENCHMARK_TAG": selected},
             capture_output=True,
             text=True,
             timeout=60,
         )
-        self.assertEqual(result.returncode, 0, result.stderr)
-        twin = json.loads(
-            (reports / "20260101T000000Z-rand-m5.campaign.json").read_text()
-        )
-        self.assertEqual(twin["benchmark_tag"], selected)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("outside benchmark measurement locations", result.stderr)
 
     def test_selected_tag_rejects_missing_wrong_source_and_stale(self):
         selected = "benchmark-v1.2.3-rc.2"
@@ -415,17 +670,8 @@ class BenchmarkTagGateTests(unittest.TestCase):
             self.root / prefix / "20260101T000000Z-rand-m5/samples.jsonl",
             failed.with_name("samples.jsonl"),
         )
-        subprocess.run(
-            [
-                "python3",
-                str(self.root / "scripts/benchmark/sqlite/publish.py"),
-                str(failed),
-            ],
-            check=True,
-            capture_output=True,
-            text=True,
-            timeout=60,
-        )
+        result = self.publish_from_temp(failed)
+        self.assertEqual(result.returncode, 0, result.stderr)
         twin = json.loads(
             (
                 self.root
@@ -469,19 +715,6 @@ class BenchmarkTagGateTests(unittest.TestCase):
                 self.reports(hook_bad=mutation)
                 self.refused(reason)
 
-    def test_sqlite_raw_samples_cannot_be_changed(self):
-        self.tag()
-        self.reports()
-        path = (
-            self.root
-            / "docs/benchmarks/phase-h/sqlite-write-results/20260101T000000Z-rand-m5/samples.jsonl"
-        )
-        rows = [json.loads(line) for line in path.read_text().splitlines()]
-        rows[0]["rows_found"] -= 1
-        path.write_text("".join(json.dumps(row) + "\n" for row in rows))
-        self.commit("tamper samples")
-        self.refused("changed after publication")
-
     def test_changed_material_path_fails(self):
         for name in (
             "crates/a/src/lib.rs",
@@ -520,6 +753,11 @@ class BenchmarkTagGateTests(unittest.TestCase):
             self.assertEqual(payload["cases"][case]["medians"]["sc-runtime"], floor)
         self.assertIn(self.measured, GATE.check(self.root))
 
+    def test_eleven_repetitions_pass_the_evidence_gate(self):
+        self.tag()
+        self.reports(repetitions=11)
+        self.assertIn(self.measured, GATE.check(self.root))
+
     def test_sqlite_floor_reference_and_errors_fail(self):
         def below_write_floor(p):
             for x in p["cases"]["write"]["runs"]["sc-runtime"]:
@@ -528,14 +766,6 @@ class BenchmarkTagGateTests(unittest.TestCase):
         def below_transaction_floor(p):
             for x in p["cases"]["transaction"]["runs"]["sc-runtime"]:
                 x["interval_rates"] = [23_999] * 10
-
-        def below_write_reference(p):
-            for x in p["cases"]["write"]["runs"]["atm-core"]:
-                x["interval_rates"] = [140_001] * 10
-
-        def below_transaction_reference(p):
-            for x in p["cases"]["transaction"]["runs"]["atm-core"]:
-                x["interval_rates"] = [24_001] * 10
 
         def errors(p):
             p["cases"]["write"]["runs"]["sc-runtime"][0]["errors"] = 1
@@ -546,16 +776,137 @@ class BenchmarkTagGateTests(unittest.TestCase):
         for change, reason in (
             (below_write_floor, "below 140000"),
             (below_transaction_floor, "below 24000"),
-            (below_write_reference, "below reference"),
-            (below_transaction_reference, "below reference"),
-            (errors, "errors or row accounting"),
-            (mismatch, "errors or row accounting"),
+            (errors, "lacks eleven valid paired runs"),
+            (mismatch, "lacks eleven valid paired runs"),
         ):
             with self.subTest(reason=reason):
                 self.setUp()
                 self.tag()
                 self.reports(bad=change)
                 self.refused(reason)
+
+    def test_reference_results_do_not_decide_sqlite_verdict(self):
+        self.tag()
+        self.reports()
+        payload = json.loads(
+            (
+                self.root
+                / GATE.SQLITE_REPORTS
+                / "20260101T000000Z-rand-m5.campaign.json"
+            ).read_text()
+        )
+        for case in ("write", "transaction"):
+            payload["cases"][case]["medians"]["atm-core"] = 200_000
+        module = GATE.module_at(
+            self.root, "sqlite_reference_check", "scripts/benchmark/sqlite/evidence.py"
+        )
+        self.assertEqual(
+            module.validate_report(payload, self.measured)["write"]["sc-runtime"],
+            140_000,
+        )
+
+    def test_hook_ceilings_are_inclusive_and_apply_only_to_median(self):
+        self.tag()
+        self.reports()
+        payload = json.loads(
+            (
+                self.root / GATE.REPORTS / "20260101T000000Z-rand-m5.campaign.json"
+            ).read_text()
+        )
+        hook = GATE.module_at(
+            self.root, "hook_threshold_check", "scripts/benchmark/hook/campaign.py"
+        )
+        for kind, state, ceiling_ns in (
+            ("monty", "cold", 500_000),
+            ("monty", "warm", 250_000),
+            ("python", "cold", 60_000_000),
+            ("python", "warm", 60_000_000),
+            ("process", "cold", 8_000_000),
+            ("process", "warm", 8_000_000),
+        ):
+            with self.subTest(kind=kind, state=state):
+                at_limit = copy.deepcopy(payload)
+                case = next(item for item in at_limit["cases"] if item["kind"] == kind)
+                case[f"{state}_ns"] = [ceiling_ns] * 49 + [ceiling_ns * 2]
+                case[f"{state}_median_ms"], case[f"{state}_p99_ms"] = hook.percentiles(
+                    case[f"{state}_ns"]
+                )
+                hook.validate_gate(at_limit)
+                case[f"{state}_ns"] = [ceiling_ns + 1] * 50
+                case[f"{state}_median_ms"], case[f"{state}_p99_ms"] = hook.percentiles(
+                    case[f"{state}_ns"]
+                )
+                with self.assertRaisesRegex(hook.CampaignError, "median exceeds"):
+                    hook.validate_gate(at_limit)
+
+    def test_versioned_hook_cases_have_independent_ceilings(self):
+        self.tag()
+        self.reports()
+        payload = json.loads(
+            (
+                self.root / GATE.REPORTS / "20260101T000000Z-rand-m5.campaign.json"
+            ).read_text()
+        )
+        legacy = next(case for case in payload["cases"] if case["kind"] == "python")
+        payload["cases"].remove(legacy)
+        for version in ("3.11", "3.15"):
+            case = copy.deepcopy(legacy)
+            case["kind"] = "python" + version
+            payload["cases"].append(case)
+        hook = GATE.module_at(
+            self.root, "versioned_hook", "scripts/benchmark/hook/campaign.py"
+        )
+        hook.validate_gate(payload)
+        for version in ("3.11", "3.15"):
+            for state in ("cold", "warm"):
+                with self.subTest(version=version, state=state):
+                    candidate = copy.deepcopy(payload)
+                    case = next(
+                        c for c in candidate["cases"] if c["kind"] == "python" + version
+                    )
+                    case[f"{state}_ns"] = [60_000_000] * 50
+                    case[f"{state}_median_ms"], case[f"{state}_p99_ms"] = (
+                        hook.percentiles(case[f"{state}_ns"])
+                    )
+                    hook.validate_gate(candidate)
+                    case[f"{state}_ns"] = [60_000_001] * 50
+                    case[f"{state}_median_ms"], case[f"{state}_p99_ms"] = (
+                        hook.percentiles(case[f"{state}_ns"])
+                    )
+                    with self.assertRaisesRegex(hook.CampaignError, "median exceeds"):
+                        hook.validate_gate(candidate)
+
+    def test_required_interpreter_missing_or_wrong_version(self):
+        hook = GATE.module_at(
+            self.root, "hook_pythons", "scripts/benchmark/hook/campaign.py"
+        )
+        with (
+            patch.dict("os.environ", {"SC_BENCH_PYTHON_3_11": "/missing/python"}),
+            patch.object(hook.shutil, "which", return_value=None),
+        ):
+            with self.assertRaisesRegex(hook.CampaignError, "python3.11 not found"):
+                hook.python_interpreters()
+        with (
+            patch.object(hook.shutil, "which", return_value="/wrong/python"),
+            patch.object(
+                hook.subprocess,
+                "run",
+                return_value=SimpleNamespace(stdout="Python 3.9.0", stderr=""),
+            ),
+        ):
+            with self.assertRaisesRegex(hook.CampaignError, "expected Python 3.11"):
+                hook.python_interpreters()
+
+    def test_hook_host_validation_keeps_the_local_override(self):
+        hook = GATE.module_at(
+            self.root, "hook_host_check", "scripts/benchmark/hook/campaign.py"
+        )
+        with patch.dict("os.environ", {"SC_BENCH_GATE_ALLOW_ANY_HOST": "0"}):
+            self.assertEqual(hook.assert_gate_host("rand-m5"), "rand-m5")
+            with self.assertRaises(hook.GateHostError):
+                hook.assert_gate_host("other-host")
+        with patch.dict("os.environ", {"SC_BENCH_GATE_ALLOW_ANY_HOST": "1"}):
+            self.assertEqual(hook.assert_gate_host("other-host"), "other-host")
 
 
 if __name__ == "__main__":

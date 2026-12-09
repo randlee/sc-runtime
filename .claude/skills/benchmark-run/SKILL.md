@@ -43,11 +43,11 @@ toolchain, reference or release binary is unavailable, prepare it as described
 in [the historical SQLite procedure](../../../docs/benchmarks/phase-g/sqlite-copy.md)
 and rerun; never substitute a different workload or host.
 
-Hook results are retained as JSON and HTML in `site/reports/benchmark-hook/`.
-SQLite raw campaign JSON, sample JSONL and stderr are retained in
-`docs/benchmarks/phase-h/sqlite-write-results/`; its JSON/HTML report is in
-`site/reports/benchmark-sqlite/`. Inspect the source, all samples, failure and
-accounting fields before staging:
+Hook and SQLite summary JSON and HTML are retained in
+`site/reports/benchmark-hook/` and `site/reports/benchmark-sqlite/`.
+The per-run panel JSON is retained in `site/reports/benchmark/data/`.
+SQLite detailed measurements remain in a temporary directory outside the repository.
+Inspect the source, all samples, failure and accounting fields before staging:
 
 ```sh
 just --justfile scripts/benchmark/justfile benchmark-show hook
@@ -56,22 +56,18 @@ just --justfile scripts/benchmark/justfile benchmark-publish hook
 just --justfile scripts/benchmark/justfile benchmark-publish sqlite
 ```
 
-The publish commands stage evidence; they do not commit or push it. Commit the
-raw data and reports together after review. Preserve failed or incomplete raw
-runs as evidence; never overwrite an older campaign. Historical Monty reports
-remain unchanged.
+The publish commands stage reports; they do not commit or push them. Commit the
+summary reports after review; never overwrite an older campaign.
 
-Release preflight uses `python3 scripts/check_benchmark_tag.py --tag benchmark-v0.5.0-rc.2`.
+Release preflight uses `python3 scripts/check_benchmark_tag.py`.
 The gate selects its tag from `--tag` (or the version-based default), ignoring
 `SC_BENCHMARK_TAG`; the environment selection is for campaign recording and
 SQLite publication. Both campaigns and the
-SQLite raw samples must be committed after the remote benchmark tag, name its
-commit, and retain matching report twins. The tag must be an ancestor of HEAD.
+per-run panel JSON must be committed after the remote benchmark tag and name its
+commit. The tag must be an ancestor of HEAD.
 Changes to `*.rs`, Cargo manifests and locks, rust-toolchain files or
 `scripts/benchmark` after the tag require new measurements; changes outside
 those material paths do not. Run the selected-tag campaigns directly on the
-controlled host: `run_remote_gate.py` does not forward `SC_BENCHMARK_TAG`.
-For the default tag, a workstation can run the controlled-host gate with
-`python3 scripts/benchmark/run_remote_gate.py`; preserve its returned raw
-and report files and commit them before preflight. Independent review remains
+controlled host with `just benchmark hooks` and `just benchmark sqlite`.
+Commit the report files before preflight. Independent review remains
 necessary: these checks validate recorded data, not the honesty of its author.

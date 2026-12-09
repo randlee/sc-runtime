@@ -133,6 +133,7 @@ jobs:
           namespace: crates-linux-default-server-test-util-monty-xwin-nodebug-release
           target: workspace
           toolchains: 1.98.1
+          compose-version: '1.9.0'
 
       - name: Checkout pinned SQLite upstream
         if: ${{ needs.ci-scope.outputs.runtime == 'true' }}

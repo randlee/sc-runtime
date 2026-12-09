@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import json
+import math
 import subprocess
 import sys
 from pathlib import Path
@@ -110,6 +111,53 @@ def module_at(root: Path, name: str, relative: str):
     return module
 
 
+def panel_for(root: Path, commit: str, tag: str, kind: str, report_path: str) -> dict:
+    name = Path(report_path).name.removesuffix(".campaign.json")
+    path = f"site/reports/benchmark/data/{kind}-{name}.json"
+    require_added_after(root, commit, path)
+    panel = json.loads(output(root, "show", f"HEAD:{path}"))
+    run = panel["run"]
+    provenance = run["provenance"]
+    if (
+        panel.get("kind") != kind
+        or panel.get("release") != tag
+        or run.get("title") != name
+        or provenance.get("commit") != commit
+        or provenance.get("tag") != tag
+        or provenance.get("machine") != "rand-m5"
+        or provenance.get("account") != "atmbench"
+        or provenance.get("profile") != "release"
+    ):
+        raise ValueError(f"{kind} panel has wrong provenance")
+    return panel
+
+
+def verify_panel_values(panel: dict, expected: dict[str, float], count: int) -> None:
+    points = [point for chart in panel["charts"] for point in chart["data"]["points"]]
+    if len(points) != len(expected) or {point.get("series") for point in points} != set(
+        expected
+    ):
+        raise ValueError("panel has wrong metric set")
+    rows = panel["run"]["rows"]
+    if len(rows) != len(expected):
+        raise ValueError("panel has wrong row count")
+    for point in points:
+        median = point.get("median")
+        if (
+            type(median) not in (int, float)
+            or not math.isfinite(median)
+            or not math.isclose(median, expected[point["series"]], rel_tol=1e-9)
+        ):
+            raise ValueError("panel median differs from report")
+        matching = [
+            row["cells"]
+            for row in rows
+            if row["cells"][0].startswith(point["series"] + " /")
+        ]
+        if len(matching) != 1 or matching[0][7] != str(count):
+            raise ValueError("panel sample count differs from report")
+
+
 def check(root: Path = ROOT, tag: str | None = None) -> str:
     evidence_status = output(
         root,
@@ -163,60 +211,40 @@ def check(root: Path = ROOT, tag: str | None = None) -> str:
             root, "show", f"HEAD:{hook_html}"
         ) != hook_module.render_campaign_html(hook):
             raise ValueError("hook HTML differs from its JSON twin")
+        if all(
+            "cold_ns" not in case and "warm_ns" not in case for case in hook["cases"]
+        ):
+            panel = panel_for(root, commit, tag, "hook", hook_path)
+            if panel["run"]["verdict"] != "PASS" or hook["status"] != "PASS":
+                raise ValueError("hook panel did not pass")
+            verify_panel_values(
+                panel,
+                {
+                    f"{case['kind']}-{state}": case[f"{state}_median_ms"]
+                    for case in hook["cases"]
+                    for state in ("cold", "warm")
+                },
+                hook_module.SAMPLES,
+            )
         sqlite_module = module_at(
             root, "sqlite_evidence", "scripts/benchmark/sqlite/evidence.py"
         )
         if sqlite.get("benchmark_tag") != tag:
             raise ValueError("SQLite report has wrong benchmark tag")
-        summary = sqlite_module.validate(sqlite, commit)
-        raw_path, samples_path = sqlite["raw_campaign"], sqlite["raw_samples"]
-        prefix = "docs/benchmarks/phase-h/sqlite-write-results/"
+        summary = sqlite_module.validate_report(sqlite, commit)
+        panel = panel_for(root, commit, tag, "sqlite", sqlite_path)
+        if panel["run"]["verdict"] != "PASS":
+            raise ValueError("SQLite panel did not pass")
+        verify_panel_values(
+            panel,
+            {case: medians["sc-runtime"] for case, medians in summary.items()},
+            11,
+        )
         if (
-            not raw_path.startswith(prefix)
-            or not samples_path.startswith(prefix)
-            or ".." in Path(raw_path).parts
-            or ".." in Path(samples_path).parts
-            or Path(raw_path).name != "campaign.json"
-            or Path(samples_path).name != "samples.jsonl"
-            or Path(raw_path).parent != Path(samples_path).parent
-            or Path(raw_path).parent.name
-            != Path(sqlite_path).name.removesuffix(".campaign.json")
-            or sqlite.get("report_html")
+            sqlite.get("report_html")
             != Path(sqlite_path).name.removesuffix(".campaign.json") + ".html"
-            or sqlite.get("status") != "PASS"
         ):
-            raise ValueError("invalid raw SQLite evidence paths")
-        require_added_after(root, commit, raw_path)
-        require_added_after(root, commit, samples_path)
-        raw = json.loads(output(root, "show", f"HEAD:{raw_path}"))
-        if raw != {
-            k: v
-            for k, v in sqlite.items()
-            if k
-            not in {
-                "git_sha",
-                "raw_campaign",
-                "raw_samples",
-                "status",
-                "report_html",
-                "benchmark_tag",
-            }
-        }:
-            raise ValueError("SQLite report differs from raw campaign")
-        samples = [
-            json.loads(line)
-            for line in output(root, "show", f"HEAD:{samples_path}").splitlines()
-        ]
-        recorded = [
-            row
-            for case in ("write", "transaction")
-            for side in ("sc-runtime", "atm-core")
-            for row in raw["cases"][case]["runs"][side]
-        ]
-        if len(samples) != 40 or sorted(
-            samples, key=lambda x: (x["case"], x["side"], x["repetition"])
-        ) != sorted(recorded, key=lambda x: (x["case"], x["side"], x["repetition"])):
-            raise ValueError("SQLite raw samples differ from campaign")
+            raise ValueError("invalid SQLite report HTML name")
         sqlite_html = sqlite_path.removesuffix(".campaign.json") + ".html"
         require_added_after(root, commit, sqlite_html)
         if output(root, "show", f"HEAD:{sqlite_html}") != sqlite_module.render(

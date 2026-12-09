@@ -5,6 +5,7 @@ import argparse
 import json
 import re
 import sys
+import tempfile
 from pathlib import Path
 from evidence import load, render, validate
 
@@ -17,17 +18,15 @@ REPORTS = ROOT / "site/reports/benchmark-sqlite"
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "campaign", type=Path, help="raw docs/benchmarks/phase-h/.../campaign.json"
-    )
+    parser.add_argument("campaign", type=Path, help="temporary measured campaign.json")
     args = parser.parse_args()
     path = args.campaign.resolve()
-    path.relative_to((ROOT / "docs/benchmarks/phase-h/sqlite-write-results").resolve())
+    allowed = Path(tempfile.gettempdir()) / "sc-runtime-benchmarks/sqlite"
+    if not path.is_relative_to(allowed.resolve()):
+        raise ValueError("campaign path is outside benchmark measurement locations")
     payload = load(path)
     payload["git_sha"] = payload["commits"]["sc-runtime"]
     payload["benchmark_tag"] = benchmark_tag(ROOT)
-    payload["raw_campaign"] = str(path.relative_to(ROOT))
-    payload["raw_samples"] = str((path.parent / "samples.jsonl").relative_to(ROOT))
     payload["status"] = "PASS"
     payload["report_html"] = f"{path.parent.name}.html"
     if not (path.parent / "samples.jsonl").is_file():
@@ -42,7 +41,27 @@ def main() -> None:
         raise ValueError("campaign directory must identify the controlled host")
     REPORTS.mkdir(parents=True, exist_ok=True)
     twin = REPORTS / f"{name}.campaign.json"
-    encoded = json.dumps(payload, indent=2) + "\n"
+    report = {key: value for key, value in payload.items() if key != "cases"}
+    report["cases"] = {}
+    for case, values in payload.get("cases", {}).items():
+        if not isinstance(values, dict):
+            continue
+        runs = values.get("runs", {})
+        runtime_runs = runs.get("sc-runtime", [])
+        report["cases"][case] = {
+            "medians": values.get("medians", {}),
+            "sample_count": {
+                side: len(runs.get(side, [])) for side in ("sc-runtime", "atm-core")
+            },
+            "zero_errors": bool(runtime_runs)
+            and all(row.get("errors") == 0 for row in runtime_runs),
+            "equal_rows": bool(runtime_runs)
+            and all(
+                row.get("admitted") == row.get("completed") == row.get("rows_found")
+                for row in runtime_runs
+            ),
+        }
+    encoded = json.dumps(report, indent=2) + "\n"
     html_path = REPORTS / f"{name}.html"
     html = render(payload, summary)
     if twin.exists() or html_path.exists():
@@ -59,15 +78,7 @@ def main() -> None:
     (REPORTS / "index.html").write_text(
         render_index(REPORTS, "SQLite benchmarks"), encoding="utf-8"
     )
-    documentation = ROOT / "docs/benchmarks/phase-h/sqlite-write.md"
-    if summary:
-        documentation.write_text(
-            f"# Phase H SQLite write benchmark\n\nSource: `{payload['git_sha']}`. Reference: atm-core `{payload['commits']['atm-core']}`.\n\nWrite median: {summary['write']['sc-runtime']:.2f} rows/s; reference: {summary['write']['atm-core']:.2f} rows/s. Transaction median: {summary['transaction']['sc-runtime']:.2f} rows/s; reference: {summary['transaction']['atm-core']:.2f} rows/s.\n\nZero errors and admitted = completed = persisted for all samples. Raw campaign: [{name}/campaign.json](sqlite-write-results/{name}/campaign.json); [samples](sqlite-write-results/{name}/samples.jsonl).\n",
-            encoding="utf-8",
-        )
-    print(
-        f"retained {twin.relative_to(ROOT)} and its HTML twin; commit with the raw campaign and samples"
-    )
+    print(f"retained {twin.relative_to(ROOT)} and its HTML twin")
 
 
 if __name__ == "__main__":
