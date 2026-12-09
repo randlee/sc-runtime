@@ -41,7 +41,12 @@ class GateError(Exception):
 
 def git(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        ["git", *args], cwd=root, capture_output=True, text=True, timeout=60
+        ["git", *args],
+        check=False,
+        cwd=root,
+        capture_output=True,
+        text=True,
+        timeout=60,
     )
 
 

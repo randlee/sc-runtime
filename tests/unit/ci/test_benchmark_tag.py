@@ -4,18 +4,18 @@ import copy
 import importlib.util
 import json
 import os
-from pathlib import Path
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "scripts/benchmark"))
-from panel_data import make_vars  # noqa: E402
+from panel_data import make_vars
 
 SPEC = importlib.util.spec_from_file_location(
     "benchmark_gate", ROOT / "scripts/check_benchmark_tag.py"
@@ -307,18 +307,18 @@ class RecorderTests(unittest.TestCase):
         runtime = self.root / "target/release/phase-h-runtime-probe"
         runtime.parent.mkdir(parents=True)
         runtime.touch()
-        stats = lambda value: dict(
-            sample_count=11,
-            min=value,
-            p1=value,
-            p10=value,
-            median=value,
-            mean=value,
-            p90=value,
-            p99=value,
-            max=value,
-            sigma=0,
-        )
+        stats = lambda value: {
+            "sample_count": 11,
+            "min": value,
+            "p1": value,
+            "p10": value,
+            "median": value,
+            "mean": value,
+            "p90": value,
+            "p99": value,
+            "max": value,
+            "sigma": 0,
+        }
         report = {
             "host": "rand-m5",
             "account": "atmbench",
@@ -435,9 +435,9 @@ class RecorderTests(unittest.TestCase):
         with (
             patch.dict(os.environ, {"SC_BENCH_PYTHON_3_11": "/missing/python"}),
             patch.object(module.shutil, "which", return_value=None),
+            self.assertRaisesRegex(module.CampaignError, "python3.11 not found"),
         ):
-            with self.assertRaisesRegex(module.CampaignError, "python3.11 not found"):
-                module.python_interpreters()
+            module.python_interpreters()
         with (
             patch.object(module.shutil, "which", return_value="/wrong/python"),
             patch.object(
@@ -445,9 +445,9 @@ class RecorderTests(unittest.TestCase):
                 "run",
                 return_value=SimpleNamespace(stdout="Python 3.9.0", stderr=""),
             ),
+            self.assertRaisesRegex(module.CampaignError, "expected Python 3.11"),
         ):
-            with self.assertRaisesRegex(module.CampaignError, "expected Python 3.11"):
-                module.python_interpreters()
+            module.python_interpreters()
 
     def test_hook_recorder_writes_panel_only(self):
         module = GATE.module_at(
