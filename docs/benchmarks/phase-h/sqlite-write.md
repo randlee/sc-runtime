@@ -4,7 +4,10 @@ Source: `48f8ed02a4fc0c22bad8226768f141f639094c3b`. Reference: atm-core `08db61f
 
 Write median: 159790.46 rows/s; reference: 44586.17 rows/s. Transaction median: 25909.63 rows/s; reference: 21564.86 rows/s.
 
-Zero errors and admitted = completed = persisted for all samples. Raw campaign: [20261207T163841Z-rand-m5/campaign.json](sqlite-write-results/20261207T163841Z-rand-m5/campaign.json); [samples](sqlite-write-results/20261207T163841Z-rand-m5/samples.jsonl).
+Zero errors and admitted = completed = persisted for all samples. The raw
+campaign and samples remain in Git history at `95e7857`; the
+[current report JSON](../../../site/reports/benchmark/data/sqlite/20261207T163841Z-rand-m5-report-4.json)
+retains their measured values.
 
 Measured tag: `benchmark-v0.5.0`. All 40 predeclared samples were retained, with no exclusions or reruns. Every sample has zero errors and admitted = completed = persisted rows; raw sample stderr is empty. Both cases exceed the reference median, and write exceeds the 46,000 rows/s floor. These measurements describe the named source, not full release acceptance.
 

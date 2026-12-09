@@ -76,7 +76,12 @@ The reference retains ATM envelope/projection/FTS work and a transaction `spawn_
 
 ## Evidence and reproduction
 
-[Campaign JSON](sqlite-copy-results/20261206T001158Z-rand-m5/campaign.json), [raw samples](sqlite-copy-results/20261206T001158Z-rand-m5/samples.jsonl), [preflight and hashes](sqlite-copy-results/20261206T001158Z-rand-m5/preflight.json), [normal-feature Cargo metadata](sqlite-copy-results/20261206T001158Z-rand-m5/runtime-metadata.json), [stderr](sqlite-copy-results/20261206T001158Z-rand-m5/stderr.log). Exact manifests, locks, probe/workload sources, runner, lock refresh and build logs are retained beside those files.
+The campaign JSON, raw samples and stderr are in Git history at `0cba5d8`.
+The [current report JSON](../../../site/reports/benchmark/data/sqlite/20261206T001158Z-rand-m5-report-4.json),
+[preflight and hashes](sqlite-copy-results/20261206T001158Z-rand-m5/preflight.json),
+and [normal-feature Cargo metadata](sqlite-copy-results/20261206T001158Z-rand-m5/runtime-metadata.json)
+remain in the tree. Exact manifests, locks, probe/workload sources, runner,
+lock refresh and build logs remain beside those receipts.
 
 ```sh
 export DEVELOPER_DIR=/Applications/Xcode-26.6.0.app/Contents/Developer

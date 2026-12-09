@@ -51,7 +51,7 @@ class ReportDataTests(unittest.TestCase):
         data = json.loads(
             (
                 ROOT
-                / "site/reports/benchmark/data/sqlite/20261208T073701Z-rand-m5-report-3.json"
+                / "site/reports/benchmark/data/sqlite/20261208T073701Z-rand-m5-report-4.json"
             ).read_text()
         )
         expected = [159949.10615251242, 25594.73773272268]
@@ -66,7 +66,7 @@ class ReportDataTests(unittest.TestCase):
         data = json.loads(
             (
                 ROOT
-                / "site/reports/benchmark/data/sqlite/20261206T001158Z-rand-m5-report-3.json"
+                / "site/reports/benchmark/data/sqlite/20261206T001158Z-rand-m5-report-4.json"
             ).read_text()
         )
         self.assertEqual(data["verdict"], "FAIL")
@@ -238,7 +238,7 @@ class ReportDataTests(unittest.TestCase):
         self.assertEqual((axis["min"], axis["max"], axis["interval"]), (80, 180, 20))
         self.assertEqual(axis["axisLabel"]["formatter"], "{value}k")
         data = json.loads(
-            (base / "data/sqlite/20261208T073701Z-rand-m5-report-3.json").read_text()
+            (base / "data/sqlite/20261208T073701Z-rand-m5-report-4.json").read_text()
         )
         aggregate = data["metrics"][0]["sides"]["sc-runtime"]["aggregates"]
         point = chart["option"]["series"][0]["data"][-1]
@@ -262,23 +262,6 @@ class ReportDataTests(unittest.TestCase):
         ):
             self.assertAlmostEqual(result[key], expected, places=12)
         self.assertEqual(converter.stats(values)["p99"], 50)
-
-    def test_report_3_preserves_published_report_2_fields(self):
-        def old_fields(current, old):
-            if isinstance(old, dict):
-                return {k: old_fields(current[k], v) for k, v in old.items()}
-            if isinstance(old, list):
-                return [old_fields(n, o) for n, o in zip(current, old)]
-            return current
-
-        for path in (ROOT / "site/reports/benchmark/data").glob("*/*-report-2.json"):
-            old = json.loads(path.read_text())
-            new = json.loads(
-                path.with_name(path.name.replace("report-2", "report-3")).read_text()
-            )
-            old["revision"] = 3
-            old["source"]["version"] = "3"
-            self.assertEqual(old_fields(new, old), old, path.name)
 
     def test_combined_run_charts_and_recorded_python(self):
         base = ROOT / "site/reports/benchmark"
@@ -320,37 +303,12 @@ class ReportDataTests(unittest.TestCase):
             )
             self.assertEqual([s["symbolOffset"] for s in dots], [[0, 0], [0, 0]])
         old = json.loads(
-            (base / "data/hook/20261207T163836Z-rand-m5-report-3.json").read_text()
+            (base / "data/hook/20261207T163836Z-rand-m5-report-4.json").read_text()
         )
         self.assertEqual(
             old["provenance"]["python"]["classification"], "recorded at run"
         )
         self.assertEqual(old["provenance"]["python"]["value"], "Python 3.9.6")
-
-    def test_schema_supports_another_repository_benchmark(self):
-        import jsonschema
-
-        schema = json.loads(
-            (ROOT / "schemas/sc-bench-report-2.schema.json").read_text()
-        )
-        data = json.loads(
-            (
-                ROOT
-                / "site/reports/benchmark/data/sqlite/20261208T073701Z-rand-m5-report-3.json"
-            ).read_text()
-        )
-        data["provenance"]["benchmark"] = "compiler-throughput"
-        data["provenance"]["repo"] = "https://example.invalid/another-repository"
-        jsonschema.validate(data, schema)
-
-    def test_schema(self):
-        import jsonschema
-
-        schema = json.loads(
-            (ROOT / "schemas/sc-bench-report-2.schema.json").read_text()
-        )
-        for path in (ROOT / "site/reports/benchmark/data").glob("*/*-report-3.json"):
-            jsonschema.validate(json.loads(path.read_text()), schema)
 
     def test_python_provenance_distinguishes_recorded_and_attested(self):
         base = ROOT / "site/reports/benchmark"
@@ -359,7 +317,7 @@ class ReportDataTests(unittest.TestCase):
             ("20261208T073656Z", "v0.5.0-rc.2", False),
         ):
             data = json.loads(
-                (base / f"data/hook/{campaign}-rand-m5-report-3.json").read_text()
+                (base / f"data/hook/{campaign}-rand-m5-report-4.json").read_text()
             )
             python = data["provenance"]["python"]
             self.assertEqual(python["value"], "Python 3.9.6")

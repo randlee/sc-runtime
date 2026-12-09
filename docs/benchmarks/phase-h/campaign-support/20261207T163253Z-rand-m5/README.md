@@ -7,5 +7,5 @@ preflight records measured sc-runtime commit
 were `just --justfile scripts/benchmark/justfile benchmark hook` and
 `just --justfile scripts/benchmark/justfile benchmark sqlite`. The files
 preserve build, host and execution context for the campaign JSON and raw
-samples retained under `site/reports/benchmark-{hook,sqlite}/` and
-`docs/benchmarks/phase-h/sqlite-write-results/`.
+samples recorded in Git history. The current report JSON under
+`site/reports/benchmark/data/` retains the measured values.
