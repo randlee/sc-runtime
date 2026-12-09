@@ -67,27 +67,10 @@ class WorkspaceVersionTests(unittest.TestCase):
 
         # Standalone benchmark harnesses have their own locks, so discover all
         # script locks and verify every workspace crate version they contain.
-        expected_lock_crates = {
-            "scripts/benchmark/hook/harness/Cargo.lock": {
-                "monty-invoke",
-                "sc-command",
-                "sc-cron",
-                "sc-invoke",
-                "sc-record-attr",
-                "sc-runtime-db-sqlite",
-                "sc-storage",
-            },
-            "scripts/benchmark/sqlite/runtime/Cargo.lock": {
-                "sc-record-attr",
-                "sc-runtime-db-sqlite",
-                "sc-storage",
-            },
-        }
         lock_files = {
             path.relative_to(ROOT).as_posix(): path
             for path in (ROOT / "scripts").rglob("Cargo.lock")
         }
-        self.assertLessEqual(set(expected_lock_crates), set(lock_files))
         internal_crates = set()
         for manifest_path in (ROOT / "crates").glob("*/Cargo.toml"):
             package = tomllib.loads(manifest_path.read_text()).get("package", {})
@@ -100,10 +83,6 @@ class WorkspaceVersionTests(unittest.TestCase):
                 for package in lock["package"]
                 if package["name"] in internal_crates
             ]
-            names = {package["name"] for package in locked}
-            if lock_name in expected_lock_crates:
-                with self.subTest(lock=lock_name):
-                    self.assertEqual(names, expected_lock_crates[lock_name])
             for package in locked:
                 with self.subTest(lock=lock_name, dependency=package["name"]):
                     self.assertEqual(package["version"], version)

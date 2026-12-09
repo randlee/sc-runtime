@@ -762,11 +762,13 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
         benchmark = next(
             check for check in rendered_checks if check["id"] == "benchmark-pass"
         )
-        self.assertTrue(benchmark["tag"])
+        source_state_spec = importlib.util.spec_from_file_location(
+            "benchmark_source_state", ROOT / "scripts/benchmark/source_state.py"
+        )
+        source_state = importlib.util.module_from_spec(source_state_spec)
+        source_state_spec.loader.exec_module(source_state)
+        self.assertEqual(benchmark["tag"], source_state.benchmark_tag(ROOT))
         self.assertNotIn(benchmark["tag"], benchmark["run"])
-        rendered_checks = tomllib.loads(
-            (ROOT / "release/publish-preflight.toml").read_text()
-        )["checks"]
         self.assertEqual(
             checks["benchmark-pass"],
             next(
