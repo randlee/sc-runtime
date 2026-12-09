@@ -97,7 +97,9 @@ def build_report(payload, benchmark, campaign_id, config):
         result["provenance"]["python_versions"] = payload["python"]
     if benchmark == "sqlite":
         result["provenance"].update(
-            profile="release", harness=config["sqlite"]["harness"]
+            profile="release",
+            harness=config["sqlite"]["harness"],
+            runtime_sha256=payload.get("runtime_sha256"),
         )
         sqlite_sample_count(payload)
         for case, data in payload.get("cases", {}).items():

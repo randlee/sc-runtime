@@ -4,6 +4,7 @@
 import argparse
 import copy
 import getpass
+import hashlib
 import json
 import math
 import platform
@@ -166,6 +167,7 @@ def main():
     from source_state import benchmark_tag
 
     config = tomllib.loads((root / "release/benchmark-report.toml").read_text())
+    report["runtime_sha256"] = hashlib.sha256(args.runtime.read_bytes()).hexdigest()
     report["git_sha"] = report.get("commits", {}).get("sc-runtime")
     report["benchmark_tag"] = benchmark_tag(root)
     report["cargo_profile"] = "release"

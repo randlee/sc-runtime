@@ -10,7 +10,7 @@ measured_paths = ["*.rs", "*Cargo.toml", "Cargo.lock", "rust-toolchain*", "scrip
 [sqlite]
 main_metrics = ["write", "transaction"]
 floors = {write = 140000, transaction = 24000}
-description = "Eleven alternating 20-second processes per case (historical campaigns used ten). Each run value is the median interval rate; the reported median is the median of the run values. Writes use fresh connections. Read fanout and mixed workloads are excluded."
+description = "Eleven 20-second processes per case (historical campaigns used ten). Each run value is the median interval rate; the reported median is the median of the run values. Writes use fresh connections. Read fanout and mixed workloads are excluded."
 harness = "scripts/benchmark/sqlite/runtime"
 
 # "What is tested" text, rendered on the report pages. Sources:

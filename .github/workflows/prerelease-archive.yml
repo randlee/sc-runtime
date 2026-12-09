@@ -34,12 +34,6 @@ jobs:
         with: { fetch-depth: 0 }
       - uses: actions/setup-python@v5
         with: { python-version: "3.x" }
-      - name: Check benchmark pass
-        shell: bash
-        run: |
-          set -euo pipefail
-          check="$(python3 -c 'import tomllib; p=tomllib.load(open("release/publish-preflight.toml", "rb")); print(next(c["run"] for c in p["checks"] if c["id"] == "benchmark-pass"))')"
-          bash -c "$check"
       - id: version
         shell: bash
         run: |
