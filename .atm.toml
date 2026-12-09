@@ -130,3 +130,12 @@ all = ["Read .claude/agents/pyr.md for your directive"]
 
 [startup.apyr]
 all = ["Read .codex/agents/apyr.md for your directive"]
+
+[startup.run-qa]
+all = ["Your role is quality-mgr: read .claude/agents/quality-mgr.md and .claude/skills/atm-bd-orchestration/roles/quality-mgr.md now (again after every compaction); the role file wins where they differ",
+       "Accept QA work only as an atm task with a bead id; reject anything else back to run-lead",
+       "Use native atm send or atm ack for messages to run-lead" ]
+
+[startup.run-lead]
+all = ["Your role is the phase lead under atm-bd-orchestration: read .claude/skills/atm-bd-orchestration/SKILL.md now (again after every compaction)",
+       "Send QA work to run-qa only as an atm task with a bead id, never as free text" ]
