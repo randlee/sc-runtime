@@ -162,38 +162,76 @@ def make_vars(kind, campaign, identity, timestamp, status, measurements, error="
     for measurement in measurements:
         name, unit, values, floor = measurement[:4]
         metric_status = measurement[4] if len(measurement) > 4 else status
-        if not values or any(
-            type(value) not in (int, float) or not math.isfinite(value)
-            for value in values
-        ):
-            continue
-        scale = 1_000_000 if kind == "hook" else 1
-        point = metric(name, values, unit, base, floor, scale)
-        if kind == "hook":
-            point["ceiling"] = floor
-            point["floor"] = None
-        point["status"] = metric_status
-        group = name.split("-")[0] if kind == "hook" else "sqlite"
-        groups.setdefault(group, []).append(point)
-        ordered = sorted(values)
+        if isinstance(values, dict):
+            required = (
+                "min",
+                "p1",
+                "p10",
+                "median",
+                "mean",
+                "p90",
+                "p99",
+                "max",
+                "sigma",
+                "sample_count",
+            )
+            if any(
+                type(values.get(key)) not in (int, float)
+                or not math.isfinite(values[key])
+                for key in required
+            ):
+                continue
+            point = {
+                key: values[key]
+                for key in ("p1", "p10", "median", "mean", "p90", "p99")
+            }
+            point.update(series=name, aggregate_p99=values["max"], floor=floor, **base)
+            point["status"] = metric_status
+            groups.setdefault("sqlite", []).append(point)
+            row = [f"{name} / sc-runtime · {unit}"] + [
+                f"{values[key]:,.0f}"
+                for key in ("median", "mean", "max", "sigma", "min", "max")
+            ]
+            row += [
+                str(values["sample_count"]),
+                f"{floor:,.0f}",
+                "unavailable",
+                "unavailable",
+                metric_status,
+            ]
+        else:
+            if not values or any(
+                type(value) not in (int, float) or not math.isfinite(value)
+                for value in values
+            ):
+                continue
+            scale = 1_000_000 if kind == "hook" else 1
+            point = metric(name, values, unit, base, floor, scale)
+            if kind == "hook":
+                point["ceiling"] = floor
+                point["floor"] = None
+            point["status"] = metric_status
+            group = name.split("-")[0] if kind == "hook" else "sqlite"
+            groups.setdefault(group, []).append(point)
+            ordered = sorted(values)
 
-        def display(value):
-            return f"{value:,.0f}" if kind == "sqlite" else f"{value:.2f}"
+            def display(value):
+                return f"{value:,.0f}" if kind == "sqlite" else f"{value:.2f}"
 
-        row = [
-            f"{name} / {group if kind == 'hook' else 'sc-runtime'} · {unit}",
-            display(point["median"]),
-            display(statistics.mean([value / scale for value in values])),
-            display(ordered[math.ceil(len(ordered) * 0.99) - 1] / scale),
-            display(statistics.pstdev([value / scale for value in values])),
-            display(min(values) / scale),
-            display(max(values) / scale),
-            str(len(values)),
-            display(floor) if floor is not None else "unavailable",
-            "unavailable",
-            "unavailable",
-            metric_status,
-        ]
+            row = [
+                f"{name} / {group if kind == 'hook' else 'sc-runtime'} · {unit}",
+                display(point["median"]),
+                display(statistics.mean([value / scale for value in values])),
+                display(ordered[math.ceil(len(ordered) * 0.99) - 1] / scale),
+                display(statistics.pstdev([value / scale for value in values])),
+                display(min(values) / scale),
+                display(max(values) / scale),
+                str(len(values)),
+                display(floor) if floor is not None else "unavailable",
+                "unavailable",
+                "unavailable",
+                metric_status,
+            ]
         rows.append({"cells": row})
     charts = [
         {

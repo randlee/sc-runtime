@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import argparse
 import getpass
-import html
 import json
 import math
 import os
@@ -25,12 +24,11 @@ from source_state import (
     assert_gate_host,
     benchmark_tag,
     on_controlled_host,
-    render_index,
 )  # noqa: E402
 from source_state import require_clean_source  # noqa: E402
 from thresholds import load_thresholds  # noqa: E402
 
-REPORT_DIR = ROOT / "site/reports/benchmark-hook"
+REPORT_DIR = ROOT / "site/reports/benchmark"
 MANIFEST = ROOT / "scripts/benchmark/hook/harness/Cargo.toml"
 CAMPAIGN_SCHEMA = "sc-runtime/benchmark-hook-campaign/v1"
 KINDS = {"monty", "python3.11", "python3.15", "process"}
@@ -111,52 +109,6 @@ def validate_gate(payload: dict) -> None:
                 raise CampaignError(
                     f"{case['kind']}-{state} median exceeds {ceiling} ms"
                 )
-
-
-def render_campaign_html(campaign: dict) -> str:
-    rows = []
-    for c in campaign.get("cases", []):
-        rows.append(
-            "<tr>"
-            + "".join(
-                f"<td>{html.escape(str(c.get(k, '')))}</td>"
-                for k in (
-                    "kind",
-                    "cold_median_ms",
-                    "cold_p99_ms",
-                    "warm_median_ms",
-                    "warm_p99_ms",
-                )
-            )
-            + "</tr>"
-        )
-    return (
-        '<!doctype html>\n<html lang="en"><meta charset="utf-8"><title>Hook benchmark</title>'
-        f"<h1>Hook benchmark {html.escape(str(campaign.get('campaign_id', '')))}</h1>"
-        f"<p>Source: {html.escape(str(campaign.get('git_sha', '')))}; tag: {html.escape(str(campaign.get('benchmark_tag', '')))}; status: {html.escape(str(campaign.get('status', '')))}. "
-        "50 cold and 50 warm calls per kind through sc-cron with logging Off; times in milliseconds. "
-        + (
-            "No latency threshold is applied.</p>"
-            if campaign.get("status") == "MEASURED"
-            else "Median latency is checked against configured ceilings.</p>"
-        )
-        + "<table><tr><th>Kind</th><th>Cold median</th><th>Cold p99</th><th>Warm median</th><th>Warm p99</th></tr>"
-        + "".join(rows)
-        + f"</table><pre>{html.escape(str(campaign.get('error', '')))}</pre></html>\n"
-    )
-
-
-def check_index(report_dir: Path) -> None:
-    if (report_dir / "index.html").read_text(encoding="utf-8") != render_index(
-        report_dir, "Hook benchmarks"
-    ):
-        raise CampaignError("hook report index is stale")
-
-
-def write_index(report_dir: Path) -> None:
-    (report_dir / "index.html").write_text(
-        render_index(report_dir, "Hook benchmarks"), encoding="utf-8"
-    )
 
 
 def command(*args: str) -> str:
@@ -257,11 +209,6 @@ def run_campaign() -> dict:
     ) as exc:
         payload["status"] = "FAIL"
         payload["error"] = str(exc)
-    REPORT_DIR.mkdir(parents=True, exist_ok=True)
-    path = REPORT_DIR / f"{ident}.campaign.json"
-    if path.exists():
-        raise CampaignError(f"refusing to overwrite {path}")
-    payload["report_html"] = f"{ident}.html"
     measurements = [
         (
             f"{case['kind']}-{state}",
@@ -296,18 +243,11 @@ def run_campaign() -> dict:
     )
     panel_path = ROOT / "site/reports/benchmark/data" / f"hook-{ident}.json"
     panel_path.parent.mkdir(parents=True, exist_ok=True)
+    if panel_path.exists():
+        raise CampaignError(f"refusing to overwrite {panel_path}")
     panel_path.write_text(json.dumps(panel, indent=2) + "\n", encoding="utf-8")
-    for case in payload["cases"]:
-        for state in ("cold", "warm"):
-            samples = case.pop(f"{state}_ns", None)
-            if samples is not None:
-                case[f"{state}_count"] = len(samples)
-    path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
-    (REPORT_DIR / payload["report_html"]).write_text(
-        render_campaign_html(payload), encoding="utf-8"
-    )
-    write_index(REPORT_DIR)
-    print(f"retained {path.relative_to(ROOT)}")
+    subprocess.run([sys.executable, str(BENCH / "render.py")], cwd=ROOT, check=True)
+    print(f"retained {panel_path.relative_to(ROOT)}")
     validate_gate(payload)
     return payload
 
@@ -327,14 +267,13 @@ def main() -> int:
     )
     args = parser.parse_args()
     if args.publish:
-        check_index(REPORT_DIR)
+        subprocess.run([sys.executable, str(BENCH / "render.py")], cwd=ROOT, check=True)
         subprocess.run(
             [
                 "git",
                 "add",
                 "--",
                 str(REPORT_DIR.relative_to(ROOT)),
-                "site/reports/benchmark/data",
             ],
             cwd=ROOT,
             check=True,

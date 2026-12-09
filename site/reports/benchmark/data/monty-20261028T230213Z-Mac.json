@@ -1,0 +1,95 @@
+{
+  "kind": "monty",
+  "release": "unavailable",
+  "time": "2026-10-28T23:02:13Z",
+  "run": {
+    "title": "20261028T230213Z-Mac",
+    "time": "2026-10-28T23:02:13Z",
+    "verdict": "MEASURED",
+    "verdict_origin": "Historical measured values; no ratified numerical ceilings.",
+    "note": "",
+    "rows": [
+      {
+        "cells": [
+          "sc_compose_cli_only — Direct `sc-compose render --mode file` against a fixed temp-root template and JSON var-file. No sc-cron, no Monty, no Python—baseline for what a host bridge should call.",
+          "3.051 ms",
+          "91.544625ms total",
+          "30 + 1 warmup",
+          "MEASURED",
+          "none (unratified)",
+          "6.16 MiB — One-shot subprocess via /usr/bin/time -l (peak memory footprint)"
+        ]
+      },
+      {
+        "cells": [
+          "python_render_only — Fresh `python3 -c` each tick: import PyO3 `sc_compose`, call `render_template(str, dict)`. Models per-tick cold subprocess + interpreter startup (worst case for compose in Python).",
+          "19.410 ms",
+          "582.29975ms total",
+          "30 + 1 warmup",
+          "MEASURED",
+          "none (unratified)",
+          "13.94 MiB — One-shot subprocess via /usr/bin/time -l (peak memory footprint)"
+        ]
+      },
+      {
+        "cells": [
+          "cpython_hook (PythonHook::invoke) — Full sc-cron path: `PythonHook` spawns `python3 <fixture>` with `cron.tick`, hook JSON on stdin; fixture calls `sc_compose.render_template` from payload. Production `HookTarget::Python` pattern (isolated child + timeout/kill).",
+          "21.288 ms",
+          "638.64225ms total",
+          "30 + 1 warmup",
+          "MEASURED",
+          "none (unratified)",
+          "14.12 MiB — One-shot subprocess via /usr/bin/time -l (peak memory footprint)"
+        ]
+      },
+      {
+        "cells": [
+          "monty_host_bridge + sc-compose CLI — Lab only (not production sc-cron yet): `MontyRepl::feed_start` runs snippet `render_template(...)`; host registers ext fn `render_template`, resumes with output from Rust `sc-compose` CLI (same temp-root files). Hook logic stays in Monty; compose stays out of CPython.",
+          "3.139 ms",
+          "94.161792ms total",
+          "30 + 1 warmup",
+          "MEASURED",
+          "none (unratified)",
+          "subprocess 6.11 MiB — One-shot subprocess via /usr/bin/time -l (peak memory footprint) — parent 7.42 MiB — getrusage(RUSAGE_SELF) high-water after timed loop (includes cargo test + Monty VM; not an isolated Monty-only process)"
+        ]
+      },
+      {
+        "cells": [
+          "production monty_host bridge — Production path: `HookTarget::Monty` schedule row, `Scheduler::run_due`, `drive_feed` → `execute_feed_with_compose_program` resumes `render_template` and spawns `sc-compose` (no lab `feed_start` in this harness).",
+          "13.743 ms",
+          "412.283125ms total",
+          "30 + 1 warmup",
+          "MEASURED",
+          "none (unratified)",
+          "subprocess 6.14 MiB — One-shot subprocess via /usr/bin/time -l (peak memory footprint) — parent 10.55 MiB — getrusage(RUSAGE_SELF) high-water after timed loop (includes cargo test + Monty VM; not an isolated Monty-only process)"
+        ]
+      }
+    ],
+    "provenance": {
+      "commit": "2a1fffb4003c9797ea22c022617db80f8d3bc437",
+      "toolchain": "rustc 1.96.1 (31fca3adb 2026-06-26)",
+      "time": "2026-10-28T23:02:13Z",
+      "machine": "Mac",
+      "profile": "release",
+      "harness": "crates/sc-cron/tests/sc_compose_bench.rs"
+    },
+    "notes": [
+      "One untimed warmup precedes the measured iterations. Wall-clock time covers only the timed block. Subprocess memory uses a separate one-shot measurement; in-process memory is the process high-water mark.",
+      "MEASURED indicates execution with unratified ceilings; it is not a numerical performance PASS.",
+      "Code example: def cron_stop(hook):\n    return {\"action\": \"continue\", \"reason\": \"ok\"}\n\ndef cron_tick(hook):\n    return render_template(hook[\"payload\"][\"template\"], hook[\"payload\"][\"context\"])",
+      "Code example: // production path: execute_feed_with_compose_program (not the lab feed_start harness)\nlet mut progress = match repl.feed_start(\n    phase_snippet(phase),\n    snippet_inputs(hook),\n    PrintWriter::Disabled,\n) {\n    Ok(progress) => progress,\n    Err(error) => return from_exception(error.error, stage),\n};\nloop {\n    progress = match progress {\n        ReplProgress::FunctionCall(call) if call.function_name == \"render_template\" => {\n            match resume_render(call, stage, compose_program, host_deadline) {\n                Ok(next) => next,\n                Err(done) => return done,\n            }\n        }\n        ReplProgress::FunctionCall(call) if call.function_name == \"sc_compose_run\" => {\n            match resume_compose_run(call, stage, compose_program, host_deadline) {\n                Ok(next) => next,\n                Err(done) => return done,\n            }\n        }\n        ReplProgress::Complete { repl, value } => {\n            return finish_phase(phase, generation, repl, &value);\n        }\n        ReplProgress::FunctionCall(call) => {\n            return denied(stage, &format!(\"host function {}\", call.function_name));\n        }\n        ReplProgress::OsCall(call) => {\n            let operation: &'static str = call.function_call.into();\n            return denied_os(stage, operation);\n        }\n        ReplProgress::NameLookup(lookup) => return undefined_name(stage, &lookup.name),\n        ReplProgress::ResolveFutures(_) => return denied(stage, \"unresolved futures\"),\n    };\n}",
+      "Code example: sc-compose render --root <temp> --mode file --file t.j2 --var-file <temp>/v.json"
+    ]
+  },
+  "table_headers": [
+    "Case and strategy",
+    "Mean / run",
+    "Total",
+    "Iterations",
+    "Status / reason",
+    "Ceiling",
+    "Memory"
+  ],
+  "charts": [],
+  "what_is_tested": "Historical sc-compose hook strategies: recorded mean latency, iteration counts, and memory."
+}
