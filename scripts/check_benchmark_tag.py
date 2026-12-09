@@ -231,76 +231,20 @@ def check(root: Path = ROOT, tag: str | None = None) -> str:
         )
         if sqlite.get("benchmark_tag") != tag:
             raise ValueError("SQLite report has wrong benchmark tag")
-        summary = (
-            sqlite_module.validate(sqlite, commit)
-            if "raw_campaign" in sqlite
-            else sqlite_module.validate_report(sqlite, commit)
+        summary = sqlite_module.validate_report(sqlite, commit)
+        panel = panel_for(root, commit, tag, "sqlite", sqlite_path)
+        if panel["run"]["verdict"] != "PASS":
+            raise ValueError("SQLite panel did not pass")
+        verify_panel_values(
+            panel,
+            {case: medians["sc-runtime"] for case, medians in summary.items()},
+            11,
         )
-        if "raw_campaign" not in sqlite:
-            panel = panel_for(root, commit, tag, "sqlite", sqlite_path)
-            if panel["run"]["verdict"] != "PASS":
-                raise ValueError("SQLite panel did not pass")
-            verify_panel_values(
-                panel,
-                {case: medians["sc-runtime"] for case, medians in summary.items()},
-                11,
-            )
-            if (
-                sqlite.get("report_html")
-                != Path(sqlite_path).name.removesuffix(".campaign.json") + ".html"
-            ):
-                raise ValueError("invalid SQLite report HTML name")
-        else:
-            raw_path, samples_path = sqlite["raw_campaign"], sqlite["raw_samples"]
-            prefix = "docs/benchmarks/phase-h/sqlite-write-results/"
-            if (
-                not raw_path.startswith(prefix)
-                or not samples_path.startswith(prefix)
-                or ".." in Path(raw_path).parts
-                or ".." in Path(samples_path).parts
-                or Path(raw_path).name != "campaign.json"
-                or Path(samples_path).name != "samples.jsonl"
-                or Path(raw_path).parent != Path(samples_path).parent
-                or Path(raw_path).parent.name
-                != Path(sqlite_path).name.removesuffix(".campaign.json")
-                or sqlite.get("report_html")
-                != Path(sqlite_path).name.removesuffix(".campaign.json") + ".html"
-                or sqlite.get("status") != "PASS"
-            ):
-                raise ValueError("invalid raw SQLite evidence paths")
-            require_added_after(root, commit, raw_path)
-            require_added_after(root, commit, samples_path)
-            raw = json.loads(output(root, "show", f"HEAD:{raw_path}"))
-            if raw != {
-                k: v
-                for k, v in sqlite.items()
-                if k
-                not in {
-                    "git_sha",
-                    "raw_campaign",
-                    "raw_samples",
-                    "status",
-                    "report_html",
-                    "benchmark_tag",
-                }
-            }:
-                raise ValueError("SQLite report differs from raw campaign")
-            samples = [
-                json.loads(line)
-                for line in output(root, "show", f"HEAD:{samples_path}").splitlines()
-            ]
-            recorded = [
-                row
-                for case in ("write", "transaction")
-                for side in ("sc-runtime", "atm-core")
-                for row in raw["cases"][case]["runs"][side]
-            ]
-            if len(samples) != len(recorded) or sorted(
-                samples, key=lambda x: (x["case"], x["side"], x["repetition"])
-            ) != sorted(
-                recorded, key=lambda x: (x["case"], x["side"], x["repetition"])
-            ):
-                raise ValueError("SQLite raw samples differ from campaign")
+        if (
+            sqlite.get("report_html")
+            != Path(sqlite_path).name.removesuffix(".campaign.json") + ".html"
+        ):
+            raise ValueError("invalid SQLite report HTML name")
         sqlite_html = sqlite_path.removesuffix(".campaign.json") + ".html"
         require_added_after(root, commit, sqlite_html)
         if output(root, "show", f"HEAD:{sqlite_html}") != sqlite_module.render(

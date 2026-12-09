@@ -59,7 +59,7 @@ just --justfile scripts/benchmark/justfile benchmark-publish sqlite
 The publish commands stage reports; they do not commit or push them. Commit the
 summary reports after review; never overwrite an older campaign.
 
-Release preflight uses `python3 scripts/check_benchmark_tag.py --tag benchmark-v0.5.0-rc.2`.
+Release preflight uses `python3 scripts/check_benchmark_tag.py`.
 The gate selects its tag from `--tag` (or the version-based default), ignoring
 `SC_BENCHMARK_TAG`; the environment selection is for campaign recording and
 SQLite publication. Both campaigns and the

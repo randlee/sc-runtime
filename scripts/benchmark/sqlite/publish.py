@@ -21,11 +21,8 @@ def main() -> None:
     parser.add_argument("campaign", type=Path, help="temporary measured campaign.json")
     args = parser.parse_args()
     path = args.campaign.resolve()
-    allowed = (
-        Path(tempfile.gettempdir()) / "sc-runtime-benchmarks/sqlite",
-        ROOT / "docs/benchmarks/phase-h/sqlite-write-results",
-    )
-    if not any(path.is_relative_to(directory.resolve()) for directory in allowed):
+    allowed = Path(tempfile.gettempdir()) / "sc-runtime-benchmarks/sqlite"
+    if not path.is_relative_to(allowed.resolve()):
         raise ValueError("campaign path is outside benchmark measurement locations")
     payload = load(path)
     payload["git_sha"] = payload["commits"]["sc-runtime"]
