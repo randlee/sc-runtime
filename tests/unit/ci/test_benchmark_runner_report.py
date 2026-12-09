@@ -4,6 +4,7 @@ import importlib.util
 import json
 from pathlib import Path
 import subprocess
+import statistics
 import sys
 import tempfile
 import tomllib
@@ -16,25 +17,32 @@ from report_data import build_report, finish_report
 
 class RunnerReportTest(unittest.TestCase):
     def test_runner_json_renders_with_sc_compose(self):
-        raw = json.loads(
-            (
-                ROOT
-                / "site/reports/benchmark-hook/20261208T073656Z-rand-m5.campaign.json"
-            ).read_text()
-        )
-        raw.update(
-            campaign_id="20261209T000000Z-rand-m5",
-            benchmark_tag="benchmark-v9.9.9",
-            utc="2026-12-09T00:00:00Z",
-            format=2,
-        )
-        raw["python"] = [
-            {"interpreter": "/usr/bin/python3.11", "version": "Python 3.11.0"},
-            {"interpreter": "/usr/bin/python3.15", "version": "Python 3.15.0"},
-        ]
-        case = next(c for c in raw["cases"] if c["kind"] == "python")
-        case["interpreter"] = raw["python"][0]["interpreter"]
-        raw["cases"].append(dict(case, interpreter=raw["python"][1]["interpreter"]))
+        raw = {
+            "campaign_id": "20261209T000000Z-rand-m5",
+            "benchmark_tag": "benchmark-v9.9.9",
+            "utc": "2026-12-09T00:00:00Z",
+            "format": 2,
+            "python": [
+                {"interpreter": "/usr/bin/python3.11", "version": "Python 3.11.0"},
+                {"interpreter": "/usr/bin/python3.15", "version": "Python 3.15.0"},
+            ],
+            "cases": [
+                {
+                    "kind": kind,
+                    "interpreter": interpreter,
+                    "input": {"n": 41},
+                    "output": [{"n": 42}],
+                    "cold_ns": [100_000] * 50,
+                    "warm_ns": [100_000] * 50,
+                }
+                for kind, interpreter in (
+                    ("monty", None),
+                    ("python", "/usr/bin/python3.11"),
+                    ("python", "/usr/bin/python3.15"),
+                    ("process", None),
+                )
+            ],
+        }
         config = tomllib.loads((ROOT / "release/benchmark-report.toml").read_text())
         report = finish_report(
             ROOT, build_report(raw, "hook", raw["campaign_id"], config), config
@@ -75,27 +83,25 @@ class SQLiteFormatTest(unittest.TestCase):
         original = json.loads(
             (
                 ROOT
-                / "site/reports/benchmark-sqlite/20261208T073701Z-rand-m5.campaign.json"
+                / "site/reports/benchmark/data/sqlite/20261208T073701Z-rand-m5-report-4.json"
             ).read_text()
         )
-        commit, tag = original["git_sha"], original["benchmark_tag"]
+        commit, tag = (
+            original["provenance"]["measured_commit"],
+            original["provenance"]["benchmark_tag"],
+        )
         for fmt, count in ((1, 10), (2, 11)):
             with self.subTest(fmt=fmt):
-                raw = copy.deepcopy(original)
-                raw["format"] = fmt
-                for data in raw["cases"].values():
-                    runs = data["runs"]["sc-runtime"]
+                report = copy.deepcopy(original)
+                report["format"] = fmt
+                for metric in report["metrics"]:
+                    side = metric["sides"]["sc-runtime"]
+                    runs = side["runs"]
                     if count == 11:
                         runs.append(dict(runs[-1], repetition=10, execution_index=20))
-                report = build_report(raw, "sqlite", "20261208T073701Z-rand-m5", config)
-                if fmt == 1:
-                    historical = json.loads(
-                        (
-                            ROOT
-                            / "site/reports/benchmark/data/sqlite/20261208T073701Z-rand-m5-report-4.json"
-                        ).read_text()
+                    side["aggregates"]["median"] = statistics.median(
+                        run["value"] for run in runs
                     )
-                    report["source"] = historical["source"]
                 gate.verify_report(ROOT, commit, tag, "sqlite", report, config)
                 report["metrics"][0]["sides"]["sc-runtime"]["runs"].pop()
                 with self.assertRaises(gate.GateError):

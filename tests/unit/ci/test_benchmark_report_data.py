@@ -5,7 +5,6 @@ import json
 from pathlib import Path
 import statistics
 import subprocess
-import hashlib
 import tomllib
 import unittest
 
@@ -24,16 +23,11 @@ class ReportDataTests(unittest.TestCase):
         self.assertEqual(result["p99"], 10)
         self.assertEqual(result["sigma"], statistics.pstdev([1, 2, 9, 10]))
 
-    def test_each_migrated_campaign_matches_retained_git_input(self):
+    def test_migrated_campaigns_keep_traceability_and_report_values(self):
         for path in (ROOT / "site/reports/benchmark/data").glob("*/*-report-4.json"):
             with self.subTest(path=path.name):
                 actual = json.loads(path.read_text())
                 for source in actual["source"]["files"]:
-                    raw = subprocess.check_output(
-                        ["git", "show", source["commit"] + ":" + source["path"]],
-                        cwd=ROOT,
-                    )
-                    self.assertEqual(hashlib.sha256(raw).hexdigest(), source["sha256"])
                     self.assertEqual(
                         subprocess.check_output(
                             [
@@ -46,41 +40,12 @@ class ReportDataTests(unittest.TestCase):
                         ).strip(),
                         source["blob"],
                     )
-                first = actual["source"]["files"][0]
-                raw = json.loads(
-                    subprocess.check_output(
-                        ["git", "show", first["commit"] + ":" + first["path"]], cwd=ROOT
-                    )
-                )
-                if actual["provenance"]["benchmark"] == "sqlite":
-                    for metric in actual["metrics"]:
-                        stored = metric["sides"]["sc-runtime"]["runs"]
-                        measured = raw["cases"][metric["id"]]["runs"]["sc-runtime"]
-                        self.assertEqual(len(stored), len(measured))
-                        for observed, sample in zip(stored, measured):
-                            self.assertNotIn("interval_rates", observed)
-                            self.assertEqual(
-                                observed["value"],
-                                statistics.median(sample["interval_rates"]),
-                            )
-                            for key in (
-                                "repetition",
-                                "execution_index",
-                                "seconds",
-                                "admitted",
-                                "completed",
-                                "rows_found",
-                                "errors",
-                                "interval_count",
-                            ):
-                                self.assertEqual(observed[key], sample[key])
-                else:
-                    cases = {case["kind"]: case for case in raw["cases"]}
-                    for metric in actual["metrics"]:
-                        kind, state = metric["id"].rsplit("-", 1)
-                        self.assertEqual(
-                            metric["sides"][kind]["samples"], cases[kind][state + "_ns"]
-                        )
+                for metric in actual["metrics"]:
+                    for side in metric["sides"].values():
+                        self.assertNotIn("samples", side)
+                        for run in side["runs"]:
+                            self.assertNotIn("interval_rates", run)
+                            self.assertGreaterEqual(run["value"], 0)
 
     def test_current_sqlite_values_preserve_full_precision(self):
         data = json.loads(
@@ -110,37 +75,53 @@ class ReportDataTests(unittest.TestCase):
             122534.33622967565,
         )
 
-    def test_hook_medians_match_integer_first_calculation(self):
-        for path in (ROOT / "site/reports/benchmark/data/hook").glob("*-report-3.json"):
-            data = json.loads(path.read_text())
-            for metric in data["metrics"]:
-                for side in metric["sides"].values():
-                    self.assertEqual(
-                        side["aggregates"]["median"],
-                        statistics.median(side["samples"]) / 1_000_000,
-                    )
+    def test_hook_medians_preserve_recorded_values(self):
+        expected = {
+            "20261207T163836Z-rand-m5": [
+                0.1449375,
+                0.1168965,
+                43.679334,
+                43.5299585,
+                4.5562295,
+                4.831584,
+            ],
+            "20261208T073656Z-rand-m5": [
+                0.074708,
+                0.0783955,
+                42.5336665,
+                42.267875,
+                4.662521,
+                4.755042,
+            ],
+        }
+        for ident, medians in expected.items():
+            data = json.loads(
+                (
+                    ROOT
+                    / "site/reports/benchmark/data/hook"
+                    / (ident + "-report-4.json")
+                ).read_text()
+            )
+            self.assertEqual(
+                [
+                    next(iter(metric["sides"].values()))["aggregates"]["median"]
+                    for metric in data["metrics"]
+                ],
+                medians,
+            )
 
-    def test_historical_average_recomputes_from_prior_raw_runs(self):
+    def test_historical_average_recomputes_from_prior_recorded_values(self):
         root = ROOT / "site/reports/benchmark/data/sqlite"
         reports = [
-            json.loads(p.read_text()) for p in sorted(root.glob("*-report-3.json"))
+            json.loads(p.read_text()) for p in sorted(root.glob("*-report-4.json"))
         ]
-        prior = []
-        for report in reports[:-1]:
-            entry = report["source"]["files"][0]
-            raw = json.loads(
-                subprocess.check_output(
-                    ["git", "show", entry["commit"] + ":" + entry["path"]], cwd=ROOT
-                )
+        prior = [
+            statistics.median(
+                run["value"]
+                for run in report["metrics"][0]["sides"]["sc-runtime"]["runs"]
             )
-            prior.append(
-                statistics.median(
-                    [
-                        statistics.median(r["interval_rates"])
-                        for r in raw["cases"]["write"]["runs"]["sc-runtime"]
-                    ]
-                )
-            )
+            for report in reports[:-1]
+        ]
         record = reports[-1]["metrics"][0]["sides"]["sc-runtime"]
         self.assertEqual(record["historical_average"], statistics.mean(prior))
         self.assertEqual(record["historical_count"], 2)

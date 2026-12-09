@@ -208,8 +208,6 @@ def build_report(payload, benchmark, campaign_id, config):
                         output=case["output"],
                         sides={
                             kind: dict(
-                                samples=samples,
-                                sample_unit="ns",
                                 runs=[],
                                 aggregates=aggregate,
                                 chart_percentiles={

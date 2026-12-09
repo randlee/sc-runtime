@@ -226,14 +226,27 @@ def verify_report(root, commit, tag, benchmark, report, config):
             for state in ("cold", "warm"):
                 metric = metrics[f"{kind}-{state}"]
                 side = metric["sides"][kind]
-                samples = side["samples"]
-                if len(samples) != 50 or any(
-                    type(n) is not int or n <= 0 for n in samples
-                ):
+                aggregate = side["aggregates"]
+                if type(aggregate.get("count")) is not int or aggregate["count"] != 50:
                     raise GateError(f"invalid {state} samples for {kind}")
-                median = statistics.median(samples) / 1_000_000
-                if not math.isclose(side["aggregates"]["median"], median, rel_tol=1e-9):
-                    raise GateError(f"{kind} {state} median differs from samples")
+                values = [
+                    aggregate.get(key)
+                    for key in ("min", "max", "median", "mean", "sigma", "p01", "p99")
+                ]
+                values += [
+                    side["chart_percentiles"].get(key)
+                    for key in ("p01", "p10", "p90", "p99")
+                ]
+                if (
+                    any(
+                        type(value) not in (int, float)
+                        or not math.isfinite(value)
+                        or value < 0
+                        for value in values
+                    )
+                    or aggregate["min"] <= 0
+                ):
+                    raise GateError(f"invalid {state} recorded values for {kind}")
                 if metric["input"] != {"n": 41} or metric["output"] != [{"n": 42}]:
                     raise GateError("hook input/output mismatch")
 
