@@ -158,7 +158,6 @@ def run_campaign() -> Path:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--gate", action="store_true")
     parser.add_argument("--publish", action="store_true")
     parser.add_argument("--show", action="store_true")
     args = parser.parse_args()

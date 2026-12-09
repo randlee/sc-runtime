@@ -412,6 +412,14 @@ for (const kind of ['hook', 'sqlite']) {
             page = f"monty-{run['run']['title']}.html"
             self.assertIn(f'href="{page}"', index)
             rendered = (site / page).read_text()
+            if run["run"]["title"] in {
+                "20261028T230213Z-Mac",
+                "20261031T225057Z-rand-m5",
+                "20261031T225222Z-rand-m5",
+                "20261031T230456Z-rand-m5",
+                "20261031T230610Z-rand-m5",
+            }:
+                self.assertIn("sc-compose: sc-compose 1.7.0", rendered)
             self.assertEqual(len(run["run"]["rows"]), 5)
             for row in run["run"]["rows"]:
                 for cell in row["cells"]:
