@@ -3,17 +3,17 @@
 import copy
 import importlib.util
 import json
-from pathlib import Path
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "scripts/benchmark"))
-from panel_data import make_vars  # noqa: E402
-from thresholds import load_thresholds  # noqa: E402
+from panel_data import make_vars
+from thresholds import load_thresholds
 
 SPEC = importlib.util.spec_from_file_location(
     "benchmark_gate", ROOT / "scripts/check_benchmark_tag.py"
@@ -155,6 +155,30 @@ class BenchmarkTagGateTests(unittest.TestCase):
         self.write("scripts/benchmark/new.py", "# changed\n")
         self.commit("measured path changed")
         with self.assertRaisesRegex(GATE.GateError, "measured paths changed"):
+            GATE.check(self.root)
+
+    def test_version_bump_alone_passes(self):
+        self.write("crates/a/Cargo.toml", 'b = { path = "../b", version = "1.2.3" }\n')
+        self.measured = self.commit("measured with crate")
+        self.tag()
+        self.write_panels(self.panels())
+        self.write("Cargo.toml", '[workspace.package]\nversion = "1.2.4"\n')
+        self.write("crates/a/Cargo.toml", 'b = { path = "../b", version = "1.2.4" }\n')
+        self.commit("bump version")
+        self.assertIn(self.measured, GATE.check(self.root))
+
+    def test_version_bump_with_other_change_fails(self):
+        self.write("crates/a/Cargo.toml", 'b = { path = "../b", version = "1.2.3" }\n')
+        self.measured = self.commit("measured with crate")
+        self.tag()
+        self.write_panels(self.panels())
+        self.write("Cargo.toml", '[workspace.package]\nversion = "1.2.4"\n')
+        self.write(
+            "crates/a/Cargo.toml",
+            'b = { path = "../b", version = "1.2.4", features = ["x"] }\n',
+        )
+        self.commit("bump and change")
+        with self.assertRaisesRegex(GATE.GateError, "crates/a/Cargo.toml"):
             GATE.check(self.root)
 
     def test_value_outside_floor_or_ceiling_fails(self):

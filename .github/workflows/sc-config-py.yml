@@ -99,7 +99,8 @@ jobs:
             "https://github.com/casey/just/releases/download/1.58.0/$JUST_ARCHIVE"
           echo "$JUST_SHA256  $JUST_ARCHIVE" | sha256sum --check --strict
           mkdir just-bin
-          unzip -q "$JUST_ARCHIVE" just.exe -d just-bin
+          # The windows-11-vs2026-arm64 image has no unzip.
+          python -c 'import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extract("just.exe", "just-bin")' "$JUST_ARCHIVE"
           cygpath -w "$RUNNER_TEMP/just-bin" >> "$GITHUB_PATH"
           just-bin/just.exe --version
       - name: Install maturin
