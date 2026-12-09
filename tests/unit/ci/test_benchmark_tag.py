@@ -13,6 +13,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "scripts/benchmark"))
 from panel_data import make_vars  # noqa: E402
+from thresholds import load_thresholds  # noqa: E402
 
 SPEC = importlib.util.spec_from_file_location(
     "benchmark_gate", ROOT / "scripts/check_benchmark_tag.py"
@@ -45,6 +46,7 @@ class BenchmarkTagGateTests(unittest.TestCase):
             target = self.root / name
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ROOT / name, target)
+        self.thresholds = load_thresholds(self.root)
         self.measured = self.commit("measured source")
 
     def git(self, *args, cwd=None):
@@ -81,18 +83,19 @@ class BenchmarkTagGateTests(unittest.TestCase):
             "cargo_profile": "release",
         }
         hook = [
-            (f"{kind}-{state}", "ms", [100_000] * 50, ceiling, "PASS")
-            for kind, ceilings in (
-                ("monty", (0.5, 0.25)),
-                ("python3.11", (60, 60)),
-                ("python3.15", (60, 60)),
-                ("process", (8, 8)),
+            (
+                name,
+                "ms",
+                [int(ceiling * 500_000)] * 50,
+                ceiling,
+                "PASS",
             )
-            for state, ceiling in zip(("cold", "warm"), ceilings)
+            for name, ceiling in self.thresholds["hook"].items()
+            if name.startswith(("monty-", "python3.11-", "python3.15-", "process-"))
         ]
         sqlite = [
             (name, "row writes/s", [floor] * 11, floor, "PASS")
-            for name, floor in (("write", 140_000), ("transaction", 24_000))
+            for name, floor in self.thresholds["sqlite"].items()
         ]
         panels = {}
         for kind, measurements in (("hook", hook), ("sqlite", sqlite)):
@@ -127,8 +130,16 @@ class BenchmarkTagGateTests(unittest.TestCase):
     def test_value_outside_floor_or_ceiling_fails(self):
         panels = self.panels()
         for kind, series, value in (
-            ("sqlite", "write", 139_999),
-            ("hook", "monty-cold", 0.500001),
+            (
+                "sqlite",
+                "write",
+                self.thresholds["sqlite"]["write"] - 1,
+            ),
+            (
+                "hook",
+                "monty-cold",
+                self.thresholds["hook"]["monty-cold"] + 1e-6,
+            ),
         ):
             with self.subTest(kind=kind, series=series):
                 panel = copy.deepcopy(panels[kind])
