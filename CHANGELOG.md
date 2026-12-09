@@ -7,7 +7,27 @@ a minor bump may break the API). All published SDK crates share one version.
 
 Releases before 0.3.0 are described in `site/announcements/`.
 
-## [0.5.0] - Unreleased
+## [0.5.1] - Unreleased
+
+### Fixed
+
+- **Project generation:** Generated schema tests no longer inspect an unrelated
+  host repository's architecture document, allowing `just new` to complete in
+  a consumer repository with its own documentation. (#363)
+- **Project generation:** The answers schema requires a SQLite layout when
+  cron is enabled. Generation documentation describes all five answer
+  properties, including `cron`, and its placeholder. (#364)
+
+### Changed
+
+- **Benchmarks:** Release reports use history-backed benchmark data with
+  percentile comparisons, clearer chart labels and provenance. Campaigns write
+  report-ready JSON without retaining raw samples. SQLite campaigns use eleven
+  repetitions; hook campaigns record Python 3.11 and 3.15 and check median
+  latency ceilings. The supported prerelease path checks benchmark results
+  before creating a tag.
+
+## [0.5.0] - 2026-12-08
 
 ### Breaking
 

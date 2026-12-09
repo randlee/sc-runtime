@@ -13,9 +13,9 @@ categories = ["date-and-time", "asynchronous"]
 rust-version.workspace = true
 
 [dependencies]
-sc-invoke = { version = "0.5.0", path = "../sc-invoke" }
-sc-storage = { version = "0.5.0", path = "../sc-storage", default-features = false, features = ["async"] }
-sc-command = { version = "0.5.0", path = "../sc-command", default-features = false }
+sc-invoke = { version = "0.5.1", path = "../sc-invoke" }
+sc-storage = { version = "0.5.1", path = "../sc-storage", default-features = false, features = ["async"] }
+sc-command = { version = "0.5.1", path = "../sc-command", default-features = false }
 sc-observability-types = ">=1.5.0"
 async-trait = ">=0.1"
 chrono = { version = ">=0.4", features = ["serde"] }
@@ -26,6 +26,6 @@ tokio = { version = ">=1", features = ["macros", "rt", "sync", "time"] }
 tokio-util = { version = ">=0.7", features = ["rt"] }
 [dev-dependencies]
 futures-util = ">=0.3"
-sc-storage = { version = "0.5.0", path = "../sc-storage", default-features = false, features = ["async", "conformance"] }
-sc-command = { version = "0.5.0", path = "../sc-command", default-features = false, features = ["test-util"] }
+sc-storage = { version = "0.5.1", path = "../sc-storage", default-features = false, features = ["async", "conformance"] }
+sc-command = { version = "0.5.1", path = "../sc-command", default-features = false, features = ["test-util"] }
 tokio = { version = ">=1", features = ["test-util"] }

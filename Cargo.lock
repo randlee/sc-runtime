@@ -1604,7 +1604,7 @@ dependencies = [
 
 [[package]]
 name = "monty-invoke"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "async-trait",
  "monty",
@@ -2527,7 +2527,7 @@ checksum = "9774ba4a74de5f7b1c1451ed6cd5285a32eddb5cccb8cc655a4e50009e06477f"
 
 [[package]]
 name = "sc-command"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "axum",
  "rmcp",
@@ -2541,7 +2541,7 @@ dependencies = [
 
 [[package]]
 name = "sc-config"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "hexide-testing",
  "serde",
@@ -2553,7 +2553,7 @@ dependencies = [
 
 [[package]]
 name = "sc-config-py"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "pyo3",
  "sc-config",
@@ -2562,7 +2562,7 @@ dependencies = [
 
 [[package]]
 name = "sc-cron"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "async-trait",
  "chrono",
@@ -2580,7 +2580,7 @@ dependencies = [
 
 [[package]]
 name = "sc-cron-sqlite-tests"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "async-trait",
  "rusqlite",
@@ -2596,7 +2596,7 @@ dependencies = [
 
 [[package]]
 name = "sc-invoke"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "async-trait",
  "process-wrap",
@@ -2665,11 +2665,11 @@ dependencies = [
 
 [[package]]
 name = "sc-record-attr"
-version = "0.5.0"
+version = "0.5.1"
 
 [[package]]
 name = "sc-runtime"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "axum",
  "hexide-testing",
@@ -2690,7 +2690,7 @@ dependencies = [
 
 [[package]]
 name = "sc-runtime-db-sqlite"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "async-trait",
  "futures",
@@ -2706,7 +2706,7 @@ dependencies = [
 
 [[package]]
 name = "sc-runtime-db-sqlx"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "async-trait",
  "futures-util",
@@ -2717,7 +2717,7 @@ dependencies = [
 
 [[package]]
 name = "sc-storage"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "async-trait",
  "futures",
@@ -2726,7 +2726,7 @@ dependencies = [
 
 [[package]]
 name = "sc-transport"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "axum",
  "hexide-testing",

@@ -13,10 +13,10 @@ publish = false
 [dev-dependencies]
 async-trait = ">=0.1"
 rusqlite = { version = ">=0.43", features = ["bundled"] }
-sc-cron = { path = "../sc-cron", version = "0.5.0" }
-sc-invoke = { path = "../sc-invoke", version = "0.5.0" }
-sc-runtime-db-sqlite = { path = "../sc-runtime-db-sqlite", version = "0.5.0" }
-sc-storage = { path = "../sc-storage", version = "0.5.0", default-features = false, features = ["async"] }
+sc-cron = { path = "../sc-cron", version = "0.5.1" }
+sc-invoke = { path = "../sc-invoke", version = "0.5.1" }
+sc-runtime-db-sqlite = { path = "../sc-runtime-db-sqlite", version = "0.5.1" }
+sc-storage = { path = "../sc-storage", version = "0.5.1", default-features = false, features = ["async"] }
 serde_json = ">=1"
 tempfile = ">=3"
 tokio = { version = ">=1", features = ["macros", "rt", "time"] }
