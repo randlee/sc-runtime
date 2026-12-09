@@ -1,0 +1,894 @@
+{
+  "hook": [
+    {
+      "animation": false,
+      "legend": {
+        "data": [
+          {
+            "name": "monty-cold",
+            "itemStyle": {
+              "color": "#376bb2",
+              "borderWidth": 0
+            }
+          },
+          {
+            "name": "monty-warm",
+            "itemStyle": {
+              "color": "#07856e",
+              "borderWidth": 0
+            }
+          }
+        ],
+        "top": 0,
+        "textStyle": {
+          "fontSize": 10
+        }
+      },
+      "grid": {
+        "left": 68,
+        "right": 20,
+        "top": 60,
+        "bottom": 72
+      },
+      "tooltip": {
+        "trigger": "axis",
+        "confine": true
+      },
+      "xAxis": {
+        "type": "category",
+        "data": [
+          "0.5",
+          "0.5-rc.2"
+        ],
+        "axisLabel": {
+          "hideOverlap": true,
+          "interval": "auto",
+          "rotate": 45,
+          "fontSize": 10
+        }
+      },
+      "yAxis": {
+        "type": "value",
+        "name": "ms",
+        "axisLabel": {
+          "hideOverlap": true,
+          "showMinLabel": false
+        },
+        "nameTextStyle": {
+          "align": "left",
+          "fontSize": 11
+        },
+        "splitLine": {
+          "lineStyle": {
+            "color": "#edf0f4"
+          }
+        }
+      },
+      "series": [
+        {
+          "name": "monty-cold",
+          "type": "candlestick",
+          "data": [
+            {
+              "value": [
+                0.1290039,
+                0.2371919,
+                0.12580459,
+                1.068273919999997
+              ],
+              "tooltip": "20261207T163836Z-rand-m5<br>Release: benchmark-v0.5.0<br>Time: 2026-12-07T16:38:36Z<br>monty-cold \u00b7 ms<br>Median: 0.14<br>Chart p1 (linear): 0.13<br>Chart p10 (linear): 0.13<br>Chart p90 (linear): 0.24<br>Chart p99 (linear): 1.07<br>Aggregate p99 (nearest rank): 1.80<br>Mean: 0.20<br>Floor: unavailable<br>MEASURED",
+              "itemStyle": {
+                "color": "#376bb2",
+                "color0": "#376bb2",
+                "borderColor": "#376bb2",
+                "borderColor0": "#376bb2",
+                "borderWidth": 1
+              }
+            },
+            {
+              "value": [
+                0.0645714,
+                0.11742970000000001,
+                0.059616419999999996,
+                0.43587057999999884
+              ],
+              "tooltip": "20261208T073656Z-rand-m5<br>Release: benchmark-v0.5.0-rc.2<br>Time: 2026-12-08T07:36:56Z<br>monty-cold \u00b7 ms<br>Median: 0.07<br>Chart p1 (linear): 0.06<br>Chart p10 (linear): 0.06<br>Chart p90 (linear): 0.12<br>Chart p99 (linear): 0.44<br>Aggregate p99 (nearest rank): 0.72<br>Mean: 0.10<br>Floor: unavailable<br>MEASURED",
+              "itemStyle": {
+                "color": "#376bb2",
+                "color0": "#376bb2",
+                "borderColor": "#376bb2",
+                "borderColor0": "#376bb2",
+                "borderWidth": 1
+              }
+            }
+          ],
+          "yAxisIndex": 0,
+          "itemStyle": {
+            "color": "#376bb2",
+            "color0": "#376bb2",
+            "borderColor": "#376bb2",
+            "borderColor0": "#376bb2",
+            "borderWidth": 1
+          },
+          "barWidth": 16,
+          "barGap": "20%",
+          "symbolSize": 7,
+          "connectNulls": false
+        },
+        {
+          "name": "monty-cold \u00b7 Median",
+          "type": "scatter",
+          "data": [
+            {
+              "value": 0.1449375,
+              "tooltip": "20261207T163836Z-rand-m5<br>Release: benchmark-v0.5.0<br>Time: 2026-12-07T16:38:36Z<br>monty-cold \u00b7 ms<br>Median: 0.14<br>Chart p1 (linear): 0.13<br>Chart p10 (linear): 0.13<br>Chart p90 (linear): 0.24<br>Chart p99 (linear): 1.07<br>Aggregate p99 (nearest rank): 1.80<br>Mean: 0.20<br>Floor: unavailable<br>MEASURED"
+            },
+            {
+              "value": 0.074708,
+              "tooltip": "20261208T073656Z-rand-m5<br>Release: benchmark-v0.5.0-rc.2<br>Time: 2026-12-08T07:36:56Z<br>monty-cold \u00b7 ms<br>Median: 0.07<br>Chart p1 (linear): 0.06<br>Chart p10 (linear): 0.06<br>Chart p90 (linear): 0.12<br>Chart p99 (linear): 0.44<br>Aggregate p99 (nearest rank): 0.72<br>Mean: 0.10<br>Floor: unavailable<br>MEASURED"
+            }
+          ],
+          "yAxisIndex": 0,
+          "symbolSize": 7,
+          "symbolOffset": [
+            -9.6,
+            0
+          ],
+          "itemStyle": {
+            "color": "#182d44"
+          }
+        },
+        {
+          "name": "monty-warm",
+          "type": "candlestick",
+          "data": [
+            {
+              "value": [
+                0.1042089,
+                0.1222455,
+                0.09506275,
+                0.15769233
+              ],
+              "tooltip": "20261207T163836Z-rand-m5<br>Release: benchmark-v0.5.0<br>Time: 2026-12-07T16:38:36Z<br>monty-warm \u00b7 ms<br>Median: 0.12<br>Chart p1 (linear): 0.10<br>Chart p10 (linear): 0.10<br>Chart p90 (linear): 0.12<br>Chart p99 (linear): 0.16<br>Aggregate p99 (nearest rank): 0.16<br>Mean: 0.11<br>Floor: unavailable<br>MEASURED",
+              "itemStyle": {
+                "color": "#07856e",
+                "color0": "#07856e",
+                "borderColor": "#07856e",
+                "borderColor0": "#07856e",
+                "borderWidth": 1
+              }
+            },
+            {
+              "value": [
+                0.0521789,
+                0.10156280000000001,
+                0.048441830000000005,
+                0.10927432999999999
+              ],
+              "tooltip": "20261208T073656Z-rand-m5<br>Release: benchmark-v0.5.0-rc.2<br>Time: 2026-12-08T07:36:56Z<br>monty-warm \u00b7 ms<br>Median: 0.08<br>Chart p1 (linear): 0.05<br>Chart p10 (linear): 0.05<br>Chart p90 (linear): 0.10<br>Chart p99 (linear): 0.11<br>Aggregate p99 (nearest rank): 0.11<br>Mean: 0.08<br>Floor: unavailable<br>MEASURED",
+              "itemStyle": {
+                "color": "#07856e",
+                "color0": "#07856e",
+                "borderColor": "#07856e",
+                "borderColor0": "#07856e",
+                "borderWidth": 1
+              }
+            }
+          ],
+          "yAxisIndex": 0,
+          "itemStyle": {
+            "color": "#07856e",
+            "color0": "#07856e",
+            "borderColor": "#07856e",
+            "borderColor0": "#07856e",
+            "borderWidth": 1
+          },
+          "barWidth": 16,
+          "barGap": "20%",
+          "symbolSize": 7,
+          "connectNulls": false
+        },
+        {
+          "name": "monty-warm \u00b7 Median",
+          "type": "scatter",
+          "data": [
+            {
+              "value": 0.1168965,
+              "tooltip": "20261207T163836Z-rand-m5<br>Release: benchmark-v0.5.0<br>Time: 2026-12-07T16:38:36Z<br>monty-warm \u00b7 ms<br>Median: 0.12<br>Chart p1 (linear): 0.10<br>Chart p10 (linear): 0.10<br>Chart p90 (linear): 0.12<br>Chart p99 (linear): 0.16<br>Aggregate p99 (nearest rank): 0.16<br>Mean: 0.11<br>Floor: unavailable<br>MEASURED"
+            },
+            {
+              "value": 0.0783955,
+              "tooltip": "20261208T073656Z-rand-m5<br>Release: benchmark-v0.5.0-rc.2<br>Time: 2026-12-08T07:36:56Z<br>monty-warm \u00b7 ms<br>Median: 0.08<br>Chart p1 (linear): 0.05<br>Chart p10 (linear): 0.05<br>Chart p90 (linear): 0.10<br>Chart p99 (linear): 0.11<br>Aggregate p99 (nearest rank): 0.11<br>Mean: 0.08<br>Floor: unavailable<br>MEASURED"
+            }
+          ],
+          "yAxisIndex": 0,
+          "symbolSize": 7,
+          "symbolOffset": [
+            9.6,
+            0
+          ],
+          "itemStyle": {
+            "color": "#182d44"
+          }
+        }
+      ]
+    },
+    {
+      "animation": false,
+      "legend": {
+        "data": [
+          {
+            "name": "python-cold",
+            "itemStyle": {
+              "color": "#376bb2",
+              "borderWidth": 0
+            }
+          },
+          {
+            "name": "python-warm",
+            "itemStyle": {
+              "color": "#07856e",
+              "borderWidth": 0
+            }
+          }
+        ],
+        "top": 0,
+        "textStyle": {
+          "fontSize": 10
+        }
+      },
+      "grid": {
+        "left": 68,
+        "right": 20,
+        "top": 60,
+        "bottom": 72
+      },
+      "tooltip": {
+        "trigger": "axis",
+        "confine": true
+      },
+      "xAxis": {
+        "type": "category",
+        "data": [
+          "0.5",
+          "0.5-rc.2"
+        ],
+        "axisLabel": {
+          "hideOverlap": true,
+          "interval": "auto",
+          "rotate": 45,
+          "fontSize": 10
+        }
+      },
+      "yAxis": {
+        "type": "value",
+        "name": "ms",
+        "axisLabel": {
+          "hideOverlap": true,
+          "showMinLabel": false
+        },
+        "nameTextStyle": {
+          "align": "left",
+          "fontSize": 11
+        },
+        "splitLine": {
+          "lineStyle": {
+            "color": "#edf0f4"
+          }
+        }
+      },
+      "series": [
+        {
+          "name": "python-cold",
+          "type": "candlestick",
+          "data": [
+            {
+              "value": [
+                42.4456372,
+                47.0609875,
+                41.80574033,
+                77.22934150999988
+              ],
+              "tooltip": "20261207T163836Z-rand-m5<br>Release: benchmark-v0.5.0<br>Time: 2026-12-07T16:38:36Z<br>python-cold \u00b7 ms<br>Median: 43.68<br>Chart p1 (linear): 41.81<br>Chart p10 (linear): 42.45<br>Chart p90 (linear): 47.06<br>Chart p99 (linear): 77.23<br>Aggregate p99 (nearest rank): 104.19<br>Mean: 45.46<br>Floor: unavailable<br>MEASURED",
+              "itemStyle": {
+                "color": "#376bb2",
+                "color0": "#376bb2",
+                "borderColor": "#376bb2",
+                "borderColor0": "#376bb2",
+                "borderWidth": 1
+              }
+            },
+            {
+              "value": [
+                42.0326372,
+                44.6801253,
+                41.80632724,
+                54.03762466
+              ],
+              "tooltip": "20261208T073656Z-rand-m5<br>Release: benchmark-v0.5.0-rc.2<br>Time: 2026-12-08T07:36:56Z<br>python-cold \u00b7 ms<br>Median: 42.53<br>Chart p1 (linear): 41.81<br>Chart p10 (linear): 42.03<br>Chart p90 (linear): 44.68<br>Chart p99 (linear): 54.04<br>Aggregate p99 (nearest rank): 54.79<br>Mean: 43.17<br>Floor: unavailable<br>MEASURED",
+              "itemStyle": {
+                "color": "#376bb2",
+                "color0": "#376bb2",
+                "borderColor": "#376bb2",
+                "borderColor0": "#376bb2",
+                "borderWidth": 1
+              }
+            }
+          ],
+          "yAxisIndex": 0,
+          "itemStyle": {
+            "color": "#376bb2",
+            "color0": "#376bb2",
+            "borderColor": "#376bb2",
+            "borderColor0": "#376bb2",
+            "borderWidth": 1
+          },
+          "barWidth": 16,
+          "barGap": "20%",
+          "symbolSize": 7,
+          "connectNulls": false
+        },
+        {
+          "name": "python-cold \u00b7 Median",
+          "type": "scatter",
+          "data": [
+            {
+              "value": 43.679334,
+              "tooltip": "20261207T163836Z-rand-m5<br>Release: benchmark-v0.5.0<br>Time: 2026-12-07T16:38:36Z<br>python-cold \u00b7 ms<br>Median: 43.68<br>Chart p1 (linear): 41.81<br>Chart p10 (linear): 42.45<br>Chart p90 (linear): 47.06<br>Chart p99 (linear): 77.23<br>Aggregate p99 (nearest rank): 104.19<br>Mean: 45.46<br>Floor: unavailable<br>MEASURED"
+            },
+            {
+              "value": 42.5336665,
+              "tooltip": "20261208T073656Z-rand-m5<br>Release: benchmark-v0.5.0-rc.2<br>Time: 2026-12-08T07:36:56Z<br>python-cold \u00b7 ms<br>Median: 42.53<br>Chart p1 (linear): 41.81<br>Chart p10 (linear): 42.03<br>Chart p90 (linear): 44.68<br>Chart p99 (linear): 54.04<br>Aggregate p99 (nearest rank): 54.79<br>Mean: 43.17<br>Floor: unavailable<br>MEASURED"
+            }
+          ],
+          "yAxisIndex": 0,
+          "symbolSize": 7,
+          "symbolOffset": [
+            -9.6,
+            0
+          ],
+          "itemStyle": {
+            "color": "#182d44"
+          }
+        },
+        {
+          "name": "python-warm",
+          "type": "candlestick",
+          "data": [
+            {
+              "value": [
+                42.138099700000005,
+                46.2378298,
+                41.54146308,
+                48.628097329999996
+              ],
+              "tooltip": "20261207T163836Z-rand-m5<br>Release: benchmark-v0.5.0<br>Time: 2026-12-07T16:38:36Z<br>python-warm \u00b7 ms<br>Median: 43.53<br>Chart p1 (linear): 41.54<br>Chart p10 (linear): 42.14<br>Chart p90 (linear): 46.24<br>Chart p99 (linear): 48.63<br>Aggregate p99 (nearest rank): 49.12<br>Mean: 43.77<br>Floor: unavailable<br>MEASURED",
+              "itemStyle": {
+                "color": "#07856e",
+                "color0": "#07856e",
+                "borderColor": "#07856e",
+                "borderColor0": "#07856e",
+                "borderWidth": 1
+              }
+            },
+            {
+              "value": [
+                41.7831378,
+                42.6363545,
+                41.526726659999994,
+                43.11644767
+              ],
+              "tooltip": "20261208T073656Z-rand-m5<br>Release: benchmark-v0.5.0-rc.2<br>Time: 2026-12-08T07:36:56Z<br>python-warm \u00b7 ms<br>Median: 42.27<br>Chart p1 (linear): 41.53<br>Chart p10 (linear): 41.78<br>Chart p90 (linear): 42.64<br>Chart p99 (linear): 43.12<br>Aggregate p99 (nearest rank): 43.28<br>Mean: 42.24<br>Floor: unavailable<br>MEASURED",
+              "itemStyle": {
+                "color": "#07856e",
+                "color0": "#07856e",
+                "borderColor": "#07856e",
+                "borderColor0": "#07856e",
+                "borderWidth": 1
+              }
+            }
+          ],
+          "yAxisIndex": 0,
+          "itemStyle": {
+            "color": "#07856e",
+            "color0": "#07856e",
+            "borderColor": "#07856e",
+            "borderColor0": "#07856e",
+            "borderWidth": 1
+          },
+          "barWidth": 16,
+          "barGap": "20%",
+          "symbolSize": 7,
+          "connectNulls": false
+        },
+        {
+          "name": "python-warm \u00b7 Median",
+          "type": "scatter",
+          "data": [
+            {
+              "value": 43.5299585,
+              "tooltip": "20261207T163836Z-rand-m5<br>Release: benchmark-v0.5.0<br>Time: 2026-12-07T16:38:36Z<br>python-warm \u00b7 ms<br>Median: 43.53<br>Chart p1 (linear): 41.54<br>Chart p10 (linear): 42.14<br>Chart p90 (linear): 46.24<br>Chart p99 (linear): 48.63<br>Aggregate p99 (nearest rank): 49.12<br>Mean: 43.77<br>Floor: unavailable<br>MEASURED"
+            },
+            {
+              "value": 42.267875,
+              "tooltip": "20261208T073656Z-rand-m5<br>Release: benchmark-v0.5.0-rc.2<br>Time: 2026-12-08T07:36:56Z<br>python-warm \u00b7 ms<br>Median: 42.27<br>Chart p1 (linear): 41.53<br>Chart p10 (linear): 41.78<br>Chart p90 (linear): 42.64<br>Chart p99 (linear): 43.12<br>Aggregate p99 (nearest rank): 43.28<br>Mean: 42.24<br>Floor: unavailable<br>MEASURED"
+            }
+          ],
+          "yAxisIndex": 0,
+          "symbolSize": 7,
+          "symbolOffset": [
+            9.6,
+            0
+          ],
+          "itemStyle": {
+            "color": "#182d44"
+          }
+        }
+      ]
+    },
+    {
+      "animation": false,
+      "legend": {
+        "data": [
+          {
+            "name": "process-cold",
+            "itemStyle": {
+              "color": "#376bb2",
+              "borderWidth": 0
+            }
+          },
+          {
+            "name": "process-warm",
+            "itemStyle": {
+              "color": "#07856e",
+              "borderWidth": 0
+            }
+          }
+        ],
+        "top": 0,
+        "textStyle": {
+          "fontSize": 10
+        }
+      },
+      "grid": {
+        "left": 68,
+        "right": 20,
+        "top": 60,
+        "bottom": 72
+      },
+      "tooltip": {
+        "trigger": "axis",
+        "confine": true
+      },
+      "xAxis": {
+        "type": "category",
+        "data": [
+          "0.5",
+          "0.5-rc.2"
+        ],
+        "axisLabel": {
+          "hideOverlap": true,
+          "interval": "auto",
+          "rotate": 45,
+          "fontSize": 10
+        }
+      },
+      "yAxis": {
+        "type": "value",
+        "name": "ms",
+        "axisLabel": {
+          "hideOverlap": true,
+          "showMinLabel": false
+        },
+        "nameTextStyle": {
+          "align": "left",
+          "fontSize": 11
+        },
+        "splitLine": {
+          "lineStyle": {
+            "color": "#edf0f4"
+          }
+        }
+      },
+      "series": [
+        {
+          "name": "process-cold",
+          "type": "candlestick",
+          "data": [
+            {
+              "value": [
+                4.368858,
+                4.8873834,
+                4.23603683,
+                5.510782839999999
+              ],
+              "tooltip": "20261207T163836Z-rand-m5<br>Release: benchmark-v0.5.0<br>Time: 2026-12-07T16:38:36Z<br>process-cold \u00b7 ms<br>Median: 4.56<br>Chart p1 (linear): 4.24<br>Chart p10 (linear): 4.37<br>Chart p90 (linear): 4.89<br>Chart p99 (linear): 5.51<br>Aggregate p99 (nearest rank): 5.69<br>Mean: 4.61<br>Floor: unavailable<br>MEASURED",
+              "itemStyle": {
+                "color": "#376bb2",
+                "color0": "#376bb2",
+                "borderColor": "#376bb2",
+                "borderColor0": "#376bb2",
+                "borderWidth": 1
+              }
+            },
+            {
+              "value": [
+                4.3366207999999995,
+                4.977391600000001,
+                4.22834358,
+                5.39327849
+              ],
+              "tooltip": "20261208T073656Z-rand-m5<br>Release: benchmark-v0.5.0-rc.2<br>Time: 2026-12-08T07:36:56Z<br>process-cold \u00b7 ms<br>Median: 4.66<br>Chart p1 (linear): 4.23<br>Chart p10 (linear): 4.34<br>Chart p90 (linear): 4.98<br>Chart p99 (linear): 5.39<br>Aggregate p99 (nearest rank): 5.43<br>Mean: 4.67<br>Floor: unavailable<br>MEASURED",
+              "itemStyle": {
+                "color": "#376bb2",
+                "color0": "#376bb2",
+                "borderColor": "#376bb2",
+                "borderColor0": "#376bb2",
+                "borderWidth": 1
+              }
+            }
+          ],
+          "yAxisIndex": 0,
+          "itemStyle": {
+            "color": "#376bb2",
+            "color0": "#376bb2",
+            "borderColor": "#376bb2",
+            "borderColor0": "#376bb2",
+            "borderWidth": 1
+          },
+          "barWidth": 16,
+          "barGap": "20%",
+          "symbolSize": 7,
+          "connectNulls": false
+        },
+        {
+          "name": "process-cold \u00b7 Median",
+          "type": "scatter",
+          "data": [
+            {
+              "value": 4.5562295,
+              "tooltip": "20261207T163836Z-rand-m5<br>Release: benchmark-v0.5.0<br>Time: 2026-12-07T16:38:36Z<br>process-cold \u00b7 ms<br>Median: 4.56<br>Chart p1 (linear): 4.24<br>Chart p10 (linear): 4.37<br>Chart p90 (linear): 4.89<br>Chart p99 (linear): 5.51<br>Aggregate p99 (nearest rank): 5.69<br>Mean: 4.61<br>Floor: unavailable<br>MEASURED"
+            },
+            {
+              "value": 4.662521,
+              "tooltip": "20261208T073656Z-rand-m5<br>Release: benchmark-v0.5.0-rc.2<br>Time: 2026-12-08T07:36:56Z<br>process-cold \u00b7 ms<br>Median: 4.66<br>Chart p1 (linear): 4.23<br>Chart p10 (linear): 4.34<br>Chart p90 (linear): 4.98<br>Chart p99 (linear): 5.39<br>Aggregate p99 (nearest rank): 5.43<br>Mean: 4.67<br>Floor: unavailable<br>MEASURED"
+            }
+          ],
+          "yAxisIndex": 0,
+          "symbolSize": 7,
+          "symbolOffset": [
+            -9.6,
+            0
+          ],
+          "itemStyle": {
+            "color": "#182d44"
+          }
+        },
+        {
+          "name": "process-warm",
+          "type": "candlestick",
+          "data": [
+            {
+              "value": [
+                4.4762465,
+                5.2345548,
+                4.32097058,
+                5.659800819999999
+              ],
+              "tooltip": "20261207T163836Z-rand-m5<br>Release: benchmark-v0.5.0<br>Time: 2026-12-07T16:38:36Z<br>process-warm \u00b7 ms<br>Median: 4.83<br>Chart p1 (linear): 4.32<br>Chart p10 (linear): 4.48<br>Chart p90 (linear): 5.23<br>Chart p99 (linear): 5.66<br>Aggregate p99 (nearest rank): 5.85<br>Mean: 4.86<br>Floor: unavailable<br>MEASURED",
+              "itemStyle": {
+                "color": "#07856e",
+                "color0": "#07856e",
+                "borderColor": "#07856e",
+                "borderColor0": "#07856e",
+                "borderWidth": 1
+              }
+            },
+            {
+              "value": [
+                4.4374082999999995,
+                5.0392295,
+                4.19597242,
+                5.719803079999999
+              ],
+              "tooltip": "20261208T073656Z-rand-m5<br>Release: benchmark-v0.5.0-rc.2<br>Time: 2026-12-08T07:36:56Z<br>process-warm \u00b7 ms<br>Median: 4.76<br>Chart p1 (linear): 4.20<br>Chart p10 (linear): 4.44<br>Chart p90 (linear): 5.04<br>Chart p99 (linear): 5.72<br>Aggregate p99 (nearest rank): 5.88<br>Mean: 4.75<br>Floor: unavailable<br>MEASURED",
+              "itemStyle": {
+                "color": "#07856e",
+                "color0": "#07856e",
+                "borderColor": "#07856e",
+                "borderColor0": "#07856e",
+                "borderWidth": 1
+              }
+            }
+          ],
+          "yAxisIndex": 0,
+          "itemStyle": {
+            "color": "#07856e",
+            "color0": "#07856e",
+            "borderColor": "#07856e",
+            "borderColor0": "#07856e",
+            "borderWidth": 1
+          },
+          "barWidth": 16,
+          "barGap": "20%",
+          "symbolSize": 7,
+          "connectNulls": false
+        },
+        {
+          "name": "process-warm \u00b7 Median",
+          "type": "scatter",
+          "data": [
+            {
+              "value": 4.831584,
+              "tooltip": "20261207T163836Z-rand-m5<br>Release: benchmark-v0.5.0<br>Time: 2026-12-07T16:38:36Z<br>process-warm \u00b7 ms<br>Median: 4.83<br>Chart p1 (linear): 4.32<br>Chart p10 (linear): 4.48<br>Chart p90 (linear): 5.23<br>Chart p99 (linear): 5.66<br>Aggregate p99 (nearest rank): 5.85<br>Mean: 4.86<br>Floor: unavailable<br>MEASURED"
+            },
+            {
+              "value": 4.755042,
+              "tooltip": "20261208T073656Z-rand-m5<br>Release: benchmark-v0.5.0-rc.2<br>Time: 2026-12-08T07:36:56Z<br>process-warm \u00b7 ms<br>Median: 4.76<br>Chart p1 (linear): 4.20<br>Chart p10 (linear): 4.44<br>Chart p90 (linear): 5.04<br>Chart p99 (linear): 5.72<br>Aggregate p99 (nearest rank): 5.88<br>Mean: 4.75<br>Floor: unavailable<br>MEASURED"
+            }
+          ],
+          "yAxisIndex": 0,
+          "symbolSize": 7,
+          "symbolOffset": [
+            9.6,
+            0
+          ],
+          "itemStyle": {
+            "color": "#182d44"
+          }
+        }
+      ]
+    }
+  ],
+  "sqlite": {
+    "animation": false,
+    "legend": {
+      "data": [
+        {
+          "name": "write",
+          "itemStyle": {
+            "color": "#376bb2",
+            "borderWidth": 0
+          }
+        },
+        {
+          "name": "transaction",
+          "itemStyle": {
+            "color": "#07856e",
+            "borderWidth": 0
+          }
+        }
+      ],
+      "top": 0,
+      "textStyle": {
+        "fontSize": 10
+      }
+    },
+    "grid": {
+      "left": 68,
+      "right": 20,
+      "top": 60,
+      "bottom": 72
+    },
+    "tooltip": {
+      "trigger": "axis",
+      "confine": true
+    },
+    "xAxis": {
+      "type": "category",
+      "data": [
+        "0.5",
+        "0.5-rc.2"
+      ],
+      "axisLabel": {
+        "hideOverlap": true,
+        "interval": "auto",
+        "rotate": 45,
+        "fontSize": 10
+      }
+    },
+    "yAxis": {
+      "type": "value",
+      "name": "row writes/s",
+      "axisLabel": {
+        "hideOverlap": true,
+        "showMinLabel": false,
+        "formatter": "{value}k"
+      },
+      "nameTextStyle": {
+        "align": "left",
+        "fontSize": 11
+      },
+      "splitLine": {
+        "lineStyle": {
+          "color": "#edf0f4"
+        }
+      },
+      "min": 0,
+      "max": 200,
+      "interval": 50
+    },
+    "series": [
+      {
+        "name": "write",
+        "type": "candlestick",
+        "data": [
+          {
+            "value": [
+              158.8996152481585,
+              160.91928312577406,
+              158.40307097438355,
+              160.98836197665563
+            ],
+            "tooltip": "20261207T163841Z-rand-m5<br>Release: benchmark-v0.5.0<br>Time: 2026-12-07T16:38:41Z<br>write \u00b7 row writes/s<br>Median: 159,790<br>Chart p1 (linear): 158,403<br>Chart p10 (linear): 158,900<br>Chart p90 (linear): 160,919<br>Chart p99 (linear): 160,988<br>Aggregate p99 (nearest rank): 160,996<br>Mean: 159,741<br>Floor: 140,000<br>PASS",
+            "itemStyle": {
+              "color": "#376bb2",
+              "color0": "#376bb2",
+              "borderColor": "#376bb2",
+              "borderColor0": "#376bb2",
+              "borderWidth": 1
+            }
+          },
+          {
+            "value": [
+              158.7107451081561,
+              162.0037884556748,
+              158.36632466914364,
+              164.29673593714432
+            ],
+            "tooltip": "20261208T073701Z-rand-m5<br>Release: benchmark-v0.5.0-rc.2<br>Time: 2026-12-08T07:37:01Z<br>write \u00b7 row writes/s<br>Median: 159,949<br>Chart p1 (linear): 158,366<br>Chart p10 (linear): 158,711<br>Chart p90 (linear): 162,004<br>Chart p99 (linear): 164,297<br>Aggregate p99 (nearest rank): 164,552<br>Mean: 160,257<br>Floor: 140,000<br>PASS",
+            "itemStyle": {
+              "color": "#376bb2",
+              "color0": "#376bb2",
+              "borderColor": "#376bb2",
+              "borderColor0": "#376bb2",
+              "borderWidth": 1
+            }
+          }
+        ],
+        "yAxisIndex": 0,
+        "itemStyle": {
+          "color": "#376bb2",
+          "color0": "#376bb2",
+          "borderColor": "#376bb2",
+          "borderColor0": "#376bb2",
+          "borderWidth": 1
+        },
+        "barWidth": 16,
+        "barGap": "20%",
+        "symbolSize": 7,
+        "connectNulls": false,
+        "markLine": {
+          "symbol": "none",
+          "silent": true,
+          "label": {
+            "formatter": "floor",
+            "position": "insideEndTop"
+          },
+          "lineStyle": {
+            "type": "dashed",
+            "color": "#376bb2"
+          },
+          "data": [
+            {
+              "yAxis": 140.0
+            }
+          ]
+        }
+      },
+      {
+        "name": "write \u00b7 Median",
+        "type": "scatter",
+        "data": [
+          {
+            "value": 159.79046042718704,
+            "tooltip": "20261207T163841Z-rand-m5<br>Release: benchmark-v0.5.0<br>Time: 2026-12-07T16:38:41Z<br>write \u00b7 row writes/s<br>Median: 159,790<br>Chart p1 (linear): 158,403<br>Chart p10 (linear): 158,900<br>Chart p90 (linear): 160,919<br>Chart p99 (linear): 160,988<br>Aggregate p99 (nearest rank): 160,996<br>Mean: 159,741<br>Floor: 140,000<br>PASS"
+          },
+          {
+            "value": 159.94910615251243,
+            "tooltip": "20261208T073701Z-rand-m5<br>Release: benchmark-v0.5.0-rc.2<br>Time: 2026-12-08T07:37:01Z<br>write \u00b7 row writes/s<br>Median: 159,949<br>Chart p1 (linear): 158,366<br>Chart p10 (linear): 158,711<br>Chart p90 (linear): 162,004<br>Chart p99 (linear): 164,297<br>Aggregate p99 (nearest rank): 164,552<br>Mean: 160,257<br>Floor: 140,000<br>PASS"
+          }
+        ],
+        "yAxisIndex": 0,
+        "symbolSize": 7,
+        "symbolOffset": [
+          -9.6,
+          0
+        ],
+        "itemStyle": {
+          "color": "#182d44"
+        }
+      },
+      {
+        "name": "transaction",
+        "type": "candlestick",
+        "data": [
+          {
+            "value": [
+              25.679317422396657,
+              26.010421409139752,
+              25.315404915007182,
+              26.086068188211446
+            ],
+            "tooltip": "20261207T163841Z-rand-m5<br>Release: benchmark-v0.5.0<br>Time: 2026-12-07T16:38:41Z<br>transaction \u00b7 row writes/s<br>Median: 25,910<br>Chart p1 (linear): 25,315<br>Chart p10 (linear): 25,679<br>Chart p90 (linear): 26,010<br>Chart p99 (linear): 26,086<br>Aggregate p99 (nearest rank): 26,094<br>Mean: 25,851<br>Floor: 24,000<br>PASS",
+            "itemStyle": {
+              "color": "#07856e",
+              "color0": "#07856e",
+              "borderColor": "#07856e",
+              "borderColor0": "#07856e",
+              "borderWidth": 1
+            }
+          },
+          {
+            "value": [
+              25.36172494599139,
+              25.851944990992184,
+              25.34894530526177,
+              25.90450385888701
+            ],
+            "tooltip": "20261208T073701Z-rand-m5<br>Release: benchmark-v0.5.0-rc.2<br>Time: 2026-12-08T07:37:01Z<br>transaction \u00b7 row writes/s<br>Median: 25,595<br>Chart p1 (linear): 25,349<br>Chart p10 (linear): 25,362<br>Chart p90 (linear): 25,852<br>Chart p99 (linear): 25,905<br>Aggregate p99 (nearest rank): 25,910<br>Mean: 25,612<br>Floor: 24,000<br>PASS",
+            "itemStyle": {
+              "color": "#07856e",
+              "color0": "#07856e",
+              "borderColor": "#07856e",
+              "borderColor0": "#07856e",
+              "borderWidth": 1
+            }
+          }
+        ],
+        "yAxisIndex": 0,
+        "itemStyle": {
+          "color": "#07856e",
+          "color0": "#07856e",
+          "borderColor": "#07856e",
+          "borderColor0": "#07856e",
+          "borderWidth": 1
+        },
+        "barWidth": 16,
+        "barGap": "20%",
+        "symbolSize": 7,
+        "connectNulls": false,
+        "markLine": {
+          "symbol": "none",
+          "silent": true,
+          "label": {
+            "formatter": "floor",
+            "position": "insideEndTop"
+          },
+          "lineStyle": {
+            "type": "dashed",
+            "color": "#07856e"
+          },
+          "data": [
+            {
+              "yAxis": 24.0
+            }
+          ]
+        }
+      },
+      {
+        "name": "transaction \u00b7 Median",
+        "type": "scatter",
+        "data": [
+          {
+            "value": 25.909632032906796,
+            "tooltip": "20261207T163841Z-rand-m5<br>Release: benchmark-v0.5.0<br>Time: 2026-12-07T16:38:41Z<br>transaction \u00b7 row writes/s<br>Median: 25,910<br>Chart p1 (linear): 25,315<br>Chart p10 (linear): 25,679<br>Chart p90 (linear): 26,010<br>Chart p99 (linear): 26,086<br>Aggregate p99 (nearest rank): 26,094<br>Mean: 25,851<br>Floor: 24,000<br>PASS"
+          },
+          {
+            "value": 25.594737732722677,
+            "tooltip": "20261208T073701Z-rand-m5<br>Release: benchmark-v0.5.0-rc.2<br>Time: 2026-12-08T07:37:01Z<br>transaction \u00b7 row writes/s<br>Median: 25,595<br>Chart p1 (linear): 25,349<br>Chart p10 (linear): 25,362<br>Chart p90 (linear): 25,852<br>Chart p99 (linear): 25,905<br>Aggregate p99 (nearest rank): 25,910<br>Mean: 25,612<br>Floor: 24,000<br>PASS"
+          }
+        ],
+        "yAxisIndex": 0,
+        "symbolSize": 7,
+        "symbolOffset": [
+          9.6,
+          0
+        ],
+        "itemStyle": {
+          "color": "#182d44"
+        }
+      }
+    ]
+  }
+}

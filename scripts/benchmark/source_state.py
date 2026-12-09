@@ -12,6 +12,7 @@ import tomllib
 from pathlib import Path
 
 EVIDENCE = (
+    "site/reports/benchmark/",
     "site/reports/benchmark-hook/",
     "site/reports/benchmark-sqlite/",
     "docs/benchmarks/phase-h/",
@@ -31,6 +32,11 @@ def require_clean_source(root: Path) -> None:
         if path.startswith(EVIDENCE) and (
             status in {"??", "A "}
             or (path.endswith("/index.html") and status in {" M", "M "})
+            or (
+                path.startswith("site/reports/benchmark/")
+                and not path.startswith("site/reports/benchmark/data/")
+                and status in {" M", "M "}
+            )
         ):
             continue
         raise ValueError(f"commit all source changes before measuring: {line}")

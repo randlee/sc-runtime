@@ -36,6 +36,7 @@ class BenchmarkTagGateTests(unittest.TestCase):
         self.write("Cargo.toml", '[workspace.package]\nversion = "1.2.3"\n')
         for name in (
             "scripts/benchmark/check_gate.py",
+            "scripts/benchmark/panel_data.py",
             "scripts/benchmark/source_state.py",
             "scripts/benchmark/hook/campaign.py",
             "scripts/benchmark/sqlite/evidence.py",
@@ -317,14 +318,19 @@ class BenchmarkTagGateTests(unittest.TestCase):
             patch.object(hook, "assert_gate_host", return_value="rand-m5"),
             patch.object(hook, "require_clean_source"),
             patch.object(
-                hook, "command", side_effect=[self.measured, "rustc 1.98.1 test"]
+                hook,
+                "command",
+                side_effect=[self.measured, "rustc 1.98.1 test", "test-branch"],
             ),
             patch.object(
                 hook.subprocess,
                 "run",
-                return_value=SimpleNamespace(
-                    returncode=0, stdout=json.dumps({"cases": cases})
-                ),
+                side_effect=[
+                    SimpleNamespace(returncode=0, stdout="Python 3.11.0", stderr=""),
+                    SimpleNamespace(
+                        returncode=0, stdout=json.dumps({"cases": cases}), stderr=""
+                    ),
+                ],
             ),
         ):
             payload = hook.run_campaign()

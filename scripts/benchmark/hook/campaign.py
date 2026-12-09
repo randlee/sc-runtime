@@ -8,6 +8,7 @@ import getpass
 import html
 import json
 import math
+import os
 from pathlib import Path
 import statistics
 import subprocess
@@ -18,6 +19,7 @@ BENCH = Path(__file__).resolve().parent.parent
 ROOT = BENCH.parents[1]
 sys.path.insert(0, str(BENCH))
 from check_gate import GateHostError, assert_gate_host  # noqa: E402
+from panel_data import make_vars  # noqa: E402
 from source_state import benchmark_tag, on_controlled_host, render_index  # noqa: E402
 from source_state import require_clean_source  # noqa: E402
 
@@ -140,6 +142,7 @@ def run_campaign() -> dict:
         "account": getpass.getuser(),
         "controlled_host": on_controlled_host(),
         "git_sha": sha,
+        "branch": command("git", "branch", "--show-current") or "unavailable",
         "benchmark_tag": tag,
         "rustc": rustc,
         "cargo_profile": "release",
@@ -148,6 +151,16 @@ def run_campaign() -> dict:
         "cases": [],
     }
     try:
+        interpreter = os.environ.get("SC_BENCH_PYTHON", "/usr/bin/python3")
+        version = subprocess.run(
+            [interpreter, "--version"], text=True, capture_output=True, check=False
+        )
+        payload["hook_python"] = (
+            (version.stdout or version.stderr).strip()
+            if version.returncode == 0
+            else "unavailable"
+        )
+        payload["hook_python_interpreter"] = interpreter
         result = subprocess.run(
             [
                 "cargo",
@@ -175,7 +188,7 @@ def run_campaign() -> dict:
                 )
         payload["status"] = "MEASURED"
         validate_gate(payload)
-    except (CampaignError, ValueError, KeyError, TypeError) as exc:
+    except (CampaignError, OSError, ValueError, KeyError, TypeError) as exc:
         payload["status"] = "FAIL"
         payload["error"] = str(exc)
     REPORT_DIR.mkdir(parents=True, exist_ok=True)
@@ -184,6 +197,36 @@ def run_campaign() -> dict:
         raise CampaignError(f"refusing to overwrite {path}")
     payload["report_html"] = f"{ident}.html"
     path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    measurements = [
+        (
+            f"{case['kind']}-{state}",
+            "ms",
+            case.get(f"{state}_ns", []),
+            None,
+        )
+        for case in payload.get("cases", [])
+        if isinstance(case, dict) and isinstance(case.get("kind"), str)
+        for state in ("cold", "warm")
+        if isinstance(case.get(f"{state}_ns"), list)
+        and all(type(n) is int and n > 0 for n in case[f"{state}_ns"])
+    ]
+    panel = make_vars(
+        "hook",
+        payload,
+        ident,
+        payload["utc"],
+        "PASS" if payload["status"] == "MEASURED" else "FAIL",
+        measurements,
+        payload.get("error", ""),
+    )
+    panel["what_is_tested"] = (
+        "Fifty cold and fifty warm invocations per kind through sc-cron with logging Off. "
+        "Each call maps n=41 to n=42. Cold and warm latency are reported separately; "
+        "no latency threshold applies."
+    )
+    panel_path = ROOT / "site/reports/benchmark/data" / f"hook-{ident}.json"
+    panel_path.parent.mkdir(parents=True, exist_ok=True)
+    panel_path.write_text(json.dumps(panel, indent=2) + "\n", encoding="utf-8")
     (REPORT_DIR / payload["report_html"]).write_text(
         render_campaign_html(payload), encoding="utf-8"
     )

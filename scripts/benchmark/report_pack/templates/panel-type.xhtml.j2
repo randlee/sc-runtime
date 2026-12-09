@@ -1,0 +1,10 @@
+---
+metadata:
+  name: benchmark-type-panel
+required_variables:
+  - panel.title
+  - panel.charts
+  - panel.what_is_tested
+---
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta charset="utf-8"/><title>{{ panel.title | e }}</title><link rel="stylesheet" href="assets/report.css"/><script src="assets/echarts.min.js"></script><script src="assets/charts.js" defer="defer"></script></head><body class="variant-c"><header><h2>What is tested</h2><p>{{ panel.what_is_tested | e }}</p></header><main>{% for chart in panel.charts %}<article class="card chart-card"><div class="chart-label"><h3>{{ chart.title | e }}</h3><p class="legend">Box chart p10–p90 · wick chart p1–p99 · median dot</p></div><div class="metric-chart" data-chart="{{ panel.title | e }}-chart-{{ loop.index0 }}" role="img" aria-label="{{ chart.title | e }}"></div><script id="{{ panel.title | e }}-chart-{{ loop.index0 }}" type="application/json">{{ chart.data_json | safe }}</script></article>{% endfor %}</main></body></html>
