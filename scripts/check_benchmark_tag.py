@@ -5,7 +5,9 @@ Passes only when all three hold for the configured benchmark tag:
 
 1. the selected tag exists on origin;
 2. a committed campaign records that tag's commit as its measured source;
-3. no measured path differs between the tag and HEAD.
+3. no measured path differs between the tag and HEAD;
+4. post-publication panel history differs only in ``run.note``/``run.notes``;
+5. run XHTML and release HTML match renderer output byte-for-byte.
 """
 
 from __future__ import annotations
@@ -84,18 +86,18 @@ def added_commit(root: Path, commit: str, path: str) -> str:
     return added[-1]
 
 
-def without_run_notes(payload: dict) -> dict:
+def canonical_panel_json(payload: dict) -> str:
     result = json.loads(json.dumps(payload))
     run = result.get("run", {})
     run.pop("note", None)
     run.pop("notes", None)
-    return result
+    return json.dumps(result, sort_keys=True, allow_nan=False, separators=(",", ":"))
 
 
 def verify_panel_history(root: Path, commit: str, path: str, payload: dict) -> None:
     first = added_commit(root, commit, path)
     original = json.loads(output(root, "show", f"{first}:{path}"))
-    if without_run_notes(original) != without_run_notes(payload):
+    if canonical_panel_json(original) != canonical_panel_json(payload):
         raise GateError(f"committed evidence {path} changed beyond run notes")
 
 

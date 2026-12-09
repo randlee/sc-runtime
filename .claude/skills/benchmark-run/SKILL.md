@@ -28,6 +28,9 @@ HTML under `site/reports/benchmark/`. Commit both. Any error fails the run;
 the gate requires zero errors. Determine whether the cause is code or the
 environment, resolve it, and run the benchmark again.
 
+After publication, a panel JSON may change only in `run.note` or `run.notes`;
+regenerate and commit its XHTML and release HTML byte-identically with the renderer. Any other panel change needs a new campaign.
+
 After the release-ready measurements, commit the results, run
 release preflight (`python3 scripts/check_benchmark_tag.py`) against the
 new tag, then publish through the publisher teammate.

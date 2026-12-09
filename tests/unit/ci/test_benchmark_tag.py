@@ -223,6 +223,15 @@ class BenchmarkTagGateTests(unittest.TestCase):
         with self.assertRaisesRegex(GATE.GateError, "changed beyond run notes"):
             GATE.check(self.root)
 
+    def test_boolean_to_integer_edit_fails_after_publication(self):
+        self.tag()
+        panels = self.panels()
+        self.write_panels(panels)
+        panels["sqlite"]["zero_errors"]["write"] = 1
+        self.rewrite_panels(panels, "replace boolean with integer")
+        with self.assertRaisesRegex(GATE.GateError, "changed beyond run notes"):
+            GATE.check(self.root)
+
     def test_hand_edited_xhtml_fails(self):
         self.tag()
         self.write_panels(self.panels())
