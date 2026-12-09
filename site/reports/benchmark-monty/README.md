@@ -5,6 +5,13 @@ These are the raw campaign files from phase B, sprint b-11
 This benchmark is no longer run. The hook benchmark supersedes it, and it is
 not part of the benchmark report site.
 
+They were acquired with `just --justfile scripts/benchmark/justfile benchmark monty`
+on the host recorded in each campaign JSON (`rand-m5`, except the first
+campaign's `Mac` label). Each JSON records its measured `git_sha` and UTC
+date, from 2026-10-28 through 2026-12-04. These files preserve the original
+render and memory comparison behind the phase B decision; the paired HTML
+files are the pages produced for those campaigns.
+
 ## What was measured
 
 Template render time (`ms_per_run`) and RSS (`subprocess_rss_bytes`,
