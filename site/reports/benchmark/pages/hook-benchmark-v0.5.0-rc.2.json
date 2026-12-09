@@ -41,7 +41,7 @@
       "Min",
       "Max",
       "Count",
-      "Floor",
+      "Floor / ceiling",
       "Prior average",
       "Change",
       "Result"
@@ -70,7 +70,7 @@
     "distribution": "Distribution across run medians"
   },
   "title": "hook \u00b7 benchmark-v0.5.0-rc.2",
-  "intro": "Fifty cold and fifty warm invocations per kind through sc-cron with logging Off. Each call maps n=41 to n=42. Cold and warm latency appear side by side in one chart per runtime; the summary shows warm latency only. No latency threshold applies.",
+  "intro": "Fifty cold and fifty warm invocations per kind through sc-cron with logging Off. Each call maps n=41 to n=42. Cold and warm latency appear side by side in one chart per runtime; the summary shows warm latency only. Every median is checked against its ceiling.",
   "tested": [
     {
       "title": "What is tested: hook",
@@ -97,7 +97,7 @@
         },
         {
           "label": "Pass condition",
-          "value": "No gate yet; the latency gate is a later layer. Reported only."
+          "value": "PASS when Monty cold and warm medians are at most 0.5 and 0.25 ms, Python cold and warm medians are at most 60 ms for each tested version, and bash cold and warm medians are at most 8 ms. The 99th percentile is reported but is not gated."
         },
         {
           "label": "Host",
@@ -198,7 +198,7 @@
                   0.059616419999999996,
                   0.43587057999999884
                 ],
-                "tooltip": "20261208T073656Z-rand-m5<br>Release: benchmark-v0.5.0-rc.2<br>Time: 2026-12-08T07:36:56Z<br>monty-cold \u00b7 ms<br>Median: 0.07<br>Chart p1 (linear): 0.06<br>Chart p10 (linear): 0.06<br>Chart p90 (linear): 0.12<br>Chart p99 (linear): 0.44<br>Aggregate p99 (nearest rank): 0.72<br>Mean: 0.10<br>Floor: unavailable<br>MEASURED",
+                "tooltip": "20261208T073656Z-rand-m5<br>Release: benchmark-v0.5.0-rc.2<br>Time: 2026-12-08T07:36:56Z<br>monty-cold \u00b7 ms<br>Median: 0.07<br>Chart p1 (linear): 0.06<br>Chart p10 (linear): 0.06<br>Chart p90 (linear): 0.12<br>Chart p99 (linear): 0.44<br>Aggregate p99 (nearest rank): 0.72<br>Mean: 0.10<br>Ceiling: 0.50<br>PASS",
                 "itemStyle": {
                   "color": "#376bb2",
                   "color0": "#376bb2",
@@ -221,7 +221,25 @@
             "barWidth": 16,
             "barGap": "20%",
             "symbolSize": 7,
-            "connectNulls": false
+            "connectNulls": false,
+            "markLine": {
+              "symbol": "none",
+              "silent": true,
+              "label": {
+                "formatter": "ceiling",
+                "position": "insideEndTop",
+                "color": "#376bb2"
+              },
+              "lineStyle": {
+                "type": "dashed",
+                "color": "#376bb2"
+              },
+              "data": [
+                {
+                  "yAxis": 0.5
+                }
+              ]
+            }
           },
           {
             "name": "monty-cold \u00b7 Median",
@@ -229,7 +247,7 @@
             "data": [
               {
                 "value": 0.074708,
-                "tooltip": "20261208T073656Z-rand-m5<br>Release: benchmark-v0.5.0-rc.2<br>Time: 2026-12-08T07:36:56Z<br>monty-cold \u00b7 ms<br>Median: 0.07<br>Chart p1 (linear): 0.06<br>Chart p10 (linear): 0.06<br>Chart p90 (linear): 0.12<br>Chart p99 (linear): 0.44<br>Aggregate p99 (nearest rank): 0.72<br>Mean: 0.10<br>Floor: unavailable<br>MEASURED"
+                "tooltip": "20261208T073656Z-rand-m5<br>Release: benchmark-v0.5.0-rc.2<br>Time: 2026-12-08T07:36:56Z<br>monty-cold \u00b7 ms<br>Median: 0.07<br>Chart p1 (linear): 0.06<br>Chart p10 (linear): 0.06<br>Chart p90 (linear): 0.12<br>Chart p99 (linear): 0.44<br>Aggregate p99 (nearest rank): 0.72<br>Mean: 0.10<br>Ceiling: 0.50<br>PASS"
               },
               "-",
               "-"
@@ -257,7 +275,7 @@
                   0.048441830000000005,
                   0.10927432999999999
                 ],
-                "tooltip": "20261208T073656Z-rand-m5<br>Release: benchmark-v0.5.0-rc.2<br>Time: 2026-12-08T07:36:56Z<br>monty-warm \u00b7 ms<br>Median: 0.08<br>Chart p1 (linear): 0.05<br>Chart p10 (linear): 0.05<br>Chart p90 (linear): 0.10<br>Chart p99 (linear): 0.11<br>Aggregate p99 (nearest rank): 0.11<br>Mean: 0.08<br>Floor: unavailable<br>MEASURED",
+                "tooltip": "20261208T073656Z-rand-m5<br>Release: benchmark-v0.5.0-rc.2<br>Time: 2026-12-08T07:36:56Z<br>monty-warm \u00b7 ms<br>Median: 0.08<br>Chart p1 (linear): 0.05<br>Chart p10 (linear): 0.05<br>Chart p90 (linear): 0.10<br>Chart p99 (linear): 0.11<br>Aggregate p99 (nearest rank): 0.11<br>Mean: 0.08<br>Ceiling: 0.25<br>PASS",
                 "itemStyle": {
                   "color": "#07856e",
                   "color0": "#07856e",
@@ -278,7 +296,25 @@
             "barWidth": 16,
             "barGap": "20%",
             "symbolSize": 7,
-            "connectNulls": false
+            "connectNulls": false,
+            "markLine": {
+              "symbol": "none",
+              "silent": true,
+              "label": {
+                "formatter": "ceiling",
+                "position": "insideEndTop",
+                "color": "#07856e"
+              },
+              "lineStyle": {
+                "type": "dashed",
+                "color": "#07856e"
+              },
+              "data": [
+                {
+                  "yAxis": 0.25
+                }
+              ]
+            }
           },
           {
             "name": "monty-warm \u00b7 Median",
@@ -288,7 +324,7 @@
               "-",
               {
                 "value": 0.0783955,
-                "tooltip": "20261208T073656Z-rand-m5<br>Release: benchmark-v0.5.0-rc.2<br>Time: 2026-12-08T07:36:56Z<br>monty-warm \u00b7 ms<br>Median: 0.08<br>Chart p1 (linear): 0.05<br>Chart p10 (linear): 0.05<br>Chart p90 (linear): 0.10<br>Chart p99 (linear): 0.11<br>Aggregate p99 (nearest rank): 0.11<br>Mean: 0.08<br>Floor: unavailable<br>MEASURED"
+                "tooltip": "20261208T073656Z-rand-m5<br>Release: benchmark-v0.5.0-rc.2<br>Time: 2026-12-08T07:36:56Z<br>monty-warm \u00b7 ms<br>Median: 0.08<br>Chart p1 (linear): 0.05<br>Chart p10 (linear): 0.05<br>Chart p90 (linear): 0.10<br>Chart p99 (linear): 0.11<br>Aggregate p99 (nearest rank): 0.11<br>Mean: 0.08<br>Ceiling: 0.25<br>PASS"
               }
             ],
             "yAxisIndex": 0,
@@ -309,7 +345,7 @@
         "Cold (monty-cold). Warm (monty-warm). 50 cold and 50 warm calls per kind. Cold is the first call on a new invoker: each cold call creates a new sc-cron instance. Warm is later calls on one reused instance, after one untimed warm-up call.",
         "Latency in milliseconds, recorded in nanoseconds.",
         "The reported value is the median of the 50 calls. Chart box p10-p90 and wick p1-p99 are type-7 linear percentiles over the 50 calls; the dot is the median.",
-        "Pass condition: No gate yet; the latency gate is a later layer. Reported only."
+        "Pass condition: PASS when Monty cold and warm medians are at most 0.5 and 0.25 ms, Python cold and warm medians are at most 60 ms for each tested version, and bash cold and warm medians are at most 8 ms. The 99th percentile is reported but is not gated."
       ]
     },
     {
@@ -401,7 +437,7 @@
                   41.80632724,
                   54.03762466
                 ],
-                "tooltip": "20261208T073656Z-rand-m5<br>Release: benchmark-v0.5.0-rc.2<br>Time: 2026-12-08T07:36:56Z<br>python-cold \u00b7 ms<br>Median: 42.53<br>Chart p1 (linear): 41.81<br>Chart p10 (linear): 42.03<br>Chart p90 (linear): 44.68<br>Chart p99 (linear): 54.04<br>Aggregate p99 (nearest rank): 54.79<br>Mean: 43.17<br>Floor: unavailable<br>MEASURED",
+                "tooltip": "20261208T073656Z-rand-m5<br>Release: benchmark-v0.5.0-rc.2<br>Time: 2026-12-08T07:36:56Z<br>python-cold \u00b7 ms<br>Median: 42.53<br>Chart p1 (linear): 41.81<br>Chart p10 (linear): 42.03<br>Chart p90 (linear): 44.68<br>Chart p99 (linear): 54.04<br>Aggregate p99 (nearest rank): 54.79<br>Mean: 43.17<br>Ceiling: 60.00<br>PASS",
                 "itemStyle": {
                   "color": "#376bb2",
                   "color0": "#376bb2",
@@ -424,7 +460,25 @@
             "barWidth": 16,
             "barGap": "20%",
             "symbolSize": 7,
-            "connectNulls": false
+            "connectNulls": false,
+            "markLine": {
+              "symbol": "none",
+              "silent": true,
+              "label": {
+                "formatter": "ceiling",
+                "position": "insideEndTop",
+                "color": "#376bb2"
+              },
+              "lineStyle": {
+                "type": "dashed",
+                "color": "#376bb2"
+              },
+              "data": [
+                {
+                  "yAxis": 60.0
+                }
+              ]
+            }
           },
           {
             "name": "python-cold \u00b7 Median",
@@ -432,7 +486,7 @@
             "data": [
               {
                 "value": 42.5336665,
-                "tooltip": "20261208T073656Z-rand-m5<br>Release: benchmark-v0.5.0-rc.2<br>Time: 2026-12-08T07:36:56Z<br>python-cold \u00b7 ms<br>Median: 42.53<br>Chart p1 (linear): 41.81<br>Chart p10 (linear): 42.03<br>Chart p90 (linear): 44.68<br>Chart p99 (linear): 54.04<br>Aggregate p99 (nearest rank): 54.79<br>Mean: 43.17<br>Floor: unavailable<br>MEASURED"
+                "tooltip": "20261208T073656Z-rand-m5<br>Release: benchmark-v0.5.0-rc.2<br>Time: 2026-12-08T07:36:56Z<br>python-cold \u00b7 ms<br>Median: 42.53<br>Chart p1 (linear): 41.81<br>Chart p10 (linear): 42.03<br>Chart p90 (linear): 44.68<br>Chart p99 (linear): 54.04<br>Aggregate p99 (nearest rank): 54.79<br>Mean: 43.17<br>Ceiling: 60.00<br>PASS"
               },
               "-",
               "-"
@@ -460,7 +514,7 @@
                   41.526726659999994,
                   43.11644767
                 ],
-                "tooltip": "20261208T073656Z-rand-m5<br>Release: benchmark-v0.5.0-rc.2<br>Time: 2026-12-08T07:36:56Z<br>python-warm \u00b7 ms<br>Median: 42.27<br>Chart p1 (linear): 41.53<br>Chart p10 (linear): 41.78<br>Chart p90 (linear): 42.64<br>Chart p99 (linear): 43.12<br>Aggregate p99 (nearest rank): 43.28<br>Mean: 42.24<br>Floor: unavailable<br>MEASURED",
+                "tooltip": "20261208T073656Z-rand-m5<br>Release: benchmark-v0.5.0-rc.2<br>Time: 2026-12-08T07:36:56Z<br>python-warm \u00b7 ms<br>Median: 42.27<br>Chart p1 (linear): 41.53<br>Chart p10 (linear): 41.78<br>Chart p90 (linear): 42.64<br>Chart p99 (linear): 43.12<br>Aggregate p99 (nearest rank): 43.28<br>Mean: 42.24<br>Ceiling: 60.00<br>PASS",
                 "itemStyle": {
                   "color": "#07856e",
                   "color0": "#07856e",
@@ -481,7 +535,25 @@
             "barWidth": 16,
             "barGap": "20%",
             "symbolSize": 7,
-            "connectNulls": false
+            "connectNulls": false,
+            "markLine": {
+              "symbol": "none",
+              "silent": true,
+              "label": {
+                "formatter": "ceiling",
+                "position": "insideEndTop",
+                "color": "#07856e"
+              },
+              "lineStyle": {
+                "type": "dashed",
+                "color": "#07856e"
+              },
+              "data": [
+                {
+                  "yAxis": 60.0
+                }
+              ]
+            }
           },
           {
             "name": "python-warm \u00b7 Median",
@@ -491,7 +563,7 @@
               "-",
               {
                 "value": 42.267875,
-                "tooltip": "20261208T073656Z-rand-m5<br>Release: benchmark-v0.5.0-rc.2<br>Time: 2026-12-08T07:36:56Z<br>python-warm \u00b7 ms<br>Median: 42.27<br>Chart p1 (linear): 41.53<br>Chart p10 (linear): 41.78<br>Chart p90 (linear): 42.64<br>Chart p99 (linear): 43.12<br>Aggregate p99 (nearest rank): 43.28<br>Mean: 42.24<br>Floor: unavailable<br>MEASURED"
+                "tooltip": "20261208T073656Z-rand-m5<br>Release: benchmark-v0.5.0-rc.2<br>Time: 2026-12-08T07:36:56Z<br>python-warm \u00b7 ms<br>Median: 42.27<br>Chart p1 (linear): 41.53<br>Chart p10 (linear): 41.78<br>Chart p90 (linear): 42.64<br>Chart p99 (linear): 43.12<br>Aggregate p99 (nearest rank): 43.28<br>Mean: 42.24<br>Ceiling: 60.00<br>PASS"
               }
             ],
             "yAxisIndex": 0,
@@ -507,12 +579,12 @@
         ]
       },
       "tested": [
-        "python: hook.py subprocess; interpreter default /usr/bin/python3 (SC_BENCH_PYTHON overrides).",
-        "python: hook.py subprocess; interpreter default /usr/bin/python3 (SC_BENCH_PYTHON overrides).",
+        "python: hook.py subprocess.",
+        "python: hook.py subprocess.",
         "Cold (python-cold). Warm (python-warm). 50 cold and 50 warm calls per kind. Cold is the first call on a new invoker: each cold call creates a new sc-cron instance. Warm is later calls on one reused instance, after one untimed warm-up call.",
         "Latency in milliseconds, recorded in nanoseconds.",
         "The reported value is the median of the 50 calls. Chart box p10-p90 and wick p1-p99 are type-7 linear percentiles over the 50 calls; the dot is the median.",
-        "Pass condition: No gate yet; the latency gate is a later layer. Reported only."
+        "Pass condition: PASS when Monty cold and warm medians are at most 0.5 and 0.25 ms, Python cold and warm medians are at most 60 ms for each tested version, and bash cold and warm medians are at most 8 ms. The 99th percentile is reported but is not gated."
       ]
     },
     {
@@ -604,7 +676,7 @@
                   4.22834358,
                   5.39327849
                 ],
-                "tooltip": "20261208T073656Z-rand-m5<br>Release: benchmark-v0.5.0-rc.2<br>Time: 2026-12-08T07:36:56Z<br>process-cold \u00b7 ms<br>Median: 4.66<br>Chart p1 (linear): 4.23<br>Chart p10 (linear): 4.34<br>Chart p90 (linear): 4.98<br>Chart p99 (linear): 5.39<br>Aggregate p99 (nearest rank): 5.43<br>Mean: 4.67<br>Floor: unavailable<br>MEASURED",
+                "tooltip": "20261208T073656Z-rand-m5<br>Release: benchmark-v0.5.0-rc.2<br>Time: 2026-12-08T07:36:56Z<br>process-cold \u00b7 ms<br>Median: 4.66<br>Chart p1 (linear): 4.23<br>Chart p10 (linear): 4.34<br>Chart p90 (linear): 4.98<br>Chart p99 (linear): 5.39<br>Aggregate p99 (nearest rank): 5.43<br>Mean: 4.67<br>Ceiling: 8.00<br>PASS",
                 "itemStyle": {
                   "color": "#376bb2",
                   "color0": "#376bb2",
@@ -627,7 +699,25 @@
             "barWidth": 16,
             "barGap": "20%",
             "symbolSize": 7,
-            "connectNulls": false
+            "connectNulls": false,
+            "markLine": {
+              "symbol": "none",
+              "silent": true,
+              "label": {
+                "formatter": "ceiling",
+                "position": "insideEndTop",
+                "color": "#376bb2"
+              },
+              "lineStyle": {
+                "type": "dashed",
+                "color": "#376bb2"
+              },
+              "data": [
+                {
+                  "yAxis": 8.0
+                }
+              ]
+            }
           },
           {
             "name": "process-cold \u00b7 Median",
@@ -635,7 +725,7 @@
             "data": [
               {
                 "value": 4.662521,
-                "tooltip": "20261208T073656Z-rand-m5<br>Release: benchmark-v0.5.0-rc.2<br>Time: 2026-12-08T07:36:56Z<br>process-cold \u00b7 ms<br>Median: 4.66<br>Chart p1 (linear): 4.23<br>Chart p10 (linear): 4.34<br>Chart p90 (linear): 4.98<br>Chart p99 (linear): 5.39<br>Aggregate p99 (nearest rank): 5.43<br>Mean: 4.67<br>Floor: unavailable<br>MEASURED"
+                "tooltip": "20261208T073656Z-rand-m5<br>Release: benchmark-v0.5.0-rc.2<br>Time: 2026-12-08T07:36:56Z<br>process-cold \u00b7 ms<br>Median: 4.66<br>Chart p1 (linear): 4.23<br>Chart p10 (linear): 4.34<br>Chart p90 (linear): 4.98<br>Chart p99 (linear): 5.39<br>Aggregate p99 (nearest rank): 5.43<br>Mean: 4.67<br>Ceiling: 8.00<br>PASS"
               },
               "-",
               "-"
@@ -663,7 +753,7 @@
                   4.19597242,
                   5.719803079999999
                 ],
-                "tooltip": "20261208T073656Z-rand-m5<br>Release: benchmark-v0.5.0-rc.2<br>Time: 2026-12-08T07:36:56Z<br>process-warm \u00b7 ms<br>Median: 4.76<br>Chart p1 (linear): 4.20<br>Chart p10 (linear): 4.44<br>Chart p90 (linear): 5.04<br>Chart p99 (linear): 5.72<br>Aggregate p99 (nearest rank): 5.88<br>Mean: 4.75<br>Floor: unavailable<br>MEASURED",
+                "tooltip": "20261208T073656Z-rand-m5<br>Release: benchmark-v0.5.0-rc.2<br>Time: 2026-12-08T07:36:56Z<br>process-warm \u00b7 ms<br>Median: 4.76<br>Chart p1 (linear): 4.20<br>Chart p10 (linear): 4.44<br>Chart p90 (linear): 5.04<br>Chart p99 (linear): 5.72<br>Aggregate p99 (nearest rank): 5.88<br>Mean: 4.75<br>Ceiling: 8.00<br>PASS",
                 "itemStyle": {
                   "color": "#07856e",
                   "color0": "#07856e",
@@ -684,7 +774,25 @@
             "barWidth": 16,
             "barGap": "20%",
             "symbolSize": 7,
-            "connectNulls": false
+            "connectNulls": false,
+            "markLine": {
+              "symbol": "none",
+              "silent": true,
+              "label": {
+                "formatter": "ceiling",
+                "position": "insideEndTop",
+                "color": "#07856e"
+              },
+              "lineStyle": {
+                "type": "dashed",
+                "color": "#07856e"
+              },
+              "data": [
+                {
+                  "yAxis": 8.0
+                }
+              ]
+            }
           },
           {
             "name": "process-warm \u00b7 Median",
@@ -694,7 +802,7 @@
               "-",
               {
                 "value": 4.755042,
-                "tooltip": "20261208T073656Z-rand-m5<br>Release: benchmark-v0.5.0-rc.2<br>Time: 2026-12-08T07:36:56Z<br>process-warm \u00b7 ms<br>Median: 4.76<br>Chart p1 (linear): 4.20<br>Chart p10 (linear): 4.44<br>Chart p90 (linear): 5.04<br>Chart p99 (linear): 5.72<br>Aggregate p99 (nearest rank): 5.88<br>Mean: 4.75<br>Floor: unavailable<br>MEASURED"
+                "tooltip": "20261208T073656Z-rand-m5<br>Release: benchmark-v0.5.0-rc.2<br>Time: 2026-12-08T07:36:56Z<br>process-warm \u00b7 ms<br>Median: 4.76<br>Chart p1 (linear): 4.20<br>Chart p10 (linear): 4.44<br>Chart p90 (linear): 5.04<br>Chart p99 (linear): 5.72<br>Aggregate p99 (nearest rank): 5.88<br>Mean: 4.75<br>Ceiling: 8.00<br>PASS"
               }
             ],
             "yAxisIndex": 0,
@@ -715,7 +823,7 @@
         "Cold (process-cold). Warm (process-warm). 50 cold and 50 warm calls per kind. Cold is the first call on a new invoker: each cold call creates a new sc-cron instance. Warm is later calls on one reused instance, after one untimed warm-up call.",
         "Latency in milliseconds, recorded in nanoseconds.",
         "The reported value is the median of the 50 calls. Chart box p10-p90 and wick p1-p99 are type-7 linear percentiles over the 50 calls; the dot is the median.",
-        "Pass condition: No gate yet; the latency gate is a later layer. Reported only."
+        "Pass condition: PASS when Monty cold and warm medians are at most 0.5 and 0.25 ms, Python cold and warm medians are at most 60 ms for each tested version, and bash cold and warm medians are at most 8 ms. The 99th percentile is reported but is not gated."
       ]
     }
   ],
@@ -723,9 +831,9 @@
     {
       "title": "20261208T073656Z-rand-m5",
       "time": "2026-12-08T07:36:56Z",
-      "verdict": "MEASURED",
+      "verdict": "PASS",
       "note": "",
-      "verdict_origin": "Descriptive measurement; no threshold",
+      "verdict_origin": "Derived from hook median ceilings",
       "rows": [
         {
           "cells": [
@@ -737,12 +845,12 @@
             "0.06",
             "0.72",
             "50",
-            "unavailable",
+            "0.50",
             "0.14",
             "-48.46%",
-            "MEASURED"
+            "PASS"
           ],
-          "verdict": "MEASURED"
+          "verdict": "PASS"
         },
         {
           "cells": [
@@ -754,12 +862,12 @@
             "0.05",
             "0.11",
             "50",
-            "unavailable",
+            "0.25",
             "0.12",
             "-32.94%",
-            "MEASURED"
+            "PASS"
           ],
-          "verdict": "MEASURED"
+          "verdict": "PASS"
         },
         {
           "cells": [
@@ -771,12 +879,12 @@
             "41.77",
             "54.79",
             "50",
-            "unavailable",
+            "60.00",
             "43.68",
             "-2.62%",
-            "MEASURED"
+            "PASS"
           ],
-          "verdict": "MEASURED"
+          "verdict": "PASS"
         },
         {
           "cells": [
@@ -788,12 +896,12 @@
             "41.43",
             "43.28",
             "50",
-            "unavailable",
+            "60.00",
             "43.53",
             "-2.90%",
-            "MEASURED"
+            "PASS"
           ],
-          "verdict": "MEASURED"
+          "verdict": "PASS"
         },
         {
           "cells": [
@@ -805,12 +913,12 @@
             "4.23",
             "5.43",
             "50",
-            "unavailable",
+            "8.00",
             "4.56",
             "+2.33%",
-            "MEASURED"
+            "PASS"
           ],
-          "verdict": "MEASURED"
+          "verdict": "PASS"
         },
         {
           "cells": [
@@ -822,12 +930,12 @@
             "4.17",
             "5.88",
             "50",
-            "unavailable",
+            "8.00",
             "4.83",
             "-1.58%",
-            "MEASURED"
+            "PASS"
           ],
-          "verdict": "MEASURED"
+          "verdict": "PASS"
         }
       ],
       "provenance": [
@@ -897,6 +1005,6 @@
   "percentile_method": "Chart percentiles use Hyndman\u2013Fan type 7 linear interpolation: h=(N\u22121)p, linear between adjacent ordered observations (NumPy default). Aggregate p01/p99 retain the qualified nearest-rank definition; recorded hook p99 is unchanged. Median is the arithmetic median.",
   "provenance_note": "Attested fields: attested at conversion (rand-m5). Details are retained in the JSON.",
   "source_data": [
-    "../data/hook/20261208T073656Z-rand-m5-report-3.json"
+    "../data/hook/20261208T073656Z-rand-m5-report-4.json"
   ]
 }

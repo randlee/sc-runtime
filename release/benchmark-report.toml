@@ -32,9 +32,14 @@ transaction = "transaction: two-row transactions, row writes/s (2 per transactio
 
 [hook]
 main_metrics = ["monty-warm", "python-warm"]
-description = "Fifty cold and fifty warm invocations per kind through sc-cron with logging Off. Each call maps n=41 to n=42. Cold and warm latency are reported separately; no latency threshold applies."
-run_description = "Fifty cold and fifty warm invocations per kind through sc-cron with logging Off. Each call maps n=41 to n=42. Cold and warm latency appear side by side in one chart per runtime; the summary shows warm latency only. No latency threshold applies."
+description = "Fifty cold and fifty warm invocations per kind through sc-cron with logging Off. Each call maps n=41 to n=42. Every median is checked against its ceiling."
+run_description = "Fifty cold and fifty warm invocations per kind through sc-cron with logging Off. Each call maps n=41 to n=42. Cold and warm latency appear side by side in one chart per runtime; the summary shows warm latency only. Every median is checked against its ceiling."
 harness = "scripts/benchmark/hook/harness"
+
+[hook.ceilings_ms]
+monty = {cold = 0.5, warm = 0.25}
+python = {cold = 60, warm = 60}
+process = {cold = 8, warm = 8}
 
 # Sources: scripts/benchmark/hook/harness/src/main.rs, hook.py, hook.sh,
 # scripts/benchmark/hook/campaign.py, scripts/benchmark/check_gate.py.
@@ -44,7 +49,7 @@ inputs = "The same n->n+1 hook run three ways: in-process Monty (monty), a hook.
 samples = "50 cold and 50 warm calls per kind. Cold is the first call on a new invoker: each cold call creates a new sc-cron instance. Warm is later calls on one reused instance, after one untimed warm-up call."
 metric = "Latency in milliseconds, recorded in nanoseconds."
 statistic = "The reported value is the median of the 50 calls. Chart box p10-p90 and wick p1-p99 are type-7 linear percentiles over the 50 calls; the dot is the median."
-pass = "No gate yet; the latency gate is a later layer. Reported only."
+pass = "PASS when Monty cold and warm medians are at most 0.5 and 0.25 ms, Python cold and warm medians are at most 60 ms for each tested version, and bash cold and warm medians are at most 8 ms. The 99th percentile is reported but is not gated."
 host = "rand-m5, the controlled benchmark host. The campaign refuses other host labels."
 
 [hook.cases]

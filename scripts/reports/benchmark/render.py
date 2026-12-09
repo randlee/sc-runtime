@@ -6,6 +6,7 @@ import sys
 import tomllib
 from pathlib import Path
 import subprocess
+import tempfile
 
 ROOT = Path(__file__).resolve().parents[3]
 BASE = ROOT / "site/reports/benchmark"
@@ -54,28 +55,17 @@ def main():
             latest[key] = report
     reports = list(latest.values())
     config = tomllib.loads((ROOT / "release/benchmark-report.toml").read_text())
-    build_pages(ROOT, annotate(reports), config)
+    projected_pages = build_pages(ROOT, annotate(reports), config)
     index = BASE / "pages/index.json"
     render(TEMPLATES / "c.html.j2", index, BASE / "index.html")
-    for report in reports:
-        data = (
-            BASE
-            / "data"
-            / report["provenance"]["benchmark"]
-            / (
-                report["provenance"]["campaign_id"]
-                + f"-report-{report['revision']}.json"
-            )
-        )
-        if "ui" not in report or report["release"] == "unavailable":
-            continue
-        target = BASE / (
-            report["provenance"]["benchmark"]
-            + "-"
-            + report["provenance"]["campaign_id"]
-            + ".html"
-        )
-        render(TEMPLATES / "c.html.j2", data, target)
+    with tempfile.TemporaryDirectory() as directory:
+        for name, page in projected_pages.items():
+            data = Path(directory) / (name + ".json")
+            data.write_text(json.dumps(page, indent=2, allow_nan=False) + "\n")
+            render(TEMPLATES / "c.html.j2", data, BASE / (name + ".html"))
+    for target in sorted((BASE / "preview").glob("*/*.html")):
+        data = BASE / "pages" / (target.stem + ".json")
+        render(TEMPLATES / (target.parent.name + ".html.j2"), data, target)
     print(f"Rendered {len(reports)} campaign reports and index")
 
 

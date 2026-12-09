@@ -563,6 +563,41 @@ class BenchmarkTagGateTests(unittest.TestCase):
                 self.reports(hook_bad=mutation)
                 self.refused(reason)
 
+    def test_hook_gate_checks_each_median_but_not_p99(self):
+        module = GATE.module_at(
+            self.root, "test_hook_medians", "scripts/benchmark/hook/campaign.py"
+        )
+        self.reports(sqlite=False)
+        path = self.root / GATE.REPORTS / "20260101T000000Z-rand-m5.campaign.json"
+        baseline = json.loads(path.read_text())
+        python_case = next(c for c in baseline["cases"] if c["kind"] == "python")
+        baseline["format"] = 2
+        baseline["python"] = [
+            {"interpreter": name, "version": "Python " + version}
+            for name, version in (("python3.11", "3.11.0"), ("python3.15", "3.15.0"))
+        ]
+        baseline["cases"] = [c for c in baseline["cases"] if c["kind"] != "python"] + [
+            dict(python_case, interpreter=name)
+            for name in ("python3.11", "python3.15")
+        ]
+        module.validate_gate(baseline)
+        for index, case in enumerate(baseline["cases"]):
+            for state, ceiling in module.CEILINGS_MS[case["kind"]].items():
+                with self.subTest(case=index, state=state):
+                    payload = copy.deepcopy(baseline)
+                    changed = payload["cases"][index]
+                    sample = int(ceiling * 1_000_000) + 1
+                    changed[state + "_ns"] = [sample] * module.SAMPLES
+                    changed[state + "_median_ms"] = sample / 1_000_000
+                    changed[state + "_p99_ms"] = sample / 1_000_000
+                    with self.assertRaisesRegex(module.CampaignError, "median exceeds"):
+                        module.validate_gate(payload)
+        payload = copy.deepcopy(baseline)
+        monty = next(c for c in payload["cases"] if c["kind"] == "monty")
+        monty["warm_ns"][-1] = 1_000_000
+        monty["warm_p99_ms"] = 1.0
+        module.validate_gate(payload)
+
     def test_sqlite_raw_samples_cannot_be_changed(self):
         self.tag()
         self.reports()

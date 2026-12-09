@@ -51,7 +51,7 @@ UI = dict(
         "Min",
         "Max",
         "Count",
-        "Floor",
+        "Floor / ceiling",
         "Prior average",
         "Change",
         "Result",
@@ -231,7 +231,7 @@ def chart_for(benchmark, metric_id, items):
                 "Chart p99 (linear): " + fmt(q.get("p99"), sqlite),
                 "Aggregate p99 (nearest rank): " + fmt(s["p99"], sqlite),
                 "Mean: " + fmt(s["mean"], sqlite),
-                "Floor: " + fmt(metric["floor"], sqlite),
+                ("Floor: " if sqlite else "Ceiling: ") + fmt(metric["floor"], sqlite),
                 metric["verdict"],
             ]
             tooltip = "<br>".join(html.escape(t) for t in text)
@@ -287,7 +287,7 @@ def chart_for(benchmark, metric_id, items):
                 symbol="none",
                 silent=True,
                 label=dict(
-                    formatter=UI["floor"],
+                    formatter=UI["floor"] if sqlite else "ceiling",
                     position="insideStartBottom" if dual and index else "insideEndTop",
                     color=color,
                 ),
@@ -409,10 +409,24 @@ def slug(value):
 
 
 def build_pages(root, reports, config, write_index=True):
+    reports = copy.deepcopy(reports)
+    for report in reports:
+        if report["provenance"]["benchmark"] != "hook":
+            continue
+        for metric in report["metrics"]:
+            kind, state = metric["id"].rsplit("-", 1)
+            ceiling_kind = "python" if kind.startswith("python") else kind
+            ceiling = config["hook"]["ceilings_ms"][ceiling_kind][state]
+            metric["floor"] = ceiling
+            metric["rule"] = "median <= ceiling"
+            metric["verdict"] = "PASS" if metric_value(metric) <= ceiling else "FAIL"
+        report["verdict"] = "PASS" if all(m["verdict"] == "PASS" for m in report["metrics"]) else "FAIL"
+        report["verdict_origin"] = "Derived from hook median ceilings"
     base = root / ROOT_PATH
     pages = base / "pages"
     pages.mkdir(parents=True, exist_ok=True)
     rendered_pages = {}
+    alias_pages = {}
     groups = {}
     for report in reports:
         groups.setdefault(
@@ -479,7 +493,11 @@ def build_pages(root, reports, config, write_index=True):
                 for r in runs
             ],
         )
-        rendered_pages[filename] = page
+        for run in runs:
+            rendered_pages[benchmark + "-" + run["provenance"]["campaign_id"]] = page
+        alias = benchmark + "-" + slug(release)
+        rendered_pages[alias] = page
+        alias_pages[alias] = page
     final.sort(key=lambda r: r["provenance"]["utc"])
     latest = {}
     for r in final:
@@ -560,6 +578,10 @@ def build_pages(root, reports, config, write_index=True):
         ],
     )
     if write_index:
+        for name, rendered in alias_pages.items():
+            (pages / (name + ".json")).write_text(
+                json.dumps(rendered, indent=2, allow_nan=False) + "\n"
+            )
         (pages / "index.json").write_text(
             json.dumps(page, indent=2, allow_nan=False) + "\n"
         )

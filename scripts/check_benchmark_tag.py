@@ -247,6 +247,11 @@ def verify_report(root, commit, tag, benchmark, report, config):
                     or aggregate["min"] <= 0
                 ):
                     raise GateError(f"invalid {state} recorded values for {kind}")
+                median = aggregate["median"]
+                ceiling_kind = "python" if kind.startswith("python") else kind
+                ceiling = config["hook"]["ceilings_ms"][ceiling_kind][state]
+                if median > ceiling:
+                    raise GateError(f"{kind} {state} median exceeds {ceiling} ms")
                 if metric["input"] != {"n": 41} or metric["output"] != [{"n": 42}]:
                     raise GateError("hook input/output mismatch")
 
@@ -288,6 +293,12 @@ def check(root: Path = ROOT, tag: str | None = None) -> str:
             raise GateError("configured measured path set changed")
         if config["sqlite"]["floors"] != {"write": 140000, "transaction": 24000}:
             raise GateError("configured throughput floors changed")
+        if config["hook"]["ceilings_ms"] != {
+            "monty": {"cold": 0.5, "warm": 0.25},
+            "python": {"cold": 60, "warm": 60},
+            "process": {"cold": 8, "warm": 8},
+        }:
+            raise GateError("configured hook median ceilings changed")
         paths = []
         for benchmark in ("hook", "sqlite"):
             path, report = report_naming(root, commit, benchmark)

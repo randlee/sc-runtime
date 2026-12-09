@@ -28,6 +28,7 @@ MANIFEST = ROOT / "scripts/benchmark/hook/harness/Cargo.toml"
 CAMPAIGN_SCHEMA = "sc-runtime/benchmark-hook-campaign/v1"
 KINDS = {"monty", "python", "process"}
 SAMPLES = 50
+CEILINGS_MS = {"monty": {"cold": 0.5, "warm": 0.25}, "python": {"cold": 60, "warm": 60}, "process": {"cold": 8, "warm": 8}}
 DEFAULT_PYTHON = "/usr/bin/python3"
 
 
@@ -91,6 +92,9 @@ def validate_gate(payload: dict) -> None:
                 or case.get(f"{state}_p99_ms") != p99
             ):
                 raise CampaignError(f"invalid {state} summary for {case['kind']}")
+            ceiling = CEILINGS_MS[case["kind"]][state]
+            if median > ceiling:
+                raise CampaignError(f"{case['kind']} {state} median exceeds {ceiling} ms")
 
 
 def render_campaign_html(campaign: dict) -> str:
@@ -114,7 +118,7 @@ def render_campaign_html(campaign: dict) -> str:
         '<!doctype html>\n<html lang="en"><meta charset="utf-8"><title>Hook benchmark</title>'
         f"<h1>Hook benchmark {html.escape(str(campaign.get('campaign_id', '')))}</h1>"
         f"<p>Source: {html.escape(str(campaign.get('git_sha', '')))}; tag: {html.escape(str(campaign.get('benchmark_tag', '')))}; status: {html.escape(str(campaign.get('status', '')))}. "
-        "50 cold and 50 warm calls per kind through sc-cron with logging Off; times in milliseconds. No latency threshold is applied.</p>"
+        "50 cold and 50 warm calls per kind through sc-cron with logging Off; times in milliseconds. Every median must meet its ceiling.</p>"
         "<table><tr><th>Kind</th><th>Cold median</th><th>Cold p99</th><th>Warm median</th><th>Warm p99</th></tr>"
         + "".join(rows)
         + f"</table><pre>{html.escape(str(campaign.get('error', '')))}</pre></html>\n"
@@ -248,7 +252,7 @@ def main() -> int:
     parser.add_argument(
         "--gate",
         action="store_true",
-        help="run and require complete measurements; no latency threshold",
+        help="run and require every hook median to meet its ceiling",
     )
     parser.add_argument(
         "--publish", action="store_true", help="stage the retained hook reports"

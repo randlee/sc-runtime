@@ -178,7 +178,7 @@ class ReportDataTests(unittest.TestCase):
     def test_what_is_tested_comes_from_config_on_every_page_and_chart(self):
         config = tomllib.loads((ROOT / "release/benchmark-report.toml").read_text())
         base = ROOT / "site/reports/benchmark"
-        paths = [base / "pages/index.json", *(base / "data").glob("*/*-report-4.json")]
+        paths = sorted((base / "pages").glob("*.json"))
         for path in paths:
             page = json.loads(path.read_text())
             if "ui" not in page:
@@ -187,7 +187,7 @@ class ReportDataTests(unittest.TestCase):
                 benchmarks = (
                     ["sqlite", "hook"]
                     if path.name == "index.json"
-                    else [page["provenance"]["benchmark"]]
+                    else [path.name.split("-")[0]]
                 )
                 self.assertEqual(
                     [b["title"] for b in page["tested"]],
@@ -218,7 +218,7 @@ class ReportDataTests(unittest.TestCase):
                     )
         self.assertIn("140,000", config["sqlite"]["tested"]["pass"])
         self.assertIn("24,000", config["sqlite"]["tested"]["pass"])
-        self.assertIn("Reported only", config["hook"]["tested"]["pass"])
+        self.assertIn("PASS when Monty", config["hook"]["tested"]["pass"])
 
     def test_html_pages_are_self_contained(self):
         base = ROOT / "site/reports/benchmark"

@@ -164,6 +164,20 @@ class GateEquivalenceTests(unittest.TestCase):
                 ):
                     GATE.check(f.root)
 
+    def test_hook_ceiling_change_cannot_weaken_release_gate(self):
+        f = self.fixture()
+        f.reports()
+        config_path = f.root / "release/benchmark-report.toml"
+        config_path.write_text(
+            config_path.read_text().replace(
+                "monty = {cold = 0.5, warm = 0.25}",
+                "monty = {cold = 5, warm = 2.5}",
+            )
+        )
+        f.commit("weaken hook ceilings")
+        with self.assertRaisesRegex(GATE.GateError, "configured hook median ceilings changed"):
+            GATE.check(f.root)
+
     def test_retired_comparison_is_not_a_new_gate_requirement(self):
         f = self.fixture()
 

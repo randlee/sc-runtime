@@ -41,7 +41,7 @@
       "Min",
       "Max",
       "Count",
-      "Floor",
+      "Floor / ceiling",
       "Prior average",
       "Change",
       "Result"
@@ -85,7 +85,7 @@
         },
         {
           "label": "Samples and repetitions",
-          "value": "10 repetitions per case. Each repetition is a separate process, alternating in order with a reference store whose results are not reported."
+          "value": "11 repetitions per case (historical campaigns used 10). Each repetition is a separate process."
         },
         {
           "label": "Metric and unit",
@@ -93,7 +93,7 @@
         },
         {
           "label": "Statistic",
-          "value": "Each run value is the median of its interval rates. The reported value is the median of the 10 run values. Chart box p10-p90 and wick p1-p99 are type-7 linear percentiles over the 10 run values; the dot is the median."
+          "value": "Each run value is the median of its interval rates. The reported value is the median of the run values. Chart box p10-p90 and wick p1-p99 are type-7 linear percentiles over the run values; the dot is the median."
         },
         {
           "label": "Pass condition",
@@ -377,9 +377,9 @@
       "tested": [
         "write: single-row writes, row writes/s.",
         "transaction: two-row transactions, row writes/s (2 per transaction).",
-        "10 repetitions per case. Each repetition is a separate process, alternating in order with a reference store whose results are not reported.",
+        "11 repetitions per case (historical campaigns used 10). Each repetition is a separate process.",
         "Row writes per second (rows accepted divided by interval wall time). The transaction case counts both rows of each transaction.",
-        "Each run value is the median of its interval rates. The reported value is the median of the 10 run values. Chart box p10-p90 and wick p1-p99 are type-7 linear percentiles over the 10 run values; the dot is the median.",
+        "Each run value is the median of its interval rates. The reported value is the median of the run values. Chart box p10-p90 and wick p1-p99 are type-7 linear percentiles over the run values; the dot is the median.",
         "Pass condition: PASS when the median is at least 140,000 row writes/s for the write case and at least 24,000 row writes/s for the transaction case, with zero errors and rows admitted = completed = rows found in the file in every run."
       ]
     }
@@ -490,6 +490,6 @@
   "percentile_method": "Chart percentiles use Hyndman\u2013Fan type 7 linear interpolation: h=(N\u22121)p, linear between adjacent ordered observations (NumPy default). Aggregate p01/p99 retain the qualified nearest-rank definition; recorded hook p99 is unchanged. Median is the arithmetic median.",
   "provenance_note": "Attested fields: attested at conversion (rand-m5). Details are retained in the JSON.",
   "source_data": [
-    "../data/sqlite/20261208T073701Z-rand-m5-report-3.json"
+    "../data/sqlite/20261208T073701Z-rand-m5-report-4.json"
   ]
 }
