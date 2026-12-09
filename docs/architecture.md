@@ -2749,7 +2749,7 @@ Benchmark timing data is meaningful only on a stable, controlled host; on a shar
 ### Decision
 
 1. Benchmarks are **automated procedures**: agents follow `.claude/skills/benchmark-run/SKILL.md` (the `/benchmark-run` skill), which drives `scripts/benchmark/` recipes (`just --justfile scripts/benchmark/justfile …`) and subsystem `campaign.py` runners. This is repeatable automation, not ad-hoc manual timing.
-2. **Authoritative timings** come only from a **controlled benchmark environment**. The primary reference host is **`atmbench@rand-m5`** (SSH). Campaign JSON records git SHA, `rustc` version, subsystem, cases, and a **host label** (`SC_BENCH_HOST_LABEL` or hostname). Gate thresholds live in each subsystem's campaign code; there is no `baselines.json` (amended 2026-12-07, phase-h).
+2. **Authoritative timings** come only from a **controlled benchmark environment**. The primary reference host is **`atmbench@rand-m5`** (SSH). Campaign JSON records git SHA, `rustc` version, subsystem, cases, and a **host label** (`SC_BENCH_HOST_LABEL` or hostname). Gate thresholds live in `release/benchmark-thresholds.toml`; there is no `baselines.json` (amended 2026-12-07, phase-h).
 3. **Default PR CI and root `just test`** do not run benchmark campaigns. CI may compile ignored bench tests; it does not produce benchmark regressions.
 4. A passing benchmark is required for publish preflight. The owner may waive this requirement in extraordinary circumstances.
 5. HTML benchmark reports are saved under `site/`.
@@ -3184,13 +3184,13 @@ The PRD brings in the atm-core writer for SQLite (PRD-STO-3, PRD-STO-4).
 **Status:** Proposed  
 **Version:** 0.1.0  
 **Created:** 2026-12-05  
-**Last Updated:** 2026-12-05  
+**Last Updated:** 2026-12-09
 **Owner:** pyr  
 **Decision Date:** 2026-12-05  
 
 ### Context
 
-This is the historical decision. ADR-RUN-0025 amends the `sc-cron` row and the `sc-cron-commands` part of the `sc-runtime`, `sc-transport`, `sc-cron-commands` row. ADR-RUN-0026 amends the `sc-storage` row and the SQLite public surface in the `sc-runtime-db-sqlite` row and the SQLite surface paragraph. REQ-DBSQ-0021 and `docs/api/sc-runtime-db-sqlite.txt` state the delivered SQLite surface. NFR-DBSQ-0001 v0.2.0 governs the benchmark floor in the `sc-runtime-db-sqlite` row. The amending records govern those parts; the SQLite copy obligation remains, as stated in REQ-DBSQ-0023.
+This is the historical decision. ADR-RUN-0025 amends the `sc-cron` row and the `sc-cron-commands` part of the `sc-runtime`, `sc-transport`, `sc-cron-commands` row. ADR-RUN-0026 amends the `sc-storage` row and the SQLite public surface in the `sc-runtime-db-sqlite` row and the SQLite surface paragraph. REQ-DBSQ-0021 and `docs/api/sc-runtime-db-sqlite.txt` state the delivered SQLite surface. NFR-DBSQ-0001 v0.3.0 governs the benchmark floor in the `sc-runtime-db-sqlite` row. The amending records govern those parts; the SQLite copy obligation remains, as stated in REQ-DBSQ-0023.
 
 Rand, 5 Dec 13:52 to 13:56: "define an API and build to it"; "ADR defining traits and boundaries; nothing else really matters". Public items with no caller and no record add cost (arch-ai ruling 13:55).
 
@@ -3210,7 +3210,7 @@ The 0.5.0 crates export items that no consumer calls and that no record names, a
 | Crate | What it is | Public traits | Boundary types | Allowed sc-* dependencies | Gate |
 |---|---|---|---|---|---|
 | `sc-storage` | Typed row operations sent to a storage engine. | `StorageRow`, `Storage<T>`, `StorageQuery<T>`, `AtomicStorage`, `TransactionDriver`; feature `blocking`: `BlockingStorage<T>`, `BlockingStorageQuery<T>`, `BlockingAtomicStorage`, `BlockingTransactionDriver` | `StorageError` (`StorageErrorKind::RolledBack`: a confirmed rollback, carrying the cause), `StorageValue`, `Filter`, `Condition`, `FilterOperator`, `Order`, `TransactionMode`, `validate_key`, `validate_row_type` (sc-cron, sc-runtime-db-sqlite), `RowDescription`, `Transaction`, `TransactionFuture`, `TransactionSpec`, `BlockingTransaction` | none | feature `conformance` is test code |
-| `sc-runtime-db-sqlite` | `Storage<T>` ops sent over atm-core's channel to the single-threaded SQLite writer. | `SqliteObservability` | `SharedDb`, `SharedReadPoolConfig`, `SqliteObservabilityEvent`, `SqliteObservabilityOutcome`, `ReaderLanesMetricsSnapshot`, `ReaderLaneMetricsSnapshot` | `sc-storage` | NFR-DBSQ-0001: at least 46,000 writes/s, zero errors (D5) |
+| `sc-runtime-db-sqlite` | `Storage<T>` ops sent over atm-core's channel to the single-threaded SQLite writer. | `SqliteObservability` | `SharedDb`, `SharedReadPoolConfig`, `SqliteObservabilityEvent`, `SqliteObservabilityOutcome`, `ReaderLanesMetricsSnapshot`, `ReaderLaneMetricsSnapshot` | `sc-storage` | NFR-DBSQ-0001: at least 140,000 write and 24,000 transaction row writes/s, zero errors (D5) |
 | `sc-cron` | Scheduler over `Storage<CronRow>`, with no connection of its own. | `AsyncStore` (sealed: implemented only by `CronStorage` and `BlockingCronStorage`), `ScheduleStore` (feature `blocking`), `CronOperations`, `Clock`, `Job` | `CronStorage`, `BlockingCronStorage` (feature `blocking`), `CronRow`, `Scheduler`, `CronError` and the types in these signatures; module `process` (cron-consumer); `SQLITE_SCHEMA` (template daemon, cron-consumer) | `sc-storage`, `sc-command` | D4 |
 | `sc-config` | Layered configuration resolved to JSON with provenance. | `LayerSource` | `Layer` and `ResolvedRow` (in the signatures of `LayerSource::load` and `Resolved::rows`); sc-config-py's import `EnvSource`; the template's `load`; sc-agent's imports: `AppName`, `ConfigError`, `FileSource`, `Layers`, `Resolved`, `Slot`, `Source`, `SourceKind`, `StandardContext`, `StandardLayers`, `ValueSource` | none | sc-agent build |
 | `sc-command` | One envelope and error for REST, MCP and CLI. | `IntoMcp`, `observability::CanonicalLog` | `Envelope`, `OpError`, `ErrorKind`, `McpError`, `ENVELOPE_VERSION`, `DISCRIMINANT_CODE`, `SERIALIZATION_CODE` (sc-cron-commands, template); `observability::{event, NoopCanonicalLog, SharedCanonicalLog}` (sc-cron) | none | — |

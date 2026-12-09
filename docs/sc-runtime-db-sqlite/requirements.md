@@ -176,7 +176,7 @@ PRD-ENG-8: callers handle typed storage failures.
 ## NFR-DBSQ-0001: SQLite write rate
 
 **Status:** Proposed
-**Version:** 0.2.0
+**Version:** 0.3.0
 **Created:** 2026-12-04
 **Last Updated:** 2026-12-09
 **Owner:** sc-runtime maintainers
@@ -190,6 +190,7 @@ PRD-ENG-8: callers handle typed storage failures.
 - The `sc-runtime-db-sqlite` write benchmark MUST measure 11 benchmark runs.
 - The `sc-runtime-db-sqlite` transaction benchmark MUST measure 11 benchmark runs.
 - The `sc-runtime-db-sqlite` write benchmark MUST report zero write errors.
+- The `sc-runtime-db-sqlite` transaction benchmark MUST report zero errors.
 
 ### Rationale
 
@@ -203,6 +204,7 @@ Plan item 7 preserves the copied writer’s performance. The configured SQLite f
 - [ ] The reported transaction benchmark median is at least 24,000 row writes per second.
 - [ ] The report records 11 runs for each SQLite benchmark case.
 - [ ] The write benchmark reports zero write errors.
+- [ ] The transaction benchmark reports zero errors.
 
 ## REQ-DBSQ-0101: Raw SQL is available on SQLite
 

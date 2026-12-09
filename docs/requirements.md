@@ -4685,7 +4685,7 @@ and optional adapters are documented in [the generated example](sc-cron/monty-ge
 ## NFR-RUN-0101: Release benchmark thresholds
 
 **Status:** Proposed
-**Version:** 0.3.0
+**Version:** 0.4.0
 **Created:** 2026-12-06
 **Last Updated:** 2026-12-09
 **Owner:** arch-ai
@@ -4699,22 +4699,25 @@ and optional adapters are documented in [the generated example](sc-cron/monty-ge
 - The release SQLite report JSON MUST show 11 measured sc-runtime write runs.
 - The release SQLite report JSON MUST show 11 measured sc-runtime transaction runs.
 - The release SQLite report JSON MUST show zero write errors.
+- The release SQLite report JSON MUST show zero transaction errors.
 - The hook benchmark MUST run the same hook through sc-cron as a monty-invoke job.
 - The hook benchmark MUST run that same hook through sc-cron as a Python job.
 - The hook benchmark MUST run that same hook through sc-cron as a bash job.
-- The three hook jobs MUST read the same input.
-- The three hook jobs MUST produce the same output.
+- The hook jobs MUST read the same input.
+- The hook jobs MUST produce the same output.
 - The release hook report JSON MUST show separate cold latency and warm latency measurements.
 - The release hook report JSON MUST show a monty-invoke cold median of at most 0.5 ms.
 - The release hook report JSON MUST show a monty-invoke warm median of at most 0.25 ms.
-- The release hook report JSON MUST show a Python cold median of at most 60 ms.
-- The release hook report JSON MUST show a Python warm median of at most 60 ms.
+- The release hook report JSON MUST show a Python 3.11 cold median of at most 60 ms.
+- The release hook report JSON MUST show a Python 3.11 warm median of at most 60 ms.
+- The release hook report JSON MUST show a Python 3.15 cold median of at most 60 ms.
+- The release hook report JSON MUST show a Python 3.15 warm median of at most 60 ms.
 - The release hook report JSON MUST show a bash cold median of at most 8 ms.
 - The release hook report JSON MUST show a bash warm median of at most 8 ms.
 
 ### Rationale
 
-The configured SQLite floors for release-source measurement are 140,000 row writes per second for write and 24,000 for transaction. Each case uses 11 sc-runtime runs. The approved hook latency ceilings apply to the medians of the same Monty, Python and bash hook in cold and warm invokers. Historical measurements retain their original values.
+The configured SQLite floors for release-source measurement are 140,000 row writes per second for write and 24,000 for transaction. Each case uses 11 sc-runtime runs. The approved hook latency ceilings apply to the medians of the same Monty, Python 3.11, Python 3.15 and bash hook in cold and warm invokers. Historical measurements retain their original values.
 
 ### Success Criteria
 
@@ -4722,7 +4725,8 @@ The configured SQLite floors for release-source measurement are 140,000 row writ
 
 - [ ] At the release tag, the SQLite write benchmark has 11 sc-runtime runs, a median of at least 140,000 row writes per second and zero write errors.
 - [ ] At the release tag, the SQLite transaction benchmark has 11 sc-runtime runs and a median of at least 24,000 row writes per second.
-- [ ] The hook report shows cold and warm median and 99th percentile call latency for each of the three jobs; each median is at or below its configured ceiling.
+- [ ] At the release tag, the SQLite transaction benchmark records zero errors.
+- [ ] The hook report shows cold and warm median and 99th percentile call latency for each of the Monty, Python 3.11, Python 3.15 and bash jobs; each median is at or below its configured ceiling.
 
 ---
 

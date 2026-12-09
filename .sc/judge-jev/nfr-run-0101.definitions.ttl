@@ -43,12 +43,12 @@ d:release-sqlite-report-json a jj:Definition ; jj:term "release SQLite report JS
 a:release-sqlite-report-json a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0101> .
 
 d:release-hook-report-json a jj:Definition ; jj:term "release hook report JSON" ;
-    jj:text "The committed per-run hook panel JSON under site/reports/benchmark/data for the measured release source; it has cold and warm latency statistics for the Monty, Python and bash jobs." ;
+    jj:text "The committed per-run hook panel JSON under site/reports/benchmark/data for the measured release source; it has cold and warm latency statistics for the Monty, Python 3.11, Python 3.15 and bash jobs." ;
     jj:source "scripts/benchmark/hook/campaign.py" ; jj:attachedTo a:release-hook-report-json .
 a:release-hook-report-json a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0101> .
 
 d:hook-benchmark a jj:Definition ; jj:term "hook benchmark" ;
-    jj:text "The campaign in scripts/benchmark/hook/campaign.py that runs the same hook input through sc-cron in Monty, Python and bash job kinds." ;
+    jj:text "The campaign in scripts/benchmark/hook/campaign.py that runs the same hook input through sc-cron in Monty, Python 3.11, Python 3.15 and bash job kinds." ;
     jj:source "scripts/benchmark/hook/campaign.py" ; jj:attachedTo a:hook-benchmark .
 a:hook-benchmark a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0101> .
 
@@ -63,7 +63,7 @@ d:monty-invoke-job a jj:Definition ; jj:term "monty-invoke job" ;
 a:monty-invoke-job a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0101> .
 
 d:python-job a jj:Definition ; jj:term "Python job" ;
-    jj:text "A sc-cron job that executes the hook through the Python invoker." ;
+    jj:text "A sc-cron hook job using a certified Python 3.11 or Python 3.15 invoker; the benchmark includes both job kinds." ;
     jj:source "scripts/benchmark/hook/campaign.py" ; jj:attachedTo a:python-job .
 a:python-job a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0101> .
 
@@ -88,11 +88,11 @@ d:sc-runtime-run a jj:Definition ; jj:term "sc-runtime" ;
 a:sc-runtime-run a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0101> .
 
 d:same-input a jj:Definition ; jj:term "same input" ;
-    jj:text "The identical JSON input value in the Monty, Python and bash job cases of one hook campaign." ;
+    jj:text "The identical JSON input value in the Monty, Python 3.11, Python 3.15 and bash job cases of one hook campaign." ;
     jj:source "scripts/benchmark/hook/campaign.py" ; jj:attachedTo a:same-input .
 a:same-input a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0101> .
 
 d:same-output a jj:Definition ; jj:term "same output" ;
-    jj:text "The identical JSON output value in the Monty, Python and bash job cases of one hook campaign." ;
+    jj:text "The identical JSON output value in the Monty, Python 3.11, Python 3.15 and bash job cases of one hook campaign." ;
     jj:source "scripts/benchmark/hook/campaign.py" ; jj:attachedTo a:same-output .
 a:same-output a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0101> .
