@@ -599,7 +599,7 @@ class BenchmarkTagGateTests(unittest.TestCase):
         module.validate_gate(payload)
 
     def test_release_gate_checks_hook_medians_not_p99(self):
-        for kind, state, sample in (
+        for kind, state, median_ns in (
             ("monty", "warm", 250_001),
             ("python3.15", "cold", 60_000_001),
             ("process", "cold", 8_000_001),
@@ -632,12 +632,10 @@ class BenchmarkTagGateTests(unittest.TestCase):
                 target = next(m for m in metrics if m["id"] == kind + "-" + ("warm" if state == "p99-only" else state))
                 side = next(iter(target["sides"].values()))
                 if state == "p99-only":
-                    side["samples"][-1] = sample
-                    side["aggregates"]["p99"] = sample / 1_000_000
+                    side["aggregates"]["p99"] = median_ns / 1_000_000
                 else:
-                    side["samples"] = [sample] * 50
-                    side["aggregates"]["median"] = sample / 1_000_000
-                    side["aggregates"]["p99"] = sample / 1_000_000
+                    side["aggregates"]["median"] = median_ns / 1_000_000
+                    side["aggregates"]["p99"] = median_ns / 1_000_000
                 correction = "site/reports/benchmark/data/hook/20260101T000000Z-rand-m5-report-4.json"
                 fixture.write(correction, json.dumps(report))
                 fixture.commit("new hook report format")
