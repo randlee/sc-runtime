@@ -2750,7 +2750,7 @@ Benchmark timing data is meaningful only on a stable, controlled host; on a shar
 
 1. Benchmarks are **automated procedures**: agents follow `.claude/skills/benchmark-run/SKILL.md` (the `/benchmark-run` skill), which drives `scripts/benchmark/` recipes (`just --justfile scripts/benchmark/justfile …`) and subsystem `campaign.py` runners. This is repeatable automation, not ad-hoc manual timing.
 2. **Authoritative timings** come only from a **controlled benchmark environment**. The primary reference host is **`atmbench@rand-m5`** (SSH). Campaign JSON records git SHA, `rustc` version, subsystem, cases, and a **host label** (`SC_BENCH_HOST_LABEL` or hostname). Gate thresholds live in each subsystem's campaign code; there is no `baselines.json` (amended 2026-12-07, phase-h).
-3. **Default PR CI and root `just test`** do not run benchmark campaigns or `benchmark-gate`. CI may compile ignored bench tests; it does not produce benchmark regressions.
+3. **Default PR CI and root `just test`** do not run benchmark campaigns. CI may compile ignored bench tests; it does not produce benchmark regressions.
 4. A passing benchmark is required for publish preflight. The owner may waive this requirement in extraordinary circumstances.
 5. HTML benchmark reports are saved under `site/`.
 6. Every benchmark campaign run for a release, including a failed one, is committed as data, and preflight judges the newest committed campaign that names the measured source commit, so a later failure cannot be hidden behind an earlier pass.

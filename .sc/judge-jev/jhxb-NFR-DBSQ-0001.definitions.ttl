@@ -1,21 +1,28 @@
 @prefix jj: <urn:judge-jev:ontology#> .
+@prefix d: <urn:judge-jev:definition:nfr-dbsq-0001/> .
+@prefix a: <urn:judge-jev:attachment:nfr-dbsq-0001/> .
 
-<urn:judge-jev:definition:jhxb/NFR-DBSQ-0001/0> a jj:Definition ;
-    jj:term "sc-runtime-db-sqlite" ; jj:text "The workspace crate that implements the storage traits for SQLite." ;
-    jj:source "docs/sc-runtime-db-sqlite/requirements.md" ; jj:attachedTo <urn:judge-jev:attachment:jhxb/NFR-DBSQ-0001/0> .
-<urn:judge-jev:attachment:jhxb/NFR-DBSQ-0001/0> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-DBSQ-0001> .
+d:adapter a jj:Definition ; jj:term "sc-runtime-db-sqlite" ;
+    jj:text "The workspace crate that implements the storage traits for SQLite." ;
+    jj:source "docs/sc-runtime-db-sqlite/requirements.md" ; jj:attachedTo a:adapter .
+a:adapter a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-DBSQ-0001> .
 
-<urn:judge-jev:definition:jhxb/NFR-DBSQ-0001/1> a jj:Definition ;
-    jj:term "atm-core" ; jj:text "The reference SQLite implementation at commit 08db61f4." ;
-    jj:source "docs/sc-runtime-db-sqlite/requirements.md" ; jj:attachedTo <urn:judge-jev:attachment:jhxb/NFR-DBSQ-0001/1> .
-<urn:judge-jev:attachment:jhxb/NFR-DBSQ-0001/1> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-DBSQ-0001> .
+d:write a jj:Definition ; jj:term "write benchmark" ;
+    jj:text "The SQLite campaign case that measures single writes by sc-runtime-db-sqlite on the controlled benchmark host." ;
+    jj:source "scripts/benchmark/sqlite/campaign.py" ; jj:attachedTo a:write .
+a:write a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-DBSQ-0001> .
 
-<urn:judge-jev:definition:jhxb/NFR-DBSQ-0001/2> a jj:Definition ;
-    jj:term "write benchmark" ; jj:text "The storage benchmark in its single-write case, selected by phase-g plan item 7." ;
-    jj:source "docs/sc-runtime-db-sqlite/requirements.md" ; jj:attachedTo <urn:judge-jev:attachment:jhxb/NFR-DBSQ-0001/2> .
-<urn:judge-jev:attachment:jhxb/NFR-DBSQ-0001/2> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-DBSQ-0001> .
+d:transaction a jj:Definition ; jj:term "transaction benchmark" ;
+    jj:text "The SQLite campaign case that measures multi-row transactions by sc-runtime-db-sqlite on the controlled benchmark host." ;
+    jj:source "scripts/benchmark/sqlite/campaign.py" ; jj:attachedTo a:transaction .
+a:transaction a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-DBSQ-0001> .
 
-<urn:judge-jev:definition:jhxb/NFR-DBSQ-0001/3> a jj:Definition ;
-    jj:term "write rate" ; jj:text "The number of writes that returned Ok divided by the seconds of the benchmark run." ;
-    jj:source "docs/sc-runtime-db-sqlite/requirements.md" ; jj:attachedTo <urn:judge-jev:attachment:jhxb/NFR-DBSQ-0001/3> .
-<urn:judge-jev:attachment:jhxb/NFR-DBSQ-0001/3> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-DBSQ-0001> .
+d:median a jj:Definition ; jj:term "benchmark median" ;
+    jj:text "For one SQLite case, the median computed from 11 measured sc-runtime-db-sqlite run rates. The report JSON records that median and the run count, without individual run rates." ;
+    jj:source "scripts/benchmark/sqlite/campaign.py" ; jj:attachedTo a:median .
+a:median a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-DBSQ-0001> .
+
+d:run a jj:Definition ; jj:term "benchmark run" ;
+    jj:text "One timed execution of one SQLite case by sc-runtime-db-sqlite on the controlled benchmark host." ;
+    jj:source "scripts/benchmark/sqlite/campaign.py" ; jj:attachedTo a:run .
+a:run a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-DBSQ-0001> .

@@ -186,7 +186,7 @@ atm-core has no Postgres or MySQL measurement to match. The existing generated s
 
 **Acceptance Criteria:**
 
-- [ ] `just --justfile scripts/benchmark/justfile benchmark-gate storage` exits 0 on the controlled host.
+- [ ] For each committed Postgres and MySQL campaign JSON from the controlled host, compare the recorded p50 writes per second of `sc-runtime-db-sqlx` with the old store and confirm it is no lower.
 - [ ] The committed campaign JSON records both p50 values per engine, the git SHA and the host label.
 
 ### Related Documents
