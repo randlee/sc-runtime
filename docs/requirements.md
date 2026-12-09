@@ -4685,7 +4685,7 @@ and optional adapters are documented in [the generated example](sc-cron/monty-ge
 ## NFR-RUN-0101: SQLite and hook benchmark performance
 
 **Status:** Proposed
-**Version:** 0.4.0
+**Version:** 0.5.0
 **Created:** 2026-12-06
 **Last Updated:** 2026-12-08
 **Owner:** arch-ai
@@ -4709,6 +4709,7 @@ and optional adapters are documented in [the generated example](sc-cron/monty-ge
 - On the release source, the Python job's cold median call latency MUST be at most 60 ms.
 - On the release source, the bash job's warm median call latency MUST be at most 8 ms.
 - On the release source, the bash job's cold median call latency MUST be at most 8 ms.
+
 
 ### Rationale
 
