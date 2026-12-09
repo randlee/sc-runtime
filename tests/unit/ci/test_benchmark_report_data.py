@@ -370,7 +370,7 @@ class ReportDataTests(unittest.TestCase):
             for label in page["ui"]["machine_labels"].values():
                 self.assertIn("attested at conversion (rand-m5)", fields[label])
 
-    def test_hooks_recipes_route_to_internal_hook_campaign(self):
+    def test_hook_recipes_route_to_internal_hook_campaign(self):
         import subprocess
 
         for recipe, flag in (
@@ -385,7 +385,7 @@ class ReportDataTests(unittest.TestCase):
                     "scripts/benchmark/justfile",
                     "--dry-run",
                     recipe,
-                    "hooks",
+                    "hook",
                 ],
                 cwd=ROOT,
                 text=True,
@@ -397,13 +397,13 @@ class ReportDataTests(unittest.TestCase):
                 result.stderr,
             )
             root = subprocess.run(
-                ["just", "--dry-run", recipe, "hooks"],
+                ["just", "--dry-run", recipe, "hook"],
                 cwd=ROOT,
                 text=True,
                 capture_output=True,
                 check=True,
             )
-            self.assertIn(recipe + " hooks", root.stderr)
+            self.assertIn(recipe + " hook", root.stderr)
 
     def test_public_pages_exclude_phase_b_render_benchmark(self):
         pages = list((ROOT / "site/reports/benchmark/pages").glob("*.json"))

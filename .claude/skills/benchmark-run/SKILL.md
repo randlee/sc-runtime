@@ -31,7 +31,7 @@ hostname -s
 # For the 0.5.0 release, select the new immutable tag for both campaigns
 # and leave it set for SQLite publication below. The older tag is unchanged.
 export SC_BENCHMARK_TAG=benchmark-v0.5.0-rc.2
-just --justfile scripts/benchmark/justfile benchmark hooks
+just --justfile scripts/benchmark/justfile benchmark hook
 just --justfile scripts/benchmark/justfile benchmark sqlite
 ```
 
@@ -50,9 +50,9 @@ SQLite raw campaign JSON, sample JSONL and stderr are retained in
 accounting fields before staging:
 
 ```sh
-just --justfile scripts/benchmark/justfile benchmark-show hooks
+just --justfile scripts/benchmark/justfile benchmark-show hook
 just --justfile scripts/benchmark/justfile benchmark-show sqlite
-just --justfile scripts/benchmark/justfile benchmark-publish hooks
+just --justfile scripts/benchmark/justfile benchmark-publish hook
 just --justfile scripts/benchmark/justfile benchmark-publish sqlite
 ```
 

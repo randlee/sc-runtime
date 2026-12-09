@@ -54,10 +54,10 @@ test-generation:
 new dest *args:
     {{python}} scripts/new_project.py {{dest}} {{args}}
 
-# Benchmarks (sqlite, hooks). Delegates to scripts/benchmark/justfile; with no
+# Benchmarks (sqlite, hook). Delegates to scripts/benchmark/justfile; with no
 # name, `just benchmark` prints the available benchmarks and recipes.
 benchmark name="":
-    @{{ if name == "" { "echo 'Benchmarks: sqlite, hooks' && echo '  just benchmark <name>          run a campaign (controlled host rand-m5)' && echo '  just benchmark-show <name>     show retained evidence' && echo '  just benchmark-publish <name>  stage retained evidence for publication' && echo '  just benchmark-gate            run the benchmark gate'" } else { "just --justfile scripts/benchmark/justfile benchmark " + name } }}
+    @{{ if name == "" { "echo 'Benchmarks: sqlite, hook' && echo '  just benchmark hook            run hooks on rand-m5' && echo '  just benchmark sqlite          run SQLite on rand-m5' && echo '  just benchmark <name>          run a campaign (controlled host rand-m5)' && echo '  just benchmark-show <name>     show retained evidence' && echo '  just benchmark-publish <name>  stage retained evidence for publication' && echo '  just benchmark-gate            run the benchmark gate' && echo 'Scripts: scripts/benchmark/justfile and scripts/benchmark/{hook,sqlite}/campaign.py' && echo 'Tag the clean pushed source benchmark-v<workspace-version> (or -rc.N) before running.' && echo 'Set SC_BENCHMARK_TAG to the selected tag for campaigns and publication.' && echo 'The gate verifies committed evidence for that source tag; use python3 scripts/check_benchmark_tag.py --tag <tag> for an explicit tag.'" } else { "just --justfile scripts/benchmark/justfile benchmark " + name } }}
 
 benchmark-show name:
     just --justfile scripts/benchmark/justfile benchmark-show {{name}}
