@@ -58,8 +58,10 @@ class ReportDataTests(unittest.TestCase):
                         measured = raw["cases"][metric["id"]]["runs"]["sc-runtime"]
                         self.assertEqual(len(stored), len(measured))
                         for observed, sample in zip(stored, measured):
+                            self.assertNotIn("interval_rates", observed)
                             self.assertEqual(
-                                observed["interval_rates"], sample["interval_rates"]
+                                observed["value"],
+                                statistics.median(sample["interval_rates"]),
                             )
                             for key in (
                                 "repetition",

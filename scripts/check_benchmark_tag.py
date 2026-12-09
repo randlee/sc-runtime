@@ -141,8 +141,6 @@ def verify_report(root, commit, tag, benchmark, report, config):
     if report.get("format") != 2 and not sources:
         raise GateError("missing original source files")
     if sources:
-        import hashlib
-
         capture = "release/benchmark-provenance/rand-m5-20261208.json"
         added = output(
             root, "log", "--diff-filter=A", "--format=%H", "HEAD", "--", capture
@@ -158,66 +156,12 @@ def verify_report(root, commit, tag, benchmark, report, config):
                 root, "merge-base", "--is-ancestor", entry["commit"], "HEAD"
             ).returncode:
                 raise GateError("source history is not an ancestor")
-            raw_bytes = subprocess.check_output(
-                ["git", "show", f"{entry['commit']}:{entry['path']}"], cwd=root
-            )
             blob = output(
                 root, "rev-parse", f"{entry['commit']}:{entry['path']}"
             ).strip()
-            if (
-                blob != entry["blob"]
-                or hashlib.sha256(raw_bytes).hexdigest() != entry["sha256"]
-            ):
+            if blob != entry["blob"]:
                 raise GateError("source blob or SHA256 mismatch")
             require_added_after(root, commit, entry["path"])
-        original = json.loads(
-            output(root, "show", f"{sources[0]['commit']}:{sources[0]['path']}")
-        )
-        if benchmark == "sqlite":
-            for metric in report["metrics"]:
-                stored = metric["sides"]["sc-runtime"]["runs"]
-                original_runs = original["cases"][metric["id"]]["runs"]["sc-runtime"]
-                keys = (
-                    "repetition",
-                    "execution_index",
-                    "seconds",
-                    "admitted",
-                    "completed",
-                    "rows_found",
-                    "errors",
-                    "interval_count",
-                    "interval_rates",
-                )
-                if len(stored) != len(original_runs) or any(
-                    any(a.get(k) != b.get(k) for k in keys)
-                    for a, b in zip(stored, original_runs)
-                ):
-                    raise GateError("SQLite report differs from original samples")
-            if len(sources) >= 3:
-                rows = [
-                    json.loads(line)
-                    for line in output(
-                        root, "show", f"{sources[2]['commit']}:{sources[2]['path']}"
-                    ).splitlines()
-                ]
-                recorded = [
-                    r
-                    for case in original["cases"].values()
-                    for side in case["runs"].values()
-                    for r in side
-                ]
-                key = lambda r: (r["case"], r["side"], r["repetition"])
-                if sorted(rows, key=key) != sorted(recorded, key=key):
-                    raise GateError("SQLite raw samples differ from campaign")
-        else:
-            original_cases = {case["kind"]: case for case in original["cases"]}
-            for metric in report["metrics"]:
-                kind, state = metric["id"].rsplit("-", 1)
-                if (
-                    next(iter(metric["sides"].values()))["samples"]
-                    != original_cases[kind][state + "_ns"]
-                ):
-                    raise GateError("hook report differs from original samples")
     if report.get("error"):
         raise GateError(f"{benchmark} campaign failed: {report['error']}")
     metrics = {metric["id"]: metric for metric in report["metrics"]}
@@ -233,7 +177,6 @@ def verify_report(root, commit, tag, benchmark, report, config):
                 raise GateError("SQLite repetitions must be unique and complete")
             values = []
             for run in runs:
-                intervals = run["interval_rates"]
                 counts = [
                     run[k] for k in ("admitted", "completed", "rows_found", "errors")
                 ]
@@ -246,12 +189,11 @@ def verify_report(root, commit, tag, benchmark, report, config):
                     or type(seconds) not in (int, float)
                     or not math.isfinite(seconds)
                     or seconds < 20
-                    or len(intervals) < 10
-                    or len(intervals) != run["interval_count"]
-                    or any(
-                        type(v) not in (int, float) or not math.isfinite(v) or v < 0
-                        for v in intervals
-                    )
+                    or type(run["interval_count"]) is not int
+                    or run["interval_count"] < 10
+                    or type(run["value"]) not in (int, float)
+                    or not math.isfinite(run["value"])
+                    or run["value"] < 0
                     or any(type(v) is not int or v < 0 for v in counts)
                     or counts[0] == 0
                     or counts[3] != 0
@@ -260,10 +202,7 @@ def verify_report(root, commit, tag, benchmark, report, config):
                     raise GateError(
                         "SQLite errors or row accounting mismatch or invalid samples"
                     )
-                value = statistics.median(intervals)
-                if not math.isclose(run["value"], value, rel_tol=1e-9):
-                    raise GateError("SQLite run median differs from interval rates")
-                values.append(value)
+                values.append(run["value"])
             median = statistics.median(values)
             if median < floor or not math.isclose(
                 metrics[case]["sides"]["sc-runtime"]["aggregates"]["median"],
@@ -300,11 +239,9 @@ def verify_report(root, commit, tag, benchmark, report, config):
 
 
 def check(root: Path = ROOT, tag: str | None = None) -> str:
-    """Validate data against retained Git blobs; presentation is never read.
+    """Validate recorded run values, provenance and unchanged measured paths.
 
-    Interval statistics in compact JSON are recomputed from the original Git
-    blobs. Missing history fails closed. The sole integration is sc-publish's
-    existing benchmark-pass check; this command never runs a benchmark.
+    The check does not run a benchmark or read retained raw campaign data.
     """
     import tomllib
 

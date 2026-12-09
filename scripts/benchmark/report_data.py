@@ -119,7 +119,6 @@ def build_report(payload, benchmark, campaign_id, config):
                         "rows_found",
                         "errors",
                         "interval_count",
-                        "interval_rates",
                     )
                 }
                 run.update(value=interval["median"], interval_stats=interval)

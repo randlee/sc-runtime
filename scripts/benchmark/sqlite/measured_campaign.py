@@ -155,7 +155,6 @@ def main():
                         repetition=repetition,
                         execution_index=sum(len(rows) for rows in samples.values()),
                     )
-                    print(json.dumps(sample, allow_nan=False), flush=True)
                     samples[side].append(sample)
             report["cases"][case] = verdict(case, samples)
         report["passed"] = all(x["passed"] for x in report["cases"].values())
