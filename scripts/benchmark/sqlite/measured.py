@@ -94,7 +94,11 @@ class ArithmeticTests(unittest.TestCase):
         self.assertEqual(verdict("write", samples)["stats"]["p99"], 140_000.0)
         with self.assertRaises(ValueError):
             verdict("write", samples[:-1])
-        for field, value in (("errors", 1), ("rows_found", 1), ("interval_rates", [139_999.0])):
+        for field, value in (
+            ("errors", 1),
+            ("rows_found", 1),
+            ("interval_rates", [139_999.0]),
+        ):
             bad = copy.deepcopy(samples)
             for row in bad:
                 row[field] = value * 10 if field == "interval_rates" else value
