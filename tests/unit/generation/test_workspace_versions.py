@@ -64,3 +64,26 @@ class WorkspaceVersionTests(unittest.TestCase):
             ).read_text()
         )
         self.assertEqual(fixture["dependencies"]["sc-transport"]["version"], version)
+
+        # The benchmark hook harness resolves workspace crates from its own lock.
+        harness_lock = tomllib.loads(
+            (ROOT / "scripts/benchmark/hook/harness/Cargo.lock").read_text()
+        )
+        harness_crates = {
+            "monty-invoke",
+            "sc-command",
+            "sc-cron",
+            "sc-invoke",
+            "sc-record-attr",
+            "sc-runtime-db-sqlite",
+            "sc-storage",
+        }
+        locked_versions = {
+            package["name"]: package["version"]
+            for package in harness_lock["package"]
+            if package["name"] in harness_crates
+        }
+        self.assertEqual(set(locked_versions), harness_crates)
+        for name, locked_version in locked_versions.items():
+            with self.subTest(manifest="hook Cargo.lock", dependency=name):
+                self.assertEqual(locked_version, version)
