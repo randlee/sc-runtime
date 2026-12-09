@@ -43,8 +43,8 @@ d:release-source a jj:Definition ; jj:term "release source" ;
 a:release-source a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0101> .
 
 d:hook-campaign-data a jj:Definition ; jj:term "hook campaign data" ;
-    jj:text "The committed hook benchmark campaign JSON file that names the measured source commit and records, for each hook job, 50 cold and 50 warm call latency samples and their median and 99th percentile in milliseconds." ;
-    jj:source "scripts/benchmark/hook/campaign.py" ; jj:attachedTo a:hook-campaign-data .
+    jj:text "The committed hook benchmark report JSON (<ident>-report-4.json) that names the measured source commit (provenance.measured_commit) and records, for each hook job case, cold and warm call latency statistics over 50 calls each (count, median, p99 and the other recorded values) in milliseconds. It records no per-call samples. Historical campaigns may also include per-call samples." ;
+    jj:source "scripts/benchmark/hook/campaign.py; scripts/benchmark/report_data.py; scripts/check_benchmark_tag.py" ; jj:attachedTo a:hook-campaign-data .
 a:hook-campaign-data a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0101> .
 
 d:monty-invoke-job a jj:Definition ; jj:term "monty-invoke job" ;
@@ -63,13 +63,13 @@ d:bash-job a jj:Definition ; jj:term "bash job" ;
 a:bash-job a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0101> .
 
 d:cold-median-call-latency a jj:Definition ; jj:term "cold median call latency" ;
-    jj:text "For one hook job, the median of that job's 50 cold call latency samples, in milliseconds; the cold_median_ms value of that job's case in the hook campaign data." ;
-    jj:source "scripts/benchmark/hook/campaign.py" ; jj:attachedTo a:cold-median-call-latency .
+    jj:text "For one hook job case, the recorded median of that case's 50 cold calls, in milliseconds. In the values-only report this is aggregates.median of sides.<kind> in the metrics entry whose id is <kind>-cold; historical campaign data stores it as cold_median_ms of that case." ;
+    jj:source "scripts/benchmark/hook/campaign.py; scripts/benchmark/report_data.py; scripts/check_benchmark_tag.py" ; jj:attachedTo a:cold-median-call-latency .
 a:cold-median-call-latency a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0101> .
 
 
 d:warm-median-call-latency a jj:Definition ; jj:term "warm median call latency" ;
-    jj:text "For one hook job, the median of that job's 50 warm call latency samples, in milliseconds; the warm_median_ms value of that job's case in the hook campaign data." ;
-    jj:source "scripts/benchmark/hook/campaign.py" ; jj:attachedTo a:warm-median-call-latency .
+    jj:text "For one hook job case, the recorded median of that case's 50 warm calls, in milliseconds. In the values-only report this is aggregates.median of sides.<kind> in the metrics entry whose id is <kind>-warm; historical campaign data stores it as warm_median_ms of that case." ;
+    jj:source "scripts/benchmark/hook/campaign.py; scripts/benchmark/report_data.py; scripts/check_benchmark_tag.py" ; jj:attachedTo a:warm-median-call-latency .
 a:warm-median-call-latency a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0101> .
 
