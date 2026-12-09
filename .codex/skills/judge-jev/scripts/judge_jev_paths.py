@@ -108,6 +108,33 @@ def _within(path: Path, root: Path) -> bool:
     return path == root or root in path.parents
 
 
+OUTSIDE_ROOT = "<outside-root>"
+
+
+def portable_path(path, root: Path) -> Optional[str]:
+    """``path`` as written into a run artifact: repo-relative (POSIX separators) when it lies under ``root``, the
+    working root; a path outside it becomes ``<outside-root>/<file name>`` so no user-home or machine path is ever
+    recorded. A relative ``path`` is taken relative to ``root``; an empty one is returned unchanged."""
+    if path is None:
+        return path
+    text = str(path)
+    if not text.strip():
+        return text
+    base = _resolve(Path(root))
+    given = Path(text).expanduser()
+    full = _resolve(given if given.is_absolute() else base / given)
+    if _within(full, base):
+        rel = full.relative_to(base).as_posix()
+        return rel or "."
+    return f"{OUTSIDE_ROOT}/{full.name}"
+
+
+def working_root(start: Path, home: Optional[Path] = None) -> Path:
+    """The root run-artifact paths are relative to: the nearest judge-jev install from ``start``, else ``start``."""
+    found = find_installs(start, home)
+    return found[0] if found is not None else _resolve(Path(start))
+
+
 def global_roots(home: Optional[Path] = None) -> List[Path]:
     """The global directories: the harness directories under home (when it is known) and the machine-wide ones."""
     home = _home(home)

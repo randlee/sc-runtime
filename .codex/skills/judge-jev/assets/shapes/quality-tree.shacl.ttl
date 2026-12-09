@@ -214,7 +214,7 @@ jjs:QuestionShape a sh:NodeShape ;
     sh:nodeKind sh:IRI ;
     sh:closed true ;
     sh:ignoredProperties ( rdf:type ) ;
-    sh:message "a jj:Question is an IRI and has only the properties jj:id, jj:instructions, jj:rank, jj:option" ;
+    sh:message "a jj:Question is an IRI and has only the properties jj:id, jj:instructions, jj:rank, jj:option, jj:routing" ;
     sh:property [ sh:path jj:id ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ;
                   sh:pattern "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$" ;
                   sh:message "a question has exactly one jj:id of letters, digits and _.:- only" ] ;
@@ -225,6 +225,8 @@ jjs:QuestionShape a sh:NodeShape ;
                   sh:message "a question has exactly one integer jj:rank" ] ;
     sh:property [ sh:path jj:option ; sh:minCount 2 ; sh:maxCount 255 ; sh:nodeKind sh:IRI ; sh:class jj:Option ;
                   sh:message "a question has 2 to 255 jj:option, each a jj:Option" ] ;
+    sh:property [ sh:path jj:routing ; sh:maxCount 1 ; sh:datatype xsd:boolean ;
+                  sh:message "a question has at most one boolean jj:routing" ] ;
     sh:sparql jjs:QuestionOptionRanksUnique ;
     sh:sparql jjs:QuestionOptionLabelsUnique .
 

@@ -267,6 +267,9 @@ def _node_json(tree: TreeGraph, node) -> dict:
     if modals:
         out["modals"] = modals
     out["questions"] = _questions_json(tree, node)
+    routing = [_one(tree, q, "id") for q in _by_rank(tree, _objects(tree, node, "asks")) if _one(tree, q, "routing")]
+    if routing:
+        out["routing"] = routing
     key, rules = _rules_json(tree, node)
     out[key] = rules
     return out

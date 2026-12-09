@@ -80,6 +80,9 @@ def utf8_stdio() -> None:
 
 CANCELED_EXIT = 130
 
+# A result reason entry's flag for a routing-only question (REQ-JEV-0226): set by jev_judge, read by jev_gate.
+ROUTING_KEY = "routing"
+
 
 def canceled_envelope() -> dict:
     """What every judge-jev CLI prints on an interrupt (SIGINT / Ctrl-C), with exit 130."""

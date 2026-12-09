@@ -1,6 +1,6 @@
 ---
 name: quality-workflow
-version: 0.11.4
+version: 0.12.9
 description: Judge whether REQ, NFR and ADR records are well written - the quality command, reading its verdict and answers, and the offline checks validate, doctor and --dry-run.
 ---
 
@@ -26,7 +26,6 @@ It prints each record's verdict and, for a failing REQ or NFR, every failing sta
 
 What fails a statement (REQ, NFR):
 
-- `term` is `no`;
 - `checkable` is `needs a measure` or `no`;
 - `obligations` is 2, 3 or 4+ **and** `joined_by` is `and-list`, `alternatives` or `obligation+rationale` (`joined_by` is asked in wave-2, only of statements with 2 or more obligations).
 
@@ -34,11 +33,11 @@ What fails an ADR: `context` is `background only` or `missing`; `alternatives` i
 
 `success: false` is a tool error, not a verdict: rerun once; if it fails again, report the code and message verbatim.
 
-A verdict of `yes` can still hold an unclear statement: an answer whose top choice is below the confidence gate (0.6 unless the repository states another value) means Jev found the wording unclear. `references/fix-strategy.md` lists those answers and asks Jev why, with `--questions <this skill's directory>/assets/questions/diag-<kind>.json`: the shipped tree with diagnostic `d_*` questions appended and the same verdict rules.
+A verdict of `yes` can still hold an unclear statement: an answer whose top choice is below the confidence gate (0.6 unless the repository states another value) means Jev found the wording unclear. Only `checkable`, and `joined_by` when asked, count toward the gate: `obligations` is routing-only (marked `routing` in the tree), so its choice selects the next group but a low confidence on it is reported as evidence, not as a failure. `references/fix-strategy.md` lists those answers and asks Jev why, with `--questions <this skill's directory>/assets/questions/diag-<kind>.json`: the shipped tree with diagnostic `d_*` questions appended and the same verdict rules.
 
 ## 3. Fix a failing record
 
-Follow `references/fix-strategy.md`; report per SKILL.md.
+Render the working draft and delegate to [req-author](../../../agents/req-author.md), as SKILL.md describes. Only if it returns `blocked`, use `references/fix-strategy.md` on the blocking question. Report per SKILL.md.
 
 ## Definitions
 
