@@ -173,6 +173,9 @@ def main():
                 "notes": run["run"]["notes"],
                 "charts": run["charts"],
             }
+            if kind == "monty":
+                groups[run["run"]["title"]] = [panel]
+                continue
             if release == "unavailable":
                 untagged.append(panel)
                 continue
@@ -241,16 +244,24 @@ def main():
             if metric
             else "unavailable"
         )
+        if kind == "monty":
+            value = newest["run"]["rows"][0]["cells"][1]
         recent.append(
             {
                 "cells": [
                     kind,
                     newest["release"],
-                    metric["series"] if metric else "unavailable",
+                    metric["series"]
+                    if metric
+                    else ("sc_compose_cli_only" if kind == "monty" else "unavailable"),
                     value,
                     newest["run"]["verdict"],
                 ],
-                "href": f"{kind}-{newest['release'] if newest['release'] != 'unavailable' else 'untagged'}.html",
+                "href": (
+                    f"monty-{newest['run']['title']}.html"
+                    if kind == "monty"
+                    else f"{kind}-{newest['release'] if newest['release'] != 'unavailable' else 'untagged'}.html"
+                ),
             }
         )
         charts = {}
@@ -292,7 +303,7 @@ def main():
                 "panels": panels,
                 "links": sorted(links, key=lambda link: link["label"]),
                 "recent": recent,
-                "what_is_tested": "SQLite write and transaction throughput; cold and warm hook invocations through sc-cron.",
+                "what_is_tested": "SQLite throughput, hook invocations through sc-cron, and historical sc-compose hook strategies.",
             }
         },
         SITE / "index.html",

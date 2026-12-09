@@ -99,7 +99,7 @@ def validate(payload: dict, source: str) -> dict[str, dict[str, float]]:
                 )
                 or not math.isclose(reported_median, medians[side], rel_tol=1e-9)
             ):
-                raise ValueError("SQLite reported rates do not match raw samples")
+                raise ValueError("SQLite reported rates do not match measurements")
         floor = load_thresholds(ROOT)["sqlite"][case]
         if medians["sc-runtime"] < floor:
             raise ValueError(f"SQLite {case} rate below {floor}")
