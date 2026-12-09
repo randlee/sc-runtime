@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Release preflight benchmark gate. No campaign is run here.
 
-Passes only when all three hold for the configured benchmark tag:
+Passes only when all five hold for the configured benchmark tag:
 
 1. the selected tag exists on origin;
 2. a committed campaign records that tag's commit as its measured source;
