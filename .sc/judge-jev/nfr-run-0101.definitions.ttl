@@ -53,8 +53,8 @@ d:monty-invoke-job a jj:Definition ; jj:term "monty-invoke job" ;
 a:monty-invoke-job a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0101> .
 
 d:python-job a jj:Definition ; jj:term "Python job" ;
-    jj:text "The hook benchmark job that runs the hook through sc-cron as a Python script; its case kind in the hook campaign data is python." ;
-    jj:source "scripts/benchmark/hook/campaign.py" ; jj:attachedTo a:python-job .
+    jj:text "The hook benchmark job that runs the hook through sc-cron as a Python script, measured once per tested Python interpreter; its case kind in the hook campaign data is python3.11 or python3.15 (historical campaigns: python), and each Python-job statement applies to every such case." ;
+    jj:source "scripts/benchmark/hook/campaign.py; scripts/check_benchmark_tag.py" ; jj:attachedTo a:python-job .
 a:python-job a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0101> .
 
 d:bash-job a jj:Definition ; jj:term "bash job" ;
