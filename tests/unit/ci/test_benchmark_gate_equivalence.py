@@ -175,7 +175,9 @@ class GateEquivalenceTests(unittest.TestCase):
             )
         )
         f.commit("weaken hook ceilings")
-        with self.assertRaisesRegex(GATE.GateError, "configured hook median ceilings changed"):
+        with self.assertRaisesRegex(
+            GATE.GateError, "configured hook median ceilings changed"
+        ):
             GATE.check(f.root)
 
     def test_retired_comparison_is_not_a_new_gate_requirement(self):

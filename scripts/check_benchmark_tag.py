@@ -82,8 +82,13 @@ def require_added_after(
     ):
         raise GateError(f"evidence {path} was not committed after the benchmark tag")
     if output(
-        root, "log", "--diff-filter=MR" if allow_deleted else "--diff-filter=MDR",
-        "--format=%H", "HEAD", "--", path
+        root,
+        "log",
+        "--diff-filter=MR" if allow_deleted else "--diff-filter=MDR",
+        "--format=%H",
+        "HEAD",
+        "--",
+        path,
     ).strip():
         raise GateError(f"committed evidence {path} was changed after publication")
 

@@ -595,8 +595,7 @@ class BenchmarkTagGateTests(unittest.TestCase):
             for name, version in (("python3.11", "3.11.0"), ("python3.15", "3.15.0"))
         ]
         baseline["cases"] = [c for c in baseline["cases"] if c["kind"] != "python"] + [
-            dict(python_case, interpreter=name)
-            for name in ("python3.11", "python3.15")
+            dict(python_case, interpreter=name) for name in ("python3.11", "python3.15")
         ]
         module.validate_gate(baseline)
         for index, case in enumerate(baseline["cases"]):
@@ -644,10 +643,17 @@ class BenchmarkTagGateTests(unittest.TestCase):
                     for version in ("3.11", "3.15"):
                         copied = copy.deepcopy(metric)
                         copied["id"] = "python" + version + metric["id"][6:]
-                        copied["sides"] = {"python" + version: copied["sides"]["python"]}
+                        copied["sides"] = {
+                            "python" + version: copied["sides"]["python"]
+                        }
                         metrics.append(copied)
                 report["metrics"] = metrics
-                target = next(m for m in metrics if m["id"] == kind + "-" + ("warm" if state == "p99-only" else state))
+                target = next(
+                    m
+                    for m in metrics
+                    if m["id"]
+                    == kind + "-" + ("warm" if state == "p99-only" else state)
+                )
                 side = next(iter(target["sides"].values()))
                 if state == "p99-only":
                     side["aggregates"]["p99"] = median_ns / 1_000_000

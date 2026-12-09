@@ -28,7 +28,11 @@ MANIFEST = ROOT / "scripts/benchmark/hook/harness/Cargo.toml"
 CAMPAIGN_SCHEMA = "sc-runtime/benchmark-hook-campaign/v1"
 KINDS = {"monty", "python", "process"}
 SAMPLES = 50
-CEILINGS_MS = {"monty": {"cold": 0.5, "warm": 0.25}, "python": {"cold": 60, "warm": 60}, "process": {"cold": 8, "warm": 8}}
+CEILINGS_MS = {
+    "monty": {"cold": 0.5, "warm": 0.25},
+    "python": {"cold": 60, "warm": 60},
+    "process": {"cold": 8, "warm": 8},
+}
 DEFAULT_PYTHON = "/usr/bin/python3"
 
 
@@ -94,7 +98,9 @@ def validate_gate(payload: dict) -> None:
                 raise CampaignError(f"invalid {state} summary for {case['kind']}")
             ceiling = CEILINGS_MS[case["kind"]][state]
             if median > ceiling:
-                raise CampaignError(f"{case['kind']} {state} median exceeds {ceiling} ms")
+                raise CampaignError(
+                    f"{case['kind']} {state} median exceeds {ceiling} ms"
+                )
 
 
 def render_campaign_html(campaign: dict) -> str:

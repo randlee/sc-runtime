@@ -420,7 +420,9 @@ def build_pages(root, reports, config, write_index=True):
             metric["floor"] = ceiling
             metric["rule"] = "median <= ceiling"
             metric["verdict"] = "PASS" if metric_value(metric) <= ceiling else "FAIL"
-        report["verdict"] = "PASS" if all(m["verdict"] == "PASS" for m in report["metrics"]) else "FAIL"
+        report["verdict"] = (
+            "PASS" if all(m["verdict"] == "PASS" for m in report["metrics"]) else "FAIL"
+        )
         report["verdict_origin"] = "Derived from hook median ceilings"
     base = root / ROOT_PATH
     pages = base / "pages"
