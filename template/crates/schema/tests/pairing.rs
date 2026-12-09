@@ -187,20 +187,6 @@ fn lines_without_checkout_exclude(text: &str) -> Vec<&str> {
     lines
 }
 
-#[test]
-fn architecture_lists_adr_run_0305_once() {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../docs/architecture.md");
-    if !path.is_file() {
-        return;
-    }
-    let text = std::fs::read_to_string(path).expect("architecture");
-    let headings = text
-        .lines()
-        .filter(|line| line.starts_with("## ADR-RUN-0305:"))
-        .count();
-    assert_eq!(headings, 1);
-}
-
 fn pairing_payload() -> Vec<u8> {
     br#"{"at":"2026-10-26T15:04:05Z","big":"9007199254740993","blob":"Ymlu","note":null,"ok":true}"#
         .to_vec()

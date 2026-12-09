@@ -1,0 +1,41 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+
+<urn:judge-jev:definition:sc-runtime/NFR-DBSX-0001/0> a jj:Definition ;
+    jj:term "sc-runtime-db-sqlx" ; jj:text "The workspace crate that implements the storage traits on Postgres and MySQL with the `sqlx` library." ;
+    jj:source "docs/sc-runtime-db-sqlx/requirements.md" ; jj:attachedTo <urn:judge-jev:attachment:sc-runtime/NFR-DBSX-0001/0> .
+<urn:judge-jev:attachment:sc-runtime/NFR-DBSX-0001/0> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-DBSX-0001> .
+
+<urn:judge-jev:definition:sc-runtime/NFR-DBSX-0001/1> a jj:Definition ;
+    jj:term "old store" ; jj:text "The generated `store-postgres` or `store-mysql` crate at the commit before `sc-runtime-db-sqlx` replaces it." ;
+    jj:source "docs/sc-runtime-db-sqlx/requirements.md" ; jj:attachedTo <urn:judge-jev:attachment:sc-runtime/NFR-DBSX-0001/1> .
+<urn:judge-jev:attachment:sc-runtime/NFR-DBSX-0001/1> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-DBSX-0001> .
+
+<urn:judge-jev:definition:sc-runtime/NFR-DBSX-0001/2> a jj:Definition ;
+    jj:term "admission workload" ; jj:text "The worker count and the admission count of atm-core's `scripts/smoke/run_admission_capacity.py`." ;
+    jj:source "docs/sc-runtime-db-sqlx/requirements.md" ; jj:attachedTo <urn:judge-jev:attachment:sc-runtime/NFR-DBSX-0001/2> .
+<urn:judge-jev:attachment:sc-runtime/NFR-DBSX-0001/2> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-DBSX-0001> .
+
+<urn:judge-jev:definition:sc-runtime/NFR-DBSX-0001/3> a jj:Definition ;
+    jj:term "controlled host" ; jj:text "The benchmark host of ADR-RUN-0015." ;
+    jj:source "docs/sc-runtime-db-sqlx/requirements.md" ; jj:attachedTo <urn:judge-jev:attachment:sc-runtime/NFR-DBSX-0001/3> .
+<urn:judge-jev:attachment:sc-runtime/NFR-DBSX-0001/3> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-DBSX-0001> .
+
+<urn:judge-jev:definition:sc-runtime/NFR-DBSX-0001/4> a jj:Definition ;
+    jj:term "campaign" ; jj:text "One run of the admission workload against the old store and against `sc-runtime-db-sqlx` for one engine on the controlled host." ;
+    jj:source "docs/sc-runtime-db-sqlx/requirements.md" ; jj:attachedTo <urn:judge-jev:attachment:sc-runtime/NFR-DBSX-0001/4> .
+<urn:judge-jev:attachment:sc-runtime/NFR-DBSX-0001/4> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-DBSX-0001> .
+
+<urn:judge-jev:definition:sc-runtime/NFR-DBSX-0001/5> a jj:Definition ;
+    jj:term "p50" ; jj:text "The median of the per-interval writes per second values that the harness reports in one campaign profile (`profile_median_admissions_per_second`)." ;
+    jj:source "atm-core scripts/smoke/benchmark_policy.py:79-85" ; jj:attachedTo <urn:judge-jev:attachment:sc-runtime/NFR-DBSX-0001/5> .
+<urn:judge-jev:attachment:sc-runtime/NFR-DBSX-0001/5> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-DBSX-0001> .
+
+<urn:judge-jev:definition:sc-runtime/NFR-DBSX-0001/6> a jj:Definition ;
+    jj:term "writes per second" ; jj:text "The `admissions_per_second` value that the harness reports for one measured interval: accepted admissions divided by the interval's elapsed seconds." ;
+    jj:source "atm-core scripts/smoke/run_admission_capacity.py:294-313" ; jj:attachedTo <urn:judge-jev:attachment:sc-runtime/NFR-DBSX-0001/6> .
+<urn:judge-jev:attachment:sc-runtime/NFR-DBSX-0001/6> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-DBSX-0001> .
+
+<urn:judge-jev:definition:sc-runtime/NFR-DBSX-0001/7> a jj:Definition ;
+    jj:term "harness" ; jj:text "atm-core's `scripts/smoke/run_admission_capacity.py`." ;
+    jj:source "atm-core scripts/smoke/run_admission_capacity.py:294-313" ; jj:attachedTo <urn:judge-jev:attachment:sc-runtime/NFR-DBSX-0001/7> .
+<urn:judge-jev:attachment:sc-runtime/NFR-DBSX-0001/7> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-DBSX-0001> .

@@ -80,7 +80,7 @@ table. This sprint does not parse expressions and does not add a table.
 
 ## This sprint does not close
 
-- Campaign JSON, the benchmark-run skill, and `site/reports/benchmark-monty/`.
+- Historical campaign JSON and the benchmark-run skill. Current reports are under `site/reports/benchmark/`.
   Those are `b-11`, which consumes `render_template`.
 - `crates/sc-cron/tests/sc_compose_bench.rs`. `b-11` owns that harness.
 - Phase-end QA on `integrate/phase-b`.

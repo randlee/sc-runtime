@@ -1,21 +1,24 @@
-"""Both benchmark campaigns must describe a tagged, unchanged build."""
+"""Release gate and recorder checks for values-only benchmark panels."""
 
 import copy
 import importlib.util
 import json
 import os
-from pathlib import Path
 import shutil
-import statistics
 import subprocess
+import sys
 import tempfile
-from types import SimpleNamespace
 import unittest
+from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "scripts/benchmark"))
+from panel_data import make_vars
+
 SPEC = importlib.util.spec_from_file_location(
-    "check_benchmark_tag", ROOT / "scripts/check_benchmark_tag.py"
+    "benchmark_gate", ROOT / "scripts/check_benchmark_tag.py"
 )
 GATE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(GATE)
@@ -23,9 +26,9 @@ SPEC.loader.exec_module(GATE)
 
 class BenchmarkTagGateTests(unittest.TestCase):
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        base = Path(tmp.name)
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        base = Path(temp.name)
         self.root = base / "work"
         self.git("init", "--quiet", "--bare", str(base / "origin.git"), cwd=base)
         self.git("init", "--quiet", str(self.root), cwd=base)
@@ -34,16 +37,17 @@ class BenchmarkTagGateTests(unittest.TestCase):
         self.git("remote", "add", "origin", str(base / "origin.git"))
         self.write(".gitignore", "__pycache__/\n")
         self.write("Cargo.toml", '[workspace.package]\nversion = "1.2.3"\n')
+        self.write(
+            "release/publish-preflight.toml",
+            '[[checks]]\nid = "benchmark-pass"\ntag = "benchmark-v1.2.3"\n',
+        )
         for name in (
-            "scripts/benchmark/check_gate.py",
-            "scripts/benchmark/source_state.py",
-            "scripts/benchmark/hook/campaign.py",
-            "scripts/benchmark/sqlite/evidence.py",
-            "scripts/benchmark/sqlite/publish.py",
+            "scripts/benchmark/thresholds.py",
+            "release/benchmark-thresholds.toml",
         ):
-            dest = self.root / name
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(ROOT / name, dest)
+            target = self.root / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(ROOT / name, target)
         self.measured = self.commit("measured source")
 
     def git(self, *args, cwd=None):
@@ -66,496 +70,430 @@ class BenchmarkTagGateTests(unittest.TestCase):
         self.git("commit", "--quiet", "-m", message)
         return self.git("rev-parse", "HEAD")
 
-    def tag(self, name="benchmark-v1.2.3"):
-        self.git("tag", "-a", name, "-m", "measured", self.measured)
-        self.git("push", "--quiet", "origin", name)
+    def tag(self, push=True):
+        self.git("tag", "benchmark-v1.2.3", self.measured)
+        if push:
+            self.git("push", "--quiet", "origin", "benchmark-v1.2.3")
 
-    def reports(
-        self,
-        sha=None,
-        *,
-        hook=True,
-        sqlite=True,
-        bad=None,
-        hook_bad=None,
-        tag="benchmark-v1.2.3",
-    ):
-        sha = sha or self.measured
-        name = "20260101T000000Z-rand-m5"
-        if hook:
-            module = GATE.module_at(
-                self.root, "test_hook", "scripts/benchmark/hook/campaign.py"
+    def panels(self):
+        result = {}
+        ident = "20260101T000000Z-rand-m5"
+        meta = {
+            "benchmark_tag": "benchmark-v1.2.3",
+            "git_sha": self.measured,
+            "host": "rand-m5",
+            "account": "atmbench",
+            "cargo_profile": "release",
+        }
+        hook = [
+            (f"{kind}-{state}", "ms", [100_000] * 50, ceiling, "PASS")
+            for kind, ceilings in (
+                ("monty", (0.5, 0.25)),
+                ("python3.11", (60, 60)),
+                ("python3.15", (60, 60)),
+                ("process", (8, 8)),
             )
-            cases = []
-            for kind in ("monty", "python", "process"):
-                samples = [1_000_000] * 50
-                cases.append(
-                    dict(
-                        kind=kind,
-                        input={"n": 41},
-                        output=[{"n": 42}],
-                        cold_ns=samples,
-                        warm_ns=samples,
-                        cold_median_ms=1.0,
-                        cold_p99_ms=1.0,
-                        warm_median_ms=1.0,
-                        warm_p99_ms=1.0,
-                    )
-                )
-            payload = dict(
-                schema=module.CAMPAIGN_SCHEMA,
-                campaign_id=name,
-                utc="2026-01-01T00:00:00Z",
-                host="rand-m5",
-                account="atmbench",
-                controlled_host=True,
-                git_sha=sha,
-                benchmark_tag=tag,
-                rustc="rustc 1.98.1 test",
-                cargo_profile="release",
-                harness="scripts/benchmark/hook/harness",
-                status="MEASURED",
-                report_html=name + ".html",
-                cases=cases,
+            for state, ceiling in zip(("cold", "warm"), ceilings)
+        ]
+        sqlite = [
+            (name, "row writes/s", [floor] * 11, floor, "PASS")
+            for name, floor in (("write", 140_000), ("transaction", 24_000))
+        ]
+        for kind, measurements in (("hook", hook), ("sqlite", sqlite)):
+            panel = make_vars(
+                kind, meta, ident, "2026-01-01T00:00:00Z", "PASS", measurements
             )
-            if hook_bad:
-                hook_bad(payload)
-            self.write(f"{GATE.REPORTS}/{name}.campaign.json", json.dumps(payload))
-            self.write(
-                f"{GATE.REPORTS}/{name}.html", module.render_campaign_html(payload)
-            )
-        if sqlite:
-            mod = GATE.module_at(
-                self.root, "test_sqlite", "scripts/benchmark/sqlite/evidence.py"
-            )
-            cases = {}
-            samples = []
-            for case in ("write", "transaction"):
-                runs = {}
-                for side in ("sc-runtime", "atm-core"):
-                    rate = 140_000 if case == "write" else 24_000
-                    if side == "atm-core":
-                        rate -= 1_000
-                    runs[side] = [
-                        dict(
-                            case=case,
-                            side=side,
-                            repetition=i,
-                            execution_index=2 * i
-                            + (
-                                int(side == "atm-core")
-                                if i % 2 == 0
-                                else int(side == "sc-runtime")
-                            ),
-                            admitted=100,
-                            completed=100,
-                            rows_found=100,
-                            errors=0,
-                            seconds=20.0,
-                            interval_count=10,
-                            interval_rates=[rate] * 10,
-                        )
-                        for i in range(10)
-                    ]
-                    samples.extend(runs[side])
-                rates = {
-                    side: [statistics.median(x["interval_rates"]) for x in runs[side]]
-                    for side in runs
-                }
-                cases[case] = {
-                    "runs": runs,
-                    "rates": rates,
-                    "medians": {side: statistics.median(rates[side]) for side in rates},
-                }
-            raw = dict(
-                host="rand-m5",
-                account="atmbench",
-                controlled_host=True,
-                commits={"sc-runtime": sha, "atm-core": mod.REFERENCE},
-                passed=True,
-                cases=cases,
-            )
-            raw_path = "docs/benchmarks/phase-h/sqlite-write-results/20260101T000000Z-rand-m5/campaign.json"
-            sample_path = str(Path(raw_path).with_name("samples.jsonl"))
-            self.write(raw_path, json.dumps(raw))
-            self.write(sample_path, "".join(json.dumps(row) + "\n" for row in samples))
-            payload = {
-                **copy.deepcopy(raw),
-                "git_sha": sha,
-                "benchmark_tag": tag,
-                "raw_campaign": raw_path,
-                "raw_samples": sample_path,
-                "status": "PASS",
-                "report_html": name + ".html",
-            }
-            if bad:
-                bad(payload)
-                for case in payload["cases"].values():
-                    for side in case["runs"]:
-                        case["rates"][side] = [
-                            statistics.median(x["interval_rates"])
-                            for x in case["runs"][side]
-                        ]
-                        case["medians"][side] = statistics.median(case["rates"][side])
-            self.write(
-                f"{GATE.SQLITE_REPORTS}/{name}.campaign.json", json.dumps(payload)
-            )
-            try:
-                rendered = mod.render(payload, mod.validate(payload, sha))
-            except ValueError:
-                rendered = "invalid test fixture"
-            self.write(f"{GATE.SQLITE_REPORTS}/{name}.html", rendered)
-        self.commit("benchmark evidence")
+            if kind == "sqlite":
+                panel["zero_errors"] = {"write": True, "transaction": True}
+            result[kind] = panel
+        return result
 
-    def refused(self, reason):
-        with self.assertRaisesRegex(GATE.GateError, reason):
-            GATE.check(self.root)
+    def write_panels(self, panels, *, commit=True):
+        for kind, panel in panels.items():
+            name = f"{kind}-{panel['run']['title']}"
+            self.write(f"site/reports/benchmark/data/{name}.json", json.dumps(panel))
+            self.write(f"site/reports/benchmark/{name}.xhtml", "<html>panel</html>")
+        if commit:
+            self.commit("record panels")
 
-    def test_pass_with_non_material_changes(self):
+    def test_pass_and_non_material_change(self):
         self.tag()
-        self.reports()
-        self.write(".github/workflows/release.yml", "changed")
-        self.commit("workflow")
+        self.write_panels(self.panels())
+        self.write(".github/workflows/example.yml", "change")
+        self.commit("non-material change")
         self.assertIn(self.measured, GATE.check(self.root))
 
-    def test_tag_selector_precedence_and_validation(self):
-        with patch.dict("os.environ", {"SC_BENCHMARK_TAG": "benchmark-v1.2.3-rc.2"}):
-            self.assertEqual(GATE.benchmark_tag(self.root), "benchmark-v1.2.3-rc.2")
-            self.assertEqual(
-                GATE.benchmark_tag(self.root, "benchmark-v1.2.3"), "benchmark-v1.2.3"
-            )
-            self.assertEqual(
-                GATE.benchmark_tag(self.root, use_env=False), "benchmark-v1.2.3"
-            )
-        for value in (
-            "",
-            "benchmark-v1.2.4-rc.2",
-            "benchmark-v1.2.3-rc.foo",
-            "benchmark-v1.2.3-extra",
-        ):
-            with (
-                self.subTest(value=value),
-                patch.dict("os.environ", {"SC_BENCHMARK_TAG": value}),
+    def test_missing_and_unpushed_tag_fail(self):
+        with self.assertRaisesRegex(GATE.GateError, "missing on origin"):
+            GATE.check(self.root)
+        self.tag(push=False)
+        with self.assertRaisesRegex(GATE.GateError, "missing on origin"):
+            GATE.check(self.root)
+
+    def test_missing_each_panel_or_wrong_source_fails(self):
+        self.tag()
+        for kind in ("hook", "sqlite"):
+            with self.subTest(kind=kind):
+                panels = self.panels()
+                path = f"site/reports/benchmark/data/{kind}-{panels[kind]['run']['title']}.json"
+                self.write_panels(panels, commit=False)
+                panels[kind]["run"]["provenance"]["commit"] = "0" * 40
+                self.write(path, json.dumps(panels[kind]))
+                self.commit("wrong source")
+                with self.assertRaisesRegex(
+                    GATE.GateError, f"no committed {kind} panel"
+                ):
+                    GATE.check(self.root)
+                self.git("reset", "--hard", self.measured)
+
+    def test_uncommitted_or_mutated_evidence_fails(self):
+        self.tag()
+        panels = self.panels()
+        self.write_panels(panels, commit=False)
+        with self.assertRaisesRegex(GATE.GateError, "must be committed"):
+            GATE.check(self.root)
+        self.commit("record panels")
+        path = (
+            self.root
+            / f"site/reports/benchmark/data/hook-{panels['hook']['run']['title']}.json"
+        )
+        path.write_text(path.read_text() + " ")
+        self.commit("alter evidence")
+        with self.assertRaisesRegex(GATE.GateError, "changed after publication"):
+            GATE.check(self.root)
+
+    def test_version_bump_alone_passes(self):
+        self.write("crates/a/Cargo.toml", 'b = { path = "../b", version = "1.2.3" }\n')
+        self.measured = self.commit("measured with crate")
+        self.tag()
+        self.write_panels(self.panels())
+        self.write("Cargo.toml", '[workspace.package]\nversion = "1.2.4"\n')
+        self.write("crates/a/Cargo.toml", 'b = { path = "../b", version = "1.2.4" }\n')
+        self.commit("bump version")
+        self.assertIn(self.measured, GATE.check(self.root))
+
+    def test_version_bump_with_other_change_fails(self):
+        self.write("crates/a/Cargo.toml", 'b = { path = "../b", version = "1.2.3" }\n')
+        self.measured = self.commit("measured with crate")
+        self.tag()
+        self.write_panels(self.panels())
+        self.write("Cargo.toml", '[workspace.package]\nversion = "1.2.4"\n')
+        self.write(
+            "crates/a/Cargo.toml",
+            'b = { path = "../b", version = "1.2.4", features = ["x"] }\n',
+        )
+        self.commit("bump and change")
+        with self.assertRaisesRegex(GATE.GateError, "crates/a/Cargo.toml"):
+            GATE.check(self.root)
+
+    def test_material_changes_fail(self):
+        self.tag()
+        self.write_panels(self.panels())
+        self.write("scripts/benchmark/new.py", "# changed\n")
+        self.commit("material change")
+        with self.assertRaisesRegex(GATE.GateError, "measured paths changed"):
+            GATE.check(self.root)
+
+    def test_panel_provenance_and_verdict(self):
+        self.tag()
+        for kind in ("hook", "sqlite"):
+            for field, value in (
+                ("commit", "bad"),
+                ("tag", "wrong"),
+                ("machine", "other"),
+                ("account", "other"),
+                ("profile", "debug"),
             ):
-                with self.assertRaises(ValueError):
-                    GATE.benchmark_tag(self.root)
-                with self.assertRaises(GATE.GateError):
-                    GATE.check(self.root, value)
+                with self.subTest(kind=kind, field=field):
+                    panel = self.panels()[kind]
+                    panel["run"]["provenance"][field] = value
+                    with self.assertRaises(ValueError):
+                        GATE.verify_panel(
+                            self.root,
+                            self.measured,
+                            "benchmark-v1.2.3",
+                            kind,
+                            f"{GATE.PANELS}/{kind}-{panel['run']['title']}.json",
+                            panel,
+                        )
+            panel = self.panels()[kind]
+            panel["run"]["verdict"] = "FAIL"
+            with self.assertRaisesRegex(ValueError, "did not pass"):
+                GATE.verify_panel(
+                    self.root,
+                    self.measured,
+                    "benchmark-v1.2.3",
+                    kind,
+                    f"{GATE.PANELS}/{kind}-{panel['run']['title']}.json",
+                    panel,
+                )
 
-    def test_selected_tag_requires_its_own_matching_evidence(self):
-        selected = "benchmark-v1.2.3-rc.2"
-        self.tag(selected)
-        self.reports(tag=selected)
-        with patch.dict("os.environ", {"SC_BENCHMARK_TAG": "benchmark-v1.2.3"}):
-            self.assertIn(self.measured, GATE.check(self.root, selected))
-            self.refused("missing on origin")
-
-    def test_cli_selects_tag_without_trusting_environment(self):
-        selected = "benchmark-v1.2.3-rc.2"
-        self.tag(selected)
-        self.reports(tag=selected)
-        script = self.root / "scripts/check_benchmark_tag.py"
-        shutil.copyfile(ROOT / "scripts/check_benchmark_tag.py", script)
-        env = {**os.environ, "SC_BENCHMARK_TAG": selected}
-        explicit = subprocess.run(
-            ["python3", str(script), "--tag", selected],
-            check=False,
-            env=env,
-            capture_output=True,
-            text=True,
-            timeout=60,
-        )
-        self.assertEqual(explicit.returncode, 0, explicit.stderr)
-        default = subprocess.run(
-            ["python3", str(script)],
-            check=False,
-            env=env,
-            capture_output=True,
-            text=True,
-            timeout=60,
-        )
-        self.assertNotEqual(default.returncode, 0)
-        self.assertIn("benchmark-v1.2.3 is missing on origin", default.stderr)
-
-    def test_selected_tag_rejects_default_tagged_evidence(self):
-        selected = "benchmark-v1.2.3-rc.2"
-        self.tag(selected)
-        self.reports()
-        with self.assertRaisesRegex(GATE.GateError, "wrong provenance or profile"):
-            GATE.check(self.root, selected)
-
-    def test_selected_tag_rejects_default_sqlite_metadata(self):
-        selected = "benchmark-v1.2.3-rc.2"
-        self.tag(selected)
-        self.reports(
-            tag=selected, bad=lambda p: p.update(benchmark_tag="benchmark-v1.2.3")
-        )
-        with self.assertRaisesRegex(
-            GATE.GateError, "SQLite report has wrong benchmark tag"
+    def test_thresholds_counts_and_zero_errors(self):
+        self.tag()
+        panels = self.panels()
+        self.write_panels(panels)
+        for kind, series, limit, violates in (
+            ("sqlite", "write", 140_000, 139_999),
+            ("sqlite", "transaction", 24_000, 23_999),
+            ("hook", "monty-cold", 0.5, 0.500001),
+            ("hook", "monty-warm", 0.25, 0.250001),
+            ("hook", "python3.11-cold", 60, 60.000001),
+            ("hook", "python3.11-warm", 60, 60.000001),
+            ("hook", "python3.15-cold", 60, 60.000001),
+            ("hook", "python3.15-warm", 60, 60.000001),
+            ("hook", "process-cold", 8, 8.000001),
+            ("hook", "process-warm", 8, 8.000001),
         ):
-            GATE.check(self.root, selected)
+            with self.subTest(series=series):
+                panel = copy.deepcopy(panels[kind])
+                point = next(
+                    p
+                    for c in panel["charts"]
+                    for p in c["data"]["points"]
+                    if p["series"] == series
+                )
+                path = f"{GATE.PANELS}/{kind}-{panel['run']['title']}.json"
+                point["median"] = limit
+                GATE.verify_panel(
+                    self.root, self.measured, "benchmark-v1.2.3", kind, path, panel
+                )
+                point["median"] = violates
+                with self.assertRaisesRegex(ValueError, "violates threshold"):
+                    GATE.verify_panel(
+                        self.root, self.measured, "benchmark-v1.2.3", kind, path, panel
+                    )
+        for kind in ("hook", "sqlite"):
+            panel = copy.deepcopy(panels[kind])
+            panel["run"]["rows"][0]["cells"][7] = "1"
+            with self.assertRaisesRegex(ValueError, "sample count"):
+                GATE.verify_panel(
+                    self.root,
+                    self.measured,
+                    "benchmark-v1.2.3",
+                    kind,
+                    f"{GATE.PANELS}/{kind}-{panel['run']['title']}.json",
+                    panel,
+                )
+        panel = copy.deepcopy(panels["sqlite"])
+        panel["zero_errors"]["write"] = False
+        with self.assertRaisesRegex(ValueError, "zero-errors"):
+            GATE.verify_panel(
+                self.root,
+                self.measured,
+                "benchmark-v1.2.3",
+                "sqlite",
+                f"{GATE.PANELS}/sqlite-{panel['run']['title']}.json",
+                panel,
+            )
 
-    def test_recorders_write_selected_tag(self):
-        selected = "benchmark-v1.2.3-rc.2"
-        hook = GATE.module_at(
-            self.root, "selected_hook", "scripts/benchmark/hook/campaign.py"
+    def test_tag_ignores_environment(self):
+        with patch.dict(os.environ, {"SC_BENCHMARK_TAG": "benchmark-v9.9.9"}):
+            self.assertEqual(GATE.benchmark_tag(self.root), "benchmark-v1.2.3")
+
+
+class RecorderTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        target = self.root / "release/benchmark-thresholds.toml"
+        target.parent.mkdir(parents=True)
+        shutil.copyfile(ROOT / "release/benchmark-thresholds.toml", target)
+
+    def test_sqlite_aggregate_panel_without_raw_samples(self):
+        module = GATE.module_at(
+            ROOT, "sqlite_campaign_unit", "scripts/benchmark/sqlite/campaign.py"
+        )
+        runtime = self.root / "target/release/phase-h-runtime-probe"
+        runtime.parent.mkdir(parents=True)
+        runtime.touch()
+        stats = lambda value: {
+            "sample_count": 11,
+            "min": value,
+            "p1": value,
+            "p10": value,
+            "median": value,
+            "mean": value,
+            "p90": value,
+            "p99": value,
+            "max": value,
+            "sigma": 0,
+        }
+        report = {
+            "host": "rand-m5",
+            "account": "atmbench",
+            "controlled_host": True,
+            "rustc": "rustc 1.98.1 test",
+            "passed": True,
+            "commits": {"sc-runtime": "a" * 40},
+            "cases": {
+                name: {
+                    "passed": True,
+                    "run_count": 11,
+                    "errors": 0,
+                    "medians": {"sc-runtime": value},
+                    "stats": stats(value),
+                }
+                for name, value in (("write", 140000), ("transaction", 24000))
+            },
+        }
+        calls = []
+
+        def execute(args, **kwargs):
+            calls.append(args)
+            if "--output" in args:
+                Path(args[args.index("--output") + 1]).write_text(json.dumps(report))
+            return SimpleNamespace(returncode=0, stdout="", stderr="")
+
+        with (
+            patch.object(module, "ROOT", self.root),
+            patch.object(module, "MANIFEST", self.root / "harness/Cargo.toml"),
+            patch.object(module, "RUNNER", self.root / "measured.py"),
+            patch.object(module, "on_controlled_host", return_value=True),
+            patch.object(module, "require_clean_source"),
+            patch.object(module, "benchmark_tag", return_value="benchmark-v1.2.3"),
+            patch.object(module, "git", side_effect=["a" * 40, "branch"]),
+            patch.object(module.subprocess, "run", side_effect=execute),
+            patch.dict(os.environ, {"CARGO_TARGET_DIR": str(self.root / "target")}),
+        ):
+            path = module.run_campaign()
+        panel = json.loads(path.read_text())
+        self.assertEqual(panel["run"]["verdict"], "PASS")
+        self.assertEqual(panel["zero_errors"], {"write": True, "transaction": True})
+        self.assertEqual(
+            [row["cells"][7] for row in panel["run"]["rows"]], ["11", "11"]
+        )
+        self.assertEqual(
+            [p["median"] for c in panel["charts"] for p in c["data"]["points"]],
+            [140000, 24000],
+        )
+        self.assertNotIn("interval_rates", path.read_text())
+        self.assertTrue(any("render.py" in str(arg) for call in calls for arg in call))
+        self.assertFalse((self.root / "site/reports/benchmark-sqlite").exists())
+        runner = next(call for call in calls if "--output" in call)
+        self.assertFalse(Path(runner[runner.index("--output") + 1]).exists())
+        self.assertNotIn("--reference", runner)
+        self.assertNotIn("--reference-source", runner)
+        self.assertIn("--runtime-source", runner)
+
+    def test_sqlite_measured_self_test(self):
+        result = subprocess.run(
+            [
+                sys.executable,
+                str(ROOT / "scripts/benchmark/sqlite/measured.py"),
+                "--self-test",
+            ],
+            check=False,
+            text=True,
+            capture_output=True,
+            timeout=30,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("OK", result.stderr)
+
+    def test_hook_rejects_invalid_measurements_and_missing_interpreter(self):
+        module = GATE.module_at(
+            ROOT, "hook_validate_unit", "scripts/benchmark/hook/campaign.py"
+        )
+        cases = []
+        for kind in ("monty", "python3.11", "python3.15", "process"):
+            cases.append(
+                {
+                    "kind": kind,
+                    "input": {"n": 41},
+                    "output": [{"n": 42}],
+                    "cold_ns": [100_000] * 50,
+                    "warm_ns": [100_000] * 50,
+                    "cold_median_ms": 0.1,
+                    "warm_median_ms": 0.1,
+                    "cold_p99_ms": 0.1,
+                    "warm_p99_ms": 0.1,
+                }
+            )
+        payload = {"status": "MEASURED", "cases": cases}
+        module.validate_gate(payload)
+        for mutation in (
+            "wrong_output",
+            "missing_sample",
+            "wrong_summary",
+            "missing_case",
+        ):
+            candidate = copy.deepcopy(payload)
+            if mutation == "wrong_output":
+                candidate["cases"][0]["output"] = []
+            elif mutation == "missing_sample":
+                candidate["cases"][0]["cold_ns"].pop()
+            elif mutation == "wrong_summary":
+                candidate["cases"][0]["cold_median_ms"] = 0.2
+            else:
+                candidate["cases"].pop()
+            with (
+                self.subTest(mutation=mutation),
+                self.assertRaises(module.CampaignError),
+            ):
+                module.validate_gate(candidate)
+        with (
+            patch.dict(os.environ, {"SC_BENCH_PYTHON_3_11": "/missing/python"}),
+            patch.object(module.shutil, "which", return_value=None),
+            self.assertRaisesRegex(module.CampaignError, "python3.11 not found"),
+        ):
+            module.python_interpreters()
+        with (
+            patch.object(module.shutil, "which", return_value="/wrong/python"),
+            patch.object(
+                module.subprocess,
+                "run",
+                return_value=SimpleNamespace(stdout="Python 3.9.0", stderr=""),
+            ),
+            self.assertRaisesRegex(module.CampaignError, "expected Python 3.11"),
+        ):
+            module.python_interpreters()
+
+    def test_hook_recorder_writes_panel_only(self):
+        module = GATE.module_at(
+            ROOT, "hook_campaign_unit", "scripts/benchmark/hook/campaign.py"
         )
         cases = [
             {
                 "kind": kind,
                 "input": {"n": 41},
                 "output": [{"n": 42}],
-                "cold_ns": [1_000_000] * 50,
-                "warm_ns": [1_000_000] * 50,
+                "cold_ns": [100_000] * 50,
+                "warm_ns": [100_000] * 50,
             }
-            for kind in ("monty", "python", "process")
+            for kind in ("monty", "python3.11", "python3.15", "process")
         ]
-        with (
-            patch.dict("os.environ", {"SC_BENCHMARK_TAG": selected}),
-            patch.object(hook, "ROOT", self.root),
-            patch.object(hook, "REPORT_DIR", self.root / GATE.REPORTS),
-            patch.object(hook, "assert_gate_host", return_value="rand-m5"),
-            patch.object(hook, "require_clean_source"),
-            patch.object(
-                hook, "command", side_effect=[self.measured, "rustc 1.98.1 test"]
-            ),
-            patch.object(
-                hook.subprocess,
-                "run",
-                return_value=SimpleNamespace(
-                    returncode=0, stdout=json.dumps({"cases": cases})
-                ),
-            ),
-        ):
-            payload = hook.run_campaign()
-        written = next((self.root / GATE.REPORTS).glob("*.campaign.json"))
-        self.assertEqual(json.loads(written.read_text())["benchmark_tag"], selected)
-        self.assertEqual(payload["benchmark_tag"], selected)
+        calls = []
 
-        self.reports(hook=False, tag=selected)
-        raw = (
-            self.root
-            / "docs/benchmarks/phase-h/sqlite-write-results/20260101T000000Z-rand-m5/campaign.json"
-        )
-        reports = self.root / GATE.SQLITE_REPORTS
-        for path in reports.glob("20260101T000000Z-rand-m5.*"):
-            path.unlink()
-        result = subprocess.run(
-            [
-                "python3",
-                str(self.root / "scripts/benchmark/sqlite/publish.py"),
-                str(raw),
-            ],
-            check=False,
-            env={**os.environ, "SC_BENCHMARK_TAG": selected},
-            capture_output=True,
-            text=True,
-            timeout=60,
-        )
-        self.assertEqual(result.returncode, 0, result.stderr)
-        twin = json.loads(
-            (reports / "20260101T000000Z-rand-m5.campaign.json").read_text()
-        )
-        self.assertEqual(twin["benchmark_tag"], selected)
-
-    def test_selected_tag_rejects_missing_wrong_source_and_stale(self):
-        selected = "benchmark-v1.2.3-rc.2"
-        for case in ("missing", "wrong_source", "stale"):
-            with self.subTest(case=case):
-                self.setUp()
-                self.tag(selected)
-                if case != "missing":
-                    self.reports(
-                        "0" * 40 if case == "wrong_source" else None, tag=selected
-                    )
-                if case == "stale":
-                    self.write("crates/a/src/lib.rs", "changed")
-                    self.commit("material change")
-                reason = (
-                    "measured paths changed"
-                    if case == "stale"
-                    else "no committed campaign"
+        def execute(args, **kwargs):
+            calls.append(args)
+            if args[0] == "cargo":
+                return SimpleNamespace(
+                    returncode=0, stdout=json.dumps({"cases": cases}), stderr=""
                 )
-                with self.assertRaisesRegex(GATE.GateError, reason):
-                    GATE.check(self.root, selected)
+            return SimpleNamespace(returncode=0, stdout="", stderr="")
 
-    def test_missing_and_unpushed_tag_fail(self):
-        self.reports()
-        self.refused("missing on origin")
-        self.git("tag", "benchmark-v1.2.3", self.measured)
-        self.refused("missing on origin")
-
-    def test_missing_each_campaign_fails(self):
-        for hook, sqlite, missing in (
-            (False, True, "benchmark-hook"),
-            (True, False, "benchmark-sqlite"),
+        with (
+            patch.object(module, "ROOT", self.root),
+            patch.object(module, "REPORT_DIR", self.root / "site/reports/benchmark"),
+            patch.object(module, "assert_gate_host", return_value="rand-m5"),
+            patch.object(module, "on_controlled_host", return_value=True),
+            patch.object(module, "require_clean_source"),
+            patch.object(module, "benchmark_tag", return_value="benchmark-v1.2.3"),
+            patch.object(module, "python_interpreters", return_value={}),
+            patch.object(
+                module, "command", side_effect=["a" * 40, "rustc 1.98.1 test", "branch"]
+            ),
+            patch.object(module.subprocess, "run", side_effect=execute),
         ):
-            with self.subTest(missing=missing):
-                self.setUp()
-                self.tag()
-                self.reports(hook=hook, sqlite=sqlite)
-                self.refused(missing)
-
-    def test_wrong_source_and_uncommitted_campaign_fail(self):
-        self.tag()
-        self.reports("0" * 40)
-        self.refused("no committed campaign")
-
-    def test_published_failed_sqlite_campaign_fails_the_gate(self):
-        self.tag()
-        self.reports()
-        prefix = "docs/benchmarks/phase-h/sqlite-write-results"
-        raw = json.loads(
-            (self.root / prefix / "20260101T000000Z-rand-m5/campaign.json").read_text()
-        )
-        raw["passed"] = False
-        failed = self.root / prefix / "20260102T000000Z-rand-m5/campaign.json"
-        self.write(str(failed.relative_to(self.root)), json.dumps(raw))
-        shutil.copyfile(
-            self.root / prefix / "20260101T000000Z-rand-m5/samples.jsonl",
-            failed.with_name("samples.jsonl"),
-        )
-        subprocess.run(
-            [
-                "python3",
-                str(self.root / "scripts/benchmark/sqlite/publish.py"),
-                str(failed),
-            ],
-            check=True,
-            capture_output=True,
-            text=True,
-            timeout=60,
-        )
-        twin = json.loads(
-            (
-                self.root
-                / GATE.SQLITE_REPORTS
-                / "20260102T000000Z-rand-m5.campaign.json"
-            ).read_text()
-        )
-        self.assertEqual(
-            (twin["status"], twin["error"]), ("FAIL", "SQLite campaign did not pass")
-        )
-        page = (
-            self.root / GATE.SQLITE_REPORTS / "20260102T000000Z-rand-m5.html"
-        ).read_text()
-        self.assertIn("<strong>FAIL</strong>: SQLite campaign did not pass", page)
-        self.assertNotIn("zero errors", page)
-        self.commit("failed campaign")
-        self.refused("did not pass")
-
-    def test_uncommitted_campaign_is_not_accepted(self):
-        self.tag()
-        self.write(
-            f"{GATE.REPORTS}/20260101T000000Z-rand-m5.campaign.json",
-            json.dumps({"git_sha": self.measured}),
-        )
-        self.refused("evidence must be committed")
-
-    def test_hook_missing_measurement_or_wrong_output_fails(self):
-        def missing(p):
-            p["cases"][0]["cold_ns"].pop()
-
-        def output(p):
-            p["cases"][0]["output"] = [{"n": 43}]
-
-        for mutation, reason in (
-            (missing, "invalid cold samples"),
-            (output, "input/output mismatch"),
-        ):
-            with self.subTest(reason=reason):
-                self.setUp()
-                self.tag()
-                self.reports(hook_bad=mutation)
-                self.refused(reason)
-
-    def test_sqlite_raw_samples_cannot_be_changed(self):
-        self.tag()
-        self.reports()
-        path = (
-            self.root
-            / "docs/benchmarks/phase-h/sqlite-write-results/20260101T000000Z-rand-m5/samples.jsonl"
-        )
-        rows = [json.loads(line) for line in path.read_text().splitlines()]
-        rows[0]["rows_found"] -= 1
-        path.write_text("".join(json.dumps(row) + "\n" for row in rows))
-        self.commit("tamper samples")
-        self.refused("changed after publication")
-
-    def test_changed_material_path_fails(self):
-        for name in (
-            "crates/a/src/lib.rs",
-            "crates/a/Cargo.toml",
-            "Cargo.lock",
-            "rust-toolchain.toml",
-            "scripts/benchmark/change.py",
-        ):
-            with self.subTest(name=name):
-                self.setUp()
-                self.tag()
-                self.reports()
-                self.write(name, "changed")
-                self.commit("material change")
-                self.refused("measured paths changed")
-
-    def test_non_ancestor_tag_fails(self):
-        self.git("checkout", "--orphan", "other")
-        self.git("rm", "-rf", "--quiet", ".")
-        self.write("Cargo.toml", '[workspace.package]\nversion = "1.2.3"\n')
-        self.commit("unrelated")
-        self.tag()
-        self.refused("not an ancestor")
-
-    def test_sqlite_exact_median_floors_pass(self):
-        self.tag()
-        self.reports()
-        payload = json.loads(
-            (
-                self.root
-                / GATE.SQLITE_REPORTS
-                / "20260101T000000Z-rand-m5.campaign.json"
-            ).read_text()
-        )
-        for case, floor in (("write", 140_000), ("transaction", 24_000)):
-            self.assertEqual(payload["cases"][case]["medians"]["sc-runtime"], floor)
-        self.assertIn(self.measured, GATE.check(self.root))
-
-    def test_sqlite_floor_reference_and_errors_fail(self):
-        def below_write_floor(p):
-            for x in p["cases"]["write"]["runs"]["sc-runtime"]:
-                x["interval_rates"] = [139_999] * 10
-
-        def below_transaction_floor(p):
-            for x in p["cases"]["transaction"]["runs"]["sc-runtime"]:
-                x["interval_rates"] = [23_999] * 10
-
-        def below_write_reference(p):
-            for x in p["cases"]["write"]["runs"]["atm-core"]:
-                x["interval_rates"] = [140_001] * 10
-
-        def below_transaction_reference(p):
-            for x in p["cases"]["transaction"]["runs"]["atm-core"]:
-                x["interval_rates"] = [24_001] * 10
-
-        def errors(p):
-            p["cases"]["write"]["runs"]["sc-runtime"][0]["errors"] = 1
-
-        def mismatch(p):
-            p["cases"]["write"]["runs"]["sc-runtime"][0]["rows_found"] = 99
-
-        for change, reason in (
-            (below_write_floor, "below 140000"),
-            (below_transaction_floor, "below 24000"),
-            (below_write_reference, "below reference"),
-            (below_transaction_reference, "below reference"),
-            (errors, "errors or row accounting"),
-            (mismatch, "errors or row accounting"),
-        ):
-            with self.subTest(reason=reason):
-                self.setUp()
-                self.tag()
-                self.reports(bad=change)
-                self.refused(reason)
+            result = module.run_campaign()
+        path = next((self.root / "site/reports/benchmark/data").glob("hook-*.json"))
+        panel = json.loads(path.read_text())
+        self.assertEqual(result["status"], "PASS")
+        self.assertEqual(len(panel["run"]["rows"]), 8)
+        self.assertNotIn("cold_ns", path.read_text())
+        self.assertFalse((self.root / "site/reports/benchmark-hook").exists())
+        self.assertTrue(any("render.py" in str(arg) for call in calls for arg in call))
 
 
 if __name__ == "__main__":

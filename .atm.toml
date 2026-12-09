@@ -130,3 +130,9 @@ all = ["Read .claude/agents/pyr.md for your directive"]
 
 [startup.apyr]
 all = ["Read .codex/agents/apyr.md for your directive"]
+
+[startup.run-qa]
+all = ["Read .claude/agents/quality-mgr.md for your directive"]
+
+[startup.run-lead]
+all = ["Read .claude/skills/atm-bd-orchestration/SKILL.md for your directive"]

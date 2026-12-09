@@ -176,28 +176,35 @@ PRD-ENG-8: callers handle typed storage failures.
 ## NFR-DBSQ-0001: SQLite write rate
 
 **Status:** Proposed
-**Version:** 0.2.0
+**Version:** 0.3.0
 **Created:** 2026-12-04
-**Last Updated:** 2026-12-05
+**Last Updated:** 2026-12-09
 **Owner:** sc-runtime maintainers
 
 ### Requirement Statement
 
 **MUST statements:**
 
-- In the write and transaction benchmarks, `sc-runtime-db-sqlite` MUST achieve median rates of at least 140,000 and 24,000 row writes per second respectively, each at least the atm-core median on the same host.
-- The write benchmark of `sc-runtime-db-sqlite` MUST complete with zero write errors.
-- On the same host, the write rate of `sc-runtime-db-sqlite` MUST be at least the write rate of `atm-core` in the write benchmark.
+- The `sc-runtime-db-sqlite` write benchmark MUST report a benchmark median of at least 140,000 row writes per second.
+- The SQLite report JSON under `site/reports/benchmark/data/` MUST show a transaction benchmark median for `sc-runtime-db-sqlite` of at least 24,000 row writes per second.
+- The `sc-runtime-db-sqlite` write benchmark MUST measure 11 benchmark runs.
+- The `sc-runtime-db-sqlite` transaction benchmark MUST measure 11 benchmark runs.
+- The `sc-runtime-db-sqlite` write benchmark MUST report zero write errors.
+- The `sc-runtime-db-sqlite` transaction benchmark MUST report zero errors.
 
 ### Rationale
 
-Plan item 7 preserves the copied writer’s performance.
+Plan item 7 preserves the copied writer’s performance. The configured SQLite floors determine acceptance for each benchmark case.
 
 ### Success Criteria
 
 **Acceptance Criteria:**
 
-- [ ] The write and transaction benchmarks report median rates of at least 140,000 and 24,000 row writes per second respectively, zero errors and each median no lower than atm-core on the same host.
+- [ ] The reported write benchmark median is at least 140,000 row writes per second.
+- [ ] The reported transaction benchmark median is at least 24,000 row writes per second.
+- [ ] The report records 11 runs for each SQLite benchmark case.
+- [ ] The write benchmark reports zero write errors.
+- [ ] The transaction benchmark reports zero errors.
 
 ## REQ-DBSQ-0101: Raw SQL is available on SQLite
 

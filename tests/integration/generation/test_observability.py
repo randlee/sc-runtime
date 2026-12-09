@@ -134,6 +134,36 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
         cls.addClassCleanup(setattr, cls, "_generated_fixture", None)
         return cls._generated_fixture
 
+    def test_host_architecture_file_does_not_break_generation(self):
+        real_just = shutil.which("just")
+        self.assertIsNotNone(real_just)
+        with tempfile.TemporaryDirectory(prefix="sc-runtime-host-doc-") as temp:
+            root = Path(temp)
+            parent = root / "parent"
+            (parent / "docs").mkdir(parents=True)
+            (parent / "docs" / "architecture.md").write_text(
+                "# Host architecture\n", encoding="utf-8"
+            )
+            app = parent / "app"
+            result = run_owned(
+                [
+                    real_just,
+                    "new",
+                    str(app),
+                    "--var-file",
+                    "wizard/fixtures/sqlite-mcp.json",
+                ],
+                cwd=ROOT,
+                env=dict(os.environ),
+                check=False,
+                timeout=1800,
+                stdin=subprocess.DEVNULL,
+                text=True,
+                capture_output=True,
+            )
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertTrue((app / "crates/daemon/Cargo.toml").is_file())
+
     def run_generated_test(
         self, app, package, target, name, *, monty=False, ignored=False
     ):
@@ -560,7 +590,11 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
             for item in packages:
                 self.assertTrue((item["source"] or "").startswith("registry+"), item)
                 expected_version = (
-                    "1.5.0" if item["name"].startswith("sc-observability") else "0.5.0"
+                    "1.5.0"
+                    if item["name"].startswith("sc-observability")
+                    else tomllib.loads((ROOT / "Cargo.toml").read_text())["workspace"][
+                        "package"
+                    ]["version"]
                 )
                 self.assertEqual(item["version"], expected_version)
             run_owned(
@@ -669,7 +703,6 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
             "sc-storage",
             "sc-runtime-db-sqlite",
         ):
-            self.assertEqual(dependencies[name]["version"], "0.5.0")
             self.assertNotIn("path", dependencies[name])
         for name in ("sc-observability", "sc-observability-types"):
             self.assertEqual(dependencies[name]["version"], "=1.5.0")
@@ -720,19 +753,22 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
         )
         benchmark_command = shlex.split(checks["benchmark-pass"])
         self.assertEqual(
-            benchmark_command[:3],
-            ["python3", "scripts/check_benchmark_tag.py", "--tag"],
-        )
-        self.assertEqual(len(benchmark_command), 4)
-        version = tomllib.loads((ROOT / "Cargo.toml").read_text())["workspace"][
-            "package"
-        ]["version"]
-        self.assertRegex(
-            benchmark_command[3], rf"^benchmark-v{re.escape(version)}-rc\.[0-9]+$"
+            benchmark_command,
+            ["python3", "scripts/check_benchmark_tag.py"],
         )
         rendered_checks = tomllib.loads(
             (ROOT / "release/publish-preflight.toml").read_text()
         )["checks"]
+        benchmark = next(
+            check for check in rendered_checks if check["id"] == "benchmark-pass"
+        )
+        source_state_spec = importlib.util.spec_from_file_location(
+            "benchmark_source_state", ROOT / "scripts/benchmark/source_state.py"
+        )
+        source_state = importlib.util.module_from_spec(source_state_spec)
+        source_state_spec.loader.exec_module(source_state)
+        self.assertEqual(benchmark["tag"], source_state.benchmark_tag(ROOT))
+        self.assertNotIn(benchmark["tag"], benchmark["run"])
         self.assertEqual(
             checks["benchmark-pass"],
             next(

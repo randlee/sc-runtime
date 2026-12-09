@@ -53,3 +53,14 @@ test-generation:
 
 new dest *args:
     {{python}} scripts/new_project.py {{dest}} {{args}}
+
+# Discover benchmark commands, or run hooks or sqlite on the controlled host.
+benchmark subsystem="":
+    #!/usr/bin/env bash
+    set -eu
+    case "{{subsystem}}" in
+      "") printf '%s\n' 'just benchmark hooks  Run hook benchmarks' 'just benchmark sqlite Run SQLite benchmarks' ;;
+      hooks) {{python}} scripts/benchmark/hook/campaign.py ;;
+      sqlite) {{python}} scripts/benchmark/sqlite/campaign.py ;;
+      *) printf 'Unknown benchmark: %s\n' "{{subsystem}}" >&2; exit 2 ;;
+    esac

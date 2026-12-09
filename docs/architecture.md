@@ -2736,21 +2736,31 @@ Amended 2026-12-07: this section names the alternative the Context already rejec
 ## ADR-RUN-0015: Benchmark campaigns in a controlled environment
 
 **Status:** Active  
-**Version:** 0.2.0  
+**Version:** 0.3.0  
 **Decision Date:** 2026-10-27  
-**Amended:** 2026-12-07 (phase-h benchmark campaigns: hook and SQLite subsystems, tag gate, failed campaigns committed)  
+**Created:** 2026-10-27  
+**Last Updated:** 2026-12-08  
+**Owner:** arch-ai  
 
 ### Context
 
-Monty and sc-cron performance campaigns produce HTML and JSON under `site/reports/benchmark-<subsystem>/`. Timing data is meaningful only on a stable host. GitHub Actions runners are not a controlled benchmark environment and must not be treated as regression authority ([NFR-RUN-0005](requirements.md)).
+Benchmark timing data is meaningful only on a stable, controlled host; on a shared or variable host, noise hides or invents regressions. GitHub Actions runners are not a controlled benchmark environment and must not be treated as regression authority ([NFR-RUN-0005](requirements.md)). Releases still need evidence that performance has not regressed, so publishing depends on results that can only be produced outside hosted CI.
 
 ### Decision
 
 1. Benchmarks are **automated procedures**: agents follow `.claude/skills/benchmark-run/SKILL.md` (the `/benchmark-run` skill), which drives `scripts/benchmark/` recipes (`just --justfile scripts/benchmark/justfile …`) and subsystem `campaign.py` runners. This is repeatable automation, not ad-hoc manual timing.
-2. **Authoritative timings** come only from a **controlled benchmark environment**. The primary reference host is **`atmbench@rand-m5`** (SSH). Campaign JSON records git SHA, `rustc` version, subsystem, cases, and a **host label** (`SC_BENCH_HOST_LABEL` or hostname). Gate thresholds live in each subsystem's campaign code; there is no `baselines.json` (amended 2026-12-07, phase-h).
-3. **Default PR CI and root `just test`** do not run benchmark campaigns or `benchmark-gate`. CI may compile ignored bench tests; it does not produce benchmark regressions.
-4. **Publish preflight** verifies committed controlled-host benchmark evidence using `scripts/check_benchmark_tag.py` (amended 2026-12-07, phase-h; originally [sprint b-11](plans/phase-b/sprint-b-11-benchmark-monty-reports.md)). Every campaign run for a benchmark tag, including a failed one, is committed under `site/reports/`, and the gate judges the newest committed campaign that names the measured commit, so a later failure cannot be hidden behind an earlier pass. A developer first runs the fresh workspace campaign on `atmbench@rand-m5`, commits JSON/HTML and the regenerated index under `site/reports/`, and quality manager reviews the results and measured build. Hosted preflight does not SSH to the controlled host. It fails closed on missing or invalid evidence, skipped cases, baseline failures, or release source differing from the measured source beyond added campaign reports/index updates. Identical source after a squash merge remains eligible. First-release measurement requires neither a published SDK nor an installed prerelease archive; registry-only consumer proof remains separate. Existing release-candidate tag policy is unchanged.
-5. The platform layout is multi-subsystem: `scripts/benchmark/<subsystem>/` and `site/reports/benchmark-<subsystem>/`. The subsystems are `hook` and `sqlite`; the `monty` subsystem was retired in phase-h (run-lco4), and its committed reports under `site/reports/benchmark-monty/` remain as history. Amended 2026-12-07.
+2. **Authoritative timings** come only from a **controlled benchmark environment**. The primary reference host is **`atmbench@rand-m5`** (SSH). Campaign JSON records git SHA, `rustc` version, subsystem, cases, and a **host label** (`SC_BENCH_HOST_LABEL` or hostname). Gate thresholds live in `release/benchmark-thresholds.toml`; there is no `baselines.json` (amended 2026-12-07, phase-h).
+3. **Default PR CI and root `just test`** do not run benchmark campaigns. CI may compile ignored bench tests; it does not produce benchmark regressions.
+4. A passing benchmark is required for publish preflight. The owner may waive this requirement in extraordinary circumstances.
+5. HTML benchmark reports are saved under `site/`.
+6. Every benchmark campaign run for a release, including a failed one, is committed as data, and preflight judges the newest committed campaign that names the measured source commit, so a later failure cannot be hidden behind an earlier pass.
+7. Preflight fails closed when the committed campaign data is missing or invalid, contains skipped cases, contains baseline failures, or when the release source differs from the measured source in a measured file. A measured file is any file the benchmark build or harness reads; added campaign data does not count.
+
+### Alternatives Considered
+
+- **Run benchmark campaigns in hosted CI runners:** rejected because runner hardware and load vary, so timings are not comparable between runs.
+- **Ad-hoc manual timing by developers:** rejected because it is not repeatable and records no comparable host or build data.
+- **Publish without a benchmark pass:** rejected because a performance regression could ship unnoticed; the owner waiver covers the rare case where waiting is worse.
 
 ### Rationale
 
@@ -2758,7 +2768,11 @@ Owner ruling: Owner, 2026-10-27. Sprint plan: [sprint-b-11-benchmark-monty-repor
 
 ### Consequences
 
-Sprint `b-11` implements the skill, layout, `benchmark-gate`, and the `benchmark-pass` entry in publish preflight. Operators coordinate access to the `atmbench` account; agents run the documented procedure.
+- Positive: release timings are comparable across runs, and a regression blocks publishing unless the owner waives it.
+- Positive: HTML reports have one known home under `site/`.
+- Negative: every campaign run, including failed ones, adds committed data, so the repository grows with each release attempt.
+- Negative: publishing depends on access to the `atmbench` controlled host; operators coordinate that access, and a host outage delays releases or forces an owner waiver.
+- Negative: hosted CI gives no benchmark signal, so regressions are found only when a campaign is run.
 
 ### Related Documents
 
@@ -3164,6 +3178,63 @@ Implement the SQLite adapter on the sqlx SQLite driver.
 **Why Rejected:**
 
 The PRD brings in the atm-core writer for SQLite (PRD-STO-3, PRD-STO-4).
+
+## ADR-RUN-0024: sc-runtime 0.5.0 public API: traits and crate boundaries
+
+**Status:** Proposed  
+**Version:** 0.1.0  
+**Created:** 2026-12-05  
+**Last Updated:** 2026-12-09
+**Owner:** pyr  
+**Decision Date:** 2026-12-05  
+
+### Context
+
+This is the historical decision. ADR-RUN-0025 amends the `sc-cron` row and the `sc-cron-commands` part of the `sc-runtime`, `sc-transport`, `sc-cron-commands` row. ADR-RUN-0026 amends the `sc-storage` row and the SQLite public surface in the `sc-runtime-db-sqlite` row and the SQLite surface paragraph. REQ-DBSQ-0021 and `docs/api/sc-runtime-db-sqlite.txt` state the delivered SQLite surface. NFR-DBSQ-0001 v0.3.0 governs the benchmark floor in the `sc-runtime-db-sqlite` row. The amending records govern those parts; the SQLite copy obligation remains, as stated in REQ-DBSQ-0023.
+
+Rand, 5 Dec 13:52 to 13:56: "define an API and build to it"; "ADR defining traits and boundaries; nothing else really matters". Public items with no caller and no record add cost (arch-ai ruling 13:55).
+
+**Problem Statement:**
+
+The 0.5.0 crates export items that no consumer calls and that no record names, and nothing stops the export list from growing.
+
+### Decision
+
+1. The public API of each crate is exactly the traits and boundary types listed in this decision. Every other item is `pub(crate)` or private.
+2. A public item is listed only when one of these needs it: an intent item D1 to D5 (`docs/plans/phase-g/intent.md`), a record, sc-agent's use of `sc-config`, or code of another sc-runtime crate or of the generated template.
+3. Any added, removed or changed public item requires Rand's approval as a new version of this decision.
+4. CI compares each crate's `cargo public-api` output with the approved snapshot `docs/api/<crate>.txt` and fails on any difference.
+
+**Boundaries.** One sentence each; signatures are the approved snapshot lines.
+
+| Crate | What it is | Public traits | Boundary types | Allowed sc-* dependencies | Gate |
+|---|---|---|---|---|---|
+| `sc-storage` | Typed row operations sent to a storage engine. | `StorageRow`, `Storage<T>`, `StorageQuery<T>`, `AtomicStorage`, `TransactionDriver`; feature `blocking`: `BlockingStorage<T>`, `BlockingStorageQuery<T>`, `BlockingAtomicStorage`, `BlockingTransactionDriver` | `StorageError` (`StorageErrorKind::RolledBack`: a confirmed rollback, carrying the cause), `StorageValue`, `Filter`, `Condition`, `FilterOperator`, `Order`, `TransactionMode`, `validate_key`, `validate_row_type` (sc-cron, sc-runtime-db-sqlite), `RowDescription`, `Transaction`, `TransactionFuture`, `TransactionSpec`, `BlockingTransaction` | none | feature `conformance` is test code |
+| `sc-runtime-db-sqlite` | `Storage<T>` ops sent over atm-core's channel to the single-threaded SQLite writer. | `SqliteObservability` | `SharedDb`, `SharedReadPoolConfig`, `SqliteObservabilityEvent`, `SqliteObservabilityOutcome`, `ReaderLanesMetricsSnapshot`, `ReaderLaneMetricsSnapshot` | `sc-storage` | NFR-DBSQ-0001: at least 140,000 write and 24,000 transaction row writes/s, zero errors (D5) |
+| `sc-cron` | Scheduler over `Storage<CronRow>`, with no connection of its own. | `AsyncStore` (sealed: implemented only by `CronStorage` and `BlockingCronStorage`), `ScheduleStore` (feature `blocking`), `CronOperations`, `Clock`, `Job` | `CronStorage`, `BlockingCronStorage` (feature `blocking`), `CronRow`, `Scheduler`, `CronError` and the types in these signatures; module `process` (cron-consumer); `SQLITE_SCHEMA` (template daemon, cron-consumer) | `sc-storage`, `sc-command` | D4 |
+| `sc-config` | Layered configuration resolved to JSON with provenance. | `LayerSource` | `Layer` and `ResolvedRow` (in the signatures of `LayerSource::load` and `Resolved::rows`); sc-config-py's import `EnvSource`; the template's `load`; sc-agent's imports: `AppName`, `ConfigError`, `FileSource`, `Layers`, `Resolved`, `Slot`, `Source`, `SourceKind`, `StandardContext`, `StandardLayers`, `ValueSource` | none | sc-agent build |
+| `sc-command` | One envelope and error for REST, MCP and CLI. | `IntoMcp`, `observability::CanonicalLog` | `Envelope`, `OpError`, `ErrorKind`, `McpError`, `ENVELOPE_VERSION`, `DISCRIMINANT_CODE`, `SERIALIZATION_CODE` (sc-cron-commands, template); `observability::{event, NoopCanonicalLog, SharedCanonicalLog}` (sc-cron) | none | — |
+| `sc-runtime`, `sc-transport`, `sc-cron-commands` | Daemon, transport and cron command adapter used by the generated app. | as called by template code | as called by template code | `sc-runtime`: `sc-transport`, `sc-command`; `sc-cron-commands`: `sc-command`, `sc-cron` | — |
+
+**SQLite surface.** The copied files of `sc-runtime-db-sqlite` are atm-core `08db61f4`'s files after the one mechanical `Atm` to `Storage` identifier rename; the `sc-storage` trait implementations and all other glue are in separate files; CI fails when a copied file differs from the renamed atm-core file. Reading for Rand to confirm: the public surface is `SharedDb` and `SharedReadPoolConfig` implementing the `sc-storage` traits, plus atm-core's `SqliteObservability`, its event types and its reader-lane metrics snapshot types with `Atm`-prefixed names renamed; atm-core's own public types at `08db61f4` are ATM mail, roster and tool-sender stores and are not part of this crate.
+
+### Rationale
+
+Public items with no caller and no record add cost (arch-ai ruling 13:55), so each public item must trace to a named need.
+
+### Consequences
+
+**Positive:**
+
+- The API cannot grow without Rand's approval.
+
+**Negative:**
+
+- Each removed item is a breaking change in 0.5.0 and is listed in the release notes.
+
+### Alternatives Considered
+
+- Keep the current 0.5.0 exports with no snapshot gate: rejected, because it keeps public items with no caller and no record and lets the export list grow unchecked.
 
 ## ADR-RUN-0025: Invocation is a general crate; cron is a thin consumer
 

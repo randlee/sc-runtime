@@ -242,13 +242,30 @@
     },
     {
       "id": "benchmark-pass",
-      "description": "Benchmark tag benchmark-v0.5.0-rc.2 exists, committed campaigns name its commit, and measured paths are unchanged.",
-      "run": "python3 scripts/check_benchmark_tag.py --tag benchmark-v0.5.0-rc.2"
+      "description": "Configured benchmark tag exists, committed campaigns name its commit, and measured paths are unchanged.",
+      "run": "python3 scripts/check_benchmark_tag.py"
     },
     {
       "id": "publish-list",
       "description": "The publish list matches the publishable crates and maturin projects.",
       "run": "python3 .github/scripts/check_publish_plan.py --manifest release/publish-artifacts.toml --workspace-toml Cargo.toml"
     }
-  ]
+  ],
+  "prerelease": {
+    "tag_prefix": "prerelease/v",
+    "tag_script": "scripts/prerelease_tag.py",
+    "install_root": "~/.sc-runtime/prereleases",
+    "binaries": [],
+    "protected_branches": [
+      "main",
+      "develop"
+    ],
+    "selector_dir": {
+      "darwin": "~/.local/bin",
+      "linux": "~/.local/bin",
+      "windows": "%LOCALAPPDATA%\\sc-runtime\\prerelease-selectors"
+    },
+    "post_install": "{python} -m pip install --force-reinstall {wheels}",
+    "verify": "{python} -c \"import importlib.metadata as m, sys; v=m.version('sc-config-py'); print(v); sys.exit(v != '{version}')\""
+  }
 }

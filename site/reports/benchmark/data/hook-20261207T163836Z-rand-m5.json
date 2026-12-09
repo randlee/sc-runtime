@@ -1,0 +1,274 @@
+{
+  "kind": "hook",
+  "release": "benchmark-v0.5.0",
+  "time": "2026-12-07T16:38:36Z",
+  "run": {
+    "title": "20261207T163836Z-rand-m5",
+    "time": "2026-12-07T16:38:36Z",
+    "verdict": "MEASURED",
+    "note": "",
+    "verdict_origin": "Descriptive measurement; no threshold",
+    "rows": [
+      {
+        "cells": [
+          "monty-cold / monty \u00b7 ms",
+          "0.14",
+          "0.20",
+          "1.80",
+          "0.23",
+          "0.13",
+          "1.80",
+          "50",
+          "unavailable",
+          "unavailable",
+          "unavailable",
+          "MEASURED"
+        ],
+        "verdict": "MEASURED"
+      },
+      {
+        "cells": [
+          "monty-warm / monty \u00b7 ms",
+          "0.12",
+          "0.11",
+          "0.16",
+          "0.01",
+          "0.09",
+          "0.16",
+          "50",
+          "unavailable",
+          "unavailable",
+          "unavailable",
+          "MEASURED"
+        ],
+        "verdict": "MEASURED"
+      },
+      {
+        "cells": [
+          "python-cold / python \u00b7 ms",
+          "43.68",
+          "45.46",
+          "104.19",
+          "8.59",
+          "41.68",
+          "104.19",
+          "50",
+          "unavailable",
+          "unavailable",
+          "unavailable",
+          "MEASURED"
+        ],
+        "verdict": "MEASURED"
+      },
+      {
+        "cells": [
+          "python-warm / python \u00b7 ms",
+          "43.53",
+          "43.77",
+          "49.12",
+          "1.57",
+          "41.21",
+          "49.12",
+          "50",
+          "unavailable",
+          "unavailable",
+          "unavailable",
+          "MEASURED"
+        ],
+        "verdict": "MEASURED"
+      },
+      {
+        "cells": [
+          "process-cold / process \u00b7 ms",
+          "4.56",
+          "4.61",
+          "5.69",
+          "0.27",
+          "4.20",
+          "5.69",
+          "50",
+          "unavailable",
+          "unavailable",
+          "unavailable",
+          "MEASURED"
+        ],
+        "verdict": "MEASURED"
+      },
+      {
+        "cells": [
+          "process-warm / process \u00b7 ms",
+          "4.83",
+          "4.86",
+          "5.85",
+          "0.32",
+          "4.32",
+          "5.85",
+          "50",
+          "unavailable",
+          "unavailable",
+          "unavailable",
+          "MEASURED"
+        ],
+        "verdict": "MEASURED"
+      }
+    ],
+    "provenance": {
+      "branch": "unavailable",
+      "commit": "48f8ed02a4fc0c22bad8226768f141f639094c3b",
+      "tag": "benchmark-v0.5.0",
+      "toolchain": "rustc 1.98.1 (48a229cea 2026-09-01)",
+      "time": "2026-12-07T16:38:36Z",
+      "machine": "rand-m5",
+      "account": "atmbench",
+      "profile": "release",
+      "harness": "scripts/benchmark/hook/harness",
+      "toolchain_at_commit": "unavailable (no rust-toolchain file at the run commit)",
+      "model": "MacBook Pro (Mac17,7)",
+      "cpu": "Apple M5 Max",
+      "cores": "18 physical / 18 logical",
+      "memory": "128 GB",
+      "os": "macOS 27.2.1 (26B131)",
+      "hook_python": "Python 3.9.6 \u00b7 /usr/bin/python3"
+    },
+    "notes": [
+      "As of 2026-12-08, the owner attested to these specifications and no reboot or upgrade since the historical runs."
+    ]
+  },
+  "table_headers": [
+    "Metric / unit",
+    "Median",
+    "MEAN",
+    "p99",
+    "Sigma",
+    "Min",
+    "Max",
+    "Count",
+    "Floor",
+    "Prior average",
+    "Change",
+    "Result"
+  ],
+  "charts": [
+    {
+      "title": "hook / monty-cold + monty-warm",
+      "data": {
+        "unit": "ms",
+        "points": [
+          {
+            "p1": 0.12580459,
+            "p10": 0.1290039,
+            "median": 0.1449375,
+            "p90": 0.2371919,
+            "p99": 1.068273919999997,
+            "series": "monty-cold",
+            "mean": 0.19753502,
+            "aggregate_p99": 1.803417,
+            "floor": null,
+            "id": "20261207T163836Z-rand-m5",
+            "release": "benchmark-v0.5.0",
+            "time": "2026-12-07T16:38:36Z",
+            "status": "MEASURED",
+            "label": "0.5"
+          },
+          {
+            "p1": 0.09506275,
+            "p10": 0.1042089,
+            "median": 0.1168965,
+            "p90": 0.1222455,
+            "p99": 0.15769233,
+            "series": "monty-warm",
+            "mean": 0.11470918,
+            "aggregate_p99": 0.158958,
+            "floor": null,
+            "id": "20261207T163836Z-rand-m5",
+            "release": "benchmark-v0.5.0",
+            "time": "2026-12-07T16:38:36Z",
+            "status": "MEASURED",
+            "label": "0.5"
+          }
+        ]
+      }
+    },
+    {
+      "title": "hook / python-cold + python-warm",
+      "data": {
+        "unit": "ms",
+        "points": [
+          {
+            "p1": 41.80574033,
+            "p10": 42.4456372,
+            "median": 43.679334,
+            "p90": 47.0609875,
+            "p99": 77.22934150999988,
+            "series": "python-cold",
+            "mean": 45.45924334,
+            "aggregate_p99": 104.194042,
+            "floor": null,
+            "id": "20261207T163836Z-rand-m5",
+            "release": "benchmark-v0.5.0",
+            "time": "2026-12-07T16:38:36Z",
+            "status": "MEASURED",
+            "label": "0.5"
+          },
+          {
+            "p1": 41.54146308,
+            "p10": 42.138099700000005,
+            "median": 43.5299585,
+            "p90": 46.2378298,
+            "p99": 48.628097329999996,
+            "series": "python-warm",
+            "mean": 43.76512416,
+            "aggregate_p99": 49.120833,
+            "floor": null,
+            "id": "20261207T163836Z-rand-m5",
+            "release": "benchmark-v0.5.0",
+            "time": "2026-12-07T16:38:36Z",
+            "status": "MEASURED",
+            "label": "0.5"
+          }
+        ]
+      }
+    },
+    {
+      "title": "hook / process-cold + process-warm",
+      "data": {
+        "unit": "ms",
+        "points": [
+          {
+            "p1": 4.23603683,
+            "p10": 4.368858,
+            "median": 4.5562295,
+            "p90": 4.8873834,
+            "p99": 5.510782839999999,
+            "series": "process-cold",
+            "mean": 4.6130583,
+            "aggregate_p99": 5.687959,
+            "floor": null,
+            "id": "20261207T163836Z-rand-m5",
+            "release": "benchmark-v0.5.0",
+            "time": "2026-12-07T16:38:36Z",
+            "status": "MEASURED",
+            "label": "0.5"
+          },
+          {
+            "p1": 4.32097058,
+            "p10": 4.4762465,
+            "median": 4.831584,
+            "p90": 5.2345548,
+            "p99": 5.659800819999999,
+            "series": "process-warm",
+            "mean": 4.86035506,
+            "aggregate_p99": 5.852166,
+            "floor": null,
+            "id": "20261207T163836Z-rand-m5",
+            "release": "benchmark-v0.5.0",
+            "time": "2026-12-07T16:38:36Z",
+            "status": "MEASURED",
+            "label": "0.5"
+          }
+        ]
+      }
+    }
+  ],
+  "what_is_tested": "Fifty cold and fifty warm invocations per kind through sc-cron with logging Off. Each call maps n=41 to n=42. Cold and warm latency are reported separately; no latency threshold applies."
+}

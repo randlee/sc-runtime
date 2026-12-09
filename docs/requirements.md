@@ -2891,38 +2891,35 @@ Plan item 9 gives generated applications one storage path and one table manageme
 ## REQ-RUN-0401: Options contract `wizard/answers.schema.json`
 
 **Status:** Active  
+**Version:** 0.2.0  
 
 ### Requirement Statement
 
-The repository MUST contain the file `wizard/answers.schema.json`. It MUST be
-a valid JSON Schema document whose top level describes one JSON object, called
-here the answers object. An answers object is the JSON file that drives
-project generation; it is written by hand, by an agent, or by the Wyvern
-wizard under `wizard/`.
+An answers object is the JSON file that drives project generation; it is
+written by hand, by an agent, or by the Wyvern wizard under `wizard/`. The
+schema is the file `wizard/answers.schema.json`. No other file in the
+repository may introduce an option that is absent from the schema.
 
-The schema MUST be the only definition of the generation options. For every
-option it MUST state the option's name (the property key), its JSON type, its
-default where it has one, its allowed values where it is an enum, and any
-conditional requirement between options. No other file in the repository may
-introduce an option that is absent from the schema.
-
-This item owns the list of v0.1 options. In v0.1 the schema MUST define these
-four options and MUST NOT define any other. That the v0.1 list is closed is
-decided in this document.
+This item owns the list of v0.1 options. That the v0.1 list is closed is
+decided in this document. Amended 2026-12-08 (issue #364): `cron` is the
+fifth option.
 
 | Option | JSON type | Values the schema lists |
 |---|---|---|
 | project name | string | any non-empty string |
 | `db` | string | `none`, `sqlite`, `postgres`, `mysql`, `sqlite-postgres`, `sqlite-mysql` |
 | `mcp` | boolean | `true`, `false` |
+| `cron` | boolean | `true`, `false` |
 | licence | string | the licence of the generated project's crates; default `MIT` when the answers object does not supply it |
 
 The licence option is decided by the owner on 2026-09-20. The generator is
-used for projects that are not MIT licensed and not open source, so the
-licence of a generated project MUST be an input and MUST NOT be fixed by the
-template. `MIT` is only the default.
+used for projects that are not MIT licensed and not open source. `MIT` is
+only the default.
 
-**OPEN:** the property key of the licence option, the form of its value (an
+The schema states the `cron` conditional requirement with the `if` and
+`then` keywords. Amended 2026-12-08 (issue #364).
+
+OPEN: the property key of the licence option, the form of its value (an
 SPDX licence expression as Cargo's `license` field takes, or something else),
 and how a project that is not open source states its licence (Cargo offers a
 `license-file` field for non-SPDX licences) are not decided.
@@ -2931,15 +2928,13 @@ What each option does to the rendered project is owned by
 [REQ-RUN-0303](requirements.md). Sprint `b-8` accepts the six `db` values.
 `both` is not in the enum. Amended 2026-10-25.
 
-The schema MUST carry a schema version, because it is a published contract:
-the sc-lint project reads the same answers object and the same schema to
-install lint and `just` infrastructure into a generated project.
+The schema is a published contract: the sc-lint project reads the same
+answers object and the same schema to install lint and `just` infrastructure
+into a generated project.
 
 The consumers of the schema are: the wizard (emits an object of this shape),
 the driver `scripts/new_project.py` (validates against it), the placeholders
 in `template/cargo-generate.toml` (use the same key names), and sc-lint.
-The driver MUST NOT hold a list of option names or option defaults of its
-own; it MUST read both from the schema.
 
 Placeholders in `template/cargo-generate.toml` are `[placeholders.<name>]`
 tables whose `type` is `string`, `bool`, or `array`. Values reach them from
@@ -2947,20 +2942,45 @@ a `[values]` file passed with `--template-values-file`. That syntax is
 recorded in Active [ADR-RUN-0402](architecture.md). Sprint a-1 proved it
 (rows V3a and V4a of [REQ-RUN-0102](requirements.md)).
 
-**OPEN:** the property key for the project-name option is not decided.
+OPEN: the property key for the project-name option is not decided.
 Whether that key also appears as a placeholder in
 `template/cargo-generate.toml` is not decided either, because
 `cargo generate` takes the project name through `--name`
 ([REQ-RUN-0402](requirements.md) owns that question).  
-**OPEN:** the defaults of `db` and `mcp` are not decided.  
-**OPEN:** how the schema version is carried (which key, which format) and what
+OPEN: the defaults of `db` and `mcp` are not decided.  
+OPEN: how the schema version is carried (which key, which format) and what
 kind of schema change requires a new version are not decided.  
-**OPEN:** the JSON Schema draft (the `$schema` value) is not decided.  
-**OPEN:** the language and test runner of `tests/unit/` are not decided (the
+OPEN: the JSON Schema draft (the `$schema` value) is not decided.  
+OPEN: the language and test runner of `tests/unit/` are not decided (the
 driver is Python).  
 A `db` value outside the six strings, including `both`, fails schema
 validation. Sprint `b-8` removes the v0.1 reserved-database driver check.
 Amended 2026-10-25.
+
+**MUST statements:**
+
+- The repository MUST contain the file `wizard/answers.schema.json`.
+- The schema MUST be a valid JSON Schema document.
+- The top level of the schema MUST describe one answers object.
+- The schema MUST be the only definition of the generation options.
+- For every option, the schema MUST state the option's name as a property key.
+- For every option, the schema MUST state the option's JSON type.
+- For every option that has a default, the schema MUST state that default.
+- For every option whose values are an enum, the schema MUST list its allowed values.
+- For every conditional requirement between options, the schema MUST state that requirement.
+- In v0.1, the schema MUST define each of the v0.1 options.
+- The licence of a generated project MUST be an input of generation.
+- The schema MUST reject an answers object whose `cron` is `true` and whose `db` is not `sqlite`, `sqlite-postgres` or `sqlite-mysql`.
+- The schema MUST carry a schema version.
+- The driver MUST read the option names from the schema.
+- The driver MUST read the option defaults from the schema.
+
+**MUST NOT statements:**
+
+- In v0.1, the schema MUST NOT define an option other than the v0.1 options.
+- The template MUST NOT fix the licence of a generated project.
+- The driver MUST NOT hold a list of option names of its own.
+- The driver MUST NOT hold a list of option defaults of its own.
 
 ### Rationale
 
@@ -2982,14 +3002,18 @@ and sc-lint, so the schema is versioned like any other published contract.
    default is `MIT` (its key name follows the licence OPEN above). Amended
    2026-10-25.
 3. The same test asserts that the top-level `properties` object has exactly
-   four keys: `db`, `mcp`, the project-name key and the licence key. Once the
-   way the schema version is carried is decided: if it is carried as a
-   property, that key is the only permitted fifth key.
+   five keys: `db`, `mcp`, `cron`, the project-name key and the licence key.
+   Once the way the schema version is carried is decided: if it is carried as
+   a property, that key is the only permitted sixth key. Amended 2026-12-08.
 4. The same test asserts that the schema version is present and non-empty.
 5. Inspection: `scripts/new_project.py` contains no list of option names or
    option defaults of its own; it reads both from the schema. Sprint `b-8`
    removes the v0.1 reserved-database check. The driver holds no extra `db`
    rejection list. Amended 2026-10-25.
+6. A unit test under `tests/unit/` validates answers objects with `cron`
+   `true` against the schema: validation fails when `db` is `none`,
+   `postgres` or `mysql`, and succeeds when `db` is `sqlite`,
+   `sqlite-postgres` or `sqlite-mysql`. Amended 2026-12-08.
 
 ---
 
@@ -4658,44 +4682,51 @@ and optional adapters are documented in [the generated example](sc-cron/monty-ge
 
 ---
 
-## NFR-RUN-0101: Performance meets or exceeds atm-core
+## NFR-RUN-0101: Release benchmark thresholds
 
 **Status:** Proposed
-**Version:** 0.2.0
+**Version:** 0.4.0
 **Created:** 2026-12-06
-**Last Updated:** 2026-12-06
+**Last Updated:** 2026-12-09
 **Owner:** arch-ai
 
 ### Requirement Statement
 
 **MUST statements:**
 
-- On the release source, the SQLite write and transaction benchmarks MUST reach median rates of at least 140,000 and 24,000 row writes per second respectively, each at least the atm-core median on the same host.
-- On the release source, the SQLite write benchmark MUST complete with zero errors.
-- On the release source, the SQLite write benchmark MUST reach at least the median write rate of atm-core on the same host.
+- The release SQLite report JSON MUST show a write median of at least 140,000 row writes per second.
+- The release SQLite report JSON MUST show a transaction median of at least 24,000 row writes per second.
+- The release SQLite report JSON MUST show 11 measured sc-runtime write runs.
+- The release SQLite report JSON MUST show 11 measured sc-runtime transaction runs.
+- The release SQLite report JSON MUST show zero write errors.
+- The release SQLite report JSON MUST show zero transaction errors.
 - The hook benchmark MUST run the same hook through sc-cron as a monty-invoke job.
 - The hook benchmark MUST run that same hook through sc-cron as a Python job.
 - The hook benchmark MUST run that same hook through sc-cron as a bash job.
-- The three hook jobs MUST read the same input.
-- The three hook jobs MUST produce the same output.
-- The hook benchmark MUST report cold latency, the first call on a new invoker, separately from warm latency, later calls with the same source.
-- The hook benchmark MUST publish each job's median call latency in `site/reports/`.
-- The hook benchmark MUST publish each job's 99th percentile call latency in `site/reports/`.
-
-**MUST NOT statements:**
-
-- The hook benchmark MUST NOT fail a build or release until a pass threshold is approved.
+- The hook jobs MUST read the same input.
+- The hook jobs MUST produce the same output.
+- The release hook report JSON MUST show separate cold latency and warm latency measurements.
+- The release hook report JSON MUST show a monty-invoke cold median of at most 0.5 ms.
+- The release hook report JSON MUST show a monty-invoke warm median of at most 0.25 ms.
+- The release hook report JSON MUST show a Python 3.11 cold median of at most 60 ms.
+- The release hook report JSON MUST show a Python 3.11 warm median of at most 60 ms.
+- The release hook report JSON MUST show a Python 3.15 cold median of at most 60 ms.
+- The release hook report JSON MUST show a Python 3.15 warm median of at most 60 ms.
+- The release hook report JSON MUST show a bash cold median of at most 8 ms.
+- The release hook report JSON MUST show a bash warm median of at most 8 ms.
 
 ### Rationale
 
-Performance must meet or exceed the corresponding atm-core median for both SQLite cases; Rand raised the median floors to 140,000 row writes/s for write and 24,000 row writes/s for transaction after the phase-h campaign. The hook benchmark is a comparable report; its threshold is open (phase-h PRD section 8, item 2).
+The configured SQLite floors for release-source measurement are 140,000 row writes per second for write and 24,000 for transaction. Each case uses 11 sc-runtime runs. The approved hook latency ceilings apply to the medians of the same Monty, Python 3.11, Python 3.15 and bash hook in cold and warm invokers. Historical measurements retain their original values.
 
 ### Success Criteria
 
 **Acceptance Criteria:**
 
-- [ ] The SQLite campaign report in `site/reports/` shows the floor and the atm-core comparison at the release tag.
-- [ ] The hook report in `site/reports/` shows cold and warm median and 99th percentile latency for each of the three jobs at the release tag.
+- [ ] At the release tag, the SQLite write benchmark has 11 sc-runtime runs, a median of at least 140,000 row writes per second and zero write errors.
+- [ ] At the release tag, the SQLite transaction benchmark has 11 sc-runtime runs and a median of at least 24,000 row writes per second.
+- [ ] At the release tag, the SQLite transaction benchmark records zero errors.
+- [ ] The hook report shows cold and warm median and 99th percentile call latency for each of the Monty, Python 3.11, Python 3.15 and bash jobs; each median is at or below its configured ceiling.
 
 ---
 

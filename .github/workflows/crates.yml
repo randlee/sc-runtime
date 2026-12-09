@@ -65,7 +65,8 @@ jobs:
     name: just lint and just test
     timeout-minutes: 90
     needs: ci-scope
-    runs-on: ubuntu-latest
+    # ubuntu-latest (26.04) has no llvm apt package.
+    runs-on: ubuntu-24.04
     env:
       SC_RUNTIME_EPHEMERAL_CI: "1"
       # Keep debug assertions; omit large DWARF data from this ephemeral job.
@@ -133,6 +134,7 @@ jobs:
           namespace: crates-linux-default-server-test-util-monty-xwin-nodebug-release
           target: workspace
           toolchains: 1.98.1
+          compose-version: '1.9.0'
 
       - name: Checkout pinned SQLite upstream
         if: ${{ needs.ci-scope.outputs.runtime == 'true' }}

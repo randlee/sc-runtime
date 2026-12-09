@@ -1,0 +1,15 @@
+[sqlite]
+write = 140000
+transaction = 24000
+
+[hook]
+monty-cold = 0.5
+monty-warm = 0.25
+python-cold = 60.0
+python-warm = 60.0
+"python3.11-cold" = 60.0
+"python3.11-warm" = 60.0
+"python3.15-cold" = 60.0
+"python3.15-warm" = 60.0
+process-cold = 8.0
+process-warm = 8.0

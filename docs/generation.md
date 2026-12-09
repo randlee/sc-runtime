@@ -45,8 +45,10 @@ The project-name `pattern` on `wizard/answers.schema.json` is the only
 character class. The driver reads it from that schema. `project_name` is not a
 cargo-generate placeholder: `cargo generate` receives it as `--name`.
 
-`wizard/answers.schema.json` is schema version 2. The answers object stays four
-keys: `project_name`, `db`, `mcp`, and `licence`. `db` is exactly `none`,
+`wizard/answers.schema.json` is schema version 2. The answers object has five
+keys: `project_name`, `db`, `mcp`, `licence`, and `cron`; `x-schema-version` is
+schema metadata. When `cron` is `true`, `db` must be `sqlite`,
+`sqlite-postgres`, or `sqlite-mysql`. `db` is exactly `none`,
 `sqlite`, `postgres`, `mysql`, `sqlite-postgres`, or `sqlite-mysql`. `both`
 is not a value and is not an alias. A value outside that enum fails
 `GEN.SCHEMA_INVALID` before `cargo generate`. The destination is not created.
@@ -131,7 +133,7 @@ Development and pull-request mode writes `[patch.crates-io]` for `sc-config`,
 `sc-cron-commands` into the generated
 `Cargo.toml` after `cargo generate` returns and before the first Cargo
 command. The paths are the absolute crate directories in this checkout. The
-template keeps the `0.5.0` version requirements either way.
+template keeps the current workspace version requirements either way.
 
 Release mode writes no patch. Pass `--release` or set `SC_RUNTIME_RELEASE=1`.
 These template dependencies then resolve from the registry after publication.

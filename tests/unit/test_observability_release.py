@@ -385,7 +385,13 @@ class ReleaseGuardTests(unittest.TestCase):
         installed = tomllib.loads(
             (root / "release/publish-preflight.toml").read_text()
         )["checks"]
-        self.assertEqual(declared, installed)
+        self.assertEqual(
+            declared,
+            [
+                {key: value for key, value in check.items() if key != "tag"}
+                for check in installed
+            ],
+        )
         self.assertEqual(
             [check["id"] for check in installed],
             [

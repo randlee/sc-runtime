@@ -5,6 +5,7 @@ from pathlib import Path
 import unittest
 from unittest import mock
 import subprocess
+import tomllib
 
 SPEC = importlib.util.spec_from_file_location(
     "observability_dependencies",
@@ -15,6 +16,12 @@ SPEC.loader.exec_module(CHECK)
 
 
 class TestingManifestTests(unittest.TestCase):
+    @staticmethod
+    def version():
+        return tomllib.loads((CHECK.ROOT / "Cargo.toml").read_text())["workspace"][
+            "package"
+        ]["version"]
+
     def manifest(self):
         return {
             "package": {"name": "sc-storage"},
@@ -49,12 +56,12 @@ class TestingManifestTests(unittest.TestCase):
                     self.subTest(kind=kind, version=version),
                     self.assertRaises(ValueError),
                 ):
-                    CHECK.check_testing_manifest(manifest, "0.5.0")
+                    CHECK.check_testing_manifest(manifest, self.version())
 
     def test_helper_cannot_be_aliased_normal_or_target_specific(self):
         for edge in (
-            {"package": "hexide-testing", "version": "0.5.0"},
-            {"path": "../hexide-testing", "version": "0.5.0"},
+            {"package": "hexide-testing", "version": self.version()},
+            {"path": "../hexide-testing", "version": self.version()},
         ):
             for target in (False, True):
                 manifest = self.manifest()
@@ -68,14 +75,14 @@ class TestingManifestTests(unittest.TestCase):
                     self.subTest(edge=edge, target=target),
                     self.assertRaises(ValueError),
                 ):
-                    CHECK.check_testing_manifest(manifest, "0.5.0")
+                    CHECK.check_testing_manifest(manifest, self.version())
 
     def test_helper_dev_edge_cannot_gain_version_or_features(self):
         for addition in ({"version": "0.1.0"}, {"features": ["tokio"]}):
             manifest = self.manifest()
             manifest["dev-dependencies"]["hexide-testing"].update(addition)
             with self.subTest(addition=addition), self.assertRaises(ValueError):
-                CHECK.check_testing_manifest(manifest, "0.5.0")
+                CHECK.check_testing_manifest(manifest, self.version())
 
 
 def graph(owner, package, transitive=False, kind=None):

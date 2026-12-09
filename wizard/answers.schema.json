@@ -42,5 +42,33 @@
       "type": "boolean",
       "default": false
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "cron": {
+            "const": true
+          }
+        },
+        "required": [
+          "cron"
+        ]
+      },
+      "then": {
+        "required": [
+          "db"
+        ],
+        "properties": {
+          "db": {
+            "enum": [
+              "sqlite",
+              "sqlite-postgres",
+              "sqlite-mysql"
+            ]
+          }
+        }
+      }
+    }
+  ]
 }

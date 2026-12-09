@@ -1,0 +1,12 @@
+---
+metadata:
+  name: benchmark-summary
+required_variables:
+  - page.title
+  - page.panels
+---
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{{ page.title | e }}</title><link rel="stylesheet" href="assets/report.css"></head>
+<body class="variant-c"><header><nav><a href="index.html">Benchmarks</a></nav><h1>{{ page.title | e }}</h1><p class="intro">Runtime throughput and latency across measured releases.</p></header><main>
+<h2>What is tested</h2><p>{{ page.what_is_tested | e }}</p>{% if page.recent %}<section class="card table-wrap"><h2>Recent results</h2><table><thead><tr><th>Benchmark</th><th>Release</th><th>Metric</th><th>Value</th><th>Result</th><th>Run report</th></tr></thead><tbody>{% for row in page.recent %}<tr>{% for cell in row.cells %}<td>{{ cell | e }}</td>{% endfor %}<td><a href="{{ row.href | e }}">Run report</a></td></tr>{% endfor %}</tbody></table></section>{% endif %}
+<div class="section-heading"><h2>Final run per release</h2></div><section class="grid">{% for panel in page.panels %}{{ panel.content | safe }}{% endfor %}</section><section class="card"><h2>Run reports</h2><ul>{% for link in page.links %}<li><a href="{{ link.href | e }}">{{ link.label | e }}</a></li>{% endfor %}</ul></section></main><footer>Final run = newest recorded time within a recorded release; ties are errors. Untagged releases are unavailable.</footer><script src="assets/echarts.min.js"></script><script src="assets/charts.js"></script></body></html>

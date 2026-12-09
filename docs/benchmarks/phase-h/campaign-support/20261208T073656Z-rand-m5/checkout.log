@@ -1,8 +1,0 @@
-Cloning into '/Users/atmbench/github/sc-phase-h-release-69320c25'...
-done.
-From https://github.com/randlee/sc-runtime
- * branch              69320c25bc91a3e090450ec67cb6ab4b32ed42f5 -> FETCH_HEAD
- * [new tag]           benchmark-v0.5.0-rc.2    -> benchmark-v0.5.0-rc.2
- * [new tag]           release-candidate-v0.5.0 -> release-candidate-v0.5.0
-Previous HEAD position was 48f8ed02 Revert "run-faw6.27: collapse paired adaptor sidecars into liquid templates"
-HEAD is now at 69320c25 Merge pull request #342 from randlee/fix/phase-h-benchmark-tag-selector
