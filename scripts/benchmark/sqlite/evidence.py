@@ -34,12 +34,12 @@ def validate(payload: dict, source: str) -> dict[str, dict[str, float]]:
         medians = {}
         for side in SIDES:
             samples = runs[side]
-            if not isinstance(samples, list) or len(samples) != 10:
+            if not isinstance(samples, list) or len(samples) not in (10, 11):
                 raise ValueError(
-                    "SQLite campaign requires ten samples per side and case"
+                    "SQLite campaign requires ten or eleven samples per side and case"
                 )
             if sorted(sample.get("repetition") for sample in samples) != list(
-                range(10)
+                range(len(samples))
             ):
                 raise ValueError("SQLite repetitions must be unique and complete")
             rates = []
