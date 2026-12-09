@@ -291,6 +291,24 @@ class BenchmarkTagGateTests(unittest.TestCase):
         self.commit("workflow")
         self.assertIn(self.measured, GATE.check(self.root))
 
+    def test_archived_source_deletion_keeps_recorded_report_valid(self):
+        self.tag()
+        self.reports()
+        source = f"{GATE.REPORTS}/20260101T000000Z-rand-m5.campaign.json"
+        self.git("rm", "--", source)
+        self.commit("archive raw source")
+        self.assertIn(self.measured, GATE.check(self.root))
+
+    def test_published_report_deletion_is_refused(self):
+        self.tag()
+        self.reports()
+        report = "site/reports/benchmark/data/hook/20260101T000000Z-rand-m5.json"
+        self.git("rm", "--", report)
+        self.commit("delete published report")
+        with self.assertRaisesRegex(GATE.GateError, "changed after publication"):
+            GATE.require_added_after(self.root, self.measured, report)
+        self.refused("no committed campaign")
+
     def test_tag_selector_precedence_and_validation(self):
         with patch.dict("os.environ", {"SC_BENCHMARK_TAG": "benchmark-v1.2.3-rc.2"}):
             self.assertEqual(GATE.benchmark_tag(self.root), "benchmark-v1.2.3-rc.2")
