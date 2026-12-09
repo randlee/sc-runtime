@@ -1,0 +1,9 @@
+---
+metadata:
+  name: benchmark-run-page
+required_variables:
+  - page.title
+  - page.panels
+---
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{{ page.title | e }}</title><link rel="stylesheet" href="assets/report.css"></head><body class="variant-c"><header><nav><a href="index.html">Benchmarks</a></nav><h1>{{ page.title | e }}</h1><p class="intro">{{ page.what_is_tested | e }}</p></header><main>
+<h2>What is tested</h2><p>{{ page.what_is_tested | e }}</p>{% if page.charts %}<div class="section-heading"><h2>Final run per release</h2></div><section class="grid">{% for chart in page.charts %}<article class="card chart-card"><div class="chart-label"><h3>{{ chart.title | e }}</h3><p class="legend">Box chart p10–p90 · wick chart p1–p99 · median dot</p></div><div class="metric-chart" data-chart="run-chart-{{ loop.index0 }}" role="img" aria-label="{{ chart.title | e }}"></div><script id="run-chart-{{ loop.index0 }}" type="application/json">{{ chart.data_json | safe }}</script></article>{% endfor %}</section>{% endif %}<div class="section-heading"><h2>All runs, newest first</h2></div><p>Historical average = mean of earlier campaign values, excluding this run.</p>{% for panel in page.panels %}{{ panel.content | safe }}{% endfor %}{% if page.notes %}<section class="card"><h2>Notes</h2><ul>{% for note in page.notes %}<li>{{ note | e }}</li>{% endfor %}</ul></section>{% endif %}</main><footer>Final run = newest recorded time within a recorded release; ties are errors. Untagged releases are unavailable.</footer><script src="assets/echarts.min.js"></script><script src="assets/charts.js"></script></body></html>

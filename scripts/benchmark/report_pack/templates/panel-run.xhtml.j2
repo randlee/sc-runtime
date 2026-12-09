@@ -1,0 +1,13 @@
+---
+metadata:
+  name: benchmark-run-panel
+  description: One measured benchmark run.
+required_variables:
+  - run.title
+  - run.time
+  - run.verdict
+  - run.rows
+  - run.provenance
+---
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta charset="utf-8"/><title>Benchmark panel</title><link rel="stylesheet" href="assets/report.css"/><script src="assets/echarts.min.js"></script><script src="assets/charts.js" defer="defer"></script></head><body class="variant-c"><header><h2>What is tested</h2><p>{{ what_is_tested | e }}</p></header><main>{% if run.untagged %}<p>Untagged</p>{% endif %}<section class="card run"><h2>{{ run.title | e }}</h2><p>{{ run.time | e }} · <strong class="{{ run.verdict | lower | e }}">{{ run.verdict | e }}</strong></p><p>{{ run.verdict_origin | e }}</p>{% if run.note %}<p class="fail">{{ run.note | e }}</p>{% endif %}<div class="table-wrap"><table><thead><tr>{% for label in table_headers %}<th>{{ label | e }}</th>{% endfor %}</tr></thead><tbody>{% for row in run.rows %}<tr>{% for cell in row.cells %}<td>{{ cell | e }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div><h3>Provenance</h3><dl><dt>Branch</dt><dd>{{ run.provenance.branch | default("unavailable") | e }}</dd><dt>Commit</dt><dd>{{ run.provenance.commit | default("unavailable") | e }}</dd><dt>Tag</dt><dd>{{ run.provenance.tag | default("unavailable") | e }}</dd><dt>Toolchain · recorded at run</dt><dd>{{ run.provenance.toolchain | default("unavailable") | e }}</dd><dt>Time (UTC)</dt><dd>{{ run.provenance.time | default("unavailable") | e }}</dd><dt>Machine</dt><dd>{{ run.provenance.machine | default("unavailable") | e }}</dd><dt>Account</dt><dd>{{ run.provenance.account | default("unavailable") | e }}</dd><dt>Profile</dt><dd>{{ run.provenance.profile | default("unavailable") | e }}</dd><dt>Harness</dt><dd>{{ run.provenance.harness | default("unavailable") | e }}</dd><dt>Toolchain at commit</dt><dd>{{ run.provenance.toolchain_at_commit | default("unavailable") | e }}</dd><dt>Model</dt><dd>{{ run.provenance.model | default("unavailable") | e }}</dd><dt>CPU</dt><dd>{{ run.provenance.cpu | default("unavailable") | e }}</dd><dt>Cores</dt><dd>{{ run.provenance.cores | default("unavailable") | e }}</dd><dt>Memory</dt><dd>{{ run.provenance.memory | default("unavailable") | e }}</dd><dt>OS</dt><dd>{{ run.provenance.os | default("unavailable") | e }}</dd>{% if run.provenance.hook_python is defined %}<dt>Hook Python</dt><dd>{{ run.provenance.hook_python | e }}</dd>{% endif %}</dl></section></main>{% if run.notes %}<footer><section class="card"><h2>Notes</h2><ul>{% for note in run.notes %}<li>{{ note | e }}</li>{% endfor %}</ul></section></footer>{% endif %}</body></html>
