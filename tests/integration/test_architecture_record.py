@@ -10,9 +10,7 @@ class ArchitectureRecordTests(unittest.TestCase):
         path = ROOT / "docs/architecture.md"
         text = path.read_text(encoding="utf-8")
         headings = [
-            line
-            for line in text.splitlines()
-            if line.startswith("## ADR-RUN-0305:")
+            line for line in text.splitlines() if line.startswith("## ADR-RUN-0305:")
         ]
         self.assertEqual(len(headings), 1)
 
