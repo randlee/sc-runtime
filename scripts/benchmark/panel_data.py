@@ -219,9 +219,18 @@ def make_vars(kind, campaign, identity, timestamp, status, measurements, error="
     ]
     fields.extend(machine_fields(campaign.get("host")))
     if kind == "hook":
+        pythons = campaign.get("hook_pythons")
         version = campaign.get("hook_python") or "unavailable"
         interpreter = campaign.get("hook_python_interpreter") or "unavailable"
-        fields.append(("Hook Python · recorded at run", f"{version} · {interpreter}"))
+        if pythons:
+            version = "; ".join(
+                f"{info['version']} · {info['path']}" for info in pythons.values()
+            )
+            fields.append(("Hook Python · recorded at run", version))
+        else:
+            fields.append(
+                ("Hook Python · recorded at run", f"{version} · {interpreter}")
+            )
     provenance, notes = pack_provenance(fields)
     return {
         "kind": kind,

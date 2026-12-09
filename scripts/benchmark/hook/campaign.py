@@ -11,6 +11,7 @@ import math
 import os
 from pathlib import Path
 import statistics
+import shutil
 import subprocess
 import sys
 from datetime import datetime, timezone
@@ -32,7 +33,8 @@ from thresholds import load_thresholds  # noqa: E402
 REPORT_DIR = ROOT / "site/reports/benchmark-hook"
 MANIFEST = ROOT / "scripts/benchmark/hook/harness/Cargo.toml"
 CAMPAIGN_SCHEMA = "sc-runtime/benchmark-hook-campaign/v1"
-KINDS = {"monty", "python", "process"}
+KINDS = {"monty", "python3.11", "python3.15", "process"}
+HISTORICAL_KINDS = {"monty", "python", "process"}
 SAMPLES = 50
 
 
@@ -59,12 +61,15 @@ def validate_gate(payload: dict) -> None:
     if (
         payload.get("status") not in {"MEASURED", "PASS"}
         or not isinstance(cases, list)
-        or len(cases) != len(KINDS)
+        or len(cases) not in {len(KINDS), len(HISTORICAL_KINDS)}
     ):
         raise CampaignError("hook campaign must contain all measured cases")
-    if {case.get("kind") for case in cases if isinstance(case, dict)} != KINDS:
+    if {case.get("kind") for case in cases if isinstance(case, dict)} not in (
+        KINDS,
+        HISTORICAL_KINDS,
+    ):
         raise CampaignError(
-            "hook campaign must contain each of monty, python and process"
+            "hook campaign must contain monty, process and both Python versions"
         )
     for case in cases:
         if case.get("input") != {"n": 41} or case.get("output") != [{"n": 42}]:
@@ -142,6 +147,26 @@ def command(*args: str) -> str:
     ).stdout.strip()
 
 
+def python_interpreters():
+    interpreters = {}
+    for version in ("3.11", "3.15"):
+        name = f"python{version}"
+        requested = os.environ.get(f"SC_BENCH_PYTHON_{version.replace('.', '_')}", name)
+        interpreter = shutil.which(requested)
+        if not interpreter:
+            raise CampaignError(f"required interpreter {name} not found: {requested}")
+        output = subprocess.run(
+            [interpreter, "--version"], text=True, capture_output=True, check=True
+        )
+        actual = (output.stdout or output.stderr).strip()
+        if not actual.startswith(f"Python {version}."):
+            raise CampaignError(
+                f"{interpreter}: expected Python {version}, got {actual}"
+            )
+        interpreters[name] = {"version": actual, "path": interpreter}
+    return interpreters
+
+
 def run_campaign() -> dict:
     host = assert_gate_host()
     require_clean_source(ROOT)
@@ -167,16 +192,8 @@ def run_campaign() -> dict:
         "cases": [],
     }
     try:
-        interpreter = os.environ.get("SC_BENCH_PYTHON", "/usr/bin/python3")
-        version = subprocess.run(
-            [interpreter, "--version"], text=True, capture_output=True, check=False
-        )
-        payload["hook_python"] = (
-            (version.stdout or version.stderr).strip()
-            if version.returncode == 0
-            else "unavailable"
-        )
-        payload["hook_python_interpreter"] = interpreter
+        interpreters = python_interpreters()
+        payload["hook_pythons"] = interpreters
         result = subprocess.run(
             [
                 "cargo",
@@ -191,6 +208,13 @@ def run_campaign() -> dict:
             text=True,
             capture_output=True,
             check=False,
+            env={
+                **os.environ,
+                **{
+                    f"SC_BENCH_PYTHON_{name[6:].replace('.', '_')}": info["path"]
+                    for name, info in interpreters.items()
+                },
+            },
         )
         if result.returncode:
             raise CampaignError(
@@ -205,7 +229,14 @@ def run_campaign() -> dict:
         payload["status"] = "MEASURED"
         validate_gate(payload)
         payload["status"] = "PASS"
-    except (CampaignError, OSError, ValueError, KeyError, TypeError) as exc:
+    except (
+        CampaignError,
+        OSError,
+        ValueError,
+        KeyError,
+        TypeError,
+        subprocess.CalledProcessError,
+    ) as exc:
         payload["status"] = "FAIL"
         payload["error"] = str(exc)
     REPORT_DIR.mkdir(parents=True, exist_ok=True)

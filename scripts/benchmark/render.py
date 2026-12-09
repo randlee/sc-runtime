@@ -94,8 +94,10 @@ def apply_hook_thresholds(runs):
         if run["kind"] != "hook":
             continue
         verdicts = []
+        series = set()
         for chart in run["charts"]:
             for point in chart["data"]["points"]:
+                series.add(point["series"])
                 ceiling = ceilings[point["series"]]
                 point["ceiling"] = ceiling
                 point["floor"] = None
@@ -116,7 +118,22 @@ def apply_hook_thresholds(runs):
         if run["run"]["verdict"] != "FAIL":
             run["run"]["verdict"] = (
                 "PASS"
-                if len(verdicts) == len(ceilings) and "FAIL" not in verdicts
+                if (
+                    series
+                    == {
+                        f"{kind}-{state}"
+                        for kind in ("monty", "python", "process")
+                        for state in ("cold", "warm")
+                    }
+                    or series
+                    == {
+                        f"{kind}-{state}"
+                        for kind in ("monty", "python3.11", "python3.15", "process")
+                        for state in ("cold", "warm")
+                    }
+                )
+                and len(series) == len(verdicts)
+                and "FAIL" not in verdicts
                 else "FAIL"
             )
         run["run"]["verdict_origin"] = "Median latency at or below configured ceilings"

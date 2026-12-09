@@ -29,7 +29,7 @@ fn cron(db: &SharedDb, kind: &str) -> Cron<SharedDb> {
         "monty" => Box::new(monty_invoke::MontyInvoker::new(
             monty_types::ResourceLimits::default(),
         )),
-        "python" => Box::new(PythonInvoker),
+        "python3.11" | "python3.15" => Box::new(PythonInvoker),
         "process" => Box::new(ProcessInvoker),
         _ => panic!("unknown benchmark kind"),
     };
@@ -45,12 +45,19 @@ async fn main() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .parent()
         .unwrap();
-    let python = std::env::var("SC_BENCH_PYTHON").unwrap_or_else(|_| "/usr/bin/python3".into());
+    let python311 =
+        std::env::var("SC_BENCH_PYTHON_3_11").expect("SC_BENCH_PYTHON_3_11 is required");
+    let python315 =
+        std::env::var("SC_BENCH_PYTHON_3_15").expect("SC_BENCH_PYTHON_3_15 is required");
     let cases = [
         ("monty", json!({"source":"[{'n': input['n'] + 1}]"})),
         (
-            "python",
-            json!({"script":root.join("hook.py"), "interpreter":python, "args":[]}),
+            "python3.11",
+            json!({"script":root.join("hook.py"), "interpreter":python311, "args":[]}),
+        ),
+        (
+            "python3.15",
+            json!({"script":root.join("hook.py"), "interpreter":python315, "args":[]}),
         ),
         (
             "process",
@@ -68,7 +75,12 @@ async fn main() {
                 name: kind.into(),
                 cron: "@hourly".into(),
                 job: Job {
-                    kind: JobKind::new(kind).unwrap(),
+                    kind: JobKind::new(if kind.starts_with("python") {
+                        "python"
+                    } else {
+                        kind
+                    })
+                    .unwrap(),
                     spec,
                     timeout: Duration::from_secs(30),
                 },

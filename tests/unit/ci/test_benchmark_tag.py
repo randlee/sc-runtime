@@ -311,7 +311,7 @@ class BenchmarkTagGateTests(unittest.TestCase):
                 "cold_ns": [100_000] * 50,
                 "warm_ns": [100_000] * 50,
             }
-            for kind in ("monty", "python", "process")
+            for kind in ("monty", "python3.11", "python3.15", "process")
         ]
         with (
             patch.dict("os.environ", {"SC_BENCHMARK_TAG": selected}),
@@ -319,6 +319,9 @@ class BenchmarkTagGateTests(unittest.TestCase):
             patch.object(hook, "REPORT_DIR", self.root / GATE.REPORTS),
             patch.object(hook, "assert_gate_host", return_value="rand-m5"),
             patch.object(hook, "require_clean_source"),
+            patch.object(
+                hook.shutil, "which", side_effect=lambda name: "/mock/" + name
+            ),
             patch.object(
                 hook,
                 "command",
@@ -329,6 +332,7 @@ class BenchmarkTagGateTests(unittest.TestCase):
                 "run",
                 side_effect=[
                     SimpleNamespace(returncode=0, stdout="Python 3.11.0", stderr=""),
+                    SimpleNamespace(returncode=0, stdout="Python 3.15.0", stderr=""),
                     SimpleNamespace(
                         returncode=0, stdout=json.dumps({"cases": cases}), stderr=""
                     ),
@@ -352,8 +356,10 @@ class BenchmarkTagGateTests(unittest.TestCase):
             {
                 "monty-cold": 0.5,
                 "monty-warm": 0.25,
-                "python-cold": 60.0,
-                "python-warm": 60.0,
+                "python3.11-cold": 60.0,
+                "python3.11-warm": 60.0,
+                "python3.15-cold": 60.0,
+                "python3.15-warm": 60.0,
                 "process-cold": 8.0,
                 "process-warm": 8.0,
             },
@@ -647,6 +653,64 @@ class BenchmarkTagGateTests(unittest.TestCase):
                 )
                 with self.assertRaisesRegex(hook.CampaignError, "median exceeds"):
                     hook.validate_gate(at_limit)
+
+    def test_versioned_hook_cases_have_independent_ceilings(self):
+        self.tag()
+        self.reports()
+        payload = json.loads(
+            (
+                self.root / GATE.REPORTS / "20260101T000000Z-rand-m5.campaign.json"
+            ).read_text()
+        )
+        legacy = next(case for case in payload["cases"] if case["kind"] == "python")
+        payload["cases"].remove(legacy)
+        for version in ("3.11", "3.15"):
+            case = copy.deepcopy(legacy)
+            case["kind"] = "python" + version
+            payload["cases"].append(case)
+        hook = GATE.module_at(
+            self.root, "versioned_hook", "scripts/benchmark/hook/campaign.py"
+        )
+        hook.validate_gate(payload)
+        for version in ("3.11", "3.15"):
+            for state in ("cold", "warm"):
+                with self.subTest(version=version, state=state):
+                    candidate = copy.deepcopy(payload)
+                    case = next(
+                        c for c in candidate["cases"] if c["kind"] == "python" + version
+                    )
+                    case[f"{state}_ns"] = [60_000_000] * 50
+                    case[f"{state}_median_ms"], case[f"{state}_p99_ms"] = (
+                        hook.percentiles(case[f"{state}_ns"])
+                    )
+                    hook.validate_gate(candidate)
+                    case[f"{state}_ns"] = [60_000_001] * 50
+                    case[f"{state}_median_ms"], case[f"{state}_p99_ms"] = (
+                        hook.percentiles(case[f"{state}_ns"])
+                    )
+                    with self.assertRaisesRegex(hook.CampaignError, "median exceeds"):
+                        hook.validate_gate(candidate)
+
+    def test_required_interpreter_missing_or_wrong_version(self):
+        hook = GATE.module_at(
+            self.root, "hook_pythons", "scripts/benchmark/hook/campaign.py"
+        )
+        with (
+            patch.dict("os.environ", {"SC_BENCH_PYTHON_3_11": "/missing/python"}),
+            patch.object(hook.shutil, "which", return_value=None),
+        ):
+            with self.assertRaisesRegex(hook.CampaignError, "python3.11 not found"):
+                hook.python_interpreters()
+        with (
+            patch.object(hook.shutil, "which", return_value="/wrong/python"),
+            patch.object(
+                hook.subprocess,
+                "run",
+                return_value=SimpleNamespace(stdout="Python 3.9.0", stderr=""),
+            ),
+        ):
+            with self.assertRaisesRegex(hook.CampaignError, "expected Python 3.11"):
+                hook.python_interpreters()
 
     def test_hook_host_validation_keeps_the_local_override(self):
         hook = GATE.module_at(
