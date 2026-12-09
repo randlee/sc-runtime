@@ -14,8 +14,10 @@ import argparse
 import importlib.util
 import json
 import math
+import os
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -69,7 +71,7 @@ def tag_commit(root: Path, tag: str) -> str:
     return commit
 
 
-def require_added_after(root: Path, commit: str, path: str) -> None:
+def added_commit(root: Path, commit: str, path: str) -> str:
     added = output(
         root, "log", "--diff-filter=A", "--format=%H", "HEAD", "--", path
     ).splitlines()
@@ -79,10 +81,77 @@ def require_added_after(root: Path, commit: str, path: str) -> None:
         or git(root, "merge-base", "--is-ancestor", commit, added[-1]).returncode
     ):
         raise GateError(f"evidence {path} was not committed after the benchmark tag")
-    if output(
-        root, "log", "--diff-filter=MDR", "--format=%H", "HEAD", "--", path
-    ).strip():
-        raise GateError(f"committed evidence {path} was changed after publication")
+    return added[-1]
+
+
+def without_run_notes(payload: dict) -> dict:
+    result = json.loads(json.dumps(payload))
+    run = result.get("run", {})
+    run.pop("note", None)
+    run.pop("notes", None)
+    return result
+
+
+def verify_panel_history(root: Path, commit: str, path: str, payload: dict) -> None:
+    first = added_commit(root, commit, path)
+    original = json.loads(output(root, "show", f"{first}:{path}"))
+    if without_run_notes(original) != without_run_notes(payload):
+        raise GateError(f"committed evidence {path} changed beyond run notes")
+
+
+def rendered_bytes(root: Path, paths: list[str]) -> dict[str, bytes]:
+    """Render committed benchmark inputs in isolation and return requested files."""
+    with tempfile.TemporaryDirectory(prefix="benchmark-gate-") as temp_name:
+        temp = Path(temp_name)
+        archive = subprocess.run(
+            [
+                "git",
+                "archive",
+                "HEAD",
+                "scripts/benchmark/render.py",
+                "scripts/benchmark/thresholds.py",
+                "scripts/benchmark/report_pack",
+                "release/benchmark-thresholds.toml",
+                f"{REPORTS}/data",
+            ],
+            cwd=root,
+            stdout=subprocess.PIPE,
+            check=True,
+            timeout=60,
+        )
+        subprocess.run(
+            ["tar", "-x", "-C", str(temp)],
+            input=archive.stdout,
+            check=True,
+            timeout=60,
+        )
+        env = dict(os.environ)
+        env["PYTHONPATH"] = str(temp / "scripts/benchmark")
+        try:
+            subprocess.run(
+                [sys.executable, str(temp / "scripts/benchmark/render.py")],
+                cwd=temp,
+                env=env,
+                check=True,
+                capture_output=True,
+                text=True,
+                timeout=180,
+            )
+        except subprocess.CalledProcessError as exc:
+            raise GateError(f"benchmark renderer failed: {exc.stderr.strip()}") from exc
+        return {path: (temp / path).read_bytes() for path in paths}
+
+
+def verify_rendered_reports(root: Path, commit: str, kind: str, panel: dict) -> None:
+    run = panel["run"]
+    page = f"{REPORTS}/{kind}-{run['title']}.xhtml"
+    release_page = f"{REPORTS}/{kind}-{panel['release']}.html"
+    added_commit(root, commit, page)
+    expected = rendered_bytes(root, [page, release_page])
+    for path, content in expected.items():
+        actual = output(root, "show", f"HEAD:{path}").encode()
+        if actual != content:
+            raise GateError(f"committed report {path} differs from renderer output")
 
 
 def campaign_naming(root: Path, commit: str, kind: str) -> tuple[str, dict]:
@@ -91,7 +160,7 @@ def campaign_naming(root: Path, commit: str, kind: str) -> tuple[str, dict]:
         if Path(path).name.startswith(kind + "-") and path.endswith(".json"):
             payload = json.loads(output(root, "show", f"HEAD:{path}"))
             if payload.get("run", {}).get("provenance", {}).get("commit") == commit:
-                require_added_after(root, commit, path)
+                verify_panel_history(root, commit, path, payload)
                 return path, payload
     raise GateError(f"no committed {kind} panel names commit {commit}")
 
@@ -173,9 +242,9 @@ def verify_panel(
         ):
             raise ValueError(f"{kind} {name} has invalid sample count or verdict")
     page = f"{REPORTS}/{kind}-{run['title']}.xhtml"
-    require_added_after(root, commit, page)
     if not output(root, "show", f"HEAD:{page}").strip():
         raise ValueError(f"{kind} panel page is empty")
+    verify_rendered_reports(root, commit, kind, panel)
 
 
 def check(root: Path = ROOT) -> str:

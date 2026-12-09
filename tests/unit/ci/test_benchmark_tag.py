@@ -42,10 +42,15 @@ class BenchmarkTagGateTests(unittest.TestCase):
         for name in (
             "scripts/benchmark/thresholds.py",
             "release/benchmark-thresholds.toml",
+            "scripts/benchmark/render.py",
         ):
             target = self.root / name
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ROOT / name, target)
+        shutil.copytree(
+            ROOT / "scripts/benchmark/report_pack",
+            self.root / "scripts/benchmark/report_pack",
+        )
         self.thresholds = load_thresholds(self.root)
         self.measured = self.commit("measured source")
 
@@ -104,6 +109,7 @@ class BenchmarkTagGateTests(unittest.TestCase):
             )
             if kind == "sqlite":
                 panel["zero_errors"] = {"write": True, "transaction": True}
+            panel["what_is_tested"] = "Benchmark test panel."
             panels[kind] = panel
         return panels
 
@@ -111,8 +117,32 @@ class BenchmarkTagGateTests(unittest.TestCase):
         for kind, panel in panels.items():
             name = f"{kind}-{panel['run']['title']}"
             self.write(f"site/reports/benchmark/data/{name}.json", json.dumps(panel))
-            self.write(f"site/reports/benchmark/{name}.xhtml", "<html>panel</html>")
+        subprocess.run(
+            [sys.executable, "scripts/benchmark/render.py"],
+            cwd=self.root,
+            check=True,
+            capture_output=True,
+            text=True,
+            timeout=180,
+        )
         self.commit("record panels")
+
+    def rewrite_panels(self, panels, message):
+        for kind, panel in panels.items():
+            name = f"{kind}-{panel['run']['title']}"
+            self.write(
+                f"site/reports/benchmark/data/{name}.json",
+                json.dumps(panel),
+            )
+        subprocess.run(
+            [sys.executable, "scripts/benchmark/render.py"],
+            cwd=self.root,
+            check=True,
+            capture_output=True,
+            text=True,
+            timeout=180,
+        )
+        self.commit(message)
 
     def test_tag_passes(self):
         self.tag()
@@ -160,6 +190,49 @@ class BenchmarkTagGateTests(unittest.TestCase):
                         path,
                         panel,
                     )
+
+    def test_notes_only_panel_edit_and_renderer_output_pass(self):
+        self.tag()
+        panels = self.panels()
+        self.write_panels(panels)
+        panels["sqlite"]["run"]["notes"].append("load context")
+        self.rewrite_panels(panels, "add run note and regenerate reports")
+        self.assertIn(self.measured, GATE.check(self.root))
+
+    def test_median_edit_fails(self):
+        self.tag()
+        panels = self.panels()
+        self.write_panels(panels)
+        point = next(
+            point
+            for chart in panels["sqlite"]["charts"]
+            for point in chart["data"]["points"]
+            if point["series"] == "write"
+        )
+        point["median"] += 1
+        self.rewrite_panels(panels, "change median")
+        with self.assertRaisesRegex(GATE.GateError, "changed beyond run notes"):
+            GATE.check(self.root)
+
+    def test_provenance_edit_fails(self):
+        self.tag()
+        panels = self.panels()
+        self.write_panels(panels)
+        panels["sqlite"]["run"]["provenance"]["account"] = "other"
+        self.rewrite_panels(panels, "change provenance")
+        with self.assertRaisesRegex(GATE.GateError, "changed beyond run notes"):
+            GATE.check(self.root)
+
+    def test_hand_edited_xhtml_fails(self):
+        self.tag()
+        self.write_panels(self.panels())
+        page = (
+            self.root / "site/reports/benchmark/sqlite-20260101T000000Z-rand-m5.xhtml"
+        )
+        page.write_text(page.read_text(encoding="utf-8") + "<!-- hand edit -->")
+        self.commit("hand edit report")
+        with self.assertRaisesRegex(GATE.GateError, "differs from renderer output"):
+            GATE.check(self.root)
 
 
 if __name__ == "__main__":
