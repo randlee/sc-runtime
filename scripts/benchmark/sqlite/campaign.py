@@ -14,10 +14,7 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "scripts/benchmark"))
 from source_state import on_controlled_host, require_clean_source  # noqa: E402
 
-RUNNER = (
-    ROOT
-    / "docs/benchmarks/phase-g/sqlite-copy-results/20261206T001158Z-rand-m5/measured-campaign.py.txt"
-)
+RUNNER = ROOT / "scripts/benchmark/sqlite/measured_campaign.py"
 MANIFEST = ROOT / "scripts/benchmark/sqlite/runtime/Cargo.toml"
 RESULTS = ROOT / "docs/benchmarks/phase-h/sqlite-write-results"
 REFERENCE = "08db61f4f4e5057b1f6b77301a9a6766b2224a1d"
@@ -80,8 +77,9 @@ def run_campaign() -> Path:
             "runtime probe missing after release build; check CARGO_TARGET_DIR"
         )
     name = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ-rand-m5")
-    output = RESULTS / name
-    output.mkdir(parents=True, exist_ok=False)
+    output = ROOT / "site/reports/benchmark/data/sqlite" / f"{name}-report-4.json"
+    if output.exists():
+        raise ValueError(f"refusing to overwrite {output}")
     cmd = [
         sys.executable,
         str(RUNNER),
@@ -94,23 +92,19 @@ def run_campaign() -> Path:
         "--reference-source",
         str(reference_source),
         "--output",
-        str(output / "campaign.json"),
+        str(output),
     ]
-    with (
-        (output / "samples.jsonl").open("w", encoding="utf-8") as samples,
-        (output / "stderr.log").open("w", encoding="utf-8") as errors,
-    ):
-        result = subprocess.run(
-            cmd, cwd=ROOT, stdout=samples, stderr=errors, check=False
-        )
-    (output / "runtime-sha256.txt").write_text(
-        hashlib.sha256(runtime.read_bytes()).hexdigest() + "\n", encoding="utf-8"
+    result = subprocess.run(cmd, cwd=ROOT, check=False)
+    subprocess.run(
+        [sys.executable, str(ROOT / "scripts/reports/benchmark/render.py")],
+        cwd=ROOT,
+        check=True,
     )
+    print(f"retained {output.relative_to(ROOT)}")
     if result.returncode:
         raise ValueError(
-            f"SQLite campaign failed ({result.returncode}); raw evidence retained at {output}"
+            f"SQLite campaign failed ({result.returncode}); report retained at {output}"
         )
-    print(f"retained {output.relative_to(ROOT)}")
     return output
 
 
@@ -122,43 +116,14 @@ def main() -> int:
     args = parser.parse_args()
     campaigns = sorted(RESULTS.glob("*-rand-m5/campaign.json"))
     if args.publish:
-        if not campaigns:
-            raise ValueError("no measured SQLite campaign to publish")
         subprocess.run(
-            [
-                sys.executable,
-                str(ROOT / "scripts/benchmark/sqlite/publish.py"),
-                str(campaigns[-1]),
-            ],
-            cwd=ROOT,
-            check=True,
+            ["git", "add", "--", "site/reports/benchmark"], cwd=ROOT, check=True
         )
-        subprocess.run(
-            [
-                "git",
-                "add",
-                "--",
-                "docs/benchmarks/phase-h",
-                "site/reports/benchmark-sqlite",
-            ],
-            cwd=ROOT,
-            check=True,
-        )
-        print("staged SQLite evidence; commit it yourself")
+        print("staged SQLite report; commit it yourself")
     elif args.show:
-        print(campaigns[-1] if campaigns else "no SQLite campaigns")
+        print(ROOT / "site/reports/benchmark")
     else:
-        output = run_campaign()
-        subprocess.run(
-            [
-                sys.executable,
-                str(ROOT / "scripts/benchmark/sqlite/publish.py"),
-                str(output / "campaign.json"),
-            ],
-            cwd=ROOT,
-            check=True,
-        )
-        print("run benchmark-publish sqlite to stage the report and raw evidence")
+        run_campaign()
     return 0
 
 

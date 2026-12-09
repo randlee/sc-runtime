@@ -4,12 +4,14 @@ import importlib.util
 import json
 from pathlib import Path
 import statistics
+import subprocess
+import hashlib
 import tomllib
 import unittest
 
 ROOT = Path(__file__).resolve().parents[3]
 spec = importlib.util.spec_from_file_location(
-    "report_convert", ROOT / "scripts/reports/benchmark/convert.py"
+    "report_convert", ROOT / "scripts/benchmark/report_data.py"
 )
 converter = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(converter)
@@ -22,18 +24,61 @@ class ReportDataTests(unittest.TestCase):
         self.assertEqual(result["p99"], 10)
         self.assertEqual(result["sigma"], statistics.pstdev([1, 2, 9, 10]))
 
-    def test_each_conversion_matches_retained_git_input(self):
-        config = tomllib.loads((ROOT / converter.CONFIG).read_text())
-        for path in (ROOT / "site/reports/benchmark/data").glob("*/*-report-3.json"):
+    def test_each_migrated_campaign_matches_retained_git_input(self):
+        for path in (ROOT / "site/reports/benchmark/data").glob("*/*-report-4.json"):
             with self.subTest(path=path.name):
                 actual = json.loads(path.read_text())
-                original = converter.convert_file(
-                    ROOT,
-                    actual["source"]["files"][0]["path"],
-                    actual["provenance"]["benchmark"],
-                    config,
+                for source in actual["source"]["files"]:
+                    raw = subprocess.check_output(
+                        ["git", "show", source["commit"] + ":" + source["path"]],
+                        cwd=ROOT,
+                    )
+                    self.assertEqual(hashlib.sha256(raw).hexdigest(), source["sha256"])
+                    self.assertEqual(
+                        subprocess.check_output(
+                            [
+                                "git",
+                                "rev-parse",
+                                source["commit"] + ":" + source["path"],
+                            ],
+                            cwd=ROOT,
+                            text=True,
+                        ).strip(),
+                        source["blob"],
+                    )
+                first = actual["source"]["files"][0]
+                raw = json.loads(
+                    subprocess.check_output(
+                        ["git", "show", first["commit"] + ":" + first["path"]], cwd=ROOT
+                    )
                 )
-                self.assertEqual(actual, original)
+                if actual["provenance"]["benchmark"] == "sqlite":
+                    for metric in actual["metrics"]:
+                        stored = metric["sides"]["sc-runtime"]["runs"]
+                        measured = raw["cases"][metric["id"]]["runs"]["sc-runtime"]
+                        self.assertEqual(len(stored), len(measured))
+                        for observed, sample in zip(stored, measured):
+                            self.assertEqual(
+                                observed["interval_rates"], sample["interval_rates"]
+                            )
+                            for key in (
+                                "repetition",
+                                "execution_index",
+                                "seconds",
+                                "admitted",
+                                "completed",
+                                "rows_found",
+                                "errors",
+                                "interval_count",
+                            ):
+                                self.assertEqual(observed[key], sample[key])
+                else:
+                    cases = {case["kind"]: case for case in raw["cases"]}
+                    for metric in actual["metrics"]:
+                        kind, state = metric["id"].rsplit("-", 1)
+                        self.assertEqual(
+                            metric["sides"][kind]["samples"], cases[kind][state + "_ns"]
+                        )
 
     def test_current_sqlite_values_preserve_full_precision(self):
         data = json.loads(
@@ -82,7 +127,9 @@ class ReportDataTests(unittest.TestCase):
         for report in reports[:-1]:
             entry = report["source"]["files"][0]
             raw = json.loads(
-                converter.git(ROOT, "show", entry["commit"] + ":" + entry["path"])
+                subprocess.check_output(
+                    ["git", "show", entry["commit"] + ":" + entry["path"]], cwd=ROOT
+                )
             )
             prior.append(
                 statistics.median(
@@ -146,15 +193,18 @@ class ReportDataTests(unittest.TestCase):
             self.assertEqual([n.rsplit("-", 1)[1] for n in names], ["cold", "warm"])
 
     def test_what_is_tested_comes_from_config_on_every_page_and_chart(self):
-        config = tomllib.loads((ROOT / converter.CONFIG).read_text())
-        base = ROOT / "site/reports/benchmark/pages"
-        for path in base.glob("*.json"):
+        config = tomllib.loads((ROOT / "release/benchmark-report.toml").read_text())
+        base = ROOT / "site/reports/benchmark"
+        paths = [base / "pages/index.json", *(base / "data").glob("*/*-report-4.json")]
+        for path in paths:
             page = json.loads(path.read_text())
+            if "ui" not in page:
+                continue
             with self.subTest(page=path.name):
                 benchmarks = (
                     ["sqlite", "hook"]
                     if path.name == "index.json"
-                    else [path.name.split("-")[0]]
+                    else [page["provenance"]["benchmark"]]
                 )
                 self.assertEqual(
                     [b["title"] for b in page["tested"]],

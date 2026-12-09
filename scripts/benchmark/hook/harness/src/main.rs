@@ -45,23 +45,28 @@ async fn main() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .parent()
         .unwrap();
-    let python = std::env::var("SC_BENCH_PYTHON").unwrap_or_else(|_| "/usr/bin/python3".into());
-    let cases = [
-        ("monty", json!({"source":"[{'n': input['n'] + 1}]"})),
-        (
+    let python_paths: Vec<_> = std::env::split_paths(
+        &std::env::var_os("SC_BENCH_PYTHON").unwrap_or_else(|| "/usr/bin/python3".into()),
+    )
+    .collect();
+    let mut cases = vec![("monty", json!({"source":"[{'n': input['n'] + 1}]"}), None)];
+    for python in python_paths {
+        cases.push((
             "python",
             json!({"script":root.join("hook.py"), "interpreter":python, "args":[]}),
-        ),
-        (
-            "process",
-            json!({"argv":["/bin/bash",root.join("hook.sh")]}),
-        ),
-    ];
+            Some(python),
+        ));
+    }
+    cases.push((
+        "process",
+        json!({"argv":["/bin/bash",root.join("hook.sh")]}),
+        None,
+    ));
     let db =
         SharedDb::open_in_memory_with_observability(Arc::new(Observer)).expect("open database");
     db.apply_schema("CREATE TABLE sc_cron_schedules(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, body TEXT NOT NULL)").expect("create schedule table");
     let mut output = Vec::new();
-    for (kind, spec) in cases {
+    for (kind, spec, interpreter) in cases {
         let initial = cron(&db, kind);
         let id = initial
             .add(NewSchedule {
@@ -97,7 +102,7 @@ async fn main() {
             assert_eq!(result, vec![json!({"n":42})]);
         }
         output.push(
-            json!({"kind":kind,"input":{"n":41},"output":[{"n":42}],"cold_ns":cold,"warm_ns":warm}),
+            json!({"kind":kind,"input":{"n":41},"output":[{"n":42}],"cold_ns":cold,"warm_ns":warm,"interpreter":interpreter}),
         );
     }
     println!("{}", json!({"cases":output}));

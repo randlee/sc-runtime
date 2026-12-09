@@ -1,6 +1,7 @@
 """Both benchmark campaigns must describe a tagged, unchanged build."""
 
 import copy
+import hashlib
 import importlib.util
 import json
 import os
@@ -36,7 +37,8 @@ class BenchmarkTagGateTests(unittest.TestCase):
         self.write(".gitignore", "__pycache__/\n")
         self.write("Cargo.toml", '[workspace.package]\nversion = "1.2.3"\n')
         for name in (
-            "scripts/reports/benchmark/convert.py",
+            "scripts/benchmark/report_data.py",
+            "scripts/reports/benchmark/pages.py",
             "release/benchmark-report.toml",
             "release/benchmark-provenance/rand-m5-20261208.json",
             "scripts/benchmark/check_gate.py",
@@ -92,7 +94,7 @@ class BenchmarkTagGateTests(unittest.TestCase):
             )
             cases = []
             for kind in ("monty", "python", "process"):
-                samples = [1_000_000] * 50
+                samples = [100_000 if kind == "monty" else 1_000_000] * 50
                 cases.append(
                     dict(
                         kind=kind,
@@ -100,10 +102,10 @@ class BenchmarkTagGateTests(unittest.TestCase):
                         output=[{"n": 42}],
                         cold_ns=samples,
                         warm_ns=samples,
-                        cold_median_ms=1.0,
-                        cold_p99_ms=1.0,
-                        warm_median_ms=1.0,
-                        warm_p99_ms=1.0,
+                        cold_median_ms=statistics.median(samples) / 1_000_000,
+                        cold_p99_ms=samples[-1] / 1_000_000,
+                        warm_median_ms=statistics.median(samples) / 1_000_000,
+                        warm_p99_ms=samples[-1] / 1_000_000,
                     )
                 )
             payload = dict(
@@ -238,7 +240,7 @@ class BenchmarkTagGateTests(unittest.TestCase):
 
     def publish_data(self):
         converter = GATE.module_at(
-            self.root, "test_converter", "scripts/reports/benchmark/convert.py"
+            self.root, "test_converter", "scripts/benchmark/report_data.py"
         )
         config = tomllib.loads(
             (self.root / "release/benchmark-report.toml").read_text()
@@ -254,12 +256,27 @@ class BenchmarkTagGateTests(unittest.TestCase):
                 if (self.root / target).exists():
                     continue
                 raw = json.loads(path.read_text())
-                result = converter.convert_file(
-                    self.root,
-                    str(path.relative_to(self.root)),
-                    benchmark,
-                    dict(config, source_commit=commit),
-                )
+                raw["format"] = 1 if benchmark == "sqlite" else None
+                result = converter.build_report(raw, benchmark, name, config)
+                result["revision"] = 3
+                paths = [str(path.relative_to(self.root))]
+                if raw.get("raw_campaign"):
+                    paths += [raw["raw_campaign"], raw["raw_samples"]]
+                result["source"] = {
+                    "files": [
+                        {
+                            "commit": commit,
+                            "path": item,
+                            "blob": self.git("rev-parse", f"{commit}:{item}"),
+                            "sha256": hashlib.sha256(
+                                subprocess.check_output(
+                                    ["git", "show", f"{commit}:{item}"], cwd=self.root
+                                )
+                            ).hexdigest(),
+                        }
+                        for item in paths
+                    ]
+                }
                 self.write(target, json.dumps(result))
         self.commit("report data")
 
@@ -356,22 +373,38 @@ class BenchmarkTagGateTests(unittest.TestCase):
         hook = GATE.module_at(
             self.root, "selected_hook", "scripts/benchmark/hook/campaign.py"
         )
-        cases = [
-            {
-                "kind": kind,
-                "input": {"n": 41},
-                "output": [{"n": 42}],
-                "cold_ns": [1_000_000] * 50,
-                "warm_ns": [1_000_000] * 50,
-            }
-            for kind in ("monty", "python", "process")
-        ]
+        cases = []
+        for kind, interpreter in (
+            ("monty", None),
+            ("python", "/python3.11"),
+            ("python", "/python3.15"),
+            ("process", None),
+        ):
+            samples = [100_000 if kind == "monty" else 1_000_000] * 50
+            cases.append(
+                {
+                    "kind": kind,
+                    "interpreter": interpreter,
+                    "input": {"n": 41},
+                    "output": [{"n": 42}],
+                    "cold_ns": samples,
+                    "warm_ns": samples,
+                }
+            )
         with (
             patch.dict("os.environ", {"SC_BENCHMARK_TAG": selected}),
             patch.object(hook, "ROOT", self.root),
             patch.object(hook, "REPORT_DIR", self.root / GATE.REPORTS),
             patch.object(hook, "assert_gate_host", return_value="rand-m5"),
             patch.object(hook, "require_clean_source"),
+            patch.object(
+                hook,
+                "python_interpreter",
+                side_effect=[
+                    {"interpreter": "/python3.11", "version": "Python 3.11.0"},
+                    {"interpreter": "/python3.15", "version": "Python 3.15.0"},
+                ],
+            ),
             patch.object(
                 hook, "command", side_effect=[self.measured, "rustc 1.98.1 test"]
             ),
@@ -384,8 +417,12 @@ class BenchmarkTagGateTests(unittest.TestCase):
             ),
         ):
             payload = hook.run_campaign()
-        written = next((self.root / GATE.REPORTS).glob("*.campaign.json"))
-        self.assertEqual(json.loads(written.read_text())["benchmark_tag"], selected)
+        written = next(
+            (self.root / "site/reports/benchmark/data/hook").glob("*-report-4.json")
+        )
+        self.assertEqual(
+            json.loads(written.read_text())["provenance"]["benchmark_tag"], selected
+        )
         self.assertEqual(payload["benchmark_tag"], selected)
 
         self.reports(hook=False, tag=selected)

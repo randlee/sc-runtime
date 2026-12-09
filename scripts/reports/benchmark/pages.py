@@ -139,11 +139,19 @@ def provenance_rows(report):
     rows.extend(
         dict(
             label=label,
-            value=fmt(p["attestation"]["machine"][key])
-            + " · attested at conversion (rand-m5)",
+            value=fmt(
+                p.get("attestation", {}).get("machine", p.get("machine", {})).get(key)
+            )
+            + (" · attested at conversion (rand-m5)" if "attestation" in p else ""),
         )
         for key, label in UI["machine_labels"].items()
     )
+    for python in p.get("python_versions", []):
+        rows.append(
+            dict(
+                label="Python", value=python["version"] + " · " + python["interpreter"]
+            )
+        )
     if "python" in p:
         marker = (
             ""
@@ -400,10 +408,11 @@ def slug(value):
     return re.sub(r"[^A-Za-z0-9.-]+", "-", value)
 
 
-def build_pages(root, reports, config):
+def build_pages(root, reports, config, write_index=True):
     base = root / ROOT_PATH
     pages = base / "pages"
     pages.mkdir(parents=True, exist_ok=True)
+    rendered_pages = {}
     groups = {}
     for report in reports:
         groups.setdefault(
@@ -415,10 +424,9 @@ def build_pages(root, reports, config):
         runs = sorted(runs, key=lambda r: r["provenance"]["utc"], reverse=True)
         if len({r["provenance"]["utc"] for r in runs}) != len(runs):
             raise ValueError("ambiguous final run")
-        # Untagged campaigns remain in summary charts, without a run page.
         if release == UNAVAILABLE:
             continue
-        filename = benchmark + "-" + slug(release)
+        filename = benchmark + "-" + runs[0]["provenance"]["campaign_id"]
         final.append(runs[0])
         run_links.append(
             dict(label=benchmark + " · " + release, href=filename + ".html")
@@ -428,7 +436,7 @@ def build_pages(root, reports, config):
                 title=r["provenance"]["campaign_id"],
                 time=r["provenance"]["utc"],
                 verdict=r["verdict"],
-                note=r["recorded_flag_note"],
+                note=r.get("error") or r["recorded_flag_note"],
                 verdict_origin=r["verdict_origin"],
                 rows=rows_for(r),
                 provenance=provenance_rows(r),
@@ -450,6 +458,7 @@ def build_pages(root, reports, config):
             ]
         else:
             raise ValueError("unknown benchmark " + benchmark)
+        charts = [chart for chart in charts if chart]
         for chart in charts:
             chart["tested"] = chart_tested(config, benchmark, chart)
         page = dict(
@@ -466,13 +475,11 @@ def build_pages(root, reports, config):
             percentile_method=runs[0]["percentile_method"],
             provenance_note="Attested fields: attested at conversion (rand-m5). Details are retained in the JSON.",
             source_data=[
-                f"../data/{benchmark}/{r['provenance']['campaign_id']}-report-3.json"
+                f"../data/{benchmark}/{r['provenance']['campaign_id']}-report-{r['revision']}.json"
                 for r in runs
             ],
         )
-        (pages / (filename + ".json")).write_text(
-            json.dumps(page, indent=2, allow_nan=False) + "\n"
-        )
+        rendered_pages[filename] = page
     final.sort(key=lambda r: r["provenance"]["utc"])
     latest = {}
     for r in final:
@@ -482,6 +489,8 @@ def build_pages(root, reports, config):
         if benchmark not in latest:
             continue
         r = latest[benchmark]
+        if not r["metrics"]:
+            continue
         m = next(
             (m for m in r["metrics"] if m["id"] in ("write", "monty-warm")),
             r["metrics"][0],
@@ -495,7 +504,7 @@ def build_pages(root, reports, config):
                     fmt(metric_value(m), benchmark == "sqlite") + " " + m["unit"],
                     r["verdict"],
                 ],
-                href=benchmark + "-" + slug(r["release"]) + ".html",
+                href=benchmark + "-" + r["provenance"]["campaign_id"] + ".html",
                 verdict=r["verdict"],
             )
         )
@@ -546,10 +555,12 @@ def build_pages(root, reports, config):
         percentile_method=reports[0]["percentile_method"],
         provenance_note="",
         source_data=[
-            f"../data/{r['provenance']['benchmark']}/{r['provenance']['campaign_id']}-report-3.json"
+            f"../data/{r['provenance']['benchmark']}/{r['provenance']['campaign_id']}-report-{r['revision']}.json"
             for r in reports
         ],
     )
-    (pages / "index.json").write_text(
-        json.dumps(page, indent=2, allow_nan=False) + "\n"
-    )
+    if write_index:
+        (pages / "index.json").write_text(
+            json.dumps(page, indent=2, allow_nan=False) + "\n"
+        )
+    return rendered_pages

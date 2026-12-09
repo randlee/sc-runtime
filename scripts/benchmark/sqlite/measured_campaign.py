@@ -11,6 +11,8 @@ import statistics
 import subprocess
 import sys
 import unittest
+import tomllib
+from datetime import datetime, timezone
 from pathlib import Path
 
 CASES = ("write", "transaction")
@@ -35,8 +37,8 @@ def rate(sample):
 
 
 def verdict(case, samples):
-    if any(len(samples[side]) != 10 for side in SIDES):
-        raise ValueError("ten repetitions required on both sides")
+    if any(len(samples[side]) != 11 for side in SIDES):
+        raise ValueError("eleven repetitions required on both sides")
     rates = {side: [rate(x) for x in samples[side]] for side in SIDES}
     medians = {side: statistics.median(values) for side, values in rates.items()}
     intact = all(
@@ -60,7 +62,7 @@ class ArithmeticTests(unittest.TestCase):
             interval_count=10,
             interval_rates=[46_000.0] * 10,
         )
-        samples = {side: [copy.deepcopy(sample) for _ in range(10)] for side in SIDES}
+        samples = {side: [copy.deepcopy(sample) for _ in range(11)] for side in SIDES}
         self.assertTrue(verdict("write", samples)["passed"])
         for field, value in (
             ("errors", 1),
@@ -109,6 +111,7 @@ def main():
         parser.add_argument("--" + name, required=True, type=Path)
     args = parser.parse_args()
     report = {
+        "format": 2,
         "host": platform.node(),
         "controlled_host": platform.node().split(".")[0] == "rand-m5"
         and getpass.getuser() == "atmbench",
@@ -136,7 +139,7 @@ def main():
         }
         for case in CASES:
             samples = {side: [] for side in SIDES}
-            for repetition in range(10):
+            for repetition in range(11):
                 for side in SIDES[:: 1 if repetition % 2 == 0 else -1]:
                     executable = args.runtime if side == SIDES[0] else args.reference
                     raw = subprocess.check_output(
@@ -157,7 +160,22 @@ def main():
         report["passed"] = all(x["passed"] for x in report["cases"].values())
     except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
         report.update(passed=False, error=str(error))
-    args.output.write_text(json.dumps(report, indent=2, allow_nan=False) + "\n")
+    root = Path(__file__).resolve().parents[3]
+    sys.path.insert(0, str(root / "scripts/benchmark"))
+    from report_data import build_report, finish_report
+    from source_state import benchmark_tag
+
+    config = tomllib.loads((root / "release/benchmark-report.toml").read_text())
+    report["git_sha"] = report.get("commits", {}).get("sc-runtime")
+    report["benchmark_tag"] = benchmark_tag(root)
+    report["cargo_profile"] = "release"
+    report["utc"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    data = build_report(
+        report, "sqlite", args.output.name.removesuffix("-report-4.json"), config
+    )
+    data = finish_report(root, data, config)
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    args.output.write_text(json.dumps(data, indent=2, allow_nan=False) + "\n")
     return 0 if report["passed"] else 1
 
 

@@ -5,72 +5,27 @@ description: Run, review, and retain sc-runtime hook and SQLite benchmark campai
 
 # Benchmark run
 
-Authoritative measurements run on `atmbench@rand-m5` from the clean, pushed
-source revision tagged `benchmark-v<workspace-version>` or the selected
-`benchmark-v<workspace-version>-rc.N`, using Rust 1.98.1.
-Coordinate a quiet window: builds, tests and other workloads on the host can
-change the results. A local or debug probe is a functional check, not benchmark
-evidence. Record the exact source, toolchain, host and any observed contention.
+Run benchmarks only when all release content has landed. Use the controlled
+host `atmbench@rand-m5`, a clean pushed source tagged `benchmark-v<version>`,
+and a quiet window. Never substitute a workload or host. Changes after the tag
+to `*.rs`, Cargo manifests or locks, rust-toolchain files, or `scripts/benchmark`
+require new measurements.
 
-The SQLite campaign uses the existing paired phase-g workload: ten alternating
-processes per side and case, 512 callers, 1,000 rows per interval, two rows per
-transaction, at least ten intervals and twenty seconds per process. It compares
-the runtime to the qualified atm-core `08db61f4` binary. Each sample must have
-zero errors and admitted = completed = persisted rows; write median must be at
-least 140,000 rows/s and transaction median at least 24,000 rows/s. Both medians
-must be at least the corresponding reference median. The hook campaign runs
-the same JSON transformation through sc-cron as Monty, Python and bash, with
-logging Off; it reports cold and warm median and p99 without a latency floor.
-Every invocation must return the expected output.
+At the repository root, `just benchmark` describes the commands, scripts, and
+release gate. Run `just benchmark hook` and `just benchmark sqlite`.
 
-On the controlled host, verify the source tag and prerequisites, then run:
+SQLite uses 11 runs per case (historical campaigns used 10). Pass requires
+median rates of at least 140,000 write and 24,000 transaction row writes per
+second, with zero errors. Hook measures 50 cold and 50 warm calls per kind,
+including Python 3.11 and 3.15; the runner records interpreter versions. Its
+median ceilings are 0.5/0.25 ms for Monty, 60/60 ms for each Python version,
+and 8/8 ms for bash (cold/warm).
 
-```sh
-rustup run 1.98.1 rustc --version
-hostname -s
-# For the 0.5.0 release, select the new immutable tag for both campaigns
-# and leave it set for SQLite publication below. The older tag is unchanged.
-export SC_BENCHMARK_TAG=benchmark-v0.5.0-rc.2
-just --justfile scripts/benchmark/justfile benchmark hook
-just --justfile scripts/benchmark/justfile benchmark sqlite
-```
+Each runner writes one JSON file in the sc-compose report format and renders
+HTML under `site/reports/benchmark/`. Commit both. Any error fails the run;
+the gate requires zero errors. Determine whether the cause is code or the
+environment, resolve it, and run the benchmark again.
 
-The hook probe needs `/bin/bash`, `/usr/bin/jq` and `/usr/bin/python3` (or an
-absolute `SC_BENCH_PYTHON` for the Python hook). SQLite's runner checks the
-qualified reference binary and clean source checkout; `SC_SQLITE_REFERENCE` and
-`SC_SQLITE_REFERENCE_SOURCE` may point to those existing artifacts. If a probe,
-toolchain, reference or release binary is unavailable, prepare it as described
-in [the historical SQLite procedure](../../../docs/benchmarks/phase-g/sqlite-copy.md)
-and rerun; never substitute a different workload or host.
-
-The public [benchmark overview](../../../site/reports/benchmark/index.html) includes exactly two benchmarks: hooks and SQLite. Original hook audit results remain in `site/reports/benchmark-hook/`.
-SQLite raw campaign JSON, sample JSONL and stderr are retained in
-`docs/benchmarks/phase-h/sqlite-write-results/`; its JSON/HTML report is in
-`site/reports/benchmark-sqlite/`. Inspect the source, all samples, failure and
-accounting fields before staging:
-
-```sh
-just --justfile scripts/benchmark/justfile benchmark-show hook
-just --justfile scripts/benchmark/justfile benchmark-show sqlite
-just --justfile scripts/benchmark/justfile benchmark-publish hook
-just --justfile scripts/benchmark/justfile benchmark-publish sqlite
-```
-
-The publish commands stage evidence; they do not commit or push it. Commit the
-raw data and reports together after review. Preserve failed or incomplete raw
-runs as evidence; never overwrite an older campaign. Phase-B render data remain in Git for historical audit and are excluded from the public benchmark pages.
-
-Release preflight uses `python3 scripts/check_benchmark_tag.py --tag benchmark-v0.5.0-rc.2`.
-The gate selects its tag from `--tag` (or the version-based default), ignoring
-`SC_BENCHMARK_TAG`; the environment selection is for campaign recording and
-SQLite publication. Both campaigns and the
-SQLite raw samples must be committed after the remote benchmark tag, name its
-commit, and retain matching source blobs. The new data JSONs under `site/reports/benchmark/data/hook/` and `site/reports/benchmark/data/sqlite/` are converted with `python3 scripts/reports/benchmark/convert.py` and independently reviewed, then rendered with `python3 scripts/reports/benchmark/render.py`. The gate re-verifies statistics against the original Git blobs; HTML is never compared. Original audit files stay unchanged for 0.5.0. The tag must be an ancestor of HEAD.
-Changes to `*.rs`, Cargo manifests and locks, rust-toolchain files or
-`scripts/benchmark` after the tag require new measurements; changes outside
-those material paths do not. Run the selected-tag campaigns directly on the
-controlled host: `run_remote_gate.py` does not forward `SC_BENCHMARK_TAG`.
-For the default tag, a workstation can run the controlled-host gate with
-`python3 scripts/benchmark/run_remote_gate.py`; preserve its returned raw
-and report files and commit them before preflight. Independent review remains
-necessary: these checks validate recorded data, not the honesty of its author.
+After the release-ready measurements, commit the results, run the benchmark
+gate and release preflight against the new tag, and hand off to alpha-prime
+for release.

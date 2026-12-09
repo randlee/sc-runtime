@@ -2,6 +2,8 @@
 """Render the same page JSON through each layout; inline assets for file review."""
 
 import json
+import sys
+import tomllib
 from pathlib import Path
 import subprocess
 
@@ -40,17 +42,41 @@ def render(template, data, target):
 
 
 def main():
-    paths = sorted((BASE / "pages").glob("*.json"))
-    for variant in ("a", "b"):
-        for data in paths:
-            render(
-                TEMPLATES / (variant + ".html.j2"),
-                data,
-                BASE / "preview" / variant / (data.stem + ".html"),
+    sys.path.insert(0, str(ROOT / "scripts/benchmark"))
+    from report_data import annotate
+    from pages import build_pages
+
+    latest = {}
+    for path in sorted((BASE / "data").glob("*/*-report-*.json")):
+        report = json.loads(path.read_text())
+        key = (report["provenance"]["benchmark"], report["provenance"]["campaign_id"])
+        if key not in latest or report["revision"] > latest[key]["revision"]:
+            latest[key] = report
+    reports = list(latest.values())
+    config = tomllib.loads((ROOT / "release/benchmark-report.toml").read_text())
+    build_pages(ROOT, annotate(reports), config)
+    index = BASE / "pages/index.json"
+    render(TEMPLATES / "c.html.j2", index, BASE / "index.html")
+    for report in reports:
+        data = (
+            BASE
+            / "data"
+            / report["provenance"]["benchmark"]
+            / (
+                report["provenance"]["campaign_id"]
+                + f"-report-{report['revision']}.json"
             )
-    for data in paths:
-        render(TEMPLATES / "c.html.j2", data, BASE / (data.stem + ".html"))
-    print(f"Rendered {len(paths)} pages in published C and previews A/B")
+        )
+        if "ui" not in report or report["release"] == "unavailable":
+            continue
+        target = BASE / (
+            report["provenance"]["benchmark"]
+            + "-"
+            + report["provenance"]["campaign_id"]
+            + ".html"
+        )
+        render(TEMPLATES / "c.html.j2", data, target)
+    print(f"Rendered {len(reports)} campaign reports and index")
 
 
 if __name__ == "__main__":

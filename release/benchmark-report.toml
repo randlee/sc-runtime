@@ -10,19 +10,19 @@ measured_paths = ["*.rs", "*Cargo.toml", "Cargo.lock", "rust-toolchain*", "scrip
 [sqlite]
 main_metrics = ["write", "transaction"]
 floors = {write = 140000, transaction = 24000}
-description = "Ten alternating 20-second processes per side and case. Each run value is the median interval rate; the reported median is the median of ten run values. Writes use fresh connections. Read fanout and mixed workloads are excluded."
+description = "Eleven alternating 20-second processes per case (historical campaigns used ten). Each run value is the median interval rate; the reported median is the median of the run values. Writes use fresh connections. Read fanout and mixed workloads are excluded."
 harness = "scripts/benchmark/sqlite/runtime"
 
 # "What is tested" text, rendered on the report pages. Sources:
 # scripts/benchmark/sqlite/runtime/src/workload.rs, the phase-g
 # measured-campaign.py.txt runner that scripts/benchmark/sqlite/campaign.py
-# calls, scripts/benchmark/source_state.py, and convert.py.
+# calls and scripts/benchmark/source_state.py.
 [sqlite.tested]
 operation = "Row upserts through sc-runtime SharedDb into a new SQLite file in a temporary directory, one file per run. Each interval runs 512 concurrent tasks that together write 1,000 rows. A run repeats intervals until it has at least 10 intervals and at least 20 seconds. Read fanout and mixed workloads are excluded."
 inputs = "write case: one row per call. transaction case: two rows per call, committed in one transaction. Each row has 4 columns: key, team, agent and envelope, a JSON object holding from, text, timestamp, read, source_team and requires_ack."
-samples = "10 repetitions per case. Each repetition is a separate process, alternating in order with a reference store whose results are not reported."
+samples = "11 repetitions per case (historical campaigns used 10). Each repetition is a separate process."
 metric = "Row writes per second (rows accepted divided by interval wall time). The transaction case counts both rows of each transaction."
-statistic = "Each run value is the median of its interval rates. The reported value is the median of the 10 run values. Chart box p10-p90 and wick p1-p99 are type-7 linear percentiles over the 10 run values; the dot is the median."
+statistic = "Each run value is the median of its interval rates. The reported value is the median of the run values. Chart box p10-p90 and wick p1-p99 are type-7 linear percentiles over the run values; the dot is the median."
 pass = "PASS when the median is at least 140,000 row writes/s for the write case and at least 24,000 row writes/s for the transaction case, with zero errors and rows admitted = completed = rows found in the file in every run."
 host = "rand-m5 (atmbench account), the controlled benchmark host. The campaign refuses to run elsewhere."
 
@@ -49,5 +49,7 @@ host = "rand-m5, the controlled benchmark host. The campaign refuses other host 
 
 [hook.cases]
 monty = "monty: in-process Monty hook."
-python = "python: hook.py subprocess; interpreter default /usr/bin/python3 (SC_BENCH_PYTHON overrides)."
+python = "python: hook.py subprocess."
+"python3.11" = "Python 3.11: hook.py subprocess."
+"python3.15" = "Python 3.15: hook.py subprocess."
 process = "process: /bin/bash hook.sh subprocess."

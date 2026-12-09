@@ -85,7 +85,7 @@
         },
         {
           "label": "Samples and repetitions",
-          "value": "10 repetitions per case. Each repetition is a separate process, alternating in order with a reference store whose results are not reported."
+          "value": "11 repetitions per case (historical campaigns used 10). Each repetition is a separate process."
         },
         {
           "label": "Metric and unit",
@@ -93,7 +93,7 @@
         },
         {
           "label": "Statistic",
-          "value": "Each run value is the median of its interval rates. The reported value is the median of the 10 run values. Chart box p10-p90 and wick p1-p99 are type-7 linear percentiles over the 10 run values; the dot is the median."
+          "value": "Each run value is the median of its interval rates. The reported value is the median of the run values. Chart box p10-p90 and wick p1-p99 are type-7 linear percentiles over the run values; the dot is the median."
         },
         {
           "label": "Pass condition",
@@ -148,7 +148,7 @@
         "159,949 row writes/s",
         "PASS"
       ],
-      "href": "sqlite-benchmark-v0.5.0-rc.2.html",
+      "href": "sqlite-20261208T073701Z-rand-m5.html",
       "verdict": "PASS"
     },
     {
@@ -159,26 +159,26 @@
         "0.08 ms",
         "MEASURED"
       ],
-      "href": "hook-benchmark-v0.5.0-rc.2.html",
+      "href": "hook-20261208T073656Z-rand-m5.html",
       "verdict": "MEASURED"
     }
   ],
   "links": [
     {
       "label": "hook \u00b7 benchmark-v0.5.0",
-      "href": "hook-benchmark-v0.5.0.html"
+      "href": "hook-20261207T163836Z-rand-m5.html"
     },
     {
       "label": "hook \u00b7 benchmark-v0.5.0-rc.2",
-      "href": "hook-benchmark-v0.5.0-rc.2.html"
+      "href": "hook-20261208T073656Z-rand-m5.html"
     },
     {
       "label": "sqlite \u00b7 benchmark-v0.5.0",
-      "href": "sqlite-benchmark-v0.5.0.html"
+      "href": "sqlite-20261207T163841Z-rand-m5.html"
     },
     {
       "label": "sqlite \u00b7 benchmark-v0.5.0-rc.2",
-      "href": "sqlite-benchmark-v0.5.0-rc.2.html"
+      "href": "sqlite-20261208T073701Z-rand-m5.html"
     }
   ],
   "charts": [
@@ -372,9 +372,9 @@
       },
       "tested": [
         "write: single-row writes, row writes/s.",
-        "10 repetitions per case. Each repetition is a separate process, alternating in order with a reference store whose results are not reported.",
+        "11 repetitions per case (historical campaigns used 10). Each repetition is a separate process.",
         "Row writes per second (rows accepted divided by interval wall time). The transaction case counts both rows of each transaction.",
-        "Each run value is the median of its interval rates. The reported value is the median of the 10 run values. Chart box p10-p90 and wick p1-p99 are type-7 linear percentiles over the 10 run values; the dot is the median.",
+        "Each run value is the median of its interval rates. The reported value is the median of the run values. Chart box p10-p90 and wick p1-p99 are type-7 linear percentiles over the run values; the dot is the median.",
         "Pass condition: PASS when the median is at least 140,000 row writes/s for the write case and at least 24,000 row writes/s for the transaction case, with zero errors and rows admitted = completed = rows found in the file in every run."
       ]
     },
@@ -568,9 +568,9 @@
       },
       "tested": [
         "transaction: two-row transactions, row writes/s (2 per transaction).",
-        "10 repetitions per case. Each repetition is a separate process, alternating in order with a reference store whose results are not reported.",
+        "11 repetitions per case (historical campaigns used 10). Each repetition is a separate process.",
         "Row writes per second (rows accepted divided by interval wall time). The transaction case counts both rows of each transaction.",
-        "Each run value is the median of its interval rates. The reported value is the median of the 10 run values. Chart box p10-p90 and wick p1-p99 are type-7 linear percentiles over the 10 run values; the dot is the median.",
+        "Each run value is the median of its interval rates. The reported value is the median of the run values. Chart box p10-p90 and wick p1-p99 are type-7 linear percentiles over the run values; the dot is the median.",
         "Pass condition: PASS when the median is at least 140,000 row writes/s for the write case and at least 24,000 row writes/s for the transaction case, with zero errors and rows admitted = completed = rows found in the file in every run."
       ]
     },
@@ -873,7 +873,7 @@
         ]
       },
       "tested": [
-        "python: hook.py subprocess; interpreter default /usr/bin/python3 (SC_BENCH_PYTHON overrides).",
+        "python: hook.py subprocess.",
         "Warm (python-warm). 50 cold and 50 warm calls per kind. Cold is the first call on a new invoker: each cold call creates a new sc-cron instance. Warm is later calls on one reused instance, after one untimed warm-up call.",
         "Latency in milliseconds, recorded in nanoseconds.",
         "The reported value is the median of the 50 calls. Chart box p10-p90 and wick p1-p99 are type-7 linear percentiles over the 50 calls; the dot is the median.",
@@ -1038,10 +1038,10 @@
   "percentile_method": "Chart percentiles use Hyndman\u2013Fan type 7 linear interpolation: h=(N\u22121)p, linear between adjacent ordered observations (NumPy default). Aggregate p01/p99 retain the qualified nearest-rank definition; recorded hook p99 is unchanged. Median is the arithmetic median.",
   "provenance_note": "",
   "source_data": [
-    "../data/sqlite/20261206T001158Z-rand-m5-report-3.json",
-    "../data/hook/20261207T163836Z-rand-m5-report-3.json",
-    "../data/sqlite/20261207T163841Z-rand-m5-report-3.json",
-    "../data/hook/20261208T073656Z-rand-m5-report-3.json",
-    "../data/sqlite/20261208T073701Z-rand-m5-report-3.json"
+    "../data/sqlite/20261206T001158Z-rand-m5-report-4.json",
+    "../data/hook/20261207T163836Z-rand-m5-report-4.json",
+    "../data/sqlite/20261207T163841Z-rand-m5-report-4.json",
+    "../data/hook/20261208T073656Z-rand-m5-report-4.json",
+    "../data/sqlite/20261208T073701Z-rand-m5-report-4.json"
   ]
 }

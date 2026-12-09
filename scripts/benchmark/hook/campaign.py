@@ -8,9 +8,11 @@ import getpass
 import html
 import json
 import math
+import os
 from pathlib import Path
 import statistics
 import subprocess
+import tomllib
 import sys
 from datetime import datetime, timezone
 
@@ -26,6 +28,7 @@ MANIFEST = ROOT / "scripts/benchmark/hook/harness/Cargo.toml"
 CAMPAIGN_SCHEMA = "sc-runtime/benchmark-hook-campaign/v1"
 KINDS = {"monty", "python", "process"}
 SAMPLES = 50
+DEFAULT_PYTHON = "/usr/bin/python3"
 
 
 class CampaignError(Exception):
@@ -51,13 +54,26 @@ def validate_gate(payload: dict) -> None:
     if (
         payload.get("status") != "MEASURED"
         or not isinstance(cases, list)
-        or len(cases) != len(KINDS)
+        or len(cases) not in (3, 4)
     ):
         raise CampaignError("hook campaign must contain all measured cases")
     if {case.get("kind") for case in cases if isinstance(case, dict)} != KINDS:
         raise CampaignError(
             "hook campaign must contain each of monty, python and process"
         )
+    python_cases = [case for case in cases if case.get("kind") == "python"]
+    if payload.get("format") == 2:
+        versions = payload.get("python", [])
+        versions_present = {
+            ".".join(item.get("version", "").split()[-1].split(".")[:2])
+            for item in versions
+        }
+        if len(python_cases) != 2 or versions_present != {"3.11", "3.15"}:
+            raise CampaignError("hook campaign requires Python 3.11 and 3.15")
+        if {case.get("interpreter") for case in python_cases} != {
+            v["interpreter"] for v in versions
+        }:
+            raise CampaignError("Python cases do not match recorded interpreters")
     for case in cases:
         if case.get("input") != {"n": 41} or case.get("output") != [{"n": 42}]:
             raise CampaignError("hook input/output mismatch")
@@ -124,16 +140,35 @@ def command(*args: str) -> str:
     ).stdout.strip()
 
 
+def python_interpreter(env=None, run=None) -> dict:
+    """Return the interpreter the harness will use and its --version output.
+
+    Mirrors the harness rule: SC_BENCH_PYTHON, else /usr/bin/python3.
+    """
+    env = os.environ if env is None else env
+    run = subprocess.run if run is None else run
+    path = env.get("SC_BENCH_PYTHON") or DEFAULT_PYTHON
+    result = run([path, "--version"], text=True, capture_output=True, check=False)
+    version = result.stdout.strip() or result.stderr.strip()
+    if result.returncode or not version:
+        raise CampaignError(f"cannot identify python interpreter {path}")
+    return {"interpreter": path, "version": version}
+
+
 def run_campaign() -> dict:
     host = assert_gate_host()
     require_clean_source(ROOT)
     sha = command("git", "rev-parse", "HEAD")
     tag = benchmark_tag(ROOT)
     rustc = command("rustup", "run", "1.98.1", "rustc", "--version")
+    paths = (
+        os.environ.get("SC_BENCH_PYTHON") or "python3.11" + os.pathsep + "python3.15"
+    ).split(os.pathsep)
     now = datetime.now(timezone.utc)
     ident = now.strftime("%Y%m%dT%H%M%SZ") + "-" + host
     payload = {
         "schema": CAMPAIGN_SCHEMA,
+        "format": 2,
         "campaign_id": ident,
         "utc": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
         "host": host,
@@ -142,12 +177,15 @@ def run_campaign() -> dict:
         "git_sha": sha,
         "benchmark_tag": tag,
         "rustc": rustc,
+        "python": [],
         "cargo_profile": "release",
         "harness": "scripts/benchmark/hook/harness",
         "status": "FAIL",
         "cases": [],
     }
     try:
+        python = [python_interpreter({"SC_BENCH_PYTHON": path}) for path in paths]
+        payload["python"] = python
         result = subprocess.run(
             [
                 "cargo",
@@ -159,6 +197,10 @@ def run_campaign() -> dict:
                 str(MANIFEST),
             ],
             cwd=ROOT,
+            env=dict(
+                os.environ,
+                SC_BENCH_PYTHON=os.pathsep.join(item["interpreter"] for item in python),
+            ),
             text=True,
             capture_output=True,
             check=False,
@@ -175,19 +217,27 @@ def run_campaign() -> dict:
                 )
         payload["status"] = "MEASURED"
         validate_gate(payload)
-    except (CampaignError, ValueError, KeyError, TypeError) as exc:
+    except (CampaignError, ValueError, KeyError, TypeError, OSError) as exc:
         payload["status"] = "FAIL"
         payload["error"] = str(exc)
-    REPORT_DIR.mkdir(parents=True, exist_ok=True)
-    path = REPORT_DIR / f"{ident}.campaign.json"
+    from report_data import build_report, finish_report
+
+    config = tomllib.loads((ROOT / "release/benchmark-report.toml").read_text())
+    data = build_report(payload, "hook", ident, config)
+    data = finish_report(ROOT, data, config)
+    directory = ROOT / "site/reports/benchmark/data/hook"
+    directory.mkdir(parents=True, exist_ok=True)
+    path = directory / f"{ident}-report-4.json"
     if path.exists():
         raise CampaignError(f"refusing to overwrite {path}")
-    payload["report_html"] = f"{ident}.html"
-    path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
-    (REPORT_DIR / payload["report_html"]).write_text(
-        render_campaign_html(payload), encoding="utf-8"
+    path.write_text(
+        json.dumps(data, indent=2, allow_nan=False) + "\n", encoding="utf-8"
     )
-    write_index(REPORT_DIR)
+    subprocess.run(
+        [sys.executable, str(ROOT / "scripts/reports/benchmark/render.py")],
+        cwd=ROOT,
+        check=True,
+    )
     print(f"retained {path.relative_to(ROOT)}")
     validate_gate(payload)
     return payload
@@ -208,15 +258,14 @@ def main() -> int:
     )
     args = parser.parse_args()
     if args.publish:
-        check_index(REPORT_DIR)
         subprocess.run(
-            ["git", "add", "--", str(REPORT_DIR.relative_to(ROOT))],
+            ["git", "add", "--", "site/reports/benchmark"],
             cwd=ROOT,
             check=True,
         )
         print("staged hook reports; commit the evidence yourself")
     elif args.show:
-        print(REPORT_DIR / "index.html")
+        print(ROOT / "site/reports/benchmark/index.html")
     else:
         run_campaign()
     return 0

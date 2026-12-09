@@ -121,81 +121,14 @@ def report_naming(root, commit, benchmark):
     return path, payload
 
 
-def validate_sqlite_runtime(raw, commit, config):
-    """Current owner-approved contract: runtime floors and accounting only.
-
-    The original aggregate passed flag includes the retired comparison, so it
-    is not an acceptance input. Recompute the runtime contract from raw runs.
-    """
+def verify_report(root, commit, tag, benchmark, report, config):
     import math
     import statistics
 
-    if (
-        raw.get("git_sha") != commit
-        or raw.get("commits", {}).get("sc-runtime") != commit
-    ):
-        raise GateError("SQLite campaign has wrong measured source")
-    for case in ("write", "transaction"):
-        data = raw["cases"][case]
-        runs = data["runs"]["sc-runtime"]
-        if len(runs) != 10:
-            raise GateError("SQLite campaign requires ten samples per side and case")
-        if sorted(r.get("repetition") for r in runs) != list(range(10)):
-            raise GateError("SQLite repetitions must be unique and complete")
-        values = []
-        for run in runs:
-            rep = run["repetition"]
-            if run.get("case") != case or run.get("side") != "sc-runtime":
-                raise GateError("SQLite sample case or side mismatch")
-            if run.get("execution_index") != 2 * rep + (rep % 2):
-                raise GateError("SQLite sample order is not paired and alternating")
-            seconds = run.get("seconds")
-            if (
-                type(seconds) not in (int, float)
-                or not math.isfinite(seconds)
-                or seconds < 20
-            ):
-                raise GateError("SQLite sample duration is less than 20 seconds")
-            counts = [run[k] for k in ("admitted", "completed", "rows_found", "errors")]
-            if (
-                any(type(n) is not int or n < 0 for n in counts)
-                or counts[0] == 0
-                or counts[3] != 0
-                or len(set(counts[:3])) != 1
-            ):
-                raise GateError("SQLite errors or row accounting mismatch")
-            intervals = run["interval_rates"]
-            if (
-                type(run["interval_count"]) is not int
-                or run["interval_count"] < 10
-                or len(intervals) != run["interval_count"]
-                or any(
-                    type(v) not in (int, float) or not math.isfinite(v) or v < 0
-                    for v in intervals
-                )
-            ):
-                raise GateError("invalid SQLite interval rates")
-            values.append(statistics.median(intervals))
-        median = statistics.median(values)
-        rates = data["rates"]["sc-runtime"]
-        if (
-            len(rates) != len(values)
-            or any(not math.isclose(a, b, rel_tol=1e-9) for a, b in zip(rates, values))
-            or not math.isclose(data["medians"]["sc-runtime"], median, rel_tol=1e-9)
-        ):
-            raise GateError("SQLite reported rates do not match raw samples")
-        floor = config["sqlite"]["floors"][case]
-        if median < floor:
-            raise GateError(f"SQLite {case} rate below {floor}")
-
-
-def verify_report(root, commit, tag, benchmark, report, config):
-    converter = module_at(
-        root, "report_converter", "scripts/reports/benchmark/convert.py"
-    )
     provenance = report["provenance"]
     if (
         provenance["benchmark_tag"] != tag
+        or provenance["measured_commit"] != commit
         or provenance["host"].split(".")[0] != config["controlled_host"]
         or provenance["account"] != config["account"]
         or provenance["controlled_host"] is not True
@@ -203,66 +136,167 @@ def verify_report(root, commit, tag, benchmark, report, config):
         or not str(provenance["toolchain"]).startswith(config["toolchain_prefix"])
         or provenance["harness"] != config[benchmark]["harness"]
     ):
-        raise GateError(
-            f"{benchmark} campaign has wrong provenance or profile (including benchmark tag)"
-        )
-    files = report["source"]["files"]
-    if not files:
+        raise GateError(f"{benchmark} campaign has wrong provenance or profile")
+    sources = report.get("source", {}).get("files", [])
+    if report.get("format") != 2 and not sources:
         raise GateError("missing original source files")
-    for entry in files:
-        if git(root, "merge-base", "--is-ancestor", entry["commit"], "HEAD").returncode:
-            raise GateError("source history is not an ancestor")
-        if converter.source(root, entry["commit"], entry["path"]) != entry:
-            raise GateError("source blob or SHA256 mismatch")
-        require_added_after(root, commit, entry["path"])
-    raw = json.loads(output(root, "show", f"{files[0]['commit']}:{files[0]['path']}"))
-    primary = files[0]["path"]
-    directory = REPORTS if benchmark == "hook" else SQLITE_REPORTS
-    name = Path(primary).name.removesuffix(".campaign.json")
-    if (
-        not primary.startswith(directory + "/")
-        or ".." in Path(primary).parts
-        or not primary.endswith(".campaign.json")
-        or raw.get("report_html") != name + ".html"
-    ):
-        raise GateError("invalid original report provenance")
-    # Audit-file immutability is retained; HTML contents are never read.
-    require_added_after(root, commit, str(Path(primary).with_name(raw["report_html"])))
-    if benchmark == "hook":
-        hook_module = module_at(
-            root, "hook_campaign", "scripts/benchmark/hook/campaign.py"
+    if sources:
+        import hashlib
+
+        capture = "release/benchmark-provenance/rand-m5-20261208.json"
+        added = output(
+            root, "log", "--diff-filter=A", "--format=%H", "HEAD", "--", capture
+        ).splitlines()
+        if (
+            added
+            and output(root, "show", f"{added[-1]}:{capture}")
+            != (root / capture).read_text()
+        ):
+            raise GateError("provenance capture changed after first commit")
+        for entry in sources:
+            if git(
+                root, "merge-base", "--is-ancestor", entry["commit"], "HEAD"
+            ).returncode:
+                raise GateError("source history is not an ancestor")
+            raw_bytes = subprocess.check_output(
+                ["git", "show", f"{entry['commit']}:{entry['path']}"], cwd=root
+            )
+            blob = output(
+                root, "rev-parse", f"{entry['commit']}:{entry['path']}"
+            ).strip()
+            if (
+                blob != entry["blob"]
+                or hashlib.sha256(raw_bytes).hexdigest() != entry["sha256"]
+            ):
+                raise GateError("source blob or SHA256 mismatch")
+            require_added_after(root, commit, entry["path"])
+        original = json.loads(
+            output(root, "show", f"{sources[0]['commit']}:{sources[0]['path']}")
         )
-        hook_module.validate_gate(raw)
-        if (
-            raw.get("schema") != hook_module.CAMPAIGN_SCHEMA
-            or raw.get("host") != config["controlled_host"]
-            or raw.get("git_sha") != commit
-            or raw.get("benchmark_tag") != tag
-        ):
-            raise GateError("hook campaign has wrong provenance or profile")
+        if benchmark == "sqlite":
+            for metric in report["metrics"]:
+                stored = metric["sides"]["sc-runtime"]["runs"]
+                original_runs = original["cases"][metric["id"]]["runs"]["sc-runtime"]
+                keys = (
+                    "repetition",
+                    "execution_index",
+                    "seconds",
+                    "admitted",
+                    "completed",
+                    "rows_found",
+                    "errors",
+                    "interval_count",
+                    "interval_rates",
+                )
+                if len(stored) != len(original_runs) or any(
+                    any(a.get(k) != b.get(k) for k in keys)
+                    for a, b in zip(stored, original_runs)
+                ):
+                    raise GateError("SQLite report differs from original samples")
+            if len(sources) >= 3:
+                rows = [
+                    json.loads(line)
+                    for line in output(
+                        root, "show", f"{sources[2]['commit']}:{sources[2]['path']}"
+                    ).splitlines()
+                ]
+                recorded = [
+                    r
+                    for case in original["cases"].values()
+                    for side in case["runs"].values()
+                    for r in side
+                ]
+                key = lambda r: (r["case"], r["side"], r["repetition"])
+                if sorted(rows, key=key) != sorted(recorded, key=key):
+                    raise GateError("SQLite raw samples differ from campaign")
+        else:
+            original_cases = {case["kind"]: case for case in original["cases"]}
+            for metric in report["metrics"]:
+                kind, state = metric["id"].rsplit("-", 1)
+                if (
+                    next(iter(metric["sides"].values()))["samples"]
+                    != original_cases[kind][state + "_ns"]
+                ):
+                    raise GateError("hook report differs from original samples")
+    if report.get("error"):
+        raise GateError(f"{benchmark} campaign failed: {report['error']}")
+    metrics = {metric["id"]: metric for metric in report["metrics"]}
+    if benchmark == "sqlite":
+        count = {None: 10, 1: 10, 2: 11}.get(report.get("format"))
+        if count is None or set(metrics) != {"write", "transaction"}:
+            raise GateError("invalid SQLite campaign format or cases")
+        for case, floor in config["sqlite"]["floors"].items():
+            runs = metrics[case]["sides"]["sc-runtime"]["runs"]
+            if len(runs) != count or sorted(run["repetition"] for run in runs) != list(
+                range(count)
+            ):
+                raise GateError("SQLite repetitions must be unique and complete")
+            values = []
+            for run in runs:
+                intervals = run["interval_rates"]
+                counts = [
+                    run[k] for k in ("admitted", "completed", "rows_found", "errors")
+                ]
+                seconds = run["seconds"]
+                if (
+                    ("side" in run and run["side"] != "sc-runtime")
+                    or ("case" in run and run["case"] != case)
+                    or run["execution_index"]
+                    != 2 * run["repetition"] + (run["repetition"] % 2)
+                    or type(seconds) not in (int, float)
+                    or not math.isfinite(seconds)
+                    or seconds < 20
+                    or len(intervals) < 10
+                    or len(intervals) != run["interval_count"]
+                    or any(
+                        type(v) not in (int, float) or not math.isfinite(v) or v < 0
+                        for v in intervals
+                    )
+                    or any(type(v) is not int or v < 0 for v in counts)
+                    or counts[0] == 0
+                    or counts[3] != 0
+                    or len(set(counts[:3])) != 1
+                ):
+                    raise GateError(
+                        "SQLite errors or row accounting mismatch or invalid samples"
+                    )
+                value = statistics.median(intervals)
+                if not math.isclose(run["value"], value, rel_tol=1e-9):
+                    raise GateError("SQLite run median differs from interval rates")
+                values.append(value)
+            median = statistics.median(values)
+            if median < floor or not math.isclose(
+                metrics[case]["sides"]["sc-runtime"]["aggregates"]["median"],
+                median,
+                rel_tol=1e-9,
+            ):
+                raise GateError(
+                    f"SQLite {case} rate below {floor} or median differs from samples"
+                )
     else:
-        if raw.get("benchmark_tag") != tag:
-            raise GateError("SQLite report has wrong benchmark tag")
-        campaign, samples = raw["raw_campaign"], raw["raw_samples"]
-        prefix = "docs/benchmarks/phase-h/sqlite-write-results/"
-        if (
-            not campaign.startswith(prefix)
-            or not samples.startswith(prefix)
-            or ".." in Path(campaign).parts
-            or ".." in Path(samples).parts
-            or Path(campaign).name != "campaign.json"
-            or Path(samples).name != "samples.jsonl"
-            or Path(campaign).parent != Path(samples).parent
-            or Path(campaign).parent.name != name
-        ):
-            raise GateError("invalid raw SQLite evidence paths")
-        validate_sqlite_runtime(raw, commit, config)
-    historical_config = dict(config, source_commit=files[0]["commit"])
-    reconstructed = converter.convert_file(
-        root, files[0]["path"], benchmark, historical_config
-    )
-    if reconstructed != report:
-        raise GateError("data JSON differs from recomputed historical source values")
+        kinds = (
+            {"monty", "python3.11", "python3.15", "process"}
+            if report.get("format") == 2
+            else {"monty", "python", "process"}
+        )
+        if set(metrics) != {
+            f"{kind}-{state}" for kind in kinds for state in ("cold", "warm")
+        }:
+            raise GateError("hook campaign requires all measured kinds")
+        for kind in kinds:
+            for state in ("cold", "warm"):
+                metric = metrics[f"{kind}-{state}"]
+                side = metric["sides"][kind]
+                samples = side["samples"]
+                if len(samples) != 50 or any(
+                    type(n) is not int or n <= 0 for n in samples
+                ):
+                    raise GateError(f"invalid {state} samples for {kind}")
+                median = statistics.median(samples) / 1_000_000
+                if not math.isclose(side["aggregates"]["median"], median, rel_tol=1e-9):
+                    raise GateError(f"{kind} {state} median differs from samples")
+                if metric["input"] != {"n": 41} or metric["output"] != [{"n": 42}]:
+                    raise GateError("hook input/output mismatch")
 
 
 def check(root: Path = ROOT, tag: str | None = None) -> str:

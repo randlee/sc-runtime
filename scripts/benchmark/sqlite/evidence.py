@@ -8,6 +8,15 @@ import math
 import statistics
 from pathlib import Path
 
+
+def sqlite_sample_count(payload):
+    counts = {None: 10, 1: 10, 2: 11}
+    fmt = payload.get("format")
+    if type(fmt) is bool or fmt not in counts:
+        raise ValueError(f"unknown SQLite campaign format {fmt!r}")
+    return counts[fmt]
+
+
 REFERENCE = "08db61f4f4e5057b1f6b77301a9a6766b2224a1d"
 SIDES = ("sc-runtime", "atm-core")
 
@@ -29,17 +38,18 @@ def validate(payload: dict, source: str) -> dict[str, dict[str, float]]:
     if payload.get("passed") is not True:
         raise ValueError("SQLite campaign did not pass")
     summary = {}
+    count = sqlite_sample_count(payload)
     for case in ("write", "transaction"):
         runs = payload["cases"][case]["runs"]
         medians = {}
         for side in SIDES:
             samples = runs[side]
-            if not isinstance(samples, list) or len(samples) != 10:
+            if not isinstance(samples, list) or len(samples) != count:
                 raise ValueError(
-                    "SQLite campaign requires ten samples per side and case"
+                    f"SQLite campaign format requires {count} samples per side and case"
                 )
             if sorted(sample.get("repetition") for sample in samples) != list(
-                range(10)
+                range(count)
             ):
                 raise ValueError("SQLite repetitions must be unique and complete")
             rates = []
