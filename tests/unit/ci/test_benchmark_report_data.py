@@ -146,7 +146,8 @@ class ReportDataTests(unittest.TestCase):
         self.assertEqual(
             {c["title"].split(" / ")[0] for c in main["charts"]}, {"sqlite", "hook"}
         )
-        self.assertTrue((ROOT / "site/reports/benchmark-monty/README.md").is_file())
+        for old in ("benchmark-monty", "benchmark-hook", "benchmark-sqlite"):
+            self.assertFalse((ROOT / "site/reports" / old).exists())
 
     def test_main_page_hook_is_warm_only_and_run_pages_keep_cold(self):
         base = ROOT / "site/reports/benchmark/pages"

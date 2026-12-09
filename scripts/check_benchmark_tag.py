@@ -68,8 +68,10 @@ def tag_commit(root: Path, tag: str) -> str:
     return commit
 
 
-def require_added_after(root: Path, commit: str, path: str) -> None:
-    """Check the published source blob in history, allowing later removal from the tree."""
+def require_added_after(
+    root: Path, commit: str, path: str, *, allow_deleted: bool = False
+) -> None:
+    """Check published evidence history; only archived sources may be deleted."""
     added = output(
         root, "log", "--diff-filter=A", "--format=%H", "HEAD", "--", path
     ).splitlines()
@@ -80,7 +82,8 @@ def require_added_after(root: Path, commit: str, path: str) -> None:
     ):
         raise GateError(f"evidence {path} was not committed after the benchmark tag")
     if output(
-        root, "log", "--diff-filter=MR", "--format=%H", "HEAD", "--", path
+        root, "log", "--diff-filter=MR" if allow_deleted else "--diff-filter=MDR",
+        "--format=%H", "HEAD", "--", path
     ).strip():
         raise GateError(f"committed evidence {path} was changed after publication")
 
@@ -162,7 +165,7 @@ def verify_report(root, commit, tag, benchmark, report, config):
             ).strip()
             if blob != entry["blob"]:
                 raise GateError("source blob or SHA256 mismatch")
-            require_added_after(root, commit, entry["path"])
+            require_added_after(root, commit, entry["path"], allow_deleted=True)
     if report.get("error"):
         raise GateError(f"{benchmark} campaign failed: {report['error']}")
     metrics = {metric["id"]: metric for metric in report["metrics"]}
