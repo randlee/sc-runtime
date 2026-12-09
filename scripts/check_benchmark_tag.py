@@ -51,6 +51,7 @@ def output(root: Path, *args: str) -> str:
         raise GateError(f"git {' '.join(args)} failed: {result.stderr.strip()}")
     return result.stdout
 
+
 def workspace_version(root: Path, rev: str) -> str | None:
     shown = git(root, "show", f"{rev}:Cargo.toml")
     if shown.returncode:
@@ -73,7 +74,6 @@ def version_bump_only(root: Path, commit: str, path: str) -> bool:
     return old.stdout.replace(f'"{old_version}"', placeholder) == new.stdout.replace(
         f'"{new_version}"', placeholder
     )
-
 
 
 def tag_commit(root: Path, tag: str) -> str:
