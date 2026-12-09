@@ -208,7 +208,38 @@ impl WidgetServer {
 }
 
 #[tool_handler(router = self.tool_router)]
-impl ServerHandler for WidgetServer {}
+impl ServerHandler for WidgetServer {
+    // `rmcp-macros` can resolve newer than `rmcp`; keep this generated method
+    // compatible with the rmcp 3.9 API used by sc-command.
+    async fn list_tools(
+        &self,
+        request: Option<rmcp::model::PaginatedRequestParams>,
+        context: rmcp::service::RequestContext<rmcp::RoleServer>,
+    ) -> Result<rmcp::model::ListToolsResult, rmcp::ErrorData> {
+        if request
+            .as_ref()
+            .and_then(|request| request.cursor.as_ref())
+            .is_some()
+        {
+            return Err(rmcp::ErrorData::invalid_params(
+                "this list is not paginated, so the server issued no cursor",
+                None,
+            ));
+        }
+        let supports_cache_hints = context.protocol_version().is_some_and(|version| {
+            version >= rmcp::model::ProtocolVersion::V_2026_07_28
+        });
+        let result =
+            rmcp::model::ListToolsResult::with_all_items(self.tool_router.list_all());
+        Ok(if supports_cache_hints {
+            result
+                .with_ttl_ms(0)
+                .with_cache_scope(rmcp::model::CacheScope::Public)
+        } else {
+            result
+        })
+    }
+}
 
 #[cfg(test)]
 mod tests {
