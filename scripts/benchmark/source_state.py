@@ -93,17 +93,20 @@ def require_clean_source(root: Path) -> None:
         raise ValueError(f"commit all source changes before measuring: {line}")
 
 
-def benchmark_tag(root: Path, tag: str | None = None, *, use_env: bool = True) -> str:
-    version = tomllib.loads((root / "Cargo.toml").read_text())["workspace"]["package"]
-    default = "benchmark-v" + version["version"]
-    selected = (
-        tag
-        if tag is not None
-        else (os.environ.get("SC_BENCHMARK_TAG", default) if use_env else default)
+def benchmark_tag(root: Path) -> str:
+    preflight_path = root / "release/publish-preflight.toml"
+    preflight = tomllib.loads(preflight_path.read_text())
+    configured = next(
+        (
+            entry.get("tag")
+            for entry in preflight.get("checks", [])
+            if entry.get("id") == "benchmark-pass"
+        ),
+        None,
     )
-    if not re.fullmatch(re.escape(default) + r"(?:-rc\.[0-9]+)?", selected):
-        raise ValueError(f"benchmark tag must be {default} or {default}-rc.N")
-    return selected
+    if not isinstance(configured, str) or not configured.strip():
+        raise ValueError("publish preflight must configure a benchmark tag")
+    return configured
 
 
 def on_controlled_host() -> bool:

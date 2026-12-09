@@ -21,9 +21,9 @@ mysql = ["sqlx/mysql", "sqlx/mysql-rsa", "sqlx/tls-rustls-ring-webpki"]
 [dependencies]
 async-trait = "0.1"
 futures-util = "0.3"
-sc-storage = { path = "../sc-storage", version = "0.5.0" }
+sc-storage = { workspace = true }
 sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio"] }
 
 [dev-dependencies]
-sc-storage = { path = "../sc-storage", version = "0.5.0", features = ["conformance"] }
+sc-storage = { workspace = true, features = ["conformance"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }

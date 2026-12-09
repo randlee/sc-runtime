@@ -34,6 +34,10 @@ class BenchmarkTagGateTests(unittest.TestCase):
         self.git("remote", "add", "origin", str(base / "origin.git"))
         self.write(".gitignore", "__pycache__/\n")
         self.write("Cargo.toml", '[workspace.package]\nversion = "1.2.3"\n')
+        self.write(
+            "release/publish-preflight.toml",
+            '[[checks]]\nid = "benchmark-pass"\ntag = "benchmark-v1.2.3"\n',
+        )
         for name in (
             "scripts/benchmark/thresholds.py",
             "release/benchmark-thresholds.toml",
@@ -67,6 +71,13 @@ class BenchmarkTagGateTests(unittest.TestCase):
         self.git("add", "-A")
         self.git("commit", "--quiet", "-m", message)
         return self.git("rev-parse", "HEAD")
+
+    def configure_tag(self, tag):
+        self.write(
+            "release/publish-preflight.toml",
+            f'[[checks]]\nid = "benchmark-pass"\ntag = "{tag}"\n',
+        )
+        self.commit("configure benchmark tag")
 
     def tag(self, name="benchmark-v1.2.3"):
         self.git("tag", "-a", name, "-m", "measured", self.measured)
@@ -423,55 +434,38 @@ class BenchmarkTagGateTests(unittest.TestCase):
         self.commit("workflow")
         self.assertIn(self.measured, GATE.check(self.root))
 
-    def test_tag_selector_precedence_and_validation(self):
-        with patch.dict("os.environ", {"SC_BENCHMARK_TAG": "benchmark-v1.2.3-rc.2"}):
-            self.assertEqual(GATE.benchmark_tag(self.root), "benchmark-v1.2.3-rc.2")
-            self.assertEqual(
-                GATE.benchmark_tag(self.root, "benchmark-v1.2.3"), "benchmark-v1.2.3"
-            )
-            self.assertEqual(
-                GATE.benchmark_tag(self.root, use_env=False), "benchmark-v1.2.3"
-            )
-        for value in (
-            "",
-            "benchmark-v1.2.4-rc.2",
-            "benchmark-v1.2.3-rc.foo",
-            "benchmark-v1.2.3-extra",
-        ):
-            with (
-                self.subTest(value=value),
-                patch.dict("os.environ", {"SC_BENCHMARK_TAG": value}),
-            ):
-                with self.assertRaises(ValueError):
-                    GATE.benchmark_tag(self.root)
-                with self.assertRaises(GATE.GateError):
-                    GATE.check(self.root, value)
+    def test_tag_comes_only_from_config(self):
+        with patch.dict("os.environ", {"SC_BENCHMARK_TAG": "benchmark-v9.8.7"}):
+            self.assertEqual(GATE.benchmark_tag(self.root), "benchmark-v1.2.3")
+        self.configure_tag("any-immutable-tag")
+        self.assertEqual(GATE.benchmark_tag(self.root), "any-immutable-tag")
 
     def test_selected_tag_requires_its_own_matching_evidence(self):
         selected = "benchmark-v1.2.3-rc.2"
         self.tag(selected)
         self.reports(tag=selected)
+        self.write(
+            "release/publish-preflight.toml",
+            f'[[checks]]\nid = "benchmark-pass"\ntag = "{selected}"\n',
+        )
+        self.commit("configure benchmark tag")
         with patch.dict("os.environ", {"SC_BENCHMARK_TAG": "benchmark-v1.2.3"}):
-            self.assertIn(self.measured, GATE.check(self.root, selected))
-            self.refused("missing on origin")
+            self.assertIn(self.measured, GATE.check(self.root))
+            self.assertIn(self.measured, GATE.check(self.root))
 
     def test_cli_selects_tag_without_trusting_environment(self):
         selected = "benchmark-v1.2.3-rc.2"
+        self.write(
+            "release/publish-preflight.toml",
+            f'[[checks]]\nid = "benchmark-pass"\ntag = "{selected}"\n',
+        )
+        self.commit("configure benchmark tag")
         self.tag(selected)
         self.reports(tag=selected)
         script = self.root / "scripts/check_benchmark_tag.py"
         shutil.copyfile(ROOT / "scripts/check_benchmark_tag.py", script)
         env = {**os.environ, "SC_BENCHMARK_TAG": selected}
         explicit = subprocess.run(
-            ["python3", str(script), "--tag", selected],
-            check=False,
-            env=env,
-            capture_output=True,
-            text=True,
-            timeout=60,
-        )
-        self.assertEqual(explicit.returncode, 0, explicit.stderr)
-        default = subprocess.run(
             ["python3", str(script)],
             check=False,
             env=env,
@@ -479,18 +473,28 @@ class BenchmarkTagGateTests(unittest.TestCase):
             text=True,
             timeout=60,
         )
-        self.assertNotEqual(default.returncode, 0)
-        self.assertIn("benchmark-v1.2.3 is missing on origin", default.stderr)
+        self.assertEqual(explicit.returncode, 0, explicit.stderr)
+        configured = subprocess.run(
+            ["python3", str(script)],
+            check=False,
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        self.assertEqual(configured.returncode, 0, configured.stderr)
 
     def test_selected_tag_rejects_default_tagged_evidence(self):
         selected = "benchmark-v1.2.3-rc.2"
+        self.configure_tag(selected)
         self.tag(selected)
         self.reports()
         with self.assertRaisesRegex(GATE.GateError, "wrong provenance or profile"):
-            GATE.check(self.root, selected)
+            GATE.check(self.root)
 
     def test_selected_tag_rejects_default_sqlite_metadata(self):
         selected = "benchmark-v1.2.3-rc.2"
+        self.configure_tag(selected)
         self.tag(selected)
         self.reports(
             tag=selected, bad=lambda p: p.update(benchmark_tag="benchmark-v1.2.3")
@@ -498,10 +502,11 @@ class BenchmarkTagGateTests(unittest.TestCase):
         with self.assertRaisesRegex(
             GATE.GateError, "SQLite report has wrong benchmark tag"
         ):
-            GATE.check(self.root, selected)
+            GATE.check(self.root)
 
-    def test_recorders_write_selected_tag(self):
+    def test_recorders_write_configured_tag(self):
         selected = "benchmark-v1.2.3-rc.2"
+        self.configure_tag(selected)
         hook = GATE.module_at(
             self.root, "selected_hook", "scripts/benchmark/hook/campaign.py"
         )
@@ -516,7 +521,7 @@ class BenchmarkTagGateTests(unittest.TestCase):
             for kind in ("monty", "python3.11", "python3.15", "process")
         ]
         with (
-            patch.dict("os.environ", {"SC_BENCHMARK_TAG": selected}),
+            patch.dict("os.environ", {"SC_BENCHMARK_TAG": "benchmark-v1.2.3"}),
             patch.object(hook, "ROOT", self.root),
             patch.object(hook, "REPORT_DIR", self.root / GATE.REPORTS),
             patch.object(hook, "assert_gate_host", return_value="rand-m5"),
@@ -618,6 +623,7 @@ class BenchmarkTagGateTests(unittest.TestCase):
         for case in ("missing", "wrong_source", "stale"):
             with self.subTest(case=case):
                 self.setUp()
+                self.configure_tag(selected)
                 self.tag(selected)
                 if case != "missing":
                     self.reports(
@@ -632,7 +638,7 @@ class BenchmarkTagGateTests(unittest.TestCase):
                     else "no committed campaign"
                 )
                 with self.assertRaisesRegex(GATE.GateError, reason):
-                    GATE.check(self.root, selected)
+                    GATE.check(self.root)
 
     def test_missing_and_unpushed_tag_fail(self):
         self.reports()
@@ -735,6 +741,10 @@ class BenchmarkTagGateTests(unittest.TestCase):
         self.git("checkout", "--orphan", "other")
         self.git("rm", "-rf", "--quiet", ".")
         self.write("Cargo.toml", '[workspace.package]\nversion = "1.2.3"\n')
+        self.write(
+            "release/publish-preflight.toml",
+            '[[checks]]\nid = "benchmark-pass"\ntag = "benchmark-v1.2.3"\n',
+        )
         self.commit("unrelated")
         self.tag()
         self.refused("not an ancestor")

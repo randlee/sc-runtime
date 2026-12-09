@@ -71,6 +71,7 @@ class PublishPreflightTests(unittest.TestCase):
                 "sc-cron",
             ],
         )
+        workspace = tomllib.loads((ROOT / "Cargo.toml").read_text())["workspace"]
         for name in ("sc-storage", "sc-runtime-db-sqlite", "sc-runtime-db-sqlx"):
             manifest = tomllib.loads(
                 (ROOT / "crates" / name / "Cargo.toml").read_text()
@@ -80,7 +81,14 @@ class PublishPreflightTests(unittest.TestCase):
             manifest = tomllib.loads(
                 (ROOT / "crates" / name / "Cargo.toml").read_text()
             )
-            self.assertEqual(manifest["dependencies"]["sc-storage"]["version"], "0.5.0")
+            self.assertEqual(
+                manifest["dependencies"]["sc-storage"]["workspace"],
+                True,
+            )
+            self.assertEqual(
+                workspace["dependencies"]["sc-storage"]["version"],
+                workspace["package"]["version"],
+            )
 
     def test_declared_publish_list_check_passes(self):
         result = subprocess.run(

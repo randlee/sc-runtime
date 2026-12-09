@@ -21,6 +21,6 @@ conformance = []
 
 [dependencies]
 # Stub until sc-lint-attributes with record(...) is on crates.io; swap back to the real crate here.
-sc-lint-attributes = { package = "sc-record-attr", path = "../sc-record-attr", version = "0.5.0" }
+sc-lint-attributes.workspace = true
 async-trait = { version = "0.1.89", optional = true }
 futures = { version = "0.3.31", optional = true }

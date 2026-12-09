@@ -133,7 +133,7 @@ Development and pull-request mode writes `[patch.crates-io]` for `sc-config`,
 `sc-cron-commands` into the generated
 `Cargo.toml` after `cargo generate` returns and before the first Cargo
 command. The paths are the absolute crate directories in this checkout. The
-template keeps the `0.5.0` version requirements either way.
+template keeps the current workspace version requirements either way.
 
 Release mode writes no patch. Pass `--release` or set `SC_RUNTIME_RELEASE=1`.
 These template dependencies then resolve from the registry after publication.

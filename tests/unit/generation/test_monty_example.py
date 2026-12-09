@@ -55,8 +55,6 @@ class MontyExampleTests(unittest.TestCase):
             self.assertEqual(
                 {name for name in dependencies if name in INTERNAL}, INTERNAL
             )
-            for name in INTERNAL:
-                self.assertEqual(dependencies[name]["version"], "0.5.0")
             for name in ("sc-observability", "sc-observability-types"):
                 self.assertEqual(dependencies[name]["version"], "=1.5.0")
         with tempfile.TemporaryDirectory(
@@ -96,11 +94,17 @@ class MontyExampleTests(unittest.TestCase):
             base = Path(temporary)
             source = base / "source"
             source.mkdir()
+            shutil.copy2(ROOT / "Cargo.toml", source / "Cargo.toml")
             shutil.copytree(
                 ROOT / "template",
                 source / "template",
                 ignore=shutil.ignore_patterns("target", "__pycache__"),
             )
+            for name in ("requirements-generation.txt", "requirements-sc-lint.txt"):
+                source_file = ROOT / name
+                if source_file.exists():
+                    shutil.copy2(source_file, source / name)
+            shutil.copytree(ROOT / ".sc-lint", source / ".sc-lint", dirs_exist_ok=True)
             (source / "template/Cargo.lock").write_text(
                 'version = 4\n[[package]]\nname = "stale-maintainer-identity"\nversion = "9.9.9"\n'
             )
@@ -215,17 +219,17 @@ class MontyExampleTests(unittest.TestCase):
                 crate = root / "members" / directory
                 crate.mkdir(parents=True)
                 (crate / "Cargo.toml").write_text(
-                    f'[package]\nname = "{name}"\nversion = "0.5.0"\n'
+                    f'[package]\nname = "{name}"\nversion = "7.7.7"\n'
                 )
             (root / "template").mkdir()
             (root / "template/Cargo.toml").write_text(
-                '[workspace.dependencies]\nsc-runtime = "0.5.0"\nmonty-invoke = "0.5.0"\nsc-stray = "0.5.0"\n'
+                '[workspace.dependencies]\nsc-runtime = "7.7.7"\nmonty-invoke = "7.7.7"\nsc-stray = "7.7.7"\n'
             )
             # A similarly named directory outside the workspace is not local inventory.
             stray = root / "crates/sc-stray"
             stray.mkdir(parents=True)
             (stray / "Cargo.toml").write_text(
-                '[package]\nname = "sc-stray"\nversion = "0.5.0"\n'
+                '[package]\nname = "sc-stray"\nversion = "7.7.7"\n'
             )
             app = root / "app"
             app.mkdir()

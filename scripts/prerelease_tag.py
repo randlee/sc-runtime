@@ -10,7 +10,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = ROOT / "release/publish-artifacts.toml"
-PYPROJECT = ROOT / "crates/sc-config-py/pyproject.toml"
 
 
 def git(*args):
@@ -49,32 +48,25 @@ def published(version):
 
 
 def bump_files(old, new):
-    """Update the workspace version, local dependency pins, Python version and lockfile."""
-    changed = {}
-    for path in (ROOT / "Cargo.toml", PYPROJECT):
-        text = path.read_text()
-        updated, count = re.subn(
-            r'^version = "' + re.escape(old) + r'"$',
-            f'version = "{new}"',
-            text,
-            flags=re.MULTILINE,
-        )
-        if count != 1:
-            raise ValueError(f"{path}: expected one version {old}")
-        changed[path] = updated
-    for path in [ROOT / "Cargo.toml", *sorted((ROOT / "crates").glob("*/Cargo.toml"))]:
-        text = changed.get(path, path.read_text())
-        updated = re.sub(
-            r"(?m)^(?=[^\n]*\bpath\s*=)(?=[^\n]*\bversion\s*=)[^\n]+$",
-            lambda m: re.sub(
-                r'(version\s*=\s*")(=?)' + re.escape(old) + r'(")',
-                rf"\g<1>\g<2>{new}\g<3>",
-                m.group(),
-            ),
-            text,
-        )
-        if updated != text:
-            changed[path] = updated
+    """Update the one workspace version and its lockfile identities."""
+    cargo = ROOT / "Cargo.toml"
+    text = cargo.read_text()
+    updated, count = re.subn(
+        r'(?m)^version = "' + re.escape(old) + r'"$',
+        f'version = "{new}"',
+        text,
+        count=1,
+    )
+    if count != 1:
+        raise ValueError(f"{cargo}: expected one workspace version {old}")
+    # Workspace dependency versions mirror the workspace package version.
+    updated = re.sub(
+        r'(?m)^(sc-(?:invoke|config|cron|runtime-db-sqlite|storage|command|transport|lint-attributes) = \{[^\n]*version = ")'
+        + re.escape(old)
+        + r'("[^\n]*\})$',
+        rf"\g<1>{new}\g<2>",
+        updated,
+    )
     lock = ROOT / "Cargo.lock"
     blocks = lock.read_text().split("\n[[package]]\n")
     count = 0
@@ -87,10 +79,9 @@ def bump_files(old, new):
             count += 1
     if not count:
         raise ValueError("Cargo.lock has no workspace packages at the old version")
-    changed[lock] = "\n[[package]]\n".join(blocks)
-    for path, text in changed.items():
-        path.write_text(text)
-    return list(changed)
+    cargo.write_text(updated)
+    lock.write_text("\n[[package]]\n".join(blocks))
+    return [cargo, lock]
 
 
 def main():
