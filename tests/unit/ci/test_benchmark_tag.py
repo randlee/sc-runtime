@@ -598,6 +598,55 @@ class BenchmarkTagGateTests(unittest.TestCase):
         monty["warm_p99_ms"] = 1.0
         module.validate_gate(payload)
 
+    def test_release_gate_checks_hook_medians_not_p99(self):
+        for kind, state, sample in (
+            ("monty", "warm", 250_001),
+            ("python3.15", "cold", 60_000_001),
+            ("process", "cold", 8_000_001),
+            ("monty", "p99-only", 1_000_000),
+        ):
+            with self.subTest(kind=kind, state=state):
+                fixture = type(self)()
+                fixture.setUp()
+                self.addCleanup(fixture.doCleanups)
+                fixture.tag()
+                fixture.reports()
+                path = next(
+                    (fixture.root / "site/reports/benchmark/data/hook").glob("*.json")
+                )
+                report = json.loads(path.read_text())
+                report["format"] = 2
+                report["revision"] = 4
+                report["source"] = {"files": []}
+                metrics = []
+                for metric in report["metrics"]:
+                    if not metric["id"].startswith("python-"):
+                        metrics.append(metric)
+                        continue
+                    for version in ("3.11", "3.15"):
+                        copied = copy.deepcopy(metric)
+                        copied["id"] = "python" + version + metric["id"][6:]
+                        copied["sides"] = {"python" + version: copied["sides"]["python"]}
+                        metrics.append(copied)
+                report["metrics"] = metrics
+                target = next(m for m in metrics if m["id"] == kind + "-" + ("warm" if state == "p99-only" else state))
+                side = next(iter(target["sides"].values()))
+                if state == "p99-only":
+                    side["samples"][-1] = sample
+                    side["aggregates"]["p99"] = sample / 1_000_000
+                else:
+                    side["samples"] = [sample] * 50
+                    side["aggregates"]["median"] = sample / 1_000_000
+                    side["aggregates"]["p99"] = sample / 1_000_000
+                correction = "site/reports/benchmark/data/hook/20260101T000000Z-rand-m5-report-4.json"
+                fixture.write(correction, json.dumps(report))
+                fixture.commit("new hook report format")
+                if state == "p99-only":
+                    self.assertIn(fixture.measured, GATE.check(fixture.root))
+                else:
+                    with self.assertRaisesRegex(GATE.GateError, "median exceeds"):
+                        GATE.check(fixture.root)
+
     def test_sqlite_raw_samples_cannot_be_changed(self):
         self.tag()
         self.reports()
