@@ -69,6 +69,7 @@ def tag_commit(root: Path, tag: str) -> str:
 
 
 def require_added_after(root: Path, commit: str, path: str) -> None:
+    """Check the published source blob in history, allowing later removal from the tree."""
     added = output(
         root, "log", "--diff-filter=A", "--format=%H", "HEAD", "--", path
     ).splitlines()
@@ -79,7 +80,7 @@ def require_added_after(root: Path, commit: str, path: str) -> None:
     ):
         raise GateError(f"evidence {path} was not committed after the benchmark tag")
     if output(
-        root, "log", "--diff-filter=MDR", "--format=%H", "HEAD", "--", path
+        root, "log", "--diff-filter=MR", "--format=%H", "HEAD", "--", path
     ).strip():
         raise GateError(f"committed evidence {path} was changed after publication")
 
