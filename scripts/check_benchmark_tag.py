@@ -38,7 +38,7 @@ MEASURED_PATHS = (
 
 
 class GateError(Exception):
-    """One of the three conditions does not hold."""
+    """A gate condition does not hold."""
 
 
 def git(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
