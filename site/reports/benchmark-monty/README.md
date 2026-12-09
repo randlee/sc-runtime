@@ -8,9 +8,10 @@ not part of the benchmark report site.
 They were acquired with `just --justfile scripts/benchmark/justfile benchmark monty`
 on the host recorded in each campaign JSON (`rand-m5`, except the first
 campaign's `Mac` label). Each JSON records its measured `git_sha` and UTC
-date, from 2026-10-28 through 2026-12-04. These files preserve the original
-render and memory comparison behind the phase B decision; the paired HTML
-files are the pages produced for those campaigns.
+date, from 2026-10-28 through 2026-12-04. These JSON files preserve the
+original render and memory comparison behind the phase B decision. The old
+HTML pages and index were removed because this benchmark no longer appears
+in the report site.
 
 ## What was measured
 
@@ -35,5 +36,3 @@ Each case's `strategy` field describes its route in full.
   and percentiles are not available.
 - 17 campaigns were run between 28 Oct and 4 Dec 2026 on rand-m5. The first
   campaign (`20261028T230213Z-Mac`) records the host label `Mac`.
-- Each `*.html` file is the original page for its campaign. `index.html` is
-  the original index.
