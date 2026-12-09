@@ -49,6 +49,9 @@ class PrereleaseTagTests(unittest.TestCase):
         (self.root / "release/publish-artifacts.toml").write_text(
             '[prerelease]\ntag_prefix = "prerelease/v"\nprotected_branches = ["main", "develop"]\n'
         )
+        (self.root / "release/publish-preflight.toml").write_text(
+            '[[checks]]\nid = "benchmark-pass"\nrun = "python3 -c pass"\n'
+        )
         self.git("add", ".")
         self.git("commit", "-qm", "source")
         self.git("remote", "add", "origin", str(self.remote))
@@ -89,6 +92,21 @@ class PrereleaseTagTests(unittest.TestCase):
         )
         self.assertIn("refs/tags/prerelease/v0.5.1", refs)
         self.assertIn("refs/heads/release/test", refs)
+
+    def test_failed_benchmark_check_does_not_create_or_push_tag(self):
+        (self.root / "release/publish-preflight.toml").write_text(
+            '[[checks]]\nid = "benchmark-pass"\nrun = "python3 -c \'raise SystemExit(7)\'"\n'
+        )
+        self.git("add", "release/publish-preflight.toml")
+        self.git("commit", "-qm", "failing benchmark check")
+        with (
+            patch.object(tag, "published", return_value=False),
+            patch.object(sys, "argv", ["tag"]),
+        ):
+            with self.assertRaises(subprocess.CalledProcessError):
+                tag.main()
+        self.assertEqual(self.git("tag", "--list"), "")
+        self.assertEqual(self.git("ls-remote", "--tags", "origin"), "")
 
     def test_failed_bump_does_not_write_partial_versions(self):
         lock = self.root / "Cargo.lock"

@@ -3,6 +3,7 @@
 
 import argparse
 import re
+import shlex
 import subprocess
 import sys
 import tomllib
@@ -140,6 +141,11 @@ def main():
         paths = bump_files(base, version)
         git("add", "--", *(str(path.relative_to(ROOT)) for path in paths))
         git("commit", "-m", f"chore(release): bump prerelease to {version}")
+    preflight = tomllib.loads((ROOT / "release/publish-preflight.toml").read_text())
+    checks = [check for check in preflight["checks"] if check["id"] == "benchmark-pass"]
+    if len(checks) != 1:
+        raise ValueError("preflight must declare exactly one benchmark-pass check")
+    subprocess.run(shlex.split(checks[0]["run"]), cwd=ROOT, check=True)
     commit = git("rev-parse", "HEAD")
     git("tag", "-a", tag, "-m", f"Prerelease {version}", commit)
     git("push", "--atomic", "origin", f"HEAD:refs/heads/{branch}", f"refs/tags/{tag}")
