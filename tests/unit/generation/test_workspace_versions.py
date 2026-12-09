@@ -65,25 +65,45 @@ class WorkspaceVersionTests(unittest.TestCase):
         )
         self.assertEqual(fixture["dependencies"]["sc-transport"]["version"], version)
 
-        # The benchmark hook harness resolves workspace crates from its own lock.
-        harness_lock = tomllib.loads(
-            (ROOT / "scripts/benchmark/hook/harness/Cargo.lock").read_text()
-        )
-        harness_crates = {
-            "monty-invoke",
-            "sc-command",
-            "sc-cron",
-            "sc-invoke",
-            "sc-record-attr",
-            "sc-runtime-db-sqlite",
-            "sc-storage",
+        # Standalone benchmark harnesses have their own locks, so discover all
+        # script locks and verify every workspace crate version they contain.
+        expected_lock_crates = {
+            "scripts/benchmark/hook/harness/Cargo.lock": {
+                "monty-invoke",
+                "sc-command",
+                "sc-cron",
+                "sc-invoke",
+                "sc-record-attr",
+                "sc-runtime-db-sqlite",
+                "sc-storage",
+            },
+            "scripts/benchmark/sqlite/runtime/Cargo.lock": {
+                "sc-record-attr",
+                "sc-runtime-db-sqlite",
+                "sc-storage",
+            },
         }
-        locked_versions = {
-            package["name"]: package["version"]
-            for package in harness_lock["package"]
-            if package["name"] in harness_crates
+        lock_files = {
+            path.relative_to(ROOT).as_posix(): path
+            for path in (ROOT / "scripts").rglob("Cargo.lock")
         }
-        self.assertEqual(set(locked_versions), harness_crates)
-        for name, locked_version in locked_versions.items():
-            with self.subTest(manifest="hook Cargo.lock", dependency=name):
-                self.assertEqual(locked_version, version)
+        self.assertLessEqual(set(expected_lock_crates), set(lock_files))
+        internal_crates = set()
+        for manifest_path in (ROOT / "crates").glob("*/Cargo.toml"):
+            package = tomllib.loads(manifest_path.read_text()).get("package", {})
+            if package.get("version") == {"workspace": True}:
+                internal_crates.add(package["name"])
+        for lock_name, lock_path in lock_files.items():
+            lock = tomllib.loads(lock_path.read_text())
+            locked = [
+                package
+                for package in lock["package"]
+                if package["name"] in internal_crates
+            ]
+            names = {package["name"] for package in locked}
+            if lock_name in expected_lock_crates:
+                with self.subTest(lock=lock_name):
+                    self.assertEqual(names, expected_lock_crates[lock_name])
+            for package in locked:
+                with self.subTest(lock=lock_name, dependency=package["name"]):
+                    self.assertEqual(package["version"], version)
