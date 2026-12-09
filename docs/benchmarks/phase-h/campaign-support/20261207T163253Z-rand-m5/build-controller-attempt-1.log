@@ -1,6 +1,0 @@
-SUPPORT /Users/atmbench/atm-evidence/phase-h-20261207T163253Z-48f8ed02
-BUILD sqlite ['cargo', '+1.98.1', 'build', '--release', '--locked', '--manifest-path', '/Users/atmbench/github/sc-phase-h-campaign-48f8ed02/scripts/benchmark/sqlite/runtime/Cargo.toml']
-error: no such command: `+1.98.1`
-
-help: invoke `cargo` through `rustup` to handle `+toolchain` directives
-

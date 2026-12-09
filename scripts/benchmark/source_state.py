@@ -115,7 +115,8 @@ def on_controlled_host() -> bool:
 
 def render_index(report_dir: Path, title: str) -> str:
     links = "".join(
-        f'<li><a href="{html.escape(p.name.replace(".campaign.json", ".html"))}">{html.escape(p.name)}</a></li>'
-        for p in sorted(report_dir.glob("*.campaign.json"), reverse=True)
+        f'<li><a href="{html.escape(p.name)}">{html.escape(p.name)}</a></li>'
+        for p in sorted(report_dir.glob("*.html"), reverse=True)
+        if p.name != "index.html"
     )
     return f'<!doctype html>\n<html lang="en"><meta charset="utf-8"><title>{title}</title><h1>{title}</h1><ul>{links}</ul></html>\n'

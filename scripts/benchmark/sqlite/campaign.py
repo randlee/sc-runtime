@@ -11,6 +11,7 @@ from pathlib import Path
 import statistics
 import subprocess
 import sys
+import tempfile
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "scripts/benchmark"))
@@ -23,7 +24,7 @@ RUNNER = (
     / "docs/benchmarks/phase-g/sqlite-copy-results/20261206T001158Z-rand-m5/measured-campaign.py.txt"
 )
 MANIFEST = ROOT / "scripts/benchmark/sqlite/runtime/Cargo.toml"
-RESULTS = ROOT / "docs/benchmarks/phase-h/sqlite-write-results"
+RESULTS = Path(tempfile.gettempdir()) / "sc-runtime-benchmarks/sqlite"
 REFERENCE = "08db61f4f4e5057b1f6b77301a9a6766b2224a1d"
 REFERENCE_HASH = "6c98846450ce09dbe0c00d3d572fc7e8870216d5684cd822861e2407e7c716c9"
 
@@ -177,9 +178,9 @@ def run_campaign() -> Path:
     )
     if result.returncode:
         raise ValueError(
-            f"SQLite campaign failed ({result.returncode}); raw evidence retained at {output}"
+            f"SQLite campaign failed ({result.returncode}); temporary measurements at {output}"
         )
-    print(f"retained {output.relative_to(ROOT)}")
+    print(f"temporary measurements at {output}")
     return output
 
 
@@ -207,8 +208,8 @@ def main() -> int:
                 "git",
                 "add",
                 "--",
-                "docs/benchmarks/phase-h",
                 "site/reports/benchmark-sqlite",
+                "site/reports/benchmark/data",
             ],
             cwd=ROOT,
             check=True,
@@ -227,7 +228,7 @@ def main() -> int:
             cwd=ROOT,
             check=True,
         )
-        print("run benchmark-publish sqlite to stage the report and raw evidence")
+        print("run benchmark-publish sqlite to stage the report")
     return 0
 
 

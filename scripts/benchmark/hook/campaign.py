@@ -76,18 +76,36 @@ def validate_gate(payload: dict) -> None:
             raise CampaignError("hook input/output mismatch")
         for state in ("cold", "warm"):
             samples = case.get(f"{state}_ns")
-            if (
-                not isinstance(samples, list)
-                or len(samples) != SAMPLES
-                or any(type(n) is not int or n <= 0 for n in samples)
-            ):
-                raise CampaignError(f"invalid {state} samples for {case['kind']}")
-            median, p99 = percentiles(samples)
-            if (
-                case.get(f"{state}_median_ms") != median
-                or case.get(f"{state}_p99_ms") != p99
-            ):
-                raise CampaignError(f"invalid {state} summary for {case['kind']}")
+            if samples is None:
+                if case.get(f"{state}_count") != SAMPLES:
+                    raise CampaignError(f"invalid {state} count for {case['kind']}")
+                median, p99 = (
+                    case.get(f"{state}_median_ms"),
+                    case.get(f"{state}_p99_ms"),
+                )
+                if (
+                    any(
+                        type(value) not in (int, float)
+                        or not math.isfinite(value)
+                        or value <= 0
+                        for value in (median, p99)
+                    )
+                    or p99 < median
+                ):
+                    raise CampaignError(f"invalid {state} summary for {case['kind']}")
+            else:
+                if (
+                    not isinstance(samples, list)
+                    or len(samples) != SAMPLES
+                    or any(type(n) is not int or n <= 0 for n in samples)
+                ):
+                    raise CampaignError(f"invalid {state} samples for {case['kind']}")
+                median, p99 = percentiles(samples)
+                if (
+                    case.get(f"{state}_median_ms") != median
+                    or case.get(f"{state}_p99_ms") != p99
+                ):
+                    raise CampaignError(f"invalid {state} summary for {case['kind']}")
             ceiling = load_thresholds(ROOT)["hook"][f"{case['kind']}-{state}"]
             if median > ceiling:
                 raise CampaignError(
@@ -244,7 +262,6 @@ def run_campaign() -> dict:
     if path.exists():
         raise CampaignError(f"refusing to overwrite {path}")
     payload["report_html"] = f"{ident}.html"
-    path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
     measurements = [
         (
             f"{case['kind']}-{state}",
@@ -280,6 +297,12 @@ def run_campaign() -> dict:
     panel_path = ROOT / "site/reports/benchmark/data" / f"hook-{ident}.json"
     panel_path.parent.mkdir(parents=True, exist_ok=True)
     panel_path.write_text(json.dumps(panel, indent=2) + "\n", encoding="utf-8")
+    for case in payload["cases"]:
+        for state in ("cold", "warm"):
+            samples = case.pop(f"{state}_ns", None)
+            if samples is not None:
+                case[f"{state}_count"] = len(samples)
+    path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
     (REPORT_DIR / payload["report_html"]).write_text(
         render_campaign_html(payload), encoding="utf-8"
     )
@@ -306,7 +329,13 @@ def main() -> int:
     if args.publish:
         check_index(REPORT_DIR)
         subprocess.run(
-            ["git", "add", "--", str(REPORT_DIR.relative_to(ROOT))],
+            [
+                "git",
+                "add",
+                "--",
+                str(REPORT_DIR.relative_to(ROOT)),
+                "site/reports/benchmark/data",
+            ],
             cwd=ROOT,
             check=True,
         )

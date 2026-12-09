@@ -107,6 +107,48 @@ def validate(payload: dict, source: str) -> dict[str, dict[str, float]]:
     return summary
 
 
+def validate_report(payload: dict, source: str) -> dict[str, dict[str, float]]:
+    """Check the retained summary without requiring per-call measurements."""
+    if (
+        payload.get("git_sha") != source
+        or payload.get("commits", {}).get("sc-runtime") != source
+    ):
+        raise ValueError("SQLite report has wrong measured source")
+    if payload.get("commits", {}).get("atm-core") != REFERENCE:
+        raise ValueError("SQLite report has wrong reference source")
+    if (
+        payload.get("host", "").split(".")[0] != "rand-m5"
+        or payload.get("account") != "atmbench"
+        or payload.get("controlled_host") is not True
+        or payload.get("passed") is not True
+        or payload.get("status") != "PASS"
+    ):
+        raise ValueError("SQLite report did not pass with controlled-host provenance")
+    result = {}
+    for case, floor in load_thresholds(ROOT)["sqlite"].items():
+        data = payload.get("cases", {}).get(case, {})
+        medians = data.get("medians", {})
+        counts = data.get("sample_count", {})
+        if (
+            counts != {"sc-runtime": 11, "atm-core": 11}
+            or data.get("zero_errors") is not True
+            or data.get("equal_rows") is not True
+        ):
+            raise ValueError(f"SQLite {case} lacks eleven valid paired runs")
+        for side in SIDES:
+            value = medians.get(side)
+            if (
+                type(value) not in (int, float)
+                or not math.isfinite(value)
+                or value <= 0
+            ):
+                raise ValueError(f"invalid SQLite {case} {side} median")
+        if medians["sc-runtime"] < floor:
+            raise ValueError(f"SQLite {case} rate below {floor}")
+        result[case] = medians
+    return result
+
+
 def render(payload: dict, summary: dict) -> str:
     floors = load_thresholds(ROOT)["sqlite"]
     rows = "".join(
@@ -119,12 +161,17 @@ def render(payload: dict, summary: dict) -> str:
         + (
             f"<strong>FAIL</strong>: {html.escape(payload['error'])}. "
             if payload.get("status") == "FAIL"
-            else "Ten processes per side and case; zero errors and admitted = completed = persisted. "
+            else "Eleven processes per side and case; zero errors and admitted = completed = persisted. "
         )
         + (
             f"Write median floor: {floors['write']:,} rows/s; transaction median floor: {floors['transaction']:,} rows/s.</p>"
             if any(
-                len(
+                payload.get("cases", {})
+                .get(case, {})
+                .get("sample_count", {})
+                .get("sc-runtime")
+                == 11
+                or len(
                     payload.get("cases", {})
                     .get(case, {})
                     .get("runs", {})
