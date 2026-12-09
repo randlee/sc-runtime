@@ -87,6 +87,8 @@ drift review) follows the owner's guidelines in
 asked, take the stricter reading, never limit consumer choice, and no open
 options as work items.
 
+**Sign GitHub posts.** Every GitHub comment, review, PR description and issue comment an agent posts ends with the line `-- <ATM_IDENTITY>@<ATM_TEAM>` (e.g. `-- arch-ai@sc-ai`), because all agents post as randlee.
+
 ## Honest Work, No Ceremony (binding on agents and humans)
 
 Goal: working, deployable capability. Process serves it and never becomes the product.
