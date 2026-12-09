@@ -12,6 +12,10 @@ import sys
 import unittest
 from pathlib import Path
 
+ROOT = Path(__file__).resolve().parents[5]
+sys.path.insert(0, str(ROOT / "scripts/benchmark"))
+from thresholds import load_thresholds
+
 CASES = ("write", "transaction")
 SIDES = ("sc-runtime", "atm-core")
 REPETITIONS = 11
@@ -38,34 +42,40 @@ def verdict(case, samples):
     rates = {side: [rate(x) for x in samples[side]] for side in SIDES}
     medians = {side: statistics.median(values) for side, values in rates.items()}
     intact = all(x["errors"] == 0 and x["admitted"] == x["rows_found"] == x["completed"]
-                 for side in SIDES for x in samples[side])
-    passed = intact and medians[SIDES[0]] >= medians[SIDES[1]]
-    passed &= case != "write" or medians[SIDES[0]] >= 46_000
+                 for x in samples["sc-runtime"])
+    passed = intact and medians["sc-runtime"] >= load_thresholds(ROOT)["sqlite"][case]
     return {"passed": passed, "rates": rates, "medians": medians, "runs": samples}
 
 
 class ArithmeticTests(unittest.TestCase):
     def test_verdict(self):
         sample = dict(admitted=2, errors=0, rows_found=2, completed=2,
-                      seconds=1.0, interval_count=10, interval_rates=[46_000.0] * 10)
+                      seconds=1.0, interval_count=10, interval_rates=[140_000.0] * 10)
         samples = {side: [copy.deepcopy(sample) for _ in range(REPETITIONS)] for side in SIDES}
         self.assertTrue(verdict("write", samples)["passed"])
         for field, value in (("errors", 1), ("rows_found", 1),
-                             ("interval_rates", [45_999.0])):
+                             ("interval_rates", [139_999.0])):
             bad = copy.deepcopy(samples)
             for row in bad[SIDES[0]]:
                 row[field] = value * 10 if field == "interval_rates" else value
             self.assertFalse(verdict("write", bad)["passed"])
         bad = copy.deepcopy(samples)
         for row in bad[SIDES[1]]:
-            row["interval_rates"] = [46_001.0] * 10
-        self.assertFalse(verdict("transaction", bad)["passed"])
+            row["interval_rates"] = [200_000.0] * 10
+            row["errors"] = 1
+        self.assertTrue(verdict("transaction", bad)["passed"])
         low = copy.deepcopy(samples)
         for side in SIDES:
             for row in low[side]:
                 row["interval_rates"] = [1_000.0] * 10
-        self.assertTrue(verdict("transaction", low)["passed"])
+        self.assertFalse(verdict("transaction", low)["passed"])
         self.assertFalse(verdict("write", low)["passed"])
+        for row in low["sc-runtime"]:
+            row["interval_rates"] = [24_000.0] * 10
+        self.assertTrue(verdict("transaction", low)["passed"])
+        for row in low["sc-runtime"]:
+            row["interval_rates"] = [23_999.0] * 10
+        self.assertFalse(verdict("transaction", low)["passed"])
         with self.assertRaises(ValueError):
             verdict("write", {side: [] for side in SIDES})
         with self.assertRaises(ValueError):

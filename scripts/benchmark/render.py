@@ -9,6 +9,8 @@ import statistics
 import subprocess
 import tempfile
 
+from thresholds import load_thresholds
+
 ROOT = Path(__file__).resolve().parents[2]
 PACK = ROOT / "scripts/benchmark/report_pack"
 SITE = ROOT / "site/reports/benchmark"
@@ -86,12 +88,52 @@ def apply_history(runs):
                 history.setdefault(key, []).append(point["median"])
 
 
+def apply_hook_thresholds(runs):
+    ceilings = load_thresholds(ROOT)["hook"]
+    for run in runs:
+        if run["kind"] != "hook":
+            continue
+        verdicts = []
+        for chart in run["charts"]:
+            for point in chart["data"]["points"]:
+                ceiling = ceilings[point["series"]]
+                point["ceiling"] = ceiling
+                point["floor"] = None
+                point["status"] = "PASS" if point["median"] <= ceiling else "FAIL"
+                verdicts.append(point["status"])
+                row = next(
+                    (
+                        item
+                        for item in run["run"]["rows"]
+                        if item["cells"][0].startswith(point["series"] + " / ")
+                    ),
+                    None,
+                )
+                if row:
+                    row["cells"][8] = f"{ceiling:.2f}"
+                    row["cells"][11] = point["status"]
+                    row["verdict"] = point["status"]
+        if run["run"]["verdict"] != "FAIL":
+            run["run"]["verdict"] = (
+                "PASS"
+                if len(verdicts) == len(ceilings) and "FAIL" not in verdicts
+                else "FAIL"
+            )
+        run["run"]["verdict_origin"] = "Median latency at or below configured ceilings"
+        run["table_headers"][8] = "Threshold"
+        run["what_is_tested"] = run["what_is_tested"].replace(
+            "no latency threshold applies.",
+            "Median latency is compared with configured ceilings.",
+        )
+
+
 def main():
     SITE.mkdir(parents=True, exist_ok=True)
     shutil.copytree(PACK / "assets", SITE / "assets", dirs_exist_ok=True)
     runs = [
         json.loads(path.read_text()) for path in sorted((SITE / "data").glob("*.json"))
     ]
+    apply_hook_thresholds(runs)
     apply_history(runs)
     panels, links, recent = [], [], []
     for kind in sorted(

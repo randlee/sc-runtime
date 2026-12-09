@@ -144,9 +144,8 @@ A developer produces a fresh campaign on `atmbench@rand-m5` from clean, pushed
 source, submits JSON/HTML and the regenerated indexes under
 `site/reports/benchmark-hook/` and `site/reports/benchmark-sqlite/`, and quality
 manager reviews the committed
-results. The workstation can invoke `scripts/benchmark/run_remote_gate.py`
-using its existing SSH connection; hosted workflows never need Tailscale or
-SSH access to the benchmark host. Follow
+results. Run `just benchmark hooks` and `just benchmark sqlite` on the
+controlled host. Follow
 [benchmark-run](../../.claude/skills/benchmark-run/SKILL.md) for production,
 review, and publication of every measured campaign, including failures.
 

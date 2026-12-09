@@ -169,6 +169,9 @@ def make_vars(kind, campaign, identity, timestamp, status, measurements, error="
             continue
         scale = 1_000_000 if kind == "hook" else 1
         point = metric(name, values, unit, base, floor, scale)
+        if kind == "hook":
+            point["ceiling"] = floor
+            point["floor"] = None
         point["status"] = metric_status
         group = name.split("-")[0] if kind == "hook" else "sqlite"
         groups.setdefault(group, []).append(point)
@@ -229,7 +232,7 @@ def make_vars(kind, campaign, identity, timestamp, status, measurements, error="
             "time": timestamp,
             "verdict": status,
             "verdict_origin": (
-                "Descriptive measurement; no threshold"
+                "Median latency at or below configured ceilings"
                 if kind == "hook"
                 else "Current throughput floors, zero errors and equal row accounting"
             ),
@@ -239,7 +242,12 @@ def make_vars(kind, campaign, identity, timestamp, status, measurements, error="
             "notes": notes,
         },
         "table_headers": [
-            "MEAN" if value == "Mean / observed" else value for value in HEADERS
+            "MEAN"
+            if value == "Mean / observed"
+            else "Threshold"
+            if kind == "hook" and value == "Floor"
+            else value
+            for value in HEADERS
         ],
         "charts": charts,
     }

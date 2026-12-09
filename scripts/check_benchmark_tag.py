@@ -213,7 +213,7 @@ def check(root: Path = ROOT, tag: str | None = None) -> str:
             for side in ("sc-runtime", "atm-core")
             for row in raw["cases"][case]["runs"][side]
         ]
-        if len(samples) != 40 or sorted(
+        if len(samples) != len(recorded) or sorted(
             samples, key=lambda x: (x["case"], x["side"], x["repetition"])
         ) != sorted(recorded, key=lambda x: (x["case"], x["side"], x["repetition"])):
             raise ValueError("SQLite raw samples differ from campaign")

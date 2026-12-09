@@ -70,8 +70,6 @@ commit, and retain matching report twins. The tag must be an ancestor of HEAD.
 Changes to `*.rs`, Cargo manifests and locks, rust-toolchain files or
 `scripts/benchmark` after the tag require new measurements; changes outside
 those material paths do not. Run the selected-tag campaigns directly on the
-controlled host: `run_remote_gate.py` does not forward `SC_BENCHMARK_TAG`.
-For the default tag, a workstation can run the controlled-host gate with
-`python3 scripts/benchmark/run_remote_gate.py`; preserve its returned raw
-and report files and commit them before preflight. Independent review remains
+controlled host with `just benchmark hooks` and `just benchmark sqlite`.
+Preserve the raw and report files and commit them before preflight. Independent review remains
 necessary: these checks validate recorded data, not the honesty of its author.

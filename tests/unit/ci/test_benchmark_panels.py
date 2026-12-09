@@ -33,10 +33,62 @@ def normalize_provenance(text, kind):
     text = text.replace(
         "<dt>Machine</dt><dd>rand-m5.local</dd>", "<dt>Machine</dt><dd>rand-m5</dd>"
     )
-    return text.replace("<th>Mean / observed</th>", "<th>MEAN</th>")
+    text = text.replace("<th>Mean / observed</th>", "<th>MEAN</th>")
+    if kind != "hook":
+        return text
+    ceilings = {
+        "monty-cold": 0.5,
+        "monty-warm": 0.25,
+        "python-cold": 60,
+        "python-warm": 60,
+        "process-cold": 8,
+        "process-warm": 8,
+    }
+    text = text.replace(
+        '<strong class="measured">MEASURED</strong>',
+        '<strong class="pass">PASS</strong>',
+    )
+    text = text.replace(
+        "Descriptive measurement; no threshold",
+        "Median latency at or below configured ceilings",
+    )
+    text = text.replace("<th>Floor</th>", "<th>Threshold</th>")
+
+    def row(match):
+        cells = re.findall(r"<td>.*?</td>", match.group(), flags=re.S)
+        if len(cells) != 12:
+            return match.group()
+        name = re.sub(r"<.*?>", "", cells[0]).split(" / ", 1)[0]
+        if name not in ceilings:
+            return match.group()
+        cells[8] = f"<td>{ceilings[name]:.2f}</td>"
+        cells[11] = "<td>PASS</td>"
+        return "<tr>" + "".join(cells) + "</tr>"
+
+    return re.sub(r"<tr>.*?</tr>", row, text, flags=re.S)
 
 
 class BenchmarkPanelsTests(unittest.TestCase):
+    def test_historical_hook_thresholds_are_derived_without_changing_input(self):
+        path = ROOT / "site/reports/benchmark/data/hook-20261207T163836Z-rand-m5.json"
+        original = path.read_bytes()
+        run = json.loads(original)
+        spec = importlib.util.spec_from_file_location(
+            "benchmark_threshold_render", ROOT / "scripts/benchmark/render.py"
+        )
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        module.apply_hook_thresholds([run])
+        self.assertEqual(run["run"]["verdict"], "PASS")
+        self.assertTrue(all(row["cells"][-1] == "PASS" for row in run["run"]["rows"]))
+        self.assertEqual(run["run"]["rows"][0]["cells"][8], "0.50")
+        self.assertEqual(path.read_bytes(), original)
+        point = run["charts"][0]["data"]["points"][0]
+        point["median"] = 0.500001
+        module.apply_hook_thresholds([run])
+        self.assertEqual(run["run"]["verdict"], "FAIL")
+        self.assertEqual(run["run"]["rows"][0]["cells"][-1], "FAIL")
+
     def test_prior_average_uses_earlier_run_values(self):
         spec = importlib.util.spec_from_file_location(
             "benchmark_render", ROOT / "scripts/benchmark/render.py"
@@ -81,6 +133,14 @@ class BenchmarkPanelsTests(unittest.TestCase):
             benchmark.mkdir(parents=True)
             site.mkdir(parents=True)
             shutil.copy2(ROOT / "scripts/benchmark/render.py", benchmark / "render.py")
+            shutil.copy2(
+                ROOT / "scripts/benchmark/thresholds.py", benchmark / "thresholds.py"
+            )
+            (root / "release").mkdir()
+            shutil.copy2(
+                ROOT / "release/benchmark-thresholds.toml",
+                root / "release/benchmark-thresholds.toml",
+            )
             shutil.copytree(
                 ROOT / "scripts/benchmark/report_pack", benchmark / "report_pack"
             )
@@ -108,7 +168,13 @@ class BenchmarkPanelsTests(unittest.TestCase):
                     identity,
                     timestamp,
                     status,
-                    [],
+                    [
+                        (f"{kind}-{state}", "ms", [100_000], None)
+                        for kind in ("monty", "python", "process")
+                        for state in ("cold", "warm")
+                    ]
+                    if status == "PASS"
+                    else [],
                     "probe failed" if status == "FAIL" else "",
                 )
                 panel["what_is_tested"] = "Hook invocation."
@@ -123,9 +189,7 @@ class BenchmarkPanelsTests(unittest.TestCase):
             self.assertLess(page.index("retry-run"), page.index("failed-run"))
             self.assertIn("probe failed", page)
             summary = (site / "index.html").read_text()
-            self.assertIn(
-                "<td>unavailable</td><td>unavailable</td><td>PASS</td>", summary
-            )
+            self.assertIn("<td>monty-warm</td><td>0.10 ms</td><td>PASS</td>", summary)
 
     def test_failed_run_is_retained_without_inventing_measurements(self):
         panel = make_vars(
@@ -141,12 +205,26 @@ class BenchmarkPanelsTests(unittest.TestCase):
 const fs = require('fs'), assert = require('assert');
 const {option} = require('./scripts/benchmark/report_pack/assets/charts.js');
 const expected = JSON.parse(fs.readFileSync('tests/fixtures/benchmark-panels/dc21e54-options.json'));
+const ceilings = {'monty-cold': 0.5, 'monty-warm': 0.25, 'python-cold': 60, 'python-warm': 60, 'process-cold': 8, 'process-warm': 8};
+function expectedCeilings(reference) {
+  for (const series of reference.series) {
+    const name = series.name.replace(' · Median', ''), ceiling = ceilings[name];
+    if (series.type === 'candlestick') {
+      series.markLine = {symbol: 'none', silent: true, label: {formatter: 'ceiling', position: 'insideEndTop'},
+        lineStyle: {type: 'dashed', color: series.itemStyle.color}, data: [{yAxis: ceiling}]};
+    }
+    for (const point of series.data) if (point && point.tooltip)
+      point.tooltip = point.tooltip.replaceAll('Floor: unavailable', `Ceiling: ${ceiling.toFixed(2)}`).replaceAll('MEASURED', 'PASS');
+  }
+}
 for (const [kind, id, ref] of [['hook', '20261207T163836Z', 'hook'], ['sqlite', '20261207T163841Z', 'sqlite'],
                                ['sqlite', '20261206T001158Z', 'sqlite-untagged'],
                                ['hook', '20261208T073656Z', 'hook-rc'], ['sqlite', '20261208T073701Z', 'sqlite-rc']]) {
   const panel = JSON.parse(fs.readFileSync(`site/reports/benchmark/data/${kind}-${id}-rand-m5.json`));
-  for (const chart of panel.charts) {
-    const actual = option(chart.data), reference = expected[ref][chart.title];
+  const page = kind === 'hook' ? fs.readFileSync(`site/reports/benchmark/hook-benchmark-${ref === 'hook-rc' ? 'v0.5.0-rc.2' : 'v0.5.0'}.html`, 'utf8') : '';
+  const displayed = [...page.matchAll(/<script id="[^"]+" type="application\/json">(.*?)<\/script>/g)].map(m => JSON.parse(m[1]));
+  for (const [chartIndex, chart] of panel.charts.entries()) {
+    const actual = option(kind === 'hook' ? displayed[chartIndex] : chart.data), reference = expected[ref][chart.title];
     assert(reference, `missing reference ${chart.title}`);
     if (kind === 'hook') {
       assert(actual.series[0].data[4] && actual.series[0].data[5] === '-');
@@ -157,6 +235,7 @@ for (const [kind, id, ref] of [['hook', '20261207T163836Z', 'hook'], ['sqlite', 
         series.data = series.data.flatMap(value => Array.from({length: 11}, (_, slot) => slot === (index < 2 ? 4 : 5) ? value : '-'));
         if (series.type === 'scatter') series.symbolOffset = [0, 0];
       });
+      expectedCeilings(reference);
     }
     for (const series of reference.series) for (const point of series.data)
       if (point && point.tooltip) point.tooltip = point.tooltip.replaceAll(' (linear)', '').replaceAll(' (nearest rank)', '');
@@ -174,6 +253,7 @@ for (const kind of ['hook', 'sqlite']) {
       reference.legend.data = reference.legend.data.filter(x => x.name.endsWith('-warm'));
       reference.series = reference.series.filter(x => x.name.startsWith(data[i].points[0].series));
       reference.series[1].symbolOffset = [0, 0];
+      expectedCeilings(reference);
     }
     for (const series of reference.series) for (const point of series.data)
       if (point && point.tooltip) point.tooltip = point.tooltip.replaceAll(' (linear)', '').replaceAll(' (nearest rank)', '');
@@ -229,6 +309,11 @@ for (const kind of ['hook', 'sqlite']) {
             )
             text = text.replace(" (linear)", "").replace(" (nearest rank)", "")
             text = normalize_provenance(text, kind)
+            if kind == "hook":
+                text = text.replace(
+                    "no latency threshold applies.",
+                    "Median latency is compared with configured ceilings.",
+                )
             return re.sub(r'data-chart="[^"]+"', 'data-chart="CHART"', text)
 
         for kind, stamp, suffix, release in (
@@ -257,7 +342,7 @@ for (const kind of ['hook', 'sqlite']) {
                     )
                 expected = expected.replace(
                     "<main>\n",
-                    f"<main>\n<h2>What is tested</h2><p>{panel['what_is_tested']}</p>",
+                    f"<main>\n<h2>What is tested</h2><p>{panel['what_is_tested'].replace('no latency threshold applies.', 'Median latency is compared with configured ceilings.') if kind == 'hook' else panel['what_is_tested']}</p>",
                 )
                 if kind == "sqlite" and suffix == "-rc":
                     untagged = json.loads(
@@ -308,6 +393,10 @@ for (const kind of ['hook', 'sqlite']) {
             flags=re.S,
         )
         expected = re.sub(r"<tr><td>monty</td>.*?</tr>", "", expected)
+        expected = expected.replace(
+            "<td>monty-warm</td><td>0.08 ms</td><td>MEASURED</td>",
+            "<td>monty-warm</td><td>0.08 ms</td><td>PASS</td>",
+        )
         expected = re.sub(
             r'<li><a href="(?:monty|sqlite)-unavailable.html">.*?</li>', "", expected
         )

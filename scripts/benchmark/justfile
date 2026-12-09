@@ -19,6 +19,3 @@ benchmark-show subsystem:
 # Stage hook/sqlite retained evidence; see .claude/skills/benchmark-run/SKILL.md.
 benchmark-publish subsystem:
     {{python}} scripts/benchmark/{{subsystem}}/campaign.py --publish
-
-benchmark-gate:
-    {{python}} scripts/benchmark/check_gate.py

@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "scripts/benchmark"))
 from source_state import benchmark_tag, on_controlled_host, require_clean_source  # noqa: E402
 from panel_data import make_vars  # noqa: E402
+from thresholds import load_thresholds  # noqa: E402
 
 RUNNER = (
     ROOT
@@ -140,7 +141,7 @@ def run_campaign() -> Path:
             )
             else "FAIL",
         )
-        for case, floor in (("write", 140_000), ("transaction", 24_000))
+        for case, floor in load_thresholds(ROOT)["sqlite"].items()
         if (data := campaign.get("cases", {}).get(case))
     ]
     timestamp = datetime.strptime(name[:16], "%Y%m%dT%H%M%SZ").strftime(

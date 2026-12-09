@@ -18,10 +18,16 @@ from datetime import datetime, timezone
 BENCH = Path(__file__).resolve().parent.parent
 ROOT = BENCH.parents[1]
 sys.path.insert(0, str(BENCH))
-from check_gate import GateHostError, assert_gate_host  # noqa: E402
 from panel_data import make_vars  # noqa: E402
-from source_state import benchmark_tag, on_controlled_host, render_index  # noqa: E402
+from source_state import (
+    GateHostError,
+    assert_gate_host,
+    benchmark_tag,
+    on_controlled_host,
+    render_index,
+)  # noqa: E402
 from source_state import require_clean_source  # noqa: E402
+from thresholds import load_thresholds  # noqa: E402
 
 REPORT_DIR = ROOT / "site/reports/benchmark-hook"
 MANIFEST = ROOT / "scripts/benchmark/hook/harness/Cargo.toml"
@@ -51,7 +57,7 @@ def percentiles(samples: list[int]) -> tuple[float, float]:
 def validate_gate(payload: dict) -> None:
     cases = payload.get("cases")
     if (
-        payload.get("status") != "MEASURED"
+        payload.get("status") not in {"MEASURED", "PASS"}
         or not isinstance(cases, list)
         or len(cases) != len(KINDS)
     ):
@@ -77,6 +83,11 @@ def validate_gate(payload: dict) -> None:
                 or case.get(f"{state}_p99_ms") != p99
             ):
                 raise CampaignError(f"invalid {state} summary for {case['kind']}")
+            ceiling = load_thresholds(ROOT)["hook"][f"{case['kind']}-{state}"]
+            if median > ceiling:
+                raise CampaignError(
+                    f"{case['kind']}-{state} median exceeds {ceiling} ms"
+                )
 
 
 def render_campaign_html(campaign: dict) -> str:
@@ -100,8 +111,13 @@ def render_campaign_html(campaign: dict) -> str:
         '<!doctype html>\n<html lang="en"><meta charset="utf-8"><title>Hook benchmark</title>'
         f"<h1>Hook benchmark {html.escape(str(campaign.get('campaign_id', '')))}</h1>"
         f"<p>Source: {html.escape(str(campaign.get('git_sha', '')))}; tag: {html.escape(str(campaign.get('benchmark_tag', '')))}; status: {html.escape(str(campaign.get('status', '')))}. "
-        "50 cold and 50 warm calls per kind through sc-cron with logging Off; times in milliseconds. No latency threshold is applied.</p>"
-        "<table><tr><th>Kind</th><th>Cold median</th><th>Cold p99</th><th>Warm median</th><th>Warm p99</th></tr>"
+        "50 cold and 50 warm calls per kind through sc-cron with logging Off; times in milliseconds. "
+        + (
+            "No latency threshold is applied.</p>"
+            if campaign.get("status") == "MEASURED"
+            else "Median latency is checked against configured ceilings.</p>"
+        )
+        + "<table><tr><th>Kind</th><th>Cold median</th><th>Cold p99</th><th>Warm median</th><th>Warm p99</th></tr>"
         + "".join(rows)
         + f"</table><pre>{html.escape(str(campaign.get('error', '')))}</pre></html>\n"
     )
@@ -188,6 +204,7 @@ def run_campaign() -> dict:
                 )
         payload["status"] = "MEASURED"
         validate_gate(payload)
+        payload["status"] = "PASS"
     except (CampaignError, OSError, ValueError, KeyError, TypeError) as exc:
         payload["status"] = "FAIL"
         payload["error"] = str(exc)
@@ -202,27 +219,32 @@ def run_campaign() -> dict:
             f"{case['kind']}-{state}",
             "ms",
             case.get(f"{state}_ns", []),
-            None,
+            load_thresholds(ROOT)["hook"][f"{case['kind']}-{state}"],
+            "PASS"
+            if case[f"{state}_median_ms"]
+            <= load_thresholds(ROOT)["hook"][f"{case['kind']}-{state}"]
+            else "FAIL",
         )
         for case in payload.get("cases", [])
         if isinstance(case, dict) and isinstance(case.get("kind"), str)
         for state in ("cold", "warm")
         if isinstance(case.get(f"{state}_ns"), list)
         and all(type(n) is int and n > 0 for n in case[f"{state}_ns"])
+        and f"{state}_median_ms" in case
     ]
     panel = make_vars(
         "hook",
         payload,
         ident,
         payload["utc"],
-        "PASS" if payload["status"] == "MEASURED" else "FAIL",
+        payload["status"],
         measurements,
         payload.get("error", ""),
     )
     panel["what_is_tested"] = (
         "Fifty cold and fifty warm invocations per kind through sc-cron with logging Off. "
         "Each call maps n=41 to n=42. Cold and warm latency are reported separately; "
-        "no latency threshold applies."
+        "Median latency is compared with configured ceilings."
     )
     panel_path = ROOT / "site/reports/benchmark/data" / f"hook-{ident}.json"
     panel_path.parent.mkdir(parents=True, exist_ok=True)
@@ -241,7 +263,7 @@ def main() -> int:
     parser.add_argument(
         "--gate",
         action="store_true",
-        help="run and require complete measurements; no latency threshold",
+        help="run and require complete measurements within median ceilings",
     )
     parser.add_argument(
         "--publish", action="store_true", help="stage the retained hook reports"

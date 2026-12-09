@@ -35,7 +35,8 @@ class BenchmarkTagGateTests(unittest.TestCase):
         self.write(".gitignore", "__pycache__/\n")
         self.write("Cargo.toml", '[workspace.package]\nversion = "1.2.3"\n')
         for name in (
-            "scripts/benchmark/check_gate.py",
+            "scripts/benchmark/thresholds.py",
+            "release/benchmark-thresholds.toml",
             "scripts/benchmark/panel_data.py",
             "scripts/benchmark/source_state.py",
             "scripts/benchmark/hook/campaign.py",
@@ -80,6 +81,7 @@ class BenchmarkTagGateTests(unittest.TestCase):
         bad=None,
         hook_bad=None,
         tag="benchmark-v1.2.3",
+        repetitions=10,
     ):
         sha = sha or self.measured
         name = "20260101T000000Z-rand-m5"
@@ -89,7 +91,7 @@ class BenchmarkTagGateTests(unittest.TestCase):
             )
             cases = []
             for kind in ("monty", "python", "process"):
-                samples = [1_000_000] * 50
+                samples = [100_000] * 50
                 cases.append(
                     dict(
                         kind=kind,
@@ -97,10 +99,10 @@ class BenchmarkTagGateTests(unittest.TestCase):
                         output=[{"n": 42}],
                         cold_ns=samples,
                         warm_ns=samples,
-                        cold_median_ms=1.0,
-                        cold_p99_ms=1.0,
-                        warm_median_ms=1.0,
-                        warm_p99_ms=1.0,
+                        cold_median_ms=0.1,
+                        cold_p99_ms=0.1,
+                        warm_median_ms=0.1,
+                        warm_p99_ms=0.1,
                     )
                 )
             payload = dict(
@@ -156,7 +158,7 @@ class BenchmarkTagGateTests(unittest.TestCase):
                             interval_count=10,
                             interval_rates=[rate] * 10,
                         )
-                        for i in range(10)
+                        for i in range(repetitions)
                     ]
                     samples.extend(runs[side])
                 rates = {
@@ -306,8 +308,8 @@ class BenchmarkTagGateTests(unittest.TestCase):
                 "kind": kind,
                 "input": {"n": 41},
                 "output": [{"n": 42}],
-                "cold_ns": [1_000_000] * 50,
-                "warm_ns": [1_000_000] * 50,
+                "cold_ns": [100_000] * 50,
+                "warm_ns": [100_000] * 50,
             }
             for kind in ("monty", "python", "process")
         ]
@@ -337,6 +339,26 @@ class BenchmarkTagGateTests(unittest.TestCase):
         written = next((self.root / GATE.REPORTS).glob("*.campaign.json"))
         self.assertEqual(json.loads(written.read_text())["benchmark_tag"], selected)
         self.assertEqual(payload["benchmark_tag"], selected)
+        self.assertEqual(payload["status"], "PASS")
+        panel_path = next(
+            (self.root / "site/reports/benchmark/data").glob("hook-*.json")
+        )
+        panel = json.loads(panel_path.read_text())
+        points = [
+            point for chart in panel["charts"] for point in chart["data"]["points"]
+        ]
+        self.assertEqual(
+            {point["series"]: point["ceiling"] for point in points},
+            {
+                "monty-cold": 0.5,
+                "monty-warm": 0.25,
+                "python-cold": 60.0,
+                "python-warm": 60.0,
+                "process-cold": 8.0,
+                "process-warm": 8.0,
+            },
+        )
+        self.assertTrue(all(point["status"] == "PASS" for point in points))
 
         self.reports(hook=False, tag=selected)
         raw = (
@@ -526,6 +548,11 @@ class BenchmarkTagGateTests(unittest.TestCase):
             self.assertEqual(payload["cases"][case]["medians"]["sc-runtime"], floor)
         self.assertIn(self.measured, GATE.check(self.root))
 
+    def test_eleven_repetitions_pass_the_evidence_gate(self):
+        self.tag()
+        self.reports(repetitions=11)
+        self.assertIn(self.measured, GATE.check(self.root))
+
     def test_sqlite_floor_reference_and_errors_fail(self):
         def below_write_floor(p):
             for x in p["cases"]["write"]["runs"]["sc-runtime"]:
@@ -552,8 +579,8 @@ class BenchmarkTagGateTests(unittest.TestCase):
         for change, reason in (
             (below_write_floor, "below 140000"),
             (below_transaction_floor, "below 24000"),
-            (below_write_reference, "below reference"),
-            (below_transaction_reference, "below reference"),
+            (below_write_reference, "differs from raw"),
+            (below_transaction_reference, "differs from raw"),
             (errors, "errors or row accounting"),
             (mismatch, "errors or row accounting"),
         ):
@@ -562,6 +589,75 @@ class BenchmarkTagGateTests(unittest.TestCase):
                 self.tag()
                 self.reports(bad=change)
                 self.refused(reason)
+
+    def test_reference_results_do_not_decide_sqlite_verdict(self):
+        self.tag()
+        self.reports()
+        payload = json.loads(
+            (
+                self.root
+                / GATE.SQLITE_REPORTS
+                / "20260101T000000Z-rand-m5.campaign.json"
+            ).read_text()
+        )
+        for case in ("write", "transaction"):
+            runs = payload["cases"][case]["runs"]["atm-core"]
+            for sample in runs:
+                sample["interval_rates"] = [200_000] * 10
+                sample["errors"] = 1
+            payload["cases"][case]["rates"]["atm-core"] = [200_000] * len(runs)
+            payload["cases"][case]["medians"]["atm-core"] = 200_000
+        module = GATE.module_at(
+            self.root, "sqlite_reference_check", "scripts/benchmark/sqlite/evidence.py"
+        )
+        self.assertEqual(
+            module.validate(payload, self.measured)["write"]["sc-runtime"], 140_000
+        )
+
+    def test_hook_ceilings_are_inclusive_and_apply_only_to_median(self):
+        self.tag()
+        self.reports()
+        payload = json.loads(
+            (
+                self.root / GATE.REPORTS / "20260101T000000Z-rand-m5.campaign.json"
+            ).read_text()
+        )
+        hook = GATE.module_at(
+            self.root, "hook_threshold_check", "scripts/benchmark/hook/campaign.py"
+        )
+        for kind, state, ceiling_ns in (
+            ("monty", "cold", 500_000),
+            ("monty", "warm", 250_000),
+            ("python", "cold", 60_000_000),
+            ("python", "warm", 60_000_000),
+            ("process", "cold", 8_000_000),
+            ("process", "warm", 8_000_000),
+        ):
+            with self.subTest(kind=kind, state=state):
+                at_limit = copy.deepcopy(payload)
+                case = next(item for item in at_limit["cases"] if item["kind"] == kind)
+                case[f"{state}_ns"] = [ceiling_ns] * 49 + [ceiling_ns * 2]
+                case[f"{state}_median_ms"], case[f"{state}_p99_ms"] = hook.percentiles(
+                    case[f"{state}_ns"]
+                )
+                hook.validate_gate(at_limit)
+                case[f"{state}_ns"] = [ceiling_ns + 1] * 50
+                case[f"{state}_median_ms"], case[f"{state}_p99_ms"] = hook.percentiles(
+                    case[f"{state}_ns"]
+                )
+                with self.assertRaisesRegex(hook.CampaignError, "median exceeds"):
+                    hook.validate_gate(at_limit)
+
+    def test_hook_host_validation_keeps_the_local_override(self):
+        hook = GATE.module_at(
+            self.root, "hook_host_check", "scripts/benchmark/hook/campaign.py"
+        )
+        with patch.dict("os.environ", {"SC_BENCH_GATE_ALLOW_ANY_HOST": "0"}):
+            self.assertEqual(hook.assert_gate_host("rand-m5"), "rand-m5")
+            with self.assertRaises(hook.GateHostError):
+                hook.assert_gate_host("other-host")
+        with patch.dict("os.environ", {"SC_BENCH_GATE_ALLOW_ANY_HOST": "1"}):
+            self.assertEqual(hook.assert_gate_host("other-host"), "other-host")
 
 
 if __name__ == "__main__":

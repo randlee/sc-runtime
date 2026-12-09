@@ -20,7 +20,7 @@
         const tooltip = [p.id, `Release: ${p.release}`, `Time: ${p.time}`, `${name} · ${data.unit}`,
           `Median: ${fmt(p.median)}`, `Chart p1: ${fmt(p.p1)}`, `Chart p10: ${fmt(p.p10)}`,
           `Chart p90: ${fmt(p.p90)}`, `Chart p99: ${fmt(p.p99)}`, `Aggregate p99: ${fmt(p.aggregate_p99)}`,
-          `Mean: ${fmt(p.mean)}`, `Floor: ${fmt(p.floor)}`, p.status].map(escape).join('<br>');
+          `Mean: ${fmt(p.mean)}`, `${p.ceiling != null ? 'Ceiling' : 'Floor'}: ${fmt(p.ceiling ?? p.floor)}`, p.status].map(escape).join('<br>');
         const tint = p.status === 'FAIL' ? '#be394b' : color;
         values.push({value: [p.p10 / scale, p.p90 / scale, p.p1 / scale, p.p99 / scale], tooltip,
           itemStyle: {color: tint, color0: tint, borderColor: tint, borderColor0: tint, borderWidth: 1}});
@@ -30,10 +30,11 @@
       const item = {name, type: 'candlestick', data: spaced(values), yAxisIndex: 0,
         itemStyle: {color, color0: color, borderColor: color, borderColor0: color, borderWidth: 1},
         barWidth: 16, barGap: '20%', symbolSize: 7, connectNulls: false};
-      if (first.floor != null) {
-        const floor = first.floor / scale; lows.push(floor); highs.push(floor);
-        item.markLine = {symbol: 'none', silent: true, label: {formatter: 'floor', position: 'insideEndTop'},
-          lineStyle: {type: 'dashed', color}, data: [{yAxis: floor}]};
+      const threshold = first.ceiling ?? first.floor;
+      if (threshold != null) {
+        const level = threshold / scale; lows.push(level); highs.push(level);
+        item.markLine = {symbol: 'none', silent: true, label: {formatter: first.ceiling != null ? 'ceiling' : 'floor', position: 'insideEndTop'},
+          lineStyle: {type: 'dashed', color}, data: [{yAxis: level}]};
       }
       series.push(item, {name: `${name} · Median`, type: 'scatter', data: spaced(medians), yAxisIndex: 0,
         symbolSize: 7, symbolOffset: [separated ? 0 : (names.length === 2 ? (index === 0 ? -9.6 : 9.6) : 0), 0], itemStyle: {color: '#182d44'}});
