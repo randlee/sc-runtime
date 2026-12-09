@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import tomllib
 import unittest
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -243,15 +244,46 @@ for (const [kind, id, ref] of [['hook', '20261207T163836Z', 'hook'], ['sqlite', 
   }
 }
 const summary = JSON.parse(fs.readFileSync('tests/fixtures/benchmark-panels/dc21e54-summary-options.json'));
+const historicalIds = new Set([
+  '20261207T163836Z-rand-m5', '20261207T163841Z-rand-m5',
+  '20261206T001158Z-rand-m5', '20261208T073656Z-rand-m5',
+  '20261208T073701Z-rand-m5'
+]);
+const recorded = new Map();
+for (const kind of ['hook', 'sqlite']) {
+  for (const name of fs.readdirSync('site/reports/benchmark/data').filter(name => name.startsWith(`${kind}-`) && name.endsWith('.json'))) {
+    const panel = JSON.parse(fs.readFileSync(`site/reports/benchmark/data/${name}`));
+    for (const chart of panel.charts) for (const point of chart.data.points)
+      recorded.set(`${point.id}|${point.series}`, point);
+  }
+}
 for (const kind of ['hook', 'sqlite']) {
   const markup = fs.readFileSync(`site/reports/benchmark/${kind}-summary.xhtml`, 'utf8');
   const data = [...markup.matchAll(/<script id="[^"]+" type="application\/json">(.*?)<\/script>/g)].map(m => JSON.parse(m[1]));
   for (let i = 0; i < data.length; i++) {
-    const actual = option(data[i]);
+    for (const point of data[i].points) {
+      const source = recorded.get(`${point.id}|${point.series}`);
+      assert(source, `missing source panel for ${point.id} ${point.series}`);
+      const {status, ceiling, ...observations} = point;
+      const {status: sourceStatus, ceiling: sourceCeiling, ...sourceObservations} = source;
+      assert.deepStrictEqual(observations, sourceObservations);
+      assert.strictEqual(status, sourceStatus === 'MEASURED' ? 'PASS' : sourceStatus);
+      if (sourceCeiling !== undefined) assert.strictEqual(ceiling, sourceCeiling);
+    }
+    const historical = {...data[i], points: data[i].points.filter(point => historicalIds.has(point.id))};
+    const actual = option(kind === 'hook' && historical.points.length === 0 ? data[i] : historical);
+    if (kind === 'hook' && historical.points.length === 0) {
+      const series = data[i].points[0].series;
+      assert.deepStrictEqual(actual.series.map(item => item.name), [series, `${series} · Median`]);
+      assert.strictEqual(actual.series[0].type, 'candlestick');
+      assert.strictEqual(actual.series[1].type, 'scatter');
+      assert.deepStrictEqual(actual.series[1].data.map(point => point.value), data[i].points.map(point => point.median));
+      continue;
+    }
     const reference = kind === 'hook' ? summary.hook[i] : summary.sqlite;
     if (kind === 'hook') {
       reference.legend.data = reference.legend.data.filter(x => x.name.endsWith('-warm'));
-      reference.series = reference.series.filter(x => x.name.startsWith(data[i].points[0].series));
+      reference.series = reference.series.filter(x => x.name.startsWith(historical.points[0].series));
       reference.series[1].symbolOffset = [0, 0];
       expectedCeilings(reference);
     }
@@ -405,6 +437,62 @@ for (const kind of ['hook', 'sqlite']) {
             "<main>\n<h2>What is tested</h2><p>SQLite write and transaction throughput; cold and warm hook invocations through sc-cron.</p>",
         )
         index = actual("index.html")
+        configured_tag = next(
+            check["tag"]
+            for check in tomllib.loads(
+                (ROOT / "release/publish-preflight.toml").read_text()
+            )["checks"]
+            if check["id"] == "benchmark-pass"
+        )
+        for kind, row_index in (("sqlite", 0), ("hook", 1)):
+            panels = [
+                json.loads(path.read_text())
+                for path in sorted((site / "data").glob(f"{kind}-*.json"))
+            ]
+            panel = next(
+                candidate
+                for candidate in panels
+                if candidate["charts"][0]["data"]["points"][0]["release"]
+                == configured_tag
+            )
+            cells = panel["run"]["rows"][row_index]["cells"]
+            metric, descriptor = cells[0].split(" / ", 1)
+            unit = descriptor.split(" · ", 1)[1]
+            expected_row = (
+                f"<tr><td>{kind}</td><td>{configured_tag}</td><td>{metric}</td>"
+                f"<td>{cells[1]} {unit}</td><td>{cells[-1]}</td>"
+                f'<td><a href="{kind}-{configured_tag}.html">Run report</a></td></tr>'
+            )
+            self.assertIn(expected_row, index)
+            report = site / f"{kind}-{configured_tag}.html"
+            self.assertTrue(report.is_file())
+            self.assertIn(
+                f'<li><a href="{kind}-{configured_tag}.html">{kind} · {configured_tag}</a></li>',
+                index,
+            )
+        index = re.sub(r"<tr><td>(?:sqlite|hook)</td>.*?</tr>", "", index)
+        expected = re.sub(r"<tr><td>(?:sqlite|hook)</td>.*?</tr>", "", expected)
+        index = re.sub(
+            rf'<li><a href="(?:sqlite|hook)-{re.escape(configured_tag)}\.html">.*?</li>',
+            "",
+            index,
+        )
+        expected = re.sub(
+            rf'<li><a href="(?:sqlite|hook)-{re.escape(configured_tag)}\.html">.*?</li>',
+            "",
+            expected,
+        )
+        index = re.sub(
+            r'<article class="card chart-card">.*?</article>',
+            lambda match: (
+                ""
+                if "python3.11-warm" in match.group()
+                or "python3.15-warm" in match.group()
+                else match.group()
+            ),
+            index,
+            flags=re.S,
+        )
         monty = sorted((site / "data").glob("monty-*.json"))
         self.assertEqual(len(monty), 17)
         for path in monty:

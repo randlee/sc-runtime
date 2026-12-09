@@ -64,3 +64,25 @@ class WorkspaceVersionTests(unittest.TestCase):
             ).read_text()
         )
         self.assertEqual(fixture["dependencies"]["sc-transport"]["version"], version)
+
+        # Standalone benchmark harnesses have their own locks, so discover all
+        # script locks and verify every workspace crate version they contain.
+        lock_files = {
+            path.relative_to(ROOT).as_posix(): path
+            for path in (ROOT / "scripts").rglob("Cargo.lock")
+        }
+        internal_crates = set()
+        for manifest_path in (ROOT / "crates").glob("*/Cargo.toml"):
+            package = tomllib.loads(manifest_path.read_text()).get("package", {})
+            if package.get("version") == {"workspace": True}:
+                internal_crates.add(package["name"])
+        for lock_name, lock_path in lock_files.items():
+            lock = tomllib.loads(lock_path.read_text())
+            locked = [
+                package
+                for package in lock["package"]
+                if package["name"] in internal_crates
+            ]
+            for package in locked:
+                with self.subTest(lock=lock_name, dependency=package["name"]):
+                    self.assertEqual(package["version"], version)
