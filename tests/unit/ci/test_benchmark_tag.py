@@ -369,6 +369,28 @@ class BenchmarkTagGateTests(unittest.TestCase):
         self.assertIn(self.measured, GATE.check(self.root))
         self.assertFalse(raw.exists())
 
+    def test_panel_values_must_match_retained_sqlite_report(self):
+        for field, reason in (
+            ("median", "panel median differs from report"),
+            ("count", "panel sample count differs from report"),
+        ):
+            with self.subTest(field=field):
+                self.setUp()
+                self.tag()
+                self.reports(commit=False)
+                path = (
+                    self.root
+                    / "site/reports/benchmark/data/sqlite-20260101T000000Z-rand-m5.json"
+                )
+                panel = json.loads(path.read_text())
+                if field == "median":
+                    panel["charts"][0]["data"]["points"][0]["median"] += 1
+                else:
+                    panel["run"]["rows"][0]["cells"][7] = "10"
+                path.write_text(json.dumps(panel))
+                self.commit("benchmark evidence with mismatched panel")
+                self.refused(reason)
+
     def refused(self, reason):
         with self.assertRaisesRegex(GATE.GateError, reason):
             GATE.check(self.root)
