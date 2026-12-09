@@ -214,7 +214,7 @@ TODO-specific rule:
     scratchpad or a temp directory); never commit or stage it, and delete it
     or let it expire after the send.
     Render the PR comment with
-    `atm compose --template ~/.atm/templates/quality-management-gh/findings-report.md.j2 --vars <scratch>/qa-<pr>-vars.json | gh pr comment <PR> --body-file -`
+    `atm compose --template ~/.atm/templates/quality-management-gh/findings-report.md.j2 --vars <scratch>/qa-<pr>-vars.json | { cat; printf '\n-- %s@%s\n' "$ATM_IDENTITY" "$ATM_TEAM"; } | gh pr comment <PR> --body-file -`
     for `FAIL`/`IN-FLIGHT`, or replace `findings-report.md.j2` with
     `quality-report.md.j2` for `PASS`. Deliver the verdict to the lead by closing the task with
     `atm task close <task-id> completed --template ~/.atm/templates/quality-management-gh/findings-report.md.j2 --vars <scratch>/qa-<pr>-vars.json`
@@ -378,7 +378,7 @@ All ATM messages must follow the required sequence:
 For PR updates:
 - install the templates with
   `mkdir -p ~/.atm/templates/quality-management-gh && cp .claude/skills/quality-management-gh/*.j2 ~/.atm/templates/quality-management-gh/`
-- use `atm compose --template ~/.atm/templates/quality-management-gh/findings-report.md.j2 --vars <scratch>/qa-<pr>-vars.json | gh pr comment <PR> --body-file -`
+- use `atm compose --template ~/.atm/templates/quality-management-gh/findings-report.md.j2 --vars <scratch>/qa-<pr>-vars.json | { cat; printf '\n-- %s@%s\n' "$ATM_IDENTITY" "$ATM_TEAM"; } | gh pr comment <PR> --body-file -`
   and `atm task close <task-id> completed --template ~/.atm/templates/quality-management-gh/findings-report.md.j2 --vars <scratch>/qa-<pr>-vars.json`
   for `FAIL` and `IN-FLIGHT`
 - replace `findings-report.md.j2` with `quality-report.md.j2` in both

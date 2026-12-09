@@ -490,6 +490,7 @@ sc-compose render \
   --root .claude/skills/quality-management-gh \
   --file findings-report.md.j2 \
   --var-file "$_VARS" \
+  | { cat; printf '\n-- %s@%s\n' "$ATM_IDENTITY" "$ATM_TEAM"; } \
   | gh pr review <PR> --request-changes --body-file -
 rm -f "$_VARS"
 ```
@@ -501,6 +502,7 @@ sc-compose render \
   --root .claude/skills/quality-management-gh \
   --file findings-report.md.j2 \
   --var-file "$_VARS" \
+  | { cat; printf '\n-- %s@%s\n' "$ATM_IDENTITY" "$ATM_TEAM"; } \
   | gh pr comment <PR> --body-file -
 ```
 
@@ -520,11 +522,12 @@ sc-compose render \
   --root .claude/skills/quality-management-gh \
   --file quality-report.md.j2 \
   --var-file "$_VARS" \
+  | { cat; printf '\n-- %s@%s\n' "$ATM_IDENTITY" "$ATM_TEAM"; } \
   | gh pr review <PR> --approve --body-file -
 rm -f "$_VARS"
 ```
 
-If self-approval is blocked, post the same rendered body with `gh pr comment`.
+If self-approval is blocked, post the same signed body with `gh pr comment`.
 
 ## PR posting mandate (every QA round)
 
