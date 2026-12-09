@@ -205,16 +205,18 @@ TODO-specific rule:
    - fall back to `gh pr checks <PR> --watch` and
      `gh pr view <PR> --json mergeStateStatus,reviewDecision` if the repo-level
      `atm gh` flow is unavailable
-10. Install the daemon-readable report templates, then publish the PR update
-    and ATM verdict through them:
-    `mkdir -p ~/.atm/templates/quality-management-gh && cp .claude/skills/quality-management-gh/*.j2 ~/.atm/templates/quality-management-gh/`.
+10. Publish the PR update and ATM verdict through the active profile's
+    installed report templates in `~/.atm/templates/quality-management-gh/`.
+    Every report is rendered from that template, which renders the signature
+    line `-- <ATM_IDENTITY>@<ATM_TEAM>` itself. Never hand-write a report and
+    never copy a repo-local template over the installed one.
     Build the report vars for this QA run from the selected template's
     `required_variables` frontmatter; every value must come from this run.
     Write the vars file outside the repository working tree (in the session
     scratchpad or a temp directory); never commit or stage it, and delete it
     or let it expire after the send.
     Render the PR comment with
-    `atm compose --template ~/.atm/templates/quality-management-gh/findings-report.md.j2 --vars <scratch>/qa-<pr>-vars.json | { cat; printf '\n-- %s@%s\n' "$ATM_IDENTITY" "$ATM_TEAM"; } | gh pr comment <PR> --body-file -`
+    `atm compose --template ~/.atm/templates/quality-management-gh/findings-report.md.j2 --vars <scratch>/qa-<pr>-vars.json | gh pr comment <PR> --body-file -`
     for `FAIL`/`IN-FLIGHT`, or replace `findings-report.md.j2` with
     `quality-report.md.j2` for `PASS`. Deliver the verdict to the lead by closing the task with
     `atm task close <task-id> completed --template ~/.atm/templates/quality-management-gh/findings-report.md.j2 --vars <scratch>/qa-<pr>-vars.json`
@@ -376,9 +378,10 @@ All ATM messages must follow the required sequence:
 3. final QA verdict and `bd close <task-id>`
 
 For PR updates:
-- install the templates with
-  `mkdir -p ~/.atm/templates/quality-management-gh && cp .claude/skills/quality-management-gh/*.j2 ~/.atm/templates/quality-management-gh/`
-- use `atm compose --template ~/.atm/templates/quality-management-gh/findings-report.md.j2 --vars <scratch>/qa-<pr>-vars.json | { cat; printf '\n-- %s@%s\n' "$ATM_IDENTITY" "$ATM_TEAM"; } | gh pr comment <PR> --body-file -`
+- render every report from the active profile's installed template (it
+  renders the `-- <ATM_IDENTITY>@<ATM_TEAM>` signature); no hand-written
+  reports, no repo-local copy of the template
+- use `atm compose --template ~/.atm/templates/quality-management-gh/findings-report.md.j2 --vars <scratch>/qa-<pr>-vars.json | gh pr comment <PR> --body-file -`
   and `atm task close <task-id> completed --template ~/.atm/templates/quality-management-gh/findings-report.md.j2 --vars <scratch>/qa-<pr>-vars.json`
   for `FAIL` and `IN-FLIGHT`
 - replace `findings-report.md.j2` with `quality-report.md.j2` in both
