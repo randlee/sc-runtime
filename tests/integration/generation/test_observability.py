@@ -763,7 +763,7 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
             check for check in rendered_checks if check["id"] == "benchmark-pass"
         )
         self.assertTrue(benchmark["tag"])
-        self.assertNotIn("benchmark-v0.5.0-rc.2", benchmark["run"])
+        self.assertNotIn(benchmark["tag"], benchmark["run"])
         rendered_checks = tomllib.loads(
             (ROOT / "release/publish-preflight.toml").read_text()
         )["checks"]
