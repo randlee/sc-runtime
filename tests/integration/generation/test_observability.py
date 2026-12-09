@@ -590,7 +590,11 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
             for item in packages:
                 self.assertTrue((item["source"] or "").startswith("registry+"), item)
                 expected_version = (
-                    "1.5.0" if item["name"].startswith("sc-observability") else "0.5.0"
+                    "1.5.0"
+                    if item["name"].startswith("sc-observability")
+                    else tomllib.loads((ROOT / "Cargo.toml").read_text())["workspace"][
+                        "package"
+                    ]["version"]
                 )
                 self.assertEqual(item["version"], expected_version)
             run_owned(
@@ -699,7 +703,7 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
             "sc-storage",
             "sc-runtime-db-sqlite",
         ):
-            self.assertEqual(dependencies[name]["version"], "0.5.0")
+            self.assertEqual(dependencies[name]["version"], "0.0.0")
             self.assertNotIn("path", dependencies[name])
         for name in ("sc-observability", "sc-observability-types"):
             self.assertEqual(dependencies[name]["version"], "=1.5.0")
@@ -750,16 +754,17 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
         )
         benchmark_command = shlex.split(checks["benchmark-pass"])
         self.assertEqual(
-            benchmark_command[:3],
-            ["python3", "scripts/check_benchmark_tag.py", "--tag"],
+            benchmark_command,
+            ["python3", "scripts/check_benchmark_tag.py"],
         )
-        self.assertEqual(len(benchmark_command), 4)
-        version = tomllib.loads((ROOT / "Cargo.toml").read_text())["workspace"][
-            "package"
-        ]["version"]
-        self.assertRegex(
-            benchmark_command[3], rf"^benchmark-v{re.escape(version)}-rc\.[0-9]+$"
+        rendered_checks = tomllib.loads(
+            (ROOT / "release/publish-preflight.toml").read_text()
+        )["checks"]
+        benchmark = next(
+            check for check in rendered_checks if check["id"] == "benchmark-pass"
         )
+        self.assertTrue(benchmark["tag"])
+        self.assertNotIn("benchmark-v0.5.0-rc.2", benchmark["run"])
         rendered_checks = tomllib.loads(
             (ROOT / "release/publish-preflight.toml").read_text()
         )["checks"]

@@ -583,6 +583,10 @@ class SharedBenchmarkHelperTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             (root / "Cargo.toml").write_text('[workspace.package]\nversion = "1.2.3"\n')
+            (root / "release").mkdir()
+            (root / "release/publish-preflight.toml").write_text(
+                '[[checks]]\nid = "benchmark-pass"\ntag = "benchmark-v1.2.3"\n'
+            )
             self.assertEqual(self.state.benchmark_tag(root), "benchmark-v1.2.3")
 
     def test_controlled_host_requires_rand_m5_and_atmbench(self):

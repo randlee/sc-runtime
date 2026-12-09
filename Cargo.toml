@@ -18,7 +18,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.5.0"
+version = "0.5.1"
 authors = ["Rand Lee"]
 edition = "2024"
 homepage = "https://github.com/randlee/sc-runtime"
@@ -28,3 +28,11 @@ rust-version = "1.98.1"
 
 [workspace.dependencies]
 sc-observability-types = "1.5.0"
+sc-invoke = { default-features = false, path = "crates/sc-invoke", version = "0.5.1" }
+sc-config = { default-features = false, path = "crates/sc-config", version = "0.5.1" }
+sc-cron = { default-features = false, path = "crates/sc-cron", version = "0.5.1" }
+sc-runtime-db-sqlite = { default-features = false, features = ["async"], path = "crates/sc-runtime-db-sqlite", version = "0.5.1" }
+sc-storage = { default-features = false, features = ["async"], path = "crates/sc-storage", version = "0.5.1" }
+sc-command = { default-features = false, path = "crates/sc-command", version = "0.5.1" }
+sc-transport = { default-features = false, path = "crates/sc-transport", version = "0.5.1" }
+sc-lint-attributes = { default-features = false, package = "sc-record-attr", path = "crates/sc-record-attr", version = "0.5.1" }

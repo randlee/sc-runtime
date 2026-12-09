@@ -7,7 +7,15 @@ a minor bump may break the API). All published SDK crates share one version.
 
 Releases before 0.3.0 are described in `site/announcements/`.
 
-## [0.5.0] - Unreleased
+## [0.5.1] - Unreleased
+
+### Changed
+
+- **Generation (#363, #364):** generated projects read the `sc-runtime` architecture contract only from their own tree and support the `cron` answer with a SQLite requirement.
+- **Benchmark evidence:** SQLite campaigns now support eleven paired repetitions; benchmark recipes are exposed and report evidence follows the configured benchmark tag.
+- **Release:** workspace version is the single source for crate and generated-project runtime dependency versions.
+
+## [0.5.0] - 2026-12-08
 
 ### Breaking
 

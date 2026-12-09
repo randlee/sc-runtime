@@ -163,6 +163,10 @@ cat << 'EOF'
 
     def captured_answers(self) -> dict:
         values = tomllib.loads(self.values.read_text(encoding="utf-8"))["values"]
+        version = tomllib.loads((ROOT / "Cargo.toml").read_text())["workspace"][
+            "package"
+        ]["version"]
+        self.assertEqual(values.pop("runtime_version", None), version)
         values["project_name"] = self.name.read_text(encoding="utf-8").strip()
         return values
 

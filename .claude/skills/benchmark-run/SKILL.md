@@ -6,13 +6,13 @@ description: Run, review, and retain sc-runtime hook and SQLite benchmark campai
 # Benchmark run
 
 Authoritative measurements run on `atmbench@rand-m5` from the clean, pushed
-source revision tagged `benchmark-v<workspace-version>` or the selected
-`benchmark-v<workspace-version>-rc.N`, using Rust 1.98.1.
+source revision named by the `benchmark-pass` tag in
+`release/publish-preflight.toml`, using Rust 1.98.1.
 Coordinate a quiet window: builds, tests and other workloads on the host can
 change the results. A local or debug probe is a functional check, not benchmark
 evidence. Record the exact source, toolchain, host and any observed contention.
 
-The SQLite campaign uses the existing paired phase-g workload: ten alternating
+The SQLite campaign uses the existing paired phase-g workload: eleven alternating
 processes per side and case, 512 callers, 1,000 rows per interval, two rows per
 transaction, at least ten intervals and twenty seconds per process. It compares
 the runtime to the qualified atm-core `08db61f4` binary. Each sample must have
@@ -23,14 +23,12 @@ the same JSON transformation through sc-cron as Monty, Python and bash, with
 logging Off; it reports cold and warm median and p99 without a latency floor.
 Every invocation must return the expected output.
 
-On the controlled host, verify the source tag and prerequisites, then run:
+On the controlled host, verify the configured source tag and prerequisites,
+then run:
 
 ```sh
 rustup run 1.98.1 rustc --version
 hostname -s
-# For the 0.5.0 release, select the new immutable tag for both campaigns
-# and leave it set for SQLite publication below. The older tag is unchanged.
-export SC_BENCHMARK_TAG=benchmark-v0.5.0-rc.2
 just --justfile scripts/benchmark/justfile benchmark hook
 just --justfile scripts/benchmark/justfile benchmark sqlite
 ```
@@ -61,17 +59,16 @@ raw data and reports together after review. Preserve failed or incomplete raw
 runs as evidence; never overwrite an older campaign. Historical Monty reports
 remain unchanged.
 
-Release preflight uses `python3 scripts/check_benchmark_tag.py --tag benchmark-v0.5.0-rc.2`.
-The gate selects its tag from `--tag` (or the version-based default), ignoring
-`SC_BENCHMARK_TAG`; the environment selection is for campaign recording and
-SQLite publication. Both campaigns and the
+Release preflight uses `python3 scripts/check_benchmark_tag.py`.
+The gate and campaign publisher read the configured tag from
+`release/publish-preflight.toml`. Both campaigns and the
 SQLite raw samples must be committed after the remote benchmark tag, name its
 commit, and retain matching report twins. The tag must be an ancestor of HEAD.
 Changes to `*.rs`, Cargo manifests and locks, rust-toolchain files or
 `scripts/benchmark` after the tag require new measurements; changes outside
-those material paths do not. Run the selected-tag campaigns directly on the
-controlled host: `run_remote_gate.py` does not forward `SC_BENCHMARK_TAG`.
-For the default tag, a workstation can run the controlled-host gate with
+those material paths do not. Run the configured-tag campaigns directly on the
+controlled host.
+A workstation can run the controlled-host gate with
 `python3 scripts/benchmark/run_remote_gate.py`; preserve its returned raw
 and report files and commit them before preflight. Independent review remains
 necessary: these checks validate recorded data, not the honesty of its author.

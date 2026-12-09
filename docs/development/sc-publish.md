@@ -228,7 +228,7 @@ above are historical release context and do not define current Phase C input.
 
 ## Storage foundation publication
 
-The 0.4.0 inventory holds sc-storage for 0.5.0 (arch-ai approved): it is
+The 0.4.0 inventory held sc-storage for the next release (arch-ai approved): it is
 absent from the consumer input, carries `publish = false` in its Cargo.toml, and
 no published 0.4.0 crate depends on it. It is not listed as `publish=false`
 because the pinned kit's `list-publish-plan` emits every listed crate. The six
@@ -237,7 +237,7 @@ sc-runtime, sc-cron, sc-cron-commands) and verify registry visibility. The
 SQLite helper also remained unpublished in 0.4.0. The `publish-list` preflight
 check (the kit's opt-in `check_publish_plan.py`) fails when the manifest publish
 list differs from the publishable crates and maturin projects.
-The 0.5.0 prep lifts that hold and makes `sc-storage` and
+The current release prep lifts that hold and makes `sc-storage` and
 `sc-runtime-db-sqlite` publishable in positions 5 and 6, before `sc-cron` and
 `sc-cron-commands`. The Phase C handoff above records the earlier six-package
 release.

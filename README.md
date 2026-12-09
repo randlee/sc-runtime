@@ -20,7 +20,7 @@ Website: <https://randlee.github.io/sc-runtime/>
 | `monty-invoke` | Monty script invoker for `sc-invoke` |
 | `sc-cron` | Persistent cron scheduling over `sc-storage`, running jobs through `sc-invoke` |
 
-The shared workspace package version is 0.5.0 and the workspace `rust-version` is 1.98.1. The publish order is `sc-config`, `sc-transport`, `sc-command`, `sc-runtime`, `sc-record-attr`, `sc-storage`, `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-invoke`, `monty-invoke`, then `sc-cron` ([release/sc-publish-consumer-input.json](release/sc-publish-consumer-input.json)). `sc-cron-commands` was removed in 0.5.0; see [CHANGELOG.md](CHANGELOG.md).
+The shared workspace package version is the current workspace version and the workspace `rust-version` is 1.98.1. The publish order is `sc-config`, `sc-transport`, `sc-command`, `sc-runtime`, `sc-record-attr`, `sc-storage`, `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-invoke`, `monty-invoke`, then `sc-cron` ([release/sc-publish-consumer-input.json](release/sc-publish-consumer-input.json)). `sc-cron-commands` was removed in the previous release; see [CHANGELOG.md](CHANGELOG.md).
 
 ## Generate a project
 

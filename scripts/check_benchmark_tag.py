@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Release preflight benchmark gate. No campaign is run here.
 
-Passes only when all three hold for the selected workspace-version tag:
+Passes only when all three hold for the configured benchmark tag:
 
 1. the selected tag exists on origin;
 2. a committed campaign records that tag's commit as its measured source;
@@ -110,7 +110,7 @@ def module_at(root: Path, name: str, relative: str):
     return module
 
 
-def check(root: Path = ROOT, tag: str | None = None) -> str:
+def check(root: Path = ROOT) -> str:
     evidence_status = output(
         root,
         "status",
@@ -124,7 +124,7 @@ def check(root: Path = ROOT, tag: str | None = None) -> str:
     if evidence_status.strip():
         raise GateError("benchmark evidence must be committed")
     try:
-        tag = benchmark_tag(root, tag, use_env=False)
+        tag = benchmark_tag(root)
     except ValueError as exc:
         raise GateError(str(exc)) from exc
     commit = tag_commit(root, tag)
@@ -232,12 +232,9 @@ def check(root: Path = ROOT, tag: str | None = None) -> str:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--tag", help="benchmark tag (default: benchmark-v<workspace-version>)"
-    )
-    args = parser.parse_args()
+    parser.parse_args()
     try:
-        print(f"benchmark gate: OK: {check(tag=args.tag)}")
+        print(f"benchmark gate: OK: {check()}")
         return 0
     except GateError as exc:
         print(f"benchmark gate: FAIL: {exc}", file=sys.stderr)

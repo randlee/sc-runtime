@@ -231,7 +231,7 @@ class RuntimeIdentityTests(unittest.TestCase):
             base = Path(directory)
             values = base / "values.toml"
             values.write_text(
-                '[values]\ndb="sqlite"\nmcp=true\ncron=true\nlicence="MIT"\n'
+                '[values]\ndb="sqlite"\nmcp=true\ncron=true\nlicence="MIT"\nruntime_version="0.0.0"\n'
             )
             app = base / "app"
             cargo_generate(ROOT, app, "local-checkout-probe", values)
@@ -278,7 +278,7 @@ class RuntimeIdentityTests(unittest.TestCase):
             )
             version = manifest["package"]["version"]
             self.assertEqual(
-                root_version() if isinstance(version, dict) else version, "0.5.0"
+                root_version() if isinstance(version, dict) else version, root_version()
             )
         for name in [
             "sc-config",
@@ -291,10 +291,10 @@ class RuntimeIdentityTests(unittest.TestCase):
             for template in ["Cargo.toml", "workspace.template.toml"]:
                 spec = tomllib.loads((ROOT / "template" / template).read_text())
                 self.assertEqual(
-                    spec["workspace"]["dependencies"][name]["version"], root_version()
+                    spec["workspace"]["dependencies"][name]["version"], "0.0.0"
                 )
         root = tomllib.loads((ROOT / "Cargo.toml").read_text())
-        self.assertEqual(root["workspace"]["package"]["version"], "0.5.0")
+        self.assertEqual(root["workspace"]["package"]["version"], root_version())
 
     def test_former_utoipa5_router_is_rejected_at_public_composition_seam(self):
         fixture = ROOT / "crates/sc-runtime/tests/fixtures/utoipa5-router/Cargo.toml"
@@ -334,7 +334,7 @@ class GenericProjectionTests(unittest.TestCase):
             base = Path(directory)
             values = base / "values.toml"
             values.write_text(
-                '[values]\ndb="sqlite"\nmcp=true\ncron=true\nlicence="MIT"\n'
+                '[values]\ndb="sqlite"\nmcp=true\ncron=true\nlicence="MIT"\nruntime_version="0.0.0"\n'
             )
             app = base / "app"
             cargo_generate(ROOT, app, "cron-projection-probe", values)

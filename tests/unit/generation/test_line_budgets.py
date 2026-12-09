@@ -72,6 +72,7 @@ class GeneratedLineBudgets(unittest.TestCase):
             "mcp": mcp,
             "licence": "MIT",
             "cron": True,
+            "runtime_version": "0.0.0",
         }
         values = driver.write_values(answers)
         destination = base / f"rejected-{db}-{int(mcp)}"
@@ -121,6 +122,7 @@ class GeneratedLineBudgets(unittest.TestCase):
                                 "mcp": mcp,
                                 "licence": "MIT",
                                 "cron": cron,
+                                "runtime_version": "0.0.0",
                             }
                             # The template stores cron in its application
                             # SQLite database. Remote-only and no-database

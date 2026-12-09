@@ -30,6 +30,7 @@ class KeySetTests(unittest.TestCase):
             (ROOT / "template" / "cargo-generate.toml").read_text(encoding="utf-8")
         )
         schema_keys = set(schema["properties"]) - {PROJECT_NAME_KEY}
+        schema_keys.add("runtime_version")
         placeholder_keys = set(cargo["placeholders"])
         self.assertEqual(schema_keys, placeholder_keys)
         self.assertIn(PROJECT_NAME_KEY, schema["properties"])

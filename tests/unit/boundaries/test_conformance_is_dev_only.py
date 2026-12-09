@@ -2,12 +2,16 @@
 
 import json
 import subprocess
+import tomllib
 import unittest
 from pathlib import Path
 
 from tests.integration.generation.owned_process import HANG_GUARD
 
 ROOT = Path(__file__).resolve().parents[3]
+WORKSPACE_VERSION = tomllib.loads((ROOT / "Cargo.toml").read_text())["workspace"][
+    "package"
+]["version"]
 PROTECTED_FEATURES = {
     "sc-storage": {
         "manifest": (ROOT / "crates/sc-storage/Cargo.toml").resolve(),
@@ -151,7 +155,7 @@ def sample_metadata(package, *, protected_features=None):
             packages.append(
                 {
                     "name": name,
-                    "id": f"path+file://{protected['manifest'].parent}#0.5.0",
+                    "id": f"path+file://{protected['manifest'].parent}#{WORKSPACE_VERSION}",
                     "manifest_path": str(protected["manifest"]),
                     "dependencies": [],
                     "features": protected_features.get(name, {}),

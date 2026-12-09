@@ -101,7 +101,7 @@ class CronSchemaTests(unittest.TestCase):
             destination.mkdir()
             values = root / "values.toml"
             values.write_text(
-                '[values]\ndb = "sqlite"\nmcp = true\nlicence = "MIT"\n',
+                '[values]\ndb = "sqlite"\nmcp = true\nlicence = "MIT"\nruntime_version = "0.0.0"\n',
                 encoding="utf-8",
             )
             result = run_generation(
