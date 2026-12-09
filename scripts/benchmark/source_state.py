@@ -64,8 +64,6 @@ def assert_gate_host(label: str | None = None) -> str:
 
 EVIDENCE = (
     "site/reports/benchmark/",
-    "site/reports/benchmark-hook/",
-    "site/reports/benchmark-sqlite/",
     "docs/benchmarks/phase-h/",
 )
 

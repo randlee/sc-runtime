@@ -16,7 +16,7 @@ The line budget is the expected optimal size of each design, not a growth cap. A
 2. **A thin cron.** A schedule table, a due-time loop and six commands, running jobs through whatever invokers the app registers.
 3. **One storage contract.** `Reader`, `Writer` and `Transactional`, written once for async and once for sync in separate folders. Storage is the only sync code: sc-invoke, monty-invoke and sc-cron are async only (a sync CLI that runs a Monty script uses upstream's `monty` binary through the process invoker). The same contract serves rusqlite and sqlx, and is broad enough to replace beads-cache's own storage. Raw SQL is an extension.
 4. **Less code by removing duplication.** Cron, invoke and Monty go from 11,490 production lines (sc-cron 10,779 + sc-cron-commands 711) to about 2,200 in three crates (sc-cron 900, sc-invoke 600, monty-invoke 700). The storage traits go from 682 to about 550. Scratch sketches on 6 Dec measured sc-invoke 543, monty-invoke 414, sc-cron 532 and the storage traits 303 production lines; they are partial and do not certify the budgets. No capability Rand asked for is removed. The SQLite writer (3,922, an atm-core copy kept for performance) is unchanged and not counted here.
-5. **Performance at least atm-core's.** SQLite writes at least 46,000/s and at least atm-core's median. Hook latency is published for monty-invoke, Python and bash.
+5. **Performance on the controlled host.** Across 11 SQLite runs, the write median is at least 140,000/s and the transaction median is at least 24,000/s, with zero transaction errors. Hook warm and cold medians stay within the configured ceilings: Monty 0.5/0.25 ms, Python 3.11 and 3.15 60/60 ms, and bash 8/8 ms.
 
 ## Deliverables
 

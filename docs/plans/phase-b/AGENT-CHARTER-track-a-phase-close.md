@@ -24,7 +24,7 @@ work. That is Track B (`run-u64`, `run-47q`, PR #75, PR #76, `b-10`, `b-11`).
 | PR #75 `plan/phase-b-monty-extension` → `develop` | Plan / Monty docs |
 | PR #76 `sprint/b-11-benchmark-monty-reports` | Implementation spike (do not merge for phase close) |
 | `integrate/phase-b-monty`, b-10, b-11 sprint docs | Extension execution |
-| `.claude/skills/benchmark-run/`, `site/reports/benchmark-monty/` | b-11 |
+| `.claude/skills/benchmark-run/`, historical benchmark reports | b-11 |
 
 Read [phase-b-integration-close.md](phase-b-integration-close.md) Track A only.
 

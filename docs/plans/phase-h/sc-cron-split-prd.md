@@ -12,7 +12,7 @@ Revision 3 applies the Hexide design review (H01–H21) and the scratch sketches
 - H10/H11: one termination path for timeout and cancel; output capped while draining; `Panicked` is Monty only.
 - H12/H13: one run path for scheduled and triggered runs; a persisted `next_due_at` per schedule.
 - H14/H15: one id conversion and one `Timestamp`; the schedule row limit is kept (now in ADR-RUN-0025), enforced with a generic count.
-- H16–H21: logger boundary named; record-attribute coverage defined; hook benchmark report-only; public surface completed; measured sketch sizes; app-owned input enrichment.
+- H16–H21: logger boundary named; record-attribute coverage defined; hook benchmark criteria were still open in revision 3 and are now fixed by NFR-RUN-0101; public surface completed; measured sketch sizes; app-owned input enrichment.
 
 Revision 3.1 (Rand, 6 Dec 14:10: records lock the public items to what the scratch code implements) corrects section 4 against the scratch heads #303 23b65e0, #304 b0ec454, #305 1dd4710 and #306 6857d94: derives and conversions, the `sc_command::observability::SharedCanonicalLog` path, `Cron<S>: Clone`, the `Filter`/`Query` accessors adapters read, `StorageValue::validate`, `SqliteTx` and the `sync` raw-SQL traits. Where scratch departs from a ruling (sc-cron on the old storage traits; sc-storage and sc-runtime-db-sqlite refusing both features at once), the record stands and the dev bead names the delta.
 
@@ -56,7 +56,7 @@ Rows marked (rev 3) changed in this revision.
 | Command admission | Authorizing process specs before storage is a future concern. |
 | Monty | Compiled bytecode cached per invoker by source SHA-256; each call runs on a fresh heap; time limit through Monty's `ResourceLimits`; no dependency on upstream warm-call APIs; host functions the app registers (denied by default) (rev 3). |
 | Schedule row limit | Kept (ADR-RUN-0025), enforced by a count in the insert's transaction (rev 3). |
-| Performance | Meet or exceed atm-core for SQLite. The SQLite floor stays 46,000 writes/s until a valid final-source run supports more. The hook benchmark is report-only until a threshold is approved (rev 3). |
+| Performance | Across 11 controlled-host SQLite runs, the write median is at least 140,000/s and the transaction median at least 24,000/s, with zero transaction errors. Hook warm and cold medians meet the configured ceilings: Monty 0.5/0.25 ms, Python 3.11 and 3.15 60/60 ms, and bash 8/8 ms. |
 | Name | `monty-invoke` (free on crates.io). |
 
 No sync invoke, cron or Monty (H02). No realistic caller needs a sync invoker. A sync CLI that runs a Monty script uses upstream's `monty` binary (crate `monty-runtime`, `monty file.py` or `monty -c`) through `ProcessInvoker`.
@@ -393,5 +393,5 @@ The reduction comes from removing duplicated and unneeded machinery. The SQLite 
 ## 8. Open items
 
 1. **sc-lint `record` directive.** `sc-lint-attributes` 0.8.9 has only boundary directives. REQ-STO-0106 (H5) depends on a `record("<ID>")` directive added in sc-lint first. Who takes it?
-2. **Hook benchmark threshold.** NFR-RUN-0101 reports monty-invoke, Python and bash latency, warm and cold. It is report-only until a threshold is approved.
+2. **Hook benchmark threshold (resolved).** NFR-RUN-0101 now requires warm and cold medians within the configured ceilings: Monty 0.5/0.25 ms, Python 3.11 and 3.15 60/60 ms, and bash 8/8 ms.
 3. **Budget freeze.** Resolved (Rand, 6 Dec 2026 14:40): limits are the rev-3 scratch measurement + 10-20% headroom (15%), rounded up to 10; see section 7.

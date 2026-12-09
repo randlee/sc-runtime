@@ -1,0 +1,99 @@
+{
+  "kind": "monty",
+  "release": "unavailable",
+  "time": "2026-12-04T00:15:03Z",
+  "run": {
+    "title": "20261204T001503Z-rand-m5",
+    "time": "2026-12-04T00:15:03Z",
+    "verdict": "MEASURED",
+    "verdict_origin": "Historical measured values; no ratified numerical ceilings.",
+    "note": "",
+    "rows": [
+      {
+        "cells": [
+          "sc_compose_cli_only — Direct `sc-compose render --mode file` against a fixed temp-root template and JSON var-file. No sc-cron, no Monty, no Python—baseline for what a host bridge should call.",
+          "3.306438 ms",
+          "99.193167 ms total",
+          "30 + 1 warmup",
+          "MEASURED —",
+          "none (unratified)",
+          "Subprocess: 6.45 MiB — One-shot subprocess via /usr/bin/time -l (peak memory footprint)"
+        ]
+      },
+      {
+        "cells": [
+          "python_render_only — Fresh `python3 -c` each tick: import PyO3 `sc_compose`, call `render_template(str, dict)`. Models per-tick cold subprocess + interpreter startup (worst case for compose in Python).",
+          "20.821591 ms",
+          "624.647750 ms total",
+          "30 + 1 warmup",
+          "MEASURED —",
+          "none (unratified)",
+          "Subprocess: 12.58 MiB — One-shot subprocess via /usr/bin/time -l (peak memory footprint)"
+        ]
+      },
+      {
+        "cells": [
+          "cpython_hook (PythonHook::invoke) — Full sc-cron path: `PythonHook` spawns `python3 <fixture>` with `cron.tick`, hook JSON on stdin; fixture calls `sc_compose.render_template` from payload. Production `HookTarget::Python` pattern (isolated child + timeout/kill).",
+          "61.504101 ms",
+          "1845.123042 ms total",
+          "30 + 1 warmup",
+          "MEASURED —",
+          "none (unratified)",
+          "Subprocess: 12.59 MiB — One-shot subprocess via /usr/bin/time -l (peak memory footprint)"
+        ]
+      },
+      {
+        "cells": [
+          "monty_host_bridge + sc-compose CLI — Lab only (not production sc-cron yet): `MontyRepl::feed_start` runs snippet `render_template(...)`; host registers ext fn `render_template`, resumes with output from Rust `sc-compose` CLI (same temp-root files). Hook logic stays in Monty; compose stays out of CPython.",
+          "2.751555 ms",
+          "82.546667 ms total",
+          "30 + 1 warmup",
+          "MEASURED —",
+          "none (unratified)",
+          "Subprocess: 6.45 MiB — One-shot subprocess via /usr/bin/time -l (peak memory footprint); In-process: 11.14 MiB — getrusage(RUSAGE_SELF) high-water after timed loop (includes cargo test + Monty VM; not an isolated Monty-only process)"
+        ]
+      },
+      {
+        "cells": [
+          "production monty_host bridge — Production path: `HookTarget::Monty` schedule row, `Scheduler::run_due`, `drive_feed` → `execute_feed_with_logger` resumes registered `sc_compose_run` and spawns `sc-compose` (no lab `feed_start` in this harness).",
+          "2.569640 ms",
+          "77.089209 ms total",
+          "30 + 1 warmup",
+          "MEASURED —",
+          "none (unratified)",
+          "Subprocess: 6.45 MiB — One-shot subprocess via /usr/bin/time -l (peak memory footprint); In-process: 13.81 MiB — getrusage(RUSAGE_SELF) high-water after timed loop (includes cargo test + Monty VM; not an isolated Monty-only process)"
+        ]
+      }
+    ],
+    "provenance": {
+      "commit": "819bafdd346549c104f6463f03b4e6fd2268d334",
+      "toolchain": "rustc 1.98.1 (48a229cea 2026-09-01)",
+      "time": "2026-12-04T00:15:03Z",
+      "machine": "rand-m5",
+      "profile": "release",
+      "harness": "crates/sc-cron/tests/sc_compose_bench.rs"
+    },
+    "notes": [
+      "One untimed warmup precedes the measured iterations. Wall-clock time covers only the timed block. Subprocess memory uses a separate one-shot measurement; in-process memory is the process high-water mark.",
+      "MEASURED indicates execution with unratified ceilings; it is not a numerical performance PASS.",
+      "sc-compose: sc-compose 1.9.0",
+      "Python sc_compose available: True",
+      "Code example: def cron_stop(hook):\n    return {\"action\": \"continue\", \"reason\": \"ok\"}\n\ndef cron_tick(hook):\n    return sc_compose_run(\"render\", hook[\"payload\"][\"compose_args\"])",
+      "Code example: // production path: drive_feed -> execute_feed_with_logger\nlet mut progress = repl.feed_start(phase_snippet(phase), snippet_inputs(hook, hosts), PrintWriter::Disabled)?;\nloop {\n    progress = match progress {\n        ReplProgress::FunctionCall(call) => resume_host(call, stage, phase, hook, hosts, run_deadline, logger)?,\n        ReplProgress::Complete { repl, value } => return finish_phase(phase, generation, repl, &value),\n        ReplProgress::NameLookup(lookup) => return undefined_name(stage, &lookup.name),\n        _ => return denied(stage, \"unsupported operation\"),\n    };\n}",
+      "Code example: sc-compose render --root <temp> --mode file --file t.j2 --var-file <temp>/v.json",
+      "Code example: def cron_tick(hook):\n    return sc_compose_run(\"render\", hook[\"payload\"][\"compose_args\"])",
+      "Code example: let mut progress = repl.feed_start(snippet, inputs, PrintWriter::Disabled)?;\nloop {\n    progress = match progress {\n        ReplProgress::FunctionCall(call) if call.function_name == \"render_template\" => {\n            let template = call.args.arg(0)?.as_str()?;\n            let rendered = run_sc_compose(template, context); // host spawns the CLI\n            call.resume(ExtFunctionResult::Return(MontyObject::string(rendered)),\n                        PrintWriter::Disabled)?\n        }\n        ReplProgress::Complete { .. } => break,\n        _ => return Err(denied()),\n    };\n}"
+    ]
+  },
+  "table_headers": [
+    "Case and strategy",
+    "Mean / run",
+    "Total",
+    "Iterations",
+    "Status / reason",
+    "Ceiling",
+    "Memory"
+  ],
+  "charts": [],
+  "what_is_tested": "Historical sc-compose hook strategies: recorded mean latency, iteration counts, and memory."
+}

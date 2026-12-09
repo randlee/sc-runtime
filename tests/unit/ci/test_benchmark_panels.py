@@ -404,7 +404,33 @@ for (const kind of ['hook', 'sqlite']) {
             "<main>\n",
             "<main>\n<h2>What is tested</h2><p>SQLite write and transaction throughput; cold and warm hook invocations through sc-cron.</p>",
         )
-        self.assertEqual(actual("index.html"), expected)
+        index = actual("index.html")
+        monty = sorted((site / "data").glob("monty-*.json"))
+        self.assertEqual(len(monty), 17)
+        for path in monty:
+            run = json.loads(path.read_text())
+            page = f"monty-{run['run']['title']}.html"
+            self.assertIn(f'href="{page}"', index)
+            rendered = (site / page).read_text()
+            if run["run"]["title"] in {
+                "20261028T230213Z-Mac",
+                "20261031T225057Z-rand-m5",
+                "20261031T225222Z-rand-m5",
+                "20261031T230456Z-rand-m5",
+                "20261031T230610Z-rand-m5",
+            }:
+                self.assertIn("sc-compose: sc-compose 1.7.0", rendered)
+            self.assertEqual(len(run["run"]["rows"]), 5)
+            for row in run["run"]["rows"]:
+                for cell in row["cells"]:
+                    self.assertIn(html.escape(cell), rendered)
+        index = re.sub(r"<tr><td>monty</td>.*?</tr>", "", index)
+        index = re.sub(r'<li><a href="monty-[^".]+\.html">.*?</li>', "", index)
+        index = index.replace(
+            "SQLite throughput, hook invocations through sc-cron, and historical sc-compose hook strategies.",
+            "SQLite write and transaction throughput; cold and warm hook invocations through sc-cron.",
+        )
+        self.assertEqual(index, expected)
 
 
 if __name__ == "__main__":
