@@ -16,6 +16,7 @@ import json
 import math
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -49,6 +50,30 @@ def output(root: Path, *args: str) -> str:
     if result.returncode != 0:
         raise GateError(f"git {' '.join(args)} failed: {result.stderr.strip()}")
     return result.stdout
+
+def workspace_version(root: Path, rev: str) -> str | None:
+    shown = git(root, "show", f"{rev}:Cargo.toml")
+    if shown.returncode:
+        return None
+    package = tomllib.loads(shown.stdout).get("workspace", {}).get("package", {})
+    return package.get("version")
+
+
+def version_bump_only(root: Path, commit: str, path: str) -> bool:
+    """True when ``path`` differs only by the workspace version string."""
+    old_version = workspace_version(root, commit)
+    new_version = workspace_version(root, "HEAD")
+    if not old_version or not new_version:
+        return False
+    old = git(root, "show", f"{commit}:{path}")
+    new = git(root, "show", f"HEAD:{path}")
+    if old.returncode or new.returncode:
+        return False
+    placeholder = "\0workspace-version\0"
+    return old.stdout.replace(f'"{old_version}"', placeholder) == new.stdout.replace(
+        f'"{new_version}"', placeholder
+    )
+
 
 
 def tag_commit(root: Path, tag: str) -> str:
@@ -201,6 +226,7 @@ def check(root: Path = ROOT) -> str:
     changed = output(
         root, "diff", "--name-only", commit, "HEAD", "--", *MEASURED_PATHS
     ).splitlines()
+    changed = [path for path in changed if not version_bump_only(root, commit, path)]
     if changed:
         raise GateError(
             f"measured paths changed since {tag}:\n  " + "\n  ".join(changed)

@@ -162,6 +162,30 @@ class BenchmarkTagGateTests(unittest.TestCase):
         with self.assertRaisesRegex(GATE.GateError, "changed after publication"):
             GATE.check(self.root)
 
+    def test_version_bump_alone_passes(self):
+        self.write("crates/a/Cargo.toml", 'b = { path = "../b", version = "1.2.3" }\n')
+        self.measured = self.commit("measured with crate")
+        self.tag()
+        self.write_panels(self.panels())
+        self.write("Cargo.toml", '[workspace.package]\nversion = "1.2.4"\n')
+        self.write("crates/a/Cargo.toml", 'b = { path = "../b", version = "1.2.4" }\n')
+        self.commit("bump version")
+        self.assertIn(self.measured, GATE.check(self.root))
+
+    def test_version_bump_with_other_change_fails(self):
+        self.write("crates/a/Cargo.toml", 'b = { path = "../b", version = "1.2.3" }\n')
+        self.measured = self.commit("measured with crate")
+        self.tag()
+        self.write_panels(self.panels())
+        self.write("Cargo.toml", '[workspace.package]\nversion = "1.2.4"\n')
+        self.write(
+            "crates/a/Cargo.toml",
+            'b = { path = "../b", version = "1.2.4", features = ["x"] }\n',
+        )
+        self.commit("bump and change")
+        with self.assertRaisesRegex(GATE.GateError, "crates/a/Cargo.toml"):
+            GATE.check(self.root)
+
     def test_material_changes_fail(self):
         self.tag()
         self.write_panels(self.panels())
