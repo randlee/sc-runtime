@@ -65,32 +65,49 @@ class CronEnvironmentTests(unittest.TestCase):
                 )
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
-    def test_generation_rejects_cron_without_sqlite_before_creating_destination(self):
+    def test_cron_requires_sqlite_layout_in_answers_schema(self):
         driver = runpy.run_path(str(ROOT / "scripts/new_project.py"))
-        with tempfile.TemporaryDirectory(prefix="cron-needs-sqlite-") as directory:
-            root = Path(directory)
-            answers = root / "answers.json"
-            answers.write_text(
-                json.dumps(
-                    {
-                        "project_name": "no_sqlite_cron",
-                        "db": "none",
-                        "mcp": False,
-                        "cron": True,
-                    }
-                ),
-                encoding="utf-8",
-            )
-            destination = root / "app"
-            stderr = io.StringIO()
-            with redirect_stderr(stderr), self.assertRaises(SystemExit) as caught:
-                driver["generate"](destination, answers, release=False)
-            self.assertEqual(caught.exception.code, 1)
-            self.assertIn("GEN.SCHEMA_INVALID", stderr.getvalue())
-            self.assertIn(
-                "cron is stored in the application's SQLite database", stderr.getvalue()
-            )
-            self.assertFalse(destination.exists())
+        schema = json.loads((ROOT / "wizard/answers.schema.json").read_text())
+        accepted_dbs = ("sqlite", "sqlite-postgres", "sqlite-mysql")
+        for db in accepted_dbs:
+            with self.subTest(db=db):
+                answers = {
+                    "project_name": "cron_app",
+                    "db": db,
+                    "mcp": False,
+                    "cron": True,
+                }
+                self.assertEqual(
+                    driver["validate"](schema, answers),
+                    {**answers, "licence": "MIT"},
+                )
+
+        rejected = ("none", "postgres", "mysql", None)
+        for index, db in enumerate(rejected):
+            with self.subTest(db=db):
+                answers = {
+                    "project_name": f"no_sqlite_{index}",
+                    "mcp": False,
+                    "cron": True,
+                }
+                if db is not None:
+                    answers["db"] = db
+                with tempfile.TemporaryDirectory(
+                    prefix="cron-needs-sqlite-"
+                ) as directory:
+                    root = Path(directory)
+                    answers_file = root / "answers.json"
+                    answers_file.write_text(json.dumps(answers), encoding="utf-8")
+                    destination = root / "app"
+                    stderr = io.StringIO()
+                    with (
+                        redirect_stderr(stderr),
+                        self.assertRaises(SystemExit) as caught,
+                    ):
+                        driver["generate"](destination, answers_file, release=False)
+                    self.assertEqual(caught.exception.code, 1)
+                    self.assertIn("GEN.SCHEMA_INVALID", stderr.getvalue())
+                    self.assertFalse(destination.exists())
 
     def test_cron_defaults_limit_environment_and_log_level(self):
         schema = json.loads((ROOT / "template/config/cron.schema.json").read_text())
