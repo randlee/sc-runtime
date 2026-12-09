@@ -30,6 +30,7 @@ MEASURED_PATHS = (
     "Cargo.lock",
     "rust-toolchain*",
     "scripts/benchmark",
+    ":!template",
 )
 
 
