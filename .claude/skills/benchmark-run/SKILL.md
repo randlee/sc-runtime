@@ -5,7 +5,8 @@ description: Run, review, and retain sc-runtime hook and SQLite benchmark campai
 
 # Benchmark run
 
-Run benchmarks only when all release content has landed. Use the controlled
+Run benchmarks only when all release content has landed. Measure after the
+version bump, at the exact final release version. Use the controlled
 host `atmbench@rand-m5`, a clean pushed source tagged `benchmark-v<version>`,
 and a quiet window. Never substitute a workload or host. Changes after the tag
 to `*.rs`, Cargo manifests or locks, rust-toolchain files, or `scripts/benchmark`
