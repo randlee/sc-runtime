@@ -1,6 +1,6 @@
 ---
 name: judge-jev-record-write
-version: 0.11.4
+version: 0.12.9
 format: markdown
 description: Ask a writer for N complete candidate texts of a REQ, NFR or ADR record that impose a given list of tenets, agree with the PRD clauses given and are written to pass the judge-jev quality tree. The writer never sees the old record. Render with sc-compose and a variables file; see references/write-records.md.
 required_variables:
@@ -9,7 +9,9 @@ required_variables:
   - title
   - tenets
   - prd_clauses
+  - concern
 defaults:
+  statement_limit: 2
   n: 3
   threshold: 0.6
   rationale: []
@@ -20,6 +22,8 @@ defaults:
 # Write {{ record_id }}: {{ title }}
 
 Write {{ n }} complete candidate texts for the {{ kind | upper }} record `{{ record_id }}`. Each candidate stands alone. Each must require every tenet below and nothing else.
+
+The requester’s named concern is `{{ concern }}`; `statement_limit` is `{{ statement_limit }}`. Target one or two statements; the default of two allows three or four only when every statement serves that concern. Honour a caller limit of one and every other explicit ceiling up to four. Move unrelated statements to a proposed division rather than writing them into this record. Never write more than four statements or join independent duties to fit the target.
 
 ## Tenets: what the record must require
 
@@ -78,7 +82,6 @@ For every MUST and MUST NOT statement:
 | Question | Passing choices | Failing choices |
 | --- | --- | --- |
 | `obligations`: how many independent obligations does this statement impose? | `1`, `2`, `3`, `4+` (with 2 or more, joined_by is asked) | none |
-| `term`: is every term in this statement common usage, defined in this record, or defined in a linked record? | `yes` | `no` |
 | `checkable`: can a tester decide whether this statement holds? | `yes` | `needs a measure`, `no` |
 | `joined_by`: asked only when obligations is 2 or more, what joins its obligations? | `none`, `condition+obligation` | `and-list`, `alternatives`, `obligation+rationale` |
 

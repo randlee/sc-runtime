@@ -11,7 +11,7 @@ t:quality-req a jj:Tree ;
     jj:kind "req" ;
     jj:version 1 ;
     jj:approved true ;
-    jj:note "gate questions checkable, term (yes/no) and joined_by as a second step: wording set by Rand Lee in issue #137, 2026-11-25" ;
+    jj:note "gate questions obligations and checkable, then joined_by as a second step: wording set by Rand Lee in issue #137, 2026-11-25; term removed from the gate by Rand Lee in issue #170, 2026-12-02 (REQ-JEV-0226)" ;
     jj:start t:quality-req:wave-1 ;
     jj:node t:quality-req:wave-1 , t:quality-req:wave-2 , t:quality-req:yes , t:quality-req:no .
 
@@ -21,32 +21,25 @@ t:quality-req:wave-1 a jj:Wave ;
     jj:statements "requirement_statement.statements" ;
     jj:modal "Must" ;
     jj:modal "MustNot" ;
-    jj:asks q:req.obligations , q:req.term , q:req.checkable , q:req.d_term_kind , q:req.d_check_method ;
-    jj:rule t:quality-req:wave-1:rule-1 , t:quality-req:wave-1:rule-2 , t:quality-req:wave-1:rule-3 , t:quality-req:wave-1:rule-4 .
+    jj:asks q:req.obligations , q:req.checkable , q:req.d_term_kind , q:req.d_check_method ;
+    jj:rule t:quality-req:wave-1:rule-1 , t:quality-req:wave-1:rule-2 , t:quality-req:wave-1:rule-3 .
 
 t:quality-req:wave-1:rule-1 a jj:BranchRule ;
     jj:rank 1 ;
     jj:goto t:quality-req:no ;
     jj:whenAll
-        [ a jj:Condition ; jj:question q:req.term ;
-          jj:choice o:req.term:no ] .
-
-t:quality-req:wave-1:rule-2 a jj:BranchRule ;
-    jj:rank 2 ;
-    jj:goto t:quality-req:no ;
-    jj:whenAll
         [ a jj:Condition ; jj:question q:req.checkable ;
           jj:choice o:req.checkable:needs-a-measure , o:req.checkable:no ] .
 
-t:quality-req:wave-1:rule-3 a jj:BranchRule ;
-    jj:rank 3 ;
+t:quality-req:wave-1:rule-2 a jj:BranchRule ;
+    jj:rank 2 ;
     jj:goto t:quality-req:wave-2 ;
     jj:whenAll
         [ a jj:Condition ; jj:question q:req.obligations ;
           jj:choice o:req.obligations:2 , o:req.obligations:3 , o:req.obligations:4 ] .
 
-t:quality-req:wave-1:rule-4 a jj:BranchRule ;
-    jj:rank 4 ;
+t:quality-req:wave-1:rule-3 a jj:BranchRule ;
+    jj:rank 3 ;
     jj:goto t:quality-req:yes .
 
 t:quality-req:wave-2 a jj:Wave ;
@@ -81,6 +74,7 @@ t:quality-req:no a jj:Leaf ;
 q:req.obligations a jj:Question ;
     jj:id "obligations" ;
     jj:rank 1 ;
+    jj:routing true ;
     jj:instructions "`item.text` is JSON: `statement` is one MUST or MUST NOT statement of the requirement record in `record`. Judge only `statement`; use `record` as context. How many independent obligations does this statement impose?" ;
     jj:option o:req.obligations:1 , o:req.obligations:2 , o:req.obligations:3 , o:req.obligations:4 .
 
@@ -97,22 +91,9 @@ o:req.obligations:4 a jj:Option ; jj:rank 4 ;
     jj:label "4+" ;
     jj:criterion "Four or more independent obligations." .
 
-q:req.term a jj:Question ;
-    jj:id "term" ;
-    jj:rank 2 ;
-    jj:instructions "`item.text` is JSON: `statement` is one MUST or MUST NOT statement of the requirement record in `record`. Judge only `statement`; use `record` as context. Is every term in this statement common usage, defined in this record, or defined in a linked record?" ;
-    jj:option o:req.term:yes , o:req.term:no .
-
-o:req.term:yes a jj:Option ; jj:rank 1 ;
-    jj:label "yes" ;
-    jj:criterion "Every term is common usage, defined in this record, or defined in a linked record." .
-o:req.term:no a jj:Option ; jj:rank 2 ;
-    jj:label "no" ;
-    jj:criterion "At least one term is none of these." .
-
 q:req.checkable a jj:Question ;
     jj:id "checkable" ;
-    jj:rank 3 ;
+    jj:rank 2 ;
     jj:instructions "`item.text` is JSON: `statement` is one MUST or MUST NOT statement of the requirement record in `record`. Judge only `statement`; use `record` as context. Can a tester decide whether this statement holds?" ;
     jj:option o:req.checkable:yes , o:req.checkable:needs-a-measure , o:req.checkable:no .
 
@@ -128,7 +109,7 @@ o:req.checkable:no a jj:Option ; jj:rank 3 ;
 
 q:req.d_term_kind a jj:Question ;
     jj:id "d_term_kind" ;
-    jj:rank 4 ;
+    jj:rank 3 ;
     jj:instructions "`item.text` is JSON: `statement` is one MUST or MUST NOT statement of the requirement record in `record`. Judge only `statement`; use `record` as context. What kind of term in this statement is unclear?" ;
     jj:option o:req.d_term_kind:none , o:req.d_term_kind:project-term-defined-in-a-linked-record , o:req.d_term_kind:project-term-defined-nowhere , o:req.d_term_kind:vague-qualifier , o:req.d_term_kind:undefined-acronym .
 
@@ -150,7 +131,7 @@ o:req.d_term_kind:undefined-acronym a jj:Option ; jj:rank 5 ;
 
 q:req.d_check_method a jj:Question ;
     jj:id "d_check_method" ;
-    jj:rank 5 ;
+    jj:rank 4 ;
     jj:instructions "`item.text` is JSON: `statement` is one MUST or MUST NOT statement of the requirement record in `record`. Judge only `statement`; use `record` as context. What would check this statement?" ;
     jj:option o:req.d_check_method:unit-test , o:req.d_check_method:cli-run , o:req.d_check_method:inspection-or-grep , o:req.d_check_method:needs-a-measure , o:req.d_check_method:none .
 
