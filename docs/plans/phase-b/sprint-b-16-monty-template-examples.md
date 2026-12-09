@@ -82,7 +82,6 @@ owned_paths:
   - crates/sc-cron/tests/observability_components.rs
   - crates/sc-cron/tests/monty_host_bridge.rs
   - crates/sc-cron/tests/sc_compose_bench.rs
-  - scripts/benchmark/monty/campaign.py
   - scripts/new_project.py
   - .github/workflows/template.yml
   - template/Cargo.toml

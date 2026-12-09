@@ -133,24 +133,23 @@ literal manifest validator retains the seven public crates and the unpublished
 SQLite and sc-config-py crates.
 
 The benchmark release preflight check (`scripts/check_benchmark_tag.py`) passes
-only when the tag `benchmark-v<version>` exists on origin, committed campaigns
-under `site/reports/benchmark-hook/` and `site/reports/benchmark-sqlite/` name
-that tag's commit, and no `*.rs`,
+only when the tag configured in `release/publish-preflight.toml` exists on origin,
+committed campaigns under `site/reports/benchmark/data/` name that tag's commit,
+and no `*.rs`,
 `*Cargo.toml`, `Cargo.lock`, `rust-toolchain*` or `scripts/benchmark` path
 differs between the tag and the release commit. A failed publish or a change
 outside those paths needs no new campaign.
 
 A developer produces a fresh campaign on `atmbench@rand-m5` from clean, pushed
-source, submits JSON/HTML and the regenerated indexes under
-`site/reports/benchmark-hook/` and `site/reports/benchmark-sqlite/`, and quality
-manager reviews the committed
+source, submits campaign JSON under `site/reports/benchmark/data/` and rendered
+HTML under `site/reports/benchmark/`, and quality manager reviews the committed
 results. Run `just benchmark hooks` and `just benchmark sqlite` on the
 controlled host. Follow
 [benchmark-run](../../.claude/skills/benchmark-run/SKILL.md) for production,
 review, and publication of every measured campaign, including failures.
 
 The evidence script, run outside preflight, checks committed evidence: canonical index and report metadata,
-controlled host, release profile, five complete cases, current baseline
+controlled host, release profile, the complete hook and SQLite cases, current baseline
 semantics, and exact measured-source equivalence. Only new benchmark
 JSON/HTML and updated benchmark indexes may differ from the measured source;
 any other tracked change requires another campaign. Squash merges preserve
