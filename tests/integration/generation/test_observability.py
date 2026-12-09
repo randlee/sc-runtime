@@ -703,7 +703,6 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
             "sc-storage",
             "sc-runtime-db-sqlite",
         ):
-            self.assertEqual(dependencies[name]["version"], "0.0.0")
             self.assertNotIn("path", dependencies[name])
         for name in ("sc-observability", "sc-observability-types"):
             self.assertEqual(dependencies[name]["version"], "=1.5.0")

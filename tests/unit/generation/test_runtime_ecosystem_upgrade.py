@@ -231,7 +231,7 @@ class RuntimeIdentityTests(unittest.TestCase):
             base = Path(directory)
             values = base / "values.toml"
             values.write_text(
-                '[values]\ndb="sqlite"\nmcp=true\ncron=true\nlicence="MIT"\nruntime_version="0.0.0"\n'
+                '[values]\ndb="sqlite"\nmcp=true\ncron=true\nlicence="MIT"\n'
             )
             app = base / "app"
             cargo_generate(ROOT, app, "local-checkout-probe", values)
@@ -280,19 +280,6 @@ class RuntimeIdentityTests(unittest.TestCase):
             self.assertEqual(
                 root_version() if isinstance(version, dict) else version, root_version()
             )
-        for name in [
-            "sc-config",
-            "sc-transport",
-            "sc-command",
-            "sc-runtime",
-            "sc-storage",
-            "sc-runtime-db-sqlite",
-        ]:
-            for template in ["Cargo.toml", "workspace.template.toml"]:
-                spec = tomllib.loads((ROOT / "template" / template).read_text())
-                self.assertEqual(
-                    spec["workspace"]["dependencies"][name]["version"], "0.0.0"
-                )
         root = tomllib.loads((ROOT / "Cargo.toml").read_text())
         self.assertEqual(root["workspace"]["package"]["version"], root_version())
 
@@ -334,7 +321,7 @@ class GenericProjectionTests(unittest.TestCase):
             base = Path(directory)
             values = base / "values.toml"
             values.write_text(
-                '[values]\ndb="sqlite"\nmcp=true\ncron=true\nlicence="MIT"\nruntime_version="0.0.0"\n'
+                '[values]\ndb="sqlite"\nmcp=true\ncron=true\nlicence="MIT"\n'
             )
             app = base / "app"
             cargo_generate(ROOT, app, "cron-projection-probe", values)

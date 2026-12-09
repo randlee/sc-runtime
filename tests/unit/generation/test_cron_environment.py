@@ -27,7 +27,7 @@ class CronEnvironmentTests(unittest.TestCase):
             base = Path(temporary)
             values = base / "values.toml"
             values.write_text(
-                '[values]\ndb="sqlite"\nmcp=true\ncron=true\nlicence="MIT"\nruntime_version="0.0.0"\n',
+                '[values]\ndb="sqlite"\nmcp=true\ncron=true\nlicence="MIT"\n',
                 encoding="utf-8",
             )
             app = base / "app"

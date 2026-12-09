@@ -249,78 +249,33 @@ def run_command(argv: list[str], cwd: Path, step: str) -> None:
         fail_step(step)
 
 
-def render_workspace_runtime_version(dest: Path, version: str) -> None:
-    """Replace the valid Cargo template sentinel with the workspace version."""
-    for manifest in dest.rglob("Cargo.toml"):
-        lines = manifest.read_text(encoding="utf-8").splitlines()
-        in_workspace_dependencies = False
-        changed = False
-        for index, line in enumerate(lines):
-            if line.startswith("["):
-                in_workspace_dependencies = line.strip() == "[workspace.dependencies]"
-            if in_workspace_dependencies and 'version = "0.0.0"' in line:
-                lines[index] = line.replace(
-                    'version = "0.0.0"', f'version = "{version}"'
-                )
-                changed = True
-        if changed:
-            manifest.write_text("\n".join(lines) + "\n", encoding="utf-8")
-
-
 def cargo_generate(root: Path, dest: Path, name: str, values: Path) -> None:
     require_cargo_generate(root)
     try:
-        supplied = tomllib.loads(values.read_text(encoding="utf-8"))
-        value_table = supplied.get("values")
-        if not isinstance(value_table, dict):
-            fail_step("values")
-        value_table = dict(value_table)
-        value_table["runtime_version"] = tomllib.loads(
-            (root / "Cargo.toml").read_text(encoding="utf-8")
-        )["workspace"]["package"]["version"]
-        lines = ["[values]"] + [
-            f"{key} = {toml_scalar(value)}" for key, value in value_table.items()
-        ]
-        with tempfile.NamedTemporaryFile(
-            mode="w",
-            encoding="utf-8",
-            prefix="sc-runtime-template-values-",
-            suffix=".toml",
-            delete=False,
-        ) as handle:
-            handle.write("\n".join(lines) + "\n")
-            render_values = Path(handle.name)
         dest.mkdir()
     except OSError:
         fail_step("cargo-generate")
-    try:
-        run_command(
-            [
-                "cargo",
-                "generate",
-                "--path",
-                str(root / "template"),
-                "--template-values-file",
-                str(render_values),
-                "--name",
-                name,
-                "--destination",
-                str(dest),
-                "--init",
-                "--silent",
-                "--allow-commands",
-                "--force",
-                "--no-workspace",
-            ],
-            root,
-            "cargo-generate",
-        )
-    finally:
-        render_values.unlink(missing_ok=True)
-    workspace_version = tomllib.loads(
-        (root / "Cargo.toml").read_text(encoding="utf-8")
-    )["workspace"]["package"]["version"]
-    render_workspace_runtime_version(dest, workspace_version)
+    run_command(
+        [
+            "cargo",
+            "generate",
+            "--path",
+            str(root / "template"),
+            "--template-values-file",
+            str(values),
+            "--name",
+            name,
+            "--destination",
+            str(dest),
+            "--init",
+            "--silent",
+            "--allow-commands",
+            "--force",
+            "--no-workspace",
+        ],
+        root,
+        "cargo-generate",
+    )
     # Liquid tag lines leave a blank line. Format before the recipes so
     # `just lint` sees a rustfmt-clean tree for both mcp values.
     run_command(["cargo", "fmt", "--all"], dest, "cargo-generate")

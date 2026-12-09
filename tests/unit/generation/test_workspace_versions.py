@@ -1,4 +1,4 @@
-"""Workspace dependency version copies stay aligned with the package source."""
+"""Every unavoidable internal runtime version copy matches Cargo's SSOT."""
 
 from pathlib import Path
 import tomllib
@@ -8,25 +8,55 @@ ROOT = Path(__file__).resolve().parents[3]
 
 
 class WorkspaceVersionTests(unittest.TestCase):
-    def test_workspace_dependency_versions_equal_package_version(self):
+    def test_version_copies_equal_workspace_package_version(self):
         workspace = tomllib.loads((ROOT / "Cargo.toml").read_text())["workspace"]
         version = workspace["package"]["version"]
         copies = {
-            "sc-invoke",
-            "sc-config",
-            "sc-cron",
-            "sc-runtime-db-sqlite",
-            "sc-storage",
-            "sc-command",
-            "sc-transport",
-            "sc-lint-attributes",
+            "Cargo.toml": {
+                "sc-invoke",
+                "sc-config",
+                "sc-cron",
+                "sc-runtime-db-sqlite",
+                "sc-storage",
+                "sc-command",
+                "sc-transport",
+                "sc-lint-attributes",
+            },
+            "template/Cargo.toml": {
+                "sc-config",
+                "sc-transport",
+                "sc-command",
+                "sc-runtime",
+                "sc-storage",
+                "sc-runtime-db-sqlx",
+                "sc-runtime-db-sqlite",
+            },
+            "template/workspace.template.toml": {
+                "sc-config",
+                "sc-transport",
+                "sc-command",
+                "sc-runtime",
+                "sc-storage",
+                "sc-runtime-db-sqlx",
+                "sc-runtime-db-sqlite",
+                "sc-invoke",
+                "sc-cron",
+            },
         }
         self.assertEqual(
-            set(workspace["dependencies"]) - {"sc-observability-types"}, copies
+            set(workspace["dependencies"]) - {"sc-observability-types"},
+            copies["Cargo.toml"],
         )
-        for name in copies:
-            with self.subTest(name=name):
-                self.assertEqual(workspace["dependencies"][name]["version"], version)
+        for manifest_path, names in copies.items():
+            if manifest_path == "Cargo.toml":
+                dependencies = workspace["dependencies"]
+            else:
+                manifest = tomllib.loads((ROOT / manifest_path).read_text())
+                dependencies = manifest["workspace"]["dependencies"]
+            for name in names:
+                with self.subTest(manifest=manifest_path, dependency=name):
+                    self.assertEqual(dependencies[name]["version"], version)
+
         # This standalone compile-fail fixture cannot inherit the root workspace.
         fixture = tomllib.loads(
             (
@@ -34,26 +64,3 @@ class WorkspaceVersionTests(unittest.TestCase):
             ).read_text()
         )
         self.assertEqual(fixture["dependencies"]["sc-transport"]["version"], version)
-
-    def test_generator_injects_runtime_version_from_workspace(self):
-        import importlib.util
-        import tempfile
-
-        spec = importlib.util.spec_from_file_location(
-            "new_project", ROOT / "scripts/new_project.py"
-        )
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-        version = tomllib.loads((ROOT / "Cargo.toml").read_text())["workspace"][
-            "package"
-        ]["version"]
-        with tempfile.TemporaryDirectory() as directory:
-            manifest = Path(directory) / "Cargo.toml"
-            manifest.write_text(
-                '[workspace.dependencies]\nsc-config = { version = "0.0.0" }\n'
-            )
-            module.render_workspace_runtime_version(Path(directory), version)
-            parsed = tomllib.loads(manifest.read_text())
-        self.assertEqual(
-            parsed["workspace"]["dependencies"]["sc-config"]["version"], version
-        )

@@ -55,8 +55,6 @@ class MontyExampleTests(unittest.TestCase):
             self.assertEqual(
                 {name for name in dependencies if name in INTERNAL}, INTERNAL
             )
-            for name in INTERNAL:
-                self.assertEqual(dependencies[name]["version"], "0.0.0")
             for name in ("sc-observability", "sc-observability-types"):
                 self.assertEqual(dependencies[name]["version"], "=1.5.0")
         with tempfile.TemporaryDirectory(
@@ -66,7 +64,7 @@ class MontyExampleTests(unittest.TestCase):
             for db in ("none", "sqlite"):
                 values = base / f"{db}.toml"
                 values.write_text(
-                    f'[values]\ndb="{db}"\nmcp=true\ncron=false\nlicence="MIT"\nruntime_version="0.0.0"\n'
+                    f'[values]\ndb="{db}"\nmcp=true\ncron=false\nlicence="MIT"\n'
                 )
                 app = base / db
                 cargo_generate(ROOT, app, "default-off-probe", values)
@@ -112,7 +110,7 @@ class MontyExampleTests(unittest.TestCase):
             )
             values = base / "values.toml"
             values.write_text(
-                '[values]\ndb="none"\nmcp=false\ncron=false\nlicence="MIT"\nruntime_version="0.0.0"\n'
+                '[values]\ndb="none"\nmcp=false\ncron=false\nlicence="MIT"\n'
             )
             app = base / "app"
             cargo_generate(source, app, "fresh-lock-probe", values)
@@ -148,9 +146,7 @@ class MontyExampleTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             values = root / "values.toml"
-            values.write_text(
-                '[values]\ndb = "sqlite"\nmcp = true\nlicence = "MIT"\nruntime_version = "0.0.0"\n'
-            )
+            values.write_text('[values]\ndb = "sqlite"\nmcp = true\nlicence = "MIT"\n')
             result = run_generation(
                 [
                     "cargo",
