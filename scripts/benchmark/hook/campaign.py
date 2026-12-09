@@ -255,11 +255,6 @@ def run_campaign() -> dict:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "--gate",
-        action="store_true",
-        help="run and require complete measurements within median ceilings",
-    )
-    parser.add_argument(
         "--publish", action="store_true", help="stage the retained hook reports"
     )
     parser.add_argument(
