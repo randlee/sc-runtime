@@ -134,6 +134,36 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
         cls.addClassCleanup(setattr, cls, "_generated_fixture", None)
         return cls._generated_fixture
 
+    def test_host_architecture_file_does_not_break_generation(self):
+        real_just = shutil.which("just")
+        self.assertIsNotNone(real_just)
+        with tempfile.TemporaryDirectory(prefix="sc-runtime-host-doc-") as temp:
+            root = Path(temp)
+            parent = root / "parent"
+            (parent / "docs").mkdir(parents=True)
+            (parent / "docs" / "architecture.md").write_text(
+                "# Host architecture\n", encoding="utf-8"
+            )
+            app = parent / "app"
+            result = run_owned(
+                [
+                    real_just,
+                    "new",
+                    str(app),
+                    "--var-file",
+                    "wizard/fixtures/sqlite-mcp.json",
+                ],
+                cwd=ROOT,
+                env=dict(os.environ),
+                check=False,
+                timeout=1800,
+                stdin=subprocess.DEVNULL,
+                text=True,
+                capture_output=True,
+            )
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertTrue((app / "crates/daemon/Cargo.toml").is_file())
+
     def run_generated_test(
         self, app, package, target, name, *, monty=False, ignored=False
     ):
