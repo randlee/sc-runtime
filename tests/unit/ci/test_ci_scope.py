@@ -52,8 +52,13 @@ class CiScopeTests(unittest.TestCase):
             line.strip()
             for line in generate.splitlines()
             if line.strip().startswith("if:")
+            # The trailing sccache stats step is diagnostics only and gates
+            # nothing; every other step must stay unconditional.
+            and line.strip() != "if: always()"
         ]
         self.assertEqual(conditions, ["if: ${{ matrix.fixture == 'sqlite-mcp.json' }}"])
+        self.assertEqual(generate.count("if: always()"), 1)
+        self.assertIn("- name: sccache stats\n        if: always()", generate)
         for step in ("Checkout", "Generate", "Consumer recipes", "Workspace check"):
             self.assertIn(f"- name: {step}\n", generate)
         for recipe in ("setup", "lint", "test", "build-cli", "build-daemon"):
