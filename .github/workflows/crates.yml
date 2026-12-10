@@ -193,6 +193,11 @@ jobs:
           # Diagnostics are bounded and never change the lint/test verdict.
           df -h / "$RUNNER_TEMP" || true
           timeout 20s du -sh -- "$RUNNER_TEMP/cargo-target" "$HOME/.cargo/registry" "$GITHUB_WORKSPACE/target" || true
+      - name: sccache stats
+        if: always()
+        shell: bash
+        # Diagnostics only; never change the job verdict.
+        run: sccache --show-stats || true
 
 
   runtime-environment-windows:
@@ -227,3 +232,8 @@ jobs:
           SC_RUNTIME_EPHEMERAL_CI: '1'
           SC_RUNTIME_GHA_EPHEMERAL_SIGNAL_TEST: '1'
         run: python crates/sc-runtime/tests/windows_console_driver.py
+      - name: sccache stats
+        if: always()
+        shell: bash
+        # Diagnostics only; never change the job verdict.
+        run: sccache --show-stats || true

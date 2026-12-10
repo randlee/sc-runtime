@@ -28,6 +28,15 @@ runs:
         echo "CARGO_TARGET_DIR=$RUNNER_TEMP/cargo-target/$TARGET_PARTITION" >> "$GITHUB_ENV"
         echo "SC_RUNTIME_GENERATED_TARGET_DIR=$RUNNER_TEMP/cargo-target/generated" >> "$GITHUB_ENV"
         echo "CARGO_INCREMENTAL=0" >> "$GITHUB_ENV"
+    # Compiler cache shared through the GitHub Actions cache (run-cypm).
+    # Keeps the registry and target caches below.
+    - uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
+    - name: Use sccache for rustc
+      shell: bash
+      run: |
+        set -euo pipefail
+        echo "SCCACHE_GHA_ENABLED=true" >> "$GITHUB_ENV"
+        echo "RUSTC_WRAPPER=sccache" >> "$GITHUB_ENV"
     # Never cache Cargo credentials, generated source, databases or tool venvs.
     # A commit suffix lets successful runs refresh immutable caches; the prefix
     # reuses dependencies on source-only changes. Cargo validates fingerprints.
