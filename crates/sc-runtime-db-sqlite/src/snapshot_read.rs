@@ -1,0 +1,253 @@
+//! Several reads inside one `BEGIN DEFERRED` snapshot on one pooled reader
+//! connection. Readers do not wait on the writer under WAL, so the closure
+//! sees one consistent view without queueing behind a writer transaction.
+use crate::{SharedDb, error::writer_error, ports::sync::SqlReader, writer::ops::ReadOp};
+use rusqlite::{Connection, Transaction, TransactionBehavior};
+use sc_storage::{StorageError, StorageValue};
+use std::time::Duration;
+
+/// Private handle to one read snapshot, lent to the closure as `&mut dyn
+/// SqlReader`. Every statement runs on the same pooled reader connection in
+/// the same transaction, so all observe the database as of the first one.
+/// Any SQLite syntax is accepted (`INDEXED BY`, `unixepoch()`, `EXISTS`,
+/// `UNION ALL`); a statement SQLite reports as not read-only is refused.
+struct Snapshot<'c> {
+    connection: &'c Connection,
+}
+
+impl SqlReader for Snapshot<'_> {
+    fn query(
+        &mut self,
+        sql: &str,
+        params: &[StorageValue],
+    ) -> Result<Vec<Vec<StorageValue>>, StorageError> {
+        params.iter().try_for_each(StorageValue::validate)?;
+        ReadOp::raw(sql.to_owned(), params.to_vec())
+            .read_only(true)
+            .execute(self.connection)
+    }
+}
+
+/// Runs `work` in one deferred read transaction. A closure error (or panic)
+/// drops the transaction, which rolls it back.
+fn run_snapshot<T>(
+    connection: &Connection,
+    work: impl FnOnce(&mut dyn SqlReader) -> Result<T, StorageError>,
+) -> Result<T, StorageError> {
+    let snapshot = Transaction::new_unchecked(connection, TransactionBehavior::Deferred)
+        .map_err(writer_error)?;
+    let value = work(&mut Snapshot { connection })?;
+    snapshot.commit().map_err(writer_error)?;
+    Ok(value)
+}
+
+impl SharedDb {
+    /// Runs `work` on one pooled reader inside `BEGIN DEFERRED ... COMMIT`.
+    /// The closure is synchronous and runs on the reader-pool thread. The
+    /// first statement pins the snapshot; writer commits made afterwards are
+    /// invisible to the rest of the closure. `deadline` bounds waiting for and
+    /// running on a reader, as for the crate's other reads.
+    ///
+    /// `SqlReader::query` refuses statements SQLite reports as writes. SQLite
+    /// also reports `COMMIT` and `BEGIN` as read-only; a closure that ends the
+    /// transaction this way makes the call fail when it tries to commit.
+    ///
+    /// # Errors
+    /// Returns the closure's error (the transaction is rolled back), the
+    /// SQLite failure of begin or commit, or a deadline error.
+    pub fn read_snapshot<T>(
+        &self,
+        deadline: Duration,
+        work: impl FnOnce(&mut dyn SqlReader) -> Result<T, StorageError> + Send + 'static,
+    ) -> Result<T, StorageError>
+    where
+        T: Send + 'static,
+    {
+        self.read_pool
+            .submit_blocking(deadline, move |c, _| Ok(run_snapshot(c, work)))
+            .map_err(StorageError::from)?
+    }
+
+    /// Async form of [`SharedDb::read_snapshot`]: awaits the reader pool and
+    /// runs the same synchronous closure on its thread. Requires both the
+    /// `async` and `sync` cargo features, because the closure uses the sync
+    /// `SqlReader` trait.
+    ///
+    /// # Errors
+    /// As [`SharedDb::read_snapshot`].
+    #[cfg(feature = "async")]
+    pub async fn read_snapshot_async<T>(
+        &self,
+        deadline: Duration,
+        work: impl FnOnce(&mut dyn SqlReader) -> Result<T, StorageError> + Send + 'static,
+    ) -> Result<T, StorageError>
+    where
+        T: Send + 'static,
+    {
+        self.read_with_deadline_async(deadline, move |c| run_snapshot(c, work))
+            .await
+    }
+}
+
+#[cfg(all(test, feature = "async"))]
+mod tests {
+    use super::*;
+    use sc_storage::StorageValue as V;
+    use std::sync::mpsc;
+
+    const D: Duration = Duration::from_secs(30);
+
+    fn db() -> (tempfile::TempDir, SharedDb) {
+        let (dir, path) = crate::test_rows::file();
+        let db = crate::test_rows::open(path).unwrap();
+        db.apply_schema(
+            "CREATE TABLE probe (n INTEGER); CREATE INDEX probe_n ON probe(n); \
+             INSERT INTO probe VALUES (1);",
+        )
+        .unwrap();
+        (dir, db)
+    }
+
+    fn count(read: &mut dyn SqlReader) -> Result<i64, StorageError> {
+        match read.query("SELECT count(*) FROM probe", &[])?.as_slice() {
+            [row] => match row.as_slice() {
+                [V::Integer(n)] => Ok(*n),
+                other => panic!("unexpected row {other:?}"),
+            },
+            other => panic!("unexpected rows {other:?}"),
+        }
+    }
+
+    #[tokio::test]
+    async fn reader_connection_accepts_begin_deferred_and_is_query_only() {
+        let (_dir, db) = db();
+        let pragma = db
+            .read_snapshot_async(D, |r| r.query("PRAGMA query_only", &[]))
+            .await
+            .unwrap();
+        assert_eq!(pragma, vec![vec![V::Integer(1)]]);
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn snapshot_read_returns_while_another_connection_holds_begin_immediate() {
+        let (_dir, db) = db();
+        let queue = db.writer_queue.clone();
+        let (held, held_seen) = mpsc::channel();
+        let (release, released) = mpsc::channel();
+        let holder = std::thread::spawn(move || {
+            queue.with_connection(|c| {
+                c.execute_batch("BEGIN IMMEDIATE; INSERT INTO probe VALUES (2);")
+                    .unwrap();
+                held.send(()).unwrap();
+                hexide_testing::recv_guarded(&released, &"release writer");
+                c.execute_batch("ROLLBACK").unwrap();
+            })
+        });
+        hexide_testing::recv_guarded(&held_seen, &"writer holds transaction");
+        let seen = db.read_snapshot_async(D, count).await.unwrap();
+        assert_eq!(seen, 1, "uncommitted write is invisible and nothing waits");
+        release.send(()).unwrap();
+        holder.join().unwrap();
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn write_between_two_statements_is_invisible_to_the_second() {
+        let (_dir, db) = db();
+        let (first_done, first_seen) = mpsc::channel();
+        let (write_done, write_seen) = mpsc::channel();
+        let reader = db.clone();
+        let read = tokio::spawn(async move {
+            reader
+                .read_snapshot_async(D, move |r| {
+                    let before = count(r)?;
+                    first_done.send(()).unwrap();
+                    hexide_testing::recv_guarded(&write_seen, &"writer commit");
+                    Ok((before, count(r)?))
+                })
+                .await
+        });
+        hexide_testing::recv_guarded(&first_seen, &"first statement done");
+        db.apply_schema("INSERT INTO probe VALUES (2)").unwrap();
+        write_done.send(()).unwrap();
+        assert_eq!(read.await.unwrap().unwrap(), (1, 1));
+        let after = db.read_snapshot_async(D, count).await.unwrap();
+        assert_eq!(after, 2, "a new snapshot sees the commit");
+    }
+
+    #[tokio::test]
+    async fn second_statement_is_chosen_from_the_first_result() {
+        let (_dir, db) = db();
+        db.apply_schema("CREATE TABLE head (indexed INTEGER); INSERT INTO head VALUES (1);")
+            .unwrap();
+        async fn pick(db: &SharedDb) -> Result<Vec<Vec<V>>, StorageError> {
+            db.read_snapshot_async(D, |r| {
+                let head = r.query("SELECT indexed FROM head", &[])?;
+                let sql = match head[0][0] {
+                    V::Integer(1) => {
+                        "SELECT n FROM probe INDEXED BY probe_n WHERE n = ?1 \
+                         UNION ALL SELECT unixepoch() * 0 WHERE EXISTS (SELECT 1 FROM probe)"
+                    }
+                    _ => "SELECT -1 + 0 * ?1",
+                };
+                r.query(sql, &[V::Integer(1)])
+            })
+            .await
+        }
+        assert_eq!(
+            pick(&db).await.unwrap(),
+            vec![vec![V::Integer(1)], vec![V::Integer(0)]]
+        );
+        db.apply_schema("UPDATE head SET indexed = 0").unwrap();
+        assert_eq!(pick(&db).await.unwrap(), vec![vec![V::Integer(-1)]]);
+    }
+
+    #[tokio::test]
+    async fn closure_error_rolls_back_and_the_readers_stay_usable() {
+        let (_dir, db) = db();
+        for _ in 0..16 {
+            let error = db
+                .read_snapshot_async(D, |r| {
+                    count(r)?;
+                    Err::<(), _>(StorageError::invalid("closure refused"))
+                })
+                .await
+                .unwrap_err();
+            assert_eq!(error.code(), "STO.INVALID");
+            // A transaction left open would fail the next BEGIN on that reader.
+            assert_eq!(db.read_snapshot_async(D, count).await.unwrap(), 1);
+        }
+    }
+
+    #[tokio::test]
+    async fn write_statement_is_refused_and_leaves_nothing_behind() {
+        let (_dir, db) = db();
+        let error = db
+            .read_snapshot_async(D, |r| {
+                count(r)?;
+                r.query("INSERT INTO probe VALUES (9)", &[])
+            })
+            .await
+            .unwrap_err();
+        assert_eq!(error.code(), "STO.INVALID");
+        assert_eq!(db.read_snapshot_async(D, count).await.unwrap(), 1);
+    }
+
+    #[tokio::test]
+    async fn ending_the_transaction_from_inside_the_closure_fails_the_call() {
+        let (_dir, db) = db();
+        let result = db.read_snapshot_async(D, |r| r.query("COMMIT", &[])).await;
+        assert!(result.is_err(), "the snapshot cannot be ended early");
+        assert_eq!(db.read_snapshot_async(D, count).await.unwrap(), 1);
+    }
+
+    #[test]
+    fn sync_single_statement_call_works() {
+        let (_dir, db) = db();
+        let rows = db
+            .read_snapshot(D, |r| {
+                r.query("SELECT max(n) + ?1 FROM probe", &[V::Integer(10)])
+            })
+            .unwrap();
+        assert_eq!(rows, vec![vec![V::Integer(11)]]);
+    }
+}
