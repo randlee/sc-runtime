@@ -14,7 +14,7 @@ description = "Verify prepublication release-generation source contracts."
 run = "bash scripts/check_release_contract_sources.sh"
 [[checks]]
 id = "benchmark-pass"
-tag = "benchmark-v0.5.1"
+tag = "benchmark-v0.5.2"
 description = "Configured benchmark tag exists, committed campaigns name its commit, and measured paths are unchanged."
 run = "python3 scripts/check_benchmark_tag.py"
 [[checks]]
