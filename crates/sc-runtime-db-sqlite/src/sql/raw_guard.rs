@@ -9,6 +9,7 @@ thread_local! { static RAW: Cell<bool> = const { Cell::new(false) }; }
 /// that change transaction, savepoint, attachment or pragma state are denied.
 /// `pragma_reads` lets argument-less (read) pragmas through, for reader
 /// connections whose snapshot closure may inspect state but never change it.
+/// Pragmas with an argument and `pragma_*()` table functions stay denied.
 pub(crate) fn authorize(context: AuthContext<'_>, pragma_reads: bool) -> Authorization {
     let deny = match context.action {
         AuthAction::Pragma { pragma_value, .. } => !pragma_reads || pragma_value.is_some(),

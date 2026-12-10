@@ -21,23 +21,7 @@ impl SqlReader for Snapshot<'_> {
         sql: &str,
         params: &[StorageValue],
     ) -> Result<Vec<Vec<StorageValue>>, StorageError> {
-        ReadOp::checked(sql, params, true)?
-            .execute(self.connection)
-            .map_err(|error| {
-                // The reader authorizer (sql/raw_guard.rs) denies transaction,
-                // savepoint, attach, detach and pragma writes at prepare time.
-                let denied = std::error::Error::source(&error)
-                    .and_then(|source| source.downcast_ref::<rusqlite::Error>())
-                    .and_then(rusqlite::Error::sqlite_error_code)
-                    == Some(rusqlite::ErrorCode::AuthorizationForStatementDenied);
-                if denied {
-                    StorageError::invalid(
-                        "snapshot reads refuse transaction, savepoint, attach, detach and pragma-write statements",
-                    )
-                } else {
-                    error
-                }
-            })
+        ReadOp::checked(sql, params, true)?.execute(self.connection)
     }
 }
 
@@ -63,7 +47,8 @@ impl SharedDb {
     ///
     /// `SqlReader::query` refuses statements SQLite reports as writes, and an
     /// authorizer refuses `BEGIN`, `COMMIT`, `ROLLBACK`, savepoints, `ATTACH`,
-    /// `DETACH` and pragma writes (with `STO.INVALID`), so the closure cannot
+    /// `DETACH`, pragmas with an argument (writes and reads such as
+    /// `table_info(x)`) and `pragma_*()` table functions (with `STO.INVALID`), so the closure cannot
     /// end the transaction or change the pooled reader's state. The closure
     /// holds one reader slot for its whole duration.
     ///
