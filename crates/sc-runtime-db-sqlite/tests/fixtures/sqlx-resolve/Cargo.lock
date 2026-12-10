@@ -690,11 +690,11 @@ dependencies = [
 
 [[package]]
 name = "sc-record-attr"
-version = "0.5.1"
+version = "0.5.2"
 
 [[package]]
 name = "sc-runtime-db-sqlite"
-version = "0.5.1"
+version = "0.5.2"
 dependencies = [
  "async-trait",
  "futures",
@@ -715,7 +715,7 @@ dependencies = [
 
 [[package]]
 name = "sc-storage"
-version = "0.5.1"
+version = "0.5.2"
 dependencies = [
  "async-trait",
  "futures",
