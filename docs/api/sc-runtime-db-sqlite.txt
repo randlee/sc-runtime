@@ -54,6 +54,9 @@ impl sc_runtime_db_sqlite::SharedDb
 pub fn sc_runtime_db_sqlite::SharedDb::new(impl core::convert::AsRef<std::path::Path>, alloc::rcs::arc::Arc<dyn sc_runtime_db_sqlite::SqliteObservability>, sc_runtime_db_sqlite::SharedReadPoolConfig) -> core::result::Result<Self, sc_storage::error::StorageError>
 pub fn sc_runtime_db_sqlite::SharedDb::open_in_memory_with_observability(alloc::rcs::arc::Arc<dyn sc_runtime_db_sqlite::SqliteObservability>) -> core::result::Result<Self, sc_storage::error::StorageError>
 impl sc_runtime_db_sqlite::SharedDb
+pub fn sc_runtime_db_sqlite::SharedDb::read_snapshot<T>(&self, core::time::Duration, impl core::ops::function::FnOnce(&mut dyn sc_runtime_db_sqlite::sync::SqlReader) -> core::result::Result<T, sc_storage::error::StorageError> + core::marker::Send + 'static) -> core::result::Result<T, sc_storage::error::StorageError> where T: core::marker::Send + 'static
+pub async fn sc_runtime_db_sqlite::SharedDb::read_snapshot_async<T>(&self, core::time::Duration, impl core::ops::function::FnOnce(&mut dyn sc_runtime_db_sqlite::sync::SqlReader) -> core::result::Result<T, sc_storage::error::StorageError> + core::marker::Send + 'static) -> core::result::Result<T, sc_storage::error::StorageError> where T: core::marker::Send + 'static
+impl sc_runtime_db_sqlite::SharedDb
 pub fn sc_runtime_db_sqlite::SharedDb::reader_lane_metrics(&self) -> sc_runtime_db_sqlite::ReaderLanesMetricsSnapshot
 impl core::fmt::Debug for sc_runtime_db_sqlite::SharedDb
 pub fn sc_runtime_db_sqlite::SharedDb::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
