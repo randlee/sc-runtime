@@ -81,7 +81,9 @@ command = ["cargo", "xwin", "clippy", "--workspace", "--exclude", "sc-runtime-db
 # Fast boundary-only pass while leaf crates land (a-2..a-4).
 gates = ["boundary", "production-tool-boundary", "observability-boundary", "line-counts", "crate-budgets"]
 # Full maintainer gate once the workspace exists (a-5+).
-full = ["boundary", "production-tool-boundary", "observability-boundary", "line-counts", "crate-budgets", "fmt", "clippy", "clippy-sc-config-all-features", "sc-portability", "sc-runtime", "function-length", "identity-literals", "compatibility", "adr-run-0011", "xwin-check", "xwin-clippy"]
+full = ["boundary", "production-tool-boundary", "observability-boundary", "line-counts", "crate-budgets", "fmt", "clippy", "clippy-sc-config-all-features", "sc-portability", "sc-runtime", "function-length", "identity-literals", "compatibility", "adr-run-0011", "xwin-check"]
+# Nightly only (.github/workflows/nightly.yml); PR CI keeps xwin-check.
+nightly = ["xwin-clippy"]
 
 [tool.sc-lint.analyzers.boundary.exclude_paths_by_rule]
 # Trait-impl self-loops through StorageRow::decode / UpstreamValidation (a

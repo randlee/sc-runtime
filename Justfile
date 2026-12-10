@@ -43,9 +43,13 @@ upgrade:
 adr-run-0011:
     {{python}} scripts/adr_run_0011_grep.py
 
-# License, advisory, and duplicate checks. `just lint` always runs this.
+# License, ban and source checks. `just lint` always runs this.
 supply-chain:
-    cargo deny check
+    cargo deny check licenses bans sources
+
+# Advisory checks; run nightly by .github/workflows/nightly.yml.
+supply-chain-advisories:
+    cargo deny check advisories
     cargo audit
 
 test-generation:
