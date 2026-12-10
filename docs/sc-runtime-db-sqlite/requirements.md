@@ -173,6 +173,67 @@ PRD-ENG-8: callers handle typed storage failures.
 - [ ] Inspect public function signatures for the error type.
 - [ ] Inspect caller branches for comparisons against SQLite error text.
 
+## REQ-DBSQ-0030: Snapshot read on a pooled reader
+
+**Status:** Proposed
+**Version:** 0.1.0
+**Created:** 2026-12-09
+**Last Updated:** 2026-12-09
+**Owner:** sc-runtime maintainers
+
+### Requirement Statement
+
+**MUST statements:**
+
+- A snapshot read call MUST run its closure inside exactly one `BEGIN DEFERRED` read transaction on one pooled reader connection.
+- A snapshot read call MUST complete while another connection holds a `BEGIN IMMEDIATE` transaction on the same database.
+
+**MUST NOT statements:**
+
+- A statement in a snapshot read call MUST NOT see a write that another connection committed after the first statement of that call.
+
+### Rationale
+
+Owner ruling 2026-12-09: beads-cache store-sqlite needs several reads that agree with each other (ADR-STORE-0004, single-snapshot multi-value reads) through its one `SharedDb` (ADR-BDC-0017). A deferred read transaction on a reader connection gives one snapshot without taking the writer lock. The call adds no crate-root export (REQ-DBSQ-0021 is unchanged).
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A test commits a row from another connection between two queries in one snapshot read call; the second query does not see the row.
+- [ ] A test holds `BEGIN IMMEDIATE` on another connection; a snapshot read call completes before that transaction ends.
+- [ ] A test observes that the closure's queries run between one `BEGIN DEFERRED` and one `COMMIT` on one reader connection.
+
+## REQ-DBSQ-0031: Snapshot read failures
+
+**Status:** Proposed
+**Version:** 0.1.0
+**Created:** 2026-12-09
+**Last Updated:** 2026-12-09
+**Owner:** sc-runtime maintainers
+
+### Requirement Statement
+
+**MUST statements:**
+
+- A snapshot read call MUST return a `StorageError` with code `STO.INVALID` when its closure runs a statement that is not read-only.
+- A snapshot read call MUST return the error that its closure returns.
+- After a closure error, the reader connection of that snapshot read call MUST hold no open transaction.
+- A snapshot read call MUST return an error when its closure ends the read transaction itself.
+
+### Rationale
+
+Owner ruling 2026-12-09: a snapshot read (REQ-DBSQ-0030) only reads, so a write is invalid input. A failed call rolls back its read transaction, so the pooled reader connection stays usable for the next read.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A test runs an `INSERT` in a snapshot read call and gets error code `STO.INVALID`.
+- [ ] A test returns an error from the closure and gets that error from the call.
+- [ ] After a closure error, a test runs another snapshot read call on the reader pool and it succeeds.
+- [ ] A test runs `COMMIT` inside the closure and the call returns an error.
+
 ## NFR-DBSQ-0001: SQLite write rate
 
 **Status:** Proposed

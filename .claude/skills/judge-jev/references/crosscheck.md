@@ -1,6 +1,6 @@
 ---
 name: crosscheck
-version: 0.11.4
+version: 0.12.9
 description: Compare one record with whole records or individual statements.
 ---
 
@@ -53,6 +53,39 @@ restriction flags were records about different levels or subjects; most false
 overlap flags were a REQ refining an ADR. Packing Bs (default 8) changed scores
 very little against one B per request (restriction-sum correlation 0.986 over 919
 pairs). Probabilities are model outputs, not measured correctness.
+
+## Review before acceptance
+
+A written or revised record needs both its quality gate and a cross-record review before acceptance. Compare it with every REQ, NFR and ADR sharing a term, command, file or behaviour. Use a fresh Raptor import of the full records inventory, including the final candidate; never reuse the index from before an edit. If that inventory or the definitions needed to interpret it are unavailable, report the missing scope and return `blocked`.
+
+Read record text only from Raptor’s fresh imported index or DB; never read record Markdown directly. Keep every index, request, result and other scratch file inside the working repository (for example `.sc/judge-jev/review/`), never `/tmp` or another outside directory.
+
+Use all records as the conservative selection, rather than guessing which names or words are related. This includes the relevant records even when the same behaviour uses different wording:
+
+```bash
+uv run --script "$J" crosscheck --req REQ-EX-0001 --against-all --split \
+  --index index.json --dry-run
+uv run --script "$J" crosscheck --req REQ-EX-0001 --against-all --split \
+  --index index.json --project <project> --run-name REQ-EX-0001-review
+```
+
+Choose `--req`, `--nfr` or `--adr` for the candidate's kind. The dry run checks the selection; it is not a completed review. With no other records, explicitly record an empty comparison scope. Check `data.skipped` too: read the imported text of skipped records before treating them as irrelevant. Do not silently drop records because a request was too large or a call failed. Read whole records and attached definitions through Raptor's output and the definitions files; `crosscheck` probabilities alone do not carry every section or shared definition.
+
+For each relevant pair, compare the obligations and their conditions and report:
+
+- `conflict`: the records require incompatible behaviour under the same conditions.
+- `overlap`: they impose the same obligation, including a partial duplication whose ownership is unclear.
+- `gap`: the source requires behaviour the proposed record and its related records leave uncovered.
+
+Compatible refinement is not automatically duplication. A probability is a reading lead, never a finding or an acceptance threshold. Explain each finding with the record IDs, shared concern and exact imported clauses; check source coverage for gaps as well as pairwise contradictions. Resolve a finding with the record owner; never weaken or delete an obligation to clear the table. If resolving it changes the candidate, regenerate the import, judge it again and review that final text. Related accepted records stay frozen unless their owner authorizes a revision.
+
+Every finding, including a gap, pairs two record IDs; cite its governing source/PRD clause in evidence. Save the reviewed candidate, fresh index identity, every compared record ID and findings/resolutions with the authoring evidence. A table in the PR description must show this review, for example:
+
+| Candidate | Compared record | Shared term/command/file/behaviour | Finding (conflict/overlap/gap or none) | Evidence | Resolution/status |
+| --- | --- | --- | --- | --- | --- |
+| REQ-EX-0001 | ADR-EX-0001 | `<command>` | `<kind or none>` | `<imported clauses>` | `<owner decision or unresolved>` |
+
+An empty findings list still needs the comparison scope and an explicit "no findings" result. Acceptance requires a complete review with no unresolved findings. An incomplete comparison or any unresolved conflict, overlap or gap returns `blocked` with the question that would resolve it; a quality pass does not override this stop.
 
 ## Requests and size
 

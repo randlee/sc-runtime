@@ -162,6 +162,11 @@ jobs:
           SC_RUNTIME_GENERATED_DIR: ${{ runner.temp }}/app
           SQLX_OFFLINE: 'true'
         run: just test generated-general-db-off
+      - name: sccache stats
+        if: always()
+        shell: bash
+        # Diagnostics only; never change the job verdict.
+        run: sccache --show-stats || true
 
   plain-cargo-generate:
     name: plain cargo generate
@@ -225,6 +230,11 @@ jobs:
         if: ${{ needs.ci-scope.outputs.runtime == 'true' }}
         working-directory: ${{ runner.temp }}/plain
         run: cargo build --workspace
+      - name: sccache stats
+        if: always()
+        shell: bash
+        # Diagnostics only; never change the job verdict.
+        run: sccache --show-stats || true
 
   isolated-signal-lifecycle:
     name: isolated signal lifecycle
@@ -263,3 +273,8 @@ jobs:
           curl -fsSL "https://github.com/cargo-generate/cargo-generate/releases/download/v0.25.1/cargo-generate-v0.25.1-${target}.tar.gz" | tar xz -C "$HOME/.local/bin" cargo-generate
       - name: Exercise real daemon signals
         run: just test lifecycle-signal
+      - name: sccache stats
+        if: always()
+        shell: bash
+        # Diagnostics only; never change the job verdict.
+        run: sccache --show-stats || true

@@ -60,7 +60,8 @@
       "os": "macOS 27.2.1 (26B131)"
     },
     "notes": [
-      "As of 2026-12-08, the owner attested to these specifications and no reboot or upgrade since the historical runs."
+      "As of 2026-12-08, the owner attested to these specifications and no reboot or upgrade since the historical runs.",
+      "cargo/just test was running on the host during this campaign; low outliers (transaction p1 7,018, write p1 ~125k) reflect that load. Medians accepted by the owner."
     ]
   },
   "table_headers": [

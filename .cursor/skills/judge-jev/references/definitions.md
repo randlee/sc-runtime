@@ -1,12 +1,12 @@
 ---
 name: definitions
-version: 0.11.4
+version: 0.12.9
 description: The one place that says how definitions work in judge-jev - where a term is defined, how to look one up, add one and test one, and what a request carries.
 ---
 
 # Definitions
 
-Jev's `term` question asks whether every term in a statement is "common usage, defined in this record, or defined in a linked record". Jev sees only the record and the definitions its request carries, so a term defined anywhere else is undefined to Jev.
+Jev reads a statement's terms when it answers every gate question, and the `d_term_*` diagnostics ask whether every term is "common usage, defined in this record, or defined in a linked record" (`term` itself is no longer gated: REQ-JEV-0226). Jev sees only the record and the definitions its request carries, so a term defined anywhere else is undefined to Jev.
 
 Jev credits a term reliably only when it arrives as an entry in the request's `definitions`, one term per entry, spelled exactly as the statement uses it. A term defined in a prose `Definitions:` paragraph is read as a weak definition at best (issue #170: the same statement and the same definitions scored a `term` confidence of 0.26 with the record-only terms in the paragraph and 0.58 with them as attached entries). So every project term a statement uses, shared or not, goes in a definitions file.
 
@@ -52,7 +52,7 @@ Authors working in parallel who attach to the same definition edit the same `jj:
 
 Record-only term: the same, with one attachment to this record only.
 
-Either way the definition text is one or two sentences in common words or other defined terms; a definition that leans on undefined words fails `term` just as a missing one does.
+Either way the definition text is one or two sentences in common words or other defined terms; a definition that leans on undefined words is blamed by `d_term_why` just as a missing one is.
 
 In both cases nothing is invented: take the meaning from the repository and cite its file and line in your report, never in the record.
 
@@ -112,7 +112,7 @@ uv run -q --script "$J" compare-definition --req REQ-ABC-0001 --index index.json
 
 - `doctor` checks every tree and definitions file and calls nothing (no Jev, no key). Errors, exit 2: an unloadable or invalid file, a definition or attachment IRI in two files, or an unresolved `jj:definition`. Warnings, exit 0: `DEFINITION.REPOSITORY_UNKNOWN`, `DEFINITION.UNATTACHED`, `DEFINITION.RECORD_UNKNOWN` (with `--index`), `DEFINITION.LOCATION_MISSING`, `DEFINITION.SOURCE_MISSING`.
 - `compare-definition (--req|--adr|--nfr <id>) --index <file> --definition <iri>... [--location <loc>] [--threshold <p>]` judges the record without and with the candidates (the record's other definitions are in both arms) and reports each answer on both sides. `data.threshold` and the `compare` log event record the threshold applied. Arms are logged as `<run>.without` and `<run>.with`; `--dry-run` shows both requests. `--answers-file` keys `with/<record>/<node>`, `without/<record>/<node>` (or `with/*`, `without/*`) belong to one arm and win over the shared `<record>/<node>`, `<node>` and `*`.
-- Keep a definition only when `data.material` is `true`: an answer's choice flips, or its confidence crosses the threshold (default 0.6, at or above decides). Moving between failing choices, or from 0.90 to 0.95, is not material. Jev is noisy below 0.5: confirm a material result with a second comparison. Remove a definition that changes nothing.
+- Keep a definition only when `data.material` is `true`: an answer's choice flips, or its confidence crosses the threshold (default 0.6, at or above decides; this is the definitions comparison, not the gate, which passes from 0.05 below the threshold with a borderline flag). Moving between failing choices, or from 0.90 to 0.95, is not material. Jev is noisy below 0.5: confirm a material result with a second comparison. Remove a definition that changes nothing.
 - A candidate no request reaches is `DEFINITIONS.NOT_ATTACHED`; an unknown IRI is `DEFINITIONS.NOT_FOUND`.
 
 Judging the record (`quality`, three runs, `references/fix-strategy.md`) is the final test of every term.

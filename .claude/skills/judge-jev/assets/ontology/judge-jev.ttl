@@ -120,6 +120,11 @@ jj:instructions a owl:DatatypeProperty ;
     rdfs:comment "The question text sent to Jev." ;
     rdfs:domain jj:Question ; rdfs:range xsd:string .
 
+jj:routing a owl:DatatypeProperty ;
+    rdfs:label "routing" ;
+    rdfs:comment "true: a routing-only question. Its answer selects the next question group by highest probability and is reported as evidence, but it never gates: the confidence gate ignores it (REQ-JEV-0226)." ;
+    rdfs:domain jj:Question ; rdfs:range xsd:boolean .
+
 jj:option a owl:ObjectProperty ;
     rdfs:label "option" ;
     rdfs:comment "An option of a question (2 to 255), or the option an OptionProbability is for." ;

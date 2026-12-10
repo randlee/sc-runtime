@@ -1,6 +1,6 @@
 ---
 name: judge-jev-record-tenets
-version: 0.11.4
+version: 0.12.9
 format: markdown
 description: Ask one writer who knows the PRD to list what a REQ, NFR or ADR record requires, one tenet per obligation. The reply is the input to record-write.md.j2. Render with sc-compose and a variables file; see references/write-records.md.
 required_variables:
@@ -9,6 +9,7 @@ required_variables:
   - title
   - record_text
   - prd_clauses
+  - concern
 defaults:
   original_text: ""
 ---
@@ -36,6 +37,10 @@ Where the two texts disagree about what is required, this one decides.
 - **{{ c.id }}** {{ c.text }}
 {% endfor %}
 
+## Concern
+
+The requester names this concern: `{{ concern }}`. Check each tenet against it. Give each tenet a `concern` that describes the behaviour or decision it actually serves; use the requester’s label verbatim when it serves that concern; do not relabel an unrelated duty to fit the requester’s wording. Related duties can serve one concern. The coordinator uses your classifications to propose divisions, not a keyword or statement-count guess.
+
 ## Rules
 
 1. One tenet is one obligation: one thing a single test, command or file inspection could show to be true or false. A statement with a list gives one tenet per item. "A and B" gives two. A condition with its obligation ("when X, the server does Y") is one tenet; keep the condition in it.
@@ -59,7 +64,7 @@ Give each tenet the `modal` its statement carries: `MUST`, `MUST NOT` or `SHOULD
 One JSON object and nothing else:
 
     {"record_id": "{{ record_id }}",
-     "tenets": [{"id": "T1", {% if kind == "adr" %}"part": "decision"{% else %}"modal": "MUST"{% endif %}, "text": "<one obligation in plain words>", "from": "<statement number or section>", "prd": ["<clause id>"]}],
+     "tenets": [{"id": "T1", {% if kind == "adr" %}"part": "decision"{% else %}"modal": "MUST"{% endif %}, "text": "<one obligation in plain words>", "concern": "<the concern this obligation serves>", "from": "<statement number or section>", "prd": ["<clause id>"]}],
      "rationale": ["<a reason the record gives>"],
      "terms": [{"name": "<term>", "meaning": "<meaning or null>", "source": "<file:line>"}],
      "must_not_say": ["<what a clause forbids>"],
