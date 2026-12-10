@@ -159,12 +159,6 @@ jobs:
         with:
           tool: cargo-deny@0.19.4
 
-      - name: Install cargo-audit
-        if: ${{ needs.ci-scope.outputs.runtime == 'true' }}
-        uses: taiki-e/install-action@v2
-        with:
-          tool: cargo-audit@0.22.2
-
       # All-targets checks include the cron command adapter's SQLite-backed
       # dev dependency even when SQLite-owning workspace roots are excluded.
       - name: Install LLVM archiver for Windows cross-builds
@@ -182,7 +176,8 @@ jobs:
         if: ${{ needs.ci-scope.outputs.runtime == 'true' }}
         run: just setup
 
-      # `just lint` runs the supply-chain recipe (`cargo deny check`, `cargo audit`).
+      # `just lint` runs the supply-chain recipe (`cargo deny check licenses bans sources`).
+      # Advisories and xwin-clippy run in nightly.yml.
       - name: Lint
         if: ${{ needs.ci-scope.outputs.runtime == 'true' }}
         run: just lint
