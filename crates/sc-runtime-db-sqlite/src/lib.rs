@@ -9,6 +9,8 @@ mod reader_pool;
 mod shared_db;
 mod shared_db_reader_lanes;
 mod shared_db_support;
+#[cfg(feature = "sync")]
+mod snapshot_read;
 #[cfg(any(test, feature = "test-util"))]
 mod test_util;
 mod writer;
