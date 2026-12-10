@@ -754,7 +754,12 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
         benchmark_command = shlex.split(checks["benchmark-pass"])
         self.assertEqual(
             benchmark_command,
-            ["python3", "scripts/check_benchmark_tag.py"],
+            [
+                "bash",
+                "scripts/with_sc_compose.sh",
+                "python3",
+                "scripts/check_benchmark_tag.py",
+            ],
         )
         rendered_checks = tomllib.loads(
             (ROOT / "release/publish-preflight.toml").read_text()
