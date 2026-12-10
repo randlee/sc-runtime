@@ -24,8 +24,7 @@ impl SqliteTx {
         result
     }
     $($async)? fn raw_query(&mut self, sql: &str, params: &[V], readonly: bool) -> Result<Vec<Vec<V>>, E> {
-        params.iter().try_for_each(V::validate)?;
-        self.read(ReadOp::raw(sql.into(), params.to_vec()).read_only(readonly))$($wait)*
+        self.read(ReadOp::checked(sql, params, readonly)?)$($wait)*
     }
     $($async)? fn insert_row<T: StorageRow>(&mut self, sql: &str, values: &[V]) -> Result<Vec<V>, E> {
         let mut op = ReadOp::raw(sql.into(), values.to_vec());

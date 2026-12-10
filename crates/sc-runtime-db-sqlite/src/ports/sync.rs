@@ -33,6 +33,16 @@ mod tests {
     use super::*;
 
     #[test]
+    fn sync_query_reports_an_authorizer_denial_as_invalid() {
+        let db =
+            SharedDb::open_in_memory_with_observability(crate::test_util::observability()).unwrap();
+        let error = db
+            .sync_query("PRAGMA query_only=0".into(), vec![])
+            .unwrap_err();
+        assert_eq!(error.code(), "STO.INVALID");
+    }
+
+    #[test]
     fn open_reports_closed_bridge_and_dropped_ready_as_closed() {
         for accept_one in [false, true] {
             let db = SharedDb::open_in_memory_with_observability(crate::test_util::observability())

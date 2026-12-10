@@ -5,23 +5,39 @@ use rusqlite::{
 };
 use std::cell::Cell;
 thread_local! { static RAW: Cell<bool> = const { Cell::new(false) }; }
+/// The one denial rule for raw SQL: while a [`Guard`] is active, statements
+/// that change transaction, savepoint, attachment or pragma state are denied.
+/// `pragma_reads` lets argument-less (read) pragmas through, for reader
+/// connections whose snapshot closure may inspect state but never change it.
+/// Pragmas with an argument and `pragma_*()` table functions stay denied.
+pub(crate) fn authorize(context: AuthContext<'_>, pragma_reads: bool) -> Authorization {
+    let deny = match context.action {
+        AuthAction::Pragma { pragma_value, .. } => !pragma_reads || pragma_value.is_some(),
+        AuthAction::Transaction { .. }
+        | AuthAction::Savepoint { .. }
+        | AuthAction::Attach { .. }
+        | AuthAction::Detach { .. } => true,
+        _ => false,
+    };
+    if deny && RAW.get() {
+        Authorization::Deny
+    } else {
+        Authorization::Allow
+    }
+}
+/// Installs the denial rule once on a reader connection at open. It acts only
+/// while a [`Guard`] is active (every `ReadOp` execution), so the reader's own
+/// BEGIN and COMMIT around a snapshot closure are unaffected, and a panic
+/// cannot leave it armed because the guard is dropped on unwind.
+pub(crate) fn install_reader(connection: &mut Connection) -> rusqlite::Result<()> {
+    connection.authorizer(Some(|context: AuthContext<'_>| authorize(context, true)))
+}
 pub(crate) fn scope<T>(
     connection: &mut Connection,
     operation: impl FnOnce(&mut Connection) -> Result<T, sc_storage::StorageError>,
 ) -> Result<T, sc_storage::StorageError> {
     connection
-        .authorizer(Some(|context: AuthContext<'_>| match context.action {
-            AuthAction::Transaction { .. }
-            | AuthAction::Savepoint { .. }
-            | AuthAction::Pragma { .. }
-            | AuthAction::Attach { .. }
-            | AuthAction::Detach { .. }
-                if RAW.get() =>
-            {
-                Authorization::Deny
-            }
-            _ => Authorization::Allow,
-        }))
+        .authorizer(Some(|context: AuthContext<'_>| authorize(context, false)))
         .map_err(crate::error::writer_error)?;
     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| operation(connection)))
         .unwrap_or_else(|_| Err(crate::error::closed()));

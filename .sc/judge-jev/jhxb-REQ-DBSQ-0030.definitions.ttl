@@ -1,0 +1,26 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d: <urn:judge-jev:definition:jhxb-REQ-DBSQ-0030/> .
+@prefix a: <urn:judge-jev:attachment:jhxb-REQ-DBSQ-0030/> .
+d:call a jj:Definition ; jj:term "snapshot read call" ; jj:text "One call of `SharedDb::read_snapshot` (cargo feature `sync`) or `SharedDb::read_snapshot_async` (cargo features `async` and `sync`). The caller passes a deadline that bounds the call and a closure that receives `&mut dyn SqlReader` to run queries." ; jj:source "crates/sc-runtime-db-sqlite/src/snapshot_read.rs" ; jj:attachedTo a:call-30, a:call-31 .
+a:call-30 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSQ-0030> .
+a:call-31 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSQ-0031> .
+d:closure a jj:Definition ; jj:term "closure" ; jj:text "The caller's function passed to a snapshot read call; it runs SQL statements through the `SqlReader` it receives and returns a value or a `StorageError`." ; jj:source "crates/sc-runtime-db-sqlite/src/snapshot_read.rs" ; jj:attachedTo a:closure-30, a:closure-31 .
+a:closure-30 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSQ-0030> .
+a:closure-31 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSQ-0031> .
+d:reader a jj:Definition ; jj:term "pooled reader connection" ; jj:text "One SQLite connection from the read pool of a `SharedDb`; it is not the single writer connection." ; jj:source "crates/sc-runtime-db-sqlite/src/reader_pool.rs" ; jj:attachedTo a:reader-30 .
+a:reader-30 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSQ-0030> .
+d:rtx a jj:Definition ; jj:term "read transaction" ; jj:text "The SQLite transaction that a snapshot read call opens with `BEGIN DEFERRED` and ends with `COMMIT` or rollback." ; jj:source "crates/sc-runtime-db-sqlite/src/snapshot_read.rs" ; jj:attachedTo a:rtx-30, a:rtx-31 .
+a:rtx-30 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSQ-0030> .
+a:rtx-31 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSQ-0031> .
+d:bdef a jj:Definition ; jj:term "`BEGIN DEFERRED`" ; jj:text "The SQLite statement that opens a transaction which takes no lock until its first statement reads." ; jj:source "https://sqlite.org/lang_transaction.html" ; jj:attachedTo a:bdef-30 .
+a:bdef-30 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSQ-0030> .
+d:bimm a jj:Definition ; jj:term "`BEGIN IMMEDIATE` transaction" ; jj:text "A SQLite transaction opened with `BEGIN IMMEDIATE`, which holds the database write lock until it ends." ; jj:source "https://sqlite.org/lang_transaction.html" ; jj:attachedTo a:bimm-30 .
+a:bimm-30 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSQ-0030> .
+d:se a jj:Definition ; jj:term "`StorageError`" ; jj:text "The error type of the crate `sc-storage`; its `code()` method returns a stable code string." ; jj:source "crates/sc-storage/src/error.rs" ; jj:attachedTo a:se-31 .
+a:se-31 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSQ-0031> .
+d:inv a jj:Definition ; jj:term "`STO.INVALID`" ; jj:text "The `StorageError` code for invalid input." ; jj:source "crates/sc-storage/src/error.rs" ; jj:attachedTo a:inv-31 .
+a:inv-31 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSQ-0031> .
+d:ro a jj:Definition ; jj:term "statement that is not read-only" ; jj:text "A SQL statement for which SQLite's `sqlite3_stmt_readonly` returns false, such as `INSERT`, `UPDATE` or `DELETE`." ; jj:source "https://sqlite.org/c3ref/stmt_readonly.html" ; jj:attachedTo a:ro-31 .
+a:ro-31 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSQ-0031> .
+d:cerr a jj:Definition ; jj:term "closure error" ; jj:text "A `StorageError` that the closure of a snapshot read call returns." ; jj:source "crates/sc-runtime-db-sqlite/src/snapshot_read.rs" ; jj:attachedTo a:cerr-31 .
+a:cerr-31 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSQ-0031> .
