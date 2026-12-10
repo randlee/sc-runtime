@@ -137,6 +137,15 @@ impl ReadOp {
             validate: Ok,
         }
     }
+    /// Validates `params` and builds the raw op, shared by every raw-SQL reader.
+    pub(crate) fn checked(
+        sql: &str,
+        params: &[StorageValue],
+        readonly: bool,
+    ) -> Result<Self, StorageError> {
+        params.iter().try_for_each(StorageValue::validate)?;
+        Ok(Self::raw(sql.into(), params.to_vec()).read_only(readonly))
+    }
     pub(crate) fn read_only(mut self, readonly: bool) -> Self {
         self.readonly = readonly;
         self

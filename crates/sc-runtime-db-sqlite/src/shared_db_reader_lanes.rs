@@ -136,5 +136,12 @@ pub(crate) fn open_read_connection_for_target(
                 error,
             )
         })?;
+    crate::sql::raw_guard::install_reader(&mut connection).map_err(|error| {
+        sqlite_error(
+            target,
+            "failed to install reader statement authorizer",
+            error,
+        )
+    })?;
     Ok(connection)
 }

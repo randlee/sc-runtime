@@ -21,10 +21,23 @@ impl SqlReader for Snapshot<'_> {
         sql: &str,
         params: &[StorageValue],
     ) -> Result<Vec<Vec<StorageValue>>, StorageError> {
-        params.iter().try_for_each(StorageValue::validate)?;
-        ReadOp::raw(sql.to_owned(), params.to_vec())
-            .read_only(true)
+        ReadOp::checked(sql, params, true)?
             .execute(self.connection)
+            .map_err(|error| {
+                // The reader authorizer (sql/raw_guard.rs) denies transaction,
+                // savepoint, attach, detach and pragma writes at prepare time.
+                let denied = std::error::Error::source(&error)
+                    .and_then(|source| source.downcast_ref::<rusqlite::Error>())
+                    .and_then(rusqlite::Error::sqlite_error_code)
+                    == Some(rusqlite::ErrorCode::AuthorizationForStatementDenied);
+                if denied {
+                    StorageError::invalid(
+                        "snapshot reads refuse transaction, savepoint, attach, detach and pragma-write statements",
+                    )
+                } else {
+                    error
+                }
+            })
     }
 }
 
@@ -48,9 +61,14 @@ impl SharedDb {
     /// invisible to the rest of the closure. `deadline` bounds waiting for and
     /// running on a reader, as for the crate's other reads.
     ///
-    /// `SqlReader::query` refuses statements SQLite reports as writes. SQLite
-    /// also reports `COMMIT` and `BEGIN` as read-only; a closure that ends the
-    /// transaction this way makes the call fail when it tries to commit.
+    /// `SqlReader::query` refuses statements SQLite reports as writes, and an
+    /// authorizer refuses `BEGIN`, `COMMIT`, `ROLLBACK`, savepoints, `ATTACH`,
+    /// `DETACH` and pragma writes (with `STO.INVALID`), so the closure cannot
+    /// end the transaction or change the pooled reader's state. The closure
+    /// holds one reader slot for its whole duration.
+    ///
+    /// The closure parameter is `crate::sync::SqlReader`; import it from
+    /// there, not the async `SqlReader` at the crate root.
     ///
     /// # Errors
     /// Returns the closure's error (the transaction is rolled back), the
@@ -71,7 +89,9 @@ impl SharedDb {
     /// Async form of [`SharedDb::read_snapshot`]: awaits the reader pool and
     /// runs the same synchronous closure on its thread. Requires both the
     /// `async` and `sync` cargo features, because the closure uses the sync
-    /// `SqlReader` trait.
+    /// `SqlReader` trait: the parameter is `crate::sync::SqlReader`, which
+    /// must be imported from `sync`, not from the crate root (that name is the
+    /// async trait).
     ///
     /// # Errors
     /// As [`SharedDb::read_snapshot`].
@@ -108,6 +128,23 @@ mod tests {
         (dir, db)
     }
 
+    /// One reader connection, so every call lands on the same connection.
+    fn db_one_reader() -> (tempfile::TempDir, SharedDb) {
+        let (dir, path) = crate::test_rows::file();
+        let mut config = crate::SharedReadPoolConfig::default();
+        config.pool.pool_size = std::num::NonZeroUsize::MIN;
+        config.pool.max_quarantined = std::num::NonZeroUsize::MIN;
+        config.pool.tool_class_max_in_flight = 0;
+        let db = SharedDb::new(path, crate::test_rows::observability(), config).unwrap();
+        db.apply_schema("CREATE TABLE probe (n INTEGER); INSERT INTO probe VALUES (1);")
+            .unwrap();
+        (dir, db)
+    }
+
+    fn query_only(r: &mut dyn SqlReader) -> Result<Vec<Vec<V>>, StorageError> {
+        r.query("PRAGMA query_only", &[])
+    }
+
     fn count(read: &mut dyn SqlReader) -> Result<i64, StorageError> {
         match read.query("SELECT count(*) FROM probe", &[])?.as_slice() {
             [row] => match row.as_slice() {
@@ -119,7 +156,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn reader_connection_accepts_begin_deferred_and_is_query_only() {
+    async fn reader_connection_is_query_only() {
         let (_dir, db) = db();
         let pragma = db
             .read_snapshot_async(D, |r| r.query("PRAGMA query_only", &[]))
@@ -249,5 +286,90 @@ mod tests {
             })
             .unwrap();
         assert_eq!(rows, vec![vec![V::Integer(11)]]);
+    }
+
+    #[test]
+    fn one_begin_deferred_is_open_across_the_statements_and_closed_after_the_call() {
+        let (_dir, db) = db_one_reader();
+        db.read_pool
+            .submit_blocking(D, |c, _| {
+                assert!(c.is_autocommit(), "no transaction before the call");
+                let value = run_snapshot(c, |r| {
+                    assert!(!c.is_autocommit(), "transaction open before statements");
+                    count(r)?;
+                    count(r)?;
+                    assert!(!c.is_autocommit(), "same transaction after two statements");
+                    Ok(())
+                });
+                assert!(c.is_autocommit(), "committed and closed after the call");
+                Ok(value)
+            })
+            .unwrap()
+            .unwrap();
+    }
+
+    #[test]
+    fn transaction_control_statements_are_refused_and_the_call_fails() {
+        let (_dir, db) = db_one_reader();
+        for ending in ["COMMIT", "ROLLBACK"] {
+            let result = db.read_snapshot(D, move |r| {
+                count(r)?;
+                let refused = r.query(ending, &[]).expect_err("transaction end refused");
+                assert_eq!(refused.code(), "STO.INVALID");
+                // Re-opening a snapshot mid-closure is refused as well.
+                let begin = r.query("BEGIN", &[]).expect_err("BEGIN refused");
+                assert_eq!(begin.code(), "STO.INVALID");
+                count(r)
+            });
+            assert_eq!(result.unwrap(), 1, "{ending} did not end the snapshot");
+        }
+        // An error the closure swallows cannot turn ending + BEGIN into Ok.
+        let swallowed = db.read_snapshot(D, |r| {
+            let _ = r.query("COMMIT", &[]);
+            let _ = r.query("BEGIN", &[]);
+            count(r)
+        });
+        assert_eq!(swallowed.unwrap(), 1);
+    }
+
+    #[test]
+    fn pragma_write_and_attach_are_refused_and_reader_stays_query_only() {
+        let (_dir, db) = db_one_reader();
+        // Twice: a denied statement is never cached as an allowed one.
+        for _ in 0..2 {
+            for sql in [
+                "PRAGMA query_only = 0",
+                "ATTACH ':memory:' AS z",
+                "DETACH z",
+                "SAVEPOINT s",
+            ] {
+                let error = db
+                    .read_snapshot(D, move |r| r.query(sql, &[]))
+                    .expect_err(sql);
+                assert_eq!(error.code(), "STO.INVALID", "{sql}");
+            }
+            let rows = db.read_snapshot(D, query_only).unwrap();
+            assert_eq!(
+                rows,
+                vec![vec![V::Integer(1)]],
+                "same reader, still query-only"
+            );
+        }
+    }
+
+    #[test]
+    fn closure_panic_returns_unavailable_and_the_reader_stays_usable() {
+        // Sync coverage runs in the sync+async build; there is no sync-only fixture.
+        let (_dir, db) = db_one_reader();
+        let error = db
+            .read_snapshot(D, |r| -> Result<(), StorageError> {
+                count(r)?;
+                panic!("closure panic");
+            })
+            .unwrap_err();
+        assert_eq!(error.kind(), sc_storage::StorageErrorKind::Unavailable);
+        assert_eq!(db.read_snapshot(D, count).unwrap(), 1);
+        let rows = db.read_snapshot(D, query_only).unwrap();
+        assert_eq!(rows, vec![vec![V::Integer(1)]]);
     }
 }
