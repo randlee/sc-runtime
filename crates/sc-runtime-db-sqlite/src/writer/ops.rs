@@ -153,7 +153,19 @@ impl ReadOp {
     pub(crate) fn execute(&self, conn: &Connection) -> Result<ReadOutput, StorageError> {
         let _guard = crate::sql::raw_guard::Guard::enter();
         let values = native_values(&self.params).map_err(writer_error)?;
-        let mut statement = conn.prepare_cached(&self.sql).map_err(prepare_error)?;
+        let mut statement = conn.prepare_cached(&self.sql).map_err(|error| {
+            // The reader and raw-SQL authorizer (sql/raw_guard.rs) denies at prepare time.
+            if error.sqlite_error_code()
+                == Some(rusqlite::ErrorCode::AuthorizationForStatementDenied)
+            {
+                StorageError::invalid(
+                    "raw SQL refuses transaction, savepoint, attach and detach statements, \
+                     pragmas with an argument (writes, table_info(x)) and pragma_*() table functions",
+                )
+            } else {
+                prepare_error(error)
+            }
+        })?;
         if self.readonly && !statement.readonly() {
             return Err(StorageError::invalid(
                 "SqlReader requires a read-only statement",
