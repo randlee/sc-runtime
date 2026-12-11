@@ -39,7 +39,7 @@ async-trait = { workspace = true, optional = true }
 tokio-util = { workspace = true, optional = true }
 axum = { version = "0.8.9", features = ["http1", "json", "tokio"] }
 {% if mcp %}
-rmcp = { version = ">=3.13", default-features = false, features = [
+rmcp = { version = "~3.13", default-features = false, features = [
     "macros",
     "server",
     "transport-streamable-http-server",
