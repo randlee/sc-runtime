@@ -1,9 +1,9 @@
 # `sc-config` Requirements
 
-**ID Range:** REQ-CFG-0001 through REQ-CFG-0012; NFR-CFG-0001 through NFR-CFG-0003  
+**ID Range:** REQ-CFG-0001 through REQ-CFG-0020; NFR-CFG-0001 through NFR-CFG-0006
 **Status:** Draft  
 **Created:** 2026-09-19  
-**Last Updated:** 2026-11-29  
+**Last Updated:** 2026-12-10
 **Owner:** sc-runtime maintainers  
 
 ---
@@ -36,7 +36,10 @@ they agree on the endpoint and the instance root.
 | REQ-CFG-0005 through REQ-CFG-0009 | Requirements: layered engine ([ADR-CFG-0004](architecture.md)) | Active |
 | REQ-CFG-0010 | Requirements: standard layer order ([ADR-CFG-0005](architecture.md)) | Active |
 | REQ-CFG-0011 through REQ-CFG-0012 | Requirements: YAML and TOML file formats (phase e) | Active |
-| NFR-CFG-0001 through NFR-CFG-0003 | Non-functional requirements | Active |
+| REQ-CFG-0013 through REQ-CFG-0016, REQ-CFG-0018 | Requirements: writing a config file (GitHub #419) | Proposed |
+| REQ-CFG-0017 | Withdrawn 2026-12-10, never active; moved to REQ-CFGPY-0003 | Withdrawn |
+| REQ-CFG-0019 through REQ-CFG-0020 | Requirements: split from REQ-CFG-0009 | Active |
+| NFR-CFG-0001 through NFR-CFG-0006 | Non-functional requirements | Active |
 
 ---
 
@@ -767,45 +770,112 @@ Running `load` on the engine leaves one pipeline.
 
 ---
 
-## REQ-CFG-0009: New `ConfigError` variants
+## REQ-CFG-0009: `ConfigError` is the crate's one non-exhaustive error type
 
-**Status:** Active  
-**Version:** 1.0.0  
+**Status:** Active
+**Version:** 2.0.0
+**Last Updated:** 2026-12-10
+**Owner:** sc-runtime maintainers
 
 ### Requirement Statement
 
-1. `ConfigError` is the crate's only error type and is
-   `#[non_exhaustive]`.
-2. In addition to the variants of [REQ-CFG-0004](requirements.md), it has
-   these variants, each with a stable code and a recovery step in
-   the [ADR-CFG-0001](architecture.md) inventory and a `Display` that names
-   the path, key or source it carries:
+**MUST statements:**
 
-   | Variant | Code |
-   |---|---|
-   | `UnknownKey { path, key }` | `CFG.UNKNOWN_KEY` |
-   | `SourceFailed { origin: Source, message }` | `CFG.SOURCE` |
-   | `AmbiguousFile { paths }` | `CFG.AMBIGUOUS_FILE` |
-   | `UnsupportedFormat { path, extension, feature }` | `CFG.UNSUPPORTED_FORMAT` |
-
-   A consumer's `LayerSource` reports its own failure as `SourceFailed`.
-   `AmbiguousFile` is returned as [REQ-CFG-0011](requirements.md) item 5
-   states. `UnsupportedFormat` is returned as REQ-CFG-0011 item 3 states.
-3. The variants of REQ-CFG-0004 and their fields are unchanged.
-   `MissingDefault` is returned for any absent required file
-   (REQ-CFG-0004 failure 1).
+- `ConfigError` MUST be the only error type of `sc-config`.
+- `ConfigError` MUST be `#[non_exhaustive]`.
+- The variants of [REQ-CFG-0004](requirements.md) MUST keep their fields unchanged.
 
 ### Rationale
 
 One error type keeps the actionable-error contract of REQ-CFG-0004 for the
 new paths. `#[non_exhaustive]` lets the next variant land without breaking
-callers.
+callers. Repaired 2026-12-10 into one statement per obligation and split:
+the added variants are [REQ-CFG-0019](requirements.md), and which variant
+certain failures return is [REQ-CFG-0020](requirements.md). The obligations
+are unchanged apart from the `Write` variant (architect ruling, 2026-12-10,
+GitHub #419).
 
 ### Success Criteria
 
-1. Each new variant is triggered by a test that asserts its `code()` and
-   that its `Display` names the carried path, key or source.
-2. A test outside the crate matches `ConfigError` with a wildcard arm.
+**Acceptance Criteria:**
+
+- [ ] A test outside the crate matches `ConfigError` with a wildcard arm.
+- [ ] Every existing test that builds or matches a REQ-CFG-0004 variant passes without edits.
+
+---
+
+## REQ-CFG-0019: `ConfigError` has the added variants
+
+**Status:** Active
+**Version:** 1.0.0
+**Created:** 2026-12-10
+**Last Updated:** 2026-12-10
+**Owner:** sc-runtime maintainers
+
+### Requirement Statement
+
+**MUST statements:**
+
+- `ConfigError` MUST have each of the added variants, with the fields listed for it.
+- `code()` MUST return, for each of the added variants, the code listed for it.
+- The [ADR-CFG-0001](architecture.md) error inventory MUST give a recovery step for each of the added variants.
+- The `Display` text of each of the added variants MUST name the path, key or source that the variant carries.
+
+### Rationale
+
+Split from REQ-CFG-0009 on 2026-12-10; the obligations are unchanged apart
+from `Write`, added by architect ruling, 2026-12-10 (GitHub #419), for every
+`write_file` failure. The added variants, besides those of
+[REQ-CFG-0004](requirements.md):
+
+| Variant | Code |
+|---|---|
+| `UnknownKey { path, key }` | `CFG.UNKNOWN_KEY` |
+| `SourceFailed { origin: Source, message }` | `CFG.SOURCE` |
+| `AmbiguousFile { paths }` | `CFG.AMBIGUOUS_FILE` |
+| `UnsupportedFormat { path, extension, feature }` | `CFG.UNSUPPORTED_FORMAT` |
+| `Write { path, message }` | `CFG.WRITE` |
+
+`AmbiguousFile` is returned as [REQ-CFG-0011](requirements.md) item 5
+states, `UnsupportedFormat` as REQ-CFG-0011 item 3 and
+[REQ-CFG-0013](requirements.md) state, and `Write` as
+[REQ-CFG-0016](requirements.md) and [REQ-CFG-0018](requirements.md) state.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] Each added variant is triggered by a test that asserts its `code()` and that its `Display` names the carried path, key or source.
+
+---
+
+## REQ-CFG-0020: Which variant a source failure and an absent required file return
+
+**Status:** Active
+**Version:** 1.0.0
+**Created:** 2026-12-10
+**Last Updated:** 2026-12-10
+**Owner:** sc-runtime maintainers
+
+### Requirement Statement
+
+**MUST statements:**
+
+- A consumer's `LayerSource` MUST report its own failure as `ConfigError::SourceFailed`.
+- `sc-config` MUST return `ConfigError::MissingDefault` for any absent required file.
+
+### Rationale
+
+Split from REQ-CFG-0009 on 2026-12-10; the obligations are unchanged.
+`MissingDefault` is REQ-CFG-0004 failure 1, applied to every required file,
+not only `default.json`.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A test `LayerSource` that fails surfaces as `SourceFailed` carrying its message.
+- [ ] A required `FileSource` whose file is absent returns `MissingDefault` naming that path.
 
 ---
 
@@ -1051,6 +1121,155 @@ consumers can rely on them; no consumer has asked to change them.
 
 ---
 
+## REQ-CFG-0013: `write_file` picks the output format by extension
+
+**Status:** Proposed
+**Version:** 0.1.0
+**Created:** 2026-12-10
+**Last Updated:** 2026-12-10
+**Owner:** sc-runtime maintainers
+
+### Requirement Statement
+
+**MUST statements:**
+
+- `sc_config::write_file` MUST write `value` to `path` in the format that the format table assigns to the extension of `path`.
+- When the extension of `path` is not in the format table, or `path` has no extension, `sc_config::write_file` MUST write `value` as JSON.
+- When the format table names a Cargo feature for the extension of `path` and that feature is not enabled, `sc_config::write_file` MUST return `ConfigError::UnsupportedFormat` naming that feature.
+
+### Rationale
+
+Owner ruling, 2026-12-10 (GitHub #419): atm-bd writes `.claude/agents/registry.yaml` and a TOML install record, so `sc-config` gains `write_file(path, value: &serde_json::Value) -> Result<(), ConfigError>`, which writes one file (one layer). Writes use the same format table as reads ([REQ-CFG-0011](requirements.md) items 1, 4 and 8), so a path is written in the format it is read in: `.toml` needs the `toml` feature and `.yaml` and `.yml` need the `yaml` feature. Comments in an existing file are not kept; preserving them is out of scope.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] Built with `--all-features`, one value written to `a.json`, `a.yaml`, `a.yml` and `a.toml` reads back through `FileSource` as an equal value from each file.
+- [ ] `write_file("a.conf", v)` and `write_file("a", v)` each write a file that `serde_json` parses to `v`.
+- [ ] Built without `yaml`, `write_file("a.yaml", v)` returns `UnsupportedFormat` naming `yaml`.
+
+---
+
+## REQ-CFG-0014: `write_file` keeps key order
+
+**Status:** Proposed
+**Version:** 0.1.0
+**Created:** 2026-12-10
+**Last Updated:** 2026-12-10
+**Owner:** sc-runtime maintainers
+
+### Requirement Statement
+
+**MUST statements:**
+
+- `sc_config::write_file` MUST write the keys of each object in `value` in the order they have in `value`.
+- When `value` was read from a file by `sc-config`, `sc_config::write_file` MUST write each object's keys in the order that file holds them.
+
+### Rationale
+
+Owner ruling, 2026-12-10 (GitHub #419): a file read and written back keeps its key order, so a tool's edit to one key shows as a one-line change. `serde_json` is built with `preserve_order` for this ([ADR-CFG-0003](architecture.md), amended 2026-12-10).
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A value with keys `b`, `a`, `c` in that order is written to `.json`, `.yaml` and `.toml` files with the keys in that order.
+- [ ] A YAML file with keys `z`, `y`, `x`, read by `FileSource` and written back by `write_file`, holds the keys `z`, `y`, `x` in that order.
+
+---
+
+## REQ-CFG-0015: `write_file` replaces the file atomically
+
+**Status:** Proposed
+**Version:** 0.2.0
+**Created:** 2026-12-10
+**Last Updated:** 2026-12-10
+**Owner:** sc-runtime maintainers
+
+### Requirement Statement
+
+**MUST statements:**
+
+- `sc_config::write_file` MUST write the new content to a temporary file in the directory that holds `path`.
+- `sc_config::write_file` MUST replace `path` by renaming that temporary file over `path`.
+
+### Rationale
+
+Owner ruling, 2026-12-10 (GitHub #419). A reader never sees a half-written file, because a rename within one directory replaces the target in one step. What a failed write returns and leaves behind is [REQ-CFG-0018](requirements.md).
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] After a successful write, `path` holds the new content and the directory holds no other file.
+
+---
+
+## REQ-CFG-0016: `write_file` refuses a value TOML cannot represent
+
+**Status:** Proposed
+**Version:** 0.2.0
+**Created:** 2026-12-10
+**Last Updated:** 2026-12-10
+**Owner:** sc-runtime maintainers
+
+### Requirement Statement
+
+**MUST statements:**
+
+- When `path` selects TOML and `value` contains a null at any depth, `sc_config::write_file` MUST return `ConfigError::Write` naming `path`.
+- When `path` selects TOML and `value` is not an object, `sc_config::write_file` MUST return `ConfigError::Write` naming `path`.
+
+**MUST NOT statements:**
+
+- When `sc_config::write_file` refuses a value that TOML cannot represent, it MUST NOT create or change any file.
+
+### Rationale
+
+Owner ruling, 2026-12-10 (GitHub #419): TOML has no null and its document root is a table, so such a value is refused with a typed error rather than written lossily. Architect ruling, 2026-12-10: one variant, `ConfigError::Write` ([REQ-CFG-0019](requirements.md)), covers every write failure, this one included.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] `write_file("a.toml", {"x": null})`, `write_file("a.toml", {"x": [1, null]})` and `write_file("a.toml", [1])` each return `Write` whose `Display` names `a.toml`, and no file exists at `a.toml` afterwards.
+- [ ] Over an existing `a.toml`, `write_file("a.toml", {"x": null})` leaves its bytes unchanged.
+
+---
+
+## REQ-CFG-0018: A failed write returns `ConfigError::Write` and leaves the file as it was
+
+**Status:** Proposed
+**Version:** 0.1.0
+**Created:** 2026-12-10
+**Last Updated:** 2026-12-10
+**Owner:** sc-runtime maintainers
+
+### Requirement Statement
+
+**MUST statements:**
+
+- When writing or renaming the temporary file fails, `sc_config::write_file` MUST return `ConfigError::Write` naming `path`.
+- When writing or renaming the temporary file fails, `sc_config::write_file` MUST leave the file at `path` unchanged.
+
+**MUST NOT statements:**
+
+- When writing or renaming the temporary file fails, `sc_config::write_file` MUST NOT leave the temporary file in the directory that holds `path`.
+
+### Rationale
+
+Owner ruling, 2026-12-10 (GitHub #419): if writing fails, the original file is unchanged and no temporary file remains. Architect ruling, 2026-12-10: the error is `ConfigError::Write` ([REQ-CFG-0019](requirements.md)). The temporary file and the rename are [REQ-CFG-0015](requirements.md).
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] With a test that makes the write fail after the temporary file is created, `write_file` returns `Write` naming the path, the original file's bytes are unchanged, and the directory holds no other file.
+- [ ] Writing into a directory that does not exist returns `Write` naming the path.
+
+---
+
 ## NFR-CFG-0001: Public API returns `Result<T, ConfigError>`; no panics
 
 **Status:** Active  
@@ -1142,79 +1361,152 @@ code.
 
 ## NFR-CFG-0002: `sc-config` depends on `serde` and `serde_json`, plus two optional format crates
 
-**Status:** Active  
-**Version:** 1.0.0  
+**Status:** Active
+**Version:** 2.0.0
+**Last Updated:** 2026-12-10
+**Owner:** sc-runtime maintainers
 
 ### Requirement Statement
+
+**MUST statements:**
+
+- The `[dependencies]` table of `crates/sc-config/Cargo.toml` MUST contain exactly the keys `serde`, `serde_json`, `serde-saphyr` and `toml`.
+- The `serde-saphyr` entry MUST set `optional = true`.
+- The `toml` entry MUST set `optional = true`.
+
+### Rationale
 
 This item binds `crates/sc-config/Cargo.toml`. It is the owner of the list of
 third-party crates `sc-config` may depend on. The edges between the crates of
 this workspace, the forbidden edges, and the boundary manifest under
 `boundaries/sc-config/` that encodes them are owned by
 [REQ-RUN-0005](../requirements.md), which refers to this item for the
-third-party list.
-
-1. The `[dependencies]` table of `crates/sc-config/Cargo.toml` MUST contain
-   exactly `serde`, `serde_json`, and two optional entries: `serde-saphyr`
-   (`optional = true`, `default-features = false`, features
-   `["deserialize"]`) and `toml` (`optional = true`).
-2. The `[features]` table MUST be exactly `default = []`,
-   `yaml = ["dep:serde-saphyr"]` and `toml = ["dep:toml"]`.
-3. The `ConfigError` type MUST be written by hand. `thiserror` and `anyhow`
-   MUST NOT be added.
-4. The forbidden edges of `sc-config` are `sc-observability`,
-   `sc-observability-otlp` (the OTel export crate of `sc-observability`),
-   `tokio`, `sc-transport`, `sc-command` and `sc-runtime`. The obligation,
-   and the `forbidden_edges` entries of the boundary manifest that
-   `sc-lint-boundary` checks, are stated in
-   [REQ-RUN-0005](../requirements.md). This item adds only the `cargo tree`
-   check in criterion 3.
-5. `crates/sc-config/Cargo.toml` MUST NOT contain any other optional
-   dependency or any target-specific dependency table.
-
-Decided: `[dev-dependencies]` is empty. Tests create a private directory
-under `std::env::temp_dir` and remove it when the test ends. No third test
-crate is added.
-
-### Rationale
+third-party list. The forbidden edges of `sc-config` are `sc-observability`,
+`sc-observability-otlp`, `tokio`, `sc-transport`, `sc-command` and
+`sc-runtime`; [NFR-CFG-0005](requirements.md) adds the `cargo tree` check.
 
 The design lists exactly `serde` and `serde_json` as the dependencies of
-`sc-config` and states that `sc-observability` and its OTel export crate stay
-independent of `sc-config`.
-`sc-config` is the first thing a program calls and is linked into every CLI as
-well as every daemon. A configuration crate that pulled in an async runtime or
-a logging stack would add compile time and binary size to every small tool
-that only wants to read a JSON file, and would make initialisation order
-circular: logging is configured from the values this crate loads. The two
-format crates are optional, so a default build still has only `serde` and
-`serde_json`. Cargo unifies features across one build, so when one crate in
-a build enables `yaml` or `toml`, every crate in that build that uses
-`sc-config` gets that parser. Only parser code is added; no runtime, thread
-or I/O changes.
+`sc-config`. `sc-config` is the first thing a program calls and is linked
+into every CLI as well as every daemon, so it must not pull in an async
+runtime or a logging stack. The two format crates are optional, so a default
+build still has only `serde` and `serde_json` as direct dependencies. Cargo
+unifies features across one build, so when one crate in a build enables
+`yaml` or `toml`, every crate in that build that uses `sc-config` gets that
+parser. Amended 2026-12-10 (owner ruling, GitHub #419): `serialize` and
+`preserve_order` serve `write_file` ([REQ-CFG-0013](requirements.md),
+[REQ-CFG-0014](requirements.md)); `preserve_order` adds `indexmap` as a
+transitive dependency only. Repaired 2026-12-10 into one statement per
+obligation and split: the feature settings of the entries are
+[NFR-CFG-0006](requirements.md), the feature and table rules
+[NFR-CFG-0004](requirements.md), the error-type rules
+[NFR-CFG-0005](requirements.md).
 
 ### Success Criteria
 
-1. Inspection of `crates/sc-config/Cargo.toml`: the `[dependencies]` table has
-   the keys `serde`, `serde_json`, `serde-saphyr` and `toml` and no others,
-   `serde-saphyr` and `toml` are optional, and the file has no
-   `[target.*.dependencies]` table.
-2. `cargo tree -p sc-config -e normal --depth 1`, run with default features,
-   lists `serde` and `serde_json` as the only direct dependencies.
-3. `cargo tree -p sc-config -e normal --prefix none`, run once without and
-   once with `--all-features`, prints no line beginning with `<name> ` (the
-   crate name followed by a space) for each of these names:
-   `sc-observability`, `sc-observability-otlp`, `tokio`, `sc-transport`,
-   `sc-command`, `sc-runtime`, `thiserror`, `anyhow`. The second run shows
-   that no forbidden name arrives through the format crates' own
-   dependencies. The match is on the start of the line because the first
-   line of the output holds the checkout path, which may itself contain
-   `sc-runtime`.
-4. The boundary manifest under `boundaries/sc-config/` and the
-   `sc-lint-boundary` run are checked by the criteria of
-   [REQ-RUN-0005](../requirements.md).
-5. `cargo tree -p sc-config -e normal --depth 1 --all-features` lists
-   `serde`, `serde_json`, `serde-saphyr` and `toml` as the only direct
-   dependencies.
+**Acceptance Criteria:**
+
+- [ ] Inspection of `crates/sc-config/Cargo.toml`: the `[dependencies]` table has the keys `serde`, `serde_json`, `serde-saphyr` and `toml` and no others, and `serde-saphyr` and `toml` are optional.
+- [ ] `cargo tree -p sc-config -e normal --depth 1`, run with default features, lists `serde` and `serde_json` as the only direct dependencies.
+- [ ] `cargo tree -p sc-config -e normal --depth 1 --all-features` lists `serde`, `serde_json`, `serde-saphyr` and `toml` as the only direct dependencies.
+
+---
+
+## NFR-CFG-0006: Feature settings of the `sc-config` dependency entries
+
+**Status:** Active
+**Version:** 1.0.0
+**Created:** 2026-12-10
+**Last Updated:** 2026-12-10
+**Owner:** sc-runtime maintainers
+
+### Requirement Statement
+
+**MUST statements:**
+
+- The `serde-saphyr` entry MUST set `default-features = false`.
+- The `serde-saphyr` entry MUST set `features = ["deserialize", "serialize"]`.
+- The `serde_json` entry MUST enable the feature `preserve_order`.
+
+### Rationale
+
+Split from NFR-CFG-0002 on 2026-12-10. `serialize` and `preserve_order` are
+added by owner ruling, 2026-12-10 (GitHub #419), for `write_file`
+([REQ-CFG-0013](requirements.md), [REQ-CFG-0014](requirements.md));
+`preserve_order` adds `indexmap` as a transitive dependency only
+([ADR-CFG-0003](architecture.md), amended 2026-12-10).
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] Inspection of `crates/sc-config/Cargo.toml`: the `serde-saphyr` entry has `default-features = false` and `features = ["deserialize", "serialize"]`, and the `serde_json` entry's features include `preserve_order`.
+
+---
+
+## NFR-CFG-0004: `sc-config` features and dependency tables
+
+**Status:** Active
+**Version:** 1.0.0
+**Created:** 2026-12-10
+**Last Updated:** 2026-12-10
+**Owner:** sc-runtime maintainers
+
+### Requirement Statement
+
+**MUST statements:**
+
+- The `[features]` table of `crates/sc-config/Cargo.toml` MUST be exactly `default = []`, `yaml = ["dep:serde-saphyr"]` and `toml = ["dep:toml"]`.
+- The `[dev-dependencies]` table of `crates/sc-config/Cargo.toml` MUST be empty.
+
+**MUST NOT statements:**
+
+- `crates/sc-config/Cargo.toml` MUST NOT contain a target-specific dependency table.
+
+### Rationale
+
+Split from NFR-CFG-0002 on 2026-12-10; the obligations are unchanged. Tests
+create a private directory under `std::env::temp_dir` and remove it when the
+test ends, so no test crate is needed.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] Inspection of `crates/sc-config/Cargo.toml`: the `[features]` table is as stated, `[dev-dependencies]` is empty or absent, and there is no `[target.*.dependencies]` table.
+
+---
+
+## NFR-CFG-0005: `ConfigError` is written by hand
+
+**Status:** Active
+**Version:** 1.0.0
+**Created:** 2026-12-10
+**Last Updated:** 2026-12-10
+**Owner:** sc-runtime maintainers
+
+### Requirement Statement
+
+**MUST statements:**
+
+- `ConfigError` MUST be written by hand.
+
+**MUST NOT statements:**
+
+- `sc-config` MUST NOT depend on `thiserror`.
+- `sc-config` MUST NOT depend on `anyhow`.
+
+### Rationale
+
+Split from NFR-CFG-0002 on 2026-12-10; the obligations are unchanged. The
+forbidden workspace edges are stated in [REQ-RUN-0005](../requirements.md);
+this record adds only the `cargo tree` check below.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] `cargo tree -p sc-config -e normal --prefix none`, run once without and once with `--all-features`, prints no line beginning with `<name> ` (the crate name followed by a space) for each of `sc-observability`, `sc-observability-otlp`, `tokio`, `sc-transport`, `sc-command`, `sc-runtime`, `thiserror`, `anyhow`. The match is on the start of the line because the first line of the output holds the checkout path, which may itself contain `sc-runtime`.
+- [ ] The boundary manifest under `boundaries/sc-config/` and the `sc-lint-boundary` run are checked by the criteria of [REQ-RUN-0005](../requirements.md).
 
 ---
 

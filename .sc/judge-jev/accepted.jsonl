@@ -80,3 +80,23 @@
 {"id": "REQ-CRON-0114", "sha256": "aa0d274d3cc54c5e3eeb86aef78c03f8cb3f51d187f75da591f6b8ef9d16b9b4", "runs": [".sc/judge-jev/author/REQ-CRON-0114/2-r1.json"], "lowest": 0.96}
 {"id": "REQ-CRON-0115", "sha256": "e58bc4795c498419c1f2b7143f5bb402b85d6ff24a7c64ebfed7acc137a75157", "runs": [".sc/judge-jev/author/REQ-CRON-0115/2-r1.json"], "lowest": 0.89}
 {"id": "REQ-CRON-0116", "sha256": "7ec5ab7e2f10e5c81a0513679afe33d0dea65bc510bcf08c7c6a4eee96be5a44", "runs": [".sc/judge-jev/author/REQ-CRON-0116/2-r1.json"], "lowest": 0.96}
+{"id": "REQ-CFG-0009", "sha256": "ab530f76eebfa60baa2f1dbd380c650fda947dea204338d99356594921714f50", "runs": [".sc/judge-jev/author/REQ-CFG-0009/2-r1.json"], "lowest": 0.94}
+{"id": "REQ-CFG-0013", "sha256": "74a1a1a85d08d5bcb592ce4c02546322824cdc3fbbff5b60a336ea349ff2e26e", "runs": [".sc/judge-jev/author/REQ-CFG-0013/2-r1.json"], "lowest": 0.98}
+{"id": "REQ-CFG-0014", "sha256": "90b6b817ffd81b153cbc07930418f7d23e991ff5224a0b51aaed97df49cc2379", "runs": [".sc/judge-jev/author/REQ-CFG-0014/2-r1.json"], "lowest": 0.96}
+{"id": "REQ-CFG-0015", "sha256": "a572b999d9f9ae0002c93a70e0a72ad91c6bfe27d85d049de70b9f1d3d15d71e", "runs": [".sc/judge-jev/author/REQ-CFG-0015/2-r1.json"], "lowest": 0.98}
+{"id": "REQ-CFG-0016", "sha256": "71cc8b4c17aaf46c045dfcfae0a8951dabb272afc1ef8eba2d62c7a0f80aafc1", "runs": [".sc/judge-jev/author/REQ-CFG-0016/2-r1.json"], "lowest": 0.95}
+{"id": "REQ-CFG-0018", "sha256": "c64dc284d67f3bda7deb078461ad3380de5900c868dc7ebc1f9eafa526683778", "runs": [".sc/judge-jev/author/REQ-CFG-0018/2-r1.json"], "lowest": 0.98}
+{"id": "REQ-CFG-0019", "sha256": "80b36535fff505496c99e1825ad9b1e49eba29d2882a26206b00df89fcb1b30d", "runs": [".sc/judge-jev/author/REQ-CFG-0019/2-r1.json", ".sc/judge-jev/author/REQ-CFG-0019/2-r2.json", ".sc/judge-jev/author/REQ-CFG-0019/2-r3.json"], "lowest": 0.62}
+{"id": "REQ-CFG-0020", "sha256": "87390f22c3e6ed9351570840e693f2288176835ad9b676b9d07148784742ee3d", "runs": [".sc/judge-jev/author/REQ-CFG-0020/2-r1.json"], "lowest": 0.97}
+{"id": "NFR-CFG-0002", "sha256": "9750d1b548db19e163b12cc53b5addb0f154dc6b63dcddc64f08099f0db4196a", "runs": [".sc/judge-jev/author/NFR-CFG-0002/3-r1.json"], "lowest": 1.0}
+{"id": "NFR-CFG-0004", "sha256": "a4f55daafde4c639ac678eb7e5b8f70705ba73e9e4666b83e3acd4c6110cebfb", "runs": [".sc/judge-jev/author/NFR-CFG-0004/2-r1.json"], "lowest": 1.0}
+{"id": "NFR-CFG-0005", "sha256": "88ff83630f775a039563bb61a8f700d5a4fc7258195830b54c495a7769571af3", "runs": [".sc/judge-jev/author/NFR-CFG-0005/2-r1.json"], "lowest": 0.97}
+{"id": "NFR-CFG-0006", "sha256": "190f120812fba1c82c8683661abe1c236acbc1b2916d66dbe46d50b5a8ec0a9c", "runs": [".sc/judge-jev/author/NFR-CFG-0006/3-r1.json"], "lowest": 1.0}
+{"id": "REQ-CFGPY-0001", "sha256": "7e5d042e18972158329e9c64963bff0eb3cd2721083c1ef7a0847aac0d66b61c", "runs": [".sc/judge-jev/author/REQ-CFGPY-0001/2-r1.json"], "lowest": 0.89}
+{"id": "REQ-CFGPY-0003", "sha256": "fbbaed2fbf45124e8f5f5ba36eb9610b9222938ecbd7ae741a4cb6afc387adcf", "runs": [".sc/judge-jev/author/REQ-CFGPY-0003/2-r1.json"], "lowest": 0.86}
+{"id": "REQ-CFGPY-0004", "sha256": "ead3673ffa29207a6bd5dec35a4c4636b50e3af9ca20c009d7d429ec3f32da01", "runs": [".sc/judge-jev/author/REQ-CFGPY-0004/2-r1.json"], "lowest": 0.85}
+{"id": "REQ-CFGPY-0005", "sha256": "2335329a5061f967c149efca56f586b8686f4557ea63240bc2fdcd09bb810e40", "runs": [".sc/judge-jev/author/REQ-CFGPY-0005/2-r1.json"], "lowest": 0.89}
+{"id": "REQ-CFGPY-0006", "sha256": "0d380a7110250441c79d42130bffd4d6ad5d8377534fbd02b5413610451b0443", "runs": [".sc/judge-jev/author/REQ-CFGPY-0006/3-r1.json"], "lowest": 0.98}
+{"id": "REQ-CFGPY-0007", "sha256": "50dcad9ff34caaf5d6c97e4c296d3387b05fb47bb8450cc04ee03f6b620dc44b", "runs": [".sc/judge-jev/author/REQ-CFGPY-0007/2-r1.json"], "lowest": 0.8}
+{"id": "ADR-CFG-0001", "sha256": "e7495f697b5e08b066a3d05dc258796ef20c741f1bd6bfb4d6d6c9fa82e04014", "runs": [".sc/judge-jev/author/ADR-CFG-0001/2-r1.json"], "lowest": 0.94}
+{"id": "ADR-CFG-0003", "sha256": "e811e7a8bb98a355cfdbbd666494997224bed8a7c2d4f8b27ccb574729543139", "runs": [".sc/judge-jev/author/ADR-CFG-0003/3-r1.json"], "lowest": 0.91}
