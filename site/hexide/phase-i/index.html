@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>phase-i hexide report</title>
+  <style type="text/css">
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; margin: 0; padding: 24px; color: #1f2937; background: #ffffff; line-height: 1.5; }
+    @media (prefers-color-scheme: dark) { body { background: #0b1220; color: #e5e7eb; } .section { background: #111827; border-color: #1f2937; } th, td { border-color: #1f2937 !important; } thead th, code { background: #1f2937; } a { color: #93c5fd; } }
+    header { border-bottom: 1px solid #e5e7eb; padding-bottom: 16px; margin-bottom: 20px; }
+    .subtitle, .fragment-source { color: #6b7280; }
+    .status { font-weight: 700; padding: 2px 8px; border-radius: 999px; font-size: 0.8em; border: 1px solid transparent; }
+    .status-info { color: #1e40af; background: #dbeafe; border-color: #3b82f6; }
+    .status-fail { color: #991b1b; background: #fee2e2; border-color: #ef4444; }
+    .section { border: 1px solid #e5e7eb; border-radius: 10px; padding: 16px; margin-top: 16px; }
+    .section-head { display: flex; justify-content: space-between; gap: 12px; }
+    .section-head h2 { margin: 0; font-size: 1.15rem; }
+    .section-summary { font-style: italic; }
+    .icon-button { width: 30px; height: 30px; border-radius: 999px; border: 1px solid #cbd5e1; background: transparent; color: inherit; cursor: pointer; }
+    table { border-collapse: collapse; width: 100%; margin: 10px 0; display: block; overflow-x: auto; }
+    th, td { border: 1px solid #e5e7eb; padding: 6px 10px; text-align: left; vertical-align: top; font-size: 0.9rem; }
+    code { background: #f3f4f6; padding: 1px 4px; border-radius: 4px; }
+    .finding { border-top: 1px dashed #e5e7eb; padding-top: 10px; margin-top: 10px; }
+    dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; }
+    dt { font-weight: 600; }
+    dd { margin: 0; }
+    .cards { display: flex; flex-wrap: wrap; gap: 12px; margin: 12px 0; }
+    .card { border: 1px solid #e5e7eb; border-radius: 10px; padding: 10px 14px; min-width: 180px; color: #6b7280; font-size: 0.85rem; }
+    .big { font-size: 1.6rem; font-weight: 700; color: inherit; }
+    td.over { color: #991b1b; font-weight: 700; }
+    .bar-dev { fill: #3b82f6; background: #3b82f6; } .bar-fix { fill: #f59e0b; background: #f59e0b; } .bar-review { fill: #8b5cf6; background: #8b5cf6; }
+    .bar-qa { fill: #10b981; background: #10b981; } .bar-triage { fill: #ef4444; background: #ef4444; } .bar-land { fill: #6b7280; background: #6b7280; } .bar-decision { fill: #ec4899; background: #ec4899; }
+    .legend span { color: #fff; padding: 1px 6px; border-radius: 4px; font-size: 0.75rem; margin-right: 4px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>phase-i hexide report</h1>
+  </header>
+  <section class="section summary">
+    <h2>Phase i: what got done</h2>
+    <p><strong>Phase PR:</strong> <a href="423">#423</a> (integrate/phase-i &rarr; develop)</p>
+    <div class="cards">
+      <div class="card"><div class="big">166</div>production lines (11237 &rarr; 11403, sc-lint)</div>
+      <div class="card"><div class="big">6.5 h</div>agent dev/fix time</div>
+      <div class="card"><div class="big">5.8 h</div>wall time (2026-12-11 01:06 UTC &rarr; 2026-12-11 06:56 UTC)</div>
+      <div class="card"><div class="big">0 / 0</div>findings fixed, in 22 fix beads</div>
+    </div>
+    <table>
+      <thead><tr><th scope="col">Item</th><th scope="col">Wave</th><th scope="col">What</th><th scope="col">Status</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">H1</th><td></td><td>monty 1.7: move monty-invoke to monty 1.7 (no chrono).</td><td>delivered</td></tr>
+        <tr><th scope="row">H2</th><td></td><td>rmcp ~3.13: pin rmcp ~3.13 and remove the #405 list_tools workaround.</td><td>delivered</td></tr>
+        <tr><th scope="row">H3</th><td></td><td>sc-cron on jiff/croner: jiff 1.x and croner 5, Timestamp = jiff::Timestamp, chrono removed.</td><td>delivered</td></tr>
+        <tr><th scope="row">H4</th><td></td><td>workspace 0.6.0: minor bump with template pins.</td><td>delivered</td></tr>
+        <tr><th scope="row">H5</th><td></td><td>sc-config write_file (#419): JSON/YAML/TOML writes in Rust and Python.</td><td>partly: delivered; file-mode/symlink behaviour awaits Rand&#x27;s decision (phase review .15)</td></tr>
+      </tbody>
+    </table>
+    <p class="subtitle">Base <code>74a0ec048b0d7fe9b3f275d45d233a434e0f1033</code> &rarr; final <code>0e608732feea338a996be4c5635a92b7278ff030</code>. Detail: <a href="decision-log.md">decision log</a>.</p>
+  </section>
+
+  <section class="section">
+    <h2>Cost and time</h2>
+    <table>
+      <thead><tr><th scope="col">Wave</th><th scope="col">Delivers</th><th scope="col">Start (UTC)</th><th scope="col">End (UTC)</th><th scope="col">Wall h</th><th scope="col">Dev/fix agent h</th><th scope="col">Freeze &rarr; triage h</th><th scope="col">Blocked h</th></tr></thead>
+      <tbody>
+      </tbody>
+    </table>
+    <table>
+      <thead><tr><th scope="col">runs</th><th scope="col">runl</th><th scope="col">runt</th><th scope="col">pyr</th><th scope="col">run-qa</th></tr></thead>
+      <tbody><tr><td>3.1 h</td><td>1.6 h</td><td>1.3 h</td><td>0.5 h</td><td>0.0 h</td></tr></tbody>
+    </table>
+    <h3>Timeline</h3>
+    <svg width="100%" viewBox="0 0 1040 204" role="img" aria-label="Phase timeline by agent">
+      <line x1="432.6" y1="10" x2="432.6" y2="184" stroke="#d1d5db" stroke-width="0.5"/><text x="432.6" y="198" font-size="10" text-anchor="middle" fill="#6b7280">11 03h</text>
+      <line x1="895.7" y1="10" x2="895.7" y2="184" stroke="#d1d5db" stroke-width="0.5"/><text x="895.7" y="198" font-size="10" text-anchor="middle" fill="#6b7280">11 06h</text>
+      <text x="4" y="34" font-size="12" fill="currentColor">pyr</text>
+      <text x="4" y="58" font-size="12" fill="currentColor">run-lead</text>
+      <text x="4" y="82" font-size="12" fill="currentColor">run-qa</text>
+      <text x="4" y="106" font-size="12" fill="currentColor">runl</text>
+      <text x="4" y="130" font-size="12" fill="currentColor">runs</text>
+      <text x="4" y="154" font-size="12" fill="currentColor">runt</text>
+      <rect x="858.3" y="142" width="22.3" height="16" rx="2" class="bar-fix"><title>run-mol-kyq.30 (fix, 0.1 h)</title></rect>
+      <rect x="777.8" y="118" width="262.2" height="16" rx="2" class="bar-fix"><title>run-mol-kyq.29 (fix, 1.7 h)</title></rect>
+      <rect x="454.8" y="142" width="4.9" height="16" rx="2" class="bar-fix"><title>run-mol-kyq.14 (fix, 0.0 h)</title></rect>
+      <rect x="403.6" y="118" width="16.4" height="16" rx="2" class="bar-dev"><title>run-mol-kyq.7 (dev, 0.1 h)</title></rect>
+      <rect x="373.6" y="142" width="29.6" height="16" rx="2" class="bar-dev"><title>run-mol-kyq.6 (dev, 0.2 h)</title></rect>
+      <rect x="330.1" y="142" width="40.8" height="16" rx="2" class="bar-dev"><title>run-mol-kyq.5 (dev, 0.3 h)</title></rect>
+      <rect x="318.1" y="118" width="3.4" height="16" rx="2" class="bar-dev"><title>run-mol-kyq.4 (dev, 0.0 h)</title></rect>
+      <rect x="736.8" y="118" width="3.6" height="16" rx="2" class="bar-fix"><title>run-mol-kyq.28 (fix, 0.0 h)</title></rect>
+      <rect x="741.4" y="118" width="5.7" height="16" rx="2" class="bar-fix"><title>run-mol-kyq.27 (fix, 0.0 h)</title></rect>
+      <rect x="731.9" y="94" width="32.6" height="16" rx="2" class="bar-fix"><title>run-mol-kyq.26 (fix, 0.2 h)</title></rect>
+      <rect x="739.3" y="22" width="4.3" height="16" rx="2" class="bar-fix"><title>run-mol-kyq.25 (fix, 0.0 h)</title></rect>
+      <rect x="744.1" y="22" width="6.5" height="16" rx="2" class="bar-fix"><title>run-mol-kyq.24 (fix, 0.0 h)</title></rect>
+      <rect x="731.9" y="118" width="2.6" height="16" rx="2" class="bar-fix"><title>run-mol-kyq.23 (fix, 0.0 h)</title></rect>
+      <rect x="733.2" y="142" width="19.6" height="16" rx="2" class="bar-fix"><title>run-mol-kyq.22 (fix, 0.1 h)</title></rect>
+      <rect x="731.7" y="22" width="6.0" height="16" rx="2" class="bar-fix"><title>run-mol-kyq.21 (fix, 0.0 h)</title></rect>
+      <rect x="553.4" y="22" width="214.6" height="16" rx="2" class="bar-triage"><title>run-mol-kyq.phase_end-architect_final_review (triage, 1.4 h)</title></rect>
+      <rect x="723.6" y="70" width="2" height="16" rx="2" class="bar-dev"><title>run-mol-kyq.phase_end-findings_audit (dev, 0.0 h)</title></rect>
+      <rect x="768.4" y="70" width="3.1" height="16" rx="2" class="bar-qa"><title>run-mol-kyq.phase_end-fixes_re_review (qa, 0.0 h)</title></rect>
+      <rect x="768.5" y="22" width="3.2" height="16" rx="2" class="bar-review"><title>run-mol-kyq.phase_end-hexide_retrospective (review, 0.0 h)</title></rect>
+      <rect x="553.8" y="70" width="169.2" height="16" rx="2" class="bar-qa"><title>run-mol-kyq.phase_end-phase_review (qa, 1.1 h)</title></rect>
+      <rect x="458.5" y="94" width="82.0" height="16" rx="2" class="bar-fix"><title>run-mol-kyq.20 (fix, 0.5 h)</title></rect>
+      <rect x="454.7" y="118" width="46.1" height="16" rx="2" class="bar-fix"><title>run-mol-kyq.19 (fix, 0.3 h)</title></rect>
+      <rect x="503.5" y="22" width="12.0" height="16" rx="2" class="bar-fix"><title>run-mol-kyq.18 (fix, 0.1 h)</title></rect>
+      <rect x="460.6" y="142" width="2" height="16" rx="2" class="bar-fix"><title>run-mol-kyq.17 (fix, 0.0 h)</title></rect>
+      <rect x="476.8" y="142" width="38.7" height="16" rx="2" class="bar-fix"><title>run-mol-kyq.16 (fix, 0.3 h)</title></rect>
+      <rect x="457.5" y="22" width="45.2" height="16" rx="2" class="bar-fix"><title>run-mol-kyq.15 (fix, 0.3 h)</title></rect>
+      <rect x="466.5" y="142" width="7.7" height="16" rx="2" class="bar-fix"><title>run-mol-kyq.13 (fix, 0.0 h)</title></rect>
+      <rect x="500.9" y="118" width="7.6" height="16" rx="2" class="bar-fix"><title>run-mol-kyq.12 (fix, 0.0 h)</title></rect>
+      <rect x="463.5" y="142" width="2.2" height="16" rx="2" class="bar-fix"><title>run-mol-kyq.11 (fix, 0.0 h)</title></rect>
+      <rect x="454.5" y="22" width="2" height="16" rx="2" class="bar-fix"><title>run-mol-kyq.10 (fix, 0.0 h)</title></rect>
+      <rect x="423.8" y="46" width="3.6" height="16" rx="2" class="bar-review"><title>run-mol-kyq.wave_end-hexide_wave_review_1 (review, 0.0 h)</title></rect>
+      <rect x="439.9" y="22" width="106.4" height="16" rx="2" class="bar-triage"><title>run-mol-kyq.wave_end-hexide_wave_triage (triage, 0.7 h)</title></rect>
+      <rect x="423.0" y="70" width="12.7" height="16" rx="2" class="bar-qa"><title>run-mol-kyq.wave_end-quality_wave_review (qa, 0.1 h)</title></rect>
+      <rect x="325.5" y="118" width="2.8" height="16" rx="2" class="bar-dev"><title>run-mol-kyq.8 (dev, 0.0 h)</title></rect>
+      <rect x="206.3" y="142" width="13.6" height="16" rx="2" class="bar-dev"><title>run-mol-kyq.3 (dev, 0.1 h)</title></rect>
+      <rect x="167.5" y="142" width="11.3" height="16" rx="2" class="bar-fix"><title>run-mol-kyq.1 (fix, 0.1 h)</title></rect>
+      <rect x="167.6" y="118" width="161.3" height="16" rx="2" class="bar-dev"><title>run-mol-kyq.2 (dev, 1.0 h)</title></rect>
+      <rect x="140.6" y="142" width="14.1" height="16" rx="2" class="bar-dev"><title>run-mol-4a2 (dev, 0.1 h)</title></rect>
+      <rect x="156.4" y="70" width="5.9" height="16" rx="2" class="bar-qa"><title>run-mol-8rf (qa, 0.0 h)</title></rect>
+      <rect x="140.0" y="22" width="8.3" height="16" rx="2" class="bar-dev"><title>run-mol-m93 (dev, 0.1 h)</title></rect>
+      <rect x="162.9" y="22" width="3.2" height="16" rx="2" class="bar-triage"><title>run-mol-rfw (triage, 0.0 h)</title></rect>
+      <rect x="142.3" y="94" width="131.9" height="16" rx="2" class="bar-dev"><title>run-mol-whm (dev, 0.9 h)</title></rect>
+    </svg>
+    <p class="legend"><span class="bar-dev">dev</span> <span class="bar-fix">fix</span> <span class="bar-review">review</span> <span class="bar-qa">QA</span> <span class="bar-triage">triage</span> <span class="bar-land">land</span> <span class="bar-decision">decision</span></p>
+  </section>
+
+  <section class="section">
+    <h2>Crate size (sc-lint production lines)</h2>
+    <table>
+      <thead><tr><th scope="col">Crate</th><th scope="col">Limit</th><th scope="col">base</th><th scope="col">w1</th><th scope="col">final</th><th scope="col">&Delta;</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">hexide-testing</th><td></td><td>84</td><td>84</td><td>84</td><td>0</td></tr>
+        <tr><th scope="row">monty-invoke</th><td></td><td>414</td><td>414</td><td>414</td><td>0</td></tr>
+        <tr><th scope="row">sc-command</th><td></td><td>815</td><td>815</td><td>815</td><td>0</td></tr>
+        <tr><th scope="row">sc-config</th><td></td><td>1567</td><td>1699</td><td>1697</td><td>130</td></tr>
+        <tr><th scope="row">sc-config-py</th><td></td><td>165</td><td>177</td><td>174</td><td>9</td></tr>
+        <tr><th scope="row">sc-cron</th><td></td><td>520</td><td>527</td><td>547</td><td>27</td></tr>
+        <tr><th scope="row">sc-cron-sqlite-tests</th><td></td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+        <tr><th scope="row">sc-invoke</th><td></td><td>476</td><td>476</td><td>476</td><td>0</td></tr>
+        <tr><th scope="row">sc-record-attr</th><td></td><td>5</td><td>5</td><td>5</td><td>0</td></tr>
+        <tr><th scope="row">sc-runtime</th><td></td><td>1303</td><td>1303</td><td>1303</td><td>0</td></tr>
+        <tr><th scope="row">sc-runtime-db-sqlite</th><td></td><td>3917</td><td>3917</td><td>3917</td><td>0</td></tr>
+        <tr><th scope="row">sc-runtime-db-sqlx</th><td></td><td>553</td><td>553</td><td>553</td><td>0</td></tr>
+        <tr><th scope="row">sc-storage</th><td></td><td>394</td><td>394</td><td>394</td><td>0</td></tr>
+        <tr><th scope="row">sc-transport</th><td></td><td>1024</td><td>1024</td><td>1024</td><td>0</td></tr>
+        <tr><th scope="row">total</th><td></td><td>11237</td><td>11388</td><td>11403</td><td>166</td></tr>
+      </tbody>
+    </table>
+    <h3>Where growth came from (src lines added by bead, base &rarr; final)</h3>
+    <table>
+      <thead><tr><th scope="col">Crate</th><th scope="col">Net &Delta;</th><th scope="col">Largest additions</th><th scope="col">Top bead</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">sc-command</th><td>0</td><td></td><td></td></tr>
+        <tr><th scope="row">sc-config</th><td>130</td><td>run-mol-kyq.6 (+181)</td><td>sc-config: write_file for JSON, TOML and YAML (REQ-CFG-0013..0016, 0018, 0019)</td></tr>
+        <tr><th scope="row">sc-config-py</th><td>9</td><td>run-mol-kyq.7 (+14), run-mol-kyq.19 (+10), run-mol-kyq.12 (+2)</td><td>sc-config-py: write_file binding (REQ-CFGPY-0001, 0003)</td></tr>
+        <tr><th scope="row">sc-cron</th><td>27</td><td>run-mol-kyq.24 (+42), run-mol-kyq.22 (+12), run-mol-kyq.2 (+6)</td><td>sc-cron: CronError implements Display and std::error::Error; log with Display</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="section">
+    <h2>Review signal</h2>
+    <table>
+      <thead><tr><th scope="col">Reviewer / check family</th><th scope="col">Findings</th><th scope="col">Fixed</th><th scope="col">Declined</th><th scope="col">Duplicate</th><th scope="col">Decline rate</th></tr></thead>
+      <tbody>
+      </tbody>
+    </table>
+    <h3>Which beads produced findings (git blame of each finding's first line at its frozen head)</h3>
+    <table>
+      <thead><tr><th scope="col">Bead</th><th scope="col">Findings</th><th scope="col">Bead title</th></tr></thead>
+      <tbody>
+      </tbody>
+    </table>
+    <p>Fix check:  (a fix commit that does not touch the finding's file is usually a records or docs change, or a fix that landed elsewhere).</p>
+    <details><summary>Repeat findings (0): the same file and lines flagged again in a later wave</summary>
+    <table>
+      <thead><tr><th scope="col">File</th><th scope="col">First</th><th scope="col">Again</th></tr></thead>
+      <tbody>
+      </tbody>
+    </table>
+    </details>
+  </section>
+  <h2>Wave panels</h2>
+  <table>
+    <thead><tr><th scope="col">Panel</th><th scope="col">Findings / rulings</th><th scope="col">Fixed</th><th scope="col">Declined</th><th scope="col">Duplicate</th><th scope="col">Decision</th><th scope="col">Open</th><th scope="col">Fix beads</th><th scope="col">Net line delta</th><th scope="col">Crates over limit</th></tr></thead>
+    <tbody>
+      <tr><th scope="row"><a href="hexide-wave-1-report.html">wave-1 hexide-bd-architect pyr</a></th><td>14</td><td>11</td><td>3</td><td>0</td><td>0</td><td>0</td><td>11</td><td>13</td><td></td></tr>
+      <tr><th scope="row"><a href="#panel-002">phase hexide-bd-architect pyr</a></th><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td></td><td>0</td><td></td></tr>
+    </tbody>
+  </table>
+<section xmlns="http://www.w3.org/1999/xhtml" class="section" id="panel-001">
+  <div class="section-head">
+    <h2>hexide-bd-architect pyr <span class="status status-info">triage</span></h2>
+    <div class="section-actions"><button type="button" class="icon-button" title="Copy JSON" data-copy-text="{&quot;reviewer&quot;:&quot;hexide-bd-architect pyr&quot;,&quot;mode&quot;:&quot;triage&quot;,&quot;scope&quot;:[&quot;crates/sc-config&quot;,&quot;crates/sc-config-py&quot;,&quot;crates/sc-cron&quot;,&quot;template/crates/daemon&quot;,&quot;docs&quot;],&quot;frozen_head&quot;:&quot;41e0320b3223dab1eb59a752cece080906d7c560&quot;,&quot;crates&quot;:[{&quot;crate&quot;:&quot;sc-config&quot;,&quot;lines&quot;:4447,&quot;limit&quot;:4447},{&quot;crate&quot;:&quot;sc-cron&quot;,&quot;lines&quot;:3451,&quot;limit&quot;:3451},{&quot;crate&quot;:&quot;sc-config-py&quot;,&quot;lines&quot;:386,&quot;limit&quot;:386}],&quot;findings&quot;:[{&quot;id&quot;:&quot;run-mol-kyq.wave_end-quality_wave_review.7&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;docs/sc-config/requirements.md:1126&quot;,&quot;summary&quot;:&quot;Implemented records still Status Proposed&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;fixed 2888ce0&quot;},{&quot;id&quot;:&quot;run-mol-kyq.wave_end-quality_wave_review.9&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;crates/sc-config/src/write.rs:32&quot;,&quot;summary&quot;:&quot;ConfigError::Write keeps io::Error text only&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;declined&quot;},{&quot;id&quot;:&quot;run-mol-kyq.wave_end-quality_wave_review.10&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;crates/sc-config/src/formats.rs:74&quot;,&quot;summary&quot;:&quot;Duplicate extension lookup; unreachable root check&quot;,&quot;net_line_delta&quot;:-12,&quot;outcome&quot;:&quot;fixed e064183&quot;},{&quot;id&quot;:&quot;run-mol-kyq.wave_end-quality_wave_review.11&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;crates/sc-config-py/src/lib.rs:177&quot;,&quot;summary&quot;:&quot;Error JSON built twice&quot;,&quot;net_line_delta&quot;:-8,&quot;outcome&quot;:&quot;fixed 9891411&quot;},{&quot;id&quot;:&quot;run-mol-kyq.wave_end-quality_wave_review.12&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;crates/sc-cron/src/lib.rs:20&quot;,&quot;summary&quot;:&quot;Field-count precheck duplicates croner&quot;,&quot;net_line_delta&quot;:-4,&quot;outcome&quot;:&quot;fixed 011ecc2&quot;},{&quot;id&quot;:&quot;run-mol-kyq.wave_end-quality_wave_review.13&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;template/crates/daemon/src/mcp.rs:97&quot;,&quot;summary&quot;:&quot;CRON.DISABLED None arm called unreachable&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;declined&quot;},{&quot;id&quot;:&quot;run-mol-kyq.wave_end-quality_wave_review.14&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;crates/sc-cron/src/lib.rs:33&quot;,&quot;summary&quot;:&quot;InvalidCron drops parser reason&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;declined&quot;},{&quot;id&quot;:&quot;run-mol-kyq.wave_end-quality_wave_review.4&quot;,&quot;severity&quot;:&quot;blocking&quot;,&quot;location&quot;:&quot;boundaries/sc-config/sc-config.toml&quot;,&quot;summary&quot;:&quot;Facade omits write_file&quot;,&quot;net_line_delta&quot;:2,&quot;outcome&quot;:&quot;fixed 0a47bda&quot;},{&quot;id&quot;:&quot;run-mol-kyq.wave_end-quality_wave_review.1&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;docs/sc-command/requirements.md:187&quot;,&quot;summary&quot;:&quot;OpError.details type stale in record&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;fixed c7de3f6&quot;},{&quot;id&quot;:&quot;run-mol-kyq.wave_end-quality_wave_review.2&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;crates/sc-cron/src/lib.rs:14&quot;,&quot;summary&quot;:&quot;Timestamp alias unrecorded&quot;,&quot;net_line_delta&quot;:4,&quot;outcome&quot;:&quot;fixed 004d481&quot;},{&quot;id&quot;:&quot;run-mol-kyq.wave_end-quality_wave_review.3&quot;,&quot;severity&quot;:&quot;important&quot;,&quot;location&quot;:&quot;crates/sc-config/src/write.rs:42&quot;,&quot;summary&quot;:&quot;No fsync before rename&quot;,&quot;net_line_delta&quot;:1,&quot;outcome&quot;:&quot;fixed ed7a275&quot;},{&quot;id&quot;:&quot;run-mol-kyq.wave_end-quality_wave_review.5&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;docs/sc-config/requirements.md:1462&quot;,&quot;summary&quot;:&quot;NFR-CFG-0004 says dev-deps empty; base already had two&quot;,&quot;net_line_delta&quot;:2,&quot;outcome&quot;:&quot;fixed 91c2568&quot;},{&quot;id&quot;:&quot;run-mol-kyq.wave_end-quality_wave_review.6&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;crates/sc-config-py&quot;,&quot;summary&quot;:&quot;No byte-identity test for REQ-CFGPY-0003&quot;,&quot;net_line_delta&quot;:30,&quot;outcome&quot;:&quot;fixed 428695b&quot;},{&quot;id&quot;:&quot;run-mol-kyq.wave_end-quality_wave_review.8&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;template widget_mcp.rs:300&quot;,&quot;summary&quot;:&quot;2s timeouts load-sensitive&quot;,&quot;net_line_delta&quot;:-2,&quot;outcome&quot;:&quot;fixed f69c198&quot;}],&quot;net_line_delta&quot;:13,&quot;triage&quot;:[{&quot;finding&quot;:&quot;run-mol-kyq.wave_end-quality_wave_review.7&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;fix_bead&quot;:&quot;run-mol-kyq.10&quot;,&quot;reason&quot;:&quot;Rand ruled: promote to Active this phase.&quot;},{&quot;finding&quot;:&quot;run-mol-kyq.wave_end-quality_wave_review.9&quot;,&quot;call&quot;:&quot;declined&quot;,&quot;reason&quot;:&quot;No consumer walks the source chain; message carries the io text and CFG.WRITE code. Adding a source field grows the public error for no named need.&quot;},{&quot;finding&quot;:&quot;run-mol-kyq.wave_end-quality_wave_review.10&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;fix_bead&quot;:&quot;run-mol-kyq.11&quot;,&quot;reason&quot;:&quot;Pure removal, behaviour unchanged.&quot;},{&quot;finding&quot;:&quot;run-mol-kyq.wave_end-quality_wave_review.11&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;fix_bead&quot;:&quot;run-mol-kyq.12&quot;,&quot;reason&quot;:&quot;Pure removal, behaviour unchanged.&quot;},{&quot;finding&quot;:&quot;run-mol-kyq.wave_end-quality_wave_review.12&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;fix_bead&quot;:&quot;run-mol-kyq.13&quot;,&quot;reason&quot;:&quot;croner&#x27;s Seconds::Required/Year::Optional already rejects the same input; test pins it.&quot;},{&quot;finding&quot;:&quot;run-mol-kyq.wave_end-quality_wave_review.13&quot;,&quot;call&quot;:&quot;declined&quot;,&quot;reason&quot;:&quot;Reachable: public mcp::service() (mcp.rs:45-52) builds WidgetServer with cron None under the cron feature.&quot;},{&quot;finding&quot;:&quot;run-mol-kyq.wave_end-quality_wave_review.14&quot;,&quot;call&quot;:&quot;declined&quot;,&quot;reason&quot;:&quot;Conservative mode: diagnostic enrichment adds code with no record requiring it.&quot;},{&quot;finding&quot;:&quot;run-mol-kyq.wave_end-quality_wave_review.4&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;fix_bead&quot;:&quot;run-mol-kyq.14&quot;,&quot;reason&quot;:&quot;Facade test fails; blocking.&quot;},{&quot;finding&quot;:&quot;run-mol-kyq.wave_end-quality_wave_review.1&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;fix_bead&quot;:&quot;run-mol-kyq.15&quot;,&quot;reason&quot;:&quot;Record must match code.&quot;},{&quot;finding&quot;:&quot;run-mol-kyq.wave_end-quality_wave_review.2&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;fix_bead&quot;:&quot;run-mol-kyq.16&quot;,&quot;reason&quot;:&quot;Public item must be recorded.&quot;},{&quot;finding&quot;:&quot;run-mol-kyq.wave_end-quality_wave_review.3&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;fix_bead&quot;:&quot;run-mol-kyq.17&quot;,&quot;reason&quot;:&quot;Crash can break REQ-CFG-0016/0018.&quot;},{&quot;finding&quot;:&quot;run-mol-kyq.wave_end-quality_wave_review.5&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;fix_bead&quot;:&quot;run-mol-kyq.18&quot;,&quot;reason&quot;:&quot;Record wrong (my kyq.4 split), not code.&quot;},{&quot;finding&quot;:&quot;run-mol-kyq.wave_end-quality_wave_review.6&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;fix_bead&quot;:&quot;run-mol-kyq.19&quot;,&quot;reason&quot;:&quot;Acceptance criterion untested.&quot;},{&quot;finding&quot;:&quot;run-mol-kyq.wave_end-quality_wave_review.8&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;fix_bead&quot;:&quot;run-mol-kyq.20&quot;,&quot;reason&quot;:&quot;Flaky-test rule.&quot;}],&quot;overages&quot;:[],&quot;limit_changes&quot;:[],&quot;summary&quot;:&quot;Fourteen findings at 41e0320 (.1-.14): eleven fixes (.4 blocking), three declined, one of them a false claim (13 is reachable). No crate line limits are declared in the phase-i plan, so limits are recorded as current size and no overages are computed; that is a plan gap, not a pass. Findings arrived without descriptions, so each was verified against code rather than taken from the reviewer. Hexide removal review was useful here: every accepted fix removes code.&quot;}">{}</button></div>
+  </div>
+  <p class="fragment-source">Head <code>41e0320b3223dab1eb59a752cece080906d7c560</code> · scope crates/sc-config, crates/sc-config-py, crates/sc-cron, template/crates/daemon, docs · net line delta 13</p>
+  <p class="section-summary">Fourteen findings at 41e0320 (.1-.14): eleven fixes (.4 blocking), three declined, one of them a false claim (13 is reachable). No crate line limits are declared in the phase-i plan, so limits are recorded as current size and no overages are computed; that is a plan gap, not a pass. Findings arrived without descriptions, so each was verified against code rather than taken from the reviewer. Hexide removal review was useful here: every accepted fix removes code.</p>
+  <table>
+    <thead><tr><th scope="col">Crate</th><th scope="col">Lines</th><th scope="col">Limit</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">sc-config</th><td>4447</td><td>4447</td></tr>
+      <tr><th scope="row">sc-cron</th><td>3451</td><td>3451</td></tr>
+      <tr><th scope="row">sc-config-py</th><td>386</td><td>386</td></tr>
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Severity</th><th scope="col">Location</th><th scope="col">Summary</th><th scope="col">Net lines</th><th scope="col">Outcome</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">run-mol-kyq.wave_end-quality_wave_review.7</th><td>minor</td><td><code>docs/sc-config/requirements.md:1126</code></td><td>Implemented records still Status Proposed</td><td>0</td><td>fixed 2888ce0</td></tr>
+      <tr><th scope="row">run-mol-kyq.wave_end-quality_wave_review.9</th><td>minor</td><td><code>crates/sc-config/src/write.rs:32</code></td><td>ConfigError::Write keeps io::Error text only</td><td>0</td><td>declined</td></tr>
+      <tr><th scope="row">run-mol-kyq.wave_end-quality_wave_review.10</th><td>minor</td><td><code>crates/sc-config/src/formats.rs:74</code></td><td>Duplicate extension lookup; unreachable root check</td><td>-12</td><td>fixed e064183</td></tr>
+      <tr><th scope="row">run-mol-kyq.wave_end-quality_wave_review.11</th><td>minor</td><td><code>crates/sc-config-py/src/lib.rs:177</code></td><td>Error JSON built twice</td><td>-8</td><td>fixed 9891411</td></tr>
+      <tr><th scope="row">run-mol-kyq.wave_end-quality_wave_review.12</th><td>minor</td><td><code>crates/sc-cron/src/lib.rs:20</code></td><td>Field-count precheck duplicates croner</td><td>-4</td><td>fixed 011ecc2</td></tr>
+      <tr><th scope="row">run-mol-kyq.wave_end-quality_wave_review.13</th><td>minor</td><td><code>template/crates/daemon/src/mcp.rs:97</code></td><td>CRON.DISABLED None arm called unreachable</td><td>0</td><td>declined</td></tr>
+      <tr><th scope="row">run-mol-kyq.wave_end-quality_wave_review.14</th><td>minor</td><td><code>crates/sc-cron/src/lib.rs:33</code></td><td>InvalidCron drops parser reason</td><td>0</td><td>declined</td></tr>
+      <tr><th scope="row">run-mol-kyq.wave_end-quality_wave_review.4</th><td>blocking</td><td><code>boundaries/sc-config/sc-config.toml</code></td><td>Facade omits write_file</td><td>2</td><td>fixed 0a47bda</td></tr>
+      <tr><th scope="row">run-mol-kyq.wave_end-quality_wave_review.1</th><td>minor</td><td><code>docs/sc-command/requirements.md:187</code></td><td>OpError.details type stale in record</td><td>0</td><td>fixed c7de3f6</td></tr>
+      <tr><th scope="row">run-mol-kyq.wave_end-quality_wave_review.2</th><td>minor</td><td><code>crates/sc-cron/src/lib.rs:14</code></td><td>Timestamp alias unrecorded</td><td>4</td><td>fixed 004d481</td></tr>
+      <tr><th scope="row">run-mol-kyq.wave_end-quality_wave_review.3</th><td>important</td><td><code>crates/sc-config/src/write.rs:42</code></td><td>No fsync before rename</td><td>1</td><td>fixed ed7a275</td></tr>
+      <tr><th scope="row">run-mol-kyq.wave_end-quality_wave_review.5</th><td>minor</td><td><code>docs/sc-config/requirements.md:1462</code></td><td>NFR-CFG-0004 says dev-deps empty; base already had two</td><td>2</td><td>fixed 91c2568</td></tr>
+      <tr><th scope="row">run-mol-kyq.wave_end-quality_wave_review.6</th><td>minor</td><td><code>crates/sc-config-py</code></td><td>No byte-identity test for REQ-CFGPY-0003</td><td>30</td><td>fixed 428695b</td></tr>
+      <tr><th scope="row">run-mol-kyq.wave_end-quality_wave_review.8</th><td>minor</td><td><code>template widget_mcp.rs:300</code></td><td>2s timeouts load-sensitive</td><td>-2</td><td>fixed f69c198</td></tr>
+    </tbody>
+  </table>
+  <h3>Triage</h3>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Call</th><th scope="col">Fix bead</th><th scope="col">Reason</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">run-mol-kyq.wave_end-quality_wave_review.7</th><td>fix</td><td>run-mol-kyq.10</td><td>Rand ruled: promote to Active this phase.</td></tr>
+      <tr><th scope="row">run-mol-kyq.wave_end-quality_wave_review.9</th><td>declined</td><td></td><td>No consumer walks the source chain; message carries the io text and CFG.WRITE code. Adding a source field grows the public error for no named need.</td></tr>
+      <tr><th scope="row">run-mol-kyq.wave_end-quality_wave_review.10</th><td>fix</td><td>run-mol-kyq.11</td><td>Pure removal, behaviour unchanged.</td></tr>
+      <tr><th scope="row">run-mol-kyq.wave_end-quality_wave_review.11</th><td>fix</td><td>run-mol-kyq.12</td><td>Pure removal, behaviour unchanged.</td></tr>
+      <tr><th scope="row">run-mol-kyq.wave_end-quality_wave_review.12</th><td>fix</td><td>run-mol-kyq.13</td><td>croner&#x27;s Seconds::Required/Year::Optional already rejects the same input; test pins it.</td></tr>
+      <tr><th scope="row">run-mol-kyq.wave_end-quality_wave_review.13</th><td>declined</td><td></td><td>Reachable: public mcp::service() (mcp.rs:45-52) builds WidgetServer with cron None under the cron feature.</td></tr>
+      <tr><th scope="row">run-mol-kyq.wave_end-quality_wave_review.14</th><td>declined</td><td></td><td>Conservative mode: diagnostic enrichment adds code with no record requiring it.</td></tr>
+      <tr><th scope="row">run-mol-kyq.wave_end-quality_wave_review.4</th><td>fix</td><td>run-mol-kyq.14</td><td>Facade test fails; blocking.</td></tr>
+      <tr><th scope="row">run-mol-kyq.wave_end-quality_wave_review.1</th><td>fix</td><td>run-mol-kyq.15</td><td>Record must match code.</td></tr>
+      <tr><th scope="row">run-mol-kyq.wave_end-quality_wave_review.2</th><td>fix</td><td>run-mol-kyq.16</td><td>Public item must be recorded.</td></tr>
+      <tr><th scope="row">run-mol-kyq.wave_end-quality_wave_review.3</th><td>fix</td><td>run-mol-kyq.17</td><td>Crash can break REQ-CFG-0016/0018.</td></tr>
+      <tr><th scope="row">run-mol-kyq.wave_end-quality_wave_review.5</th><td>fix</td><td>run-mol-kyq.18</td><td>Record wrong (my kyq.4 split), not code.</td></tr>
+      <tr><th scope="row">run-mol-kyq.wave_end-quality_wave_review.6</th><td>fix</td><td>run-mol-kyq.19</td><td>Acceptance criterion untested.</td></tr>
+      <tr><th scope="row">run-mol-kyq.wave_end-quality_wave_review.8</th><td>fix</td><td>run-mol-kyq.20</td><td>Flaky-test rule.</td></tr>
+    </tbody>
+  </table>
+</section>
+<section xmlns="http://www.w3.org/1999/xhtml" class="section" id="panel-002">
+  <div class="section-head">
+    <h2>hexide-bd-architect pyr <span class="status status-info">retrospective</span></h2>
+    <div class="section-actions"><button type="button" class="icon-button" title="Copy JSON" data-copy-text="{&quot;reviewer&quot;:&quot;hexide-bd-architect pyr&quot;,&quot;mode&quot;:&quot;retrospective&quot;,&quot;scope&quot;:[&quot;phase-i&quot;],&quot;frozen_head&quot;:&quot;0e608732feea338a996be4c5635a92b7278ff030&quot;,&quot;crates&quot;:[{&quot;crate&quot;:&quot;sc-config&quot;,&quot;lines&quot;:2450,&quot;limit&quot;:2450},{&quot;crate&quot;:&quot;sc-config-py&quot;,&quot;lines&quot;:191,&quot;limit&quot;:191},{&quot;crate&quot;:&quot;sc-cron&quot;,&quot;lines&quot;:1964,&quot;limit&quot;:1964},{&quot;crate&quot;:&quot;sc-command&quot;,&quot;lines&quot;:1455,&quot;limit&quot;:1455}],&quot;findings&quot;:[],&quot;net_line_delta&quot;:0,&quot;summary&quot;:&quot;Phase i ran as a hot-fix molecule (run-mol-kyq), not a planned phase: no plan.toml, no intent.md, no crate line limits, one wave. It delivered what it set out to: monty 1.7, rmcp ~3.13, sc-cron on jiff 1.x/croner 5 with chrono gone, workspace 0.6.0, and sc_config.write_file in Rust and Python (#419). Hexide review earned its keep where it was adversarial: the removal findings (formats lookup, cron precheck, py error JSON, dead fallback) all landed as small deletions, and the boundary/facade check caught a blocking omission. It did badly on records: I (the architect) wrote NFR-CFG-0004 wrong, flipped record statuses without sweeping tables and citations, and wave triage accepted those as done; the phase review then failed with 12 findings, 8 real. Two reviewer claims were false (wave .13 &#x27;unreachable&#x27; arm) or would have added flakiness (phase .8 subprocess timeouts); triage caught both only because each was checked against code. Removal accounting was never recorded in bead metadata, so this phase cannot report landed line savings; that is a gap, not a zero. Net phase diff 74a0ec0..0e60873: +3209/-1479 across 148 files, mostly the croner/jiff migration and write_file.&quot;,&quot;retrospective&quot;:{&quot;went_sideways&quot;:[&quot;Shared phase worktree: concurrent devs blocked each other&#x27;s rebases with unstaged files and left duplicate unpushed commits (c168025, d68b2ee).&quot;,&quot;architect_final_review was dispatched before phase_review existed, so there was nothing to triage (formula edge missing).&quot;,&quot;REQ-CMD-0002 was not Raptor-compatible; a one-line type fix (.15) became a five-record split.&quot;,&quot;The architect&#x27;s own record split (NFR-CFG-0004) contradicted code at base; caught by QA, not by the author.&quot;,&quot;Jev gate run once instead of three times on REQ-CRON-0117; runt caught it.&quot;,&quot;Tooling friction: --vars needs a file, atm start self-send hook, inbox must be drained to close, sc-compose pour refused (OUTSIDE_ACTIVE_REGISTRY) so beads were made with bd create.&quot;],&quot;helped&quot;:[&quot;Checking every finding against code at the pinned SHA before accepting or declining it.&quot;,&quot;Isolated per-bead worktrees off origin/phase-i with the shared .sc-lint venv symlinked: every push landed after a clean rebase and rerun gates.&quot;,&quot;req-author on single-record scratch copies, then integrating; cross-record review found the NFR-CFG-0003/0004 conflict.&quot;,&quot;Lead&#x27;s standing rebase rule and explicit fix queue per developer kept parallel work moving.&quot;],&quot;real_issues&quot;:[&quot;write_file lacked fsync before rename (crash could empty the file).&quot;,&quot;sc_config::write_file missing from the boundary facade (blocking).&quot;,&quot;CronError had no Display/Error impl.&quot;,&quot;sc_config Python module exposed an extra native submodule name against REQ-CFGPY-0003.&quot;,&quot;Load-sensitive 2s reqwest timeouts in template widget_mcp test.&quot;,&quot;Open decision for Rand: write_file resets file mode and replaces symlinks (.15).&quot;],&quot;recommendations&quot;:[&quot;Run hot-fix phases with the same plan.toml crate limits as planned phases so overages are measurable.&quot;,&quot;Default developer assignments to isolated worktrees (run-aj6k).&quot;,&quot;Add a lint check that ID-range table status and citations match record bodies (run-z8lb).&quot;,&quot;Add phase_review -&gt; architect_final_review edge to the formula (hxd-310).&quot;,&quot;Record lines_saved/landed_lines on removal findings at triage time, not at phase end.&quot;],&quot;beads&quot;:[{&quot;repo&quot;:&quot;/Users/randlee/github/hexide&quot;,&quot;ids&quot;:[&quot;hxd-310&quot;,&quot;hxd-wdb&quot;,&quot;hxd-1ga&quot;]},{&quot;repo&quot;:&quot;.&quot;,&quot;ids&quot;:[&quot;run-aj6k&quot;,&quot;run-z8lb&quot;]}]}}">{}</button></div>
+  </div>
+  <p class="fragment-source">Head <code>0e608732feea338a996be4c5635a92b7278ff030</code> · scope phase-i · net line delta 0</p>
+  <p class="section-summary">Phase i ran as a hot-fix molecule (run-mol-kyq), not a planned phase: no plan.toml, no intent.md, no crate line limits, one wave. It delivered what it set out to: monty 1.7, rmcp ~3.13, sc-cron on jiff 1.x/croner 5 with chrono gone, workspace 0.6.0, and sc_config.write_file in Rust and Python (#419). Hexide review earned its keep where it was adversarial: the removal findings (formats lookup, cron precheck, py error JSON, dead fallback) all landed as small deletions, and the boundary/facade check caught a blocking omission. It did badly on records: I (the architect) wrote NFR-CFG-0004 wrong, flipped record statuses without sweeping tables and citations, and wave triage accepted those as done; the phase review then failed with 12 findings, 8 real. Two reviewer claims were false (wave .13 &#x27;unreachable&#x27; arm) or would have added flakiness (phase .8 subprocess timeouts); triage caught both only because each was checked against code. Removal accounting was never recorded in bead metadata, so this phase cannot report landed line savings; that is a gap, not a zero. Net phase diff 74a0ec0..0e60873: +3209/-1479 across 148 files, mostly the croner/jiff migration and write_file.</p>
+  <table>
+    <thead><tr><th scope="col">Crate</th><th scope="col">Lines</th><th scope="col">Limit</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">sc-config</th><td>2450</td><td>2450</td></tr>
+      <tr><th scope="row">sc-config-py</th><td>191</td><td>191</td></tr>
+      <tr><th scope="row">sc-cron</th><td>1964</td><td>1964</td></tr>
+      <tr><th scope="row">sc-command</th><td>1455</td><td>1455</td></tr>
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Severity</th><th scope="col">Location</th><th scope="col">Summary</th><th scope="col">Net lines</th><th scope="col">Outcome</th></tr></thead>
+    <tbody>
+      <tr><td colspan="6">No findings.</td></tr>
+    </tbody>
+  </table>
+  <dl>
+    <dt>What went sideways</dt><dd>[&quot;Shared phase worktree: concurrent devs blocked each other&#x27;s rebases with unstaged files and left duplicate unpushed commits (c168025, d68b2ee).&quot;, &quot;architect_final_review was dispatched before phase_review existed, so there was nothing to triage (formula edge missing).&quot;, &quot;REQ-CMD-0002 was not Raptor-compatible; a one-line type fix (.15) became a five-record split.&quot;, &quot;The architect&#x27;s own record split (NFR-CFG-0004) contradicted code at base; caught by QA, not by the author.&quot;, &quot;Jev gate run once instead of three times on REQ-CRON-0117; runt caught it.&quot;, &quot;Tooling friction: --vars needs a file, atm start self-send hook, inbox must be drained to close, sc-compose pour refused (OUTSIDE_ACTIVE_REGISTRY) so beads were made with bd create.&quot;]</dd>
+    <dt>Techniques that helped</dt><dd>[&quot;Checking every finding against code at the pinned SHA before accepting or declining it.&quot;, &quot;Isolated per-bead worktrees off origin/phase-i with the shared .sc-lint venv symlinked: every push landed after a clean rebase and rerun gates.&quot;, &quot;req-author on single-record scratch copies, then integrating; cross-record review found the NFR-CFG-0003/0004 conflict.&quot;, &quot;Lead&#x27;s standing rebase rule and explicit fix queue per developer kept parallel work moving.&quot;]</dd>
+    <dt>Real issues</dt><dd>[&quot;write_file lacked fsync before rename (crash could empty the file).&quot;, &quot;sc_config::write_file missing from the boundary facade (blocking).&quot;, &quot;CronError had no Display/Error impl.&quot;, &quot;sc_config Python module exposed an extra native submodule name against REQ-CFGPY-0003.&quot;, &quot;Load-sensitive 2s reqwest timeouts in template widget_mcp test.&quot;, &quot;Open decision for Rand: write_file resets file mode and replaces symlinks (.15).&quot;]</dd>
+    <dt>Recommendations for next time</dt><dd>[&quot;Run hot-fix phases with the same plan.toml crate limits as planned phases so overages are measurable.&quot;, &quot;Default developer assignments to isolated worktrees (run-aj6k).&quot;, &quot;Add a lint check that ID-range table status and citations match record bodies (run-z8lb).&quot;, &quot;Add phase_review -&gt; architect_final_review edge to the formula (hxd-310).&quot;, &quot;Record lines_saved/landed_lines on removal findings at triage time, not at phase end.&quot;]</dd>
+    <dt>Process-improvement beads</dt><dd>hxd-310, hxd-wdb, hxd-1ga (/Users/randlee/github/hexide); run-aj6k, run-z8lb (.)</dd>
+  </dl>
+</section>
+  <script>
+    document.addEventListener("click", async function (event) {
+      var button = event.target.closest("[data-copy-text]");
+      if (!button) return;
+      try { await navigator.clipboard.writeText(button.getAttribute("data-copy-text") || ""); button.setAttribute("title", "Copied"); }
+      catch (err) { button.setAttribute("title", "Copy failed"); }
+    });
+  </script>
+</body>
+</html>

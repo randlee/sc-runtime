@@ -1,0 +1,186 @@
+{
+ "reviewer": "hexide-bd-architect pyr",
+ "mode": "triage",
+ "scope": [
+  "phase-i"
+ ],
+ "frozen_head": "f69c1986083804cf798585743fbf45937aa98386",
+ "crates": [],
+ "findings": [
+  {
+   "id": "run-mol-kyq.phase_end-phase_review.1",
+   "severity": "minor",
+   "location": "docs/sc-config/requirements.md:39",
+   "summary": "ID-range tables said Proposed",
+   "net_line_delta": 0,
+   "outcome": "fixed c7b3c59"
+  },
+  {
+   "id": "run-mol-kyq.phase_end-phase_review.2",
+   "severity": "minor",
+   "location": "crates/sc-cron/src/tests.rs",
+   "summary": "REQ-CRON-0117 identity test missing",
+   "net_line_delta": 0,
+   "outcome": "fixed 2374f14"
+  },
+  {
+   "id": "run-mol-kyq.phase_end-phase_review.4",
+   "severity": "minor",
+   "location": "boundaries/sc-config/sc-config.toml",
+   "summary": "boundary lacked tokio dev-dep",
+   "net_line_delta": 0,
+   "outcome": "fixed 2e41b34"
+  },
+  {
+   "id": "run-mol-kyq.phase_end-phase_review.5",
+   "severity": "minor",
+   "location": "crates/sc-cron/src/lib.rs:88",
+   "summary": "CronError lacked Display/Error",
+   "net_line_delta": 0,
+   "outcome": "fixed f00486d"
+  },
+  {
+   "id": "run-mol-kyq.phase_end-phase_review.6",
+   "severity": "minor",
+   "location": "docs/sc-config/architecture.md:348",
+   "summary": "cited withdrawn REQ-CFG-0017",
+   "net_line_delta": 0,
+   "outcome": "fixed 4a08df8"
+  },
+  {
+   "id": "run-mol-kyq.phase_end-phase_review.7",
+   "severity": "minor",
+   "location": "crates/sc-config-py/tests/test_loading.py",
+   "summary": "dir(sc_config) not asserted; extra native name",
+   "net_line_delta": 0,
+   "outcome": "fixed 94107a3"
+  },
+  {
+   "id": "run-mol-kyq.phase_end-phase_review.10",
+   "severity": "minor",
+   "location": "crates/sc-config-py/src/lib.rs:178",
+   "summary": "dead unwrap_or fallback",
+   "net_line_delta": 0,
+   "outcome": "fixed e22d347"
+  },
+  {
+   "id": "run-mol-kyq.phase_end-phase_review.14",
+   "severity": "minor",
+   "location": "crates/sc-config/src/error.rs:199",
+   "summary": "UnsupportedFormat said cannot read on write",
+   "net_line_delta": 0,
+   "outcome": "fixed c085c5d"
+  },
+  {
+   "id": "run-mol-kyq.phase_end-phase_review.3",
+   "severity": "minor",
+   "location": "template/crates/daemon/src/mcp.rs:127",
+   "summary": "cron MCP tools unrecorded/untested",
+   "net_line_delta": 0,
+   "outcome": "declined"
+  },
+  {
+   "id": "run-mol-kyq.phase_end-phase_review.8",
+   "severity": "minor",
+   "location": "crates/sc-config-py/tests/test_writing.py:15",
+   "summary": "subprocess without timeout",
+   "net_line_delta": 0,
+   "outcome": "declined"
+  },
+  {
+   "id": "run-mol-kyq.phase_end-phase_review.11",
+   "severity": "minor",
+   "location": "crates/sc-command/src/error.rs:232",
+   "summary": "DAEMON.NOT_RUNNING hardcoded",
+   "net_line_delta": 0,
+   "outcome": "declined"
+  },
+  {
+   "id": "run-mol-kyq.phase_end-phase_review.15",
+   "severity": "important",
+   "location": "crates/sc-config/src/write.rs",
+   "summary": "write_file resets mode and replaces symlinks",
+   "net_line_delta": 0,
+   "outcome": "decision"
+  }
+ ],
+ "triage": [
+  {
+   "finding": "run-mol-kyq.phase_end-phase_review.1",
+   "call": "fix",
+   "fix_bead": "run-mol-kyq.21",
+   "reason": "verified at c7b3c59, ancestor of origin/phase-i 0e60873"
+  },
+  {
+   "finding": "run-mol-kyq.phase_end-phase_review.2",
+   "call": "fix",
+   "fix_bead": "run-mol-kyq.22",
+   "reason": "verified at 2374f14, ancestor of origin/phase-i 0e60873"
+  },
+  {
+   "finding": "run-mol-kyq.phase_end-phase_review.4",
+   "call": "fix",
+   "fix_bead": "run-mol-kyq.23",
+   "reason": "verified at 2e41b34, ancestor of origin/phase-i 0e60873"
+  },
+  {
+   "finding": "run-mol-kyq.phase_end-phase_review.5",
+   "call": "fix",
+   "fix_bead": "run-mol-kyq.24",
+   "reason": "verified at f00486d, ancestor of origin/phase-i 0e60873"
+  },
+  {
+   "finding": "run-mol-kyq.phase_end-phase_review.6",
+   "call": "fix",
+   "fix_bead": "run-mol-kyq.25",
+   "reason": "verified at 4a08df8, ancestor of origin/phase-i 0e60873"
+  },
+  {
+   "finding": "run-mol-kyq.phase_end-phase_review.7",
+   "call": "fix",
+   "fix_bead": "run-mol-kyq.26",
+   "reason": "verified at 94107a3, ancestor of origin/phase-i 0e60873"
+  },
+  {
+   "finding": "run-mol-kyq.phase_end-phase_review.10",
+   "call": "fix",
+   "fix_bead": "run-mol-kyq.27",
+   "reason": "verified at e22d347, ancestor of origin/phase-i 0e60873"
+  },
+  {
+   "finding": "run-mol-kyq.phase_end-phase_review.14",
+   "call": "fix",
+   "fix_bead": "run-mol-kyq.28",
+   "reason": "verified at c085c5d, ancestor of origin/phase-i 0e60873"
+  },
+  {
+   "finding": "run-mol-kyq.phase_end-phase_review.3",
+   "call": "declined",
+   "reason": "pre-existing at 74a0ec0; outside phase scope"
+  },
+  {
+   "finding": "run-mol-kyq.phase_end-phase_review.8",
+   "call": "declined",
+   "reason": "wall-clock timeouts would make tests load-sensitive"
+  },
+  {
+   "finding": "run-mol-kyq.phase_end-phase_review.11",
+   "call": "declined",
+   "reason": "pre-existing at 74a0ec0; outside phase scope"
+  },
+  {
+   "finding": "run-mol-kyq.phase_end-phase_review.15",
+   "call": "decision",
+   "reason": "No record requires mode/symlink preservation; Rand decides."
+  },
+  {
+   "finding": "run-mol-m93.4",
+   "call": "fix",
+   "reason": "citation corrected in run-mol-4a2 description (ADR-RUN-0202, rmcp ~3.13)"
+  }
+ ],
+ "overages": [],
+ "limit_changes": [],
+ "net_line_delta": 0,
+ "summary": "Phase review FAILED at f69c198 with 12 findings: 8 fixed and verified landed by 0e60873, 3 declined, 1 (.15) left for Rand. Wave-1 triage had missed several record-text gaps (ID-range tables, withdrawn citation, Raptor-incompatible REQ-CMD-0002) that the phase review caught; record-status flips should sweep tables, not only record bodies. No crate line limits are declared in the phase plan, so no overages are computed. Removal accounting was not built from finding metadata: removal findings this phase (wave-1 .10/.11/.12, phase .10) have no lines_saved/landed_lines metadata recorded; that is an honest gap, not a zero."
+}

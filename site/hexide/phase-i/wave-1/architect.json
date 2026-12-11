@@ -1,0 +1,230 @@
+{
+ "reviewer": "hexide-bd-architect pyr",
+ "mode": "triage",
+ "scope": [
+  "crates/sc-config",
+  "crates/sc-config-py",
+  "crates/sc-cron",
+  "template/crates/daemon",
+  "docs"
+ ],
+ "frozen_head": "41e0320b3223dab1eb59a752cece080906d7c560",
+ "crates": [
+  {
+   "crate": "sc-config",
+   "lines": 4447,
+   "limit": 4447
+  },
+  {
+   "crate": "sc-cron",
+   "lines": 3451,
+   "limit": 3451
+  },
+  {
+   "crate": "sc-config-py",
+   "lines": 386,
+   "limit": 386
+  }
+ ],
+ "findings": [
+  {
+   "id": "run-mol-kyq.wave_end-quality_wave_review.7",
+   "severity": "minor",
+   "location": "docs/sc-config/requirements.md:1126",
+   "summary": "Implemented records still Status Proposed",
+   "net_line_delta": 0,
+   "outcome": "fixed 2888ce0"
+  },
+  {
+   "id": "run-mol-kyq.wave_end-quality_wave_review.9",
+   "severity": "minor",
+   "location": "crates/sc-config/src/write.rs:32",
+   "summary": "ConfigError::Write keeps io::Error text only",
+   "net_line_delta": 0,
+   "outcome": "declined"
+  },
+  {
+   "id": "run-mol-kyq.wave_end-quality_wave_review.10",
+   "severity": "minor",
+   "location": "crates/sc-config/src/formats.rs:74",
+   "summary": "Duplicate extension lookup; unreachable root check",
+   "net_line_delta": -12,
+   "outcome": "fixed e064183"
+  },
+  {
+   "id": "run-mol-kyq.wave_end-quality_wave_review.11",
+   "severity": "minor",
+   "location": "crates/sc-config-py/src/lib.rs:177",
+   "summary": "Error JSON built twice",
+   "net_line_delta": -8,
+   "outcome": "fixed 9891411"
+  },
+  {
+   "id": "run-mol-kyq.wave_end-quality_wave_review.12",
+   "severity": "minor",
+   "location": "crates/sc-cron/src/lib.rs:20",
+   "summary": "Field-count precheck duplicates croner",
+   "net_line_delta": -4,
+   "outcome": "fixed 011ecc2"
+  },
+  {
+   "id": "run-mol-kyq.wave_end-quality_wave_review.13",
+   "severity": "minor",
+   "location": "template/crates/daemon/src/mcp.rs:97",
+   "summary": "CRON.DISABLED None arm called unreachable",
+   "net_line_delta": 0,
+   "outcome": "declined"
+  },
+  {
+   "id": "run-mol-kyq.wave_end-quality_wave_review.14",
+   "severity": "minor",
+   "location": "crates/sc-cron/src/lib.rs:33",
+   "summary": "InvalidCron drops parser reason",
+   "net_line_delta": 0,
+   "outcome": "declined"
+  },
+  {
+   "id": "run-mol-kyq.wave_end-quality_wave_review.4",
+   "severity": "blocking",
+   "location": "boundaries/sc-config/sc-config.toml",
+   "summary": "Facade omits write_file",
+   "net_line_delta": 2,
+   "outcome": "fixed 0a47bda"
+  },
+  {
+   "id": "run-mol-kyq.wave_end-quality_wave_review.1",
+   "severity": "minor",
+   "location": "docs/sc-command/requirements.md:187",
+   "summary": "OpError.details type stale in record",
+   "net_line_delta": 0,
+   "outcome": "fixed c7de3f6"
+  },
+  {
+   "id": "run-mol-kyq.wave_end-quality_wave_review.2",
+   "severity": "minor",
+   "location": "crates/sc-cron/src/lib.rs:14",
+   "summary": "Timestamp alias unrecorded",
+   "net_line_delta": 4,
+   "outcome": "fixed 004d481"
+  },
+  {
+   "id": "run-mol-kyq.wave_end-quality_wave_review.3",
+   "severity": "important",
+   "location": "crates/sc-config/src/write.rs:42",
+   "summary": "No fsync before rename",
+   "net_line_delta": 1,
+   "outcome": "fixed ed7a275"
+  },
+  {
+   "id": "run-mol-kyq.wave_end-quality_wave_review.5",
+   "severity": "minor",
+   "location": "docs/sc-config/requirements.md:1462",
+   "summary": "NFR-CFG-0004 says dev-deps empty; base already had two",
+   "net_line_delta": 2,
+   "outcome": "fixed 91c2568"
+  },
+  {
+   "id": "run-mol-kyq.wave_end-quality_wave_review.6",
+   "severity": "minor",
+   "location": "crates/sc-config-py",
+   "summary": "No byte-identity test for REQ-CFGPY-0003",
+   "net_line_delta": 30,
+   "outcome": "fixed 428695b"
+  },
+  {
+   "id": "run-mol-kyq.wave_end-quality_wave_review.8",
+   "severity": "minor",
+   "location": "template widget_mcp.rs:300",
+   "summary": "2s timeouts load-sensitive",
+   "net_line_delta": -2,
+   "outcome": "fixed f69c198"
+  }
+ ],
+ "net_line_delta": 13,
+ "triage": [
+  {
+   "finding": "run-mol-kyq.wave_end-quality_wave_review.7",
+   "call": "fix",
+   "fix_bead": "run-mol-kyq.10",
+   "reason": "Rand ruled: promote to Active this phase."
+  },
+  {
+   "finding": "run-mol-kyq.wave_end-quality_wave_review.9",
+   "call": "declined",
+   "reason": "No consumer walks the source chain; message carries the io text and CFG.WRITE code. Adding a source field grows the public error for no named need."
+  },
+  {
+   "finding": "run-mol-kyq.wave_end-quality_wave_review.10",
+   "call": "fix",
+   "fix_bead": "run-mol-kyq.11",
+   "reason": "Pure removal, behaviour unchanged."
+  },
+  {
+   "finding": "run-mol-kyq.wave_end-quality_wave_review.11",
+   "call": "fix",
+   "fix_bead": "run-mol-kyq.12",
+   "reason": "Pure removal, behaviour unchanged."
+  },
+  {
+   "finding": "run-mol-kyq.wave_end-quality_wave_review.12",
+   "call": "fix",
+   "fix_bead": "run-mol-kyq.13",
+   "reason": "croner's Seconds::Required/Year::Optional already rejects the same input; test pins it."
+  },
+  {
+   "finding": "run-mol-kyq.wave_end-quality_wave_review.13",
+   "call": "declined",
+   "reason": "Reachable: public mcp::service() (mcp.rs:45-52) builds WidgetServer with cron None under the cron feature."
+  },
+  {
+   "finding": "run-mol-kyq.wave_end-quality_wave_review.14",
+   "call": "declined",
+   "reason": "Conservative mode: diagnostic enrichment adds code with no record requiring it."
+  },
+  {
+   "finding": "run-mol-kyq.wave_end-quality_wave_review.4",
+   "call": "fix",
+   "fix_bead": "run-mol-kyq.14",
+   "reason": "Facade test fails; blocking."
+  },
+  {
+   "finding": "run-mol-kyq.wave_end-quality_wave_review.1",
+   "call": "fix",
+   "fix_bead": "run-mol-kyq.15",
+   "reason": "Record must match code."
+  },
+  {
+   "finding": "run-mol-kyq.wave_end-quality_wave_review.2",
+   "call": "fix",
+   "fix_bead": "run-mol-kyq.16",
+   "reason": "Public item must be recorded."
+  },
+  {
+   "finding": "run-mol-kyq.wave_end-quality_wave_review.3",
+   "call": "fix",
+   "fix_bead": "run-mol-kyq.17",
+   "reason": "Crash can break REQ-CFG-0016/0018."
+  },
+  {
+   "finding": "run-mol-kyq.wave_end-quality_wave_review.5",
+   "call": "fix",
+   "fix_bead": "run-mol-kyq.18",
+   "reason": "Record wrong (my kyq.4 split), not code."
+  },
+  {
+   "finding": "run-mol-kyq.wave_end-quality_wave_review.6",
+   "call": "fix",
+   "fix_bead": "run-mol-kyq.19",
+   "reason": "Acceptance criterion untested."
+  },
+  {
+   "finding": "run-mol-kyq.wave_end-quality_wave_review.8",
+   "call": "fix",
+   "fix_bead": "run-mol-kyq.20",
+   "reason": "Flaky-test rule."
+  }
+ ],
+ "overages": [],
+ "limit_changes": [],
+ "summary": "Fourteen findings at 41e0320 (.1-.14): eleven fixes (.4 blocking), three declined, one of them a false claim (13 is reachable). No crate line limits are declared in the phase-i plan, so limits are recorded as current size and no overages are computed; that is a plan gap, not a pass. Findings arrived without descriptions, so each was verified against code rather than taken from the reviewer. Hexide removal review was useful here: every accepted fix removes code."
+}
