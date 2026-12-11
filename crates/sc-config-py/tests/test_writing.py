@@ -1,6 +1,8 @@
 """Real file writes through the Python binding, decoded by the Rust loaders."""
 
+import json
 from pathlib import Path
+import subprocess
 import tempfile
 import unittest
 
@@ -8,6 +10,38 @@ import sc_config
 
 
 class WritingTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        built = subprocess.run(
+            [
+                "cargo",
+                "build",
+                "--locked",
+                "-p",
+                "sc-config-py",
+                "--example",
+                "write_file_reference",
+                "--message-format=json",
+            ],
+            cwd=Path(__file__).resolve().parents[3],
+            text=True,
+            capture_output=True,
+            check=True,
+        )
+        artifacts = [json.loads(line) for line in built.stdout.splitlines()]
+        executables = [
+            artifact["executable"]
+            for artifact in artifacts
+            if artifact.get("reason") == "compiler-artifact"
+            and artifact["target"]["name"] == "write_file_reference"
+            and artifact.get("executable") is not None
+        ]
+        if len(executables) != 1:
+            raise AssertionError(
+                f"expected one Rust reference writer, got {executables}"
+            )
+        cls.rust_writer = executables[0]
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(prefix="sc-config-write-")
         self.addCleanup(self.temp.cleanup)
@@ -27,6 +61,23 @@ class WritingTests(unittest.TestCase):
                 self.assertEqual(loaded["value"], value)
                 self.assertEqual(list(loaded["value"]), list(value))
                 self.assertEqual(list(loaded["value"]["nested"]), ["z", "c"])
+
+    def test_python_and_rust_write_byte_identical_files(self):
+        value = {"b": 2, "a": 1, "nested": {"z": True, "c": "café"}}
+        for extension in ("json", "yaml", "toml"):
+            with self.subTest(extension=extension):
+                python_path = self.root / f"python.{extension}"
+                rust_path = self.root / f"rust.{extension}"
+                result = sc_config.write_file(python_path, value)
+                self.assertIs(result["ok"], True)
+                subprocess.run(
+                    [self.rust_writer, str(rust_path)],
+                    input=json.dumps(value),
+                    text=True,
+                    capture_output=True,
+                    check=True,
+                )
+                self.assertEqual(python_path.read_bytes(), rust_path.read_bytes())
 
     def test_toml_none_returns_write_error_without_raising(self):
         path = self.root / "settings.toml"
