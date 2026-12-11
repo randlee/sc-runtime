@@ -37,6 +37,10 @@ class LoadingTests(unittest.TestCase):
 
     def test_production_exports_and_installed_typing_without_pyyaml(self):
         self.assertEqual(
+            {name for name in dir(sc_config) if not name.startswith("_")},
+            {"load_standard", "load_files", "write_file"},
+        )
+        self.assertEqual(
             set(sc_config.__all__), {"load_standard", "load_files", "write_file"}
         )
         for old in [

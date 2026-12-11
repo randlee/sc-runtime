@@ -181,7 +181,7 @@ fn write_file(py: Python<'_>, path: PathBuf, value: &Bound<'_, PyAny>) -> PyResu
 
 /// Initialize the three Python functions. Rust consumers use sc-config directly.
 #[pymodule]
-#[pyo3(name = "sc_config")]
+#[pyo3(name = "_native")]
 pub fn python_module(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(load_standard, module)?)?;
     module.add_function(wrap_pyfunction!(load_files, module)?)?;
