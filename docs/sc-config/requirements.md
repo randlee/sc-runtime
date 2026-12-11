@@ -1449,7 +1449,7 @@ sorted otherwise (architect ruling, 2026-12-10, run-mol-kyq.5). Each
 ## NFR-CFG-0004: `sc-config` features and dependency tables
 
 **Status:** Active
-**Version:** 1.0.0
+**Version:** 1.1.0
 **Created:** 2026-12-10
 **Last Updated:** 2026-12-10
 **Owner:** sc-runtime maintainers
@@ -1458,8 +1458,8 @@ sorted otherwise (architect ruling, 2026-12-10, run-mol-kyq.5). Each
 
 **MUST statements:**
 
-- The `[features]` table of `crates/sc-config/Cargo.toml` MUST be exactly `default = []`, `yaml = ["dep:serde-saphyr"]` and `toml = ["dep:toml"]`.
-- The `[dev-dependencies]` table of `crates/sc-config/Cargo.toml` MUST be empty.
+- The `[features]` table of `crates/sc-config/Cargo.toml` MUST equal one exact set of entries: {`default = []`, `yaml = ["dep:serde-saphyr"]`, `toml = ["dep:toml"]`}.
+- The `[dev-dependencies]` table of `crates/sc-config/Cargo.toml` MUST be exactly `hexide-testing` (path `../hexide-testing`) and `tokio` (features `io-util`, `macros`, `rt`, `process`, `time`).
 
 **MUST NOT statements:**
 
@@ -1467,15 +1467,16 @@ sorted otherwise (architect ruling, 2026-12-10, run-mol-kyq.5). Each
 
 ### Rationale
 
-Split from NFR-CFG-0002 on 2026-12-10; the obligations are unchanged. Tests
-create a private directory under `std::env::temp_dir` and remove it when the
-test ends, so no test crate is needed.
+Split from NFR-CFG-0002 on 2026-12-10. The `[dev-dependencies]` statement was
+corrected on 2026-12-10 by the owner: the table has held `hexide-testing` and
+`tokio` since before phase-i, and `tests/process.rs` uses both. Tests create a
+private directory under `std::env::temp_dir` and remove it when the test ends.
 
 ### Success Criteria
 
 **Acceptance Criteria:**
 
-- [ ] Inspection of `crates/sc-config/Cargo.toml`: the `[features]` table is as stated, `[dev-dependencies]` is empty or absent, and there is no `[target.*.dependencies]` table.
+- [ ] Inspection of `crates/sc-config/Cargo.toml`: the `[features]` table is as stated, `[dev-dependencies]` holds exactly the `hexide-testing` and `tokio` entries as stated, and there is no `[target.*.dependencies]` table.
 
 ---
 
@@ -1552,8 +1553,8 @@ async `main` alike.
 1. `grep -rnE "async fn|\.await|impl Future|dyn Future" crates/sc-config/src`
    returns no match.
 2. `grep -rn "thread::spawn" crates/sc-config/src` returns no match, and
-   `grep -nE "tokio|async-std|futures|notify" crates/sc-config/Cargo.toml`
-   returns no match.
+   `cargo tree -p sc-config -e normal --prefix none` prints no line beginning
+   with `tokio `, `async-std `, `futures ` or `notify `.
 3. A test calls `Layers::load` from a plain `#[test]` function with no async
    runtime and asserts it returns `Ok`.
 4. A test loads, then rewrites `default.json` with a different value, and
