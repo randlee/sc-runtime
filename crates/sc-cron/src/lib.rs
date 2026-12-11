@@ -5,26 +5,30 @@ use sc_observability_types::Level::{Error, Info};
 use sc_storage::{Filter, Query, Transactional, Tx, Writer};
 use sc_storage::{StorageError, StorageErrorKind, StorageRow, StorageValue};
 use serde::{Deserialize, Serialize};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 use std::{collections::HashMap, num::NonZeroU64, time::Instant};
-use std::{
-    str::FromStr,
-    sync::{Arc, Mutex, PoisonError},
-};
 use tokio::{sync::Notify, task::JoinSet};
 use tokio_util::sync::CancellationToken;
 const DRAIN_GRACE: std::time::Duration = std::time::Duration::from_secs(5);
-pub type Timestamp = chrono::DateTime<chrono::Utc>;
+pub type Timestamp = jiff::Timestamp;
 
 #[derive(Clone, Debug)]
-pub struct CronExpr(String, cron::Schedule);
+pub struct CronExpr(String, croner::Cron);
 impl CronExpr {
     pub fn parse(s: &str) -> Result<Self, CronError> {
         let special = matches!(s, "@hourly" | "@daily" | "@weekly" | "@monthly" | "@yearly");
         if !special && !matches!(s.split_whitespace().count(), 6 | 7) {
             return Err(CronError::InvalidCron(s.into()));
         }
-        cron::Schedule::from_str(s)
+        croner::parser::CronParser::builder()
+            .seconds(croner::parser::Seconds::Required)
+            .year(croner::parser::Year::Optional)
+            .alternative_weekdays(true)
+            .dom_and_dow(true)
+            .sloppy_ranges(true)
+            .build()
+            .parse(s)
             .map(|x| Self(s.into(), x))
             .map_err(|_| CronError::InvalidCron(s.into()))
     }
@@ -32,7 +36,10 @@ impl CronExpr {
         &self.0
     }
     fn next(&self, after: Timestamp) -> Option<Timestamp> {
-        self.1.after(&after).next()
+        self.1
+            .find_next_occurrence(&after.to_zoned_datetime(jiff::tz::TimeZone::UTC), false)
+            .ok()
+            .map(|next| next.timestamp())
     }
 }
 impl Serialize for CronExpr {
@@ -155,10 +162,10 @@ struct SystemClock;
 #[async_trait::async_trait]
 impl Clock for SystemClock {
     fn now(&self) -> Timestamp {
-        chrono::Utc::now()
+        Timestamp::now()
     }
     async fn sleep_until(&self, t: Timestamp) {
-        let duration = (t - self.now()).to_std().unwrap_or_default();
+        let duration = Duration::try_from(t - self.now()).unwrap_or_default();
         tokio::time::sleep(duration).await; // allow: Clock adapter waits for its deadline (ADR-RUN-0011 point 6).
     }
 }
@@ -451,7 +458,7 @@ impl<S: Writer<Schedule> + Transactional + 'static> Cron<S> {
     ) -> Result<(), CronError> {
         while !cancel.is_cancelled() {
             let now = self.clock.now();
-            let mut next = now + chrono::Duration::days(1);
+            let mut next = now + jiff::SignedDuration::from_hours(24);
             // REQ-CRON-0110: a storage error is logged and retried a minute later.
             let log = |e: &dyn std::fmt::Debug| self.log_result(None, Some(format!("{e:?}")));
             let rows = self.storage.select(&Query::new(Filter::all())).await;
@@ -479,7 +486,7 @@ impl<S: Writer<Schedule> + Transactional + 'static> Cron<S> {
             tokio::select! {
                 _ = cancel.cancelled() => return Ok(()),
                 _ = self.wake.notified() => {},
-                _ = self.clock.sleep_until(if retry { next.min(now + chrono::Duration::minutes(1)) } else { next }) => {},
+                _ = self.clock.sleep_until(if retry { next.min(now + jiff::SignedDuration::from_mins(1)) } else { next }) => {},
                 result = tasks.join_next(), if !tasks.is_empty() => {
                     match result {
                         Some(Ok(Err(CronError::Storage(error)))) => self.log_result(None, Some(format!("{error:?}"))),
@@ -528,5 +535,5 @@ impl Drop for Activity {
 }
 
 fn due_after(cron: &CronExpr, now: Timestamp) -> Timestamp {
-    cron.next(now).unwrap_or(Timestamp::MAX_UTC)
+    cron.next(now).unwrap_or(Timestamp::MAX)
 }

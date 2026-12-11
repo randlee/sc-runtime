@@ -8,7 +8,7 @@ struct ManualClock;
 #[async_trait::async_trait]
 impl Clock for ManualClock {
     fn now(&self) -> Timestamp {
-        Timestamp::from_timestamp(1_700_000_000 / 60 * 60, 0).unwrap()
+        Timestamp::from_second(1_700_000_000 / 60 * 60).unwrap()
     }
     async fn sleep_until(&self, _: Timestamp) {
         std::future::pending().await
