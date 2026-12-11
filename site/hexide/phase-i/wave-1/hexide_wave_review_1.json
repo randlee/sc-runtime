@@ -1,0 +1,74 @@
+{
+  "success": true,
+  "reviewer": "hexide-bd-reviewer",
+  "mode": "conservative",
+  "scope": [
+    "crates/sc-config",
+    "crates/sc-config-py",
+    "crates/sc-cron",
+    "crates/sc-command",
+    "crates/sc-runtime"
+  ],
+  "frozen_head": "41e0320b3223dab1eb59a752cece080906d7c560",
+  "crates": [
+    {
+      "crate": "sc-config",
+      "lines": 1699,
+      "limit": 1000
+    },
+    {
+      "crate": "sc-config-py",
+      "lines": 177,
+      "limit": 1000
+    },
+    {
+      "crate": "sc-cron",
+      "lines": 527,
+      "limit": 620
+    },
+    {
+      "crate": "sc-command",
+      "lines": 815,
+      "limit": 1000
+    },
+    {
+      "crate": "sc-runtime",
+      "lines": 1303,
+      "limit": 1000
+    }
+  ],
+  "lines_reviewed_by_crate": {
+    "sc-config": 1699,
+    "sc-config-py": 177,
+    "sc-cron": 527,
+    "sc-command": 815,
+    "sc-runtime": 1303
+  },
+  "findings": [
+    {
+      "id": "run-mol-kyq.wave_end-quality_wave_review.1",
+      "severity": "minor",
+      "location": "docs/sc-command/requirements.md:187",
+      "summary": "Record says OpError.details is Option<serde_json::Value>; code is Option<Box<Value>> (crates/sc-command/src/error.rs:115).",
+      "net_line_delta": 0,
+      "outcome": "fixed c7de3f68259f8f9308d11527615b4c248d104b19"
+    },
+    {
+      "id": "run-mol-kyq.wave_end-quality_wave_review.2",
+      "severity": "minor",
+      "location": "crates/sc-cron/src/lib.rs:14",
+      "summary": "Public alias Timestamp = jiff::Timestamp (breaking change) is absent from sc-cron records.",
+      "net_line_delta": 4,
+      "outcome": "fixed 004d4816b2efc92377747ceb148c9d085510766a"
+    },
+    {
+      "id": "run-mol-kyq.wave_end-quality_wave_review.3",
+      "severity": "minor",
+      "location": "crates/sc-config/src/write.rs:36",
+      "summary": "write_file renames the temp file without sync_all, so the atomic replace is not crash-durable.",
+      "net_line_delta": 1,
+      "outcome": "fixed ed7a275bdd9a0145d8e3a8bbdf2a583093b6e03f"
+    }
+  ],
+  "net_line_delta": 5
+}
