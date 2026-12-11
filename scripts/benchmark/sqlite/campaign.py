@@ -36,7 +36,7 @@ def run_campaign() -> Path:
     subprocess.run(
         [
             "cargo",
-            "+1.98.1",
+            "+1.100.1",
             "build",
             "--release",
             "--locked",
