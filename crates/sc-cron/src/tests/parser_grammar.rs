@@ -1,7 +1,7 @@
 #![cfg(test)]
 use crate::{CronExpr, Timestamp};
 
-// REQ-CRON-0102, with grammar differences approved by pyr on 2026-12-10.
+// REQ-CRON-0102 and REQ-CRON-0113: grammar and aliases approved by pyr on 2026-12-10.
 // A present outer option means accepted; the inner option is the first UTC occurrence.
 #[test]
 fn croner_5_grammar_and_next_occurrences() {

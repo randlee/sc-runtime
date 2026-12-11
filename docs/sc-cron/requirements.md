@@ -101,12 +101,12 @@ Cron keeps its rows in the application's database through the storage traits and
 
 - [ ] A schedule written with `add` and read back with `list` has the same field values, against the SQLite adapter and an in-memory test adapter.
 
-## REQ-CRON-0102: add accepts atm-core's cron grammar and rejects anything else
+## REQ-CRON-0102: add accepts seconds-first cron fields and rejects any expression outside the required grammar
 
 **Status:** Proposed
-**Version:** 0.1.0
+**Version:** 0.2.0
 **Created:** 2026-12-06
-**Last Updated:** 2026-12-06
+**Last Updated:** 2026-12-10
 **Owner:** arch-ai
 
 ### Requirement Statement
@@ -115,17 +115,12 @@ Cron keeps its rows in the application's database through the storage traits and
 
 - `add` MUST accept a cron expression with six fields and seconds as the first field.
 - `add` MUST accept a cron expression with seven fields, seconds first and year last.
-- `add` MUST accept `@hourly`.
-- `add` MUST accept the alias `@daily`.
-- `add` MUST accept the alias `@weekly`.
-- `add` MUST accept the alias `@monthly`.
-- `add` MUST accept the alias `@yearly`.
 - When the cron expression does not use the required grammar, including any five-field expression, `add` MUST return `InvalidCron`.
 - When the cron expression does not use the required grammar, including any five-field expression, `add` MUST store no schedule row.
 
 ### Rationale
 
-The cron grammar is the same as atm-core's: the `cron` crate, with no jitter (phase-h PRD section 2, Cron grammar).
+The cron grammar is sc-cron's own: croner 5 on jiff 1.x, with seconds required, year optional, and the options `alternative_weekdays`, `dom_and_dow` and `sloppy_ranges`, and with no jitter (phase-h PRD section 2, Cron grammar; amended 2026-12-10). atm-core will inherit this grammar from sc-cron. Amended 2026-12-10: this replaces the `cron` crate. Its intended differences from `cron` 0.17 are that full weekday names such as `Sunday` are rejected, and that `L` (last day) and `#` (nth weekday) are accepted. The five aliases are in REQ-CRON-0113.
 
 ### Success Criteria
 
@@ -133,6 +128,30 @@ The cron grammar is the same as atm-core's: the `cron` crate, with no jitter (ph
 
 - [ ] `0 */5 * * * *` succeeds.
 - [ ] `*/5 * * * *` returns `InvalidCron` and `list` is unchanged.
+
+## REQ-CRON-0113: add accepts the five cron aliases
+
+**Status:** Proposed
+**Version:** 0.1.0
+**Created:** 2026-12-10
+**Last Updated:** 2026-12-10
+**Owner:** arch-ai
+
+### Requirement Statement
+
+**MUST statements:**
+
+- `add` MUST accept each cron alias.
+
+### Rationale
+
+Split from REQ-CRON-0102 on 2026-12-10 so that each record holds at most four statements; the obligations are unchanged. The aliases are part of the required grammar (phase-h PRD section 2, Cron grammar).
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] Each of `@hourly`, `@daily`, `@weekly`, `@monthly` and `@yearly` succeeds.
 
 ## REQ-CRON-0103: add rejects a job no registered invoker accepts
 
@@ -190,12 +209,12 @@ Every schedule can be enabled and disabled (phase-h PRD section 2, Enable/disabl
 
 - [ ] After `set_enabled(id, false)`, `list` shows `enabled = false`.
 
-## REQ-CRON-0105: run invokes each enabled schedule when due, skipping overlaps
+## REQ-CRON-0105: Each schedule stores its next due time from an explicit starting point
 
 **Status:** Proposed
-**Version:** 0.3.0
+**Version:** 0.4.0
 **Created:** 2026-12-06
-**Last Updated:** 2026-12-07
+**Last Updated:** 2026-12-10
 **Owner:** arch-ai
 
 ### Requirement Statement
@@ -205,11 +224,30 @@ Every schedule can be enabled and disabled (phase-h PRD section 2, Enable/disabl
 - Each schedule row MUST store `next_due_at`, the schedule's next due time.
 - `add` MUST initialize `next_due_at` to the first occurrence strictly after the add time.
 - When `set_enabled(id, true)` enables a disabled schedule, it MUST set `next_due_at` to the first occurrence strictly after the call time.
+
+### Rationale
+
+One persisted watermark drives normal, skipped and missed occurrences, and gives new and re-enabled schedules an explicit starting point. Amended 2026-12-07, wording amended 2026-12-10: a valid expression with no future occurrence, such as a finite year already past, is still accepted by `add` (REQ-CRON-0102); `next_due_at` then holds the maximum representable timestamp (jiff `Timestamp::MAX`) to mean no next occurrence. Split on 2026-12-10 with obligations unchanged: starting a due run is REQ-CRON-0114, advancing after a start is REQ-CRON-0115, and overlap is REQ-CRON-0116.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A schedule added at 12:00:30 has `next_due_at` 12:01:00.
+
+## REQ-CRON-0114: run starts each enabled schedule when due
+
+**Status:** Proposed
+**Version:** 0.1.0
+**Created:** 2026-12-10
+**Last Updated:** 2026-12-10
+**Owner:** arch-ai
+
+### Requirement Statement
+
+**MUST statements:**
+
 - `run` MUST start one run when an enabled schedule reaches `next_due_at` with no run in progress.
-- When the scheduler loop starts a run, `run` MUST store the first due time after the current time in `next_due_at`.
-- `run` MUST complete that store of `next_due_at` before the invocation completes.
-- When the clock reaches `next_due_at` while the preceding run of that schedule remains in progress, `run` MUST set `next_due_at` to the first due time after the current time.
-- When the clock reaches `next_due_at` while the preceding run of that schedule remains in progress, `run` MUST skip starting a run.
 
 **MUST NOT statements:**
 
@@ -218,17 +256,65 @@ Every schedule can be enabled and disabled (phase-h PRD section 2, Enable/disabl
 
 ### Rationale
 
-One persisted watermark drives normal, skipped and missed occurrences, and gives new and re-enabled schedules an explicit starting point. Overlap has one rule: skip a due time while the previous run is still going (phase-h PRD section 2, Overlap). One `run` loop owns a schedule table; two loops on one table may duplicate runs, which is acceptable (phase-h PRD section 2, Panics and crashes). Amended 2026-12-07: a valid expression with no future occurrence, such as a finite year already past, is still accepted by `add` (REQ-CRON-0102) but never started by `run`; `next_due_at` then holds the maximum representable timestamp (`Timestamp::MAX_UTC`) to mean no next occurrence. `trigger` (REQ-CRON-0107) is unaffected.
+Split from REQ-CRON-0105 on 2026-12-10; the obligations are unchanged. One `run` loop owns a schedule table; two loops on one table may duplicate runs, which is acceptable (phase-h PRD section 2, Panics and crashes). Amended 2026-12-07: a valid expression with no future occurrence, such as a finite year already past, is accepted by `add` (REQ-CRON-0102) but never started by `run`. `trigger` (REQ-CRON-0107) is unaffected.
 
 ### Success Criteria
 
 **Acceptance Criteria:**
 
 - [ ] With a manual clock advanced one minute at a time for 3 minutes, `0 * * * * *` runs 3 times.
-- [ ] With a run held open by the test, the next due time is skipped and `next_due_at` moves past it.
-- [ ] A schedule added at 12:00:30 has `next_due_at` 12:01:00.
 - [ ] A disabled schedule runs 0 times.
 - [ ] A schedule whose expression's last occurrence is in year 2020, added at a manual clock in 2023, is never started by `run`.
+
+## REQ-CRON-0115: run advances next_due_at when it starts a run
+
+**Status:** Proposed
+**Version:** 0.1.0
+**Created:** 2026-12-10
+**Last Updated:** 2026-12-10
+**Owner:** arch-ai
+
+### Requirement Statement
+
+**MUST statements:**
+
+- When the scheduler loop starts a run, `run` MUST store the first due time after the current time in `next_due_at`.
+- `run` MUST complete that store of `next_due_at` before the invocation completes.
+
+### Rationale
+
+Split from REQ-CRON-0105 on 2026-12-10; the obligations are unchanged.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] With `0 * * * * *` and a run held open by the test that `run` started at 12:00:00 on a manual clock, `next_due_at` is 12:01:00 before that run completes.
+
+## REQ-CRON-0116: run skips a due time while the previous run is in progress
+
+**Status:** Proposed
+**Version:** 0.1.0
+**Created:** 2026-12-10
+**Last Updated:** 2026-12-10
+**Owner:** arch-ai
+
+### Requirement Statement
+
+**MUST statements:**
+
+- When the clock reaches `next_due_at` while the preceding run of that schedule remains in progress, `run` MUST set `next_due_at` to the first due time after the current time.
+- When the clock reaches `next_due_at` while the preceding run of that schedule remains in progress, `run` MUST skip starting a run.
+
+### Rationale
+
+Split from REQ-CRON-0105 on 2026-12-10; the obligations are unchanged. Overlap has one rule: skip a due time while the previous run is still going (phase-h PRD section 2, Overlap).
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] With a run held open by the test, the next due time is skipped and `next_due_at` moves past it.
 
 ## REQ-CRON-0106: A schedule that missed due times runs once
 
@@ -247,7 +333,7 @@ One persisted watermark drives normal, skipped and missed occurrences, and gives
 
 ### Rationale
 
-After a restart, a schedule that missed one or more times runs once (phase-h PRD section 2, Downtime). Because `next_due_at` is persisted and REQ-CRON-0105 advances it past the current time on each run, this holds for a schedule that never ran before the restart too.
+After a restart, a schedule that missed one or more times runs once (phase-h PRD section 2, Downtime). Because `next_due_at` is persisted and REQ-CRON-0115 advances it past the current time on each run (REQ-CRON-0116 when a run is still in progress), this holds for a schedule that never ran before the restart too.
 
 ### Success Criteria
 

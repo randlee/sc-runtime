@@ -1,0 +1,5 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+
+<urn:judge-jev:definition:req-cron-0113-0> a jj:Definition ; jj:term "cron alias" ; jj:text "One of the five cron expressions @hourly, @daily, @weekly, @monthly and @yearly." ; jj:source "docs/plans/phase-h/sc-cron-split-prd.md" ; jj:attachedTo <urn:judge-jev:attachment:req-cron-0113-0> .
+<urn:judge-jev:attachment:req-cron-0113-0> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0113> .
+<urn:judge-jev:attachment:req-cron-0113-1> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:39> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0113> .

@@ -1,0 +1,22 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+
+# Attachments for the 2026-12-10 split of REQ-CRON-0105 into 0105 and 0114-0116.
+
+<urn:judge-jev:attachment:cron-split-1210/REQ-CRON-0114-0> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:44> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0114> .
+<urn:judge-jev:attachment:cron-split-1210/REQ-CRON-0114-1> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:46> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0114> .
+<urn:judge-jev:attachment:cron-split-1210/REQ-CRON-0114-2> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:47> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0114> .
+<urn:judge-jev:attachment:cron-split-1210/REQ-CRON-0114-3> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:rev3:0> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0114> .
+<urn:judge-jev:attachment:cron-split-1210/REQ-CRON-0114-4> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:29> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0114> .
+<urn:judge-jev:attachment:cron-split-1210/REQ-CRON-0114-5> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:13> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0114> .
+<urn:judge-jev:attachment:cron-split-1210/REQ-CRON-0114-6> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:21> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0114> .
+<urn:judge-jev:attachment:cron-split-1210/REQ-CRON-0114-7> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:25> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0114> .
+<urn:judge-jev:attachment:cron-split-1210/REQ-CRON-0115-0> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:28> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0115> .
+<urn:judge-jev:attachment:cron-split-1210/REQ-CRON-0115-1> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:44> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0115> .
+<urn:judge-jev:attachment:cron-split-1210/REQ-CRON-0115-2> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:31> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0115> .
+<urn:judge-jev:attachment:cron-split-1210/REQ-CRON-0115-3> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:rev3:0> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0115> .
+<urn:judge-jev:attachment:cron-split-1210/REQ-CRON-0116-0> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:32> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0116> .
+<urn:judge-jev:attachment:cron-split-1210/REQ-CRON-0116-1> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:rev3:0> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0116> .
+<urn:judge-jev:attachment:cron-split-1210/REQ-CRON-0116-2> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:44> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0116> .
+<urn:judge-jev:attachment:cron-split-1210/REQ-CRON-0116-3> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:46> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0116> .
+<urn:judge-jev:attachment:cron-split-1210/REQ-CRON-0116-4> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:31> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0116> .
+<urn:judge-jev:attachment:cron-split-1210/REQ-CRON-0105-0> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:24> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0105> .
