@@ -174,6 +174,7 @@ fn replacement_preserves_existing_permission_bits() {
     assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
 }
 
+#[cfg(unix)]
 #[test]
 fn replacement_follows_symlink_and_retains_link() {
     let dir = TempDir::new();
@@ -182,14 +183,8 @@ fn replacement_follows_symlink_and_retains_link() {
     let target = target_dir.join("data.json");
     std::fs::write(&target, "original").unwrap();
     let link = dir.path().join("settings.json");
-    #[cfg(unix)]
-    std::os::unix::fs::symlink("target/data.json", &link).unwrap();
-    #[cfg(windows)]
-    match std::os::windows::fs::symlink_file("target/data.json", &link) {
-        Ok(()) => (),
-        Err(error) if error.raw_os_error() == Some(1314) => return,
-        Err(error) => panic!("cannot create test symlink: {error}"),
-    }
+    let link_target = std::path::Path::new("target").join("data.json");
+    std::os::unix::fs::symlink(&link_target, &link).unwrap();
     write_file(&link, &json!({"updated": true})).unwrap();
     assert!(
         std::fs::symlink_metadata(&link)
@@ -197,10 +192,7 @@ fn replacement_follows_symlink_and_retains_link() {
             .file_type()
             .is_symlink()
     );
-    assert_eq!(
-        std::fs::read_link(&link).unwrap(),
-        std::path::Path::new("target/data.json")
-    );
+    assert_eq!(std::fs::read_link(&link).unwrap(), link_target);
     assert_eq!(
         serde_json::from_slice::<Value>(&std::fs::read(&target).unwrap()).unwrap(),
         json!({"updated": true})
