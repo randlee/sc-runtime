@@ -44,6 +44,12 @@ fn environment(
     Ok(values.into_iter().collect())
 }
 
+fn failure(error: ConfigError) -> Value {
+    json!({"ok": false, "error": {
+        "code": error.code(), "message": error.to_string(), "recovery": error.recovery()
+    }})
+}
+
 fn outcome(load: impl FnOnce() -> Result<Resolved, ConfigError>) -> Value {
     let result = load().and_then(|resolved| {
         let rows: Vec<_> = resolved
@@ -57,9 +63,7 @@ fn outcome(load: impl FnOnce() -> Result<Resolved, ConfigError>) -> Value {
     });
     match result {
         Ok(value) => value,
-        Err(error) => json!({"ok": false, "error": {
-            "code": error.code(), "message": error.to_string(), "recovery": error.recovery()
-        }}),
+        Err(error) => failure(error),
     }
 }
 
@@ -174,9 +178,7 @@ fn write_file(py: Python<'_>, path: PathBuf, value: &Bound<'_, PyAny>) -> PyResu
     let value = decode(Some(value))?.unwrap_or(Value::Null);
     let result = match sc_config::write_file(&path, &value) {
         Ok(()) => json!({"ok": true, "value": null, "provenance": []}),
-        Err(error) => json!({"ok": false, "error": {
-            "code": error.code(), "message": error.to_string(), "recovery": error.recovery()
-        }}),
+        Err(error) => failure(error),
     };
     finish(py, result)
 }
