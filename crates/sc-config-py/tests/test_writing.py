@@ -1,12 +1,52 @@
 """Real file writes through the Python binding, decoded by the Rust loaders."""
 
+from contextlib import redirect_stderr, redirect_stdout
+from io import StringIO
 import json
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import unittest
+from unittest import mock
+
+import run_wheel_checks as checks
 
 import sc_config
+
+
+class ReferenceBuildTests(unittest.TestCase):
+    def test_compiler_environment_keeps_sdk_discovery_without_application_flags(self):
+        supplied = {
+            "PATH": "compiler-bin",
+            "ProgramFiles(x86)": "visual-studio-discovery",
+            "LIB": "sdk-libraries",
+            "INCLUDE": "sdk-headers",
+            "VCToolsInstallDir": "vc-tools",
+            "WindowsSdkDir": "sdk",
+            "GIT_CONFIG_COUNT": "1",
+            "APPLICATION_FLAG": "private",
+        }
+        with mock.patch.dict(checks.os.environ, supplied, clear=True):
+            environment = checks.compiler_environment()
+        for name in supplied.keys() - {"GIT_CONFIG_COUNT", "APPLICATION_FLAG"}:
+            self.assertEqual(environment[name], supplied[name])
+        self.assertNotIn("GIT_CONFIG_COUNT", environment)
+        self.assertNotIn("APPLICATION_FLAG", environment)
+
+    def test_reference_build_failure_prints_complete_compiler_output(self):
+        stdout, stderr = "compiler diagnostic\n" * 100, "linker failure\n" * 100
+        result = subprocess.CompletedProcess(["cargo"], 101, stdout, stderr)
+        out, err = StringIO(), StringIO()
+        with (
+            mock.patch.object(subprocess, "run", return_value=result),
+            redirect_stdout(out),
+            redirect_stderr(err),
+            self.assertRaises(subprocess.CalledProcessError),
+        ):
+            WritingTests.setUpClass()
+        self.assertEqual(out.getvalue(), stdout + "\n")
+        self.assertEqual(err.getvalue(), stderr + "\n")
 
 
 class WritingTests(unittest.TestCase):
@@ -26,8 +66,11 @@ class WritingTests(unittest.TestCase):
             cwd=Path(__file__).resolve().parents[3],
             text=True,
             capture_output=True,
-            check=True,
         )
+        if built.returncode:
+            print(built.stdout, file=sys.stdout, flush=True)
+            print(built.stderr, file=sys.stderr, flush=True)
+            built.check_returncode()
         artifacts = [json.loads(line) for line in built.stdout.splitlines()]
         executables = [
             artifact["executable"]

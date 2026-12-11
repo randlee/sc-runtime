@@ -171,6 +171,7 @@ def check_sdist_wheel(checks, directory, platform, output):
         "-q",
         CRATE / "tests",
         timeout=checks._owned.FAILURE_GUARD,
+        env=checks.compiler_environment(),
     )
     checks.wheel(directory, platform)
 

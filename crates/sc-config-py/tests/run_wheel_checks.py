@@ -47,6 +47,36 @@ def run(*args, timeout, env=None):
     return result
 
 
+def compiler_environment():
+    """Keep test isolation plus the Windows compiler/SDK discovery settings."""
+    names = {
+        "include",
+        "lib",
+        "libpath",
+        "programfiles",
+        "programfiles(x86)",
+        "programw6432",
+        "vsinstalldir",
+        "vcinstalldir",
+        "vctoolsinstalldir",
+        "vctoolsversion",
+        "windowssdkdir",
+        "windowssdkversion",
+        "windowssdkbinpath",
+        "windowssdkverbinpath",
+        "universalcrtsdkdir",
+        "ucrtversion",
+        "vscmd_arg_tgt_arch",
+        "vscmd_arg_host_arch",
+        "vs160comntools",
+        "vs170comntools",
+    }
+    return {
+        **_owned.tool_environment(),
+        **{key: value for key, value in os.environ.items() if key.lower() in names},
+    }
+
+
 def _provision_pyright(python):
     """Fetch the declared tools and initialize Node before guarded checks."""
     for command in (
@@ -140,7 +170,15 @@ def main(argv=None):
         timeout=_owned.FAILURE_GUARD,
         env=_pyright_environment(),
     )
-    run(python, "-m", "pytest", "-q", ROOT / "tests", timeout=_owned.FAILURE_GUARD)
+    run(
+        python,
+        "-m",
+        "pytest",
+        "-q",
+        ROOT / "tests",
+        timeout=_owned.FAILURE_GUARD,
+        env=compiler_environment(),
+    )
 
 
 if __name__ == "__main__":
