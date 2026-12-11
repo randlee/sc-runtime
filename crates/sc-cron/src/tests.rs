@@ -857,3 +857,26 @@ async fn shutdown_stops_waiting_for_a_job_that_ignores_cancel_after_the_grace() 
 
 #[path = "tests/parser_grammar.rs"]
 mod parser_grammar;
+
+#[test]
+fn cron_error_displays_each_variant_and_exposes_storage_source() {
+    use std::error::Error as _;
+    assert_eq!(
+        CronError::InvalidCron("* *".into()).to_string(),
+        "invalid cron expression `* *`"
+    );
+    assert_eq!(
+        CronError::NotFound(ScheduleId::from(7)).to_string(),
+        "schedule 7 not found"
+    );
+    assert_eq!(
+        CronError::LimitReached { limit: 3 }.to_string(),
+        "schedule limit 3 reached"
+    );
+    let storage = StorageError::invalid("bad row");
+    let expected = format!("storage failed: {storage}");
+    let error = CronError::from(storage);
+    assert_eq!(error.to_string(), expected);
+    assert!(error.source().unwrap().to_string().contains("bad row"));
+    assert!(CronError::LimitReached { limit: 3 }.source().is_none());
+}

@@ -10,6 +10,10 @@ impl core::convert::From<sc_invoke::InvokeError> for sc_cron::CronError
 pub fn sc_cron::CronError::from(sc_invoke::InvokeError) -> Self
 impl core::convert::From<sc_storage::error::StorageError> for sc_cron::CronError
 pub fn sc_cron::CronError::from(sc_storage::error::StorageError) -> Self
+impl core::error::Error for sc_cron::CronError
+pub fn sc_cron::CronError::source(&self) -> core::option::Option<&(dyn core::error::Error + 'static)>
+impl core::fmt::Display for sc_cron::CronError
+pub fn sc_cron::CronError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub enum sc_cron::LogLevel
 pub sc_cron::LogLevel::All
 pub sc_cron::LogLevel::Errors

@@ -50,8 +50,7 @@ impl Serialize for CronExpr {
 }
 impl<'de> Deserialize<'de> for CronExpr {
     fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        Self::parse(&String::deserialize(d)?)
-            .map_err(|e| serde::de::Error::custom(format!("{e:?}")))
+        Self::parse(&String::deserialize(d)?).map_err(serde::de::Error::custom)
     }
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -91,6 +90,26 @@ pub enum CronError {
     NotFound(ScheduleId),
     Storage(StorageError),
     LimitReached { limit: u64 },
+}
+impl std::fmt::Display for CronError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::InvalidCron(expr) => write!(f, "invalid cron expression `{expr}`"),
+            Self::Invoke(e) => write!(f, "invocation failed: {e}"),
+            Self::NotFound(id) => write!(f, "schedule {} not found", id.0),
+            Self::Storage(e) => write!(f, "storage failed: {e}"),
+            Self::LimitReached { limit } => write!(f, "schedule limit {limit} reached"),
+        }
+    }
+}
+impl std::error::Error for CronError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Invoke(e) => Some(e),
+            Self::Storage(e) => Some(e),
+            _ => None,
+        }
+    }
 }
 impl From<StorageError> for CronError {
     fn from(e: StorageError) -> Self {
@@ -461,7 +480,7 @@ impl<S: Writer<Schedule> + Transactional + 'static> Cron<S> {
             let now = self.clock.now();
             let mut next = now + jiff::SignedDuration::from_hours(24);
             // REQ-CRON-0110: a storage error is logged and retried a minute later.
-            let log = |e: &dyn std::fmt::Debug| self.log_result(None, Some(format!("{e:?}")));
+            let log = |e: &dyn std::fmt::Display| self.log_result(None, Some(e.to_string()));
             let rows = self.storage.select(&Query::new(Filter::all())).await;
             let mut retry = rows.as_ref().map_err(|e| log(e)).is_err();
             for mut row in rows.unwrap_or_default().into_iter().filter(|r| r.enabled) {
@@ -490,8 +509,8 @@ impl<S: Writer<Schedule> + Transactional + 'static> Cron<S> {
                 _ = self.clock.sleep_until(if retry { next.min(now + jiff::SignedDuration::from_mins(1)) } else { next }) => {},
                 result = tasks.join_next(), if !tasks.is_empty() => {
                     match result {
-                        Some(Ok(Err(CronError::Storage(error)))) => self.log_result(None, Some(format!("{error:?}"))),
-                        Some(Err(error)) => self.log_result(None, Some(format!("{error:?}"))),
+                        Some(Ok(Err(CronError::Storage(error)))) => self.log_result(None, Some(error.to_string())),
+                        Some(Err(error)) => self.log_result(None, Some(error.to_string())),
                         _ => {},
                     }
                 }
