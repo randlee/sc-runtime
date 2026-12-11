@@ -153,3 +153,79 @@ fn failed_rename_or_missing_parent_returns_write_and_cleans_temp() {
     assert!(error.to_string().contains("file.json"));
     assert!(!absent.exists());
 }
+
+#[cfg(unix)]
+#[test]
+fn replacement_preserves_existing_permission_bits() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = TempDir::new();
+    let path = dir.path().join("private.json");
+    std::fs::write(&path, "original").unwrap();
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).unwrap();
+    write_file(&path, &json!({"updated": true})).unwrap();
+    assert_eq!(
+        std::fs::metadata(&path).unwrap().permissions().mode() & 0o7777,
+        0o600
+    );
+    assert_eq!(
+        serde_json::from_slice::<Value>(&std::fs::read(&path).unwrap()).unwrap(),
+        json!({"updated": true})
+    );
+    assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
+}
+
+#[test]
+fn replacement_follows_symlink_and_retains_link() {
+    let dir = TempDir::new();
+    let target_dir = dir.path().join("target");
+    std::fs::create_dir(&target_dir).unwrap();
+    let target = target_dir.join("data.json");
+    std::fs::write(&target, "original").unwrap();
+    let link = dir.path().join("settings.json");
+    #[cfg(unix)]
+    std::os::unix::fs::symlink("target/data.json", &link).unwrap();
+    #[cfg(windows)]
+    match std::os::windows::fs::symlink_file("target/data.json", &link) {
+        Ok(()) => (),
+        Err(error) if error.raw_os_error() == Some(1314) => return,
+        Err(error) => panic!("cannot create test symlink: {error}"),
+    }
+    write_file(&link, &json!({"updated": true})).unwrap();
+    assert!(
+        std::fs::symlink_metadata(&link)
+            .unwrap()
+            .file_type()
+            .is_symlink()
+    );
+    assert_eq!(
+        std::fs::read_link(&link).unwrap(),
+        std::path::Path::new("target/data.json")
+    );
+    assert_eq!(
+        serde_json::from_slice::<Value>(&std::fs::read(&target).unwrap()).unwrap(),
+        json!({"updated": true})
+    );
+    assert_eq!(std::fs::read_dir(&target_dir).unwrap().count(), 1);
+    assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 2);
+}
+
+#[cfg(unix)]
+#[test]
+fn replacement_follows_dangling_symlink_to_new_target() {
+    let dir = TempDir::new();
+    let target = dir.path().join("new.json");
+    let link = dir.path().join("settings.json");
+    std::os::unix::fs::symlink("new.json", &link).unwrap();
+    write_file(&link, &json!({"created": true})).unwrap();
+    assert!(
+        std::fs::symlink_metadata(&link)
+            .unwrap()
+            .file_type()
+            .is_symlink()
+    );
+    assert_eq!(
+        serde_json::from_slice::<Value>(&std::fs::read(&target).unwrap()).unwrap(),
+        json!({"created": true})
+    );
+    assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 2);
+}

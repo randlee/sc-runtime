@@ -1179,30 +1179,37 @@ Owner ruling, 2026-12-10 (GitHub #419): a file read and written back keeps its k
 
 ---
 
-## REQ-CFG-0015: `write_file` replaces the file atomically
+## REQ-CFG-0015: `write_file` replaces the destination atomically
 
 **Status:** Active
-**Version:** 0.2.0
+**Version:** 0.3.0
 **Created:** 2026-12-10
-**Last Updated:** 2026-12-10
+**Last Updated:** 2026-12-11
 **Owner:** sc-runtime maintainers
 
 ### Requirement Statement
 
+Definitions: The destination is `path` after following symbolic links, or `path` itself when it is not a symbolic link.
+
 **MUST statements:**
 
-- `sc_config::write_file` MUST write the new content to a temporary file in the directory that holds `path`.
-- `sc_config::write_file` MUST replace `path` by renaming that temporary file over `path`.
+- `sc_config::write_file` MUST write the new content to a temporary file in the directory that holds the destination.
+- `sc_config::write_file` MUST replace the destination by renaming that temporary file over it.
+
+- When the destination already exists, `sc_config::write_file` MUST preserve its permission bits.
+- When `path` is a symbolic link, `sc_config::write_file` MUST leave that symbolic link in place.
 
 ### Rationale
 
-Owner ruling, 2026-12-10 (GitHub #419). A reader never sees a half-written file, because a rename within one directory replaces the target in one step. What a failed write returns and leaves behind is [REQ-CFG-0018](requirements.md).
+Owner rulings, 2026-12-10 (GitHub #419) and 2026-12-11. Existing permissions and symbolic links survive replacement; new files retain the existing creation behavior. A reader never sees a half-written file, because a rename within one directory replaces the target in one step. What a failed write returns and leaves behind is [REQ-CFG-0018](requirements.md).
 
 ### Success Criteria
 
 **Acceptance Criteria:**
 
-- [ ] After a successful write, `path` holds the new content and the directory holds no other file.
+- [ ] After a successful write, the destination holds the new content and no temporary file remains.
+- [ ] On Unix, writing over a file with mode `0600` leaves its mode `0600`.
+- [ ] Writing through a symbolic link updates its resolved target while the link remains in place.
 
 ---
 

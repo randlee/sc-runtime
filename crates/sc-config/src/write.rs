@@ -33,18 +33,49 @@ fn replace_with(
         path: path.to_owned(),
         message: error.to_string(),
     };
-    let parent = path
+    let destination = resolve_destination(path).map_err(error)?;
+    let permissions = match fs::metadata(&destination) {
+        Ok(metadata) => Some(metadata.permissions()),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => None,
+        Err(failure) => return Err(error(failure)),
+    };
+    let parent = destination
         .parent()
         .filter(|parent| !parent.as_os_str().is_empty())
         .unwrap_or(Path::new("."));
     let (temp_path, mut file) = create_temp(parent).map_err(error)?;
-    let result = write(&mut file).and_then(|()| file.sync_all());
+    let result = (|| {
+        if let Some(permissions) = &permissions {
+            file.set_permissions(permissions.clone())?;
+        }
+        write(&mut file)?;
+        if let Some(permissions) = permissions {
+            file.set_permissions(permissions)?;
+        }
+        file.sync_all()
+    })();
     drop(file);
-    let result = result.and_then(|()| fs::rename(&temp_path, path));
+    let result = result.and_then(|()| fs::rename(&temp_path, &destination));
     if result.is_err() {
         let _ = fs::remove_file(&temp_path);
     }
     result.map_err(error)
+}
+
+fn resolve_destination(path: &Path) -> io::Result<PathBuf> {
+    match fs::symlink_metadata(path) {
+        Ok(metadata) if metadata.file_type().is_symlink() => match fs::canonicalize(path) {
+            Ok(target) => Ok(target),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                let target = fs::read_link(path)?;
+                resolve_destination(&path.parent().unwrap_or(Path::new(".")).join(target))
+            }
+            Err(error) => Err(error),
+        },
+        Ok(_) => Ok(path.to_owned()),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(path.to_owned()),
+        Err(error) => Err(error),
+    }
 }
 
 fn create_temp(parent: &Path) -> io::Result<(PathBuf, File)> {
