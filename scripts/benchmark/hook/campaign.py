@@ -142,7 +142,7 @@ def run_campaign() -> dict:
     require_clean_source(ROOT)
     sha = command("git", "rev-parse", "HEAD")
     tag = benchmark_tag(ROOT)
-    rustc = command("rustup", "run", "1.98.1", "rustc", "--version")
+    rustc = command("rustup", "run", "1.100.1", "rustc", "--version")
     now = datetime.now(timezone.utc)
     ident = now.strftime("%Y%m%dT%H%M%SZ") + "-" + host
     payload = {
@@ -167,7 +167,7 @@ def run_campaign() -> dict:
         result = subprocess.run(
             [
                 "cargo",
-                "+1.98.1",
+                "+1.100.1",
                 "run",
                 "--release",
                 "--locked",
