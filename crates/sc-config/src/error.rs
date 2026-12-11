@@ -12,6 +12,13 @@ use crate::provenance::Source;
 #[derive(Debug)]
 #[non_exhaustive]
 pub enum ConfigError {
+    /// A configuration file could not be written.
+    Write {
+        /// Intended destination.
+        path: PathBuf,
+        /// Serialization or I/O error.
+        message: String,
+    },
     /// A required configuration file is absent.
     MissingDefault {
         /// Full path that was looked up.
@@ -104,6 +111,7 @@ impl ConfigError {
     /// Returns the stable code for this failure.
     pub fn code(&self) -> &'static str {
         match self {
+            Self::Write { .. } => "CFG.WRITE",
             Self::MissingDefault { .. } => "CFG.MISSING_DEFAULT",
             Self::Read { .. } => "CFG.READ",
             Self::Parse { .. } => "CFG.PARSE",
@@ -121,6 +129,9 @@ impl ConfigError {
     /// Returns the recovery step for this failure.
     pub fn recovery(&self) -> &'static str {
         match self {
+            Self::Write { .. } => {
+                "For a TOML path, remove null values and pass an object as the root; otherwise make the directory writable and write again. The original file is unchanged."
+            }
             Self::MissingDefault { .. } => "Create that file and load again.",
             Self::Read { .. } => {
                 "Make the file readable, or replace a directory at that path with a file."
@@ -153,6 +164,9 @@ impl ConfigError {
 
     fn fmt_cause(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::Write { path, message } => {
+                write!(formatter, "cannot write {}: {message}", path.display())
+            }
             Self::MissingDefault { path } => write!(
                 formatter,
                 "required configuration file not found: {}",
