@@ -156,6 +156,21 @@ fn failed_rename_or_missing_parent_returns_write_and_cleans_temp() {
 
 #[cfg(unix)]
 #[test]
+fn replacement_preserves_setuid_permission_bit() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = TempDir::new();
+    let path = dir.path().join("setuid.json");
+    std::fs::write(&path, "original").unwrap();
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o4755)).unwrap();
+    write_file(&path, &json!({"value": 1})).unwrap();
+    assert_eq!(
+        std::fs::metadata(&path).unwrap().permissions().mode() & 0o7777,
+        0o4755
+    );
+}
+
+#[cfg(unix)]
+#[test]
 fn replacement_preserves_existing_permission_bits() {
     use std::os::unix::fs::PermissionsExt;
     let dir = TempDir::new();
