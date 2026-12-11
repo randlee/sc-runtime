@@ -16,17 +16,13 @@ type Aliases = HashMap<String, Vec<String>>;
 type Accepts = HashMap<String, Vec<Vec<String>>>;
 type Environment = HashMap<OsString, OsString>;
 
-fn decode(value: Option<&Bound<'_, PyAny>>) -> PyResult<Option<Value>> {
-    value
-        .map(|value| {
-            let text: String = value
-                .py()
-                .import("json")?
-                .call_method1("dumps", (value,))?
-                .extract()?;
-            serde_json::from_str(&text).map_err(|error| PyValueError::new_err(error.to_string()))
-        })
-        .transpose()
+fn decode(value: &Bound<'_, PyAny>) -> PyResult<Value> {
+    let text: String = value
+        .py()
+        .import("json")?
+        .call_method1("dumps", (value,))?
+        .extract()?;
+    serde_json::from_str(&text).map_err(|error| PyValueError::new_err(error.to_string()))
 }
 
 fn environment(
@@ -94,8 +90,8 @@ fn load_standard(
     defaults: Option<&Bound<'_, PyAny>>,
     flags: Option<&Bound<'_, PyAny>>,
 ) -> PyResult<Py<PyAny>> {
-    let defaults = decode(defaults)?;
-    let flags = decode(flags)?;
+    let defaults = defaults.map(decode).transpose()?;
+    let flags = flags.map(decode).transpose()?;
     let environment = self::environment(py, environment)?;
     let result = outcome(|| {
         let family = AppName::new(family)?;
@@ -153,7 +149,7 @@ fn load_files(
     env_prefixes: Option<Vec<String>>,
     defaults: Option<&Bound<'_, PyAny>>,
 ) -> PyResult<Py<PyAny>> {
-    let defaults = decode(defaults)?;
+    let defaults = defaults.map(decode).transpose()?;
     let environment = self::environment(py, environment)?;
     let result = outcome(|| {
         let mut layers = Layers::new();
@@ -175,7 +171,7 @@ fn load_files(
 /// Write one configuration value through the core serializer and atomic file writer.
 #[pyfunction]
 fn write_file(py: Python<'_>, path: PathBuf, value: &Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
-    let value = decode(Some(value))?.unwrap_or(Value::Null);
+    let value = decode(value)?;
     let result = match sc_config::write_file(&path, &value) {
         Ok(()) => json!({"ok": true, "value": null, "provenance": []}),
         Err(error) => failure(error),
