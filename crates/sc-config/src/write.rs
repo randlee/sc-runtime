@@ -38,7 +38,7 @@ fn replace_with(
         .filter(|parent| !parent.as_os_str().is_empty())
         .unwrap_or(Path::new("."));
     let (temp_path, mut file) = create_temp(parent).map_err(error)?;
-    let result = write(&mut file);
+    let result = write(&mut file).and_then(|()| file.sync_all());
     drop(file);
     let result = result.and_then(|()| fs::rename(&temp_path, path));
     if result.is_err() {
