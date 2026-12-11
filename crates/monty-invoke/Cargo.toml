@@ -14,8 +14,8 @@ rust-version.workspace = true
 [dependencies]
 sc-invoke = { workspace = true }
 async-trait = "0.1.89"
-monty = "=1.6.0"
-monty-types = "=1.6.0"
+monty = "=1.7.0"
+monty-types = "=1.7.0"
 serde_json = "1.0.154"
 sha2 = "0.10.9"
 tokio = { version = "1.54.1", features = ["rt"] }
