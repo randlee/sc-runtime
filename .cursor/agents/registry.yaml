@@ -1,0 +1,65 @@
+agents:
+  anchor-cleanup-proposer:
+    version: 0.16.1
+    path: .cursor/agents/anchor-cleanup-proposer.md
+  anchor-plan-review:
+    version: 0.16.1
+    path: .cursor/agents/anchor-plan-review.md
+  anchor-sprint-review:
+    version: 0.16.1
+    path: .cursor/agents/anchor-sprint-review.md
+  anchor-tuning:
+    version: 0.16.1
+    path: .cursor/agents/anchor-tuning.md
+  cursor-quality-mgr:
+    path: .cursor/agents/cursor-quality-mgr.md
+  hexide-bd-planner:
+    version: 0.1.0
+    path: agents/hexide-bd-planner.md
+  hexide-bd-reviewer-aggressive:
+    version: 0.2.0
+    path: agents/hexide-bd-reviewer-aggressive.md
+  hexide-bd-reviewer:
+    version: 0.4.1
+    path: agents/hexide-bd-reviewer.md
+  hexide-bd-simplify:
+    version: 0.1.0
+    path: agents/hexide-bd-simplify.md
+  jev-fix-proposer:
+    version: 0.12.9
+    path: .cursor/agents/jev-fix-proposer.md
+  publisher:
+    path: .cursor/agents/publisher.md
+  req-author:
+    version: 0.12.9
+    path: .cursor/agents/req-author.md
+  rust-architect:
+    version: 0.16.1
+    path: .cursor/agents/rust-architect.md
+  rust-best-practices-agent:
+    version: 0.16.1
+    path: .cursor/agents/rust-best-practices-agent.md
+  rust-code-explorer:
+    version: 0.16.1
+    path: .cursor/agents/rust-code-explorer.md
+  rust-code-reviewer:
+    version: 0.16.1
+    path: .cursor/agents/rust-code-reviewer.md
+  rust-developer:
+    version: 0.16.1
+    path: .cursor/agents/rust-developer.md
+  rust-qa-agent:
+    version: 0.16.1
+    path: .cursor/agents/rust-qa-agent.md
+  rust-service-hardening-agent:
+    version: 0.16.1
+    path: .cursor/agents/rust-service-hardening-agent.md
+skills:
+  hexide-bd:
+    depends_on:
+      hexide-bd-reviewer: 0.x
+      hexide-bd-simplify: 0.x
+  hexide-bd-planning:
+    depends_on:
+      hexide-bd-planner: 0.x
+      hexide-bd-reviewer: 0.x

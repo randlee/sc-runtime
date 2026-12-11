@@ -16,13 +16,13 @@
 4. **Findings:** next-wave dev-fix/finder-QA pairs follow ADR-HXB-0001.
 5. **FINAL wave:** use ADR-HXB-0001’s freeze and conservative fix-only-wave loop; never patch the frozen wave.
 6. Each fix and finding reference each other (17:43 c).
-7. **Phase end:** lead assigns quality-mgr the post-mortem; it accounts for every finding and confirms completion (17:43 d).
+7. **Phase end:** lead assigns quality-mgr the findings audit; it accounts for every finding and confirms completion (17:43 d).
 8. Final-wave findings must be small, focused and verifiable per bead, or the phase never converges (16:58).
 9. **Work inside a wave** (Rand 15:03, 15:06 and 15:07, 3 Dec 2026; review-cadence sizing relayed by arch-ai, message 01M8Z2HZ5TARY8ADBWED0CP05V):
    - A wave is a review cycle, not a dependency step. Size by review cadence; put parallelism in worktrees/subagents, not extra waves. Waves may hold many beads, including same-crate dependent chains ordered with `bd dep add <later> <earlier>`, worked sequentially by one dev.
    - Dispatch follows REQ-HXB-0001. Parallel agents use separate worktrees on different crates, coordinate, and merge into the wave's main worktree without PRs.
    - For intra-crate parallelism, use one frontier-class coordinating dev parent and `stage:subtask` children `<parent>.sub-<n>`, one per background subagent. Children belong to the coordinator's crate, have no assignee, and are never dispatched by lead, hook or cron. The coordinator runs children, coordinates, merges and applies their results, and closes every child before its own bead. The parent brief's `## Coordination` names these responsibilities.
-   - Add a final “merge + validate into the wave worktree” child, owned by the coordinator in the parent brief, with `stage:subtask`, no assignee, and blocked by every other child. The coordinator merges, validates and pushes the wave branch before closing it, preventing bottom-up cron from closing the parent before push.
+   - Add a final “merge + validate into the wave worktree” child, owned by the coordinator in the parent brief, with `stage:subtask`, no assignee, and blocked by every other child. The coordinator merges, validates and pushes the wave branch before closing it, so the lead does not close the parent before push.
    - The coordinator prompts each subagent with its child bead from `bd show <child> --json`. Subagents never write beads or ATM; the coordinator applies their results. Merge locally into the wave worktree without PRs, then the coordinator pushes the wave branch so the parent commit is on `origin/<wave-branch>` before closing the bead.
 
 Implementation status: `scripts-needed.md`.
