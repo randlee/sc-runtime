@@ -53,7 +53,7 @@ pub enum ConfigError {
         path: PathBuf,
         /// Extension as supplied by the caller.
         extension: String,
-        /// Cargo feature needed to read the file.
+        /// Cargo feature needed for the file format.
         feature: &'static str,
     },
     /// An environment override path exceeds 64 segments, is empty, or meets a non-object.
@@ -196,7 +196,7 @@ impl ConfigError {
                 feature,
             } => write!(
                 formatter,
-                "cannot read {} with extension {extension}; enable feature `{feature}`",
+                "unsupported format for {} with extension {extension}; enable feature `{feature}`",
                 path.display(),
             ),
             Self::Override { variable } => {
