@@ -12,11 +12,11 @@ Write the wave-0 scratch build alongside planning on the integration branch, as 
 2. Complete the plan PR into trunk.
 3. Merge trunk into integration, already holding wave-0 work.
 4. Signal `/hexide-bd --lite` or `/hexide-bd --swarm`.
-5. The planner pours wave 1’s dev and Hexide and quality-mgr review beads per `/hexide-bd` step 2; reviews depend on dev. Follow `../../../references/parallel-work.md` rule 9 for wave sizing and parallel work. Pour subsequent waves during the current wave: new work goes in the new wave; wave n-1 finding fixes go in wave n, with a non-blocking `related` link to each finding (ADR-HXB-0001).
-6. Have `/hexide-bd` run `atm-bd start --phase <x>` from the repository root. It reads `.atm-bd/phase-<x>.toml`, calls plugin start, then registers the profile’s hooks and cron for its team and phase. Continue only on exit 0; on nonzero exit, report stderr and resolve the refusal before dispatch.
+5. At plan time, the planner pours every wave’s dev, review and triage beads and the phase-end beads per `/hexide-bd` step 2; reviews depend on dev. Follow `../../../references/parallel-work.md` rule 9 for wave sizing and parallel work. Attach phase-end beads with `final_wave_beads` naming the final wave. Pour subsequent finding fixes in wave n, with a non-blocking `related` link to each wave n-1 finding (ADR-HXB-0001).
+6. Have `/hexide-bd` run `atm-bd start --phase <x>` from the repository root. It reads `.atm-bd/phase-<x>.toml`, calls plugin start, then registers the profile’s hooks for its team and phase. Continue only on exit 0; on nonzero exit, report stderr and resolve the refusal before dispatch.
 7. The planner launches the first architect, `hex-arch-1`, with the start script.
 
-A phase hook applies only if the task id is a bead in the registered cwd's database, has a stage: label, and its metadata phase names a phase file in that cwd's .atm-bd/. Hooks never walk parents or use the caller's current directory. After step 7, declared dispatch-cron ticks read the bd cache, close parents whose children are all closed (never leaves), bottom-up in one pass (ADR-ABD-0004, REQ-ABL-0027), then run the assignment pass (`../../../references/atm-bd-profile.md`). Each tick finishes within the 30-second cron budget.
+A phase hook applies only if the task id is a bead in the registered cwd's database, has a stage: label, and its metadata phase names a phase file in that cwd's .atm-bd/. Hooks never walk parents or use the caller's current directory. After step 7, the lead closes finished parents bottom-up and assigns ready beads to their pour-named assignees (`../../../references/atm-bd-profile.md`).
 
 ## Phase end
 
@@ -28,9 +28,7 @@ Swarm record changes merge to trunk first, then cherry-pick to stack top. Never 
 
 ## What the tools read on the trunk
 
-The phase file (`.atm-bd/phase-<x>.toml`, naming the hexide plugin class in `[plugin] profile`), intent, anchors, records, and integration branch. The plan lives in beads. Nothing else from planning lands on trunk.
-
-Implementation status and manual fallbacks: `../../../references/scripts-needed.md`.
+The phase file (`.atm-bd/phase-<x>.toml`, naming `hexide-bd-lite` in `[plugin] profile`), intent, anchors, records, and integration branch. The plan lives in beads. Nothing else from planning lands on trunk.
 
 ## Related documents
 

@@ -1,7 +1,7 @@
 ---
 name: hexide-bd-dev
 version: 0.1.1
-description: hexide-bd dev assignment. One bead per assignment in the wave; a module may have several beads, with parallel work coordinated into the wave's main worktree; the dev commits only its module and closes the bead, then the task; the dev sends the fenced-JSON report defined in the installed hexide-bd-dev agent.
+description: hexide-bd dev assignment. One bead per assignment in the wave; a module may have several beads, with parallel work coordinated into the wave's main worktree; the dev commits only its module and closes the bead, then the task; the dev closes the task with the dev-fixed or dev-not-reproducible template.
 format: xml
 required_variables:
   - task_id
@@ -13,6 +13,7 @@ required_variables:
   - phase_lead
   - retry_limit
 defaults:
+  assigned_by: ""
   coordinator: false
 ---
 <atm-task id="{{ task_id }}" mode="hexide-bd-dev" module="{{ module }}">
@@ -32,6 +33,14 @@ defaults:
     <step id="f"><![CDATA[Run every supplied command; all must pass. Report only commands run in this task.]]></step>
     <step id="g"><![CDATA[Commit only assigned paths: `git commit --only -- <your paths>`, first line `{{ task_id | string | cdata_escape }}: <bead title>`, trailer `Bead: {{ task_id | string | cdata_escape }}`. Index lock: wait/retry. Push. Shared wave branch push rejected: someone pushed elsewhere; stop and tell {{ phase_lead | string | cdata_escape }}. Never pull, rebase, stash or force-push shared worktree.]]></step>
     <step id="h"><![CDATA[Read and acknowledge every inbox message.]]></step>
-    <step id="i"><![CDATA[Close bead, then task. Fixed: `bd close {{ task_id | string | cdata_escape }} --reason "fixed at <full sha>"`. Not reproducible: `bd close {{ task_id | string | cdata_escape }} --reason "not_reproducible: <test or file:line>"`. Partial: report unfinished tasks to {{ phase_lead | string | cdata_escape }}; leave bead and task open. Completed: then `atm task close {{ task_id | string | cdata_escape }} completed --stdin`, stdin: the hexide-bd-dev report, then one fenced block `{"fixed": "<full sha>"}` or `{"not_reproducible": "<text>"}`. Fix refusals; retry.]]></step>
+    <step id="i"><![CDATA[Close bead, then task. Fixed: `bd close {{ task_id | string | cdata_escape }} --reason "fixed at <full sha>"`. Not reproducible: `bd close {{ task_id | string | cdata_escape }} --reason "not_reproducible: <test or file:line>"`. Partial: leave bead and task open. Completed: then
+```
+atm task close {{ task_id | string | cdata_escape }} completed --template plugins/hexide-bd/references/dev-fixed.md.j2 --vars '{"fixed":"<full sha>"}'
+```
+Not reproducible:
+```
+atm task close {{ task_id | string | cdata_escape }} completed --template plugins/hexide-bd/references/dev-not-reproducible.md.j2 --vars '{"not_reproducible":"<test or file:line>"}'
+```
+ atm rejects vars that do not match the template. Fix refusals; retry.]]></step>
   </steps>
 </atm-task>
