@@ -19,7 +19,6 @@ db-path = "~/.cargo/advisory-db-deny"
 db-urls = ["https://github.com/rustsec/advisory-db"]
 yanked = "warn"
 ignore = [
-    { id = "RUSTSEC-2026-0543", reason = "chrono is unmaintained (not a vulnerability); pulled in by cron 0.17, rmcp 3.9 and schemars 1.2.3 with no chrono-free release. Remove when issue #159 (replace chrono with jiff) lands" },
 ]
 
 [licenses]
