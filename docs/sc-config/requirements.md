@@ -36,7 +36,7 @@ they agree on the endpoint and the instance root.
 | REQ-CFG-0005 through REQ-CFG-0009 | Requirements: layered engine ([ADR-CFG-0004](architecture.md)) | Active |
 | REQ-CFG-0010 | Requirements: standard layer order ([ADR-CFG-0005](architecture.md)) | Active |
 | REQ-CFG-0011 through REQ-CFG-0012 | Requirements: YAML and TOML file formats (phase e) | Active |
-| REQ-CFG-0013 through REQ-CFG-0016, REQ-CFG-0018 | Requirements: writing a config file (GitHub #419) | Proposed |
+| REQ-CFG-0013 through REQ-CFG-0016, REQ-CFG-0018 | Requirements: writing a config file (GitHub #419) | Active |
 | REQ-CFG-0017 | Withdrawn 2026-12-10, never active; moved to REQ-CFGPY-0003 | Withdrawn |
 | REQ-CFG-0019 through REQ-CFG-0020 | Requirements: split from REQ-CFG-0009 | Active |
 | NFR-CFG-0001 through NFR-CFG-0006 | Non-functional requirements | Active |

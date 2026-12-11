@@ -27,7 +27,7 @@ provenance and coded errors without PyYAML or a tool-specific loader
 | Range | Area | Status |
 |---|---|---|
 | REQ-CFGPY-0001 through REQ-CFGPY-0002 | Requirements | Active |
-| REQ-CFGPY-0003 | Requirements: `write_file` (GitHub #419) | Proposed |
+| REQ-CFGPY-0003 | Requirements: `write_file` (GitHub #419) | Active |
 | REQ-CFGPY-0004 through REQ-CFGPY-0007 | Requirements: split from REQ-CFGPY-0001 | Active |
 | NFR-CFGPY-0001 | Non-functional: wheel tags and platforms | Active |
 
