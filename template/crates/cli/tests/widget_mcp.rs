@@ -297,11 +297,7 @@ async fn mcp_rpc(fixture: &DaemonFixture, payload: Value) -> Value {
         }
         _ => "http://localhost/mcp".to_owned(),
     };
-    let http = builder
-        .connect_timeout(Duration::from_secs(2))
-        .timeout(Duration::from_secs(2))
-        .build()
-        .expect("client");
+    let http = builder.build().expect("client");
     let response = http
         .post(url)
         .header("accept", "application/json, text/event-stream")
