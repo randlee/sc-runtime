@@ -14,16 +14,16 @@ publish = false
 rust-version = "1.98.1"
 
 [workspace.dependencies]
-sc-config = { version = "0.5.2" }
-sc-transport = { version = "0.5.2" }
-sc-command = { version = "0.5.2" }
-sc-runtime = { version = "0.5.2" }
-sc-storage = { version = "0.5.2" }
-sc-runtime-db-sqlx = { version = "0.5.2", default-features = false }
-sc-runtime-db-sqlite = { version = "0.5.2" }
-sc-invoke = { version = "0.5.2" }
-monty-invoke = { version = "0.5.2" }
-sc-cron = { version = "0.5.2" }
+sc-config = { version = "0.6.0" }
+sc-transport = { version = "0.6.0" }
+sc-command = { version = "0.6.0" }
+sc-runtime = { version = "0.6.0" }
+sc-storage = { version = "0.6.0" }
+sc-runtime-db-sqlx = { version = "0.6.0", default-features = false }
+sc-runtime-db-sqlite = { version = "0.6.0" }
+sc-invoke = { version = "0.6.0" }
+monty-invoke = { version = "0.6.0" }
+sc-cron = { version = "0.6.0" }
 monty-types = "=1.6.0"
 async-trait = "0.1"
 sc-observability = { version = "=1.5.0" }
