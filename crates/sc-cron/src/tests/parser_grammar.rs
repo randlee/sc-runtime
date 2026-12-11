@@ -1,5 +1,14 @@
 #![cfg(test)]
-use crate::{CronExpr, Timestamp};
+use crate::{CronError, CronExpr, Timestamp};
+
+#[test]
+fn wrong_field_counts_return_invalid_cron() {
+    for expression in ["*/5 * * * *", "0 0 0 1 1 * 2031 *", "@annually", "@DAILY"] {
+        assert!(
+            matches!(CronExpr::parse(expression), Err(CronError::InvalidCron(s)) if s == expression)
+        );
+    }
+}
 
 // REQ-CRON-0102 and REQ-CRON-0113: grammar and aliases approved by pyr on 2026-12-10.
 // A present outer option means accepted; the inner option is the first UTC occurrence.

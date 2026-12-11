@@ -17,8 +17,9 @@ pub type Timestamp = jiff::Timestamp;
 pub struct CronExpr(String, croner::Cron);
 impl CronExpr {
     pub fn parse(s: &str) -> Result<Self, CronError> {
-        let special = matches!(s, "@hourly" | "@daily" | "@weekly" | "@monthly" | "@yearly");
-        if !special && !matches!(s.split_whitespace().count(), 6 | 7) {
+        if s.trim_start().starts_with('@')
+            && !matches!(s, "@hourly" | "@daily" | "@weekly" | "@monthly" | "@yearly")
+        {
             return Err(CronError::InvalidCron(s.into()));
         }
         croner::parser::CronParser::builder()
