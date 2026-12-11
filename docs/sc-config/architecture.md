@@ -345,7 +345,7 @@ crate.
 
    Amended 2026-12-10 (owner ruling, GitHub #419): for `write_file`
    ([REQ-CFG-0013](requirements.md) through
-   [REQ-CFG-0017](requirements.md)), `serde-saphyr` is built with its
+   [REQ-CFG-0016](requirements.md) and [REQ-CFG-0018](requirements.md)), `serde-saphyr` is built with its
    `serialize` feature as well as `deserialize`, and `serde_json` is built
    with its `preserve_order` feature. `toml` is built with its
    `preserve_order` feature too, since its tables are sorted otherwise
