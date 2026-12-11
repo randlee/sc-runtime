@@ -107,6 +107,18 @@ async fn exercise() {
         "send a non-empty name"
     );
 
+    let rejected_cursor = mcp_rpc(
+        &fixture,
+        json!({
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "tools/list",
+            "params": { "cursor": "not-issued" }
+        }),
+    )
+    .await;
+    assert_eq!(rejected_cursor["error"]["code"], -32602);
+
     let names = tool_names(&fixture).await;
     #[cfg(feature = "general-db")]
     {
