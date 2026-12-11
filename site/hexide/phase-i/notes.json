@@ -1,0 +1,7 @@
+{
+ "H1 monty 1.7": "delivered",
+ "H2 rmcp ~3.13 and list_tools workaround removed": "delivered",
+ "H3 sc-cron on jiff 1.x / croner 5, chrono removed": "delivered",
+ "H4 workspace 0.6.0 and template pins": "delivered",
+ "H5 sc-config write_file TOML/YAML/JSON (#419) Rust and Python": "partly: delivered; file-mode/symlink behaviour awaits Rand's decision (.15)"
+}
