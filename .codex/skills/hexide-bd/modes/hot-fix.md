@@ -16,6 +16,7 @@ Routed from `../SKILL.md` (`/hexide-bd hot-fix`). An expedited phase for one or 
 
 ## Flow
 
+0. **Phase start.** Render `.atm-bd/phase-<next>.toml` from `../../../references/phase.toml.j2` with sc-compose and run `atm-bd start --phase <next>` (`../../hexide-bd-planning/references/start-and-transition.md`, step 6) before pouring.
 1. **Pour.** The lead pours `hexide-hotfix` (`../../../roles/lead.md`, Hot-fix pour) with `issues` (`id`, `title`, `description`, `dev`, `path`).
 2. **Clear issues: devs start at once.** Each clear issue gets a dev bead: reproduce, fix with a regression test, on the phase branch (`../../../references/dev-assignment.xml.j2`).
 3. **Architect plan, in parallel** (`../../../references/architect-hotfix-plan-assignment.xml.j2`). Pre-emptively, the architect deploys a `hexide-bd-reviewer` sub-agent to look for overlap in design with current or past work, including resurrecting work recently eliminated. Then the architect analyzes the proposed solution against the current architecture and repo goals, and accepts, reshapes or rejects each issue.

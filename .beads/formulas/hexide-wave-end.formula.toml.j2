@@ -7,18 +7,20 @@ required_variables: [phase, wave, branch, mode, qa, reduce, base_commit, archite
 defaults:
   frozen_commit: ""
   worktree: ""
-examples:
-  mode: "normal"
-  phase: "bo"
-  branch: "wave/1"
-  wave: "1"
-  qa: "qa"
-  reduce: ["a"]
-  base_commit: "abc"
-  frozen_commit: "abc"
-  architect: "arch"
-  phase_lead: "lead"
-  report_bead: "quality_wave_review"
+metadata:
+  examples:
+    default:
+      mode: "normal"
+      phase: "bo"
+      branch: "wave/1"
+      wave: "1"
+      qa: "qa"
+      reduce: ["a"]
+      base_commit: "abc"
+      frozen_commit: "abc"
+      architect: "arch"
+      phase_lead: "lead"
+      report_bead: "quality_wave_review"
 ---
 {% if wave | string != wave | int | string or wave | int < 1 %}{{ "wave must be a positive integer" | int }}{% endif %}
 formula = "hexide-wave-end"
