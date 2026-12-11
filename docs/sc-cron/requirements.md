@@ -535,3 +535,31 @@ sc-cron and monty-invoke never depend on each other, and sc-cron never names Mon
 **Acceptance Criteria:**
 
 - [ ] `cargo tree -p sc-cron --all-features -e normal,build,dev` lists none of them.
+
+## REQ-CRON-0117: Public timestamp type
+
+**Status:** Active
+**Version:** 0.6.0
+**Created:** 2026-12-10
+**Last Updated:** 2026-12-10
+**Owner:** arch-ai
+
+### Requirement Statement
+
+**MUST statements:**
+
+- `sc_cron::Timestamp` MUST be a public type alias for `jiff::Timestamp`.
+
+### Rationale
+
+Version 0.6.0 replaced the previous chrono timestamp type with `jiff::Timestamp`, a breaking change for callers.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A compile test asserts that `sc_cron::Timestamp` and `jiff::Timestamp` are the same type, for example by passing a `jiff::Timestamp` where `sc_cron::Timestamp` is expected.
+
+### Implementation Notes
+
+Implemented at `crates/sc-cron/src/lib.rs`: `pub type Timestamp = jiff::Timestamp;`.
