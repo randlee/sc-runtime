@@ -149,7 +149,7 @@ def load_checks():
     return checks
 
 
-def check_sdist_wheel(checks, directory, platform, output):
+def check_sdist_wheel(checks, directory, platform, output, reference_writer):
     wheel, venv = built_wheel(directory), output / "sdist-venv"
     checks.run(sys.executable, "-m", "venv", venv, timeout=checks._owned.FAILURE_GUARD)
     python = venv / ("Scripts/python.exe" if sys.platform == "win32" else "bin/python")
@@ -171,6 +171,7 @@ def check_sdist_wheel(checks, directory, platform, output):
         "-q",
         CRATE / "tests",
         timeout=checks._owned.FAILURE_GUARD,
+        env=checks.test_environment(reference_writer),
     )
     checks.wheel(directory, platform)
 
@@ -205,11 +206,18 @@ def main(environ=None):
             check=True,
             env=environ,
         )
+        reference_writer = checks.build_reference_writer(environ)
         platform = environ.get("SC_CONFIG_PY_PLATFORM") or built_platform(dist)
         check_sdist_wheel(
-            checks, rebuild_sdist(owned, maturin, environ, output), platform, output
+            checks,
+            rebuild_sdist(owned, maturin, environ, output),
+            platform,
+            output,
+            reference_writer,
         )
-        checks.main(check_args(dist, venv, platform))
+        checks.main(
+            check_args(dist, venv, platform) + ["--reference-writer", reference_writer]
+        )
     except WheelTestError as error:
         print(error, file=sys.stderr)
         return 2

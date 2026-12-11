@@ -12,9 +12,10 @@ license = "MIT"
 classifiers = ["Programming Language :: Python :: 3", "Programming Language :: Rust", "Typing :: Typed"]
 
 [tool.maturin]
-module-name = "sc_config"
+module-name = "sc_config._native"
+python-source = "python"
 features = ["pyo3/extension-module"]
 include = [
-    { path = "sc_config.pyi", format = "sdist" },
-    { path = "py.typed", format = "sdist" },
+    { path = "python/sc_config/__init__.pyi", format = "sdist" },
+    { path = "python/sc_config/py.typed", format = "sdist" },
 ]

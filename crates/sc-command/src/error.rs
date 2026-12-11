@@ -112,7 +112,7 @@ pub struct OpError {
     /// Human-readable summary.
     pub message: String,
     /// Structured context. `None` is JSON `null` on the wire.
-    pub details: Option<Value>,
+    pub details: Option<Box<Value>>,
     /// Structured remediation. `None` is JSON `null` under `suggested_action`.
     pub remediation: Option<Remediation>,
 }
@@ -132,7 +132,7 @@ impl OpError {
 
     pub(crate) fn from_wire(wire: OpErrorWire) -> Result<Self, String> {
         let remediation = remediation_from_wire(&wire.suggested_action)?;
-        let details = (!wire.details.is_null()).then_some(wire.details);
+        let details = (!wire.details.is_null()).then_some(Box::new(wire.details));
         Ok(Self {
             kind: wire.kind,
             code: wire.code,
@@ -168,7 +168,7 @@ impl OpError {
     /// Attaches structured details.
     #[must_use]
     pub fn with_details(mut self, details: Value) -> Self {
-        self.details = Some(details);
+        self.details = Some(Box::new(details));
         self
     }
 
@@ -244,10 +244,10 @@ impl OpError {
             kind,
             code: ErrorCode::new_owned(code),
             message,
-            details: Some(serde_json::json!({
+            details: Some(Box::new(serde_json::json!({
                 "endpoint": endpoint,
                 "cause": cause,
-            })),
+            }))),
             remediation: None,
         };
         match suggested_action
@@ -315,7 +315,7 @@ impl Serialize for OpError {
             kind: self.kind,
             code: &self.code,
             message: &self.message,
-            details: details_json(self.details.as_ref(), self.remediation.as_ref()),
+            details: details_json(self.details.as_deref(), self.remediation.as_ref()),
             suggested_action: suggestion_json(self.suggested_action()),
         }
         .serialize(serializer)

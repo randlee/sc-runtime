@@ -1,4 +1,4 @@
-//! Thin Python entry points over sc-config's synchronous loaders.
+//! Thin Python entry points over sc-config's synchronous configuration API.
 
 use std::collections::HashMap;
 use std::ffi::OsString;
@@ -16,17 +16,13 @@ type Aliases = HashMap<String, Vec<String>>;
 type Accepts = HashMap<String, Vec<Vec<String>>>;
 type Environment = HashMap<OsString, OsString>;
 
-fn decode(value: Option<&Bound<'_, PyAny>>) -> PyResult<Option<Value>> {
-    value
-        .map(|value| {
-            let text: String = value
-                .py()
-                .import("json")?
-                .call_method1("dumps", (value,))?
-                .extract()?;
-            serde_json::from_str(&text).map_err(|error| PyValueError::new_err(error.to_string()))
-        })
-        .transpose()
+fn decode(value: &Bound<'_, PyAny>) -> PyResult<Value> {
+    let text: String = value
+        .py()
+        .import("json")?
+        .call_method1("dumps", (value,))?
+        .extract()?;
+    serde_json::from_str(&text).map_err(|error| PyValueError::new_err(error.to_string()))
 }
 
 fn environment(
@@ -44,6 +40,12 @@ fn environment(
     Ok(values.into_iter().collect())
 }
 
+fn failure(error: ConfigError) -> Value {
+    json!({"ok": false, "error": {
+        "code": error.code(), "message": error.to_string(), "recovery": error.recovery()
+    }})
+}
+
 fn outcome(load: impl FnOnce() -> Result<Resolved, ConfigError>) -> Value {
     let result = load().and_then(|resolved| {
         let rows: Vec<_> = resolved
@@ -57,9 +59,7 @@ fn outcome(load: impl FnOnce() -> Result<Resolved, ConfigError>) -> Value {
     });
     match result {
         Ok(value) => value,
-        Err(error) => json!({"ok": false, "error": {
-            "code": error.code(), "message": error.to_string(), "recovery": error.recovery()
-        }}),
+        Err(error) => failure(error),
     }
 }
 
@@ -90,8 +90,8 @@ fn load_standard(
     defaults: Option<&Bound<'_, PyAny>>,
     flags: Option<&Bound<'_, PyAny>>,
 ) -> PyResult<Py<PyAny>> {
-    let defaults = decode(defaults)?;
-    let flags = decode(flags)?;
+    let defaults = defaults.map(decode).transpose()?;
+    let flags = flags.map(decode).transpose()?;
     let environment = self::environment(py, environment)?;
     let result = outcome(|| {
         let family = AppName::new(family)?;
@@ -149,7 +149,7 @@ fn load_files(
     env_prefixes: Option<Vec<String>>,
     defaults: Option<&Bound<'_, PyAny>>,
 ) -> PyResult<Py<PyAny>> {
-    let defaults = decode(defaults)?;
+    let defaults = defaults.map(decode).transpose()?;
     let environment = self::environment(py, environment)?;
     let result = outcome(|| {
         let mut layers = Layers::new();
@@ -168,12 +168,24 @@ fn load_files(
     finish(py, result)
 }
 
-/// Initialize the two Python functions. Rust consumers use sc-config directly.
+/// Write one configuration value through the core serializer and atomic file writer.
+#[pyfunction]
+fn write_file(py: Python<'_>, path: PathBuf, value: &Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
+    let value = decode(value)?;
+    let result = match sc_config::write_file(&path, &value) {
+        Ok(()) => json!({"ok": true, "value": null, "provenance": []}),
+        Err(error) => failure(error),
+    };
+    finish(py, result)
+}
+
+/// Initialize the three Python functions. Rust consumers use sc-config directly.
 #[pymodule]
-#[pyo3(name = "sc_config")]
+#[pyo3(name = "_native")]
 pub fn python_module(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(load_standard, module)?)?;
     module.add_function(wrap_pyfunction!(load_files, module)?)?;
-    module.add("__all__", ["load_standard", "load_files"])?;
+    module.add_function(wrap_pyfunction!(write_file, module)?)?;
+    module.add("__all__", ["load_standard", "load_files", "write_file"])?;
     Ok(())
 }

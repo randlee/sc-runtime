@@ -49,3 +49,7 @@ def load_files(
     Later sources override earlier ones; optional missing files are skipped.
     """
     ...
+
+def write_file(path: _Path, value: object) -> _LoadResult:
+    """Write JSON-compatible data; success has value None and empty provenance."""
+    ...

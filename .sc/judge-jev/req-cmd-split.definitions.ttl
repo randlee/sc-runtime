@@ -1,0 +1,44 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d:  <urn:judge-jev:definition:cmdsplit:> .
+@prefix a:  <urn:judge-jev:attachment:cmdsplit:> .
+
+d:sc-command a jj:Definition ; jj:term "`sc-command`" ; jj:text "The Rust library crate in `crates/sc-command` that defines the response envelope `Envelope<T>`, the typed error `OpError` and their HTTP and MCP conversions." ; jj:source "docs/sc-command/requirements.md#Purpose" ; jj:attachedTo a:sc-command-0002, a:sc-command-0008, a:sc-command-0009 .
+a:sc-command-0002 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CMD-0002> .
+a:sc-command-0008 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CMD-0008> .
+a:sc-command-0009 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CMD-0009> .
+d:operror a jj:Definition ; jj:term "`OpError`" ; jj:text "The typed error of `sc-command`, with the fields kind, code, message, details and suggested_action; service functions return it in `Result<T, OpError>`." ; jj:source "docs/sc-command/requirements.md#REQ-CMD-0002" ; jj:attachedTo a:operror-0002, a:operror-0007, a:operror-0008, a:operror-0009, a:operror-0010 .
+a:operror-0002 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CMD-0002> .
+a:operror-0007 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CMD-0007> .
+a:operror-0008 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CMD-0008> .
+a:operror-0009 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CMD-0009> .
+a:operror-0010 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CMD-0010> .
+d:errorkind a jj:Definition ; jj:term "`ErrorKind`" ; jj:text "The public enum `sc_command::ErrorKind`, the coarse error category held in the `kind` field of `OpError`." ; jj:source "docs/sc-command/requirements.md#REQ-CMD-0002" ; jj:attachedTo a:errorkind-0007 .
+a:errorkind-0007 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CMD-0007> .
+d:wirekeys a jj:Definition ; jj:term "`OpError` wire keys" ; jj:text "The five JSON object keys `kind`, `code`, `message`, `details` and `suggested_action`." ; jj:source "docs/sc-command/requirements.md#REQ-CMD-0002" ; jj:attachedTo a:wirekeys-0002 .
+a:wirekeys-0002 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CMD-0002> .
+d:code a jj:Definition ; jj:term "`code`" ; jj:text "The field of `OpError` holding the stable machine-readable error code, for example `DAEMON.NOT_RUNNING`." ; jj:source "docs/sc-command/requirements.md#REQ-CMD-0002" ; jj:attachedTo a:code-0008 .
+a:code-0008 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CMD-0008> .
+d:errorcode a jj:Definition ; jj:term "`sc_observability_types::ErrorCode`" ; jj:text "The error-code type of the crate `sc-observability-types`: a newtype over a string that serialises as a JSON string." ; jj:source "docs/sc-command/requirements.md#REQ-CMD-0002" ; jj:attachedTo a:errorcode-0008 .
+a:errorcode-0008 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CMD-0008> .
+d:sot a jj:Definition ; jj:term "`sc-observability-types`" ; jj:text "The published Rust crate of shared observability types (error codes, remediation) used by the SC logging stack." ; jj:source "docs/sc-command/requirements.md#REQ-CMD-0002" ; jj:attachedTo a:sot-0008 .
+a:sot-0008 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CMD-0008> .
+d:errcodetype a jj:Definition ; jj:term "error-code type" ; jj:text "A Rust type whose values are machine-readable error codes." ; jj:source "docs/sc-command/requirements.md#REQ-CMD-0002" ; jj:attachedTo a:errcodetype-0008 .
+a:errcodetype-0008 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CMD-0008> .
+d:suggestion a jj:Definition ; jj:term "suggestion" ; jj:text "The recovery text supplied when an `OpError` is built, telling the reader what to do next, for example `run my-app daemon start`." ; jj:source "docs/sc-command/requirements.md#REQ-CMD-0002" ; jj:attachedTo a:suggestion-0009 .
+a:suggestion-0009 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CMD-0009> .
+d:sa a jj:Definition ; jj:term "`suggested_action`" ; jj:text "The key of a serialised `OpError` that carries its remediation; the Rust field behind it is `remediation`." ; jj:source "docs/sc-command/requirements.md#REQ-CMD-0002" ; jj:attachedTo a:sa-0009 .
+a:sa-0009 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CMD-0009> .
+d:structrem a jj:Definition ; jj:term "structured remediation" ; jj:text "Remediation held as a Rust value with steps or a justification, rather than as one text string." ; jj:source "docs/sc-command/requirements.md#REQ-CMD-0002" ; jj:attachedTo a:structrem-0009 .
+a:structrem-0009 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CMD-0009> .
+d:rem a jj:Definition ; jj:term "`sc_observability_types::Remediation`" ; jj:text "The remediation enum of `sc-observability-types`, either recoverable with recovery steps or not recoverable with a justification." ; jj:source "docs/sc-command/requirements.md#REQ-CMD-0002" ; jj:attachedTo a:rem-0009 .
+a:rem-0009 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CMD-0009> .
+d:steps a jj:Definition ; jj:term "`sc_observability_types::RecoverableSteps`" ; jj:text "The list of recovery steps type of `sc-observability-types`." ; jj:source "docs/sc-command/requirements.md#REQ-CMD-0002" ; jj:attachedTo a:steps-0009 .
+a:steps-0009 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CMD-0009> .
+d:remtype a jj:Definition ; jj:term "remediation type" ; jj:text "A Rust type whose values describe how to recover from an error." ; jj:source "docs/sc-command/requirements.md#REQ-CMD-0002" ; jj:attachedTo a:remtype-0009 .
+a:remtype-0009 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CMD-0009> .
+d:details a jj:Definition ; jj:term "`details`" ; jj:text "The field of `OpError` holding structured machine-readable context as an optional JSON value; it is JSON `null` when absent." ; jj:source "docs/sc-command/requirements.md#REQ-CMD-0002" ; jj:attachedTo a:details-0010 .
+a:details-0010 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CMD-0010> .
+d:opset a jj:Definition ; jj:term "`OpError` trait set" ; jj:text "The traits `serde::Serialize`, `serde::Deserialize`, `Debug`, `Clone`, `PartialEq`, `Display` and `std::error::Error`." ; jj:source "docs/sc-command/requirements.md#REQ-CMD-0002" ; jj:attachedTo a:opset-0007 .
+a:opset-0007 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CMD-0007> .
+d:ekset a jj:Definition ; jj:term "`ErrorKind` trait set" ; jj:text "The traits `serde::Serialize`, `serde::Deserialize`, `Debug`, `Clone`, `PartialEq` and `Display`." ; jj:source "docs/sc-command/requirements.md#REQ-CMD-0002" ; jj:attachedTo a:ekset-0007 .
+a:ekset-0007 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CMD-0007> .

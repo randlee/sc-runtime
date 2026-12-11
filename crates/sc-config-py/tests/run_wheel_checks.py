@@ -2,6 +2,7 @@
 
 import argparse
 import importlib.util
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -45,6 +46,41 @@ def run(*args, timeout, env=None):
     show_output(result.stdout, result.stderr)
     result.check_returncode()
     return result
+
+
+def build_reference_writer(environ=None):
+    """Build once with the compiler environment, before isolated wheel tests."""
+    result = run(
+        "cargo",
+        "build",
+        "--locked",
+        "--manifest-path",
+        ROOT / "Cargo.toml",
+        "--example",
+        "write_file_reference",
+        "--message-format=json",
+        timeout=_owned.FAILURE_GUARD,
+        env=dict(os.environ if environ is None else environ),
+    )
+    artifacts = [json.loads(line) for line in result.stdout.splitlines()]
+    executables = [
+        artifact["executable"]
+        for artifact in artifacts
+        if artifact.get("reason") == "compiler-artifact"
+        and artifact["target"]["name"] == "write_file_reference"
+        and artifact.get("executable") is not None
+    ]
+    if len(executables) != 1:
+        raise AssertionError(f"expected one Rust reference writer, got {executables}")
+    return executables[0]
+
+
+def test_environment(reference_writer):
+    """Pass only test tool locations and the explicitly built reference binary."""
+    environment = _owned.tool_environment()
+    if reference_writer is not None:
+        environment["SC_CONFIG_PY_REFERENCE_WRITER"] = str(reference_writer)
+    return environment
 
 
 def _provision_pyright(python):
@@ -100,6 +136,7 @@ def main(argv=None):
     parser.add_argument("--production", required=True)
     parser.add_argument("--platform", required=True)
     parser.add_argument("--venv", required=True)
+    parser.add_argument("--reference-writer")
     args = parser.parse_args(argv)
     production = wheel(args.production, args.platform)
     environment = Path(args.venv).resolve()
@@ -140,7 +177,15 @@ def main(argv=None):
         timeout=_owned.FAILURE_GUARD,
         env=_pyright_environment(),
     )
-    run(python, "-m", "pytest", "-q", ROOT / "tests", timeout=_owned.FAILURE_GUARD)
+    run(
+        python,
+        "-m",
+        "pytest",
+        "-q",
+        ROOT / "tests",
+        timeout=_owned.FAILURE_GUARD,
+        env=test_environment(args.reference_writer),
+    )
 
 
 if __name__ == "__main__":
