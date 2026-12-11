@@ -52,11 +52,16 @@ const FORMATS: &[Format] = &[
     row!("toml", "toml", toml::parse, toml_write),
 ];
 
-pub(crate) fn parser(path: &Path) -> Result<Parser, ConfigError> {
+fn lookup(path: &Path) -> (&str, Option<&'static Format>) {
     let extension = path.extension().and_then(|ext| ext.to_str()).unwrap_or("");
     let format = FORMATS
         .iter()
         .find(|row| row.extension.eq_ignore_ascii_case(extension));
+    (extension, format)
+}
+
+pub(crate) fn parser(path: &Path) -> Result<Parser, ConfigError> {
+    let (extension, format) = lookup(path);
     match format {
         Some(Format {
             parser: Some(parser),
@@ -72,10 +77,7 @@ pub(crate) fn parser(path: &Path) -> Result<Parser, ConfigError> {
 }
 
 pub(crate) fn serialize(path: &Path, value: &Value) -> Result<String, ConfigError> {
-    let extension = path.extension().and_then(|ext| ext.to_str()).unwrap_or("");
-    let format = FORMATS
-        .iter()
-        .find(|row| row.extension.eq_ignore_ascii_case(extension));
+    let (extension, format) = lookup(path);
     let writer = match format {
         Some(Format {
             serializer: Some(writer),
@@ -120,14 +122,11 @@ fn toml_write(value: &Value) -> Result<String, String> {
             _ => {}
         }
     }
-    if !value.is_object() || contains_null {
+    let Some(entries) = value.as_object().filter(|_| !contains_null) else {
         return Err("TOML requires an object root and cannot represent null".to_owned());
-    }
+    };
     use serde::Serialize as _;
     let mut output = String::new();
-    let Some(entries) = value.as_object() else {
-        return Err("TOML requires an object root".to_owned());
-    };
     for (key, value) in entries {
         let mut encoded_key = String::new();
         key.serialize(::toml::ser::ValueSerializer::new(&mut encoded_key))
