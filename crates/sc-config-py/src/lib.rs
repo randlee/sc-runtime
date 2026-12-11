@@ -1,4 +1,4 @@
-//! Thin Python entry points over sc-config's synchronous loaders.
+//! Thin Python entry points over sc-config's synchronous configuration API.
 
 use std::collections::HashMap;
 use std::ffi::OsString;
@@ -168,12 +168,26 @@ fn load_files(
     finish(py, result)
 }
 
-/// Initialize the two Python functions. Rust consumers use sc-config directly.
+/// Write one configuration value through the core serializer and atomic file writer.
+#[pyfunction]
+fn write_file(py: Python<'_>, path: PathBuf, value: &Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
+    let value = decode(Some(value))?.unwrap_or(Value::Null);
+    let result = match sc_config::write_file(&path, &value) {
+        Ok(()) => json!({"ok": true, "value": null, "provenance": []}),
+        Err(error) => json!({"ok": false, "error": {
+            "code": error.code(), "message": error.to_string(), "recovery": error.recovery()
+        }}),
+    };
+    finish(py, result)
+}
+
+/// Initialize the three Python functions. Rust consumers use sc-config directly.
 #[pymodule]
 #[pyo3(name = "sc_config")]
 pub fn python_module(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(load_standard, module)?)?;
     module.add_function(wrap_pyfunction!(load_files, module)?)?;
-    module.add("__all__", ["load_standard", "load_files"])?;
+    module.add_function(wrap_pyfunction!(write_file, module)?)?;
+    module.add("__all__", ["load_standard", "load_files", "write_file"])?;
     Ok(())
 }

@@ -36,7 +36,9 @@ class LoadingTests(unittest.TestCase):
         return path
 
     def test_production_exports_and_installed_typing_without_pyyaml(self):
-        self.assertEqual(set(sc_config.__all__), {"load_standard", "load_files"})
+        self.assertEqual(
+            set(sc_config.__all__), {"load_standard", "load_files", "write_file"}
+        )
         for old in [
             "Result",
             "Error",
