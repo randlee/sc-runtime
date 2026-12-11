@@ -12,6 +12,18 @@ use tokio::sync::{Notify, mpsc};
 use tokio_util::sync::CancellationToken;
 
 #[test]
+fn public_timestamp_is_jiff_timestamp() {
+    fn takes_cron(value: crate::Timestamp) -> jiff::Timestamp {
+        value
+    }
+    fn takes_jiff(value: jiff::Timestamp) -> crate::Timestamp {
+        value
+    }
+    let value = jiff::Timestamp::UNIX_EPOCH;
+    assert_eq!(takes_jiff(takes_cron(value)), value);
+}
+
+#[test]
 fn log_levels_deserialize_from_lowercase_config() {
     assert!(matches!(
         serde_json::from_str::<LogLevel>("\"all\""),
