@@ -347,8 +347,10 @@ crate.
    ([REQ-CFG-0013](requirements.md) through
    [REQ-CFG-0017](requirements.md)), `serde-saphyr` is built with its
    `serialize` feature as well as `deserialize`, and `serde_json` is built
-   with its `preserve_order` feature. `preserve_order` adds `indexmap` as a
-   transitive dependency only; the table gains no direct dependency.
+   with its `preserve_order` feature. `toml` is built with its
+   `preserve_order` feature too, since its tables are sorted otherwise
+   (architect ruling, 2026-12-10). Each `preserve_order` adds `indexmap` as
+   a transitive dependency only; the table gains no direct dependency.
 2. `sc-config` does not depend on `tokio`, on `sc-observability`, on
    `sc-observability-otlp`, or on any other crate of this workspace
    (`sc-transport`, `sc-command`, `sc-runtime`).

@@ -1168,7 +1168,7 @@ Owner ruling, 2026-12-10 (GitHub #419): atm-bd writes `.claude/agents/registry.y
 
 ### Rationale
 
-Owner ruling, 2026-12-10 (GitHub #419): a file read and written back keeps its key order, so a tool's edit to one key shows as a one-line change. `serde_json` is built with `preserve_order` for this ([ADR-CFG-0003](architecture.md), amended 2026-12-10).
+Owner ruling, 2026-12-10 (GitHub #419): a file read and written back keeps its key order, so a tool's edit to one key shows as a one-line change. `serde_json` and `toml` are each built with their `preserve_order` feature for this ([ADR-CFG-0003](architecture.md), amended 2026-12-10).
 
 ### Success Criteria
 
@@ -1414,7 +1414,7 @@ obligation and split: the feature settings of the entries are
 ## NFR-CFG-0006: Feature settings of the `sc-config` dependency entries
 
 **Status:** Active
-**Version:** 1.0.0
+**Version:** 1.1.0
 **Created:** 2026-12-10
 **Last Updated:** 2026-12-10
 **Owner:** sc-runtime maintainers
@@ -1426,12 +1426,15 @@ obligation and split: the feature settings of the entries are
 - The `serde-saphyr` entry MUST set `default-features = false`.
 - The `serde-saphyr` entry MUST set `features = ["deserialize", "serialize"]`.
 - The `serde_json` entry MUST enable the feature `preserve_order`.
+- The `toml` entry MUST enable the feature `preserve_order`.
 
 ### Rationale
 
 Split from NFR-CFG-0002 on 2026-12-10. `serialize` and `preserve_order` are
 added by owner ruling, 2026-12-10 (GitHub #419), for `write_file`
-([REQ-CFG-0013](requirements.md), [REQ-CFG-0014](requirements.md));
+([REQ-CFG-0013](requirements.md), [REQ-CFG-0014](requirements.md)).
+`toml` needs its own `preserve_order` as well, because its table storage is
+sorted otherwise (architect ruling, 2026-12-10, run-mol-kyq.5). Each
 `preserve_order` adds `indexmap` as a transitive dependency only
 ([ADR-CFG-0003](architecture.md), amended 2026-12-10).
 
@@ -1439,7 +1442,7 @@ added by owner ruling, 2026-12-10 (GitHub #419), for `write_file`
 
 **Acceptance Criteria:**
 
-- [ ] Inspection of `crates/sc-config/Cargo.toml`: the `serde-saphyr` entry has `default-features = false` and `features = ["deserialize", "serialize"]`, and the `serde_json` entry's features include `preserve_order`.
+- [ ] Inspection of `crates/sc-config/Cargo.toml`: the `serde-saphyr` entry has `default-features = false` and `features = ["deserialize", "serialize"]`, the `serde_json` entry's features include `preserve_order`, and the `toml` entry's features include `preserve_order`.
 
 ---
 
