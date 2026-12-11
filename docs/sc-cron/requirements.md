@@ -73,7 +73,7 @@ command adapter was permitted by a Phase C decision that phase-h removes (ADR-RU
 
 ## REQ-CRON-0101: A schedule is one row in the app's database
 
-**Status:** Proposed
+**Status:** Active
 **Version:** 0.1.0
 **Created:** 2026-12-06
 **Last Updated:** 2026-12-07
@@ -103,7 +103,7 @@ Cron keeps its rows in the application's database through the storage traits and
 
 ## REQ-CRON-0102: add accepts seconds-first cron fields and rejects any expression outside the required grammar
 
-**Status:** Proposed
+**Status:** Active
 **Version:** 0.2.0
 **Created:** 2026-12-06
 **Last Updated:** 2026-12-10
@@ -131,7 +131,7 @@ The cron grammar is sc-cron's own: croner 5 on jiff 1.x, with seconds required, 
 
 ## REQ-CRON-0113: add accepts the five cron aliases
 
-**Status:** Proposed
+**Status:** Active
 **Version:** 0.1.0
 **Created:** 2026-12-10
 **Last Updated:** 2026-12-10
@@ -155,7 +155,7 @@ Split from REQ-CRON-0102 on 2026-12-10 so that each record holds at most four st
 
 ## REQ-CRON-0103: add rejects a job no registered invoker accepts
 
-**Status:** Proposed
+**Status:** Active
 **Version:** 0.1.0
 **Created:** 2026-12-06
 **Last Updated:** 2026-12-06
@@ -182,7 +182,7 @@ A schedule that cannot run is refused when it is added, not when it is due.
 
 ## REQ-CRON-0104: Every schedule can be listed, removed, enabled and disabled
 
-**Status:** Proposed
+**Status:** Active
 **Version:** 0.1.0
 **Created:** 2026-12-06
 **Last Updated:** 2026-12-06
@@ -211,7 +211,7 @@ Every schedule can be enabled and disabled (phase-h PRD section 2, Enable/disabl
 
 ## REQ-CRON-0105: Each schedule stores its next due time from an explicit starting point
 
-**Status:** Proposed
+**Status:** Active
 **Version:** 0.4.0
 **Created:** 2026-12-06
 **Last Updated:** 2026-12-10
@@ -237,7 +237,7 @@ One persisted watermark drives normal, skipped and missed occurrences, and gives
 
 ## REQ-CRON-0114: run starts each enabled schedule when due
 
-**Status:** Proposed
+**Status:** Active
 **Version:** 0.1.0
 **Created:** 2026-12-10
 **Last Updated:** 2026-12-10
@@ -268,7 +268,7 @@ Split from REQ-CRON-0105 on 2026-12-10; the obligations are unchanged. One `run`
 
 ## REQ-CRON-0115: run advances next_due_at when it starts a run
 
-**Status:** Proposed
+**Status:** Active
 **Version:** 0.1.0
 **Created:** 2026-12-10
 **Last Updated:** 2026-12-10
@@ -293,7 +293,7 @@ Split from REQ-CRON-0105 on 2026-12-10; the obligations are unchanged.
 
 ## REQ-CRON-0116: run skips a due time while the previous run is in progress
 
-**Status:** Proposed
+**Status:** Active
 **Version:** 0.1.0
 **Created:** 2026-12-10
 **Last Updated:** 2026-12-10
@@ -318,7 +318,7 @@ Split from REQ-CRON-0105 on 2026-12-10; the obligations are unchanged. Overlap h
 
 ## REQ-CRON-0106: A schedule that missed due times runs once
 
-**Status:** Proposed
+**Status:** Active
 **Version:** 0.2.0
 **Created:** 2026-12-06
 **Last Updated:** 2026-12-06
@@ -344,7 +344,7 @@ After a restart, a schedule that missed one or more times runs once (phase-h PRD
 
 ## REQ-CRON-0107: trigger runs a schedule now
 
-**Status:** Proposed
+**Status:** Active
 **Version:** 0.2.0
 **Created:** 2026-12-06
 **Last Updated:** 2026-12-06
@@ -374,7 +374,7 @@ An operator can run a schedule on demand without moving its schedule. Triggered 
 
 ## REQ-CRON-0108: One run operation records each result and gives it to the app
 
-**Status:** Proposed
+**Status:** Active
 **Version:** 0.2.0
 **Created:** 2026-12-06
 **Last Updated:** 2026-12-06
@@ -410,7 +410,7 @@ Cron does not store hook output; it passes it to the app, which parses the lines
 
 ## REQ-CRON-0109: Each run gets the environment the app builds
 
-**Status:** Proposed
+**Status:** Active
 **Version:** 0.1.0
 **Created:** 2026-12-06
 **Last Updated:** 2026-12-06
@@ -440,7 +440,7 @@ The app supplies a function that builds each run's environment (phase-h PRD sect
 
 ## REQ-CRON-0110: Runs are logged unless the app turns logging down
 
-**Status:** Proposed
+**Status:** Active
 **Version:** 0.2.0
 **Created:** 2026-12-06
 **Last Updated:** 2026-12-07
@@ -485,7 +485,7 @@ Cron logs the lines a hook returns instead of storing them (REQ-CRON-0108). Logg
 
 ## REQ-CRON-0111: Shutdown cancels and joins within a bounded grace
 
-**Status:** Proposed
+**Status:** Active
 **Version:** 0.1.0
 **Created:** 2026-12-06
 **Last Updated:** 2026-12-07
@@ -512,7 +512,7 @@ Shutdown is cancel and join (phase-h PRD section 2, Shutdown). The join is bound
 
 ## REQ-CRON-0112: sc-cron never names Monty
 
-**Status:** Proposed
+**Status:** Active
 **Version:** 0.1.0
 **Created:** 2026-12-06
 **Last Updated:** 2026-12-06

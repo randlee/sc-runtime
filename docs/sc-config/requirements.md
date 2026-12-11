@@ -1123,7 +1123,7 @@ consumers can rely on them; no consumer has asked to change them.
 
 ## REQ-CFG-0013: `write_file` picks the output format by extension
 
-**Status:** Proposed
+**Status:** Active
 **Version:** 0.1.0
 **Created:** 2026-12-10
 **Last Updated:** 2026-12-10
@@ -1153,7 +1153,7 @@ Owner ruling, 2026-12-10 (GitHub #419): atm-bd writes `.claude/agents/registry.y
 
 ## REQ-CFG-0014: `write_file` keeps key order
 
-**Status:** Proposed
+**Status:** Active
 **Version:** 0.1.0
 **Created:** 2026-12-10
 **Last Updated:** 2026-12-10
@@ -1181,7 +1181,7 @@ Owner ruling, 2026-12-10 (GitHub #419): a file read and written back keeps its k
 
 ## REQ-CFG-0015: `write_file` replaces the file atomically
 
-**Status:** Proposed
+**Status:** Active
 **Version:** 0.2.0
 **Created:** 2026-12-10
 **Last Updated:** 2026-12-10
@@ -1208,7 +1208,7 @@ Owner ruling, 2026-12-10 (GitHub #419). A reader never sees a half-written file,
 
 ## REQ-CFG-0016: `write_file` refuses a value TOML cannot represent
 
-**Status:** Proposed
+**Status:** Active
 **Version:** 0.2.0
 **Created:** 2026-12-10
 **Last Updated:** 2026-12-10
@@ -1240,7 +1240,7 @@ Owner ruling, 2026-12-10 (GitHub #419): TOML has no null and its document root i
 
 ## REQ-CFG-0018: A failed write returns `ConfigError::Write` and leaves the file as it was
 
-**Status:** Proposed
+**Status:** Active
 **Version:** 0.1.0
 **Created:** 2026-12-10
 **Last Updated:** 2026-12-10

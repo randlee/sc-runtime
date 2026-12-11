@@ -90,7 +90,7 @@ environment where `import yaml` fails.
 
 ## REQ-CFGPY-0003: `sc_config.write_file` writes as Rust does
 
-**Status:** Proposed
+**Status:** Active
 **Version:** 0.1.0
 **Created:** 2026-12-10
 **Last Updated:** 2026-12-10
