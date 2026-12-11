@@ -6,15 +6,17 @@ format: toml
 required_variables: [phase, branch, worktree, base_commit, phase_lead, architect, qa, issues]
 defaults:
   retry_limit: "10 tries, 1 minute apart"
-examples:
-  phase: "hf1"
-  branch: "phase-hf1"
-  worktree: "/w"
-  base_commit: "abc"
-  phase_lead: "lead"
-  architect: "arch"
-  qa: "qa"
-  issues: [{"id": "issue_1", "title": "t", "description": "d", "dev": "dev", "path": "clear"}, {"id": "issue_2", "title": "t", "description": "d", "path": "hard"}]
+metadata:
+  examples:
+    default:
+      phase: "hf1"
+      branch: "phase-hf1"
+      worktree: "/w"
+      base_commit: "abc"
+      phase_lead: "lead"
+      architect: "arch"
+      qa: "qa"
+      issues: [{"id": "issue_1", "title": "t", "description": "d", "dev": "dev", "path": "clear"}, {"id": "issue_2", "title": "t", "description": "d", "path": "hard"}]
 ---
 {% for item in issues %}{% if item.path not in ["clear", "hard"] %}{{ "issue path must be clear or hard" | int }}{% endif %}{% endfor %}
 formula = "hexide-hotfix"

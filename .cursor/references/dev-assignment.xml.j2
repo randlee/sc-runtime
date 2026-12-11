@@ -35,11 +35,11 @@ defaults:
     <step id="h"><![CDATA[Read and acknowledge every inbox message.]]></step>
     <step id="i"><![CDATA[Close bead, then task. Fixed: `bd close {{ task_id | string | cdata_escape }} --reason "fixed at <full sha>"`. Not reproducible: `bd close {{ task_id | string | cdata_escape }} --reason "not_reproducible: <test or file:line>"`. Partial: leave bead and task open. Completed: then
 ```
-atm task close {{ task_id | string | cdata_escape }} completed --template plugins/hexide-bd/references/dev-fixed.md.j2 --vars '{"fixed":"<full sha>"}'
+atm task close {{ task_id | string | cdata_escape }} completed --template .claude/references/dev-fixed.md.j2 --vars '{"fixed":"<full sha>"}'
 ```
 Not reproducible:
 ```
-atm task close {{ task_id | string | cdata_escape }} completed --template plugins/hexide-bd/references/dev-not-reproducible.md.j2 --vars '{"not_reproducible":"<test or file:line>"}'
+atm task close {{ task_id | string | cdata_escape }} completed --template .claude/references/dev-not-reproducible.md.j2 --vars '{"not_reproducible":"<test or file:line>"}'
 ```
  atm rejects vars that do not match the template. Fix refusals; retry.]]></step>
   </steps>

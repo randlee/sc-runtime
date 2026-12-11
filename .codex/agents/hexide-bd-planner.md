@@ -83,10 +83,10 @@ Return fenced JSON:
 
 ## Pours
 
-Pour each wave and its wave-end graph; pour the phase-end graph once, at plan time:
+Pour each wave and its wave-end graph; pour the phase-end graph once, at plan time (request: `.claude/references/pour-request.md`):
 
 ```
-sc-compose bead pour .beads/formulas/hexide-wave.formula.toml.j2 --request <wave-request.json> --json
-sc-compose bead pour .beads/formulas/hexide-wave-end.formula.toml.j2 --request <wave-end-request.json> --json
-sc-compose bead pour .beads/formulas/hexide-phase-end.formula.toml.j2 --request <phase-end-request.json> --json
+sc-compose bead pour --request <wave-request.json> --json
+sc-compose bead pour --request <wave-end-request.json> --json
+sc-compose bead pour --request <phase-end-request.json> --json
 ```

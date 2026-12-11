@@ -11,13 +11,15 @@ defaults:
   integration_branch: ""
   report_bead: ""
   worktree: ""
-examples:
-  phase: "bo"
-  phase_lead: "lead"
-  qa: "qa"
-  architect: "arch"
-  final_wave_beads: ["dev_1"]
-  waves: ["1", "2"]
+metadata:
+  examples:
+    default:
+      phase: "bo"
+      phase_lead: "lead"
+      qa: "qa"
+      architect: "arch"
+      final_wave_beads: ["dev_1"]
+      waves: ["1", "2"]
 ---
 {% if not waves %}{{ "waves must list at least one wave" | int }}{% endif %}
 formula = "hexide-phase-end"
