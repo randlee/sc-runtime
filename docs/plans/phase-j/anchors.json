@@ -22,7 +22,7 @@
       },
       "question_overrides": {},
       "version": 1,
-      "status": "proposed",
+      "status": "rejected",
       "promoted_to": null,
       "beads": {
         "anchor": null,
@@ -34,6 +34,12 @@
           "at": "2026-12-19T06:40:00+00:00",
           "event": "created",
           "status": "proposed"
+        },
+        {
+          "at": "2026-12-19T07:00:00+00:00",
+          "event": "rejected",
+          "status": "rejected",
+          "note": "Rand: 001 - unnecessary"
         }
       ]
     },
@@ -75,7 +81,7 @@
       "id": "ANC-003",
       "source_type": "ANC",
       "source_ref": null,
-      "statement": "The design inconsistencies doc-lead documented in issues #432-#437 are fixed in phase-j.",
+      "statement": "Phase-j fixes each inconsistency doc-lead documented: (#435) the generated OpenAPI spec declares the Envelope response, the error envelope and typed cron routes, as sent on the wire; (#437) SQLite uses sqlx migrations like Postgres and MySQL, and membership.toml is checked against the migrated schemas; (#433) each operation's HTTP path, MCP tool name and CLI words come from one constant; (#436) OpenAPI and MCP tool-list snapshots are committed with a test that fails on drift; (#434) the CLI reuses the api-types request structs; (#432) operations are registered from one typed declaration.",
       "quote": "I ask he document them to tighten the product.",
       "kind": "directive",
       "stated_by": "Rand",
@@ -89,7 +95,7 @@
         "fail": []
       },
       "question_overrides": {},
-      "version": 1,
+      "version": 2,
       "status": "proposed",
       "promoted_to": null,
       "beads": {
@@ -124,7 +130,7 @@
       },
       "question_overrides": {},
       "version": 1,
-      "status": "proposed",
+      "status": "rejected",
       "promoted_to": null,
       "beads": {
         "anchor": null,
@@ -136,6 +142,12 @@
           "at": "2026-12-19T06:40:00+00:00",
           "event": "created",
           "status": "proposed"
+        },
+        {
+          "at": "2026-12-19T07:00:00+00:00",
+          "event": "rejected",
+          "status": "rejected",
+          "note": "Rand: btti is not part of this plan."
         }
       ]
     },
@@ -177,7 +189,7 @@
       "id": "ANC-006",
       "source_type": "ANC",
       "source_ref": null,
-      "statement": "Schema snapshots are named per database, so an app with several databases of one engine has one snapshot each, and the snapshots of one database on different engines are grouped so the docs correlate them as the same data.",
+      "statement": "Each database of a generated app has a folder schema/<database>/, where <database> is the store name in the app's configuration. The folder holds <engine>.tbls.json for each engine that database runs on (sqlite, postgres, mysql), a .tbls.yml with its table and column descriptions, and its membership.toml. The files in one folder describe the same data, so the docs correlate them, and an app with several databases on one engine has one folder each.",
       "quote": "I don't know about using 'sqlite' as the name. what if an app has 2-3 sqlite bd? / so it docli would know sqlite+postgres were the same data and could coorlate the schema",
       "kind": "decision",
       "stated_by": "Rand",
@@ -191,7 +203,7 @@
         "fail": []
       },
       "question_overrides": {},
-      "version": 1,
+      "version": 2,
       "status": "proposed",
       "promoted_to": null,
       "beads": {
