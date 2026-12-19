@@ -53,8 +53,8 @@ Purpose, in Rand's words: doc-lead@docli was asked "to create web pages for sche
 | A3 | One source for operation names across HTTP, MCP and CLI (constants in `api-types`) | #433 | Each surface reads its name from the constant, and a renamed constant changes all three. |
 | A4 | Committed OpenAPI and MCP tool-list snapshots with a drift test. This is shared with track B's `openapi_drift.rs` (j-7): one test, owned by A4 | #436 | Changing a route or a tool without updating its snapshot fails the test. |
 | A5 | The generated project builds and ships its documentation site with a pinned `docli generate`. docli reads committed files only: `api/openapi.json`, `api/mcp-tools.json`, per-database folders `schema/<database>/` holding one `<engine>.tbls.json` per engine that database runs on, its `.tbls.yml` descriptions and its `membership.toml`. The folder groups the engines of one logical database, so docli correlates them and shows which tables and columns each engine has. Files are named per database, not per engine, so an app with several SQLite databases has one folder each (Rand 18 Dec). `membership.toml` remains a runtime input of the schema crate, checked against the tbls files, and `schema/membership.toml`. The template gains a `just docs` recipe writing `site/`, a CI drift check (the committed site must equal a regeneration), an optional Pages workflow, and doc comments on every `api-types` struct and field, `#[utoipa::path]` summary and `#[tool(description)]` | doc-lead 18 Dec (01MA65TS) | Every surface-changing variant (db none/sqlite/postgres/sqlite-postgres, mcp on/off, cron on/off) generates a site that passes `docli --strict-links` with no empty descriptions. |
-| A6 | CLI reuses the `api-types` request structs through `clap::Args` | #434 | Open: Rand to decide whether it is in phase-j |
-| A7 | Declarative operation table driving HTTP, MCP and CLI. This would amend NFR-RUN-0003 and D5 | #432 | Open: Rand to decide |
+| A6 | The CLI reuses the `api-types` request structs through `clap::Args`, behind a `cli` feature. Each struct is the single source of truth for its fields across HTTP, MCP, CLI and the docs. A field that isn't shared is blocked with the libraries' own attributes (`#[arg(skip)]`, `#[serde(skip)]`, `#[schemars(skip)]`). Rand 18 Dec: "a6 produces a ssot and reduces chance of user error. as long as you can block items that aren't shared, it thing this is a big improvement." | #434 | The generated CLI declares no request field by hand, and a skipped field is absent from that surface's schema and help. |
+| A7 | A typed op-registration function in sc-command, under its `server` feature: `ops.add::<Req, Resp>(name, surfaces, handler)` builds the axum route, the utoipa path, the rmcp tool and the clap command from one line, through each library's builders. Mismatched types or a handler with the wrong signature are build errors (Rand 18 Dec: "I would prefer build errors"; option 1, the typed function). `Surfaces` blocks an operation from a surface. Names come from A3. Amends NFR-RUN-0003 and D5 in J1. | #432 | The template registers every operation through `ops.add` with no hand-written `#[tool]` or route. A compile-fail test shows a request/handler type mismatch fails the build. |
 
 A5 is cross-repo. docli's Phase F (not started) builds the OpenAPI, MCP and schema readers against the snapshots this track commits, so the A5 sprint lands after the docli release it pins.
 
@@ -62,9 +62,9 @@ Dependencies, from doc-lead:
 - Hard: A4 provides docli's inputs. A2 is needed because today's `membership.toml` lists `local_notes`, `widgets.host_id` and `remote_audit`, and no DDL creates them.
 - Hard for correctness: A1, or every scaffolded project documents the wrong response shape.
 - Exact cross-linking: A3. Without it docli matches names heuristically.
-- Not a dependency: A6 and A7.
+- Not a dependency for the docs: A6 and A7. Both are product tightening Rand chose for phase-j.
 
-Order inside the track: A1 and A4 first, then A2, then A3. A5 follows docli's release.
+Order inside the track: A1, A4, A3 and A7 start in wave 1, and A2 and A6 can join them. A7 lands before track B's template sprints (j-7, j-8a, j-8b), because both rewrite the same template files. A5 follows docli's release.
 
 ## Out of scope
 
