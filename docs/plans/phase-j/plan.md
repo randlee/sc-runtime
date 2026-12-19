@@ -290,7 +290,7 @@ j-0b may remove `resource` or `capabilities` if Claude Desktop does not need the
 
 Tests (pure values): each function's JSON equals a fixture copied from the MCP Apps specification 2026-01-26; `ViewUri::new("https://x")` returns `invalid_input`; `MIME` equals ext-apps `RESOURCE_MIME_TYPE`.
 
-Exit: tests pass; no new feature; within 870.
+Exit: tests pass; no new feature; within the frozen sc-command budget (815 + Envelope components 15 + Ops 110 + mcp_app 45, plus headroom; j-1 freezes it).
 
 #### j-5 npm package `sc-runtime-ui` (PRD-UI-06)
 
