@@ -1,0 +1,23 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d:  <urn:judge-jev:definition:> .
+@prefix a:  <urn:judge-jev:attachment:> .
+
+a:rt-n0001-sc-runtime a jj:Attachment ; jj:definition d:req-cron-0001-sc-runtime ; jj:record <urn:raptor:repo:sc-runtime#NFR-RT-0001> .
+d:rt-n0001-public-item a jj:Definition ; jj:term "public items" ; jj:text "The items of a Rust crate that code outside the crate can name: its pub types, traits, functions, methods, macros, modules and pub use re-exports, as listed in the crate's rustdoc index." ; jj:source "docs/sc-runtime/requirements.md#NFR-RT-0001" ; jj:attachedTo a:rt-n0001-public-item .
+a:rt-n0001-public-item a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RT-0001> .
+d:rt-n0001-table a jj:Definition ; jj:term "public-surface table" ; jj:text "The table in NFR-RT-0001 that lists by name every public item of sc-runtime: Daemon with Daemon::builder, DaemonBuilder with its eight public methods, DaemonConfig, RuntimeError, RuntimeErrorKind, the testing module with DaemonFixture behind the test-util feature, and mcp_request_body." ; jj:source "docs/sc-runtime/requirements.md#NFR-RT-0001" ; jj:attachedTo a:rt-n0001-table .
+a:rt-n0001-table a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RT-0001> .
+d:rt-n0001-registry a jj:Definition ; jj:term "command or operation registry" ; jj:text "Any structure in which a project registers operations for the framework to dispatch." ; jj:source "docs/sc-runtime/requirements.md#NFR-RT-0001" ; jj:attachedTo a:rt-n0001-registry .
+a:rt-n0001-registry a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RT-0001> .
+d:rt-n0001-wraps a jj:Definition ; jj:term "wraps" ; jj:text "A type wraps another type when it has a field, or a newtype payload, of that type." ; jj:source "docs/sc-runtime/requirements.md#NFR-RT-0001" ; jj:attachedTo a:rt-n0001-wraps .
+a:rt-n0001-wraps a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RT-0001> .
+d:rt-n0001-axum a jj:Definition ; jj:term "`axum`" ; jj:text "The Rust HTTP server library on which the daemon's router is built." ; jj:source "docs/sc-runtime/requirements.md#NFR-RT-0003" ; jj:attachedTo a:rt-n0001-axum .
+a:rt-n0001-axum a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RT-0001> .
+d:rt-n0001-rmcp a jj:Definition ; jj:term "`rmcp`" ; jj:text "The Rust MCP library whose service the daemon mounts at /mcp; ADR-RUN-0203 fixes its version." ; jj:source "docs/sc-runtime/requirements.md#NFR-RT-0003" ; jj:attachedTo a:rt-n0001-rmcp .
+a:rt-n0001-rmcp a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RT-0001> .
+d:rt-n0001-sqlx a jj:Definition ; jj:term "`sqlx`" ; jj:text "The Rust async SQL database client library." ; jj:source "docs/sc-runtime/requirements.md#NFR-RT-0002" ; jj:attachedTo a:rt-n0001-sqlx .
+a:rt-n0001-sqlx a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RT-0001> .
+d:rt-n0001-macro a jj:Definition ; jj:term "macro definition" ; jj:text "A Rust procedural macro, or a declarative macro written with macro_rules!, defined in the crate's source." ; jj:source "docs/sc-runtime/requirements.md#NFR-RT-0001" ; jj:attachedTo a:rt-n0001-macro .
+a:rt-n0001-macro a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RT-0001> .
+d:rt-n0001-stack a jj:Definition ; jj:term "server-stack type" ; jj:text "A type defined by the axum, rmcp or sqlx library." ; jj:source "docs/sc-runtime/requirements.md#NFR-RT-0001" ; jj:attachedTo a:rt-n0001-stack .
+a:rt-n0001-stack a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RT-0001> .

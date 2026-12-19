@@ -1,0 +1,16 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d:  <urn:judge-jev:definition:> .
+@prefix a:  <urn:judge-jev:attachment:> .
+
+a:rt0009-run a jj:Attachment ; jj:definition d:rt0010-run ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0009> .
+d:rt0009-builder a jj:Definition ; jj:term "`DaemonBuilder`" ; jj:text "The builder returned by `Daemon::builder` in the crate `sc-runtime`, which assembles a daemon and ends with `run`." ; jj:source "docs/sc-runtime/requirements.md#REQ-RT-0001" ; jj:attachedTo a:rt0009-builder .
+a:rt0009-builder a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0009> .
+d:rt0009-state a jj:Definition ; jj:term "builder state" ; jj:text "One of the typestates of `DaemonBuilder`: before `stores`, after `stores`, and ready after `routes`." ; jj:source "docs/sc-runtime/requirements.md#REQ-RT-0001" ; jj:attachedTo a:rt0009-state .
+a:rt0009-state a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0009> .
+d:rt0009-token a jj:Definition ; jj:term "`token`" ; jj:text "The `tokio_util::sync::CancellationToken` passed to `DaemonBuilder::shutdown_on`." ; jj:source "docs/sc-runtime/requirements.md#REQ-RT-0001" ; jj:attachedTo a:rt0009-token .
+a:rt0009-token a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0009> .
+d:rt0009-listener a jj:Definition ; jj:term "listener" ; jj:text "The socket that `run` binds to the daemon's endpoint and serves on in step 5 of the start-up order of REQ-RT-0016." ; jj:source "docs/sc-runtime/staging/REQ-RT-0016/requirements.md" ; jj:attachedTo a:rt0009-listener .
+a:rt0009-listener a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0009> .
+d:rt0009-serving a jj:Definition ; jj:term "serving" ; jj:text "Step 5 of `run`, after the listener is bound, when the daemon answers requests." ; jj:source "docs/sc-runtime/requirements.md#REQ-RT-0005" ; jj:attachedTo a:rt0009-serving .
+a:rt0009-serving a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0009> .
+a:rt0009-seq a jj:Attachment ; jj:definition d:rt0005-seq ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0009> .

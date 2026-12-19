@@ -1,0 +1,48 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d:  <urn:judge-jev:definition:> .
+@prefix a:  <urn:judge-jev:attachment:> .
+
+d:rt0005-seq a jj:Definition ; jj:term "shutdown sequence" ; jj:text "The ordered graceful shutdown steps of `run`: refuse new connections and let in-flight requests finish (REQ-RT-0023), stop serving and clean up the endpoint (REQ-RT-0024), run application cleanup (REQ-RT-0026), release the instance lock and return `Ok(())` (REQ-RT-0025)." ; jj:source "docs/sc-runtime/requirements.md#REQ-RT-0005" ; jj:attachedTo a:rt0005-seq-0005, a:rt0005-seq-0025, a:rt0005-seq-0027 .
+a:rt0005-seq-0005 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0005> .
+a:rt0005-seq-0025 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0025> .
+a:rt0005-seq-0027 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0027> .
+d:rt0005-drain a jj:Definition ; jj:term "connection drain" ; jj:text "Steps 1 and 2 of the shutdown sequence (REQ-RT-0023): `run` refuses new connections and lets requests already in flight finish, up to the drain bound." ; jj:source "docs/sc-runtime/requirements.md#REQ-RT-0005" ; jj:attachedTo a:rt0005-drain-0024, a:rt0005-drain-0025 .
+a:rt0005-drain-0024 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0024> .
+a:rt0005-drain-0025 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0025> .
+d:rt0005-eplock a jj:Definition ; jj:term "endpoint lock" ; jj:text "The OS exclusive lock that the listener holds on the endpoint-lock file while it owns its endpoint (ADR-TRN-0006)." ; jj:source "docs/sc-runtime/requirements.md#REQ-RT-0005" ; jj:attachedTo a:rt0005-eplock-0024, a:rt0005-eplock-0025 .
+a:rt0005-eplock-0024 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0024> .
+a:rt0005-eplock-0025 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0025> .
+d:rt0005-eplockfile a jj:Definition ; jj:term "endpoint-lock file" ; jj:text "The file next to the endpoint on which sc-transport takes the endpoint lock (ADR-TRN-0006)." ; jj:source "docs/sc-runtime/requirements.md#REQ-RT-0005" ; jj:attachedTo a:rt0005-eplockfile-0024 .
+a:rt0005-eplockfile-0024 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0024> .
+d:rt0005-cleanup a jj:Definition ; jj:term "cleanup callback" ; jj:text "The once-only asynchronous, infallible application cleanup passed to `run_with_cleanup`." ; jj:source "docs/sc-runtime/requirements.md#REQ-RT-0005" ; jj:attachedTo a:rt0005-cleanup-0026 .
+a:rt0005-cleanup-0026 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0026> .
+d:rt0005-rwc a jj:Definition ; jj:term "`run_with_cleanup`" ; jj:text "The terminal run method of `DaemonBuilder` that runs the daemon like `run` and awaits a cleanup callback during shutdown or after a startup error." ; jj:source "docs/sc-runtime/requirements.md#REQ-RT-0001" ; jj:attachedTo a:rt0005-rwc-0026 .
+a:rt0005-rwc-0026 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0026> .
+d:rt0005-store a jj:Definition ; jj:term "store" ; jj:text "A value in the project's `Stores` that the stores closure of `DaemonBuilder` opened." ; jj:source "docs/sc-runtime/requirements.md#REQ-RT-0001" ; jj:attachedTo a:rt0005-store-0026 .
+a:rt0005-store-0026 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0026> .
+a:rt0005-use-run-0005 a jj:Attachment ; jj:definition d:rt0010-run ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0005> .
+a:rt0005-use-run-0023 a jj:Attachment ; jj:definition d:rt0010-run ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0023> .
+a:rt0005-use-run-0024 a jj:Attachment ; jj:definition d:rt0010-run ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0024> .
+a:rt0005-use-run-0025 a jj:Attachment ; jj:definition d:rt0010-run ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0025> .
+a:rt0005-use-run-0026 a jj:Attachment ; jj:definition d:rt0010-run ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0026> .
+a:rt0005-use-run-0027 a jj:Attachment ; jj:definition d:rt0010-run ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0027> .
+a:rt0005-use-serving-0005 a jj:Attachment ; jj:definition d:rt0009-serving ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0005> .
+a:rt0005-use-shutdown-0023 a jj:Attachment ; jj:definition d:rt0010-shutdown ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0023> .
+a:rt0005-use-drainb-0023 a jj:Attachment ; jj:definition d:rt0010-drain ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0023> .
+a:rt0005-use-drainb-0027 a jj:Attachment ; jj:definition d:rt0010-drain ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0027> .
+a:rt0005-use-listener-0024 a jj:Attachment ; jj:definition d:rt0009-listener ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0024> .
+a:rt0005-use-listener-0025 a jj:Attachment ; jj:definition d:rt0009-listener ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0025> .
+a:rt0005-use-listener-0026 a jj:Attachment ; jj:definition d:rt0009-listener ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0026> .
+a:rt0005-use-sock-0024 a jj:Attachment ; jj:definition d:rt0006-sock ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0024> .
+a:rt0005-use-lock-0025 a jj:Attachment ; jj:definition d:rt0016-lock ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0025> .
+a:rt0005-use-lock-0026 a jj:Attachment ; jj:definition d:rt0016-lock ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0026> .
+a:rt0005-use-root-0025 a jj:Attachment ; jj:definition d:rt0006-root ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0025> .
+a:rt0005-use-router-0027 a jj:Attachment ; jj:definition d:rt0013-router ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0027> .
+a:rt0005-use-env-0027 a jj:Attachment ; jj:definition d:rt0011-failure-envelope ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0027> .
+d:rt0034-closure a jj:Definition ; jj:term "startup closure" ; jj:text "One of the closures passed to `DaemonBuilder` that `run` calls during startup: the stores closure, the routes closure and the optional `.mcp(...)` closure." ; jj:source "docs/sc-runtime/requirements.md#REQ-RT-0001" ; jj:attachedTo a:rt0034-closure .
+a:rt0034-closure a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0034> .
+d:rt0034-future a jj:Definition ; jj:term "run future" ; jj:text "The future returned by a terminal run method of `DaemonBuilder`." ; jj:source "docs/sc-runtime/requirements.md#REQ-RT-0005" ; jj:attachedTo a:rt0034-future .
+a:rt0034-future a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0034> .
+a:rt0034-use-rwc a jj:Attachment ; jj:definition d:rt0005-rwc ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0034> .
+a:rt0034-use-cleanup a jj:Attachment ; jj:definition d:rt0005-cleanup ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0034> .
+a:rt0034-use-terminal a jj:Attachment ; jj:definition d:rt0001-terminal ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0034> .

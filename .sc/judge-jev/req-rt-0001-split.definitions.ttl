@@ -1,0 +1,33 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d:  <urn:judge-jev:definition:> .
+@prefix a:  <urn:judge-jev:attachment:> .
+
+# Reused definitions (bodies in req-rt-0009 / req-rt-0010 definitions files).
+a:rt0001-builder a jj:Attachment ; jj:definition d:rt0009-builder ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0001> .
+a:rt0001-state a jj:Attachment ; jj:definition d:rt0009-state ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0001> .
+a:rt0016-run a jj:Attachment ; jj:definition d:rt0010-run ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0016> .
+a:rt0016-listener a jj:Attachment ; jj:definition d:rt0009-listener ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0016> .
+a:rt0017-run a jj:Attachment ; jj:definition d:rt0010-run ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0017> .
+a:rt0018-run a jj:Attachment ; jj:definition d:rt0010-run ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0018> .
+a:rt0019-builder a jj:Attachment ; jj:definition d:rt0009-builder ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0019> .
+
+# New definitions.
+d:rt0001-terminal a jj:Definition ; jj:term "terminal run method" ; jj:text "One of the `DaemonBuilder` methods `run`, `run_with_cleanup` and `run_with_cleanup_and_bound`, each of which starts the daemon and returns its `Result<(), RuntimeError>`; a project calls exactly one." ;
+    jj:source "docs/sc-runtime/requirements.md#REQ-RT-0001" ; jj:attachedTo a:rt0001-terminal .
+a:rt0001-terminal a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0001> .
+
+d:rt0015-config a jj:Definition ; jj:term "`DaemonConfig`" ; jj:text "The public configuration struct of the crate `sc-runtime` that a project passes to `Daemon::builder`." ;
+    jj:source "docs/sc-runtime/requirements.md#REQ-RT-0001" ; jj:attachedTo a:rt0015-config .
+a:rt0015-config a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0015> .
+
+d:rt0016-step a jj:Definition ; jj:term "start-up step" ; jj:text "One of the five numbered steps listed in REQ-RT-0016 that `run` performs before serving: take the config and check a relative `ui_dir`, take the instance lock, open the stores, assemble the router, bind and serve." ;
+    jj:source "docs/sc-runtime/requirements.md#REQ-RT-0001" ; jj:attachedTo a:rt0016-step, a:rt0017-step, a:rt0019-step .
+a:rt0016-step a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0016> .
+a:rt0017-step a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0017> .
+a:rt0019-step a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0019> .
+
+a:rt0016-stores a jj:Attachment ; jj:definition <urn:judge-jev:definition:rt0004split:stores-closure> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0016> .
+
+d:rt0016-lock a jj:Definition ; jj:term "instance lock" ; jj:text "The OS exclusive lock that `run` takes on the file `daemon.lock` in the daemon's instance root in start-up step 2." ;
+    jj:source "docs/sc-runtime/requirements.md#REQ-RT-0001" ; jj:attachedTo a:rt0016-lock .
+a:rt0016-lock a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0016> .

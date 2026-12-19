@@ -1,0 +1,34 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d:  <urn:judge-jev:definition:rt0004split:> .
+@prefix a:  <urn:judge-jev:attachment:rt0004split:> .
+
+<urn:judge-jev:attachment:rt0004split:req-cron-0001-sc-runtime-REQ-RT-0004> a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-cron-0001-sc-runtime> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0004> .
+<urn:judge-jev:attachment:rt0004split:req-cron-0001-sc-runtime-REQ-RT-0020> a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-cron-0001-sc-runtime> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0020> .
+<urn:judge-jev:attachment:rt0004split:req-cron-0001-sc-runtime-REQ-RT-0021> a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-cron-0001-sc-runtime> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0021> .
+<urn:judge-jev:attachment:rt0004split:req-cron-0001-sc-runtime-REQ-RT-0022> a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-cron-0001-sc-runtime> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0022> .
+<urn:judge-jev:attachment:rt0004split:rt0011-router-REQ-RT-0004> a jj:Attachment ; jj:definition <urn:judge-jev:definition:rt0013-router> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0004> .
+<urn:judge-jev:attachment:rt0004split:rt0011-router-REQ-RT-0020> a jj:Attachment ; jj:definition <urn:judge-jev:definition:rt0013-router> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0020> .
+<urn:judge-jev:attachment:rt0004split:rt0010-route-REQ-RT-0004> a jj:Attachment ; jj:definition <urn:judge-jev:definition:rt0010-route> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0004> .
+<urn:judge-jev:attachment:rt0004split:rt0010-run-REQ-RT-0004> a jj:Attachment ; jj:definition <urn:judge-jev:definition:rt0010-run> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0004> .
+<urn:judge-jev:attachment:rt0004split:rt0010-run-REQ-RT-0020> a jj:Attachment ; jj:definition <urn:judge-jev:definition:rt0010-run> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0020> .
+<urn:judge-jev:attachment:rt0004split:rt0009-listener-REQ-RT-0004> a jj:Attachment ; jj:definition <urn:judge-jev:definition:rt0009-listener> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0004> .
+<urn:judge-jev:attachment:rt0004split:rt0009-listener-REQ-RT-0020> a jj:Attachment ; jj:definition <urn:judge-jev:definition:rt0009-listener> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0020> .
+<urn:judge-jev:attachment:rt0004split:rt0010-mcp-REQ-RT-0020> a jj:Attachment ; jj:definition <urn:judge-jev:definition:rt0010-mcp> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0020> .
+<urn:judge-jev:attachment:rt0004split:rt0010-mcp-REQ-RT-0022> a jj:Attachment ; jj:definition <urn:judge-jev:definition:rt0010-mcp> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0022> .
+<urn:judge-jev:attachment:rt0004split:MCP-REQ-RT-0020> a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-cmd-0005:MCP> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0020> .
+<urn:judge-jev:attachment:rt0004split:MCP-REQ-RT-0022> a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-cmd-0005:MCP> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0022> .
+<urn:judge-jev:attachment:rt0004split:rt0014-openapi-REQ-RT-0004> a jj:Attachment ; jj:definition <urn:judge-jev:definition:rt0014:openapi> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0004> .
+<urn:judge-jev:attachment:rt0004split:rt0014-openapi-REQ-RT-0021> a jj:Attachment ; jj:definition <urn:judge-jev:definition:rt0014:openapi> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0021> .
+d:reserved-route a jj:Definition ; jj:term "reserved route" ; jj:text "One of the paths `GET /health`, `GET /openapi.json`, `GET /metrics`, and `/mcp` when `.mcp(...)` was called, which `sc-runtime` mounts itself on the router." ; jj:source "docs/sc-runtime/staging/REQ-RT-0004/requirements.md" ; jj:attachedTo a:reserved-route-REQ-RT-0004 .
+a:reserved-route-REQ-RT-0004 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0004> .
+d:openapirouter a jj:Definition ; jj:term "`OpenApiRouter`" ; jj:text "The `utoipa_axum::OpenApiRouter` that the routes closure returns: the project's routes together with their OpenAPI registrations." ; jj:source "docs/sc-runtime/staging/REQ-RT-0004/requirements.md" ; jj:attachedTo a:openapirouter-REQ-RT-0020, a:openapirouter-REQ-RT-0021 .
+a:openapirouter-REQ-RT-0020 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0020> .
+a:openapirouter-REQ-RT-0021 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0021> .
+d:routes-closure a jj:Definition ; jj:term "routes closure" ; jj:text "The closure the project passes to `DaemonBuilder` that returns the project's routes." ; jj:source "docs/sc-runtime/staging/REQ-RT-0004/requirements.md" ; jj:attachedTo a:routes-closure-REQ-RT-0021 .
+a:routes-closure-REQ-RT-0021 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0021> .
+d:split-for-parts a jj:Definition ; jj:term "`split_for_parts`" ; jj:text "The utoipa-axum method of `OpenApiRouter` that returns the axum router and the OpenAPI document built from the same route registrations." ; jj:source "docs/sc-runtime/staging/REQ-RT-0004/requirements.md" ; jj:attachedTo a:split-for-parts-REQ-RT-0021 .
+a:split-for-parts-REQ-RT-0021 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0021> .
+d:stores-closure a jj:Definition ; jj:term "stores closure" ; jj:text "The closure the project passes to `DaemonBuilder` that opens the project's stores; `run` calls it after the lock is held." ; jj:source "docs/sc-runtime/staging/REQ-RT-0004/requirements.md" ; jj:attachedTo a:stores-closure-REQ-RT-0020 .
+a:stores-closure-REQ-RT-0020 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0020> .
+d:step4 a jj:Definition ; jj:term "step 4 of `run`" ; jj:text "The start-up step of REQ-RT-0001 in which `run` builds the router, after the lock is held and the stores closure has returned and before any listener is bound." ; jj:source "docs/sc-runtime/staging/REQ-RT-0004/requirements.md" ; jj:attachedTo a:step4-REQ-RT-0020 .
+a:step4-REQ-RT-0020 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0020> .
