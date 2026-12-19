@@ -6,7 +6,7 @@ Drafted 17 Dec 2026 from the PRD `docs/plans/phase-j/ui-presentations-prd.md` (s
 
 Every sc-runtime app already serves each operation on the CLI, `POST /ops/<op>` and `/mcp` from one `service` function (REQ-RUN-0201). Phase-j adds the missing surface, a UI, without adding a backend. The UI is written once against one client port and runs in three presentations: a Tauri desktop window, a browser served by the daemon, and an MCP App View in a chat host.
 
-sc-runtime builds the reusable parts: runtime fixes, UI file serving, one TypeScript package, one desktop crate, MCP App helpers, and two wizard answers. btit is the first consumer. It moves onto sc-runtime in parallel (btit phase-c, on published 0.6.0, PRD D11) and finishes on the phase-j release (btit phase-d).
+sc-runtime builds the reusable parts: runtime fixes, UI file serving, one TypeScript package, one desktop crate, MCP App helpers, and two wizard answers.
 
 The line budgets are the expected optimal size of each design. A crate over budget has the wrong design, and the fix is to redesign it, not to raise the limit.
 
@@ -31,14 +31,14 @@ The line budgets are the expected optimal size of each design. A crate over budg
 | J6 | **Desktop crate** `sc-runtime-desktop`: attach or host, `call`, shutdown on close; errors as `OpError`. | PRD-UI-07 (REQ-DSK-0001) | The function behind `call` returns the same envelope as `POST /ops/<op>` in attached and hosted mode, with no window. |
 | J7 | **Template `ui = web`** and every shared template file: answers, `ui/`, browser serving, parity test, type-drift check, identity test, fixture. | PRD-UI-09..12 (REQ-RUN-0334..0337) | The `ui = web` fixture passes; every 0.6.0 fixture generates byte-identical output. |
 | J8a | **Template `ui = web-desktop`:** `crates/desktop`, `daemon::start` called by both mains, desktop bridge parity, fixture. | PRD-UI-07, 09, 10, 11 | The desktop fixture passes. |
-| J8b | **Template `mcp_app = true`:** the View, its handler methods, fixture in btit's shape. | PRD-UI-08, 09, 10, 11 | The View fixture passes and the View renders in Claude Desktop (Rand's check). |
+| J8b | **Template `mcp_app = true`:** the View, its handler methods, fixture. | PRD-UI-08, 09, 10, 11 | The View fixture passes and the View renders in Claude Desktop (Rand's check). |
 | J9 | **Release 0.7.0:** combined fixture, crates, the new crate and the npm package through the sc-publish kit; template pins. | REQ-RUN-0701, REQ-RUN-0702 | The combined fixture's desktop, browser and MCP App each call `widget.create` and show the result; `sc-runtime-ui@0.7.0` is on npm and every crate is on crates.io at 0.7.0. |
 
 J3 of revision 1 is merged into J2 (review F3).
 
 **Order:** J0 and J1 first, side by side. Then J2, J4 and J5 in parallel. Then J6 (needs J2) and J7 (needs J2 and J5). Then J8a (needs J6, J7) and J8b (needs J4, J7) in parallel. Then J9.
 
-**btit before 0.7.0** (Rand 18 Dec, Q22: "it likely wont"): btit does not use the npm package before 0.7.0. There is no prerelease and no interim port.
+**No prerelease** (Rand 18 Dec, Q22): the npm package is published with 0.7.0. There is no prerelease and no interim port.
 
 ## Track A: documented API and schema out of the box
 
@@ -85,8 +85,7 @@ Each item below needs Rand to open it before any work starts.
 4. Every wave is frozen at its end and gets hexide-review on every crate and package it touched, plus quality-mgr, at `--aggressive`. The `reduce` input is sc-runtime, sc-command, sc-runtime-desktop and the npm package with their phase-j budgets.
 5. hexide-bd-architect triages every finding against this intent and stops work the intent does not need. Triaged findings become the next wave. Dev work does not wait for review or triage.
 6. Loops only remove complexity. A review, fix, triage or redesign round must not add net production lines, public items or dependencies; a finding that would is rejected at triage or goes to Rand.
-7. A gap btit finds in sc-runtime is filed as an sc-runtime issue and planned here, not patched in btit (PRD section 8).
-8. A crate over budget is redesigned toward the general solution. A limit raise goes to Rand with its value and the options considered.
+7. A crate over budget is redesigned toward the general solution. A limit raise goes to Rand with its value and the options considered.
 
 ## Anchors
 
