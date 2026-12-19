@@ -70,7 +70,7 @@ Order inside the track: A1, A4, A3 and A7 start in wave 1, and A2 and A6 can joi
 
 Each item below needs Rand to open it before any work starts.
 - Sessions, user accounts or authentication in the daemon. A proxy signs users in (PRD section 4).
-- An `#[operation]` attribute or any macro, registry or code generator of our own (D5, NFR-RUN-0003). TypeScript types come from `openapi.json` and sc-command's schema through `openapi-typescript`.
+- An `#[operation]` attribute, any macro, a runtime operation table, or a code generator of our own. The one exception is A7's typed `ops.add` function, with NFR-RUN-0003 and D5 amended for it in J1. TypeScript types come from `openapi.json` and sc-command's schema through `openapi-typescript`.
 - A direct data plane from a View (`mcp-app-layer-prd.md` ADR-001 points 2 and 5 deferred, D4).
 - claude.ai and ChatGPT as hosts; a public HTTPS `/mcp`.
 - A mobile desktop build, a second listener (D7), and passing the proxy's identity to `service` (D8).
