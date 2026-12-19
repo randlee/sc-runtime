@@ -254,13 +254,15 @@ a test asserts that a supplied suggestion serialises as a JSON string
 
 ## ADR-CMD-0002: REST and MCP edges are conversions, not wrappers
 
+2026-12-19 bounded exception (phase-j, A7, [REQ-CMD-0012](requirements.md)): under `server`, `sc-command` may hold the typed registration function `Ops::add` and the `Ops` value that collects what it builds. `Ops` holds only each library's own builder type (`OpenApiRouter`, rmcp `ToolRouter`, clap `Command`) and hands them back unwrapped. It defines no handler type, extractor, `Layer`, `Service` or macro, and no runtime operation table: the result is ordinary axum, rmcp and clap values. Every other prohibition below continues to apply.
+
 2026-10-31 bounded exception: ADR-RUN-0017 allows only the neutral
 CanonicalLog event-receiver trait in `observability`. It adds no REST/MCP
 handler, extractor, middleware, router or framework dialect. All conversion
 and handler prohibitions below continue to apply.
 
 **Status:** Active  
-**Version:** 1.0.0  
+**Version:** 1.1.0  
 **Decision Date:** 2026-09-19  
 Source: sc-runtime design, 2026-09-19, section "API surface"; applies [ADR-RUN-0001](../architecture.md)  
 
