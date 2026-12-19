@@ -163,7 +163,7 @@ All tests follow Hexide default 19 (no real time, sleeps or polling; a hang guar
 | D2 | The desktop is a daemon client and hosts the daemon when none runs | As D1 |
 | D3 | The daemon serves the UI files; one origin | As D1 |
 | D4 | The MCP App reaches operations only through tools; the direct data plane in `mcp-app-layer-prd.md` is deferred | As D1 |
-| D5 | No custom Rust attribute yet; TypeScript types come from `openapi.json`. An `#[operation]` attribute that generates route, tool and CLI command together is reconsidered after btit phase-d. | Open: Rand to confirm |
+| D5 | No custom Rust attribute; TypeScript types come from `openapi.json`. Amended 19 Dec 2026 (Rand, phase-j A7): one typed function, `Ops::add::<Req, Resp, _, _>(name, surfaces, handler)` in sc-command, builds route, tool and CLI command through the libraries' builders; it is a function, not an attribute or macro. An `#[operation]` attribute stays out. | Open: Rand to confirm |
 | D6 | Scaffold frontend stack: Vue 3 with plain Vite (no Nuxt server directory). btit keeps Nuxt in static mode (`ssr: false`) and does not move stacks in these phases. | Open: Rand to confirm |
 | D7 | Desktop and browser at the same time: loopback TCP for both when `ui` is on; a second listener later if needed | Open: Rand to confirm |
 | D8 | Who made a change on the web: out of scope here. If needed, the proxy's identity header is passed to `service` in a later PRD. | Open: Rand to confirm |

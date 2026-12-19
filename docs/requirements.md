@@ -4071,6 +4071,8 @@ the symptom (latency spikes under load) is hard to trace back to its cause.
 
 ## NFR-RUN-0003: Standard crates, used the documented way
 
+2026-12-19 amendment (phase-j, A7, [REQ-CMD-0012](sc-command/requirements.md)): the one exception to the list below is `sc_command::Ops::add`, a typed function under `sc-command`'s `server` feature that builds an axum route, a utoipa path, an rmcp tool and a clap command through each library's own builder, and returns each as that library's own type. It is not a registry of operations the framework dispatches, not a macro, and not a wrapper type. The template registers its operations through it.
+
 **Status:** Active  
 
 ### Requirement Statement
@@ -4092,7 +4094,7 @@ chosen crates are:
 The repository MUST NOT contain any of the following, in `crates/` or in
 `template/`:
 
-- a command or operation registry;
+- a command or operation registry, other than the typed `Ops::add` of the amendment above;
 - a macro system of its own: no crate with `proc-macro = true`, and no
   `macro_rules!` macro that defines operations, routes or tools;
 - a code generator of its own, including a generated Rust HTTP client;
@@ -4122,7 +4124,9 @@ is recorded in [ADR-RUN-0008](architecture.md).
    whose only purpose is to hide an `axum`, `rmcp` or `sqlx` type.
 3. Inspection of the template: the example routes are registered with
    `utoipa_axum::routes!` on an `OpenApiRouter`, the example MCP tools use
-   `#[tool]` and `#[tool_router]`, and the CLI uses `clap` derive.
+   `#[tool]` and `#[tool_router]`, and the CLI uses `clap` derive; from
+   phase-j the template registers each operation with `Ops::add` instead of
+   those hand-written forms.
 4. `grep -rn "macro_rules!" crates/*/src template` prints nothing, or every
    match is reviewed and found not to define operations, routes or tools.
 
