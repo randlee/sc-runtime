@@ -80,3 +80,13 @@ Return fenced JSON:
 - Never edit checks, loosen anchors or delete records to silence checks.
 - Beads state work to write; never copy existing code into them.
 - Every record needs a named consumer; include only requirement text, error variants and options that consumer needs.
+
+## Pours
+
+Pour each wave and its wave-end graph; pour the phase-end graph once, at plan time (request: `.claude/references/pour-request.md`):
+
+```
+sc-compose bead pour --request <wave-request.json> --json
+sc-compose bead pour --request <wave-end-request.json> --json
+sc-compose bead pour --request <phase-end-request.json> --json
+```

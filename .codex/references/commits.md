@@ -37,5 +37,3 @@ Then commit with the wave id; worktree status must print nothing. Intermediate d
 ## Builds
 
 Concurrent builds contend for the build directory. Coordinate builds/tests one at a time per worktree, or give each agent a separate worktree or build directory at greater CPU/disk cost.
-
-Implementation status/manual fallbacks: `scripts-needed.md`.

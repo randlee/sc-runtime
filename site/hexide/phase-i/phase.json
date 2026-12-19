@@ -1,0 +1,594 @@
+{
+ "phase": "i",
+ "pr": {
+  "url": "423",
+  "number": "423"
+ },
+ "base": "74a0ec048b0d7fe9b3f275d45d233a434e0f1033",
+ "final": "0e608732feea338a996be4c5635a92b7278ff030",
+ "start": "2026-12-11 01:06 UTC",
+ "end": "2026-12-11 06:56 UTC",
+ "wall_h": 5.8,
+ "headline": {
+  "prod_base": 11237,
+  "prod_final": 11403,
+  "prod_delta": 166,
+  "dev_hours": 6.5,
+  "findings": 0,
+  "fixed": 0,
+  "fix_beads": 22
+ },
+ "deliverables": [
+  {
+   "id": "H1",
+   "what": "monty 1.7: move monty-invoke to monty 1.7 (no chrono).",
+   "wave": "",
+   "status": "delivered"
+  },
+  {
+   "id": "H2",
+   "what": "rmcp ~3.13: pin rmcp ~3.13 and remove the #405 list_tools workaround.",
+   "wave": "",
+   "status": "delivered"
+  },
+  {
+   "id": "H3",
+   "what": "sc-cron on jiff/croner: jiff 1.x and croner 5, Timestamp = jiff::Timestamp, chrono removed.",
+   "wave": "",
+   "status": "delivered"
+  },
+  {
+   "id": "H4",
+   "what": "workspace 0.6.0: minor bump with template pins.",
+   "wave": "",
+   "status": "delivered"
+  },
+  {
+   "id": "H5",
+   "what": "sc-config write_file (#419): JSON/YAML/TOML writes in Rust and Python.",
+   "wave": "",
+   "status": "partly: delivered; file-mode/symlink behaviour awaits Rand's decision (phase review .15)"
+  }
+ ],
+ "agents": [
+  {
+   "agent": "runs",
+   "dev_h": 3.1
+  },
+  {
+   "agent": "runl",
+   "dev_h": 1.6
+  },
+  {
+   "agent": "runt",
+   "dev_h": 1.3
+  },
+  {
+   "agent": "pyr",
+   "dev_h": 0.5
+  },
+  {
+   "agent": "run-qa",
+   "dev_h": 0.0
+  }
+ ],
+ "waves": [],
+ "points": [
+  "base",
+  "w1",
+  "final"
+ ],
+ "crates": [
+  {
+   "crate": "hexide-testing",
+   "limit": "",
+   "sizes": [
+    84,
+    84,
+    84
+   ],
+   "delta": 0
+  },
+  {
+   "crate": "monty-invoke",
+   "limit": "",
+   "sizes": [
+    414,
+    414,
+    414
+   ],
+   "delta": 0
+  },
+  {
+   "crate": "sc-command",
+   "limit": "",
+   "sizes": [
+    815,
+    815,
+    815
+   ],
+   "delta": 0
+  },
+  {
+   "crate": "sc-config",
+   "limit": "",
+   "sizes": [
+    1567,
+    1699,
+    1697
+   ],
+   "delta": 130
+  },
+  {
+   "crate": "sc-config-py",
+   "limit": "",
+   "sizes": [
+    165,
+    177,
+    174
+   ],
+   "delta": 9
+  },
+  {
+   "crate": "sc-cron",
+   "limit": "",
+   "sizes": [
+    520,
+    527,
+    547
+   ],
+   "delta": 27
+  },
+  {
+   "crate": "sc-cron-sqlite-tests",
+   "limit": "",
+   "sizes": [
+    0,
+    0,
+    0
+   ],
+   "delta": 0
+  },
+  {
+   "crate": "sc-invoke",
+   "limit": "",
+   "sizes": [
+    476,
+    476,
+    476
+   ],
+   "delta": 0
+  },
+  {
+   "crate": "sc-record-attr",
+   "limit": "",
+   "sizes": [
+    5,
+    5,
+    5
+   ],
+   "delta": 0
+  },
+  {
+   "crate": "sc-runtime",
+   "limit": "",
+   "sizes": [
+    1303,
+    1303,
+    1303
+   ],
+   "delta": 0
+  },
+  {
+   "crate": "sc-runtime-db-sqlite",
+   "limit": "",
+   "sizes": [
+    3917,
+    3917,
+    3917
+   ],
+   "delta": 0
+  },
+  {
+   "crate": "sc-runtime-db-sqlx",
+   "limit": "",
+   "sizes": [
+    553,
+    553,
+    553
+   ],
+   "delta": 0
+  },
+  {
+   "crate": "sc-storage",
+   "limit": "",
+   "sizes": [
+    394,
+    394,
+    394
+   ],
+   "delta": 0
+  },
+  {
+   "crate": "sc-transport",
+   "limit": "",
+   "sizes": [
+    1024,
+    1024,
+    1024
+   ],
+   "delta": 0
+  }
+ ],
+ "totals": [
+  11237,
+  11388,
+  11403
+ ],
+ "growth": [
+  {
+   "crate": "sc-command",
+   "delta": 0,
+   "top_growth": "",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-config",
+   "delta": 130,
+   "top_growth": "run-mol-kyq.6 (+181)",
+   "top_title": "sc-config: write_file for JSON, TOML and YAML (REQ-CFG-0013..0016, 0018, 0019)"
+  },
+  {
+   "crate": "sc-config-py",
+   "delta": 9,
+   "top_growth": "run-mol-kyq.7 (+14), run-mol-kyq.19 (+10), run-mol-kyq.12 (+2)",
+   "top_title": "sc-config-py: write_file binding (REQ-CFGPY-0001, 0003)"
+  },
+  {
+   "crate": "sc-cron",
+   "delta": 27,
+   "top_growth": "run-mol-kyq.24 (+42), run-mol-kyq.22 (+12), run-mol-kyq.2 (+6)",
+   "top_title": "sc-cron: CronError implements Display and std::error::Error; log with Display"
+  }
+ ],
+ "reviewers": [],
+ "repeats": [],
+ "verify": {},
+ "caused": [],
+ "gantt": {
+  "width": 1040,
+  "height": 184,
+  "rows": [
+   {
+    "agent": "pyr",
+    "y": 20
+   },
+   {
+    "agent": "run-lead",
+    "y": 44
+   },
+   {
+    "agent": "run-qa",
+    "y": 68
+   },
+   {
+    "agent": "runl",
+    "y": 92
+   },
+   {
+    "agent": "runs",
+    "y": 116
+   },
+   {
+    "agent": "runt",
+    "y": 140
+   }
+  ],
+  "ticks": [
+   {
+    "x": 432.6,
+    "label": "11 03h"
+   },
+   {
+    "x": 895.7,
+    "label": "11 06h"
+   }
+  ],
+  "bars": [
+   {
+    "x": 858.3,
+    "w": 22.3,
+    "y": 142,
+    "stage": "fix",
+    "label": "run-mol-kyq.30 (fix, 0.1 h)"
+   },
+   {
+    "x": 777.8,
+    "w": 262.2,
+    "y": 118,
+    "stage": "fix",
+    "label": "run-mol-kyq.29 (fix, 1.7 h)"
+   },
+   {
+    "x": 454.8,
+    "w": 4.9,
+    "y": 142,
+    "stage": "fix",
+    "label": "run-mol-kyq.14 (fix, 0.0 h)"
+   },
+   {
+    "x": 403.6,
+    "w": 16.4,
+    "y": 118,
+    "stage": "dev",
+    "label": "run-mol-kyq.7 (dev, 0.1 h)"
+   },
+   {
+    "x": 373.6,
+    "w": 29.6,
+    "y": 142,
+    "stage": "dev",
+    "label": "run-mol-kyq.6 (dev, 0.2 h)"
+   },
+   {
+    "x": 330.1,
+    "w": 40.8,
+    "y": 142,
+    "stage": "dev",
+    "label": "run-mol-kyq.5 (dev, 0.3 h)"
+   },
+   {
+    "x": 318.1,
+    "w": 3.4,
+    "y": 118,
+    "stage": "dev",
+    "label": "run-mol-kyq.4 (dev, 0.0 h)"
+   },
+   {
+    "x": 736.8,
+    "w": 3.6,
+    "y": 118,
+    "stage": "fix",
+    "label": "run-mol-kyq.28 (fix, 0.0 h)"
+   },
+   {
+    "x": 741.4,
+    "w": 5.7,
+    "y": 118,
+    "stage": "fix",
+    "label": "run-mol-kyq.27 (fix, 0.0 h)"
+   },
+   {
+    "x": 731.9,
+    "w": 32.6,
+    "y": 94,
+    "stage": "fix",
+    "label": "run-mol-kyq.26 (fix, 0.2 h)"
+   },
+   {
+    "x": 739.3,
+    "w": 4.3,
+    "y": 22,
+    "stage": "fix",
+    "label": "run-mol-kyq.25 (fix, 0.0 h)"
+   },
+   {
+    "x": 744.1,
+    "w": 6.5,
+    "y": 22,
+    "stage": "fix",
+    "label": "run-mol-kyq.24 (fix, 0.0 h)"
+   },
+   {
+    "x": 731.9,
+    "w": 2.6,
+    "y": 118,
+    "stage": "fix",
+    "label": "run-mol-kyq.23 (fix, 0.0 h)"
+   },
+   {
+    "x": 733.2,
+    "w": 19.6,
+    "y": 142,
+    "stage": "fix",
+    "label": "run-mol-kyq.22 (fix, 0.1 h)"
+   },
+   {
+    "x": 731.7,
+    "w": 6.0,
+    "y": 22,
+    "stage": "fix",
+    "label": "run-mol-kyq.21 (fix, 0.0 h)"
+   },
+   {
+    "x": 553.4,
+    "w": 214.6,
+    "y": 22,
+    "stage": "triage",
+    "label": "run-mol-kyq.phase_end-architect_final_review (triage, 1.4 h)"
+   },
+   {
+    "x": 723.6,
+    "w": 2,
+    "y": 70,
+    "stage": "dev",
+    "label": "run-mol-kyq.phase_end-findings_audit (dev, 0.0 h)"
+   },
+   {
+    "x": 768.4,
+    "w": 3.1,
+    "y": 70,
+    "stage": "qa",
+    "label": "run-mol-kyq.phase_end-fixes_re_review (qa, 0.0 h)"
+   },
+   {
+    "x": 768.5,
+    "w": 3.2,
+    "y": 22,
+    "stage": "review",
+    "label": "run-mol-kyq.phase_end-hexide_retrospective (review, 0.0 h)"
+   },
+   {
+    "x": 553.8,
+    "w": 169.2,
+    "y": 70,
+    "stage": "qa",
+    "label": "run-mol-kyq.phase_end-phase_review (qa, 1.1 h)"
+   },
+   {
+    "x": 458.5,
+    "w": 82.0,
+    "y": 94,
+    "stage": "fix",
+    "label": "run-mol-kyq.20 (fix, 0.5 h)"
+   },
+   {
+    "x": 454.7,
+    "w": 46.1,
+    "y": 118,
+    "stage": "fix",
+    "label": "run-mol-kyq.19 (fix, 0.3 h)"
+   },
+   {
+    "x": 503.5,
+    "w": 12.0,
+    "y": 22,
+    "stage": "fix",
+    "label": "run-mol-kyq.18 (fix, 0.1 h)"
+   },
+   {
+    "x": 460.6,
+    "w": 2,
+    "y": 142,
+    "stage": "fix",
+    "label": "run-mol-kyq.17 (fix, 0.0 h)"
+   },
+   {
+    "x": 476.8,
+    "w": 38.7,
+    "y": 142,
+    "stage": "fix",
+    "label": "run-mol-kyq.16 (fix, 0.3 h)"
+   },
+   {
+    "x": 457.5,
+    "w": 45.2,
+    "y": 22,
+    "stage": "fix",
+    "label": "run-mol-kyq.15 (fix, 0.3 h)"
+   },
+   {
+    "x": 466.5,
+    "w": 7.7,
+    "y": 142,
+    "stage": "fix",
+    "label": "run-mol-kyq.13 (fix, 0.0 h)"
+   },
+   {
+    "x": 500.9,
+    "w": 7.6,
+    "y": 118,
+    "stage": "fix",
+    "label": "run-mol-kyq.12 (fix, 0.0 h)"
+   },
+   {
+    "x": 463.5,
+    "w": 2.2,
+    "y": 142,
+    "stage": "fix",
+    "label": "run-mol-kyq.11 (fix, 0.0 h)"
+   },
+   {
+    "x": 454.5,
+    "w": 2,
+    "y": 22,
+    "stage": "fix",
+    "label": "run-mol-kyq.10 (fix, 0.0 h)"
+   },
+   {
+    "x": 423.8,
+    "w": 3.6,
+    "y": 46,
+    "stage": "review",
+    "label": "run-mol-kyq.wave_end-hexide_wave_review_1 (review, 0.0 h)"
+   },
+   {
+    "x": 439.9,
+    "w": 106.4,
+    "y": 22,
+    "stage": "triage",
+    "label": "run-mol-kyq.wave_end-hexide_wave_triage (triage, 0.7 h)"
+   },
+   {
+    "x": 423.0,
+    "w": 12.7,
+    "y": 70,
+    "stage": "qa",
+    "label": "run-mol-kyq.wave_end-quality_wave_review (qa, 0.1 h)"
+   },
+   {
+    "x": 325.5,
+    "w": 2.8,
+    "y": 118,
+    "stage": "dev",
+    "label": "run-mol-kyq.8 (dev, 0.0 h)"
+   },
+   {
+    "x": 206.3,
+    "w": 13.6,
+    "y": 142,
+    "stage": "dev",
+    "label": "run-mol-kyq.3 (dev, 0.1 h)"
+   },
+   {
+    "x": 167.5,
+    "w": 11.3,
+    "y": 142,
+    "stage": "fix",
+    "label": "run-mol-kyq.1 (fix, 0.1 h)"
+   },
+   {
+    "x": 167.6,
+    "w": 161.3,
+    "y": 118,
+    "stage": "dev",
+    "label": "run-mol-kyq.2 (dev, 1.0 h)"
+   },
+   {
+    "x": 140.6,
+    "w": 14.1,
+    "y": 142,
+    "stage": "dev",
+    "label": "run-mol-4a2 (dev, 0.1 h)"
+   },
+   {
+    "x": 156.4,
+    "w": 5.9,
+    "y": 70,
+    "stage": "qa",
+    "label": "run-mol-8rf (qa, 0.0 h)"
+   },
+   {
+    "x": 140.0,
+    "w": 8.3,
+    "y": 22,
+    "stage": "dev",
+    "label": "run-mol-m93 (dev, 0.1 h)"
+   },
+   {
+    "x": 162.9,
+    "w": 3.2,
+    "y": 22,
+    "stage": "triage",
+    "label": "run-mol-rfw (triage, 0.0 h)"
+   },
+   {
+    "x": 142.3,
+    "w": 131.9,
+    "y": 94,
+    "stage": "dev",
+    "label": "run-mol-whm (dev, 0.9 h)"
+   }
+  ]
+ }
+}

@@ -60,7 +60,7 @@ Across rounds, planners write:
 
 - **a. Records**: requirements and decisions using the project's record template, in each module's record folder.
 - **b. Modules and responsibilities**: the named-layer record and each module's boundary file.
-- **c. Beads**: phase → waves → dev, review and finding beads; the phase also holds the post-mortem. Attribute deliverables to modules by label or assignee, not parent. Cut beads and pour the mandatory wave review per `../../references/hexide-sprint-plan-guidelines.md`; wave size and parallel work follow `../../references/parallel-work.md`. Each record/work bead has a brief; record briefs require covering every source obligation. Include delivered types/traits/method signatures as code, record ids and anchors. The architect labels each planned performance bead `hot-path:<NFR-id>` (ADR-HXB-0002; Rand 16:22). Edges run from beads needing another module's item to beads writing it. Set `base_commit` to the full 40-hex SHA (`git rev-parse HEAD`); pour per `references/start-and-transition.md`.
+- **c. Beads**: phase → waves → dev, review and finding beads; the phase also holds the findings audit. Attribute deliverables to modules by label or assignee, not parent. Cut beads and pour the mandatory wave review per `../../references/hexide-sprint-plan-guidelines.md`; wave size and parallel work follow `../../references/parallel-work.md`. Each record/work bead has a brief; record briefs require covering every source obligation. Include delivered types/traits/method signatures as code, record ids and anchors. The architect labels each planned performance bead `hot-path:<NFR-id>` (ADR-HXB-0002; Rand 16:22). Edges run from beads needing another module's item to beads writing it. Set `base_commit` to the full 40-hex SHA (`git rev-parse HEAD`); pour per `references/start-and-transition.md`.
 
 File decision-needed lines as phase decision beads; other modules continue.
 
@@ -86,5 +86,3 @@ Run planners in parallel, at most four. Reviewers run in step 2 after the previo
 - Never edit checks, anchors or records to make a line disappear.
 - Do not analyse without writing: a round changing no file and filing no bead fails; report it and stop.
 - Do not ask the user what a record or anchor already decides.
-
-Implementation status and manual fallbacks: `../../references/scripts-needed.md`.

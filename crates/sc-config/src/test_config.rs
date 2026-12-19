@@ -25,4 +25,6 @@ mod sources;
 #[path = "../tests/standard.rs"]
 mod standard;
 #[path = "../tests/support/mod.rs"]
-mod support;
+pub(crate) mod support;
+#[path = "../tests/write.rs"]
+mod write;

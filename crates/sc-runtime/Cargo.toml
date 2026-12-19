@@ -28,7 +28,7 @@ tokio = { version = "1", features = ["macros", "rt", "signal", "sync", "time"] }
 utoipa = "=6.0.0"
 utoipa-axum = "=0.3.0"
 serde = { version = "1", features = ["derive"] }
-rmcp = { version = "~3.9", default-features = false, features = [
+rmcp = { version = "~3.13", default-features = false, features = [
     "server",
     "transport-streamable-http-server",
 ] }

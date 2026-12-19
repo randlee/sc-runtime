@@ -33,7 +33,7 @@ fn wire_objects_require_every_key_even_when_values_may_be_null() {
 #[test]
 fn non_object_details_keep_the_justification_key() {
     let mut error = OpError::from_code(ErrorKind::Internal, "TEST.ERROR", "failed");
-    error.details = Some(json!("input"));
+    error.details = Some(Box::new(json!("input")));
     error.remediation = Some(sc_observability_types::Remediation::not_recoverable(
         "manual repair",
     ));
@@ -58,4 +58,12 @@ fn raw_wire_deserialization_rejects_duplicate_discriminants() {
     let error = serde_json::from_str::<Envelope<Value>>(duplicate_nested_kind)
         .expect_err("duplicate nested kind");
     assert!(error.to_string().contains(sc_command::DISCRIMINANT_CODE));
+}
+
+#[test]
+fn op_error_fits_the_generated_project_clippy_limit() {
+    assert!(
+        std::mem::size_of::<sc_command::OpError>() <= 128,
+        "OpError must fit Clippy's default large-error threshold"
+    );
 }

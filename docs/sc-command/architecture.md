@@ -93,8 +93,8 @@ string builds a one-step `Recoverable`. Deserializing `null` or `""` builds
 `None`. A single-step recoverable value with a non-empty step round-trips.
 A multi-step value and a `NotRecoverable` value do not round-trip as the
 same Rust variant. The JSON produced by the first serialization does
-round-trip. REQ-CMD-0002 keeps `suggested_action` a string or `null` and
-keeps the error object to those five keys, so this ADR does not add a
+round-trip. REQ-CMD-0009 keeps `suggested_action` a string or `null` and
+REQ-CMD-0002 keeps the error object to those five keys, so this ADR does not add a
 `recoverable` flag or a `remediation_steps` list. `NotRecoverable` is null
 on `suggested_action` so an agent does not execute the justification.
 This closes EXT-005.
@@ -212,8 +212,8 @@ no SC logging still compiles `sc-observability-types`, which is small.
   [REQ-CMD-0006](requirements.md).
 - Writing a not-recoverable justification into `suggested_action`, or adding
   a remediation-steps key. Rejected: the justification is not an instruction,
-  and [REQ-CMD-0002](requirements.md) keeps the wire value a string or
-  `null` on the existing five keys.
+  and [REQ-CMD-0009](requirements.md) keeps the wire value a string or
+  `null` on the existing five keys ([REQ-CMD-0002](requirements.md)).
 - An exact `=` pin of `sc-observability-types`. Originally rejected because
   it narrows consumer resolution. ADR-RUN-0017 explicitly accepts that cost
   temporarily for inspected 1.5.0 validator/identity proof; cleanup removes it.

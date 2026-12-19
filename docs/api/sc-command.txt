@@ -85,7 +85,7 @@ pub fn sc_command::ErrorKind::schema() -> utoipa::openapi::RefOr<utoipa::openapi
 impl utoipa::ToSchema for sc_command::ErrorKind
 pub struct sc_command::OpError
 pub sc_command::OpError::code: sc_observability_types::primitives::ErrorCode
-pub sc_command::OpError::details: core::option::Option<serde_json::value::Value>
+pub sc_command::OpError::details: core::option::Option<alloc::boxed::Box<serde_json::value::Value>>
 pub sc_command::OpError::kind: sc_command::ErrorKind
 pub sc_command::OpError::message: alloc::string::String
 pub sc_command::OpError::remediation: core::option::Option<sc_observability_types::diagnostic::Remediation>

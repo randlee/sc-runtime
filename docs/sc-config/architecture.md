@@ -67,11 +67,13 @@ them. The same steps run as `Loader`'s preset stack on the layered engine
 ## ADR-CFG-0001: `sc-config` returns `ConfigError` values and never panics
 
 **Status:** Active  
-**Version:** 1.0.0  
+**Version:** 1.1.0
 **Decision Date:** 2026-09-19  
 Source: sc-runtime design, 2026-09-19; applies the repository rule that library errors are typed values ([ADR-RUN-0006](../architecture.md)); the `ConfigError` variant set is decided in this document  
 
 Amended by: [ADR-CFG-0004](#adr-cfg-0004-one-layered-engine-consumers-extend-it-with-sources-and-names) item 5 amends items 3 and 4 and adds the inventory rows marked ADR-CFG-0004 below.
+
+Amended 2026-12-10 (owner ruling, GitHub #419; architect ruling on the variant): one variant, `Write { path, message }` with code `CFG.WRITE`, covers every failure of `write_file`, and the inventory gains its row.
 
 ### Context
 
@@ -139,6 +141,15 @@ carry a source location.
 | Prefix-matching environment entry is not Unicode | `CFG.NON_UNICODE` | `NonUnicode.variable`, the name as `OsString` | Use a Unicode name and value. Names that do not start with the prefix are ignored. |
 | (ADR-CFG-0004) A file holds a key outside its accepted set | `CFG.UNKNOWN_KEY` | `UnknownKey.path`, `UnknownKey.key` | Remove the key from that file, or set it where it is accepted. |
 | (ADR-CFG-0004) A consumer-defined source failed | `CFG.SOURCE` | `SourceFailed.origin`, `SourceFailed.message` | Follow the message from that source. |
+| (Amended 2026-12-10) `write_file` failed: a value the target format cannot represent, or an I/O failure while writing or renaming ([REQ-CFG-0016](requirements.md), [REQ-CFG-0018](requirements.md)) | `CFG.WRITE` | `Write.path`, `Write.message` | For a TOML path, remove null values and pass an object as the root; otherwise make the directory writable and write again. The original file is unchanged. |
+
+### Rationale
+
+`sc-config` runs before logging exists and its failures are usually user
+mistakes, so each failure must reach the caller as a typed value naming the
+file or variable to fix. A panic or an opaque error would leave both a user
+and an agent without that information. Writing the enum by hand keeps the
+dependency list to `serde` and `serde_json`.
 
 ### Consequences
 
@@ -304,7 +315,7 @@ the behaviour.
 ## ADR-CFG-0003: `sc-config` is synchronous; two dependencies plus two optional format crates
 
 **Status:** Active  
-**Version:** 1.0.0  
+**Version:** 1.1.0
 **Decision Date:** 2026-09-19  
 Source: sc-runtime design, 2026-09-19 (dependency list; reload, notification and async deferred)  
 
@@ -328,8 +339,18 @@ crate.
 
 1. The `[dependencies]` table of `crates/sc-config/Cargo.toml` holds `serde`
    and `serde_json`, plus optional `serde-saphyr` (feature `yaml`) and
-   `toml` (feature `toml`), as [NFR-CFG-0002](requirements.md) states. It
+   `toml` (feature `toml`), as [NFR-CFG-0002](requirements.md) and
+   [NFR-CFG-0006](requirements.md) state. It
    holds no other dependency.
+
+   Amended 2026-12-10 (owner ruling, GitHub #419): for `write_file`
+   ([REQ-CFG-0013](requirements.md) through
+   [REQ-CFG-0016](requirements.md) and [REQ-CFG-0018](requirements.md)), `serde-saphyr` is built with its
+   `serialize` feature as well as `deserialize`, and `serde_json` is built
+   with its `preserve_order` feature. `toml` is built with its
+   `preserve_order` feature too, since its tables are sorted otherwise
+   (architect ruling, 2026-12-10). Each `preserve_order` adds `indexmap` as
+   a transitive dependency only; the table gains no direct dependency.
 2. `sc-config` does not depend on `tokio`, on `sc-observability`, on
    `sc-observability-otlp`, or on any other crate of this workspace
    (`sc-transport`, `sc-command`, `sc-runtime`).
@@ -363,8 +384,8 @@ crate.
   and response types.
 - Feature unification turns a parser on for every `sc-config` user in a
   build that enables it. This is accepted because a parser brings no runtime
-  and no forbidden crate ([NFR-CFG-0002](requirements.md) criterion 3, run
-  with `--all-features`).
+  and no forbidden crate ([NFR-CFG-0005](requirements.md) `cargo tree`
+  criterion, run with `--all-features`).
 - `load` can be called before an async runtime exists and from inside an
   async `main` alike. A load is a few small file reads, so blocking briefly at
   start-up is acceptable.
@@ -374,6 +395,17 @@ crate.
 - Adding reload later is an additive new crate, not a breaking change to this
   one.
 - A program that wants live reload in v0.1 must call `load` again itself.
+- Amended 2026-12-10: `write_file` keeps key order and can write YAML,
+  at the cost of `indexmap` in every build of `sc-config` and the
+  `serialize` code of `serde-saphyr` in builds with `yaml`.
+
+### Rationale
+
+A configuration crate that every program calls first must not bring a
+runtime, a watcher or a logging stack into programs that read their
+configuration once. Keeping reload in a later separate crate keeps this
+crate small and makes reload an additive change. The format crates add
+parsing code only, so they may sit behind features on this crate.
 
 ### Alternatives Considered
 
@@ -398,9 +430,10 @@ Enforced by: `boundaries/sc-config/sc-config.toml`, checked by
 `sc-lint lint sc-boundary`, whose `forbidden_edges` lists the workspace
 crates `sc-config` must not depend on. [REQ-RUN-0005](../requirements.md)
 owns the full forbidden-name policy.
-The `Cargo.toml` inspection in [NFR-CFG-0002](requirements.md) and
-`cargo tree -p sc-config -e normal --prefix none`, run without and with
-`--all-features`, fail a line beginning with a forbidden crate name followed
+The `Cargo.toml` inspections in [NFR-CFG-0002](requirements.md),
+[NFR-CFG-0004](requirements.md) and [NFR-CFG-0006](requirements.md), and
+the `cargo tree -p sc-config -e normal --prefix none` check of
+[NFR-CFG-0005](requirements.md), run without and with `--all-features`, fail a line beginning with a forbidden crate name followed
 by a space, including `sc-observability-types`. The `async fn` and `.await`
 grep in [NFR-CFG-0003](requirements.md) covers the synchronous rule.
 
@@ -459,7 +492,7 @@ precedence, a separate error type without codes and a per-layer decode into
      a layer over the value below it. The result is identical.
    - ADR-CFG-0001 items 3 and 4 and inventory: `ConfigError` becomes
      `#[non_exhaustive]` and gains the variants of
-     [REQ-CFG-0009](requirements.md); item 4 reads "the path, variable or
+     [REQ-CFG-0019](requirements.md) (split from REQ-CFG-0009, 2026-12-10); item 4 reads "the path, variable or
      source at fault". Item 3 and the `CFG.MISSING_DEFAULT` row read "a
      required file is absent" in place of "`default.json` is absent".
 6. New public enums, and new public structs with public fields, are

@@ -12,6 +12,18 @@ use tokio::sync::{Notify, mpsc};
 use tokio_util::sync::CancellationToken;
 
 #[test]
+fn public_timestamp_is_jiff_timestamp() {
+    fn takes_cron(value: crate::Timestamp) -> jiff::Timestamp {
+        value
+    }
+    fn takes_jiff(value: jiff::Timestamp) -> crate::Timestamp {
+        value
+    }
+    let value = jiff::Timestamp::UNIX_EPOCH;
+    assert_eq!(takes_jiff(takes_cron(value)), value);
+}
+
+#[test]
 fn log_levels_deserialize_from_lowercase_config() {
     assert!(matches!(
         serde_json::from_str::<LogLevel>("\"all\""),
@@ -53,7 +65,7 @@ impl ManualClock {
 #[async_trait::async_trait]
 impl Clock for ManualClock {
     fn now(&self) -> Timestamp {
-        Timestamp::from_timestamp(self.seconds.load(Ordering::SeqCst), 0).unwrap()
+        Timestamp::from_second(self.seconds.load(Ordering::SeqCst)).unwrap()
     }
     async fn sleep_until(&self, t: Timestamp) {
         loop {
@@ -471,7 +483,7 @@ async fn persisted_cursor_covers_never_run_restart_reenable_and_long_completion(
         let c = Cron::new(store.clone(), r.registry.clone(), r.app.clone()).with_clock(r.clock.clone());
         let id = c.add(new("never-ran", "release")).await.unwrap();
         let first_due = c.list().await.unwrap()[0].next_due_at;
-        assert_eq!(first_due, r.clock.now() + chrono::Duration::seconds(30));
+        assert_eq!(first_due, r.clock.now() + jiff::SignedDuration::from_secs(30));
         assert_eq!(ScheduleId::from(id.get()), id);
         r.clock.advance(600);
         // An entirely new Cron sees only persisted state, not an old local cursor.
@@ -582,7 +594,7 @@ async fn schedule_without_future_occurrence_is_never_due() {
         let mut expired = new("expired", "ok");
         expired.cron = "0 0 0 1 1 * 2020".into();
         let id = c.add(expired).await.unwrap();
-        assert_eq!(c.list().await.unwrap()[0].next_due_at, Timestamp::MAX_UTC);
+        assert_eq!(c.list().await.unwrap()[0].next_due_at, Timestamp::MAX);
         let cancel = CancellationToken::new();
         let runner = c.run(cancel.clone());
         tokio::pin!(runner);
@@ -648,7 +660,7 @@ async fn advance_failure_is_logged_and_retried_a_minute_later() {
         // Bring the hourly row due, then fail its advance transaction once.
         let due = c.list().await.unwrap()[0].next_due_at;
         storage.fail_next_transaction();
-        r.clock.advance((due - r.clock.now()).num_seconds());
+        r.clock.advance((due - r.clock.now()).as_secs());
         settled(runner.as_mut(), &mut r.waits, r.clock.now()).await;
         let events = log.events();
         assert_eq!(events.len(), 1);
@@ -673,7 +685,7 @@ async fn healthy_idle_loop_keeps_its_one_day_wake() {
         tokio::pin!(runner);
         let now = r.clock.now();
         let (_, target) = tokio::select! { _ = &mut runner => panic!("early exit"), sample = r.waits.recv() => sample.unwrap() };
-        assert_eq!(target, now + chrono::Duration::days(1));
+        assert_eq!(target, now + jiff::SignedDuration::from_hours(24));
         cancel.cancel();
         runner.await.unwrap();
     })
@@ -705,15 +717,11 @@ async fn stored_error_text_is_bounded_on_a_char_boundary() {
 async fn add_at_half_minute_uses_next_full_minute() {
     guard(async {
         let r = rig();
-        let added = chrono::DateTime::parse_from_rfc3339("2030-01-01T12:00:30Z")
-            .unwrap()
-            .with_timezone(&chrono::Utc);
-        r.clock.seconds.store(added.timestamp(), Ordering::SeqCst);
+        let added = "2030-01-01T12:00:30Z".parse::<Timestamp>().unwrap();
+        r.clock.seconds.store(added.as_second(), Ordering::SeqCst);
         let cron = memory(&r);
         cron.add(new("half-minute", "ok")).await.unwrap();
-        let expected = chrono::DateTime::parse_from_rfc3339("2030-01-01T12:01:00Z")
-            .unwrap()
-            .with_timezone(&chrono::Utc);
+        let expected = "2030-01-01T12:01:00Z".parse::<Timestamp>().unwrap();
         assert_eq!(cron.list().await.unwrap()[0].next_due_at, expected);
     })
     .await;
@@ -857,4 +865,30 @@ async fn shutdown_stops_waiting_for_a_job_that_ignores_cancel_after_the_grace() 
     // The job never finished: its result was not reported and `finish` was never released.
     assert!(r.results.try_recv().is_err());
     assert!(!r.finish.is_cancelled());
+}
+
+#[path = "tests/parser_grammar.rs"]
+mod parser_grammar;
+
+#[test]
+fn cron_error_displays_each_variant_and_exposes_storage_source() {
+    use std::error::Error as _;
+    assert_eq!(
+        CronError::InvalidCron("* *".into()).to_string(),
+        "invalid cron expression `* *`"
+    );
+    assert_eq!(
+        CronError::NotFound(ScheduleId::from(7)).to_string(),
+        "schedule 7 not found"
+    );
+    assert_eq!(
+        CronError::LimitReached { limit: 3 }.to_string(),
+        "schedule limit 3 reached"
+    );
+    let storage = StorageError::invalid("bad row");
+    let expected = format!("storage failed: {storage}");
+    let error = CronError::from(storage);
+    assert_eq!(error.to_string(), expected);
+    assert!(error.source().unwrap().to_string().contains("bad row"));
+    assert!(CronError::LimitReached { limit: 3 }.source().is_none());
 }

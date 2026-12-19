@@ -693,3 +693,32 @@ fn yaml_merge_key_is_only_the_unquoted_spelling_and_bare_tags_are_rejected() {
         assert_eq!(message, "only YAML core-schema tags are allowed", "{input}");
     }
 }
+
+#[cfg(all(feature = "toml", feature = "yaml"))]
+#[test]
+fn toml_and_yaml_reads_preserve_source_key_order() {
+    let dir = TempDir::new();
+    for (name, contents) in [
+        (
+            "order.toml",
+            "z = 1\ny = 2\nx = 3\n[nested]\nc = 4\na = 5\n",
+        ),
+        ("order.yaml", "z: 1\ny: 2\nx: 3\nnested:\n  c: 4\n  a: 5\n"),
+    ] {
+        let value = read(&dir, name, contents).unwrap();
+        let keys: Vec<_> = value
+            .as_object()
+            .unwrap()
+            .keys()
+            .map(String::as_str)
+            .collect();
+        assert_eq!(keys, ["z", "y", "x", "nested"], "{name}");
+        let nested: Vec<_> = value["nested"]
+            .as_object()
+            .unwrap()
+            .keys()
+            .map(String::as_str)
+            .collect();
+        assert_eq!(nested, ["c", "a"], "{name}");
+    }
+}

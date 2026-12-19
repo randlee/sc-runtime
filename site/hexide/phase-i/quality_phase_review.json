@@ -1,0 +1,154 @@
+{
+  "reviewer": "quality-mgr run-qa",
+  "mode": "quality",
+  "scope": [
+    "git diff 74a0ec048b0d7fe9b3f275d45d233a434e0f1033...f69c1986083804cf798585743fbf45937aa98386",
+    "phase-i production crates"
+  ],
+  "frozen_head": "f69c1986083804cf798585743fbf45937aa98386",
+  "crates": [
+    {
+      "crate": "sc-cron",
+      "lines": 528,
+      "limit": 620
+    },
+    {
+      "crate": "sc-config",
+      "lines": 1697,
+      "limit": 0
+    },
+    {
+      "crate": "sc-config-py",
+      "lines": 178,
+      "limit": 0
+    },
+    {
+      "crate": "sc-command",
+      "lines": 815,
+      "limit": 0
+    }
+  ],
+  "findings": [
+    {
+      "id": "run-mol-kyq.phase_end-phase_review.1",
+      "severity": "important",
+      "location": "docs/sc-config/requirements.md:39",
+      "summary": "ID-range tables still Proposed for implemented write_file REQs",
+      "net_line_delta": 0,
+      "outcome": "open"
+    },
+    {
+      "id": "run-mol-kyq.phase_end-phase_review.2",
+      "severity": "important",
+      "location": "crates/sc-cron/src/tests.rs:474",
+      "summary": "REQ-CRON-0117 Timestamp type-equality test missing",
+      "net_line_delta": 6,
+      "outcome": "open"
+    },
+    {
+      "id": "run-mol-kyq.phase_end-phase_review.3",
+      "severity": "important",
+      "location": "template/crates/daemon/src/mcp.rs:127",
+      "summary": "Cron MCP tools: no requirement, no test",
+      "net_line_delta": 55,
+      "outcome": "open"
+    },
+    {
+      "id": "run-mol-kyq.phase_end-phase_review.4",
+      "severity": "important",
+      "location": "boundaries/sc-config/sc-config.toml:24",
+      "summary": "allowed_dev_dependencies lacks tokio",
+      "net_line_delta": 0,
+      "outcome": "open"
+    },
+    {
+      "id": "run-mol-kyq.phase_end-phase_review.5",
+      "severity": "minor",
+      "location": "crates/sc-cron/src/lib.rs:88",
+      "summary": "CronError lacks Display/Error/code",
+      "net_line_delta": 25,
+      "outcome": "open"
+    },
+    {
+      "id": "run-mol-kyq.phase_end-phase_review.6",
+      "severity": "minor",
+      "location": "docs/sc-config/architecture.md:346",
+      "summary": "Cites withdrawn REQ-CFG-0017",
+      "net_line_delta": 0,
+      "outcome": "open"
+    },
+    {
+      "id": "run-mol-kyq.phase_end-phase_review.7",
+      "severity": "minor",
+      "location": "crates/sc-config-py/tests/test_loading.py:38",
+      "summary": "dir() AC not asserted",
+      "net_line_delta": 0,
+      "outcome": "open"
+    },
+    {
+      "id": "run-mol-kyq.phase_end-phase_review.8",
+      "severity": "minor",
+      "location": "crates/sc-config-py/tests/test_writing.py:15",
+      "summary": "subprocess.run without timeout",
+      "net_line_delta": 0,
+      "outcome": "open"
+    },
+    {
+      "id": "run-mol-kyq.phase_end-phase_review.9",
+      "severity": "minor",
+      "location": "template/crates/daemon/src/mcp.rs:94",
+      "summary": "Raw &str cron verbs",
+      "net_line_delta": 0,
+      "outcome": "declined"
+    },
+    {
+      "id": "run-mol-kyq.phase_end-phase_review.10",
+      "severity": "minor",
+      "location": "crates/sc-config-py/src/lib.rs:178",
+      "summary": "Dead unwrap_or(Null)",
+      "net_line_delta": -1,
+      "outcome": "open"
+    },
+    {
+      "id": "run-mol-kyq.phase_end-phase_review.11",
+      "severity": "minor",
+      "location": "crates/sc-command/src/error.rs:232",
+      "summary": "Hardcoded DAEMON.NOT_RUNNING",
+      "net_line_delta": 3,
+      "outcome": "open"
+    },
+    {
+      "id": "run-mol-kyq.phase_end-phase_review.12",
+      "severity": "minor",
+      "location": "template/crates/daemon/src/mcp.rs:45",
+      "summary": "Two MCP constructors",
+      "net_line_delta": -5,
+      "outcome": "declined"
+    },
+    {
+      "id": "run-mol-kyq.phase_end-phase_review.13",
+      "severity": "minor",
+      "location": "crates/sc-config/src/formats.rs:63",
+      "summary": "Duplicate capability selection",
+      "net_line_delta": -10,
+      "outcome": "declined"
+    },
+    {
+      "id": "run-mol-kyq.phase_end-phase_review.14",
+      "severity": "minor",
+      "location": "crates/sc-config/src/error.rs:199",
+      "summary": "UnsupportedFormat says cannot read on write path",
+      "net_line_delta": 0,
+      "outcome": "open"
+    },
+    {
+      "id": "run-mol-kyq.phase_end-phase_review.15",
+      "severity": "minor",
+      "location": "crates/sc-config/src/write.rs:28",
+      "summary": "write_file drops file permissions, replaces symlinks",
+      "net_line_delta": 12,
+      "outcome": "decision"
+    }
+  ],
+  "net_line_delta": 85
+}

@@ -1,0 +1,81 @@
+{
+ "reviewer": "hexide-bd-architect pyr",
+ "mode": "retrospective",
+ "scope": [
+  "phase-i"
+ ],
+ "frozen_head": "0e608732feea338a996be4c5635a92b7278ff030",
+ "crates": [
+  {
+   "crate": "sc-config",
+   "lines": 2450,
+   "limit": 2450
+  },
+  {
+   "crate": "sc-config-py",
+   "lines": 191,
+   "limit": 191
+  },
+  {
+   "crate": "sc-cron",
+   "lines": 1964,
+   "limit": 1964
+  },
+  {
+   "crate": "sc-command",
+   "lines": 1455,
+   "limit": 1455
+  }
+ ],
+ "findings": [],
+ "net_line_delta": 0,
+ "summary": "Phase i ran as a hot-fix molecule (run-mol-kyq), not a planned phase: no plan.toml, no intent.md, no crate line limits, one wave. It delivered what it set out to: monty 1.7, rmcp ~3.13, sc-cron on jiff 1.x/croner 5 with chrono gone, workspace 0.6.0, and sc_config.write_file in Rust and Python (#419). Hexide review earned its keep where it was adversarial: the removal findings (formats lookup, cron precheck, py error JSON, dead fallback) all landed as small deletions, and the boundary/facade check caught a blocking omission. It did badly on records: I (the architect) wrote NFR-CFG-0004 wrong, flipped record statuses without sweeping tables and citations, and wave triage accepted those as done; the phase review then failed with 12 findings, 8 real. Two reviewer claims were false (wave .13 'unreachable' arm) or would have added flakiness (phase .8 subprocess timeouts); triage caught both only because each was checked against code. Removal accounting was never recorded in bead metadata, so this phase cannot report landed line savings; that is a gap, not a zero. Net phase diff 74a0ec0..0e60873: +3209/-1479 across 148 files, mostly the croner/jiff migration and write_file.",
+ "retrospective": {
+  "went_sideways": [
+   "Shared phase worktree: concurrent devs blocked each other's rebases with unstaged files and left duplicate unpushed commits (c168025, d68b2ee).",
+   "architect_final_review was dispatched before phase_review existed, so there was nothing to triage (formula edge missing).",
+   "REQ-CMD-0002 was not Raptor-compatible; a one-line type fix (.15) became a five-record split.",
+   "The architect's own record split (NFR-CFG-0004) contradicted code at base; caught by QA, not by the author.",
+   "Jev gate run once instead of three times on REQ-CRON-0117; runt caught it.",
+   "Tooling friction: --vars needs a file, atm start self-send hook, inbox must be drained to close, sc-compose pour refused (OUTSIDE_ACTIVE_REGISTRY) so beads were made with bd create."
+  ],
+  "helped": [
+   "Checking every finding against code at the pinned SHA before accepting or declining it.",
+   "Isolated per-bead worktrees off origin/phase-i with the shared .sc-lint venv symlinked: every push landed after a clean rebase and rerun gates.",
+   "req-author on single-record scratch copies, then integrating; cross-record review found the NFR-CFG-0003/0004 conflict.",
+   "Lead's standing rebase rule and explicit fix queue per developer kept parallel work moving."
+  ],
+  "real_issues": [
+   "write_file lacked fsync before rename (crash could empty the file).",
+   "sc_config::write_file missing from the boundary facade (blocking).",
+   "CronError had no Display/Error impl.",
+   "sc_config Python module exposed an extra native submodule name against REQ-CFGPY-0003.",
+   "Load-sensitive 2s reqwest timeouts in template widget_mcp test.",
+   "Open decision for Rand: write_file resets file mode and replaces symlinks (.15)."
+  ],
+  "recommendations": [
+   "Run hot-fix phases with the same plan.toml crate limits as planned phases so overages are measurable.",
+   "Default developer assignments to isolated worktrees (run-aj6k).",
+   "Add a lint check that ID-range table status and citations match record bodies (run-z8lb).",
+   "Add phase_review -> architect_final_review edge to the formula (hxd-310).",
+   "Record lines_saved/landed_lines on removal findings at triage time, not at phase end."
+  ],
+  "beads": [
+   {
+    "repo": "/Users/randlee/github/hexide",
+    "ids": [
+     "hxd-310",
+     "hxd-wdb",
+     "hxd-1ga"
+    ]
+   },
+   {
+    "repo": ".",
+    "ids": [
+     "run-aj6k",
+     "run-z8lb"
+    ]
+   }
+  ]
+ }
+}

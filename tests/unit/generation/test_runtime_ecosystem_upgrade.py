@@ -18,7 +18,7 @@ from tests.integration.generation.generate_owned import cargo_generate
 
 ROOT = Path(__file__).resolve().parents[3]
 FROZEN = {
-    "rmcp": "3.9.0",
+    "rmcp": "3.13.0",
     "utoipa": "6.0.0",
     "utoipa-axum": "0.3.0",
     "schemars": "1.2.3",

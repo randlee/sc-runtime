@@ -1,0 +1,150 @@
+{
+  "reviewer": "quality-mgr run-qa",
+  "mode": "quality",
+  "scope": [
+    "git diff 74a0ec048b0d7fe9b3f275d45d233a434e0f1033...41e0320b3223dab1eb59a752cece080906d7c560",
+    "sc-cron",
+    "sc-config",
+    "sc-config-py",
+    "sc-command",
+    "template mcp"
+  ],
+  "frozen_head": "41e0320b3223dab1eb59a752cece080906d7c560",
+  "crates": [
+    {
+      "crate": "sc-cron",
+      "lines": 527,
+      "limit": 620
+    },
+    {
+      "crate": "sc-config",
+      "lines": 1699,
+      "limit": 0
+    },
+    {
+      "crate": "sc-config-py",
+      "lines": 177,
+      "limit": 0
+    },
+    {
+      "crate": "sc-command",
+      "lines": 815,
+      "limit": 0
+    }
+  ],
+  "findings": [
+    {
+      "id": "run-mol-kyq.wave_end-quality_wave_review.4",
+      "severity": "blocking",
+      "location": "boundaries/sc-config/sc-config.toml:7",
+      "summary": "Facade omits write_file; test_facade_matches_pub_use fails",
+      "net_line_delta": 3,
+      "outcome": "fixed 0a47bda0b42f1b6ab5224df83015dcf11d20a543"
+    },
+    {
+      "id": "run-mol-kyq.wave_end-quality_wave_review.5",
+      "severity": "important",
+      "location": "crates/sc-config/Cargo.toml:27",
+      "summary": "Active NFR-CFG-0004 requires empty dev-dependencies",
+      "net_line_delta": -10,
+      "outcome": "fixed 91c2568f4e3cb0766e784c48f5441bdd10c47f4c"
+    },
+    {
+      "id": "run-mol-kyq.wave_end-quality_wave_review.6",
+      "severity": "important",
+      "location": "crates/sc-config-py/tests/test_writing.py:16",
+      "summary": "REQ-CFGPY-0003 byte-identical AC untested",
+      "net_line_delta": 40,
+      "outcome": "fixed 428695b75d781ea37ec3d5cbbb86355830821dca"
+    },
+    {
+      "id": "run-mol-kyq.wave_end-quality_wave_review.7",
+      "severity": "important",
+      "location": "docs/sc-config/requirements.md:1126",
+      "summary": "Implemented REQ records still Proposed",
+      "net_line_delta": 0,
+      "outcome": "fixed 2888ce02fc2382fbf89d545de39678e59667f340"
+    },
+    {
+      "id": "run-mol-kyq.wave_end-quality_wave_review.8",
+      "severity": "important",
+      "location": "template/crates/cli/tests/widget_mcp.rs:300",
+      "summary": "2s reqwest timeouts load-sensitive",
+      "net_line_delta": -2,
+      "outcome": "fixed f69c1986083804cf798585743fbf45937aa98386"
+    },
+    {
+      "id": "run-mol-kyq.wave_end-quality_wave_review.9",
+      "severity": "important",
+      "location": "crates/sc-config/src/error.rs:16",
+      "summary": "ConfigError::Write drops io::Error source",
+      "net_line_delta": 15,
+      "outcome": "declined"
+    },
+    {
+      "id": "run-mol-kyq.wave_end-quality_wave_review.10",
+      "severity": "minor",
+      "location": "crates/sc-config/src/formats.rs:123",
+      "summary": "Duplicate extension lookup; unreachable root check",
+      "net_line_delta": -12,
+      "outcome": "fixed e064183a6a16a36ad687e28f3a937c2d5f4d5b24"
+    },
+    {
+      "id": "run-mol-kyq.wave_end-quality_wave_review.11",
+      "severity": "minor",
+      "location": "crates/sc-config-py/src/lib.rs:177",
+      "summary": "Error JSON built twice",
+      "net_line_delta": -5,
+      "outcome": "fixed 9891411037e3986fefd4eb9288bb078ad688bd50"
+    },
+    {
+      "id": "run-mol-kyq.wave_end-quality_wave_review.12",
+      "severity": "minor",
+      "location": "crates/sc-cron/src/lib.rs:20",
+      "summary": "Parse precheck duplicates croner builder",
+      "net_line_delta": -5,
+      "outcome": "fixed 011ecc2c6fad3d0146bf099223e8918f9fa4ffba"
+    },
+    {
+      "id": "run-mol-kyq.wave_end-quality_wave_review.13",
+      "severity": "minor",
+      "location": "template/crates/daemon/src/mcp.rs:90",
+      "summary": "Unreachable CRON.DISABLED arm",
+      "net_line_delta": -10,
+      "outcome": "declined"
+    },
+    {
+      "id": "run-mol-kyq.wave_end-quality_wave_review.14",
+      "severity": "minor",
+      "location": "crates/sc-cron/src/lib.rs:33",
+      "summary": "InvalidCron drops parser reason",
+      "net_line_delta": 4,
+      "outcome": "declined"
+    },
+    {
+      "id": "run-mol-kyq.wave_end-quality_wave_review.15",
+      "severity": "minor",
+      "location": "run-mol-kyq",
+      "summary": "Wave bead lacks req/ADR list",
+      "net_line_delta": 0,
+      "outcome": "declined: ceremony screen"
+    },
+    {
+      "id": "run-mol-kyq.wave_end-quality_wave_review.16",
+      "severity": "minor",
+      "location": "boundaries/sc-config/sc-config.toml:26",
+      "summary": "New facade lint check duplicates existing test",
+      "net_line_delta": 0,
+      "outcome": "declined: ceremony screen"
+    },
+    {
+      "id": "run-mol-kyq.wave_end-quality_wave_review.17",
+      "severity": "minor",
+      "location": "crates/sc-cron/src/lib.rs:503",
+      "summary": "Rationale comments",
+      "net_line_delta": 0,
+      "outcome": "declined: rationale-comment nits, no defect"
+    }
+  ],
+  "net_line_delta": 18
+}

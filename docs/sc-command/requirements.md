@@ -1,6 +1,6 @@
 # `sc-command` Requirements
 
-**ID Range:** REQ-CMD-0001 through REQ-CMD-0006; NFR-CMD-0001 through NFR-CMD-0003  
+**ID Range:** REQ-CMD-0001 through REQ-CMD-0010; NFR-CMD-0001 through NFR-CMD-0003
 **Status:** Draft  
 **Created:** 2026-09-19  
 **Last Updated:** 2026-10-23  
@@ -27,7 +27,7 @@ uses it to parse the answer and to print it for `--json`.
 
 | Range | Area | Scope |
 |---|---|---|
-| REQ-CMD-0001 through REQ-CMD-0006 | Requirements | - |
+| REQ-CMD-0001 through REQ-CMD-0010 | Requirements | - |
 | NFR-CMD-0001 through NFR-CMD-0003 | Non-functional requirements | - |
 
 ---
@@ -86,7 +86,7 @@ the original, in both the success case and the failure case. This includes
 `Envelope<T>` MUST implement `Debug` where `T: Debug`, `Clone` where
 `T: Clone`, and `PartialEq` where `T: PartialEq`. (Decided in this document;
 the round-trip tests below need `PartialEq` and `Debug`. The same traits are
-required of `OpError` by [REQ-CMD-0002](requirements.md).)
+required of `OpError` by [REQ-CMD-0007](requirements.md).)
 
 The contract version is the JSON string `"1"`. Constructors stamp that
 value. Deserialization keeps the `version` string from the input, including
@@ -153,149 +153,59 @@ sides agree on the shape at compile time.
 
 ---
 
-## REQ-CMD-0002: Typed error `OpError` and its five fields
-
-2026-10-31 amendment: ADR-RUN-0017 temporarily replaces the caret-only
-types requirement below with exact registry `=1.5.0`. OpError wire fields and
-serialization remain unchanged; upstream cleanup removes the pin.
+## REQ-CMD-0002: Typed error `OpError` and its five wire keys
 
 **Status:** Active  
-**Version:** 1.0.0  
+**Version:** 2.0.0
 
 ### Requirement Statement
 
-The crate `sc-command` MUST export a public type `sc_command::OpError` from
-its crate root, available with default features. `OpError` is the error half
-of the response envelope `Envelope<T>` ([REQ-CMD-0001](requirements.md)) and
-the error type service functions return in `Result<T, OpError>`. A generated
-project's `service` crate therefore uses `sc-command` with default features;
-the generated workspace's crate graph, including how `service` and `daemon`
-obtain `sc-command`, is owned by [REQ-RUN-0301](../requirements.md).
+`OpError` is the error half of the response envelope `Envelope<T>` ([REQ-CMD-0001](requirements.md)) and the error type service functions return in `Result<T, OpError>`. A generated project's `service` crate therefore uses `sc-command` with default features; the generated workspace's crate graph, including how `service` and `daemon` obtain `sc-command`, is owned by [REQ-RUN-0301](../requirements.md).
 
-`OpError` MUST carry exactly these five wire keys. It MUST serialise to a JSON
-object whose keys are drawn from exactly these five names and no others. The
-keys `kind`, `code`, `message`, `details`, and `suggested_action` are always
-present. `details` and `suggested_action` are JSON `null` when the Rust field
-is empty. This item is the owner of which `OpError` keys are present on the
-wire; other items refer to "the keys defined by REQ-CMD-0002".
+This item is the owner of which `OpError` keys are present on the wire; other items refer to "the keys defined by REQ-CMD-0002". The keys `kind`, `code`, `message`, `details`, and `suggested_action` are always present. `details` and `suggested_action` are JSON `null` when the Rust field is empty.
 
 | Field | Meaning | Type |
 |---|---|---|
 | `kind` | coarse error category; the HTTP status is derived from it | `sc_command::ErrorKind`, a public enum exported from the crate root (the type name `ErrorKind` is decided in this document) |
-| `code` | stable machine-readable code that automation branches on, for example `DAEMON.NOT_RUNNING` | `sc_observability_types::ErrorCode` |
+| `code` | stable machine-readable code that automation branches on, for example `DAEMON.NOT_RUNNING` | `sc_observability_types::ErrorCode` ([REQ-CMD-0008](requirements.md)) |
 | `message` | human-readable summary | `String` |
-| `details` | structured machine-readable context | `Option<serde_json::Value>`; JSON `null` when absent |
-| `suggested_action` | wire name for remediation | Rust field `remediation: Option<sc_observability_types::Remediation>`; on the wire a JSON string, or JSON `null` when absent |
+| `details` | structured machine-readable context | `Option<Box<serde_json::Value>>` (boxed so `Result<_, OpError>` stays small); JSON `null` when absent ([REQ-CMD-0010](requirements.md)) |
+| `suggested_action` | wire name for remediation | Rust field `remediation: Option<sc_observability_types::Remediation>`; on the wire a JSON string, or JSON `null` when absent ([REQ-CMD-0009](requirements.md)) |
 
-`OpError` and `ErrorKind` MUST implement `serde::Serialize` and
-`serde::Deserialize`, because the CLI parses errors it receives from the
-daemon. `OpError` and `ErrorKind` MUST also implement `Debug`, `Clone`,
-`PartialEq`, and `Display`. `OpError` MUST implement `std::error::Error`.
-`Display` for `OpError` is `{code}: {message}`. `Display` for `ErrorKind`
-is its wire spelling. There is no `From<anyhow::Error>` and no constructor
-from `Box<dyn Error>`. (The comparison traits are decided in this document;
-the round-trip tests need them, and `sc_observability_types::ErrorCode`
-already implements them. `Display` and `std::error::Error` let a consumer
-use `?` without a local wrapper.)
+The traits `OpError` and `ErrorKind` implement are owned by [REQ-CMD-0007](requirements.md). Availability of `OpError` with default features is owned by [NFR-CMD-0001](requirements.md).
 
-`code` MUST be the type `ErrorCode` from the published crate
-`sc-observability-types` at temporary exact `=1.5.0` under ADR-RUN-0017
-(the original tested minimum was caret 1.5.0). `sc-command` MUST NOT define its own
-error-code type. `ErrorCode` is a newtype over a string and serialises as a
-JSON string, so `code` appears on the wire as, for example,
-`"DAEMON.NOT_RUNNING"`.
+**MUST statements:**
 
-When a suggestion is supplied, `suggested_action` MUST serialise as a JSON
-string equal to the text supplied: an `OpError` built with the suggestion
-`run my-app daemon start` serialises with
-`"suggested_action": "run my-app daemon start"`. It MUST NOT serialise as a
-JSON object. (The design's only example shows a plain string.)
-
-`sc-command` MUST NOT define a parallel remediation type. If `OpError`
-carries, or is built from, structured remediation, that structure MUST be
-`sc_observability_types::Remediation` or
-`sc_observability_types::RecoverableSteps`.
-
-Whatever type is chosen for `details` MUST be able to hold arbitrary JSON and
-return it unchanged when re-serialised
-([REQ-CMD-0006](requirements.md) depends on this). Serialising
-`Remediation::NotRecoverable` is the one projection that inserts
-`justification` into the wire `details` value.
-
-`ErrorKind` variants and their wire spellings are `invalid_input`,
-`not_found`, `conflict`, `unavailable`, and `internal`. The enum is
-`#[non_exhaustive]`. An unrecognised `kind` string fails deserialization.
-HTTP status is 400, 404, 409, 503, and 500 in that order, and that mapping
-lives in `ErrorKind::http_status_code` only. `details` is
-`Option<serde_json::Value>` and is JSON `null` when absent. The Rust field
-behind wire `suggested_action` is
-`Option<sc_observability_types::Remediation>`. `None` serialises as JSON
-`null`. `Remediation::Recoverable` serialises as a JSON string equal to the
-first recovery step when that step is non-empty. Later steps are not on the
-wire. An empty step list, an empty first step, and
-`Remediation::NotRecoverable` serialise `suggested_action` as JSON `null`,
-never as `""`. A not-recoverable justification is copied into wire `details`
-under `justification` and is not an instruction on `suggested_action`.
-Deserialising a non-empty string builds a one-step `Recoverable`.
-Deserialising `null` or `""` builds `None`. Multi-step lists and
-`NotRecoverable` do not round-trip as the same Rust value. The tagged
-`Remediation` object is not the wire form. `OpError` does not convert to or
-from `sc_observability_types::Diagnostic`. `ErrorKind` is defined in
-`sc-command`. `sc-observability-types` 1.5.0 has no `ErrorKind`, `OpError`,
-or `suggested_action`. The bridge dependency requirement is temporary exact `=1.5.0`
-under ADR-RUN-0017.
-
-`OpError::from_transport_strings` maps the plain strings `code`, `endpoint`,
-`cause`, and `suggested_action` into this type without a dependency on
-`sc-transport`. The code `DAEMON.NOT_RUNNING` selects
-`ErrorKind::Unavailable` and the message `the daemon is not running`. Any
-other code selects `ErrorKind::Internal` and the message
-`transport failure {code} at {endpoint}: {cause}`. `suggested_action` is the
-caller's already-rendered recovery text. `None`, or text that is empty after
-trimming, leaves remediation unset. The crate does not emit a placeholder
-application name. `endpoint` and `cause` are stored in `details`.
+- `sc-command` MUST export the public type `OpError` from its crate root.
+- Serialising an `OpError` MUST produce a JSON object whose keys are exactly the `OpError` wire keys.
 
 ### Rationale
 
-`code` is what automation branches on. `suggested_action` is what lets an
-agent recover without a human. `kind` lets the REST edge pick an HTTP status
-without parsing codes. Taking the code type, and any structured remediation,
-from `sc-observability-types`, the crate the SC logging stack already uses
-for them, keeps an error code identical in an API response and in the log
-line about the same failure, with one definition to maintain.
-`suggested_action` is a plain string on the wire because that is the form
-the CLI's `DAEMON.NOT_RUNNING` error is specified in
-([REQ-RUN-0202](../requirements.md)) and the simplest form for an agent to
-act on.
+`code` is what automation branches on. `suggested_action` is what lets an agent recover without a human. `kind` lets the REST edge pick an HTTP status without parsing codes. A fixed key set, always present, lets every consumer read an error without checking which keys exist.
 
 ### Success Criteria
 
-1. A unit test constructs an `OpError` with all five fields set (`details`
-   holding at least one entry, and the suggestion
-   `run my-app daemon start`), serialises it with `serde_json::to_value`,
-   and asserts the
-   object has exactly the keys `kind`, `code`, `message`, `details`,
-   `suggested_action`, and that `suggested_action` is the JSON string
-   `"run my-app daemon start"`.
-2. The same test asserts `code` serialises as a JSON string equal to the
-   code given at construction (use `DAEMON.NOT_RUNNING`) and `message` as a
-   JSON string.
-3. A round-trip test serialises that `OpError` to a string, deserialises it
-   as `OpError`, and asserts equality with the original.
-4. A compile-time check in a test assigns `err.code` (or the value returned
-   by its accessor) to a binding of type
-   `sc_observability_types::ErrorCode`.
-5. Inspection of `crates/sc-command/Cargo.toml`: `sc-observability-types`
-   is listed under `[dependencies]` and is not `optional`.
-6. Inspection of `crates/sc-command/src`: no type defined there duplicates
-   `ErrorCode`, `Remediation` or `RecoverableSteps`.
-7. A unit test constructs an `OpError` with no details and no suggestion,
-   serialises it, and asserts: the keys `kind`, `code` and `message` are
-   present; every key of the object is one of the five names; `details` is
-   JSON `null`; `suggested_action` is JSON `null`.
-8. A compile-time check in a test requires
-   `OpError: Debug + Clone + PartialEq + Display + std::error::Error` and
-   `ErrorKind: Debug + Clone + PartialEq + Display`.
+**Acceptance Criteria:**
+
+- [ ] A unit test constructs an `OpError` with all five fields set, serialises it with `serde_json::to_value`, and asserts the object has exactly the keys `kind`, `code`, `message`, `details`, `suggested_action`.
+- [ ] A unit test constructs an `OpError` with no details and no suggestion, serialises it, and asserts: the keys `kind`, `code` and `message` are present; every key of the object is one of the five names; `details` is JSON `null`; `suggested_action` is JSON `null`.
+- [ ] A test in a crate that depends on `sc-command` with default features names the type `sc_command::OpError`.
+
+### Implementation Notes
+
+`ErrorKind` variants and their wire spellings are `invalid_input`, `not_found`, `conflict`, `unavailable`, and `internal`. The enum is `#[non_exhaustive]`. An unrecognised `kind` string fails deserialization. HTTP status is 400, 404, 409, 503, and 500 in that order, and that mapping lives in `ErrorKind::http_status_code` only. `ErrorKind` is defined in `sc-command`. `sc-observability-types` 1.5.0 has no `ErrorKind`, `OpError`, or `suggested_action`. `OpError` does not convert to or from `sc_observability_types::Diagnostic`.
+
+`OpError::from_transport_strings` maps the plain strings `code`, `endpoint`, `cause`, and `suggested_action` into this type without a dependency on `sc-transport`. The code `DAEMON.NOT_RUNNING` selects `ErrorKind::Unavailable` and the message `the daemon is not running`. Any other code selects `ErrorKind::Internal` and the message `transport failure {code} at {endpoint}: {cause}`. `suggested_action` is the caller's already-rendered recovery text. `None`, or text that is empty after trimming, leaves remediation unset. The crate does not emit a placeholder application name. `endpoint` and `cause` are stored in `details`.
+
+### Related Documents
+
+**Requirements:**
+
+- REQ-CMD-0001
+- REQ-CMD-0007
+- REQ-CMD-0008
+- REQ-CMD-0009
+- REQ-CMD-0010
 
 ---
 
@@ -565,7 +475,7 @@ including fields the CLI has no struct for.
 
 This MUST hold for arbitrary JSON inside `error.details`, whatever `T` is.
 `details` is the structured-context field of `OpError`
-([REQ-CMD-0002](requirements.md)); its type MUST therefore preserve
+([REQ-CMD-0010](requirements.md)); its type MUST therefore preserve
 arbitrary JSON.
 
 A key whose value is `null` in the input (`error` in the success case,
@@ -611,6 +521,155 @@ envelope object or of the error object is rejected by
 5. A test feeds an envelope whose `version` differs from the crate's own
    version value and asserts the output `version` equals the input
    `version`.
+
+---
+
+## REQ-CMD-0007: `OpError` and `ErrorKind` trait implementations
+
+**Status:** Active
+**Version:** 1.0.0
+
+### Requirement Statement
+
+The `OpError` trait set is `serde::Serialize`, `serde::Deserialize`, `Debug`, `Clone`, `PartialEq`, `Display` and `std::error::Error`. The `ErrorKind` trait set is `serde::Serialize`, `serde::Deserialize`, `Debug`, `Clone`, `PartialEq` and `Display`.
+
+**MUST statements:**
+
+- `OpError` MUST implement every trait in the `OpError` trait set.
+- `ErrorKind` MUST implement every trait in the `ErrorKind` trait set.
+
+### Rationale
+
+The CLI parses errors it receives from the daemon, so both types deserialise as well as serialise. The comparison traits are decided in this document; the round-trip tests need them, and `sc_observability_types::ErrorCode` already implements them. `Display` and `std::error::Error` let a consumer use `?` without a local wrapper.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A compile-time check in a test requires `OpError: Debug + Clone + PartialEq + Display + std::error::Error + serde::Serialize + serde::de::DeserializeOwned` and `ErrorKind: Debug + Clone + PartialEq + Display + serde::Serialize + serde::de::DeserializeOwned`.
+- [ ] A round-trip test serialises an `OpError` with all five fields set to a string, deserialises it as `OpError`, and asserts equality with the original.
+
+### Implementation Notes
+
+`Display` for `OpError` is `{code}: {message}`. `Display` for `ErrorKind` is its wire spelling. There is no `From<anyhow::Error>` and no constructor from `Box<dyn Error>`.
+
+### Related Documents
+
+**Requirements:**
+
+- REQ-CMD-0002
+
+---
+
+## REQ-CMD-0008: `OpError` code type is `ErrorCode` from `sc-observability-types`
+
+**Status:** Active
+**Version:** 1.0.0
+
+### Requirement Statement
+
+2026-10-31 amendment: ADR-RUN-0017 temporarily replaces the caret-only types requirement with exact registry `=1.5.0` (the original tested minimum was caret 1.5.0); upstream cleanup removes the pin. The exact pin on `sc-observability-types` is owned by [NFR-CMD-0001](requirements.md) and [NFR-CMD-0002](requirements.md).
+
+**MUST statements:**
+
+- The `code` field of `OpError` MUST have the type `sc_observability_types::ErrorCode`.
+
+**MUST NOT statements:**
+
+- `sc-command` MUST NOT define an error-code type of its own.
+
+### Rationale
+
+Taking the code type from `sc-observability-types`, the crate the SC logging stack already uses for it, keeps an error code identical in an API response and in the log line about the same failure, with one definition to maintain. `ErrorCode` is a newtype over a string and serialises as a JSON string, so `code` appears on the wire as, for example, `"DAEMON.NOT_RUNNING"`.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A compile-time check in a test assigns `err.code` (or the value returned by its accessor) to a binding of type `sc_observability_types::ErrorCode`.
+- [ ] A unit test serialises an `OpError` built with the code `DAEMON.NOT_RUNNING` and asserts `code` is the JSON string `"DAEMON.NOT_RUNNING"`.
+- [ ] Inspection of `crates/sc-command/Cargo.toml`: `sc-observability-types` is listed under `[dependencies]` and is not `optional`.
+- [ ] Inspection of `crates/sc-command/src`: no type defined there duplicates `ErrorCode`.
+
+### Related Documents
+
+**Requirements:**
+
+- REQ-CMD-0002
+
+**Architecture Decisions:**
+
+- ADR-RUN-0017
+
+---
+
+## REQ-CMD-0009: `suggested_action` wire form and remediation types
+
+**Status:** Active
+**Version:** 1.0.0
+
+### Requirement Statement
+
+**MUST statements:**
+
+- When an `OpError` is built with a suggestion, its serialised `suggested_action` value MUST be a JSON string equal to the suggestion text.
+- Structured remediation that `OpError` carries or is built from MUST have the type `sc_observability_types::Remediation` or `sc_observability_types::RecoverableSteps`.
+
+**MUST NOT statements:**
+
+- `suggested_action` MUST NOT serialise as a JSON object.
+- `sc-command` MUST NOT define a remediation type of its own.
+
+### Rationale
+
+`suggested_action` is a plain string on the wire because that is the form the CLI's `DAEMON.NOT_RUNNING` error is specified in ([REQ-RUN-0202](../requirements.md)) and the simplest form for an agent to act on; the design's only example shows a plain string. Taking structured remediation from `sc-observability-types` keeps one definition shared with the SC logging stack.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A unit test constructs an `OpError` with the suggestion `run my-app daemon start`, serialises it with `serde_json::to_value`, and asserts `suggested_action` is the JSON string `"run my-app daemon start"`.
+- [ ] Inspection of `crates/sc-command/src`: no type defined there duplicates `Remediation` or `RecoverableSteps`.
+
+### Implementation Notes
+
+The Rust field behind wire `suggested_action` is `Option<sc_observability_types::Remediation>`. `None` serialises as JSON `null`. `Remediation::Recoverable` serialises as a JSON string equal to the first recovery step when that step is non-empty. Later steps are not on the wire. An empty step list, an empty first step, and `Remediation::NotRecoverable` serialise `suggested_action` as JSON `null`, never as `""`. A not-recoverable justification is copied into wire `details` under `justification` and is not an instruction on `suggested_action`. Deserialising a non-empty string builds a one-step `Recoverable`. Deserialising `null` or `""` builds `None`. Multi-step lists and `NotRecoverable` do not round-trip as the same Rust value. The tagged `Remediation` object is not the wire form.
+
+### Related Documents
+
+**Requirements:**
+
+- REQ-CMD-0002
+
+---
+
+## REQ-CMD-0010: `OpError` `details` holds arbitrary JSON unchanged
+
+**Status:** Active
+**Version:** 1.0.0
+
+### Requirement Statement
+
+**MUST statements:**
+
+- Deserialising an `OpError` whose `details` is any JSON value and serialising it again MUST yield a `details` value equal to the original.
+
+### Rationale
+
+[REQ-CMD-0006](requirements.md) depends on this: the CLI's `--json` output must reproduce the daemon's error exactly. Serialising `Remediation::NotRecoverable` is the one projection that inserts `justification` into the wire `details` value.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A unit test deserialises an `OpError` whose `details` is a nested JSON object holding an array, a number, a string, a boolean and `null`, serialises it again, and asserts the `details` value equals the input.
+
+### Related Documents
+
+**Requirements:**
+
+- REQ-CMD-0002
+- REQ-CMD-0006
 
 ---
 

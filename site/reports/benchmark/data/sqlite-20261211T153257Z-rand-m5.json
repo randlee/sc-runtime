@@ -1,0 +1,129 @@
+{
+  "kind": "sqlite",
+  "release": "benchmark-v0.6.0",
+  "time": "2026-12-11T15:32:57Z",
+  "run": {
+    "title": "20261211T153257Z-rand-m5",
+    "time": "2026-12-11T15:32:57Z",
+    "verdict": "PASS",
+    "verdict_origin": "Current throughput floors, zero errors and equal row accounting",
+    "note": "",
+    "rows": [
+      {
+        "cells": [
+          "write / sc-runtime \u00b7 row writes/s",
+          "162,663",
+          "162,478",
+          "163,823",
+          "1,006",
+          "160,411",
+          "163,823",
+          "11",
+          "140,000",
+          "unavailable",
+          "unavailable",
+          "PASS"
+        ]
+      },
+      {
+        "cells": [
+          "transaction / sc-runtime \u00b7 row writes/s",
+          "25,049",
+          "25,147",
+          "25,440",
+          "229",
+          "24,739",
+          "25,440",
+          "11",
+          "24,000",
+          "unavailable",
+          "unavailable",
+          "PASS"
+        ]
+      }
+    ],
+    "provenance": {
+      "branch": "bench/v0.6.0",
+      "commit": "6649a050bc6b6e3fddc412746f28b1ed18e79a1b",
+      "tag": "benchmark-v0.6.0",
+      "toolchain": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+      "time": "2026-12-11T15:32:57Z",
+      "machine": "rand-m5",
+      "account": "atmbench",
+      "profile": "release",
+      "harness": "scripts/benchmark/sqlite/runtime",
+      "toolchain_at_commit": "unavailable",
+      "model": "MacBook Pro (Mac17,7)",
+      "cpu": "Apple M5 Max",
+      "cores": "18 physical / 18 logical",
+      "memory": "128 GB",
+      "os": "macOS 27.2.1 (26B131)"
+    },
+    "notes": [
+      "As of 2026-12-08, the owner attested to these specifications and no reboot or upgrade since the historical runs.",
+      "Benchmark sequence start snapshot 2026-12-11T15:32:08Z (before adjacent hook repeat and SQLite): load averages 3.27 / 4.25 / 4.47; top processes included mediaanalysisd 110.0% and herdr 31.0%. No cargo or rustc build was running, as required by the operator start rule.",
+      "Sequence end snapshot 2026-12-11T15:40:25Z: load averages 5.76 / 5.28 / 4.97; mediaanalysisd 116.8%, Python 3.14 up to 42.0%, Python 3.11 up to 14.1%. The release probe had completed. The SQLite build command used cargo +1.100.1; the generated measured.py metadata probe still queried 1.98.1, so the report toolchain field is corrected to the actual compiler version: rustup run 1.100.1 rustc --version returned rustc 1.100.1 (20ddd0171 2026-11-25)."
+    ]
+  },
+  "table_headers": [
+    "Metric / unit",
+    "Median",
+    "MEAN",
+    "p99",
+    "Sigma",
+    "Min",
+    "Max",
+    "Count",
+    "Floor",
+    "Prior average",
+    "Change",
+    "Result"
+  ],
+  "charts": [
+    {
+      "title": "sqlite / write + transaction",
+      "data": {
+        "unit": "row writes/s",
+        "points": [
+          {
+            "p1": 160446.54075252166,
+            "p10": 160769.54612001922,
+            "median": 162662.7899171747,
+            "mean": 162477.89931229883,
+            "p90": 163341.97684627477,
+            "p99": 163774.48682486382,
+            "series": "write",
+            "aggregate_p99": 163822.5434891515,
+            "floor": 140000,
+            "id": "20261211T153257Z-rand-m5",
+            "release": "benchmark-v0.6.0",
+            "time": "2026-12-11T15:32:57Z",
+            "status": "PASS",
+            "label": "0.6"
+          },
+          {
+            "p1": 24752.091353905398,
+            "p10": 24871.033123067813,
+            "median": 25049.367920531982,
+            "mean": 25147.386583479092,
+            "p90": 25413.148544503852,
+            "p99": 25437.73255471435,
+            "series": "transaction",
+            "aggregate_p99": 25440.464111404403,
+            "floor": 24000,
+            "id": "20261211T153257Z-rand-m5",
+            "release": "benchmark-v0.6.0",
+            "time": "2026-12-11T15:32:57Z",
+            "status": "PASS",
+            "label": "0.6"
+          }
+        ]
+      }
+    }
+  ],
+  "what_is_tested": "Eleven 20-second processes per case. Each run value is the median interval rate; the reported median is the median of eleven run values. Writes use fresh connections.",
+  "zero_errors": {
+    "write": true,
+    "transaction": true
+  }
+}

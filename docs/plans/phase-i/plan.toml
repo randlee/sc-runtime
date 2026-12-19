@@ -1,0 +1,9 @@
+# Phase i ran as a hot-fix molecule; this names its root so the phase collector finds its beads.
+phase = "i"
+lead = "run-lead"
+architect = "pyr"
+integration_branch = "phase-i"
+base = "develop"
+
+[beads]
+waves = ["run-mol-kyq"]

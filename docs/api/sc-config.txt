@@ -32,6 +32,9 @@ pub sc_config::ConfigError::UnsupportedFormat
 pub sc_config::ConfigError::UnsupportedFormat::extension: alloc::string::String
 pub sc_config::ConfigError::UnsupportedFormat::feature: &'static str
 pub sc_config::ConfigError::UnsupportedFormat::path: std::path::PathBuf
+pub sc_config::ConfigError::Write
+pub sc_config::ConfigError::Write::message: alloc::string::String
+pub sc_config::ConfigError::Write::path: std::path::PathBuf
 impl sc_config::ConfigError
 pub fn sc_config::ConfigError::cause(&self) -> alloc::string::String
 pub fn sc_config::ConfigError::code(&self) -> &'static str
@@ -149,3 +152,4 @@ pub fn sc_config::FileSource::load(&self, &serde_json::value::Value) -> core::re
 impl sc_config::LayerSource for sc_config::ValueSource
 pub fn sc_config::ValueSource::load(&self, &serde_json::value::Value) -> core::result::Result<core::option::Option<sc_config::Layer>, sc_config::ConfigError>
 pub fn sc_config::load<T: serde_core::de::DeserializeOwned>(sc_config::AppName) -> core::result::Result<T, sc_config::ConfigError>
+pub fn sc_config::write_file(&std::path::Path, &serde_json::value::Value) -> core::result::Result<(), sc_config::ConfigError>

@@ -10,6 +10,10 @@ impl core::convert::From<sc_invoke::InvokeError> for sc_cron::CronError
 pub fn sc_cron::CronError::from(sc_invoke::InvokeError) -> Self
 impl core::convert::From<sc_storage::error::StorageError> for sc_cron::CronError
 pub fn sc_cron::CronError::from(sc_storage::error::StorageError) -> Self
+impl core::error::Error for sc_cron::CronError
+pub fn sc_cron::CronError::source(&self) -> core::option::Option<&(dyn core::error::Error + 'static)>
+impl core::fmt::Display for sc_cron::CronError
+pub fn sc_cron::CronError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub enum sc_cron::LogLevel
 pub sc_cron::LogLevel::All
 pub sc_cron::LogLevel::Errors
@@ -69,4 +73,4 @@ pub fn sc_cron::Clock::sleep_until<'life0, 'async_trait>(&'life0 self, sc_cron::
 pub trait sc_cron::CronApp: core::marker::Send + core::marker::Sync
 pub fn sc_cron::CronApp::env(&self, &sc_cron::Schedule) -> core::result::Result<sc_invoke::Env, sc_invoke::InvokeError>
 pub fn sc_cron::CronApp::on_result<'life0, 'life1, 'life2, 'async_trait>(&'life0 self, &'life1 sc_cron::Schedule, &'life2 core::result::Result<sc_invoke::Output, sc_invoke::InvokeError>) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = ()> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait, 'life2: 'async_trait
-pub type sc_cron::Timestamp = chrono::datetime::DateTime<chrono::offset::utc::Utc>
+pub type sc_cron::Timestamp = jiff::timestamp::Timestamp

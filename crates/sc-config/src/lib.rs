@@ -9,6 +9,7 @@ mod load;
 mod provenance;
 mod sources;
 mod standard;
+mod write;
 
 pub use app_name::AppName;
 pub use error::ConfigError;
@@ -24,3 +25,4 @@ mod test_config;
 pub use provenance::{ResolvedRow, Source, SourceKind};
 pub use sources::{EnvSource, FileSource, ValueSource};
 pub use standard::{Slot, StandardContext, StandardLayers};
+pub use write::write_file;

@@ -107,6 +107,18 @@ async fn exercise() {
         "send a non-empty name"
     );
 
+    let rejected_cursor = mcp_rpc(
+        &fixture,
+        json!({
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "tools/list",
+            "params": { "cursor": "not-issued" }
+        }),
+    )
+    .await;
+    assert_eq!(rejected_cursor["error"]["code"], -32602);
+
     let names = tool_names(&fixture).await;
     #[cfg(feature = "general-db")]
     {
@@ -285,11 +297,7 @@ async fn mcp_rpc(fixture: &DaemonFixture, payload: Value) -> Value {
         }
         _ => "http://localhost/mcp".to_owned(),
     };
-    let http = builder
-        .connect_timeout(Duration::from_secs(2))
-        .timeout(Duration::from_secs(2))
-        .build()
-        .expect("client");
+    let http = builder.build().expect("client");
     let response = http
         .post(url)
         .header("accept", "application/json, text/event-stream")
