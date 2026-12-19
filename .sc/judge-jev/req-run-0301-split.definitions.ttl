@@ -1,0 +1,35 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d:  <urn:judge-jev:definition:req-run-0301-split/> .
+@prefix a:  <urn:judge-jev:attachment:req-run-0301-split/> .
+
+d:rendered-workspace a jj:Definition ; jj:term "rendered workspace" ; jj:text "The Cargo workspace that `cargo-generate` renders from `template/` for one answers object." ; jj:source "docs/staging/REQ-RUN-0301/requirements.md" ; jj:attachedTo a:rw-0301, a:rw-0355 .
+a:rw-0301 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0301> .
+a:rw-0355 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0355> .
+d:layout-tree a jj:Definition ; jj:term "layout tree" ; jj:text "The directory tree in the Requirement Statement of REQ-RUN-0301; each entry's comment states when that entry is rendered." ; jj:source "docs/staging/REQ-RUN-0301/requirements.md" ; jj:attachedTo a:lt-0301 .
+a:lt-0301 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0301> .
+d:dependency-table a jj:Definition ; jj:term "dependency table" ; jj:text "The table in the Requirement Statement of REQ-RUN-0354 that lists, for each rendered crate, the crates it depends on." ; jj:source "docs/staging/REQ-RUN-0354/requirements.md" ; jj:attachedTo a:dt-0354 .
+a:dt-0354 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0354> .
+d:rendered-layout a jj:Definition ; jj:term "rendered layout" ; jj:text "The set of stores the answers object selects: no database, one store, or two stores with an adaptor." ; jj:source "docs/staging/REQ-RUN-0301/requirements.md" ; jj:attachedTo a:rl-0354 .
+a:rl-0354 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0354> .
+d:forbidden-edge-table a jj:Definition ; jj:term "forbidden-edge table" ; jj:text "The table in the Requirement Statement of REQ-RUN-0355 that lists, for each rendered crate, the dependencies it must not have." ; jj:source "docs/staging/REQ-RUN-0355/requirements.md" ; jj:attachedTo a:fe-0355 .
+a:fe-0355 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0355> .
+d:server-cargo-feature a jj:Definition ; jj:term "`server` cargo feature" ; jj:text "The Cargo feature named `server` of a crate such as `sc-transport` or `sc-command`, which enables that crate's daemon-side code." ; jj:source "docs/requirements.md#REQ-RUN-0301" ; jj:attachedTo a:sf-0355 .
+a:sf-0355 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0355> .
+d:stores-struct a jj:Definition ; jj:term "`Stores` struct" ; jj:text "The Rust struct of a generated project that holds its store handles; service functions take `&Stores`." ; jj:source "docs/requirements.md#REQ-RUN-0301" ; jj:attachedTo a:st-0356 .
+a:st-0356 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0356> .
+d:generated-feature a jj:Definition ; jj:term "generated feature" ; jj:text "A Cargo feature declared in the `[features]` table of the generated daemon's `Cargo.toml`." ; jj:source "docs/requirements.md#REQ-RUN-0301" ; jj:attachedTo a:gf-0357 .
+a:gf-0357 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0357> .
+d:sc-cron-monty a jj:Definition ; jj:term "`sc-cron/monty` feature" ; jj:text "The Cargo feature `monty` of the `sc-cron` crate, which enables running Monty Python jobs." ; jj:source "docs/requirements.md#REQ-RUN-0301" ; jj:attachedTo a:scm-0357 .
+a:scm-0357 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0357> .
+d:port-registry a jj:Definition ; jj:term "synaptic-canvas port registry" ; jj:text "The synaptic-canvas list that allocates each project its own range of TCP ports." ; jj:source "docs/requirements.md#REQ-RUN-0301" ; jj:attachedTo a:pr-0358 .
+a:pr-0358 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0358> .
+d:port-literal a jj:Definition ; jj:term "numeric TCP port literal" ; jj:text "A number written in a file and used as a TCP port to listen on or connect to." ; jj:source "docs/requirements.md#REQ-RUN-0301" ; jj:attachedTo a:pl-0358 .
+a:pl-0358 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0358> .
+
+a:reuse-template-0358 a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0401-9> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0358> .
+a:reuse-answers-0301 a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0401-0> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0301> .
+a:reuse-genproj-0356 a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0401-6> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0356> .
+a:reuse-mcp-0301 a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0342/mcp-option> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0301> .
+a:reuse-lib-0358 a jj:Attachment ; jj:definition <urn:judge-jev:definition:nfr-run-0003-split:lib> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0358> .
+a:reuse-gendaemon-0357 a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:39> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0357> .
+a:reuse-sccron-0357 a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-cron-0001-sc-cron> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0357> .

@@ -1,0 +1,31 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d:  <urn:judge-jev:definition:req-run-0203/> .
+@prefix a:  <urn:judge-jev:attachment:req-run-0203/> .
+
+d:optool a jj:Definition ; jj:term "operation tool" ; jj:text "The MCP tool of a generated project that runs one operation, such as `widget.get` in the template." ; jj:source "docs/requirements.md#REQ-RUN-0203" ; jj:attachedTo a:optool-0203, a:optool-0351 .
+a:optool-0203 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0203> .
+a:optool-0351 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0351> .
+d:oprsp a jj:Definition ; jj:term "operation response" ; jj:text "The response a generated project returns, on REST, MCP or CLI `--json`, for one call of one operation such as `widget.get`." ; jj:source "docs/requirements.md#REQ-RUN-0203" ; jj:attachedTo a:oprsp-0350 .
+a:oprsp-0350 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0350> .
+d:malformed a jj:Definition ; jj:term "malformed input" ; jj:text "A request body or tool argument that does not deserialise into the operation's request type." ; jj:source "docs/requirements.md#REQ-RUN-0203" ; jj:attachedTo a:malformed-0352 .
+a:malformed-0352 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0352> .
+d:adapter a jj:Definition ; jj:term "MCP adapter of `sc-runtime-ui`" ; jj:text "The `mcpClient` adapter of the npm package `sc-runtime-ui`, through which the MCP App View calls the generated project's MCP tools." ; jj:source "docs/plans/phase-j/plan.md#P11" ; jj:attachedTo a:adapter-0352 .
+a:adapter-0352 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0352> .
+d:scrt a jj:Definition ; jj:term "`sc-runtime`" ; jj:text "The SDK crates of this repository that a generated project depends on." ; jj:source "README.md" ; jj:attachedTo a:scrt-0352 .
+a:scrt-0352 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0352> .
+a:gp-0203 a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0401-6> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0203> .
+a:route-0203 a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0338/operation-route> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0203> .
+a:envelope-0203 a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-cmd-0005:envelope> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0203> .
+a:ctr-0203 a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-cmd-0005:CallToolResult> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0203> .
+a:mcp-0203 a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-cmd-0005:MCP> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0203> .
+a:daemon-0203 a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:39> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0203> .
+a:gp-0350 a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0401-6> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0350> .
+a:envT-0350 a jj:Attachment ; jj:definition <urn:judge-jev:definition:nfrcmd1-envelope> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0350> .
+a:sccmd-0350 a jj:Attachment ; jj:definition <urn:judge-jev:definition:cmdsplit:sc-command> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0350> .
+a:envelope-0350 a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-cmd-0005:envelope> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0350> .
+a:operror-0350 a jj:Attachment ; jj:definition <urn:judge-jev:definition:cmdsplit:operror> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0350> .
+a:gp-0351 a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0401-6> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0351> .
+a:ctr-0351 a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-cmd-0005:CallToolResult> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0351> .
+a:envelope-0351 a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-cmd-0005:envelope> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0351> .
+a:envelope-0352 a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-cmd-0005:envelope> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0352> .
+a:route-0352 a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0338/operation-route> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0352> .

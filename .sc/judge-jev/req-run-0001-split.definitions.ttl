@@ -1,0 +1,26 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d:  <urn:judge-jev:definition:> .
+@prefix a:  <urn:judge-jev:attachment:> .
+
+<urn:judge-jev:attachment:req-run-0001/cargo-workspace> a jj:Attachment ;
+    jj:definition <urn:judge-jev:definition:jhxb-dbsq0020-workspace> ;
+    jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0001> .
+
+d:req-run-0001-member-table a jj:Definition ; jj:term "member table" ; jj:text "The table of member paths and crate names in the requirement statement of this record." ; jj:source "docs/requirements.md" ; jj:attachedTo a:req-run-0001-member-table .
+a:req-run-0001-member-table a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0001> .
+
+d:req-run-0001-member a jj:Definition ; jj:term "workspace member" ; jj:text "A package that Cargo builds as part of the Cargo workspace: one named by, or matched by a glob in, the `[workspace] members` array of the root `Cargo.toml` and not named in its `exclude` array." ; jj:source "docs/requirements.md" ; jj:attachedTo a:req-run-0001-member .
+a:req-run-0001-member a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0001> .
+
+d:req-run-0375-root-table a jj:Definition ; jj:term "root path table" ; jj:text "The table of paths and their contents in the requirement statement of this record." ; jj:source "docs/requirements.md" ; jj:attachedTo a:req-run-0375-root-table .
+a:req-run-0375-root-table a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0375> .
+
+d:req-run-0375-adr a jj:Definition ; jj:term "ADR" ; jj:text "An architecture decision record: a record with an id of the form `ADR-<AREA>-<NNNN>`." ; jj:source "docs/requirements.md" ; jj:attachedTo a:req-run-0375-adr .
+a:req-run-0375-adr a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0375> .
+
+d:req-run-0375-arch a jj:Definition ; jj:term "architecture file" ; jj:text "`docs/architecture.md` or a `docs/<crate>/architecture.md` file of this repository." ; jj:source "docs/requirements.md" ; jj:attachedTo a:req-run-0375-arch .
+a:req-run-0375-arch a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0375> .
+
+
+d:req-run-0377-dep a jj:Definition ; jj:term "depend on" ; jj:text "Have the named crate in its normal dependency graph, directly or transitively, as `cargo tree -e normal` shows." ; jj:source "docs/requirements.md" ; jj:attachedTo a:req-run-0377-dep .
+a:req-run-0377-dep a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0377> .

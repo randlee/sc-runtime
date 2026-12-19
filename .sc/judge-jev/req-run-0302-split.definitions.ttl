@@ -1,0 +1,47 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d:  <urn:judge-jev:definition:req-run-0302-split/> .
+@prefix a:  <urn:judge-jev:attachment:req-run-0302-split/> .
+
+d:worked-example a jj:Definition ; jj:term "worked example" ; jj:text "The template's example made of the two operations `widget.create` and `widget.get`, which a project copies for its first real operation." ; jj:source "docs/staging/REQ-RUN-0302/requirements.md" ; jj:attachedTo a:we-0302 .
+a:we-0302 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0302> .
+d:wiring-table a jj:Definition ; jj:term "example wiring table" ; jj:text "The Piece, Where and What table in the Requirement Statement of REQ-RUN-0302; each row names one piece of the worked example and the place in the generated project that holds it." ; jj:source "docs/staging/REQ-RUN-0302/requirements.md" ; jj:attachedTo a:wt-0302 .
+a:wt-0302 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0302> .
+d:example-test a jj:Definition ; jj:term "example test" ; jj:text "The test of the Test row of the example wiring table: it starts a daemon with `DaemonFixture` and exercises the worked example through each enabled surface." ; jj:source "docs/staging/REQ-RUN-0302/requirements.md" ; jj:attachedTo a:et-0302 .
+a:et-0302 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0302> .
+d:daemon-fixture a jj:Definition ; jj:term "`DaemonFixture`" ; jj:text "The test helper `sc_runtime::testing::DaemonFixture`, which starts a daemon for a test under a temporary instance root." ; jj:source "docs/requirements.md#NFR-RUN-0010" ; jj:attachedTo a:df-0302 .
+a:df-0302 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0302> .
+d:temp-root a jj:Definition ; jj:term "temporary instance root" ; jj:text "The temporary directory that a `DaemonFixture` creates for one test and uses as the daemon's instance root." ; jj:source "docs/requirements.md#NFR-RUN-0010" ; jj:attachedTo a:tr-0302 .
+a:tr-0302 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0302> .
+
+d:mcp-service a jj:Definition ; jj:term "`mcp::service`" ; jj:text "The function of the generated daemon's `mcp` module that returns the MCP service mounted at `/mcp`." ; jj:source "docs/requirements.md#REQ-RUN-0302" ; jj:attachedTo a:ms-0379 .
+a:ms-0379 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0379> .
+d:shs a jj:Definition ; jj:term "`StreamableHttpService`" ; jj:text "The `rmcp` type that serves MCP over streamable HTTP." ; jj:source "docs/requirements.md#REQ-RUN-0101" ; jj:attachedTo a:shs-0379 .
+a:shs-0379 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0379> .
+d:stateless a jj:Definition ; jj:term "stateless mode" ; jj:text "The `StreamableHttpService` configuration in which each request is served without a prior `initialize` request and without a session header." ; jj:source "docs/requirements.md#REQ-RUN-0302" ; jj:attachedTo a:sm-0379 .
+a:sm-0379 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0379> .
+d:session-store a jj:Definition ; jj:term "MCP session store" ; jj:text "Code or storage that keeps MCP session state between requests, such as an `rmcp` session manager." ; jj:source "docs/requirements.md#REQ-RUN-0302" ; jj:attachedTo a:ss-0379 .
+a:ss-0379 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0379> .
+a:tpl-0379 a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0401-9> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0379> .
+a:rmcp-0379 a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-cmd-0005:rmcp> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0379> .
+
+d:request-struct a jj:Definition ; jj:term "request struct" ; jj:text "The Rust struct in the generated `api-types` crate that holds one operation's input, such as `CreateWidget`." ; jj:source "docs/requirements.md#REQ-RUN-0201" ; jj:attachedTo a:rq-0201 .
+a:rq-0201 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0201> .
+d:response-struct a jj:Definition ; jj:term "response struct" ; jj:text "The Rust struct in the generated `api-types` crate that holds one operation's result, such as `Widget`." ; jj:source "docs/requirements.md#REQ-RUN-0201" ; jj:attachedTo a:rs-0201 .
+a:rs-0201 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0201> .
+d:service-function a jj:Definition ; jj:term "service function" ; jj:text "The one async function in the generated `service` crate that performs an operation, such as `create_widget`." ; jj:source "docs/requirements.md#REQ-RUN-0201" ; jj:attachedTo a:sf-0201 .
+a:sf-0201 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0201> .
+d:service-crate a jj:Definition ; jj:term "`service` crate" ; jj:text "The crate of a generated project that holds its service functions; REST, MCP and the CLI reach the stores only through it." ; jj:source "docs/requirements.md#REQ-RUN-0201" ; jj:attachedTo a:sc-0201 .
+a:sc-0201 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0201> .
+d:rest-handler a jj:Definition ; jj:term "REST handler" ; jj:text "The `axum` handler that serves one operation's HTTP route in the generated daemon." ; jj:source "docs/requirements.md#REQ-RUN-0201" ; jj:attachedTo a:rh-0201 .
+a:rh-0201 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0201> .
+d:cli-command a jj:Definition ; jj:term "CLI command" ; jj:text "The `clap` command of the generated `cli` crate that sends one operation's request struct to the daemon." ; jj:source "docs/requirements.md#REQ-RUN-0201" ; jj:attachedTo a:cc-0201 .
+a:cc-0201 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0201> .
+d:store-crate a jj:Definition ; jj:term "store crate" ; jj:text "A generated `store-*` crate: `store-sqlite`, `store-postgres` or `store-mysql`." ; jj:source "docs/requirements.md#REQ-RUN-0201" ; jj:attachedTo a:st-0201 .
+a:st-0201 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0201> .
+a:surf-0201 a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0346/surface> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0201> .
+a:tool-0201 a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0344-tool> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0201> .
+a:at-0201 a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0344-api-types> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0201> .
+d:surface-code a jj:Definition ; jj:term "Surface code" ; jj:text "The REST handlers, MCP tools and CLI commands of a generated project." ; jj:source "docs/requirements.md#REQ-RUN-0201" ; jj:attachedTo a:scode-0201 .
+a:scode-0201 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0201> .
+d:op-def a jj:Definition ; jj:term "operation definition" ; jj:text "An operation's request struct and response struct in the generated `api-types` crate plus its one async service function in the generated `service` crate." ; jj:source "docs/requirements.md#REQ-RUN-0201" ; jj:attachedTo a:od-0201 .
+a:od-0201 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0201> .

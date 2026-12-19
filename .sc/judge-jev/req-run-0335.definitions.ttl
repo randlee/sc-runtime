@@ -1,0 +1,22 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d:  <urn:judge-jev:definition:req-run-0335:> .
+@prefix a:  <urn:judge-jev:attachment:req-run-0335/> .
+
+d:parity-test a jj:Definition ; jj:term "parity test" ; jj:text "A test that sends the same operations through two or more presentations of one daemon and compares the envelopes they return." ; jj:source "docs/plans/phase-j/ui-presentations-prd.md#9-tests" ; jj:attachedTo a:parity-test .
+a:parity-test a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0335> .
+
+d:test-daemon a jj:Definition ; jj:term "test daemon" ; jj:text "A generated project's daemon started by a test, serving its `/ops/*` routes and, when `mcp` is true, its `/mcp` tools." ; jj:source "docs/plans/phase-j/ui-presentations-prd.md#9-tests" ; jj:attachedTo a:test-daemon .
+a:test-daemon a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0335> .
+
+d:client-adapter a jj:Definition ; jj:term "client adapter" ; jj:text "One of the http, tauri and mcp implementations of the TypeScript `AppClient` port, each sending an operation to the daemon through one presentation." ; jj:source "docs/plans/phase-j/ui-presentations-prd.md#5-architecture" ; jj:attachedTo a:client-adapter .
+a:client-adapter a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0335> .
+
+d:type-drift-check a jj:Definition ; jj:term "type-drift check" ; jj:text "A check of a generated project that regenerates its TypeScript types and compares them with the committed ones." ; jj:source "docs/plans/phase-j/ui-presentations-prd.md#7-requirements" ; jj:attachedTo a:type-drift-check .
+a:type-drift-check a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0335> .
+
+d:typescript-types a jj:Definition ; jj:term "TypeScript types" ; jj:text "The TypeScript input and output types of a generated project's operations, generated from the daemon's `openapi.json` and never written by hand." ; jj:source "docs/plans/phase-j/ui-presentations-prd.md#6-the-shared-contract" ; jj:attachedTo a:typescript-types .
+a:typescript-types a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0335> .
+
+a:generated-project a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0401-6> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0335> .
+a:ui a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0336-ui> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0335> .
+a:envelope a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-cmd-0005:envelope> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0335> .

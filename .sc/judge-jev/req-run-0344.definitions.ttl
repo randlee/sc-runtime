@@ -1,0 +1,17 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+
+<urn:judge-jev:attachment:req-run-0344/generated-project> a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0401-6> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0344> .
+<urn:judge-jev:attachment:req-run-0344/MCP> a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-cmd-0005:MCP> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0344> .
+
+<urn:judge-jev:definition:req-run-0344-api-types> a jj:Definition ; jj:term "`api-types`" ; jj:text "The crate of a generated project that holds the request and response types of its operations." ; jj:source "docs/plans/phase-j/ui-presentations-prd.md" ; jj:attachedTo <urn:judge-jev:attachment:req-run-0344-api-types> .
+<urn:judge-jev:attachment:req-run-0344-api-types> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0344> .
+<urn:judge-jev:definition:req-run-0344-path> a jj:Definition ; jj:term "`#[utoipa::path]`" ; jj:text "The utoipa attribute on an HTTP handler that adds the handler's operation to the OpenAPI document." ; jj:source "docs/plans/phase-j/intent.md" ; jj:attachedTo <urn:judge-jev:attachment:req-run-0344-path> .
+<urn:judge-jev:attachment:req-run-0344-path> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0344> .
+<urn:judge-jev:definition:req-run-0344-tool> a jj:Definition ; jj:term "MCP tool" ; jj:text "A tool a generated project serves over MCP; each is listed in `api/mcp-tools.json`." ; jj:source "docs/plans/phase-j/intent.md" ; jj:attachedTo <urn:judge-jev:attachment:req-run-0344-tool> .
+<urn:judge-jev:attachment:req-run-0344-tool> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0344> .
+<urn:judge-jev:definition:req-run-0344-tbls> a jj:Definition ; jj:term "`<engine>.tbls.json`" ; jj:text "The schema file `schema/<database>/<engine>.tbls.json` that a pinned tbls run writes for one database on one migrated engine, with table and column descriptions taken from `.tbls.yml`." ; jj:source "docs/plans/phase-j/intent.md" ; jj:attachedTo <urn:judge-jev:attachment:req-run-0344-tbls>, <urn:judge-jev:attachment:req-run-0378-tbls> .
+<urn:judge-jev:attachment:req-run-0344-tbls> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0344> .
+<urn:judge-jev:definition:req-run-0344-desc> a jj:Definition ; jj:term "non-empty description" ; jj:text "A `description` value in the committed document that contains at least one non-whitespace character." ; jj:source "docs/staging/REQ-RUN-0344/requirements.md" ; jj:attachedTo <urn:judge-jev:attachment:req-run-0344-desc>, <urn:judge-jev:attachment:req-run-0378-desc> .
+<urn:judge-jev:attachment:req-run-0344-desc> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0344> .
+<urn:judge-jev:attachment:req-run-0378-tbls> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0378> .
+<urn:judge-jev:attachment:req-run-0378-desc> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0378> .

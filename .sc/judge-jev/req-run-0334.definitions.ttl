@@ -1,0 +1,12 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d:  <urn:judge-jev:definition:> .
+@prefix a:  <urn:judge-jev:attachment:> .
+
+d:req-run-0334-answers-validation a jj:Definition ; jj:term "Answers validation" ; jj:text "The check of an answers object against the schema that the driver `scripts/new_project.py` runs before it runs generation." ; jj:source "docs/staging/REQ-RUN-0401/requirements.md" ; jj:attachedTo a:req-run-0334-answers-validation .
+a:req-run-0334-answers-validation a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0334> .
+
+a:req-run-0334-ui a jj:Attachment ; jj:definition d:req-run-0336-ui ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0334> .
+a:req-run-0334-mcp-app a jj:Attachment ; jj:definition d:req-run-0336-mcp-app ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0334> .
+a:req-run-0334-mcp a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0342/mcp-option> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0334> .
+a:req-run-0334-answers-object a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0401-0> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0334> .
+a:req-run-0334-generation a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0401-7> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0334> .
