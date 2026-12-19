@@ -1,0 +1,35 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d:  <urn:judge-jev:definition:> .
+@prefix a:  <urn:judge-jev:attachment:> .
+
+d:req-run-0373-ui a jj:Definition ; jj:term "`sc-runtime-ui`" ; jj:text "The TypeScript npm package of this repository, in `packages/sc-runtime-ui/`, that a generated web UI uses to call the daemon's operations." ; jj:source "docs/plans/phase-j/plan.md" ; jj:attachedTo a:req-run-0373-ui .
+a:req-run-0373-ui a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0373> .
+
+d:req-run-0373-npm a jj:Definition ; jj:term "`npm` channel" ; jj:text "The publication channel named `npm` in `release/publish-channel-contracts.toml`; its workflow `npm-publish.yml` publishes the npm packages of a release." ; jj:source "docs/plans/phase-j/plan.md" ; jj:attachedTo a:req-run-0373-npm .
+a:req-run-0373-npm a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0373> .
+
+d:req-run-0373-desk a jj:Definition ; jj:term "`sc-runtime-desktop`" ; jj:text "The Rust crate of this repository, new in release `0.7.0`, that is the Tauri plugin through which a desktop window calls the daemon." ; jj:source "docs/plans/phase-j/plan.md" ; jj:attachedTo a:req-run-0373-desk .
+a:req-run-0373-desk a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0373> .
+
+d:req-run-0373-wc a jj:Definition ; jj:term "workspace crate" ; jj:text "A crate listed in the `[workspace] members` of this repository's root `Cargo.toml` that is not marked `publish = false`." ; jj:source "docs/plans/phase-j/plan.md" ; jj:attachedTo a:req-run-0373-wc .
+a:req-run-0373-wc a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0373> .
+
+d:req-run-0373-port a jj:Definition ; jj:term "interim port" ; jj:text "A copy of the `sc-runtime-ui` client code kept in one file inside a consumer project, such as btit, so that the consumer can use the client before the package is published." ; jj:source "docs/plans/phase-j/plan.md" ; jj:attachedTo a:req-run-0373-port .
+a:req-run-0373-port a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0373> .
+
+d:req-run-0373-pre a jj:Definition ; jj:term "prerelease version" ; jj:text "A version with a prerelease suffix, such as `0.7.0-alpha.1`." ; jj:source "docs/plans/phase-j/plan.md" ; jj:attachedTo a:req-run-0373-pre .
+a:req-run-0373-pre a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0373> .
+
+d:req-run-0374-cf a jj:Definition ; jj:term "combined fixture" ; jj:text "The answers fixture `wizard/fixtures/sqlite-ui-desktop-mcp-app.json`, with `ui` set to `web-desktop` and `mcp_app` set to `true`." ; jj:source "docs/plans/phase-j/plan.md" ; jj:attachedTo a:req-run-0374-cf .
+a:req-run-0374-cf a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0374> .
+
+d:req-run-0374-green a jj:Definition ; jj:term "green" ; jj:text "Every job of the template CI workflow run for that fixture at that commit finished with success." ; jj:source "docs/staging/REQ-RUN-0701/requirements.md" ; jj:attachedTo a:req-run-0374-green .
+a:req-run-0374-green a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0374> .
+
+d:req-run-0374-tag a jj:Definition ; jj:term "release tag commit" ; jj:text "The commit that carries the git tag of release `0.7.0`." ; jj:source "docs/plans/phase-j/plan.md" ; jj:attachedTo a:req-run-0374-tag .
+a:req-run-0374-tag a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0374> .
+
+d:req-run-0374-pin a jj:Definition ; jj:term "template pin" ; jj:text "A version requirement for one of this repository's crates or for `sc-runtime-ui` in `template/Cargo.toml`, `template/workspace.template.toml` or `template/ui/package.json`." ; jj:source "docs/plans/phase-j/plan.md" ; jj:attachedTo a:req-run-0374-pin .
+a:req-run-0374-pin a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0374> .
+
+<urn:judge-jev:attachment:req-run-0374-tcw> a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0336-template-ci-workflow> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0374> .

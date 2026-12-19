@@ -1,0 +1,22 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d:  <urn:judge-jev:definition:nfr-run-0003-split:> .
+@prefix a:  <urn:judge-jev:attachment:nfr-run-0003-split:> .
+
+d:lib a jj:Definition ; jj:term "four library crates" ; jj:text "The workspace crates `sc-config`, `sc-transport`, `sc-command` and `sc-runtime`." ; jj:source "docs/requirements.md" ; jj:attachedTo a:lib-3 .
+a:lib-3 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0003> .
+d:chosen a jj:Definition ; jj:term "chosen crate" ; jj:text "A crate named in this record's table of chosen crates for one job." ; jj:source "docs/staging/NFR-RUN-0003/requirements.md" ; jj:attachedTo a:chosen-3 .
+a:chosen-3 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0003> .
+d:block a jj:Definition ; jj:term "building block" ; jj:text "A library that does one of the jobs listed in this record's table." ; jj:source "docs/staging/NFR-RUN-0003/requirements.md" ; jj:attachedTo a:block-3 .
+a:block-3 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0003> .
+d:wrap a jj:Definition ; jj:term "wrapper type" ; jj:text "A newtype or trait whose only purpose is to hide another crate's type." ; jj:source "docs/requirements.md" ; jj:attachedTo a:wrap-3 .
+a:wrap-3 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0003> .
+d:pq a jj:Definition ; jj:term "portable query layer" ; jj:text "An abstraction that runs one SQL text on more than one database engine." ; jj:source "docs/architecture.md" ; jj:attachedTo a:pq-204 .
+a:pq-204 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0204> .
+d:reg a jj:Definition ; jj:term "command or operation registry" ; jj:text "A framework structure in which each command or operation is registered once and from which the framework generates its adapters." ; jj:source "docs/architecture.md" ; jj:attachedTo a:reg-204 .
+a:reg-204 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0204> .
+<urn:judge-jev:attachment:nfr-run-0003-split:tpl-3> a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0401-9> ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0003> .
+<urn:judge-jev:attachment:nfr-run-0003-split:tpl-204> a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0401-9> ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0204> .
+<urn:judge-jev:attachment:nfr-run-0003-split:tpl-205> a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0401-9> ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0205> .
+<urn:judge-jev:definition:nfr-run-0003-split:src> a jj:Definition ; jj:term "framework source" ; jj:text "Every file under the repository's `crates/` directory and its `template/` directory." ; jj:source "docs/requirements.md" ; jj:attachedTo <urn:judge-jev:attachment:nfr-run-0003-split:src-204>, <urn:judge-jev:attachment:nfr-run-0003-split:src-205> .
+<urn:judge-jev:attachment:nfr-run-0003-split:src-204> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0204> .
+<urn:judge-jev:attachment:nfr-run-0003-split:src-205> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0205> .
