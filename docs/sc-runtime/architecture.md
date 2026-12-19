@@ -24,8 +24,8 @@ depends on `sc-transport` and `sc-command`, each with the `server` feature.
 The edge `sc-runtime` → `sc-config` is absent
 ([ADR-RUN-0003](../architecture.md), [NFR-RT-0003](requirements.md)).
 [NFR-RT-0003](requirements.md) owns this crate's allowed-dependency list:
-`sc-transport`, `sc-command`, `sc-observability-types`, `axum`, `tokio`, `utoipa-axum`,
-`utoipa`, `serde`, `rmcp`, `tracing`, and optional `tempfile` behind `test-util`.
+`sc-transport`, `sc-command`, `sc-observability-types`, `axum`, `tokio`, `tokio-util`,
+`futures-util`, `tower-http`, `utoipa-axum`, `utoipa`, `serde`, `rmcp`, `tracing`, and optional `tempfile` behind `test-util`.
 Everything it receives from the project (config, stores, router, MCP service)
 it passes through untouched. Observability is **not** initialised here; the
 generated daemon constructs `sc-observability` and will inject a handle into
@@ -45,7 +45,7 @@ the application. Emission rejection never changes assembly or HTTP results.
 | Item | Purpose |
 |---|---|
 | `Daemon::builder(&sc_transport::AppName, &DaemonConfig)` | start assembly |
-| `DaemonBuilder::logger / stores / routes / mcp / run / run_with_cleanup / run_with_cleanup_and_bound` | exactly seven methods; same-state logger, three project closures and three alternative Ready-state terminal runs; NFR-RT-0001, no new typestate or callback engine |
+| `DaemonBuilder::logger / shutdown_on / stores / routes / mcp / run / run_with_cleanup / run_with_cleanup_and_bound` | exactly eight methods; same-state logger and shutdown token, three project closures and three alternative Ready-state terminal runs; NFR-RT-0001, no new typestate or callback engine |
 | `DaemonConfig` | `#[non_exhaustive]` settings the project loads; `transport` is flattened `sc_transport::TransportConfig` (`endpoint`, `instance_root`, `tcp_port`); `endpoint_flag` is `Option<String>` for `--endpoint` ([ADR-RT-0001](#adr-rt-0001-daemonbuilder-run-is-assembly-only-in-a-fixed-order), [REQ-RT-0001](requirements.md), [REQ-RT-0008](requirements.md)) |
 | `RuntimeError` | error struct with private fields and accessors |
 | `RuntimeErrorKind` | non-exhaustive enum naming the failing step returned by `RuntimeError::kind()` |
@@ -360,6 +360,15 @@ boundary manifest under `boundaries/sc-runtime/`, checked by
 
 ---
 
+### Phase J amendment: token, allowed hosts and UI files
+
+Phase-j (PRD-UI-01 to PRD-UI-05, [REQ-RT-0009](requirements.md) to
+[REQ-RT-0013](requirements.md)) changes "mounted as given" in one respect: `.mcp(...)`
+sets the rmcp service's cancellation token to a child of the daemon's drain token and,
+when `DaemonConfig.allowed_hosts` is non-empty, turns off the service's own
+allowed-hosts check so the router's check alone decides. Nothing else about
+the service is touched and it is still not wrapped or re-exported.
+
 ### Phase C MCP input clarification
 
 The ordinary project-supplied StreamableHttpService enters through `.mcp(...)`.
@@ -458,7 +467,7 @@ serve path.
 
 ## ADR-RT-0005: Await application cleanup before releasing runtime ownership
 
-NFR-RT-0001's exact seven-method surface includes this existing cleanup
+NFR-RT-0001's exact eight-method surface includes this existing cleanup
 terminal method and the bound-receipt alternative alongside run. All three
 are Ready-only alternatives through the same runner, as reconciled in
 ADR-RT-0001; no extra setter, registry, wrapper or callback engine is added.
@@ -575,6 +584,7 @@ filled by this crate.
 | `BindFailed` | `sc-transport` could not bind the listener | `RUNTIME.BIND_FAILED` | `String` from the bind error | leave a live endpoint in place, or choose an address that is free |
 | `ServeFailed` | signal registration or serving failed, a fixture lifecycle failed, or the graceful-drain backstop expired | `RUNTIME.SERVE_FAILED` | `String` from the serve error | read the cause and start the daemon again |
 | `RouteConflict` | the project router already defines `GET /health`, `GET /openapi.json`, `GET /metrics`, or `/mcp` | `RUNTIME.ROUTE_CONFLICT` | the reserved path that collided | remove the reserved path from the project router |
+| `UiDirRelative` | `DaemonConfig.ui_dir` is a relative path; nothing was bound | `RUNTIME.UI_DIR_RELATIVE` | the path as given | give an absolute path; the composition root resolves it against its config file |
 
 The private shutdown-deadline test hook stays behind `cfg(test)` so tests can
 control expiry without adding an always-on production receiver and branches.

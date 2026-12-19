@@ -1,6 +1,6 @@
 # `sc-runtime` Requirements
 
-**ID Range:** REQ-RT-0001 through REQ-RT-0008; NFR-RT-0001 through NFR-RT-0004  
+**ID Range:** REQ-RT-0001 through REQ-RT-0014; NFR-RT-0001 through NFR-RT-0004  
 **Status:** Draft  
 **Created:** 2026-09-19  
 **Last Updated:** 2026-09-19  
@@ -27,7 +27,7 @@ of the CLI.
 
 | Range | Area | Scope |
 |---|---|---|
-| REQ-RT-0001 through REQ-RT-0008 | Requirements | - |
+| REQ-RT-0001 through REQ-RT-0014 | Requirements | - |
 | NFR-RT-0001 through NFR-RT-0004 | Non-functional requirements | - |
 
 ---
@@ -50,6 +50,7 @@ typestate, [ADR-RT-0001](architecture.md)).
 | `.routes(closure)` | a closure that receives the `Stores` value and returns a `utoipa_axum::OpenApiRouter` | yes |
 | `.mcp(closure)` | a closure that receives the `Stores` value and returns an rmcp Streamable HTTP service | no |
 | `.logger(handle)` | a `sc_command::observability::SharedCanonicalLog` (ADR-RUN-0017 initial bridge); optional in every builder state and replaces the fixed `sc-runtime` Noop | no |
+| `.shutdown_on(token)` | a `tokio_util::sync::CancellationToken` that stops `run` when cancelled, in every builder state ([REQ-RT-0009](requirements.md)) | no |
 | `.run().await` | none; returns `Result<(), RuntimeError>` | yes |
 | `.run_with_cleanup(cleanup).await` | ready-state alternative terminal run with once-only asynchronous application cleanup | no |
 | `.run_with_cleanup_and_bound(on_bound, cleanup).await` | Phase C ready-state alternative terminal run; reports the actual owned bound Endpoint, then preserves the same cleanup sequence | no |
@@ -170,7 +171,7 @@ only after `stores` and `routes`. `NeedStores`, `NeedRoutes`, and `Ready` are
 `sc_transport::TransportConfig`, flattened by serde, and carries `endpoint`,
 `instance_root`, and `tcp_port`. Field `endpoint_flag` is `Option<String>`,
 the `--endpoint` text the project's `main` already parsed. `SC_ENDPOINT` is
-not a field. A project's CLI cannot name `DaemonConfig`, because the CLI does
+not a field. Field `allowed_hosts` is `Vec<String>` ([REQ-RT-0011](requirements.md)) and field `ui_dir` is `Option<PathBuf>` ([REQ-RT-0013](requirements.md)); both default to empty. A project's CLI cannot name `DaemonConfig`, because the CLI does
 not depend on `sc-runtime`. It uses `TransportConfig` from `sc-transport`
 with default features. `DaemonConfig` embeds that type.
 
@@ -204,8 +205,8 @@ last so no request is accepted before it can be served.
    startup fails safely, the first daemon remains reachable through `S`, and
    the failed startup and cleanup do not remove `S`.
 6. Inspection of the public API of `crates/sc-runtime`: `DaemonBuilder` has no
-   public method other than `logger`, `stores`, `routes`, `mcp`, `run`,
-   `run_with_cleanup` and `run_with_cleanup_and_bound`. The three terminal
+   public method other than `logger`, `stores`, `routes`, `mcp`,
+   `shutdown_on`, `run`, `run_with_cleanup` and `run_with_cleanup_and_bound`. The three terminal
    run alternatives are implemented only on Ready.
 7. A test deserialises a `DaemonConfig` from a JSON document with
    `serde_json` (a dev-dependency) and passes it to `Daemon::builder`; it
@@ -453,9 +454,10 @@ its infallible callback does not replace a primary startup/serve error. `run()`
 uses empty cleanup by default. Callers MUST await the run future to completion:
 dropping it or panicking cannot perform asynchronous cleanup.
 
-The same six-step sequence MUST run when shutdown is started by the
-crate-private trigger that `testing::DaemonFixture` uses to stop its own
-daemon ([REQ-RT-0006](requirements.md)). That trigger MUST NOT be public.
+The same six-step sequence MUST run when shutdown is started by cancelling
+the token passed to `DaemonBuilder::shutdown_on` ([REQ-RT-0009](requirements.md)),
+which `testing::DaemonFixture` uses to stop its own daemon
+([REQ-RT-0006](requirements.md)). There is no other trigger.
 
 The request-handler timeout and shutdown drain timeout are each 30 seconds.
 When the handler deadline wins, the middleware returns the existing 503
@@ -537,12 +539,13 @@ until the contract sprint pins it.
   ([REQ-TRN-0001](../sc-transport/requirements.md)); `sc-runtime` does not
   format it.
 - The fixture MUST expose its instance-root path (decided in this document).
-- The fixture MUST stop its daemon through a crate-private trigger that runs
+- The fixture MUST stop its daemon by cancelling the token it passed to
+  `DaemonBuilder::shutdown_on` ([REQ-RT-0009](requirements.md)), which runs
   the same shutdown sequence a signal starts (stop accepting, drain in-flight
   requests, close the listener, remove the socket file, release the lock:
-  [REQ-RT-0005](requirements.md)). There MUST NOT be a public builder method
-  for it, and the fixture MUST NOT send a process signal, because a signal
-  would stop every fixture in the test binary (decided in this document).
+  [REQ-RT-0005](requirements.md)). The fixture MUST NOT send a process
+  signal, because a signal would stop every fixture in the test binary
+  (decided in this document).
 - Dropping the fixture MUST stop the daemon. The operation a test uses to stop
   it (drop, or an explicit async `shutdown()` if the contract sprint adds one)
   MUST return only after the listener is closed and, for a Unix domain socket
@@ -661,6 +664,7 @@ stable code, cause payload, recovery text) is in
 | `BindFailed` | `sc-transport` could not bind the listener |
 | `ServeFailed` | signal registration or serving failed, or the graceful-drain backstop expired |
 | `RouteConflict` | the project's router already defines `GET /health`, `GET /openapi.json`, `GET /metrics`, or `/mcp` |
+| `UiDirRelative` | `DaemonConfig.ui_dir` is a relative path ([REQ-RT-0013](requirements.md)) |
 
 `<instance-root>` is the per-application, per-user directory resolved by
 sc-transport, or an explicitly supplied path; its default location is
@@ -846,6 +850,201 @@ machine, never on a developer's host
 
 ---
 
+## REQ-RT-0009: `shutdown_on` stops `run()` from code
+
+**Status:** Active  
+
+### Requirement Statement
+
+**MUST statements:**
+
+- `DaemonBuilder::shutdown_on(token)`, which takes a `tokio_util::sync::CancellationToken`, MUST be callable in every builder state and MUST make `run` start the shutdown sequence of [REQ-RT-0005](requirements.md) when `token` is cancelled.
+- When `token` was cancelled before the listener was bound, `run` MUST start the shutdown sequence of [REQ-RT-0005](requirements.md) right after the bind.
+- `DaemonBuilder` MUST report the bound endpoint only through the `on_bound` callback of `run_with_cleanup_and_bound`.
+
+### Rationale
+
+A desktop shell hosts the daemon in its own process and must stop it when the window closes ([ANC-013](../plans/phase-j/anchors.md)). A signal cannot do that: it stops every daemon in the process. One standard token is both the stop input and the token the MCP service already takes ([REQ-RT-0010](requirements.md)). The bound endpoint already has one report, `on_bound`; a second would be a second source of truth.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A test builds a daemon on a temporary root with `tcp:127.0.0.1:0`, calls `shutdown_on(token)` and `run_with_cleanup_and_bound`, waits for `on_bound` to send the endpoint on a oneshot channel, cancels `token`, and asserts `run` returns `Ok(())`.
+- [ ] A test cancels `token` before `run` starts and asserts `run` returns `Ok(())`.
+- [ ] A test holds the lock of a temporary root, runs a second builder on that root with `run_with_cleanup_and_bound`, and asserts the result is `RUNTIME.LOCK_HELD` and `on_bound` was not called.
+- [ ] Inspection of the public API of `crates/sc-runtime` finds `shutdown_on` and no other new public method, type or function that reports the bound endpoint.
+
+### Dependencies
+
+**Related:**
+
+- [REQ-RT-0001](requirements.md), [REQ-RT-0005](requirements.md), [REQ-RT-0006](requirements.md), [NFR-RT-0001](requirements.md)
+
+---
+
+## REQ-RT-0010: Open streams end when shutdown begins
+
+**Status:** Active  
+
+### Requirement Statement
+
+**MUST statements:**
+
+- When shutdown begins, `run` MUST end every open `/mcp` response stream by cancelling the cancellation token of the rmcp service mounted with `.mcp(...)`.
+- When shutdown begins, `run` MUST end every open response body of a project route whose `content-type` is `text/event-stream`.
+- When shutdown begins, `run` MUST NOT end a response body whose `content-type` is not `text/event-stream` before the drain bound of [REQ-RT-0005](requirements.md).
+
+### Rationale
+
+An open `/mcp` stream or event-stream client holds the connection, so `run` waits the full 30-second drain and then returns `RUNTIME.SERVE_FAILED` instead of `Ok(())`. A UI in a browser or chat host opens such streams. The rmcp service already ends its own streams from its token; only project event streams need the mapping.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A test mounts a project route returning an axum `Sse` that yields one event and then stays pending, reads the event from a client, cancels the shutdown token, and asserts `run` returns `Ok(())`.
+- [ ] A test mounts an rmcp service with `.mcp(...)`, reads the first frame of a streaming `/mcp` response, cancels the shutdown token, and asserts `run` returns `Ok(())`.
+- [ ] A core test passes a non-event-stream body through the stream-ending layer after the drain token is cancelled and asserts the body is unchanged.
+
+### Dependencies
+
+**Related:**
+
+- [REQ-RT-0004](requirements.md), [REQ-RT-0005](requirements.md), [REQ-RT-0009](requirements.md), [ADR-RT-0003](architecture.md)
+
+---
+
+## REQ-RT-0011: `Host` allow-list on a TCP listener
+
+**Status:** Active  
+
+### Requirement Statement
+
+**MUST statements:**
+
+- When `DaemonConfig.allowed_hosts` is non-empty and the listener is TCP, the router MUST answer a request whose `Host` header matches no entry with status 400 and a failure envelope of kind `invalid_input` and code `RUNTIME.HOST_REJECTED`; an entry is `host`, which matches any port, or `host:port`, which matches that port only.
+- When `DaemonConfig.allowed_hosts` is empty, the router MUST NOT check the `Host` header.
+- When the listener is a Unix domain socket, the router MUST NOT check the `Host` header.
+
+### Rationale
+
+A browser reaching the daemon through a proxy sends the public name in `Host`; a DNS-rebinding page sends its own. The list is data in `DaemonConfig`, so each app names its hosts. Empty keeps the 0.6.0 behaviour. A socket file is not reachable by DNS rebinding ([ADR-TRN-0005](../sc-transport/architecture.md)). No new error kind exists in `sc-command` for a 403, so the rejection is `invalid_input`.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A core test with `allowed_hosts = ["btit.example.com", "localhost:7600"]` asserts `evil.example` gets 400 and `RUNTIME.HOST_REJECTED`, `btit.example.com:1` is accepted, `localhost:7600` is accepted and `localhost:7601` is rejected.
+- [ ] A core test with an empty list asserts a request with `Host: evil.example` reaches a project route.
+- [ ] A core test with a Unix domain socket listener and a non-empty list asserts a request with `Host: evil.example` reaches a project route.
+- [ ] An adapter test starts `DaemonFixture` on `tcp:127.0.0.1:0` with `allowed_hosts` set and asserts a reqwest request with an explicit `Host` header gets a project route's envelope.
+
+### Dependencies
+
+**Related:**
+
+- [REQ-RT-0004](requirements.md), [REQ-RT-0012](requirements.md), [ADR-TRN-0005](../sc-transport/architecture.md)
+
+---
+
+## REQ-RT-0012: `/mcp` uses one `Host` check
+
+**Status:** Active  
+
+### Requirement Statement
+
+**MUST statements:**
+
+- When `DaemonConfig.allowed_hosts` is non-empty, `.mcp(...)` MUST turn off the rmcp service's own allowed-hosts check, so that the router check of [REQ-RT-0011](requirements.md) alone decides for `/mcp`.
+- When `DaemonConfig.allowed_hosts` is empty, `.mcp(...)` MUST leave the rmcp service's allowed hosts as given, which keeps rmcp's loopback default.
+
+### Rationale
+
+rmcp checks `Host` on `/mcp` against loopback names by default, so a proxied public name gets 403 there even when the router accepts it. Two checks with two lists would disagree. An empty rmcp list means allow-all, so the empty case must not clear it.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A core test with an empty list sends `/mcp` a request with `Host: evil.example` and asserts rmcp's 403.
+- [ ] A core test with a non-empty list containing a public name sends `/mcp` a request with that `Host` and asserts it reaches the rmcp handler.
+
+### Dependencies
+
+**Related:**
+
+- [REQ-RT-0011](requirements.md), [ADR-RT-0003](architecture.md), [NFR-RT-0001](requirements.md)
+
+---
+
+## REQ-RT-0013: Built UI served below the routes with an SPA fallback
+
+**Status:** Active  
+
+### Requirement Statement
+
+**MUST statements:**
+
+- When `DaemonConfig.ui_dir` is an absolute directory, the router MUST serve the files below it on GET requests that no project route, `/mcp`, `/health`, `/metrics` or `/openapi.json` matches, and MUST answer a GET with no matching file with the directory's `index.html`.
+- When `DaemonConfig.ui_dir` is set, the router MUST NOT answer a non-GET request that no route matches with `index.html`.
+- When `DaemonConfig.ui_dir` is a relative path, `run` MUST return `RuntimeErrorKind::UiDirRelative` with code `RUNTIME.UI_DIR_RELATIVE` before binding.
+- When `DaemonConfig.ui_dir` is unset, the router MUST route exactly as without this field.
+
+### Rationale
+
+The browser presentation needs the daemon to serve the UI from one origin ([ANC-013](../plans/phase-j/anchors.md)); the HTTP UI is optional per app ([ANC-022](../plans/phase-j/anchors.md)), so unset changes nothing. The file serving uses tower-http, not hand-written code. A relative path would depend on the working directory, so the composition root resolves it once.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A core test with a temporary directory holding `index.html` and `assets/app.js` asserts `GET /assets/app.js` returns the file and `GET /widgets/42` returns `index.html`.
+- [ ] The same test asserts `POST /ops/unknown` returns 405, and `/health`, `/openapi.json`, `/metrics` and a project `POST` route are not answered by the fallback.
+- [ ] A core test asserts a relative `ui_dir` fails with `RUNTIME.UI_DIR_RELATIVE` and an unset `ui_dir` leaves routing unchanged.
+- [ ] A test with a project router that has its own fallback and `ui_dir` set pins the observed axum 0.8 behaviour, and the sprint records it in this record.
+- [ ] An adapter test starts `DaemonFixture` on `tcp:127.0.0.1:0` with `ui_dir` set and asserts a reqwest request gets `index.html`.
+
+### Dependencies
+
+**Related:**
+
+- [REQ-RT-0004](requirements.md), [REQ-RT-0007](requirements.md), [REQ-RT-0011](requirements.md)
+
+---
+
+## REQ-RT-0014: The served OpenAPI document declares the runtime's envelopes
+
+**Status:** Active  
+
+### Requirement Statement
+
+**MUST statements:**
+
+- `GET /openapi.json` MUST declare `GET /health` with a response whose body schema is the `sc-command` `Envelope`.
+- `GET /openapi.json` MUST declare on every operation the failure statuses 400 and 503 that the runtime itself returns, each with the `sc-command` `Envelope` as its body schema, unless the project declared that status for the operation.
+- `GET /openapi.json` MUST contain the `sc-command` `Envelope` and `OpError` schemas in its components.
+
+### Rationale
+
+A client built from the document must expect the bytes the daemon sends ([ANC-003](../plans/phase-j/anchors.md)). The runtime itself sends envelopes the project cannot declare: the health route, the rejected `Host` (400), malformed input (400) and the request and drain timeouts (503). The project declares its own success and failure responses, so the runtime adds only the statuses a project left out.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A core test fetches `/openapi.json` from a router with one project route that declares no failure status, and asserts `/health` is declared, the route declares 400 and 503 with the `Envelope` schema, and components hold `Envelope` and `OpError`.
+- [ ] The same test with a route that declares its own 400 asserts that declaration is unchanged and 503 is added.
+- [ ] A core test validates the real `GET /health` response body against the declared schema.
+
+### Dependencies
+
+**Related:**
+
+- [REQ-RT-0004](requirements.md), [REQ-RT-0005](requirements.md), [REQ-RT-0011](requirements.md), [REQ-RUN-0203](../requirements.md)
+
+---
+
 ## NFR-RT-0001: `sc-runtime` is assembly only, no registry, macro or wrapper
 
 **Status:** Active  
@@ -859,7 +1058,10 @@ machine, never on a developer's host
 - The crate MUST NOT define or export a procedural or declarative macro.
 - The crate MUST NOT define a public type that wraps an `axum`, `rmcp` or
   `sqlx` type. The project passes in an ordinary `utoipa_axum::OpenApiRouter`
-  and an ordinary rmcp service, and they are mounted as given.
+  and an ordinary rmcp service, and they are mounted as given, except that
+  `.mcp(...)` sets the service's cancellation token ([REQ-RT-0010](requirements.md))
+  and, when `DaemonConfig.allowed_hosts` is non-empty, turns off its allowed-hosts
+  check ([REQ-RT-0012](requirements.md)).
 - The public surface MUST be limited to the following kinds of item. The
   names are pinned. `Daemon::builder` takes `&sc_transport::AppName`. This
   crate does not define or re-export `sc_runtime::AppName`. The `testing`
@@ -871,7 +1073,7 @@ machine, never on a developer's host
 | Kind of public item | How many | Name |
 |---|---|---|
 | Entry type whose only public function is the constructor that returns the builder | one | `Daemon` (`Daemon::builder`) |
-| Builder type with exactly seven public methods: three project closure setters, one optional all-phase logger setter, and three alternative ready-state terminal run methods | one | `DaemonBuilder` (`stores`, `routes`, `mcp`, `logger`, `run`, `run_with_cleanup`, `run_with_cleanup_and_bound`) |
+| Builder type with exactly eight public methods: three project closure setters, one optional all-phase logger setter, one all-phase shutdown-token setter, and three alternative ready-state terminal run methods | one | `DaemonBuilder` (`stores`, `routes`, `mcp`, `logger`, `shutdown_on`, `run`, `run_with_cleanup`, `run_with_cleanup_and_bound`) |
 | Configuration struct implementing `serde::Deserialize` | one | `DaemonConfig` |
 | Error struct with private fields | one | `RuntimeError` |
 | Error-kind enum | one | `RuntimeErrorKind` |
@@ -910,8 +1112,8 @@ libraries, and would be code every project has to learn.
    only `DaemonFixture`.
 3. Inspection of the crate's rustdoc index (`cargo doc -p sc-runtime
    --no-deps`, and again with `--features test-util`): the builder type has
-   exactly seven public methods (`stores`, `routes`, `mcp`, `logger`, `run`,
-   `run_with_cleanup`, `run_with_cleanup_and_bound`), the entry
+   exactly eight public methods (`stores`, `routes`, `mcp`, `logger`,
+   `shutdown_on`, `run`, `run_with_cleanup`, `run_with_cleanup_and_bound`), the entry
    type has exactly one public function (`builder`), and the index does not
    list `sc_runtime::AppName`. `testing` appears only when `test-util` is on
    and exposes only `DaemonFixture`.
@@ -1012,7 +1214,10 @@ the following.
 | `tokio` | the async runtime and signal handling |
 | `utoipa-axum` and `utoipa` | the routes closure returns `utoipa_axum::OpenApiRouter`, and the OpenAPI document is a `utoipa` type |
 | `serde` | `DaemonConfig` MUST implement `Deserialize`, because the project loads it as `cfg.daemon` through `sc-config` |
-| `rmcp` | `.mcp(...)` accepts the concrete `StreamableHttpService` and mounts it as given. This crate does not wrap that type and does not re-export it |
+| `rmcp` | `.mcp(...)` accepts the concrete `StreamableHttpService` and mounts it as given, except for its cancellation token and allowed hosts ([NFR-RT-0001](requirements.md)). This crate does not wrap that type and does not re-export it |
+| `tokio-util` | `sync::CancellationToken` in `shutdown_on`, the drain token and rmcp's cancellation token |
+| `futures-util` | `StreamExt::take_until` ends project event streams at shutdown ([REQ-RT-0010](requirements.md)) |
+| `tower-http` with feature `fs` | `ServeDir` and `ServeFile` serve `ui_dir` ([REQ-RT-0013](requirements.md)) |
 
 - The edge `sc-runtime -> sc-config` is absent. `sc-runtime` MUST NOT depend
   on `sc-config` and MUST NOT load configuration
@@ -1050,7 +1255,7 @@ third-party dependency.
    `features = ["server"]` and `sc-command` with `features = ["server"]`.
 2. Every entry under `[dependencies]` in `crates/sc-runtime/Cargo.toml` is
    one of: `sc-transport`, `sc-command`, `sc-observability-types`, `axum`, `http-body-util`, `tokio`,
-   `utoipa-axum`, `utoipa`, `serde`, `rmcp`, `tracing`, or optional `tempfile` enabled
+   `tokio-util`, `futures-util`, `tower-http`, `utoipa-axum`, `utoipa`, `serde`, `rmcp`, `tracing`, or optional `tempfile` enabled
    only by `test-util`. A search of `crates/sc-runtime/src` finds at least one
    `sc_command` use. The criterion fails when that use is absent.
    `cargo tree -p sc-runtime -e normal --prefix none` prints no `tempfile` or
