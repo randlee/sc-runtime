@@ -787,11 +787,11 @@
       "id": "ANC-022",
       "source_type": "ANC",
       "source_ref": null,
-      "statement": "A project generated without the UI or MCP App options gains no UI, desktop or MCP App files and no dependency added only for them; it is not required to be byte-identical to 0.6.0 output or to reference the same crates.",
-      "quote": "I don't think byte identical w/ 0.6.0 is reasonable. 'same crates referenced' might be closer. even 'same crates' assumes no new low level crate will be added.",
+      "statement": "The HTTP UI and the MCP App are each optional when a project is scaffolded.",
+      "quote": "anc-022 http-ui/mcp-app are optional",
       "kind": "directive",
       "stated_by": "Rand",
-      "stated_at": "2026-12-18",
+      "stated_at": "2026-12-19",
       "context": "Rand in the phase-j planning conversation with pyr, 18 Dec 2026",
       "summary": "",
       "scope": "track B, scaffolding",
@@ -801,7 +801,7 @@
         "fail": []
       },
       "question_overrides": {},
-      "version": 1,
+      "version": 2,
       "status": "proposed",
       "promoted_to": null,
       "beads": {
@@ -814,6 +814,12 @@
           "at": "2026-12-19T07:40:00+00:00",
           "event": "created",
           "status": "proposed"
+        },
+        {
+          "at": "2026-12-19T08:10:00+00:00",
+          "event": "reworded",
+          "status": "proposed",
+          "note": "Rand 19 Dec"
         }
       ]
     },
