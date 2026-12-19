@@ -1,0 +1,14 @@
+# Copied from atm-bd docs/atm-bd/phase-template.toml at da9ee97.
+phase = "j"
+team = "run"
+phase-lead = "run-lead"
+integration_branch = "integrate/phase-j"
+
+[plugin]
+profile = "hexide-bd-lite"
+root = "run-phase-j"
+reduce = []
+scope = []
+hexide_root = "/Users/randlee/github/hexide"
+consumers = []
+retry_limit = "10 tries, 1 minute apart"
