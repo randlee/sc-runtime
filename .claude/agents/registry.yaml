@@ -48,7 +48,7 @@ agents:
     version: 0.2.0
     path: agents/hexide-bd-reviewer-aggressive.md
   hexide-bd-reviewer:
-    version: 0.4.1
+    version: 0.5.0
     path: agents/hexide-bd-reviewer.md
   hexide-bd-simplify:
     version: 0.1.0
