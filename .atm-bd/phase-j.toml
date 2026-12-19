@@ -2,13 +2,9 @@
 phase = "j"
 team = "run"
 phase-lead = "run-lead"
+root = "run-phase-j"
+plan = "plans/phase-j/phase-j.jsonl"
 integration_branch = "integrate/phase-j"
 
 [plugin]
 profile = "hexide-bd-lite"
-root = "run-phase-j"
-reduce = []
-scope = []
-hexide_root = "/Users/randlee/github/hexide"
-consumers = []
-retry_limit = "10 tries, 1 minute apart"
