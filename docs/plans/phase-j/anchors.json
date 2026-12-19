@@ -741,7 +741,7 @@
       "id": "ANC-021",
       "source_type": "ANC",
       "source_ref": null,
-      "statement": "Parity between the HTTP, MCP and CLI/UI channels is the generated default: scaffolding exposes every operation on every channel. After scaffolding, an app can opt any interface out of an operation or add customized calls to one interface.",
+      "statement": "Scaffolding exposes every operation on every channel (HTTP, MCP and the CLI/UI) by default.",
       "quote": "all of the anchors extablish parity between all 3 output channels. Parity is the devault/generated case, any interface can opt/out add customized calls post scaffolding.",
       "kind": "directive",
       "stated_by": "Rand",
@@ -755,7 +755,7 @@
         "fail": []
       },
       "question_overrides": {},
-      "version": 1,
+      "version": 2,
       "status": "proposed",
       "promoted_to": null,
       "beads": {
@@ -768,6 +768,12 @@
           "at": "2026-12-19T07:40:00+00:00",
           "event": "created",
           "status": "proposed"
+        },
+        {
+          "at": "2026-12-19T07:50:00+00:00",
+          "event": "split",
+          "status": "proposed",
+          "note": "Rand: split and drop the OR"
         }
       ]
     },
@@ -802,6 +808,76 @@
           "at": "2026-12-19T07:40:00+00:00",
           "event": "created",
           "status": "proposed"
+        }
+      ]
+    },
+    {
+      "id": "ANC-023",
+      "source_type": "ANC",
+      "source_ref": null,
+      "statement": "After scaffolding, an app can remove an operation from any one interface without changing the others.",
+      "quote": "all of the anchors extablish parity between all 3 output channels. Parity is the devault/generated case, any interface can opt/out add customized calls post scaffolding.",
+      "kind": "directive",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-18",
+      "context": "Rand in the phase-j planning conversation with pyr, 18 Dec 2026",
+      "summary": "",
+      "scope": "both tracks",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      },
+      "question_overrides": {},
+      "version": 1,
+      "status": "proposed",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-19T07:50:00+00:00",
+          "event": "created",
+          "status": "proposed",
+          "note": "split from ANC-021"
+        }
+      ]
+    },
+    {
+      "id": "ANC-024",
+      "source_type": "ANC",
+      "source_ref": null,
+      "statement": "After scaffolding, an app can add a customized call to one interface without adding it to the others.",
+      "quote": "all of the anchors extablish parity between all 3 output channels. Parity is the devault/generated case, any interface can opt/out add customized calls post scaffolding.",
+      "kind": "directive",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-18",
+      "context": "Rand in the phase-j planning conversation with pyr, 18 Dec 2026",
+      "summary": "",
+      "scope": "both tracks",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      },
+      "question_overrides": {},
+      "version": 1,
+      "status": "proposed",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-19T07:50:00+00:00",
+          "event": "created",
+          "status": "proposed",
+          "note": "split from ANC-021"
         }
       ]
     }
