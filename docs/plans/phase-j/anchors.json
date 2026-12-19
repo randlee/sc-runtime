@@ -47,8 +47,8 @@
       "id": "ANC-002",
       "source_type": "ANC",
       "source_ref": null,
-      "statement": "Every generated sc-runtime project ships web pages documenting its OpenAPI API and its database schema, with no step the customer adds.",
-      "quote": "create web pages for schema + openapi which I would like integrated into sc-runtime generated scaffolding so our customers get documented api/schema out of the box.",
+      "statement": "Every generated sc-runtime project writes and commits its OpenAPI spec, its MCP tool list and a tbls schema for each database, kept current by CI, so documentation can be generated from them with no step the customer adds. Rendering the pages is not part of phase-j.",
+      "quote": "create web pages for schema + openapi which I would like integrated into sc-runtime generated scaffolding so our customers get documented api/schema out of the box. / 002 don't worry about docli. you are writing tbls/openapi <-- enough information",
       "kind": "directive",
       "stated_by": "Rand",
       "stated_at": "2026-12-18",
@@ -61,7 +61,7 @@
         "fail": []
       },
       "question_overrides": {},
-      "version": 1,
+      "version": 2,
       "status": "proposed",
       "promoted_to": null,
       "beads": {
@@ -74,6 +74,12 @@
           "at": "2026-12-19T06:40:00+00:00",
           "event": "created",
           "status": "proposed"
+        },
+        {
+          "at": "2026-12-19T08:00:00+00:00",
+          "event": "reworded",
+          "status": "proposed",
+          "note": "Rand 19 Dec: sc-runtime writes tbls/openapi; docli is not phase-j's concern"
         }
       ]
     },
