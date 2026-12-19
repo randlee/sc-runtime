@@ -722,31 +722,34 @@ Public items, all in the module `mcp_app` (`#[cfg(feature = "server")]`): `MIME`
 
 ### Requirement Statement
 
-Definitions: A surface is one of HTTP, MCP and CLI. An operation name is the dotted `&'static str` constant of `api-types` (for example `widget.create`) that names one operation on every surface.
+Definitions: A surface is one of HTTP and MCP. An operation name is the dotted `&'static str` constant of `api-types` (for example `widget.create`) that names one operation on every surface.
 
 **MUST statements:**
 
 - With `--features server`, `Ops::add::<Req, Resp, _, _>(name, surfaces, handler)` MUST fail to compile when `handler` does not take `Req` and return a future of `Result<Resp, OpError>`.
-- For each surface that `Surfaces` enables, `Ops::add` MUST register the operation through that library's own builder, from `Req`, `Resp` and `name` only: an axum route and utoipa path `POST /ops/<name>` whose response body is `Envelope<Resp>`, an rmcp tool named `<name>` with `.` replaced by `_`, and a clap command whose words are the `.`-separated parts of `<name>`, built from `Req` as `clap::Args`.
+- For each surface that `Surfaces` enables, `Ops::add` MUST register the operation through that library's own builder, from `Req`, `Resp` and `name` only: an axum route and utoipa path `POST /ops/<name>` whose response body is `Envelope<Resp>`, and an rmcp tool named `<name>` with `.` replaced by `_`.
+- `Ops` MUST hand back each surface as that library's own type (`utoipa_axum::router::OpenApiRouter` and rmcp `ToolRouter`), so a project can add or remove an item on one surface after `Ops::add`.
+
+**MUST NOT statements:**
+
 - `Ops::add` MUST NOT register the operation on a surface that `Surfaces` disables.
-- `Ops` MUST hand back each surface as that library's own type (`utoipa_axum::router::OpenApiRouter`, rmcp `ToolRouter` and `clap::Command`), so a project can add or remove an item on one surface after `Ops::add`.
 
 ### Rationale
 
-Rand 18 Dec 2026 (issue #432, option 1): "I would prefer build errors." One typed call replaces a hand-written `#[tool]`, a route attribute and a clap subcommand per operation, and a mismatch between request type, response type and handler fails the build (ANC-008). The default `Surfaces::ALL` gives parity on HTTP, MCP and CLI (ANC-021); each surface can be switched off by `Surfaces` (ANC-023) or extended through the library's own value afterwards (ANC-024). Handing back library types keeps the rule against wrapper types in [NFR-RUN-0003](../requirements.md).
+Rand 18 Dec 2026 (issue #432, option 1): "I would prefer build errors." One typed call replaces a hand-written `#[tool]` and a route attribute per operation, and a mismatch between request type, response type and handler fails the build (ANC-008). The default `Surfaces::ALL` gives parity on HTTP and MCP (ANC-021); each surface can be switched off by `Surfaces` (ANC-023) or extended through the library's own value afterwards (ANC-024). Handing back library types keeps the rule against wrapper types in [NFR-RUN-0003](../requirements.md).
 
 ### Success Criteria
 
 **Acceptance Criteria:**
 
 - [ ] A `compile_fail` doc-test on `Ops::add` passes a handler whose request type differs from `Req`, and another whose response type differs from `Resp`; each fails to compile.
-- [ ] A test in `crates/sc-command/tests/ops.rs` (`required-features = ["server"]`) adds one operation with `Surfaces::ALL` and asserts: the `OpenApiRouter` document holds the path `/ops/widget.create` with a response schema `Envelope_<Resp>`; the tool list holds `widget_create`; the clap command holds the subcommand words `widget create` and the fields of `Req`.
-- [ ] The same test file adds one operation with the CLI surface disabled and asserts the clap output holds no such command and the HTTP and MCP outputs still hold it.
+- [ ] A test in `crates/sc-command/tests/ops.rs` (`required-features = ["server"]`) adds one operation with `Surfaces::ALL` and asserts: the `OpenApiRouter` document holds the path `/ops/widget.create` with a response schema `Envelope_<Resp>`; the tool list holds `widget_create`.
+- [ ] The same test file adds one operation with the MCP surface disabled and asserts the tool list holds no such tool and the HTTP output still holds it.
 - [ ] The same test file calls the registered handler through the HTTP route and through the MCP tool and asserts the two `Envelope` JSON bodies are equal.
 
 ### Implementation Notes
 
-`Ops` lives in `crates/sc-command/src/ops.rs`. It requires the `schema` types (`utoipa`, `schemars`) and the `clap` and `utoipa-axum` crates; [NFR-CMD-0001](requirements.md) lists them for `server`. Names come from the `api-types` constants (ANC-029). The CLI binary cannot link the `server` feature ([NFR-RUN-0001](../requirements.md)); how it obtains the clap commands is a decision bead of phase-j.
+`Ops` lives in `crates/sc-command/src/ops.rs`. It requires the `schema` types (`utoipa`, `schemars`) and the `utoipa-axum` crate; [NFR-CMD-0001](requirements.md) lists them for `server`. Names come from the `api-types` constants (ANC-029). The CLI binary cannot link the `server` feature ([NFR-RUN-0001](../requirements.md)); the CLI is an HTTP client that derives its commands from the `api-types` request structs and posts to the path of the same name constant (Rand 19 Dec 2026, run-phase-j.4, option C).
 
 ### Related Documents
 
@@ -803,7 +806,7 @@ The daemon sends `{version, ok, data, error}` for every response, but today the 
 
 ## NFR-CMD-0001: `sc-command` links axum and rmcp only behind `server`
 
-2026-12-19 amendment (phase-j, A7, REQ-CMD-0012): the `server` feature also enables `schema` and the optional crates `clap` and `utoipa-axum`, because `Ops::add` builds the utoipa path and the clap command. They stay out of the default graph.
+2026-12-19 amendment (phase-j, A7, REQ-CMD-0012): the `server` feature also enables `schema` and the optional crate `utoipa-axum`, because `Ops::add` builds the utoipa path. It stays out of the default graph.
 
 **Status:** Active  
 **Version:** 1.1.0  
@@ -828,7 +831,7 @@ that names axum or rmcp.
 - With default features the crate MUST provide `From<Result<T, OpError>> for Envelope<T>`.
 - With default features the crate's direct non-dev dependencies MUST be exactly the default dependency set.
 - In `crates/sc-command/Cargo.toml` the dependency `sc-observability-types` MUST be pinned at exact version `=1.5.0` (ADR-RUN-0017).
-- With `--features server` the crate's direct non-dev dependencies MUST be exactly the default dependency set plus `axum`, `rmcp`, `clap`, `utoipa-axum`, `schemars` and `utoipa`.
+- With `--features server` the crate's direct non-dev dependencies MUST be exactly the default dependency set plus `axum`, `rmcp`, `utoipa-axum`, `schemars` and `utoipa`.
 - In `crates/sc-command/Cargo.toml` the dependency `axum` MUST be at version 0.8.9.
 - In `crates/sc-command/Cargo.toml` the dependency `rmcp` MUST be at the version ADR-RUN-0203 freezes.
 - In `crates/sc-command/Cargo.toml` the dependency `axum` MUST be declared with `default-features = false`.
@@ -836,7 +839,7 @@ that names axum or rmcp.
 - With `--features server` the crate MUST provide the `IntoMcp::into_mcp` conversion.
 - Every server-stack item MUST be inside code gated by `#[cfg(feature = "server")]`.
 - In `crates/sc-command/Cargo.toml` the crate MUST declare the optional `schema` feature as `schema = ["dep:schemars", "dep:utoipa"]`.
-- In `crates/sc-command/Cargo.toml` the `server` feature MUST list `schema`, `dep:clap` and `dep:utoipa-axum` besides `dep:axum` and `dep:rmcp`.
+- In `crates/sc-command/Cargo.toml` the `server` feature MUST list `schema` and `dep:utoipa-axum` besides `dep:axum` and `dep:rmcp`.
 - In `crates/sc-command/Cargo.toml` the dependency `schemars` MUST be at the identity ADR-RUN-0203 freezes.
 - In `crates/sc-command/Cargo.toml` the dependency `utoipa` MUST be at the identity ADR-RUN-0203 freezes.
 - With `--features schema` alone the crate's direct non-dev dependencies MUST be exactly the default dependency set plus `schemars` and `utoipa`.
@@ -910,7 +913,7 @@ this crate in [NFR-CMD-0002](requirements.md).
    beginning with `sc-observability-types `, and no other line. The
    `sc-observability-types ` line is version 1.5.0.
 8. The same command with `--features server` prints the lines of criterion
-   7 plus exactly one line beginning with each of `axum `, `rmcp `, `clap `,
+   7 plus exactly one line beginning with each of `axum `, `rmcp `,
    `utoipa-axum `, `schemars ` and `utoipa `, and no other line.
 
 ### Implementation Notes

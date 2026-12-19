@@ -47,7 +47,7 @@ A wrapper or a hand-rolled substitute would be code this project has to maintain
 **Acceptance Criteria:**
 
 - [ ] The `arch-qa` architecture review checks the public API of each of the four crates against ADR-RUN-0001, which states that the framework builds the parts and the project wires them in ordinary Rust. It reports no public newtype or trait whose only purpose is to hide an `axum`, `rmcp` or `sqlx` type.
-- [ ] Inspection of the template and `sc-command`: the template registers every operation through `ops.add` (phase-j intent A7, which amends this record), and `ops.add` builds the route on a `utoipa_axum::OpenApiRouter`, the MCP tool and the `clap` command through each library's own builders.
+- [ ] Inspection of the template and `sc-command`: the template registers every operation through `ops.add` (phase-j intent A7, which amends this record), and `ops.add` builds the route on a `utoipa_axum::OpenApiRouter` and the MCP tool through each library's own builders.
 
 ### Dependencies
 
