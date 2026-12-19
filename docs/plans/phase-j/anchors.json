@@ -1,5 +1,5 @@
 {
-  "schema": "plan-anchors/1",
+  "schema": "plan-anchoring/anchors/1",
   "plan": "phase-j",
   "intent_ref": "docs/plans/phase-j/intent.md",
   "anchors": [
@@ -22,7 +22,7 @@
       },
       "question_overrides": {},
       "version": 1,
-      "status": "rejected",
+      "status": "retired",
       "promoted_to": null,
       "beads": {
         "anchor": null,
@@ -38,7 +38,7 @@
         {
           "at": "2026-12-19T07:00:00+00:00",
           "event": "rejected",
-          "status": "rejected",
+          "status": "retired",
           "note": "Rand: 001 - unnecessary"
         }
       ]
@@ -47,7 +47,7 @@
       "id": "ANC-002",
       "source_type": "ANC",
       "source_ref": null,
-      "statement": "Every generated sc-runtime project writes and commits its OpenAPI spec, its MCP tool list and a tbls schema for each database, kept current by CI, so documentation can be generated from them with no step the customer adds. Rendering the pages is not part of phase-j.",
+      "statement": "A generated sc-runtime project must commit its OpenAPI spec and its MCP tool list as files.",
       "quote": "create web pages for schema + openapi which I would like integrated into sc-runtime generated scaffolding so our customers get documented api/schema out of the box. / 002 don't worry about docli. you are writing tbls/openapi <-- enough information",
       "kind": "directive",
       "stated_by": "Rand",
@@ -61,8 +61,8 @@
         "fail": []
       },
       "question_overrides": {},
-      "version": 2,
-      "status": "proposed",
+      "version": 4,
+      "status": "locked",
       "promoted_to": null,
       "beads": {
         "anchor": null,
@@ -80,6 +80,20 @@
           "event": "reworded",
           "status": "proposed",
           "note": "Rand 19 Dec: sc-runtime writes tbls/openapi; docli is not phase-j's concern"
+        },
+        {
+          "at": "2026-12-19T08:20:11+00:00",
+          "event": "updated",
+          "fields": [
+            "statement"
+          ],
+          "previous_statement": "Every generated sc-runtime project writes and commits its OpenAPI spec, its MCP tool list and a tbls schema for each database, kept current by CI, so documentation can be generated from them with no step the customer adds. Rendering the pages is not part of phase-j."
+        },
+        {
+          "at": "2026-12-19T09:00:00+00:00",
+          "event": "locked",
+          "status": "locked",
+          "note": "Locked by Rand 19 Dec ('get the anchors locked'). Rubric at lock: inconclusive failing faithful,single_constraint,self_contained"
         }
       ]
     },
@@ -87,7 +101,7 @@
       "id": "ANC-003",
       "source_type": "ANC",
       "source_ref": null,
-      "statement": "Phase-j fixes each inconsistency doc-lead documented: (#435) the generated OpenAPI spec declares the Envelope response, the error envelope and typed cron routes, as sent on the wire; (#437) SQLite uses sqlx migrations like Postgres and MySQL, and membership.toml is checked against the migrated schemas; (#433) each operation's HTTP path, MCP tool name and CLI words come from one constant; (#436) OpenAPI and MCP tool-list snapshots are committed with a test that fails on drift; (#434) the CLI reuses the api-types request structs; (#432) operations are registered from one typed declaration.",
+      "statement": "The OpenAPI spec of a generated project must declare the Envelope response shape the daemon sends, including the error envelope.",
       "quote": "I ask he document them to tighten the product.",
       "kind": "directive",
       "stated_by": "Rand",
@@ -101,8 +115,8 @@
         "fail": []
       },
       "question_overrides": {},
-      "version": 2,
-      "status": "proposed",
+      "version": 4,
+      "status": "locked",
       "promoted_to": null,
       "beads": {
         "anchor": null,
@@ -114,6 +128,20 @@
           "at": "2026-12-19T06:40:00+00:00",
           "event": "created",
           "status": "proposed"
+        },
+        {
+          "at": "2026-12-19T08:20:11+00:00",
+          "event": "updated",
+          "fields": [
+            "statement"
+          ],
+          "previous_statement": "Phase-j fixes each inconsistency doc-lead documented: (#435) the generated OpenAPI spec declares the Envelope response, the error envelope and typed cron routes, as sent on the wire; (#437) SQLite uses sqlx migrations like Postgres and MySQL, and membership.toml is checked against the migrated schemas; (#433) each operation's HTTP path, MCP tool name and CLI words come from one constant; (#436) OpenAPI and MCP tool-list snapshots are committed with a test that fails on drift; (#434) the CLI reuses the api-types request structs; (#432) operations are registered from one typed declaration."
+        },
+        {
+          "at": "2026-12-19T09:00:00+00:00",
+          "event": "locked",
+          "status": "locked",
+          "note": "Locked by Rand 19 Dec ('get the anchors locked'). Rubric at lock: inconclusive failing faithful,scoped,self_contained"
         }
       ]
     },
@@ -136,7 +164,7 @@
       },
       "question_overrides": {},
       "version": 1,
-      "status": "rejected",
+      "status": "retired",
       "promoted_to": null,
       "beads": {
         "anchor": null,
@@ -152,7 +180,7 @@
         {
           "at": "2026-12-19T07:00:00+00:00",
           "event": "rejected",
-          "status": "rejected",
+          "status": "retired",
           "note": "Rand: btti is not part of this plan."
         }
       ]
@@ -161,9 +189,9 @@
       "id": "ANC-005",
       "source_type": "ANC",
       "source_ref": null,
-      "statement": "Database schema documentation is produced by tbls, not by schema-introspection code written in sc-runtime.",
+      "statement": "Database schema snapshots in a generated project must be produced by tbls.",
       "quote": "since I have a bunch of sqlite db already in other projects, tbls would be easier than using your code",
-      "kind": "decision",
+      "kind": "structural",
       "stated_by": "Rand",
       "stated_at": "2026-12-18",
       "context": "Rand in the phase-j planning conversation with pyr, 18 Dec 2026",
@@ -175,8 +203,8 @@
         "fail": []
       },
       "question_overrides": {},
-      "version": 1,
-      "status": "proposed",
+      "version": 3,
+      "status": "locked",
       "promoted_to": null,
       "beads": {
         "anchor": null,
@@ -188,6 +216,20 @@
           "at": "2026-12-19T06:40:00+00:00",
           "event": "created",
           "status": "proposed"
+        },
+        {
+          "at": "2026-12-19T08:20:11+00:00",
+          "event": "updated",
+          "fields": [
+            "statement"
+          ],
+          "previous_statement": "Database schema documentation is produced by tbls, not by schema-introspection code written in sc-runtime."
+        },
+        {
+          "at": "2026-12-19T09:00:00+00:00",
+          "event": "locked",
+          "status": "locked",
+          "note": "Locked by Rand 19 Dec ('get the anchors locked'). Rubric at lock: inconclusive failing faithful,self_contained"
         }
       ]
     },
@@ -195,9 +237,9 @@
       "id": "ANC-006",
       "source_type": "ANC",
       "source_ref": null,
-      "statement": "Each database of a generated app has a folder schema/<database>/, where <database> is the store name in the app's configuration. The folder holds <engine>.tbls.json for each engine that database runs on (sqlite, postgres, mysql), a .tbls.yml with its table and column descriptions, and its membership.toml. The files in one folder describe the same data, so the docs correlate them, and an app with several databases on one engine has one folder each.",
+      "statement": "Each database of a generated project must have its own folder, schema/<database>/, named after the database's configured store.",
       "quote": "I don't know about using 'sqlite' as the name. what if an app has 2-3 sqlite bd? / so it docli would know sqlite+postgres were the same data and could coorlate the schema",
-      "kind": "decision",
+      "kind": "structural",
       "stated_by": "Rand",
       "stated_at": "2026-12-18",
       "context": "Rand in the phase-j planning conversation with pyr, 18 Dec 2026",
@@ -209,8 +251,8 @@
         "fail": []
       },
       "question_overrides": {},
-      "version": 2,
-      "status": "proposed",
+      "version": 4,
+      "status": "locked",
       "promoted_to": null,
       "beads": {
         "anchor": null,
@@ -222,6 +264,20 @@
           "at": "2026-12-19T06:40:00+00:00",
           "event": "created",
           "status": "proposed"
+        },
+        {
+          "at": "2026-12-19T08:20:11+00:00",
+          "event": "updated",
+          "fields": [
+            "statement"
+          ],
+          "previous_statement": "Each database of a generated app has a folder schema/<database>/, where <database> is the store name in the app's configuration. The folder holds <engine>.tbls.json for each engine that database runs on (sqlite, postgres, mysql), a .tbls.yml with its table and column descriptions, and its membership.toml. The files in one folder describe the same data, so the docs correlate them, and an app with several databases on one engine has one folder each."
+        },
+        {
+          "at": "2026-12-19T09:00:00+00:00",
+          "event": "locked",
+          "status": "locked",
+          "note": "Locked by Rand 19 Dec ('get the anchors locked'). Rubric at lock: inconclusive failing faithful,self_contained"
         }
       ]
     },
@@ -229,9 +285,9 @@
       "id": "ANC-007",
       "source_type": "ANC",
       "source_ref": null,
-      "statement": "Each api-types request struct is the single source of truth for its fields on HTTP, MCP and CLI, and a field not shared by a surface can be blocked from that surface.",
+      "statement": "Each api-types request struct must be the only declaration of its fields for HTTP, MCP and CLI.",
       "quote": "a6 produces a ssot and reduces chance of user error. as long as you can block items that aren't shared, it thing this is a big improvement.",
-      "kind": "decision",
+      "kind": "structural",
       "stated_by": "Rand",
       "stated_at": "2026-12-18",
       "context": "Rand in the phase-j planning conversation with pyr, 18 Dec 2026",
@@ -243,8 +299,8 @@
         "fail": []
       },
       "question_overrides": {},
-      "version": 1,
-      "status": "proposed",
+      "version": 3,
+      "status": "locked",
       "promoted_to": null,
       "beads": {
         "anchor": null,
@@ -256,6 +312,20 @@
           "at": "2026-12-19T06:40:00+00:00",
           "event": "created",
           "status": "proposed"
+        },
+        {
+          "at": "2026-12-19T08:20:11+00:00",
+          "event": "updated",
+          "fields": [
+            "statement"
+          ],
+          "previous_statement": "Each api-types request struct is the single source of truth for its fields on HTTP, MCP and CLI, and a field not shared by a surface can be blocked from that surface."
+        },
+        {
+          "at": "2026-12-19T09:00:00+00:00",
+          "event": "locked",
+          "status": "locked",
+          "note": "Locked by Rand 19 Dec ('get the anchors locked'). Rubric at lock: inconclusive failing faithful"
         }
       ]
     },
@@ -263,9 +333,9 @@
       "id": "ANC-008",
       "source_type": "ANC",
       "source_ref": null,
-      "statement": "Operations are registered through a typed function so that a mismatch between an operation's request, response and handler is a build error, not a runtime error.",
+      "statement": "A mismatch between an operation's request type, response type and handler must fail the build.",
       "quote": "I would prefer build errors.",
-      "kind": "decision",
+      "kind": "structural",
       "stated_by": "Rand",
       "stated_at": "2026-12-18",
       "context": "Rand in the phase-j planning conversation with pyr, 18 Dec 2026",
@@ -277,8 +347,8 @@
         "fail": []
       },
       "question_overrides": {},
-      "version": 1,
-      "status": "proposed",
+      "version": 3,
+      "status": "locked",
       "promoted_to": null,
       "beads": {
         "anchor": null,
@@ -290,6 +360,20 @@
           "at": "2026-12-19T06:40:00+00:00",
           "event": "created",
           "status": "proposed"
+        },
+        {
+          "at": "2026-12-19T08:20:11+00:00",
+          "event": "updated",
+          "fields": [
+            "statement"
+          ],
+          "previous_statement": "Operations are registered through a typed function so that a mismatch between an operation's request, response and handler is a build error, not a runtime error."
+        },
+        {
+          "at": "2026-12-19T09:00:00+00:00",
+          "event": "locked",
+          "status": "locked",
+          "note": "Locked by Rand 19 Dec ('get the anchors locked'). Rubric at lock: inconclusive failing faithful"
         }
       ]
     },
@@ -299,7 +383,7 @@
       "source_ref": null,
       "statement": "Generated apps have no default port; each app gets a port no other app uses, chosen against a map of ports already in use.",
       "quote": "every app needs a different port we do not want to set a default port. we should consider defining a port map of ports already used.",
-      "kind": "decision",
+      "kind": "structural",
       "stated_by": "Rand",
       "stated_at": "2026-12-18",
       "context": "Rand in the phase-j planning conversation with pyr, 18 Dec 2026",
@@ -312,7 +396,7 @@
       },
       "question_overrides": {},
       "version": 1,
-      "status": "rejected",
+      "status": "retired",
       "promoted_to": null,
       "beads": {
         "anchor": null,
@@ -328,7 +412,7 @@
         {
           "at": "2026-12-19T07:20:00+00:00",
           "event": "rejected",
-          "status": "rejected",
+          "status": "retired",
           "note": "Rand: anchors must cover what phase-j develops; side ruling kept as a plan decision in plan.md 9.1"
         }
       ]
@@ -339,7 +423,7 @@
       "source_ref": null,
       "statement": "Test code, including test-support code compiled only through a test feature, is excluded from line counts and budgets.",
       "quote": "exclude tests from line counts",
-      "kind": "decision",
+      "kind": "structural",
       "stated_by": "Rand",
       "stated_at": "2026-12-18",
       "context": "Rand in the phase-j planning conversation with pyr, 18 Dec 2026",
@@ -352,7 +436,7 @@
       },
       "question_overrides": {},
       "version": 1,
-      "status": "rejected",
+      "status": "retired",
       "promoted_to": null,
       "beads": {
         "anchor": null,
@@ -368,7 +452,7 @@
         {
           "at": "2026-12-19T07:20:00+00:00",
           "event": "rejected",
-          "status": "rejected",
+          "status": "retired",
           "note": "Rand: anchors must cover what phase-j develops; side ruling kept as a plan decision in plan.md 9.1"
         }
       ]
@@ -379,7 +463,7 @@
       "source_ref": null,
       "statement": "The generated app's budget is set from an sc-lint count of the generated output.",
       "quote": "budget for generated app? you can calculate the budget w/ sc-lint after you generate",
-      "kind": "decision",
+      "kind": "structural",
       "stated_by": "Rand",
       "stated_at": "2026-12-18",
       "context": "Rand in the phase-j planning conversation with pyr, 18 Dec 2026",
@@ -392,7 +476,7 @@
       },
       "question_overrides": {},
       "version": 1,
-      "status": "rejected",
+      "status": "retired",
       "promoted_to": null,
       "beads": {
         "anchor": null,
@@ -408,7 +492,7 @@
         {
           "at": "2026-12-19T07:20:00+00:00",
           "event": "rejected",
-          "status": "rejected",
+          "status": "retired",
           "note": "Rand: anchors must cover what phase-j develops; side ruling kept as a plan decision in plan.md 9.1"
         }
       ]
@@ -419,7 +503,7 @@
       "source_ref": null,
       "statement": "No npm prerelease or interim client port is built for btit before 0.7.0.",
       "quote": "it likely wont",
-      "kind": "decision",
+      "kind": "structural",
       "stated_by": "Rand",
       "stated_at": "2026-12-18",
       "context": "Rand in the phase-j planning conversation with pyr, 18 Dec 2026",
@@ -432,7 +516,7 @@
       },
       "question_overrides": {},
       "version": 1,
-      "status": "rejected",
+      "status": "retired",
       "promoted_to": null,
       "beads": {
         "anchor": null,
@@ -448,7 +532,7 @@
         {
           "at": "2026-12-19T07:20:00+00:00",
           "event": "rejected",
-          "status": "rejected",
+          "status": "retired",
           "note": "Rand: anchors must cover what phase-j develops; side ruling kept as a plan decision in plan.md 9.1"
         }
       ]
@@ -457,7 +541,7 @@
       "id": "ANC-013",
       "source_type": "ANC",
       "source_ref": "docs/plans/phase-j/ui-presentations-prd.md",
-      "statement": "An sc-runtime app's operations are written and tested once, and the same web UI runs in three presentations: Desktop (Tauri), Browser and MCP App; each presentation is optional per app.",
+      "statement": "The generated web UI must run unchanged as a Tauri desktop window, a browser page and an MCP App.",
       "quote": "An sc-runtime app's operations are written and tested once, in `service` and `api-types`. The same web UI then runs in three presentations: ... The presentations do not have to run together. Each one is optional per app.",
       "kind": "directive",
       "stated_by": "Rand",
@@ -471,8 +555,8 @@
         "fail": []
       },
       "question_overrides": {},
-      "version": 1,
-      "status": "proposed",
+      "version": 4,
+      "status": "locked",
       "promoted_to": null,
       "beads": {
         "anchor": null,
@@ -484,6 +568,20 @@
           "at": "2026-12-19T07:20:00+00:00",
           "event": "created",
           "status": "proposed"
+        },
+        {
+          "at": "2026-12-19T08:20:11+00:00",
+          "event": "updated",
+          "fields": [
+            "statement"
+          ],
+          "previous_statement": "An sc-runtime app's operations are written and tested once, and the same web UI runs in three presentations: Desktop (Tauri), Browser and MCP App."
+        },
+        {
+          "at": "2026-12-19T09:00:00+00:00",
+          "event": "locked",
+          "status": "locked",
+          "note": "Locked by Rand 19 Dec ('get the anchors locked'). Rubric at lock: inconclusive failing faithful,single_constraint,observable,scoped,self_contained"
         }
       ]
     },
@@ -491,7 +589,7 @@
       "id": "ANC-014",
       "source_type": "ANC",
       "source_ref": "docs/plans/phase-j/ui-presentations-prd.md",
-      "statement": "In the generated project, operations exist once, in `service`, with their types in `api-types`, and every presentation reaches the same operations; no presentation adds a backend of its own.",
+      "statement": "No presentation in a generated project may add a backend; every presentation must call the operations in `service`.",
       "quote": "G1 One core. Operations exist once, in `service`, with their types in `api-types`. No presentation adds an operation or a backend of its own.",
       "kind": "directive",
       "stated_by": "Rand",
@@ -505,8 +603,8 @@
         "fail": []
       },
       "question_overrides": {},
-      "version": 2,
-      "status": "proposed",
+      "version": 4,
+      "status": "locked",
       "promoted_to": null,
       "beads": {
         "anchor": null,
@@ -524,6 +622,20 @@
           "event": "reworded",
           "status": "proposed",
           "note": "scoped to the generated default (Rand: parity is the default/generated case)"
+        },
+        {
+          "at": "2026-12-19T08:20:11+00:00",
+          "event": "updated",
+          "fields": [
+            "statement"
+          ],
+          "previous_statement": "In the generated project, operations exist once, in `service`, with their types in `api-types`, and every presentation reaches the same operations; no presentation adds a backend of its own."
+        },
+        {
+          "at": "2026-12-19T09:00:00+00:00",
+          "event": "locked",
+          "status": "locked",
+          "note": "Locked by Rand 19 Dec ('get the anchors locked'). Rubric at lock: inconclusive failing single_constraint,faithful,self_contained"
         }
       ]
     },
@@ -531,7 +643,7 @@
       "id": "ANC-015",
       "source_type": "ANC",
       "source_ref": "docs/plans/phase-j/ui-presentations-prd.md",
-      "statement": "Screens are written once against one client port (`AppClient.call<I, O>(op, input): Promise<Envelope<O>>`, no other method); per presentation only one adapter and one shell differ.",
+      "statement": "Generated screens must call operations only through `AppClient.call`.",
       "quote": "G2 One UI. Screens are written once and depend on one client port. The code that differs per presentation is one adapter and one shell.",
       "kind": "directive",
       "stated_by": "Rand",
@@ -545,8 +657,8 @@
         "fail": []
       },
       "question_overrides": {},
-      "version": 1,
-      "status": "proposed",
+      "version": 3,
+      "status": "locked",
       "promoted_to": null,
       "beads": {
         "anchor": null,
@@ -558,6 +670,20 @@
           "at": "2026-12-19T07:20:00+00:00",
           "event": "created",
           "status": "proposed"
+        },
+        {
+          "at": "2026-12-19T08:20:11+00:00",
+          "event": "updated",
+          "fields": [
+            "statement"
+          ],
+          "previous_statement": "Screens are written once against one client port (`AppClient.call<I, O>(op, input): Promise<Envelope<O>>`, no other method); per presentation only one adapter and one shell differ."
+        },
+        {
+          "at": "2026-12-19T09:00:00+00:00",
+          "event": "locked",
+          "status": "locked",
+          "note": "Locked by Rand 19 Dec ('get the anchors locked'). Rubric at lock: inconclusive failing faithful,self_contained"
         }
       ]
     },
@@ -565,7 +691,7 @@
       "id": "ANC-016",
       "source_type": "ANC",
       "source_ref": "docs/plans/phase-j/ui-presentations-prd.md",
-      "statement": "A new app gets the UI and any of the three presentations from wizard answers, each including or excluding whole files.",
+      "statement": "Each presentation must be selected by a wizard answer that includes or excludes whole files.",
       "quote": "G3 Scaffolded. A new app gets the UI and any of the three presentations from wizard answers, with whole-file include or exclude (REQ-RUN-0303).",
       "kind": "directive",
       "stated_by": "Rand",
@@ -579,8 +705,8 @@
         "fail": []
       },
       "question_overrides": {},
-      "version": 1,
-      "status": "proposed",
+      "version": 3,
+      "status": "locked",
       "promoted_to": null,
       "beads": {
         "anchor": null,
@@ -592,6 +718,20 @@
           "at": "2026-12-19T07:20:00+00:00",
           "event": "created",
           "status": "proposed"
+        },
+        {
+          "at": "2026-12-19T08:20:12+00:00",
+          "event": "updated",
+          "fields": [
+            "statement"
+          ],
+          "previous_statement": "A new app gets the UI and any of the three presentations from wizard answers, each including or excluding whole files."
+        },
+        {
+          "at": "2026-12-19T09:00:00+00:00",
+          "event": "locked",
+          "status": "locked",
+          "note": "Locked by Rand 19 Dec ('get the anchors locked'). Rubric at lock: inconclusive failing observable,faithful,self_contained"
         }
       ]
     },
@@ -599,7 +739,7 @@
       "id": "ANC-017",
       "source_type": "ANC",
       "source_ref": "docs/plans/phase-j/ui-presentations-prd.md",
-      "statement": "Operation behaviour is tested once in Rust, screens once against a fake client, and each presentation adds only a parity check and a smoke test.",
+      "statement": "Operation behaviour in a generated project must be tested once, in Rust.",
       "quote": "G4 Tested once. Operation behaviour is tested in Rust once. Screens are tested once against a fake client. Each presentation adds only a parity check and a smoke test.",
       "kind": "directive",
       "stated_by": "Rand",
@@ -613,8 +753,8 @@
         "fail": []
       },
       "question_overrides": {},
-      "version": 1,
-      "status": "proposed",
+      "version": 3,
+      "status": "locked",
       "promoted_to": null,
       "beads": {
         "anchor": null,
@@ -626,6 +766,20 @@
           "at": "2026-12-19T07:20:00+00:00",
           "event": "created",
           "status": "proposed"
+        },
+        {
+          "at": "2026-12-19T08:20:12+00:00",
+          "event": "updated",
+          "fields": [
+            "statement"
+          ],
+          "previous_statement": "Operation behaviour is tested once in Rust, screens once against a fake client, and each presentation adds only a parity check and a smoke test."
+        },
+        {
+          "at": "2026-12-19T09:00:00+00:00",
+          "event": "locked",
+          "status": "locked",
+          "note": "Locked by Rand 19 Dec ('get the anchors locked'). Rubric at lock: inconclusive failing faithful,self_contained"
         }
       ]
     },
@@ -633,7 +787,7 @@
       "id": "ANC-018",
       "source_type": "ANC",
       "source_ref": "docs/plans/phase-j/ui-presentations-prd.md",
-      "statement": "In the generated project, every presentation returns the sc-command Envelope unchanged, through `POST /ops/<operation>`, the MCP tool `<noun>_<verb>`, or the single Tauri command `call(op, input)`.",
+      "statement": "Every presentation in a generated project must return the sc-command Envelope unchanged.",
       "quote": "Result | The sc-command `Envelope`: {\"version\",\"ok\",\"data\",\"error\"}. Every presentation returns it unchanged. / Desktop bridge | One Tauri command, `call(op, input)`",
       "kind": "directive",
       "stated_by": "Rand",
@@ -647,8 +801,8 @@
         "fail": []
       },
       "question_overrides": {},
-      "version": 2,
-      "status": "proposed",
+      "version": 4,
+      "status": "locked",
       "promoted_to": null,
       "beads": {
         "anchor": null,
@@ -666,6 +820,20 @@
           "event": "reworded",
           "status": "proposed",
           "note": "scoped to the generated default (Rand: parity is the default/generated case)"
+        },
+        {
+          "at": "2026-12-19T08:20:12+00:00",
+          "event": "updated",
+          "fields": [
+            "statement"
+          ],
+          "previous_statement": "In the generated project, every presentation returns the sc-command Envelope unchanged, through `POST /ops/<operation>`, the MCP tool `<noun>_<verb>`, or the single Tauri command `call(op, input)`."
+        },
+        {
+          "at": "2026-12-19T09:00:00+00:00",
+          "event": "locked",
+          "status": "locked",
+          "note": "Locked by Rand 19 Dec ('get the anchors locked'). Rubric at lock: inconclusive failing self_contained"
         }
       ]
     },
@@ -680,15 +848,15 @@
       "stated_at": "2026-12-17",
       "context": "Rand's PRD docs/plans/phase-j/ui-presentations-prd.md (\u00a76 Types), authored 17 Dec 2026",
       "summary": "",
-      "scope": "track B",
+      "scope": "generated project ui/ and the sc-runtime-ui npm package",
       "deterministic_check": "",
       "fixtures": {
         "pass": [],
         "fail": []
       },
       "question_overrides": {},
-      "version": 1,
-      "status": "proposed",
+      "version": 3,
+      "status": "locked",
       "promoted_to": null,
       "beads": {
         "anchor": null,
@@ -700,6 +868,19 @@
           "at": "2026-12-19T07:20:00+00:00",
           "event": "created",
           "status": "proposed"
+        },
+        {
+          "at": "2026-12-19T08:20:12+00:00",
+          "event": "updated",
+          "fields": [
+            "scope"
+          ]
+        },
+        {
+          "at": "2026-12-19T09:00:00+00:00",
+          "event": "locked",
+          "status": "locked",
+          "note": "Locked by Rand 19 Dec ('get the anchors locked'). Rubric at lock: testable"
         }
       ]
     },
@@ -722,7 +903,7 @@
       },
       "question_overrides": {},
       "version": 1,
-      "status": "rejected",
+      "status": "retired",
       "promoted_to": null,
       "beads": {
         "anchor": null,
@@ -738,7 +919,7 @@
         {
           "at": "2026-12-19T07:40:00+00:00",
           "event": "rejected",
-          "status": "rejected",
+          "status": "retired",
           "note": "Rand: \"I don't think byte identical w/ 0.6.0 is reasonable. 'same crates referenced' might be closer. even 'same crates' assumes no new low level crate will be added.\""
         }
       ]
@@ -747,7 +928,7 @@
       "id": "ANC-021",
       "source_type": "ANC",
       "source_ref": null,
-      "statement": "Scaffolding exposes every operation on every channel (HTTP, MCP and the CLI/UI) by default.",
+      "statement": "Scaffolding must expose every operation on HTTP, MCP and the CLI/UI by default.",
       "quote": "all of the anchors extablish parity between all 3 output channels. Parity is the devault/generated case, any interface can opt/out add customized calls post scaffolding.",
       "kind": "directive",
       "stated_by": "Rand",
@@ -761,8 +942,8 @@
         "fail": []
       },
       "question_overrides": {},
-      "version": 2,
-      "status": "proposed",
+      "version": 4,
+      "status": "locked",
       "promoted_to": null,
       "beads": {
         "anchor": null,
@@ -780,6 +961,20 @@
           "event": "split",
           "status": "proposed",
           "note": "Rand: split and drop the OR"
+        },
+        {
+          "at": "2026-12-19T08:20:12+00:00",
+          "event": "updated",
+          "fields": [
+            "statement"
+          ],
+          "previous_statement": "Scaffolding exposes every operation on every channel (HTTP, MCP and the CLI/UI) by default."
+        },
+        {
+          "at": "2026-12-19T09:00:00+00:00",
+          "event": "locked",
+          "status": "locked",
+          "note": "Locked by Rand 19 Dec ('get the anchors locked'). Rubric at lock: inconclusive failing faithful,self_contained"
         }
       ]
     },
@@ -787,7 +982,7 @@
       "id": "ANC-022",
       "source_type": "ANC",
       "source_ref": null,
-      "statement": "The HTTP UI and the MCP App are each optional when a project is scaffolded.",
+      "statement": "The wizard must allow a project to be generated without the HTTP UI.",
       "quote": "anc-022 http-ui/mcp-app are optional",
       "kind": "directive",
       "stated_by": "Rand",
@@ -801,8 +996,8 @@
         "fail": []
       },
       "question_overrides": {},
-      "version": 2,
-      "status": "proposed",
+      "version": 4,
+      "status": "locked",
       "promoted_to": null,
       "beads": {
         "anchor": null,
@@ -820,6 +1015,20 @@
           "event": "reworded",
           "status": "proposed",
           "note": "Rand 19 Dec"
+        },
+        {
+          "at": "2026-12-19T08:20:12+00:00",
+          "event": "updated",
+          "fields": [
+            "statement"
+          ],
+          "previous_statement": "The HTTP UI and the MCP App are each optional when a project is scaffolded."
+        },
+        {
+          "at": "2026-12-19T09:00:00+00:00",
+          "event": "locked",
+          "status": "locked",
+          "note": "Locked by Rand 19 Dec ('get the anchors locked'). Rubric at lock: inconclusive failing faithful,self_contained"
         }
       ]
     },
@@ -827,7 +1036,7 @@
       "id": "ANC-023",
       "source_type": "ANC",
       "source_ref": null,
-      "statement": "After scaffolding, an app can remove an operation from any one interface without changing the others.",
+      "statement": "A generated project must allow an operation to be removed from one interface without changing the other interfaces.",
       "quote": "all of the anchors extablish parity between all 3 output channels. Parity is the devault/generated case, any interface can opt/out add customized calls post scaffolding.",
       "kind": "directive",
       "stated_by": "Rand",
@@ -841,8 +1050,8 @@
         "fail": []
       },
       "question_overrides": {},
-      "version": 1,
-      "status": "proposed",
+      "version": 3,
+      "status": "locked",
       "promoted_to": null,
       "beads": {
         "anchor": null,
@@ -855,6 +1064,20 @@
           "event": "created",
           "status": "proposed",
           "note": "split from ANC-021"
+        },
+        {
+          "at": "2026-12-19T08:20:12+00:00",
+          "event": "updated",
+          "fields": [
+            "statement"
+          ],
+          "previous_statement": "After scaffolding, an app can remove an operation from any one interface without changing the others."
+        },
+        {
+          "at": "2026-12-19T09:00:00+00:00",
+          "event": "locked",
+          "status": "locked",
+          "note": "Locked by Rand 19 Dec ('get the anchors locked'). Rubric at lock: inconclusive failing faithful"
         }
       ]
     },
@@ -862,7 +1085,7 @@
       "id": "ANC-024",
       "source_type": "ANC",
       "source_ref": null,
-      "statement": "After scaffolding, an app can add a customized call to one interface without adding it to the others.",
+      "statement": "A generated project must allow a custom call to be added to one interface without adding it to the other interfaces.",
       "quote": "all of the anchors extablish parity between all 3 output channels. Parity is the devault/generated case, any interface can opt/out add customized calls post scaffolding.",
       "kind": "directive",
       "stated_by": "Rand",
@@ -876,8 +1099,8 @@
         "fail": []
       },
       "question_overrides": {},
-      "version": 1,
-      "status": "proposed",
+      "version": 3,
+      "status": "locked",
       "promoted_to": null,
       "beads": {
         "anchor": null,
@@ -890,6 +1113,380 @@
           "event": "created",
           "status": "proposed",
           "note": "split from ANC-021"
+        },
+        {
+          "at": "2026-12-19T08:20:12+00:00",
+          "event": "updated",
+          "fields": [
+            "statement"
+          ],
+          "previous_statement": "After scaffolding, an app can add a customized call to one interface without adding it to the others."
+        },
+        {
+          "at": "2026-12-19T09:00:00+00:00",
+          "event": "locked",
+          "status": "locked",
+          "note": "Locked by Rand 19 Dec ('get the anchors locked'). Rubric at lock: inconclusive failing faithful,self_contained"
+        }
+      ]
+    },
+    {
+      "id": "ANC-025",
+      "source_type": "ANC",
+      "source_ref": null,
+      "statement": "CI in a generated project must fail when a committed OpenAPI, MCP tool-list or tbls snapshot differs from a fresh regeneration.",
+      "quote": "create web pages for schema + openapi which I would like integrated into sc-runtime generated scaffolding so our customers get documented api/schema out of the box. / 002 don't worry about docli. you are writing tbls/openapi <-- enough information",
+      "kind": "directive",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-19",
+      "context": "Rand in the phase-j planning conversation with pyr, 18 Dec 2026",
+      "summary": "split from ANC-002",
+      "scope": "track A, A4/A5",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      },
+      "question_overrides": {},
+      "version": 2,
+      "status": "locked",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-19T08:20:12+00:00",
+          "event": "created",
+          "status": "proposed"
+        },
+        {
+          "at": "2026-12-19T09:00:00+00:00",
+          "event": "locked",
+          "status": "locked",
+          "note": "Locked by Rand 19 Dec ('get the anchors locked'). Rubric at lock: needs_work failing faithful"
+        }
+      ]
+    },
+    {
+      "id": "ANC-026",
+      "source_type": "ANC",
+      "source_ref": null,
+      "statement": "The OpenAPI spec of a generated project must type the request and response of every cron route.",
+      "quote": "I ask he document them to tighten the product.",
+      "kind": "directive",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-19",
+      "context": "Rand in the phase-j planning conversation with pyr, 18 Dec 2026",
+      "summary": "split from ANC-003",
+      "scope": "track A, A1 #435",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      },
+      "question_overrides": {},
+      "version": 2,
+      "status": "locked",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-19T08:20:12+00:00",
+          "event": "created",
+          "status": "proposed"
+        },
+        {
+          "at": "2026-12-19T09:00:00+00:00",
+          "event": "locked",
+          "status": "locked",
+          "note": "Locked by Rand 19 Dec ('get the anchors locked'). Rubric at lock: inconclusive failing faithful,scoped,self_contained"
+        }
+      ]
+    },
+    {
+      "id": "ANC-027",
+      "source_type": "ANC",
+      "source_ref": null,
+      "statement": "A generated project must create its SQLite schema through sqlx migrations, as it does for Postgres and MySQL.",
+      "quote": "I ask he document them to tighten the product.",
+      "kind": "directive",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-19",
+      "context": "Rand in the phase-j planning conversation with pyr, 18 Dec 2026",
+      "summary": "split from ANC-003",
+      "scope": "track A, A2 #437",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      },
+      "question_overrides": {},
+      "version": 2,
+      "status": "locked",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-19T08:20:12+00:00",
+          "event": "created",
+          "status": "proposed"
+        },
+        {
+          "at": "2026-12-19T09:00:00+00:00",
+          "event": "locked",
+          "status": "locked",
+          "note": "Locked by Rand 19 Dec ('get the anchors locked'). Rubric at lock: needs_work failing faithful"
+        }
+      ]
+    },
+    {
+      "id": "ANC-028",
+      "source_type": "ANC",
+      "source_ref": null,
+      "statement": "A generated project's test suite must fail when membership.toml disagrees with the migrated schema of any engine.",
+      "quote": "I ask he document them to tighten the product.",
+      "kind": "directive",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-19",
+      "context": "Rand in the phase-j planning conversation with pyr, 18 Dec 2026",
+      "summary": "split from ANC-003",
+      "scope": "track A, A2 #437",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      },
+      "question_overrides": {},
+      "version": 2,
+      "status": "locked",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-19T08:20:12+00:00",
+          "event": "created",
+          "status": "proposed"
+        },
+        {
+          "at": "2026-12-19T09:00:00+00:00",
+          "event": "locked",
+          "status": "locked",
+          "note": "Locked by Rand 19 Dec ('get the anchors locked'). Rubric at lock: inconclusive failing faithful,observable,scoped,self_contained"
+        }
+      ]
+    },
+    {
+      "id": "ANC-029",
+      "source_type": "ANC",
+      "source_ref": null,
+      "statement": "Each operation's HTTP path, MCP tool name and CLI command words must come from one constant in api-types.",
+      "quote": "I ask he document them to tighten the product.",
+      "kind": "directive",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-19",
+      "context": "Rand in the phase-j planning conversation with pyr, 18 Dec 2026",
+      "summary": "split from ANC-003",
+      "scope": "track A, A3 #433",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      },
+      "question_overrides": {},
+      "version": 2,
+      "status": "locked",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-19T08:20:12+00:00",
+          "event": "created",
+          "status": "proposed"
+        },
+        {
+          "at": "2026-12-19T09:00:00+00:00",
+          "event": "locked",
+          "status": "locked",
+          "note": "Locked by Rand 19 Dec ('get the anchors locked'). Rubric at lock: inconclusive failing faithful,self_contained"
+        }
+      ]
+    },
+    {
+      "id": "ANC-030",
+      "source_type": "ANC",
+      "source_ref": null,
+      "statement": "A database's schema folder must hold one <engine>.tbls.json for each engine that database runs on.",
+      "quote": "I don't know about using 'sqlite' as the name. what if an app has 2-3 sqlite bd? / so it docli would know sqlite+postgres were the same data and could coorlate the schema",
+      "kind": "structural",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-19",
+      "context": "Rand in the phase-j planning conversation with pyr, 18 Dec 2026",
+      "summary": "split from ANC-006",
+      "scope": "track A, schema layout",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      },
+      "question_overrides": {},
+      "version": 2,
+      "status": "locked",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-19T08:20:12+00:00",
+          "event": "created",
+          "status": "proposed"
+        },
+        {
+          "at": "2026-12-19T09:00:00+00:00",
+          "event": "locked",
+          "status": "locked",
+          "note": "Locked by Rand 19 Dec ('get the anchors locked'). Rubric at lock: needs_work failing faithful"
+        }
+      ]
+    },
+    {
+      "id": "ANC-031",
+      "source_type": "ANC",
+      "source_ref": null,
+      "statement": "A request field must be removable from one surface by a library attribute without removing it from the other surfaces.",
+      "quote": "a6 produces a ssot and reduces chance of user error. as long as you can block items that aren't shared, it thing this is a big improvement.",
+      "kind": "structural",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-19",
+      "context": "Rand in the phase-j planning conversation with pyr, 18 Dec 2026",
+      "summary": "split from ANC-007",
+      "scope": "track A, A6",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      },
+      "question_overrides": {},
+      "version": 2,
+      "status": "locked",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-19T08:20:12+00:00",
+          "event": "created",
+          "status": "proposed"
+        },
+        {
+          "at": "2026-12-19T09:00:00+00:00",
+          "event": "locked",
+          "status": "locked",
+          "note": "Locked by Rand 19 Dec ('get the anchors locked'). Rubric at lock: inconclusive failing faithful,scoped,self_contained"
+        }
+      ]
+    },
+    {
+      "id": "ANC-032",
+      "source_type": "ANC",
+      "source_ref": null,
+      "statement": "Each presentation in a generated project must add only one parity test and one smoke test.",
+      "quote": "G4 Tested once. Operation behaviour is tested in Rust once. Screens are tested once against a fake client. Each presentation adds only a parity check and a smoke test.",
+      "kind": "directive",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-19",
+      "context": "Rand's PRD docs/plans/phase-j/ui-presentations-prd.md (\u00a73 G4), authored 17 Dec 2026",
+      "summary": "split from ANC-017",
+      "scope": "track B, tests",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      },
+      "question_overrides": {},
+      "version": 2,
+      "status": "locked",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-19T08:20:13+00:00",
+          "event": "created",
+          "status": "proposed"
+        },
+        {
+          "at": "2026-12-19T09:00:00+00:00",
+          "event": "locked",
+          "status": "locked",
+          "note": "Locked by Rand 19 Dec ('get the anchors locked'). Rubric at lock: inconclusive failing single_constraint,observable,faithful,self_contained"
+        }
+      ]
+    },
+    {
+      "id": "ANC-033",
+      "source_type": "ANC",
+      "source_ref": null,
+      "statement": "The wizard must allow a project to be generated without the MCP App.",
+      "quote": "anc-022 http-ui/mcp-app are optional",
+      "kind": "directive",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-19",
+      "context": "Rand in the phase-j planning conversation with pyr, 19 Dec 2026",
+      "summary": "split from ANC-022",
+      "scope": "track B, scaffolding",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      },
+      "question_overrides": {},
+      "version": 2,
+      "status": "locked",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-19T08:20:18+00:00",
+          "event": "created",
+          "status": "proposed"
+        },
+        {
+          "at": "2026-12-19T09:00:00+00:00",
+          "event": "locked",
+          "status": "locked",
+          "note": "Locked by Rand 19 Dec ('get the anchors locked'). Rubric at lock: inconclusive failing self_contained"
         }
       ]
     }
