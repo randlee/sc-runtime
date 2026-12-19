@@ -562,6 +562,18 @@ Each has the assumption or recommendation the plan is written on.
 | Q17 (F19) | Template code has no budget. **A:** a stated departure: template code is reported at each wave close, not budgeted. **B:** budget a rendered fixture (for example `sqlite-ui-desktop-mcp-app`) counted by sc-lint after generation in the template matrix. | **Recommend B** for the combined fixture only; it is the one that holds all phase-j template code. |
 | Q22 (F22) | btit before 0.7.0. **Prerelease:** publish `sc-runtime-ui@0.7.0-alpha.N` under `next` from the integration trunk after j-5 lands. **Interim port:** btit keeps the port in one file that phase-d deletes (PRD section 8). | **Recommend the prerelease** (btit then never copies adapter logic). j-1 checks whether an alpha tag also publishes crates through `release.yml`, and how to keep it npm-only if not. Plan and intent both say this. |
 
+### 9.1 Rand's rulings, 18 Dec 2026
+
+These replace the assumptions above where they differ.
+
+| # | Ruling (Rand's words) | Effect on the plan |
+|---|---|---|
+| Q6 | "every app needs a different port we do not want to set a default port. we should consider defining a port map of ports already used." | No default port in the template. A port map of ports already in use is designed in j-1, and generation picks a port that is not in it. Open design point: where the map lives (committed in sc-runtime, machine-local, or both). |
+| Q9 | "isn't this part of how ui clients are built?" | Not a separate decision. `httpClient` percent-encodes `op` as one path segment when it builds the URL (j-5). |
+| Q16 | "sc-lint skips tests (make sure you understand the attributes)"; "exclude tests from line counts" | sc-lint already skips `#[test]` and `#[cfg(test)]` code. Test-support code compiled only through a test feature (`#[cfg(feature = "test-util")]`) is counted today, so j-1 excludes it in `[line_counts.exclusions]`: `crates/sc-runtime/src/testing.rs` and `crates/sc-command/src/observability/test_util.rs`, plus any other test-feature-only file j-1 finds, following the existing `test_util.rs` and `conformance.rs` precedent. Budgets are baselined after the exclusion. |
+| Q17 | "budget for generated app? you can calculate the budget w/ sc-lint after you generate" | The generated fixture is rendered and counted with sc-lint, and its budget is set from that measurement (j-1 for 0.6.0 output; each template sprint reports its count). |
+| Q22 | "it likely wont" (btit will not need the package before 0.7.0) | No npm prerelease and no interim port. btit uses `sc-runtime-ui` from 0.7.0. |
+
 ## 10. Review disposition (hexide-review 1)
 
 | Finding | Disposition | Where |

@@ -38,7 +38,7 @@ J3 of revision 1 is merged into J2 (review F3).
 
 **Order:** J0 and J1 first, side by side. Then J2, J4 and J5 in parallel. Then J6 (needs J2) and J7 (needs J2 and J5). Then J8a (needs J6, J7) and J8b (needs J4, J7) in parallel. Then J9.
 
-**btit before 0.7.0** (plan Q22, recommended, Rand to confirm): `sc-runtime-ui@0.7.0-alpha.N` is published under the npm `next` tag from the integration trunk after J5 lands, so btit uses the real adapters and never copies one. The alternative is the PRD section 8 one-file interim port.
+**btit before 0.7.0** (Rand 18 Dec, Q22: "it likely wont"): btit does not use the npm package before 0.7.0. There is no prerelease and no interim port.
 
 ## Track A: documented API and schema out of the box
 
