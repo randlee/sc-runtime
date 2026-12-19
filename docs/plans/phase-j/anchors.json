@@ -1,0 +1,415 @@
+{
+  "schema": "plan-anchors/1",
+  "plan": "phase-j",
+  "intent_ref": "docs/plans/phase-j/intent.md",
+  "anchors": [
+    {
+      "id": "ANC-001",
+      "source_type": "ANC",
+      "source_ref": null,
+      "statement": "Phase-j delivers two tracks, A (documented API and schema) and B (UI presentations), and both start in wave 1 with no ordering between them.",
+      "quote": "plan both in phase-j. you don't need to do a before b, you can start a and b in the first wave.",
+      "kind": "directive",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-18",
+      "context": "Rand in the phase-j planning conversation with pyr, 18 Dec 2026",
+      "summary": "",
+      "scope": "phase-j waves",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      },
+      "question_overrides": {},
+      "version": 1,
+      "status": "proposed",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-19T06:40:00+00:00",
+          "event": "created",
+          "status": "proposed"
+        }
+      ]
+    },
+    {
+      "id": "ANC-002",
+      "source_type": "ANC",
+      "source_ref": null,
+      "statement": "Every generated sc-runtime project ships web pages documenting its OpenAPI API and its database schema, with no step the customer adds.",
+      "quote": "create web pages for schema + openapi which I would like integrated into sc-runtime generated scaffolding so our customers get documented api/schema out of the box.",
+      "kind": "directive",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-18",
+      "context": "Rand in the phase-j planning conversation with pyr, 18 Dec 2026",
+      "summary": "",
+      "scope": "track A, template",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      },
+      "question_overrides": {},
+      "version": 1,
+      "status": "proposed",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-19T06:40:00+00:00",
+          "event": "created",
+          "status": "proposed"
+        }
+      ]
+    },
+    {
+      "id": "ANC-003",
+      "source_type": "ANC",
+      "source_ref": null,
+      "statement": "The design inconsistencies doc-lead documented in issues #432-#437 are fixed in phase-j.",
+      "quote": "I ask he document them to tighten the product.",
+      "kind": "directive",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-18",
+      "context": "Rand in the phase-j planning conversation with pyr, 18 Dec 2026",
+      "summary": "",
+      "scope": "track A",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      },
+      "question_overrides": {},
+      "version": 1,
+      "status": "proposed",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-19T06:40:00+00:00",
+          "event": "created",
+          "status": "proposed"
+        }
+      ]
+    },
+    {
+      "id": "ANC-004",
+      "source_type": "ANC",
+      "source_ref": null,
+      "statement": "Track B delivers the UI presentations PRD as planned, including refactoring beads-task-issue-tracker (btit) to run on sc-runtime.",
+      "quote": "yes, this is a complete plan including integration into beads-task-issue-tracker (which would be refactored to run on sc-runtime.",
+      "kind": "directive",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-18",
+      "context": "Rand in the phase-j planning conversation with pyr, 18 Dec 2026",
+      "summary": "",
+      "scope": "track B",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      },
+      "question_overrides": {},
+      "version": 1,
+      "status": "proposed",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-19T06:40:00+00:00",
+          "event": "created",
+          "status": "proposed"
+        }
+      ]
+    },
+    {
+      "id": "ANC-005",
+      "source_type": "ANC",
+      "source_ref": null,
+      "statement": "Database schema documentation is produced by tbls, not by schema-introspection code written in sc-runtime.",
+      "quote": "since I have a bunch of sqlite db already in other projects, tbls would be easier than using your code",
+      "kind": "decision",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-18",
+      "context": "Rand in the phase-j planning conversation with pyr, 18 Dec 2026",
+      "summary": "",
+      "scope": "track A, A2/A5",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      },
+      "question_overrides": {},
+      "version": 1,
+      "status": "proposed",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-19T06:40:00+00:00",
+          "event": "created",
+          "status": "proposed"
+        }
+      ]
+    },
+    {
+      "id": "ANC-006",
+      "source_type": "ANC",
+      "source_ref": null,
+      "statement": "Schema snapshots are named per database, so an app with several databases of one engine has one snapshot each, and the snapshots of one database on different engines are grouped so the docs correlate them as the same data.",
+      "quote": "I don't know about using 'sqlite' as the name. what if an app has 2-3 sqlite bd? / so it docli would know sqlite+postgres were the same data and could coorlate the schema",
+      "kind": "decision",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-18",
+      "context": "Rand in the phase-j planning conversation with pyr, 18 Dec 2026",
+      "summary": "",
+      "scope": "track A, schema/ layout",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      },
+      "question_overrides": {},
+      "version": 1,
+      "status": "proposed",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-19T06:40:00+00:00",
+          "event": "created",
+          "status": "proposed"
+        }
+      ]
+    },
+    {
+      "id": "ANC-007",
+      "source_type": "ANC",
+      "source_ref": null,
+      "statement": "Each api-types request struct is the single source of truth for its fields on HTTP, MCP and CLI, and a field not shared by a surface can be blocked from that surface.",
+      "quote": "a6 produces a ssot and reduces chance of user error. as long as you can block items that aren't shared, it thing this is a big improvement.",
+      "kind": "decision",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-18",
+      "context": "Rand in the phase-j planning conversation with pyr, 18 Dec 2026",
+      "summary": "",
+      "scope": "track A, A6",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      },
+      "question_overrides": {},
+      "version": 1,
+      "status": "proposed",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-19T06:40:00+00:00",
+          "event": "created",
+          "status": "proposed"
+        }
+      ]
+    },
+    {
+      "id": "ANC-008",
+      "source_type": "ANC",
+      "source_ref": null,
+      "statement": "Operations are registered through a typed function so that a mismatch between an operation's request, response and handler is a build error, not a runtime error.",
+      "quote": "I would prefer build errors.",
+      "kind": "decision",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-18",
+      "context": "Rand in the phase-j planning conversation with pyr, 18 Dec 2026",
+      "summary": "",
+      "scope": "track A, A7",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      },
+      "question_overrides": {},
+      "version": 1,
+      "status": "proposed",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-19T06:40:00+00:00",
+          "event": "created",
+          "status": "proposed"
+        }
+      ]
+    },
+    {
+      "id": "ANC-009",
+      "source_type": "ANC",
+      "source_ref": null,
+      "statement": "Generated apps have no default port; each app gets a port no other app uses, chosen against a map of ports already in use.",
+      "quote": "every app needs a different port we do not want to set a default port. we should consider defining a port map of ports already used.",
+      "kind": "decision",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-18",
+      "context": "Rand in the phase-j planning conversation with pyr, 18 Dec 2026",
+      "summary": "",
+      "scope": "track B, Q6",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      },
+      "question_overrides": {},
+      "version": 1,
+      "status": "proposed",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-19T06:40:00+00:00",
+          "event": "created",
+          "status": "proposed"
+        }
+      ]
+    },
+    {
+      "id": "ANC-010",
+      "source_type": "ANC",
+      "source_ref": null,
+      "statement": "Test code, including test-support code compiled only through a test feature, is excluded from line counts and budgets.",
+      "quote": "exclude tests from line counts",
+      "kind": "decision",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-18",
+      "context": "Rand in the phase-j planning conversation with pyr, 18 Dec 2026",
+      "summary": "",
+      "scope": "budgets, Q16",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      },
+      "question_overrides": {},
+      "version": 1,
+      "status": "proposed",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-19T06:40:00+00:00",
+          "event": "created",
+          "status": "proposed"
+        }
+      ]
+    },
+    {
+      "id": "ANC-011",
+      "source_type": "ANC",
+      "source_ref": null,
+      "statement": "The generated app's budget is set from an sc-lint count of the generated output.",
+      "quote": "budget for generated app? you can calculate the budget w/ sc-lint after you generate",
+      "kind": "decision",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-18",
+      "context": "Rand in the phase-j planning conversation with pyr, 18 Dec 2026",
+      "summary": "",
+      "scope": "budgets, Q17",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      },
+      "question_overrides": {},
+      "version": 1,
+      "status": "proposed",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-19T06:40:00+00:00",
+          "event": "created",
+          "status": "proposed"
+        }
+      ]
+    },
+    {
+      "id": "ANC-012",
+      "source_type": "ANC",
+      "source_ref": null,
+      "statement": "No npm prerelease or interim client port is built for btit before 0.7.0.",
+      "quote": "it likely wont",
+      "kind": "decision",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-18",
+      "context": "Rand in the phase-j planning conversation with pyr, 18 Dec 2026",
+      "summary": "",
+      "scope": "track B, Q22",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      },
+      "question_overrides": {},
+      "version": 1,
+      "status": "proposed",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-19T06:40:00+00:00",
+          "event": "created",
+          "status": "proposed"
+        }
+      ]
+    }
+  ]
+}
