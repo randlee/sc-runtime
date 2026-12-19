@@ -306,7 +306,7 @@
       },
       "question_overrides": {},
       "version": 1,
-      "status": "proposed",
+      "status": "rejected",
       "promoted_to": null,
       "beads": {
         "anchor": null,
@@ -318,6 +318,12 @@
           "at": "2026-12-19T06:40:00+00:00",
           "event": "created",
           "status": "proposed"
+        },
+        {
+          "at": "2026-12-19T07:20:00+00:00",
+          "event": "rejected",
+          "status": "rejected",
+          "note": "Rand: anchors must cover what phase-j develops; side ruling kept as a plan decision in plan.md 9.1"
         }
       ]
     },
@@ -340,7 +346,7 @@
       },
       "question_overrides": {},
       "version": 1,
-      "status": "proposed",
+      "status": "rejected",
       "promoted_to": null,
       "beads": {
         "anchor": null,
@@ -352,6 +358,12 @@
           "at": "2026-12-19T06:40:00+00:00",
           "event": "created",
           "status": "proposed"
+        },
+        {
+          "at": "2026-12-19T07:20:00+00:00",
+          "event": "rejected",
+          "status": "rejected",
+          "note": "Rand: anchors must cover what phase-j develops; side ruling kept as a plan decision in plan.md 9.1"
         }
       ]
     },
@@ -374,7 +386,7 @@
       },
       "question_overrides": {},
       "version": 1,
-      "status": "proposed",
+      "status": "rejected",
       "promoted_to": null,
       "beads": {
         "anchor": null,
@@ -386,6 +398,12 @@
           "at": "2026-12-19T06:40:00+00:00",
           "event": "created",
           "status": "proposed"
+        },
+        {
+          "at": "2026-12-19T07:20:00+00:00",
+          "event": "rejected",
+          "status": "rejected",
+          "note": "Rand: anchors must cover what phase-j develops; side ruling kept as a plan decision in plan.md 9.1"
         }
       ]
     },
@@ -408,7 +426,7 @@
       },
       "question_overrides": {},
       "version": 1,
-      "status": "proposed",
+      "status": "rejected",
       "promoted_to": null,
       "beads": {
         "anchor": null,
@@ -418,6 +436,284 @@
       "history": [
         {
           "at": "2026-12-19T06:40:00+00:00",
+          "event": "created",
+          "status": "proposed"
+        },
+        {
+          "at": "2026-12-19T07:20:00+00:00",
+          "event": "rejected",
+          "status": "rejected",
+          "note": "Rand: anchors must cover what phase-j develops; side ruling kept as a plan decision in plan.md 9.1"
+        }
+      ]
+    },
+    {
+      "id": "ANC-013",
+      "source_type": "ANC",
+      "source_ref": "docs/plans/phase-j/ui-presentations-prd.md",
+      "statement": "An sc-runtime app's operations are written and tested once, and the same web UI runs in three presentations: Desktop (Tauri), Browser and MCP App; each presentation is optional per app.",
+      "quote": "An sc-runtime app's operations are written and tested once, in `service` and `api-types`. The same web UI then runs in three presentations: ... The presentations do not have to run together. Each one is optional per app.",
+      "kind": "directive",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-17",
+      "context": "Rand's PRD docs/plans/phase-j/ui-presentations-prd.md (\u00a71 Summary), authored 17 Dec 2026",
+      "summary": "",
+      "scope": "track B",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      },
+      "question_overrides": {},
+      "version": 1,
+      "status": "proposed",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-19T07:20:00+00:00",
+          "event": "created",
+          "status": "proposed"
+        }
+      ]
+    },
+    {
+      "id": "ANC-014",
+      "source_type": "ANC",
+      "source_ref": "docs/plans/phase-j/ui-presentations-prd.md",
+      "statement": "Operations exist once, in `service`, with their types in `api-types`; no presentation adds an operation or a backend of its own.",
+      "quote": "G1 One core. Operations exist once, in `service`, with their types in `api-types`. No presentation adds an operation or a backend of its own.",
+      "kind": "directive",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-17",
+      "context": "Rand's PRD docs/plans/phase-j/ui-presentations-prd.md (\u00a73 G1), authored 17 Dec 2026",
+      "summary": "",
+      "scope": "track B",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      },
+      "question_overrides": {},
+      "version": 1,
+      "status": "proposed",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-19T07:20:00+00:00",
+          "event": "created",
+          "status": "proposed"
+        }
+      ]
+    },
+    {
+      "id": "ANC-015",
+      "source_type": "ANC",
+      "source_ref": "docs/plans/phase-j/ui-presentations-prd.md",
+      "statement": "Screens are written once against one client port (`AppClient.call<I, O>(op, input): Promise<Envelope<O>>`, no other method); per presentation only one adapter and one shell differ.",
+      "quote": "G2 One UI. Screens are written once and depend on one client port. The code that differs per presentation is one adapter and one shell.",
+      "kind": "directive",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-17",
+      "context": "Rand's PRD docs/plans/phase-j/ui-presentations-prd.md (\u00a73 G2, \u00a76 Client port), authored 17 Dec 2026",
+      "summary": "",
+      "scope": "track B",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      },
+      "question_overrides": {},
+      "version": 1,
+      "status": "proposed",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-19T07:20:00+00:00",
+          "event": "created",
+          "status": "proposed"
+        }
+      ]
+    },
+    {
+      "id": "ANC-016",
+      "source_type": "ANC",
+      "source_ref": "docs/plans/phase-j/ui-presentations-prd.md",
+      "statement": "A new app gets the UI and any of the three presentations from wizard answers, each including or excluding whole files.",
+      "quote": "G3 Scaffolded. A new app gets the UI and any of the three presentations from wizard answers, with whole-file include or exclude (REQ-RUN-0303).",
+      "kind": "directive",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-17",
+      "context": "Rand's PRD docs/plans/phase-j/ui-presentations-prd.md (\u00a73 G3), authored 17 Dec 2026",
+      "summary": "",
+      "scope": "track B",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      },
+      "question_overrides": {},
+      "version": 1,
+      "status": "proposed",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-19T07:20:00+00:00",
+          "event": "created",
+          "status": "proposed"
+        }
+      ]
+    },
+    {
+      "id": "ANC-017",
+      "source_type": "ANC",
+      "source_ref": "docs/plans/phase-j/ui-presentations-prd.md",
+      "statement": "Operation behaviour is tested once in Rust, screens once against a fake client, and each presentation adds only a parity check and a smoke test.",
+      "quote": "G4 Tested once. Operation behaviour is tested in Rust once. Screens are tested once against a fake client. Each presentation adds only a parity check and a smoke test.",
+      "kind": "directive",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-17",
+      "context": "Rand's PRD docs/plans/phase-j/ui-presentations-prd.md (\u00a73 G4), authored 17 Dec 2026",
+      "summary": "",
+      "scope": "track B",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      },
+      "question_overrides": {},
+      "version": 1,
+      "status": "proposed",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-19T07:20:00+00:00",
+          "event": "created",
+          "status": "proposed"
+        }
+      ]
+    },
+    {
+      "id": "ANC-018",
+      "source_type": "ANC",
+      "source_ref": "docs/plans/phase-j/ui-presentations-prd.md",
+      "statement": "Every presentation returns the sc-command Envelope unchanged, reached through `POST /ops/<operation>`, the MCP tool `<noun>_<verb>`, or the single Tauri command `call(op, input)`.",
+      "quote": "Result | The sc-command `Envelope`: {\"version\",\"ok\",\"data\",\"error\"}. Every presentation returns it unchanged. / Desktop bridge | One Tauri command, `call(op, input)`",
+      "kind": "directive",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-17",
+      "context": "Rand's PRD docs/plans/phase-j/ui-presentations-prd.md (\u00a76 shared contract), authored 17 Dec 2026",
+      "summary": "",
+      "scope": "track B",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      },
+      "question_overrides": {},
+      "version": 1,
+      "status": "proposed",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-19T07:20:00+00:00",
+          "event": "created",
+          "status": "proposed"
+        }
+      ]
+    },
+    {
+      "id": "ANC-019",
+      "source_type": "ANC",
+      "source_ref": "docs/plans/phase-j/ui-presentations-prd.md",
+      "statement": "TypeScript input and output types are generated from the daemon's `openapi.json`, never written by hand.",
+      "quote": "Types | TypeScript input and output types are generated from the daemon's `openapi.json`, never written by hand",
+      "kind": "directive",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-17",
+      "context": "Rand's PRD docs/plans/phase-j/ui-presentations-prd.md (\u00a76 Types), authored 17 Dec 2026",
+      "summary": "",
+      "scope": "track B",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      },
+      "question_overrides": {},
+      "version": 1,
+      "status": "proposed",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-19T07:20:00+00:00",
+          "event": "created",
+          "status": "proposed"
+        }
+      ]
+    },
+    {
+      "id": "ANC-020",
+      "source_type": "ANC",
+      "source_ref": "docs/plans/phase-j/ui-presentations-prd.md",
+      "statement": "A generated project with `ui = none` and `mcp_app = false` is byte-identical to one generated by 0.6.0 with the same answers.",
+      "quote": "A generated project with `ui` = `none` and `mcp_app` = `false` is byte-identical to one generated by 0.6.0 with the same answers.",
+      "kind": "directive",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-17",
+      "context": "Rand's PRD docs/plans/phase-j/ui-presentations-prd.md (\u00a77.1 PRD-UI-12), authored 17 Dec 2026",
+      "summary": "",
+      "scope": "track B",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      },
+      "question_overrides": {},
+      "version": 1,
+      "status": "proposed",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-19T07:20:00+00:00",
           "event": "created",
           "status": "proposed"
         }
