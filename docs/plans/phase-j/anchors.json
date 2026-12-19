@@ -485,7 +485,7 @@
       "id": "ANC-014",
       "source_type": "ANC",
       "source_ref": "docs/plans/phase-j/ui-presentations-prd.md",
-      "statement": "Operations exist once, in `service`, with their types in `api-types`; no presentation adds an operation or a backend of its own.",
+      "statement": "In the generated project, operations exist once, in `service`, with their types in `api-types`, and every presentation reaches the same operations; no presentation adds a backend of its own.",
       "quote": "G1 One core. Operations exist once, in `service`, with their types in `api-types`. No presentation adds an operation or a backend of its own.",
       "kind": "directive",
       "stated_by": "Rand",
@@ -499,7 +499,7 @@
         "fail": []
       },
       "question_overrides": {},
-      "version": 1,
+      "version": 2,
       "status": "proposed",
       "promoted_to": null,
       "beads": {
@@ -512,6 +512,12 @@
           "at": "2026-12-19T07:20:00+00:00",
           "event": "created",
           "status": "proposed"
+        },
+        {
+          "at": "2026-12-19T07:40:00+00:00",
+          "event": "reworded",
+          "status": "proposed",
+          "note": "scoped to the generated default (Rand: parity is the default/generated case)"
         }
       ]
     },
@@ -621,7 +627,7 @@
       "id": "ANC-018",
       "source_type": "ANC",
       "source_ref": "docs/plans/phase-j/ui-presentations-prd.md",
-      "statement": "Every presentation returns the sc-command Envelope unchanged, reached through `POST /ops/<operation>`, the MCP tool `<noun>_<verb>`, or the single Tauri command `call(op, input)`.",
+      "statement": "In the generated project, every presentation returns the sc-command Envelope unchanged, through `POST /ops/<operation>`, the MCP tool `<noun>_<verb>`, or the single Tauri command `call(op, input)`.",
       "quote": "Result | The sc-command `Envelope`: {\"version\",\"ok\",\"data\",\"error\"}. Every presentation returns it unchanged. / Desktop bridge | One Tauri command, `call(op, input)`",
       "kind": "directive",
       "stated_by": "Rand",
@@ -635,7 +641,7 @@
         "fail": []
       },
       "question_overrides": {},
-      "version": 1,
+      "version": 2,
       "status": "proposed",
       "promoted_to": null,
       "beads": {
@@ -648,6 +654,12 @@
           "at": "2026-12-19T07:20:00+00:00",
           "event": "created",
           "status": "proposed"
+        },
+        {
+          "at": "2026-12-19T07:40:00+00:00",
+          "event": "reworded",
+          "status": "proposed",
+          "note": "scoped to the generated default (Rand: parity is the default/generated case)"
         }
       ]
     },
@@ -704,7 +716,7 @@
       },
       "question_overrides": {},
       "version": 1,
-      "status": "proposed",
+      "status": "rejected",
       "promoted_to": null,
       "beads": {
         "anchor": null,
@@ -714,6 +726,80 @@
       "history": [
         {
           "at": "2026-12-19T07:20:00+00:00",
+          "event": "created",
+          "status": "proposed"
+        },
+        {
+          "at": "2026-12-19T07:40:00+00:00",
+          "event": "rejected",
+          "status": "rejected",
+          "note": "Rand: \"I don't think byte identical w/ 0.6.0 is reasonable. 'same crates referenced' might be closer. even 'same crates' assumes no new low level crate will be added.\""
+        }
+      ]
+    },
+    {
+      "id": "ANC-021",
+      "source_type": "ANC",
+      "source_ref": null,
+      "statement": "Parity between the HTTP, MCP and CLI/UI channels is the generated default: scaffolding exposes every operation on every channel. After scaffolding, an app can opt any interface out of an operation or add customized calls to one interface.",
+      "quote": "all of the anchors extablish parity between all 3 output channels. Parity is the devault/generated case, any interface can opt/out add customized calls post scaffolding.",
+      "kind": "directive",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-18",
+      "context": "Rand in the phase-j planning conversation with pyr, 18 Dec 2026",
+      "summary": "",
+      "scope": "both tracks",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      },
+      "question_overrides": {},
+      "version": 1,
+      "status": "proposed",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-19T07:40:00+00:00",
+          "event": "created",
+          "status": "proposed"
+        }
+      ]
+    },
+    {
+      "id": "ANC-022",
+      "source_type": "ANC",
+      "source_ref": null,
+      "statement": "A project generated without the UI or MCP App options gains no UI, desktop or MCP App files and no dependency added only for them; it is not required to be byte-identical to 0.6.0 output or to reference the same crates.",
+      "quote": "I don't think byte identical w/ 0.6.0 is reasonable. 'same crates referenced' might be closer. even 'same crates' assumes no new low level crate will be added.",
+      "kind": "directive",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-18",
+      "context": "Rand in the phase-j planning conversation with pyr, 18 Dec 2026",
+      "summary": "",
+      "scope": "track B, scaffolding",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      },
+      "question_overrides": {},
+      "version": 1,
+      "status": "proposed",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-19T07:40:00+00:00",
           "event": "created",
           "status": "proposed"
         }
