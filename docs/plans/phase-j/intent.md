@@ -52,11 +52,19 @@ Purpose, in Rand's words: doc-lead@docli was asked "to create web pages for sche
 | A2 | One schema mechanism: SQLite on sqlx migrations, the same as Postgres and MySQL. `schema/membership.toml` is checked against, or generated from, the migrated schemas | #437 | Every engine's fixture migrates from `migrations/`, and the membership check fails on a planted mismatch. |
 | A3 | One source for operation names across HTTP, MCP and CLI (constants in `api-types`) | #433 | Each surface reads its name from the constant, and a renamed constant changes all three. |
 | A4 | Committed OpenAPI and MCP tool-list snapshots with a drift test. This is shared with track B's `openapi_drift.rs` (j-7): one test, owned by A4 | #436 | Changing a route or a tool without updating its snapshot fails the test. |
-| A5 | The generated project builds and ships the schema and API documentation pages from A1, A2 and A4 | doc-lead pages | A freshly generated project produces both pages with no hand step, and the pages show every operation and table in the fixture. |
+| A5 | The generated project builds and ships its documentation site with a pinned `docli generate`. docli reads committed files only: `api/openapi.json`, `api/mcp-tools.json`, `schema/schema.json` with table and column descriptions, and `schema/membership.toml`. The template gains a `just docs` recipe writing `site/`, a CI drift check (the committed site must equal a regeneration), an optional Pages workflow, and doc comments on every `api-types` struct and field, `#[utoipa::path]` summary and `#[tool(description)]` | doc-lead 18 Dec (01MA65TS) | Every surface-changing variant (db none/sqlite/postgres/sqlite-postgres, mcp on/off, cron on/off) generates a site that passes `docli --strict-links` with no empty descriptions. |
 | A6 | CLI reuses the `api-types` request structs through `clap::Args` | #434 | Open: Rand to decide whether it is in phase-j |
 | A7 | Declarative operation table driving HTTP, MCP and CLI. This would amend NFR-RUN-0003 and D5 | #432 | Open: Rand to decide |
 
-A5's design waits for doc-lead's answers: where the pages live, how they are built, and what they read.
+A5 is cross-repo. docli's Phase F (not started) builds the OpenAPI, MCP and schema readers against the snapshots this track commits, so the A5 sprint lands after the docli release it pins.
+
+Dependencies, from doc-lead:
+- Hard: A4 provides docli's inputs. A2 is needed because today's `membership.toml` lists `local_notes`, `widgets.host_id` and `remote_audit`, and no DDL creates them.
+- Hard for correctness: A1, or every scaffolded project documents the wrong response shape.
+- Exact cross-linking: A3. Without it docli matches names heuristically.
+- Not a dependency: A6 and A7.
+
+Order inside the track: A1 and A4 first, then A2, then A3. A5 follows docli's release.
 
 ## Out of scope
 
