@@ -1,0 +1,86 @@
+# Requirement: `run()` returns the typed error `RuntimeError`
+
+**Status:** Active  
+**Version:** 1.1.0  
+**Created:** 2026-09-19  
+**Last Updated:** 2026-12-19  
+**Owner:** Rand Lee  
+
+---
+
+## REQ-RT-0007: `run()` returns the typed error `RuntimeError`
+
+**Status:** Active  
+
+### Requirement Statement
+
+`RuntimeError` is a public non-generic struct with private fields in
+`sc-runtime`. Public signatures contain no `Box<dyn Error>`. Its `kind()`
+returns the public non-exhaustive `RuntimeErrorKind` enum. The kinds are
+pinned. The inventory (failure mode, stable code, cause payload, recovery
+text) is in [the crate architecture](../../architecture.md#runtime-error-inventory).
+
+| `RuntimeErrorKind` | Returned when |
+|---|---|
+| `LockHeld` | another process holds the lock on `<instance-root>/daemon.lock` |
+| `StoresFailed` | the project's stores closure returned this value ([REQ-RT-0033](../REQ-RT-0033/requirements.md)) |
+| `InstanceFailed` | the instance root or `daemon.lock` could not be prepared, and the lock is not held |
+| `EndpointFailed` | endpoint resolution failed |
+| `BindFailed` | `sc-transport` could not bind the listener |
+| `ServeFailed` | signal registration or serving failed, or the graceful-drain backstop expired |
+| `RouteConflict` | the project's router already defines `GET /health`, `GET /openapi.json`, `GET /metrics`, or, when `.mcp(...)` was called, `/mcp` |
+| `UiDirRelative` | `DaemonConfig.ui_dir` is a relative path ([REQ-RT-0031](../REQ-RT-0031/requirements.md)) |
+
+`<instance-root>` is the per-application, per-user directory resolved by
+sc-transport, or an explicitly supplied path; its default location is
+undecided ([REQ-TRN-0002](../../../sc-transport/requirements.md)).
+
+`std::error::Error` requires `Debug` and `Display`, so `RuntimeError`
+implements both. The retained underlying error is read through `cause()`
+(its text) and `source()`.
+
+**MUST statements:**
+
+- `run` MUST return `Result<(), RuntimeError>`.
+- `RuntimeError` MUST implement `std::error::Error`.
+- Each `RuntimeError` MUST retain the underlying error.
+- A caller MUST be able to tell each `RuntimeErrorKind` apart by matching `kind()`, so that `LockHeld` is distinguishable from `BindFailed`.
+
+### Rationale
+
+The generated `main.rs` turns the result into an exit code and a message for
+a person or an agent. "A daemon is already running" calls for a different
+action from "the port is taken" or "the database would not open", so the
+caller needs a kind to branch on and not a string to parse. The underlying
+error is retained so the caller can print it.
+
+Version 1.1.0 divides the former record by concern: the relative `ui_dir`
+rejection is [REQ-RT-0031](../REQ-RT-0031/requirements.md), failure
+reporting and kind classification are
+[REQ-RT-0032](../REQ-RT-0032/requirements.md), and the `StoresFailed`
+representation is [REQ-RT-0033](../REQ-RT-0033/requirements.md).
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A test holds the lock, calls `run`, and matches the result against the `RuntimeErrorKind::LockHeld` returned by `kind()`.
+- [ ] A test that makes the bind fail (TCP port already in use) matches the result's `kind()` against `RuntimeErrorKind::BindFailed`.
+- [ ] A test makes `run` fail and reads both `cause()` and `source()` from the returned error.
+- [ ] A compile-time assertion in the tests checks `RuntimeError: std::error::Error + Send + Sync + 'static`.
+
+### Implementation Notes
+
+`transport()` exposes a retained structured transport failure when present.
+I/O failures retain an internal `IoCause` wrapper; it is not a facade type
+([NFR-RT-0001](../../requirements.md)). Callers read cause text through
+`cause()` and the underlying error through `std::error::Error::source`.
+
+### Related Documents
+
+**Requirements:**
+
+- [REQ-RT-0031](../REQ-RT-0031/requirements.md)
+- [REQ-RT-0032](../REQ-RT-0032/requirements.md)
+- [REQ-RT-0033](../REQ-RT-0033/requirements.md)
+- [NFR-RT-0001](../../requirements.md)
