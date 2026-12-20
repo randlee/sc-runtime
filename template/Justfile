@@ -9,6 +9,7 @@ python := if os_family() == "windows" { "python" } else { "python3" }
 default: lint
 
 setup:
+    just tbls-install
     {% raw %}{{python}}{% endraw %} .sc-lint/bootstrap.py setup --config sc-lint.toml
     cargo run -p {{project-name}}-daemon --example api_bless -- --if-missing
 
@@ -39,3 +40,67 @@ api-bless:
 
 api-check:
     cargo test -p {{project-name}}-daemon --test api_snapshots
+
+# Install the pinned tbls release, checking the archive before extraction.
+tbls-install:
+    #!/usr/bin/env python3
+    import platform, subprocess, tarfile, tempfile, tomllib, urllib.request, zipfile
+    from pathlib import Path
+    pin = tomllib.loads(Path("tools/tbls.toml").read_text())
+    target = Path("tools/bin/tbls")
+    if target.is_file():
+        result = subprocess.run([str(target.resolve()), "version"], capture_output=True, text=True, check=False)
+        if result.returncode == 0 and result.stdout.strip() == pin["version"]:
+            print(f"tbls {pin['version']} already installed")
+            raise SystemExit(0)
+    system = {"Linux": "linux", "Darwin": "darwin"}.get(platform.system())
+    arch = {"x86_64": "amd64", "AMD64": "amd64", "aarch64": "arm64", "arm64": "arm64"}.get(platform.machine())
+    if not system or not arch:
+        raise SystemExit("TBLS.UNSUPPORTED_PLATFORM")
+    extension = "zip" if system == "darwin" else "tar.gz"
+    archive = f"tbls_v{pin['version']}_{system}_{arch}.{extension}"
+    url = f"https://github.com/k1LoW/tbls/releases/download/v{pin['version']}/{archive}"
+    with tempfile.TemporaryDirectory() as temporary:
+        download = Path(temporary) / archive
+        urllib.request.urlretrieve(url, download)
+        subprocess.run(["shasum", "-a", "256", "-c"], input=f"{pin['sha256'][system + '_' + arch]}  {download}\n", text=True, check=True)
+        if extension == "zip":
+            with zipfile.ZipFile(download) as bundle:
+                binary = bundle.read("tbls")
+        else:
+            with tarfile.open(download, "r:gz") as bundle:
+                binary = bundle.extractfile("tbls").read()
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(binary)
+        target.chmod(0o755)
+
+# Bless and check snapshots through the same migrated-store tests.
+schema-bless: (_schema-run "bless")
+
+schema-check: (_schema-run "check")
+
+[private]
+_schema-run mode:
+    #!/usr/bin/env python3
+    import os, subprocess, tempfile, tomllib
+    from pathlib import Path
+    engines = [name for name in ("sqlite", "postgres", "mysql") if Path(f"crates/store-{name}/Cargo.toml").is_file()]
+    if engines:
+        env = os.environ.copy()
+        env.setdefault("SC_TBLS", str(Path("tools/bin/tbls").resolve()))
+        if not Path(env["SC_TBLS"]).is_file():
+            raise SystemExit("TBLS.MISSING: run just tbls-install or set SC_TBLS")
+        for engine in engines:
+            if engine != "sqlite":
+                key = f"{engine.upper()}_DATABASE_URL"
+                if not env.get(key):
+                    raise SystemExit(f"SCHEMA.DATABASE_URL_MISSING: {key}")
+                env[f"REQUIRE_{engine.upper()}"] = "1"
+        env["SC_SCHEMA_MODE"] = "{% raw %}{{mode}}{% endraw %}"
+        with tempfile.TemporaryDirectory(prefix="schema-check-") as temporary:
+            env["SC_SCHEMA_TMP"] = temporary
+            packages = []
+            for engine in engines:
+                manifest = tomllib.loads(Path(f"crates/store-{engine}/Cargo.toml").read_text())
+                packages.extend(["-p", manifest["package"]["name"]])
+            subprocess.run(["cargo", "test", *packages, "membership_matches_migrated_schema", "--", "--nocapture", "--test-threads=1"], env=env, check=True)

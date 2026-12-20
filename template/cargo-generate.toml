@@ -54,6 +54,7 @@ ignore = [
 
 [conditional.'db == "none"']
 ignore = [
+    "schema",
     "crates/daemon/tests/application_storage.rs",
     "crates/service/src/layouts/sqlite",
     "crates/service/src/layouts/remote",
@@ -73,6 +74,8 @@ ignore = [
 
 [conditional.'db == "sqlite"']
 ignore = [
+    "schema/widgets/postgres.tbls.json",
+    "schema/widgets/mysql.tbls.json",
     "crates/service/src/layouts/none",
     "crates/service/src/layouts/remote",
     "crates/service/src/layouts/sqlite-remote",
@@ -89,6 +92,8 @@ ignore = [
 
 [conditional.'db == "postgres"']
 ignore = [
+    "schema/widgets/sqlite.tbls.json",
+    "schema/widgets/mysql.tbls.json",
     "crates/daemon/tests/application_storage.rs",
     "crates/service/src/layouts/none",
     "crates/service/src/layouts/sqlite",
@@ -108,6 +113,8 @@ ignore = [
 
 [conditional.'db == "mysql"']
 ignore = [
+    "schema/widgets/sqlite.tbls.json",
+    "schema/widgets/postgres.tbls.json",
     "crates/daemon/tests/application_storage.rs",
     "crates/service/src/layouts/none",
     "crates/service/src/layouts/sqlite",
@@ -127,6 +134,7 @@ ignore = [
 
 [conditional.'db == "sqlite-postgres"']
 ignore = [
+    "schema/widgets/mysql.tbls.json",
     "crates/service/src/layouts/none",
     "crates/service/src/layouts/sqlite",
     "crates/service/src/layouts/remote",
@@ -145,6 +153,7 @@ ignore = [
 
 [conditional.'db == "sqlite-mysql"']
 ignore = [
+    "schema/widgets/postgres.tbls.json",
     "crates/service/src/layouts/none",
     "crates/service/src/layouts/sqlite",
     "crates/service/src/layouts/remote",
