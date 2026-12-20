@@ -27,13 +27,15 @@ operations or stores.
 | Item | Feature | Purpose |
 |---|---|---|
 | `Endpoint` (`Uds(PathBuf)` or `Tcp(SocketAddr)`) | default | `#[non_exhaustive]` resolved address; text form `uds:<path>` or `tcp:<socket-addr>`. `resolve_endpoint` accepts `OsStr` flag and environment values, including a non-UTF-8 UDS path on Unix |
-| `AppName` | default | client wire identity for `resolve_endpoint` and `instance_root` |
+| `AppName`, `TryFrom<&str>`, `TryFrom<String>` | default | client wire identity for `resolve_endpoint` and `instance_root`; `try_from` validates as `AppName::new` ([REQ-TRN-0012](requirements.md)) |
 | `resolve_endpoint`, `resolve_endpoint_from_env`, `instance_root` | default | the one resolver both sides call. `resolve_endpoint_from_env` is the ADR-TRN-0002 point 5 convenience and reads only `SC_ENDPOINT`. `instance_root_from_base` is crate-private so tests can pass a base without a second public resolver |
 | `TransportConfig` | default | `#[non_exhaustive]` `serde::Deserialize` value a CLI config uses directly and `sc_runtime::DaemonConfig` embeds. Fields: `endpoint`, `instance_root`, `tcp_port` |
-| `Client`, `Client::new(Endpoint)`, `Client::with_request_timeout(Duration)`, `get`, `post` | default | typed HTTP client over reqwest. Connect and request timeouts default to two seconds; `with_request_timeout` replaces the request timeout. The connect timeout and default headers wait for a future `#[non_exhaustive] ClientOptions` and `Client::with_options`; v0.1 does not define that type |
+| `Client`, `Client::new(Endpoint)`, `Client::with_request_timeout(Duration)`, `get`, `post` | default | typed HTTP client over reqwest. Connect and request timeouts default to two seconds; `with_request_timeout` replaces the request timeout (REQ-TRN-0007) |
+| `Client::with_header` | default | default header sent on every later request; invalid name or value is `TransportError::Request` ([REQ-TRN-0013](requirements.md)) |
+| `Client::new_with_test_timeouts`, `Client::get_with_test_expiry` | `test-hooks` | test-only: caller-chosen connect and request timeouts ([REQ-TRN-0014](requirements.md)); a GET ended by a test-supplied expiry future ([REQ-TRN-0016](requirements.md)). `sc-runtime`'s `test-util` feature enables `test-hooks` |
 | `HANDLER_TIMEOUT` | default | `Duration` of 30 seconds: the deadline the daemon gives a handler. The daemon's router sets its handler deadline from it, and a client sets its request timeout from it (REQ-TRN-0007) |
 | `TransportError`, `TransportCause`, `CODE_*` | default | typed errors. `CODE_*` are the stable codes. `TransportCause` is the `Error::source` chain, not a second `Result` error |
-| `bind(&Endpoint)`, `Listener` | `server` | one listener type `axum::serve` accepts. The associated stream and address types are opaque, `#[doc(hidden)]`, and not facade items. Callers use `Listener::local_endpoint` and `axum::serve` |
+| `bind(&Endpoint)`, `Listener` | `server` | one listener type `axum::serve` accepts. The associated stream and address types, `ListenerStream` and `ListenerAddr`, are opaque, `#[doc(hidden)]`, not re-exported from the crate root, and not facade items ([REQ-TRN-0015](requirements.md)). Callers use `Listener::local_endpoint` and `axum::serve` |
 
 ---
 
@@ -71,18 +73,21 @@ feature, so `rustls` is not in the graph. Adding TLS later is a new feature,
 not a default cost.
 
 `Client::new(Endpoint)` stays the handoff constructor. Its connect and
-request timeouts are each two seconds, and the client has no header map.
+request timeouts are each two seconds.
 `Client::with_request_timeout(self, Duration) -> Self` replaces the request
-timeout. `sc_transport::HANDLER_TIMEOUT` (30 seconds) is the deadline the
+timeout. `Client::with_header(self, &'static str, &str) -> Result<Client, TransportError>`
+sets a default header that every later request carries; it is the way default
+headers are set (REQ-TRN-0013). `sc_transport::HANDLER_TIMEOUT` (30 seconds) is the deadline the
 daemon gives a handler, and a client sets its request timeout from it
-(REQ-TRN-0007). The connect timeout and default headers are not yet
-settable. Their extension point is a future `#[non_exhaustive] ClientOptions`
-and `Client::with_options(endpoint, options)`; `Client::new` remains and
-uses the default options. v0.1 does not define that type.
+(REQ-TRN-0007). Outside tests the connect timeout stays two seconds; the
+`test-hooks` constructor `Client::new_with_test_timeouts` sets both timeouts
+for tests (REQ-TRN-0014).
 
 2026-12-20 (2.0.0): the request timeout moved from `ClientOptions` to
 `Client::with_request_timeout`, and `HANDLER_TIMEOUT` is published (owner
-ruling, decision run-phase-j.245).
+ruling, decision run-phase-j.245). `Client::with_header` is recorded as the
+way default headers are set, and `ClientOptions` is dropped (ruling
+run-phase-j.246.11).
 
 ### Rationale
 
@@ -128,7 +133,7 @@ Variants that carry `cause` return that `TransportCause` from `Error::source`.
 | `InstanceRootUnavailable` | Per-user base directory is missing | `TRANSPORT.INSTANCE_ROOT_UNAVAILABLE` | `detail` | Set `XDG_RUNTIME_DIR` or `HOME` on Unix, or `LOCALAPPDATA` on Windows, or pass `TransportConfig.instance_root` |
 | `DaemonNotRunning` | UDS path missing, or the connection was refused | `DAEMON.NOT_RUNNING` | `code`, `endpoint`, `cause` | Report the code, endpoint, and cause. `Error::source` is the cause. The variant has no `suggested_action`, no `AppName`, and no `ErrorCode`. This crate does not name `daemon start` |
 | `ResponseDecode` | The body is not `T` | `TRANSPORT.RESPONSE_DECODE` | `status`, `cause`, `body_preview` | `body_preview` is a lossy UTF-8 prefix of at most 512 bytes. Read `status`, `cause`, and that preview. A body that is `T` is `Ok(T)` at every HTTP status |
-| `TimedOut` | The connect timeout (two seconds) or the request timeout (two seconds unless set by `with_request_timeout`) elapsed | `TRANSPORT.TIMED_OUT` | `endpoint`, `cause` | Raise the request timeout with `with_request_timeout`, for example to `HANDLER_TIMEOUT`. The connect timeout is fixed in v0.1. This is neither `DaemonNotRunning` nor `ResponseDecode` |
+| `TimedOut` | The connect timeout (two seconds) or the request timeout (two seconds unless set by `with_request_timeout`) elapsed | `TRANSPORT.TIMED_OUT` | `endpoint`, `cause` | Raise the request timeout with `with_request_timeout`, for example to `HANDLER_TIMEOUT`. Outside `test-hooks` the connect timeout is fixed (REQ-TRN-0014). This is neither `DaemonNotRunning` nor `ResponseDecode` |
 | `Request` | Other client failure, including a directory path and a UDS endpoint on non-Unix | `TRANSPORT.REQUEST` | `endpoint`, `cause` | Correct the endpoint. This is not a down-daemon signal |
 | `Bind` | The listener could not bind | `TRANSPORT.BIND` | `endpoint`, `cause` | Free the address or create the parent directory. This crate does not create it |
 | `UnsupportedEndpoint` | UDS was requested on non-Unix | `TRANSPORT.UNSUPPORTED_ENDPOINT` | `endpoint`, `cause` | Use a `tcp:` endpoint. Unix domain sockets are not available on this platform |
