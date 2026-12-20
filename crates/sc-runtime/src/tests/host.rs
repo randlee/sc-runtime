@@ -130,7 +130,7 @@ async fn mcp_uses_the_configured_router_host_policy() {
 
 #[tokio::test]
 async fn host_rejection_keeps_request_tracking() {
-    let metrics = crate::router::RequestMetrics::new();
+    let metrics = crate::router::RequestMetrics::default();
     let shutdown = CancellationToken::new();
     let routes = crate::router::with_runtime_routes(
         utoipa_axum::router::OpenApiRouter::new(),

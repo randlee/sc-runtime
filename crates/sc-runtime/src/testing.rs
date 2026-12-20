@@ -10,7 +10,7 @@
 //! returns. They do not detach it. [`shutdown`](DaemonFixture::shutdown)
 //! returns [`RuntimeError`] when `run` fails or the thread panics.
 
-use crate::constants::STARTUP_BUDGET;
+use crate::constants::{HEALTH, STARTUP_BUDGET};
 use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::thread::JoinHandle;
@@ -22,7 +22,7 @@ use utoipa_axum::router::OpenApiRouter;
 
 use crate::Ready;
 use crate::builder::DaemonBuilder;
-use crate::error::{RuntimeError, TransportStep};
+use crate::error::RuntimeError;
 use crate::shutdown::RunControl;
 
 type Serving = Result<Endpoint, RuntimeError>;
@@ -214,18 +214,18 @@ async fn connect_ready(
             )));
         }
     };
+    let probe_failure = |err: sc_transport::TransportError| {
+        RuntimeError::serve_failed(format!("{}: {}", err.code(), err.fact_text()))
+    };
     let client =
         match Client::new_with_test_timeouts(endpoint.clone(), STARTUP_BUDGET, STARTUP_BUDGET) {
             Ok(client) => client,
             Err(err) => {
                 let _ = owner.stop_and_join().await;
-                return Err(RuntimeError::from_transport(TransportStep::Bind, err));
+                return Err(probe_failure(err));
             }
         };
-    let health = tokio::time::timeout(
-        STARTUP_BUDGET,
-        client.get::<serde::de::IgnoredAny>("/health"),
-    );
+    let health = tokio::time::timeout(STARTUP_BUDGET, client.get::<serde::de::IgnoredAny>(HEALTH));
     #[cfg(test)]
     let health = async {
         let mut probe = probe;
@@ -246,7 +246,7 @@ async fn connect_ready(
         Ok(Ok(_)) => {}
         Ok(Err(error)) => {
             let _ = owner.stop_and_join().await;
-            return Err(RuntimeError::from_transport(TransportStep::Bind, error));
+            return Err(probe_failure(error));
         }
         Err(_) => {
             let _ = owner.stop_and_join().await;

@@ -400,7 +400,7 @@ async fn serve(
         let _ = gate.await;
     }
     let drain = control.drain;
-    let metrics = router::RequestMetrics::new();
+    let metrics = router::RequestMetrics::default();
     let (request_limit, serve_bound) = deadline_limits(control);
     let router = router::with_request_timeout(router, request_limit, drain_token.clone(), drain);
     let router = router::with_host_check(router, allowed_hosts);
@@ -420,13 +420,11 @@ async fn serve(
         () = stopping => None,
     };
     if let Some(result) = early {
-        drop(served);
         return result.map_err(RuntimeError::serve_failed_io);
     }
 
     drain_token.cancel();
     let waited = tokio::time::timeout(serve_bound, &mut served).await.ok();
-    drop(served);
     backstop_outcome(waited, serve_bound)
 }
 
@@ -478,12 +476,63 @@ fn resolve_endpoint(
 
 #[cfg(test)]
 mod tests {
-    use super::{CancellationToken, McpMount, cancel_startup_drain};
+    use super::{AppName, CancellationToken, Daemon, DaemonConfig, McpMount, cancel_startup_drain};
     use std::task::Poll;
     use tokio::sync::oneshot;
+    use utoipa_axum::router::OpenApiRouter;
 
     #[tokio::test]
     async fn startup_shutdown_cancels_tasks_spawned_by_mount() {
+        let root = tempfile::tempdir().unwrap();
+        let mut config = DaemonConfig {
+            endpoint_flag: Some("tcp:127.0.0.1:0".into()),
+            ..DaemonConfig::default()
+        };
+        config.transport.instance_root = Some(root.path().to_owned());
+        let app = AppName::new("startup-cancel-test").unwrap();
+
+        let shutdown = CancellationToken::new();
+        let (entered, mut stores_started) = oneshot::channel();
+        let mut builder = Daemon::builder(&app, &config)
+            .stores(move || async move {
+                entered.send(()).unwrap();
+                std::future::pending::<Result<(), super::RuntimeError>>().await
+            })
+            .routes(|()| OpenApiRouter::new())
+            .shutdown_on(shutdown.clone());
+        builder.control.listen_for_signals = false;
+        let mut run = std::pin::pin!(builder.run());
+        assert!(futures_util::poll!(run.as_mut()).is_pending());
+        stores_started.try_recv().unwrap();
+        shutdown.cancel();
+        assert!(
+            matches!(futures_util::poll!(run.as_mut()), Poll::Ready(Ok(()))),
+            "startup must stop while stores are pending"
+        );
+
+        // With stores ready, cancel during the real mount step instead.
+        let shutdown = CancellationToken::new();
+        let mut builder = Daemon::builder(&app, &config)
+            .stores(|| async { Ok(()) })
+            .routes(|()| OpenApiRouter::new())
+            .shutdown_on(shutdown.clone());
+        builder.control.listen_for_signals = false;
+        let (spawned, task) = oneshot::channel();
+        builder.mount = Some(Box::new(move |router, (), drain| {
+            spawned.send(tokio::spawn(drain.cancelled_owned())).unwrap();
+            shutdown.cancel();
+            router
+        }));
+        tokio::time::timeout(crate::constants::HANG_GUARD, async {
+            builder.run().await.unwrap();
+            task.await.unwrap().await.unwrap();
+        })
+        .await
+        .expect("startup shutdown cancels the mount task");
+    }
+
+    #[tokio::test]
+    async fn startup_signal_cancels_mount_without_cancelling_application_token() {
         let shutdown = CancellationToken::new();
         let drain = shutdown.child_token();
         let (spawned, mut task) = oneshot::channel();

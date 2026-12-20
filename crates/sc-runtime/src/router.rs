@@ -36,30 +36,17 @@ use utoipa_axum::router::OpenApiRouter;
 
 use crate::config::host_authority;
 use crate::error::RuntimeError;
-use crate::mcp_input::media_type;
+use crate::mcp_input::has_media_type;
 
 /// Per-router request metrics and request-id sequence (not process-global).
-#[derive(Clone)]
-pub(crate) struct RequestMetrics {
-    inner: Arc<RequestMetricsInner>,
-}
+#[derive(Clone, Default)]
+pub(crate) struct RequestMetrics(Arc<Counters>);
 
 #[derive(Default)]
-struct RequestMetricsInner {
+struct Counters {
     requests: AtomicU64,
     server_errors: AtomicU64,
     next_request_id: AtomicU64,
-}
-
-impl RequestMetrics {
-    pub(crate) fn new() -> Self {
-        Self {
-            inner: Arc::new(RequestMetricsInner {
-                next_request_id: AtomicU64::new(1),
-                ..RequestMetricsInner::default()
-            }),
-        }
-    }
 }
 
 /// Body of the liveness probe `GET /health`.
@@ -90,8 +77,8 @@ struct MetricsBody {
 
 async fn metrics(Extension(metrics): Extension<RequestMetrics>) -> Json<MetricsBody> {
     Json(MetricsBody {
-        requests: metrics.inner.requests.load(Ordering::Relaxed),
-        server_errors: metrics.inner.server_errors.load(Ordering::Relaxed),
+        requests: metrics.0.requests.load(Ordering::Relaxed),
+        server_errors: metrics.0.server_errors.load(Ordering::Relaxed),
     })
 }
 
@@ -109,17 +96,18 @@ fn request_id_from(request: &Request, metrics: &RequestMetrics) -> HeaderValue {
         .filter(|value| value.to_str().is_ok_and(accepted_request_id))
         .cloned()
         .unwrap_or_else(|| {
-            let tick = metrics
-                .inner
-                .next_request_id
-                .fetch_add(1, Ordering::Relaxed);
+            let tick = metrics.0.next_request_id.fetch_add(1, Ordering::Relaxed) + 1;
             HeaderValue::try_from(format!("req-{tick}"))
                 .unwrap_or(HeaderValue::from_static("req-0"))
         })
 }
 
 #[derive(Clone, Copy)]
-struct DeadlineCode(&'static str);
+struct DeadlineCode {
+    code: &'static str,
+    message: &'static str,
+    recovery: &'static str,
+}
 
 /// Test-only expiry input: real-I/O tests retain production cancellation and cleanup.
 #[cfg(test)]
@@ -149,21 +137,18 @@ async fn stamp_request_id(
         let _ = logger.emit(event);
     }
     let mut response = next.run(request).await;
-    metrics.inner.requests.fetch_add(1, Ordering::Relaxed);
+    metrics.0.requests.fetch_add(1, Ordering::Relaxed);
     if response.status().is_server_error() {
-        metrics.inner.server_errors.fetch_add(1, Ordering::Relaxed);
+        metrics.0.server_errors.fetch_add(1, Ordering::Relaxed);
     }
-    let code = response
-        .extensions_mut()
-        .remove::<DeadlineCode>()
-        .map(|code| code.0);
+    let deadline = response.extensions_mut().remove::<DeadlineCode>();
     let elapsed = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
     if let Some(event) = request_event(
         logger.service_name(),
         id,
         &method,
         &path,
-        Some((response.status(), elapsed, code)),
+        Some((response.status(), elapsed, deadline)),
     ) {
         let _ = logger.emit(event);
     }
@@ -176,11 +161,16 @@ fn request_event(
     request_id: &str,
     method: &str,
     path: &str,
-    terminal: Option<(axum::http::StatusCode, u64, Option<&'static str>)>,
+    terminal: Option<(axum::http::StatusCode, u64, Option<DeadlineCode>)>,
 ) -> Option<LogEvent> {
-    let (action, outcome, code, level) = match terminal {
+    let (action, outcome, deadline, level) = match terminal {
         None => ("request.start", None, None, Level::Info),
-        Some((_, _, Some(code))) => ("request.error", Some("timeout"), Some(code), Level::Error),
+        Some((_, _, Some(deadline))) => (
+            "request.error",
+            Some("timeout"),
+            Some(deadline),
+            Level::Error,
+        ),
         Some((status, _, None)) if status.is_server_error() => {
             ("request.error", Some("server_error"), None, Level::Error)
         }
@@ -196,7 +186,7 @@ fn request_event(
         action,
         level,
         outcome,
-        code.map(|code| (code, "request deadline elapsed", REQUEST_TIMEOUT_RECOVERY)),
+        deadline.map(|deadline| (deadline.code, deadline.message, deadline.recovery)),
     )?;
     event.request_id = Some(request_id);
     event.fields.insert("method".into(), method.into());
@@ -269,6 +259,11 @@ pub(crate) fn with_runtime_routes(
             return Err(route_conflict_or_resume(path, payload));
         }
     }
+    let (health_router, health_api) = OpenApiRouter::new()
+        .routes(utoipa_axum::routes!(health))
+        .split_for_parts();
+    api.paths.paths.remove(HEALTH);
+    api.merge(health_api);
     declare_runtime_envelopes(&mut api);
     let api = Arc::new(api);
     let reserved = axum::Router::new()
@@ -280,9 +275,10 @@ pub(crate) fn with_runtime_routes(
                 async move { Json(api.as_ref().clone()) }
             }),
         )
-        .route(HEALTH, get(health))
         .route(METRICS, get(metrics));
-    Ok(reserved.merge(router))
+    Ok(reserved
+        .merge(health_router.without_v07_checks())
+        .merge(router))
 }
 
 #[derive(ToSchema)]
@@ -291,12 +287,6 @@ struct AnyData(());
 
 fn declare_runtime_envelopes(api: &mut OpenApi) {
     use utoipa::openapi::{Ref, content::ContentBuilder, response::ResponseBuilder};
-    api.paths.paths.remove(HEALTH);
-    api.merge(
-        OpenApiRouter::<()>::new()
-            .routes(utoipa_axum::routes!(health))
-            .into_openapi(),
-    );
     let mut schemas = vec![("Envelope".into(), Envelope::<AnyData>::schema())];
     Envelope::<AnyData>::schemas(&mut schemas);
     // The success branch embeds its payload schema directly.
@@ -346,9 +336,7 @@ pub(crate) fn end_streams_on_drain(router: axum::Router, drain: CancellationToke
     router.layer(axum::middleware::map_response(move |response: Response| {
         let drain = drain.clone();
         async move {
-            if media_type(response.headers())
-                .is_some_and(|value| value.eq_ignore_ascii_case("text/event-stream"))
-            {
+            if has_media_type(response.headers(), "text/event-stream") {
                 let (parts, body) = response.into_parts();
                 Response::from_parts(
                     parts,
@@ -365,8 +353,7 @@ pub(crate) fn end_streams_on_drain(router: axum::Router, drain: CancellationToke
 pub(crate) async fn invalid_input_envelopes(request: Request, next: Next) -> Response {
     let response = next.run(request).await;
     if !response.status().is_client_error()
-        || media_type(response.headers())
-            .is_some_and(|value| value.eq_ignore_ascii_case("application/json"))
+        || has_media_type(response.headers(), "application/json")
     {
         return response;
     }
@@ -587,7 +574,11 @@ fn deadline_response(
         OpError::from_code(ErrorKind::Unavailable, code, message).with_suggestion(recovery),
     )
     .into_response();
-    response.extensions_mut().insert(DeadlineCode(code));
+    response.extensions_mut().insert(DeadlineCode {
+        code,
+        message,
+        recovery,
+    });
     response
 }
 
@@ -892,7 +883,7 @@ mod tests {
 
     #[tokio::test]
     async fn health_reuses_request_id_and_metrics_count() {
-        let request_metrics = RequestMetrics::new();
+        let request_metrics = RequestMetrics::default();
         let router = with_request_tracking(
             axum::Router::new()
                 .route(HEALTH, get(health))

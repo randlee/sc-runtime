@@ -25,20 +25,16 @@ pub fn mcp_request_body(parts: &Parts) -> Option<&[u8]> {
         .map(|body| body.0.as_ref())
 }
 
-pub(crate) fn media_type(headers: &HeaderMap) -> Option<&str> {
+pub(crate) fn has_media_type(headers: &HeaderMap, expected: &str) -> bool {
     headers
-        .get(header::CONTENT_TYPE)?
-        .to_str()
-        .ok()?
-        .split(';')
-        .next()
-        .map(str::trim)
+        .get(header::CONTENT_TYPE)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.split(';').next())
+        .is_some_and(|value| value.trim().eq_ignore_ascii_case(expected))
 }
 
 pub(crate) async fn retain(request: Request, next: Next, limit: usize) -> Response {
-    let json = media_type(request.headers())
-        .is_some_and(|value| value.eq_ignore_ascii_case("application/json"));
-    if request.method() != Method::POST || !json {
+    if request.method() != Method::POST || !has_media_type(request.headers(), "application/json") {
         return next.run(request).await;
     }
     let (mut parts, body) = request.into_parts();
