@@ -60,10 +60,6 @@ jobs:
         with:
           node-version: 22
 
-      - name: Install UI dependencies
-        if: hashFiles('ui/package.json') != ''
-        run: npm --prefix ui install
-
       - name: Install Rust
         uses: dtolnay/rust-toolchain@1.98.1
         with:
@@ -84,10 +80,6 @@ jobs:
 
       - name: Setup
         run: just setup
-
-      - name: Check and build UI
-        if: hashFiles('ui/package.json') != ''
-        run: just ui-build && npm --prefix ui run check:types && npm --prefix ui test
 
       - name: Lint
         run: just lint

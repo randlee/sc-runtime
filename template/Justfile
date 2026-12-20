@@ -11,15 +11,17 @@ default: lint
 setup:
     just tbls-install
     {% raw %}{{python}}{% endraw %} .sc-lint/bootstrap.py setup --config sc-lint.toml
-{% if mcp_app %}    just ui-install
-    just build-view
+{% if ui == "web-desktop" or mcp_app %}    just ui-install
+{% endif %}{% if mcp_app %}    just build-view
 {% endif %}    cargo run -p {{project-name}}-daemon --example api_bless -- --if-missing
+{% if ui == "web-desktop" %}    just ui-build
+{% endif %}
 
 lint *profile:
     {% raw %}{{python}}{% endraw %} .sc-lint/bootstrap.py lint --config sc-lint.toml {% raw %}{{profile}}{% endraw %}
 
 test *layer:
-    {% if ui != "none" %}just ui-install && just ui-build && {% endif %}{% raw %}{{python}}{% endraw %} .sc-lint/bootstrap.py test --config sc-lint.toml {% raw %}{{layer}}{% endraw %}
+    {% if ui == "web" %}just ui-install && just ui-build && {% endif %}{% raw %}{{python}}{% endraw %} .sc-lint/bootstrap.py test --config sc-lint.toml {% raw %}{{layer}}{% endraw %}
     {% raw %}{{python}}{% endraw %} scripts/consumer_checks.py observability
 
 upgrade:
