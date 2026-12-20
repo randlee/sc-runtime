@@ -1,6 +1,5 @@
 //! Core Host policy tests, included in the library to use the private router.
-use crate::mcp_input::with_mcp;
-use crate::router::with_host_check;
+use crate::router::{with_host_check, with_mcp};
 use axum::{
     Router,
     body::{Body, to_bytes},

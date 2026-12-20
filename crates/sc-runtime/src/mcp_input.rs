@@ -2,13 +2,9 @@
 
 use axum::body::{Body, Bytes};
 use axum::extract::Request;
-use axum::http::{Method, StatusCode, header, request::Parts};
+use axum::http::{HeaderMap, Method, StatusCode, header, request::Parts};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
-use rmcp::transport::streamable_http_server::StreamableHttpService;
-use tokio_util::sync::CancellationToken;
-
-use crate::constants::MCP;
 
 #[derive(Clone)]
 struct OriginalBody(Bytes);
@@ -29,32 +25,18 @@ pub fn mcp_request_body(parts: &Parts) -> Option<&[u8]> {
         .map(|body| body.0.as_ref())
 }
 
-/// Mounts the rmcp service at `/mcp` as it was given.
-pub(crate) fn with_mcp<S, M>(
-    router: axum::Router,
-    mut service: StreamableHttpService<S, M>,
-    drain: CancellationToken,
-    configured_hosts: bool,
-) -> axum::Router
-where
-    S: rmcp::ServerHandler + Send + 'static,
-    M: rmcp::transport::streamable_http_server::SessionManager,
-{
-    service.config.cancellation_token = drain.child_token();
-    if configured_hosts {
-        service.config = service.config.disable_allowed_hosts();
-    }
-    let limit = service.config.max_request_body_bytes;
-    let service = axum::Router::new()
-        .fallback_service(service)
-        .layer(axum::middleware::from_fn(move |request, next| {
-            retain(request, next, limit)
-        }));
-    router.nest_service(MCP, service)
+pub(crate) fn media_type(headers: &HeaderMap) -> Option<&str> {
+    headers
+        .get(header::CONTENT_TYPE)?
+        .to_str()
+        .ok()?
+        .split(';')
+        .next()
+        .map(str::trim)
 }
 
-async fn retain(request: Request, next: Next, limit: usize) -> Response {
-    let json = crate::router::media_type(request.headers())
+pub(crate) async fn retain(request: Request, next: Next, limit: usize) -> Response {
+    let json = media_type(request.headers())
         .is_some_and(|value| value.eq_ignore_ascii_case("application/json"));
     if request.method() != Method::POST || !json {
         return next.run(request).await;

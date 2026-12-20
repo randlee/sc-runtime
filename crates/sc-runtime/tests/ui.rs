@@ -122,7 +122,7 @@ async fn malformed_json_is_input_invalid_envelope() {
             "/op",
             post(|Json(input): Json<Input>| async move { input.name }),
         )
-        .layer(axum::middleware::from_fn(invalid_input_envelopes));
+        .route_layer(axum::middleware::from_fn(invalid_input_envelopes));
     for (body, content_type) in [
         (r#"{"name":42}"#, "application/json"),
         ("not JSON", "text/plain"),
@@ -192,7 +192,7 @@ async fn route_own_json_4xx_and_mcp_failures_pass_through() {
                 )
             }),
         )
-        .layer(axum::middleware::from_fn(invalid_input_envelopes))
+        .route_layer(axum::middleware::from_fn(invalid_input_envelopes))
         .route(
             "/mcp",
             get(|| async { (StatusCode::BAD_REQUEST, "mcp plain") }),
@@ -331,7 +331,7 @@ async fn oversized_json_is_input_invalid_envelope() {
             post(|Json(input): Json<Input>| async move { input.name }),
         )
         .layer(axum::extract::DefaultBodyLimit::max(8))
-        .layer(axum::middleware::from_fn(invalid_input_envelopes));
+        .route_layer(axum::middleware::from_fn(invalid_input_envelopes));
     let result = router
         .oneshot(
             Request::builder()
@@ -367,7 +367,7 @@ async fn oversized_plain_text_rejection_preserves_the_body_error() {
                 )
             }),
         )
-        .layer(axum::middleware::from_fn(invalid_input_envelopes));
+        .route_layer(axum::middleware::from_fn(invalid_input_envelopes));
     let result = response(router, "GET", "/oversized").await;
     assert_eq!(result.status(), StatusCode::BAD_REQUEST);
     assert!(

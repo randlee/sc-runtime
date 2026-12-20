@@ -216,7 +216,7 @@ where
     {
         let configured_hosts = !self.config.allowed_hosts.is_empty();
         self.mount = Some(Box::new(move |router, stores, drain| {
-            crate::mcp_input::with_mcp(router, mcp(stores), drain, configured_hosts)
+            router::with_mcp(router, mcp(stores), drain, configured_hosts)
         }));
         self
     }

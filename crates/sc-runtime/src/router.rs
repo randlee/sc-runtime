@@ -19,11 +19,12 @@ use axum::Extension;
 use axum::Json;
 use axum::body::{Body, to_bytes};
 use axum::extract::{MatchedPath, Request};
-use axum::http::{HeaderMap, HeaderValue, header, uri::Authority};
+use axum::http::{HeaderValue, header, uri::Authority};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use futures_util::StreamExt;
+use rmcp::transport::streamable_http_server::StreamableHttpService;
 use sc_command::observability::SharedCanonicalLog;
 use sc_command::{Envelope, ErrorKind, OpError};
 use sc_observability_types::{CorrelationId, Level, LogEvent, ServiceName};
@@ -35,6 +36,7 @@ use utoipa_axum::router::OpenApiRouter;
 
 use crate::config::host_authority;
 use crate::error::RuntimeError;
+use crate::mcp_input::media_type;
 
 /// Per-router request metrics and request-id sequence (not process-global).
 #[derive(Clone)]
@@ -111,7 +113,8 @@ fn request_id_from(request: &Request, metrics: &RequestMetrics) -> HeaderValue {
                 .inner
                 .next_request_id
                 .fetch_add(1, Ordering::Relaxed);
-            HeaderValue::try_from(format!("req-{tick}")).expect("generated request ID is ASCII")
+            HeaderValue::try_from(format!("req-{tick}"))
+                .unwrap_or(HeaderValue::from_static("req-0"))
         })
 }
 
@@ -133,7 +136,7 @@ async fn stamp_request_id(
     next: Next,
 ) -> Response {
     let value = request_id_from(&request, &metrics);
-    let id = value.to_str().expect("request ID is ASCII");
+    let id = value.to_str().unwrap_or("req-0");
     request.headers_mut().insert(REQUEST_ID, value.clone());
     let method = request.method().as_str().to_owned();
     let path = request
@@ -242,10 +245,12 @@ pub(crate) fn with_runtime_routes(
     drain: &CancellationToken,
 ) -> Result<axum::Router, RuntimeError> {
     let (router, mut api) = openapi.split_for_parts();
-    let router = end_streams_on_drain(
-        router.layer(axum::middleware::from_fn(invalid_input_envelopes)),
-        drain.clone(),
-    );
+    let router = if router.has_routes() {
+        router.route_layer(axum::middleware::from_fn(invalid_input_envelopes))
+    } else {
+        router
+    };
+    let router = end_streams_on_drain(router, drain.clone());
     for path in reserved_paths(check_mcp) {
         let conflicts = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             if path == MCP {
@@ -280,16 +285,9 @@ pub(crate) fn with_runtime_routes(
     Ok(reserved.merge(router))
 }
 
-struct AnyData;
-
-impl PartialSchema for AnyData {
-    fn schema() -> utoipa::openapi::RefOr<utoipa::openapi::schema::Schema> {
-        use utoipa::openapi::schema::{Object, SchemaType};
-        Object::with_type(SchemaType::AnyValue).into()
-    }
-}
-
-impl ToSchema for AnyData {}
+#[derive(ToSchema)]
+#[schema(value_type = Value)]
+struct AnyData(());
 
 fn declare_runtime_envelopes(api: &mut OpenApi) {
     use utoipa::openapi::{Ref, content::ContentBuilder, response::ResponseBuilder};
@@ -301,7 +299,7 @@ fn declare_runtime_envelopes(api: &mut OpenApi) {
     );
     let mut schemas = vec![("Envelope".into(), Envelope::<AnyData>::schema())];
     Envelope::<AnyData>::schemas(&mut schemas);
-    // The success branch embeds the payload shape; there is no standalone data reference.
+    // The success branch embeds its payload schema directly.
     schemas.retain(|(name, _)| name != AnyData::name().as_ref());
     api.components
         .get_or_insert_default()
@@ -363,22 +361,10 @@ pub(crate) fn end_streams_on_drain(router: axum::Router, drain: CancellationToke
     }))
 }
 
-pub(crate) fn media_type(headers: &HeaderMap) -> Option<&str> {
-    headers
-        .get(header::CONTENT_TYPE)?
-        .to_str()
-        .ok()?
-        .split(';')
-        .next()
-        .map(str::trim)
-}
-
 /// Converts non-JSON client errors from project routes to runtime envelopes.
 pub(crate) async fn invalid_input_envelopes(request: Request, next: Next) -> Response {
-    let matched = request.extensions().get::<MatchedPath>().is_some();
     let response = next.run(request).await;
-    if !matched
-        || !response.status().is_client_error()
+    if !response.status().is_client_error()
         || media_type(response.headers())
             .is_some_and(|value| value.eq_ignore_ascii_case("application/json"))
     {
@@ -387,12 +373,9 @@ pub(crate) async fn invalid_input_envelopes(request: Request, next: Next) -> Res
     let (parts, body) = response.into_parts();
     match to_bytes(body, crate::constants::INVALID_INPUT_BODY_LIMIT).await {
         Ok(bytes) => {
+            let reason = parts.status.canonical_reason().unwrap_or("Client Error");
             let message = if bytes.is_empty() {
-                parts
-                    .status
-                    .canonical_reason()
-                    .unwrap_or("Client Error")
-                    .into()
+                reason.into()
             } else {
                 String::from_utf8_lossy(&bytes)
             };
@@ -606,6 +589,30 @@ fn deadline_response(
     .into_response();
     response.extensions_mut().insert(DeadlineCode(code));
     response
+}
+
+/// Mounts the rmcp service at `/mcp` as it was given.
+pub(crate) fn with_mcp<S, M>(
+    router: axum::Router,
+    mut service: StreamableHttpService<S, M>,
+    drain: CancellationToken,
+    configured_hosts: bool,
+) -> axum::Router
+where
+    S: rmcp::ServerHandler + Send + 'static,
+    M: rmcp::transport::streamable_http_server::SessionManager,
+{
+    service.config.cancellation_token = drain.child_token();
+    if configured_hosts {
+        service.config = service.config.disable_allowed_hosts();
+    }
+    let limit = service.config.max_request_body_bytes;
+    let service = axum::Router::new()
+        .fallback_service(service)
+        .layer(axum::middleware::from_fn(move |request, next| {
+            crate::mcp_input::retain(request, next, limit)
+        }));
+    router.nest_service(MCP, service)
 }
 
 pub(crate) fn reserved_paths(check_mcp: bool) -> impl Iterator<Item = &'static str> {
