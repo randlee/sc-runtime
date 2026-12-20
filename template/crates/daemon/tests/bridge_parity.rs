@@ -14,7 +14,6 @@ mod project;
 struct Case {
     op: String,
     input: Value,
-    compare: String,
 }
 
 #[tokio::test]
@@ -71,7 +70,7 @@ async fn desktop_bridge_preserves_http_envelopes() {
             .await
             .expect("HTTP envelope");
         let desktop = bridge.call(&case.op, input).await;
-        assert_eq!(desktop, http, "desktop {} ({})", case.op, case.compare);
+        assert_eq!(desktop, http, "desktop {}", case.op);
     }
     bridge.shutdown().await.expect("close attached bridge");
     fixture.shutdown().await.expect("fixture shutdown");
