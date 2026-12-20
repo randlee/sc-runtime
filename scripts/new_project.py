@@ -46,6 +46,10 @@ INVENTORY = {
         "the destination path exists",
         "choose an absent path",
     ),
+    "GEN.PORT_IN_USE": (
+        "port is already reserved in docs/port-map.md",
+        "choose another port",
+    ),
 }
 
 
@@ -351,16 +355,17 @@ def render_documents(dest: Path, compose: str, answers_path: Path) -> None:
         names.append("ui/package.json")
     for name in names:
         source = dest / name
-        if name == "ui/package.json" and not source.is_file():
-            source = repo_root() / "template" / name
-            target = dest / name
-            target.parent.mkdir(parents=True, exist_ok=True)
-            try:
-                shutil.copyfile(source, target)
-            except OSError:
-                fail_step("cargo-generate")
-            source = target
+        temporary_source = None
         output = dest / name.removesuffix(".j2")
+        if not source.is_file():
+            source = repo_root() / "template" / name
+            output.parent.mkdir(parents=True, exist_ok=True)
+            temporary_source = output.with_name(f".{output.name}.template")
+            try:
+                shutil.copyfile(source, temporary_source)
+            except OSError:
+                fail_step("sc-compose")
+            source = temporary_source
         run_command(
             [
                 compose,
@@ -381,6 +386,8 @@ def render_documents(dest: Path, compose: str, answers_path: Path) -> None:
             dest,
             "sc-compose",
         )
+        if temporary_source is not None:
+            temporary_source.unlink(missing_ok=True)
         try:
             source.unlink()
         except OSError:
@@ -410,11 +417,28 @@ def write_answers_for_compose(answers: dict) -> Path:
         fail_step("values")
 
 
+def validate_port_map(root: Path, answers: dict) -> None:
+    port = answers.get("port")
+    if port is None:
+        return
+    try:
+        content = (root / "docs" / "port-map.md").read_text(encoding="utf-8")
+    except OSError:
+        fail("GEN.SCHEMA_INVALID")
+    reserved = {
+        int(match.group(1))
+        for match in re.finditer(r"(?m)^\|\s*(\d{1,5})\s*\|", content)
+    }
+    if port in reserved:
+        fail("GEN.PORT_IN_USE", f"port {port} is already reserved", "choose another port")
+
+
 def generate(dest: Path, var_file: Path, release: bool) -> None:
     dest = dest.resolve()
     root = repo_root()
     schema = load_schema(root)
     answers = validate(schema, load_json(var_file))
+    validate_port_map(root, answers)
     if dest.exists():
         fail("GEN.DEST_CONFLICT")
     compose = locate_sc_compose()
