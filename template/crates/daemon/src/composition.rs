@@ -192,9 +192,7 @@ where
     #[cfg(feature = "mcp")]
     {
         let builder = builder.routes(routes);
-        #[cfg(feature = "mcp")]
-        let builder = builder.mcp(crate::mcp::runtime_service);
-        builder
+        builder.mcp(crate::mcp::runtime_service)
     }
     #[cfg(not(feature = "mcp"))]
     {
