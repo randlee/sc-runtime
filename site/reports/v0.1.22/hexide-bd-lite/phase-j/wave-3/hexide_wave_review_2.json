@@ -1,0 +1,81 @@
+{
+  "reviewer": "hexide-bd-reviewer-aggressive",
+  "mode": "aggressive",
+  "scope": [
+    "crates/sc-command"
+  ],
+  "frozen_head": "4bdfaee54e72d45547971589af7263a106d6521f",
+  "crates": [
+    {
+      "crate": "sc-command",
+      "lines": 904,
+      "limit": 900
+    }
+  ],
+  "findings": [
+    {
+      "id": "W3-H2-F1",
+      "severity": "important",
+      "location": "crates/sc-command/src/constants.rs:58",
+      "summary": "Commit 8c4f4a7 put a schema conversion function, with a fallback branch, into a file that sc-lint.toml excludes as 'data-only constants'. These 9 production lines are not counted against the sc-command budget.",
+      "net_line_delta": 0
+    },
+    {
+      "id": "W3-H2-F2",
+      "severity": "important",
+      "location": "crates/sc-command/src/error.rs:182",
+      "summary": "CHANGELOG.md:101 records that 0.5.0 made this method private. This wave makes it public again and updates docs/api/sc-command.txt. The only approval found is a note by hex-arch-1 on run-phase-j.9.10. No Rand approval or new version of the decision was found. The need is real: template/crates/desktop",
+      "net_line_delta": 0
+    },
+    {
+      "id": "W3-H2-F3",
+      "severity": "minor",
+      "location": "crates/sc-command/src/error.rs:234",
+      "summary": "from_transport_strings builds the struct field by field, repeating the constructor and details builder of the same type. It also tests daemon_down twice.",
+      "net_line_delta": -8
+    },
+    {
+      "id": "W3-H2-F4",
+      "severity": "minor",
+      "location": "crates/sc-command/src/error.rs:355",
+      "summary": "OpErrorWire decodes suggested_action as an untyped Value and then type-checks it by hand. Option<String> with the existing required_nullable deserializer (envelope.rs:145) keeps the key required and rejects other types. OpError::from_wire then becomes infallible.",
+      "net_line_delta": -10
+    },
+    {
+      "id": "W3-H2-F5",
+      "severity": "minor",
+      "location": "crates/sc-command/src/error.rs:324",
+      "summary": "Its only caller is suggested_action(), since this wave removed suggestion_json and made serialization use the accessor. The private helper is a second layer for one projection.",
+      "net_line_delta": -5
+    },
+    {
+      "id": "W3-H2-F6",
+      "severity": "important",
+      "location": "docs/plans/phase-j/plan.toml:52",
+      "summary": "At this revision sc-command has about 904 counted production lines, or about 913 with the function in F1. This is an estimate calibrated to the recorded sc-lint figure of 984 at f3194b7f. The owner ruling of 20 Dec (quoted in run-phase-j.159) makes an overage a prompt to check the design, not a gate",
+      "net_line_delta": 0
+    },
+    {
+      "id": "W3-H2-F7",
+      "severity": "minor",
+      "location": "crates/sc-command/src/lib.rs:3",
+      "summary": "lib.rs:11 already includes README.md as the crate documentation. The hand-written header is a second, outdated list: it omits the observability module and everything else `server` now adds. server.rs:15 also says 'rmcp 3.7 names this type' while Cargo.toml pins ~3.13.",
+      "net_line_delta": 0
+    },
+    {
+      "id": "W3-H2-F8",
+      "severity": "important",
+      "location": "crates/sc-command/src/observability.rs:52",
+      "summary": "event() returns None for an invalid target or action, but silently drops an invalid outcome and emits the event without it. This predates the wave.",
+      "net_line_delta": 0
+    },
+    {
+      "id": "W3-H2-F9",
+      "severity": "minor",
+      "location": "crates/sc-command/src/error.rs:223",
+      "summary": "sc-transport/src/constants.rs:28 owns CODE_DAEMON_NOT_RUNNING. The literal is restated here because sc-command may not depend on sc-transport, and the REQ-CMD-0002 implementation note names it. No test comparing the two was found.",
+      "net_line_delta": 0
+    }
+  ],
+  "net_line_delta": -23
+}

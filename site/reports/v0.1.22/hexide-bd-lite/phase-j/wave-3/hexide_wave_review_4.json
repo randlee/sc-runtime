@@ -1,0 +1,95 @@
+{
+  "reviewer": "hexide-bd-reviewer-aggressive",
+  "mode": "aggressive",
+  "scope": [
+    "sc-runtime-desktop"
+  ],
+  "frozen_head": "4bdfaee54e72d45547971589af7263a106d6521f",
+  "crates": [
+    {
+      "crate": "sc-runtime-desktop",
+      "lines": 188,
+      "limit": 180
+    }
+  ],
+  "findings": [
+    {
+      "id": "W3-H4-F1",
+      "severity": "important",
+      "location": "docs/plans/phase-j/plan.toml:143",
+      "summary": "sc-lint line-counts at this revision reports 188 production lines for sc-runtime-desktop against the budget of 180 (scripts/check_crate_budgets.py reports overages without failing). Bead run-phase-j.9.8 records the crate at 160 before the wave-2 fixes.",
+      "net_line_delta": 0
+    },
+    {
+      "id": "W3-H4-F2",
+      "severity": "important",
+      "location": "crates/sc-runtime-desktop/src/bridge.rs:46",
+      "summary": "Client::new fixes the request timeout at 2 seconds (crates/sc-transport/src/client.rs:49), while the daemon lets a handler run for 30 seconds (sc-runtime REQUEST_TIMEOUT). A slower operation that succeeds reaches the UI as a DESKTOP.CLIENT internal failure, and a retry can repeat a non-idempotent wr",
+      "net_line_delta": 0
+    },
+    {
+      "id": "W3-H4-F3",
+      "severity": "important",
+      "location": "crates/sc-runtime-desktop/src/bridge.rs:143",
+      "summary": "abort() only requests cancellation, and joined() returns without awaiting the task, so shutdown can return while run() is still live and holding daemon.lock. The plugin then exits the process. The bind-deadline path (line 124) has a second gap: it aborts without stop.cancel(), and dropping a Cancell",
+      "net_line_delta": 0
+    },
+    {
+      "id": "W3-H4-F4",
+      "severity": "important",
+      "location": "crates/sc-runtime-desktop/src/bridge.rs:10",
+      "summary": "One literal serves both host startup and shutdown, and it is shorter than the daemon's own shutdown bound: sc-runtime waits DRAIN_TIMEOUT (30 s) plus DRAIN_BACKSTOP (1 s) for in-flight requests (builder.rs:445-474) and then runs application cleanup, which includes the generated cron worker join. A d",
+      "net_line_delta": 0
+    },
+    {
+      "id": "W3-H4-F5",
+      "severity": "important",
+      "location": "crates/sc-runtime-desktop/src/plugin.rs:59",
+      "summary": "The handler ignores the requested exit code in RunEvent::ExitRequested, prevents that exit and re-exits with 0 whenever shutdown succeeds. In the generated desktop app, open() manages the Bridge and then can fail to create the window; template/crates/desktop/src/main.rs calls app.exit(1), and the pr",
+      "net_line_delta": 0
+    },
+    {
+      "id": "W3-H4-F6",
+      "severity": "important",
+      "location": "crates/sc-runtime-desktop/Cargo.toml:18",
+      "summary": "Production code calls tokio::time::timeout (bridge.rs:120 and 141) but the normal dependency does not enable `time`. It compiles only because sc-transport enables it through feature unification (and the dev-dependency does in tests).",
+      "net_line_delta": 0
+    },
+    {
+      "id": "W3-H4-F7",
+      "severity": "minor",
+      "location": "crates/sc-runtime-desktop/src/bridge.rs:49",
+      "summary": "Both failed-start arms (lines 49-55 and 56-66) do the same thing: one final health probe, attach if reachable, otherwise return the startup error. It is written twice.",
+      "net_line_delta": -6
+    },
+    {
+      "id": "W3-H4-F8",
+      "severity": "minor",
+      "location": "crates/sc-runtime-desktop/src/plugin.rs:18",
+      "summary": "The helper is generic and returns the bridge it was given, but the only production caller discards it (`_bridge`). The generic and the tuple carry nothing.",
+      "net_line_delta": -5
+    },
+    {
+      "id": "W3-H4-F9",
+      "severity": "minor",
+      "location": "crates/sc-runtime-desktop/src/bridge.rs:77",
+      "summary": "transport() already maps every TransportError, giving daemon-down the Unavailable kind and everything else Internal while keeping the stable TRANSPORT.* code, endpoint and cause. This second mapping replaces the code with DESKTOP.CLIENT, so a timeout and a decode failure look the same, and the same ",
+      "net_line_delta": -2
+    },
+    {
+      "id": "W3-H4-F10",
+      "severity": "minor",
+      "location": "crates/sc-runtime-desktop/src/plugin.rs:57",
+      "summary": "A shutdown failure (DESKTOP.HOST_FAILED or DESKTOP.HOST_PANICKED with the host's message) is reduced to exit status 1 and its code and message are dropped. run-phase-j.9.11 removed the eprintln! from the library, and the plugin offers the application no other way to observe the error.",
+      "net_line_delta": 0
+    },
+    {
+      "id": "W3-H4-F11",
+      "severity": "minor",
+      "location": "crates/sc-runtime-desktop/README.md:26",
+      "summary": "This README ships on crates.io and names a plan spike and a tracking bead (run-phase-j.11, line 29) that a consumer cannot resolve.",
+      "net_line_delta": 0
+    }
+  ],
+  "net_line_delta": -13
+}
