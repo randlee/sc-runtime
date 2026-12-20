@@ -1,8 +1,5 @@
 //! SIGINT, SIGTERM, Windows Ctrl-C/Ctrl-Break, and the application's cancellation token.
 
-use crate::constants::DRAIN_TIMEOUT;
-use std::time::Duration;
-
 #[cfg(test)]
 use tokio::sync::oneshot;
 use tokio_util::sync::CancellationToken;
@@ -16,8 +13,6 @@ pub(crate) struct RunControl {
     /// because a process signal would stop every fixture in the test binary.
     /// The shutdown sequence after the trigger is the same either way.
     pub(crate) listen_for_signals: bool,
-    /// Bound on in-flight work after the shutdown trigger.
-    pub(crate) drain: Duration,
     /// Unit tests drive drain expiry without pausing a runtime doing real I/O.
     #[cfg(test)]
     pub(crate) drain_test: Option<crate::router::DrainTestControl>,
@@ -30,7 +25,6 @@ impl RunControl {
         Self {
             on_bound: None,
             listen_for_signals: true,
-            drain: DRAIN_TIMEOUT,
             #[cfg(test)]
             drain_test: None,
             #[cfg(test)]
