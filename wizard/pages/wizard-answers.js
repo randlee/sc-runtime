@@ -16,6 +16,8 @@
     mcp: true,
     cron: false,
     licence: "MIT",
+    ui: "none",
+    mcp_app: false,
   };
 
   function isPlainObject(v) {
