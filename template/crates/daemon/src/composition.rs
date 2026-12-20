@@ -24,7 +24,7 @@ pub async fn run(
     #[cfg(feature = "cron")]
     let cron_logger = observability.logger();
     #[cfg(feature = "cron")]
-    let cron_cancel = worker_token(&shutdown);
+    let cron_cancel = shutdown.child_token();
     #[cfg(feature = "cron")]
     let (worker_tx, worker_rx) = tokio::sync::oneshot::channel::<(
         CancellationToken,
@@ -81,11 +81,6 @@ pub async fn run(
             .await
             .map_err(|error| crate::agent_error::runtime_error(&error))
     }
-}
-
-#[cfg(feature = "cron")]
-fn worker_token(shutdown: &CancellationToken) -> CancellationToken {
-    shutdown.child_token()
 }
 
 #[cfg(feature = "cron")]
@@ -359,22 +354,12 @@ mod startup_tests {
 
     #[cfg(feature = "cron")]
     #[tokio::test(start_paused = true)]
-    async fn shutdown_cancels_the_cron_worker_before_cleanup() {
-        let shutdown = tokio_util::sync::CancellationToken::new();
-        let worker = super::worker_token(&shutdown);
-        assert!(!worker.is_cancelled());
-        shutdown.cancel();
-        assert!(worker.is_cancelled());
-    }
-
-    #[cfg(feature = "cron")]
-    #[tokio::test(start_paused = true)]
     async fn cron_join_deadline_runs_during_daemon_drain() {
         use std::future::Future;
         use std::task::Poll;
 
         let shutdown = tokio_util::sync::CancellationToken::new();
-        let cancel = super::worker_token(&shutdown);
+        let cancel = shutdown.child_token();
         let (entered, started) = tokio::sync::oneshot::channel();
         let (lifetime, mut dropped) = tokio::sync::oneshot::channel::<()>();
         let worker = tokio::spawn(async move {
