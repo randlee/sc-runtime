@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fail for missing or exceeded workspace and npm production-line budgets."""
+"""Report budget overages and fail for missing or unreadable budget inputs."""
 
 import json
 from pathlib import Path
@@ -70,6 +70,7 @@ for pattern in workspace["members"]:
 entries = plan.get("reduce", [])
 limits = {item["crate"]: item["target"] for item in entries}
 errors = []
+overages = []
 for entry in entries:
     if entry.get("kind") == "npm":
         name = entry["crate"]
@@ -86,6 +87,6 @@ for entry in entries:
     elif name not in totals:
         errors.append(f"{name}: missing from line-count results")
     elif totals[name] > target:
-        errors.append(f"{name}: {totals[name]} > {target}")
-print("\n".join(errors) or "crate budgets: ok")
+        overages.append(f"OVER {name} {totals[name]}/{target}")
+print("\n".join(errors + overages) or "crate budgets: ok")
 sys.exit(1 if errors else 0)

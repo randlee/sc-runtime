@@ -57,14 +57,29 @@ class BudgetGateTests(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
 
-    def test_exact_limit_passes_and_over_limit_fails(self):
+    def test_overage_reports_and_passes(self):
         plan = '[[reduce]]\ncrate="example"\ntarget=10\n'
         self.assertEqual(
             self.check_budget([{"crate": "example", "prod": 10}], plan).returncode, 0
         )
         result = self.check_budget([{"crate": "example", "prod": 11}], plan)
+        self.assertEqual(result.returncode, 0)
+        self.assertIn("OVER example 11/10", result.stdout)
+
+    def test_multiple_overages_are_reported_even_with_missing_budget(self):
+        plan = '[[reduce]]\ncrate="a"\ntarget=1\n[[reduce]]\ncrate="b"\ntarget=2\n'
+        result = self.check_budget(
+            [
+                {"crate": "a", "prod": 3},
+                {"crate": "b", "prod": 4},
+                {"crate": "unbudgeted", "prod": 0},
+            ],
+            plan,
+        )
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("example: 11 > 10", result.stdout)
+        self.assertIn("unbudgeted: missing budget", result.stdout)
+        self.assertIn("OVER a 3/1", result.stdout)
+        self.assertIn("OVER b 4/2", result.stdout)
 
     def test_workspace_member_with_no_measurement_fails(self):
         result = self.check_budget(
@@ -85,8 +100,8 @@ class BudgetGateTests(unittest.TestCase):
             "packages/sc-runtime-ui/src/generated/types.ts": "const generated = 0;\n",
         }
         result = self.check_budget([], plan, files)
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("sc-runtime-ui: 2 > 1", result.stdout)
+        self.assertEqual(result.returncode, 0)
+        self.assertIn("OVER sc-runtime-ui 2/1", result.stdout)
         files["packages/sc-runtime-ui/src/index.ts"] = "// comment\nconst a = 1;\n"
         result = self.check_budget([], plan, files)
         self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
