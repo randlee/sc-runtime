@@ -24,6 +24,8 @@ pub async fn run(
     #[cfg(feature = "cron")]
     let cron_logger = observability.logger();
     #[cfg(feature = "cron")]
+    let cron_cancel = worker_token(&shutdown);
+    #[cfg(feature = "cron")]
     let (worker_tx, worker_rx) = tokio::sync::oneshot::channel::<(
         CancellationToken,
         tokio::task::JoinHandle<Result<(), sc_cron::CronError>>,
@@ -45,7 +47,7 @@ pub async fn run(
                 )?;
                 #[cfg(feature = "cron")]
                 {
-                    let cancel = CancellationToken::new();
+                    let cancel = cron_cancel;
                     let worker_cancel = cancel.clone();
                     let worker = tokio::spawn(async move { cron.run(worker_cancel).await });
                     let _ = worker_tx.send((cancel, worker));
@@ -74,6 +76,11 @@ pub async fn run(
             .await
             .map_err(|error| crate::agent_error::runtime_error(&error))
     }
+}
+
+#[cfg(feature = "cron")]
+fn worker_token(shutdown: &CancellationToken) -> CancellationToken {
+    shutdown.child_token()
 }
 
 #[cfg(feature = "cron")]
@@ -335,6 +342,16 @@ mod readiness_tests {
 #[cfg(test)]
 mod startup_tests {
     use super::resolve_ui_path;
+
+    #[cfg(feature = "cron")]
+    #[tokio::test(start_paused = true)]
+    async fn shutdown_cancels_the_cron_worker_before_cleanup() {
+        let shutdown = tokio_util::sync::CancellationToken::new();
+        let worker = super::worker_token(&shutdown);
+        assert!(!worker.is_cancelled());
+        shutdown.cancel();
+        assert!(worker.is_cancelled());
+    }
 
     #[test]
     fn ui_dir_relative_resolves_against_config_file() {
