@@ -1,7 +1,5 @@
 [package]
 name = "sc-runtime"
-# Core router tests in tests/{host,ui,openapi}.rs are included by lib.rs.
-autotests = false
 version.workspace = true
 authors.workspace = true
 edition.workspace = true
@@ -48,27 +46,3 @@ tower = { version = "0.5", features = ["util"] }
 sc-command = { workspace = true, features = ["test-util"] }
 reqwest = { version = "0.13", default-features = false, features = ["json"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "time", "test-util", "process"] }
-
-[[test]]
-name = "assembly"
-path = "tests/assembly.rs"
-required-features = ["test-util"]
-
-[[test]]
-name = "signals"
-path = "tests/signals.rs"
-required-features = ["test-util"]
-
-[[test]]
-name = "windows_console"
-path = "tests/windows_console.rs"
-required-features = ["test-util"]
-
-[[test]]
-name = "observability_contract"
-path = "tests/observability_contract.rs"
-
-[[test]]
-name = "sse"
-path = "tests/sse.rs"
-required-features = ["test-util"]

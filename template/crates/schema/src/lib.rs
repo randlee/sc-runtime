@@ -87,6 +87,9 @@ pub const MAX_ROW_PAYLOAD_BYTES: usize = 1024 * 1024;
 /// Table shared by the generated widget stores.
 pub const WIDGETS_TABLE: &str = "widgets";
 
+/// Name of the database schema documentation folder.
+pub const STORE_NAME: &str = "widgets";
+
 /// How to open one engine's database.
 ///
 /// The target keeps a SQLite filesystem path distinct from a Postgres URL and

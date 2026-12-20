@@ -1,4 +1,6 @@
 //! Real-I/O stream handshakes; no sleeps or timing assertions.
+#![cfg(feature = "test-util")]
+
 use axum::{
     response::{Sse, sse::Event},
     routing::get,

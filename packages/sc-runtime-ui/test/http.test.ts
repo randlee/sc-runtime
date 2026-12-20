@@ -86,6 +86,9 @@ describe("httpClient", () => {
   });
   it("returns unreachable for a non-envelope body", async () => {
     const client = httpClient("", async () => Response.json({ nope: true }));
-    expect((await client.call("x", {})).error?.code).toBe("CLIENT.UNREACHABLE");
+    expect((await client.call("x", {})).error).toMatchObject({
+      code: "CLIENT.UNREACHABLE",
+      message: "Response was not an envelope",
+    });
   });
 });

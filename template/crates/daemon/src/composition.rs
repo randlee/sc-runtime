@@ -162,14 +162,11 @@ mod readiness_tests {
 
     #[test]
     fn reports_bound_tcp_address_and_unix_socket() {
-        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-        let address = listener.local_addr().unwrap();
-        assert_ne!(address.port(), 0);
+        let address = "127.0.0.1:1234".parse().unwrap();
         assert_eq!(
             readiness_line(&Endpoint::Tcp(address)),
-            format!("listening on http://{address}")
+            "listening on http://127.0.0.1:1234"
         );
-        println!("{}", readiness_line(&Endpoint::Tcp(address)));
         assert_eq!(
             readiness_line(&Endpoint::Uds("daemon.sock".into())),
             "listening on uds:daemon.sock"

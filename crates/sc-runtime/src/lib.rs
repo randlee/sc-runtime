@@ -68,15 +68,5 @@ pub mod testing;
 #[doc(hidden)]
 pub use builder::{NeedRoutes, NeedStores, Ready};
 
-#[cfg(all(test, feature = "test-util"))]
+#[cfg(test)]
 mod tests;
-
-#[cfg(test)]
-#[path = "../tests/host.rs"]
-mod host_tests;
-#[cfg(test)]
-#[path = "../tests/openapi.rs"]
-mod openapi_tests;
-#[cfg(test)]
-#[path = "../tests/ui.rs"]
-mod ui_tests;

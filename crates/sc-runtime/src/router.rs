@@ -19,7 +19,7 @@ use axum::Extension;
 use axum::Json;
 use axum::body::{Body, to_bytes};
 use axum::extract::{MatchedPath, Request};
-use axum::http::{header, uri::Authority};
+use axum::http::{HeaderValue, header, uri::Authority};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
@@ -34,10 +34,12 @@ use utoipa::openapi::OpenApi;
 use utoipa::{PartialSchema, ToSchema};
 use utoipa_axum::router::OpenApiRouter;
 
+use crate::config::host_authority;
 use crate::error::RuntimeError;
+use crate::mcp_input::media_type;
 
 /// Per-router request metrics and request-id sequence (not process-global).
-#[derive(Clone, Default)]
+#[derive(Clone)]
 pub(crate) struct RequestMetrics {
     inner: Arc<RequestMetricsInner>,
 }
@@ -100,19 +102,19 @@ fn accepted_request_id(value: &str) -> bool {
             .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_')
 }
 
-fn request_id_from(request: &Request, metrics: &RequestMetrics) -> String {
+fn request_id_from(request: &Request, metrics: &RequestMetrics) -> HeaderValue {
     request
         .headers()
         .get(REQUEST_ID)
-        .and_then(|value| value.to_str().ok())
-        .filter(|value| accepted_request_id(value))
-        .map(str::to_owned)
+        .filter(|value| value.to_str().is_ok_and(accepted_request_id))
+        .cloned()
         .unwrap_or_else(|| {
             let tick = metrics
                 .inner
                 .next_request_id
                 .fetch_add(1, Ordering::Relaxed);
-            format!("req-{tick}")
+            HeaderValue::try_from(format!("req-{tick}"))
+                .unwrap_or(HeaderValue::from_static("req-0"))
         })
 }
 
@@ -133,10 +135,9 @@ async fn stamp_request_id(
     mut request: Request,
     next: Next,
 ) -> Response {
-    let id = request_id_from(&request, &metrics);
-    if let Ok(value) = axum::http::HeaderValue::from_str(&id) {
-        request.headers_mut().insert(REQUEST_ID, value);
-    }
+    let value = request_id_from(&request, &metrics);
+    let id = value.to_str().unwrap_or("req-0");
+    request.headers_mut().insert(REQUEST_ID, value.clone());
     let method = request.method().as_str().to_owned();
     let path = request
         .extensions()
@@ -144,7 +145,7 @@ async fn stamp_request_id(
         .map_or("<unmatched>", MatchedPath::as_str)
         .to_owned();
     let started = tokio::time::Instant::now();
-    if let Some(event) = request_event(logger.service_name(), &id, &method, &path, None) {
+    if let Some(event) = request_event(logger.service_name(), id, &method, &path, None) {
         let _ = logger.emit(event);
     }
     let mut response = next.run(request).await;
@@ -159,16 +160,14 @@ async fn stamp_request_id(
     let elapsed = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
     if let Some(event) = request_event(
         logger.service_name(),
-        &id,
+        id,
         &method,
         &path,
         Some((response.status(), elapsed, code)),
     ) {
         let _ = logger.emit(event);
     }
-    if let Ok(value) = axum::http::HeaderValue::from_str(&id) {
-        response.headers_mut().insert(REQUEST_ID, value);
-    }
+    response.headers_mut().insert(REQUEST_ID, value);
     response
 }
 
@@ -246,13 +245,12 @@ pub(crate) fn with_runtime_routes(
     drain: &CancellationToken,
 ) -> Result<axum::Router, RuntimeError> {
     let (router, mut api) = openapi.split_for_parts();
-    let router = end_streams_on_drain(
-        router.layer(axum::middleware::from_fn(invalid_input_envelopes)),
-        drain.clone(),
-    );
-    if let Some(path) = reserved_conflict(&api, check_mcp) {
-        return Err(RuntimeError::route_conflict(path));
-    }
+    let router = if router.has_routes() {
+        router.route_layer(axum::middleware::from_fn(invalid_input_envelopes))
+    } else {
+        router
+    };
+    let router = end_streams_on_drain(router, drain.clone());
     for path in reserved_paths(check_mcp) {
         let conflicts = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             if path == MCP {
@@ -284,21 +282,29 @@ pub(crate) fn with_runtime_routes(
         )
         .route(HEALTH, get(health))
         .route(METRICS, get(metrics));
-    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| reserved.merge(router)))
-        .map_err(|payload| route_conflict_or_resume(HEALTH, payload))
+    Ok(reserved.merge(router))
 }
+
+#[derive(ToSchema)]
+#[schema(value_type = Value)]
+struct AnyData(());
 
 fn declare_runtime_envelopes(api: &mut OpenApi) {
     use utoipa::openapi::{Ref, content::ContentBuilder, response::ResponseBuilder};
+    api.paths.paths.remove(HEALTH);
     api.merge(
         OpenApiRouter::<()>::new()
             .routes(utoipa_axum::routes!(health))
             .into_openapi(),
     );
+    let mut schemas = vec![("Envelope".into(), Envelope::<AnyData>::schema())];
+    Envelope::<AnyData>::schemas(&mut schemas);
+    // The success branch embeds its payload schema directly.
+    schemas.retain(|(name, _)| name != AnyData::name().as_ref());
     api.components
         .get_or_insert_default()
         .schemas
-        .insert("Envelope".into(), Envelope::<HealthBody>::schema());
+        .extend(schemas);
     let envelope = ResponseBuilder::new()
         .description("Runtime failure")
         .content(
@@ -340,7 +346,7 @@ pub(crate) fn end_streams_on_drain(router: axum::Router, drain: CancellationToke
     router.layer(axum::middleware::map_response(move |response: Response| {
         let drain = drain.clone();
         async move {
-            if media_type(&response)
+            if media_type(response.headers())
                 .is_some_and(|value| value.eq_ignore_ascii_case("text/event-stream"))
             {
                 let (parts, body) = response.into_parts();
@@ -355,34 +361,31 @@ pub(crate) fn end_streams_on_drain(router: axum::Router, drain: CancellationToke
     }))
 }
 
-fn media_type(response: &Response) -> Option<&str> {
-    response
-        .headers()
-        .get(header::CONTENT_TYPE)?
-        .to_str()
-        .ok()?
-        .split(';')
-        .next()
-        .map(str::trim)
-}
-
-/// Only axum's nonempty plain-text input rejections become INPUT.INVALID.
+/// Converts non-JSON client errors from project routes to runtime envelopes.
 pub(crate) async fn invalid_input_envelopes(request: Request, next: Next) -> Response {
     let response = next.run(request).await;
-    if !matches!(response.status().as_u16(), 400 | 413 | 415 | 422)
-        || !media_type(&response).is_some_and(|value| value.eq_ignore_ascii_case("text/plain"))
+    if !response.status().is_client_error()
+        || media_type(response.headers())
+            .is_some_and(|value| value.eq_ignore_ascii_case("application/json"))
     {
         return response;
     }
     let (parts, body) = response.into_parts();
     match to_bytes(body, crate::constants::INVALID_INPUT_BODY_LIMIT).await {
-        Ok(bytes) if !bytes.is_empty() => Envelope::<()>::failure(OpError::from_code(
-            ErrorKind::InvalidInput,
-            sc_command::CODE_INPUT_INVALID,
-            String::from_utf8_lossy(&bytes),
-        ))
-        .into_response(),
-        Ok(bytes) => Response::from_parts(parts, Body::from(bytes)),
+        Ok(bytes) => {
+            let reason = parts.status.canonical_reason().unwrap_or("Client Error");
+            let message = if bytes.is_empty() {
+                reason.into()
+            } else {
+                String::from_utf8_lossy(&bytes)
+            };
+            Envelope::<()>::failure(OpError::from_code(
+                ErrorKind::InvalidInput,
+                sc_command::CODE_INPUT_INVALID,
+                message,
+            ))
+            .into_response()
+        }
         Err(error) => Response::from_parts(
             parts,
             Body::from_stream(futures_util::stream::once(async {
@@ -400,32 +403,11 @@ pub(crate) fn with_ui(router: axum::Router, dir: &std::path::Path) -> axum::Rout
     )
 }
 
-pub(crate) fn validate_config(config: &crate::DaemonConfig) -> Result<(), RuntimeError> {
-    if config.ui_dir.as_ref().is_some_and(|dir| dir.is_relative()) {
-        return Err(RuntimeError::ui_dir_relative());
-    }
-    for host in &config.allowed_hosts {
-        host_authority(host).ok_or_else(|| RuntimeError::host_entry_invalid(host))?;
-    }
-    Ok(())
-}
-
-fn host_authority(value: &str) -> Option<Authority> {
-    let authority = value.parse::<Authority>().ok()?;
-    let suffix = value.strip_prefix(authority.host())?;
-    (suffix.is_empty() || (suffix.starts_with(':') && authority.port_u16().is_some()))
-        .then_some(authority)
-}
-
-/// Parses the configured authorities once; startup already rejected invalid entries.
-pub(crate) fn with_host_check(router: axum::Router, allowed: &[String]) -> axum::Router {
+/// Applies the parsed configuration to the TCP router.
+pub(crate) fn with_host_check(router: axum::Router, allowed: Vec<Authority>) -> axum::Router {
     if allowed.is_empty() {
         return router;
     }
-    let allowed: Vec<_> = allowed
-        .iter()
-        .filter_map(|value| host_authority(value))
-        .collect();
     router.layer(axum::middleware::from_fn(
         move |request: Request, next: Next| {
             let host = request
@@ -633,18 +615,10 @@ where
     router.nest_service(MCP, service)
 }
 
-fn reserved_conflict(spec: &OpenApi, check_mcp: bool) -> Option<&'static str> {
-    reserved_paths(check_mcp).find(|path| spec_has_path(spec, path))
-}
-
 pub(crate) fn reserved_paths(check_mcp: bool) -> impl Iterator<Item = &'static str> {
     [HEALTH, OPENAPI, METRICS]
         .into_iter()
         .chain(check_mcp.then_some(MCP))
-}
-
-fn spec_has_path(spec: &OpenApi, reserved: &str) -> bool {
-    spec.paths.paths.keys().any(|path| path == reserved)
 }
 
 #[cfg(test)]

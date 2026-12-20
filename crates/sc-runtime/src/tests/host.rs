@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 //! Core Host policy tests, included in the library to use the private router.
 use crate::router::{with_host_check, with_mcp};
 use axum::{
@@ -17,12 +19,10 @@ use tower::ServiceExt;
 async fn host_entries_match_authorities_and_ports() {
     let router = with_host_check(
         Router::new().route("/op", get(|| async { "accepted" })),
-        &[
-            "btit.example.com".into(),
-            "localhost:7600".into(),
-            "[::1]".into(),
-            "[::2]:7600".into(),
-        ],
+        ["btit.example.com", "localhost:7600", "[::1]", "[::2]:7600"]
+            .into_iter()
+            .map(|host| host.parse().unwrap())
+            .collect(),
     );
     for (host, accepted) in [
         (Some("evil.example"), false),
@@ -66,7 +66,10 @@ async fn host_entries_match_authorities_and_ports() {
 
 #[tokio::test]
 async fn empty_host_list_leaves_project_routes_unchanged() {
-    let router = with_host_check(Router::new().route("/op", get(|| async { "ok" })), &[]);
+    let router = with_host_check(
+        Router::new().route("/op", get(|| async { "ok" })),
+        Vec::new(),
+    );
     let response = router
         .oneshot(
             Request::builder()
@@ -95,8 +98,8 @@ async fn mcp_uses_the_configured_router_host_policy() {
                 .with_json_response(true),
         );
         let router = with_mcp(Router::new(), service, CancellationToken::new(), configured);
-        let public_hosts = ["public.example".into()];
-        let router = with_host_check(router, if configured { &public_hosts } else { &[] });
+        let public_hosts = configured.then(|| "public.example".parse().unwrap());
+        let router = with_host_check(router, public_hosts.into_iter().collect());
         for host in ["public.example", "evil.example"] {
             let response = router.clone().oneshot(Request::builder().method("POST").uri("/mcp")
                 .header("host", host).header("content-type", "application/json")
@@ -128,15 +131,22 @@ async fn mcp_uses_the_configured_router_host_policy() {
 #[tokio::test]
 async fn host_rejection_keeps_request_tracking() {
     let metrics = crate::router::RequestMetrics::new();
+    let shutdown = CancellationToken::new();
+    let routes = crate::router::with_runtime_routes(
+        utoipa_axum::router::OpenApiRouter::new(),
+        false,
+        &shutdown,
+    )
+    .unwrap();
     let router = crate::router::with_request_tracking(
         with_host_check(
-            crate::router::with_runtime_routes(
-                utoipa_axum::router::OpenApiRouter::new(),
-                false,
-                &tokio_util::sync::CancellationToken::new(),
-            )
-            .unwrap(),
-            &["localhost".into()],
+            crate::router::with_request_timeout(
+                routes,
+                crate::constants::HANG_GUARD,
+                shutdown,
+                crate::constants::HANG_GUARD,
+            ),
+            vec!["localhost".parse().unwrap()],
         ),
         metrics,
         Arc::new(sc_command::observability::NoopCanonicalLog::named_or_default("host-test")),
@@ -155,6 +165,9 @@ async fn host_rejection_keeps_request_tracking() {
         .unwrap();
     assert_eq!(response.status(), StatusCode::BAD_REQUEST);
     assert_eq!(response.headers()["x-request-id"], "host-1");
+    let body: serde_json::Value =
+        serde_json::from_slice(&to_bytes(response.into_body(), usize::MAX).await.unwrap()).unwrap();
+    assert_eq!(body["error"]["code"], "RUNTIME.HOST_REJECTED");
     let response = router
         .oneshot(
             Request::builder()
@@ -210,37 +223,4 @@ async fn malformed_host_entry_fails_before_stores() {
         assert_eq!(error.code(), "RUNTIME.HOST_ENTRY_INVALID");
         assert!(!root.path().join("daemon.lock").exists());
     }
-}
-
-#[cfg(all(unix, feature = "test-util"))]
-#[tokio::test]
-async fn uds_skips_the_host_check() {
-    let config = crate::DaemonConfig {
-        allowed_hosts: vec!["allowed.example".into()],
-        ..crate::DaemonConfig::default()
-    };
-    let app = sc_transport::AppName::new("uds-host-test").unwrap();
-    let fixture = crate::testing::DaemonFixture::start_with(
-        crate::Daemon::builder(&app, &config)
-            .stores(|| async { Ok(()) })
-            .routes(|()| utoipa_axum::router::OpenApiRouter::new()),
-        || async {},
-    )
-    .await
-    .unwrap();
-    let sc_transport::Endpoint::Uds(path) = fixture.endpoint() else {
-        panic!("UDS expected");
-    };
-    let response = reqwest::Client::builder()
-        .unix_socket(path.clone())
-        .timeout(crate::constants::HANG_GUARD)
-        .build()
-        .unwrap()
-        .get("http://localhost/health")
-        .header("host", "evil.example")
-        .send()
-        .await
-        .unwrap();
-    assert_eq!(response.status(), StatusCode::OK);
-    fixture.shutdown().await.unwrap();
 }

@@ -2,7 +2,7 @@
 
 use axum::body::{Body, Bytes};
 use axum::extract::Request;
-use axum::http::{Method, StatusCode, header, request::Parts};
+use axum::http::{HeaderMap, Method, StatusCode, header, request::Parts};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 
@@ -25,17 +25,19 @@ pub fn mcp_request_body(parts: &Parts) -> Option<&[u8]> {
         .map(|body| body.0.as_ref())
 }
 
+pub(crate) fn media_type(headers: &HeaderMap) -> Option<&str> {
+    headers
+        .get(header::CONTENT_TYPE)?
+        .to_str()
+        .ok()?
+        .split(';')
+        .next()
+        .map(str::trim)
+}
+
 pub(crate) async fn retain(request: Request, next: Next, limit: usize) -> Response {
-    let json = request
-        .headers()
-        .get(header::CONTENT_TYPE)
-        .and_then(|value| value.to_str().ok())
-        .is_some_and(|value| {
-            value
-                .split(';')
-                .next()
-                .is_some_and(|mime| mime.trim().eq_ignore_ascii_case("application/json"))
-        });
+    let json = media_type(request.headers())
+        .is_some_and(|value| value.eq_ignore_ascii_case("application/json"));
     if request.method() != Method::POST || !json {
         return next.run(request).await;
     }

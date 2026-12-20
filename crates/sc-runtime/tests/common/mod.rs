@@ -30,7 +30,7 @@ fn ephemeral_tcp() -> std::net::SocketAddr {
 
 #[allow(dead_code)]
 pub fn http(endpoint: &Endpoint) -> reqwest::Client {
-    let builder = reqwest::Client::builder();
+    let builder = reqwest::Client::builder().timeout(hexide_testing::HANG_GUARD);
     #[cfg(unix)]
     let builder = if let Endpoint::Uds(path) = endpoint {
         builder.unix_socket(path.clone())

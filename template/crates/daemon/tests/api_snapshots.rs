@@ -50,6 +50,40 @@ fn no_empty_descriptions() {
             }
         }
     }
+    fn described_schema(name: &str, schema: &Value) {
+        let schema = schema["oneOf"]
+            .as_array()
+            .and_then(|options| options.iter().find(|option| option["type"] != "null"))
+            .unwrap_or(schema);
+        described(name, schema);
+        if let Some(properties) = schema["properties"].as_object() {
+            for (field, property) in properties {
+                described_schema(&format!("{name}.{field}"), property);
+            }
+        }
+    }
+
+    for (name, schema) in openapi["components"]["schemas"]
+        .as_object()
+        .expect("schemas")
+    {
+        // Runtime envelopes and readiness are supplied by framework crates.
+        if name.starts_with("Envelope")
+            || matches!(
+                name.as_str(),
+                "ErrorKind" | "OpError" | "ReadyBody" | "TupleUnit"
+            )
+        {
+            continue;
+        }
+        // The cron list's item schema is inlined rather than a component.
+        let schema = if name == "Vec" {
+            &schema["items"]
+        } else {
+            schema
+        };
+        described_schema(name, schema);
+    }
     if daemon::MCP_ENABLED {
         let tools: Vec<Value> =
             serde_json::from_str(&committed("mcp-tools.json")).expect("MCP tools");

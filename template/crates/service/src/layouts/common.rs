@@ -76,12 +76,8 @@ pub async fn ready(stores: &Stores) -> Result<(), OpError> {
 /// Returns `INPUT.INVALID` when `name` is empty or only whitespace, and an
 /// internal error when the insert fails.
 pub async fn create_widget(stores: &Stores, input: CreateWidget) -> Result<Widget, OpError> {
-    let name = input.name.as_str();
-    input
-        .name
-        .validate_nonempty()
-        .map_err(api_types::input_error)?;
-    let row = stores.insert_widget_row(name).await?;
+    let name = WidgetName::parse(input.name.as_str())?;
+    let row = stores.insert_widget_row(name.as_str()).await?;
     Ok(stored_widget(row))
 }
 

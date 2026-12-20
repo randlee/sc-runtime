@@ -1,4 +1,5 @@
 //! Process-signal proofs. They start a daemon only when the isolated-CI marker is set.
+#![cfg(feature = "test-util")]
 
 mod common;
 
@@ -265,7 +266,10 @@ impl ChildGuard {
     async fn kill_and_reap(&mut self) {
         if let Some(mut child) = self.child.take() {
             let _ = child.start_kill();
-            let _ = child.wait().await;
+            tokio::time::timeout(common::HANG_GUARD, child.wait())
+                .await
+                .expect("killed child reap guard")
+                .expect("reap killed child");
         }
     }
 }
@@ -351,17 +355,15 @@ async fn drive_signal(signal: &str) {
     )
     .await;
     let client = http_client(&endpoint);
-    let request = tokio::spawn({
+    let mut request = tokio::spawn({
         let endpoint = endpoint.clone();
         async move {
             client
                 .get(request_url(&endpoint))
                 .send()
-                .await
-                .expect("slow request")
+                .await?
                 .text()
                 .await
-                .expect("body")
         }
     });
     let mut inflight = expect_sync(
@@ -389,7 +391,14 @@ async fn drive_signal(signal: &str) {
     tokio::io::AsyncWriteExt::flush(&mut inflight)
         .await
         .expect("flush release");
-    let body = request.await.expect("request task");
+    let body = match tokio::time::timeout(common::HANG_GUARD, &mut request).await {
+        Ok(Ok(Ok(body))) => body,
+        failure => {
+            request.abort();
+            child.kill_and_reap().await;
+            panic!("drain response failed after stopping and reaping the child: {failure:?}");
+        }
+    };
     assert_eq!(body, "done");
     let finished = child.wait_or_kill(common::HANG_GUARD).await;
     assert!(finished.success(), "child status {finished}");
