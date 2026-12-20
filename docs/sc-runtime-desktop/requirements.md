@@ -1,6 +1,6 @@
 # `sc-runtime-desktop` Requirements
 
-**ID Range:** REQ-DSK-0001 to REQ-DSK-0003  
+**ID Range:** REQ-DSK-0001 to REQ-DSK-0004  
 **Status:** Proposed  
 **Created:** 2026-12-19  
 **Last Updated:** 2026-12-20  
@@ -18,7 +18,7 @@ The desktop window is a client of the daemon. `Bridge` attaches to a running dae
 
 | Range | Area | Scope |
 |---|---|---|
-| REQ-DSK-0001 to REQ-DSK-0003 | Requirements | - |
+| REQ-DSK-0001 to REQ-DSK-0004 | Requirements | - |
 
 ---
 
@@ -95,7 +95,7 @@ One crate keeps the desktop shell free of operation logic, so desktop calls retu
 ## REQ-DSK-0002: Desktop shell passes through the host's error and reports bridge-detected failures and a timed-out `call` with their own codes
 
 **Status:** Proposed  
-**Version:** 1.3.0  
+**Version:** 1.4.0  
 
 ### Requirement Statement
 
@@ -108,7 +108,7 @@ One crate keeps the desktop shell free of operation logic, so desktop calls retu
 
 ### Rationale
 
-A panicked host is a failure only the bridge can see, so it is reported as `DESKTOP.HOST_FAILED` with the panic text as its cause; a separate panic code added a code without a different recovery (ruling R3-F2, bead run-phase-j.246.6). A host that fails at startup reports its own typed code (for example `RUNTIME.LOCK_HELD` from the template's `StartupError`), with its own cause and recovery; returning that `OpError` unchanged at top level lets callers and tests act on the real cause instead of digging it out of a wrapper (wave-architect ruling, bead run-phase-j.10.22, finding .225, superseding run-phase-j.245). `DESKTOP.HOST_FAILED` is reserved for failures only the bridge can see: a panicked host task, a host that ended `Ok` before binding, and a daemon that does not bind the endpoint before the bridge's startup deadline (the deadline case is kept in prose because the record is at its four-statement limit). A transport timeout does not tell the caller whether the daemon committed the request; reporting it as an internal failure invites a retry that can repeat a non-idempotent operation (finding run-phase-j.221, from closed run-phase-j.135). Other transport errors keep their stable `TRANSPORT.*` code.
+A panicked host is a failure only the bridge can see, so it is reported as `DESKTOP.HOST_FAILED` with the panic text as its cause; a separate panic code added a code without a different recovery (ruling R3-F2, bead run-phase-j.246.6). A host that fails at startup reports its own typed code (for example `RUNTIME.LOCK_HELD` from the template's `StartupError`), with its own cause and recovery; returning that `OpError` unchanged at top level lets callers and tests act on the real cause instead of digging it out of a wrapper (wave-architect ruling, bead run-phase-j.10.22, finding .225, superseding run-phase-j.245). `DESKTOP.HOST_FAILED` is reserved for failures only the bridge can see: a panicked host task and a host that ended `Ok` before binding. The bridge sets no startup deadline: the bind wait ends when the host signals the ready event (`on_bound`) or the host task ends, so a host that never binds and never exits keeps `attach_or_host` waiting; how a stuck startup is handled is an open owner decision on bead run-phase-j.258 (ruling R3-F4, bead run-phase-j.246.6). The stop deadline of `Bridge::shutdown` is unchanged. A transport timeout does not tell the caller whether the daemon committed the request; reporting it as an internal failure invites a retry that can repeat a non-idempotent operation (finding run-phase-j.221, from closed run-phase-j.135). Other transport errors keep their stable `TRANSPORT.*` code.
 
 ### Success Criteria
 
@@ -117,7 +117,6 @@ A panicked host is a failure only the bridge can see, so it is reported as `DESK
 - [ ] A bridge test whose host closure panics after binding calls `shutdown` and gets an `OpError` with code `DESKTOP.HOST_FAILED` whose cause is the panic text.
 - [ ] A bridge test whose host closure returns an `OpError` with code `RUNTIME.LOCK_HELD` and no daemon answering calls `attach_or_host` and gets a top-level `OpError` with code `RUNTIME.LOCK_HELD`, compared as a code, not a string prefix.
 - [ ] A bridge test whose host closure returns `Ok` before binding calls `attach_or_host` and gets an `OpError` with code `DESKTOP.HOST_FAILED`.
-- [ ] A bridge test whose host never binds, with the startup deadline driven by controlled inputs rather than sleeps, calls `attach_or_host` and gets an `OpError` with code `DESKTOP.HOST_FAILED`.
 - [ ] A bridge test with a fixture daemon that does not answer before the transport timeout calls `call` and gets a failure envelope whose error has kind `Unavailable`, code `DESKTOP.OUTCOME_UNKNOWN` and a suggested action to verify the outcome before retrying; the test drives the timeout with controlled inputs, not sleeps.
 
 ### Dependencies
@@ -138,8 +137,9 @@ A panicked host is a failure only the bridge can see, so it is reported as `DESK
 **Key Considerations:**
 
 - `joined()` in `crates/sc-runtime-desktop/src/bridge.rs` maps a panic (join error) of the host task to `DESKTOP.HOST_FAILED`, with the panic text as the cause; `Bridge::shutdown` and `Bridge::attach_or_host` both join through it.
-- The host closure's future has the output `Result<(), sc_command::OpError>`; `Bridge::attach_or_host` returns the host's `OpError` as is; `host_failed` builds `DESKTOP.HOST_FAILED` only for a panicked host task, the startup deadline and a host that ended `Ok` before binding.
-- The transport timeout of a `Bridge::call` request is `sc_transport::HANDLER_TIMEOUT` (public, 30 s), set through `Client::with_request_timeout`; the desktop crate keeps no private copy of the 30 s value.
+- The host closure's future has the output `Result<(), sc_command::OpError>`; `Bridge::attach_or_host` returns the host's `OpError` as is; `host_failed` builds `DESKTOP.HOST_FAILED` only for a panicked host task and a host that ended `Ok` before binding; the bind wait has no startup deadline (bead run-phase-j.258).
+- The transport timeout of a `Bridge::call` request is `sc_transport::HANDLER_TIMEOUT` plus the private desktop constant `DAEMON_RESPONSE_MARGIN`, set through `Client::with_request_timeout`, so the daemon's own `RUNTIME.REQUEST_TIMEOUT` and `RUNTIME.DRAIN_TIMEOUT` envelopes reach the UI and `DESKTOP.OUTCOME_UNKNOWN` applies only when that client timeout expires (REQ-DSK-0004).
+- The `/health` attach probe of `Bridge::attach_or_host` uses a separate transport client built with `Client::new`, which keeps the short default timeout (2 s), not the `Bridge::call` request client.
 
 ### Test Strategy
 
@@ -207,3 +207,57 @@ The plugin prevents the first exit so a hosted daemon is cancelled and joined be
 **Design Documents:**
 
 - [REQ-DSK-0001](#req-dsk-0001-desktop-shell-attaches-to-or-hosts-the-daemon-forwards-call-and-stops-what-it-hosts) (the desktop shell's shutdown)
+
+---
+
+## REQ-DSK-0004: Desktop request timeout exceeds the daemon handler deadline
+
+**Status:** Proposed  
+**Version:** 1.0.0  
+
+### Requirement Statement
+
+**MUST statements:**
+
+- The transport timeout of a `Bridge::call` request MUST be greater than `sc_transport::HANDLER_TIMEOUT`.
+
+### Rationale
+
+The daemon ends a handler at `HANDLER_TIMEOUT` with its own `RUNTIME.REQUEST_TIMEOUT` envelope, and a draining daemon answers with `RUNTIME.DRAIN_TIMEOUT`. A client timeout equal to the handler deadline can expire first and hide those envelopes behind `DESKTOP.OUTCOME_UNKNOWN`, which tells the user less. A client timeout above the handler deadline lets the daemon's envelope reach the UI, so `DESKTOP.OUTCOME_UNKNOWN` (REQ-DSK-0002) means only that the daemon did not answer (finding run-phase-j.249, bead run-phase-j.246.6).
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A bridge test with a paused-clock fixture daemon whose handler exceeds `HANDLER_TIMEOUT` calls `Bridge::call` and gets a failure envelope with code `RUNTIME.REQUEST_TIMEOUT`, not `DESKTOP.OUTCOME_UNKNOWN`; the test drives time with controlled inputs, not sleeps.
+
+### Dependencies
+
+**Requires:**
+
+- REQ-DSK-0002
+
+### Product Applicability
+
+**Applies To:**
+
+- the crate `sc-runtime-desktop`
+
+### Implementation Notes
+
+**Key Considerations:**
+
+- The request timeout is `sc_transport::HANDLER_TIMEOUT` plus `DAEMON_RESPONSE_MARGIN`, a private constant of `sc-runtime-desktop` (5 s), so the crate adds no public item and no edge to `sc-runtime`. The margin covers sc-runtime's `DRAIN_BACKSTOP` (1 s, `crates/sc-runtime/src/constants.rs`), the time after the drain for connections to close once handlers return (wave-architect ruling, hex-arch-1).
+- The `/health` attach probe keeps the default `Client::new` timeout (REQ-DSK-0002).
+
+### Test Strategy
+
+**Test Types:**
+
+- bridge tests on paused-clock fixture daemons, with no window
+
+### Related Documents
+
+**Design Documents:**
+
+- [REQ-DSK-0002](#req-dsk-0002-desktop-shell-passes-through-the-hosts-error-and-reports-bridge-detected-failures-and-a-timed-out-call-with-their-own-codes) (`DESKTOP.OUTCOME_UNKNOWN` on a timed-out `call`)
