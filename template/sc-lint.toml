@@ -36,12 +36,8 @@ command = ["python3", "-c", "import os, pathlib, subprocess; os.environ['SC_TBLS
 
 {% if ui != "none" %}
 [[tool.sc-lint.test]]
-name = "ui-install"
-command = ["just", "ui-install"]
-
-[[tool.sc-lint.test]]
 name = "ui-unit"
-command = ["bash", "-c", "just ui-types && npm --prefix ui test"]
+command = ["npm", "--prefix", "ui", "test"]
 
 [[tool.sc-lint.test]]
 name = "ui-types"

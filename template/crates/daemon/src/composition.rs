@@ -1,10 +1,11 @@
 //! Application-owned assembly shared by production main and composition tests.
+use std::path::Path;
 use std::{future::Future, io::Write};
 
 use sc_runtime::{DaemonBuilder, NeedRoutes, Ready, RuntimeError};
-use utoipa_axum::router::OpenApiRouter;
 #[cfg(feature = "cron")]
 use tokio_util::sync::CancellationToken;
+use utoipa_axum::router::OpenApiRouter;
 
 /// Runs the application until its runtime shuts down.
 ///
@@ -28,26 +29,28 @@ pub async fn run(
     )>();
     #[cfg(feature = "cron")]
     let mut cron_failure = None;
-    let builder = wire(sc_runtime::Daemon::builder(transport_name, &config.daemon)
-        .logger(observability.logger())
-        .stores(move || async move {
-            let stores = crate::open_stores(targets).await?;
-            #[cfg(feature = "cron")]
-            let cron = crate::cron::open(&cron_config, stores.sqlite_database(), cron_logger)?;
-            let state = RuntimeStores::new(
-                stores,
+    let builder = wire(
+        sc_runtime::Daemon::builder(transport_name, &config.daemon)
+            .logger(observability.logger())
+            .stores(move || async move {
+                let stores = crate::open_stores(targets).await?;
                 #[cfg(feature = "cron")]
-                Some(cron.clone()),
-            )?;
-            #[cfg(feature = "cron")]
-            {
-                let cancel = CancellationToken::new();
-                let worker_cancel = cancel.clone();
-                let worker = tokio::spawn(async move { cron.run(worker_cancel).await });
-                let _ = worker_tx.send((cancel, worker));
-            }
-            Ok(state)
-        }));
+                let cron = crate::cron::open(&cron_config, stores.sqlite_database(), cron_logger)?;
+                let state = RuntimeStores::new(
+                    stores,
+                    #[cfg(feature = "cron")]
+                    Some(cron.clone()),
+                )?;
+                #[cfg(feature = "cron")]
+                {
+                    let cancel = CancellationToken::new();
+                    let worker_cancel = cancel.clone();
+                    let worker = tokio::spawn(async move { cron.run(worker_cancel).await });
+                    let _ = worker_tx.send((cancel, worker));
+                }
+                Ok(state)
+            }),
+    );
     #[cfg(feature = "cron")]
     {
         let result = builder
@@ -76,6 +79,107 @@ pub async fn run(
     }
 }
 
+/// Loads the project configuration and resolves the optional web UI directory.
+///
+/// # Errors
+/// Returns an agent-formatted startup error.
+pub async fn start(endpoint_flag: Option<String>) -> Result<(), String> {
+    let config_name = sc_config::AppName::new(crate::APP_NAME).map_err(|error| {
+        crate::agent_error::format_agent_error(error.code(), error.cause(), error.recovery())
+    })?;
+    let mut config = sc_config::load::<crate::AppConfig>(config_name).map_err(|error| {
+        crate::agent_error::format_agent_error(error.code(), error.cause(), error.recovery())
+    })?;
+    config.daemon.endpoint_flag = endpoint_flag;
+    resolve_ui_dir(&mut config, Path::new("config"))?;
+    let transport_name = sc_transport::AppName::new(crate::APP_NAME)
+        .map_err(|error| crate::agent_error::transport_error(&error))?;
+    let log_root = config.logging.log_root.clone().map_or_else(
+        || {
+            crate::instance_root(&config, &transport_name)
+                .map_err(|error| crate::agent_error::transport_error(&error))
+        },
+        Ok,
+    )?;
+    let observability =
+        crate::observability::Observability::init(crate::APP_NAME, &config.logging, log_root)
+            .map_err(|error| {
+                crate::agent_error::format_agent_error(
+                    "DAEMON.OBSERVABILITY",
+                    error,
+                    "fix logging configuration or sink paths and retry",
+                )
+            })?;
+    let result = run(&config, &transport_name, &observability).await;
+    crate::agent_error::finish(result, observability.shutdown())
+}
+
+/// Resolves the startup endpoint without creating the instance directory.
+///
+/// # Errors
+/// Returns the same agent-formatted startup errors as the daemon process.
+pub fn endpoint(endpoint_flag: Option<String>) -> Result<sc_transport::Endpoint, String> {
+    let config_name = sc_config::AppName::new(crate::APP_NAME).map_err(|error| {
+        crate::agent_error::format_agent_error(error.code(), error.cause(), error.recovery())
+    })?;
+    let config = sc_config::load::<crate::AppConfig>(config_name).map_err(|error| {
+        crate::agent_error::format_agent_error(error.code(), error.cause(), error.recovery())
+    })?;
+    let app = sc_transport::AppName::new(crate::APP_NAME)
+        .map_err(|error| crate::agent_error::transport_error(&error))?;
+    sc_transport::resolve_endpoint(
+        &app,
+        endpoint_flag.as_deref().map(std::ffi::OsStr::new),
+        std::env::var_os("SC_ENDPOINT").as_deref(),
+        &config.daemon.transport,
+    )
+    .map_err(|error| crate::agent_error::transport_error(&error))
+}
+
+fn resolve_ui_dir(config: &mut crate::AppConfig, config_dir: &Path) -> Result<(), String> {
+    let Some(path) = config.daemon.ui_dir.as_mut() else {
+        return Ok(());
+    };
+    if path.is_absolute() {
+        return Ok(());
+    }
+    let config_dir = std::env::current_dir()
+        .map_err(|error| {
+            crate::agent_error::format_agent_error(
+                "RUNTIME.UI_DIR_RELATIVE",
+                error,
+                "run from the project directory that contains config/default.json",
+            )
+        })?
+        .join(config_dir);
+    let env_key = format!(
+        "{}UI_DIR",
+        sc_config::AppName::new(crate::APP_NAME)
+            .expect("generated app name is valid")
+            .env_prefix()
+    );
+    resolve_ui_path(path, &config_dir, std::env::var_os(env_key).is_some())
+}
+
+fn resolve_ui_path(
+    path: &mut std::path::PathBuf,
+    config_file_parent: &Path,
+    from_env: bool,
+) -> Result<(), String> {
+    if path.is_absolute() {
+        return Ok(());
+    }
+    if from_env {
+        return Err(crate::agent_error::format_agent_error(
+            "RUNTIME.UI_DIR_RELATIVE",
+            "ui_dir from environment is relative",
+            "set an absolute ui_dir path",
+        ));
+    }
+    *path = config_file_parent.join(&*path);
+    Ok(())
+}
+
 /// Adds the application's HTTP routes and optional MCP service to the runtime.
 pub fn wire<F, Fut>(
     builder: DaemonBuilder<NeedRoutes, RuntimeStores, F>,
@@ -88,7 +192,8 @@ where
     #[cfg(feature = "mcp")]
     {
         let builder = builder.routes(routes);
-        {% if mcp %}#[cfg(feature = "mcp")] let builder = builder.mcp(crate::mcp::runtime_service);{% endif %}
+        #[cfg(feature = "mcp")]
+        let builder = builder.mcp(crate::mcp::runtime_service);
         builder
     }
     #[cfg(not(feature = "mcp"))]
@@ -171,5 +276,40 @@ mod readiness_tests {
             readiness_line(&Endpoint::Uds("daemon.sock".into())),
             "listening on uds:daemon.sock"
         );
+    }
+}
+
+#[cfg(test)]
+mod startup_tests {
+    use super::resolve_ui_path;
+
+    #[test]
+    fn ui_dir_relative_resolves_against_config_file() {
+        let mut ui = std::path::PathBuf::from("../ui/dist");
+        resolve_ui_path(&mut ui, std::path::Path::new("/app/config"), false).expect("resolve");
+        assert_eq!(ui, std::path::Path::new("/app/config/../ui/dist"));
+    }
+
+    #[test]
+    fn ui_dir_relative_from_env_is_refused() {
+        let mut ui = std::path::PathBuf::from("ui/dist");
+        let error = resolve_ui_path(&mut ui, std::path::Path::new("/app/config"), true)
+            .expect_err("relative environment path refused");
+        assert!(error.starts_with("RUNTIME.UI_DIR_RELATIVE "), "{error}");
+        assert_eq!(ui, std::path::Path::new("ui/dist"));
+    }
+
+    #[test]
+    fn endpoint_resolution_does_not_create_instance_directory() {
+        let root = tempfile::tempdir().expect("temp root");
+        let missing = root.path().join("not-created");
+        let app = sc_transport::AppName::new("example").expect("app");
+        let mut config = sc_transport::TransportConfig::default();
+        config.instance_root = Some(missing.clone());
+        config.endpoint = Some("tcp:127.0.0.1:0".parse().expect("endpoint"));
+        let resolved =
+            sc_transport::resolve_endpoint(&app, None, None, &config).expect("endpoint resolution");
+        assert_eq!(resolved.to_string(), "tcp:127.0.0.1:0");
+        assert!(!missing.exists());
     }
 }

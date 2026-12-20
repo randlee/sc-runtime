@@ -256,7 +256,7 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
         self.assertEqual(len(actual), len(set(actual)))
         self.assertIn("sqlite-mcp.json", fixtures)
 
-    def test_sqlite_mcp_no_edits_sequence(self):
+    def test_sqlite_ui_mcp_no_edits_sequence(self):
         real_just = shutil.which("just")
         self.assertIsNotNone(real_just)
         with tempfile.TemporaryDirectory(prefix="sc-runtime-no-edits-") as temp:
@@ -287,7 +287,7 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
                     "new",
                     str(app),
                     "--var-file",
-                    "wizard/fixtures/sqlite-mcp.json",
+                    "wizard/fixtures/sqlite-ui-web.json",
                 ],
                 cwd=ROOT,
                 env=env,
@@ -304,6 +304,9 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
                         "tbls-install",
                         "setup",
                         "lint",
+                        "ui-install",
+                        "ui-types",
+                        "ui-build",
                         "schema-check",
                         "test",
                         "build-cli",
@@ -341,9 +344,21 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
                 },
                 baseline,
             )
-            for record in records[2:]:
+            for moment in ("before", "after"):
+                self.assertEqual(records[2][moment], after_setup, records[2]["recipe"])
+            ui_installed = records[3]["after"]
+            self.assertEqual(records[3]["before"], after_setup)
+            self.assertIn("ui/node_modules/sc-runtime-ui/package.json", ui_installed)
+            self.assertIn("ui/package-lock.json", ui_installed)
+            ui_typed = records[4]["after"]
+            self.assertEqual(records[4]["before"], ui_installed)
+            self.assertIn("ui/src/api/types.ts", ui_typed)
+            ui_built = records[5]["after"]
+            self.assertEqual(records[5]["before"], ui_typed)
+            self.assertIn("ui/dist/index.html", ui_built)
+            for record in records[6:]:
                 for moment in ("before", "after"):
-                    self.assertEqual(after_setup, record[moment], record["recipe"])
+                    self.assertEqual(ui_built, record[moment], record["recipe"])
 
     def test_signal_guard_refuses_partial_markers(self):
         self.assertFalse(signal_test_enabled({}))

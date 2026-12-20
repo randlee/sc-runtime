@@ -17,7 +17,7 @@ lint *profile:
     {% raw %}{{python}}{% endraw %} .sc-lint/bootstrap.py lint --config sc-lint.toml {% raw %}{{profile}}{% endraw %}
 
 test *layer:
-    {% raw %}{{python}}{% endraw %} .sc-lint/bootstrap.py test --config sc-lint.toml {% raw %}{{layer}}{% endraw %}
+    {% if ui != "none" %}just ui-install && just ui-build && {% endif %}{% raw %}{{python}}{% endraw %} .sc-lint/bootstrap.py test --config sc-lint.toml {% raw %}{{layer}}{% endraw %}
     {% raw %}{{python}}{% endraw %} scripts/consumer_checks.py observability
 
 upgrade:

@@ -12,7 +12,6 @@ import json
 import os
 import re
 import shutil
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -232,7 +231,9 @@ def emit_child_output(completed: subprocess.CompletedProcess[str]) -> None:
             sys.stdout.write("\n")
 
 
-def run_command(argv: list[str], cwd: Path, step: str) -> None:
+def run_command(
+    argv: list[str], cwd: Path, step: str, env: dict[str, str] | None = None
+) -> None:
     try:
         completed = subprocess.run(
             argv,
@@ -242,6 +243,7 @@ def run_command(argv: list[str], cwd: Path, step: str) -> None:
             stderr=subprocess.PIPE,
             text=True,
             check=False,
+            env=env,
         )
     except FileNotFoundError:
         fail(
@@ -397,12 +399,35 @@ def render_documents(dest: Path, compose: str, answers_path: Path) -> None:
                 source.unlink()
             except OSError:
                 fail_step("sc-compose")
+    if answers.get("ui", "none") != "none" and not (dest / "ui" / "package.json").is_file():
+        target = dest / "ui" / "package.json"
+        source = dest / "ui" / ".package-json-template"
+        try:
+            source.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(repo_root() / "template" / "ui" / "package.json", source)
+        except OSError:
+            fail_step("sc-compose")
+        run_command(
+            [compose, "render", "--mode", "file", "--file", str(source), "--root", str(dest),
+             "--var-file", str(answers_path), "--output", str(target), "--unknown-var-mode", "ignore"],
+            dest, "sc-compose",
+        )
+        source.unlink(missing_ok=True)
+        if not target.is_file():
+            fail_step("sc-compose")
 
 
-def run_recipes(dest: Path) -> None:
+def run_recipes(dest: Path, ui_enabled: bool) -> None:
     require_on_path("just")
     for step in RECIPES:
-        run_command(["just", step], dest, step)
+        if step == "test" and ui_enabled:
+            node = shutil.which("node")
+            if node is None:
+                fail("GEN.TOOL_MISSING", "node is not on PATH", "install Node 22; later steps do not run")
+            env = {**os.environ, "SC_UI_NODE": node}
+            run_command(["just", step], dest, step, env)
+        else:
+            run_command(["just", step], dest, step)
 
 
 def write_answers_for_compose(answers: dict) -> Path:
@@ -460,7 +485,7 @@ def generate(dest: Path, var_file: Path, release: bool) -> None:
         render_documents(dest, compose, composed)
         if not release_mode(release):
             apply_checkout_patch(dest, root)
-        run_recipes(dest)
+        run_recipes(dest, answers.get("ui", "none") != "none")
     finally:
         values.unlink(missing_ok=True)
         composed.unlink(missing_ok=True)
