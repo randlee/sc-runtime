@@ -348,7 +348,7 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
                 self.assertEqual(records[2][moment], after_setup, records[2]["recipe"])
             ui_installed = records[3]["after"]
             self.assertEqual(records[3]["before"], after_setup)
-            self.assertIn("ui/node_modules/sc-runtime-ui/package.json", ui_installed)
+            self.assertIn("ui/node_modules/.package-lock.json", ui_installed)
             self.assertIn("ui/package-lock.json", ui_installed)
             ui_typed = records[4]["after"]
             self.assertEqual(records[4]["before"], ui_installed)
