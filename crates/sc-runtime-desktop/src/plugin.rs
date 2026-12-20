@@ -11,11 +11,15 @@ use tauri::{
 
 use crate::Bridge;
 
+const EXIT_IDLE: u8 = 0;
+const EXIT_JOINING: u8 = 1;
+const EXIT_FINISHED: u8 = 2;
+
 fn start_join<T>(bridge: Option<T>, exit: &AtomicU8) -> Option<(T, Result<u8, u8>)> {
     bridge.map(|bridge| {
         (
             bridge,
-            exit.compare_exchange(0, 1, Ordering::AcqRel, Ordering::Acquire),
+            exit.compare_exchange(EXIT_IDLE, EXIT_JOINING, Ordering::AcqRel, Ordering::Acquire),
         )
     })
 }
@@ -29,8 +33,7 @@ async fn call<R: Runtime>(app: AppHandle<R>, op: String, input: Value) -> Value 
 /// Application setup must call `app.manage(bridge)` before loading its window.
 /// Grant the window `sc:allow-call` in its capabilities.
 pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
-    // j-0a's three-state guard: idle, joining, then the final exit is allowed.
-    let exit = Arc::new(AtomicU8::new(0));
+    let exit = Arc::new(AtomicU8::new(EXIT_IDLE));
     Builder::new("sc")
         .invoke_handler(tauri::generate_handler![call])
         .on_event(move |app, event| {
@@ -42,7 +45,7 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
             };
             match decision {
                 Ok(_) => api.prevent_exit(),
-                Err(1) => {
+                Err(EXIT_JOINING) => {
                     api.prevent_exit();
                     return;
                 }
@@ -52,10 +55,7 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
             let exit = exit.clone();
             tauri::async_runtime::spawn(async move {
                 let result = app.state::<Bridge>().shutdown().await;
-                if let Err(error) = &result {
-                    eprintln!("{} {}", error.code.as_str(), error.message);
-                }
-                exit.store(2, Ordering::Release);
+                exit.store(EXIT_FINISHED, Ordering::Release);
                 app.exit(i32::from(result.is_err()));
             });
         })
@@ -68,12 +68,21 @@ mod tests {
 
     #[test]
     fn missing_bridge_allows_exit_without_starting_join() {
-        let exit = AtomicU8::new(0);
+        let exit = AtomicU8::new(EXIT_IDLE);
         assert!(start_join::<()>(None, &exit).is_none());
-        assert_eq!(exit.load(Ordering::Acquire), 0);
-        assert!(matches!(start_join(Some(()), &exit), Some(((), Ok(0)))));
-        assert!(matches!(start_join(Some(()), &exit), Some(((), Err(1)))));
-        exit.store(2, Ordering::Release);
-        assert!(matches!(start_join(Some(()), &exit), Some(((), Err(2)))));
+        assert_eq!(exit.load(Ordering::Acquire), EXIT_IDLE);
+        assert!(matches!(
+            start_join(Some(()), &exit),
+            Some(((), Ok(EXIT_IDLE)))
+        ));
+        assert!(matches!(
+            start_join(Some(()), &exit),
+            Some(((), Err(EXIT_JOINING)))
+        ));
+        exit.store(EXIT_FINISHED, Ordering::Release);
+        assert!(matches!(
+            start_join(Some(()), &exit),
+            Some(((), Err(EXIT_FINISHED)))
+        ));
     }
 }
