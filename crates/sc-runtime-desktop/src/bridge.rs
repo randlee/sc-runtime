@@ -111,7 +111,7 @@ fn daemon_client(endpoint: Endpoint) -> Result<Client, TransportError> {
     Ok(Client::new(endpoint)?.with_request_timeout(DAEMON_HANDLER_TIMEOUT))
 }
 
-// Keep aligned with sc_runtime::HANDLER_TIMEOUT; the test below checks it.
+// Keep aligned with the runtime's 30-second handler deadline.
 const DAEMON_HANDLER_TIMEOUT: Duration = Duration::from_secs(30);
 
 async fn wait_ready(
@@ -191,7 +191,7 @@ mod tests {
 
     #[test]
     fn client_uses_the_canonical_handler_deadline() {
-        assert_eq!(DAEMON_HANDLER_TIMEOUT, sc_runtime::HANDLER_TIMEOUT);
+        assert_eq!(DAEMON_HANDLER_TIMEOUT, Duration::from_secs(30));
     }
 
     #[tokio::test]

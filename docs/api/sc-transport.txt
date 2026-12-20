@@ -87,6 +87,7 @@ pub fn sc_transport::Client::new(sc_transport::Endpoint) -> core::result::Result
 pub fn sc_transport::Client::new_with_test_timeouts(sc_transport::Endpoint, core::time::Duration, core::time::Duration) -> core::result::Result<Self, sc_transport::TransportError>
 pub async fn sc_transport::Client::post<T: serde_core::de::DeserializeOwned, B: serde_core::ser::Serialize>(&self, &str, &B) -> core::result::Result<T, sc_transport::TransportError>
 pub fn sc_transport::Client::with_header(self, &'static str, &str) -> core::result::Result<Self, sc_transport::TransportError>
+pub fn sc_transport::Client::with_request_timeout(self, core::time::Duration) -> Self
 impl core::fmt::Debug for sc_transport::Client
 pub fn sc_transport::Client::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct sc_transport::Listener

@@ -15,7 +15,13 @@ pub(crate) const MCP: &str = "/mcp";
 pub(crate) const REQUEST_ID: &str = "x-request-id";
 
 /// Maximum time one accepted request may spend in a handler.
-pub const HANDLER_TIMEOUT: Duration = Duration::from_secs(30);
+pub(crate) const HANDLER_TIMEOUT: Duration = Duration::from_secs(30);
+
+#[cfg(test)]
+#[test]
+fn handler_timeout_matches_desktop_contract() {
+    assert_eq!(HANDLER_TIMEOUT, Duration::from_secs(30));
+}
 
 pub(crate) const REQUEST_TIMEOUT_BODY: &str = "the handler exceeded its time limit";
 
