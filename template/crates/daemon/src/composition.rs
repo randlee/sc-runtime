@@ -83,18 +83,16 @@ pub async fn run(
 
 #[cfg(feature = "cron")]
 fn finish_cron(primary: Result<(), String>, worker: Option<String>) -> Result<(), String> {
-    if let Some(cause) = worker {
-        let worker = crate::agent_error::format_agent_error(
-            "CRON.WORKER_FAILED",
-            cause,
-            "inspect the cron worker failure and restart the daemon",
-        );
-        return Err(match primary {
-            Ok(()) => worker,
-            Err(primary) => format!("{primary}; {worker}"),
-        });
-    }
-    primary
+    let Some(cause) = worker else { return primary };
+    let worker = crate::agent_error::format_agent_error(
+        "CRON.WORKER_FAILED",
+        cause,
+        "inspect the cron worker failure and restart the daemon",
+    );
+    Err(match primary {
+        Ok(()) => worker,
+        Err(primary) => format!("{primary}; {worker}"),
+    })
 }
 
 /// Loads the project configuration and resolves the optional web UI directory.

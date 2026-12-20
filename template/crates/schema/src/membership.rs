@@ -137,12 +137,8 @@ impl Membership {
 
     fn check(&self) -> Result<(), MembershipError> {
         check_names("shared", &self.shared)?;
+        check_names("engines", self.only_in.keys())?;
         for (engine, side) in &self.only_in {
-            if !valid_identifier(engine) {
-                return Err(MembershipError::InvalidName {
-                    scope: format!("engine {engine:?}"),
-                });
-            }
             check_names(&format!("only_in.{engine}.tables"), side.tables())?;
             for table in side.tables() {
                 if self.shared.iter().any(|name| name == table) {
@@ -184,7 +180,10 @@ impl<'a> ColumnRef<'a> {
     }
 }
 
-fn check_names(label: &str, names: &[String]) -> Result<(), MembershipError> {
+fn check_names<'a>(
+    label: &str,
+    names: impl IntoIterator<Item = &'a String>,
+) -> Result<(), MembershipError> {
     let mut seen = Vec::new();
     for name in names {
         if !valid_identifier(name) {

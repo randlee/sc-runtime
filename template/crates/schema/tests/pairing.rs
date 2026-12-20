@@ -83,6 +83,16 @@ fn membership_errors_have_structured_categories() {
             name: "widgets".into()
         }
     );
+    let invalid_engine = BTreeMap::from([(
+        "not.an.engine".into(),
+        EngineMembership::new(Vec::new(), Vec::new()),
+    )]);
+    assert_eq!(
+        Membership::try_new(Vec::new(), invalid_engine).unwrap_err(),
+        MembershipError::InvalidName {
+            scope: "engines".into()
+        }
+    );
     for (column, expected) in [
         (
             "widgets.a.b",
