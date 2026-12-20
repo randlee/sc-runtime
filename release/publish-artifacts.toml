@@ -113,6 +113,14 @@ publish = true
 publish_order = 11
 wait_after_publish_seconds = 60
 verify_registry_visibility = true
+[[crates]]
+artifact = "sc-runtime-desktop"
+package = "sc-runtime-desktop"
+cargo_toml = "crates/sc-runtime-desktop/Cargo.toml"
+publish = true
+publish_order = 12
+wait_after_publish_seconds = 60
+verify_registry_visibility = true
 
 
 [[python_packages]]
