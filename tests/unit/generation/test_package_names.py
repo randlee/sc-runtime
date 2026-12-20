@@ -18,7 +18,10 @@ class PackageNameTests(unittest.TestCase):
     def test_package_names_and_metadata_for_every_fixture(self):
         schema = driver.load_schema(ROOT)
         for fixture in sorted((ROOT / "wizard/fixtures").glob("*.json")):
-            with self.subTest(fixture=fixture.name), tempfile.TemporaryDirectory() as tmp:
+            with (
+                self.subTest(fixture=fixture.name),
+                tempfile.TemporaryDirectory() as tmp,
+            ):
                 answers = driver.validate(schema, json.loads(fixture.read_text()))
                 values = driver.write_values(answers)
                 project = answers["project_name"]
