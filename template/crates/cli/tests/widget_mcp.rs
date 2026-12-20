@@ -18,18 +18,15 @@ async fn create_and_get_match_across_rest_mcp_and_cli() {
 async fn exercise() {
     let app = AppName::new(APP_NAME).expect("app");
     let fixture = DaemonFixture::start_with(
-        sc_runtime::Daemon::builder(&app, &fixture_config())
-            .stores(open_temp)
-            .routes(|stores| {
-                let built = daemon::ops::build(
-                    stores.clone(),
+        daemon::composition::wire(sc_runtime::Daemon::builder(&app, &fixture_config()).stores(
+            || async {
+                daemon::composition::RuntimeStores::new(
+                    open_temp().await?,
                     #[cfg(feature = "cron")]
                     None,
                 )
-                .expect("operation registration");
-                daemon::routes::router(stores, built.http)
-            })
-            .mcp(daemon::mcp::service),
+            },
+        )),
         || async {},
     )
     .await
@@ -256,10 +253,11 @@ async fn cli_json(endpoint: &str, tail: &[String]) -> Value {
     let mut args = vec!["--json".into(), "--endpoint".into(), endpoint.to_owned()];
     args.extend(tail.iter().cloned());
     match cli::parse(&args) {
-        Ok(command) => {
-            let (_code, text) = cli::execute(command).await;
+        Ok(cli::Command::Op(operation)) => {
+            let (_code, text) = cli::execute(operation).await;
             serde_json::from_str(&text).expect("cli json")
         }
+        Ok(cli::Command::DaemonStart { .. }) => panic!("expected a report-only operation"),
         Err(error) => serde_json::to_value(error.input_envelope().expect("input failure envelope"))
             .expect("serialize input failure"),
     }
