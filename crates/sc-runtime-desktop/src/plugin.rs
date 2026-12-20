@@ -11,6 +11,15 @@ use tauri::{
 
 use crate::Bridge;
 
+fn start_join<T>(bridge: Option<T>, exit: &AtomicU8) -> Option<(T, Result<u8, u8>)> {
+    bridge.map(|bridge| {
+        (
+            bridge,
+            exit.compare_exchange(0, 1, Ordering::AcqRel, Ordering::Acquire),
+        )
+    })
+}
+
 #[tauri::command]
 async fn call<R: Runtime>(app: AppHandle<R>, op: String, input: Value) -> Value {
     app.state::<Bridge>().call(&op, input).await
@@ -28,7 +37,10 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
             let RunEvent::ExitRequested { api, .. } = event else {
                 return;
             };
-            match exit.compare_exchange(0, 1, Ordering::AcqRel, Ordering::Acquire) {
+            let Some((_bridge, decision)) = start_join(app.try_state::<Bridge>(), &exit) else {
+                return;
+            };
+            match decision {
                 Ok(_) => api.prevent_exit(),
                 Err(1) => {
                     api.prevent_exit();
@@ -48,4 +60,20 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
             });
         })
         .build()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn missing_bridge_allows_exit_without_starting_join() {
+        let exit = AtomicU8::new(0);
+        assert!(start_join::<()>(None, &exit).is_none());
+        assert_eq!(exit.load(Ordering::Acquire), 0);
+        assert!(matches!(start_join(Some(()), &exit), Some(((), Ok(0)))));
+        assert!(matches!(start_join(Some(()), &exit), Some(((), Err(1)))));
+        exit.store(2, Ordering::Release);
+        assert!(matches!(start_join(Some(()), &exit), Some(((), Err(2)))));
+    }
 }
