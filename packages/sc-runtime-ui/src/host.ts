@@ -1,1 +1,3 @@
-export interface Host { openExternal(url:string):Promise<void> }
+export interface Host {
+  openExternal(url: string): Promise<void>;
+}

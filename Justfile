@@ -75,6 +75,7 @@ ui-package-schema:
 
 ui-package:
     npm --prefix packages/sc-runtime-ui ci
+    npm --prefix packages/sc-runtime-ui run format:check
     npm --prefix packages/sc-runtime-ui run check:generated
     npm --prefix packages/sc-runtime-ui run build
     npm --prefix packages/sc-runtime-ui test

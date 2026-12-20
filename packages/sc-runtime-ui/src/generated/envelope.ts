@@ -6,42 +6,55 @@
 export type paths = Record<string, never>;
 export type webhooks = Record<string, never>;
 export interface components {
-    schemas: {
-        Envelope: components["schemas"]["EnvelopeSuccess"] | components["schemas"]["EnvelopeFailure"];
-        EnvelopeFailure: {
-            data: null;
-            error: components["schemas"]["OpError"];
-            /** @enum {boolean} */
-            ok: false;
-            version: string;
-        };
-        EnvelopeSuccess: {
-            data: unknown;
-            error: null;
-            /** @enum {boolean} */
-            ok: true;
-            version: string;
-        };
-        /** @enum {string} */
-        ErrorKind: "invalid_input" | "not_found" | "conflict" | "unavailable" | "internal";
-        OpError: {
-            code: string;
-            details: Record<string, never> | unknown[] | string | number | boolean | null;
-            kind: components["schemas"]["ErrorKind"];
-            message: string;
-            suggested_action: string | null;
-        };
+  schemas: {
+    Envelope:
+      | components["schemas"]["EnvelopeSuccess"]
+      | components["schemas"]["EnvelopeFailure"];
+    EnvelopeFailure: {
+      data: null;
+      error: components["schemas"]["OpError"];
+      /** @enum {boolean} */
+      ok: false;
+      version: string;
     };
-    responses: never;
-    parameters: never;
-    requestBodies: never;
-    headers: never;
-    pathItems: never;
+    EnvelopeSuccess: {
+      data: unknown;
+      error: null;
+      /** @enum {boolean} */
+      ok: true;
+      version: string;
+    };
+    /** @enum {string} */
+    ErrorKind:
+      | "invalid_input"
+      | "not_found"
+      | "conflict"
+      | "unavailable"
+      | "internal";
+    OpError: {
+      code: string;
+      details:
+        | Record<string, never>
+        | unknown[]
+        | string
+        | number
+        | boolean
+        | null;
+      kind: components["schemas"]["ErrorKind"];
+      message: string;
+      suggested_action: string | null;
+    };
+  };
+  responses: never;
+  parameters: never;
+  requestBodies: never;
+  headers: never;
+  pathItems: never;
 }
-export type Envelope = components['schemas']['Envelope'];
-export type EnvelopeFailure = components['schemas']['EnvelopeFailure'];
-export type EnvelopeSuccess = components['schemas']['EnvelopeSuccess'];
-export type ErrorKind = components['schemas']['ErrorKind'];
-export type OpError = components['schemas']['OpError'];
+export type Envelope = components["schemas"]["Envelope"];
+export type EnvelopeFailure = components["schemas"]["EnvelopeFailure"];
+export type EnvelopeSuccess = components["schemas"]["EnvelopeSuccess"];
+export type ErrorKind = components["schemas"]["ErrorKind"];
+export type OpError = components["schemas"]["OpError"];
 export type $defs = Record<string, never>;
 export type operations = Record<string, never>;
