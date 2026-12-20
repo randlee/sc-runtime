@@ -11,7 +11,9 @@ default: lint
 setup:
     just tbls-install
     {% raw %}{{python}}{% endraw %} .sc-lint/bootstrap.py setup --config sc-lint.toml
-    cargo run -p {{project-name}}-daemon --example api_bless -- --if-missing
+{% if mcp_app %}    just ui-install
+    just build-view
+{% endif %}    cargo run -p {{project-name}}-daemon --example api_bless -- --if-missing
 
 lint *profile:
     {% raw %}{{python}}{% endraw %} .sc-lint/bootstrap.py lint --config sc-lint.toml {% raw %}{{profile}}{% endraw %}
@@ -24,21 +26,21 @@ upgrade:
     {% raw %}{{python}}{% endraw %} .sc-lint/bootstrap.py upgrade --config sc-lint.toml
 
 # Consumer-owned. Setup and upgrade preserve these recipes.
-build-cli:
+build-cli:{% if mcp_app %} build-view{% endif %}
     cargo build -p {{project-name}}-cli --release
     cargo tree -p {{project-name}}-cli -e normal --prefix none
     {% raw %}{{python}}{% endraw %} scripts/consumer_checks.py build-cli
 
-build-daemon:
+build-daemon:{% if mcp_app %} build-view{% endif %}
     cargo build -p {{project-name}}-daemon --release
     cargo tree -p {{project-name}}-daemon -e normal --prefix none
     {% raw %}{{python}}{% endraw %} scripts/consumer_checks.py build-daemon
 
 # Regenerate the API snapshots after changing registrations or their schemas.
-api-bless:
+api-bless:{% if mcp_app %} build-view{% endif %}
     cargo run -p {{project-name}}-daemon --example api_bless
 
-api-check:
+api-check:{% if mcp_app %} build-view{% endif %}
     cargo test -p {{project-name}}-daemon --test api_snapshots
 
 # ui
@@ -49,12 +51,13 @@ ui-install:
 ui-build:
     just ui-types
     npm --prefix ui run build
-    {% if mcp_app %}if test -f ui/vite.view.config.ts; then npm --prefix ui exec vite -- build -c vite.view.config.ts; fi{% endif %}
+{% if mcp_app %}    just build-view
+{% endif %}
 
 ui-types:
     npm --prefix ui run generate:types
 
-serve-web:
+serve-web:{% if mcp_app %} build-view{% endif %}
     cargo run -p {{project-name}}-daemon
 {% endif %}
 
@@ -64,6 +67,8 @@ serve-web:
 
 # view
 {% if mcp_app %}
+build-view:
+    npm --prefix ui run build:view
 {% endif %}
 
 # api
