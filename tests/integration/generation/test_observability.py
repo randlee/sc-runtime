@@ -388,10 +388,7 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
             self.assertIn("ui/src/api/types.ts", ui_built)
             self.assertIn("ui/dist/index.html", ui_built_raw)
             for record in records[6:]:
-                moments = (
-                    ("after",) if record["recipe"] == ["test"] else ("before", "after")
-                )
-                for moment in moments:
+                for moment in ("before", "after"):
                     self.assertEqual(
                         ui_built,
                         without_ui_build_artifacts(record[moment]),
