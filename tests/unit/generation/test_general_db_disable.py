@@ -43,9 +43,7 @@ class GeneralDbDisableTests(unittest.TestCase):
         )
         cli = (ROOT / "template/crates/cli/src/lib.rs").read_text(encoding="utf-8")
         self.assertIn("fn general_db_off_omits_delete_commands", cli)
-        ops = (ROOT / "template/crates/daemon/src/ops.rs").read_text(
-            encoding="utf-8"
-        )
+        ops = (ROOT / "template/crates/daemon/src/ops.rs").read_text(encoding="utf-8")
         self.assertIn("fn openapi_paths_omit_general_delete", ops)
         mcp = (ROOT / "template/crates/cli/tests/widget_mcp.rs").read_text(
             encoding="utf-8"
