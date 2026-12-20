@@ -352,7 +352,7 @@ where
             };
             let (router, listener) = tokio::select! {
                 biased;
-                () = &mut stopping => return Ok(()),
+                () = cancel_startup_drain(stopping.as_mut(), &drain) => return Ok(()),
                 result = startup => result?,
             };
             serve(
@@ -375,6 +375,11 @@ where
     }
 }
 
+async fn cancel_startup_drain(stopping: impl Future<Output = ()>, drain: &CancellationToken) {
+    stopping.await;
+    drain.cancel();
+}
+
 async fn serve(
     router: axum::Router,
     listener: sc_transport::Listener,
@@ -382,15 +387,11 @@ async fn serve(
     stopping: impl Future<Output = ()>,
     logger: SharedCanonicalLog,
     drain_token: CancellationToken,
-    allowed_hosts: Vec<axum::http::uri::Authority>,
+    mut allowed_hosts: Vec<axum::http::uri::Authority>,
 ) -> Result<(), RuntimeError> {
     let bind_error = |err| RuntimeError::from_transport(TransportStep::Bind, err);
     let bound = listener.local_endpoint().map_err(bind_error)?;
-    let allowed_hosts = if matches!(&bound, Endpoint::Tcp(_)) {
-        allowed_hosts
-    } else {
-        Vec::new()
-    };
+    allowed_hosts.retain(|_| matches!(bound, Endpoint::Tcp(_)));
     if let Some(on_bound) = control.on_bound.take() {
         on_bound(bound);
     }
@@ -476,7 +477,50 @@ fn resolve_endpoint(
 }
 
 #[cfg(test)]
-mod backstop_tests {
+mod tests {
+    use super::{CancellationToken, McpMount, cancel_startup_drain};
+    use std::task::Poll;
+    use tokio::sync::oneshot;
+
+    #[tokio::test]
+    async fn startup_shutdown_cancels_tasks_spawned_by_mount() {
+        let shutdown = CancellationToken::new();
+        let drain = shutdown.child_token();
+        let (spawned, mut task) = oneshot::channel();
+        let mount: McpMount<()> = Box::new(|router, (), token| {
+            let task = tokio::spawn(token.child_token().cancelled_owned());
+            spawned.send(task).expect("mount task witness");
+            router
+        });
+        let startup = async {
+            let _router = mount(axum::Router::new(), (), drain.clone());
+            std::future::pending::<()>().await;
+        };
+        let (signal, signalled) = oneshot::channel();
+        let stopping = async { signalled.await.expect("controlled signal") };
+        let mut race = std::pin::pin!(async {
+            tokio::select! {
+                biased;
+                () = cancel_startup_drain(stopping, &drain) => {}
+                () = startup => panic!("startup remains held"),
+            }
+        });
+        assert!(futures_util::poll!(race.as_mut()).is_pending());
+        let task = task.try_recv().expect("mount spawned its task");
+
+        signal.send(()).expect("stop while binding is pending");
+        assert_eq!(futures_util::poll!(race.as_mut()), Poll::Ready(()));
+        assert!(
+            !shutdown.is_cancelled(),
+            "signal leaves the application token alone"
+        );
+        assert!(
+            drain.is_cancelled(),
+            "startup signals cancel the mount drain token"
+        );
+        task.await.expect("mount task observed cancellation");
+    }
+
     #[test]
     fn backstop_elapsed_is_serve_failed() {
         let error = super::backstop_outcome(None, std::time::Duration::from_secs(1)).unwrap_err();
