@@ -131,22 +131,23 @@ Budget mechanics (j-1):
 ### 4.1 Sprint graph
 
 ```text
-wave 0   j-0a Tauri spike     j-0b MCP App spike     j-1 records + budgets
-wave 1   j-2 sc-runtime (lifecycle + HTTP surface)    j-4 sc-command mcp_app    j-5 npm package
-wave 2   j-6 sc-runtime-desktop                       j-7 template ui = web
-wave 3   j-8a template ui = web-desktop               j-8b template mcp_app = true
+wave 1   j-1 budgets   j-0a Tauri spike   j-0b MCP App spike
+         j-4a sc-command Ops::add + Envelope    j-4 sc-command mcp_app
+         j-2 sc-runtime lifecycle + HTTP surface    j-5 npm package    j-A template track A
+wave 2   j-6 sc-runtime-desktop    j-7 template ui = web    A5 tbls snapshots
+wave 3   j-8a template ui = web-desktop    j-8b template mcp_app = true
 wave 4   j-9 release 0.7.0
 
-j-1  -> j-2, j-4, j-5
-j-0a -> j-6            j-2 -> j-6 (dev: shutdown_on, DaemonFixture)
-j-2 -> j-7 (ui_dir, allowed_hosts)    j-5 -> j-7 (sc-runtime-ui)
-j-6 -> j-8a     j-7 -> j-8a, j-8b      j-4 -> j-8b      j-4a -> j-5, j-A
-(j-0b feeds j-4 and j-8b by fix beads only; no sprint waits on a Claude Desktop check. Rand 19 Dec: "Don't let Claude desktop test block downstream work".)
-j-8a, j-8b -> j-9
+j-1  -> j-2, j-4a, j-4, j-5, j-A
+j-4a -> j-2, j-4, j-5, j-A
+j-0a -> j-6      j-2 -> j-6, j-7      j-5 -> j-7      j-A -> j-7, A5
+j-6 -> j-8a      j-7 -> j-8a, j-8b    j-4 -> j-8b
+j-5, j-6, j-8a, j-8b, A5 -> j-9
+(j-0b blocks nothing: a differing result becomes a fix bead. Claude Desktop checks are on run-phase-j.11; Rand 19 Dec.)
 ```
 
-- **Width:** 4 in wave 0; 3 in wave 1 (L2 sc-runtime, L1 sc-command, L1 npm); 2 in wave 2 (L2 desktop crate, generated app); 2 in wave 3; 1 in wave 4.
-- **Critical path:** j-1 -> j-2 -> j-6 -> j-8a -> j-9 (five sprints). j-1 -> j-2 -> j-7 -> j-8a -> j-9 and j-1 -> j-2 -> j-7 -> j-8b -> j-9 have the same length. The spikes stay off it only if j-0a and j-0c finish within wave 1.
+- **Width:** wave 1 starts with j-1, j-0a, j-0b (3); then j-4a; then j-2, j-4, j-5, j-A (4). Wave 2: 3. Wave 3: 2. Wave 4: 1.
+- **Critical path:** j-1 -> j-4a -> j-2 -> j-7 -> j-8a -> j-9 (six sprints); j-1 -> j-4a -> j-A -> j-7 -> j-8b -> j-9 has the same length. The beads are authoritative for edges.
 - **Edges inside a layer:** none between crates. j-7 -> j-8a and j-7 -> j-8b are inside the generated application: j-7 owns every shared template file (below); j-8a and j-8b own disjoint files and run in parallel.
 - **Shared-file owners:** j-7 owns `wizard/answers.schema.json`, `wizard/wizard.json` and pages, `template/cargo-generate.toml` (all answers, all ignore entries for all three variants' files), the post hook, `template/config/default.json`, `template/ui/package.json` and lock (dependencies of all variants), `template/Justfile`, `template/sc-lint.toml`, `template/.github/workflows/ci.yml` (steps for all three smoke tests, each selected by the files present), `.github/workflows/template.yml`, `scripts/new_project.py`, `tests/unit/generation/*`. j-8a owns `template/crates/desktop/**`, `template/crates/daemon/src/composition.rs`, `template/crates/daemon/src/main.rs`, `template/ui/desktop.html`, `template/ui/src/desktop.ts`, its fixture. j-8b owns `template/crates/daemon/src/view.rs`, `template/crates/daemon/src/lib.rs`, `template/crates/daemon/src/mcp.rs`, `template/ui/view.html`, `template/ui/src/view.ts`, `template/ui/vite.view.config.ts`, its fixture. j-9 owns the combined fixture.
 - **btit early use:** j-5 through an npm prerelease or the PRD's one-file interim port (Q22). j-2's fixes reach btit in 0.7.0; btit phase-c stays on published 0.6.0 (PRD section 8, D11).
@@ -156,16 +157,19 @@ j-8a, j-8b -> j-9
 | Sprint | Deliverable | Layer | Needs | Suggested level |
 |---|---|---|---|---|
 | j-0a | J0 Tauri attach-or-host spike | scratch | none | h |
-| j-0b | J0 MCP App in Claude Desktop spike | scratch | none (Rand runs the Claude Desktop step) | h |
-| j-1 | J1 records and budgets | records | none | n |
-| j-2 | J2 sc-runtime lifecycle and HTTP surface | L2 | j-1 | h |
-| j-4 | J4 MCP App helpers | L1 | j-1, j-0b | f |
-| j-5 | J5 npm package | L1 | j-1 | n |
+| j-0b | J0 MCP App in Claude Desktop spike | scratch | none; blocks nothing | h |
+| j-1 | budgets (records already on plan/phase-j) | lint config | none | n |
+| j-4a | sc-command `Ops::add`, Envelope components, committed Envelope document | L1 | j-1 | h |
+| j-4 | J4 MCP App helpers | L1 | j-1, j-4a | f |
+| j-2 | J2 sc-runtime lifecycle and HTTP surface | L2 | j-1, j-4a | h |
+| j-5 | J5 npm package | L1 | j-1, j-4a | n |
+| j-A | Track A template: api-types, migrations, `Ops::add`, api docs, cli (#432-#437) | L4/L5 | j-1, j-4a | n |
 | j-6 | J6 desktop crate | L2 | j-2, j-0a | h |
 | j-7 | J7 template `ui = web` | L4/L5 | j-2, j-5, j-A | n |
+| A5 | tbls schema snapshots | L4/L5 | j-A | n |
 | j-8a | J8a template `ui = web-desktop` | L4/L5 | j-6, j-7 | h |
-| j-8b | J8b template `mcp_app = true` | L4/L5 | j-4, j-7, j-0b | n |
-| j-9 | J9 release 0.7.0 | release | j-8a, j-8b | n |
+| j-8b | J8b template `mcp_app = true` | L4/L5 | j-4, j-7 | n |
+| j-9 | J9 release 0.7.0 | release | j-5, j-6, j-8a, j-8b, A5 | n |
 
 ### 4.3 Sprints
 
@@ -184,7 +188,7 @@ Questions, recorded in `docs/plans/phase-j/spikes/j-0a.md` (j-0b: `spikes/j-0b.m
 4. A second app instance attaches to the first's daemon.
 5. CI: Linux packages (`libwebkit2gtk-4.1-dev` and others), build time, `xvfb-run` plus `tauri-driver` with `WebKitWebDriver` on `ubuntu-latest`; does a tauri crate in the sc-runtime workspace break `xwin-check`?
 
-Exit: answers written; Rand runs item 1 on macOS; go or no-go for P8 and P9. A no-go on in-process hosting is a PRD change (D2) and goes to Rand.
+Exit: answers written from Linux CI; go or no-go for P8 and P9. Rand's macOS run is recorded on run-phase-j.11 and blocks nothing (no macOS runner exists). A no-go on in-process hosting is a PRD change (D2) and goes to Rand.
 
 #### j-0b Spike: an MCP App View in Claude Desktop from a `.mcpb`
 
@@ -194,7 +198,7 @@ Work: from a `sqlite-mcp` generated project, hand-add `read_resource`, `list_res
 
 Questions: which variant renders (anthropics/claude-ai-mcp#1435); whether `list_resources` and the `resources` capability are required; whether the host passes `structuredContent` to the View; whether a 1 MB single-file View loads; the largest list result that reaches the View.
 
-Exit: Rand installs both in Claude Desktop and records the result. The answer fixes Q10, the handler methods j-8b adds, and which `mcp_app` helpers j-4 keeps.
+Exit: both `.mcpb` variants build and start. Rand's Claude Desktop result is recorded on run-phase-j.11; it blocks nothing, and a difference from the spec becomes a fix bead.
 
 #### j-0c (retired)
 
@@ -277,7 +281,7 @@ pub mod mcp_app {
 }
 ```
 
-j-0b may remove `resource` or `capabilities` if Claude Desktop does not need them (default 13).
+All five helpers ship; a differing j-0b result becomes a fix bead (Rand 19 Dec).
 
 Tests (pure values): each function's JSON equals a fixture copied from the MCP Apps specification 2026-01-26; `ViewUri::new("https://x")` returns `invalid_input`; `MIME` equals ext-apps `RESOURCE_MIME_TYPE`.
 
@@ -426,7 +430,7 @@ Files: `template/crates/daemon/src/view.rs` (`include_str!` of `ui/dist/view.htm
 
 Generated tests:
 1. `ui/test/view.spec.ts` (Playwright, CI only, NFR-RUN-0010 gated): `view-host.html` uses ext-apps `AppBridge` to load `dist/view.html` in an iframe and proxy `tools/call` to the daemon's `/mcp`; the View creates a widget and shows it.
-2. Rand's manual check: the View renders in Claude Desktop from the packaging j-0b chose.
+2. Rand's Claude Desktop check is on run-phase-j.11; no sprint waits on it.
 
 Exit: `none-ui-web-mcp-app.json` passes the matrix; identity still holds.
 
@@ -501,7 +505,7 @@ REQ-RUN-0332 appears in phase-c plans but not in `docs/requirements.md`; it is n
 | NFR-RUN-0102 | Points to `docs/plans/phase-j/plan.toml`; every crate has a frozen entry. |
 | REQ-RUN-0203 | "REST, MCP and CLI return the same envelope" gains malformed input: kind `invalid_input`, code `INPUT.INVALID` on HTTP (sc-runtime) and in the MCP adapter (P19); messages may differ. |
 | REQ-RUN-0701, REQ-RUN-0702 | Release covers the npm channel and the new crate. |
-| `.sc/hexide/` | No new exception. The two departures (P5 default 11; template budgets if Q17 chooses A) are stated in their records, as ADR-RUN-0022 rule 7 requires. |
+| `.sc/hexide/` | No new exception. The two departures (P5 default 11; template budgets if Q17 chooses A) are stated in their records, as the departure rule (ADR-RUN-0022 rule 7 requires. |
 
 ## 7. Release
 
@@ -542,7 +546,7 @@ Each has the assumption or recommendation the plan is written on.
 | Q7 | D8. | **Assumed confirmed** (out of scope). |
 | Q8 | D9. | **Decided** 0.7.0, npm in lockstep (Rand 19 Dec). |
 | Q9 (F9) | How `op` becomes the request path. **Drop the check:** `op` is put in the path as is (saves about 10 lines; a crafted `op` such as `../health` can reach another route of the same daemon, which the UI can already call). **Percent-encode `op` as one path segment:** no validation code, no traversal, and dotted names stay unchanged. | **Recommend percent-encoding** (smallest change that keeps `op` inside `/ops/`). |
-| Q10 | Claude Desktop extensions run stdio servers; the daemon serves streamable HTTP; stdio clients are out of scope today. | **Decided by j-0b**; default `mcp-remote` (no new code). |
+| Q10 | Claude Desktop extensions run stdio servers; the daemon serves streamable HTTP; stdio clients are out of scope today. | **Informed by j-0b (non-blocking)**; default `mcp-remote` (no new code). |
 | Q11 | ADR-TRN-0005 point 4 asks for a later ADR; PRD section 12 says amend. | **Assumed** amend in place, version 1.1.0. |
 | Q12 | `include_str!` ties the daemon build to the UI build in `mcp_app`. | **Assumed** yes; `ui-build` runs first. |
 | Q13 | A hosted daemon keeps its signal listeners. | **Assumed** yes; j-0a confirms. |
