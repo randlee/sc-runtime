@@ -305,19 +305,25 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
             )
             baseline = records[0]["before"]
             self.assertTrue(baseline)
-            # Cargo may create a lockfile during lint when the template has
-            # none. Once created, it too must stay unchanged.
-            generated_lock = None
-            for record in records:
+            setup_files = {
+                "Cargo.lock",
+                str(Path("api") / "openapi.json"),
+                str(Path("api") / "mcp-tools.json"),
+            }
+            after_setup = records[0]["after"]
+            self.assertTrue(setup_files.isdisjoint(baseline))
+            self.assertEqual(set(after_setup) - set(baseline), setup_files)
+            self.assertEqual(
+                {
+                    name: digest
+                    for name, digest in after_setup.items()
+                    if name not in setup_files
+                },
+                baseline,
+            )
+            for record in records[1:]:
                 for moment in ("before", "after"):
-                    current = dict(record[moment])
-                    if "Cargo.lock" not in baseline:
-                        lock = current.pop("Cargo.lock", None)
-                        if generated_lock is not None:
-                            self.assertEqual(lock, generated_lock, record["recipe"])
-                        elif lock is not None:
-                            generated_lock = lock
-                    self.assertEqual(baseline, current, record["recipe"])
+                    self.assertEqual(after_setup, record[moment], record["recipe"])
 
     def test_signal_guard_refuses_partial_markers(self):
         self.assertFalse(signal_test_enabled({}))
