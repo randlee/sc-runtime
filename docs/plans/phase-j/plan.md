@@ -28,7 +28,7 @@ Departures from a Hexide default are marked.
 | P14 | Application TypeScript types come from `openapi.json` through `openapi-typescript` (a standard tool, not a code generator of our own under NFR-RUN-0003). The spec is produced by a daemon test from `routes::openapi_router()`, so no daemon process runs. | D5. |
 | P15 | Three entry pages, three composition roots in the generated `ui/`: `index.html` (browser, `httpClient`), `desktop.html` (Tauri window URL, `tauriClient`), `view.html` (single-file View, `mcpClient`). Screens import only `AppClient` and `Host`. | PRD section 5. No `isTauri()` in screens. |
 | P16 | The View HTML is embedded in the daemon with `include_str!` from `ui/dist/view.html`. | `mcp-app-layer-prd.md` ADR-001 point 3. In the `mcp_app` variant the UI is built before `cargo build` (Q12). |
-| P17 | Template variation: new whole files are selected with `[conditional]` ignores. How existing Rust files change is decision D10 (Q1); j-0c measures every option with P2, P5, P7 and P10 applied. | PRD-UI-09, PRD-UI-12, REQ-RUN-0303 point 3. |
+| P17 | Template variation: new whole files are selected with `[conditional]` ignores. Existing Rust files vary by `#[cfg(feature)]` (`ui-desktop`, `mcp-app`); ruling run-phase-j.7 C. | PRD-UI-09, PRD-UI-12, REQ-RUN-0303 point 3. |
 | P19 | Malformed input still returns an envelope. HTTP: a sc-runtime middleware on the project router turns any 4xx response whose `content-type` is not `application/json` (axum's `JsonRejection` and other extractor rejections are `text/plain`) into a failure envelope, kind `invalid_input`, code `INPUT.INVALID` (constant in sc-command, used by sc-runtime), message = the rejection text. MCP: rmcp's `Parameters<T>` failure is a JSON-RPC `-32602` error; `mcpClient` maps it to the same kind and code. The tauri bridge goes through HTTP and is covered. | btit-plan review F13: PRD section 6 and P12 do not hold for bad input today (`template/crates/daemon/src/routes.rs` uses `Json(body)`; nothing maps `JsonRejection`). Smallest fix: no template change (keeps PRD-UI-12), no wrapper type or custom extractor (NFR-RUN-0003); axum-extra `WithRejection` would need every route edited. Messages differ between adapters for this case; kind and code are the contract. |
 | P18 | Parity runs in-process: a Rust test starts `DaemonFixture` on `tcp:127.0.0.1:0` (precedent: `template/crates/daemon/tests/observability.rs`) and runs node on `ui/test/parity.mjs <base-url>`, which calls one list of operations through the http and mcp adapters and prints the envelopes. The node executable and the installed UI are declared inputs: the sc-lint test entry passes `SC_UI_NODE=<path to node>`; the test fails with `PARITY.NODE_MISSING` when the variable is absent or not executable and with `PARITY.UI_NOT_INSTALLED` when `ui/node_modules/sc-runtime-ui` is absent. It never skips. The child's environment is cleared and set to `PATH` built from `SC_UI_NODE`'s directory. | F15; default 19; NFR-RUN-0010 obligation 5 (a fixture daemon on a temporary root may run on a developer's host; node is a client). |
 
@@ -104,7 +104,7 @@ The generated `desktop` has no edge to `sc-config`, `sc-transport` or `sc-runtim
 | PRD-UI-09 | template, wizard | `wizard/answers.schema.json`, `template/cargo-generate.toml`, hook | cargo-generate `[conditional]` ignore |
 | PRD-UI-10 | template | `daemon/tests/parity.rs`, `daemon/tests/api_snapshots.rs` (j-A), `ui/test/parity.mjs`, `ui/parity.json`, `desktop/tests/bridge_parity.rs` | `openapi-typescript` |
 | PRD-UI-11 | template CI | `wizard/fixtures/*.json`, `.github/workflows/template.yml` | the existing one-job-per-fixture matrix |
-| PRD-UI-12 | generation tests | `tests/unit/generation/test_identity.py` (new) | `git archive`, cargo-generate |
+| PRD-UI-12 | retired | none (run-phase-j.7 C) | |
 
 ## 3. Budgets
 
@@ -131,7 +131,7 @@ Budget mechanics (j-1):
 ### 4.1 Sprint graph
 
 ```text
-wave 0   j-0a Tauri spike     j-0b MCP App spike     j-0c template spike     j-1 records + budgets
+wave 0   j-0a Tauri spike     j-0b MCP App spike     j-1 records + budgets
 wave 1   j-2 sc-runtime (lifecycle + HTTP surface)    j-4 sc-command mcp_app    j-5 npm package
 wave 2   j-6 sc-runtime-desktop                       j-7 template ui = web
 wave 3   j-8a template ui = web-desktop               j-8b template mcp_app = true
@@ -139,7 +139,7 @@ wave 4   j-9 release 0.7.0
 
 j-1  -> j-2, j-4, j-5
 j-0a -> j-6            j-2 -> j-6 (dev: shutdown_on, DaemonFixture)
-j-0c -> j-7            j-2 -> j-7 (ui_dir, allowed_hosts)    j-5 -> j-7 (sc-runtime-ui)
+j-2 -> j-7 (ui_dir, allowed_hosts)    j-5 -> j-7 (sc-runtime-ui)
 j-6 -> j-8a     j-7 -> j-8a, j-8b      j-4 -> j-8b      j-4a -> j-5, j-A
 (j-0b feeds j-4 and j-8b by fix beads only; no sprint waits on a Claude Desktop check. Rand 19 Dec: "Don't let Claude desktop test block downstream work".)
 j-8a, j-8b -> j-9
@@ -157,13 +157,12 @@ j-8a, j-8b -> j-9
 |---|---|---|---|---|
 | j-0a | J0 Tauri attach-or-host spike | scratch | none | h |
 | j-0b | J0 MCP App in Claude Desktop spike | scratch | none (Rand runs the Claude Desktop step) | h |
-| j-0c | J0 template byte identity and Liquid count, options A-C | scratch | none | n |
 | j-1 | J1 records and budgets | records | none | n |
 | j-2 | J2 sc-runtime lifecycle and HTTP surface | L2 | j-1 | h |
 | j-4 | J4 MCP App helpers | L1 | j-1, j-0b | f |
 | j-5 | J5 npm package | L1 | j-1 | n |
 | j-6 | J6 desktop crate | L2 | j-2, j-0a | h |
-| j-7 | J7 template `ui = web` | L4/L5 | j-2, j-5, j-0c | n |
+| j-7 | J7 template `ui = web` | L4/L5 | j-2, j-5, j-A | n |
 | j-8a | J8a template `ui = web-desktop` | L4/L5 | j-6, j-7 | h |
 | j-8b | J8b template `mcp_app = true` | L4/L5 | j-4, j-7, j-0b | n |
 | j-9 | J9 release 0.7.0 | release | j-8a, j-8b | n |
@@ -178,7 +177,7 @@ Goal: prove the hosting model before j-6 and j-8a. Throwaway branch `scratch/pha
 
 Work: a minimal Tauri 2 app whose `main` probes a daemon, or hosts the template's `widget-app` daemon in-process on `tauri::async_runtime`, with a prototype `shutdown_on(CancellationToken)` patched into a local sc-runtime. One `call` command forwards to `sc_transport::Client::post`.
 
-Questions, recorded in `docs/plans/phase-j/spikes/j-0a.md` (j-0b: `spikes/j-0b.md`; j-0c: `spikes/j-0c.md`):
+Questions, recorded in `docs/plans/phase-j/spikes/j-0a.md` (j-0b: `spikes/j-0b.md`):
 1. `RunEvent::ExitRequested` -> `api.prevent_exit()`, cancel the token, await the host task, `app_handle.exit(0)`: does the daemon drain and release `daemon.lock` on macOS and Linux?
 2. With the hosted daemon's signal listeners installed, does Ctrl-C still close the app (Q13)?
 3. Does a plugin command need a permission generated by `tauri-plugin`'s build helper, and what does the app's `capabilities/default.json` need? Is the invoke name `plugin:sc|call`?
@@ -197,18 +196,9 @@ Questions: which variant renders (anthropics/claude-ai-mcp#1435); whether `list_
 
 Exit: Rand installs both in Claude Desktop and records the result. The answer fixes Q10, the handler methods j-8b adds, and which `mcp_app` helpers j-4 keeps.
 
-#### j-0c Spike: template byte identity and Liquid count, options A-C (D10)
+#### j-0c (retired)
 
-Goal: give Rand measured numbers for D10 (Q1). Scratch branch.
-
-Work: build three scratch templates with P2 (`shutdown_on`), P5 (no `ui` feature), P7 (`mcp_app` under `server`) and P10 (`daemon::start`) applied:
-- **A:** Liquid hookups on existing lines, newline inside the tag (REQ-RUN-0304 amended);
-- **B:** whole-file variants of the changed Rust files selected by the post hook;
-- **C:** `#[cfg(feature = ...)]` in Rust as the template does for `cron` and `general-db`, with `daemon::start` unconditional.
-
-For each: generate the 8 existing fixtures with cargo-generate 0.25.1 and `diff -r` against the baseline; count conditional lines with `test_liquid.py`'s rule; count duplicated lines (B); list the files whose bytes change (C). Render the full `web-desktop` + `mcp_app` variant and run `cargo fmt --check` and `cargo clippy`. Check that binary icons under `template/crates/desktop/icons/` pass through when listed in `[template] exclude`.
-
-Exit: a table of A, B, C (Liquid lines, duplicated lines, files changed for `ui = none`) goes to Rand; D10 is decided before j-7 starts.
+Retired: PRD-UI-12 byte identity and spike j-0c (Rand, run-phase-j.7 C: `#[cfg(feature)]`, Liquid only in Cargo.toml).
 
 #### j-1 Records and budgets
 
@@ -368,7 +358,6 @@ Goal: a generated project gets the UI, browser serving, the parity test and the 
 Order: task 1 lands the identity test against the unchanged template.
 
 Files:
-- `tests/unit/generation/test_identity.py` (new): renders each fixture that existed at the baseline from `git archive <baseline> template wizard` and from the working tree; `diff -r` must be empty. Baseline: `v0.6.0` once D11 is done; `0f9a6b26` until then.
 - `wizard/answers.schema.json` (`ui`: `none`, `web`, `web-desktop`, default `none`; `mcp_app`: boolean, default `false`; `allOf`: `mcp_app = true` requires `mcp = true` and `ui != none`; `x-schema-version` 3), `wizard/wizard.json` and pages, `template/cargo-generate.toml` (placeholders; ignores for all variants' files), `template/hooks/drop-template-exclude.rhai` (throws on `mcp_app` without `mcp` or `ui`, as it does for `cron`), `wizard/fixtures/sqlite-ui-web.json`.
 - `template/ui/{package.json, package-lock.json, index.html, vite.config.ts, tsconfig.json, parity.json}`, `src/{main.ts, App.vue, WidgetForm.vue}`, `src/api/{openapi.json, types.ts}`, `test/{WidgetForm.test.ts, parity.mjs, smoke.spec.ts}`; `ui/package.json` depends on `sc-runtime-ui` 0.7.0 and lists the desktop and View dependencies for j-8a and j-8b.
 - `template/crates/daemon/tests/parity.rs` (new; ignored when `ui = none`). The committed `api/openapi.json` and its staleness test are j-A's (REQ-RUN-0342); there is no `ui/src/api/openapi.json`.
@@ -384,7 +373,7 @@ Generated tests:
 
 Template tests: identity (all baseline fixtures), key set (REQ-RUN-0402), Liquid count and locations (REQ-RUN-0304 per D10), invalid answers (`mcp_app` without `ui`).
 
-Exit: `sqlite-ui-web.json` passes the template matrix; the 8 baseline fixtures are byte-identical; plain `cargo generate` still works (REQ-RUN-0306).
+Exit: `sqlite-ui-web.json` passes the template matrix; the 8 baseline fixtures still pass the template matrix; plain `cargo generate` still works (REQ-RUN-0306).
 
 #### j-8a Template `ui = web-desktop` (PRD-UI-07, PRD-UI-09, PRD-UI-10, PRD-UI-11)
 
@@ -529,7 +518,7 @@ REQ-RUN-0332 appears in phase-c plans but not in `docs/requirements.md`; it is n
 |---|---|---|
 | In-process hosting inside Tauri fails on one platform | P8, P9 do not hold | j-0a first; a no-go goes to Rand as a D2 change |
 | Claude Desktop does not render a local View, or needs stdio | PRD section 13 MCP App bullet; btit PRD-UI-32 | j-0b first; two packagings tried (Q10) |
-| D10: byte identity, the Liquid cap and the no-macro rule conflict | PRD-UI-12 or REQ-RUN-0304 must give | j-0c measures A-C (Q1) |
+| D10: byte identity, the Liquid cap and the no-macro rule conflict | PRD-UI-12 or REQ-RUN-0304 must give | decided: run-phase-j.7 C (byte identity retired) |
 | Tauri in the workspace needs WebKitGTK in Linux CI and may break `xwin-check` | CI cost and breakage | j-0a measures; existing action; exclusion with a reason if needed |
 | View size (btit's bundle about 1 MB) and large tool results | The View may not load or may not get data | j-0b measures; View list operations page |
 | Node required to build any app with a UI; `include_str!` ties the daemon build to the UI build in `mcp_app` | Rust-only flows break for that variant | `ui-build` runs first in the generated lint and test profiles (Q12) |
@@ -601,7 +590,7 @@ These replace the assumptions above where they differ.
 | F20 | Applied | P5: feature dropped, `ui_dir` unconditional (smaller than an error path); default 11 departure stated. |
 | F21 | Applied | P6: resolved once against the config file's directory in `daemon::start`; sc-runtime rejects a relative path. |
 | F22 | Owner question | Q22; recommend the npm prerelease; intent agrees. |
-| F23 | Owner question | Q1 (D10): j-0c measures A-C with F2, F6, F20 applied; no option assumed. |
+| F23 | Decided | Q1 (D10): ruling run-phase-j.7 C. |
 | F24 | Applied | P3: rmcp's token cancelled on drain; `take_until` for project routes only; rationale corrected. |
 
 | btit review F13 | Applied | P19: sc-runtime maps non-JSON 4xx on project routes to `INPUT.INVALID` envelopes (j-2); `mcpClient` maps JSON-RPC `-32602` the same way (j-5); malformed case added to the parity list (j-7); REQ-RUN-0203 amended. No new edge. |
