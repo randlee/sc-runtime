@@ -24,7 +24,7 @@ The desktop window is a client of the daemon. `Bridge` attaches to a running dae
 
 ## REQ-DSK-0001: Desktop shell attaches to or hosts the daemon, forwards `call` and stops what it hosts
 
-**Status:** Proposed  
+**Status:** Approved  
 **Version:** 1.2.0  
 
 ### Requirement Statement
