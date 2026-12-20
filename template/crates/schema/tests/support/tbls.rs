@@ -67,6 +67,7 @@ fn without_database_version(json: &str) -> Option<String> {
         .get_mut("driver")?
         .as_object_mut()?
         .remove("database_version")?;
+    document.sort_all_objects();
     Some(format!(
         "{}\n",
         serde_json::to_string_pretty(&document).ok()?
