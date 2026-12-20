@@ -141,7 +141,7 @@ def wave_of(i):
         if i == root:
             return 0
         i = (beads.get(i) or {}).get("parent")
-    return None
+    return 0
 
 
 phase_beads = {i: wave_of(i) for i in beads if wave_of(i) is not None}
@@ -366,7 +366,7 @@ for w, wdir in wave_dirs:
                 if n == "review"
                 else (code.group(1) if code else "quality-mgr")
             )
-            src = f.get("outcome") or beads.get(f["id"], {}).get("close_reason", "")
+            src = beads.get(f["id"], {}).get("close_reason") or f.get("outcome") or ""
             o = outcome(src)
             fam[family][o] += 1
             fam[family]["total"] += 1
