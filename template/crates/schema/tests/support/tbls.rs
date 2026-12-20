@@ -58,8 +58,10 @@ pub fn tbls_json(engine: &str, dsn: &str) -> String {
         .expect("TBLS.MISSING: could not run the SC_TBLS executable");
     assert!(
         output.status.success(),
-        "tbls out failed for {engine}: {}",
-        String::from_utf8_lossy(&output.stderr)
+        "tbls out failed for {engine} ({}): stdout: {}; stderr: {}",
+        output.status,
+        String::from_utf8_lossy(&output.stdout).replace(dsn, "<redacted>"),
+        String::from_utf8_lossy(&output.stderr).replace(dsn, "<redacted>")
     );
     let json = String::from_utf8(output.stdout).expect("tbls JSON must be UTF-8");
     // Server version describes the host, not the schema; preserve all other bytes.
