@@ -56,13 +56,10 @@ pub(crate) const DRAIN_TIMEOUT: Duration = Duration::from_secs(30);
 pub(crate) const DRAIN_BACKSTOP: Duration = Duration::from_secs(1);
 
 #[cfg(feature = "test-util")]
-/// Failure-only hang guard. The dependency check permits hexide-testing only as a dev dependency.
-pub(crate) const STARTUP_BUDGET: Duration = Duration::from_secs(1800);
-#[cfg(feature = "test-util")]
 pub(crate) const EXITED_BEFORE_READY: &str = "daemon exited before it was ready";
 #[cfg(feature = "test-util")]
 pub(crate) const JOIN_PANIC: &str = "daemon task panicked";
-#[cfg(test)]
+#[cfg(any(test, feature = "test-util"))]
 pub(crate) use hexide_testing::HANG_GUARD;
 
 /// Invalid relative UI directory.
