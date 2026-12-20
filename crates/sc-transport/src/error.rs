@@ -287,7 +287,7 @@ impl TransportError {
                 "Compare the HTTP status, the decode cause, and body_preview with the requested type."
             }
             Self::TimedOut { .. } => {
-                "Retry the call. Connect and request timeouts are fixed at 2 seconds in v0.1."
+                "Check whether the operation completed before retrying. The request timeout is configurable; the connect timeout uses the default policy."
             }
             Self::Request { .. } => "Correct the endpoint. This failure is not a down daemon.",
             Self::Bind { .. } => {

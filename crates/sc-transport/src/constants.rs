@@ -4,10 +4,10 @@
 use crate::Client;
 use std::time::Duration;
 
-/// Connect timeout applied by [`Client::new`]. Not caller-configurable in v0.1.
+/// Default connect timeout applied by [`Client::new`].
 pub(crate) const CONNECT_TIMEOUT: Duration = Duration::from_secs(2);
 
-/// Whole-request timeout applied by [`Client::new`]. Not caller-configurable in v0.1.
+/// Default whole-request timeout applied by [`Client::new`].
 pub(crate) const REQUEST_TIMEOUT: Duration = Duration::from_secs(2);
 
 pub(crate) const BODY_PREVIEW_LIMIT: usize = 512;

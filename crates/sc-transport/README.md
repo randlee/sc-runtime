@@ -44,7 +44,9 @@ async fn main() -> Result<(), TransportError> {
 
 Without `server`, use `resolve_endpoint`, `resolve_endpoint_from_env`,
 `instance_root`, `AppName`, and `TransportConfig` to pick the endpoint, then
-`Client::new(endpoint)`.
+`Client::new(endpoint)`. `Client::new` uses the default two-second connect and
+request timeouts. Call `with_request_timeout` on the client to set a different
+whole-request deadline while retaining the default connect policy.
 
 ## Feature flags
 
