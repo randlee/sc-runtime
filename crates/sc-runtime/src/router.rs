@@ -588,7 +588,8 @@ fn deadline_response(row: DeadlineCode) -> Response {
     response
 }
 
-/// Mounts the rmcp service at `/mcp` as it was given.
+/// Mounts the rmcp service at `/mcp` using a child of the daemon's drain token.
+/// Disables rmcp's Host check only when the router has a configured allow-list.
 pub(crate) fn with_mcp<S, M>(
     router: axum::Router,
     mut service: StreamableHttpService<S, M>,

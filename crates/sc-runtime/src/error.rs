@@ -10,6 +10,10 @@ use sc_transport::TransportError;
 
 const INSTANCE_FAILED_MESSAGE: &str = "the instance root could not be prepared";
 
+pub(crate) fn transport_cause(error: &TransportError) -> String {
+    format!("{}: {}", error.code(), error.fact_text())
+}
+
 /// Which assembly step produced a [`TransportError`].
 pub(crate) enum TransportStep {
     /// Instance-root resolution.
@@ -187,7 +191,7 @@ impl RuntimeError {
     /// Maps a transport failure onto the assembly step that produced it.
     pub(crate) fn from_transport(step: TransportStep, err: TransportError) -> Self {
         let remediation = err.recovery().to_owned();
-        let cause = Some(format!("{}: {}", err.code(), err.fact_text()));
+        let cause = Some(transport_cause(&err));
         let (kind, code, message) = match step {
             TransportStep::Instance => (
                 RuntimeErrorKind::InstanceFailed,

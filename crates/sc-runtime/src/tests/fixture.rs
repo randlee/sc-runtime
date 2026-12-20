@@ -151,7 +151,10 @@ async fn lock_contention_skips_stores() {
                 .await
         }
     });
-    let _endpoint = ready_rx.await.expect("holder ready");
+    tokio::time::timeout(crate::constants::HANG_GUARD, ready_rx)
+        .await
+        .expect("holder readiness hang guard")
+        .expect("holder ready");
     let called = Arc::new(Mutex::new(false));
     let flag = Arc::clone(&called);
     let err = Daemon::builder(&app(), &config)
@@ -170,7 +173,11 @@ async fn lock_contention_skips_stores() {
     assert_eq!(err.code(), "RUNTIME.LOCK_HELD");
     assert!(!*called.lock().expect("flag"));
     stop_tx.cancel();
-    held.await.expect("join").expect("holder");
+    tokio::time::timeout(crate::constants::HANG_GUARD, held)
+        .await
+        .expect("holder shutdown hang guard")
+        .expect("join")
+        .expect("holder");
     assert!(
         dir.path().join("daemon.lock").is_file(),
         "shutdown must not delete daemon.lock"
