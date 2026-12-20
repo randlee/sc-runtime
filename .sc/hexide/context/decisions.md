@@ -22,3 +22,4 @@ One line each: decision, source. Full text is at the source; do not reopen witho
 | j-A stays one sprint | Rand 2026-12-19 (keep) |
 | Claude Desktop is tested by Rand; no planned work waits for it | Rand 2026-12-19 |
 | Generated package names are `<project>-<dir>` (publishable) | Rand 2026-12-19 (run-mvsh) |
+| Real example app `sc-runtime-bd-example` over beads issues, generated from 0.7.0; template keeps `widget` | Rand 2026-12-19 (run-phase-j.10.2) |
