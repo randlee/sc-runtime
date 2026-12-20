@@ -303,7 +303,12 @@ class RuntimeIdentityTests(unittest.TestCase):
         store = tomllib.loads(
             (ROOT / "template/crates/store-sqlite/Cargo.toml").read_text()
         )
-        self.assertNotIn("sqlx", store["dependencies"])
+        sqlx = store["dependencies"]["sqlx"]
+        self.assertTrue(sqlx["version"].startswith("0.9."))
+        self.assertFalse(sqlx["default-features"])
+        self.assertEqual(
+            set(sqlx["features"]), {"sqlite", "migrate", "macros", "runtime-tokio"}
+        )
         self.assertTrue(store["dependencies"]["sc-runtime-db-sqlite"]["workspace"])
         self.assertTrue(store["dev-dependencies"]["rusqlite"].startswith("0.43"))
         native = tomllib.loads(

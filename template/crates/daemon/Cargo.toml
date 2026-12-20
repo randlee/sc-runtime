@@ -11,11 +11,12 @@ rust-version.workspace = true
 
 [features]
 {% if db == "none" %}
-default = []
+default = [{% if mcp %}"mcp"{% endif %}]
 {% else %}
-default = ["general-db"{% if cron %}, "cron"{% endif %}]
+default = ["general-db"{% if cron %}, "cron"{% endif %}{% if mcp %}, "mcp"{% endif %}]
 {% endif %}
 general-db = []
+mcp = [{% if mcp %}"dep:rmcp"{% endif %}]
 cron = ["dep:sc-cron", "dep:sc-invoke", "dep:monty-invoke", "dep:monty-types", "dep:async-trait", "dep:tokio-util"]
 
 [dependencies]
@@ -39,7 +40,7 @@ async-trait = { workspace = true, optional = true }
 tokio-util = { workspace = true, optional = true }
 axum = { version = "0.8.9", features = ["http1", "json", "tokio"] }
 {% if mcp %}
-rmcp = { version = "~3.13", default-features = false, features = [
+rmcp = { version = "~3.13", default-features = false, optional = true, features = [
     "macros",
     "server",
     "transport-streamable-http-server",
@@ -56,6 +57,11 @@ name = "{{project-name}}-daemon"
 path = "src/main.rs"
 
 [dev-dependencies]
+tower = { version = "0.5", features = ["util"] }
+jsonschema = { version = "=0.66.1", default-features = false }
+{% if db == "sqlite" or db == "sqlite-postgres" or db == "sqlite-mysql" %}
+store-sqlite = { path = "../store-sqlite", version = "0.1.1" }
+{% endif %}
 sc-storage.workspace = true
 sc-runtime = { workspace = true, features = ["test-util"] }
 tempfile = "3"

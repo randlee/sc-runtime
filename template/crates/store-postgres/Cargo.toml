@@ -1,5 +1,6 @@
 [package]
 name = "store-postgres"
+autotests = false
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -24,5 +25,8 @@ sqlx = { version = "0.9.0", default-features = false, features = [
 ] }
 
 [dev-dependencies]
+serde.workspace = true
+serde_json.workspace = true
+toml.workspace = true
 sc-storage = { workspace = true, features = ["conformance"] }
 tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }

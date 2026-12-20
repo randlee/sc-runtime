@@ -40,25 +40,26 @@ pub async fn run(
                             None,
                         )
                     })?;
+                let http = crate::ops::build(stores.clone(), Some(cron.clone()))
+                    .map_err(operations_failed)?.http;
                 let cancel = CancellationToken::new();
                 let worker_cron = cron.clone();
                 let worker_cancel = cancel.clone();
                 let worker = tokio::spawn(async move { worker_cron.run(worker_cancel).await });
                 let _ = worker_tx.send((cancel, worker));
-                Ok(RuntimeStores { stores, cron })
+                Ok(RuntimeStores {
+                    stores, http,
+                    #[cfg(feature = "mcp")] cron,
+                })
             }
             #[cfg(not(feature = "cron"))]
-            Ok(RuntimeStores { stores })
-        })
-        .routes(|state: RuntimeStores| {
-            #[cfg(feature = "cron")]
             {
-                crate::routes::router(state.stores).merge(crate::cron::router(state.cron))
+                let http = crate::ops::build(stores.clone()).map_err(operations_failed)?.http;
+                Ok(RuntimeStores { stores, http })
             }
-            #[cfg(not(feature = "cron"))]
-            crate::routes::router(state.stores)
-        });
-        {% if mcp %}let builder = builder.mcp(crate::mcp::runtime_service);{% endif %}
+        })
+        .routes(|state: RuntimeStores| crate::routes::router(state.stores, state.http));
+    {% if mcp %}#[cfg(feature = "mcp")] let builder = builder.mcp(crate::mcp::runtime_service);{% endif %}
     #[cfg(feature = "cron")]
     {
         let result = builder
@@ -90,8 +91,15 @@ pub async fn run(
 #[derive(Clone)]
 pub(crate) struct RuntimeStores {
     pub(crate) stores: service::Stores,
-    #[cfg(feature = "cron")]
-    pub(crate) cron: sc_cron::Cron<sc_runtime_db_sqlite::SharedDb>,
+    pub(crate) http: utoipa_axum::router::OpenApiRouter,
+    #[cfg(all(feature = "cron", feature = "mcp"))]
+    pub(crate) cron: crate::cron::Scheduler,
+}
+
+fn operations_failed(error: sc_command::OpError) -> sc_runtime::RuntimeError {
+    sc_runtime::RuntimeError::stores_failed(
+        "OPS.DUPLICATE_NAME", error.to_string(), "use distinct operation names", None,
+    )
 }
 
 fn readiness_line(endpoint: &sc_transport::Endpoint) -> String {

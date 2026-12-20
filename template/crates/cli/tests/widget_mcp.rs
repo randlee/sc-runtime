@@ -20,7 +20,15 @@ async fn exercise() {
     let fixture = DaemonFixture::start_with(
         sc_runtime::Daemon::builder(&app, &fixture_config())
             .stores(open_temp)
-            .routes(daemon::routes::router)
+            .routes(|stores| {
+                let built = daemon::ops::build(
+                    stores.clone(),
+                    #[cfg(feature = "cron")]
+                    None,
+                )
+                .expect("operation registration");
+                daemon::routes::router(stores, built.http)
+            })
             .mcp(daemon::mcp::service),
         || async {},
     )
@@ -96,7 +104,7 @@ async fn exercise() {
     .await;
     assert_eq!(rest_blank, mcp_blank);
     assert_eq!(rest_blank, cli_blank);
-    assert_eq!(rest_blank["error"]["code"], "WIDGET.NAME_BLANK");
+    assert_eq!(rest_blank["error"]["code"], "INPUT.INVALID");
     assert_eq!(rest_blank["error"]["kind"], "invalid_input");
     assert_eq!(
         rest_blank["error"]["details"]["cause"],
@@ -131,13 +139,13 @@ async fn exercise() {
         let missing_id = "missing-widget-id";
         let rest_delete = rest(
             &fixture,
-            api_types::WIDGET_DELETE_PATH,
+            &sc_command::op_path(api_types::WIDGET_DELETE.as_str()).unwrap(),
             json!({ "id": missing_id }),
         )
         .await;
         let rest_row = rest(
             &fixture,
-            api_types::DELETE_ROW_PATH,
+            &sc_command::op_path(api_types::DELETE_ROW.as_str()).unwrap(),
             json!({ "table": "widgets", "id": missing_id }),
         )
         .await;
@@ -208,11 +216,16 @@ async fn exercise() {
             .is_err(),
             "widget delete is registered"
         );
-        let router = daemon::routes::openapi_router();
-        let spec = router.get_openapi();
-        let paths: Vec<&str> = spec.paths.paths.keys().map(String::as_str).collect();
-        assert!(!paths.contains(&api_types::WIDGET_DELETE_PATH), "{paths:?}");
-        assert!(!paths.contains(&api_types::DELETE_ROW_PATH), "{paths:?}");
+        let spec: Value = fixture
+            .client()
+            .get("/openapi.json")
+            .await
+            .expect("OpenAPI");
+        let paths = spec["paths"].as_object().expect("paths");
+        for name in [api_types::WIDGET_DELETE, api_types::DELETE_ROW] {
+            let path = sc_command::op_path(name.as_str()).unwrap();
+            assert!(!paths.contains_key(&path), "{paths:?}");
+        }
     }
 
     fixture.shutdown().await.expect("shutdown");
@@ -242,9 +255,14 @@ async fn rest(fixture: &DaemonFixture, path: &str, body: Value) -> Value {
 async fn cli_json(endpoint: &str, tail: &[String]) -> Value {
     let mut args = vec!["--json".into(), "--endpoint".into(), endpoint.to_owned()];
     args.extend(tail.iter().cloned());
-    let command = cli::parse(&args).expect("parse");
-    let (_code, text) = cli::execute(command).await;
-    serde_json::from_str(&text).expect("cli json")
+    match cli::parse(&args) {
+        Ok(command) => {
+            let (_code, text) = cli::execute(command).await;
+            serde_json::from_str(&text).expect("cli json")
+        }
+        Err(error) => serde_json::to_value(error.input_envelope().expect("input failure envelope"))
+            .expect("serialize input failure"),
+    }
 }
 
 async fn tool_names(fixture: &DaemonFixture) -> Vec<String> {

@@ -30,7 +30,10 @@ async fn report_only_keeps_an_injected_daemon_down_report() {
     let (code, text) = execute_inner(command, async |flag, path, body, json| {
         called.set(true);
         assert_eq!(flag, Some(endpoint));
-        assert_eq!(path, api_types::WIDGET_GET_PATH);
+        assert_eq!(
+            path,
+            sc_command::op_path(api_types::WIDGET_GET.as_str()).unwrap()
+        );
         assert_eq!(
             serde_json::to_value(body).expect("request"),
             serde_json::json!({"id":"absent"})

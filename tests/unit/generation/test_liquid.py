@@ -38,8 +38,8 @@ class LiquidTests(unittest.TestCase):
         self.assertEqual(
             bodies,
             [
-                "let builder = builder.mcp(crate::mcp::runtime_service);",
-                "pub mod mcp;",
+                '#[cfg(feature = "mcp")] let builder = builder.mcp(crate::mcp::runtime_service);',
+                '#[cfg(feature = "mcp")] pub mod mcp;',
             ],
         )
 

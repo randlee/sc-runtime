@@ -11,8 +11,24 @@ mod common;
 
 #[test]
 fn membership_describes_shared_and_engine_sided_names() {
-    let membership =
-        common::membership_from_toml(include_str!("../membership.toml")).expect("membership");
+    let membership = Membership::try_new(
+        vec!["widgets".to_owned()],
+        BTreeMap::from([
+            (
+                "sqlite".into(),
+                EngineMembership::new(vec!["local_notes".into()], vec!["widgets.host_id".into()]),
+            ),
+            (
+                "postgres".into(),
+                EngineMembership::new(vec!["remote_audit".into()], Vec::new()),
+            ),
+            (
+                "mysql".into(),
+                EngineMembership::new(vec!["remote_audit".into()], Vec::new()),
+            ),
+        ]),
+    )
+    .expect("asymmetric membership");
     assert_eq!(membership.shared(), &["widgets".to_owned()]);
     let sqlite = membership.only_in().get("sqlite").expect("sqlite side");
     assert_eq!(sqlite.tables(), &["local_notes".to_owned()]);
@@ -439,4 +455,47 @@ fn redact_url_credentials_masks_password() {
         assert!(!output.contains("super-secret-password"));
         assert!(output.contains("widget_user:***@127.0.0.1"));
     }
+}
+
+#[test]
+fn disagreements_reports_planted_mismatch() {
+    let actual = ["widgets", "widgets.id", "widgets.name"]
+        .map(String::from)
+        .into_iter()
+        .collect();
+    let correct =
+        common::membership_from_toml(include_str!("../membership.toml")).expect("membership");
+    assert!(correct.disagreements("sqlite", &actual).is_empty());
+    let incorrect =
+        Membership::try_new(vec!["missing".into()], BTreeMap::new()).expect("membership");
+    assert_eq!(
+        incorrect.disagreements("sqlite", &actual),
+        [
+            "unexpected: widgets",
+            "unexpected: widgets.id",
+            "unexpected: widgets.name",
+            "missing: missing"
+        ]
+    );
+}
+
+#[test]
+fn disagreements_rejects_columns_declared_only_on_another_engine() {
+    let actual = ["widgets", "widgets.id", "widgets.host_id"]
+        .map(String::from)
+        .into_iter()
+        .collect();
+    let membership = Membership::try_new(
+        vec!["widgets".into()],
+        BTreeMap::from([(
+            "sqlite".into(),
+            EngineMembership::new(vec![], vec!["widgets.host_id".into()]),
+        )]),
+    )
+    .expect("membership");
+    assert!(membership.disagreements("sqlite", &actual).is_empty());
+    assert_eq!(
+        membership.disagreements("postgres", &actual),
+        ["unexpected: widgets.host_id"]
+    );
 }
