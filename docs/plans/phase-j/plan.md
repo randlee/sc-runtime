@@ -2,7 +2,7 @@
 
 Drafted 17 Dec 2026; revision 2 on 17 Dec 2026 applies hexide-review 1 (`docs/plans/phase-j/reviews/hexide-review-1-summary.json`; disposition in section 10). Plans PRD `docs/plans/phase-j/ui-presentations-prd.md` section 7.1 (PRD-UI-01..12), the sc-runtime half of section 8, section 9 and the sc-runtime rows of section 12. Intent: `docs/plans/phase-j/intent.md`. Status: draft for Rand; no code is written until the intent and section 9 are approved.
 
-Baselines: sc-runtime `develop@0f9a6b26` (workspace 0.6.0; v0.6.0 tagged and on crates.io 19 Dec 2026, D11 done), btit `develop@8dd8499` (read-only), rmcp 3.13.0, axum 0.8.9, tower-http 0.6.11 and tokio-util (both already in the lock, through reqwest and rmcp), cargo-generate 0.25.1, tauri 2.x (btit pins 2.9.5; crates.io has 2.13.1), `@modelcontextprotocol/ext-apps` 2.2.0, `openapi-typescript` 7.13.0, `vite-plugin-singlefile` 2.3.4.
+Baselines: sc-runtime `develop@0f9a6b26` (workspace 0.6.0; v0.6.0 tagged and on crates.io 18 Dec 2026, D11 done), btit `develop@8dd8499` (read-only), rmcp 3.13.0, axum 0.8.9, tower-http 0.6.11 and tokio-util (both already in the lock, through reqwest and rmcp), cargo-generate 0.25.1, tauri 2.x (btit pins 2.9.5; crates.io has 2.13.1), `@modelcontextprotocol/ext-apps` 2.2.0, `openapi-typescript` 7.13.0, `vite-plugin-singlefile` 2.3.4.
 
 Sprint names: j-3 of revision 1 is merged into j-2 (F3); j-8 is split into j-8a and j-8b (F4). The other names are unchanged so review findings stay traceable.
 
