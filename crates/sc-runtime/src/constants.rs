@@ -58,6 +58,10 @@ pub(crate) const DRAIN_BACKSTOP: Duration = Duration::from_secs(1);
 #[cfg(feature = "test-util")]
 /// Failure-only hang guard. Published test-util cannot depend on unpublished hexide-testing.
 pub(crate) const STARTUP_BUDGET: Duration = Duration::from_secs(1800);
+#[cfg(feature = "test-util")]
+pub(crate) const EXITED_BEFORE_READY: &str = "daemon exited before it was ready";
+#[cfg(feature = "test-util")]
+pub(crate) const JOIN_PANIC: &str = "daemon task panicked";
 #[cfg(test)]
 pub(crate) use hexide_testing::HANG_GUARD;
 
