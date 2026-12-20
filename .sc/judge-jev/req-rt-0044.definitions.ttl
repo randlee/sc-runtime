@@ -1,0 +1,13 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d:  <urn:judge-jev:definition:> .
+@prefix a:  <urn:judge-jev:attachment:> .
+
+# Reused definition, attached from this file.
+a:rt0044-error a jj:Attachment ; jj:definition d:rt0007s-error ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0044> .
+
+d:rt0044-clone a jj:Definition ; jj:term "`Clone`" ; jj:text "The Rust standard library trait `std::clone::Clone`, whose `clone()` method returns a copy of a value." ; jj:source "docs/sc-runtime/staging/REQ-RT-0044/requirements.md" ; jj:attachedTo a:rt0044-clone-0044 .
+a:rt0044-clone-0044 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0044> .
+d:rt0044-partialeq a jj:Definition ; jj:term "`PartialEq`" ; jj:text "The Rust standard library trait `std::cmp::PartialEq`, which lets two values be compared with `==` and `!=`." ; jj:source "docs/sc-runtime/staging/REQ-RT-0044/requirements.md" ; jj:attachedTo a:rt0044-partialeq-0044 .
+a:rt0044-partialeq-0044 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0044> .
+d:rt0044-eq a jj:Definition ; jj:term "`Eq`" ; jj:text "The Rust standard library marker trait `std::cmp::Eq`, which states that the `PartialEq` comparison of a type is reflexive, symmetric and transitive." ; jj:source "docs/sc-runtime/staging/REQ-RT-0044/requirements.md" ; jj:attachedTo a:rt0044-eq-0044 .
+a:rt0044-eq-0044 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0044> .
