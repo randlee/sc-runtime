@@ -15,12 +15,9 @@ const EXIT_IDLE: u8 = 0;
 const EXIT_JOINING: u8 = 1;
 const EXIT_FINISHED: u8 = 2;
 
-fn start_join<T>(bridge: Option<T>, exit: &AtomicU8) -> Option<(T, Result<u8, u8>)> {
-    bridge.map(|bridge| {
-        (
-            bridge,
-            exit.compare_exchange(EXIT_IDLE, EXIT_JOINING, Ordering::AcqRel, Ordering::Acquire),
-        )
+fn start_join(managed: bool, exit: &AtomicU8) -> Option<Result<u8, u8>> {
+    managed.then(|| {
+        exit.compare_exchange(EXIT_IDLE, EXIT_JOINING, Ordering::AcqRel, Ordering::Acquire)
     })
 }
 
@@ -40,7 +37,7 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
             let RunEvent::ExitRequested { api, .. } = event else {
                 return;
             };
-            let Some((_bridge, decision)) = start_join(app.try_state::<Bridge>(), &exit) else {
+            let Some(decision) = start_join(app.try_state::<Bridge>().is_some(), &exit) else {
                 return;
             };
             match decision {
@@ -55,6 +52,9 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
             let exit = exit.clone();
             tauri::async_runtime::spawn(async move {
                 let result = app.state::<Bridge>().shutdown().await;
+                if let Err(error) = &result {
+                    eprintln!("{} {}", error.code.as_str(), error.message);
+                }
                 exit.store(EXIT_FINISHED, Ordering::Release);
                 app.exit(i32::from(result.is_err()));
             });
@@ -69,20 +69,11 @@ mod tests {
     #[test]
     fn missing_bridge_allows_exit_without_starting_join() {
         let exit = AtomicU8::new(EXIT_IDLE);
-        assert!(start_join::<()>(None, &exit).is_none());
+        assert!(start_join(false, &exit).is_none());
         assert_eq!(exit.load(Ordering::Acquire), EXIT_IDLE);
-        assert!(matches!(
-            start_join(Some(()), &exit),
-            Some(((), Ok(EXIT_IDLE)))
-        ));
-        assert!(matches!(
-            start_join(Some(()), &exit),
-            Some(((), Err(EXIT_JOINING)))
-        ));
+        assert!(matches!(start_join(true, &exit), Some(Ok(EXIT_IDLE))));
+        assert!(matches!(start_join(true, &exit), Some(Err(EXIT_JOINING))));
         exit.store(EXIT_FINISHED, Ordering::Release);
-        assert!(matches!(
-            start_join(Some(()), &exit),
-            Some(((), Err(EXIT_FINISHED)))
-        ));
+        assert!(matches!(start_join(true, &exit), Some(Err(EXIT_FINISHED))));
     }
 }
