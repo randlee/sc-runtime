@@ -1,6 +1,6 @@
 # `sc-command` Requirements
 
-**ID Range:** REQ-CMD-0001 through REQ-CMD-0013; NFR-CMD-0001 through NFR-CMD-0003
+**ID Range:** REQ-CMD-0001 through REQ-CMD-0016; NFR-CMD-0001 through NFR-CMD-0003
 **Status:** Draft  
 **Created:** 2026-09-19  
 **Last Updated:** 2026-12-19  
@@ -27,7 +27,7 @@ uses it to parse the answer and to print it for `--json`.
 
 | Range | Area | Scope |
 |---|---|---|
-| REQ-CMD-0001 through REQ-CMD-0013 | Requirements | - |
+| REQ-CMD-0001 through REQ-CMD-0016 | Requirements | - |
 | NFR-CMD-0001 through NFR-CMD-0003 | Non-functional requirements | - |
 
 ---
@@ -676,7 +676,7 @@ The Rust field behind wire `suggested_action` is `Option<sc_observability_types:
 ## REQ-CMD-0011: MCP App helpers under the `server` feature
 
 **Status:** Active  
-**Version:** 1.1.0  
+**Version:** 1.2.0  
 
 ### Requirement Statement
 
@@ -687,7 +687,7 @@ Definitions: An MCP App View is an HTML page that a chat host renders for a tool
 - With `--features server`, the constant `sc_command::mcp_app::MIME` MUST equal `text/html;profile=mcp-app`.
 - With `--features server`, `mcp_app::tool_meta` MUST return a `Meta` that serialises to `{"ui":{"resourceUri":"<View URI>"}}`.
 - With `--features server`, `mcp_app::resource` and `mcp_app::contents` MUST return rmcp values that serialise to the shapes the MCP Apps specification 2026-01-26 gives for a View resource and its contents.
-- With `--features server`, the `const fn` `mcp_app::ViewUri::new(&'static str) -> Option<ViewUri>` MUST return `None` for a string that does not start with `ui://`.
+- With `--features server`, the `const fn` `mcp_app::ViewUri::new(&'static str) -> Option<ViewUri>` MUST return `Some` only for a string that starts with `ui://` and has at least one character after `ui://`.
 
 ### Rationale
 
@@ -699,13 +699,13 @@ A generated app serves a View to a chat host through plain rmcp values. These he
 
 - [ ] A test in `crates/sc-command/tests/mcp_app.rs` (`required-features = ["server"]`) asserts `MIME` equals `text/html;profile=mcp-app`.
 - [ ] The same test file serialises `tool_meta`, `resource` and `contents` for one `ViewUri` and asserts each JSON value equals a fixture copied from the MCP Apps specification 2026-01-26.
-- [ ] The same test file asserts `ViewUri::new` returns `None` for each of `"https://x"`, `""` and `"ui:/x"`, none of which starts with `ui://`.
+- [ ] The same test file asserts `ViewUri::new` returns `None` for each of `"https://x"`, `""`, `"ui:/x"` and `"ui://"` (test `view_uri_rejects_invalid`).
 - [ ] The `sc-command` crate README contains a `compile_fail` example that binds `ViewUri::new("https://x")` in a `const` item; it fails to compile.
 - [ ] `cargo tree -p sc-command -e normal --prefix none` (default features) prints no line beginning with `axum ` or `rmcp `.
 
 ### Implementation Notes
 
-Public items, all in the module `mcp_app` (`#[cfg(feature = "server")]`): `MIME`, `ViewUri` (`new`, `as_str`), `resource`, `contents`, `tool_meta` and `capabilities` (`ServerCapabilities` with tools, resources and the `io.modelcontextprotocol/ui` extension). They are free functions and one validated newtype over `&'static str`; no macro and no wrapper of an rmcp type. No new feature is added.
+Public items, all in the module `mcp_app` (`#[cfg(feature = "server")]`): `MIME`, `ViewUri` (`new`, `as_str`), `resource`, `contents`, `tool_meta` and `capabilities` (the `io.modelcontextprotocol/ui` extension); the requirement for `capabilities` is [REQ-CMD-0014](requirements.md) (split from this record, bead run-phase-j.8.14). They are free functions and one validated newtype over `&'static str`; no macro and no wrapper of an rmcp type. No new feature is added.
 
 ### Related Documents
 
@@ -713,13 +713,44 @@ Public items, all in the module `mcp_app` (`#[cfg(feature = "server")]`): `MIME`
 
 - NFR-CMD-0001
 - REQ-CMD-0002
+- REQ-CMD-0014
+
+---
+
+## REQ-CMD-0014: MCP server capabilities for MCP Apps under the `server` feature
+
+**Status:** Active  
+**Version:** 1.0.0  
+
+### Requirement Statement
+
+**MUST statements:**
+
+- With `--features server`, `sc_command::mcp_app::capabilities()` MUST return a `ServerCapabilities` that serialises to `{"tools":{},"resources":{},"extensions":{"io.modelcontextprotocol/ui":{"mimeTypes":["text/html;profile=mcp-app"]}}}`.
+
+### Rationale
+
+A chat host shows a View only when the server advertises tools, resources and the MCP Apps extension with the View MIME type (MCP Apps specification 2026-01-26). One helper builds that value so no app writes it. Split from REQ-CMD-0011 (bead run-phase-j.8.14), which had reached the four-statement limit.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] The test `helpers_match_specification_and_spike_fixtures` in `crates/sc-command/tests/mcp_app.rs` (`required-features = ["server"]`) asserts the JSON of `mcp_app::capabilities()` equals `capabilities` in `tests/fixtures/mcp-app/expected.json`.
+
+### Related Documents
+
+**Requirements:**
+
+- REQ-CMD-0011 (split from REQ-CMD-0011, bead run-phase-j.8.14)
+- NFR-CMD-0001
 
 ---
 
 ## REQ-CMD-0012: Typed operation registration `Ops::add` under the `server` feature
 
 **Status:** Active  
-**Version:** 1.0.0  
+**Version:** 1.1.0  
 
 ### Requirement Statement
 
@@ -728,8 +759,8 @@ Definitions: A surface is one of HTTP and MCP. An operation name is the dotted `
 **MUST statements:**
 
 - With `--features server`, `Ops::add::<Req, Resp, _, _>(name, surfaces, handler)` MUST fail to compile when `handler` does not take `Req` and return a future of `Result<Resp, OpError>`.
-- For each surface that `Surfaces` enables, `Ops::add` MUST register the operation through that library's own builder, from `Req`, `Resp` and `name` only: an axum route and utoipa path `POST /ops/<name>` whose response body is `Envelope<Resp>`, and an rmcp tool named `<name>` with `.` replaced by `_`.
-- `Ops` MUST hand back each surface as that library's own type (`utoipa_axum::router::OpenApiRouter` and rmcp `ToolRouter`), so a project can add or remove an item on one surface after `Ops::add`.
+- For each surface that `Surfaces` enables, `Ops::add` MUST register the operation through that library's own builder, from `Req`, `Resp` and `name` only: an axum route and utoipa path `POST` at `op_path(name.as_str())` (that is, `POST /ops/<name>`) whose response body is `Envelope<Resp>`, and an rmcp tool named `tool_name(&name)` (`<name>` with `.` replaced by `_`).
+- `Ops` MUST hand back each surface as that library's own type (`utoipa_axum::router::OpenApiRouter` and rmcp `ToolRouter`).
 
 **MUST NOT statements:**
 
@@ -737,7 +768,7 @@ Definitions: A surface is one of HTTP and MCP. An operation name is the dotted `
 
 ### Rationale
 
-Rand 18 Dec 2026 (issue #432, option 1): "I would prefer build errors." One typed call replaces a hand-written `#[tool]` and a route attribute per operation, and a mismatch between request type, response type and handler fails the build (ANC-008). The default `Surfaces::ALL` gives parity on HTTP and MCP (ANC-021); each surface can be switched off by `Surfaces` (ANC-023) or extended through the library's own value afterwards (ANC-024). Handing back library types keeps the rule against wrapper types in [NFR-RUN-0003](../requirements.md).
+Rand 18 Dec 2026 (issue #432, option 1): "I would prefer build errors." One typed call replaces a hand-written `#[tool]` and a route attribute per operation, and a mismatch between request type, response type and handler fails the build (ANC-008). The default `Surfaces::ALL` gives parity on HTTP and MCP (ANC-021); each surface can be switched off by `Surfaces` (ANC-023) or extended through the library's own value afterwards (ANC-024), so a project can add or remove an item on one surface after `Ops::add`. Handing back library types keeps the rule against wrapper types in [NFR-RUN-0003](../requirements.md).
 
 ### Success Criteria
 
@@ -750,7 +781,7 @@ Rand 18 Dec 2026 (issue #432, option 1): "I would prefer build errors." One type
 
 ### Implementation Notes
 
-`Ops` lives in `crates/sc-command/src/ops.rs`. It requires the `schema` types (`utoipa`, `schemars`) and the `utoipa-axum` crate; [NFR-CMD-0001](requirements.md) lists them for `server`. Names come from the `api-types` constants (ANC-029). The CLI binary cannot link the `server` feature ([NFR-RUN-0001](../requirements.md)); the CLI is an HTTP client that derives its commands from the `api-types` request structs and posts to the path of the same name constant (Rand 19 Dec 2026, run-phase-j.4, option C).
+`Ops` lives in `crates/sc-command/src/ops.rs`. It requires the `schema` types (`utoipa`, `schemars`) and the `utoipa-axum` crate; [NFR-CMD-0001](requirements.md) lists them for `server`. Names come from the `api-types` constants (ANC-029). The CLI binary cannot link the `server` feature ([NFR-RUN-0001](../requirements.md)); the CLI is an HTTP client that derives its commands from the `api-types` request structs and posts to the path of the same name constant (Rand 19 Dec 2026, run-phase-j.4, option C). The edge rule this follows is [ADR-CMD-0002](architecture.md) (REST and MCP edges are conversions, not wrappers).
 
 ### Related Documents
 
@@ -758,11 +789,76 @@ Rand 18 Dec 2026 (issue #432, option 1): "I would prefer build errors." One type
 
 - REQ-CMD-0004
 - REQ-CMD-0005
+- REQ-CMD-0015
+- REQ-CMD-0016
 - NFR-CMD-0001
 
-**Architecture Decisions:**
+---
 
-- ADR-CMD-0002
+## REQ-CMD-0015: Operation names, HTTP paths and MCP tool names
+
+**Status:** Active  
+**Version:** 1.0.0  
+
+### Requirement Statement
+
+**MUST statements:**
+
+- `OpName::new(name)` MUST return `Some` only when `name` is two or more nonempty segments joined by `.`, each segment made only of the characters `a`-`z`, `0`-`9` and `_`.
+- `op_path(name: &str) -> Option<String>` MUST return `Some` of `/ops/` followed by `name` when `OpName::new` would accept `name`, and `None` for any other `name`.
+- `tool_name(&OpName) -> String` MUST return the operation name with each `.` replaced by `_`.
+- With `--features server`, `Ops::build` MUST return `Err` with code `OPS.DUPLICATE_NAME` when two added operation names are equal, when one is a dotted prefix of the other, or when their `tool_name` values are equal.
+
+### Rationale
+
+One name gives one HTTP path segment and one MCP tool name, so the same operation is reachable on both surfaces. `op_path` takes `&str` because a caller such as the j-6 `Bridge::call(op: &str)` holds a string rather than an `OpName` (pyr, run-phase-j.1.17). A tool-name collision such as `a.b_c` and `a_b.c` is a duplicate because rmcp would silently overwrite one tool and leave that operation unreachable (decision run-phase-j.1.21; [NFR-CMD-0003](requirements.md) 1.1.0). Split from REQ-CMD-0012 (bead run-phase-j.8.14), which had reached the four-statement limit.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] The unit test `op_name_rejects_invalid` in `crates/sc-command/src/op_name.rs` asserts `OpName::new` returns `None` for `""`, `"widget"`, `".create"`, `"widget."`, `"widget..create"` and `"Widget.create"`, and `Some` for `"widget_2.create_v1"`.
+- [ ] The unit test `op_path_is_one_segment` asserts `op_path` returns `/ops/<name>` for `widget.create`, `widget.v2.get` and `a0._1`, and `op_path_rejects_slash_and_percent` asserts `None` for `widget.get/other` and `widget.get%2Fother`.
+- [ ] The test `all_surfaces_register_widget_create` in `crates/sc-command/tests/ops.rs` asserts the tool for `widget.create` is named `widget_create`.
+- [ ] The tests `build_rejects_duplicate`, `build_rejects_leaf_prefix` and `build_rejects_tool_name_collision` (`a.b_c` and `a_b.c`) in `crates/sc-command/tests/ops.rs` assert `Ops::build` fails with code `OPS.DUPLICATE_NAME`.
+
+### Related Documents
+
+**Requirements:**
+
+- REQ-CMD-0012 (split from REQ-CMD-0012, bead run-phase-j.8.14)
+- NFR-CMD-0003
+
+---
+
+## REQ-CMD-0016: Operation descriptions copied from the request schema
+
+**Status:** Active  
+**Version:** 1.0.0  
+
+### Requirement Statement
+
+**MUST statements:**
+
+- With `--features server`, when the JSON schema of `Req` has a `description`, `Ops::add` MUST set the OpenAPI operation `summary` to the first line of that description.
+- With `--features server`, when the JSON schema of `Req` has a `description`, `Ops::add` MUST set the OpenAPI operation `description` to the whole of that description.
+- With `--features server`, when the JSON schema of `Req` has a `description`, `Ops::add` MUST set the MCP tool description to the whole of that description.
+
+### Rationale
+
+The request type's doc comment is the one place an operation is described, so the OpenAPI document and the MCP tool list show the same text without a second copy (bead run-phase-j.1.17, round-2 item 6). Split from REQ-CMD-0012 (bead run-phase-j.8.14), which had reached the four-statement limit.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] The test `all_surfaces_register_widget_create` in `crates/sc-command/tests/ops.rs` asserts that the operation `summary` is `Creates a widget.`, that the operation `description` is `Creates a widget.\n\nNames must be nonempty.`, and that the tool description equals the operation `description`.
+
+### Related Documents
+
+**Requirements:**
+
+- REQ-CMD-0012 (split from REQ-CMD-0012, bead run-phase-j.8.14)
 
 ---
 
