@@ -55,3 +55,54 @@ Rust 1.98.1.
 ## License
 
 MIT
+
+## Typed operation registration
+
+Bind operation names in constants so an invalid literal fails to compile.
+
+```
+use sc_command::{OpName, op_path};
+
+const WIDGET_CREATE: OpName = match OpName::new("widget.create") {
+    Some(name) => name,
+    None => panic!("invalid op name"),
+};
+
+assert_eq!(op_path(WIDGET_CREATE.as_str()).as_deref(), Some("/ops/widget.create"));
+```
+
+```compile_fail,E0080
+use sc_command::OpName;
+
+const INVALID: OpName = match OpName::new("widget/create") {
+    Some(name) => name,
+    None => panic!("invalid op name"),
+};
+let _ = INVALID;
+```
+
+With the `server` feature, add an operation once to register it on HTTP and MCP.
+The result gives you an `OpenApiRouter` and a `ToolRouter` you can extend directly.
+
+```
+# #[cfg(feature = "server")]
+# fn register() -> Result<(), sc_command::OpError> {
+use sc_command::{OpName, Ops, Surfaces};
+
+const WIDGET_CREATE: OpName = match OpName::new("widget.create") {
+    Some(name) => name,
+    None => panic!("invalid op name"),
+};
+let mut ops = Ops::<()>::new();
+#[derive(serde::Deserialize, serde::Serialize, schemars::JsonSchema, utoipa::ToSchema)]
+struct Widget {
+    name: String,
+}
+ops.add::<Widget, Widget, _, _>(WIDGET_CREATE, Surfaces::ALL, |widget| async { Ok(widget) });
+let routes = ops.build()?;
+assert!(routes.http.get_openapi().paths.paths.contains_key("/ops/widget.create"));
+# Ok(())
+# }
+# #[cfg(feature = "server")]
+# register().unwrap();
+```
