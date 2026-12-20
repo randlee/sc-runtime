@@ -5,13 +5,7 @@
     "api-types"
   ],
   "frozen_head": "4bdfaee54e72d45547971589af7263a106d6521f",
-  "crates": [
-    {
-      "crate": "api-types",
-      "lines": 308,
-      "limit": null
-    }
-  ],
+  "crates": [],
   "findings": [
     {
       "id": "W3-H3-F1",
