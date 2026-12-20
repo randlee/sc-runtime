@@ -40,5 +40,6 @@ pub use server::{IntoMcp, McpError};
 /// Application-owned canonical logging injection without a logging runtime.
 pub mod observability;
 
+pub use constants::DUPLICATE_NAME_CODE;
 #[doc(inline)]
 pub use constants::{CODE_INPUT_INVALID, DISCRIMINANT_CODE, ENVELOPE_VERSION, SERIALIZATION_CODE};

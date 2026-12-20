@@ -1,5 +1,0 @@
-{
-  "resource": {"uri": "ui://weather-server/dashboard-template", "name": "weather_dashboard", "description": "Interactive weather dashboard view", "mimeType": "text/html;profile=mcp-app"},
-  "contents": {"contents": [{"uri": "ui://weather-server/dashboard-template", "mimeType": "text/html;profile=mcp-app", "text": "<!DOCTYPE html><html>...</html>", "_meta": {"ui": {"csp": {"connectDomains": ["https://api.openweathermap.org"], "resourceDomains": ["https://cdn.jsdelivr.net"]}, "prefersBorder": true}}}]},
-  "tool_meta": {"ui": {"resourceUri": "ui://weather-server/dashboard-template", "visibility": ["model", "app"]}}
-}
