@@ -1,7 +1,7 @@
 # Requirement: `run()` returns the typed error `RuntimeError`
 
 **Status:** Active  
-**Version:** 1.1.0  
+**Version:** 1.2.0  
 **Created:** 2026-09-19  
 **Last Updated:** 2026-12-19  
 **Owner:** Rand Lee  
@@ -30,6 +30,7 @@ text) is in [the crate architecture](../../architecture.md#runtime-error-invento
 | `ServeFailed` | signal registration or serving failed, or the graceful-drain backstop expired |
 | `RouteConflict` | the project's router already defines `GET /health`, `GET /openapi.json`, `GET /metrics`, or, when `.mcp(...)` was called, `/mcp` |
 | `UiDirRelative` | `DaemonConfig.ui_dir` is a relative path ([REQ-RT-0031](../REQ-RT-0031/requirements.md)) |
+| `HostEntryInvalid` | an entry of `DaemonConfig.allowed_hosts` cannot be parsed, code `RUNTIME.HOST_ENTRY_INVALID` at start-up ([ADR-RT-0006](../ADR-RT-0006/architecture.md)) |
 
 `<instance-root>` is the per-application, per-user directory resolved by
 sc-transport, or an explicitly supplied path; its default location is
@@ -59,6 +60,11 @@ rejection is [REQ-RT-0031](../REQ-RT-0031/requirements.md), failure
 reporting and kind classification are
 [REQ-RT-0032](../REQ-RT-0032/requirements.md), and the `StoresFailed`
 representation is [REQ-RT-0033](../REQ-RT-0033/requirements.md).
+
+Version 1.2.0 adds the `HostEntryInvalid` kind for an unparsable
+`allowed_hosts` entry, the start-up error the Host check of
+[ADR-RT-0006](../ADR-RT-0006/architecture.md) needs; like `UiDirRelative`,
+it is DaemonConfig validation with its own code.
 
 ### Success Criteria
 
