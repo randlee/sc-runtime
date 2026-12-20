@@ -219,7 +219,11 @@ mod tests {
             "TRANSPORT.INVALID_ENDPOINT"
         );
         assert!(stop.is_cancelled());
-        finished_rx.await.expect("host completed before return");
+        hexide_testing::await_guarded(
+            async { finished_rx.await.expect("host completed before return") },
+            &"desktop bridge unit test host completion",
+        )
+        .await;
     }
 
     #[tokio::test]
@@ -265,7 +269,11 @@ mod tests {
         assert_eq!(result, expected);
         bridge.shutdown().await.expect("attached shutdown");
         stop.cancel();
-        server.await.expect("server stopped");
+        hexide_testing::await_guarded(
+            async { server.await.expect("server stopped") },
+            &"desktop bridge unit test server shutdown",
+        )
+        .await;
     }
 
     #[test]
@@ -281,7 +289,11 @@ mod tests {
             sender.send(bound).expect("transfer bound sender");
             Ok(())
         }));
-        let _held_bound = captured.await.expect("retain bound sender");
+        let _held_bound = hexide_testing::await_guarded(
+            async { captured.await.expect("retain bound sender") },
+            &"desktop bridge unit test retain bound sender",
+        )
+        .await;
         match wait_ready(ready, &mut task).await {
             Err(Some(Ok(()))) => (),
             other => panic!("expected completed host, got {other:?}"),
