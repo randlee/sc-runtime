@@ -351,7 +351,11 @@ def apply_checkout_patch(dest: Path, root: Path) -> None:
 
 def render_documents(dest: Path, compose: str, answers_path: Path) -> None:
     names = list(COMPOSE_DOCS)
-    if (dest / "ui" / "index.html").is_file():
+    try:
+        answers = json.loads(answers_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        fail_step("sc-compose")
+    if answers.get("ui", "none") != "none":
         names.append("ui/package.json")
     for name in names:
         source = dest / name
@@ -388,10 +392,11 @@ def render_documents(dest: Path, compose: str, answers_path: Path) -> None:
         )
         if temporary_source is not None:
             temporary_source.unlink(missing_ok=True)
-        try:
-            source.unlink()
-        except OSError:
-            fail_step("sc-compose")
+        if temporary_source is None:
+            try:
+                source.unlink()
+            except OSError:
+                fail_step("sc-compose")
 
 
 def run_recipes(dest: Path) -> None:

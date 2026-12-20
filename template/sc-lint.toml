@@ -49,5 +49,5 @@ command = ["npm", "--prefix", "ui", "run", "check:types"]
 
 [[tool.sc-lint.test]]
 name = "parity"
-command = ["bash", "-c", "SC_UI_NODE=${SC_UI_NODE:-$(command -v node)} cargo test -p daemon --test parity"]
+command = ["bash", "-c", "SC_UI_NODE=${SC_UI_NODE:-$(command -v node)} cargo test -p {{project-name}}-daemon --test parity"]
 {% endif %}
