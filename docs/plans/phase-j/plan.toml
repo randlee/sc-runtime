@@ -32,13 +32,6 @@ h = "runs"
 # paths crates/*/src/**/*.rs, no exclusions). Each template sprint repeats it.
 
 [[reduce]]
-crate = "hexide-testing"
-# independent = 85; leading-* dereference counted as comment by sc-lint
-baseline = 84
-target = 84
-frozen = true
-
-[[reduce]]
 crate = "monty-invoke"
 # independent = 413; sc-lint counts one test-only continuation
 baseline = 414

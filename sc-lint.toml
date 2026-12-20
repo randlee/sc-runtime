@@ -102,17 +102,10 @@ nightly = ["xwin-clippy"]
     "crates/sc-storage/src/conformance.rs",
 ]
 "SCB-MANIFEST-002" = [
-    # X3: hexide-testing is publish=false and only a dev-dependency; Cargo
-    # removes these local-only test edges when packaging publishable crates.
-    # scripts/check_observability_dependencies.py checks the exact helper dev
-    # entry and every other path version in each excluded manifest.
-    # Approved by the arch-ai ruling 5 Dec 2026 12:48 (phase-g2 runbook,
-    # rulings 12:48), tracked by run-e0mn.166.
-    "crates/sc-config/Cargo.toml",
-    "crates/sc-runtime/Cargo.toml",
+    # The SQLite test self-edge enables test-util only in checkout tests; Cargo
+    # omits the versionless path edge from the published package manifest.
+    # The exact edge remains checked by scripts/check_observability_dependencies.py.
     "crates/sc-runtime-db-sqlite/Cargo.toml",
-    "crates/sc-runtime-desktop/Cargo.toml",
-    "crates/sc-transport/Cargo.toml",
 ]
 
 [tool.sc-lint.analyzers.portability]
