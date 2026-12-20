@@ -390,9 +390,7 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
             # The outer test recipe starts before its nested UI build. From
             # schema-check onward, the generated source must stay byte-identical.
             self.assertEqual(records[7]["before"], after_setup)
-            self.assertEqual(
-                without_ui_build_artifacts(records[7]["after"]), ui_built
-            )
+            self.assertEqual(without_ui_build_artifacts(records[7]["after"]), ui_built)
             for record in (records[6], *records[8:]):
                 for moment in ("before", "after"):
                     self.assertEqual(
