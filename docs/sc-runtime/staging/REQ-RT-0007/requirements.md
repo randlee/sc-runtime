@@ -1,9 +1,9 @@
 # Requirement: `run()` returns the typed error `RuntimeError`
 
 **Status:** Active  
-**Version:** 1.2.0  
+**Version:** 1.3.0  
 **Created:** 2026-09-19  
-**Last Updated:** 2026-12-19  
+**Last Updated:** 2026-12-20  
 **Owner:** Rand Lee  
 
 ---
@@ -66,6 +66,10 @@ Version 1.2.0 adds the `HostEntryInvalid` kind for an unparsable
 [ADR-RT-0006](../ADR-RT-0006/architecture.md) needs; like `UiDirRelative`,
 it is DaemonConfig validation with its own code.
 
+Version 1.3.0 links [REQ-RT-0044](../REQ-RT-0044/requirements.md), which
+records that `RuntimeError` implements `Clone`, `PartialEq` and `Eq`; it is a
+separate record because this one already holds four MUST statements.
+
 ### Success Criteria
 
 **Acceptance Criteria:**
@@ -89,4 +93,5 @@ I/O failures retain an internal `IoCause` wrapper; it is not a facade type
 - [REQ-RT-0031](../REQ-RT-0031/requirements.md)
 - [REQ-RT-0032](../REQ-RT-0032/requirements.md)
 - [REQ-RT-0033](../REQ-RT-0033/requirements.md)
+- [REQ-RT-0044](../REQ-RT-0044/requirements.md)
 - [NFR-RT-0001](../../requirements.md)
