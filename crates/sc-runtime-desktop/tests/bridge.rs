@@ -7,10 +7,10 @@ use axum::{
     Json, Router, middleware,
     routing::{get, post},
 };
-use sc_command::{Envelope, observability::NoopCanonicalLog};
+use sc_command::{Envelope, ErrorKind, OpError, observability::NoopCanonicalLog};
 use sc_runtime::{Daemon, DaemonConfig, RuntimeError, testing::DaemonFixture};
 use sc_runtime_desktop::Bridge;
-use sc_transport::{AppName, Client, Endpoint};
+use sc_transport::{AppName, CODE_DAEMON_NOT_RUNNING, Client, Endpoint};
 use serde_json::{Value, json};
 use tokio::sync::oneshot;
 use tokio_util::sync::CancellationToken;
@@ -28,6 +28,18 @@ fn config(root: &std::path::Path) -> DaemonConfig {
 
 fn app() -> AppName {
     AppName::new("desktop-test").expect("app")
+}
+
+#[test]
+fn daemon_not_running_transport_code_maps_to_unavailable() {
+    let error = OpError::from_transport_strings(
+        CODE_DAEMON_NOT_RUNNING,
+        "tcp:127.0.0.1:9",
+        "connection refused",
+        None,
+    );
+    assert_eq!(error.kind, ErrorKind::Unavailable);
+    assert_eq!(error.code.as_str(), CODE_DAEMON_NOT_RUNNING);
 }
 
 fn routes() -> OpenApiRouter {
@@ -323,7 +335,7 @@ async fn op_is_one_path_segment() {
 }
 
 #[tokio::test]
-async fn decode_failure_is_a_client_envelope() {
+async fn decode_failure_preserves_transport_code_and_context() {
     hexide_testing::await_guarded(
         async {
             let fixture = fixture().await;
@@ -332,7 +344,12 @@ async fn decode_failure_is_a_client_envelope() {
                     .await
                     .expect("attach");
             let result = bridge.call("widget.broken", json!({})).await;
-            assert_eq!(result["error"]["code"], "DESKTOP.CLIENT");
+            assert_eq!(result["error"]["code"], "TRANSPORT.RESPONSE_DECODE");
+            assert_eq!(
+                result["error"]["details"]["endpoint"],
+                fixture.endpoint().to_string()
+            );
+            assert_ne!(result["error"]["details"]["cause"], "");
             let _: Envelope<Value> = serde_json::from_value(result).expect("valid envelope");
             fixture.shutdown().await.expect("stop");
         },

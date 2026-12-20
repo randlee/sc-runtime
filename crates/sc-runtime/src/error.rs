@@ -131,13 +131,13 @@ impl RuntimeError {
         }
     }
 
-    pub(crate) fn ui_dir_relative() -> Self {
+    pub(crate) fn ui_dir_relative(dir: &std::path::Path) -> Self {
         Self::new(
             RuntimeErrorKind::UiDirRelative,
             crate::constants::CODE_UI_DIR_RELATIVE,
             "the UI directory is relative",
             "resolve ui_dir to an absolute path",
-            None,
+            Some(dir.display().to_string()),
         )
     }
 
@@ -228,24 +228,11 @@ impl RuntimeError {
 
     pub(crate) fn route_conflict(path: impl Into<String>) -> Self {
         let path = path.into();
-        let mut reserved: Vec<_> = crate::router::reserved_paths(true)
-            .map(|path| {
-                if path == crate::constants::MCP {
-                    path.to_owned()
-                } else {
-                    format!("GET {path}")
-                }
-            })
-            .collect();
-        let last = reserved.pop().unwrap_or_default();
         Self::new(
             RuntimeErrorKind::RouteConflict,
             CODE_ROUTE_CONFLICT,
             format!("the project router already defines reserved path {path}"),
-            format!(
-                "remove {}, or {last} from the project router",
-                reserved.join(", ")
-            ),
+            format!("remove {path} from the project router"),
             Some(path),
         )
     }
