@@ -136,7 +136,10 @@ impl RuntimeStores {
 
 fn operations_failed(error: sc_command::OpError) -> sc_runtime::RuntimeError {
     sc_runtime::RuntimeError::stores_failed(
-        "OPS.DUPLICATE_NAME", error.to_string(), "use distinct operation names", None,
+        sc_command::DUPLICATE_NAME_CODE,
+        error.to_string(),
+        "use distinct operation names",
+        None,
     )
 }
 
