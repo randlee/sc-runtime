@@ -73,7 +73,7 @@ def check_testing_manifest(manifest, version):
     """Replace broad manifest exclusions with one exact checkout-only dev edge."""
     owner = manifest["package"]["name"]
     expected = {"path": "../hexide-testing"}
-    if owner == "sc-runtime-db-sqlite":
+    if owner in {"sc-runtime-db-sqlite", "sc-runtime-desktop"}:
         expected["features"] = ["tokio"]
     if manifest.get("dev-dependencies", {}).get("hexide-testing") != expected:
         raise ValueError(f"{owner}: expected the exact hexide-testing dev edge")

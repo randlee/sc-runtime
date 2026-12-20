@@ -111,6 +111,7 @@ nightly = ["xwin-clippy"]
     "crates/sc-config/Cargo.toml",
     "crates/sc-runtime/Cargo.toml",
     "crates/sc-runtime-db-sqlite/Cargo.toml",
+    "crates/sc-runtime-desktop/Cargo.toml",
     "crates/sc-transport/Cargo.toml",
 ]
 
