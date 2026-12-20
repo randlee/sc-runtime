@@ -371,6 +371,15 @@ What the spike means for the design:
   - add TCP and never-answer modes to `DaemonStub`;
   - move `store_conformance!` to the template's schema crate.
 
+## 9a. Owner rulings (Rand, 20 Dec 2026)
+
+- **a. Router assembly:** no feature-gated method in `DaemonBuilder`. The existing `assemble` becomes `pub(crate)` without a feature gate, and `testing.rs` calls it. Production code holds nothing test-only (NFR-RUN-0010).
+- **b. Public test items** (ADR-RUN-0024), all behind the off-by-default `testing` feature:
+  - Approved: `RouterHarness`, `DaemonStub` and its script types, `Case`/`Expect`/`run_cases`, and `contract_suite!`.
+  - Rejected: the axum and tempfile re-exports.
+  - Moved: `store_conformance!` goes to the template's schema crate.
+- **c. Second spike before records:** run on the wave-4 template, with a runtime operation registry and `DaemonStub` TCP and never-answer modes. Records are written only if the measured saving justifies the library code.
+
 ## 9. Owner decisions
 
 1. **A feature or a crate for L1?** Recommendation: extend the existing `test-util` feature on sc-runtime and the store crates. Do not add a separate crate or a new `testing` feature name. This keeps the router private and avoids drift.
