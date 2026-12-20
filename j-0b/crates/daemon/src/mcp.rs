@@ -62,7 +62,7 @@ pub struct WidgetServer {
 }
 
 impl WidgetServer {
-    fn new(
+    pub fn new(
         stores: Stores,
         #[cfg(feature = "cron")] cron: Option<sc_cron::Cron<sc_runtime_db_sqlite::SharedDb>>,
     ) -> Self {
@@ -106,7 +106,7 @@ impl WidgetServer {
 #[tool_router(router = tool_router)]
 impl WidgetServer {
     /// Creates one widget.
-    #[tool(name = "widget_create", description = "Create one widget.")]
+    #[tool(name = "widget_create", description = "Create one widget.", meta = ui_tool_meta())]
     async fn widget_create(
         &self,
         Parameters(body): Parameters<api_types::CreateWidget>,
@@ -115,7 +115,7 @@ impl WidgetServer {
     }
 
     /// Gets one widget by id.
-    #[tool(name = "widget_get", description = "Get one widget by id.")]
+    #[tool(name = "widget_get", description = "Get one widget by id.", meta = ui_tool_meta())]
     async fn widget_get(
         &self,
         Parameters(body): Parameters<api_types::GetWidget>,
@@ -208,7 +208,83 @@ impl WidgetServer {
 }
 
 #[tool_handler(router = self.tool_router)]
-impl ServerHandler for WidgetServer {}
+impl ServerHandler for WidgetServer {
+    fn get_info(&self) -> rmcp::model::ServerConfig {
+        let mut capabilities = rmcp::model::ServerCapabilities::builder()
+            .enable_tools()
+            .enable_resources()
+            .build();
+        if std::env::var("J0B_OMIT_CAPABILITY").as_deref() == Ok("1") {
+            capabilities.resources = None;
+        }
+        capabilities.extensions = Some(std::collections::BTreeMap::from([(
+            "io.modelcontextprotocol/ui".to_owned(),
+            serde_json::Map::from_iter([("mimeTypes".to_owned(), serde_json::json!([VIEW_MIME]))]),
+        )]));
+        rmcp::model::ServerConfig::new(capabilities)
+            .with_protocol_version(rmcp::model::ProtocolVersion::V_2025_11_25)
+            .with_server_info(rmcp::model::Implementation::new("j-0b-widget", "0.1.0"))
+    }
+
+    async fn list_resources(
+        &self,
+        _: Option<rmcp::model::PaginatedRequestParams>,
+        _: rmcp::service::RequestContext<rmcp::RoleServer>,
+    ) -> Result<rmcp::model::ListResourcesResult, rmcp::ErrorData> {
+        let resources = if std::env::var("J0B_OMIT_LISTING").as_deref() == Ok("1") {
+            vec![]
+        } else {
+            vec![
+                rmcp::model::Resource::new(VIEW_URI, "Widget View")
+                    .with_mime_type(VIEW_MIME)
+                    .with_meta(ui_resource_meta()),
+            ]
+        };
+        let mut result = rmcp::model::ListResourcesResult::default();
+        result.resources = resources;
+        Ok(result)
+    }
+
+    async fn read_resource(
+        &self,
+        request: rmcp::model::ReadResourceRequestParams,
+        _: rmcp::service::RequestContext<rmcp::RoleServer>,
+    ) -> Result<rmcp::model::ReadResourceResponse, rmcp::ErrorData> {
+        if request.uri != VIEW_URI {
+            return Err(rmcp::ErrorData::resource_not_found("Unknown View", None));
+        }
+        let contents = rmcp::model::ResourceContents::text(
+            include_str!("../../../view-dist/index.html"),
+            VIEW_URI,
+        )
+        .with_mime_type(VIEW_MIME)
+        .with_meta(ui_resource_meta());
+        Ok(rmcp::model::ReadResourceResult::new(vec![contents]).into())
+    }
+}
+
+const VIEW_URI: &str = "ui://widget/view.html";
+const VIEW_MIME: &str = "text/html;profile=mcp-app";
+
+fn ui_tool_meta() -> rmcp::model::MetaObject {
+    serde_json::Map::from_iter([(
+        "ui".to_owned(),
+        serde_json::json!({
+            "resourceUri": VIEW_URI, "visibility": ["model", "app"]
+        }),
+    )])
+    .into()
+}
+
+fn ui_resource_meta() -> rmcp::model::MetaObject {
+    serde_json::Map::from_iter([(
+        "ui".to_owned(),
+        serde_json::json!({
+            "csp": { "connectDomains": [], "resourceDomains": [] }, "prefersBorder": true
+        }),
+    )])
+    .into()
+}
 
 #[cfg(test)]
 mod tests {

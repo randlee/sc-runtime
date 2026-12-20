@@ -1,0 +1,29 @@
+{
+  "name": "j-0b-spike",
+  "version": "1.0.0",
+  "description": "Throwaway MCP App .mcpb transport spike",
+  "main": "index.js",
+  "directories": {
+    "example": "examples"
+  },
+  "scripts": {
+    "build": "vite build",
+    "test": "node --test probe.test.mjs",
+    "bundle": "node package.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "@modelcontextprotocol/ext-apps": "2.2.0",
+    "@modelcontextprotocol/sdk": "1.32.3",
+    "mcp-remote": "0.19.0"
+  },
+  "devDependencies": {
+    "@anthropic-ai/mcpb": "2.1.2",
+    "vite": "8.4.4",
+    "vite-plugin-singlefile": "2.3.4"
+  },
+  "private": true
+}

@@ -43,6 +43,7 @@ axum = { version = "0.8.9", features = ["http1", "json", "tokio"] }
 rmcp = { version = "~3.13", default-features = false, features = [
     "macros",
     "server",
+    "transport-io",
     "transport-streamable-http-server",
 ] }
 
@@ -60,3 +61,7 @@ path = "src/main.rs"
 sc-storage.workspace = true
 sc-runtime = { workspace = true, features = ["test-util"] }
 tempfile = "3"
+
+[[bin]]
+name = "widget-app-stdio"
+path = "src/bin/stdio.rs"

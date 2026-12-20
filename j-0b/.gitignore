@@ -1,2 +1,7 @@
 /target
 config/local.json
+
+node_modules/
+view-dist/
+bundles/
+artifacts/
