@@ -140,7 +140,8 @@ wave 4   j-9 release 0.7.0
 j-1  -> j-2, j-4, j-5
 j-0a -> j-6            j-2 -> j-6 (dev: shutdown_on, DaemonFixture)
 j-0c -> j-7            j-2 -> j-7 (ui_dir, allowed_hosts)    j-5 -> j-7 (sc-runtime-ui)
-j-0b -> j-4, j-8b      j-6 -> j-8a     j-7 -> j-8a, j-8b      j-4 -> j-8b
+j-6 -> j-8a     j-7 -> j-8a, j-8b      j-4 -> j-8b      j-4a -> j-5, j-A
+(j-0b feeds j-4 and j-8b by fix beads only; no sprint waits on a Claude Desktop check. Rand 19 Dec: "Don't let Claude desktop test block downstream work".)
 j-8a, j-8b -> j-9
 ```
 
