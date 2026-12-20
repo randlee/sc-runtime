@@ -74,6 +74,11 @@ jobs:
         with:
           just-version: '1.58.0'
 
+{% if ui == "web-desktop" %}
+      - name: Install native desktop dependencies
+        run: bash crates/desktop/tests/native-smoke.sh install
+
+{% endif %}
       - name: Install tbls
         run: just tbls-install
 
@@ -104,6 +109,11 @@ jobs:
         if: hashFiles('ui/test/smoke.spec.ts') != ''
         run: npm --prefix ui run test:e2e
 
+{% if ui == "web-desktop" %}
+      - name: Native desktop smoke
+        run: bash crates/desktop/tests/native-smoke.sh
+
+{% endif %}
       - name: Audit
         run: |
           set -euo pipefail

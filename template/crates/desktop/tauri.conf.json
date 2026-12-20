@@ -1,0 +1,19 @@
+{
+  "productName": "{{project-name}}",
+  "identifier": "app.{{project-name}}",
+  "build": {
+    "frontendDist": "../../ui/dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "{{project-name}}",
+        "width": 1024,
+        "height": 768,
+        "url": "desktop.html",
+        "create": false
+      }
+    ]
+  }
+}
