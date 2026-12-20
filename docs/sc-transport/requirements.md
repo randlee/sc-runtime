@@ -697,7 +697,7 @@ preview let a caller report what came back without holding an unbounded body.
 ## REQ-TRN-0007: Published handler deadline and client request timeout
 
 **Status:** Active  
-**Version:** 1.0.0  
+**Version:** 1.0.1  
 **Created:** 2026-12-20  
 **Last Updated:** 2026-12-20  
 **Owner:** sc-runtime maintainers  
@@ -712,7 +712,7 @@ preview let a caller report what came back without holding an unbounded body.
 
 ### Rationale
 
-Values that cross the daemon/client boundary are published, typed contracts (owner ruling, 2026-12-20, decision run-phase-j.245). The daemon's router sets its handler deadline from `sc_transport::HANDLER_TIMEOUT` ([REQ-RT-0027](../sc-runtime/staging/REQ-RT-0027/requirements.md)), and a client such as the desktop bridge passes the same constant to `Client::with_request_timeout`, so the client waits as long as the daemon lets a handler run. `Client::new` keeps the two-second default ([REQ-TRN-0005](requirements.md)), so existing callers see no change.
+Values that cross the daemon/client boundary are published, typed contracts (owner ruling, 2026-12-20, decision run-phase-j.245). The daemon's router sets its handler deadline from `sc_transport::HANDLER_TIMEOUT` ([REQ-RT-0027](../sc-runtime/staging/REQ-RT-0027/requirements.md)), and a client such as the desktop bridge passes the constant plus a private margin to `Client::with_request_timeout` ([REQ-DSK-0004](../sc-runtime-desktop/requirements.md)), so the daemon's timeout envelope arrives before the client gives up. `Client::new` keeps the two-second default ([REQ-TRN-0005](requirements.md)), so existing callers see no change.
 
 ### Success Criteria
 
