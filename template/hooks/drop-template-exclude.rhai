@@ -16,6 +16,10 @@ system::command("python3", ["hooks/prefix_packages.py", project, ".", db]);
 system::command("python3", ["boundaries/render.py", "."]);
 file::delete("boundaries/render.py");
 file::delete("hooks/prefix_packages.py");
+// The parity integration test exercises the generated UI presentation.
+if variable::get("ui") == "none" {
+    file::delete("crates/daemon/tests/parity.rs");
+}
 file::delete("hooks/drop-template-exclude.rhai");
 file::delete("hooks");
 

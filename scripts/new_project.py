@@ -340,13 +340,26 @@ def apply_checkout_patch(dest: Path, root: Path) -> None:
             fail_step("cargo-generate")
     ui_manifest = dest / "ui" / "package.json"
     if ui_manifest.is_file():
+        try:
+            package_text = ui_manifest.read_text(encoding="utf-8")
+        except OSError:
+            fail_step("cargo-generate")
+        # The source template still contains Liquid control tags. Checkout
+        # patching runs after cargo-generate rendered a project, so don't parse
+        # or rewrite the template source itself as package JSON.
+        if "{%" in package_text or "{{" in package_text:
+            return
         package_path = root / "packages" / "sc-runtime-ui"
         run_command(["npm", "--prefix", str(package_path), "ci"], dest, "ui-package")
-        run_command(["npm", "--prefix", str(package_path), "run", "build"], dest, "ui-package")
+        run_command(
+            ["npm", "--prefix", str(package_path), "run", "build"], dest, "ui-package"
+        )
         try:
             package = json.loads(ui_manifest.read_text(encoding="utf-8"))
             package["dependencies"]["sc-runtime-ui"] = f"file:{package_path.resolve()}"
-            ui_manifest.write_text(json.dumps(package, indent=2) + "\n", encoding="utf-8")
+            ui_manifest.write_text(
+                json.dumps(package, indent=2) + "\n", encoding="utf-8"
+            )
         except (OSError, KeyError, json.JSONDecodeError):
             fail_step("cargo-generate")
 
@@ -399,7 +412,10 @@ def render_documents(dest: Path, compose: str, answers_path: Path) -> None:
                 source.unlink()
             except OSError:
                 fail_step("sc-compose")
-    if answers.get("ui", "none") != "none" and not (dest / "ui" / "package.json").is_file():
+    if (
+        answers.get("ui", "none") != "none"
+        and not (dest / "ui" / "package.json").is_file()
+    ):
         target = dest / "ui" / "package.json"
         source = dest / "ui" / ".package-json-template"
         try:
@@ -408,9 +424,24 @@ def render_documents(dest: Path, compose: str, answers_path: Path) -> None:
         except OSError:
             fail_step("sc-compose")
         run_command(
-            [compose, "render", "--mode", "file", "--file", str(source), "--root", str(dest),
-             "--var-file", str(answers_path), "--output", str(target), "--unknown-var-mode", "ignore"],
-            dest, "sc-compose",
+            [
+                compose,
+                "render",
+                "--mode",
+                "file",
+                "--file",
+                str(source),
+                "--root",
+                str(dest),
+                "--var-file",
+                str(answers_path),
+                "--output",
+                str(target),
+                "--unknown-var-mode",
+                "ignore",
+            ],
+            dest,
+            "sc-compose",
         )
         source.unlink(missing_ok=True)
         if not target.is_file():
@@ -423,7 +454,11 @@ def run_recipes(dest: Path, ui_enabled: bool) -> None:
         if step == "test" and ui_enabled:
             node = shutil.which("node")
             if node is None:
-                fail("GEN.TOOL_MISSING", "node is not on PATH", "install Node 22; later steps do not run")
+                fail(
+                    "GEN.TOOL_MISSING",
+                    "node is not on PATH",
+                    "install Node 22; later steps do not run",
+                )
             env = {**os.environ, "SC_UI_NODE": node}
             run_command(["just", step], dest, step, env)
         else:
@@ -460,7 +495,9 @@ def validate_port_map(root: Path, answers: dict) -> None:
         for match in re.finditer(r"(?m)^\|\s*(\d{1,5})\s*\|", content)
     }
     if port in reserved:
-        fail("GEN.PORT_IN_USE", f"port {port} is already reserved", "choose another port")
+        fail(
+            "GEN.PORT_IN_USE", f"port {port} is already reserved", "choose another port"
+        )
 
 
 def generate(dest: Path, var_file: Path, release: bool) -> None:

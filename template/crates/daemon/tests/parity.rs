@@ -33,9 +33,16 @@ async fn http_and_mcp_operation_envelopes_match() {
         panic!("{}", ParityError::UiNotInstalled);
     }
     let root = tempfile::tempdir().expect("fixture stores root");
-    let stores = service::Stores::open(root.path().join("widgets.db"))
-        .await
-        .expect("open fixture stores");
+    let mut config: daemon::AppConfig =
+        serde_json::from_str(include_str!("../../../config/default.json"))
+            .expect("load generated default config");
+    config.daemon.transport.instance_root = Some(root.path().to_path_buf());
+    let transport_name = sc_transport::AppName::new(daemon::APP_NAME).expect("transport name");
+    let stores = daemon::open_stores(
+        daemon::store_targets(&config, &transport_name).expect("resolve fixture stores"),
+    )
+    .await
+    .expect("open fixture stores");
     let runtime_stores = daemon::composition::RuntimeStores::new(
         stores,
         #[cfg(feature = "cron")]

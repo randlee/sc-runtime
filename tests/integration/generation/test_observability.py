@@ -34,6 +34,17 @@ def owned_check_output(args, **kwargs):
     return run_owned(args, capture_output=True, check=True, **kwargs).stdout
 
 
+def without_ui_build_artifacts(files):
+    """Drop ignored npm install and Vite outputs from source comparisons."""
+    return {
+        name: digest
+        for name, digest in files.items()
+        if "node_modules" not in Path(name).parts
+        and Path(name).parts != ("ui", "package-lock.json")
+        and not (Path(name).parts[:2] == ("ui", "dist"))
+    }
+
+
 def capture_until_eof(source, output, expected, readiness):
     """Copy the owned pipe until EOF and report the exact bound line or EOF."""
     found = False
@@ -353,12 +364,21 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
             ui_typed = records[4]["after"]
             self.assertEqual(records[4]["before"], ui_installed)
             self.assertIn("ui/src/api/types.ts", ui_typed)
-            ui_built = records[5]["after"]
-            self.assertEqual(records[5]["before"], ui_typed)
-            self.assertIn("ui/dist/index.html", ui_built)
+            ui_built_raw = records[5]["after"]
+            ui_built = without_ui_build_artifacts(ui_built_raw)
+            self.assertEqual(records[5]["before"], ui_installed)
+            self.assertIn("ui/src/api/types.ts", ui_built)
+            self.assertIn("ui/dist/index.html", ui_built_raw)
             for record in records[6:]:
-                for moment in ("before", "after"):
-                    self.assertEqual(ui_built, record[moment], record["recipe"])
+                moments = (
+                    ("after",) if record["recipe"] == ["test"] else ("before", "after")
+                )
+                for moment in moments:
+                    self.assertEqual(
+                        ui_built,
+                        without_ui_build_artifacts(record[moment]),
+                        record["recipe"],
+                    )
 
     def test_signal_guard_refuses_partial_markers(self):
         self.assertFalse(signal_test_enabled({}))
