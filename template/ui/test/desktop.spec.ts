@@ -108,7 +108,7 @@ test(
         value: [...requestedName],
       });
       const submit = await findElement(sessionId, '[data-testid="submit"]');
-      await driverRequest('POST', `/session/${sessionId}/element/${submit}/click`);
+      await driverRequest('POST', `/session/${sessionId}/element/${submit}/click`, {});
 
       const widget = await findElement(sessionId, '[data-testid="widget"]');
       const text = await driverRequest('GET', `/session/${sessionId}/element/${widget}/text`);
