@@ -17,13 +17,12 @@ Tauri capability. Invoke `plugin:sc|call` with `{ op, input }`.
 Operation paths use `sc_command::op_path`; invalid names return `INPUT.INVALID`
 without sending a request. Other daemon envelopes pass through unchanged.
 
-The plugin prevents the first exit, awaits `Bridge::shutdown`, then exits with
-status 0 (1 on a shutdown error). Attached daemons keep running. A hosted daemon
-is cancelled and joined before exit. Applications using the bridge without the
-plugin must call `shutdown` themselves.
+The plugin prevents the first exit, awaits `Bridge::shutdown`, then uses the
+requested exit code (or 0 when none was requested). A shutdown failure exits
+with status 1, which is the plugin's whole report. Attached daemons keep
+running. A hosted daemon is cancelled and joined before exit. Applications
+using the bridge without the plugin must call `shutdown` themselves.
 
-The Tauri versions, build script, generated command permission, and exit guard
-come from the j-0a spike. Adapter tests run real fixture daemons without creating
-a window. Linux builds need WebKitGTK 4.1 development packages; CI installs them
-through the repository's native dependency action. Window behavior remains a
-manual presentation check, tracked separately in run-phase-j.11.
+Linux builds need WebKitGTK 4.1 development packages; CI installs them through
+the repository's native dependency action. Window behavior remains a manual
+presentation check.
