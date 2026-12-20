@@ -1,36 +1,39 @@
+import { execFileSync } from "node:child_process";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 
-const dir = await mkdtemp(join(tmpdir(), "ui-schema-"));
-try {
-  const output = join(dir, "envelope.ts");
-  const generated = spawnSync(
-    "npx",
-    [
-      "openapi-typescript",
-      "schema/envelope.openapi.json",
-      "-o",
-      output,
-      "--root-types",
-      "--root-types-no-schema-prefix",
-    ],
-    { stdio: "inherit" },
+function run(bin, args) {
+  const script = fileURLToPath(
+    new URL(`../node_modules/${bin}`, import.meta.url),
   );
-  if (generated.status !== 0) process.exit(generated.status ?? 1);
-  const formatted = spawnSync("npx", ["prettier", "--write", output], {
-    stdio: "inherit",
-  });
-  if (formatted.status !== 0) process.exit(formatted.status ?? 1);
-  const [expected, actual] = await Promise.all([
-    readFile(output),
-    readFile("src/generated/envelope.ts"),
+  execFileSync(process.execPath, [script, ...args], { stdio: "inherit" });
+}
+
+const committed = "src/generated/envelope.ts";
+const dir = process.argv.includes("--write")
+  ? undefined
+  : await mkdtemp(join(tmpdir(), "ui-schema-"));
+try {
+  const output = dir ? join(dir, "envelope.ts") : committed;
+  run("openapi-typescript/bin/cli.js", [
+    "schema/envelope.openapi.json",
+    "-o",
+    output,
+    "--root-types",
+    "--root-types-no-schema-prefix",
   ]);
-  if (!expected.equals(actual)) {
-    console.error("Generated envelope types are stale");
-    process.exitCode = 1;
+  run("prettier/bin/prettier.cjs", ["--write", output]);
+  if (dir) {
+    const [expected, actual] = await Promise.all([
+      readFile(output),
+      readFile(committed),
+    ]);
+    if (!expected.equals(actual))
+      throw new Error("Generated envelope types are stale");
+    run("typescript/bin/tsc", ["--noEmit", "-p", "."]);
   }
 } finally {
-  await rm(dir, { recursive: true, force: true });
+  if (dir) await rm(dir, { recursive: true, force: true });
 }
