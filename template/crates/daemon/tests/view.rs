@@ -1,35 +1,18 @@
 #![cfg(feature = "mcp-app")]
 
-use sc_runtime::{Daemon, DaemonConfig, testing::DaemonFixture};
-use sc_transport::{AppName, Client};
+use sc_transport::Client;
 use serde_json::{Value, json};
+
+#[path = "support/project.rs"]
+mod project;
 
 #[tokio::test]
 async fn view_resource_and_tool_metadata_are_served_over_mcp() {
-    let root = tempfile::tempdir().expect("private store root");
-    let app = AppName::new(daemon::APP_NAME).expect("app name");
-    let mut config: daemon::AppConfig =
-        serde_json::from_str(include_str!("../../../config/default.json")).expect("config");
-    config.daemon.transport.instance_root = Some(root.path().to_path_buf());
-    let stores = daemon::open_stores(daemon::store_targets(&config, &app).expect("targets"))
+    let project = project::Project::open()
         .await
-        .expect("stores");
-    let state = daemon::composition::RuntimeStores::new(
-        stores,
-        #[cfg(feature = "cron")]
-        None,
-    )
-    .expect("registered operations");
-    let mut transport = DaemonConfig::default();
-    transport.endpoint_flag = Some("tcp:127.0.0.1:0".into());
-    let fixture = DaemonFixture::start_with(
-        daemon::composition::wire(
-            Daemon::builder(&app, &transport).stores(move || async move { Ok(state) }),
-        ),
-        || async {},
-    )
-    .await
-    .expect("serving daemon");
+        .expect("open configured stores")
+        .expect("View requires configured databases");
+    let fixture = project.serve().await.expect("serving daemon");
     let client = Client::new(fixture.endpoint().clone())
         .expect("client")
         .with_header("accept", "application/json, text/event-stream")
@@ -44,6 +27,10 @@ async fn view_resource_and_tool_metadata_are_served_over_mcp() {
         }),
     )
     .await;
+    assert_eq!(
+        initialized["result"]["serverInfo"]["version"],
+        env!("CARGO_PKG_VERSION")
+    );
     let capabilities = &initialized["result"]["capabilities"];
     assert!(capabilities["tools"].is_object());
     assert!(capabilities["resources"].is_object());

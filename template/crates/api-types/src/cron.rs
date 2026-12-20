@@ -39,7 +39,8 @@ pub struct CronJob {
     pub spec: Value,
     /// Maximum runtime of one invocation.
     #[cfg_attr(feature = "cli", arg(long = "timeout-ms", value_parser = parse_timeout, default_value = "60000"))]
-    pub timeout: CronTimeout,
+    #[cfg_attr(feature = "schema", schema(value_type = CronTimeout))]
+    pub timeout: Duration,
 }
 
 /// A duration matching the serialized standard-library duration.
@@ -51,26 +52,6 @@ pub struct CronTimeout {
     pub secs: u64,
     /// Fractional nanoseconds, below one billion.
     pub nanos: u32,
-}
-
-impl From<Duration> for CronTimeout {
-    fn from(duration: Duration) -> Self {
-        Self {
-            secs: duration.as_secs(),
-            nanos: duration.subsec_nanos(),
-        }
-    }
-}
-
-impl TryFrom<CronTimeout> for Duration {
-    type Error = &'static str;
-
-    fn try_from(value: CronTimeout) -> Result<Self, Self::Error> {
-        if value.nanos >= 1_000_000_000 {
-            return Err("job timeout nanoseconds must be less than one billion");
-        }
-        Ok(Self::new(value.secs, value.nanos))
-    }
 }
 
 /// Identifies the schedule to remove, enable, disable, or trigger.
@@ -100,23 +81,8 @@ pub struct CronScheduleId {
 /// Values emitted by the triggered invocation, in emission order.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(transparent)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema, ToSchema))]
 pub struct CronOutput(pub Vec<Value>);
-
-#[cfg(feature = "schema")]
-impl utoipa::PartialSchema for CronOutput {
-    fn schema() -> utoipa::openapi::RefOr<utoipa::openapi::schema::Schema> {
-        utoipa::openapi::schema::ArrayBuilder::new()
-            .items(<Value as utoipa::PartialSchema>::schema())
-            .description(Some(
-                "Values emitted by the triggered invocation, in emission order.",
-            ))
-            .into()
-    }
-}
-
-#[cfg(feature = "schema")]
-impl ToSchema for CronOutput {}
 
 /// A configured cron schedule and its execution status.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -158,28 +124,46 @@ fn parse_json<T: serde::de::DeserializeOwned>(value: &str) -> Result<T, String> 
 }
 
 #[cfg(feature = "cli")]
-fn parse_timeout(value: &str) -> Result<CronTimeout, std::num::ParseIntError> {
-    Ok(Duration::from_millis(value.parse()?).into())
+fn parse_timeout(value: &str) -> Result<Duration, std::num::ParseIntError> {
+    Ok(Duration::from_millis(value.parse()?))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    #[cfg(feature = "schema")]
     #[test]
-    fn cron_timeout_preserves_duration_and_rejects_noncanonical_nanos() {
-        let duration = Duration::new(u64::MAX, 999_999_999);
+    fn derived_cron_output_preserves_the_openapi_schema() {
+        let previous: utoipa::openapi::RefOr<utoipa::openapi::schema::Schema> =
+            utoipa::openapi::schema::ArrayBuilder::new()
+                .items(<Value as utoipa::PartialSchema>::schema())
+                .description(Some(
+                    "Values emitted by the triggered invocation, in emission order.",
+                ))
+                .into();
         assert_eq!(
-            Duration::try_from(CronTimeout::from(duration)),
-            Ok(duration)
+            serde_json::to_value(<CronOutput as utoipa::PartialSchema>::schema()).unwrap(),
+            serde_json::to_value(previous).unwrap(),
         );
-        assert!(
-            Duration::try_from(CronTimeout {
-                secs: 0,
-                nanos: 1_000_000_000
-            })
-            .is_err()
-        );
+    }
+
+    #[test]
+    fn cron_timeout_uses_standard_duration_serialization() {
+        for (secs, nanos, expected) in [
+            (u64::MAX, 999_999_999, Duration::new(u64::MAX, 999_999_999)),
+            (0, 1_000_000_000, Duration::from_secs(1)),
+        ] {
+            let job: CronJob = serde_json::from_value(serde_json::json!({
+                "kind": "process", "spec": {}, "timeout": {"secs": secs, "nanos": nanos}
+            }))
+            .unwrap();
+            assert_eq!(job.timeout, expected);
+            assert_eq!(
+                serde_json::to_value(job).unwrap()["timeout"],
+                serde_json::to_value(expected).unwrap()
+            );
+        }
     }
 
     #[cfg(feature = "cli")]

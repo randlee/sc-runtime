@@ -24,9 +24,11 @@ pub async fn run(
     #[cfg(feature = "cron")]
     let cron_logger = observability.logger();
     #[cfg(feature = "cron")]
+    let cron_cancel = shutdown.child_token();
+    #[cfg(feature = "cron")]
     let (worker_tx, worker_rx) = tokio::sync::oneshot::channel::<(
         CancellationToken,
-        tokio::task::JoinHandle<Result<(), sc_cron::CronError>>,
+        tokio::task::JoinHandle<Option<String>>,
     )>();
     #[cfg(feature = "cron")]
     let mut cron_failure = None;
@@ -45,10 +47,11 @@ pub async fn run(
                 )?;
                 #[cfg(feature = "cron")]
                 {
-                    let cancel = CancellationToken::new();
+                    let cancel = cron_cancel;
                     let worker_cancel = cancel.clone();
                     let worker = tokio::spawn(async move { cron.run(worker_cancel).await });
-                    let _ = worker_tx.send((cancel, worker));
+                    let join = tokio::spawn(join_cron_after_cancel(cancel.clone(), worker));
+                    let _ = worker_tx.send((cancel, join));
                 }
                 Ok(state)
             }),
@@ -59,11 +62,10 @@ pub async fn run(
             .run_with_cleanup_and_bound(on_bound, || async {
                 if let Ok((cancel, worker)) = worker_rx.await {
                     cancel.cancel();
-                    match worker.await {
-                        Ok(Ok(())) => {}
-                        Ok(Err(error)) => cron_failure = Some(error.to_string()),
-                        Err(error) => cron_failure = Some(format!("cron worker failed: {error}")),
-                    }
+                    cron_failure = match worker.await {
+                        Ok(failure) => failure,
+                        Err(error) => Some(format!("cron join task failed: {error}")),
+                    };
                 }
             })
             .await;
@@ -82,9 +84,41 @@ pub async fn run(
 }
 
 #[cfg(feature = "cron")]
+async fn join_cron_after_cancel(
+    cancel: CancellationToken,
+    worker: tokio::task::JoinHandle<Result<(), sc_cron::CronError>>,
+) -> Option<String> {
+    cancel.cancelled().await;
+    stop_cron(cancel, worker).await
+}
+
+#[cfg(feature = "cron")]
+async fn stop_cron(
+    cancel: CancellationToken,
+    worker: tokio::task::JoinHandle<Result<(), sc_cron::CronError>>,
+) -> Option<String> {
+    // Match sc-runtime: 30 seconds of drain plus its 1-second backstop.
+    const WORKER_JOIN_BOUND: std::time::Duration = std::time::Duration::from_secs(31);
+    let mut worker = tokio_util::task::AbortOnDropHandle::new(worker);
+    cancel.cancel();
+    match tokio::time::timeout(WORKER_JOIN_BOUND, &mut worker).await {
+        Ok(Ok(Ok(()))) => None,
+        Ok(Ok(Err(error))) => Some(error.to_string()),
+        Ok(Err(error)) => Some(format!("cron worker failed: {error}")),
+        Err(_) => {
+            worker.abort();
+            let _ = worker.await;
+            Some(format!(
+                "cron worker did not stop within {WORKER_JOIN_BOUND:?}"
+            ))
+        }
+    }
+}
+
+#[cfg(feature = "cron")]
 fn finish_cron(primary: Result<(), String>, worker: Option<String>) -> Result<(), String> {
     let Some(cause) = worker else { return primary };
-    let worker = crate::agent_error::format_agent_error(
+    let worker = api_types::agent_line(
         "CRON.WORKER_FAILED",
         cause,
         "inspect the cron worker failure and restart the daemon",
@@ -104,12 +138,7 @@ pub async fn start(
     shutdown: CancellationToken,
     on_bound: impl FnOnce(sc_transport::Endpoint) + Send + 'static,
 ) -> Result<(), String> {
-    let config_name = sc_config::AppName::new(crate::APP_NAME).map_err(|error| {
-        crate::agent_error::format_agent_error(error.code(), error.cause(), error.recovery())
-    })?;
-    let mut config = sc_config::load::<crate::AppConfig>(config_name).map_err(|error| {
-        crate::agent_error::format_agent_error(error.code(), error.cause(), error.recovery())
-    })?;
+    let mut config = load_config(Path::new("config"), std::env::vars_os().collect())?;
     config.daemon.endpoint_flag = endpoint_flag;
     resolve_ui_dir(&mut config, Path::new("config"))?;
     let transport_name = sc_transport::AppName::new(crate::APP_NAME)
@@ -124,7 +153,7 @@ pub async fn start(
     let observability =
         crate::observability::Observability::init(crate::APP_NAME, &config.logging, log_root)
             .map_err(|error| {
-                crate::agent_error::format_agent_error(
+                api_types::agent_line(
                     "DAEMON.OBSERVABILITY",
                     error,
                     "fix logging configuration or sink paths and retry",
@@ -139,18 +168,38 @@ pub async fn start(
 /// # Errors
 /// Returns the same agent-formatted startup errors as the daemon process.
 pub fn endpoint(endpoint_flag: Option<String>) -> Result<sc_transport::Endpoint, String> {
-    let config_name = sc_config::AppName::new(crate::APP_NAME).map_err(|error| {
-        crate::agent_error::format_agent_error(error.code(), error.cause(), error.recovery())
-    })?;
-    let config = sc_config::load::<crate::AppConfig>(config_name).map_err(|error| {
-        crate::agent_error::format_agent_error(error.code(), error.cause(), error.recovery())
-    })?;
+    endpoint_in(
+        Path::new("config"),
+        std::env::vars_os().collect(),
+        endpoint_flag,
+    )
+}
+
+fn load_config(
+    config_dir: &Path,
+    environment: Vec<(std::ffi::OsString, std::ffi::OsString)>,
+) -> Result<crate::AppConfig, String> {
+    let app = sc_config::AppName::new(crate::APP_NAME)
+        .map_err(|error| api_types::agent_line(error.code(), error.cause(), error.recovery()))?;
+    sc_config::Layers::new()
+        .push(sc_config::FileSource::new(config_dir.join("default.json")))
+        .push(sc_config::FileSource::new(config_dir.join("local.json")).optional())
+        .push(sc_config::EnvSource::new(app.env_prefix(), environment))
+        .load()
+        .map_err(|error| api_types::agent_line(error.code(), error.cause(), error.recovery()))
+}
+
+fn endpoint_in(
+    config_dir: &Path,
+    environment: Vec<(std::ffi::OsString, std::ffi::OsString)>,
+    endpoint_flag: Option<String>,
+) -> Result<sc_transport::Endpoint, String> {
+    let config = load_config(config_dir, environment)?;
     let app = sc_transport::AppName::new(crate::APP_NAME)
         .map_err(|error| crate::agent_error::transport_error(&error))?;
-    sc_transport::resolve_endpoint(
+    sc_transport::resolve_endpoint_from_env(
         &app,
         endpoint_flag.as_deref().map(std::ffi::OsStr::new),
-        std::env::var_os("SC_ENDPOINT").as_deref(),
         &config.daemon.transport,
     )
     .map_err(|error| crate::agent_error::transport_error(&error))
@@ -184,14 +233,14 @@ fn resolve_ui_path(
         return Ok(());
     }
     if from_env {
-        return Err(crate::agent_error::format_agent_error(
+        return Err(api_types::agent_line(
             "RUNTIME.UI_DIR_RELATIVE",
             "ui_dir from environment is relative",
             "set an absolute ui_dir path",
         ));
     }
     let root = current_dir().map_err(|error| {
-        crate::agent_error::format_agent_error(
+        api_types::agent_line(
             "RUNTIME.CURRENT_DIR_FAILED",
             error,
             "run from the project directory that contains config/default.json",
@@ -303,6 +352,39 @@ mod readiness_tests {
 mod startup_tests {
     use super::resolve_ui_path;
 
+    #[cfg(feature = "cron")]
+    #[tokio::test(start_paused = true)]
+    async fn cron_join_deadline_runs_during_daemon_drain() {
+        use std::future::Future;
+        use std::task::Poll;
+
+        let shutdown = tokio_util::sync::CancellationToken::new();
+        let cancel = shutdown.child_token();
+        let (entered, started) = tokio::sync::oneshot::channel();
+        let (lifetime, mut dropped) = tokio::sync::oneshot::channel::<()>();
+        let worker = tokio::spawn(async move {
+            let _lifetime = lifetime;
+            entered.send(()).expect("worker started");
+            std::future::pending::<Result<(), sc_cron::CronError>>().await
+        });
+        started.await.expect("controlled worker start");
+        let join = super::join_cron_after_cancel(cancel, worker);
+        tokio::pin!(join);
+        shutdown.cancel();
+        std::future::poll_fn(|cx| {
+            assert!(join.as_mut().poll(cx).is_pending());
+            Poll::Ready(())
+        })
+        .await;
+        tokio::time::advance(std::time::Duration::from_secs(31)).await;
+        let failure = join.await.expect("non-cooperative worker is reported");
+        assert_eq!(failure, "cron worker did not stop within 31s");
+        assert!(matches!(
+            dropped.try_recv(),
+            Err(tokio::sync::oneshot::error::TryRecvError::Closed)
+        ));
+    }
+
     #[test]
     fn ui_dir_relative_resolves_against_config_file() {
         let mut ui = std::path::PathBuf::from("../ui/dist");
@@ -353,37 +435,89 @@ mod startup_tests {
         assert_eq!(ui, expected);
     }
 
-    #[tokio::test]
-    async fn endpoint_resolution_does_not_create_instance_directory() {
-        const CHILD: &str = "SC_ENDPOINT_CHECK_CHILD";
-        if std::env::var_os(CHILD).is_some() {
-            let resolved =
-                super::endpoint(Some("tcp:127.0.0.1:0".into())).expect("endpoint resolution");
-            assert_eq!(resolved.to_string(), "tcp:127.0.0.1:0");
-            assert!(!std::path::Path::new("not-created").exists());
-            return;
-        }
-        let root = tempfile::tempdir().expect("temp working directory");
-        std::fs::create_dir(root.path().join("config")).expect("config directory");
+    #[test]
+    fn configuration_layers_preserve_defaults_local_file_and_explicit_environment() {
+        let root = tempfile::tempdir().expect("config directory");
+        let mut config: serde_json::Value =
+            serde_json::from_str(include_str!("../../../config/default.json")).expect("config");
+        config["endpoint"] = serde_json::json!("tcp:127.0.0.1:41001");
+        std::fs::write(root.path().join("default.json"), config.to_string()).expect("defaults");
+        assert_eq!(
+            super::load_config(root.path(), Vec::new())
+                .unwrap()
+                .daemon
+                .transport
+                .endpoint
+                .as_deref(),
+            Some("tcp:127.0.0.1:41001")
+        );
+        std::fs::write(
+            root.path().join("local.json"),
+            r#"{"endpoint":"tcp:127.0.0.1:41002"}"#,
+        )
+        .expect("local config");
+        assert_eq!(
+            super::load_config(root.path(), Vec::new())
+                .unwrap()
+                .daemon
+                .transport
+                .endpoint
+                .as_deref(),
+            Some("tcp:127.0.0.1:41002")
+        );
+        let prefix = sc_config::AppName::new(crate::APP_NAME)
+            .unwrap()
+            .env_prefix();
+        let config = super::load_config(
+            root.path(),
+            vec![(
+                format!("{prefix}ENDPOINT").into(),
+                "tcp:127.0.0.1:41003".into(),
+            )],
+        )
+        .unwrap();
+        assert_eq!(
+            config.daemon.transport.endpoint.as_deref(),
+            Some("tcp:127.0.0.1:41003")
+        );
+    }
+
+    #[test]
+    fn endpoint_resolution_does_not_create_instance_directory() {
+        let root = tempfile::tempdir().expect("temporary config directory");
         let mut config: serde_json::Value =
             serde_json::from_str(include_str!("../../../config/default.json")).expect("config");
         config["instance_root"] = serde_json::json!(root.path().join("not-created"));
-        std::fs::write(root.path().join("config/default.json"), config.to_string())
-            .expect("config");
-        let output = tokio::time::timeout(
-            std::time::Duration::from_secs(1800),
-            tokio::process::Command::new(std::env::current_exe().expect("test executable"))
-                .args(["--exact", "composition::startup_tests::endpoint_resolution_does_not_create_instance_directory"])
-                .current_dir(root.path()).env_clear().env(CHILD, "1")
-                .kill_on_drop(true).output(),
-        ).await.expect("hang-only guard: endpoint test child").expect("endpoint test child");
-        assert!(
-            output.status.success(),
-            "{}{}",
-            String::from_utf8_lossy(&output.stdout),
-            String::from_utf8_lossy(&output.stderr)
-        );
+        std::fs::write(root.path().join("default.json"), config.to_string()).expect("config");
+        let resolved = super::endpoint_in(root.path(), Vec::new(), Some("tcp:127.0.0.1:0".into()))
+            .expect("endpoint resolution");
+        assert_eq!(resolved.to_string(), "tcp:127.0.0.1:0");
         assert!(!root.path().join("not-created").exists());
+    }
+
+    #[cfg(feature = "cron")]
+    #[tokio::test(start_paused = true)]
+    async fn unresponsive_cron_worker_is_aborted_and_reported() {
+        let cancel = tokio_util::sync::CancellationToken::new();
+        let (entered, started) = tokio::sync::oneshot::channel();
+        let (lifetime, mut dropped) = tokio::sync::oneshot::channel::<()>();
+        let worker = tokio::spawn(async move {
+            let _lifetime = lifetime;
+            entered.send(()).expect("worker started");
+            std::future::pending::<Result<(), sc_cron::CronError>>().await
+        });
+        started.await.expect("controlled worker start");
+        let failure = super::stop_cron(cancel.clone(), worker).await;
+        assert!(cancel.is_cancelled());
+        let error = super::finish_cron(Ok(()), failure).expect_err("worker deadline reported");
+        assert!(error.starts_with("CRON.WORKER_FAILED cron worker did not stop within 31s"));
+        assert!(
+            matches!(
+                dropped.try_recv(),
+                Err(tokio::sync::oneshot::error::TryRecvError::Closed)
+            ),
+            "worker resources are released before cleanup returns"
+        );
     }
 
     #[cfg(feature = "cron")]

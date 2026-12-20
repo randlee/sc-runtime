@@ -1,9 +1,13 @@
 use std::path::PathBuf;
 use std::process::Stdio;
-use std::time::Duration;
 
 use tokio::io::AsyncReadExt;
 use tokio::process::Command;
+
+#[path = "support/hang_guard.rs"]
+mod hang_guard;
+#[path = "support/project.rs"]
+mod project;
 
 fn node() -> PathBuf {
     std::env::var_os("SC_UI_NODE")
@@ -21,35 +25,11 @@ async fn http_and_mcp_operation_envelopes_match() {
             "PARITY.UI_NOT_INSTALLED ui/node_modules/sc-runtime-ui is missing — run just ui-install"
         );
     }
-    let root = tempfile::tempdir().expect("fixture stores root");
-    let mut config: daemon::AppConfig =
-        serde_json::from_str(include_str!("../../../config/default.json"))
-            .expect("load generated default config");
-    config.daemon.transport.instance_root = Some(root.path().to_path_buf());
-    let transport_name = sc_transport::AppName::new(daemon::APP_NAME).expect("transport name");
-    let stores = daemon::open_stores(
-        daemon::store_targets(&config, &transport_name).expect("resolve fixture stores"),
-    )
-    .await
-    .expect("open fixture stores");
-    let runtime_stores = daemon::composition::RuntimeStores::new(
-        stores,
-        #[cfg(feature = "cron")]
-        None,
-    )
-    .expect("register fixture operations");
-    let mut config = sc_runtime::DaemonConfig::default();
-    config.endpoint_flag = Some("tcp:127.0.0.1:0".to_owned());
-    let app = sc_transport::AppName::new(daemon::APP_NAME).expect("app name");
-    let daemon = sc_runtime::testing::DaemonFixture::start_with(
-        daemon::composition::wire(
-            sc_runtime::Daemon::builder(&app, &config)
-                .stores(move || async move { Ok(runtime_stores) }),
-        ),
-        || async {},
-    )
-    .await
-    .expect("start fixture daemon");
+    let project = project::Project::open()
+        .await
+        .expect("open configured stores")
+        .expect("parity requires configured databases");
+    let daemon = project.serve().await.expect("start fixture daemon");
     let created: serde_json::Value = daemon
         .client()
         .post("/ops/widget.create", &serde_json::json!({"name":"parity"}))
@@ -91,7 +71,7 @@ async fn http_and_mcp_operation_envelopes_match() {
             .expect("read node stderr");
         bytes
     });
-    let status = tokio::time::timeout(Duration::from_secs(60), child.wait()).await;
+    let status = tokio::time::timeout(hang_guard::HANG_GUARD, child.wait()).await;
     if status.is_err()
         && let Err(error) = child.kill().await
     {

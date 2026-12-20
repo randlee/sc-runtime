@@ -213,11 +213,12 @@ mod tests {
     async fn shutdown_deadline_aborts_a_host_that_ignores_cancel() {
         let (started, started_rx) = oneshot::channel();
         let (dropped, dropped_rx) = oneshot::channel();
-        let mut task = tauri::async_runtime::spawn(async move {
+        // Keep the host and its deadline on this one paused runtime.
+        let mut task = HostTask::Tokio(tokio::spawn(async move {
             let _signal = DropSignal(Some(dropped));
             let _ = started.send(());
             std::future::pending::<Result<(), String>>().await
-        });
+        }));
         started_rx.await.expect("host task started");
         let error = joined(&mut task).await.expect_err("shutdown deadline");
         assert_eq!(error.code.as_str(), "DESKTOP.HOST_FAILED");
@@ -252,13 +253,14 @@ mod tests {
         let (drain_complete, drain_complete_rx) = oneshot::channel();
         let (cleanup_started, cleanup_started_rx) = oneshot::channel();
         let (cleanup, cleanup_rx) = oneshot::channel();
-        let mut task = tauri::async_runtime::spawn(async move {
+        // Keep the host and its deadline on this one paused runtime.
+        let mut task = HostTask::Tokio(tokio::spawn(async move {
             let _ = started.send(());
             drain_complete_rx.await.expect("drain completion");
             let _ = cleanup_started.send(());
             cleanup_rx.await.expect("cleanup release");
             Ok(())
-        });
+        }));
         started_rx.await.expect("host started draining");
         let (joining, joining_rx) = oneshot::channel();
         let join = tokio::spawn(async move {

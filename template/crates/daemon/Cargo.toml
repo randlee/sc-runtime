@@ -57,7 +57,7 @@ rmcp = { version = "~3.13", default-features = false, optional = true, features 
 {% endif %}
 serde.workspace = true
 serde_json.workspace = true
-tokio = { workspace = true, features = ["process", "time", "io-util"] }
+tokio = { workspace = true, features = ["time"] }
 utoipa.workspace = true
 utoipa-axum = "=0.3.0"
 
@@ -66,6 +66,7 @@ name = "{{project-name}}-daemon"
 path = "src/main.rs"
 
 [dev-dependencies]
+tokio = { workspace = true, features = ["process", "io-util", "test-util"] }
 {% if ui == "web-desktop" %}
 sc-runtime-desktop.workspace = true
 {% endif %}

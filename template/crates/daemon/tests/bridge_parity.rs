@@ -2,7 +2,6 @@
 
 use std::cell::Cell;
 
-use sc_runtime::testing::DaemonFixture;
 use sc_runtime_desktop::Bridge;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -14,6 +13,7 @@ mod project;
 struct Case {
     op: String,
     input: Value,
+    expect_ok: bool,
 }
 
 #[tokio::test]
@@ -22,23 +22,7 @@ async fn desktop_bridge_preserves_http_envelopes() {
         .await
         .expect("open generated stores")
         .expect("desktop parity requires the configured databases");
-    let stores = daemon::composition::RuntimeStores::new(
-        project.stores.clone(),
-        #[cfg(feature = "cron")]
-        Some(project.cron.clone()),
-    )
-    .expect("register generated operations");
-    let mut config = sc_runtime::DaemonConfig::default();
-    config.endpoint_flag = Some("tcp:127.0.0.1:0".to_owned());
-    let app = sc_transport::AppName::new(daemon::APP_NAME).expect("app name");
-    let fixture = DaemonFixture::start_with(
-        daemon::composition::wire(
-            sc_runtime::Daemon::builder(&app, &config).stores(move || async move { Ok(stores) }),
-        ),
-        || async {},
-    )
-    .await
-    .expect("start fixture daemon");
+    let fixture = project.serve().await.expect("start fixture daemon");
     let host_called = Cell::new(false);
     let bridge = Bridge::attach_or_host(fixture.endpoint().clone(), |_, _| {
         host_called.set(true);
@@ -70,6 +54,7 @@ async fn desktop_bridge_preserves_http_envelopes() {
             .await
             .expect("HTTP envelope");
         let desktop = bridge.call(&case.op, input).await;
+        assert_eq!(desktop["ok"], case.expect_ok, "desktop {}", case.op);
         assert_eq!(desktop, http, "desktop {}", case.op);
     }
     bridge.shutdown().await.expect("close attached bridge");

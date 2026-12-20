@@ -5,7 +5,7 @@ use std::sync::Arc;
 use api_types::{
     CronAdd, CronId, CronInvokeError, CronJob, CronList, CronOutput, CronSchedule, CronScheduleId,
 };
-use sc_command::{CODE_INPUT_INVALID, ErrorKind, OpError};
+use sc_command::{ErrorKind, OpError};
 use sc_cron::{Cron, CronApp, CronError, LogLevel, NewSchedule, Schedule};
 use sc_invoke::{Env, ErrorKind as InvokeErrorKind, InvokeError, Invoker, Invokers, Job, JobKind};
 use sc_runtime_db_sqlite::SharedDb;
@@ -126,13 +126,7 @@ pub type Scheduler = Cron<SharedDb>;
 
 pub(crate) async fn add(cron: Scheduler, request: CronAdd) -> Result<CronScheduleId, OpError> {
     let job = request.job;
-    let timeout = job
-        .timeout
-        .try_into()
-        .map_err(|cause| OpError::from_code(ErrorKind::InvalidInput, CODE_INPUT_INVALID, cause))?;
-    let kind = JobKind::new(&job.kind).map_err(|error| {
-        OpError::from_code(ErrorKind::InvalidInput, CODE_INPUT_INVALID, error.message)
-    })?;
+    let kind = JobKind::new(&job.kind).map_err(|error| api_types::input_error(&error.message))?;
     let id = cron
         .add(NewSchedule {
             name: request.name,
@@ -140,7 +134,7 @@ pub(crate) async fn add(cron: Scheduler, request: CronAdd) -> Result<CronSchedul
             job: Job {
                 kind,
                 spec: job.spec,
-                timeout,
+                timeout: job.timeout,
             },
             input: request.input,
         })
@@ -191,7 +185,7 @@ fn schedule(value: Schedule) -> CronSchedule {
         job: CronJob {
             kind: job.kind.into(),
             spec: job.spec,
-            timeout: job.timeout.into(),
+            timeout: job.timeout,
         },
         input: value.input,
         enabled: value.enabled,
@@ -408,7 +402,7 @@ mod tests {
             }
             assert!(failures.is_empty(), "{}", failures.join("\n"));
         };
-        tokio::time::timeout(std::time::Duration::from_secs(1800), check)
+        tokio::time::timeout(crate::hang_guard::HANG_GUARD, check)
             .await
             .expect("failure-only guard: HTTP classification test hung");
     }

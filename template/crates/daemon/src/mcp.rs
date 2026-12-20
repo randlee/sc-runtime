@@ -48,11 +48,8 @@ impl ServerHandler for WidgetServer {
         let capabilities = rmcp::model::ServerCapabilities::builder()
             .enable_tools()
             .build();
-        #[cfg(feature = "mcp-app")]
         let implementation =
             rmcp::model::Implementation::new(crate::APP_NAME, env!("CARGO_PKG_VERSION"));
-        #[cfg(not(feature = "mcp-app"))]
-        let implementation = rmcp::model::Implementation::from_build_env();
         rmcp::model::ServerConfig::new(capabilities).with_server_info(implementation)
     }
 
@@ -90,7 +87,10 @@ mod tests {
     #[test]
     fn initialize_advertises_tools_and_only_the_selected_view() {
         let server = WidgetServer::new(ToolRouter::new());
-        let capabilities = server.get_info().capabilities;
+        let info = server.get_info();
+        assert_eq!(info.server_info.name, crate::APP_NAME);
+        assert_eq!(info.server_info.version, env!("CARGO_PKG_VERSION"));
+        let capabilities = info.capabilities;
         assert!(capabilities.tools.is_some());
         assert_eq!(capabilities.resources.is_some(), cfg!(feature = "mcp-app"));
         assert_eq!(capabilities.extensions.is_some(), cfg!(feature = "mcp-app"));

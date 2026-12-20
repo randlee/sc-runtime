@@ -1,10 +1,4 @@
 //! Widget documents shared by the service and its adapters.
-//!
-//! Invalid operation names fail in a constant initializer.
-//!
-//! ```compile_fail
-//! const INVALID: sc_command::OpName = sc_command::OpName::new("invalid name").unwrap();
-//! ```
 
 use std::fmt;
 
@@ -161,7 +155,7 @@ impl From<WidgetNameError> for sc_command::OpError {
     feature = "schema",
     derive(schemars::JsonSchema, ToSchema),
     schemars(extend("maxLength" = MAX_WIDGET_NAME_LEN)),
-    schema(value_type = String, description = "At most 256 bytes")
+    schema(value_type = String, description = format!("At most {MAX_WIDGET_NAME_LEN} bytes"))
 )]
 pub struct WidgetName(String);
 
@@ -224,11 +218,12 @@ impl From<WidgetName> for String {
 /// underscores. The store assigns 32 hex characters.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "String", into = "String")]
+// The pattern's 64 is MAX_WIDGET_ID_LEN; this attribute requires a literal.
 #[cfg_attr(
     feature = "schema",
     derive(schemars::JsonSchema, ToSchema),
     schemars(extend("maxLength" = MAX_WIDGET_ID_LEN, "minLength" = 1)),
-    schema(value_type = String, pattern = "^[A-Za-z0-9_-]{1,64}$")
+    schema(value_type = String, pattern = "^[A-Za-z0-9_-]{1,64}$", description = format!("At most {MAX_WIDGET_ID_LEN} bytes"))
 )]
 pub struct WidgetId(String);
 
@@ -241,6 +236,7 @@ impl WidgetId {
     /// [`MAX_WIDGET_ID_LEN`] bytes, or outside the id alphabet.
     pub fn parse(raw: &str) -> Result<Self, &'static str> {
         if raw.is_empty() || raw.len() > MAX_WIDGET_ID_LEN || !raw.bytes().all(is_id_byte) {
+            // The static message's 64 is MAX_WIDGET_ID_LEN.
             return Err("widget id must be 1-64 ascii letters, digits, hyphens, or underscores");
         }
         Ok(Self(raw.to_owned()))
