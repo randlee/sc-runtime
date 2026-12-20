@@ -58,6 +58,8 @@ pub use builder::{Daemon, DaemonBuilder};
 #[doc(inline)]
 pub use config::DaemonConfig;
 #[doc(inline)]
+pub use constants::HANDLER_TIMEOUT;
+#[doc(inline)]
 pub use error::{RuntimeError, RuntimeErrorKind};
 #[doc(inline)]
 pub use mcp_input::mcp_request_body;
