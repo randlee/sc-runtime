@@ -20,10 +20,19 @@ async fn exercise() {
     let fixture = DaemonFixture::start_with(
         daemon::composition::wire(sc_runtime::Daemon::builder(&app, &fixture_config()).stores(
             || async {
+                let stores = open_temp().await?;
+                #[cfg(feature = "cron")]
+                let cron = daemon::cron::open(
+                    &Value::Null,
+                    stores.sqlite_database(),
+                    std::sync::Arc::new(
+                        sc_command::observability::NoopCanonicalLog::named_or_default(APP_NAME),
+                    ),
+                )?;
                 daemon::composition::RuntimeStores::new(
-                    open_temp().await?,
+                    stores,
                     #[cfg(feature = "cron")]
-                    None,
+                    Some(cron),
                 )
             },
         )),
@@ -125,6 +134,16 @@ async fn exercise() {
     assert_eq!(rejected_cursor["error"]["code"], -32602);
 
     let names = tool_names(&fixture).await;
+    #[cfg(feature = "cron")]
+    {
+        assert!(
+            names.iter().any(|name| name == "cron_list"),
+            "cron_list is missing from the tools registered by composition: {names:?}"
+        );
+        let listed = mcp_call(&fixture, "cron_list", json!({})).await;
+        assert_eq!(listed["ok"], true, "{listed}");
+        assert_eq!(listed["data"], json!([]));
+    }
     #[cfg(feature = "general-db")]
     {
         for required in ["widget_create", "widget_get", "widget_delete", "delete_row"] {
@@ -189,10 +208,20 @@ async fn exercise() {
     {
         let mut listed = names;
         listed.sort();
-        assert_eq!(
-            listed,
-            vec!["widget_create".to_owned(), "widget_get".to_owned()]
-        );
+        let expected = ["widget_create", "widget_get"];
+        #[cfg(feature = "cron")]
+        let expected = [
+            "cron_add",
+            "cron_disable",
+            "cron_enable",
+            "cron_list",
+            "cron_remove",
+            "cron_trigger",
+        ]
+        .into_iter()
+        .chain(expected)
+        .collect::<Vec<_>>();
+        assert_eq!(listed, expected);
         assert!(
             cli::parse(&[
                 "delete".into(),
