@@ -63,19 +63,8 @@ pub struct CreateWidget {
     ///
     /// Names longer than [`MAX_WIDGET_NAME_LEN`] bytes are rejected at this
     /// type before the service runs.
-    #[cfg_attr(feature = "cli", arg(long, value_parser = parse_widget_name_arg))]
+    #[cfg_attr(feature = "cli", arg(long))]
     pub name: WidgetName,
-}
-
-#[cfg(feature = "cli")]
-fn parse_widget_name_arg(value: &str) -> Result<WidgetName, WidgetNameError> {
-    // Preserve the CLI's empty-argument rejection. The service rejects
-    // whitespace-only names with the same envelope on every surface.
-    if value.is_empty() {
-        WidgetName::parse(value)
-    } else {
-        value.parse()
-    }
 }
 
 /// Body of `widget.get`.
@@ -171,7 +160,7 @@ impl From<WidgetNameError> for sc_command::OpError {
 #[cfg_attr(
     feature = "schema",
     derive(schemars::JsonSchema, ToSchema),
-    schemars(extend("maxLength" = 256)),
+    schemars(extend("maxLength" = MAX_WIDGET_NAME_LEN)),
     schema(value_type = String, description = "At most 256 bytes")
 )]
 pub struct WidgetName(String);
@@ -238,7 +227,7 @@ impl From<WidgetName> for String {
 #[cfg_attr(
     feature = "schema",
     derive(schemars::JsonSchema, ToSchema),
-    schemars(extend("maxLength" = 64, "minLength" = 1)),
+    schemars(extend("maxLength" = MAX_WIDGET_ID_LEN, "minLength" = 1)),
     schema(value_type = String, pattern = "^[A-Za-z0-9_-]{1,64}$")
 )]
 pub struct WidgetId(String);
@@ -325,6 +314,44 @@ mod tests {
         let encoded = serde_json::to_string(&parsed).expect("json");
         assert_eq!(encoded, "\"abc\"");
         assert!(serde_json::from_str::<WidgetId>(&format!("\"{}\"", "b".repeat(65))).is_err());
+    }
+
+    #[cfg(feature = "schema")]
+    #[test]
+    fn widget_schema_limits_and_error_text_match_constants() {
+        use utoipa::PartialSchema;
+        let name = serde_json::to_value(WidgetName::schema()).unwrap();
+        let id = serde_json::to_value(WidgetId::schema()).unwrap();
+        assert_eq!(
+            name["description"],
+            format!("At most {MAX_WIDGET_NAME_LEN} bytes")
+        );
+        assert_eq!(
+            id["pattern"],
+            format!(
+                "^[A-Za-z0-9_-]{open}1,{MAX_WIDGET_ID_LEN}{close}$",
+                open = '{',
+                close = '}'
+            )
+        );
+        assert_eq!(
+            WidgetNameError::TooLong.to_string(),
+            format!("widget name is longer than {MAX_WIDGET_NAME_LEN} bytes")
+        );
+        assert_eq!(
+            WidgetId::parse("").unwrap_err(),
+            format!(
+                "widget id must be 1-{MAX_WIDGET_ID_LEN} ascii letters, digits, hyphens, or underscores"
+            )
+        );
+        assert_eq!(
+            schemars::schema_for!(WidgetName).to_value()["maxLength"],
+            MAX_WIDGET_NAME_LEN
+        );
+        assert_eq!(
+            schemars::schema_for!(WidgetId).to_value()["maxLength"],
+            MAX_WIDGET_ID_LEN
+        );
     }
 
     #[test]

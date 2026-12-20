@@ -91,7 +91,7 @@ schema-check: (_schema-run "check")
 [private]
 _schema-run mode:
     #!/usr/bin/env python3
-    import os, subprocess, tempfile, tomllib
+    import os, subprocess, tomllib
     from pathlib import Path
     engines = [name for name in ("sqlite", "postgres", "mysql") if Path(f"crates/store-{name}/Cargo.toml").is_file()]
     if engines:
@@ -106,10 +106,8 @@ _schema-run mode:
                     raise SystemExit(f"SCHEMA.DATABASE_URL_MISSING: {key}")
                 env[f"REQUIRE_{engine.upper()}"] = "1"
         env["SC_SCHEMA_MODE"] = "{% raw %}{{mode}}{% endraw %}"
-        with tempfile.TemporaryDirectory(prefix="schema-check-") as temporary:
-            env["SC_SCHEMA_TMP"] = temporary
-            packages = []
-            for engine in engines:
-                manifest = tomllib.loads(Path(f"crates/store-{engine}/Cargo.toml").read_text())
-                packages.extend(["-p", manifest["package"]["name"]])
-            subprocess.run(["cargo", "test", *packages, "membership_matches_migrated_schema", "--", "--nocapture", "--test-threads=1"], env=env, check=True)
+        packages = []
+        for engine in engines:
+            manifest = tomllib.loads(Path(f"crates/store-{engine}/Cargo.toml").read_text())
+            packages.extend(["-p", manifest["package"]["name"]])
+        subprocess.run(["cargo", "test", *packages, "membership_matches_migrated_schema", "--", "--nocapture", "--test-threads=1"], env=env, check=True)

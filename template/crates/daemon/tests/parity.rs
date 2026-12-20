@@ -5,36 +5,21 @@ use std::time::Duration;
 use tokio::io::AsyncReadExt;
 use tokio::process::Command;
 
-#[derive(Debug)]
-enum ParityError {
-    NodeMissing,
-    UiNotInstalled,
-}
-
-impl std::fmt::Display for ParityError {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::NodeMissing => formatter.write_str("PARITY.NODE_MISSING SC_UI_NODE must name the node executable — install Node 22 and set SC_UI_NODE"),
-            Self::UiNotInstalled => formatter.write_str("PARITY.UI_NOT_INSTALLED ui/node_modules/sc-runtime-ui is missing — run just ui-install"),
-        }
-    }
-}
-
-fn node() -> Result<PathBuf, ParityError> {
-    let value = std::env::var_os("SC_UI_NODE").ok_or(ParityError::NodeMissing)?;
-    let path = PathBuf::from(value);
-    if !path.is_file() {
-        return Err(ParityError::NodeMissing);
-    }
-    Ok(path)
+fn node() -> PathBuf {
+    std::env::var_os("SC_UI_NODE")
+        .map(PathBuf::from)
+        .filter(|path| path.is_file())
+        .expect("PARITY.NODE_MISSING SC_UI_NODE must name the node executable — install Node 22 and set SC_UI_NODE")
 }
 
 #[tokio::test]
 async fn http_and_mcp_operation_envelopes_match() {
-    let node = node().unwrap_or_else(|error| panic!("{error}"));
+    let node = node();
     let ui = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ui");
     if !ui.join("node_modules/sc-runtime-ui").exists() {
-        panic!("{}", ParityError::UiNotInstalled);
+        panic!(
+            "PARITY.UI_NOT_INSTALLED ui/node_modules/sc-runtime-ui is missing — run just ui-install"
+        );
     }
     let root = tempfile::tempdir().expect("fixture stores root");
     let mut config: daemon::AppConfig =

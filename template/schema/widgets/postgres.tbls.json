@@ -1,277 +1,277 @@
 {
+  "driver": {
+    "meta": {
+      "current_schema": "public",
+      "dict": {
+        "Functions": "Stored procedures and functions"
+      },
+      "search_paths": [
+        "postgres",
+        "public"
+      ]
+    },
+    "name": "postgres"
+  },
+  "functions": [
+    {
+      "arguments": "text, text",
+      "name": "public.digest",
+      "return_type": "bytea",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "bytea, text",
+      "name": "public.digest",
+      "return_type": "bytea",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "text, text, text",
+      "name": "public.hmac",
+      "return_type": "bytea",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "bytea, bytea, text",
+      "name": "public.hmac",
+      "return_type": "bytea",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "text, text",
+      "name": "public.crypt",
+      "return_type": "text",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "text",
+      "name": "public.gen_salt",
+      "return_type": "text",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "text, integer",
+      "name": "public.gen_salt",
+      "return_type": "text",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "bytea, bytea, text",
+      "name": "public.encrypt",
+      "return_type": "bytea",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "bytea, bytea, text",
+      "name": "public.decrypt",
+      "return_type": "bytea",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "bytea, bytea, bytea, text",
+      "name": "public.encrypt_iv",
+      "return_type": "bytea",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "bytea, bytea, bytea, text",
+      "name": "public.decrypt_iv",
+      "return_type": "bytea",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "integer",
+      "name": "public.gen_random_bytes",
+      "return_type": "bytea",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "",
+      "name": "public.gen_random_uuid",
+      "return_type": "uuid",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "text, text",
+      "name": "public.pgp_sym_encrypt",
+      "return_type": "bytea",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "bytea, text",
+      "name": "public.pgp_sym_encrypt_bytea",
+      "return_type": "bytea",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "text, text, text",
+      "name": "public.pgp_sym_encrypt",
+      "return_type": "bytea",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "bytea, text, text",
+      "name": "public.pgp_sym_encrypt_bytea",
+      "return_type": "bytea",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "bytea, text",
+      "name": "public.pgp_sym_decrypt",
+      "return_type": "text",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "bytea, text",
+      "name": "public.pgp_sym_decrypt_bytea",
+      "return_type": "bytea",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "bytea, text, text",
+      "name": "public.pgp_sym_decrypt",
+      "return_type": "text",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "bytea, text, text",
+      "name": "public.pgp_sym_decrypt_bytea",
+      "return_type": "bytea",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "text, bytea",
+      "name": "public.pgp_pub_encrypt",
+      "return_type": "bytea",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "bytea, bytea",
+      "name": "public.pgp_pub_encrypt_bytea",
+      "return_type": "bytea",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "text, bytea, text",
+      "name": "public.pgp_pub_encrypt",
+      "return_type": "bytea",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "bytea, bytea, text",
+      "name": "public.pgp_pub_encrypt_bytea",
+      "return_type": "bytea",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "bytea, bytea",
+      "name": "public.pgp_pub_decrypt",
+      "return_type": "text",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "bytea, bytea",
+      "name": "public.pgp_pub_decrypt_bytea",
+      "return_type": "bytea",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "bytea, bytea, text",
+      "name": "public.pgp_pub_decrypt",
+      "return_type": "text",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "bytea, bytea, text",
+      "name": "public.pgp_pub_decrypt_bytea",
+      "return_type": "bytea",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "bytea, bytea, text, text",
+      "name": "public.pgp_pub_decrypt",
+      "return_type": "text",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "bytea, bytea, text, text",
+      "name": "public.pgp_pub_decrypt_bytea",
+      "return_type": "bytea",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "bytea",
+      "name": "public.pgp_key_id",
+      "return_type": "text",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "bytea",
+      "name": "public.armor",
+      "return_type": "text",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "bytea, text[], text[]",
+      "name": "public.armor",
+      "return_type": "text",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "text",
+      "name": "public.dearmor",
+      "return_type": "bytea",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "text, OUT key text, OUT value text",
+      "name": "public.pgp_armor_headers",
+      "return_type": "record",
+      "type": "FUNCTION"
+    }
+  ],
   "name": "widgets",
   "tables": [
     {
-      "name": "public.widgets",
-      "type": "BASE TABLE",
-      "comment": "Widgets stored by the application.",
       "columns": [
         {
+          "comment": "Stable widget identifier.",
           "name": "id",
-          "type": "text",
           "nullable": false,
-          "comment": "Stable widget identifier."
+          "type": "text"
         },
         {
+          "comment": "Human-readable widget name.",
           "name": "name",
-          "type": "text",
           "nullable": false,
-          "comment": "Human-readable widget name."
+          "type": "text"
+        }
+      ],
+      "comment": "Widgets stored by the application.",
+      "constraints": [
+        {
+          "columns": [
+            "id"
+          ],
+          "def": "PRIMARY KEY (id)",
+          "name": "widgets_pkey",
+          "referenced_table": "",
+          "table": "public.widgets",
+          "type": "PRIMARY KEY"
         }
       ],
       "indexes": [
         {
-          "name": "widgets_pkey",
+          "columns": [
+            "id"
+          ],
           "def": "CREATE UNIQUE INDEX widgets_pkey ON public.widgets USING btree (id)",
-          "table": "public.widgets",
-          "columns": [
-            "id"
-          ]
-        }
-      ],
-      "constraints": [
-        {
           "name": "widgets_pkey",
-          "type": "PRIMARY KEY",
-          "def": "PRIMARY KEY (id)",
-          "table": "public.widgets",
-          "referenced_table": "",
-          "columns": [
-            "id"
-          ]
+          "table": "public.widgets"
         }
-      ]
-    }
-  ],
-  "functions": [
-    {
-      "name": "public.digest",
-      "return_type": "bytea",
-      "arguments": "text, text",
-      "type": "FUNCTION"
-    },
-    {
-      "name": "public.digest",
-      "return_type": "bytea",
-      "arguments": "bytea, text",
-      "type": "FUNCTION"
-    },
-    {
-      "name": "public.hmac",
-      "return_type": "bytea",
-      "arguments": "text, text, text",
-      "type": "FUNCTION"
-    },
-    {
-      "name": "public.hmac",
-      "return_type": "bytea",
-      "arguments": "bytea, bytea, text",
-      "type": "FUNCTION"
-    },
-    {
-      "name": "public.crypt",
-      "return_type": "text",
-      "arguments": "text, text",
-      "type": "FUNCTION"
-    },
-    {
-      "name": "public.gen_salt",
-      "return_type": "text",
-      "arguments": "text",
-      "type": "FUNCTION"
-    },
-    {
-      "name": "public.gen_salt",
-      "return_type": "text",
-      "arguments": "text, integer",
-      "type": "FUNCTION"
-    },
-    {
-      "name": "public.encrypt",
-      "return_type": "bytea",
-      "arguments": "bytea, bytea, text",
-      "type": "FUNCTION"
-    },
-    {
-      "name": "public.decrypt",
-      "return_type": "bytea",
-      "arguments": "bytea, bytea, text",
-      "type": "FUNCTION"
-    },
-    {
-      "name": "public.encrypt_iv",
-      "return_type": "bytea",
-      "arguments": "bytea, bytea, bytea, text",
-      "type": "FUNCTION"
-    },
-    {
-      "name": "public.decrypt_iv",
-      "return_type": "bytea",
-      "arguments": "bytea, bytea, bytea, text",
-      "type": "FUNCTION"
-    },
-    {
-      "name": "public.gen_random_bytes",
-      "return_type": "bytea",
-      "arguments": "integer",
-      "type": "FUNCTION"
-    },
-    {
-      "name": "public.gen_random_uuid",
-      "return_type": "uuid",
-      "arguments": "",
-      "type": "FUNCTION"
-    },
-    {
-      "name": "public.pgp_sym_encrypt",
-      "return_type": "bytea",
-      "arguments": "text, text",
-      "type": "FUNCTION"
-    },
-    {
-      "name": "public.pgp_sym_encrypt_bytea",
-      "return_type": "bytea",
-      "arguments": "bytea, text",
-      "type": "FUNCTION"
-    },
-    {
-      "name": "public.pgp_sym_encrypt",
-      "return_type": "bytea",
-      "arguments": "text, text, text",
-      "type": "FUNCTION"
-    },
-    {
-      "name": "public.pgp_sym_encrypt_bytea",
-      "return_type": "bytea",
-      "arguments": "bytea, text, text",
-      "type": "FUNCTION"
-    },
-    {
-      "name": "public.pgp_sym_decrypt",
-      "return_type": "text",
-      "arguments": "bytea, text",
-      "type": "FUNCTION"
-    },
-    {
-      "name": "public.pgp_sym_decrypt_bytea",
-      "return_type": "bytea",
-      "arguments": "bytea, text",
-      "type": "FUNCTION"
-    },
-    {
-      "name": "public.pgp_sym_decrypt",
-      "return_type": "text",
-      "arguments": "bytea, text, text",
-      "type": "FUNCTION"
-    },
-    {
-      "name": "public.pgp_sym_decrypt_bytea",
-      "return_type": "bytea",
-      "arguments": "bytea, text, text",
-      "type": "FUNCTION"
-    },
-    {
-      "name": "public.pgp_pub_encrypt",
-      "return_type": "bytea",
-      "arguments": "text, bytea",
-      "type": "FUNCTION"
-    },
-    {
-      "name": "public.pgp_pub_encrypt_bytea",
-      "return_type": "bytea",
-      "arguments": "bytea, bytea",
-      "type": "FUNCTION"
-    },
-    {
-      "name": "public.pgp_pub_encrypt",
-      "return_type": "bytea",
-      "arguments": "text, bytea, text",
-      "type": "FUNCTION"
-    },
-    {
-      "name": "public.pgp_pub_encrypt_bytea",
-      "return_type": "bytea",
-      "arguments": "bytea, bytea, text",
-      "type": "FUNCTION"
-    },
-    {
-      "name": "public.pgp_pub_decrypt",
-      "return_type": "text",
-      "arguments": "bytea, bytea",
-      "type": "FUNCTION"
-    },
-    {
-      "name": "public.pgp_pub_decrypt_bytea",
-      "return_type": "bytea",
-      "arguments": "bytea, bytea",
-      "type": "FUNCTION"
-    },
-    {
-      "name": "public.pgp_pub_decrypt",
-      "return_type": "text",
-      "arguments": "bytea, bytea, text",
-      "type": "FUNCTION"
-    },
-    {
-      "name": "public.pgp_pub_decrypt_bytea",
-      "return_type": "bytea",
-      "arguments": "bytea, bytea, text",
-      "type": "FUNCTION"
-    },
-    {
-      "name": "public.pgp_pub_decrypt",
-      "return_type": "text",
-      "arguments": "bytea, bytea, text, text",
-      "type": "FUNCTION"
-    },
-    {
-      "name": "public.pgp_pub_decrypt_bytea",
-      "return_type": "bytea",
-      "arguments": "bytea, bytea, text, text",
-      "type": "FUNCTION"
-    },
-    {
-      "name": "public.pgp_key_id",
-      "return_type": "text",
-      "arguments": "bytea",
-      "type": "FUNCTION"
-    },
-    {
-      "name": "public.armor",
-      "return_type": "text",
-      "arguments": "bytea",
-      "type": "FUNCTION"
-    },
-    {
-      "name": "public.armor",
-      "return_type": "text",
-      "arguments": "bytea, text[], text[]",
-      "type": "FUNCTION"
-    },
-    {
-      "name": "public.dearmor",
-      "return_type": "bytea",
-      "arguments": "text",
-      "type": "FUNCTION"
-    },
-    {
-      "name": "public.pgp_armor_headers",
-      "return_type": "record",
-      "arguments": "text, OUT key text, OUT value text",
-      "type": "FUNCTION"
-    }
-  ],
-  "driver": {
-    "name": "postgres",
-    "meta": {
-      "current_schema": "public",
-      "search_paths": [
-        "postgres",
-        "public"
       ],
-      "dict": {
-        "Functions": "Stored procedures and functions"
-      }
+      "name": "public.widgets",
+      "type": "BASE TABLE"
     }
-  }
+  ]
 }

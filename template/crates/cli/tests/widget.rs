@@ -42,19 +42,23 @@ async fn create_and_get_match_across_rest_and_cli() {
     assert_eq!(rest_missing, cli_missing);
     assert_widget_error(&rest_missing, "WIDGET.NOT_FOUND", "not_found");
 
-    let rest_blank = rest(&fixture, "/ops/widget.create", json!({ "name": "  " })).await;
-    let cli_blank = cli_json(
-        &endpoint,
-        &[
-            "widget".into(),
-            "create".into(),
-            "--name".into(),
-            "  ".into(),
-        ],
-    )
-    .await;
-    assert_eq!(rest_blank, cli_blank);
-    assert_widget_error(&rest_blank, "INPUT.INVALID", "invalid_input");
+    for name in ["", "  "] {
+        let rest_blank = rest(&fixture, "/ops/widget.create", json!({ "name": name })).await;
+        let cli_blank = cli_json(
+            &endpoint,
+            &[
+                "widget".into(),
+                "create".into(),
+                "--name".into(),
+                name.into(),
+            ],
+        )
+        .await;
+        assert_eq!(rest_blank, cli_blank);
+        assert_widget_error(&rest_blank, "INPUT.INVALID", "invalid_input");
+        assert!(rest_blank["error"]["details"].is_object());
+        assert!(rest_blank["error"]["suggested_action"].is_string());
+    }
 
     fixture.shutdown().await.expect("shutdown");
 }
@@ -64,24 +68,23 @@ async fn cli_rejects_what_server_rejects() {
     let fixture = start().await;
     let path = sc_command::op_path(api_types::WIDGET_CREATE.as_str()).unwrap();
     let oversized = "x".repeat(api_types::MAX_WIDGET_NAME_LEN + 1);
-    for name in ["", oversized.as_str()] {
-        let rest_error = rest(&fixture, &path, json!({"name": name})).await;
-        let args = ["widget", "create", "--name", name].map(String::from);
-        let parsed = cli::parse(&args).expect_err("CLI rejects the name before transport");
-        let cli_error = serde_json::to_value(parsed.input_envelope().expect("invalid input"))
-            .expect("CLI envelope");
-        for envelope in [&rest_error, &cli_error] {
-            assert_eq!(envelope["ok"], false);
-            assert!(envelope["data"].is_null());
-            assert_eq!(envelope["error"]["code"], "INPUT.INVALID");
-            assert_eq!(envelope["error"]["kind"], "invalid_input");
-        }
-        let cause = cli_error["error"]["message"].as_str().expect("CLI cause");
-        let message = rest_error["error"]["message"]
-            .as_str()
-            .expect("HTTP message");
-        assert!(message.contains(cause), "{message:?} lacks {cause:?}");
+    let name = oversized.as_str();
+    let rest_error = rest(&fixture, &path, json!({"name": name})).await;
+    let args = ["widget", "create", "--name", name].map(String::from);
+    let parsed = cli::parse(&args).expect_err("CLI rejects the name before transport");
+    let cli_error = serde_json::to_value(parsed.input_envelope().expect("invalid input"))
+        .expect("CLI envelope");
+    for envelope in [&rest_error, &cli_error] {
+        assert_eq!(envelope["ok"], false);
+        assert!(envelope["data"].is_null());
+        assert_eq!(envelope["error"]["code"], "INPUT.INVALID");
+        assert_eq!(envelope["error"]["kind"], "invalid_input");
     }
+    let cause = cli_error["error"]["message"].as_str().expect("CLI cause");
+    let message = rest_error["error"]["message"]
+        .as_str()
+        .expect("HTTP message");
+    assert!(message.contains(cause), "{message:?} lacks {cause:?}");
     fixture.shutdown().await.expect("shutdown");
 }
 

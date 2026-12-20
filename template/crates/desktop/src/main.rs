@@ -31,7 +31,15 @@ fn main() -> ExitCode {
 async fn open(app: &tauri::AppHandle) -> Result<(), String> {
     let bridge = Bridge::attach_or_host(endpoint(None)?, |stop, bound| start(None, stop, bound))
         .await
-        .map_err(|error| format_agent_error(error.code.as_str(), error.message, ""))?;
+        .map_err(|error| {
+            format_agent_error(
+                error.code.as_str(),
+                &error.message,
+                error
+                    .suggested_action()
+                    .unwrap_or("inspect the bridge failure and retry"),
+            )
+        })?;
     app.manage(bridge);
     let windows = &app.config().app.windows;
     let window = windows

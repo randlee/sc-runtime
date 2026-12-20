@@ -307,6 +307,10 @@ impl std::error::Error for StoreError {}
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct TableName(String);
 
+fn valid_identifier(name: &str) -> bool {
+    !name.is_empty() && !name.contains('.')
+}
+
 impl TableName {
     /// Wraps `name` when it is a single table identifier.
     ///
@@ -316,7 +320,7 @@ impl TableName {
     /// A dotted name is a column, written `table.column` in membership.
     pub fn new(name: impl AsRef<str>) -> Result<Self, StoreError> {
         let name = name.as_ref();
-        if name.is_empty() || name.contains('.') {
+        if !valid_identifier(name) {
             return Err(StoreError::new(
                 StoreCode::NotFound,
                 format!(
