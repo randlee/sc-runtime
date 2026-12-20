@@ -1609,7 +1609,7 @@ nothing.
 
 ## ADR-RUN-0203: Library versions on one router; one struct for both schemas
 
-**Phase C planned amendment, owned by c-1:** the optional standard-cron DTO is
+Phase C planned amendment, owned by c-1: the optional standard-cron DTO is
 defined once in sc-cron-commands, and api-types/projections import that owned
 type. Its independent optional schema feature implements JsonSchema/ToSchema
 on the same request/response family using the existing probe's frozen schemars
@@ -1626,11 +1626,13 @@ for the shared library type; it does not authorize duplicate DTOs or generic
 schemas in place of the typed library-native projections.
 
 **Status:** Active  
+**Version:** 1.1.0  
 **Decision Date:** 2026-09-19  
-**Source:** sc-runtime design, 2026-09-19: both facts are marked by the design as unverified and to be confirmed by the spike before anything relies on them. Split out of ADR-RUN-0202 and ADR-RUN-0302 so that those two hold only accepted decisions  
-**Acceptance:** made Active, or amended, by sprint a-1
+Source: sc-runtime design, 2026-09-19: both facts are marked by the design as unverified and to be confirmed by the spike before anything relies on them. Split out of ADR-RUN-0202 and ADR-RUN-0302 so that those two hold only accepted decisions  
+Acceptance: made Active, or amended, by sprint a-1  
+Amended: 2026-12-20 by the owner (Rand, run-phase-j.116): the frozen matrix's rmcp entry moves from 3.8/3.9 to the 3.13 series
 
-### Phase C frozen runtime matrix (queried 2026-11-04)
+#### Phase C frozen runtime matrix (queried 2026-11-04)
 
 This matrix supersedes the historical a-1 pins below for Phase C. Official
 crates.io sparse index records were queried at
@@ -1644,6 +1646,10 @@ repeat qualification, not an implicit latest upgrade.
 > Update 2026-11-22: advisory fixes moved rmcp to 3.9.0 (RUSTSEC-2026-0462)
 > and rusqlite to 0.43 / libsqlite3-sys 0.40 (RUSTSEC-2026-0459). Both remain
 > inside the ranges that sqlx 0.9.1 sqlite and schemars 1.2.3 accept.
+
+> Update 2026-12-20 (Rand, run-phase-j.116): the matrix's rmcp entry is the
+> 3.13 series (`~3.13` in sc-runtime, sc-command and the template daemon),
+> replacing 3.8.0 and 3.9.0, because the MCP Apps helpers need it.
 
 The temporary composition manifest compiles ordinary OpenApiRouter split and
 Axum nest_service of the streamable-HTTP service, real Parameters<CronRequest>,
@@ -1686,6 +1692,9 @@ an operation's request struct is defined once, in the generated project's
 verified by anyone: that the intended library versions resolve to one `axum`
 version, and that one struct can carry both the schema derive rmcp reads
 (`schemars::JsonSchema`) and the one utoipa reads (`utoipa::ToSchema`).
+The problem decided here is which library versions the router uses and which
+derives every `api-types` request struct carries, while both facts are
+unproven and a wrong guess is rework in four crates and every struct.
 
 ### Decision
 
@@ -1727,6 +1736,25 @@ Point 1 holds on those pins. `utoipa-axum` 0.2.0 resolves `utoipa` 5.5.0, not
 utoipa 6. Point 2 holds for one struct with both derives. The MCP `tools/list`
 dump question is closed without investigation.
 
+**Positive:**
+
+- One `api-types` struct is both the MCP tool input and the REST request body,
+  so the two surfaces share one schema source.
+
+**Negative:**
+
+- The pins are frozen: a newer version of any of the four crates requires an
+  ADR amendment and repeat qualification, as the move to the rmcp 3.13 series
+  did.
+
+### Rationale
+
+Both facts fix the dependency versions of four crates and the derive list of
+every `api-types` struct, so they are proven by sprint a-1 before anything
+relies on them; a wrong guess would be rework everywhere. One struct carrying
+both derives avoids duplicate request structs that drift
+([ADR-RUN-0302](architecture.md)).
+
 
 ### Alternatives Considered
 
@@ -1740,7 +1768,7 @@ dump question is closed without investigation.
 
 ### Implementation
 
-**Enforced by:** before acceptance, the spike `examples/spike` built in sprint
+Enforced by: before acceptance, the spike `examples/spike` built in sprint
 a-1, which produces the evidence of rows V1 and V2 of
 [REQ-RUN-0102](requirements.md). After acceptance, because the spike is deleted before
 `v0.1.0`: the fixture matrix ([REQ-RUN-0701](requirements.md)) and the example test of
