@@ -37,14 +37,16 @@ async fn bound_callback_reports_continuously_owned_listener_before_serving() {
     let mut config = port_zero_config();
     config.transport.instance_root = Some(root.path().into());
     let (receipt, endpoint) = oneshot::channel();
-    let (stop, stopped) = oneshot::channel();
+    let stop = tokio_util::sync::CancellationToken::new();
+    let stopped = stop.clone();
     let calls = Arc::new(AtomicUsize::new(0));
     let cleanups = calls.clone();
     let run = tokio::spawn(async move {
         Daemon::builder(&app(), &config)
             .stores(|| async { Ok(()) })
             .routes(|()| OpenApiRouter::new())
-            .with_control(RunControl::detached(Some(stopped)))
+            .shutdown_on(stopped)
+            .with_control(RunControl::detached())
             .run_with_cleanup_and_bound(
                 move |endpoint| {
                     let text = endpoint.to_string();
@@ -69,7 +71,7 @@ async fn bound_callback_reports_continuously_owned_listener_before_serving() {
         .expect("endpoint");
     let health = health_at(&endpoint).await;
     assert_eq!(health["data"]["status"], "ok");
-    stop.send(()).expect("stop");
+    stop.cancel();
     tokio::time::timeout(HANG_GUARD, run)
         .await
         .expect("run bound")
@@ -94,7 +96,7 @@ async fn prebind_failure_drops_unused_stores_before_once_only_cleanup() {
             Ok(())
         })
         .routes(|()| OpenApiRouter::new())
-        .with_control(RunControl::detached(None))
+        .with_control(RunControl::detached())
         .run_with_cleanup_and_bound(
             move |_| {
                 bound_observer.store(true, Ordering::SeqCst);

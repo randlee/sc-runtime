@@ -81,7 +81,53 @@ async fn hold_until_release() {
 
 #[cfg(unix)]
 fn slow_router(_stores: ()) -> OpenApiRouter {
-    OpenApiRouter::new().routes(routes!(slow))
+    OpenApiRouter::new()
+        .routes(routes!(slow))
+        .route("/events", axum::routing::get(signal_events))
+}
+
+#[cfg(unix)]
+async fn signal_events() -> axum::response::Sse<
+    impl futures_util::Stream<Item = Result<axum::response::sse::Event, std::convert::Infallible>>,
+> {
+    use futures_util::StreamExt;
+    axum::response::Sse::new(
+        futures_util::stream::once(async {
+            Ok(axum::response::sse::Event::default().data("ready"))
+        })
+        .chain(futures_util::stream::pending()),
+    )
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn open_project_sse_client_does_not_hold_sigterm_shutdown() {
+    if refuse_without_isolation() {
+        return;
+    }
+    let dir = tempfile::tempdir().unwrap();
+    let endpoint = format!("uds:{}", dir.path().join("daemon.sock").display());
+    let mut sync = common::ChildSync::bind(dir.path());
+    let mut child = ChildGuard::spawn(dir.path(), &endpoint, sync.path());
+    expect_sync(
+        &mut sync,
+        &mut child,
+        "ready",
+        &endpoint,
+        "child never served",
+    )
+    .await;
+    let mut response = http_client(&endpoint)
+        .get("http://localhost/events")
+        .send()
+        .await
+        .unwrap();
+    let frame = response.chunk().await.unwrap().unwrap();
+    assert!(String::from_utf8_lossy(&frame).contains("data: ready"));
+    child.signal("TERM");
+    let status = child.wait_or_kill(common::HANG_GUARD).await;
+    assert!(status.success(), "child shutdown failed: {status}");
+    assert!(response.chunk().await.unwrap().is_none());
 }
 
 /// Non-async child entry. Re-exec must not nest a Tokio runtime inside `#[tokio::test]`.

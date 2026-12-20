@@ -56,7 +56,7 @@ async fn public_helper_applies_timeout_tracking_logging_and_cancellation() {
             }
         }),
     );
-    let (_stop, shutdown) = tokio::sync::watch::channel(false);
+    let shutdown = tokio_util::sync::CancellationToken::new();
     let limit = Duration::from_millis(50);
     let router = with_request_tracking(
         with_request_timeout(router, limit, shutdown, Duration::from_secs(1)),

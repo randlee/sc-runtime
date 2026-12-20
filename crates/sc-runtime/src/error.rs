@@ -55,6 +55,10 @@ pub enum RuntimeErrorKind {
     ServeFailed,
     /// A project route conflicts with a reserved route.
     RouteConflict,
+    /// The configured UI directory is relative.
+    UiDirRelative,
+    /// A configured Host entry is not an HTTP authority.
+    HostEntryInvalid,
 }
 
 /// Failure returned by [`crate::DaemonBuilder::run`].
@@ -125,6 +129,26 @@ impl RuntimeError {
             transport: None,
             io: None,
         }
+    }
+
+    pub(crate) fn ui_dir_relative() -> Self {
+        Self::new(
+            RuntimeErrorKind::UiDirRelative,
+            crate::constants::CODE_UI_DIR_RELATIVE,
+            "the UI directory is relative",
+            "resolve ui_dir to an absolute path",
+            None,
+        )
+    }
+
+    pub(crate) fn host_entry_invalid(host: &str) -> Self {
+        Self::new(
+            RuntimeErrorKind::HostEntryInvalid,
+            crate::constants::CODE_HOST_ENTRY_INVALID,
+            "a Host allow-list entry is invalid",
+            "use host or host:port with bracketed IPv6 literals",
+            Some(host.into()),
+        )
     }
 
     pub(crate) fn lock_held() -> Self {
