@@ -51,6 +51,8 @@ Plan with `/atm-beads` and the installed profile, as for any phase:
 - a phase root whose description is the request;
 - one or more sprint beads, each one deliverable of the fix, with the
   consumer's reproduction as the first acceptance criterion;
+  sprints are `parallel_safe` unless a `must_follow` names a consumed
+  artifact, and a dev bead depends only on another dev bead;
 - the phase-end bead.
 
 Keep the plan to what one agent can do per sprint. Planning is approved before

@@ -9,19 +9,30 @@ Wave points are each wave-<n>/*.json frozen_head; final is origin/integrate/phas
 Everything is read from the sources; nothing is estimated. Missing data stays absent.
 """
 
-import argparse, collections, textwrap, datetime as dt, json, re, subprocess, tempfile, tomllib
-from pathlib import Path
+import argparse
+import collections
+import datetime as dt
+import json
+import re
+import subprocess
+import tempfile
+import textwrap
+import tomllib
 from functools import cache
-
-from hexide_outcome import outcome
+from pathlib import Path
 
 from atm_bd.bd import Bd, apply_status_history, blocked_hours
 from atm_bd.phase_report import (
     collect as collect_phase,
+)
+from atm_bd.phase_report import (
     load_beads,
+)
+from atm_bd.phase_report import (
     stage as bead_stage,
 )
 from atm_bd.phase_report_layout import render as render_phase
+from hexide_outcome import outcome
 
 ap = argparse.ArgumentParser()
 for a in ("--repo", "--beads", "--phase", "--plan", "--intent"):
@@ -38,7 +49,9 @@ REPO, PH = Path(A.repo), A.phase
 
 def sh(*cmd, cwd=None, check=True):
     try:
-        r = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=1800)
+        r = subprocess.run(
+            cmd, check=False, cwd=cwd, capture_output=True, text=True, timeout=1800
+        )
     except subprocess.TimeoutExpired as error:
         raise SystemExit(
             f"{' '.join(cmd)}: timed out after {error.timeout}s"
@@ -64,7 +77,7 @@ def optional_file(path):
 
 
 def ts(s):
-    return dt.datetime.fromisoformat(s.replace("Z", "+00:00")) if s else None
+    return dt.datetime.fromisoformat(s) if s else None
 
 
 def hours(a, b):
@@ -166,7 +179,16 @@ for i, w in phase_beads.items():
     end = ts(b.get("closed_at"))
     who = b.get("assignee")
     if start and end and who:
-        bars.append(dict(bead=i, agent=who, stage=st, wave=w, start=start, end=end))
+        bars.append(
+            {
+                "bead": i,
+                "agent": who,
+                "stage": st,
+                "wave": w,
+                "start": start,
+                "end": end,
+            }
+        )
         if st in ("dev", "fix"):
             agent_h[who] += hours(start, end)
     for row in b["history"]:
@@ -241,9 +263,16 @@ def snapshot(sha):
                 (wt / ".sc-lint").mkdir(exist_ok=True)
                 if not (wt / ".sc-lint" / "venv").exists():
                     (wt / ".sc-lint" / "venv").symlink_to(venv)
-            cmd = (
-                "sc-lint lint line-counts --root . --config sc-lint.toml --json".split()
-            )
+            cmd = [
+                "sc-lint",
+                "lint",
+                "line-counts",
+                "--root",
+                ".",
+                "--config",
+                "sc-lint.toml",
+                "--json",
+            ]
             totals = json.loads(sh(*cmd, cwd=wt))["data"]["crate_totals"]
             return {r["crate"]: r["prod"] for r in totals}
         finally:
