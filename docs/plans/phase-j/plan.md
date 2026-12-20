@@ -102,7 +102,7 @@ The generated `desktop` has no edge to `sc-config`, `sc-transport` or `sc-runtim
 | PRD-UI-07 | `sc-runtime-desktop` | `src/bridge.rs`, `src/plugin.rs` | tauri plugin builder, sc-transport `Client` |
 | PRD-UI-08 | `sc-command` (helpers), template (`daemon/src/view.rs`, `ui/view.html`) | `src/mcp_app.rs` | rmcp model types; `vite-plugin-singlefile` |
 | PRD-UI-09 | template, wizard | `wizard/answers.schema.json`, `template/cargo-generate.toml`, hook | cargo-generate `[conditional]` ignore |
-| PRD-UI-10 | template | `daemon/tests/parity.rs`, `daemon/tests/openapi_drift.rs`, `ui/test/parity.mjs`, `ui/parity.json`, `desktop/tests/bridge_parity.rs` | `openapi-typescript` |
+| PRD-UI-10 | template | `daemon/tests/parity.rs`, `daemon/tests/api_snapshots.rs` (j-A), `ui/test/parity.mjs`, `ui/parity.json`, `desktop/tests/bridge_parity.rs` | `openapi-typescript` |
 | PRD-UI-11 | template CI | `wizard/fixtures/*.json`, `.github/workflows/template.yml` | the existing one-job-per-fixture matrix |
 | PRD-UI-12 | generation tests | `tests/unit/generation/test_identity.py` (new) | `git archive`, cargo-generate |
 
@@ -112,8 +112,8 @@ Production lines as sc-lint counts them. Headroom is about 15% on the phase-j ad
 
 | Crate or package | Baseline (provisional) | Phase-j addition | Budget (provisional) | How the addition was estimated |
 |---|---|---|---|---|
-| `sc-runtime` | 1,279 (hexide-review 1 independent count, includes `testing.rs`) | +120 | 1,420 (= baseline + 140) | rejection-to-envelope middleware 15 (P19); `shutdown_on` 10; fixture on the token, oneshot removed -5; drain token to rmcp 5; project event-stream mapping 20; Host check and authority match 40; rmcp host disable 5; UI fallback 15; relative `ui_dir` rejection 5; config fields 4; error code use 6. |
-| `sc-command` | 815 (review count) | +45 | 870 | `ViewUri` with validation 12, `resource` 8, `contents` 8, `tool_meta` 6, `capabilities` 8, `MIME` and glue 3. The `envelope_openapi` example is outside `src/` and not counted. |
+| `sc-runtime` | 1,279 (hexide-review 1 independent count, includes `testing.rs`) | +145 (j-2: lifecycle 30, HTTP surface 90, REQ-RT-0014 OpenAPI 25) | baseline + 170 (provisional; j-1, run-phase-j.1.18) | rejection-to-envelope middleware 15 (P19); `shutdown_on` 10; fixture on the token, oneshot removed -5; drain token to rmcp 5; project event-stream mapping 20; Host check and authority match 40; rmcp host disable 5; UI fallback 15; relative `ui_dir` rejection 5; config fields 4; error code use 6. |
+| `sc-command` | 815 (review count) | +140 (j-4a: Envelope components 15, Ops 80; j-4: mcp_app 45) | baseline + 160 (provisional; j-1, run-phase-j.1.18) | `ViewUri` with validation 12, `resource` 8, `contents` 8, `tool_meta` 6, `capabilities` 8, `MIME` and glue 3. The `envelope_openapi` example is outside `src/` and not counted. |
 | `sc-runtime-desktop` (new) | 0 | +150 | 180 (no op-name check, Q9 ruling) | `Bridge` struct 5; `attach_or_host` 45; `call` 25; `shutdown` 15; plugin and command 35; exit hook 15; module glue 10. `DesktopError` and `Mode` removed (F8, F10). |
 | `sc-transport` | 1,024 | 0 | 1,024 (frozen at baseline) | P1. |
 | every other workspace crate | sc-lint at j-1 | 0 | frozen at baseline, or the existing phase-h target where one exists | F17: every crate has an entry. |
@@ -291,7 +291,7 @@ j-0b may remove `resource` or `capabilities` if Claude Desktop does not need the
 
 Tests (pure values): each function's JSON equals a fixture copied from the MCP Apps specification 2026-01-26; `ViewUri::new("https://x")` returns `invalid_input`; `MIME` equals ext-apps `RESOURCE_MIME_TYPE`.
 
-Exit: tests pass; no new feature; within the frozen sc-command budget (815 + Envelope components 15 + Ops 110 + mcp_app 45, plus headroom; j-1 freezes it).
+Exit: tests pass; no new feature; within the frozen sc-command budget (j-4: mcp_app 45; j-4a: components 15 + Ops 80; j-1 freezes it).
 
 #### j-5 npm package `sc-runtime-ui` (PRD-UI-06)
 
@@ -371,7 +371,7 @@ Files:
 - `tests/unit/generation/test_identity.py` (new): renders each fixture that existed at the baseline from `git archive <baseline> template wizard` and from the working tree; `diff -r` must be empty. Baseline: `v0.6.0` once D11 is done; `0f9a6b26` until then.
 - `wizard/answers.schema.json` (`ui`: `none`, `web`, `web-desktop`, default `none`; `mcp_app`: boolean, default `false`; `allOf`: `mcp_app = true` requires `mcp = true` and `ui != none`; `x-schema-version` 3), `wizard/wizard.json` and pages, `template/cargo-generate.toml` (placeholders; ignores for all variants' files), `template/hooks/drop-template-exclude.rhai` (throws on `mcp_app` without `mcp` or `ui`, as it does for `cron`), `wizard/fixtures/sqlite-ui-web.json`.
 - `template/ui/{package.json, package-lock.json, index.html, vite.config.ts, tsconfig.json, parity.json}`, `src/{main.ts, App.vue, WidgetForm.vue}`, `src/api/{openapi.json, types.ts}`, `test/{WidgetForm.test.ts, parity.mjs, smoke.spec.ts}`; `ui/package.json` depends on `sc-runtime-ui` 0.7.0 and lists the desktop and View dependencies for j-8a and j-8b.
-- `template/crates/daemon/tests/{parity.rs, openapi_drift.rs}` (new; ignored when `ui = none`).
+- `template/crates/daemon/tests/parity.rs` (new; ignored when `ui = none`). The committed `api/openapi.json` and its staleness test are j-A's (REQ-RUN-0342); there is no `ui/src/api/openapi.json`.
 - Existing files changed so that `ui = none` renders identical bytes: `template/config/default.json` (`daemon.ui_dir = "../ui/dist"`, `daemon.allowed_hosts = ["localhost", "127.0.0.1", "::1"]`, `daemon.endpoint` per Q6), `template/Justfile` (consumer-owned `ui-install`, `ui-build`, `ui-types`, `serve-web`, `desktop-dev`, `desktop-build`), `template/sc-lint.toml` (test entries `ui-unit`, `ui-types`, `parity` with `SC_UI_NODE`), `template/.github/workflows/ci.yml` (Node 22, `npm ci`, the three smoke steps, each run only when its spec file exists, NFR-RUN-0010 gated), `template/.gitignore`.
 - `scripts/new_project.py` (checkout mode rewrites `sc-runtime-ui` to `file:<checkout>/packages/sc-runtime-ui`, beside `apply_checkout_patch`), `.github/workflows/template.yml` (Node and Playwright when `ui` is not `none`), `tests/unit/generation/{test_liquid.py, test_ui_answers.py}`, `tests/unit/wizard/test_contract.py`.
 - `ui_dir` resolution (P6) lives in `daemon::start` (j-8a under option A or B; here under option C). Until then the parity and smoke tests set an absolute `ui_dir` in their `DaemonConfig`.
@@ -379,7 +379,7 @@ Files:
 Generated tests:
 1. `ui/test/WidgetForm.test.ts` (vitest, `fakeClient`): submitting calls `widget.create` and shows the widget; a failure envelope shows `error.message`.
 2. `crates/daemon/tests/parity.rs` (P18): creates one widget through the route, runs node on `ui/test/parity.mjs <base>`, asserts the http and mcp envelopes are equal for every entry in `ui/parity.json` (`widget.get` of the created id, `widget.get` of a missing id, and `widget.create` with malformed input `{"name": 42}`, compared on `ok`, `error.kind` and `error.code` only, as `parity.json` marks).
-3. `crates/daemon/tests/openapi_drift.rs`: `routes::openapi_router().split_for_parts()` serialized equals `ui/src/api/openapi.json`; `npm --prefix ui run check:types` regenerates `types.ts` into a temporary file and fails on a difference.
+3. `npm --prefix ui run check:types` regenerates `types.ts` from `../api/openapi.json` (kept current by j-A's `api_snapshots.rs`) into a temporary file and fails on a difference.
 4. `ui/test/smoke.spec.ts` (Playwright, generated CI only, NFR-RUN-0010 gated): starts the daemon binary, opens `/`, creates a widget, sees it.
 
 Template tests: identity (all baseline fixtures), key set (REQ-RUN-0402), Liquid count and locations (REQ-RUN-0304 per D10), invalid answers (`mcp_app` without `ui`).
@@ -459,7 +459,7 @@ Exit: the combined fixture passes and its desktop, browser and MCP App each call
 | Screens: component tests against a fake `AppClient` | `ui/test/WidgetForm.test.ts` with `fakeClient` | j-5, j-7 |
 | Adapters: one list through http and mcp against one test daemon | `daemon/tests/parity.rs` + `ui/test/parity.mjs` + `ui/parity.json` | j-7 |
 | Desktop bridge: the same list through the function behind `call`, no window | `desktop/tests/bridge_parity.rs`; generic `sc-runtime-desktop/tests/bridge.rs` | j-6, j-8a |
-| Types: regenerate from `openapi.json`, fail on a difference | `daemon/tests/openapi_drift.rs` + `npm run check:types`; the envelope types by `check:generated` and the sc-command compare test | j-5, j-7 |
+| Types: regenerate from `openapi.json`, fail on a difference | j-A's `daemon/tests/api_snapshots.rs` + `npm run check:types`; the envelope types by `check:generated` and the sc-command compare test | j-5, j-7 |
 | Shells: start, load the first screen, call one operation | `smoke.spec.ts`, `desktop.spec.ts`, `view.spec.ts` (generated CI, NFR-RUN-0010 gated) | j-7, j-8a, j-8b |
 | sc-runtime's own fixes | j-2 tests | j-2 |
 
