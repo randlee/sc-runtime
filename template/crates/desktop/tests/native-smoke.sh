@@ -16,6 +16,8 @@ set -euo pipefail
 tauri-driver --native-driver /usr/bin/WebKitWebDriver &
 driver_pid=$!
 trap 'kill "$driver_pid" || true' EXIT
-curl --fail --silent --show-error --retry 20 --retry-connrefused --max-time 5 http://127.0.0.1:4444/status
+for port in 4445 4444; do
+    curl --fail --silent --show-error --retry 20 --retry-all-errors --retry-delay 1 --max-time 5 "http://127.0.0.1:$port/status"
+done
 node --test ui/test/desktop.spec.ts
 BASH
