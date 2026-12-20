@@ -621,7 +621,7 @@ mod tests {
     use tokio::sync::oneshot;
     use tower::ServiceExt;
 
-    use crate::constants::{HANG_GUARD, REQUEST_TIMEOUT};
+    use crate::constants::{HANDLER_TIMEOUT, HANG_GUARD};
 
     fn blocked_route() -> (axum::Router, oneshot::Receiver<()>, oneshot::Sender<()>) {
         let (entered, started) = oneshot::channel();
@@ -737,7 +737,7 @@ mod tests {
         let (router, mut started, release) = blocked_route();
         let router = with_request_timeout(
             router,
-            REQUEST_TIMEOUT,
+            HANDLER_TIMEOUT,
             shutdown_rx,
             crate::constants::DRAIN_TIMEOUT,
         );
@@ -763,7 +763,7 @@ mod tests {
             entered = &mut started => entered.expect("handler started"),
             response = &mut slow => panic!("controlled handler returned before expiry: {response:?}"),
         }
-        tokio::time::advance(REQUEST_TIMEOUT + Duration::from_secs(1)).await;
+        tokio::time::advance(HANDLER_TIMEOUT + Duration::from_secs(1)).await;
         let response = tokio::time::timeout(HANG_GUARD, slow)
             .await
             .expect("request completed")
@@ -830,7 +830,7 @@ mod tests {
         let (router, _started, release) = blocked_route();
         let router = with_request_timeout(
             router,
-            REQUEST_TIMEOUT,
+            HANDLER_TIMEOUT,
             shutdown,
             crate::constants::DRAIN_TIMEOUT + Duration::from_secs(1),
         );

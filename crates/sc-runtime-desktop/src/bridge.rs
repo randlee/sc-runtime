@@ -27,7 +27,7 @@ impl Bridge {
         H: FnOnce(CancellationToken, Box<dyn FnOnce(Endpoint) + Send>) -> Fut,
         Fut: Future<Output = Result<(), String>> + Send + 'static,
     {
-        let client = Client::new(endpoint.clone()).map_err(|e| transport(&e, &endpoint))?;
+        let client = daemon_client(endpoint.clone()).map_err(|e| transport(&e, &endpoint))?;
         match client.get::<Value>("/health").await {
             Ok(_) => return Ok(Self::new(client, endpoint, None)),
             Err(e) if e.code() == CODE_DAEMON_NOT_RUNNING => (),
@@ -43,7 +43,8 @@ impl Bridge {
         ));
         match wait_ready(ready, &mut task, HOST_LIFECYCLE_TIMEOUT).await {
             Ok(endpoint) => {
-                let client = Client::new(endpoint.clone()).map_err(|e| transport(&e, &endpoint))?;
+                let client =
+                    daemon_client(endpoint.clone()).map_err(|e| transport(&e, &endpoint))?;
                 Ok(Self::new(client, endpoint, Some((stop, task))))
             }
             Err(Some(error)) => {
@@ -112,6 +113,14 @@ impl Bridge {
     }
 }
 
+fn daemon_client(endpoint: Endpoint) -> Result<Client, TransportError> {
+    Ok(Client::new(endpoint)?.with_request_timeout(daemon_request_timeout()))
+}
+
+fn daemon_request_timeout() -> Duration {
+    sc_runtime::HANDLER_TIMEOUT
+}
+
 async fn wait_ready(
     ready: oneshot::Receiver<Endpoint>,
     task: &mut HostTask,
@@ -157,6 +166,11 @@ async fn joined(task: &mut HostTask, timeout: Duration) -> Result<(), OpError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn client_uses_the_canonical_handler_deadline() {
+        assert_eq!(daemon_request_timeout(), sc_runtime::HANDLER_TIMEOUT);
+    }
 
     #[tokio::test]
     async fn binding_deadline_aborts_a_host_that_never_binds() {
