@@ -2,8 +2,7 @@
 
 use rmcp::model::{MetaObject, ReadResourceResult, Resource, ResourceContents, ServerCapabilities};
 
-/// MIME type for an MCP App HTML view.
-pub const MIME: &str = crate::constants::MCP_APP_MIME;
+pub use crate::constants::MCP_APP_MIME as MIME;
 
 /// A statically validated `ui://` view URI.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -17,7 +16,7 @@ impl ViewUri {
         }
     }
     /// Returns the original URI.
-    pub const fn as_str(&self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         self.0
     }
 }

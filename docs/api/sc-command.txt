@@ -2,7 +2,7 @@ pub mod sc_command
 pub mod sc_command::mcp_app
 pub struct sc_command::mcp_app::ViewUri(_)
 impl sc_command::mcp_app::ViewUri
-pub const fn sc_command::mcp_app::ViewUri::as_str(&self) -> &'static str
+pub const fn sc_command::mcp_app::ViewUri::as_str(self) -> &'static str
 pub const fn sc_command::mcp_app::ViewUri::new(&'static str) -> core::option::Option<Self>
 pub const sc_command::mcp_app::MIME: &str
 pub fn sc_command::mcp_app::capabilities() -> rmcp::model::capabilities::ServerCapabilities
@@ -141,6 +141,7 @@ pub const fn sc_command::Surfaces::without_http(self) -> Self
 pub const fn sc_command::Surfaces::without_mcp(self) -> Self
 pub const sc_command::CODE_INPUT_INVALID: &str
 pub const sc_command::DISCRIMINANT_CODE: &str
+pub const sc_command::DUPLICATE_NAME_CODE: &str
 pub const sc_command::ENVELOPE_VERSION: &str
 pub const sc_command::SERIALIZATION_CODE: &str
 pub trait sc_command::IntoMcp: sc_command::server::seal::Seal + core::marker::Sized
