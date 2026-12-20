@@ -322,7 +322,11 @@ exit 0
                 answers = {**self.base, "ui": ui, "mcp_app": mcp_app}
                 if ui != "none":
                     answers["port"] = 45871
-                completed = self.invoke(answers=answers, dest_name=f"{ui}-{mcp_app}")
+                completed = self.invoke(
+                    extra_env={"SC_RUNTIME_RELEASE": "1"},
+                    answers=answers,
+                    dest_name=f"{ui}-{mcp_app}",
+                )
                 self.assertEqual(completed.returncode, 0, completed.stderr)
                 recipes = [
                     line
