@@ -18,6 +18,11 @@ pub mod cron;
 pub mod observability;
 pub mod ops;
 pub mod routes;
+/// Embedded MCP App View, present only when the presentation is enabled.
+#[cfg(feature = "mcp-app")]
+pub mod view {
+    include!("view.rs");
+}
 
 use std::path::PathBuf;
 

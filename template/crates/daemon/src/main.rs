@@ -11,6 +11,8 @@
 use std::process::ExitCode;
 
 use clap::Parser;
+use daemon::composition::report_bound;
+use tokio_util::sync::CancellationToken;
 
 #[derive(Parser, Debug)]
 #[command(name = daemon::APP_NAME)]
@@ -26,7 +28,7 @@ async fn main() -> ExitCode {
         Ok(args) => args,
         Err(err) => return usage(err),
     };
-    match daemon::composition::start(args.endpoint).await {
+    match daemon::composition::start(args.endpoint, CancellationToken::new(), report_bound).await {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             eprintln!("{error}");
@@ -61,6 +63,8 @@ mod tests {
     use std::path::Path;
 
     use sc_config::ConfigError;
+
+    use super::{CancellationToken, report_bound};
 
     fn startup_line(err: &ConfigError) -> String {
         daemon::agent_error::format_agent_error(err.code(), err.cause(), err.recovery())
@@ -103,7 +107,13 @@ mod tests {
         let app = sc_transport::AppName::new(daemon::APP_NAME).expect("app");
         let error = tokio::time::timeout(
             std::time::Duration::from_secs(5),
-            daemon::composition::run(&config, &app, &observability),
+            daemon::composition::run(
+                &config,
+                &app,
+                &observability,
+                CancellationToken::new(),
+                report_bound,
+            ),
         )
         .await
         .expect("no worker handle exists before the stores closure runs")
@@ -152,7 +162,13 @@ mod tests {
         let weak = std::sync::Arc::downgrade(&observability.logger());
         let error = tokio::time::timeout(
             std::time::Duration::from_secs(5),
-            daemon::composition::run(&config, &app, &observability),
+            daemon::composition::run(
+                &config,
+                &app,
+                &observability,
+                CancellationToken::new(),
+                report_bound,
+            ),
         )
         .await
         .expect("lock contention and unused sender cleanup are bounded")

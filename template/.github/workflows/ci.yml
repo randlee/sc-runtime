@@ -64,10 +64,6 @@ jobs:
         if: hashFiles('ui/package.json') != ''
         run: npm --prefix ui install
 
-      - name: Install Playwright browser
-        if: hashFiles('ui/test/smoke.spec.ts') != ''
-        run: npm --prefix ui exec playwright -- install --with-deps chromium
-
       - name: Install Rust
         uses: dtolnay/rust-toolchain@1.98.1
         with:
@@ -78,6 +74,11 @@ jobs:
         with:
           just-version: '1.58.0'
 
+{% if ui == "web-desktop" %}
+      - name: Install native desktop dependencies
+        run: bash crates/desktop/tests/native-smoke.sh install
+
+{% endif %}
       - name: Install tbls
         run: just tbls-install
 
@@ -86,17 +87,7 @@ jobs:
 
       - name: Check and build UI
         if: hashFiles('ui/package.json') != ''
-        run: just ui-types && npm --prefix ui run check:types && npm --prefix ui run build && npm --prefix ui test
-
-      - name: Build daemon for UI smoke test
-        if: hashFiles('ui/test/smoke.spec.ts') != ''
-        run: cargo build -p {{project-name}}-daemon
-
-      - name: UI smoke test
-        if: hashFiles('ui/test/smoke.spec.ts') != ''
-        env:
-          SC_RUNTIME_EPHEMERAL_CI: "1"
-        run: npm --prefix ui run test:e2e
+        run: just ui-build && npm --prefix ui run check:types && npm --prefix ui test
 
       - name: Lint
         run: just lint
@@ -108,6 +99,25 @@ jobs:
           fi
           just test
 
+      - name: Install Playwright browser
+        if: hashFiles('ui/test/smoke.spec.ts') != ''
+        run: npm --prefix ui exec playwright -- install --with-deps chromium
+
+      - name: Build daemon for UI smoke test
+        if: hashFiles('ui/test/smoke.spec.ts') != ''
+        run: cargo build -p {{project-name}}-daemon
+
+      - name: UI smoke test
+        env:
+          SC_RUNTIME_EPHEMERAL_CI: "1"
+        if: hashFiles('ui/test/smoke.spec.ts') != ''
+        run: npm --prefix ui run test:e2e
+
+{% if ui == "web-desktop" %}
+      - name: Native desktop smoke
+        run: bash crates/desktop/tests/native-smoke.sh
+
+{% endif %}
       - name: Audit
         run: |
           set -euo pipefail

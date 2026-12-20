@@ -1,0 +1,10 @@
+{
+  "project_name": "widget-app",
+  "db": "none",
+  "mcp": true,
+  "cron": false,
+  "licence": "MIT",
+  "ui": "web",
+  "mcp_app": true,
+  "port": 45871
+}

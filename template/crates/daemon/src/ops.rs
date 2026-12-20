@@ -124,7 +124,20 @@ fn registrations(
     if let Some(scheduler) = cron {
         register_cron(&mut ops, scheduler);
     }
-    ops.build()
+    let built = ops.build()?;
+    #[cfg(feature = "mcp-app")]
+    let built = {
+        let mut built = built;
+        if let Some(route) = built
+            .tools
+            .map
+            .get_mut(sc_command::tool_name(&api_types::WIDGET_GET).as_str())
+        {
+            route.attr.meta = Some(sc_command::mcp_app::tool_meta(&crate::view::view_uri()));
+        }
+        built
+    };
+    Ok(built)
 }
 
 #[cfg(feature = "cron")]

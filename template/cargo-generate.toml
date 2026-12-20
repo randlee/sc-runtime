@@ -7,6 +7,8 @@ cargo_generate_version = ">=0.23.0"
 exclude = [
     "AGENTS.md.j2",
     "CLAUDE.md.j2",
+    "crates/desktop/icons/icon.png",
+    "crates/desktop/icons/icon.ico",
     "ui/*.ts",
     "ui/parity.json",
     "ui/tsconfig.json",
@@ -186,9 +188,6 @@ default = false
 [conditional.'ui == "none"']
 ignore = ["ui", "crates/daemon/tests/default_config.rs"]
 
-[conditional.'ui != "none"']
-ignore = ["ui/src/view.ts", "ui/view.html", "ui/vite.view.config.ts", "ui/test/view-host.html", "ui/test/view.spec.ts", "ui/desktop.html", "ui/src/desktop.ts", "ui/test/desktop.spec.ts"]
-
 [conditional.'ui != "none"'.placeholders.port]
 type = "string"
 prompt = "Application port?"
@@ -197,7 +196,13 @@ prompt = "Application port?"
 ignore = ["crates/daemon/tests/parity.rs"]
 
 [conditional.'ui != "web-desktop"']
-ignore = ["crates/desktop"]
+ignore = [
+    "crates/desktop",
+    "crates/daemon/tests/bridge_parity.rs",
+    "ui/desktop.html",
+    "ui/src/desktop.ts",
+    "ui/test/desktop.spec.ts",
+]
 
 [conditional.'mcp_app == false']
-ignore = ["crates/daemon/src/view.rs", "ui/src/view.ts", "ui/view.html", "ui/vite.view.config.ts", "ui/test/view-host.html", "ui/test/view.spec.ts"]
+ignore = ["VIEW.md", "crates/daemon/src/view.rs", "crates/daemon/tests/view.rs", "ui/src/view.ts", "ui/view.html", "ui/vite.view.config.ts", "ui/test/view-host.html", "ui/test/view.spec.ts"]
