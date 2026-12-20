@@ -387,7 +387,11 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
             self.assertEqual(records[5]["before"], ui_installed)
             self.assertIn("ui/src/api/types.ts", ui_built)
             self.assertIn("ui/dist/index.html", ui_built_raw)
-            for record in records[6:]:
+            # The outer test recipe starts before its nested UI build. From
+            # schema-check onward, the generated source must stay byte-identical.
+            self.assertEqual(records[7]["before"], after_setup)
+            self.assertEqual(without_ui_build_artifacts(records[7]["after"]), ui_built)
+            for record in (records[6], *records[8:]):
                 for moment in ("before", "after"):
                     self.assertEqual(
                         ui_built,
