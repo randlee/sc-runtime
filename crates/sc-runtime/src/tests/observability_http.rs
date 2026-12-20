@@ -66,7 +66,7 @@ fn instrument_router(
     router: Router,
     logger: sc_command::observability::SharedCanonicalLog,
     limit: Duration,
-    shutdown: tokio::sync::watch::Receiver<bool>,
+    shutdown: tokio_util::sync::CancellationToken,
     drain: Duration,
 ) -> Router {
     crate::router::with_request_tracking(
@@ -98,7 +98,7 @@ async fn status(Path(code): Path<u16>) -> StatusCode {
 #[tokio::test]
 async fn records_statuses_templates_ids_and_concurrency() {
     let recorder = recorder();
-    let (_stop, rx) = tokio::sync::watch::channel(false);
+    let rx = tokio_util::sync::CancellationToken::new();
     let router = instrument_router(
         Router::new().route("/status/{code}", get(status)),
         recorder.clone(),
@@ -229,7 +229,10 @@ async fn deadline_codes_and_rejection_are_best_effort() {
         (true, "RUNTIME.DRAIN_TIMEOUT"),
     ] {
         let recorder = recorder();
-        let (_stop, rx) = tokio::sync::watch::channel(drain);
+        let rx = tokio_util::sync::CancellationToken::new();
+        if drain {
+            rx.cancel();
+        }
         let (started, started_rx) = tokio::sync::oneshot::channel();
         let started = Arc::new(std::sync::Mutex::new(Some(started)));
         let handler_started = started.clone();
@@ -285,7 +288,7 @@ async fn deadline_codes_and_rejection_are_best_effort() {
     let rejecting = Arc::new(RejectingCanonicalLog::new(
         ServiceName::new("reject").unwrap(),
     ));
-    let (_stop, rx) = tokio::sync::watch::channel(false);
+    let rx = tokio_util::sync::CancellationToken::new();
     let router = instrument_router(
         Router::new().route("/ok", get(|| async { "body" })),
         rejecting.clone(),
@@ -495,7 +498,10 @@ async fn queue_rejection_preserves_deadlines_and_handler_cancellation() {
             let flag = cancelled.clone();
             let (started, started_rx) = tokio::sync::oneshot::channel();
             let started = Arc::new(std::sync::Mutex::new(Some(started)));
-            let (_stop, rx) = tokio::sync::watch::channel(drain);
+            let rx = tokio_util::sync::CancellationToken::new();
+            if drain {
+                rx.cancel();
+            }
             let router = instrument_router(
                 Router::new().route(
                     "/hang",
@@ -583,7 +589,7 @@ async fn timeout_requires_reconciliation_while_owned_work_can_still_commit() {
             }
         }),
     );
-    let (_stop, rx) = tokio::sync::watch::channel(false);
+    let rx = tokio_util::sync::CancellationToken::new();
     let router = instrument_router(
         router,
         recorder(),

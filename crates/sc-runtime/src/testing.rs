@@ -17,6 +17,7 @@ use std::thread::JoinHandle;
 
 use sc_transport::{Client, Endpoint};
 use tokio::sync::oneshot;
+use tokio_util::sync::CancellationToken;
 use utoipa_axum::router::OpenApiRouter;
 
 use crate::Ready;
@@ -141,7 +142,8 @@ where
 {
     let root = temp.path().to_path_buf();
     let (serving_tx, serving_rx) = oneshot::channel();
-    let (shutdown_tx, shutdown_rx) = oneshot::channel();
+    let shutdown = CancellationToken::new();
+    let stop = shutdown.clone();
     let runtime = match tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
@@ -160,7 +162,7 @@ where
     let thread = std::thread::spawn(move || {
         let future = run_until_stopped(
             builder,
-            shutdown_rx,
+            stop,
             serving_tx,
             cleanup,
             #[cfg(test)]
@@ -169,7 +171,7 @@ where
         runtime.block_on(future) // allow: NFR-RUN-0002 fixture thread
     });
     let mut owner = Running {
-        shutdown: Some(shutdown_tx),
+        shutdown,
         thread: Some(JoinGuard::new(thread)),
     };
     let (endpoint, client) = connect_ready(
@@ -258,18 +260,23 @@ async fn connect_ready(
 
 /// Owns shutdown and thread joining during startup and fixture use.
 struct Running {
-    // Dropping the sender requests shutdown before the join guard blocks.
-    shutdown: Option<oneshot::Sender<()>>,
+    shutdown: CancellationToken,
     thread: Option<JoinGuard>,
 }
 
 impl Running {
     async fn stop_and_join(&mut self) -> Result<(), RuntimeError> {
-        drop(self.shutdown.take());
+        self.shutdown.cancel();
         let Some(thread) = self.thread.take() else {
             return Ok(());
         };
         join_async(thread).await
+    }
+}
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        self.shutdown.cancel();
     }
 }
 
@@ -325,7 +332,7 @@ fn join_error(error: tokio::task::JoinError) -> RuntimeError {
 
 async fn run_until_stopped<S, FStores, Fut, FRoutes, FCleanup, Cleanup>(
     builder: DaemonBuilder<Ready, S, FStores, FRoutes>,
-    shutdown_rx: oneshot::Receiver<()>,
+    shutdown: CancellationToken,
     serving_tx: oneshot::Sender<Serving>,
     cleanup: FCleanup,
     #[cfg(test)] gate: Option<(oneshot::Sender<()>, oneshot::Receiver<()>)>,
@@ -339,7 +346,7 @@ where
     Cleanup: Future<Output = ()> + Send + 'static,
 {
     let (bound_tx, bound_rx) = oneshot::channel();
-    let control = RunControl::detached(Some(shutdown_rx));
+    let control = RunControl::detached();
     #[cfg(test)]
     let (control, bound) = {
         let mut control = control;
@@ -349,7 +356,7 @@ where
         });
         (control, bound)
     };
-    let builder = builder.with_control(control);
+    let builder = builder.shutdown_on(shutdown).with_control(control);
     let serve = tokio::spawn(builder.run_with_cleanup_and_bound(
         move |endpoint| {
             let _ = bound_tx.send(endpoint);

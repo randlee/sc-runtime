@@ -1,16 +1,17 @@
-//! SIGINT, SIGTERM, Windows Ctrl-C/Ctrl-Break, and the fixture's private shutdown trigger.
+//! SIGINT, SIGTERM, Windows Ctrl-C/Ctrl-Break, and the application's cancellation token.
 
 use crate::constants::DRAIN_TIMEOUT;
 use std::time::Duration;
 
+#[cfg(test)]
 use tokio::sync::oneshot;
+use tokio_util::sync::CancellationToken;
 
 use crate::error::RuntimeError;
 
 /// How `run` waits before it stops accepting connections.
 pub(crate) struct RunControl {
     pub(crate) on_bound: Option<Box<dyn FnOnce(sc_transport::Endpoint) + Send>>,
-    pub(crate) shutdown: Option<oneshot::Receiver<()>>,
     /// Production listens for process signals. The in-process fixture does not,
     /// because a process signal would stop every fixture in the test binary.
     /// The shutdown sequence after the trigger is the same either way.
@@ -28,7 +29,6 @@ impl RunControl {
     pub(crate) fn production() -> Self {
         Self {
             on_bound: None,
-            shutdown: None,
             listen_for_signals: true,
             drain: DRAIN_TIMEOUT,
             #[cfg(test)]
@@ -40,9 +40,8 @@ impl RunControl {
 
     /// Private trigger, no process signals, production drain bound.
     #[cfg(feature = "test-util")]
-    pub(crate) fn detached(shutdown: Option<oneshot::Receiver<()>>) -> Self {
+    pub(crate) fn detached() -> Self {
         Self {
-            shutdown,
             listen_for_signals: false,
             ..Self::production()
         }
@@ -115,9 +114,9 @@ pub(crate) async fn install(listen: bool) -> Result<Option<Signals>, RuntimeErro
 }
 
 /// Waits for Unix signals, Windows Ctrl-C/Ctrl-Break, or the private trigger.
-pub(crate) async fn wait(signals: Option<Signals>, cancel: Option<oneshot::Receiver<()>>) {
+pub(crate) async fn wait(signals: Option<Signals>, cancel: CancellationToken) {
     let Some(signals) = signals else {
-        recv_cancel(cancel).await;
+        cancel.cancelled().await;
         return;
     };
     #[cfg(unix)]
@@ -126,7 +125,7 @@ pub(crate) async fn wait(signals: Option<Signals>, cancel: Option<oneshot::Recei
         tokio::select! {
             _ = signals.interrupt.recv() => {}
             _ = signals.terminate.recv() => {}
-            _ = recv_cancel(cancel) => {}
+            _ = cancel.cancelled() => {}
         }
     }
     #[cfg(windows)]
@@ -139,16 +138,8 @@ pub(crate) async fn wait(signals: Option<Signals>, cancel: Option<oneshot::Recei
         tokio::select! {
             _ = ctrl_c.recv() => {}
             _ = ctrl_break.recv() => {}
-            _ = recv_cancel(cancel) => {}
+            _ = cancel.cancelled() => {}
         }
-    }
-}
-
-async fn recv_cancel(cancel: Option<oneshot::Receiver<()>>) {
-    if let Some(cancel) = cancel {
-        let _ = cancel.await;
-    } else {
-        std::future::pending::<()>().await;
     }
 }
 

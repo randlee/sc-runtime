@@ -61,7 +61,8 @@ async fn lock_precedes_stores_then_routes_and_mcp() {
     let order = Arc::new(Mutex::new(Vec::new()));
     let lock_path = dir.path().join("daemon.lock");
     let (ready_tx, ready_rx) = oneshot::channel();
-    let (stop_tx, stop_rx) = oneshot::channel();
+    let stop_tx = tokio_util::sync::CancellationToken::new();
+    let stop_rx = stop_tx.clone();
     let recorded = Arc::clone(&order);
     let order_for_task = Arc::clone(&order);
     let task = tokio::spawn(async move {
@@ -94,7 +95,8 @@ async fn lock_precedes_stores_then_routes_and_mcp() {
                     demo_service(stores)
                 }
             })
-            .with_control(RunControl::detached(Some(stop_rx)))
+            .shutdown_on(stop_rx)
+            .with_control(RunControl::detached())
             .run_with_cleanup_and_bound(
                 move |ep| {
                     let _ = ready_tx.send(ep);
@@ -117,7 +119,7 @@ async fn lock_precedes_stores_then_routes_and_mcp() {
     assert_eq!(seen.len(), 3);
     assert!(seen.contains(&"routes"));
     assert!(seen.contains(&"mcp"));
-    let _ = stop_tx.send(());
+    stop_tx.cancel();
     tokio::time::timeout(crate::constants::HANG_GUARD, task)
         .await
         .unwrap_or_else(|_| panic!("daemon shutdown hang guard; order={seen:?}"))
@@ -130,14 +132,16 @@ async fn lock_contention_skips_stores() {
     let dir = tempfile::tempdir().expect("temp dir");
     let config = rooted_config(dir.path());
     let (ready_tx, ready_rx) = oneshot::channel();
-    let (stop_tx, stop_rx) = oneshot::channel();
+    let stop_tx = tokio_util::sync::CancellationToken::new();
+    let stop_rx = stop_tx.clone();
     let held = tokio::spawn({
         let config = config.clone();
         async move {
             Daemon::builder(&app(), &config)
                 .stores(|| async { Ok(()) })
                 .routes(|()| OpenApiRouter::new())
-                .with_control(RunControl::detached(Some(stop_rx)))
+                .shutdown_on(stop_rx)
+                .with_control(RunControl::detached())
                 .run_with_cleanup_and_bound(
                     move |ep| {
                         let _ = ready_tx.send(ep);
@@ -165,7 +169,7 @@ async fn lock_contention_skips_stores() {
     assert!(err.kind() == crate::RuntimeErrorKind::LockHeld);
     assert_eq!(err.code(), "RUNTIME.LOCK_HELD");
     assert!(!*called.lock().expect("flag"));
-    let _ = stop_tx.send(());
+    stop_tx.cancel();
     held.await.expect("join").expect("holder");
     assert!(
         dir.path().join("daemon.lock").is_file(),
@@ -335,13 +339,14 @@ async fn shutdown_drain_is_bounded() {
     let dir = tempfile::tempdir().expect("temp dir");
     let config = rooted_config(dir.path());
     let (ready_tx, ready_rx) = oneshot::channel();
-    let (stop_tx, stop_rx) = oneshot::channel();
+    let stop_tx = tokio_util::sync::CancellationToken::new();
+    let stop_rx = stop_tx.clone();
     let (entered, started) = oneshot::channel();
     let started_for_route = Arc::new(Mutex::new(Some(entered)));
     let (_release_handler, handler_release) = tokio::sync::watch::channel(false);
     let drain_entered = Arc::new(tokio::sync::Notify::new());
     let (expire_drain, drain_expired) = tokio::sync::watch::channel(false);
-    let mut control = RunControl::detached(Some(stop_rx));
+    let mut control = RunControl::detached();
     control.drain = crate::constants::DRAIN_TIMEOUT;
     control.drain_test = Some(crate::router::DrainTestControl {
         entered: drain_entered.clone(),
@@ -383,6 +388,7 @@ async fn shutdown_drain_is_bounded() {
                     }),
                 )
             })
+            .shutdown_on(stop_rx)
             .with_control(control)
             .run_with_cleanup_and_bound(
                 move |ep| {
@@ -422,7 +428,7 @@ async fn shutdown_drain_is_bounded() {
         .await
         .expect("handler startup hung")
         .expect("handler started");
-    let _ = stop_tx.send(());
+    stop_tx.cancel();
     tokio::time::timeout(crate::constants::HANG_GUARD, drain_entered.notified())
         .await
         .expect("daemon did not start draining");
