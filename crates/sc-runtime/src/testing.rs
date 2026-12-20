@@ -10,7 +10,7 @@
 //! returns. They do not detach it. [`shutdown`](DaemonFixture::shutdown)
 //! returns [`RuntimeError`] when `run` fails or the thread panics.
 
-use crate::constants::{HEALTH, STARTUP_BUDGET};
+use crate::constants::{EXITED_BEFORE_READY, HEALTH, JOIN_PANIC, STARTUP_BUDGET};
 use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::thread::JoinHandle;
@@ -193,50 +193,48 @@ async fn connect_ready(
     serving_rx: oneshot::Receiver<Endpoint>,
     #[cfg(test)] probe: Option<oneshot::Sender<()>>,
 ) -> Result<(Endpoint, Client), RuntimeError> {
-    let endpoint = match tokio::time::timeout(STARTUP_BUDGET, serving_rx).await {
-        Ok(Ok(endpoint)) => endpoint,
-        Ok(Err(_)) => {
-            return Err(match owner.stop_and_join().await {
-                Err(err) => err,
-                Ok(()) => RuntimeError::serve_failed("daemon exited before it was ready"),
-            });
-        }
-        Err(_) => {
-            let _ = owner.stop_and_join().await;
-            return Err(RuntimeError::serve_failed(format!(
-                "daemon did not become ready within {STARTUP_BUDGET:?}"
-            )));
-        }
-    };
-    let client =
-        match Client::new_with_test_timeouts(endpoint.clone(), STARTUP_BUDGET, STARTUP_BUDGET) {
-            Ok(client) => client,
-            Err(err) => {
-                let _ = owner.stop_and_join().await;
-                return Err(RuntimeError::serve_failed(transport_cause(&err)));
-            }
+    let serving = tokio::time::timeout(STARTUP_BUDGET, serving_rx).await;
+    let exited_before_ready = matches!(serving, Ok(Err(_)));
+    let ready = async {
+        let endpoint = serving
+            .map_err(|_| {
+                RuntimeError::serve_failed(format!(
+                    "daemon did not become ready within {STARTUP_BUDGET:?}"
+                ))
+            })?
+            .map_err(|_| RuntimeError::serve_failed(EXITED_BEFORE_READY))?;
+        let client =
+            Client::new_with_test_timeouts(endpoint.clone(), STARTUP_BUDGET, STARTUP_BUDGET)
+                .map_err(|error| RuntimeError::serve_failed(transport_cause(&error)))?;
+        let health = client.get::<serde::de::IgnoredAny>(HEALTH);
+        #[cfg(test)]
+        let health = async {
+            let mut probe = probe;
+            tokio::pin!(health);
+            std::future::poll_fn(|cx| {
+                let polled = health.as_mut().poll(cx);
+                if polled.is_pending()
+                    && let Some(probe) = probe.take()
+                {
+                    let _ = probe.send(());
+                }
+                polled
+            })
+            .await
         };
-    let health = client.get::<serde::de::IgnoredAny>(HEALTH);
-    #[cfg(test)]
-    let health = async {
-        let mut probe = probe;
-        tokio::pin!(health);
-        std::future::poll_fn(|cx| {
-            let polled = health.as_mut().poll(cx);
-            if polled.is_pending()
-                && let Some(probe) = probe.take()
-            {
-                let _ = probe.send(());
-            }
-            polled
-        })
-        .await
-    };
-    if let Err(error) = health.await {
-        let _ = owner.stop_and_join().await;
-        return Err(RuntimeError::serve_failed(transport_cause(&error)));
+        health
+            .await
+            .map_err(|error| RuntimeError::serve_failed(transport_cause(&error)))?;
+        Ok((endpoint, client))
     }
-    Ok((endpoint, client))
+    .await;
+    if ready.is_err() {
+        let joined = owner.stop_and_join().await;
+        if exited_before_ready {
+            joined?;
+        }
+    }
+    ready
 }
 
 /// Owns shutdown and thread joining during startup and fixture use.
@@ -296,8 +294,6 @@ async fn join_async(guard: JoinGuard) -> Result<(), RuntimeError> {
         .map_err(join_failure)?
 }
 
-const JOIN_PANIC: &str = "daemon task panicked";
-
 fn join_failure(error: tokio::task::JoinError) -> RuntimeError {
     RuntimeError::serve_failed(if error.is_panic() {
         JOIN_PANIC.to_owned()
@@ -352,6 +348,22 @@ mod join_tests {
     use super::{JoinGuard, RuntimeError, join_failure};
     use std::sync::Arc;
     use std::sync::atomic::{AtomicBool, Ordering};
+
+    #[tokio::test]
+    async fn fixture_preserves_a_store_error_when_readiness_closes() {
+        let app = sc_transport::AppName::new("fixture-store-error").unwrap();
+        let config = crate::DaemonConfig::default();
+        let expected = RuntimeError::stores_failed("STORE.OPEN", "open failed", "retry", None);
+        let error = expected.clone();
+        let builder = crate::Daemon::builder(&app, &config)
+            .stores(move || async { Err(error) })
+            .routes(|()| utoipa_axum::router::OpenApiRouter::new());
+        let failure = super::DaemonFixture::start_with(builder, || async {})
+            .await
+            .err()
+            .expect("failed startup returns an error");
+        assert_eq!(failure, expected);
+    }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn fixture_waits_for_a_serving_round_trip_after_bind() {
