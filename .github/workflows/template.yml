@@ -166,6 +166,10 @@ jobs:
         if: contains(matrix.fixture, 'ui')
         run: echo "SC_UI_NODE=$(command -v node)" >> "$GITHUB_ENV"
 
+      - name: Install native desktop dependencies
+        if: contains(matrix.fixture, 'ui-desktop')
+        run: bash template/crates/desktop/tests/native-smoke.sh install
+
       # Tags can precede crate publication; the post-publication release proof
       # exercises registry mode after all six versions are visible.
       - name: Generate
@@ -186,6 +190,11 @@ jobs:
           just test
           just build-cli
           just build-daemon
+
+      - name: Native desktop smoke
+        if: contains(matrix.fixture, 'ui-desktop')
+        working-directory: ${{ runner.temp }}/app
+        run: bash crates/desktop/tests/native-smoke.sh
 
       - name: Workspace check
         env:

@@ -60,6 +60,11 @@ serve-web:
 
 # desktop
 {% if ui == "web-desktop" %}
+desktop-dev: ui-build
+    cargo run -p {{project-name}}-desktop
+
+desktop-build: ui-build
+    cargo build --release -p {{project-name}}-desktop
 {% endif %}
 
 # view

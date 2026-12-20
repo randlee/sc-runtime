@@ -3,7 +3,6 @@ use std::path::Path;
 use std::{future::Future, io::Write};
 
 use sc_runtime::{DaemonBuilder, NeedRoutes, Ready, RuntimeError};
-#[cfg(feature = "cron")]
 use tokio_util::sync::CancellationToken;
 use utoipa_axum::router::OpenApiRouter;
 
@@ -15,6 +14,8 @@ pub async fn run(
     config: &crate::AppConfig,
     transport_name: &sc_transport::AppName,
     observability: &crate::observability::Observability,
+    shutdown: CancellationToken,
+    on_bound: impl FnOnce(sc_transport::Endpoint) + Send + 'static,
 ) -> Result<(), String> {
     let targets = crate::store_targets(config, transport_name)
         .map_err(|error| crate::agent_error::transport_error(&error))?;
@@ -32,6 +33,7 @@ pub async fn run(
     let builder = wire(
         sc_runtime::Daemon::builder(transport_name, &config.daemon)
             .logger(observability.logger())
+            .shutdown_on(shutdown)
             .stores(move || async move {
                 let stores = crate::open_stores(targets).await?;
                 #[cfg(feature = "cron")]
@@ -54,7 +56,7 @@ pub async fn run(
     #[cfg(feature = "cron")]
     {
         let result = builder
-            .run_with_cleanup_and_bound(report_bound, || async {
+            .run_with_cleanup_and_bound(on_bound, || async {
                 if let Ok((cancel, worker)) = worker_rx.await {
                     cancel.cancel();
                     match worker.await {
@@ -73,7 +75,7 @@ pub async fn run(
     #[cfg(not(feature = "cron"))]
     {
         builder
-            .run_with_cleanup_and_bound(report_bound, || async {})
+            .run_with_cleanup_and_bound(on_bound, || async {})
             .await
             .map_err(|error| crate::agent_error::runtime_error(&error))
     }
@@ -83,7 +85,11 @@ pub async fn run(
 ///
 /// # Errors
 /// Returns an agent-formatted startup error.
-pub async fn start(endpoint_flag: Option<String>) -> Result<(), String> {
+pub async fn start(
+    endpoint_flag: Option<String>,
+    shutdown: CancellationToken,
+    on_bound: impl FnOnce(sc_transport::Endpoint) + Send + 'static,
+) -> Result<(), String> {
     let config_name = sc_config::AppName::new(crate::APP_NAME).map_err(|error| {
         crate::agent_error::format_agent_error(error.code(), error.cause(), error.recovery())
     })?;
@@ -110,7 +116,7 @@ pub async fn start(endpoint_flag: Option<String>) -> Result<(), String> {
                     "fix logging configuration or sink paths and retry",
                 )
             })?;
-    let result = run(&config, &transport_name, &observability).await;
+    let result = run(&config, &transport_name, &observability, shutdown, on_bound).await;
     crate::agent_error::finish(result, observability.shutdown())
 }
 
@@ -253,7 +259,8 @@ fn readiness_line(endpoint: &sc_transport::Endpoint) -> String {
     }
 }
 
-fn report_bound(endpoint: sc_transport::Endpoint) {
+/// Prints readiness after the runtime has bound its listener.
+pub fn report_bound(endpoint: sc_transport::Endpoint) {
     println!("{}", readiness_line(&endpoint));
     let _ = std::io::stdout().flush();
 }
