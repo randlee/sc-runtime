@@ -292,10 +292,7 @@ async fn reserved_health_route_is_route_conflict() {
         "{err:?}"
     );
     assert_eq!(err.code(), "RUNTIME.ROUTE_CONFLICT");
-    assert_eq!(
-        err.remediation(),
-        "remove GET /health, GET /openapi.json, GET /metrics, or /mcp from the project router"
-    );
+    assert_eq!(err.remediation(), "remove /health from the project router");
 }
 
 #[tokio::test]

@@ -54,8 +54,8 @@ pub struct DaemonConfig {
 
 impl DaemonConfig {
     pub(crate) fn validate(&self) -> Result<Vec<Authority>, RuntimeError> {
-        if self.ui_dir.as_ref().is_some_and(|dir| dir.is_relative()) {
-            return Err(RuntimeError::ui_dir_relative());
+        if let Some(dir) = self.ui_dir.as_ref().filter(|dir| dir.is_relative()) {
+            return Err(RuntimeError::ui_dir_relative(dir));
         }
         self.allowed_hosts
             .iter()

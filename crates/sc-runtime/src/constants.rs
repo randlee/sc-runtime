@@ -59,7 +59,7 @@ pub(crate) const DRAIN_TIMEOUT: Duration = Duration::from_secs(30);
 pub(crate) const DRAIN_BACKSTOP: Duration = Duration::from_secs(1);
 
 #[cfg(feature = "test-util")]
-/// Failure-only hang guard, not a startup performance measurement.
+/// Failure-only hang guard. Published test-util cannot depend on unpublished hexide-testing.
 pub(crate) const STARTUP_BUDGET: Duration = Duration::from_secs(1800);
 #[cfg(test)]
 pub(crate) use hexide_testing::HANG_GUARD;
