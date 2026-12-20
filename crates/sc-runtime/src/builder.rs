@@ -118,8 +118,8 @@ impl<Phase, S, StoresFn, RoutesFn> DaemonBuilder<Phase, S, StoresFn, RoutesFn> {
 
     /// Stops `run` when `token` is cancelled. A second call replaces the first token.
     ///
-    /// Available in every builder state. A token cancelled before binding starts
-    /// shutdown immediately after the bound endpoint is reported.
+    /// Available in every builder state. Cancellation during startup stops it
+    /// before the next stage. Shutdown after binding drains accepted requests.
     #[must_use]
     pub fn shutdown_on(mut self, token: CancellationToken) -> Self {
         self.shutdown = token;
@@ -142,7 +142,7 @@ impl<Phase, S, StoresFn, RoutesFn> DaemonBuilder<Phase, S, StoresFn, RoutesFn> {
 impl DaemonBuilder<NeedStores> {
     /// Stores the closure that opens the project's stores.
     ///
-    /// The closure runs once, after the instance lock is held and before
+    /// The closure runs at most once, after the instance lock is held and before
     /// routes, MCP, or bind. Its error must be [`crate::RuntimeErrorKind::StoresFailed`].
     #[must_use]
     pub fn stores<S, F, Fut>(self, stores: F) -> DaemonBuilder<NeedRoutes, S, F>
@@ -324,32 +324,45 @@ where
         let retained_instance = &mut instance;
         let stores_for_cleanup = &mut retained_stores;
         let result = async move {
-            router::validate_config(&config)?;
+            let allowed_hosts = config.validate()?;
             let root = resolve_root(&app, &config)?;
             let endpoint = resolve_endpoint(&app, &config, &root)?;
             let signals = shutdown::install(control.listen_for_signals).await?;
-            *retained_instance = Some(lock::acquire(&root)?);
-            let stores = stores().await?;
-            *stores_for_cleanup = Some(stores.clone());
             let drain = shutdown.child_token();
-            let router =
-                router::with_runtime_routes(routes(stores.clone()), mount.is_some(), &drain)?;
-            let router = match mount {
-                Some(mount) => mount(router, stores, drain.clone()),
-                None => router,
+            let stopping = shutdown::wait(signals, shutdown);
+            tokio::pin!(stopping);
+            let startup = async {
+                *retained_instance = Some(lock::acquire(&root)?);
+                let stores = stores().await?;
+                *stores_for_cleanup = Some(stores.clone());
+                let router =
+                    router::with_runtime_routes(routes(stores.clone()), mount.is_some(), &drain)?;
+                let router = match mount {
+                    Some(mount) => mount(router, stores, drain.clone()),
+                    None => router,
+                };
+                let router = config
+                    .ui_dir
+                    .iter()
+                    .fold(router, |router, dir| router::with_ui(router, dir));
+                let listener = sc_transport::bind(&endpoint)
+                    .await
+                    .map_err(|err| RuntimeError::from_transport(TransportStep::Bind, err))?;
+                Ok::<_, RuntimeError>((router, listener))
             };
-            let router = config
-                .ui_dir
-                .iter()
-                .fold(router, |router, dir| router::with_ui(router, dir));
+            let (router, listener) = tokio::select! {
+                biased;
+                () = cancel_startup_drain(stopping.as_mut(), &drain) => return Ok(()),
+                result = startup => result?,
+            };
             serve(
                 router,
-                &endpoint,
+                listener,
                 &mut control,
-                signals,
+                stopping,
                 serve_logger,
                 drain,
-                &config.allowed_hosts,
+                allowed_hosts,
             )
             .await
         }
@@ -362,18 +375,23 @@ where
     }
 }
 
+async fn cancel_startup_drain(stopping: impl Future<Output = ()>, drain: &CancellationToken) {
+    stopping.await;
+    drain.cancel();
+}
+
 async fn serve(
     router: axum::Router,
-    endpoint: &Endpoint,
+    listener: sc_transport::Listener,
     control: &mut RunControl,
-    signals: Option<shutdown::Signals>,
+    stopping: impl Future<Output = ()>,
     logger: SharedCanonicalLog,
     drain_token: CancellationToken,
-    allowed_hosts: &[String],
+    mut allowed_hosts: Vec<axum::http::uri::Authority>,
 ) -> Result<(), RuntimeError> {
     let bind_error = |err| RuntimeError::from_transport(TransportStep::Bind, err);
-    let listener = sc_transport::bind(endpoint).await.map_err(bind_error)?;
     let bound = listener.local_endpoint().map_err(bind_error)?;
+    allowed_hosts.retain(|_| matches!(bound, Endpoint::Tcp(_)));
     if let Some(on_bound) = control.on_bound.take() {
         on_bound(bound);
     }
@@ -385,14 +403,7 @@ async fn serve(
     let metrics = router::RequestMetrics::new();
     let (request_limit, serve_bound) = deadline_limits(control);
     let router = router::with_request_timeout(router, request_limit, drain_token.clone(), drain);
-    let router = router::with_host_check(
-        router,
-        if matches!(endpoint, Endpoint::Tcp(_)) {
-            allowed_hosts
-        } else {
-            &[]
-        },
-    );
+    let router = router::with_host_check(router, allowed_hosts);
     let router = router::with_request_tracking(router, metrics, logger);
     #[cfg(test)]
     let router = if let Some(control) = control.drain_test.take() {
@@ -406,7 +417,7 @@ async fn serve(
 
     let early = tokio::select! {
         result = &mut served => Some(result),
-        () = shutdown::wait(signals, drain_token.clone()) => None,
+        () = stopping => None,
     };
     if let Some(result) = early {
         drop(served);
@@ -466,7 +477,50 @@ fn resolve_endpoint(
 }
 
 #[cfg(test)]
-mod backstop_tests {
+mod tests {
+    use super::{CancellationToken, McpMount, cancel_startup_drain};
+    use std::task::Poll;
+    use tokio::sync::oneshot;
+
+    #[tokio::test]
+    async fn startup_shutdown_cancels_tasks_spawned_by_mount() {
+        let shutdown = CancellationToken::new();
+        let drain = shutdown.child_token();
+        let (spawned, mut task) = oneshot::channel();
+        let mount: McpMount<()> = Box::new(|router, (), token| {
+            let task = tokio::spawn(token.child_token().cancelled_owned());
+            spawned.send(task).expect("mount task witness");
+            router
+        });
+        let startup = async {
+            let _router = mount(axum::Router::new(), (), drain.clone());
+            std::future::pending::<()>().await;
+        };
+        let (signal, signalled) = oneshot::channel();
+        let stopping = async { signalled.await.expect("controlled signal") };
+        let mut race = std::pin::pin!(async {
+            tokio::select! {
+                biased;
+                () = cancel_startup_drain(stopping, &drain) => {}
+                () = startup => panic!("startup remains held"),
+            }
+        });
+        assert!(futures_util::poll!(race.as_mut()).is_pending());
+        let task = task.try_recv().expect("mount spawned its task");
+
+        signal.send(()).expect("stop while binding is pending");
+        assert_eq!(futures_util::poll!(race.as_mut()), Poll::Ready(()));
+        assert!(
+            !shutdown.is_cancelled(),
+            "signal leaves the application token alone"
+        );
+        assert!(
+            drain.is_cancelled(),
+            "startup signals cancel the mount drain token"
+        );
+        task.await.expect("mount task observed cancellation");
+    }
+
     #[test]
     fn backstop_elapsed_is_serve_failed() {
         let error = super::backstop_outcome(None, std::time::Duration::from_secs(1)).unwrap_err();

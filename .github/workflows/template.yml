@@ -88,6 +88,35 @@ jobs:
       fail-fast: false
       matrix:
         fixture: ${{ fromJson(needs.fixtures.outputs.names) }}
+    services:
+      postgres:
+        image: ${{ contains(matrix.fixture, 'postgres') && 'postgres:16.11' || '' }}
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: widgets
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      mysql:
+        image: ${{ contains(matrix.fixture, 'mysql') && 'mysql:8.0.44' || '' }}
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: widgets
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -uroot -proot --silent"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      POSTGRES_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/widgets?sslmode=disable
+      MYSQL_DATABASE_URL: mysql://root:root@127.0.0.1:3306/widgets
+      REQUIRE_POSTGRES: ${{ contains(matrix.fixture, 'postgres') && '1' || '0' }}
+      REQUIRE_MYSQL: ${{ contains(matrix.fixture, 'mysql') && '1' || '0' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4

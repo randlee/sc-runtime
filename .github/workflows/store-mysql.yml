@@ -76,6 +76,10 @@ jobs:
       - name: Resolve runtime crates from checkout
         run: python3 scripts/new_project.py --patch-checkout template
 
+      - name: Install pinned tbls
+        working-directory: template
+        run: python3 tools/tbls-install.py
+
       - name: Install sqlx-cli
         run: cargo install sqlx-cli --version 0.9.0 --locked --no-default-features --features mysql,mysql-rsa,rustls,sqlx-toml
 

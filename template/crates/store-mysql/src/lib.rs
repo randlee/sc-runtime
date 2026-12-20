@@ -369,20 +369,18 @@ impl Store {
 }
 
 #[cfg(test)]
+#[path = "../../schema/tests/support/engine_store_contract.rs"]
+mod contract;
+#[cfg(test)]
+#[path = "../../schema/tests/support/store_helpers.rs"]
+mod shared;
+#[cfg(test)]
+#[path = "../../schema/tests/support/tbls.rs"]
+mod tbls;
+
+#[cfg(test)]
 mod tests {
-    mod shared {
-        include!(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../schema/tests/support/store_helpers.rs"
-        ));
-    }
-    mod contract {
-        include!(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../schema/tests/support/engine_store_contract.rs"
-        ));
-    }
-    use shared::{
+    use super::shared::{
         enforce_live_database, fresh_database_name, is_uuid, replace_database, statement_for_ident,
     };
 
@@ -448,12 +446,6 @@ mod tests {
         }
     }
 
-    fn mysql_required() -> bool {
-        std::env::var("REQUIRE_MYSQL")
-            .ok()
-            .is_some_and(|value| value == "1")
-    }
-
     /// `Ok(true)` runs the live test, `Ok(false)` skips it, and `Err` is the
     /// panic text when `REQUIRE_MYSQL=1` and the URL is missing.
     fn live_database_gate(url: Option<&str>, required: bool) -> Result<bool, &'static str> {
@@ -464,25 +456,31 @@ mod tests {
         )
     }
 
-    fn live_database_enabled() -> bool {
-        let url = configured_url();
-        if !enforce_live_database(live_database_gate(url.as_deref(), mysql_required())) {
-            eprintln!(
-                "skipping: MYSQL_DATABASE_URL is unset; set it to run live tests, or REQUIRE_MYSQL=1 to fail instead of skipping"
-            );
-            return false;
-        }
-        true
-    }
-
     async fn live_database() -> Option<Ephemeral> {
-        if !live_database_enabled() {
+        if !shared::live_database_enabled(
+            "MYSQL_DATABASE_URL",
+            "REQUIRE_MYSQL",
+            "REQUIRE_MYSQL=1 but MYSQL_DATABASE_URL is unset",
+        ) {
             return None;
         }
         Ephemeral::create().await
     }
 
-    include!(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/membership.rs"));
+    #[tokio::test]
+    async fn membership_matches_migrated_schema() {
+        let Some(db) = live_database().await else {
+            eprintln!("skipping membership_matches_migrated_schema: MYSQL_DATABASE_URL is unset");
+            return;
+        };
+        let url = db.url();
+        let store = open(&OpenConfig::mysql(url.clone()))
+            .await
+            .expect("open migrated mysql store");
+        tbls::assert_membership(&url, "mysql");
+        drop(store);
+        db.close().await;
+    }
 
     #[tokio::test]
     async fn engine_store_contract() {

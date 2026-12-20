@@ -27,6 +27,26 @@ pub(super) fn live_database_gate(
     }
 }
 
+pub(super) fn live_database_enabled(
+    url_var: &str,
+    require_var: &str,
+    missing_message: &'static str,
+) -> bool {
+    let url = std::env::var(url_var).ok();
+    let required = std::env::var(require_var).is_ok_and(|value| value == "1");
+    let enabled = enforce_live_database(live_database_gate(
+        url.as_deref(),
+        required,
+        missing_message,
+    ));
+    if !enabled {
+        eprintln!(
+            "skipping live tests: {url_var} is unset; set it to run live tests, or {require_var}=1 to fail instead of skipping"
+        );
+    }
+    enabled
+}
+
 pub(super) fn replace_database(url: &str, database: &str) -> String {
     let (base, query) = match url.split_once('?') {
         Some((base, query)) => (base, Some(query)),

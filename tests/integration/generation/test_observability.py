@@ -300,17 +300,37 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
                 [record["recipe"] for record in records],
                 [
                     [name]
-                    for name in ("setup", "lint", "test", "build-cli", "build-daemon")
+                    for name in (
+                        "tbls-install",
+                        "setup",
+                        "lint",
+                        "schema-check",
+                        "test",
+                        "build-cli",
+                        "build-daemon",
+                    )
                 ],
             )
-            baseline = records[0]["before"]
+            baseline = records[1]["before"]
             self.assertTrue(baseline)
+            tbls = str(Path("tools") / "bin" / "tbls")
+            self.assertEqual(records[0]["before"], baseline)
+            self.assertEqual(set(records[0]["after"]) - set(baseline), {tbls})
+            self.assertEqual(
+                {
+                    name: digest
+                    for name, digest in records[0]["after"].items()
+                    if name != tbls
+                },
+                baseline,
+            )
             setup_files = {
                 "Cargo.lock",
                 str(Path("api") / "openapi.json"),
                 str(Path("api") / "mcp-tools.json"),
+                tbls,
             }
-            after_setup = records[0]["after"]
+            after_setup = records[1]["after"]
             self.assertTrue(setup_files.isdisjoint(baseline))
             self.assertEqual(set(after_setup) - set(baseline), setup_files)
             self.assertEqual(
@@ -321,7 +341,7 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
                 },
                 baseline,
             )
-            for record in records[1:]:
+            for record in records[2:]:
                 for moment in ("before", "after"):
                     self.assertEqual(after_setup, record[moment], record["recipe"])
 

@@ -91,17 +91,17 @@ async fn cleanup_blocks_restart(startup_error: bool) {
         .expect("join bound")
         .expect("join");
     assert_eq!(result.is_err(), startup_error);
-    let _stop = tokio_util::sync::CancellationToken::new();
-    let stopping = _stop.clone();
-    _stop.cancel();
-    Daemon::builder(&app(), &config)
+    let stop = tokio_util::sync::CancellationToken::new();
+    let replacement = Daemon::builder(&app(), &config)
         .stores(|| async { Ok(()) })
         .routes(|()| OpenApiRouter::new())
-        .shutdown_on(stopping)
+        .shutdown_on(stop.clone())
         .with_control(RunControl::detached())
-        .run()
+        .run_with_cleanup_and_bound(move |_| stop.cancel(), || async {});
+    tokio::time::timeout(HANG_GUARD, replacement)
         .await
-        .expect("replacement starts after old worker join");
+        .expect("replacement bind and shutdown guard")
+        .expect("replacement binds after old worker join");
 }
 
 #[tokio::test]
@@ -142,19 +142,74 @@ async fn early_error_drops_unused_startup_sender_before_cleanup() {
 }
 
 #[tokio::test]
-async fn shutdown_on_stops_run() {
-    let dir = tempfile::tempdir().unwrap();
-    let mut config = rooted_config(dir.path());
-    config.endpoint_flag = Some("tcp:127.0.0.1:0".into());
-    let token = tokio_util::sync::CancellationToken::new();
-    let stop = token.clone();
+async fn shutdown_during_store_open_runs_cleanup_and_releases_lock() {
+    let dir = tempfile::tempdir().expect("root");
+    let config = rooted_config(dir.path());
+    let stop = tokio_util::sync::CancellationToken::new();
+    let (entered, mut opening) = oneshot::channel();
+    let (release, held) = oneshot::channel::<()>();
+    let (cleaned, mut cleanup) = oneshot::channel();
+    let run = Daemon::builder(&app(), &config)
+        .stores(move || async move {
+            entered.send(()).expect("store-open witness");
+            held.await.expect("test holds store startup");
+            Ok(())
+        })
+        .routes(|()| panic!("shutdown must stop before routing"))
+        .shutdown_on(stop.clone())
+        .with_control(RunControl::detached())
+        .run_with_cleanup_and_bound(
+            |_| panic!("shutdown must stop before binding"),
+            move || async move { cleaned.send(()).expect("cleanup witness") },
+        );
+    let mut run = std::pin::pin!(run);
+    assert!(futures_util::poll!(run.as_mut()).is_pending());
+    opening
+        .try_recv()
+        .expect("stores reached the controlled wait");
+    assert!(
+        crate::lock::acquire(dir.path()).is_err(),
+        "startup holds the lock"
+    );
+
+    stop.cancel();
+    assert!(
+        matches!(
+            futures_util::poll!(run.as_mut()),
+            std::task::Poll::Ready(Ok(()))
+        ),
+        "shutdown must complete while stores are still held"
+    );
+    assert!(release.is_closed(), "shutdown must drop the stores future");
+    cleanup
+        .try_recv()
+        .expect("cleanup completed before returning");
+    assert!(
+        crate::lock::acquire(dir.path()).is_ok(),
+        "shutdown releases the lock"
+    );
+}
+
+fn spawn_run(
+    config: DaemonConfig,
+    token: tokio_util::sync::CancellationToken,
+    replacement: Option<tokio_util::sync::CancellationToken>,
+) -> (
+    tokio::task::JoinHandle<Result<(), RuntimeError>>,
+    oneshot::Receiver<sc_transport::Endpoint>,
+) {
     let (bound, ready) = oneshot::channel();
     let run = tokio::spawn(async move {
-        Daemon::builder(&app(), &config)
+        let builder = Daemon::builder(&app(), &config)
             .shutdown_on(token)
             .stores(|| async { Ok(()) })
             .routes(|()| OpenApiRouter::new())
-            .with_control(RunControl::detached())
+            .with_control(RunControl::detached());
+        let builder = match replacement {
+            Some(token) => builder.shutdown_on(token),
+            None => builder,
+        };
+        builder
             .run_with_cleanup_and_bound(
                 move |endpoint| {
                     let _ = bound.send(endpoint);
@@ -163,6 +218,16 @@ async fn shutdown_on_stops_run() {
             )
             .await
     });
+    (run, ready)
+}
+
+#[tokio::test]
+async fn shutdown_on_stops_run() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut config = rooted_config(dir.path());
+    config.endpoint_flag = Some("tcp:127.0.0.1:0".into());
+    let stop = tokio_util::sync::CancellationToken::new();
+    let (run, ready) = spawn_run(config, stop.clone(), None);
     tokio::time::timeout(HANG_GUARD, ready)
         .await
         .unwrap()
@@ -176,32 +241,22 @@ async fn shutdown_on_stops_run() {
 }
 
 #[tokio::test]
-async fn cancel_before_bind_stops_after_bind() {
+async fn cancelled_token_stops_startup_before_bind() {
     let dir = tempfile::tempdir().unwrap();
     let config = rooted_config(dir.path());
     let token = tokio_util::sync::CancellationToken::new();
     token.cancel();
-    let (bound, ready) = oneshot::channel();
-    tokio::time::timeout(
-        HANG_GUARD,
-        Daemon::builder(&app(), &config)
-            .stores(|| async { Ok(()) })
-            .shutdown_on(token)
-            .routes(|()| OpenApiRouter::new())
-            .with_control(RunControl::detached())
-            .run_with_cleanup_and_bound(
-                move |endpoint| {
-                    let _ = bound.send(endpoint);
-                },
-                || async {},
-            ),
-    )
-    .await
-    .unwrap()
-    .unwrap();
-    ready
+    let (run, mut ready) = spawn_run(config, token, None);
+    tokio::time::timeout(HANG_GUARD, run)
         .await
-        .expect("bind and callback precede shutdown even when already cancelled");
+        .expect("shutdown hang guard")
+        .expect("run task")
+        .expect("clean shutdown");
+    assert!(matches!(
+        ready.try_recv(),
+        Err(oneshot::error::TryRecvError::Closed)
+    ));
+    assert!(!dir.path().join("daemon.lock").exists());
 }
 
 #[tokio::test]
@@ -213,22 +268,7 @@ async fn shutdown_on_second_call_replaces_first() {
     first.cancel();
     let second = tokio_util::sync::CancellationToken::new();
     let stop = second.clone();
-    let (bound, ready) = oneshot::channel();
-    let run = tokio::spawn(async move {
-        Daemon::builder(&app(), &config)
-            .shutdown_on(first)
-            .stores(|| async { Ok(()) })
-            .routes(|()| OpenApiRouter::new())
-            .shutdown_on(second)
-            .with_control(RunControl::detached())
-            .run_with_cleanup_and_bound(
-                move |endpoint| {
-                    let _ = bound.send(endpoint);
-                },
-                || async {},
-            )
-            .await
-    });
+    let (run, ready) = spawn_run(config, first, Some(second));
     let endpoint = tokio::time::timeout(HANG_GUARD, ready)
         .await
         .unwrap()

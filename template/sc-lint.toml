@@ -29,3 +29,7 @@ command = ["sc-lint", "lint", "sc-runtime", "--root", ".", "--config", "sc-lint.
 [tool.sc-lint.lint_profiles]
 full = ["fmt", "clippy", "sc-boundary", "sc-portability", "sc-runtime"]
 default = ["fmt", "clippy", "sc-boundary", "sc-portability", "sc-runtime"]
+
+[[tool.sc-lint.test]]
+name = "schema-stale"
+command = ["python3", "-c", "import os, pathlib, subprocess; os.environ['SC_TBLS'] = str(pathlib.Path('tools/bin/tbls').resolve()); subprocess.run(['just', 'schema-check'], check=True)"]
