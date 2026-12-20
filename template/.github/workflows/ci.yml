@@ -96,7 +96,11 @@ jobs:
         run: just lint
 
       - name: Test
-        run: just test
+        run: |
+          if [[ -f ui/package.json ]]; then
+            export SC_UI_NODE="$(command -v node)"
+          fi
+          just test
 
       - name: Audit
         run: |

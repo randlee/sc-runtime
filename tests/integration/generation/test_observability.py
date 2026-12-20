@@ -267,6 +267,24 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
         self.assertEqual(len(actual), len(set(actual)))
         self.assertIn("sqlite-mcp.json", fixtures)
 
+    def test_generated_ui_test_workflows_export_node_path(self):
+        fixture_workflow = (ROOT / ".github/workflows/template.yml").read_text()
+        fixture_job = fixture_workflow.split("  generate:\n", 1)[1].split(
+            "  plain-cargo-generate:\n", 1
+        )[0]
+        self.assertIn("Install Node for UI fixtures", fixture_job)
+        self.assertIn("if: contains(matrix.fixture, 'ui')", fixture_job)
+        self.assertIn(
+            'echo "SC_UI_NODE=$(command -v node)" >> "$GITHUB_ENV"', fixture_job
+        )
+
+        generated_workflow = (ROOT / "template/.github/workflows/ci.yml").read_text()
+        test_step = generated_workflow.split("      - name: Test\n", 1)[1].split(
+            "      - name: Audit\n", 1
+        )[0]
+        self.assertIn("if [[ -f ui/package.json ]]", test_step)
+        self.assertIn('export SC_UI_NODE="$(command -v node)"', test_step)
+
     def test_sqlite_ui_mcp_no_edits_sequence(self):
         real_just = shutil.which("just")
         self.assertIsNotNone(real_just)
