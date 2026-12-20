@@ -10,6 +10,32 @@
 //! returns. They do not detach it. [`shutdown`](DaemonFixture::shutdown)
 //! returns [`RuntimeError`] when `run` fails or the thread panics.
 
+#[cfg(feature = "testing")]
+mod contract;
+#[cfg(feature = "testing")]
+mod harness;
+#[cfg(feature = "testing")]
+mod macros;
+#[cfg(all(feature = "testing", unix))]
+mod stub;
+
+#[cfg(feature = "testing")]
+pub use axum::http::{Method, StatusCode};
+#[cfg(feature = "testing")]
+pub use contract::{
+    Case, Expect, check_case, check_health, check_malformed_bodies, check_openapi,
+    check_unknown_path, run_cases,
+};
+#[cfg(feature = "testing")]
+pub use harness::{HarnessResponse, RouterHarness, block_on, temp_dir};
+/// Re-exported so the macros can name them without the caller importing them.
+#[cfg(feature = "testing")]
+pub use sc_command::{Envelope, ErrorKind};
+#[cfg(all(feature = "testing", unix))]
+pub use stub::{DaemonStub, RecordedRequest, StubScript};
+#[cfg(feature = "testing")]
+pub use tempfile::TempDir;
+
 use crate::constants::STARTUP_BUDGET;
 use std::future::Future;
 use std::path::{Path, PathBuf};

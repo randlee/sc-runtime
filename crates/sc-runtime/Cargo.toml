@@ -17,6 +17,9 @@ default = []
 # In-process `testing::DaemonFixture` and its temporary-directory crate.
 # A production daemon build leaves this feature off.
 test-util = ["dep:tempfile", "sc-transport/test-hooks"]
+# Consumer test support: `RouterHarness`, `DaemonStub`, `contract_suite!` and
+# `store_conformance!`. Implies `test-util`. A production build leaves it off.
+testing = ["test-util", "dep:tower", "dep:serde_json", "dep:hexide-testing"]
 
 [dependencies]
 sc-observability-types.workspace = true
@@ -33,6 +36,9 @@ rmcp = { version = "~3.13", default-features = false, features = [
     "transport-streamable-http-server",
 ] }
 tempfile = { version = "3", optional = true }
+tower = { version = "0.5", default-features = false, features = ["util"], optional = true }
+serde_json = { version = "1", optional = true }
+hexide-testing = { path = "../hexide-testing", version = "0.1.0", features = ["tokio"], optional = true }
 
 [dev-dependencies]
 hexide-testing = { path = "../hexide-testing" }
@@ -56,3 +62,8 @@ required-features = ["test-util"]
 name = "windows_console"
 path = "tests/windows_console.rs"
 required-features = ["test-util"]
+
+[[test]]
+name = "testing_support"
+path = "tests/testing_support.rs"
+required-features = ["testing"]

@@ -1,0 +1,502 @@
+diff --git a/crates/cli/Cargo.toml b/crates/cli/Cargo.toml
+index 6bf17a9..b9a2f6d 100644
+--- a/crates/cli/Cargo.toml
++++ b/crates/cli/Cargo.toml
+@@ -31,7 +31,7 @@ tokio.workspace = true
+ 
+ [dev-dependencies]
+ daemon = { package = "widget-app-daemon", path = "../daemon", version = "0.1.1", default-features = false }
+-sc-runtime = { workspace = true, features = ["test-util"] }
++sc-runtime = { workspace = true, features = ["testing"] }
+ sc-transport = { workspace = true, features = ["server"] }
+ serde = { workspace = true, features = ["derive"] }
+ serde_json.workspace = true
+diff --git a/crates/cli/tests/transport_json.rs b/crates/cli/tests/transport_json.rs
+index 0e2b506..cb4d6dd 100644
+--- a/crates/cli/tests/transport_json.rs
++++ b/crates/cli/tests/transport_json.rs
+@@ -5,6 +5,7 @@ use std::process::Command;
+ 
+ use cli::APP_NAME;
+ use sc_command::Envelope;
++use sc_runtime::testing::{DaemonStub, Method, StatusCode, StubScript};
+ use sc_transport::{AppName, Client, Endpoint, TransportError};
+ use serde::Serialize;
+ use serde_json::Value;
+@@ -85,34 +86,21 @@ async fn assert_not_running(endpoint: Endpoint) {
+     assert_eq!(error.code(), "DAEMON.NOT_RUNNING");
+ }
+ 
++#[cfg(unix)]
+ #[tokio::test]
+ async fn response_decode_vector() {
+-    let listener = tokio::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0))
+-        .await
+-        .expect("bind");
+-    let address = listener.local_addr().expect("addr");
+-    let server = tokio::spawn(async move {
+-        let (mut stream, _) = listener.accept().await.expect("accept");
+-        let mut buf = [0_u8; 1024];
+-        let _ = tokio::io::AsyncReadExt::read(&mut stream, &mut buf).await;
+-        let body = b"not-json";
+-        let header = format!(
+-            "HTTP/1.1 200 OK\r\ncontent-length: {}\r\nconnection: close\r\n\r\n",
+-            body.len()
+-        );
+-        tokio::io::AsyncWriteExt::write_all(&mut stream, header.as_bytes())
+-            .await
+-            .expect("head");
+-        tokio::io::AsyncWriteExt::write_all(&mut stream, body)
+-            .await
+-            .expect("body");
+-    });
+-    let endpoint = Endpoint::Tcp(address);
+-    let client = Client::new(endpoint).expect("client");
++    let stub = DaemonStub::start(StubScript::new().raw(
++        Method::GET,
++        "/health",
++        StatusCode::OK,
++        b"not-json",
++    ))
++    .await
++    .expect("stub");
++    let client = Client::new(stub.endpoint().clone()).expect("client");
+     let error = client.get::<Value>("/health").await.expect_err("decode");
+     assert_mapped(&error);
+     assert_eq!(error.code(), "TRANSPORT.RESPONSE_DECODE");
+-    server.abort();
+ }
+ 
+ #[tokio::test]
+diff --git a/crates/cli/tests/widget.rs b/crates/cli/tests/widget.rs
+index 88328e3..cc78d96 100644
+--- a/crates/cli/tests/widget.rs
++++ b/crates/cli/tests/widget.rs
+@@ -3,8 +3,9 @@
+ use std::ffi::OsStr;
+ 
+ use cli::{APP_NAME, Command};
++use sc_command::Envelope;
+ use sc_runtime::DaemonConfig;
+-use sc_runtime::testing::DaemonFixture;
++use sc_runtime::testing::{DaemonFixture, DaemonStub, Method, StubScript};
+ use sc_transport::{AppName, TransportConfig, resolve_endpoint};
+ use serde_json::{Value, json};
+ 
+@@ -107,37 +108,19 @@ async fn assert_report_only(endpoint: &str) {
+     );
+ }
+ 
++#[cfg(unix)]
+ #[tokio::test]
+ async fn cli_keeps_unknown_envelope_content() {
+-    let listener = tokio::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0))
+-        .await
+-        .expect("bind");
+-    let address = listener.local_addr().expect("addr");
+-    let body = json!({
+-        "version": "9",
+-        "ok": true,
+-        "data": {"id": "kept", "name": "demo", "extra": {"kept": true}},
+-        "error": null
+-    });
+-    let encoded = serde_json::to_vec(&body).expect("encode");
+-    let server = tokio::spawn(async move {
+-        let (mut stream, _) = listener.accept().await.expect("accept");
+-        read_http_request(&mut stream).await;
+-        let header = format!(
+-            "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n",
+-            encoded.len()
+-        );
+-        tokio::io::AsyncWriteExt::write_all(&mut stream, header.as_bytes())
+-            .await
+-            .expect("head");
+-        tokio::io::AsyncWriteExt::write_all(&mut stream, &encoded)
++    let body = Envelope::Success {
++        version: "9".to_owned(),
++        data: json!({"id": "kept", "name": "demo", "extra": {"kept": true}}),
++    };
++    let stub =
++        DaemonStub::start(StubScript::new().envelope(Method::POST, "/ops/widget.create", &body))
+             .await
+-            .expect("body");
+-        let _ = tokio::io::AsyncWriteExt::shutdown(&mut stream).await;
+-    });
+-    let endpoint = format!("tcp:{address}");
++            .expect("stub");
+     let printed = cli_json(
+-        &endpoint,
++        &stub.endpoint_str(),
+         &[
+             "widget".into(),
+             "create".into(),
+@@ -146,8 +129,8 @@ async fn cli_keeps_unknown_envelope_content() {
+         ],
+     )
+     .await;
+-    assert_eq!(printed, body);
+-    server.abort();
++    assert_eq!(printed, serde_json::to_value(&body).expect("body"));
++    assert_eq!(stub.requests().len(), 1);
+ }
+ 
+ async fn start() -> DaemonFixture {
+@@ -191,40 +174,6 @@ async fn cli_json(endpoint: &str, tail: &[String]) -> Value {
+     serde_json::from_str(&text).expect("cli json")
+ }
+ 
+-async fn read_http_request(stream: &mut tokio::net::TcpStream) {
+-    use tokio::io::AsyncReadExt;
+-    let mut buf = Vec::new();
+-    let mut tmp = [0_u8; 1024];
+-    loop {
+-        let read = stream.read(&mut tmp).await.expect("read");
+-        if read == 0 {
+-            break;
+-        }
+-        buf.extend_from_slice(&tmp[..read]);
+-        let Some(split) = buf.windows(4).position(|window| window == b"\r\n\r\n") else {
+-            if buf.len() > 65_536 {
+-                break;
+-            }
+-            continue;
+-        };
+-        let headers = String::from_utf8_lossy(&buf[..split]);
+-        let length = headers.lines().find_map(|line| {
+-            let (name, value) = line.split_once(':')?;
+-            if name.eq_ignore_ascii_case("content-length") {
+-                value.trim().parse::<usize>().ok()
+-            } else {
+-                None
+-            }
+-        });
+-        let Some(length) = length else {
+-            break;
+-        };
+-        if buf.len() >= split + 4 + length {
+-            break;
+-        }
+-    }
+-}
+-
+ fn assert_widget_error(body: &Value, code: &str, kind: &str) {
+     assert_eq!(body["ok"], false);
+     assert!(body["data"].is_null());
+diff --git a/crates/daemon/Cargo.toml b/crates/daemon/Cargo.toml
+index 8081b6a..141a1dc 100644
+--- a/crates/daemon/Cargo.toml
++++ b/crates/daemon/Cargo.toml
+@@ -58,5 +58,5 @@ path = "src/main.rs"
+ 
+ [dev-dependencies]
+ sc-storage.workspace = true
+-sc-runtime = { workspace = true, features = ["test-util"] }
++sc-runtime = { workspace = true, features = ["testing"] }
+ tempfile = "3"
+diff --git a/crates/daemon/src/routes.rs b/crates/daemon/src/routes.rs
+index d3ef070..7782170 100644
+--- a/crates/daemon/src/routes.rs
++++ b/crates/daemon/src/routes.rs
+@@ -106,59 +106,3 @@ async fn delete_row_route(
+ ) -> Envelope<DeletedRow> {
+     Envelope::from(service::delete_row(&stores, &body.table, &body.id).await)
+ }
+-
+-#[cfg(test)]
+-mod tests {
+-    use api_types::{DELETE_ROW_PATH, WIDGET_CREATE_PATH, WIDGET_DELETE_PATH, WIDGET_GET_PATH};
+-
+-    use super::*;
+-
+-    #[test]
+-    fn openapi_paths_match_api_types() {
+-        let router = openapi_router();
+-        let spec = router.get_openapi();
+-        let paths: Vec<&str> = spec.paths.paths.keys().map(String::as_str).collect();
+-        assert!(
+-            paths.contains(&WIDGET_CREATE_PATH),
+-            "create path missing from {paths:?}"
+-        );
+-        assert!(
+-            paths.contains(&WIDGET_GET_PATH),
+-            "get path missing from {paths:?}"
+-        );
+-        assert!(
+-            paths.contains(&"/ready"),
+-            "ready path missing from {paths:?}"
+-        );
+-        #[cfg(feature = "general-db")]
+-        {
+-            assert!(
+-                paths.contains(&WIDGET_DELETE_PATH),
+-                "widget delete path missing from {paths:?}"
+-            );
+-            assert!(
+-                paths.contains(&DELETE_ROW_PATH),
+-                "delete row path missing from {paths:?}"
+-            );
+-        }
+-    }
+-
+-    #[cfg(not(feature = "general-db"))]
+-    #[test]
+-    fn openapi_paths_omit_general_delete() {
+-        let router = openapi_router();
+-        let spec = router.get_openapi();
+-        let paths: Vec<&str> = spec.paths.paths.keys().map(String::as_str).collect();
+-        assert!(
+-            !paths.contains(&WIDGET_DELETE_PATH),
+-            "widget delete still registered: {paths:?}"
+-        );
+-        assert!(
+-            !paths.contains(&DELETE_ROW_PATH),
+-            "delete row still registered: {paths:?}"
+-        );
+-        assert!(paths.contains(&WIDGET_CREATE_PATH), "{paths:?}");
+-        assert!(paths.contains(&WIDGET_GET_PATH), "{paths:?}");
+-        assert!(paths.contains(&"/ready"), "{paths:?}");
+-    }
+-}
+diff --git a/crates/daemon/tests/rest_contract.rs b/crates/daemon/tests/rest_contract.rs
+new file mode 100644
+index 0000000..aadd0ce
+--- /dev/null
++++ b/crates/daemon/tests/rest_contract.rs
+@@ -0,0 +1,53 @@
++//! REST contract for every operation, from `sc_runtime::contract_suite!`.
++//! The app declares its operations; the library owns the generic assertions.
++
++use api_types::{DELETE_ROW_PATH, WIDGET_CREATE_PATH, WIDGET_DELETE_PATH, WIDGET_GET_PATH};
++use sc_runtime::testing::{RouterHarness, temp_dir};
++use sc_runtime::{Daemon, DaemonConfig};
++use sc_transport::AppName;
++use serde_json::json;
++
++async fn harness() -> RouterHarness {
++    let app = AppName::new(daemon::APP_NAME).expect("app");
++    let dir = temp_dir();
++    let database = dir.path().join("widgets.db");
++    let builder = Daemon::builder(&app, &DaemonConfig::default())
++        .stores(move || async move {
++            service::Stores::open(database)
++                .await
++                .map_err(daemon::map_store_open)
++        })
++        .routes(daemon::routes::router);
++    RouterHarness::start(builder)
++        .await
++        .expect("assemble router")
++        .keep(dir)
++}
++
++sc_runtime::contract_suite! {
++    name: rest_contract,
++    harness: harness,
++    cases: [
++        { path: WIDGET_CREATE_PATH, body: |_| json!({ "name": "demo" }), expect: ok },
++        { path: WIDGET_GET_PATH, body: |created| json!({ "id": created["id"] }), expect: ok },
++        { path: WIDGET_GET_PATH, body: |_| json!({ "id": "missing-widget-id" }),
++          expect: err("WIDGET.NOT_FOUND", NotFound) },
++        { path: WIDGET_CREATE_PATH, body: |_| json!({ "name": "  " }),
++          expect: err("WIDGET.NAME_BLANK", InvalidInput) },
++        #[cfg(feature = "general-db")]
++        { path: WIDGET_DELETE_PATH, body: |_| json!({ "id": "missing-widget-id" }),
++          expect: err("ROW.NOT_FOUND", NotFound) },
++        #[cfg(feature = "general-db")]
++        { path: DELETE_ROW_PATH, body: |_| json!({ "table": "widgets", "id": "missing-widget-id" }),
++          expect: err("ROW.NOT_FOUND", NotFound) },
++    ],
++    present_paths: [
++        { path: "/ready" },
++    ],
++    absent_paths: [
++        #[cfg(not(feature = "general-db"))]
++        { path: WIDGET_DELETE_PATH },
++        #[cfg(not(feature = "general-db"))]
++        { path: DELETE_ROW_PATH },
++    ],
++}
+diff --git a/crates/schema/tests/support/engine_store_contract.rs b/crates/schema/tests/support/engine_store_contract.rs
+deleted file mode 100644
+index c980ebf..0000000
+--- a/crates/schema/tests/support/engine_store_contract.rs
++++ /dev/null
+@@ -1,133 +0,0 @@
+-use schema::{EngineStore, OpenConfig, RowRecord, StoreCode, TableName};
+-
+-const VALID_ROW: &[u8] = br#"{"id":"abc","name":"bolt"}"#;
+-
+-fn sorted_rows(mut rows: Vec<RowRecord>) -> Vec<RowRecord> {
+-    rows.sort_by(|left, right| left.payload.cmp(&right.payload));
+-    rows
+-}
+-
+-pub async fn run<S: EngineStore>(config: &OpenConfig) {
+-    let store = S::open(config).await.expect("open contract store");
+-
+-    let written = RowRecord {
+-        table: TableName::widgets(),
+-        payload: VALID_ROW.to_vec(),
+-    };
+-    store
+-        .write_rows(&TableName::widgets(), std::slice::from_ref(&written))
+-        .await
+-        .expect("write");
+-    let rows = store.read_rows(&TableName::widgets()).await.expect("read");
+-    assert_eq!(rows, vec![written]);
+-
+-    let replaced = RowRecord {
+-        table: TableName::widgets(),
+-        payload: br#"{"id":"abc","name":"nut"}"#.to_vec(),
+-    };
+-    store
+-        .write_rows(&TableName::widgets(), std::slice::from_ref(&replaced))
+-        .await
+-        .expect("replace");
+-    assert_eq!(
+-        store
+-            .read_rows(&TableName::widgets())
+-            .await
+-            .expect("read replacement"),
+-        vec![replaced.clone()]
+-    );
+-
+-    let case_distinct = RowRecord {
+-        table: TableName::widgets(),
+-        payload: br#"{"id":"ABC","name":"nut"}"#.to_vec(),
+-    };
+-    store
+-        .write_rows(&TableName::widgets(), std::slice::from_ref(&case_distinct))
+-        .await
+-        .expect("case-distinct id");
+-    assert_eq!(
+-        sorted_rows(
+-            store
+-                .read_rows(&TableName::widgets())
+-                .await
+-                .expect("read case-distinct id"),
+-        ),
+-        sorted_rows(vec![replaced.clone(), case_distinct.clone()])
+-    );
+-
+-    let good = RowRecord {
+-        table: TableName::widgets(),
+-        payload: VALID_ROW.to_vec(),
+-    };
+-    let bad = RowRecord {
+-        table: TableName::widgets(),
+-        payload: b"not-json".to_vec(),
+-    };
+-    let error = store
+-        .write_rows(&TableName::widgets(), &[good, bad])
+-        .await
+-        .expect_err("bad payload");
+-    assert_eq!(error.code, StoreCode::Query);
+-    assert!(error.to_string().starts_with("Query:"));
+-    assert!(std::error::Error::source(&error).is_none());
+-    assert!(!error.code.is_retryable());
+-    assert_eq!(
+-        sorted_rows(
+-            store
+-                .read_rows(&TableName::widgets())
+-                .await
+-                .expect("read after failed write"),
+-        ),
+-        sorted_rows(vec![replaced.clone(), case_distinct.clone()])
+-    );
+-
+-    let missing = TableName::new("missing").expect("table");
+-    let error = store.read_rows(&missing).await.expect_err("missing");
+-    assert_eq!(error.code, StoreCode::NotFound);
+-    let error = store
+-        .write_rows(&missing, &[])
+-        .await
+-        .expect_err("missing write");
+-    assert_eq!(error.code, StoreCode::NotFound);
+-
+-    let too_many = vec![
+-        RowRecord {
+-            table: TableName::widgets(),
+-            payload: VALID_ROW.to_vec(),
+-        };
+-        schema::MAX_PAIRING_ROWS + 1
+-    ];
+-    let error = store
+-        .write_rows(&TableName::widgets(), &too_many)
+-        .await
+-        .expect_err("batch");
+-    assert_eq!(error.code, StoreCode::Query);
+-    assert_eq!(
+-        sorted_rows(
+-            store
+-                .read_rows(&TableName::widgets())
+-                .await
+-                .expect("read after oversized batch"),
+-        ),
+-        sorted_rows(vec![replaced.clone(), case_distinct.clone()])
+-    );
+-
+-    let huge = RowRecord {
+-        table: TableName::widgets(),
+-        payload: vec![b'x'; schema::MAX_ROW_PAYLOAD_BYTES + 1],
+-    };
+-    let error = store
+-        .write_rows(&TableName::widgets(), &[huge])
+-        .await
+-        .expect_err("payload");
+-    assert_eq!(error.code, StoreCode::Query);
+-    assert_eq!(
+-        sorted_rows(
+-            store
+-                .read_rows(&TableName::widgets())
+-                .await
+-                .expect("read after oversized payload"),
+-        ),
+-        sorted_rows(vec![replaced, case_distinct])
+-    );
+-}
+diff --git a/crates/store-sqlite/Cargo.toml b/crates/store-sqlite/Cargo.toml
+index 969611c..0a8644e 100644
+--- a/crates/store-sqlite/Cargo.toml
++++ b/crates/store-sqlite/Cargo.toml
+@@ -23,5 +23,6 @@ tokio = { workspace = true, features = ["fs", "sync"] }
+ 
+ [dev-dependencies]
+ rusqlite = "0.43"
++sc-runtime = { workspace = true, features = ["testing"] }
+ tempfile = "3"
+ tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
+diff --git a/crates/store-sqlite/src/lib.rs b/crates/store-sqlite/src/lib.rs
+index b391545..02272ca 100644
+--- a/crates/store-sqlite/src/lib.rs
++++ b/crates/store-sqlite/src/lib.rs
+@@ -184,11 +184,11 @@ impl Store {
+ 
+ #[cfg(test)]
+ mod tests {
+-    mod contract {
+-        include!(concat!(
+-            env!("CARGO_MANIFEST_DIR"),
+-            "/../schema/tests/support/engine_store_contract.rs"
+-        ));
++    sc_runtime::store_conformance! {
++        name: conformance,
++        schema: schema,
++        store: crate::Store,
++        config: |dir| schema::OpenConfig::sqlite(dir.join("widgets.db").to_string_lossy().into_owned()),
+     }
+     use super::*;
+     use schema::MAX_PAIRING_ROWS;
+@@ -205,12 +205,6 @@ mod tests {
+         (dir, store)
+     }
+ 
+-    #[tokio::test]
+-    async fn engine_store_contract() {
+-        let dir = tempfile::tempdir().expect("temp dir");
+-        contract::run::<Store>(&OpenConfig::sqlite(db_url(dir.path()))).await;
+-    }
+-
+     #[tokio::test]
+     async fn delete_widget_removes_only_the_requested_row_and_is_idempotent() {
+         let (_dir, store) = empty().await;
