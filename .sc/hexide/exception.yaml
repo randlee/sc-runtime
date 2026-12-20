@@ -23,6 +23,6 @@
   applies_to: crates/sc-runtime/src/constants.rs
   rule: DT-7
   statement: Keep STARTUP_BUDGET as the failure-only hang guard for the published test-util feature.
-  reason: Published sc-runtime test-util cannot depend on unpublished hexide-testing.
+  reason: scripts/check_observability_dependencies.py permits hexide-testing only as a dev dependency, so the published test-util feature cannot use it.
   source: run-phase-j.187, wave-3 architect triage
   deletion_condition: Remove when the feature can depend on the shared published hang guard.
