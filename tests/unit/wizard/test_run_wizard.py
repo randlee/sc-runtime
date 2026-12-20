@@ -45,6 +45,7 @@ class RunnerTests(unittest.TestCase):
                 encoding="utf-8"
             )
         )
+        self.fixture.update({"ui": "none", "mcp_app": False})
 
     def test_prefill_drops_unknown_keys_and_leaves_the_descriptor_file(self):
         original = (ROOT / "wizard" / "wizard.json").read_text(encoding="utf-8")

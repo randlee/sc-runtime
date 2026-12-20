@@ -28,7 +28,7 @@ class SchemaTests(unittest.TestCase):
         self.assertEqual(
             schema["$schema"], "https://json-schema.org/draft/2020-12/schema"
         )
-        self.assertEqual(schema["x-schema-version"], 2)
+        self.assertEqual(schema["x-schema-version"], 3)
         jsonschema.Draft202012Validator.check_schema(schema)
         self.assertEqual(
             schema["properties"]["db"]["enum"],
@@ -36,7 +36,7 @@ class SchemaTests(unittest.TestCase):
         )
         self.assertEqual(
             sorted(schema["properties"]),
-            ["cron", "db", "licence", "mcp", "project_name"],
+            ["cron", "db", "licence", "mcp", "mcp_app", "port", "project_name", "ui"],
         )
         self.assertNotIn("x-v01-reserved", json.dumps(schema))
 

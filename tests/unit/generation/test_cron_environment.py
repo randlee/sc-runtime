@@ -65,6 +65,8 @@ class CronEnvironmentTests(unittest.TestCase):
                     "db": db,
                     "mcp": False,
                     "cron": True,
+                    "ui": "none",
+                    "mcp_app": False,
                 }
                 self.assertEqual(
                     driver["validate"](schema, answers),
@@ -78,6 +80,8 @@ class CronEnvironmentTests(unittest.TestCase):
                     "project_name": f"no_sqlite_{index}",
                     "mcp": False,
                     "cron": True,
+                    "ui": "none",
+                    "mcp_app": False,
                 }
                 if db is not None:
                     answers["db"] = db
@@ -147,7 +151,9 @@ class CronEnvironmentTests(unittest.TestCase):
         self.assertIn('"dep:tokio-util"', manifest)
         self.assertIn(
             'default = ["general-db"{% if cron %}, "cron"{% endif %}'
-            '{% if mcp %}, "mcp"{% endif %}]',
+            '{% if mcp %}, "mcp"{% endif %}'
+            '{% if ui == "web-desktop" %}, "ui-desktop"{% endif %}'
+            '{% if mcp_app %}, "mcp-app"{% endif %}]',
             manifest,
         )
         source = (ROOT / "template/crates/daemon/src/cron.rs").read_text()

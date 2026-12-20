@@ -156,6 +156,16 @@ jobs:
           namespace: template-${{ matrix.fixture }}-default-general-db-off-debug-release
           toolchains: 1.98.1
 
+      - name: Install Node for UI fixtures
+        if: contains(matrix.fixture, 'ui')
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Set UI node path
+        if: contains(matrix.fixture, 'ui')
+        run: echo "SC_UI_NODE=$(command -v node)" >> "$GITHUB_ENV"
+
       # Tags can precede crate publication; the post-publication release proof
       # exercises registry mode after all six versions are visible.
       - name: Generate

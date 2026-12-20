@@ -34,6 +34,17 @@ def owned_check_output(args, **kwargs):
     return run_owned(args, capture_output=True, check=True, **kwargs).stdout
 
 
+def without_ui_build_artifacts(files):
+    """Drop ignored npm install and Vite outputs from source comparisons."""
+    return {
+        name: digest
+        for name, digest in files.items()
+        if "node_modules" not in Path(name).parts
+        and Path(name).parts != ("ui", "package-lock.json")
+        and not (Path(name).parts[:2] == ("ui", "dist"))
+    }
+
+
 def capture_until_eof(source, output, expected, readiness):
     """Copy the owned pipe until EOF and report the exact bound line or EOF."""
     found = False
@@ -256,7 +267,25 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
         self.assertEqual(len(actual), len(set(actual)))
         self.assertIn("sqlite-mcp.json", fixtures)
 
-    def test_sqlite_mcp_no_edits_sequence(self):
+    def test_generated_ui_test_workflows_export_node_path(self):
+        fixture_workflow = (ROOT / ".github/workflows/template.yml").read_text()
+        fixture_job = fixture_workflow.split("  generate:\n", 1)[1].split(
+            "  plain-cargo-generate:\n", 1
+        )[0]
+        self.assertIn("Install Node for UI fixtures", fixture_job)
+        self.assertIn("if: contains(matrix.fixture, 'ui')", fixture_job)
+        self.assertIn(
+            'echo "SC_UI_NODE=$(command -v node)" >> "$GITHUB_ENV"', fixture_job
+        )
+
+        generated_workflow = (ROOT / "template/.github/workflows/ci.yml").read_text()
+        test_step = generated_workflow.split("      - name: Test\n", 1)[1].split(
+            "      - name: Audit\n", 1
+        )[0]
+        self.assertIn("if [[ -f ui/package.json ]]", test_step)
+        self.assertIn('export SC_UI_NODE="$(command -v node)"', test_step)
+
+    def test_sqlite_ui_mcp_no_edits_sequence(self):
         real_just = shutil.which("just")
         self.assertIsNotNone(real_just)
         with tempfile.TemporaryDirectory(prefix="sc-runtime-no-edits-") as temp:
@@ -287,7 +316,7 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
                     "new",
                     str(app),
                     "--var-file",
-                    "wizard/fixtures/sqlite-mcp.json",
+                    "wizard/fixtures/sqlite-ui-web.json",
                 ],
                 cwd=ROOT,
                 env=env,
@@ -304,6 +333,9 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
                         "tbls-install",
                         "setup",
                         "lint",
+                        "ui-install",
+                        "ui-types",
+                        "ui-build",
                         "schema-check",
                         "test",
                         "build-cli",
@@ -341,9 +373,27 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
                 },
                 baseline,
             )
-            for record in records[2:]:
+            for moment in ("before", "after"):
+                self.assertEqual(records[2][moment], after_setup, records[2]["recipe"])
+            ui_installed = records[3]["after"]
+            self.assertEqual(records[3]["before"], after_setup)
+            self.assertIn("ui/node_modules/.package-lock.json", ui_installed)
+            self.assertIn("ui/package-lock.json", ui_installed)
+            ui_typed = records[4]["after"]
+            self.assertEqual(records[4]["before"], ui_installed)
+            self.assertIn("ui/src/api/types.ts", ui_typed)
+            ui_built_raw = records[5]["after"]
+            ui_built = without_ui_build_artifacts(ui_built_raw)
+            self.assertEqual(records[5]["before"], ui_installed)
+            self.assertIn("ui/src/api/types.ts", ui_built)
+            self.assertIn("ui/dist/index.html", ui_built_raw)
+            for record in records[6:]:
                 for moment in ("before", "after"):
-                    self.assertEqual(after_setup, record[moment], record["recipe"])
+                    self.assertEqual(
+                        ui_built,
+                        without_ui_build_artifacts(record[moment]),
+                        record["recipe"],
+                    )
 
     def test_signal_guard_refuses_partial_markers(self):
         self.assertFalse(signal_test_enabled({}))
