@@ -243,8 +243,13 @@ pub(crate) fn with_request_tracking(
 pub(crate) fn with_runtime_routes(
     openapi: OpenApiRouter,
     check_mcp: bool,
+    drain: &CancellationToken,
 ) -> Result<axum::Router, RuntimeError> {
     let (router, mut api) = openapi.split_for_parts();
+    let router = end_streams_on_drain(
+        router.layer(axum::middleware::from_fn(invalid_input_envelopes)),
+        drain.clone(),
+    );
     if let Some(path) = reserved_conflict(&api, check_mcp) {
         return Err(RuntimeError::route_conflict(path));
     }
@@ -370,7 +375,7 @@ pub(crate) async fn invalid_input_envelopes(request: Request, next: Next) -> Res
         return response;
     }
     let (parts, body) = response.into_parts();
-    match to_bytes(body, usize::MAX).await {
+    match to_bytes(body, crate::constants::INVALID_INPUT_BODY_LIMIT).await {
         Ok(bytes) if !bytes.is_empty() => Envelope::<()>::failure(OpError::from_code(
             ErrorKind::InvalidInput,
             sc_command::CODE_INPUT_INVALID,
@@ -413,13 +418,13 @@ fn host_authority(value: &str) -> Option<Authority> {
 }
 
 /// Parses the configured authorities once; startup already rejected invalid entries.
-pub(crate) fn with_host_check(router: axum::Router, allowed: Vec<String>) -> axum::Router {
+pub(crate) fn with_host_check(router: axum::Router, allowed: &[String]) -> axum::Router {
     if allowed.is_empty() {
         return router;
     }
     let allowed: Vec<_> = allowed
-        .into_iter()
-        .filter_map(|value| host_authority(&value))
+        .iter()
+        .filter_map(|value| host_authority(value))
         .collect();
     router.layer(axum::middleware::from_fn(
         move |request: Request, next: Next| {
@@ -687,7 +692,9 @@ mod tests {
     #[test]
     fn health_descendant_is_allowed() {
         let router = OpenApiRouter::new().route("/health/x", get(|| async { "ok" }));
-        assert!(with_runtime_routes(router, false).is_ok());
+        assert!(
+            with_runtime_routes(router, false, &tokio_util::sync::CancellationToken::new()).is_ok()
+        );
     }
 
     #[test]
@@ -722,16 +729,29 @@ mod tests {
             .without_v07_checks()
             .route("/:literal", get(|| async { "ok" }))
             .route("/*literal", get(|| async { "also ok" }));
-        assert!(with_runtime_routes(OpenApiRouter::from(project.clone()), true).is_ok());
+        assert!(
+            with_runtime_routes(
+                OpenApiRouter::from(project.clone()),
+                true,
+                &tokio_util::sync::CancellationToken::new()
+            )
+            .is_ok()
+        );
         let project = project.route(HEALTH, get(|| async { "conflict" }));
-        let error = with_runtime_routes(OpenApiRouter::from(project), true).expect_err("reserved");
+        let error = with_runtime_routes(
+            OpenApiRouter::from(project),
+            true,
+            &tokio_util::sync::CancellationToken::new(),
+        )
+        .expect_err("reserved");
         assert_eq!(error.code(), "RUNTIME.ROUTE_CONFLICT");
     }
 
     #[test]
     fn mcp_static_descendant_can_coexist_with_nested_service() {
         let router = OpenApiRouter::new().route("/mcp/x", get(|| async { "ok" }));
-        let router = with_runtime_routes(router, true).expect("no conflict");
+        let router = with_runtime_routes(router, true, &tokio_util::sync::CancellationToken::new())
+            .expect("no conflict");
         let _mounted = router.nest_service(MCP, axum::Router::new());
     }
 
@@ -739,7 +759,9 @@ mod tests {
     fn non_openapi_reserved_paths_conflict_for_any_method() {
         for path in [HEALTH, OPENAPI, METRICS, MCP, "/mcp/"] {
             let router = OpenApiRouter::new().route(path, axum::routing::post(|| async {}));
-            let error = with_runtime_routes(router, true).expect_err("reserved path");
+            let error =
+                with_runtime_routes(router, true, &tokio_util::sync::CancellationToken::new())
+                    .expect_err("reserved path");
             assert_eq!(error.code(), "RUNTIME.ROUTE_CONFLICT", "{path}");
         }
     }
@@ -889,7 +911,8 @@ mod tests {
     #[test]
     fn with_runtime_routes_rejects_reserved_health() {
         let openapi = OpenApiRouter::new().route(HEALTH, get(|| async { "nope" }));
-        let err = with_runtime_routes(openapi, false).expect_err("overlap");
+        let err = with_runtime_routes(openapi, false, &tokio_util::sync::CancellationToken::new())
+            .expect_err("overlap");
         assert_eq!(err.code(), "RUNTIME.ROUTE_CONFLICT");
     }
 

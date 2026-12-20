@@ -33,7 +33,12 @@ async fn runtime_envelopes_are_declared_without_overwriting_project_statuses() {
             .responses["400"],
     )
     .unwrap();
-    let router = crate::router::with_runtime_routes(project, false).unwrap();
+    let router = crate::router::with_runtime_routes(
+        project,
+        false,
+        &tokio_util::sync::CancellationToken::new(),
+    )
+    .unwrap();
     let spec = json(router.clone(), "/openapi.json").await;
     assert!(spec["components"]["schemas"].get("Envelope").is_some());
     assert!(spec["components"]["schemas"].get("OpError").is_some());

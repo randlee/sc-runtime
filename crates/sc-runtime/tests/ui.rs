@@ -34,7 +34,7 @@ async fn response(router: Router, method: &str, uri: &str) -> axum::response::Re
 async fn ui_files_spa_methods_and_routes() {
     let dir = files();
     let project = OpenApiRouter::new().route("/ops/real", post(|| async { "project" }));
-    let router = with_runtime_routes(project, true)
+    let router = with_runtime_routes(project, true, &tokio_util::sync::CancellationToken::new())
         .unwrap()
         .route("/mcp", get(|| async { "mcp" }));
     let router = crate::router::with_request_tracking(
@@ -73,7 +73,12 @@ async fn ui_files_spa_methods_and_routes() {
 
 #[tokio::test]
 async fn unset_ui_and_missing_directory() {
-    let router = with_runtime_routes(OpenApiRouter::new(), false).unwrap();
+    let router = with_runtime_routes(
+        OpenApiRouter::new(),
+        false,
+        &tokio_util::sync::CancellationToken::new(),
+    )
+    .unwrap();
     assert_eq!(
         response(router.clone(), "GET", "/missing").await.status(),
         StatusCode::NOT_FOUND
@@ -91,7 +96,8 @@ async fn ui_replaces_the_project_fallback_on_axum_08() {
     let dir = files();
     let project =
         OpenApiRouter::new().fallback(|| async { (StatusCode::IM_A_TEAPOT, "project fallback") });
-    let router = with_runtime_routes(project, false).unwrap();
+    let router =
+        with_runtime_routes(project, false, &tokio_util::sync::CancellationToken::new()).unwrap();
     assert_eq!(
         response(router.clone(), "GET", "/page").await.status(),
         StatusCode::IM_A_TEAPOT
@@ -316,4 +322,31 @@ async fn oversized_json_is_input_invalid_envelope() {
             .unwrap()
             .contains("length limit")
     );
+}
+
+#[tokio::test]
+async fn oversized_plain_text_rejection_preserves_the_body_error() {
+    let router = Router::new()
+        .route(
+            "/oversized",
+            get(|| async {
+                (
+                    StatusCode::BAD_REQUEST,
+                    "x".repeat(crate::constants::INVALID_INPUT_BODY_LIMIT + 1),
+                )
+            }),
+        )
+        .layer(axum::middleware::from_fn(invalid_input_envelopes));
+    let result = response(router, "GET", "/oversized").await;
+    assert_eq!(result.status(), StatusCode::BAD_REQUEST);
+    assert!(
+        result.headers()["content-type"]
+            .to_str()
+            .unwrap()
+            .starts_with("text/plain")
+    );
+    let error = to_bytes(result.into_body(), usize::MAX)
+        .await
+        .expect_err("over-limit response keeps a body error rather than silently succeeding");
+    assert!(error.to_string().contains("length limit"), "{error}");
 }

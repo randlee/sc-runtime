@@ -17,7 +17,7 @@ use tower::ServiceExt;
 async fn host_entries_match_authorities_and_ports() {
     let router = with_host_check(
         Router::new().route("/op", get(|| async { "accepted" })),
-        vec![
+        &[
             "btit.example.com".into(),
             "localhost:7600".into(),
             "[::1]".into(),
@@ -66,7 +66,7 @@ async fn host_entries_match_authorities_and_ports() {
 
 #[tokio::test]
 async fn empty_host_list_leaves_project_routes_unchanged() {
-    let router = with_host_check(Router::new().route("/op", get(|| async { "ok" })), vec![]);
+    let router = with_host_check(Router::new().route("/op", get(|| async { "ok" })), &[]);
     let response = router
         .oneshot(
             Request::builder()
@@ -95,14 +95,8 @@ async fn mcp_uses_the_configured_router_host_policy() {
                 .with_json_response(true),
         );
         let router = with_mcp(Router::new(), service, CancellationToken::new(), configured);
-        let router = with_host_check(
-            router,
-            if configured {
-                vec!["public.example".into()]
-            } else {
-                vec![]
-            },
-        );
+        let public_hosts = ["public.example".into()];
+        let router = with_host_check(router, if configured { &public_hosts } else { &[] });
         for host in ["public.example", "evil.example"] {
             let response = router.clone().oneshot(Request::builder().method("POST").uri("/mcp")
                 .header("host", host).header("content-type", "application/json")
@@ -136,9 +130,13 @@ async fn host_rejection_keeps_request_tracking() {
     let metrics = crate::router::RequestMetrics::new();
     let router = crate::router::with_request_tracking(
         with_host_check(
-            crate::router::with_runtime_routes(utoipa_axum::router::OpenApiRouter::new(), false)
-                .unwrap(),
-            vec!["localhost".into()],
+            crate::router::with_runtime_routes(
+                utoipa_axum::router::OpenApiRouter::new(),
+                false,
+                &tokio_util::sync::CancellationToken::new(),
+            )
+            .unwrap(),
+            &["localhost".into()],
         ),
         metrics,
         Arc::new(sc_command::observability::NoopCanonicalLog::named_or_default("host-test")),

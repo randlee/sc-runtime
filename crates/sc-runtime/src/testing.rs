@@ -17,7 +17,7 @@ use std::thread::JoinHandle;
 
 use sc_transport::{Client, Endpoint};
 use tokio::sync::oneshot;
-use tokio_util::sync::CancellationToken;
+use tokio_util::sync::{CancellationToken, DropGuard};
 use utoipa_axum::router::OpenApiRouter;
 
 use crate::Ready;
@@ -171,7 +171,7 @@ where
         runtime.block_on(future) // allow: NFR-RUN-0002 fixture thread
     });
     let mut owner = Running {
-        shutdown,
+        shutdown: Some(shutdown.drop_guard()),
         thread: Some(JoinGuard::new(thread)),
     };
     let (endpoint, client) = connect_ready(
@@ -260,23 +260,17 @@ async fn connect_ready(
 
 /// Owns shutdown and thread joining during startup and fixture use.
 struct Running {
-    shutdown: CancellationToken,
+    shutdown: Option<DropGuard>,
     thread: Option<JoinGuard>,
 }
 
 impl Running {
     async fn stop_and_join(&mut self) -> Result<(), RuntimeError> {
-        self.shutdown.cancel();
+        drop(self.shutdown.take());
         let Some(thread) = self.thread.take() else {
             return Ok(());
         };
         join_async(thread).await
-    }
-}
-
-impl Drop for Running {
-    fn drop(&mut self) {
-        self.shutdown.cancel();
     }
 }
 

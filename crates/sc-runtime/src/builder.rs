@@ -332,30 +332,23 @@ where
             let stores = stores().await?;
             *stores_for_cleanup = Some(stores.clone());
             let drain = shutdown.child_token();
-            let openapi = routes(stores.clone());
-            let (project, api) = openapi.split_for_parts();
-            let project = router::end_streams_on_drain(
-                project.layer(axum::middleware::from_fn(router::invalid_input_envelopes)),
-                drain.clone(),
-            );
-            let mut project = OpenApiRouter::from(project);
-            *project.get_openapi_mut() = api;
-            let router = router::with_runtime_routes(project, mount.is_some())?;
+            let router =
+                router::with_runtime_routes(routes(stores.clone()), mount.is_some(), &drain)?;
             let router = match mount {
                 Some(mount) => mount(router, stores, drain.clone()),
                 None => router,
             };
-            let router = match &config.ui_dir {
-                Some(dir) => router::with_ui(router, dir),
-                None => router,
-            };
+            let router = config
+                .ui_dir
+                .iter()
+                .fold(router, |router, dir| router::with_ui(router, dir));
             serve(
                 router,
                 &endpoint,
                 &mut control,
                 signals,
                 serve_logger,
-                (shutdown, drain),
+                drain,
                 &config.allowed_hosts,
             )
             .await
@@ -375,7 +368,7 @@ async fn serve(
     control: &mut RunControl,
     signals: Option<shutdown::Signals>,
     logger: SharedCanonicalLog,
-    tokens: (CancellationToken, CancellationToken),
+    drain_token: CancellationToken,
     allowed_hosts: &[String],
 ) -> Result<(), RuntimeError> {
     let bind_error = |err| RuntimeError::from_transport(TransportStep::Bind, err);
@@ -389,15 +382,17 @@ async fn serve(
         let _ = gate.await;
     }
     let drain = control.drain;
-    let (cancel, drain_token) = tokens;
     let metrics = router::RequestMetrics::new();
     let (request_limit, serve_bound) = deadline_limits(control);
     let router = router::with_request_timeout(router, request_limit, drain_token.clone(), drain);
-    let router = if matches!(endpoint, Endpoint::Tcp(_)) {
-        router::with_host_check(router, allowed_hosts.to_vec())
-    } else {
-        router
-    };
+    let router = router::with_host_check(
+        router,
+        if matches!(endpoint, Endpoint::Tcp(_)) {
+            allowed_hosts
+        } else {
+            &[]
+        },
+    );
     let router = router::with_request_tracking(router, metrics, logger);
     #[cfg(test)]
     let router = if let Some(control) = control.drain_test.take() {
@@ -405,16 +400,13 @@ async fn serve(
     } else {
         router
     };
-    let graceful_shutdown = drain_token.clone();
-    let served =
-        axum::serve(listener, router.into_make_service()).with_graceful_shutdown(async move {
-            graceful_shutdown.cancelled().await;
-        });
+    let served = axum::serve(listener, router.into_make_service())
+        .with_graceful_shutdown(drain_token.clone().cancelled_owned());
     let mut served = Box::pin(served.into_future());
 
     let early = tokio::select! {
         result = &mut served => Some(result),
-        () = shutdown::wait(signals, cancel) => None,
+        () = shutdown::wait(signals, drain_token.clone()) => None,
     };
     if let Some(result) = early {
         drop(served);
