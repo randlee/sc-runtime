@@ -51,7 +51,12 @@ class LiquidTests(unittest.TestCase):
         self.assertIn("crates/cli/tests/widget_mcp.rs", ignored)
         self.assertEqual(
             cargo["template"]["exclude"],
-            ["AGENTS.md.j2", "CLAUDE.md.j2"],
+            [
+                "AGENTS.md.j2",
+                "CLAUDE.md.j2",
+                "crates/desktop/icons/icon.png",
+                "crates/desktop/icons/icon.ico",
+            ],
         )
         self.assertEqual(
             cargo["template"]["ignore"],
