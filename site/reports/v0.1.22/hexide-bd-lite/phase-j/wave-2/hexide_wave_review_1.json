@@ -1,0 +1,75 @@
+{
+ "reviewer": "hexide-bd-reviewer-aggressive",
+ "mode": "aggressive",
+ "scope": [
+  "sc-runtime"
+ ],
+ "frozen_head": "f3194b7fb52969c20bb98230701c3d578d2cf344",
+ "crates": [],
+ "findings": [
+  {
+   "id": "W2-H1-F1",
+   "severity": "important",
+   "location": "crates/sc-runtime/src/router.rs:199",
+   "summary": "DeadlineCode carries only the code, so the log event re-derives message and recovery. For RUNTIME.DRAIN_TIMEOUT it records the request-timeout recovery and 'request deadline elapsed', while the HTTP envelope for the same failure uses DRAIN_TIMEOUT_BODY and DRAIN_TIMEOUT_RECOVERY. docs/sc-runtime/obs",
+   "net_line_delta": 0
+  },
+  {
+   "id": "W2-H1-F2",
+   "severity": "important",
+   "location": "crates/sc-runtime/README.md:66",
+   "summary": "The code (router.rs:367-388) converts every non-JSON 4xx on a project route, including 404, 405, 409 and empty bodies. ADR-RT-0008 point 3 (docs/sc-runtime/staging) and tests wrong_project_method_is_input_invalid and empty_project_rejection_uses_canonical_reason agree with the code. A consumer follo",
+   "net_line_delta": 0
+  },
+  {
+   "id": "W2-H1-F3",
+   "severity": "important",
+   "location": "crates/sc-runtime/src/testing.rs:249",
+   "summary": "A failed GET /health after the listener is already bound (and a failed test client construction at line 222) is reported as RuntimeErrorKind::BindFailed / RUNTIME.BIND_FAILED, 'the listener could not be bound'. DaemonFixture is a public test-util surface, so a consumer's test sees the wrong kind.",
+   "net_line_delta": 0
+  },
+  {
+   "id": "W2-H1-F4",
+   "severity": "minor",
+   "location": "crates/sc-runtime/src/router.rs:56",
+   "summary": "A wrapper struct, an inner struct and a hand-written constructor exist only so the request-id counter starts at 1.",
+   "net_line_delta": -11
+  },
+  {
+   "id": "W2-H1-F5",
+   "severity": "minor",
+   "location": "crates/sc-runtime/src/router.rs:294",
+   "summary": "The health handler is registered twice: here for its document and again as .route(HEALTH, get(health)) at line 283. The path text is also repeated at line 80 and testing.rs:227.",
+   "net_line_delta": -2
+  },
+  {
+   "id": "W2-H1-F6",
+   "severity": "minor",
+   "location": "crates/sc-runtime/src/router.rs:368",
+   "summary": "The same 'media type equals X, ignoring case' test is written three times (router.rs:349-350, router.rs:368-369, mcp_input.rs:39-40).",
+   "net_line_delta": -2
+  },
+  {
+   "id": "W2-H1-F7",
+   "severity": "minor",
+   "location": "crates/sc-runtime/src/builder.rs:423",
+   "summary": "served is an owned boxed future that is dropped at function end anyway; nothing after either drop (lines 423 and 429) depends on the listener being released first, because the caller runs cleanup after serve returns.",
+   "net_line_delta": -2
+  },
+  {
+   "id": "W2-H1-F8",
+   "severity": "minor",
+   "location": "crates/sc-runtime/src/constants.rs:65",
+   "summary": "A separate file and #[path] module hold one constant that only feeds STARTUP_BUDGET, and repeat the value hexide-testing::HANG_GUARD already states. hexide-testing is publish = false, so the published feature cannot import it, but it needs no module of its own.",
+   "net_line_delta": -1
+  },
+  {
+   "id": "W2-H1-F9",
+   "severity": "minor",
+   "location": "docs/plans/phase-j/plan.toml:101",
+   "summary": "sc-runtime is at 1290 production lines by sc-lint line-counts, 55 over its frozen budget (1283 at base 3ecc4f3f, so the overage predates this wave; this wave adds 7). check_crate_budgets.py prints overages without failing (bead run-phase-j.1.20: a trigger, not a gate). F4-F8 recover about 18, leavin",
+   "net_line_delta": 0
+  }
+ ],
+ "net_line_delta": -18
+}
