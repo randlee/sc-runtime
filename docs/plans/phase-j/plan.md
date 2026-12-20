@@ -2,7 +2,7 @@
 
 Drafted 17 Dec 2026; revision 2 on 17 Dec 2026 applies hexide-review 1 (`docs/plans/phase-j/reviews/hexide-review-1-summary.json`; disposition in section 10). Plans PRD `docs/plans/phase-j/ui-presentations-prd.md` section 7.1 (PRD-UI-01..12), the sc-runtime half of section 8, section 9 and the sc-runtime rows of section 12. Intent: `docs/plans/phase-j/intent.md`. Status: draft for Rand; no code is written until the intent and section 9 are approved.
 
-Baselines: sc-runtime `develop@0f9a6b26` (workspace 0.6.0, phase-i merged; crates.io has 0.5.2 as the latest; PRD D11), btit `develop@8dd8499` (read-only), rmcp 3.13.0, axum 0.8.9, tower-http 0.6.11 and tokio-util (both already in the lock, through reqwest and rmcp), cargo-generate 0.25.1, tauri 2.x (btit pins 2.9.5; crates.io has 2.13.1), `@modelcontextprotocol/ext-apps` 2.2.0, `openapi-typescript` 7.13.0, `vite-plugin-singlefile` 2.3.4.
+Baselines: sc-runtime `develop@0f9a6b26` (workspace 0.6.0; v0.6.0 tagged and on crates.io 19 Dec 2026, D11 done), btit `develop@8dd8499` (read-only), rmcp 3.13.0, axum 0.8.9, tower-http 0.6.11 and tokio-util (both already in the lock, through reqwest and rmcp), cargo-generate 0.25.1, tauri 2.x (btit pins 2.9.5; crates.io has 2.13.1), `@modelcontextprotocol/ext-apps` 2.2.0, `openapi-typescript` 7.13.0, `vite-plugin-singlefile` 2.3.4.
 
 Sprint names: j-3 of revision 1 is merged into j-2 (F3); j-8 is split into j-8a and j-8b (F4). The other names are unchanged so review findings stay traceable.
 
@@ -525,7 +525,7 @@ REQ-RUN-0332 appears in phase-c plans but not in `docs/requirements.md`; it is n
 | Smoke tests start a daemon process | NFR-RUN-0010 | Generated CI only, behind the three environment checks |
 | A daemon holding the lock but not yet bound when the desktop starts | `DESKTOP.HOST_FAILED` | Recorded limit (P9) |
 | `openapi-typescript` output for the generic envelope | `Envelope<T>` not generic | j-5 fallback alias over generated shapes |
-| sc-runtime 0.6.0 is not yet on crates.io | btit phase-c and the identity baseline | D11 (Q3) |
+| (closed) 0.6.0 published 19 Dec 2026 | btit phase-c | D11 done |
 
 ## 9. Questions for the owner
 
@@ -535,12 +535,12 @@ Each has the assumption or recommendation the plan is written on.
 |---|---|---|
 | Q1 (D10, F23) | PRD-UI-12, REQ-RUN-0304 and NFR-RUN-0003 cannot all hold once `mcp_app` adds `ServerHandler` methods and desktop hosting passes a token and `on_bound` through `daemon::start`. **A:** Liquid on existing lines, REQ-RUN-0304's locations and cap amended. **B:** whole-file variants of `lib.rs`, `mcp.rs`, `composition.rs`, `main.rs` chosen by the post hook (no Liquid; duplicated lines). **C:** `#[cfg(feature)]` in Rust as for `cron`/`general-db`, `daemon::start` unconditional, PRD-UI-12 relaxed for the files that change. | **Not assumed.** j-0c measures all three with P2, P5, P7 and P10 applied and presents the numbers; D10 is decided before j-7. |
 | Q2 | PRD section 12 omits records the decisions force (section 6.3). | **Assumed** amended in j-1 as consequences of PRD-UI-01..12; no new ids. |
-| Q3 (D11) | 0.6.0 is not on crates.io and has no tag. | **Assumed** D11: published and tagged before phase-j's first code merge, outside phase-j; identity baseline `v0.6.0`, `0f9a6b26` until then. |
+| Q3 (D11) | 0.6.0 publication. | **Done:** v0.6.0 tagged and published 19 Dec 2026 (Rand confirmed). |
 | Q4 | D5. | **Assumed confirmed**; `openapi-typescript` is a standard tool. |
 | Q5 | D6. | **Assumed confirmed**; the npm package has no Vue dependency. |
 | Q6 | D7: one fixed loopback port collides across 10 to 20 apps. | **Assumed** `tcp:127.0.0.1:7600` written in `config/default.json` with a note that each app picks its own; Rand to choose a rule. |
 | Q7 | D8. | **Assumed confirmed** (out of scope). |
-| Q8 | D9. | **Assumed** 0.7.0, npm in lockstep. |
+| Q8 | D9. | **Decided** 0.7.0, npm in lockstep (Rand 19 Dec). |
 | Q9 (F9) | How `op` becomes the request path. **Drop the check:** `op` is put in the path as is (saves about 10 lines; a crafted `op` such as `../health` can reach another route of the same daemon, which the UI can already call). **Percent-encode `op` as one path segment:** no validation code, no traversal, and dotted names stay unchanged. | **Recommend percent-encoding** (smallest change that keeps `op` inside `/ops/`). |
 | Q10 | Claude Desktop extensions run stdio servers; the daemon serves streamable HTTP; stdio clients are out of scope today. | **Decided by j-0b**; default `mcp-remote` (no new code). |
 | Q11 | ADR-TRN-0005 point 4 asks for a later ADR; PRD section 12 says amend. | **Assumed** amend in place, version 1.1.0. |

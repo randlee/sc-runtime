@@ -17,3 +17,7 @@ One line each: decision, source. Full text is at the source; do not reopen witho
 | Committed port map; wizard refuses mapped ports | run-phase-j.3 |
 | Decisions during a phase: architect decides, records, reports; never blocks | Rand 2026-12-15 (hexide-bd-architect step 6) |
 | Plan sprint shape: not one sprint per requirement | Rand 2026-12-19 |
+| Release version 0.7.0 for every crate and the npm package (D9) | Rand 2026-12-19 |
+| INPUT.INVALID envelope for malformed input in sc-runtime (j-2) | Rand 2026-12-19 (keep) |
+| j-A stays one sprint | Rand 2026-12-19 (keep) |
+| Claude Desktop is tested by Rand; no planned work waits for it | Rand 2026-12-19 |

@@ -31,7 +31,7 @@ The line budgets are the expected optimal size of each design. A crate over budg
 | J6 | **Desktop crate** `sc-runtime-desktop`: attach or host, `call`, shutdown on close; errors as `OpError`. | PRD-UI-07 (REQ-DSK-0001) | The function behind `call` returns the same envelope as `POST /ops/<op>` in attached and hosted mode, with no window. |
 | J7 | **Template `ui = web`** and every shared template file: answers, `ui/`, browser serving, parity test, type-drift check, identity test, fixture. | PRD-UI-09..12 (REQ-RUN-0334..0337) | The `ui = web` fixture passes; every 0.6.0 fixture generates byte-identical output. |
 | J8a | **Template `ui = web-desktop`:** `crates/desktop`, `daemon::start` called by both mains, desktop bridge parity, fixture. | PRD-UI-07, 09, 10, 11 | The desktop fixture passes. |
-| J8b | **Template `mcp_app = true`:** the View, its handler methods, fixture. | PRD-UI-08, 09, 10, 11 | The View fixture passes and the View renders in Claude Desktop (Rand's check). |
+| J8b | **Template `mcp_app = true`:** the View, its handler methods, fixture. | PRD-UI-08, 09, 10, 11 | The View fixture passes and the View renders in Claude Desktop (Rand's check, run-phase-j.11; no planned work waits on it, Rand 19 Dec). |
 | J9 | **Release 0.7.0:** combined fixture, crates, the new crate and the npm package through the sc-publish kit; template pins. | REQ-RUN-0701, REQ-RUN-0702 | The combined fixture's desktop, browser and MCP App each call `widget.create` and show the result; `sc-runtime-ui@0.7.0` is on npm and every crate is on crates.io at 0.7.0. |
 
 J3 of revision 1 is merged into J2 (review F3).
