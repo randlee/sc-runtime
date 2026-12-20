@@ -28,7 +28,7 @@ pub async fn run(
     #[cfg(feature = "cron")]
     let (worker_tx, worker_rx) = tokio::sync::oneshot::channel::<(
         CancellationToken,
-        tokio::task::JoinHandle<Result<(), sc_cron::CronError>>,
+        tokio::task::JoinHandle<Option<String>>,
     )>();
     #[cfg(feature = "cron")]
     let mut cron_failure = None;
@@ -50,7 +50,8 @@ pub async fn run(
                     let cancel = cron_cancel;
                     let worker_cancel = cancel.clone();
                     let worker = tokio::spawn(async move { cron.run(worker_cancel).await });
-                    let _ = worker_tx.send((cancel, worker));
+                    let join = tokio::spawn(join_cron_after_cancel(cancel.clone(), worker));
+                    let _ = worker_tx.send((cancel, join));
                 }
                 Ok(state)
             }),
@@ -60,7 +61,11 @@ pub async fn run(
         let result = builder
             .run_with_cleanup_and_bound(on_bound, || async {
                 if let Ok((cancel, worker)) = worker_rx.await {
-                    cron_failure = stop_cron(cancel, worker).await;
+                    cancel.cancel();
+                    cron_failure = match worker.await {
+                        Ok(failure) => failure,
+                        Err(error) => Some(format!("cron join task failed: {error}")),
+                    };
                 }
             })
             .await;
@@ -81,6 +86,15 @@ pub async fn run(
 #[cfg(feature = "cron")]
 fn worker_token(shutdown: &CancellationToken) -> CancellationToken {
     shutdown.child_token()
+}
+
+#[cfg(feature = "cron")]
+async fn join_cron_after_cancel(
+    cancel: CancellationToken,
+    worker: tokio::task::JoinHandle<Result<(), sc_cron::CronError>>,
+) -> Option<String> {
+    cancel.cancelled().await;
+    stop_cron(cancel, worker).await
 }
 
 #[cfg(feature = "cron")]
@@ -351,6 +365,39 @@ mod startup_tests {
         assert!(!worker.is_cancelled());
         shutdown.cancel();
         assert!(worker.is_cancelled());
+    }
+
+    #[cfg(feature = "cron")]
+    #[tokio::test(start_paused = true)]
+    async fn cron_join_deadline_runs_during_daemon_drain() {
+        use std::future::Future;
+        use std::task::Poll;
+
+        let shutdown = tokio_util::sync::CancellationToken::new();
+        let cancel = super::worker_token(&shutdown);
+        let (entered, started) = tokio::sync::oneshot::channel();
+        let (lifetime, mut dropped) = tokio::sync::oneshot::channel::<()>();
+        let worker = tokio::spawn(async move {
+            let _lifetime = lifetime;
+            entered.send(()).expect("worker started");
+            std::future::pending::<Result<(), sc_cron::CronError>>().await
+        });
+        started.await.expect("controlled worker start");
+        let join = super::join_cron_after_cancel(cancel, worker);
+        tokio::pin!(join);
+        shutdown.cancel();
+        std::future::poll_fn(|cx| {
+            assert!(join.as_mut().poll(cx).is_pending());
+            Poll::Ready(())
+        })
+        .await;
+        tokio::time::advance(std::time::Duration::from_secs(31)).await;
+        let failure = join.await.expect("non-cooperative worker is reported");
+        assert_eq!(failure, "cron worker did not stop within 31s");
+        assert!(matches!(
+            dropped.try_recv(),
+            Err(tokio::sync::oneshot::error::TryRecvError::Closed)
+        ));
     }
 
     #[test]
