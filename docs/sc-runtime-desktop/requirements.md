@@ -68,6 +68,7 @@ One crate keeps the desktop shell free of operation logic, so desktop calls retu
 
 **Key Considerations:**
 
+- On a signal, the embedded daemon's cron work is cancelled after the drain, not before, so in-flight requests finish first (wave-architect ruling, hex-arch-1, 20 Dec 2026).
 - `Bridge::attach_or_host` attaches when a daemon answers. `Bridge::call` builds its path with `sc_command::op_path(name: &str) -> Option<String>`, which returns `"/ops/" + name` when `name` satisfies the `OpName` charset (which excludes `/` and `%`) and `None` otherwise; `call` maps `None` to a failure envelope with the code `INPUT.INVALID` and sends no HTTP request. Path building lives with the UI-client contract in `sc-command` (Rand 18 Dec: "isn't this part of how ui clients are built?").
 - The generated desktop app grants the Tauri capability `sc:allow-call`, which maps to the command `plugin:sc|call`.
 - An unreachable daemon is returned by `call` as a failure envelope with the code `DAEMON.NOT_RUNNING`; a host closure whose future returns an `OpError`, with no daemon answering, returns that `OpError` unchanged; `DESKTOP.HOST_FAILED` covers only failures the bridge detects itself, a host panic included; a transport timeout on `call` is returned as a failure envelope with the code `DESKTOP.OUTCOME_UNKNOWN`, whose suggested action is to verify the outcome before retrying (REQ-DSK-0002).
