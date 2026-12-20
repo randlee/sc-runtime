@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 //! Core static UI and input-envelope tests; no listener unless explicitly marked.
 use crate::router::{invalid_input_envelopes, with_runtime_routes, with_ui};
 use axum::{
@@ -164,10 +166,23 @@ async fn wrong_project_method_is_input_invalid() {
 
 #[tokio::test]
 async fn empty_project_rejection_uses_canonical_reason() {
-    let project = OpenApiRouter::new().route("/empty", get(|| async { StatusCode::BAD_REQUEST }));
+    let project = OpenApiRouter::new()
+        .route("/empty", get(|| async { StatusCode::BAD_REQUEST }))
+        .route(
+            "/empty-text",
+            get(|| async {
+                (
+                    StatusCode::BAD_REQUEST,
+                    [("content-type", "text/plain")],
+                    Body::empty(),
+                )
+            }),
+        );
     let router =
         with_runtime_routes(project, false, &tokio_util::sync::CancellationToken::new()).unwrap();
-    assert_input_invalid(response(router, "GET", "/empty").await, "Bad Request").await;
+    for path in ["/empty", "/empty-text"] {
+        assert_input_invalid(response(router.clone(), "GET", path).await, "Bad Request").await;
+    }
 }
 
 async fn assert_input_invalid(result: axum::response::Response, message: &str) {

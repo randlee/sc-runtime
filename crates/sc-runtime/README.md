@@ -51,8 +51,8 @@ Crate-root exports: `Daemon`, `DaemonBuilder`, `DaemonConfig`, `RuntimeError`,
 exact authority), with bracketed IPv6 literals. Names compare without ASCII
 case. Invalid entries fail startup with `RUNTIME.HOST_ENTRY_INVALID`. On TCP,
 a nonempty list rejects an unmatched or absent Host with a 400
-`RUNTIME.HOST_REJECTED` envelope; UDS skips this check. An empty list keeps
-previous behavior and rmcp's own loopback Host policy. A configured list turns
+`RUNTIME.HOST_REJECTED` envelope; UDS skips this check. With `/mcp` mounted, an
+empty list keeps rmcp's default loopback Host policy. A configured list turns
 off rmcp's duplicate check, so one router policy covers `/mcp` too.
 
 Set `ui_dir` to an absolute built UI directory to enable tower-http static

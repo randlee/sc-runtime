@@ -118,8 +118,8 @@ impl<Phase, S, StoresFn, RoutesFn> DaemonBuilder<Phase, S, StoresFn, RoutesFn> {
 
     /// Stops `run` when `token` is cancelled. A second call replaces the first token.
     ///
-    /// Available in every builder state. A token cancelled before binding starts
-    /// shutdown immediately after the bound endpoint is reported.
+    /// Available in every builder state. Cancellation during startup stops it
+    /// before the next stage. Shutdown after binding drains accepted requests.
     #[must_use]
     pub fn shutdown_on(mut self, token: CancellationToken) -> Self {
         self.shutdown = token;
@@ -142,7 +142,7 @@ impl<Phase, S, StoresFn, RoutesFn> DaemonBuilder<Phase, S, StoresFn, RoutesFn> {
 impl DaemonBuilder<NeedStores> {
     /// Stores the closure that opens the project's stores.
     ///
-    /// The closure runs once, after the instance lock is held and before
+    /// The closure runs at most once, after the instance lock is held and before
     /// routes, MCP, or bind. Its error must be [`crate::RuntimeErrorKind::StoresFailed`].
     #[must_use]
     pub fn stores<S, F, Fut>(self, stores: F) -> DaemonBuilder<NeedRoutes, S, F>
@@ -328,25 +328,38 @@ where
             let root = resolve_root(&app, &config)?;
             let endpoint = resolve_endpoint(&app, &config, &root)?;
             let signals = shutdown::install(control.listen_for_signals).await?;
-            *retained_instance = Some(lock::acquire(&root)?);
-            let stores = stores().await?;
-            *stores_for_cleanup = Some(stores.clone());
             let drain = shutdown.child_token();
-            let router =
-                router::with_runtime_routes(routes(stores.clone()), mount.is_some(), &drain)?;
-            let router = match mount {
-                Some(mount) => mount(router, stores, drain.clone()),
-                None => router,
+            let stopping = shutdown::wait(signals, shutdown);
+            tokio::pin!(stopping);
+            let startup = async {
+                *retained_instance = Some(lock::acquire(&root)?);
+                let stores = stores().await?;
+                *stores_for_cleanup = Some(stores.clone());
+                let router =
+                    router::with_runtime_routes(routes(stores.clone()), mount.is_some(), &drain)?;
+                let router = match mount {
+                    Some(mount) => mount(router, stores, drain.clone()),
+                    None => router,
+                };
+                let router = config
+                    .ui_dir
+                    .iter()
+                    .fold(router, |router, dir| router::with_ui(router, dir));
+                let listener = sc_transport::bind(&endpoint)
+                    .await
+                    .map_err(|err| RuntimeError::from_transport(TransportStep::Bind, err))?;
+                Ok::<_, RuntimeError>((router, listener))
             };
-            let router = config
-                .ui_dir
-                .iter()
-                .fold(router, |router, dir| router::with_ui(router, dir));
+            let (router, listener) = tokio::select! {
+                biased;
+                () = &mut stopping => return Ok(()),
+                result = startup => result?,
+            };
             serve(
                 router,
-                &endpoint,
+                listener,
                 &mut control,
-                signals,
+                stopping,
                 serve_logger,
                 drain,
                 allowed_hosts,
@@ -364,16 +377,20 @@ where
 
 async fn serve(
     router: axum::Router,
-    endpoint: &Endpoint,
+    listener: sc_transport::Listener,
     control: &mut RunControl,
-    signals: Option<shutdown::Signals>,
+    stopping: impl Future<Output = ()>,
     logger: SharedCanonicalLog,
     drain_token: CancellationToken,
     allowed_hosts: Vec<axum::http::uri::Authority>,
 ) -> Result<(), RuntimeError> {
     let bind_error = |err| RuntimeError::from_transport(TransportStep::Bind, err);
-    let listener = sc_transport::bind(endpoint).await.map_err(bind_error)?;
     let bound = listener.local_endpoint().map_err(bind_error)?;
+    let allowed_hosts = if matches!(&bound, Endpoint::Tcp(_)) {
+        allowed_hosts
+    } else {
+        Vec::new()
+    };
     if let Some(on_bound) = control.on_bound.take() {
         on_bound(bound);
     }
@@ -385,14 +402,7 @@ async fn serve(
     let metrics = router::RequestMetrics::new();
     let (request_limit, serve_bound) = deadline_limits(control);
     let router = router::with_request_timeout(router, request_limit, drain_token.clone(), drain);
-    let router = router::with_host_check(
-        router,
-        if matches!(endpoint, Endpoint::Tcp(_)) {
-            allowed_hosts
-        } else {
-            Vec::new()
-        },
-    );
+    let router = router::with_host_check(router, allowed_hosts);
     let router = router::with_request_tracking(router, metrics, logger);
     #[cfg(test)]
     let router = if let Some(control) = control.drain_test.take() {
@@ -406,7 +416,7 @@ async fn serve(
 
     let early = tokio::select! {
         result = &mut served => Some(result),
-        () = shutdown::wait(signals, drain_token.clone()) => None,
+        () = stopping => None,
     };
     if let Some(result) = early {
         drop(served);

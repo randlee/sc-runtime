@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 //! The served document is tested against actual liveness and failure responses.
 use axum::{
     Json,

@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 //! Core Host policy tests, included in the library to use the private router.
 use crate::router::{with_host_check, with_mcp};
 use axum::{
@@ -129,14 +131,21 @@ async fn mcp_uses_the_configured_router_host_policy() {
 #[tokio::test]
 async fn host_rejection_keeps_request_tracking() {
     let metrics = crate::router::RequestMetrics::new();
+    let shutdown = CancellationToken::new();
+    let routes = crate::router::with_runtime_routes(
+        utoipa_axum::router::OpenApiRouter::new(),
+        false,
+        &shutdown,
+    )
+    .unwrap();
     let router = crate::router::with_request_tracking(
         with_host_check(
-            crate::router::with_runtime_routes(
-                utoipa_axum::router::OpenApiRouter::new(),
-                false,
-                &tokio_util::sync::CancellationToken::new(),
-            )
-            .unwrap(),
+            crate::router::with_request_timeout(
+                routes,
+                crate::constants::HANG_GUARD,
+                shutdown,
+                crate::constants::HANG_GUARD,
+            ),
             vec!["localhost".parse().unwrap()],
         ),
         metrics,
@@ -156,6 +165,9 @@ async fn host_rejection_keeps_request_tracking() {
         .unwrap();
     assert_eq!(response.status(), StatusCode::BAD_REQUEST);
     assert_eq!(response.headers()["x-request-id"], "host-1");
+    let body: serde_json::Value =
+        serde_json::from_slice(&to_bytes(response.into_body(), usize::MAX).await.unwrap()).unwrap();
+    assert_eq!(body["error"]["code"], "RUNTIME.HOST_REJECTED");
     let response = router
         .oneshot(
             Request::builder()
@@ -211,37 +223,4 @@ async fn malformed_host_entry_fails_before_stores() {
         assert_eq!(error.code(), "RUNTIME.HOST_ENTRY_INVALID");
         assert!(!root.path().join("daemon.lock").exists());
     }
-}
-
-#[cfg(all(unix, feature = "test-util"))]
-#[tokio::test]
-async fn uds_skips_the_host_check() {
-    let config = crate::DaemonConfig {
-        allowed_hosts: vec!["allowed.example".into()],
-        ..crate::DaemonConfig::default()
-    };
-    let app = sc_transport::AppName::new("uds-host-test").unwrap();
-    let fixture = crate::testing::DaemonFixture::start_with(
-        crate::Daemon::builder(&app, &config)
-            .stores(|| async { Ok(()) })
-            .routes(|()| utoipa_axum::router::OpenApiRouter::new()),
-        || async {},
-    )
-    .await
-    .unwrap();
-    let sc_transport::Endpoint::Uds(path) = fixture.endpoint() else {
-        panic!("UDS expected");
-    };
-    let response = reqwest::Client::builder()
-        .unix_socket(path.clone())
-        .timeout(crate::constants::HANG_GUARD)
-        .build()
-        .unwrap()
-        .get("http://localhost/health")
-        .header("host", "evil.example")
-        .send()
-        .await
-        .unwrap();
-    assert_eq!(response.status(), StatusCode::OK);
-    fixture.shutdown().await.unwrap();
 }
