@@ -187,9 +187,6 @@ default = "45871"
 [conditional.'ui == "none"']
 ignore = ["ui"]
 
-[conditional.'ui != "none"']
-ignore = ["ui/src/view.ts", "ui/view.html", "ui/vite.view.config.ts", "ui/test/view-host.html", "ui/test/view.spec.ts"]
-
 [conditional.'ui != "web-desktop"']
 ignore = [
     "crates/desktop",
@@ -200,4 +197,4 @@ ignore = [
 ]
 
 [conditional.'mcp_app == false']
-ignore = ["crates/daemon/src/view.rs", "ui/src/view.ts", "ui/view.html", "ui/vite.view.config.ts", "ui/test/view-host.html", "ui/test/view.spec.ts"]
+ignore = ["crates/daemon/src/view.rs", "crates/daemon/tests/view.rs", "ui/src/view.ts", "ui/view.html", "ui/vite.view.config.ts", "ui/test/view-host.html", "ui/test/view.spec.ts"]
