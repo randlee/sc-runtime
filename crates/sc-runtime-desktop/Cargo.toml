@@ -16,7 +16,7 @@ sc-command.workspace = true
 sc-runtime = { version = "0.6.0", path = "../sc-runtime" }
 sc-transport.workspace = true
 tauri = { version = "=2.13.1", default-features = false }
-tokio = { version = "1", features = ["sync"] }
+tokio = { version = "1", features = ["sync", "time"] }
 tokio-util = "0.7"
 serde_json = "1"
 
@@ -32,7 +32,7 @@ axum = { version = "0.8.9", features = ["json"] }
 utoipa-axum = "=0.3.0"
 tempfile = "3"
 hexide-testing = { path = "../hexide-testing", features = ["tokio"] }
-tokio = { version = "1", features = ["macros", "rt-multi-thread", "time"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "time", "test-util"] }
 
 [target.'cfg(windows)'.dev-dependencies]
 socket2 = "0.6"
