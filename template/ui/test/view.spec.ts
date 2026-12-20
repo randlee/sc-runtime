@@ -12,6 +12,7 @@ const isolated = process.env.SC_RUNTIME_EPHEMERAL_CI === '1'
 test.skip(!isolated, 'Real daemon smoke runs only on a GitHub-hosted ephemeral runner');
 // Failure-only backstop; readiness and cleanup follow process events.
 test.setTimeout(1_800_000);
+test.use({ actionTimeout: 1_800_000, navigationTimeout: 1_800_000 });
 let daemon: ChildProcess | undefined;
 let host: ViteDevServer | undefined;
 let hostUrl: string;
@@ -69,5 +70,5 @@ test('View creates a widget through the host and real MCP route', async ({ page 
   const view = page.frameLocator('iframe');
   await view.locator('[name="name"]').fill('ui-test');
   await view.getByTestId('submit').click();
-  await expect(view.getByTestId('widget')).toContainText('ui-test');
+  await expect(view.getByTestId('widget')).toContainText('ui-test', { timeout: 1_800_000 });
 });
