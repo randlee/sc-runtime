@@ -1013,7 +1013,7 @@ EventError. The rest of this panic/error rule remains in force; moving an
 existing expect into command without this amendment would violate it.
 
 **Status:** Active  
-**Version:** 1.0.0  
+**Version:** 1.1.0  
 
 ### Requirement Statement
 
@@ -1038,8 +1038,9 @@ commented exception. Test code (`#[cfg(test)]` modules and
   return a serialization-error response.
 - When a conversion fails inside `into_mcp`, `into_mcp` MUST return
   `Err(McpError)`.
-- `IntoMcp::into_mcp` MUST be the only public function of `sc-command`
-  that returns a `Result`, apart from the serde implementations.
+- `IntoMcp::into_mcp` and `Ops::build` MUST be the only public functions
+  of `sc-command` that return a `Result`, apart from the serde
+  implementations.
 
 **MUST NOT statements:**
 
@@ -1067,8 +1068,14 @@ only). Two `sc-command` signatures are the recorded exception, because a
 third-party crate dictates them: `sc_command::IntoMcp::into_mcp` returns
 `Result<CallToolResult, McpError>` with rmcp's `ErrorData` (imported as
 `McpError`), which is what an rmcp `#[tool]` function must return; and
-axum's `IntoResponse::into_response` is infallible. `into_mcp` is the only
-fallible public function this document requires of `sc-command`. v0.1 does
+axum's `IntoResponse::into_response` is infallible. `into_mcp` and `Ops::build` are the only
+fallible public functions this document requires of `sc-command`.
+`Ops::build(self) -> Result<Built<S>, OpError>` reports duplicate or
+prefix-conflicting operation names (code `OPS.DUPLICATE_NAME`, kind
+`invalid_input`) instead of panicking; `Ops::add` cannot fail, and
+`OpName::new` and `ViewUri::new` are non-panicking `const fn`s returning
+`Option`, so an invalid literal bound in a `const` item is a compile error
+in the caller (owner decision, 2026-12-19). v0.1 does
 not add an `sc-command` error enum. No function required by
 [REQ-CMD-0001](requirements.md) through [REQ-CMD-0006](requirements.md)
 originates an error other than through serde or rmcp.
@@ -1089,5 +1096,6 @@ originates an error other than through serde or rmcp.
    completes without panicking.
 5. Inspection of the public API of `crates/sc-command/src`: apart from the
    `serde::Serialize` and `serde::Deserialize` implementations, whose error
-   types serde dictates, the only public function returning a `Result` is
-   `IntoMcp::into_mcp`, and its error type is rmcp's `McpError`.
+   types serde dictates, the only public functions returning a `Result` are
+   `IntoMcp::into_mcp`, whose error type is rmcp's `McpError`, and
+   `Ops::build`, whose error type is `OpError`.
