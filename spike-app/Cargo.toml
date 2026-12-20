@@ -52,4 +52,3 @@ sc-cron = { path = "../crates/sc-cron" }
 sc-cron-sqlite-tests = { path = "../crates/sc-cron-sqlite-tests" }
 sc-runtime-db-sqlite = { path = "../crates/sc-runtime-db-sqlite" }
 hexide-testing = { path = "../crates/hexide-testing" }
-tauri-spike-policy = { path = "../crates/tauri-spike-policy" }

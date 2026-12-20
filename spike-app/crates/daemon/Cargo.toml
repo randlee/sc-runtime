@@ -17,7 +17,7 @@ name = "daemon"
 default = ["general-db"]
 
 general-db = []
-cron = ["dep:sc-cron", "dep:sc-invoke", "dep:monty-invoke", "dep:monty-types", "dep:async-trait", "dep:tokio-util"]
+cron = ["dep:sc-cron", "dep:sc-invoke", "dep:monty-invoke", "dep:monty-types", "dep:async-trait"]
 
 [dependencies]
 api-types = { package = "widget-app-types", path = "../api-types", version = "0.1.1", features = ["schema"] }
@@ -37,7 +37,7 @@ sc-invoke = { workspace = true, optional = true }
 monty-invoke = { workspace = true, optional = true }
 monty-types = { workspace = true, optional = true }
 async-trait = { workspace = true, optional = true }
-tokio-util = { workspace = true, optional = true }
+tokio-util.workspace = true
 axum = { version = "0.8.9", features = ["http1", "json", "tokio"] }
 
 serde.workspace = true

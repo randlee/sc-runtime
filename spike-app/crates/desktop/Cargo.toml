@@ -1,0 +1,16 @@
+[package]
+name = "widget-app-desktop"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+tauri = { version = "=2.13.1", default-features = false, features = ["wry", "x11"] }
+daemon = { package = "widget-app-daemon", path = "../daemon", default-features = false }
+tauri-plugin-sc = { path = "../tauri-plugin-sc" }
+sc-transport.workspace = true
+serde_json.workspace = true
+tokio-util.workspace = true
+
+[build-dependencies]
+tauri-build = "=2.8.1"

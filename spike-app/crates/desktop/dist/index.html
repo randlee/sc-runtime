@@ -1,0 +1,6 @@
+<!doctype html>
+<title>Widget Spike</title>
+<button id="close">Close</button>
+<script>
+document.querySelector('#close').onclick = () => window.__TAURI__.window.getCurrentWindow().close();
+</script>

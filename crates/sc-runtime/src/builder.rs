@@ -111,6 +111,18 @@ impl<Phase, S, StoresFn, RoutesFn> DaemonBuilder<Phase, S, StoresFn, RoutesFn> {
         self
     }
 
+    pub fn shutdown_on(mut self, token: tokio_util::sync::CancellationToken) -> Self {
+        let (mut trigger, receiver) = tokio::sync::oneshot::channel();
+        tokio::spawn(async move {
+            tokio::select! {
+                () = token.cancelled() => { let _ = trigger.send(()); }
+                () = trigger.closed() => {}
+            }
+        });
+        self.control.shutdown = Some(receiver);
+        self
+    }
+
     #[cfg(feature = "test-util")]
     pub(crate) fn with_instance_root(mut self, root: PathBuf) -> Self {
         self.config.transport.instance_root = Some(root);

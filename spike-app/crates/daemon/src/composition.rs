@@ -12,6 +12,15 @@ pub async fn run(
     transport_name: &sc_transport::AppName,
     observability: &crate::observability::Observability,
 ) -> Result<(), String> {
+    run_with_shutdown(config, transport_name, observability, None).await
+}
+
+pub async fn run_with_shutdown(
+    config: &crate::AppConfig,
+    transport_name: &sc_transport::AppName,
+    observability: &crate::observability::Observability,
+    shutdown: Option<tokio_util::sync::CancellationToken>,
+) -> Result<(), String> {
     let targets = crate::store_targets(config, transport_name)
         .map_err(|error| crate::agent_error::transport_error(&error))?;
     #[cfg(feature = "cron")]
@@ -59,6 +68,10 @@ pub async fn run(
             crate::routes::router(state.stores)
         });
         
+    let builder = match shutdown {
+        Some(token) => builder.shutdown_on(token),
+        None => builder,
+    };
     #[cfg(feature = "cron")]
     {
         let result = builder

@@ -1,0 +1,9 @@
+{
+  "productName": "Widget Spike",
+  "identifier": "com.example.widget-spike",
+  "build": {"frontendDist": "dist"},
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [{"label": "main", "title": "Widget Spike"}]
+  }
+}

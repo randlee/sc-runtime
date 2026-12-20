@@ -15,6 +15,7 @@ members = [
     "crates/sc-cron-sqlite-tests",
     "crates/sc-runtime-db-sqlite",
     "crates/hexide-testing",
+    "crates/tauri-spike-policy",
 ]
 
 [workspace.package]
