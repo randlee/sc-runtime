@@ -306,6 +306,41 @@ exit 0
         for name in ("sc-config", "sc-transport", "sc-command", "sc-runtime"):
             self.assertIn(str((ROOT / "crates" / name).resolve().as_posix()), text)
 
+    def test_ui_assets_are_prebuilt_before_lint_when_required(self):
+        self.install_success_stubs()
+        self.stub("node", "#!/bin/sh\nexit 0\n")
+        self.stub("npm", "#!/bin/sh\nexit 0\n")
+        cases = (
+            ("none", False, []),
+            ("web", False, []),
+            ("web-desktop", False, ["just ui-install", "just ui-build"]),
+            ("web", True, ["just ui-install", "just ui-build"]),
+        )
+        for ui, mcp_app, prebuild in cases:
+            with self.subTest(ui=ui, mcp_app=mcp_app):
+                self.log.unlink(missing_ok=True)
+                answers = {**self.base, "ui": ui, "mcp_app": mcp_app}
+                if ui != "none":
+                    answers["port"] = 45871
+                completed = self.invoke(answers=answers, dest_name=f"{ui}-{mcp_app}")
+                self.assertEqual(completed.returncode, 0, completed.stderr)
+                recipes = [
+                    line
+                    for line in self.log.read_text(encoding="utf-8").splitlines()
+                    if line.startswith("just ")
+                ]
+                self.assertEqual(
+                    recipes,
+                    [
+                        "just setup",
+                        *prebuild,
+                        "just lint",
+                        "just test",
+                        "just build-cli",
+                        "just build-daemon",
+                    ],
+                )
+
     def test_values_failure_stops_before_cargo(self):
         self.install_success_stubs()
         blocked = self.root / "not-a-directory"

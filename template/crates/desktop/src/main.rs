@@ -1,6 +1,9 @@
 use std::process::ExitCode;
 
-use daemon::composition::{endpoint, start};
+use daemon::{
+    agent_error::format_agent_error,
+    composition::{endpoint, start},
+};
 use sc_runtime_desktop::{Bridge, plugin};
 use tauri::{Manager, WebviewWindowBuilder};
 
@@ -26,27 +29,14 @@ fn main() -> ExitCode {
 }
 
 async fn open(app: &tauri::AppHandle) -> Result<(), String> {
-    let bridge = Bridge::attach_or_host(endpoint(None)?, |shutdown, on_bound| {
-        start(None, shutdown, on_bound)
-    })
-    .await
-    .map_err(|error| {
-        daemon::agent_error::format_agent_error(
-            error.code.as_str(),
-            error.message,
-            error
-                .suggested_action
-                .as_deref()
-                .unwrap_or("check daemon configuration and retry"),
-        )
-    })?;
+    let bridge = Bridge::attach_or_host(endpoint(None)?, |stop, bound| start(None, stop, bound))
+        .await
+        .map_err(|error| format_agent_error(error.code.as_str(), error.message, ""))?;
     app.manage(bridge);
-    let window = app
-        .config()
-        .app
-        .windows
+    let windows = &app.config().app.windows;
+    let window = windows
         .first()
-        .ok_or("DESKTOP.WINDOW main window configuration is missing")?;
+        .ok_or("DESKTOP.WINDOW missing main window")?;
     WebviewWindowBuilder::from_config(app, window)
         .and_then(WebviewWindowBuilder::build)
         .map_err(|error| format!("DESKTOP.WINDOW {error}"))?;
