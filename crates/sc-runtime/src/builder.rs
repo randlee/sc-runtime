@@ -472,6 +472,49 @@ mod tests {
     use utoipa_axum::router::OpenApiRouter;
 
     #[tokio::test]
+    async fn startup_shutdown_cancels_tasks_spawned_by_mount() {
+        let root = tempfile::tempdir().unwrap();
+        let mut config = DaemonConfig {
+            endpoint_flag: Some("tcp:127.0.0.1:0".into()),
+            ..DaemonConfig::default()
+        };
+        config.transport.instance_root = Some(root.path().to_owned());
+        let app = AppName::new("startup-mount-cancel-test").unwrap();
+        let shutdown = CancellationToken::new();
+        let (entered, mut stores_started) = oneshot::channel();
+        let (release, released) = oneshot::channel();
+        let (mounted, task) = oneshot::channel();
+        let mut builder = Daemon::builder(&app, &config)
+            .stores(move || async move {
+                entered.send(()).unwrap();
+                released.await.unwrap();
+                Ok(())
+            })
+            .routes(|()| OpenApiRouter::new())
+            .shutdown_on(shutdown.clone());
+        builder.control.listen_for_signals = false;
+        builder.mount = Some(Box::new(move |router, (), drain| {
+            mounted.send(tokio::spawn(drain.cancelled_owned())).unwrap();
+            router
+        }));
+
+        let mut run = std::pin::pin!(builder.run());
+        assert!(futures_util::poll!(run.as_mut()).is_pending());
+        stores_started.try_recv().expect("store setup started");
+        shutdown.cancel();
+        release.send(()).unwrap();
+        tokio::time::timeout(crate::constants::HANG_GUARD, async {
+            run.await.expect("daemon shuts down successfully");
+            task.await
+                .expect("mount ran")
+                .await
+                .expect("task cancelled");
+        })
+        .await
+        .expect("startup shutdown finishes the mount task");
+    }
+
+    #[tokio::test]
     async fn shutdown_during_store_setup_waits_for_bind_and_retains_cleanup_resources() {
         let root = tempfile::tempdir().unwrap();
         let mut config = DaemonConfig {
