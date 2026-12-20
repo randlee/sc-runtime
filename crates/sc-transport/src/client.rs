@@ -55,8 +55,7 @@ impl Client {
     /// Returns [`TransportError::Request`] when the reqwest client cannot be
     /// built, or on a non-Unix target when `endpoint` is a UDS path.
     pub fn new(endpoint: Endpoint) -> Result<Self, TransportError> {
-        let (connect, request) = default_timeouts();
-        Self::with_timeouts(endpoint, connect, request)
+        Self::with_timeouts(endpoint, CONNECT_TIMEOUT, REQUEST_TIMEOUT)
     }
 
     /// Sets the whole-request timeout while keeping the default connect policy.
@@ -217,10 +216,6 @@ impl Client {
     }
 }
 
-fn default_timeouts() -> (std::time::Duration, std::time::Duration) {
-    (CONNECT_TIMEOUT, REQUEST_TIMEOUT)
-}
-
 impl std::fmt::Debug for Client {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("Client")
@@ -261,15 +256,10 @@ fn body_preview(bytes: &[u8]) -> String {
 }
 
 fn classify(endpoint: &Endpoint, err: reqwest::Error) -> TransportError {
-    let timeout = err.is_timeout();
-    let down = !timeout && is_daemon_down(&err);
-    classify_parts(endpoint, timeout, down, err.to_string())
-}
-
-fn classify_parts(endpoint: &Endpoint, timeout: bool, down: bool, cause: String) -> TransportError {
-    if timeout {
+    let cause = err.to_string();
+    if err.is_timeout() {
         TransportError::timed_out(endpoint.clone(), cause)
-    } else if down {
+    } else if is_daemon_down(&err) {
         TransportError::daemon_not_running(endpoint.clone(), cause)
     } else {
         TransportError::request(endpoint.clone(), cause)
@@ -389,7 +379,7 @@ mod tests {
     #[test]
     fn production_timeouts_are_two_seconds() {
         assert_eq!(
-            super::default_timeouts(),
+            (super::CONNECT_TIMEOUT, super::REQUEST_TIMEOUT),
             (
                 std::time::Duration::from_secs(2),
                 std::time::Duration::from_secs(2)

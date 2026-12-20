@@ -211,10 +211,7 @@ async fn bind_uds(path: &Path) -> Result<Listener, TransportError> {
     {
         Err(TransportError::unsupported_endpoint(
             Endpoint::Uds(path.to_path_buf()),
-            format!(
-                "UDS endpoints are not supported on this platform ({})",
-                endpoint_lock_path(path).display()
-            ),
+            "UDS endpoints are not supported on this platform",
         ))
     }
 }
@@ -252,6 +249,7 @@ fn bind_uds_blocking(path: PathBuf) -> Result<Listener, TransportError> {
     })
 }
 
+#[cfg(unix)]
 fn endpoint_lock_path(socket: &Path) -> PathBuf {
     let mut name = socket.as_os_str().to_owned();
     name.push(".lock");

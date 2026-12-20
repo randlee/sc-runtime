@@ -190,6 +190,10 @@ async fn windows_uds_bind_reports_unsupported_endpoint() {
         "{err:?}"
     );
     assert_eq!(err.code(), sc_transport::CODE_UNSUPPORTED_ENDPOINT);
+    assert_eq!(
+        err.detail(),
+        "UDS endpoints are not supported on this platform"
+    );
     assert!(err.recovery().contains("tcp:"), "{}", err.recovery());
 }
 
