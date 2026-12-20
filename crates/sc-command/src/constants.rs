@@ -4,9 +4,6 @@
 use crate::ErrorKind;
 
 #[cfg(feature = "server")]
-/// MIME type for an MCP App HTML view.
-pub const MCP_APP_MIME: &str = "text/html;profile=mcp-app";
-#[cfg(feature = "server")]
 pub(crate) const MCP_APP_EXTENSION: &str = "io.modelcontextprotocol/ui";
 
 #[cfg(feature = "schema")]
@@ -46,6 +43,9 @@ pub const DUPLICATE_NAME_CODE: &str = "OPS.DUPLICATE_NAME";
 #[cfg(feature = "server")]
 pub(crate) const SERIALIZATION_MESSAGE: &str = "response envelope could not be serialized";
 
+#[cfg(feature = "server")]
+pub(crate) const SERIALIZATION_FAILURE_BODY: &[u8] = br#"{"version":"1","ok":false,"data":null,"error":{"kind":"internal","code":"ENVELOPE.SERIALIZATION","message":"response envelope could not be serialized","details":null,"suggested_action":null}}"#;
+
 /// Stable code for a payload whose `Serialize` implementation fails.
 pub const SERIALIZATION_CODE: &str = "ENVELOPE.SERIALIZATION";
 
@@ -53,6 +53,18 @@ pub const SERIALIZATION_CODE: &str = "ENVELOPE.SERIALIZATION";
 /// Wire `suggested_action` for [`SERIALIZATION_CODE`].
 ///
 pub(crate) const SERIALIZATION_RECOVERY: &str = "Return a payload that serializes to JSON. The HTTP edge responds 500 with this code and does not panic. The MCP edge returns rmcp ErrorData internal error carrying this code and does not panic.";
+
+#[cfg(feature = "schema")]
+pub(crate) fn openapi_object(schema: serde_json::Value) -> utoipa::openapi::schema::Object {
+    use utoipa::openapi::schema::{ObjectBuilder, Type};
+
+    serde_json::from_value(schema).unwrap_or_else(|error| {
+        ObjectBuilder::new()
+            .schema_type(Type::Null)
+            .description(Some(format!("Invalid sc-command wire schema: {error}")))
+            .build()
+    })
+}
 
 #[cfg(all(test, feature = "schema"))]
 mod tests {

@@ -67,21 +67,12 @@ impl ErrorKind {
             Self::Internal => 500,
         }
     }
-
-    const fn wire_name(self) -> &'static str {
-        match self {
-            Self::InvalidInput => "invalid_input",
-            Self::NotFound => "not_found",
-            Self::Conflict => "conflict",
-            Self::Unavailable => "unavailable",
-            Self::Internal => "internal",
-        }
-    }
 }
 
 impl fmt::Display for ErrorKind {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(self.wire_name())
+        let value = serde_json::to_value(self).map_err(|_| fmt::Error)?;
+        formatter.write_str(value.as_str().ok_or(fmt::Error)?)
     }
 }
 
@@ -188,7 +179,7 @@ impl OpError {
     /// Wire text of `suggested_action` when remediation projects to a
     /// non-empty recovery step.
     #[must_use]
-    fn suggested_action(&self) -> Option<&str> {
+    pub fn suggested_action(&self) -> Option<&str> {
         self.remediation.as_ref().and_then(wire_suggestion)
     }
 
@@ -274,7 +265,7 @@ struct OpErrorRef<'a> {
     code: &'a ErrorCode,
     message: &'a str,
     details: Value,
-    suggested_action: Value,
+    suggested_action: Option<&'a str>,
 }
 
 #[derive(Deserialize)]
@@ -316,7 +307,7 @@ impl Serialize for OpError {
             code: &self.code,
             message: &self.message,
             details: details_json(self.details.as_deref(), self.remediation.as_ref()),
-            suggested_action: suggestion_json(self.suggested_action()),
+            suggested_action: self.suggested_action(),
         }
         .serialize(serializer)
     }
@@ -337,13 +328,6 @@ fn wire_suggestion(remediation: &Remediation) -> Option<&str> {
             if step.is_empty() { None } else { Some(step) }
         }
         Remediation::NotRecoverable { .. } => None,
-    }
-}
-
-fn suggestion_json(suggestion: Option<&str>) -> Value {
-    match suggestion {
-        None => Value::Null,
-        Some(text) => Value::String(text.to_owned()),
     }
 }
 
@@ -382,29 +366,26 @@ fn remediation_from_wire(value: &Value) -> Result<Option<Remediation>, String> {
 }
 
 #[cfg(feature = "schema")]
+fn error_kind_schema() -> serde_json::Map<String, Value> {
+    serde_json::Map::from_iter([
+        ("type".into(), serde_json::json!("string")),
+        ("enum".into(), serde_json::json!(ALL_KINDS)),
+    ])
+}
+
+#[cfg(feature = "schema")]
 impl schemars::JsonSchema for ErrorKind {
     fn schema_name() -> std::borrow::Cow<'static, str> {
         "ErrorKind".into()
     }
     fn json_schema(_: &mut schemars::SchemaGenerator) -> schemars::Schema {
-        serde_json::Map::from_iter([
-            ("type".into(), serde_json::json!("string")),
-            (
-                "enum".into(),
-                ALL_KINDS.iter().map(|kind| kind.wire_name()).collect(),
-            ),
-        ])
-        .into()
+        error_kind_schema().into()
     }
 }
 #[cfg(feature = "schema")]
 impl utoipa::PartialSchema for ErrorKind {
     fn schema() -> utoipa::openapi::RefOr<utoipa::openapi::schema::Schema> {
-        use utoipa::openapi::schema::{ObjectBuilder, Type};
-        ObjectBuilder::new()
-            .schema_type(Type::String)
-            .enum_values(Some(ALL_KINDS.iter().map(|kind| kind.wire_name())))
-            .into()
+        crate::constants::openapi_object(error_kind_schema().into()).into()
     }
 }
 #[cfg(feature = "schema")]
@@ -438,42 +419,8 @@ impl schemars::JsonSchema for OpError {
 #[cfg(feature = "schema")]
 impl utoipa::PartialSchema for OpError {
     fn schema() -> utoipa::openapi::RefOr<utoipa::openapi::schema::Schema> {
-        use utoipa::openapi::schema::{AdditionalProperties, ObjectBuilder, Ref, SchemaType, Type};
-
-        let mut schema = ObjectBuilder::new()
-            .schema_type(Type::Object)
-            .additional_properties(Some(AdditionalProperties::FreeForm(false)));
-        for key in OP_ERROR_KEYS {
-            schema = schema.required(key);
-        }
-        schema
-            .property("kind", Ref::from_schema_name("ErrorKind"))
-            .property("code", ObjectBuilder::new().schema_type(Type::String))
-            .property("message", ObjectBuilder::new().schema_type(Type::String))
-            .property(
-                "details",
-                ObjectBuilder::new().schema_type(
-                    [
-                        Type::Object,
-                        Type::Array,
-                        Type::String,
-                        Type::Number,
-                        Type::Boolean,
-                        Type::Null,
-                    ]
-                    .into_iter()
-                    .collect::<SchemaType>(),
-                ),
-            )
-            .property(
-                "suggested_action",
-                ObjectBuilder::new().schema_type(
-                    [Type::String, Type::Null]
-                        .into_iter()
-                        .collect::<SchemaType>(),
-                ),
-            )
-            .into()
+        let kind = serde_json::json!({"$ref": "#/components/schemas/ErrorKind"});
+        crate::constants::openapi_object(op_error_schema(kind).into()).into()
     }
 }
 #[cfg(feature = "schema")]

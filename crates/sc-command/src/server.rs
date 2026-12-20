@@ -1,8 +1,6 @@
 //! HTTP and MCP conversions. Compiled only with feature `server`.
 
-#![cfg(feature = "server")]
-
-use crate::constants::{SERIALIZATION_MESSAGE, SERIALIZATION_RECOVERY};
+use crate::constants::{SERIALIZATION_FAILURE_BODY, SERIALIZATION_MESSAGE, SERIALIZATION_RECOVERY};
 
 use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
@@ -129,5 +127,17 @@ fn failure_body(error: &serde_json::Error) -> Vec<u8> {
     )
     .with_details(serde_json::json!({ "cause": error.to_string() }))
     .with_suggestion(SERIALIZATION_RECOVERY);
-    serde_json::to_vec(&Envelope::<()>::failure(error)).unwrap_or_default()
+    serde_json::to_vec(&Envelope::<()>::failure(error))
+        .unwrap_or_else(|_| SERIALIZATION_FAILURE_BODY.to_vec())
+}
+
+#[cfg(test)]
+#[test]
+fn static_serialization_failure_preserves_the_wire_contract() {
+    let envelope: Envelope<()> = serde_json::from_slice(SERIALIZATION_FAILURE_BODY).unwrap();
+    assert_eq!(envelope.version(), crate::ENVELOPE_VERSION);
+    let error = envelope.into_result().unwrap_err();
+    assert_eq!(error.kind, ErrorKind::Internal);
+    assert_eq!(error.code.as_str(), SERIALIZATION_CODE);
+    assert_eq!(error.message, SERIALIZATION_MESSAGE);
 }

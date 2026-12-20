@@ -126,10 +126,7 @@ impl<S: Send + Sync + 'static> Ops<S> {
         let tool = tool_name(&name);
         if self.names.iter().any(|other| {
             let name = other.as_str();
-            dotted == name
-                || is_prefix(dotted, name)
-                || is_prefix(name, dotted)
-                || tool_name(other) == tool
+            is_prefix(dotted, name) || is_prefix(name, dotted) || tool_name(other) == tool
         }) {
             self.duplicate.get_or_insert(name);
             return self;

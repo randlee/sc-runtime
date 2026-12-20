@@ -20,7 +20,7 @@
     "build": "tsc -p .",
     "test": "vitest run",
     "format:check": "prettier --check src test",
-    "lint": "prettier --check src test && tsc --noEmit -p ."
+    "lint": "npm run format:check && tsc --noEmit -p ."
   },
   "devDependencies": {
     "openapi-typescript": "7.13.0",
