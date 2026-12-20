@@ -6,9 +6,6 @@ minimum_version = "0.8.9"
 name = "view-build"
 command = ["just", "build-view"]
 
-[[tool.sc-lint.test]]
-name = "view-build"
-command = ["just", "build-view"]
 {% endif %}
 
 [[tool.sc-lint.lint]]

@@ -3,21 +3,100 @@ set -euo pipefail
 
 if [[ ${1:-} == install ]]; then
     sudo apt-get update
-    sudo apt-get install -y libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev xvfb xauth webkitgtk-webdriver
+    sudo apt-get install -y libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev xvfb xauth webkit2gtk-driver strace
     cargo install tauri-driver --version 2.2.0 --locked
     exit
 fi
 
+for tool in strace timeout xvfb-run tauri-driver WebKitWebDriver; do
+    if ! command -v "$tool" >/dev/null; then
+        echo "DESKTOP.SMOKE_TOOL_MISSING: $tool; run native-smoke.sh install" >&2
+        exit 1
+    fi
+done
 cargo build -p {{project-name}}-desktop
 target_dir=$(cargo metadata --no-deps --format-version 1 | python3 -c 'import json, sys; print(json.load(sys.stdin)["target_directory"])')
 export SC_DESKTOP_BINARY="$target_dir/debug/{{project-name}}-desktop"
-exec xvfb-run -a bash -s <<'BASH'
-set -euo pipefail
-tauri-driver --native-driver /usr/bin/WebKitWebDriver &
-driver_pid=$!
-trap 'kill "$driver_pid" || true' EXIT
-for port in 4445 4444; do
-    curl --fail --silent --show-error --retry 20 --retry-all-errors --retry-delay 1 --max-time 5 "http://127.0.0.1:$port/status"
-done
-node --test ui/test/desktop.spec.ts
-BASH
+# tauri-driver emits no readiness event; trace the drivers' actual listen calls.
+exec timeout 1800s xvfb-run -a python3 - <<'PYDRIVER'
+import os
+import re
+import signal
+import socket
+import subprocess
+import sys
+import threading
+from pathlib import Path
+
+
+def select_ports():
+    sockets = [socket.socket(), socket.socket()]
+    try:
+        for sock in sockets:
+            sock.bind(('127.0.0.1', 0))
+        return [sock.getsockname()[1] for sock in sockets]
+    finally:
+        for sock in sockets:
+            sock.close()
+
+
+def stop(driver, reader):
+    try:
+        children = Path(f'/proc/{driver.pid}/task/{driver.pid}/children').read_text().split()
+        for child in children:
+            try:
+                os.kill(int(child), signal.SIGTERM)
+            except ProcessLookupError:
+                pass
+    except FileNotFoundError:
+        pass
+    driver.wait()
+    reader.join()
+
+
+while True:
+    port, native_port = select_ports()
+    driver = subprocess.Popen(
+        ['strace', '-f', '-yy', '-e', 'trace=execve,bind,listen', 'tauri-driver',
+         '--port', str(port), '--native-port', str(native_port),
+         '--native-driver', '/usr/bin/WebKitWebDriver'],
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        text=True, bufsize=1, start_new_session=True,
+    )
+    ready = threading.Event()
+    ports = set()
+    errors = []
+
+    def observe():
+        native_pid = None
+        for line in driver.stdout:
+            sys.stderr.write(line)
+            match = re.search(r'^\[pid\s+(\d+)\].*execve\("/usr/bin/WebKitWebDriver"', line)
+            if match:
+                native_pid = match.group(1)
+            match = re.search(r'listen\(.*TCP:\[[^]]*:(\d+)\].*\)\s*=\s*0\b', line)
+            if match and int(match.group(1)) in (port, native_port):
+                ports.add(int(match.group(1)))
+                if ports == {port, native_port}:
+                    ready.set()
+            if (('EADDRINUSE' in line and ('bind(' in line or 'bind resumed' in line))
+                    or 'can not listen to address' in line
+                    or (native_pid and re.search(r'^\[pid\s+' + native_pid + r'\].*\+\+\+ (exited|killed)', line))):
+                errors.append(line.strip())
+                ready.set()
+        ready.set()
+
+    reader = threading.Thread(target=observe, daemon=True)
+    reader.start()
+    ready.wait()
+    if errors or ports != {port, native_port}:
+        stop(driver, reader)
+        print(f"WebDriver bind failed; retrying with fresh ports: {errors}, bound={sorted(ports)}", file=sys.stderr)
+        continue
+    try:
+        env = dict(os.environ, SC_WEBDRIVER_PORT=str(port))
+        subprocess.run(['node', '--test', 'ui/test/desktop.spec.ts'], env=env, check=True)
+    finally:
+        stop(driver, reader)
+    break
+PYDRIVER

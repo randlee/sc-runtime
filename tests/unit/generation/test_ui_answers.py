@@ -1,6 +1,7 @@
 """Generated UI answers retain their required defaults and boundaries."""
 
 import json
+import subprocess
 import tempfile
 import tomllib
 import unittest
@@ -13,6 +14,70 @@ ROOT = Path(__file__).resolve().parents[3]
 
 
 class UiAnswersTests(unittest.TestCase):
+    def test_direct_generation_rejects_invalid_mcp_app_combinations(self):
+        base = json.loads((ROOT / "wizard/fixtures/sqlite-ui-web.json").read_text())
+        for ui, mcp in (("web", False), ("none", True)):
+            with (
+                self.subTest(ui=ui, mcp=mcp),
+                tempfile.TemporaryDirectory() as temporary,
+            ):
+                answers = base | {"ui": ui, "mcp": mcp, "mcp_app": True}
+                if ui == "none":
+                    answers.pop("port", None)
+                values = driver.write_values(answers)
+                try:
+                    with self.assertRaises(subprocess.CalledProcessError) as failure:
+                        cargo_generate(
+                            ROOT,
+                            Path(temporary) / "app",
+                            answers["project_name"],
+                            values,
+                        )
+                finally:
+                    values.unlink()
+                self.assertIn(
+                    "mcp_app requires mcp and a UI",
+                    failure.exception.stdout + failure.exception.stderr,
+                )
+
+    def test_setup_owns_required_ui_prebuild(self):
+        fixture = ROOT / "wizard/fixtures/sqlite-ui-desktop.json"
+        base = json.loads(fixture.read_text())
+        for ui, mcp_app, expected in (
+            ("web-desktop", False, "just ui-build"),
+            ("web-desktop", True, "just ui-build"),
+            ("web", True, "just build-view"),
+        ):
+            with (
+                self.subTest(ui=ui, mcp_app=mcp_app),
+                tempfile.TemporaryDirectory() as temporary,
+            ):
+                answers = base | {"ui": ui, "mcp_app": mcp_app}
+                project = Path(temporary) / "app"
+                values = driver.write_values(answers)
+                try:
+                    cargo_generate(ROOT, project, answers["project_name"], values)
+                finally:
+                    values.unlink()
+                setup = subprocess.run(
+                    ["just", "--dry-run", "setup"],
+                    cwd=project,
+                    text=True,
+                    capture_output=True,
+                    check=True,
+                )
+                self.assertIn("just ui-install", setup.stdout + setup.stderr)
+                self.assertIn(expected, setup.stdout + setup.stderr)
+                commands = setup.stdout + setup.stderr
+                if mcp_app:
+                    self.assertLess(
+                        commands.index("just build-view"), commands.index("api_bless")
+                    )
+                if ui == "web-desktop":
+                    self.assertLess(
+                        commands.index("api_bless"), commands.index("just ui-build")
+                    )
+
     def test_web_ui_source_is_copied_without_liquid_substitution(self):
         answers = json.loads((ROOT / "wizard/fixtures/sqlite-ui-web.json").read_text())
         with tempfile.TemporaryDirectory(prefix="ui-copy-") as temporary:
