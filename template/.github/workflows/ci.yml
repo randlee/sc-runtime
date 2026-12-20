@@ -11,6 +11,45 @@ jobs:
   project:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+{% if db == "postgres" or db == "mysql" or db == "sqlite-postgres" or db == "sqlite-mysql" %}
+    services:
+{% if db == "postgres" or db == "sqlite-postgres" %}
+      postgres:
+        image: postgres:16.11
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: widgets
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+{% endif %}
+{% if db == "mysql" or db == "sqlite-mysql" %}
+      mysql:
+        image: mysql:8.0.44
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: widgets
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -uroot -proot --silent"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 20
+{% endif %}
+    env:
+{% if db == "postgres" or db == "sqlite-postgres" %}
+      POSTGRES_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/widgets?sslmode=disable
+      REQUIRE_POSTGRES: "1"
+{% endif %}
+{% if db == "mysql" or db == "sqlite-mysql" %}
+      MYSQL_DATABASE_URL: mysql://root:root@127.0.0.1:3306/widgets
+      REQUIRE_MYSQL: "1"
+{% endif %}
+{% endif %}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -24,6 +63,9 @@ jobs:
         uses: extractions/setup-just@dd310ad5a97d8e7b41793f8ef055398d51ad4de6 # v2
         with:
           just-version: '1.58.0'
+
+      - name: Install tbls
+        run: just tbls-install
 
       - name: Setup
         run: just setup

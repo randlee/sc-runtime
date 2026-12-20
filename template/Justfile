@@ -9,6 +9,7 @@ python := if os_family() == "windows" { "python" } else { "python3" }
 default: lint
 
 setup:
+    just tbls-install
     {% raw %}{{python}}{% endraw %} .sc-lint/bootstrap.py setup --config sc-lint.toml
     cargo run -p {{project-name}}-daemon --example api_bless -- --if-missing
 
@@ -39,3 +40,38 @@ api-bless:
 
 api-check:
     cargo test -p {{project-name}}-daemon --test api_snapshots
+
+# Install the pinned tbls release, checking the archive before extraction.
+tbls-install:
+    python3 tools/tbls-install.py
+
+# Bless and check snapshots through the same migrated-store tests.
+schema-bless: (_schema-run "bless")
+
+schema-check: (_schema-run "check")
+
+[private]
+_schema-run mode:
+    #!/usr/bin/env python3
+    import os, subprocess, tempfile, tomllib
+    from pathlib import Path
+    engines = [name for name in ("sqlite", "postgres", "mysql") if Path(f"crates/store-{name}/Cargo.toml").is_file()]
+    if engines:
+        env = os.environ.copy()
+        env.setdefault("SC_TBLS", str(Path("tools/bin/tbls").resolve()))
+        if not Path(env["SC_TBLS"]).is_file():
+            raise SystemExit("TBLS.MISSING: run just tbls-install or set SC_TBLS")
+        for engine in engines:
+            if engine != "sqlite":
+                key = f"{engine.upper()}_DATABASE_URL"
+                if not env.get(key):
+                    raise SystemExit(f"SCHEMA.DATABASE_URL_MISSING: {key}")
+                env[f"REQUIRE_{engine.upper()}"] = "1"
+        env["SC_SCHEMA_MODE"] = "{% raw %}{{mode}}{% endraw %}"
+        with tempfile.TemporaryDirectory(prefix="schema-check-") as temporary:
+            env["SC_SCHEMA_TMP"] = temporary
+            packages = []
+            for engine in engines:
+                manifest = tomllib.loads(Path(f"crates/store-{engine}/Cargo.toml").read_text())
+                packages.extend(["-p", manifest["package"]["name"]])
+            subprocess.run(["cargo", "test", *packages, "membership_matches_migrated_schema", "--", "--nocapture", "--test-threads=1"], env=env, check=True)

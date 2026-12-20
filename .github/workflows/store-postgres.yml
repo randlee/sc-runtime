@@ -65,7 +65,7 @@ jobs:
           --health-retries 5
     env:
       # sqlx.toml names this variable. The CLI flags below pass the same URL.
-      POSTGRES_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/store_postgres
+      POSTGRES_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/store_postgres?sslmode=disable
       REQUIRE_POSTGRES: "1"
     steps:
       - name: Checkout
@@ -76,6 +76,10 @@ jobs:
 
       - name: Resolve runtime crates from checkout
         run: python3 scripts/new_project.py --patch-checkout template
+
+      - name: Install pinned tbls
+        working-directory: template
+        run: python3 tools/tbls-install.py
 
       - name: Install sqlx-cli
         run: cargo install sqlx-cli --version 0.9.0 --locked --no-default-features --features postgres,rustls,sqlx-toml
