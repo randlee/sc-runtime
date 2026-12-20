@@ -64,17 +64,9 @@ jobs:
         if: hashFiles('ui/package.json') != ''
         run: npm --prefix ui install
 
-      - name: Check and build UI
-        if: hashFiles('ui/package.json') != ''
-        run: npm --prefix ui run check:types && npm --prefix ui run build && npm --prefix ui test
-
       - name: Install Playwright browser
         if: hashFiles('ui/test/smoke.spec.ts') != ''
         run: npm --prefix ui exec playwright -- install --with-deps chromium
-
-      - name: UI smoke test
-        if: hashFiles('ui/test/smoke.spec.ts') != ''
-        run: npm --prefix ui run test:e2e
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@1.98.1
@@ -91,6 +83,20 @@ jobs:
 
       - name: Setup
         run: just setup
+
+      - name: Check and build UI
+        if: hashFiles('ui/package.json') != ''
+        run: just ui-types && npm --prefix ui run check:types && npm --prefix ui run build && npm --prefix ui test
+
+      - name: Build daemon for UI smoke test
+        if: hashFiles('ui/test/smoke.spec.ts') != ''
+        run: cargo build -p {{project-name}}-daemon
+
+      - name: UI smoke test
+        if: hashFiles('ui/test/smoke.spec.ts') != ''
+        env:
+          SC_RUNTIME_EPHEMERAL_CI: "1"
+        run: npm --prefix ui run test:e2e
 
       - name: Lint
         run: just lint
