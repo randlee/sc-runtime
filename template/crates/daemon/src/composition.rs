@@ -449,6 +449,54 @@ mod startup_tests {
     use super::resolve_ui_path;
 
     #[test]
+    fn structured_runtime_and_transport_errors_keep_exact_library_recovery() {
+        let error = sc_runtime::RuntimeError::stores_failed(
+            "STORE.OPEN",
+            "opening application stores failed",
+            "repair the database path",
+            Some("permission denied".to_owned()),
+        );
+        assert_eq!(
+            super::runtime_error(&error).to_string(),
+            "STORE.OPEN opening application stores failed: permission denied — repair the database path"
+        );
+        let error = sc_runtime::RuntimeError::stores_failed(
+            "STORE.OPEN",
+            "opening stores failed",
+            "repair stores",
+            None,
+        );
+        assert_eq!(
+            super::runtime_error(&error).to_string(),
+            "STORE.OPEN opening stores failed — repair stores"
+        );
+        let error = "invalid-endpoint"
+            .parse::<sc_transport::Endpoint>()
+            .expect_err("endpoint rejected");
+        assert_eq!(
+            super::transport_error(&error).to_string(),
+            "TRANSPORT.INVALID_ENDPOINT invalid-endpoint: endpoint must start with uds: or tcp: — Use uds:<path> or tcp:<socket-addr>."
+        );
+    }
+
+    #[test]
+    fn empty_transport_subjects_omit_the_separator_in_agent_text() {
+        let cases = [
+            (
+                sc_transport::AppName::new("").unwrap_err(),
+                "APP.INVALID_NAME name is empty; use 1..=64 bytes of ASCII letters, digits, '-' or '_' — Use 1 to 64 bytes of ASCII letters, digits, '-', and '_'.",
+            ),
+            (
+                "".parse::<sc_transport::Endpoint>().unwrap_err(),
+                "TRANSPORT.INVALID_ENDPOINT endpoint text is empty — Use uds:<path> or tcp:<socket-addr>.",
+            ),
+        ];
+        for (error, expected) in cases {
+            assert_eq!(super::transport_error(&error).to_string(), expected);
+        }
+    }
+
+    #[test]
     fn startup_error_preserves_cron_and_observability_failures() {
         let mut primary = super::StartupError::new("RUNTIME.LOCK_HELD", "lock held", "retry");
         primary.secondary = Some("CRON.WORKER_FAILED worker failure — inspect cron".into());
@@ -499,6 +547,11 @@ mod startup_tests {
                 .secondary
                 .unwrap()
                 .contains("DAEMON.OBSERVABILITY_SHUTDOWN")
+        );
+        let primary_only = super::StartupError::new("RUNTIME.BIND_FAILED", "occupied", "retry");
+        assert_eq!(
+            super::finish_startup(Err(primary_only.clone()), Ok(())),
+            Err(primary_only)
         );
         let only = super::finish_startup(Ok(()), Err(shutdown())).unwrap_err();
         assert_eq!(only.code, "DAEMON.OBSERVABILITY_SHUTDOWN");
