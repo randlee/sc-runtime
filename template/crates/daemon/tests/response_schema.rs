@@ -6,7 +6,6 @@ use axum::{
     body::{Body, to_bytes},
     http::Request,
 };
-use sc_runtime::{Daemon, DaemonConfig, testing::DaemonFixture};
 use serde_json::{Value, json};
 use tower::ServiceExt;
 
@@ -38,21 +37,7 @@ async fn every_route_response_matches_declared_schema() {
     let described = serde_json::to_value(described).expect("API description JSON");
     assert_eq!(described["paths"], spec["paths"]);
     assert_eq!(described["components"], spec["components"]);
-    let app = sc_transport::AppName::new(daemon::APP_NAME).expect("app name");
-    let config = DaemonConfig::default();
-    #[cfg(not(unix))]
-    let config = DaemonConfig {
-        endpoint_flag: Some("tcp:127.0.0.1:0".to_owned()),
-        ..config
-    };
-    let fixture = DaemonFixture::start_with(
-        Daemon::builder(&app, &config)
-            .stores(|| async { Ok(()) })
-            .routes(move |()| router),
-        || async {},
-    )
-    .await
-    .expect("runtime router");
+    let fixture = project.serve().await.expect("runtime router");
 
     for (path, item) in spec["paths"].as_object().expect("paths") {
         let Some(operation) = item.get("post") else {
@@ -170,7 +155,7 @@ async fn seed_cron(project: &project::Project) -> Vec<i64> {
                 job: sc_invoke::Job {
                     kind: sc_invoke::JobKind::new(&item.job.kind).expect("job kind"),
                     spec: item.job.spec,
-                    timeout: std::time::Duration::from_secs(item.job.timeout.secs),
+                    timeout: item.job.timeout,
                 },
                 input: item.input,
             })

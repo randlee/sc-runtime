@@ -8,6 +8,10 @@
 // the MySQL store is generated.
 #![recursion_limit = "256"]
 
+#[cfg(test)]
+#[path = "../tests/support/hang_guard.rs"]
+mod hang_guard;
+
 use std::process::ExitCode;
 
 use clap::Parser;
@@ -52,7 +56,7 @@ fn usage(err: clap::Error) -> ExitCode {
         .unwrap_or("invalid arguments");
     eprintln!(
         "{}",
-        daemon::agent_error::format_agent_error("CLI.USAGE", cause, "run with --help")
+        api_types::agent_line("CLI.USAGE", cause, "run with --help")
     );
     ExitCode::from(2)
 }
@@ -67,7 +71,7 @@ mod tests {
     use super::{CancellationToken, report_bound};
 
     fn startup_line(err: &ConfigError) -> String {
-        daemon::agent_error::format_agent_error(err.code(), err.cause(), err.recovery())
+        api_types::agent_line(err.code(), err.cause(), err.recovery())
     }
 
     fn assert_library_line(err: &ConfigError) {
@@ -106,7 +110,7 @@ mod tests {
         let weak = std::sync::Arc::downgrade(&observability.logger());
         let app = sc_transport::AppName::new(daemon::APP_NAME).expect("app");
         let error = tokio::time::timeout(
-            std::time::Duration::from_secs(5),
+            crate::hang_guard::HANG_GUARD,
             daemon::composition::run(
                 &config,
                 &app,
@@ -161,7 +165,7 @@ mod tests {
         .unwrap_or_else(|error| panic!("logger: {error}"));
         let weak = std::sync::Arc::downgrade(&observability.logger());
         let error = tokio::time::timeout(
-            std::time::Duration::from_secs(5),
+            crate::hang_guard::HANG_GUARD,
             daemon::composition::run(
                 &config,
                 &app,

@@ -142,25 +142,29 @@ async fn early_error_drops_unused_startup_sender_before_cleanup() {
 }
 
 #[tokio::test]
-async fn shutdown_during_store_open_runs_cleanup_and_releases_lock() {
+async fn shutdown_during_store_open_binds_before_cleanup_and_releases_lock() {
     let dir = tempfile::tempdir().expect("root");
     let config = rooted_config(dir.path());
     let stop = tokio_util::sync::CancellationToken::new();
     let (entered, mut opening) = oneshot::channel();
     let (release, held) = oneshot::channel::<()>();
     let (cleaned, mut cleanup) = oneshot::channel();
+    let (bound, mut ready) = oneshot::channel();
     let run = Daemon::builder(&app(), &config)
         .stores(move || async move {
             entered.send(()).expect("store-open witness");
             held.await.expect("test holds store startup");
             Ok(())
         })
-        .routes(|()| panic!("shutdown must stop before routing"))
+        .routes(|()| OpenApiRouter::new())
         .shutdown_on(stop.clone())
         .with_control(RunControl::detached())
         .run_with_cleanup_and_bound(
-            |_| panic!("shutdown must stop before binding"),
-            move || async move { cleaned.send(()).expect("cleanup witness") },
+            move |endpoint| bound.send(endpoint).expect("bound witness"),
+            move || async move {
+                ready.try_recv().expect("binding precedes cleanup");
+                cleaned.send(()).expect("cleanup witness");
+            },
         );
     let mut run = std::pin::pin!(run);
     assert!(futures_util::poll!(run.as_mut()).is_pending());
@@ -173,14 +177,21 @@ async fn shutdown_during_store_open_runs_cleanup_and_releases_lock() {
     );
 
     stop.cancel();
+    assert!(futures_util::poll!(run.as_mut()).is_pending());
+    assert!(!release.is_closed(), "shutdown retains pending store setup");
+    assert!(matches!(
+        cleanup.try_recv(),
+        Err(oneshot::error::TryRecvError::Empty)
+    ));
     assert!(
-        matches!(
-            futures_util::poll!(run.as_mut()),
-            std::task::Poll::Ready(Ok(()))
-        ),
-        "shutdown must complete while stores are still held"
+        crate::lock::acquire(dir.path()).is_err(),
+        "startup still owns lock"
     );
-    assert!(release.is_closed(), "shutdown must drop the stores future");
+    release.send(()).expect("allow stores to finish");
+    tokio::time::timeout(HANG_GUARD, run.as_mut())
+        .await
+        .expect("released startup and cleanup guard")
+        .expect("clean shutdown");
     cleanup
         .try_recv()
         .expect("cleanup completed before returning");
@@ -241,7 +252,7 @@ async fn shutdown_on_stops_run() {
 }
 
 #[tokio::test]
-async fn cancelled_token_stops_startup_before_bind() {
+async fn cancelled_token_starts_shutdown_after_bind() {
     let dir = tempfile::tempdir().unwrap();
     let config = rooted_config(dir.path());
     let token = tokio_util::sync::CancellationToken::new();
@@ -252,11 +263,14 @@ async fn cancelled_token_stops_startup_before_bind() {
         .expect("shutdown hang guard")
         .expect("run task")
         .expect("clean shutdown");
-    assert!(matches!(
-        ready.try_recv(),
-        Err(oneshot::error::TryRecvError::Closed)
-    ));
-    assert!(!dir.path().join("daemon.lock").exists());
+    ready
+        .try_recv()
+        .expect("pre-cancelled token still reports binding");
+    assert!(dir.path().join("daemon.lock").exists());
+    assert!(
+        crate::lock::acquire(dir.path()).is_ok(),
+        "cleanup releases lock"
+    );
 }
 
 #[tokio::test]

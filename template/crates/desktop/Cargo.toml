@@ -10,6 +10,7 @@ publish.workspace = true
 rust-version.workspace = true
 
 [dependencies]
+api-types = { path = "../api-types", version = "0.1.1" }
 daemon = { path = "../daemon", version = "0.1.1" }
 sc-runtime-desktop.workspace = true
 tauri.workspace = true
