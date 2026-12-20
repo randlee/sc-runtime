@@ -108,7 +108,7 @@ The generated `desktop` has no edge to `sc-config`, `sc-transport` or `sc-runtim
 
 ## 3. Budgets
 
-Production lines as sc-lint counts them. Headroom is about 15% on the phase-j addition only (the phase-h precedent for an existing crate), rounded up to 10. **Before Rand freezes anything, j-1 replaces every "baseline" below with `sc-lint lint line-counts` output at the j-1 commit and compares it with an independent count (code-growth guideline section 4).** Whether `crates/sc-runtime/src/testing.rs` (feature `test-util`, counted by sc-lint today) counts is Q16.
+Production lines as sc-lint counts them. Headroom is about 15% on the phase-j addition only (the phase-h precedent for an existing crate), rounded up to 10. **Before Rand freezes anything, j-1 replaces every "baseline" below with `sc-lint lint line-counts` output at the j-1 commit.** Whether `crates/sc-runtime/src/testing.rs` (feature `test-util`, counted by sc-lint today) counts is Q16.
 
 | Crate or package | Baseline (provisional) | Phase-j addition | Budget (provisional) | How the addition was estimated |
 |---|---|---|---|---|
@@ -116,14 +116,13 @@ Production lines as sc-lint counts them. Headroom is about 15% on the phase-j ad
 | `sc-command` | 815 (review count) | +140 (j-4a: Envelope components 15, Ops 80; j-4: mcp_app 45) | baseline + 160 (provisional; j-1, run-phase-j.1.18) | `ViewUri` with validation 12, `resource` 8, `contents` 8, `tool_meta` 6, `capabilities` 8, `MIME` and glue 3. The `envelope_openapi` example is outside `src/` and not counted. |
 | `sc-runtime-desktop` (new) | 0 | +150 | 180 (no op-name check, Q9 ruling) | `Bridge` struct 5; `attach_or_host` 45; `call` 25; `shutdown` 15; plugin and command 35; exit hook 15; module glue 10. `DesktopError` and `Mode` removed (F8, F10). |
 | `sc-transport` | 1,024 | 0 | 1,024 (frozen at baseline) | P1. |
-| every other workspace crate | sc-lint at j-1 | 0 | frozen at baseline, or the existing phase-h target where one exists | F17: every crate has an entry. |
+| every other workspace crate | sc-lint at j-1 | 0 | frozen at baseline, or the existing phase-h target where one exists | |
 | npm `sc-runtime-ui`, hand-written `src/*.ts` (non-blank, non-comment; `src/generated/` excluded as generated output) | 0 | +128 | 150 | `-32602` mapping 8 (P19); `AppClient` 5, `Host` 15, `httpClient` 25, `tauriClient` 12, `mcpClient` 25, `fakeClient` 20, `toolName` 3, index and constants 15. `Envelope`/`OpError` are generated (P13). |
 | Template additions | | Rust: `daemon/src/view.rs` 35, `desktop/src/main.rs` 30, `daemon::start`/`endpoint` about 40 moved from `main.rs`; TypeScript/Vue: entry points 3 x 12, screens 70, parity script 40 | Q17 | Compared with `template/crates/daemon/src/routes.rs` (164 lines for three routes). |
 
 Budget mechanics (j-1):
 - `docs/plans/phase-j/plan.toml` holds one frozen `[[reduce]]` entry per workspace crate (phase-h entries carried forward) and the npm package; the `crate-budgets` lint in `sc-lint.toml` points to it (NFR-RUN-0102: this PR merges before code scored against it).
-- `scripts/check_crate_budgets.py` also fails on a workspace crate with no entry (F17). Today it checks only listed crates.
-- `sc-runtime-desktop`'s entry (value frozen by Rand at j-1 approval) is added in j-6's PR, together with the crate, because the script fails on an entry with no crate and on a crate with no entry (F18). This adds a first entry; it does not change a budget, so NFR-RUN-0102 is not crossed.
+- `sc-runtime-desktop`'s entry is added when Rand freezes its value.
 - The npm package is counted by sc-lint if it reads `.ts`; otherwise `check_crate_budgets.py` counts `packages/sc-runtime-ui/src` excluding `src/generated/` (Q15).
 
 ## 4. Waves and sprints
@@ -216,9 +215,9 @@ Goal: every record change in section 6 is in the repo before code, judge-jev fin
 
 Files: `docs/sc-runtime/requirements.md`, `docs/sc-runtime/architecture.md`, `docs/sc-transport/architecture.md`, `docs/sc-command/requirements.md`, `docs/sc-runtime-desktop/requirements.md` (new), `docs/sc-runtime-ui/requirements.md` (new), `docs/requirements.md`, `docs/architecture.md`, `docs/mcp-app-layer-prd.md`, `docs/prd/sc-runtime-prd.md`, `docs/framework-charter.md`, `docs/plans/phase-j/plan.toml` (new), `scripts/check_crate_budgets.py` (fail on a crate with no entry), `scripts/tests` or `tests/unit/test_check_crate_budgets.py` (cases: crate with no entry fails; entry with no crate fails), `sc-lint.toml` (`crate-budgets` path).
 
-Tests: `tests/unit/test_check_crate_budgets.py`; `just lint gates`.
+Tests: `just lint gates`.
 
-Exit: sc-lint baseline for every crate recorded in `plan.toml` with the independent count beside it; Rand decides Q16 and freezes the budgets; judge-jev clean on changed records; this PR merges before j-2, j-4 and j-5 open.
+Exit: sc-lint baseline for every crate recorded in `plan.toml`; Rand decides Q16 and freezes the budgets; judge-jev clean on changed records; this PR merges before j-2, j-4 and j-5 open.
 
 #### j-2 sc-runtime lifecycle and HTTP surface (PRD-UI-01..05)
 
@@ -595,8 +594,8 @@ These replace the assumptions above where they differ.
 | F14 | Applied | P13: the example writes; the test only compares. |
 | F15 | Applied | P18: `SC_UI_NODE` and the installed UI are declared inputs; named failures; no skip. |
 | F16 | Owner question | Q16; j-1 baselines from sc-lint before freezing. |
-| F17 | Applied | Section 3: every crate has an entry; the script fails on a crate without one. |
-| F18 | Applied | j-6 adds the crate's budget entry in its PR. |
+| F17 | Withdrawn | Ceremony review CQA-F001: no observed defect; Rand's freeze names every crate. |
+| F18 | Withdrawn | CQA-F001: the new crate's entry is added at Rand's freeze. |
 | F19 | Owner question | Q17; recommend budgeting the combined rendered fixture. |
 | F20 | Applied | P5: feature dropped, `ui_dir` unconditional (smaller than an error path); default 11 departure stated. |
 | F21 | Applied | P6: resolved once against the config file's directory in `daemon::start`; sc-runtime rejects a relative path. |
