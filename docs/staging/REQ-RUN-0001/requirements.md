@@ -1,9 +1,9 @@
 # Requirement: Repository layout: one workspace and its library crates
 
 **Status:** Active  
-**Version:** 0.2.0  
+**Version:** 0.3.0  
 **Created:** 2026-09-19  
-**Last Updated:** 2026-12-19  
+**Last Updated:** 2026-12-20  
 **Owner:** Rand Lee  
 
 ---
@@ -28,10 +28,9 @@ Member table. Amended 2026-10-25 ([ADR-RUN-0012](../../architecture.md)) and in 
 | `crates/sc-invoke` | `sc-invoke` | `Invoker` trait, registry, process and Python invokers |
 | `crates/monty-invoke` | `monty-invoke` | Monty invoker through the `Invoker` trait |
 | `crates/sc-cron` | `sc-cron` | thin async scheduler: schedule table, due-time loop, six commands; runs jobs through registered invokers |
-| `crates/hexide-testing` | `hexide-testing` | test tools: one hang guard, virtual time, guarded waits, declared child environments |
 | `crates/sc-config-py` | `sc-config-py` | Python binding of `sc-config`, shipped only as the `sc-config` wheel; [REQ-CFGPY-0001](../../sc-config-py/requirements.md) |
 
-Notes on the table: `sc-runtime-db-sqlite` is not a store the generated daemon opens and is not a template dependency. The generated daemon may depend on `sc-cron` only through the optional `cron` feature fixed by [REQ-RUN-0301](../../requirements.md); feature-off generated builds do not link it. There is no cron command adapter crate: the cron commands are `sc-cron` methods ([ADR-RUN-0025](../../architecture.md)). `sc-observability` and `sc-observability-otlp` are not workspace members. `examples/spike` is not a member ([REQ-RUN-0376](../REQ-RUN-0376/requirements.md)). Sprint a-5 deleted `crates/sc-command/lint-edge/` when `crates/sc-runtime` landed.
+Notes on the table: `sc-runtime-db-sqlite` is not a store the generated daemon opens and is not a template dependency. The generated daemon may depend on `sc-cron` only through the optional `cron` feature fixed by [REQ-RUN-0301](../../requirements.md); feature-off generated builds do not link it. There is no cron command adapter crate: the cron commands are `sc-cron` methods ([ADR-RUN-0025](../../architecture.md)). `sc-observability` and `sc-observability-otlp` are not workspace members. `examples/spike` is not a member ([REQ-RUN-0376](../REQ-RUN-0376/requirements.md)). Sprint a-5 deleted `crates/sc-command/lint-edge/` when `crates/sc-runtime` landed. `hexide-testing` is published from the hexide repository and used as a crates.io dev-dependency, not a member.
 
 **MUST statements:**
 

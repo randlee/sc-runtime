@@ -298,6 +298,15 @@ fn io_kind(err: &reqwest::Error) -> Option<std::io::ErrorKind> {
 mod tests {
     use super::body_preview;
 
+    #[test]
+    fn request_timeout_defaults_to_two_seconds_and_accepts_handler_deadline() {
+        let client = super::Client::new(crate::Endpoint::Tcp(([127, 0, 0, 1], 0).into())).unwrap();
+        assert_eq!(client.request_timeout, std::time::Duration::from_secs(2));
+
+        let client = client.with_request_timeout(crate::HANDLER_TIMEOUT);
+        assert_eq!(client.request_timeout, std::time::Duration::from_secs(30));
+    }
+
     #[tokio::test]
     async fn configured_request_timeout_expires_a_pending_request() {
         let client = super::Client::new(crate::Endpoint::Tcp(([127, 0, 0, 1], 0).into()))

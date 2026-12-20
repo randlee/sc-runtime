@@ -112,6 +112,7 @@ pub const sc_transport::CODE_REQUEST: &str
 pub const sc_transport::CODE_RESPONSE_DECODE: &str
 pub const sc_transport::CODE_TIMED_OUT: &str
 pub const sc_transport::CODE_UNSUPPORTED_ENDPOINT: &str
+pub const sc_transport::HANDLER_TIMEOUT: core::time::Duration
 pub async fn sc_transport::bind(&sc_transport::Endpoint) -> core::result::Result<sc_transport::Listener, sc_transport::TransportError>
 pub fn sc_transport::instance_root(&sc_transport::AppName) -> core::result::Result<std::path::PathBuf, sc_transport::TransportError>
 pub fn sc_transport::resolve_endpoint(&sc_transport::AppName, core::option::Option<&std::ffi::os_str::OsStr>, core::option::Option<&std::ffi::os_str::OsStr>, &sc_transport::TransportConfig) -> core::result::Result<sc_transport::Endpoint, sc_transport::TransportError>

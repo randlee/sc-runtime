@@ -1,16 +1,16 @@
 ## REQ-RT-0027: Drain bound and request timeouts
 
 **Status:** Active  
-**Version:** 1.0.0  
+**Version:** 1.0.1  
 **Created:** 2026-09-19  
-**Last Updated:** 2026-12-19  
+**Last Updated:** 2026-12-20  
 **Owner:** Rand Lee  
 
 ### Requirement Statement
 
 **MUST statements:**
 
-- When a handler runs longer than 30 seconds, the router MUST answer its request with the existing 503 failure envelope with code `RUNTIME.REQUEST_TIMEOUT`.
+- When a handler runs longer than `sc_transport::HANDLER_TIMEOUT`, the router MUST answer its request with the existing 503 failure envelope with code `RUNTIME.REQUEST_TIMEOUT`.
 - When the drain bound expires before an in-flight handler finishes, `run` MUST answer its request with the existing 503 failure envelope with code `RUNTIME.DRAIN_TIMEOUT`.
 - When the drain bound expires, `run` MUST continue the shutdown sequence.
 
@@ -20,7 +20,7 @@
 
 ### Rationale
 
-A handler that never finishes must not hold a request open forever or stop the daemon from shutting down. In both cases the handler future is dropped. The 30-second request-handler timeout and the 30-second drain bound, and their wire outcomes, are existing runtime behaviour; Phase B observability reports them but does not change them. After drain expiry a signal-initiated `run()` still returns `Ok(())` ([REQ-RT-0025](../REQ-RT-0025/requirements.md)).
+A handler that never finishes must not hold a request open forever or stop the daemon from shutting down. In both cases the handler future is dropped. The 30-second request-handler timeout and the 30-second drain bound, and their wire outcomes, are existing runtime behaviour; Phase B observability reports them but does not change them. The request-handler timeout is `sc_transport::HANDLER_TIMEOUT` (30 seconds, [REQ-TRN-0007](../../../sc-transport/requirements.md)), so clients set their request timeout from the same published value (owner ruling, 2026-12-20). After drain expiry a signal-initiated `run()` still returns `Ok(())` ([REQ-RT-0025](../REQ-RT-0025/requirements.md)).
 
 ### Success Criteria
 

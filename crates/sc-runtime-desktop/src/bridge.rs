@@ -127,11 +127,8 @@ async fn client_or_stop(
 }
 
 fn daemon_client(endpoint: Endpoint) -> Result<Client, TransportError> {
-    Ok(Client::new(endpoint)?.with_request_timeout(DAEMON_HANDLER_TIMEOUT))
+    Ok(Client::new(endpoint)?.with_request_timeout(sc_transport::HANDLER_TIMEOUT))
 }
-
-// Keep aligned with the runtime's 30-second handler deadline.
-const DAEMON_HANDLER_TIMEOUT: Duration = Duration::from_secs(30);
 
 async fn wait_ready(
     ready: oneshot::Receiver<Endpoint>,
@@ -223,11 +220,6 @@ mod tests {
         );
         assert!(stop.is_cancelled());
         finished_rx.await.expect("host completed before return");
-    }
-
-    #[test]
-    fn client_uses_the_canonical_handler_deadline() {
-        assert_eq!(DAEMON_HANDLER_TIMEOUT, Duration::from_secs(30));
     }
 
     #[tokio::test]
