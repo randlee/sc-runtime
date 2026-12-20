@@ -38,3 +38,29 @@ fn example_document_is_deterministic_and_has_exact_components() {
         ]
     );
 }
+
+#[test]
+fn typed_success_matches_the_committed_envelope_with_typed_data() {
+    use utoipa::ToSchema;
+
+    let baseline: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../packages/sc-runtime-ui/schema/envelope.openapi.json"
+    ))
+    .unwrap();
+    let mut expected = baseline["components"]["schemas"]["EnvelopeSuccess"].clone();
+    expected["properties"]["data"] = serde_json::json!({"type": "string"});
+
+    let mut components = Vec::new();
+    sc_command::Envelope::<String>::schemas(&mut components);
+    let (_, success) = components
+        .into_iter()
+        .find(|(name, _)| name == "EnvelopeSuccess_String")
+        .expect("typed success schema");
+    let mut actual = serde_json::to_value(success).unwrap();
+    expected.sort_all_objects();
+    actual.sort_all_objects();
+    assert_eq!(
+        serde_json::to_vec(&actual).unwrap(),
+        serde_json::to_vec(&expected).unwrap()
+    );
+}
