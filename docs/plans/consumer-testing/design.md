@@ -345,7 +345,31 @@ Pass:
 
 ### Results
 
-_(empty — filled by the spike on `spike/consumer-testing`)_
+Spike: branch `spike/consumer-testing` at 1fcd499. Full results are in `docs/plans/consumer-testing/spike-results.md` on that branch.
+
+- **Generated app:** db=sqlite, mcp=true and cron=false, generated from develop. Develop's template has no `ui` answer, so ui=web couldn't be tested.
+- **Tests:** 78 passed before and 82 after, with clippy clean.
+- **Mutation checks:** a wrong error code, a wrong error kind and a removed `/ready` route each make the new suite fail.
+- **Lines removed:** 2,802 to 2,598 app test lines, 204 lines (7%). Two thirds of that came from the engine store contract, which is the weakest fit.
+- **Library cost:** about 1,020 lines in sc-runtime.
+- **New checks the old tests lacked:** the strict four-key envelope, the HTTP status derived from the error kind, `x-request-id`, and 4xx/404 on malformed or unknown requests.
+- **Coverage lost:**
+  - two transport tests became Unix-only, because `DaemonStub` has UDS only;
+  - `timed_out_vector` wasn't moved, because the stub has no never-answer mode;
+  - postgres/mysql aren't converted;
+  - one test per suite rather than one per operation.
+- **Gaps the spike found:**
+  - sc-runtime has no runtime operation registry, so the app lists its operations again and a new route with no case goes unnoticed;
+  - `store_conformance!` names the template's schema-crate API, so it can't be tested inside sc-runtime.
+- **Changes to production code:** none made public. One `cfg(feature = "testing")` `pub(crate)` method, `DaemonBuilder::assemble_in_process`, shares assembly with `run` and takes no lock. It needs an NFR-RUN-0010 ruling. The alternative is an ungated `pub(crate) assemble`.
+
+What the spike means for the design:
+- The REST contract suite and `DaemonStub` work. They are worth having for the new checks and for consistency across apps, not for line savings.
+- The large reductions estimated in section 5 depend on the parity, UI and desktop suites, which exist only on wave/phase-j-4. A second measurement there is needed before committing to the 295-line target.
+- Before records are written:
+  - add an operation registry, so suites derive the operation list;
+  - add TCP and never-answer modes to `DaemonStub`;
+  - move `store_conformance!` to the template's schema crate.
 
 ## 9. Owner decisions
 
