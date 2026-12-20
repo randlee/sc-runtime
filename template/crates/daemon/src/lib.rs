@@ -3,6 +3,10 @@
 //! `/health` is mounted by sc-runtime and reports process liveness. It does
 //! not check the widget database. `GET /ready` probes the configured stores.
 
+#[cfg(all(test, feature = "cron"))]
+#[path = "../tests/support/hang_guard.rs"]
+mod hang_guard;
+
 {% if mcp %}#[cfg(feature = "mcp")] pub mod mcp;{% endif %}
 #[cfg(feature = "mcp")]
 use mcp::WidgetServer as Server;
@@ -21,9 +25,7 @@ pub mod ops;
 pub mod routes;
 /// Embedded MCP App View, present only when the presentation is enabled.
 #[cfg(feature = "mcp-app")]
-pub mod view {
-    include!("view.rs");
-}
+pub mod view;
 
 use std::path::PathBuf;
 

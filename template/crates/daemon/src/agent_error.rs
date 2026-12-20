@@ -1,11 +1,5 @@
 //! Stable agent-facing process failures and shutdown result precedence.
 
-/// Formats a secret-free cause with its stable code and recovery.
-#[must_use]
-pub fn format_agent_error(code: &str, cause: impl std::fmt::Display, recovery: &str) -> String {
-    api_types::agent_line(code, cause, recovery)
-}
-
 /// Formats runtime fields once, retaining the library's actionable recovery.
 #[must_use]
 pub fn runtime_error(error: &sc_runtime::RuntimeError) -> String {
@@ -13,7 +7,7 @@ pub fn runtime_error(error: &sc_runtime::RuntimeError) -> String {
         Some(cause) => format!("{}: {cause}", error.message()),
         None => error.message().to_owned(),
     };
-    format_agent_error(error.code(), cause, error.remediation())
+    api_types::agent_line(error.code(), cause, error.remediation())
 }
 
 /// Formats transport facts without embedding its Display code or recovery.
@@ -24,7 +18,7 @@ pub fn transport_error(error: &sc_transport::TransportError) -> String {
     } else {
         error.fact_text()
     };
-    format_agent_error(error.code(), cause, error.recovery())
+    api_types::agent_line(error.code(), cause, error.recovery())
 }
 
 /// Preserves an operation failure and reports a logger shutdown failure second.
@@ -39,7 +33,7 @@ pub fn finish(
     shutdown: Result<(), crate::observability::ObservabilityShutdown>,
 ) -> Result<(), String> {
     let shutdown = shutdown.map_err(|cause| {
-        format_agent_error(
+        api_types::agent_line(
             "DAEMON.OBSERVABILITY_SHUTDOWN",
             cause,
             "inspect sink health and retry shutdown",
@@ -57,7 +51,7 @@ pub fn finish(
 
 #[cfg(test)]
 mod tests {
-    use super::{finish, format_agent_error};
+    use super::finish;
     use crate::observability::ObservabilityShutdown;
 
     fn shutdown_failure() -> ObservabilityShutdown {
@@ -114,7 +108,7 @@ mod tests {
 
     #[test]
     fn operation_remains_primary_and_shutdown_only_fails_success() {
-        let primary = format_agent_error(
+        let primary = api_types::agent_line(
             "RUNTIME.BIND_FAILED",
             "endpoint occupied",
             "read the cause and retry",
