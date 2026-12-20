@@ -3,7 +3,18 @@ set -euo pipefail
 
 if [[ ${1:-} == install ]]; then
     sudo apt-get update
-    sudo apt-get install -y libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev xvfb xauth webkit2gtk-driver strace
+    driver_package=""
+    for candidate in webkitgtk-webdriver webkit2gtk-driver; do
+        if LC_ALL=C apt-cache policy "$candidate" | awk '$1 == "Candidate:" && $2 != "(none)" { found = 1 } END { exit !found }'; then
+            driver_package=$candidate
+            break
+        fi
+    done
+    if [[ -z $driver_package ]]; then
+        echo "DESKTOP.WEBKIT_DRIVER_MISSING: no installable WebKitGTK WebDriver package found" >&2
+        exit 1
+    fi
+    sudo apt-get install -y libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev xvfb xauth "$driver_package" strace
     cargo install tauri-driver --version 2.2.0 --locked
     exit
 fi
