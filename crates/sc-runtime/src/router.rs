@@ -20,7 +20,7 @@ use axum::Extension;
 use axum::Json;
 use axum::body::{Body, to_bytes};
 use axum::extract::{MatchedPath, Request};
-use axum::http::{HeaderValue, header, uri::Authority};
+use axum::http::{HeaderMap, HeaderValue, header, uri::Authority};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
@@ -37,7 +37,14 @@ use utoipa_axum::router::OpenApiRouter;
 
 use crate::config::host_authority;
 use crate::error::RuntimeError;
-use crate::mcp_input::has_media_type;
+
+pub(crate) fn has_media_type(headers: &HeaderMap, expected: &str) -> bool {
+    headers
+        .get(header::CONTENT_TYPE)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.split(';').next())
+        .is_some_and(|value| value.trim().eq_ignore_ascii_case(expected))
+}
 
 /// Per-router request metrics and request-id sequence (not process-global).
 #[derive(Clone, Default)]
