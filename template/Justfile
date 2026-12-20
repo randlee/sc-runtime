@@ -47,6 +47,7 @@ ui-install:
     npm --prefix ui install
 
 ui-build:
+    just ui-types
     npm --prefix ui run build
     {% if mcp_app %}if test -f ui/vite.view.config.ts; then npm --prefix ui exec vite -- build -c vite.view.config.ts; fi{% endif %}
 

@@ -41,7 +41,7 @@ command = ["just", "ui-install"]
 
 [[tool.sc-lint.test]]
 name = "ui-unit"
-command = ["npm", "--prefix", "ui", "test"]
+command = ["bash", "-c", "just ui-types && npm --prefix ui test"]
 
 [[tool.sc-lint.test]]
 name = "ui-types"
