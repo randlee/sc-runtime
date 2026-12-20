@@ -228,7 +228,14 @@ pub async fn start(
                 )
             })?;
     let result = run(&config, &transport_name, &observability, shutdown, on_bound).await;
-    let shutdown = observability.shutdown().map_err(|error| {
+    finish_startup(result, observability.shutdown())
+}
+
+fn finish_startup(
+    result: Result<(), StartupError>,
+    shutdown: Result<(), crate::observability::ObservabilityShutdown>,
+) -> Result<(), StartupError> {
+    let shutdown = shutdown.map_err(|error| {
         StartupError::new(
             "DAEMON.OBSERVABILITY_SHUTDOWN",
             error,
@@ -236,8 +243,15 @@ pub async fn start(
         )
     });
     match (result, shutdown) {
-        (Err(primary), Err(secondary)) => {
-            eprintln!("{secondary}");
+        (Err(mut primary), Err(secondary)) => {
+            let secondary = secondary.to_string();
+            match &mut primary.secondary {
+                Some(existing) => {
+                    existing.push_str("; ");
+                    existing.push_str(&secondary);
+                }
+                None => primary.secondary = Some(secondary),
+            }
             Err(primary)
         }
         (Err(primary), Ok(())) => Err(primary),
@@ -433,6 +447,65 @@ mod readiness_tests {
 #[cfg(test)]
 mod startup_tests {
     use super::resolve_ui_path;
+
+    #[test]
+    fn startup_error_preserves_cron_and_observability_failures() {
+        let mut primary = super::StartupError::new("RUNTIME.LOCK_HELD", "lock held", "retry");
+        primary.secondary = Some("CRON.WORKER_FAILED worker failure — inspect cron".into());
+        let shutdown = crate::observability::ObservabilityShutdown("sink failure".into());
+        let error = super::finish_startup(Err(primary), Err(shutdown)).expect_err("startup failed");
+        assert_eq!(error.code, "RUNTIME.LOCK_HELD");
+        assert_eq!(error.cause, "lock held");
+        assert_eq!(error.recovery, "retry");
+        let secondary = error
+            .secondary
+            .as_deref()
+            .expect("secondary failures retained");
+        assert!(
+            secondary.contains("CRON.WORKER_FAILED worker failure"),
+            "{secondary}"
+        );
+        assert!(
+            secondary.contains("DAEMON.OBSERVABILITY_SHUTDOWN sink failure"),
+            "{secondary}"
+        );
+        let operation: sc_command::OpError = error.into();
+        let details = operation
+            .details
+            .as_deref()
+            .expect("desktop sees secondary failures");
+        assert!(
+            details["secondary"]
+                .as_str()
+                .unwrap()
+                .contains("CRON.WORKER_FAILED")
+        );
+        assert!(
+            details["secondary"]
+                .as_str()
+                .unwrap()
+                .contains("DAEMON.OBSERVABILITY_SHUTDOWN")
+        );
+    }
+
+    #[test]
+    fn observability_shutdown_failure_remains_visible_with_or_without_primary() {
+        let shutdown = || crate::observability::ObservabilityShutdown("sink failure".into());
+        let primary = super::StartupError::new("RUNTIME.LOCK_HELD", "lock held", "retry");
+        let combined = super::finish_startup(Err(primary), Err(shutdown())).unwrap_err();
+        assert_eq!(combined.code, "RUNTIME.LOCK_HELD");
+        assert!(
+            combined
+                .secondary
+                .unwrap()
+                .contains("DAEMON.OBSERVABILITY_SHUTDOWN")
+        );
+        let only = super::finish_startup(Ok(()), Err(shutdown())).unwrap_err();
+        assert_eq!(only.code, "DAEMON.OBSERVABILITY_SHUTDOWN");
+        assert_eq!(only.cause, "sink failure");
+        assert_eq!(only.recovery, "inspect sink health and retry shutdown");
+        assert_eq!(super::finish_startup(Ok(()), Ok(())), Ok(()));
+    }
 
     #[cfg(feature = "cron")]
     #[tokio::test(start_paused = true)]

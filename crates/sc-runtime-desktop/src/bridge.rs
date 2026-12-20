@@ -32,13 +32,7 @@ impl Bridge {
     {
         let client = Client::new(endpoint.clone()).map_err(|e| transport(&e, &endpoint))?;
         match client.get::<Value>("/health").await {
-            Ok(_) => {
-                return Ok(Self {
-                    client: client.with_request_timeout(daemon_request_timeout()),
-                    endpoint,
-                    host: Mutex::new(None),
-                });
-            }
+            Ok(_) => return Ok(Self::attached(client, endpoint)),
             Err(e) if e.code() == CODE_DAEMON_NOT_RUNNING => (),
             Err(e) => return Err(transport(&e, &endpoint)),
         }
@@ -69,11 +63,7 @@ impl Bridge {
                     None => joined(&mut task).await,
                 };
                 if reachable {
-                    Ok(Self {
-                        client: client.with_request_timeout(daemon_request_timeout()),
-                        endpoint,
-                        host: Mutex::new(None),
-                    })
+                    Ok(Self::attached(client, endpoint))
                 } else {
                     result?;
                     Err(host_failed("host stopped before binding".into()))
@@ -111,6 +101,14 @@ impl Bridge {
             joined(&mut task).await?;
         }
         Ok(())
+    }
+
+    fn attached(client: Client, endpoint: Endpoint) -> Self {
+        Self {
+            client: client.with_request_timeout(daemon_request_timeout()),
+            endpoint,
+            host: Mutex::new(None),
+        }
     }
 }
 
