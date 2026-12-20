@@ -13,7 +13,6 @@ links = "tauri-plugin-sc"
 
 [dependencies]
 sc-command.workspace = true
-sc-runtime = { version = "0.7.0", path = "../sc-runtime" }
 sc-transport.workspace = true
 tauri = { version = "=2.13.1", default-features = false }
 tokio = { version = "1", features = ["sync", "time"] }
