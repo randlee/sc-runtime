@@ -254,7 +254,7 @@ a test asserts that a supplied suggestion serialises as a JSON string
 
 ## ADR-CMD-0002: REST and MCP edges are conversions, not wrappers
 
-2026-12-19 bounded exception (phase-j, A7, [REQ-CMD-0012](requirements.md)): under `server`, `sc-command` may hold the typed registration function `Ops::add`, which builds the axum route, utoipa path and rmcp tool only, and the `Ops` value that collects what it builds. `Ops` holds only each library's own builder type (`OpenApiRouter`, rmcp `ToolRouter`), which it hands back unwrapped, and a name-uniqueness set (`names: Vec<OpName>` and the first duplicate name) used only to return `OPS.DUPLICATE_NAME` ([NFR-CMD-0003](requirements.md) 1.1.0, [REQ-CMD-0015](requirements.md)). It defines no handler type, extractor, `Layer`, `Service` or macro, and no runtime operation table: the result is ordinary axum and rmcp values. Every other prohibition below continues to apply.
+2026-12-19 bounded exception (phase-j, A7, [REQ-CMD-0012](requirements.md)): under `server`, `sc-command` may hold the typed registration function `Ops::add`, which builds the axum route, utoipa path and rmcp tool only, and the `Ops` value that collects what it builds, the public `Built` struct that hands back what `Ops` built, and the public `Surfaces` struct (two booleans, `http` and `mcp`) that selects where `Ops::add` registers. These are the items [ADR-RUN-0001](../architecture.md) point 4 excepts from its ban on a command registry and on public types that wrap an axum or rmcp type. `Ops` holds only each library's own builder type (`OpenApiRouter`, rmcp `ToolRouter`), which `Built` hands back unwrapped as its public `http` and `tools` fields, and a name-uniqueness set (`names: Vec<OpName>` and the first duplicate name) used only to return `OPS.DUPLICATE_NAME` ([NFR-CMD-0003](requirements.md) 1.1.0, [REQ-CMD-0015](requirements.md)). It defines no handler type, extractor, `Layer`, `Service` or macro, and no runtime operation table: the result is ordinary axum and rmcp values. Every other prohibition below continues to apply.
 
 2026-10-31 bounded exception: ADR-RUN-0017 allows only the neutral
 CanonicalLog event-receiver trait in `observability`. It adds no REST/MCP
@@ -262,7 +262,7 @@ handler, extractor, middleware, router or framework dialect. All conversion
 and handler prohibitions below continue to apply.
 
 **Status:** Active  
-**Version:** 1.2.0  
+**Version:** 1.3.0  
 **Decision Date:** 2026-09-19  
 Source: sc-runtime design, 2026-09-19, section "API surface"; applies [ADR-RUN-0001](../architecture.md)  
 Amended: 2026-12-20 by the owner (Rand, run-phase-j.114; decision run-phase-j.1.21): the `Ops` exception may hold the name-uniqueness set beside the builders  

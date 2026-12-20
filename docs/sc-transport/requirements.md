@@ -1309,12 +1309,11 @@ workspace depends on it ([ADR-RUN-0004](../architecture.md)).
 ## NFR-TRN-0004: `sc-transport` returns `TransportError`, never panics
 
 **Status:** Active  
+**Version:** 1.1.0  
 
 ### Requirement Statement
 
-Every public function and method of the crate `sc-transport` that can fail
-MUST return `Result<T, TransportError>`, where `TransportError` is one public
-`enum` defined in this crate. Public functions return that enum only.
+Public functions return the one `TransportError` enum only (statement below).
 `TransportCause` is the `cause` payload and the `Error::source` value. It
 is not a function's `Err` type.
 
@@ -1322,24 +1321,28 @@ The rule is owned by [NFR-RUN-0009](../requirements.md), which applies to
 every library crate of the workspace; this item applies it to
 `sc-transport` and adds no exception. The sc-runtime design states the rule
 for `sc-config` only; applying it to `sc-transport` is decided in this
-document. Non-test code of `sc-transport` MUST
-NOT use any of the following where it is reachable from a public function:
-`unwrap`, `expect`, `panic!`, `unreachable!`, `todo!`, `unimplemented!`,
-panicking `[]` indexing. A comment does not make such a use acceptable.
+document. A comment does not make a panicking use (statement below) acceptable.
 
 No public function or method may panic because of caller input (for example
 an unparseable endpoint string or a missing path) or because of environment
 state (for example a missing directory, a refused connection or an
 unreadable environment variable).
 
-Public signatures MUST NOT use opaque error types such as `anyhow::Error` or
-`Box<dyn std::error::Error>`.
-
 Every variant, its stable code, its cause payload, and its recovery are the
 error-inventory table in [ADR-TRN-0001](architecture.md). The variants are
 `InvalidName`, `InvalidEndpoint`, `MissingTcpPort`,
 `InstanceRootUnavailable`, `DaemonNotRunning`, `ResponseDecode`, `TimedOut`,
-`Request`, `Bind`, `EndpointBusy`, and `NotASocket`.
+`Request`, `Bind`, `EndpointBusy`, `NotASocket`, and `UnsupportedEndpoint`
+(a UDS endpoint on a non-Unix target).
+
+**MUST statements:**
+
+- Every public function and method of the crate `sc-transport` that can fail MUST return `Result<T, TransportError>`, where `TransportError` is one public `enum` defined in this crate.
+
+**MUST NOT statements:**
+
+- Non-test code of `sc-transport` MUST NOT use any of the following where it is reachable from a public function: `unwrap`, `expect`, `panic!`, `unreachable!`, `todo!`, `unimplemented!`, panicking `[]` indexing.
+- Public signatures MUST NOT use opaque error types such as `anyhow::Error` or `Box<dyn std::error::Error>`.
 
 ### Rationale
 

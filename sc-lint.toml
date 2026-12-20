@@ -125,7 +125,7 @@ fail_rules = ["SCB-RUNTIME-001", "SCB-RUNTIME-002"]
 [identities]
 forbidden_literals = []
 
-# Non-test lines under crates/*/src. Key from sc-lint 0.8.6 line-counts.
+# Non-test lines under crates/*/src. Key from the line-counts lint of the sc-lint version REQ-RUN-0307 states.
 [line_counts]
 max_production_lines = 1000
 paths = ["crates/*/src/**/*.rs", "template/**/*.rs"]
@@ -133,6 +133,9 @@ paths = ["crates/*/src/**/*.rs", "template/**/*.rs"]
 [line_counts.exclusions]
 "crates/sc-command/src/constants.rs" = "data-only constants (Rand 2026-12-02)"
 "crates/sc-config/src/constants.rs" = "data-only constants (Rand 2026-12-02)"
+# test-util feature code is test support, not production: generated projects use it only in their
+# own tests, so the budget counts what consumers run in production (run-phase-j.266; exception X4).
+"crates/sc-runtime/src/testing.rs" = "test support: test-util feature code, not production (run-phase-j.266)"
 "crates/sc-runtime/src/constants.rs" = "data-only constants (Rand 2026-12-02)"
 "crates/sc-runtime-db-sqlite/src/constants.rs" = "data-only constants (Rand 2026-12-02)"
 "crates/sc-runtime-db-sqlite/src/test_util.rs" = "test-only: compiled only through dev-dependency feature test-util"

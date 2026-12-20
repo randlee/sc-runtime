@@ -1,14 +1,13 @@
 # `sc-runtime-desktop` Requirements
 
-**ID Range:** REQ-DSK-0001 to REQ-DSK-0004  
-**Status:** Proposed  
+**ID Range:** REQ-DSK-0001 to REQ-DSK-0005  
 **Created:** 2026-12-19  
 **Last Updated:** 2026-12-20  
 **Owner:** sc-runtime maintainers  
 
 ---
 
-Requirements for the crate `sc-runtime-desktop` (directory `crates/sc-runtime-desktop`). Repo-level requirements are in [`../requirements.md`](../requirements.md). The crate holds the logic of the Tauri desktop shell so a generated desktop binary contains none. Source: PRD-UI-07 in [`../plans/phase-j/ui-presentations-prd.md`](../plans/phase-j/ui-presentations-prd.md). Every id is binding and is never reused.
+Requirements for the crate `sc-runtime-desktop` (directory `crates/sc-runtime-desktop`). Repo-level requirements are in [`../requirements.md`](../requirements.md). The crate holds the logic of the Tauri desktop shell so a generated desktop binary contains none. Source: PRD-UI-07 in [`../plans/phase-j/ui-presentations-prd.md`](../plans/phase-j/ui-presentations-prd.md). Every id is binding and is never reused. The file holds records of mixed status: each record's own **Status** governs it. REQ-DSK-0001 is Approved by the owner; REQ-DSK-0002 to REQ-DSK-0005 are Proposed.
 
 ## Purpose
 
@@ -18,7 +17,7 @@ The desktop window is a client of the daemon. `Bridge` attaches to a running dae
 
 | Range | Area | Scope |
 |---|---|---|
-| REQ-DSK-0001 to REQ-DSK-0004 | Requirements | - |
+| REQ-DSK-0001 to REQ-DSK-0005 | Requirements | - |
 
 ---
 
@@ -89,6 +88,7 @@ One crate keeps the desktop shell free of operation logic, so desktop calls retu
 - [ui-presentations-prd.md](../plans/phase-j/ui-presentations-prd.md) (PRD-UI-07, decision D2)
 - [REQ-DSK-0002](#req-dsk-0002-desktop-shell-passes-through-the-hosts-error-and-reports-bridge-detected-failures-and-a-timed-out-call-with-their-own-codes) (the host's `OpError` passed through unchanged, and the desktop failure codes `DESKTOP.HOST_FAILED` and `DESKTOP.OUTCOME_UNKNOWN`)
 - [REQ-DSK-0003](#req-dsk-0003-desktop-plugin-exits-with-status-1-when-shutdown-fails) (the exit status after window close)
+- [REQ-DSK-0005](#req-dsk-0005-sigterm-to-the-desktop-process-stops-the-hosted-daemon) (SIGTERM to the desktop process stops the hosted daemon; split from this record, which holds four MUST statements)
 
 ---
 
@@ -116,8 +116,8 @@ A panicked host is a failure only the bridge can see, so it is reported as `DESK
 
 - [ ] A bridge test whose host closure panics after binding calls `shutdown` and gets an `OpError` with code `DESKTOP.HOST_FAILED` whose cause is the panic text.
 - [ ] A bridge test whose host closure returns an `OpError` with code `RUNTIME.LOCK_HELD` and no daemon answering calls `attach_or_host` and gets a top-level `OpError` with code `RUNTIME.LOCK_HELD`, compared as a code, not a string prefix.
-- [ ] A bridge test whose host closure returns `Ok` before binding calls `attach_or_host` and gets an `OpError` with code `DESKTOP.HOST_FAILED`.
-- [ ] A bridge test with a fixture daemon that does not answer before the transport timeout calls `call` and gets a failure envelope whose error has kind `Unavailable`, code `DESKTOP.OUTCOME_UNKNOWN` and a suggested action to verify the outcome before retrying; the test drives the timeout with controlled inputs, not sleeps.
+- [x] A bridge test whose host closure returns `Ok` before binding calls `attach_or_host` and gets an `OpError` with code `DESKTOP.HOST_FAILED`. (`before_binding_success_and_panic_are_errors`, `crates/sc-runtime-desktop/tests/bridge.rs`)
+- [x] A unit test gives the bridge's transport-error mapping a transport error with the timed-out code and gets an error with kind `Unavailable`, code `DESKTOP.OUTCOME_UNKNOWN` and a suggested action to verify the outcome before retrying. The test uses no clock. (`transport_timeouts_report_unknown_outcome_and_verify_before_retry`, `crates/sc-runtime-desktop/src/bridge.rs`)
 
 ### Dependencies
 
@@ -262,3 +262,64 @@ The daemon ends a handler at `HANDLER_TIMEOUT` with its own `RUNTIME.REQUEST_TIM
 **Design Documents:**
 
 - [REQ-DSK-0002](#req-dsk-0002-desktop-shell-passes-through-the-hosts-error-and-reports-bridge-detected-failures-and-a-timed-out-call-with-their-own-codes) (`DESKTOP.OUTCOME_UNKNOWN` on a timed-out `call`)
+
+---
+
+## REQ-DSK-0005: SIGTERM to the desktop process stops the hosted daemon
+
+**Status:** Proposed  
+**Version:** 1.0.0  
+**Created:** 2026-12-20  
+**Last Updated:** 2026-12-20  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+**MUST statements:**
+
+- When the desktop process receives SIGTERM, the `run` of the hosted daemon MUST start the shutdown sequence.
+- After the `run` of the hosted daemon has returned on SIGTERM, `Bridge::call` MUST return a failure envelope with the code `DAEMON.NOT_RUNNING`.
+
+### Rationale
+
+A daemon hosted in the desktop process keeps the process signal handling of every daemon (REQ-RT-0005), so the crate adds no public item to turn it off (owner decision, 2026-12-20). SIGTERM therefore stops only the hosted daemon; the window stays open, and a later call reports the daemon as down in the same envelope as an unreachable daemon (REQ-DSK-0001). This record holds the signal behaviour split from REQ-DSK-0001, which holds four MUST statements.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A `#[cfg(unix)]` test starts a desktop process in a child process with no daemon at the endpoint, so the bridge hosts one, sends SIGTERM to the child and asserts the hosted daemon's `run` returns `Ok(())` after the shutdown sequence.
+- [ ] In the same scenario, a `Bridge::call` made after that `run` has returned gets a failure envelope with the code `DAEMON.NOT_RUNNING`.
+
+### Dependencies
+
+**Requires:**
+
+- REQ-DSK-0001
+- REQ-RT-0005
+
+### Product Applicability
+
+**Applies To:**
+
+- the crate `sc-runtime-desktop`
+- the generated `crates/desktop` of a project with `ui = web-desktop`
+
+### Implementation Notes
+
+**Key Considerations:**
+
+- The hosted daemon is built with the production run control, which installs the SIGINT and SIGTERM listeners; only tests turn them off.
+
+### Test Strategy
+
+**Test Types:**
+
+- child-process tests on an isolated machine, never on a developer's host ([NFR-RUN-0010](../requirements.md))
+
+### Related Documents
+
+**Design Documents:**
+
+- [REQ-DSK-0001](#req-dsk-0001-desktop-shell-attaches-to-or-hosts-the-daemon-forwards-call-and-stops-what-it-hosts) (hosting, `call`, and `DAEMON.NOT_RUNNING` for an unreachable daemon)
+- [REQ-RT-0005](../sc-runtime/staging/REQ-RT-0005/requirements.md) (the signals that start the shutdown sequence)

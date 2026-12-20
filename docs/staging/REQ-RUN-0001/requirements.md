@@ -1,7 +1,7 @@
 # Requirement: Repository layout: one workspace and its library crates
 
 **Status:** Active  
-**Version:** 0.3.0  
+**Version:** 0.4.0  
 **Created:** 2026-09-19  
 **Last Updated:** 2026-12-20  
 **Owner:** Rand Lee  
@@ -14,7 +14,7 @@
 
 ### Requirement Statement
 
-Member table. Amended 2026-10-25 ([ADR-RUN-0012](../../architecture.md)) and in phase-h ([ADR-RUN-0025](../../architecture.md), [ADR-RUN-0026](../../architecture.md)): `sc-storage`, `sc-runtime-db-sqlite`, `sc-invoke`, `monty-invoke` and `sc-cron` are members. Amended 2026-12-19 in phase-j: `sc-runtime-desktop` is a member (`docs/plans/phase-j/plan.md` sprint j-6, PRD-UI-01).
+Member table. Amended 2026-10-25 ([ADR-RUN-0012](../../architecture.md)) and in phase-h ([ADR-RUN-0025](../../architecture.md), [ADR-RUN-0026](../../architecture.md)): `sc-storage`, `sc-runtime-db-sqlite`, `sc-invoke`, `monty-invoke` and `sc-cron` are members. Amended 2026-12-19 in phase-j: `sc-runtime-desktop` is a member (`docs/plans/phase-j/plan.md` sprint j-6, PRD-UI-01). Amended 2026-12-20 (decision run-phase-j.275, records follow `Cargo.toml`): `sc-record-attr`, `sc-runtime-db-sqlx` and `sc-cron-sqlite-tests` are members.
 
 | Member path | Crate name | Purpose |
 |---|---|---|
@@ -29,6 +29,9 @@ Member table. Amended 2026-10-25 ([ADR-RUN-0012](../../architecture.md)) and in 
 | `crates/monty-invoke` | `monty-invoke` | Monty invoker through the `Invoker` trait |
 | `crates/sc-cron` | `sc-cron` | thin async scheduler: schedule table, due-time loop, six commands; runs jobs through registered invokers |
 | `crates/sc-config-py` | `sc-config-py` | Python binding of `sc-config`, shipped only as the `sc-config` wheel; [REQ-CFGPY-0001](../../sc-config-py/requirements.md) |
+| `crates/sc-record-attr` | `sc-record-attr` | no-op stand-in for the `sc_lint` record attribute until sc-lint-attributes ships it; the one proc-macro crate ([ADR-RUN-0001](../../architecture.md) point 4) |
+| `crates/sc-runtime-db-sqlx` | `sc-runtime-db-sqlx` | SQLx adapter of `sc-storage` for PostgreSQL and MySQL |
+| `crates/sc-cron-sqlite-tests` | `sc-cron-sqlite-tests` | unpublished: real SQLite integration tests for `sc-cron` |
 
 Notes on the table: `sc-runtime-db-sqlite` is not a store the generated daemon opens and is not a template dependency. The generated daemon may depend on `sc-cron` only through the optional `cron` feature fixed by [REQ-RUN-0301](../../requirements.md); feature-off generated builds do not link it. There is no cron command adapter crate: the cron commands are `sc-cron` methods ([ADR-RUN-0025](../../architecture.md)). `sc-observability` and `sc-observability-otlp` are not workspace members. `examples/spike` is not a member ([REQ-RUN-0376](../REQ-RUN-0376/requirements.md)). Sprint a-5 deleted `crates/sc-command/lint-edge/` when `crates/sc-runtime` landed. `hexide-testing` is published from the hexide repository and used as a crates.io dev-dependency, not a member.
 
@@ -50,7 +53,7 @@ Keeping the crates and the template in one repository means a crate API change a
 
 **Acceptance Criteria:**
 
-- [ ] Inspect the root `Cargo.toml`: `[workspace] members` is the glob `crates/*`. A missing directory is not a member. At the close of sprint `b-1` the glob resolves to `crates/sc-config`, `crates/sc-transport`, `crates/sc-command`, `crates/sc-runtime`, and `crates/sc-runtime-db-sqlite`. Sprint `b-3` adds `crates/sc-cron` and does not edit `Cargo.toml`. The member set is the crates in the member table. `cargo metadata --no-deps --format-version 1` lists those packages and lists no package whose manifest path is under `template/`. Amended 2026-10-25.
+- [ ] Inspect the root `Cargo.toml`: `[workspace] members` is an explicit list of member paths, and that list is exactly the member paths of the member table. `cargo metadata --no-deps --format-version 1` lists those packages and lists no package whose manifest path is under `template/`. Amended 2026-10-25.
 - [ ] `cargo build --workspace` run at the repository root exits 0 and compiles no file under `template/`.
 
 ### Related Documents
