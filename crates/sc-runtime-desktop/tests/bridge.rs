@@ -468,10 +468,10 @@ async fn probe_attaches_to_non_success_json_and_rejects_invalid_json() {
                         .await
                         .expect("shutdown");
                 } else {
-                    assert_eq!(
-                        result.err().expect("decode error").code.as_str(),
-                        "TRANSPORT.RESPONSE_DECODE"
-                    );
+                    match result {
+                        Err(error) => assert_eq!(error.code.as_str(), "TRANSPORT.RESPONSE_DECODE"),
+                        Ok(_) => panic!("invalid JSON must fail"),
+                    }
                 }
                 stop.cancel();
                 task.await.expect("stop");
