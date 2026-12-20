@@ -1,0 +1,16 @@
+{
+
+  "database": "widgets.db",
+
+  "logging": {
+    "enableConsoleSink": true,
+    "enableFileSink": true
+  },
+  "cron": {
+    "max_schedule_rows": 10,
+    "log_level": "all",
+    "environment": {
+      "allow_process": ["PATH", "HOME"]
+    }
+  }
+}

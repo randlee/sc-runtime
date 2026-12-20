@@ -1,0 +1,45 @@
+[package]
+name = "widget-app-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+homepage.workspace = true
+repository.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[lib]
+name = "cli"
+
+[features]
+
+default = ["general-db"]
+
+general-db = ["daemon/general-db"]
+cron = []
+
+[dependencies]
+api-types = { package = "widget-app-types", path = "../api-types", version = "0.1.1" }
+clap.workspace = true
+sc-command.workspace = true
+sc-config.workspace = true
+sc-transport.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+
+[dev-dependencies]
+daemon = { package = "widget-app-daemon", path = "../daemon", version = "0.1.1", default-features = false }
+sc-runtime = { workspace = true, features = ["test-util"] }
+sc-transport = { workspace = true, features = ["server"] }
+serde = { workspace = true, features = ["derive"] }
+serde_json.workspace = true
+service = { package = "widget-app-service", path = "../service", version = "0.1.1" }
+tempfile = "3"
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time", "net", "io-util", "test-util"] }
+reqwest = { version = "0.13", default-features = false, features = ["json"] }
+
+[[bin]]
+name = "widget-app"
+path = "src/main.rs"

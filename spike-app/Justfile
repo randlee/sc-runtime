@@ -1,0 +1,33 @@
+set windows-shell := ["cmd.exe", "/c"]
+
+python := if os_family() == "windows" { "python" } else { "python3" }
+
+# sc-lint managed recipes: default, setup, lint, test, upgrade.
+# Consumer-owned recipes (repeat-init currently conflicts; sc-runtime#117):
+# build-cli, build-daemon.
+
+default: lint
+
+setup:
+    {{python}} .sc-lint/bootstrap.py setup --config sc-lint.toml
+
+lint *profile:
+    {{python}} .sc-lint/bootstrap.py lint --config sc-lint.toml {{profile}}
+
+test *layer:
+    {{python}} .sc-lint/bootstrap.py test --config sc-lint.toml {{layer}}
+    {{python}} scripts/consumer_checks.py observability
+
+upgrade:
+    {{python}} .sc-lint/bootstrap.py upgrade --config sc-lint.toml
+
+# Consumer-owned. Setup and upgrade preserve these recipes.
+build-cli:
+    cargo build -p widget-app-cli --release
+    cargo tree -p widget-app-cli -e normal --prefix none
+    {{python}} scripts/consumer_checks.py build-cli
+
+build-daemon:
+    cargo build -p widget-app-daemon --release
+    cargo tree -p widget-app-daemon -e normal --prefix none
+    {{python}} scripts/consumer_checks.py build-daemon
