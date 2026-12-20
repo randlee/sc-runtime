@@ -1,9 +1,9 @@
 # `sc-runtime-desktop` Requirements
 
-**ID Range:** REQ-DSK-0001  
+**ID Range:** REQ-DSK-0001 to REQ-DSK-0002  
 **Status:** Proposed  
 **Created:** 2026-12-19  
-**Last Updated:** 2026-12-19  
+**Last Updated:** 2026-12-20  
 **Owner:** sc-runtime maintainers  
 
 ---
@@ -18,14 +18,14 @@ The desktop window is a client of the daemon. `Bridge` attaches to a running dae
 
 | Range | Area | Scope |
 |---|---|---|
-| REQ-DSK-0001 | Requirements | - |
+| REQ-DSK-0001 to REQ-DSK-0002 | Requirements | - |
 
 ---
 
 ## REQ-DSK-0001: Desktop shell attaches to or hosts the daemon, forwards `call` and stops what it hosts
 
 **Status:** Proposed  
-**Version:** 1.1.0  
+**Version:** 1.1.1  
 
 ### Requirement Statement
 
@@ -85,3 +85,61 @@ One crate keeps the desktop shell free of operation logic, so desktop calls retu
 **Design Documents:**
 
 - [ui-presentations-prd.md](../plans/phase-j/ui-presentations-prd.md) (PRD-UI-07, decision D2)
+- [REQ-DSK-0002](#req-dsk-0002-desktop-shell-reports-a-panicked-host-and-a-timed-out-call-with-their-own-codes) (the desktop failure codes `DESKTOP.HOST_PANICKED` and `DESKTOP.OUTCOME_UNKNOWN`)
+
+---
+
+## REQ-DSK-0002: Desktop shell reports a panicked host and a timed-out `call` with their own codes
+
+**Status:** Proposed  
+**Version:** 1.0.0  
+
+### Requirement Statement
+
+**MUST statements:**
+
+- When the host task panics, each `Bridge` method that waits for the host task to finish MUST return an `OpError` whose `ErrorKind` is `Internal` and whose `code` is `DESKTOP.HOST_PANICKED`.
+- When the transport times out on a `Bridge::call` request, `Bridge::call` MUST return a failure envelope whose error has the kind `Unavailable`, the code `DESKTOP.OUTCOME_UNKNOWN` and a `suggested_action` telling the caller to verify the outcome before retrying.
+
+### Rationale
+
+A panicked host is a defect in the process, not an unavailable daemon, so it is reported as `Internal` with its own code rather than as `DESKTOP.HOST_FAILED`. A transport timeout does not tell the caller whether the daemon committed the request; reporting it as an internal failure invites a retry that can repeat a non-idempotent operation (finding run-phase-j.221, from closed run-phase-j.135). Other transport errors keep their stable `TRANSPORT.*` code.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A bridge test whose host closure panics after binding calls `shutdown` and gets an `OpError` with kind `Internal` and code `DESKTOP.HOST_PANICKED`.
+- [ ] A bridge test with a fixture daemon that does not answer before the transport timeout calls `call` and gets a failure envelope whose error has kind `Unavailable`, code `DESKTOP.OUTCOME_UNKNOWN` and a suggested action to verify the outcome before retrying; the test drives the timeout with controlled inputs, not sleeps.
+
+### Dependencies
+
+**Requires:**
+
+- REQ-DSK-0001
+- REQ-CMD-0002
+
+### Product Applicability
+
+**Applies To:**
+
+- the crate `sc-runtime-desktop`
+
+### Implementation Notes
+
+**Key Considerations:**
+
+- `joined()` in `crates/sc-runtime-desktop/src/bridge.rs` maps a join error of the host task to `DESKTOP.HOST_PANICKED`; `Bridge::shutdown` and `Bridge::attach_or_host` both join through it.
+
+### Test Strategy
+
+**Test Types:**
+
+- bridge tests on fixture daemons, with no window
+
+### Related Documents
+
+**Design Documents:**
+
+- [ui-presentations-prd.md](../plans/phase-j/ui-presentations-prd.md) (PRD-UI-07)
+- [REQ-DSK-0001](#req-dsk-0001-desktop-shell-attaches-to-or-hosts-the-daemon-forwards-call-and-stops-what-it-hosts) (the desktop shell's attach, host, `call` and shutdown)
