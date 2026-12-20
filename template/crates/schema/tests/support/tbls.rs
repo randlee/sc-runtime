@@ -1,14 +1,11 @@
 // Compare one live migrated store to the shared membership file.
-use std::{
-    collections::BTreeSet,
-    ffi::{OsStr, OsString},
-    process::Command,
-};
+use schema::{EngineMembership, Membership};
+use std::{collections::BTreeSet, ffi::OsString, process::Command};
 
 #[path = "../common/membership_toml.rs"]
 mod membership_toml;
 
-pub(super) fn executable() -> OsString {
+fn executable() -> OsString {
     let binary =
         std::env::var_os("SC_TBLS").expect("TBLS.MISSING: set SC_TBLS to the tbls executable");
     let version = Command::new(&binary)
@@ -22,8 +19,8 @@ pub(super) fn executable() -> OsString {
     binary
 }
 
-pub(super) fn disagreements(binary: &OsStr, dsn: &str, engine: &str) -> Vec<String> {
-    let output = Command::new(binary)
+pub(super) fn assert_membership(dsn: &str, engine: &str) {
+    let output = Command::new(executable())
         .args(["out", "-t", "json"])
         .env("TBLS_DSN", dsn)
         .output()
@@ -51,7 +48,59 @@ pub(super) fn disagreements(binary: &OsStr, dsn: &str, engine: &str) -> Vec<Stri
             actual.insert(format!("{name}.{column}"));
         }
     }
+    let membership = configured_membership();
+    let mismatches = disagreements(&membership, engine, &actual);
+    assert!(mismatches.is_empty(), "{engine}: {mismatches:?}");
+}
+
+pub(super) fn configured_membership() -> Membership {
     membership_toml::membership_from_toml(include_str!("../../membership.toml"))
         .expect("membership.toml")
-        .disagreements(engine, &actual)
+}
+
+/// Lists unexpected and missing names against the migrated schema of one engine.
+#[must_use]
+pub(super) fn disagreements(
+    membership: &Membership,
+    engine: &str,
+    actual: &BTreeSet<String>,
+) -> Vec<String> {
+    let side = membership.only_in().get(engine);
+    let tables: BTreeSet<_> = membership
+        .shared()
+        .iter()
+        .chain(side.into_iter().flat_map(EngineMembership::tables))
+        .map(String::as_str)
+        .collect();
+    let columns = side
+        .into_iter()
+        .flat_map(EngineMembership::columns)
+        .map(String::as_str);
+    let required: BTreeSet<_> = tables.iter().copied().chain(columns).collect();
+    let foreign_columns: BTreeSet<_> = membership
+        .only_in()
+        .iter()
+        .filter(|(owner, _)| owner.as_str() != engine)
+        .flat_map(|(_, membership)| membership.columns())
+        .map(String::as_str)
+        .collect();
+    let unexpected = actual
+        .iter()
+        .filter(|name| {
+            let table = name
+                .split_once('.')
+                .map_or(name.as_str(), |(table, _)| table);
+            !tables.contains(table)
+                || (foreign_columns.contains(name.as_str()) && !required.contains(name.as_str()))
+        })
+        .map(|name| format!("unexpected: {name}"));
+    unexpected
+        .chain(
+            required
+                .iter()
+                .copied()
+                .filter(|name| !actual.contains(*name))
+                .map(|name| format!("missing: {name}")),
+        )
+        .collect()
 }
