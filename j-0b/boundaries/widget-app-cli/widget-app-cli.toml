@@ -1,0 +1,26 @@
+# Initial selected application inventory; consumer-owned after generation.
+boundary_id = "BOUNDARY-widget-app-cli"
+owner_package = "widget-app-cli"
+owner_crate_path = "cli"
+name = "widget-app-cli"
+[public]
+facade = "cli::Command"
+[implementation]
+type = "marker"
+module = "cli"
+visibility = "public"
+constructor = "none"
+[composition]
+roots = ["Command"]
+[dependencies]
+allowed_dependencies = ["widget-app-daemon", "widget-app-service", "widget-app-types"]
+allowed_dependents = []
+forbidden_edges = []
+[references]
+scope = "outside_owner_crate"
+forbidden = []
+[testing]
+allowed_test_double_paths = []
+forbidden_test_bypasses = []
+[status]
+state = "concrete_landed"

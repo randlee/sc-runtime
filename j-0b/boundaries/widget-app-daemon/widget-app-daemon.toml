@@ -1,0 +1,26 @@
+# Initial selected application inventory; consumer-owned after generation.
+boundary_id = "BOUNDARY-widget-app-daemon"
+owner_package = "widget-app-daemon"
+owner_crate_path = "daemon"
+name = "widget-app-daemon"
+[public]
+facade = "daemon::instance_root"
+[implementation]
+type = "marker"
+module = "daemon"
+visibility = "public"
+constructor = "none"
+[composition]
+roots = ["instance_root"]
+[dependencies]
+allowed_dependencies = ["widget-app-service", "widget-app-types"]
+allowed_dependents = ["widget-app-cli"]
+forbidden_edges = []
+[references]
+scope = "outside_owner_crate"
+forbidden = []
+[testing]
+allowed_test_double_paths = []
+forbidden_test_bypasses = []
+[status]
+state = "concrete_landed"

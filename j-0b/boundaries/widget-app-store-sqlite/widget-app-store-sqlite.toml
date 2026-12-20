@@ -1,0 +1,26 @@
+# Initial selected application inventory; consumer-owned after generation.
+boundary_id = "BOUNDARY-widget-app-store-sqlite"
+owner_package = "widget-app-store-sqlite"
+owner_crate_path = "store_sqlite"
+name = "widget-app-store-sqlite"
+[public]
+facade = "store_sqlite::Store"
+[implementation]
+type = "marker"
+module = "store_sqlite"
+visibility = "public"
+constructor = "none"
+[composition]
+roots = ["Store"]
+[dependencies]
+allowed_dependencies = ["widget-app-schema"]
+allowed_dependents = ["widget-app-service"]
+forbidden_edges = []
+[references]
+scope = "outside_owner_crate"
+forbidden = []
+[testing]
+allowed_test_double_paths = []
+forbidden_test_bypasses = []
+[status]
+state = "concrete_landed"

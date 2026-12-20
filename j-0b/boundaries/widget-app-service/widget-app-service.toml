@@ -1,0 +1,26 @@
+# Initial selected application inventory; consumer-owned after generation.
+boundary_id = "BOUNDARY-widget-app-service"
+owner_package = "widget-app-service"
+owner_crate_path = "service"
+name = "widget-app-service"
+[public]
+facade = "service::Stores"
+[implementation]
+type = "marker"
+module = "service"
+visibility = "public"
+constructor = "none"
+[composition]
+roots = ["Stores"]
+[dependencies]
+allowed_dependencies = ["widget-app-schema", "widget-app-store-sqlite", "widget-app-types"]
+allowed_dependents = ["widget-app-cli", "widget-app-daemon"]
+forbidden_edges = []
+[references]
+scope = "outside_owner_crate"
+forbidden = []
+[testing]
+allowed_test_double_paths = []
+forbidden_test_bypasses = []
+[status]
+state = "concrete_landed"

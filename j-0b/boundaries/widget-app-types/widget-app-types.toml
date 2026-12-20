@@ -1,0 +1,26 @@
+# Initial selected application inventory; consumer-owned after generation.
+boundary_id = "BOUNDARY-widget-app-types"
+owner_package = "widget-app-types"
+owner_crate_path = "api_types"
+name = "widget-app-types"
+[public]
+facade = "api_types::Widget"
+[implementation]
+type = "marker"
+module = "api_types"
+visibility = "public"
+constructor = "none"
+[composition]
+roots = ["Widget"]
+[dependencies]
+allowed_dependencies = []
+allowed_dependents = ["widget-app-cli", "widget-app-daemon", "widget-app-service"]
+forbidden_edges = []
+[references]
+scope = "outside_owner_crate"
+forbidden = []
+[testing]
+allowed_test_double_paths = []
+forbidden_test_bypasses = []
+[status]
+state = "concrete_landed"
