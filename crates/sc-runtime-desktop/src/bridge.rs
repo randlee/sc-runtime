@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 use tokio::sync::{Mutex, oneshot};
 use tokio_util::sync::CancellationToken;
 
-type HostTask = tauri::async_runtime::JoinHandle<Result<(), String>>;
+type HostTask = tauri::async_runtime::JoinHandle<Result<(), OpError>>;
 // Must exceed sc-runtime's 30s drain so cleanup can finish before host abort.
 const HOST_LIFECYCLE_TIMEOUT: Duration = Duration::from_secs(45);
 
@@ -22,11 +22,11 @@ impl Bridge {
     /// `host` receives its shutdown token and a callback reporting the bound endpoint.
     ///
     /// # Errors
-    /// Returns transport failures or `DESKTOP.HOST_FAILED`.
+    /// Returns host errors unchanged, transport failures, or `DESKTOP.HOST_FAILED`.
     pub async fn attach_or_host<H, Fut>(endpoint: Endpoint, host: H) -> Result<Self, OpError>
     where
         H: FnOnce(CancellationToken, Box<dyn FnOnce(Endpoint) + Send>) -> Fut,
-        Fut: Future<Output = Result<(), String>> + Send + 'static,
+        Fut: Future<Output = Result<(), OpError>> + Send + 'static,
     {
         let client = daemon_client(endpoint.clone()).map_err(|e| transport(&e, &endpoint))?;
         match client.get::<Value>("/health").await {
@@ -98,7 +98,7 @@ impl Bridge {
     /// Cancels and joins a hosted daemon; attached and stopped bridges do nothing.
     ///
     /// # Errors
-    /// Returns `DESKTOP.HOST_FAILED` with the host's error.
+    /// Returns host errors unchanged or `DESKTOP.HOST_FAILED`.
     pub async fn shutdown(&self) -> Result<(), OpError> {
         // Keep the guard through joining so concurrent callers also wait for release.
         let mut host = self.host.lock().await;
@@ -183,7 +183,7 @@ async fn joined(task: &mut HostTask) -> Result<(), OpError> {
             let _ = (&mut *task).await;
             Err(host_failed("host did not stop before deadline".into()))
         }
-        Ok(Ok(result)) => result.map_err(host_failed),
+        Ok(Ok(result)) => result,
         Ok(Err(error)) => Err(host_failed(error.to_string())),
     }
 }
@@ -238,7 +238,7 @@ mod tests {
         let mut task = tauri::async_runtime::spawn(async move {
             let _signal = DropSignal(Some(dropped));
             let _ = started.send(());
-            std::future::pending::<Result<(), String>>().await
+            std::future::pending::<Result<(), OpError>>().await
         });
         started_rx.await.expect("host task started");
         let stop = CancellationToken::new();
@@ -261,7 +261,7 @@ mod tests {
         let mut task = HostTask::Tokio(tokio::spawn(async move {
             let _signal = DropSignal(Some(dropped));
             let _ = started.send(());
-            std::future::pending::<Result<(), String>>().await
+            std::future::pending::<Result<(), OpError>>().await
         }));
         started_rx.await.expect("host task started");
         let error = joined(&mut task).await.expect_err("shutdown deadline");

@@ -69,7 +69,7 @@ async fn host(
     root: std::path::PathBuf,
     stop: CancellationToken,
     bound: Box<dyn FnOnce(Endpoint) + Send>,
-) -> Result<(), String> {
+) -> Result<(), OpError> {
     Daemon::builder(&app(), &config(&root))
         .logger(Arc::new(NoopCanonicalLog::named_or_default("desktop-test")))
         .stores(|| async { Ok(()) })
@@ -77,7 +77,16 @@ async fn host(
         .shutdown_on(stop)
         .run_with_cleanup_and_bound(bound, || async {})
         .await
-        .map_err(|e| e.to_string())
+        .map_err(startup_error)
+}
+
+fn startup_error(error: RuntimeError) -> OpError {
+    let mut result = OpError::from_code(ErrorKind::Unavailable, error.code(), error.message())
+        .with_suggestion(error.remediation());
+    if let Some(cause) = error.cause() {
+        result = result.with_details(json!({"cause": cause}));
+    }
+    result
 }
 
 // A real HTTP peer for controlled status/invalid-body responses and path observation.
@@ -152,7 +161,13 @@ async fn attaches_to_a_running_daemon() {
             let (sent, mut received) = oneshot::channel();
             let bridge = Bridge::attach_or_host(fixture.endpoint().clone(), move |_, _| {
                 let _ = sent.send(());
-                async { Err("must not run".into()) }
+                async {
+                    Err(OpError::from_code(
+                        ErrorKind::Internal,
+                        "TEST.UNEXPECTED_HOST",
+                        "must not run",
+                    ))
+                }
             })
             .await
             .expect("attach");
@@ -221,6 +236,35 @@ async fn hosts_when_none_runs() {
 }
 
 #[tokio::test]
+async fn host_preserves_structured_startup_error() {
+    hexide_testing::await_guarded(
+        async {
+            let unavailable = absent();
+            let expected = OpError::from_code(
+                ErrorKind::Unavailable,
+                "RUNTIME.LOCK_HELD",
+                "another daemon holds the instance lock",
+            )
+            .with_details(json!({"cause": "lock held"}))
+            .with_suggestion("connect to the running daemon");
+            let returned = expected.clone();
+            let error =
+                Bridge::attach_or_host(unavailable.endpoint.clone(), move |_, bound| async move {
+                    drop(bound);
+                    Err(returned)
+                })
+                .await
+                .err()
+                .expect("host startup error");
+            assert_eq!(error, expected);
+            assert_eq!(error.code.as_str(), "RUNTIME.LOCK_HELD");
+        },
+        &"structured startup error",
+    )
+    .await
+}
+
+#[tokio::test]
 async fn host_error_is_returned() {
     hexide_testing::await_guarded(
         async {
@@ -228,13 +272,12 @@ async fn host_error_is_returned() {
             let endpoint = unavailable.endpoint.clone();
             let root = tempfile::tempdir().expect("root");
             let config = config(root.path());
-            let expected = RuntimeError::stores_failed(
+            let expected = startup_error(RuntimeError::stores_failed(
                 "STORE.FAILED",
                 "stores failed\nverbatim",
                 "retry",
                 None,
-            )
-            .to_string();
+            ));
             let error = Bridge::attach_or_host(endpoint.clone(), move |_, bound| async move {
                 let result = Daemon::builder(&app(), &config)
                     .logger(Arc::new(NoopCanonicalLog::named_or_default("desktop-test")))
@@ -249,13 +292,13 @@ async fn host_error_is_returned() {
                     .routes(|()| OpenApiRouter::new())
                     .run_with_cleanup_and_bound(bound, || async {})
                     .await;
-                result.map_err(|error| error.to_string())
+                result.map_err(startup_error)
             })
             .await
             .err()
             .expect("host error");
-            assert_eq!(error.code.as_str(), "DESKTOP.HOST_FAILED");
-            assert_eq!(error.message, expected);
+            assert_eq!(error.code.as_str(), "STORE.FAILED");
+            assert_eq!(error, expected);
         },
         &"sc-runtime-desktop bridge test",
     )
@@ -405,7 +448,13 @@ async fn probe_attaches_to_non_success_json_and_rejects_invalid_json() {
                 let (sent, mut received) = oneshot::channel();
                 let result = Bridge::attach_or_host(endpoint, move |_, _| {
                     let _ = sent.send(());
-                    async { Err("must not host".into()) }
+                    async {
+                        Err(OpError::from_code(
+                            ErrorKind::Internal,
+                            "TEST.UNEXPECTED_HOST",
+                            "must not host",
+                        ))
+                    }
                 })
                 .await;
                 assert_eq!(
@@ -448,7 +497,11 @@ async fn shutdown_waits_and_preserves_host_failure() {
                 stop.cancelled().await;
                 let _ = cancelled.send(());
                 released.await.expect("release");
-                Err("shutdown failed verbatim".into())
+                Err(OpError::from_code(
+                    ErrorKind::Unavailable,
+                    "TEST.HOST_FAILED",
+                    "shutdown failed verbatim",
+                ))
             })
             .await
             .expect("host");
@@ -460,7 +513,7 @@ async fn shutdown_waits_and_preserves_host_failure() {
             }
             release.send(()).expect("release");
             let error = shutdown.await.expect_err("host failure");
-            assert_eq!(error.code.as_str(), "DESKTOP.HOST_FAILED");
+            assert_eq!(error.code.as_str(), "TEST.HOST_FAILED");
             assert_eq!(error.message, "shutdown failed verbatim");
             peer.shutdown().await.expect("peer shutdown");
         },
@@ -513,7 +566,11 @@ async fn final_probe_attaches_when_another_peer_binds() {
                 .expect("winning peer");
                 assert!(sent.send(peer).is_ok());
                 drop(bound);
-                Err("another instance won".into())
+                Err(OpError::from_code(
+                    ErrorKind::Unavailable,
+                    "RUNTIME.LOCK_HELD",
+                    "another instance won",
+                ))
             })
             .await
             .expect("attach after losing startup");
