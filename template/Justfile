@@ -43,36 +43,7 @@ api-check:
 
 # Install the pinned tbls release, checking the archive before extraction.
 tbls-install:
-    #!/usr/bin/env python3
-    import platform, subprocess, tarfile, tempfile, tomllib, urllib.request, zipfile
-    from pathlib import Path
-    pin = tomllib.loads(Path("tools/tbls.toml").read_text())
-    target = Path("tools/bin/tbls")
-    if target.is_file():
-        result = subprocess.run([str(target.resolve()), "version"], capture_output=True, text=True, check=False)
-        if result.returncode == 0 and result.stdout.strip() == pin["version"]:
-            print(f"tbls {pin['version']} already installed")
-            raise SystemExit(0)
-    system = {"Linux": "linux", "Darwin": "darwin"}.get(platform.system())
-    arch = {"x86_64": "amd64", "AMD64": "amd64", "aarch64": "arm64", "arm64": "arm64"}.get(platform.machine())
-    if not system or not arch:
-        raise SystemExit("TBLS.UNSUPPORTED_PLATFORM")
-    extension = "zip" if system == "darwin" else "tar.gz"
-    archive = f"tbls_v{pin['version']}_{system}_{arch}.{extension}"
-    url = f"https://github.com/k1LoW/tbls/releases/download/v{pin['version']}/{archive}"
-    with tempfile.TemporaryDirectory() as temporary:
-        download = Path(temporary) / archive
-        urllib.request.urlretrieve(url, download)
-        subprocess.run(["shasum", "-a", "256", "-c"], input=f"{pin['sha256'][system + '_' + arch]}  {download}\n", text=True, check=True)
-        if extension == "zip":
-            with zipfile.ZipFile(download) as bundle:
-                binary = bundle.read("tbls")
-        else:
-            with tarfile.open(download, "r:gz") as bundle:
-                binary = bundle.extractfile("tbls").read()
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(binary)
-        target.chmod(0o755)
+    python3 tools/tbls-install.py
 
 # Bless and check snapshots through the same migrated-store tests.
 schema-bless: (_schema-run "bless")
