@@ -1,9 +1,6 @@
-use std::{
-    future::Future,
-    sync::{
-        Arc,
-        atomic::{AtomicUsize, Ordering},
-    },
+use std::sync::{
+    Arc,
+    atomic::{AtomicUsize, Ordering},
 };
 
 use axum::{
@@ -18,12 +15,6 @@ use serde_json::{Value, json};
 use tokio::sync::oneshot;
 use tokio_util::sync::CancellationToken;
 use utoipa_axum::router::OpenApiRouter;
-
-async fn guarded<T>(future: impl Future<Output = T>) -> T {
-    tokio::time::timeout(hexide_testing::HANG_GUARD, future)
-        .await
-        .expect("hang guard")
-}
 
 fn config(root: &std::path::Path) -> DaemonConfig {
     let mut config = DaemonConfig::default();
@@ -143,105 +134,119 @@ fn absent() -> Unavailable {
 
 #[tokio::test]
 async fn attaches_to_a_running_daemon() {
-    guarded(async {
-        let fixture = fixture().await;
-        let (sent, mut received) = oneshot::channel();
-        let bridge = Bridge::attach_or_host(fixture.endpoint().clone(), move |_, _| {
-            let _ = sent.send(());
-            async { Err("must not run".into()) }
-        })
-        .await
-        .expect("attach");
-        assert_eq!(
-            received.try_recv(),
-            Err(oneshot::error::TryRecvError::Closed)
-        );
-        assert_eq!(
-            bridge.call("widget.echo", json!({"name":"a"})).await["data"],
-            json!({"name":"a"})
-        );
-        assert_eq!(
-            received.try_recv(),
-            Err(oneshot::error::TryRecvError::Closed)
-        );
-        bridge.shutdown().await.expect("attached shutdown");
-        assert!(fixture.client().get::<Value>("/health").await.is_ok());
-        fixture.shutdown().await.expect("fixture shutdown");
-    })
+    hexide_testing::await_guarded(
+        async {
+            let fixture = fixture().await;
+            let (sent, mut received) = oneshot::channel();
+            let bridge = Bridge::attach_or_host(fixture.endpoint().clone(), move |_, _| {
+                let _ = sent.send(());
+                async { Err("must not run".into()) }
+            })
+            .await
+            .expect("attach");
+            assert_eq!(
+                received.try_recv(),
+                Err(oneshot::error::TryRecvError::Closed)
+            );
+            assert_eq!(
+                bridge.call("widget.echo", json!({"name":"a"})).await["data"],
+                json!({"name":"a"})
+            );
+            assert_eq!(
+                received.try_recv(),
+                Err(oneshot::error::TryRecvError::Closed)
+            );
+            bridge.shutdown().await.expect("attached shutdown");
+            assert!(fixture.client().get::<Value>("/health").await.is_ok());
+            fixture.shutdown().await.expect("fixture shutdown");
+        },
+        &"sc-runtime-desktop bridge test",
+    )
     .await
 }
 
 #[tokio::test]
 async fn hosts_when_none_runs() {
-    guarded(async {
-        let unavailable = absent();
-        let endpoint = unavailable.endpoint.clone();
-        let root = tempfile::tempdir().expect("root");
-        let path = root.path().to_path_buf();
-        let (sent, received) = oneshot::channel();
-        let bridge = Bridge::attach_or_host(endpoint.clone(), move |stop, bound| {
-            host(
-                path,
-                stop,
-                Box::new(move |endpoint| {
-                    let _ = sent.send(endpoint.clone());
-                    bound(endpoint);
-                }),
-            )
-        })
-        .await
-        .expect("host");
-        let client = Client::new(received.await.expect("bound")).expect("client");
-        let input = json!({"name":"a"});
-        let direct: Value = client
-            .post("/ops/widget.echo", &input)
+    hexide_testing::await_guarded(
+        async {
+            let unavailable = absent();
+            let endpoint = unavailable.endpoint.clone();
+            let root = tempfile::tempdir().expect("root");
+            let path = root.path().to_path_buf();
+            let (sent, received) = oneshot::channel();
+            let bridge = Bridge::attach_or_host(endpoint.clone(), move |stop, bound| {
+                host(
+                    path,
+                    stop,
+                    Box::new(move |endpoint| {
+                        let _ = sent.send(endpoint.clone());
+                        bound(endpoint);
+                    }),
+                )
+            })
             .await
-            .expect("direct");
-        assert_eq!(bridge.call("widget.echo", input).await, direct);
-        bridge.shutdown().await.expect("shutdown");
-        bridge.shutdown().await.expect("idempotent");
-        let path = root.path().to_path_buf();
-        let second =
-            Bridge::attach_or_host(endpoint.clone(), move |stop, bound| host(path, stop, bound))
+            .expect("host");
+            let client = Client::new(received.await.expect("bound")).expect("client");
+            let input = json!({"name":"a"});
+            let direct: Value = client
+                .post("/ops/widget.echo", &input)
                 .await
-                .expect("same root lock released");
-        second.shutdown().await.expect("second shutdown");
-    })
+                .expect("direct");
+            assert_eq!(bridge.call("widget.echo", input).await, direct);
+            bridge.shutdown().await.expect("shutdown");
+            bridge.shutdown().await.expect("idempotent");
+            let path = root.path().to_path_buf();
+            let second = Bridge::attach_or_host(endpoint.clone(), move |stop, bound| {
+                host(path, stop, bound)
+            })
+            .await
+            .expect("same root lock released");
+            second.shutdown().await.expect("second shutdown");
+        },
+        &"sc-runtime-desktop bridge test",
+    )
     .await
 }
 
 #[tokio::test]
 async fn host_error_is_returned() {
-    guarded(async {
-        let unavailable = absent();
-        let endpoint = unavailable.endpoint.clone();
-        let root = tempfile::tempdir().expect("root");
-        let config = config(root.path());
-        let expected =
-            RuntimeError::stores_failed("STORE.FAILED", "stores failed\nverbatim", "retry", None)
-                .to_string();
-        let error = Bridge::attach_or_host(endpoint.clone(), move |_, bound| async move {
-            let result = Daemon::builder(&app(), &config)
-                .logger(Arc::new(NoopCanonicalLog::named_or_default("desktop-test")))
-                .stores(|| async {
-                    Err::<(), _>(RuntimeError::stores_failed(
-                        "STORE.FAILED",
-                        "stores failed\nverbatim",
-                        "retry",
-                        None,
-                    ))
-                })
-                .routes(|()| OpenApiRouter::new())
-                .run_with_cleanup_and_bound(bound, || async {})
-                .await;
-            result.map_err(|error| error.to_string())
-        })
-        .await
-        .err()
-        .expect("host error");
-        assert_eq!(error.code.as_str(), "DESKTOP.HOST_FAILED");
-        assert_eq!(error.message, expected);
-    })
+    hexide_testing::await_guarded(
+        async {
+            let unavailable = absent();
+            let endpoint = unavailable.endpoint.clone();
+            let root = tempfile::tempdir().expect("root");
+            let config = config(root.path());
+            let expected = RuntimeError::stores_failed(
+                "STORE.FAILED",
+                "stores failed\nverbatim",
+                "retry",
+                None,
+            )
+            .to_string();
+            let error = Bridge::attach_or_host(endpoint.clone(), move |_, bound| async move {
+                let result = Daemon::builder(&app(), &config)
+                    .logger(Arc::new(NoopCanonicalLog::named_or_default("desktop-test")))
+                    .stores(|| async {
+                        Err::<(), _>(RuntimeError::stores_failed(
+                            "STORE.FAILED",
+                            "stores failed\nverbatim",
+                            "retry",
+                            None,
+                        ))
+                    })
+                    .routes(|()| OpenApiRouter::new())
+                    .run_with_cleanup_and_bound(bound, || async {})
+                    .await;
+                result.map_err(|error| error.to_string())
+            })
+            .await
+            .err()
+            .expect("host error");
+            assert_eq!(error.code.as_str(), "DESKTOP.HOST_FAILED");
+            assert_eq!(error.message, expected);
+        },
+        &"sc-runtime-desktop bridge test",
+    )
     .await
 }
 
@@ -249,214 +254,236 @@ async fn host_error_is_returned() {
 #[cfg(unix)]
 #[tokio::test]
 async fn daemon_gone_is_an_envelope() {
-    guarded(async {
-        let fixture = fixture().await;
-        let bridge =
-            Bridge::attach_or_host(fixture.endpoint().clone(), |_, _| async { unreachable!() })
-                .await
-                .expect("attach");
-        fixture.shutdown().await.expect("stop");
-        let result = bridge.call("widget.echo", json!({})).await;
-        assert_eq!(result["ok"], false);
-        assert_eq!(result["error"]["code"], "DAEMON.NOT_RUNNING");
-        let _: Envelope<Value> = serde_json::from_value(result).expect("valid envelope");
-    })
+    hexide_testing::await_guarded(
+        async {
+            let fixture = fixture().await;
+            let bridge =
+                Bridge::attach_or_host(fixture.endpoint().clone(), |_, _| async { unreachable!() })
+                    .await
+                    .expect("attach");
+            fixture.shutdown().await.expect("stop");
+            let result = bridge.call("widget.echo", json!({})).await;
+            assert_eq!(result["ok"], false);
+            assert_eq!(result["error"]["code"], "DAEMON.NOT_RUNNING");
+            let _: Envelope<Value> = serde_json::from_value(result).expect("valid envelope");
+        },
+        &"sc-runtime-desktop bridge test",
+    )
     .await
 }
 
 #[tokio::test]
 async fn op_is_one_path_segment() {
-    guarded(async {
-        let count = Arc::new(AtomicUsize::new(0));
-        let seen = count.clone();
-        let reserved = Router::new()
-            .route("/health", get(|| async { Json(json!({"status":"ok"})) }))
-            .route("/metrics", get(|| async { Json(json!({})) }))
-            .route_layer(middleware::from_fn(
-                move |request, next: axum::middleware::Next| {
+    hexide_testing::await_guarded(
+        async {
+            let count = Arc::new(AtomicUsize::new(0));
+            let seen = count.clone();
+            let reserved = Router::new()
+                .route("/health", get(|| async { Json(json!({"status":"ok"})) }))
+                .route("/metrics", get(|| async { Json(json!({})) }))
+                .route_layer(middleware::from_fn(
+                    move |request, next: axum::middleware::Next| {
+                        seen.fetch_add(1, Ordering::SeqCst);
+                        async move { next.run(request).await }
+                    },
+                ));
+            let operation = Arc::new(AtomicUsize::new(0));
+            let seen = operation.clone();
+            let router = reserved.route(
+                "/ops/{op}",
+                post(move || {
                     seen.fetch_add(1, Ordering::SeqCst);
-                    async move { next.run(request).await }
-                },
-            ));
-        let operation = Arc::new(AtomicUsize::new(0));
-        let seen = operation.clone();
-        let router = reserved.route(
-            "/ops/{op}",
-            post(move || {
-                seen.fetch_add(1, Ordering::SeqCst);
-                async { Json(json!({"ok":false})) }
-            }),
-        );
-        let (endpoint, stop, task) = http(router).await;
-        let bridge = Bridge::attach_or_host(endpoint.clone(), |_, _| async { unreachable!() })
-            .await
-            .expect("attach");
-        let before = count.load(Ordering::SeqCst);
-        let invalid = bridge.call("../health", json!({})).await;
-        assert_eq!(invalid["ok"], false);
-        assert_eq!(invalid["error"]["code"], "INPUT.INVALID");
-        assert_eq!(operation.load(Ordering::SeqCst), 0);
-        assert_eq!(count.load(Ordering::SeqCst), before);
-        let raw: Value = Client::new(endpoint)
-            .expect("client")
-            .post("/ops/..%2Fhealth", &json!({}))
-            .await
-            .expect("raw routed");
-        assert_eq!(raw["ok"], false);
-        assert_eq!(operation.load(Ordering::SeqCst), 1);
-        assert_eq!(count.load(Ordering::SeqCst), before);
-        stop.cancel();
-        task.await.expect("stop");
-    })
+                    async { Json(json!({"ok":false})) }
+                }),
+            );
+            let (endpoint, stop, task) = http(router).await;
+            let bridge = Bridge::attach_or_host(endpoint.clone(), |_, _| async { unreachable!() })
+                .await
+                .expect("attach");
+            let before = count.load(Ordering::SeqCst);
+            let invalid = bridge.call("../health", json!({})).await;
+            assert_eq!(invalid["ok"], false);
+            assert_eq!(invalid["error"]["code"], "INPUT.INVALID");
+            assert_eq!(operation.load(Ordering::SeqCst), 0);
+            assert_eq!(count.load(Ordering::SeqCst), before);
+            let raw: Value = Client::new(endpoint)
+                .expect("client")
+                .post("/ops/..%2Fhealth", &json!({}))
+                .await
+                .expect("raw routed");
+            assert_eq!(raw["ok"], false);
+            assert_eq!(operation.load(Ordering::SeqCst), 1);
+            assert_eq!(count.load(Ordering::SeqCst), before);
+            stop.cancel();
+            task.await.expect("stop");
+        },
+        &"sc-runtime-desktop bridge test",
+    )
     .await
 }
 
 #[tokio::test]
 async fn decode_failure_is_a_client_envelope() {
-    guarded(async {
-        let fixture = fixture().await;
-        let bridge =
-            Bridge::attach_or_host(fixture.endpoint().clone(), |_, _| async { unreachable!() })
-                .await
-                .expect("attach");
-        let result = bridge.call("widget.broken", json!({})).await;
-        assert_eq!(result["error"]["code"], "DESKTOP.CLIENT");
-        let _: Envelope<Value> = serde_json::from_value(result).expect("valid envelope");
-        fixture.shutdown().await.expect("stop");
-    })
+    hexide_testing::await_guarded(
+        async {
+            let fixture = fixture().await;
+            let bridge =
+                Bridge::attach_or_host(fixture.endpoint().clone(), |_, _| async { unreachable!() })
+                    .await
+                    .expect("attach");
+            let result = bridge.call("widget.broken", json!({})).await;
+            assert_eq!(result["error"]["code"], "DESKTOP.CLIENT");
+            let _: Envelope<Value> = serde_json::from_value(result).expect("valid envelope");
+            fixture.shutdown().await.expect("stop");
+        },
+        &"sc-runtime-desktop bridge test",
+    )
     .await
 }
 
 #[tokio::test]
 async fn before_binding_success_and_panic_are_errors() {
-    guarded(async {
-        let unavailable = absent();
-        let endpoint = unavailable.endpoint.clone();
-        let error = Bridge::attach_or_host(endpoint.clone(), |_, bound| async {
-            drop(bound);
-            Ok(())
-        })
-        .await
-        .err()
-        .expect("before bind");
-        assert_eq!(error.code.as_str(), "DESKTOP.HOST_FAILED");
-        assert_eq!(error.message, "host stopped before binding");
-        let error =
-            Bridge::attach_or_host(endpoint.clone(), |_, _bound| async { panic!("host panic") })
-                .await
-                .err()
-                .expect("panic");
-        assert_eq!(error.code.as_str(), "DESKTOP.HOST_PANICKED");
-    })
+    hexide_testing::await_guarded(
+        async {
+            let unavailable = absent();
+            let endpoint = unavailable.endpoint.clone();
+            let error = Bridge::attach_or_host(endpoint.clone(), |_, bound| async {
+                drop(bound);
+                Ok(())
+            })
+            .await
+            .err()
+            .expect("before bind");
+            assert_eq!(error.code.as_str(), "DESKTOP.HOST_FAILED");
+            assert_eq!(error.message, "host stopped before binding");
+            let error = Bridge::attach_or_host(endpoint.clone(), |_, _bound| async {
+                panic!("host panic")
+            })
+            .await
+            .err()
+            .expect("panic");
+            assert_eq!(error.code.as_str(), "DESKTOP.HOST_PANICKED");
+        },
+        &"sc-runtime-desktop bridge test",
+    )
     .await
 }
 
 #[tokio::test]
 async fn probe_attaches_to_non_success_json_and_rejects_invalid_json() {
-    guarded(async {
-        for valid in [true, false] {
-            let router = Router::new().route(
-                "/health",
-                get(move || async move {
-                    (
-                        axum::http::StatusCode::SERVICE_UNAVAILABLE,
-                        if valid { "{}" } else { "invalid" },
-                    )
-                }),
-            );
-            let (endpoint, stop, task) = http(router).await;
-            let (sent, mut received) = oneshot::channel();
-            let result = Bridge::attach_or_host(endpoint, move |_, _| {
-                let _ = sent.send(());
-                async { Err("must not host".into()) }
-            })
-            .await;
-            assert_eq!(
-                received.try_recv(),
-                Err(oneshot::error::TryRecvError::Closed)
-            );
-            if valid {
-                result
-                    .expect("attach on any JSON status")
-                    .shutdown()
-                    .await
-                    .expect("shutdown");
-            } else {
-                assert_eq!(
-                    result.err().expect("decode error").code.as_str(),
-                    "TRANSPORT.RESPONSE_DECODE"
+    hexide_testing::await_guarded(
+        async {
+            for valid in [true, false] {
+                let router = Router::new().route(
+                    "/health",
+                    get(move || async move {
+                        (
+                            axum::http::StatusCode::SERVICE_UNAVAILABLE,
+                            if valid { "{}" } else { "invalid" },
+                        )
+                    }),
                 );
+                let (endpoint, stop, task) = http(router).await;
+                let (sent, mut received) = oneshot::channel();
+                let result = Bridge::attach_or_host(endpoint, move |_, _| {
+                    let _ = sent.send(());
+                    async { Err("must not host".into()) }
+                })
+                .await;
+                assert_eq!(
+                    received.try_recv(),
+                    Err(oneshot::error::TryRecvError::Closed)
+                );
+                if valid {
+                    result
+                        .expect("attach on any JSON status")
+                        .shutdown()
+                        .await
+                        .expect("shutdown");
+                } else {
+                    assert_eq!(
+                        result.err().expect("decode error").code.as_str(),
+                        "TRANSPORT.RESPONSE_DECODE"
+                    );
+                }
+                stop.cancel();
+                task.await.expect("stop");
             }
-            stop.cancel();
-            task.await.expect("stop");
-        }
-    })
+        },
+        &"sc-runtime-desktop bridge test",
+    )
     .await
 }
 
 #[tokio::test]
 async fn shutdown_waits_and_preserves_host_failure() {
-    guarded(async {
-        let unavailable = absent();
-        let endpoint = unavailable.endpoint.clone();
-        let peer = fixture().await;
-        let reported = peer.endpoint().clone();
-        let (cancelled, was_cancelled) = oneshot::channel();
-        let (release, released) = oneshot::channel();
-        let bridge = Bridge::attach_or_host(endpoint.clone(), move |stop, bound| async move {
-            bound(reported);
-            stop.cancelled().await;
-            let _ = cancelled.send(());
-            released.await.expect("release");
-            Err("shutdown failed verbatim".into())
-        })
-        .await
-        .expect("host");
-        let shutdown = bridge.shutdown();
-        tokio::pin!(shutdown);
-        tokio::select! {
-            result = &mut shutdown => panic!("returned before host: {result:?}"),
-            _ = was_cancelled => (),
-        }
-        release.send(()).expect("release");
-        let error = shutdown.await.expect_err("host failure");
-        assert_eq!(error.code.as_str(), "DESKTOP.HOST_FAILED");
-        assert_eq!(error.message, "shutdown failed verbatim");
-        peer.shutdown().await.expect("peer shutdown");
-    })
+    hexide_testing::await_guarded(
+        async {
+            let unavailable = absent();
+            let endpoint = unavailable.endpoint.clone();
+            let peer = fixture().await;
+            let reported = peer.endpoint().clone();
+            let (cancelled, was_cancelled) = oneshot::channel();
+            let (release, released) = oneshot::channel();
+            let bridge = Bridge::attach_or_host(endpoint.clone(), move |stop, bound| async move {
+                bound(reported);
+                stop.cancelled().await;
+                let _ = cancelled.send(());
+                released.await.expect("release");
+                Err("shutdown failed verbatim".into())
+            })
+            .await
+            .expect("host");
+            let shutdown = bridge.shutdown();
+            tokio::pin!(shutdown);
+            tokio::select! {
+                result = &mut shutdown => panic!("returned before host: {result:?}"),
+                _ = was_cancelled => (),
+            }
+            release.send(()).expect("release");
+            let error = shutdown.await.expect_err("host failure");
+            assert_eq!(error.code.as_str(), "DESKTOP.HOST_FAILED");
+            assert_eq!(error.message, "shutdown failed verbatim");
+            peer.shutdown().await.expect("peer shutdown");
+        },
+        &"sc-runtime-desktop bridge test",
+    )
     .await
 }
 
 #[cfg(unix)]
 #[tokio::test]
 async fn final_probe_attaches_when_another_peer_binds() {
-    guarded(async {
-        let unavailable = absent();
-        let endpoint = unavailable.endpoint.clone();
-        let (sent, received) = oneshot::channel();
-        let bridge = Bridge::attach_or_host(endpoint.clone(), move |_, bound| async move {
-            let root = tempfile::tempdir().expect("peer root");
-            let mut config = config(root.path());
-            config.endpoint_flag = Some(endpoint.to_string());
-            let peer = DaemonFixture::start_with(
-                Daemon::builder(&app(), &config)
-                    .logger(Arc::new(NoopCanonicalLog::named_or_default("desktop-test")))
-                    .stores(|| async { Ok(()) })
-                    .routes(|()| routes()),
-                || async {},
-            )
+    hexide_testing::await_guarded(
+        async {
+            let unavailable = absent();
+            let endpoint = unavailable.endpoint.clone();
+            let (sent, received) = oneshot::channel();
+            let bridge = Bridge::attach_or_host(endpoint.clone(), move |_, bound| async move {
+                let root = tempfile::tempdir().expect("peer root");
+                let mut config = config(root.path());
+                config.endpoint_flag = Some(endpoint.to_string());
+                let peer = DaemonFixture::start_with(
+                    Daemon::builder(&app(), &config)
+                        .logger(Arc::new(NoopCanonicalLog::named_or_default("desktop-test")))
+                        .stores(|| async { Ok(()) })
+                        .routes(|()| routes()),
+                    || async {},
+                )
+                .await
+                .expect("winning peer");
+                assert!(sent.send(peer).is_ok());
+                drop(bound);
+                Err("another instance won".into())
+            })
             .await
-            .expect("winning peer");
-            assert!(sent.send(peer).is_ok());
-            drop(bound);
-            Err("another instance won".into())
-        })
-        .await
-        .expect("attach after losing startup");
-        bridge.shutdown().await.expect("attached shutdown");
-        let peer = received.await.expect("peer");
-        assert!(peer.client().get::<Value>("/health").await.is_ok());
-        peer.shutdown().await.expect("peer shutdown");
-    })
+            .expect("attach after losing startup");
+            bridge.shutdown().await.expect("attached shutdown");
+            let peer = received.await.expect("peer");
+            assert!(peer.client().get::<Value>("/health").await.is_ok());
+            peer.shutdown().await.expect("peer shutdown");
+        },
+        &"sc-runtime-desktop bridge test",
+    )
     .await
 }

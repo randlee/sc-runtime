@@ -30,7 +30,7 @@ sc-command = { workspace = true, features = ["test-util"] }
 axum = { version = "0.8.9", features = ["json"] }
 utoipa-axum = "=0.3.0"
 tempfile = "3"
-hexide-testing = { version = "0.1.0", path = "../hexide-testing" }
+hexide-testing = { path = "../hexide-testing", features = ["tokio"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "time"] }
 
 [target.'cfg(windows)'.dev-dependencies]
