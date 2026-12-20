@@ -22,7 +22,7 @@ impl Bridge {
     /// `host` receives its shutdown token and a callback reporting the bound endpoint.
     ///
     /// # Errors
-    /// Returns transport failures, `DESKTOP.HOST_FAILED`, or `DESKTOP.HOST_PANICKED`.
+    /// Returns transport failures or `DESKTOP.HOST_FAILED`.
     pub async fn attach_or_host<H, Fut>(endpoint: Endpoint, host: H) -> Result<Self, OpError>
     where
         H: FnOnce(CancellationToken, Box<dyn FnOnce(Endpoint) + Send>) -> Fut,
@@ -30,7 +30,13 @@ impl Bridge {
     {
         let client = daemon_client(endpoint.clone()).map_err(|e| transport(&e, &endpoint))?;
         match client.get::<Value>("/health").await {
-            Ok(_) => return Ok(Self::new(client, endpoint, None)),
+            Ok(_) => {
+                return Ok(Self {
+                    client,
+                    endpoint,
+                    host: Mutex::new(None),
+                });
+            }
             Err(e) if e.code() == CODE_DAEMON_NOT_RUNNING => (),
             Err(e) => return Err(transport(&e, &endpoint)),
         }
@@ -45,8 +51,13 @@ impl Bridge {
         match wait_ready(ready, &mut task, &stop, HOST_LIFECYCLE_TIMEOUT).await {
             Ok(endpoint) => {
                 let client =
-                    daemon_client(endpoint.clone()).map_err(|e| transport(&e, &endpoint))?;
-                Ok(Self::new(client, endpoint, Some((stop, task))))
+                    client_or_stop(daemon_client(endpoint.clone()), &endpoint, &stop, &mut task)
+                        .await?;
+                Ok(Self {
+                    client,
+                    endpoint,
+                    host: Mutex::new(Some((stop, task))),
+                })
             }
             Err(Some(error)) => Err(error),
             Err(None) => {
@@ -54,7 +65,11 @@ impl Bridge {
                 let reachable = client.get::<Value>("/health").await.is_ok();
                 let result = joined(&mut task).await;
                 if reachable {
-                    Ok(Self::new(client, endpoint, None))
+                    Ok(Self {
+                        client,
+                        endpoint,
+                        host: Mutex::new(None),
+                    })
                 } else {
                     result?;
                     Err(host_failed("host stopped before binding".into()))
@@ -83,7 +98,7 @@ impl Bridge {
     /// Cancels and joins a hosted daemon; attached and stopped bridges do nothing.
     ///
     /// # Errors
-    /// Returns `DESKTOP.HOST_FAILED` with the host's error, or `DESKTOP.HOST_PANICKED`.
+    /// Returns `DESKTOP.HOST_FAILED` with the host's error.
     pub async fn shutdown(&self) -> Result<(), OpError> {
         // Keep the guard through joining so concurrent callers also wait for release.
         let mut host = self.host.lock().await;
@@ -93,16 +108,20 @@ impl Bridge {
         }
         Ok(())
     }
+}
 
-    fn new(
-        client: Client,
-        endpoint: Endpoint,
-        host: Option<(CancellationToken, HostTask)>,
-    ) -> Self {
-        Self {
-            client,
-            endpoint,
-            host: Mutex::new(host),
+async fn client_or_stop(
+    client: Result<Client, TransportError>,
+    endpoint: &Endpoint,
+    stop: &CancellationToken,
+    task: &mut HostTask,
+) -> Result<Client, OpError> {
+    match client {
+        Ok(client) => Ok(client),
+        Err(error) => {
+            stop.cancel();
+            let _ = joined(task).await;
+            Err(transport(&error, endpoint))
         }
     }
 }
@@ -165,11 +184,7 @@ async fn joined(task: &mut HostTask) -> Result<(), OpError> {
             Err(host_failed("host did not stop before deadline".into()))
         }
         Ok(Ok(result)) => result.map_err(host_failed),
-        Ok(Err(error)) => Err(OpError::from_code(
-            ErrorKind::Internal,
-            "DESKTOP.HOST_PANICKED",
-            error.to_string(),
-        )),
+        Ok(Err(error)) => Err(host_failed(error.to_string())),
     }
 }
 
@@ -187,6 +202,27 @@ mod tests {
                 let _ = signal.send(());
             }
         }
+    }
+
+    #[tokio::test]
+    async fn client_failure_cancels_and_joins_the_host() {
+        let stop = CancellationToken::new();
+        let worker_stop = stop.clone();
+        let (finished, finished_rx) = oneshot::channel();
+        let mut task = HostTask::Tokio(tokio::spawn(async move {
+            worker_stop.cancelled().await;
+            finished.send(()).expect("report completion");
+            Ok(())
+        }));
+        let error = "invalid".parse::<Endpoint>().expect_err("invalid endpoint");
+        let endpoint = Endpoint::Tcp("127.0.0.1:1".parse().expect("endpoint"));
+        let result = client_or_stop(Err(error), &endpoint, &stop, &mut task).await;
+        assert_eq!(
+            result.err().expect("client error").code.as_str(),
+            "TRANSPORT.INVALID_ENDPOINT"
+        );
+        assert!(stop.is_cancelled());
+        finished_rx.await.expect("host completed before return");
     }
 
     #[test]

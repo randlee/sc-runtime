@@ -379,7 +379,8 @@ async fn before_binding_success_and_panic_are_errors() {
             .await
             .err()
             .expect("panic");
-            assert_eq!(error.code.as_str(), "DESKTOP.HOST_PANICKED");
+            assert_eq!(error.code.as_str(), "DESKTOP.HOST_FAILED");
+            assert!(error.message.contains("host panic"), "{error}");
         },
         &"sc-runtime-desktop bridge test",
     )
@@ -466,6 +467,27 @@ async fn shutdown_waits_and_preserves_host_failure() {
         &"sc-runtime-desktop bridge test",
     )
     .await
+}
+
+#[tokio::test]
+async fn panic_after_binding_returns_host_failed_with_the_panic_cause() {
+    let unavailable = absent();
+    let peer = fixture().await;
+    let endpoint = peer.endpoint().clone();
+    let bridge = Bridge::attach_or_host(
+        unavailable.endpoint.clone(),
+        move |stop, bound| async move {
+            bound(endpoint);
+            stop.cancelled().await;
+            panic!("controlled host panic")
+        },
+    )
+    .await
+    .expect("host");
+    let error = bridge.shutdown().await.expect_err("host panicked");
+    assert_eq!(error.code.as_str(), "DESKTOP.HOST_FAILED");
+    assert!(error.message.contains("controlled host panic"), "{error}");
+    peer.shutdown().await.expect("peer shutdown");
 }
 
 #[cfg(unix)]

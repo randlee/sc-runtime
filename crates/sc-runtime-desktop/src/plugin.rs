@@ -3,10 +3,9 @@ use std::sync::{
     atomic::{AtomicU8, Ordering},
 };
 
-use sc_command::{Envelope, ErrorKind, OpError};
-use serde_json::{Value, json};
+use serde_json::Value;
 use tauri::{
-    AppHandle, Manager, RunEvent, Runtime,
+    Manager, RunEvent, Runtime, State,
     plugin::{Builder, TauriPlugin},
 };
 
@@ -30,20 +29,9 @@ fn requested_exit_code(shutdown_failed: bool, requested_code: Option<i32>) -> i3
     }
 }
 
-fn missing_bridge() -> Value {
-    json!(Envelope::<Value>::failure(OpError::from_code(
-        ErrorKind::Unavailable,
-        "DESKTOP.NO_BRIDGE",
-        "the desktop bridge is not available",
-    )))
-}
-
 #[tauri::command]
-async fn call<R: Runtime>(app: AppHandle<R>, op: String, input: Value) -> Value {
-    match app.try_state::<Bridge>() {
-        Some(bridge) => bridge.call(&op, input).await,
-        None => missing_bridge(),
-    }
+async fn call(bridge: State<'_, Bridge>, op: String, input: Value) -> Result<Value, String> {
+    Ok(bridge.call(&op, input).await)
 }
 
 /// Plugin `sc`: operation command and graceful exit of the managed [`Bridge`].
@@ -83,6 +71,38 @@ pub fn plugin<R: Runtime>() -> TauriPlugin<R> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn call_without_managed_bridge_is_rejected_by_tauri() {
+        let app = tauri::test::mock_builder()
+            .invoke_handler(tauri::generate_handler![call])
+            .build(tauri::test::mock_context(tauri::test::noop_assets()))
+            .expect("mock app");
+        let webview = tauri::WebviewWindowBuilder::new(&app, "main", Default::default())
+            .build()
+            .expect("mock webview");
+        let result = tauri::test::get_ipc_response(
+            &webview,
+            tauri::webview::InvokeRequest {
+                cmd: "call".into(),
+                callback: tauri::ipc::CallbackFn(0),
+                error: tauri::ipc::CallbackFn(1),
+                url: if cfg!(windows) {
+                    "http://tauri.localhost"
+                } else {
+                    "tauri://localhost"
+                }
+                .parse()
+                .expect("URL"),
+                body: tauri::ipc::InvokeBody::Json(json!({"op": "widget.echo", "input": {}})),
+                headers: Default::default(),
+                invoke_key: tauri::test::INVOKE_KEY.to_owned(),
+            },
+        );
+        let error = result.expect_err("missing managed state is a Tauri error");
+        assert!(error.to_string().contains("state"), "{error}");
+    }
 
     #[test]
     fn missing_bridge_allows_exit_without_starting_join() {
@@ -93,14 +113,6 @@ mod tests {
         assert!(matches!(start_join(true, &exit), Some(Err(EXIT_JOINING))));
         exit.store(EXIT_FINISHED, Ordering::Release);
         assert!(matches!(start_join(true, &exit), Some(Err(EXIT_FINISHED))));
-    }
-
-    #[test]
-    fn missing_bridge_returns_failure_envelope() {
-        let envelope = missing_bridge();
-        assert_eq!(envelope["ok"], false);
-        assert_eq!(envelope["error"]["code"], "DESKTOP.NO_BRIDGE");
-        assert_eq!(envelope["error"]["kind"], "unavailable");
     }
 
     #[test]
