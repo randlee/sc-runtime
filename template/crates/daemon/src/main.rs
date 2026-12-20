@@ -122,8 +122,14 @@ mod tests {
         .await
         .expect("no worker handle exists before the stores closure runs")
         .expect_err("endpoint rejected");
+        assert_eq!(error.code, "RUNTIME.ENDPOINT_FAILED");
         assert_eq!(
-            error,
+            error.cause,
+            "the endpoint could not be resolved: TRANSPORT.INVALID_ENDPOINT: invalid-endpoint: endpoint must start with uds: or tcp:"
+        );
+        assert_eq!(error.recovery, "Use uds:<path> or tcp:<socket-addr>.");
+        assert_eq!(
+            error.to_string(),
             "RUNTIME.ENDPOINT_FAILED the endpoint could not be resolved: TRANSPORT.INVALID_ENDPOINT: invalid-endpoint: endpoint must start with uds: or tcp: — Use uds:<path> or tcp:<socket-addr>."
         );
         assert!(
@@ -177,8 +183,14 @@ mod tests {
         .await
         .expect("lock contention and unused sender cleanup are bounded")
         .expect_err("lock held");
+        assert_eq!(error.code, "RUNTIME.LOCK_HELD");
+        assert_eq!(error.cause, "a daemon already holds the instance lock");
         assert_eq!(
-            error,
+            error.recovery,
+            "stop the other daemon for this instance root, or choose a different instance root"
+        );
+        assert_eq!(
+            error.to_string(),
             "RUNTIME.LOCK_HELD a daemon already holds the instance lock — stop the other daemon for this instance root, or choose a different instance root"
         );
         assert!(
