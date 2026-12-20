@@ -18,6 +18,9 @@ mod op_name;
 #[cfg(feature = "server")]
 mod ops;
 
+#[cfg(feature = "server")]
+pub mod mcp_app;
+
 pub use op_name::{OpName, op_path, tool_name};
 #[cfg(feature = "server")]
 pub use ops::{Built, Ops, Surfaces};

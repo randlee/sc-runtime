@@ -106,3 +106,23 @@ assert!(routes.http.get_openapi().paths.paths.contains_key("/ops/widget.create")
 # #[cfg(feature = "server")]
 # register().unwrap();
 ```
+
+## MCP App views
+
+With `server`, bind a view URI at compile time and use the rmcp helpers:
+
+```rust
+# #[cfg(feature = "server")]
+# {
+use sc_command::mcp_app::{ViewUri, resource};
+const VIEW: ViewUri = match ViewUri::new("ui://weather/view.html") { Some(v) => v, None => panic!("invalid view URI") };
+let resource = resource(&VIEW, "weather");
+# }
+```
+
+An invalid literal is rejected when bound in a constant:
+
+```compile_fail
+use sc_command::mcp_app::ViewUri;
+const VIEW: ViewUri = match ViewUri::new("https://x") { Some(v) => v, None => panic!("invalid view URI") };
+```

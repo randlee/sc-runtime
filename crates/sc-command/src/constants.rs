@@ -3,6 +3,11 @@
 #[cfg(feature = "schema")]
 use crate::ErrorKind;
 
+#[cfg(feature = "server")]
+pub(crate) const MCP_APP_MIME: &str = "text/html;profile=mcp-app";
+#[cfg(feature = "server")]
+pub(crate) const MCP_APP_EXTENSION: &str = "io.modelcontextprotocol/ui";
+
 #[cfg(feature = "schema")]
 pub(crate) const OP_ERROR_KEYS: [&str; 5] =
     ["kind", "code", "message", "details", "suggested_action"];

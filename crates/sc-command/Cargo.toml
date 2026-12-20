@@ -54,3 +54,7 @@ required-features = ["schema"]
 [[test]]
 name = "ops"
 required-features = ["server"]
+
+[[test]]
+name = "mcp_app"
+required-features = ["server"]

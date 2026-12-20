@@ -1,4 +1,14 @@
 pub mod sc_command
+pub mod sc_command::mcp_app
+pub struct sc_command::mcp_app::ViewUri(_)
+impl sc_command::mcp_app::ViewUri
+pub const fn sc_command::mcp_app::ViewUri::as_str(&self) -> &'static str
+pub const fn sc_command::mcp_app::ViewUri::new(&'static str) -> core::option::Option<Self>
+pub const sc_command::mcp_app::MIME: &str
+pub fn sc_command::mcp_app::capabilities() -> rmcp::model::capabilities::ServerCapabilities
+pub fn sc_command::mcp_app::contents(&sc_command::mcp_app::ViewUri, &str) -> rmcp::model::ReadResourceResult
+pub fn sc_command::mcp_app::resource(&sc_command::mcp_app::ViewUri, &str) -> rmcp::model::resource::Resource
+pub fn sc_command::mcp_app::tool_meta(&sc_command::mcp_app::ViewUri) -> rmcp::model::meta::MetaObject
 pub mod sc_command::observability
 pub struct sc_command::observability::NoopCanonicalLog
 impl sc_command::observability::NoopCanonicalLog
