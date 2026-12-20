@@ -300,17 +300,18 @@ impl Drop for JoinGuard {
 async fn join_async(guard: JoinGuard) -> Result<(), RuntimeError> {
     // Construct before queuing: cancellation of a queued blocking task must
     // drop the owner, which physically joins rather than detaching its thread.
-    match tokio::task::spawn_blocking(move || guard.join()).await {
-        Ok(result) => result,
-        Err(error) => Err(join_error(error)),
-    }
+    tokio::task::spawn_blocking(move || guard.join())
+        .await
+        .map_err(join_failure)?
 }
 
-fn join_error(error: tokio::task::JoinError) -> RuntimeError {
+const JOIN_PANIC: &str = "daemon task panicked";
+
+fn join_failure(error: tokio::task::JoinError) -> RuntimeError {
     RuntimeError::serve_failed(if error.is_panic() {
-        "daemon thread panicked"
+        JOIN_PANIC.to_owned()
     } else {
-        "daemon join task cancelled"
+        error.to_string()
     })
 }
 
@@ -366,11 +367,7 @@ where
 fn task_result(
     result: Result<Result<(), RuntimeError>, tokio::task::JoinError>,
 ) -> Result<(), RuntimeError> {
-    match result {
-        Ok(result) => result,
-        Err(err) if err.is_panic() => Err(RuntimeError::serve_failed("daemon task panicked")),
-        Err(err) => Err(RuntimeError::serve_failed(err.to_string())),
-    }
+    result.map_err(join_failure)?
 }
 
 fn exited_early(result: Result<Result<(), RuntimeError>, tokio::task::JoinError>) -> RuntimeError {
@@ -382,7 +379,7 @@ fn exited_early(result: Result<Result<(), RuntimeError>, tokio::task::JoinError>
 
 #[cfg(test)]
 mod join_tests {
-    use super::{JoinGuard, RuntimeError, join_error};
+    use super::{JoinGuard, RuntimeError, join_failure};
     use std::sync::Arc;
     use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -436,8 +433,10 @@ mod join_tests {
     async fn cancelled_join_task_is_not_reported_as_a_panic() {
         let task = tokio::spawn(std::future::pending::<()>());
         task.abort();
-        let error = join_error(task.await.expect_err("task was cancelled"));
-        assert_eq!(error.cause(), Some("daemon join task cancelled"));
+        let join_error = task.await.expect_err("task was cancelled");
+        let expected = join_error.to_string();
+        let error = join_failure(join_error);
+        assert_eq!(error.cause(), Some(expected.as_str()));
     }
 
     #[test]
