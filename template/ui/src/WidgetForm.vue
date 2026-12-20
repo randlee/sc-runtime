@@ -1,12 +1,15 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import type { AppClient } from 'sc-runtime-ui';
+import type { components } from './api/types';
+type CreateWidget = components['schemas']['CreateWidget'];
+type Widget = components['schemas']['Widget'];
 const props = defineProps<{ client: AppClient }>();
 const name = ref('');
-const widget = ref<{ id: string; name: string }>();
+const widget = ref<Widget>();
 const error = ref('');
 async function submit() {
-  const result = await props.client.call<{ name: string }, { id: string; name: string }>('widget.create', { name: name.value });
+  const result = await props.client.call<CreateWidget, Widget>('widget.create', { name: name.value });
   if (result.ok) { widget.value = result.data; error.value = ''; }
   else { error.value = result.error.message; }
 }

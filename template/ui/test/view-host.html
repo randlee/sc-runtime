@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head><meta charset="UTF-8"><title>View test host</title></head>
+  <body>
+    <iframe title="Widget View"></iframe>
+    <script type="module">
+      import { AppBridge, PostMessageTransport } from '@modelcontextprotocol/ext-apps/app-bridge';
+      const iframe = document.querySelector('iframe');
+      const bridge = new AppBridge(null, { name: 'view-test-host', version: '0.1.0' }, { serverTools: {} });
+      let id = 0;
+      bridge.oncalltool = async params => {
+        const response = await fetch('/mcp', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
+          body: JSON.stringify({ jsonrpc: '2.0', id: ++id, method: 'tools/call', params }),
+        });
+        if (!response.ok) throw new Error(`MCP HTTP ${response.status}: ${await response.text()}`);
+        const message = await response.json();
+        if (message.error) throw Object.assign(new Error(message.error.message), { code: message.error.code });
+        return message.result;
+      };
+      await bridge.connect(new PostMessageTransport(iframe.contentWindow, iframe.contentWindow));
+      const response = await fetch('/view.html');
+      if (!response.ok) throw new Error(`View HTTP ${response.status}`);
+      iframe.srcdoc = await response.text();
+    </script>
+  </body>
+</html>

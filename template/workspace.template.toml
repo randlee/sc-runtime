@@ -36,3 +36,9 @@ toml = "0.8"
 clap = { version = "4.5", features = ["derive"] }
 schemars = "1"
 utoipa = "=6.0.0"
+
+{% if ui == "web-desktop" %}
+sc-runtime-desktop = "0.6.0"
+tauri = { version = "=2.13.1", default-features = false, features = ["wry", "x11"] }
+tauri-build = "=2.8.1"
+{% endif %}

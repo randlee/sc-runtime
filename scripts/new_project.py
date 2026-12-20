@@ -448,7 +448,7 @@ def render_documents(dest: Path, compose: str, answers_path: Path) -> None:
             fail_step("sc-compose")
 
 
-def run_recipes(dest: Path, ui_enabled: bool) -> None:
+def run_recipes(dest: Path, ui_enabled: bool, *, prebuild_ui: bool) -> None:
     require_on_path("just")
     for step in RECIPES:
         if step == "test" and ui_enabled:
@@ -463,6 +463,9 @@ def run_recipes(dest: Path, ui_enabled: bool) -> None:
             run_command(["just", step], dest, step, env)
         else:
             run_command(["just", step], dest, step)
+        if step == "setup" and prebuild_ui:
+            for ui_step in ("ui-install", "ui-build"):
+                run_command(["just", ui_step], dest, ui_step)
 
 
 def write_answers_for_compose(answers: dict) -> Path:
@@ -522,7 +525,12 @@ def generate(dest: Path, var_file: Path, release: bool) -> None:
         render_documents(dest, compose, composed)
         if not release_mode(release):
             apply_checkout_patch(dest, root)
-        run_recipes(dest, answers.get("ui", "none") != "none")
+        ui = answers.get("ui", "none")
+        run_recipes(
+            dest,
+            ui != "none",
+            prebuild_ui=ui == "web-desktop" or answers.get("mcp_app") is True,
+        )
     finally:
         values.unlink(missing_ok=True)
         composed.unlink(missing_ok=True)

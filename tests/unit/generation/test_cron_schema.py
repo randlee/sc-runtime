@@ -1,12 +1,13 @@
 """Cron config schema stays out of generated projects and matches retained defaults."""
 
 import json
-import jsonschema
 import shutil
 import tempfile
 import tomllib
 import unittest
 from pathlib import Path
+
+import jsonschema
 
 from tests.integration.generation.generate_owned import run_generation
 
@@ -59,7 +60,25 @@ class CronSchemaTests(unittest.TestCase):
         cargo = tomllib.loads(
             (ROOT / "template" / "cargo-generate.toml").read_text(encoding="utf-8")
         )
-        self.assertEqual(cargo["template"]["exclude"], ["AGENTS.md.j2", "CLAUDE.md.j2"])
+        icons = [
+            f"crates/desktop/icons/icon.{extension}"
+            for extension in ("png", "ico")
+            if (ROOT / "template" / f"crates/desktop/icons/icon.{extension}").is_file()
+        ]
+        self.assertEqual(
+            cargo["template"]["exclude"],
+            [
+                "AGENTS.md.j2",
+                "CLAUDE.md.j2",
+                *icons,
+                "ui/*.ts",
+                "ui/parity.json",
+                "ui/tsconfig.json",
+                "ui/src/**",
+                "ui/test/**",
+                "ui/scripts/**",
+            ],
+        )
         self.assertEqual(
             cargo["template"]["ignore"], ["Cargo.lock", "config/cron.schema.json"]
         )

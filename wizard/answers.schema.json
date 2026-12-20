@@ -136,6 +136,20 @@
           "port"
         ]
       }
+    },
+    {
+      "if": {
+        "properties": {
+          "ui": {
+            "const": "none"
+          }
+        }
+      },
+      "then": {
+        "not": {
+          "required": ["port"]
+        }
+      }
     }
   ]
 }

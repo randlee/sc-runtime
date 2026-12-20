@@ -4,18 +4,19 @@ import importlib.util
 import io
 import json
 import os
-from pathlib import Path
 import shutil
 import subprocess
 import tempfile
 import unittest
 import warnings
 from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 
 # ceil(1.2 * the largest sc-lint production count across feature choices),
-# measured at wave head 33ef87821019e7577b6f48ee37cead39306621c1.
+# measured at wave head 33ef87821019e7577b6f48ee37cead39306621c1;
+# api-types is the 300-line Q17 architectural ruling, not a 1.2x measurement.
 BUDGETS = {
     "none": {"api-types": 300, "cli": 813, "daemon": 2132, "service": 335},
     "sqlite": {

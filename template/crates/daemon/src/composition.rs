@@ -3,7 +3,6 @@ use std::path::Path;
 use std::{future::Future, io::Write};
 
 use sc_runtime::{DaemonBuilder, NeedRoutes, Ready, RuntimeError};
-#[cfg(feature = "cron")]
 use tokio_util::sync::CancellationToken;
 use utoipa_axum::router::OpenApiRouter;
 
@@ -15,6 +14,8 @@ pub async fn run(
     config: &crate::AppConfig,
     transport_name: &sc_transport::AppName,
     observability: &crate::observability::Observability,
+    shutdown: CancellationToken,
+    on_bound: impl FnOnce(sc_transport::Endpoint) + Send + 'static,
 ) -> Result<(), String> {
     let targets = crate::store_targets(config, transport_name)
         .map_err(|error| crate::agent_error::transport_error(&error))?;
@@ -32,6 +33,7 @@ pub async fn run(
     let builder = wire(
         sc_runtime::Daemon::builder(transport_name, &config.daemon)
             .logger(observability.logger())
+            .shutdown_on(shutdown)
             .stores(move || async move {
                 let stores = crate::open_stores(targets).await?;
                 #[cfg(feature = "cron")]
@@ -54,7 +56,7 @@ pub async fn run(
     #[cfg(feature = "cron")]
     {
         let result = builder
-            .run_with_cleanup_and_bound(report_bound, || async {
+            .run_with_cleanup_and_bound(on_bound, || async {
                 if let Ok((cancel, worker)) = worker_rx.await {
                     cancel.cancel();
                     match worker.await {
@@ -73,7 +75,7 @@ pub async fn run(
     #[cfg(not(feature = "cron"))]
     {
         builder
-            .run_with_cleanup_and_bound(report_bound, || async {})
+            .run_with_cleanup_and_bound(on_bound, || async {})
             .await
             .map_err(|error| crate::agent_error::runtime_error(&error))
     }
@@ -83,7 +85,11 @@ pub async fn run(
 ///
 /// # Errors
 /// Returns an agent-formatted startup error.
-pub async fn start(endpoint_flag: Option<String>) -> Result<(), String> {
+pub async fn start(
+    endpoint_flag: Option<String>,
+    shutdown: CancellationToken,
+    on_bound: impl FnOnce(sc_transport::Endpoint) + Send + 'static,
+) -> Result<(), String> {
     let config_name = sc_config::AppName::new(crate::APP_NAME).map_err(|error| {
         crate::agent_error::format_agent_error(error.code(), error.cause(), error.recovery())
     })?;
@@ -110,7 +116,7 @@ pub async fn start(endpoint_flag: Option<String>) -> Result<(), String> {
                     "fix logging configuration or sink paths and retry",
                 )
             })?;
-    let result = run(&config, &transport_name, &observability).await;
+    let result = run(&config, &transport_name, &observability, shutdown, on_bound).await;
     crate::agent_error::finish(result, observability.shutdown())
 }
 
@@ -140,31 +146,25 @@ fn resolve_ui_dir(config: &mut crate::AppConfig, config_dir: &Path) -> Result<()
     let Some(path) = config.daemon.ui_dir.as_mut() else {
         return Ok(());
     };
-    if path.is_absolute() {
-        return Ok(());
-    }
-    let config_dir = std::env::current_dir()
-        .map_err(|error| {
-            crate::agent_error::format_agent_error(
-                "RUNTIME.UI_DIR_RELATIVE",
-                error,
-                "run from the project directory that contains config/default.json",
-            )
-        })?
-        .join(config_dir);
     let env_key = format!(
         "{}UI_DIR",
         sc_config::AppName::new(crate::APP_NAME)
             .expect("generated app name is valid")
             .env_prefix()
     );
-    resolve_ui_path(path, &config_dir, std::env::var_os(env_key).is_some())
+    resolve_ui_path(
+        path,
+        config_dir,
+        std::env::var_os(env_key).is_some(),
+        std::env::current_dir,
+    )
 }
 
 fn resolve_ui_path(
     path: &mut std::path::PathBuf,
     config_file_parent: &Path,
     from_env: bool,
+    current_dir: impl FnOnce() -> std::io::Result<std::path::PathBuf>,
 ) -> Result<(), String> {
     if path.is_absolute() {
         return Ok(());
@@ -176,7 +176,14 @@ fn resolve_ui_path(
             "set an absolute ui_dir path",
         ));
     }
-    *path = config_file_parent.join(&*path);
+    let root = current_dir().map_err(|error| {
+        crate::agent_error::format_agent_error(
+            "RUNTIME.CURRENT_DIR_FAILED",
+            error,
+            "run from the project directory that contains config/default.json",
+        )
+    })?;
+    *path = root.join(config_file_parent).join(&*path);
     Ok(())
 }
 
@@ -253,7 +260,8 @@ fn readiness_line(endpoint: &sc_transport::Endpoint) -> String {
     }
 }
 
-fn report_bound(endpoint: sc_transport::Endpoint) {
+/// Prints readiness after the runtime has bound its listener.
+pub fn report_bound(endpoint: sc_transport::Endpoint) {
     println!("{}", readiness_line(&endpoint));
     let _ = std::io::stdout().flush();
 }
@@ -284,17 +292,51 @@ mod startup_tests {
     #[test]
     fn ui_dir_relative_resolves_against_config_file() {
         let mut ui = std::path::PathBuf::from("../ui/dist");
-        resolve_ui_path(&mut ui, std::path::Path::new("/app/config"), false).expect("resolve");
+        resolve_ui_path(
+            &mut ui,
+            std::path::Path::new("/app/config"),
+            false,
+            std::env::current_dir,
+        )
+        .expect("resolve");
         assert_eq!(ui, std::path::Path::new("/app/config/../ui/dist"));
     }
 
     #[test]
     fn ui_dir_relative_from_env_is_refused() {
         let mut ui = std::path::PathBuf::from("ui/dist");
-        let error = resolve_ui_path(&mut ui, std::path::Path::new("/app/config"), true)
-            .expect_err("relative environment path refused");
+        let error = resolve_ui_path(
+            &mut ui,
+            std::path::Path::new("/app/config"),
+            true,
+            std::env::current_dir,
+        )
+        .expect_err("relative environment path refused");
         assert!(error.starts_with("RUNTIME.UI_DIR_RELATIVE "), "{error}");
         assert_eq!(ui, std::path::Path::new("ui/dist"));
+    }
+
+    #[test]
+    fn ui_dir_current_directory_failure_has_its_own_code() {
+        let mut ui = std::path::PathBuf::from("ui/dist");
+        let error = resolve_ui_path(&mut ui, std::path::Path::new("config"), false, || {
+            Err(std::io::Error::other("current directory unavailable"))
+        })
+        .expect_err("current directory unavailable");
+        assert!(error.starts_with("RUNTIME.CURRENT_DIR_FAILED "), "{error}");
+        assert_eq!(ui, std::path::Path::new("ui/dist"));
+    }
+
+    #[test]
+    fn absolute_ui_dir_does_not_need_current_directory() {
+        let root = tempfile::tempdir().expect("temporary directory");
+        let mut ui = root.path().join("dist");
+        let expected = ui.clone();
+        resolve_ui_path(&mut ui, std::path::Path::new("config"), true, || {
+            panic!("absolute path must not query current directory")
+        })
+        .expect("absolute path accepted");
+        assert_eq!(ui, expected);
     }
 
     #[test]

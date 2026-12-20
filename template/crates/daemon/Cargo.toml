@@ -21,7 +21,7 @@ mcp-app = []
 {% if mcp %}
 mcp = ["dep:rmcp"]
 {% endif %}
-cron = ["dep:sc-cron", "dep:sc-invoke", "dep:monty-invoke", "dep:monty-types", "dep:async-trait", "dep:tokio-util"]
+cron = ["dep:sc-cron", "dep:sc-invoke", "dep:monty-invoke", "dep:monty-types", "dep:async-trait"]
 
 {% unless mcp %}
 [lints.rust]
@@ -46,7 +46,7 @@ sc-invoke = { workspace = true, optional = true }
 monty-invoke = { workspace = true, optional = true }
 monty-types = { workspace = true, optional = true }
 async-trait = { workspace = true, optional = true }
-tokio-util = { workspace = true, optional = true }
+tokio-util.workspace = true
 axum = { version = "0.8.9", features = ["http1", "json", "tokio"] }
 {% if mcp %}
 rmcp = { version = "~3.13", default-features = false, optional = true, features = [
@@ -57,7 +57,7 @@ rmcp = { version = "~3.13", default-features = false, optional = true, features 
 {% endif %}
 serde.workspace = true
 serde_json.workspace = true
-tokio.workspace = true
+tokio = { workspace = true, features = ["process", "time", "io-util"] }
 utoipa.workspace = true
 utoipa-axum = "=0.3.0"
 
@@ -66,6 +66,9 @@ name = "{{project-name}}-daemon"
 path = "src/main.rs"
 
 [dev-dependencies]
+{% if ui == "web-desktop" %}
+sc-runtime-desktop.workspace = true
+{% endif %}
 tower = { version = "0.5", features = ["util"] }
 jsonschema = { version = "=0.66.1", default-features = false }
 {% if db == "sqlite" or db == "sqlite-postgres" or db == "sqlite-mysql" %}
