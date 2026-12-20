@@ -32,7 +32,7 @@ The line budgets are the expected optimal size of each design. A crate over budg
 | J7 | **Template `ui = web`** and every shared template file: answers, `ui/`, browser serving, parity test, type-drift check, identity test, fixture. | PRD-UI-09..12 (REQ-RUN-0334..0337) | The `ui = web` fixture passes; every 0.6.0 fixture generates byte-identical output. |
 | J8a | **Template `ui = web-desktop`:** `crates/desktop`, `daemon::start` called by both mains, desktop bridge parity, fixture. | PRD-UI-07, 09, 10, 11 | The desktop fixture passes. |
 | J8b | **Template `mcp_app = true`:** the View, its handler methods, fixture. | PRD-UI-08, 09, 10, 11 | The View fixture passes. (Rand's Claude Desktop check is non-blocking, run-phase-j.11; Rand 19 Dec.) |
-| J9 | **Release 0.7.0:** combined fixture, crates, the new crate and the npm package through the sc-publish kit; template pins. | REQ-RUN-0701, REQ-RUN-0702 | The combined fixture's desktop, browser and MCP App each call `widget.create` and show the result. Publication follows the tag and is not part of J9's done-when. |
+| J9 | **Release 0.7.0:** combined fixture, crates, the new crate and the npm package through the sc-publish kit; template pins. | REQ-RUN-0701, REQ-RUN-0702 | The combined fixture's desktop, browser and MCP App each call `widget.create` and show the result.; `sc-runtime-ui@0.7.0` is on npm and every crate is on crates.io at 0.7.0 (phase done-when; the J9 bead closes at the tag and publication follows it). |
 
 J3 of revision 1 is merged into J2 (review F3).
 
