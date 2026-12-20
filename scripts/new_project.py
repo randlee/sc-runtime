@@ -12,6 +12,7 @@ import json
 import os
 import re
 import shutil
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -319,24 +320,46 @@ def apply_checkout_patch(dest: Path, root: Path) -> None:
         for name, crate in checkout_crates(root).items()
         if name not in existing
     ]
-    if not lines:
-        return
-    section = re.search(r"(?m)^\[patch\.crates-io\][ \t]*(?:#.*)?$", text)
-    if section:
-        following = re.search(r"(?m)^\[", text[section.end() :])
-        end = section.end() + following.start() if following else len(text)
-        text = text[:end].rstrip() + "\n" + "\n".join(lines) + "\n\n" + text[end:]
-    else:
-        text = text.rstrip() + "\n\n[patch.crates-io]\n" + "\n".join(lines) + "\n"
-    try:
-        manifest.write_text(text, encoding="utf-8")
-    except OSError:
-        fail_step("cargo-generate")
+    if lines:
+        section = re.search(r"(?m)^\[patch\.crates-io\][ \t]*(?:#.*)?$", text)
+        if section:
+            following = re.search(r"(?m)^\[", text[section.end() :])
+            end = section.end() + following.start() if following else len(text)
+            text = text[:end].rstrip() + "\n" + "\n".join(lines) + "\n\n" + text[end:]
+        else:
+            text = text.rstrip() + "\n\n[patch.crates-io]\n" + "\n".join(lines) + "\n"
+        try:
+            manifest.write_text(text, encoding="utf-8")
+        except OSError:
+            fail_step("cargo-generate")
+    ui_manifest = dest / "ui" / "package.json"
+    if ui_manifest.is_file():
+        package_path = root / "packages" / "sc-runtime-ui"
+        run_command(["npm", "--prefix", str(package_path), "ci"], dest, "ui-package")
+        run_command(["npm", "--prefix", str(package_path), "run", "build"], dest, "ui-package")
+        try:
+            package = json.loads(ui_manifest.read_text(encoding="utf-8"))
+            package["dependencies"]["sc-runtime-ui"] = f"file:{package_path.resolve()}"
+            ui_manifest.write_text(json.dumps(package, indent=2) + "\n", encoding="utf-8")
+        except (OSError, KeyError, json.JSONDecodeError):
+            fail_step("cargo-generate")
 
 
 def render_documents(dest: Path, compose: str, answers_path: Path) -> None:
-    for name in COMPOSE_DOCS:
+    names = list(COMPOSE_DOCS)
+    if (dest / "ui" / "index.html").is_file():
+        names.append("ui/package.json")
+    for name in names:
         source = dest / name
+        if name == "ui/package.json" and not source.is_file():
+            source = repo_root() / "template" / name
+            target = dest / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            try:
+                shutil.copyfile(source, target)
+            except OSError:
+                fail_step("cargo-generate")
+            source = target
         output = dest / name.removesuffix(".j2")
         run_command(
             [
@@ -405,9 +428,9 @@ def generate(dest: Path, var_file: Path, release: bool) -> None:
     composed = write_answers_for_compose(answers)
     try:
         cargo_generate(root, dest, name, values)
+        render_documents(dest, compose, composed)
         if not release_mode(release):
             apply_checkout_patch(dest, root)
-        render_documents(dest, compose, composed)
         run_recipes(dest)
     finally:
         values.unlink(missing_ok=True)

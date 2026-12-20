@@ -33,3 +33,21 @@ default = ["fmt", "clippy", "sc-boundary", "sc-portability", "sc-runtime"]
 [[tool.sc-lint.test]]
 name = "schema-stale"
 command = ["python3", "-c", "import os, pathlib, subprocess; os.environ['SC_TBLS'] = str(pathlib.Path('tools/bin/tbls').resolve()); subprocess.run(['just', 'schema-check'], check=True)"]
+
+{% if ui != "none" %}
+[[tool.sc-lint.test]]
+name = "ui-install"
+command = ["just", "ui-install"]
+
+[[tool.sc-lint.test]]
+name = "ui-unit"
+command = ["npm", "--prefix", "ui", "test"]
+
+[[tool.sc-lint.test]]
+name = "ui-types"
+command = ["npm", "--prefix", "ui", "run", "check:types"]
+
+[[tool.sc-lint.test]]
+name = "parity"
+command = ["bash", "-c", "SC_UI_NODE=${SC_UI_NODE:-$(command -v node)} cargo test -p daemon --test parity"]
+{% endif %}

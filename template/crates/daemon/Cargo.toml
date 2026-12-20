@@ -11,11 +11,13 @@ rust-version.workspace = true
 
 [features]
 {% if db == "none" %}
-default = [{% if mcp %}"mcp"{% endif %}]
+default = [{% if mcp %}"mcp"{% endif %}{% if ui == "web-desktop" %}{% if mcp %}, {% endif %}"ui-desktop"{% endif %}{% if mcp_app %}{% if mcp or ui == "web-desktop" %}, {% endif %}"mcp-app"{% endif %}]
 {% else %}
-default = ["general-db"{% if cron %}, "cron"{% endif %}{% if mcp %}, "mcp"{% endif %}]
+default = ["general-db"{% if cron %}, "cron"{% endif %}{% if mcp %}, "mcp"{% endif %}{% if ui == "web-desktop" %}, "ui-desktop"{% endif %}{% if mcp_app %}, "mcp-app"{% endif %}]
 {% endif %}
 general-db = []
+ui-desktop = []
+mcp-app = []
 {% if mcp %}
 mcp = ["dep:rmcp"]
 {% endif %}

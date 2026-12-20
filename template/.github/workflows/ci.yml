@@ -54,6 +54,28 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Install Node
+        if: hashFiles('ui/package.json') != ''
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install UI dependencies
+        if: hashFiles('ui/package.json') != ''
+        run: npm --prefix ui install
+
+      - name: Check and build UI
+        if: hashFiles('ui/package.json') != ''
+        run: npm --prefix ui run check:types && npm --prefix ui run build && npm --prefix ui test
+
+      - name: Install Playwright browser
+        if: hashFiles('ui/test/smoke.spec.ts') != ''
+        run: npm --prefix ui exec playwright -- install --with-deps chromium
+
+      - name: UI smoke test
+        if: hashFiles('ui/test/smoke.spec.ts') != ''
+        run: npm --prefix ui run test:e2e
+
       - name: Install Rust
         uses: dtolnay/rust-toolchain@1.98.1
         with:
