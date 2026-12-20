@@ -18,3 +18,7 @@ file::delete("boundaries/render.py");
 file::delete("hooks/prefix_packages.py");
 file::delete("hooks/drop-template-exclude.rhai");
 file::delete("hooks");
+
+if variable::get("mcp_app") && (!variable::get("mcp") || variable::get("ui") == "none") {
+    throw "mcp_app requires MCP and a UI presentation";
+}
