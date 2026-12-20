@@ -28,7 +28,10 @@ async fn guarded<T>(future: impl Future<Output = T>) -> T {
 fn config(root: &std::path::Path) -> DaemonConfig {
     let mut config = DaemonConfig::default();
     config.transport.instance_root = Some(root.into());
-    config.endpoint_flag = Some("tcp:127.0.0.1:0".into());
+    #[cfg(windows)]
+    {
+        config.endpoint_flag = Some("tcp:127.0.0.1:0".into());
+    }
     config
 }
 
@@ -242,6 +245,8 @@ async fn host_error_is_returned() {
     .await
 }
 
+// A private socket path stays unavailable after shutdown without a TCP port-reuse race.
+#[cfg(unix)]
 #[tokio::test]
 async fn daemon_gone_is_an_envelope() {
     guarded(async {
