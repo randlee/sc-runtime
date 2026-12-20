@@ -146,3 +146,13 @@ credential_rehearsal_tag_input = "version"
 credential_rehearsal_inputs = { target = "testpypi", rehearsal_dispatch_ref = "true" }
 test_repository = "testpypi"
 production_repository = "pypi"
+
+
+
+
+[[npm_packages]]
+name = "sc-runtime-ui"
+source = "packages/sc-runtime-ui"
+[channels.npm]
+workflow = "npm-publish.yml"
+dispatch_inputs = { dry_run = "false" }
