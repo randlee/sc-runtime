@@ -1,0 +1,7 @@
+pub mod sc_runtime_desktop
+pub struct sc_runtime_desktop::Bridge
+impl sc_runtime_desktop::Bridge
+pub async fn sc_runtime_desktop::Bridge::attach_or_host<H, Fut>(sc_transport::endpoint::Endpoint, H) -> core::result::Result<Self, sc_command::error::OpError> where H: core::ops::function::FnOnce(tokio_util::sync::cancellation_token::CancellationToken, alloc::boxed::Box<(dyn core::ops::function::FnOnce(sc_transport::endpoint::Endpoint) + core::marker::Send)>) -> Fut, Fut: core::future::future::Future<Output = core::result::Result<(), alloc::string::String>> + core::marker::Send + 'static
+pub async fn sc_runtime_desktop::Bridge::call(&self, &str, serde_json::value::Value) -> serde_json::value::Value
+pub async fn sc_runtime_desktop::Bridge::shutdown(&self) -> core::result::Result<(), sc_command::error::OpError>
+pub fn sc_runtime_desktop::plugin<R: tauri::Runtime>() -> tauri::plugin::TauriPlugin<R>

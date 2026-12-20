@@ -23,6 +23,7 @@ roots = []
 [dependencies]
 allowed_dev_dependencies = ["hexide-testing", "jsonschema"]
 allowed_dependents = []
+allowed_dev_dependents = ["sc-runtime-desktop"]
 allowed_dependencies = [
   "sc-observability-types",
   "sc-transport",

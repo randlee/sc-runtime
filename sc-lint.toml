@@ -232,3 +232,7 @@ command = ["cargo", "test", "-p", "sc-runtime-db-sqlite", "--no-default-features
 [[tool.sc-lint.test]]
 name = "sc-runtime-db-sqlite-async-sync"
 command = ["cargo", "test", "-p", "sc-runtime-db-sqlite", "--features", "async,sync"]
+
+[[tool.sc-lint.test]]
+name = "sc-runtime-desktop"
+command = ["cargo", "test", "--locked", "-p", "sc-runtime-desktop", "--all-features"]

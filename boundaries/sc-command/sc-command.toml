@@ -21,7 +21,7 @@ roots = []
 # aliases/package identity and checks external/transitive cargo trees too;
 # dev-only test/benchmark references remain permitted (REQ-RUN-0005).
 [dependencies]
-allowed_dependents = ["sc-runtime", "sc-cron"]
+allowed_dependents = ["sc-runtime-desktop", "sc-runtime", "sc-cron"]
 allowed_dependencies = ["serde", "serde_json", "sc-observability-types"]
 # `sc-observability` and `sc-observability-otlp` are not workspace members.
 # sc-lint 0.8.0 rejects a forbidden edge whose target is absent, so cargo tree
