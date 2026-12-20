@@ -11,6 +11,8 @@ Releases before 0.3.0 are described in `site/announcements/`.
 
 ### Changed
 
+- Generated Cargo package names use `<project-name>-<crate-directory>`. Existing projects may rename their packages and update dependency package names and `-p` selectors by hand before publishing.
+
 - **Generation (#363, #364):** generated projects read the `sc-runtime` architecture contract only from their own tree and support the `cron` answer with a SQLite requirement.
 - **Benchmark evidence:** SQLite campaigns now support eleven paired repetitions; benchmark recipes are exposed and report evidence follows the configured benchmark tag.
 - **Release:** workspace version is the single source for crate and generated-project runtime dependency versions.

@@ -4,7 +4,6 @@ include!("../store_map.rs");
 use std::path::PathBuf;
 
 use schema::WidgetRow;
-pub use store_sqlite::apply_schema as apply_sqlite_schema;
 
 /// SQLite-only stores. There is no adaptor.
 #[derive(Debug, Clone)]

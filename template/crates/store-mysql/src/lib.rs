@@ -464,16 +464,25 @@ mod tests {
         )
     }
 
-    async fn live_database() -> Option<Ephemeral> {
+    fn live_database_enabled() -> bool {
         let url = configured_url();
         if !enforce_live_database(live_database_gate(url.as_deref(), mysql_required())) {
             eprintln!(
                 "skipping: MYSQL_DATABASE_URL is unset; set it to run live tests, or REQUIRE_MYSQL=1 to fail instead of skipping"
             );
+            return false;
+        }
+        true
+    }
+
+    async fn live_database() -> Option<Ephemeral> {
+        if !live_database_enabled() {
             return None;
         }
         Ephemeral::create().await
     }
+
+    include!(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/membership.rs"));
 
     #[tokio::test]
     async fn engine_store_contract() {

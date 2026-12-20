@@ -54,8 +54,34 @@ async fn create_and_get_match_across_rest_and_cli() {
     )
     .await;
     assert_eq!(rest_blank, cli_blank);
-    assert_widget_error(&rest_blank, "WIDGET.NAME_BLANK", "invalid_input");
+    assert_widget_error(&rest_blank, "INPUT.INVALID", "invalid_input");
 
+    fixture.shutdown().await.expect("shutdown");
+}
+
+#[tokio::test]
+async fn cli_rejects_what_server_rejects() {
+    let fixture = start().await;
+    let path = sc_command::op_path(api_types::WIDGET_CREATE.as_str()).unwrap();
+    let oversized = "x".repeat(api_types::MAX_WIDGET_NAME_LEN + 1);
+    for name in ["", oversized.as_str()] {
+        let rest_error = rest(&fixture, &path, json!({"name": name})).await;
+        let args = ["widget", "create", "--name", name].map(String::from);
+        let parsed = cli::parse(&args).expect_err("CLI rejects the name before transport");
+        let cli_error = serde_json::to_value(parsed.input_envelope().expect("invalid input"))
+            .expect("CLI envelope");
+        for envelope in [&rest_error, &cli_error] {
+            assert_eq!(envelope["ok"], false);
+            assert!(envelope["data"].is_null());
+            assert_eq!(envelope["error"]["code"], "INPUT.INVALID");
+            assert_eq!(envelope["error"]["kind"], "invalid_input");
+        }
+        let cause = cli_error["error"]["message"].as_str().expect("CLI cause");
+        let message = rest_error["error"]["message"]
+            .as_str()
+            .expect("HTTP message");
+        assert!(message.contains(cause), "{message:?} lacks {cause:?}");
+    }
     fixture.shutdown().await.expect("shutdown");
 }
 
@@ -155,7 +181,15 @@ async fn start() -> DaemonFixture {
     DaemonFixture::start_with(
         sc_runtime::Daemon::builder(&app, &fixture_config())
             .stores(open_temp)
-            .routes(daemon::routes::router),
+            .routes(|stores| {
+                let built = daemon::ops::build(
+                    stores.clone(),
+                    #[cfg(feature = "cron")]
+                    None,
+                )
+                .expect("operation registration");
+                daemon::routes::router(stores, built.http)
+            }),
         || async {},
     )
     .await
@@ -186,9 +220,14 @@ async fn rest(fixture: &DaemonFixture, path: &str, body: Value) -> Value {
 async fn cli_json(endpoint: &str, tail: &[String]) -> Value {
     let mut args = vec!["--json".into(), "--endpoint".into(), endpoint.to_owned()];
     args.extend(tail.iter().cloned());
-    let command = cli::parse(&args).expect("parse");
-    let (_code, text) = cli::execute(command).await;
-    serde_json::from_str(&text).expect("cli json")
+    match cli::parse(&args) {
+        Ok(command) => {
+            let (_code, text) = cli::execute(command).await;
+            serde_json::from_str(&text).expect("cli json")
+        }
+        Err(error) => serde_json::to_value(error.input_envelope().expect("input failure envelope"))
+            .expect("serialize input failure"),
+    }
 }
 
 async fn read_http_request(stream: &mut tokio::net::TcpStream) {

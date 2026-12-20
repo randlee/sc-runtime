@@ -2,6 +2,12 @@
 
 use std::fmt;
 
+mod cron;
+pub use cron::{
+    CronAdd, CronId, CronInvokeError, CronInvokeErrorKind, CronJob, CronList, CronOutput,
+    CronSchedule, CronScheduleId, CronTimeout,
+};
+
 use serde::{Deserialize, Serialize};
 #[cfg(feature = "schema")]
 use utoipa::ToSchema;
@@ -12,61 +18,80 @@ pub const MAX_WIDGET_NAME_LEN: usize = 256;
 /// Maximum accepted widget-id length, in bytes.
 pub const MAX_WIDGET_ID_LEN: usize = 64;
 
-/// REST path for `widget.create`.
-pub const WIDGET_CREATE_PATH: &str = "/ops/widget.create";
+/// Name of the `widget.create` operation.
+pub const WIDGET_CREATE: sc_command::OpName = op("widget.create");
 
-/// REST path for `widget.get`.
-pub const WIDGET_GET_PATH: &str = "/ops/widget.get";
+/// Name of the `widget.get` operation.
+pub const WIDGET_GET: sc_command::OpName = op("widget.get");
 
-/// REST path for `widget.delete`.
-pub const WIDGET_DELETE_PATH: &str = "/ops/widget.delete";
+/// Name of the `widget.delete` operation.
+pub const WIDGET_DELETE: sc_command::OpName = op("widget.delete");
 
-/// REST path for `delete row`.
-pub const DELETE_ROW_PATH: &str = "/ops/delete.row";
+/// Name of the `delete.row` operation.
+pub const DELETE_ROW: sc_command::OpName = op("delete.row");
 
-/// HTTP path for adding a cron schedule.
-pub const CRON_ADD_PATH: &str = "/ops/cron.add";
-/// HTTP path for listing cron schedules.
-pub const CRON_LIST_PATH: &str = "/ops/cron.list";
-/// HTTP path for removing a cron schedule.
-pub const CRON_REMOVE_PATH: &str = "/ops/cron.remove";
-/// HTTP path for enabling a cron schedule.
-pub const CRON_ENABLE_PATH: &str = "/ops/cron.enable";
-/// HTTP path for disabling a cron schedule.
-pub const CRON_DISABLE_PATH: &str = "/ops/cron.disable";
-/// HTTP path for manually triggering a cron schedule.
-pub const CRON_TRIGGER_PATH: &str = "/ops/cron.trigger";
+/// Name of the `cron.add` operation.
+pub const CRON_ADD: sc_command::OpName = op("cron.add");
+
+/// Name of the `cron.list` operation.
+pub const CRON_LIST: sc_command::OpName = op("cron.list");
+
+/// Name of the `cron.remove` operation.
+pub const CRON_REMOVE: sc_command::OpName = op("cron.remove");
+
+/// Name of the `cron.enable` operation.
+pub const CRON_ENABLE: sc_command::OpName = op("cron.enable");
+
+/// Name of the `cron.disable` operation.
+pub const CRON_DISABLE: sc_command::OpName = op("cron.disable");
+
+/// Name of the `cron.trigger` operation.
+pub const CRON_TRIGGER: sc_command::OpName = op("cron.trigger");
+
+const fn op(name: &'static str) -> sc_command::OpName {
+    match sc_command::OpName::new(name) {
+        Some(name) => name,
+        None => panic!("invalid operation name"),
+    }
+}
 
 /// Body of `widget.create`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema, ToSchema))]
+#[cfg_attr(feature = "cli", derive(clap::Args))]
 pub struct CreateWidget {
     /// Caller-supplied widget name. Blank names are rejected by the service.
     ///
     /// Names longer than [`MAX_WIDGET_NAME_LEN`] bytes are rejected at this
     /// type before the service runs.
+    #[cfg_attr(feature = "cli", arg(long))]
     pub name: WidgetName,
 }
 
 /// Body of `widget.get`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema, ToSchema))]
+#[cfg_attr(feature = "cli", derive(clap::Args))]
 pub struct GetWidget {
     /// Identifier returned by `widget.create`.
+    #[cfg_attr(feature = "cli", arg(long))]
     pub id: WidgetId,
 }
 
 /// Body of `widget.delete`. It calls the same delete as [`DeleteRow`] on `widgets`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema, ToSchema))]
+#[cfg_attr(feature = "cli", derive(clap::Args))]
 pub struct DeleteWidget {
     /// Identifier returned by `widget.create`.
+    #[cfg_attr(feature = "cli", arg(long))]
     pub id: WidgetId,
 }
 
 /// Body of `delete row <table> <id>`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema, ToSchema))]
+#[cfg_attr(feature = "cli", derive(clap::Args))]
 pub struct DeleteRow {
     /// Table name. The example store accepts `widgets`.
     pub table: String,
@@ -94,6 +119,8 @@ pub struct Widget {
     pub name: WidgetName,
 }
 
+const BLANK_NAME: &str = "name is empty or only whitespace";
+
 /// Validated widget name. At most [`MAX_WIDGET_NAME_LEN`] bytes.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "String", into = "String")]
@@ -119,10 +146,32 @@ impl WidgetName {
         Ok(Self(raw.to_owned()))
     }
 
+    /// Checks that the name can be used to create a widget.
+    ///
+    /// # Errors
+    ///
+    /// Returns the shared validation message for an empty or whitespace-only name.
+    pub fn validate_nonempty(&self) -> Result<(), &'static str> {
+        if self.0.trim().is_empty() {
+            return Err(BLANK_NAME);
+        }
+        Ok(())
+    }
+
     /// Returns the name text.
     #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
+    }
+}
+
+impl std::str::FromStr for WidgetName {
+    type Err = &'static str;
+
+    fn from_str(raw: &str) -> Result<Self, Self::Err> {
+        let name = Self::parse(raw)?;
+        name.validate_nonempty()?;
+        Ok(name)
     }
 }
 
@@ -181,6 +230,14 @@ impl WidgetId {
     }
 }
 
+impl std::str::FromStr for WidgetId {
+    type Err = &'static str;
+
+    fn from_str(raw: &str) -> Result<Self, Self::Err> {
+        Self::parse(raw)
+    }
+}
+
 impl fmt::Display for WidgetId {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(&self.0)
@@ -205,6 +262,21 @@ fn is_id_byte(byte: u8) -> bool {
     byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_'
 }
 
+/// Encodes a request validation failure with the common input error code.
+pub fn input_error(cause: &str) -> sc_command::OpError {
+    let error = sc_command::OpError::from_code(
+        sc_command::ErrorKind::InvalidInput,
+        sc_command::CODE_INPUT_INVALID,
+        cause,
+    );
+    if cause == BLANK_NAME {
+        return error
+            .with_details(serde_json::json!({"cause": cause}))
+            .with_suggestion("send a non-empty name");
+    }
+    error
+}
+
 /// Formats a stable code, cause, and recovery for an agent-facing error.
 #[must_use]
 pub fn agent_line(code: &str, cause: impl fmt::Display, recovery: &str) -> String {
@@ -214,6 +286,37 @@ pub fn agent_line(code: &str, cause: impl fmt::Display, recovery: &str) -> Strin
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn name_constants_are_dotted_and_unique() {
+        assert_eq!(
+            [
+                WIDGET_CREATE,
+                WIDGET_GET,
+                WIDGET_DELETE,
+                DELETE_ROW,
+                CRON_ADD,
+                CRON_LIST,
+                CRON_REMOVE,
+                CRON_ENABLE,
+                CRON_DISABLE,
+                CRON_TRIGGER
+            ]
+            .map(sc_command::OpName::as_str),
+            [
+                "widget.create",
+                "widget.get",
+                "widget.delete",
+                "delete.row",
+                "cron.add",
+                "cron.list",
+                "cron.remove",
+                "cron.enable",
+                "cron.disable",
+                "cron.trigger"
+            ],
+        );
+    }
 
     #[test]
     fn widget_id_rejects_oversize_blank_and_odd_bytes() {
@@ -232,5 +335,94 @@ mod tests {
         assert!(WidgetName::parse(" ").is_ok());
         assert!(WidgetName::parse(&"n".repeat(MAX_WIDGET_NAME_LEN + 1)).is_err());
         assert!(serde_json::from_str::<WidgetName>(&format!("\"{}\"", "n".repeat(257))).is_err());
+    }
+}
+
+#[cfg(all(test, feature = "cli", feature = "schema"))]
+mod description_tests {
+    use super::*;
+    use clap::Args;
+    use serde_json::Value;
+    use utoipa::PartialSchema;
+
+    #[derive(Serialize, Deserialize, schemars::JsonSchema, utoipa::ToSchema, Args)]
+    struct Probe {
+        /// Visible on all surfaces.
+        #[arg(long)]
+        shared: String,
+        /// Visible in the published schemas.
+        #[arg(skip)]
+        cli_hidden: String,
+        /// Visible only in CLI help.
+        #[serde(skip)]
+        #[schemars(skip)]
+        #[arg(long)]
+        internal: String,
+    }
+
+    #[test]
+    fn skipped_field_is_absent_from_each_surface() {
+        let help = Probe::augment_args(clap::Command::new("probe"))
+            .render_long_help()
+            .to_string();
+        assert!(help.contains("--shared"));
+        assert!(help.contains("--internal"));
+        assert!(!help.contains("cli-hidden"));
+        for schema in [
+            schemars::schema_for!(Probe).to_value(),
+            serde_json::to_value(Probe::schema()).unwrap(),
+        ] {
+            assert!(schema["properties"].get("shared").is_some());
+            assert!(schema["properties"].get("cli_hidden").is_some());
+            assert!(schema["properties"].get("internal").is_none());
+        }
+    }
+
+    #[test]
+    fn every_schema_has_descriptions() {
+        fn check(schema: &Value) {
+            assert!(
+                schema["description"]
+                    .as_str()
+                    .is_some_and(|text| !text.is_empty()),
+                "{schema}"
+            );
+            if let Some(properties) = schema["properties"].as_object() {
+                for (name, property) in properties {
+                    assert!(
+                        property["description"]
+                            .as_str()
+                            .is_some_and(|text| !text.is_empty()),
+                        "{name}"
+                    );
+                }
+            }
+            if let Some(definitions) = schema["$defs"].as_object() {
+                for definition in definitions.values() {
+                    check(definition);
+                }
+            }
+        }
+        for schema in [
+            schemars::schema_for!(CreateWidget),
+            schemars::schema_for!(GetWidget),
+            schemars::schema_for!(DeleteWidget),
+            schemars::schema_for!(DeleteRow),
+            schemars::schema_for!(DeletedRow),
+            schemars::schema_for!(Widget),
+            schemars::schema_for!(WidgetName),
+            schemars::schema_for!(WidgetId),
+            schemars::schema_for!(CronAdd),
+            schemars::schema_for!(CronJob),
+            schemars::schema_for!(CronTimeout),
+            schemars::schema_for!(CronId),
+            schemars::schema_for!(CronList),
+            schemars::schema_for!(CronScheduleId),
+            schemars::schema_for!(CronOutput),
+            schemars::schema_for!(CronSchedule),
+            schemars::schema_for!(CronInvokeError),
+        ] {
+            check(&schema.to_value());
+        }
     }
 }

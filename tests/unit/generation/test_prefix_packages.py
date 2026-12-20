@@ -10,7 +10,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 
 ROLES = {
-    "api-types": "acme-types",
+    "api-types": "acme-api-types",
     "schema": "acme-schema",
     "store-sqlite": "acme-store-sqlite",
     "store-postgres": "acme-store-postgres",

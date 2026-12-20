@@ -418,7 +418,7 @@ mod tests {
         )
     }
 
-    async fn live_database() -> Option<Ephemeral> {
+    fn live_database_enabled() -> bool {
         let url = configured_url();
         // `.github/workflows/store-postgres.yml` sets REQUIRE_POSTGRES=1.
         // A missing URL panics there. Local runs without the variable skip.
@@ -426,10 +426,19 @@ mod tests {
             eprintln!(
                 "skipping: POSTGRES_DATABASE_URL is unset; set it to run live tests, or REQUIRE_POSTGRES=1 to fail instead of skipping"
             );
+            return false;
+        }
+        true
+    }
+
+    async fn live_database() -> Option<Ephemeral> {
+        if !live_database_enabled() {
             return None;
         }
         Ephemeral::create().await
     }
+
+    include!(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/membership.rs"));
 
     #[tokio::test]
     async fn engine_store_contract() {
