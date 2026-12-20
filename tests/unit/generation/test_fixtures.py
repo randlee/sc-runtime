@@ -56,6 +56,50 @@ class FixtureTests(unittest.TestCase):
         self.assertIs(off["mcp"], False)
         self.assertNotEqual(apache["licence"], "MIT")
 
+    def test_presentation_variants_are_in_dynamic_ci_matrix(self):
+        fixtures = {
+            path.name: json.loads(path.read_text())
+            for path in (ROOT / "wizard/fixtures").glob("*.json")
+        }
+        variants = {
+            (answers.get("ui", "none"), answers.get("mcp_app", False))
+            for answers in fixtures.values()
+        }
+        self.assertTrue(
+            {
+                ("none", False),
+                ("web", False),
+                ("web", True),
+                ("web-desktop", False),
+                ("web-desktop", True),
+            }.issubset(variants)
+        )
+        combined = fixtures["sqlite-ui-desktop-mcp-app.json"]
+        self.assertEqual(combined["db"], "sqlite")
+        self.assertEqual(combined["ui"], "web-desktop")
+        self.assertIs(combined["mcp"], True)
+        self.assertIs(combined["mcp_app"], True)
+        self.driver.validate_port_map(ROOT, combined)
+        workflow = (ROOT / ".github/workflows/template.yml").read_text()
+        self.assertIn('pathlib.Path("wizard/fixtures").glob("*.json")', workflow)
+        self.assertIn(
+            "fixture: ${{ fromJson(needs.fixtures.outputs.names) }}", workflow
+        )
+        matrix = workflow.split("  generate:", 1)[1].split(
+            "  plain-cargo-generate:", 1
+        )[0]
+        for name in (
+            "Install Playwright browser",
+            "Build daemon for UI smoke test",
+            "UI smoke test",
+        ):
+            step = matrix.split(f"- name: {name}\n", 1)[1].split("\n      - ", 1)[0]
+            self.assertIn("if: contains(matrix.fixture, 'ui')", step)
+            self.assertIn("working-directory: ${{ runner.temp }}/app", step)
+        self.assertIn('SC_RUNTIME_EPHEMERAL_CI: "1"', matrix)
+        self.assertIn("run: npm --prefix ui run test:e2e", matrix)
+        self.assertIn("run: bash crates/desktop/tests/native-smoke.sh", matrix)
+
     def test_schema_invalid_files_are_rejected(self):
         refused = ROOT / "tests" / "fixtures" / "refused"
         for name in (
