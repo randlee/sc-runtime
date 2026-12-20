@@ -46,9 +46,9 @@ impl Client {
     ///
     /// A UDS endpoint uses `reqwest::ClientBuilder::unix_socket`. A TCP
     /// endpoint uses `http://<socket-addr>`. The call does not connect.
-    /// Connect and request timeouts are fixed at two seconds in v0.1.
-    /// A future `ClientOptions` is the extension point for timeouts and
-    /// default headers; this constructor stays and uses the defaults.
+    /// Uses the default two-second connect and request timeouts. Override the
+    /// request timeout with [`Self::with_request_timeout`] when the daemon
+    /// allows a longer handler deadline.
     ///
     /// # Errors
     ///
@@ -57,6 +57,17 @@ impl Client {
     pub fn new(endpoint: Endpoint) -> Result<Self, TransportError> {
         let (connect, request) = default_timeouts();
         Self::with_timeouts(endpoint, connect, request)
+    }
+
+    /// Sets the whole-request timeout while keeping the default connect policy.
+    ///
+    /// This timeout covers sending the request and receiving its response.
+    /// `Client::new` continues to use the default request timeout unless this
+    /// method is called.
+    #[must_use]
+    pub fn with_request_timeout(mut self, request_timeout: std::time::Duration) -> Self {
+        self.request_timeout = request_timeout;
+        self
     }
 
     /// Builds a client with caller-supplied failure guards for integration tests.
@@ -177,7 +188,14 @@ impl Client {
         &self,
         request: reqwest::RequestBuilder,
     ) -> Result<T, TransportError> {
-        tokio::time::timeout(self.request_timeout, self.send_inner(request))
+        self.apply_request_timeout(self.send_inner(request)).await
+    }
+
+    async fn apply_request_timeout<T>(
+        &self,
+        request: impl std::future::Future<Output = Result<T, TransportError>>,
+    ) -> Result<T, TransportError> {
+        tokio::time::timeout(self.request_timeout, request)
             .await
             .map_err(|_| self.request_timed_out())?
     }
@@ -279,6 +297,21 @@ fn io_kind(err: &reqwest::Error) -> Option<std::io::ErrorKind> {
 #[cfg(test)]
 mod tests {
     use super::body_preview;
+
+    #[tokio::test]
+    async fn configured_request_timeout_expires_a_pending_request() {
+        let client = super::Client::new(crate::Endpoint::Tcp(([127, 0, 0, 1], 0).into()))
+            .unwrap()
+            .with_request_timeout(std::time::Duration::ZERO);
+
+        let error = client
+            .apply_request_timeout(std::future::pending::<Result<(), crate::TransportError>>())
+            .await
+            .expect_err("zero configured deadline expires a pending request");
+
+        assert!(matches!(error, crate::TransportError::TimedOut { .. }));
+        assert_eq!(error.code(), "TRANSPORT.TIMED_OUT");
+    }
 
     // The resolver supplies the connect error before any socket can be opened.
     // The request still exercises reqwest's error chain and our real classifier.
