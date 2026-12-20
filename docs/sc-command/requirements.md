@@ -1,6 +1,6 @@
 # `sc-command` Requirements
 
-**ID Range:** REQ-CMD-0001 through REQ-CMD-0016; NFR-CMD-0001 through NFR-CMD-0003
+**ID Range:** REQ-CMD-0001 through REQ-CMD-0018; NFR-CMD-0001 through NFR-CMD-0003
 **Status:** Draft  
 **Created:** 2026-09-19  
 **Last Updated:** 2026-12-19  
@@ -27,7 +27,7 @@ uses it to parse the answer and to print it for `--json`.
 
 | Range | Area | Scope |
 |---|---|---|
-| REQ-CMD-0001 through REQ-CMD-0016 | Requirements | - |
+| REQ-CMD-0001 through REQ-CMD-0018 | Requirements | - |
 | NFR-CMD-0001 through NFR-CMD-0003 | Non-functional requirements | - |
 
 ---
@@ -750,7 +750,7 @@ A chat host shows a View only when the server advertises tools, resources and th
 ## REQ-CMD-0012: Typed operation registration `Ops::add` under the `server` feature
 
 **Status:** Active  
-**Version:** 1.1.0  
+**Version:** 2.0.0  
 
 ### Requirement Statement
 
@@ -759,8 +759,6 @@ Definitions: A surface is one of HTTP and MCP. An operation name is the dotted `
 **MUST statements:**
 
 - With `--features server`, `Ops::add::<Req, Resp, _, _>(name, surfaces, handler)` MUST fail to compile when `handler` does not take `Req` and return a future of `Result<Resp, OpError>`.
-- For each surface that `Surfaces` enables, `Ops::add` MUST register the operation through that library's own builder, from `Req`, `Resp` and `name` only: an axum route and utoipa path `POST` at `op_path(name.as_str())` (that is, `POST /ops/<name>`) whose response body is `Envelope<Resp>`, and an rmcp tool named `tool_name(&name)` (`<name>` with `.` replaced by `_`).
-- `Ops` MUST hand back each surface as that library's own type (`utoipa_axum::router::OpenApiRouter` and rmcp `ToolRouter`).
 
 **MUST NOT statements:**
 
@@ -775,9 +773,8 @@ Rand 18 Dec 2026 (issue #432, option 1): "I would prefer build errors." One type
 **Acceptance Criteria:**
 
 - [ ] A `compile_fail` doc-test on `Ops::add` passes a handler whose request type differs from `Req`, and another whose response type differs from `Resp`; each fails to compile.
-- [ ] A test in `crates/sc-command/tests/ops.rs` (`required-features = ["server"]`) adds one operation with `Surfaces::ALL` and asserts: the `OpenApiRouter` document holds the path `/ops/widget.create` with a response schema `Envelope_<Resp>`; the tool list holds `widget_create`.
-- [ ] The same test file adds one operation with the MCP surface disabled and asserts the tool list holds no such tool and the HTTP output still holds it.
-- [ ] The same test file calls the registered handler through the HTTP route and through the MCP tool and asserts the two `Envelope` JSON bodies are equal.
+- [ ] The tests `mcp_disabled_leaves_http` and `http_disabled_leaves_mcp` in `crates/sc-command/tests/ops.rs` (`required-features = ["server"]`) each add one operation with one surface disabled and assert that surface holds no such operation and the other surface still holds it.
+- [ ] The test `http_and_mcp_envelopes_equal` in the same file calls the registered handler through the HTTP route and through the MCP tool and asserts the two `Envelope` JSON bodies are equal.
 
 ### Implementation Notes
 
@@ -791,7 +788,71 @@ Rand 18 Dec 2026 (issue #432, option 1): "I would prefer build errors." One type
 - REQ-CMD-0005
 - REQ-CMD-0015
 - REQ-CMD-0016
+- REQ-CMD-0017
+- REQ-CMD-0018
 - NFR-CMD-0001
+
+---
+
+## REQ-CMD-0017: HTTP registration by `Ops::add`
+
+**Status:** Active  
+**Version:** 1.0.0  
+
+### Requirement Statement
+
+**MUST statements:**
+
+- With `--features server`, when `Surfaces` enables HTTP, `Ops::add` MUST register through utoipa-axum an axum route and utoipa path `POST` at `op_path(name.as_str())` (that is, `POST /ops/<name>`) whose response body is `Envelope<Resp>`.
+- `Ops::build` MUST hand back the HTTP surface as a `utoipa_axum::router::OpenApiRouter`.
+
+### Rationale
+
+One typed call replaces a hand-written route attribute per operation, built from `Req`, `Resp` and `name` only, so the route and its OpenAPI path cannot drift apart (ANC-008, ANC-021). `Ops` handing back the library's own router lets a project add or remove a route afterwards (ANC-024) and keeps the rule against wrapper types in [NFR-RUN-0003](../requirements.md). Split from REQ-CMD-0012 (bead run-phase-j.8.14), whose registration statements each joined an HTTP and an MCP part.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] The test `all_surfaces_register_widget_create` in `crates/sc-command/tests/ops.rs` (`required-features = ["server"]`) adds one operation with `Surfaces::ALL` and asserts the `OpenApiRouter` document of `Built::http` holds the path `/ops/widget.create` with operation `post` and a `200` response schema `Envelope_<Resp>` (here `Envelope_Widget`).
+
+### Related Documents
+
+**Requirements:**
+
+- REQ-CMD-0012 (split from REQ-CMD-0012, bead run-phase-j.8.14)
+- REQ-CMD-0015
+
+---
+
+## REQ-CMD-0018: MCP registration by `Ops::add`
+
+**Status:** Active  
+**Version:** 1.0.0  
+
+### Requirement Statement
+
+**MUST statements:**
+
+- With `--features server`, when `Surfaces` enables MCP, `Ops::add` MUST register an rmcp tool named `tool_name(&name)` (`<name>` with `.` replaced by `_`) whose input schema is the JSON schema of `Req`.
+- `Ops::build` MUST hand back the MCP surface as an rmcp `ToolRouter`.
+
+### Rationale
+
+One typed call replaces a hand-written `#[tool]` per operation (ANC-008, ANC-021). Handing back the library's own router lets a project add or remove a tool afterwards (ANC-024) and keeps the rule against wrapper types in [NFR-RUN-0003](../requirements.md). Split from REQ-CMD-0012 (bead run-phase-j.8.14), whose registration statements each joined an HTTP and an MCP part.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] The test `all_surfaces_register_widget_create` in `crates/sc-command/tests/ops.rs` (`required-features = ["server"]`) asserts the tool list of `Built::tools` holds one tool `widget_create` whose input schema has `type` `object`.
+
+### Related Documents
+
+**Requirements:**
+
+- REQ-CMD-0012 (split from REQ-CMD-0012, bead run-phase-j.8.14)
+- REQ-CMD-0015
 
 ---
 
