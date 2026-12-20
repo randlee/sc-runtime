@@ -25,7 +25,7 @@ The desktop window is a client of the daemon. `Bridge` attaches to a running dae
 ## REQ-DSK-0001: Desktop shell attaches to or hosts the daemon, forwards `call` and stops what it hosts
 
 **Status:** Proposed  
-**Version:** 1.1.1  
+**Version:** 1.1.2  
 
 ### Requirement Statement
 
@@ -46,7 +46,7 @@ One crate keeps the desktop shell free of operation logic, so desktop calls retu
 
 - [ ] An adapter test with a fixture daemon on a temporary root calls `attach_or_host`; the host closure, which owns a oneshot sender, is never called, and `call` reaches the fixture.
 - [ ] An adapter test with no daemon at the endpoint hosts a daemon through the closure; `call("widget.echo", ...)` equals the envelope that the fixture's client gets from `POST /ops/widget.echo`; `shutdown` returns `Ok`, and a second fixture daemon starts on the same root.
-- [ ] An adapter test whose host closure returns an error with no daemon answering gets `DESKTOP.HOST_FAILED` carrying the closure's message.
+- [ ] An adapter test whose host closure returns an error with no daemon answering gets `DESKTOP.HOST_FAILED` whose details carry the closure's `OpError` code (REQ-DSK-0002).
 - [ ] An adapter test attaches to a fixture, stops it and asserts `call` returns a failure envelope with the code `DAEMON.NOT_RUNNING`.
 - [ ] An adapter test calls `call` with an `op` containing `../health` and asserts `call` returns a failure envelope with the code `INPUT.INVALID` and the fixture receives no request.
 - [ ] The ACL resolver test `sc_allow_call_capability_resolves_the_plugin_command` resolves the capability `sc:allow-call` to the command `plugin:sc|call`.
@@ -85,31 +85,33 @@ One crate keeps the desktop shell free of operation logic, so desktop calls retu
 **Design Documents:**
 
 - [ui-presentations-prd.md](../plans/phase-j/ui-presentations-prd.md) (PRD-UI-07, decision D2)
-- [REQ-DSK-0002](#req-dsk-0002-desktop-shell-reports-a-panicked-host-and-a-timed-out-call-with-their-own-codes) (the desktop failure codes `DESKTOP.HOST_PANICKED` and `DESKTOP.OUTCOME_UNKNOWN`)
+- [REQ-DSK-0002](#req-dsk-0002-desktop-shell-reports-host-failures-and-a-timed-out-call-with-their-own-codes) (the desktop failure codes `DESKTOP.HOST_FAILED` with the host's code, `DESKTOP.HOST_PANICKED` and `DESKTOP.OUTCOME_UNKNOWN`)
 
 ---
 
-## REQ-DSK-0002: Desktop shell reports a panicked host and a timed-out `call` with their own codes
+## REQ-DSK-0002: Desktop shell reports host failures and a timed-out `call` with their own codes
 
 **Status:** Proposed  
-**Version:** 1.0.0  
+**Version:** 1.1.0  
 
 ### Requirement Statement
 
 **MUST statements:**
 
 - When the host task panics, each `Bridge` method that waits for the host task to finish MUST return an `OpError` whose `ErrorKind` is `Internal` and whose `code` is `DESKTOP.HOST_PANICKED`.
+- When the host closure's future returns an `OpError` and no daemon answers at the endpoint, `Bridge::attach_or_host` MUST return an `OpError` whose `code` is `DESKTOP.HOST_FAILED` and whose `details` hold the `code` of the host closure's `OpError`.
 - When the transport times out on a `Bridge::call` request, `Bridge::call` MUST return a failure envelope whose error has the kind `Unavailable`, the code `DESKTOP.OUTCOME_UNKNOWN` and a `suggested_action` telling the caller to verify the outcome before retrying.
 
 ### Rationale
 
-A panicked host is a defect in the process, not an unavailable daemon, so it is reported as `Internal` with its own code rather than as `DESKTOP.HOST_FAILED`. A transport timeout does not tell the caller whether the daemon committed the request; reporting it as an internal failure invites a retry that can repeat a non-idempotent operation (finding run-phase-j.221, from closed run-phase-j.135). Other transport errors keep their stable `TRANSPORT.*` code.
+A panicked host is a defect in the process, not an unavailable daemon, so it is reported as `Internal` with its own code rather than as `DESKTOP.HOST_FAILED`. A host that fails at startup reports its own typed code (for example a `RUNTIME.*` code from the template's `StartupError`); keeping that code in the `DESKTOP.HOST_FAILED` details lets tests and callers compare codes rather than message prefixes (owner ruling run-phase-j.245). A transport timeout does not tell the caller whether the daemon committed the request; reporting it as an internal failure invites a retry that can repeat a non-idempotent operation (finding run-phase-j.221, from closed run-phase-j.135). Other transport errors keep their stable `TRANSPORT.*` code.
 
 ### Success Criteria
 
 **Acceptance Criteria:**
 
 - [ ] A bridge test whose host closure panics after binding calls `shutdown` and gets an `OpError` with kind `Internal` and code `DESKTOP.HOST_PANICKED`.
+- [ ] A bridge test whose host closure returns an `OpError` with a `RUNTIME.*` code and no daemon answering calls `attach_or_host` and gets an `OpError` with code `DESKTOP.HOST_FAILED` whose details hold that `RUNTIME.*` code, compared as a code, not a string prefix.
 - [ ] A bridge test with a fixture daemon that does not answer before the transport timeout calls `call` and gets a failure envelope whose error has kind `Unavailable`, code `DESKTOP.OUTCOME_UNKNOWN` and a suggested action to verify the outcome before retrying; the test drives the timeout with controlled inputs, not sleeps.
 
 ### Dependencies
@@ -130,6 +132,8 @@ A panicked host is a defect in the process, not an unavailable daemon, so it is 
 **Key Considerations:**
 
 - `joined()` in `crates/sc-runtime-desktop/src/bridge.rs` maps a join error of the host task to `DESKTOP.HOST_PANICKED`; `Bridge::shutdown` and `Bridge::attach_or_host` both join through it.
+- The host closure's future has the output `Result<(), sc_command::OpError>`; `host_failed` puts the host's `OpError` code in the `DESKTOP.HOST_FAILED` details instead of flattening it to a string.
+- The transport timeout of a `Bridge::call` request is `sc_transport::HANDLER_TIMEOUT` (public, 30 s), set through `Client::with_request_timeout`; the desktop crate keeps no private copy of the 30 s value.
 
 ### Test Strategy
 

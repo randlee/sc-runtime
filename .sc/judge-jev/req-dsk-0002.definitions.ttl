@@ -9,3 +9,7 @@ a:dsk2-errorkind a jj:Attachment ; jj:definition <urn:judge-jev:definition:cmdsp
 a:dsk2-code a jj:Attachment ; jj:definition <urn:judge-jev:definition:cmdsplit:code> ; jj:record <urn:raptor:repo:sc-runtime#REQ-DSK-0002> .
 a:dsk2-sa a jj:Attachment ; jj:definition <urn:judge-jev:definition:cmdsplit:sa> ; jj:record <urn:raptor:repo:sc-runtime#REQ-DSK-0002> .
 a:dsk2-failure-envelope a jj:Attachment ; jj:definition d:rt0011-failure-envelope ; jj:record <urn:raptor:repo:sc-runtime#REQ-DSK-0002> .
+d:dsk-host-closure a jj:Definition ; jj:term "host closure" ; jj:text "The closure the application passes to `Bridge::attach_or_host`; it receives a ready sender and a cancellation token and returns a future whose output is `Result<(), sc_command::OpError>`, which runs the daemon the bridge hosts." ; jj:source "docs/sc-runtime-desktop/requirements.md" ; jj:attachedTo a:dsk-host-closure-0002 .
+a:dsk-host-closure-0002 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DSK-0002> .
+a:dsk2-details a jj:Attachment ; jj:definition <urn:judge-jev:definition:cmdsplit:details> ; jj:record <urn:raptor:repo:sc-runtime#REQ-DSK-0002> .
+a:dsk2-endpoint a jj:Attachment ; jj:definition d:rt0006-endpoint ; jj:record <urn:raptor:repo:sc-runtime#REQ-DSK-0002> .
