@@ -1,0 +1,91 @@
+{
+  "reviewer": "hexide-bd-reviewer-aggressive (run-phase-j.1.wave_end-hexide_wave_review_1)",
+  "mode": "aggressive",
+  "scope": [
+    "crates/sc-runtime"
+  ],
+  "frozen_head": "12cf1fed51aebc9c0ecabd0d030787cbc1b86544",
+  "crates": [
+    {
+      "crate": "sc-runtime",
+      "lines": 1283,
+      "limit": 1235
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "important",
+      "location": "crates/sc-runtime/src/mcp_input.rs:29",
+      "summary": "Content-Type media-type check duplicated with router::media_type (router.rs:358-367); make media_type take &HeaderMap, pub(crate), and call it from retain.",
+      "net_line_delta": -6,
+      "outcome": "open"
+    },
+    {
+      "id": "F2",
+      "severity": "important",
+      "location": "crates/sc-runtime/src/router.rs:253",
+      "summary": "Reserved-route conflict detected three times: reserved_conflict/spec_has_path, the catch_unwind probe loop, and the final catch_unwind merge, which hard-codes HEALTH. Delete (a) and (c), keeping only the probe. Check first: if REQ-RT-0004 must reject a document-only reserved OpenAPI path, keep (a) and drop only (c) (-2).",
+      "net_line_delta": -12,
+      "outcome": "open"
+    },
+    {
+      "id": "F3",
+      "severity": "minor",
+      "location": "crates/sc-runtime/src/router.rs:425",
+      "summary": "allowed_hosts parsed twice; with_host_check filter_map silently skips invalid entries, depending on call order. validate_config should return Vec<Authority>.",
+      "net_line_delta": -3,
+      "outcome": "open"
+    },
+    {
+      "id": "F4",
+      "severity": "important",
+      "location": "crates/sc-runtime/src/error.rs:61",
+      "summary": "HostEntryInvalid / RUNTIME.HOST_ENTRY_INVALID appear in no record at 12cf1fe. run-lead note: REQ-RT-0007 1.2.0 (PR #452, awaiting Rand's merge) adds this row; resolved once it's cherry-picked.",
+      "net_line_delta": 0,
+      "outcome": "duplicate"
+    },
+    {
+      "id": "F5",
+      "severity": "minor",
+      "location": "crates/sc-runtime/src/router.rs:40",
+      "summary": "RequestMetrics derives an unused Default that would start ids at req-0, while new() starts at 1. Keep one constructor.",
+      "net_line_delta": -8,
+      "outcome": "open"
+    },
+    {
+      "id": "F6",
+      "severity": "minor",
+      "location": "crates/sc-runtime/src/router.rs:137",
+      "summary": "HeaderValue::from_str of the request id repeated at 137 and 169 behind an if-let that cannot fail; return the HeaderValue from request_id_from once.",
+      "net_line_delta": -3,
+      "outcome": "open"
+    },
+    {
+      "id": "F7",
+      "severity": "minor",
+      "location": "crates/sc-runtime/src/error.rs:28",
+      "summary": "pub struct IoCause is unreachable by consumers (not re-exported); make it pub(crate).",
+      "net_line_delta": 0,
+      "outcome": "open"
+    },
+    {
+      "id": "F8",
+      "severity": "minor",
+      "location": "crates/sc-runtime/src/router.rs:403",
+      "summary": "validate_config checks DaemonConfig invariants but lives in router; move it to config.rs as DaemonConfig::validate (pairs with F3).",
+      "net_line_delta": 0,
+      "outcome": "open"
+    },
+    {
+      "id": "F9",
+      "severity": "minor",
+      "location": "crates/sc-runtime/src/router.rs:385",
+      "summary": "Untested error paths: the empty text/plain 4xx passthrough in invalid_input_envelopes, and the lock.rs:33 TryLockError::Error arm. Add a router test, plus a deterministic injected test or a not-testable note for the lock arm.",
+      "net_line_delta": 0,
+      "outcome": "open"
+    }
+  ],
+  "net_line_delta": -32,
+  "notes": "All cuts leave about 1251 lines, 16 over 1235. B-4 and C-1 rulings stand. Exceptions X1/X2 do not cover sc-runtime."
+}
