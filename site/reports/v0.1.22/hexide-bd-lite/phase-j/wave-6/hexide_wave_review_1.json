@@ -9,7 +9,7 @@
     {
       "crate": "sc-runtime",
       "lines": 1361,
-      "limit": 1065
+      "limit": 1235
     }
   ],
   "findings": [
