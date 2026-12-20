@@ -123,7 +123,7 @@ Production lines as sc-lint counts them. Headroom is about 15% on the phase-j ad
 Budget mechanics (j-1):
 - `docs/plans/phase-j/plan.toml` holds one frozen `[[reduce]]` entry per workspace crate (phase-h entries carried forward) and the npm package; the `crate-budgets` lint in `sc-lint.toml` points to it (NFR-RUN-0102: this PR merges before code scored against it).
 - `scripts/check_crate_budgets.py` also fails on a workspace crate with no entry (F17). Today it checks only listed crates.
-- `sc-runtime-desktop`'s entry (value frozen by Rand) is added in j-6's PR, together with the crate, because the script fails on a crate with no entry.
+- `sc-runtime-desktop`'s entry (value frozen by Rand at j-1 approval) is added in j-6's PR, together with the crate, because the script fails on an entry with no crate and on a crate with no entry (F18). This adds a first entry; it does not change a budget, so NFR-RUN-0102 is not crossed.
 - The npm package is counted by sc-lint if it reads `.ts`; otherwise `check_crate_budgets.py` counts `packages/sc-runtime-ui/src` excluding `src/generated/` (Q15).
 
 ## 4. Waves and sprints
@@ -216,7 +216,7 @@ Goal: every record change in section 6 is in the repo before code, judge-jev fin
 
 Files: `docs/sc-runtime/requirements.md`, `docs/sc-runtime/architecture.md`, `docs/sc-transport/architecture.md`, `docs/sc-command/requirements.md`, `docs/sc-runtime-desktop/requirements.md` (new), `docs/sc-runtime-ui/requirements.md` (new), `docs/requirements.md`, `docs/architecture.md`, `docs/mcp-app-layer-prd.md`, `docs/prd/sc-runtime-prd.md`, `docs/framework-charter.md`, `docs/plans/phase-j/plan.toml` (new), `scripts/check_crate_budgets.py` (fail on a crate with no entry), `scripts/tests` or `tests/unit/test_check_crate_budgets.py` (cases: crate with no entry fails; entry with no crate fails), `sc-lint.toml` (`crate-budgets` path).
 
-Tests: `tests/unit/test_check_crate_budgets.py` (`missing_entry_fails`); `just lint gates`.
+Tests: `tests/unit/test_check_crate_budgets.py` (`missing_entry_fails`, `entry_without_crate_fails`); `just lint gates`.
 
 Exit: sc-lint baseline for every crate recorded in `plan.toml` with the independent count beside it; Rand decides Q16 and freezes the budgets; judge-jev clean on changed records; this PR merges before j-2, j-4 and j-5 open.
 
@@ -595,8 +595,8 @@ These replace the assumptions above where they differ.
 | F14 | Applied | P13: the example writes; the test only compares. |
 | F15 | Applied | P18: `SC_UI_NODE` and the installed UI are declared inputs; named failures; no skip. |
 | F16 | Owner question | Q16; j-1 baselines from sc-lint before freezing. |
-| F17 | Applied | Section 3: the script fails on a crate without an entry (a new crate would otherwise escape its budget). CQA-F001 rejected. |
-| F18 | Withdrawn | CQA-F001: a stale entry harms no budget; the entry-without-crate rule is dropped. |
+| F17 | Applied | Section 3: every crate has an entry; the script fails on a crate without one. |
+| F18 | Applied | j-6 adds the crate's budget entry in its PR. |
 | F19 | Owner question | Q17; recommend budgeting the combined rendered fixture. |
 | F20 | Applied | P5: feature dropped, `ui_dir` unconditional (smaller than an error path); default 11 departure stated. |
 | F21 | Applied | P6: resolved once against the config file's directory in `daemon::start`; sc-runtime rejects a relative path. |
