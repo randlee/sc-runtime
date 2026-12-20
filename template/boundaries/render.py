@@ -16,6 +16,7 @@ FACADES = {
     "service": "Stores",
     "daemon": "instance_root",
     "cli": "Command",
+    "desktop": "main",
     "store-sqlite": "Store",
     "store-postgres": "Store",
     "store-mysql": "Store",
