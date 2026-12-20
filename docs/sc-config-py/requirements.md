@@ -311,7 +311,7 @@ keeps one source for them. A caller branches on `code`.
 5. The crate is `publish = false`; it reaches users only as a wheel.
 6. The `[dependencies]` table of `crates/sc-config-py/Cargo.toml` contains
    exactly `sc-config`, `pyo3` and `serde_json`
-   ([REQ-RUN-0005](../requirements.md) item 4).
+   ([REQ-RUN-0005](../requirements.md) MUST statement 2).
 
 ### Rationale
 

@@ -271,7 +271,7 @@ repository MUST define these three recipes. That is the name `sc-lint init
 
 | Recipe | Behaviour |
 |---|---|
-| `just lint` | Runs every static check for this repository and exits non-zero if any check fails. It MUST include the `sc-lint-boundary` check ([REQ-RUN-0005](requirements.md)) and the `sc-lint` source file length check, 1000 source lines not counting blank and comment-only lines ([NFR-RUN-0008](requirements.md)). |
+| `just lint` | Runs every static check for this repository and exits non-zero if any check fails. It MUST include the `sc-lint-boundary` check ([REQ-RUN-0383](staging/REQ-RUN-0383/requirements.md)) and the `sc-lint` source file length check, 1000 source lines not counting blank and comment-only lines ([NFR-RUN-0008](requirements.md)). |
 | `just test` | Runs every command of the `just test` list below, and exits non-zero if any of them fails. |
 | `just new <dest>` | Runs the generation driver `scripts/new_project.py` with `<dest>` as the destination directory of the new project. Any further arguments (for example `--var-file <answers.json>` or `--prefill <json>`) MUST be passed through to the driver unchanged. |
 
@@ -349,79 +349,55 @@ test. Routing CI through the same recipes means a green local `just lint` and
 
 ---
 
-## REQ-RUN-0005: Boundary manifests for every crate
+## REQ-RUN-0005: Boundary manifests encode the crate edge table
 
 
 **Status:** Active  
-**Version:** 0.2.0  
+**Version:** 0.3.0  
 
 2026-10-31 amendment: ADR-RUN-0017 permits exactly cron -> command
 (defaults off/no features). All five SDK normal/build
 closures must exclude full logger/OTLP by resolved identity, including aliases
 and transitive edges. Direct-depth normal-only checks below are historical
-minimum checks and no longer sufficient proof. All tool-crate exclusions remain.
+minimum checks and no longer sufficient proof. All tool-crate exclusions remain
+([REQ-RUN-0382](staging/REQ-RUN-0382/requirements.md)).
 
 ### Requirement Statement
 
 This requirement is decided in this document; the sc-runtime design does not
-state it.
+state it. Split on 2026-12-19 (phase-j, run-phase-j.56) by concern: this record
+keeps the edge table and the `allowed_dependencies` rule; the manifests'
+presence and contents moved to [REQ-RUN-0381](staging/REQ-RUN-0381/requirements.md),
+the production tool-crate exclusion to [REQ-RUN-0382](staging/REQ-RUN-0382/requirements.md),
+and the `just lint` run to [REQ-RUN-0383](staging/REQ-RUN-0383/requirements.md).
 
-1. For each workspace member in the table of [REQ-RUN-0001](requirements.md)
-   the repository MUST contain a boundary manifest: one or more TOML files under `boundaries/<crate>/` at the
-   repository root, in the format read by the `sc-lint-boundary` tool.
-2. The manifest format, as observed in the sc-lint repository, is TOML with
-   these keys: `boundary_id`, `owner_package`, a `[public]` table with
-   `facade`, an `[implementation]` table, a `[composition]` table with
-   `roots`, a `[dependencies]` table with `allowed_dependents`,
-   `allowed_dependencies` and `forbidden_edges` (each forbidden edge a string
-   of the form `"a -> b"`), and a `[references]` table. Each manifest MUST
-   record the crate's public facade (the items it exports) in
-   `[public] facade`, and its allowed dependents, allowed dependencies and
-   forbidden edges in `[dependencies]`.
-3. This item owns the edges among all workspace library crates and the
-   forbidden edges. The manifests MUST encode exactly this table, and
-   [ADR-RUN-0003](architecture.md) and the crate graph in
-   `docs/architecture.md` mirror it:
+The edge table owns the edges among all workspace library crates and the
+forbidden edges. [ADR-RUN-0003](architecture.md) and the crate graph in
+`docs/architecture.md` mirror it:
 
-   | Crate | Workspace crates it depends on | Forbidden edges (`forbidden_edges`) |
-   |---|---|---|
-   | `sc-config` | none | `sc-transport`, `sc-command`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-storage`, `sc-cron`, `sc-observability`, `sc-observability-otlp`, `sc-observability-types`, `tokio` |
-   | `sc-config-py` | MUST: `sc-config` with its `yaml` and `toml` cargo features. No workspace crate depends on `sc-config-py` | `sc-transport`, `sc-command`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-cron`, `sc-cron-commands` |
-   | `sc-transport` | none | `sc-config`, `sc-command`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-storage`, `sc-cron`, `sc-observability`, `sc-observability-otlp`, `sc-observability-types` |
-   | `sc-command` | none | `sc-config`, `sc-transport`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-storage`, `sc-cron`, `sc-observability`, `sc-observability-otlp` |
-   | `sc-runtime` | MUST: `sc-transport` with its `server` cargo feature, `sc-command` with its `server` cargo feature, and `sc-observability-types` for injected canonical events. The edge `sc-runtime` -> `sc-config` is absent | `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-storage`, `sc-cron`, `sqlx` (cargo tree; not a workspace member), `sc-observability`, `sc-observability-otlp` |
-   | `sc-storage` | none ([ADR-RUN-0023](architecture.md)) | every workspace crate, `rusqlite`, `sqlx` |
-   | `sc-runtime-db-sqlite` | MUST: `sc-storage` ([ADR-RUN-0023](architecture.md)) | `sc-runtime-db-sqlx`, `sc-config`, `sc-transport`, `sc-command`, `sc-runtime`, `sc-cron`. `sqlx` is absent and is checked with `cargo tree`, because it is not a workspace member |
-   | `sc-runtime-db-sqlx` | MUST: `sc-storage` ([ADR-RUN-0023](architecture.md)) | `sc-runtime-db-sqlite`, `sc-config`, `sc-transport`, `sc-command`, `sc-runtime`, `sc-cron`. The `sqlx` SQLite driver is absent and is checked with `cargo tree` |
-   | `sc-cron` | MUST: `sc-invoke` ([ADR-RUN-0025](architecture.md)); registry `sc-observability-types`; `sc-storage` with its `async` cargo feature for the schedule store (PRD-CRON-2); TEMPORARY `sc-command` at the shared workspace version, defaults off/no features, for the contract (ADR-RUN-0017) | `sc-config`, `sc-transport`, `sc-runtime`, `sc-runtime-db-sqlite` as a normal dependency (dev-dependencies for tests are permitted, [REQ-CRON-0101](sc-cron/requirements.md)), `sc-observability`, `sc-observability-otlp`. `sqlx` is absent and is checked with `cargo tree` |
-   | `sc-invoke` | none; its dependencies are crates.io only (`async-trait`, `process-wrap`, `serde`, `serde_json`, `tokio`, `tokio-util`). Allowed dependents: `sc-cron`, `monty-invoke` | none declared (`forbidden_edges = []` in `boundaries/sc-invoke/sc-invoke.toml`) |
-   | `monty-invoke` | MUST: `sc-invoke` ([ADR-RUN-0025](architecture.md)) | none declared (`forbidden_edges = []` in `boundaries/monty-invoke/monty-invoke.toml`) |
-   | `sc-runtime-desktop` | MUST: `sc-transport` and `sc-command` with default features; crates.io `tauri` 2. Allowed dependent: the generated `desktop` crate only | `sc-runtime` as a normal dependency (a dev-dependency for its tests is permitted) |
-
+| Crate | Workspace crates it depends on | Forbidden edges (`forbidden_edges`) |
+|---|---|---|
+| `sc-config` | none | `sc-transport`, `sc-command`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-storage`, `sc-cron`, `sc-observability`, `sc-observability-otlp`, `sc-observability-types`, `tokio` |
+| `sc-config-py` | MUST: `sc-config` with its `yaml` and `toml` cargo features. No workspace crate depends on `sc-config-py` | `sc-transport`, `sc-command`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-cron`, `sc-cron-commands` |
+| `sc-transport` | none | `sc-config`, `sc-command`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-storage`, `sc-cron`, `sc-observability`, `sc-observability-otlp`, `sc-observability-types` |
+| `sc-command` | none | `sc-config`, `sc-transport`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-storage`, `sc-cron`, `sc-observability`, `sc-observability-otlp` |
+| `sc-runtime` | MUST: `sc-transport` with its `server` cargo feature, `sc-command` with its `server` cargo feature, and `sc-observability-types` for injected canonical events. The edge `sc-runtime` -> `sc-config` is absent | `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-storage`, `sc-cron`, `sqlx` (cargo tree; not a workspace member), `sc-observability`, `sc-observability-otlp` |
+| `sc-storage` | none ([ADR-RUN-0023](architecture.md)) | every workspace crate, `rusqlite`, `sqlx` |
+| `sc-runtime-db-sqlite` | MUST: `sc-storage` ([ADR-RUN-0023](architecture.md)) | `sc-runtime-db-sqlx`, `sc-config`, `sc-transport`, `sc-command`, `sc-runtime`, `sc-cron`. `sqlx` is absent and is checked with `cargo tree`, because it is not a workspace member |
+| `sc-runtime-db-sqlx` | MUST: `sc-storage` ([ADR-RUN-0023](architecture.md)) | `sc-runtime-db-sqlite`, `sc-config`, `sc-transport`, `sc-command`, `sc-runtime`, `sc-cron`. The `sqlx` SQLite driver is absent and is checked with `cargo tree` |
+| `sc-cron` | MUST: `sc-invoke` ([ADR-RUN-0025](architecture.md)); registry `sc-observability-types`; `sc-storage` with its `async` cargo feature for the schedule store (PRD-CRON-2); TEMPORARY `sc-command` at the shared workspace version, defaults off/no features, for the contract (ADR-RUN-0017) | `sc-config`, `sc-transport`, `sc-runtime`, `sc-runtime-db-sqlite` as a normal dependency (dev-dependencies for tests are permitted, [REQ-CRON-0101](sc-cron/requirements.md)), `sc-observability`, `sc-observability-otlp`. `sqlx` is absent and is checked with `cargo tree` |
+| `sc-invoke` | none; its dependencies are crates.io only (`async-trait`, `process-wrap`, `serde`, `serde_json`, `tokio`, `tokio-util`). Allowed dependents: `sc-cron`, `monty-invoke` | none declared (`forbidden_edges = []` in `boundaries/sc-invoke/sc-invoke.toml`) |
+| `monty-invoke` | MUST: `sc-invoke` ([ADR-RUN-0025](architecture.md)) | none declared (`forbidden_edges = []` in `boundaries/monty-invoke/monty-invoke.toml`) |
+| `sc-runtime-desktop` | MUST: `sc-transport` and `sc-command` with default features; crates.io `tauri` 2. Allowed normal dependent: the generated `desktop` crate only; the generated `daemon` crate takes it as a dev-dependency (ADR-RUN-0303 point 9) | `sc-runtime` as a normal dependency (a dev-dependency for its tests is permitted) |
 
 `sc-observability-types` is an allowed dependency of `sc-command`,
 `sc-runtime`, and `sc-cron`; the latter two import the temporary command
 contract and direct canonical values under ADR-RUN-0017. The full `sc-observability` runtime remains forbidden in
 every library crate.
-In addition to the table, every production release crate (`sc-config`,
-`sc-transport`, `sc-command`, `sc-runtime`, and `sc-cron`) MUST exclude
-sc-compose and ATM crate dependencies and Rust imports. Boundary lint rejects
-production edges/imports; companion production cargo-tree checks cover renamed
-or transitive external packages that the workspace-only boundary tool cannot
-inspect. The rule applies to every supported production feature combination
-and to normal/build dependency edges. Dev-only test and benchmark references
-are permitted. Invoking either external CLI through an application-configured
-host adapter remains permitted and does not link its Rust crate.
-Package identity, rather than dependency-key spelling, governs this rule:
-known tool packages include `sc-compose`, `sc-compose-*`, `agent-team-mail`,
-`agent-team-mail-core`, and `atm-*`; imports include the corresponding Rust
-library names such as `sc_compose` and `atm_core`. Renaming a dependency must
-not bypass the production exclusion. Test fixtures exercise those names and
-renamed equivalents instead of relying only on an `atm` prefix match.
 
 The table lists the full forbidden-edge policy. Manifest `forbidden_edges`
 list only workspace-member targets in that lint tree; crates.io names use
-criterion 5 `cargo tree` checks. sc-lint 0.8.0 cannot fail a crates.io edge,
+criterion 2 `cargo tree` checks. sc-lint 0.8.0 cannot fail a crates.io edge,
 so b-13's types-only rule is measured with direct-depth `cargo tree` checks
 for `sc-runtime` and `sc-cron`; each may print `sc-observability-types ` but
 must print no direct `sc-observability ` or `sc-observability-otlp ` line.
@@ -433,35 +409,34 @@ under ADR-RUN-0017, runtime+cron for `sc-command` (`sc-runtime-desktop` amended 
 `sc-runtime -> sc-config`. The measurement is the sprint a-1 evidence record
 for the other edges, and sprint a-5 for this absent edge.
 
-4. This item does not list the third-party crates each crate may depend on.
-   Each list is owned by that crate's own requirement, and the manifest's
-   `allowed_dependencies` MUST equal the row above plus that list:
-   [NFR-CFG-0002](sc-config/requirements.md) for `sc-config`,
+This item does not list the third-party crates each crate may depend on.
+Each list is owned by that crate's own requirement:
+[NFR-CFG-0002](sc-config/requirements.md) for `sc-config`,
    [NFR-CFGPY-0001](sc-config-py/requirements.md) for `sc-config-py`,
    [NFR-TRN-0001](sc-transport/requirements.md) for `sc-transport`,
    [NFR-CMD-0001](sc-command/requirements.md) for `sc-command`,
    [NFR-RT-0003](sc-runtime/requirements.md) for `sc-runtime`,
    [REQ-CRON-0101](sc-cron/requirements.md) for `sc-cron`, and
    [REQ-DBSQ-0001](sc-runtime-db-sqlite/requirements.md) for `sc-runtime-db-sqlite`.
-5. The manifest format has no key for cargo features, so `sc-lint-boundary`
-   enforces only the inter-crate edges and the public facade list. The three
-   kinds of rule are enforced as follows:
 
-   | Rule | Enforced by |
-   |---|---|
-   | inter-crate edges and forbidden edges; public facade list | `sc-lint-boundary`, run by `just lint` |
-   | dependencies allowed only behind the `server` cargo feature (`axum` in `sc-transport`; `axum` and `rmcp` in `sc-command`) | the `cargo tree` criteria of [NFR-TRN-0001](sc-transport/requirements.md), [NFR-CMD-0001](sc-command/requirements.md) and [NFR-RUN-0001](requirements.md) |
-   | `sc-runtime` wraps no `axum` or `rmcp` type ([NFR-RT-0001](sc-runtime/requirements.md)) | architecture review of the pull request |
+The manifest format has no key for cargo features, so `sc-lint-boundary`
+enforces only the inter-crate edges and the public facade list. The three
+kinds of rule are enforced as follows:
 
-6. The `just lint` recipe in the root `Justfile` MUST run `sc-lint lint sc-boundary`
-   against these manifests, and `just lint` MUST fail when a manifest is
-   violated.
-
-The manifest file name is `boundaries/<crate>/<crate>.toml`.
+| Rule | Enforced by |
+|---|---|
+| inter-crate edges and forbidden edges; public facade list | `sc-lint-boundary`, run by `just lint` |
+| dependencies allowed only behind the `server` cargo feature (`axum` in `sc-transport`; `axum` and `rmcp` in `sc-command`) | the `cargo tree` criteria of [NFR-TRN-0001](sc-transport/requirements.md), [NFR-CMD-0001](sc-command/requirements.md) and [NFR-RUN-0001](requirements.md) |
+| `sc-runtime` wraps no `axum` or `rmcp` type ([NFR-RT-0001](sc-runtime/requirements.md)) | architecture review of the pull request |
 
 The edge `sc-runtime -> sc-config` is absent. `sc-runtime` does not depend on
 `sc-config` and does not load configuration. `boundaries/sc-runtime/sc-runtime.toml`
 lists `sc-runtime -> sc-config` under `forbidden_edges`.
+
+**MUST statements:**
+
+- The boundary manifests MUST encode exactly the edge table.
+- For each crate, the manifest's `allowed_dependencies` MUST list exactly the crates named in that crate's "Workspace crates it depends on" cell of the edge table and in the third-party list of that crate's requirement above.
 
 ### Rationale
 
@@ -478,17 +453,15 @@ built in parallel without touching each other.
 
 ### Success Criteria
 
-1. For each workspace member in the table of REQ-RUN-0001,
-   `boundaries/<crate>/` exists and contains at least one `.toml` file.
-2. Each manifest's `forbidden_edges` lists `"<owner> -> <target>"` strings
+1. Each manifest's `forbidden_edges` lists `"<owner> -> <target>"` strings
    only when `<target>` is a workspace member of that crate's lint tree at
    the sprint that creates the manifest (the inter-crate forbidden edges
    among the workspace library crates, added as each crate lands). Names that are
    crates.io packages (`sc-observability`, `sc-observability-otlp`,
-   `sc-observability-types`, `tokio`, `sqlx`) and any obligation-3 target
+   `sc-observability-types`, `tokio`, `sqlx`) and any edge-table target
    that is not a workspace member in that tree are not listed in
-   `forbidden_edges` on sc-lint 0.8.0; criterion 5 enforces those names with
-   `cargo tree`. The obligation-3 table states the full policy. No manifest of
+   `forbidden_edges` on sc-lint 0.8.0; criterion 2 enforces those names with
+   `cargo tree`. The edge table states the full policy. No manifest of
    `sc-config`, `sc-transport` or `sc-command` lists another workspace crate
    under `allowed_dependencies`. `allowed_dependents` is `sc-config-py` only for
    `sc-config`, is empty for `sc-config-py`, `sc-runtime`,
@@ -497,12 +470,7 @@ built in parallel without touching each other.
    `sc-config` edge is not copied into
    `allowed_dependents`. Sprint a-1 recorded this split in
    `docs/architecture.md`.
-3. `just lint` invokes `sc-lint-boundary` (inspect the recipe) and exits 0 on
-   the default branch.
-4. Negative check: adding `sc-transport` as a dependency of `sc-command` in a
-   scratch branch makes `just lint` exit non-zero with a boundary violation
-   naming that edge.
-5. For each crate with a row in the obligation 3 table,
+2. For each crate with a row in the edge table,
    `cargo tree -p <crate> -e normal --prefix none` prints no line beginning
    with `<name> ` (the name followed by a space) for any `<name>` in that
    crate's "Forbidden edges" cell. For `sc-transport` and `sc-command` the
@@ -511,7 +479,7 @@ built in parallel without touching each other.
    `sc-observability ` or `sc-observability-otlp ` line. `sc-config` and
    `sc-transport` contain none of those three. Sprint b-13 records the
    types-only edge evidence.
-6. The table in obligation 3, the crate dependency table of
+3. The edge table, the crate dependency table of
    [ADR-RUN-0003](architecture.md) and the crate graph section of
    `docs/architecture.md` name the same workspace edges and the same
    forbidden edges.
@@ -1570,7 +1538,7 @@ is logged.
    expected under `sc-command` and does not match those two names. The
    same command on `sc-config` and `sc-transport` prints no line beginning
    with `sc-observability-types `. `sc-runtime` and `sc-cron` follow the
-   direct types-only rule in [REQ-RUN-0005](requirements.md) criterion 5.
+   direct types-only rule in [REQ-RUN-0005](requirements.md) criterion 2.
 4. `grep -rn 'tracing' template/crates/daemon` finds no bridge or subscriber
    set-up code.
 5. Rendered `main.rs` contains no `unwrap`, `expect` or `panic!` on the
@@ -3094,7 +3062,7 @@ or `boundaries/` policy.
 This requirement restricts `template/` only. It does not restrict how the
 sc-runtime repository lints itself, which includes boundary manifests under
 `boundaries/<crate>/` enforced through `just lint`
-([REQ-RUN-0005](requirements.md)).
+([REQ-RUN-0381](staging/REQ-RUN-0381/requirements.md), [REQ-RUN-0383](staging/REQ-RUN-0383/requirements.md)).
 
 The concrete file list in Success Criteria 1 is decided in this document.
 

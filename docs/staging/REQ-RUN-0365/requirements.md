@@ -1,7 +1,7 @@
 # Requirement: Options contract: the schema states conditional requirements between options
 
 **Status:** Active  
-**Version:** 1.0.0  
+**Version:** 1.1.0  
 **Created:** 2026-12-19  
 **Last Updated:** 2026-12-19  
 **Owner:** Rand Lee  
@@ -20,6 +20,8 @@ The schema states the `cron` conditional requirement with the `if` and
 `then` keywords. Amended 2026-12-08 (issue #364). Amended 2026-12-19
 (phase-j): the schema states the `mcp_app` rule with `if` and `then`;
 [REQ-RUN-0334](requirements.md) owns what `ui` and `mcp_app` do.
+The `port` conditional requirement (required unless `ui` is `none`) is
+stated by [REQ-RUN-0380](../REQ-RUN-0380/requirements.md), which owns the `port` answer.
 
 **MUST statements:**
 
@@ -50,6 +52,7 @@ disagree on.
 - REQ-RUN-0364
 - REQ-RUN-0366
 - REQ-RUN-0367
+- REQ-RUN-0380
 
 ### Related Documents
 

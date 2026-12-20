@@ -1,7 +1,7 @@
 # Decision: `.mcp(...)` sets the rmcp service's cancellation token and host check
 
-**Status:** Proposed  
-**Version:** 1.0.0  
+**Status:** Approved  
+**Version:** 1.1.0  
 **Created:** 2026-12-19  
 **Last Updated:** 2026-12-19  
 **Owner:** Rand Lee  
@@ -11,9 +11,11 @@
 
 ## ADR-RT-0007: `.mcp(...)` sets the rmcp service's cancellation token and host check
 
-**Status:** Proposed  
+**Status:** Approved  
 
 ### Related Documents
+
+Accepted: Rand 2026-12-19 approval ('add new http rules record').
 
 Source: Rand 2026-12-19, phase-j (`docs/plans/phase-j/plan.md` decisions P3 and P4, section 6.3 rows for NFR-RT-0001 and ADR-RT-0003; bead run-phase-j.1.1).
 

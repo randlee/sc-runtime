@@ -16,11 +16,6 @@ intent = "docs/plans/phase-j/intent.md"
 prd = "docs/plans/phase-j/ui-presentations-prd.md"
 anchors = "docs/plans/phase-j/anchors.json"
 
-# Beads (bd prefix run). Filled as waves are poured.
-[beads]
-waves = []
-decisions = []
-
 # Level f = runl (luna), n = runt (terra), h = runs (sol).
 [devs]
 f = "runl"

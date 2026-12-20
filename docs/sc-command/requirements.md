@@ -676,7 +676,7 @@ The Rust field behind wire `suggested_action` is `Option<sc_observability_types:
 ## REQ-CMD-0011: MCP App helpers under the `server` feature
 
 **Status:** Active  
-**Version:** 1.0.0  
+**Version:** 1.1.0  
 
 ### Requirement Statement
 
@@ -687,11 +687,11 @@ Definitions: An MCP App View is an HTML page that a chat host renders for a tool
 - With `--features server`, the constant `sc_command::mcp_app::MIME` MUST equal `text/html;profile=mcp-app`.
 - With `--features server`, `mcp_app::tool_meta` MUST return a `Meta` that serialises to `{"ui":{"resourceUri":"<View URI>"}}`.
 - With `--features server`, `mcp_app::resource` and `mcp_app::contents` MUST return rmcp values that serialise to the shapes the MCP Apps specification 2026-01-26 gives for a View resource and its contents.
-- With `--features server`, `mcp_app::ViewUri::new` MUST return an `OpError` of kind `invalid_input` for a string that does not start with `ui://`.
+- With `--features server`, the `const fn` `mcp_app::ViewUri::new(&'static str) -> Option<ViewUri>` MUST return `None` for a string that does not start with `ui://`.
 
 ### Rationale
 
-A generated app serves a View to a chat host through plain rmcp values. These helpers keep the resource, its MIME type and the tool `_meta.ui.resourceUri` in one crate, so no app writes them (PRD-UI-08: "Helpers live in one crate, not in each app"). They sit under the existing `server` feature, so a CLI's normal graph is unchanged ([NFR-CMD-0001](requirements.md)).
+A generated app serves a View to a chat host through plain rmcp values. These helpers keep the resource, its MIME type and the tool `_meta.ui.resourceUri` in one crate, so no app writes them (PRD-UI-08: "Helpers live in one crate, not in each app"). They sit under the existing `server` feature, so a CLI's normal graph is unchanged ([NFR-CMD-0001](requirements.md)). `ViewUri::new` is a `const fn` returning `Option` so that a caller binds it in a `const` item and a bad View URI literal is a compile error, not a runtime failure ([NFR-CMD-0003](requirements.md) 1.1.0).
 
 ### Success Criteria
 
@@ -699,12 +699,13 @@ A generated app serves a View to a chat host through plain rmcp values. These he
 
 - [ ] A test in `crates/sc-command/tests/mcp_app.rs` (`required-features = ["server"]`) asserts `MIME` equals `text/html;profile=mcp-app`.
 - [ ] The same test file serialises `tool_meta`, `resource` and `contents` for one `ViewUri` and asserts each JSON value equals a fixture copied from the MCP Apps specification 2026-01-26.
-- [ ] The same test file asserts `ViewUri::new("https://x")` returns an `OpError` whose kind is `invalid_input`.
+- [ ] The same test file asserts `ViewUri::new` returns `None` for each of `"https://x"`, `""` and `"ui:/x"`, none of which starts with `ui://`.
+- [ ] The `sc-command` crate README contains a `compile_fail` example that binds `ViewUri::new("https://x")` in a `const` item; it fails to compile.
 - [ ] `cargo tree -p sc-command -e normal --prefix none` (default features) prints no line beginning with `axum ` or `rmcp `.
 
 ### Implementation Notes
 
-Public items, all in the module `mcp_app` (`#[cfg(feature = "server")]`): `MIME`, `ViewUri` (`new`, `as_str`), `resource`, `contents`, `tool_meta` and `capabilities` (`ServerCapabilities` with tools, resources and the `io.modelcontextprotocol/ui` extension). They are free functions and one validated newtype over `String`; no macro and no wrapper of an rmcp type. No new feature is added.
+Public items, all in the module `mcp_app` (`#[cfg(feature = "server")]`): `MIME`, `ViewUri` (`new`, `as_str`), `resource`, `contents`, `tool_meta` and `capabilities` (`ServerCapabilities` with tools, resources and the `io.modelcontextprotocol/ui` extension). They are free functions and one validated newtype over `&'static str`; no macro and no wrapper of an rmcp type. No new feature is added.
 
 ### Related Documents
 

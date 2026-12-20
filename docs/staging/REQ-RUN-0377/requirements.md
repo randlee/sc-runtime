@@ -32,7 +32,7 @@ This record holds the rule "No reverse core command/runtime edge is allowed", sp
 ### Related Documents
 
 - [REQ-RUN-0001](../REQ-RUN-0001/requirements.md) - the workspace and its members.
-- [REQ-RUN-0005](../../requirements.md) - the boundary manifests.
+- [REQ-RUN-0381](../REQ-RUN-0381/requirements.md) - the boundary manifests.
 - [REQ-CRON-0001](../../sc-cron/requirements.md) - statement 2 owns `sc-runtime -> sc-cron`.
 
 ---

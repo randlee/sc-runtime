@@ -72,7 +72,7 @@ decision.
 ## ADR-RT-0003: The project's `Stores`, router and rmcp service pass through
 
 **Status:** Active  
-**Version:** 1.0.0  
+**Version:** 1.1.0  
 **Decision Date:** 2026-09-19  
 Source: sc-runtime design, 2026-09-19, section "The crates" (`Stores` is a plain struct defined by the project); applies repo [ADR-RUN-0001](../architecture.md)  
 
@@ -104,12 +104,7 @@ mode is configured by the generated project's `mcp::service`
 migrations happen inside the project's closure. API names are illustrative
 until the contract sprint pins them.
 
-Phase J amendment (token, allowed hosts and UI files): Phase-j (PRD-UI-01 to PRD-UI-05, [REQ-RT-0009](requirements.md) to
-[REQ-RT-0013](requirements.md)) changes "mounted as given" in one respect: `.mcp(...)`
-sets the rmcp service's cancellation token to a child of the daemon's drain token and,
-when `DaemonConfig.allowed_hosts` is non-empty, turns off the service's own
-allowed-hosts check so the router's check alone decides. Nothing else about
-the service is touched and it is still not wrapped or re-exported.
+Phase J: the rmcp service's cancellation token and allowed-hosts check are set by [ADR-RT-0007](staging/ADR-RT-0007/architecture.md).
 
 Phase C MCP input clarification: The ordinary project-supplied StreamableHttpService enters through `.mcp(...)`.
 Private middleware retains original JSON POST bytes in an HTTP extension under

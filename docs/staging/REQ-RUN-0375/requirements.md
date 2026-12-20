@@ -24,7 +24,7 @@ Root path table (none of these is a workspace member):
 | `tests/unit/` | contract tests for the generator: schema validity, key-set match, invalid fixtures failing closed |
 | `examples/spike/` | the throwaway spike; present only until the `v0.1.0` tag ([REQ-RUN-0103](../../requirements.md)) |
 | `docs/` | requirements and architecture files; the ADRs are sections of the architecture files |
-| `boundaries/` | one directory per library crate holding its `sc-lint-boundary` manifest ([REQ-RUN-0005](../../requirements.md)) |
+| `boundaries/` | one directory per library crate holding its `sc-lint-boundary` manifest ([REQ-RUN-0381](../REQ-RUN-0381/requirements.md)) |
 | `Justfile` | the `just` recipes, including `just new <dest>` |
 | `.github/workflows/` | crate CI and the template fixture-matrix CI |
 

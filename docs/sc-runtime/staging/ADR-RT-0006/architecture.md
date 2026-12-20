@@ -1,7 +1,7 @@
 # Decision: The daemon's Host admission check lives in the sc-runtime router
 
-**Status:** Proposed  
-**Version:** 1.0.0  
+**Status:** Approved  
+**Version:** 1.1.0  
 **Created:** 2026-12-19  
 **Last Updated:** 2026-12-19  
 **Owner:** Rand Lee  
@@ -11,9 +11,11 @@
 
 ## ADR-RT-0006: The daemon's Host admission check lives in the sc-runtime router
 
-**Status:** Proposed  
+**Status:** Approved  
 
 ### Related Documents
+
+Accepted: Rand 2026-12-19 approval ('add new http rules record').
 
 Source: Rand 2026-12-19, phase-j (`docs/plans/phase-j/plan.md` decisions P1 and P4, section 6 rows for ADR-TRN-0005 and REQ-RT-0011; bead run-phase-j.1.1).
 
@@ -33,7 +35,7 @@ PRD-UI-03 asks for a `Host` allow-list on a TCP listener, because a browser page
 3. When `allowed_hosts` is non-empty and the listener is TCP, sc-runtime checks the `Host` of every request on every route. An entry is `host` (any port) or `host:port`. A request whose `Host` matches no entry gets HTTP 400 with a failure envelope of kind `invalid_input` and code `RUNTIME.HOST_REJECTED`.
 4. On a UDS listener no `Host` check runs, whatever `allowed_hosts` holds.
 
-This supersedes [ADR-TRN-0005](../../../sc-transport/architecture.md) point 4 for the `Host` check only; bearer tokens and `Origin` checks stay deferred there.
+This supersedes [ADR-TRN-0005](../../../sc-transport/architecture.md) point 4 for the `Host` check only; bearer tokens and `Origin` checks stay deferred there. For the `Host` check only, it also supersedes "served unchanged" in [ADR-RUN-0202](../../../architecture.md) point 1 and [ADR-RT-0001](../ADR-RT-0001/architecture.md) point 5.
 
 ### Rationale
 

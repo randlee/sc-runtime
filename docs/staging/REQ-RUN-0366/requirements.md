@@ -1,7 +1,7 @@
 # Requirement: Options contract: the schema defines exactly the v0.1 options
 
 **Status:** Active  
-**Version:** 1.0.0  
+**Version:** 1.1.0  
 **Created:** 2026-12-19  
 **Last Updated:** 2026-12-19  
 **Owner:** Rand Lee  
@@ -21,6 +21,8 @@ the schema. This item owns the list of v0.1 options. That the v0.1 list is
 closed is decided in this document. Amended 2026-12-08 (issue #364): `cron`
 is the fifth option. Amended 2026-12-19 (phase-j): `ui` and `mcp_app` are the
 sixth and seventh options; [REQ-RUN-0334](requirements.md) owns what they do.
+Amended 2026-12-19 (phase-j, owner ruling run-phase-j.3): `port` is the eighth
+option; [REQ-RUN-0380](../REQ-RUN-0380/requirements.md) owns when it is required and the port map.
 
 | Option | JSON type | Values the schema lists |
 |---|---|---|
@@ -30,6 +32,7 @@ sixth and seventh options; [REQ-RUN-0334](requirements.md) owns what they do.
 | `cron` | boolean | `true`, `false` |
 | `ui` | string | `none` (default), `web`, `web-desktop` |
 | `mcp_app` | boolean | `true`, `false` (default); `true` requires `mcp` true and `ui` other than `none` |
+| `port` | string | the TCP port of the generated daemon's endpoint; required unless `ui` is `none`; no default; a port listed in `docs/port-map.md` is refused ([REQ-RUN-0380](../REQ-RUN-0380/requirements.md)) |
 | licence | string | the licence of the generated project's crates; default `MIT` when the answers object does not supply it |
 
 What each option does to the rendered project is owned by
@@ -56,7 +59,7 @@ list keeps the v0.1 interface with sc-lint fixed.
 
 **Acceptance Criteria:**
 
-- [ ] A unit test under `tests/unit/` asserts that the top-level `properties` object has exactly seven keys: `db`, `mcp`, `cron`, `ui`, `mcp_app`, the project-name key and the licence key (amended 2026-12-19, phase-j). The schema version is the root keyword `x-schema-version` ([ADR-RUN-0401](architecture.md)), not a property, so the test also asserts that `x-schema-version` is an integer at the root of the schema and is not a key of `properties`. Amended 2026-12-08; amended 2026-12-19.
+- [ ] A unit test under `tests/unit/` asserts that the top-level `properties` object has exactly eight keys: `db`, `mcp`, `cron`, `ui`, `mcp_app`, `port`, the project-name key and the licence key (amended 2026-12-19, phase-j). The schema version is the root keyword `x-schema-version` ([ADR-RUN-0401](architecture.md)), not a property, so the test also asserts that `x-schema-version` is an integer at the root of the schema and is not a key of `properties`. Amended 2026-12-08; amended 2026-12-19.
 
 ### Dependencies
 
@@ -67,6 +70,7 @@ list keeps the v0.1 interface with sc-lint fixed.
 - REQ-RUN-0364
 - REQ-RUN-0365
 - REQ-RUN-0367
+- REQ-RUN-0380
 
 ### Related Documents
 

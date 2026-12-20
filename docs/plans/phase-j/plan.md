@@ -149,7 +149,7 @@ j-5, j-6, j-8a, j-8b, A5 -> j-9
 - **Width:** wave 1 starts with j-1, j-0a, j-0b (3); then j-4a; then j-2, j-4, j-5, j-A (4). Wave 2: 3. Wave 3: 2. Wave 4: 1.
 - **Critical path:** j-1 -> j-4a -> j-2 -> j-7 -> j-8a -> j-9 (six sprints); j-1 -> j-4a -> j-A -> j-7 -> j-8b -> j-9 has the same length. The beads are authoritative for edges.
 - **Edges inside a layer:** none between crates. j-7 -> j-8a and j-7 -> j-8b are inside the generated application: j-7 owns every shared template file (below); j-8a and j-8b own disjoint files and run in parallel.
-- **Shared-file owners:** j-7 owns `wizard/answers.schema.json`, `wizard/wizard.json` and pages, `template/cargo-generate.toml` (all answers, all ignore entries for all three variants' files), the post hook, `template/config/default.json`, `template/ui/package.json` and lock (dependencies of all variants), `template/Justfile`, `template/sc-lint.toml`, `template/.github/workflows/ci.yml` (steps for all three smoke tests, each selected by the files present), `.github/workflows/template.yml`, `scripts/new_project.py`, `tests/unit/generation/*`. j-8a owns `template/crates/desktop/**`, `template/crates/daemon/src/composition.rs`, `template/crates/daemon/src/main.rs`, `template/ui/desktop.html`, `template/ui/src/desktop.ts`, its fixture. j-8b owns `template/crates/daemon/src/view.rs`, `template/crates/daemon/src/lib.rs`, `template/crates/daemon/src/mcp.rs`, `template/ui/view.html`, `template/ui/src/view.ts`, `template/ui/vite.view.config.ts`, its fixture. j-9 owns the combined fixture.
+- **Shared-file owners:** j-7 owns only the headings and steps it creates in these files; j-A and A5 edit their own sections. j-7 owns `wizard/answers.schema.json`, `wizard/wizard.json` and pages, `template/cargo-generate.toml` (all answers, all ignore entries for all three variants' files), the post hook, `template/config/default.json`, `template/ui/package.json` and lock (dependencies of all variants), `template/Justfile`, `template/sc-lint.toml`, `template/.github/workflows/ci.yml` (steps for all three smoke tests, each selected by the files present), `.github/workflows/template.yml`, `scripts/new_project.py`, `tests/unit/generation/*`. j-8a owns `template/crates/desktop/**`, `template/crates/daemon/src/composition.rs`, `template/crates/daemon/src/main.rs`, `template/ui/desktop.html`, `template/ui/src/desktop.ts`, its fixture. j-8b owns `template/crates/daemon/src/view.rs`, `template/crates/daemon/src/lib.rs`, `template/crates/daemon/src/mcp.rs`, `template/ui/view.html`, `template/ui/src/view.ts`, `template/ui/vite.view.config.ts`, its fixture. j-9 owns the combined fixture.
 - **btit early use:** j-5 through an npm prerelease or the PRD's one-file interim port (Q22). j-2's fixes reach btit in 0.7.0; btit phase-c stays on published 0.6.0 (PRD section 8, D11).
 
 ### 4.2 Sprint table
@@ -206,243 +206,39 @@ Retired: PRD-UI-12 byte identity and spike j-0c (Rand, run-phase-j.7 C: `#[cfg(f
 
 #### j-1 Records and budgets
 
-Goal: every record change in section 6 is in the repo before code, judge-jev finds no conflict, and budgets are baselined and frozen.
-
-Files: `docs/sc-runtime/requirements.md`, `docs/sc-runtime/architecture.md`, `docs/sc-transport/architecture.md`, `docs/sc-command/requirements.md`, `docs/sc-runtime-desktop/requirements.md` (new), `docs/sc-runtime-ui/requirements.md` (new), `docs/requirements.md`, `docs/architecture.md`, `docs/mcp-app-layer-prd.md`, `docs/prd/sc-runtime-prd.md`, `docs/framework-charter.md`, `docs/plans/phase-j/plan.toml` (new), `scripts/check_crate_budgets.py` (fail on a crate with no entry), `scripts/tests` or `tests/unit/test_check_crate_budgets.py` (cases: crate with no entry fails; entry with no crate fails), `sc-lint.toml` (`crate-budgets` path).
-
-Tests: `tests/unit/test_check_crate_budgets.py` (`missing_entry_fails`, `entry_without_crate_fails`); `just lint gates`.
-
-Exit: sc-lint baseline for every crate recorded in `plan.toml` with the independent count beside it; Rand decides Q16 and freezes the budgets; judge-jev clean on changed records; this PR merges before j-2, j-4 and j-5 open.
+j-1 budgets: sc-lint baselines, the Q16 exclusions and the `[[reduce]]` entries; every record change in section 6 is already on `plan/phase-j`. The bead `run-phase-j.1.18` is the source for goals, tasks, signatures, tests and records; this plan does not restate them.
 
 #### j-2 sc-runtime lifecycle and HTTP surface (PRD-UI-01..05)
 
-Goal: code can stop the daemon; streams end at shutdown; a proxied public name works on `/ops/*` and `/mcp` while other hosts are rejected on TCP; the daemon serves the UI with an SPA fallback. One sprint because all of it changes `builder.rs::serve`, `router.rs`, `config.rs` and `constants.rs` (F3).
-
-Files: `crates/sc-runtime/src/{builder.rs, shutdown.rs, router.rs, config.rs, constants.rs, lib.rs, testing.rs}`, `tests/{lifecycle.rs, sse.rs, host.rs, ui.rs}` (`sse.rs`, `host.rs`, `ui.rs` new), `Cargo.toml` (`tokio-util`, `futures-util`, `tower-http` with `fs`), `boundaries/sc-runtime/sc-runtime.toml` (allowed dependencies), `docs/api/sc-runtime.txt`, `crates/sc-runtime/README.md`.
-
-Public API:
-
-```rust
-impl<Phase, S, StoresFn, RoutesFn> DaemonBuilder<Phase, S, StoresFn, RoutesFn> {
-    /// Stops `run` when `token` is cancelled, as a process signal does. Available in every state.
-    /// A cancel before bind takes effect right after bind.
-    #[must_use]
-    pub fn shutdown_on(self, token: tokio_util::sync::CancellationToken) -> Self;
-}
-
-pub struct DaemonConfig {
-    // existing: transport, endpoint_flag
-    /// `Host` names accepted on a TCP listener: `host` (any port) or `host:port`.
-    /// Empty: no router check and rmcp's loopback default. Non-empty: the router checks and rmcp's check is off.
-    #[serde(default)]
-    pub allowed_hosts: Vec<String>,
-    /// Absolute path of the built UI, served below all routes with `index.html` as the SPA fallback.
-    #[serde(default)]
-    pub ui_dir: Option<std::path::PathBuf>,
-}
-```
-
-The bound endpoint is reported only by `run_with_cleanup_and_bound`'s `on_bound` (unchanged). The project router also gets `invalid_input_envelopes` (P19); `INPUT.INVALID` is added to `crates/sc-command/src/constants.rs` (data-only, excluded from counts) and exported. Internally the drain signal becomes a `CancellationToken` that is a child of the shutdown token; `with_mcp` sets the rmcp service's `config.cancellation_token` to a child of it, and `end_streams_on_drain` wraps only the project router.
-
-Tests:
-1. `shutdown_on_stops_run` (real clock): builder on a temporary root with `tcp:127.0.0.1:0`, `shutdown_on(token)` and `run_with_cleanup_and_bound`; `on_bound` sends the endpoint on a oneshot (the handshake); cancel; `run` returns `Ok(())`.
-2. `cancel_before_bind_stops_after_bind`: token cancelled before `run`; `run` returns `Ok(())`.
-3. `on_bound_not_called_when_lock_held`: a fixture holds the lock; a second builder on the same root returns `RUNTIME.LOCK_HELD` and its `on_bound` sender is dropped unsent.
-4. `open_project_sse_client_does_not_hold_shutdown`: a project route returns axum `Sse` over a stream that yields one event, then stays pending; the client reads the event; cancel; `run` returns `Ok(())`, not `RUNTIME.SERVE_FAILED` (the broken behaviour reproduces as that error, so the assertion is on the outcome).
-5. `open_mcp_stream_does_not_hold_shutdown`: an rmcp service mounted with `.mcp(...)`; a client opens a streaming `/mcp` response and reads its first frame; cancel; `run` returns `Ok(())`.
-6. `json_bodies_are_not_cut_at_drain` (core): a non-event-stream body passes through `end_streams_on_drain` unchanged after the drain token is cancelled.
-7. Host (core): non-empty list rejects `evil.example` with 400 and `RUNTIME.HOST_REJECTED`; `btit.example.com` is accepted on any port; `localhost:7600` only on port 7600; the check is off on a UDS listener.
-8. `/mcp` host handling (core): **empty list: a request to `/mcp` with `Host: evil.example` gets rmcp's 403 (loopback default kept, F11)**; non-empty list: `/mcp` with a configured public name reaches the rmcp handler and the service's `allowed_hosts` is empty after `disable_allowed_hosts()`.
-9. UI (core, temporary directory with `index.html` and `assets/app.js`): `GET /assets/app.js` returns the file; `GET /widgets/42` returns `index.html`; `POST /ops/unknown` returns 405, not HTML; `/health`, `/openapi.json`, `/metrics` and a project `POST /ops/widget.create` win over the fallback; `ui_dir` unset leaves 0.6.0 routing unchanged; a relative `ui_dir` fails startup with `RUNTIME.UI_DIR_RELATIVE`.
-10. A project router with its own fallback and `ui_dir` set: behaviour pinned by a test; the sprint records the axum 0.8 outcome in REQ-RT-0013.
-11. Adapter test (real clock): fixture on `tcp:127.0.0.1:0` with `allowed_hosts` and `ui_dir`; reqwest with an explicit `Host` header gets `index.html` and an envelope from a project route.
-12. Existing `lifecycle`, `signals`, `assembly` and `windows_console` tests pass with the fixture on the token.
-13. Malformed input (core): `POST /ops/widget.create` (a project route taking `Json<T>`) with body `{"name": 42}` and with a non-JSON body each return a failure envelope, kind `invalid_input`, code `INPUT.INVALID`; a project route's own JSON 4xx envelope passes through unchanged; `/mcp` responses are not touched.
-
-Exit: tests pass; public API diff matches `docs/api/sc-runtime.txt` and NFR-RT-0001 as amended; within the frozen sc-runtime budget.
+sc-runtime lifecycle and HTTP surface (PRD-UI-01..05): `shutdown_on`, `on_bound`, streams ending at shutdown, the Host check, UI serving. The bead `run-phase-j.1.1` is the source for goals, tasks, signatures, tests and records; this plan does not restate them.
 
 #### j-4 sc-command MCP App helpers (PRD-UI-08, helpers)
 
-Goal: the MCP App values exist once, as plain rmcp values.
-
-Files: `crates/sc-command/src/mcp_app.rs` (new), `lib.rs` (`#[cfg(feature = "server")] pub mod mcp_app;`), `constants.rs` (`MCP_APP_MIME`, extension key `io.modelcontextprotocol/ui`), `tests/mcp_app.rs` (new, `required-features = ["server"]`), `boundaries/sc-command/sc-command.toml` (facade), `docs/api/sc-command.txt`, `README.md`.
-
-Public API:
-
-```rust
-pub mod mcp_app {
-    pub const MIME: &str; // "text/html;profile=mcp-app"
-    pub struct ViewUri(/* String */);
-    impl ViewUri { pub fn new(uri: &str) -> Result<Self, crate::OpError>; pub fn as_str(&self) -> &str; }
-    pub fn resource(uri: &ViewUri, name: &str) -> rmcp::model::Resource;
-    pub fn contents(uri: &ViewUri, html: &str) -> rmcp::model::ReadResourceResult;
-    pub fn tool_meta(uri: &ViewUri) -> rmcp::model::Meta;          // {"ui":{"resourceUri": uri}}
-    pub fn capabilities() -> rmcp::model::ServerCapabilities;      // tools, resources, ui extension
-}
-```
-
-All five helpers ship; a differing j-0b result becomes a fix bead (Rand 19 Dec).
-
-Tests (pure values): each function's JSON equals a fixture copied from the MCP Apps specification 2026-01-26; `ViewUri::new("https://x")` returns `invalid_input`; `MIME` equals ext-apps `RESOURCE_MIME_TYPE`.
-
-Exit: tests pass; no new feature; within the frozen sc-command budget (j-4: mcp_app 45; j-4a: components 15 + Ops 80; j-1 freezes it).
+sc-command MCP App helpers (REQ-CMD-0011): `ViewUri`, the view-resource helpers and the tool meta, under the `server` feature. The bead `run-phase-j.1.3` is the source for goals, tasks, signatures, tests and records; this plan does not restate them.
 
 #### j-5 npm package `sc-runtime-ui` (PRD-UI-06)
 
-Goal: one published package holds the port, the three adapters and the fake.
-
-Files: `packages/sc-runtime-ui/{package.json, package-lock.json, tsconfig.json, README.md}`, `schema/envelope.openapi.json`, `src/generated/envelope.ts` (generated, committed), `src/{index, client, host, http, tauri, mcp, fake}.ts`, `test/{http, tauri, mcp, fake}.test.ts`; `crates/sc-command/examples/envelope_openapi.rs` (the writer, feature `schema`); `crates/sc-command/tests/envelope_openapi.rs` (compares the committed document with the example's output; never writes); `.github/workflows/ui-package.yml` (new: `npm ci`, `npm run check:generated`, `npm run build`, `npm test`, `npm pack --dry-run` on pull requests touching `packages/` or `crates/sc-command`); root `Justfile` recipes `ui-package` and `ui-package-schema` (runs the example into the schema file, then `npm run generate`).
-
-`package.json`: `"name": "sc-runtime-ui"`, `"version": "0.7.0"` (equals the release tag, required by `.github/scripts/npm_release.py`), `"type": "module"`, `exports` to `dist/index.js` and `dist/index.d.ts`, `files: ["dist"]`, scripts `generate` (`openapi-typescript schema/envelope.openapi.json -o src/generated/envelope.ts`), `check:generated` (generate into a temporary file and compare), `build` (`tsc -p .`), `test` (`vitest run`); no `dependencies`; devDependencies `typescript`, `vitest`, `openapi-typescript`. npm, not pnpm, because the release script runs `npm ci`.
-
-Public API:
-
-```ts
-export type { Envelope, OpError, ErrorKind } from './generated/envelope'; // generated from sc-command's schema
-export interface AppClient { call<I, O>(op: string, input: I): Promise<Envelope<O>> }
-export interface Host { pickFile?(options?: { directory?: boolean }): Promise<string | null>; openExternal?(url: string): Promise<void>; checkForUpdate?(): Promise<boolean> }
-export function toolName(op: string): string;                      // 'issue.list' -> 'issue_list'
-export function httpClient(options?: { baseUrl?: string; fetch?: typeof fetch }): AppClient;
-export type Invoke = (command: string, args: Record<string, unknown>) => Promise<unknown>;
-export function tauriClient(invoke: Invoke): AppClient;          // invokes 'plugin:sc|call' with { op, input }
-export interface ToolCaller { callServerTool(params: { name: string; arguments?: Record<string, unknown> }): Promise<{ structuredContent?: unknown; isError?: boolean }> }
-export function mcpClient(app: ToolCaller): AppClient;           // ext-apps App satisfies ToolCaller
-export function fakeClient(handlers: Record<string, (input: unknown) => Envelope<unknown> | Promise<Envelope<unknown>>>): AppClient;
-```
-
-If `openapi-typescript`'s output for the generic envelope is not a usable `Envelope<T>`, the package wraps the generated `OpError` in a three-line generic `Envelope<T>` alias over the generated success and failure shapes; j-5 records which.
-
-Tests (vitest, injected doubles, no network): http posts `POST {base}/ops/{op}` with the JSON body and returns the parsed envelope for 200 and 4xx alike, and `CLIENT.UNREACHABLE` when `fetch` rejects; tauri passes `{ op, input }` to `plugin:sc|call`; mcp calls `toolName(op)` and returns `structuredContent`, and `CLIENT.TOOL_ERROR` without it; fake returns a failure envelope for an unknown op; mcp maps a rejected `callServerTool` with JSON-RPC code `-32602` to `invalid_input` / `INPUT.INVALID` (P19). Generation drift: `check:generated` in CI and the sc-command compare test.
-
-Exit: `npm ci && npm run check:generated && npm run build && npm test` pass; `npm pack --dry-run` lists only `dist/`, `package.json`, `README.md`; within the frozen `plan.toml` budget (provisional 150 hand-written lines).
+npm package `sc-runtime-ui` (PRD-UI-06): the `AppClient` port, `httpClient`, `tauriClient`, `mcpClient`, the fake and the generated envelope types. The bead `run-phase-j.1.10` is the source for goals, tasks, signatures, tests and records; this plan does not restate them.
 
 #### j-6 Desktop crate `sc-runtime-desktop` (PRD-UI-07)
 
-Goal: the desktop shell's logic exists once, tested without a window.
-
-Files: `crates/sc-runtime-desktop/{Cargo.toml, build.rs, README.md}`, `src/{lib.rs, bridge.rs, plugin.rs}`, `permissions/` (if j-0a shows it is needed), `tests/bridge.rs`; root `Cargo.toml` (member and `[workspace.dependencies]` entry); `boundaries/sc-runtime-desktop/sc-runtime-desktop.toml` (new); `allowed_dependents` in the sc-transport and sc-command manifests; `docs/api/sc-runtime-desktop.txt`; `.github/workflows/{crates.yml, nightly.yml, public-api.yml}` (WebKitGTK through the existing `install-linux-native-deps` action); `sc-lint.toml` (test entry); `docs/plans/phase-j/plan.toml` (the crate's budget entry, F18).
-
-Public API:
-
-```rust
-pub struct Bridge { /* Client; Option<(CancellationToken, JoinHandle<Result<(), String>>)> */ }
-
-impl Bridge {
-    /// Attaches to a daemon at `endpoint`, or hosts one with `host` when none answers.
-    /// `host` gets the token that stops it and the callback that reports where it bound.
-    pub async fn attach_or_host<H, Fut>(endpoint: sc_transport::Endpoint, host: H) -> Result<Self, sc_command::OpError>
-    where
-        H: FnOnce(tokio_util::sync::CancellationToken, Box<dyn FnOnce(sc_transport::Endpoint) + Send>) -> Fut,
-        Fut: std::future::Future<Output = Result<(), String>> + Send + 'static;
-    /// `POST /ops/<op>` with `input`; always returns an envelope as JSON.
-    pub async fn call(&self, op: &str, input: serde_json::Value) -> serde_json::Value;
-    /// Stops a hosted daemon and waits for it; does nothing when attached.
-    pub async fn shutdown(self) -> Result<(), sc_command::OpError>;
-}
-
-/// Tauri plugin `sc`: command `call(op, input)` and the exit hook that calls `Bridge::shutdown`.
-pub fn plugin<R: tauri::Runtime>(bridge: Bridge) -> tauri::plugin::TauriPlugin<R>;
-```
-
-Error codes, all as `OpError`: `DESKTOP.HOST_FAILED` (`unavailable`), `DESKTOP.HOST_PANICKED` (`internal`), `DESKTOP.CLIENT` (`internal`). How `op` becomes the request path is Q9.
-
-Tests (adapter tests on the real clock, fixture daemons, no window):
-1. `attaches_to_a_running_daemon`: fixture on a temporary root; the host closure is never called (it owns a oneshot sender whose receiver sees `Err` on drop); `call` reaches the fixture.
-2. `hosts_when_none_runs`: no daemon at the temporary root's endpoint; the closure runs `Daemon::builder(...).shutdown_on(token).run_with_cleanup_and_bound(on_bound, ...)` with a test route; `call("widget.echo", ...)` equals `client.post("/ops/widget.echo", ...)`; `shutdown` returns `Ok`, and a second fixture on the same root starts (the lock is free).
-3. `host_error_is_returned`: stores fail; `attach_or_host` returns `DESKTOP.HOST_FAILED` carrying the host's string.
-4. `daemon_gone_is_an_envelope`: attach, stop the fixture, `call` returns a `DAEMON.NOT_RUNNING` failure envelope.
-5. `op_is_one_path_segment`: `call("../health", ...)` returns a failure envelope, the request reaches `POST /ops/..%2Fhealth`, and the fixture's `/health` and `/metrics` request counts are unchanged (no op-name check, Q9 ruling).
-
-Exit: tests pass on Linux and macOS CI; `xwin-check` passes or the crate is excluded from it with a recorded reason (j-0a); within its frozen budget.
+desktop crate `sc-runtime-desktop` (PRD-UI-07): `Bridge`, the `call` command and the Tauri plugin. The bead `run-phase-j.1.11` is the source for goals, tasks, signatures, tests and records; this plan does not restate them.
 
 #### j-7 Template `ui = web` (PRD-UI-05, PRD-UI-09, PRD-UI-10, PRD-UI-11, PRD-UI-12)
 
-Goal: a generated project gets the UI, browser serving, the parity test and the type-drift check from one answer; every 0.6.0 fixture renders the same bytes. j-7 also lays down every shared template file for j-8a and j-8b (section 4.1).
-
-Order: task 1 lands the identity test against the unchanged template.
-
-Files:
-- `wizard/answers.schema.json` (`ui`: `none`, `web`, `web-desktop`, default `none`; `mcp_app`: boolean, default `false`; `allOf`: `mcp_app = true` requires `mcp = true` and `ui != none`; `x-schema-version` 3), `wizard/wizard.json` and pages, `template/cargo-generate.toml` (placeholders; ignores for all variants' files), `template/hooks/drop-template-exclude.rhai` (throws on `mcp_app` without `mcp` or `ui`, as it does for `cron`), `wizard/fixtures/sqlite-ui-web.json`.
-- `template/ui/{package.json, package-lock.json, index.html, vite.config.ts, tsconfig.json, parity.json}`, `src/{main.ts, App.vue, WidgetForm.vue}`, `src/api/{openapi.json, types.ts}`, `test/{WidgetForm.test.ts, parity.mjs, smoke.spec.ts}`; `ui/package.json` depends on `sc-runtime-ui` 0.7.0 and lists the desktop and View dependencies for j-8a and j-8b.
-- `template/crates/daemon/tests/parity.rs` (new; ignored when `ui = none`). The committed `api/openapi.json` and its staleness test are j-A's (REQ-RUN-0342); there is no `ui/src/api/openapi.json`.
-- Existing files changed so that `ui = none` renders identical bytes: `template/config/default.json` (`daemon.ui_dir = "../ui/dist"`, `daemon.allowed_hosts = ["localhost", "127.0.0.1", "::1"]`, `daemon.endpoint` per Q6), `template/Justfile` (consumer-owned `ui-install`, `ui-build`, `ui-types`, `serve-web`, `desktop-dev`, `desktop-build`), `template/sc-lint.toml` (test entries `ui-unit`, `ui-types`, `parity` with `SC_UI_NODE`), `template/.github/workflows/ci.yml` (Node 22, `npm ci`, the three smoke steps, each run only when its spec file exists, NFR-RUN-0010 gated), `template/.gitignore`.
-- `scripts/new_project.py` (checkout mode rewrites `sc-runtime-ui` to `file:<checkout>/packages/sc-runtime-ui`, beside `apply_checkout_patch`), `.github/workflows/template.yml` (Node and Playwright when `ui` is not `none`), `tests/unit/generation/{test_liquid.py, test_ui_answers.py}`, `tests/unit/wizard/test_contract.py`.
-- `ui_dir` resolution (P6) lives in `daemon::start` (j-8a under option A or B; here under option C). Until then the parity and smoke tests set an absolute `ui_dir` in their `DaemonConfig`.
-
-Generated tests:
-1. `ui/test/WidgetForm.test.ts` (vitest, `fakeClient`): submitting calls `widget.create` and shows the widget; a failure envelope shows `error.message`.
-2. `crates/daemon/tests/parity.rs` (P18): creates one widget through the route, runs node on `ui/test/parity.mjs <base>`, asserts the http and mcp envelopes are equal for every entry in `ui/parity.json` (`widget.get` of the created id, `widget.get` of a missing id, and `widget.create` with malformed input `{"name": 42}`, compared on `ok`, `error.kind` and `error.code` only, as `parity.json` marks).
-3. `npm --prefix ui run check:types` regenerates `types.ts` from `../api/openapi.json` (kept current by j-A's `api_snapshots.rs`) into a temporary file and fails on a difference.
-4. `ui/test/smoke.spec.ts` (Playwright, generated CI only, NFR-RUN-0010 gated): starts the daemon binary, opens `/`, creates a widget, sees it.
-
-Template tests: identity (all baseline fixtures), key set (REQ-RUN-0402), Liquid count and locations (REQ-RUN-0304 per D10), invalid answers (`mcp_app` without `ui`).
-
-Exit: `sqlite-ui-web.json` passes the template matrix; the 8 baseline fixtures still pass the template matrix; plain `cargo generate` still works (REQ-RUN-0306).
+template `ui = web` (PRD-UI-05, 09..12): answers, the `ui/` project, `daemon::start`, `endpoint`, exit codes, `ui_dir` resolution, parity and type-drift tests. The bead `run-phase-j.8.3` is the source for goals, tasks, signatures, tests and records; this plan does not restate them.
 
 #### j-8a Template `ui = web-desktop` (PRD-UI-07, PRD-UI-09, PRD-UI-10, PRD-UI-11)
 
-Goal: the desktop presentation, with one application-assembly function both mains call (P10).
-
-Files: `template/crates/desktop/{Cargo.toml, build.rs, tauri.conf.json, capabilities/default.json, icons/*, src/main.rs, tests/bridge_parity.rs}`; `template/crates/daemon/src/composition.rs` (`start`, `endpoint`; `run` gains the token and `on_bound`; `.shutdown_on(token)`), `template/crates/daemon/src/main.rs` (calls `start(args.endpoint, CancellationToken::new(), report_bound)`), how these two files vary per D10; `template/ui/{desktop.html, src/desktop.ts}`; `wizard/fixtures/sqlite-ui-desktop.json`.
-
-Assembly API (generated daemon library):
-
-```rust
-/// Loads config, resolves `ui_dir` once, starts logging and runs the daemon until `shutdown` is cancelled or a signal arrives.
-pub async fn start(
-    endpoint_flag: Option<String>,
-    shutdown: tokio_util::sync::CancellationToken,
-    on_bound: impl FnOnce(sc_transport::Endpoint) + Send + 'static,
-) -> Result<(), String>;
-/// The endpoint `start` would bind, from the same configuration.
-pub fn endpoint(endpoint_flag: Option<&str>) -> Result<sc_transport::Endpoint, String>;
-```
-
-`desktop/src/main.rs` (composition root, no logic):
-
-```rust
-fn main() -> std::process::ExitCode {
-    let bridge = tauri::async_runtime::block_on(async {
-        let endpoint = daemon::endpoint(None)?;
-        sc_runtime_desktop::Bridge::attach_or_host(endpoint, |token, on_bound| daemon::start(None, token, on_bound))
-            .await
-            .map_err(|error| error.to_string())
-    });
-    // on error: print the agent error line and return exit code 1
-    tauri::Builder::default()
-        .plugin(sc_runtime_desktop::plugin(bridge))
-        .run(tauri::generate_context!())
-    // exit code from run
-}
-```
-
-Generated tests:
-1. `crates/desktop/tests/bridge_parity.rs`: fixture daemon; `Bridge::call` for every entry of `ui/parity.json` equals the http envelope from `fixture.client().post`.
-2. `ui/test/desktop.spec.ts` (`tauri-driver`, Linux CI under `xvfb-run`, gated; only if j-0a found it workable, otherwise a manual check recorded at release).
-
-Exit: `sqlite-ui-desktop.json` passes the matrix; identity still holds for the 8 baseline fixtures.
+template `ui = web-desktop` (PRD-UI-07, 09..11): `crates/desktop`, the token and `on_bound` parameters, the bridge parity test. The bead `run-phase-j.9.1` is the source for goals, tasks, signatures, tests and records; this plan does not restate them.
 
 #### j-8b Template `mcp_app = true` (PRD-UI-08, PRD-UI-09, PRD-UI-10, PRD-UI-11)
 
-Goal: the MCP App presentation.
-
-Files: `template/crates/daemon/src/view.rs` (`include_str!` of `ui/dist/view.html`, the `ViewUri`, the bodies the handler methods delegate to); `template/crates/daemon/src/lib.rs` (`pub mod view;`) and `template/crates/daemon/src/mcp.rs` (`meta` on `widget_get`; `read_resource`, `get_info`, and `list_resources` if j-0b requires it), how these two files vary per D10; `template/ui/{view.html, src/view.ts, vite.view.config.ts}`, `test/{view-host.html, view.spec.ts}`; `wizard/fixtures/none-ui-web-mcp-app.json` (btit's shape, `db = none`); the `.mcpb` packaging recipe only if j-0b selects one the template can own (Q10).
-
-Generated tests:
-1. `ui/test/view.spec.ts` (Playwright, CI only, NFR-RUN-0010 gated): `view-host.html` uses ext-apps `AppBridge` to load `dist/view.html` in an iframe and proxy `tools/call` to the daemon's `/mcp`; the View creates a widget and shows it.
-2. Rand's Claude Desktop check is on run-phase-j.11; no sprint waits on it.
-
-Exit: `none-ui-web-mcp-app.json` passes the matrix; identity still holds.
+template `mcp_app = true` (PRD-UI-08, 09..11): the View, its MCP handler methods, the fixture. The bead `run-phase-j.9.2` is the source for goals, tasks, signatures, tests and records; this plan does not restate them.
 
 #### j-9 Release 0.7.0 (D9)
 
-Goal: everything published, so btit phase-d can start.
-
-Files: `wizard/fixtures/sqlite-ui-desktop-mcp-app.json` (the combined fixture for PRD section 13; must pass before the tag); root `Cargo.toml` (0.7.0; `sc-runtime-desktop` in `[workspace.dependencies]`); `packages/sc-runtime-ui/package.json` (0.7.0); `release/sc-publish-consumer-input.json` (crate `sc-runtime-desktop`, `publish_order = 12`; `npm_packages = [{ "name": "sc-runtime-ui", "source": "packages/sc-runtime-ui" }]`; `channels.npm` with `workflow = "npm-publish.yml"`); `release/publish-artifacts.toml` re-rendered by the pinned kit (zero kit changes: its template already renders `[[npm_packages]]` and `[channels.npm]`, and `publish-channel-contracts.toml` already has the npm channel); template pins in `template/Cargo.toml`, `template/workspace.template.toml` (0.7.0, plus `sc-runtime-desktop`) and `template/ui/package.json`; `CHANGELOG.md`, `docs/releases/0.7.0.md`, `site/`.
-
-Publish path: `release.yml` builds the npm archive once (`npm_release.py build`: `npm ci`, `npm run build`, `npm pack --ignore-scripts`) into the immutable GitHub release; `npm-publish.yml` publishes the verified bytes with `NPM_TOKEN` in the `npm` environment (dry run first); `crates-publish.yml` publishes crates in `publish_order`. The release build host installs WebKitGTK (`install-linux-native-deps`) for `sc-runtime-desktop`'s `cargo publish` verification.
-
-Exit: the combined fixture passes and its desktop, browser and MCP App each call `widget.create` and show the result; crates.io shows all 12 crates at 0.7.0; npm shows `sc-runtime-ui@0.7.0` on `latest`; the registry-mode template proof passes for every fixture.
+release 0.7.0 (D9): the combined fixture, template pins and release inputs. The bead `run-phase-j.10.1` is the source for goals, tasks, signatures, tests and records; this plan does not restate them.
 
 ## 5. Tests against PRD section 9
 
@@ -475,7 +271,7 @@ REQ-RUN-0332 appears in phase-c plans but not in `docs/requirements.md`; it is n
 | PRD-UI-09 | REQ-RUN-0334 Answers `ui` and `mcp_app` and what each renders | `docs/requirements.md` |
 | PRD-UI-10 | REQ-RUN-0335 Generated parity test and type-drift check | same |
 | PRD-UI-11 | REQ-RUN-0336 Template CI matrix covers each new answer combination | same |
-| PRD-UI-12 | REQ-RUN-0337 `ui = none`, `mcp_app = false` renders the 0.6.0 bytes | same |
+| PRD-UI-12 | REQ-RUN-0337 Optional parts are gated by `#[cfg(feature)]`; unselected files are removed whole (byte identity retired, run-phase-j.7 C; text per bead `run-phase-j.8.3`) | same |
 
 ### 6.2 Amendments listed in PRD section 12
 
@@ -484,14 +280,16 @@ REQ-RUN-0332 appears in phase-c plans but not in `docs/requirements.md`; it is n
 | `docs/prd/sc-runtime-prd.md` section 2 | Part 7, "UI presentations (opt-in)", with the PRD as its stated reason (PRD-ENG-7); revision history row. |
 | `docs/framework-charter.md` | Generated projects may own a UI; published crates own the shell logic and the client port; sessions and authentication stay out. |
 | `docs/requirements.md` out-of-scope table | Sessions and authentication stay "never"; serving a built UI is in scope (REQ-RT-0013). The Host check is in scope (REQ-RT-0011, REQ-RT-0012); bearer token and Origin stay out. "stdio MCP clients": per j-0b (Q10). |
-| REQ-RUN-0401 | Seven options: `ui`, `mcp_app`, the `if`/`then` rule; version 0.3.0. |
+| REQ-RUN-0401 | Options `ui`, `mcp_app`, `port` and the `if`/`then` rule; text per bead `run-phase-j.8.3`. |
 | REQ-RUN-0303 | Effect rows for `ui` and `mcp_app`; success criteria for the new fixtures. |
 | REQ-RUN-0301 | Layout gains `ui/` and `crates/desktop` (conditional); the daemon library's `start` (per D10). |
 | REQ-RT-0001 | Call table gains `.shutdown_on(token)`. |
-| ADR-TRN-0005 | Point 4 amended: a Host check exists, in sc-runtime, configured by `allowed_hosts`; the statement that `/mcp` has no check is corrected (rmcp 3.13 checks loopback by default); version 1.1.0 (Q11). |
+| ADR-TRN-0005 | Not amended in place. Superseded for the Host check by ADR-RT-0006, ADR-RT-0007 and ADR-RT-0008 (a Host check exists, in sc-runtime, configured by `allowed_hosts`; rmcp 3.13 checks loopback by default) (Q11). |
 | `docs/mcp-app-layer-prd.md` ADR-001 | Points 2 and 5 (direct data plane, data-plane token) deferred; Views use tools only (D4). Point 3 kept. |
 
 ### 6.3 Amendments the decisions force but PRD section 12 does not list (Q2)
+
+Records committed in j-1: ADR-RT-0006, ADR-RT-0007, ADR-RT-0008; ADR-RUN-0003 and ADR-RUN-0303 0.2.0; REQ-RUN-0005, REQ-RUN-0354, REQ-RUN-0355; NFR-CMD-0003 1.1.0; REQ-CMD-0011; REQ-RUN-0401, REQ-RUN-0402.
 
 | Record | Why it must change |
 |---|---|
@@ -505,7 +303,7 @@ REQ-RUN-0332 appears in phase-c plans but not in `docs/requirements.md`; it is n
 | NFR-RUN-0102 | Points to `docs/plans/phase-j/plan.toml`; every crate has a frozen entry. |
 | REQ-RUN-0203 | "REST, MCP and CLI return the same envelope" gains malformed input: kind `invalid_input`, code `INPUT.INVALID` on HTTP (sc-runtime) and in the MCP adapter (P19); messages may differ. |
 | REQ-RUN-0701, REQ-RUN-0702 | Release covers the npm channel and the new crate. |
-| `.sc/hexide/` | No new exception. The two departures (P5 default 11; template budgets if Q17 chooses A) are stated in their records, as the departure rule (ADR-RUN-0022 rule 7 requires. |
+| `.sc/hexide/` | No new exception. The two departures (P5 default 11; template budgets if Q17 chooses A) are stated in their records, as the departure rule requires. Plan decision: a departure from a Hexide default is stated in the record that makes it. |
 
 ## 7. Release
 
@@ -542,12 +340,12 @@ Each has the assumption or recommendation the plan is written on.
 | Q3 (D11) | 0.6.0 publication. | **Done:** v0.6.0 tagged and published 19 Dec 2026 (Rand confirmed). |
 | Q4 | D5. | **Assumed confirmed**; `openapi-typescript` is a standard tool. |
 | Q5 | D6. | **Assumed confirmed**; the npm package has no Vue dependency. |
-| Q6 | D7: one fixed loopback port collides across 10 to 20 apps. | **Assumed** `tcp:127.0.0.1:7600` written in `config/default.json` with a note that each app picks its own; Rand to choose a rule. |
+| Q6 | D7: one fixed loopback port collides across 10 to 20 apps. | **Ruled** (section 9.1): no default port; a wizard `port` answer checked against `docs/port-map.md`. |
 | Q7 | D8. | **Assumed confirmed** (out of scope). |
 | Q8 | D9. | **Decided** 0.7.0, npm in lockstep (Rand 19 Dec). |
 | Q9 (F9) | How `op` becomes the request path. **Drop the check:** `op` is put in the path as is (saves about 10 lines; a crafted `op` such as `../health` can reach another route of the same daemon, which the UI can already call). **Percent-encode `op` as one path segment:** no validation code, no traversal, and dotted names stay unchanged. | **Recommend percent-encoding** (smallest change that keeps `op` inside `/ops/`). |
 | Q10 | Claude Desktop extensions run stdio servers; the daemon serves streamable HTTP; stdio clients are out of scope today. | **Informed by j-0b (non-blocking)**; default `mcp-remote` (no new code). |
-| Q11 | ADR-TRN-0005 point 4 asks for a later ADR; PRD section 12 says amend. | **Assumed** amend in place, version 1.1.0. |
+| Q11 | ADR-TRN-0005 point 4 asks for a later ADR; PRD section 12 says amend. | **Decided:** the superseding route: ADR-RT-0006, ADR-RT-0007 and ADR-RT-0008; ADR-TRN-0005 is not amended in place. |
 | Q12 | `include_str!` ties the daemon build to the UI build in `mcp_app`. | **Assumed** yes; `ui-build` runs first. |
 | Q13 | A hosted daemon keeps its signal listeners. | **Assumed** yes; j-0a confirms. |
 | Q14 | Host list semantics (P4). | **Assumed** as P4. |
@@ -573,7 +371,7 @@ These replace the assumptions above where they differ.
 | Finding | Disposition | Where |
 |---|---|---|
 | F1 | Applied | Section 2.1: application assembly (L4) below the composition roots (L5). |
-| F2 | Applied | P10, j-8a: `daemon::start` and `daemon::endpoint`; desktop's sc-config and sc-transport edges deleted. |
+| F2 | Applied | P10, j-7: `daemon::start` and `daemon::endpoint`; desktop's sc-config and sc-transport edges deleted. |
 | F3 | Applied | j-3 merged into j-2; width and critical path restated (4.1). |
 | F4 | Applied | j-8 split into j-8a and j-8b; one owner per shared file (4.1). |
 | F5 | Applied | j-0b -> j-5 edge removed. |

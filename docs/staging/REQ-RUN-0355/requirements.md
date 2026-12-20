@@ -1,7 +1,7 @@
 # Requirement: Dependency edges the rendered workspace forbids
 
 **Status:** Active  
-**Version:** 1.1.0  
+**Version:** 1.2.0  
 **Created:** 2026-12-19  
 **Last Updated:** 2026-12-19  
 **Owner:** Rand Lee  
@@ -46,6 +46,9 @@ The rule that a CLI links no daemon-side dependency, and the build it is defined
 - [ ] In each rendered project, `cargo tree -p <project>-cli -e normal --prefix none` prints no line beginning with `sqlx `, `axum `, `rmcp `, `sc-runtime `, `<project>-service `, a store package, or `<project>-daemon ` (the name followed by a space). Amended 2026-10-25.
 - [ ] In each rendered project, `sqlx` appears under `[dependencies]` only in `store-*` `Cargo.toml` files. Amended 2026-10-25.
 - [ ] In each rendered project, `cargo tree -p <project>-cli -e features` shows no `server` feature of `sc-transport` or `sc-command`.
+- [ ] For every rendered fixture, `cargo metadata --format-version 1` shows no crate other than `desktop` with a normal dependency on `sc-runtime-desktop`.
+- [ ] For every rendered fixture, `cargo metadata --format-version 1` shows no crate other than the `daemon` and `desktop` binaries with a dependency on the `daemon` library.
+- [ ] For every rendered fixture, `cargo metadata --format-version 1` shows `desktop` with no dependency of any kind (normal, dev or build) on `sc-config`, `sc-transport` or `sc-runtime`.
 
 ### Dependencies
 
