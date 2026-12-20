@@ -5,7 +5,7 @@ name = "sc-transport"
 
 [public]
 facade = "AppName, Client, TransportConfig, Endpoint, CODE_BIND, CODE_DAEMON_NOT_RUNNING, CODE_ENDPOINT_BUSY, CODE_INSTANCE_ROOT, CODE_INVALID_ENDPOINT, CODE_INVALID_NAME, CODE_MISSING_TCP_PORT, CODE_NOT_A_SOCKET, CODE_REQUEST, CODE_RESPONSE_DECODE, CODE_TIMED_OUT, CODE_UNSUPPORTED_ENDPOINT, HANDLER_TIMEOUT, TransportCause, TransportError, instance_root, resolve_endpoint, resolve_endpoint_from_env, bind, Listener"
-notes = "server items bind and Listener exist only with the server feature. Listener Io and Addr are doc(hidden) associated types and are not facade items. v0.1 allowed dependent is sc-runtime, named once that package is a workspace member. axum is allowed only behind server; this manifest omits it because sc-lint 0.8.0 has no feature key."
+notes = "server items bind and Listener exist only with the server feature. Listener Io and Addr are doc(hidden) associated types and are not facade items. axum is allowed only behind server; this manifest omits it because sc-lint 0.8.0 has no feature key."
 
 [implementation]
 type = "library"
@@ -47,4 +47,3 @@ forbidden_test_bypasses = []
 
 [status]
 state = "concrete_landed"
-notes = ["The only allowed dependent is sc-runtime."]
