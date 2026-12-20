@@ -449,7 +449,7 @@ fn deadline_limits(control: &RunControl) -> (std::time::Duration, std::time::Dur
         return (crate::constants::HANG_GUARD, crate::constants::HANG_GUARD);
     }
     (
-        crate::constants::REQUEST_TIMEOUT,
+        crate::constants::HANDLER_TIMEOUT,
         control
             .drain
             .saturating_add(crate::constants::DRAIN_BACKSTOP),
