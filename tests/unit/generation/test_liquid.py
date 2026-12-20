@@ -49,19 +49,40 @@ class LiquidTests(unittest.TestCase):
         ignored = cargo["conditional"]["mcp == false"]["ignore"]
         self.assertIn("crates/daemon/src/mcp.rs", ignored)
         self.assertIn("crates/cli/tests/widget_mcp.rs", ignored)
+        icons = [
+            f"crates/desktop/icons/icon.{extension}"
+            for extension in ("png", "ico")
+            if (ROOT / "template" / f"crates/desktop/icons/icon.{extension}").is_file()
+        ]
         self.assertEqual(
             cargo["template"]["exclude"],
             [
                 "AGENTS.md.j2",
                 "CLAUDE.md.j2",
-                "crates/desktop/icons/icon.png",
-                "crates/desktop/icons/icon.ico",
+                *icons,
+                "ui/*.ts",
+                "ui/parity.json",
+                "ui/tsconfig.json",
+                "ui/src/**",
+                "ui/test/**",
+                "ui/scripts/**",
             ],
         )
         self.assertEqual(
             cargo["template"]["ignore"],
             ["Cargo.lock", "config/cron.schema.json"],
         )
+
+    def test_ui_entry_html_only_renders_project_name(self):
+        entries = sorted((ROOT / "template/ui").glob("*.html"))
+        self.assertTrue(entries)
+        for path in entries:
+            with self.subTest(path=path.name):
+                text = path.read_text()
+                self.assertLessEqual(text.count("{{project-name}}"), 1)
+                remainder = text.replace("{{project-name}}", "")
+                for delimiter in ("{{", "}}", "{%", "%}"):
+                    self.assertNotIn(delimiter, remainder)
 
 
 if __name__ == "__main__":

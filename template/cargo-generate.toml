@@ -9,6 +9,12 @@ exclude = [
     "CLAUDE.md.j2",
     "crates/desktop/icons/icon.png",
     "crates/desktop/icons/icon.ico",
+    "ui/*.ts",
+    "ui/parity.json",
+    "ui/tsconfig.json",
+    "ui/src/**",
+    "ui/test/**",
+    "ui/scripts/**",
 ]
 # ignore removes the file from the generated project. The schema stays in
 # the template so generation tests can check config/default.json.
@@ -179,13 +185,15 @@ type = "bool"
 prompt = "Include the MCP App View?"
 default = false
 
-[placeholders.port]
+[conditional.'ui == "none"']
+ignore = ["ui", "crates/daemon/tests/default_config.rs"]
+
+[conditional.'ui != "none"'.placeholders.port]
 type = "string"
 prompt = "Application port?"
-default = "45871"
 
-[conditional.'ui == "none"']
-ignore = ["ui"]
+[conditional.'ui == "none" || mcp == false']
+ignore = ["crates/daemon/tests/parity.rs"]
 
 [conditional.'ui != "web-desktop"']
 ignore = [

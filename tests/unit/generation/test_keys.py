@@ -31,6 +31,8 @@ class KeySetTests(unittest.TestCase):
         )
         schema_keys = set(schema["properties"]) - {PROJECT_NAME_KEY}
         placeholder_keys = set(cargo["placeholders"])
+        for conditional in cargo.get("conditional", {}).values():
+            placeholder_keys.update(conditional.get("placeholders", {}))
         self.assertEqual(schema_keys, placeholder_keys)
         self.assertIn(PROJECT_NAME_KEY, schema["properties"])
         self.assertNotIn(PROJECT_NAME_KEY, placeholder_keys)

@@ -103,6 +103,10 @@ jobs:
         if: hashFiles('ui/test/smoke.spec.ts') != ''
         run: npm --prefix ui exec playwright -- install --with-deps chromium
 
+      - name: Build daemon for UI smoke test
+        if: hashFiles('ui/test/smoke.spec.ts') != ''
+        run: cargo build -p {{project-name}}-daemon
+
       - name: UI smoke test
         env:
           SC_RUNTIME_EPHEMERAL_CI: "1"
