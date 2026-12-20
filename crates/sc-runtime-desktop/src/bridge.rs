@@ -109,12 +109,11 @@ impl Bridge {
 }
 
 fn daemon_client(endpoint: Endpoint) -> Result<Client, TransportError> {
-    Ok(Client::new(endpoint)?.with_request_timeout(daemon_request_timeout()))
+    Ok(Client::new(endpoint)?.with_request_timeout(DAEMON_HANDLER_TIMEOUT))
 }
 
-fn daemon_request_timeout() -> Duration {
-    sc_runtime::HANDLER_TIMEOUT
-}
+// Keep aligned with sc_runtime::HANDLER_TIMEOUT; the test below checks it.
+const DAEMON_HANDLER_TIMEOUT: Duration = Duration::from_secs(30);
 
 async fn wait_ready(
     ready: oneshot::Receiver<Endpoint>,
@@ -164,7 +163,7 @@ mod tests {
 
     #[test]
     fn client_uses_the_canonical_handler_deadline() {
-        assert_eq!(daemon_request_timeout(), sc_runtime::HANDLER_TIMEOUT);
+        assert_eq!(DAEMON_HANDLER_TIMEOUT, sc_runtime::HANDLER_TIMEOUT);
     }
 
     #[tokio::test]
