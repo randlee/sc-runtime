@@ -316,13 +316,13 @@ impl TableName {
     ///
     /// # Errors
     ///
-    /// Returns [`StoreCode::NotFound`] when `name` is empty or contains `.`.
+    /// Returns [`StoreCode::Query`] when `name` is empty or contains `.`.
     /// A dotted name is a column, written `table.column` in membership.
     pub fn new(name: impl AsRef<str>) -> Result<Self, StoreError> {
         let name = name.as_ref();
         if !valid_identifier(name) {
             return Err(StoreError::new(
-                StoreCode::NotFound,
+                StoreCode::Query,
                 format!(
                     "table name {name:?} must be one identifier, not a column or an empty name"
                 ),

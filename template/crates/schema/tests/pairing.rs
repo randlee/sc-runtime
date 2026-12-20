@@ -3,8 +3,8 @@ use std::path::Path;
 use std::sync::Mutex;
 
 use schema::{
-    EngineMembership, EngineStore, Membership, MembershipError, OpenConfig, RowRecord, StoreCode,
-    StoreError, TableName, WidgetId, WidgetRow, check_read_limit, check_write_limit,
+    EngineMembership, EngineStore, Membership, OpenConfig, RowRecord, StoreCode, StoreError,
+    TableName, WidgetId, WidgetRow, check_read_limit, check_write_limit,
 };
 
 mod common;
@@ -60,50 +60,40 @@ fn membership_rejects_a_shared_table_listed_as_one_sided() {
     );
     let err = Membership::try_new(vec!["widgets".to_owned()], only_in).expect_err("overlap");
     assert_eq!(
-        err,
-        MembershipError::SharedTable {
-            engine: "sqlite".into(),
-            table: "widgets".into()
-        }
+        err.to_string(),
+        "table widgets is shared and listed under sqlite"
     );
 }
 
 #[test]
-fn membership_errors_have_structured_categories() {
+fn membership_errors_include_the_offending_name() {
+    let invalid_name = Membership::try_new(vec!["".into()], BTreeMap::new()).unwrap_err();
     assert_eq!(
-        Membership::try_new(vec!["".into()], BTreeMap::new()).unwrap_err(),
-        MembershipError::InvalidName {
-            scope: "shared".into()
-        }
+        invalid_name.to_string(),
+        "shared contains invalid name \"\""
     );
+
     assert_eq!(
-        Membership::try_new(vec!["widgets".into(), "widgets".into()], BTreeMap::new()).unwrap_err(),
-        MembershipError::DuplicateName {
-            scope: "shared".into(),
-            name: "widgets".into()
-        }
+        Membership::try_new(vec!["widgets".into(), "widgets".into()], BTreeMap::new())
+            .unwrap_err()
+            .to_string(),
+        "shared lists widgets more than once"
     );
     let invalid_engine = BTreeMap::from([(
         "not.an.engine".into(),
         EngineMembership::new(Vec::new(), Vec::new()),
     )]);
     assert_eq!(
-        Membership::try_new(Vec::new(), invalid_engine).unwrap_err(),
-        MembershipError::InvalidName {
-            scope: "engines".into()
-        }
+        Membership::try_new(Vec::new(), invalid_engine)
+            .unwrap_err()
+            .to_string(),
+        "engines contains invalid name \"not.an.engine\""
     );
     for (column, expected) in [
-        (
-            "widgets.a.b",
-            MembershipError::InvalidColumn("widgets.a.b".into()),
-        ),
+        ("widgets.a.b", "column widgets.a.b is not table.column"),
         (
             "missing.id",
-            MembershipError::TableNotStored {
-                engine: "sqlite".into(),
-                column: "missing.id".into(),
-            },
+            "column missing.id names a table sqlite does not store",
         ),
     ] {
         let sides = BTreeMap::from([(
@@ -111,9 +101,20 @@ fn membership_errors_have_structured_categories() {
             EngineMembership::new(Vec::new(), vec![column.into()]),
         )]);
         assert_eq!(
-            Membership::try_new(vec!["widgets".into()], sides).unwrap_err(),
+            Membership::try_new(vec!["widgets".into()], sides)
+                .unwrap_err()
+                .to_string(),
             expected
         );
+    }
+}
+
+#[test]
+fn table_name_syntax_errors_are_query_errors() {
+    for invalid in ["", "widgets.id"] {
+        let error = TableName::new(invalid).expect_err("invalid identifier");
+        assert_eq!(error.code, StoreCode::Query);
+        assert!(error.message.contains(invalid));
     }
 }
 
