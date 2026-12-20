@@ -106,6 +106,24 @@ impl Daemon {
 }
 
 impl<Phase, S, StoresFn, RoutesFn> DaemonBuilder<Phase, S, StoresFn, RoutesFn> {
+    fn transition<Next, NextS, NextStoresFn, NextRoutesFn>(
+        self,
+        map: impl FnOnce(StoresFn, RoutesFn) -> (NextStoresFn, NextRoutesFn),
+    ) -> DaemonBuilder<Next, NextS, NextStoresFn, NextRoutesFn> {
+        let (stores, routes) = map(self.stores, self.routes);
+        DaemonBuilder {
+            app: self.app,
+            config: self.config,
+            stores,
+            routes,
+            mount: None,
+            control: self.control,
+            shutdown: self.shutdown,
+            logger: self.logger,
+            _phase: PhantomData,
+        }
+    }
+
     /// Replaces the canonical logger without changing the builder state.
     ///
     /// Logging is optional and best effort. The application owns the logger's
@@ -151,17 +169,7 @@ impl DaemonBuilder<NeedStores> {
         F: FnOnce() -> Fut + Send + 'static,
         Fut: Future<Output = Result<S, RuntimeError>> + Send + 'static,
     {
-        DaemonBuilder {
-            app: self.app,
-            config: self.config,
-            stores,
-            routes: (),
-            mount: None,
-            control: self.control,
-            shutdown: self.shutdown,
-            logger: self.logger,
-            _phase: PhantomData,
-        }
+        self.transition(|_, _| (stores, ()))
     }
 }
 
@@ -181,17 +189,7 @@ where
     where
         FRoutes: FnOnce(S) -> OpenApiRouter + Send + 'static,
     {
-        DaemonBuilder {
-            app: self.app,
-            config: self.config,
-            stores: self.stores,
-            routes,
-            mount: None,
-            control: self.control,
-            shutdown: self.shutdown,
-            logger: self.logger,
-            _phase: PhantomData,
-        }
+        self.transition(|stores, _| (stores, routes))
     }
 }
 
@@ -392,7 +390,7 @@ async fn serve(
     if let Some(gate) = control.bound_gate.take() {
         let _ = gate.await;
     }
-    let drain = control.drain;
+    let drain = crate::constants::DRAIN_TIMEOUT;
     let metrics = router::RequestMetrics::default();
     let (request_limit, serve_bound) = deadline_limits(control);
     let router = router::with_request_timeout(router, request_limit, drain_token.clone(), drain);
@@ -434,16 +432,14 @@ fn backstop_outcome(
 }
 
 /// Keep real-time fallback guards out of tests that explicitly signal expiry.
-fn deadline_limits(control: &RunControl) -> (std::time::Duration, std::time::Duration) {
+fn deadline_limits(_control: &RunControl) -> (std::time::Duration, std::time::Duration) {
     #[cfg(test)]
-    if control.drain_test.is_some() {
+    if _control.drain_test.is_some() {
         return (crate::constants::HANG_GUARD, crate::constants::HANG_GUARD);
     }
     (
-        crate::constants::HANDLER_TIMEOUT,
-        control
-            .drain
-            .saturating_add(crate::constants::DRAIN_BACKSTOP),
+        sc_transport::HANDLER_TIMEOUT,
+        crate::constants::DRAIN_TIMEOUT.saturating_add(crate::constants::DRAIN_BACKSTOP),
     )
 }
 
@@ -474,6 +470,49 @@ mod tests {
     use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
     use tokio::sync::oneshot;
     use utoipa_axum::router::OpenApiRouter;
+
+    #[tokio::test]
+    async fn startup_shutdown_cancels_tasks_spawned_by_mount() {
+        let root = tempfile::tempdir().unwrap();
+        let mut config = DaemonConfig {
+            endpoint_flag: Some("tcp:127.0.0.1:0".into()),
+            ..DaemonConfig::default()
+        };
+        config.transport.instance_root = Some(root.path().to_owned());
+        let app = AppName::new("startup-mount-cancel-test").unwrap();
+        let shutdown = CancellationToken::new();
+        let (entered, mut stores_started) = oneshot::channel();
+        let (release, released) = oneshot::channel();
+        let (mounted, task) = oneshot::channel();
+        let mut builder = Daemon::builder(&app, &config)
+            .stores(move || async move {
+                entered.send(()).unwrap();
+                released.await.unwrap();
+                Ok(())
+            })
+            .routes(|()| OpenApiRouter::new())
+            .shutdown_on(shutdown.clone());
+        builder.control.listen_for_signals = false;
+        builder.mount = Some(Box::new(move |router, (), drain| {
+            mounted.send(tokio::spawn(drain.cancelled_owned())).unwrap();
+            router
+        }));
+
+        let mut run = std::pin::pin!(builder.run());
+        assert!(futures_util::poll!(run.as_mut()).is_pending());
+        stores_started.try_recv().expect("store setup started");
+        shutdown.cancel();
+        release.send(()).unwrap();
+        tokio::time::timeout(crate::constants::HANG_GUARD, async {
+            run.await.expect("daemon shuts down successfully");
+            task.await
+                .expect("mount ran")
+                .await
+                .expect("task cancelled");
+        })
+        .await
+        .expect("startup shutdown finishes the mount task");
+    }
 
     #[tokio::test]
     async fn shutdown_during_store_setup_waits_for_bind_and_retains_cleanup_resources() {

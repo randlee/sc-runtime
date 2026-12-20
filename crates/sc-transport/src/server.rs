@@ -93,7 +93,7 @@ pub struct Listener {
     inner: ListenerInner,
     endpoint: Endpoint,
     socket_path: Option<PathBuf>,
-    endpoint_lock: Option<File>,
+    _endpoint_lock: Option<File>,
 }
 
 impl Listener {
@@ -127,7 +127,6 @@ impl Drop for Listener {
         if let Some(path) = self.socket_path.take() {
             let _ = std::fs::remove_file(path);
         }
-        drop(self.endpoint_lock.take());
     }
 }
 
@@ -191,7 +190,7 @@ async fn bind_tcp(addr: std::net::SocketAddr) -> Result<Listener, TransportError
         inner: ListenerInner::Tcp(listener),
         endpoint,
         socket_path: None,
-        endpoint_lock: None,
+        _endpoint_lock: None,
     })
 }
 
@@ -210,17 +209,13 @@ async fn bind_uds(path: &Path) -> Result<Listener, TransportError> {
     }
     #[cfg(not(unix))]
     {
-        #[cfg(windows)]
-        {
-            bind_uds_blocking(path.to_path_buf())
-        }
-        #[cfg(not(windows))]
-        {
-            Err(TransportError::unsupported_endpoint(
-                Endpoint::Uds(path.to_path_buf()),
-                "UDS endpoints are not supported on this platform",
-            ))
-        }
+        Err(TransportError::unsupported_endpoint(
+            Endpoint::Uds(path.to_path_buf()),
+            format!(
+                "UDS endpoints are not supported on this platform ({})",
+                endpoint_lock_path(path).display()
+            ),
+        ))
     }
 }
 
@@ -245,17 +240,15 @@ fn bind_uds_blocking(path: PathBuf) -> Result<Listener, TransportError> {
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
         Err(error) => return Err(TransportError::bind(endpoint, error.to_string())),
     }
-    let listener = match tokio::net::UnixListener::bind(&path) {
-        Ok(listener) => listener,
-        Err(err) => return Err(TransportError::bind(endpoint, err.to_string())),
-    };
+    let listener = tokio::net::UnixListener::bind(&path)
+        .map_err(|err| TransportError::bind(endpoint.clone(), err.to_string()))?;
     std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600))
         .map_err(|err| TransportError::bind(endpoint.clone(), err.to_string()))?;
     Ok(Listener {
         inner: ListenerInner::Unix(listener),
         endpoint,
         socket_path: Some(path),
-        endpoint_lock: Some(lock),
+        _endpoint_lock: Some(lock),
     })
 }
 
@@ -263,23 +256,6 @@ fn endpoint_lock_path(socket: &Path) -> PathBuf {
     let mut name = socket.as_os_str().to_owned();
     name.push(".lock");
     PathBuf::from(name)
-}
-
-#[cfg(windows)]
-fn bind_uds_blocking(path: PathBuf) -> Result<Listener, TransportError> {
-    let endpoint = Endpoint::Uds(path.clone());
-    Err(acquire_endpoint_lock(&endpoint, &endpoint_lock_path(&path)))
-}
-
-#[cfg(windows)]
-fn acquire_endpoint_lock(endpoint: &Endpoint, lock_path: &Path) -> TransportError {
-    TransportError::unsupported_endpoint(
-        endpoint.clone(),
-        format!(
-            "UDS endpoints are not supported on this platform ({})",
-            lock_path.display()
-        ),
-    )
 }
 
 #[cfg(unix)]

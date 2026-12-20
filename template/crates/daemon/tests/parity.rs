@@ -1,10 +1,11 @@
 use std::path::PathBuf;
 use std::process::Stdio;
-use std::time::Duration;
 
 use tokio::io::AsyncReadExt;
 use tokio::process::Command;
 
+#[path = "support/hang_guard.rs"]
+mod hang_guard;
 #[path = "support/project.rs"]
 mod project;
 
@@ -70,7 +71,7 @@ async fn http_and_mcp_operation_envelopes_match() {
             .expect("read node stderr");
         bytes
     });
-    let status = tokio::time::timeout(Duration::from_secs(60), child.wait()).await;
+    let status = tokio::time::timeout(hang_guard::HANG_GUARD, child.wait()).await;
     if status.is_err()
         && let Err(error) = child.kill().await
     {

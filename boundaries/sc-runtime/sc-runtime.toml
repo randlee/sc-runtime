@@ -21,7 +21,7 @@ roots = []
 # aliases/package identity and checks external/transitive cargo trees too;
 # dev-only test/benchmark references remain permitted (REQ-RUN-0005).
 [dependencies]
-allowed_dev_dependencies = ["hexide-testing", "jsonschema", "tempfile"]
+allowed_dev_dependencies = ["hexide-testing", "jsonschema", "tempfile", "serde_json", "tower", "sc-command", "reqwest", "tokio"]
 allowed_dependents = []
 allowed_dev_dependents = ["sc-runtime-desktop"]
 allowed_dependencies = [
@@ -37,6 +37,7 @@ allowed_dependencies = [
   "utoipa",
   "utoipa-axum",
   "serde",
+  "tempfile",
   "rmcp",
 ]
 # Full runtime, OTLP, and development adapter remain forbidden. Both libraries

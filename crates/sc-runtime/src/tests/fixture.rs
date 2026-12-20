@@ -151,7 +151,10 @@ async fn lock_contention_skips_stores() {
                 .await
         }
     });
-    let _endpoint = ready_rx.await.expect("holder ready");
+    tokio::time::timeout(crate::constants::HANG_GUARD, ready_rx)
+        .await
+        .expect("holder readiness hang guard")
+        .expect("holder ready");
     let called = Arc::new(Mutex::new(false));
     let flag = Arc::clone(&called);
     let err = Daemon::builder(&app(), &config)
@@ -170,7 +173,11 @@ async fn lock_contention_skips_stores() {
     assert_eq!(err.code(), "RUNTIME.LOCK_HELD");
     assert!(!*called.lock().expect("flag"));
     stop_tx.cancel();
-    held.await.expect("join").expect("holder");
+    tokio::time::timeout(crate::constants::HANG_GUARD, held)
+        .await
+        .expect("holder shutdown hang guard")
+        .expect("join")
+        .expect("holder");
     assert!(
         dir.path().join("daemon.lock").is_file(),
         "shutdown must not delete daemon.lock"
@@ -344,7 +351,6 @@ async fn shutdown_drain_is_bounded() {
     let drain_entered = Arc::new(tokio::sync::Notify::new());
     let (expire_drain, drain_expired) = tokio::sync::watch::channel(false);
     let mut control = RunControl::detached();
-    control.drain = crate::constants::DRAIN_TIMEOUT;
     control.drain_test = Some(crate::router::DrainTestControl {
         entered: drain_entered.clone(),
         expired: drain_expired,

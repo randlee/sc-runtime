@@ -29,7 +29,11 @@ Releases before 0.3.0 are described in `site/announcements/`.
 - **Release:** all SDK crates move to `0.7.0`; `sc-runtime-desktop` publishes
   after the existing crates, and `sc-runtime-ui` uses the npm release channel.
 
-## [0.5.1] - Unreleased
+## [0.6.0] - 2026-12-18
+
+See the [v0.6.0 release announcement](site/announcements/sc-runtime-v0.6.0.md) for the scheduler's move to Jiff timestamps, atomic config writes, and upgrade steps.
+
+## [0.5.1] - 2026-12-09
 
 ### Changed
 

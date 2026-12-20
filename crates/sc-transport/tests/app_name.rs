@@ -43,12 +43,7 @@ fn vectors_accept_and_reject_at_construction() {
             "{rendered}"
         );
         match err {
-            TransportError::InvalidName {
-                code,
-                name: rejected,
-                ..
-            } => {
-                assert_eq!(code, "APP.INVALID_NAME");
+            TransportError::InvalidName { name: rejected, .. } => {
                 assert_eq!(rejected, *name);
             }
             other => panic!("unexpected {other:?}"),

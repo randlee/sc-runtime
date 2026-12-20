@@ -108,11 +108,8 @@ impl Bridge {
 }
 
 fn daemon_client(endpoint: Endpoint) -> Result<Client, TransportError> {
-    Ok(Client::new(endpoint)?.with_request_timeout(DAEMON_HANDLER_TIMEOUT))
+    Ok(Client::new(endpoint)?.with_request_timeout(sc_transport::HANDLER_TIMEOUT))
 }
-
-// Keep aligned with the runtime's 30-second handler deadline.
-const DAEMON_HANDLER_TIMEOUT: Duration = Duration::from_secs(30);
 
 async fn wait_ready(
     ready: oneshot::Receiver<Endpoint>,
@@ -189,11 +186,6 @@ mod tests {
         }
     }
 
-    #[test]
-    fn client_uses_the_canonical_handler_deadline() {
-        assert_eq!(DAEMON_HANDLER_TIMEOUT, Duration::from_secs(30));
-    }
-
     #[tokio::test]
     async fn binding_deadline_aborts_a_host_that_never_binds() {
         let (_bound, ready) = oneshot::channel();
@@ -221,11 +213,12 @@ mod tests {
     async fn shutdown_deadline_aborts_a_host_that_ignores_cancel() {
         let (started, started_rx) = oneshot::channel();
         let (dropped, dropped_rx) = oneshot::channel();
-        let mut task = tauri::async_runtime::spawn(async move {
+        // Keep the host and its deadline on this one paused runtime.
+        let mut task = HostTask::Tokio(tokio::spawn(async move {
             let _signal = DropSignal(Some(dropped));
             let _ = started.send(());
             std::future::pending::<Result<(), String>>().await
-        });
+        }));
         started_rx.await.expect("host task started");
         let error = joined(&mut task).await.expect_err("shutdown deadline");
         assert_eq!(error.code.as_str(), "DESKTOP.HOST_FAILED");
@@ -260,13 +253,14 @@ mod tests {
         let (drain_complete, drain_complete_rx) = oneshot::channel();
         let (cleanup_started, cleanup_started_rx) = oneshot::channel();
         let (cleanup, cleanup_rx) = oneshot::channel();
-        let mut task = tauri::async_runtime::spawn(async move {
+        // Keep the host and its deadline on this one paused runtime.
+        let mut task = HostTask::Tokio(tokio::spawn(async move {
             let _ = started.send(());
             drain_complete_rx.await.expect("drain completion");
             let _ = cleanup_started.send(());
             cleanup_rx.await.expect("cleanup release");
             Ok(())
-        });
+        }));
         started_rx.await.expect("host started draining");
         let (joining, joining_rx) = oneshot::channel();
         let join = tokio::spawn(async move {
