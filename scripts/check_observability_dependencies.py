@@ -23,6 +23,14 @@ OWNERS = (
     "sc-runtime",
     "sc-runtime-db-sqlite",
 )
+TESTING_MANIFESTS = (
+    "crates/sc-config/Cargo.toml",
+    "crates/sc-runtime/Cargo.toml",
+    "crates/sc-runtime-db-sqlite/Cargo.toml",
+    "crates/sc-runtime-desktop/Cargo.toml",
+    "crates/sc-transport/Cargo.toml",
+)
+TESTING_VERSION = "0.1"
 NO_TYPES = frozenset({"sc-storage", "sc-config", "sc-transport"})
 FORBIDDEN = frozenset(
     {
@@ -70,19 +78,17 @@ def check_command_manifest(manifest):
 
 
 def check_testing_manifest(manifest, version):
-    """Replace broad manifest exclusions with one exact checkout-only dev edge."""
+    """Check one exact published helper dev edge and other path versions."""
     owner = manifest["package"]["name"]
-    expected = {"path": "../hexide-testing"}
+    expected = TESTING_VERSION
     if owner in {"sc-runtime-db-sqlite", "sc-runtime-desktop"}:
-        expected["features"] = ["tokio"]
+        expected = {"version": TESTING_VERSION, "features": ["tokio"]}
     if manifest.get("dev-dependencies", {}).get("hexide-testing") != expected:
         raise ValueError(f"{owner}: expected the exact hexide-testing dev edge")
 
     def check(table, global_table=False):
         for kind in ("dependencies", "dev-dependencies", "build-dependencies"):
             for alias, spec in table.get(kind, {}).items():
-                if not isinstance(spec, dict):
-                    continue
                 # Cargo omits a versionless checkout self edge from published metadata.
                 if (
                     owner == "sc-runtime-db-sqlite"
@@ -97,10 +103,12 @@ def check_testing_manifest(manifest, version):
                     }
                 ):
                     continue
-                helper = (
-                    alias == "hexide-testing"
-                    or spec.get("package") == "hexide-testing"
-                    or spec.get("path") == "../hexide-testing"
+                helper = alias == "hexide-testing" or (
+                    isinstance(spec, dict)
+                    and (
+                        spec.get("package") == "hexide-testing"
+                        or spec.get("path") == "../hexide-testing"
+                    )
                 )
                 if helper:
                     if not (
@@ -110,7 +118,11 @@ def check_testing_manifest(manifest, version):
                         and spec == expected
                     ):
                         raise ValueError(f"{owner}: extra hexide-testing edge")
-                elif "path" in spec and spec.get("version") != version:
+                elif (
+                    isinstance(spec, dict)
+                    and "path" in spec
+                    and spec.get("version") != version
+                ):
                     raise ValueError(
                         f"{owner}: path dependency {alias} must use {version}"
                     )
@@ -159,14 +171,10 @@ def main():
     check_command_manifest(
         tomllib.loads((ROOT / "crates/sc-command/Cargo.toml").read_text())
     )
-    config = tomllib.loads((ROOT / "sc-lint.toml").read_text())
-    excluded = config["tool"]["sc-lint"]["analyzers"]["boundary"][
-        "exclude_paths_by_rule"
-    ]["SCB-MANIFEST-002"]
     version = tomllib.loads((ROOT / "Cargo.toml").read_text())["workspace"]["package"][
         "version"
     ]
-    for path in excluded:
+    for path in TESTING_MANIFESTS:
         check_testing_manifest(tomllib.loads((ROOT / path).read_text()), version)
     metadata = resolved_metadata()
     for owner in OWNERS:
