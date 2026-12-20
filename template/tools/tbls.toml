@@ -1,7 +1,5 @@
 # tbls release v1.97.0, verified against its published platform checksums.
 version = "1.97.0"
-postgres_image = "postgres:16.11"
-mysql_image = "mysql:8.0.44"
 
 [sha256]
 linux_amd64 = "43c81f408495d9b626d0265a6ebb57c6d1c4a5e072d3eecc3e88825cc6c64e9a"

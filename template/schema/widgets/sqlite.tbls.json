@@ -1,49 +1,49 @@
 {
+  "driver": {
+    "name": "sqlite"
+  },
   "name": "widgets",
   "tables": [
     {
-      "name": "widgets",
-      "type": "table",
-      "comment": "Widgets stored by the application.",
       "columns": [
         {
+          "comment": "Stable widget identifier.",
           "name": "id",
-          "type": "TEXT",
           "nullable": false,
-          "comment": "Stable widget identifier."
+          "type": "TEXT"
         },
         {
+          "comment": "Human-readable widget name.",
           "name": "name",
-          "type": "TEXT",
           "nullable": false,
-          "comment": "Human-readable widget name."
+          "type": "TEXT"
         }
       ],
-      "indexes": [
-        {
-          "name": "sqlite_autoindex_widgets_1",
-          "def": "PRIMARY KEY (id)",
-          "table": "widgets",
-          "columns": [
-            "id"
-          ]
-        }
-      ],
+      "comment": "Widgets stored by the application.",
       "constraints": [
         {
-          "name": "sqlite_autoindex_widgets_1",
-          "type": "PRIMARY KEY",
-          "def": "PRIMARY KEY (id)",
-          "table": "widgets",
           "columns": [
             "id"
-          ]
+          ],
+          "def": "PRIMARY KEY (id)",
+          "name": "sqlite_autoindex_widgets_1",
+          "table": "widgets",
+          "type": "PRIMARY KEY"
         }
       ],
-      "def": "CREATE TABLE widgets (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL)"
+      "def": "CREATE TABLE widgets (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL)",
+      "indexes": [
+        {
+          "columns": [
+            "id"
+          ],
+          "def": "PRIMARY KEY (id)",
+          "name": "sqlite_autoindex_widgets_1",
+          "table": "widgets"
+        }
+      ],
+      "name": "widgets",
+      "type": "table"
     }
-  ],
-  "driver": {
-    "name": "sqlite"
-  }
+  ]
 }

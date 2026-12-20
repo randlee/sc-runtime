@@ -1,6 +1,6 @@
 import { invoke } from '@tauri-apps/api/core';
 import { createApp } from 'vue';
-import { tauriClient, type Host } from 'sc-runtime-ui';
+import { tauriClient } from 'sc-runtime-ui';
 import App from './App.vue';
 
 function invokeRecord<T>(command: string, args: unknown): Promise<T> {
@@ -10,5 +10,4 @@ function invokeRecord<T>(command: string, args: unknown): Promise<T> {
   return invoke<T>(command, args as Record<string, unknown>);
 }
 
-const host: Host = { openExternal: async () => undefined };
-createApp(App, { client: tauriClient(invokeRecord), host }).mount('#app');
+createApp(App, { client: tauriClient(invokeRecord) }).mount('#app');

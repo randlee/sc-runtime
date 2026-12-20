@@ -60,7 +60,7 @@ async fn public_helper_applies_timeout_tracking_logging_and_cancellation() {
     let limit = Duration::from_millis(50);
     let router = with_request_tracking(
         with_request_timeout(router, limit, shutdown, Duration::from_secs(1)),
-        RequestMetrics::new(),
+        RequestMetrics::default(),
         shared_logger,
     );
 

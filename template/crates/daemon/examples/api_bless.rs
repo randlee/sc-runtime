@@ -28,15 +28,5 @@ fn write(path: &Path, text: &str, only_missing: bool) -> io::Result<()> {
     if only_missing && path.exists() {
         return Ok(());
     }
-    let staging = tempfile::tempdir_in(snapshots::api_dir())?;
-    let snapshot = staging.path().join("snapshot");
-    fs::write(&snapshot, text)?;
-    if only_missing {
-        match fs::hard_link(snapshot, path) {
-            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => Ok(()),
-            result => result,
-        }
-    } else {
-        fs::rename(snapshot, path)
-    }
+    fs::write(path, text)
 }

@@ -41,7 +41,7 @@ async fn ui_files_spa_methods_and_routes() {
         .route("/mcp", get(|| async { "mcp" }));
     let router = crate::router::with_request_tracking(
         with_ui(router, dir.path()),
-        crate::router::RequestMetrics::new(),
+        crate::router::RequestMetrics::default(),
         std::sync::Arc::new(
             sc_command::observability::NoopCanonicalLog::named_or_default("ui-test"),
         ),
