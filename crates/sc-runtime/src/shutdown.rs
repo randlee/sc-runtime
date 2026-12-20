@@ -38,7 +38,7 @@ impl RunControl {
         }
     }
 
-    /// Private trigger, no process signals, production drain bound.
+    /// No process signals, production drain bound.
     #[cfg(feature = "test-util")]
     pub(crate) fn detached() -> Self {
         Self {
@@ -113,7 +113,7 @@ pub(crate) async fn install(listen: bool) -> Result<Option<Signals>, RuntimeErro
     }
 }
 
-/// Waits for Unix signals, Windows Ctrl-C/Ctrl-Break, or the private trigger.
+/// Waits for Unix signals, Windows Ctrl-C/Ctrl-Break, or application cancellation.
 pub(crate) async fn wait(signals: Option<Signals>, cancel: CancellationToken) {
     let Some(signals) = signals else {
         cancel.cancelled().await;
