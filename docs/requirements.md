@@ -353,7 +353,7 @@ test. Routing CI through the same recipes means a green local `just lint` and
 
 
 **Status:** Active  
-**Version:** 0.1.0  
+**Version:** 0.2.0  
 
 2026-10-31 amendment: ADR-RUN-0017 permits exactly cron -> command
 (defaults off/no features). All five SDK normal/build
@@ -396,6 +396,7 @@ state it.
    | `sc-cron` | MUST: `sc-invoke` ([ADR-RUN-0025](architecture.md)); registry `sc-observability-types`; `sc-storage` with its `async` cargo feature for the schedule store (PRD-CRON-2); TEMPORARY `sc-command` at the shared workspace version, defaults off/no features, for the contract (ADR-RUN-0017) | `sc-config`, `sc-transport`, `sc-runtime`, `sc-runtime-db-sqlite` as a normal dependency (dev-dependencies for tests are permitted, [REQ-CRON-0101](sc-cron/requirements.md)), `sc-observability`, `sc-observability-otlp`. `sqlx` is absent and is checked with `cargo tree` |
    | `sc-invoke` | none; its dependencies are crates.io only (`async-trait`, `process-wrap`, `serde`, `serde_json`, `tokio`, `tokio-util`). Allowed dependents: `sc-cron`, `monty-invoke` | none declared (`forbidden_edges = []` in `boundaries/sc-invoke/sc-invoke.toml`) |
    | `monty-invoke` | MUST: `sc-invoke` ([ADR-RUN-0025](architecture.md)) | none declared (`forbidden_edges = []` in `boundaries/monty-invoke/monty-invoke.toml`) |
+   | `sc-runtime-desktop` | MUST: `sc-transport` and `sc-command` with default features; crates.io `tauri` 2. Allowed dependent: the generated `desktop` crate only | `sc-runtime` as a normal dependency (a dev-dependency for its tests is permitted) |
 
 
 `sc-observability-types` is an allowed dependency of `sc-command`,
@@ -425,8 +426,9 @@ so b-13's types-only rule is measured with direct-depth `cargo tree` checks
 for `sc-runtime` and `sc-cron`; each may print `sc-observability-types ` but
 must print no direct `sc-observability ` or `sc-observability-otlp ` line.
 `allowed_dependents` is `sc-config-py` only for `sc-config`; it is empty for
-`sc-config-py`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `monty-invoke` and `sc-cron`; it is `sc-cron` and `monty-invoke` for `sc-invoke`, and `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx` and `sc-cron` for `sc-storage` (amended 2026-12-07, phase-h); it is `sc-runtime` for
-`sc-transport`, and temporarily runtime+cron for `sc-command` under ADR-RUN-0017. The edge `sc-runtime` -> `sc-config` is absent, so it is not an
+`sc-config-py`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `monty-invoke` and `sc-cron`; it is `sc-cron` and `monty-invoke` for `sc-invoke`, and `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx` and `sc-cron` for `sc-storage` (amended 2026-12-07, phase-h); it is `sc-runtime` and
+`sc-runtime-desktop` for `sc-transport`, and `sc-runtime-desktop` plus, temporarily
+under ADR-RUN-0017, runtime+cron for `sc-command` (`sc-runtime-desktop` amended 2026-12-19, phase-j, ADR-RUN-0003 0.2.0). The edge `sc-runtime` -> `sc-config` is absent, so it is not an
 `allowed_dependents` entry and it is a `forbidden_edges` entry
 `sc-runtime -> sc-config`. The measurement is the sprint a-1 evidence record
 for the other edges, and sprint a-5 for this absent edge.
@@ -491,7 +493,7 @@ built in parallel without touching each other.
    under `allowed_dependencies`. `allowed_dependents` is `sc-config-py` only for
    `sc-config`, is empty for `sc-config-py`, `sc-runtime`,
    `sc-runtime-db-sqlite`, and `sc-cron`, and is `sc-runtime`
-   only for `sc-transport` and `sc-command`. The absent `sc-runtime` →
+   and `sc-runtime-desktop` for `sc-transport` and `sc-command`. The absent `sc-runtime` →
    `sc-config` edge is not copied into
    `allowed_dependents`. Sprint a-1 recorded this split in
    `docs/architecture.md`.

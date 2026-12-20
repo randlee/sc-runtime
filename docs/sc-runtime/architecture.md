@@ -1,6 +1,6 @@
 # `sc-runtime` Architecture
 
-**ID Range:** ADR-RT-0001 through ADR-RT-0005  
+**ID Range:** ADR-RT-0001 through ADR-RT-0008  
 **Status:** Draft  
 **Created:** 2026-09-19  
 **Last Updated:** 2026-10-30  
@@ -95,7 +95,9 @@ and optional MCP closure. `sc-runtime` never reads a field of it, calls a
 method on it, or requires a trait describing its contents. The
 `utoipa_axum::OpenApiRouter` returned by the routes closure and the rmcp
 Streamable HTTP service returned by the MCP closure are mounted as they are,
-without being wrapped in an `sc-runtime` type. `sc-runtime` adds no MCP
+without being wrapped in an `sc-runtime` type. ("Mounted as they are" is superseded by
+[ADR-RT-0007](staging/ADR-RT-0007/architecture.md) for the rmcp service and by
+[ADR-RT-0008](staging/ADR-RT-0008/architecture.md) for the router.) `sc-runtime` adds no MCP
 session store or other session state; running the rmcp service in stateless
 mode is configured by the generated project's `mcp::service`
 ([REQ-RUN-0302](../requirements.md)). Opening pools and running

@@ -21,3 +21,4 @@ One line each: decision, source. Full text is at the source; do not reopen witho
 | INPUT.INVALID envelope for malformed input in sc-runtime (j-2) | Rand 2026-12-19 (keep) |
 | j-A stays one sprint | Rand 2026-12-19 (keep) |
 | Claude Desktop is tested by Rand; no planned work waits for it | Rand 2026-12-19 |
+| Generated package names are `<project>-<dir>` (publishable) | Rand 2026-12-19 (run-mvsh) |

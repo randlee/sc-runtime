@@ -1,7 +1,7 @@
 # Requirement: Dependencies each crate of the rendered workspace declares
 
 **Status:** Active  
-**Version:** 1.0.0  
+**Version:** 1.1.0  
 **Created:** 2026-12-19  
 **Last Updated:** 2026-12-19  
 **Owner:** Rand Lee  
@@ -25,8 +25,9 @@ This record, REQ-RUN-0355, REQ-RUN-0356 and ADR-RUN-0303 own the crate graph of 
 | `<project>-service` | `<project>-types`; the adaptor on a two-store layout, or that one store on a one-store layout; `sc-command` with its default features, for `OpError` | the single code path to SQL, called by REST handlers and MCP tools |
 | `<project>-daemon` | `<project>-service`, `<project>-types`, `sc-runtime`, `sc-config`, `sc-transport`, `sc-observability`, and `sc-observability-types`; `sc-command` with its `server` feature; optional `sc-cron` behind generated feature `cron` | owns the wiring and the full-observability composition root; optional cron is embedding policy |
 | `<project>-cli` | `<project>-types`, `sc-transport`, `sc-command`, `sc-config` | thin HTTP client |
+| `<project>-desktop`, when `ui` is `web-desktop` | the `<project>-daemon` library (`daemon::endpoint`, `daemon::start`), `sc-runtime-desktop`, `tauri`; `tauri-build` as a build dependency | desktop shell that runs the same application assembly as the daemon (ADR-RUN-0303 point 1, amended 2026-12-19) |
 
-Amended 2026-10-25. A one-store layout has no adaptor row. A no-database layout has no schema row, no store row, and no adaptor row, and `service` depends on `<project>-types` and `sc-command` only.
+When `ui` is `web-desktop`, `<project>-daemon` also takes `sc-runtime-desktop` as a dev-dependency, because the bridge parity test lives in the `daemon` crate (ADR-RUN-0303 point 9). Amended 2026-10-25. A one-store layout has no adaptor row. A no-database layout has no schema row, no store row, and no adaptor row, and `service` depends on `<project>-types` and `sc-command` only.
 
 **MUST statements:**
 

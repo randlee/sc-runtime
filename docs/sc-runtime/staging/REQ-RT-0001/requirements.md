@@ -31,7 +31,7 @@ is a future of `Result<S, RuntimeError>` and `S: Clone + Send + Sync + 'static`.
 project has applied Axum state, so the router parameter is `()`. `.mcp` is
 available only on that ready state, returns the same builder, and takes
 `FnOnce(S) -> rmcp::transport::streamable_http_server::StreamableHttpService<Svc, Mgr>`.
-The service is mounted as given. `.run().await` returns `Result<(), RuntimeError>`
+The service is mounted as given (superseded for the rmcp service settings by ADR-RT-0007 and for router rewriting by ADR-RT-0008). `.run().await` returns `Result<(), RuntimeError>`
 only after `stores` and `routes`. `NeedStores`, `NeedRoutes`, and `Ready` are
 `#[doc(hidden)]` typestate markers. They are not facade items.
 

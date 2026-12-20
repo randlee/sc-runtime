@@ -483,6 +483,7 @@ protected.
 4. Bearer tokens for TCP listeners, and `Origin` and `Host` checks on
    `/mcp`, are deferred. v0.1 of `sc-transport` and `sc-runtime` contains no
    such check. Adding one needs a later ADR that names this one.
+   Superseded by [ADR-RT-0006](../sc-runtime/staging/ADR-RT-0006/architecture.md) for the `Host` check only.
 5. The socket file mode is `0o600`. The mode is set on the socket file only.
    The instance-root directory is left unchanged.
 

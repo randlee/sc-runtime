@@ -1,7 +1,7 @@
 # Requirement: Layout of the workspace rendered from `template/`
 
 **Status:** Active  
-**Version:** 1.1.0  
+**Version:** 1.2.0  
 **Created:** 2026-09-19  
 **Last Updated:** 2026-12-19  
 **Owner:** Rand Lee  
@@ -61,7 +61,7 @@ The crate boundaries exist for mechanical reasons, not style. `sqlx` requires on
 **Acceptance Criteria:**
 
 - [ ] For each answers file in `wizard/fixtures/`, render the project with the driver (`just new <dest> --var-file <fixture>`) and assert the paths that layout includes exist, and that the store and adaptor directories that layout excludes do not. `crates/daemon/src/mcp.rs` is present exactly when the fixture's `mcp` is `true`. Amended 2026-10-25.
-- [ ] In each rendered project, `cargo metadata --format-version 1` shows the package names `<project>-<role>` for the crates that layout renders: `types`, `schema`, each store, the adaptor when the layout has two stores, `service`, `daemon`, and `cli`, and no others. Amended 2026-10-25.
+- [ ] In each rendered project, `cargo metadata --format-version 1` shows the package names `<project>-<role>` for the crates that layout renders: `types`, `schema`, each store, the adaptor when the layout has two stores, `service`, `daemon`, `cli`, and `desktop` when `ui` is `web-desktop`, and no others. Amended 2026-10-25 and 2026-12-19 (ADR-RUN-0303 0.2.0).
 - [ ] The rendered `.gitignore` contains the line `config/local.json`.
 - [ ] The rendered project contains no file ending in `.j2` and no file from `wizard/` or `scripts/`.
 

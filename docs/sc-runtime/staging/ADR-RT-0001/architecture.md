@@ -74,6 +74,8 @@ does exactly five things, always in this order:
    and the rmcp service at `/mcp` if one was given;
 5. bind through `sc-transport` last, and serve until SIGINT or SIGTERM. It is
    one `axum::Router`, served unchanged on every listener `run()` binds.
+   ("Served unchanged" is superseded by [ADR-RT-0006](../ADR-RT-0006/architecture.md)
+   and [ADR-RT-0008](../ADR-RT-0008/architecture.md).)
 
 In the daemon, the component that calls the `sc-transport` instance-root
 function and endpoint resolver is `run()`; the generated `main.rs` does not,

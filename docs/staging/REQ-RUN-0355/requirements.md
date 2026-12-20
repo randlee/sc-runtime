@@ -1,7 +1,7 @@
 # Requirement: Dependency edges the rendered workspace forbids
 
 **Status:** Active  
-**Version:** 1.0.0  
+**Version:** 1.1.0  
 **Created:** 2026-12-19  
 **Last Updated:** 2026-12-19  
 **Owner:** Rand Lee  
@@ -25,6 +25,9 @@ The forbidden-edge table:
 | any crate other than the adaptor, or `service` on a one-store layout | a `store-*` crate (amended 2026-10-25) |
 | `store-sqlite` | `service`, `daemon` or `cli` |
 | any crate other than `daemon` | `sc-runtime` as a normal (non-dev) dependency |
+| `desktop` | `sc-config`, `sc-transport` or `sc-runtime`, as a normal or dev-dependency (ADR-RUN-0303 point 9, amended 2026-12-19) |
+| any crate other than `desktop` | `sc-runtime-desktop` as a normal (non-dev) dependency |
+| any crate other than the `daemon` and `desktop` binaries | the `daemon` library |
 
 **MUST NOT statements:**
 

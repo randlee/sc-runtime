@@ -135,6 +135,7 @@ workspace-internal edges and the forbidden edges.
 | `sc-cron` | MUST: `sc-invoke` ([ADR-RUN-0025](architecture.md)); registry `sc-observability-types`; `sc-storage` with its `async` cargo feature for the schedule store (PRD-CRON-2); TEMPORARY `sc-command` at the shared workspace version, defaults off/no features, for the contract (ADR-RUN-0017) | `sc-config`, `sc-transport`, `sc-runtime`, `sc-runtime-db-sqlite` as a normal dependency (dev-dependencies for tests are permitted, [REQ-CRON-0101](sc-cron/requirements.md)), `sc-observability`, `sc-observability-otlp`. `sqlx` is absent and is checked with `cargo tree` |
 | `sc-invoke` | none; its dependencies are crates.io only (`async-trait`, `process-wrap`, `serde`, `serde_json`, `tokio`, `tokio-util`). Allowed dependents: `sc-cron`, `monty-invoke` | none declared (`forbidden_edges = []` in `boundaries/sc-invoke/sc-invoke.toml`) |
 | `monty-invoke` | MUST: `sc-invoke` ([ADR-RUN-0025](architecture.md)) | none declared (`forbidden_edges = []` in `boundaries/monty-invoke/monty-invoke.toml`) |
+| `sc-runtime-desktop` | MUST: `sc-transport` and `sc-command` with default features; crates.io `tauri` 2. Allowed dependent: the generated `desktop` crate only | `sc-runtime` as a normal dependency (a dev-dependency for its tests is permitted) |
 
 `sc-observability-types` is allowed on `sc-command`, `sc-runtime`, and
 `sc-cron`; command temporarily owns the contract and runtime/cron construct canonical events from the published values.
@@ -146,9 +147,9 @@ crates.io edge, so direct-depth cargo-tree checks prove `sc-runtime` and
 `sc-cron` link the types crate but not the full logging runtime.
 `allowed_dependents` is empty for `sc-config-py`, `sc-runtime`,
 `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `monty-invoke` and `sc-cron`; it is `sc-cron` and `monty-invoke` for `sc-invoke`, and `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx` and `sc-cron` for `sc-storage` (amended 2026-12-07, phase-h); it is `sc-config-py` only for
-`sc-config` ([ADR-CFG-0003](sc-config/architecture.md) decision 6), `sc-runtime` for
-`sc-transport`, and temporarily `sc-runtime` plus `sc-cron` for `sc-command`
-under ADR-RUN-0017. The
+`sc-config` ([ADR-CFG-0003](sc-config/architecture.md) decision 6), `sc-runtime` and
+`sc-runtime-desktop` for `sc-transport`, and `sc-runtime-desktop` plus, temporarily
+under ADR-RUN-0017, `sc-runtime` and `sc-cron` for `sc-command`. The
 edge `sc-runtime` -> `sc-config` is absent. It is not an `allowed_dependents`
 entry. `boundaries/sc-runtime/sc-runtime.toml` lists it under `forbidden_edges`.
 `sc-runtime` does not depend on `sc-config` and does not load configuration
@@ -556,8 +557,9 @@ authorization remain binding; no hand-written workflow bypass is allowed.
 ## ADR-RUN-0003: Crate dependency graph and the `server` cargo feature
 
 **Status:** Active  
+**Version:** 0.2.0  
 **Decision Date:** 2026-09-19  
-**Source:** sc-runtime design, 2026-09-19: independent crates stated by the owner; the `server` feature is stated in the design's repository layout. That the feature is off by default, the forbidden-edge lists, the testing rule in point 7 and the build-selection scope in point 8 are decided in this document  
+Source: sc-runtime design, 2026-09-19: independent crates stated by the owner; the `sc-runtime-desktop` row is the owner's decision of 2026-12-19 ("new desktop crate adr approved", plan phase-j P8 and section 2); the `server` feature is stated in the design's repository layout. That the feature is off by default, the forbidden-edge lists, the testing rule in point 7 and the build-selection scope in point 8 are decided in this document  
 
 ### Context
 
@@ -589,6 +591,7 @@ as its own selection.
    | `sc-cron` | MUST: `sc-invoke` ([ADR-RUN-0025](architecture.md)); registry `sc-observability-types`; `sc-storage` with its `async` cargo feature for the schedule store (PRD-CRON-2); TEMPORARY `sc-command` at the shared workspace version, defaults off/no features, for the contract (ADR-RUN-0017) | `sc-config`, `sc-transport`, `sc-runtime`, `sc-runtime-db-sqlite` as a normal dependency (dev-dependencies for tests are permitted, [REQ-CRON-0101](sc-cron/requirements.md)), `sc-observability`, `sc-observability-otlp`. `sqlx` is absent and is checked with `cargo tree` |
    | `sc-invoke` | none; its dependencies are crates.io only (`async-trait`, `process-wrap`, `serde`, `serde_json`, `tokio`, `tokio-util`). Allowed dependents: `sc-cron`, `monty-invoke` | none declared (`forbidden_edges = []` in `boundaries/sc-invoke/sc-invoke.toml`) |
    | `monty-invoke` | MUST: `sc-invoke` ([ADR-RUN-0025](architecture.md)) | none declared (`forbidden_edges = []` in `boundaries/monty-invoke/monty-invoke.toml`) |
+   | `sc-runtime-desktop` | MUST: `sc-transport` and `sc-command` with default features; crates.io `tauri` 2. Allowed dependent: the generated `desktop` crate only | `sc-runtime` as a normal dependency (a dev-dependency for its tests is permitted) |
 
 `sc-observability-types` is allowed on `sc-command`, `sc-runtime`, and
 `sc-cron`; command temporarily owns the contract and runtime/cron construct canonical events from the published values.
@@ -599,16 +602,18 @@ cannot fail a crates.io edge, so direct-depth cargo-tree checks prove that
 `sc-runtime` and `sc-cron` contain the types crate but not the full runtime.
 `allowed_dependents` is empty for `sc-config-py`, `sc-runtime`,
 `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `monty-invoke` and `sc-cron`; it is `sc-cron` and `monty-invoke` for `sc-invoke`, and `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx` and `sc-cron` for `sc-storage` (amended 2026-12-07, phase-h); it is `sc-config-py` only for
-`sc-config` ([ADR-CFG-0003](sc-config/architecture.md) decision 6), `sc-runtime` for
-`sc-transport`, and temporarily `sc-runtime` plus `sc-cron` for `sc-command`
-under ADR-RUN-0017. The
+`sc-config` ([ADR-CFG-0003](sc-config/architecture.md) decision 6), `sc-runtime` and
+`sc-runtime-desktop` for `sc-transport`, and `sc-runtime-desktop` plus, temporarily
+under ADR-RUN-0017, `sc-runtime` and `sc-cron` for `sc-command`. The
 edge `sc-runtime` -> `sc-config` is absent. It is not an `allowed_dependents`
 entry. `boundaries/sc-runtime/sc-runtime.toml` lists it under `forbidden_edges`.
 
 2. `sc-config`, `sc-transport` and `sc-command` MUST NOT depend on one
    another, because each must be usable without the others. `sc-runtime` MUST
    be the only assembly crate depending on the other three; the sole temporary
-   exception is cron -> command under ADR-RUN-0017.
+   exception is cron -> command under ADR-RUN-0017. `sc-runtime-desktop` is a
+   desktop shell, not an assembly crate: it depends on `sc-transport` and
+   `sc-command` only and has no normal edge to `sc-runtime`.
 3. The allowed third-party dependencies of each crate are owned by that
    crate's NFR and are not restated here:
    [NFR-CFG-0002](sc-config/requirements.md) for `sc-config`,
@@ -642,6 +647,8 @@ The edge `sc-runtime` -> `sc-config` is absent. `sc-runtime` does not depend
 on `sc-config` and does not load configuration
 ([NFR-RT-0002](sc-runtime/requirements.md)).
 
+### Rationale
+
 Sprint a-1 measured both selections on `examples/spike` and closed this
 question. `cargo build -p cli` is the normative selection measured on that
 spike. The generated package name is now `<project>-cli`
@@ -650,6 +657,10 @@ build is exempt from the property in point 8. Splitting `sc-transport` and
 `sc-command` into client and server crates is rejected for v0.1. a-6 owns
 the generated-project check `cargo tree -p cli -e normal`. a-5 does not run
 that command. The measurement is the sprint a-1 evidence record.
+
+`sc-runtime-desktop` has no normal edge to `sc-runtime` because hosting is a
+closure the application supplies, so the crate never names the application's
+assembly (plan phase-j P8).
 
 ### Consequences
 
@@ -666,9 +677,14 @@ for the daemon-not-running code is point 5 of
 [ADR-RUN-0004](architecture.md). This ADR does not restate those field
 types.
 
-`sc-lint-boundary` cannot express "axum only with `server`": its manifest
+Cost: `sc-lint-boundary` cannot express "axum only with `server`": its manifest
 format has no cargo-feature key. Feature-conditional dependencies are checked
 with `cargo tree`, and wrapper-type rules by `arch-qa` review.
+
+`sc-runtime-desktop` reaches a daemon through `sc-transport` and reports
+errors as `sc-command` values without linking `sc-runtime`. Cost: its tests
+need `sc-runtime`'s test fixture as a dev-dependency, and the boundary
+manifests of `sc-transport` and `sc-command` gain it as an allowed dependent.
 
 ### Alternatives Considered
 
@@ -682,7 +698,7 @@ with `cargo tree`, and wrapper-type rules by `arch-qa` review.
 
 ### Implementation
 
-**Enforced by:** the boundary manifests `boundaries/<crate>/*.toml`, checked
+Enforced by: the boundary manifests `boundaries/<crate>/*.toml`, checked
 by `sc-lint-boundary` through `just lint`, for the inter-crate edges and
 forbidden edges of point 1 and for each crate's public facade list, and for
 nothing else. The manifest format, observed in the sc-lint repository, is
@@ -1522,6 +1538,8 @@ unverified facts held in [ADR-RUN-0203](architecture.md).
 1. REST routes, the `openapi.json` document and the MCP service MUST be
    carried by one `axum::Router`, served unchanged on every listener `run()`
    binds, so REST and MCP share a listener and a port.
+   ("Served unchanged" is superseded by [ADR-RT-0006](sc-runtime/staging/ADR-RT-0006/architecture.md)
+   and [ADR-RT-0008](sc-runtime/staging/ADR-RT-0008/architecture.md).)
 2. REST routes and the `openapi.json` document MUST come from a
    `utoipa_axum::OpenApiRouter` populated with the `routes!` macro, so one
    registration yields both the router and the spec.
@@ -2033,9 +2051,10 @@ built from the one `api-types` struct; for point 4, inspection of the rendered
 ## ADR-RUN-0303: Crate graph of the generated workspace
 
 **Status:** Active  
+**Version:** 0.2.0  
 **Decision Date:** 2026-09-19  
-**Amended:** 2026-10-25 by [ADR-RUN-0305](architecture.md), [REQ-RUN-0329](requirements.md), and [REQ-RUN-0330](requirements.md)  
-**Source:** sc-runtime design, 2026-09-19: the generated-project crate table is a design recommendation accepted for sprint planning. The edges to `sc-command`, the edge `daemon` -> `api-types` and the location of `Stores` are not in that table; they follow necessarily from the design's own code for a service function, a REST handler and an MCP tool, as stated in each point  
+Amended: 2026-10-25 by [ADR-RUN-0305](architecture.md), [REQ-RUN-0329](requirements.md), and [REQ-RUN-0330](requirements.md); 2026-12-19 by the owner's decision "new desktop crate adr approved" (plan phase-j P8, P10 and section 2: the `desktop` crate and the bridge parity test)  
+Source: sc-runtime design, 2026-09-19: the generated-project crate table is a design recommendation accepted for sprint planning. The edges to `sc-command`, the edge `daemon` -> `api-types` and the location of `Stores` are not in that table; they follow necessarily from the design's own code for a service function, a REST handler and an MCP tool, as stated in each point  
 
 The role names in this ADR stay the roles. The published package name is the project name, a hyphen, and the role. `<project>-schema` holds the table description and the row structs. `<project>-types` holds non-database types. The adaptor depends on `<project>-schema` and on the store crates whose rows it moves. `service` depends on the adaptor. `daemon` and `cli` do not.
 
@@ -2043,10 +2062,14 @@ The role names in this ADR stay the roles. The published package name is the pro
 
 A project rendered from `template/` is a Cargo workspace of small crates:
 `api-types`, one `store-*` crate per database backend, `service`, `daemon` and
-`cli`. The boundaries exist for mechanical reasons. sqlx needs one crate per
+`cli`, plus `desktop` when the project is generated with `ui = web-desktop`.
+The problem is which crate may depend on which, so that each binary links
+only what it needs. The boundaries exist for mechanical reasons. sqlx needs one crate per
 database for its compile-time query checks. The CLI must not link the daemon's
 dependencies (axum, rmcp, sqlx), which forces `cli` and `daemon` apart and
-puts the structs they share into `api-types`. `service` is separate so that
+puts the structs they share into `api-types`. The `desktop` binary must run the
+same application as the daemon without wiring it a second time and without
+linking `sc-runtime`. `service` is separate so that
 REST and MCP have exactly one place to call.
 
 The design's crate table omits edges that its own code needs. A service
@@ -2070,6 +2093,7 @@ The owner of these edges and of their criteria is
    | adaptor | `<project>-schema` and the `store-*` crates whose rows it moves | [ADR-RUN-0305](architecture.md), [REQ-RUN-0324](requirements.md) |
    | `daemon` | `service`, `sc-runtime`, `sc-config`, `sc-transport`, `sc-observability`, and `sc-observability-types`; `api-types`; direct `sc-command` with its `server` cargo feature; optional `sc-cron` behind generated feature `cron` | design table and composition-root contract; handler/configuration types require the direct command/transport/types edges; the embedding application owns optional cron |
    | `cli` | `api-types`, `sc-transport`, `sc-command`, `sc-config`, none with the `server` cargo feature | design table |
+   | `desktop` (only with `ui = web-desktop`) | the `daemon` library (`daemon::endpoint`, `daemon::start`), `sc-runtime-desktop`, `tauri`, and `tauri-build` as a build dependency | plan phase-j P8, P10 and section 2.3 |
 
 2. Only `store-postgres` and `store-mysql` depend on sqlx (amended 2026-12-07). Only `service` and the adaptor depend on `store-*` crates. `service` depends on the adaptor. `daemon` and `cli` do not. Amended 2026-10-25.
 3. The project's `Stores` struct MUST be defined in `service`. Request handlers take `&Stores`. The adaptor holds the store handles it uses to move rows. Amended 2026-10-25: the adaptor, as well as `service`, may depend on `store-*`.
@@ -2088,6 +2112,16 @@ The owner of these edges and of their criteria is
    `sc-cron/monty`. Feature-off generated builds do not link `sc-cron`.
    `sc-cron` remains independent of the generated workspace and never loads
    application configuration.
+9. `desktop` MUST NOT depend on `sc-config`, `sc-transport` or `sc-runtime`,
+   including as a dev-dependency: the endpoint comes from `daemon::endpoint`
+   and the cancellation token is created inside `sc-runtime-desktop`'s
+   `Bridge`. The bridge parity test lives in the generated `daemon` crate,
+   which takes `sc-runtime-desktop` as a dev-dependency under
+   `ui = web-desktop`. `desktop` is the only allowed normal dependent of
+   `sc-runtime-desktop`; the `daemon` library's allowed dependents are the `daemon` and
+   `desktop` binaries.
+
+### Rationale
 
 `service` takes `sc-command` as a direct dependency: by point 7 it may not
 depend on `sc-runtime`, so a re-export cannot reach it. The generated daemon
@@ -2104,18 +2138,27 @@ Because `Stores` lives in `service`, `daemon` names `service::Stores` in its
 stores closure, its routes and its MCP tools without depending on a store
 crate or on sqlx.
 
+`desktop` and the `daemon` binary share one application assembly,
+`daemon::start`, so config, logging, stores, routes, MCP and cron are wired
+once. `desktop` links no `sc-runtime` edge of its own. The cost: the `daemon`
+crate's tests build `sc-runtime-desktop` and, through it, `tauri`, under
+`ui = web-desktop`.
+
 ### Alternatives Considered
 
 - One generated crate holding daemon, CLI and queries. Rejected because the
   CLI would link axum, rmcp and sqlx, and sqlx needs one crate per database.
 - Defining `Stores` in `daemon`. Rejected because `service` functions take
   `&Stores` and `service` cannot depend on `daemon`, which depends on it.
+- Hosting the bridge parity test in `desktop`. Rejected (run-phase-j.21)
+  because the test needs the `sc-runtime` fixture, which would give `desktop`
+  an edge to `sc-runtime`.
 - Defining `Stores` in `api-types`. Rejected because `api-types` would then
   depend on the store crates and, through them, put sqlx into the CLI.
 
 ### Implementation
 
-**Enforced by:** the criteria of [REQ-RUN-0301](requirements.md), run per fixture by the
+Enforced by: the criteria of [REQ-RUN-0301](requirements.md), run per fixture by the
 fixture matrix ([REQ-RUN-0701](requirements.md)): `cargo metadata --format-version 1` in
 the rendered project shows the required edges of point 1, and sqlx appears
 under `[dependencies]` only in `store-*` manifests; for point 5,
