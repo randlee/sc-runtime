@@ -21,12 +21,10 @@ import tomllib
 from functools import cache
 from pathlib import Path
 
-from atm_bd.bd import Bd, apply_status_history, blocked_hours
+from atm_bd.bd import Bd, BdError, apply_status_history, blocked_hours
+from atm_bd.phase_report import CollectError, load_beads
 from atm_bd.phase_report import (
     collect as collect_phase,
-)
-from atm_bd.phase_report import (
-    load_beads,
 )
 from atm_bd.phase_report import (
     stage as bead_stage,
@@ -148,7 +146,13 @@ def wave_of(i):
 
 phase_beads = {i: wave_of(i) for i in beads if wave_of(i) is not None}
 
-apply_status_history(beads, Bd(Path(A.beads)).history(sorted(phase_beads)))
+headline = {}
+try:
+    history = Bd(Path(A.beads)).history(sorted(phase_beads))
+# atm-bd Bd.history times out on large dolt history: https://github.com/randlee/atm-bd/issues/589; drop the skip when fixed
+except BdError as error:
+    history, headline["history"] = {}, f"unavailable: {error}"
+apply_status_history(beads, history)
 
 
 def stage(b):
@@ -362,7 +366,8 @@ for w, wdir in wave_dirs:
                 if n == "review"
                 else (code.group(1) if code else "quality-mgr")
             )
-            o = outcome(f.get("outcome"))
+            src = f.get("outcome") or beads.get(f["id"], {}).get("close_reason", "")
+            o = outcome(src)
             fam[family][o] += 1
             fam[family]["total"] += 1
             m = LOC.search(f.get("location", ""))
@@ -370,7 +375,7 @@ for w, wdir in wave_dirs:
                 lo, hi = int(m.group(2)), int(m.group(3) or m.group(2))
                 locs.append((w, m.group(1), lo, max(lo, hi), f["id"]))
                 if o == "fixed":
-                    sha = (f["outcome"].split() + ["", ""])[1]
+                    sha = (src.split() + ["", ""])[1]
                     ok = re.fullmatch(r"[0-9a-f]{7,40}", sha)
                     files = git("show", "--name-only", "--format=", sha) if ok else ""
                     hit = any(
@@ -464,6 +469,7 @@ out = {
         else {}
     ),
     "headline": {
+        **headline,
         **(
             {
                 "prod_base": total[points[0][0]],
@@ -518,12 +524,16 @@ if bars:
     )
     if not team:
         raise SystemExit("cannot determine ATM team for phase report")
-    phase_report = collect_phase(
-        Path(A.beads), team, config.get("phase", PH), config.get("root", root)
-    )
-    report_path = Path(A.out).parent / "phase-report.json"
-    report_path.write_text(json.dumps(phase_report, indent=1, default=str) + "\n")
-    render_phase(report_path, report_path.with_suffix(".html"))
-    out["phase_report"] = "phase-report.html"
+    try:
+        phase_report = collect_phase(
+            Path(A.beads), team, config.get("phase", PH), config.get("root", root)
+        )
+        report_path = Path(A.out).parent / "phase-report.json"
+        report_path.write_text(json.dumps(phase_report, indent=1, default=str) + "\n")
+        render_phase(report_path, report_path.with_suffix(".html"))
+        out["phase_report"] = "phase-report.html"
+    # atm-bd phase_report.collect has no history fallback (BdError): https://github.com/randlee/atm-bd/issues/589; atm task history fails at >=1550 rows (CollectError): https://github.com/randlee/atm-core/issues/2725; drop when both are fixed
+    except (BdError, CollectError) as error:
+        out["phase_report"] = f"unavailable: {error}"
 Path(A.out).write_text(json.dumps(out, indent=1, default=str) + "\n")
 print(json.dumps(out["headline"]), len(bars), "bars", len(rows), "deliverables")
