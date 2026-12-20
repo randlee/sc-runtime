@@ -344,7 +344,6 @@ async fn shutdown_drain_is_bounded() {
     let drain_entered = Arc::new(tokio::sync::Notify::new());
     let (expire_drain, drain_expired) = tokio::sync::watch::channel(false);
     let mut control = RunControl::detached();
-    control.drain = crate::constants::DRAIN_TIMEOUT;
     control.drain_test = Some(crate::router::DrainTestControl {
         entered: drain_entered.clone(),
         expired: drain_expired,

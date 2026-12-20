@@ -106,6 +106,24 @@ impl Daemon {
 }
 
 impl<Phase, S, StoresFn, RoutesFn> DaemonBuilder<Phase, S, StoresFn, RoutesFn> {
+    fn transition<Next, NextS, NextStoresFn, NextRoutesFn>(
+        self,
+        map: impl FnOnce(StoresFn, RoutesFn) -> (NextStoresFn, NextRoutesFn),
+    ) -> DaemonBuilder<Next, NextS, NextStoresFn, NextRoutesFn> {
+        let (stores, routes) = map(self.stores, self.routes);
+        DaemonBuilder {
+            app: self.app,
+            config: self.config,
+            stores,
+            routes,
+            mount: None,
+            control: self.control,
+            shutdown: self.shutdown,
+            logger: self.logger,
+            _phase: PhantomData,
+        }
+    }
+
     /// Replaces the canonical logger without changing the builder state.
     ///
     /// Logging is optional and best effort. The application owns the logger's
@@ -151,17 +169,7 @@ impl DaemonBuilder<NeedStores> {
         F: FnOnce() -> Fut + Send + 'static,
         Fut: Future<Output = Result<S, RuntimeError>> + Send + 'static,
     {
-        DaemonBuilder {
-            app: self.app,
-            config: self.config,
-            stores,
-            routes: (),
-            mount: None,
-            control: self.control,
-            shutdown: self.shutdown,
-            logger: self.logger,
-            _phase: PhantomData,
-        }
+        self.transition(|_, _| (stores, ()))
     }
 }
 
@@ -181,17 +189,7 @@ where
     where
         FRoutes: FnOnce(S) -> OpenApiRouter + Send + 'static,
     {
-        DaemonBuilder {
-            app: self.app,
-            config: self.config,
-            stores: self.stores,
-            routes,
-            mount: None,
-            control: self.control,
-            shutdown: self.shutdown,
-            logger: self.logger,
-            _phase: PhantomData,
-        }
+        self.transition(|stores, _| (stores, routes))
     }
 }
 
@@ -392,7 +390,7 @@ async fn serve(
     if let Some(gate) = control.bound_gate.take() {
         let _ = gate.await;
     }
-    let drain = control.drain;
+    let drain = crate::constants::DRAIN_TIMEOUT;
     let metrics = router::RequestMetrics::default();
     let (request_limit, serve_bound) = deadline_limits(control);
     let router = router::with_request_timeout(router, request_limit, drain_token.clone(), drain);
@@ -434,16 +432,14 @@ fn backstop_outcome(
 }
 
 /// Keep real-time fallback guards out of tests that explicitly signal expiry.
-fn deadline_limits(control: &RunControl) -> (std::time::Duration, std::time::Duration) {
+fn deadline_limits(_control: &RunControl) -> (std::time::Duration, std::time::Duration) {
     #[cfg(test)]
-    if control.drain_test.is_some() {
+    if _control.drain_test.is_some() {
         return (crate::constants::HANG_GUARD, crate::constants::HANG_GUARD);
     }
     (
         crate::constants::HANDLER_TIMEOUT,
-        control
-            .drain
-            .saturating_add(crate::constants::DRAIN_BACKSTOP),
+        crate::constants::DRAIN_TIMEOUT.saturating_add(crate::constants::DRAIN_BACKSTOP),
     )
 }
 
