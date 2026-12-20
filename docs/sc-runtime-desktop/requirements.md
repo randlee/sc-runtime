@@ -25,7 +25,7 @@ The desktop window is a client of the daemon. `Bridge` attaches to a running dae
 ## REQ-DSK-0001: Desktop shell attaches to or hosts the daemon, forwards `call` and stops what it hosts
 
 **Status:** Proposed  
-**Version:** 1.0.0  
+**Version:** 1.1.0  
 
 ### Requirement Statement
 
@@ -48,7 +48,8 @@ One crate keeps the desktop shell free of operation logic, so desktop calls retu
 - [ ] An adapter test with no daemon at the endpoint hosts a daemon through the closure; `call("widget.echo", ...)` equals the envelope that the fixture's client gets from `POST /ops/widget.echo`; `shutdown` returns `Ok`, and a second fixture daemon starts on the same root.
 - [ ] An adapter test whose host closure returns an error with no daemon answering gets `DESKTOP.HOST_FAILED` carrying the closure's message.
 - [ ] An adapter test attaches to a fixture, stops it and asserts `call` returns a failure envelope with the code `DAEMON.NOT_RUNNING`.
-- [ ] An adapter test calls `call` with an `op` containing `../health` and asserts the fixture saw a request to `/ops/` only.
+- [ ] An adapter test calls `call` with an `op` containing `../health` and asserts `call` returns a failure envelope with the code `INPUT.INVALID` and the fixture receives no request.
+- [ ] The ACL resolver test `sc_allow_call_capability_resolves_the_plugin_command` resolves the capability `sc:allow-call` to the command `plugin:sc|call`.
 - [ ] The tests run with no window.
 
 ### Dependencies
@@ -68,7 +69,8 @@ One crate keeps the desktop shell free of operation logic, so desktop calls retu
 
 **Key Considerations:**
 
-- `Bridge::attach_or_host` attaches when a daemon answers. `op` is percent-encoded as one path segment when the path is built (Rand 18 Dec: "isn't this part of how ui clients are built?").
+- `Bridge::attach_or_host` attaches when a daemon answers. `Bridge::call` builds its path with `sc_command::op_path(name: &str) -> Option<String>`, which returns `"/ops/" + name` when `name` satisfies the `OpName` charset (which excludes `/` and `%`) and `None` otherwise; `call` maps `None` to a failure envelope with the code `INPUT.INVALID` and sends no HTTP request. Path building lives with the UI-client contract in `sc-command` (Rand 18 Dec: "isn't this part of how ui clients are built?").
+- The generated desktop app grants the Tauri capability `sc:allow-call`, which maps to the command `plugin:sc|call`.
 - An unreachable daemon is returned by `call` as a failure envelope with the code `DAEMON.NOT_RUNNING`; a host closure that fails before its daemon binds, with no daemon answering, is `DESKTOP.HOST_FAILED`.
 - `Bridge::shutdown` cancels the token of a daemon the bridge hosts, and does nothing for an attached daemon.
 
