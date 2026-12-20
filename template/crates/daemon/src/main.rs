@@ -33,11 +33,11 @@ async fn main() -> ExitCode {
         Err(err) => return usage(err),
     };
     let shutdown = CancellationToken::new();
-    let result = run_until_shutdown(
-        shutdown.clone(),
-        shutdown_signal(),
-        daemon::composition::start(args.endpoint, shutdown, report_bound),
-    )
+    let result = run_until_shutdown(shutdown.clone(), shutdown_signal(), async move {
+        daemon::composition::start(args.endpoint, shutdown, report_bound)
+            .await
+            .map_err(|error| error.to_string())
+    })
     .await;
     match result {
         Ok(()) => ExitCode::SUCCESS,
