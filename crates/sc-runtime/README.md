@@ -63,9 +63,10 @@ files fall back to `index.html`; a missing directory/index returns 404. No
 Cache-Control is added. A relative directory fails before lock/bind with
 `RUNTIME.UI_DIR_RELATIVE`; there is no startup existence check.
 
-On project routes, nonempty `text/plain` input rejections with status 400, 413,
-415 or 422 become 400 `INPUT.INVALID` envelopes. Project JSON errors, other
-statuses, empty bodies and `/mcp` responses keep their existing behavior.
+Project-route 4xx responses with a media type other than `application/json`
+become 400 `INPUT.INVALID` envelopes. An empty rejection body uses the
+original status's canonical reason as the message. Project JSON 4xx and
+`/mcp` responses are unchanged.
 
 ## Feature flags
 
