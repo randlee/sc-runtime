@@ -59,7 +59,15 @@ class CronSchemaTests(unittest.TestCase):
         cargo = tomllib.loads(
             (ROOT / "template" / "cargo-generate.toml").read_text(encoding="utf-8")
         )
-        self.assertEqual(cargo["template"]["exclude"], ["AGENTS.md.j2", "CLAUDE.md.j2"])
+        self.assertEqual(
+            cargo["template"]["exclude"],
+            [
+                "AGENTS.md.j2",
+                "CLAUDE.md.j2",
+                "crates/desktop/icons/icon.png",
+                "crates/desktop/icons/icon.ico",
+            ],
+        )
         self.assertEqual(
             cargo["template"]["ignore"], ["Cargo.lock", "config/cron.schema.json"]
         )
