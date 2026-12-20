@@ -248,7 +248,7 @@ The daemon ends a handler at `HANDLER_TIMEOUT` with its own `RUNTIME.REQUEST_TIM
 
 **Key Considerations:**
 
-- The request timeout is `sc_transport::HANDLER_TIMEOUT` plus `DAEMON_RESPONSE_MARGIN`, a private constant of `sc-runtime-desktop` (5 s), so the crate adds no public item and no edge to `sc-runtime`. The margin covers sc-runtime's `DRAIN_BACKSTOP` (1 s, `crates/sc-runtime/src/constants.rs`), the time after the drain for connections to close once handlers return (wave-architect ruling, hex-arch-1).
+- The request timeout is `sc_transport::HANDLER_TIMEOUT` plus `DAEMON_RESPONSE_MARGIN`, a private constant of `sc-runtime-desktop`, so the crate adds no public item and no edge to `sc-runtime`. The margin covers sc-runtime's `DRAIN_BACKSTOP` (`crates/sc-runtime/src/constants.rs`), the time after the drain for connections to close once handlers return (wave-architect ruling, hex-arch-1).
 - The `/health` attach probe keeps the default `Client::new` timeout (REQ-DSK-0002).
 
 ### Test Strategy
