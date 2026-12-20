@@ -1,0 +1,27 @@
+# Phase-j plan (hexide-bd-planning, mode --lite). The plan itself lives in beads
+# under the phase epic; this file names the roles and inputs the tools read.
+phase = "j"
+epic = "run-phase-j"
+mode = "lite"
+team = "run"
+phase-lead = "run-lead"
+architect = "pyr"
+reviewer = "pyr"
+quality = "run-qa"
+integration_branch = "integrate/phase-j"
+base = "develop"
+ceiling = "aggressive"
+final_mode = "conservative"
+intent = "docs/plans/phase-j/intent.md"
+prd = "docs/plans/phase-j/ui-presentations-prd.md"
+anchors = "docs/plans/phase-j/anchors.json"
+
+# Level f = runl (luna), n = runt (terra), h = runs (sol).
+[devs]
+f = "runl"
+n = "runt"
+h = "runs"
+
+# [[reduce]] entries are frozen by Rand at j-1 from sc-lint counts taken after the
+# Q16 test-code exclusion (plan.md section 3 and 9.1). Until then the phase file
+# carries no reduce targets.

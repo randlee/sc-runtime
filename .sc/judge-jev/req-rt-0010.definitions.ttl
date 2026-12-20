@@ -1,0 +1,14 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d:  <urn:judge-jev:definition:> .
+@prefix a:  <urn:judge-jev:attachment:> .
+
+d:rt0010-run a jj:Definition ; jj:term "`run`" ; jj:text "The async function of the crate `sc-runtime` that serves the daemon's router until shutdown and then returns `Ok(())` or a `RuntimeError`." ; jj:source "docs/sc-runtime/requirements.md#REQ-RT-0005" ; jj:attachedTo a:rt0010-run .
+a:rt0010-run a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0010> .
+d:rt0010-shutdown a jj:Definition ; jj:term "shutdown begins" ; jj:text "The moment `run` starts its graceful shutdown sequence: the process receives SIGINT or SIGTERM, or the token passed to `DaemonBuilder::shutdown_on` is cancelled." ; jj:source "docs/sc-runtime/requirements.md#REQ-RT-0005" ; jj:attachedTo a:rt0010-shutdown .
+a:rt0010-shutdown a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0010> .
+d:rt0010-route a jj:Definition ; jj:term "project route" ; jj:text "An HTTP route that the project supplies through the routes closure of `DaemonBuilder`, as opposed to the health, metrics, OpenAPI and `/mcp` routes that `sc-runtime` mounts." ; jj:source "docs/sc-runtime/requirements.md#REQ-RT-0004" ; jj:attachedTo a:rt0010-route .
+a:rt0010-route a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0010> .
+d:rt0010-mcp a jj:Definition ; jj:term "rmcp service mounted with `.mcp(...)`" ; jj:text "The rmcp Streamable HTTP service returned by the closure passed to `DaemonBuilder::mcp`, which `sc-runtime` mounts at `/mcp`." ; jj:source "docs/sc-runtime/requirements.md#REQ-RT-0004" ; jj:attachedTo a:rt0010-mcp .
+a:rt0010-mcp a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0010> .
+d:rt0010-drain a jj:Definition ; jj:term "drain bound" ; jj:text "The 30-second shutdown drain timeout during which `run` lets in-flight requests finish before it stops waiting." ; jj:source "docs/sc-runtime/staging/REQ-RT-0027/requirements.md" ; jj:attachedTo a:rt0010-drain .
+a:rt0010-drain a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0010> .

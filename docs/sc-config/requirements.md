@@ -1517,7 +1517,7 @@ this record adds only the `cargo tree` check below.
 **Acceptance Criteria:**
 
 - [ ] `cargo tree -p sc-config -e normal --prefix none`, run once without and once with `--all-features`, prints no line beginning with `<name> ` (the crate name followed by a space) for each of `sc-observability`, `sc-observability-otlp`, `tokio`, `sc-transport`, `sc-command`, `sc-runtime`, `thiserror`, `anyhow`. The match is on the start of the line because the first line of the output holds the checkout path, which may itself contain `sc-runtime`.
-- [ ] The boundary manifest under `boundaries/sc-config/` and the `sc-lint-boundary` run are checked by the criteria of [REQ-RUN-0005](../requirements.md).
+- [ ] The boundary manifest under `boundaries/sc-config/` and the `sc-lint-boundary` run are checked by the criteria of [REQ-RUN-0005](../requirements.md), [REQ-RUN-0381](../staging/REQ-RUN-0381/requirements.md) and [REQ-RUN-0383](../staging/REQ-RUN-0383/requirements.md).
 
 ---
 

@@ -68,7 +68,7 @@ d:req-cron-0001-sc-cron a jj:Definition ; jj:term "sc-cron" ; jj:text "The Rust 
 a:req-cron-0001-sc-cron-1 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0001> .
 
 d:req-cron-0001-sc-runtime a jj:Definition ; jj:term "sc-runtime" ; jj:text "The Rust crate at crates/sc-runtime in this repository: daemon assembly (singleton lock, one router, graceful shutdown)." ;
-    jj:source "crates/sc-runtime/Cargo.toml" ; jj:attachedTo a:req-cron-0001-sc-runtime-1 .
+    jj:source "crates/sc-runtime/Cargo.toml" ; jj:attachedTo a:req-cron-0001-sc-runtime-1, a:nfr-rt-0003-sc-runtime-1 .
 a:req-cron-0001-sc-runtime-1 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0001> .
 
 d:req-cron-0001-workspace-manifest a jj:Definition ; jj:term "workspace manifest" ; jj:text "The Cargo.toml at the repository root, whose [workspace] members array lists the crates of the Cargo workspace." ;
@@ -192,3 +192,31 @@ a:req-dbsx-0002-pool-deadline-1 a jj:Attachment ; jj:record <urn:raptor:repo:sc-
 d:req-dbsx-0002-retryable a jj:Definition ; jj:term "`retryable()`" ; jj:text "The `StorageError::retryable()` method that returns a boolean stating whether repeating the failed call is safe." ;
     jj:source "crates/sc-storage/src/error.rs" ; jj:attachedTo a:req-dbsx-0002-retryable-1 .
 a:req-dbsx-0002-retryable-1 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSX-0002> .
+
+# NFR-RT-0003 (req-author repair, 2026-12-19)
+a:nfr-rt-0003-sc-runtime-1 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RT-0003> .
+d:nfr-rt-0003-normal-dependency a jj:Definition ; jj:term "normal dependency" ;
+    jj:text "A crate that a package's Cargo.toml lists under `[dependencies]` as non-optional; dev-dependencies, build-dependencies and optional dependencies are not normal dependencies." ;
+    jj:source "docs/sc-runtime/requirements.md" ; jj:attachedTo a:nfr-rt-0003-normal-dependency-1 .
+a:nfr-rt-0003-normal-dependency-1 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RT-0003> .
+
+# REQ-RUN-0381
+d:req-run-0381-dependency-rules a jj:Definition ; jj:term "dependency rules" ; jj:text "A crate's allowed dependents, allowed dependencies and forbidden edges, held in the `allowed_dependents`, `allowed_dependencies` and `forbidden_edges` keys of its boundary manifest." ;
+    jj:source "docs/staging/REQ-RUN-0381/requirements.md" ; jj:attachedTo a:req-run-0381-dependency-rules-r381 .
+a:req-run-0381-dependency-rules-r381 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0381> .
+
+# REQ-RUN-0382
+d:req-run-0382-production-release-crate a jj:Definition ; jj:term "production release crate" ; jj:text "One of `sc-config`, `sc-transport`, `sc-command`, `sc-runtime` and `sc-cron`." ;
+    jj:source "docs/staging/REQ-RUN-0382/requirements.md" ; jj:attachedTo a:req-run-0382-production-release-crate-r382 .
+a:req-run-0382-production-release-crate-r382 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0382> .
+
+# REQ-RUN-0005
+d:req-run-0005-edge-table a jj:Definition ; jj:term "edge table" ; jj:text "The table in REQ-RUN-0005 that gives, for each workspace library crate, the workspace crates it depends on and its forbidden edges." ;
+    jj:source "docs/requirements.md" ; jj:attachedTo a:req-run-0005-edge-table-r5 .
+a:req-run-0005-edge-table-r5 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0005> .
+d:req-run-0382-known-tool-package a jj:Definition ; jj:term "known tool package" ; jj:text "A Cargo package named `sc-compose`, `sc-compose-*`, `agent-team-mail`, `agent-team-mail-core` or `atm-*`, matched by package name even when the dependency key renames it." ;
+    jj:source "docs/staging/REQ-RUN-0382/requirements.md" ; jj:attachedTo a:req-run-0382-known-tool-package-r382 .
+a:req-run-0382-known-tool-package-r382 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0382> .
+d:req-run-0382-tool-library-name a jj:Definition ; jj:term "tool library name" ; jj:text "The Rust library name of a known tool package, such as `sc_compose` or `atm_core`." ;
+    jj:source "docs/staging/REQ-RUN-0382/requirements.md" ; jj:attachedTo a:req-run-0382-tool-library-name-r382 .
+a:req-run-0382-tool-library-name-r382 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0382> .

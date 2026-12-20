@@ -1,0 +1,31 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d:  <urn:judge-jev:definition:req-run-0701/> .
+@prefix a:  <urn:judge-jev:attachment:req-run-0701/> .
+
+d:dpt a jj:Definition ; jj:term "daemon-process test" ; jj:text "A test that starts a generated project's `daemon` binary as a separate process." ; jj:source "docs/requirements.md#NFR-RUN-0010" ; jj:attachedTo a:dpt-0701 .
+a:dpt-0701 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0701> .
+d:me a jj:Definition ; jj:term "matrix entry" ; jj:text "One job of a GitHub Actions matrix, run and reported separately under its own name." ; jj:source "docs/staging/REQ-RUN-0701/requirements.md" ; jj:attachedTo a:me-0368 .
+a:me-0368 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0368> .
+d:rr a jj:Definition ; jj:term "release run" ; jj:text "The run of the template CI workflow that REQ-RUN-0702 requires at a release, which resolves the four crates from crates.io." ; jj:source "docs/staging/REQ-RUN-0702/requirements.md" ; jj:attachedTo a:rr-0369 .
+a:rr-0369 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0369> .
+d:cut a jj:Definition ; jj:term "checkout under test" ; jj:text "The files of this repository at the commit the workflow run is testing." ; jj:source "docs/staging/REQ-RUN-0701/requirements.md" ; jj:attachedTo a:cut-0369 .
+a:cut-0369 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0369> .
+d:ssc a jj:Definition ; jj:term "schema staleness check" ; jj:text "The CI check of a generated project that fails when a committed `<engine>.tbls.json` differs from a fresh `tbls` run on that freshly migrated engine (REQ-RUN-0343)." ; jj:source "docs/staging/REQ-RUN-0343/requirements.md" ; jj:attachedTo a:ssc-0370 .
+a:ssc-0370 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0370> .
+
+a:x-tcw-0701 a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0336-template-ci-workflow> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0701> .
+a:x-af-0701 a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0336-answers-fixture> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0701> .
+a:x-gp-0701 a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0401-6> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0701> .
+a:x-tcw-0368 a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0336-template-ci-workflow> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0368> .
+a:x-af-0368 a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0336-answers-fixture> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0368> .
+a:x-gp-0368 a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0401-6> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0368> .
+a:x-tcw-0369 a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0336-template-ci-workflow> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0369> .
+a:x-gp-0369 a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0401-6> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0369> .
+a:x-tcw-0370 a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0336-template-ci-workflow> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0370> .
+a:x-af-0370 a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0336-answers-fixture> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0370> .
+a:x-gp-0370 a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0401-6> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0370> .
+a:x-ui-0370 a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0336-ui> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0370> .
+a:x-tcw-0371 a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0336-template-ci-workflow> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0371> .
+a:x-tcw-0372 a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0336-template-ci-workflow> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0372> .
+d:im a jj:Definition ; jj:term "isolated machine" ; jj:text "A virtual machine or an ephemeral CI runner, where no developer's daemon runs; in v0.1 the isolated machine is the CI runner." ; jj:source "docs/requirements.md#NFR-RUN-0010" ; jj:attachedTo a:im-0701 .
+a:im-0701 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0701> .

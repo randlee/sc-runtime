@@ -1,0 +1,32 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d:  <urn:judge-jev:definition:> .
+@prefix a:  <urn:judge-jev:attachment:> .
+
+# Reused definitions, attached from this file.
+a:rt0007s-run-0007 a jj:Attachment ; jj:definition d:rt0010-run ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0007> .
+a:rt0007s-run-0031 a jj:Attachment ; jj:definition d:rt0010-run ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0031> .
+a:rt0007s-run-0032 a jj:Attachment ; jj:definition d:rt0010-run ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0032> .
+a:rt0007s-uidir-0031 a jj:Attachment ; jj:definition d:rt0013-uidir ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0031> .
+a:rt0007s-listener-0031 a jj:Attachment ; jj:definition d:rt0009-listener ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0031> .
+a:rt0007s-root-0032 a jj:Attachment ; jj:definition d:rt0006-root ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0032> .
+a:rt0007s-endpoint-0032 a jj:Attachment ; jj:definition d:rt0006-endpoint ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0032> .
+
+d:rt0007s-error a jj:Definition ; jj:term "`RuntimeError`" ; jj:text "The public error struct of the crate `sc-runtime` that `run` returns on failure." ; jj:source "docs/sc-runtime/requirements.md#REQ-RT-0007" ; jj:attachedTo a:rt0007s-error-0007, a:rt0007s-error-0032 .
+a:rt0007s-error-0007 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0007> .
+a:rt0007s-error-0032 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0032> .
+d:rt0007s-kind a jj:Definition ; jj:term "`RuntimeErrorKind`" ; jj:text "The public non-exhaustive enum of `sc-runtime` whose variants (`LockHeld`, `StoresFailed`, `InstanceFailed`, `EndpointFailed`, `BindFailed`, `ServeFailed`, `RouteConflict`, `UiDirRelative`) name why `run` failed." ; jj:source "docs/sc-runtime/requirements.md#REQ-RT-0007" ; jj:attachedTo a:rt0007s-kind-0007, a:rt0007s-kind-0031 .
+a:rt0007s-kind-0007 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0007> .
+a:rt0007s-kind-0031 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0031> .
+d:rt0007s-kindfn a jj:Definition ; jj:term "`kind()`" ; jj:text "The method of `RuntimeError` that returns its `RuntimeErrorKind` value." ; jj:source "docs/sc-runtime/requirements.md#REQ-RT-0007" ; jj:attachedTo a:rt0007s-kindfn-0007 .
+a:rt0007s-kindfn-0007 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0007> .
+d:rt0007s-cause a jj:Definition ; jj:term "`cause()`" ; jj:text "The method of `RuntimeError` that returns the text of the underlying error, if any." ; jj:source "docs/sc-runtime/requirements.md#REQ-RT-0007" ; jj:attachedTo a:rt0007s-cause-0007, a:rt0007s-cause-0033 .
+a:rt0007s-cause-0007 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0007> .
+a:rt0007s-cause-0033 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0033> .
+d:rt0007s-source a jj:Definition ; jj:term "`source()`" ; jj:text "The `std::error::Error::source` method, which returns the underlying error value, if any." ; jj:source "docs/sc-runtime/requirements.md#REQ-RT-0007" ; jj:attachedTo a:rt0007s-source-0007 .
+a:rt0007s-source-0007 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0007> .
+d:rt0007s-lockfile a jj:Definition ; jj:term "`daemon.lock`" ; jj:text "The file in the instance root on which `run` takes the daemon's exclusive lock." ; jj:source "docs/sc-runtime/requirements.md#REQ-RT-0007" ; jj:attachedTo a:rt0007s-lockfile-0032 .
+a:rt0007s-lockfile-0032 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0032> .
+d:rt0007s-storesfailed a jj:Definition ; jj:term "`StoresFailed` error" ; jj:text "A `RuntimeError` whose kind is `StoresFailed`, built by the project with `RuntimeError::stores_failed` inside the stores closure from a code, a message, a remediation and an optional cause." ; jj:source "docs/sc-runtime/requirements.md#REQ-RT-0007" ; jj:attachedTo a:rt0007s-storesfailed-0033 .
+a:rt0007s-storesfailed-0033 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0033> .
+<urn:judge-jev:attachment:sc-runtime/rt0007s-lock-0031> a jj:Attachment ; jj:definition d:rt0016-lock ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0031> .
+<urn:judge-jev:attachment:sc-runtime/rt0007s-step-0031> a jj:Attachment ; jj:definition d:rt0016-step ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0031> .

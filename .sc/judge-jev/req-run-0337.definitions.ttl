@@ -1,0 +1,19 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d:  <urn:judge-jev:definition:req-run-0337/> .
+@prefix a:  <urn:judge-jev:attachment:req-run-0337/> .
+
+d:file-of-the-ui a jj:Definition ; jj:term "file of the UI" ; jj:text "A file under the generated project's `ui/` directory, which holds the shared web screens and the `AppClient` port." ; jj:source "docs/plans/phase-j/ui-presentations-prd.md" ; jj:attachedTo a:file-of-the-ui .
+a:file-of-the-ui a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0337> .
+d:desktop-shell a jj:Definition ; jj:term "desktop shell" ; jj:text "The Tauri desktop window of a generated project, in its `crates/desktop/` crate; it attaches to a running daemon or hosts one in its own process." ; jj:source "docs/plans/phase-j/ui-presentations-prd.md" ; jj:attachedTo a:desktop-shell .
+a:desktop-shell a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0337> .
+d:mcp-app-view a jj:Definition ; jj:term "MCP App View" ; jj:text "The web UI built as one self-contained HTML file and served by the generated project's `/mcp` handler as a `ui://` resource that an MCP chat host renders." ; jj:source "docs/plans/phase-j/ui-presentations-prd.md" ; jj:attachedTo a:mcp-app-view .
+a:mcp-app-view a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0337> .
+d:presentation a jj:Definition ; jj:term "presentation" ; jj:text "One of the three ways the web UI reaches a user: the Desktop presentation (the desktop shell), the Browser presentation (the UI served by the daemon) or the MCP App presentation (the MCP App View)." ; jj:source "docs/plans/phase-j/ui-presentations-prd.md" ; jj:attachedTo a:presentation .
+a:presentation a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0337> .
+d:manifest a jj:Definition ; jj:term "manifest" ; jj:text "A `Cargo.toml` or `package.json` file of the generated project, which lists the packages it depends on." ; jj:source "docs/staging/REQ-RUN-0337/requirements.md" ; jj:attachedTo a:manifest .
+a:manifest a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0337> .
+
+a:generated-project a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0401-6> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0337> .
+a:answers-object a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0401-0> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0337> .
+a:ui a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0336-ui> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0337> .
+a:mcp-app a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0336-mcp-app> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0337> .

@@ -1,0 +1,23 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d:  <urn:judge-jev:definition:> .
+@prefix a:  <urn:judge-jev:attachment:> .
+
+a:rt0012-allowed-hosts a jj:Attachment ; jj:definition d:rt0011-allowed-hosts ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0012> .
+
+d:rt0012-mcp a jj:Definition ; jj:term "`.mcp(...)`" ; jj:text "The `DaemonBuilder::mcp` method of `sc-runtime`, whose closure returns the rmcp service that the daemon mounts at `/mcp`." ; jj:source "crates/sc-runtime/src/builder.rs" ; jj:attachedTo a:rt0012-mcp .
+a:rt0012-mcp a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0012> .
+
+d:rt0012-svc a jj:Definition ; jj:term "rmcp service" ; jj:text "The rmcp Streamable HTTP service that the closure passed to `.mcp(...)` returns and that `sc-runtime` mounts at `/mcp`." ; jj:source "crates/sc-runtime/src/router.rs" ; jj:attachedTo a:rt0012-svc .
+a:rt0012-svc a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0012> .
+
+d:rt0012-check a jj:Definition ; jj:term "allowed-hosts check" ; jj:text "The rmcp service's own check that answers 403 to a `/mcp` request whose `Host` header is not in the service's allowed hosts; rmcp turns it off with `disable_allowed_hosts`." ; jj:source "docs/plans/phase-j/plan.md" ; jj:attachedTo a:rt0012-check .
+a:rt0012-check a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0012> .
+
+d:rt0012-hosts a jj:Definition ; jj:term "allowed hosts" ; jj:text "The list of host names in the rmcp service's configuration against which its allowed-hosts check compares the `Host` header." ; jj:source "docs/plans/phase-j/ui-presentations-prd.md" ; jj:attachedTo a:rt0012-hosts .
+a:rt0012-hosts a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0012> .
+
+d:rt0012-loop a jj:Definition ; jj:term "loopback default" ; jj:text "rmcp 3.13's default allowed hosts, which admit only loopback host names such as `localhost` and `127.0.0.1`." ; jj:source "docs/plans/phase-j/ui-presentations-prd.md" ; jj:attachedTo a:rt0012-loop .
+a:rt0012-loop a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0012> .
+
+d:rt0012-routercheck a jj:Definition ; jj:term "router check" ; jj:text "The `Host` header check that REQ-RT-0011 places on the daemon's router, which compares the header with `DaemonConfig.allowed_hosts`." ; jj:source "docs/sc-runtime/staging/REQ-RT-0011/requirements.md" ; jj:attachedTo a:rt0012-routercheck .
+a:rt0012-routercheck a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0012> .

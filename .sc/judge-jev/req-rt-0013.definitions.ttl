@@ -1,0 +1,9 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d:  <urn:judge-jev:definition:> .
+@prefix a:  <urn:judge-jev:attachment:> .
+
+d:rt0013-uidir a jj:Definition ; jj:term "`DaemonConfig.ui_dir`" ; jj:text "The optional absolute path of the directory that holds the built UI files, which `sc-runtime` serves when it is set." ; jj:source "docs/plans/phase-j/plan.md" ; jj:attachedTo a:rt0013-uidir .
+a:rt0013-uidir a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0013> .
+d:rt0013-router a jj:Definition ; jj:term "router" ; jj:text "The axum router that `sc-runtime` builds from the project routes and its own routes, and that `run` serves." ; jj:source "docs/plans/phase-j/plan.md" ; jj:attachedTo a:rt0013-router .
+a:rt0013-router a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0013> .
+<urn:judge-jev:attachment:sc-runtime/rt0013-route> a jj:Attachment ; jj:definition d:rt0010-route ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0013> .

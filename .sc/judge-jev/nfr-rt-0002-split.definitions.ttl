@@ -1,0 +1,20 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d:  <urn:judge-jev:definition:> .
+@prefix a:  <urn:judge-jev:attachment:> .
+
+# Reused definitions, attached from this file.
+a:rt0002s-rt-0002 a jj:Attachment ; jj:definition d:req-cron-0001-sc-runtime ; jj:record <urn:raptor:repo:sc-runtime#NFR-RT-0002> .
+a:rt0002s-rt-0005 a jj:Attachment ; jj:definition d:req-cron-0001-sc-runtime ; jj:record <urn:raptor:repo:sc-runtime#NFR-RT-0005> .
+a:rt0002s-rt-0006 a jj:Attachment ; jj:definition d:req-cron-0001-sc-runtime ; jj:record <urn:raptor:repo:sc-runtime#NFR-RT-0006> .
+a:rt0002s-sqlx-0002 a jj:Attachment ; jj:definition d:rt-n0001-sqlx ; jj:record <urn:raptor:repo:sc-runtime#NFR-RT-0002> .
+
+d:rt0002s-obs a jj:Definition ; jj:term "`sc-observability`" ; jj:text "The published Rust crate that is the full SC logging runtime: it builds log sinks and initialises logging for a process." ; jj:source "docs/architecture.md#ADR-RUN-0004" ; jj:attachedTo a:rt0002s-obs-0002, a:rt0002s-obs-0005 .
+a:rt0002s-obs-0002 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RT-0002> .
+a:rt0002s-obs-0005 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RT-0005> .
+d:rt0002s-otlp a jj:Definition ; jj:term "`sc-observability-otlp`" ; jj:text "The published Rust crate that exports `sc-observability` logs over OpenTelemetry (OTel)." ; jj:source "docs/sc-runtime/requirements.md#NFR-RT-0002" ; jj:attachedTo a:rt0002s-otlp-0002, a:rt0002s-otlp-0005 .
+a:rt0002s-otlp-0002 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RT-0002> .
+a:rt0002s-otlp-0005 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RT-0005> .
+d:rt0002s-load a jj:Definition ; jj:term "`sc_config::load`" ; jj:text "The function of the crate sc-config that reads the layered configuration files of a project and returns its configuration." ; jj:source "docs/sc-config/requirements.md" ; jj:attachedTo a:rt0002s-load-0006 .
+a:rt0002s-load-0006 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RT-0006> .
+d:rt0002s-scendpoint a jj:Definition ; jj:term "`SC_ENDPOINT`" ; jj:text "The process environment variable that overrides the daemon endpoint; the sc-transport endpoint resolver reads it." ; jj:source "docs/sc-transport/requirements.md" ; jj:attachedTo a:rt0002s-scendpoint-0006 .
+a:rt0002s-scendpoint-0006 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RT-0006> .

@@ -1,0 +1,32 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d:  <urn:judge-jev:definition:> .
+@prefix a:  <urn:judge-jev:attachment:> .
+# Terms of NFR-RT-0004 and NFR-RT-0008 (split of NFR-RT-0004).
+
+a:rt0004-sc-runtime a jj:Attachment ; jj:definition d:req-cron-0001-sc-runtime ; jj:record <urn:raptor:repo:sc-runtime#NFR-RT-0004> .
+a:rt0004-error a jj:Attachment ; jj:definition d:rt0007s-error ; jj:record <urn:raptor:repo:sc-runtime#NFR-RT-0004> .
+a:rt0004-panic-construct a jj:Attachment ; jj:definition d:cmd0003-panic-construct ; jj:record <urn:raptor:repo:sc-runtime#NFR-RT-0004> .
+a:rt0004-caller a jj:Attachment ; jj:definition d:cmd0003-caller ; jj:record <urn:raptor:repo:sc-runtime#NFR-RT-0004> .
+
+d:rt0004-envstate a jj:Definition ; jj:term "environment state" ; jj:text "A condition outside the caller's arguments that `sc-runtime` meets at run time: the instance lock already held, a missing directory, the port already in use, a stores closure failure, or a delivered signal." ; jj:source "docs/sc-runtime/requirements.md#NFR-RT-0004" ; jj:attachedTo a:rt0004-envstate .
+a:rt0004-envstate a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RT-0004> .
+d:rt0004-closure a jj:Definition ; jj:term "project closure" ; jj:text "A closure the project passes to `DaemonBuilder`, such as the stores, routes or MCP closure, whose body is project code." ; jj:source "docs/sc-runtime/requirements.md#NFR-RT-0004" ; jj:attachedTo a:rt0004-closure .
+a:rt0004-closure a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RT-0004> .
+d:rt0004-fallible a jj:Definition ; jj:term "fallible public function or method" ; jj:text "A public function or method that can fail and so reports its outcome as a Rust `Result`." ; jj:source "docs/sc-runtime/requirements.md#NFR-RT-0004" ; jj:attachedTo a:rt0004-fallible .
+a:rt0004-fallible a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RT-0004> .
+
+a:rt0008-sc-runtime a jj:Attachment ; jj:definition d:req-cron-0001-sc-runtime ; jj:record <urn:raptor:repo:sc-runtime#NFR-RT-0008> .
+d:rt0008-accessor a jj:Definition ; jj:term "`mcp_request_body`" ; jj:text "The public free function `mcp_request_body(&axum::http::request::Parts) -> Option<&[u8]>` of `sc-runtime` that reads the retained original MCP request body." ; jj:source "crates/sc-runtime/src/mcp_input.rs" ; jj:attachedTo a:rt0008-accessor .
+a:rt0008-accessor a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RT-0008> .
+d:rt0008-ordinary a jj:Definition ; jj:term "ordinary RMCP HTTP request" ; jj:text "An HTTP POST with a JSON body to the project's rmcp Streamable HTTP service mounted with `.mcp(...)`; GET and SSE requests are not ordinary RMCP HTTP requests." ; jj:source "docs/sc-runtime/architecture.md" ; jj:attachedTo a:rt0008-ordinary .
+a:rt0008-ordinary a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RT-0008> .
+d:rt0008-attach a jj:Definition ; jj:term "retained request attachment" ; jj:text "The private HTTP extension in which `sc-runtime` middleware stores the original JSON POST body bytes of an ordinary RMCP HTTP request, with the request's headers and deadline extension left on the same request parts." ; jj:source "docs/sc-runtime/architecture.md" ; jj:attachedTo a:rt0008-attach .
+a:rt0008-attach a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RT-0008> .
+d:rt0008-cap a jj:Definition ; jj:term "configured byte cap" ; jj:text "The rmcp service's own `max_request_body_bytes` limit on the size of a request body." ; jj:source "docs/sc-runtime/architecture.md" ; jj:attachedTo a:rt0008-cap .
+a:rt0008-cap a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RT-0008> .
+d:rt0008-deadline a jj:Definition ; jj:term "absolute deadline" ; jj:text "The `std::time::Instant` request deadline that the `sc-runtime` router inserts as an HTTP extension on each request." ; jj:source "crates/sc-runtime/src/router.rs" ; jj:attachedTo a:rt0008-deadline .
+a:rt0008-deadline a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RT-0008> .
+d:rt0008-dupkey a jj:Definition ; jj:term "global duplicate-key rule" ; jj:text "A check, applied to every MCP JSON payload, that rejects or changes a JSON object holding the same key more than once." ; jj:source "docs/sc-runtime/architecture.md" ; jj:attachedTo a:rt0008-dupkey .
+a:rt0008-dupkey a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RT-0008> .
+d:rt0008-context a jj:Definition ; jj:term "retained request context" ; jj:text "The service's configured byte cap (its `max_request_body_bytes`), the request's original headers, its original body bytes and its absolute `std::time::Instant` deadline extension." ; jj:source "docs/sc-runtime/architecture.md" ; jj:attachedTo a:rt0008-context .
+a:rt0008-context a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RT-0008> .
