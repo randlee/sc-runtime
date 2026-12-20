@@ -215,7 +215,7 @@ mod tests {
         let endpoint = Endpoint::Tcp("127.0.0.1:1".parse().expect("endpoint"));
         let result = client_or_stop(Err(error), &endpoint, &stop, &mut task).await;
         assert_eq!(
-            result.err().expect("client error").code.as_str(),
+            result.expect_err("client error").code.as_str(),
             "TRANSPORT.INVALID_ENDPOINT"
         );
         assert!(stop.is_cancelled());
