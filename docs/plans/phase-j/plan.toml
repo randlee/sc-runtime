@@ -22,8 +22,8 @@ f = "runl"
 n = "runt"
 h = "runs"
 
-# Provisional baselines from sc-lint 0.8.9 at b2ce74d967ce09612ffa92fb85a46b93437475eb,
-# with the Q16 exclusions in sc-lint.toml. Rand freezes the phase-j budgets.
+# Baselines from sc-lint 0.8.9 at b2ce74d967ce09612ffa92fb85a46b93437475eb,
+# with the Q16 exclusions in sc-lint.toml. Rand 2026-12-20: freeze as shown.
 # Independent counts use a separate tokenizer (column B: test-only modules excluded);
 # they are comparisons, not exact totals: each discrepancy is noted below.
 # Counter fixes require rebaselining with Rand approval (run-7lel, run-srr9).
@@ -36,7 +36,7 @@ crate = "hexide-testing"
 # independent = 85; leading-* dereference counted as comment by sc-lint
 baseline = 84
 target = 84
-frozen = false
+frozen = true
 
 [[reduce]]
 crate = "monty-invoke"
@@ -50,21 +50,21 @@ crate = "sc-command"
 # independent = 761; independent count includes excluded data-only constants
 baseline = 740
 target = 900
-frozen = false
+frozen = true
 
 [[reduce]]
 crate = "sc-config"
 # independent = 1743; independent includes constants; sc-lint misses two leading-* dereferences
 baseline = 1727
 target = 1727
-frozen = false
+frozen = true
 
 [[reduce]]
 crate = "sc-config-py"
 # independent = 174; no difference
 baseline = 174
 target = 174
-frozen = false
+frozen = true
 
 [[reduce]]
 crate = "sc-cron"
@@ -78,7 +78,7 @@ crate = "sc-cron-sqlite-tests"
 # independent = 0; no difference
 baseline = 0
 target = 0
-frozen = false
+frozen = true
 
 [[reduce]]
 crate = "sc-invoke"
@@ -92,14 +92,14 @@ crate = "sc-record-attr"
 # independent = 5; no difference
 baseline = 5
 target = 5
-frozen = false
+frozen = true
 
 [[reduce]]
 crate = "sc-runtime"
 # independent = 1103; independent includes constants and test-scope closings; sc-lint misses dereferences and code after cfg(test) parameter
 baseline = 1065
 target = 1235
-frozen = false
+frozen = true
 
 [[reduce]]
 crate = "sc-runtime-db-sqlite"
@@ -127,7 +127,7 @@ crate = "sc-transport"
 # independent = 1045; independent includes excluded data-only constants
 baseline = 1024
 target = 1024
-frozen = false
+frozen = true
 
 [[reduce]]
 crate = "sc-runtime-ui"
@@ -135,4 +135,4 @@ kind = "npm"
 path = "packages/sc-runtime-ui/src"
 baseline = 0
 target = 150
-frozen = false
+frozen = true
