@@ -14,20 +14,11 @@ pub(crate) const MCP: &str = "/mcp";
 
 pub(crate) const REQUEST_ID: &str = "x-request-id";
 
-/// Maximum time one accepted request may spend in a handler.
-pub(crate) const HANDLER_TIMEOUT: Duration = Duration::from_secs(30);
-
-#[cfg(test)]
-#[test]
-fn handler_timeout_matches_desktop_contract() {
-    assert_eq!(HANDLER_TIMEOUT, Duration::from_secs(30));
-}
-
 pub(crate) const REQUEST_TIMEOUT_BODY: &str = "the handler exceeded its time limit";
 
 pub(crate) const DRAIN_TIMEOUT_BODY: &str = "shutdown finished waiting for this request";
 
-/// Stable code when a handler exceeds [`HANDLER_TIMEOUT`].
+/// Stable code when a handler exceeds [`sc_transport::HANDLER_TIMEOUT`].
 pub(crate) const CODE_REQUEST_TIMEOUT: &str = "RUNTIME.REQUEST_TIMEOUT";
 
 /// Stable code when shutdown stops waiting for an in-flight handler.

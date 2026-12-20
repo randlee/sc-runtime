@@ -620,7 +620,8 @@ mod tests {
     use tokio::sync::oneshot;
     use tower::ServiceExt;
 
-    use crate::constants::{HANDLER_TIMEOUT, HANG_GUARD};
+    use crate::constants::HANG_GUARD;
+    use sc_transport::HANDLER_TIMEOUT;
 
     fn blocked_route() -> (axum::Router, oneshot::Receiver<()>, oneshot::Sender<()>) {
         let (entered, started) = oneshot::channel();
