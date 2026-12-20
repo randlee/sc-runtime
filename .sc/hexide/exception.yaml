@@ -12,3 +12,10 @@
   reason: ADR-RUN-0017 assigns the temporary canonical observability port to sc-command; issue #97 tracks its upstream ownership cleanup.
   source: arch-ai ruling #11, 2026-12-02
   deletion_condition: Remove this exception when issue #97 moves the port to its observability owner and its consumers migrate.
+- id: X3
+  applies_to: template/crates/store-sqlite
+  rule: minimal (default 13)
+  statement: The SQLite store runs sqlx migrations on a short-lived sqlx connection at open, then serves queries through rusqlite (SharedDb); two SQLite drivers are allowed in this crate.
+  reason: "A2 (Rand 18 Dec) puts SQLite on sqlx migrations like Postgres and MySQL; running the migration files through SharedDb would duplicate sqlx's migration runner. Condition: sqlx-sqlite and rusqlite resolve to one libsqlite3-sys in every generated layout."
+  source: Rand 20 Dec (Q2 accepted as recommended, run-phase-j.118)
+  deletion_condition: Remove when the store moves to one SQLite driver.
