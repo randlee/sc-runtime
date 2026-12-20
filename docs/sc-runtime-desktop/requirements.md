@@ -213,7 +213,7 @@ The plugin prevents the first exit so a hosted daemon is cancelled and joined be
 ## REQ-DSK-0004: Desktop request timeout exceeds the daemon handler deadline
 
 **Status:** Proposed  
-**Version:** 1.0.0  
+**Version:** 1.0.1  
 
 ### Requirement Statement
 
@@ -229,7 +229,8 @@ The daemon ends a handler at `HANDLER_TIMEOUT` with its own `RUNTIME.REQUEST_TIM
 
 **Acceptance Criteria:**
 
-- [ ] A bridge test with a paused-clock fixture daemon whose handler exceeds `HANDLER_TIMEOUT` calls `Bridge::call` and gets a failure envelope with code `RUNTIME.REQUEST_TIMEOUT`, not `DESKTOP.OUTCOME_UNKNOWN`; the test drives time with controlled inputs, not sleeps.
+- [ ] A unit test asserts that the desktop request timeout is greater than `sc_transport::HANDLER_TIMEOUT`.
+- [ ] A bridge test with a controlled server that answers at once with a `RUNTIME.REQUEST_TIMEOUT` failure envelope (status and body as the daemon sends them) calls `Bridge::call` and gets that code unchanged, not `DESKTOP.OUTCOME_UNKNOWN`. The test uses no clock.
 
 ### Dependencies
 
@@ -254,7 +255,7 @@ The daemon ends a handler at `HANDLER_TIMEOUT` with its own `RUNTIME.REQUEST_TIM
 
 **Test Types:**
 
-- bridge tests on paused-clock fixture daemons, with no window
+- a unit test of the timeout value and a bridge test against a controlled server, with no clock and no window. sc-runtime's own tests cover the daemon sending `RUNTIME.REQUEST_TIMEOUT` at its deadline (wave-architect ruling, bead run-phase-j.246.6).
 
 ### Related Documents
 
