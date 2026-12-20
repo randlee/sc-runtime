@@ -25,7 +25,9 @@ async fn report_only_keeps_an_injected_daemon_down_report() {
         "absent".into(),
     ];
     let command = parse(&args).expect("parse");
-    assert!(!matches!(command, Command::DaemonStart { .. }));
+    let Command::Op(command) = command else {
+        panic!("expected a report-only operation");
+    };
     let called = std::cell::Cell::new(false);
     let (code, text) = execute_inner(command, async |flag, path, body, json| {
         called.set(true);

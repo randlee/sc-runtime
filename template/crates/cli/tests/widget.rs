@@ -109,7 +109,9 @@ async fn assert_report_only(endpoint: &str) {
         "absent".into(),
     ];
     let command = cli::parse(&args).expect("parse");
-    assert!(!matches!(command, Command::DaemonStart { .. }));
+    let Command::Op(command) = command else {
+        panic!("expected a report-only operation");
+    };
     let (code, text) = cli::execute(command).await;
     assert_eq!(code, std::process::ExitCode::from(1));
     let body: Value = serde_json::from_str(&text).expect("json");
@@ -179,17 +181,15 @@ async fn cli_keeps_unknown_envelope_content() {
 async fn start() -> DaemonFixture {
     let app = AppName::new(APP_NAME).expect("app");
     DaemonFixture::start_with(
-        sc_runtime::Daemon::builder(&app, &fixture_config())
-            .stores(open_temp)
-            .routes(|stores| {
-                let built = daemon::ops::build(
-                    stores.clone(),
+        daemon::composition::wire(sc_runtime::Daemon::builder(&app, &fixture_config()).stores(
+            || async {
+                daemon::composition::RuntimeStores::new(
+                    open_temp().await?,
                     #[cfg(feature = "cron")]
                     None,
                 )
-                .expect("operation registration");
-                daemon::routes::router(stores, built.http)
-            }),
+            },
+        )),
         || async {},
     )
     .await
@@ -221,10 +221,11 @@ async fn cli_json(endpoint: &str, tail: &[String]) -> Value {
     let mut args = vec!["--json".into(), "--endpoint".into(), endpoint.to_owned()];
     args.extend(tail.iter().cloned());
     match cli::parse(&args) {
-        Ok(command) => {
-            let (_code, text) = cli::execute(command).await;
+        Ok(cli::Command::Op(operation)) => {
+            let (_code, text) = cli::execute(operation).await;
             serde_json::from_str(&text).expect("cli json")
         }
+        Ok(cli::Command::DaemonStart { .. }) => panic!("expected a report-only operation"),
         Err(error) => serde_json::to_value(error.input_envelope().expect("input failure envelope"))
             .expect("serialize input failure"),
     }

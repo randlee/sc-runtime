@@ -1,8 +1,7 @@
 //! The generated application's operation registration.
 
-use api_types::{CreateWidget, GetWidget, Widget};
 #[cfg(feature = "general-db")]
-use api_types::{DeleteRow, DeleteWidget, DeletedRow};
+use api_types::DeleteRow;
 use sc_command::{Built, ErrorKind, OpError, Ops, Surfaces};
 use serde_json::{Value, json};
 use service::Stores;
@@ -24,12 +23,10 @@ pub fn build(
     stores: Stores,
     #[cfg(feature = "cron")] cron: Option<crate::cron::Scheduler>,
 ) -> Result<Built<crate::Server>, OpError> {
-    #[cfg(feature = "cron")]
-    let include_cron = cron.is_some();
     registrations(
-        Some(stores),
+        Binding::Live(stores),
         #[cfg(feature = "cron")]
-        (include_cron, cron),
+        cron.map(Binding::Live),
     )
 }
 
@@ -39,9 +36,9 @@ pub fn build(
 /// Returns an operation error if the registration names conflict.
 pub fn describe() -> Result<(utoipa::openapi::OpenApi, Vec<Value>), OpError> {
     let built = registrations(
-        None,
+        Binding::Describe,
         #[cfg(feature = "cron")]
-        (true, None),
+        Some(Binding::Describe),
     )?;
     let mut openapi = built.http.get_openapi().clone();
     openapi.merge(crate::routes::ready_openapi());
@@ -60,55 +57,71 @@ pub fn describe() -> Result<(utoipa::openapi::OpenApi, Vec<Value>), OpError> {
     Ok((openapi, tools))
 }
 
-fn require_binding<T>(binding: Option<T>) -> Result<T, OpError> {
-    binding.ok_or_else(|| {
-        OpError::from_code(
-            ErrorKind::Internal,
-            "OPS.BINDING_MISSING",
-            "the operation was built for API description only",
-        )
-    })
+#[derive(Clone)]
+pub(crate) enum Binding<T> {
+    Live(T),
+    Describe,
+}
+
+macro_rules! bind {
+    ($binding:expr, $handler:expr) => {
+        ({
+            let binding = $binding.clone();
+            move |request| {
+                let binding = binding.clone();
+                async move {
+                    let Binding::Live(state) = binding else {
+                        return Err(OpError::from_code(
+                            ErrorKind::Internal,
+                            "OPS.BINDING_MISSING",
+                            "the operation was built for API description only",
+                        ));
+                    };
+                    ($handler)(state, request).await
+                }
+            }
+        })
+    };
 }
 
 fn registrations(
-    stores: Option<Stores>,
-    #[cfg(feature = "cron")] cron: (bool, Option<crate::cron::Scheduler>),
+    stores: Binding<Stores>,
+    #[cfg(feature = "cron")] cron: Option<Binding<crate::cron::Scheduler>>,
 ) -> Result<Built<crate::Server>, OpError> {
     let mut ops = Ops::new();
-    let store = stores.clone();
-    ops.add::<CreateWidget, Widget, _, _>(api_types::WIDGET_CREATE, surfaces(), move |request| {
-        let store = store.clone();
-        async move { service::create_widget(&require_binding(store)?, request).await }
-    });
-    let store = stores.clone();
-    ops.add::<GetWidget, Option<Widget>, _, _>(api_types::WIDGET_GET, surfaces(), move |request| {
-        let store = store.clone();
-        async move {
-            service::get_widget(&require_binding(store)?, request)
-                .await
-                .map(Some)
-        }
-    });
+    ops.add(
+        api_types::WIDGET_CREATE,
+        surfaces(),
+        bind!(stores, async |store: Stores, request| {
+            service::create_widget(&store, request).await
+        }),
+    );
+    ops.add(
+        api_types::WIDGET_GET,
+        surfaces(),
+        bind!(stores, async |store: Stores, request| {
+            service::get_widget(&store, request).await.map(Some)
+        }),
+    );
     #[cfg(feature = "general-db")]
     {
-        let store = stores.clone();
-        ops.add::<DeleteWidget, DeletedRow, _, _>(
+        ops.add(
             api_types::WIDGET_DELETE,
             surfaces(),
-            move |request| {
-                let store = store.clone();
-                async move { service::delete_widget(&require_binding(store)?, request).await }
-            },
+            bind!(stores, async |store: Stores, request| {
+                service::delete_widget(&store, request).await
+            }),
         );
-        ops.add::<DeleteRow, DeletedRow, _, _>(api_types::DELETE_ROW, surfaces(), move |request| {
-            let stores = stores.clone();
-            async move {
-                service::delete_row(&require_binding(stores)?, &request.table, &request.id).await
-            }
-        });
+        ops.add(
+            api_types::DELETE_ROW,
+            surfaces(),
+            bind!(stores, async |store: Stores, request: DeleteRow| {
+                service::delete_row(&store, &request.table, &request.id).await
+            }),
+        );
     }
     #[cfg(feature = "cron")]
-    if let (true, scheduler) = cron {
+    if let Some(scheduler) = cron {
         register_cron(&mut ops, scheduler);
     }
     ops.build()
@@ -117,43 +130,17 @@ fn registrations(
 #[cfg(feature = "cron")]
 pub(crate) fn register_cron(
     ops: &mut Ops<crate::Server>,
-    scheduler: Option<crate::cron::Scheduler>,
+    scheduler: Binding<crate::cron::Scheduler>,
 ) {
     use crate::cron;
-    use api_types::{
-        CRON_ADD, CRON_DISABLE, CRON_ENABLE, CRON_LIST, CRON_REMOVE, CRON_TRIGGER, CronAdd, CronId,
-        CronList, CronOutput, CronSchedule, CronScheduleId,
-    };
+    use api_types::{CRON_ADD, CRON_DISABLE, CRON_ENABLE, CRON_LIST, CRON_REMOVE, CRON_TRIGGER};
 
-    let schedules = scheduler.clone();
-    ops.add::<CronAdd, CronScheduleId, _, _>(CRON_ADD, surfaces(), move |request| {
-        let schedules = schedules.clone();
-        async move { cron::add(require_binding(schedules)?, request).await }
-    });
-    let schedules = scheduler.clone();
-    ops.add::<CronList, Vec<CronSchedule>, _, _>(CRON_LIST, surfaces(), move |request| {
-        let schedules = schedules.clone();
-        async move { cron::list(require_binding(schedules)?, request).await }
-    });
-    let schedules = scheduler.clone();
-    ops.add::<CronId, (), _, _>(CRON_REMOVE, surfaces(), move |request| {
-        let schedules = schedules.clone();
-        async move { cron::remove(require_binding(schedules)?, request).await }
-    });
-    let schedules = scheduler.clone();
-    ops.add::<CronId, (), _, _>(CRON_ENABLE, surfaces(), move |request| {
-        let schedules = schedules.clone();
-        async move { cron::enable(require_binding(schedules)?, request).await }
-    });
-    let schedules = scheduler.clone();
-    ops.add::<CronId, (), _, _>(CRON_DISABLE, surfaces(), move |request| {
-        let schedules = schedules.clone();
-        async move { cron::disable(require_binding(schedules)?, request).await }
-    });
-    ops.add::<CronId, CronOutput, _, _>(CRON_TRIGGER, surfaces(), move |request| {
-        let scheduler = scheduler.clone();
-        async move { cron::trigger(require_binding(scheduler)?, request).await }
-    });
+    ops.add(CRON_ADD, surfaces(), bind!(scheduler, cron::add))
+        .add(CRON_LIST, surfaces(), bind!(scheduler, cron::list))
+        .add(CRON_REMOVE, surfaces(), bind!(scheduler, cron::remove))
+        .add(CRON_ENABLE, surfaces(), bind!(scheduler, cron::enable))
+        .add(CRON_DISABLE, surfaces(), bind!(scheduler, cron::disable))
+        .add(CRON_TRIGGER, surfaces(), bind!(scheduler, cron::trigger));
 }
 
 #[cfg(test)]

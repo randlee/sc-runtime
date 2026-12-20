@@ -45,11 +45,11 @@ fn store_query(err: schema::StoreError) -> OpError {
     let retryable = err.code.is_retryable();
     let recovery = err.code.remediation();
     OpError::from_code(kind, code, err.message)
-    .with_suggestion(recovery)
-    .with_details(serde_json::json!({
-        "code": code,
-        "retryable": retryable,
-    }))
+        .with_suggestion(recovery)
+        .with_details(serde_json::json!({
+            "code": code,
+            "retryable": retryable,
+        }))
 }
 
 fn text_row(row: schema::WidgetRow) -> Result<RowText, OpError> {
@@ -61,7 +61,7 @@ fn text_row(row: schema::WidgetRow) -> Result<RowText, OpError> {
             STORE_RECOVERY,
         )
     })?;
-    let name = WidgetName::parse(&row.name).map_err(|_| {
+    let name = WidgetName::try_from(row.name).map_err(|_| {
         widget_error(
             ErrorKind::Internal,
             "STORE.QUERY",
@@ -70,4 +70,14 @@ fn text_row(row: schema::WidgetRow) -> Result<RowText, OpError> {
         )
     })?;
     Ok(RowText { id, name })
+}
+
+#[cfg(test)]
+#[test]
+fn stored_blank_widget_name_can_be_read() {
+    let row = schema::WidgetRow {
+        id: schema::WidgetId::from_column("legacy"),
+        name: " ".to_owned(),
+    };
+    assert_eq!(text_row(row).expect("read legacy row").name.as_str(), " ");
 }

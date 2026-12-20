@@ -324,7 +324,7 @@ where
         let retained_instance = &mut instance;
         let stores_for_cleanup = &mut retained_stores;
         let result = async move {
-            router::validate_config(&config)?;
+            let allowed_hosts = config.validate()?;
             let root = resolve_root(&app, &config)?;
             let endpoint = resolve_endpoint(&app, &config, &root)?;
             let signals = shutdown::install(control.listen_for_signals).await?;
@@ -349,7 +349,7 @@ where
                 signals,
                 serve_logger,
                 drain,
-                &config.allowed_hosts,
+                allowed_hosts,
             )
             .await
         }
@@ -369,7 +369,7 @@ async fn serve(
     signals: Option<shutdown::Signals>,
     logger: SharedCanonicalLog,
     drain_token: CancellationToken,
-    allowed_hosts: &[String],
+    allowed_hosts: Vec<axum::http::uri::Authority>,
 ) -> Result<(), RuntimeError> {
     let bind_error = |err| RuntimeError::from_transport(TransportStep::Bind, err);
     let listener = sc_transport::bind(endpoint).await.map_err(bind_error)?;
@@ -390,7 +390,7 @@ async fn serve(
         if matches!(endpoint, Endpoint::Tcp(_)) {
             allowed_hosts
         } else {
-            &[]
+            Vec::new()
         },
     );
     let router = router::with_request_tracking(router, metrics, logger);

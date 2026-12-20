@@ -3,8 +3,7 @@
 use std::sync::Arc;
 
 use api_types::{
-    CronAdd, CronId, CronInvokeError, CronInvokeErrorKind, CronJob, CronList, CronOutput,
-    CronSchedule, CronScheduleId, CronTimeout,
+    CronAdd, CronId, CronInvokeError, CronJob, CronList, CronOutput, CronSchedule, CronScheduleId,
 };
 use sc_command::{CODE_INPUT_INVALID, ErrorKind, OpError};
 use sc_cron::{Cron, CronApp, CronError, LogLevel, NewSchedule, Schedule};
@@ -79,15 +78,15 @@ pub fn open(
     value: &Value,
     database: SharedDb,
     logger: sc_command::observability::SharedCanonicalLog,
-) -> Result<Cron<SharedDb>, String> {
+) -> Result<Scheduler, sc_runtime::RuntimeError> {
     let config = if value.is_null() {
         Config::default()
     } else {
-        serde_json::from_value::<Config>(value.clone()).map_err(|error| error.to_string())?
+        serde_json::from_value::<Config>(value.clone()).map_err(startup_failure)?
     };
     database
         .apply_schema(SCHEDULES_SCHEMA)
-        .map_err(|error| error.to_string())?;
+        .map_err(startup_failure)?;
 
     let mut invokers = Invokers::new();
     for invoker in [
@@ -97,9 +96,7 @@ pub fn open(
             monty_types::ResourceLimits::default(),
         )),
     ] {
-        invokers
-            .register(invoker)
-            .map_err(|error| error.to_string())?;
+        invokers.register(invoker).map_err(startup_failure)?;
     }
     let mut cron = Cron::new(
         database,
@@ -115,20 +112,24 @@ pub fn open(
     Ok(cron)
 }
 
+fn startup_failure(error: impl std::fmt::Display) -> sc_runtime::RuntimeError {
+    sc_runtime::RuntimeError::stores_failed(
+        "CRON.STARTUP",
+        error.to_string(),
+        "check the cron configuration and SQLite database, then restart the daemon",
+        None,
+    )
+}
+
 /// The scheduler on the application's shared SQLite database.
 pub type Scheduler = Cron<SharedDb>;
 
 pub(crate) async fn add(cron: Scheduler, request: CronAdd) -> Result<CronScheduleId, OpError> {
     let job = request.job;
-    let timeout = std::time::Duration::from_secs(job.timeout.secs)
-        .checked_add(std::time::Duration::from_nanos(job.timeout.nanos.into()))
-        .ok_or_else(|| {
-            OpError::from_code(
-                ErrorKind::InvalidInput,
-                CODE_INPUT_INVALID,
-                "job timeout is too large",
-            )
-        })?;
+    let timeout = job
+        .timeout
+        .try_into()
+        .map_err(|cause| OpError::from_code(ErrorKind::InvalidInput, CODE_INPUT_INVALID, cause))?;
     let kind = JobKind::new(&job.kind).map_err(|error| {
         OpError::from_code(ErrorKind::InvalidInput, CODE_INPUT_INVALID, error.message)
     })?;
@@ -190,27 +191,14 @@ fn schedule(value: Schedule) -> CronSchedule {
         job: CronJob {
             kind: job.kind.into(),
             spec: job.spec,
-            timeout: CronTimeout {
-                secs: job.timeout.as_secs(),
-                nanos: job.timeout.subsec_nanos(),
-            },
+            timeout: job.timeout.into(),
         },
         input: value.input,
         enabled: value.enabled,
         next_due_at: value.next_due_at.to_string(),
         last_run_at: value.last_run_at.map(|timestamp| timestamp.to_string()),
         last_error: value.last_error.map(|error| CronInvokeError {
-            kind: match error.kind {
-                InvokeErrorKind::InvalidSpec => CronInvokeErrorKind::InvalidSpec,
-                InvokeErrorKind::UnknownKind => CronInvokeErrorKind::UnknownKind,
-                InvokeErrorKind::DuplicateKind => CronInvokeErrorKind::DuplicateKind,
-                InvokeErrorKind::SpawnFailed => CronInvokeErrorKind::SpawnFailed,
-                InvokeErrorKind::Exited { code } => CronInvokeErrorKind::Exited { code },
-                InvokeErrorKind::BadOutput { item } => CronInvokeErrorKind::BadOutput { item },
-                InvokeErrorKind::Panicked => CronInvokeErrorKind::Panicked,
-                InvokeErrorKind::TimedOut => CronInvokeErrorKind::TimedOut,
-                InvokeErrorKind::Cancelled => CronInvokeErrorKind::Cancelled,
-            },
+            kind: format!("{:?}", error.kind),
             message: error.message,
         }),
     }
@@ -346,7 +334,7 @@ mod tests {
                     }),
                 );
                 let mut ops = sc_command::Ops::new();
-                crate::ops::register_cron(&mut ops, Some(cron));
+                crate::ops::register_cron(&mut ops, crate::ops::Binding::Live(cron));
                 let (router, _) = ops
                     .build()
                     .expect("cron registrations")
@@ -648,10 +636,20 @@ mod wire_tests {
 
     #[test]
     fn cron_mirror_matches_live_json() {
-        for kind in [
-            InvokeErrorKind::InvalidSpec,
-            InvokeErrorKind::Exited { code: Some(7) },
-            InvokeErrorKind::BadOutput { item: 3 },
+        for (kind, expected_kind) in [
+            (InvokeErrorKind::InvalidSpec, "InvalidSpec"),
+            (
+                InvokeErrorKind::Exited { code: Some(7) },
+                "Exited { code: Some(7) }",
+            ),
+            (
+                InvokeErrorKind::Exited { code: None },
+                "Exited { code: None }",
+            ),
+            (
+                InvokeErrorKind::BadOutput { item: 3 },
+                "BadOutput { item: 3 }",
+            ),
         ] {
             let mut value: Schedule = serde_json::from_value(json!({
                 "id": 1, "name": "wire", "cron": "0 * * * * *",
@@ -665,9 +663,11 @@ mod wire_tests {
                 message: "failure".into(),
             });
             let live = serde_json::to_value(&value).expect("live wire");
+            let mut expected = live.clone();
+            expected["last_error"]["kind"] = json!(expected_kind);
             assert_eq!(
                 serde_json::to_value(schedule(value)).expect("mirror wire"),
-                live
+                expected
             );
             let input: CronAdd = serde_json::from_value(json!({
                 "name": live["name"], "cron": live["cron"], "job": live["job"], "input": live["input"]

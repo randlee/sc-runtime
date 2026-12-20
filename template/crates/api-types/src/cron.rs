@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 #[cfg(feature = "schema")]
@@ -47,8 +49,28 @@ pub struct CronJob {
 pub struct CronTimeout {
     /// Whole seconds.
     pub secs: u64,
-    /// Fractional nanoseconds.
+    /// Fractional nanoseconds, below one billion.
     pub nanos: u32,
+}
+
+impl From<Duration> for CronTimeout {
+    fn from(duration: Duration) -> Self {
+        Self {
+            secs: duration.as_secs(),
+            nanos: duration.subsec_nanos(),
+        }
+    }
+}
+
+impl TryFrom<CronTimeout> for Duration {
+    type Error = &'static str;
+
+    fn try_from(value: CronTimeout) -> Result<Self, Self::Error> {
+        if value.nanos >= 1_000_000_000 {
+            return Err("job timeout nanoseconds must be less than one billion");
+        }
+        Ok(Self::new(value.secs, value.nanos))
+    }
 }
 
 /// Identifies the schedule to remove, enable, disable, or trigger.
@@ -125,39 +147,9 @@ pub struct CronSchedule {
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema, ToSchema))]
 pub struct CronInvokeError {
     /// Machine-readable failure category.
-    pub kind: CronInvokeErrorKind,
+    pub kind: String,
     /// Explanation of the failure.
     pub message: String,
-}
-
-/// Wire representation of an invoker error category.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema, ToSchema))]
-pub enum CronInvokeErrorKind {
-    /// Job specification is invalid.
-    InvalidSpec,
-    /// No invoker is registered for the kind.
-    UnknownKind,
-    /// The kind is already registered.
-    DuplicateKind,
-    /// The job process could not be started.
-    SpawnFailed,
-    /// The process reported an unsuccessful exit.
-    Exited {
-        /// Exit code, when available.
-        code: Option<i32>,
-    },
-    /// An emitted item was invalid.
-    BadOutput {
-        /// Index of the invalid item.
-        item: usize,
-    },
-    /// The invocation panicked.
-    Panicked,
-    /// The invocation exceeded its time limit.
-    TimedOut,
-    /// The invocation was cancelled.
-    Cancelled,
 }
 
 #[cfg(feature = "cli")]
@@ -167,9 +159,54 @@ fn parse_json<T: serde::de::DeserializeOwned>(value: &str) -> Result<T, String> 
 
 #[cfg(feature = "cli")]
 fn parse_timeout(value: &str) -> Result<CronTimeout, std::num::ParseIntError> {
-    let duration = std::time::Duration::from_millis(value.parse()?);
-    Ok(CronTimeout {
-        secs: duration.as_secs(),
-        nanos: duration.subsec_nanos(),
-    })
+    Ok(Duration::from_millis(value.parse()?).into())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cron_timeout_preserves_duration_and_rejects_noncanonical_nanos() {
+        let duration = Duration::new(u64::MAX, 999_999_999);
+        assert_eq!(
+            Duration::try_from(CronTimeout::from(duration)),
+            Ok(duration)
+        );
+        assert!(
+            Duration::try_from(CronTimeout {
+                secs: 0,
+                nanos: 1_000_000_000
+            })
+            .is_err()
+        );
+    }
+
+    #[cfg(feature = "cli")]
+    #[test]
+    fn cron_add_keeps_0_6_flags() {
+        use clap::Args;
+
+        let mut command = CronAdd::augment_args(clap::Command::new("add"));
+        command.build();
+        let mut flags: Vec<_> = command
+            .get_arguments()
+            .filter_map(|arg| {
+                let flag = arg.get_long().filter(|flag| *flag != "help")?;
+                Some((flag, arg.get_default_values()))
+            })
+            .collect();
+        flags.sort_unstable_by_key(|(flag, _)| *flag);
+        assert_eq!(
+            flags,
+            [
+                ("cron", &[][..]),
+                ("input-json", &[clap::builder::OsStr::from("{}")]),
+                ("kind", &[]),
+                ("name", &[]),
+                ("spec-json", &[]),
+                ("timeout-ms", &[clap::builder::OsStr::from("60000")]),
+            ]
+        );
+    }
 }
