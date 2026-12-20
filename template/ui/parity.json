@@ -1,0 +1,5 @@
+[
+  { "op": "widget.get", "input": { "id": "$CREATED_ID" }, "compare": "kind-code" },
+  { "op": "widget.get", "input": { "id": "00000000-0000-0000-0000-000000000000" }, "compare": "kind-code" },
+  { "op": "widget.create", "input": { "name": 42 }, "compare": "kind-code" }
+]

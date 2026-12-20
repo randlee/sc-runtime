@@ -1,2 +1,5 @@
 /target
 config/local.json
+/ui/node_modules/
+/ui/dist/
+/tools/bin/
