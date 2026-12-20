@@ -10,7 +10,7 @@
 //! returns. They do not detach it. [`shutdown`](DaemonFixture::shutdown)
 //! returns [`RuntimeError`] when `run` fails or the thread panics.
 
-use crate::constants::{EXITED_BEFORE_READY, HEALTH, JOIN_PANIC, STARTUP_BUDGET};
+use crate::constants::{EXITED_BEFORE_READY, HANG_GUARD, HEALTH, JOIN_PANIC};
 use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::thread::JoinHandle;
@@ -193,19 +193,18 @@ async fn connect_ready(
     serving_rx: oneshot::Receiver<Endpoint>,
     #[cfg(test)] probe: Option<oneshot::Sender<()>>,
 ) -> Result<(Endpoint, Client), RuntimeError> {
-    let serving = tokio::time::timeout(STARTUP_BUDGET, serving_rx).await;
+    let serving = tokio::time::timeout(HANG_GUARD, serving_rx).await;
     let exited_before_ready = matches!(serving, Ok(Err(_)));
     let ready = async {
         let endpoint = serving
             .map_err(|_| {
                 RuntimeError::serve_failed(format!(
-                    "daemon did not become ready within {STARTUP_BUDGET:?}"
+                    "daemon did not become ready within {HANG_GUARD:?}"
                 ))
             })?
             .map_err(|_| RuntimeError::serve_failed(EXITED_BEFORE_READY))?;
-        let client =
-            Client::new_with_test_timeouts(endpoint.clone(), STARTUP_BUDGET, STARTUP_BUDGET)
-                .map_err(|error| RuntimeError::serve_failed(transport_cause(&error)))?;
+        let client = Client::new_with_test_timeouts(endpoint.clone(), HANG_GUARD, HANG_GUARD)
+            .map_err(|error| RuntimeError::serve_failed(transport_cause(&error)))?;
         let health = client.get::<serde::de::IgnoredAny>(HEALTH);
         #[cfg(test)]
         let health = async {
@@ -390,11 +389,11 @@ mod join_tests {
                 probe,
             }),
         ));
-        tokio::time::timeout(super::STARTUP_BUDGET, observed)
+        tokio::time::timeout(super::HANG_GUARD, observed)
             .await
             .unwrap()
             .unwrap();
-        tokio::time::timeout(super::STARTUP_BUDGET, probing)
+        tokio::time::timeout(super::HANG_GUARD, probing)
             .await
             .unwrap()
             .unwrap();
@@ -403,7 +402,7 @@ mod join_tests {
             "fixture completed before the listener served"
         );
         release.send(()).unwrap();
-        let fixture = tokio::time::timeout(super::STARTUP_BUDGET, fixture)
+        let fixture = tokio::time::timeout(super::HANG_GUARD, fixture)
             .await
             .unwrap()
             .unwrap()
