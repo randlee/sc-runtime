@@ -79,15 +79,15 @@ pub fn open(
     value: &Value,
     database: SharedDb,
     logger: sc_command::observability::SharedCanonicalLog,
-) -> Result<Cron<SharedDb>, String> {
+) -> Result<Scheduler, sc_runtime::RuntimeError> {
     let config = if value.is_null() {
         Config::default()
     } else {
-        serde_json::from_value::<Config>(value.clone()).map_err(|error| error.to_string())?
+        serde_json::from_value::<Config>(value.clone()).map_err(startup_failure)?
     };
     database
         .apply_schema(SCHEDULES_SCHEMA)
-        .map_err(|error| error.to_string())?;
+        .map_err(startup_failure)?;
 
     let mut invokers = Invokers::new();
     for invoker in [
@@ -97,9 +97,7 @@ pub fn open(
             monty_types::ResourceLimits::default(),
         )),
     ] {
-        invokers
-            .register(invoker)
-            .map_err(|error| error.to_string())?;
+        invokers.register(invoker).map_err(startup_failure)?;
     }
     let mut cron = Cron::new(
         database,
@@ -113,6 +111,15 @@ pub fn open(
         cron = cron.with_max_schedules(limit);
     }
     Ok(cron)
+}
+
+fn startup_failure(error: impl std::fmt::Display) -> sc_runtime::RuntimeError {
+    sc_runtime::RuntimeError::stores_failed(
+        "CRON.STARTUP",
+        error.to_string(),
+        "check the cron configuration and SQLite database, then restart the daemon",
+        None,
+    )
 }
 
 /// The scheduler on the application's shared SQLite database.
@@ -346,7 +353,7 @@ mod tests {
                     }),
                 );
                 let mut ops = sc_command::Ops::new();
-                crate::ops::register_cron(&mut ops, Some(cron));
+                crate::ops::register_cron(&mut ops, crate::ops::Binding::Live(cron));
                 let (router, _) = ops
                     .build()
                     .expect("cron registrations")

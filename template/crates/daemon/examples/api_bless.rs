@@ -1,6 +1,6 @@
 //! Writes the generated project's API snapshots.
 
-use std::io::Write;
+use std::{fs, io, path::Path};
 
 #[path = "../tests/support/snapshots.rs"]
 mod snapshots;
@@ -24,19 +24,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
-fn write(path: &std::path::Path, text: &str, only_missing: bool) -> std::io::Result<()> {
-    let mut temporary = tempfile::NamedTempFile::new_in(snapshots::api_dir())?;
-    temporary.write_all(text.as_bytes())?;
+fn write(path: &Path, text: &str, only_missing: bool) -> io::Result<()> {
+    if only_missing && path.exists() {
+        return Ok(());
+    }
+    let staging = tempfile::tempdir_in(snapshots::api_dir())?;
+    let snapshot = staging.path().join("snapshot");
+    fs::write(&snapshot, text)?;
     if only_missing {
-        match temporary.persist_noclobber(path) {
-            Ok(_) => Ok(()),
-            Err(error) if error.error.kind() == std::io::ErrorKind::AlreadyExists => Ok(()),
-            Err(error) => Err(error.error),
+        match fs::hard_link(snapshot, path) {
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => Ok(()),
+            result => result,
         }
     } else {
-        temporary
-            .persist(path)
-            .map(|_| ())
-            .map_err(|error| error.error)
+        fs::rename(snapshot, path)
     }
 }

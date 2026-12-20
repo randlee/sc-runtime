@@ -177,16 +177,7 @@ impl Membership {
                 }
             }
             for column in side.columns() {
-                let Some((table, field)) = column.split_once('.') else {
-                    return Err(MembershipError::new(format!(
-                        "column {column} is not table.column"
-                    )));
-                };
-                if table.is_empty() || field.is_empty() || field.contains('.') {
-                    return Err(MembershipError::new(format!(
-                        "column {column} is not table.column"
-                    )));
-                }
+                let ColumnRef { table, .. } = ColumnRef::parse(column)?;
                 let on_engine = self.shared.iter().any(|name| name == table)
                     || side.tables().iter().any(|name| name == table);
                 if !on_engine {
@@ -197,6 +188,24 @@ impl Membership {
             }
         }
         Ok(())
+    }
+}
+
+struct ColumnRef<'a> {
+    table: &'a str,
+    field: &'a str,
+}
+
+impl<'a> ColumnRef<'a> {
+    fn parse(name: &'a str) -> Result<Self, MembershipError> {
+        let column = name
+            .split_once('.')
+            .map(|(table, field)| Self { table, field });
+        column
+            .filter(|column| {
+                !column.table.is_empty() && !column.field.is_empty() && !column.field.contains('.')
+            })
+            .ok_or_else(|| MembershipError::new(format!("column {name} is not table.column")))
     }
 }
 

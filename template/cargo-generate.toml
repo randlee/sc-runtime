@@ -41,13 +41,9 @@ type = "string"
 prompt = "Licence?"
 default = "MIT"
 
-[conditional.'mcp == true']
-ignore = ["crates/daemon/src/mcp-presentation/false.rs"]
-
 [conditional.'mcp == false']
 ignore = [
     "crates/daemon/src/mcp.rs",
-    "crates/daemon/src/mcp-presentation/true.rs",
     "api/mcp-tools.json",
     "crates/cli/tests/widget_mcp.rs",
 ]
