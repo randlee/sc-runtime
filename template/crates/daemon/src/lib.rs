@@ -4,7 +4,13 @@
 //! not check the widget database. `GET /ready` probes the configured stores.
 
 {% if mcp %}#[cfg(feature = "mcp")] pub mod mcp;{% endif %}
-include!("mcp-presentation/{{mcp}}.rs");
+#[cfg(feature = "mcp")]
+use mcp::WidgetServer as Server;
+#[cfg(not(feature = "mcp"))]
+type Server = ();
+
+/// Whether this build registers MCP tools.
+pub const MCP_ENABLED: bool = cfg!(feature = "mcp");
 pub mod agent_error;
 pub mod composition;
 #[cfg(feature = "cron")]

@@ -21,7 +21,7 @@ render_default = runpy.run_path(str(Path(__file__).with_name("test_cron_schema.p
 
 
 class CronEnvironmentTests(unittest.TestCase):
-    def test_mcp_service_constructor_accepts_stores_with_cron_enabled(self):
+    def test_production_mcp_composition_with_cron_enabled(self):
         driver = runpy.run_path(str(ROOT / "scripts/new_project.py"))
         with tempfile.TemporaryDirectory(prefix="cron-mcp-service-") as temporary:
             base = Path(temporary)
@@ -33,16 +33,7 @@ class CronEnvironmentTests(unittest.TestCase):
             app = base / "app"
             cargo_generate(ROOT, app, "cron-mcp-service", values)
             driver["apply_checkout_patch"](app, ROOT)
-            for command in (
-                [
-                    "cargo",
-                    "test",
-                    "-p",
-                    "cron-mcp-service-daemon",
-                    "--lib",
-                    "mcp::tests::mcp_service_has_a_feature_stable_stores_constructor",
-                    "--all-features",
-                ],
+            result = run_generation(
                 [
                     "cargo",
                     "test",
@@ -54,16 +45,14 @@ class CronEnvironmentTests(unittest.TestCase):
                     "--features",
                     "daemon/cron",
                 ],
-            ):
-                result = run_generation(
-                    command,
-                    cwd=app,
-                    timeout=900,
-                    check=False,
-                    text=True,
-                    capture_output=True,
-                )
-                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                cwd=app,
+                timeout=900,
+                check=False,
+                text=True,
+                capture_output=True,
+            )
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertRegex(result.stdout, r"test result: ok\. [1-9][0-9]* passed")
 
     def test_cron_requires_sqlite_layout_in_answers_schema(self):
         driver = runpy.run_path(str(ROOT / "scripts/new_project.py"))

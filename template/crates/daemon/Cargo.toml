@@ -16,8 +16,15 @@ default = [{% if mcp %}"mcp"{% endif %}]
 default = ["general-db"{% if cron %}, "cron"{% endif %}{% if mcp %}, "mcp"{% endif %}]
 {% endif %}
 general-db = []
-mcp = [{% if mcp %}"dep:rmcp"{% endif %}]
+{% if mcp %}
+mcp = ["dep:rmcp"]
+{% endif %}
 cron = ["dep:sc-cron", "dep:sc-invoke", "dep:monty-invoke", "dep:monty-types", "dep:async-trait", "dep:tokio-util"]
+
+{% unless mcp %}
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(feature, values("mcp"))'] }
+{% endunless %}
 
 [dependencies]
 api-types = { path = "../api-types", version = "0.1.1", features = ["schema"] }

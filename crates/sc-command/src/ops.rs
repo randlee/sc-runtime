@@ -183,9 +183,9 @@ impl<S: Send + Sync + 'static> Ops<S> {
     /// another name, or names collide after translation to MCP tool names.
     pub fn build(self) -> Result<Built<S>, OpError> {
         match self.duplicate {
-            Some(name) => Err(OpError::new(
+            Some(name) => Err(OpError::from_code(
                 ErrorKind::InvalidInput,
-                sc_observability_types::ErrorCode::new_static("OPS.DUPLICATE_NAME"),
+                crate::DUPLICATE_NAME_CODE,
                 name.as_str(),
             )),
             None => Ok(self.built),

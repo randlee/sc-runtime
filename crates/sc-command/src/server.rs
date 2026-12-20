@@ -2,7 +2,7 @@
 
 #![cfg(feature = "server")]
 
-use crate::constants::SERIALIZATION_RECOVERY;
+use crate::constants::{SERIALIZATION_MESSAGE, SERIALIZATION_RECOVERY};
 
 use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
@@ -81,7 +81,7 @@ where
         let failed = !envelope.is_ok();
         let value = serde_json::to_value(&envelope).map_err(|error| {
             McpError::internal_error(
-                "response envelope could not be serialized",
+                SERIALIZATION_MESSAGE,
                 Some(serde_json::json!({
                     "code": SERIALIZATION_CODE,
                     "cause": error.to_string(),
@@ -122,18 +122,12 @@ fn json_response(status: StatusCode, body: Vec<u8>) -> Response {
 }
 
 fn failure_body(error: &serde_json::Error) -> Vec<u8> {
-    serde_json::json!({
-        "version": crate::ENVELOPE_VERSION,
-        "ok": false,
-        "data": null,
-        "error": {
-            "kind": ErrorKind::Internal.to_string(),
-            "code": SERIALIZATION_CODE,
-            "message": "response envelope could not be serialized",
-            "details": {"cause": error.to_string()},
-            "suggested_action": SERIALIZATION_RECOVERY,
-        }
-    })
-    .to_string()
-    .into_bytes()
+    let error = OpError::from_code(
+        ErrorKind::Internal,
+        SERIALIZATION_CODE,
+        SERIALIZATION_MESSAGE,
+    )
+    .with_details(serde_json::json!({ "cause": error.to_string() }))
+    .with_suggestion(SERIALIZATION_RECOVERY);
+    serde_json::to_vec(&Envelope::<()>::failure(error)).unwrap_or_default()
 }

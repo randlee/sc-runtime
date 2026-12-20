@@ -1,5 +1,8 @@
 //! Application-owned assembly shared by production main and composition tests.
-use std::io::Write;
+use std::{future::Future, io::Write};
+
+use sc_runtime::{DaemonBuilder, NeedRoutes, Ready, RuntimeError};
+use utoipa_axum::router::OpenApiRouter;
 #[cfg(feature = "cron")]
 use tokio_util::sync::CancellationToken;
 
@@ -25,41 +28,26 @@ pub async fn run(
     )>();
     #[cfg(feature = "cron")]
     let mut cron_failure = None;
-    let builder = sc_runtime::Daemon::builder(transport_name, &config.daemon)
+    let builder = wire(sc_runtime::Daemon::builder(transport_name, &config.daemon)
         .logger(observability.logger())
         .stores(move || async move {
             let stores = crate::open_stores(targets).await?;
             #[cfg(feature = "cron")]
+            let cron = crate::cron::open(&cron_config, stores.sqlite_database(), cron_logger)?;
+            let state = RuntimeStores::new(
+                stores,
+                #[cfg(feature = "cron")]
+                Some(cron.clone()),
+            )?;
+            #[cfg(feature = "cron")]
             {
-                let cron = crate::cron::open(&cron_config, stores.sqlite_database(), cron_logger)
-                    .map_err(|error| {
-                        sc_runtime::RuntimeError::stores_failed(
-                            "CRON.STARTUP",
-                            error,
-                            "correct cron configuration and restart the daemon",
-                            None,
-                        )
-                    })?;
-                let http = crate::ops::build(stores.clone(), Some(cron.clone()))
-                    .map_err(operations_failed)?.http;
                 let cancel = CancellationToken::new();
-                let worker_cron = cron.clone();
                 let worker_cancel = cancel.clone();
-                let worker = tokio::spawn(async move { worker_cron.run(worker_cancel).await });
+                let worker = tokio::spawn(async move { cron.run(worker_cancel).await });
                 let _ = worker_tx.send((cancel, worker));
-                Ok(RuntimeStores {
-                    stores, http,
-                    #[cfg(feature = "mcp")] cron,
-                })
             }
-            #[cfg(not(feature = "cron"))]
-            {
-                let http = crate::ops::build(stores.clone()).map_err(operations_failed)?.http;
-                Ok(RuntimeStores { stores, http })
-            }
-        })
-        .routes(|state: RuntimeStores| crate::routes::router(state.stores, state.http));
-    {% if mcp %}#[cfg(feature = "mcp")] let builder = builder.mcp(crate::mcp::runtime_service);{% endif %}
+            Ok(state)
+        }));
     #[cfg(feature = "cron")]
     {
         let result = builder
@@ -68,7 +56,7 @@ pub async fn run(
                     cancel.cancel();
                     match worker.await {
                         Ok(Ok(())) => {}
-                        Ok(Err(error)) => cron_failure = Some(format!("{error:?}")),
+                        Ok(Err(error)) => cron_failure = Some(error.to_string()),
                         Err(error) => cron_failure = Some(format!("cron worker failed: {error}")),
                     }
                 }
@@ -88,17 +76,70 @@ pub async fn run(
     }
 }
 
+/// Adds the application's HTTP routes and optional MCP service to the runtime.
+pub fn wire<F, Fut>(
+    builder: DaemonBuilder<NeedRoutes, RuntimeStores, F>,
+) -> DaemonBuilder<Ready, RuntimeStores, F, fn(RuntimeStores) -> OpenApiRouter>
+where
+    F: FnOnce() -> Fut + Send + 'static,
+    Fut: Future<Output = Result<RuntimeStores, RuntimeError>> + Send + 'static,
+{
+    let routes = RuntimeStores::routes as fn(RuntimeStores) -> OpenApiRouter;
+    #[cfg(feature = "mcp")]
+    {
+        let builder = builder.routes(routes);
+        {% if mcp %}#[cfg(feature = "mcp")] let builder = builder.mcp(crate::mcp::runtime_service);{% endif %}
+        builder
+    }
+    #[cfg(not(feature = "mcp"))]
+    {
+        builder.routes(routes)
+    }
+}
+
+/// The stores and registered presentations shared by the running application.
 #[derive(Clone)]
-pub(crate) struct RuntimeStores {
-    pub(crate) stores: service::Stores,
-    pub(crate) http: utoipa_axum::router::OpenApiRouter,
-    #[cfg(all(feature = "cron", feature = "mcp"))]
-    pub(crate) cron: crate::cron::Scheduler,
+pub struct RuntimeStores {
+    stores: service::Stores,
+    http: OpenApiRouter,
+    #[cfg(feature = "mcp")]
+    pub(crate) tools: rmcp::handler::server::router::tool::ToolRouter<crate::Server>,
+}
+
+impl RuntimeStores {
+    /// Registers the operations once against the opened application stores.
+    ///
+    /// # Errors
+    /// Returns the startup error if the operation names collide.
+    pub fn new(
+        stores: service::Stores,
+        #[cfg(feature = "cron")] cron: Option<crate::cron::Scheduler>,
+    ) -> Result<Self, RuntimeError> {
+        let built = crate::ops::build(
+            stores.clone(),
+            #[cfg(feature = "cron")]
+            cron,
+        )
+        .map_err(operations_failed)?;
+        Ok(Self {
+            stores,
+            http: built.http,
+            #[cfg(feature = "mcp")]
+            tools: built.tools,
+        })
+    }
+
+    fn routes(self) -> OpenApiRouter {
+        crate::routes::router(self.stores, self.http)
+    }
 }
 
 fn operations_failed(error: sc_command::OpError) -> sc_runtime::RuntimeError {
     sc_runtime::RuntimeError::stores_failed(
-        "OPS.DUPLICATE_NAME", error.to_string(), "use distinct operation names", None,
+        sc_command::DUPLICATE_NAME_CODE,
+        error.to_string(),
+        "use distinct operation names",
+        None,
     )
 }
 
