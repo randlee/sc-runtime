@@ -29,12 +29,3 @@ tests. They compare the live migrated schema with `crates/schema/membership.toml
 Cargo package names use `<project-name>-<crate-directory>`. For example,
 `cargo test -p widget-app-api-types` selects the package in
 `crates/api-types`. Use `api_types` in Rust imports.
-
-{% if mcp_app %}
-## MCP App View
-
-The View reuses the widget form through `mcpClient` and calls existing tools;
-it has no list operation. A list operation added to a View must accept `limit`
-and `cursor` and return `next_cursor`. Run `just build-view` before compiling
-the daemon after changing the embedded View.
-{% endif %}
