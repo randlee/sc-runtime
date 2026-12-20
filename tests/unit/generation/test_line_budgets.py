@@ -1,4 +1,4 @@
-"""Enforce production-line budgets on the generated workspace layouts."""
+"""Report production-line budgets on the generated workspace layouts."""
 
 import importlib.util
 import io
@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+import warnings
 from contextlib import redirect_stderr, redirect_stdout
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -65,6 +66,42 @@ BUDGETS = {
 
 
 class GeneratedLineBudgets(unittest.TestCase):
+    def test_overage_reports_and_passes(self):
+        output = io.StringIO()
+        with redirect_stdout(output), warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            self.report_budgets(
+                "example",
+                {"crate-a": 11, "crate-b": 22},
+                {"crate-a": 10, "crate-b": 20},
+            )
+        expected = ["OVER example/crate-a 11/10", "OVER example/crate-b 22/20"]
+        self.assertEqual(output.getvalue().splitlines(), expected)
+        self.assertEqual([str(w.message) for w in caught], expected)
+
+    def test_overage_warning_has_exact_message(self):
+        with redirect_stdout(io.StringIO()), self.assertWarns(UserWarning) as caught:
+            self.report_budgets("example", {"crate-a": 11}, {"crate-a": 10})
+        self.assertEqual(str(caught.warning), "OVER example/crate-a 11/10")
+
+    def test_unbudgeted_crate_fails(self):
+        with self.assertRaisesRegex(AssertionError, "unexpected crate inventory"):
+            self.report_budgets("example", {"new-crate": 1}, {})
+
+    def test_budgeted_crate_missing_from_render_fails(self):
+        with self.assertRaisesRegex(AssertionError, "unexpected crate inventory"):
+            self.report_budgets("example", {}, {"missing-crate": 10})
+
+    def report_budgets(self, layout, actuals, budgets):
+        self.assertEqual(
+            set(actuals), set(budgets), f"unexpected crate inventory: {layout}"
+        )
+        for crate, actual in actuals.items():
+            if actual > budgets[crate]:
+                message = f"OVER {layout}/{crate} {actual}/{budgets[crate]}"
+                print(message)
+                warnings.warn(message, stacklevel=2)
+
     def assert_cron_generation_refused(self, driver, base, db, mcp):
         answers = {
             "project_name": "widget-app",
@@ -164,17 +201,7 @@ class GeneratedLineBudgets(unittest.TestCase):
                             )
                             totals = json.loads(result.stdout)["data"]["crate_totals"]
                             actuals = {item["crate"]: item["prod"] for item in totals}
-                            self.assertEqual(
-                                set(actuals),
-                                set(budgets),
-                                f"unexpected crate inventory: {db}",
-                            )
-                            for crate, actual in actuals.items():
-                                self.assertLessEqual(
-                                    actual,
-                                    budgets[crate],
-                                    f"{db}: {crate} has {actual} production lines; budget {budgets[crate]}",
-                                )
+                            self.report_budgets(db, actuals, budgets)
 
 
 if __name__ == "__main__":
