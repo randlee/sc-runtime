@@ -192,6 +192,7 @@ ADR-RUN-0203 and ADR-RUN-0402 `Active`.
 | Id | Title | Status |
 |---|---|---|
 | ADR-RUN-0001 | Framework instantiates, project wires; no command registry | Active |
+| ADR-RUN-0028 | `Daemon::builder()` is the single assembly point | Active |
 | ADR-RUN-0002 | Thin template; crates published and named by version | Active |
 | ADR-RUN-0003 | Crate dependency graph and the `server` cargo feature | Active |
 | ADR-RUN-0004 | `sc-observability` is initialised by the project, not wrapped | Active |
@@ -313,15 +314,20 @@ This documentation amendment claims no implementation, QA or publication pass.
 ## ADR-RUN-0001: Framework instantiates, project wires; no command registry
 
 **Status:** Active  
+**Version:** 1.1.0  
 **Decision Date:** 2026-09-19  
-**Source:** sc-runtime design, 2026-09-19: the principle was stated by the owner; replacing the command registry with shared service functions is a design recommendation accepted for sprint planning  
-**Amends:** SC scaffold ADR-013 (single assembly point / command registry)  
 
 ### Context
 
-`sc-runtime` is a `cargo-generate` template plus five published library crates
-(`sc-config`, `sc-transport`, `sc-command`, `sc-runtime`, `sc-cron`) that together give a
-new project a working daemon: an Axum HTTP server, an MCP server (the `rmcp`
+Source: sc-runtime design, 2026-09-19: the principle was stated by the owner;
+replacing the command registry with shared service functions is a design
+recommendation accepted for sprint planning. This ADR amends SC scaffold
+ADR-013 (single assembly point / command registry). The single assembly point
+is recorded in [ADR-RUN-0028](architecture.md).
+
+`sc-runtime` is a `cargo-generate` template plus the published library crates
+of the workspace (the member table of [REQ-RUN-0001](staging/REQ-RUN-0001/requirements.md))
+that together give a new project a working daemon: an Axum HTTP server, an MCP server (the `rmcp`
 crate), a clap CLI and sqlx stores. Every operation of such a project must be
 reachable from three surfaces: a REST route, an MCP tool and a CLI command.
 
@@ -348,31 +354,18 @@ command is. A project could then do only what the wrappers expose.
    command (`cli` crate, clap derive) MUST each be written with that library's
    own derive or macro. Each MUST only deserialise into the `api-types` struct
    and call the service function (the CLI reaches it over HTTP).
-3. `sc_runtime::Daemon::builder()` in `crates/sc-runtime` is the single
-   assembly point. It MUST do assembly only, in this order: take the config the
-   project already loaded; resolve the instance root and take the
-   `<instance-root>/daemon.lock` singleton; call the project's stores closure;
-   merge the project's router, the OpenAPI document route, a health route and
-   the MCP service if one was given; bind the listener through `sc-transport`
-   and serve with graceful shutdown on SIGINT and SIGTERM.
+3. Moved to [ADR-RUN-0028](architecture.md): the single assembly point.
 4. The workspace library crates MUST NOT contain a command registry, a proc-macro,
    a code generator, or a public type that wraps or re-exports an Axum, rmcp or
    sqlx type.
-5. The project MUST pass the builder an ordinary `utoipa_axum::OpenApiRouter`
-   and, optionally, an ordinary rmcp service, each returned from a closure.
-6. `Stores` is a plain struct defined by the project. `sc-runtime` MUST NOT
-   inspect it; it MUST only hand the value returned by the stores closure to
-   the project's routes closure and MCP closure.
+5. Moved to [ADR-RUN-0028](architecture.md).
+6. Moved to [ADR-RUN-0028](architecture.md).
 
-`<instance-root>` is the per-application, per-user directory resolved by
-sc-transport, or an explicitly supplied path; its default location is
-undecided ([REQ-TRN-0002](sc-transport/requirements.md)).
+### Rationale
 
-The builder method names are `stores`, `routes`, `mcp`, and `run`.
-`Daemon::builder` takes `&sc_transport::AppName`. v0.1 binds exactly one
-listener. `TransportConfig` is `#[non_exhaustive]` and has no
-`additional_endpoints` field ([REQ-RT-0001](sc-runtime/requirements.md)).
-There is one `axum::Router`, served on that listener.
+Each library keeps its own derive or macro, so a project can do anything Axum,
+rmcp or clap can do, and this repository maintains no wrapper types, macro or
+code generator.
 
 ### Consequences
 
@@ -399,7 +392,7 @@ sc-lint project and is not built in this repository
 
 ### Implementation
 
-**Enforced by:** `arch-qa` review of each change against the six points above.
+Enforced by: `arch-qa` review of each change against the points above and [ADR-RUN-0028](architecture.md).
 That review is the mechanism for point 4's ban on public types that wrap or
 re-export an Axum, rmcp or sqlx type, because `sc-lint-boundary` has no
 wrapper-type analysis; [NFR-RUN-0003](requirements.md) (the repository contains no command
@@ -416,10 +409,90 @@ crate's exported items a visible manifest change for that review.
   macro system, generator or wrapper type.
 - [REQ-RUN-0201](requirements.md): one operation reaches SQL from REST, MCP and the CLI only
   through one service function.
+- [ADR-RUN-0028](architecture.md): the single assembly point, split from this ADR (points 3, 5 and 6).
 - [REQ-RT-0001](sc-runtime/requirements.md): the builder and its fixed step order.
 - [REQ-RT-0003](sc-runtime/requirements.md): `Stores` is an opaque generic parameter.
 - [REQ-TRN-0002](sc-transport/requirements.md): how `sc-transport` resolves the instance
   root.
+
+---
+
+## ADR-RUN-0028: `Daemon::builder()` is the single assembly point
+
+**Status:** Active  
+**Version:** 1.0.0  
+**Created:** 2026-12-20  
+**Last Updated:** 2026-12-20  
+**Owner:** sc-runtime maintainers  
+**Decision Date:** 2026-09-19  
+
+### Context
+
+Split from [ADR-RUN-0001](architecture.md) points 3, 5 and 6 (sc-runtime
+design, 2026-09-19), which amend SC scaffold ADR-013.
+
+A new project's daemon must be put together from the config the project
+loaded, the `<instance-root>/daemon.lock` singleton, the project's stores, its
+routes and MCP service, and a listener. The earlier scaffold plan called for a
+single assembly point where the daemon is put together, and also for a typed
+command registry; ADR-RUN-0001 keeps the single assembly point and drops the
+registry. The problem is where and how that assembly happens when the
+framework must not stand between the project and Axum or rmcp: no wrapper
+types, and no framework opinion about the project's stores.
+
+### Decision
+
+1. `sc_runtime::Daemon::builder()` in `crates/sc-runtime` is the single
+   assembly point. It MUST do assembly only, in this order: take the config the
+   project already loaded; resolve the instance root and take the
+   `<instance-root>/daemon.lock` singleton; call the project's stores closure;
+   merge the project's router, the OpenAPI document route, a health route and
+   the MCP service if one was given; bind the listener through `sc-transport`
+   and serve with graceful shutdown on SIGINT and SIGTERM.
+2. The project MUST pass the builder an ordinary `utoipa_axum::OpenApiRouter`
+   and, optionally, an ordinary rmcp service, each returned from a closure.
+3. `Stores` is a plain struct defined by the project. `sc-runtime` MUST NOT
+   inspect it; it MUST only hand the value returned by the stores closure to
+   the project's routes closure and MCP closure.
+
+`<instance-root>` is the per-application, per-user directory resolved by
+sc-transport, or an explicitly supplied path; its default location is
+undecided ([REQ-TRN-0002](sc-transport/requirements.md)).
+
+The builder method names are `stores`, `routes`, `mcp`, and `run`.
+`Daemon::builder` takes `&sc_transport::AppName`. v0.1 binds exactly one
+listener. `TransportConfig` is `#[non_exhaustive]` and has no
+`additional_endpoints` field ([REQ-RT-0001](sc-runtime/requirements.md)).
+There is one `axum::Router`, served on that listener.
+
+### Rationale
+
+One place assembles the daemon in a fixed order, and the project hands it
+ordinary Axum and rmcp values, so the framework adds no wrapper around those
+libraries and never looks inside the project's `Stores`.
+
+### Consequences
+
+Positive: the project's router, MCP service and `Stores` stay ordinary Rust
+values that the project builds with each library's own API, and every daemon
+starts in the same order.
+
+Negative: the project cannot change the assembly order, and v0.1 serves one
+`axum::Router` on exactly one listener.
+
+### Alternatives Considered
+
+- A typed command registry from which the framework generates the REST, MCP
+  and CLI adapters and assembles the daemon. Rejected in
+  [ADR-RUN-0001](architecture.md) because it needs wrapper types and a
+  generator maintained here, and limits projects to what the wrappers expose.
+
+### Related Documents
+
+- [ADR-RUN-0001](architecture.md): operations, the three surfaces and no command registry; this ADR was split from it.
+- [REQ-RT-0001](sc-runtime/requirements.md): the builder and its fixed step order.
+- [REQ-RT-0003](sc-runtime/requirements.md): `Stores` is an opaque generic parameter.
+- [REQ-TRN-0002](sc-transport/requirements.md): instance root resolution.
 
 ---
 
