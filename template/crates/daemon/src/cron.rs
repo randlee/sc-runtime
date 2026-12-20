@@ -198,8 +198,19 @@ fn schedule(value: Schedule) -> CronSchedule {
         next_due_at: value.next_due_at.to_string(),
         last_run_at: value.last_run_at.map(|timestamp| timestamp.to_string()),
         last_error: value.last_error.map(|error| CronInvokeError {
-            kind: format!("{:?}", error.kind),
-            message: error.message,
+            kind: match &error.kind {
+                InvokeErrorKind::InvalidSpec => "invalid_spec",
+                InvokeErrorKind::UnknownKind => "unknown_kind",
+                InvokeErrorKind::DuplicateKind => "duplicate_kind",
+                InvokeErrorKind::SpawnFailed => "spawn_failed",
+                InvokeErrorKind::Exited { .. } => "exited",
+                InvokeErrorKind::BadOutput { .. } => "bad_output",
+                InvokeErrorKind::Panicked => "panicked",
+                InvokeErrorKind::TimedOut => "timed_out",
+                InvokeErrorKind::Cancelled => "cancelled",
+            }
+            .into(),
+            message: error.to_string(),
         }),
     }
 }
@@ -637,19 +648,16 @@ mod wire_tests {
     #[test]
     fn cron_mirror_matches_live_json() {
         for (kind, expected_kind) in [
-            (InvokeErrorKind::InvalidSpec, "InvalidSpec"),
-            (
-                InvokeErrorKind::Exited { code: Some(7) },
-                "Exited { code: Some(7) }",
-            ),
-            (
-                InvokeErrorKind::Exited { code: None },
-                "Exited { code: None }",
-            ),
-            (
-                InvokeErrorKind::BadOutput { item: 3 },
-                "BadOutput { item: 3 }",
-            ),
+            (InvokeErrorKind::InvalidSpec, "invalid_spec"),
+            (InvokeErrorKind::UnknownKind, "unknown_kind"),
+            (InvokeErrorKind::DuplicateKind, "duplicate_kind"),
+            (InvokeErrorKind::SpawnFailed, "spawn_failed"),
+            (InvokeErrorKind::Exited { code: Some(7) }, "exited"),
+            (InvokeErrorKind::Exited { code: None }, "exited"),
+            (InvokeErrorKind::BadOutput { item: 3 }, "bad_output"),
+            (InvokeErrorKind::Panicked, "panicked"),
+            (InvokeErrorKind::TimedOut, "timed_out"),
+            (InvokeErrorKind::Cancelled, "cancelled"),
         ] {
             let mut value: Schedule = serde_json::from_value(json!({
                 "id": 1, "name": "wire", "cron": "0 * * * * *",
@@ -658,6 +666,7 @@ mod wire_tests {
                 "last_run_at": "2025-12-31T23:59:59Z", "last_error": null
             }))
             .expect("schedule wire");
+            let expected_message = format!("{kind:?}: failure");
             value.last_error = Some(InvokeError {
                 kind,
                 message: "failure".into(),
@@ -665,6 +674,7 @@ mod wire_tests {
             let live = serde_json::to_value(&value).expect("live wire");
             let mut expected = live.clone();
             expected["last_error"]["kind"] = json!(expected_kind);
+            expected["last_error"]["message"] = json!(expected_message);
             assert_eq!(
                 serde_json::to_value(schedule(value)).expect("mirror wire"),
                 expected

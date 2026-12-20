@@ -67,10 +67,10 @@ pub async fn run(
                 }
             })
             .await;
-        if let Some(error) = cron_failure {
-            return Err(format!("CRON.WORKER_FAILED {error}"));
-        }
-        result.map_err(|error| crate::agent_error::runtime_error(&error))
+        finish_cron(
+            result.map_err(|error| crate::agent_error::runtime_error(&error)),
+            cron_failure,
+        )
     }
     #[cfg(not(feature = "cron"))]
     {
@@ -79,6 +79,22 @@ pub async fn run(
             .await
             .map_err(|error| crate::agent_error::runtime_error(&error))
     }
+}
+
+#[cfg(feature = "cron")]
+fn finish_cron(primary: Result<(), String>, worker: Option<String>) -> Result<(), String> {
+    if let Some(cause) = worker {
+        let worker = crate::agent_error::format_agent_error(
+            "CRON.WORKER_FAILED",
+            cause,
+            "inspect the cron worker failure and restart the daemon",
+        );
+        return Err(match primary {
+            Ok(()) => worker,
+            Err(primary) => format!("{primary}; {worker}"),
+        });
+    }
+    primary
 }
 
 /// Loads the project configuration and resolves the optional web UI directory.
@@ -262,7 +278,7 @@ fn readiness_line(endpoint: &sc_transport::Endpoint) -> String {
 
 /// Prints readiness after the runtime has bound its listener.
 pub fn report_bound(endpoint: sc_transport::Endpoint) {
-    println!("{}", readiness_line(&endpoint));
+    let _ = writeln!(std::io::stdout(), "{}", readiness_line(&endpoint));
     let _ = std::io::stdout().flush();
 }
 
@@ -339,17 +355,53 @@ mod startup_tests {
         assert_eq!(ui, expected);
     }
 
+    #[tokio::test]
+    async fn endpoint_resolution_does_not_create_instance_directory() {
+        const CHILD: &str = "SC_ENDPOINT_CHECK_CHILD";
+        if std::env::var_os(CHILD).is_some() {
+            let resolved =
+                super::endpoint(Some("tcp:127.0.0.1:0".into())).expect("endpoint resolution");
+            assert_eq!(resolved.to_string(), "tcp:127.0.0.1:0");
+            assert!(!std::path::Path::new("not-created").exists());
+            return;
+        }
+        let root = tempfile::tempdir().expect("temp working directory");
+        std::fs::create_dir(root.path().join("config")).expect("config directory");
+        let mut config: serde_json::Value =
+            serde_json::from_str(include_str!("../../../config/default.json")).expect("config");
+        config["instance_root"] = serde_json::json!(root.path().join("not-created"));
+        std::fs::write(root.path().join("config/default.json"), config.to_string())
+            .expect("config");
+        let output = tokio::time::timeout(
+            std::time::Duration::from_secs(1800),
+            tokio::process::Command::new(std::env::current_exe().expect("test executable"))
+                .args(["--exact", "composition::startup_tests::endpoint_resolution_does_not_create_instance_directory"])
+                .current_dir(root.path()).env_clear().env(CHILD, "1")
+                .kill_on_drop(true).output(),
+        ).await.expect("hang-only guard: endpoint test child").expect("endpoint test child");
+        assert!(
+            output.status.success(),
+            "{}{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert!(!root.path().join("not-created").exists());
+    }
+
+    #[cfg(feature = "cron")]
     #[test]
-    fn endpoint_resolution_does_not_create_instance_directory() {
-        let root = tempfile::tempdir().expect("temp root");
-        let missing = root.path().join("not-created");
-        let app = sc_transport::AppName::new("example").expect("app");
-        let mut config = sc_transport::TransportConfig::default();
-        config.instance_root = Some(missing.clone());
-        config.endpoint = Some("tcp:127.0.0.1:0".parse().expect("endpoint"));
-        let resolved =
-            sc_transport::resolve_endpoint(&app, None, None, &config).expect("endpoint resolution");
-        assert_eq!(resolved.to_string(), "tcp:127.0.0.1:0");
-        assert!(!missing.exists());
+    fn cron_failure_preserves_the_primary_and_has_recovery() {
+        let primary = "RUNTIME.BIND_FAILED occupied — choose another endpoint".to_owned();
+        let worker = "CRON.WORKER_FAILED worker failed — inspect the cron worker failure and restart the daemon";
+        assert_eq!(
+            super::finish_cron(Err(primary.clone()), Some("worker failed".into())),
+            Err(format!("{primary}; {worker}"))
+        );
+        assert_eq!(
+            super::finish_cron(Ok(()), Some("worker failed".into())),
+            Err(worker.into())
+        );
+        assert_eq!(super::finish_cron(Err(primary.clone()), None), Err(primary));
+        assert_eq!(super::finish_cron(Ok(()), None), Ok(()));
     }
 }

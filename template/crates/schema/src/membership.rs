@@ -9,27 +9,46 @@
 
 use std::collections::BTreeMap;
 
+use crate::valid_identifier;
+
 /// Failure in a paired-store membership description.
 #[derive(Debug, PartialEq, Eq)]
-pub struct MembershipError {
-    message: String,
+pub enum MembershipError {
+    /// An engine or table name is empty or dotted.
+    InvalidName { scope: String },
+    /// A table is listed twice in the same section.
+    DuplicateName { scope: String, name: String },
+    /// A shared table is also listed on one engine.
+    SharedTable { engine: String, table: String },
+    /// A column is not a pair of identifiers.
+    InvalidColumn(String),
+    /// A column names a table absent from the engine.
+    TableNotStored { engine: String, column: String },
 }
 
 impl std::fmt::Display for MembershipError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter.write_str(&self.message)
+        match self {
+            Self::InvalidName { scope } => {
+                write!(formatter, "{scope} contains an empty or dotted name")
+            }
+            Self::DuplicateName { scope, name } => {
+                write!(formatter, "{scope} lists {name} more than once")
+            }
+            Self::SharedTable { engine, table } => write!(
+                formatter,
+                "table {table} is shared and listed under {engine}"
+            ),
+            Self::InvalidColumn(column) => write!(formatter, "column {column} is not table.column"),
+            Self::TableNotStored { engine, column } => write!(
+                formatter,
+                "column {column} names a table {engine} does not store"
+            ),
+        }
     }
 }
 
 impl std::error::Error for MembershipError {}
-
-impl MembershipError {
-    fn new(message: impl Into<String>) -> Self {
-        Self {
-            message: message.into(),
-        }
-    }
-}
 
 /// Tables and columns that exist on one named engine and not on every engine.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -119,17 +138,18 @@ impl Membership {
     fn check(&self) -> Result<(), MembershipError> {
         check_names("shared", &self.shared)?;
         for (engine, side) in &self.only_in {
-            if engine.is_empty() || engine.contains('.') {
-                return Err(MembershipError::new(format!(
-                    "engine name {engine:?} is empty or dotted"
-                )));
+            if !valid_identifier(engine) {
+                return Err(MembershipError::InvalidName {
+                    scope: format!("engine {engine:?}"),
+                });
             }
             check_names(&format!("only_in.{engine}.tables"), side.tables())?;
             for table in side.tables() {
                 if self.shared.iter().any(|name| name == table) {
-                    return Err(MembershipError::new(format!(
-                        "table {table} is shared and listed under {engine}"
-                    )));
+                    return Err(MembershipError::SharedTable {
+                        engine: engine.clone(),
+                        table: table.clone(),
+                    });
                 }
             }
             for column in side.columns() {
@@ -137,9 +157,10 @@ impl Membership {
                 let on_engine = self.shared.iter().any(|name| name == table)
                     || side.tables().iter().any(|name| name == table);
                 if !on_engine {
-                    return Err(MembershipError::new(format!(
-                        "column {column} names a table {engine} does not store"
-                    )));
+                    return Err(MembershipError::TableNotStored {
+                        engine: engine.clone(),
+                        column: column.clone(),
+                    });
                 }
             }
         }
@@ -158,25 +179,24 @@ impl<'a> ColumnRef<'a> {
             .split_once('.')
             .map(|(table, field)| Self { table, field });
         column
-            .filter(|column| {
-                !column.table.is_empty() && !column.field.is_empty() && !column.field.contains('.')
-            })
-            .ok_or_else(|| MembershipError::new(format!("column {name} is not table.column")))
+            .filter(|column| valid_identifier(column.table) && valid_identifier(column.field))
+            .ok_or_else(|| MembershipError::InvalidColumn(name.into()))
     }
 }
 
 fn check_names(label: &str, names: &[String]) -> Result<(), MembershipError> {
     let mut seen = Vec::new();
     for name in names {
-        if name.is_empty() || name.contains('.') {
-            return Err(MembershipError::new(format!(
-                "{label} contains an empty or dotted name"
-            )));
+        if !valid_identifier(name) {
+            return Err(MembershipError::InvalidName {
+                scope: label.into(),
+            });
         }
         if seen.contains(name) {
-            return Err(MembershipError::new(format!(
-                "{label} lists {name} more than once"
-            )));
+            return Err(MembershipError::DuplicateName {
+                scope: label.into(),
+                name: name.clone(),
+            });
         }
         seen.push(name.clone());
     }

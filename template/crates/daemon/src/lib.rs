@@ -13,6 +13,7 @@ type Server = ();
 pub const MCP_ENABLED: bool = cfg!(feature = "mcp");
 pub mod agent_error;
 pub mod composition;
+pub use composition::{endpoint, start};
 #[cfg(feature = "cron")]
 pub mod cron;
 pub mod observability;
