@@ -1,0 +1,9 @@
+name: widgets
+exclude:
+  - _sqlx_migrations
+comments:
+  - table: widgets
+    tableComment: Widgets stored by the application.
+    columnComments:
+      id: Stable widget identifier.
+      name: Human-readable widget name.

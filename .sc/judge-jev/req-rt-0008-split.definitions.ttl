@@ -1,0 +1,47 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d:  <urn:judge-jev:definition:> .
+@prefix a:  <urn:judge-jev:attachment:> .
+
+# Reused definitions, attached from this file.
+a:rt0008s-rt0010-run-08 a jj:Attachment ; jj:definition d:rt0010-run ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0008> .
+a:rt0008s-rt0010-run-41 a jj:Attachment ; jj:definition d:rt0010-run ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0041> .
+a:rt0008s-rt0010-run-42 a jj:Attachment ; jj:definition d:rt0010-run ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0042> .
+a:rt0008s-rt0006-root-08 a jj:Attachment ; jj:definition d:rt0006-root ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0008> .
+a:rt0008s-rt0006-endpoint-08 a jj:Attachment ; jj:definition d:rt0006-endpoint ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0008> .
+a:rt0008s-rt0015-config-42 a jj:Attachment ; jj:definition d:rt0015-config ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0042> .
+a:rt0008s-rt0015-config-43 a jj:Attachment ; jj:definition d:rt0015-config ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0043> .
+a:rt0008s-rt-n0001-sc-runtime-41 a jj:Attachment ; jj:definition d:req-cron-0001-sc-runtime ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0041> .
+a:rt0008s-rt-n0001-sc-runtime-42 a jj:Attachment ; jj:definition d:req-cron-0001-sc-runtime ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0042> .
+a:rt0008s-rt0009-builder-42 a jj:Attachment ; jj:definition d:rt0009-builder ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0042> .
+a:rt0008s-rt0006-epstr-41 a jj:Attachment ; jj:definition d:rt0006-epstr ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0041> .
+
+d:rt0008s-itfn a jj:Definition ; jj:term "sc-transport instance-root function" ; jj:text "The public function of the crate `sc-transport` (sketch name `instance_root(app)`) that returns the per-user instance root for an application name, or the explicitly supplied path when one is given (REQ-TRN-0002)." ; jj:source "docs/sc-runtime/staging/REQ-RT-0008/requirements.md#REQ-RT-0008" ; jj:attachedTo a:rt0008s-itfn-08 .
+a:rt0008s-itfn-08 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0008> .
+d:rt0008s-resolver a jj:Definition ; jj:term "sc-transport endpoint resolver" ; jj:text "The public function of the crate `sc-transport` (sketch name `resolve_endpoint(...)`) that returns an endpoint by taking the first of: the `--endpoint` flag value, the `SC_ENDPOINT` environment variable, the configured endpoint, the platform default (REQ-TRN-0001)." ; jj:source "docs/sc-runtime/staging/REQ-RT-0008/requirements.md#REQ-RT-0008" ; jj:attachedTo a:rt0008s-resolver-08, a:rt0008s-resolver-41 .
+a:rt0008s-resolver-08 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0008> .
+a:rt0008s-resolver-41 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0041> .
+a:rt0008s-scep-08 a jj:Attachment ; jj:definition d:rt0002s-scendpoint ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0008> .
+d:rt0008s-flag a jj:Definition ; jj:term "`--endpoint` flag value" ; jj:text "The endpoint string given on the command line with the global `--endpoint` flag of the generated `cli` or `daemon` binary." ; jj:source "docs/sc-runtime/staging/REQ-RT-0008/requirements.md#REQ-RT-0008" ; jj:attachedTo a:rt0008s-flag-08, a:rt0008s-flag-42 .
+a:rt0008s-flag-08 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0008> .
+a:rt0008s-flag-42 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0042> .
+d:rt0008s-main a jj:Definition ; jj:term "generated `daemon/src/main.rs`" ; jj:text "The `main` source file of the daemon binary that the project template generates; it loads configuration and calls `Daemon::builder`." ; jj:source "docs/sc-runtime/staging/REQ-RT-0008/requirements.md#REQ-RT-0008" ; jj:attachedTo a:rt0008s-main-08 .
+a:rt0008s-main-08 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0008> .
+d:rt0008s-dbuilder a jj:Definition ; jj:term "`Daemon::builder`" ; jj:text "The function of the crate `sc-runtime` that takes the `app` name and a `&DaemonConfig` and returns a `DaemonBuilder`." ; jj:source "docs/sc-runtime/staging/REQ-RT-0008/requirements.md#REQ-RT-0008" ; jj:attachedTo a:rt0008s-dbuilder-08, a:rt0008s-dbuilder-42 .
+a:rt0008s-dbuilder-08 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0008> .
+a:rt0008s-dbuilder-42 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0042> .
+d:rt0008s-app a jj:Definition ; jj:term "`app` name" ; jj:text "The application name passed as the first argument of `Daemon::builder`." ; jj:source "docs/sc-runtime/staging/REQ-RT-0008/requirements.md#REQ-RT-0008" ; jj:attachedTo a:rt0008s-app-08 .
+a:rt0008s-app-08 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0008> .
+d:rt0008s-explicit a jj:Definition ; jj:term "explicit instance root" ; jj:text "An instance root path supplied in configuration (`TransportConfig.instance_root`) instead of the per-user default." ; jj:source "docs/sc-runtime/staging/REQ-RT-0008/requirements.md#REQ-RT-0008" ; jj:attachedTo a:rt0008s-explicit-08, a:rt0008s-explicit-42 .
+a:rt0008s-explicit-08 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0008> .
+a:rt0008s-explicit-42 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0042> .
+d:rt0008s-eplogic a jj:Definition ; jj:term "endpoint logic" ; jj:text "Code that computes a socket path, chooses a default address or port, parses an endpoint string, or applies a precedence between endpoint sources." ; jj:source "docs/sc-runtime/staging/REQ-RT-0008/requirements.md#REQ-RT-0008" ; jj:attachedTo a:rt0008s-eplogic-41 .
+a:rt0008s-eplogic-41 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0041> .
+d:rt0008s-inputs a jj:Definition ; jj:term "endpoint inputs" ; jj:text "The `--endpoint` flag value, the configured endpoint (`TransportConfig.endpoint`) and the explicit instance root (`TransportConfig.instance_root`)." ; jj:source "docs/sc-runtime/staging/REQ-RT-0008/requirements.md#REQ-RT-0008" ; jj:attachedTo a:rt0008s-inputs-42 .
+a:rt0008s-inputs-42 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0042> .
+d:rt0008s-input a jj:Definition ; jj:term "endpoint input" ; jj:text "One of the endpoint inputs: the `--endpoint` flag value, the configured endpoint or the explicit instance root." ; jj:source "docs/sc-runtime/staging/REQ-RT-0008/requirements.md#REQ-RT-0008" ; jj:attachedTo a:rt0008s-input-42 .
+a:rt0008s-input-42 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0042> .
+d:rt0008s-cmdline a jj:Definition ; jj:term "parse the command line" ; jj:text "Read the process arguments (`std::env::args` or `std::env::args_os`) and interpret them as flags or values." ; jj:source "docs/sc-runtime/staging/REQ-RT-0008/requirements.md#REQ-RT-0008" ; jj:attachedTo a:rt0008s-cmdline-42 .
+a:rt0008s-cmdline-42 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0042> .
+d:rt0008s-tc a jj:Definition ; jj:term "`TransportConfig`" ; jj:text "The public configuration struct of the crate `sc-transport` with the fields `endpoint`, `instance_root` and `tcp_port`." ; jj:source "docs/sc-runtime/staging/REQ-RT-0008/requirements.md#REQ-RT-0008" ; jj:attachedTo a:rt0008s-tc-42, a:rt0008s-tc-43 .
+a:rt0008s-tc-42 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0042> .
+a:rt0008s-tc-43 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0043> .

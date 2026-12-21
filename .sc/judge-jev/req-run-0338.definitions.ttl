@@ -1,0 +1,16 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d:  <urn:judge-jev:definition:req-run-0338/> .
+@prefix a:  <urn:judge-jev:attachment:req-run-0338/> .
+
+d:openapi-document a jj:Definition ; jj:term "OpenAPI document" ; jj:text "The `openapi.json` document a generated project's daemon serves at `GET /openapi.json`, generated from the same `utoipa_axum::OpenApiRouter` as its routes." ; jj:source "docs/requirements.md#REQ-RUN-0205" ; jj:attachedTo a:openapi-document .
+a:openapi-document a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0338> .
+d:operation-route a jj:Definition ; jj:term "operation route" ; jj:text "A project route of the form `POST /ops/<op>` that runs one operation, such as `POST /ops/widget.create` in the template." ; jj:source "docs/requirements.md#REQ-RUN-0205" ; jj:attachedTo a:operation-route .
+a:operation-route a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0338> .
+d:cron-route a jj:Definition ; jj:term "cron route" ; jj:text "One of the `POST` routes in a generated daemon's `cron.rs` that add, list, remove, enable, disable or trigger a cron job." ; jj:source "template/crates/daemon/src/cron.rs" ; jj:attachedTo a:cron-route .
+a:cron-route a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0338> .
+d:failure-shape a jj:Definition ; jj:term "failure shape" ; jj:text "The form an `Envelope` takes when an operation fails: `ok` is false and `error` holds the `OpError` object." ; jj:source "docs/sc-command/requirements.md#REQ-CMD-0001" ; jj:attachedTo a:failure-shape .
+a:failure-shape a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0338> .
+
+a:generated-project a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0401-6> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0338> .
+a:sc-command a jj:Attachment ; jj:definition <urn:judge-jev:definition:cmdsplit:sc-command> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0338> .
+a:envelope-t a jj:Attachment ; jj:definition <urn:judge-jev:definition:nfrcmd1-envelope> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0338> .

@@ -1,0 +1,6 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d:  <urn:judge-jev:definition:> .
+@prefix a:  <urn:judge-jev:attachment:> .
+
+d:cov-entries a jj:Definition ; jj:term "consumer-owned verification entries" ; jj:text "The generated project's own entries in `template/sc-lint.toml`: the lint entries `fmt`, `clippy` and `view-build` and the test entries `workspace`, `schema-stale`, `ui-unit`, `ui-types` and `parity`." ; jj:source "docs/requirements.md#NFR-RUN-0006" ; jj:attachedTo a:cov-entries-nfr6 .
+a:cov-entries-nfr6 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0006> .

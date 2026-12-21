@@ -16,12 +16,18 @@ async fn main() -> ExitCode {
             }
             report.code
         }
-        Ok(command) => cli::run(command).await,
+        Ok(cli::Command::Op(operation)) => cli::run(operation).await,
         Err(error) => {
             if let Some(help) = &error.help {
                 print!("{help}");
             } else {
                 eprintln!("{error}");
+                if args.iter().any(|argument| argument == "--json")
+                    && let Some(envelope) = error.input_envelope()
+                    && let Ok(text) = serde_json::to_string(&envelope)
+                {
+                    println!("{text}");
+                }
             }
             ExitCode::from(error.exit_code)
         }

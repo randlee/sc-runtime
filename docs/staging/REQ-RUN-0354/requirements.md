@@ -1,0 +1,63 @@
+# Requirement: Dependencies each crate of the rendered workspace declares
+
+**Status:** Active  
+**Version:** 1.1.0  
+**Created:** 2026-12-19  
+**Last Updated:** 2026-12-19  
+**Owner:** Rand Lee  
+
+---
+
+## REQ-RUN-0354: Dependencies each crate of the rendered workspace declares
+
+**Status:** Active  
+
+### Requirement Statement
+
+This record, REQ-RUN-0355, REQ-RUN-0356 and ADR-RUN-0303 own the crate graph of the rendered workspace. The dependency table:
+
+| Crate | Required dependencies | Why it is a separate crate |
+|---|---|---|
+| `<project>-types` | `serde`, `schemars`, `utoipa`; `clap` behind its `cli` feature (REQ-RUN-0345) | shared by `daemon` and `cli`, so both compile against the same structs and no client code generator is needed |
+| `<project>-schema`, when the layout has a store | none | row structs |
+| each `<project>-store-*` the layout renders | `store-sqlite`: `sc-runtime-db-sqlite` and `sc-storage`; `store-postgres` and `store-mysql`: `sc-runtime-db-sqlx` and `sqlx` with that engine's feature, and `sc-storage` | one crate per engine, each bound through one `sc-storage` adapter (ADR-RUN-0301 point 1, amended 2026-12-07) |
+| `<project>-store-adaptor`, on a two-store layout | `<project>-schema` and the store crates whose rows it moves | moves rows between those stores |
+| `<project>-service` | `<project>-types`; the adaptor on a two-store layout, or that one store on a one-store layout; `sc-command` with its default features, for `OpError` | the single code path to SQL, called by REST handlers and MCP tools |
+| `<project>-daemon` | `<project>-service`, `<project>-types`, `sc-runtime`, `sc-config`, `sc-transport`, `sc-observability`, and `sc-observability-types`; `sc-command` with its `server` feature; optional `sc-cron` behind generated feature `cron` | owns the wiring and the full-observability composition root; optional cron is embedding policy |
+| `<project>-cli` | `<project>-types`, `sc-transport`, `sc-command`, `sc-config` | thin HTTP client |
+| `<project>-desktop`, when `ui` is `web-desktop` | the `<project>-daemon` library (`daemon::endpoint`, `daemon::start`), `sc-runtime-desktop`, `tauri`; `tauri-build` as a build dependency | desktop shell that runs the same application assembly as the daemon (ADR-RUN-0303 point 1, amended 2026-12-19) |
+
+When `ui` is `web-desktop`, `<project>-daemon` also takes `sc-runtime-desktop` as a dev-dependency, because the bridge parity test lives in the `daemon` crate (ADR-RUN-0303 point 9). Amended 2026-10-25. A one-store layout has no adaptor row. A no-database layout has no schema row, no store row, and no adaptor row, and `service` depends on `<project>-types` and `sc-command` only.
+
+**MUST statements:**
+
+- Each crate in the dependency table MUST declare, as a direct dependency in its `Cargo.toml`, every crate the table lists for it under the rendered layout.
+
+### Rationale
+
+The sc-runtime design's dependency table omits three of these edges. They follow from its own code: service functions return `OpError`, which is defined in `sc-command`; `daemon` handlers name `Envelope<T>`, call `into_mcp()`, and take `api-types` structs as input. `service` takes `sc-command` directly because REQ-RUN-0355 forbids it a dependency on `sc-runtime`, so a re-export from `sc-runtime` cannot reach it. The daemon takes `sc-command` directly with `features = ["server"]` because `sc-runtime` does not re-export it. The daemon takes `sc-observability-types` directly because its composition root names `SharedCanonicalLog`; reaching the types crate only transitively through the full logger is not sufficient for a public Rust signature.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] For each answers file in `wizard/fixtures/`, each rendered crate's `Cargo.toml` names every dependency the dependency table lists for it under that layout.
+- [ ] A rendered daemon manifest names `sc-config`, `sc-transport`, `sc-command` with `server`, `sc-runtime`, `sc-observability`, and `sc-observability-types` directly.
+- [ ] A two-store layout's adaptor depends on those stores. A one-store layout's `service` depends on that store.
+
+### Dependencies
+
+**Related:**
+
+- REQ-RUN-0301
+- REQ-RUN-0355
+- REQ-RUN-0356
+- REQ-RUN-0357
+
+### Implementation Notes
+
+The generated daemon crate defines `AppConfig`. The CLI loads only its own client-side configuration and does not depend on the daemon crate for that type.
+
+### Related Documents
+
+Split from REQ-RUN-0301 on 2026-12-19. These records do not yet import, so they are listed here rather than under Related: REQ-RUN-0345 ([file](../REQ-RUN-0345/requirements.md)); ADR-RUN-0301 and ADR-RUN-0303 ([docs/architecture.md](../../architecture.md)).

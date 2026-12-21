@@ -1,0 +1,206 @@
+{
+ "reviewer": "quality-mgr",
+ "mode": "quality",
+ "scope": "phase-j wave 3 (run-phase-j.9)",
+ "frozen_head": "4bdfaee54e72d45547971589af7263a106d6521f",
+ "crates": [],
+ "findings": [
+  {
+   "id": "run-phase-j.215",
+   "severity": "blocking",
+   "location": "template/crates/daemon/tests/bridge_parity.rs:17",
+   "summary": "bridge_parity.rs deserializes ui/parity.json into a Case that requires a compare field; parity.json rows carry op, input and expect_ok only, so every generated ui=web-desktop project panics at .expect",
+   "net_line_delta": -1
+  },
+  {
+   "id": "run-phase-j.216",
+   "severity": "blocking",
+   "location": "crates/sc-command/src/ops.rs:168",
+   "summary": "ADR-RUN-0202 pts 2-3 require REST routes from OpenApiRouter routes! and MCP tools from rmcp #[tool]/#[tool_router]; Ops::add builds tools with Tool::new_with_raw/ToolRoute and routes with hand-built u",
+   "net_line_delta": 5
+  },
+  {
+   "id": "run-phase-j.217",
+   "severity": "important",
+   "location": "template/ui/test/view.spec.ts:20",
+   "summary": "view.spec.ts launches the daemon with cargo run and afterAll SIGTERMs cargo, not the daemon, so the daemon can outlive the test; await exited and host.close() have no deadline; no private instance roo",
+   "net_line_delta": 20
+  },
+  {
+   "id": "run-phase-j.218",
+   "severity": "important",
+   "location": "template/ui/test/desktop.spec.ts:100",
+   "summary": "desktop.spec.ts synchronises on a WebDriver implicit wait of 10 s (timing-based), driverRequest fetches and the finally DELETE have no AbortSignal, and the driver port is fixed at 127.0.0.1:4444; nati",
+   "net_line_delta": 25
+  },
+  {
+   "id": "run-phase-j.219",
+   "severity": "important",
+   "location": "template/crates/daemon/src/main.rs:109",
+   "summary": "Two daemon tests wrap composition::run in tokio::time::timeout(5 s) and assert on expiry; composition.rs:374 uses a 1800 s hang-only guard, so the 5 s ones are a wall-time failure condition under load",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-phase-j.220",
+   "severity": "important",
+   "location": "crates/sc-runtime-desktop/src/plugin.rs:29",
+   "summary": "Closed run-phase-j.134 asked for try_state in the call command; the exit handler was fixed but the call command still uses app.state::<Bridge>(), which panics when no Bridge is managed",
+   "net_line_delta": 6
+  },
+  {
+   "id": "run-phase-j.221",
+   "severity": "important",
+   "location": "crates/sc-runtime-desktop/src/bridge.rs:77",
+   "summary": "Closed run-phase-j.135 required a transport timeout to be an explicit unknown-outcome code; every non-NOT_RUNNING transport error is still Internal DESKTOP.CLIENT, so a 2 s client timeout on a request",
+   "net_line_delta": 8
+  },
+  {
+   "id": "run-phase-j.222",
+   "severity": "important",
+   "location": "template/crates/daemon/src/composition.rs:62",
+   "summary": "Closed run-phase-j.145 named two unbounded waits; the desktop ones are bounded but the cron worker join (worker.await) in the cleanup closure still has no deadline, so an ignored cancel hangs exit",
+   "net_line_delta": 8
+  },
+  {
+   "id": "run-phase-j.223",
+   "severity": "important",
+   "location": "crates/sc-runtime-desktop/src/plugin.rs:40",
+   "summary": "The ExitRequested handler ignores code and re-exits with i32::from(result.is_err()); template/crates/desktop/src/main.rs:43 manages the Bridge before the failure paths at :46-50, so app.exit(1) after ",
+   "net_line_delta": 3
+  },
+  {
+   "id": "run-phase-j.224",
+   "severity": "important",
+   "location": "crates/sc-runtime/src/builder.rs:330",
+   "summary": "A daemon hosted inside the desktop process always installs process SIGINT/SIGTERM handlers (RunControl::production); SIGTERM stops only the embedded daemon, the Tauri window stays up and Bridge::call ",
+   "net_line_delta": 15
+  },
+  {
+   "id": "run-phase-j.225",
+   "severity": "important",
+   "location": "template/crates/daemon/src/composition.rs:106",
+   "summary": "The startup surface (run, start, endpoint, resolve_ui_path, finish_cron) returns Result<(), String> carrying code/cause/recovery as one string; the Bridge host future is Result<(), String> and host_fa",
+   "net_line_delta": 40
+  },
+  {
+   "id": "run-phase-j.226",
+   "severity": "important",
+   "location": "template/hooks/drop-template-exclude.rhai:2",
+   "summary": "mcp_app-requires-mcp-and-ui is enforced only by the wizard schema; a direct cargo generate with mcp_app=true and mcp=false or ui=none keeps view.rs (cargo-generate.toml:188-189,208) and the mcp-app fe",
+   "net_line_delta": 3
+  },
+  {
+   "id": "run-phase-j.227",
+   "severity": "important",
+   "location": "template/crates/daemon/tests/view.rs:25",
+   "summary": "The stores, RuntimeStores, tcp:127.0.0.1:0 DaemonConfig and start_with(wire(...)) sequence is hand-written in view.rs, bridge_parity.rs:28-40 and parity.rs:30-48 (also in default_config.rs and respons",
+   "net_line_delta": -14
+  },
+  {
+   "id": "run-phase-j.228",
+   "severity": "important",
+   "location": "crates/sc-command/src/constants.rs:61",
+   "summary": "openapi_object turns a malformed hand-written wire schema into a valid Null schema with an error description, so the published OpenAPI silently carries a wrong schema",
+   "net_line_delta": 4
+  },
+  {
+   "id": "run-phase-j.229",
+   "severity": "minor",
+   "location": "template/crates/daemon/src/composition.rs:141",
+   "summary": "endpoint() and start() repeat config-name construction, sc_config::load and error mapping; endpoint hard-codes SC_ENDPOINT and calls resolve_endpoint instead of resolve_endpoint_from_env (builder.rs:4",
+   "net_line_delta": -28
+  },
+  {
+   "id": "run-phase-j.230",
+   "severity": "minor",
+   "location": "template/crates/daemon/src/lib.rs:23",
+   "summary": "view is an inline mod that include!s view.rs where #[cfg(feature=\"mcp-app\")] pub mod view; would do; mcp.rs:55 gives get_info rmcp's Implementation::from_build_env without mcp-app but APP_NAME with it",
+   "net_line_delta": -6
+  },
+  {
+   "id": "run-phase-j.231",
+   "severity": "minor",
+   "location": "crates/sc-command/src/error.rs:223",
+   "summary": "sc-command hard-codes \"DAEMON.NOT_RUNNING\" while sc_transport::CODE_DAEMON_NOT_RUNNING owns it (the sc-command to sc-transport edge is forbidden) and no check ties them; tests/bridge.rs:267 asserts on",
+   "net_line_delta": 6
+  },
+  {
+   "id": "run-phase-j.232",
+   "severity": "minor",
+   "location": "crates/sc-runtime-desktop/src/bridge.rs:85",
+   "summary": "json!(Envelope::<Value>::failure(error)) unwraps to_value inside a library on Tauri's runtime; run-phase-j.146 asked sc-command to own the failure value",
+   "net_line_delta": 6
+  },
+  {
+   "id": "run-phase-j.233",
+   "severity": "minor",
+   "location": "crates/sc-runtime-desktop/src/plugin.rs:18",
+   "summary": "start_join is generic over T with a returned discarded bridge and an AtomicU8 Result<u8,u8> encoded decision (about 40 lines) so one test can pass ()",
+   "net_line_delta": -14
+  },
+  {
+   "id": "run-phase-j.234",
+   "severity": "minor",
+   "location": "template/crates/daemon/Cargo.toml:60",
+   "summary": "tokio features process, time and io-util sit in shipped [dependencies] but are used only by tests (composition.rs:373-375, main.rs:108,163)",
+   "net_line_delta": 1
+  },
+  {
+   "id": "run-phase-j.235",
+   "severity": "minor",
+   "location": "scripts/new_project.py:432",
+   "summary": "The generator runs ui-install and ui-build for web-desktop, and for mcp_app just setup (Justfile:14-16) already runs ui-install and build-view, so ui-build runs twice; ci.yml:88-90 and sc-lint.toml:50",
+   "net_line_delta": -10
+  },
+  {
+   "id": "run-phase-j.236",
+   "severity": "minor",
+   "location": "tests/unit/boundaries/test_render_desktop.py:31",
+   "summary": "test_rendered_desktop_has_boundary_and_no_forbidden_direct_dependencies regenerates the fixture that test_desktop_edges.py:32 already generates and re-checks the same forbidden set; FORBIDDEN is defin",
+   "net_line_delta": -28
+  },
+  {
+   "id": "run-phase-j.237",
+   "severity": "minor",
+   "location": "template/ui/scripts/check-types.mjs:14",
+   "summary": "check-types.mjs grew from about 15 to 45 lines with three injection parameters for the test and hard-codes node_modules/openapi-typescript/bin/cli.js; desktop.spec.ts:29 holds a 35-line regex import l",
+   "net_line_delta": -60
+  },
+  {
+   "id": "run-phase-j.238",
+   "severity": "minor",
+   "location": "template/crates/schema/src/membership.rs:16",
+   "summary": "MembershipError grew from a message struct to a five-variant enum with a 20-line Display, only template tests use it, and run-phase-j.79 asked that this test-only code not live in the shipped crate; I",
+   "net_line_delta": -21
+  },
+  {
+   "id": "run-phase-j.239",
+   "severity": "minor",
+   "location": "crates/sc-command/src/constants.rs:47",
+   "summary": "SERIALIZATION_FAILURE_BODY is a hand-written byte copy of the failure envelope (third spelling after Envelope::failure and the schema); Envelope<()>::failure cannot fail to serialize; api-types lib.rs",
+   "net_line_delta": -40
+  },
+  {
+   "id": "run-phase-j.240",
+   "severity": "minor",
+   "location": "crates/sc-runtime/src/constants.rs:63",
+   "summary": "The 1800 s hang-guard value has about five owners (STARTUP_BUDGET, hexide_testing::HANG_GUARD, composition.rs:374, cron.rs:411, view.spec.ts); the wave deleted test_guard.rs",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-phase-j.241",
+   "severity": "minor",
+   "location": "crates/sc-runtime/src/builder.rs:414",
+   "summary": "axum::serve sets no header-read or idle-connection timeout; the 30 s REQUEST_TIMEOUT starts after the head is parsed, so partial-header TCP clients can hold sockets",
+   "net_line_delta": 3
+  },
+  {
+   "id": "run-phase-j.242",
+   "severity": "minor",
+   "location": "docs/sc-runtime-desktop/requirements.md:1",
+   "summary": "Bridge::call adds DESKTOP.CLIENT and join adds DESKTOP.HOST_PANICKED, neither named in REQ-DSK-0001 or plan.md P8/P9",
+   "net_line_delta": 2
+  }
+ ],
+ "net_line_delta": -67
+}

@@ -1,0 +1,10 @@
+# Copied from atm-bd docs/atm-bd/phase-template.toml at da9ee97.
+phase = "j"
+team = "run"
+phase-lead = "run-lead"
+root = "run-phase-j"
+plan = "plans/phase-j/phase-j.jsonl"
+integration_branch = "integrate/phase-j"
+
+[plugin]
+profile = "hexide-bd-lite"

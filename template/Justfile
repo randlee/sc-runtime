@@ -9,25 +9,107 @@ python := if os_family() == "windows" { "python" } else { "python3" }
 default: lint
 
 setup:
+    just tbls-install
     {% raw %}{{python}}{% endraw %} .sc-lint/bootstrap.py setup --config sc-lint.toml
+{% if ui == "web-desktop" or mcp_app %}    just ui-install
+{% endif %}{% if mcp_app %}    just build-view
+{% endif %}    cargo run -p {{project-name}}-daemon --example api_bless -- --if-missing
+{% if ui == "web-desktop" %}    just ui-build
+{% endif %}
 
 lint *profile:
     {% raw %}{{python}}{% endraw %} .sc-lint/bootstrap.py lint --config sc-lint.toml {% raw %}{{profile}}{% endraw %}
 
 test *layer:
-    {% raw %}{{python}}{% endraw %} .sc-lint/bootstrap.py test --config sc-lint.toml {% raw %}{{layer}}{% endraw %}
+    {% if ui == "web" %}just ui-install && just ui-build && {% endif %}{% raw %}{{python}}{% endraw %} .sc-lint/bootstrap.py test --config sc-lint.toml {% raw %}{{layer}}{% endraw %}
     {% raw %}{{python}}{% endraw %} scripts/consumer_checks.py observability
 
 upgrade:
     {% raw %}{{python}}{% endraw %} .sc-lint/bootstrap.py upgrade --config sc-lint.toml
 
 # Consumer-owned. Setup and upgrade preserve these recipes.
-build-cli:
+build-cli:{% if mcp_app %} build-view{% endif %}
     cargo build -p {{project-name}}-cli --release
     cargo tree -p {{project-name}}-cli -e normal --prefix none
     {% raw %}{{python}}{% endraw %} scripts/consumer_checks.py build-cli
 
-build-daemon:
+build-daemon:{% if mcp_app %} build-view{% endif %}
     cargo build -p {{project-name}}-daemon --release
     cargo tree -p {{project-name}}-daemon -e normal --prefix none
     {% raw %}{{python}}{% endraw %} scripts/consumer_checks.py build-daemon
+
+# Regenerate the API snapshots after changing registrations or their schemas.
+api-bless:{% if mcp_app %} build-view{% endif %}
+    cargo run -p {{project-name}}-daemon --example api_bless
+
+api-check:{% if mcp_app %} build-view{% endif %}
+    cargo test -p {{project-name}}-daemon --test api_snapshots
+
+# ui
+{% if ui != "none" %}
+ui-install:
+    npm --prefix ui install
+
+ui-build:
+    just ui-types
+    npm --prefix ui run build
+{% if mcp_app %}    just build-view
+{% endif %}
+
+ui-types:
+    npm --prefix ui run generate:types
+
+serve-web:{% if mcp_app %} build-view{% endif %}
+    cargo run -p {{project-name}}-daemon
+{% endif %}
+
+# desktop
+{% if ui == "web-desktop" %}
+desktop-dev: ui-build
+    cargo run -p {{project-name}}-desktop
+
+desktop-build: ui-build
+    cargo build --release -p {{project-name}}-desktop
+{% endif %}
+
+# view
+{% if mcp_app %}
+build-view:
+    npm --prefix ui run build:view
+{% endif %}
+
+# api
+{% if ui != "none" %}
+{% endif %}
+# Install the pinned tbls release, checking the archive before extraction.
+tbls-install:
+    python3 tools/tbls-install.py
+
+# Bless and check snapshots through the same migrated-store tests.
+schema-bless: (_schema-run "bless")
+
+schema-check: (_schema-run "check")
+
+[private]
+_schema-run mode:
+    #!/usr/bin/env python3
+    import os, subprocess, tomllib
+    from pathlib import Path
+    engines = [name for name in ("sqlite", "postgres", "mysql") if Path(f"crates/store-{name}/Cargo.toml").is_file()]
+    if engines:
+        env = os.environ.copy()
+        env.setdefault("SC_TBLS", str(Path("tools/bin/tbls").resolve()))
+        if not Path(env["SC_TBLS"]).is_file():
+            raise SystemExit("TBLS.MISSING: run just tbls-install or set SC_TBLS")
+        for engine in engines:
+            if engine != "sqlite":
+                key = f"{engine.upper()}_DATABASE_URL"
+                if not env.get(key):
+                    raise SystemExit(f"SCHEMA.DATABASE_URL_MISSING: {key}")
+                env[f"REQUIRE_{engine.upper()}"] = "1"
+        env["SC_SCHEMA_MODE"] = "{% raw %}{{mode}}{% endraw %}"
+        packages = []
+        for engine in engines:
+            manifest = tomllib.loads(Path(f"crates/store-{engine}/Cargo.toml").read_text())
+            packages.extend(["-p", manifest["package"]["name"]])
+        subprocess.run(["cargo", "test", *packages, "membership_matches_migrated_schema", "--", "--nocapture", "--test-threads=1"], env=env, check=True)

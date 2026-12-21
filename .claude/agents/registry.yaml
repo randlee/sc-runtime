@@ -134,6 +134,9 @@ agents:
   winget-publisher:
     version: 0.1.0
     path: .claude/agents/winget-publisher.md
+  hexide-bd-records-reader:
+    version: 0.1.0
+    path: agents/hexide-bd-records-reader.md
 skills:
   codex-orchestration:
     version: 0.2.0

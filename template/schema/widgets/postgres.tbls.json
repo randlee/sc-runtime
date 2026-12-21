@@ -1,0 +1,277 @@
+{
+  "driver": {
+    "meta": {
+      "current_schema": "public",
+      "dict": {
+        "Functions": "Stored procedures and functions"
+      },
+      "search_paths": [
+        "postgres",
+        "public"
+      ]
+    },
+    "name": "postgres"
+  },
+  "functions": [
+    {
+      "arguments": "text, text",
+      "name": "public.digest",
+      "return_type": "bytea",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "bytea, text",
+      "name": "public.digest",
+      "return_type": "bytea",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "text, text, text",
+      "name": "public.hmac",
+      "return_type": "bytea",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "bytea, bytea, text",
+      "name": "public.hmac",
+      "return_type": "bytea",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "text, text",
+      "name": "public.crypt",
+      "return_type": "text",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "text",
+      "name": "public.gen_salt",
+      "return_type": "text",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "text, integer",
+      "name": "public.gen_salt",
+      "return_type": "text",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "bytea, bytea, text",
+      "name": "public.encrypt",
+      "return_type": "bytea",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "bytea, bytea, text",
+      "name": "public.decrypt",
+      "return_type": "bytea",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "bytea, bytea, bytea, text",
+      "name": "public.encrypt_iv",
+      "return_type": "bytea",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "bytea, bytea, bytea, text",
+      "name": "public.decrypt_iv",
+      "return_type": "bytea",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "integer",
+      "name": "public.gen_random_bytes",
+      "return_type": "bytea",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "",
+      "name": "public.gen_random_uuid",
+      "return_type": "uuid",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "text, text",
+      "name": "public.pgp_sym_encrypt",
+      "return_type": "bytea",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "bytea, text",
+      "name": "public.pgp_sym_encrypt_bytea",
+      "return_type": "bytea",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "text, text, text",
+      "name": "public.pgp_sym_encrypt",
+      "return_type": "bytea",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "bytea, text, text",
+      "name": "public.pgp_sym_encrypt_bytea",
+      "return_type": "bytea",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "bytea, text",
+      "name": "public.pgp_sym_decrypt",
+      "return_type": "text",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "bytea, text",
+      "name": "public.pgp_sym_decrypt_bytea",
+      "return_type": "bytea",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "bytea, text, text",
+      "name": "public.pgp_sym_decrypt",
+      "return_type": "text",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "bytea, text, text",
+      "name": "public.pgp_sym_decrypt_bytea",
+      "return_type": "bytea",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "text, bytea",
+      "name": "public.pgp_pub_encrypt",
+      "return_type": "bytea",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "bytea, bytea",
+      "name": "public.pgp_pub_encrypt_bytea",
+      "return_type": "bytea",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "text, bytea, text",
+      "name": "public.pgp_pub_encrypt",
+      "return_type": "bytea",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "bytea, bytea, text",
+      "name": "public.pgp_pub_encrypt_bytea",
+      "return_type": "bytea",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "bytea, bytea",
+      "name": "public.pgp_pub_decrypt",
+      "return_type": "text",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "bytea, bytea",
+      "name": "public.pgp_pub_decrypt_bytea",
+      "return_type": "bytea",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "bytea, bytea, text",
+      "name": "public.pgp_pub_decrypt",
+      "return_type": "text",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "bytea, bytea, text",
+      "name": "public.pgp_pub_decrypt_bytea",
+      "return_type": "bytea",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "bytea, bytea, text, text",
+      "name": "public.pgp_pub_decrypt",
+      "return_type": "text",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "bytea, bytea, text, text",
+      "name": "public.pgp_pub_decrypt_bytea",
+      "return_type": "bytea",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "bytea",
+      "name": "public.pgp_key_id",
+      "return_type": "text",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "bytea",
+      "name": "public.armor",
+      "return_type": "text",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "bytea, text[], text[]",
+      "name": "public.armor",
+      "return_type": "text",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "text",
+      "name": "public.dearmor",
+      "return_type": "bytea",
+      "type": "FUNCTION"
+    },
+    {
+      "arguments": "text, OUT key text, OUT value text",
+      "name": "public.pgp_armor_headers",
+      "return_type": "record",
+      "type": "FUNCTION"
+    }
+  ],
+  "name": "widgets",
+  "tables": [
+    {
+      "columns": [
+        {
+          "comment": "Stable widget identifier.",
+          "name": "id",
+          "nullable": false,
+          "type": "text"
+        },
+        {
+          "comment": "Human-readable widget name.",
+          "name": "name",
+          "nullable": false,
+          "type": "text"
+        }
+      ],
+      "comment": "Widgets stored by the application.",
+      "constraints": [
+        {
+          "columns": [
+            "id"
+          ],
+          "def": "PRIMARY KEY (id)",
+          "name": "widgets_pkey",
+          "referenced_table": "",
+          "table": "public.widgets",
+          "type": "PRIMARY KEY"
+        }
+      ],
+      "indexes": [
+        {
+          "columns": [
+            "id"
+          ],
+          "def": "CREATE UNIQUE INDEX widgets_pkey ON public.widgets USING btree (id)",
+          "name": "widgets_pkey",
+          "table": "public.widgets"
+        }
+      ],
+      "name": "public.widgets",
+      "type": "BASE TABLE"
+    }
+  ]
+}

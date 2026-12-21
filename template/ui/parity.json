@@ -1,0 +1,5 @@
+[
+  { "op": "widget.get", "input": { "id": "$CREATED_ID" }, "expect_ok": true },
+  { "op": "widget.get", "input": { "id": "00000000-0000-0000-0000-000000000000" }, "expect_ok": false },
+  { "op": "widget.create", "input": { "name": 42 }, "expect_ok": false }
+]

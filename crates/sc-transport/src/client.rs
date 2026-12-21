@@ -46,17 +46,27 @@ impl Client {
     ///
     /// A UDS endpoint uses `reqwest::ClientBuilder::unix_socket`. A TCP
     /// endpoint uses `http://<socket-addr>`. The call does not connect.
-    /// Connect and request timeouts are fixed at two seconds in v0.1.
-    /// A future `ClientOptions` is the extension point for timeouts and
-    /// default headers; this constructor stays and uses the defaults.
+    /// Uses the default two-second connect and request timeouts. Override the
+    /// request timeout with [`Self::with_request_timeout`] when the daemon
+    /// allows a longer handler deadline.
     ///
     /// # Errors
     ///
     /// Returns [`TransportError::Request`] when the reqwest client cannot be
     /// built, or on a non-Unix target when `endpoint` is a UDS path.
     pub fn new(endpoint: Endpoint) -> Result<Self, TransportError> {
-        let (connect, request) = default_timeouts();
-        Self::with_timeouts(endpoint, connect, request)
+        Self::with_timeouts(endpoint, CONNECT_TIMEOUT, REQUEST_TIMEOUT)
+    }
+
+    /// Sets the whole-request timeout while keeping the default connect policy.
+    ///
+    /// This timeout covers sending the request and receiving its response.
+    /// `Client::new` continues to use the default request timeout unless this
+    /// method is called.
+    #[must_use]
+    pub fn with_request_timeout(mut self, request_timeout: std::time::Duration) -> Self {
+        self.request_timeout = request_timeout;
+        self
     }
 
     /// Builds a client with caller-supplied failure guards for integration tests.
@@ -137,8 +147,12 @@ impl Client {
     /// [`TransportError::Request`] for any other client failure, including a
     /// failure to read the body after headers arrived.
     pub async fn get<T: DeserializeOwned>(&self, path: &str) -> Result<T, TransportError> {
-        self.send(self.http.get(request_url(&self.base, path)))
-            .await
+        self.send_inner(
+            self.http
+                .get(request_url(&self.base, path))
+                .timeout(self.request_timeout),
+        )
+        .await
     }
 
     /// Sends a GET with a controlled whole-request expiry in integration tests.
@@ -169,19 +183,16 @@ impl Client {
         path: &str,
         body: &B,
     ) -> Result<T, TransportError> {
-        self.send(self.http.post(request_url(&self.base, path)).json(body))
-            .await
+        self.send_inner(
+            self.http
+                .post(request_url(&self.base, path))
+                .json(body)
+                .timeout(self.request_timeout),
+        )
+        .await
     }
 
-    async fn send<T: DeserializeOwned>(
-        &self,
-        request: reqwest::RequestBuilder,
-    ) -> Result<T, TransportError> {
-        tokio::time::timeout(self.request_timeout, self.send_inner(request))
-            .await
-            .map_err(|_| self.request_timed_out())?
-    }
-
+    #[cfg(feature = "test-hooks")]
     fn request_timed_out(&self) -> TransportError {
         TransportError::timed_out(self.endpoint.clone(), "request deadline elapsed")
     }
@@ -197,10 +208,6 @@ impl Client {
             .map_err(|err| classify(&self.endpoint, err))?;
         read_json(&self.endpoint, response).await
     }
-}
-
-fn default_timeouts() -> (std::time::Duration, std::time::Duration) {
-    (CONNECT_TIMEOUT, REQUEST_TIMEOUT)
 }
 
 impl std::fmt::Debug for Client {
@@ -243,15 +250,10 @@ fn body_preview(bytes: &[u8]) -> String {
 }
 
 fn classify(endpoint: &Endpoint, err: reqwest::Error) -> TransportError {
-    let timeout = err.is_timeout();
-    let down = !timeout && is_daemon_down(&err);
-    classify_parts(endpoint, timeout, down, err.to_string())
-}
-
-fn classify_parts(endpoint: &Endpoint, timeout: bool, down: bool, cause: String) -> TransportError {
-    if timeout {
+    let cause = err.to_string();
+    if err.is_timeout() {
         TransportError::timed_out(endpoint.clone(), cause)
-    } else if down {
+    } else if is_daemon_down(&err) {
         TransportError::daemon_not_running(endpoint.clone(), cause)
     } else {
         TransportError::request(endpoint.clone(), cause)
@@ -279,6 +281,45 @@ fn io_kind(err: &reqwest::Error) -> Option<std::io::ErrorKind> {
 #[cfg(test)]
 mod tests {
     use super::body_preview;
+
+    #[test]
+    fn production_timeouts_and_handler_deadline_match_policy() {
+        let client = super::Client::new(crate::Endpoint::Tcp(([127, 0, 0, 1], 0).into())).unwrap();
+        assert_eq!(super::CONNECT_TIMEOUT, std::time::Duration::from_secs(2));
+        assert_eq!(client.request_timeout, std::time::Duration::from_secs(2));
+
+        let client = client.with_request_timeout(crate::HANDLER_TIMEOUT);
+        assert_eq!(client.request_timeout, std::time::Duration::from_secs(30));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn configured_request_timeout_expires_a_pending_request() {
+        struct Pending;
+        impl reqwest::dns::Resolve for Pending {
+            fn resolve(&self, _: reqwest::dns::Name) -> reqwest::dns::Resolving {
+                Box::pin(std::future::pending())
+            }
+        }
+        let mut client = super::Client::new(crate::Endpoint::Tcp(([127, 0, 0, 1], 0).into()))
+            .unwrap()
+            .with_request_timeout(std::time::Duration::ZERO);
+        client.http = reqwest::Client::builder()
+            .no_proxy()
+            .dns_resolver(std::sync::Arc::new(Pending))
+            .build()
+            .unwrap();
+        client.base = "http://controlled.invalid".into();
+        let error = tokio::time::timeout(
+            hexide_testing::HANG_GUARD,
+            client.get::<serde_json::Value>("/doc"),
+        )
+        .await
+        .expect("failure-only guard: configured request deadline must end pending DNS")
+        .expect_err("zero configured deadline expires a pending request");
+
+        assert!(matches!(error, crate::TransportError::TimedOut { .. }));
+        assert_eq!(error.code(), "TRANSPORT.TIMED_OUT");
+    }
 
     // The resolver supplies the connect error before any socket can be opened.
     // The request still exercises reqwest's error chain and our real classifier.
@@ -342,17 +383,6 @@ mod tests {
         assert!(!rendered.contains("suggested_action"));
         assert!(!rendered.contains("my-app"));
         assert!(!rendered.contains("other-app"));
-    }
-
-    #[test]
-    fn production_timeouts_are_two_seconds() {
-        assert_eq!(
-            super::default_timeouts(),
-            (
-                std::time::Duration::from_secs(2),
-                std::time::Duration::from_secs(2)
-            )
-        );
     }
 
     #[test]

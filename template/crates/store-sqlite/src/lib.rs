@@ -9,20 +9,13 @@ use sc_storage::{
     Dir, Filter, Query, Reader, StorageError, StorageValue, Transactional, Tx, Writer,
 };
 use schema::{EngineStore, RowRecord, StoreTarget, TableName, check_read_limit, check_write_limit};
+use sqlx::{Connection, SqliteConnection, sqlite::SqliteConnectOptions};
 #[cfg(test)]
 use std::path::PathBuf;
 use std::sync::Arc;
 
 #[doc(inline)]
 pub use schema::{OpenConfig, StoreCode, StoreError, WidgetId, WidgetRow};
-
-const WIDGETS_SCHEMA: &str =
-    "CREATE TABLE IF NOT EXISTS widgets (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL);";
-
-/// Applies the application's widget table.
-pub fn apply_schema(database: &SharedDb) -> Result<(), StorageError> {
-    database.apply_schema(WIDGETS_SCHEMA)
-}
 
 #[derive(Debug, Clone)]
 pub struct Store {
@@ -109,18 +102,43 @@ impl Store {
                 "sqlite OpenConfig must be a filesystem path, not a database URL",
             ));
         };
+        if let Some(parent) = path.parent() {
+            tokio::fs::create_dir_all(parent).await.map_err(|error| {
+                StoreError::from(
+                    StorageError::invalid(format!(
+                        "failed to create sqlite parent directory {}: {error}",
+                        parent.display()
+                    ))
+                    .with_source(error),
+                )
+            })?;
+        }
+        let options = SqliteConnectOptions::new()
+            .filename(path)
+            .create_if_missing(true);
+        let mut connection = SqliteConnection::connect_with(&options)
+            .await
+            .map_err(|error| StoreError::new(StoreCode::Connection, error.to_string()))?;
+        // Use SQLx's direct connection path so the store-open future is Send.
+        sqlx::migrate!("./migrations")
+            .run_direct(None, &mut connection, false)
+            .await
+            .map_err(|error| StoreError::new(StoreCode::Migration, error.to_string()))?;
+        connection
+            .close()
+            .await
+            .map_err(|error| StoreError::new(StoreCode::Connection, error.to_string()))?;
+
         let database_path = path.clone();
         let db = tokio::task::spawn_blocking(move || {
-            let db = SharedDb::new(
+            SharedDb::new(
                 database_path,
                 Arc::new(LogSqlite),
                 SharedReadPoolConfig::default(),
-            )?;
-            apply_schema(&db)?;
-            Ok::<_, StorageError>(db)
+            )
         })
         .await
-        .map_err(|e| StoreError::new(StoreCode::Connection, e.to_string()))?
+        .map_err(|error| StoreError::new(StoreCode::Connection, error.to_string()))?
         .map_err(StoreError::from)?;
         Ok(Self {
             db,

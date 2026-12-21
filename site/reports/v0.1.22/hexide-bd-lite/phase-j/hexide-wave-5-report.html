@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>phase-j wave 5 hexide review</title>
+  <style type="text/css">
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; margin: 0; padding: 24px; color: #1f2937; background: #ffffff; line-height: 1.5; }
+    @media (prefers-color-scheme: dark) { body { background: #0b1220; color: #e5e7eb; } .section { background: #111827; border-color: #1f2937; } th, td { border-color: #1f2937 !important; } thead th, code { background: #1f2937; } a { color: #93c5fd; } }
+    header { border-bottom: 1px solid #e5e7eb; padding-bottom: 16px; margin-bottom: 20px; }
+    .subtitle, .fragment-source { color: #6b7280; }
+    .status { font-weight: 700; padding: 2px 8px; border-radius: 999px; font-size: 0.8em; border: 1px solid transparent; }
+    .status-info { color: #1e40af; background: #dbeafe; border-color: #3b82f6; }
+    .status-fail { color: #991b1b; background: #fee2e2; border-color: #ef4444; }
+    .section { border: 1px solid #e5e7eb; border-radius: 10px; padding: 16px; margin-top: 16px; }
+    .section-head { display: flex; justify-content: space-between; gap: 12px; }
+    .section-head h2 { margin: 0; font-size: 1.15rem; }
+    .section-summary { font-style: italic; }
+    .icon-button { width: 30px; height: 30px; border-radius: 999px; border: 1px solid #cbd5e1; background: transparent; color: inherit; cursor: pointer; }
+    table { border-collapse: collapse; width: 100%; margin: 10px 0; display: block; overflow-x: auto; }
+    th, td { border: 1px solid #e5e7eb; padding: 6px 10px; text-align: left; vertical-align: top; font-size: 0.9rem; }
+    code { background: #f3f4f6; padding: 1px 4px; border-radius: 4px; }
+    .finding { border-top: 1px dashed #e5e7eb; padding-top: 10px; margin-top: 10px; }
+    dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; }
+    dt { font-weight: 600; }
+    dd { margin: 0; }
+    .cards { display: flex; flex-wrap: wrap; gap: 12px; margin: 12px 0; }
+    .card { border: 1px solid #e5e7eb; border-radius: 10px; padding: 10px 14px; min-width: 180px; color: #6b7280; font-size: 0.85rem; }
+    .big { font-size: 1.6rem; font-weight: 700; color: inherit; }
+    td.over { color: #991b1b; font-weight: 700; }
+    .bar-dev { fill: #3b82f6; background: #3b82f6; } .bar-fix { fill: #f59e0b; background: #f59e0b; } .bar-review { fill: #8b5cf6; background: #8b5cf6; }
+    .bar-qa { fill: #10b981; background: #10b981; } .bar-triage { fill: #ef4444; background: #ef4444; } .bar-land { fill: #6b7280; background: #6b7280; } .bar-decision { fill: #ec4899; background: #ec4899; }
+    .legend span { color: #fff; padding: 1px 6px; border-radius: 4px; font-size: 0.75rem; margin-right: 4px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>phase-j wave 5 hexide review</h1>
+  </header>
+  <table>
+    <thead><tr><th scope="col">Panel</th><th scope="col">Findings / rulings</th><th scope="col">Fixed</th><th scope="col">Declined</th><th scope="col">Duplicate</th><th scope="col">Decision</th><th scope="col">Open</th><th scope="col">Fix beads</th><th scope="col">Net line delta</th><th scope="col">Crates over limit</th></tr></thead>
+    <tbody>
+      <tr><th scope="row"><a href="#panel-001">wave-5 quality-mgr</a></th><td>6</td><td>0</td><td>0</td><td>0</td><td>0</td><td>6</td><td></td><td>41</td><td></td></tr>
+      <tr><th scope="row"><a href="#panel-002">wave-5 hexide-bd-reviewer-aggressive</a></th><td>6</td><td>0</td><td>1</td><td>0</td><td>1</td><td>4</td><td></td><td>-37</td><td>sc-runtime</td></tr>
+      <tr><th scope="row"><a href="#panel-003">wave-5 hexide-bd-reviewer-aggressive</a></th><td>4</td><td>0</td><td>0</td><td>0</td><td>0</td><td>4</td><td></td><td>-6</td><td></td></tr>
+      <tr><th scope="row"><a href="#panel-004">wave-5 hexide-bd-architect hex-arch-1</a></th><td>6</td><td>0</td><td>0</td><td>0</td><td>0</td><td>6</td><td>6</td><td>41</td><td>sc-runtime, sc-runtime-desktop</td></tr>
+    </tbody>
+  </table>
+<section xmlns="http://www.w3.org/1999/xhtml" class="section" id="panel-001">
+  <div class="section-head">
+    <h2>quality-mgr <span class="status status-info">quality</span></h2>
+    <div class="section-actions"><button type="button" class="icon-button" title="Copy JSON" data-copy-text="{&quot;reviewer&quot;:&quot;quality-mgr&quot;,&quot;mode&quot;:&quot;quality&quot;,&quot;scope&quot;:[&quot;phase-j wave 5 (run-phase-j.246)&quot;],&quot;frozen_head&quot;:&quot;a2f947c1ca7fd5eb4de314683efa69812859d7c8&quot;,&quot;crates&quot;:[],&quot;findings&quot;:[{&quot;id&quot;:&quot;run-phase-j.260&quot;,&quot;severity&quot;:&quot;blocking&quot;,&quot;location&quot;:&quot;crates/sc-transport/src/client.rs:68&quot;,&quot;summary&quot;:&quot;Public Client::with_request_timeout (and with_header at client.rs:131) are used by the desktop bridge and recorded in docs/api/sc-transport.txt:80 and docs/releases/0.7.0.md:10, but ADR-TRN-0001 (docs&quot;,&quot;net_line_delta&quot;:30},{&quot;id&quot;:&quot;run-phase-j.261&quot;,&quot;severity&quot;:&quot;important&quot;,&quot;location&quot;:&quot;crates/sc-runtime/src/tests/fixture.rs:154&quot;,&quot;summary&quot;:&quot;lock_contention_skips_stores awaits the holder&#x27;s bind receipt (ready_rx.await at :154) and the holder join (held.await at :173) with no deadline; if the holder stalls in startup or drain the test bloc&quot;,&quot;net_line_delta&quot;:4},{&quot;id&quot;:&quot;run-phase-j.262&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;template/crates/daemon/tests/parity.rs:13&quot;,&quot;summary&quot;:&quot;parity.rs node() filters SC_UI_NODE with path.is_file(), which does not test the execute bit, while plan item P18 says the test fails with PARITY.NODE_MISSING when the file is absent or not executable&quot;,&quot;net_line_delta&quot;:3},{&quot;id&quot;:&quot;run-phase-j.263&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;crates/sc-transport/src/error.rs:190&quot;,&quot;summary&quot;:&quot;The restructure replaced exhaustive matches with wildcard arms at error.rs:190, 215, 229, 387 and 408, so a new TransportError variant compiles and silently yields an empty subject, empty detail and n&quot;,&quot;net_line_delta&quot;:4},{&quot;id&quot;:&quot;run-phase-j.264&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;crates/sc-runtime/src/router.rs:591&quot;,&quot;summary&quot;:&quot;The doc comment on with_mcp says it mounts the rmcp service at /mcp as it was given, but the body replaces the cancellation token and can disable the service&#x27;s own host check (ADR-RT-0007 point 4)&quot;,&quot;net_line_delta&quot;:0},{&quot;id&quot;:&quot;run-phase-j.265&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;docs/plans/phase-j/plan.md:5&quot;,&quot;summary&quot;:&quot;plan.md says v0.6.0 was published 19 Dec 2026 while CHANGELOG.md:32 and site/announcements/sc-runtime-v0.6.0.md:3 say 2026-12-18&quot;,&quot;net_line_delta&quot;:0}],&quot;net_line_delta&quot;:41}">{}</button></div>
+  </div>
+  <p class="fragment-source">Head <code>a2f947c1ca7fd5eb4de314683efa69812859d7c8</code> · scope phase-j wave 5 (run-phase-j.246) · net line delta 41</p>
+  <table>
+    <thead><tr><th scope="col">Crate</th><th scope="col">Lines</th><th scope="col">Limit</th></tr></thead>
+    <tbody>
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Severity</th><th scope="col">Location</th><th scope="col">Summary</th><th scope="col">Net lines</th><th scope="col">Outcome</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">run-phase-j.260</th><td>blocking</td><td><code>crates/sc-transport/src/client.rs:68</code></td><td>Public Client::with_request_timeout (and with_header at client.rs:131) are used by the desktop bridge and recorded in docs/api/sc-transport.txt:80 and docs/releases/0.7.0.md:10, but ADR-TRN-0001 (docs</td><td>30</td><td>open</td></tr>
+      <tr><th scope="row">run-phase-j.261</th><td>important</td><td><code>crates/sc-runtime/src/tests/fixture.rs:154</code></td><td>lock_contention_skips_stores awaits the holder&#x27;s bind receipt (ready_rx.await at :154) and the holder join (held.await at :173) with no deadline; if the holder stalls in startup or drain the test bloc</td><td>4</td><td>open</td></tr>
+      <tr><th scope="row">run-phase-j.262</th><td>minor</td><td><code>template/crates/daemon/tests/parity.rs:13</code></td><td>parity.rs node() filters SC_UI_NODE with path.is_file(), which does not test the execute bit, while plan item P18 says the test fails with PARITY.NODE_MISSING when the file is absent or not executable</td><td>3</td><td>open</td></tr>
+      <tr><th scope="row">run-phase-j.263</th><td>minor</td><td><code>crates/sc-transport/src/error.rs:190</code></td><td>The restructure replaced exhaustive matches with wildcard arms at error.rs:190, 215, 229, 387 and 408, so a new TransportError variant compiles and silently yields an empty subject, empty detail and n</td><td>4</td><td>open</td></tr>
+      <tr><th scope="row">run-phase-j.264</th><td>minor</td><td><code>crates/sc-runtime/src/router.rs:591</code></td><td>The doc comment on with_mcp says it mounts the rmcp service at /mcp as it was given, but the body replaces the cancellation token and can disable the service&#x27;s own host check (ADR-RT-0007 point 4)</td><td>0</td><td>open</td></tr>
+      <tr><th scope="row">run-phase-j.265</th><td>minor</td><td><code>docs/plans/phase-j/plan.md:5</code></td><td>plan.md says v0.6.0 was published 19 Dec 2026 while CHANGELOG.md:32 and site/announcements/sc-runtime-v0.6.0.md:3 say 2026-12-18</td><td>0</td><td>open</td></tr>
+    </tbody>
+  </table>
+</section>
+<section xmlns="http://www.w3.org/1999/xhtml" class="section" id="panel-002">
+  <div class="section-head">
+    <h2>hexide-bd-reviewer-aggressive <span class="status status-info">aggressive</span></h2>
+    <div class="section-actions"><button type="button" class="icon-button" title="Copy JSON" data-copy-text="{&quot;reviewer&quot;:&quot;hexide-bd-reviewer-aggressive&quot;,&quot;mode&quot;:&quot;aggressive&quot;,&quot;scope&quot;:[&quot;sc-runtime&quot;],&quot;frozen_head&quot;:&quot;a2f947c1ca7fd5eb4de314683efa69812859d7c8&quot;,&quot;crates&quot;:[{&quot;crate&quot;:&quot;sc-runtime&quot;,&quot;lines&quot;:1250,&quot;limit&quot;:1235}],&quot;findings&quot;:[{&quot;id&quot;:&quot;W5-H1-F1&quot;,&quot;severity&quot;:&quot;important&quot;,&quot;location&quot;:&quot;sc-lint.toml:138&quot;,&quot;summary&quot;:&quot;sc-lint.toml still excludes testing.rs (about 306 public lines). Count it (repeat of wave-4 R1-F4).&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;decision: run-phase-j.266&quot;},{&quot;id&quot;:&quot;W5-H1-F2&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;crates/sc-runtime/src/testing.rs:336&quot;,&quot;summary&quot;:&quot;The second oneshot, spawned task, task_result and exited_early only forward to serving_tx, and connect_ready already handles the drop.&quot;,&quot;net_line_delta&quot;:-22,&quot;outcome&quot;:&quot;open: run-phase-j.259.1&quot;},{&quot;id&quot;:&quot;W5-H1-F3&quot;,&quot;severity&quot;:&quot;important&quot;,&quot;location&quot;:&quot;crates/sc-runtime/src/testing.rs:224&quot;,&quot;summary&quot;:&quot;testing.rs:224 repeats error.rs:190&#x27;s transport cause format, and testing.rs:291 has &#x27;daemon thread panicked&#x27; next to JOIN_PANIC. Use one transport_cause fn and JOIN_PANIC.&quot;,&quot;net_line_delta&quot;:-2,&quot;outcome&quot;:&quot;open: run-phase-j.259.1&quot;},{&quot;id&quot;:&quot;W5-H1-F4&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;crates/sc-runtime/src/error.rs:84&quot;,&quot;summary&quot;:&quot;Owner question: RuntimeError Clone/PartialEq/Eq is not recorded, and forces the Arc plus a lossy hand-written PartialEq on IoCause. Record it or drop it (semver-major).&quot;,&quot;net_line_delta&quot;:-10,&quot;outcome&quot;:&quot;open: run-phase-j.259.3&quot;},{&quot;id&quot;:&quot;W5-H1-F5&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;crates/sc-runtime/src/builder.rs:367&quot;,&quot;summary&quot;:&quot;Explicit drops repeat declaration order (REQ-RT-0026).&quot;,&quot;net_line_delta&quot;:-3,&quot;outcome&quot;:&quot;declined&quot;},{&quot;id&quot;:&quot;W5-H1-F6&quot;,&quot;severity&quot;:&quot;important&quot;,&quot;location&quot;:&quot;sc-lint.toml:105&quot;,&quot;summary&quot;:&quot;sc-lint.toml cites X3 for the hexide-testing dev-dep exemption, but exception.yaml&#x27;s X3 is store-sqlite. Add X5 (likely moot once run-rm8m lands).&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;open: run-rm8m&quot;}],&quot;net_line_delta&quot;:-37}">{}</button></div>
+  </div>
+  <p class="fragment-source">Head <code>a2f947c1ca7fd5eb4de314683efa69812859d7c8</code> · scope sc-runtime · net line delta -37</p>
+  <table>
+    <thead><tr><th scope="col">Crate</th><th scope="col">Lines</th><th scope="col">Limit</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">sc-runtime</th><td>1250</td><td><span class="status status-fail">1235</span></td></tr>
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Severity</th><th scope="col">Location</th><th scope="col">Summary</th><th scope="col">Net lines</th><th scope="col">Outcome</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">W5-H1-F1</th><td>important</td><td><code>sc-lint.toml:138</code></td><td>sc-lint.toml still excludes testing.rs (about 306 public lines). Count it (repeat of wave-4 R1-F4).</td><td>0</td><td>decision: run-phase-j.266</td></tr>
+      <tr><th scope="row">W5-H1-F2</th><td>minor</td><td><code>crates/sc-runtime/src/testing.rs:336</code></td><td>The second oneshot, spawned task, task_result and exited_early only forward to serving_tx, and connect_ready already handles the drop.</td><td>-22</td><td>open: run-phase-j.259.1</td></tr>
+      <tr><th scope="row">W5-H1-F3</th><td>important</td><td><code>crates/sc-runtime/src/testing.rs:224</code></td><td>testing.rs:224 repeats error.rs:190&#x27;s transport cause format, and testing.rs:291 has &#x27;daemon thread panicked&#x27; next to JOIN_PANIC. Use one transport_cause fn and JOIN_PANIC.</td><td>-2</td><td>open: run-phase-j.259.1</td></tr>
+      <tr><th scope="row">W5-H1-F4</th><td>minor</td><td><code>crates/sc-runtime/src/error.rs:84</code></td><td>Owner question: RuntimeError Clone/PartialEq/Eq is not recorded, and forces the Arc plus a lossy hand-written PartialEq on IoCause. Record it or drop it (semver-major).</td><td>-10</td><td>open: run-phase-j.259.3</td></tr>
+      <tr><th scope="row">W5-H1-F5</th><td>minor</td><td><code>crates/sc-runtime/src/builder.rs:367</code></td><td>Explicit drops repeat declaration order (REQ-RT-0026).</td><td>-3</td><td>declined</td></tr>
+      <tr><th scope="row">W5-H1-F6</th><td>important</td><td><code>sc-lint.toml:105</code></td><td>sc-lint.toml cites X3 for the hexide-testing dev-dep exemption, but exception.yaml&#x27;s X3 is store-sqlite. Add X5 (likely moot once run-rm8m lands).</td><td>0</td><td>open: run-rm8m</td></tr>
+    </tbody>
+  </table>
+</section>
+<section xmlns="http://www.w3.org/1999/xhtml" class="section" id="panel-003">
+  <div class="section-head">
+    <h2>hexide-bd-reviewer-aggressive <span class="status status-info">aggressive</span></h2>
+    <div class="section-actions"><button type="button" class="icon-button" title="Copy JSON" data-copy-text="{&quot;reviewer&quot;:&quot;hexide-bd-reviewer-aggressive&quot;,&quot;mode&quot;:&quot;aggressive&quot;,&quot;scope&quot;:[&quot;sc-transport&quot;],&quot;frozen_head&quot;:&quot;a2f947c1ca7fd5eb4de314683efa69812859d7c8&quot;,&quot;crates&quot;:[{&quot;crate&quot;:&quot;sc-transport&quot;,&quot;lines&quot;:964,&quot;limit&quot;:1024}],&quot;findings&quot;:[{&quot;id&quot;:&quot;W5-H2-F1&quot;,&quot;severity&quot;:&quot;important&quot;,&quot;location&quot;:&quot;crates/sc-transport/src/error.rs:387&quot;,&quot;summary&quot;:&quot;endpoint_cause ends in `_ =&gt; None`, so a new endpoint variant would compile silently. List the five non-endpoint variants by name.&quot;,&quot;net_line_delta&quot;:2,&quot;outcome&quot;:&quot;open: run-phase-j.246.8&quot;},{&quot;id&quot;:&quot;W5-H2-F2&quot;,&quot;severity&quot;:&quot;important&quot;,&quot;location&quot;:&quot;crates/sc-transport/src/server.rs:214&quot;,&quot;summary&quot;:&quot;The non-Unix message embeds endpoint_lock_path for a lock file that is never created. Use the fixed text and #[cfg(unix)] endpoint_lock_path.&quot;,&quot;net_line_delta&quot;:-4,&quot;outcome&quot;:&quot;open: run-phase-j.246.8&quot;},{&quot;id&quot;:&quot;W5-H2-F3&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;crates/sc-transport/src/endpoint.rs:107&quot;,&quot;summary&quot;:&quot;Windows str -&gt; Vec -&gt; lossy str round trip. Borrow the bytes instead.&quot;,&quot;net_line_delta&quot;:-2,&quot;outcome&quot;:&quot;open: run-phase-j.246.8&quot;},{&quot;id&quot;:&quot;W5-H2-F4&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;crates/sc-transport/src/error.rs:54&quot;,&quot;summary&quot;:&quot;Owner question: MissingTcpPort keeps a `code` field with no record requirement. Cite one or remove it.&quot;,&quot;net_line_delta&quot;:-2,&quot;outcome&quot;:&quot;open: run-phase-j.246.8&quot;}],&quot;net_line_delta&quot;:-6}">{}</button></div>
+  </div>
+  <p class="fragment-source">Head <code>a2f947c1ca7fd5eb4de314683efa69812859d7c8</code> · scope sc-transport · net line delta -6</p>
+  <table>
+    <thead><tr><th scope="col">Crate</th><th scope="col">Lines</th><th scope="col">Limit</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">sc-transport</th><td>964</td><td>1024</td></tr>
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Severity</th><th scope="col">Location</th><th scope="col">Summary</th><th scope="col">Net lines</th><th scope="col">Outcome</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">W5-H2-F1</th><td>important</td><td><code>crates/sc-transport/src/error.rs:387</code></td><td>endpoint_cause ends in `_ =&gt; None`, so a new endpoint variant would compile silently. List the five non-endpoint variants by name.</td><td>2</td><td>open: run-phase-j.246.8</td></tr>
+      <tr><th scope="row">W5-H2-F2</th><td>important</td><td><code>crates/sc-transport/src/server.rs:214</code></td><td>The non-Unix message embeds endpoint_lock_path for a lock file that is never created. Use the fixed text and #[cfg(unix)] endpoint_lock_path.</td><td>-4</td><td>open: run-phase-j.246.8</td></tr>
+      <tr><th scope="row">W5-H2-F3</th><td>minor</td><td><code>crates/sc-transport/src/endpoint.rs:107</code></td><td>Windows str -&gt; Vec -&gt; lossy str round trip. Borrow the bytes instead.</td><td>-2</td><td>open: run-phase-j.246.8</td></tr>
+      <tr><th scope="row">W5-H2-F4</th><td>minor</td><td><code>crates/sc-transport/src/error.rs:54</code></td><td>Owner question: MissingTcpPort keeps a `code` field with no record requirement. Cite one or remove it.</td><td>-2</td><td>open: run-phase-j.246.8</td></tr>
+    </tbody>
+  </table>
+</section>
+<section xmlns="http://www.w3.org/1999/xhtml" class="section" id="panel-004">
+  <div class="section-head">
+    <h2>hexide-bd-architect hex-arch-1 <span class="status status-info">triage</span></h2>
+    <div class="section-actions"><button type="button" class="icon-button" title="Copy JSON" data-copy-text="{&quot;reviewer&quot;:&quot;hexide-bd-architect hex-arch-1&quot;,&quot;mode&quot;:&quot;triage&quot;,&quot;scope&quot;:[&quot;crates/sc-runtime&quot;,&quot;crates/sc-transport&quot;,&quot;template&quot;,&quot;docs&quot;],&quot;frozen_head&quot;:&quot;a2f947c1ca7fd5eb4de314683efa69812859d7c8&quot;,&quot;crates&quot;:[{&quot;crate&quot;:&quot;sc-runtime&quot;,&quot;lines&quot;:1250,&quot;limit&quot;:1235},{&quot;crate&quot;:&quot;sc-transport&quot;,&quot;lines&quot;:964,&quot;limit&quot;:1024},{&quot;crate&quot;:&quot;sc-runtime-desktop&quot;,&quot;lines&quot;:222,&quot;limit&quot;:180}],&quot;findings&quot;:[{&quot;id&quot;:&quot;run-phase-j.260&quot;,&quot;severity&quot;:&quot;blocking&quot;,&quot;location&quot;:&quot;crates/sc-transport/src/client.rs:68&quot;,&quot;summary&quot;:&quot;Public Client::with_request_timeout (and with_header at client.rs:131) are used by the desktop bridge and recorded in docs/api/sc-transport.txt:80 and docs/releases/0.7.0.md:10, but ADR-TRN-0001 (docs/sc-transport/architecture.md:71-78) says v0.1 client timeouts are fixed at two seconds with no head&quot;,&quot;net_line_delta&quot;:30,&quot;outcome&quot;:&quot;open&quot;},{&quot;id&quot;:&quot;run-phase-j.261&quot;,&quot;severity&quot;:&quot;important&quot;,&quot;location&quot;:&quot;crates/sc-runtime/src/tests/fixture.rs:154&quot;,&quot;summary&quot;:&quot;lock_contention_skips_stores awaits the holder&#x27;s bind receipt (ready_rx.await at :154) and the holder join (held.await at :173) with no deadline; if the holder stalls in startup or drain the test blocks forever instead of failing, while every sibling test in the file wraps the same waits in HANG_GUA&quot;,&quot;net_line_delta&quot;:4,&quot;outcome&quot;:&quot;open&quot;},{&quot;id&quot;:&quot;run-phase-j.262&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;template/crates/daemon/tests/parity.rs:13&quot;,&quot;summary&quot;:&quot;parity.rs node() filters SC_UI_NODE with path.is_file(), which does not test the execute bit, while plan item P18 says the test fails with PARITY.NODE_MISSING when the file is absent or not executable; a non-executable file fails later at spawn with no named code&quot;,&quot;net_line_delta&quot;:3,&quot;outcome&quot;:&quot;open&quot;},{&quot;id&quot;:&quot;run-phase-j.263&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;crates/sc-transport/src/error.rs:190&quot;,&quot;summary&quot;:&quot;The restructure replaced exhaustive matches with wildcard arms at error.rs:190, 215, 229, 387 and 408, so a new TransportError variant compiles and silently yields an empty subject, empty detail and no source chain where it was previously a compile error&quot;,&quot;net_line_delta&quot;:4,&quot;outcome&quot;:&quot;open&quot;},{&quot;id&quot;:&quot;run-phase-j.264&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;crates/sc-runtime/src/router.rs:591&quot;,&quot;summary&quot;:&quot;The doc comment on with_mcp says it mounts the rmcp service at /mcp as it was given, but the body replaces the cancellation token and can disable the service&#x27;s own host check (ADR-RT-0007 point 4)&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;open&quot;},{&quot;id&quot;:&quot;run-phase-j.265&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;docs/plans/phase-j/plan.md:5&quot;,&quot;summary&quot;:&quot;plan.md says v0.6.0 was published 19 Dec 2026 while CHANGELOG.md:32 and site/announcements/sc-runtime-v0.6.0.md:3 say 2026-12-18&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;open&quot;}],&quot;net_line_delta&quot;:41,&quot;triage&quot;:[{&quot;finding&quot;:&quot;run-phase-j.260&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;reason&quot;:&quot;with_request_timeout/with_header/test-hooks vs ADR-TRN-0001; Rand&#x27;s .245 ruling and records PR #474 under 246.1 record the timeout setter; with_header is in 246.11&quot;,&quot;fix_bead&quot;:&quot;run-phase-j.246.1&quot;},{&quot;finding&quot;:&quot;run-phase-j.261&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;reason&quot;:&quot;fixture.rs:154 two unguarded waits; a stalled holder hangs the test (DT-3)&quot;,&quot;fix_bead&quot;:&quot;run-phase-j.261&quot;},{&quot;finding&quot;:&quot;run-phase-j.262&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;reason&quot;:&quot;parity.rs:13 is_file ignores the execute bit that plan P18 names&quot;,&quot;fix_bead&quot;:&quot;run-phase-j.259.2&quot;},{&quot;finding&quot;:&quot;run-phase-j.263&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;reason&quot;:&quot;error.rs:190 wildcard arms hide new TransportError variants (same as lead R2-F1); folded into 246.8&#x27;s remaining part&quot;,&quot;fix_bead&quot;:&quot;run-phase-j.246.8&quot;},{&quot;finding&quot;:&quot;run-phase-j.264&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;reason&quot;:&quot;router.rs:591 with_mcp doc claims it mounts as given, but it changes two settings&quot;,&quot;fix_bead&quot;:&quot;run-phase-j.259.1&quot;},{&quot;finding&quot;:&quot;run-phase-j.265&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;reason&quot;:&quot;plan.md:5 v0.6.0 date disagrees with CHANGELOG and the announcement&quot;,&quot;fix_bead&quot;:&quot;run-phase-j.259.3&quot;}],&quot;overages&quot;:[{&quot;crate&quot;:&quot;sc-runtime&quot;,&quot;plan_followed&quot;:&quot;yes; the wave-4 review items landed (drain field, transitions, join decoders, has_media_type)&quot;,&quot;over_designed&quot;:&quot;slightly; the test-util serving forwarder (R1-F2) is in an excluded file&quot;,&quot;wrong_layer&quot;:&quot;no&quot;,&quot;missed_in_plan&quot;:&quot;yes; the test-util surface was never sized against the budget&quot;,&quot;action&quot;:&quot;run-phase-j.259.1 plus owner decision on counting testing.rs; not widened&quot;},{&quot;crate&quot;:&quot;sc-runtime-desktop&quot;,&quot;plan_followed&quot;:&quot;in progress; 246.6 is held for 246.1&quot;,&quot;over_designed&quot;:&quot;see the wave-4 report; the remaining cut is the bind deadline (F4)&quot;,&quot;wrong_layer&quot;:&quot;no&quot;,&quot;missed_in_plan&quot;:&quot;yes&quot;,&quot;action&quot;:&quot;run-phase-j.246.6 continues; remainder to the phase-end report&quot;}],&quot;limit_changes&quot;:[],&quot;summary&quot;:&quot;Wave-5 triage of phase j at a2f947c1ca7fd5eb4de314683efa69812859d7c8 (base cffc386d5fcc280c4ad61dff369f2c5354946055; triage bead run-phase-j.246.wave_end-hexide_wave_triage; decider hex-arch-1 for every row).\n\nCounts, wave 5: 6 QA findings (.260-.265). Calls: fix 6, decision 0, declined 0, duplicate 0, ceremony 0. Fix beads holding them: run-phase-j.246.1 1, run-phase-j.261 1, run-phase-j.259.2 1, run-phase-j.246.8 1, run-phase-j.259.1 1, run-phase-j.259.3 1. run-lead&#x27;s two hexide reviews (sc-runtime 6 items, sc-transport 4, in w5-hexide-reviews.md) were triaged inside the beads:\n- 7 fixed: R1-F2, F3; R2-F1 to F4 folded into 246.8; R1-F6 into run-rm8m.\n- 1 recorded: R1-F4.\n- 1 declined: R1-F5 (REQ-RT-0026 drop order).\n- 1 owner decision: R1-F1, as run-phase-j.266, whether test-util code counts against sc-runtime&#x27;s budget.\n\nFix beads in wave 6 (run-phase-j.259), each with paths and commands: RT run-phase-j.259.1 -20, TPL run-phase-j.259.2 +3, REC run-phase-j.259.3 +0.\n\nDeduplicated against the held wave-6 beads:\n- .260 (QA blocking): the records work of run-phase-j.246.1 (Rand&#x27;s .245 ruling; records PR #474 must record with_request_timeout and the test-hooks feature). with_header is recorded in 246.11.\n- .263: folded into 246.8 with lead R2-F1 to F4.\n- .261 is with apyr directly (run-lead dispatch), so 259.1 skips it; the rest of .250 (main.rs still passes a never-cancelled cron token) is with runs.\n- run-phase-j.246.6, 10.22 and run-rm8m are unchanged, apart from a note on run-rm8m.\n\nOwner decision run-phase-j.266: test-util surface counted or not (1250 or about 1530 against 1235). Recommended: keep it excluded and record why. Not blocking.\n\nClose report:\n| finding | call | fix bead | reason (decider hex-arch-1, triage bead run-phase-j.246.wave_end-hexide_wave_triage) |\n|---|---|---|---|\n| run-phase-j.260 | fix | run-phase-j.246.1 | with_request_timeout/with_header/test-hooks vs ADR-TRN-0001; Rand&#x27;s .245 ruling and records PR #474 under 246.1 record the timeout setter; with_header is in 246.11 |\n| run-phase-j.261 | fix | run-phase-j.261 | fixture.rs:154 two unguarded waits; a stalled holder hangs the test (DT-3) |\n| run-phase-j.262 | fix | run-phase-j.259.2 | parity.rs:13 is_file ignores the execute bit that plan P18 names |\n| run-phase-j.263 | fix | run-phase-j.246.8 | error.rs:190 wildcard arms hide new TransportError variants (same as lead R2-F1); folded into 246.8&#x27;s remaining part |\n| run-phase-j.264 | fix | run-phase-j.259.1 | router.rs:591 with_mcp doc claims it mounts as given, but it changes two settings |\n| run-phase-j.265 | fix | run-phase-j.259.3 | plan.md:5 v0.6.0 date disagrees with CHANGELOG and the announcement |\n\nRemoval accounting, phase-wide (estimates from finding beads; landed only when measured with a commit):\n| Crate | Estimated | Landed | Kept | Obsolete | Pending |\n| --- | ---: | ---: | ---: | ---: | ---: |\n| api-types | 36 | 0 | 0 | 0 | 36 |\n| sc-command | 202 | 0 | 55 | 2 | 145 |\n| sc-runtime | 136 | 0 | 0 | 0 | 136 |\n| sc-runtime-desktop | 45 | 0 | 0 | 14 | 31 |\n| sc-runtime-ui | 37 | 0 | 0 | 0 | 37 |\n| scripts | 78 | 0 | 0 | 0 | 78 |\n| template | 114 | 0 | 0 | 0 | 114 |\n| template/api-types | 99 | 0 | 0 | 0 | 99 |\n| template/cli | 90 | 0 | 0 | 0 | 90 |\n| template/daemon | 177 | 0 | 55 | 0 | 122 |\n| template/schema | 195 | 0 | 0 | 0 | 195 |\n| template/store-mysql | 30 | 0 | 0 | 0 | 30 |\n| tests | 28 | 0 | 0 | 0 | 28 |\n\nWave-5 fix-bead results reported to me (sc-lint):\n- 246.9 template: +65 against +6 (test lines and the single-clock join I ruled), with two cuts asked.\n- 246.6 desktop: still 222 production after its first pass (the F2, F3 and F5 cuts were offset by the .252 cleanup). F4 and .249 are held for 246.1.\n- sc-transport is now 964 against 1024 (lead review 2), under budget after 246.8&#x27;s first part.\n- sc-runtime is about 1250 against 1235 (lead review 1).\n\nCritical evaluation:\n- Wave 5 turned up few defects (one blocking record gap that is already in progress, one unguarded test wait, one wildcard-match regression). The fixes and reviews are converging.\n- The persistent gap is records lagging code. .260 is the third public item in this phase to land before its record (after HANDLER_TIMEOUT and suggested_action). The cause is my own ruling pattern: I approved API changes in bead notes, which the records process does not see.\n- I deferred the testing.rs budget question for one wave by ruling it myself. It sets what the limit means, so it is now with Rand.&quot;}">{}</button></div>
+  </div>
+  <p class="fragment-source">Head <code>a2f947c1ca7fd5eb4de314683efa69812859d7c8</code> · scope crates/sc-runtime, crates/sc-transport, template, docs · net line delta 41</p>
+  <p class="section-summary">Wave-5 triage of phase j at a2f947c1ca7fd5eb4de314683efa69812859d7c8 (base cffc386d5fcc280c4ad61dff369f2c5354946055; triage bead run-phase-j.246.wave_end-hexide_wave_triage; decider hex-arch-1 for every row).
+
+Counts, wave 5: 6 QA findings (.260-.265). Calls: fix 6, decision 0, declined 0, duplicate 0, ceremony 0. Fix beads holding them: run-phase-j.246.1 1, run-phase-j.261 1, run-phase-j.259.2 1, run-phase-j.246.8 1, run-phase-j.259.1 1, run-phase-j.259.3 1. run-lead&#x27;s two hexide reviews (sc-runtime 6 items, sc-transport 4, in w5-hexide-reviews.md) were triaged inside the beads:
+- 7 fixed: R1-F2, F3; R2-F1 to F4 folded into 246.8; R1-F6 into run-rm8m.
+- 1 recorded: R1-F4.
+- 1 declined: R1-F5 (REQ-RT-0026 drop order).
+- 1 owner decision: R1-F1, as run-phase-j.266, whether test-util code counts against sc-runtime&#x27;s budget.
+
+Fix beads in wave 6 (run-phase-j.259), each with paths and commands: RT run-phase-j.259.1 -20, TPL run-phase-j.259.2 +3, REC run-phase-j.259.3 +0.
+
+Deduplicated against the held wave-6 beads:
+- .260 (QA blocking): the records work of run-phase-j.246.1 (Rand&#x27;s .245 ruling; records PR #474 must record with_request_timeout and the test-hooks feature). with_header is recorded in 246.11.
+- .263: folded into 246.8 with lead R2-F1 to F4.
+- .261 is with apyr directly (run-lead dispatch), so 259.1 skips it; the rest of .250 (main.rs still passes a never-cancelled cron token) is with runs.
+- run-phase-j.246.6, 10.22 and run-rm8m are unchanged, apart from a note on run-rm8m.
+
+Owner decision run-phase-j.266: test-util surface counted or not (1250 or about 1530 against 1235). Recommended: keep it excluded and record why. Not blocking.
+
+Close report:
+| finding | call | fix bead | reason (decider hex-arch-1, triage bead run-phase-j.246.wave_end-hexide_wave_triage) |
+|---|---|---|---|
+| run-phase-j.260 | fix | run-phase-j.246.1 | with_request_timeout/with_header/test-hooks vs ADR-TRN-0001; Rand&#x27;s .245 ruling and records PR #474 under 246.1 record the timeout setter; with_header is in 246.11 |
+| run-phase-j.261 | fix | run-phase-j.261 | fixture.rs:154 two unguarded waits; a stalled holder hangs the test (DT-3) |
+| run-phase-j.262 | fix | run-phase-j.259.2 | parity.rs:13 is_file ignores the execute bit that plan P18 names |
+| run-phase-j.263 | fix | run-phase-j.246.8 | error.rs:190 wildcard arms hide new TransportError variants (same as lead R2-F1); folded into 246.8&#x27;s remaining part |
+| run-phase-j.264 | fix | run-phase-j.259.1 | router.rs:591 with_mcp doc claims it mounts as given, but it changes two settings |
+| run-phase-j.265 | fix | run-phase-j.259.3 | plan.md:5 v0.6.0 date disagrees with CHANGELOG and the announcement |
+
+Removal accounting, phase-wide (estimates from finding beads; landed only when measured with a commit):
+| Crate | Estimated | Landed | Kept | Obsolete | Pending |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| api-types | 36 | 0 | 0 | 0 | 36 |
+| sc-command | 202 | 0 | 55 | 2 | 145 |
+| sc-runtime | 136 | 0 | 0 | 0 | 136 |
+| sc-runtime-desktop | 45 | 0 | 0 | 14 | 31 |
+| sc-runtime-ui | 37 | 0 | 0 | 0 | 37 |
+| scripts | 78 | 0 | 0 | 0 | 78 |
+| template | 114 | 0 | 0 | 0 | 114 |
+| template/api-types | 99 | 0 | 0 | 0 | 99 |
+| template/cli | 90 | 0 | 0 | 0 | 90 |
+| template/daemon | 177 | 0 | 55 | 0 | 122 |
+| template/schema | 195 | 0 | 0 | 0 | 195 |
+| template/store-mysql | 30 | 0 | 0 | 0 | 30 |
+| tests | 28 | 0 | 0 | 0 | 28 |
+
+Wave-5 fix-bead results reported to me (sc-lint):
+- 246.9 template: +65 against +6 (test lines and the single-clock join I ruled), with two cuts asked.
+- 246.6 desktop: still 222 production after its first pass (the F2, F3 and F5 cuts were offset by the .252 cleanup). F4 and .249 are held for 246.1.
+- sc-transport is now 964 against 1024 (lead review 2), under budget after 246.8&#x27;s first part.
+- sc-runtime is about 1250 against 1235 (lead review 1).
+
+Critical evaluation:
+- Wave 5 turned up few defects (one blocking record gap that is already in progress, one unguarded test wait, one wildcard-match regression). The fixes and reviews are converging.
+- The persistent gap is records lagging code. .260 is the third public item in this phase to land before its record (after HANDLER_TIMEOUT and suggested_action). The cause is my own ruling pattern: I approved API changes in bead notes, which the records process does not see.
+- I deferred the testing.rs budget question for one wave by ruling it myself. It sets what the limit means, so it is now with Rand.</p>
+  <table>
+    <thead><tr><th scope="col">Crate</th><th scope="col">Lines</th><th scope="col">Limit</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">sc-runtime</th><td>1250</td><td><span class="status status-fail">1235</span></td></tr>
+      <tr><th scope="row">sc-transport</th><td>964</td><td>1024</td></tr>
+      <tr><th scope="row">sc-runtime-desktop</th><td>222</td><td><span class="status status-fail">180</span></td></tr>
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Severity</th><th scope="col">Location</th><th scope="col">Summary</th><th scope="col">Net lines</th><th scope="col">Outcome</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">run-phase-j.260</th><td>blocking</td><td><code>crates/sc-transport/src/client.rs:68</code></td><td>Public Client::with_request_timeout (and with_header at client.rs:131) are used by the desktop bridge and recorded in docs/api/sc-transport.txt:80 and docs/releases/0.7.0.md:10, but ADR-TRN-0001 (docs/sc-transport/architecture.md:71-78) says v0.1 client timeouts are fixed at two seconds with no head</td><td>30</td><td>open</td></tr>
+      <tr><th scope="row">run-phase-j.261</th><td>important</td><td><code>crates/sc-runtime/src/tests/fixture.rs:154</code></td><td>lock_contention_skips_stores awaits the holder&#x27;s bind receipt (ready_rx.await at :154) and the holder join (held.await at :173) with no deadline; if the holder stalls in startup or drain the test blocks forever instead of failing, while every sibling test in the file wraps the same waits in HANG_GUA</td><td>4</td><td>open</td></tr>
+      <tr><th scope="row">run-phase-j.262</th><td>minor</td><td><code>template/crates/daemon/tests/parity.rs:13</code></td><td>parity.rs node() filters SC_UI_NODE with path.is_file(), which does not test the execute bit, while plan item P18 says the test fails with PARITY.NODE_MISSING when the file is absent or not executable; a non-executable file fails later at spawn with no named code</td><td>3</td><td>open</td></tr>
+      <tr><th scope="row">run-phase-j.263</th><td>minor</td><td><code>crates/sc-transport/src/error.rs:190</code></td><td>The restructure replaced exhaustive matches with wildcard arms at error.rs:190, 215, 229, 387 and 408, so a new TransportError variant compiles and silently yields an empty subject, empty detail and no source chain where it was previously a compile error</td><td>4</td><td>open</td></tr>
+      <tr><th scope="row">run-phase-j.264</th><td>minor</td><td><code>crates/sc-runtime/src/router.rs:591</code></td><td>The doc comment on with_mcp says it mounts the rmcp service at /mcp as it was given, but the body replaces the cancellation token and can disable the service&#x27;s own host check (ADR-RT-0007 point 4)</td><td>0</td><td>open</td></tr>
+      <tr><th scope="row">run-phase-j.265</th><td>minor</td><td><code>docs/plans/phase-j/plan.md:5</code></td><td>plan.md says v0.6.0 was published 19 Dec 2026 while CHANGELOG.md:32 and site/announcements/sc-runtime-v0.6.0.md:3 say 2026-12-18</td><td>0</td><td>open</td></tr>
+    </tbody>
+  </table>
+  <h3>Triage</h3>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Call</th><th scope="col">Fix bead</th><th scope="col">Reason</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">run-phase-j.260</th><td>fix</td><td>run-phase-j.246.1</td><td>with_request_timeout/with_header/test-hooks vs ADR-TRN-0001; Rand&#x27;s .245 ruling and records PR #474 under 246.1 record the timeout setter; with_header is in 246.11</td></tr>
+      <tr><th scope="row">run-phase-j.261</th><td>fix</td><td>run-phase-j.261</td><td>fixture.rs:154 two unguarded waits; a stalled holder hangs the test (DT-3)</td></tr>
+      <tr><th scope="row">run-phase-j.262</th><td>fix</td><td>run-phase-j.259.2</td><td>parity.rs:13 is_file ignores the execute bit that plan P18 names</td></tr>
+      <tr><th scope="row">run-phase-j.263</th><td>fix</td><td>run-phase-j.246.8</td><td>error.rs:190 wildcard arms hide new TransportError variants (same as lead R2-F1); folded into 246.8&#x27;s remaining part</td></tr>
+      <tr><th scope="row">run-phase-j.264</th><td>fix</td><td>run-phase-j.259.1</td><td>router.rs:591 with_mcp doc claims it mounts as given, but it changes two settings</td></tr>
+      <tr><th scope="row">run-phase-j.265</th><td>fix</td><td>run-phase-j.259.3</td><td>plan.md:5 v0.6.0 date disagrees with CHANGELOG and the announcement</td></tr>
+    </tbody>
+  </table>
+  <article class="finding">
+    <h4>Limit overage: sc-runtime</h4>
+    <dl>
+      <dt>Plan followed</dt><dd>yes; the wave-4 review items landed (drain field, transitions, join decoders, has_media_type)</dd>
+      <dt>Over-designed</dt><dd>slightly; the test-util serving forwarder (R1-F2) is in an excluded file</dd>
+      <dt>Wrong layer</dt><dd>no</dd>
+      <dt>Missed in plan</dt><dd>yes; the test-util surface was never sized against the budget</dd>
+      <dt>Action</dt><dd>run-phase-j.259.1 plus owner decision on counting testing.rs; not widened</dd>
+    </dl>
+  </article>
+  <article class="finding">
+    <h4>Limit overage: sc-runtime-desktop</h4>
+    <dl>
+      <dt>Plan followed</dt><dd>in progress; 246.6 is held for 246.1</dd>
+      <dt>Over-designed</dt><dd>see the wave-4 report; the remaining cut is the bind deadline (F4)</dd>
+      <dt>Wrong layer</dt><dd>no</dd>
+      <dt>Missed in plan</dt><dd>yes</dd>
+      <dt>Action</dt><dd>run-phase-j.246.6 continues; remainder to the phase-end report</dd>
+    </dl>
+  </article>
+</section>
+  <script>
+    document.addEventListener("click", async function (event) {
+      var button = event.target.closest("[data-copy-text]");
+      if (!button) return;
+      try { await navigator.clipboard.writeText(button.getAttribute("data-copy-text") || ""); button.setAttribute("title", "Copied"); }
+      catch (err) { button.setAttribute("title", "Copy failed"); }
+    });
+  </script>
+</body>
+</html>

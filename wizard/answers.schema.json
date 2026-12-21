@@ -4,7 +4,7 @@
   "title": "Generation answers",
   "type": "object",
   "additionalProperties": false,
-  "x-schema-version": 2,
+  "x-schema-version": 3,
   "required": [
     "project_name",
     "db",
@@ -41,6 +41,24 @@
     "cron": {
       "type": "boolean",
       "default": false
+    },
+    "ui": {
+      "type": "string",
+      "enum": [
+        "none",
+        "web",
+        "web-desktop"
+      ],
+      "default": "none"
+    },
+    "mcp_app": {
+      "type": "boolean",
+      "default": false
+    },
+    "port": {
+      "type": "integer",
+      "minimum": 1024,
+      "maximum": 65535
     }
   },
   "allOf": [
@@ -67,6 +85,69 @@
               "sqlite-mysql"
             ]
           }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "mcp_app": {
+            "const": true
+          }
+        },
+        "required": [
+          "mcp_app"
+        ]
+      },
+      "then": {
+        "properties": {
+          "mcp": {
+            "const": true
+          },
+          "ui": {
+            "enum": [
+              "web",
+              "web-desktop"
+            ]
+          }
+        },
+        "required": [
+          "mcp",
+          "ui"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "ui": {
+            "enum": [
+              "web",
+              "web-desktop"
+            ]
+          }
+        },
+        "required": [
+          "ui"
+        ]
+      },
+      "then": {
+        "required": [
+          "port"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "ui": {
+            "const": "none"
+          }
+        }
+      },
+      "then": {
+        "not": {
+          "required": ["port"]
         }
       }
     }

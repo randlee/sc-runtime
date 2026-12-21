@@ -14,14 +14,11 @@ pub(crate) const MCP: &str = "/mcp";
 
 pub(crate) const REQUEST_ID: &str = "x-request-id";
 
-/// Maximum time one accepted request may spend in a handler.
-pub(crate) const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
-
 pub(crate) const REQUEST_TIMEOUT_BODY: &str = "the handler exceeded its time limit";
 
 pub(crate) const DRAIN_TIMEOUT_BODY: &str = "shutdown finished waiting for this request";
 
-/// Stable code when a handler exceeds [`REQUEST_TIMEOUT`].
+/// Stable code when a handler exceeds [`sc_transport::HANDLER_TIMEOUT`].
 pub(crate) const CODE_REQUEST_TIMEOUT: &str = "RUNTIME.REQUEST_TIMEOUT";
 
 /// Stable code when shutdown stops waiting for an in-flight handler.
@@ -59,11 +56,18 @@ pub(crate) const DRAIN_TIMEOUT: Duration = Duration::from_secs(30);
 pub(crate) const DRAIN_BACKSTOP: Duration = Duration::from_secs(1);
 
 #[cfg(feature = "test-util")]
-/// Failure-only hang guard, not a startup performance measurement.
-pub(crate) const STARTUP_BUDGET: Duration = test_guard::HANG_GUARD;
-
+pub(crate) const EXITED_BEFORE_READY: &str = "daemon exited before it was ready";
 #[cfg(feature = "test-util")]
-#[path = "test_guard.rs"]
-mod test_guard;
-#[cfg(test)]
+pub(crate) const JOIN_PANIC: &str = "daemon task panicked";
+#[cfg(any(test, feature = "test-util"))]
 pub(crate) use hexide_testing::HANG_GUARD;
+
+/// Invalid relative UI directory.
+pub(crate) const CODE_UI_DIR_RELATIVE: &str = "RUNTIME.UI_DIR_RELATIVE";
+/// Invalid configured Host authority.
+pub(crate) const CODE_HOST_ENTRY_INVALID: &str = "RUNTIME.HOST_ENTRY_INVALID";
+/// Rejected request Host.
+pub(crate) const CODE_HOST_REJECTED: &str = "RUNTIME.HOST_REJECTED";
+
+/// Maximum plain-text input rejection buffered for envelope conversion.
+pub(crate) const INVALID_INPUT_BODY_LIMIT: usize = 64 * 1024;

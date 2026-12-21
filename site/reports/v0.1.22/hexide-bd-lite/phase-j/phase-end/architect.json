@@ -1,0 +1,67 @@
+{
+ "reviewer": "hexide-bd-architect hex-arch-1",
+ "mode": "triage",
+ "scope": [
+  "crates/sc-runtime",
+  "crates/sc-transport",
+  "template",
+  "docs"
+ ],
+ "frozen_head": "433346dd3b972f1bb847e4b0fbe2ede021b564b5",
+ "crates": [
+  {
+   "crate": "sc-runtime",
+   "lines": 1254,
+   "limit": 1235
+  },
+  {
+   "crate": "sc-transport",
+   "lines": 960,
+   "limit": 1024
+  },
+  {
+   "crate": "sc-runtime-desktop",
+   "lines": 217,
+   "limit": 180
+  }
+ ],
+ "findings": [
+  {
+   "id": "run-phase-j.305",
+   "severity": "blocking",
+   "location": "crates/sc-runtime/src/testing.rs:353",
+   "summary": "CI check 'Windows hook environment execution' (run 50708980247, job 156475000574) is red at 0801594d: `cargo test -p sc-runtime --lib` fails 1 of 80, testing::join_tests::fixture_preserves_a_store_error_when_readiness_closes, panicked at testing.rs:364: left = RuntimeError { kind: EndpointFailed, co",
+   "net_line_delta": 4,
+   "outcome": "open"
+  }
+ ],
+ "net_line_delta": 4,
+ "triage": [
+  {
+   "finding": "run-phase-j.305",
+   "call": "fix",
+   "reason": "Windows CI: testing.rs:353 default config has no TCP port; fixed by 41bd2f9, verified at 433346d",
+   "fix_bead": "run-phase-j.305"
+  }
+ ],
+ "overages": [
+  {
+   "crate": "sc-runtime",
+   "plan_followed": "yes",
+   "over_designed": "no",
+   "wrong_layer": "no",
+   "missed_in_plan": "yes, original budget",
+   "action": "phase-end report; not widened"
+  },
+  {
+   "crate": "sc-runtime-desktop",
+   "plan_followed": "yes",
+   "over_designed": "no further cuts found",
+   "wrong_layer": "no",
+   "missed_in_plan": "yes",
+   "action": "phase-end report; limit stays 180"
+  }
+ ],
+ "limit_changes": [],
+ "summary": "Phase-j architect final review, CONSERVATIVE (triage bead run-phase-j.phase_end-architect_final_review; decider hex-arch-1). Reviewed at integrate/phase-j 433346d (stack #456 landed; phase PR #497 into develop), base 9bd68fdee0a067c041ca1a57699192b6a7d72b7e; task pin origin/wave/phase-j-12 43165ed60f140dc000eb65cf77432a6c1b4c6782. Rand: no more waves, so no wave 13.\n\nFindings: one was open, .305 (Windows CI, MISSING_TCP_PORT in testing.rs:353). It is fixed by 41bd2f9 and verified present at 433346d (explicit tcp:127.0.0.1:0 endpoint), so it is closed. No new fix beads. Spot checks at 433346d: STARTUP_BUDGET and exception X4 are gone; the rustfmt::skip workaround is gone (decision .303 (a), 973627d); the 301.1 signal fix (c837158) and the wave-11/12 heads are ancestors. No gates were run by me (Rand: one full validation per commit; runs's ed78d0a full local verification was green).\n\nPhase-end decisions (made in-phase and reported):\n- .243 (a): suggested_action public. Rand to ratify the public item (ADR-RUN-0024 item 3).\n- .244 (b): signals stay on for the hosted daemon (later superseded in effect by Rand's 301.1 ruling).\n- .177 (a), .178 (a): records amended.\n- .258 (c): a stuck startup is stopped with SIGKILL.\n- .266 (a): testing.rs stays excluded from the budget.\n- .269 and .275: records follow the code.\n- .299: record the optional hexide-testing edge.\n- .303 (a), by pyr: lib.rs varies by one View line.\nRand's own rulings: .245 (HANDLER_TIMEOUT in sc_transport), 301.1 (the library cancels shutdown_on on a signal; the template listener is removed), CI-not-blocking, conservative wave 10.\nOpen: owner decision .268 (a published drain bound; non-blocking).\n\nRelease dependencies: records PRs #485 and #469 await Rand's merge (#472, #474, #478 and #481 are merged). The release must not claim records compliance before they merge.\n\nLine-budget overages (triggers, not widened):\n- sc-runtime 1254/1235 (+19).\n- sc-runtime-desktop 217/180 (+37).\n- Generated desktop: 46 at last measure, against 30.\n- Within limits: sc-transport 960/1024; sc-command was 904/900 at wave 3 (not re-measured since).\nMost desktop growth traces to my wave 2-4 rulings (typed host errors, stop deadline, margin wiring).\n\nRemoval accounting, phase-wide (estimates from finding beads; landed only when measured):\n| Crate | Estimated | Landed | Kept | Obsolete | Pending |\n| --- | ---: | ---: | ---: | ---: | ---: |\n| api-types | 36 | 0 | 0 | 0 | 36 |\n| sc-command | 202 | 0 | 55 | 2 | 145 |\n| sc-runtime | 136 | 0 | 0 | 0 | 136 |\n| sc-runtime-desktop | 45 | 0 | 0 | 14 | 31 |\n| sc-runtime-ui | 37 | 0 | 0 | 0 | 37 |\n| scripts | 78 | 0 | 0 | 0 | 78 |\n| template | 114 | 0 | 0 | 0 | 114 |\n| template/api-types | 99 | 0 | 0 | 0 | 99 |\n| template/cli | 90 | 0 | 0 | 0 | 90 |\n| template/daemon | 177 | 0 | 55 | 0 | 122 |\n| template/schema | 195 | 0 | 0 | 0 | 195 |\n| template/store-mysql | 30 | 0 | 0 | 0 | 30 |\n| tests | 28 | 0 | 0 | 0 | 28 |\n\nCritical evaluation of my own work this phase:\n- Records lagged code throughout. Several public items or behaviours landed on my bead-note rulings before their records (suggested_action, HANDLER_TIMEOUT, with_request_timeout). And four wave-6 findings were records my own decisions left incomplete.\n- Ruling errors I made and later corrected: the eprintln restore (10.12), .241 header timeout, the 246.3 rustdoc reading, the 10.16 retry design, the 267.7 publish filter (cargo reports publish = []), and 301.2 twice (rustfmt, then sc-boundary).\n- The template generation suite was red from wave 6 (05f050f) to wave 12 because neither QA nor my triage required the full root just test at the frozen head. It should be a triage precondition.\n- Estimates missed in most fix beads, mostly where my rulings added coverage (301.2 +7, 246.9 +65) or the counter treated cfg(test) helpers as production (301.1)."
+}

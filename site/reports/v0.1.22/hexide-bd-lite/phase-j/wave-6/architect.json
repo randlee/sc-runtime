@@ -1,0 +1,342 @@
+{
+ "reviewer": "hexide-bd-architect hex-arch-1",
+ "mode": "triage",
+ "scope": [
+  "crates/sc-runtime",
+  "crates/sc-transport",
+  "template",
+  "docs"
+ ],
+ "frozen_head": "851bf88d876f03c3875014fa485fcc2bd7677ca6",
+ "crates": [
+  {
+   "crate": "sc-runtime",
+   "lines": 1250,
+   "limit": 1235
+  },
+  {
+   "crate": "sc-transport",
+   "lines": 989,
+   "limit": 1024
+  },
+  {
+   "crate": "sc-runtime-desktop",
+   "lines": 220,
+   "limit": 180
+  }
+ ],
+ "findings": [
+  {
+   "id": "run-phase-j.270",
+   "severity": "blocking",
+   "location": "crates/sc-runtime-desktop/src/bridge.rs:220",
+   "summary": "`cargo clippy --workspace --all-targets -- -D warnings` fails at 851bf88d: clippy::err_expect at bridge.rs:220 `result.err().expect(\"client error\")` (the root sc-lint.toml clippy gate runs with -D warnings)",
+   "net_line_delta": 0,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.271",
+   "severity": "blocking",
+   "location": "boundaries/sc-transport/sc-transport.toml:7",
+   "summary": "The boundary-facades test (python3 -m unittest discover -s tests/unit/boundaries, an sc-lint test step) fails at 851bf88d: `facade mismatch: missing=['HANDLER_TIMEOUT']`. crates/sc-transport/src/lib.rs:53 exports HANDLER_TIMEOUT but the manifest facade omits it. The same manifest's allowed_dev_depen",
+   "net_line_delta": 3,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.269",
+   "severity": "blocking",
+   "location": "template/sc-lint.toml:11",
+   "summary": "template/sc-lint.toml still declares fmt, clippy and workspace-test entries plus view-build, schema-stale, ui-unit, ui-types and parity (lines 4-57), while ADR-RUN-0005 pt1 (docs/architecture.md:929-934), NFR-RUN-0006 and REQ-RUN-0307 pt2 allow only the consumer pin and the three analyzer invocation",
+   "net_line_delta": 15,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.272",
+   "severity": "important",
+   "location": "template/crates/daemon/src/composition.rs:166",
+   "summary": "The shutdown-timeline bounds are still hand-copied across four crates and coupled by comments only: sc-runtime DRAIN_TIMEOUT 30s and DRAIN_BACKSTOP 1s (pub(crate), constants.rs:53,56), template WORKER_JOIN_BOUND 31s (composition.rs:166, test literal at :461), desktop HOST_LIFECYCLE_TIMEOUT 45s (brid",
+   "net_line_delta": 8,
+   "outcome": "decision"
+  },
+  {
+   "id": "run-phase-j.273",
+   "severity": "important",
+   "location": "crates/sc-runtime-desktop/tests/bridge.rs:526",
+   "summary": "Unbounded waits in tests: panic_after_binding_returns_host_failed_with_the_panic_cause (tests/bridge.rs:526) is the only test in the file not wrapped in hexide_testing::await_guarded; bridge.rs unit tests await finished_rx (:224), server (:270) and captured (:286) with no deadline; daemon main.rs:16",
+   "net_line_delta": 12,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.274",
+   "severity": "important",
+   "location": "docs/architecture.md:462",
+   "summary": "ADR-RUN-0028 (created this wave from ADR-RUN-0001) says `The builder method names are stores, routes, mcp, and run. Daemon::builder takes &sc_transport::AppName`; builder.rs:93 is `builder(app: &AppName, config: &DaemonConfig)` and the builder has eight methods (logger, shutdown_on, run_with_cleanup",
+   "net_line_delta": -2,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.275",
+   "severity": "important",
+   "location": "docs/staging/REQ-RUN-0001/requirements.md:19",
+   "summary": "The crate-set records disagree with Cargo.toml:3-18. REQ-RUN-0001 says members MUST be exactly the member-table crates and lists 11; Cargo.toml also has crates/sc-record-attr, crates/sc-runtime-db-sqlx and crates/sc-cron-sqlite-tests, and its first criterion says members is the glob crates/* while C",
+   "net_line_delta": 6,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.276",
+   "severity": "important",
+   "location": "crates/sc-runtime/src/tests/fixture.rs:525",
+   "summary": "REQ-RT-0044 (Active) requires a compile-time assertion beside error_is_a_std_error that RuntimeError: Clone + PartialEq + Eq; fixture.rs:525 checks only std::error::Error + Send + Sync. The derive exists at error.rs:88 but the named evidence does not",
+   "net_line_delta": 5,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.277",
+   "severity": "important",
+   "location": "docs/sc-runtime-desktop/requirements.md:232",
+   "summary": "REQ-DSK-0004's criterion (a paused-clock bridge test where a fixture daemon handler exceeds HANDLER_TIMEOUT and Bridge::call returns RUNTIME.REQUEST_TIMEOUT, not DESKTOP.OUTCOME_UNKNOWN) has no such test: bridge.rs:228-271 serves a canned 503 and bridge.rs:273-276 asserts only an inequality; REQ-DSK",
+   "net_line_delta": 45,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.278",
+   "severity": "important",
+   "location": "docs/sc-runtime-desktop/requirements.md:3",
+   "summary": "REQ-DSK status is still unreconciled (bead .248 was closed as fixed): the file header and REQ-DSK-0002..0004 are Proposed while REQ-DSK-0001 is Approved at 1.2.0 and depends on REQ-DSK-0002 (:49); criteria with passing tests (host_preserves_structured_startup_error, before_binding_success_and_panic_",
+   "net_line_delta": 0,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.279",
+   "severity": "minor",
+   "location": "docs/sc-transport/requirements.md:1340",
+   "summary": "NFR-TRN-0004 lists the TransportError variants without UnsupportedEndpoint (11 named), while ADR-TRN-0001 (architecture.md:139), REQ-TRN-0003 and error.rs:151 define it, so criterion 3 (a test per variant) omits it",
+   "net_line_delta": 1,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.280",
+   "severity": "minor",
+   "location": "crates/sc-runtime/src/constants.rs:58",
+   "summary": "The STARTUP_BUDGET doc comment says 'Published test-util cannot depend on unpublished hexide-testing', but Cargo.lock shows hexide-testing 0.1.0 from crates.io, so the stated reason is false and the 1800s guard duplicates hexide_testing::HANG_GUARD (also crates/sc-runtime-db-sqlite/src/test_util.rs:",
+   "net_line_delta": -3,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.281",
+   "severity": "minor",
+   "location": "template/crates/daemon/src/agent_error.rs:5",
+   "summary": "agent_error.rs (128 lines) has no caller: composition.rs now has its own StartupError mapping (at a2f947c1 composition.rs referenced agent_error 8 times; now only lib.rs:18 `pub mod agent_error;` remains), so every generated project ships a dead duplicate of the error mapping",
+   "net_line_delta": -128,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.282",
+   "severity": "minor",
+   "location": "sc-lint.toml:122",
+   "summary": "quality-policy.md:169 and the sc-lint.toml:122 comment name sc-lint 0.8.6 while REQ-RUN-0307 and both sc-lint.toml files pin 0.8.9",
+   "net_line_delta": 0,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.224",
+   "severity": "important",
+   "location": "crates/sc-runtime/src/builder.rs:330",
+   "summary": "A daemon hosted inside the desktop process always installs process SIGINT/SIGTERM handlers (RunControl::production); SIGTERM stops only the embedded daemon, the Tauri window stays up and Bridge::call returns DAEMON_NOT_RUNNING; the desktop path cannot opt out",
+   "net_line_delta": 15,
+   "outcome": "decision"
+  },
+  {
+   "id": "run-phase-j.189",
+   "severity": "important",
+   "location": "crates/sc-command/src/error.rs:182",
+   "summary": "CHANGELOG.md:101 records that 0.5.0 made this method private. This wave makes it public again and updates docs/api/sc-command.txt. The only approval found is a note by hex-arch-1 on run-phase-j.9.10. No Rand approval or new version of the decision was found. The need is real: template/crates/desktop",
+   "net_line_delta": 0,
+   "outcome": "decision"
+  },
+  {
+   "id": "run-phase-j.205",
+   "severity": "important",
+   "location": "crates/sc-runtime-desktop/src/bridge.rs:46",
+   "summary": "Client::new fixes the request timeout at 2 seconds (crates/sc-transport/src/client.rs:49), while the daemon lets a handler run for 30 seconds (sc-runtime REQUEST_TIMEOUT). A slower operation that succeeds reaches the UI as a DESKTOP.CLIENT internal failure, and a retry can repeat a non-idempotent wr",
+   "net_line_delta": 0,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.210",
+   "severity": "minor",
+   "location": "crates/sc-runtime-desktop/src/bridge.rs:49",
+   "summary": "Both failed-start arms (lines 49-55 and 56-66) do the same thing: one final health probe, attach if reachable, otherwise return the startup error. It is written twice.",
+   "net_line_delta": 0,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.225",
+   "severity": "important",
+   "location": "template/crates/daemon/src/composition.rs:106",
+   "summary": "The startup surface (run, start, endpoint, resolve_ui_path, finish_cron) returns Result<(), String> carrying code/cause/recovery as one string; the Bridge host future is Result<(), String> and host_failed wraps the whole text, so RUNTIME.LOCK_HELD, RUNTIME.BIND_FAILED etc. are lost on the DESKTOP.HO",
+   "net_line_delta": 40,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.207",
+   "severity": "important",
+   "location": "crates/sc-runtime-desktop/src/bridge.rs:10",
+   "summary": "One literal serves both host startup and shutdown, and it is shorter than the daemon's own shutdown bound: sc-runtime waits DRAIN_TIMEOUT (30 s) plus DRAIN_BACKSTOP (1 s) for in-flight requests (builder.rs:445-474) and then runs application cleanup, which includes the generated cron worker join. A d",
+   "net_line_delta": 0,
+   "outcome": "decision"
+  },
+  {
+   "id": "run-phase-j.204",
+   "severity": "important",
+   "location": "docs/plans/phase-j/plan.toml:143",
+   "summary": "sc-lint line-counts at this revision reports 188 production lines for sc-runtime-desktop against the budget of 180 (scripts/check_crate_budgets.py reports overages without failing). Bead run-phase-j.9.8 records the crate at 160 before the wave-2 fixes.",
+   "net_line_delta": 0,
+   "outcome": "declined"
+  }
+ ],
+ "net_line_delta": 17,
+ "triage": [
+  {
+   "finding": "run-phase-j.270",
+   "call": "fix",
+   "reason": "bridge.rs:220 err().expect fails clippy -D warnings; folded into 267.2 by lead",
+   "fix_bead": "run-phase-j.267.2"
+  },
+  {
+   "finding": "run-phase-j.271",
+   "call": "fix",
+   "reason": "boundaries/sc-transport facade lacks HANDLER_TIMEOUT; dispatched directly to apyr",
+   "fix_bead": "run-phase-j.271"
+  },
+  {
+   "finding": "run-phase-j.269",
+   "call": "fix",
+   "reason": "template/sc-lint.toml:11 entries vs ADR-RUN-0005 pt1; decided: amend pt1 like .177 (consumer choice)",
+   "fix_bead": "run-phase-j.267.6"
+  },
+  {
+   "finding": "run-phase-j.272",
+   "call": "decision",
+   "reason": "drain-bound copies need a public constant (ADR-RUN-0024 item 3); owner decision .268 (decision bead run-phase-j.268)"
+  },
+  {
+   "finding": "run-phase-j.273",
+   "call": "fix",
+   "reason": "unguarded test waits (tests/bridge.rs:526 etc.); desktop part in 267.2, template part in TPL",
+   "fix_bead": "run-phase-j.267.2"
+  },
+  {
+   "finding": "run-phase-j.274",
+   "call": "fix",
+   "reason": "ADR-RUN-0028 builder text contradicts builder.rs:93 and ADR-RT-0001",
+   "fix_bead": "run-phase-j.267.6"
+  },
+  {
+   "finding": "run-phase-j.275",
+   "call": "fix",
+   "reason": "REQ-RUN-0001 member set vs Cargo.toml:3-18; decided: records follow the workspace",
+   "fix_bead": "run-phase-j.267.6"
+  },
+  {
+   "finding": "run-phase-j.276",
+   "call": "fix",
+   "reason": "REQ-RT-0044 compile-time trait assertion missing at fixture.rs:525",
+   "fix_bead": "run-phase-j.267.4"
+  },
+  {
+   "finding": "run-phase-j.277",
+   "call": "fix",
+   "reason": "REQ-DSK-0004 criterion names a test my ruling replaced; record follows the clock-free tests",
+   "fix_bead": "run-phase-j.267.6"
+  },
+  {
+   "finding": "run-phase-j.278",
+   "call": "fix",
+   "reason": "REQ-DSK header/record status mismatch and unticked criteria with passing tests",
+   "fix_bead": "run-phase-j.267.6"
+  },
+  {
+   "finding": "run-phase-j.279",
+   "call": "fix",
+   "reason": "NFR-TRN-0004 omits UnsupportedEndpoint (error.rs:151)",
+   "fix_bead": "run-phase-j.267.6"
+  },
+  {
+   "finding": "run-phase-j.280",
+   "call": "fix",
+   "reason": "constants.rs:58 STARTUP_BUDGET reason false; duplicate of HANG_GUARD (same as lead R1-F1)",
+   "fix_bead": "run-phase-j.267.4"
+  },
+  {
+   "finding": "run-phase-j.281",
+   "call": "fix",
+   "reason": "template agent_error.rs dead after composition.rs mapping (-128)",
+   "fix_bead": "run-phase-j.267.5"
+  },
+  {
+   "finding": "run-phase-j.282",
+   "call": "fix",
+   "reason": "sc-lint.toml:122 and quality-policy.md:169 cite stale sc-lint 0.8.6",
+   "fix_bead": "run-phase-j.267.6"
+  },
+  {
+   "finding": "run-phase-j.224",
+   "call": "decision",
+   "reason": "decided by .244 (b) (carried, reconciled) (decision bead run-phase-j.244)"
+  },
+  {
+   "finding": "run-phase-j.189",
+   "call": "decision",
+   "reason": "decided by .243 (a) (carried, reconciled) (decision bead run-phase-j.243)"
+  },
+  {
+   "finding": "run-phase-j.205",
+   "call": "fix",
+   "reason": "fixed at 851bf88 (carried, reconciled)",
+   "fix_bead": "run-phase-j.246.6"
+  },
+  {
+   "finding": "run-phase-j.210",
+   "call": "fix",
+   "reason": "fixed at 851bf88 (carried, reconciled)",
+   "fix_bead": "run-phase-j.246.6"
+  },
+  {
+   "finding": "run-phase-j.225",
+   "call": "fix",
+   "reason": "fixed at 851bf88 (carried, reconciled)",
+   "fix_bead": "run-phase-j.10.22"
+  },
+  {
+   "finding": "run-phase-j.207",
+   "call": "decision",
+   "reason": "rest is owner decision .268 (carried, reconciled) (decision bead run-phase-j.268)"
+  },
+  {
+   "finding": "run-phase-j.204",
+   "call": "declined",
+   "reason": "overage accepted at 220/180, limit not widened, phase-end report (carried, reconciled)"
+  }
+ ],
+ "overages": [
+  {
+   "crate": "sc-runtime",
+   "plan_followed": "yes",
+   "over_designed": "no new growth this wave; HANDLER_TIMEOUT moved out (-8)",
+   "wrong_layer": "no",
+   "missed_in_plan": "yes, original budget",
+   "action": "267.4; not widened; phase-end report"
+  },
+  {
+   "crate": "sc-runtime-desktop",
+   "plan_followed": "yes, after 246.6",
+   "over_designed": "duplicate constructor (R3-F6) and double config load (R3-F8) in 267.2",
+   "wrong_layer": "no",
+   "missed_in_plan": "yes",
+   "action": "267.2 cuts; not widened; phase-end report"
+  }
+ ],
+ "limit_changes": [],
+ "summary": "Wave-6 triage of phase j at 851bf88d876f03c3875014fa485fcc2bd7677ca6 (base a2f947c1ca7fd5eb4de314683efa69812859d7c8; triage bead run-phase-j.259.wave_end-hexide_wave_triage; decider hex-arch-1 for every row).\n\nCounts: 14 new QA findings (.269-.282) plus 7 carried wave-3 findings reconciled, 21 rows. Calls: fix 16, decision 4, declined 1, duplicate 0, ceremony 0. Findings per fix bead: run-phase-j.267.2 2, run-phase-j.271 1, run-phase-j.267.6 7, run-phase-j.267.4 2, run-phase-j.267.5 1, run-phase-j.246.6 2, run-phase-j.10.22 1.\n\nNew wave-7 fix beads (run-phase-j.267), each with paths and commands:\n- 267.4 sc-runtime (apyr, +2): .276, .280.\n- 267.5 template (runl, -116): .281, plus the template part of .273.\n- 267.6 records (pyr, 0): .269, .274, .275, .277, .278, .279, .282.\n\nFolded into beads run-lead dispatched: .270 and the desktop part of .273 into 267.2; .271 as its own bead (apyr). 267.7 (the sc-cron-sqlite-tests facade, split from .271) is ruled: the publish=false crate leaves the boundary inventory, selected from cargo metadata.\n\nIn-phase decisions: .269 amends ADR-RUN-0005 pt1 (consumer-owned template verification entries), and .275 makes the records follow Cargo.toml's member list. .272 joins owner decision .268 (a published drain bound is a new public item).\n\nLead review items ruled earlier: R1-F1 retires X4 (267.4); R2-F3 and R2-F5 are in 267.1; R3-F1 is a composition-shared cron cancel with no new hook; R3-F7 is declined (in-process daemon, OS lock released at exit); R3-F8 is in 267.2.\n\nClose report:\n| finding | call | fix bead | reason (decider hex-arch-1, triage bead run-phase-j.259.wave_end-hexide_wave_triage) |\n|---|---|---|---|\n| run-phase-j.270 | fix | run-phase-j.267.2 | bridge.rs:220 err().expect fails clippy -D warnings; folded into 267.2 by lead |\n| run-phase-j.271 | fix | run-phase-j.271 | boundaries/sc-transport facade lacks HANDLER_TIMEOUT; dispatched directly to apyr |\n| run-phase-j.269 | fix | run-phase-j.267.6 | template/sc-lint.toml:11 entries vs ADR-RUN-0005 pt1; decided: amend pt1 like .177 (consumer choice) |\n| run-phase-j.272 | decision |  | drain-bound copies need a public constant (ADR-RUN-0024 item 3); owner decision .268 (decision bead run-phase-j.268) |\n| run-phase-j.273 | fix | run-phase-j.267.2 | unguarded test waits (tests/bridge.rs:526 etc.); desktop part in 267.2, template part in TPL |\n| run-phase-j.274 | fix | run-phase-j.267.6 | ADR-RUN-0028 builder text contradicts builder.rs:93 and ADR-RT-0001 |\n| run-phase-j.275 | fix | run-phase-j.267.6 | REQ-RUN-0001 member set vs Cargo.toml:3-18; decided: records follow the workspace |\n| run-phase-j.276 | fix | run-phase-j.267.4 | REQ-RT-0044 compile-time trait assertion missing at fixture.rs:525 |\n| run-phase-j.277 | fix | run-phase-j.267.6 | REQ-DSK-0004 criterion names a test my ruling replaced; record follows the clock-free tests |\n| run-phase-j.278 | fix | run-phase-j.267.6 | REQ-DSK header/record status mismatch and unticked criteria with passing tests |\n| run-phase-j.279 | fix | run-phase-j.267.6 | NFR-TRN-0004 omits UnsupportedEndpoint (error.rs:151) |\n| run-phase-j.280 | fix | run-phase-j.267.4 | constants.rs:58 STARTUP_BUDGET reason false; duplicate of HANG_GUARD (same as lead R1-F1) |\n| run-phase-j.281 | fix | run-phase-j.267.5 | template agent_error.rs dead after composition.rs mapping (-128) |\n| run-phase-j.282 | fix | run-phase-j.267.6 | sc-lint.toml:122 and quality-policy.md:169 cite stale sc-lint 0.8.6 |\n| run-phase-j.224 | decision |  | decided by .244 (b) (carried, reconciled) (decision bead run-phase-j.244) |\n| run-phase-j.189 | decision |  | decided by .243 (a) (carried, reconciled) (decision bead run-phase-j.243) |\n| run-phase-j.205 | fix | run-phase-j.246.6 | fixed at 851bf88 (carried, reconciled) |\n| run-phase-j.210 | fix | run-phase-j.246.6 | fixed at 851bf88 (carried, reconciled) |\n| run-phase-j.225 | fix | run-phase-j.10.22 | fixed at 851bf88 (carried, reconciled) |\n| run-phase-j.207 | decision |  | rest is owner decision .268 (carried, reconciled) (decision bead run-phase-j.268) |\n| run-phase-j.204 | declined |  | overage accepted at 220/180, limit not widened, phase-end report (carried, reconciled) |\n\nRemoval accounting, phase-wide (estimates from finding beads; landed only when measured):\n| Crate | Estimated | Landed | Kept | Obsolete | Pending |\n| --- | ---: | ---: | ---: | ---: | ---: |\n| api-types | 36 | 0 | 0 | 0 | 36 |\n| sc-command | 202 | 0 | 55 | 2 | 145 |\n| sc-runtime | 136 | 0 | 0 | 0 | 136 |\n| sc-runtime-desktop | 45 | 0 | 0 | 14 | 31 |\n| sc-runtime-ui | 37 | 0 | 0 | 0 | 37 |\n| scripts | 78 | 0 | 0 | 0 | 78 |\n| template | 114 | 0 | 0 | 0 | 114 |\n| template/api-types | 99 | 0 | 0 | 0 | 99 |\n| template/cli | 90 | 0 | 0 | 0 | 90 |\n| template/daemon | 177 | 0 | 55 | 0 | 122 |\n| template/schema | 195 | 0 | 0 | 0 | 195 |\n| template/store-mysql | 30 | 0 | 0 | 0 | 30 |\n| tests | 28 | 0 | 0 | 0 | 28 |\n\nCrate state reported to me: sc-transport 989/1024 after 246.8 (-46 against -50); sc-runtime-desktop 220/180, accepted, not widened; sc-runtime about 1250/1235 under the sc-lint count (lead's hand count of 1361 includes doc lines and inline cfg(test), and is unverified).\n\nCritical evaluation:\n- Records lag code again. Four of the 14 findings are records left behind by my own in-phase decisions or rulings: .269 (.177 amended pt2 only), .277 (REQ-DSK-0004 still names the test I replaced), .278 and .275. When a decision changes a rule, the records bead must name every affected clause.\n- The blocking findings (clippy and the boundary facade) are gate failures that local checks would have caught before landing. Devs should run the sc-lint test step before they close a bead.\n- Closing .189 and .224 took --force because devs held them; the reconciliation should have been done at wave-5 triage."
+}

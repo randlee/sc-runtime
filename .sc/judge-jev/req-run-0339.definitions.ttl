@@ -1,0 +1,5 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+
+<urn:judge-jev:attachment:sc-runtime/req-run-0339-generated-project> a jj:Attachment ;
+    jj:definition <urn:judge-jev:definition:req-run-0401-6> ;
+    jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0339> .

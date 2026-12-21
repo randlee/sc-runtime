@@ -43,8 +43,10 @@ It explicitly supersedes the exact-pin rejection below for the temporary
 registry types `=1.5.0` bridge; initial locks prove 1.5.0, while 1.5.1 is
 capability-gated future cleanup. Event/error value identity remains upstream.
 
+2026-12-20 amendment: RBQA-F003 names its actual mechanism (`deny_unknown_fields` wire structs read through `MapOnly<T>`); obligations unchanged.
+
 **Status:** Active  
-**Version:** 1.0.0  
+**Version:** 1.1.0  
 **Decision Date:** 2026-09-19  
 Source: sc-runtime design, 2026-09-19, sections "The crates" and "API surface"; applies [ADR-RUN-0004](../architecture.md)  
 
@@ -144,8 +146,11 @@ with the body of `Envelope::failure` for an `OpError` whose code is
 `ENVELOPE.SERIALIZATION`. A static JSON body with the same four keys is
 used only when that envelope itself fails to serialize. `into_mcp` returns
 `Err` of rmcp's `ErrorData` (imported by tools as `McpError`). This closes
-RBQA-F002. The single status table closes RBQA-F001. The shared
-`require_exact_keys` helper closes RBQA-F003.
+RBQA-F002. The single status table closes RBQA-F001. The envelope and
+error wire structs carry `#[serde(deny_unknown_fields)]`, and the
+crate-private `MapOnly<T>` wrapper deserializes them only from a JSON object
+(`deserialize_map`); together they reject unknown envelope and error keys.
+This closes RBQA-F003.
 
 `OpError::from_transport_strings(code, endpoint, cause, suggested_action)`
 builds an `OpError` from those plain strings. It does not depend on
@@ -170,9 +175,7 @@ also depend on the types crate, but only for injected canonical logging;
 `sc-config` and `sc-transport` do not. This closes EXT-004.
 The logging runtime stays forbidden on all library crates.
 
-#### Library wire-failure inventory
-
-These rows are `sc-command`'s own wire failures. Widget create and get, and
+Library wire-failure inventory: these rows are `sc-command`'s own wire failures. Widget create and get, and
 every other application operation code, are not rows.
 
 | Failure | Stable code | Cause | Recovery | Docs |
@@ -187,6 +190,16 @@ every other application operation code, are not rows.
 
 v0.1 does not define a crate error enum. The only fallible public function
 is `IntoMcp::into_mcp`, whose error type is rmcp's, the recorded exception.
+
+### Rationale
+
+- One upstream `ErrorCode` and `Remediation` mean the same failure carries
+  the same code in an API response and in the log, with one definition to
+  keep in step.
+- Depending only on `sc-observability-types`, not the logging runtime, keeps
+  each library crate usable in a program with no SC logging.
+- Rejecting unknown envelope and error keys keeps a CLI reprint from
+  dropping a field the agent did not see ([REQ-CMD-0001](requirements.md)).
 
 ### Consequences
 
@@ -254,15 +267,18 @@ a test asserts that a supplied suggestion serialises as a JSON string
 
 ## ADR-CMD-0002: REST and MCP edges are conversions, not wrappers
 
+2026-12-19 bounded exception (phase-j, A7, [REQ-CMD-0012](requirements.md)): under `server`, `sc-command` may hold the typed registration function `Ops::add`, which builds the axum route, utoipa path and rmcp tool only, and the `Ops` value that collects what it builds, the public `Built` struct that hands back what `Ops` built, and the public `Surfaces` struct (two booleans, `http` and `mcp`) that selects where `Ops::add` registers. These are the items [ADR-RUN-0001](../architecture.md) point 4 excepts from its ban on a command registry and on public types that wrap an axum or rmcp type. `Ops` holds only each library's own builder type (`OpenApiRouter`, rmcp `ToolRouter`), which `Built` hands back unwrapped as its public `http` and `tools` fields, and a name-uniqueness set (`names: Vec<OpName>` and the first duplicate name) used only to return `OPS.DUPLICATE_NAME` ([NFR-CMD-0003](requirements.md) 1.1.0, [REQ-CMD-0015](requirements.md)). It defines no handler type, extractor, `Layer`, `Service` or macro, and no runtime operation table: the result is ordinary axum and rmcp values. Every other prohibition below continues to apply.
+
 2026-10-31 bounded exception: ADR-RUN-0017 allows only the neutral
 CanonicalLog event-receiver trait in `observability`. It adds no REST/MCP
 handler, extractor, middleware, router or framework dialect. All conversion
 and handler prohibitions below continue to apply.
 
 **Status:** Active  
-**Version:** 1.0.0  
+**Version:** 1.3.0  
 **Decision Date:** 2026-09-19  
 Source: sc-runtime design, 2026-09-19, section "API surface"; applies [ADR-RUN-0001](../architecture.md)  
+Amended: 2026-12-20 by the owner (Rand, run-phase-j.114; decision run-phase-j.1.21): the `Ops` exception may hold the name-uniqueness set beside the builders  
 
 ### Context
 
@@ -310,6 +326,16 @@ failure uses those two recorded signatures.
 (`FromRequest` or `FromRequestParts` implementation); a tower `Layer` or
 `Service`; a procedural or declarative macro; a newtype or struct that wraps
 an axum or rmcp type; a router, registry or list of operations.
+
+### Rationale
+
+Conversions on the crate's own types keep the project's handlers and tools in
+plain axum and rmcp code, which their own documentation describes, as
+[ADR-RUN-0001](../architecture.md) and [NFR-RUN-0003](../requirements.md)
+require. The `Ops` name set is kept beside the builders because detecting
+duplicates by probing the builders cannot see a name that is a dotted prefix
+of another, or a name registered on one surface that clashes on the other
+after translation to an MCP tool name.
 
 ### Consequences
 
@@ -373,9 +399,10 @@ The public canonical port/Noop is unconditional. Exact bridge types pin is
 `=1.5.0`; verify isolated default/test-util/cron consumers do not activate server.
 
 **Status:** Active  
-**Version:** 1.0.0  
+**Version:** 1.1.0  
 **Decision Date:** 2026-09-19  
 Source: sc-runtime design, 2026-09-19, section "Repository layout"; applies [ADR-RUN-0003](../architecture.md)  
+Amended: 2026-12-20 by the owner (Rand, run-phase-j.115 and run-phase-j.116; ruling C on run-phase-j.4, 2026-12-19): `server` also enables `schema` and `dep:utoipa-axum`; rmcp moves to the 3.13 series  
 
 ### Context
 
@@ -384,7 +411,8 @@ conversions into an axum response and an rmcp tool result, which require
 axum and rmcp. The CLI needs only `Envelope<T>` and `OpError`, to parse the
 daemon's answer and print it for `--json`; a CLI binary must link none of
 axum, rmcp or sqlx, because that would multiply its build time and binary
-size. One published crate has to serve both. The repository-level decision
+size. The problem is how one published crate serves both programs without
+linking the server stack into the CLI. The repository-level decision
 is that server-side code in `sc-transport` and `sc-command` sits behind a
 cargo feature named `server`, off by default
 ([ADR-RUN-0003](../architecture.md)).
@@ -403,7 +431,8 @@ Everything else (`Envelope<T>`, `OpError`, `ErrorKind`,
 With default features the crate's direct dependencies are `serde`,
 `serde_json`, and `sc-observability-types` at temporary exact requirement
 `=1.5.0` under ADR-RUN-0017. `server`
-adds `axum` 0.8.9 and `rmcp` `~3.7` and nothing else.
+adds `axum` 0.8.9, `rmcp` `~3.13` (the 3.13 series, which the MCP Apps
+helpers need), the `schema` feature and `dep:utoipa-axum`, and nothing else.
 `axum` is declared with `default-features = false`. The conversion uses
 `IntoResponse`, `Body`, and `http`. Axum's default features stay off so a
 daemon does not enable `form`, `query`, or `tower-log` through feature
@@ -430,22 +459,36 @@ public surface of `sc-runtime`. Once decided in
 favour of direct dependencies: the generated `daemon` is the only generated
 crate that enables `server`.
 
+### Rationale
+
+One published crate serves both programs only if the server stack is opt-in:
+a CLI built with default features links none of axum, rmcp or sqlx, which
+keeps its build time and binary size down
+([ADR-RUN-0003](../architecture.md)). `server` enables `schema` and
+`utoipa-axum` because the typed registration `Ops::add` builds the utoipa path
+beside the axum route and rmcp tool (ruling C on run-phase-j.4).
+
 ### Consequences
 
-The crate is two build configurations, and CI builds and tests both:
-`cargo test -p sc-command` and `cargo test -p sc-command --features server`.
-A mistake in gating shows up as axum or rmcp in the CLI's `cargo tree`.
-Cargo unifies features across a workspace build, so the property "the CLI
-links no axum or rmcp" is defined for the CLI built as its own selection
-(`cargo build -p cli`), and evidence must come from `cargo tree -p` on the
-CLI crate or on `sc-command` alone, not from a whole-workspace build.
+**Positive:**
 
-OPEN: Under `cargo build --workspace` cargo unifies features, so the CLI
-is built against a `server`-enabled `sc-command`. Whether workspace-wide
-builds are exempt from the property, or the crates must instead be split
-into client and server crates, is not decided; it is recorded on
-[NFR-RUN-0001](../requirements.md) and
-[ADR-RUN-0003](../architecture.md) and is to be measured by the spike.
+- A CLI built with default features links no axum or rmcp, and a mistake in
+  gating shows up as axum or rmcp in the CLI's `cargo tree`.
+
+**Negative:**
+
+- The crate is two build configurations, and CI builds and tests both:
+  `cargo test -p sc-command` and `cargo test -p sc-command --features server`.
+- Cargo unifies features across a workspace build, so the property "the CLI
+  links no axum or rmcp" is defined for the CLI built as its own selection
+  (`cargo build -p cli`), and evidence must come from `cargo tree -p` on the
+  CLI crate or on `sc-command` alone, not from a whole-workspace build.
+- OPEN: Under `cargo build --workspace` cargo unifies features, so the CLI
+  is built against a `server`-enabled `sc-command`. Whether workspace-wide
+  builds are exempt from the property, or the crates must instead be split
+  into client and server crates, is not decided; it is recorded on
+  [NFR-RUN-0001](../requirements.md) and
+  [ADR-RUN-0003](../architecture.md) and is to be measured by the spike.
 
 ### Alternatives Considered
 

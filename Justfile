@@ -55,6 +55,10 @@ supply-chain-advisories:
 test-generation:
     {{python}} scripts/run_generation_tests.py
 
+# Real generated UI projects, Playwright discovery and browser smoke tests.
+test-generation-e2e:
+    {{python}} .sc-lint/bootstrap.py exec --config sc-lint.toml -- {{python}} scripts/run_generation_e2e.py
+
 new dest *args:
     {{python}} scripts/new_project.py {{dest}} {{args}}
 
@@ -68,3 +72,14 @@ benchmark subsystem="":
       sqlite) {{python}} scripts/benchmark/sqlite/campaign.py ;;
       *) printf 'Unknown benchmark: %s\n' "{{subsystem}}" >&2; exit 2 ;;
     esac
+
+ui-package-schema:
+    cargo run -q -p sc-command --example envelope_openapi --features schema > packages/sc-runtime-ui/schema/envelope.openapi.json
+    npm --prefix packages/sc-runtime-ui run generate
+
+ui-package:
+    npm --prefix packages/sc-runtime-ui ci
+    npm --prefix packages/sc-runtime-ui run format:check
+    npm --prefix packages/sc-runtime-ui run check:generated
+    npm --prefix packages/sc-runtime-ui run build
+    npm --prefix packages/sc-runtime-ui test

@@ -182,6 +182,28 @@ async fn non_success_status_still_deserializes() {
 }
 
 #[tokio::test]
+async fn controlled_expiry_preserves_response_without_applying_request_timeout() {
+    let listener = tokio::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0))
+        .await
+        .expect("bind listener");
+    let endpoint = Endpoint::Tcp(listener.local_addr().expect("listener address"));
+    let server = common::spawn_tcp(listener);
+    let client = guarded_client(endpoint)
+        .expect("guarded client")
+        .with_request_timeout(std::time::Duration::ZERO);
+    let response = tokio::time::timeout(
+        HANG_GUARD,
+        client.get_with_test_expiry::<Named>("/doc", std::future::pending()),
+    )
+    .await
+    .expect("response hang guard")
+    .expect("response decoded before controlled expiry");
+    assert_eq!(response.name, "fixed");
+    server.abort();
+    let _ = server.await;
+}
+
+#[tokio::test]
 async fn hung_route_times_out() {
     let listener = tokio::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0))
         .await

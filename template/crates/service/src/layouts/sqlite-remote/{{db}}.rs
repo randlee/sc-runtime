@@ -4,7 +4,6 @@ include!("../store_map.rs");
 use std::path::PathBuf;
 
 use schema::WidgetRow;
-pub use store_adaptor::apply_sqlite_schema;
 
 /// Membership failures keep the store code and say the file that failed.
 fn membership_error(err: schema::StoreError) -> StoreOpenError {

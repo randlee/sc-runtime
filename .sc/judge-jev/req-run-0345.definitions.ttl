@@ -1,0 +1,12 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+
+<urn:judge-jev:attachment:req-run-0345/api-types> a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0344-api-types> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0345> .
+
+<urn:judge-jev:definition:req-run-0345-cli> a jj:Definition ; jj:term "generated CLI" ; jj:text "The command-line client crate, `crates/cli`, of a generated project; each of its commands calls one operation." ; jj:source "docs/plans/phase-j/intent.md#A6" ; jj:attachedTo <urn:judge-jev:attachment:req-run-0345-cli> .
+<urn:judge-jev:attachment:req-run-0345-cli> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0345> .
+<urn:judge-jev:definition:req-run-0345-feature> a jj:Definition ; jj:term "`cli` feature" ; jj:text "The Cargo feature of the `api-types` crate that the generated CLI enables to use the request structs as `clap` arguments." ; jj:source "docs/plans/phase-j/intent.md#A6" ; jj:attachedTo <urn:judge-jev:attachment:req-run-0345-feature> .
+<urn:judge-jev:attachment:req-run-0345-feature> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0345> .
+<urn:judge-jev:definition:req-run-0345-field> a jj:Definition ; jj:term "request field" ; jj:text "A field of an `api-types` request struct, the input of one operation." ; jj:source "docs/plans/phase-j/intent.md#A6" ; jj:attachedTo <urn:judge-jev:attachment:req-run-0345-field> .
+<urn:judge-jev:attachment:req-run-0345-field> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0345> .
+<urn:judge-jev:definition:req-run-0345-surface> a jj:Definition ; jj:term "published description" ; jj:text "One of the published descriptions of an operation's fields: the generated CLI's `--help`, `api/openapi.json` (HTTP) or `api/mcp-tools.json` (MCP)." ; jj:source "docs/plans/phase-j/intent.md#A6" ; jj:attachedTo <urn:judge-jev:attachment:req-run-0345-surface> .
+<urn:judge-jev:attachment:req-run-0345-surface> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0345> .

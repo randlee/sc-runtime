@@ -7,6 +7,16 @@ cargo_generate_version = ">=0.23.0"
 exclude = [
     "AGENTS.md.j2",
     "CLAUDE.md.j2",
+    "crates/desktop/icons/icon.png",
+    "crates/desktop/icons/icon.ico",
+    "ui/vite.config.ts",
+    "ui/vite.view.config.ts",
+    "ui/vitest.config.ts",
+    "ui/parity.json",
+    "ui/tsconfig.json",
+    "ui/src/WidgetForm.vue",
+    "ui/test/**",
+    "ui/scripts/**",
 ]
 # ignore removes the file from the generated project. The schema stays in
 # the template so generation tests can check config/default.json.
@@ -44,11 +54,13 @@ default = "MIT"
 [conditional.'mcp == false']
 ignore = [
     "crates/daemon/src/mcp.rs",
+    "api/mcp-tools.json",
     "crates/cli/tests/widget_mcp.rs",
 ]
 
 [conditional.'db == "none"']
 ignore = [
+    "schema",
     "crates/daemon/tests/application_storage.rs",
     "crates/service/src/layouts/sqlite",
     "crates/service/src/layouts/remote",
@@ -68,6 +80,8 @@ ignore = [
 
 [conditional.'db == "sqlite"']
 ignore = [
+    "schema/widgets/postgres.tbls.json",
+    "schema/widgets/mysql.tbls.json",
     "crates/service/src/layouts/none",
     "crates/service/src/layouts/remote",
     "crates/service/src/layouts/sqlite-remote",
@@ -84,6 +98,8 @@ ignore = [
 
 [conditional.'db == "postgres"']
 ignore = [
+    "schema/widgets/sqlite.tbls.json",
+    "schema/widgets/mysql.tbls.json",
     "crates/daemon/tests/application_storage.rs",
     "crates/service/src/layouts/none",
     "crates/service/src/layouts/sqlite",
@@ -103,6 +119,8 @@ ignore = [
 
 [conditional.'db == "mysql"']
 ignore = [
+    "schema/widgets/sqlite.tbls.json",
+    "schema/widgets/postgres.tbls.json",
     "crates/daemon/tests/application_storage.rs",
     "crates/service/src/layouts/none",
     "crates/service/src/layouts/sqlite",
@@ -122,6 +140,7 @@ ignore = [
 
 [conditional.'db == "sqlite-postgres"']
 ignore = [
+    "schema/widgets/mysql.tbls.json",
     "crates/service/src/layouts/none",
     "crates/service/src/layouts/sqlite",
     "crates/service/src/layouts/remote",
@@ -140,6 +159,7 @@ ignore = [
 
 [conditional.'db == "sqlite-mysql"']
 ignore = [
+    "schema/widgets/postgres.tbls.json",
     "crates/service/src/layouts/none",
     "crates/service/src/layouts/sqlite",
     "crates/service/src/layouts/remote",
@@ -155,3 +175,36 @@ ignore = [
     "crates/cli/tests/widget_mcp.rs",
     "crates/cli/tests/open",
 ]
+
+[placeholders.ui]
+type = "string"
+prompt = "UI presentation?"
+default = "none"
+choices = ["none", "web", "web-desktop"]
+
+[placeholders.mcp_app]
+type = "bool"
+prompt = "Include the MCP App View?"
+default = false
+
+[conditional.'ui == "none"']
+ignore = ["ui", "crates/daemon/tests/default_config.rs"]
+
+[conditional.'ui != "none"'.placeholders.port]
+type = "string"
+prompt = "Application port?"
+
+[conditional.'ui == "none" || mcp == false']
+ignore = ["crates/daemon/tests/parity.rs"]
+
+[conditional.'ui != "web-desktop"']
+ignore = [
+    "crates/desktop",
+    "crates/daemon/tests/bridge_parity.rs",
+    "ui/desktop.html",
+    "ui/src/desktop.ts",
+    "ui/test/desktop.spec.ts",
+]
+
+[conditional.'mcp_app == false']
+ignore = ["VIEW.md", "crates/daemon/src/view.rs", "crates/daemon/tests/view.rs", "ui/src/view.ts", "ui/view.html", "ui/vite.view.config.ts", "ui/test/view-host.html", "ui/test/view.spec.ts"]

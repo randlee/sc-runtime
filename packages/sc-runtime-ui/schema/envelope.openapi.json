@@ -1,0 +1,122 @@
+{
+  "components": {
+    "schemas": {
+      "Envelope": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/EnvelopeSuccess"
+          },
+          {
+            "$ref": "#/components/schemas/EnvelopeFailure"
+          }
+        ]
+      },
+      "EnvelopeFailure": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "type": "null"
+          },
+          "error": {
+            "$ref": "#/components/schemas/OpError"
+          },
+          "ok": {
+            "enum": [
+              false
+            ],
+            "type": "boolean"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "ok",
+          "data",
+          "error"
+        ],
+        "type": "object"
+      },
+      "EnvelopeSuccess": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {},
+          "error": {
+            "type": "null"
+          },
+          "ok": {
+            "enum": [
+              true
+            ],
+            "type": "boolean"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "ok",
+          "data",
+          "error"
+        ],
+        "type": "object"
+      },
+      "ErrorKind": {
+        "enum": [
+          "invalid_input",
+          "not_found",
+          "conflict",
+          "unavailable",
+          "internal"
+        ],
+        "type": "string"
+      },
+      "OpError": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "details": {
+            "type": [
+              "object",
+              "array",
+              "string",
+              "number",
+              "boolean",
+              "null"
+            ]
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ErrorKind"
+          },
+          "message": {
+            "type": "string"
+          },
+          "suggested_action": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "code",
+          "message",
+          "details",
+          "suggested_action"
+        ],
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "title": "sc-command envelope",
+    "version": "1.0.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {}
+}

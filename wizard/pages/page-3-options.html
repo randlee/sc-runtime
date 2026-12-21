@@ -50,6 +50,22 @@
         <label for="cron">Cron scheduler</label>
       </div>
       <p class="hint">Cron defaults off; MCP remains an independent choice.</p>
+      <div>
+        <label for="ui">UI presentation</label>
+        <select id="ui" data-testid="ui" data-answer="ui">
+          <option value="none">none</option>
+          <option value="web">web</option>
+          <option value="web-desktop">web-desktop</option>
+        </select>
+      </div>
+      <div class="checkbox-row">
+        <input id="mcp_app" type="checkbox" data-testid="mcp_app" data-answer="mcp_app" />
+        <label for="mcp_app">MCP App View</label>
+      </div>
+      <div>
+        <label for="port">Application port</label>
+        <input id="port" type="number" min="1024" max="65535" data-testid="port" data-answer="port" />
+      </div>
     </div>
 
     <nav class="wizard-chrome" data-wizard-nav aria-label="Wizard navigation">
@@ -81,6 +97,9 @@
       var mcp = document.getElementById("mcp");
       if (mcp) mcp.checked = !!ANSWERS.mcp;
       document.getElementById("cron").checked = !!ANSWERS.cron;
+      document.getElementById("ui").value = ANSWERS.ui || "none";
+      document.getElementById("mcp_app").checked = !!ANSWERS.mcp_app;
+      document.getElementById("port").value = ANSWERS.port || "";
     });
 
     window.collectCurrentPageData = function () {
@@ -88,6 +107,10 @@
       out.db = document.getElementById("db").value;
       out.mcp = checked("mcp");
       out.cron = checked("cron");
+      out.ui = document.getElementById("ui").value;
+      out.mcp_app = checked("mcp_app");
+      if (out.ui !== "none") out.port = Number(document.getElementById("port").value);
+      else delete out.port;
       return out;
     };
 

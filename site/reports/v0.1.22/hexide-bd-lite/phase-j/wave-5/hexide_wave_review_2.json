@@ -1,0 +1,50 @@
+{
+  "reviewer": "hexide-bd-reviewer-aggressive",
+  "mode": "aggressive",
+  "scope": [
+    "sc-transport"
+  ],
+  "frozen_head": "a2f947c1ca7fd5eb4de314683efa69812859d7c8",
+  "crates": [
+    {
+      "crate": "sc-transport",
+      "lines": 964,
+      "limit": 1024
+    }
+  ],
+  "findings": [
+    {
+      "id": "W5-H2-F1",
+      "severity": "important",
+      "location": "crates/sc-transport/src/error.rs:387",
+      "summary": "endpoint_cause ends in `_ => None`, so a new endpoint variant would compile silently. List the five non-endpoint variants by name.",
+      "net_line_delta": 2,
+      "outcome": "open: run-phase-j.246.8"
+    },
+    {
+      "id": "W5-H2-F2",
+      "severity": "important",
+      "location": "crates/sc-transport/src/server.rs:214",
+      "summary": "The non-Unix message embeds endpoint_lock_path for a lock file that is never created. Use the fixed text and #[cfg(unix)] endpoint_lock_path.",
+      "net_line_delta": -4,
+      "outcome": "open: run-phase-j.246.8"
+    },
+    {
+      "id": "W5-H2-F3",
+      "severity": "minor",
+      "location": "crates/sc-transport/src/endpoint.rs:107",
+      "summary": "Windows str -> Vec -> lossy str round trip. Borrow the bytes instead.",
+      "net_line_delta": -2,
+      "outcome": "open: run-phase-j.246.8"
+    },
+    {
+      "id": "W5-H2-F4",
+      "severity": "minor",
+      "location": "crates/sc-transport/src/error.rs:54",
+      "summary": "Owner question: MissingTcpPort keeps a `code` field with no record requirement. Cite one or remove it.",
+      "net_line_delta": -2,
+      "outcome": "open: run-phase-j.246.8"
+    }
+  ],
+  "net_line_delta": -6
+}

@@ -1,0 +1,23 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d:  <urn:judge-jev:definition:> .
+@prefix a:  <urn:judge-jev:attachment:> .
+
+a:rt0003-scrt-0003 a jj:Attachment ; jj:definition d:req-cron-0001-sc-runtime ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0003> .
+a:rt0003-scrt-0038 a jj:Attachment ; jj:definition d:req-cron-0001-sc-runtime ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0038> .
+a:rt0003-scrt-0039 a jj:Attachment ; jj:definition d:req-cron-0001-sc-runtime ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0039> .
+a:rt0003-builder a jj:Attachment ; jj:definition d:rt0009-builder ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0003> .
+a:rt0003-storescl a jj:Attachment ; jj:definition <urn:judge-jev:definition:rt0004split:stores-closure> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0038> .
+a:rt0003-routescl a jj:Attachment ; jj:definition <urn:judge-jev:definition:rt0004split:routes-closure> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0038> .
+d:rt0003-stores a jj:Definition ; jj:term "`Stores`" ; jj:text "The plain struct type the generated project defines to hold its stores (for example a SQLite store and a Postgres store); a `Stores` value is the instance the stores closure returns." ; jj:source "docs/sc-runtime/staging/REQ-RT-0003/requirements.md" ; jj:attachedTo a:rt0003-stores-0003, a:rt0003-stores-0038 .
+a:rt0003-stores-0003 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0003> .
+a:rt0003-stores-0038 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0038> .
+d:rt0003-mcpcl a jj:Definition ; jj:term "MCP closure" ; jj:text "The optional closure the project passes to `DaemonBuilder::mcp`; it receives the `Stores` value and returns an rmcp Streamable HTTP service." ; jj:source "docs/sc-runtime/staging/REQ-RT-0001/requirements.md" ; jj:attachedTo a:rt0003-mcpcl .
+a:rt0003-mcpcl a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0038> .
+d:rt0003-dbpool a jj:Definition ; jj:term "database pool" ; jj:text "A connection pool to a database, such as a `sqlx` pool or a SQLite connection pool." ; jj:source "docs/sc-runtime/staging/REQ-RT-0003/requirements.md" ; jj:attachedTo a:rt0003-dbpool .
+a:rt0003-dbpool a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0039> .
+d:rt0003-migr a jj:Definition ; jj:term "database migration" ; jj:text "A change to a database schema applied by running migration scripts or code." ; jj:source "docs/sc-runtime/staging/REQ-RT-0003/requirements.md" ; jj:attachedTo a:rt0003-migr .
+a:rt0003-migr a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0039> .
+a:rt0003-scrt-0040 a jj:Attachment ; jj:definition d:req-cron-0001-sc-runtime ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0040> .
+a:rt0003-stores-0040 a jj:Attachment ; jj:definition d:rt0003-stores ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0040> .
+d:rt0003-bounds a jj:Definition ; jj:term "its bounds" ; jj:text "The trait bounds on the `Stores` type parameter of `DaemonBuilder`, such as `Send`, `Sync`, `'static` and `Clone`, limited by REQ-RT-0003 to those needed to move the value." ; jj:source "docs/sc-runtime/staging/REQ-RT-0003/requirements.md" ; jj:attachedTo a:rt0003-bounds .
+a:rt0003-bounds a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0040> .

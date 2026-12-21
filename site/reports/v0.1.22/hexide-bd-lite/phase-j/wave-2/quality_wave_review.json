@@ -1,0 +1,206 @@
+{
+ "reviewer": "quality-mgr",
+ "mode": "quality",
+ "scope": "phase-j wave 2 (run-phase-j.8)",
+ "frozen_head": "f3194b7fb52969c20bb98230701c3d578d2cf344",
+ "crates": [],
+ "findings": [
+  {
+   "id": "run-phase-j.122",
+   "severity": "blocking",
+   "location": "template/crates/daemon/tests/api_snapshots.rs:11",
+   "summary": "ADR-RUN-0005 pt2 (docs/architecture.md:862) says the repository MUST NOT build surface-snapshot or adapter-drift tooling and docs/requirements.md:3086 says template/ holds no openapi.json or MCP snaps",
+   "net_line_delta": 8
+  },
+  {
+   "id": "run-phase-j.123",
+   "severity": "blocking",
+   "location": "crates/sc-command/src/ops.rs:64",
+   "summary": "Ops::add collects route, OpenAPI path and tool in one registration, which ADR-RUN-0001 pt4 forbids as a command registry in a library crate, and the public Built struct carries OpenApiRouter and ToolR",
+   "net_line_delta": 6
+  },
+  {
+   "id": "run-phase-j.124",
+   "severity": "blocking",
+   "location": "template/config/default.json:15",
+   "summary": "For ui != none default.json carries only ui_dir; bead run-phase-j.8.3 Part 2 task 4 requires allowed_hosts [localhost,127.0.0.1,[::1]] and endpoint tcp:127.0.0.1:{{port}}. The port answer reaches no g",
+   "net_line_delta": 57
+  },
+  {
+   "id": "run-phase-j.125",
+   "severity": "blocking",
+   "location": "tests/unit/generation/test_ui_answers.py:1",
+   "summary": "Bead run-phase-j.8.3 task 7 requires tests/unit/generation/test_ui_answers.py; it does not exist, so REQ-RUN-0334 (renders differing only in ui or mcp_app differ by whole files), REQ-RUN-0337 (none/mc",
+   "net_line_delta": 90
+  },
+  {
+   "id": "run-phase-j.126",
+   "severity": "important",
+   "location": "template/crates/daemon/src/lib.rs:15",
+   "summary": "REQ-RUN-0354 and ADR-RUN-0303 pt1/pt9 name daemon::start and daemon::endpoint, which exist only as daemon::composition::*; the test endpoint_resolution_does_not_create_instance_directory (composition.",
+   "net_line_delta": 13
+  },
+  {
+   "id": "run-phase-j.127",
+   "severity": "important",
+   "location": "template/hooks/drop-template-exclude.rhai:20",
+   "summary": "parity.rs is dropped only for ui == none and sc-lint.toml:46-48 runs parity for ui != none, but parity compares http with mcp; with ui=web and mcp=false (allowed by answers.schema.json) the generated ",
+   "net_line_delta": 2
+  },
+  {
+   "id": "run-phase-j.128",
+   "severity": "important",
+   "location": "template/cargo-generate.toml:180",
+   "summary": "placeholders.port has default 45871 although REQ-RUN-0380 and owner ruling run-phase-j.3 say there is no default port; nothing renders {{port}} and plain cargo generate skips the port-map refusal",
+   "net_line_delta": -1
+  },
+  {
+   "id": "run-phase-j.129",
+   "severity": "important",
+   "location": "template/crates/daemon/Cargo.toml:19",
+   "summary": "Features ui-desktop and mcp-app are empty, default-on and read by nothing; Justfile:61-67 has three empty Liquid blocks; vite.config.ts probes desktop.html; package.json adds @tauri-apps/api, @modelco",
+   "net_line_delta": -30
+  },
+  {
+   "id": "run-phase-j.130",
+   "severity": "important",
+   "location": "template/ui/test/parity.mjs:13",
+   "summary": "parity.mjs sends the http leg with a hand-written fetch instead of httpClient, so a regression in the shipped adapter passes parity (REQ-RUN-0335 statement 1); parity.json has no expect_ok so with mcp",
+   "net_line_delta": 8
+  },
+  {
+   "id": "run-phase-j.131",
+   "severity": "important",
+   "location": "template/ui/test/smoke.spec.ts:16",
+   "summary": "beforeAll runs cargo run and afterAll sends SIGTERM to cargo, not the daemon; playwright.config.ts sets no timeout (30s hook default) so a cold compile fails it; ci.yml runs the smoke step before Inst",
+   "net_line_delta": 20
+  },
+  {
+   "id": "run-phase-j.132",
+   "severity": "important",
+   "location": "template/crates/daemon/tests/parity.rs:83",
+   "summary": "command.output() runs the node client with no deadline, so a stalled node or MCP handshake hangs the test (the fixture daemon runs on its own thread, so this is a hang, not a deadlock)",
+   "net_line_delta": 10
+  },
+  {
+   "id": "run-phase-j.133",
+   "severity": "important",
+   "location": "template/ui/src/WidgetForm.vue:16",
+   "summary": "cargo-generate.toml exclude still lists only the two .j2 files; WidgetForm.vue contains Liquid-style {{ widget.id }} and {{ error }} output tags and bead run-phase-j.8.3 determination 1 puts ui/** exc",
+   "net_line_delta": 6
+  },
+  {
+   "id": "run-phase-j.134",
+   "severity": "important",
+   "location": "crates/sc-runtime-desktop/src/plugin.rs:42",
+   "summary": "app.state::<Bridge>() panics when no Bridge is managed; the exit guard is already 1 so every later ExitRequested is prevented and the app cannot quit; the call command at :16 panics the same way",
+   "net_line_delta": 8
+  },
+  {
+   "id": "run-phase-j.135",
+   "severity": "important",
+   "location": "crates/sc-runtime-desktop/src/bridge.rs:80",
+   "summary": "Bridge::call uses sc_transport::Client with a fixed 2s request timeout (client.rs:49) while the daemon allows handlers 30s, so a slow op that succeeds is shown to the UI as DESKTOP.CLIENT Internal; a ",
+   "net_line_delta": 6
+  },
+  {
+   "id": "run-phase-j.136",
+   "severity": "important",
+   "location": "template/crates/daemon/src/composition.rs:257",
+   "summary": "report_bound uses println!, which panics on a closed stdout (EPIPE) inside the on_bound callback with the lock held",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-phase-j.137",
+   "severity": "important",
+   "location": "template/crates/daemon/src/composition.rs:68",
+   "summary": "A cron worker failure returns Err(\"CRON.WORKER_FAILED ...\") before result is examined, dropping a primary bind or lock error and lacking the recovery clause the other lines carry",
+   "net_line_delta": 6
+  },
+  {
+   "id": "run-phase-j.138",
+   "severity": "important",
+   "location": "template/crates/daemon/src/cron.rs:201",
+   "summary": "CronInvokeError.kind, documented as a machine-readable category, is format!(\"{:?}\") of the sc_invoke kind, so Debug text such as \"Exited { code: Some(7) }\" is the wire contract (tests pin it at cron.r",
+   "net_line_delta": 14
+  },
+  {
+   "id": "run-phase-j.139",
+   "severity": "important",
+   "location": "scripts/new_project.py:367",
+   "summary": "ui/package.json has no .j2 suffix so the loop renders it in place and then unlinks the source, and a 30-line recovery block copies the template back and renders it again with a duplicated sc-compose a",
+   "net_line_delta": -38
+  },
+  {
+   "id": "run-phase-j.140",
+   "severity": "important",
+   "location": "template/crates/schema/tests/support/tbls.rs:74",
+   "summary": "About 70 lines of hand-written JSON member scanner remove one field (driver.database_version) while preserving tbls byte layout; serde_json can parse, remove and print; SC_SCHEMA_TMP (:277) and the Ju",
+   "net_line_delta": -84
+  },
+  {
+   "id": "run-phase-j.141",
+   "severity": "important",
+   "location": "template/ui/package.json:7",
+   "summary": "check:types regenerates src/api/types.ts from the same openapi.json that ui-build just used and compares them; no screen imports types.ts (App.vue and WidgetForm.vue hand-write { id, name }), so the g",
+   "net_line_delta": -42
+  },
+  {
+   "id": "run-phase-j.142",
+   "severity": "important",
+   "location": "template/tools/tbls-install.py:30",
+   "summary": "urlretrieve has no timeout and the checksum shells out to shasum, which minimal Linux images lack",
+   "net_line_delta": -3
+  },
+  {
+   "id": "run-phase-j.143",
+   "severity": "important",
+   "location": "template/crates/daemon/src/ops.rs:76",
+   "summary": "Wave-1 run-phase-j.80 asked to remove the describe-only plumbing; Binding::Describe and the runtime OPS.BINDING_MISSING failure path remain (ops.rs:61-76)",
+   "net_line_delta": -25
+  },
+  {
+   "id": "run-phase-j.144",
+   "severity": "important",
+   "location": "crates/sc-runtime/src/builder.rs:486",
+   "summary": "startup_shutdown_cancels_tasks_spawned_by_mount rebuilds the select and calls only cancel_startup_drain, never Daemon::run, so deleting run()'s select leaves it green",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-phase-j.145",
+   "severity": "minor",
+   "location": "crates/sc-runtime-desktop/src/bridge.rs:49",
+   "summary": "ready.await has no bound and the cron worker join in composition.rs:60 has no deadline, so a stalled startup or ignored cancel hangs app setup or exit; the smoke wait for exit has none either",
+   "net_line_delta": 13
+  },
+  {
+   "id": "run-phase-j.146",
+   "severity": "minor",
+   "location": "crates/sc-runtime-desktop/src/bridge.rs:38",
+   "summary": "Desktop crate: literal \"DAEMON.NOT_RUNNING\" and \"INPUT.INVALID\" where constants exist, a hand-written envelope JSON literal at :91, Self{..} built twice (:28, :60), AtomicU8 states 0/1/2 as bare numbe",
+   "net_line_delta": -10
+  },
+  {
+   "id": "run-phase-j.147",
+   "severity": "minor",
+   "location": "template/crates/schema/src/membership.rs:171",
+   "summary": "Template minor cleanups: table names validated twice, membership error is a bare message, workspace-root derivation written three times in tbls.rs, parity.json compare field unread, App.vue host prop ",
+   "net_line_delta": -45
+  },
+  {
+   "id": "run-phase-j.148",
+   "severity": "minor",
+   "location": "template/hooks/drop-template-exclude.rhai:26",
+   "summary": "mcp_app-requires-mcp is enforced by the answers schema and again by a hook throw; resolve_ui_dir and resolve_ui_path repeat the absolute check and current_dir failure uses code RUNTIME.UI_DIR_RELATIVE",
+   "net_line_delta": -8
+  },
+  {
+   "id": "run-phase-j.149",
+   "severity": "minor",
+   "location": "crates/sc-command/src/server.rs:132",
+   "summary": "sc-command and ui package minors: failure_body unwrap_or_default can return an empty body, MCP_APP_MIME widened to pub with a second alias, package.json lint repeats other scripts, VERSION exported pu",
+   "net_line_delta": -8
+  }
+ ],
+ "net_line_delta": -27
+}

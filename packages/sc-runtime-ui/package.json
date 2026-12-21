@@ -1,0 +1,31 @@
+{
+  "name": "sc-runtime-ui",
+  "version": "0.7.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "generate": "node scripts/check-generated.mjs --write",
+    "check:generated": "node scripts/check-generated.mjs",
+    "build": "tsc -p .",
+    "test": "vitest run",
+    "format:check": "prettier --check src test",
+    "lint": "npm run format:check && tsc --noEmit -p ."
+  },
+  "devDependencies": {
+    "openapi-typescript": "7.13.0",
+    "prettier": "3.6.2",
+    "typescript": "5.9.3",
+    "vitest": "3.2.4"
+  }
+}

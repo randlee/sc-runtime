@@ -87,6 +87,9 @@ pub const MAX_ROW_PAYLOAD_BYTES: usize = 1024 * 1024;
 /// Table shared by the generated widget stores.
 pub const WIDGETS_TABLE: &str = "widgets";
 
+/// Name of the database schema documentation folder.
+pub const STORE_NAME: &str = "widgets";
+
 /// How to open one engine's database.
 ///
 /// The target keeps a SQLite filesystem path distinct from a Postgres URL and
@@ -304,6 +307,10 @@ impl std::error::Error for StoreError {}
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct TableName(String);
 
+fn valid_identifier(name: &str) -> bool {
+    !name.is_empty() && !name.contains('.')
+}
+
 impl TableName {
     /// Wraps `name` when it is a single table identifier.
     ///
@@ -313,7 +320,7 @@ impl TableName {
     /// A dotted name is a column, written `table.column` in membership.
     pub fn new(name: impl AsRef<str>) -> Result<Self, StoreError> {
         let name = name.as_ref();
-        if name.is_empty() || name.contains('.') {
+        if !valid_identifier(name) {
             return Err(StoreError::new(
                 StoreCode::NotFound,
                 format!(

@@ -1,0 +1,27 @@
+{
+  "reviewer": "hexide-bd-reviewer",
+  "mode": "conservative",
+  "scope": [
+    "wave-10 diff (all modules), conservative"
+  ],
+  "frozen_head": "c8371581bacbc82578dad8da160740f7e82d9458",
+  "crates": [
+    {
+      "crate": "sc-runtime",
+      "lines": 1254,
+      "limit": 1235
+    },
+    {
+      "crate": "sc-transport",
+      "lines": 960,
+      "limit": 1024
+    },
+    {
+      "crate": "sc-runtime-desktop",
+      "lines": 217,
+      "limit": 180
+    }
+  ],
+  "findings": [],
+  "net_line_delta": 0
+}

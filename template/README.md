@@ -1,7 +1,31 @@
 # Generated application
 
+## Operations and API documentation
+
+Register each shared operation in `crates/daemon/src/ops.rs` and declare its
+dotted name and request type in `crates/api-types`. The HTTP path, MCP tool and
+CLI command derive their names from that constant. Change the operation's
+`Surfaces` to omit HTTP or MCP. Add HTTP-only or MCP-only extensions to the
+native router for that presentation.
+
+`just setup` generates the OpenAPI and enabled MCP tool snapshots.
+After changing a route, tool or schema, run `just api-bless` and commit the
+files in `api/`. Run `just api-check` to compare them with the current code.
+Set `POSTGRES_DATABASE_URL` or `MYSQL_DATABASE_URL` to run live
+response-schema tests for the corresponding layout.
+
 ## SQLite schema
 
-For SQLite layouts, `service::apply_sqlite_schema` applies the application's
-widget table and any component table statements through `SharedDb::apply_schema`.
-The store runs it when opening the application database.
+SQLite opens and migrates the application file using the SQL in
+`crates/store-sqlite/migrations/`. The migration connection closes before
+the shared SQLite writer opens that file. Widget operations and cron keep
+using the shared runtime database adapter.
+
+Set `SC_TBLS` to the tbls executable when running the schema membership
+tests. They compare the live migrated schema with `crates/schema/membership.toml`.
+
+## Cargo package names
+
+Cargo package names use `<project-name>-<crate-directory>`. For example,
+`cargo test -p widget-app-api-types` selects the package in
+`crates/api-types`. Use `api_types` in Rust imports.

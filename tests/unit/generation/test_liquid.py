@@ -1,8 +1,15 @@
-"""Liquid in Rust sources stays under the line budget."""
+"""Template conditionals stay small and generated files render completely."""
 
+import fnmatch
+import json
+import tempfile
 import tomllib
 import unittest
 from pathlib import Path
+
+from scripts import new_project as driver
+from tests.integration.generation.generate_owned import cargo_generate
+from tests.integration.generation.liquid import remaining_liquid, unrendered_files
 
 ROOT = Path(__file__).resolve().parents[3]
 
@@ -38,8 +45,8 @@ class LiquidTests(unittest.TestCase):
         self.assertEqual(
             bodies,
             [
-                "let builder = builder.mcp(crate::mcp::runtime_service);",
-                "pub mod mcp;",
+                '#[cfg(feature = "mcp")] pub mod mcp;',
+                '#[cfg(feature = "mcp-app")] pub mod view;',
             ],
         )
 
@@ -50,14 +57,82 @@ class LiquidTests(unittest.TestCase):
         ignored = cargo["conditional"]["mcp == false"]["ignore"]
         self.assertIn("crates/daemon/src/mcp.rs", ignored)
         self.assertIn("crates/cli/tests/widget_mcp.rs", ignored)
+        icons = [
+            f"crates/desktop/icons/icon.{extension}"
+            for extension in ("png", "ico")
+            if (ROOT / "template" / f"crates/desktop/icons/icon.{extension}").is_file()
+        ]
         self.assertEqual(
             cargo["template"]["exclude"],
-            ["AGENTS.md.j2", "CLAUDE.md.j2"],
+            [
+                "AGENTS.md.j2",
+                "CLAUDE.md.j2",
+                *icons,
+                "ui/vite.config.ts",
+                "ui/vite.view.config.ts",
+                "ui/vitest.config.ts",
+                "ui/parity.json",
+                "ui/tsconfig.json",
+                "ui/src/WidgetForm.vue",
+                "ui/test/**",
+                "ui/scripts/**",
+            ],
         )
         self.assertEqual(
             cargo["template"]["ignore"],
             ["Cargo.lock", "config/cron.schema.json"],
         )
+
+    def test_exclusions_do_not_copy_liquid_without_rendering(self):
+        template = ROOT / "template"
+        cargo = tomllib.loads((template / "cargo-generate.toml").read_text())
+        files = [path for path in template.rglob("*") if path.is_file()]
+        for pattern in cargo["template"]["exclude"]:
+            matches = [
+                path
+                for path in files
+                if fnmatch.fnmatchcase(path.relative_to(template).as_posix(), pattern)
+            ]
+            self.assertTrue(matches, pattern)
+            for path in matches:
+                relative = path.relative_to(template).as_posix()
+                with self.subTest(pattern=pattern, path=relative):
+                    self.assertEqual(remaining_liquid(path, relative), [])
+
+    def test_all_fixture_outputs_render_liquid_outside_deliberately_raw_files(self):
+        schema = driver.load_schema(ROOT)
+        for fixture in sorted((ROOT / "wizard/fixtures").glob("*.json")):
+            with (
+                self.subTest(fixture=fixture.name),
+                tempfile.TemporaryDirectory() as tmp,
+            ):
+                answers = driver.validate(schema, json.loads(fixture.read_text()))
+                values = driver.write_values(answers)
+                dest = Path(tmp) / answers["project_name"]
+                try:
+                    cargo_generate(ROOT, dest, answers["project_name"], values)
+                finally:
+                    values.unlink()
+                self.assertEqual(unrendered_files(dest), [])
+                config = dest / "ui/playwright.config.ts"
+                if config.is_file():
+                    expected = (
+                        "['smoke.spec.ts', 'view.spec.ts']"
+                        if answers.get("mcp_app")
+                        else "['smoke.spec.ts']"
+                    )
+                    self.assertIn(f"testMatch: {expected}", config.read_text())
+
+    def test_ui_entry_html_only_renders_project_name(self):
+        entries = sorted((ROOT / "template/ui").glob("*.html"))
+        self.assertTrue(entries)
+        for path in entries:
+            with self.subTest(path=path.name):
+                text = path.read_text()
+                self.assertLessEqual(text.count("{{project-name}}"), 1)
+                remainder = text.replace("{{project-name}}", "")
+                for delimiter in ("{{", "}}", "{%", "%}"):
+                    self.assertNotIn(delimiter, remainder)
 
 
 if __name__ == "__main__":

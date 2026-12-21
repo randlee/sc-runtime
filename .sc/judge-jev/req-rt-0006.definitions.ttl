@@ -1,0 +1,37 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d:  <urn:judge-jev:definition:> .
+@prefix a:  <urn:judge-jev:attachment:> .
+
+d:rt0006-fixture a jj:Definition ; jj:term "`DaemonFixture`" ; jj:text "The test type `sc_runtime::testing::DaemonFixture` of the crate sc-runtime: one value starts one daemon for a test and stops it." ; jj:source "docs/sc-runtime/requirements.md#REQ-RT-0006" ; jj:attachedTo a:rt0006-fixture-0006, a:rt0006-fixture-0028, a:rt0006-fixture-0029, a:rt0006-fixture-0030 .
+a:rt0006-fixture-0006 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0006> .
+a:rt0006-fixture-0028 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0028> .
+a:rt0006-fixture-0029 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0029> .
+a:rt0006-fixture-0030 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0030> .
+d:rt0006-root a jj:Definition ; jj:term "instance root" ; jj:text "The directory that holds a daemon's `daemon.lock` and, on macOS and Linux, its socket file `daemon.sock`." ; jj:source "docs/sc-runtime/requirements.md#REQ-RT-0006" ; jj:attachedTo a:rt0006-root-0006, a:rt0006-root-0028 .
+a:rt0006-root-0006 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0006> .
+a:rt0006-root-0028 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0028> .
+d:rt0006-builderpath a jj:Definition ; jj:term "`Daemon::builder()` path" ; jj:text "The production way to assemble and run a daemon: `Daemon::builder()` with a real `daemon.lock`, the project's stores, routes and optional MCP closures, and a real listener bound through `sc-transport`." ; jj:source "docs/sc-runtime/requirements.md#REQ-RT-0006" ; jj:attachedTo a:rt0006-builderpath-0006 .
+a:rt0006-builderpath-0006 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0006> .
+d:rt0006-client a jj:Definition ; jj:term "`sc_transport::Client`" ; jj:text "The client type of the crate `sc-transport` that sends requests to a daemon's endpoint." ; jj:source "docs/sc-runtime/requirements.md#REQ-RT-0006" ; jj:attachedTo a:rt0006-client-0028 .
+a:rt0006-client-0028 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0028> .
+d:rt0006-endpoint a jj:Definition ; jj:term "endpoint" ; jj:text "The address a daemon's listener is bound to: a Unix domain socket path or a TCP socket address." ; jj:source "docs/sc-runtime/requirements.md#REQ-RT-0006" ; jj:attachedTo a:rt0006-endpoint-0028, a:rt0006-endpoint-0029 .
+a:rt0006-endpoint-0028 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0028> .
+a:rt0006-endpoint-0029 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0029> .
+d:rt0006-resolved a jj:Definition ; jj:term "resolved endpoint" ; jj:text "The `Endpoint` value of `sc-transport` that the daemon's listener is actually bound to." ; jj:source "docs/sc-runtime/requirements.md#REQ-RT-0006" ; jj:attachedTo a:rt0006-resolved-0028 .
+a:rt0006-resolved-0028 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0028> .
+d:rt0006-epstr a jj:Definition ; jj:term "endpoint string" ; jj:text "The string form of an endpoint (`uds:<path>` or `tcp:<socket-addr>`) produced by `Endpoint`'s `Display` in `sc-transport` and accepted by the `--endpoint` flag and the `SC_ENDPOINT` environment variable." ; jj:source "docs/sc-runtime/requirements.md#REQ-RT-0006" ; jj:attachedTo a:rt0006-epstr-0028 .
+a:rt0006-epstr-0028 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0028> .
+d:rt0006-token a jj:Definition ; jj:term "`CancellationToken`" ; jj:text "The type `tokio_util::sync::CancellationToken`, whose cancellation a holder of the token can observe." ; jj:source "docs/sc-runtime/requirements.md#REQ-RT-0006" ; jj:attachedTo a:rt0006-token-0029 .
+a:rt0006-token-0029 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0029> .
+d:rt0006-sock a jj:Definition ; jj:term "socket file" ; jj:text "The file `daemon.sock` in the instance root through which a Unix domain socket endpoint is reached." ; jj:source "docs/sc-runtime/requirements.md#REQ-RT-0006" ; jj:attachedTo a:rt0006-sock-0029 .
+a:rt0006-sock-0029 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0029> .
+d:rt0006-runner a jj:Definition ; jj:term "default parallel test runner" ; jj:text "The runner `cargo test` uses by default, which runs the tests of one test binary on several threads at once." ; jj:source "docs/sc-runtime/requirements.md#REQ-RT-0006" ; jj:attachedTo a:rt0006-runner-0030 .
+a:rt0006-runner-0030 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0030> .
+a:rt0006-reuse-sc-runtime-0006 a jj:Attachment ; jj:definition d:req-cron-0001-sc-runtime ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0006> .
+a:rt0006-reuse-builder-0029 a jj:Attachment ; jj:definition <urn:judge-jev:definition:rt0009-builder> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0029> .
+a:rt0006-reuse-listener-0029 a jj:Attachment ; jj:definition <urn:judge-jev:definition:rt0009-listener> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0029> .
+a:rt0006-reuse-signal-0029 a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:52> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0029> .
+d:rt0006-fullystopped a jj:Definition ; jj:term "fully stopped" ; jj:text "The state of a daemon whose listener is closed and, for a Unix domain socket endpoint, whose socket file has been removed." ; jj:source "docs/sc-runtime/requirements.md#REQ-RT-0006" ; jj:attachedTo a:rt0006-fullystopped-0029 .
+a:rt0006-fullystopped-0029 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0029> .
+d:rt0006-instres a jj:Definition ; jj:term "instance resource" ; jj:text "A socket, port, lock file or database file that one daemon uses." ; jj:source "docs/sc-runtime/requirements.md#REQ-RT-0006" ; jj:attachedTo a:rt0006-instres-0030 .
+a:rt0006-instres-0030 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0030> .

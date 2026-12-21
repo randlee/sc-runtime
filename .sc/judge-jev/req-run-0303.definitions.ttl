@@ -1,0 +1,26 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d:  <urn:judge-jev:definition:> .
+@prefix a:  <urn:judge-jev:attachment:> .
+@prefix r:  <urn:raptor:repo:sc-runtime#> .
+
+d:req-run-0303-project-name a jj:Definition ; jj:term "project name" ; jj:text "The string generation option that names the generated project." ; jj:source "docs/staging/REQ-RUN-0303/requirements.md" ; jj:attachedTo a:req-run-0303-project-name .
+a:req-run-0303-project-name a jj:Attachment ; jj:record r:REQ-RUN-0303 .
+d:req-run-0303-db a jj:Definition ; jj:term "`db`" ; jj:text "The string generation option whose value is one of `none`, `sqlite`, `postgres`, `mysql`, `sqlite-postgres` and `sqlite-mysql`; each value names one database layout." ; jj:source "docs/staging/REQ-RUN-0401/requirements.md" ; jj:attachedTo a:req-run-0303-db .
+a:req-run-0303-db a jj:Attachment ; jj:record r:REQ-RUN-0303 .
+d:req-run-0303-db-enum a jj:Definition ; jj:term "`db` enum" ; jj:text "The six allowed `db` values: `none`, `sqlite`, `postgres`, `mysql`, `sqlite-postgres` and `sqlite-mysql`." ; jj:source "docs/staging/REQ-RUN-0401/requirements.md" ; jj:attachedTo a:req-run-0303-db-enum .
+a:req-run-0303-db-enum a jj:Attachment ; jj:record r:REQ-RUN-0303 .
+d:req-run-0303-database-layout a jj:Definition ; jj:term "database layout" ; jj:text "One of the database arrangements of REQ-RUN-0326: no database, SQLite only, one sqlx engine (Postgres or MySQL) only, or SQLite plus one sqlx engine." ; jj:source "docs/plans/phase-b/sprint-b-8-generation-layouts.md" ; jj:attachedTo a:req-run-0303-database-layout .
+a:req-run-0303-database-layout a jj:Attachment ; jj:record r:REQ-RUN-0303 .
+
+<urn:judge-jev:attachment:sc-runtime/req-run-0303-req-run-0401-6> a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0401-6> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0303> .
+<urn:judge-jev:attachment:sc-runtime/req-run-0303-req-run-0401-0> a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0401-0> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0303> .
+<urn:judge-jev:attachment:sc-runtime/req-run-0303-req-run-0401-8> a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0401-8> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0303> .
+<urn:judge-jev:attachment:sc-runtime/req-run-0359-mcp-option> a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0342/mcp-option> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0359> .
+<urn:judge-jev:attachment:sc-runtime/req-run-0359-req-run-0401-6> a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0401-6> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0359> .
+<urn:judge-jev:attachment:sc-runtime/req-run-0360-req-run-0401-6> a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0401-6> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0360> .
+<urn:judge-jev:attachment:sc-runtime/req-run-0360-req-run-0401-11> a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0401-11> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0360> .
+<urn:judge-jev:attachment:sc-runtime/req-run-0360-req-run-0401-0> a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0401-0> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0360> .
+<urn:judge-jev:attachment:sc-runtime/req-run-0361-mcp-app-view> a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0337/mcp-app-view> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0361> .
+<urn:judge-jev:attachment:sc-runtime/req-run-0361-req-run-0336-mcp-app> a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0336-mcp-app> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0361> .
+<urn:judge-jev:attachment:sc-runtime/req-run-0361-req-run-0401-6> a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0401-6> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0361> .
+<urn:judge-jev:attachment:sc-runtime/req-run-0361-req-run-0336-ui> a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0336-ui> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0361> .
