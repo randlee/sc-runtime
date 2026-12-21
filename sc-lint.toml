@@ -105,7 +105,16 @@ nightly = ["xwin-clippy"]
     # The SQLite test self-edge enables test-util only in checkout tests; Cargo
     # omits the versionless path edge from the published package manifest.
     # The exact edge remains checked by scripts/check_observability_dependencies.py.
+    # X3: hexide-testing is publish=false and only a dev-dependency; Cargo
+    # removes these local-only test edges when packaging publishable crates.
+    # scripts/check_observability_dependencies.py checks the exact helper dev
+    # entry and every other path version in each excluded manifest.
+    # Approved by the arch-ai ruling 5 Dec 2026 12:48 (phase-g2 runbook,
+    # rulings 12:48), tracked by run-e0mn.166.
+    "crates/sc-config/Cargo.toml",
+    "crates/sc-runtime/Cargo.toml",
     "crates/sc-runtime-db-sqlite/Cargo.toml",
+    "crates/sc-transport/Cargo.toml",
 ]
 
 [tool.sc-lint.analyzers.portability]
@@ -119,7 +128,7 @@ fail_rules = ["SCB-RUNTIME-001", "SCB-RUNTIME-002"]
 [identities]
 forbidden_literals = []
 
-# Non-test lines under crates/*/src. Key from sc-lint 0.8.6 line-counts.
+# Non-test lines under crates/*/src. Key from the line-counts lint of the sc-lint version REQ-RUN-0307 states.
 [line_counts]
 max_production_lines = 1000
 paths = ["crates/*/src/**/*.rs", "template/**/*.rs"]
@@ -128,9 +137,11 @@ paths = ["crates/*/src/**/*.rs", "template/**/*.rs"]
 "crates/sc-command/src/constants.rs" = "data-only constants (Rand 2026-12-02)"
 "crates/sc-config/src/constants.rs" = "data-only constants (Rand 2026-12-02)"
 "crates/sc-command/src/observability/test_util.rs" = "test-only: compiled only through feature test-util"
-"crates/sc-runtime/src/testing.rs" = "test-util feature surface, not production code"
 "crates/sc-storage/src/async/conformance.rs" = "test-only: compiled only through feature conformance"
 "crates/sc-storage/src/sync/conformance.rs" = "test-only: compiled only through feature conformance"
+# test-util feature code is test support, not production: generated projects use it only in their
+# own tests, so the budget counts what consumers run in production (run-phase-j.266; exception X4).
+"crates/sc-runtime/src/testing.rs" = "test support: test-util feature code, not production (run-phase-j.266)"
 "crates/sc-runtime/src/constants.rs" = "data-only constants (Rand 2026-12-02)"
 "crates/sc-runtime-db-sqlite/src/constants.rs" = "data-only constants (Rand 2026-12-02)"
 "crates/sc-runtime-db-sqlite/src/ports/lock_tests.rs" = "test-only: declared as cfg(test) module in ports/mod.rs"

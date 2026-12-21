@@ -1,0 +1,74 @@
+{
+  "reviewer": "hexide-bd-reviewer-aggressive",
+  "mode": "aggressive",
+  "scope": [
+    "sc-runtime"
+  ],
+  "frozen_head": "4bdfaee54e72d45547971589af7263a106d6521f",
+  "crates": [
+    {
+      "crate": "sc-runtime",
+      "lines": 1281,
+      "limit": 1235
+    }
+  ],
+  "findings": [
+    {
+      "id": "W3-H1-F1",
+      "severity": "important",
+      "location": "crates/sc-runtime/src/router.rs:376",
+      "summary": "ADR-RT-0008 says any non-JSON project 4xx becomes an INPUT.INVALID envelope. A rejection body over 64 KiB instead keeps its original status and content type and carries a body that fails while being sent. The client gets a broken response, not an error value.",
+      "net_line_delta": -12
+    },
+    {
+      "id": "W3-H1-F2",
+      "severity": "important",
+      "location": "crates/sc-runtime/src/error.rs:140",
+      "summary": "The ADR-RT-0005 table gives UiDirRelative the cause 'the path as given'. The error value drops it, so the operator cannot tell which value was rejected. host_entry_invalid, next to it, does carry its input.",
+      "net_line_delta": 0
+    },
+    {
+      "id": "W3-H1-F3",
+      "severity": "minor",
+      "location": "crates/sc-runtime/src/error.rs:231",
+      "summary": "About 20 lines build a list of every reserved path, including /mcp when it is not mounted. ADR-RT-0005 asks only for 'remove the reserved path from the project router', and the colliding path is already known.",
+      "net_line_delta": -17
+    },
+    {
+      "id": "W3-H1-F4",
+      "severity": "minor",
+      "location": "crates/sc-runtime/src/router.rs:557",
+      "summary": "There are two fixed deadline failures, each a (code, message, recovery) row. DeadlineCode already is that row type, but the rows are written as a wrapper function, a second inline argument list, and a function that takes the three fields apart and rebuilds the struct.",
+      "net_line_delta": -10
+    },
+    {
+      "id": "W3-H1-F5",
+      "severity": "important",
+      "location": "docs/plans/phase-j/plan.toml:101",
+      "summary": "An independent count of crates/sc-runtime/src at this revision gives about 1281 production lines (builder 324, router 493, error 236, shutdown 98, mcp_input 48, config 33, lock 28, lib 21). Test code, testing.rs and constants.rs are left out. That is about 46 over the frozen phase-j budget. sc-lint ",
+      "net_line_delta": 0
+    },
+    {
+      "id": "W3-H1-F6",
+      "severity": "minor",
+      "location": "crates/sc-runtime/src/testing.rs:228",
+      "summary": "The client was built three lines earlier with `Client::new_with_test_timeouts(endpoint.clone(), STARTUP_BUDGET, STARTUP_BUDGET)`, so the request is already bounded by the same value. The outer timeout and its error arm cannot add anything.",
+      "net_line_delta": 0
+    },
+    {
+      "id": "W3-H1-F7",
+      "severity": "important",
+      "location": "crates/sc-runtime/src/router/instrument_router_tests.rs:81",
+      "summary": "The guideline allows one deadline on a wait, HANG_GUARD. This test and line 98 use their own 1 s literal. The clock is paused, so the risk is low, but the literal reads as a pass/fail bound.",
+      "net_line_delta": 0
+    },
+    {
+      "id": "W3-H1-F8",
+      "severity": "minor",
+      "location": "crates/sc-runtime/src/constants.rs:63",
+      "summary": "This is the hang guard under another name, with the same value as hexide_testing::HANG_GUARD. It is probably local because the published `test-util` feature cannot depend on the unpublished hexide-testing crate, but no entry in exception.yaml says so.",
+      "net_line_delta": 0
+    }
+  ],
+  "net_line_delta": -39
+}

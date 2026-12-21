@@ -1,0 +1,130 @@
+{
+  "reviewer": "hexide-bd-reviewer-aggressive",
+  "mode": "aggressive",
+  "scope": [
+    "sc-transport"
+  ],
+  "frozen_head": "cffc386d5fcc280c4ad61dff369f2c5354946055",
+  "crates": [
+    {
+      "crate": "sc-transport",
+      "lines": 1035,
+      "limit": 1024
+    }
+  ],
+  "findings": [
+    {
+      "id": "W4-H2-F1",
+      "severity": "minor",
+      "location": "crates/sc-transport/src/error.rs:72",
+      "summary": "The `code` field on 10 variants duplicates code(); keep it only on MissingTcpPort and DaemonNotRunning.",
+      "net_line_delta": -20,
+      "outcome": "open: run-phase-j.246.8"
+    },
+    {
+      "id": "W4-H2-F2",
+      "severity": "important",
+      "location": "crates/sc-transport/src/error.rs:209",
+      "summary": "A seven-variant endpoint/cause list is repeated three times (error.rs:209, :238, :431); one endpoint_cause helper.",
+      "net_line_delta": -10,
+      "outcome": "open: run-phase-j.246.8"
+    },
+    {
+      "id": "W4-H2-F3",
+      "severity": "minor",
+      "location": "crates/sc-transport/src/error.rs:275",
+      "summary": "Move recovery strings to constants.rs consts (12 lines move into the excluded constants file).",
+      "net_line_delta": -17,
+      "outcome": "open: run-phase-j.246.8"
+    },
+    {
+      "id": "W4-H2-F4",
+      "severity": "important",
+      "location": "crates/sc-transport/src/server.rs:211",
+      "summary": "On Windows bind_uds_blocking and acquire_endpoint_lock only build UnsupportedEndpoint; one Err suffices.",
+      "net_line_delta": -20,
+      "outcome": "open: run-phase-j.246.8"
+    },
+    {
+      "id": "W4-H2-F5",
+      "severity": "important",
+      "location": "crates/sc-transport/src/endpoint.rs:124",
+      "summary": "Unreachable UTF-8 Err branch; make path_from_bytes infallible.",
+      "net_line_delta": -6,
+      "outcome": "open: run-phase-j.246.8"
+    },
+    {
+      "id": "W4-H2-F6",
+      "severity": "important",
+      "location": "crates/sc-transport/src/client.rs:220",
+      "summary": "default_timeouts is a pass-through wrapper; inline it.",
+      "net_line_delta": -4,
+      "outcome": "open: run-phase-j.246.8"
+    },
+    {
+      "id": "W4-H2-F7",
+      "severity": "important",
+      "location": "crates/sc-transport/src/client.rs:269",
+      "summary": "classify_parts has a single caller; merge it into classify.",
+      "net_line_delta": -4,
+      "outcome": "open: run-phase-j.246.8"
+    },
+    {
+      "id": "W4-H2-F8",
+      "severity": "minor",
+      "location": "crates/sc-transport/src/client.rs:160",
+      "summary": "Owner question: pub get_with_test_expiry has no record and only crate tests use it.",
+      "net_line_delta": -11,
+      "outcome": "open: run-phase-j.246.8"
+    },
+    {
+      "id": "W4-H2-F9",
+      "severity": "minor",
+      "location": "crates/sc-transport/src/app_name.rs:59",
+      "summary": "Owner question: the TryFrom impls are not in the records.",
+      "net_line_delta": 0,
+      "outcome": "open: run-phase-j.246.11"
+    },
+    {
+      "id": "W4-H2-F10",
+      "severity": "important",
+      "location": "crates/sc-transport/src/client.rs:68",
+      "summary": "with_request_timeout contradicts REQ/ADR-TRN-0001 'fixed timeouts'; covered by records PR #474.",
+      "net_line_delta": 0,
+      "outcome": "open: run-phase-j.246.1"
+    },
+    {
+      "id": "W4-H2-F11",
+      "severity": "minor",
+      "location": "crates/sc-transport/src/client.rs:131",
+      "summary": "Owner question: with_header is in use but not in the records.",
+      "net_line_delta": 0,
+      "outcome": "open: run-phase-j.246.11"
+    },
+    {
+      "id": "W4-H2-F12",
+      "severity": "minor",
+      "location": "crates/sc-transport/src/client.rs:78",
+      "summary": "Owner question: new_with_test_timeouts is used by sc-runtime testing.rs but not in the records.",
+      "net_line_delta": 0,
+      "outcome": "open: run-phase-j.246.11"
+    },
+    {
+      "id": "W4-H2-F13",
+      "severity": "minor",
+      "location": "crates/sc-transport/src/server.rs:143",
+      "summary": "Owner question: ListenerAddr/ListenerStream are doc(hidden) pub and not in the records.",
+      "net_line_delta": 0,
+      "outcome": "open: run-phase-j.246.11"
+    },
+    {
+      "id": "W4-H2-F14",
+      "severity": "important",
+      "location": "crates/sc-transport/src/server.rs:130",
+      "summary": "Redundant drop(take()); server.rs:248-251 hand-write `?`.",
+      "net_line_delta": -3,
+      "outcome": "open: run-phase-j.246.8"
+    }
+  ],
+  "net_line_delta": -95
+}

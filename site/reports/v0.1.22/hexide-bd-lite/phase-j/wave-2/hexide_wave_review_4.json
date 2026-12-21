@@ -1,0 +1,47 @@
+{
+ "reviewer": "hexide-bd-reviewer-aggressive",
+ "mode": "aggressive",
+ "scope": [
+  "sc-runtime-desktop"
+ ],
+ "frozen_head": "f3194b7fb52969c20bb98230701c3d578d2cf344",
+ "crates": [],
+ "findings": [
+  {
+   "id": "W2-H4-F1",
+   "severity": "important",
+   "location": "crates/sc-runtime-desktop/Cargo.toml:33",
+   "summary": "hexide-testing is `publish = false` and is not in the crates.io index (checked). Cargo keeps a dev-dependency that has a `version` in the published manifest and resolves it at publish, so publishing sc-runtime-desktop (publish_order 12) should fail. The recorded ruling (run-e0mn.166, arch-ai 5 Dec) ",
+   "net_line_delta": 0
+  },
+  {
+   "id": "W2-H4-F2",
+   "severity": "important",
+   "location": "crates/sc-runtime-desktop/src/bridge.rs:91",
+   "summary": "A failure envelope built from string keys and JSON values does not fail to serialize, so the fallback never runs. It is also a second, hand-written copy of sc-command's wire format, and a wrong one: it omits `details` and `suggested_action`, which REQ-CMD-0002 says are always present and which `OpEr",
+   "net_line_delta": -3
+  },
+  {
+   "id": "W2-H4-F3",
+   "severity": "minor",
+   "location": "crates/sc-runtime-desktop/src/bridge.rs:116",
+   "summary": "`TransportError::detail()` already returns the cause text, and the generated CLI's `map_transport` uses it for the same `from_transport_strings` argument. The crate hand-walks the source chain with a second rule, so the desktop and CLI can report different causes for one failure (`detail()` also car",
+   "net_line_delta": -2
+  },
+  {
+   "id": "W2-H4-F4",
+   "severity": "important",
+   "location": "crates/sc-runtime-desktop/src/bridge.rs:38",
+   "summary": "The stable ids are retyped here, at line 82 (`\"DAEMON.NOT_RUNNING\"`) and at line 87 (`\"INPUT.INVALID\"`), although the owning crates export them as `sc_transport::CODE_DAEMON_NOT_RUNNING` and `sc_command::CODE_INPUT_INVALID`. A change at the owner would silently stop the attach-or-host branch from ma",
+   "net_line_delta": 0
+  },
+  {
+   "id": "W2-H4-F5",
+   "severity": "minor",
+   "location": "crates/sc-runtime-desktop/tests/bridge.rs:22",
+   "summary": "This rewrites `hexide_testing::await_guarded`, which the crate's own dev-dependency provides under its `tokio` feature. Test code, so it does not count against the budget.",
+   "net_line_delta": 0
+  }
+ ],
+ "net_line_delta": -5
+}

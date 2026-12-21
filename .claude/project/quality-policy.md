@@ -166,6 +166,6 @@ after setup. No copied maintainer manifests or lint rules. Execution receipts
 prove all three analyzers ran; a configured TOML row alone is insufficient.
 
 Repeated native `sc-lint init --just` after customized SDK files must succeed
-and preserve consumer bytes. Regression coverage uses the released 0.8.6 product
-pin and proves all three analyzer/profile paths and the external policy remain
+and preserve consumer bytes. Regression coverage uses the sc-lint product pin at the version REQ-RUN-0307
+states and proves all three analyzer/profile paths and the external policy remain
 intact.

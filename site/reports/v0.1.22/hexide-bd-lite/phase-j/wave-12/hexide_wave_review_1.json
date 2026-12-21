@@ -1,0 +1,36 @@
+{
+  "reviewer": "hexide-bd-reviewer",
+  "mode": "conservative",
+  "scope": [
+    "wave-12 diff (all modules), conservative, base 0801594dba50578ab67b967a114c57a440723d90"
+  ],
+  "frozen_head": "21379fc417481ad41803a3071e3beba795d66b28",
+  "crates": [
+    {
+      "crate": "sc-runtime",
+      "lines": 1254,
+      "limit": 1235
+    },
+    {
+      "crate": "sc-transport",
+      "lines": 960,
+      "limit": 1024
+    },
+    {
+      "crate": "sc-runtime-desktop",
+      "lines": 217,
+      "limit": 180
+    }
+  ],
+  "findings": [
+    {
+      "id": "W12-H1-F1",
+      "severity": "important",
+      "location": "template/crates/daemon/src/lib.rs:25",
+      "summary": "pub mod view lost its doc comment (trailing // instead of //!)",
+      "net_line_delta": 0,
+      "outcome": "fixed ed78d0a"
+    }
+  ],
+  "net_line_delta": 0
+}

@@ -1,0 +1,832 @@
+{
+ "reviewer": "hexide-bd-architect hex-arch-1",
+ "mode": "triage",
+ "scope": [
+  "crates/sc-runtime",
+  "crates/sc-command",
+  "crates/sc-runtime-desktop",
+  "packages/sc-runtime-ui",
+  "template",
+  "scripts"
+ ],
+ "frozen_head": "f3194b7fb52969c20bb98230701c3d578d2cf344",
+ "crates": [
+  {
+   "crate": "sc-runtime",
+   "lines": 1290,
+   "limit": 1235
+  },
+  {
+   "crate": "sc-command",
+   "lines": 984,
+   "limit": 900
+  },
+  {
+   "crate": "template/api-types",
+   "lines": 316,
+   "limit": 300
+  },
+  {
+   "crate": "sc-runtime-desktop",
+   "lines": 160,
+   "limit": 180
+  }
+ ],
+ "findings": [
+  {
+   "id": "run-phase-j.122",
+   "severity": "blocking",
+   "location": "template/crates/daemon/tests/api_snapshots.rs:11",
+   "summary": "ADR-RUN-0005 pt2 (docs/architecture.md:862) says the repository MUST NOT build surface-snapshot or adapter-drift tooling and docs/requirements.md:3086 says template/ holds no openapi.json or MCP snapshot; the wave ships api_snapshots.rs, examples/api_bless.rs and the Justfile api-bless/api-check rec",
+   "net_line_delta": 8,
+   "outcome": "decision"
+  },
+  {
+   "id": "run-phase-j.123",
+   "severity": "blocking",
+   "location": "crates/sc-command/src/ops.rs:64",
+   "summary": "Ops::add collects route, OpenAPI path and tool in one registration, which ADR-RUN-0001 pt4 forbids as a command registry in a library crate, and the public Built struct carries OpenApiRouter and ToolRouter fields that the ADR-CMD-0002 exception text does not name; ADR-CMD-0002 does not name ADR-RUN-",
+   "net_line_delta": 6,
+   "outcome": "decision"
+  },
+  {
+   "id": "run-phase-j.124",
+   "severity": "blocking",
+   "location": "template/config/default.json:15",
+   "summary": "For ui != none default.json carries only ui_dir; bead run-phase-j.8.3 Part 2 task 4 requires allowed_hosts [localhost,127.0.0.1,[::1]] and endpoint tcp:127.0.0.1:{{port}}. The port answer reaches no generated file, just serve-web binds the default UDS endpoint, and the required test crates/daemon/te",
+   "net_line_delta": 57,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.125",
+   "severity": "blocking",
+   "location": "tests/unit/generation/test_ui_answers.py:1",
+   "summary": "Bead run-phase-j.8.3 task 7 requires tests/unit/generation/test_ui_answers.py; it does not exist, so REQ-RUN-0334 (renders differing only in ui or mcp_app differ by whole files), REQ-RUN-0337 (none/mcp fixtures render no ui/) and REQ-RUN-0403 (invalid ui, mcp_app, port answers refused) have no test",
+   "net_line_delta": 90,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.126",
+   "severity": "important",
+   "location": "template/crates/daemon/src/lib.rs:15",
+   "summary": "REQ-RUN-0354 and ADR-RUN-0303 pt1/pt9 name daemon::start and daemon::endpoint, which exist only as daemon::composition::*; the test endpoint_resolution_does_not_create_instance_directory (composition.rs:301) calls sc_transport::resolve_endpoint, not composition::endpoint, and resolve_ui_dir always u",
+   "net_line_delta": 13,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.127",
+   "severity": "important",
+   "location": "template/hooks/drop-template-exclude.rhai:20",
+   "summary": "parity.rs is dropped only for ui == none and sc-lint.toml:46-48 runs parity for ui != none, but parity compares http with mcp; with ui=web and mcp=false (allowed by answers.schema.json) the generated project ships a test that cannot pass; sc-lint.toml:48 also falls back to $(command -v node) instead",
+   "net_line_delta": 2,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.128",
+   "severity": "important",
+   "location": "template/cargo-generate.toml:180",
+   "summary": "placeholders.port has default 45871 although REQ-RUN-0380 and owner ruling run-phase-j.3 say there is no default port; nothing renders {{port}} and plain cargo generate skips the port-map refusal",
+   "net_line_delta": -1,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.129",
+   "severity": "important",
+   "location": "template/crates/daemon/Cargo.toml:19",
+   "summary": "Features ui-desktop and mcp-app are empty, default-on and read by nothing; Justfile:61-67 has three empty Liquid blocks; vite.config.ts probes desktop.html; package.json adds @tauri-apps/api, @modelcontextprotocol/ext-apps and vite-plugin-singlefile with no importer; cargo-generate.toml ignores file",
+   "net_line_delta": -30,
+   "outcome": "declined"
+  },
+  {
+   "id": "run-phase-j.130",
+   "severity": "important",
+   "location": "template/ui/test/parity.mjs:13",
+   "summary": "parity.mjs sends the http leg with a hand-written fetch instead of httpClient, so a regression in the shipped adapter passes parity (REQ-RUN-0335 statement 1); parity.json has no expect_ok so with mcp=false parity.rs only checks http.len()==3 and with mcp=true two adapters failing the same way pass",
+   "net_line_delta": 8,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.131",
+   "severity": "important",
+   "location": "template/ui/test/smoke.spec.ts:16",
+   "summary": "beforeAll runs cargo run and afterAll sends SIGTERM to cargo, not the daemon; playwright.config.ts sets no timeout (30s hook default) so a cold compile fails it; ci.yml runs the smoke step before Install Rust and the build; the wait for exit has no deadline; no repo workflow runs the test",
+   "net_line_delta": 20,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.132",
+   "severity": "important",
+   "location": "template/crates/daemon/tests/parity.rs:83",
+   "summary": "command.output() runs the node client with no deadline, so a stalled node or MCP handshake hangs the test (the fixture daemon runs on its own thread, so this is a hang, not a deadlock)",
+   "net_line_delta": 10,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.133",
+   "severity": "important",
+   "location": "template/ui/src/WidgetForm.vue:16",
+   "summary": "cargo-generate.toml exclude still lists only the two .j2 files; WidgetForm.vue contains Liquid-style {{ widget.id }} and {{ error }} output tags and bead run-phase-j.8.3 determination 1 puts ui/** except package.json in exclude; test_liquid.py:52-55 and test_cron_schema.py:62 pin the old list; parit",
+   "net_line_delta": 6,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.134",
+   "severity": "important",
+   "location": "crates/sc-runtime-desktop/src/plugin.rs:42",
+   "summary": "app.state::<Bridge>() panics when no Bridge is managed; the exit guard is already 1 so every later ExitRequested is prevented and the app cannot quit; the call command at :16 panics the same way",
+   "net_line_delta": 8,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.135",
+   "severity": "important",
+   "location": "crates/sc-runtime-desktop/src/bridge.rs:80",
+   "summary": "Bridge::call uses sc_transport::Client with a fixed 2s request timeout (client.rs:49) while the daemon allows handlers 30s, so a slow op that succeeds is shown to the UI as DESKTOP.CLIENT Internal; a retry can repeat a non-idempotent op",
+   "net_line_delta": 6,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.136",
+   "severity": "important",
+   "location": "template/crates/daemon/src/composition.rs:257",
+   "summary": "report_bound uses println!, which panics on a closed stdout (EPIPE) inside the on_bound callback with the lock held",
+   "net_line_delta": 0,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.137",
+   "severity": "important",
+   "location": "template/crates/daemon/src/composition.rs:68",
+   "summary": "A cron worker failure returns Err(\"CRON.WORKER_FAILED ...\") before result is examined, dropping a primary bind or lock error and lacking the recovery clause the other lines carry",
+   "net_line_delta": 6,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.138",
+   "severity": "important",
+   "location": "template/crates/daemon/src/cron.rs:201",
+   "summary": "CronInvokeError.kind, documented as a machine-readable category, is format!(\"{:?}\") of the sc_invoke kind, so Debug text such as \"Exited { code: Some(7) }\" is the wire contract (tests pin it at cron.rs:639-653)",
+   "net_line_delta": 14,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.139",
+   "severity": "important",
+   "location": "scripts/new_project.py:367",
+   "summary": "ui/package.json has no .j2 suffix so the loop renders it in place and then unlinks the source, and a 30-line recovery block copies the template back and renders it again with a duplicated sc-compose argv",
+   "net_line_delta": -38,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.140",
+   "severity": "important",
+   "location": "template/crates/schema/tests/support/tbls.rs:74",
+   "summary": "About 70 lines of hand-written JSON member scanner remove one field (driver.database_version) while preserving tbls byte layout; serde_json can parse, remove and print; SC_SCHEMA_TMP (:277) and the Justfile tempdir write a scratch copy nothing reads",
+   "net_line_delta": -84,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.141",
+   "severity": "important",
+   "location": "template/ui/package.json:7",
+   "summary": "check:types regenerates src/api/types.ts from the same openapi.json that ui-build just used and compares them; no screen imports types.ts (App.vue and WidgetForm.vue hand-write { id, name }), so the guard protects nothing",
+   "net_line_delta": -42,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.142",
+   "severity": "important",
+   "location": "template/tools/tbls-install.py:30",
+   "summary": "urlretrieve has no timeout and the checksum shells out to shasum, which minimal Linux images lack",
+   "net_line_delta": -3,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.143",
+   "severity": "important",
+   "location": "template/crates/daemon/src/ops.rs:76",
+   "summary": "Wave-1 run-phase-j.80 asked to remove the describe-only plumbing; Binding::Describe and the runtime OPS.BINDING_MISSING failure path remain (ops.rs:61-76)",
+   "net_line_delta": -25,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.144",
+   "severity": "important",
+   "location": "crates/sc-runtime/src/builder.rs:486",
+   "summary": "startup_shutdown_cancels_tasks_spawned_by_mount rebuilds the select and calls only cancel_startup_drain, never Daemon::run, so deleting run()'s select leaves it green",
+   "net_line_delta": 0,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.145",
+   "severity": "minor",
+   "location": "crates/sc-runtime-desktop/src/bridge.rs:49",
+   "summary": "ready.await has no bound and the cron worker join in composition.rs:60 has no deadline, so a stalled startup or ignored cancel hangs app setup or exit; the smoke wait for exit has none either",
+   "net_line_delta": 13,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.146",
+   "severity": "minor",
+   "location": "crates/sc-runtime-desktop/src/bridge.rs:38",
+   "summary": "Desktop crate: literal \"DAEMON.NOT_RUNNING\" and \"INPUT.INVALID\" where constants exist, a hand-written envelope JSON literal at :91, Self{..} built twice (:28, :60), AtomicU8 states 0/1/2 as bare numbers with a plan-internal comment, eprintln! in a library at plugin.rs:44, host failure flattened to a",
+   "net_line_delta": -10,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.147",
+   "severity": "minor",
+   "location": "template/crates/schema/src/membership.rs:171",
+   "summary": "Template minor cleanups: table names validated twice, membership error is a bare message, workspace-root derivation written three times in tbls.rs, parity.json compare field unread, App.vue host prop unused, tools/tbls.toml image pins read by nothing and drifting from workflows, ParityError enum for",
+   "net_line_delta": -45,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.148",
+   "severity": "minor",
+   "location": "template/hooks/drop-template-exclude.rhai:26",
+   "summary": "mcp_app-requires-mcp is enforced by the answers schema and again by a hook throw; resolve_ui_dir and resolve_ui_path repeat the absolute check and current_dir failure uses code RUNTIME.UI_DIR_RELATIVE; test_line_budgets.py:16 comment says every budget is 1.2x a measurement though api-types is a deci",
+   "net_line_delta": -8,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.149",
+   "severity": "minor",
+   "location": "crates/sc-command/src/server.rs:132",
+   "summary": "sc-command and ui package minors: failure_body unwrap_or_default can return an empty body, MCP_APP_MIME widened to pub with a second alias, package.json lint repeats other scripts, VERSION exported publicly, WidgetForm.test.ts reads the DOM without flushPromises",
+   "net_line_delta": -8,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.150",
+   "severity": "important",
+   "location": "crates/sc-runtime/src/router.rs:199",
+   "summary": "DeadlineCode carries only the code, so the log event re-derives message and recovery. For RUNTIME.DRAIN_TIMEOUT it records the request-timeout recovery and 'request deadline elapsed', while the HTTP envelope for the same failure uses DRAIN_TIMEOUT_BODY and DRAIN_TIMEOUT_RECOVERY. docs/sc-runtime/obs",
+   "net_line_delta": 0,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.151",
+   "severity": "important",
+   "location": "crates/sc-runtime/README.md:66",
+   "summary": "The code (router.rs:367-388) converts every non-JSON 4xx on a project route, including 404, 405, 409 and empty bodies. ADR-RT-0008 point 3 (docs/sc-runtime/staging) and tests wrong_project_method_is_input_invalid and empty_project_rejection_uses_canonical_reason agree with the code. A consumer follo",
+   "net_line_delta": 0,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.152",
+   "severity": "important",
+   "location": "crates/sc-runtime/src/testing.rs:249",
+   "summary": "A failed GET /health after the listener is already bound (and a failed test client construction at line 222) is reported as RuntimeErrorKind::BindFailed / RUNTIME.BIND_FAILED, 'the listener could not be bound'. DaemonFixture is a public test-util surface, so a consumer's test sees the wrong kind.",
+   "net_line_delta": 0,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.153",
+   "severity": "minor",
+   "location": "crates/sc-runtime/src/router.rs:56",
+   "summary": "A wrapper struct, an inner struct and a hand-written constructor exist only so the request-id counter starts at 1.",
+   "net_line_delta": -11,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.154",
+   "severity": "minor",
+   "location": "crates/sc-runtime/src/router.rs:294",
+   "summary": "The health handler is registered twice: here for its document and again as .route(HEALTH, get(health)) at line 283. The path text is also repeated at line 80 and testing.rs:227.",
+   "net_line_delta": -2,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.155",
+   "severity": "minor",
+   "location": "crates/sc-runtime/src/router.rs:368",
+   "summary": "The same 'media type equals X, ignoring case' test is written three times (router.rs:349-350, router.rs:368-369, mcp_input.rs:39-40).",
+   "net_line_delta": -2,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.156",
+   "severity": "minor",
+   "location": "crates/sc-runtime/src/builder.rs:423",
+   "summary": "served is an owned boxed future that is dropped at function end anyway; nothing after either drop (lines 423 and 429) depends on the listener being released first, because the caller runs cleanup after serve returns.",
+   "net_line_delta": -2,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.157",
+   "severity": "minor",
+   "location": "crates/sc-runtime/src/constants.rs:65",
+   "summary": "A separate file and #[path] module hold one constant that only feeds STARTUP_BUDGET, and repeat the value hexide-testing::HANG_GUARD already states. hexide-testing is publish = false, so the published feature cannot import it, but it needs no module of its own.",
+   "net_line_delta": -1,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.158",
+   "severity": "minor",
+   "location": "docs/plans/phase-j/plan.toml:101",
+   "summary": "sc-runtime is at 1290 production lines by sc-lint line-counts, 55 over its frozen budget (1283 at base 3ecc4f3f, so the overage predates this wave; this wave adds 7). check_crate_budgets.py prints overages without failing (bead run-phase-j.1.20: a trigger, not a gate). F4-F8 recover about 18, leavin",
+   "net_line_delta": 0,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.159",
+   "severity": "minor",
+   "location": "docs/plans/phase-j/plan.toml:52",
+   "summary": "sc-command is at 984 production lines (sc-lint line-counts) against a target of 900, from a baseline of 740. ops.rs (146), mcp_app.rs (48) and op_name.rs (33) trace to REQ-CMD-0011 to 0018. F2 to F5 and F8 save about 63 lines, which leaves about 921, still over. Per the owner ruling of 20 Dec the ov",
+   "net_line_delta": 0,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.160",
+   "severity": "minor",
+   "location": "crates/sc-command/src/error.rs:413",
+   "summary": "The OpError wire schema is written twice: as JSON here for schemars and as a utoipa ObjectBuilder chain from line 439. The Envelope schema is also written twice (envelope.rs line 207 and line 258). The existing test in constants.rs compares only the required keys, so the properties can drift. REQ-CM",
+   "net_line_delta": -45,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.161",
+   "severity": "minor",
+   "location": "crates/sc-command/src/error.rs:319",
+   "summary": "serde already writes Option<&str> None as null and Some as a string, so suggestion_json is hand-written serialization.",
+   "net_line_delta": -6,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.162",
+   "severity": "minor",
+   "location": "crates/sc-command/src/error.rs:71",
+   "summary": "The five ErrorKind wire names are declared by #[serde(rename_all = \"snake_case\")] and again in this match. A new variant has to keep both in step.",
+   "net_line_delta": -10,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.163",
+   "severity": "minor",
+   "location": "crates/sc-command/src/ops.rs:129",
+   "summary": "Equal dotted names always give equal tool names, so the later tool_name(other) == tool check already covers this.",
+   "net_line_delta": -1,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.164",
+   "severity": "important",
+   "location": "crates/sc-command/src/server.rs:132",
+   "summary": "ADR-CMD-0001 says a static JSON body with the same four keys is used when the failure envelope itself fails to serialize (docs/sc-command/architecture.md line 144). Since 522c8f9 that path returns an empty body with status 500, which hides the failure and is not an envelope. The path is practically ",
+   "net_line_delta": 0,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.165",
+   "severity": "important",
+   "location": "docs/sc-command/architecture.md:148",
+   "summary": "No require_exact_keys exists in the workspace. Exact keys are enforced by serde deny_unknown_fields with MapOnly.",
+   "net_line_delta": 0,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.166",
+   "severity": "minor",
+   "location": "crates/sc-command/src/server.rs:3",
+   "summary": "lib.rs already declares this module under #[cfg(feature = \"server\")].",
+   "net_line_delta": -1,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.167",
+   "severity": "minor",
+   "location": "crates/sc-command/src/ops.rs:121",
+   "summary": "Ops::add never reads a JSON schema of Resp: only Req gets schema_for_type, and tests/ops.rs asserts tool.output_schema.is_none(). The bound forces every consumer response type to implement JsonSchema for nothing.",
+   "net_line_delta": 0,
+   "outcome": "declined"
+  },
+  {
+   "id": "run-phase-j.168",
+   "severity": "important",
+   "location": "tests/unit/generation/test_line_budgets.py:20",
+   "summary": "api-types has 316 production lines at this revision (lib.rs 201, cron.rs 115) against the budget of 300 set for every layout (Q17, run-phase-j.8.15), so it is 16 over. The overage test only warns, so nothing stops the merge. The close note of run-phase-j.8.13 records 316/300 as reviewed by the archi",
+   "net_line_delta": 0,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.169",
+   "severity": "important",
+   "location": "template/crates/api-types/src/lib.rs:74",
+   "summary": "The blank-name rule belongs to the service (create_widget calls WidgetName::parse). This CLI-only parser repeats part of it and yields a different envelope. ParseError::input_envelope builds input_error(cause) alone, without the details and suggestion that From<WidgetNameError> attaches, so `--name ",
+   "net_line_delta": -8,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.170",
+   "severity": "important",
+   "location": "template/crates/api-types/src/lib.rs:174",
+   "summary": "MAX_WIDGET_NAME_LEN is declared as 256, and the number is written again in the schemars attribute and in the schema description. MAX_WIDGET_ID_LEN (64) is likewise repeated in WidgetId's maxLength, pattern and error text (lines 241, 242, 255). Changing a constant would leave published schemas and me",
+   "net_line_delta": 0,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.171",
+   "severity": "minor",
+   "location": "template/crates/api-types/src/cron.rs:150",
+   "summary": "The published field is documented as machine-readable, but the daemon fills it with Rust Debug output (template/crates/daemon/src/cron.rs:201, kind: format!(\"{:?}\", error.kind)), giving values such as 'Exited { code: Some(7) }'. Consumers would have to parse Debug text, which is not a stable id. The",
+   "net_line_delta": 0,
+   "outcome": "duplicate"
+  },
+  {
+   "id": "run-phase-j.172",
+   "severity": "important",
+   "location": "crates/sc-runtime-desktop/Cargo.toml:33",
+   "summary": "hexide-testing is `publish = false` and is not in the crates.io index (checked). Cargo keeps a dev-dependency that has a `version` in the published manifest and resolves it at publish, so publishing sc-runtime-desktop (publish_order 12) should fail. The recorded ruling (run-e0mn.166, arch-ai 5 Dec) ",
+   "net_line_delta": 0,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.173",
+   "severity": "important",
+   "location": "crates/sc-runtime-desktop/src/bridge.rs:91",
+   "summary": "A failure envelope built from string keys and JSON values does not fail to serialize, so the fallback never runs. It is also a second, hand-written copy of sc-command's wire format, and a wrong one: it omits `details` and `suggested_action`, which REQ-CMD-0002 says are always present and which `OpEr",
+   "net_line_delta": -3,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.174",
+   "severity": "minor",
+   "location": "crates/sc-runtime-desktop/src/bridge.rs:116",
+   "summary": "`TransportError::detail()` already returns the cause text, and the generated CLI's `map_transport` uses it for the same `from_transport_strings` argument. The crate hand-walks the source chain with a second rule, so the desktop and CLI can report different causes for one failure (`detail()` also car",
+   "net_line_delta": -2,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.175",
+   "severity": "important",
+   "location": "crates/sc-runtime-desktop/src/bridge.rs:38",
+   "summary": "The stable ids are retyped here, at line 82 (`\"DAEMON.NOT_RUNNING\"`) and at line 87 (`\"INPUT.INVALID\"`), although the owning crates export them as `sc_transport::CODE_DAEMON_NOT_RUNNING` and `sc_command::CODE_INPUT_INVALID`. A change at the owner would silently stop the attach-or-host branch from ma",
+   "net_line_delta": 0,
+   "outcome": "duplicate"
+  },
+  {
+   "id": "run-phase-j.176",
+   "severity": "minor",
+   "location": "crates/sc-runtime-desktop/tests/bridge.rs:22",
+   "summary": "This rewrites `hexide_testing::await_guarded`, which the crate's own dev-dependency provides under its `tokio` feature. Test code, so it does not count against the budget.",
+   "net_line_delta": 0,
+   "outcome": "open"
+  }
+ ],
+ "net_line_delta": -121,
+ "triage": [
+  {
+   "finding": "run-phase-j.122",
+   "call": "decision",
+   "reason": "ADR-RUN-0005 pt2 forbids the A5 snapshot tooling intent A5 delivered; record vs plan is Rand's (screen 4) (decision bead run-phase-j.177)"
+  },
+  {
+   "finding": "run-phase-j.123",
+   "call": "decision",
+   "reason": "ADR-RUN-0001 pt4 vs Ops::add (ops.rs:64), plan D5 unconfirmed by Rand; owner call, non-blocking (decision bead run-phase-j.178)"
+  },
+  {
+   "finding": "run-phase-j.124",
+   "call": "fix",
+   "reason": "default.json:15 lacks allowed_hosts and tcp endpoint that run-phase-j.8.3 task 4 requires; port reaches no file",
+   "fix_bead": "run-phase-j.9.12"
+  },
+  {
+   "finding": "run-phase-j.125",
+   "call": "fix",
+   "reason": "tests/unit/generation/test_ui_answers.py (run-phase-j.8.3 task 7) missing; REQ-RUN-0334/0337/0403 untested",
+   "fix_bead": "run-phase-j.9.12"
+  },
+  {
+   "finding": "run-phase-j.126",
+   "call": "fix",
+   "reason": "daemon lib.rs:15 lacks daemon::start/endpoint named by REQ-RUN-0354; composition.rs:301 test bypasses composition::endpoint",
+   "fix_bead": "run-phase-j.9.13"
+  },
+  {
+   "finding": "run-phase-j.127",
+   "call": "fix",
+   "reason": "drop-template-exclude.rhai:20 ships parity.rs for ui=web mcp=false where it cannot pass; node fallback hides PARITY.NODE_MISSING",
+   "fix_bead": "run-phase-j.9.12"
+  },
+  {
+   "finding": "run-phase-j.128",
+   "call": "fix",
+   "reason": "cargo-generate.toml:180 default port 45871 contradicts REQ-RUN-0380 and owner ruling run-phase-j.3",
+   "fix_bead": "run-phase-j.9.12"
+  },
+  {
+   "finding": "run-phase-j.129",
+   "call": "declined",
+   "reason": "churn: run-phase-j.9.1 (bead line 201) and 9.2 add the consumers of these features and packages in wave 3; deleting now only to re-add"
+  },
+  {
+   "finding": "run-phase-j.130",
+   "call": "fix",
+   "reason": "parity.mjs:13 bypasses httpClient so a shipped-adapter regression passes REQ-RUN-0335; parity.json lacks expect_ok",
+   "fix_bead": "run-phase-j.9.12"
+  },
+  {
+   "finding": "run-phase-j.131",
+   "call": "fix",
+   "reason": "smoke.spec.ts:16 signals cargo not the daemon, 30s default hook, unbounded exit wait; flaky by design (CLAUDE.md)",
+   "fix_bead": "run-phase-j.9.12"
+  },
+  {
+   "finding": "run-phase-j.132",
+   "call": "fix",
+   "reason": "parity.rs:83 command.output() has no deadline; a stalled node hangs the test",
+   "fix_bead": "run-phase-j.9.12"
+  },
+  {
+   "finding": "run-phase-j.133",
+   "call": "fix",
+   "reason": "WidgetForm.vue:16 Liquid-style tags not excluded; run-phase-j.8.3 determination 1 puts ui/** in exclude",
+   "fix_bead": "run-phase-j.9.12"
+  },
+  {
+   "finding": "run-phase-j.134",
+   "call": "fix",
+   "reason": "plugin.rs:42 app.state::<Bridge>() panics and blocks exit; already in progress as run-phase-j.9.8",
+   "fix_bead": "run-phase-j.9.8"
+  },
+  {
+   "finding": "run-phase-j.135",
+   "call": "fix",
+   "reason": "bridge.rs:80 2s client timeout against 30s handlers reports a succeeding op as failed",
+   "fix_bead": "run-phase-j.9.11"
+  },
+  {
+   "finding": "run-phase-j.136",
+   "call": "fix",
+   "reason": "composition.rs:257 println! panics on closed stdout inside on_bound with the lock held",
+   "fix_bead": "run-phase-j.9.13"
+  },
+  {
+   "finding": "run-phase-j.137",
+   "call": "fix",
+   "reason": "composition.rs:68 cron worker failure drops the primary bind/lock error",
+   "fix_bead": "run-phase-j.9.13"
+  },
+  {
+   "finding": "run-phase-j.138",
+   "call": "fix",
+   "reason": "daemon cron.rs:201 kind is Debug text; the documented machine-readable field needs stable ids (errors as values)",
+   "fix_bead": "run-phase-j.9.13"
+  },
+  {
+   "finding": "run-phase-j.139",
+   "call": "fix",
+   "reason": "new_project.py:367 unlinks a source equal to its output, then a 30-line recovery block re-renders it",
+   "fix_bead": "run-phase-j.9.13"
+  },
+  {
+   "finding": "run-phase-j.140",
+   "call": "fix",
+   "reason": "tbls.rs:74 about 70-line hand JSON scanner where serde_json does it; scratch copies nothing reads",
+   "fix_bead": "run-phase-j.9.13"
+  },
+  {
+   "finding": "run-phase-j.141",
+   "call": "fix",
+   "reason": "package.json:7 check:types guards types.ts that no screen imports; screens import it (type-driven UI, run-phase-j.8.3)",
+   "fix_bead": "run-phase-j.9.12"
+  },
+  {
+   "finding": "run-phase-j.142",
+   "call": "fix",
+   "reason": "tbls-install.py:30 urlretrieve has no timeout; shasum missing on minimal Linux",
+   "fix_bead": "run-phase-j.9.13"
+  },
+  {
+   "finding": "run-phase-j.143",
+   "call": "fix",
+   "reason": "ops.rs:76 Binding::Describe and OPS.BINDING_MISSING remain though wave-1 .80 (fix run-phase-j.8.12) asked to remove them",
+   "fix_bead": "run-phase-j.9.13"
+  },
+  {
+   "finding": "run-phase-j.144",
+   "call": "fix",
+   "reason": "builder.rs:486 test rebuilds the select and never runs Daemon::run, so it cannot catch a regression",
+   "fix_bead": "run-phase-j.9.9"
+  },
+  {
+   "finding": "run-phase-j.145",
+   "call": "fix",
+   "reason": "bridge.rs:49 ready.await and composition.rs:60 cron join unbounded; a stall hangs setup or exit",
+   "fix_bead": "run-phase-j.9.11"
+  },
+  {
+   "finding": "run-phase-j.146",
+   "call": "fix",
+   "reason": "bridge.rs:38 retyped stable codes, Self built twice, bare exit states, eprintln! in a library",
+   "fix_bead": "run-phase-j.9.11"
+  },
+  {
+   "finding": "run-phase-j.147",
+   "call": "fix",
+   "reason": "membership.rs:171 and siblings: duplicated validation and unread fields; each deletion has its own evidence",
+   "fix_bead": "run-phase-j.9.13"
+  },
+  {
+   "finding": "run-phase-j.148",
+   "call": "fix",
+   "reason": "drop-template-exclude.rhai:26 rule enforced twice; wrong code for current_dir failure; Q17 comment",
+   "fix_bead": "run-phase-j.9.12"
+  },
+  {
+   "finding": "run-phase-j.149",
+   "call": "fix",
+   "reason": "server.rs:132 empty 500 body against ADR-CMD-0001; second MIME alias; ui package minors",
+   "fix_bead": "run-phase-j.9.10"
+  },
+  {
+   "finding": "run-phase-j.150",
+   "call": "fix",
+   "reason": "router.rs:199 drain timeout logs the request-timeout recovery, disagreeing with its HTTP envelope",
+   "fix_bead": "run-phase-j.9.9"
+  },
+  {
+   "finding": "run-phase-j.151",
+   "call": "fix",
+   "reason": "README.md:66 describes the narrower pre-ADR rule; code and ADR-RT-0008 pt 3 agree",
+   "fix_bead": "run-phase-j.9.9"
+  },
+  {
+   "finding": "run-phase-j.152",
+   "call": "fix",
+   "reason": "testing.rs:249 a post-bind health failure reports BindFailed on a public test-util surface",
+   "fix_bead": "run-phase-j.9.9"
+  },
+  {
+   "finding": "run-phase-j.153",
+   "call": "fix",
+   "reason": "router.rs:56 wrapper, inner struct and constructor only to start the counter at 1 (-11)",
+   "fix_bead": "run-phase-j.9.9"
+  },
+  {
+   "finding": "run-phase-j.154",
+   "call": "fix",
+   "reason": "router.rs:294 health handler registered twice; HEALTH path text repeated",
+   "fix_bead": "run-phase-j.9.9"
+  },
+  {
+   "finding": "run-phase-j.155",
+   "call": "fix",
+   "reason": "router.rs:368 media-type comparison written three times",
+   "fix_bead": "run-phase-j.9.9"
+  },
+  {
+   "finding": "run-phase-j.156",
+   "call": "fix",
+   "reason": "builder.rs:423 drop(served) twice with nothing depending on the order",
+   "fix_bead": "run-phase-j.9.9"
+  },
+  {
+   "finding": "run-phase-j.157",
+   "call": "fix",
+   "reason": "constants.rs:65 a #[path] module for one constant HANG_GUARD already states",
+   "fix_bead": "run-phase-j.9.9"
+  },
+  {
+   "finding": "run-phase-j.158",
+   "call": "fix",
+   "reason": "plan.toml:101 sc-runtime 1290 over 1235; cuts in the RT bead, remainder to the phase-end report (Rand 20 Dec)",
+   "fix_bead": "run-phase-j.9.9"
+  },
+  {
+   "finding": "run-phase-j.159",
+   "call": "fix",
+   "reason": "plan.toml:52 sc-command 984 over 900; cuts in the CMD bead, remainder REQ-CMD-0011..0018, to the phase-end report",
+   "fix_bead": "run-phase-j.9.10"
+  },
+  {
+   "finding": "run-phase-j.160",
+   "call": "fix",
+   "reason": "error.rs:413 OpError and Envelope schemas hand-written twice; drift untested (proof-gated, -45)",
+   "fix_bead": "run-phase-j.9.10"
+  },
+  {
+   "finding": "run-phase-j.161",
+   "call": "fix",
+   "reason": "error.rs:319 suggestion_json hand-serializes what serde writes for Option<&str>",
+   "fix_bead": "run-phase-j.9.10"
+  },
+  {
+   "finding": "run-phase-j.162",
+   "call": "fix",
+   "reason": "error.rs:71 wire_name repeats serde rename_all",
+   "fix_bead": "run-phase-j.9.10"
+  },
+  {
+   "finding": "run-phase-j.163",
+   "call": "fix",
+   "reason": "ops.rs:129 dotted == name already covered by the tool_name check",
+   "fix_bead": "run-phase-j.9.10"
+  },
+  {
+   "finding": "run-phase-j.164",
+   "call": "fix",
+   "reason": "server.rs:132 unwrap_or_default empty body; ADR-CMD-0001 architecture.md:144 requires the static body: implement the record",
+   "fix_bead": "run-phase-j.9.10"
+  },
+  {
+   "finding": "run-phase-j.165",
+   "call": "fix",
+   "reason": "architecture.md:148 names require_exact_keys, which does not exist; record describes serde deny_unknown_fields",
+   "fix_bead": "run-phase-j.9.14"
+  },
+  {
+   "finding": "run-phase-j.166",
+   "call": "fix",
+   "reason": "server.rs:3 repeats lib.rs's cfg(feature = server)",
+   "fix_bead": "run-phase-j.9.10"
+  },
+  {
+   "finding": "run-phase-j.167",
+   "call": "declined",
+   "reason": "ops.rs:121 the Resp JsonSchema bound keeps the MCP output-schema upgrade path (screen 3), and dropping it changes the public API"
+  },
+  {
+   "finding": "run-phase-j.168",
+   "call": "fix",
+   "reason": "test_line_budgets.py:20 api-types 316 over 300 (Q17); .169 recovers about 8, remainder to the phase-end report",
+   "fix_bead": "run-phase-j.9.13"
+  },
+  {
+   "finding": "run-phase-j.169",
+   "call": "fix",
+   "reason": "api-types lib.rs:74 CLI-only parser gives '' a different envelope than REST (no details/suggestion); test compares too little",
+   "fix_bead": "run-phase-j.9.13"
+  },
+  {
+   "finding": "run-phase-j.170",
+   "call": "fix",
+   "reason": "api-types lib.rs:174 256 and 64 repeated in schema attributes and messages",
+   "fix_bead": "run-phase-j.9.13"
+  },
+  {
+   "finding": "run-phase-j.171",
+   "call": "duplicate",
+   "reason": "duplicate of run-phase-j.138: same Debug kind at daemon cron.rs:201; ruled stable ids there"
+  },
+  {
+   "finding": "run-phase-j.172",
+   "call": "fix",
+   "reason": "desktop Cargo.toml:33 versioned dev-dependency on unpublished hexide-testing breaks publish (ruling run-e0mn.166)",
+   "fix_bead": "run-phase-j.9.11"
+  },
+  {
+   "finding": "run-phase-j.173",
+   "call": "fix",
+   "reason": "bridge.rs:91 unreachable fallback hand-writes a wrong envelope (no details/suggested_action, REQ-CMD-0002)",
+   "fix_bead": "run-phase-j.9.11"
+  },
+  {
+   "finding": "run-phase-j.174",
+   "call": "fix",
+   "reason": "bridge.rs:116 hand-walks the source chain; TransportError::detail() is the shared rule",
+   "fix_bead": "run-phase-j.9.11"
+  },
+  {
+   "finding": "run-phase-j.175",
+   "call": "duplicate",
+   "reason": "duplicate of run-phase-j.146: same retyped codes at bridge.rs:38,82,87"
+  },
+  {
+   "finding": "run-phase-j.176",
+   "call": "fix",
+   "reason": "tests/bridge.rs:22 rewrites hexide_testing::await_guarded",
+   "fix_bead": "run-phase-j.9.11"
+  }
+ ],
+ "overages": [
+  {
+   "crate": "sc-runtime",
+   "plan_followed": "yes; 8.8 and 8.9 reviewed (rulings on both beads)",
+   "over_designed": "slightly; reviewer cuts accepted on both, and wave-2 review finds about 18 more (.153-.157)",
+   "wrong_layer": "no",
+   "missed_in_plan": "yes; budget frozen before determinations 3, 10 and 11, and the start-up race fix was not planned",
+   "action": "cuts in run-phase-j.9.9; budget not widened (Rand 20 Dec); remainder to the phase-end report"
+  },
+  {
+   "crate": "sc-command",
+   "plan_followed": "yes; 8.10 reviewed",
+   "over_designed": "yes, two hand-written copies of the wire schema (.160) and serde-duplicating helpers (.161, .162)",
+   "wrong_layer": "no",
+   "missed_in_plan": "yes; REQ-CMD-0011..0018 items were not budgeted",
+   "action": "cuts in run-phase-j.9.10 (about -40); remainder to the phase-end report"
+  },
+  {
+   "crate": "template/api-types",
+   "plan_followed": "yes; 8.13 reviewed",
+   "over_designed": "yes, the CLI-only empty-name parser (.169), which came from a follow-up inside my ruling",
+   "wrong_layer": "the CLI parser repeated a service rule",
+   "missed_in_plan": "yes; Q17's 300 did not count the typed WidgetNameError",
+   "action": "run-phase-j.9.13 deletes the parser (about -8); remainder to the phase-end report"
+  }
+ ],
+ "limit_changes": [],
+ "summary": "Wave-2 triage of phase j at f3194b7fb52969c20bb98230701c3d578d2cf344 (triage bead run-phase-j.8.wave_end-hexide_wave_triage; decider hex-arch-1 for every row).\n\nCounts, wave 2: 55 findings triaged (28 quality-mgr .122-.149, 27 hexide reviewers .150-.176 across sc-runtime, sc-command, api-types, sc-runtime-desktop). Calls: fix 49, decision 2, declined 2, duplicate 2, ceremony 0. Distinct fix beads: 7; findings per fix bead: run-phase-j.9.12 10, run-phase-j.9.13 12, run-phase-j.9.8 1, run-phase-j.9.11 7, run-phase-j.9.9 10, run-phase-j.9.10 8, run-phase-j.9.14 1; 7.0 on average.\nPhase so far (waves 1+2): 105 findings triaged; 88 fix calls across 14 fix beads (7 wave-1 fixes, 6 new wave-3 fixes plus the existing run-phase-j.9.8), 6.3 per fix bead; 10 owner decision beads (8 in wave 1, 2 in wave 2).\n\nFix beads poured into wave 3 (run-phase-j.9) with line budgets: RT run-phase-j.9.9 -15, CMD run-phase-j.9.10 -40, DESK run-phase-j.9.11 +5, UI run-phase-j.9.12 +10, RS run-phase-j.9.13 -40, REC run-phase-j.9.14 +0; sum -80. run-phase-j.9.8 (already in progress, runt) carries .134. The blocking UI fix (.124, .125) blocks run-phase-j.9.7. Owner decision beads, non-blocking: run-phase-j.177 (ADR-RUN-0005 vs intent A5), run-phase-j.178 (ADR-RUN-0001 pt4 vs Ops::add).\n\nClose report:\n| finding | call | fix bead | reason (decider hex-arch-1, triage bead run-phase-j.8.wave_end-hexide_wave_triage) |\n|---|---|---|---|\n| run-phase-j.122 | decision |  | ADR-RUN-0005 pt2 forbids the A5 snapshot tooling intent A5 delivered; record vs plan is Rand's (screen 4) (decision bead run-phase-j.177) |\n| run-phase-j.123 | decision |  | ADR-RUN-0001 pt4 vs Ops::add (ops.rs:64), plan D5 unconfirmed by Rand; owner call, non-blocking (decision bead run-phase-j.178) |\n| run-phase-j.124 | fix | run-phase-j.9.12 | default.json:15 lacks allowed_hosts and tcp endpoint that run-phase-j.8.3 task 4 requires; port reaches no file |\n| run-phase-j.125 | fix | run-phase-j.9.12 | tests/unit/generation/test_ui_answers.py (run-phase-j.8.3 task 7) missing; REQ-RUN-0334/0337/0403 untested |\n| run-phase-j.126 | fix | run-phase-j.9.13 | daemon lib.rs:15 lacks daemon::start/endpoint named by REQ-RUN-0354; composition.rs:301 test bypasses composition::endpoint |\n| run-phase-j.127 | fix | run-phase-j.9.12 | drop-template-exclude.rhai:20 ships parity.rs for ui=web mcp=false where it cannot pass; node fallback hides PARITY.NODE_MISSING |\n| run-phase-j.128 | fix | run-phase-j.9.12 | cargo-generate.toml:180 default port 45871 contradicts REQ-RUN-0380 and owner ruling run-phase-j.3 |\n| run-phase-j.129 | declined |  | churn: run-phase-j.9.1 (bead line 201) and 9.2 add the consumers of these features and packages in wave 3; deleting now only to re-add |\n| run-phase-j.130 | fix | run-phase-j.9.12 | parity.mjs:13 bypasses httpClient so a shipped-adapter regression passes REQ-RUN-0335; parity.json lacks expect_ok |\n| run-phase-j.131 | fix | run-phase-j.9.12 | smoke.spec.ts:16 signals cargo not the daemon, 30s default hook, unbounded exit wait; flaky by design (CLAUDE.md) |\n| run-phase-j.132 | fix | run-phase-j.9.12 | parity.rs:83 command.output() has no deadline; a stalled node hangs the test |\n| run-phase-j.133 | fix | run-phase-j.9.12 | WidgetForm.vue:16 Liquid-style tags not excluded; run-phase-j.8.3 determination 1 puts ui/** in exclude |\n| run-phase-j.134 | fix | run-phase-j.9.8 | plugin.rs:42 app.state::<Bridge>() panics and blocks exit; already in progress as run-phase-j.9.8 |\n| run-phase-j.135 | fix | run-phase-j.9.11 | bridge.rs:80 2s client timeout against 30s handlers reports a succeeding op as failed |\n| run-phase-j.136 | fix | run-phase-j.9.13 | composition.rs:257 println! panics on closed stdout inside on_bound with the lock held |\n| run-phase-j.137 | fix | run-phase-j.9.13 | composition.rs:68 cron worker failure drops the primary bind/lock error |\n| run-phase-j.138 | fix | run-phase-j.9.13 | daemon cron.rs:201 kind is Debug text; the documented machine-readable field needs stable ids (errors as values) |\n| run-phase-j.139 | fix | run-phase-j.9.13 | new_project.py:367 unlinks a source equal to its output, then a 30-line recovery block re-renders it |\n| run-phase-j.140 | fix | run-phase-j.9.13 | tbls.rs:74 about 70-line hand JSON scanner where serde_json does it; scratch copies nothing reads |\n| run-phase-j.141 | fix | run-phase-j.9.12 | package.json:7 check:types guards types.ts that no screen imports; screens import it (type-driven UI, run-phase-j.8.3) |\n| run-phase-j.142 | fix | run-phase-j.9.13 | tbls-install.py:30 urlretrieve has no timeout; shasum missing on minimal Linux |\n| run-phase-j.143 | fix | run-phase-j.9.13 | ops.rs:76 Binding::Describe and OPS.BINDING_MISSING remain though wave-1 .80 (fix run-phase-j.8.12) asked to remove them |\n| run-phase-j.144 | fix | run-phase-j.9.9 | builder.rs:486 test rebuilds the select and never runs Daemon::run, so it cannot catch a regression |\n| run-phase-j.145 | fix | run-phase-j.9.11 | bridge.rs:49 ready.await and composition.rs:60 cron join unbounded; a stall hangs setup or exit |\n| run-phase-j.146 | fix | run-phase-j.9.11 | bridge.rs:38 retyped stable codes, Self built twice, bare exit states, eprintln! in a library |\n| run-phase-j.147 | fix | run-phase-j.9.13 | membership.rs:171 and siblings: duplicated validation and unread fields; each deletion has its own evidence |\n| run-phase-j.148 | fix | run-phase-j.9.12 | drop-template-exclude.rhai:26 rule enforced twice; wrong code for current_dir failure; Q17 comment |\n| run-phase-j.149 | fix | run-phase-j.9.10 | server.rs:132 empty 500 body against ADR-CMD-0001; second MIME alias; ui package minors |\n| run-phase-j.150 | fix | run-phase-j.9.9 | router.rs:199 drain timeout logs the request-timeout recovery, disagreeing with its HTTP envelope |\n| run-phase-j.151 | fix | run-phase-j.9.9 | README.md:66 describes the narrower pre-ADR rule; code and ADR-RT-0008 pt 3 agree |\n| run-phase-j.152 | fix | run-phase-j.9.9 | testing.rs:249 a post-bind health failure reports BindFailed on a public test-util surface |\n| run-phase-j.153 | fix | run-phase-j.9.9 | router.rs:56 wrapper, inner struct and constructor only to start the counter at 1 (-11) |\n| run-phase-j.154 | fix | run-phase-j.9.9 | router.rs:294 health handler registered twice; HEALTH path text repeated |\n| run-phase-j.155 | fix | run-phase-j.9.9 | router.rs:368 media-type comparison written three times |\n| run-phase-j.156 | fix | run-phase-j.9.9 | builder.rs:423 drop(served) twice with nothing depending on the order |\n| run-phase-j.157 | fix | run-phase-j.9.9 | constants.rs:65 a #[path] module for one constant HANG_GUARD already states |\n| run-phase-j.158 | fix | run-phase-j.9.9 | plan.toml:101 sc-runtime 1290 over 1235; cuts in the RT bead, remainder to the phase-end report (Rand 20 Dec) |\n| run-phase-j.159 | fix | run-phase-j.9.10 | plan.toml:52 sc-command 984 over 900; cuts in the CMD bead, remainder REQ-CMD-0011..0018, to the phase-end report |\n| run-phase-j.160 | fix | run-phase-j.9.10 | error.rs:413 OpError and Envelope schemas hand-written twice; drift untested (proof-gated, -45) |\n| run-phase-j.161 | fix | run-phase-j.9.10 | error.rs:319 suggestion_json hand-serializes what serde writes for Option<&str> |\n| run-phase-j.162 | fix | run-phase-j.9.10 | error.rs:71 wire_name repeats serde rename_all |\n| run-phase-j.163 | fix | run-phase-j.9.10 | ops.rs:129 dotted == name already covered by the tool_name check |\n| run-phase-j.164 | fix | run-phase-j.9.10 | server.rs:132 unwrap_or_default empty body; ADR-CMD-0001 architecture.md:144 requires the static body: implement the record |\n| run-phase-j.165 | fix | run-phase-j.9.14 | architecture.md:148 names require_exact_keys, which does not exist; record describes serde deny_unknown_fields |\n| run-phase-j.166 | fix | run-phase-j.9.10 | server.rs:3 repeats lib.rs's cfg(feature = server) |\n| run-phase-j.167 | declined |  | ops.rs:121 the Resp JsonSchema bound keeps the MCP output-schema upgrade path (screen 3), and dropping it changes the public API |\n| run-phase-j.168 | fix | run-phase-j.9.13 | test_line_budgets.py:20 api-types 316 over 300 (Q17); .169 recovers about 8, remainder to the phase-end report |\n| run-phase-j.169 | fix | run-phase-j.9.13 | api-types lib.rs:74 CLI-only parser gives '' a different envelope than REST (no details/suggestion); test compares too little |\n| run-phase-j.170 | fix | run-phase-j.9.13 | api-types lib.rs:174 256 and 64 repeated in schema attributes and messages |\n| run-phase-j.171 | duplicate |  | duplicate of run-phase-j.138: same Debug kind at daemon cron.rs:201; ruled stable ids there |\n| run-phase-j.172 | fix | run-phase-j.9.11 | desktop Cargo.toml:33 versioned dev-dependency on unpublished hexide-testing breaks publish (ruling run-e0mn.166) |\n| run-phase-j.173 | fix | run-phase-j.9.11 | bridge.rs:91 unreachable fallback hand-writes a wrong envelope (no details/suggested_action, REQ-CMD-0002) |\n| run-phase-j.174 | fix | run-phase-j.9.11 | bridge.rs:116 hand-walks the source chain; TransportError::detail() is the shared rule |\n| run-phase-j.175 | duplicate |  | duplicate of run-phase-j.146: same retyped codes at bridge.rs:38,82,87 |\n| run-phase-j.176 | fix | run-phase-j.9.11 | tests/bridge.rs:22 rewrites hexide_testing::await_guarded |\n\nRemoval accounting, phase-wide (estimates from finding beads; landed only when measured with a commit; no wave-1 removal finding has landed evidence recorded yet, so wave-1 fixes that did land still count as pending until their dispositions are recorded):\n| Crate | Estimated | Landed | Kept | Obsolete | Pending |\n| --- | ---: | ---: | ---: | ---: | ---: |\n| sc-command | 139 | 0 | 15 | 2 | 122 |\n| sc-runtime | 97 | 0 | 0 | 0 | 97 |\n| sc-runtime-desktop | 15 | 0 | 0 | 0 | 15 |\n| sc-runtime-ui | 37 | 0 | 0 | 0 | 37 |\n| scripts | 68 | 0 | 0 | 0 | 68 |\n| template | 54 | 0 | 0 | 0 | 54 |\n| template/api-types | 99 | 0 | 0 | 0 | 99 |\n| template/cli | 90 | 0 | 0 | 0 | 90 |\n| template/daemon | 128 | 0 | 30 | 0 | 98 |\n| template/schema | 174 | 0 | 0 | 0 | 174 |\n| template/store-mysql | 30 | 0 | 0 | 0 | 30 |\n\nDiscrepancies:\n- Wave-2 dev beads (8.1, 8.3, 1.11) carry no line_budget, so the wave row (net production delta against summed budgets) covers only the wave-1 fix beads: budgets -31, +15, -10, -27, -100, -64, 0 (sum -217); measured where reported: 8.8 -3, 8.9 +10, 8.10 -3 (B-2 applied after), 8.11 +3, 8.13 -49; 8.12 and 8.14 not reported to me. Measured sum of the reported five: -42 against their budgets' -157.\n- Wave-1 removal findings were not given landed dispositions when their fixes closed; landed_lines, sc_lint_delta and commit must be recorded by the fix owners for the phase-end table.\n- Closed findings missing triage_reason: run-phase-j.18, run-phase-j.17, run-phase-j.16, run-phase-j.15, run-phase-j.13, run-phase-j.14, run-phase-j.35, run-phase-j.33, run-phase-j.34, run-phase-j.32, run-phase-j.31, run-phase-j.29, run-phase-j.30, run-phase-j.27, run-phase-j.28, run-phase-j.26, run-phase-j.24, run-phase-j.25, run-phase-j.23, run-phase-j.21, run-phase-j.22, run-phase-j.20, run-phase-j.19, run-phase-j.38, run-phase-j.39, run-phase-j.37, run-phase-j.36. These are planning-review findings (run-phase-j.13-.39) closed before wave triage existed; no wave-1 or wave-2 finding is closed without one.\n- No fix bead is 1:1 with more than two findings; REC (run-phase-j.9.14) holds one record finding by design (records owner).\n- Wave 3 was poured by hand (run-phase-j.9 has no sc-compose graph), so fix beads were created with bd under run-phase-j.9 and wave-3 dev-bead labels, not sc-compose bead attach.\n- Dev design questions this wave: 5 (8.10 budget, 8.13 item 1 blank-name parity, 8.13 CLI empty-name follow-up, 8.8 budget, 8.11 budget/verification), all ruled in-phase.\n\nCritical evaluation:\n- QA and reviewers found real defects in the wave's own work: blocking gaps where the j-7 bead's required config and tests were not delivered (.124, .125), flaky-by-design smoke and parity tests (.131, .132), a desktop exit panic (.134) and a desktop client timeout that reports a succeeding op as failed (.135).\n- My own wave-1 ruling on blank names produced a defect: run-lead's follow-up kept a CLI-only parser that gives '' a different envelope (.169). The reviewer was right; the parser is deleted.\n- Line budgets missed in every wave-1 fix bead, always the same way: estimates ignore rustfmt/Prettier layout and the cost of typed errors. Reviewer hand counts matched sc-lint each time; the estimates, not the devs, were wrong. Planning needs a formatted-line estimate.\n- Records drift continues: three record conflicts this wave (.122, .123, .165) and one record the code ignored (.164). I ruled .164 as implement-the-record, not amend it.\n- Process: notes were overwritten by bd update --notes (run-lead's, since restored); the reports worktree was missing at wave-1 triage; three waves poured by hand without formula graphs."
+}

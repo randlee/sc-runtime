@@ -1,0 +1,137 @@
+{
+ "reviewer": "hexide-bd-architect hex-arch-1",
+ "mode": "triage",
+ "scope": [
+  "crates/sc-runtime",
+  "crates/sc-transport",
+  "template",
+  "docs"
+ ],
+ "frozen_head": "a2f947c1ca7fd5eb4de314683efa69812859d7c8",
+ "crates": [
+  {
+   "crate": "sc-runtime",
+   "lines": 1250,
+   "limit": 1235
+  },
+  {
+   "crate": "sc-transport",
+   "lines": 964,
+   "limit": 1024
+  },
+  {
+   "crate": "sc-runtime-desktop",
+   "lines": 222,
+   "limit": 180
+  }
+ ],
+ "findings": [
+  {
+   "id": "run-phase-j.260",
+   "severity": "blocking",
+   "location": "crates/sc-transport/src/client.rs:68",
+   "summary": "Public Client::with_request_timeout (and with_header at client.rs:131) are used by the desktop bridge and recorded in docs/api/sc-transport.txt:80 and docs/releases/0.7.0.md:10, but ADR-TRN-0001 (docs/sc-transport/architecture.md:71-78) says v0.1 client timeouts are fixed at two seconds with no head",
+   "net_line_delta": 30,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.261",
+   "severity": "important",
+   "location": "crates/sc-runtime/src/tests/fixture.rs:154",
+   "summary": "lock_contention_skips_stores awaits the holder's bind receipt (ready_rx.await at :154) and the holder join (held.await at :173) with no deadline; if the holder stalls in startup or drain the test blocks forever instead of failing, while every sibling test in the file wraps the same waits in HANG_GUA",
+   "net_line_delta": 4,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.262",
+   "severity": "minor",
+   "location": "template/crates/daemon/tests/parity.rs:13",
+   "summary": "parity.rs node() filters SC_UI_NODE with path.is_file(), which does not test the execute bit, while plan item P18 says the test fails with PARITY.NODE_MISSING when the file is absent or not executable; a non-executable file fails later at spawn with no named code",
+   "net_line_delta": 3,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.263",
+   "severity": "minor",
+   "location": "crates/sc-transport/src/error.rs:190",
+   "summary": "The restructure replaced exhaustive matches with wildcard arms at error.rs:190, 215, 229, 387 and 408, so a new TransportError variant compiles and silently yields an empty subject, empty detail and no source chain where it was previously a compile error",
+   "net_line_delta": 4,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.264",
+   "severity": "minor",
+   "location": "crates/sc-runtime/src/router.rs:591",
+   "summary": "The doc comment on with_mcp says it mounts the rmcp service at /mcp as it was given, but the body replaces the cancellation token and can disable the service's own host check (ADR-RT-0007 point 4)",
+   "net_line_delta": 0,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.265",
+   "severity": "minor",
+   "location": "docs/plans/phase-j/plan.md:5",
+   "summary": "plan.md says v0.6.0 was published 19 Dec 2026 while CHANGELOG.md:32 and site/announcements/sc-runtime-v0.6.0.md:3 say 2026-12-18",
+   "net_line_delta": 0,
+   "outcome": "open"
+  }
+ ],
+ "net_line_delta": 41,
+ "triage": [
+  {
+   "finding": "run-phase-j.260",
+   "call": "fix",
+   "reason": "with_request_timeout/with_header/test-hooks vs ADR-TRN-0001; Rand's .245 ruling and records PR #474 under 246.1 record the timeout setter; with_header is in 246.11",
+   "fix_bead": "run-phase-j.246.1"
+  },
+  {
+   "finding": "run-phase-j.261",
+   "call": "fix",
+   "reason": "fixture.rs:154 two unguarded waits; a stalled holder hangs the test (DT-3)",
+   "fix_bead": "run-phase-j.261"
+  },
+  {
+   "finding": "run-phase-j.262",
+   "call": "fix",
+   "reason": "parity.rs:13 is_file ignores the execute bit that plan P18 names",
+   "fix_bead": "run-phase-j.259.2"
+  },
+  {
+   "finding": "run-phase-j.263",
+   "call": "fix",
+   "reason": "error.rs:190 wildcard arms hide new TransportError variants (same as lead R2-F1); folded into 246.8's remaining part",
+   "fix_bead": "run-phase-j.246.8"
+  },
+  {
+   "finding": "run-phase-j.264",
+   "call": "fix",
+   "reason": "router.rs:591 with_mcp doc claims it mounts as given, but it changes two settings",
+   "fix_bead": "run-phase-j.259.1"
+  },
+  {
+   "finding": "run-phase-j.265",
+   "call": "fix",
+   "reason": "plan.md:5 v0.6.0 date disagrees with CHANGELOG and the announcement",
+   "fix_bead": "run-phase-j.259.3"
+  }
+ ],
+ "overages": [
+  {
+   "crate": "sc-runtime",
+   "plan_followed": "yes; the wave-4 review items landed (drain field, transitions, join decoders, has_media_type)",
+   "over_designed": "slightly; the test-util serving forwarder (R1-F2) is in an excluded file",
+   "wrong_layer": "no",
+   "missed_in_plan": "yes; the test-util surface was never sized against the budget",
+   "action": "run-phase-j.259.1 plus owner decision on counting testing.rs; not widened"
+  },
+  {
+   "crate": "sc-runtime-desktop",
+   "plan_followed": "in progress; 246.6 is held for 246.1",
+   "over_designed": "see the wave-4 report; the remaining cut is the bind deadline (F4)",
+   "wrong_layer": "no",
+   "missed_in_plan": "yes",
+   "action": "run-phase-j.246.6 continues; remainder to the phase-end report"
+  }
+ ],
+ "limit_changes": [],
+ "summary": "Wave-5 triage of phase j at a2f947c1ca7fd5eb4de314683efa69812859d7c8 (base cffc386d5fcc280c4ad61dff369f2c5354946055; triage bead run-phase-j.246.wave_end-hexide_wave_triage; decider hex-arch-1 for every row).\n\nCounts, wave 5: 6 QA findings (.260-.265). Calls: fix 6, decision 0, declined 0, duplicate 0, ceremony 0. Fix beads holding them: run-phase-j.246.1 1, run-phase-j.261 1, run-phase-j.259.2 1, run-phase-j.246.8 1, run-phase-j.259.1 1, run-phase-j.259.3 1. run-lead's two hexide reviews (sc-runtime 6 items, sc-transport 4, in w5-hexide-reviews.md) were triaged inside the beads:\n- 7 fixed: R1-F2, F3; R2-F1 to F4 folded into 246.8; R1-F6 into run-rm8m.\n- 1 recorded: R1-F4.\n- 1 declined: R1-F5 (REQ-RT-0026 drop order).\n- 1 owner decision: R1-F1, as run-phase-j.266, whether test-util code counts against sc-runtime's budget.\n\nFix beads in wave 6 (run-phase-j.259), each with paths and commands: RT run-phase-j.259.1 -20, TPL run-phase-j.259.2 +3, REC run-phase-j.259.3 +0.\n\nDeduplicated against the held wave-6 beads:\n- .260 (QA blocking): the records work of run-phase-j.246.1 (Rand's .245 ruling; records PR #474 must record with_request_timeout and the test-hooks feature). with_header is recorded in 246.11.\n- .263: folded into 246.8 with lead R2-F1 to F4.\n- .261 is with apyr directly (run-lead dispatch), so 259.1 skips it; the rest of .250 (main.rs still passes a never-cancelled cron token) is with runs.\n- run-phase-j.246.6, 10.22 and run-rm8m are unchanged, apart from a note on run-rm8m.\n\nOwner decision run-phase-j.266: test-util surface counted or not (1250 or about 1530 against 1235). Recommended: keep it excluded and record why. Not blocking.\n\nClose report:\n| finding | call | fix bead | reason (decider hex-arch-1, triage bead run-phase-j.246.wave_end-hexide_wave_triage) |\n|---|---|---|---|\n| run-phase-j.260 | fix | run-phase-j.246.1 | with_request_timeout/with_header/test-hooks vs ADR-TRN-0001; Rand's .245 ruling and records PR #474 under 246.1 record the timeout setter; with_header is in 246.11 |\n| run-phase-j.261 | fix | run-phase-j.261 | fixture.rs:154 two unguarded waits; a stalled holder hangs the test (DT-3) |\n| run-phase-j.262 | fix | run-phase-j.259.2 | parity.rs:13 is_file ignores the execute bit that plan P18 names |\n| run-phase-j.263 | fix | run-phase-j.246.8 | error.rs:190 wildcard arms hide new TransportError variants (same as lead R2-F1); folded into 246.8's remaining part |\n| run-phase-j.264 | fix | run-phase-j.259.1 | router.rs:591 with_mcp doc claims it mounts as given, but it changes two settings |\n| run-phase-j.265 | fix | run-phase-j.259.3 | plan.md:5 v0.6.0 date disagrees with CHANGELOG and the announcement |\n\nRemoval accounting, phase-wide (estimates from finding beads; landed only when measured with a commit):\n| Crate | Estimated | Landed | Kept | Obsolete | Pending |\n| --- | ---: | ---: | ---: | ---: | ---: |\n| api-types | 36 | 0 | 0 | 0 | 36 |\n| sc-command | 202 | 0 | 55 | 2 | 145 |\n| sc-runtime | 136 | 0 | 0 | 0 | 136 |\n| sc-runtime-desktop | 45 | 0 | 0 | 14 | 31 |\n| sc-runtime-ui | 37 | 0 | 0 | 0 | 37 |\n| scripts | 78 | 0 | 0 | 0 | 78 |\n| template | 114 | 0 | 0 | 0 | 114 |\n| template/api-types | 99 | 0 | 0 | 0 | 99 |\n| template/cli | 90 | 0 | 0 | 0 | 90 |\n| template/daemon | 177 | 0 | 55 | 0 | 122 |\n| template/schema | 195 | 0 | 0 | 0 | 195 |\n| template/store-mysql | 30 | 0 | 0 | 0 | 30 |\n| tests | 28 | 0 | 0 | 0 | 28 |\n\nWave-5 fix-bead results reported to me (sc-lint):\n- 246.9 template: +65 against +6 (test lines and the single-clock join I ruled), with two cuts asked.\n- 246.6 desktop: still 222 production after its first pass (the F2, F3 and F5 cuts were offset by the .252 cleanup). F4 and .249 are held for 246.1.\n- sc-transport is now 964 against 1024 (lead review 2), under budget after 246.8's first part.\n- sc-runtime is about 1250 against 1235 (lead review 1).\n\nCritical evaluation:\n- Wave 5 turned up few defects (one blocking record gap that is already in progress, one unguarded test wait, one wildcard-match regression). The fixes and reviews are converging.\n- The persistent gap is records lagging code. .260 is the third public item in this phase to land before its record (after HANDLER_TIMEOUT and suggested_action). The cause is my own ruling pattern: I approved API changes in bead notes, which the records process does not see.\n- I deferred the testing.rs budget question for one wave by ruling it myself. It sets what the limit means, so it is now with Rand."
+}

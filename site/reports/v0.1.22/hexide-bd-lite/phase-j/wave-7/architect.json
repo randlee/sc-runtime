@@ -1,0 +1,275 @@
+{
+ "reviewer": "hexide-bd-architect hex-arch-1",
+ "mode": "triage",
+ "scope": [
+  "crates/sc-runtime",
+  "crates/sc-transport",
+  "template",
+  "docs"
+ ],
+ "frozen_head": "71298b569f63e9267c0e92acc000885dcbe664cb",
+ "crates": [
+  {
+   "crate": "sc-runtime",
+   "lines": 1249,
+   "limit": 1235
+  },
+  {
+   "crate": "sc-transport",
+   "lines": 970,
+   "limit": 1024
+  },
+  {
+   "crate": "sc-runtime-desktop",
+   "lines": 217,
+   "limit": 180
+  }
+ ],
+ "findings": [
+  {
+   "id": "run-phase-j.284",
+   "severity": "important",
+   "location": "tests/integration/generation/test_observability.py:217",
+   "summary": "The removal of template/crates/daemon/src/agent_error.rs (bead .281) left a stale consumer: test_agent_error_inventory still runs the generated `--lib` test `agent_error::tests::operation_remains_primary_and_shutdown_only_fails_success` (lines 217-224) and the helper requires 'test result: ok. 1 pas",
+   "net_line_delta": 0,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.286",
+   "severity": "minor",
+   "location": "tests/unit/boundaries/test_facade_matches_pub_use.py:290",
+   "summary": "The facade test's new `published` filter is dead: `package.get('publish') is not False` is always true because cargo metadata reports `publish: []` for `publish = false` (null by default), so no manifest is skipped today; if corrected to `== []` it would silently drop sc-config-py's facade check (pu",
+   "net_line_delta": -17,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.288",
+   "severity": "minor",
+   "location": "crates/sc-transport/src/error.rs:184",
+   "summary": "TransportError::subject() returns an empty String as 'no subject', which collides with a real empty subject: Display keeps the separator (test error.rs:554 empty_validation_subjects_keep_the_separator gives `APP.INVALID_NAME: : empty; ...`) while composition::transport_error (composition.rs:69 `if e",
+   "net_line_delta": 4,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.289",
+   "severity": "minor",
+   "location": "docs/sc-runtime-desktop/requirements.md:111",
+   "summary": "The record says DESKTOP.HOST_FAILED is reserved for a panicked host task and a host that ended Ok before binding, with the panic text as its cause; bridge.rs:177-186 `joined` also returns host_failed(\"host did not stop before deadline\") for the 45s stop-deadline abort, and the panic text goes in the",
+   "net_line_delta": 1,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.290",
+   "severity": "minor",
+   "location": "crates/sc-transport/src/error.rs:296",
+   "summary": "`#[cfg_attr(all(unix, not(test)), allow(dead_code))]` on missing_tcp_port() is a bare suppression with no reason, while the same file uses `expect(dead_code, reason = ...)` at lines 364-368 and 379-385",
+   "net_line_delta": 0,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.287",
+   "severity": "minor",
+   "location": "boundaries/sc-transport/sc-transport.toml:8",
+   "summary": "The sc-transport manifest prose contradicts its own allowed_dependents: line 24 lists sc-runtime-desktop and sc-runtime, but notes (line 8) say 'v0.1 allowed dependent is sc-runtime, named once that package is a workspace member' and [status] notes (line 50) say 'The only allowed dependent is sc-run",
+   "net_line_delta": 0,
+   "outcome": "duplicate"
+  },
+  {
+   "id": "run-phase-j.285",
+   "severity": "important",
+   "location": "docs/plans/phase-j/plan.toml:91",
+   "summary": "`scripts/check_crate_budgets.py docs/plans/phase-j/plan.toml` (the crate-budgets gate in sc-lint.toml) reports OVER at 71298b56: sc-runtime 1249/1235 (+14) and sc-runtime-desktop 217/180 (+37). sc-lint line-counts itself passes. Both were already over at 851bf88d (sc-runtime 1249, desktop 220), so w",
+   "net_line_delta": -9,
+   "outcome": "declined"
+  },
+  {
+   "id": "run-phase-j.269",
+   "severity": "blocking",
+   "location": "template/sc-lint.toml:11",
+   "summary": "template/sc-lint.toml still declares fmt, clippy and workspace-test entries plus view-build, schema-stale, ui-unit, ui-types and parity (lines 4-57), while ADR-RUN-0005 pt1 (docs/architecture.md:929-934), NFR-RUN-0006 and REQ-RUN-0307 pt2 allow only the consumer pin and the three analyzer invocation",
+   "net_line_delta": 15,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.274",
+   "severity": "important",
+   "location": "docs/architecture.md:462",
+   "summary": "ADR-RUN-0028 (created this wave from ADR-RUN-0001) says `The builder method names are stores, routes, mcp, and run. Daemon::builder takes &sc_transport::AppName`; builder.rs:93 is `builder(app: &AppName, config: &DaemonConfig)` and the builder has eight methods (logger, shutdown_on, run_with_cleanup",
+   "net_line_delta": -2,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.275",
+   "severity": "important",
+   "location": "docs/staging/REQ-RUN-0001/requirements.md:19",
+   "summary": "The crate-set records disagree with Cargo.toml:3-18. REQ-RUN-0001 says members MUST be exactly the member-table crates and lists 11; Cargo.toml also has crates/sc-record-attr, crates/sc-runtime-db-sqlx and crates/sc-cron-sqlite-tests, and its first criterion says members is the glob crates/* while C",
+   "net_line_delta": 6,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.277",
+   "severity": "important",
+   "location": "docs/sc-runtime-desktop/requirements.md:232",
+   "summary": "REQ-DSK-0004's criterion (a paused-clock bridge test where a fixture daemon handler exceeds HANDLER_TIMEOUT and Bridge::call returns RUNTIME.REQUEST_TIMEOUT, not DESKTOP.OUTCOME_UNKNOWN) has no such test: bridge.rs:228-271 serves a canned 503 and bridge.rs:273-276 asserts only an inequality; REQ-DSK",
+   "net_line_delta": 45,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.278",
+   "severity": "important",
+   "location": "docs/sc-runtime-desktop/requirements.md:3",
+   "summary": "REQ-DSK status is still unreconciled (bead .248 was closed as fixed): the file header and REQ-DSK-0002..0004 are Proposed while REQ-DSK-0001 is Approved at 1.2.0 and depends on REQ-DSK-0002 (:49); criteria with passing tests (host_preserves_structured_startup_error, before_binding_success_and_panic_",
+   "net_line_delta": 0,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.279",
+   "severity": "minor",
+   "location": "docs/sc-transport/requirements.md:1340",
+   "summary": "NFR-TRN-0004 lists the TransportError variants without UnsupportedEndpoint (11 named), while ADR-TRN-0001 (architecture.md:139), REQ-TRN-0003 and error.rs:151 define it, so criterion 3 (a test per variant) omits it",
+   "net_line_delta": 1,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.282",
+   "severity": "minor",
+   "location": "sc-lint.toml:122",
+   "summary": "quality-policy.md:169 and the sc-lint.toml:122 comment name sc-lint 0.8.6 while REQ-RUN-0307 and both sc-lint.toml files pin 0.8.9",
+   "net_line_delta": 0,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.273",
+   "severity": "important",
+   "location": "crates/sc-runtime-desktop/tests/bridge.rs:526",
+   "summary": "Unbounded waits in tests: panic_after_binding_returns_host_failed_with_the_panic_cause (tests/bridge.rs:526) is the only test in the file not wrapped in hexide_testing::await_guarded; bridge.rs unit tests await finished_rx (:224), server (:270) and captured (:286) with no deadline; daemon main.rs:16",
+   "net_line_delta": 12,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.281",
+   "severity": "minor",
+   "location": "template/crates/daemon/src/agent_error.rs:5",
+   "summary": "agent_error.rs (128 lines) has no caller: composition.rs now has its own StartupError mapping (at a2f947c1 composition.rs referenced agent_error 8 times; now only lib.rs:18 `pub mod agent_error;` remains), so every generated project ships a dead duplicate of the error mapping",
+   "net_line_delta": -128,
+   "outcome": "open"
+  }
+ ],
+ "net_line_delta": -72,
+ "triage": [
+  {
+   "finding": "run-phase-j.284",
+   "call": "fix",
+   "reason": "generation test filter names deleted agent_error test (test_observability.py:217)",
+   "fix_bead": "run-phase-j.284"
+  },
+  {
+   "finding": "run-phase-j.286",
+   "call": "fix",
+   "reason": "published filter dead: cargo reports publish=[] (test_facade_matches_pub_use.py:290)",
+   "fix_bead": "run-phase-j.283.5"
+  },
+  {
+   "finding": "run-phase-j.288",
+   "call": "fix",
+   "reason": "composition.rs:69 empty-subject rule disagrees with Display; template follows Display",
+   "fix_bead": "run-phase-j.283.5"
+  },
+  {
+   "finding": "run-phase-j.289",
+   "call": "fix",
+   "reason": "record omits stop-deadline HOST_FAILED case at bridge.rs:177",
+   "fix_bead": "run-phase-j.283.6"
+  },
+  {
+   "finding": "run-phase-j.290",
+   "call": "fix",
+   "reason": "error.rs:296 bare allow(dead_code) without reason",
+   "fix_bead": "run-phase-j.283.4"
+  },
+  {
+   "finding": "run-phase-j.287",
+   "call": "duplicate",
+   "reason": "same as lead review 2 F1 (sc-transport.toml notes), in 283.4"
+  },
+  {
+   "finding": "run-phase-j.285",
+   "call": "declined",
+   "reason": "budget overage is a trigger, not a gate (Rand 20 Dec); cuts in 283.1/283.2; frozen budgets not amended; phase-end report"
+  },
+  {
+   "finding": "run-phase-j.269",
+   "call": "fix",
+   "reason": "landed in records PR #485 (6aff460)",
+   "fix_bead": "run-phase-j.267.6"
+  },
+  {
+   "finding": "run-phase-j.274",
+   "call": "fix",
+   "reason": "landed in records PR #485 (6aff460)",
+   "fix_bead": "run-phase-j.267.6"
+  },
+  {
+   "finding": "run-phase-j.275",
+   "call": "fix",
+   "reason": "landed in records PR #485 (6aff460)",
+   "fix_bead": "run-phase-j.267.6"
+  },
+  {
+   "finding": "run-phase-j.277",
+   "call": "fix",
+   "reason": "landed in records PR #485 (6aff460)",
+   "fix_bead": "run-phase-j.267.6"
+  },
+  {
+   "finding": "run-phase-j.278",
+   "call": "fix",
+   "reason": "landed in records PR #485 (6aff460)",
+   "fix_bead": "run-phase-j.267.6"
+  },
+  {
+   "finding": "run-phase-j.279",
+   "call": "fix",
+   "reason": "landed in records PR #485 (6aff460)",
+   "fix_bead": "run-phase-j.267.6"
+  },
+  {
+   "finding": "run-phase-j.282",
+   "call": "fix",
+   "reason": "landed in records PR #485 (6aff460)",
+   "fix_bead": "run-phase-j.267.6"
+  },
+  {
+   "finding": "run-phase-j.273",
+   "call": "fix",
+   "reason": "fixed by 267.5 (eec9cfe) and 267.8 (76dc533)",
+   "fix_bead": "run-phase-j.267.8"
+  },
+  {
+   "finding": "run-phase-j.281",
+   "call": "fix",
+   "reason": "fixed by 267.5 at eec9cfe",
+   "fix_bead": "run-phase-j.267.5"
+  }
+ ],
+ "overages": [
+  {
+   "crate": "sc-runtime",
+   "plan_followed": "yes",
+   "over_designed": "no growth this wave",
+   "wrong_layer": "no",
+   "missed_in_plan": "yes, original budget",
+   "action": "none available; phase-end report; not widened"
+  },
+  {
+   "crate": "sc-runtime-desktop",
+   "plan_followed": "yes",
+   "over_designed": "283.2 cuts (add_secondary -5, no-op cancel -1)",
+   "wrong_layer": "no",
+   "missed_in_plan": "yes",
+   "action": "283.2; limit stays 180 (283.3 widening refused); phase-end report"
+  }
+ ],
+ "limit_changes": [],
+ "summary": "Wave-7 triage of phase j at 71298b569f63e9267c0e92acc000885dcbe664cb (base 851bf88d876f03c3875014fa485fcc2bd7677ca6; triage bead run-phase-j.267.wave_end-hexide_wave_triage; decider hex-arch-1 for every row).\n\nCounts: 7 new QA findings (.284-.290) plus 9 carried wave-6 findings reconciled, 16 rows. Calls: fix 14, duplicate 1, declined 1, decision 0, ceremony 0. Findings per fix bead: run-phase-j.284 1, run-phase-j.283.5 2, run-phase-j.283.6 1, run-phase-j.283.4 1, run-phase-j.267.6 7, run-phase-j.267.8 1, run-phase-j.267.5 1.\n\nNew wave-8 fix beads (run-phase-j.283), each with paths and commands:\n- 283.5 tests/template (apyr, -18): .284 (deduped: apyr's direct bead is the fix), .286, .288.\n- 283.6 records (pyr, 0): .289.\nAlso: .290 added to 283.4 (runs); .287 is a duplicate of lead review 2 F1, also in 283.4.\n\n.285 (crate-budgets gate: sc-runtime 1249/1235, desktop 217/180) is declined as a fix: Rand, 20 Dec, an overage is a trigger, not a gate. No sc-runtime cut is evident; the overage goes to the phase-end report and no frozen budget is amended. I refused 283.3's proposal to set the desktop limit to 220 in sc-lint.toml; the limit stays 180.\n\nLead review rulings: R3-F4 is accepted (a signal-driven shutdown of the hosted daemon cancels cron after the drain, still bounded; the early cancel needs a public item, so it goes with owner decision .268; record sentence added to 267.6). R1-F1 is 283.1 (landed 18b98d8). R2-F1..F3 and R3-F1..F3, F5 are in 283.2, 283.3 and 283.4.\n\nCarried: .269, .274, .275, .277, .278, .279 and .282 closed by records PR #485 (6aff460, awaiting Rand's merge); .273 by eec9cfe and 76dc533; .281 by eec9cfe.\n\nClose report:\n| finding | call | fix bead | reason (decider hex-arch-1, triage bead run-phase-j.267.wave_end-hexide_wave_triage) |\n|---|---|---|---|\n| run-phase-j.284 | fix | run-phase-j.284 | generation test filter names deleted agent_error test (test_observability.py:217) |\n| run-phase-j.286 | fix | run-phase-j.283.5 | published filter dead: cargo reports publish=[] (test_facade_matches_pub_use.py:290) |\n| run-phase-j.288 | fix | run-phase-j.283.5 | composition.rs:69 empty-subject rule disagrees with Display; template follows Display |\n| run-phase-j.289 | fix | run-phase-j.283.6 | record omits stop-deadline HOST_FAILED case at bridge.rs:177 |\n| run-phase-j.290 | fix | run-phase-j.283.4 | error.rs:296 bare allow(dead_code) without reason |\n| run-phase-j.287 | duplicate |  | same as lead review 2 F1 (sc-transport.toml notes), in 283.4 |\n| run-phase-j.285 | declined |  | budget overage is a trigger, not a gate (Rand 20 Dec); cuts in 283.1/283.2; frozen budgets not amended; phase-end report |\n| run-phase-j.269 | fix | run-phase-j.267.6 | landed in records PR #485 (6aff460) |\n| run-phase-j.274 | fix | run-phase-j.267.6 | landed in records PR #485 (6aff460) |\n| run-phase-j.275 | fix | run-phase-j.267.6 | landed in records PR #485 (6aff460) |\n| run-phase-j.277 | fix | run-phase-j.267.6 | landed in records PR #485 (6aff460) |\n| run-phase-j.278 | fix | run-phase-j.267.6 | landed in records PR #485 (6aff460) |\n| run-phase-j.279 | fix | run-phase-j.267.6 | landed in records PR #485 (6aff460) |\n| run-phase-j.282 | fix | run-phase-j.267.6 | landed in records PR #485 (6aff460) |\n| run-phase-j.273 | fix | run-phase-j.267.8 | fixed by 267.5 (eec9cfe) and 267.8 (76dc533) |\n| run-phase-j.281 | fix | run-phase-j.267.5 | fixed by 267.5 at eec9cfe |\n\nRemoval accounting, phase-wide (estimates from finding beads; landed only when measured):\n| Crate | Estimated | Landed | Kept | Obsolete | Pending |\n| --- | ---: | ---: | ---: | ---: | ---: |\n| api-types | 36 | 0 | 0 | 0 | 36 |\n| sc-command | 202 | 0 | 55 | 2 | 145 |\n| sc-runtime | 136 | 0 | 0 | 0 | 136 |\n| sc-runtime-desktop | 45 | 0 | 0 | 14 | 31 |\n| sc-runtime-ui | 37 | 0 | 0 | 0 | 37 |\n| scripts | 78 | 0 | 0 | 0 | 78 |\n| template | 114 | 0 | 0 | 0 | 114 |\n| template/api-types | 99 | 0 | 0 | 0 | 99 |\n| template/cli | 90 | 0 | 0 | 0 | 90 |\n| template/daemon | 177 | 0 | 55 | 0 | 122 |\n| template/schema | 195 | 0 | 0 | 0 | 195 |\n| template/store-mysql | 30 | 0 | 0 | 0 | 30 |\n| tests | 28 | 0 | 0 | 0 | 28 |\n\nCrate state: sc-runtime 1249/1235 by the budget script (about 962 in lead review 1, which counts differently; the gate's number is the official one); sc-transport about 970/1024; sc-runtime-desktop 217/180.\n\nCritical evaluation:\n- My 267.7 ruling was wrong in its mechanism: cargo metadata reports publish = [] for publish = false, so the filter I specified never skipped anything (.286). The manifest removal was enough. I specified code I had not checked against cargo's output.\n- Records keep landing on PRs that wait for Rand's merge (#472, #474, #478, #481, #485), so findings close against unmerged records. The phase-end report must list them as open dependencies.\n- The findings are getting smaller (7, mostly one-line), which is the expected convergence, but each wave still brings one stale-consumer defect (.284 here) left by a deletion. A deleting dev should grep the whole repo, tests/ included, before closing."
+}
