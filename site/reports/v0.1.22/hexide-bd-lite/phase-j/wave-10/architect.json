@@ -1,0 +1,51 @@
+{
+ "reviewer": "hexide-bd-architect hex-arch-1",
+ "mode": "triage",
+ "scope": [
+  "crates/sc-runtime",
+  "crates/sc-transport",
+  "template",
+  "docs"
+ ],
+ "frozen_head": "c8371581bacbc82578dad8da160740f7e82d9458",
+ "crates": [
+  {
+   "crate": "sc-runtime",
+   "lines": 1254,
+   "limit": 1235
+  },
+  {
+   "crate": "sc-transport",
+   "lines": 960,
+   "limit": 1024
+  },
+  {
+   "crate": "sc-runtime-desktop",
+   "lines": 217,
+   "limit": 180
+  }
+ ],
+ "findings": [],
+ "net_line_delta": 0,
+ "triage": [],
+ "overages": [
+  {
+   "crate": "sc-runtime",
+   "plan_followed": "yes",
+   "over_designed": "no",
+   "wrong_layer": "no",
+   "missed_in_plan": "yes, original budget",
+   "action": "phase-end report; not widened"
+  },
+  {
+   "crate": "sc-runtime-desktop",
+   "plan_followed": "yes",
+   "over_designed": "no further cuts found",
+   "wrong_layer": "no",
+   "missed_in_plan": "yes",
+   "action": "phase-end report; limit stays 180"
+  }
+ ],
+ "limit_changes": [],
+ "summary": "Wave-10 triage of phase j at c8371581bacbc82578dad8da160740f7e82d9458 (base cdf4259a70d49d8ba16bcc20aa23b970f75bdf3e; triage bead run-phase-j.301.wave_end-hexide_wave_triage; decider hex-arch-1).\n\nCorrection (after close): not null. The root just test at c837158 exits 5, with two generation failures (test_liquid and test_ui_answers) on the template lib.rs mcp_app conditional. They came from 05f050f (259.4, wave 6) and reproduce at base 5ca4c14. QA did not run that suite, and my null triage missed it. Fix run-phase-j.301.2 (runs, -2) is in wave 11 (run-phase-j.302): delete the Liquid conditional and keep the mcp-app cfg. The review was conservative and scoped to wave 10's diff (Rand's ruling). The hexide review found nothing: REQ-RT-0009 1.1.0's MUSTs and criterion 4 are met, the template has one signal owner, no public items were added, and the test is deterministic (a oneshot, no sleeps). QA filed no open findings. Review findings: 0. Landing blocker: 1, fixed by 301.2 in wave 11.\n\nWave 10's one bead, 301.1 (Rand's signal ruling): sc-runtime 1249 to 1254 (+5, on budget; measured after moving the test helper into the cfg(test) module, and I moved the injected signal into RunControl). The template's main.rs lost 129 lines, removing its own signal listener (it had been an accepted .250 overage).\n\nClose report:\n(no findings)\n\nRemoval accounting, phase-wide (estimates from finding beads; landed only when measured):\n| Crate | Estimated | Landed | Kept | Obsolete | Pending |\n| --- | ---: | ---: | ---: | ---: | ---: |\n| api-types | 36 | 0 | 0 | 0 | 36 |\n| sc-command | 202 | 0 | 55 | 2 | 145 |\n| sc-runtime | 136 | 0 | 0 | 0 | 136 |\n| sc-runtime-desktop | 45 | 0 | 0 | 14 | 31 |\n| sc-runtime-ui | 37 | 0 | 0 | 0 | 37 |\n| scripts | 78 | 0 | 0 | 0 | 78 |\n| template | 114 | 0 | 0 | 0 | 114 |\n| template/api-types | 99 | 0 | 0 | 0 | 99 |\n| template/cli | 90 | 0 | 0 | 0 | 90 |\n| template/daemon | 177 | 0 | 55 | 0 | 122 |\n| template/schema | 195 | 0 | 0 | 0 | 195 |\n| template/store-mysql | 30 | 0 | 0 | 0 | 30 |\n| tests | 28 | 0 | 0 | 0 | 28 |\n\nCrate state: sc-runtime 1254/1235; sc-runtime-desktop 217/180; sc-transport 960/1024. Both overages go to the phase-end report; no limit was changed.\n\nCritical evaluation:\n- I declared a null result without the full root just test result. A triage must not close until the landing gates are green at the frozen head. The generation suite has been red since wave 6, so waves 7-9 should have caught it too.\n- Open dependencies for phase end: records PRs #472, #474, #478, #481 and #485 await Rand's merge, and owner decision .268 (a published drain bound) remains open and non-blocking.\n- Rand overruled my .250 acceptance (a second signal listener in the template), and the overrule was right: it removed 129 lines and fixed the late cron cancel on the hosted path that I had accepted in wave 7."
+}
