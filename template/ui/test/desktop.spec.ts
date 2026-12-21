@@ -71,6 +71,9 @@ test(
     assert.equal(typeof sessionId, 'string', 'WebDriver did not return a session ID');
 
     try {
+      // WebDriver's default 30 s script timeout would put a deadline on the
+      // event-driven waitFor below; let only the test's hang backstop bound it.
+      await driverRequest('POST', `/session/${sessionId}/timeouts`, { script: 600_000 });
       await waitFor(sessionId, '[data-ready="true"]');
       const heading = await findElement(sessionId, 'h1');
       assert.equal(await driverRequest('GET', `/session/${sessionId}/element/${heading}/text`), 'Widgets');
