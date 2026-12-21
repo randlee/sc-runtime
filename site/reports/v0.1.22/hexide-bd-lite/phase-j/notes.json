@@ -1,0 +1,19 @@
+{
+  "J0": "delivered: spike results in docs/plans/phase-j/spikes/",
+  "J1": "delivered: records and frozen budgets in plan.toml; later record amendments on #472-#485 (#485, #469 still await merge)",
+  "J2": "delivered: shutdown_on, host allow-list, ui_dir; the early-signal token cancel completed in wave 10 (301.1)",
+  "J4": "delivered: MCP App helpers in sc-command server feature",
+  "J5": "partly: packages/sc-runtime-ui built; npm publish happens with the 0.7.0 release (J9), not yet",
+  "J6": "delivered: crates/sc-runtime-desktop attach or host, call, shutdown on close; 217/180 lines, over budget",
+  "J7": "delivered: template ui = web with ui/, parity and fixtures; generation suite green at ed78d0a",
+  "J8a": "delivered: template crates/desktop and bridge parity",
+  "J8b": "partly: View and fixture delivered; Rand's Claude Desktop render check (run-phase-j.11) still open",
+  "J9": "not delivered: the 0.7.0 release follows phase end and waits for records PRs #485 and #469",
+  "A1": "delivered: OpenAPI envelope and error responses declared, schema checked against real responses",
+  "A2": "delivered: sqlx migrations for SQLite, membership checked through tbls",
+  "A3": "delivered: operation-name constants in api-types",
+  "A4": "delivered: committed OpenAPI and MCP tool snapshots with a drift test (api_snapshots.rs)",
+  "A5": "delivered: documentation inputs committed with a staleness check; ADR-RUN-0005 amended (.177, .269)",
+  "A6": "delivered: api-types request structs derive clap::Args behind the cli feature",
+  "A7": "delivered: Ops::add typed registration; ADR-RUN-0001 pt4 amended (.178)"
+}
