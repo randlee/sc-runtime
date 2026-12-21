@@ -1,6 +1,12 @@
 name: Template
 
 on:
+  workflow_dispatch:
+    inputs:
+      fixtures:
+        description: 'Fixture names as a JSON array; empty runs all fixtures'
+        type: string
+        default: ''
   pull_request:
     # `branches` filters on the PR *base*. Any branch a stacked layer can sit
     # on must be listed, or that layer's PR gets no CI at all. Copied from
@@ -79,9 +85,19 @@ jobs:
         env:
           EVENT_NAME: ${{ github.event_name }}
           BASE_REF: ${{ github.base_ref }}
+          FIXTURES: ${{ inputs.fixtures }}
         run: |
           set -euo pipefail
-          if [[ "$EVENT_NAME" == pull_request && "$BASE_REF" == wave/* ]]; then
+          if [[ "$EVENT_NAME" == workflow_dispatch && -n "$FIXTURES" ]]; then
+            names=$(python3 -c '
+          import json, os, pathlib
+          names = json.loads(os.environ["FIXTURES"])
+          available = {path.name for path in pathlib.Path("wizard/fixtures").glob("*.json")}
+          if not isinstance(names, list) or not names or any(not isinstance(name, str) or name not in available for name in names):
+              raise SystemExit("fixtures must be a nonempty JSON array of known fixture names")
+          print(json.dumps(names))
+          ')
+          elif [[ "$EVENT_NAME" == pull_request && "$BASE_REF" == wave/* ]]; then
             names='["sqlite-ui-web.json","postgres.json","sqlite-mcp.json"]'
           else
             names=$(python3 -c 'import json, pathlib; print(json.dumps(sorted(path.name for path in pathlib.Path("wizard/fixtures").glob("*.json"))))')
