@@ -4,16 +4,45 @@ use std::process::Stdio;
 use tokio::io::AsyncReadExt;
 use tokio::process::Command;
 
+const NODE_MISSING: &str = "PARITY.NODE_MISSING SC_UI_NODE must name the node executable — install Node 22 and set SC_UI_NODE";
+
 #[path = "support/hang_guard.rs"]
 mod hang_guard;
 #[path = "support/project.rs"]
 mod project;
 
 fn node() -> PathBuf {
-    std::env::var_os("SC_UI_NODE")
-        .map(PathBuf::from)
-        .filter(|path| path.is_file())
-        .expect("PARITY.NODE_MISSING SC_UI_NODE must name the node executable — install Node 22 and set SC_UI_NODE")
+    node_path(std::env::var_os("SC_UI_NODE").map(PathBuf::from)).expect(NODE_MISSING)
+}
+
+fn node_path(candidate: Option<PathBuf>) -> Result<PathBuf, &'static str> {
+    let path = candidate.ok_or(NODE_MISSING)?;
+    let metadata = path.metadata().map_err(|_| NODE_MISSING)?;
+    if !metadata.is_file() {
+        return Err(NODE_MISSING);
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        if metadata.permissions().mode() & 0o111 == 0 {
+            return Err(NODE_MISSING);
+        }
+    }
+    Ok(path)
+}
+
+#[cfg(unix)]
+#[test]
+fn node_rejects_a_file_without_execute_permission() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let dir = tempfile::tempdir().expect("temp directory");
+    let path = dir.path().join("node");
+    std::fs::write(&path, b"node placeholder").expect("write node file");
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600))
+        .expect("set non-executable mode");
+
+    assert_eq!(node_path(Some(path)), Err(NODE_MISSING));
 }
 
 #[tokio::test]
