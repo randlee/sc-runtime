@@ -21,6 +21,7 @@ OWNERS = (
     "sc-transport",
     "sc-command",
     "sc-runtime",
+    "sc-runtime-desktop",
     "sc-runtime-db-sqlite",
 )
 TESTING_MANIFESTS = (
@@ -202,7 +203,7 @@ def main():
     metadata = resolved_metadata()
     for owner in OWNERS:
         check_graph(metadata, owner)
-    print("observability normal/build dependency boundary: PASS (six SDKs)")
+    print("observability normal/build dependency boundary: PASS (seven SDKs)")
 
 
 if __name__ == "__main__":

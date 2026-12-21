@@ -1,5 +1,6 @@
 """Generated UI answers retain their required defaults and boundaries."""
 
+import fnmatch
 import json
 import subprocess
 import tempfile
@@ -78,35 +79,84 @@ class UiAnswersTests(unittest.TestCase):
                         commands.index("api_bless"), commands.index("just ui-build")
                     )
 
-    def test_web_ui_source_is_copied_without_liquid_substitution(self):
-        answers = json.loads((ROOT / "wizard/fixtures/sqlite-ui-web.json").read_text())
-        with tempfile.TemporaryDirectory(prefix="ui-copy-") as temporary:
-            project = Path(temporary) / "app"
-            values = driver.write_values(answers)
-            try:
-                cargo_generate(ROOT, project, answers["project_name"], values)
-            finally:
-                values.unlink()
-            template_ui = ROOT / "template/ui"
-            for source in template_ui.rglob("*"):
-                if not source.is_file() or source.name == "package.json":
-                    continue
-                relative = source.relative_to(template_ui)
-                if len(relative.parts) == 1 and relative.suffix == ".html":
-                    continue
-                generated = project / "ui" / relative
-                if generated.exists():
-                    self.assertEqual(
-                        generated.read_bytes(), source.read_bytes(), str(relative)
-                    )
-            self.assertIn(
-                "{{ widget.id }}", (project / "ui/src/WidgetForm.vue").read_text()
-            )
-            self.assertIn(
-                "<title>widget-app</title>", (project / "ui/index.html").read_text()
-            )
-            package = json.loads((project / "ui/package.json").read_text())
-            self.assertNotIn("@tauri-apps/api", package["dependencies"])
+    def test_web_ui_raw_source_is_copied_and_templates_are_rendered(self):
+        raw_patterns = [
+            "vite.config.ts",
+            "vite.view.config.ts",
+            "vitest.config.ts",
+            "parity.json",
+            "tsconfig.json",
+            "src/WidgetForm.vue",
+            "test/**",
+            "scripts/**",
+        ]
+        cargo = tomllib.loads((ROOT / "template/cargo-generate.toml").read_text())
+        self.assertEqual(
+            [
+                pattern.removeprefix("ui/")
+                for pattern in cargo["template"]["exclude"]
+                if pattern.startswith("ui/")
+            ],
+            raw_patterns,
+        )
+        base = json.loads((ROOT / "wizard/fixtures/sqlite-ui-web.json").read_text())
+        for mcp_app in (False, True):
+            answers = base | {"mcp_app": mcp_app}
+            with (
+                self.subTest(mcp_app=mcp_app),
+                tempfile.TemporaryDirectory(prefix="ui-copy-") as temporary,
+            ):
+                project = Path(temporary) / "app"
+                values = driver.write_values(answers)
+                try:
+                    cargo_generate(ROOT, project, answers["project_name"], values)
+                finally:
+                    values.unlink()
+                template_ui = ROOT / "template/ui"
+                for source in template_ui.rglob("*"):
+                    if not source.is_file() or source.name == "package.json":
+                        continue
+                    relative = source.relative_to(template_ui)
+                    if len(relative.parts) == 1 and relative.suffix == ".html":
+                        continue
+                    generated = project / "ui" / relative
+                    if not generated.exists():
+                        continue
+                    with self.subTest(path=relative.as_posix()):
+                        if any(
+                            fnmatch.fnmatchcase(relative.as_posix(), pattern)
+                            for pattern in raw_patterns
+                        ):
+                            self.assertEqual(
+                                generated.read_bytes(), source.read_bytes()
+                            )
+                        else:
+                            expected = source.read_bytes().replace(
+                                b"{{project-name}}", answers["project_name"].encode()
+                            )
+                            if relative == Path("playwright.config.ts"):
+                                expected = expected.replace(
+                                    b"{% if mcp_app %}, 'view.spec.ts'{% endif %}",
+                                    b", 'view.spec.ts'" if mcp_app else b"",
+                                )
+                            self.assertEqual(generated.read_bytes(), expected)
+                            for delimiter in (b"{{", b"{%", b"{#"):
+                                self.assertNotIn(delimiter, generated.read_bytes())
+                config = (project / "ui/playwright.config.ts").read_text()
+                selected = (
+                    "['smoke.spec.ts', 'view.spec.ts']"
+                    if mcp_app
+                    else "['smoke.spec.ts']"
+                )
+                self.assertIn(f"testMatch: {selected}", config)
+                self.assertIn(
+                    "{{ widget.id }}", (project / "ui/src/WidgetForm.vue").read_text()
+                )
+                self.assertIn(
+                    "<title>widget-app</title>", (project / "ui/index.html").read_text()
+                )
+                package = json.loads((project / "ui/package.json").read_text())
+                self.assertNotIn("@tauri-apps/api", package["dependencies"])
 
     def test_parity_is_selected_only_for_ui_with_mcp(self):
         base = json.loads((ROOT / "wizard/fixtures/sqlite-ui-web.json").read_text())

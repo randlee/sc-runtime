@@ -9,6 +9,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from tests.integration.generation.owned_process import FAILURE_GUARD
+
 ROOT = Path(__file__).resolve().parents[3]
 DRIVER = ROOT / "scripts" / "new_project.py"
 DASH = "—"
@@ -162,7 +164,7 @@ exit 0
                 text=True,
                 capture_output=True,
                 check=False,
-                timeout=10,
+                timeout=FAILURE_GUARD,
             )
         except subprocess.TimeoutExpired as exc:
             stdout = exc.stdout or ""
