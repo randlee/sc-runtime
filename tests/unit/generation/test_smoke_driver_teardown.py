@@ -1,5 +1,7 @@
 """Desktop smoke teardown ends every process that holds the driver's pipe."""
 
+import os
+import signal
 import subprocess
 import sys
 import threading
@@ -12,15 +14,18 @@ from tests.integration.generation.owned_process import HANG_GUARD
 ROOT = Path(__file__).resolve().parents[3]
 DRIVER = ROOT / "template/crates/desktop/tests/smoke_driver.py"
 
-# Session leader standing in for strace: it starts a grandchild that inherits
-# stdout and blocks forever on an event nobody sets, so it outlives its parent
-# (like the desktop app outliving tauri-driver). Only killing the whole process
-# group lets the pipe close.
-LEADER = """
+# The session leader starts a middle process, which starts the pipe holder.
+# Terminating only the leader's direct child leaves the grandchild holding
+# stdout (like the desktop app outliving tauri-driver).
+MIDDLE = """
 import subprocess, sys
 child = subprocess.Popen([sys.executable, '-c', 'import threading; threading.Event().wait()'])
 print(child.pid, flush=True)
 child.wait()
+"""
+LEADER = f"""
+import subprocess, sys
+subprocess.Popen([sys.executable, '-c', {MIDDLE!r}]).wait()
 """
 
 
@@ -46,15 +51,24 @@ class SmokeTeardownTests(unittest.TestCase):
 
         stopper = threading.Thread(target=load_driver().stop, args=(driver, reader))
         stopper.start()
-        # Failure-only guard: a correct stop() returns once the group is dead.
-        stopper.join(HANG_GUARD)
-
-        self.assertFalse(stopper.is_alive(), "stop() blocked on a surviving grandchild")
-        self.assertFalse(reader.is_alive())
-        # The reader returning means every holder of the pipe, the grandchild
-        # included, is gone.
-        self.assertIsNotNone(driver.returncode)
-        self.assertGreater(grandchild, 0)
+        try:
+            # Failure-only guard: correct stop() returns once the group is dead.
+            stopper.join(HANG_GUARD)
+            self.assertFalse(
+                stopper.is_alive(), "stop() blocked on a surviving grandchild"
+            )
+            self.assertFalse(reader.is_alive())
+            # EOF means every holder of the pipe, the grandchild included, is gone.
+            self.assertIsNotNone(driver.returncode)
+            self.assertGreater(grandchild, 0)
+        finally:
+            # A failing negative control must also release its blocked threads.
+            try:
+                os.killpg(driver.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            stopper.join(HANG_GUARD)
+            driver.stdout.close()
 
 
 if __name__ == "__main__":
