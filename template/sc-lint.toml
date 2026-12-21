@@ -6,6 +6,10 @@ minimum_version = "0.8.9"
 name = "view-build"
 command = ["just", "build-view"]
 
+[[tool.sc-lint.lint]]
+name = "view-fmt"
+command = ["rustfmt", "--edition", "2024", "--check", "crates/daemon/src/view.rs"]
+
 {% endif %}
 
 [[tool.sc-lint.lint]]
@@ -34,8 +38,8 @@ name = "sc-runtime"
 command = ["sc-lint", "lint", "sc-runtime", "--root", ".", "--config", "sc-lint.toml"]
 
 [tool.sc-lint.lint_profiles]
-full = [{% if mcp_app %}"view-build", {% endif %}"fmt", "clippy", "sc-boundary", "sc-portability", "sc-runtime"]
-default = [{% if mcp_app %}"view-build", {% endif %}"fmt", "clippy", "sc-boundary", "sc-portability", "sc-runtime"]
+full = [{% if mcp_app %}"view-build", {% endif %}"fmt", {% if mcp_app %}"view-fmt", {% endif %}"clippy", "sc-boundary", "sc-portability", "sc-runtime"]
+default = [{% if mcp_app %}"view-build", {% endif %}"fmt", {% if mcp_app %}"view-fmt", {% endif %}"clippy", "sc-boundary", "sc-portability", "sc-runtime"]
 
 [[tool.sc-lint.test]]
 name = "schema-stale"

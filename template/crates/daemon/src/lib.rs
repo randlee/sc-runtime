@@ -22,11 +22,11 @@ pub mod cron;
 pub mod observability;
 pub mod ops;
 pub mod routes;
-{% if mcp_app %}
 /// Embedded MCP App View, present only when the presentation is enabled.
 #[cfg(feature = "mcp-app")]
+// Avoid resolving an omitted file; generation and lint format view.rs explicitly.
+#[rustfmt::skip]
 pub mod view;
-{% endif %}
 
 use std::path::PathBuf;
 
