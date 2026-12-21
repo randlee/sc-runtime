@@ -160,13 +160,6 @@ async fn join_cron_after_cancel(
     worker: tokio::task::JoinHandle<Result<(), sc_cron::CronError>>,
 ) -> Option<String> {
     cancel.cancelled().await;
-    stop_cron(worker).await
-}
-
-#[cfg(feature = "cron")]
-async fn stop_cron(
-    worker: tokio::task::JoinHandle<Result<(), sc_cron::CronError>>,
-) -> Option<String> {
     // Match sc-runtime: 30 seconds of drain plus its 1-second backstop.
     const WORKER_JOIN_BOUND: std::time::Duration = std::time::Duration::from_secs(31);
     let mut worker = tokio_util::task::AbortOnDropHandle::new(worker);
@@ -728,8 +721,7 @@ mod startup_tests {
         });
         started.await.expect("controlled worker start");
         cancel.cancel();
-        let failure = super::join_cron_after_cancel(cancel.clone(), worker).await;
-        assert!(cancel.is_cancelled());
+        let failure = super::join_cron_after_cancel(cancel, worker).await;
         let error = super::finish_cron(Ok(()), failure).expect_err("worker deadline reported");
         assert_eq!(error.code, "CRON.WORKER_FAILED");
         assert!(

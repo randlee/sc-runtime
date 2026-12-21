@@ -25,6 +25,8 @@ allowed_dev_dependencies = ["hexide-testing", "jsonschema", "tempfile", "serde_j
 allowed_dependents = []
 allowed_dev_dependents = ["sc-runtime-desktop"]
 allowed_dependencies = [
+  # Optional dependency enabled only by test-util.
+  "hexide-testing",
   "sc-observability-types",
   "sc-transport",
   "sc-command",
