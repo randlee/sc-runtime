@@ -7,7 +7,7 @@
 //! parses the file only in tests, so a generated project does not take a
 //! runtime parser dependency.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 /// Failure in a paired-store membership description.
 #[derive(Debug, PartialEq, Eq)]
@@ -116,50 +116,6 @@ impl Membership {
         self.only_in.keys().map(String::as_str)
     }
 
-    /// Lists unexpected and missing names against the migrated schema of one engine.
-    #[must_use]
-    pub fn disagreements(&self, engine: &str, actual: &BTreeSet<String>) -> Vec<String> {
-        let side = self.only_in.get(engine);
-        let tables: BTreeSet<_> = self
-            .shared
-            .iter()
-            .chain(side.into_iter().flat_map(EngineMembership::tables))
-            .map(String::as_str)
-            .collect();
-        let columns = side
-            .into_iter()
-            .flat_map(EngineMembership::columns)
-            .map(String::as_str);
-        let required: BTreeSet<_> = tables.iter().copied().chain(columns).collect();
-        let foreign_columns: BTreeSet<_> = self
-            .only_in
-            .iter()
-            .filter(|(owner, _)| owner.as_str() != engine)
-            .flat_map(|(_, membership)| membership.columns())
-            .map(String::as_str)
-            .collect();
-        let unexpected = actual
-            .iter()
-            .filter(|name| {
-                let table = name
-                    .split_once('.')
-                    .map_or(name.as_str(), |(table, _)| table);
-                !tables.contains(table)
-                    || (foreign_columns.contains(name.as_str())
-                        && !required.contains(name.as_str()))
-            })
-            .map(|name| format!("unexpected: {name}"));
-        unexpected
-            .chain(
-                required
-                    .iter()
-                    .copied()
-                    .filter(|name| !actual.contains(*name))
-                    .map(|name| format!("missing: {name}")),
-            )
-            .collect()
-    }
-
     fn check(&self) -> Result<(), MembershipError> {
         check_names("shared", &self.shared)?;
         for (engine, side) in &self.only_in {
@@ -177,16 +133,7 @@ impl Membership {
                 }
             }
             for column in side.columns() {
-                let Some((table, field)) = column.split_once('.') else {
-                    return Err(MembershipError::new(format!(
-                        "column {column} is not table.column"
-                    )));
-                };
-                if table.is_empty() || field.is_empty() || field.contains('.') {
-                    return Err(MembershipError::new(format!(
-                        "column {column} is not table.column"
-                    )));
-                }
+                let ColumnRef { table, .. } = ColumnRef::parse(column)?;
                 let on_engine = self.shared.iter().any(|name| name == table)
                     || side.tables().iter().any(|name| name == table);
                 if !on_engine {
@@ -197,6 +144,24 @@ impl Membership {
             }
         }
         Ok(())
+    }
+}
+
+struct ColumnRef<'a> {
+    table: &'a str,
+    field: &'a str,
+}
+
+impl<'a> ColumnRef<'a> {
+    fn parse(name: &'a str) -> Result<Self, MembershipError> {
+        let column = name
+            .split_once('.')
+            .map(|(table, field)| Self { table, field });
+        column
+            .filter(|column| {
+                !column.table.is_empty() && !column.field.is_empty() && !column.field.contains('.')
+            })
+            .ok_or_else(|| MembershipError::new(format!("column {name} is not table.column")))
     }
 }
 

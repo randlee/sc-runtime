@@ -18,9 +18,10 @@ mod common {
     pub fn config() -> DaemonConfig {
         #[cfg(windows)]
         {
-            let mut config = DaemonConfig::default();
-            config.endpoint_flag = Some(format!("tcp:{}", ephemeral_tcp()));
-            config
+            DaemonConfig {
+                endpoint_flag: Some(format!("tcp:{}", ephemeral_tcp())),
+                ..DaemonConfig::default()
+            }
         }
         #[cfg(not(windows))]
         {

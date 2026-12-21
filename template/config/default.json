@@ -12,6 +12,9 @@
 {% elsif db == "sqlite" %}
   "database": "widgets.db",
 {% endif %}
+{% if ui != "none" %}
+  "ui_dir": "../ui/dist",
+{% endif %}
   "logging": {
     "enableConsoleSink": true,
     "enableFileSink": true

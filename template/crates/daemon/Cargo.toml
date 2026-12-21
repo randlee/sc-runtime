@@ -11,13 +11,22 @@ rust-version.workspace = true
 
 [features]
 {% if db == "none" %}
-default = [{% if mcp %}"mcp"{% endif %}]
+default = [{% if mcp %}"mcp"{% endif %}{% if ui == "web-desktop" %}{% if mcp %}, {% endif %}"ui-desktop"{% endif %}{% if mcp_app %}{% if mcp or ui == "web-desktop" %}, {% endif %}"mcp-app"{% endif %}]
 {% else %}
-default = ["general-db"{% if cron %}, "cron"{% endif %}{% if mcp %}, "mcp"{% endif %}]
+default = ["general-db"{% if cron %}, "cron"{% endif %}{% if mcp %}, "mcp"{% endif %}{% if ui == "web-desktop" %}, "ui-desktop"{% endif %}{% if mcp_app %}, "mcp-app"{% endif %}]
 {% endif %}
 general-db = []
-mcp = [{% if mcp %}"dep:rmcp"{% endif %}]
+ui-desktop = []
+mcp-app = []
+{% if mcp %}
+mcp = ["dep:rmcp"]
+{% endif %}
 cron = ["dep:sc-cron", "dep:sc-invoke", "dep:monty-invoke", "dep:monty-types", "dep:async-trait", "dep:tokio-util"]
+
+{% unless mcp %}
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(feature, values("mcp"))'] }
+{% endunless %}
 
 [dependencies]
 api-types = { path = "../api-types", version = "0.1.1", features = ["schema"] }

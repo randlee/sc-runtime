@@ -11,9 +11,70 @@ jobs:
   project:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+{% if db == "postgres" or db == "mysql" or db == "sqlite-postgres" or db == "sqlite-mysql" %}
+    services:
+{% if db == "postgres" or db == "sqlite-postgres" %}
+      postgres:
+        image: postgres:16.11
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: widgets
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+{% endif %}
+{% if db == "mysql" or db == "sqlite-mysql" %}
+      mysql:
+        image: mysql:8.0.44
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: widgets
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -uroot -proot --silent"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 20
+{% endif %}
+    env:
+{% if db == "postgres" or db == "sqlite-postgres" %}
+      POSTGRES_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/widgets?sslmode=disable
+      REQUIRE_POSTGRES: "1"
+{% endif %}
+{% if db == "mysql" or db == "sqlite-mysql" %}
+      MYSQL_DATABASE_URL: mysql://root:root@127.0.0.1:3306/widgets
+      REQUIRE_MYSQL: "1"
+{% endif %}
+{% endif %}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Install Node
+        if: hashFiles('ui/package.json') != ''
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install UI dependencies
+        if: hashFiles('ui/package.json') != ''
+        run: npm --prefix ui install
+
+      - name: Check and build UI
+        if: hashFiles('ui/package.json') != ''
+        run: npm --prefix ui run check:types && npm --prefix ui run build && npm --prefix ui test
+
+      - name: Install Playwright browser
+        if: hashFiles('ui/test/smoke.spec.ts') != ''
+        run: npm --prefix ui exec playwright -- install --with-deps chromium
+
+      - name: UI smoke test
+        if: hashFiles('ui/test/smoke.spec.ts') != ''
+        run: npm --prefix ui run test:e2e
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@1.98.1
@@ -25,6 +86,9 @@ jobs:
         with:
           just-version: '1.58.0'
 
+      - name: Install tbls
+        run: just tbls-install
+
       - name: Setup
         run: just setup
 
@@ -32,7 +96,11 @@ jobs:
         run: just lint
 
       - name: Test
-        run: just test
+        run: |
+          if [[ -f ui/package.json ]]; then
+            export SC_UI_NODE="$(command -v node)"
+          fi
+          just test
 
       - name: Audit
         run: |

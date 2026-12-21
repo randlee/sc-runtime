@@ -4,7 +4,8 @@
 use crate::ErrorKind;
 
 #[cfg(feature = "server")]
-pub(crate) const MCP_APP_MIME: &str = "text/html;profile=mcp-app";
+/// MIME type for an MCP App HTML view.
+pub const MCP_APP_MIME: &str = "text/html;profile=mcp-app";
 #[cfg(feature = "server")]
 pub(crate) const MCP_APP_EXTENSION: &str = "io.modelcontextprotocol/ui";
 
@@ -38,6 +39,12 @@ pub const DISCRIMINANT_CODE: &str = "ENVELOPE.DISCRIMINANT";
 
 /// Stable code for invalid operation input.
 pub const CODE_INPUT_INVALID: &str = "INPUT.INVALID";
+
+/// Stable code for an operation registration name or tool collision.
+pub const DUPLICATE_NAME_CODE: &str = "OPS.DUPLICATE_NAME";
+
+#[cfg(feature = "server")]
+pub(crate) const SERIALIZATION_MESSAGE: &str = "response envelope could not be serialized";
 
 /// Stable code for a payload whose `Serialize` implementation fails.
 pub const SERIALIZATION_CODE: &str = "ENVELOPE.SERIALIZATION";

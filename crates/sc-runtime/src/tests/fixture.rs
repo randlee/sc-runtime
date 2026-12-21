@@ -493,10 +493,28 @@ impl Drop for CancelOnDrop {
 #[test]
 fn daemon_config_deserializes() {
     let config: DaemonConfig = serde_json::from_str(
-        r#"{"endpoint":"tcp:127.0.0.1:9","instance_root":"instance","tcp_port":9,"endpoint_flag":"uds:sock"}"#,
+        r#"{
+            "endpoint": "tcp:127.0.0.1:9",
+            "instance_root": "instance",
+            "tcp_port": 9,
+            "endpoint_flag": "uds:sock",
+            "allowed_hosts": ["app.example", "[::1]:8080"],
+            "ui_dir": "ui"
+        }"#,
     )
     .expect("json");
-    let _ = Daemon::builder(&app(), &config);
+    assert_eq!(
+        config.transport.endpoint.as_deref(),
+        Some("tcp:127.0.0.1:9")
+    );
+    assert_eq!(
+        config.transport.instance_root.as_deref(),
+        Some(std::path::Path::new("instance"))
+    );
+    assert_eq!(config.transport.tcp_port, Some(9));
+    assert_eq!(config.endpoint_flag.as_deref(), Some("uds:sock"));
+    assert_eq!(config.allowed_hosts, ["app.example", "[::1]:8080"]);
+    assert_eq!(config.ui_dir.as_deref(), Some(std::path::Path::new("ui")));
 }
 
 #[test]

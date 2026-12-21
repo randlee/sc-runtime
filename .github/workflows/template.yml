@@ -88,6 +88,35 @@ jobs:
       fail-fast: false
       matrix:
         fixture: ${{ fromJson(needs.fixtures.outputs.names) }}
+    services:
+      postgres:
+        image: ${{ contains(matrix.fixture, 'postgres') && 'postgres:16.11' || '' }}
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: widgets
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      mysql:
+        image: ${{ contains(matrix.fixture, 'mysql') && 'mysql:8.0.44' || '' }}
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: widgets
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -uroot -proot --silent"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      POSTGRES_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/widgets?sslmode=disable
+      MYSQL_DATABASE_URL: mysql://root:root@127.0.0.1:3306/widgets
+      REQUIRE_POSTGRES: ${{ contains(matrix.fixture, 'postgres') && '1' || '0' }}
+      REQUIRE_MYSQL: ${{ contains(matrix.fixture, 'mysql') && '1' || '0' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -126,6 +155,16 @@ jobs:
         with:
           namespace: template-${{ matrix.fixture }}-default-general-db-off-debug-release
           toolchains: 1.98.1
+
+      - name: Install Node for UI fixtures
+        if: contains(matrix.fixture, 'ui')
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Set UI node path
+        if: contains(matrix.fixture, 'ui')
+        run: echo "SC_UI_NODE=$(command -v node)" >> "$GITHUB_ENV"
 
       # Tags can precede crate publication; the post-publication release proof
       # exercises registry mode after all six versions are visible.

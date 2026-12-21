@@ -15,11 +15,12 @@
     "node": ">=22"
   },
   "scripts": {
-    "generate": "openapi-typescript schema/envelope.openapi.json -o src/generated/envelope.ts --root-types --root-types-no-schema-prefix && prettier --write src/generated/envelope.ts",
+    "generate": "node scripts/check-generated.mjs --write",
     "check:generated": "node scripts/check-generated.mjs",
     "build": "tsc -p .",
     "test": "vitest run",
-    "format:check": "prettier --check src test"
+    "format:check": "prettier --check src test",
+    "lint": "prettier --check src test && tsc --noEmit -p ."
   },
   "devDependencies": {
     "openapi-typescript": "7.13.0",

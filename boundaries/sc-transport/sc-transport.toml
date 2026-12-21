@@ -21,7 +21,7 @@ roots = []
 # aliases/package identity and checks external/transitive cargo trees too;
 # dev-only test/benchmark references remain permitted (REQ-RUN-0005).
 [dependencies]
-allowed_dependents = ["sc-runtime"]
+allowed_dependents = ["sc-runtime-desktop", "sc-runtime"]
 allowed_dev_dependents = []
 allowed_dev_dependencies = ["hexide-testing"]
 allowed_dependencies = ["tokio", "reqwest", "serde", "serde_json"]

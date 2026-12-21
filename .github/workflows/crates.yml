@@ -98,6 +98,10 @@ jobs:
           sudo -n rm -rf -- /usr/local/lib/android /usr/share/dotnet
           df -h / "$RUNNER_TEMP" || true
 
+      - name: Install Linux native build deps
+        if: ${{ needs.ci-scope.outputs.runtime == 'true' }}
+        uses: ./.github/actions/install-linux-native-deps
+
       - name: Install Rust
         if: ${{ needs.ci-scope.outputs.runtime == 'true' }}
         uses: dtolnay/rust-toolchain@1.98.1

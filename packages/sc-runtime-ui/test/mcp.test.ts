@@ -61,4 +61,17 @@ describe("mcpClient", () => {
       suggested_action: null,
     });
   });
+  it("reads invalid params without stringifying the error object", async () => {
+    const client = mcpClient(async () => {
+      throw Object.assign(Object.create(null), {
+        code: -32602,
+        message: "invalid params",
+      });
+    });
+    expect((await client.call("x", {})).error).toMatchObject({
+      kind: "invalid_input",
+      code: "INPUT.INVALID",
+      message: "invalid params",
+    });
+  });
 });

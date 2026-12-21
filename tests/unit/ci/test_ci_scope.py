@@ -56,7 +56,14 @@ class CiScopeTests(unittest.TestCase):
             # nothing; every other step must stay unconditional.
             and line.strip() != "if: always()"
         ]
-        self.assertEqual(conditions, ["if: ${{ matrix.fixture == 'sqlite-mcp.json' }}"])
+        self.assertEqual(
+            conditions,
+            [
+                "if: contains(matrix.fixture, 'ui')",
+                "if: contains(matrix.fixture, 'ui')",
+                "if: ${{ matrix.fixture == 'sqlite-mcp.json' }}",
+            ],
+        )
         self.assertEqual(generate.count("if: always()"), 1)
         self.assertIn("- name: sccache stats\n        if: always()", generate)
         for step in ("Checkout", "Generate", "Consumer recipes", "Workspace check"):

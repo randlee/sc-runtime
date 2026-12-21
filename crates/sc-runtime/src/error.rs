@@ -25,7 +25,7 @@ pub(crate) enum TransportStep {
 /// [`std::io::Error`] is not [`Clone`] or [`PartialEq`]. This wrapper shares
 /// one error and compares kind, OS code, and display text.
 #[derive(Debug, Clone)]
-pub struct IoCause(std::sync::Arc<std::io::Error>);
+pub(crate) struct IoCause(std::sync::Arc<std::io::Error>);
 
 impl PartialEq for IoCause {
     fn eq(&self, other: &Self) -> bool {

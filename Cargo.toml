@@ -9,6 +9,7 @@ members = [
     "crates/sc-transport",
     "crates/sc-command",
     "crates/sc-runtime",
+    "crates/sc-runtime-desktop",
     "crates/sc-invoke",
     "crates/monty-invoke",
     "crates/sc-cron",
@@ -36,3 +37,4 @@ sc-storage = { default-features = false, features = ["async"], path = "crates/sc
 sc-command = { default-features = false, path = "crates/sc-command", version = "0.6.0" }
 sc-transport = { default-features = false, path = "crates/sc-transport", version = "0.6.0" }
 sc-lint-attributes = { default-features = false, package = "sc-record-attr", path = "crates/sc-record-attr", version = "0.6.0" }
+sc-runtime-desktop = { default-features = false, path = "crates/sc-runtime-desktop", version = "0.6.0" }

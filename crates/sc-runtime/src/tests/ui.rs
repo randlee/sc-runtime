@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 //! Core static UI and input-envelope tests; no listener unless explicitly marked.
 use crate::router::{invalid_input_envelopes, with_runtime_routes, with_ui};
 use axum::{
@@ -122,7 +124,7 @@ async fn malformed_json_is_input_invalid_envelope() {
             "/op",
             post(|Json(input): Json<Input>| async move { input.name }),
         )
-        .layer(axum::middleware::from_fn(invalid_input_envelopes));
+        .route_layer(axum::middleware::from_fn(invalid_input_envelopes));
     for (body, content_type) in [
         (r#"{"name":42}"#, "application/json"),
         ("not JSON", "text/plain"),
@@ -152,14 +154,49 @@ async fn malformed_json_is_input_invalid_envelope() {
         response(router.clone(), "GET", "/unknown").await.status(),
         StatusCode::NOT_FOUND
     );
-    assert_eq!(
-        response(router, "GET", "/op").await.status(),
-        StatusCode::METHOD_NOT_ALLOWED
-    );
 }
 
 #[tokio::test]
-async fn route_own_json_4xx_and_non_input_failures_pass_through() {
+async fn wrong_project_method_is_input_invalid() {
+    let project = OpenApiRouter::new().route("/op", post(|| async { "project" }));
+    let router =
+        with_runtime_routes(project, false, &tokio_util::sync::CancellationToken::new()).unwrap();
+    assert_input_invalid(response(router, "GET", "/op").await, "Method Not Allowed").await;
+}
+
+#[tokio::test]
+async fn empty_project_rejection_uses_canonical_reason() {
+    let project = OpenApiRouter::new()
+        .route("/empty", get(|| async { StatusCode::BAD_REQUEST }))
+        .route(
+            "/empty-text",
+            get(|| async {
+                (
+                    StatusCode::BAD_REQUEST,
+                    [("content-type", "text/plain")],
+                    Body::empty(),
+                )
+            }),
+        );
+    let router =
+        with_runtime_routes(project, false, &tokio_util::sync::CancellationToken::new()).unwrap();
+    for path in ["/empty", "/empty-text"] {
+        assert_input_invalid(response(router.clone(), "GET", path).await, "Bad Request").await;
+    }
+}
+
+async fn assert_input_invalid(result: axum::response::Response, message: &str) {
+    assert_eq!(result.headers()["content-type"], "application/json");
+    assert_eq!(result.status(), StatusCode::BAD_REQUEST);
+    let value: serde_json::Value =
+        serde_json::from_slice(&to_bytes(result.into_body(), usize::MAX).await.unwrap()).unwrap();
+    assert_eq!(value["error"]["code"], "INPUT.INVALID");
+    assert_eq!(value["error"]["kind"], "invalid_input");
+    assert_eq!(value["error"]["message"], message);
+}
+
+#[tokio::test]
+async fn route_own_json_4xx_and_mcp_failures_pass_through() {
     let router = Router::new()
         .route(
             "/json",
@@ -170,25 +207,13 @@ async fn route_own_json_4xx_and_non_input_failures_pass_through() {
                 )
             }),
         )
-        .route("/empty", get(|| async { StatusCode::BAD_REQUEST }))
-        .route(
-            "/not-input",
-            get(|| async { (StatusCode::NOT_FOUND, "plain missing") }),
-        )
-        .route(
-            "/html",
-            get(|| async { (StatusCode::BAD_REQUEST, axum::response::Html("<p>bad</p>")) }),
-        )
-        .layer(axum::middleware::from_fn(invalid_input_envelopes))
+        .route_layer(axum::middleware::from_fn(invalid_input_envelopes))
         .route(
             "/mcp",
             get(|| async { (StatusCode::BAD_REQUEST, "mcp plain") }),
         );
     for (uri, status, expected) in [
         ("/json", 422, r#"{"own":"error"}"#),
-        ("/empty", 400, ""),
-        ("/not-input", 404, "plain missing"),
-        ("/html", 400, "<p>bad</p>"),
         ("/mcp", 400, "mcp plain"),
     ] {
         let result = response(router.clone(), "GET", uri).await;
@@ -198,6 +223,27 @@ async fn route_own_json_4xx_and_non_input_failures_pass_through() {
             expected
         );
     }
+}
+
+#[tokio::test]
+async fn non_json_project_errors_use_response_text() {
+    let router = OpenApiRouter::new()
+        .route(
+            "/missing",
+            get(|| async { (StatusCode::NOT_FOUND, "plain missing") }),
+        )
+        .route(
+            "/html",
+            get(|| async { (StatusCode::BAD_REQUEST, axum::response::Html("<p>bad</p>")) }),
+        );
+    let router =
+        with_runtime_routes(router, false, &tokio_util::sync::CancellationToken::new()).unwrap();
+    assert_input_invalid(
+        response(router.clone(), "GET", "/missing").await,
+        "plain missing",
+    )
+    .await;
+    assert_input_invalid(response(router, "GET", "/html").await, "<p>bad</p>").await;
 }
 
 #[tokio::test]
@@ -300,7 +346,7 @@ async fn oversized_json_is_input_invalid_envelope() {
             post(|Json(input): Json<Input>| async move { input.name }),
         )
         .layer(axum::extract::DefaultBodyLimit::max(8))
-        .layer(axum::middleware::from_fn(invalid_input_envelopes));
+        .route_layer(axum::middleware::from_fn(invalid_input_envelopes));
     let result = router
         .oneshot(
             Request::builder()
@@ -336,7 +382,7 @@ async fn oversized_plain_text_rejection_preserves_the_body_error() {
                 )
             }),
         )
-        .layer(axum::middleware::from_fn(invalid_input_envelopes));
+        .route_layer(axum::middleware::from_fn(invalid_input_envelopes));
     let result = response(router, "GET", "/oversized").await;
     assert_eq!(result.status(), StatusCode::BAD_REQUEST);
     assert!(

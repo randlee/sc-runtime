@@ -136,3 +136,9 @@ path = "packages/sc-runtime-ui/src"
 baseline = 0
 target = 150
 frozen = true
+
+[[reduce]]
+crate = "sc-runtime-desktop"
+baseline = 0
+target = 180
+frozen = true

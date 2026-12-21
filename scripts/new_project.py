@@ -45,6 +45,10 @@ INVENTORY = {
         "the destination path exists",
         "choose an absent path",
     ),
+    "GEN.PORT_IN_USE": (
+        "port is already reserved in docs/port-map.md",
+        "choose another port",
+    ),
 }
 
 
@@ -184,6 +188,8 @@ def require_cargo_generate(root: Path) -> None:
 def toml_scalar(value: object) -> str:
     if isinstance(value, bool):
         return "true" if value else "false"
+    if isinstance(value, int):
+        return str(value)
     if isinstance(value, str):
         escaped = value.replace("\\", "\\\\").replace('"', '\\"')
         return f'"{escaped}"'
@@ -225,7 +231,9 @@ def emit_child_output(completed: subprocess.CompletedProcess[str]) -> None:
             sys.stdout.write("\n")
 
 
-def run_command(argv: list[str], cwd: Path, step: str) -> None:
+def run_command(
+    argv: list[str], cwd: Path, step: str, env: dict[str, str] | None = None
+) -> None:
     try:
         completed = subprocess.run(
             argv,
@@ -235,6 +243,7 @@ def run_command(argv: list[str], cwd: Path, step: str) -> None:
             stderr=subprocess.PIPE,
             text=True,
             check=False,
+            env=env,
         )
     except FileNotFoundError:
         fail(
@@ -317,25 +326,65 @@ def apply_checkout_patch(dest: Path, root: Path) -> None:
         for name, crate in checkout_crates(root).items()
         if name not in existing
     ]
-    if not lines:
-        return
-    section = re.search(r"(?m)^\[patch\.crates-io\][ \t]*(?:#.*)?$", text)
-    if section:
-        following = re.search(r"(?m)^\[", text[section.end() :])
-        end = section.end() + following.start() if following else len(text)
-        text = text[:end].rstrip() + "\n" + "\n".join(lines) + "\n\n" + text[end:]
-    else:
-        text = text.rstrip() + "\n\n[patch.crates-io]\n" + "\n".join(lines) + "\n"
-    try:
-        manifest.write_text(text, encoding="utf-8")
-    except OSError:
-        fail_step("cargo-generate")
+    if lines:
+        section = re.search(r"(?m)^\[patch\.crates-io\][ \t]*(?:#.*)?$", text)
+        if section:
+            following = re.search(r"(?m)^\[", text[section.end() :])
+            end = section.end() + following.start() if following else len(text)
+            text = text[:end].rstrip() + "\n" + "\n".join(lines) + "\n\n" + text[end:]
+        else:
+            text = text.rstrip() + "\n\n[patch.crates-io]\n" + "\n".join(lines) + "\n"
+        try:
+            manifest.write_text(text, encoding="utf-8")
+        except OSError:
+            fail_step("cargo-generate")
+    ui_manifest = dest / "ui" / "package.json"
+    if ui_manifest.is_file():
+        try:
+            package_text = ui_manifest.read_text(encoding="utf-8")
+        except OSError:
+            fail_step("cargo-generate")
+        # The source template still contains Liquid control tags. Checkout
+        # patching runs after cargo-generate rendered a project, so don't parse
+        # or rewrite the template source itself as package JSON.
+        if "{%" in package_text or "{{" in package_text:
+            return
+        package_path = root / "packages" / "sc-runtime-ui"
+        run_command(["npm", "--prefix", str(package_path), "ci"], dest, "ui-package")
+        run_command(
+            ["npm", "--prefix", str(package_path), "run", "build"], dest, "ui-package"
+        )
+        try:
+            package = json.loads(ui_manifest.read_text(encoding="utf-8"))
+            package["dependencies"]["sc-runtime-ui"] = f"file:{package_path.resolve()}"
+            ui_manifest.write_text(
+                json.dumps(package, indent=2) + "\n", encoding="utf-8"
+            )
+        except (OSError, KeyError, json.JSONDecodeError):
+            fail_step("cargo-generate")
 
 
 def render_documents(dest: Path, compose: str, answers_path: Path) -> None:
-    for name in COMPOSE_DOCS:
+    names = list(COMPOSE_DOCS)
+    try:
+        answers = json.loads(answers_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        fail_step("sc-compose")
+    if answers.get("ui", "none") != "none":
+        names.append("ui/package.json")
+    for name in names:
         source = dest / name
+        temporary_source = None
         output = dest / name.removesuffix(".j2")
+        if not source.is_file():
+            source = repo_root() / "template" / name
+            output.parent.mkdir(parents=True, exist_ok=True)
+            temporary_source = output.with_name(f".{output.name}.template")
+            try:
+                shutil.copyfile(source, temporary_source)
+            except OSError:
+                fail_step("sc-compose")
+            source = temporary_source
         run_command(
             [
                 compose,
@@ -356,16 +405,64 @@ def render_documents(dest: Path, compose: str, answers_path: Path) -> None:
             dest,
             "sc-compose",
         )
+        if temporary_source is not None:
+            temporary_source.unlink(missing_ok=True)
+        if temporary_source is None:
+            try:
+                source.unlink()
+            except OSError:
+                fail_step("sc-compose")
+    if (
+        answers.get("ui", "none") != "none"
+        and not (dest / "ui" / "package.json").is_file()
+    ):
+        target = dest / "ui" / "package.json"
+        source = dest / "ui" / ".package-json-template"
         try:
-            source.unlink()
+            source.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(repo_root() / "template" / "ui" / "package.json", source)
         except OSError:
+            fail_step("sc-compose")
+        run_command(
+            [
+                compose,
+                "render",
+                "--mode",
+                "file",
+                "--file",
+                str(source),
+                "--root",
+                str(dest),
+                "--var-file",
+                str(answers_path),
+                "--output",
+                str(target),
+                "--unknown-var-mode",
+                "ignore",
+            ],
+            dest,
+            "sc-compose",
+        )
+        source.unlink(missing_ok=True)
+        if not target.is_file():
             fail_step("sc-compose")
 
 
-def run_recipes(dest: Path) -> None:
+def run_recipes(dest: Path, ui_enabled: bool) -> None:
     require_on_path("just")
     for step in RECIPES:
-        run_command(["just", step], dest, step)
+        if step == "test" and ui_enabled:
+            node = shutil.which("node")
+            if node is None:
+                fail(
+                    "GEN.TOOL_MISSING",
+                    "node is not on PATH",
+                    "install Node 22; later steps do not run",
+                )
+            env = {**os.environ, "SC_UI_NODE": node}
+            run_command(["just", step], dest, step, env)
+        else:
+            run_command(["just", step], dest, step)
 
 
 def write_answers_for_compose(answers: dict) -> Path:
@@ -385,11 +482,30 @@ def write_answers_for_compose(answers: dict) -> Path:
         fail_step("values")
 
 
+def validate_port_map(root: Path, answers: dict) -> None:
+    port = answers.get("port")
+    if port is None:
+        return
+    try:
+        content = (root / "docs" / "port-map.md").read_text(encoding="utf-8")
+    except OSError:
+        fail("GEN.SCHEMA_INVALID")
+    reserved = {
+        int(match.group(1))
+        for match in re.finditer(r"(?m)^\|\s*(\d{1,5})\s*\|", content)
+    }
+    if port in reserved:
+        fail(
+            "GEN.PORT_IN_USE", f"port {port} is already reserved", "choose another port"
+        )
+
+
 def generate(dest: Path, var_file: Path, release: bool) -> None:
     dest = dest.resolve()
     root = repo_root()
     schema = load_schema(root)
     answers = validate(schema, load_json(var_file))
+    validate_port_map(root, answers)
     if dest.exists():
         fail("GEN.DEST_CONFLICT")
     compose = locate_sc_compose()
@@ -403,10 +519,10 @@ def generate(dest: Path, var_file: Path, release: bool) -> None:
     composed = write_answers_for_compose(answers)
     try:
         cargo_generate(root, dest, name, values)
+        render_documents(dest, compose, composed)
         if not release_mode(release):
             apply_checkout_patch(dest, root)
-        render_documents(dest, compose, composed)
-        run_recipes(dest)
+        run_recipes(dest, answers.get("ui", "none") != "none")
     finally:
         values.unlink(missing_ok=True)
         composed.unlink(missing_ok=True)

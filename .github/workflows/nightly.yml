@@ -34,6 +34,9 @@ jobs:
         with:
           ref: develop
 
+      - name: Install Linux native build deps
+        uses: ./.github/actions/install-linux-native-deps
+
       - name: Install Rust
         uses: dtolnay/rust-toolchain@1.98.1
         with:

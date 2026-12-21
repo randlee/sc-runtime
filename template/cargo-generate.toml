@@ -41,19 +41,16 @@ type = "string"
 prompt = "Licence?"
 default = "MIT"
 
-[conditional.'mcp == true']
-ignore = ["crates/daemon/src/mcp-presentation/false.rs"]
-
 [conditional.'mcp == false']
 ignore = [
     "crates/daemon/src/mcp.rs",
-    "crates/daemon/src/mcp-presentation/true.rs",
     "api/mcp-tools.json",
     "crates/cli/tests/widget_mcp.rs",
 ]
 
 [conditional.'db == "none"']
 ignore = [
+    "schema",
     "crates/daemon/tests/application_storage.rs",
     "crates/service/src/layouts/sqlite",
     "crates/service/src/layouts/remote",
@@ -73,6 +70,8 @@ ignore = [
 
 [conditional.'db == "sqlite"']
 ignore = [
+    "schema/widgets/postgres.tbls.json",
+    "schema/widgets/mysql.tbls.json",
     "crates/service/src/layouts/none",
     "crates/service/src/layouts/remote",
     "crates/service/src/layouts/sqlite-remote",
@@ -89,6 +88,8 @@ ignore = [
 
 [conditional.'db == "postgres"']
 ignore = [
+    "schema/widgets/sqlite.tbls.json",
+    "schema/widgets/mysql.tbls.json",
     "crates/daemon/tests/application_storage.rs",
     "crates/service/src/layouts/none",
     "crates/service/src/layouts/sqlite",
@@ -108,6 +109,8 @@ ignore = [
 
 [conditional.'db == "mysql"']
 ignore = [
+    "schema/widgets/sqlite.tbls.json",
+    "schema/widgets/postgres.tbls.json",
     "crates/daemon/tests/application_storage.rs",
     "crates/service/src/layouts/none",
     "crates/service/src/layouts/sqlite",
@@ -127,6 +130,7 @@ ignore = [
 
 [conditional.'db == "sqlite-postgres"']
 ignore = [
+    "schema/widgets/mysql.tbls.json",
     "crates/service/src/layouts/none",
     "crates/service/src/layouts/sqlite",
     "crates/service/src/layouts/remote",
@@ -145,6 +149,7 @@ ignore = [
 
 [conditional.'db == "sqlite-mysql"']
 ignore = [
+    "schema/widgets/postgres.tbls.json",
     "crates/service/src/layouts/none",
     "crates/service/src/layouts/sqlite",
     "crates/service/src/layouts/remote",
@@ -160,3 +165,31 @@ ignore = [
     "crates/cli/tests/widget_mcp.rs",
     "crates/cli/tests/open",
 ]
+
+[placeholders.ui]
+type = "string"
+prompt = "UI presentation?"
+default = "none"
+choices = ["none", "web", "web-desktop"]
+
+[placeholders.mcp_app]
+type = "bool"
+prompt = "Include the MCP App View?"
+default = false
+
+[placeholders.port]
+type = "string"
+prompt = "Application port?"
+default = "45871"
+
+[conditional.'ui == "none"']
+ignore = ["ui"]
+
+[conditional.'ui != "none"']
+ignore = ["ui/src/view.ts", "ui/view.html", "ui/vite.view.config.ts", "ui/test/view-host.html", "ui/test/view.spec.ts", "ui/desktop.html", "ui/src/desktop.ts", "ui/test/desktop.spec.ts"]
+
+[conditional.'ui != "web-desktop"']
+ignore = ["crates/desktop"]
+
+[conditional.'mcp_app == false']
+ignore = ["crates/daemon/src/view.rs", "ui/src/view.ts", "ui/view.html", "ui/vite.view.config.ts", "ui/test/view-host.html", "ui/test/view.spec.ts"]

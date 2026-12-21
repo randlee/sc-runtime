@@ -47,7 +47,11 @@ pub struct StoreOpenError {
 
 impl std::fmt::Display for StoreOpenError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter.write_str(&api_types::agent_line(self.code, &self.cause, self.recovery))
+        formatter.write_str(&api_types::agent_line(
+            self.code,
+            &self.cause,
+            self.recovery,
+        ))
     }
 }
 
@@ -72,9 +76,8 @@ pub async fn ready(stores: &Stores) -> Result<(), OpError> {
 /// Returns `INPUT.INVALID` when `name` is empty or only whitespace, and an
 /// internal error when the insert fails.
 pub async fn create_widget(stores: &Stores, input: CreateWidget) -> Result<Widget, OpError> {
-    let name = input.name.as_str();
-    input.name.validate_nonempty().map_err(api_types::input_error)?;
-    let row = stores.insert_widget_row(name).await?;
+    let name = WidgetName::parse(input.name.as_str())?;
+    let row = stores.insert_widget_row(name.as_str()).await?;
     Ok(stored_widget(row))
 }
 
@@ -112,16 +115,8 @@ pub async fn delete_row(stores: &Stores, table: &str, id: &str) -> Result<Delete
             "delete a row from widgets",
         ));
     }
-    if WidgetId::parse(id).is_err() {
-        return Err(missing_row());
-    }
-    match stores.remove_widget_row(id).await? {
-        Remove::Missing => Err(missing_row()),
-        Remove::Gone => Ok(DeletedRow {
-            table: table.to_owned(),
-            id: id.to_owned(),
-        }),
-    }
+    let id = WidgetId::parse(id).map_err(|_| missing_row())?;
+    delete_widget_id(stores, id).await
 }
 
 /// Application command for the same delete as [`delete_row`] on `widgets`.
@@ -130,7 +125,17 @@ pub async fn delete_row(stores: &Stores, table: &str, id: &str) -> Result<Delete
 ///
 /// Returns the same errors as [`delete_row`] for table `widgets`.
 pub async fn delete_widget(stores: &Stores, input: DeleteWidget) -> Result<DeletedRow, OpError> {
-    delete_row(stores, WIDGETS, input.id.as_str()).await
+    delete_widget_id(stores, input.id).await
+}
+
+async fn delete_widget_id(stores: &Stores, id: WidgetId) -> Result<DeletedRow, OpError> {
+    match stores.remove_widget_row(id.as_str()).await? {
+        Remove::Missing => Err(missing_row()),
+        Remove::Gone => Ok(DeletedRow {
+            table: WIDGETS.to_owned(),
+            id: id.into(),
+        }),
+    }
 }
 
 fn missing_row() -> OpError {
