@@ -40,4 +40,11 @@ pub struct DaemonConfig {
     /// not fall through to the environment or the platform default.
     #[serde(default)]
     pub endpoint_flag: Option<String>,
+    /// TCP Host allow-list: `host` accepts any port; `host:port` accepts that port.
+    /// Empty disables the router check and keeps rmcp's configured defaults.
+    #[serde(default)]
+    pub allowed_hosts: Vec<String>,
+    /// Absolute built UI directory, served below routes with an `index.html` fallback.
+    #[serde(default)]
+    pub ui_dir: Option<std::path::PathBuf>,
 }

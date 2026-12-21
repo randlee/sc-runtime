@@ -6,11 +6,9 @@ use api_types::{CreateWidget, DeleteWidget, DeletedRow, GetWidget, Widget, Widge
 use sc_command::{ErrorKind, OpError};
 
 const NOT_FOUND: &str = "WIDGET.NOT_FOUND";
-const NAME_BLANK: &str = "WIDGET.NAME_BLANK";
 const ROW_NOT_FOUND: &str = "ROW.NOT_FOUND";
 const ROW_UNKNOWN_TABLE: &str = "ROW.UNKNOWN_TABLE";
 const NOT_FOUND_CAUSE: &str = "the id is not in the store";
-const NAME_BLANK_CAUSE: &str = "name is empty or only whitespace";
 const STORE_RECOVERY: &str = "check the database path, permissions, and free disk; a pool acquire timeout means the store is saturated";
 const WIDGETS: &str = "widgets";
 
@@ -71,18 +69,11 @@ pub async fn ready(stores: &Stores) -> Result<(), OpError> {
 ///
 /// # Errors
 ///
-/// Returns `WIDGET.NAME_BLANK` when `name` is empty or only whitespace, and an
+/// Returns `INPUT.INVALID` when `name` is empty or only whitespace, and an
 /// internal error when the insert fails.
 pub async fn create_widget(stores: &Stores, input: CreateWidget) -> Result<Widget, OpError> {
     let name = input.name.as_str();
-    if name.trim().is_empty() {
-        return Err(widget_error(
-            ErrorKind::InvalidInput,
-            NAME_BLANK,
-            NAME_BLANK_CAUSE,
-            "send a non-empty name",
-        ));
-    }
+    input.name.validate_nonempty().map_err(api_types::input_error)?;
     let row = stores.insert_widget_row(name).await?;
     Ok(stored_widget(row))
 }

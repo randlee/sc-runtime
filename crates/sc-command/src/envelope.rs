@@ -238,7 +238,30 @@ impl<T: utoipa::ToSchema> utoipa::__dev::ComposeSchema for Envelope<T> {
     fn compose(
         _: Vec<utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>>,
     ) -> utoipa::openapi::RefOr<utoipa::openapi::schema::Schema> {
-        use utoipa::openapi::schema::{AdditionalProperties, ObjectBuilder, OneOfBuilder, Type};
+        use utoipa::openapi::schema::{OneOfBuilder, Ref};
+        OneOfBuilder::new()
+            .item(Ref::from_schema_name(format!(
+                "EnvelopeSuccess_{}",
+                T::name()
+            )))
+            .item(Ref::from_schema_name("EnvelopeFailure"))
+            .into()
+    }
+}
+
+#[cfg(feature = "schema")]
+impl<T: utoipa::ToSchema> utoipa::ToSchema for Envelope<T> {
+    fn name() -> std::borrow::Cow<'static, str> {
+        format!("Envelope_{}", T::name()).into()
+    }
+
+    fn schemas(
+        schemas: &mut Vec<(
+            String,
+            utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>,
+        )>,
+    ) {
+        use utoipa::openapi::schema::{AdditionalProperties, ObjectBuilder, Ref, Type};
         let object = || {
             ENVELOPE_KEYS
                 .into_iter()
@@ -267,24 +290,15 @@ impl<T: utoipa::ToSchema> utoipa::__dev::ComposeSchema for Envelope<T> {
                     .enum_values(Some([false])),
             )
             .property("data", ObjectBuilder::new().schema_type(Type::Null))
-            .property("error", <OpError as utoipa::PartialSchema>::schema());
-        OneOfBuilder::new().item(success).item(failure).into()
-    }
-}
-
-#[cfg(feature = "schema")]
-impl<T: utoipa::ToSchema> utoipa::ToSchema for Envelope<T> {
-    fn name() -> std::borrow::Cow<'static, str> {
-        format!("Envelope_{}", T::name()).into()
-    }
-
-    fn schemas(
-        schemas: &mut Vec<(
-            String,
-            utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>,
-        )>,
-    ) {
-        schemas.push((T::name().into_owned(), T::schema()));
+            .property("error", Ref::from_schema_name("OpError"));
+        use utoipa::PartialSchema;
+        schemas.extend([
+            (T::name().into_owned(), T::schema()),
+            (format!("EnvelopeSuccess_{}", T::name()), success.into()),
+            ("EnvelopeFailure".into(), failure.into()),
+            ("OpError".into(), OpError::schema()),
+            ("ErrorKind".into(), crate::ErrorKind::schema()),
+        ]);
         T::schemas(schemas);
     }
 }
@@ -324,9 +338,21 @@ mod typed_projection_schema {
             .expect("component reference");
         let schema = &specification["components"]["schemas"][component];
         assert_eq!(
-            schema["oneOf"][0]["properties"]["data"]["properties"]["value"]["type"],
+            specification["components"]["schemas"]["EnvelopeSuccess_Body"]["properties"]["data"]["properties"]
+                ["value"]["type"],
             "string"
         );
-        assert_eq!(schema["oneOf"][1]["properties"]["data"]["type"], "null");
+        assert_eq!(
+            schema["oneOf"][0]["$ref"],
+            "#/components/schemas/EnvelopeSuccess_Body"
+        );
+        assert_eq!(
+            schema["oneOf"][1]["$ref"],
+            "#/components/schemas/EnvelopeFailure"
+        );
+        assert_eq!(
+            specification["components"]["schemas"]["EnvelopeFailure"]["properties"]["data"]["type"],
+            "null"
+        );
     }
 }

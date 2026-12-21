@@ -462,3 +462,61 @@ fn error_kind_wire_names_single_source() {
         assert_eq!(serialized, openapi_names[index]);
     }
 }
+
+#[cfg(feature = "schema")]
+mod openapi {
+    use super::*;
+    use utoipa::OpenApi;
+
+    #[derive(Serialize, utoipa::ToSchema)]
+    struct Body {
+        value: String,
+    }
+
+    type TypedEnvelope = Envelope<Body>;
+
+    #[utoipa::path(post, path = "/typed", responses((status = 200, body = TypedEnvelope)))]
+    fn typed_route() {}
+
+    #[derive(OpenApi)]
+    #[openapi(paths(typed_route))]
+    struct Api;
+
+    #[test]
+    fn typed_path_registers_error_components_and_validates_wire_envelopes() {
+        typed_route();
+        let spec = serde_json::to_value(Api::openapi()).expect("OpenAPI document");
+        let components = &spec["components"]["schemas"];
+        assert!(components["ErrorKind"].is_object());
+        assert_eq!(
+            components["OpError"]["properties"]["kind"]["$ref"],
+            "#/components/schemas/ErrorKind"
+        );
+        let reference = &spec["paths"]["/typed"]["post"]["responses"]["200"]["content"]["application/json"]
+            ["schema"]["$ref"];
+        assert_eq!(reference, "#/components/schemas/Envelope_Body");
+        assert_eq!(
+            components["EnvelopeFailure"]["properties"]["error"]["$ref"],
+            "#/components/schemas/OpError"
+        );
+
+        let schema = json!({
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$ref": reference,
+            "components": spec["components"]
+        });
+        let validator =
+            jsonschema::validator_for(&schema).expect("compile declared envelope schema");
+        for result in [
+            Ok(Body {
+                value: "typed".into(),
+            }),
+            Err(full_error()),
+        ] {
+            let value = serde_json::to_value(Envelope::from(result)).expect("wire envelope");
+            validator
+                .validate(&value)
+                .expect("real envelope satisfies the OpenAPI schema");
+        }
+    }
+}

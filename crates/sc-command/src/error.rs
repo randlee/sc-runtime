@@ -438,7 +438,7 @@ impl schemars::JsonSchema for OpError {
 #[cfg(feature = "schema")]
 impl utoipa::PartialSchema for OpError {
     fn schema() -> utoipa::openapi::RefOr<utoipa::openapi::schema::Schema> {
-        use utoipa::openapi::schema::{AdditionalProperties, ObjectBuilder, SchemaType, Type};
+        use utoipa::openapi::schema::{AdditionalProperties, ObjectBuilder, Ref, SchemaType, Type};
 
         let mut schema = ObjectBuilder::new()
             .schema_type(Type::Object)
@@ -447,7 +447,7 @@ impl utoipa::PartialSchema for OpError {
             schema = schema.required(key);
         }
         schema
-            .property("kind", ErrorKind::schema())
+            .property("kind", Ref::from_schema_name("ErrorKind"))
             .property("code", ObjectBuilder::new().schema_type(Type::String))
             .property("message", ObjectBuilder::new().schema_type(Type::String))
             .property(

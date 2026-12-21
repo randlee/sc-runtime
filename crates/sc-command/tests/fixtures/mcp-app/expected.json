@@ -1,0 +1,6 @@
+{
+  "resource": {"uri": "ui://weather-server/dashboard-template", "name": "weather_dashboard", "mimeType": "text/html;profile=mcp-app"},
+  "contents": {"contents": [{"uri": "ui://weather-server/dashboard-template", "mimeType": "text/html;profile=mcp-app", "text": "<!DOCTYPE html><html>...</html>"}]},
+  "tool_meta": {"ui": {"resourceUri": "ui://weather-server/dashboard-template"}},
+  "capabilities": {"resources": {}, "tools": {}, "extensions": {"io.modelcontextprotocol/ui": {"mimeTypes": ["text/html;profile=mcp-app"]}}}
+}

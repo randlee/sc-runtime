@@ -5,7 +5,7 @@ name = "sc-runtime"
 
 [public]
 facade = "Daemon, DaemonBuilder, DaemonConfig, RuntimeError, RuntimeErrorKind, mcp_request_body, testing"
-notes = "testing::DaemonFixture is behind the non-default test-util feature. There is no sc_runtime::AppName. NeedStores, NeedRoutes, and Ready are doc(hidden) typestate markers in the builder signature."
+notes = "DaemonBuilder::shutdown_on takes a tokio_util CancellationToken in every state. DaemonConfig allowed_hosts and ui_dir are optional. testing::DaemonFixture is behind the non-default test-util feature. There is no sc_runtime::AppName. NeedStores, NeedRoutes, and Ready are doc(hidden) typestate markers in the builder signature."
 
 [implementation]
 type = "library"
@@ -21,7 +21,7 @@ roots = []
 # aliases/package identity and checks external/transitive cargo trees too;
 # dev-only test/benchmark references remain permitted (REQ-RUN-0005).
 [dependencies]
-allowed_dev_dependencies = ["hexide-testing"]
+allowed_dev_dependencies = ["hexide-testing", "jsonschema"]
 allowed_dependents = []
 allowed_dependencies = [
   "sc-observability-types",
@@ -30,6 +30,9 @@ allowed_dependencies = [
   "axum",
   "http-body-util",
   "tokio",
+  "tokio-util",
+  "futures-util",
+  "tower-http",
   "utoipa",
   "utoipa-axum",
   "serde",

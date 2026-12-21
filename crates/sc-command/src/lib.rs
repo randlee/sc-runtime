@@ -13,6 +13,17 @@
 mod constants;
 mod envelope;
 mod error;
+mod op_name;
+
+#[cfg(feature = "server")]
+mod ops;
+
+#[cfg(feature = "server")]
+pub mod mcp_app;
+
+pub use op_name::{OpName, op_path, tool_name};
+#[cfg(feature = "server")]
+pub use ops::{Built, Ops, Surfaces};
 
 #[cfg(feature = "server")]
 mod server;
@@ -30,4 +41,4 @@ pub use server::{IntoMcp, McpError};
 pub mod observability;
 
 #[doc(inline)]
-pub use constants::{DISCRIMINANT_CODE, ENVELOPE_VERSION, SERIALIZATION_CODE};
+pub use constants::{CODE_INPUT_INVALID, DISCRIMINANT_CODE, ENVELOPE_VERSION, SERIALIZATION_CODE};

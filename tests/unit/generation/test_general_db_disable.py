@@ -37,19 +37,20 @@ class GeneralDbDisableTests(unittest.TestCase):
         manifest = (ROOT / "template/crates/cli/Cargo.toml").read_text(encoding="utf-8")
         self.assertIn('general-db = ["daemon/general-db"]', manifest)
         self.assertIn(
-            'daemon = { path = "../daemon", version = "0.1.1", default-features = false }',
+            'daemon = { path = "../daemon", version = "0.1.1", default-features = false'
+            '{% if mcp %}, features = ["mcp"]{% endif %} }',
             manifest,
         )
         cli = (ROOT / "template/crates/cli/src/lib.rs").read_text(encoding="utf-8")
         self.assertIn("fn general_db_off_omits_delete_commands", cli)
-        routes = (ROOT / "template/crates/daemon/src/routes.rs").read_text(
+        ops = (ROOT / "template/crates/daemon/src/ops.rs").read_text(
             encoding="utf-8"
         )
-        self.assertIn("fn openapi_paths_omit_general_delete", routes)
+        self.assertIn("fn openapi_paths_omit_general_delete", ops)
         mcp = (ROOT / "template/crates/cli/tests/widget_mcp.rs").read_text(
             encoding="utf-8"
         )
-        self.assertIn("api_types::DELETE_ROW_PATH", mcp)
+        self.assertIn("api_types::DELETE_ROW", mcp)
         self.assertIn('cfg(not(feature = "general-db"))', mcp)
 
 

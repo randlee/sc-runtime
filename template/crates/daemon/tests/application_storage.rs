@@ -1,7 +1,5 @@
 //! The application uses one real SQLite database.
 #![cfg(feature = "general-db")]
-#[path = "support/sqlite.rs"]
-mod sqlite;
 
 use sc_runtime_db_sqlite::SharedDb;
 use sc_storage::{
@@ -43,9 +41,9 @@ impl StorageRow for Widget {
 async fn application_database_preserves_rows_and_rolls_back_failed_transactions() {
     let root = tempfile::tempdir().expect("root");
     let path = root.path().join("application.db");
-    let db = sqlite::open(&path);
-    service::apply_sqlite_schema(&db).expect("application schema");
-    service::apply_sqlite_schema(&db).expect("idempotent schema");
+    let first_open = store_sqlite::open(&store_sqlite::OpenConfig::sqlite(&path)).await.expect("application schema");
+    drop(first_open);
+    let db = store_sqlite::open(&store_sqlite::OpenConfig::sqlite(&path)).await.expect("idempotent migration").database();
     let widget = Widget {
         id: "widget-1".into(),
         name: "one".into(),
@@ -86,8 +84,7 @@ async fn application_database_preserves_rows_and_rolls_back_failed_transactions(
             .is_none()
     );
     drop(db);
-    let reopened = sqlite::open(&path);
-    service::apply_sqlite_schema(&reopened).expect("second start schema");
+    let reopened = store_sqlite::open(&store_sqlite::OpenConfig::sqlite(path)).await.expect("second start schema").database();
     assert!(
         <SharedDb as Reader<Widget>>::get(&reopened, &key)
             .await

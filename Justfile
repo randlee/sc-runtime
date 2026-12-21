@@ -68,3 +68,14 @@ benchmark subsystem="":
       sqlite) {{python}} scripts/benchmark/sqlite/campaign.py ;;
       *) printf 'Unknown benchmark: %s\n' "{{subsystem}}" >&2; exit 2 ;;
     esac
+
+ui-package-schema:
+    cargo run -q -p sc-command --example envelope_openapi --features schema > packages/sc-runtime-ui/schema/envelope.openapi.json
+    npm --prefix packages/sc-runtime-ui run generate
+
+ui-package:
+    npm --prefix packages/sc-runtime-ui ci
+    npm --prefix packages/sc-runtime-ui run format:check
+    npm --prefix packages/sc-runtime-ui run check:generated
+    npm --prefix packages/sc-runtime-ui run build
+    npm --prefix packages/sc-runtime-ui test

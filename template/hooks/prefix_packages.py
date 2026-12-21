@@ -23,7 +23,7 @@ _DEP_HEADER = re.compile(r"^\[(dev-dependencies|build-dependencies|dependencies)
 def roles_from(dest: Path) -> dict[str, tuple[str, str]]:
     """Map each rendered crate directory to `(package role, rust lib name)`.
 
-    `api-types` becomes the `types` role with lib name `api_types`. A
+    `api-types` keeps its directory role and Rust lib name `api_types`. A
     `store-adaptor-*` sidecar collapses to `store-adaptor`. Every other
     directory keeps its name as the role. The lib name is `[lib] name` when
     the manifest already has one, otherwise hyphens become underscores.
@@ -38,7 +38,7 @@ def roles_from(dest: Path) -> dict[str, tuple[str, str]]:
             continue
         directory = path.name
         if directory == "api-types":
-            found[directory] = ("types", "api_types")
+            found[directory] = (directory, "api_types")
             continue
         if directory.startswith("store-adaptor-"):
             found[directory] = ("store-adaptor", "store_adaptor")

@@ -22,6 +22,117 @@ f = "runl"
 n = "runt"
 h = "runs"
 
-# [[reduce]] entries are frozen by Rand at j-1 from sc-lint counts taken after the
-# Q16 test-code exclusion (plan.md section 3 and 9.1). Until then the phase file
-# carries no reduce targets.
+# Baselines from sc-lint 0.8.9 at b2ce74d967ce09612ffa92fb85a46b93437475eb,
+# with the Q16 exclusions in sc-lint.toml. Rand 2026-12-20: freeze as shown.
+# Independent counts use a separate tokenizer (column B: test-only modules excluded);
+# they are comparisons, not exact totals: each discrepancy is noted below.
+# Counter fixes require rebaselining with Rand approval (run-7lel, run-srr9).
+# The existing phase-h limits remain frozen and are carried forward unchanged.
+# Rendered sqlite-no-mcp 0.6.0 fixture: 2868 production Rust lines (sc-lint;
+# paths crates/*/src/**/*.rs, no exclusions). Each template sprint repeats it.
+
+[[reduce]]
+crate = "hexide-testing"
+# independent = 85; leading-* dereference counted as comment by sc-lint
+baseline = 84
+target = 84
+frozen = true
+
+[[reduce]]
+crate = "monty-invoke"
+# independent = 413; sc-lint counts one test-only continuation
+baseline = 414
+target = 480
+frozen = true
+
+[[reduce]]
+crate = "sc-command"
+# independent = 761; independent count includes excluded data-only constants
+baseline = 740
+target = 900
+frozen = true
+
+[[reduce]]
+crate = "sc-config"
+# independent = 1743; independent includes constants; sc-lint misses two leading-* dereferences
+baseline = 1727
+target = 1727
+frozen = true
+
+[[reduce]]
+crate = "sc-config-py"
+# independent = 174; no difference
+baseline = 174
+target = 174
+frozen = true
+
+[[reduce]]
+crate = "sc-cron"
+# independent = 549; sc-lint misses two leading-* dereferences
+baseline = 547
+target = 620
+frozen = true
+
+[[reduce]]
+crate = "sc-cron-sqlite-tests"
+# independent = 0; no difference
+baseline = 0
+target = 0
+frozen = true
+
+[[reduce]]
+crate = "sc-invoke"
+# independent = 476; no difference
+baseline = 476
+target = 630
+frozen = true
+
+[[reduce]]
+crate = "sc-record-attr"
+# independent = 5; no difference
+baseline = 5
+target = 5
+frozen = true
+
+[[reduce]]
+crate = "sc-runtime"
+# independent = 1103; independent includes constants and test-scope closings; sc-lint misses dereferences and code after cfg(test) parameter
+baseline = 1065
+target = 1235
+frozen = true
+
+[[reduce]]
+crate = "sc-runtime-db-sqlite"
+# independent = 3861; independent includes constants; both counters misclassify cfg and test scopes; sc-lint misses leading-* dereferences
+baseline = 3844
+target = 4080
+frozen = true
+
+[[reduce]]
+crate = "sc-runtime-db-sqlx"
+# independent = 553; no difference
+baseline = 553
+target = 660
+frozen = true
+
+[[reduce]]
+crate = "sc-storage"
+# independent = 382; independent includes test-only conformance declarations; sc-lint misses leading-* dereferences
+baseline = 374
+target = 400
+frozen = true
+
+[[reduce]]
+crate = "sc-transport"
+# independent = 1045; independent includes excluded data-only constants
+baseline = 1024
+target = 1024
+frozen = true
+
+[[reduce]]
+crate = "sc-runtime-ui"
+kind = "npm"
+path = "packages/sc-runtime-ui/src"
+baseline = 0
+target = 150
+frozen = true

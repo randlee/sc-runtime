@@ -67,3 +67,13 @@ pub(crate) const STARTUP_BUDGET: Duration = test_guard::HANG_GUARD;
 mod test_guard;
 #[cfg(test)]
 pub(crate) use hexide_testing::HANG_GUARD;
+
+/// Invalid relative UI directory.
+pub(crate) const CODE_UI_DIR_RELATIVE: &str = "RUNTIME.UI_DIR_RELATIVE";
+/// Invalid configured Host authority.
+pub(crate) const CODE_HOST_ENTRY_INVALID: &str = "RUNTIME.HOST_ENTRY_INVALID";
+/// Rejected request Host.
+pub(crate) const CODE_HOST_REJECTED: &str = "RUNTIME.HOST_REJECTED";
+
+/// Maximum plain-text input rejection buffered for envelope conversion.
+pub(crate) const INVALID_INPUT_BODY_LIMIT: usize = 64 * 1024;

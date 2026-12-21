@@ -10,6 +10,7 @@ default: lint
 
 setup:
     {% raw %}{{python}}{% endraw %} .sc-lint/bootstrap.py setup --config sc-lint.toml
+    cargo run -p {{project-name}}-daemon --example api_bless -- --if-missing
 
 lint *profile:
     {% raw %}{{python}}{% endraw %} .sc-lint/bootstrap.py lint --config sc-lint.toml {% raw %}{{profile}}{% endraw %}
@@ -31,3 +32,10 @@ build-daemon:
     cargo build -p {{project-name}}-daemon --release
     cargo tree -p {{project-name}}-daemon -e normal --prefix none
     {% raw %}{{python}}{% endraw %} scripts/consumer_checks.py build-daemon
+
+# Regenerate the API snapshots after changing registrations or their schemas.
+api-bless:
+    cargo run -p {{project-name}}-daemon --example api_bless
+
+api-check:
+    cargo test -p {{project-name}}-daemon --test api_snapshots

@@ -157,7 +157,9 @@ class CronEnvironmentTests(unittest.TestCase):
         self.assertIn("sc-cron = { workspace = true, optional = true }", manifest)
         self.assertIn('"dep:tokio-util"', manifest)
         self.assertIn(
-            'default = ["general-db"{% if cron %}, "cron"{% endif %}]', manifest
+            'default = ["general-db"{% if cron %}, "cron"{% endif %}'
+            '{% if mcp %}, "mcp"{% endif %}]',
+            manifest,
         )
         source = (ROOT / "template/crates/daemon/src/cron.rs").read_text()
         self.assertIn('"PATH".to_owned()', source)

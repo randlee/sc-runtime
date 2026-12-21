@@ -3,6 +3,11 @@
 #[cfg(feature = "schema")]
 use crate::ErrorKind;
 
+#[cfg(feature = "server")]
+pub(crate) const MCP_APP_MIME: &str = "text/html;profile=mcp-app";
+#[cfg(feature = "server")]
+pub(crate) const MCP_APP_EXTENSION: &str = "io.modelcontextprotocol/ui";
+
 #[cfg(feature = "schema")]
 pub(crate) const OP_ERROR_KEYS: [&str; 5] =
     ["kind", "code", "message", "details", "suggested_action"];
@@ -31,6 +36,9 @@ pub const ENVELOPE_VERSION: &str = "1";
 /// `error`, or whose object is missing a required key.
 pub const DISCRIMINANT_CODE: &str = "ENVELOPE.DISCRIMINANT";
 
+/// Stable code for invalid operation input.
+pub const CODE_INPUT_INVALID: &str = "INPUT.INVALID";
+
 /// Stable code for a payload whose `Serialize` implementation fails.
 pub const SERIALIZATION_CODE: &str = "ENVELOPE.SERIALIZATION";
 
@@ -43,7 +51,7 @@ pub(crate) const SERIALIZATION_RECOVERY: &str = "Return a payload that serialize
 mod tests {
     use super::{ENVELOPE_KEYS, OP_ERROR_KEYS};
     use crate::{Envelope, OpError};
-    use utoipa::PartialSchema;
+    use utoipa::{PartialSchema, ToSchema};
 
     #[test]
     fn schema_required_lists_match_decoder_keys() {
@@ -54,11 +62,20 @@ mod tests {
         assert_eq!(error_openapi["required"], error_keys);
 
         let envelope_json = serde_json::to_value(schemars::schema_for!(Envelope<String>)).unwrap();
-        let envelope_openapi = serde_json::to_value(Envelope::<String>::schema()).unwrap();
+        let mut components = Vec::new();
+        Envelope::<String>::schemas(&mut components);
+        let envelope_openapi = serde_json::to_value(
+            components
+                .into_iter()
+                .collect::<std::collections::BTreeMap<_, _>>(),
+        )
+        .unwrap();
         let envelope_keys = serde_json::json!(ENVELOPE_KEYS);
         for index in 0..2 {
             assert_eq!(envelope_json["oneOf"][index]["required"], envelope_keys);
-            assert_eq!(envelope_openapi["oneOf"][index]["required"], envelope_keys);
+        }
+        for name in ["EnvelopeSuccess_String", "EnvelopeFailure"] {
+            assert_eq!(envelope_openapi[name]["required"], envelope_keys);
         }
     }
 }

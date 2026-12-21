@@ -7,7 +7,7 @@
 //! parses the file only in tests, so a generated project does not take a
 //! runtime parser dependency.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// Failure in a paired-store membership description.
 #[derive(Debug, PartialEq, Eq)]
@@ -114,6 +114,50 @@ impl Membership {
     /// Engine names that declare a one-sided table or column.
     pub fn engines(&self) -> impl Iterator<Item = &str> {
         self.only_in.keys().map(String::as_str)
+    }
+
+    /// Lists unexpected and missing names against the migrated schema of one engine.
+    #[must_use]
+    pub fn disagreements(&self, engine: &str, actual: &BTreeSet<String>) -> Vec<String> {
+        let side = self.only_in.get(engine);
+        let tables: BTreeSet<_> = self
+            .shared
+            .iter()
+            .chain(side.into_iter().flat_map(EngineMembership::tables))
+            .map(String::as_str)
+            .collect();
+        let columns = side
+            .into_iter()
+            .flat_map(EngineMembership::columns)
+            .map(String::as_str);
+        let required: BTreeSet<_> = tables.iter().copied().chain(columns).collect();
+        let foreign_columns: BTreeSet<_> = self
+            .only_in
+            .iter()
+            .filter(|(owner, _)| owner.as_str() != engine)
+            .flat_map(|(_, membership)| membership.columns())
+            .map(String::as_str)
+            .collect();
+        let unexpected = actual
+            .iter()
+            .filter(|name| {
+                let table = name
+                    .split_once('.')
+                    .map_or(name.as_str(), |(table, _)| table);
+                !tables.contains(table)
+                    || (foreign_columns.contains(name.as_str())
+                        && !required.contains(name.as_str()))
+            })
+            .map(|name| format!("unexpected: {name}"));
+        unexpected
+            .chain(
+                required
+                    .iter()
+                    .copied()
+                    .filter(|name| !actual.contains(*name))
+                    .map(|name| format!("missing: {name}")),
+            )
+            .collect()
     }
 
     fn check(&self) -> Result<(), MembershipError> {

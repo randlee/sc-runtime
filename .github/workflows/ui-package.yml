@@ -1,0 +1,15 @@
+name: UI package
+on:
+  pull_request:
+    paths: ['packages/**', 'crates/sc-command/**']
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22, cache: npm, cache-dependency-path: packages/sc-runtime-ui/package-lock.json}
+      - run: npm ci
+        working-directory: packages/sc-runtime-ui
+      - run: npm run format:check && npm run check:generated && npm run build && npm test && npm pack --dry-run
+        working-directory: packages/sc-runtime-ui
