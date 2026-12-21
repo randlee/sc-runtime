@@ -2,7 +2,8 @@
 
 use rmcp::model::{MetaObject, ReadResourceResult, Resource, ResourceContents, ServerCapabilities};
 
-pub use crate::constants::MCP_APP_MIME as MIME;
+/// MIME type for an MCP App HTML view.
+pub const MIME: &str = "text/html;profile=mcp-app";
 
 /// A statically validated `ui://` view URI.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

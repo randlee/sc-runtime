@@ -407,48 +407,14 @@ def render_documents(dest: Path, compose: str, answers_path: Path) -> None:
         )
         if temporary_source is not None:
             temporary_source.unlink(missing_ok=True)
-        if temporary_source is None:
+        if temporary_source is None and source != output:
             try:
                 source.unlink()
             except OSError:
                 fail_step("sc-compose")
-    if (
-        answers.get("ui", "none") != "none"
-        and not (dest / "ui" / "package.json").is_file()
-    ):
-        target = dest / "ui" / "package.json"
-        source = dest / "ui" / ".package-json-template"
-        try:
-            source.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(repo_root() / "template" / "ui" / "package.json", source)
-        except OSError:
-            fail_step("sc-compose")
-        run_command(
-            [
-                compose,
-                "render",
-                "--mode",
-                "file",
-                "--file",
-                str(source),
-                "--root",
-                str(dest),
-                "--var-file",
-                str(answers_path),
-                "--output",
-                str(target),
-                "--unknown-var-mode",
-                "ignore",
-            ],
-            dest,
-            "sc-compose",
-        )
-        source.unlink(missing_ok=True)
-        if not target.is_file():
-            fail_step("sc-compose")
 
 
-def run_recipes(dest: Path, ui_enabled: bool) -> None:
+def run_recipes(dest: Path, ui_enabled: bool, *, prebuild_ui: bool) -> None:
     require_on_path("just")
     for step in RECIPES:
         if step == "test" and ui_enabled:
@@ -463,6 +429,9 @@ def run_recipes(dest: Path, ui_enabled: bool) -> None:
             run_command(["just", step], dest, step, env)
         else:
             run_command(["just", step], dest, step)
+        if step == "setup" and prebuild_ui:
+            for ui_step in ("ui-install", "ui-build"):
+                run_command(["just", ui_step], dest, ui_step)
 
 
 def write_answers_for_compose(answers: dict) -> Path:
@@ -522,7 +491,12 @@ def generate(dest: Path, var_file: Path, release: bool) -> None:
         render_documents(dest, compose, composed)
         if not release_mode(release):
             apply_checkout_patch(dest, root)
-        run_recipes(dest, answers.get("ui", "none") != "none")
+        ui = answers.get("ui", "none")
+        run_recipes(
+            dest,
+            ui != "none",
+            prebuild_ui=ui == "web-desktop" or answers.get("mcp_app") is True,
+        )
     finally:
         values.unlink(missing_ok=True)
         composed.unlink(missing_ok=True)

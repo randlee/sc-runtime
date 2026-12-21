@@ -13,11 +13,17 @@ type Server = ();
 pub const MCP_ENABLED: bool = cfg!(feature = "mcp");
 pub mod agent_error;
 pub mod composition;
+pub use composition::{endpoint, start};
 #[cfg(feature = "cron")]
 pub mod cron;
 pub mod observability;
 pub mod ops;
 pub mod routes;
+/// Embedded MCP App View, present only when the presentation is enabled.
+#[cfg(feature = "mcp-app")]
+pub mod view {
+    include!("view.rs");
+}
 
 use std::path::PathBuf;
 

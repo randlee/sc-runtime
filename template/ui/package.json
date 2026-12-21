@@ -6,7 +6,8 @@
   "scripts": {
     "generate:types": "openapi-typescript ../api/openapi.json -o src/api/types.ts",
     "check:types": "node scripts/check-types.mjs",
-    "build": "vue-tsc --noEmit && vite build",
+    "build": "vue-tsc --noEmit && vite build",{% if mcp_app %}
+    "build:view": "vite build -c vite.view.config.ts",{% endif %}
     "test": "vitest run",
     "test:e2e": "playwright test",
     "dev": "vite"

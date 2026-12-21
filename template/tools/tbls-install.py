@@ -1,3 +1,4 @@
+import hashlib
 import platform
 import subprocess
 import tarfile
@@ -27,13 +28,11 @@ archive = f"tbls_v{pin['version']}_{system}_{arch}.{extension}"
 url = f"https://github.com/k1LoW/tbls/releases/download/v{pin['version']}/{archive}"
 with tempfile.TemporaryDirectory() as temporary:
     download = Path(temporary) / archive
-    urllib.request.urlretrieve(url, download)
-    subprocess.run(
-        ["shasum", "-a", "256", "-c"],
-        input=f"{pin['sha256'][system + '_' + arch]}  {download}\n",
-        text=True,
-        check=True,
-    )
+    with urllib.request.urlopen(url, timeout=60) as response:
+        download.write_bytes(response.read())
+    digest = hashlib.sha256(download.read_bytes()).hexdigest()
+    if digest != pin["sha256"][system + "_" + arch]:
+        raise SystemExit("TBLS.CHECKSUM_MISMATCH")
     if extension == "zip":
         with zipfile.ZipFile(download) as bundle:
             binary = bundle.read("tbls")

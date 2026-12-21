@@ -53,7 +53,7 @@ class CiScopeTests(unittest.TestCase):
             for line in generate.splitlines()
             if line.strip().startswith("if:")
             # The trailing sccache stats step is diagnostics only and gates
-            # nothing; every other step must stay unconditional.
+            # nothing. The remaining conditions select fixtures, not PR scope.
             and line.strip() != "if: always()"
         ]
         self.assertEqual(
@@ -61,9 +61,16 @@ class CiScopeTests(unittest.TestCase):
             [
                 "if: contains(matrix.fixture, 'ui')",
                 "if: contains(matrix.fixture, 'ui')",
+                "if: contains(matrix.fixture, 'ui-desktop')",
+                "if: contains(matrix.fixture, 'ui-desktop')",
                 "if: ${{ matrix.fixture == 'sqlite-mcp.json' }}",
             ],
         )
+        for step in ("Install native desktop dependencies", "Native desktop smoke"):
+            self.assertIn(
+                f"- name: {step}\n        if: contains(matrix.fixture, 'ui-desktop')",
+                generate,
+            )
         self.assertEqual(generate.count("if: always()"), 1)
         self.assertIn("- name: sccache stats\n        if: always()", generate)
         for step in ("Checkout", "Generate", "Consumer recipes", "Workspace check"):

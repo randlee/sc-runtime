@@ -106,6 +106,7 @@ impl sc_command::OpError
 pub fn sc_command::OpError::from_code(sc_command::ErrorKind, &'static str, impl core::convert::Into<alloc::string::String>) -> Self
 pub fn sc_command::OpError::from_transport_strings(&str, &str, &str, core::option::Option<&str>) -> Self
 pub fn sc_command::OpError::new(sc_command::ErrorKind, sc_observability_types::primitives::ErrorCode, impl core::convert::Into<alloc::string::String>) -> Self
+pub fn sc_command::OpError::suggested_action(&self) -> core::option::Option<&str>
 pub fn sc_command::OpError::with_details(self, serde_json::value::Value) -> Self
 pub fn sc_command::OpError::with_suggestion(self, impl core::convert::Into<alloc::string::String>) -> Self
 impl core::error::Error for sc_command::OpError

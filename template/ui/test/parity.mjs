@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
-import { mcpClient } from 'sc-runtime-ui';
+import { httpClient, mcpClient } from 'sc-runtime-ui';
 
 const [baseUrl, createdId = '00000000-0000-0000-0000-000000000000'] = process.argv.slice(2);
 if (!baseUrl) throw new Error('PARITY.BASE_URL_REQUIRED');
@@ -10,11 +10,9 @@ function inputFor(value) {
   return JSON.parse(JSON.stringify(value).replaceAll('$CREATED_ID', createdId));
 }
 const http = [];
+const httpAdapter = httpClient(baseUrl);
 for (const item of cases) {
-  const response = await fetch(`${baseUrl}/ops/${encodeURIComponent(item.op)}`, {
-    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(inputFor(item.input)),
-  });
-  http.push(await response.json());
+  http.push(await httpAdapter.call(item.op, inputFor(item.input)));
 }
 const output = { http };
 if (process.env.SC_PARITY_MCP === '1') {

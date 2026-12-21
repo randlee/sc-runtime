@@ -72,7 +72,7 @@ fn instrument_router(
 ) -> Router {
     crate::router::with_request_tracking(
         crate::router::with_request_timeout(router, limit, shutdown, drain),
-        crate::router::RequestMetrics::new(),
+        crate::router::RequestMetrics::default(),
         logger,
     )
 }
