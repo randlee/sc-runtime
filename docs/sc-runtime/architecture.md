@@ -24,8 +24,8 @@ depends on `sc-transport` and `sc-command`, each with the `server` feature.
 The edge `sc-runtime` → `sc-config` is absent
 ([ADR-RUN-0003](../architecture.md), [NFR-RT-0003](requirements.md)).
 [NFR-RT-0003](requirements.md) owns this crate's allowed-dependency list:
-`sc-transport`, `sc-command`, `sc-observability-types`, `axum`, `tokio`, `tokio-util`,
-`futures-util`, `tower-http`, `utoipa-axum`, `utoipa`, `serde`, `rmcp`, `tracing`, and optional `tempfile` behind `test-util`.
+`sc-transport`, `sc-command`, `sc-observability-types`, `axum`, `http-body-util`, `tokio`, `tokio-util`,
+`futures-util`, `tower-http`, `utoipa-axum`, `utoipa`, `serde`, `rmcp`, and optional `tempfile` and `hexide-testing` (crates.io `0.1`), each enabled only by `test-util`.
 Everything it receives from the project (config, stores, router, MCP service)
 it passes through untouched. Observability is **not** initialised here; the
 generated daemon constructs `sc-observability` and will inject a handle into

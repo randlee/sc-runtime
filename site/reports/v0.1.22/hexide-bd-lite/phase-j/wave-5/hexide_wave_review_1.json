@@ -1,0 +1,66 @@
+{
+  "reviewer": "hexide-bd-reviewer-aggressive",
+  "mode": "aggressive",
+  "scope": [
+    "sc-runtime"
+  ],
+  "frozen_head": "a2f947c1ca7fd5eb4de314683efa69812859d7c8",
+  "crates": [
+    {
+      "crate": "sc-runtime",
+      "lines": 1250,
+      "limit": 1235
+    }
+  ],
+  "findings": [
+    {
+      "id": "W5-H1-F1",
+      "severity": "important",
+      "location": "sc-lint.toml:138",
+      "summary": "sc-lint.toml still excludes testing.rs (about 306 public lines). Count it (repeat of wave-4 R1-F4).",
+      "net_line_delta": 0,
+      "outcome": "decision: run-phase-j.266"
+    },
+    {
+      "id": "W5-H1-F2",
+      "severity": "minor",
+      "location": "crates/sc-runtime/src/testing.rs:336",
+      "summary": "The second oneshot, spawned task, task_result and exited_early only forward to serving_tx, and connect_ready already handles the drop.",
+      "net_line_delta": -22,
+      "outcome": "open: run-phase-j.259.1"
+    },
+    {
+      "id": "W5-H1-F3",
+      "severity": "important",
+      "location": "crates/sc-runtime/src/testing.rs:224",
+      "summary": "testing.rs:224 repeats error.rs:190's transport cause format, and testing.rs:291 has 'daemon thread panicked' next to JOIN_PANIC. Use one transport_cause fn and JOIN_PANIC.",
+      "net_line_delta": -2,
+      "outcome": "open: run-phase-j.259.1"
+    },
+    {
+      "id": "W5-H1-F4",
+      "severity": "minor",
+      "location": "crates/sc-runtime/src/error.rs:84",
+      "summary": "Owner question: RuntimeError Clone/PartialEq/Eq is not recorded, and forces the Arc plus a lossy hand-written PartialEq on IoCause. Record it or drop it (semver-major).",
+      "net_line_delta": -10,
+      "outcome": "open: run-phase-j.259.3"
+    },
+    {
+      "id": "W5-H1-F5",
+      "severity": "minor",
+      "location": "crates/sc-runtime/src/builder.rs:367",
+      "summary": "Explicit drops repeat declaration order (REQ-RT-0026).",
+      "net_line_delta": -3,
+      "outcome": "declined"
+    },
+    {
+      "id": "W5-H1-F6",
+      "severity": "important",
+      "location": "sc-lint.toml:105",
+      "summary": "sc-lint.toml cites X3 for the hexide-testing dev-dep exemption, but exception.yaml's X3 is store-sqlite. Add X5 (likely moot once run-rm8m lands).",
+      "net_line_delta": 0,
+      "outcome": "open: run-rm8m"
+    }
+  ],
+  "net_line_delta": -37
+}

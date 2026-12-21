@@ -1,0 +1,83 @@
+{
+  "reviewer": "hexide-bd-reviewer-aggressive",
+  "mode": "aggressive",
+  "scope": [
+    "sc-runtime-desktop",
+    "template daemon process boundary"
+  ],
+  "frozen_head": "851bf88d876f03c3875014fa485fcc2bd7677ca6",
+  "crates": [
+    {
+      "crate": "sc-runtime-desktop",
+      "lines": 223,
+      "limit": 180
+    }
+  ],
+  "findings": [
+    {
+      "id": "W6-H3-F1",
+      "severity": "important",
+      "location": "main.rs:36",
+      "summary": "Violation: the CLI installs a second set of signal handlers just to cancel cron early (from .250). An embedded (desktop) daemon doesn't get it, so cron runs through the drain there. Move the early cancel onto the shared sc-runtime stop path; may need an sc-runtime hook (question).",
+      "net_line_delta": -40,
+      "outcome": "open: run-phase-j.267.2"
+    },
+    {
+      "id": "W6-H3-F2",
+      "severity": "important",
+      "location": "composition.rs:239",
+      "summary": "Violation: start() writes the secondary observability error to stderr instead of StartupError.secondary, so the desktop UI loses it.",
+      "net_line_delta": 0,
+      "outcome": "open: run-phase-j.267.2"
+    },
+    {
+      "id": "W6-H3-F3",
+      "severity": "important",
+      "location": "composition.rs:166",
+      "summary": "Violation: WORKER_JOIN_BOUND 31s is a third, comment-coupled copy of drain + backstop (also bridge.rs 45s, DAEMON_DRAIN_WINDOW). Needs a published drain bound (a new public item, so owner API approval).",
+      "net_line_delta": 0,
+      "outcome": "decision: run-phase-j.268"
+    },
+    {
+      "id": "W6-H3-F4",
+      "severity": "important",
+      "location": "bridge.rs:246",
+      "summary": "Violation: REQ-DSK-0004 AC (paused-clock fixture) is not met: the test only passes a ready-made 503 through. pyr's REQ-DSK-0004 amendment resolves it.",
+      "net_line_delta": 0,
+      "outcome": "resolved by REQ-DSK-0004 1.0.1 (#482)"
+    },
+    {
+      "id": "W6-H3-F5",
+      "severity": "important",
+      "location": "docs (REQ-DSK records)",
+      "summary": "Violation: REQ-DSK records lack the .244 SIGTERM text and the 45s stop deadline (.207). That is 259.5 records work, not yet merged.",
+      "net_line_delta": 0,
+      "outcome": "open: run-phase-j.259.5"
+    },
+    {
+      "id": "W6-H3-F6",
+      "severity": "important",
+      "location": "bridge.rs:37",
+      "summary": "Duplicate attached-bridge constructor (bridge.rs:37/72), bringing the crate back to 220 once removed.",
+      "net_line_delta": -3,
+      "outcome": "open: run-phase-j.267.2"
+    },
+    {
+      "id": "W6-H3-F7",
+      "severity": "minor",
+      "location": "plugin.rs:48",
+      "summary": "Question: an exit request during an unbounded hosted startup finds no managed Bridge, so a hosted daemon can be orphaned.",
+      "net_line_delta": 0,
+      "outcome": "declined"
+    },
+    {
+      "id": "W6-H3-F8",
+      "severity": "minor",
+      "location": "main.rs:30",
+      "summary": "Desktop main.rs double config load and a duplicated OpError formatting.",
+      "net_line_delta": -4,
+      "outcome": "open: run-phase-j.267.2"
+    }
+  ],
+  "net_line_delta": -47
+}

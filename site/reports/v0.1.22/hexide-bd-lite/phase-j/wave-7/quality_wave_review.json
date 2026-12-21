@@ -1,75 +1,77 @@
 {
- "reviewer": "quality-mgr",
- "mode": "quality",
- "scope": "phase-j wave 7 (run-phase-j.267)",
- "frozen_head": "71298b569f63e9267c0e92acc000885dcbe664cb",
- "crates": [
-  {
-   "crate": "sc-runtime",
-   "production_lines": 1249,
-   "limit": 1235
-  },
-  {
-   "crate": "sc-runtime-desktop",
-   "production_lines": 217,
-   "limit": 180
-  },
-  {
-   "crate": "sc-transport",
-   "production_lines": 970,
-   "limit": 1024
-  }
- ],
- "findings": [
-  {
-   "id": "run-phase-j.284",
-   "severity": "important",
-   "location": "tests/integration/generation/test_observability.py:217",
-   "summary": "The removal of template/crates/daemon/src/agent_error.rs (bead .281) left a stale consumer: test_agent_error_inventory still runs the generated `--lib` test `agent_error::tests::operation_remains_prim",
-   "net_line_delta": 0
-  },
-  {
-   "id": "run-phase-j.285",
-   "severity": "important",
-   "location": "docs/plans/phase-j/plan.toml:91",
-   "summary": "`scripts/check_crate_budgets.py docs/plans/phase-j/plan.toml` (the crate-budgets gate in sc-lint.toml) reports OVER at 71298b56: sc-runtime 1249/1235 (+14) and sc-runtime-desktop 217/180 (+37). sc-lin",
-   "net_line_delta": -9
-  },
-  {
-   "id": "run-phase-j.286",
-   "severity": "minor",
-   "location": "tests/unit/boundaries/test_facade_matches_pub_use.py:290",
-   "summary": "The facade test's new `published` filter is dead: `package.get('publish') is not False` is always true because cargo metadata reports `publish: []` for `publish = false` (null by default), so no manif",
-   "net_line_delta": -17
-  },
-  {
-   "id": "run-phase-j.287",
-   "severity": "minor",
-   "location": "boundaries/sc-transport/sc-transport.toml:8",
-   "summary": "The sc-transport manifest prose contradicts its own allowed_dependents: line 24 lists sc-runtime-desktop and sc-runtime, but notes (line 8) say 'v0.1 allowed dependent is sc-runtime, named once that p",
-   "net_line_delta": 0
-  },
-  {
-   "id": "run-phase-j.288",
-   "severity": "minor",
-   "location": "crates/sc-transport/src/error.rs:184",
-   "summary": "TransportError::subject() returns an empty String as 'no subject', which collides with a real empty subject: Display keeps the separator (test error.rs:554 empty_validation_subjects_keep_the_separator",
-   "net_line_delta": 4
-  },
-  {
-   "id": "run-phase-j.289",
-   "severity": "minor",
-   "location": "docs/sc-runtime-desktop/requirements.md:111",
-   "summary": "The record says DESKTOP.HOST_FAILED is reserved for a panicked host task and a host that ended Ok before binding, with the panic text as its cause; bridge.rs:177-186 `joined` also returns host_failed(",
-   "net_line_delta": 1
-  },
-  {
-   "id": "run-phase-j.290",
-   "severity": "minor",
-   "location": "crates/sc-transport/src/error.rs:296",
-   "summary": "`#[cfg_attr(all(unix, not(test)), allow(dead_code))]` on missing_tcp_port() is a bare suppression with no reason, while the same file uses `expect(dead_code, reason = ...)` at lines 364-368 and 379-38",
-   "net_line_delta": 0
-  }
- ],
- "net_line_delta": -21
+  "reviewer": "quality-mgr",
+  "mode": "quality",
+  "scope": [
+    "phase-j wave 7 (run-phase-j.267)"
+  ],
+  "frozen_head": "71298b569f63e9267c0e92acc000885dcbe664cb",
+  "crates": [
+    {
+      "crate": "sc-runtime",
+      "lines": 1249,
+      "limit": 1235
+    },
+    {
+      "crate": "sc-runtime-desktop",
+      "lines": 217,
+      "limit": 180
+    },
+    {
+      "crate": "sc-transport",
+      "lines": 970,
+      "limit": 1024
+    }
+  ],
+  "findings": [
+    {
+      "id": "run-phase-j.284",
+      "severity": "important",
+      "location": "tests/integration/generation/test_observability.py:217",
+      "summary": "The removal of template/crates/daemon/src/agent_error.rs (bead .281) left a stale consumer: test_agent_error_inventory still runs the generated `--lib` test `agent_error::tests::operation_remains_prim",
+      "net_line_delta": 0
+    },
+    {
+      "id": "run-phase-j.285",
+      "severity": "important",
+      "location": "docs/plans/phase-j/plan.toml:91",
+      "summary": "`scripts/check_crate_budgets.py docs/plans/phase-j/plan.toml` (the crate-budgets gate in sc-lint.toml) reports OVER at 71298b56: sc-runtime 1249/1235 (+14) and sc-runtime-desktop 217/180 (+37). sc-lin",
+      "net_line_delta": -9
+    },
+    {
+      "id": "run-phase-j.286",
+      "severity": "minor",
+      "location": "tests/unit/boundaries/test_facade_matches_pub_use.py:290",
+      "summary": "The facade test's new `published` filter is dead: `package.get('publish') is not False` is always true because cargo metadata reports `publish: []` for `publish = false` (null by default), so no manif",
+      "net_line_delta": -17
+    },
+    {
+      "id": "run-phase-j.287",
+      "severity": "minor",
+      "location": "boundaries/sc-transport/sc-transport.toml:8",
+      "summary": "The sc-transport manifest prose contradicts its own allowed_dependents: line 24 lists sc-runtime-desktop and sc-runtime, but notes (line 8) say 'v0.1 allowed dependent is sc-runtime, named once that p",
+      "net_line_delta": 0
+    },
+    {
+      "id": "run-phase-j.288",
+      "severity": "minor",
+      "location": "crates/sc-transport/src/error.rs:184",
+      "summary": "TransportError::subject() returns an empty String as 'no subject', which collides with a real empty subject: Display keeps the separator (test error.rs:554 empty_validation_subjects_keep_the_separator",
+      "net_line_delta": 4
+    },
+    {
+      "id": "run-phase-j.289",
+      "severity": "minor",
+      "location": "docs/sc-runtime-desktop/requirements.md:111",
+      "summary": "The record says DESKTOP.HOST_FAILED is reserved for a panicked host task and a host that ended Ok before binding, with the panic text as its cause; bridge.rs:177-186 `joined` also returns host_failed(",
+      "net_line_delta": 1
+    },
+    {
+      "id": "run-phase-j.290",
+      "severity": "minor",
+      "location": "crates/sc-transport/src/error.rs:296",
+      "summary": "`#[cfg_attr(all(unix, not(test)), allow(dead_code))]` on missing_tcp_port() is a bare suppression with no reason, while the same file uses `expect(dead_code, reason = ...)` at lines 364-368 and 379-38",
+      "net_line_delta": 0
+    }
+  ],
+  "net_line_delta": -21
 }

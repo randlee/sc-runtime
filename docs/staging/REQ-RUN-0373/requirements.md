@@ -1,9 +1,9 @@
 # Requirement: Release `0.7.0`: npm package and crates published
 
 **Status:** Active  
-**Version:** 1.0.0  
+**Version:** 1.1.0  
 **Created:** 2026-12-19  
-**Last Updated:** 2026-12-19  
+**Last Updated:** 2026-12-20  
 **Owner:** Rand Lee  
 
 ---
@@ -17,7 +17,7 @@
 **MUST statements:**
 
 - The npm package `sc-runtime-ui` MUST be published at version `0.7.0` through the `npm` channel.
-- Every workspace crate, including `sc-runtime-desktop`, MUST be published to crates.io at version `0.7.0` in the same release as `sc-runtime-ui`.
+- Every published crate of the [REQ-RUN-0001](../REQ-RUN-0001/requirements.md) member table (members with `publish = false` excluded), including `sc-runtime-desktop`, MUST be published to crates.io at version `0.7.0` in the same release as `sc-runtime-ui`.
 
 **MUST NOT statements:**
 

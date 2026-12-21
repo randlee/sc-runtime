@@ -192,10 +192,15 @@ ADR-RUN-0203 and ADR-RUN-0402 `Active`.
 | Id | Title | Status |
 |---|---|---|
 | ADR-RUN-0001 | Framework instantiates, project wires; no command registry | Active |
+| ADR-RUN-0028 | `Daemon::builder()` is the single assembly point | Active |
 | ADR-RUN-0002 | Thin template; crates published and named by version | Active |
+| ADR-RUN-0031 | Template in the same repository; generated manifests name crates by version | Active |
+| ADR-RUN-0032 | Placement rule for new code: crate or template | Active |
+| ADR-RUN-0033 | Release workflows are sc-publish kit output | Active |
 | ADR-RUN-0003 | Crate dependency graph and the `server` cargo feature | Active |
 | ADR-RUN-0004 | `sc-observability` is initialised by the project, not wrapped | Active |
 | ADR-RUN-0005 | Lint and `just` infrastructure belong to sc-lint | Active |
+| ADR-RUN-0029 | This repository's own crates are linted by the standard sc-lint setup | Active |
 | ADR-RUN-0006 | Library errors are typed values; no public panics | Active |
 | ADR-RUN-0007 | Async end to end on Tokio; `sc-config` is synchronous | Active |
 | ADR-RUN-0008 | Requirements must mean less code; prefer standard designs | Active |
@@ -206,6 +211,7 @@ ADR-RUN-0203 and ADR-RUN-0402 `Active`.
 | ADR-RUN-0015 | Benchmark campaigns in a controlled environment | Active |
 | ADR-RUN-0201 | Daemon owns the database; all clients use HTTP | Active |
 | ADR-RUN-0202 | One Axum router carries REST, OpenAPI and MCP | Active |
+| ADR-RUN-0030 | rmcp is pinned to a minor version, and `mcpkit-axum` and `aide` are not used | Active |
 | ADR-RUN-0203 | Library versions on one router; one struct for both schemas | Active |
 | ADR-RUN-0204 | The CLI auto-starts the daemon, launched as launchd would | Deferred — post-core application layer |
 | ADR-RUN-0301 | One store crate per database backend | Active |
@@ -313,15 +319,20 @@ This documentation amendment claims no implementation, QA or publication pass.
 ## ADR-RUN-0001: Framework instantiates, project wires; no command registry
 
 **Status:** Active  
+**Version:** 1.2.0  
 **Decision Date:** 2026-09-19  
-**Source:** sc-runtime design, 2026-09-19: the principle was stated by the owner; replacing the command registry with shared service functions is a design recommendation accepted for sprint planning  
-**Amends:** SC scaffold ADR-013 (single assembly point / command registry)  
 
 ### Context
 
-`sc-runtime` is a `cargo-generate` template plus five published library crates
-(`sc-config`, `sc-transport`, `sc-command`, `sc-runtime`, `sc-cron`) that together give a
-new project a working daemon: an Axum HTTP server, an MCP server (the `rmcp`
+Source: sc-runtime design, 2026-09-19: the principle was stated by the owner;
+replacing the command registry with shared service functions is a design
+recommendation accepted for sprint planning. This ADR amends SC scaffold
+ADR-013 (single assembly point / command registry). The single assembly point
+is recorded in [ADR-RUN-0028](architecture.md).
+
+`sc-runtime` is a `cargo-generate` template plus the published library crates
+of the workspace (the member table of [REQ-RUN-0001](staging/REQ-RUN-0001/requirements.md))
+that together give a new project a working daemon: an Axum HTTP server, an MCP server (the `rmcp`
 crate), a clap CLI and sqlx stores. Every operation of such a project must be
 reachable from three surfaces: a REST route, an MCP tool and a CLI command.
 
@@ -348,31 +359,25 @@ command is. A project could then do only what the wrappers expose.
    command (`cli` crate, clap derive) MUST each be written with that library's
    own derive or macro. Each MUST only deserialise into the `api-types` struct
    and call the service function (the CLI reaches it over HTTP).
-3. `sc_runtime::Daemon::builder()` in `crates/sc-runtime` is the single
-   assembly point. It MUST do assembly only, in this order: take the config the
-   project already loaded; resolve the instance root and take the
-   `<instance-root>/daemon.lock` singleton; call the project's stores closure;
-   merge the project's router, the OpenAPI document route, a health route and
-   the MCP service if one was given; bind the listener through `sc-transport`
-   and serve with graceful shutdown on SIGINT and SIGTERM.
+3. Moved to [ADR-RUN-0028](architecture.md): the single assembly point.
 4. The workspace library crates MUST NOT contain a command registry, a proc-macro,
    a code generator, or a public type that wraps or re-exports an Axum, rmcp or
-   sqlx type.
-5. The project MUST pass the builder an ordinary `utoipa_axum::OpenApiRouter`
-   and, optionally, an ordinary rmcp service, each returned from a closure.
-6. `Stores` is a plain struct defined by the project. `sc-runtime` MUST NOT
-   inspect it; it MUST only hand the value returned by the stores closure to
-   the project's routes closure and MCP closure.
+   sqlx type. Excepted: `sc-command`'s `Ops::add`, `Built` and `Surfaces`, the
+   bounded exception that [ADR-CMD-0002](sc-command/architecture.md) names.
+   They keep no operation registry beyond that exception's name-uniqueness set,
+   and `Built` hands back utoipa-axum's `OpenApiRouter` and rmcp's `ToolRouter`
+   unwrapped. Also excepted: `sc-record-attr`, the one proc-macro crate, a
+   no-op stand-in for the `sc_lint` record attribute
+   ([REQ-RUN-0001](staging/REQ-RUN-0001/requirements.md) member table;
+   decision run-phase-j.275).
+5. Moved to [ADR-RUN-0028](architecture.md).
+6. Moved to [ADR-RUN-0028](architecture.md).
 
-`<instance-root>` is the per-application, per-user directory resolved by
-sc-transport, or an explicitly supplied path; its default location is
-undecided ([REQ-TRN-0002](sc-transport/requirements.md)).
+### Rationale
 
-The builder method names are `stores`, `routes`, `mcp`, and `run`.
-`Daemon::builder` takes `&sc_transport::AppName`. v0.1 binds exactly one
-listener. `TransportConfig` is `#[non_exhaustive]` and has no
-`additional_endpoints` field ([REQ-RT-0001](sc-runtime/requirements.md)).
-There is one `axum::Router`, served on that listener.
+Each library keeps its own derive or macro, so a project can do anything Axum,
+rmcp or clap can do, and this repository maintains no wrapper types, macro or
+code generator.
 
 ### Consequences
 
@@ -399,7 +404,7 @@ sc-lint project and is not built in this repository
 
 ### Implementation
 
-**Enforced by:** `arch-qa` review of each change against the six points above.
+Enforced by: `arch-qa` review of each change against the points above and [ADR-RUN-0028](architecture.md).
 That review is the mechanism for point 4's ban on public types that wrap or
 re-export an Axum, rmcp or sqlx type, because `sc-lint-boundary` has no
 wrapper-type analysis; [NFR-RUN-0003](requirements.md) (the repository contains no command
@@ -416,6 +421,7 @@ crate's exported items a visible manifest change for that review.
   macro system, generator or wrapper type.
 - [REQ-RUN-0201](requirements.md): one operation reaches SQL from REST, MCP and the CLI only
   through one service function.
+- [ADR-RUN-0028](architecture.md): the single assembly point, split from this ADR (points 3, 5 and 6).
 - [REQ-RT-0001](sc-runtime/requirements.md): the builder and its fixed step order.
 - [REQ-RT-0003](sc-runtime/requirements.md): `Stores` is an opaque generic parameter.
 - [REQ-TRN-0002](sc-transport/requirements.md): how `sc-transport` resolves the instance
@@ -423,14 +429,95 @@ crate's exported items a visible manifest change for that review.
 
 ---
 
+## ADR-RUN-0028: `Daemon::builder()` is the single assembly point
+
+**Status:** Active  
+**Version:** 1.1.0  
+**Created:** 2026-12-20  
+**Last Updated:** 2026-12-20  
+**Owner:** sc-runtime maintainers  
+**Decision Date:** 2026-09-19  
+
+### Context
+
+Split from [ADR-RUN-0001](architecture.md) points 3, 5 and 6 (sc-runtime
+design, 2026-09-19), which amend SC scaffold ADR-013.
+
+A new project's daemon must be put together from the config the project
+loaded, the `<instance-root>/daemon.lock` singleton, the project's stores, its
+routes and MCP service, and a listener. The earlier scaffold plan called for a
+single assembly point where the daemon is put together, and also for a typed
+command registry; ADR-RUN-0001 keeps the single assembly point and drops the
+registry. The problem is where and how that assembly happens when the
+framework must not stand between the project and Axum or rmcp: no wrapper
+types, and no framework opinion about the project's stores.
+
+### Decision
+
+1. `sc_runtime::Daemon::builder()` in `crates/sc-runtime` is the single
+   assembly point. It MUST do assembly only, in this order: take the config the
+   project already loaded; resolve the instance root and take the
+   `<instance-root>/daemon.lock` singleton; call the project's stores closure;
+   merge the project's router, the OpenAPI document route, a health route and
+   the MCP service if one was given; bind the listener through `sc-transport`
+   and serve with graceful shutdown on SIGINT and SIGTERM.
+2. The project MUST pass the builder an ordinary `utoipa_axum::OpenApiRouter`
+   and, optionally, an ordinary rmcp service, each returned from a closure.
+3. `Stores` is a plain struct defined by the project. `sc-runtime` MUST NOT
+   inspect it; it MUST only hand the value returned by the stores closure to
+   the project's routes closure and MCP closure.
+
+`<instance-root>` is the per-application, per-user directory resolved by
+sc-transport, or an explicitly supplied path; its default location is
+undecided ([REQ-TRN-0002](sc-transport/requirements.md)).
+
+The builder's signature and methods are recorded in
+[ADR-RT-0001](sc-runtime/staging/ADR-RT-0001/architecture.md) and
+[ADR-RT-0005](sc-runtime/staging/ADR-RT-0005/architecture.md). v0.1 binds exactly one
+listener. `TransportConfig` is `#[non_exhaustive]` and has no
+`additional_endpoints` field ([REQ-RT-0001](sc-runtime/requirements.md)).
+There is one `axum::Router`, served on that listener.
+
+### Rationale
+
+One place assembles the daemon in a fixed order, and the project hands it
+ordinary Axum and rmcp values, so the framework adds no wrapper around those
+libraries and never looks inside the project's `Stores`.
+
+### Consequences
+
+Positive: the project's router, MCP service and `Stores` stay ordinary Rust
+values that the project builds with each library's own API, and every daemon
+starts in the same order.
+
+Negative: the project cannot change the assembly order, and v0.1 serves one
+`axum::Router` on exactly one listener.
+
+### Alternatives Considered
+
+- A typed command registry from which the framework generates the REST, MCP
+  and CLI adapters and assembles the daemon. Rejected in
+  [ADR-RUN-0001](architecture.md) because it needs wrapper types and a
+  generator maintained here, and limits projects to what the wrappers expose.
+
+### Related Documents
+
+- [ADR-RUN-0001](architecture.md): operations, the three surfaces and no command registry; this ADR was split from it.
+- [REQ-RT-0001](sc-runtime/requirements.md): the builder and its fixed step order.
+- [REQ-RT-0003](sc-runtime/requirements.md): `Stores` is an opaque generic parameter.
+- [REQ-TRN-0002](sc-transport/requirements.md): instance root resolution.
+
+---
+
 ## ADR-RUN-0002: Thin template; crates published and named by version
 
 **Status:** Active  
+**Version:** 1.1.0  
 **Decision Date:** 2026-09-19  
-**Amended:** 2026-10-24 (sprint a-7), points 7–9, the publish and release contract  
-**Source:** sc-runtime design, 2026-09-19: independent crates stated by the owner; one repository with crates.io versions is a design recommendation accepted for sprint planning. Replaces an earlier scaffold plan of path dependencies extracted later. The review check in point 6 is decided in this document. Points 7–9 are decided in sprint a-7  
 
 ### Context
+
+Source: sc-runtime design, 2026-09-19: independent crates stated by the owner; one repository with crates.io versions is a design recommendation accepted for sprint planning. Replaces an earlier scaffold plan of path dependencies extracted later. Amended 2026-10-24 (sprint a-7). Split on 2026-12-20 (decision run-phase-j.275, at most four MUST statements per record): points 3-5 moved to [ADR-RUN-0031](#adr-run-0031-template-in-the-same-repository-generated-manifests-name-crates-by-version), point 6 to [ADR-RUN-0032](#adr-run-0032-placement-rule-for-new-code-crate-or-template), points 7-9 to [ADR-RUN-0033](#adr-run-0033-release-workflows-are-sc-publish-kit-output).
 
 `sc-runtime` delivers reusable code to projects in two ways: as a
 `cargo-generate` template rendered once into a new project, and as library
@@ -450,6 +537,70 @@ path: every fix would have to be re-applied by hand in every project.
    Cargo workspace of the repository `randlee/sc-runtime`.
 2. Each crate MUST be published separately to crates.io with its own version,
    README and tests, and MUST be usable without the template.
+3. Moved to [ADR-RUN-0031](#adr-run-0031-template-in-the-same-repository-generated-manifests-name-crates-by-version).
+4. Moved to [ADR-RUN-0031](#adr-run-0031-template-in-the-same-repository-generated-manifests-name-crates-by-version).
+5. Moved to [ADR-RUN-0031](#adr-run-0031-template-in-the-same-repository-generated-manifests-name-crates-by-version).
+6. Moved to [ADR-RUN-0032](#adr-run-0032-placement-rule-for-new-code-crate-or-template).
+7. Moved to [ADR-RUN-0033](#adr-run-0033-release-workflows-are-sc-publish-kit-output).
+8. Moved to [ADR-RUN-0033](#adr-run-0033-release-workflows-are-sc-publish-kit-output).
+9. Moved to [ADR-RUN-0033](#adr-run-0033-release-workflows-are-sc-publish-kit-output).
+
+### Rationale
+
+Published crates can be upgraded with `cargo update`, while code copied into a
+project cannot; separate crates are usable by programs that are not
+sc-runtime daemons.
+
+### Consequences
+
+Positive: generated projects pick up fixes with `cargo update`, and any crate
+can move to its own repository later without an API change.
+
+Negative: publishing becomes part of every release, and each crate's public
+API is a semver contract from `v0.1.0`.
+
+### Alternatives Considered
+
+- Path dependencies copied into each generated project, extracted later.
+  Rejected because copied code can never be upgraded.
+- One monolithic `sc-runtime` crate. Rejected because config loading, the
+  transport and the response envelope are useful to programs that are not
+  sc-runtime daemons, and a CLI would have to link the daemon's dependencies.
+
+### Implementation
+
+Enforced by: `req-qa` on [REQ-RUN-0001](requirements.md) (point 1: the member-table crates
+under `crates/` in one workspace); `req-qa` on
+[REQ-RUN-0002](requirements.md) (point 2: each crate builds, tests and publishes on its
+own).
+
+### Related Documents
+
+- [REQ-RUN-0001](requirements.md): one repository, one workspace, the member-table crates.
+- [REQ-RUN-0002](requirements.md): each crate builds, tests and publishes on its own.
+- [ADR-RUN-0031](#adr-run-0031-template-in-the-same-repository-generated-manifests-name-crates-by-version), [ADR-RUN-0032](#adr-run-0032-placement-rule-for-new-code-crate-or-template), [ADR-RUN-0033](#adr-run-0033-release-workflows-are-sc-publish-kit-output): former points 3-9.
+
+---
+
+## ADR-RUN-0031: Template in the same repository; generated manifests name crates by version
+
+**Status:** Active  
+**Version:** 1.0.0  
+**Decision Date:** 2026-09-19  
+
+### Context
+
+Source: sc-runtime design, 2026-09-19 (one repository with crates.io versions, a design recommendation accepted for sprint planning). Split from [ADR-RUN-0002](#adr-run-0002-thin-template-crates-published-and-named-by-version) points 3-5 on 2026-12-20; the point numbers are kept.
+
+The problem is where the template lives relative to the crates, and how a
+generated project names the crates. The template and the crates change
+together: a crate API change is followed by a template change. Template CI must be able to test the template against the
+crates. A generated project must still depend on the crates in a way that can
+be upgraded, and the template's files are `cargo-generate` sources with
+placeholders, not compilable Rust until rendered.
+
+### Decision
+
 3. `template/` MUST live in the same repository as the crates, so that
    template CI can test the template against the crates at the same commit.
    `template/` MUST NOT be a member of the root Cargo workspace, because its
@@ -461,12 +612,120 @@ path: every fix would have to be re-applied by hand in every project.
 5. Before the first publish, and when testing unreleased changes, a
    `[patch.crates-io]` entry or a git tag MAY stand in for the published
    version.
+
+### Rationale
+
+One repository lets a crate change and its template change land and be tested
+in one commit, and a crates.io version requirement keeps every generated
+project upgradeable by `cargo update`.
+
+### Consequences
+
+Positive: template CI tests the template against the crates at the same
+commit, and rendered manifests carry no checkout path.
+
+Negative: Open: point 3's same-commit testing needs a generated project to resolve
+the crates of the [REQ-RUN-0001](staging/REQ-RUN-0001/requirements.md) member table from the checked-out `crates/` directory and not from
+crates.io. Who writes the `[patch.crates-io]` entry that does this (a template
+option, the driver `scripts/new_project.py`, or the CI workflow) is undecided
+([REQ-RUN-0003](requirements.md)). The release run of the fixture matrix
+resolves the crates from crates.io ([REQ-RUN-0702](requirements.md)), so that
+run tests the published versions and not the same commit.
+
+### Alternatives Considered
+
+- One repository per crate from day one. Rejected because a change that
+  touches a crate and the template together could no longer be made and
+  tested in one commit.
+- Path dependencies copied into each generated project. Rejected because
+  copied code can never be upgraded.
+
+### Implementation
+
+Enforced by: `req-qa` on [REQ-RUN-0001](requirements.md) (point 3: `template/`
+outside the workspace); `req-qa` on [REQ-RUN-0003](requirements.md) (points 4 and 5:
+rendered `Cargo.toml` files contain version requirements and no `path =` entry
+for these crates); the fixture matrix ([REQ-RUN-0701](requirements.md)).
+
+### Related Documents
+
+- [ADR-RUN-0002](#adr-run-0002-thin-template-crates-published-and-named-by-version): the crates; this record is its former points 3-5.
+- [REQ-RUN-0003](requirements.md): generated projects name the crates by version, never by path.
+- [REQ-RUN-0702](requirements.md): the release resolves the crates from crates.io.
+
+---
+
+## ADR-RUN-0032: Placement rule for new code: crate or template
+
+**Status:** Active  
+**Version:** 1.0.0  
+**Decision Date:** 2026-09-19  
+
+### Context
+
+Source: sc-runtime design, 2026-09-19; the review check in point 6 is decided in this document. Split from [ADR-RUN-0002](#adr-run-0002-thin-template-crates-published-and-named-by-version) point 6 on 2026-12-20; the point number is kept.
+
+Code rendered from the template belongs to the project and cannot be upgraded
+from here, while code in a crate is upgraded with `cargo update`. New code has
+to go to one of the two, and a template that grows freezes more code into
+every project.
+
+### Decision
+
 6. Placement rule for new code: code that should improve across all projects
    MUST go in a crate; code a project will want to edit MUST go in the
    template. Check, decided in this document: a change that adds Rust code
    under `template/` other than the example operation, the wiring of routes,
    MCP tools, CLI commands and stores, or configuration MUST state in its
    sprint document why that code cannot live in a crate.
+
+### Rationale
+
+Code every project should keep improving stays upgradeable in a crate, and
+the template holds only what a project will edit.
+
+### Consequences
+
+Positive: the template stays small, which keeps the fixture matrix (one
+generated project per answers fixture) cheap to run.
+
+Negative: a change that adds other Rust code under `template/` costs a written
+justification in its sprint document and an `arch-qa` review.
+
+### Alternatives Considered
+
+- Copying reusable code into the template. Rejected because copied code can
+  never be upgraded: every fix would have to be re-applied by hand in every
+  project.
+
+### Implementation
+
+Enforced by: `arch-qa` review of the sprint document for point 6.
+
+### Related Documents
+
+- [ADR-RUN-0002](#adr-run-0002-thin-template-crates-published-and-named-by-version): the crates; this record is its former point 6.
+
+---
+
+## ADR-RUN-0033: Release workflows are sc-publish kit output
+
+**Status:** Active  
+**Version:** 1.0.0  
+**Decision Date:** 2026-10-24  
+
+### Context
+
+Source: sprint a-7 amendment of [ADR-RUN-0002](#adr-run-0002-thin-template-crates-published-and-named-by-version), 2026-10-24: points 7-9, the publish and release contract. Split from ADR-RUN-0002 on 2026-12-20; the point numbers are kept.
+
+The problem is who owns the release workflows and what a GitHub Release
+carries. Every release publishes the crates in order, after version and
+visibility checks and with publication authorization. The pinned sc-publish kit's
+`install.py` writes the release workflows and scripts that do this. A release
+workflow written or edited by hand could skip those checks.
+
+### Decision
+
 7. `install.py` from the pinned sc-publish kit is the only owner of release
    workflows. The authored release inputs are `release/sc-publish-pin.toml`,
    `release/sc-publish-consumer-input.json`, and
@@ -482,60 +741,32 @@ path: every fix would have to be re-applied by hand in every project.
    sc-runtime ships crates, the template and the sc-config wheel, and no
    release binaries.
 
-**OPEN:** point 3's same-commit testing needs a generated project to resolve
-the four crates from the checked-out `crates/` directory and not from
-crates.io. Who writes the `[patch.crates-io]` entry that does this (a template
-option, the driver `scripts/new_project.py`, or the CI workflow) is undecided
-([REQ-RUN-0003](requirements.md)). The release run of the fixture matrix
-resolves the crates from crates.io ([REQ-RUN-0702](requirements.md)), so that
-run tests the published versions and not the same commit.
+### Rationale
+
+One owner of release workflows, the pinned kit, keeps its version and
+visibility checks and publication authorization binding on every release.
 
 ### Consequences
 
-Generated projects pick up fixes with `cargo update`. The template stays
-small, which keeps the fixture matrix (one generated project per answers
-fixture) cheap to run. Publishing becomes part of every release, and each
-crate's public API is a semver contract from `v0.1.0`. Any crate can move to
-its own repository later without an API change. The `v0.1.0` GitHub Release
-carries the workspace source archive from point 9 and no release binaries.
-Release workflow files stay kit output.
+Positive: release workflow files stay kit output, and the GitHub Release
+carries GitHub's automatic source archive and no release binaries.
+
+Negative: any change to a release workflow waits on a new kit version and a
+re-run of `install.py`.
 
 ### Alternatives Considered
 
-- Path dependencies copied into each generated project, extracted later.
-  Rejected because copied code can never be upgraded.
-- One monolithic `sc-runtime` crate. Rejected because config loading, the
-  transport and the response envelope are useful to programs that are not
-  sc-runtime daemons, and a CLI would have to link the daemon's dependencies.
-- One repository per crate from day one. Rejected because a change that
-  touches a crate and the template together could no longer be made and
-  tested in one commit.
+- A hand-authored publish workflow such as `.github/workflows/crates-publish.yml`.
+  Rejected because it would bypass the kit's version and visibility checks
+  and publication authorization.
 
 ### Implementation
 
-**Enforced by:** `req-qa` on [REQ-RUN-0001](requirements.md) (points 1 and 3: four crates
-under `crates/` in one workspace, `template/` outside it); `req-qa` on
-[REQ-RUN-0002](requirements.md) (point 2: each crate builds, tests and publishes on its
-own); `req-qa` on [REQ-RUN-0003](requirements.md) (points 4 and 5: rendered `Cargo.toml`
-files contain version requirements and no `path =` entry for these crates);
-the fixture matrix ([REQ-RUN-0701](requirements.md)), which generates and tests a project
-per fixture on every change; `arch-qa` review of the sprint document for
-point 6. Points 7–9 are the sprint a-7 amendment: `install.py` output under
-`.github/workflows/release*.yml`, an empty `release_binaries` array, and the
-linux `release_targets` row in `release/sc-publish-consumer-input.json`.
+Enforced by: `install.py` output under `.github/workflows/release*.yml`, an
+empty `release_binaries` array, and the linux `release_targets` row in
+`release/sc-publish-consumer-input.json`.
 
-### Related Documents
-
-- [REQ-RUN-0001](requirements.md): one repository, one workspace, four crates, `template/`
-  outside the workspace.
-- [REQ-RUN-0002](requirements.md): each crate builds, tests and publishes on its own.
-- [REQ-RUN-0003](requirements.md): generated projects name the crates by version, never by
-  path.
-- [REQ-RUN-0702](requirements.md): the `v0.1.0` release publishes the crates.
-
----
-
-### Phase C shared-version release policy (owner correction, 2026-11-04)
+Phase C shared-version release policy (owner correction, 2026-11-04), retained as evidence:
 
 The owner stated: "I expect we will release all crates every release". Every
 public crate therefore participates in the same versioned release. Phase C
@@ -553,6 +784,12 @@ existing uniform-version model, so selective-publishing enhancement is not a
 C1 or release prerequisite. Existing version/visibility checks and publication
 authorization remain binding; no hand-written workflow bypass is allowed.
 
+### Related Documents
+
+- [ADR-RUN-0002](#adr-run-0002-thin-template-crates-published-and-named-by-version): the crates; this record is its former points 7-9.
+- [REQ-RUN-0702](requirements.md): the releases this kit publishes.
+
+---
 
 ## ADR-RUN-0003: Crate dependency graph and the `server` cargo feature
 
@@ -837,10 +1074,12 @@ for the order in point 4.
 ## ADR-RUN-0005: Lint and `just` infrastructure belong to sc-lint
 
 **Status:** Active  
+**Version:** 1.1.0  
 **Decision Date:** 2026-09-19  
-**Source:** sc-runtime design, 2026-09-19: the shared `just` system and the inverted sc-lint hand-off stated by the owner. Sprint a-1 retired the placeholder `Justfile` and the prototype-handoff order and recorded the historical sc-lint 0.8.0 consumer install. The active consumer contract is the sc-lint version [REQ-RUN-0307](requirements.md) states. Point 6 (boundary manifests and `sc-lint-boundary` for this repository's own crates) is decided in this document
 
 ### Context
+
+Source: sc-runtime design, 2026-09-19: the shared `just` system and the inverted sc-lint hand-off stated by the owner. Sprint a-1 retired the placeholder `Justfile` and the prototype-handoff order and recorded the historical sc-lint 0.8.0 consumer install. The active consumer contract is the sc-lint version [REQ-RUN-0307](requirements.md) states. Former point 6 (the standard sc-lint setup for this repository's own crates) moved to [ADR-RUN-0029](#adr-run-0029-this-repositorys-own-crates-are-linted-by-the-standard-sc-lint-setup) on 2026-12-20.
 
 Every SC repository exposes the same base `just` commands, and Rust
 repositories run a standard sc-lint setup behind them; the sc-lint repository
@@ -854,12 +1093,19 @@ be upgraded.
 ### Decision
 
 1. `template/` MUST NOT contain copied maintainer lint/boundary configuration,
-   adapter-drift tooling, or `just` modules. The narrow fresh-install exception
+   adapter-drift tooling, or `just` modules, except the generated project's own `api_snapshots` test, `api_bless`
+   example and `api-bless`/`api-check` recipes (phase-j intent A5; decisions
+   run-phase-j.177 and run-phase-j.247). The narrow fresh-install exception
    below permits configuration-derived application boundary inventory and
-   the three REQ-RUN-0307 analyzer invocation declarations only. `sc-lint.toml` is the
+   the three REQ-RUN-0307 analyzer invocation declarations, and
+   `template/sc-lint.toml` may also hold the generated project's own
+   consumer-owned verification entries: the lint entries `fmt`, `clippy` and `view-build` and the test entries `workspace`, `schema-stale`, `ui-unit`, `ui-types` and `parity` (decision
+   run-phase-j.269). `sc-lint.toml` is the
    consumer pin. It is not a hand-written clippy, rustfmt, deny, or
    `boundaries/` policy.
-2. This repository MUST NOT build surface-snapshot or adapter-drift tooling.
+2. This repository MUST NOT build surface-snapshot or adapter-drift tooling,
+   except the generated project's own `api_snapshots` test, `api_bless`
+   example and `api-bless`/`api-check` recipes (phase-j intent A5).
 3. A generated project gets its `just` and lint install from sc-lint.
    The install command is `sc-lint init --just`. The template commits
    `template/sc-lint.toml`, with the `minimum_version` that
@@ -875,12 +1121,13 @@ be upgraded.
    There is no step that generates prototype repositories so the sc-lint team
    can build an install from them, and no later deletion of a placeholder
    `Justfile`.
-6. Decided in this document; the sc-runtime design does not state it: this
-   repository's own crates MUST be linted by the standard sc-lint setup,
-   including `sc-lint-boundary`, through `just lint`. `sc-lint-boundary`
-   enforces inter-crate edges and each crate's public facade list only
-   ([REQ-RUN-0005](requirements.md)). The single-crate command and its exit
-   codes are in the sprint a-1 evidence record.
+6. Moved to [ADR-RUN-0029](#adr-run-0029-this-repositorys-own-crates-are-linted-by-the-standard-sc-lint-setup).
+
+### Rationale
+
+sc-lint owns the lint rules and the `just` system, so a generated project that
+installs them from sc-lint upgrades with sc-lint, while a copy rendered by the
+template would freeze the rules of its birth date.
 
 ### Consequences
 
@@ -889,6 +1136,12 @@ pick that up from `sc-lint init` and nothing in this repository's hand-written
 lint policy changes, because the template does not carry one. The consumer
 pin is `template/sc-lint.toml`. Consumer-owned recipes survive a later init
 (amended 2026-12-07: `db-prepare` removed). a-6 owns the generated install.
+
+The cost: every lint or `just` change for a generated project waits on an
+sc-lint release, and a defective release blocks it; sc-lint 0.8.4 rejected a
+repeated `sc-lint init --just` on a customized consumer until 0.8.6 (see
+Implementation). Nothing in this repository keeps the REST, MCP and CLI views
+of an operation in step, beyond the generated project's own A5 snapshot test.
 
 ### Alternatives Considered
 
@@ -900,26 +1153,11 @@ pin is `template/sc-lint.toml`. Consumer-owned recipes survive a later init
 
 ### Implementation
 
-**Enforced by:** [NFR-RUN-0006](requirements.md), checked by inspecting the contents of
+Enforced by: [NFR-RUN-0006](requirements.md), checked by inspecting the contents of
 `template/` for lint configuration, boundary rules and `just` modules;
-`req-qa` on [REQ-RUN-0307](requirements.md) (the sc-lint consumer install); `req-qa` on
-[REQ-RUN-0005](requirements.md) for point 6.
+`req-qa` on [REQ-RUN-0307](requirements.md) (the sc-lint consumer install).
 
-### Related Documents
-
-- [REQ-RUN-0307](requirements.md): sc-lint consumer install, its minimum version and its recipe names.
-- [NFR-RUN-0006](requirements.md): the template carries no lint knowledge.
-- [REQ-RUN-0004](requirements.md): this repository's own `just lint`, `just test` and
-  `just new <dest>`.
-- [REQ-RUN-0381](staging/REQ-RUN-0381/requirements.md): boundary manifests for this repository's crates.
-- [REQ-RUN-0401](requirements.md): `answers.schema.json` is the versioned contract sc-lint
-  consumes.
-- [ADR-RUN-0401](architecture.md): the generation pipeline. The consumer install
-  is `sc-lint init --just`, owned by a-6, not a prototype handoff.
-
----
-
-### Phase C fresh-install qualification (2026-11-04)
+Phase C fresh-install qualification (2026-11-04), retained as evidence:
 
 The generated consumer needs its own default boundary policy: derive one active
 record per selected application crate, with outgoing `allowed_dependencies`
@@ -950,7 +1188,7 @@ reporting five steps. The bootstrap receipt, exact command argv and zero exit
 status for sc-boundary/sc-portability/sc-runtime are required evidence; TOML
 inspection alone cannot certify analyzer execution.
 
-**Historical 0.8.4 qualification:** the released binary rejected subsequent
+Historical 0.8.4 qualification: the released binary rejected subsequent
 `sc-lint init --just` after adding the three declarations/profiles and
 consumer `db-prepare`, with exit 3 and
 `CLI.SC_LINT_INTEGRATION_CONFLICT`. Release source
@@ -969,13 +1207,93 @@ recorded exit3, and config/Justfile/edited boundary policy stayed byte-exact.
 This remains historical 0.8.4 profile/preservation evidence, not an init
 success claim.
 
-**Released 0.8.6 repeat-init qualification:** the published
+Released 0.8.6 repeat-init qualification: the published
 `sc-lint_0.8.6_aarch64-apple-darwin.tar.gz` archive passed its published
 SHA-256. In an isolated consumer using the actual SDK profiles from
 `template/sc-lint.toml`, an `extra-db-prepare` recipe, and an edited external
 boundary policy, two native `sc-lint init --just` runs exited 0. Both runs
 reported the customized files as preserved, and SHA-256 snapshots of the
 configuration, Justfile, and policy were unchanged.
+
+### Related Documents
+
+- [REQ-RUN-0307](requirements.md): sc-lint consumer install, its minimum version and its recipe names.
+- [NFR-RUN-0006](requirements.md): the template carries no lint knowledge.
+- [REQ-RUN-0004](requirements.md): this repository's own `just lint`, `just test` and
+  `just new <dest>`.
+- [REQ-RUN-0381](staging/REQ-RUN-0381/requirements.md): boundary manifests for this repository's crates.
+- [REQ-RUN-0401](requirements.md): `answers.schema.json` is the versioned contract sc-lint
+  consumes.
+- [ADR-RUN-0401](architecture.md): the generation pipeline. The consumer install
+  is `sc-lint init --just`, owned by a-6, not a prototype handoff.
+- [ADR-RUN-0029](#adr-run-0029-this-repositorys-own-crates-are-linted-by-the-standard-sc-lint-setup): former point 6, the standard sc-lint setup for this repository's own crates.
+
+---
+
+## ADR-RUN-0029: This repository's own crates are linted by the standard sc-lint setup
+
+**Status:** Active  
+**Version:** 1.0.0  
+**Decision Date:** 2026-09-19  
+
+### Context
+
+Split from [ADR-RUN-0005](#adr-run-0005-lint-and-just-infrastructure-belong-to-sc-lint)
+point 6 on 2026-12-20 so that record keeps the template's lint install. The
+decision is made in this document; the sc-runtime design does not state it.
+
+ADR-RUN-0005 gives every generated project its lint and `just` install from
+sc-lint, the source of truth for both. This repository's own workspace crates
+still need lint rules and a check of their inter-crate edges and public
+facades. A hand-written lint and boundary policy for those crates would
+duplicate what sc-lint owns and would not change when sc-lint's rules change.
+
+### Decision
+
+This repository's own crates MUST be linted by the standard sc-lint setup,
+including `sc-lint-boundary`, through `just lint`. `sc-lint-boundary`
+enforces inter-crate edges and each crate's public facade list only
+([REQ-RUN-0005](requirements.md)). The single-crate command and its exit codes
+are in the sprint a-1 evidence record.
+
+### Rationale
+
+The repository that ships the sc-lint consumer install uses the same setup
+itself, so its crates follow the rules sc-lint owns and the boundary manifests
+under `boundaries/<crate>/` ([REQ-RUN-0381](staging/REQ-RUN-0381/requirements.md))
+are checked on every lint run.
+
+### Consequences
+
+Positive: a change to sc-lint's rules reaches this repository through the
+sc-lint version it pins, with no hand-written policy here to edit. Every
+addition to a crate's exported items is a visible boundary-manifest change.
+
+Negative: `sc-lint-boundary` checks inter-crate edges and the public facade
+list only; it has no wrapper-type analysis, so the ban on public types that
+wrap an Axum, rmcp or sqlx type ([ADR-RUN-0001](#adr-run-0001-framework-instantiates-project-wires-no-command-registry)
+point 4) still needs `arch-qa` review.
+
+### Alternatives Considered
+
+- A hand-written lint and boundary policy (clippy, rustfmt and deny
+  configuration and custom edge checks) for this repository's crates.
+  Rejected because it duplicates what sc-lint owns and does not pick up a
+  change to sc-lint's rules.
+
+### Implementation
+
+Enforced by: `req-qa` on [REQ-RUN-0005](requirements.md), and
+[REQ-RUN-0383](staging/REQ-RUN-0383/requirements.md) (the `just lint` run).
+
+### Related Documents
+
+- [ADR-RUN-0005](#adr-run-0005-lint-and-just-infrastructure-belong-to-sc-lint): the template's lint install; this record is its former point 6.
+- [REQ-RUN-0005](requirements.md): the edge table the boundary manifests encode.
+- [REQ-RUN-0381](staging/REQ-RUN-0381/requirements.md): boundary manifests for this repository's crates.
+- [REQ-RUN-0383](staging/REQ-RUN-0383/requirements.md): `just lint` runs `sc-lint-boundary`.
+
+---
 
 ## ADR-RUN-0006: Library errors are typed values; no public panics
 
@@ -1518,10 +1836,12 @@ test in [REQ-RT-0002](sc-runtime/requirements.md).
 ## ADR-RUN-0202: One Axum router carries REST, OpenAPI and MCP
 
 **Status:** Active  
+**Version:** 1.1.0  
 **Decision Date:** 2026-09-19  
-**Source:** sc-runtime design, 2026-09-19: MCP inside the daemon over HTTP, same binary and same port, stated by the owner; rmcp over `mcpkit-axum`, stateless mode, `utoipa` with `utoipa-axum`, and the rmcp minor pin are design recommendations accepted for sprint planning. The two facts the design marks as unverified are held separately in ADR-RUN-0203. The manifest grep in Enforced by is decided in this document  
 
 ### Context
+
+Source: sc-runtime design, 2026-09-19: MCP inside the daemon over HTTP, same binary and same port, stated by the owner; rmcp over `mcpkit-axum`, stateless mode, `utoipa` with `utoipa-axum`, and the rmcp minor pin are design recommendations accepted for sprint planning. The two facts the design marks as unverified are held separately in ADR-RUN-0203. The manifest grep in Enforced by is decided in this document. Former points 5 and 6 (the rmcp minor pin and the excluded libraries) moved to [ADR-RUN-0030](#adr-run-0030-rmcp-is-pinned-to-a-minor-version-and-mcpkit-axum-and-aide-are-not-used) on 2026-12-20.
 
 A REST API with an OpenAPI document and an MCP server are usually separate
 processes or separate ports. In an sc-runtime daemon they must be one binary
@@ -1544,10 +1864,17 @@ unverified facts held in [ADR-RUN-0203](architecture.md).
    `utoipa_axum::OpenApiRouter` populated with the `routes!` macro, so one
    registration yields both the router and the spec.
 3. MCP tools MUST be defined with rmcp `#[tool]` and `#[tool_router]`.
+
+   Points 2 and 3 except `sc-command`'s `Ops::add`, `Built` and `Surfaces`
+   ([ADR-RUN-0001](#adr-run-0001-framework-instantiates-project-wires-no-command-registry)
+   point 4; decision run-phase-j.178, which settles run-phase-j.216):
+   `Ops::add` adds a route to a `utoipa_axum::OpenApiRouter` with its
+   `routes` method and a tool to an rmcp `ToolRouter` with `add_route`,
+   without the `routes!` macro or `#[tool]`.
 4. The MCP tools MUST be served by rmcp's `StreamableHttpService` in stateless
    mode, mounted with `nest_service("/mcp", ...)` on that router.
-5. Every manifest that names rmcp MUST pin it to a minor version.
-6. `mcpkit-axum` and `aide` MUST NOT be used.
+5. Moved to [ADR-RUN-0030](#adr-run-0030-rmcp-is-pinned-to-a-minor-version-and-mcpkit-axum-and-aide-are-not-used).
+6. Moved to [ADR-RUN-0030](#adr-run-0030-rmcp-is-pinned-to-a-minor-version-and-mcpkit-axum-and-aide-are-not-used).
 7. If an unverified fact of [ADR-RUN-0203](architecture.md) turns out false, the
    library versions change, or the way the input struct is declared changes.
    Points 1 to 6 do not change.
@@ -1557,6 +1884,13 @@ The OpenAPI document route is `GET /openapi.json`. The health route is
 `{ "status": "ok" }`. Those paths are reserved: a project router that already
 defines them, or `/mcp` when `.mcp(...)` was called, makes `run()` return
 `RuntimeError` with code `RUNTIME.ROUTE_CONFLICT` instead of panicking in axum.
+
+### Rationale
+
+One router on one listener lets REST and MCP share a port and reach the same
+service functions in one binary, and one `OpenApiRouter` registration yields
+both the route and its entry in the OpenAPI document, so the two cannot
+disagree.
 
 ### Consequences
 
@@ -1569,14 +1903,13 @@ takes an ordinary `OpenApiRouter` and an ordinary rmcp service
 ([ADR-RUN-0001](architecture.md)), and `sc-command` converts an envelope into
 an rmcp `CallToolResult`.
 
+The cost: because one router carries all three, the `axum`, `utoipa-axum`
+and `rmcp` versions must coexist ([ADR-RUN-0203](architecture.md)), and a
+breaking bump of any one of them fails the fixture matrix until the daemon is
+updated. MCP clients that only speak stdio cannot connect to the daemon.
+
 ### Alternatives Considered
 
-- `mcpkit-axum` as the MCP server library. Evaluated and rejected in favour of
-  `rmcp`, the official Rust MCP SDK, which provides Streamable HTTP as a Tower
-  service.
-- `aide` for OpenAPI generation. Rejected in favour of `utoipa` with
-  `utoipa-axum`, whose `OpenApiRouter` yields the router and the spec from one
-  registration.
 - A separate MCP process or port. Rejected because MCP is required to be part
   of the daemon: same binary, same port, same service functions.
 - A stateful MCP session mode. Rejected because it would put a session store
@@ -1584,15 +1917,13 @@ an rmcp `CallToolResult`.
 
 ### Implementation
 
-**Enforced by:** the fixture matrix ([REQ-RUN-0701](requirements.md)), which generates a
+Enforced by: the fixture matrix ([REQ-RUN-0701](requirements.md)), which generates a
 project per answers fixture and runs `just lint` and `just test` in it, so a
 breaking rmcp, utoipa-axum or axum bump fails CI; the example test and the
 stateless-mode criterion of [REQ-RUN-0302](requirements.md) (a `tools/call` sent with no
 prior `initialize` and no session header succeeds); the one-listener test of
-[REQ-RUN-0205](requirements.md); for point 5, the grep of [NFR-RUN-0007](requirements.md); for point 6
-(check decided in this document),
-`grep -rnE 'mcpkit|aide' --include=Cargo.toml crates template` prints
-nothing.
+[REQ-RUN-0205](requirements.md). Former points 5 and 6 are enforced as
+[ADR-RUN-0030](#adr-run-0030-rmcp-is-pinned-to-a-minor-version-and-mcpkit-axum-and-aide-are-not-used) states.
 
 ### Related Documents
 
@@ -1604,12 +1935,78 @@ nothing.
 - [REQ-RT-0004](sc-runtime/requirements.md): what `sc-runtime` mounts on the router; it adds
   no session state.
 - [NFR-RUN-0007](requirements.md): rmcp is pinned to a minor version in every manifest.
+- [ADR-RUN-0030](#adr-run-0030-rmcp-is-pinned-to-a-minor-version-and-mcpkit-axum-and-aide-are-not-used): former points 5 and 6, the rmcp minor pin and the excluded libraries.
+- [ADR-RUN-0001](#adr-run-0001-framework-instantiates-project-wires-no-command-registry): point 4 and the `Ops::add` exception to points 2 and 3.
+
+---
+
+
+## ADR-RUN-0030: rmcp is pinned to a minor version, and `mcpkit-axum` and `aide` are not used
+
+**Status:** Active  
+**Version:** 1.0.0  
+**Decision Date:** 2026-09-19  
+
+### Context
+
+Source: sc-runtime design, 2026-09-19: rmcp over `mcpkit-axum`, `utoipa` with
+`utoipa-axum`, and the rmcp minor pin are design recommendations accepted for
+sprint planning. The manifest grep in Implementation is decided in this
+document. Split from [ADR-RUN-0202](#adr-run-0202-one-axum-router-carries-rest-openapi-and-mcp)
+points 5 and 6 on 2026-12-20, so that record keeps the router shape.
+
+The daemon's router depends on `axum`, `utoipa-axum` and `rmcp`, which are
+developed independently. `rmcp` shipped five versions in the 30 days before
+2026-09-15: a generated project with an open-ended requirement would pick up
+a new minor version on its first build and could break on a day nobody
+changed anything. Other libraries offer the same MCP and OpenAPI jobs.
+
+### Decision
+
+1. Every manifest that names rmcp MUST pin it to a minor version.
+2. `mcpkit-axum` and `aide` MUST NOT be used.
+
+### Rationale
+
+A pin turns every rmcp upgrade into a reviewed change that CI has tested.
+One library per job keeps the router built from `rmcp` and `utoipa-axum`,
+whose documentation describes the project's code.
+
+### Consequences
+
+Positive: a new rmcp minor version cannot break a generated project until a
+reviewed change moves the pin, and only one MCP library and one OpenAPI
+library appear in the dependency graph.
+
+Negative: every rmcp minor upgrade, including one with a needed fix, waits for
+a manifest change in this repository and in each generated project.
+
+### Alternatives Considered
+
+- `mcpkit-axum` as the MCP server library. Evaluated and rejected in favour of
+  `rmcp`, the official Rust MCP SDK, which provides Streamable HTTP as a Tower
+  service.
+- `aide` for OpenAPI generation. Rejected in favour of `utoipa` with
+  `utoipa-axum`, whose `OpenApiRouter` yields the router and the spec from one
+  registration.
+
+### Implementation
+
+Enforced by: for point 1, the grep of [NFR-RUN-0007](requirements.md); for
+point 2, `grep -rnE 'mcpkit|aide' --include=Cargo.toml crates template` prints
+nothing.
+
+### Related Documents
+
+- [ADR-RUN-0202](#adr-run-0202-one-axum-router-carries-rest-openapi-and-mcp): the router shape; this record is its former points 5 and 6.
+- [NFR-RUN-0007](requirements.md): rmcp is pinned to a minor version in every manifest.
+- [ADR-RUN-0203](architecture.md): the version pins.
 
 ---
 
 ## ADR-RUN-0203: Library versions on one router; one struct for both schemas
 
-**Phase C planned amendment, owned by c-1:** the optional standard-cron DTO is
+Phase C planned amendment, owned by c-1: the optional standard-cron DTO is
 defined once in sc-cron-commands, and api-types/projections import that owned
 type. Its independent optional schema feature implements JsonSchema/ToSchema
 on the same request/response family using the existing probe's frozen schemars
@@ -1626,11 +2023,13 @@ for the shared library type; it does not authorize duplicate DTOs or generic
 schemas in place of the typed library-native projections.
 
 **Status:** Active  
+**Version:** 1.1.0  
 **Decision Date:** 2026-09-19  
-**Source:** sc-runtime design, 2026-09-19: both facts are marked by the design as unverified and to be confirmed by the spike before anything relies on them. Split out of ADR-RUN-0202 and ADR-RUN-0302 so that those two hold only accepted decisions  
-**Acceptance:** made Active, or amended, by sprint a-1
+Source: sc-runtime design, 2026-09-19: both facts are marked by the design as unverified and to be confirmed by the spike before anything relies on them. Split out of ADR-RUN-0202 and ADR-RUN-0302 so that those two hold only accepted decisions  
+Acceptance: made Active, or amended, by sprint a-1  
+Amended: 2026-12-20 by the owner (Rand, run-phase-j.116): the frozen matrix's rmcp entry moves from 3.8/3.9 to the 3.13 series
 
-### Phase C frozen runtime matrix (queried 2026-11-04)
+#### Phase C frozen runtime matrix (queried 2026-11-04)
 
 This matrix supersedes the historical a-1 pins below for Phase C. Official
 crates.io sparse index records were queried at
@@ -1644,6 +2043,10 @@ repeat qualification, not an implicit latest upgrade.
 > Update 2026-11-22: advisory fixes moved rmcp to 3.9.0 (RUSTSEC-2026-0462)
 > and rusqlite to 0.43 / libsqlite3-sys 0.40 (RUSTSEC-2026-0459). Both remain
 > inside the ranges that sqlx 0.9.1 sqlite and schemars 1.2.3 accept.
+
+> Update 2026-12-20 (Rand, run-phase-j.116): the matrix's rmcp entry is the
+> 3.13 series (`~3.13` in sc-runtime, sc-command and the template daemon),
+> replacing 3.8.0 and 3.9.0, because the MCP Apps helpers need it.
 
 The temporary composition manifest compiles ordinary OpenApiRouter split and
 Axum nest_service of the streamable-HTTP service, real Parameters<CronRequest>,
@@ -1686,6 +2089,9 @@ an operation's request struct is defined once, in the generated project's
 verified by anyone: that the intended library versions resolve to one `axum`
 version, and that one struct can carry both the schema derive rmcp reads
 (`schemars::JsonSchema`) and the one utoipa reads (`utoipa::ToSchema`).
+The problem decided here is which library versions the router uses and which
+derives every `api-types` request struct carries, while both facts are
+unproven and a wrong guess is rework in four crates and every struct.
 
 ### Decision
 
@@ -1727,6 +2133,25 @@ Point 1 holds on those pins. `utoipa-axum` 0.2.0 resolves `utoipa` 5.5.0, not
 utoipa 6. Point 2 holds for one struct with both derives. The MCP `tools/list`
 dump question is closed without investigation.
 
+**Positive:**
+
+- One `api-types` struct is both the MCP tool input and the REST request body,
+  so the two surfaces share one schema source.
+
+**Negative:**
+
+- The pins are frozen: a newer version of any of the four crates requires an
+  ADR amendment and repeat qualification, as the move to the rmcp 3.13 series
+  did.
+
+### Rationale
+
+Both facts fix the dependency versions of four crates and the derive list of
+every `api-types` struct, so they are proven by sprint a-1 before anything
+relies on them; a wrong guess would be rework everywhere. One struct carrying
+both derives avoids duplicate request structs that drift
+([ADR-RUN-0302](architecture.md)).
+
 
 ### Alternatives Considered
 
@@ -1740,7 +2165,7 @@ dump question is closed without investigation.
 
 ### Implementation
 
-**Enforced by:** before acceptance, the spike `examples/spike` built in sprint
+Enforced by: before acceptance, the spike `examples/spike` built in sprint
 a-1, which produces the evidence of rows V1 and V2 of
 [REQ-RUN-0102](requirements.md). After acceptance, because the spike is deleted before
 `v0.1.0`: the fixture matrix ([REQ-RUN-0701](requirements.md)) and the example test of
@@ -2852,7 +3277,7 @@ a-2, a-3, a-4, and a-5 read this record before writing a manifest. Exit 0 on
 a single crate needs a `[workspace]` with `[workspace.package].version`. A
 tree with no `[workspace]` exits 3.
 
-The production tool-crate exclusion is enforced across the five release crates
+The production tool-crate exclusion is enforced across the published crates of the [REQ-RUN-0001](staging/REQ-RUN-0001/requirements.md) member table
 by the `production-tool-boundary` lint companion in `sc-lint.toml`: package
 identity checks cover normal/build, renamed and target-specific dependencies,
 production Rust imports, and Cargo normal/build transitive trees for supported

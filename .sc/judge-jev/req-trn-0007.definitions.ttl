@@ -1,0 +1,53 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d:  <urn:judge-jev:definition:> .
+@prefix a:  <urn:judge-jev:attachment:> .
+
+d:trn0007-handler-timeout a jj:Definition ; jj:term "`sc_transport::HANDLER_TIMEOUT`" ; jj:text "The public constant of the crate `sc-transport` that holds the deadline the daemon gives one handler to answer a request." ; jj:source "docs/sc-transport/requirements.md#REQ-TRN-0007" ; jj:attachedTo a:trn0007-ht-0007, a:trn0007-ht-rt0027 .
+a:trn0007-ht-0007 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-TRN-0007> .
+a:trn0007-ht-rt0027 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0027> .
+
+d:trn0007-sc-transport a jj:Definition ; jj:term "sc-transport" ; jj:text "The Rust crate at crates/sc-transport in this repository: endpoint resolution, the HTTP client and listener binding between a daemon and its clients." ; jj:source "docs/sc-transport/requirements.md#Purpose" ; jj:attachedTo a:trn0007-sct-0007 .
+a:trn0007-sct-0007 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-TRN-0007> .
+
+d:trn0007-client a jj:Definition ; jj:term "client" ; jj:text "A value of the type `sc_transport::Client`, which sends HTTP requests to one daemon endpoint." ; jj:source "docs/sc-transport/requirements.md#REQ-TRN-0005" ; jj:attachedTo a:trn0007-cl-0007 .
+a:trn0007-cl-0007 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-TRN-0007> .
+
+d:trn0007-new a jj:Definition ; jj:term "`Client::new`" ; jj:text "The constructor `sc_transport::Client::new(endpoint)`, which returns a client for one endpoint without contacting the daemon." ; jj:source "docs/sc-transport/requirements.md#REQ-TRN-0005" ; jj:attachedTo a:trn0007-new-0007 .
+a:trn0007-new-0007 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-TRN-0007> .
+
+d:trn0007-wrt a jj:Definition ; jj:term "`Client::with_request_timeout(timeout)`" ; jj:text "The public method `sc_transport::Client::with_request_timeout(self, timeout: Duration) -> Self`, which takes a client and returns it with a changed request timeout." ; jj:source "crates/sc-transport/src/client.rs" ; jj:attachedTo a:trn0007-wrt-0007 .
+a:trn0007-wrt-0007 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-TRN-0007> .
+
+d:trn0007-request-timeout a jj:Definition ; jj:term "request timeout" ; jj:text "The longest time one `get` or `post` call of a client may take, from sending the request to receiving its whole response, before the call returns `TransportError::TimedOut`." ; jj:source "docs/sc-transport/architecture.md#ADR-TRN-0001" ; jj:attachedTo a:trn0007-rt-0007 .
+a:trn0007-rt-0007 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-TRN-0007> .
+
+# REQ-TRN-0005 split (2026-12-20)
+a:trn0007-sct-0005 a jj:Attachment ; jj:definition d:trn0007-sc-transport ; jj:record <urn:raptor:repo:sc-runtime#REQ-TRN-0005> .
+a:trn0007-sct-0010 a jj:Attachment ; jj:definition d:trn0007-sc-transport ; jj:record <urn:raptor:repo:sc-runtime#REQ-TRN-0010> .
+a:trn0007-new-0005 a jj:Attachment ; jj:definition d:trn0007-new ; jj:record <urn:raptor:repo:sc-runtime#REQ-TRN-0005> .
+a:trn0007-new-0008 a jj:Attachment ; jj:definition d:trn0007-new ; jj:record <urn:raptor:repo:sc-runtime#REQ-TRN-0008> .
+a:trn0007-cl-0008 a jj:Attachment ; jj:definition d:trn0007-client ; jj:record <urn:raptor:repo:sc-runtime#REQ-TRN-0008> .
+a:trn0007-cl-0009 a jj:Attachment ; jj:definition d:trn0007-client ; jj:record <urn:raptor:repo:sc-runtime#REQ-TRN-0009> .
+a:trn0007-cl-0010 a jj:Attachment ; jj:definition d:trn0007-client ; jj:record <urn:raptor:repo:sc-runtime#REQ-TRN-0010> .
+
+d:trn0005-endpoint a jj:Definition ; jj:term "endpoint" ; jj:text "A value of the type `sc_transport::Endpoint`: either a Unix domain socket path or a TCP socket address." ; jj:source "docs/sc-transport/architecture.md#Public surface" ; jj:attachedTo a:trn0005-ep-0005, a:trn0005-ep-0009 .
+a:trn0005-ep-0005 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-TRN-0005> .
+a:trn0005-ep-0009 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-TRN-0009> .
+d:trn0005-uds a jj:Definition ; jj:term "UDS endpoint" ; jj:text "An endpoint that names a Unix domain socket path (`Endpoint::Uds`)." ; jj:source "docs/sc-transport/architecture.md#Public surface" ; jj:attachedTo a:trn0005-uds-0008 .
+a:trn0005-uds-0008 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-TRN-0008> .
+d:trn0005-tcp a jj:Definition ; jj:term "TCP endpoint" ; jj:text "An endpoint that names a TCP socket address (`Endpoint::Tcp`)." ; jj:source "docs/sc-transport/architecture.md#Public surface" ; jj:attachedTo a:trn0005-tcp-0008 .
+a:trn0005-tcp-0008 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-TRN-0008> .
+d:trn0005-resolution a jj:Definition ; jj:term "endpoint resolution" ; jj:text "Choosing the endpoint from the `--endpoint` flag, the `SC_ENDPOINT` environment variable, configuration or the instance-root default, as the endpoint resolver of REQ-TRN-0001 does." ; jj:source "docs/sc-transport/requirements.md#REQ-TRN-0001" ; jj:attachedTo a:trn0005-res-0005 .
+a:trn0005-res-0005 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-TRN-0005> .
+d:trn0009-post a jj:Definition ; jj:term "`post(path, &body)`" ; jj:text "The client method that sends one HTTP request to the route `path` of the client's endpoint, with `body` as the request content." ; jj:source "docs/sc-transport/requirements.md#REQ-TRN-0005" ; jj:attachedTo a:trn0009-post-0009 .
+a:trn0009-post-0009 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-TRN-0009> .
+d:trn0009-get a jj:Definition ; jj:term "`get(path)`" ; jj:text "The client method that sends one HTTP request to the route `path` of the client's endpoint." ; jj:source "docs/sc-transport/requirements.md#REQ-TRN-0005" ; jj:attachedTo a:trn0009-get-0009 .
+a:trn0009-get-0009 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-TRN-0009> .
+d:trn0009-b a jj:Definition ; jj:term "`B: serde::Serialize`" ; jj:text "The type parameter `B` of `post`: the type of `body`, which may be any type that implements the `serde::Serialize` trait." ; jj:source "docs/sc-transport/requirements.md#REQ-TRN-0005" ; jj:attachedTo a:trn0009-b-0009 .
+a:trn0009-b-0009 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-TRN-0009> .
+d:trn0010-crt a jj:Definition ; jj:term "concrete response type" ; jj:text "A specific Rust type for a daemon's response body, defined outside `sc-transport`, such as the `Envelope<T>` type of the `sc-command` crate; `sc-transport` instead lets the caller choose the type `T`." ; jj:source "docs/sc-transport/requirements.md#REQ-TRN-0005" ; jj:attachedTo a:trn0010-crt-0010 .
+a:trn0010-crt-0010 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-TRN-0010> .
+d:trn0010-env a jj:Definition ; jj:term "`Envelope<T>`" ; jj:text "The response envelope type of the `sc-command` crate that daemon operations return." ; jj:source "docs/sc-transport/requirements.md#REQ-TRN-0005" ; jj:attachedTo a:trn0010-env-0010 .
+a:trn0010-env-0010 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-TRN-0010> .
+a:trn0011-post a jj:Attachment ; jj:definition d:trn0009-post ; jj:record <urn:raptor:repo:sc-runtime#REQ-TRN-0011> .
+a:trn0011-b a jj:Attachment ; jj:definition d:trn0009-b ; jj:record <urn:raptor:repo:sc-runtime#REQ-TRN-0011> .

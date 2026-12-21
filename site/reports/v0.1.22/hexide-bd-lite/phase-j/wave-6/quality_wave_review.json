@@ -1,108 +1,110 @@
 {
- "reviewer": "quality-mgr",
- "mode": "quality",
- "scope": "phase-j wave 6 (run-phase-j.259)",
- "frozen_head": "851bf88d876f03c3875014fa485fcc2bd7677ca6",
- "crates": [],
- "findings": [
-  {
-   "id": "run-phase-j.269",
-   "severity": "blocking",
-   "location": "template/sc-lint.toml:11",
-   "summary": "template/sc-lint.toml still declares fmt, clippy and workspace-test entries plus view-build, schema-stale, ui-unit, ui-types and parity (lines 4-57), while ADR-RUN-0005 pt1 (docs/architecture.md:929-9",
-   "net_line_delta": 15
-  },
-  {
-   "id": "run-phase-j.270",
-   "severity": "blocking",
-   "location": "crates/sc-runtime-desktop/src/bridge.rs:220",
-   "summary": "`cargo clippy --workspace --all-targets -- -D warnings` fails at 851bf88d: clippy::err_expect at bridge.rs:220 `result.err().expect(\"client error\")` (the root sc-lint.toml clippy gate runs with -D war",
-   "net_line_delta": 0
-  },
-  {
-   "id": "run-phase-j.271",
-   "severity": "blocking",
-   "location": "boundaries/sc-transport/sc-transport.toml:7",
-   "summary": "The boundary-facades test (python3 -m unittest discover -s tests/unit/boundaries, an sc-lint test step) fails at 851bf88d: `facade mismatch: missing=['HANDLER_TIMEOUT']`. crates/sc-transport/src/lib.r",
-   "net_line_delta": 3
-  },
-  {
-   "id": "run-phase-j.272",
-   "severity": "important",
-   "location": "template/crates/daemon/src/composition.rs:166",
-   "summary": "The shutdown-timeline bounds are still hand-copied across four crates and coupled by comments only: sc-runtime DRAIN_TIMEOUT 30s and DRAIN_BACKSTOP 1s (pub(crate), constants.rs:53,56), template WORKER",
-   "net_line_delta": 8
-  },
-  {
-   "id": "run-phase-j.273",
-   "severity": "important",
-   "location": "crates/sc-runtime-desktop/tests/bridge.rs:526",
-   "summary": "Unbounded waits in tests: panic_after_binding_returns_host_failed_with_the_panic_cause (tests/bridge.rs:526) is the only test in the file not wrapped in hexide_testing::await_guarded; bridge.rs unit t",
-   "net_line_delta": 12
-  },
-  {
-   "id": "run-phase-j.274",
-   "severity": "important",
-   "location": "docs/architecture.md:462",
-   "summary": "ADR-RUN-0028 (created this wave from ADR-RUN-0001) says `The builder method names are stores, routes, mcp, and run. Daemon::builder takes &sc_transport::AppName`; builder.rs:93 is `builder(app: &AppNa",
-   "net_line_delta": -2
-  },
-  {
-   "id": "run-phase-j.275",
-   "severity": "important",
-   "location": "docs/staging/REQ-RUN-0001/requirements.md:19",
-   "summary": "The crate-set records disagree with Cargo.toml:3-18. REQ-RUN-0001 says members MUST be exactly the member-table crates and lists 11; Cargo.toml also has crates/sc-record-attr, crates/sc-runtime-db-sql",
-   "net_line_delta": 6
-  },
-  {
-   "id": "run-phase-j.276",
-   "severity": "important",
-   "location": "crates/sc-runtime/src/tests/fixture.rs:525",
-   "summary": "REQ-RT-0044 (Active) requires a compile-time assertion beside error_is_a_std_error that RuntimeError: Clone + PartialEq + Eq; fixture.rs:525 checks only std::error::Error + Send + Sync. The derive exi",
-   "net_line_delta": 5
-  },
-  {
-   "id": "run-phase-j.277",
-   "severity": "important",
-   "location": "docs/sc-runtime-desktop/requirements.md:232",
-   "summary": "REQ-DSK-0004's criterion (a paused-clock bridge test where a fixture daemon handler exceeds HANDLER_TIMEOUT and Bridge::call returns RUNTIME.REQUEST_TIMEOUT, not DESKTOP.OUTCOME_UNKNOWN) has no such t",
-   "net_line_delta": 45
-  },
-  {
-   "id": "run-phase-j.278",
-   "severity": "important",
-   "location": "docs/sc-runtime-desktop/requirements.md:3",
-   "summary": "REQ-DSK status is still unreconciled (bead .248 was closed as fixed): the file header and REQ-DSK-0002..0004 are Proposed while REQ-DSK-0001 is Approved at 1.2.0 and depends on REQ-DSK-0002 (:49); cri",
-   "net_line_delta": 0
-  },
-  {
-   "id": "run-phase-j.279",
-   "severity": "minor",
-   "location": "docs/sc-transport/requirements.md:1340",
-   "summary": "NFR-TRN-0004 lists the TransportError variants without UnsupportedEndpoint (11 named), while ADR-TRN-0001 (architecture.md:139), REQ-TRN-0003 and error.rs:151 define it, so criterion 3 (a test per var",
-   "net_line_delta": 1
-  },
-  {
-   "id": "run-phase-j.280",
-   "severity": "minor",
-   "location": "crates/sc-runtime/src/constants.rs:58",
-   "summary": "The STARTUP_BUDGET doc comment says 'Published test-util cannot depend on unpublished hexide-testing', but Cargo.lock shows hexide-testing 0.1.0 from crates.io, so the stated reason is false and the 1",
-   "net_line_delta": -3
-  },
-  {
-   "id": "run-phase-j.281",
-   "severity": "minor",
-   "location": "template/crates/daemon/src/agent_error.rs:5",
-   "summary": "agent_error.rs (128 lines) has no caller: composition.rs now has its own StartupError mapping (at a2f947c1 composition.rs referenced agent_error 8 times; now only lib.rs:18 `pub mod agent_error;` rema",
-   "net_line_delta": -128
-  },
-  {
-   "id": "run-phase-j.282",
-   "severity": "minor",
-   "location": "sc-lint.toml:122",
-   "summary": "quality-policy.md:169 and the sc-lint.toml:122 comment name sc-lint 0.8.6 while REQ-RUN-0307 and both sc-lint.toml files pin 0.8.9",
-   "net_line_delta": 0
-  }
- ],
- "net_line_delta": -38
+  "reviewer": "quality-mgr",
+  "mode": "quality",
+  "scope": [
+    "phase-j wave 6 (run-phase-j.259)"
+  ],
+  "frozen_head": "851bf88d876f03c3875014fa485fcc2bd7677ca6",
+  "crates": [],
+  "findings": [
+    {
+      "id": "run-phase-j.269",
+      "severity": "blocking",
+      "location": "template/sc-lint.toml:11",
+      "summary": "template/sc-lint.toml still declares fmt, clippy and workspace-test entries plus view-build, schema-stale, ui-unit, ui-types and parity (lines 4-57), while ADR-RUN-0005 pt1 (docs/architecture.md:929-9",
+      "net_line_delta": 15
+    },
+    {
+      "id": "run-phase-j.270",
+      "severity": "blocking",
+      "location": "crates/sc-runtime-desktop/src/bridge.rs:220",
+      "summary": "`cargo clippy --workspace --all-targets -- -D warnings` fails at 851bf88d: clippy::err_expect at bridge.rs:220 `result.err().expect(\"client error\")` (the root sc-lint.toml clippy gate runs with -D war",
+      "net_line_delta": 0
+    },
+    {
+      "id": "run-phase-j.271",
+      "severity": "blocking",
+      "location": "boundaries/sc-transport/sc-transport.toml:7",
+      "summary": "The boundary-facades test (python3 -m unittest discover -s tests/unit/boundaries, an sc-lint test step) fails at 851bf88d: `facade mismatch: missing=['HANDLER_TIMEOUT']`. crates/sc-transport/src/lib.r",
+      "net_line_delta": 3
+    },
+    {
+      "id": "run-phase-j.272",
+      "severity": "important",
+      "location": "template/crates/daemon/src/composition.rs:166",
+      "summary": "The shutdown-timeline bounds are still hand-copied across four crates and coupled by comments only: sc-runtime DRAIN_TIMEOUT 30s and DRAIN_BACKSTOP 1s (pub(crate), constants.rs:53,56), template WORKER",
+      "net_line_delta": 8
+    },
+    {
+      "id": "run-phase-j.273",
+      "severity": "important",
+      "location": "crates/sc-runtime-desktop/tests/bridge.rs:526",
+      "summary": "Unbounded waits in tests: panic_after_binding_returns_host_failed_with_the_panic_cause (tests/bridge.rs:526) is the only test in the file not wrapped in hexide_testing::await_guarded; bridge.rs unit t",
+      "net_line_delta": 12
+    },
+    {
+      "id": "run-phase-j.274",
+      "severity": "important",
+      "location": "docs/architecture.md:462",
+      "summary": "ADR-RUN-0028 (created this wave from ADR-RUN-0001) says `The builder method names are stores, routes, mcp, and run. Daemon::builder takes &sc_transport::AppName`; builder.rs:93 is `builder(app: &AppNa",
+      "net_line_delta": -2
+    },
+    {
+      "id": "run-phase-j.275",
+      "severity": "important",
+      "location": "docs/staging/REQ-RUN-0001/requirements.md:19",
+      "summary": "The crate-set records disagree with Cargo.toml:3-18. REQ-RUN-0001 says members MUST be exactly the member-table crates and lists 11; Cargo.toml also has crates/sc-record-attr, crates/sc-runtime-db-sql",
+      "net_line_delta": 6
+    },
+    {
+      "id": "run-phase-j.276",
+      "severity": "important",
+      "location": "crates/sc-runtime/src/tests/fixture.rs:525",
+      "summary": "REQ-RT-0044 (Active) requires a compile-time assertion beside error_is_a_std_error that RuntimeError: Clone + PartialEq + Eq; fixture.rs:525 checks only std::error::Error + Send + Sync. The derive exi",
+      "net_line_delta": 5
+    },
+    {
+      "id": "run-phase-j.277",
+      "severity": "important",
+      "location": "docs/sc-runtime-desktop/requirements.md:232",
+      "summary": "REQ-DSK-0004's criterion (a paused-clock bridge test where a fixture daemon handler exceeds HANDLER_TIMEOUT and Bridge::call returns RUNTIME.REQUEST_TIMEOUT, not DESKTOP.OUTCOME_UNKNOWN) has no such t",
+      "net_line_delta": 45
+    },
+    {
+      "id": "run-phase-j.278",
+      "severity": "important",
+      "location": "docs/sc-runtime-desktop/requirements.md:3",
+      "summary": "REQ-DSK status is still unreconciled (bead .248 was closed as fixed): the file header and REQ-DSK-0002..0004 are Proposed while REQ-DSK-0001 is Approved at 1.2.0 and depends on REQ-DSK-0002 (:49); cri",
+      "net_line_delta": 0
+    },
+    {
+      "id": "run-phase-j.279",
+      "severity": "minor",
+      "location": "docs/sc-transport/requirements.md:1340",
+      "summary": "NFR-TRN-0004 lists the TransportError variants without UnsupportedEndpoint (11 named), while ADR-TRN-0001 (architecture.md:139), REQ-TRN-0003 and error.rs:151 define it, so criterion 3 (a test per var",
+      "net_line_delta": 1
+    },
+    {
+      "id": "run-phase-j.280",
+      "severity": "minor",
+      "location": "crates/sc-runtime/src/constants.rs:58",
+      "summary": "The STARTUP_BUDGET doc comment says 'Published test-util cannot depend on unpublished hexide-testing', but Cargo.lock shows hexide-testing 0.1.0 from crates.io, so the stated reason is false and the 1",
+      "net_line_delta": -3
+    },
+    {
+      "id": "run-phase-j.281",
+      "severity": "minor",
+      "location": "template/crates/daemon/src/agent_error.rs:5",
+      "summary": "agent_error.rs (128 lines) has no caller: composition.rs now has its own StartupError mapping (at a2f947c1 composition.rs referenced agent_error 8 times; now only lib.rs:18 `pub mod agent_error;` rema",
+      "net_line_delta": -128
+    },
+    {
+      "id": "run-phase-j.282",
+      "severity": "minor",
+      "location": "sc-lint.toml:122",
+      "summary": "quality-policy.md:169 and the sc-lint.toml:122 comment name sc-lint 0.8.6 while REQ-RUN-0307 and both sc-lint.toml files pin 0.8.9",
+      "net_line_delta": 0
+    }
+  ],
+  "net_line_delta": -38
 }

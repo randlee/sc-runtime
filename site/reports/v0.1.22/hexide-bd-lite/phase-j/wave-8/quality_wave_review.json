@@ -1,40 +1,42 @@
 {
- "reviewer": "quality-mgr",
- "mode": "quality",
- "scope": "phase-j wave 8 (run-phase-j.283)",
- "frozen_head": "07bb4321d6eb567a3d137555e5edc862261cdf06",
- "crates": [
-  {
-   "crate": "sc-runtime",
-   "production_lines": 1249,
-   "limit": 1235
-  },
-  {
-   "crate": "sc-runtime-desktop",
-   "production_lines": 217,
-   "limit": 180
-  },
-  {
-   "crate": "sc-transport",
-   "production_lines": 957,
-   "limit": 1024
-  }
- ],
- "findings": [
-  {
-   "id": "run-phase-j.299",
-   "severity": "blocking",
-   "location": "crates/sc-runtime/Cargo.toml:39",
-   "summary": "crates/sc-runtime/Cargo.toml:39 adds `hexide-testing = { version = \"0.1\", optional = true }` under [dependencies] (enabled by test-util, Cargo.toml:19; used by constants.rs:62-63 and testing.rs:196). ",
-   "net_line_delta": 0
-  },
-  {
-   "id": "run-phase-j.300",
-   "severity": "important",
-   "location": "docs/sc-transport/requirements.md:1264,1300-1301",
-   "summary": "NFR-TRN-0003 states allowed_dependents is `sc-runtime` only (line 1264) and success criterion 3 repeats it (1300-1301), but boundaries/sc-transport/sc-transport.toml:24 lists [\"sc-runtime-desktop\", \"s",
-   "net_line_delta": 0
-  }
- ],
- "net_line_delta": 0
+  "reviewer": "quality-mgr",
+  "mode": "quality",
+  "scope": [
+    "phase-j wave 8 (run-phase-j.283)"
+  ],
+  "frozen_head": "07bb4321d6eb567a3d137555e5edc862261cdf06",
+  "crates": [
+    {
+      "crate": "sc-runtime",
+      "lines": 1249,
+      "limit": 1235
+    },
+    {
+      "crate": "sc-runtime-desktop",
+      "lines": 217,
+      "limit": 180
+    },
+    {
+      "crate": "sc-transport",
+      "lines": 957,
+      "limit": 1024
+    }
+  ],
+  "findings": [
+    {
+      "id": "run-phase-j.299",
+      "severity": "blocking",
+      "location": "crates/sc-runtime/Cargo.toml:39",
+      "summary": "crates/sc-runtime/Cargo.toml:39 adds `hexide-testing = { version = \"0.1\", optional = true }` under [dependencies] (enabled by test-util, Cargo.toml:19; used by constants.rs:62-63 and testing.rs:196). ",
+      "net_line_delta": 0
+    },
+    {
+      "id": "run-phase-j.300",
+      "severity": "important",
+      "location": "docs/sc-transport/requirements.md:1264,1300-1301",
+      "summary": "NFR-TRN-0003 states allowed_dependents is `sc-runtime` only (line 1264) and success criterion 3 repeats it (1300-1301), but boundaries/sc-transport/sc-transport.toml:24 lists [\"sc-runtime-desktop\", \"s",
+      "net_line_delta": 0
+    }
+  ],
+  "net_line_delta": 0
 }
