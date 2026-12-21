@@ -1,9 +1,9 @@
 # `sc-transport` Requirements
 
-**ID Range:** REQ-TRN-0001 through REQ-TRN-0006; NFR-TRN-0001 through NFR-TRN-0004  
+**ID Range:** REQ-TRN-0001 through REQ-TRN-0018; NFR-TRN-0001 through NFR-TRN-0004  
 **Status:** Draft  
 **Created:** 2026-09-19  
-**Last Updated:** 2026-10-23
+**Last Updated:** 2026-12-20
 **Owner:** sc-runtime maintainers  
 
 ---
@@ -28,7 +28,7 @@ pair, not only sc-runtime ones.
 
 | Range | Area | Scope |
 |---|---|---|
-| REQ-TRN-0001 through REQ-TRN-0006 | Requirements | - |
+| REQ-TRN-0001 through REQ-TRN-0018 | Requirements | - |
 | NFR-TRN-0001 through NFR-TRN-0004 | Non-functional requirements | - |
 
 ---
@@ -467,11 +467,14 @@ instance roots may resolve to the same overridden socket path.
 ## REQ-TRN-0005: Typed HTTP client `Client` built on reqwest
 
 **Status:** Active  
+**Version:** 2.0.0  
+**Created:** 2026-09-19  
+**Last Updated:** 2026-12-20  
+**Owner:** sc-runtime maintainers  
 
 ### Requirement Statement
 
-The crate `sc-transport` MUST expose, in its default build (no cargo
-features), a public HTTP client type. In the design sketch it is used as:
+In the design sketch the client is used as:
 
 ```rust
 let client = sc_transport::Client::new(endpoint)?;
@@ -479,148 +482,634 @@ let widget: Envelope<Widget> =
     client.post("/ops/widget.create", &CreateWidget { name }).await?;
 ```
 
-1. `Client::new(endpoint)` MUST take an endpoint (a UDS path or a TCP
-   address) and nothing else. It does not take an application name.
-   `DaemonNotRunning` carries no suggested action
-   ([REQ-TRN-0006](requirements.md)). The endpoint argument is the value
-   returned by the endpoint resolver of [REQ-TRN-0001](requirements.md).
-   `Client::new` MUST NOT perform any endpoint resolution of its own: it
-   MUST NOT read `SC_ENDPOINT`, configuration or the instance root.
-2. It MUST build a `reqwest::Client` (reqwest 0.13). For a UDS endpoint it
-   MUST configure it with `reqwest::ClientBuilder::unix_socket(path)`. For a
-   TCP endpoint it MUST use the base URL `http://<ip>:<port>`. The UDS base
-   URL is `http://localhost`.
-3. `get(path)` MUST send an HTTP `GET` to `path` on that endpoint.
-4. `post(path, &body)` MUST send an HTTP `POST` to `path` with `body`
-   serialised as JSON, for any `B: serde::Serialize`.
-5. Both methods MUST be `async`, MUST deserialise the JSON response body
-   into the caller-chosen type `T`, for any `T: serde::de::DeserializeOwned`,
-   and MUST return `Result<T, TransportError>`. Deserialisation runs for
-   every HTTP status, including non-2xx. A body that is `T` is `Ok(T)`.
-6. The crate MUST NOT name or depend on any concrete response type such as
-   `Envelope<T>`; the caller chooses `T`.
-7. No method may panic; every failure is a `TransportError` value.
-
 The constructor signature is
 `Client::new(endpoint: Endpoint) -> Result<Client, TransportError>`.
-It stores the endpoint and builds the reqwest client. It does not contact
-the daemon. An unreachable daemon is first reported by `get` or `post`.
-Connect timeout and request timeout are each two seconds. The caller cannot
-set them in v0.1. [ADR-TRN-0001](architecture.md) reserves a future
-`#[non_exhaustive] ClientOptions` and `Client::with_options` for timeouts
-and default headers. v0.1 does not define that type. `Client::new` stays the
-handoff constructor. On a non-Unix target, `Client::new` with a UDS endpoint
-returns `TransportError::Request`. The resolver may still return that UDS
-endpoint.
+It stores the endpoint and builds the reqwest client
+([REQ-TRN-0008](requirements.md)). It does not take an application name. The endpoint argument is the value
+returned by the endpoint resolver of [REQ-TRN-0001](requirements.md).
+`DaemonNotRunning` carries no suggested action
+([REQ-TRN-0006](requirements.md)). It does not contact the daemon. An
+unreachable daemon is first reported by `get` or `post`
+([REQ-TRN-0009](requirements.md)). Connect timeout and request timeout are
+each two seconds by default. `Client::with_request_timeout` replaces the
+request timeout ([REQ-TRN-0007](requirements.md)).
+`Client::new_with_test_timeouts`, behind the `test-hooks` feature, sets both
+timeouts for tests ([REQ-TRN-0014](requirements.md)).
+`Client::with_header` sets default headers ([REQ-TRN-0013](requirements.md)).
+`Client::new` stays the handoff constructor. On a non-Unix target, `Client::new` with a UDS
+endpoint returns `TransportError::Request`. The resolver may still return
+that UDS endpoint.
+
+2026-12-20 (2.0.0): the request timeout is no longer fixed; the caller may
+replace it with `Client::with_request_timeout` (owner ruling, decision
+run-phase-j.245). The reqwest build moved to [REQ-TRN-0008](requirements.md),
+`get` and `post` to [REQ-TRN-0009](requirements.md), and the independence
+obligations to [REQ-TRN-0010](requirements.md), each with its acceptance
+criteria, so each record holds at most four statements. The statement that
+`Client::new` does not read `SC_ENDPOINT`, configuration or the instance root
+is dropped as covered by the endpoint-resolution prohibition, whose defined
+term names those three sources.
+
+**MUST statements:**
+
+- The crate `sc-transport` MUST expose, in its default build (no cargo features), a public HTTP client type.
+- `Client::new(endpoint)` MUST take an endpoint (a UDS path or a TCP address) and nothing else.
+
+**MUST NOT statements:**
+
+- `Client::new` MUST NOT perform any endpoint resolution of its own.
 
 ### Rationale
 
 This is the whole client a CLI needs: one constructor call and one call per
-operation. Building on `reqwest` gives one well-known HTTP client for both
-transports with no extra crate. Being generic over `T` keeps `sc-transport`
-free of any dependency on `sc-command`, where the response envelope lives;
-the two crates must stay independent so either can be used alone
-([ADR-TRN-0003](architecture.md)).
+operation ([REQ-TRN-0009](requirements.md)). Taking a resolved endpoint keeps
+endpoint logic in one resolver ([REQ-TRN-0001](requirements.md)).
 
 ### Success Criteria
 
-1. A test on Unix starts an HTTP server on a UDS path in a tempdir with a
-   `POST` route that echoes a JSON struct, calls `Client::new` with that
-   endpoint, calls `post` with a test struct
-   `Req { name: String }`, and asserts the
-   returned test struct `Resp` has the expected field values.
-2. The same test over TCP on `127.0.0.1` with an ephemeral port.
-3. A test calls `get` on a route that returns a fixed JSON document and
-   asserts the deserialised value, over UDS and over TCP.
-4. A test calls `get::<Resp>` on a route that returns the body `not json`
-   and asserts an `Err` whose variant is not `DaemonNotRunning`.
-5. Inspection of `crates/sc-transport/src` finds a call to
-   `ClientBuilder::unix_socket` and no mention of `Envelope` or `OpError`.
-6. The client compiles with default features: `cargo build -p sc-transport`
-   (no `--features`) succeeds, and `cargo doc -p sc-transport` for that
-   build lists the client type with its `new`, `get` and `post` methods.
+**Acceptance Criteria:**
+
+- [ ] The client compiles with default features: `cargo build -p sc-transport` (no `--features`) succeeds, and `cargo doc -p sc-transport` for that build lists the client type with its `new`, `get` and `post` methods.
+
+### Dependencies
+
+**Related:**
+
+- [REQ-TRN-0007](requirements.md)
+- [REQ-TRN-0008](requirements.md)
+- [REQ-TRN-0009](requirements.md)
+- [REQ-TRN-0010](requirements.md)
 
 ---
 
 ## REQ-TRN-0006: Typed error `DaemonNotRunning` (`DAEMON.NOT_RUNNING`)
 
 **Status:** Active  
+**Version:** 2.0.0  
+**Created:** 2026-09-19  
+**Last Updated:** 2026-12-20  
+**Owner:** sc-runtime maintainers  
 
 ### Requirement Statement
 
-The error enum `TransportError` of the crate `sc-transport` MUST have a
-variant `DaemonNotRunning`.
+`DaemonNotRunning` carries `code: &'static str`, the endpoint and the cause;
+`code()` returns `DAEMON.NOT_RUNNING`. The variant has no `suggested_action`,
+no `AppName`, no `sc_observability_types::ErrorCode`, and no `Remediation`.
+This crate does not name `daemon start`. a-6 maps the string to `ErrorCode`
+and owns `suggested_action` for every `TransportError`.
 
-1. The client ([REQ-TRN-0005](requirements.md): `Client::new`, `get`,
-   `post`) MUST return `TransportError::DaemonNotRunning` from the first
-   `get` or `post` when it cannot open
-   a connection to the endpoint for one of these reasons: the UDS socket
-   file does not exist; the UDS socket file exists but nothing is listening
-   (connection refused); the TCP connection is refused.
-2. `DaemonNotRunning` MUST carry `code: &'static str`, exactly
-   `DAEMON.NOT_RUNNING`, the endpoint, and the cause. `code()` returns
-   `DAEMON.NOT_RUNNING`. The variant has no `suggested_action`, no
-   `AppName`, no `sc_observability_types::ErrorCode`, and no `Remediation`.
-   This crate does not name `daemon start`. a-6 maps the string to
-   `ErrorCode` and owns `suggested_action` for every `TransportError`.
-3. The `Client` MUST NOT start the daemon, spawn any process, or retry in
-   order to wait for a daemon. Phase A's generated CLI is report-only.
-   Deferred [REQ-RUN-0206](../requirements.md) preserves a possible later
-   optional auto-start layer outside this transport boundary.
-4. A response body that cannot be deserialised into the requested type MUST
-   produce `TransportError::ResponseDecode` (`TRANSPORT.RESPONSE_DECODE`),
-   which carries the HTTP status, the cause, and `body_preview` (a lossy
-   UTF-8 prefix of at most 512 bytes of the body). A body that deserialises
-   as `T` is `Ok(T)` for every HTTP status.
-5. Connect timeout and request timeout are each two seconds and are not
-   caller-configurable in v0.1. The extension point is `ClientOptions` in
-   [ADR-TRN-0001](architecture.md). A timeout is `TransportError::TimedOut`
-   (`TRANSPORT.TIMED_OUT`).
-6. A client failure that is neither a missing socket, nor connection
-   refused, nor a timeout, nor a decode failure is `TransportError::Request`
-   (`TRANSPORT.REQUEST`). A UDS path that is a directory is `Request`.
+Connect timeout and request timeout are each two seconds by default.
+`Client::with_request_timeout` replaces the request timeout
+([REQ-TRN-0007](requirements.md)), and the `test-hooks` constructor
+`Client::new_with_test_timeouts` sets both ([REQ-TRN-0014](requirements.md)).
+A timeout is `TransportError::TimedOut` (`TRANSPORT.TIMED_OUT`). A client
+failure that is neither a down-daemon failure, nor a timeout, nor a decode
+failure ([REQ-TRN-0018](requirements.md)) is `TransportError::Request`
+(`TRANSPORT.REQUEST`). A UDS path that is a directory is `Request`. The
+client only reports ([REQ-TRN-0017](requirements.md)).
 
 The inventory of every `TransportError` variant is the error-inventory
 table in [ADR-TRN-0001](architecture.md). [ADR-TRN-0003](architecture.md)
 records the same table as the decision for `DaemonNotRunning`.
 
+2026-12-20 (2.0.0): the report-only obligation moved to
+[REQ-TRN-0017](requirements.md) and the decode failure to
+[REQ-TRN-0018](requirements.md), so each record holds at most four
+statements (ruling run-phase-j.246.11).
+
+**MUST statements:**
+
+- The error enum `TransportError` of the crate `sc-transport` MUST have a variant `DaemonNotRunning`.
+- On a down-daemon failure, the first `get` or `post` of the client MUST return `TransportError::DaemonNotRunning`.
+- `TransportError::DaemonNotRunning` MUST carry the down-daemon fields.
+
 ### Rationale
 
 The daemon being down is the most common CLI failure. It must be told apart
 from every other failure so that an agent or a person can branch on the
-stable code `DAEMON.NOT_RUNNING`. The `Client` only reports; any later
-optional auto-start layer under deferred
-[REQ-RUN-0206](../requirements.md) would act outside this boundary. The
-code is a `&'static str` because this crate must not depend on
-`sc-observability-types` or on `sc-command`, where `ErrorCode` and `OpError`
-live. a-6 maps the string and chooses `suggested_action`, including any
-`daemon start` text. Which envelope a CLI prints for the other
-`TransportError` variants is recorded in
+stable code `DAEMON.NOT_RUNNING`. The code is a `&'static str` because this
+crate must not depend on `sc-observability-types` or on `sc-command`, where
+`ErrorCode` and `OpError` live. a-6 maps the string and chooses
+`suggested_action`, including any `daemon start` text. Which envelope a CLI
+prints for the other `TransportError` variants is recorded in
 [REQ-RUN-0202](../requirements.md).
 
 ### Success Criteria
 
-1. A test on Unix constructs the client against a UDS path in a tempdir where
-   no file exists and asserts the first `Err` returned by `get` is
-   `TransportError::DaemonNotRunning`.
-2. A test on Unix does the same against a stale socket file (a listener
-   bound and dropped without removing the file) and asserts
-   `DaemonNotRunning`.
-3. A test binds `127.0.0.1:0`, records the port, closes the listener, calls
-   the client against that port, and asserts `DaemonNotRunning`.
-4. Each of tests 1 to 3 asserts the code equals `DAEMON.NOT_RUNNING`, the
-   endpoint equals the endpoint passed to `Client::new`, and the cause is
-   present. The matched fields are `code`, `endpoint`, and `cause`.
-5. A same-crate unit test matches `DaemonNotRunning` exhaustively on
-   `code`, `endpoint`, and `cause`. The error carries no application name.
-   `Client::new` takes an `Endpoint` only.
-6. A test asserts that an undecodable response body gives
-   `ResponseDecode` whose `body_preview` contains that body, and that a
-   non-2xx body that deserialises as `T` is `Ok(T)`.
-7. Inspection of `crates/sc-transport/src` finds no use of
-   `std::process::Command` or `tokio::process`.
-8. A test calls the client against a route that never responds and asserts
-   `TimedOut`.
+**Acceptance Criteria:**
+
+- [ ] A test on Unix constructs the client against a UDS path in a tempdir where no file exists and asserts the first `Err` returned by `get` is `TransportError::DaemonNotRunning`.
+- [ ] A test on Unix does the same against a stale socket file (a listener bound and dropped without removing the file) and asserts `DaemonNotRunning`.
+- [ ] A test binds `127.0.0.1:0`, records the port, closes the listener, calls the client against that port, and asserts `DaemonNotRunning`.
+- [ ] Each of those three tests asserts the code equals `DAEMON.NOT_RUNNING`, the endpoint equals the endpoint passed to `Client::new`, and the cause is present.
+- [ ] A same-crate unit test matches `DaemonNotRunning` exhaustively on `code`, `endpoint`, and `cause`. The error carries no application name.
+- [ ] A test calls the client against a route that never responds and asserts `TimedOut`.
+
+### Related Documents
+
+- [REQ-TRN-0017](requirements.md): the client only reports a down daemon.
+- [REQ-TRN-0018](requirements.md): the decode failure `ResponseDecode`.
+- [REQ-TRN-0005](requirements.md): the client.
+
+---
+
+## REQ-TRN-0017: Report-only client: no daemon start, process spawn or retry
+
+**Status:** Active  
+**Version:** 1.0.0  
+**Created:** 2026-12-20  
+**Last Updated:** 2026-12-20  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+Split from REQ-TRN-0006 1.x point 3. Phase A's generated CLI is report-only.
+Deferred [REQ-RUN-0206](../requirements.md) preserves a possible later
+optional auto-start layer outside this transport boundary.
+
+**MUST NOT statements:**
+
+- The `Client` MUST NOT start the daemon.
+- The `Client` MUST NOT spawn any process.
+- The `Client` MUST NOT retry a failed connection in order to wait for a daemon.
+
+### Rationale
+
+The `Client` only reports a down daemon as `DaemonNotRunning`
+([REQ-TRN-0006](requirements.md)); any later optional auto-start layer under
+deferred [REQ-RUN-0206](../requirements.md) would act outside this boundary.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] Inspection of `crates/sc-transport/src` finds no use of `std::process::Command` or `tokio::process`.
+- [ ] A test against a UDS path where no file exists asserts the first `get` returns `DaemonNotRunning` and the path still does not exist afterwards.
+
+### Related Documents
+
+- [REQ-TRN-0006](requirements.md): the down-daemon signal.
+- [REQ-TRN-0018](requirements.md): the decode failure.
+
+---
+
+## REQ-TRN-0018: Undecodable response body is `ResponseDecode` (`TRANSPORT.RESPONSE_DECODE`)
+
+**Status:** Active  
+**Version:** 1.0.0  
+**Created:** 2026-12-20  
+**Last Updated:** 2026-12-20  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+Split from REQ-TRN-0006 1.x point 4. A body that deserialises as `T` is
+`Ok(T)` for every HTTP status ([REQ-TRN-0009](requirements.md)).
+
+**MUST statements:**
+
+- When a response body cannot be deserialised into the requested type, `get` and `post` MUST return `TransportError::ResponseDecode` with the code `TRANSPORT.RESPONSE_DECODE`.
+- `TransportError::ResponseDecode` MUST carry the decode-failure fields.
+- `body_preview` MUST be built from at most the first 512 bytes of the response body.
+- `body_preview` MUST decode those bytes as lossy UTF-8.
+
+### Rationale
+
+A decode failure means the daemon answered, so it must not look like a down
+daemon ([REQ-TRN-0006](requirements.md)). The status, cause and a bounded
+preview let a caller report what came back without holding an unbounded body.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A test calls `get::<Resp>` on a route that returns the body `not json` and asserts `ResponseDecode` whose code is `TRANSPORT.RESPONSE_DECODE` and whose `body_preview` contains that body.
+- [ ] A unit test of the preview builds it from 600 bytes of `a` and asserts it equals 512 `a` followed by `...` (the truncation marker), and builds it from the byte `0xff` and asserts `\u{FFFD}` (`crates/sc-transport/src/client.rs`).
+
+### Related Documents
+
+- [REQ-TRN-0006](requirements.md): the down-daemon signal.
+- [REQ-TRN-0017](requirements.md): the report-only client.
+- [REQ-TRN-0009](requirements.md): decoding at every status.
+
+---
+
+## REQ-TRN-0007: Published handler deadline and client request timeout
+
+**Status:** Active  
+**Version:** 1.0.1  
+**Created:** 2026-12-20  
+**Last Updated:** 2026-12-20  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+**MUST statements:**
+
+- The crate `sc-transport` MUST export the public constant `sc_transport::HANDLER_TIMEOUT` of type `std::time::Duration` with the value 30 seconds.
+- `Client::with_request_timeout(timeout)` MUST return a client whose request timeout is `timeout`.
+- A client returned by `Client::new` MUST have a request timeout of two seconds.
+
+### Rationale
+
+Values that cross the daemon/client boundary are published, typed contracts (owner ruling, 2026-12-20, decision run-phase-j.245). The daemon's router sets its handler deadline from `sc_transport::HANDLER_TIMEOUT` ([REQ-RT-0027](../sc-runtime/staging/REQ-RT-0027/requirements.md)), and a client such as the desktop bridge passes the constant plus a private margin to `Client::with_request_timeout` ([REQ-DSK-0004](../sc-runtime-desktop/requirements.md)), so the daemon's timeout envelope arrives before the client gives up. `Client::new` keeps the two-second default ([REQ-TRN-0005](requirements.md)), so existing callers see no change.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A unit test asserts `sc_transport::HANDLER_TIMEOUT == std::time::Duration::from_secs(30)`.
+- [ ] A test reads the request timeout of a client returned by `Client::new` and asserts two seconds.
+- [ ] A test calls `with_request_timeout(sc_transport::HANDLER_TIMEOUT)` on a client returned by `Client::new`, reads the request timeout of the returned client and asserts 30 seconds.
+
+### Dependencies
+
+**Related:**
+
+- [REQ-TRN-0005](requirements.md)
+- [REQ-RT-0027](../sc-runtime/staging/REQ-RT-0027/requirements.md)
+
+---
+
+## REQ-TRN-0008: `Client` built on reqwest 0.13
+
+**Status:** Active  
+**Version:** 1.0.0  
+**Created:** 2026-12-20  
+**Last Updated:** 2026-12-20  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+The UDS base URL is `http://localhost`. Split from
+[REQ-TRN-0005](requirements.md) on 2026-12-20.
+
+**MUST statements:**
+
+- `Client::new` MUST build a `reqwest::Client` (reqwest 0.13).
+- For a UDS endpoint, `Client::new` MUST configure that `reqwest::Client` with `reqwest::ClientBuilder::unix_socket(path)`.
+- For a TCP endpoint, the client MUST use the base URL `http://<ip>:<port>`.
+
+### Rationale
+
+Building on `reqwest` gives one well-known HTTP client for both transports
+with no extra crate ([ADR-TRN-0001](architecture.md)).
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] Inspection of `crates/sc-transport/src` finds a call to `ClientBuilder::unix_socket`.
+
+### Dependencies
+
+**Related:**
+
+- [REQ-TRN-0005](requirements.md)
+- [REQ-TRN-0009](requirements.md)
+
+---
+
+## REQ-TRN-0009: `Client` `get` and `post`
+
+**Status:** Active  
+**Version:** 1.0.0  
+**Created:** 2026-12-20  
+**Last Updated:** 2026-12-20  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+Both return `Result<T, TransportError>`, a rule owned by
+[NFR-TRN-0004](requirements.md). `post` is in [REQ-TRN-0011](requirements.md). A body that is `T` is `Ok(T)`. Split from [REQ-TRN-0005](requirements.md)
+on 2026-12-20.
+
+**MUST statements:**
+
+- `get(path)` MUST send an HTTP `GET` to `path` on the client's endpoint.
+- `get` MUST be `async`.
+- `get` and `post` MUST deserialise the JSON response body into the caller-chosen type `T`, for any `T: serde::de::DeserializeOwned`, for every HTTP status, including non-2xx.
+
+### Rationale
+
+One call per operation is all a CLI needs after the constructor
+([REQ-TRN-0005](requirements.md)). Decoding at every status lets the caller's
+`T` carry failure responses too.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A test calls `get` on a route that returns a fixed JSON document and asserts the deserialised value, over UDS and over TCP.
+- [ ] A test calls `get::<Resp>` on a route that returns the body `not json` and asserts an `Err` whose variant is not `DaemonNotRunning`.
+
+### Dependencies
+
+**Related:**
+
+- [REQ-TRN-0005](requirements.md)
+- [REQ-TRN-0008](requirements.md)
+- [REQ-TRN-0010](requirements.md)
+- [REQ-TRN-0011](requirements.md)
+
+---
+
+## REQ-TRN-0010: `sc-transport` independent of response types
+
+**Status:** Active  
+**Version:** 1.0.0  
+**Created:** 2026-12-20  
+**Last Updated:** 2026-12-20  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+The caller chooses `T`. Every failure is a `TransportError` value. No method
+of the client panics; [NFR-TRN-0004](requirements.md) owns that rule for
+every public function and method of the crate. Split
+from [REQ-TRN-0005](requirements.md) on 2026-12-20.
+
+**MUST NOT statements:**
+
+- The crate `sc-transport` MUST NOT depend on any concrete response type such as `Envelope<T>`.
+
+### Rationale
+
+Being generic over `T` keeps `sc-transport` free of any dependency on
+`sc-command`, where the response envelope lives; the two crates must stay
+independent so either can be used alone ([ADR-TRN-0003](architecture.md)).
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] Inspection of `crates/sc-transport/src` finds no mention of `Envelope` or `OpError`.
+
+### Dependencies
+
+**Related:**
+
+- [REQ-TRN-0005](requirements.md)
+- [REQ-TRN-0009](requirements.md)
+
+---
+
+## REQ-TRN-0011: `Client::post` sends a JSON body
+
+**Status:** Active  
+**Version:** 1.0.0  
+**Created:** 2026-12-20  
+**Last Updated:** 2026-12-20  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+Split from [REQ-TRN-0005](requirements.md) through
+[REQ-TRN-0009](requirements.md) on 2026-12-20. `post` decodes its response as
+[REQ-TRN-0009](requirements.md) says.
+
+**MUST statements:**
+
+- `post(path, &body)` MUST send an HTTP `POST` to `path`.
+- `post` MUST be `async`.
+- The request body of `post` MUST be `body` serialised as JSON, for any `B: serde::Serialize`.
+
+### Rationale
+
+One call per operation is all a CLI needs after the constructor
+([REQ-TRN-0005](requirements.md)); an operation's input goes as a JSON body.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A test on Unix starts an HTTP server on a UDS path in a tempdir with a `POST` route that echoes a JSON struct, calls `Client::new` with that endpoint, calls `post` with a test struct `Req { name: String }`, and asserts the returned test struct `Resp` has the expected field values.
+- [ ] The same test over TCP on `127.0.0.1` with an ephemeral port.
+
+### Dependencies
+
+**Related:**
+
+- [REQ-TRN-0005](requirements.md)
+- [REQ-TRN-0009](requirements.md)
+
+---
+
+## REQ-TRN-0012: `AppName` conversion through `TryFrom`
+
+**Status:** Active  
+**Version:** 1.0.0  
+**Created:** 2026-12-20  
+**Last Updated:** 2026-12-20  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+`AppName` implements `TryFrom<&str>` and `TryFrom<String>`, each with
+`Error = TransportError`. Both delegate to `AppName::new`.
+
+**MUST statements:**
+
+- For every name that `AppName::new` accepts, `AppName::try_from` MUST return an `AppName` equal to the one `AppName::new` returns for that name.
+- For every name that `AppName::new` rejects, `AppName::try_from` MUST return `TransportError::InvalidName` with the code `APP.INVALID_NAME`.
+
+### Rationale
+
+Callers that hold a `&str` or `String` can use `?` with `try_from` or
+`try_into` and get the same validation as `AppName::new`, so there is still one
+validation site and one error.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] For each accepted name of the shared `AppName` test vectors, a test asserts that `AppName::try_from` on the `&str` and on the `String` equals `AppName::new` (`crates/sc-transport/tests/app_name.rs` covers the `&str` case).
+- [ ] For each rejected name of those vectors, a test asserts that `AppName::try_from` on the `&str` and on the `String` returns `TransportError::InvalidName` whose code is `APP.INVALID_NAME`.
+
+### Related Documents
+
+- [REQ-TRN-0001](requirements.md): `AppName` is an input of endpoint resolution.
+
+---
+
+## REQ-TRN-0013: Default request headers through `Client::with_header`
+
+**Status:** Active  
+**Version:** 1.0.0  
+**Created:** 2026-12-20  
+**Last Updated:** 2026-12-20  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+The signature is
+`Client::with_header(self, name: &'static str, value: &str) -> Result<Client, TransportError>`.
+It is available in the default build.
+
+**MUST statements:**
+
+- After `with_header(name, value)` returns a `Client`, every `get` and `post` request that `Client` sends MUST carry the header `name` with the value `value`.
+- When `with_header` is called again with a header name the `Client` already holds, later requests MUST carry only the newest value for that name.
+- When `name` is not a valid HTTP header name or `value` is not a valid HTTP header value, `with_header` MUST return `TransportError::Request` with the code `TRANSPORT.REQUEST`.
+
+### Rationale
+
+The generated CLI sends a correlation id as `x-request-id` on every request
+(`template/crates/cli/src/lib.rs`), so the client needs one place to set a
+header for all later requests. Invalid input is a typed error because the
+crate does not panic ([NFR-TRN-0004](requirements.md)).
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A test sets `X-Request-Id: test-123` with `with_header`, sends `get` to a TCP server, and asserts the received request has the line `x-request-id: test-123` (`crates/sc-transport/tests/client.rs`).
+- [ ] A test calls `with_header` with the names `""`, `bad name` and `bad\nname`, and with the value `bad\nvalue`, and asserts each returns `TransportError::Request` whose code is `TRANSPORT.REQUEST` (`crates/sc-transport/tests/client.rs`).
+- [ ] A test calls `with_header` twice with the same name and two values, sends one request, and asserts the received request carries only the second value.
+
+### Related Documents
+
+- [REQ-TRN-0005](requirements.md): the client `Client`.
+- [NFR-TRN-0004](requirements.md): failures are `TransportError` values.
+
+---
+
+## REQ-TRN-0014: Test-only client timeouts through `Client::new_with_test_timeouts`
+
+**Status:** Active  
+**Version:** 1.0.0  
+**Created:** 2026-12-20  
+**Last Updated:** 2026-12-20  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+The signature is
+`Client::new_with_test_timeouts(endpoint: Endpoint, connect: Duration, request: Duration) -> Result<Client, TransportError>`.
+
+**MUST statements:**
+
+- The `Client` returned by `Client::new_with_test_timeouts(endpoint, connect, request)` MUST use `connect` as its connect timeout.
+- The `Client` returned by `Client::new_with_test_timeouts(endpoint, connect, request)` MUST use `request` as its request timeout.
+- Apart from those two timeouts, `Client::new_with_test_timeouts(endpoint, connect, request)` MUST behave as `Client::new(endpoint)`.
+
+**MUST NOT statements:**
+
+- A build of `sc-transport` without its `test-hooks` feature MUST NOT contain `Client::new_with_test_timeouts`.
+
+### Rationale
+
+Integration tests need a client whose timeouts match their own hang guard or
+start-up budget instead of the fixed two-second defaults. `sc-runtime` enables
+`sc-transport/test-hooks` from its `test-util` feature for the probe client in
+`crates/sc-runtime/src/testing.rs`. Keeping the constructor behind
+`test-hooks` keeps it out of the default public surface.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] `cargo doc -p sc-transport` with default features does not list `Client::new_with_test_timeouts`, and with `--features test-hooks` lists it.
+- [ ] A test builds a client with `new_with_test_timeouts` and a short request timeout, calls a route that never responds, and asserts `TransportError::TimedOut`.
+- [ ] A test asserts that `new_with_test_timeouts` and `Client::new` return the same error variant for the same unsupported endpoint.
+
+### Related Documents
+
+- [REQ-TRN-0005](requirements.md): `Client::new` and its default timeouts.
+
+---
+
+## REQ-TRN-0015: Listener associated types `ListenerAddr` and `ListenerStream`
+
+**Status:** Active  
+**Version:** 1.0.0  
+**Created:** 2026-12-20  
+**Last Updated:** 2026-12-20  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+Behind the `server` feature, `Listener` implements `axum::serve::Listener`
+with `type Io = Box<dyn ListenerStream>` and `type Addr = ListenerAddr`.
+`ListenerStream` is a trait for any `AsyncRead + AsyncWrite + Send + Unpin`
+stream. `ListenerAddr` is a `#[non_exhaustive]` enum with the variants
+`Tcp(std::net::SocketAddr)` and, on Unix, `Unix(tokio::net::unix::SocketAddr)`.
+
+**MUST statements:**
+
+- The listener associated types MUST be marked `#[doc(hidden)]`.
+- When `Listener` is bound to a TCP endpoint, it MUST report each accepted connection's address as `ListenerAddr::Tcp`.
+- When `Listener` is bound to a UDS endpoint, it MUST report each accepted connection's address as `ListenerAddr::Unix`.
+
+**MUST NOT statements:**
+
+- The crate root of `sc-transport` MUST NOT re-export the listener associated types.
+
+### Rationale
+
+`axum::serve` needs public stream and address types from the listener, but
+callers only pass a `Listener` to `axum::serve` and read its address through
+`Listener::local_endpoint`. Keeping the two types hidden and out of the crate
+root keeps them out of the facade, so they can change without a breaking
+change to the documented API.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] Inspection of `crates/sc-transport/src/lib.rs` finds no `pub use` of `ListenerAddr` or `ListenerStream`, and `cargo doc -p sc-transport --features server` lists neither.
+- [ ] A test binds a TCP endpoint and a UDS endpoint, accepts one connection on each through `axum::serve::Listener::accept`, and asserts the address variant is `Tcp` and `Unix` respectively.
+
+### Related Documents
+
+- [REQ-TRN-0003](requirements.md): UDS and TCP listener binding behind `server`.
+
+---
+
+## REQ-TRN-0016: Test-only request expiry through `Client::get_with_test_expiry`
+
+**Status:** Active  
+**Version:** 1.0.0  
+**Created:** 2026-12-20  
+**Last Updated:** 2026-12-20  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+The signature is
+`Client::get_with_test_expiry<T: DeserializeOwned>(&self, path: &str, expiry: impl Future<Output = ()>) -> Result<T, TransportError>`.
+It sends `GET path` like `get`, but the test-supplied `expiry` future ends the
+request instead of the client's request timeout.
+
+**MUST statements:**
+
+- When `expiry` completes before the response is decoded, `get_with_test_expiry` MUST return `TransportError::TimedOut`.
+- When the response is decoded before `expiry` completes, `get_with_test_expiry` MUST return the same value or error that `get` returns for that response.
+
+**MUST NOT statements:**
+
+- `get_with_test_expiry` MUST NOT apply the client's request timeout.
+- A build of `sc-transport` without its `test-hooks` feature MUST NOT contain `Client::get_with_test_expiry`.
+
+### Rationale
+
+A test controls when the request expires, for example with a future it
+completes itself, so a timeout test does not depend on wall-clock timing.
+Keeping the method behind `test-hooks` keeps it out of the default public
+surface.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A test calls `get_with_test_expiry` on a route that never responds with an `expiry` future the test completes, and asserts `TransportError::TimedOut` (`crates/sc-transport/tests/client.rs`).
+- [ ] A test calls `get_with_test_expiry` on a route that answers at once with a pending `expiry`, and asserts the decoded value.
+- [ ] `cargo doc -p sc-transport` with default features does not list `get_with_test_expiry`, and with `--features test-hooks` lists it.
+
+### Related Documents
+
+- [REQ-TRN-0014](requirements.md): the other `test-hooks` client item.
+- [REQ-TRN-0007](requirements.md): the client request timeout.
 
 ---
 

@@ -12,7 +12,7 @@
 #[path = "../tests/support/hang_guard.rs"]
 mod hang_guard;
 
-use std::process::ExitCode;
+use std::{future::Future, process::ExitCode};
 
 use clap::Parser;
 use daemon::composition::report_bound;
@@ -32,13 +32,65 @@ async fn main() -> ExitCode {
         Ok(args) => args,
         Err(err) => return usage(err),
     };
-    match daemon::composition::start(args.endpoint, CancellationToken::new(), report_bound).await {
+    let shutdown = CancellationToken::new();
+    let result = run_until_shutdown(shutdown.clone(), shutdown_signal(), async move {
+        daemon::composition::start(args.endpoint, shutdown, report_bound)
+            .await
+            .map_err(|error| error.to_string())
+    })
+    .await;
+    match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             eprintln!("{error}");
             ExitCode::from(1)
         }
     }
+}
+
+async fn run_until_shutdown(
+    shutdown: CancellationToken,
+    signal: impl Future<Output = std::io::Result<()>>,
+    run: impl Future<Output = Result<(), String>>,
+) -> Result<(), String> {
+    tokio::pin!(run);
+    tokio::select! {
+        // Register signals before polling startup, retaining early cancellation.
+        biased;
+        signal = signal => {
+            signal.map_err(|error| api_types::agent_line(
+                "RUNTIME.SERVE_FAILED",
+                error,
+                "read the cause and start the daemon again",
+            ))?;
+            shutdown.cancel();
+            run.await
+        }
+        result = &mut run => result,
+    }
+}
+
+async fn shutdown_signal() -> std::io::Result<()> {
+    #[cfg(unix)]
+    {
+        use tokio::signal::unix::{SignalKind, signal};
+        let mut interrupt = signal(SignalKind::interrupt())?;
+        let mut terminate = signal(SignalKind::terminate())?;
+        tokio::select! {
+            _ = interrupt.recv() => {}
+            _ = terminate.recv() => {}
+        }
+    }
+    #[cfg(windows)]
+    {
+        let mut interrupt = tokio::signal::windows::ctrl_c()?;
+        let mut breaking = tokio::signal::windows::ctrl_break()?;
+        tokio::select! {
+            _ = interrupt.recv() => {}
+            _ = breaking.recv() => {}
+        }
+    }
+    Ok(())
 }
 
 fn usage(err: clap::Error) -> ExitCode {
@@ -69,6 +121,75 @@ mod tests {
     use sc_config::ConfigError;
 
     use super::{CancellationToken, report_bound};
+
+    #[tokio::test]
+    async fn signal_cancels_cron_before_daemon_cleanup_finishes() {
+        use std::future::Future;
+
+        let shutdown = CancellationToken::new();
+        let cron = shutdown.child_token();
+        let (signal, signalled) = tokio::sync::oneshot::channel();
+        let (entered, mut started) = tokio::sync::oneshot::channel();
+        let (stopped, mut observed) = tokio::sync::oneshot::channel();
+        let (release, cleanup) = tokio::sync::oneshot::channel();
+        let run = super::run_until_shutdown(
+            shutdown.clone(),
+            async {
+                signalled.await.expect("controlled signal");
+                Ok(())
+            },
+            async move {
+                entered.send(()).expect("startup observed");
+                cron.cancelled().await;
+                stopped.send(()).expect("cron cancellation observed");
+                cleanup.await.expect("controlled cleanup");
+                Err("cleanup failure".to_owned())
+            },
+        );
+        tokio::pin!(run);
+        std::future::poll_fn(|cx| {
+            assert!(run.as_mut().poll(cx).is_pending());
+            std::task::Poll::Ready(())
+        })
+        .await;
+        started.try_recv().expect("daemon started");
+        assert!(!shutdown.is_cancelled());
+        signal.send(()).expect("trigger shutdown");
+        std::future::poll_fn(|cx| {
+            assert!(
+                run.as_mut().poll(cx).is_pending(),
+                "cleanup is still held open"
+            );
+            std::task::Poll::Ready(())
+        })
+        .await;
+        assert!(shutdown.is_cancelled());
+        observed.try_recv().expect("cron stopped during drain");
+        release.send(()).expect("finish cleanup");
+        assert_eq!(run.await, Err("cleanup failure".into()));
+    }
+
+    #[tokio::test]
+    async fn signal_registration_failure_prevents_startup() {
+        let shutdown = CancellationToken::new();
+        let mut started = false;
+        let error = super::run_until_shutdown(
+            shutdown.clone(),
+            async { Err(std::io::Error::other("signal registration denied")) },
+            async {
+                started = true;
+                Ok(())
+            },
+        )
+        .await
+        .expect_err("registration failure is reported");
+        assert!(!started);
+        assert!(!shutdown.is_cancelled());
+        assert_eq!(
+            error,
+            "RUNTIME.SERVE_FAILED signal registration denied — read the cause and start the daemon again"
+        );
+    }
 
     fn startup_line(err: &ConfigError) -> String {
         api_types::agent_line(err.code(), err.cause(), err.recovery())
@@ -122,8 +243,14 @@ mod tests {
         .await
         .expect("no worker handle exists before the stores closure runs")
         .expect_err("endpoint rejected");
+        assert_eq!(error.code, "RUNTIME.ENDPOINT_FAILED");
         assert_eq!(
-            error,
+            error.cause,
+            "the endpoint could not be resolved: TRANSPORT.INVALID_ENDPOINT: invalid-endpoint: endpoint must start with uds: or tcp:"
+        );
+        assert_eq!(error.recovery, "Use uds:<path> or tcp:<socket-addr>.");
+        assert_eq!(
+            error.to_string(),
             "RUNTIME.ENDPOINT_FAILED the endpoint could not be resolved: TRANSPORT.INVALID_ENDPOINT: invalid-endpoint: endpoint must start with uds: or tcp: — Use uds:<path> or tcp:<socket-addr>."
         );
         assert!(
@@ -177,8 +304,14 @@ mod tests {
         .await
         .expect("lock contention and unused sender cleanup are bounded")
         .expect_err("lock held");
+        assert_eq!(error.code, "RUNTIME.LOCK_HELD");
+        assert_eq!(error.cause, "a daemon already holds the instance lock");
         assert_eq!(
-            error,
+            error.recovery,
+            "stop the other daemon for this instance root, or choose a different instance root"
+        );
+        assert_eq!(
+            error.to_string(),
             "RUNTIME.LOCK_HELD a daemon already holds the instance lock — stop the other daemon for this instance root, or choose a different instance root"
         );
         assert!(

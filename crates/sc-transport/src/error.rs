@@ -187,7 +187,13 @@ impl TransportError {
             Self::InvalidEndpoint { source, .. } => source.clone(),
             Self::MissingTcpPort { .. } | Self::InstanceRootUnavailable { .. } => String::new(),
             Self::ResponseDecode { status, .. } => format!("http {status}"),
-            _ => self
+            Self::DaemonNotRunning { .. }
+            | Self::TimedOut { .. }
+            | Self::Request { .. }
+            | Self::Bind { .. }
+            | Self::EndpointBusy { .. }
+            | Self::NotASocket { .. }
+            | Self::UnsupportedEndpoint { .. } => self
                 .endpoint_cause()
                 .map_or_else(String::new, |(endpoint, _)| endpoint.to_string()),
         }
@@ -212,7 +218,13 @@ impl TransportError {
                     format!("{cause}: {body_preview}")
                 }
             }
-            _ => self
+            Self::DaemonNotRunning { .. }
+            | Self::TimedOut { .. }
+            | Self::Request { .. }
+            | Self::Bind { .. }
+            | Self::EndpointBusy { .. }
+            | Self::NotASocket { .. }
+            | Self::UnsupportedEndpoint { .. } => self
                 .endpoint_cause()
                 .map_or_else(String::new, |(_, cause)| cause.to_string()),
         }
@@ -226,7 +238,16 @@ impl TransportError {
     pub fn fact_text(&self) -> String {
         match self {
             Self::MissingTcpPort { .. } | Self::InstanceRootUnavailable { .. } => self.detail(),
-            _ => format!("{}: {}", self.subject(), self.detail()),
+            Self::InvalidName { .. }
+            | Self::InvalidEndpoint { .. }
+            | Self::ResponseDecode { .. }
+            | Self::DaemonNotRunning { .. }
+            | Self::TimedOut { .. }
+            | Self::Request { .. }
+            | Self::Bind { .. }
+            | Self::EndpointBusy { .. }
+            | Self::NotASocket { .. }
+            | Self::UnsupportedEndpoint { .. } => format!("{}: {}", self.subject(), self.detail()),
         }
     }
 
@@ -384,7 +405,11 @@ impl TransportError {
             | Self::EndpointBusy { endpoint, cause }
             | Self::NotASocket { endpoint, cause }
             | Self::UnsupportedEndpoint { endpoint, cause } => Some((endpoint, cause)),
-            _ => None,
+            Self::InvalidName { .. }
+            | Self::InvalidEndpoint { .. }
+            | Self::MissingTcpPort { .. }
+            | Self::InstanceRootUnavailable { .. }
+            | Self::ResponseDecode { .. } => None,
         }
     }
 }
@@ -405,7 +430,17 @@ impl std::error::Error for TransportError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         let cause = match self {
             Self::ResponseDecode { cause, .. } => Some(cause),
-            _ => self.endpoint_cause().map(|(_, cause)| cause),
+            Self::InvalidName { .. }
+            | Self::InvalidEndpoint { .. }
+            | Self::MissingTcpPort { .. }
+            | Self::InstanceRootUnavailable { .. }
+            | Self::DaemonNotRunning { .. }
+            | Self::TimedOut { .. }
+            | Self::Request { .. }
+            | Self::Bind { .. }
+            | Self::EndpointBusy { .. }
+            | Self::NotASocket { .. }
+            | Self::UnsupportedEndpoint { .. } => self.endpoint_cause().map(|(_, cause)| cause),
         };
         cause.map(|cause| cause as &(dyn std::error::Error + 'static))
     }

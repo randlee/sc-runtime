@@ -6,9 +6,11 @@ use serde_json::{Value, json};
 use tokio::sync::{Mutex, oneshot};
 use tokio_util::sync::CancellationToken;
 
-type HostTask = tauri::async_runtime::JoinHandle<Result<(), String>>;
+type HostTask = tauri::async_runtime::JoinHandle<Result<(), OpError>>;
 // Must exceed sc-runtime's 30s drain so cleanup can finish before host abort.
 const HOST_LIFECYCLE_TIMEOUT: Duration = Duration::from_secs(45);
+// Exceeds sc-runtime's one-second DRAIN_BACKSTOP so its timeout envelope can arrive.
+const DAEMON_RESPONSE_MARGIN: Duration = Duration::from_secs(5);
 
 /// Connection to a daemon, optionally owning its shutdown token and task.
 pub struct Bridge {
@@ -22,15 +24,21 @@ impl Bridge {
     /// `host` receives its shutdown token and a callback reporting the bound endpoint.
     ///
     /// # Errors
-    /// Returns transport failures, `DESKTOP.HOST_FAILED`, or `DESKTOP.HOST_PANICKED`.
+    /// Returns host errors unchanged, transport failures, or `DESKTOP.HOST_FAILED`.
     pub async fn attach_or_host<H, Fut>(endpoint: Endpoint, host: H) -> Result<Self, OpError>
     where
         H: FnOnce(CancellationToken, Box<dyn FnOnce(Endpoint) + Send>) -> Fut,
-        Fut: Future<Output = Result<(), String>> + Send + 'static,
+        Fut: Future<Output = Result<(), OpError>> + Send + 'static,
     {
-        let client = daemon_client(endpoint.clone()).map_err(|e| transport(&e, &endpoint))?;
+        let client = Client::new(endpoint.clone()).map_err(|e| transport(&e, &endpoint))?;
         match client.get::<Value>("/health").await {
-            Ok(_) => return Ok(Self::new(client, endpoint, None)),
+            Ok(_) => {
+                return Ok(Self {
+                    client: client.with_request_timeout(daemon_request_timeout()),
+                    endpoint,
+                    host: Mutex::new(None),
+                });
+            }
             Err(e) if e.code() == CODE_DAEMON_NOT_RUNNING => (),
             Err(e) => return Err(transport(&e, &endpoint)),
         }
@@ -42,19 +50,30 @@ impl Bridge {
                 let _ = bound.send(endpoint);
             }),
         ));
-        match wait_ready(ready, &mut task, &stop, HOST_LIFECYCLE_TIMEOUT).await {
+        match wait_ready(ready, &mut task).await {
             Ok(endpoint) => {
                 let client =
-                    daemon_client(endpoint.clone()).map_err(|e| transport(&e, &endpoint))?;
-                Ok(Self::new(client, endpoint, Some((stop, task))))
+                    client_or_stop(daemon_client(endpoint.clone()), &endpoint, &stop, &mut task)
+                        .await?;
+                Ok(Self {
+                    client,
+                    endpoint,
+                    host: Mutex::new(Some((stop, task))),
+                })
             }
-            Err(Some(error)) => Err(error),
-            Err(None) => {
+            Err(completed) => {
                 // Binding lost to another instance: exactly one final probe.
                 let reachable = client.get::<Value>("/health").await.is_ok();
-                let result = joined(&mut task).await;
+                let result = match completed {
+                    Some(result) => result,
+                    None => joined(&mut task).await,
+                };
                 if reachable {
-                    Ok(Self::new(client, endpoint, None))
+                    Ok(Self {
+                        client: client.with_request_timeout(daemon_request_timeout()),
+                        endpoint,
+                        host: Mutex::new(None),
+                    })
                 } else {
                     result?;
                     Err(host_failed("host stopped before binding".into()))
@@ -83,7 +102,7 @@ impl Bridge {
     /// Cancels and joins a hosted daemon; attached and stopped bridges do nothing.
     ///
     /// # Errors
-    /// Returns `DESKTOP.HOST_FAILED` with the host's error, or `DESKTOP.HOST_PANICKED`.
+    /// Returns host errors unchanged or `DESKTOP.HOST_FAILED`.
     pub async fn shutdown(&self) -> Result<(), OpError> {
         // Keep the guard through joining so concurrent callers also wait for release.
         let mut host = self.host.lock().await;
@@ -93,45 +112,45 @@ impl Bridge {
         }
         Ok(())
     }
+}
 
-    fn new(
-        client: Client,
-        endpoint: Endpoint,
-        host: Option<(CancellationToken, HostTask)>,
-    ) -> Self {
-        Self {
-            client,
-            endpoint,
-            host: Mutex::new(host),
+async fn client_or_stop(
+    client: Result<Client, TransportError>,
+    endpoint: &Endpoint,
+    stop: &CancellationToken,
+    task: &mut HostTask,
+) -> Result<Client, OpError> {
+    match client {
+        Ok(client) => Ok(client),
+        Err(error) => {
+            stop.cancel();
+            let _ = joined(task).await;
+            Err(transport(&error, endpoint))
         }
     }
 }
 
-fn daemon_client(endpoint: Endpoint) -> Result<Client, TransportError> {
-    Ok(Client::new(endpoint)?.with_request_timeout(DAEMON_HANDLER_TIMEOUT))
+fn daemon_request_timeout() -> Duration {
+    sc_transport::HANDLER_TIMEOUT + DAEMON_RESPONSE_MARGIN
 }
 
-// Keep aligned with the runtime's 30-second handler deadline.
-const DAEMON_HANDLER_TIMEOUT: Duration = Duration::from_secs(30);
+fn daemon_client(endpoint: Endpoint) -> Result<Client, TransportError> {
+    Ok(Client::new(endpoint)?.with_request_timeout(daemon_request_timeout()))
+}
 
 async fn wait_ready(
     ready: oneshot::Receiver<Endpoint>,
     task: &mut HostTask,
-    stop: &CancellationToken,
-    timeout: Duration,
-) -> Result<Endpoint, Option<OpError>> {
-    match tokio::time::timeout(timeout, ready).await {
-        Ok(Ok(endpoint)) => Ok(endpoint),
-        Ok(Err(_)) => Err(None),
-        Err(_) => {
-            stop.cancel();
-            task.abort();
-            let _ = (&mut *task).await;
-            Err(Some(host_failed(
-                "host did not bind before deadline".into(),
-            )))
-        }
+) -> Result<Endpoint, Option<Result<(), OpError>>> {
+    tokio::select! {
+        biased;
+        result = ready => result.map_err(|_| None),
+        result = &mut *task => Err(Some(host_result(result))),
     }
+}
+
+fn host_result(result: tauri::Result<Result<(), OpError>>) -> Result<(), OpError> {
+    result.map_err(|error| host_failed(error.to_string()))?
 }
 
 fn transport(error: &TransportError, endpoint: &Endpoint) -> OpError {
@@ -164,12 +183,7 @@ async fn joined(task: &mut HostTask) -> Result<(), OpError> {
             let _ = (&mut *task).await;
             Err(host_failed("host did not stop before deadline".into()))
         }
-        Ok(Ok(result)) => result.map_err(host_failed),
-        Ok(Err(error)) => Err(OpError::from_code(
-            ErrorKind::Internal,
-            "DESKTOP.HOST_PANICKED",
-            error.to_string(),
-        )),
+        Ok(result) => host_result(result),
     }
 }
 
@@ -189,32 +203,91 @@ mod tests {
         }
     }
 
-    #[test]
-    fn client_uses_the_canonical_handler_deadline() {
-        assert_eq!(DAEMON_HANDLER_TIMEOUT, Duration::from_secs(30));
+    #[tokio::test]
+    async fn client_failure_cancels_and_joins_the_host() {
+        let stop = CancellationToken::new();
+        let worker_stop = stop.clone();
+        let (finished, finished_rx) = oneshot::channel();
+        let mut task = HostTask::Tokio(tokio::spawn(async move {
+            worker_stop.cancelled().await;
+            finished.send(()).expect("report completion");
+            Ok(())
+        }));
+        let error = "invalid".parse::<Endpoint>().expect_err("invalid endpoint");
+        let endpoint = Endpoint::Tcp("127.0.0.1:1".parse().expect("endpoint"));
+        let result = client_or_stop(Err(error), &endpoint, &stop, &mut task).await;
+        assert_eq!(
+            result.err().expect("client error").code.as_str(),
+            "TRANSPORT.INVALID_ENDPOINT"
+        );
+        assert!(stop.is_cancelled());
+        finished_rx.await.expect("host completed before return");
     }
 
     #[tokio::test]
-    async fn binding_deadline_aborts_a_host_that_never_binds() {
-        let (_bound, ready) = oneshot::channel();
-        let (started, started_rx) = oneshot::channel();
-        let (dropped, dropped_rx) = oneshot::channel();
-        let mut task = tauri::async_runtime::spawn(async move {
-            let _signal = DropSignal(Some(dropped));
-            let _ = started.send(());
-            std::future::pending::<Result<(), String>>().await
-        });
-        started_rx.await.expect("host task started");
+    async fn daemon_request_timeout_envelope_reaches_the_bridge_unchanged() {
+        use axum::{
+            Json, Router,
+            routing::{get, post},
+        };
+        let envelope = json!(Envelope::<Value>::failure(
+            OpError::from_code(
+                ErrorKind::Unavailable,
+                "RUNTIME.REQUEST_TIMEOUT",
+                "the handler exceeded its time limit"
+            )
+            .with_suggestion("completion may be unknown; reconcile the operation outcome before considering a replay")
+        ));
+        let expected = envelope.clone();
+        let router = Router::new()
+            .route("/health", get(|| async { Json(json!({"status": "ok"})) }))
+            .route(
+                "/ops/widget.slow",
+                post(move || async move {
+                    (axum::http::StatusCode::SERVICE_UNAVAILABLE, Json(envelope))
+                }),
+            );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("bind");
+        let endpoint = Endpoint::Tcp(listener.local_addr().expect("address"));
         let stop = CancellationToken::new();
-        let error = wait_ready(ready, &mut task, &stop, Duration::ZERO)
+        let server_stop = stop.clone();
+        let server = tokio::spawn(async move {
+            axum::serve(listener, router)
+                .with_graceful_shutdown(server_stop.cancelled_owned())
+                .await
+                .expect("serve");
+        });
+        let bridge = Bridge::attach_or_host(endpoint, |_, _| async { unreachable!() })
             .await
-            .expect_err("binding deadline")
-            .expect("deadline error");
-        assert_eq!(error.code.as_str(), "DESKTOP.HOST_FAILED");
-        assert!(stop.is_cancelled());
-        dropped_rx
-            .await
-            .expect("aborted host was dropped before return");
+            .expect("attach");
+        let result = bridge.call("widget.slow", json!({})).await;
+        assert_eq!(result["error"]["code"], "RUNTIME.REQUEST_TIMEOUT");
+        assert_eq!(result, expected);
+        bridge.shutdown().await.expect("attached shutdown");
+        stop.cancel();
+        server.await.expect("server stopped");
+    }
+
+    #[test]
+    fn desktop_request_timeout_exceeds_handler_deadline() {
+        assert!(daemon_request_timeout() > sc_transport::HANDLER_TIMEOUT);
+    }
+
+    #[tokio::test]
+    async fn host_exit_is_observed_while_the_bound_callback_is_retained() {
+        let (bound, ready) = oneshot::channel();
+        let (sender, captured) = oneshot::channel();
+        let mut task = HostTask::Tokio(tokio::spawn(async move {
+            sender.send(bound).expect("transfer bound sender");
+            Ok(())
+        }));
+        let _held_bound = captured.await.expect("retain bound sender");
+        match wait_ready(ready, &mut task).await {
+            Err(Some(Ok(()))) => (),
+            other => panic!("expected completed host, got {other:?}"),
+        }
     }
 
     #[tokio::test(start_paused = true)]
@@ -225,7 +298,7 @@ mod tests {
         let mut task = HostTask::Tokio(tokio::spawn(async move {
             let _signal = DropSignal(Some(dropped));
             let _ = started.send(());
-            std::future::pending::<Result<(), String>>().await
+            std::future::pending::<Result<(), OpError>>().await
         }));
         started_rx.await.expect("host task started");
         let error = joined(&mut task).await.expect_err("shutdown deadline");

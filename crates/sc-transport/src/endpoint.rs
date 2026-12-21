@@ -106,7 +106,7 @@ fn os_bytes(text: &OsStr) -> Result<std::borrow::Cow<'_, [u8]>, TransportError> 
 #[cfg(windows)]
 fn os_bytes(text: &OsStr) -> Result<std::borrow::Cow<'_, [u8]>, TransportError> {
     match text.to_str() {
-        Some(text) => Ok(std::borrow::Cow::Owned(text.as_bytes().to_vec())),
+        Some(text) => Ok(std::borrow::Cow::Borrowed(text.as_bytes())),
         None => Err(TransportError::invalid_endpoint(
             display_os(text),
             "endpoint text is not valid Unicode",

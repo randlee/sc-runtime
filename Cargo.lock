@@ -1618,6 +1618,8 @@ checksum = "7f24254aa9a54b5c858eaee2f5bccdb46aaf0e486a595ed5fd8f86ba55232a70"
 [[package]]
 name = "hexide-testing"
 version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "60df017a67a3661bff2301190e9c642e2a287f507408e7b39e597b83f86ee57f"
 dependencies = [
  "tokio",
 ]
