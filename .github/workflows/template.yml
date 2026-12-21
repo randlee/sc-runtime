@@ -64,6 +64,8 @@ jobs:
 
   fixtures:
     name: list fixtures
+    needs: ci-scope
+    if: ${{ needs.ci-scope.outputs.runtime == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
@@ -88,7 +90,8 @@ jobs:
 
   generate:
     name: ${{ matrix.fixture }}
-    needs: fixtures
+    needs: [ci-scope, fixtures]
+    if: ${{ needs.ci-scope.outputs.runtime == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
@@ -227,6 +230,7 @@ jobs:
   plain-cargo-generate:
     name: plain cargo generate
     needs: ci-scope
+    if: ${{ needs.ci-scope.outputs.runtime == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:

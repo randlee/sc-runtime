@@ -24,17 +24,6 @@ on:
       - "merge/*"
       - "evidence/*"
       - "triage/*"
-    paths:
-      - "crates/sc-config/**"
-      - "crates/sc-config-py/**"
-      - "Cargo.toml"
-      - "Cargo.lock"
-      - "scripts/run_sc_config_py_wheel_test.py"
-      - "tests/unit/ci/test_sc_config_py_wheel_recipe.py"
-      - "Justfile"
-      - ".sc-lint/**"
-      - ".github/workflows/sc-config-py.yml"
-      - ".github/actions/**"
   push:
     branches: [develop, main]
     tags: ["v*"]
@@ -50,7 +39,39 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  ci-scope:
+    name: Classify CI scope
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      runtime: ${{ steps.scope.outputs.runtime }}
+      sc_config: ${{ steps.scope.outputs.sc_config }}
+      public_api: ${{ steps.scope.outputs.public_api }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - id: scope
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          case "$EVENT_NAME" in
+            pull_request) range_start="$BASE_SHA" ;;
+            push) range_start="$BEFORE_SHA" ;;
+            *) range_start="" ;;
+          esac
+          if [[ -z "$range_start" || "$range_start" =~ ^0+$ ]] || ! git cat-file -e "$range_start^{commit}" 2>/dev/null; then
+            printf '%s\n' 'runtime=true' 'sc_config=true' 'public_api=true' >> "$GITHUB_OUTPUT"
+          else
+            python3 .github/scripts/ci_scope.py "$range_start" "$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+          fi
+
   wheel:
+    needs: ci-scope
+    if: ${{ github.event_name != 'pull_request' || needs.ci-scope.outputs.sc_config == 'true' }}
     name: sc-config ${{ matrix.platform }}
     strategy:
       fail-fast: false

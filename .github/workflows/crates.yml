@@ -37,6 +37,7 @@ concurrency:
 jobs:
   ci-scope:
     name: Classify CI scope
+    timeout-minutes: 5
     runs-on: ubuntu-24.04
     outputs:
       runtime: ${{ steps.scope.outputs.runtime }}
@@ -60,11 +61,17 @@ jobs:
             exit 0
           fi
           python .github/scripts/ci_scope.py "$range_start" "$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+      - name: Lint documentation diff
+        if: ${{ github.event_name == 'pull_request' && steps.scope.outputs.runtime == 'false' }}
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: git diff --check "$BASE_SHA" "$GITHUB_SHA"
 
   crates:
     name: just lint and just test
     timeout-minutes: 90
     needs: ci-scope
+    if: ${{ needs.ci-scope.outputs.runtime == 'true' }}
     # ubuntu-latest (26.04) has no llvm apt package.
     runs-on: ubuntu-24.04
     env:
