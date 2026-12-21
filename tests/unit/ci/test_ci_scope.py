@@ -1,6 +1,7 @@
 """CI scope keeps documentation-only changes fast without skipping runtime changes."""
 
 import importlib.util
+import re
 import subprocess
 import sys
 import tempfile
@@ -149,6 +150,8 @@ class CiScopeTests(unittest.TestCase):
             with self.subTest(workflow=filename):
                 text = (ROOT / ".github/workflows" / filename).read_text()
                 section = text.split(f"\n  {job}:\n", 1)[1]
+                section = re.split(r"\n  [\w-]+:\s*(?:\n|$)", section, maxsplit=1)[0]
+                section = section.split("\n    steps:", 1)[0]
                 self.assertIn(f"name: {name}", section)
                 self.assertIn("needs: ci-scope", section)
                 self.assertIn(f"needs.ci-scope.outputs.{field} == 'true'", section)
