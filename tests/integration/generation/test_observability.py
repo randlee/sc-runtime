@@ -214,13 +214,13 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
             "production_http_writes_jsonl_and_releases_handles",
         )
 
-    def test_agent_error_inventory(self):
+    def test_agent_error_inventory_covers_startup_and_shutdown(self):
         app, package = self.generated_app()
         self.run_generated_test(
             app,
             package,
             ["--lib"],
-            "agent_error::tests::operation_remains_primary_and_shutdown_only_fails_success",
+            "composition::startup_tests::observability_shutdown_failure_remains_visible_with_or_without_primary",
         )
         self.run_generated_test(
             app,

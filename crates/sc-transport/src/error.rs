@@ -359,15 +359,10 @@ impl TransportError {
             cause: TransportCause::new(cause),
         }
     }
+}
 
-    #[cfg(feature = "server")]
-    #[cfg_attr(
-        windows,
-        expect(
-            dead_code,
-            reason = "Unix endpoint-lock error. Windows bind returns UnsupportedEndpoint instead"
-        )
-    )]
+#[cfg(all(feature = "server", unix))]
+impl TransportError {
     pub(crate) fn endpoint_busy(endpoint: Endpoint, cause: impl Into<String>) -> Self {
         Self::EndpointBusy {
             endpoint,
@@ -375,14 +370,6 @@ impl TransportError {
         }
     }
 
-    #[cfg(feature = "server")]
-    #[cfg_attr(
-        windows,
-        expect(
-            dead_code,
-            reason = "Unix socket-path error. Windows bind returns UnsupportedEndpoint instead"
-        )
-    )]
     pub(crate) fn not_a_socket(endpoint: Endpoint, cause: impl Into<String>) -> Self {
         Self::NotASocket {
             endpoint,

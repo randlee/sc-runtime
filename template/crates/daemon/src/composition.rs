@@ -27,6 +27,17 @@ impl StartupError {
             secondary: None,
         }
     }
+
+    fn add_secondary(&mut self, error: impl std::fmt::Display) {
+        let error = error.to_string();
+        match &mut self.secondary {
+            Some(existing) => {
+                existing.push_str("; ");
+                existing.push_str(&error);
+            }
+            None => self.secondary = Some(error),
+        }
+    }
 }
 
 impl std::fmt::Display for StartupError {
@@ -66,12 +77,7 @@ fn runtime_error(error: &RuntimeError) -> StartupError {
 }
 
 fn transport_error(error: &sc_transport::TransportError) -> StartupError {
-    let cause = if error.subject().is_empty() {
-        error.detail()
-    } else {
-        error.fact_text()
-    };
-    StartupError::new(error.code(), cause, error.recovery())
+    StartupError::new(error.code(), error.fact_text(), error.recovery())
 }
 
 /// Runs the application until its runtime shuts down.
@@ -154,18 +160,16 @@ async fn join_cron_after_cancel(
     worker: tokio::task::JoinHandle<Result<(), sc_cron::CronError>>,
 ) -> Option<String> {
     cancel.cancelled().await;
-    stop_cron(cancel, worker).await
+    stop_cron(worker).await
 }
 
 #[cfg(feature = "cron")]
 async fn stop_cron(
-    cancel: CancellationToken,
     worker: tokio::task::JoinHandle<Result<(), sc_cron::CronError>>,
 ) -> Option<String> {
     // Match sc-runtime: 30 seconds of drain plus its 1-second backstop.
     const WORKER_JOIN_BOUND: std::time::Duration = std::time::Duration::from_secs(31);
     let mut worker = tokio_util::task::AbortOnDropHandle::new(worker);
-    cancel.cancel();
     match tokio::time::timeout(WORKER_JOIN_BOUND, &mut worker).await {
         Ok(Ok(Ok(()))) => None,
         Ok(Ok(Err(error))) => Some(error.to_string()),
@@ -194,7 +198,7 @@ fn finish_cron(
     Err(match primary {
         Ok(()) => worker,
         Err(mut primary) => {
-            primary.secondary = Some(worker.to_string());
+            primary.add_secondary(worker);
             primary
         }
     })
@@ -244,14 +248,7 @@ fn finish_startup(
     });
     match (result, shutdown) {
         (Err(mut primary), Err(secondary)) => {
-            let secondary = secondary.to_string();
-            match &mut primary.secondary {
-                Some(existing) => {
-                    existing.push_str("; ");
-                    existing.push_str(&secondary);
-                }
-                None => primary.secondary = Some(secondary),
-            }
+            primary.add_secondary(secondary);
             Err(primary)
         }
         (Err(primary), Ok(())) => Err(primary),
@@ -480,15 +477,15 @@ mod startup_tests {
     }
 
     #[test]
-    fn empty_transport_subjects_omit_the_separator_in_agent_text() {
+    fn empty_transport_subjects_keep_the_separator_in_agent_text() {
         let cases = [
             (
                 sc_transport::AppName::new("").unwrap_err(),
-                "APP.INVALID_NAME name is empty; use 1..=64 bytes of ASCII letters, digits, '-' or '_' — Use 1 to 64 bytes of ASCII letters, digits, '-', and '_'.",
+                "APP.INVALID_NAME : name is empty; use 1..=64 bytes of ASCII letters, digits, '-' or '_' — Use 1 to 64 bytes of ASCII letters, digits, '-', and '_'.",
             ),
             (
                 "".parse::<sc_transport::Endpoint>().unwrap_err(),
-                "TRANSPORT.INVALID_ENDPOINT endpoint text is empty — Use uds:<path> or tcp:<socket-addr>.",
+                "TRANSPORT.INVALID_ENDPOINT : endpoint text is empty — Use uds:<path> or tcp:<socket-addr>.",
             ),
         ];
         for (error, expected) in cases {
@@ -730,7 +727,8 @@ mod startup_tests {
             std::future::pending::<Result<(), sc_cron::CronError>>().await
         });
         started.await.expect("controlled worker start");
-        let failure = super::stop_cron(cancel.clone(), worker).await;
+        cancel.cancel();
+        let failure = super::join_cron_after_cancel(cancel.clone(), worker).await;
         assert!(cancel.is_cancelled());
         let error = super::finish_cron(Ok(()), failure).expect_err("worker deadline reported");
         assert_eq!(error.code, "CRON.WORKER_FAILED");
@@ -745,6 +743,22 @@ mod startup_tests {
                 Err(tokio::sync::oneshot::error::TryRecvError::Closed)
             ),
             "worker resources are released before cleanup returns"
+        );
+    }
+
+    #[cfg(feature = "cron")]
+    #[test]
+    fn cron_failure_appends_to_existing_secondary_failure() {
+        let mut primary = super::StartupError::new("RUNTIME.BIND_FAILED", "occupied", "retry");
+        primary.secondary = Some("earlier failure".into());
+        let error = super::finish_cron(Err(primary), Some("worker failed".into()))
+            .expect_err("primary remains a failure");
+        assert_eq!(error.code, "RUNTIME.BIND_FAILED");
+        assert_eq!(
+            error.secondary.as_deref(),
+            Some(
+                "earlier failure; CRON.WORKER_FAILED worker failed — inspect the cron worker failure and restart the daemon"
+            )
         );
     }
 

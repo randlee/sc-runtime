@@ -16,7 +16,7 @@ categories = ["asynchronous", "network-programming"]
 default = []
 # In-process `testing::DaemonFixture` and its temporary-directory crate.
 # A production daemon build leaves this feature off.
-test-util = ["dep:tempfile", "sc-transport/test-hooks"]
+test-util = ["dep:hexide-testing", "dep:tempfile", "sc-transport/test-hooks"]
 
 [dependencies]
 sc-observability-types.workspace = true
@@ -36,6 +36,7 @@ rmcp = { version = "~3.13", default-features = false, features = [
     "transport-streamable-http-server",
 ] }
 tempfile = { version = "3", optional = true }
+hexide-testing = { version = "0.1", optional = true }
 
 [dev-dependencies]
 tempfile = "3"
