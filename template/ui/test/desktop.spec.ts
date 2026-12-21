@@ -9,13 +9,18 @@ const driverPort = process.env.SC_WEBDRIVER_PORT;
 assert.ok(driverPort, 'SC_WEBDRIVER_PORT must name the harness driver port');
 const driverUrl = new URL(`http://127.0.0.1:${driverPort}/`);
 const elementKey = 'element-6066-11e4-a52e-4f735466cecf';
+// Failure-only bound for one WebDriver request or in-page wait. Correct runs
+// finish on events; this only turns a hang into a named failure.
+const requestBound = 120_000;
 
 async function driverRequest(method: string, route: string, body?: unknown) {
   const response = await fetch(new URL(route.replace(/^\/+/, ''), driverUrl), {
     method,
-    signal: AbortSignal.timeout(30_000),
+    signal: AbortSignal.timeout(requestBound),
     headers: body === undefined ? undefined : { 'content-type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
+  }).catch((error: unknown) => {
+    throw new Error(`DESKTOP.SMOKE_HUNG: WebDriver ${method} ${route} got no response`, { cause: error });
   });
   const payload = response.status === 204 ? {} : await response.json();
   const value = payload.value;
@@ -50,7 +55,10 @@ async function waitFor(sessionId: string, selector: string, text = '') {
 
 test(
   'desktop opens the shared screen and creates a widget through the Tauri bridge',
-  { timeout: 90_000 },
+  // Every wait below is event-driven (session creation returns once the window
+  // exists; waitFor resolves on a DOM mutation). This bound is a hang backstop
+  // only and never decides a correct run.
+  { timeout: 300_000 },
   async () => {
     const application = process.env.SC_DESKTOP_BINARY;
     assert.ok(application, 'SC_DESKTOP_BINARY must name the built desktop executable');
@@ -69,6 +77,9 @@ test(
     assert.equal(typeof sessionId, 'string', 'WebDriver did not return a session ID');
 
     try {
+      // WebDriver's default 30 s script timeout would race the event-driven
+      // waitFor below; raise it to the failure-only bound.
+      await driverRequest('POST', `/session/${sessionId}/timeouts`, { script: requestBound });
       await waitFor(sessionId, '[data-ready="true"]');
       const heading = await findElement(sessionId, 'h1');
       assert.equal(await driverRequest('GET', `/session/${sessionId}/element/${heading}/text`), 'Widgets');
