@@ -191,14 +191,7 @@ class UiAnswersTests(unittest.TestCase):
                         for index, answers in enumerate((first, second)):
                             newline = b"\r\n" if b"\r\n" in contents[index] else b"\n"
                             declaration = newline.join(
-                                (
-                                    b'#[cfg(feature = "mcp-app")]',
-                                    (
-                                        b"pub mod view; // Embedded MCP App View, "
-                                        b"present only when the presentation is enabled."
-                                    ),
-                                    b"",
-                                )
+                                (b'#[cfg(feature = "mcp-app")]', b"pub mod view;", b"")
                             )
                             self.assertEqual(
                                 contents[index].count(declaration),
