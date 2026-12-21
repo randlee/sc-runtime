@@ -2,9 +2,11 @@
 
 import importlib.util
 import json
-import jsonschema
+import re
 import unittest
 from pathlib import Path
+
+import jsonschema
 
 ROOT = Path(__file__).resolve().parents[3]
 
@@ -80,6 +82,29 @@ class FixtureTests(unittest.TestCase):
         self.assertIs(combined["mcp"], True)
         self.assertIs(combined["mcp_app"], True)
         self.driver.validate_port_map(ROOT, combined)
+
+    def test_template_ui_smoke_steps_are_guarded(self):
+        workflow = (ROOT / ".github/workflows/template.yml").read_text()
+        generate = workflow.split("\n  generate:\n", 1)[1].split(
+            "\n  plain-cargo-generate:\n", 1
+        )[0]
+        steps = re.split(r"\n      - name: ", generate)
+        smoke = None
+        for name in (
+            "Install Playwright browser",
+            "Build daemon for UI smoke test",
+            "UI smoke test",
+        ):
+            with self.subTest(step=name):
+                matching = [step for step in steps if step.splitlines()[0] == name]
+                self.assertEqual(len(matching), 1, name)
+                if name == "UI smoke test":
+                    smoke = matching[0]
+                self.assertRegex(
+                    matching[0], r"if:\s*contains\(matrix\.fixture,\s*['\"]ui['\"]\)"
+                )
+        if smoke is not None:
+            self.assertRegex(smoke, r"SC_RUNTIME_EPHEMERAL_CI:\s*['\"]?1['\"]?(?:\s|$)")
 
     def test_schema_invalid_files_are_rejected(self):
         refused = ROOT / "tests" / "fixtures" / "refused"
