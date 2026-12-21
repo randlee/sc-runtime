@@ -183,7 +183,9 @@ class UiAnswersTests(unittest.TestCase):
                 if relative.parts[0] == "ui":
                     continue
                 with self.subTest(path=str(relative)):
-                    contents = [(project / relative).read_bytes() for project in projects]
+                    contents = [
+                        (project / relative).read_bytes() for project in projects
+                    ]
                     if relative == Path("crates/daemon/src/lib.rs"):
                         # Only the feature-gated View declaration may vary.
                         for index, answers in enumerate((first, second)):
@@ -195,7 +197,9 @@ class UiAnswersTests(unittest.TestCase):
                                 contents[index].count(declaration),
                                 int(answers.get("mcp_app", False)),
                             )
-                            contents[index] = contents[index].replace(declaration, b"", 1)
+                            contents[index] = contents[index].replace(
+                                declaration, b"", 1
+                            )
                     self.assertEqual(contents[0], contents[1])
 
     def test_common_files_do_not_change_with_ui(self):
