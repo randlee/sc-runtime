@@ -76,7 +76,7 @@ fn parse_bytes(bytes: &[u8], original: &OsStr) -> Result<Endpoint, TransportErro
                 "uds path is empty",
             ));
         }
-        return Ok(Endpoint::Uds(path_from_bytes(rest, original)?));
+        return Ok(Endpoint::Uds(path_from_bytes(rest)));
     }
     if let Some(rest) = bytes.strip_prefix(b"tcp:") {
         let text = std::str::from_utf8(rest).map_err(|_| {
@@ -115,20 +115,15 @@ fn os_bytes(text: &OsStr) -> Result<std::borrow::Cow<'_, [u8]>, TransportError> 
 }
 
 #[cfg(unix)]
-fn path_from_bytes(bytes: &[u8], _original: &OsStr) -> Result<PathBuf, TransportError> {
+fn path_from_bytes(bytes: &[u8]) -> PathBuf {
     use std::os::unix::ffi::OsStrExt;
-    Ok(PathBuf::from(OsStr::from_bytes(bytes)))
+    PathBuf::from(OsStr::from_bytes(bytes))
 }
 
 #[cfg(windows)]
-fn path_from_bytes(bytes: &[u8], original: &OsStr) -> Result<PathBuf, TransportError> {
-    match std::str::from_utf8(bytes) {
-        Ok(text) => Ok(PathBuf::from(text)),
-        Err(_) => Err(TransportError::invalid_endpoint(
-            display_os(original),
-            "endpoint text is not valid Unicode",
-        )),
-    }
+fn path_from_bytes(bytes: &[u8]) -> PathBuf {
+    // os_bytes already validated Unicode before stripping the ASCII prefix.
+    PathBuf::from(String::from_utf8_lossy(bytes).as_ref())
 }
 
 #[cfg(test)]

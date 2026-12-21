@@ -2,9 +2,11 @@
 
 use axum::body::{Body, Bytes};
 use axum::extract::Request;
-use axum::http::{HeaderMap, Method, StatusCode, header, request::Parts};
+use axum::http::{Method, StatusCode, header, request::Parts};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
+
+use crate::router::has_media_type;
 
 #[derive(Clone)]
 struct OriginalBody(Bytes);
@@ -23,14 +25,6 @@ pub fn mcp_request_body(parts: &Parts) -> Option<&[u8]> {
         .extensions
         .get::<OriginalBody>()
         .map(|body| body.0.as_ref())
-}
-
-pub(crate) fn has_media_type(headers: &HeaderMap, expected: &str) -> bool {
-    headers
-        .get(header::CONTENT_TYPE)
-        .and_then(|value| value.to_str().ok())
-        .and_then(|value| value.split(';').next())
-        .is_some_and(|value| value.trim().eq_ignore_ascii_case(expected))
 }
 
 pub(crate) async fn retain(request: Request, next: Next, limit: usize) -> Response {

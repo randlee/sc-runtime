@@ -50,16 +50,15 @@ impl std::error::Error for TransportCause {}
 /// [`TransportError::recovery`] is the next step for every variant. It is
 /// not a remediation type and it does not name a daemon start command.
 ///
-/// Each struct variant is [`non_exhaustive`]. The `code` field is
-/// informational. [`TransportError::code`] is the source of truth.
+/// Each struct variant is [`non_exhaustive`]. Only `MissingTcpPort` and
+/// `DaemonNotRunning` retain informational `code` fields.
+/// [`TransportError::code`] is the source of truth.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum TransportError {
     /// `name` failed the application-name predicate.
     #[non_exhaustive]
     InvalidName {
-        /// Informational copy of [`CODE_INVALID_NAME`]. Prefer [`TransportError::code`].
-        code: &'static str,
         /// The rejected name.
         name: String,
         /// Why the name was rejected, including the allowed set.
@@ -68,8 +67,6 @@ pub enum TransportError {
     /// `source` is not valid endpoint text.
     #[non_exhaustive]
     InvalidEndpoint {
-        /// Informational copy of [`CODE_INVALID_ENDPOINT`]. Prefer [`TransportError::code`].
-        code: &'static str,
         /// The text that failed to parse.
         source: String,
         /// Why parsing failed.
@@ -86,8 +83,6 @@ pub enum TransportError {
     /// No per-user base directory was available.
     #[non_exhaustive]
     InstanceRootUnavailable {
-        /// Informational copy of [`CODE_INSTANCE_ROOT`]. Prefer [`TransportError::code`].
-        code: &'static str,
         /// Which location was missing.
         detail: String,
     },
@@ -104,8 +99,6 @@ pub enum TransportError {
     /// The response body could not be deserialized as `T`.
     #[non_exhaustive]
     ResponseDecode {
-        /// Informational copy of [`CODE_RESPONSE_DECODE`]. Prefer [`TransportError::code`].
-        code: &'static str,
         /// HTTP status of the response that failed to decode.
         status: u16,
         /// The decode failure.
@@ -116,8 +109,6 @@ pub enum TransportError {
     /// The connect or request timeout elapsed.
     #[non_exhaustive]
     TimedOut {
-        /// Informational copy of [`CODE_TIMED_OUT`]. Prefer [`TransportError::code`].
-        code: &'static str,
         /// The endpoint the client was calling.
         endpoint: Endpoint,
         /// The timeout failure.
@@ -126,8 +117,6 @@ pub enum TransportError {
     /// A client failure other than a down daemon, a timeout, or a decode.
     #[non_exhaustive]
     Request {
-        /// Informational copy of [`CODE_REQUEST`]. Prefer [`TransportError::code`].
-        code: &'static str,
         /// The endpoint the client was calling.
         endpoint: Endpoint,
         /// The underlying failure.
@@ -136,8 +125,6 @@ pub enum TransportError {
     /// Binding the listener failed.
     #[non_exhaustive]
     Bind {
-        /// Informational copy of [`CODE_BIND`]. Prefer [`TransportError::code`].
-        code: &'static str,
         /// The endpoint that could not be bound.
         endpoint: Endpoint,
         /// The underlying failure.
@@ -146,8 +133,6 @@ pub enum TransportError {
     /// The UDS endpoint lock is already held.
     #[non_exhaustive]
     EndpointBusy {
-        /// Informational copy of [`CODE_ENDPOINT_BUSY`]. Prefer [`TransportError::code`].
-        code: &'static str,
         /// The endpoint whose lock is held.
         endpoint: Endpoint,
         /// Why the lock was not acquired.
@@ -156,8 +141,6 @@ pub enum TransportError {
     /// The UDS path exists and is not a socket file.
     #[non_exhaustive]
     NotASocket {
-        /// Informational copy of [`CODE_NOT_A_SOCKET`]. Prefer [`TransportError::code`].
-        code: &'static str,
         /// The path that was left unchanged.
         endpoint: Endpoint,
         /// Why the path was rejected.
@@ -166,8 +149,6 @@ pub enum TransportError {
     /// This platform cannot bind the endpoint. UDS on non-Unix is this case.
     #[non_exhaustive]
     UnsupportedEndpoint {
-        /// Informational copy of [`CODE_UNSUPPORTED_ENDPOINT`]. Prefer [`TransportError::code`].
-        code: &'static str,
         /// The endpoint that was rejected.
         endpoint: Endpoint,
         /// Why the endpoint is unsupported.
@@ -178,8 +159,8 @@ pub enum TransportError {
 impl TransportError {
     /// Stable code for this failure.
     ///
-    /// This is the source of truth. The `code` field on each variant is
-    /// informational and is not read here.
+    /// This is the source of truth. The two informational `code` fields are
+    /// not read here.
     pub fn code(&self) -> &'static str {
         match self {
             Self::InvalidName { .. } => CODE_INVALID_NAME,
@@ -206,13 +187,9 @@ impl TransportError {
             Self::InvalidEndpoint { source, .. } => source.clone(),
             Self::MissingTcpPort { .. } | Self::InstanceRootUnavailable { .. } => String::new(),
             Self::ResponseDecode { status, .. } => format!("http {status}"),
-            Self::DaemonNotRunning { endpoint, .. }
-            | Self::TimedOut { endpoint, .. }
-            | Self::Request { endpoint, .. }
-            | Self::Bind { endpoint, .. }
-            | Self::EndpointBusy { endpoint, .. }
-            | Self::NotASocket { endpoint, .. }
-            | Self::UnsupportedEndpoint { endpoint, .. } => endpoint.to_string(),
+            _ => self
+                .endpoint_cause()
+                .map_or_else(String::new, |(endpoint, _)| endpoint.to_string()),
         }
     }
 
@@ -235,13 +212,9 @@ impl TransportError {
                     format!("{cause}: {body_preview}")
                 }
             }
-            Self::DaemonNotRunning { cause, .. }
-            | Self::TimedOut { cause, .. }
-            | Self::Request { cause, .. }
-            | Self::Bind { cause, .. }
-            | Self::EndpointBusy { cause, .. }
-            | Self::NotASocket { cause, .. }
-            | Self::UnsupportedEndpoint { cause, .. } => cause.to_string(),
+            _ => self
+                .endpoint_cause()
+                .map_or_else(String::new, |(_, cause)| cause.to_string()),
         }
     }
 
@@ -274,40 +247,23 @@ impl TransportError {
     /// ```
     pub fn recovery(&self) -> &'static str {
         match self {
-            Self::InvalidName { .. } => "Use 1 to 64 bytes of ASCII letters, digits, '-', and '_'.",
-            Self::InvalidEndpoint { .. } => "Use uds:<path> or tcp:<socket-addr>.",
+            Self::InvalidName { .. } => crate::constants::INVALID_NAME_RECOVERY,
+            Self::InvalidEndpoint { .. } => crate::constants::INVALID_ENDPOINT_RECOVERY,
             Self::MissingTcpPort { .. } => MISSING_TCP_PORT_DETAIL,
-            Self::InstanceRootUnavailable { .. } => {
-                "Set XDG_RUNTIME_DIR or HOME on Unix, LOCALAPPDATA on Windows, or pass TransportConfig::instance_root."
-            }
-            Self::DaemonNotRunning { .. } => {
-                "Check that a listener is accepting connections on the endpoint. This crate only reports the failure."
-            }
-            Self::ResponseDecode { .. } => {
-                "Compare the HTTP status, the decode cause, and body_preview with the requested type."
-            }
-            Self::TimedOut { .. } => {
-                "Check whether the operation completed before retrying. The request timeout is configurable; the connect timeout uses the default policy."
-            }
-            Self::Request { .. } => "Correct the endpoint. This failure is not a down daemon.",
-            Self::Bind { .. } => {
-                "Free the address or create the parent directory. This crate does not create it."
-            }
-            Self::EndpointBusy { .. } => {
-                "Leave the existing socket in place. Another listener holds the endpoint lock."
-            }
-            Self::NotASocket { .. } => {
-                "Choose a socket path. The existing path was left unchanged."
-            }
-            Self::UnsupportedEndpoint { .. } => {
-                "Use a tcp: endpoint. Unix domain sockets are not available on this platform."
-            }
+            Self::InstanceRootUnavailable { .. } => crate::constants::INSTANCE_ROOT_RECOVERY,
+            Self::DaemonNotRunning { .. } => crate::constants::DAEMON_NOT_RUNNING_RECOVERY,
+            Self::ResponseDecode { .. } => crate::constants::RESPONSE_DECODE_RECOVERY,
+            Self::TimedOut { .. } => crate::constants::TIMED_OUT_RECOVERY,
+            Self::Request { .. } => crate::constants::REQUEST_RECOVERY,
+            Self::Bind { .. } => crate::constants::BIND_RECOVERY,
+            Self::EndpointBusy { .. } => crate::constants::ENDPOINT_BUSY_RECOVERY,
+            Self::NotASocket { .. } => crate::constants::NOT_A_SOCKET_RECOVERY,
+            Self::UnsupportedEndpoint { .. } => crate::constants::UNSUPPORTED_ENDPOINT_RECOVERY,
         }
     }
 
     pub(crate) fn invalid_name(name: impl Into<String>, detail: impl Into<String>) -> Self {
         Self::InvalidName {
-            code: CODE_INVALID_NAME,
             name: name.into(),
             detail: detail.into(),
         }
@@ -315,7 +271,6 @@ impl TransportError {
 
     pub(crate) fn invalid_endpoint(source: impl Into<String>, detail: impl Into<String>) -> Self {
         Self::InvalidEndpoint {
-            code: CODE_INVALID_ENDPOINT,
             source: source.into(),
             detail: detail.into(),
         }
@@ -331,7 +286,6 @@ impl TransportError {
 
     pub(crate) fn instance_root(detail: impl Into<String>) -> Self {
         Self::InstanceRootUnavailable {
-            code: CODE_INSTANCE_ROOT,
             detail: detail.into(),
         }
     }
@@ -350,7 +304,6 @@ impl TransportError {
         body_preview: impl Into<String>,
     ) -> Self {
         Self::ResponseDecode {
-            code: CODE_RESPONSE_DECODE,
             status,
             cause: TransportCause::new(cause),
             body_preview: body_preview.into(),
@@ -359,7 +312,6 @@ impl TransportError {
 
     pub(crate) fn timed_out(endpoint: Endpoint, cause: impl Into<String>) -> Self {
         Self::TimedOut {
-            code: CODE_TIMED_OUT,
             endpoint,
             cause: TransportCause::new(cause),
         }
@@ -367,7 +319,6 @@ impl TransportError {
 
     pub(crate) fn request(endpoint: Endpoint, cause: impl Into<String>) -> Self {
         Self::Request {
-            code: CODE_REQUEST,
             endpoint,
             cause: TransportCause::new(cause),
         }
@@ -376,7 +327,6 @@ impl TransportError {
     #[cfg(feature = "server")]
     pub(crate) fn bind(endpoint: Endpoint, cause: impl Into<String>) -> Self {
         Self::Bind {
-            code: CODE_BIND,
             endpoint,
             cause: TransportCause::new(cause),
         }
@@ -388,7 +338,6 @@ impl TransportError {
     #[cfg(all(feature = "server", not(unix)))]
     pub(crate) fn unsupported_endpoint(endpoint: Endpoint, cause: impl Into<String>) -> Self {
         Self::UnsupportedEndpoint {
-            code: CODE_UNSUPPORTED_ENDPOINT,
             endpoint,
             cause: TransportCause::new(cause),
         }
@@ -404,7 +353,6 @@ impl TransportError {
     )]
     pub(crate) fn endpoint_busy(endpoint: Endpoint, cause: impl Into<String>) -> Self {
         Self::EndpointBusy {
-            code: CODE_ENDPOINT_BUSY,
             endpoint,
             cause: TransportCause::new(cause),
         }
@@ -420,26 +368,23 @@ impl TransportError {
     )]
     pub(crate) fn not_a_socket(endpoint: Endpoint, cause: impl Into<String>) -> Self {
         Self::NotASocket {
-            code: CODE_NOT_A_SOCKET,
             endpoint,
             cause: TransportCause::new(cause),
         }
     }
 
-    fn chained_cause(&self) -> Option<&TransportCause> {
+    fn endpoint_cause(&self) -> Option<(&Endpoint, &TransportCause)> {
         match self {
-            Self::DaemonNotRunning { cause, .. }
-            | Self::ResponseDecode { cause, .. }
-            | Self::TimedOut { cause, .. }
-            | Self::Request { cause, .. }
-            | Self::Bind { cause, .. }
-            | Self::EndpointBusy { cause, .. }
-            | Self::NotASocket { cause, .. }
-            | Self::UnsupportedEndpoint { cause, .. } => Some(cause),
-            Self::InvalidName { .. }
-            | Self::InvalidEndpoint { .. }
-            | Self::MissingTcpPort { .. }
-            | Self::InstanceRootUnavailable { .. } => None,
+            Self::DaemonNotRunning {
+                endpoint, cause, ..
+            }
+            | Self::TimedOut { endpoint, cause }
+            | Self::Request { endpoint, cause }
+            | Self::Bind { endpoint, cause }
+            | Self::EndpointBusy { endpoint, cause }
+            | Self::NotASocket { endpoint, cause }
+            | Self::UnsupportedEndpoint { endpoint, cause } => Some((endpoint, cause)),
+            _ => None,
         }
     }
 }
@@ -458,8 +403,11 @@ impl fmt::Display for TransportError {
 
 impl std::error::Error for TransportError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        self.chained_cause()
-            .map(|cause| cause as &(dyn std::error::Error + 'static))
+        let cause = match self {
+            Self::ResponseDecode { cause, .. } => Some(cause),
+            _ => self.endpoint_cause().map(|(_, cause)| cause),
+        };
+        cause.map(|cause| cause as &(dyn std::error::Error + 'static))
     }
 }
 
@@ -478,80 +426,92 @@ mod tests {
                 TransportError::invalid_name("bad name", "bad name detail"),
                 "bad name",
                 "bad name detail",
+                None,
             ),
             (
                 TransportError::invalid_endpoint("bad source", "bad endpoint detail"),
                 "bad source",
                 "bad endpoint detail",
+                None,
             ),
             (
                 TransportError::missing_tcp_port(),
                 "",
                 crate::constants::MISSING_TCP_PORT_DETAIL,
+                None,
             ),
             (
                 TransportError::instance_root("missing root"),
                 "",
                 "missing root",
+                None,
             ),
             (
                 TransportError::daemon_not_running(endpoint.clone(), "down"),
                 "tcp:127.0.0.1:9",
                 "down",
+                Some("down"),
             ),
             (
                 TransportError::response_decode(500, "decode", "preview"),
                 "http 500",
                 "decode: preview",
+                Some("decode"),
             ),
             (
                 TransportError::timed_out(endpoint.clone(), "timeout"),
                 "tcp:127.0.0.1:9",
                 "timeout",
+                Some("timeout"),
             ),
             (
                 TransportError::request(endpoint.clone(), "request"),
                 "tcp:127.0.0.1:9",
                 "request",
+                Some("request"),
             ),
             (
                 TransportError::Bind {
-                    code: CODE_BIND,
                     endpoint: endpoint.clone(),
                     cause: TransportCause::new("bind"),
                 },
                 "tcp:127.0.0.1:9",
                 "bind",
+                Some("bind"),
             ),
             (
                 TransportError::EndpointBusy {
-                    code: CODE_ENDPOINT_BUSY,
                     endpoint: endpoint.clone(),
                     cause: TransportCause::new("busy"),
                 },
                 "tcp:127.0.0.1:9",
                 "busy",
+                Some("busy"),
             ),
             (
                 TransportError::NotASocket {
-                    code: CODE_NOT_A_SOCKET,
                     endpoint: endpoint.clone(),
                     cause: TransportCause::new("not socket"),
                 },
                 "tcp:127.0.0.1:9",
                 "not socket",
+                Some("not socket"),
             ),
             (
                 TransportError::UnsupportedEndpoint {
-                    code: CODE_UNSUPPORTED_ENDPOINT,
                     endpoint,
                     cause: TransportCause::new("unsupported"),
                 },
                 "tcp:127.0.0.1:9",
                 "unsupported",
+                Some("unsupported"),
             ),
         ];
-        for (error, subject, detail) in cases {
+        for (error, subject, detail, cause) in cases {
+            assert_eq!(
+                Error::source(&error).map(ToString::to_string).as_deref(),
+                cause
+            );
             assert_eq!(error.subject(), subject);
             assert_eq!(error.detail(), detail);
             let mut expected = if subject.is_empty() {
@@ -643,22 +603,18 @@ mod tests {
             TransportError::timed_out(endpoint.clone(), "timed out"),
             TransportError::request(endpoint.clone(), "not a socket directory"),
             TransportError::Bind {
-                code: CODE_BIND,
                 endpoint: endpoint.clone(),
                 cause: TransportCause::new("address already in use"),
             },
             TransportError::EndpointBusy {
-                code: CODE_ENDPOINT_BUSY,
                 endpoint: endpoint.clone(),
                 cause: TransportCause::new("lock held"),
             },
             TransportError::NotASocket {
-                code: CODE_NOT_A_SOCKET,
                 endpoint: endpoint.clone(),
                 cause: TransportCause::new("regular file"),
             },
             TransportError::UnsupportedEndpoint {
-                code: CODE_UNSUPPORTED_ENDPOINT,
                 endpoint,
                 cause: TransportCause::new("UDS endpoints are not supported on this platform"),
             },
@@ -709,7 +665,6 @@ mod tests {
             root.recovery()
         );
         let unsupported = TransportError::UnsupportedEndpoint {
-            code: CODE_UNSUPPORTED_ENDPOINT,
             endpoint: Endpoint::Uds(PathBuf::from("daemon.sock")),
             cause: TransportCause::new("UDS endpoints are not supported on this platform"),
         };

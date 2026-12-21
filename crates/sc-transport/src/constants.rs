@@ -52,3 +52,22 @@ pub(crate) const MISSING_TCP_PORT_DETAIL: &str = "set TransportConfig::tcp_port 
 
 #[cfg(unix)]
 pub(crate) const DAEMON_SOCKET_FILE: &str = "daemon.sock";
+
+pub(crate) const INVALID_NAME_RECOVERY: &str =
+    "Use 1 to 64 bytes of ASCII letters, digits, '-', and '_'.";
+pub(crate) const INVALID_ENDPOINT_RECOVERY: &str = "Use uds:<path> or tcp:<socket-addr>.";
+pub(crate) const INSTANCE_ROOT_RECOVERY: &str = "Set XDG_RUNTIME_DIR or HOME on Unix, LOCALAPPDATA on Windows, or pass TransportConfig::instance_root.";
+pub(crate) const DAEMON_NOT_RUNNING_RECOVERY: &str = "Check that a listener is accepting connections on the endpoint. This crate only reports the failure.";
+pub(crate) const RESPONSE_DECODE_RECOVERY: &str =
+    "Compare the HTTP status, the decode cause, and body_preview with the requested type.";
+pub(crate) const TIMED_OUT_RECOVERY: &str = "Check whether the operation completed before retrying. The request timeout is configurable; the connect timeout uses the default policy.";
+pub(crate) const REQUEST_RECOVERY: &str =
+    "Correct the endpoint. This failure is not a down daemon.";
+pub(crate) const BIND_RECOVERY: &str =
+    "Free the address or create the parent directory. This crate does not create it.";
+pub(crate) const ENDPOINT_BUSY_RECOVERY: &str =
+    "Leave the existing socket in place. Another listener holds the endpoint lock.";
+pub(crate) const NOT_A_SOCKET_RECOVERY: &str =
+    "Choose a socket path. The existing path was left unchanged.";
+pub(crate) const UNSUPPORTED_ENDPOINT_RECOVERY: &str =
+    "Use a tcp: endpoint. Unix domain sockets are not available on this platform.";

@@ -13,6 +13,7 @@ mod project;
 struct Case {
     op: String,
     input: Value,
+    expect_ok: bool,
 }
 
 #[tokio::test]
@@ -53,6 +54,7 @@ async fn desktop_bridge_preserves_http_envelopes() {
             .await
             .expect("HTTP envelope");
         let desktop = bridge.call(&case.op, input).await;
+        assert_eq!(desktop["ok"], case.expect_ok, "desktop {}", case.op);
         assert_eq!(desktop, http, "desktop {}", case.op);
     }
     bridge.shutdown().await.expect("close attached bridge");
