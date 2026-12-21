@@ -39,6 +39,7 @@ class LiquidTests(unittest.TestCase):
             bodies,
             [
                 '#[cfg(feature = "mcp")] pub mod mcp;',
+                '#[cfg(feature = "mcp-app")] pub mod view;',
             ],
         )
 

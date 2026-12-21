@@ -183,10 +183,20 @@ class UiAnswersTests(unittest.TestCase):
                 if relative.parts[0] == "ui":
                     continue
                 with self.subTest(path=str(relative)):
-                    self.assertEqual(
-                        (projects[0] / relative).read_bytes(),
-                        (projects[1] / relative).read_bytes(),
-                    )
+                    contents = [(project / relative).read_bytes() for project in projects]
+                    if relative == Path("crates/daemon/src/lib.rs"):
+                        # Only the feature-gated View declaration may vary.
+                        for index, answers in enumerate((first, second)):
+                            newline = b"\r\n" if b"\r\n" in contents[index] else b"\n"
+                            declaration = newline.join(
+                                (b'#[cfg(feature = "mcp-app")]', b"pub mod view;", b"")
+                            )
+                            self.assertEqual(
+                                contents[index].count(declaration),
+                                int(answers.get("mcp_app", False)),
+                            )
+                            contents[index] = contents[index].replace(declaration, b"", 1)
+                    self.assertEqual(contents[0], contents[1])
 
     def test_common_files_do_not_change_with_ui(self):
         answers = json.loads((ROOT / "wizard/fixtures/sqlite-ui-web.json").read_text())
