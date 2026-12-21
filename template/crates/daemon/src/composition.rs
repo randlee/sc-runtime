@@ -77,12 +77,7 @@ fn runtime_error(error: &RuntimeError) -> StartupError {
 }
 
 fn transport_error(error: &sc_transport::TransportError) -> StartupError {
-    let cause = if error.subject().is_empty() {
-        error.detail()
-    } else {
-        error.fact_text()
-    };
-    StartupError::new(error.code(), cause, error.recovery())
+    StartupError::new(error.code(), error.fact_text(), error.recovery())
 }
 
 /// Runs the application until its runtime shuts down.
@@ -482,15 +477,15 @@ mod startup_tests {
     }
 
     #[test]
-    fn empty_transport_subjects_omit_the_separator_in_agent_text() {
+    fn empty_transport_subjects_keep_the_separator_in_agent_text() {
         let cases = [
             (
                 sc_transport::AppName::new("").unwrap_err(),
-                "APP.INVALID_NAME name is empty; use 1..=64 bytes of ASCII letters, digits, '-' or '_' — Use 1 to 64 bytes of ASCII letters, digits, '-', and '_'.",
+                "APP.INVALID_NAME : name is empty; use 1..=64 bytes of ASCII letters, digits, '-' or '_' — Use 1 to 64 bytes of ASCII letters, digits, '-', and '_'.",
             ),
             (
                 "".parse::<sc_transport::Endpoint>().unwrap_err(),
-                "TRANSPORT.INVALID_ENDPOINT endpoint text is empty — Use uds:<path> or tcp:<socket-addr>.",
+                "TRANSPORT.INVALID_ENDPOINT : endpoint text is empty — Use uds:<path> or tcp:<socket-addr>.",
             ),
         ];
         for (error, expected) in cases {
