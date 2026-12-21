@@ -51,7 +51,18 @@ def main() -> None:
             if failures := unrendered_files(project):
                 raise AssertionError(f"{fixture.name}: unrendered Liquid: {failures}")
             command(
-                ["npm", "--prefix", "ui", "exec", "playwright", "--", "test", "--list"]
+                [
+                    "npm",
+                    "--prefix",
+                    "ui",
+                    "exec",
+                    "playwright",
+                    "--",
+                    "test",
+                    "--config",
+                    "ui/playwright.config.ts",
+                    "--list",
+                ]
             )
             if fixture.name in SMOKE_FIXTURES:
                 if not installed_browser:
