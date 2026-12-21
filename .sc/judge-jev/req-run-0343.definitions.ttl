@@ -1,0 +1,15 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d:  <urn:judge-jev:definition:req-run-0343/> .
+@prefix a:  <urn:judge-jev:attachment:req-run-0343/> .
+
+d:schema-database-folder a jj:Definition ; jj:term "`schema/<database>/`" ; jj:text "The folder under a generated project's `schema/` directory that holds the schema files of one database." ; jj:source "docs/plans/phase-j/anchors.md" ; jj:attachedTo a:schema-database-folder .
+a:schema-database-folder a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0343> .
+d:configured-store a jj:Definition ; jj:term "configured store" ; jj:text "The store that a generated project's configuration declares for one database; a project with two SQLite databases has two configured stores with different names." ; jj:source "docs/plans/phase-j/anchors.md" ; jj:attachedTo a:configured-store .
+a:configured-store a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0343> .
+
+a:generated-project a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0401-6> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0343> .
+a:engine a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0340/engine> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0343> .
+a:pinned-tbls a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0340/pinned-tbls> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0343> .
+a:migrated-database a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0340/migrated-database> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0343> .
+a:tbls-json a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0344-tbls> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0343> .
+a:ci a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:93> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0343> .

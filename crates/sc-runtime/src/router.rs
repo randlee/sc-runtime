@@ -5,9 +5,11 @@
 //! `GET /ready`. That path is left unreserved, and `/health` stays liveness.
 
 use crate::constants::{
-    CODE_DRAIN_TIMEOUT, CODE_REQUEST_TIMEOUT, DRAIN_TIMEOUT_BODY, DRAIN_TIMEOUT_RECOVERY, HEALTH,
-    MCP, METRICS, OPENAPI, REQUEST_ID, REQUEST_TIMEOUT_BODY, REQUEST_TIMEOUT_RECOVERY,
+    CODE_DRAIN_TIMEOUT, CODE_HOST_REJECTED, CODE_REQUEST_TIMEOUT, DRAIN_TIMEOUT_BODY,
+    DRAIN_TIMEOUT_RECOVERY, HEALTH, MCP, METRICS, OPENAPI, REQUEST_ID, REQUEST_TIMEOUT_BODY,
+    REQUEST_TIMEOUT_RECOVERY,
 };
+use std::error::Error as _;
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
@@ -16,42 +18,43 @@ use std::time::Duration;
 
 use axum::Extension;
 use axum::Json;
+use axum::body::{Body, to_bytes};
 use axum::extract::{MatchedPath, Request};
+use axum::http::{HeaderMap, HeaderValue, header, uri::Authority};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
+use futures_util::StreamExt;
 use rmcp::transport::streamable_http_server::StreamableHttpService;
 use sc_command::observability::SharedCanonicalLog;
 use sc_command::{Envelope, ErrorKind, OpError};
 use sc_observability_types::{CorrelationId, Level, LogEvent, ServiceName};
 use serde::Serialize;
+use tokio_util::sync::CancellationToken;
 use utoipa::openapi::OpenApi;
+use utoipa::{PartialSchema, ToSchema};
 use utoipa_axum::router::OpenApiRouter;
 
+use crate::config::host_authority;
 use crate::error::RuntimeError;
+
+pub(crate) fn has_media_type(headers: &HeaderMap, expected: &str) -> bool {
+    headers
+        .get(header::CONTENT_TYPE)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.split(';').next())
+        .is_some_and(|value| value.trim().eq_ignore_ascii_case(expected))
+}
 
 /// Per-router request metrics and request-id sequence (not process-global).
 #[derive(Clone, Default)]
-pub(crate) struct RequestMetrics {
-    inner: Arc<RequestMetricsInner>,
-}
+pub(crate) struct RequestMetrics(Arc<Counters>);
 
 #[derive(Default)]
-struct RequestMetricsInner {
+struct Counters {
     requests: AtomicU64,
     server_errors: AtomicU64,
     next_request_id: AtomicU64,
-}
-
-impl RequestMetrics {
-    pub(crate) fn new() -> Self {
-        Self {
-            inner: Arc::new(RequestMetricsInner {
-                next_request_id: AtomicU64::new(1),
-                ..RequestMetricsInner::default()
-            }),
-        }
-    }
 }
 
 /// Body of the liveness probe `GET /health`.
@@ -59,7 +62,7 @@ impl RequestMetrics {
 /// `status` is `"ok"` while this process is serving. It does not describe
 /// store or dependency readiness. The HTTP response is [`Envelope`]'s server
 /// conversion.
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, ToSchema)]
 struct HealthBody {
     status: &'static str,
 }
@@ -69,6 +72,7 @@ struct HealthBody {
 /// Succeeds whenever the process can run the handler. A project that needs
 /// dependency-aware readiness registers its own route, such as `GET /ready`,
 /// on the project router. This handler does not call stores.
+#[utoipa::path(get, path = "/health", responses((status = 200, description = "Serving", body = Envelope<HealthBody>)))]
 async fn health() -> Envelope<HealthBody> {
     Envelope::success(HealthBody { status: "ok" })
 }
@@ -81,8 +85,8 @@ struct MetricsBody {
 
 async fn metrics(Extension(metrics): Extension<RequestMetrics>) -> Json<MetricsBody> {
     Json(MetricsBody {
-        requests: metrics.inner.requests.load(Ordering::Relaxed),
-        server_errors: metrics.inner.server_errors.load(Ordering::Relaxed),
+        requests: metrics.0.requests.load(Ordering::Relaxed),
+        server_errors: metrics.0.server_errors.load(Ordering::Relaxed),
     })
 }
 
@@ -93,24 +97,36 @@ fn accepted_request_id(value: &str) -> bool {
             .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_')
 }
 
-fn request_id_from(request: &Request, metrics: &RequestMetrics) -> String {
+fn request_id_from(request: &Request, metrics: &RequestMetrics) -> HeaderValue {
     request
         .headers()
         .get(REQUEST_ID)
-        .and_then(|value| value.to_str().ok())
-        .filter(|value| accepted_request_id(value))
-        .map(str::to_owned)
+        .filter(|value| value.to_str().is_ok_and(accepted_request_id))
+        .cloned()
         .unwrap_or_else(|| {
-            let tick = metrics
-                .inner
-                .next_request_id
-                .fetch_add(1, Ordering::Relaxed);
-            format!("req-{tick}")
+            let tick = metrics.0.next_request_id.fetch_add(1, Ordering::Relaxed) + 1;
+            HeaderValue::try_from(format!("req-{tick}"))
+                .unwrap_or(HeaderValue::from_static("req-0"))
         })
 }
 
 #[derive(Clone, Copy)]
-struct DeadlineCode(&'static str);
+struct DeadlineCode {
+    code: &'static str,
+    message: &'static str,
+    recovery: &'static str,
+}
+
+const REQUEST_DEADLINE: DeadlineCode = DeadlineCode {
+    code: CODE_REQUEST_TIMEOUT,
+    message: REQUEST_TIMEOUT_BODY,
+    recovery: REQUEST_TIMEOUT_RECOVERY,
+};
+const DRAIN_DEADLINE: DeadlineCode = DeadlineCode {
+    code: CODE_DRAIN_TIMEOUT,
+    message: DRAIN_TIMEOUT_BODY,
+    recovery: DRAIN_TIMEOUT_RECOVERY,
+};
 
 /// Test-only expiry input: real-I/O tests retain production cancellation and cleanup.
 #[cfg(test)]
@@ -126,10 +142,9 @@ async fn stamp_request_id(
     mut request: Request,
     next: Next,
 ) -> Response {
-    let id = request_id_from(&request, &metrics);
-    if let Ok(value) = axum::http::HeaderValue::from_str(&id) {
-        request.headers_mut().insert(REQUEST_ID, value);
-    }
+    let value = request_id_from(&request, &metrics);
+    let id = value.to_str().unwrap_or("req-0");
+    request.headers_mut().insert(REQUEST_ID, value.clone());
     let method = request.method().as_str().to_owned();
     let path = request
         .extensions()
@@ -137,31 +152,26 @@ async fn stamp_request_id(
         .map_or("<unmatched>", MatchedPath::as_str)
         .to_owned();
     let started = tokio::time::Instant::now();
-    if let Some(event) = request_event(logger.service_name(), &id, &method, &path, None) {
+    if let Some(event) = request_event(logger.service_name(), id, &method, &path, None) {
         let _ = logger.emit(event);
     }
     let mut response = next.run(request).await;
-    metrics.inner.requests.fetch_add(1, Ordering::Relaxed);
+    metrics.0.requests.fetch_add(1, Ordering::Relaxed);
     if response.status().is_server_error() {
-        metrics.inner.server_errors.fetch_add(1, Ordering::Relaxed);
+        metrics.0.server_errors.fetch_add(1, Ordering::Relaxed);
     }
-    let code = response
-        .extensions_mut()
-        .remove::<DeadlineCode>()
-        .map(|code| code.0);
+    let deadline = response.extensions_mut().remove::<DeadlineCode>();
     let elapsed = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
     if let Some(event) = request_event(
         logger.service_name(),
-        &id,
+        id,
         &method,
         &path,
-        Some((response.status(), elapsed, code)),
+        Some((response.status(), elapsed, deadline)),
     ) {
         let _ = logger.emit(event);
     }
-    if let Ok(value) = axum::http::HeaderValue::from_str(&id) {
-        response.headers_mut().insert(REQUEST_ID, value);
-    }
+    response.headers_mut().insert(REQUEST_ID, value);
     response
 }
 
@@ -170,11 +180,16 @@ fn request_event(
     request_id: &str,
     method: &str,
     path: &str,
-    terminal: Option<(axum::http::StatusCode, u64, Option<&'static str>)>,
+    terminal: Option<(axum::http::StatusCode, u64, Option<DeadlineCode>)>,
 ) -> Option<LogEvent> {
-    let (action, outcome, code, level) = match terminal {
+    let (action, outcome, deadline, level) = match terminal {
         None => ("request.start", None, None, Level::Info),
-        Some((_, _, Some(code))) => ("request.error", Some("timeout"), Some(code), Level::Error),
+        Some((_, _, Some(deadline))) => (
+            "request.error",
+            Some("timeout"),
+            Some(deadline),
+            Level::Error,
+        ),
         Some((status, _, None)) if status.is_server_error() => {
             ("request.error", Some("server_error"), None, Level::Error)
         }
@@ -190,7 +205,7 @@ fn request_event(
         action,
         level,
         outcome,
-        code.map(|code| (code, "request deadline elapsed", REQUEST_TIMEOUT_RECOVERY)),
+        deadline.map(|deadline| (deadline.code, deadline.message, deadline.recovery)),
     )?;
     event.request_id = Some(request_id);
     event.fields.insert("method".into(), method.into());
@@ -236,11 +251,15 @@ pub(crate) fn with_request_tracking(
 pub(crate) fn with_runtime_routes(
     openapi: OpenApiRouter,
     check_mcp: bool,
+    drain: &CancellationToken,
 ) -> Result<axum::Router, RuntimeError> {
-    let (router, api) = openapi.split_for_parts();
-    if let Some(path) = reserved_conflict(&api, check_mcp) {
-        return Err(RuntimeError::route_conflict(path));
-    }
+    let (router, mut api) = openapi.split_for_parts();
+    let router = if router.has_routes() {
+        router.route_layer(axum::middleware::from_fn(invalid_input_envelopes))
+    } else {
+        router
+    };
+    let router = end_streams_on_drain(router, drain.clone());
     for path in reserved_paths(check_mcp) {
         let conflicts = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             if path == MCP {
@@ -259,6 +278,12 @@ pub(crate) fn with_runtime_routes(
             return Err(route_conflict_or_resume(path, payload));
         }
     }
+    let (health_router, health_api) = OpenApiRouter::new()
+        .routes(utoipa_axum::routes!(health))
+        .split_for_parts();
+    api.paths.paths.remove(HEALTH);
+    api.merge(health_api);
+    declare_runtime_envelopes(&mut api);
     let api = Arc::new(api);
     let reserved = axum::Router::new()
         .without_v07_checks()
@@ -269,10 +294,161 @@ pub(crate) fn with_runtime_routes(
                 async move { Json(api.as_ref().clone()) }
             }),
         )
-        .route(HEALTH, get(health))
         .route(METRICS, get(metrics));
-    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| reserved.merge(router)))
-        .map_err(|payload| route_conflict_or_resume(HEALTH, payload))
+    Ok(reserved
+        .merge(health_router.without_v07_checks())
+        .merge(router))
+}
+
+#[derive(ToSchema)]
+#[schema(value_type = Value)]
+struct AnyData(());
+
+fn declare_runtime_envelopes(api: &mut OpenApi) {
+    use utoipa::openapi::{Ref, content::ContentBuilder, response::ResponseBuilder};
+    let mut schemas = vec![("Envelope".into(), Envelope::<AnyData>::schema())];
+    Envelope::<AnyData>::schemas(&mut schemas);
+    // The success branch embeds its payload schema directly.
+    schemas.retain(|(name, _)| name != AnyData::name().as_ref());
+    api.components
+        .get_or_insert_default()
+        .schemas
+        .extend(schemas);
+    let envelope = ResponseBuilder::new()
+        .description("Runtime failure")
+        .content(
+            "application/json",
+            ContentBuilder::new()
+                .schema(Some(Ref::from_schema_name("Envelope")))
+                .build(),
+        )
+        .build();
+    for path in api.paths.paths.values_mut() {
+        for operation in [
+            &mut path.get,
+            &mut path.put,
+            &mut path.post,
+            &mut path.delete,
+            &mut path.options,
+            &mut path.head,
+            &mut path.patch,
+            &mut path.trace,
+            &mut path.query,
+        ]
+        .into_iter()
+        .flatten()
+        .chain(path.additional_operations.values_mut())
+        {
+            for status in ["400", "503"] {
+                operation
+                    .responses
+                    .responses
+                    .entry(status.into())
+                    .or_insert_with(|| envelope.clone().into());
+            }
+        }
+    }
+}
+
+/// Project streams finish on drain; ordinary response bodies keep their drain budget.
+pub(crate) fn end_streams_on_drain(router: axum::Router, drain: CancellationToken) -> axum::Router {
+    router.layer(axum::middleware::map_response(move |response: Response| {
+        let drain = drain.clone();
+        async move {
+            if has_media_type(response.headers(), "text/event-stream") {
+                let (parts, body) = response.into_parts();
+                Response::from_parts(
+                    parts,
+                    Body::from_stream(body.into_data_stream().take_until(drain.cancelled_owned())),
+                )
+            } else {
+                response
+            }
+        }
+    }))
+}
+
+/// Converts non-JSON client errors from project routes to runtime envelopes.
+pub(crate) async fn invalid_input_envelopes(request: Request, next: Next) -> Response {
+    let response = next.run(request).await;
+    if !response.status().is_client_error()
+        || has_media_type(response.headers(), "application/json")
+    {
+        return response;
+    }
+    let (parts, body) = response.into_parts();
+    let reason = parts.status.canonical_reason().unwrap_or("Client Error");
+    let bytes = match to_bytes(body, crate::constants::INVALID_INPUT_BODY_LIMIT).await {
+        Ok(bytes) => bytes,
+        Err(error)
+            if error
+                .source()
+                .is_some_and(|cause| cause.is::<http_body_util::LengthLimitError>()) =>
+        {
+            axum::body::Bytes::new()
+        }
+        Err(error) => {
+            return Response::from_parts(
+                parts,
+                Body::from_stream(futures_util::stream::once(async {
+                    Err::<axum::body::Bytes, _>(error)
+                })),
+            );
+        }
+    };
+    let message = if bytes.is_empty() {
+        reason.into()
+    } else {
+        String::from_utf8_lossy(&bytes)
+    };
+    Envelope::<()>::failure(OpError::from_code(
+        ErrorKind::InvalidInput,
+        sc_command::CODE_INPUT_INVALID,
+        message,
+    ))
+    .into_response()
+}
+
+/// Replaces the router fallback after all explicit project/runtime routes are present.
+pub(crate) fn with_ui(router: axum::Router, dir: &std::path::Path) -> axum::Router {
+    router.fallback_service(
+        tower_http::services::ServeDir::new(dir)
+            .fallback(tower_http::services::ServeFile::new(dir.join("index.html"))),
+    )
+}
+
+/// Applies the parsed configuration to the TCP router.
+pub(crate) fn with_host_check(router: axum::Router, allowed: Vec<Authority>) -> axum::Router {
+    if allowed.is_empty() {
+        return router;
+    }
+    router.layer(axum::middleware::from_fn(
+        move |request: Request, next: Next| {
+            let host = request
+                .headers()
+                .get(header::HOST)
+                .and_then(|value| value.to_str().ok())
+                .and_then(host_authority);
+            let accepted = host.is_some_and(|host| {
+                allowed.iter().any(|entry| {
+                    entry.host().eq_ignore_ascii_case(host.host())
+                        && (entry.port().is_none() || entry == &host)
+                })
+            });
+            async move {
+                if accepted {
+                    next.run(request).await
+                } else {
+                    Envelope::<()>::failure(OpError::from_code(
+                        ErrorKind::InvalidInput,
+                        CODE_HOST_REJECTED,
+                        "Host is not allowed",
+                    ))
+                    .into_response()
+                }
+            }
+        },
+    ))
 }
 
 fn route_conflict_or_resume(path: &str, payload: Box<dyn std::any::Any + Send>) -> RuntimeError {
@@ -312,12 +488,12 @@ fn route_conflict_or_resume(path: &str, payload: Box<dyn std::any::Any + Send>) 
 pub(crate) fn with_request_timeout(
     router: axum::Router,
     limit: Duration,
-    shutdown: tokio::sync::watch::Receiver<bool>,
+    shutdown: CancellationToken,
     drain: Duration,
 ) -> axum::Router {
     router.layer(axum::middleware::from_fn(move |request, next: Next| {
-        let mut shutdown = shutdown.clone();
-        async move { enforce_deadlines(request, next, limit, &mut shutdown, drain).await }
+        let shutdown = shutdown.clone();
+        async move { enforce_deadlines(request, next, limit, &shutdown, drain).await }
     }))
 }
 
@@ -325,7 +501,7 @@ async fn enforce_deadlines(
     mut request: Request,
     next: Next,
     limit: Duration,
-    shutdown: &mut tokio::sync::watch::Receiver<bool>,
+    shutdown: &CancellationToken,
     drain: Duration,
 ) -> Response {
     #[cfg(test)]
@@ -344,7 +520,7 @@ async fn enforce_deadlines(
     {
         Ok(Some(response)) => response,
         // Dropping `handler` with this function cancels it. See [`with_request_timeout`].
-        Err(_elapsed) => request_timeout_response(),
+        Err(_elapsed) => deadline_response(REQUEST_DEADLINE),
         Ok(None) => {
             drain_handler(
                 handler,
@@ -364,12 +540,12 @@ async fn enforce_deadlines(
 /// bound can keep polling it. `timeout_at` on this future is the request limit.
 async fn race_handler_or_shutdown(
     handler: Pin<&mut impl Future<Output = Response>>,
-    shutdown: &mut tokio::sync::watch::Receiver<bool>,
+    shutdown: &CancellationToken,
 ) -> Option<Response> {
     tokio::select! {
         biased;
         response = handler => Some(response),
-        () = async { let _ = shutdown.wait_for(|v| *v).await; } => None,
+        () = shutdown.cancelled() => None,
     }
 }
 
@@ -396,48 +572,38 @@ async fn drain_handler(
     };
     match tokio::time::timeout_at(bound, handler).await {
         Ok(response) => response,
-        Err(_elapsed) if request_first => request_timeout_response(),
-        Err(_elapsed) => deadline_response(
-            CODE_DRAIN_TIMEOUT,
-            DRAIN_TIMEOUT_BODY,
-            DRAIN_TIMEOUT_RECOVERY,
-        ),
+        Err(_elapsed) if request_first => deadline_response(REQUEST_DEADLINE),
+        Err(_elapsed) => deadline_response(DRAIN_DEADLINE),
     }
 }
 
-fn request_timeout_response() -> Response {
-    deadline_response(
-        CODE_REQUEST_TIMEOUT,
-        REQUEST_TIMEOUT_BODY,
-        REQUEST_TIMEOUT_RECOVERY,
-    )
-}
-
 /// Failure envelope whose status comes only from [`ErrorKind::http_status_code`].
-///
-/// `recovery` is the wire `suggested_action`.
-fn deadline_response(
-    code: &'static str,
-    message: &'static str,
-    recovery: &'static str,
-) -> Response {
+fn deadline_response(row: DeadlineCode) -> Response {
     let mut response = Envelope::<()>::failure(
-        OpError::from_code(ErrorKind::Unavailable, code, message).with_suggestion(recovery),
+        OpError::from_code(ErrorKind::Unavailable, row.code, row.message)
+            .with_suggestion(row.recovery),
     )
     .into_response();
-    response.extensions_mut().insert(DeadlineCode(code));
+    response.extensions_mut().insert(row);
     response
 }
 
-/// Mounts the rmcp service at `/mcp` as it was given.
+/// Mounts the rmcp service at `/mcp` using a child of the daemon's drain token.
+/// Disables rmcp's Host check only when the router has a configured allow-list.
 pub(crate) fn with_mcp<S, M>(
     router: axum::Router,
-    service: StreamableHttpService<S, M>,
+    mut service: StreamableHttpService<S, M>,
+    drain: CancellationToken,
+    configured_hosts: bool,
 ) -> axum::Router
 where
     S: rmcp::ServerHandler + Send + 'static,
     M: rmcp::transport::streamable_http_server::SessionManager,
 {
+    service.config.cancellation_token = drain.child_token();
+    if configured_hosts {
+        service.config = service.config.disable_allowed_hosts();
+    }
     let limit = service.config.max_request_body_bytes;
     let service = axum::Router::new()
         .fallback_service(service)
@@ -447,18 +613,10 @@ where
     router.nest_service(MCP, service)
 }
 
-fn reserved_conflict(spec: &OpenApi, check_mcp: bool) -> Option<&'static str> {
-    reserved_paths(check_mcp).find(|path| spec_has_path(spec, path))
-}
-
 pub(crate) fn reserved_paths(check_mcp: bool) -> impl Iterator<Item = &'static str> {
     [HEALTH, OPENAPI, METRICS]
         .into_iter()
         .chain(check_mcp.then_some(MCP))
-}
-
-fn spec_has_path(spec: &OpenApi, reserved: &str) -> bool {
-    spec.paths.paths.keys().any(|path| path == reserved)
 }
 
 #[cfg(test)]
@@ -470,7 +628,8 @@ mod tests {
     use tokio::sync::oneshot;
     use tower::ServiceExt;
 
-    use crate::constants::{HANG_GUARD, REQUEST_TIMEOUT};
+    use crate::constants::HANG_GUARD;
+    use sc_transport::HANDLER_TIMEOUT;
 
     fn blocked_route() -> (axum::Router, oneshot::Receiver<()>, oneshot::Sender<()>) {
         let (entered, started) = oneshot::channel();
@@ -506,7 +665,9 @@ mod tests {
     #[test]
     fn health_descendant_is_allowed() {
         let router = OpenApiRouter::new().route("/health/x", get(|| async { "ok" }));
-        assert!(with_runtime_routes(router, false).is_ok());
+        assert!(
+            with_runtime_routes(router, false, &tokio_util::sync::CancellationToken::new()).is_ok()
+        );
     }
 
     #[test]
@@ -541,16 +702,29 @@ mod tests {
             .without_v07_checks()
             .route("/:literal", get(|| async { "ok" }))
             .route("/*literal", get(|| async { "also ok" }));
-        assert!(with_runtime_routes(OpenApiRouter::from(project.clone()), true).is_ok());
+        assert!(
+            with_runtime_routes(
+                OpenApiRouter::from(project.clone()),
+                true,
+                &tokio_util::sync::CancellationToken::new()
+            )
+            .is_ok()
+        );
         let project = project.route(HEALTH, get(|| async { "conflict" }));
-        let error = with_runtime_routes(OpenApiRouter::from(project), true).expect_err("reserved");
+        let error = with_runtime_routes(
+            OpenApiRouter::from(project),
+            true,
+            &tokio_util::sync::CancellationToken::new(),
+        )
+        .expect_err("reserved");
         assert_eq!(error.code(), "RUNTIME.ROUTE_CONFLICT");
     }
 
     #[test]
     fn mcp_static_descendant_can_coexist_with_nested_service() {
         let router = OpenApiRouter::new().route("/mcp/x", get(|| async { "ok" }));
-        let router = with_runtime_routes(router, true).expect("no conflict");
+        let router = with_runtime_routes(router, true, &tokio_util::sync::CancellationToken::new())
+            .expect("no conflict");
         let _mounted = router.nest_service(MCP, axum::Router::new());
     }
 
@@ -558,18 +732,20 @@ mod tests {
     fn non_openapi_reserved_paths_conflict_for_any_method() {
         for path in [HEALTH, OPENAPI, METRICS, MCP, "/mcp/"] {
             let router = OpenApiRouter::new().route(path, axum::routing::post(|| async {}));
-            let error = with_runtime_routes(router, true).expect_err("reserved path");
+            let error =
+                with_runtime_routes(router, true, &tokio_util::sync::CancellationToken::new())
+                    .expect_err("reserved path");
             assert_eq!(error.code(), "RUNTIME.ROUTE_CONFLICT", "{path}");
         }
     }
 
     #[tokio::test(start_paused = true)]
     async fn slow_handler_returns_request_timeout() {
-        let (_shutdown_tx, shutdown_rx) = tokio::sync::watch::channel(false);
+        let shutdown_rx = CancellationToken::new();
         let (router, mut started, release) = blocked_route();
         let router = with_request_timeout(
             router,
-            REQUEST_TIMEOUT,
+            HANDLER_TIMEOUT,
             shutdown_rx,
             crate::constants::DRAIN_TIMEOUT,
         );
@@ -595,7 +771,7 @@ mod tests {
             entered = &mut started => entered.expect("handler started"),
             response = &mut slow => panic!("controlled handler returned before expiry: {response:?}"),
         }
-        tokio::time::advance(REQUEST_TIMEOUT + Duration::from_secs(1)).await;
+        tokio::time::advance(HANDLER_TIMEOUT + Duration::from_secs(1)).await;
         let response = tokio::time::timeout(HANG_GUARD, slow)
             .await
             .expect("request completed")
@@ -617,7 +793,8 @@ mod tests {
 
     #[tokio::test(start_paused = true)]
     async fn shutdown_during_handler_returns_drain_envelope() {
-        let (_shutdown_tx, shutdown_rx) = tokio::sync::watch::channel(true);
+        let shutdown_rx = CancellationToken::new();
+        shutdown_rx.cancel();
         let (router, mut started, release) = blocked_route();
         let router = with_request_timeout(
             router,
@@ -655,12 +832,13 @@ mod tests {
 
     #[tokio::test(start_paused = true)]
     async fn controlled_expiry_preserves_request_deadline_precedence() {
-        let (_shutdown, shutdown) = tokio::sync::watch::channel(true);
+        let shutdown = CancellationToken::new();
+        shutdown.cancel();
         let (_expire, expired) = tokio::sync::watch::channel(true);
         let (router, _started, release) = blocked_route();
         let router = with_request_timeout(
             router,
-            REQUEST_TIMEOUT,
+            HANDLER_TIMEOUT,
             shutdown,
             crate::constants::DRAIN_TIMEOUT + Duration::from_secs(1),
         );
@@ -706,13 +884,14 @@ mod tests {
     #[test]
     fn with_runtime_routes_rejects_reserved_health() {
         let openapi = OpenApiRouter::new().route(HEALTH, get(|| async { "nope" }));
-        let err = with_runtime_routes(openapi, false).expect_err("overlap");
+        let err = with_runtime_routes(openapi, false, &tokio_util::sync::CancellationToken::new())
+            .expect_err("overlap");
         assert_eq!(err.code(), "RUNTIME.ROUTE_CONFLICT");
     }
 
     #[tokio::test]
     async fn health_reuses_request_id_and_metrics_count() {
-        let request_metrics = RequestMetrics::new();
+        let request_metrics = RequestMetrics::default();
         let router = with_request_tracking(
             axum::Router::new()
                 .route(HEALTH, get(health))
@@ -756,3 +935,65 @@ mod tests {
 #[cfg(all(test, feature = "test-util"))]
 #[path = "router/instrument_router_tests.rs"]
 mod instrument_router_tests;
+
+#[cfg(test)]
+mod stream_tests {
+    use super::*;
+    use std::convert::Infallible;
+    use tower::ServiceExt;
+
+    #[tokio::test]
+    async fn json_bodies_are_not_cut_at_drain() {
+        let drain = CancellationToken::new();
+        drain.cancel();
+        let router = end_streams_on_drain(
+            axum::Router::new().route("/json", get(|| async { Json("whole body") })),
+            drain,
+        );
+        let response = router
+            .oneshot(Request::builder().uri("/json").body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(
+            to_bytes(response.into_body(), usize::MAX).await.unwrap(),
+            "\"whole body\""
+        );
+    }
+
+    #[tokio::test]
+    async fn event_stream_media_type_ignores_case_and_parameters() {
+        for content_type in [
+            "text/event-stream",
+            "text/event-stream; charset=utf-8",
+            "Text/Event-Stream; charset=utf-8",
+        ] {
+            let drain = CancellationToken::new();
+            let stop = drain.clone();
+            let router = end_streams_on_drain(
+                axum::Router::new().route(
+                    "/sse",
+                    get(move || async move {
+                        (
+                            [(header::CONTENT_TYPE, content_type)],
+                            Body::from_stream(
+                                futures_util::stream::once(async {
+                                    Ok::<_, Infallible>("data: first\n\n")
+                                })
+                                .chain(futures_util::stream::pending()),
+                            ),
+                        )
+                    }),
+                ),
+                drain,
+            );
+            let response = router
+                .oneshot(Request::builder().uri("/sse").body(Body::empty()).unwrap())
+                .await
+                .unwrap();
+            let mut stream = response.into_body().into_data_stream();
+            assert_eq!(stream.next().await.unwrap().unwrap(), "data: first\n\n");
+            stop.cancel();
+            assert!(stream.next().await.is_none());
+        }
+    }
+}

@@ -1,0 +1,54 @@
+{
+ "reviewer": "quality-mgr",
+ "mode": "quality",
+ "scope": [
+  "phase-j wave 5 (run-phase-j.246)"
+ ],
+ "frozen_head": "a2f947c1ca7fd5eb4de314683efa69812859d7c8",
+ "crates": [],
+ "findings": [
+  {
+   "id": "run-phase-j.260",
+   "severity": "blocking",
+   "location": "crates/sc-transport/src/client.rs:68",
+   "summary": "Public Client::with_request_timeout (and with_header at client.rs:131) are used by the desktop bridge and recorded in docs/api/sc-transport.txt:80 and docs/releases/0.7.0.md:10, but ADR-TRN-0001 (docs",
+   "net_line_delta": 30
+  },
+  {
+   "id": "run-phase-j.261",
+   "severity": "important",
+   "location": "crates/sc-runtime/src/tests/fixture.rs:154",
+   "summary": "lock_contention_skips_stores awaits the holder's bind receipt (ready_rx.await at :154) and the holder join (held.await at :173) with no deadline; if the holder stalls in startup or drain the test bloc",
+   "net_line_delta": 4
+  },
+  {
+   "id": "run-phase-j.262",
+   "severity": "minor",
+   "location": "template/crates/daemon/tests/parity.rs:13",
+   "summary": "parity.rs node() filters SC_UI_NODE with path.is_file(), which does not test the execute bit, while plan item P18 says the test fails with PARITY.NODE_MISSING when the file is absent or not executable",
+   "net_line_delta": 3
+  },
+  {
+   "id": "run-phase-j.263",
+   "severity": "minor",
+   "location": "crates/sc-transport/src/error.rs:190",
+   "summary": "The restructure replaced exhaustive matches with wildcard arms at error.rs:190, 215, 229, 387 and 408, so a new TransportError variant compiles and silently yields an empty subject, empty detail and n",
+   "net_line_delta": 4
+  },
+  {
+   "id": "run-phase-j.264",
+   "severity": "minor",
+   "location": "crates/sc-runtime/src/router.rs:591",
+   "summary": "The doc comment on with_mcp says it mounts the rmcp service at /mcp as it was given, but the body replaces the cancellation token and can disable the service's own host check (ADR-RT-0007 point 4)",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-phase-j.265",
+   "severity": "minor",
+   "location": "docs/plans/phase-j/plan.md:5",
+   "summary": "plan.md says v0.6.0 was published 19 Dec 2026 while CHANGELOG.md:32 and site/announcements/sc-runtime-v0.6.0.md:3 say 2026-12-18",
+   "net_line_delta": 0
+  }
+ ],
+ "net_line_delta": 41
+}

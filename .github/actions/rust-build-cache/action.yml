@@ -15,7 +15,10 @@ inputs:
     default: 'true'
   compose-version:
     description: Exact sc-compose release to install from GitHub (not crates.io compile)
-    default: '1.7.0'
+    default: '1.9.0'
+  generate:
+    description: Install cargo-generate on Linux
+    default: 'true'
 runs:
   using: composite
   steps:
@@ -33,14 +36,19 @@ runs:
     - uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
     - name: Use sccache for rustc
       shell: bash
+      env:
+        SCCACHE_ACCESS: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/develop' || startsWith(github.ref, 'refs/heads/integrate/')) && 'READ_WRITE' || 'READ_ONLY' }}
       run: |
         set -euo pipefail
         echo "SCCACHE_GHA_ENABLED=true" >> "$GITHUB_ENV"
+        echo "SCCACHE_GHA_RW_MODE=$SCCACHE_ACCESS" >> "$GITHUB_ENV"
         echo "RUSTC_WRAPPER=sccache" >> "$GITHUB_ENV"
     # Never cache Cargo credentials, generated source, databases or tool venvs.
     # A commit suffix lets successful runs refresh immutable caches; the prefix
     # reuses dependencies on source-only changes. Cargo validates fingerprints.
-    - uses: actions/cache@v4
+    # Only develop and integrate pushes may save; PRs and other events restore only.
+    - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      if: github.event_name == 'push' && (github.ref == 'refs/heads/develop' || startsWith(github.ref, 'refs/heads/integrate/'))
       with:
         path: |
           ~/.cargo/registry/index
@@ -51,17 +59,36 @@ runs:
         key: rust-v1-${{ runner.os }}-${{ runner.arch }}-${{ inputs.namespace }}-${{ inputs.toolchains }}-${{ hashFiles('Cargo.lock', '**/Cargo.toml', 'sc-lint.toml') }}-${{ github.sha }}
         restore-keys: |
           rust-v1-${{ runner.os }}-${{ runner.arch }}-${{ inputs.namespace }}-${{ inputs.toolchains }}-${{ hashFiles('Cargo.lock', '**/Cargo.toml', 'sc-lint.toml') }}-
-    - uses: actions/cache@v4
-      if: inputs.compose == 'true'
-      id: compose-cache
+    - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      if: github.event_name != 'push' || (github.ref != 'refs/heads/develop' && !startsWith(github.ref, 'refs/heads/integrate/'))
+      with:
+        path: |
+          ~/.cargo/registry/index
+          ~/.cargo/registry/cache
+          ~/.cargo/registry/src
+          ~/.cargo/git/db
+          ${{ runner.temp }}/cargo-target
+        key: rust-v1-${{ runner.os }}-${{ runner.arch }}-${{ inputs.namespace }}-${{ inputs.toolchains }}-${{ hashFiles('Cargo.lock', '**/Cargo.toml', 'sc-lint.toml') }}-${{ github.sha }}
+        restore-keys: |
+          rust-v1-${{ runner.os }}-${{ runner.arch }}-${{ inputs.namespace }}-${{ inputs.toolchains }}-${{ hashFiles('Cargo.lock', '**/Cargo.toml', 'sc-lint.toml') }}-
+    - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      if: inputs.compose == 'true' && github.event_name == 'push' && (github.ref == 'refs/heads/develop' || startsWith(github.ref, 'refs/heads/integrate/'))
+      id: compose-cache-save
+      with:
+        path: ${{ runner.temp }}/sc-compose
+        key: sc-compose-v2-${{ runner.os }}-${{ runner.arch }}-${{ inputs.compose-version }}-release-binary
+    - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      if: inputs.compose == 'true' && (github.event_name != 'push' || (github.ref != 'refs/heads/develop' && !startsWith(github.ref, 'refs/heads/integrate/')))
+      id: compose-cache-restore
       with:
         path: ${{ runner.temp }}/sc-compose
         key: sc-compose-v2-${{ runner.os }}-${{ runner.arch }}-${{ inputs.compose-version }}-release-binary
     - name: Install sc-compose
-      if: inputs.compose == 'true' && steps.compose-cache.outputs.cache-hit != 'true'
+      if: inputs.compose == 'true' && steps.compose-cache-save.outputs.cache-hit != 'true' && steps.compose-cache-restore.outputs.cache-hit != 'true'
       shell: bash
       env:
         SC_COMPOSE_VERSION: ${{ inputs.compose-version }}
+        GITHUB_TOKEN: ${{ github.token }}
       run: |
         set -euo pipefail
         root="$RUNNER_TEMP/sc-compose"
@@ -74,8 +101,8 @@ runs:
         esac
         archive="sc-compose_${SC_COMPOSE_VERSION}_${triple}.tar.gz"
         base="https://github.com/randlee/sc-compose/releases/download/v${SC_COMPOSE_VERSION}"
-        curl -fsSL -o "$RUNNER_TEMP/${archive}" "${base}/${archive}"
-        curl -fsSL -o "$RUNNER_TEMP/checksums.txt" "${base}/checksums.txt"
+        curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 -H "Authorization: Bearer $GITHUB_TOKEN" -o "$RUNNER_TEMP/${archive}" "${base}/${archive}"
+        curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 -H "Authorization: Bearer $GITHUB_TOKEN" -o "$RUNNER_TEMP/checksums.txt" "${base}/checksums.txt"
         expected="$(awk -v file="$archive" '$2 == file { print $1; exit }' "$RUNNER_TEMP/checksums.txt")"
         test -n "$expected"
         echo "${expected}  $RUNNER_TEMP/${archive}" | sha256sum -c -
@@ -89,3 +116,20 @@ runs:
         set -euo pipefail
         "$RUNNER_TEMP/sc-compose/bin/sc-compose" --version | grep -Fx "sc-compose ${SC_COMPOSE_VERSION}"
         echo "$RUNNER_TEMP/sc-compose/bin" >> "$GITHUB_PATH"
+    - name: Install cargo-generate
+      if: inputs.generate == 'true' && runner.os == 'Linux'
+      shell: bash
+      env:
+        GITHUB_TOKEN: ${{ github.token }}
+      run: |
+        set -euo pipefail
+        mkdir -p "$HOME/.local/bin"
+        case "$(uname -m)" in
+          x86_64) target="x86_64-unknown-linux-gnu" ;;
+          aarch64) target="aarch64-unknown-linux-gnu" ;;
+          *) echo "unsupported runner architecture" >&2; exit 1 ;;
+        esac
+        url="https://github.com/cargo-generate/cargo-generate/releases/download/v0.25.1/cargo-generate-v0.25.1-${target}.tar.gz"
+        curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 -H "Authorization: Bearer $GITHUB_TOKEN" "$url" | tar xz -C "$HOME/.local/bin" cargo-generate
+        echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+        "$HOME/.local/bin/cargo-generate" --version | grep -F '0.25.1'

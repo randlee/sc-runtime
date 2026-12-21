@@ -1,5 +1,5 @@
 //! Native console child, invoked only by the isolated Windows CI driver.
-#![cfg(windows)]
+#![cfg(all(windows, feature = "test-util"))]
 
 use std::io::Write;
 use std::sync::Arc;

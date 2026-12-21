@@ -7,9 +7,42 @@ a minor bump may break the API). All published SDK crates share one version.
 
 Releases before 0.3.0 are described in `site/announcements/`.
 
-## [0.5.1] - Unreleased
+## [0.7.0] - Unreleased
+
+### Added
+
+- **Presentations:** generated projects can select a Vue browser UI, a Tauri
+  desktop shell, and an MCP App View. Shared screens call the same `AppClient`
+  port through HTTP, Tauri, or MCP adapters in the new `sc-runtime-ui` npm package.
+- **Desktop:** the new `sc-runtime-desktop` crate provides the Tauri operation
+  bridge and attaches to an existing daemon or hosts it with the same singleton
+  and shutdown rules.
+- **Template CI:** a combined SQLite, desktop, browser, and MCP App fixture runs
+  the consumer recipes and presentation smoke tests on hosted CI.
+- **sc-command:** `OpError::suggested_action(&self) -> Option<&str>` is public
+  again (it was made private in 0.5.0). Callers that format an error, such as
+  the generated desktop app, read the recovery text from it instead of
+  leaving it empty. The owner ratified it as a public item under
+  ADR-RUN-0024 item 3 on 2026-12-21 (decision run-phase-j.243).
 
 ### Changed
+
+- **Operations:** typed registration shares request schemas and response envelopes
+  across HTTP and MCP; the CLI uses the same operation names and input errors.
+- **Generation:** presentation dependencies and files are selected by `ui` and
+  `mcp_app`; projects without a presentation keep those dependencies out.
+- **Release:** all SDK crates move to `0.7.0`; `sc-runtime-desktop` publishes
+  after the existing crates, and `sc-runtime-ui` uses the npm release channel.
+
+## [0.6.0] - 2026-12-18
+
+See the [v0.6.0 release announcement](site/announcements/sc-runtime-v0.6.0.md) for the scheduler's move to Jiff timestamps, atomic config writes, and upgrade steps.
+
+## [0.5.1] - 2026-12-09
+
+### Changed
+
+- Generated Cargo package names use `<project-name>-<crate-directory>`. Existing projects may rename their packages and update dependency package names and `-p` selectors by hand before publishing.
 
 - **Generation (#363, #364):** generated projects read the `sc-runtime` architecture contract only from their own tree and support the `cron` answer with a SQLite requirement.
 - **Benchmark evidence:** SQLite campaigns now support eleven paired repetitions; benchmark recipes are exposed and report evidence follows the configured benchmark tag.

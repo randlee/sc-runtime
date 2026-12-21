@@ -14,11 +14,14 @@ schema = { path = "../schema", version = "0.1.1" }
 serde_json.workspace = true
 sc-storage.workspace = true
 sc-runtime-db-sqlite.workspace = true
+sqlx = { version = "0.9.0", default-features = false, features = ["sqlite", "migrate", "macros", "runtime-tokio"] }
 tracing = "0.1"
 uuid = { version = "1", features = ["v4"] }
 tokio = { workspace = true, features = ["fs", "sync"] }
 
 [dev-dependencies]
+serde.workspace = true
+toml.workspace = true
 rusqlite = "0.43"
 tempfile = "3"
 tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }

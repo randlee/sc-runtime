@@ -1,0 +1,36 @@
+{
+  "reviewer": "hexide-bd-reviewer-aggressive",
+  "mode": "aggressive",
+  "scope": [
+    "wave-8 diff (all modules)"
+  ],
+  "frozen_head": "07bb4321d6eb567a3d137555e5edc862261cdf06",
+  "crates": [
+    {
+      "crate": "sc-runtime",
+      "lines": 1249,
+      "limit": 1235
+    },
+    {
+      "crate": "sc-transport",
+      "lines": 957,
+      "limit": 1024
+    },
+    {
+      "crate": "sc-runtime-desktop",
+      "lines": 217,
+      "limit": 180
+    }
+  ],
+  "findings": [
+    {
+      "id": "W8-H1-F1",
+      "severity": "important",
+      "location": "template/crates/daemon/src/composition.rs:167",
+      "summary": "High/simplification: stop_cron now has a single caller, join_cron_after_cancel. Inline it and drop the always-true is_cancelled assert in the test.",
+      "net_line_delta": -4,
+      "outcome": "open: run-phase-j.291.1"
+    }
+  ],
+  "net_line_delta": -4
+}

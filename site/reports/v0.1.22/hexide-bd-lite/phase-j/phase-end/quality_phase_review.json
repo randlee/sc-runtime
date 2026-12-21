@@ -1,0 +1,47 @@
+{
+ "reviewer": "quality-mgr",
+ "mode": "quality",
+ "scope": "phase j phase-end review, conservative, read-only; gates cited from runs at ed78d0a, not run by QA",
+ "frozen_head": "433346dd3b972f1bb847e4b0fbe2ede021b564b5",
+ "crates": [
+  {
+   "crate": "sc-runtime",
+   "production_lines": 1254,
+   "limit": 1235
+  },
+  {
+   "crate": "sc-runtime-desktop",
+   "production_lines": 217,
+   "limit": 180
+  },
+  {
+   "crate": "sc-transport",
+   "production_lines": 960,
+   "limit": 1024
+  }
+ ],
+ "findings": [
+  {
+   "id": "run-phase-j.307",
+   "severity": "P2",
+   "location": "tests/integration/generation/test_driver.py:165",
+   "summary": "10s wall-clock subprocess timeout can fail under load",
+   "net_line_delta": 0
+  },
+  {
+   "id": "run-phase-j.308",
+   "severity": "P2",
+   "location": "boundaries/sc-command/sc-command.toml:23",
+   "summary": "manifest omits dev dependency edges",
+   "net_line_delta": 2
+  },
+  {
+   "id": "run-phase-j.309",
+   "severity": "P4",
+   "location": "scripts/check_observability_dependencies.py:18",
+   "summary": "sc-runtime-desktop not in OWNERS",
+   "net_line_delta": 2
+  }
+ ],
+ "net_line_delta": 4
+}

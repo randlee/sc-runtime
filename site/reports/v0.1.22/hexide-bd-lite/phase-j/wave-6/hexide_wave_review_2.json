@@ -1,0 +1,58 @@
+{
+  "reviewer": "hexide-bd-reviewer-aggressive",
+  "mode": "aggressive",
+  "scope": [
+    "sc-transport"
+  ],
+  "frozen_head": "851bf88d876f03c3875014fa485fcc2bd7677ca6",
+  "crates": [
+    {
+      "crate": "sc-transport",
+      "lines": 989,
+      "limit": 1024
+    }
+  ],
+  "findings": [
+    {
+      "id": "W6-H2-F1",
+      "severity": "important",
+      "location": "crates/sc-transport/src/error.rs:190",
+      "summary": "The wildcard fix lists the endpoint variant set 4 times (subject, detail, source, endpoint_cause), and map_or_else(String::new) is a dead fallback. Bind fields in the or-patterns and delete endpoint_cause (w5-F1 regression).",
+      "net_line_delta": -22,
+      "outcome": "open: run-phase-j.267.1"
+    },
+    {
+      "id": "W6-H2-F2",
+      "severity": "minor",
+      "location": "crates/sc-transport/src/client.rs:186",
+      "summary": "send and apply_request_timeout hand-build the deadline. Use reqwest RequestBuilder::timeout. Keep request_timed_out for the 0016 hook.",
+      "net_line_delta": -14,
+      "outcome": "open: run-phase-j.267.1"
+    },
+    {
+      "id": "W6-H2-F3",
+      "severity": "minor",
+      "location": "crates/sc-transport/src/endpoint.rs:126",
+      "summary": "Windows still does a lossy re-decode. Use from_utf8 and map an error to invalid_endpoint (w5-F3 partly resolved).",
+      "net_line_delta": 0,
+      "outcome": "open: run-phase-j.267.1"
+    },
+    {
+      "id": "W6-H2-F4",
+      "severity": "important",
+      "location": "crates/sc-transport/src/constants.rs:16",
+      "summary": "A test sits inside the data-only excluded file, and client.rs:292 has duplicate timeout literal tests. Delete them.",
+      "net_line_delta": 0,
+      "outcome": "open: run-phase-j.267.1"
+    },
+    {
+      "id": "W6-H2-F5",
+      "severity": "minor",
+      "location": "crates/sc-transport/src/error.rs:421",
+      "summary": "Low/question: Display's contains() dedupe exists only because the MissingTcpPort recovery equals its detail. Check ADR-TRN-0001.",
+      "net_line_delta": -3,
+      "outcome": "open: run-phase-j.267.1 (retained per ADR-TRN-0001)"
+    }
+  ],
+  "net_line_delta": -39
+}

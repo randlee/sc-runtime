@@ -322,20 +322,18 @@ impl Store {
 }
 
 #[cfg(test)]
+#[path = "../../schema/tests/support/engine_store_contract.rs"]
+mod contract;
+#[cfg(test)]
+#[path = "../../schema/tests/support/store_helpers.rs"]
+mod shared;
+#[cfg(test)]
+#[path = "../../schema/tests/support/tbls.rs"]
+mod tbls;
+
+#[cfg(test)]
 mod tests {
-    mod shared {
-        include!(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../schema/tests/support/store_helpers.rs"
-        ));
-    }
-    mod contract {
-        include!(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../schema/tests/support/engine_store_contract.rs"
-        ));
-    }
-    use shared::{
+    use super::shared::{
         enforce_live_database, fresh_database_name, is_uuid, replace_database, statement_for_ident,
     };
 
@@ -402,12 +400,6 @@ mod tests {
         }
     }
 
-    fn postgres_required() -> bool {
-        std::env::var("REQUIRE_POSTGRES")
-            .ok()
-            .is_some_and(|value| value == "1")
-    }
-
     /// `Ok(true)` runs the live test, `Ok(false)` skips it, and `Err` is the
     /// panic text when `REQUIRE_POSTGRES=1` and the URL is missing.
     fn live_database_gate(url: Option<&str>, required: bool) -> Result<bool, &'static str> {
@@ -419,16 +411,31 @@ mod tests {
     }
 
     async fn live_database() -> Option<Ephemeral> {
-        let url = configured_url();
-        // `.github/workflows/store-postgres.yml` sets REQUIRE_POSTGRES=1.
-        // A missing URL panics there. Local runs without the variable skip.
-        if !enforce_live_database(live_database_gate(url.as_deref(), postgres_required())) {
-            eprintln!(
-                "skipping: POSTGRES_DATABASE_URL is unset; set it to run live tests, or REQUIRE_POSTGRES=1 to fail instead of skipping"
-            );
+        if !shared::live_database_enabled(
+            "POSTGRES_DATABASE_URL",
+            "REQUIRE_POSTGRES",
+            "REQUIRE_POSTGRES=1 but POSTGRES_DATABASE_URL is unset",
+        ) {
             return None;
         }
         Ephemeral::create().await
+    }
+
+    #[tokio::test]
+    async fn membership_matches_migrated_schema() {
+        let Some(db) = live_database().await else {
+            eprintln!(
+                "skipping membership_matches_migrated_schema: POSTGRES_DATABASE_URL is unset"
+            );
+            return;
+        };
+        let url = db.url.clone();
+        let store = open(&OpenConfig::postgres(url.clone()))
+            .await
+            .expect("open migrated postgres store");
+        tbls::assert_membership(&url, "postgres");
+        drop(store);
+        db.close().await;
     }
 
     #[tokio::test]

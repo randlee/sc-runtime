@@ -1,4 +1,14 @@
 pub mod sc_command
+pub mod sc_command::mcp_app
+pub struct sc_command::mcp_app::ViewUri(_)
+impl sc_command::mcp_app::ViewUri
+pub const fn sc_command::mcp_app::ViewUri::as_str(self) -> &'static str
+pub const fn sc_command::mcp_app::ViewUri::new(&'static str) -> core::option::Option<Self>
+pub const sc_command::mcp_app::MIME: &str
+pub fn sc_command::mcp_app::capabilities() -> rmcp::model::capabilities::ServerCapabilities
+pub fn sc_command::mcp_app::contents(&sc_command::mcp_app::ViewUri, &str) -> rmcp::model::ReadResourceResult
+pub fn sc_command::mcp_app::resource(&sc_command::mcp_app::ViewUri, &str) -> rmcp::model::resource::Resource
+pub fn sc_command::mcp_app::tool_meta(&sc_command::mcp_app::ViewUri) -> rmcp::model::meta::MetaObject
 pub mod sc_command::observability
 pub struct sc_command::observability::NoopCanonicalLog
 impl sc_command::observability::NoopCanonicalLog
@@ -83,6 +93,9 @@ pub fn sc_command::ErrorKind::schema_name() -> alloc::borrow::Cow<'static, str>
 impl utoipa::PartialSchema for sc_command::ErrorKind
 pub fn sc_command::ErrorKind::schema() -> utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>
 impl utoipa::ToSchema for sc_command::ErrorKind
+pub struct sc_command::Built<S>
+pub sc_command::Built::http: utoipa_axum::router::OpenApiRouter
+pub sc_command::Built::tools: rmcp::handler::server::router::tool::ToolRouter<S>
 pub struct sc_command::OpError
 pub sc_command::OpError::code: sc_observability_types::primitives::ErrorCode
 pub sc_command::OpError::details: core::option::Option<alloc::boxed::Box<serde_json::value::Value>>
@@ -93,6 +106,7 @@ impl sc_command::OpError
 pub fn sc_command::OpError::from_code(sc_command::ErrorKind, &'static str, impl core::convert::Into<alloc::string::String>) -> Self
 pub fn sc_command::OpError::from_transport_strings(&str, &str, &str, core::option::Option<&str>) -> Self
 pub fn sc_command::OpError::new(sc_command::ErrorKind, sc_observability_types::primitives::ErrorCode, impl core::convert::Into<alloc::string::String>) -> Self
+pub fn sc_command::OpError::suggested_action(&self) -> core::option::Option<&str>
 pub fn sc_command::OpError::with_details(self, serde_json::value::Value) -> Self
 pub fn sc_command::OpError::with_suggestion(self, impl core::convert::Into<alloc::string::String>) -> Self
 impl core::error::Error for sc_command::OpError
@@ -108,11 +122,33 @@ pub fn sc_command::OpError::schema() -> utoipa::openapi::RefOr<utoipa::openapi::
 impl utoipa::ToSchema for sc_command::OpError
 impl<'de> serde_core::de::Deserialize<'de> for sc_command::OpError
 pub fn sc_command::OpError::deserialize<D: serde_core::de::Deserializer<'de>>(D) -> core::result::Result<Self, <D as serde_core::de::Deserializer>::Error>
+pub struct sc_command::OpName(_)
+impl sc_command::OpName
+pub const fn sc_command::OpName::as_str(self) -> &'static str
+pub const fn sc_command::OpName::new(&'static str) -> core::option::Option<Self>
+pub struct sc_command::Ops<S>
+impl<S: core::marker::Send + core::marker::Sync + 'static> sc_command::Ops<S>
+pub fn sc_command::Ops<S>::add<Req, Resp, H, Fut>(&mut self, sc_command::OpName, sc_command::Surfaces, H) -> &mut Self where Req: serde_core::de::DeserializeOwned + schemars::JsonSchema + utoipa::ToSchema + core::marker::Send + 'static, Resp: serde_core::ser::Serialize + schemars::JsonSchema + utoipa::ToSchema + core::marker::Send + 'static, H: core::ops::function::Fn(Req) -> Fut + core::clone::Clone + core::marker::Send + core::marker::Sync + 'static, Fut: core::future::future::Future<Output = core::result::Result<Resp, sc_command::OpError>> + core::marker::Send + 'static
+pub fn sc_command::Ops<S>::build(self) -> core::result::Result<sc_command::Built<S>, sc_command::OpError>
+pub fn sc_command::Ops<S>::new() -> Self
+impl<S: core::marker::Send + core::marker::Sync + 'static> core::default::Default for sc_command::Ops<S>
+pub fn sc_command::Ops<S>::default() -> Self
+pub struct sc_command::Surfaces
+pub sc_command::Surfaces::http: bool
+pub sc_command::Surfaces::mcp: bool
+impl sc_command::Surfaces
+pub const sc_command::Surfaces::ALL: Self
+pub const fn sc_command::Surfaces::without_http(self) -> Self
+pub const fn sc_command::Surfaces::without_mcp(self) -> Self
+pub const sc_command::CODE_INPUT_INVALID: &str
 pub const sc_command::DISCRIMINANT_CODE: &str
+pub const sc_command::DUPLICATE_NAME_CODE: &str
 pub const sc_command::ENVELOPE_VERSION: &str
 pub const sc_command::SERIALIZATION_CODE: &str
 pub trait sc_command::IntoMcp: sc_command::server::seal::Seal + core::marker::Sized
 pub fn sc_command::IntoMcp::into_mcp(self) -> core::result::Result<rmcp::model::CallToolResult, sc_command::McpError>
 impl<T> sc_command::IntoMcp for core::result::Result<T, sc_command::OpError> where T: serde_core::ser::Serialize
 pub fn core::result::Result<T, sc_command::OpError>::into_mcp(self) -> core::result::Result<rmcp::model::CallToolResult, sc_command::McpError>
+pub fn sc_command::op_path(&str) -> core::option::Option<alloc::string::String>
+pub fn sc_command::tool_name(&sc_command::OpName) -> alloc::string::String
 pub type sc_command::McpError = rmcp::model::ErrorData

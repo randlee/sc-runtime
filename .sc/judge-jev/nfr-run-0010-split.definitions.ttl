@@ -1,0 +1,43 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d:  <urn:judge-jev:definition:> .
+@prefix a:  <urn:judge-jev:attachment:> .
+
+# NFR-RUN-0010 split (NFR-RUN-0010, NFR-RUN-0201, NFR-RUN-0202, NFR-RUN-0203)
+d:run0010-variant a jj:Definition ; jj:term "test variant of the daemon" ; jj:text "A crate, binary target, cargo feature, `cfg` flag or build configuration whose purpose is a daemon for tests, such as a daemon-like executable, a stub daemon or a daemon with parts switched off. The `sc_runtime::testing` module, its use of `DaemonBuilder::shutdown_on`, and a cargo feature that only gates that module are not one." ; jj:source "docs/staging/NFR-RUN-0010/requirements.md" ; jj:attachedTo a:run0010-variant .
+a:run0010-variant a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0010> .
+d:run0010-switch a jj:Definition ; jj:term "test-only switch" ; jj:text "A code path that makes the daemon behave differently under test, such as a skipped lock, a different start-up order, stubbed stores or stubbed transport." ; jj:source "docs/staging/NFR-RUN-0010/requirements.md" ; jj:attachedTo a:run0010-switch .
+a:run0010-switch a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0010> .
+d:run0010-prod a jj:Definition ; jj:term "production daemon code" ; jj:text "The non-test source of the crate `sc-runtime` under `crates/sc-runtime/src` and the generated `daemon` binary rendered from `template/`." ; jj:source "docs/staging/NFR-RUN-0010/requirements.md" ; jj:attachedTo a:run0010-prod .
+a:run0010-prod a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0010> .
+d:run0010-singleton a jj:Definition ; jj:term "`daemon.lock` singleton" ; jj:text "The rule that at most one daemon runs per instance root, enforced by the exclusive lock the daemon holds on `daemon.lock`." ; jj:source "docs/staging/NFR-RUN-0010/requirements.md" ; jj:attachedTo a:run0010-singleton .
+a:run0010-singleton a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0010> .
+a:run0010-lockfile a jj:Attachment ; jj:definition d:rt0007s-lockfile ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0010> .
+
+d:run0010-host a jj:Definition ; jj:term "developer's host" ; jj:text "A developer's own machine, outside any virtual machine, where the application's own daemon may be running." ; jj:source "docs/staging/NFR-RUN-0010/requirements.md" ; jj:attachedTo a:run0010-host-10, a:run0010-host-201, a:run0010-host-202 .
+a:run0010-host-10 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0010> .
+a:run0010-host-201 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0201> .
+a:run0010-host-202 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0202> .
+d:run0010-isolated a jj:Definition ; jj:term "isolated machine" ; jj:text "A virtual machine, such as one run by colima, or an ephemeral CI runner. In v0.1 the isolated machine for this repository's own tests is the CI runner." ; jj:source "docs/staging/NFR-RUN-0010/requirements.md" ; jj:attachedTo a:run0010-isolated-201, a:run0010-isolated-202 .
+a:run0010-isolated-201 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0201> .
+a:run0010-isolated-202 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0202> .
+d:run0010-dpt a jj:Definition ; jj:term "daemon-process test" ; jj:text "A test, in this repository or in `template/`, that starts a daemon as a separate operating-system process, executes the CLI binary, uses the default `<instance-root>`, or runs a `DaemonFixture` whose endpoint does not derive from its `<instance-root>`. A `DaemonFixture` test whose lock, endpoint and database files are all under a fresh temporary `<instance-root>` is not one." ; jj:source "docs/staging/NFR-RUN-0010/requirements.md" ; jj:attachedTo a:run0010-dpt-201, a:run0010-dpt-202 .
+a:run0010-dpt-201 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0201> .
+a:run0010-dpt-202 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0202> .
+d:run0010-root a jj:Definition ; jj:term "`<instance-root>`" ; jj:text "The per-application, per-user directory resolved by sc-transport, or an explicitly supplied path, under which a daemon keeps its lock, endpoint and database files." ; jj:source "docs/staging/NFR-RUN-0010/requirements.md" ; jj:attachedTo a:run0010-root-201 .
+a:run0010-root-201 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0201> .
+a:run0010-fixture-201 a jj:Attachment ; jj:definition d:rt0006-fixture ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0201> .
+d:run0010-example a jj:Definition ; jj:term "template's example test" ; jj:text "The test in `template/` that a generated project gets, which starts a daemon with `DaemonFixture` and exercises the example feature." ; jj:source "docs/requirements.md#REQ-RUN-0302" ; jj:attachedTo a:run0010-example-201 .
+a:run0010-example-201 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0201> .
+d:run0010-justtest a jj:Definition ; jj:term "`just test`" ; jj:text "The `test` recipe of the standard SC `just` system, run in this repository or in a generated project." ; jj:source "docs/staging/NFR-RUN-0010/requirements.md" ; jj:attachedTo a:run0010-justtest-202 .
+a:run0010-justtest-202 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0202> .
+
+d:run0010-sigtest a jj:Definition ; jj:term "Phase B signal test" ; jj:text "A generated test in `template/` that starts the real daemon binary and stops it with SIGINT or SIGTERM." ; jj:source "docs/staging/NFR-RUN-0010/requirements.md" ; jj:attachedTo a:run0010-sigtest-203 .
+a:run0010-sigtest-203 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0203> .
+d:run0010-runnervals a jj:Definition ; jj:term "three runner values" ; jj:text "The environment variables `SC_RUNTIME_GHA_EPHEMERAL_SIGNAL_TEST` set to `1`, `GITHUB_ACTIONS` set to `true`, and `RUNNER_ENVIRONMENT` set to `github-hosted`." ; jj:source "docs/staging/NFR-RUN-0010/requirements.md" ; jj:attachedTo a:run0010-runnervals-203 .
+a:run0010-runnervals-203 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0203> .
+d:run0010-sigjob a jj:Definition ; jj:term "dedicated signal-test job" ; jj:text "The one `ubuntu-latest` GitHub-hosted CI job that selects and runs the Phase B signal tests." ; jj:source "docs/staging/NFR-RUN-0010/requirements.md" ; jj:attachedTo a:run0010-sigjob-203 .
+a:run0010-sigjob-203 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0203> .
+d:run0010-safe a jj:Definition ; jj:term "safe on a developer's host" ; jj:text "Said of a test that starts no daemon as a separate operating-system process and keeps every daemon resource it opens (the lock, the endpoint and the database files) under a fresh temporary `<instance-root>`, so it can neither collide with the developer's daemon nor outlive the test process." ; jj:source "docs/staging/NFR-RUN-0010/requirements.md" ; jj:attachedTo a:run0010-safe-201 .
+a:run0010-safe-201 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0201> .
+d:run0010-cli a jj:Definition ; jj:term "CLI binary" ; jj:text "The compiled `cli` executable of this repository or of a generated project, as opposed to calling its command code inside the test process." ; jj:source "docs/staging/NFR-RUN-0010/requirements.md" ; jj:attachedTo a:run0010-cli-202 .
+a:run0010-cli-202 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0202> .

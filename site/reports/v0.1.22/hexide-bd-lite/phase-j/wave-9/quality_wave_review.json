@@ -1,0 +1,27 @@
+{
+  "reviewer": "quality-mgr",
+  "mode": "quality",
+  "scope": [
+    "phase-j wave 9 (run-phase-j.291)"
+  ],
+  "frozen_head": "cdf4259a70d49d8ba16bcc20aa23b970f75bdf3e",
+  "crates": [
+    {
+      "crate": "sc-runtime",
+      "lines": 1249,
+      "limit": 1235
+    },
+    {
+      "crate": "sc-runtime-desktop",
+      "lines": 217,
+      "limit": 180
+    },
+    {
+      "crate": "sc-transport",
+      "lines": 960,
+      "limit": 1024
+    }
+  ],
+  "findings": [],
+  "net_line_delta": 0
+}

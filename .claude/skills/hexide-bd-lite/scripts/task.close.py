@@ -1,10 +1,4 @@
-import os
-import sys
+"""Route script for atm-bd's router (profile.toml [[routes]])."""
 
-TIMEOUT_MS = 2500
-try:
-    python = open(".atm-bd/python").read().strip()
-    os.execv(python, [python, "-m", "hexide_bd.task_close_hook"])
-except (OSError, ValueError) as error:
-    print(f"PHASE_CONFIG_INVALID: {error}; run atm-bd install again", file=sys.stderr)
-    print('{"result":"not-applicable"}')
+from hexide_bd.hexide_checks import close as run  # noqa: F401
+from hexide_bd.hexide_checks import doctor  # noqa: F401

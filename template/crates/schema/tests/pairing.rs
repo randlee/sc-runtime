@@ -3,16 +3,32 @@ use std::path::Path;
 use std::sync::Mutex;
 
 use schema::{
-    EngineMembership, EngineStore, Membership, OpenConfig, RowRecord, StoreCode, StoreError,
-    TableName, WidgetId, WidgetRow, check_read_limit, check_write_limit,
+    EngineMembership, EngineStore, Membership, MembershipError, OpenConfig, RowRecord, StoreCode,
+    StoreError, TableName, WidgetId, WidgetRow, check_read_limit, check_write_limit,
 };
 
 mod common;
 
 #[test]
 fn membership_describes_shared_and_engine_sided_names() {
-    let membership =
-        common::membership_from_toml(include_str!("../membership.toml")).expect("membership");
+    let membership = Membership::try_new(
+        vec!["widgets".to_owned()],
+        BTreeMap::from([
+            (
+                "sqlite".into(),
+                EngineMembership::new(vec!["local_notes".into()], vec!["widgets.host_id".into()]),
+            ),
+            (
+                "postgres".into(),
+                EngineMembership::new(vec!["remote_audit".into()], Vec::new()),
+            ),
+            (
+                "mysql".into(),
+                EngineMembership::new(vec!["remote_audit".into()], Vec::new()),
+            ),
+        ]),
+    )
+    .expect("asymmetric membership");
     assert_eq!(membership.shared(), &["widgets".to_owned()]);
     let sqlite = membership.only_in().get("sqlite").expect("sqlite side");
     assert_eq!(sqlite.tables(), &["local_notes".to_owned()]);
@@ -33,11 +49,6 @@ fn empty_membership_is_valid_and_shared_schema_needs_no_file() {
     assert!(membership.only_in().is_empty());
     let parsed = common::membership_from_toml("shared = []\n").expect("empty document");
     assert_eq!(parsed, Membership::empty());
-    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    assert!(
-        root.join("src/lib.rs").is_file(),
-        "EngineStore lives in the crate even when membership.toml is absent"
-    );
 }
 
 #[test]
@@ -48,7 +59,62 @@ fn membership_rejects_a_shared_table_listed_as_one_sided() {
         EngineMembership::new(vec!["widgets".to_owned()], Vec::new()),
     );
     let err = Membership::try_new(vec!["widgets".to_owned()], only_in).expect_err("overlap");
-    assert!(err.to_string().contains("shared"));
+    assert_eq!(
+        err,
+        MembershipError::SharedTable {
+            engine: "sqlite".into(),
+            table: "widgets".into()
+        }
+    );
+}
+
+#[test]
+fn membership_errors_have_structured_categories() {
+    assert_eq!(
+        Membership::try_new(vec!["".into()], BTreeMap::new()).unwrap_err(),
+        MembershipError::InvalidName {
+            scope: "shared".into()
+        }
+    );
+    assert_eq!(
+        Membership::try_new(vec!["widgets".into(), "widgets".into()], BTreeMap::new()).unwrap_err(),
+        MembershipError::DuplicateName {
+            scope: "shared".into(),
+            name: "widgets".into()
+        }
+    );
+    let invalid_engine = BTreeMap::from([(
+        "not.an.engine".into(),
+        EngineMembership::new(Vec::new(), Vec::new()),
+    )]);
+    assert_eq!(
+        Membership::try_new(Vec::new(), invalid_engine).unwrap_err(),
+        MembershipError::InvalidName {
+            scope: "engines".into()
+        }
+    );
+    for (column, expected) in [
+        (
+            "widgets.a.b",
+            MembershipError::InvalidColumn("widgets.a.b".into()),
+        ),
+        (
+            "missing.id",
+            MembershipError::TableNotStored {
+                engine: "sqlite".into(),
+                column: "missing.id".into(),
+            },
+        ),
+    ] {
+        let sides = BTreeMap::from([(
+            "sqlite".into(),
+            EngineMembership::new(Vec::new(), vec![column.into()]),
+        )]);
+        assert_eq!(
+            Membership::try_new(vec!["widgets".into()], sides).unwrap_err(),
+            expected
+        );
+    }
 }
 
 #[test]

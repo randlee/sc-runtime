@@ -2,17 +2,15 @@
 
 use std::sync::Arc;
 
-use axum::{
-    Json,
-    extract::{State, rejection::JsonRejection},
+use api_types::{
+    CronAdd, CronId, CronInvokeError, CronJob, CronList, CronOutput, CronSchedule, CronScheduleId,
 };
-use sc_command::{Envelope, ErrorKind, OpError};
-use sc_cron::{Cron, CronApp, CronError, LogLevel, NewSchedule, Schedule, ScheduleId};
-use sc_invoke::{Env, ErrorKind as InvokeErrorKind, InvokeError, Invoker, Invokers, Job};
+use sc_command::{ErrorKind, OpError};
+use sc_cron::{Cron, CronApp, CronError, LogLevel, NewSchedule, Schedule};
+use sc_invoke::{Env, ErrorKind as InvokeErrorKind, InvokeError, Invoker, Invokers, Job, JobKind};
 use sc_runtime_db_sqlite::SharedDb;
 use serde::Deserialize;
 use serde_json::Value;
-use utoipa_axum::{router::OpenApiRouter, routes};
 
 const SCHEDULES_SCHEMA: &str = "CREATE TABLE IF NOT EXISTS sc_cron_schedules (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, body TEXT NOT NULL);";
 
@@ -72,19 +70,23 @@ impl CronApp for App {
 }
 
 /// Opens the schedule table on the application's SQLite database and builds the invoker registry.
-pub(crate) fn open(
+///
+/// # Errors
+///
+/// Returns the configuration, schema, or invoker registration error.
+pub fn open(
     value: &Value,
     database: SharedDb,
     logger: sc_command::observability::SharedCanonicalLog,
-) -> Result<Cron<SharedDb>, String> {
+) -> Result<Scheduler, sc_runtime::RuntimeError> {
     let config = if value.is_null() {
         Config::default()
     } else {
-        serde_json::from_value::<Config>(value.clone()).map_err(|error| error.to_string())?
+        serde_json::from_value::<Config>(value.clone()).map_err(startup_failure)?
     };
     database
         .apply_schema(SCHEDULES_SCHEMA)
-        .map_err(|error| error.to_string())?;
+        .map_err(startup_failure)?;
 
     let mut invokers = Invokers::new();
     for invoker in [
@@ -94,9 +96,7 @@ pub(crate) fn open(
             monty_types::ResourceLimits::default(),
         )),
     ] {
-        invokers
-            .register(invoker)
-            .map_err(|error| error.to_string())?;
+        invokers.register(invoker).map_err(startup_failure)?;
     }
     let mut cron = Cron::new(
         database,
@@ -112,84 +112,101 @@ pub(crate) fn open(
     Ok(cron)
 }
 
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct AddRequest {
-    name: String,
-    cron: String,
-    job: Job,
-    input: Value,
-}
-
-pub(crate) async fn invoke(
-    cron: &Cron<SharedDb>,
-    verb: &str,
-    body: Value,
-) -> Result<Value, OpError> {
-    match verb {
-        "add" => {
-            let request: AddRequest = parse(body)?;
-            let id = cron
-                .add(NewSchedule {
-                    name: request.name,
-                    cron: request.cron,
-                    job: request.job,
-                    input: request.input,
-                })
-                .await
-                .map_err(map_error)?;
-            Ok(serde_json::json!({"id": id.get()}))
-        }
-        "list" => {
-            serde_json::to_value(cron.list().await.map_err(map_error)?).map_err(internal_error)
-        }
-        "remove" => {
-            let id = schedule_id(&body)?;
-            cron.remove(&id).await.map_err(map_error)?;
-            Ok(Value::Null)
-        }
-        "enable" | "disable" => {
-            let id = schedule_id(&body)?;
-            cron.set_enabled(&id, verb == "enable")
-                .await
-                .map_err(map_error)?;
-            Ok(Value::Null)
-        }
-        "trigger" => {
-            let id = schedule_id(&body)?;
-            serde_json::to_value(cron.trigger(&id).await.map_err(map_error)?)
-                .map_err(internal_error)
-        }
-        _ => Err(invalid_request()),
-    }
-}
-
-fn parse<T: serde::de::DeserializeOwned>(value: Value) -> Result<T, OpError> {
-    serde_json::from_value(value).map_err(|_| invalid_request())
-}
-
-fn schedule_id(value: &Value) -> Result<ScheduleId, OpError> {
-    value
-        .get("id")
-        .and_then(Value::as_i64)
-        .map(ScheduleId::from)
-        .ok_or_else(invalid_request)
-}
-
-fn invalid_request() -> OpError {
-    OpError::from_code(
-        ErrorKind::InvalidInput,
-        "CRON.INVALID_REQUEST",
-        "the cron request is invalid",
-    )
-}
-
-fn internal_error(error: serde_json::Error) -> OpError {
-    OpError::from_code(
-        ErrorKind::Internal,
-        "CRON.RESPONSE_ENCODING",
+fn startup_failure(error: impl std::fmt::Display) -> sc_runtime::RuntimeError {
+    sc_runtime::RuntimeError::stores_failed(
+        "CRON.STARTUP",
         error.to_string(),
+        "check the cron configuration and SQLite database, then restart the daemon",
+        None,
     )
+}
+
+/// The scheduler on the application's shared SQLite database.
+pub type Scheduler = Cron<SharedDb>;
+
+pub(crate) async fn add(cron: Scheduler, request: CronAdd) -> Result<CronScheduleId, OpError> {
+    let job = request.job;
+    let kind = JobKind::new(&job.kind).map_err(|error| api_types::input_error(&error.message))?;
+    let id = cron
+        .add(NewSchedule {
+            name: request.name,
+            cron: request.cron,
+            job: Job {
+                kind,
+                spec: job.spec,
+                timeout: job.timeout,
+            },
+            input: request.input,
+        })
+        .await
+        .map_err(map_error)?;
+    Ok(CronScheduleId { id: id.get() })
+}
+
+pub(crate) async fn list(cron: Scheduler, _: CronList) -> Result<Vec<CronSchedule>, OpError> {
+    Ok(cron
+        .list()
+        .await
+        .map_err(map_error)?
+        .into_iter()
+        .map(schedule)
+        .collect())
+}
+
+pub(crate) async fn remove(cron: Scheduler, request: CronId) -> Result<(), OpError> {
+    cron.remove(&request.id.into()).await.map_err(map_error)
+}
+
+pub(crate) async fn enable(cron: Scheduler, request: CronId) -> Result<(), OpError> {
+    cron.set_enabled(&request.id.into(), true)
+        .await
+        .map_err(map_error)
+}
+
+pub(crate) async fn disable(cron: Scheduler, request: CronId) -> Result<(), OpError> {
+    cron.set_enabled(&request.id.into(), false)
+        .await
+        .map_err(map_error)
+}
+
+pub(crate) async fn trigger(cron: Scheduler, request: CronId) -> Result<CronOutput, OpError> {
+    cron.trigger(&request.id.into())
+        .await
+        .map(CronOutput)
+        .map_err(map_error)
+}
+
+fn schedule(value: Schedule) -> CronSchedule {
+    let job = value.job;
+    CronSchedule {
+        id: value.id.get(),
+        name: value.name,
+        cron: value.cron.as_str().to_owned(),
+        job: CronJob {
+            kind: job.kind.into(),
+            spec: job.spec,
+            timeout: job.timeout,
+        },
+        input: value.input,
+        enabled: value.enabled,
+        next_due_at: value.next_due_at.to_string(),
+        last_run_at: value.last_run_at.map(|timestamp| timestamp.to_string()),
+        last_error: value.last_error.map(|error| CronInvokeError {
+            kind: match &error.kind {
+                InvokeErrorKind::InvalidSpec => "invalid_spec",
+                InvokeErrorKind::UnknownKind => "unknown_kind",
+                InvokeErrorKind::DuplicateKind => "duplicate_kind",
+                InvokeErrorKind::SpawnFailed => "spawn_failed",
+                InvokeErrorKind::Exited { .. } => "exited",
+                InvokeErrorKind::BadOutput { .. } => "bad_output",
+                InvokeErrorKind::Panicked => "panicked",
+                InvokeErrorKind::TimedOut => "timed_out",
+                InvokeErrorKind::Cancelled => "cancelled",
+            }
+            .into(),
+            message: error.to_string(),
+        }),
+    }
 }
 
 fn map_error(error: CronError) -> OpError {
@@ -224,81 +241,10 @@ fn map_error(error: CronError) -> OpError {
     }
 }
 
-/// Registers the six schedule operations on the generated daemon's HTTP router.
-pub(crate) fn router(cron: Cron<SharedDb>) -> OpenApiRouter {
-    OpenApiRouter::new()
-        .routes(routes!(add_route))
-        .routes(routes!(list_route))
-        .routes(routes!(remove_route))
-        .routes(routes!(enable_route))
-        .routes(routes!(disable_route))
-        .routes(routes!(trigger_route))
-        .with_state(cron)
-}
-
-async fn http_dispatch(
-    cron: Cron<SharedDb>,
-    verb: &'static str,
-    body: Result<Json<Value>, JsonRejection>,
-) -> Envelope<Value> {
-    match body {
-        Ok(Json(body)) => Envelope::from(invoke(&cron, verb, body).await),
-        Err(_) => Envelope::failure(invalid_request()),
-    }
-}
-
-#[utoipa::path(post, path = api_types::CRON_ADD_PATH, request_body = Value, responses((status = 200)))]
-async fn add_route(
-    State(cron): State<Cron<SharedDb>>,
-    body: Result<Json<Value>, JsonRejection>,
-) -> Envelope<Value> {
-    http_dispatch(cron, "add", body).await
-}
-
-#[utoipa::path(post, path = api_types::CRON_LIST_PATH, request_body = Value, responses((status = 200)))]
-async fn list_route(
-    State(cron): State<Cron<SharedDb>>,
-    body: Result<Json<Value>, JsonRejection>,
-) -> Envelope<Value> {
-    http_dispatch(cron, "list", body).await
-}
-
-#[utoipa::path(post, path = api_types::CRON_REMOVE_PATH, request_body = Value, responses((status = 200)))]
-async fn remove_route(
-    State(cron): State<Cron<SharedDb>>,
-    body: Result<Json<Value>, JsonRejection>,
-) -> Envelope<Value> {
-    http_dispatch(cron, "remove", body).await
-}
-
-#[utoipa::path(post, path = api_types::CRON_ENABLE_PATH, request_body = Value, responses((status = 200)))]
-async fn enable_route(
-    State(cron): State<Cron<SharedDb>>,
-    body: Result<Json<Value>, JsonRejection>,
-) -> Envelope<Value> {
-    http_dispatch(cron, "enable", body).await
-}
-
-#[utoipa::path(post, path = api_types::CRON_DISABLE_PATH, request_body = Value, responses((status = 200)))]
-async fn disable_route(
-    State(cron): State<Cron<SharedDb>>,
-    body: Result<Json<Value>, JsonRejection>,
-) -> Envelope<Value> {
-    http_dispatch(cron, "disable", body).await
-}
-
-#[utoipa::path(post, path = api_types::CRON_TRIGGER_PATH, request_body = Value, responses((status = 200)))]
-async fn trigger_route(
-    State(cron): State<Cron<SharedDb>>,
-    body: Result<Json<Value>, JsonRejection>,
-) -> Envelope<Value> {
-    http_dispatch(cron, "trigger", body).await
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{http_dispatch, invoke, open};
-    use axum::Json;
+    use super::{add, list, open, trigger};
+    use api_types::{CronAdd, CronId, CronList};
     use sc_command::observability::{CanonicalLog, SharedCanonicalLog};
     use sc_cron::CronApp;
     use sc_observability_types::{LogEvent, ServiceName, v2};
@@ -306,6 +252,7 @@ mod tests {
     use sc_storage::StorageError;
     use serde_json::{Value, json};
     use std::sync::{Arc, Mutex};
+    use tower::ServiceExt;
 
     struct FailingInvoker(sc_invoke::ErrorKind);
 
@@ -338,33 +285,25 @@ mod tests {
         }
     }
 
-    async fn post_json(address: std::net::SocketAddr, path: &str, body: Value) -> (u16, Value) {
-        use tokio::io::{AsyncReadExt, AsyncWriteExt};
-        let mut stream = tokio::net::TcpStream::connect(address)
+    async fn post_json(
+        router: axum::Router,
+        name: sc_command::OpName,
+        body: Value,
+    ) -> (u16, Value) {
+        let request =
+            axum::http::Request::post(sc_command::op_path(name.as_str()).expect("operation path"))
+                .header("content-type", "application/json")
+                .body(axum::body::Body::from(body.to_string()))
+                .expect("request");
+        let response = router.oneshot(request).await.expect("response");
+        let status = response.status().as_u16();
+        let body = axum::body::to_bytes(response.into_body(), 8192)
             .await
-            .expect("HTTP connect");
-        let body = body.to_string();
-        let request = format!(
-            "POST {path} HTTP/1.0\r\nHost: localhost\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
-            body.len()
-        );
-        stream
-            .write_all(request.as_bytes())
-            .await
-            .expect("HTTP request");
-        let mut response = String::new();
-        stream
-            .read_to_string(&mut response)
-            .await
-            .expect("HTTP response");
-        let (headers, body) = response.split_once("\r\n\r\n").expect("HTTP headers");
-        let status = headers
-            .split_whitespace()
-            .nth(1)
-            .expect("HTTP status")
-            .parse()
-            .expect("numeric HTTP status");
-        (status, serde_json::from_str(body).expect("JSON envelope"))
+            .expect("body");
+        (
+            status,
+            serde_json::from_slice(&body).expect("JSON envelope"),
+        )
     }
 
     #[tokio::test]
@@ -399,14 +338,13 @@ mod tests {
                         allowed_environment: Vec::new(),
                     }),
                 );
-                let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
-                    .await
-                    .expect("HTTP listener");
-                let address = listener.local_addr().expect("bound address");
-                let (router, _) = super::router(cron).split_for_parts();
-                let server = tokio::spawn(async move {
-                    axum::serve(listener, router).await.expect("HTTP server");
-                });
+                let mut ops = sc_command::Ops::new();
+                crate::ops::register_cron(&mut ops, crate::ops::Binding::Live(cron));
+                let (router, _) = ops
+                    .build()
+                    .expect("cron registrations")
+                    .http
+                    .split_for_parts();
                 let validation = matches!(kind, Kind::InvalidSpec | Kind::UnknownKind);
                 let job_kind = if kind == Kind::UnknownKind {
                     "missing"
@@ -423,15 +361,16 @@ mod tests {
                     },
                     "input": null
                 });
-                let (add_status, added) = post_json(address, api_types::CRON_ADD_PATH, body).await;
+                let (add_status, added) =
+                    post_json(router.clone(), api_types::CRON_ADD, body).await;
                 let (status, envelope) = if validation {
                     (add_status, added)
                 } else {
                     assert_eq!(add_status, 200);
                     assert_eq!(added["ok"], true, "{added}");
                     post_json(
-                        address,
-                        api_types::CRON_TRIGGER_PATH,
+                        router,
+                        api_types::CRON_TRIGGER,
                         json!({"id": added["data"]["id"]}),
                     )
                     .await
@@ -460,12 +399,10 @@ mod tests {
                 {
                     failures.push(format!("{kind:?}: expected {expected_kind}/{expected_code}/{expected_message}, got {envelope}"));
                 }
-                server.abort();
-                assert!(server.await.expect_err("server aborted").is_cancelled());
             }
             assert!(failures.is_empty(), "{}", failures.join("\n"));
         };
-        tokio::time::timeout(std::time::Duration::from_secs(1800), check)
+        tokio::time::timeout(crate::hang_guard::HANG_GUARD, check)
             .await
             .expect("failure-only guard: HTTP classification test hung");
     }
@@ -517,35 +454,26 @@ mod tests {
     }
 
     async fn run_job(cron: &sc_cron::Cron<SharedDb>, kind: &str, spec: Value) -> Value {
-        let added = http_dispatch(
+        let added = add(
             cron.clone(),
-            "add",
-            Ok(Json(json!({
+            serde_json::from_value(json!({
                 "name": kind,
                 "cron": "0 * * * * *",
                 "job": {"kind": kind, "spec": spec, "timeout": {"secs": 1800, "nanos": 0}},
                 "input": {"source": "generated-daemon"}
-            }))),
+            }))
+            .expect("typed job"),
         )
-        .await;
-        assert!(added.is_ok(), "generated cron add: {:?}", added.error());
-        let id = added.data().expect("generated cron add has data")["id"]
-            .as_i64()
-            .expect("cron id is an integer");
-        let triggered = http_dispatch(cron.clone(), "trigger", Ok(Json(json!({"id": id})))).await;
-        assert!(
-            triggered.is_ok(),
-            "generated cron trigger: {:?}",
-            triggered.error()
-        );
-        triggered
-            .data()
-            .expect("generated cron trigger has data")
-            .clone()
+        .await
+        .expect("generated cron add");
+        let triggered = trigger(cron.clone(), CronId { id: added.id })
+            .await
+            .expect("generated cron trigger");
+        serde_json::to_value(triggered).expect("trigger result")
     }
 
-    fn schedule_body(name: &str) -> Value {
-        json!({
+    fn schedule_body(name: &str) -> CronAdd {
+        serde_json::from_value(json!({
             "name": name,
             "cron": "0 * * * * *",
             "job": {
@@ -554,7 +482,8 @@ mod tests {
                 "timeout": {"secs": 1800, "nanos": 0}
             },
             "input": Value::Null
-        })
+        }))
+        .expect("typed schedule")
     }
 
     fn open_with_config(config: Value) -> sc_cron::Cron<SharedDb> {
@@ -635,20 +564,19 @@ mod tests {
     async fn configured_default_caps_ten_rows_and_zero_means_unlimited() {
         let capped = open_with_config(default_cron_config());
         for index in 0..10 {
-            invoke(&capped, "add", schedule_body(&format!("schedule-{index}")))
+            add(capped.clone(), schedule_body(&format!("schedule-{index}")))
                 .await
                 .expect("schedule is below the default limit");
         }
-        let error = invoke(&capped, "add", schedule_body("schedule-10"))
+        let error = add(capped.clone(), schedule_body("schedule-10"))
             .await
             .expect_err("the default limit rejects the eleventh row");
         assert_eq!(error.code.as_str(), "CRON.LIMIT_REACHED");
 
         let unlimited = open_with_config(json!({"max_schedule_rows": 0}));
         for index in 0..11 {
-            invoke(
-                &unlimited,
-                "add",
+            add(
+                unlimited.clone(),
                 schedule_body(&format!("unlimited-{index}")),
             )
             .await
@@ -693,13 +621,9 @@ mod tests {
         assert_eq!(events[1].fields["output"], monty);
         assert_eq!(monty, json!([{"line": "monty-one"}, {"line": "monty-two"}]));
 
-        let schedules = http_dispatch(cron, "list", Ok(Json(Value::Null))).await;
-        assert!(
-            schedules.is_ok(),
-            "generated cron list: {:?}",
-            schedules.error()
-        );
-        let schedules = schedules.data().expect("generated cron list has data");
+        let schedules =
+            serde_json::to_value(list(cron, CronList {}).await.expect("generated cron list"))
+                .expect("cron list JSON");
         let rows = schedules.as_array().expect("cron list is an array");
         assert_eq!(rows.len(), 2);
         assert!(
@@ -707,5 +631,59 @@ mod tests {
                 .all(|row| row["input"] == json!({"source": "generated-daemon"}))
         );
         assert!(rows.iter().all(|row| row.get("output").is_none()));
+    }
+}
+
+#[cfg(test)]
+mod wire_tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn cron_mirror_matches_live_json() {
+        for (kind, expected_kind) in [
+            (InvokeErrorKind::InvalidSpec, "invalid_spec"),
+            (InvokeErrorKind::UnknownKind, "unknown_kind"),
+            (InvokeErrorKind::DuplicateKind, "duplicate_kind"),
+            (InvokeErrorKind::SpawnFailed, "spawn_failed"),
+            (InvokeErrorKind::Exited { code: Some(7) }, "exited"),
+            (InvokeErrorKind::Exited { code: None }, "exited"),
+            (InvokeErrorKind::BadOutput { item: 3 }, "bad_output"),
+            (InvokeErrorKind::Panicked, "panicked"),
+            (InvokeErrorKind::TimedOut, "timed_out"),
+            (InvokeErrorKind::Cancelled, "cancelled"),
+        ] {
+            let mut value: Schedule = serde_json::from_value(json!({
+                "id": 1, "name": "wire", "cron": "0 * * * * *",
+                "job": {"kind": "process", "spec": {}, "timeout": {"secs": 1, "nanos": 7}},
+                "input": null, "enabled": true, "next_due_at": "2026-01-01T00:00:00Z",
+                "last_run_at": "2025-12-31T23:59:59Z", "last_error": null
+            }))
+            .expect("schedule wire");
+            let expected_message = format!("{kind:?}: failure");
+            value.last_error = Some(InvokeError {
+                kind,
+                message: "failure".into(),
+            });
+            let live = serde_json::to_value(&value).expect("live wire");
+            let mut expected = live.clone();
+            expected["last_error"]["kind"] = json!(expected_kind);
+            expected["last_error"]["message"] = json!(expected_message);
+            assert_eq!(
+                serde_json::to_value(schedule(value)).expect("mirror wire"),
+                expected
+            );
+            let input: CronAdd = serde_json::from_value(json!({
+                "name": live["name"], "cron": live["cron"], "job": live["job"], "input": live["input"]
+            })).expect("request mirror");
+            assert_eq!(
+                serde_json::to_value(input.job).expect("job wire"),
+                live["job"]
+            );
+        }
+        let output: sc_invoke::Output = vec![json!({"row": 1}), Value::Null];
+        let wire = serde_json::to_value(&output).expect("live output");
+        let mirror: CronOutput = serde_json::from_value(wire.clone()).expect("output mirror");
+        assert_eq!(serde_json::to_value(mirror).expect("mirrored output"), wire);
     }
 }

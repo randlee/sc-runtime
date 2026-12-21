@@ -51,7 +51,7 @@ impl Stores {
                 STORE_RECOVERY,
             )
         })?;
-        let stored_name = WidgetName::parse(name).map_err(|_| {
+        let stored_name = WidgetName::try_from(name.to_owned()).map_err(|_| {
             widget_error(
                 ErrorKind::Internal,
                 "STORE.QUERY",
@@ -80,7 +80,7 @@ impl Stores {
                 STORE_RECOVERY,
             )
         })?;
-        let name = WidgetName::parse(name).map_err(|_| {
+        let name = WidgetName::try_from(name.clone()).map_err(|_| {
             widget_error(
                 ErrorKind::Internal,
                 "STORE.QUERY",

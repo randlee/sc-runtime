@@ -1,8 +1,8 @@
-"""Use the Python interpreter recorded by atm-bd install."""
-
+import runpy
+import sys
 from pathlib import Path
-from runpy import run_path
 
 if __name__ == "__main__":
-    bootstrap = Path(__file__).resolve().parents[3] / "atm_bd_bootstrap.py"
-    run_path(str(bootstrap))["launch"]("review_impl.py", hook=False)
+    runpy.run_path(
+        str(Path(__file__).resolve().parents[2] / "hexide-bd-lite/scripts/bootstrap.py")
+    )["launch"]("hexide_bd.review_impl", "hexide-bd-lite", "review", sys.argv[1:])

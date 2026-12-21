@@ -1,0 +1,43 @@
+{
+  "reviewer": "hexide-bd-reviewer-aggressive",
+  "mode": "aggressive",
+  "scope": [
+    "sc-transport",
+    "boundaries/sc-transport"
+  ],
+  "frozen_head": "71298b569f63e9267c0e92acc000885dcbe664cb",
+  "crates": [
+    {
+      "crate": "sc-transport",
+      "lines": 970,
+      "limit": 1024
+    }
+  ],
+  "findings": [
+    {
+      "id": "W7-H2-F1",
+      "severity": "important",
+      "location": "boundaries/sc-transport/sc-transport.toml:50",
+      "summary": "Violation: the notes at :9 and :50 say sc-runtime is the only dependent and still pending, but allowed_dependents (line 24) lists both and desktop depends on it. Delete the notes' dependent claims.",
+      "net_line_delta": 0,
+      "outcome": "open: run-phase-j.283.4"
+    },
+    {
+      "id": "W7-H2-F2",
+      "severity": "minor",
+      "location": "crates/sc-transport/src/error.rs:363",
+      "summary": "endpoint_busy and not_a_socket (:363/:378) keep cfg_attr(windows, expect(dead_code)) blocks. Gate them cfg(all(feature=\"server\", unix)) instead.",
+      "net_line_delta": -14,
+      "outcome": "open: run-phase-j.283.4"
+    },
+    {
+      "id": "W7-H2-F3",
+      "severity": "important",
+      "location": "crates/sc-transport/Cargo.toml:31",
+      "summary": "The dev-deps reqwest, serde and serde_json repeat the normal deps. Delete them.",
+      "net_line_delta": 0,
+      "outcome": "open: run-phase-j.283.4"
+    }
+  ],
+  "net_line_delta": -14
+}

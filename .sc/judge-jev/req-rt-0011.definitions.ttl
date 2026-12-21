@@ -1,0 +1,11 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d:  <urn:judge-jev:definition:> .
+@prefix a:  <urn:judge-jev:attachment:> .
+
+d:rt0011-allowed-hosts a jj:Definition ; jj:term "`DaemonConfig.allowed_hosts`" ; jj:text "The `Vec<String>` field of the sc-runtime daemon settings struct `DaemonConfig` that lists the host names a TCP listener accepts; it is empty by default." ; jj:source "docs/plans/phase-j/plan.md" ; jj:attachedTo a:rt0011-allowed-hosts .
+a:rt0011-allowed-hosts a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0011> .
+d:rt0011-entry a jj:Definition ; jj:term "entry" ; jj:text "One string in `DaemonConfig.allowed_hosts`: `host`, which a `Host` header with that host and any port matches, or `host:port`, which only a `Host` header with that host and that port matches." ; jj:source "docs/plans/phase-j/plan.md" ; jj:attachedTo a:rt0011-entry .
+a:rt0011-entry a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0011> .
+a:rt0011-router a jj:Attachment ; jj:definition d:rt0013-router ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0011> .
+d:rt0011-failure-envelope a jj:Definition ; jj:term "failure envelope" ; jj:text "The `sc-command` JSON response envelope with `ok` false and an `error` object carrying a kind and a code." ; jj:source "docs/sc-command/requirements.md" ; jj:attachedTo a:rt0011-failure-envelope .
+a:rt0011-failure-envelope a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0011> .

@@ -1,4 +1,5 @@
 //! Process-signal proofs. They start a daemon only when the isolated-CI marker is set.
+#![cfg(feature = "test-util")]
 
 mod common;
 
@@ -81,7 +82,53 @@ async fn hold_until_release() {
 
 #[cfg(unix)]
 fn slow_router(_stores: ()) -> OpenApiRouter {
-    OpenApiRouter::new().routes(routes!(slow))
+    OpenApiRouter::new()
+        .routes(routes!(slow))
+        .route("/events", axum::routing::get(signal_events))
+}
+
+#[cfg(unix)]
+async fn signal_events() -> axum::response::Sse<
+    impl futures_util::Stream<Item = Result<axum::response::sse::Event, std::convert::Infallible>>,
+> {
+    use futures_util::StreamExt;
+    axum::response::Sse::new(
+        futures_util::stream::once(async {
+            Ok(axum::response::sse::Event::default().data("ready"))
+        })
+        .chain(futures_util::stream::pending()),
+    )
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn open_project_sse_client_does_not_hold_sigterm_shutdown() {
+    if refuse_without_isolation() {
+        return;
+    }
+    let dir = tempfile::tempdir().unwrap();
+    let endpoint = format!("uds:{}", dir.path().join("daemon.sock").display());
+    let mut sync = common::ChildSync::bind(dir.path());
+    let mut child = ChildGuard::spawn(dir.path(), &endpoint, sync.path());
+    expect_sync(
+        &mut sync,
+        &mut child,
+        "ready",
+        &endpoint,
+        "child never served",
+    )
+    .await;
+    let mut response = http_client(&endpoint)
+        .get("http://localhost/events")
+        .send()
+        .await
+        .unwrap();
+    let frame = response.chunk().await.unwrap().unwrap();
+    assert!(String::from_utf8_lossy(&frame).contains("data: ready"));
+    child.signal("TERM");
+    let status = child.wait_or_kill(common::HANG_GUARD).await;
+    assert!(status.success(), "child shutdown failed: {status}");
+    assert!(response.chunk().await.unwrap().is_none());
 }
 
 /// Non-async child entry. Re-exec must not nest a Tokio runtime inside `#[tokio::test]`.
@@ -219,7 +266,10 @@ impl ChildGuard {
     async fn kill_and_reap(&mut self) {
         if let Some(mut child) = self.child.take() {
             let _ = child.start_kill();
-            let _ = child.wait().await;
+            tokio::time::timeout(common::HANG_GUARD, child.wait())
+                .await
+                .expect("killed child reap guard")
+                .expect("reap killed child");
         }
     }
 }
@@ -305,17 +355,15 @@ async fn drive_signal(signal: &str) {
     )
     .await;
     let client = http_client(&endpoint);
-    let request = tokio::spawn({
+    let mut request = tokio::spawn({
         let endpoint = endpoint.clone();
         async move {
             client
                 .get(request_url(&endpoint))
                 .send()
-                .await
-                .expect("slow request")
+                .await?
                 .text()
                 .await
-                .expect("body")
         }
     });
     let mut inflight = expect_sync(
@@ -343,7 +391,14 @@ async fn drive_signal(signal: &str) {
     tokio::io::AsyncWriteExt::flush(&mut inflight)
         .await
         .expect("flush release");
-    let body = request.await.expect("request task");
+    let body = match tokio::time::timeout(common::HANG_GUARD, &mut request).await {
+        Ok(Ok(Ok(body))) => body,
+        failure => {
+            request.abort();
+            child.kill_and_reap().await;
+            panic!("drain response failed after stopping and reaping the child: {failure:?}");
+        }
+    };
     assert_eq!(body, "done");
     let finished = child.wait_or_kill(common::HANG_GUARD).await;
     assert!(finished.success(), "child status {finished}");

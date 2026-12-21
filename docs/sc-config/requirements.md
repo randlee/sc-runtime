@@ -1456,9 +1456,9 @@ sorted otherwise (architect ruling, 2026-12-10, run-mol-kyq.5). Each
 ## NFR-CFG-0004: `sc-config` features and dependency tables
 
 **Status:** Active
-**Version:** 1.1.0
+**Version:** 1.2.0
 **Created:** 2026-12-10
-**Last Updated:** 2026-12-10
+**Last Updated:** 2026-12-20
 **Owner:** sc-runtime maintainers
 
 ### Requirement Statement
@@ -1466,7 +1466,7 @@ sorted otherwise (architect ruling, 2026-12-10, run-mol-kyq.5). Each
 **MUST statements:**
 
 - The `[features]` table of `crates/sc-config/Cargo.toml` MUST equal one exact set of entries: {`default = []`, `yaml = ["dep:serde-saphyr"]`, `toml = ["dep:toml"]`}.
-- The `[dev-dependencies]` table of `crates/sc-config/Cargo.toml` MUST be exactly `hexide-testing` (path `../hexide-testing`) and `tokio` (features `io-util`, `macros`, `rt`, `process`, `time`).
+- The `[dev-dependencies]` table of `crates/sc-config/Cargo.toml` MUST be exactly `hexide-testing` (crates.io, version `0.1`) and `tokio` (features `io-util`, `macros`, `rt`, `process`, `time`).
 
 **MUST NOT statements:**
 
@@ -1476,14 +1476,16 @@ sorted otherwise (architect ruling, 2026-12-10, run-mol-kyq.5). Each
 
 Split from NFR-CFG-0002 on 2026-12-10. The `[dev-dependencies]` statement was
 corrected on 2026-12-10 by the owner: the table has held `hexide-testing` and
-`tokio` since before phase-i, and `tests/process.rs` uses both. Tests create a
+`tokio` since before phase-i, and `tests/process.rs` uses both. Amended
+2026-12-20: `hexide-testing` 0.1.0 is published on crates.io from the hexide
+repository, and bead run-rm8m removes the local `crates/hexide-testing` copy. Tests create a
 private directory under `std::env::temp_dir` and remove it when the test ends.
 
 ### Success Criteria
 
 **Acceptance Criteria:**
 
-- [ ] Inspection of `crates/sc-config/Cargo.toml`: the `[features]` table is as stated, `[dev-dependencies]` holds exactly the `hexide-testing` and `tokio` entries as stated, and there is no `[target.*.dependencies]` table.
+- [ ] Inspection of `crates/sc-config/Cargo.toml`: the `[features]` table is as stated, `[dev-dependencies]` holds exactly the `hexide-testing` (crates.io, version `0.1`) and `tokio` entries as stated, and there is no `[target.*.dependencies]` table.
 
 ---
 
@@ -1517,7 +1519,7 @@ this record adds only the `cargo tree` check below.
 **Acceptance Criteria:**
 
 - [ ] `cargo tree -p sc-config -e normal --prefix none`, run once without and once with `--all-features`, prints no line beginning with `<name> ` (the crate name followed by a space) for each of `sc-observability`, `sc-observability-otlp`, `tokio`, `sc-transport`, `sc-command`, `sc-runtime`, `thiserror`, `anyhow`. The match is on the start of the line because the first line of the output holds the checkout path, which may itself contain `sc-runtime`.
-- [ ] The boundary manifest under `boundaries/sc-config/` and the `sc-lint-boundary` run are checked by the criteria of [REQ-RUN-0005](../requirements.md).
+- [ ] The boundary manifest under `boundaries/sc-config/` and the `sc-lint-boundary` run are checked by the criteria of [REQ-RUN-0005](../requirements.md), [REQ-RUN-0381](../staging/REQ-RUN-0381/requirements.md) and [REQ-RUN-0383](../staging/REQ-RUN-0383/requirements.md).
 
 ---
 

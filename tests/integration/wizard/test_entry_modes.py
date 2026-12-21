@@ -34,6 +34,7 @@ class EntryModeTests(unittest.TestCase):
         self.descriptor = self.root / "descriptor.json"
         self.fixture_path = ROOT / "wizard" / "fixtures" / "sqlite-mcp.json"
         self.fixture = json.loads(self.fixture_path.read_text(encoding="utf-8"))
+        self.fixture.update({"ui": "none", "mcp_app": False})
 
     def stub_tools(self, wizard_stdout: str | None):
         log = self.log
@@ -84,7 +85,10 @@ for arg in "$@"; do
     cp "$arg" "{compose}"
   fi
   if [ "$prev" = "--output" ]; then
-    printf 'rendered\\n' > "$arg"
+    case "$arg" in
+      */ui/package.json) printf '{{"dependencies":{{}}}}\\n' > "$arg" ;;
+      *) printf 'rendered\\n' > "$arg" ;;
+    esac
   fi
   prev="$arg"
 done
@@ -99,6 +103,8 @@ echo "just $1" >> "{log}"
 exit 0
 """,
         )
+        write_script(self.bin, "npm", "#!/bin/sh\nexit 0\n")
+        write_script(self.bin, "node", "#!/bin/sh\nprintf 'v22.0.0\\n'\n")
         if wizard_stdout is None:
             return
         write_script(
@@ -211,6 +217,8 @@ cat << 'EOF'
         for path in sorted((ROOT / "wizard" / "fixtures").glob("*.json")):
             with self.subTest(path=path.name):
                 answers = json.loads(path.read_text(encoding="utf-8"))
+                answers.setdefault("ui", "none")
+                answers.setdefault("mcp_app", False)
                 self.clear_captures()
                 self.stub_tools(self.finish(answers))
                 wizard_dest = self.root / f"wizard-{path.stem}"

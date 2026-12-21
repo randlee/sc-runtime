@@ -1,0 +1,11 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d:  <urn:judge-jev:definition:req-run-0342/> .
+@prefix a:  <urn:judge-jev:attachment:req-run-0342/> .
+
+d:mcp-tool-list a jj:Definition ; jj:term "MCP tool list" ; jj:text "The JSON list of every MCP tool a generated project's daemon serves, with each tool's name, description and input schema, as an MCP client's `tools/list` request returns it." ; jj:source "docs/plans/phase-j/intent.md#A4" ; jj:attachedTo a:mcp-tool-list .
+a:mcp-tool-list a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0342> .
+d:mcp-option a jj:Definition ; jj:term "`mcp`" ; jj:text "The generation option that, when true, gives a generated project's daemon an MCP endpoint serving its operations as tools." ; jj:source "docs/requirements.md#REQ-RUN-0401" ; jj:attachedTo a:mcp-option .
+a:mcp-option a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0342> .
+
+a:generated-project a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0401-6> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0342> .
+a:openapi-document a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0338/openapi-document> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0342> .

@@ -1,0 +1,61 @@
+{
+  "reviewer": "hexide-bd-reviewer-aggressive",
+  "mode": "aggressive",
+  "scope": [
+    "api-types"
+  ],
+  "frozen_head": "4bdfaee54e72d45547971589af7263a106d6521f",
+  "crates": [],
+  "findings": [
+    {
+      "id": "W3-H3-F1",
+      "severity": "minor",
+      "location": "template/crates/api-types/src/cron.rs:107",
+      "summary": "utoipa-gen 6.0.1 already derives a newtype schema over Vec<Value>, taking the description from the doc comment. Lines 106-119 hand-write the same PartialSchema and ToSchema impls and repeat the doc sentence as a string literal.",
+      "net_line_delta": -13
+    },
+    {
+      "id": "W3-H3-F2",
+      "severity": "minor",
+      "location": "template/crates/api-types/src/cron.rs:69",
+      "summary": "The guard keeps Duration::new from overflowing on CronTimeout input. serde's own std Duration decoder already carries excess nanos and returns an error on overflow, and the source type sc_invoke::Job.timeout is decoded that way. No record found by search requires rejecting noncanonical nanos; before",
+      "net_line_delta": -18
+    },
+    {
+      "id": "W3-H3-F3",
+      "severity": "minor",
+      "location": "template/crates/daemon/src/agent_error.rs:5",
+      "summary": "It is a second public name for api_types::agent_line and only forwards its three arguments. The cli and service crates call agent_line directly.",
+      "net_line_delta": -3
+    },
+    {
+      "id": "W3-H3-F4",
+      "severity": "minor",
+      "location": "template/crates/daemon/src/cron.rs:134",
+      "summary": "api_types::input_error is the one encoder of a request validation failure. Lines 132 and 134 rebuild the same kind and code by hand.",
+      "net_line_delta": -2
+    },
+    {
+      "id": "W3-H3-F5",
+      "severity": "important",
+      "location": "template/crates/api-types/src/lib.rs:164",
+      "summary": "The limit is MAX_WIDGET_NAME_LEN, and this literal states it a second time. The id limit is likewise repeated in the pattern on line 231 and the message on line 244. A consumer who edits a constant gets a stale schema or message; only a test catches the drift.",
+      "net_line_delta": 0
+    },
+    {
+      "id": "W3-H3-F6",
+      "severity": "minor",
+      "location": "template/crates/api-types/src/lib.rs:6",
+      "summary": "This compile_fail doctest tests sc_command::OpName::new, a linked crate's behaviour, from a types crate, and ships it into every generated project.",
+      "net_line_delta": 0
+    },
+    {
+      "id": "W3-H3-F7",
+      "severity": "minor",
+      "location": "sc-lint.toml:131",
+      "summary": "api-types has about 308 production lines. No crate budget for it was found in sc-lint.toml or by search of docs/plans/phase-j/plan.toml; only the general 1000 limit is visible.",
+      "net_line_delta": 0
+    }
+  ],
+  "net_line_delta": -36
+}

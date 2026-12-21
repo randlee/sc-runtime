@@ -13,7 +13,7 @@ use std::sync::Arc;
 
 /// Constructs a canonical event with a matching diagnostic timestamp.
 ///
-/// Returns `None` when the target or action is invalid. The optional diagnostic
+/// Returns `None` when the target, action, or supplied outcome is invalid. The optional diagnostic
 /// carries its stable code, message and recovery in that order.
 #[must_use]
 pub fn event(
@@ -26,6 +26,7 @@ pub fn event(
 ) -> Option<LogEvent> {
     let target = TargetCategory::new(target).ok()?;
     let action = ActionName::new(action).ok()?;
+    let outcome = outcome.map(OutcomeLabel::new).transpose().ok()?;
     let timestamp = Timestamp::now_utc();
     let diagnostic = diagnostic.map(|(code, message, recovery)| {
         let context = ErrorContext::new(
@@ -49,7 +50,7 @@ pub fn event(
         trace: None,
         request_id: None,
         correlation_id: None,
-        outcome: outcome.and_then(|value| OutcomeLabel::new(value).ok()),
+        outcome,
         diagnostic,
         state_transition: None,
         fields: Default::default(),

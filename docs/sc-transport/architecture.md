@@ -3,7 +3,7 @@
 **ID Range:** ADR-TRN-0001 through ADR-TRN-0006  
 **Status:** Draft  
 **Created:** 2026-09-19  
-**Last Updated:** 2026-10-23
+**Last Updated:** 2026-12-20
 **Owner:** sc-runtime maintainers  
 
 ---
@@ -27,19 +27,23 @@ operations or stores.
 | Item | Feature | Purpose |
 |---|---|---|
 | `Endpoint` (`Uds(PathBuf)` or `Tcp(SocketAddr)`) | default | `#[non_exhaustive]` resolved address; text form `uds:<path>` or `tcp:<socket-addr>`. `resolve_endpoint` accepts `OsStr` flag and environment values, including a non-UTF-8 UDS path on Unix |
-| `AppName` | default | client wire identity for `resolve_endpoint` and `instance_root` |
+| `AppName`, `TryFrom<&str>`, `TryFrom<String>` | default | client wire identity for `resolve_endpoint` and `instance_root`; `try_from` validates as `AppName::new` ([REQ-TRN-0012](requirements.md)) |
 | `resolve_endpoint`, `resolve_endpoint_from_env`, `instance_root` | default | the one resolver both sides call. `resolve_endpoint_from_env` is the ADR-TRN-0002 point 5 convenience and reads only `SC_ENDPOINT`. `instance_root_from_base` is crate-private so tests can pass a base without a second public resolver |
 | `TransportConfig` | default | `#[non_exhaustive]` `serde::Deserialize` value a CLI config uses directly and `sc_runtime::DaemonConfig` embeds. Fields: `endpoint`, `instance_root`, `tcp_port` |
-| `Client`, `Client::new(Endpoint)`, `get`, `post` | default | typed HTTP client over reqwest. v0.1 timeouts are fixed at two seconds. The extension point is a future `#[non_exhaustive] ClientOptions` and `Client::with_options`; v0.1 does not define that type |
+| `Client`, `Client::new(Endpoint)`, `Client::with_request_timeout(Duration)`, `get`, `post` | default | typed HTTP client over reqwest. Connect and request timeouts default to two seconds; `with_request_timeout` replaces the request timeout (REQ-TRN-0007) |
+| `Client::with_header` | default | default header sent on every later request; invalid name or value is `TransportError::Request` ([REQ-TRN-0013](requirements.md)) |
+| `Client::new_with_test_timeouts`, `Client::get_with_test_expiry` | `test-hooks` | test-only: caller-chosen connect and request timeouts ([REQ-TRN-0014](requirements.md)); a GET ended by a test-supplied expiry future ([REQ-TRN-0016](requirements.md)). `sc-runtime`'s `test-util` feature enables `test-hooks` |
+| `HANDLER_TIMEOUT` | default | `Duration` of 30 seconds: the deadline the daemon gives a handler. The daemon's router sets its handler deadline from it, and a client sets its request timeout from it (REQ-TRN-0007) |
 | `TransportError`, `TransportCause`, `CODE_*` | default | typed errors. `CODE_*` are the stable codes. `TransportCause` is the `Error::source` chain, not a second `Result` error |
-| `bind(&Endpoint)`, `Listener` | `server` | one listener type `axum::serve` accepts. The associated stream and address types are opaque, `#[doc(hidden)]`, and not facade items. Callers use `Listener::local_endpoint` and `axum::serve` |
+| `bind(&Endpoint)`, `Listener` | `server` | one listener type `axum::serve` accepts. The associated stream and address types, `ListenerStream` and `ListenerAddr`, are opaque, `#[doc(hidden)]`, not re-exported from the crate root, and not facade items ([REQ-TRN-0015](requirements.md)). Callers use `Listener::local_endpoint` and `axum::serve` |
 
 ---
 
 ## ADR-TRN-0001: Client uses reqwest `unix_socket`, no custom connector
 
 **Status:** Active  
-**Version:** 1.0.0  
+**Version:** 2.0.0  
+**Last Updated:** 2026-12-20  
 **Decision Date:** 2026-09-19  
 Source: sc-runtime design, 2026-09-19  
 
@@ -68,38 +72,31 @@ The client speaks plaintext `http://` only. `reqwest` is built without a TLS
 feature, so `rustls` is not in the graph. Adding TLS later is a new feature,
 not a default cost.
 
-`Client::new(Endpoint)` stays the handoff constructor. v0.1 connect and
-request timeouts are each two seconds, and the client has no header map.
-That limit is not the permanent contract. The extension point is a future
-`#[non_exhaustive] ClientOptions` and `Client::with_options(endpoint, options)`.
-`Client::new` remains and uses the default options. Timeouts and default
-headers are added on `ClientOptions`. v0.1 does not define that type.
-A caller with a longer operation waits for that type; it does not fork the
-client to set a timeout.
+`Client::new(Endpoint)` stays the handoff constructor. Its connect and
+request timeouts are each two seconds.
+`Client::with_request_timeout(self, Duration) -> Self` replaces the request
+timeout. `Client::with_header(self, &'static str, &str) -> Result<Client, TransportError>`
+sets a default header that every later request carries; it is the way default
+headers are set (REQ-TRN-0013). `sc_transport::HANDLER_TIMEOUT` (30 seconds) is the deadline the
+daemon gives a handler, and a client sets its request timeout from it
+(REQ-TRN-0007). Outside tests the connect timeout stays two seconds; the
+`test-hooks` constructor `Client::new_with_test_timeouts` sets both timeouts
+for tests (REQ-TRN-0014).
 
-### Error inventory
+2026-12-20 (2.0.0): the request timeout moved from `ClientOptions` to
+`Client::with_request_timeout`, and `HANDLER_TIMEOUT` is published (owner
+ruling, decision run-phase-j.245). `Client::with_header` is recorded as the
+way default headers are set, and `ClientOptions` is dropped (ruling
+run-phase-j.246.11).
 
-Every `TransportError` variant is a `Result` value. `code()` returns the
-stable code and is the source of truth; the `code` field is informational
-and `code()` does not read it. Each struct variant is `#[non_exhaustive]`.
-Variants that carry `cause` return that `TransportCause` from `Error::source`.
-`TransportCause` is not a second `Result` error. a-6 maps the code to
-`ErrorCode` and owns `suggested_action`. This crate carries neither.
+### Rationale
 
-| Variant | Failure | Stable code | Payload | Recovery |
-|---|---|---|---|---|
-| `InvalidName` | `AppName::new` rejected the string | `APP.INVALID_NAME` | `name`, `detail` | `detail` says empty, longer than 64 bytes, or which character was outside ASCII `A-Z`, `a-z`, `0-9`, `-`, `_` |
-| `InvalidEndpoint` | Endpoint text did not parse | `TRANSPORT.INVALID_ENDPOINT` | `source`, `detail` | Use `uds:<path>` or `tcp:<socket-addr>`. An empty string is invalid |
-| `MissingTcpPort` | Windows default has no `tcp_port` | `TRANSPORT.MISSING_TCP_PORT` | `code`, `detail` | `detail` says to set `TransportConfig.tcp_port` or pass a `tcp:` override. This crate has no default port |
-| `InstanceRootUnavailable` | Per-user base directory is missing | `TRANSPORT.INSTANCE_ROOT_UNAVAILABLE` | `detail` | Set `XDG_RUNTIME_DIR` or `HOME` on Unix, or `LOCALAPPDATA` on Windows, or pass `TransportConfig.instance_root` |
-| `DaemonNotRunning` | UDS path missing, or the connection was refused | `DAEMON.NOT_RUNNING` | `code`, `endpoint`, `cause` | Report the code, endpoint, and cause. `Error::source` is the cause. The variant has no `suggested_action`, no `AppName`, and no `ErrorCode`. This crate does not name `daemon start` |
-| `ResponseDecode` | The body is not `T` | `TRANSPORT.RESPONSE_DECODE` | `status`, `cause`, `body_preview` | `body_preview` is a lossy UTF-8 prefix of at most 512 bytes. Read `status`, `cause`, and that preview. A body that is `T` is `Ok(T)` at every HTTP status |
-| `TimedOut` | The 2s connect or request timeout elapsed | `TRANSPORT.TIMED_OUT` | `endpoint`, `cause` | v0.1 timeouts are fixed. The extension point is `ClientOptions` above. This is neither `DaemonNotRunning` nor `ResponseDecode` |
-| `Request` | Other client failure, including a directory path and a UDS endpoint on non-Unix | `TRANSPORT.REQUEST` | `endpoint`, `cause` | Correct the endpoint. This is not a down-daemon signal |
-| `Bind` | The listener could not bind | `TRANSPORT.BIND` | `endpoint`, `cause` | Free the address or create the parent directory. This crate does not create it |
-| `UnsupportedEndpoint` | UDS was requested on non-Unix | `TRANSPORT.UNSUPPORTED_ENDPOINT` | `endpoint`, `cause` | Use a `tcp:` endpoint. Unix domain sockets are not available on this platform |
-| `EndpointBusy` | Another listener holds the endpoint lock | `TRANSPORT.ENDPOINT_BUSY` | `endpoint`, `cause` | Leave the live socket in place |
-| `NotASocket` | The UDS path exists and is not a socket | `TRANSPORT.NOT_A_SOCKET` | `endpoint`, `cause` | The path is left unchanged |
+reqwest 0.13 already sends HTTP over a Unix socket, so a connector of our
+own would be code to write, test and maintain with no gain. The project
+prefers standard crates used the documented way. The handler deadline and
+the client request timeout cross the daemon/client boundary, so they are a
+published, typed constant and a public setter rather than private
+two-second values a caller must fork the client to change.
 
 ### Consequences
 
@@ -118,6 +115,30 @@ no UDS client on Windows; that is why the Windows default endpoint is TCP on
   and maintain where a standard tool already does the job.
 
 ### Implementation
+
+Error inventory:
+
+Every `TransportError` variant is a `Result` value. `code()` returns the
+stable code and is the source of truth; the `code` field is informational
+and `code()` does not read it. Each struct variant is `#[non_exhaustive]`.
+Variants that carry `cause` return that `TransportCause` from `Error::source`.
+`TransportCause` is not a second `Result` error. a-6 maps the code to
+`ErrorCode` and owns `suggested_action`. This crate carries neither.
+
+| Variant | Failure | Stable code | Payload | Recovery |
+|---|---|---|---|---|
+| `InvalidName` | `AppName::new` rejected the string | `APP.INVALID_NAME` | `name`, `detail` | `detail` says empty, longer than 64 bytes, or which character was outside ASCII `A-Z`, `a-z`, `0-9`, `-`, `_` |
+| `InvalidEndpoint` | Endpoint text did not parse | `TRANSPORT.INVALID_ENDPOINT` | `source`, `detail` | Use `uds:<path>` or `tcp:<socket-addr>`. An empty string is invalid |
+| `MissingTcpPort` | Windows default has no `tcp_port` | `TRANSPORT.MISSING_TCP_PORT` | `code`, `detail` | `detail` says to set `TransportConfig.tcp_port` or pass a `tcp:` override. This crate has no default port |
+| `InstanceRootUnavailable` | Per-user base directory is missing | `TRANSPORT.INSTANCE_ROOT_UNAVAILABLE` | `detail` | Set `XDG_RUNTIME_DIR` or `HOME` on Unix, or `LOCALAPPDATA` on Windows, or pass `TransportConfig.instance_root` |
+| `DaemonNotRunning` | UDS path missing, or the connection was refused | `DAEMON.NOT_RUNNING` | `code`, `endpoint`, `cause` | Report the code, endpoint, and cause. `Error::source` is the cause. The variant has no `suggested_action`, no `AppName`, and no `ErrorCode`. This crate does not name `daemon start` |
+| `ResponseDecode` | The body is not `T` | `TRANSPORT.RESPONSE_DECODE` | `status`, `cause`, `body_preview` | `body_preview` is a lossy UTF-8 prefix of at most 512 bytes. Read `status`, `cause`, and that preview. A body that is `T` is `Ok(T)` at every HTTP status |
+| `TimedOut` | The connect timeout (two seconds) or the request timeout (two seconds unless set by `with_request_timeout`) elapsed | `TRANSPORT.TIMED_OUT` | `endpoint`, `cause` | Raise the request timeout with `with_request_timeout`, for example to `HANDLER_TIMEOUT`. Outside `test-hooks` the connect timeout is fixed (REQ-TRN-0014). This is neither `DaemonNotRunning` nor `ResponseDecode` |
+| `Request` | Other client failure, including a directory path and a UDS endpoint on non-Unix | `TRANSPORT.REQUEST` | `endpoint`, `cause` | Correct the endpoint. This is not a down-daemon signal |
+| `Bind` | The listener could not bind | `TRANSPORT.BIND` | `endpoint`, `cause` | Free the address or create the parent directory. This crate does not create it |
+| `UnsupportedEndpoint` | UDS was requested on non-Unix | `TRANSPORT.UNSUPPORTED_ENDPOINT` | `endpoint`, `cause` | Use a `tcp:` endpoint. Unix domain sockets are not available on this platform |
+| `EndpointBusy` | Another listener holds the endpoint lock | `TRANSPORT.ENDPOINT_BUSY` | `endpoint`, `cause` | Leave the live socket in place |
+| `NotASocket` | The UDS path exists and is not a socket | `TRANSPORT.NOT_A_SOCKET` | `endpoint`, `cause` | The path is left unchanged |
 
 Enforced by: inspection of `crates/sc-transport/Cargo.toml` (no
 `hyperlocal`; `reqwest` at `0.13` with `json` and without `rustls`);
@@ -483,6 +504,7 @@ protected.
 4. Bearer tokens for TCP listeners, and `Origin` and `Host` checks on
    `/mcp`, are deferred. v0.1 of `sc-transport` and `sc-runtime` contains no
    such check. Adding one needs a later ADR that names this one.
+   Superseded by [ADR-RT-0006](../sc-runtime/staging/ADR-RT-0006/architecture.md) for the `Host` check only.
 5. The socket file mode is `0o600`. The mode is set on the socket file only.
    The instance-root directory is left unchanged.
 

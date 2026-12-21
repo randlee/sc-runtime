@@ -1,0 +1,23 @@
+[package]
+name = "desktop"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+homepage.workspace = true
+repository.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+api-types = { path = "../api-types", version = "0.1.1" }
+daemon = { path = "../daemon", version = "0.1.1" }
+sc-runtime-desktop.workspace = true
+tauri.workspace = true
+
+[build-dependencies]
+tauri-build.workspace = true
+
+[[bin]]
+name = "{{project-name}}-desktop"
+path = "src/main.rs"

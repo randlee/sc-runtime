@@ -6,13 +6,12 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use api_types::{CreateWidget, GetWidget, WidgetId, WidgetName};
+use api_types::{CreateWidget, GetWidget};
 #[cfg(feature = "general-db")]
 use api_types::{DeleteRow, DeleteWidget};
-use clap::{Parser, Subcommand};
+use clap::{CommandFactory, Parser, Subcommand};
 use sc_command::{Envelope, ErrorKind, OpError};
 use sc_transport::{Client, Endpoint, TransportConfig, TransportError};
-use serde::Serialize;
 use serde_json::Value;
 
 /// Generated application name. cargo-generate fills this from `--name`.
@@ -38,54 +37,17 @@ pub enum Command {
         /// `--json` was present.
         json: bool,
     },
-    /// `widget create`.
-    WidgetCreate {
-        /// Widget name.
-        name: String,
-        /// `--endpoint` text, when the flag was present.
-        endpoint: Option<String>,
-        /// `--json` was present.
-        json: bool,
-    },
-    /// `widget get`.
-    WidgetGet {
-        /// Widget id.
-        id: String,
-        /// `--endpoint` text, when the flag was present.
-        endpoint: Option<String>,
-        /// `--json` was present.
-        json: bool,
-    },
-    /// `widget delete`. Present when general database commands are on.
-    #[cfg(feature = "general-db")]
-    WidgetDelete {
-        /// Widget id.
-        id: String,
-        /// `--endpoint` text, when the flag was present.
-        endpoint: Option<String>,
-        /// `--json` was present.
-        json: bool,
-    },
-    /// `delete row <table> <id>`. Present when general database commands are on.
-    #[cfg(feature = "general-db")]
-    DeleteRow {
-        /// Table name.
-        table: String,
-        /// Row id.
-        id: String,
-        /// `--endpoint` text, when the flag was present.
-        endpoint: Option<String>,
-        /// `--json` was present.
-        json: bool,
-    },
-    /// Cron schedule management. Present only when cron was selected at generation.
-    #[cfg(feature = "cron")]
-    Cron {
-        path: &'static str,
-        body: Value,
-        endpoint: Option<String>,
-        json: bool,
-    },
+    /// A report-only operation.
+    Op(Operation),
+}
+
+/// An HTTP operation prepared from its typed command-line arguments.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Operation {
+    path: String,
+    body: Value,
+    endpoint: Option<String>,
+    json: bool,
 }
 
 /// Structured parse failure. `--help` carries clap's rendered text.
@@ -114,6 +76,13 @@ impl fmt::Display for ParseError {
 }
 
 impl ParseError {
+    /// The request validation envelope for `--json`. Usage and help remain text.
+    #[must_use]
+    pub fn input_envelope(&self) -> Option<Envelope<Value>> {
+        (self.code == sc_command::CODE_INPUT_INVALID)
+            .then(|| Envelope::failure(api_types::input_error(&self.cause)))
+    }
+
     fn usage(cause: impl Into<String>) -> Self {
         Self {
             code: CODE_USAGE,
@@ -137,6 +106,15 @@ impl ParseError {
                 recovery: "see the command help",
                 exit_code,
                 help: Some(err.to_string()),
+            };
+        }
+        if err.kind() == clap::error::ErrorKind::ValueValidation {
+            let cause = std::error::Error::source(&err)
+                .map(ToString::to_string)
+                .unwrap_or_else(|| err.to_string());
+            return Self {
+                code: sc_command::CODE_INPUT_INVALID,
+                ..Self::usage(cause)
             };
         }
         let cause = err
@@ -172,18 +150,21 @@ enum CliCommand {
         action: DaemonAction,
     },
     /// Widget commands.
+    #[command(name = word(api_types::WIDGET_CREATE, true))]
     Widget {
         #[command(subcommand)]
         action: WidgetAction,
     },
     /// General database commands. Absent when the feature is off.
     #[cfg(feature = "general-db")]
+    #[command(name = word(api_types::DELETE_ROW, true))]
     Delete {
         #[command(subcommand)]
         action: DeleteAction,
     },
     /// Cron schedule commands.
     #[cfg(feature = "cron")]
+    #[command(name = word(api_types::CRON_ADD, true))]
     Cron {
         #[command(subcommand)]
         action: CronAction,
@@ -199,67 +180,58 @@ enum DaemonAction {
 #[derive(Subcommand, Debug)]
 enum WidgetAction {
     /// Create one widget.
-    Create {
-        /// Widget name.
-        #[arg(long)]
-        name: String,
-    },
+    #[command(name = word(api_types::WIDGET_CREATE, false))]
+    Create(CreateWidget),
     /// Get one widget by id.
-    Get {
-        /// Widget id.
-        #[arg(long)]
-        id: String,
-    },
-    /// Delete one widget. Same delete as `delete row widgets <id>`.
+    #[command(name = word(api_types::WIDGET_GET, false))]
+    Get(GetWidget),
+    /// Delete one widget.
     #[cfg(feature = "general-db")]
-    Delete {
-        /// Widget id.
-        #[arg(long)]
-        id: String,
-    },
+    #[command(name = word(api_types::WIDGET_DELETE, false))]
+    Delete(DeleteWidget),
 }
 
-/// `delete row`.
 #[cfg(feature = "general-db")]
 #[derive(Subcommand, Debug)]
 enum DeleteAction {
     /// Delete one row by table and id.
-    Row {
-        /// Table name.
-        table: String,
-        /// Row id.
-        id: String,
-    },
+    #[command(name = word(api_types::DELETE_ROW, false))]
+    Row(DeleteRow),
 }
 
 #[cfg(feature = "cron")]
 #[derive(Subcommand, Debug)]
 enum CronAction {
-    /// Add a schedule. `--spec-json` and `--input-json` must be JSON values.
-    Add {
-        #[arg(long)]
-        name: String,
-        #[arg(long)]
-        cron: String,
-        #[arg(long)]
-        kind: String,
-        #[arg(long)]
-        spec_json: String,
-        #[arg(long, default_value_t = 60_000)]
-        timeout_ms: u64,
-        #[arg(long, default_value = "{}")]
-        input_json: String,
-    },
+    /// Add a schedule.
+    #[command(name = word(api_types::CRON_ADD, false))]
+    Add(Box<api_types::CronAdd>),
     /// List schedules.
-    List,
+    #[command(name = word(api_types::CRON_LIST, false))]
+    List(api_types::CronList),
     /// Remove one schedule by id.
-    Remove { id: i64 },
+    #[command(name = word(api_types::CRON_REMOVE, false))]
+    Remove(api_types::CronId),
     /// Enable one schedule by id.
-    Enable { id: i64 },
+    #[command(name = word(api_types::CRON_ENABLE, false))]
+    Enable(api_types::CronId),
     /// Disable one schedule by id.
-    Disable { id: i64 },
+    #[command(name = word(api_types::CRON_DISABLE, false))]
+    Disable(api_types::CronId),
     /// Trigger one schedule by id.
-    Trigger { id: i64 },
+    #[command(name = word(api_types::CRON_TRIGGER, false))]
+    Trigger(api_types::CronId),
+}
+
+fn word(name: sc_command::OpName, group: bool) -> &'static str {
+    let name = name.as_str();
+    name.split_once('.')
+        .map_or(name, |(first, rest)| if group { first } else { rest })
+}
+
+/// Builds the CLI command tree without parsing process arguments.
+#[must_use]
+pub fn command() -> clap::Command {
+    CliArgs::command()
 }
 
 /// Loads the endpoint fields and ignores the daemon-only keys.
@@ -279,91 +251,47 @@ pub fn parse(args: &[String]) -> Result<Command, ParseError> {
     let parsed =
         CliArgs::try_parse_from(std::iter::once(APP_NAME.to_owned()).chain(args.iter().cloned()))
             .map_err(ParseError::from_clap)?;
-    let endpoint = parsed.endpoint;
-    let json = parsed.json;
-    let command = match parsed.command {
+    let (op, body) = match parsed.command {
         CliCommand::Daemon {
             action: DaemonAction::Start,
-        } => Command::DaemonStart { json },
-        CliCommand::Widget {
-            action: WidgetAction::Create { name },
-        } => Command::WidgetCreate {
-            name,
-            endpoint,
-            json,
+        } => {
+            return Ok(Command::DaemonStart { json: parsed.json });
+        }
+        CliCommand::Widget { action } => match action {
+            WidgetAction::Create(request) => {
+                (api_types::WIDGET_CREATE, serde_json::to_value(request))
+            }
+            WidgetAction::Get(request) => (api_types::WIDGET_GET, serde_json::to_value(request)),
+            #[cfg(feature = "general-db")]
+            WidgetAction::Delete(request) => {
+                (api_types::WIDGET_DELETE, serde_json::to_value(request))
+            }
         },
-        CliCommand::Widget {
-            action: WidgetAction::Get { id },
-        } => Command::WidgetGet { id, endpoint, json },
-        #[cfg(feature = "general-db")]
-        CliCommand::Widget {
-            action: WidgetAction::Delete { id },
-        } => Command::WidgetDelete { id, endpoint, json },
         #[cfg(feature = "general-db")]
         CliCommand::Delete {
-            action: DeleteAction::Row { table, id },
-        } => Command::DeleteRow {
-            table,
-            id,
-            endpoint,
-            json,
-        },
+            action: DeleteAction::Row(request),
+        } => (api_types::DELETE_ROW, serde_json::to_value(request)),
         #[cfg(feature = "cron")]
-        CliCommand::Cron { action } => {
-            let (path, body) = match action {
-                CronAction::Add {
-                    name,
-                    cron,
-                    kind,
-                    spec_json,
-                    timeout_ms,
-                    input_json,
-                } => {
-                    let spec: Value = serde_json::from_str(&spec_json)
-                        .map_err(|_| ParseError::usage("--spec-json must be a JSON value"))?;
-                    let input: Value = serde_json::from_str(&input_json)
-                        .map_err(|_| ParseError::usage("--input-json must be a JSON value"))?;
-                    let timeout = std::time::Duration::from_millis(timeout_ms);
-                    (
-                        api_types::CRON_ADD_PATH,
-                        serde_json::json!({
-                            "name": name,
-                            "cron": cron,
-                            "job": {
-                                "kind": kind,
-                                "spec": spec,
-                                "timeout": {
-                                    "secs": timeout.as_secs(),
-                                    "nanos": timeout.subsec_nanos()
-                                }
-                            },
-                            "input": input
-                        }),
-                    )
-                }
-                CronAction::List => (api_types::CRON_LIST_PATH, serde_json::json!({})),
-                CronAction::Remove { id } => {
-                    (api_types::CRON_REMOVE_PATH, serde_json::json!({"id": id}))
-                }
-                CronAction::Enable { id } => {
-                    (api_types::CRON_ENABLE_PATH, serde_json::json!({"id": id}))
-                }
-                CronAction::Disable { id } => {
-                    (api_types::CRON_DISABLE_PATH, serde_json::json!({"id": id}))
-                }
-                CronAction::Trigger { id } => {
-                    (api_types::CRON_TRIGGER_PATH, serde_json::json!({"id": id}))
-                }
-            };
-            Command::Cron {
-                path,
-                body,
-                endpoint,
-                json,
+        CliCommand::Cron { action } => match action {
+            CronAction::Add(request) => (api_types::CRON_ADD, serde_json::to_value(request)),
+            CronAction::List(request) => (api_types::CRON_LIST, serde_json::to_value(request)),
+            CronAction::Remove(request) => (api_types::CRON_REMOVE, serde_json::to_value(request)),
+            CronAction::Enable(request) => (api_types::CRON_ENABLE, serde_json::to_value(request)),
+            CronAction::Disable(request) => {
+                (api_types::CRON_DISABLE, serde_json::to_value(request))
             }
-        }
+            CronAction::Trigger(request) => {
+                (api_types::CRON_TRIGGER, serde_json::to_value(request))
+            }
+        },
     };
-    Ok(command)
+    Ok(Command::Op(Operation {
+        path: sc_command::op_path(op.as_str())
+            .ok_or_else(|| ParseError::usage("invalid operation name"))?,
+        body: body.map_err(|error| ParseError::usage(error.to_string()))?,
+        endpoint: parsed.endpoint,
+        json: parsed.json,
+    }))
 }
 
 /// Maps one transport failure into the CLI envelope error.
@@ -383,22 +311,21 @@ pub fn map_transport(error: &TransportError) -> OpError {
     OpError::from_transport_strings(code, &endpoint, &cause, action.as_deref())
 }
 
-/// Runs a report-only command. `DaemonStart` is rejected here so the process
-/// image is replaced only by [`exec_daemon`].
+/// Runs a report-only operation.
 ///
 /// # Errors
 ///
 /// The returned status is non-zero when the command fails. The string is the
 /// JSON envelope when `--json` is set.
-pub async fn execute(command: Command) -> (ExitCode, String) {
-    execute_inner(command, post_widget)
+pub async fn execute(operation: Operation) -> (ExitCode, String) {
+    execute_inner(operation, post_widget)
         .await
         .unwrap_or_else(|error| (ExitCode::from(1), config_error(&error)))
 }
 
 /// Runs a report-only command, printing configuration failures to stderr.
-pub async fn run(command: Command) -> ExitCode {
-    match execute_inner(command, post_widget).await {
+pub async fn run(operation: Operation) -> ExitCode {
+    match execute_inner(operation, post_widget).await {
         Ok((code, text)) => {
             if !text.is_empty() {
                 println!("{text}");
@@ -417,84 +344,15 @@ fn config_error(error: &sc_config::ConfigError) -> String {
 }
 
 async fn execute_inner(
-    command: Command,
-    post: impl AsyncFnOnce(
-        Option<&str>,
-        &str,
-        &WidgetBody,
-        bool,
-    ) -> Result<Reply, sc_config::ConfigError>,
+    Operation {
+        path,
+        body,
+        endpoint,
+        json,
+    }: Operation,
+    post: impl AsyncFnOnce(Option<&str>, &str, &Value, bool) -> Result<Reply, sc_config::ConfigError>,
 ) -> Result<(ExitCode, String), sc_config::ConfigError> {
-    let (endpoint_flag, json, path, body) = match command {
-        Command::DaemonStart { .. } => {
-            return Ok((
-                ExitCode::from(1),
-                String::from("daemon start is not a report-only command"),
-            ));
-        }
-        Command::WidgetCreate {
-            name,
-            endpoint,
-            json,
-        } => {
-            let Ok(name) = WidgetName::parse(&name) else {
-                return Ok(usage_result("widget name is longer than 256 bytes"));
-            };
-            (
-                endpoint,
-                json,
-                api_types::WIDGET_CREATE_PATH,
-                WidgetBody::Create(CreateWidget { name }),
-            )
-        }
-        Command::WidgetGet { id, endpoint, json } => {
-            let Ok(id) = WidgetId::parse(&id) else {
-                return Ok(usage_result(
-                    "widget id must be 1-64 ascii letters, digits, hyphens, or underscores",
-                ));
-            };
-            (
-                endpoint,
-                json,
-                api_types::WIDGET_GET_PATH,
-                WidgetBody::Get(GetWidget { id }),
-            )
-        }
-        #[cfg(feature = "general-db")]
-        Command::WidgetDelete { id, endpoint, json } => {
-            let Ok(id) = WidgetId::parse(&id) else {
-                return Ok(usage_result(
-                    "widget id must be 1-64 ascii letters, digits, hyphens, or underscores",
-                ));
-            };
-            (
-                endpoint,
-                json,
-                api_types::WIDGET_DELETE_PATH,
-                WidgetBody::Delete(DeleteWidget { id }),
-            )
-        }
-        #[cfg(feature = "general-db")]
-        Command::DeleteRow {
-            table,
-            id,
-            endpoint,
-            json,
-        } => (
-            endpoint,
-            json,
-            api_types::DELETE_ROW_PATH,
-            WidgetBody::DeleteRow(DeleteRow { table, id }),
-        ),
-        #[cfg(feature = "cron")]
-        Command::Cron {
-            path,
-            body,
-            endpoint,
-            json,
-        } => (endpoint, json, path, WidgetBody::Raw(body)),
-    };
-    match post(endpoint_flag.as_deref(), path, &body, json).await? {
+    match post(endpoint.as_deref(), &path, &body, json).await? {
         Reply::Value(value) => {
             let failed = value.get("ok").and_then(Value::as_bool) != Some(true);
             let text = if json {
@@ -581,7 +439,7 @@ struct DaemonExecError {
     code: &'static str,
     cause: String,
     recovery: &'static str,
-    path: String,
+    path: Option<String>,
 }
 
 impl fmt::Display for DaemonExecError {
@@ -600,7 +458,7 @@ impl DaemonExecError {
             code: CODE_DAEMON_EXEC,
             cause: "could not locate this executable or its directory".to_owned(),
             recovery: DAEMON_EXEC_RECOVERY,
-            path: String::new(),
+            path: None,
         }
     }
 
@@ -609,7 +467,7 @@ impl DaemonExecError {
             code: CODE_DAEMON_EXEC,
             cause: format!("daemon binary {} is missing", path.display()),
             recovery: DAEMON_EXEC_RECOVERY,
-            path: path.display().to_string(),
+            path: Some(path.display().to_string()),
         }
     }
 
@@ -618,7 +476,7 @@ impl DaemonExecError {
             code: CODE_DAEMON_EXEC,
             cause: format!("could not exec {}: {error}", path.display()),
             recovery: DAEMON_EXEC_RECOVERY,
-            path: path.display().to_string(),
+            path: Some(path.display().to_string()),
         }
     }
 
@@ -628,7 +486,7 @@ impl DaemonExecError {
             code: CODE_DAEMON_EXEC,
             cause: format!("daemon binary {} exited {status}", path.display()),
             recovery: DAEMON_EXEC_RECOVERY,
-            path: path.display().to_string(),
+            path: Some(path.display().to_string()),
         }
     }
 
@@ -665,31 +523,9 @@ fn prepare_daemon_path() -> Result<PathBuf, DaemonExecError> {
 }
 
 fn exec_operation(error: &DaemonExecError) -> OpError {
-    let path = if error.path.is_empty() {
-        None
-    } else {
-        Some(error.path.as_str())
-    };
     OpError::from_code(ErrorKind::Unavailable, error.code, DAEMON_EXEC_MESSAGE)
-        .with_details(serde_json::json!({"path": path, "cause": error.cause}))
+        .with_details(serde_json::json!({"path": error.path, "cause": error.cause}))
         .with_suggestion(error.recovery)
-}
-
-#[derive(Serialize)]
-#[serde(untagged)]
-enum WidgetBody {
-    Create(CreateWidget),
-    Get(GetWidget),
-    #[cfg(feature = "general-db")]
-    Delete(DeleteWidget),
-    #[cfg(feature = "general-db")]
-    DeleteRow(DeleteRow),
-    #[cfg(feature = "cron")]
-    Raw(Value),
-}
-
-fn usage_result(cause: &str) -> (ExitCode, String) {
-    (ExitCode::from(2), ParseError::usage(cause).to_string())
 }
 
 enum Reply {
@@ -700,7 +536,7 @@ enum Reply {
 async fn post_widget(
     endpoint_flag: Option<&str>,
     path: &str,
-    body: &WidgetBody,
+    body: &Value,
     json: bool,
 ) -> Result<Reply, sc_config::ConfigError> {
     let result = async {
@@ -853,5 +689,128 @@ mod tests {
         assert!(report.stderr.contains("permission denied"));
         assert!(report.stderr.contains("missing-daemon"));
         assert!(report.stdout.is_empty());
+    }
+}
+
+#[cfg(test)]
+mod operation_tests {
+    use super::*;
+
+    #[test]
+    fn every_name_constant_has_a_command() {
+        let command = command();
+        let names = [
+            api_types::WIDGET_CREATE,
+            api_types::WIDGET_GET,
+            #[cfg(feature = "general-db")]
+            api_types::WIDGET_DELETE,
+            #[cfg(feature = "general-db")]
+            api_types::DELETE_ROW,
+            #[cfg(feature = "cron")]
+            api_types::CRON_ADD,
+            #[cfg(feature = "cron")]
+            api_types::CRON_LIST,
+            #[cfg(feature = "cron")]
+            api_types::CRON_REMOVE,
+            #[cfg(feature = "cron")]
+            api_types::CRON_ENABLE,
+            #[cfg(feature = "cron")]
+            api_types::CRON_DISABLE,
+            #[cfg(feature = "cron")]
+            api_types::CRON_TRIGGER,
+        ];
+        let actual: std::collections::BTreeSet<_> = command
+            .get_subcommands()
+            .filter(|group| group.get_name() != "daemon")
+            .flat_map(|group| {
+                group
+                    .get_subcommands()
+                    .map(move |leaf| format!("{}.{}", group.get_name(), leaf.get_name()))
+            })
+            .collect();
+        assert_eq!(
+            actual,
+            names
+                .map(|name| name.as_str().to_owned())
+                .into_iter()
+                .collect()
+        );
+    }
+
+    #[cfg(feature = "cron")]
+    #[test]
+    fn cron_add_parses_json_flags() {
+        let args = [
+            "cron",
+            "add",
+            "--name",
+            "test",
+            "--cron",
+            "0 * * * * *",
+            "--kind",
+            "monty",
+            "--spec-json",
+            r#"{"source":"[]"}"#,
+        ];
+        let parsed = parse(&args.map(String::from)).expect("cron command");
+        let Command::Op(Operation { path, body, .. }) = parsed else {
+            panic!("expected cron command")
+        };
+        assert_eq!(
+            path,
+            sc_command::op_path(api_types::CRON_ADD.as_str()).unwrap()
+        );
+        assert_eq!(body["job"]["spec"], serde_json::json!({"source": "[]"}));
+        assert_eq!(
+            body["job"]["timeout"],
+            serde_json::json!({"secs": 60, "nanos": 0})
+        );
+        assert_eq!(body["input"], serde_json::json!({}));
+    }
+
+    #[test]
+    fn help_openapi_mcp_descriptions_equal() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../api");
+        let openapi: Value = serde_json::from_slice(
+            &std::fs::read(root.join("openapi.json")).expect("run just api-bless"),
+        )
+        .expect("OpenAPI");
+        let command = command();
+        let group = command
+            .find_subcommand(word(api_types::WIDGET_CREATE, true))
+            .expect("group");
+        let create = group
+            .find_subcommand(word(api_types::WIDGET_CREATE, false))
+            .expect("create");
+        let name = create
+            .get_arguments()
+            .find(|arg| arg.get_long() == Some("name"))
+            .expect("name flag");
+        let help = name
+            .get_long_help()
+            .or_else(|| name.get_help())
+            .expect("name description")
+            .to_string();
+        let description =
+            openapi["components"]["schemas"]["CreateWidget"]["properties"]["name"]["description"]
+                .as_str()
+                .expect("OpenAPI name description");
+        assert_eq!(
+            help.split_whitespace().collect::<Vec<_>>(),
+            description.split_whitespace().collect::<Vec<_>>()
+        );
+        let tools = root.join("mcp-tools.json");
+        if tools.exists() {
+            let tools: Vec<Value> =
+                serde_json::from_slice(&std::fs::read(tools).expect("tools")).expect("MCP tools");
+            let create = tools
+                .iter()
+                .find(|tool| tool["name"] == sc_command::tool_name(&api_types::WIDGET_CREATE))
+                .expect("create tool");
+            assert_eq!(
+                create["inputSchema"]["properties"]["name"]["description"],
+                description
+            );
+        }
     }
 }

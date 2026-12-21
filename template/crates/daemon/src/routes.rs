@@ -1,49 +1,41 @@
-//! REST adapters. Each handler calls the service and returns its envelope.
-//!
-//! sc-runtime mounts `/health`. That route reports process liveness only. It
-//! does not check the widget database. `GET /ready` is this project's
-//! readiness route: it probes store connectivity and is not liveness.
+//! Project router composition and the store readiness probe.
 
-use api_types::{CreateWidget, GetWidget, Widget};
-#[cfg(feature = "general-db")]
-use api_types::{DeleteRow, DeleteWidget, DeletedRow};
-use axum::Json;
-use axum::extract::State;
+use axum::{extract::State, routing::get};
 use sc_command::Envelope;
 use service::Stores;
+use utoipa::OpenApi;
 use utoipa_axum::router::OpenApiRouter;
-use utoipa_axum::routes;
 
-/// Routes without state. Widget routes are always registered. General delete
-/// routes are registered when the `general-db` feature is on.
-pub fn openapi_router() -> OpenApiRouter<Stores> {
-    let router = OpenApiRouter::new()
-        .routes(routes!(ready_route))
-        .routes(routes!(create_widget_route))
-        .routes(routes!(get_widget_route));
-    #[cfg(feature = "general-db")]
-    let router = router
-        .routes(routes!(delete_widget_route))
-        .routes(routes!(delete_row_route));
-    router
+/// Adds the store readiness probe to the registered operation routes.
+///
+/// The runtime mounts the process health probe and OpenAPI endpoints.
+pub fn router(stores: Stores, built_http: OpenApiRouter) -> OpenApiRouter {
+    let readiness = OpenApiRouter::with_openapi(ready_openapi())
+        .route("/ready", get(ready_route))
+        .with_state(stores);
+    built_http.merge(readiness)
 }
 
-/// Project router. OpenAPI and `/health` are mounted by sc-runtime.
-///
-/// `GET /ready` stays on this router so it can read [`Stores`].
-pub fn router(stores: Stores) -> OpenApiRouter {
-    openapi_router().with_state(stores)
+pub(crate) fn ready_openapi() -> utoipa::openapi::OpenApi {
+    ReadyApi::openapi()
 }
 
 #[derive(Debug, serde::Serialize, utoipa::ToSchema)]
 struct ReadyBody {
+    /// Whether the configured stores can answer queries.
     status: &'static str,
 }
 
+#[derive(OpenApi)]
+#[openapi(paths(ready_route))]
+struct ReadyApi;
+
+/// Probes store readiness. This is a diagnostic route, without an MCP tool or CLI command.
 #[utoipa::path(
     get,
     path = "/ready",
-    responses((status = 200, description = "Stores are reachable", body = ReadyBody))
+    description = "Probes the configured stores. This diagnostic has no MCP tool or CLI command.",
+    responses((status = 200, description = "Stores are reachable", body = Envelope<ReadyBody>))
 )]
 async fn ready_route(State(stores): State<Stores>) -> Envelope<ReadyBody> {
     Envelope::from(
@@ -51,114 +43,4 @@ async fn ready_route(State(stores): State<Stores>) -> Envelope<ReadyBody> {
             .await
             .map(|()| ReadyBody { status: "ready" }),
     )
-}
-
-#[utoipa::path(
-    post,
-    path = "/ops/widget.create",
-    request_body = CreateWidget,
-    responses((status = 200, description = "Created widget", body = Widget))
-)]
-async fn create_widget_route(
-    State(stores): State<Stores>,
-    Json(body): Json<CreateWidget>,
-) -> Envelope<Widget> {
-    Envelope::from(service::create_widget(&stores, body).await)
-}
-
-#[utoipa::path(
-    post,
-    path = "/ops/widget.get",
-    request_body = GetWidget,
-    responses((status = 200, description = "Fetched widget", body = Widget))
-)]
-async fn get_widget_route(
-    State(stores): State<Stores>,
-    Json(body): Json<GetWidget>,
-) -> Envelope<Widget> {
-    Envelope::from(service::get_widget(&stores, body).await)
-}
-
-#[cfg(feature = "general-db")]
-#[utoipa::path(
-    post,
-    path = "/ops/widget.delete",
-    request_body = DeleteWidget,
-    responses((status = 200, description = "Deleted widget", body = DeletedRow))
-)]
-async fn delete_widget_route(
-    State(stores): State<Stores>,
-    Json(body): Json<DeleteWidget>,
-) -> Envelope<DeletedRow> {
-    Envelope::from(service::delete_widget(&stores, body).await)
-}
-
-#[cfg(feature = "general-db")]
-#[utoipa::path(
-    post,
-    path = "/ops/delete.row",
-    request_body = DeleteRow,
-    responses((status = 200, description = "Deleted row", body = DeletedRow))
-)]
-async fn delete_row_route(
-    State(stores): State<Stores>,
-    Json(body): Json<DeleteRow>,
-) -> Envelope<DeletedRow> {
-    Envelope::from(service::delete_row(&stores, &body.table, &body.id).await)
-}
-
-#[cfg(test)]
-mod tests {
-    use api_types::{DELETE_ROW_PATH, WIDGET_CREATE_PATH, WIDGET_DELETE_PATH, WIDGET_GET_PATH};
-
-    use super::*;
-
-    #[test]
-    fn openapi_paths_match_api_types() {
-        let router = openapi_router();
-        let spec = router.get_openapi();
-        let paths: Vec<&str> = spec.paths.paths.keys().map(String::as_str).collect();
-        assert!(
-            paths.contains(&WIDGET_CREATE_PATH),
-            "create path missing from {paths:?}"
-        );
-        assert!(
-            paths.contains(&WIDGET_GET_PATH),
-            "get path missing from {paths:?}"
-        );
-        assert!(
-            paths.contains(&"/ready"),
-            "ready path missing from {paths:?}"
-        );
-        #[cfg(feature = "general-db")]
-        {
-            assert!(
-                paths.contains(&WIDGET_DELETE_PATH),
-                "widget delete path missing from {paths:?}"
-            );
-            assert!(
-                paths.contains(&DELETE_ROW_PATH),
-                "delete row path missing from {paths:?}"
-            );
-        }
-    }
-
-    #[cfg(not(feature = "general-db"))]
-    #[test]
-    fn openapi_paths_omit_general_delete() {
-        let router = openapi_router();
-        let spec = router.get_openapi();
-        let paths: Vec<&str> = spec.paths.paths.keys().map(String::as_str).collect();
-        assert!(
-            !paths.contains(&WIDGET_DELETE_PATH),
-            "widget delete still registered: {paths:?}"
-        );
-        assert!(
-            !paths.contains(&DELETE_ROW_PATH),
-            "delete row still registered: {paths:?}"
-        );
-        assert!(paths.contains(&WIDGET_CREATE_PATH), "{paths:?}");
-        assert!(paths.contains(&WIDGET_GET_PATH), "{paths:?}");
-        assert!(paths.contains(&"/ready"), "{paths:?}");
-    }
 }

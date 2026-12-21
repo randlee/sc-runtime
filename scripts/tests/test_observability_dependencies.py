@@ -25,20 +25,16 @@ class TestingManifestTests(unittest.TestCase):
     def manifest(self):
         return {
             "package": {"name": "sc-storage"},
-            "dev-dependencies": {"hexide-testing": {"path": "../hexide-testing"}},
+            "dev-dependencies": {"hexide-testing": "0.1"},
         }
 
-    def test_current_excluded_manifests_have_only_the_approved_exception(self):
+    def test_current_testing_manifests_use_the_exact_published_helper_edge(self):
         import tomllib
 
-        config = tomllib.loads((CHECK.ROOT / "sc-lint.toml").read_text())
-        excluded = config["tool"]["sc-lint"]["analyzers"]["boundary"][
-            "exclude_paths_by_rule"
-        ]["SCB-MANIFEST-002"]
         version = tomllib.loads((CHECK.ROOT / "Cargo.toml").read_text())["workspace"][
             "package"
         ]["version"]
-        for path in excluded:
+        for path in CHECK.TESTING_MANIFESTS:
             with self.subTest(path=path):
                 CHECK.check_testing_manifest(
                     tomllib.loads((CHECK.ROOT / path).read_text()), version
@@ -59,9 +55,10 @@ class TestingManifestTests(unittest.TestCase):
                     CHECK.check_testing_manifest(manifest, self.version())
 
     def test_helper_cannot_be_aliased_normal_or_target_specific(self):
-        for edge in (
-            {"package": "hexide-testing", "version": self.version()},
-            {"path": "../hexide-testing", "version": self.version()},
+        for alias, edge in (
+            ("alias", {"package": "hexide-testing", "version": "0.1"}),
+            ("alias", {"path": "../hexide-testing", "version": self.version()}),
+            ("hexide-testing", "0.1"),
         ):
             for target in (False, True):
                 manifest = self.manifest()
@@ -70,7 +67,7 @@ class TestingManifestTests(unittest.TestCase):
                     if target
                     else manifest
                 )
-                table["dependencies"] = {"alias": edge}
+                table["dependencies"] = {alias: edge}
                 with (
                     self.subTest(edge=edge, target=target),
                     self.assertRaises(ValueError),
@@ -78,10 +75,14 @@ class TestingManifestTests(unittest.TestCase):
                     CHECK.check_testing_manifest(manifest, self.version())
 
     def test_helper_dev_edge_cannot_gain_version_or_features(self):
-        for addition in ({"version": "0.1.0"}, {"features": ["tokio"]}):
+        for edge in (
+            {"version": "0.2"},
+            {"version": "0.1", "features": ["tokio"]},
+            {"version": "0.1", "default-features": False},
+        ):
             manifest = self.manifest()
-            manifest["dev-dependencies"]["hexide-testing"].update(addition)
-            with self.subTest(addition=addition), self.assertRaises(ValueError):
+            manifest["dev-dependencies"]["hexide-testing"] = edge
+            with self.subTest(edge=edge), self.assertRaises(ValueError):
                 CHECK.check_testing_manifest(manifest, self.version())
 
 

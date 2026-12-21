@@ -31,7 +31,7 @@ and keeps `sc-cron` and `sc-runtime-db-sqlite` out of the consumer input
 crates.io release of the new workspace members.
 
 `release_binaries` is empty: sc-runtime ships no release binaries. Per
-[ADR-RUN-0002](../architecture.md) point 9, the source archive of each GitHub
+[ADR-RUN-0033](../architecture.md) point 9, the source archive of each GitHub
 Release is the one GitHub generates automatically for the tag. The release toolchain is Rust `1.98.1`, the same
 `rust-version` as the workspace. Publish order is `sc-config`,
 `sc-transport`, `sc-command`, then `sc-runtime`.

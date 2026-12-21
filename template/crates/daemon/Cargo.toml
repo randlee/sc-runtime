@@ -11,12 +11,22 @@ rust-version.workspace = true
 
 [features]
 {% if db == "none" %}
-default = []
+default = [{% if mcp %}"mcp"{% endif %}{% if ui == "web-desktop" %}{% if mcp %}, {% endif %}"ui-desktop"{% endif %}{% if mcp_app %}{% if mcp or ui == "web-desktop" %}, {% endif %}"mcp-app"{% endif %}]
 {% else %}
-default = ["general-db"{% if cron %}, "cron"{% endif %}]
+default = ["general-db"{% if cron %}, "cron"{% endif %}{% if mcp %}, "mcp"{% endif %}{% if ui == "web-desktop" %}, "ui-desktop"{% endif %}{% if mcp_app %}, "mcp-app"{% endif %}]
 {% endif %}
 general-db = []
-cron = ["dep:sc-cron", "dep:sc-invoke", "dep:monty-invoke", "dep:monty-types", "dep:async-trait", "dep:tokio-util"]
+ui-desktop = []
+mcp-app = []
+{% if mcp %}
+mcp = ["dep:rmcp"]
+{% endif %}
+cron = ["dep:sc-cron", "dep:sc-invoke", "dep:monty-invoke", "dep:monty-types", "dep:async-trait"]
+
+{% unless mcp %}
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(feature, values("mcp"))'] }
+{% endunless %}
 
 [dependencies]
 api-types = { path = "../api-types", version = "0.1.1", features = ["schema"] }
@@ -36,10 +46,10 @@ sc-invoke = { workspace = true, optional = true }
 monty-invoke = { workspace = true, optional = true }
 monty-types = { workspace = true, optional = true }
 async-trait = { workspace = true, optional = true }
-tokio-util = { workspace = true, optional = true }
+tokio-util.workspace = true
 axum = { version = "0.8.9", features = ["http1", "json", "tokio"] }
 {% if mcp %}
-rmcp = { version = "~3.13", default-features = false, features = [
+rmcp = { version = "~3.13", default-features = false, optional = true, features = [
     "macros",
     "server",
     "transport-streamable-http-server",
@@ -47,7 +57,7 @@ rmcp = { version = "~3.13", default-features = false, features = [
 {% endif %}
 serde.workspace = true
 serde_json.workspace = true
-tokio.workspace = true
+tokio = { workspace = true, features = ["time"] }
 utoipa.workspace = true
 utoipa-axum = "=0.3.0"
 
@@ -56,6 +66,15 @@ name = "{{project-name}}-daemon"
 path = "src/main.rs"
 
 [dev-dependencies]
+tokio = { workspace = true, features = ["process", "io-util", "test-util"] }
+{% if ui == "web-desktop" %}
+sc-runtime-desktop.workspace = true
+{% endif %}
+tower = { version = "0.5", features = ["util"] }
+jsonschema = { version = "=0.66.1", default-features = false }
+{% if db == "sqlite" or db == "sqlite-postgres" or db == "sqlite-mysql" %}
+store-sqlite = { path = "../store-sqlite", version = "0.1.1" }
+{% endif %}
 sc-storage.workspace = true
 sc-runtime = { workspace = true, features = ["test-util"] }
 tempfile = "3"

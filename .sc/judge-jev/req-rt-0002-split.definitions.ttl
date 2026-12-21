@@ -1,0 +1,45 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d:  <urn:judge-jev:definition:> .
+@prefix a:  <urn:judge-jev:attachment:> .
+
+# REQ-RT-0002 split (REQ-RT-0002, 0035, 0036, 0037). Reused definitions attached here.
+a:rt0002s-rt0010-run-0002 a jj:Attachment ; jj:definition d:rt0010-run ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0002> .
+a:rt0002s-rt0010-run-0035 a jj:Attachment ; jj:definition d:rt0010-run ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0035> .
+a:rt0002s-rt0010-run-0036 a jj:Attachment ; jj:definition d:rt0010-run ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0036> .
+a:rt0002s-rt0010-run-0037 a jj:Attachment ; jj:definition d:rt0010-run ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0037> .
+a:rt0002s-rt0006-root-0002 a jj:Attachment ; jj:definition d:rt0006-root ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0002> .
+a:rt0002s-rt0016-lock-0002 a jj:Attachment ; jj:definition d:rt0016-lock ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0002> .
+a:rt0002s-rt0016-lock-0035 a jj:Attachment ; jj:definition d:rt0016-lock ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0035> .
+a:rt0002s-rt0016-lock-0036 a jj:Attachment ; jj:definition d:rt0016-lock ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0036> .
+a:rt0002s-rt0007s-lockfile-0002 a jj:Attachment ; jj:definition d:rt0007s-lockfile ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0002> .
+a:rt0002s-rt0007s-lockfile-0037 a jj:Attachment ; jj:definition d:rt0007s-lockfile ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0037> .
+a:rt0002s-rt-n0001-sc-runtime-0002 a jj:Attachment ; jj:definition d:req-cron-0001-sc-runtime ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0002> .
+a:rt0002s-rt0016-stores-0035 a jj:Attachment ; jj:definition <urn:judge-jev:definition:rt0004split:stores-closure> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0035> .
+a:rt0002s-rt0016-stores-0036 a jj:Attachment ; jj:definition <urn:judge-jev:definition:rt0004split:stores-closure> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0036> .
+a:rt0002s-rt0016-stores-0037 a jj:Attachment ; jj:definition <urn:judge-jev:definition:rt0004split:stores-closure> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0037> .
+a:rt0002s-rt0009-listener-0035 a jj:Attachment ; jj:definition d:rt0009-listener ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0035> .
+a:rt0002s-rt0009-listener-0036 a jj:Attachment ; jj:definition d:rt0009-listener ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0036> .
+a:rt0002s-rt0005-rwc-0035 a jj:Attachment ; jj:definition d:rt0005-rwc ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0035> .
+a:rt0002s-rt0005-cleanup-0035 a jj:Attachment ; jj:definition d:rt0005-cleanup ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0035> .
+a:rt0002s-rt0007s-error-0036 a jj:Attachment ; jj:definition d:rt0007s-error ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0036> .
+a:rt0002s-rt0007s-error-0037 a jj:Attachment ; jj:definition d:rt0007s-error ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0037> .
+a:rt0002s-rt0007s-kindfn-0036 a jj:Attachment ; jj:definition d:rt0007s-kindfn ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0036> .
+a:rt0002s-rt0007s-kindfn-0037 a jj:Attachment ; jj:definition d:rt0007s-kindfn ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0037> .
+d:rt0002s-daemon a jj:Definition ; jj:term "sc-runtime daemon" ; jj:text "A long-running server process assembled and run by `run` of the crate sc-runtime." ; jj:source "docs/sc-runtime/requirements.md#REQ-RT-0002" ; jj:attachedTo a:rt0002s-daemon-0002 .
+a:rt0002s-daemon-0002 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0002> .
+d:rt0002s-oslock a jj:Definition ; jj:term "OS exclusive file lock" ; jj:text "A lock on an open file that the operating system grants to one process at a time and releases when that process ends." ; jj:source "docs/sc-runtime/requirements.md#REQ-RT-0002" ; jj:attachedTo a:rt0002s-oslock-0002 .
+a:rt0002s-oslock-0002 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0002> .
+d:rt0002s-trylock a jj:Definition ; jj:term "`std::fs::File::try_lock`" ; jj:text "The Rust standard-library method that tries to take an exclusive lock on an open file and returns at once with an error if another holder has it." ; jj:source "docs/sc-runtime/requirements.md#REQ-RT-0002" ; jj:attachedTo a:rt0002s-trylock-0002 .
+a:rt0002s-trylock-0002 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0002> .
+d:rt0002s-pid a jj:Definition ; jj:term "PID file" ; jj:text "A file in which a process writes its process id so that another process can read it to decide whether the first is running." ; jj:source "docs/sc-runtime/requirements.md#REQ-RT-0002" ; jj:attachedTo a:rt0002s-pid-0002 .
+a:rt0002s-pid-0002 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0002> .
+d:rt0002s-probe a jj:Definition ; jj:term "probe a port" ; jj:text "Try to connect to, or bind, a network port to find out whether another process is listening on it." ; jj:source "docs/sc-runtime/requirements.md#REQ-RT-0002" ; jj:attachedTo a:rt0002s-probe-0002 .
+a:rt0002s-probe-0002 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0002> .
+d:rt0002s-starterr a jj:Definition ; jj:term "startup error" ; jj:text "A failure of `run` after it takes the instance lock and before serving begins." ; jj:source "docs/sc-runtime/requirements.md#REQ-RT-0002" ; jj:attachedTo a:rt0002s-starterr-0035 .
+a:rt0002s-starterr-0035 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0035> .
+d:rt0002s-lockheld a jj:Definition ; jj:term "`LockHeld`" ; jj:text "The `RuntimeErrorKind` variant that `run` returns when another process holds the instance lock." ; jj:source "docs/sc-runtime/requirements.md#REQ-RT-0002" ; jj:attachedTo a:rt0002s-lockheld-0036 .
+a:rt0002s-lockheld-0036 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0036> .
+d:rt0002s-instfailed a jj:Definition ; jj:term "`InstanceFailed`" ; jj:text "The `RuntimeErrorKind` variant that `run` returns when the instance root or `daemon.lock` cannot be prepared and the lock is not held." ; jj:source "docs/sc-runtime/requirements.md#REQ-RT-0002" ; jj:attachedTo a:rt0002s-instfailed-0037 .
+a:rt0002s-instfailed-0037 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0037> .
+d:rt0002s-contention a jj:Definition ; jj:term "lock contention" ; jj:text "The case in which `daemon.lock` is opened but its lock cannot be taken because another process holds it." ; jj:source "docs/sc-runtime/requirements.md#REQ-RT-0002" ; jj:attachedTo a:rt0002s-contention-0037 .
+a:rt0002s-contention-0037 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0037> .

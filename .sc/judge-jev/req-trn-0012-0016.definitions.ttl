@@ -1,0 +1,26 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d:  <urn:judge-jev:definition:> .
+@prefix a:  <urn:judge-jev:attachment:> .
+
+d:trn12-appname-new a jj:Definition ; jj:term "`AppName::new`" ; jj:text "The validating constructor of `sc_transport::AppName`. It accepts a name of 1 to 64 bytes made only of ASCII letters, digits, `-` and `_`, and rejects every other name with `TransportError::InvalidName`." ; jj:source "crates/sc-transport/src/app_name.rs" ; jj:attachedTo a:trn12-appname-new .
+a:trn12-appname-new a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-TRN-0012> .
+
+d:trn14-test-hooks a jj:Definition ; jj:term "`test-hooks` feature" ; jj:text "The Cargo feature of `sc-transport` named `test-hooks`, listed in the `[features]` table of `crates/sc-transport/Cargo.toml`; it is off in the default build." ; jj:source "crates/sc-transport/Cargo.toml" ; jj:attachedTo a:trn14-test-hooks .
+a:trn14-test-hooks a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-TRN-0014> .
+
+d:trn14-request-timeout a jj:Definition ; jj:term "request timeout" ; jj:text "The limit on the whole request, from sending it to receiving its response; when it passes, the client returns `TransportError::TimedOut`." ; jj:source "crates/sc-transport/src/client.rs" ; jj:attachedTo a:trn14-request-timeout .
+a:trn14-request-timeout a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-TRN-0014> .
+
+d:trn15-assoc a jj:Definition ; jj:term "listener associated types" ; jj:text "The two public items `ListenerAddr` and `ListenerStream` of `sc-transport`, which are the `Addr` type and the boxed `Io` stream type of the `axum::serve::Listener` implementation for `Listener`." ; jj:source "crates/sc-transport/src/server.rs" ; jj:attachedTo a:trn15-assoc .
+a:trn15-assoc a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-TRN-0015> .
+
+a:trn16-test-hooks a jj:Attachment ; jj:definition d:trn14-test-hooks ; jj:record <urn:raptor:repo:sc-runtime#REQ-TRN-0016> .
+d:trn16-expiry a jj:Definition ; jj:term "`expiry`" ; jj:text "The future a test passes to `Client::get_with_test_expiry`; when it completes, the request ends." ; jj:source "crates/sc-transport/src/client.rs" ; jj:attachedTo a:trn16-expiry .
+a:trn16-expiry a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-TRN-0016> .
+
+d:trn6-down a jj:Definition ; jj:term "down-daemon failure" ; jj:text "The client cannot open a connection to the endpoint because the UDS socket file does not exist, because nothing listens on an existing UDS socket file (connection refused), or because the TCP connection is refused." ; jj:source "docs/sc-transport/requirements.md#REQ-TRN-0006" ; jj:attachedTo a:trn6-down .
+a:trn6-down a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-TRN-0006> .
+d:trn6-fields a jj:Definition ; jj:term "down-daemon fields" ; jj:text "The fields of `TransportError::DaemonNotRunning`: `code`, exactly the string `DAEMON.NOT_RUNNING`; `endpoint`, the endpoint passed to `Client::new`; and `cause`, the underlying connection error." ; jj:source "docs/sc-transport/requirements.md#REQ-TRN-0006" ; jj:attachedTo a:trn6-fields .
+a:trn6-fields a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-TRN-0006> .
+d:trn18-fields a jj:Definition ; jj:term "decode-failure fields" ; jj:text "The fields of `TransportError::ResponseDecode`: `status`, the HTTP status of the response; `cause`, the deserialisation error; and `body_preview`, a prefix of the response body." ; jj:source "docs/sc-transport/requirements.md#REQ-TRN-0018" ; jj:attachedTo a:trn18-fields .
+a:trn18-fields a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-TRN-0018> .

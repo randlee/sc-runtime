@@ -113,6 +113,14 @@ publish = true
 publish_order = 11
 wait_after_publish_seconds = 60
 verify_registry_visibility = true
+[[crates]]
+artifact = "sc-runtime-desktop"
+package = "sc-runtime-desktop"
+cargo_toml = "crates/sc-runtime-desktop/Cargo.toml"
+publish = true
+publish_order = 12
+wait_after_publish_seconds = 60
+verify_registry_visibility = true
 
 
 [[python_packages]]
@@ -138,3 +146,13 @@ credential_rehearsal_tag_input = "version"
 credential_rehearsal_inputs = { target = "testpypi", rehearsal_dispatch_ref = "true" }
 test_repository = "testpypi"
 production_repository = "pypi"
+
+
+
+
+[[npm_packages]]
+name = "sc-runtime-ui"
+source = "packages/sc-runtime-ui"
+[channels.npm]
+workflow = "npm-publish.yml"
+dispatch_inputs = { dry_run = "false" }

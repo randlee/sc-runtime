@@ -9,6 +9,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from tests.integration.generation.owned_process import FAILURE_GUARD
+
 ROOT = Path(__file__).resolve().parents[3]
 DRIVER = ROOT / "scripts" / "new_project.py"
 DASH = "—"
@@ -162,7 +164,7 @@ exit 0
                 text=True,
                 capture_output=True,
                 check=False,
-                timeout=10,
+                timeout=FAILURE_GUARD,
             )
         except subprocess.TimeoutExpired as exc:
             stdout = exc.stdout or ""
@@ -305,6 +307,44 @@ exit 0
         self.assertIn("[patch.crates-io]", text)
         for name in ("sc-config", "sc-transport", "sc-command", "sc-runtime"):
             self.assertIn(str((ROOT / "crates" / name).resolve().as_posix()), text)
+
+    def test_ui_assets_are_prebuilt_before_lint_when_required(self):
+        self.install_success_stubs()
+        self.stub("node", "#!/bin/sh\nexit 0\n")
+        self.stub("npm", "#!/bin/sh\nexit 0\n")
+        cases = (
+            ("none", False),
+            ("web", False),
+            ("web-desktop", False),
+            ("web", True),
+        )
+        for ui, mcp_app in cases:
+            with self.subTest(ui=ui, mcp_app=mcp_app):
+                self.log.unlink(missing_ok=True)
+                answers = {**self.base, "ui": ui, "mcp_app": mcp_app}
+                if ui != "none":
+                    answers["port"] = 45871
+                completed = self.invoke(
+                    extra_env={"SC_RUNTIME_RELEASE": "1"},
+                    answers=answers,
+                    dest_name=f"{ui}-{mcp_app}",
+                )
+                self.assertEqual(completed.returncode, 0, completed.stderr)
+                recipes = [
+                    line
+                    for line in self.log.read_text(encoding="utf-8").splitlines()
+                    if line.startswith("just ")
+                ]
+                self.assertEqual(
+                    recipes,
+                    [
+                        "just setup",
+                        "just lint",
+                        "just test",
+                        "just build-cli",
+                        "just build-daemon",
+                    ],
+                )
 
     def test_values_failure_stops_before_cargo(self):
         self.install_success_stubs()

@@ -34,6 +34,17 @@ def owned_check_output(args, **kwargs):
     return run_owned(args, capture_output=True, check=True, **kwargs).stdout
 
 
+def without_ui_build_artifacts(files):
+    """Drop ignored npm install and Vite outputs from source comparisons."""
+    return {
+        name: digest
+        for name, digest in files.items()
+        if "node_modules" not in Path(name).parts
+        and Path(name).parts != ("ui", "package-lock.json")
+        and not (Path(name).parts[:2] == ("ui", "dist"))
+    }
+
+
 def capture_until_eof(source, output, expected, readiness):
     """Copy the owned pipe until EOF and report the exact bound line or EOF."""
     found = False
@@ -203,13 +214,13 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
             "production_http_writes_jsonl_and_releases_handles",
         )
 
-    def test_agent_error_inventory(self):
+    def test_agent_error_inventory_covers_startup_and_shutdown(self):
         app, package = self.generated_app()
         self.run_generated_test(
             app,
             package,
             ["--lib"],
-            "agent_error::tests::operation_remains_primary_and_shutdown_only_fails_success",
+            "composition::startup_tests::observability_shutdown_failure_remains_visible_with_or_without_primary",
         )
         self.run_generated_test(
             app,
@@ -256,7 +267,25 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
         self.assertEqual(len(actual), len(set(actual)))
         self.assertIn("sqlite-mcp.json", fixtures)
 
-    def test_sqlite_mcp_no_edits_sequence(self):
+    def test_generated_ui_test_workflows_export_node_path(self):
+        fixture_workflow = (ROOT / ".github/workflows/template.yml").read_text()
+        fixture_job = fixture_workflow.split("  generate:\n", 1)[1].split(
+            "  plain-cargo-generate:\n", 1
+        )[0]
+        self.assertIn("Install Node for UI fixtures", fixture_job)
+        self.assertIn("if: contains(matrix.fixture, 'ui')", fixture_job)
+        self.assertIn(
+            'echo "SC_UI_NODE=$(command -v node)" >> "$GITHUB_ENV"', fixture_job
+        )
+
+        generated_workflow = (ROOT / "template/.github/workflows/ci.yml").read_text()
+        test_step = generated_workflow.split("      - name: Test\n", 1)[1].split(
+            "      - name: Audit\n", 1
+        )[0]
+        self.assertIn("if [[ -f ui/package.json ]]", test_step)
+        self.assertIn('export SC_UI_NODE="$(command -v node)"', test_step)
+
+    def test_sqlite_ui_mcp_no_edits_sequence(self):
         real_just = shutil.which("just")
         self.assertIsNotNone(real_just)
         with tempfile.TemporaryDirectory(prefix="sc-runtime-no-edits-") as temp:
@@ -287,7 +316,7 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
                     "new",
                     str(app),
                     "--var-file",
-                    "wizard/fixtures/sqlite-mcp.json",
+                    "wizard/fixtures/sqlite-ui-web.json",
                 ],
                 cwd=ROOT,
                 env=env,
@@ -300,24 +329,75 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
                 [record["recipe"] for record in records],
                 [
                     [name]
-                    for name in ("setup", "lint", "test", "build-cli", "build-daemon")
+                    for name in (
+                        "tbls-install",
+                        "setup",
+                        "lint",
+                        "ui-install",
+                        "ui-types",
+                        "ui-build",
+                        "schema-check",
+                        "test",
+                        "build-cli",
+                        "build-daemon",
+                    )
                 ],
             )
-            baseline = records[0]["before"]
+            baseline = records[1]["before"]
             self.assertTrue(baseline)
-            # Cargo may create a lockfile during lint when the template has
-            # none. Once created, it too must stay unchanged.
-            generated_lock = None
-            for record in records:
+            tbls = str(Path("tools") / "bin" / "tbls")
+            self.assertEqual(records[0]["before"], baseline)
+            self.assertEqual(set(records[0]["after"]) - set(baseline), {tbls})
+            self.assertEqual(
+                {
+                    name: digest
+                    for name, digest in records[0]["after"].items()
+                    if name != tbls
+                },
+                baseline,
+            )
+            setup_files = {
+                "Cargo.lock",
+                str(Path("api") / "openapi.json"),
+                str(Path("api") / "mcp-tools.json"),
+                tbls,
+            }
+            after_setup = records[1]["after"]
+            self.assertTrue(setup_files.isdisjoint(baseline))
+            self.assertEqual(set(after_setup) - set(baseline), setup_files)
+            self.assertEqual(
+                {
+                    name: digest
+                    for name, digest in after_setup.items()
+                    if name not in setup_files
+                },
+                baseline,
+            )
+            for moment in ("before", "after"):
+                self.assertEqual(records[2][moment], after_setup, records[2]["recipe"])
+            ui_installed = records[3]["after"]
+            self.assertEqual(records[3]["before"], after_setup)
+            self.assertIn("ui/node_modules/.package-lock.json", ui_installed)
+            self.assertIn("ui/package-lock.json", ui_installed)
+            ui_typed = records[4]["after"]
+            self.assertEqual(records[4]["before"], ui_installed)
+            self.assertIn("ui/src/api/types.ts", ui_typed)
+            ui_built_raw = records[5]["after"]
+            ui_built = without_ui_build_artifacts(ui_built_raw)
+            self.assertEqual(records[5]["before"], ui_installed)
+            self.assertIn("ui/src/api/types.ts", ui_built)
+            self.assertIn("ui/dist/index.html", ui_built_raw)
+            # The outer test recipe starts before its nested UI build. From
+            # schema-check onward, the generated source must stay byte-identical.
+            self.assertEqual(records[7]["before"], after_setup)
+            self.assertEqual(without_ui_build_artifacts(records[7]["after"]), ui_built)
+            for record in (records[6], *records[8:]):
                 for moment in ("before", "after"):
-                    current = dict(record[moment])
-                    if "Cargo.lock" not in baseline:
-                        lock = current.pop("Cargo.lock", None)
-                        if generated_lock is not None:
-                            self.assertEqual(lock, generated_lock, record["recipe"])
-                        elif lock is not None:
-                            generated_lock = lock
-                    self.assertEqual(baseline, current, record["recipe"])
+                    self.assertEqual(
+                        ui_built,
+                        without_ui_build_artifacts(record[moment]),
+                        record["recipe"],
+                    )
 
     def test_signal_guard_refuses_partial_markers(self):
         self.assertFalse(signal_test_enabled({}))
@@ -636,6 +716,7 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
                 "sc-invoke",
                 "monty-invoke",
                 "sc-cron",
+                "sc-runtime-desktop",
             ],
         )
         for crates in (declared, rendered):
@@ -728,7 +809,7 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
         self.assertEqual(
             [c["publish_order"] for c in crates], list(range(1, len(crates) + 1))
         )
-        self.assertEqual(len(crates), 11)
+        self.assertEqual(len(crates), 12)
         checks = {c["id"]: c["run"] for c in consumer["preflight_checks"]}
         self.assertEqual(
             checks["observability-registry-only"],

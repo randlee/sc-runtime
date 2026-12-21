@@ -25,7 +25,7 @@ on:
       - "evidence/*"
       - "triage/*"
   push:
-    branches: [develop, main, "integrate/**"]
+    branches: [develop, main]
 
 permissions:
   contents: read
@@ -45,9 +45,41 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  ci-scope:
+    name: Classify CI scope
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      runtime: ${{ steps.scope.outputs.runtime }}
+      sc_config: ${{ steps.scope.outputs.sc_config }}
+      public_api: ${{ steps.scope.outputs.public_api }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - id: scope
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          case "$EVENT_NAME" in
+            pull_request) range_start="$BASE_SHA" ;;
+            push) range_start="$BEFORE_SHA" ;;
+            *) range_start="" ;;
+          esac
+          if [[ -z "$range_start" || "$range_start" =~ ^0+$ ]] || ! git cat-file -e "$range_start^{commit}" 2>/dev/null; then
+            printf '%s\n' 'runtime=true' 'sc_config=true' 'public_api=true' >> "$GITHUB_OUTPUT"
+          else
+            python3 .github/scripts/ci_scope.py "$range_start" "$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+          fi
+
   live:
+    needs: ci-scope
+    if: ${{ github.event_name != 'pull_request' || needs.ci-scope.outputs.runtime == 'true' }}
     name: store-mysql live SQL
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     services:
       mysql:
@@ -68,13 +100,17 @@ jobs:
       REQUIRE_MYSQL: "1"
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Install Rust
-        uses: dtolnay/rust-toolchain@1.98.1
+        uses: dtolnay/rust-toolchain@7b25afce168f9439cf99dd4cfba0408820bf4d63 # 1.98.1
 
       - name: Resolve runtime crates from checkout
         run: python3 scripts/new_project.py --patch-checkout template
+
+      - name: Install pinned tbls
+        working-directory: template
+        run: python3 tools/tbls-install.py
 
       - name: Install sqlx-cli
         run: cargo install sqlx-cli --version 0.9.0 --locked --no-default-features --features mysql,mysql-rsa,rustls,sqlx-toml
