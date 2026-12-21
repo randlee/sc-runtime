@@ -9,12 +9,18 @@ const driverPort = process.env.SC_WEBDRIVER_PORT;
 assert.ok(driverPort, 'SC_WEBDRIVER_PORT must name the harness driver port');
 const driverUrl = new URL(`http://127.0.0.1:${driverPort}/`);
 const elementKey = 'element-6066-11e4-a52e-4f735466cecf';
+// Failure-only bound for one WebDriver request or in-page wait. Correct runs
+// finish on events; this only turns a hang into a named failure.
+const requestBound = 300_000;
 
 async function driverRequest(method: string, route: string, body?: unknown) {
   const response = await fetch(new URL(route.replace(/^\/+/, ''), driverUrl), {
     method,
+    signal: AbortSignal.timeout(requestBound),
     headers: body === undefined ? undefined : { 'content-type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
+  }).catch((error: unknown) => {
+    throw new Error(`DESKTOP.SMOKE_HUNG: WebDriver ${method} ${route} got no response`, { cause: error });
   });
   const payload = response.status === 204 ? {} : await response.json();
   const value = payload.value;
@@ -71,9 +77,9 @@ test(
     assert.equal(typeof sessionId, 'string', 'WebDriver did not return a session ID');
 
     try {
-      // WebDriver's default 30 s script timeout would put a deadline on the
-      // event-driven waitFor below; let only the test's hang backstop bound it.
-      await driverRequest('POST', `/session/${sessionId}/timeouts`, { script: 600_000 });
+      // WebDriver's default 30 s script timeout would race the event-driven
+      // waitFor below; raise it to the failure-only bound.
+      await driverRequest('POST', `/session/${sessionId}/timeouts`, { script: requestBound });
       await waitFor(sessionId, '[data-ready="true"]');
       const heading = await findElement(sessionId, 'h1');
       assert.equal(await driverRequest('GET', `/session/${sessionId}/element/${heading}/text`), 'Widgets');

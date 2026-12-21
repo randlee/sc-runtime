@@ -29,6 +29,6 @@ cargo build -p {{project-name}}-desktop
 target_dir=$(cargo metadata --no-deps --format-version 1 | python3 -c 'import json, sys; print(json.load(sys.stdin)["target_directory"])')
 export SC_DESKTOP_BINARY="$target_dir/debug/{{project-name}}-desktop"
 # tauri-driver emits no readiness event; trace the drivers' actual listen calls.
-# --seccomp-bpf stops tracees only on the traced calls, so tracing doesn't slow
-# the desktop app's daemon start (an untuned strace -f made it take ~26 s).
+# smoke_driver.py detaches strace once both drivers listen, so the desktop app
+# and its daemon start untraced (a traced start took about 26 s in CI).
 exec timeout 1800s xvfb-run -a python3 "$(dirname "$0")/smoke_driver.py"
