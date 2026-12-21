@@ -40,7 +40,7 @@ concurrency:
 jobs:
   ci-scope:
     name: Classify CI scope
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     outputs:
       runtime: ${{ steps.scope.outputs.runtime }}
     steps:
@@ -64,7 +64,7 @@ jobs:
 
   fixtures:
     name: list fixtures
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
       names: ${{ steps.list.outputs.names }}
@@ -82,7 +82,7 @@ jobs:
   generate:
     name: ${{ matrix.fixture }}
     needs: fixtures
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
       fail-fast: false
@@ -236,7 +236,7 @@ jobs:
   plain-cargo-generate:
     name: plain cargo generate
     needs: ci-scope
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
       - name: Documentation-only runtime skip
@@ -305,7 +305,7 @@ jobs:
     name: isolated signal lifecycle
     needs: ci-scope
     if: ${{ needs.ci-scope.outputs.runtime == 'true' }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
       SC_RUNTIME_GHA_EPHEMERAL_SIGNAL_TEST: '1'
