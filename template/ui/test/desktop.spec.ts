@@ -13,7 +13,6 @@ const elementKey = 'element-6066-11e4-a52e-4f735466cecf';
 async function driverRequest(method: string, route: string, body?: unknown) {
   const response = await fetch(new URL(route.replace(/^\/+/, ''), driverUrl), {
     method,
-    signal: AbortSignal.timeout(30_000),
     headers: body === undefined ? undefined : { 'content-type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
@@ -50,7 +49,10 @@ async function waitFor(sessionId: string, selector: string, text = '') {
 
 test(
   'desktop opens the shared screen and creates a widget through the Tauri bridge',
-  { timeout: 90_000 },
+  // Every wait below is event-driven (session creation returns once the window
+  // exists; waitFor resolves on a DOM mutation). This bound is a hang backstop
+  // only and never decides a correct run.
+  { timeout: 600_000 },
   async () => {
     const application = process.env.SC_DESKTOP_BINARY;
     assert.ok(application, 'SC_DESKTOP_BINARY must name the built desktop executable');

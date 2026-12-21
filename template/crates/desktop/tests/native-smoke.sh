@@ -29,6 +29,8 @@ cargo build -p {{project-name}}-desktop
 target_dir=$(cargo metadata --no-deps --format-version 1 | python3 -c 'import json, sys; print(json.load(sys.stdin)["target_directory"])')
 export SC_DESKTOP_BINARY="$target_dir/debug/{{project-name}}-desktop"
 # tauri-driver emits no readiness event; trace the drivers' actual listen calls.
+# --seccomp-bpf stops tracees only on the traced calls, so tracing doesn't slow
+# the desktop app's daemon start (an untuned strace -f made it take ~26 s).
 exec timeout 1800s xvfb-run -a python3 - <<'PYDRIVER'
 import os
 import re
@@ -37,7 +39,6 @@ import socket
 import subprocess
 import sys
 import threading
-from pathlib import Path
 
 
 def select_ports():
@@ -52,14 +53,13 @@ def select_ports():
 
 
 def stop(driver, reader):
+    # strace leads its own session (start_new_session) and runs with
+    # --kill-on-exit, so killing the group ends tauri-driver, WebKitWebDriver
+    # and the desktop app with it. A survivor would keep the pipe open and
+    # hang reader.join() until the outer timeout.
     try:
-        children = Path(f'/proc/{driver.pid}/task/{driver.pid}/children').read_text().split()
-        for child in children:
-            try:
-                os.kill(int(child), signal.SIGTERM)
-            except ProcessLookupError:
-                pass
-    except FileNotFoundError:
+        os.killpg(driver.pid, signal.SIGKILL)
+    except ProcessLookupError:
         pass
     driver.wait()
     reader.join()
@@ -68,7 +68,7 @@ def stop(driver, reader):
 while True:
     port, native_port = select_ports()
     driver = subprocess.Popen(
-        ['strace', '-f', '-yy', '-e', 'trace=execve,bind,listen', 'tauri-driver',
+        ['strace', '-f', '--seccomp-bpf', '--kill-on-exit', '-yy', '-e', 'trace=execve,bind,listen', 'tauri-driver',
          '--port', str(port), '--native-port', str(native_port),
          '--native-driver', '/usr/bin/WebKitWebDriver'],
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
