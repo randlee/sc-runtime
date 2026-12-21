@@ -1,0 +1,27 @@
+{
+  "reviewer": "quality-mgr",
+  "mode": "conservative",
+  "scope": [
+    "phase-j wave 12 (run-phase-j.306), read-only; gates not run by QA (runs validates)"
+  ],
+  "frozen_head": "21379fc417481ad41803a3071e3beba795d66b28",
+  "crates": [
+    {
+      "crate": "sc-runtime",
+      "limit": 1235,
+      "lines": 1254
+    },
+    {
+      "crate": "sc-runtime-desktop",
+      "limit": 180,
+      "lines": 217
+    },
+    {
+      "crate": "sc-transport",
+      "limit": 1024,
+      "lines": 960
+    }
+  ],
+  "findings": [],
+  "net_line_delta": 0
+}
