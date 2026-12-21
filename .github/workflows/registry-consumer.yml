@@ -1,0 +1,135 @@
+name: Registry consumer
+
+# Post-publication proof that a project generated from a release tag builds,
+# tests and runs its UI using only crates.io and npm. `just new --release`
+# skips the checkout [patch.crates-io] and the file: rewrite of sc-runtime-ui,
+# so every sc-runtime dependency resolves from the registries.
+#
+# Consumer: the publisher dispatches it with the release tag once every channel
+# has published. Gate: a release (0.7.0 first) is not done until this is green.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published release tag (vX.Y.Z)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: registry-consumer-${{ inputs.tag }}
+  cancel-in-progress: true
+
+jobs:
+  consumer:
+    name: ${{ matrix.fixture }} from registries
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        fixture: [sqlite-mcp.json, sqlite-ui-web.json, sqlite-ui-desktop-mcp-app.json]
+    steps:
+      - name: Checkout release tag
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ inputs.tag }}
+
+      - name: Require a published release
+        uses: ./.github/actions/verify-published-release
+        with:
+          release_tag: ${{ inputs.tag }}
+
+      - name: Require every pinned version on its registry
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          version="${TAG#v}"
+          missing=()
+          for crate in $(python3 -c 'import tomllib; m = tomllib.load(open("release/publish-artifacts.toml", "rb")); print(" ".join(c["package"] for c in m.get("crates", []) if c.get("package")))'); do
+            status=$(curl -s -o /dev/null -w '%{http_code}' --retry 5 --retry-all-errors --retry-delay 5 \
+              -A 'sc-runtime-registry-consumer' "https://crates.io/api/v1/crates/${crate}/${version}")
+            [[ "$status" == 200 ]] || missing+=("crates.io:${crate}@${version}")
+          done
+          status=$(curl -s -o /dev/null -w '%{http_code}' --retry 5 --retry-all-errors --retry-delay 5 \
+            "https://registry.npmjs.org/sc-runtime-ui/${version}")
+          [[ "$status" == 200 ]] || missing+=("npm:sc-runtime-ui@${version}")
+          if (( ${#missing[@]} )); then
+            printf 'RELEASE.REGISTRY_MISSING: %s\n' "${missing[@]}" >&2
+            exit 1
+          fi
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@7b25afce168f9439cf99dd4cfba0408820bf4d63 # 1.98.1
+        with:
+          components: rustfmt, clippy
+
+      - name: Install just
+        uses: extractions/setup-just@dd310ad5a97d8e7b41793f8ef055398d51ad4de6 # v2
+        with:
+          just-version: '1.58.0'
+
+      - name: Install jsonschema
+        run: python3 -m pip install -r requirements-generation.txt
+
+      - name: Install generation tools
+        uses: ./.github/actions/rust-build-cache
+        with:
+          namespace: registry-consumer-${{ matrix.fixture }}
+          toolchains: 1.98.1
+
+      - name: Install Node for UI fixtures
+        if: contains(matrix.fixture, 'ui')
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+
+      - name: Set UI node path
+        if: contains(matrix.fixture, 'ui')
+        run: echo "SC_UI_NODE=$(command -v node)" >> "$GITHUB_ENV"
+
+      - name: Install native desktop dependencies
+        if: contains(matrix.fixture, 'ui-desktop')
+        run: bash template/crates/desktop/tests/native-smoke.sh install
+
+      - name: Generate from registries
+        env:
+          SC_RUNTIME_RELEASE: '1'
+        run: just new "$RUNNER_TEMP/app" --var-file "wizard/fixtures/${{ matrix.fixture }}" --release
+
+      - name: Consumer recipes
+        working-directory: ${{ runner.temp }}/app
+        run: |
+          set -euo pipefail
+          just setup
+          just lint
+          just test
+          just build-cli
+          just build-daemon
+
+      # After the recipes: Cargo.lock and ui/package-lock.json now exist.
+      - name: Require exact, unyanked registry resolution
+        env:
+          TAG: ${{ inputs.tag }}
+        run: python3 scripts/check_registry_consumer.py "$RUNNER_TEMP/app" "${TAG#v}"
+
+      - name: Install Playwright browser
+        if: contains(matrix.fixture, 'ui')
+        working-directory: ${{ runner.temp }}/app
+        run: npm --prefix ui exec playwright -- install --with-deps chromium
+
+      - name: UI e2e
+        if: contains(matrix.fixture, 'ui')
+        working-directory: ${{ runner.temp }}/app
+        env:
+          SC_RUNTIME_EPHEMERAL_CI: "1"
+        run: npm --prefix ui run test:e2e
+
+      - name: Native desktop smoke
+        if: contains(matrix.fixture, 'ui-desktop')
+        working-directory: ${{ runner.temp }}/app
+        run: bash crates/desktop/tests/native-smoke.sh
