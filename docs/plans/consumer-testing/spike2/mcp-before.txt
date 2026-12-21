@@ -1,0 +1,211 @@
+warning: excluded package(s) `mcp0-desktop` not found in workspace `/private/tmp/claude-501/s/280931043575/scratchpad/apps/mcp0`
+warning: patch `sc-config-py v0.7.0 (/Users/randlee/github/sc-runtime-worktrees/spike/consumer-testing-2/crates/sc-config-py)` was not used in the crate graph
+warning: patch `sc-cron-sqlite-tests v0.7.0 (/Users/randlee/github/sc-runtime-worktrees/spike/consumer-testing-2/crates/sc-cron-sqlite-tests)` was not used in the crate graph
+warning: patch `sc-runtime-db-sqlite v0.7.0 (/Users/randlee/github/sc-runtime-worktrees/spike/consumer-testing-2/crates/sc-runtime-db-sqlite)` was not used in the crate graph
+warning: patch `sc-runtime-db-sqlx v0.7.0 (/Users/randlee/github/sc-runtime-worktrees/spike/consumer-testing-2/crates/sc-runtime-db-sqlx)` was not used in the crate graph
+warning: patch `sc-runtime-desktop v0.7.0 (/Users/randlee/github/sc-runtime-worktrees/spike/consumer-testing-2/crates/sc-runtime-desktop)` was not used in the crate graph
+help: Check that the patched package version and available features are compatible
+      with the dependency requirements. If the patch has a different version from
+      what is locked in the Cargo.lock file, run `cargo update` to use the new
+      version. This may also occur with an optional dependency that is not enabled.
+   Compiling mcp0-api-types v0.1.1 (/private/tmp/claude-501/s/280931043575/scratchpad/apps/mcp0/crates/api-types)
+   Compiling mcp0-service v0.1.1 (/private/tmp/claude-501/s/280931043575/scratchpad/apps/mcp0/crates/service)
+   Compiling mcp0-cli v0.1.1 (/private/tmp/claude-501/s/280931043575/scratchpad/apps/mcp0/crates/cli)
+   Compiling mcp0-daemon v0.1.1 (/private/tmp/claude-501/s/280931043575/scratchpad/apps/mcp0/crates/daemon)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 8.96s
+     Running unittests src/lib.rs (/private/tmp/claude-501/s/280931043575/scratchpad/target/debug/deps/api_types-21781d353f9cc9f6)
+
+running 7 tests
+test tests::widget_name_validates_create_but_decodes_existing_names ... ok
+test tests::widget_id_rejects_oversize_blank_and_odd_bytes ... ok
+test cron::tests::derived_cron_output_preserves_the_openapi_schema ... ok
+test cron::tests::cron_timeout_uses_standard_duration_serialization ... ok
+test tests::widget_schema_limits_and_error_text_match_constants ... ok
+test cron::tests::cron_add_keeps_0_6_flags ... ok
+test description_tests::skipped_field_is_absent_from_each_surface ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (/private/tmp/claude-501/s/280931043575/scratchpad/target/debug/deps/cli-57f8929ff00e9ef2)
+
+running 10 tests
+test tests::this_process_has_no_sibling_daemon ... ok
+test tests::exec_io_error_names_the_path ... ok
+test operation_tests::every_name_constant_has_a_command ... ok
+test tests::unresolved_daemon_path_has_null_path ... ok
+test tests::missing_sibling_daemon_is_coded ... ok
+test tests::unknown_flag_uses_the_usage_code ... ok
+test tests::general_db_off_omits_delete_commands ... ok
+test tests::daemon_start_records_json ... ok
+test operation_tests::help_openapi_mcp_descriptions_equal ... ok
+test report_only_tests::report_only_keeps_an_injected_daemon_down_report ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/main.rs (/private/tmp/claude-501/s/280931043575/scratchpad/target/debug/deps/mcp0-adb32b9bf421ebca)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/config_failure.rs (/private/tmp/claude-501/s/280931043575/scratchpad/target/debug/deps/config_failure-b3d744e0c2cd7eab)
+
+running 1 test
+test malformed_config_is_stderr_and_missing_config_uses_default_transport ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.21s
+
+     Running tests/transport_json.rs (/private/tmp/claude-501/s/280931043575/scratchpad/target/debug/deps/transport_json-1a0f2f682544149d)
+
+running 10 tests
+test invalid_endpoint_vector ... ok
+test invalid_name_vector ... ok
+test bind_vector ... ok
+test request_vector ... ok
+test endpoint_busy_vector ... ok
+test not_a_socket_vector ... ok
+test daemon_not_running_vector ... ok
+test response_decode_vector ... ok
+
+running 1 test
+test instance_root_unavailable_vector ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.00s
+
+test instance_root_unavailable_vector ... ok
+test timed_out_vector ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.00s
+
+     Running tests/widget.rs (/private/tmp/claude-501/s/280931043575/scratchpad/target/debug/deps/widget-ca850fe680266623)
+
+running 4 tests
+test report_only_does_not_create_daemon_artifacts ... ok
+test cli_keeps_unknown_envelope_content ... ok
+test cli_rejects_what_server_rejects ... ok
+test create_and_get_match_across_rest_and_cli ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/widget_mcp.rs (/private/tmp/claude-501/s/280931043575/scratchpad/target/debug/deps/widget_mcp-de5fcc774f9bfa51)
+
+running 1 test
+test create_and_get_match_across_rest_mcp_and_cli ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running unittests src/lib.rs (/private/tmp/claude-501/s/280931043575/scratchpad/target/debug/deps/daemon-3fc416e5b6b1228c)
+
+running 23 tests
+test composition::readiness_tests::reports_bound_tcp_address_and_unix_socket ... ok
+test composition::startup_tests::ui_dir_relative_from_env_is_refused ... ok
+test composition::startup_tests::ui_dir_relative_resolves_against_config_file ... ok
+test composition::startup_tests::ui_dir_current_directory_failure_has_its_own_code ... ok
+test agent_error::tests::operation_remains_primary_and_shutdown_only_fails_success ... ok
+test agent_error::tests::empty_transport_subjects_omit_the_separator_in_agent_text ... ok
+test agent_error::tests::structured_runtime_and_transport_errors_keep_exact_library_recovery ... ok
+test composition::startup_tests::absolute_ui_dir_does_not_need_current_directory ... ok
+test observability::adapter_tests::panic_mapping_is_fixed_and_value_free ... ok
+test observability::adapter_tests::fixture_kill_spawn_failure_is_reported_after_target_completion ... ok
+test observability::adapter_tests::fixture_already_exited_does_not_claim_a_kill ... ok
+test mcp::tests::initialize_advertises_tools_and_only_the_selected_view ... ok
+test observability::adapter_tests::fixture_completion_failure_retains_the_kill_error ... ok
+test observability::adapter_tests::fixture_join_preserves_the_original_panic_payload ... ok
+test observability::adapter_tests::forwards_real_events_and_native_shutdown_error ... ok
+test observability::adapter_tests::real_try_log_unwind_becomes_fixed_error_without_payload ... ok
+test composition::startup_tests::endpoint_resolution_does_not_create_instance_directory ... ok
+test composition::startup_tests::configuration_layers_preserve_defaults_local_file_and_explicit_environment ... ok
+test ops::tests::ops_build_succeeds ... ok
+test ops::openapi_paths_omit_general_delete ... ok
+
+running 1 test
+
+running 1 test
+test observability::adapter_tests::fixture_guard_kills_and_reaps_ready_child ... ok
+test observability::adapter_tests::saturated_real_queue_rejects_without_waiting_for_sink ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 22 filtered out; finished in 0.03s
+
+test observability::adapter_tests::saturated_real_queue_rejects_without_waiting_for_sink ... ok
+
+thread 'sc-observability-writer' (330281837) panicked at crates/daemon/src/observability_adapter_tests.rs:412:9:
+test-only sink panic terminates the actual writer
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test observability::adapter_tests::disconnected_writer_preserves_native_error_context_and_classification ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 22 filtered out; finished in 0.04s
+
+test observability::adapter_tests::disconnected_writer_preserves_native_error_context_and_classification ... ok
+
+test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running unittests src/main.rs (/private/tmp/claude-501/s/280931043575/scratchpad/target/debug/deps/mcp0_daemon-244bc60c4ef23156)
+
+running 3 tests
+test tests::config_startup_uses_each_library_code_once ... ok
+test tests::runtime_failure_before_stores_releases_handles_without_waiting_for_worker ... ok
+test tests::lock_loser_does_not_open_database ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/api_snapshots.rs (/private/tmp/claude-501/s/280931043575/scratchpad/target/debug/deps/api_snapshots-9e3272f313927974)
+
+running 3 tests
+test no_empty_descriptions ... ok
+test committed_tools_match_code ... ok
+test committed_openapi_matches_code ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/logging_config.rs (/private/tmp/claude-501/s/280931043575/scratchpad/target/debug/deps/logging_config-6290cd8cbdd3f104)
+
+running 1 test
+test logging_config_accepts_logsettings_json ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/observability.rs (/private/tmp/claude-501/s/280931043575/scratchpad/target/debug/deps/observability-eb1a10931900ccb7)
+
+running 1 test
+test production_http_writes_jsonl_and_releases_handles ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/response_schema.rs (/private/tmp/claude-501/s/280931043575/scratchpad/target/debug/deps/response_schema-53e94075f59a4e63)
+
+running 1 test
+test every_route_response_matches_declared_schema ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running unittests src/lib.rs (/private/tmp/claude-501/s/280931043575/scratchpad/target/debug/deps/service-1554f1deccf863d0)
+
+running 1 test
+test tests::delete_does_not_reuse_widget_ids ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests api_types
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests cli
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests daemon
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests service
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

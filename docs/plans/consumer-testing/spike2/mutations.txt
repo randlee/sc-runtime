@@ -1,0 +1,58 @@
+=== M1 case for cron.list removed (equivalent to a new route with no case)
+test contract::unknown_path_is_not_found ... ok
+test contract::health_is_liveness ... ok
+test contract::openapi_omits_absent ... ok
+test contract::descriptions_are_not_empty ... ok
+test contract::op_coverage ... FAILED
+test contract::malformed_bodies_are_client_errors ... ok
+test contract::envelope_contract ... ok
+thread 'contract::op_coverage' (330192574) panicked at /Users/randlee/github/sc-runtime-worktrees/spike/consumer-testing-2/crates/sc-runtime/src/testing/contract.rs:103:5:
+operations without a case: ["cron.list"]; cases for unregistered operations: []
+test result: FAILED. 6 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+=== M2 wrong error code
+test contract::envelope_contract ... FAILED
+thread 'contract::envelope_contract' (330193527) panicked at /Users/randlee/github/sc-runtime-worktrees/spike/consumer-testing-2/crates/sc-runtime/src/testing/contract.rs:167:13:
+assertion `left == right` failed: /ops/widget.get: status 404 body {"version":"1","ok":false,"data":null,"error":{"kind":"not_found","code":"WIDGET.NOT_FOUND","message":"the id is not in the store","details":{"cause":"the id is not in the store"},"suggested_action":"create the widget, then get the returned id"}}
+  left: String("WIDGET.NOT_FOUND")
+ right: "WIDGET.WRONG"
+test result: FAILED. 6 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+=== M3 wrong error kind
+test contract::envelope_contract ... FAILED
+thread 'contract::envelope_contract' (330194235) panicked at /Users/randlee/github/sc-runtime-worktrees/spike/consumer-testing-2/crates/sc-runtime/src/testing/contract.rs:157:13:
+assertion `left == right` failed: /ops/widget.get: status 404 body {"version":"1","ok":false,"data":null,"error":{"kind":"not_found","code":"WIDGET.NOT_FOUND","message":"the id is not in the store","details":{"cause":"the id is not in the store"},"suggested_action":"create the widget, then get the returned id"}}
+  left: 404
+ right: 400
+test result: FAILED. 6 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+=== M4 real new route widget.peek registered, no case
+test contract::op_coverage ... FAILED
+test contract::malformed_bodies_are_client_errors ... ok
+test contract::envelope_contract ... ok
+--
+operations without a case: ["widget.peek"]; cases for unregistered operations: []
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+--
+test result: FAILED. 6 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+error: test failed, to rerun pass `-p sup-daemon --test contract`
+=== M5 doc comment removed from CreateWidget
+test contract::descriptions_are_not_empty ... FAILED
+missing description for /ops/widget.create
+test result: FAILED. 6 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+error: test failed, to rerun pass `-p sup-daemon --test contract`
+=== M6 stub answers instead of never answering (timed_out_vector)
+test timed_out_vector ... FAILED
+
+--
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.00s
+
+--
+thread 'timed_out_vector' (330218897) panicked at crates/cli/tests/transport_json.rs:106:54:
+timeout: Object {}
+--
+test result: FAILED. 9 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+=== M7 /ready description removed
+test contract::descriptions_are_not_empty ... FAILED
+missing description for /ready
+test result: FAILED. 6 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s

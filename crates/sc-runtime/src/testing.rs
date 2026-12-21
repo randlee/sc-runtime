@@ -25,6 +25,18 @@ use crate::builder::DaemonBuilder;
 use crate::error::RuntimeError;
 use crate::shutdown::RunControl;
 
+mod contract;
+mod harness;
+mod macros;
+mod stub;
+
+pub use contract::{
+    Case, Expect, check_case, check_descriptions, check_health, check_malformed_bodies,
+    check_op_coverage, check_openapi, check_unknown_path, run_cases,
+};
+pub use harness::{HarnessResponse, RouterHarness, block_on};
+pub use stub::{DaemonStub, RecordedRequest, StubScript};
+
 type Serving = Result<Endpoint, RuntimeError>;
 
 #[cfg(test)]

@@ -65,13 +65,13 @@ type McpMount<S> = Box<dyn FnOnce(axum::Router, S, CancellationToken) -> axum::R
 /// `run` is not available before `stores` and `routes`.
 pub struct DaemonBuilder<Phase, S = (), StoresFn = (), RoutesFn = ()> {
     app: AppName,
-    config: DaemonConfig,
-    stores: StoresFn,
-    routes: RoutesFn,
+    pub(crate) config: DaemonConfig,
+    pub(crate) stores: StoresFn,
+    pub(crate) routes: RoutesFn,
     /// Erased inside `mcp` so the public builder does not grow a public trait.
-    mount: Option<McpMount<S>>,
+    pub(crate) mount: Option<McpMount<S>>,
     control: RunControl,
-    shutdown: CancellationToken,
+    pub(crate) shutdown: CancellationToken,
     pub(crate) logger: SharedCanonicalLog,
     _phase: PhantomData<fn() -> (Phase, S)>,
 }
@@ -333,18 +333,15 @@ where
             tokio::pin!(stopping);
             let (router, listener) = async {
                 *retained_instance = Some(lock::acquire(&root)?);
-                let stores = stores().await?;
-                *stores_for_cleanup = Some(stores.clone());
-                let router =
-                    router::with_runtime_routes(routes(stores.clone()), mount.is_some(), &drain)?;
-                let router = match mount {
-                    Some(mount) => mount(router, stores, drain.clone()),
-                    None => router,
-                };
-                let router = config
-                    .ui_dir
-                    .iter()
-                    .fold(router, |router, dir| router::with_ui(router, dir));
+                let router = assemble(
+                    stores,
+                    routes,
+                    mount,
+                    config.ui_dir.as_deref(),
+                    &drain,
+                    stores_for_cleanup,
+                )
+                .await?;
                 let listener = sc_transport::bind(&endpoint)
                     .await
                     .map_err(|err| RuntimeError::from_transport(TransportStep::Bind, err))?;
@@ -373,6 +370,54 @@ where
     }
 }
 
+type Mount<S> = McpMount<S>;
+
+/// Opens stores, builds the project routes, adds the reserved routes, mounts
+/// MCP and serves the built UI: everything the router holds before it is bound.
+///
+/// `run` and the in-process test harness call this one function, so the router
+/// under test is the router production serves. `retained` receives a clone of
+/// the stores so the caller can keep them alive until cleanup.
+pub(crate) async fn assemble<S, FStores, Fut, FRoutes>(
+    stores: FStores,
+    routes: FRoutes,
+    mount: Option<Mount<S>>,
+    ui_dir: Option<&Path>,
+    drain: &CancellationToken,
+    retained: &mut Option<S>,
+) -> Result<axum::Router, RuntimeError>
+where
+    S: Clone + Send + Sync + 'static,
+    FStores: FnOnce() -> Fut + Send + 'static,
+    Fut: Future<Output = Result<S, RuntimeError>> + Send + 'static,
+    FRoutes: FnOnce(S) -> OpenApiRouter + Send + 'static,
+{
+    let stores = stores().await?;
+    *retained = Some(stores.clone());
+    let router = router::with_runtime_routes(routes(stores.clone()), mount.is_some(), drain)?;
+    let router = match mount {
+        Some(mount) => mount(router, stores, drain.clone()),
+        None => router,
+    };
+    Ok(ui_dir
+        .iter()
+        .fold(router, |router, dir| router::with_ui(router, dir)))
+}
+
+/// Request timeout, host check, request-id stamping and metrics: the layers `serve` adds.
+pub(crate) fn with_production_layers(
+    router: axum::Router,
+    request_limit: std::time::Duration,
+    drain_token: CancellationToken,
+    drain: std::time::Duration,
+    allowed_hosts: Vec<axum::http::uri::Authority>,
+    logger: SharedCanonicalLog,
+) -> axum::Router {
+    let router = router::with_request_timeout(router, request_limit, drain_token, drain);
+    let router = router::with_host_check(router, allowed_hosts);
+    router::with_request_tracking(router, router::RequestMetrics::default(), logger)
+}
+
 async fn serve(
     router: axum::Router,
     listener: sc_transport::Listener,
@@ -393,11 +438,15 @@ async fn serve(
         let _ = gate.await;
     }
     let drain = control.drain;
-    let metrics = router::RequestMetrics::default();
     let (request_limit, serve_bound) = deadline_limits(control);
-    let router = router::with_request_timeout(router, request_limit, drain_token.clone(), drain);
-    let router = router::with_host_check(router, allowed_hosts);
-    let router = router::with_request_tracking(router, metrics, logger);
+    let router = with_production_layers(
+        router,
+        request_limit,
+        drain_token.clone(),
+        drain,
+        allowed_hosts,
+        logger,
+    );
     #[cfg(test)]
     let router = if let Some(control) = control.drain_test.take() {
         router.layer(axum::Extension(control))

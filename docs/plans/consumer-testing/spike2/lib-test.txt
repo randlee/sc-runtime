@@ -1,0 +1,334 @@
+   Compiling libc v0.2.191
+   Compiling memchr v2.8.3
+   Compiling itoa v1.0.18
+   Compiling serde_core v1.0.229
+   Compiling pin-project-lite v0.2.19
+   Compiling futures-core v0.3.34
+   Compiling bytes v1.12.1
+   Compiling once_cell v1.21.4
+   Compiling smallvec v1.16.4
+   Compiling zerofrom v0.1.8
+   Compiling stable_deref_trait v1.2.1
+   Compiling cfg-if v1.0.5
+   Compiling errno v0.3.14
+   Compiling yoke v0.8.4
+   Compiling futures-sink v0.3.34
+   Compiling signal-hook-registry v1.4.8
+   Compiling mio v1.2.4
+   Compiling socket2 v0.6.5
+   Compiling zmij v1.0.23
+   Compiling percent-encoding v2.3.2
+   Compiling tokio v1.54.1
+   Compiling zerovec v0.11.9
+   Compiling futures-channel v0.3.34
+   Compiling http v1.5.0
+   Compiling serde v1.0.229
+   Compiling serde_json v1.0.157
+   Compiling slab v0.4.12
+   Compiling futures-io v0.3.34
+   Compiling futures-task v0.3.34
+   Compiling http-body v1.1.0
+   Compiling futures-util v0.3.34
+   Compiling rand_core v0.10.1
+   Compiling tracing-core v0.1.36
+   Compiling log v0.4.35
+   Compiling getrandom v0.4.3
+   Compiling tracing v0.1.44
+   Compiling tinystr v0.8.5
+   Compiling litemap v0.8.3
+   Compiling utf_types v1.0.0
+   Compiling writeable v0.6.4
+   Compiling tower-service v0.3.3
+   Compiling utf8_iter v1.1.0
+   Compiling icu_locale_core v2.4.0
+   Compiling http-body-util v0.1.5
+   Compiling zerotrie v0.2.5
+   Compiling potential_utf v0.1.6
+   Compiling equivalent v1.0.3
+   Compiling allocator-api2 v0.2.22
+   Compiling foldhash v0.2.0
+   Compiling icu_provider v2.4.0
+   Compiling icu_collections v2.4.0
+   Compiling form_urlencoded v1.2.3
+   Compiling hashbrown v0.17.1
+   Compiling sync_wrapper v1.0.2
+   Compiling httpdate v1.0.3
+   Compiling tower-layer v0.3.3
+   Compiling mime v0.3.17
+   Compiling try-lock v0.2.5
+   Compiling ref-cast v1.0.27
+   Compiling httparse v1.10.1
+   Compiling want v0.3.2
+   Compiling icu_properties_data v2.4.0
+   Compiling icu_normalizer_data v2.4.0
+   Compiling atomic-waker v1.1.2
+   Compiling base64 v0.23.1
+   Compiling typenum v1.20.1
+   Compiling icu_properties v2.4.0
+   Compiling hyper v1.12.0
+   Compiling icu_normalizer v2.4.0
+   Compiling hybrid-array v0.4.15
+   Compiling tower v0.5.3
+   Compiling ipnet v2.12.2
+   Compiling unicase v2.10.0
+   Compiling idna_adapter v1.2.2
+   Compiling mime_guess v2.0.5
+   Compiling num-traits v0.2.19
+   Compiling hyper-util v0.1.21
+   Compiling zerocopy v0.8.66
+   Compiling tokio-util v0.7.20
+   Compiling regex-syntax v0.8.12
+   Compiling bitflags v2.13.2
+   Compiling ryu v1.0.23
+   Compiling scopeguard v1.2.0
+   Compiling serde_urlencoded v0.7.1
+   Compiling lock_api v0.4.14
+   Compiling idna v1.1.0
+   Compiling parking_lot_core v0.9.12
+   Compiling block-buffer v0.12.1
+   Compiling crypto-common v0.2.2
+   Compiling axum-core v0.5.6
+   Compiling indexmap v2.14.2
+   Compiling ahash v0.8.16
+   Compiling serde_path_to_error v0.1.20
+   Compiling aho-corasick v1.1.5
+   Compiling borrow-or-share v0.2.4
+   Compiling const-oid v0.10.3
+   Compiling matchit v0.8.4
+   Compiling digest v0.11.3
+   Compiling fluent-uri v0.4.1
+   Compiling thiserror v2.0.21
+   Compiling axum v0.8.9
+   Compiling url v2.5.9
+   Compiling regex-automata v0.4.19
+   Compiling parking_lot v0.12.5
+   Compiling unicode-general-category v1.1.0
+   Compiling futures-executor v0.3.34
+   Compiling chacha20 v0.10.2
+   Compiling deranged v0.5.9
+   Compiling cpufeatures v0.3.1
+   Compiling dyn-clone v1.0.20
+   Compiling http-range-header v0.4.2
+   Compiling micromap v0.3.0
+   Compiling time-core v0.1.9
+   Compiling bytecount v0.6.9
+   Compiling powerfmt v0.2.1
+   Compiling bit-vec v0.8.0
+   Compiling tinyvec v1.13.3
+   Compiling num-conv v0.2.2
+   Compiling jiff-core v1.1.1
+   Compiling time v0.3.55
+   Compiling bit-set v0.8.0
+   Compiling unicode-normalization v0.1.26
+   Compiling jsonschema-value v0.66.1
+   Compiling referencing v0.66.1
+   Compiling tower-http v0.6.11
+   Compiling jiff v1.1.1
+   Compiling schemars v1.2.3
+   Compiling utoipa v6.0.0
+   Compiling sha2 v0.11.1
+   Compiling rand v0.10.3
+   Compiling futures v0.3.34
+   Compiling num-integer v0.1.47
+   Compiling tokio-stream v0.1.19
+   Compiling sse-stream v0.2.6
+   Compiling uuid v1.29.0
+   Compiling outref v0.5.2
+   Compiling vsimd v0.8.0
+   Compiling num-bigint v0.4.8
+   Compiling rmcp v3.13.0
+   Compiling uuid-simd v0.8.0
+   Compiling utoipa-axum v0.3.0
+   Compiling sc-observability-types v1.5.0
+   Compiling jsonschema-graph v0.66.1
+   Compiling reqwest v0.13.5
+   Compiling fancy-regex v0.21.0
+   Compiling strum v0.28.0
+   Compiling rustix v1.1.6
+   Compiling regex v1.13.2
+   Compiling jsonschema-regex v0.66.1
+   Compiling email_address v0.2.10
+   Compiling data-encoding v2.11.1
+   Compiling fastrand v2.5.0
+   Compiling tempfile v3.27.0
+   Compiling sc-transport v0.7.0 (/Users/randlee/github/sc-runtime-worktrees/spike/consumer-testing-2/crates/sc-transport)
+   Compiling jsonschema v0.66.1
+   Compiling hexide-testing v0.1.0 (/Users/randlee/github/sc-runtime-worktrees/spike/consumer-testing-2/crates/hexide-testing)
+   Compiling sc-command v0.7.0 (/Users/randlee/github/sc-runtime-worktrees/spike/consumer-testing-2/crates/sc-command)
+   Compiling sc-runtime v0.7.0 (/Users/randlee/github/sc-runtime-worktrees/spike/consumer-testing-2/crates/sc-runtime)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 50.53s
+     Running unittests src/lib.rs (/private/tmp/claude-501/s/280931043575/scratchpad/target-lib/debug/deps/sc_runtime-13cd8d66c6cc138e)
+
+running 78 tests
+test constants::handler_timeout_matches_desktop_contract ... ok
+test error::tests::stores_failed_fields_are_plain_text ... ok
+test builder::tests::backstop_elapsed_is_serve_failed ... ok
+test error::tests::empty_transport_subjects_keep_the_separator_in_cause ... ok
+test error::tests::serve_failed_io_preserves_source ... ok
+test error::tests::transport_mapping_keeps_code_and_fields ... ok
+test lock::tests::opening_a_directory_as_lock_reports_operation_path_and_os_source ... ok
+test router::tests::only_known_route_conflicts_are_converted ... ok
+test mcp_input::tests::retained_bytes_headers_and_deadline_preserve_opaque_duplicate_keys ... ok
+test router::stream_tests::json_bodies_are_not_cut_at_drain ... ok
+test mcp_input::tests::oversized_mcp_body_returns_413 ... ok
+test testing::join_tests::a_panicked_thread_becomes_a_runtime_error ... ok
+test testing::join_tests::join_preserves_the_actual_thread_error_after_physical_completion ... ok
+test testing::join_tests::join_returns_the_thread_result ... ok
+test router::tests::with_runtime_routes_rejects_reserved_health ... ok
+test router::stream_tests::event_stream_media_type_ignores_case_and_parameters ... ok
+test tests::fixture::error_is_a_std_error ... ok
+test router::tests::shutdown_during_handler_returns_drain_envelope ... ok
+test router::tests::slow_handler_returns_request_timeout ... ok
+test mcp_input::tests::failed_mcp_body_read_returns_400 ... ok
+test router::tests::controlled_expiry_preserves_request_deadline_precedence ... ok
+test router::instrument_router_tests::public_helper_applies_timeout_tracking_logging_and_cancellation ... ok
+test router::tests::health_reuses_request_id_and_metrics_count ... ok
+test tests::fixture::bad_endpoint_does_not_bind ... ok
+test testing::join_tests::cancelled_join_task_is_not_reported_as_a_panic ... ok
+test builder::tests::early_signal_drains_mount_without_cancelling_application_token ... ok
+test router::tests::non_openapi_reserved_paths_conflict_for_any_method ... ok
+test tests::fixture::file_instance_root_is_not_lock_held ... ok
+test tests::fixture::daemon_config_deserializes ... ok
+test tests::fixture::lifecycle::early_error_drops_unused_startup_sender_before_cleanup ... ok
+test tests::fixture::lifecycle::on_bound_not_called_when_lock_held ... ok
+test router::tests::health_descendant_is_allowed ... ok
+test router::tests::literal_v07_segments_are_preserved_and_reserved_paths_still_conflict ... ok
+test tests::fixture::observability_http::deadline_codes_and_rejection_are_best_effort ... ok
+test router::tests::mcp_static_descendant_can_coexist_with_nested_service ... ok
+test tests::fixture::observability_http::timeout_requires_reconciliation_while_owned_work_can_still_commit ... ok
+test tests::fixture::lifecycle::shutdown_on_stops_run ... ok
+test tests::fixture::busy_tcp_port_is_bind_failed ... ok
+test tests::fixture::observability_http::queue_rejection_preserves_deadlines_and_handler_cancellation ... ok
+test builder::tests::shutdown_during_store_setup_waits_for_bind_and_retains_cleanup_resources ... ok
+test tests::fixture::lifecycle::cancelled_token_starts_shutdown_after_bind ... ok
+test tests::fixture::lifecycle::shutdown_during_store_open_binds_before_cleanup_and_releases_lock ... ok
+test tests::fixture::phase_c_hooks::prebind_failure_drops_unused_stores_before_once_only_cleanup ... ok
+test tests::fixture::lifecycle::cleanup_holds_instance_after_worker_startup_error ... ok
+test tests::fixture::lock_contention_skips_stores ... ok
+test tests::host::empty_host_list_leaves_project_routes_unchanged ... ok
+test tests::fixture::lock_precedes_stores_then_routes_and_mcp ... ok
+test tests::fixture::lifecycle::shutdown_on_second_call_replaces_first ... ok
+test tests::fixture::stores_error_skips_routes_and_bind ... ok
+test tests::fixture::reserved_health_route_is_route_conflict ... ok
+test tests::host::host_entries_match_authorities_and_ports ... ok
+test tests::fixture::phase_c_hooks::cleanup_fixture_preserves_primary_startup_failure_and_runs_once ... ok
+test testing::join_tests::fixture_waits_for_a_serving_round_trip_after_bind ... ok
+test tests::ui::malformed_json_is_input_invalid_envelope ... ok
+test tests::host::host_rejection_keeps_request_tracking ... ok
+test tests::ui::oversized_plain_text_rejection_uses_the_status_reason ... ok
+test tests::fixture::phase_c_hooks::bound_callback_reports_continuously_owned_listener_before_serving ... ok
+test tests::ui::oversized_json_is_input_invalid_envelope ... ok
+test tests::fixture::lifecycle::cleanup_holds_instance_and_stores_until_worker_joins ... ok
+test tests::ui::route_own_json_4xx_and_mcp_failures_pass_through ... ok
+test tests::ui::empty_project_rejection_uses_canonical_reason ... ok
+test tests::ui::relative_ui_fails_before_lock_stores_and_bind ... ok
+test tests::ui::non_json_project_errors_use_response_text ... ok
+test tests::ui::wrong_project_method_is_input_invalid ... ok
+test tests::fixture::phase_c_hooks::dropping_cleanup_fixture_joins_after_cleanup_and_retains_stores ... ok
+test tests::host::mcp_uses_the_configured_router_host_policy ... ok
+test tests::host::malformed_host_entry_fails_before_stores ... ok
+test tests::fixture::observability_http::real_daemon_preserves_injected_handle_and_records_http_events ... ok
+test tests::ui::unset_ui_and_missing_directory ... ok
+test tests::ui::ui_replaces_the_project_fallback_on_axum_08 ... ok
+test tests::fixture::phase_c_hooks::parallel_cleanup_fixtures_report_distinct_actual_port_zero_endpoints ... ok
+test tests::fixture::shutdown_drain_is_bounded ... ok
+test tests::fixture::observability_http::records_statuses_templates_ids_and_concurrency ... ok
+test tests::ui::ui_files_spa_methods_and_routes ... ok
+test tests::fixture::mcp_retains_the_consumers_configured_body_limit ... ok
+test tests::fixture::observability_http::queue_full_and_disconnected_preserve_responses_headers_and_metrics ... ok
+test tests::ui::tcp_fixture_serves_ui_and_host_checked_project_route ... ok
+test tests::openapi::runtime_envelopes_are_declared_without_overwriting_project_statuses ... ok
+
+test result: ok. 78 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/assembly.rs (/private/tmp/claude-501/s/280931043575/scratchpad/target-lib/debug/deps/assembly-1217ac393c041315)
+
+running 13 tests
+test child_honours_sc_endpoint ... ok
+test child_daemon_uses_sc_endpoint ... ok
+test daemon_config_json_round_trip_shape ... ok
+test serving_announcement_reports_one_successful_health_check ... ok
+test explicit_root_defaults_to_daemon_sock ... ok
+test shutdown_closes_the_listener ... ok
+test uds_skips_the_host_check ... ok
+test endpoint_override_skips_the_default_socket ... ok
+test missing_mcp_is_not_mounted ... ok
+test second_root_cannot_replace_a_live_socket ... ok
+test two_fixtures_are_independent ... ok
+test one_listener_serves_project_openapi_health_and_mcp ... ok
+test child_uses_the_endpoint_string ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/observability_contract.rs (/private/tmp/claude-501/s/280931043575/scratchpad/target-lib/debug/deps/observability_contract-e79ee6ad43df9da0)
+
+running 4 tests
+test library_dependency_and_blocking_adapter_edges_are_scoped ... ok
+test legacy_builder_identity_is_fixed_and_trait_is_object_safe ... ok
+test logger_preserves_all_phases_and_releases_replaced_handles ... ok
+test rejecting_receiver_preserves_runtime_failure ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/signals.rs (/private/tmp/claude-501/s/280931043575/scratchpad/target-lib/debug/deps/signals-f6b8278c718a9b4f)
+
+running 4 tests
+test child_daemon_main ... ok
+test sigterm_drains_and_releases_the_lock ... ok
+test open_project_sse_client_does_not_hold_sigterm_shutdown ... ok
+test sigint_drains_and_releases_the_lock ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/sse.rs (/private/tmp/claude-501/s/280931043575/scratchpad/target-lib/debug/deps/sse-6a565ff8211bb784)
+
+running 3 tests
+test fixture_replaces_a_previously_cancelled_builder_token ... ok
+test open_project_sse_client_does_not_hold_shutdown ... ok
+test open_mcp_stream_does_not_hold_shutdown ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/testing_support.rs (/private/tmp/claude-501/s/280931043575/scratchpad/target-lib/debug/deps/testing_support-17c158ef6c0a632c)
+
+running 12 tests
+test never_answer_ends_only_through_the_client_deadline ... ok
+test echo_contract::unknown_path_is_not_found ... ok
+test echo_contract::health_is_liveness ... ok
+test stub_replays_the_script_over_tcp ... ok
+test echo_contract::descriptions_are_not_empty ... ok
+test echo_contract::op_coverage ... ok
+test echo_contract::openapi_omits_absent ... ok
+test stub_replays_the_script_over_uds ... ok
+test harness_serves_state_and_reserved_routes_without_a_lock ... ok
+test a_route_without_a_case_fails_coverage - should panic ... ok
+test echo_contract::malformed_bodies_are_client_errors ... ok
+test echo_contract::envelope_contract ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/windows_console.rs (/private/tmp/claude-501/s/280931043575/scratchpad/target-lib/debug/deps/windows_console-b71f1b0d9fdb90d8)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests sc_runtime
+
+running 5 tests
+test crates/sc-runtime/src/lib.rs - (line 27) - compile ... ok
+test crates/sc-runtime/src/error.rs - error::RuntimeError::transport (line 278) ... ok
+test crates/sc-runtime/src/config.rs - config::DaemonConfig (line 25) ... ok
+test crates/sc-runtime/src/error.rs - error::RuntimeError (line 73) ... ok
+test crates/sc-runtime/src/builder.rs - builder::Daemon (line 46) ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 1 test
+test crates/sc-runtime/src/builder.rs - builder::DaemonBuilder<Ready,S,FStores,FRoutes>::run (line 245) - compile fail ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+
+all doctests ran in 0.67s; merged doctests compilation took 0.46s
+cargo test -p sc-runtime --features test-util -j4  38.64s user 4.92s system 81% cpu 53.277 total

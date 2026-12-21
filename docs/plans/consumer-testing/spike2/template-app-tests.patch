@@ -1,0 +1,560 @@
+diff -ruN -x target sup-orig/crates/cli/tests/transport_json.rs sup/crates/cli/tests/transport_json.rs
+--- sup-orig/crates/cli/tests/transport_json.rs	2026-12-20 15:47:18
++++ sup/crates/cli/tests/transport_json.rs	2026-12-20 16:00:43
+@@ -5,6 +5,7 @@
+ 
+ use cli::APP_NAME;
+ use sc_command::Envelope;
++use sc_runtime::testing::{DaemonStub, StubScript};
+ use sc_transport::{AppName, Client, Endpoint, TransportError};
+ use serde::Serialize;
+ use serde_json::Value;
+@@ -87,53 +88,24 @@
+ 
+ #[tokio::test]
+ async fn response_decode_vector() {
+-    let listener = tokio::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0))
+-        .await
+-        .expect("bind");
+-    let address = listener.local_addr().expect("addr");
+-    let server = tokio::spawn(async move {
+-        let (mut stream, _) = listener.accept().await.expect("accept");
+-        let mut buf = [0_u8; 1024];
+-        let _ = tokio::io::AsyncReadExt::read(&mut stream, &mut buf).await;
+-        let body = b"not-json";
+-        let header = format!(
+-            "HTTP/1.1 200 OK\r\ncontent-length: {}\r\nconnection: close\r\n\r\n",
+-            body.len()
+-        );
+-        tokio::io::AsyncWriteExt::write_all(&mut stream, header.as_bytes())
+-            .await
+-            .expect("head");
+-        tokio::io::AsyncWriteExt::write_all(&mut stream, body)
+-            .await
+-            .expect("body");
+-    });
+-    let endpoint = Endpoint::Tcp(address);
+-    let client = Client::new(endpoint).expect("client");
++    let script = StubScript::new().raw("GET", "/health", 200, b"not-json");
++    let stub = DaemonStub::start_tcp(script).await.expect("stub");
++    let client = Client::new(stub.endpoint().clone()).expect("client");
+     let error = client.get::<Value>("/health").await.expect_err("decode");
+     assert_mapped(&error);
+     assert_eq!(error.code(), "TRANSPORT.RESPONSE_DECODE");
+-    server.abort();
+ }
+ 
+-#[tokio::test]
++// The paused clock ends the client's own deadline; the stub never answers.
++#[tokio::test(start_paused = true)]
+ async fn timed_out_vector() {
+-    let listener = tokio::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0))
++    let stub = DaemonStub::start_tcp(StubScript::new().never("GET", "/health"))
+         .await
+-        .expect("bind");
+-    let address = listener.local_addr().expect("addr");
+-    let server = tokio::spawn(async move {
+-        let (mut stream, _) = listener.accept().await.expect("accept");
+-        let mut buf = [0_u8; 1024];
+-        let _ = tokio::io::AsyncReadExt::read(&mut stream, &mut buf).await;
+-        std::future::pending::<()>().await;
+-        drop(stream);
+-    });
+-    let endpoint = Endpoint::Tcp(address);
+-    let client = Client::new(endpoint).expect("client");
++        .expect("stub");
++    let client = Client::new(stub.endpoint().clone()).expect("client");
+     let error = client.get::<Value>("/health").await.expect_err("timeout");
+     assert_mapped(&error);
+     assert_eq!(error.code(), "TRANSPORT.TIMED_OUT");
+-    server.abort();
+ }
+ 
+ #[tokio::test]
+diff -ruN -x target sup-orig/crates/cli/tests/widget.rs sup/crates/cli/tests/widget.rs
+--- sup-orig/crates/cli/tests/widget.rs	2026-12-20 15:47:18
++++ sup/crates/cli/tests/widget.rs	2026-12-20 15:57:48
+@@ -4,7 +4,7 @@
+ 
+ use cli::{APP_NAME, Command};
+ use sc_runtime::DaemonConfig;
+-use sc_runtime::testing::DaemonFixture;
++use sc_runtime::testing::{DaemonFixture, DaemonStub, StubScript};
+ use sc_transport::{AppName, TransportConfig, resolve_endpoint};
+ use serde_json::{Value, json};
+ 
+@@ -140,10 +140,6 @@
+ 
+ #[tokio::test]
+ async fn cli_keeps_unknown_envelope_content() {
+-    let listener = tokio::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0))
+-        .await
+-        .expect("bind");
+-    let address = listener.local_addr().expect("addr");
+     let body = json!({
+         "version": "9",
+         "ok": true,
+@@ -151,24 +147,10 @@
+         "error": null
+     });
+     let encoded = serde_json::to_vec(&body).expect("encode");
+-    let server = tokio::spawn(async move {
+-        let (mut stream, _) = listener.accept().await.expect("accept");
+-        read_http_request(&mut stream).await;
+-        let header = format!(
+-            "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n",
+-            encoded.len()
+-        );
+-        tokio::io::AsyncWriteExt::write_all(&mut stream, header.as_bytes())
+-            .await
+-            .expect("head");
+-        tokio::io::AsyncWriteExt::write_all(&mut stream, &encoded)
+-            .await
+-            .expect("body");
+-        let _ = tokio::io::AsyncWriteExt::shutdown(&mut stream).await;
+-    });
+-    let endpoint = format!("tcp:{address}");
++    let script = StubScript::new().raw("POST", "/ops/widget.create", 200, &encoded);
++    let stub = DaemonStub::start_tcp(script).await.expect("stub");
+     let printed = cli_json(
+-        &endpoint,
++        &stub.endpoint_str(),
+         &[
+             "widget".into(),
+             "create".into(),
+@@ -178,7 +160,7 @@
+     )
+     .await;
+     assert_eq!(printed, body);
+-    server.abort();
++    assert_eq!(stub.requests().len(), 1);
+ }
+ 
+ async fn start() -> DaemonFixture {
+@@ -231,40 +213,6 @@
+         Ok(cli::Command::DaemonStart { .. }) => panic!("expected a report-only operation"),
+         Err(error) => serde_json::to_value(error.input_envelope().expect("input failure envelope"))
+             .expect("serialize input failure"),
+-    }
+-}
+-
+-async fn read_http_request(stream: &mut tokio::net::TcpStream) {
+-    use tokio::io::AsyncReadExt;
+-    let mut buf = Vec::new();
+-    let mut tmp = [0_u8; 1024];
+-    loop {
+-        let read = stream.read(&mut tmp).await.expect("read");
+-        if read == 0 {
+-            break;
+-        }
+-        buf.extend_from_slice(&tmp[..read]);
+-        let Some(split) = buf.windows(4).position(|window| window == b"\r\n\r\n") else {
+-            if buf.len() > 65_536 {
+-                break;
+-            }
+-            continue;
+-        };
+-        let headers = String::from_utf8_lossy(&buf[..split]);
+-        let length = headers.lines().find_map(|line| {
+-            let (name, value) = line.split_once(':')?;
+-            if name.eq_ignore_ascii_case("content-length") {
+-                value.trim().parse::<usize>().ok()
+-            } else {
+-                None
+-            }
+-        });
+-        let Some(length) = length else {
+-            break;
+-        };
+-        if buf.len() >= split + 4 + length {
+-            break;
+-        }
+     }
+ }
+ 
+diff -ruN -x target sup-orig/crates/daemon/src/ops.rs sup/crates/daemon/src/ops.rs
+--- sup-orig/crates/daemon/src/ops.rs	2026-12-20 15:47:18
++++ sup/crates/daemon/src/ops.rs	2026-12-20 15:59:48
+@@ -155,22 +155,3 @@
+         .add(CRON_DISABLE, surfaces(), bind!(scheduler, cron::disable))
+         .add(CRON_TRIGGER, surfaces(), bind!(scheduler, cron::trigger));
+ }
+-
+-#[cfg(test)]
+-mod tests {
+-    #[test]
+-    fn ops_build_succeeds() {
+-        super::describe().expect("all enabled operations register together");
+-    }
+-}
+-
+-#[cfg(all(test, not(feature = "general-db")))]
+-#[test]
+-fn openapi_paths_omit_general_delete() {
+-    let (openapi, _) = describe().expect("operation registration");
+-    assert!(!openapi.paths.paths.is_empty());
+-    for name in [api_types::WIDGET_DELETE, api_types::DELETE_ROW] {
+-        let path = sc_command::op_path(name.as_str()).unwrap();
+-        assert!(!openapi.paths.paths.contains_key(&path));
+-    }
+-}
+diff -ruN -x target sup-orig/crates/daemon/tests/api_snapshots.rs sup/crates/daemon/tests/api_snapshots.rs
+--- sup-orig/crates/daemon/tests/api_snapshots.rs	2026-12-20 15:47:18
++++ sup/crates/daemon/tests/api_snapshots.rs	2026-12-20 15:57:39
+@@ -33,63 +33,19 @@
+ }
+ 
+ #[test]
+-fn no_empty_descriptions() {
+-    fn described(subject: &str, value: &Value) {
+-        assert!(
+-            value["description"]
+-                .as_str()
+-                .is_some_and(|text| !text.trim().is_empty()),
+-            "missing description for {subject}"
+-        );
+-    }
+-    let openapi: Value = serde_json::from_str(&committed("openapi.json")).expect("OpenAPI");
+-    for (path, item) in openapi["paths"].as_object().expect("paths") {
+-        for method in ["get", "post"] {
+-            if let Some(operation) = item.get(method) {
+-                described(path, operation);
+-            }
+-        }
+-    }
+-    fn described_schema(name: &str, schema: &Value) {
+-        let schema = schema["oneOf"]
+-            .as_array()
+-            .and_then(|options| options.iter().find(|option| option["type"] != "null"))
+-            .unwrap_or(schema);
+-        described(name, schema);
+-        if let Some(properties) = schema["properties"].as_object() {
+-            for (field, property) in properties {
+-                described_schema(&format!("{name}.{field}"), property);
+-            }
+-        }
+-    }
+-
+-    for (name, schema) in openapi["components"]["schemas"]
+-        .as_object()
+-        .expect("schemas")
+-    {
+-        // Runtime envelopes and readiness are supplied by framework crates.
+-        if name.starts_with("Envelope")
+-            || matches!(
+-                name.as_str(),
+-                "ErrorKind" | "OpError" | "ReadyBody" | "TupleUnit"
+-            )
+-        {
+-            continue;
+-        }
+-        // The cron list's item schema is inlined rather than a component.
+-        let schema = if name == "Vec" {
+-            &schema["items"]
+-        } else {
+-            schema
+-        };
+-        described_schema(name, schema);
+-    }
++fn mcp_tools_are_described() {
+     if daemon::MCP_ENABLED {
+         let tools: Vec<Value> =
+             serde_json::from_str(&committed("mcp-tools.json")).expect("MCP tools");
+         assert!(!tools.is_empty());
+         for tool in &tools {
+-            described(tool["name"].as_str().expect("tool name"), tool);
++            assert!(
++                tool["description"]
++                    .as_str()
++                    .is_some_and(|text| !text.trim().is_empty()),
++                "missing description for {}",
++                tool["name"]
++            );
+         }
+     }
+ }
+diff -ruN -x target sup-orig/crates/daemon/tests/contract.rs sup/crates/daemon/tests/contract.rs
+--- sup-orig/crates/daemon/tests/contract.rs	1969-12-31 16:00:00
++++ sup/crates/daemon/tests/contract.rs	2026-12-20 15:59:32
+@@ -0,0 +1,73 @@
++//! Generic REST contract: the runtime's suite over this app's production router.
++
++#[path = "support/project.rs"]
++mod project;
++
++use serde_json::json;
++
++async fn harness() -> sc_runtime::testing::RouterHarness {
++    project::Project::open()
++        .await
++        .expect("real application stores")
++        .expect("the contract suite requires the configured databases")
++        .harness()
++        .await
++}
++
++const UNKNOWN_ID: &str = "00000000-0000-0000-0000-000000000000";
++
++sc_runtime::contract_suite! {
++    name: contract,
++    harness: harness,
++    cases: [
++        { op: "widget.create", body: |_| json!({"name": "new"}), expect: ok },
++        { op: "widget.get", body: |created| json!({"id": created["id"]}), expect: ok },
++        { op: "widget.get", body: |_| json!({"id": UNKNOWN_ID}), expect: err("WIDGET.NOT_FOUND", NotFound) },
++        {
++            op: "widget.create",
++            body: |_| json!({"name": "x".repeat(api_types::MAX_WIDGET_NAME_LEN + 1)}),
++            expect: err("INPUT.INVALID", InvalidInput)
++        },
++        #[cfg(feature = "general-db")]
++        { op: "widget.create", body: |_| json!({"name": "delete"}), expect: ok },
++        #[cfg(feature = "general-db")]
++        { op: "widget.delete", body: |created| json!({"id": created["id"]}), expect: ok },
++        #[cfg(feature = "general-db")]
++        { op: "widget.create", body: |_| json!({"name": "delete row"}), expect: ok },
++        #[cfg(feature = "general-db")]
++        { op: "delete.row", body: |created| json!({"table": "widgets", "id": created["id"]}), expect: ok },
++        #[cfg(feature = "cron")]
++        { op: "cron.add", body: |_| schedule("remove"), expect: ok },
++        #[cfg(feature = "cron")]
++        { op: "cron.remove", body: |added| json!({"id": added["id"]}), expect: ok },
++        #[cfg(feature = "cron")]
++        { op: "cron.add", body: |_| schedule("enable"), expect: ok },
++        #[cfg(feature = "cron")]
++        { op: "cron.enable", body: |added| json!({"id": added["id"]}), expect: ok },
++        #[cfg(feature = "cron")]
++        { op: "cron.add", body: |_| schedule("disable"), expect: ok },
++        #[cfg(feature = "cron")]
++        { op: "cron.disable", body: |added| json!({"id": added["id"]}), expect: ok },
++        #[cfg(feature = "cron")]
++        { op: "cron.add", body: |_| schedule("trigger"), expect: ok },
++        #[cfg(feature = "cron")]
++        { op: "cron.trigger", body: |added| json!({"id": added["id"]}), expect: ok },
++        #[cfg(feature = "cron")]
++        { op: "cron.list", body: |_| json!({}), expect: ok },
++    ],
++    absent_paths: [
++        #[cfg(not(feature = "general-db"))]
++        { path: "/ops/widget.delete" },
++        #[cfg(not(feature = "general-db"))]
++        { path: "/ops/delete.row" },
++    ],
++}
++
++#[cfg(feature = "cron")]
++fn schedule(name: &str) -> serde_json::Value {
++    json!({
++        "name": name, "cron": "0 * * * * *",
++        "job": {"kind": "monty", "spec": {"source": "[]"}, "timeout": {"secs": 5, "nanos": 0}},
++        "input": null
++    })
++}
+diff -ruN -x target sup-orig/crates/daemon/tests/response_schema.rs sup/crates/daemon/tests/response_schema.rs
+--- sup-orig/crates/daemon/tests/response_schema.rs	2026-12-20 15:47:18
++++ sup/crates/daemon/tests/response_schema.rs	1969-12-31 16:00:00
+@@ -1,167 +0,0 @@
+-#[path = "support/project.rs"]
+-mod project;
+-
+-use api_types::{CreateWidget, WidgetName};
+-use axum::{
+-    body::{Body, to_bytes},
+-    http::Request,
+-};
+-use serde_json::{Value, json};
+-use tower::ServiceExt;
+-
+-#[tokio::test]
+-async fn every_route_response_matches_declared_schema() {
+-    let Some(project) = project::Project::open()
+-        .await
+-        .expect("real application stores")
+-    else {
+-        return;
+-    };
+-    let built = daemon::ops::build(
+-        project.stores.clone(),
+-        #[cfg(feature = "cron")]
+-        Some(project.cron.clone()),
+-    )
+-    .expect("operations");
+-    let get_id = seed(&project.stores, "get").await;
+-    #[cfg(feature = "general-db")]
+-    let delete_id = seed(&project.stores, "delete").await;
+-    #[cfg(feature = "general-db")]
+-    let row_id = seed(&project.stores, "delete row").await;
+-    #[cfg(feature = "cron")]
+-    let schedule = seed_cron(&project).await;
+-    let router = daemon::routes::router(project.stores.clone(), built.http);
+-    let (http, document) = router.clone().split_for_parts();
+-    let spec = serde_json::to_value(document).expect("OpenAPI JSON");
+-    let (described, _) = daemon::ops::describe().expect("API description");
+-    let described = serde_json::to_value(described).expect("API description JSON");
+-    assert_eq!(described["paths"], spec["paths"]);
+-    assert_eq!(described["components"], spec["components"]);
+-    let fixture = project.serve().await.expect("runtime router");
+-
+-    for (path, item) in spec["paths"].as_object().expect("paths") {
+-        let Some(operation) = item.get("post") else {
+-            continue;
+-        };
+-        let name = operation["operationId"].as_str().expect("operation name");
+-        let body = match name {
+-            name if name == api_types::WIDGET_CREATE.as_str() => json!({"name": "new"}),
+-            name if name == api_types::WIDGET_GET.as_str() => json!({"id": get_id}),
+-            #[cfg(feature = "general-db")]
+-            name if name == api_types::WIDGET_DELETE.as_str() => json!({"id": delete_id}),
+-            #[cfg(feature = "general-db")]
+-            name if name == api_types::DELETE_ROW.as_str() => {
+-                json!({"table": "widgets", "id": row_id})
+-            }
+-            #[cfg(feature = "cron")]
+-            name if name == api_types::CRON_ADD.as_str() => schedule_body("new-schedule"),
+-            #[cfg(feature = "cron")]
+-            name if name == api_types::CRON_LIST.as_str() => json!({}),
+-            #[cfg(feature = "cron")]
+-            name if name == api_types::CRON_REMOVE.as_str() => json!({"id": schedule[0]}),
+-            #[cfg(feature = "cron")]
+-            name if name == api_types::CRON_ENABLE.as_str() => json!({"id": schedule[1]}),
+-            #[cfg(feature = "cron")]
+-            name if name == api_types::CRON_DISABLE.as_str() => json!({"id": schedule[2]}),
+-            #[cfg(feature = "cron")]
+-            name if name == api_types::CRON_TRIGGER.as_str() => json!({"id": schedule[3]}),
+-            other => panic!("no valid test input for {other}"),
+-        };
+-
+-        let reference =
+-            &operation["responses"]["200"]["content"]["application/json"]["schema"]["$ref"];
+-        assert!(reference.is_string(), "{name} has no response schema");
+-        let schema = json!({
+-            "$schema": "https://json-schema.org/draft/2020-12/schema",
+-            "$ref": reference,
+-            "components": spec["components"]
+-        });
+-        let validator = jsonschema::validator_for(&schema).expect("compile route response schema");
+-        let request = Request::post(path)
+-            .header("content-type", "application/json")
+-            .body(Body::from(body.to_string()))
+-            .expect("valid request");
+-        let response = http.clone().oneshot(request).await.expect("response");
+-        assert!(
+-            response.status().is_success(),
+-            "{name}: {}",
+-            response.status()
+-        );
+-        let bytes = to_bytes(response.into_body(), 1024 * 1024)
+-            .await
+-            .expect("response body");
+-        let value: Value = serde_json::from_slice(&bytes).expect("success envelope");
+-        assert_eq!(value["ok"], true, "{name}: {value}");
+-        validator
+-            .validate(&value)
+-            .unwrap_or_else(|error| panic!("{name} success: {error}"));
+-
+-        let invalid = if name == api_types::WIDGET_CREATE.as_str() {
+-            json!({"name": "x".repeat(api_types::MAX_WIDGET_NAME_LEN + 1)})
+-        } else {
+-            Value::Bool(false)
+-        };
+-        let rejected: Value = fixture
+-            .client()
+-            .post(path, &invalid)
+-            .await
+-            .expect("failure envelope");
+-        assert_eq!(rejected["ok"], false, "{name}: {rejected}");
+-        assert_eq!(
+-            rejected["error"]["code"],
+-            sc_command::CODE_INPUT_INVALID,
+-            "{name}"
+-        );
+-        validator
+-            .validate(&rejected)
+-            .unwrap_or_else(|error| panic!("{name} failure: {error}"));
+-    }
+-    fixture.shutdown().await.expect("fixture shutdown");
+-}
+-
+-async fn seed(stores: &service::Stores, name: &str) -> String {
+-    service::create_widget(
+-        stores,
+-        CreateWidget {
+-            name: WidgetName::parse(name).expect("name"),
+-        },
+-    )
+-    .await
+-    .expect("seed widget")
+-    .id
+-    .into()
+-}
+-
+-#[cfg(feature = "cron")]
+-fn schedule_body(name: &str) -> Value {
+-    json!({
+-        "name": name, "cron": "0 * * * * *",
+-        "job": {"kind": "monty", "spec": {"source": "[]"}, "timeout": {"secs": 5, "nanos": 0}},
+-        "input": null
+-    })
+-}
+-
+-#[cfg(feature = "cron")]
+-async fn seed_cron(project: &project::Project) -> Vec<i64> {
+-    let cron = project.cron.clone();
+-    let mut ids = Vec::new();
+-    for name in ["remove", "enable", "disable", "trigger"] {
+-        let item: api_types::CronAdd =
+-            serde_json::from_value(schedule_body(name)).expect("schedule DTO");
+-        let added = cron
+-            .add(sc_cron::NewSchedule {
+-                name: item.name,
+-                cron: item.cron,
+-                job: sc_invoke::Job {
+-                    kind: sc_invoke::JobKind::new(&item.job.kind).expect("job kind"),
+-                    spec: item.job.spec,
+-                    timeout: item.job.timeout,
+-                },
+-                input: item.input,
+-            })
+-            .await
+-            .expect("seed cron schedule");
+-        ids.push(added.get());
+-    }
+-    ids
+-}
+diff -ruN -x target sup-orig/crates/daemon/tests/support/project.rs sup/crates/daemon/tests/support/project.rs
+--- sup-orig/crates/daemon/tests/support/project.rs	2026-12-20 15:47:18
++++ sup/crates/daemon/tests/support/project.rs	2026-12-20 16:10:02
+@@ -10,6 +10,7 @@
+ }
+ 
+ impl Project {
++    #[allow(dead_code)]
+     pub async fn serve(
+         &self,
+     ) -> Result<sc_runtime::testing::DaemonFixture, Box<dyn std::error::Error>> {
+@@ -29,6 +30,25 @@
+             || async {},
+         )
+         .await?)
++    }
++
++    #[allow(dead_code)]
++    pub async fn harness(self) -> sc_runtime::testing::RouterHarness {
++        let stores = daemon::composition::RuntimeStores::new(
++            self.stores.clone(),
++            #[cfg(feature = "cron")]
++            Some(self.cron.clone()),
++        )
++        .expect("runtime stores");
++        let app = sc_transport::AppName::new(daemon::APP_NAME).expect("app name");
++        let builder = daemon::composition::wire(
++            sc_runtime::Daemon::builder(&app, &sc_runtime::DaemonConfig::default())
++                .stores(move || async move { Ok(stores) }),
++        );
++        sc_runtime::testing::RouterHarness::start(builder)
++            .await
++            .expect("assemble the production router")
++            .keep(self)
+     }
+ 
+     pub async fn open() -> Result<Option<Self>, Box<dyn std::error::Error>> {
