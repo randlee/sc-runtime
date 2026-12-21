@@ -1,0 +1,66 @@
+{
+  "reviewer": "hexide-bd-architect hex-arch-1",
+  "mode": "triage",
+  "scope": [
+    "crates/sc-runtime",
+    "crates/sc-transport",
+    "template",
+    "docs"
+  ],
+  "frozen_head": "0801594dba50578ab67b967a114c57a440723d90",
+  "crates": [
+    {
+      "crate": "sc-runtime",
+      "lines": 1254,
+      "limit": 1235
+    },
+    {
+      "crate": "sc-transport",
+      "lines": 960,
+      "limit": 1024
+    },
+    {
+      "crate": "sc-runtime-desktop",
+      "lines": 217,
+      "limit": 180
+    }
+  ],
+  "findings": [
+    {
+      "id": "run-phase-j.304",
+      "severity": "blocking",
+      "location": "template/crates/daemon/src/lib.rs:25",
+      "summary": "Wave 11 (301.2) made `pub mod view;` unconditional in the template (removed the `{% if mcp_app %}` wrapper; now `#[cfg(feature = \"mcp-app\")]` + `#[rustfmt::skip]`). With mcp_app off, cargo-generate omits view.rs (template/cargo-generate.toml:207-208), and sc-lint-boundary ignores cfg and resolves ev",
+      "net_line_delta": 0,
+      "outcome": "decision"
+    }
+  ],
+  "net_line_delta": 0,
+  "triage": [
+    {
+      "finding": "run-phase-j.304",
+      "call": "decision",
+      "reason": "sc-boundary resolves cfg-off crate::view; needs owner decision .303 (lib.rs/view.rs invariant); blocks landing (decision bead run-phase-j.303)"
+    }
+  ],
+  "overages": [
+    {
+      "crate": "sc-runtime",
+      "plan_followed": "yes",
+      "over_designed": "no",
+      "wrong_layer": "no",
+      "missed_in_plan": "yes, original budget",
+      "action": "phase-end report; not widened"
+    },
+    {
+      "crate": "sc-runtime-desktop",
+      "plan_followed": "yes",
+      "over_designed": "no further cuts found",
+      "wrong_layer": "no",
+      "missed_in_plan": "yes",
+      "action": "phase-end report; limit stays 180"
+    }
+  ],
+  "limit_changes": [],
+  "summary": "Wave-11 triage of phase j at 0801594dba50578ab67b967a114c57a440723d90 (base c8371581bacbc82578dad8da160740f7e82d9458; triage bead run-phase-j.302.wave_end-hexide_wave_triage; decider hex-arch-1). Conservative and diff-scoped.\n\nWave 11's one bead, 301.2, implemented my revised ruling (option c): lib.rs carries the mcp-app cfg plus rustfmt::skip and no Liquid, and view.rs formatting coverage is kept (new_project.py rustfmt plus a view-fmt lint step), +7. rustc, clippy, fmt and both strict parity tests pass on both variants. The hexide review found nothing.\n\nQA finding .304 (blocking): sc-boundary's resolver resolves the cfg-off crate::view, so every generated project without the View fails just lint (239 generation tests, 4 failures and 3 errors). Call: decision, owner decision run-phase-j.303 (P0). Satisfying lib.rs identical across variants, view.rs absent when off, and module-resolving tools together needs one of: (a) lib.rs varies by one line [recommended, about -7]; (b) a cfg-aware sc-boundary upstream; (c) an empty, gated view.rs. No fix bead until Rand rules; wave 12 implements his choice. The stack is red, and landing is blocked.\n\nClose report:\n| finding | call | fix bead | reason (decider hex-arch-1, triage bead run-phase-j.302.wave_end-hexide_wave_triage) |\n|---|---|---|---|\n| run-phase-j.304 | decision |  | sc-boundary resolves cfg-off crate::view; needs owner decision .303 (lib.rs/view.rs invariant); blocks landing (decision bead run-phase-j.303) |\n\nRemoval accounting, phase-wide (estimates from finding beads; landed only when measured):\n| Crate | Estimated | Landed | Kept | Obsolete | Pending |\n| --- | ---: | ---: | ---: | ---: | ---: |\n| api-types | 36 | 0 | 0 | 0 | 36 |\n| sc-command | 202 | 0 | 55 | 2 | 145 |\n| sc-runtime | 136 | 0 | 0 | 0 | 136 |\n| sc-runtime-desktop | 45 | 0 | 0 | 14 | 31 |\n| sc-runtime-ui | 37 | 0 | 0 | 0 | 37 |\n| scripts | 78 | 0 | 0 | 0 | 78 |\n| template | 114 | 0 | 0 | 0 | 114 |\n| template/api-types | 99 | 0 | 0 | 0 | 99 |\n| template/cli | 90 | 0 | 0 | 0 | 90 |\n| template/daemon | 177 | 0 | 55 | 0 | 122 |\n| template/schema | 195 | 0 | 0 | 0 | 195 |\n| template/store-mysql | 30 | 0 | 0 | 0 | 30 |\n| tests | 28 | 0 | 0 | 0 | 28 |\n\nCrate state: sc-runtime 1254/1235; sc-runtime-desktop 217/180; sc-transport 960/1024. Not widened.\n\nCritical evaluation:\n- I ruled twice on 301.2 without testing the claim against every tool that reads the template: rustfmt first, then sc-boundary. A ruling that depends on tool behaviour must name every consumer and be checked against each, or the dev's measurement is the real ruling.\n- This defect has been red since wave 6 (05f050f), because QA ran no generation suite and I did not require it as a landing gate. The full root just test must be a triage precondition."
+}
