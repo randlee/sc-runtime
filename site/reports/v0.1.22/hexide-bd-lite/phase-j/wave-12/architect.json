@@ -1,0 +1,51 @@
+{
+ "reviewer": "hexide-bd-architect hex-arch-1",
+ "mode": "triage",
+ "scope": [
+  "crates/sc-runtime",
+  "crates/sc-transport",
+  "template",
+  "docs"
+ ],
+ "frozen_head": "ed78d0aef5f82a2a1f558ce1a41b3501370dd2c4",
+ "crates": [
+  {
+   "crate": "sc-runtime",
+   "lines": 1254,
+   "limit": 1235
+  },
+  {
+   "crate": "sc-transport",
+   "lines": 960,
+   "limit": 1024
+  },
+  {
+   "crate": "sc-runtime-desktop",
+   "lines": 217,
+   "limit": 180
+  }
+ ],
+ "findings": [],
+ "net_line_delta": 0,
+ "triage": [],
+ "overages": [
+  {
+   "crate": "sc-runtime",
+   "plan_followed": "yes",
+   "over_designed": "no",
+   "wrong_layer": "no",
+   "missed_in_plan": "yes, original budget",
+   "action": "phase-end report; not widened"
+  },
+  {
+   "crate": "sc-runtime-desktop",
+   "plan_followed": "yes",
+   "over_designed": "no further cuts found",
+   "wrong_layer": "no",
+   "missed_in_plan": "yes",
+   "action": "phase-end report; limit stays 180"
+  }
+ ],
+ "limit_changes": [],
+ "summary": "Wave-12 triage of phase j at ed78d0aef5f82a2a1f558ce1a41b3501370dd2c4 (base 0801594dba50578ab67b967a114c57a440723d90; triage bead run-phase-j.306.wave_end-hexide_wave_triage; decider hex-arch-1). Conservative and diff-scoped.\n\nNo findings remain. QA passed (conservative, 21379fc) with no findings. The hexide review's one finding, A-1 (pub mod view lost its doc comment), was fixed in ed78d0a before verification. The single full local verification is green at ed78d0a: just lint, just test, and run_generation_tests.py for every fixture (runs).\n\nWave 12 carried: .303 decided (a) in-phase by pyr (Rand 15 Dec rule; listed in the phase-end decisions). lib.rs varies by one View line, and the parity test still byte-compares everything else with three negative controls. Implementation 973627d (unchanged from 3b7f6ad) closes .304, and the rustfmt::skip workaround from 0801594 is removed. .305 (Windows CI) is fixed by 41bd2f9 (explicit tcp endpoint at testing.rs:353).\n\nClose report:\n(no findings)\n\nRemoval accounting, phase-wide (estimates from finding beads; landed only when measured):\n| Crate | Estimated | Landed | Kept | Obsolete | Pending |\n| --- | ---: | ---: | ---: | ---: | ---: |\n| api-types | 36 | 0 | 0 | 0 | 36 |\n| sc-command | 202 | 0 | 55 | 2 | 145 |\n| sc-runtime | 136 | 0 | 0 | 0 | 136 |\n| sc-runtime-desktop | 45 | 0 | 0 | 14 | 31 |\n| sc-runtime-ui | 37 | 0 | 0 | 0 | 37 |\n| scripts | 78 | 0 | 0 | 0 | 78 |\n| template | 114 | 0 | 0 | 0 | 114 |\n| template/api-types | 99 | 0 | 0 | 0 | 99 |\n| template/cli | 90 | 0 | 0 | 0 | 90 |\n| template/daemon | 177 | 0 | 55 | 0 | 122 |\n| template/schema | 195 | 0 | 0 | 0 | 195 |\n| template/store-mysql | 30 | 0 | 0 | 0 | 30 |\n| tests | 28 | 0 | 0 | 0 | 28 |\n\nCrate state: sc-runtime 1254/1235; sc-runtime-desktop 217/180; sc-transport 960/1024. Not widened.\n\nOpen for phase end: records PR #485 (and #469) await Rand's merge, and the release waits for them. Owner decision .268 (a published drain bound) is open and non-blocking. Per Rand's ruling, red CI checks on the wave-12 PR are triaged as findings when quality-mgr reports them.\n\nCritical evaluation: the phase now converges with a green full local verification. The decisive gap in waves 6 to 11 was that triage closed without the full root just test; it is now the precondition."
+}
