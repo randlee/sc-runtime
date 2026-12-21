@@ -1,0 +1,33 @@
+{
+ "reviewer": "quality-mgr",
+ "mode": "conservative",
+ "scope": "phase-j wave 11 (run-phase-j.302)",
+ "frozen_head": "0801594dba50578ab67b967a114c57a440723d90",
+ "crates": [
+  {
+   "crate": "sc-runtime",
+   "production_lines": 1254,
+   "limit": 1235
+  },
+  {
+   "crate": "sc-runtime-desktop",
+   "production_lines": 217,
+   "limit": 180
+  },
+  {
+   "crate": "sc-transport",
+   "production_lines": 960,
+   "limit": 1024
+  }
+ ],
+ "findings": [
+  {
+   "id": "run-phase-j.304",
+   "severity": "blocking",
+   "location": "template/crates/daemon/src/lib.rs:25-29",
+   "summary": "Wave 11 (301.2) made `pub mod view;` unconditional in the template (removed the `{% if mcp_app %}` wrapper; now `#[cfg(feature = \"mcp-app\")]` + `#[rustfmt::skip]`). With mcp_app off, cargo-generate om",
+   "net_line_delta": 0
+  }
+ ],
+ "net_line_delta": 0
+}

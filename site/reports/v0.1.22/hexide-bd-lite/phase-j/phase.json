@@ -1,0 +1,686 @@
+{
+ "phase": "j",
+ "pr": {
+  "url": "https://github.com/randlee/sc-runtime/pull/497",
+  "number": "497"
+ },
+ "base": "9bd68fdee0a067c041ca1a57699192b6a7d72b7e",
+ "final": "433346dd3b972f1bb847e4b0fbe2ede021b564b5",
+ "start": "2026-12-20 00:57 UTC",
+ "end": "2026-12-21 07:22 UTC",
+ "wall_h": 30.4,
+ "headline": {
+  "history": "unavailable: bd command failed: bd sql 'select id,status,assignee,min(commit_date) f,max(commit_date) l from dolt_history_issues where id in ('\"'\"'run-phase-j'\"'\"','\"'\"'run-phase-j-ph-s5-c1'\"'\"','\"'\"'run-phase-j-ph-s5-c2'\"'\"','\"'\"'run-phase-j-ph-s6-c1'\"'\"','\"'\"'run-phase-j-ph-s6-c1-cqa-f001'\"'\"','\"'\"'run-phase-j-ph-s6-c1-cqa-f002'\"'\"','\"'\"'run-phase-j-ph-s6-c1-cqa-f003'\"'\"','\"'\"'run-phase-j-ph-s6-c1-cqa-f004'\"'\"','\"'\"'run-phase-j-ph-s6-c1-cqa-f005'\"'\"','\"'\"'run-phase-j-ph-s6-c1-cqa-f006'\"'\"','\"'\"'run-phase-j-ph-s6-c2'\"'\"','\"'\"'run-phase-j-ph-s6-c2-cqa-f004'\"'\"','\"'\"'run-phase-j-ph-s6-c2-cqa-f006'\"'\"','\"'\"'run-phase-j-ph-s6-c2-cqa-f007'\"'\"','\"'\"'run-phase-j-ph-s6-c2-cqa-f008'\"'\"','\"'\"'run-phase-j-ph-s6-c2-cqa-f009'\"'\"','\"'\"'run-phase-j.1'\"'\"','\"'\"'run-phase-j.1.1'\"'\"','\"'\"'run-phase-j.1.10'\"'\"','\"'\"'run-phase-j.1.11'\"'\"','\"'\"'run-phase-j.1.12'\"'\"','\"'\"'run-phase-j.1.17'\"'\"','\"'\"'run-phase-j.1.18'\"'\"','\"'\"'run-phase-j.1.19'\"'\"','\"'\"'run-phase-j.1.20'\"'\"','\"'\"'run-phase-j.1.21'\"'\"','\"'\"'run-phase-j.1.22'\"'\"','\"'\"'run-phase-j.1.23'\"'\"','\"'\"'run-phase-j.1.24'\"'\"','\"'\"'run-phase-j.1.25'\"'\"','\"'\"'run-phase-j.1.26'\"'\"','\"'\"'run-phase-j.1.27'\"'\"','\"'\"'run-phase-j.1.3'\"'\"','\"'\"'run-phase-j.1.7'\"'\"','\"'\"'run-phase-j.1.8'\"'\"','\"'\"'run-phase-j.1.wave_end-hexide_wave_report'\"'\"','\"'\"'run-phase-j.1.wave_end-hexide_wave_review_1'\"'\"','\"'\"'run-phase-j.1.wave_end-hexide_wave_review_2'\"'\"','\"'\"'run-phase-j.1.wave_end-hexide_wave_triage'\"'\"','\"'\"'run-phase-j.1.wave_end-quality_wave_review'\"'\"','\"'\"'run-phase-j.10'\"'\"','\"'\"'run-phase-j.10.1'\"'\"','\"'\"'run-phase-j.10.10'\"'\"','\"'\"'run-phase-j.10.11'\"'\"','\"'\"'run-phase-j.10.12'\"'\"','\"'\"'run-phase-j.10.13'\"'\"','\"'\"'run-phase-j.10.14'\"'\"','\"'\"'run-phase-j.10.15'\"'\"','\"'\"'run-phase-j.10.16'\"'\"','\"'\"'run-phase-j.10.17'\"'\"','\"'\"'run-phase-j.10.18'\"'\"','\"'\"'run-phase-j.10.19'\"'\"','\"'\"'run-phase-j.10.2'\"'\"','\"'\"'run-phase-j.10.20'\"'\"','\"'\"'run-phase-j.10.21'\"'\"','\"'\"'run-phase-j.10.22'\"'\"','\"'\"'run-phase-j.10.23'\"'\"','\"'\"'run-phase-j.10.24'\"'\"','\"'\"'run-phase-j.10.25'\"'\"','\"'\"'run-phase-j.10.26'\"'\"','\"'\"'run-phase-j.10.3'\"'\"','\"'\"'run-phase-j.10.4'\"'\"','\"'\"'run-phase-j.10.5'\"'\"','\"'\"'run-phase-j.10.6'\"'\"','\"'\"'run-phase-j.10.7'\"'\"','\"'\"'run-phase-j.10.8'\"'\"','\"'\"'run-phase-j.10.9'\"'\"','\"'\"'run-phase-j.10.wave_end-hexide_wave_report'\"'\"','\"'\"'run-phase-j.10.wave_end-hexide_wave_review_1'\"'\"','\"'\"'run-phase-j.10.wave_end-hexide_wave_review_2'\"'\"','\"'\"'run-phase-j.10.wave_end-hexide_wave_review_3'\"'\"','\"'\"'run-phase-j.10.wave_end-hexide_wave_triage'\"'\"','\"'\"'run-phase-j.10.wave_end-quality_wave_review'\"'\"','\"'\"'run-phase-j.100'\"'\"','\"'\"'run-phase-j.101'\"'\"','\"'\"'run-phase-j.102'\"'\"','\"'\"'run-phase-j.103'\"'\"','\"'\"'run-phase-j.104'\"'\"','\"'\"'run-phase-j.105'\"'\"','\"'\"'run-phase-j.106'\"'\"','\"'\"'run-phase-j.107'\"'\"','\"'\"'run-phase-j.108'\"'\"','\"'\"'run-phase-j.109'\"'\"','\"'\"'run-phase-j.11'\"'\"','\"'\"'run-phase-j.110'\"'\"','\"'\"'run-phase-j.111'\"'\"','\"'\"'run-phase-j.112'\"'\"','\"'\"'run-phase-j.113'\"'\"','\"'\"'run-phase-j.114'\"'\"','\"'\"'run-phase-j.115'\"'\"','\"'\"'run-phase-j.116'\"'\"','\"'\"'run-phase-j.117'\"'\"','\"'\"'run-phase-j.118'\"'\"','\"'\"'run-phase-j.119'\"'\"','\"'\"'run-phase-j.12'\"'\"','\"'\"'run-phase-j.120'\"'\"','\"'\"'run-phase-j.121'\"'\"','\"'\"'run-phase-j.122'\"'\"','\"'\"'run-phase-j.123'\"'\"','\"'\"'run-phase-j.124'\"'\"','\"'\"'run-phase-j.125'\"'\"','\"'\"'run-phase-j.126'\"'\"','\"'\"'run-phase-j.127'\"'\"','\"'\"'run-phase-j.128'\"'\"','\"'\"'run-phase-j.129'\"'\"','\"'\"'run-phase-j.13'\"'\"','\"'\"'run-phase-j.130'\"'\"','\"'\"'run-phase-j.131'\"'\"','\"'\"'run-phase-j.132'\"'\"','\"'\"'run-phase-j.133'\"'\"','\"'\"'run-phase-j.134'\"'\"','\"'\"'run-phase-j.135'\"'\"','\"'\"'run-phase-j.136'\"'\"','\"'\"'run-phase-j.137'\"'\"','\"'\"'run-phase-j.138'\"'\"','\"'\"'run-phase-j.139'\"'\"','\"'\"'run-phase-j.14'\"'\"','\"'\"'run-phase-j.140'\"'\"','\"'\"'run-phase-j.141'\"'\"','\"'\"'run-phase-j.142'\"'\"','\"'\"'run-phase-j.143'\"'\"','\"'\"'run-phase-j.144'\"'\"','\"'\"'run-phase-j.145'\"'\"','\"'\"'run-phase-j.146'\"'\"','\"'\"'run-phase-j.147'\"'\"','\"'\"'run-phase-j.148'\"'\"','\"'\"'run-phase-j.149'\"'\"','\"'\"'run-phase-j.15'\"'\"','\"'\"'run-phase-j.150'\"'\"','\"'\"'run-phase-j.151'\"'\"','\"'\"'run-phase-j.152'\"'\"','\"'\"'run-phase-j.153'\"'\"','\"'\"'run-phase-j.154'\"'\"','\"'\"'run-phase-j.155'\"'\"','\"'\"'run-phase-j.156'\"'\"','\"'\"'run-phase-j.157'\"'\"','\"'\"'run-phase-j.158'\"'\"','\"'\"'run-phase-j.159'\"'\"','\"'\"'run-phase-j.16'\"'\"','\"'\"'run-phase-j.160'\"'\"','\"'\"'run-phase-j.161'\"'\"','\"'\"'run-phase-j.162'\"'\"','\"'\"'run-phase-j.163'\"'\"','\"'\"'run-phase-j.164'\"'\"','\"'\"'run-phase-j.165'\"'\"','\"'\"'run-phase-j.166'\"'\"','\"'\"'run-phase-j.167'\"'\"','\"'\"'run-phase-j.168'\"'\"','\"'\"'run-phase-j.169'\"'\"','\"'\"'run-phase-j.17'\"'\"','\"'\"'run-phase-j.170'\"'\"','\"'\"'run-phase-j.171'\"'\"','\"'\"'run-phase-j.172'\"'\"','\"'\"'run-phase-j.173'\"'\"','\"'\"'run-phase-j.174'\"'\"','\"'\"'run-phase-j.175'\"'\"','\"'\"'run-phase-j.176'\"'\"','\"'\"'run-phase-j.177'\"'\"','\"'\"'run-phase-j.178'\"'\"','\"'\"'run-phase-j.18'\"'\"','\"'\"'run-phase-j.180'\"'\"','\"'\"'run-phase-j.181'\"'\"','\"'\"'run-phase-j.182'\"'\"','\"'\"'run-phase-j.183'\"'\"','\"'\"'run-phase-j.184'\"'\"','\"'\"'run-phase-j.185'\"'\"','\"'\"'run-phase-j.186'\"'\"','\"'\"'run-phase-j.187'\"'\"','\"'\"'run-phase-j.188'\"'\"','\"'\"'run-phase-j.189'\"'\"','\"'\"'run-phase-j.19'\"'\"','\"'\"'run-phase-j.190'\"'\"','\"'\"'run-phase-j.191'\"'\"','\"'\"'run-phase-j.192'\"'\"','\"'\"'run-phase-j.193'\"'\"','\"'\"'run-phase-j.194'\"'\"','\"'\"'run-phase-j.195'\"'\"','\"'\"'run-phase-j.196'\"'\"','\"'\"'run-phase-j.197'\"'\"','\"'\"'run-phase-j.198'\"'\"','\"'\"'run-phase-j.199'\"'\"','\"'\"'run-phase-j.2'\"'\"','\"'\"'run-phase-j.2.1'\"'\"','\"'\"'run-phase-j.20'\"'\"','\"'\"'run-phase-j.200'\"'\"','\"'\"'run-phase-j.201'\"'\"','\"'\"'run-phase-j.202'\"'\"','\"'\"'run-phase-j.203'\"'\"','\"'\"'run-phase-j.204'\"'\"','\"'\"'run-phase-j.205'\"'\"','\"'\"'run-phase-j.206'\"'\"','\"'\"'run-phase-j.207'\"'\"','\"'\"'run-phase-j.208'\"'\"','\"'\"'run-phase-j.209'\"'\"','\"'\"'run-phase-j.21'\"'\"','\"'\"'run-phase-j.210'\"'\"','\"'\"'run-phase-j.211'\"'\"','\"'\"'run-phase-j.212'\"'\"','\"'\"'run-phase-j.213'\"'\"','\"'\"'run-phase-j.214'\"'\"','\"'\"'run-phase-j.215'\"'\"','\"'\"'run-phase-j.216'\"'\"','\"'\"'run-phase-j.217'\"'\"','\"'\"'run-phase-j.218'\"'\"','\"'\"'run-phase-j.219'\"'\"','\"'\"'run-phase-j.22'\"'\"','\"'\"'run-phase-j.220'\"'\"','\"'\"'run-phase-j.221'\"'\"','\"'\"'run-phase-j.222'\"'\"','\"'\"'run-phase-j.223'\"'\"','\"'\"'run-phase-j.224'\"'\"','\"'\"'run-phase-j.225'\"'\"','\"'\"'run-phase-j.226'\"'\"','\"'\"'run-phase-j.227'\"'\"','\"'\"'run-phase-j.228'\"'\"','\"'\"'run-phase-j.229'\"'\"','\"'\"'run-phase-j.23'\"'\"','\"'\"'run-phase-j.230'\"'\"','\"'\"'run-phase-j.231'\"'\"','\"'\"'run-phase-j.232'\"'\"','\"'\"'run-phase-j.233'\"'\"','\"'\"'run-phase-j.234'\"'\"','\"'\"'run-phase-j.235'\"'\"','\"'\"'run-phase-j.236'\"'\"','\"'\"'run-phase-j.237'\"'\"','\"'\"'run-phase-j.238'\"'\"','\"'\"'run-phase-j.239'\"'\"','\"'\"'run-phase-j.24'\"'\"','\"'\"'run-phase-j.240'\"'\"','\"'\"'run-phase-j.241'\"'\"','\"'\"'run-phase-j.242'\"'\"','\"'\"'run-phase-j.243'\"'\"','\"'\"'run-phase-j.244'\"'\"','\"'\"'run-phase-j.245'\"'\"','\"'\"'run-phase-j.246'\"'\"','\"'\"'run-phase-j.246.1'\"'\"','\"'\"'run-phase-j.246.10'\"'\"','\"'\"'run-phase-j.246.11'\"'\"','\"'\"'run-phase-j.246.2'\"'\"','\"'\"'run-phase-j.246.3'\"'\"','\"'\"'run-phase-j.246.4'\"'\"','\"'\"'run-phase-j.246.5'\"'\"','\"'\"'run-phase-j.246.6'\"'\"','\"'\"'run-phase-j.246.7'\"'\"','\"'\"'run-phase-j.246.8'\"'\"','\"'\"'run-phase-j.246.9'\"'\"','\"'\"'run-phase-j.246.wave_end-hexide_wave_report'\"'\"','\"'\"'run-phase-j.246.wave_end-hexide_wave_review_1'\"'\"','\"'\"'run-phase-j.246.wave_end-hexide_wave_review_2'\"'\"','\"'\"'run-phase-j.246.wave_end-hexide_wave_triage'\"'\"','\"'\"'run-phase-j.246.wave_end-quality_wave_review'\"'\"','\"'\"'run-phase-j.247'\"'\"','\"'\"'run-phase-j.248'\"'\"','\"'\"'run-phase-j.249'\"'\"','\"'\"'run-phase-j.25'\"'\"','\"'\"'run-phase-j.250'\"'\"','\"'\"'run-phase-j.251'\"'\"','\"'\"'run-phase-j.252'\"'\"','\"'\"'run-phase-j.253'\"'\"','\"'\"'run-phase-j.254'\"'\"','\"'\"'run-phase-j.255'\"'\"','\"'\"'run-phase-j.256'\"'\"','\"'\"'run-phase-j.257'\"'\"','\"'\"'run-phase-j.258'\"'\"','\"'\"'run-phase-j.259'\"'\"','\"'\"'run-phase-j.259.1'\"'\"','\"'\"'run-phase-j.259.2'\"'\"','\"'\"'run-phase-j.259.3'\"'\"','\"'\"'run-phase-j.259.4'\"'\"','\"'\"'run-phase-j.259.5'\"'\"','\"'\"'run-phase-j.259.wave_end-hexide_wave_report'\"'\"','\"'\"'run-phase-j.259.wave_end-hexide_wave_review_1'\"'\"','\"'\"'run-phase-j.259.wave_end-hexide_wave_review_2'\"'\"','\"'\"'run-phase-j.259.wave_end-hexide_wave_review_3'\"'\"','\"'\"'run-phase-j.259.wave_end-hexide_wave_triage'\"'\"','\"'\"'run-phase-j.259.wave_end-quality_wave_review'\"'\"','\"'\"'run-phase-j.26'\"'\"','\"'\"'run-phase-j.260'\"'\"','\"'\"'run-phase-j.261'\"'\"','\"'\"'run-phase-j.262'\"'\"','\"'\"'run-phase-j.263'\"'\"','\"'\"'run-phase-j.264'\"'\"','\"'\"'run-phase-j.265'\"'\"','\"'\"'run-phase-j.266'\"'\"','\"'\"'run-phase-j.267'\"'\"','\"'\"'run-phase-j.267.1'\"'\"','\"'\"'run-phase-j.267.2'\"'\"','\"'\"'run-phase-j.267.3'\"'\"','\"'\"'run-phase-j.267.4'\"'\"','\"'\"'run-phase-j.267.5'\"'\"','\"'\"'run-phase-j.267.6'\"'\"','\"'\"'run-phase-j.267.7'\"'\"','\"'\"'run-phase-j.267.8'\"'\"','\"'\"'run-phase-j.267.9'\"'\"','\"'\"'run-phase-j.267.wave_end-hexide_wave_report'\"'\"','\"'\"'run-phase-j.267.wave_end-hexide_wave_review_1'\"'\"','\"'\"'run-phase-j.267.wave_end-hexide_wave_review_2'\"'\"','\"'\"'run-phase-j.267.wave_end-hexide_wave_review_3'\"'\"','\"'\"'run-phase-j.267.wave_end-hexide_wave_triage'\"'\"','\"'\"'run-phase-j.267.wave_end-quality_wave_review'\"'\"','\"'\"'run-phase-j.268'\"'\"','\"'\"'run-phase-j.269'\"'\"','\"'\"'run-phase-j.27'\"'\"','\"'\"'run-phase-j.270'\"'\"','\"'\"'run-phase-j.271'\"'\"','\"'\"'run-phase-j.272'\"'\"','\"'\"'run-phase-j.273'\"'\"','\"'\"'run-phase-j.274'\"'\"','\"'\"'run-phase-j.275'\"'\"','\"'\"'run-phase-j.276'\"'\"','\"'\"'run-phase-j.277'\"'\"','\"'\"'run-phase-j.278'\"'\"','\"'\"'run-phase-j.279'\"'\"','\"'\"'run-phase-j.28'\"'\"','\"'\"'run-phase-j.280'\"'\"','\"'\"'run-phase-j.281'\"'\"','\"'\"'run-phase-j.282'\"'\"','\"'\"'run-phase-j.283'\"'\"','\"'\"'run-phase-j.283.1'\"'\"','\"'\"'run-phase-j.283.2'\"'\"','\"'\"'run-phase-j.283.3'\"'\"','\"'\"'run-phase-j.283.4'\"'\"','\"'\"'run-phase-j.283.5'\"'\"','\"'\"'run-phase-j.283.6'\"'\"','\"'\"'run-phase-j.283.wave_end-hexide_wave_report'\"'\"','\"'\"'run-phase-j.283.wave_end-hexide_wave_review_1'\"'\"','\"'\"'run-phase-j.283.wave_end-hexide_wave_review_2'\"'\"','\"'\"'run-phase-j.283.wave_end-hexide_wave_review_3'\"'\"','\"'\"'run-phase-j.283.wave_end-hexide_wave_triage'\"'\"','\"'\"'run-phase-j.283.wave_end-quality_wave_review'\"'\"','\"'\"'run-phase-j.284'\"'\"','\"'\"'run-phase-j.285'\"'\"','\"'\"'run-phase-j.286'\"'\"','\"'\"'run-phase-j.287'\"'\"','\"'\"'run-phase-j.288'\"'\"','\"'\"'run-phase-j.289'\"'\"','\"'\"'run-phase-j.29'\"'\"','\"'\"'run-phase-j.290'\"'\"','\"'\"'run-phase-j.291'\"'\"','\"'\"'run-phase-j.291.1'\"'\"','\"'\"'run-phase-j.291.2'\"'\"','\"'\"'run-phase-j.291.wave_end-hexide_wave_report'\"'\"','\"'\"'run-phase-j.291.wave_end-hexide_wave_review_1'\"'\"','\"'\"'run-phase-j.291.wave_end-hexide_wave_review_2'\"'\"','\"'\"'run-phase-j.291.wave_end-hexide_wave_review_3'\"'\"','\"'\"'run-phase-j.291.wave_end-hexide_wave_triage'\"'\"','\"'\"'run-phase-j.291.wave_end-quality_wave_review'\"'\"','\"'\"'run-phase-j.299'\"'\"','\"'\"'run-phase-j.3'\"'\"','\"'\"'run-phase-j.3.1'\"'\"','\"'\"'run-phase-j.30'\"'\"','\"'\"'run-phase-j.300'\"'\"','\"'\"'run-phase-j.301'\"'\"','\"'\"'run-phase-j.301.1'\"'\"','\"'\"'run-phase-j.301.2'\"'\"','\"'\"'run-phase-j.301.wave_end-hexide_wave_report'\"'\"','\"'\"'run-phase-j.301.wave_end-hexide_wave_review_1'\"'\"','\"'\"'run-phase-j.301.wave_end-hexide_wave_triage'\"'\"','\"'\"'run-phase-j.301.wave_end-quality_wave_review'\"'\"','\"'\"'run-phase-j.302'\"'\"','\"'\"'run-phase-j.302.wave_end-hexide_wave_report'\"'\"','\"'\"'run-phase-j.302.wave_end-hexide_wave_review_1'\"'\"','\"'\"'run-phase-j.302.wave_end-hexide_wave_triage'\"'\"','\"'\"'run-phase-j.302.wave_end-quality_wave_review'\"'\"','\"'\"'run-phase-j.303'\"'\"','\"'\"'run-phase-j.304'\"'\"','\"'\"'run-phase-j.305'\"'\"','\"'\"'run-phase-j.306'\"'\"','\"'\"'run-phase-j.306.1'\"'\"','\"'\"'run-phase-j.306.wave_end-hexide_wave_report'\"'\"','\"'\"'run-phase-j.306.wave_end-hexide_wave_review_1'\"'\"','\"'\"'run-phase-j.306.wave_end-hexide_wave_triage'\"'\"','\"'\"'run-phase-j.306.wave_end-quality_wave_review'\"'\"','\"'\"'run-phase-j.307'\"'\"','\"'\"'run-phase-j.308'\"'\"','\"'\"'run-phase-j.309'\"'\"','\"'\"'run-phase-j.31'\"'\"','\"'\"'run-phase-j.310'\"'\"','\"'\"'run-phase-j.311'\"'\"','\"'\"'run-phase-j.312'\"'\"','\"'\"'run-phase-j.32'\"'\"','\"'\"'run-phase-j.33'\"'\"','\"'\"'run-phase-j.34'\"'\"','\"'\"'run-phase-j.35'\"'\"','\"'\"'run-phase-j.36'\"'\"','\"'\"'run-phase-j.37'\"'\"','\"'\"'run-phase-j.38'\"'\"','\"'\"'run-phase-j.39'\"'\"','\"'\"'run-phase-j.4'\"'\"','\"'\"'run-phase-j.4.1'\"'\"','\"'\"'run-phase-j.40'\"'\"','\"'\"'run-phase-j.41'\"'\"','\"'\"'run-phase-j.42'\"'\"','\"'\"'run-phase-j.43'\"'\"','\"'\"'run-phase-j.44'\"'\"','\"'\"'run-phase-j.45'\"'\"','\"'\"'run-phase-j.46'\"'\"','\"'\"'run-phase-j.47'\"'\"','\"'\"'run-phase-j.48'\"'\"','\"'\"'run-phase-j.49'\"'\"','\"'\"'run-phase-j.5'\"'\"','\"'\"'run-phase-j.50'\"'\"','\"'\"'run-phase-j.51'\"'\"','\"'\"'run-phase-j.52'\"'\"','\"'\"'run-phase-j.53'\"'\"','\"'\"'run-phase-j.54'\"'\"','\"'\"'run-phase-j.55'\"'\"','\"'\"'run-phase-j.56'\"'\"','\"'\"'run-phase-j.57'\"'\"','\"'\"'run-phase-j.58'\"'\"','\"'\"'run-phase-j.59'\"'\"','\"'\"'run-phase-j.6'\"'\"','\"'\"'run-phase-j.60'\"'\"','\"'\"'run-phase-j.61'\"'\"','\"'\"'run-phase-j.62'\"'\"','\"'\"'run-phase-j.64'\"'\"','\"'\"'run-phase-j.65'\"'\"','\"'\"'run-phase-j.66'\"'\"','\"'\"'run-phase-j.67'\"'\"','\"'\"'run-phase-j.68'\"'\"','\"'\"'run-phase-j.69'\"'\"','\"'\"'run-phase-j.7'\"'\"','\"'\"'run-phase-j.70'\"'\"','\"'\"'run-phase-j.71'\"'\"','\"'\"'run-phase-j.72'\"'\"','\"'\"'run-phase-j.73'\"'\"','\"'\"'run-phase-j.74'\"'\"','\"'\"'run-phase-j.75'\"'\"','\"'\"'run-phase-j.76'\"'\"','\"'\"'run-phase-j.77'\"'\"','\"'\"'run-phase-j.78'\"'\"','\"'\"'run-phase-j.79'\"'\"','\"'\"'run-phase-j.8'\"'\"','\"'\"'run-phase-j.8.1'\"'\"','\"'\"'run-phase-j.8.10'\"'\"','\"'\"'run-phase-j.8.11'\"'\"','\"'\"'run-phase-j.8.12'\"'\"','\"'\"'run-phase-j.8.13'\"'\"','\"'\"'run-phase-j.8.14'\"'\"','\"'\"'run-phase-j.8.15'\"'\"','\"'\"'run-phase-j.8.3'\"'\"','\"'\"'run-phase-j.8.4'\"'\"','\"'\"'run-phase-j.8.5'\"'\"','\"'\"'run-phase-j.8.6'\"'\"','\"'\"'run-phase-j.8.7'\"'\"','\"'\"'run-phase-j.8.8'\"'\"','\"'\"'run-phase-j.8.9'\"'\"','\"'\"'run-phase-j.8.wave_end-hexide_wave_report'\"'\"','\"'\"'run-phase-j.8.wave_end-hexide_wave_review_1'\"'\"','\"'\"'run-phase-j.8.wave_end-hexide_wave_review_2'\"'\"','\"'\"'run-phase-j.8.wave_end-hexide_wave_review_3'\"'\"','\"'\"'run-phase-j.8.wave_end-hexide_wave_review_4'\"'\"','\"'\"'run-phase-j.8.wave_end-hexide_wave_triage'\"'\"','\"'\"'run-phase-j.8.wave_end-quality_wave_review'\"'\"','\"'\"'run-phase-j.80'\"'\"','\"'\"'run-phase-j.81'\"'\"','\"'\"'run-phase-j.82'\"'\"','\"'\"'run-phase-j.83'\"'\"','\"'\"'run-phase-j.84'\"'\"','\"'\"'run-phase-j.85'\"'\"','\"'\"'run-phase-j.86'\"'\"','\"'\"'run-phase-j.87'\"'\"','\"'\"'run-phase-j.88'\"'\"','\"'\"'run-phase-j.89'\"'\"','\"'\"'run-phase-j.9'\"'\"','\"'\"'run-phase-j.9.1'\"'\"','\"'\"'run-phase-j.9.10'\"'\"','\"'\"'run-phase-j.9.11'\"'\"','\"'\"'run-phase-j.9.12'\"'\"','\"'\"'run-phase-j.9.13'\"'\"','\"'\"'run-phase-j.9.14'\"'\"','\"'\"'run-phase-j.9.15'\"'\"','\"'\"'run-phase-j.9.2'\"'\"','\"'\"'run-phase-j.9.3'\"'\"','\"'\"'run-phase-j.9.4'\"'\"','\"'\"'run-phase-j.9.5'\"'\"','\"'\"'run-phase-j.9.6'\"'\"','\"'\"'run-phase-j.9.7'\"'\"','\"'\"'run-phase-j.9.8'\"'\"','\"'\"'run-phase-j.9.9'\"'\"','\"'\"'run-phase-j.9.wave_end-hexide_wave_report'\"'\"','\"'\"'run-phase-j.9.wave_end-hexide_wave_review_1'\"'\"','\"'\"'run-phase-j.9.wave_end-hexide_wave_review_2'\"'\"','\"'\"'run-phase-j.9.wave_end-hexide_wave_review_3'\"'\"','\"'\"'run-phase-j.9.wave_end-hexide_wave_review_4'\"'\"','\"'\"'run-phase-j.9.wave_end-hexide_wave_triage'\"'\"','\"'\"'run-phase-j.9.wave_end-quality_wave_review'\"'\"','\"'\"'run-phase-j.90'\"'\"','\"'\"'run-phase-j.91'\"'\"','\"'\"'run-phase-j.92'\"'\"','\"'\"'run-phase-j.93'\"'\"','\"'\"'run-phase-j.94'\"'\"','\"'\"'run-phase-j.95'\"'\"','\"'\"'run-phase-j.96'\"'\"','\"'\"'run-phase-j.97'\"'\"','\"'\"'run-phase-j.98'\"'\"','\"'\"'run-phase-j.99'\"'\"','\"'\"'run-phase-j.phase_end-architect_final_review'\"'\"','\"'\"'run-phase-j.phase_end-complete_pr'\"'\"','\"'\"'run-phase-j.phase_end-create_pr'\"'\"','\"'\"'run-phase-j.phase_end-findings_audit'\"'\"','\"'\"'run-phase-j.phase_end-fixes_re_review'\"'\"','\"'\"'run-phase-j.phase_end-hexide_retrospective'\"'\"','\"'\"'run-phase-j.phase_end-land_stack'\"'\"','\"'\"'run-phase-j.phase_end-phase_review'\"'\"','\"'\"'run-phase-j.phase_end-stop_phase'\"'\"','\"'\"'run-phase-j.stack'\"'\"','\"'\"'run-rm8m'\"'\"') group by id,status,assignee' --json: [mysql] 2026/12/20 23:47:55 packets.go:58 read tcp 127.0.0.1:64305->127.0.0.1:3308: i/o timeout. Run `bd sql 'select id,status,assignee,min(commit_date) f,max(commit_date) l from dolt_history_issues where id in ('\"'\"'run-phase-j'\"'\"','\"'\"'run-phase-j-ph-s5-c1'\"'\"','\"'\"'run-phase-j-ph-s5-c2'\"'\"','\"'\"'run-phase-j-ph-s6-c1'\"'\"','\"'\"'run-phase-j-ph-s6-c1-cqa-f001'\"'\"','\"'\"'run-phase-j-ph-s6-c1-cqa-f002'\"'\"','\"'\"'run-phase-j-ph-s6-c1-cqa-f003'\"'\"','\"'\"'run-phase-j-ph-s6-c1-cqa-f004'\"'\"','\"'\"'run-phase-j-ph-s6-c1-cqa-f005'\"'\"','\"'\"'run-phase-j-ph-s6-c1-cqa-f006'\"'\"','\"'\"'run-phase-j-ph-s6-c2'\"'\"','\"'\"'run-phase-j-ph-s6-c2-cqa-f004'\"'\"','\"'\"'run-phase-j-ph-s6-c2-cqa-f006'\"'\"','\"'\"'run-phase-j-ph-s6-c2-cqa-f007'\"'\"','\"'\"'run-phase-j-ph-s6-c2-cqa-f008'\"'\"','\"'\"'run-phase-j-ph-s6-c2-cqa-f009'\"'\"','\"'\"'run-phase-j.1'\"'\"','\"'\"'run-phase-j.1.1'\"'\"','\"'\"'run-phase-j.1.10'\"'\"','\"'\"'run-phase-j.1.11'\"'\"','\"'\"'run-phase-j.1.12'\"'\"','\"'\"'run-phase-j.1.17'\"'\"','\"'\"'run-phase-j.1.18'\"'\"','\"'\"'run-phase-j.1.19'\"'\"','\"'\"'run-phase-j.1.20'\"'\"','\"'\"'run-phase-j.1.21'\"'\"','\"'\"'run-phase-j.1.22'\"'\"','\"'\"'run-phase-j.1.23'\"'\"','\"'\"'run-phase-j.1.24'\"'\"','\"'\"'run-phase-j.1.25'\"'\"','\"'\"'run-phase-j.1.26'\"'\"','\"'\"'run-phase-j.1.27'\"'\"','\"'\"'run-phase-j.1.3'\"'\"','\"'\"'run-phase-j.1.7'\"'\"','\"'\"'run-phase-j.1.8'\"'\"','\"'\"'run-phase-j.1.wave_end-hexide_wave_report'\"'\"','\"'\"'run-phase-j.1.wave_end-hexide_wave_review_1'\"'\"','\"'\"'run-phase-j.1.wave_end-hexide_wave_review_2'\"'\"','\"'\"'run-phase-j.1.wave_end-hexide_wave_triage'\"'\"','\"'\"'run-phase-j.1.wave_end-quality_wave_review'\"'\"','\"'\"'run-phase-j.10'\"'\"','\"'\"'run-phase-j.10.1'\"'\"','\"'\"'run-phase-j.10.10'\"'\"','\"'\"'run-phase-j.10.11'\"'\"','\"'\"'run-phase-j.10.12'\"'\"','\"'\"'run-phase-j.10.13'\"'\"','\"'\"'run-phase-j.10.14'\"'\"','\"'\"'run-phase-j.10.15'\"'\"','\"'\"'run-phase-j.10.16'\"'\"','\"'\"'run-phase-j.10.17'\"'\"','\"'\"'run-phase-j.10.18'\"'\"','\"'\"'run-phase-j.10.19'\"'\"','\"'\"'run-phase-j.10.2'\"'\"','\"'\"'run-phase-j.10.20'\"'\"','\"'\"'run-phase-j.10.21'\"'\"','\"'\"'run-phase-j.10.22'\"'\"','\"'\"'run-phase-j.10.23'\"'\"','\"'\"'run-phase-j.10.24'\"'\"','\"'\"'run-phase-j.10.25'\"'\"','\"'\"'run-phase-j.10.26'\"'\"','\"'\"'run-phase-j.10.3'\"'\"','\"'\"'run-phase-j.10.4'\"'\"','\"'\"'run-phase-j.10.5'\"'\"','\"'\"'run-phase-j.10.6'\"'\"','\"'\"'run-phase-j.10.7'\"'\"','\"'\"'run-phase-j.10.8'\"'\"','\"'\"'run-phase-j.10.9'\"'\"','\"'\"'run-phase-j.10.wave_end-hexide_wave_report'\"'\"','\"'\"'run-phase-j.10.wave_end-hexide_wave_review_1'\"'\"','\"'\"'run-phase-j.10.wave_end-hexide_wave_review_2'\"'\"','\"'\"'run-phase-j.10.wave_end-hexide_wave_review_3'\"'\"','\"'\"'run-phase-j.10.wave_end-hexide_wave_triage'\"'\"','\"'\"'run-phase-j.10.wave_end-quality_wave_review'\"'\"','\"'\"'run-phase-j.100'\"'\"','\"'\"'run-phase-j.101'\"'\"','\"'\"'run-phase-j.102'\"'\"','\"'\"'run-phase-j.103'\"'\"','\"'\"'run-phase-j.104'\"'\"','\"'\"'run-phase-j.105'\"'\"','\"'\"'run-phase-j.106'\"'\"','\"'\"'run-phase-j.107'\"'\"','\"'\"'run-phase-j.108'\"'\"','\"'\"'run-phase-j.109'\"'\"','\"'\"'run-phase-j.11'\"'\"','\"'\"'run-phase-j.110'\"'\"','\"'\"'run-phase-j.111'\"'\"','\"'\"'run-phase-j.112'\"'\"','\"'\"'run-phase-j.113'\"'\"','\"'\"'run-phase-j.114'\"'\"','\"'\"'run-phase-j.115'\"'\"','\"'\"'run-phase-j.116'\"'\"','\"'\"'run-phase-j.117'\"'\"','\"'\"'run-phase-j.118'\"'\"','\"'\"'run-phase-j.119'\"'\"','\"'\"'run-phase-j.12'\"'\"','\"'\"'run-phase-j.120'\"'\"','\"'\"'run-phase-j.121'\"'\"','\"'\"'run-phase-j.122'\"'\"','\"'\"'run-phase-j.123'\"'\"','\"'\"'run-phase-j.124'\"'\"','\"'\"'run-phase-j.125'\"'\"','\"'\"'run-phase-j.126'\"'\"','\"'\"'run-phase-j.127'\"'\"','\"'\"'run-phase-j.128'\"'\"','\"'\"'run-phase-j.129'\"'\"','\"'\"'run-phase-j.13'\"'\"','\"'\"'run-phase-j.130'\"'\"','\"'\"'run-phase-j.131'\"'\"','\"'\"'run-phase-j.132'\"'\"','\"'\"'run-phase-j.133'\"'\"','\"'\"'run-phase-j.134'\"'\"','\"'\"'run-phase-j.135'\"'\"','\"'\"'run-phase-j.136'\"'\"','\"'\"'run-phase-j.137'\"'\"','\"'\"'run-phase-j.138'\"'\"','\"'\"'run-phase-j.139'\"'\"','\"'\"'run-phase-j.14'\"'\"','\"'\"'run-phase-j.140'\"'\"','\"'\"'run-phase-j.141'\"'\"','\"'\"'run-phase-j.142'\"'\"','\"'\"'run-phase-j.143'\"'\"','\"'\"'run-phase-j.144'\"'\"','\"'\"'run-phase-j.145'\"'\"','\"'\"'run-phase-j.146'\"'\"','\"'\"'run-phase-j.147'\"'\"','\"'\"'run-phase-j.148'\"'\"','\"'\"'run-phase-j.149'\"'\"','\"'\"'run-phase-j.15'\"'\"','\"'\"'run-phase-j.150'\"'\"','\"'\"'run-phase-j.151'\"'\"','\"'\"'run-phase-j.152'\"'\"','\"'\"'run-phase-j.153'\"'\"','\"'\"'run-phase-j.154'\"'\"','\"'\"'run-phase-j.155'\"'\"','\"'\"'run-phase-j.156'\"'\"','\"'\"'run-phase-j.157'\"'\"','\"'\"'run-phase-j.158'\"'\"','\"'\"'run-phase-j.159'\"'\"','\"'\"'run-phase-j.16'\"'\"','\"'\"'run-phase-j.160'\"'\"','\"'\"'run-phase-j.161'\"'\"','\"'\"'run-phase-j.162'\"'\"','\"'\"'run-phase-j.163'\"'\"','\"'\"'run-phase-j.164'\"'\"','\"'\"'run-phase-j.165'\"'\"','\"'\"'run-phase-j.166'\"'\"','\"'\"'run-phase-j.167'\"'\"','\"'\"'run-phase-j.168'\"'\"','\"'\"'run-phase-j.169'\"'\"','\"'\"'run-phase-j.17'\"'\"','\"'\"'run-phase-j.170'\"'\"','\"'\"'run-phase-j.171'\"'\"','\"'\"'run-phase-j.172'\"'\"','\"'\"'run-phase-j.173'\"'\"','\"'\"'run-phase-j.174'\"'\"','\"'\"'run-phase-j.175'\"'\"','\"'\"'run-phase-j.176'\"'\"','\"'\"'run-phase-j.177'\"'\"','\"'\"'run-phase-j.178'\"'\"','\"'\"'run-phase-j.18'\"'\"','\"'\"'run-phase-j.180'\"'\"','\"'\"'run-phase-j.181'\"'\"','\"'\"'run-phase-j.182'\"'\"','\"'\"'run-phase-j.183'\"'\"','\"'\"'run-phase-j.184'\"'\"','\"'\"'run-phase-j.185'\"'\"','\"'\"'run-phase-j.186'\"'\"','\"'\"'run-phase-j.187'\"'\"','\"'\"'run-phase-j.188'\"'\"','\"'\"'run-phase-j.189'\"'\"','\"'\"'run-phase-j.19'\"'\"','\"'\"'run-phase-j.190'\"'\"','\"'\"'run-phase-j.191'\"'\"','\"'\"'run-phase-j.192'\"'\"','\"'\"'run-phase-j.193'\"'\"','\"'\"'run-phase-j.194'\"'\"','\"'\"'run-phase-j.195'\"'\"','\"'\"'run-phase-j.196'\"'\"','\"'\"'run-phase-j.197'\"'\"','\"'\"'run-phase-j.198'\"'\"','\"'\"'run-phase-j.199'\"'\"','\"'\"'run-phase-j.2'\"'\"','\"'\"'run-phase-j.2.1'\"'\"','\"'\"'run-phase-j.20'\"'\"','\"'\"'run-phase-j.200'\"'\"','\"'\"'run-phase-j.201'\"'\"','\"'\"'run-phase-j.202'\"'\"','\"'\"'run-phase-j.203'\"'\"','\"'\"'run-phase-j.204'\"'\"','\"'\"'run-phase-j.205'\"'\"','\"'\"'run-phase-j.206'\"'\"','\"'\"'run-phase-j.207'\"'\"','\"'\"'run-phase-j.208'\"'\"','\"'\"'run-phase-j.209'\"'\"','\"'\"'run-phase-j.21'\"'\"','\"'\"'run-phase-j.210'\"'\"','\"'\"'run-phase-j.211'\"'\"','\"'\"'run-phase-j.212'\"'\"','\"'\"'run-phase-j.213'\"'\"','\"'\"'run-phase-j.214'\"'\"','\"'\"'run-phase-j.215'\"'\"','\"'\"'run-phase-j.216'\"'\"','\"'\"'run-phase-j.217'\"'\"','\"'\"'run-phase-j.218'\"'\"','\"'\"'run-phase-j.219'\"'\"','\"'\"'run-phase-j.22'\"'\"','\"'\"'run-phase-j.220'\"'\"','\"'\"'run-phase-j.221'\"'\"','\"'\"'run-phase-j.222'\"'\"','\"'\"'run-phase-j.223'\"'\"','\"'\"'run-phase-j.224'\"'\"','\"'\"'run-phase-j.225'\"'\"','\"'\"'run-phase-j.226'\"'\"','\"'\"'run-phase-j.227'\"'\"','\"'\"'run-phase-j.228'\"'\"','\"'\"'run-phase-j.229'\"'\"','\"'\"'run-phase-j.23'\"'\"','\"'\"'run-phase-j.230'\"'\"','\"'\"'run-phase-j.231'\"'\"','\"'\"'run-phase-j.232'\"'\"','\"'\"'run-phase-j.233'\"'\"','\"'\"'run-phase-j.234'\"'\"','\"'\"'run-phase-j.235'\"'\"','\"'\"'run-phase-j.236'\"'\"','\"'\"'run-phase-j.237'\"'\"','\"'\"'run-phase-j.238'\"'\"','\"'\"'run-phase-j.239'\"'\"','\"'\"'run-phase-j.24'\"'\"','\"'\"'run-phase-j.240'\"'\"','\"'\"'run-phase-j.241'\"'\"','\"'\"'run-phase-j.242'\"'\"','\"'\"'run-phase-j.243'\"'\"','\"'\"'run-phase-j.244'\"'\"','\"'\"'run-phase-j.245'\"'\"','\"'\"'run-phase-j.246'\"'\"','\"'\"'run-phase-j.246.1'\"'\"','\"'\"'run-phase-j.246.10'\"'\"','\"'\"'run-phase-j.246.11'\"'\"','\"'\"'run-phase-j.246.2'\"'\"','\"'\"'run-phase-j.246.3'\"'\"','\"'\"'run-phase-j.246.4'\"'\"','\"'\"'run-phase-j.246.5'\"'\"','\"'\"'run-phase-j.246.6'\"'\"','\"'\"'run-phase-j.246.7'\"'\"','\"'\"'run-phase-j.246.8'\"'\"','\"'\"'run-phase-j.246.9'\"'\"','\"'\"'run-phase-j.246.wave_end-hexide_wave_report'\"'\"','\"'\"'run-phase-j.246.wave_end-hexide_wave_review_1'\"'\"','\"'\"'run-phase-j.246.wave_end-hexide_wave_review_2'\"'\"','\"'\"'run-phase-j.246.wave_end-hexide_wave_triage'\"'\"','\"'\"'run-phase-j.246.wave_end-quality_wave_review'\"'\"','\"'\"'run-phase-j.247'\"'\"','\"'\"'run-phase-j.248'\"'\"','\"'\"'run-phase-j.249'\"'\"','\"'\"'run-phase-j.25'\"'\"','\"'\"'run-phase-j.250'\"'\"','\"'\"'run-phase-j.251'\"'\"','\"'\"'run-phase-j.252'\"'\"','\"'\"'run-phase-j.253'\"'\"','\"'\"'run-phase-j.254'\"'\"','\"'\"'run-phase-j.255'\"'\"','\"'\"'run-phase-j.256'\"'\"','\"'\"'run-phase-j.257'\"'\"','\"'\"'run-phase-j.258'\"'\"','\"'\"'run-phase-j.259'\"'\"','\"'\"'run-phase-j.259.1'\"'\"','\"'\"'run-phase-j.259.2'\"'\"','\"'\"'run-phase-j.259.3'\"'\"','\"'\"'run-phase-j.259.4'\"'\"','\"'\"'run-phase-j.259.5'\"'\"','\"'\"'run-phase-j.259.wave_end-hexide_wave_report'\"'\"','\"'\"'run-phase-j.259.wave_end-hexide_wave_review_1'\"'\"','\"'\"'run-phase-j.259.wave_end-hexide_wave_review_2'\"'\"','\"'\"'run-phase-j.259.wave_end-hexide_wave_review_3'\"'\"','\"'\"'run-phase-j.259.wave_end-hexide_wave_triage'\"'\"','\"'\"'run-phase-j.259.wave_end-quality_wave_review'\"'\"','\"'\"'run-phase-j.26'\"'\"','\"'\"'run-phase-j.260'\"'\"','\"'\"'run-phase-j.261'\"'\"','\"'\"'run-phase-j.262'\"'\"','\"'\"'run-phase-j.263'\"'\"','\"'\"'run-phase-j.264'\"'\"','\"'\"'run-phase-j.265'\"'\"','\"'\"'run-phase-j.266'\"'\"','\"'\"'run-phase-j.267'\"'\"','\"'\"'run-phase-j.267.1'\"'\"','\"'\"'run-phase-j.267.2'\"'\"','\"'\"'run-phase-j.267.3'\"'\"','\"'\"'run-phase-j.267.4'\"'\"','\"'\"'run-phase-j.267.5'\"'\"','\"'\"'run-phase-j.267.6'\"'\"','\"'\"'run-phase-j.267.7'\"'\"','\"'\"'run-phase-j.267.8'\"'\"','\"'\"'run-phase-j.267.9'\"'\"','\"'\"'run-phase-j.267.wave_end-hexide_wave_report'\"'\"','\"'\"'run-phase-j.267.wave_end-hexide_wave_review_1'\"'\"','\"'\"'run-phase-j.267.wave_end-hexide_wave_review_2'\"'\"','\"'\"'run-phase-j.267.wave_end-hexide_wave_review_3'\"'\"','\"'\"'run-phase-j.267.wave_end-hexide_wave_triage'\"'\"','\"'\"'run-phase-j.267.wave_end-quality_wave_review'\"'\"','\"'\"'run-phase-j.268'\"'\"','\"'\"'run-phase-j.269'\"'\"','\"'\"'run-phase-j.27'\"'\"','\"'\"'run-phase-j.270'\"'\"','\"'\"'run-phase-j.271'\"'\"','\"'\"'run-phase-j.272'\"'\"','\"'\"'run-phase-j.273'\"'\"','\"'\"'run-phase-j.274'\"'\"','\"'\"'run-phase-j.275'\"'\"','\"'\"'run-phase-j.276'\"'\"','\"'\"'run-phase-j.277'\"'\"','\"'\"'run-phase-j.278'\"'\"','\"'\"'run-phase-j.279'\"'\"','\"'\"'run-phase-j.28'\"'\"','\"'\"'run-phase-j.280'\"'\"','\"'\"'run-phase-j.281'\"'\"','\"'\"'run-phase-j.282'\"'\"','\"'\"'run-phase-j.283'\"'\"','\"'\"'run-phase-j.283.1'\"'\"','\"'\"'run-phase-j.283.2'\"'\"','\"'\"'run-phase-j.283.3'\"'\"','\"'\"'run-phase-j.283.4'\"'\"','\"'\"'run-phase-j.283.5'\"'\"','\"'\"'run-phase-j.283.6'\"'\"','\"'\"'run-phase-j.283.wave_end-hexide_wave_report'\"'\"','\"'\"'run-phase-j.283.wave_end-hexide_wave_review_1'\"'\"','\"'\"'run-phase-j.283.wave_end-hexide_wave_review_2'\"'\"','\"'\"'run-phase-j.283.wave_end-hexide_wave_review_3'\"'\"','\"'\"'run-phase-j.283.wave_end-hexide_wave_triage'\"'\"','\"'\"'run-phase-j.283.wave_end-quality_wave_review'\"'\"','\"'\"'run-phase-j.284'\"'\"','\"'\"'run-phase-j.285'\"'\"','\"'\"'run-phase-j.286'\"'\"','\"'\"'run-phase-j.287'\"'\"','\"'\"'run-phase-j.288'\"'\"','\"'\"'run-phase-j.289'\"'\"','\"'\"'run-phase-j.29'\"'\"','\"'\"'run-phase-j.290'\"'\"','\"'\"'run-phase-j.291'\"'\"','\"'\"'run-phase-j.291.1'\"'\"','\"'\"'run-phase-j.291.2'\"'\"','\"'\"'run-phase-j.291.wave_end-hexide_wave_report'\"'\"','\"'\"'run-phase-j.291.wave_end-hexide_wave_review_1'\"'\"','\"'\"'run-phase-j.291.wave_end-hexide_wave_review_2'\"'\"','\"'\"'run-phase-j.291.wave_end-hexide_wave_review_3'\"'\"','\"'\"'run-phase-j.291.wave_end-hexide_wave_triage'\"'\"','\"'\"'run-phase-j.291.wave_end-quality_wave_review'\"'\"','\"'\"'run-phase-j.299'\"'\"','\"'\"'run-phase-j.3'\"'\"','\"'\"'run-phase-j.3.1'\"'\"','\"'\"'run-phase-j.30'\"'\"','\"'\"'run-phase-j.300'\"'\"','\"'\"'run-phase-j.301'\"'\"','\"'\"'run-phase-j.301.1'\"'\"','\"'\"'run-phase-j.301.2'\"'\"','\"'\"'run-phase-j.301.wave_end-hexide_wave_report'\"'\"','\"'\"'run-phase-j.301.wave_end-hexide_wave_review_1'\"'\"','\"'\"'run-phase-j.301.wave_end-hexide_wave_triage'\"'\"','\"'\"'run-phase-j.301.wave_end-quality_wave_review'\"'\"','\"'\"'run-phase-j.302'\"'\"','\"'\"'run-phase-j.302.wave_end-hexide_wave_report'\"'\"','\"'\"'run-phase-j.302.wave_end-hexide_wave_review_1'\"'\"','\"'\"'run-phase-j.302.wave_end-hexide_wave_triage'\"'\"','\"'\"'run-phase-j.302.wave_end-quality_wave_review'\"'\"','\"'\"'run-phase-j.303'\"'\"','\"'\"'run-phase-j.304'\"'\"','\"'\"'run-phase-j.305'\"'\"','\"'\"'run-phase-j.306'\"'\"','\"'\"'run-phase-j.306.1'\"'\"','\"'\"'run-phase-j.306.wave_end-hexide_wave_report'\"'\"','\"'\"'run-phase-j.306.wave_end-hexide_wave_review_1'\"'\"','\"'\"'run-phase-j.306.wave_end-hexide_wave_triage'\"'\"','\"'\"'run-phase-j.306.wave_end-quality_wave_review'\"'\"','\"'\"'run-phase-j.307'\"'\"','\"'\"'run-phase-j.308'\"'\"','\"'\"'run-phase-j.309'\"'\"','\"'\"'run-phase-j.31'\"'\"','\"'\"'run-phase-j.310'\"'\"','\"'\"'run-phase-j.311'\"'\"','\"'\"'run-phase-j.312'\"'\"','\"'\"'run-phase-j.32'\"'\"','\"'\"'run-phase-j.33'\"'\"','\"'\"'run-phase-j.34'\"'\"','\"'\"'run-phase-j.35'\"'\"','\"'\"'run-phase-j.36'\"'\"','\"'\"'run-phase-j.37'\"'\"','\"'\"'run-phase-j.38'\"'\"','\"'\"'run-phase-j.39'\"'\"','\"'\"'run-phase-j.4'\"'\"','\"'\"'run-phase-j.4.1'\"'\"','\"'\"'run-phase-j.40'\"'\"','\"'\"'run-phase-j.41'\"'\"','\"'\"'run-phase-j.42'\"'\"','\"'\"'run-phase-j.43'\"'\"','\"'\"'run-phase-j.44'\"'\"','\"'\"'run-phase-j.45'\"'\"','\"'\"'run-phase-j.46'\"'\"','\"'\"'run-phase-j.47'\"'\"','\"'\"'run-phase-j.48'\"'\"','\"'\"'run-phase-j.49'\"'\"','\"'\"'run-phase-j.5'\"'\"','\"'\"'run-phase-j.50'\"'\"','\"'\"'run-phase-j.51'\"'\"','\"'\"'run-phase-j.52'\"'\"','\"'\"'run-phase-j.53'\"'\"','\"'\"'run-phase-j.54'\"'\"','\"'\"'run-phase-j.55'\"'\"','\"'\"'run-phase-j.56'\"'\"','\"'\"'run-phase-j.57'\"'\"','\"'\"'run-phase-j.58'\"'\"','\"'\"'run-phase-j.59'\"'\"','\"'\"'run-phase-j.6'\"'\"','\"'\"'run-phase-j.60'\"'\"','\"'\"'run-phase-j.61'\"'\"','\"'\"'run-phase-j.62'\"'\"','\"'\"'run-phase-j.64'\"'\"','\"'\"'run-phase-j.65'\"'\"','\"'\"'run-phase-j.66'\"'\"','\"'\"'run-phase-j.67'\"'\"','\"'\"'run-phase-j.68'\"'\"','\"'\"'run-phase-j.69'\"'\"','\"'\"'run-phase-j.7'\"'\"','\"'\"'run-phase-j.70'\"'\"','\"'\"'run-phase-j.71'\"'\"','\"'\"'run-phase-j.72'\"'\"','\"'\"'run-phase-j.73'\"'\"','\"'\"'run-phase-j.74'\"'\"','\"'\"'run-phase-j.75'\"'\"','\"'\"'run-phase-j.76'\"'\"','\"'\"'run-phase-j.77'\"'\"','\"'\"'run-phase-j.78'\"'\"','\"'\"'run-phase-j.79'\"'\"','\"'\"'run-phase-j.8'\"'\"','\"'\"'run-phase-j.8.1'\"'\"','\"'\"'run-phase-j.8.10'\"'\"','\"'\"'run-phase-j.8.11'\"'\"','\"'\"'run-phase-j.8.12'\"'\"','\"'\"'run-phase-j.8.13'\"'\"','\"'\"'run-phase-j.8.14'\"'\"','\"'\"'run-phase-j.8.15'\"'\"','\"'\"'run-phase-j.8.3'\"'\"','\"'\"'run-phase-j.8.4'\"'\"','\"'\"'run-phase-j.8.5'\"'\"','\"'\"'run-phase-j.8.6'\"'\"','\"'\"'run-phase-j.8.7'\"'\"','\"'\"'run-phase-j.8.8'\"'\"','\"'\"'run-phase-j.8.9'\"'\"','\"'\"'run-phase-j.8.wave_end-hexide_wave_report'\"'\"','\"'\"'run-phase-j.8.wave_end-hexide_wave_review_1'\"'\"','\"'\"'run-phase-j.8.wave_end-hexide_wave_review_2'\"'\"','\"'\"'run-phase-j.8.wave_end-hexide_wave_review_3'\"'\"','\"'\"'run-phase-j.8.wave_end-hexide_wave_review_4'\"'\"','\"'\"'run-phase-j.8.wave_end-hexide_wave_triage'\"'\"','\"'\"'run-phase-j.8.wave_end-quality_wave_review'\"'\"','\"'\"'run-phase-j.80'\"'\"','\"'\"'run-phase-j.81'\"'\"','\"'\"'run-phase-j.82'\"'\"','\"'\"'run-phase-j.83'\"'\"','\"'\"'run-phase-j.84'\"'\"','\"'\"'run-phase-j.85'\"'\"','\"'\"'run-phase-j.86'\"'\"','\"'\"'run-phase-j.87'\"'\"','\"'\"'run-phase-j.88'\"'\"','\"'\"'run-phase-j.89'\"'\"','\"'\"'run-phase-j.9'\"'\"','\"'\"'run-phase-j.9.1'\"'\"','\"'\"'run-phase-j.9.10'\"'\"','\"'\"'run-phase-j.9.11'\"'\"','\"'\"'run-phase-j.9.12'\"'\"','\"'\"'run-phase-j.9.13'\"'\"','\"'\"'run-phase-j.9.14'\"'\"','\"'\"'run-phase-j.9.15'\"'\"','\"'\"'run-phase-j.9.2'\"'\"','\"'\"'run-phase-j.9.3'\"'\"','\"'\"'run-phase-j.9.4'\"'\"','\"'\"'run-phase-j.9.5'\"'\"','\"'\"'run-phase-j.9.6'\"'\"','\"'\"'run-phase-j.9.7'\"'\"','\"'\"'run-phase-j.9.8'\"'\"','\"'\"'run-phase-j.9.9'\"'\"','\"'\"'run-phase-j.9.wave_end-hexide_wave_report'\"'\"','\"'\"'run-phase-j.9.wave_end-hexide_wave_review_1'\"'\"','\"'\"'run-phase-j.9.wave_end-hexide_wave_review_2'\"'\"','\"'\"'run-phase-j.9.wave_end-hexide_wave_review_3'\"'\"','\"'\"'run-phase-j.9.wave_end-hexide_wave_review_4'\"'\"','\"'\"'run-phase-j.9.wave_end-hexide_wave_triage'\"'\"','\"'\"'run-phase-j.9.wave_end-quality_wave_review'\"'\"','\"'\"'run-phase-j.90'\"'\"','\"'\"'run-phase-j.91'\"'\"','\"'\"'run-phase-j.92'\"'\"','\"'\"'run-phase-j.93'\"'\"','\"'\"'run-phase-j.94'\"'\"','\"'\"'run-phase-j.95'\"'\"','\"'\"'run-phase-j.96'\"'\"','\"'\"'run-phase-j.97'\"'\"','\"'\"'run-phase-j.98'\"'\"','\"'\"'run-phase-j.99'\"'\"','\"'\"'run-phase-j.phase_end-architect_final_review'\"'\"','\"'\"'run-phase-j.phase_end-complete_pr'\"'\"','\"'\"'run-phase-j.phase_end-create_pr'\"'\"','\"'\"'run-phase-j.phase_end-findings_audit'\"'\"','\"'\"'run-phase-j.phase_end-fixes_re_review'\"'\"','\"'\"'run-phase-j.phase_end-hexide_retrospective'\"'\"','\"'\"'run-phase-j.phase_end-land_stack'\"'\"','\"'\"'run-phase-j.phase_end-phase_review'\"'\"','\"'\"'run-phase-j.phase_end-stop_phase'\"'\"','\"'\"'run-phase-j.stack'\"'\"','\"'\"'run-rm8m'\"'\"') group by id,status,assignee' --json` in the repo; check bd is on PATH and the phase beads db opens.",
+  "prod_base": 11433,
+  "prod_final": 11433,
+  "prod_delta": 0,
+  "dev_hours": 65.5,
+  "findings": 142,
+  "fixed": 24,
+  "fix_beads": 39
+ },
+ "deliverables": [
+  {
+   "id": "1",
+   "what": "The daemon stops cleanly from code. DaemonBuilder::shutdown_on(CancellationToken) stops run(); the existing on_bound callback reports where it bound. An open /mcp stream or project SSE client no longer holds shutdown for 31 s.",
+   "wave": "",
+   "status": ""
+  },
+  {
+   "id": "2",
+   "what": "One origin for browser use. The daemon serves the built UI with an SPA fallback below the project's routes, and checks the Host header against a configured allow-list on TCP, deciding for /mcp too.",
+   "wave": "",
+   "status": ""
+  },
+  {
+   "id": "3",
+   "what": "One client port, three adapters. One published npm package holds AppClient, the generated Envelope, Host, the http, tauri and mcp adapters, and the fake client screens are tested against.",
+   "wave": "",
+   "status": ""
+  },
+  {
+   "id": "4",
+   "what": "A desktop shell with no logic of its own. One crate attaches to a running daemon or hosts one in-process through the app's one assembly function, exposes the single call command, and stops the hosted daemon on window close.",
+   "wave": "",
+   "status": ""
+  },
+  {
+   "id": "5",
+   "what": "MCP App helpers in one place. The ui:// resource, its MIME type and the tool _meta.ui.resourceUri are plain rmcp values in sc-command, under its existing server feature.",
+   "wave": "",
+   "status": ""
+  },
+  {
+   "id": "6",
+   "what": "Scaffolded and tested once. Two answers, ui and mcp_app, include whole files. A generated project tests operations once in Rust, screens once against the fake client, and each presentation with one parity check and one smoke test. How ui = none, mcp_app = false keeps the 0.6.0 bytes is PRD decision D10, measured first.",
+   "wave": "",
+   "status": ""
+  },
+  {
+   "id": "1",
+   "what": "Records are in the repo (J1) before code, checked by judge-jev. Rand approves this intent, decisions D5 to D11 and the plan's owner questions first.",
+   "wave": "",
+   "status": ""
+  },
+  {
+   "id": "2",
+   "what": "j-1 baselines every crate from sc-lint lint line-counts; Rand freezes one budget per crate in docs/plans/phase-j/plan.toml before code.",
+   "wave": "",
+   "status": ""
+  },
+  {
+   "id": "3",
+   "what": "The phase runs on the /hexide-bd-lite process, in waves (plan section 4).",
+   "wave": "",
+   "status": ""
+  },
+  {
+   "id": "4",
+   "what": "Every wave is frozen at its end and gets hexide-review on every crate and package it touched, plus quality-mgr, at --aggressive. The reduce input is sc-runtime, sc-command, sc-runtime-desktop and the npm package with their phase-j budgets.",
+   "wave": "",
+   "status": ""
+  },
+  {
+   "id": "5",
+   "what": "hexide-bd-architect triages every finding against this intent and stops work the intent does not need. Triaged findings become the next wave. Dev work does not wait for review or triage.",
+   "wave": "",
+   "status": ""
+  },
+  {
+   "id": "6",
+   "what": "Loops only remove complexity. A review, fix, triage or redesign round must not add net production lines, public items or dependencies; a finding that would is rejected at triage or goes to Rand.",
+   "wave": "",
+   "status": ""
+  },
+  {
+   "id": "7",
+   "what": "A crate over budget is redesigned toward the general solution. A limit raise goes to Rand with its value and the options considered.",
+   "wave": "",
+   "status": ""
+  }
+ ],
+ "notes": {
+  "J0": "delivered: spike results in docs/plans/phase-j/spikes/",
+  "J1": "delivered: records and frozen budgets in plan.toml; later record amendments on #472-#485 (#485, #469 still await merge)",
+  "J2": "delivered: shutdown_on, host allow-list, ui_dir; the early-signal token cancel completed in wave 10 (301.1)",
+  "J4": "delivered: MCP App helpers in sc-command server feature",
+  "J5": "partly: packages/sc-runtime-ui built; npm publish happens with the 0.7.0 release (J9), not yet",
+  "J6": "delivered: crates/sc-runtime-desktop attach or host, call, shutdown on close; 217/180 lines, over budget",
+  "J7": "delivered: template ui = web with ui/, parity and fixtures; generation suite green at ed78d0a",
+  "J8a": "delivered: template crates/desktop and bridge parity",
+  "J8b": "partly: View and fixture delivered; Rand's Claude Desktop render check (run-phase-j.11) still open",
+  "J9": "not delivered: the 0.7.0 release follows phase end and waits for records PRs #485 and #469",
+  "A1": "delivered: OpenAPI envelope and error responses declared, schema checked against real responses",
+  "A2": "delivered: sqlx migrations for SQLite, membership checked through tbls",
+  "A3": "delivered: operation-name constants in api-types",
+  "A4": "delivered: committed OpenAPI and MCP tool snapshots with a drift test (api_snapshots.rs)",
+  "A5": "delivered: documentation inputs committed with a staleness check; ADR-RUN-0005 amended (.177, .269)",
+  "A6": "delivered: api-types request structs derive clap::Args behind the cli feature",
+  "A7": "delivered: Ops::add typed registration; ADR-RUN-0001 pt4 amended (.178)"
+ },
+ "agents": [
+  {
+   "agent": "runs",
+   "dev_h": 22.8
+  },
+  {
+   "agent": "runl",
+   "dev_h": 16.8
+  },
+  {
+   "agent": "runt",
+   "dev_h": 15.0
+  },
+  {
+   "agent": "apyr",
+   "dev_h": 8.2
+  },
+  {
+   "agent": "pyr",
+   "dev_h": 2.5
+  },
+  {
+   "agent": "run-qa",
+   "dev_h": 0.2
+  }
+ ],
+ "waves": [],
+ "points": [
+  "base",
+  "w1",
+  "w2",
+  "w3",
+  "w4",
+  "w5",
+  "w6",
+  "w7",
+  "w8",
+  "w9",
+  "w10",
+  "w11",
+  "w12",
+  "final"
+ ],
+ "crates": [
+  {
+   "crate": "hexide-testing",
+   "limit": "",
+   "sizes": [
+    84,
+    84,
+    84,
+    84,
+    84,
+    84,
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    ""
+   ],
+   "delta": -84
+  },
+  {
+   "crate": "monty-invoke",
+   "limit": "",
+   "sizes": [
+    414,
+    414,
+    414,
+    414,
+    414,
+    414,
+    414,
+    414,
+    414,
+    414,
+    414,
+    414,
+    414,
+    414
+   ],
+   "delta": 0
+  },
+  {
+   "crate": "sc-command",
+   "limit": "",
+   "sizes": [
+    815,
+    989,
+    984,
+    904,
+    888,
+    888,
+    888,
+    888,
+    888,
+    888,
+    888,
+    888,
+    888,
+    888
+   ],
+   "delta": 73
+  },
+  {
+   "crate": "sc-config",
+   "limit": "",
+   "sizes": [
+    1727,
+    1727,
+    1727,
+    1727,
+    1727,
+    1727,
+    1727,
+    1727,
+    1727,
+    1727,
+    1727,
+    1727,
+    1727,
+    1727
+   ],
+   "delta": 0
+  },
+  {
+   "crate": "sc-config-py",
+   "limit": "",
+   "sizes": [
+    174,
+    174,
+    174,
+    174,
+    174,
+    174,
+    174,
+    174,
+    174,
+    174,
+    174,
+    174,
+    174,
+    174
+   ],
+   "delta": 0
+  },
+  {
+   "crate": "sc-cron",
+   "limit": "",
+   "sizes": [
+    547,
+    547,
+    547,
+    547,
+    547,
+    547,
+    547,
+    547,
+    547,
+    547,
+    547,
+    547,
+    547,
+    547
+   ],
+   "delta": 0
+  },
+  {
+   "crate": "sc-cron-sqlite-tests",
+   "limit": "",
+   "sizes": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "delta": 0
+  },
+  {
+   "crate": "sc-invoke",
+   "limit": "",
+   "sizes": [
+    476,
+    476,
+    476,
+    476,
+    476,
+    476,
+    476,
+    476,
+    476,
+    476,
+    476,
+    476,
+    476,
+    476
+   ],
+   "delta": 0
+  },
+  {
+   "crate": "sc-record-attr",
+   "limit": "",
+   "sizes": [
+    5,
+    5,
+    5,
+    5,
+    5,
+    5,
+    5,
+    5,
+    5,
+    5,
+    5,
+    5,
+    5,
+    5
+   ],
+   "delta": 0
+  },
+  {
+   "crate": "sc-runtime",
+   "limit": "",
+   "sizes": [
+    1303,
+    1283,
+    1290,
+    1275,
+    1255,
+    1246,
+    1249,
+    1249,
+    1249,
+    1249,
+    1254,
+    1254,
+    1254,
+    1254
+   ],
+   "delta": -49
+  },
+  {
+   "crate": "sc-runtime-db-sqlite",
+   "limit": "",
+   "sizes": [
+    3917,
+    3844,
+    3844,
+    3844,
+    3844,
+    3844,
+    3844,
+    3844,
+    3844,
+    3844,
+    3844,
+    3844,
+    3844,
+    3844
+   ],
+   "delta": -73
+  },
+  {
+   "crate": "sc-runtime-db-sqlx",
+   "limit": "",
+   "sizes": [
+    553,
+    553,
+    553,
+    553,
+    553,
+    553,
+    553,
+    553,
+    553,
+    553,
+    553,
+    553,
+    553,
+    553
+   ],
+   "delta": 0
+  },
+  {
+   "crate": "sc-runtime-desktop",
+   "limit": "",
+   "sizes": [
+    "",
+    "",
+    160,
+    188,
+    218,
+    218,
+    220,
+    217,
+    217,
+    217,
+    217,
+    217,
+    217,
+    217
+   ],
+   "delta": 217
+  },
+  {
+   "crate": "sc-storage",
+   "limit": "",
+   "sizes": [
+    394,
+    374,
+    374,
+    374,
+    374,
+    374,
+    374,
+    374,
+    374,
+    374,
+    374,
+    374,
+    374,
+    374
+   ],
+   "delta": -20
+  },
+  {
+   "crate": "sc-transport",
+   "limit": "",
+   "sizes": [
+    1024,
+    1024,
+    1024,
+    1024,
+    1035,
+    964,
+    989,
+    970,
+    957,
+    960,
+    960,
+    960,
+    960,
+    960
+   ],
+   "delta": -64
+  }
+ ],
+ "totals": [
+  11433,
+  11494,
+  11656,
+  11589,
+  11594,
+  11514,
+  11460,
+  11438,
+  11425,
+  11428,
+  11433,
+  11433,
+  11433,
+  11433
+ ],
+ "growth": [
+  {
+   "crate": "hexide-testing",
+   "delta": -84,
+   "top_growth": "",
+   "top_title": ""
+  },
+  {
+   "crate": "monty-invoke",
+   "delta": 0,
+   "top_growth": "",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-command",
+   "delta": 73,
+   "top_growth": "run-phase-j.1.17 (+199), run-phase-j.1.3 (+50)",
+   "top_title": "j-4a sc-command: Envelope OpenAPI components, typed Ops::add, committed Envelope document"
+  },
+  {
+   "crate": "sc-config",
+   "delta": 0,
+   "top_growth": "",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-config-py",
+   "delta": 0,
+   "top_growth": "",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-cron",
+   "delta": 0,
+   "top_growth": "",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-cron-sqlite-tests",
+   "delta": 0,
+   "top_growth": "",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-invoke",
+   "delta": 0,
+   "top_growth": "",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-record-attr",
+   "delta": 0,
+   "top_growth": "",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-runtime",
+   "delta": -49,
+   "top_growth": "run-phase-j.1.1 (+220), run-phase-j.8.9 (+10), run-phase-j.301.1 (+5)",
+   "top_title": "j-2 sc-runtime lifecycle and HTTP surface (PRD-UI-01..05)"
+  },
+  {
+   "crate": "sc-runtime-db-sqlite",
+   "delta": -73,
+   "top_growth": "",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-runtime-db-sqlx",
+   "delta": 0,
+   "top_growth": "",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-runtime-desktop",
+   "delta": 217,
+   "top_growth": "run-phase-j.1.11 (+160), run-phase-j.10.19 (+33), run-phase-j.9.11 (+17)",
+   "top_title": "j-6 sc-runtime-desktop: Bridge attach_or_host, call, shutdown and Tauri plugin sc"
+  },
+  {
+   "crate": "sc-storage",
+   "delta": -20,
+   "top_growth": "",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-transport",
+   "delta": -64,
+   "top_growth": "run-phase-j.10.4 (+11), run-phase-j.267.9 (+6), run-phase-j.291.1 (+3)",
+   "top_title": "sc-transport: expose request timeout for daemon handler deadline"
+  }
+ ],
+ "reviewers": [
+  {
+   "reviewer": "quality-mgr",
+   "findings": 80,
+   "fixed": 24,
+   "declined": 5,
+   "duplicate": 4,
+   "decline_rate": "6%"
+  },
+  {
+   "reviewer": "hexide-bd-reviewer",
+   "findings": 62,
+   "fixed": 0,
+   "declined": 0,
+   "duplicate": 0,
+   "decline_rate": "0%"
+  }
+ ],
+ "repeats": [
+  {
+   "file": "docs/plans/phase-j/plan.toml",
+   "first": "wave 2 W2-H1-F9",
+   "again": "wave 3 W3-H1-F5"
+  },
+  {
+   "file": "docs/plans/phase-j/plan.toml",
+   "first": "wave 2 W2-H2-F1",
+   "again": "wave 3 W3-H2-F6"
+  },
+  {
+   "file": "crates/sc-runtime-desktop/src/bridge.rs",
+   "first": "wave 2 run-phase-j.145",
+   "again": "wave 3 W3-H4-F7"
+  },
+  {
+   "file": "template/crates/daemon/src/agent_error.rs",
+   "first": "wave 3 W3-H3-F3",
+   "again": "wave 6 run-phase-j.281"
+  }
+ ],
+ "verify": {
+  "fix does not touch file": 24,
+  "unresolved location": 1
+ },
+ "caused": [
+  {
+   "bead": "pre-phase or unlabelled",
+   "findings": 40,
+   "title": ""
+  },
+  {
+   "bead": "run-phase-j.1.11",
+   "findings": 19,
+   "title": "j-6 sc-runtime-desktop: Bridge attach_or_host, call, shutdown and Tauri plugin"
+  },
+  {
+   "bead": "run-phase-j.8.3",
+   "findings": 12,
+   "title": "j-7 template ui = web: answers, ui project, parity, type-drift, fixture"
+  },
+  {
+   "bead": "run-phase-j.1.18",
+   "findings": 5,
+   "title": "j-1 budgets: sc-lint baselines, Q16 exclusions, [[reduce]] entries"
+  },
+  {
+   "bead": "run-phase-j.8.13",
+   "findings": 5,
+   "title": "wave-1 fix: template api-types and schema: one WidgetName rule, cron mirror per"
+  },
+  {
+   "bead": "run-phase-j.1.17",
+   "findings": 4,
+   "title": "j-4a sc-command: Envelope OpenAPI components, typed Ops::add, committed Envelope"
+  },
+  {
+   "bead": "run-phase-j.9.10",
+   "findings": 4,
+   "title": "wave-2 fix: sc-command single wire-schema source, serde-derived names, static"
+  },
+  {
+   "bead": "run-phase-j.9.11",
+   "findings": 4,
+   "title": "wave-2 fix: sc-runtime-desktop shared codes and envelope, transport timeout,"
+  },
+  {
+   "bead": "run-phase-j.1.1",
+   "findings": 3,
+   "title": "j-2 sc-runtime lifecycle and HTTP surface (PRD-UI-01..05)"
+  },
+  {
+   "bead": "run-phase-j.1.12",
+   "findings": 3,
+   "title": "j-A template track A: api-types, store-sqlite migrations, Ops::add, api docs,"
+  }
+ ],
+ "phase_report": "unavailable: bd command failed: bd sql 'select id,status,assignee,min(commit_date) f,max(commit_date) l from dolt_history_issues where id in ('\"'\"'run-phase-j'\"'\"','\"'\"'run-phase-j-ph-s5-c1'\"'\"','\"'\"'run-phase-j-ph-s5-c2'\"'\"','\"'\"'run-phase-j-ph-s6-c1'\"'\"','\"'\"'run-phase-j-ph-s6-c1-cqa-f001'\"'\"','\"'\"'run-phase-j-ph-s6-c1-cqa-f002'\"'\"','\"'\"'run-phase-j-ph-s6-c1-cqa-f003'\"'\"','\"'\"'run-phase-j-ph-s6-c1-cqa-f004'\"'\"','\"'\"'run-phase-j-ph-s6-c1-cqa-f005'\"'\"','\"'\"'run-phase-j-ph-s6-c1-cqa-f006'\"'\"','\"'\"'run-phase-j-ph-s6-c2'\"'\"','\"'\"'run-phase-j-ph-s6-c2-cqa-f004'\"'\"','\"'\"'run-phase-j-ph-s6-c2-cqa-f006'\"'\"','\"'\"'run-phase-j-ph-s6-c2-cqa-f007'\"'\"','\"'\"'run-phase-j-ph-s6-c2-cqa-f008'\"'\"','\"'\"'run-phase-j-ph-s6-c2-cqa-f009'\"'\"','\"'\"'run-phase-j.1'\"'\"','\"'\"'run-phase-j.1.1'\"'\"','\"'\"'run-phase-j.1.10'\"'\"','\"'\"'run-phase-j.1.11'\"'\"','\"'\"'run-phase-j.1.12'\"'\"','\"'\"'run-phase-j.1.17'\"'\"','\"'\"'run-phase-j.1.18'\"'\"','\"'\"'run-phase-j.1.19'\"'\"','\"'\"'run-phase-j.1.20'\"'\"','\"'\"'run-phase-j.1.21'\"'\"','\"'\"'run-phase-j.1.22'\"'\"','\"'\"'run-phase-j.1.23'\"'\"','\"'\"'run-phase-j.1.24'\"'\"','\"'\"'run-phase-j.1.25'\"'\"','\"'\"'run-phase-j.1.26'\"'\"','\"'\"'run-phase-j.1.27'\"'\"','\"'\"'run-phase-j.1.3'\"'\"','\"'\"'run-phase-j.1.7'\"'\"','\"'\"'run-phase-j.1.8'\"'\"','\"'\"'run-phase-j.1.wave_end-hexide_wave_report'\"'\"','\"'\"'run-phase-j.1.wave_end-hexide_wave_review_1'\"'\"','\"'\"'run-phase-j.1.wave_end-hexide_wave_review_2'\"'\"','\"'\"'run-phase-j.1.wave_end-hexide_wave_triage'\"'\"','\"'\"'run-phase-j.1.wave_end-quality_wave_review'\"'\"','\"'\"'run-phase-j.10'\"'\"','\"'\"'run-phase-j.10.1'\"'\"','\"'\"'run-phase-j.10.10'\"'\"','\"'\"'run-phase-j.10.11'\"'\"','\"'\"'run-phase-j.10.12'\"'\"','\"'\"'run-phase-j.10.13'\"'\"','\"'\"'run-phase-j.10.14'\"'\"','\"'\"'run-phase-j.10.15'\"'\"','\"'\"'run-phase-j.10.16'\"'\"','\"'\"'run-phase-j.10.17'\"'\"','\"'\"'run-phase-j.10.18'\"'\"','\"'\"'run-phase-j.10.19'\"'\"','\"'\"'run-phase-j.10.2'\"'\"','\"'\"'run-phase-j.10.20'\"'\"','\"'\"'run-phase-j.10.21'\"'\"','\"'\"'run-phase-j.10.22'\"'\"','\"'\"'run-phase-j.10.23'\"'\"','\"'\"'run-phase-j.10.24'\"'\"','\"'\"'run-phase-j.10.25'\"'\"','\"'\"'run-phase-j.10.26'\"'\"','\"'\"'run-phase-j.10.3'\"'\"','\"'\"'run-phase-j.10.4'\"'\"','\"'\"'run-phase-j.10.5'\"'\"','\"'\"'run-phase-j.10.6'\"'\"','\"'\"'run-phase-j.10.7'\"'\"','\"'\"'run-phase-j.10.8'\"'\"','\"'\"'run-phase-j.10.9'\"'\"','\"'\"'run-phase-j.10.wave_end-hexide_wave_report'\"'\"','\"'\"'run-phase-j.10.wave_end-hexide_wave_review_1'\"'\"','\"'\"'run-phase-j.10.wave_end-hexide_wave_review_2'\"'\"','\"'\"'run-phase-j.10.wave_end-hexide_wave_review_3'\"'\"','\"'\"'run-phase-j.10.wave_end-hexide_wave_triage'\"'\"','\"'\"'run-phase-j.10.wave_end-quality_wave_review'\"'\"','\"'\"'run-phase-j.100'\"'\"','\"'\"'run-phase-j.101'\"'\"','\"'\"'run-phase-j.102'\"'\"','\"'\"'run-phase-j.103'\"'\"','\"'\"'run-phase-j.104'\"'\"','\"'\"'run-phase-j.105'\"'\"','\"'\"'run-phase-j.106'\"'\"','\"'\"'run-phase-j.107'\"'\"','\"'\"'run-phase-j.108'\"'\"','\"'\"'run-phase-j.109'\"'\"','\"'\"'run-phase-j.11'\"'\"','\"'\"'run-phase-j.110'\"'\"','\"'\"'run-phase-j.111'\"'\"','\"'\"'run-phase-j.112'\"'\"','\"'\"'run-phase-j.113'\"'\"','\"'\"'run-phase-j.114'\"'\"','\"'\"'run-phase-j.115'\"'\"','\"'\"'run-phase-j.116'\"'\"','\"'\"'run-phase-j.117'\"'\"','\"'\"'run-phase-j.118'\"'\"','\"'\"'run-phase-j.119'\"'\"','\"'\"'run-phase-j.12'\"'\"','\"'\"'run-phase-j.120'\"'\"','\"'\"'run-phase-j.121'\"'\"','\"'\"'run-phase-j.122'\"'\"','\"'\"'run-phase-j.123'\"'\"','\"'\"'run-phase-j.124'\"'\"','\"'\"'run-phase-j.125'\"'\"','\"'\"'run-phase-j.126'\"'\"','\"'\"'run-phase-j.127'\"'\"','\"'\"'run-phase-j.128'\"'\"','\"'\"'run-phase-j.129'\"'\"','\"'\"'run-phase-j.13'\"'\"','\"'\"'run-phase-j.130'\"'\"','\"'\"'run-phase-j.131'\"'\"','\"'\"'run-phase-j.132'\"'\"','\"'\"'run-phase-j.133'\"'\"','\"'\"'run-phase-j.134'\"'\"','\"'\"'run-phase-j.135'\"'\"','\"'\"'run-phase-j.136'\"'\"','\"'\"'run-phase-j.137'\"'\"','\"'\"'run-phase-j.138'\"'\"','\"'\"'run-phase-j.139'\"'\"','\"'\"'run-phase-j.14'\"'\"','\"'\"'run-phase-j.140'\"'\"','\"'\"'run-phase-j.141'\"'\"','\"'\"'run-phase-j.142'\"'\"','\"'\"'run-phase-j.143'\"'\"','\"'\"'run-phase-j.144'\"'\"','\"'\"'run-phase-j.145'\"'\"','\"'\"'run-phase-j.146'\"'\"','\"'\"'run-phase-j.147'\"'\"','\"'\"'run-phase-j.148'\"'\"','\"'\"'run-phase-j.149'\"'\"','\"'\"'run-phase-j.15'\"'\"','\"'\"'run-phase-j.150'\"'\"','\"'\"'run-phase-j.151'\"'\"','\"'\"'run-phase-j.152'\"'\"','\"'\"'run-phase-j.153'\"'\"','\"'\"'run-phase-j.154'\"'\"','\"'\"'run-phase-j.155'\"'\"','\"'\"'run-phase-j.156'\"'\"','\"'\"'run-phase-j.157'\"'\"','\"'\"'run-phase-j.158'\"'\"','\"'\"'run-phase-j.159'\"'\"','\"'\"'run-phase-j.16'\"'\"','\"'\"'run-phase-j.160'\"'\"','\"'\"'run-phase-j.161'\"'\"','\"'\"'run-phase-j.162'\"'\"','\"'\"'run-phase-j.163'\"'\"','\"'\"'run-phase-j.164'\"'\"','\"'\"'run-phase-j.165'\"'\"','\"'\"'run-phase-j.166'\"'\"','\"'\"'run-phase-j.167'\"'\"','\"'\"'run-phase-j.168'\"'\"','\"'\"'run-phase-j.169'\"'\"','\"'\"'run-phase-j.17'\"'\"','\"'\"'run-phase-j.170'\"'\"','\"'\"'run-phase-j.171'\"'\"','\"'\"'run-phase-j.172'\"'\"','\"'\"'run-phase-j.173'\"'\"','\"'\"'run-phase-j.174'\"'\"','\"'\"'run-phase-j.175'\"'\"','\"'\"'run-phase-j.176'\"'\"','\"'\"'run-phase-j.177'\"'\"','\"'\"'run-phase-j.178'\"'\"','\"'\"'run-phase-j.18'\"'\"','\"'\"'run-phase-j.180'\"'\"','\"'\"'run-phase-j.181'\"'\"','\"'\"'run-phase-j.182'\"'\"','\"'\"'run-phase-j.183'\"'\"','\"'\"'run-phase-j.184'\"'\"','\"'\"'run-phase-j.185'\"'\"','\"'\"'run-phase-j.186'\"'\"','\"'\"'run-phase-j.187'\"'\"','\"'\"'run-phase-j.188'\"'\"','\"'\"'run-phase-j.189'\"'\"','\"'\"'run-phase-j.19'\"'\"','\"'\"'run-phase-j.190'\"'\"','\"'\"'run-phase-j.191'\"'\"','\"'\"'run-phase-j.192'\"'\"','\"'\"'run-phase-j.193'\"'\"','\"'\"'run-phase-j.194'\"'\"','\"'\"'run-phase-j.195'\"'\"','\"'\"'run-phase-j.196'\"'\"','\"'\"'run-phase-j.197'\"'\"','\"'\"'run-phase-j.198'\"'\"','\"'\"'run-phase-j.199'\"'\"','\"'\"'run-phase-j.2'\"'\"','\"'\"'run-phase-j.2.1'\"'\"','\"'\"'run-phase-j.20'\"'\"','\"'\"'run-phase-j.200'\"'\"','\"'\"'run-phase-j.201'\"'\"','\"'\"'run-phase-j.202'\"'\"','\"'\"'run-phase-j.203'\"'\"','\"'\"'run-phase-j.204'\"'\"','\"'\"'run-phase-j.205'\"'\"','\"'\"'run-phase-j.206'\"'\"','\"'\"'run-phase-j.207'\"'\"','\"'\"'run-phase-j.208'\"'\"','\"'\"'run-phase-j.209'\"'\"','\"'\"'run-phase-j.21'\"'\"','\"'\"'run-phase-j.210'\"'\"','\"'\"'run-phase-j.211'\"'\"','\"'\"'run-phase-j.212'\"'\"','\"'\"'run-phase-j.213'\"'\"','\"'\"'run-phase-j.214'\"'\"','\"'\"'run-phase-j.215'\"'\"','\"'\"'run-phase-j.216'\"'\"','\"'\"'run-phase-j.217'\"'\"','\"'\"'run-phase-j.218'\"'\"','\"'\"'run-phase-j.219'\"'\"','\"'\"'run-phase-j.22'\"'\"','\"'\"'run-phase-j.220'\"'\"','\"'\"'run-phase-j.221'\"'\"','\"'\"'run-phase-j.222'\"'\"','\"'\"'run-phase-j.223'\"'\"','\"'\"'run-phase-j.224'\"'\"','\"'\"'run-phase-j.225'\"'\"','\"'\"'run-phase-j.226'\"'\"','\"'\"'run-phase-j.227'\"'\"','\"'\"'run-phase-j.228'\"'\"','\"'\"'run-phase-j.229'\"'\"','\"'\"'run-phase-j.23'\"'\"','\"'\"'run-phase-j.230'\"'\"','\"'\"'run-phase-j.231'\"'\"','\"'\"'run-phase-j.232'\"'\"','\"'\"'run-phase-j.233'\"'\"','\"'\"'run-phase-j.234'\"'\"','\"'\"'run-phase-j.235'\"'\"','\"'\"'run-phase-j.236'\"'\"','\"'\"'run-phase-j.237'\"'\"','\"'\"'run-phase-j.238'\"'\"','\"'\"'run-phase-j.239'\"'\"','\"'\"'run-phase-j.24'\"'\"','\"'\"'run-phase-j.240'\"'\"','\"'\"'run-phase-j.241'\"'\"','\"'\"'run-phase-j.242'\"'\"','\"'\"'run-phase-j.243'\"'\"','\"'\"'run-phase-j.244'\"'\"','\"'\"'run-phase-j.245'\"'\"','\"'\"'run-phase-j.246'\"'\"','\"'\"'run-phase-j.246.1'\"'\"','\"'\"'run-phase-j.246.10'\"'\"','\"'\"'run-phase-j.246.11'\"'\"','\"'\"'run-phase-j.246.2'\"'\"','\"'\"'run-phase-j.246.3'\"'\"','\"'\"'run-phase-j.246.4'\"'\"','\"'\"'run-phase-j.246.5'\"'\"','\"'\"'run-phase-j.246.6'\"'\"','\"'\"'run-phase-j.246.7'\"'\"','\"'\"'run-phase-j.246.8'\"'\"','\"'\"'run-phase-j.246.9'\"'\"','\"'\"'run-phase-j.246.wave_end-hexide_wave_report'\"'\"','\"'\"'run-phase-j.246.wave_end-hexide_wave_review_1'\"'\"','\"'\"'run-phase-j.246.wave_end-hexide_wave_review_2'\"'\"','\"'\"'run-phase-j.246.wave_end-hexide_wave_triage'\"'\"','\"'\"'run-phase-j.246.wave_end-quality_wave_review'\"'\"','\"'\"'run-phase-j.247'\"'\"','\"'\"'run-phase-j.248'\"'\"','\"'\"'run-phase-j.249'\"'\"','\"'\"'run-phase-j.25'\"'\"','\"'\"'run-phase-j.250'\"'\"','\"'\"'run-phase-j.251'\"'\"','\"'\"'run-phase-j.252'\"'\"','\"'\"'run-phase-j.253'\"'\"','\"'\"'run-phase-j.254'\"'\"','\"'\"'run-phase-j.255'\"'\"','\"'\"'run-phase-j.256'\"'\"','\"'\"'run-phase-j.257'\"'\"','\"'\"'run-phase-j.258'\"'\"','\"'\"'run-phase-j.259'\"'\"','\"'\"'run-phase-j.259.1'\"'\"','\"'\"'run-phase-j.259.2'\"'\"','\"'\"'run-phase-j.259.3'\"'\"','\"'\"'run-phase-j.259.4'\"'\"','\"'\"'run-phase-j.259.5'\"'\"','\"'\"'run-phase-j.259.wave_end-hexide_wave_report'\"'\"','\"'\"'run-phase-j.259.wave_end-hexide_wave_review_1'\"'\"','\"'\"'run-phase-j.259.wave_end-hexide_wave_review_2'\"'\"','\"'\"'run-phase-j.259.wave_end-hexide_wave_review_3'\"'\"','\"'\"'run-phase-j.259.wave_end-hexide_wave_triage'\"'\"','\"'\"'run-phase-j.259.wave_end-quality_wave_review'\"'\"','\"'\"'run-phase-j.26'\"'\"','\"'\"'run-phase-j.260'\"'\"','\"'\"'run-phase-j.261'\"'\"','\"'\"'run-phase-j.262'\"'\"','\"'\"'run-phase-j.263'\"'\"','\"'\"'run-phase-j.264'\"'\"','\"'\"'run-phase-j.265'\"'\"','\"'\"'run-phase-j.266'\"'\"','\"'\"'run-phase-j.267'\"'\"','\"'\"'run-phase-j.267.1'\"'\"','\"'\"'run-phase-j.267.2'\"'\"','\"'\"'run-phase-j.267.3'\"'\"','\"'\"'run-phase-j.267.4'\"'\"','\"'\"'run-phase-j.267.5'\"'\"','\"'\"'run-phase-j.267.6'\"'\"','\"'\"'run-phase-j.267.7'\"'\"','\"'\"'run-phase-j.267.8'\"'\"','\"'\"'run-phase-j.267.9'\"'\"','\"'\"'run-phase-j.267.wave_end-hexide_wave_report'\"'\"','\"'\"'run-phase-j.267.wave_end-hexide_wave_review_1'\"'\"','\"'\"'run-phase-j.267.wave_end-hexide_wave_review_2'\"'\"','\"'\"'run-phase-j.267.wave_end-hexide_wave_review_3'\"'\"','\"'\"'run-phase-j.267.wave_end-hexide_wave_triage'\"'\"','\"'\"'run-phase-j.267.wave_end-quality_wave_review'\"'\"','\"'\"'run-phase-j.268'\"'\"','\"'\"'run-phase-j.269'\"'\"','\"'\"'run-phase-j.27'\"'\"','\"'\"'run-phase-j.270'\"'\"','\"'\"'run-phase-j.271'\"'\"','\"'\"'run-phase-j.272'\"'\"','\"'\"'run-phase-j.273'\"'\"','\"'\"'run-phase-j.274'\"'\"','\"'\"'run-phase-j.275'\"'\"','\"'\"'run-phase-j.276'\"'\"','\"'\"'run-phase-j.277'\"'\"','\"'\"'run-phase-j.278'\"'\"','\"'\"'run-phase-j.279'\"'\"','\"'\"'run-phase-j.28'\"'\"','\"'\"'run-phase-j.280'\"'\"','\"'\"'run-phase-j.281'\"'\"','\"'\"'run-phase-j.282'\"'\"','\"'\"'run-phase-j.283'\"'\"','\"'\"'run-phase-j.283.1'\"'\"','\"'\"'run-phase-j.283.2'\"'\"','\"'\"'run-phase-j.283.3'\"'\"','\"'\"'run-phase-j.283.4'\"'\"','\"'\"'run-phase-j.283.5'\"'\"','\"'\"'run-phase-j.283.6'\"'\"','\"'\"'run-phase-j.283.wave_end-hexide_wave_report'\"'\"','\"'\"'run-phase-j.283.wave_end-hexide_wave_review_1'\"'\"','\"'\"'run-phase-j.283.wave_end-hexide_wave_review_2'\"'\"','\"'\"'run-phase-j.283.wave_end-hexide_wave_review_3'\"'\"','\"'\"'run-phase-j.283.wave_end-hexide_wave_triage'\"'\"','\"'\"'run-phase-j.283.wave_end-quality_wave_review'\"'\"','\"'\"'run-phase-j.284'\"'\"','\"'\"'run-phase-j.285'\"'\"','\"'\"'run-phase-j.286'\"'\"','\"'\"'run-phase-j.287'\"'\"','\"'\"'run-phase-j.288'\"'\"','\"'\"'run-phase-j.289'\"'\"','\"'\"'run-phase-j.29'\"'\"','\"'\"'run-phase-j.290'\"'\"','\"'\"'run-phase-j.291'\"'\"','\"'\"'run-phase-j.291.1'\"'\"','\"'\"'run-phase-j.291.2'\"'\"','\"'\"'run-phase-j.291.wave_end-hexide_wave_report'\"'\"','\"'\"'run-phase-j.291.wave_end-hexide_wave_review_1'\"'\"','\"'\"'run-phase-j.291.wave_end-hexide_wave_review_2'\"'\"','\"'\"'run-phase-j.291.wave_end-hexide_wave_review_3'\"'\"','\"'\"'run-phase-j.291.wave_end-hexide_wave_triage'\"'\"','\"'\"'run-phase-j.291.wave_end-quality_wave_review'\"'\"','\"'\"'run-phase-j.299'\"'\"','\"'\"'run-phase-j.3'\"'\"','\"'\"'run-phase-j.3.1'\"'\"','\"'\"'run-phase-j.30'\"'\"','\"'\"'run-phase-j.300'\"'\"','\"'\"'run-phase-j.301'\"'\"','\"'\"'run-phase-j.301.1'\"'\"','\"'\"'run-phase-j.301.2'\"'\"','\"'\"'run-phase-j.301.wave_end-hexide_wave_report'\"'\"','\"'\"'run-phase-j.301.wave_end-hexide_wave_review_1'\"'\"','\"'\"'run-phase-j.301.wave_end-hexide_wave_triage'\"'\"','\"'\"'run-phase-j.301.wave_end-quality_wave_review'\"'\"','\"'\"'run-phase-j.302'\"'\"','\"'\"'run-phase-j.302.wave_end-hexide_wave_report'\"'\"','\"'\"'run-phase-j.302.wave_end-hexide_wave_review_1'\"'\"','\"'\"'run-phase-j.302.wave_end-hexide_wave_triage'\"'\"','\"'\"'run-phase-j.302.wave_end-quality_wave_review'\"'\"','\"'\"'run-phase-j.303'\"'\"','\"'\"'run-phase-j.304'\"'\"','\"'\"'run-phase-j.305'\"'\"','\"'\"'run-phase-j.306'\"'\"','\"'\"'run-phase-j.306.1'\"'\"','\"'\"'run-phase-j.306.wave_end-hexide_wave_report'\"'\"','\"'\"'run-phase-j.306.wave_end-hexide_wave_review_1'\"'\"','\"'\"'run-phase-j.306.wave_end-hexide_wave_triage'\"'\"','\"'\"'run-phase-j.306.wave_end-quality_wave_review'\"'\"','\"'\"'run-phase-j.307'\"'\"','\"'\"'run-phase-j.308'\"'\"','\"'\"'run-phase-j.309'\"'\"','\"'\"'run-phase-j.31'\"'\"','\"'\"'run-phase-j.310'\"'\"','\"'\"'run-phase-j.311'\"'\"','\"'\"'run-phase-j.312'\"'\"','\"'\"'run-phase-j.32'\"'\"','\"'\"'run-phase-j.33'\"'\"','\"'\"'run-phase-j.34'\"'\"','\"'\"'run-phase-j.35'\"'\"','\"'\"'run-phase-j.36'\"'\"','\"'\"'run-phase-j.37'\"'\"','\"'\"'run-phase-j.38'\"'\"','\"'\"'run-phase-j.39'\"'\"','\"'\"'run-phase-j.4'\"'\"','\"'\"'run-phase-j.4.1'\"'\"','\"'\"'run-phase-j.40'\"'\"','\"'\"'run-phase-j.41'\"'\"','\"'\"'run-phase-j.42'\"'\"','\"'\"'run-phase-j.43'\"'\"','\"'\"'run-phase-j.44'\"'\"','\"'\"'run-phase-j.45'\"'\"','\"'\"'run-phase-j.46'\"'\"','\"'\"'run-phase-j.47'\"'\"','\"'\"'run-phase-j.48'\"'\"','\"'\"'run-phase-j.49'\"'\"','\"'\"'run-phase-j.5'\"'\"','\"'\"'run-phase-j.50'\"'\"','\"'\"'run-phase-j.51'\"'\"','\"'\"'run-phase-j.52'\"'\"','\"'\"'run-phase-j.53'\"'\"','\"'\"'run-phase-j.54'\"'\"','\"'\"'run-phase-j.55'\"'\"','\"'\"'run-phase-j.56'\"'\"','\"'\"'run-phase-j.57'\"'\"','\"'\"'run-phase-j.58'\"'\"','\"'\"'run-phase-j.59'\"'\"','\"'\"'run-phase-j.6'\"'\"','\"'\"'run-phase-j.60'\"'\"','\"'\"'run-phase-j.61'\"'\"','\"'\"'run-phase-j.62'\"'\"','\"'\"'run-phase-j.64'\"'\"','\"'\"'run-phase-j.65'\"'\"','\"'\"'run-phase-j.66'\"'\"','\"'\"'run-phase-j.67'\"'\"','\"'\"'run-phase-j.68'\"'\"','\"'\"'run-phase-j.69'\"'\"','\"'\"'run-phase-j.7'\"'\"','\"'\"'run-phase-j.70'\"'\"','\"'\"'run-phase-j.71'\"'\"','\"'\"'run-phase-j.72'\"'\"','\"'\"'run-phase-j.73'\"'\"','\"'\"'run-phase-j.74'\"'\"','\"'\"'run-phase-j.75'\"'\"','\"'\"'run-phase-j.76'\"'\"','\"'\"'run-phase-j.77'\"'\"','\"'\"'run-phase-j.78'\"'\"','\"'\"'run-phase-j.79'\"'\"','\"'\"'run-phase-j.8'\"'\"','\"'\"'run-phase-j.8.1'\"'\"','\"'\"'run-phase-j.8.10'\"'\"','\"'\"'run-phase-j.8.11'\"'\"','\"'\"'run-phase-j.8.12'\"'\"','\"'\"'run-phase-j.8.13'\"'\"','\"'\"'run-phase-j.8.14'\"'\"','\"'\"'run-phase-j.8.15'\"'\"','\"'\"'run-phase-j.8.3'\"'\"','\"'\"'run-phase-j.8.4'\"'\"','\"'\"'run-phase-j.8.5'\"'\"','\"'\"'run-phase-j.8.6'\"'\"','\"'\"'run-phase-j.8.7'\"'\"','\"'\"'run-phase-j.8.8'\"'\"','\"'\"'run-phase-j.8.9'\"'\"','\"'\"'run-phase-j.8.wave_end-hexide_wave_report'\"'\"','\"'\"'run-phase-j.8.wave_end-hexide_wave_review_1'\"'\"','\"'\"'run-phase-j.8.wave_end-hexide_wave_review_2'\"'\"','\"'\"'run-phase-j.8.wave_end-hexide_wave_review_3'\"'\"','\"'\"'run-phase-j.8.wave_end-hexide_wave_review_4'\"'\"','\"'\"'run-phase-j.8.wave_end-hexide_wave_triage'\"'\"','\"'\"'run-phase-j.8.wave_end-quality_wave_review'\"'\"','\"'\"'run-phase-j.80'\"'\"','\"'\"'run-phase-j.81'\"'\"','\"'\"'run-phase-j.82'\"'\"','\"'\"'run-phase-j.83'\"'\"','\"'\"'run-phase-j.84'\"'\"','\"'\"'run-phase-j.85'\"'\"','\"'\"'run-phase-j.86'\"'\"','\"'\"'run-phase-j.87'\"'\"','\"'\"'run-phase-j.88'\"'\"','\"'\"'run-phase-j.89'\"'\"','\"'\"'run-phase-j.9'\"'\"','\"'\"'run-phase-j.9.1'\"'\"','\"'\"'run-phase-j.9.10'\"'\"','\"'\"'run-phase-j.9.11'\"'\"','\"'\"'run-phase-j.9.12'\"'\"','\"'\"'run-phase-j.9.13'\"'\"','\"'\"'run-phase-j.9.14'\"'\"','\"'\"'run-phase-j.9.15'\"'\"','\"'\"'run-phase-j.9.2'\"'\"','\"'\"'run-phase-j.9.3'\"'\"','\"'\"'run-phase-j.9.4'\"'\"','\"'\"'run-phase-j.9.5'\"'\"','\"'\"'run-phase-j.9.6'\"'\"','\"'\"'run-phase-j.9.7'\"'\"','\"'\"'run-phase-j.9.8'\"'\"','\"'\"'run-phase-j.9.9'\"'\"','\"'\"'run-phase-j.9.wave_end-hexide_wave_report'\"'\"','\"'\"'run-phase-j.9.wave_end-hexide_wave_review_1'\"'\"','\"'\"'run-phase-j.9.wave_end-hexide_wave_review_2'\"'\"','\"'\"'run-phase-j.9.wave_end-hexide_wave_review_3'\"'\"','\"'\"'run-phase-j.9.wave_end-hexide_wave_review_4'\"'\"','\"'\"'run-phase-j.9.wave_end-hexide_wave_triage'\"'\"','\"'\"'run-phase-j.9.wave_end-quality_wave_review'\"'\"','\"'\"'run-phase-j.90'\"'\"','\"'\"'run-phase-j.91'\"'\"','\"'\"'run-phase-j.92'\"'\"','\"'\"'run-phase-j.93'\"'\"','\"'\"'run-phase-j.94'\"'\"','\"'\"'run-phase-j.95'\"'\"','\"'\"'run-phase-j.96'\"'\"','\"'\"'run-phase-j.97'\"'\"','\"'\"'run-phase-j.98'\"'\"','\"'\"'run-phase-j.99'\"'\"','\"'\"'run-phase-j.phase_end-architect_final_review'\"'\"','\"'\"'run-phase-j.phase_end-complete_pr'\"'\"','\"'\"'run-phase-j.phase_end-create_pr'\"'\"','\"'\"'run-phase-j.phase_end-findings_audit'\"'\"','\"'\"'run-phase-j.phase_end-fixes_re_review'\"'\"','\"'\"'run-phase-j.phase_end-hexide_retrospective'\"'\"','\"'\"'run-phase-j.phase_end-land_stack'\"'\"','\"'\"'run-phase-j.phase_end-phase_review'\"'\"','\"'\"'run-phase-j.phase_end-stop_phase'\"'\"','\"'\"'run-phase-j.stack'\"'\"','\"'\"'run-rm8m'\"'\"') group by id,status,assignee' --json: [mysql] 2026/12/20 23:53:33 packets.go:58 read tcp 127.0.0.1:51155->127.0.0.1:3308: i/o timeout. Run `bd sql 'select id,status,assignee,min(commit_date) f,max(commit_date) l from dolt_history_issues where id in ('\"'\"'run-phase-j'\"'\"','\"'\"'run-phase-j-ph-s5-c1'\"'\"','\"'\"'run-phase-j-ph-s5-c2'\"'\"','\"'\"'run-phase-j-ph-s6-c1'\"'\"','\"'\"'run-phase-j-ph-s6-c1-cqa-f001'\"'\"','\"'\"'run-phase-j-ph-s6-c1-cqa-f002'\"'\"','\"'\"'run-phase-j-ph-s6-c1-cqa-f003'\"'\"','\"'\"'run-phase-j-ph-s6-c1-cqa-f004'\"'\"','\"'\"'run-phase-j-ph-s6-c1-cqa-f005'\"'\"','\"'\"'run-phase-j-ph-s6-c1-cqa-f006'\"'\"','\"'\"'run-phase-j-ph-s6-c2'\"'\"','\"'\"'run-phase-j-ph-s6-c2-cqa-f004'\"'\"','\"'\"'run-phase-j-ph-s6-c2-cqa-f006'\"'\"','\"'\"'run-phase-j-ph-s6-c2-cqa-f007'\"'\"','\"'\"'run-phase-j-ph-s6-c2-cqa-f008'\"'\"','\"'\"'run-phase-j-ph-s6-c2-cqa-f009'\"'\"','\"'\"'run-phase-j.1'\"'\"','\"'\"'run-phase-j.1.1'\"'\"','\"'\"'run-phase-j.1.10'\"'\"','\"'\"'run-phase-j.1.11'\"'\"','\"'\"'run-phase-j.1.12'\"'\"','\"'\"'run-phase-j.1.17'\"'\"','\"'\"'run-phase-j.1.18'\"'\"','\"'\"'run-phase-j.1.19'\"'\"','\"'\"'run-phase-j.1.20'\"'\"','\"'\"'run-phase-j.1.21'\"'\"','\"'\"'run-phase-j.1.22'\"'\"','\"'\"'run-phase-j.1.23'\"'\"','\"'\"'run-phase-j.1.24'\"'\"','\"'\"'run-phase-j.1.25'\"'\"','\"'\"'run-phase-j.1.26'\"'\"','\"'\"'run-phase-j.1.27'\"'\"','\"'\"'run-phase-j.1.3'\"'\"','\"'\"'run-phase-j.1.7'\"'\"','\"'\"'run-phase-j.1.8'\"'\"','\"'\"'run-phase-j.1.wave_end-hexide_wave_report'\"'\"','\"'\"'run-phase-j.1.wave_end-hexide_wave_review_1'\"'\"','\"'\"'run-phase-j.1.wave_end-hexide_wave_review_2'\"'\"','\"'\"'run-phase-j.1.wave_end-hexide_wave_triage'\"'\"','\"'\"'run-phase-j.1.wave_end-quality_wave_review'\"'\"','\"'\"'run-phase-j.10'\"'\"','\"'\"'run-phase-j.10.1'\"'\"','\"'\"'run-phase-j.10.10'\"'\"','\"'\"'run-phase-j.10.11'\"'\"','\"'\"'run-phase-j.10.12'\"'\"','\"'\"'run-phase-j.10.13'\"'\"','\"'\"'run-phase-j.10.14'\"'\"','\"'\"'run-phase-j.10.15'\"'\"','\"'\"'run-phase-j.10.16'\"'\"','\"'\"'run-phase-j.10.17'\"'\"','\"'\"'run-phase-j.10.18'\"'\"','\"'\"'run-phase-j.10.19'\"'\"','\"'\"'run-phase-j.10.2'\"'\"','\"'\"'run-phase-j.10.20'\"'\"','\"'\"'run-phase-j.10.21'\"'\"','\"'\"'run-phase-j.10.22'\"'\"','\"'\"'run-phase-j.10.23'\"'\"','\"'\"'run-phase-j.10.24'\"'\"','\"'\"'run-phase-j.10.25'\"'\"','\"'\"'run-phase-j.10.26'\"'\"','\"'\"'run-phase-j.10.3'\"'\"','\"'\"'run-phase-j.10.4'\"'\"','\"'\"'run-phase-j.10.5'\"'\"','\"'\"'run-phase-j.10.6'\"'\"','\"'\"'run-phase-j.10.7'\"'\"','\"'\"'run-phase-j.10.8'\"'\"','\"'\"'run-phase-j.10.9'\"'\"','\"'\"'run-phase-j.10.wave_end-hexide_wave_report'\"'\"','\"'\"'run-phase-j.10.wave_end-hexide_wave_review_1'\"'\"','\"'\"'run-phase-j.10.wave_end-hexide_wave_review_2'\"'\"','\"'\"'run-phase-j.10.wave_end-hexide_wave_review_3'\"'\"','\"'\"'run-phase-j.10.wave_end-hexide_wave_triage'\"'\"','\"'\"'run-phase-j.10.wave_end-quality_wave_review'\"'\"','\"'\"'run-phase-j.100'\"'\"','\"'\"'run-phase-j.101'\"'\"','\"'\"'run-phase-j.102'\"'\"','\"'\"'run-phase-j.103'\"'\"','\"'\"'run-phase-j.104'\"'\"','\"'\"'run-phase-j.105'\"'\"','\"'\"'run-phase-j.106'\"'\"','\"'\"'run-phase-j.107'\"'\"','\"'\"'run-phase-j.108'\"'\"','\"'\"'run-phase-j.109'\"'\"','\"'\"'run-phase-j.11'\"'\"','\"'\"'run-phase-j.110'\"'\"','\"'\"'run-phase-j.111'\"'\"','\"'\"'run-phase-j.112'\"'\"','\"'\"'run-phase-j.113'\"'\"','\"'\"'run-phase-j.114'\"'\"','\"'\"'run-phase-j.115'\"'\"','\"'\"'run-phase-j.116'\"'\"','\"'\"'run-phase-j.117'\"'\"','\"'\"'run-phase-j.118'\"'\"','\"'\"'run-phase-j.119'\"'\"','\"'\"'run-phase-j.12'\"'\"','\"'\"'run-phase-j.120'\"'\"','\"'\"'run-phase-j.121'\"'\"','\"'\"'run-phase-j.122'\"'\"','\"'\"'run-phase-j.123'\"'\"','\"'\"'run-phase-j.124'\"'\"','\"'\"'run-phase-j.125'\"'\"','\"'\"'run-phase-j.126'\"'\"','\"'\"'run-phase-j.127'\"'\"','\"'\"'run-phase-j.128'\"'\"','\"'\"'run-phase-j.129'\"'\"','\"'\"'run-phase-j.13'\"'\"','\"'\"'run-phase-j.130'\"'\"','\"'\"'run-phase-j.131'\"'\"','\"'\"'run-phase-j.132'\"'\"','\"'\"'run-phase-j.133'\"'\"','\"'\"'run-phase-j.134'\"'\"','\"'\"'run-phase-j.135'\"'\"','\"'\"'run-phase-j.136'\"'\"','\"'\"'run-phase-j.137'\"'\"','\"'\"'run-phase-j.138'\"'\"','\"'\"'run-phase-j.139'\"'\"','\"'\"'run-phase-j.14'\"'\"','\"'\"'run-phase-j.140'\"'\"','\"'\"'run-phase-j.141'\"'\"','\"'\"'run-phase-j.142'\"'\"','\"'\"'run-phase-j.143'\"'\"','\"'\"'run-phase-j.144'\"'\"','\"'\"'run-phase-j.145'\"'\"','\"'\"'run-phase-j.146'\"'\"','\"'\"'run-phase-j.147'\"'\"','\"'\"'run-phase-j.148'\"'\"','\"'\"'run-phase-j.149'\"'\"','\"'\"'run-phase-j.15'\"'\"','\"'\"'run-phase-j.150'\"'\"','\"'\"'run-phase-j.151'\"'\"','\"'\"'run-phase-j.152'\"'\"','\"'\"'run-phase-j.153'\"'\"','\"'\"'run-phase-j.154'\"'\"','\"'\"'run-phase-j.155'\"'\"','\"'\"'run-phase-j.156'\"'\"','\"'\"'run-phase-j.157'\"'\"','\"'\"'run-phase-j.158'\"'\"','\"'\"'run-phase-j.159'\"'\"','\"'\"'run-phase-j.16'\"'\"','\"'\"'run-phase-j.160'\"'\"','\"'\"'run-phase-j.161'\"'\"','\"'\"'run-phase-j.162'\"'\"','\"'\"'run-phase-j.163'\"'\"','\"'\"'run-phase-j.164'\"'\"','\"'\"'run-phase-j.165'\"'\"','\"'\"'run-phase-j.166'\"'\"','\"'\"'run-phase-j.167'\"'\"','\"'\"'run-phase-j.168'\"'\"','\"'\"'run-phase-j.169'\"'\"','\"'\"'run-phase-j.17'\"'\"','\"'\"'run-phase-j.170'\"'\"','\"'\"'run-phase-j.171'\"'\"','\"'\"'run-phase-j.172'\"'\"','\"'\"'run-phase-j.173'\"'\"','\"'\"'run-phase-j.174'\"'\"','\"'\"'run-phase-j.175'\"'\"','\"'\"'run-phase-j.176'\"'\"','\"'\"'run-phase-j.177'\"'\"','\"'\"'run-phase-j.178'\"'\"','\"'\"'run-phase-j.18'\"'\"','\"'\"'run-phase-j.180'\"'\"','\"'\"'run-phase-j.181'\"'\"','\"'\"'run-phase-j.182'\"'\"','\"'\"'run-phase-j.183'\"'\"','\"'\"'run-phase-j.184'\"'\"','\"'\"'run-phase-j.185'\"'\"','\"'\"'run-phase-j.186'\"'\"','\"'\"'run-phase-j.187'\"'\"','\"'\"'run-phase-j.188'\"'\"','\"'\"'run-phase-j.189'\"'\"','\"'\"'run-phase-j.19'\"'\"','\"'\"'run-phase-j.190'\"'\"','\"'\"'run-phase-j.191'\"'\"','\"'\"'run-phase-j.192'\"'\"','\"'\"'run-phase-j.193'\"'\"','\"'\"'run-phase-j.194'\"'\"','\"'\"'run-phase-j.195'\"'\"','\"'\"'run-phase-j.196'\"'\"','\"'\"'run-phase-j.197'\"'\"','\"'\"'run-phase-j.198'\"'\"','\"'\"'run-phase-j.199'\"'\"','\"'\"'run-phase-j.2'\"'\"','\"'\"'run-phase-j.2.1'\"'\"','\"'\"'run-phase-j.20'\"'\"','\"'\"'run-phase-j.200'\"'\"','\"'\"'run-phase-j.201'\"'\"','\"'\"'run-phase-j.202'\"'\"','\"'\"'run-phase-j.203'\"'\"','\"'\"'run-phase-j.204'\"'\"','\"'\"'run-phase-j.205'\"'\"','\"'\"'run-phase-j.206'\"'\"','\"'\"'run-phase-j.207'\"'\"','\"'\"'run-phase-j.208'\"'\"','\"'\"'run-phase-j.209'\"'\"','\"'\"'run-phase-j.21'\"'\"','\"'\"'run-phase-j.210'\"'\"','\"'\"'run-phase-j.211'\"'\"','\"'\"'run-phase-j.212'\"'\"','\"'\"'run-phase-j.213'\"'\"','\"'\"'run-phase-j.214'\"'\"','\"'\"'run-phase-j.215'\"'\"','\"'\"'run-phase-j.216'\"'\"','\"'\"'run-phase-j.217'\"'\"','\"'\"'run-phase-j.218'\"'\"','\"'\"'run-phase-j.219'\"'\"','\"'\"'run-phase-j.22'\"'\"','\"'\"'run-phase-j.220'\"'\"','\"'\"'run-phase-j.221'\"'\"','\"'\"'run-phase-j.222'\"'\"','\"'\"'run-phase-j.223'\"'\"','\"'\"'run-phase-j.224'\"'\"','\"'\"'run-phase-j.225'\"'\"','\"'\"'run-phase-j.226'\"'\"','\"'\"'run-phase-j.227'\"'\"','\"'\"'run-phase-j.228'\"'\"','\"'\"'run-phase-j.229'\"'\"','\"'\"'run-phase-j.23'\"'\"','\"'\"'run-phase-j.230'\"'\"','\"'\"'run-phase-j.231'\"'\"','\"'\"'run-phase-j.232'\"'\"','\"'\"'run-phase-j.233'\"'\"','\"'\"'run-phase-j.234'\"'\"','\"'\"'run-phase-j.235'\"'\"','\"'\"'run-phase-j.236'\"'\"','\"'\"'run-phase-j.237'\"'\"','\"'\"'run-phase-j.238'\"'\"','\"'\"'run-phase-j.239'\"'\"','\"'\"'run-phase-j.24'\"'\"','\"'\"'run-phase-j.240'\"'\"','\"'\"'run-phase-j.241'\"'\"','\"'\"'run-phase-j.242'\"'\"','\"'\"'run-phase-j.243'\"'\"','\"'\"'run-phase-j.244'\"'\"','\"'\"'run-phase-j.245'\"'\"','\"'\"'run-phase-j.246'\"'\"','\"'\"'run-phase-j.246.1'\"'\"','\"'\"'run-phase-j.246.10'\"'\"','\"'\"'run-phase-j.246.11'\"'\"','\"'\"'run-phase-j.246.2'\"'\"','\"'\"'run-phase-j.246.3'\"'\"','\"'\"'run-phase-j.246.4'\"'\"','\"'\"'run-phase-j.246.5'\"'\"','\"'\"'run-phase-j.246.6'\"'\"','\"'\"'run-phase-j.246.7'\"'\"','\"'\"'run-phase-j.246.8'\"'\"','\"'\"'run-phase-j.246.9'\"'\"','\"'\"'run-phase-j.246.wave_end-hexide_wave_report'\"'\"','\"'\"'run-phase-j.246.wave_end-hexide_wave_review_1'\"'\"','\"'\"'run-phase-j.246.wave_end-hexide_wave_review_2'\"'\"','\"'\"'run-phase-j.246.wave_end-hexide_wave_triage'\"'\"','\"'\"'run-phase-j.246.wave_end-quality_wave_review'\"'\"','\"'\"'run-phase-j.247'\"'\"','\"'\"'run-phase-j.248'\"'\"','\"'\"'run-phase-j.249'\"'\"','\"'\"'run-phase-j.25'\"'\"','\"'\"'run-phase-j.250'\"'\"','\"'\"'run-phase-j.251'\"'\"','\"'\"'run-phase-j.252'\"'\"','\"'\"'run-phase-j.253'\"'\"','\"'\"'run-phase-j.254'\"'\"','\"'\"'run-phase-j.255'\"'\"','\"'\"'run-phase-j.256'\"'\"','\"'\"'run-phase-j.257'\"'\"','\"'\"'run-phase-j.258'\"'\"','\"'\"'run-phase-j.259'\"'\"','\"'\"'run-phase-j.259.1'\"'\"','\"'\"'run-phase-j.259.2'\"'\"','\"'\"'run-phase-j.259.3'\"'\"','\"'\"'run-phase-j.259.4'\"'\"','\"'\"'run-phase-j.259.5'\"'\"','\"'\"'run-phase-j.259.wave_end-hexide_wave_report'\"'\"','\"'\"'run-phase-j.259.wave_end-hexide_wave_review_1'\"'\"','\"'\"'run-phase-j.259.wave_end-hexide_wave_review_2'\"'\"','\"'\"'run-phase-j.259.wave_end-hexide_wave_review_3'\"'\"','\"'\"'run-phase-j.259.wave_end-hexide_wave_triage'\"'\"','\"'\"'run-phase-j.259.wave_end-quality_wave_review'\"'\"','\"'\"'run-phase-j.26'\"'\"','\"'\"'run-phase-j.260'\"'\"','\"'\"'run-phase-j.261'\"'\"','\"'\"'run-phase-j.262'\"'\"','\"'\"'run-phase-j.263'\"'\"','\"'\"'run-phase-j.264'\"'\"','\"'\"'run-phase-j.265'\"'\"','\"'\"'run-phase-j.266'\"'\"','\"'\"'run-phase-j.267'\"'\"','\"'\"'run-phase-j.267.1'\"'\"','\"'\"'run-phase-j.267.2'\"'\"','\"'\"'run-phase-j.267.3'\"'\"','\"'\"'run-phase-j.267.4'\"'\"','\"'\"'run-phase-j.267.5'\"'\"','\"'\"'run-phase-j.267.6'\"'\"','\"'\"'run-phase-j.267.7'\"'\"','\"'\"'run-phase-j.267.8'\"'\"','\"'\"'run-phase-j.267.9'\"'\"','\"'\"'run-phase-j.267.wave_end-hexide_wave_report'\"'\"','\"'\"'run-phase-j.267.wave_end-hexide_wave_review_1'\"'\"','\"'\"'run-phase-j.267.wave_end-hexide_wave_review_2'\"'\"','\"'\"'run-phase-j.267.wave_end-hexide_wave_review_3'\"'\"','\"'\"'run-phase-j.267.wave_end-hexide_wave_triage'\"'\"','\"'\"'run-phase-j.267.wave_end-quality_wave_review'\"'\"','\"'\"'run-phase-j.268'\"'\"','\"'\"'run-phase-j.269'\"'\"','\"'\"'run-phase-j.27'\"'\"','\"'\"'run-phase-j.270'\"'\"','\"'\"'run-phase-j.271'\"'\"','\"'\"'run-phase-j.272'\"'\"','\"'\"'run-phase-j.273'\"'\"','\"'\"'run-phase-j.274'\"'\"','\"'\"'run-phase-j.275'\"'\"','\"'\"'run-phase-j.276'\"'\"','\"'\"'run-phase-j.277'\"'\"','\"'\"'run-phase-j.278'\"'\"','\"'\"'run-phase-j.279'\"'\"','\"'\"'run-phase-j.28'\"'\"','\"'\"'run-phase-j.280'\"'\"','\"'\"'run-phase-j.281'\"'\"','\"'\"'run-phase-j.282'\"'\"','\"'\"'run-phase-j.283'\"'\"','\"'\"'run-phase-j.283.1'\"'\"','\"'\"'run-phase-j.283.2'\"'\"','\"'\"'run-phase-j.283.3'\"'\"','\"'\"'run-phase-j.283.4'\"'\"','\"'\"'run-phase-j.283.5'\"'\"','\"'\"'run-phase-j.283.6'\"'\"','\"'\"'run-phase-j.283.wave_end-hexide_wave_report'\"'\"','\"'\"'run-phase-j.283.wave_end-hexide_wave_review_1'\"'\"','\"'\"'run-phase-j.283.wave_end-hexide_wave_review_2'\"'\"','\"'\"'run-phase-j.283.wave_end-hexide_wave_review_3'\"'\"','\"'\"'run-phase-j.283.wave_end-hexide_wave_triage'\"'\"','\"'\"'run-phase-j.283.wave_end-quality_wave_review'\"'\"','\"'\"'run-phase-j.284'\"'\"','\"'\"'run-phase-j.285'\"'\"','\"'\"'run-phase-j.286'\"'\"','\"'\"'run-phase-j.287'\"'\"','\"'\"'run-phase-j.288'\"'\"','\"'\"'run-phase-j.289'\"'\"','\"'\"'run-phase-j.29'\"'\"','\"'\"'run-phase-j.290'\"'\"','\"'\"'run-phase-j.291'\"'\"','\"'\"'run-phase-j.291.1'\"'\"','\"'\"'run-phase-j.291.2'\"'\"','\"'\"'run-phase-j.291.wave_end-hexide_wave_report'\"'\"','\"'\"'run-phase-j.291.wave_end-hexide_wave_review_1'\"'\"','\"'\"'run-phase-j.291.wave_end-hexide_wave_review_2'\"'\"','\"'\"'run-phase-j.291.wave_end-hexide_wave_review_3'\"'\"','\"'\"'run-phase-j.291.wave_end-hexide_wave_triage'\"'\"','\"'\"'run-phase-j.291.wave_end-quality_wave_review'\"'\"','\"'\"'run-phase-j.299'\"'\"','\"'\"'run-phase-j.3'\"'\"','\"'\"'run-phase-j.3.1'\"'\"','\"'\"'run-phase-j.30'\"'\"','\"'\"'run-phase-j.300'\"'\"','\"'\"'run-phase-j.301'\"'\"','\"'\"'run-phase-j.301.1'\"'\"','\"'\"'run-phase-j.301.2'\"'\"','\"'\"'run-phase-j.301.wave_end-hexide_wave_report'\"'\"','\"'\"'run-phase-j.301.wave_end-hexide_wave_review_1'\"'\"','\"'\"'run-phase-j.301.wave_end-hexide_wave_triage'\"'\"','\"'\"'run-phase-j.301.wave_end-quality_wave_review'\"'\"','\"'\"'run-phase-j.302'\"'\"','\"'\"'run-phase-j.302.wave_end-hexide_wave_report'\"'\"','\"'\"'run-phase-j.302.wave_end-hexide_wave_review_1'\"'\"','\"'\"'run-phase-j.302.wave_end-hexide_wave_triage'\"'\"','\"'\"'run-phase-j.302.wave_end-quality_wave_review'\"'\"','\"'\"'run-phase-j.303'\"'\"','\"'\"'run-phase-j.304'\"'\"','\"'\"'run-phase-j.305'\"'\"','\"'\"'run-phase-j.306'\"'\"','\"'\"'run-phase-j.306.1'\"'\"','\"'\"'run-phase-j.306.wave_end-hexide_wave_report'\"'\"','\"'\"'run-phase-j.306.wave_end-hexide_wave_review_1'\"'\"','\"'\"'run-phase-j.306.wave_end-hexide_wave_triage'\"'\"','\"'\"'run-phase-j.306.wave_end-quality_wave_review'\"'\"','\"'\"'run-phase-j.307'\"'\"','\"'\"'run-phase-j.308'\"'\"','\"'\"'run-phase-j.309'\"'\"','\"'\"'run-phase-j.31'\"'\"','\"'\"'run-phase-j.310'\"'\"','\"'\"'run-phase-j.311'\"'\"','\"'\"'run-phase-j.312'\"'\"','\"'\"'run-phase-j.32'\"'\"','\"'\"'run-phase-j.33'\"'\"','\"'\"'run-phase-j.34'\"'\"','\"'\"'run-phase-j.35'\"'\"','\"'\"'run-phase-j.36'\"'\"','\"'\"'run-phase-j.37'\"'\"','\"'\"'run-phase-j.38'\"'\"','\"'\"'run-phase-j.39'\"'\"','\"'\"'run-phase-j.4'\"'\"','\"'\"'run-phase-j.4.1'\"'\"','\"'\"'run-phase-j.40'\"'\"','\"'\"'run-phase-j.41'\"'\"','\"'\"'run-phase-j.42'\"'\"','\"'\"'run-phase-j.43'\"'\"','\"'\"'run-phase-j.44'\"'\"','\"'\"'run-phase-j.45'\"'\"','\"'\"'run-phase-j.46'\"'\"','\"'\"'run-phase-j.47'\"'\"','\"'\"'run-phase-j.48'\"'\"','\"'\"'run-phase-j.49'\"'\"','\"'\"'run-phase-j.5'\"'\"','\"'\"'run-phase-j.50'\"'\"','\"'\"'run-phase-j.51'\"'\"','\"'\"'run-phase-j.52'\"'\"','\"'\"'run-phase-j.53'\"'\"','\"'\"'run-phase-j.54'\"'\"','\"'\"'run-phase-j.55'\"'\"','\"'\"'run-phase-j.56'\"'\"','\"'\"'run-phase-j.57'\"'\"','\"'\"'run-phase-j.58'\"'\"','\"'\"'run-phase-j.59'\"'\"','\"'\"'run-phase-j.6'\"'\"','\"'\"'run-phase-j.60'\"'\"','\"'\"'run-phase-j.61'\"'\"','\"'\"'run-phase-j.62'\"'\"','\"'\"'run-phase-j.64'\"'\"','\"'\"'run-phase-j.65'\"'\"','\"'\"'run-phase-j.66'\"'\"','\"'\"'run-phase-j.67'\"'\"','\"'\"'run-phase-j.68'\"'\"','\"'\"'run-phase-j.69'\"'\"','\"'\"'run-phase-j.7'\"'\"','\"'\"'run-phase-j.70'\"'\"','\"'\"'run-phase-j.71'\"'\"','\"'\"'run-phase-j.72'\"'\"','\"'\"'run-phase-j.73'\"'\"','\"'\"'run-phase-j.74'\"'\"','\"'\"'run-phase-j.75'\"'\"','\"'\"'run-phase-j.76'\"'\"','\"'\"'run-phase-j.77'\"'\"','\"'\"'run-phase-j.78'\"'\"','\"'\"'run-phase-j.79'\"'\"','\"'\"'run-phase-j.8'\"'\"','\"'\"'run-phase-j.8.1'\"'\"','\"'\"'run-phase-j.8.10'\"'\"','\"'\"'run-phase-j.8.11'\"'\"','\"'\"'run-phase-j.8.12'\"'\"','\"'\"'run-phase-j.8.13'\"'\"','\"'\"'run-phase-j.8.14'\"'\"','\"'\"'run-phase-j.8.15'\"'\"','\"'\"'run-phase-j.8.3'\"'\"','\"'\"'run-phase-j.8.4'\"'\"','\"'\"'run-phase-j.8.5'\"'\"','\"'\"'run-phase-j.8.6'\"'\"','\"'\"'run-phase-j.8.7'\"'\"','\"'\"'run-phase-j.8.8'\"'\"','\"'\"'run-phase-j.8.9'\"'\"','\"'\"'run-phase-j.8.wave_end-hexide_wave_report'\"'\"','\"'\"'run-phase-j.8.wave_end-hexide_wave_review_1'\"'\"','\"'\"'run-phase-j.8.wave_end-hexide_wave_review_2'\"'\"','\"'\"'run-phase-j.8.wave_end-hexide_wave_review_3'\"'\"','\"'\"'run-phase-j.8.wave_end-hexide_wave_review_4'\"'\"','\"'\"'run-phase-j.8.wave_end-hexide_wave_triage'\"'\"','\"'\"'run-phase-j.8.wave_end-quality_wave_review'\"'\"','\"'\"'run-phase-j.80'\"'\"','\"'\"'run-phase-j.81'\"'\"','\"'\"'run-phase-j.82'\"'\"','\"'\"'run-phase-j.83'\"'\"','\"'\"'run-phase-j.84'\"'\"','\"'\"'run-phase-j.85'\"'\"','\"'\"'run-phase-j.86'\"'\"','\"'\"'run-phase-j.87'\"'\"','\"'\"'run-phase-j.88'\"'\"','\"'\"'run-phase-j.89'\"'\"','\"'\"'run-phase-j.9'\"'\"','\"'\"'run-phase-j.9.1'\"'\"','\"'\"'run-phase-j.9.10'\"'\"','\"'\"'run-phase-j.9.11'\"'\"','\"'\"'run-phase-j.9.12'\"'\"','\"'\"'run-phase-j.9.13'\"'\"','\"'\"'run-phase-j.9.14'\"'\"','\"'\"'run-phase-j.9.15'\"'\"','\"'\"'run-phase-j.9.2'\"'\"','\"'\"'run-phase-j.9.3'\"'\"','\"'\"'run-phase-j.9.4'\"'\"','\"'\"'run-phase-j.9.5'\"'\"','\"'\"'run-phase-j.9.6'\"'\"','\"'\"'run-phase-j.9.7'\"'\"','\"'\"'run-phase-j.9.8'\"'\"','\"'\"'run-phase-j.9.9'\"'\"','\"'\"'run-phase-j.9.wave_end-hexide_wave_report'\"'\"','\"'\"'run-phase-j.9.wave_end-hexide_wave_review_1'\"'\"','\"'\"'run-phase-j.9.wave_end-hexide_wave_review_2'\"'\"','\"'\"'run-phase-j.9.wave_end-hexide_wave_review_3'\"'\"','\"'\"'run-phase-j.9.wave_end-hexide_wave_review_4'\"'\"','\"'\"'run-phase-j.9.wave_end-hexide_wave_triage'\"'\"','\"'\"'run-phase-j.9.wave_end-quality_wave_review'\"'\"','\"'\"'run-phase-j.90'\"'\"','\"'\"'run-phase-j.91'\"'\"','\"'\"'run-phase-j.92'\"'\"','\"'\"'run-phase-j.93'\"'\"','\"'\"'run-phase-j.94'\"'\"','\"'\"'run-phase-j.95'\"'\"','\"'\"'run-phase-j.96'\"'\"','\"'\"'run-phase-j.97'\"'\"','\"'\"'run-phase-j.98'\"'\"','\"'\"'run-phase-j.99'\"'\"','\"'\"'run-phase-j.phase_end-architect_final_review'\"'\"','\"'\"'run-phase-j.phase_end-complete_pr'\"'\"','\"'\"'run-phase-j.phase_end-create_pr'\"'\"','\"'\"'run-phase-j.phase_end-findings_audit'\"'\"','\"'\"'run-phase-j.phase_end-fixes_re_review'\"'\"','\"'\"'run-phase-j.phase_end-hexide_retrospective'\"'\"','\"'\"'run-phase-j.phase_end-land_stack'\"'\"','\"'\"'run-phase-j.phase_end-phase_review'\"'\"','\"'\"'run-phase-j.phase_end-stop_phase'\"'\"','\"'\"'run-phase-j.stack'\"'\"','\"'\"'run-rm8m'\"'\"') group by id,status,assignee' --json` in the repo; check bd is on PATH and the phase beads db opens."
+}

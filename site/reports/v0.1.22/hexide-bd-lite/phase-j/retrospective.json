@@ -1,0 +1,61 @@
+{
+  "reviewer": "hex-arch-1",
+  "mode": "retrospective",
+  "scope": [
+    "phase j: waves 1-12 and phase end"
+  ],
+  "frozen_head": "433346dd3b972f1bb847e4b0fbe2ede021b564b5",
+  "crates": [
+    {
+      "crate": "sc-runtime",
+      "lines": 1254,
+      "limit": 1235
+    },
+    {
+      "crate": "sc-runtime-desktop",
+      "lines": 217,
+      "limit": 180
+    },
+    {
+      "crate": "sc-transport",
+      "lines": 960,
+      "limit": 1024
+    }
+  ],
+  "findings": [],
+  "net_line_delta": 0,
+  "summary": "Hexide-lite delivered phase j's code (J0-J8b and Track A A1-A7 are in integrate/phase-j at 433346d), but needed 12 waves where the plan expected far fewer, and it ends over budget in two crates. Records-gated release dependencies remain (#485, #469), and J9 (0.7.0) is not done.\n\nWhat the process did well: QA and the hexide reviews found real defects early, and fix-only convergence was reached. But the last five waves mostly chased defects that the process itself let through: a generation suite red from wave 6 to 12, and records that trailed code.\n\nThe architect role (me) was the weakest link:\n- I made too many rulings in bead notes that added public surface or behaviour without records.\n- I made several tool-behaviour rulings without checking them (rustfmt, sc-boundary, cargo publish metadata). Devs disproved each by measurement.\n- I declared convergence (waves 9-10 null) without the full root test result.\n\nThe notes.json statuses come from beads, landed commits and spot checks of file presence at 433346d. Track A's behavioural claims (for example tbls membership checks) were not re-verified independently in this retrospective.",
+  "retrospective": {
+    "went_sideways": "(1) The template generation suite was red from wave 6 (05f050f, 259.4) to wave 12. Wave QA ran scoped checks, and my triage closed waves 7-10 without the full root just test, so a one-line Liquid change took three extra waves and an owner decision (.303) to unwind.\n(2) Records lagged code all phase: public items landed on architect rulings before records (suggested_action, HANDLER_TIMEOUT, with_request_timeout), and in-phase decisions amended only part of the affected clauses (.269, .277). That generated about a fifth of all QA findings.\n(3) Line budgets were overrun and stayed overrun: sc-runtime-desktop grew from about 150 to 222 through my wave 2-4 rulings (typed host errors, a stop deadline, margin wiring) and ended at 217/180.\n(4) My ruling errors cost dev time:\n- the 10.12 eprintln restore\n- the .241 header timeout (+50 lines, contradicting the transport ADR)\n- the 246.3 rustdoc-over-record reading\n- the 10.16 retry design\n- the 267.7 publish filter (cargo reports publish = [])\n- 301.2 ruled twice before sc-boundary was considered\n(5) A fix item added to an in-flight bead's notes (.290) was not done and carried a wave.",
+    "helped": "- Data-driven triage scripts (fix/decision/call tables applied in one run) made 60-finding waves tractable and auditable.\n- Lead pre-dispatch kept devs busy during QA, and architect dedupe at triage worked.\n- Devs measuring before accepting a ruling (apyr on .241, runs on 301.2 and 301.1, runt on the paused-clock test) caught my errors quickly. The 'budget overage is a trigger, not a gate' rule made them report instead of compressing code.\n- Deterministic test redesigns (strace listen events for the native smoke test, clock-free bridge tests, controlled oneshot signals) satisfied the no-flaky-tests rule without sleeps.\n- Rand's direct rulings (.245, 301.1, CI non-blocking, conservative late waves) removed whole classes of churn. The 301.1 ruling deleted 129 template lines that I had accepted.\n- Negative controls on the relaxed parity test (.303 (a)) kept the test honest.",
+    "real_issues": "- Process: no triage precondition on the full gate at the frozen head (hxd-47zf).\n- Process: architect rulings that change public surface do not create records beads (hxd-7hzq).\n- Process: fix-bead additions live only in notes, so the close hook cannot check them (hxd-0at0).\n- Tooling: sc-boundary resolves cfg-disabled modules whose files are absent (run-ql00); and the sc-lint production counter counts cfg(test) helpers outside a test module (seen on 301.1).\n- Product: budget overages in sc-runtime and sc-runtime-desktop (run-fu3k), and owner decision .268 (a published drain bound) is still open.\n- Release: J9 waits for records PRs #485 and #469, and Rand's Claude Desktop View check (run-phase-j.11) is open.",
+    "recommendations": "1. Make the repo's full gate at the frozen SHA a precondition of every wave triage and of any null result.\n2. In the architect role, require each ruling that touches public surface, behaviour or a rule to list every affected record clause and create the records bead immediately; prefer the option that needs no new public item.\n3. Before ruling on tool behaviour (rustfmt, cargo metadata, analyzers), ask the dev to measure it, or measure it myself; treat the dev's measurement as authoritative.\n4. Put added items in the fix bead's findings field, never only in notes.\n5. Set fix-bead budgets in production lines measured by sc-lint, and remind devs that top-level cfg(test) helpers count.\n6. Run late waves conservatively and diff-scoped from the start once the findings fall below a handful (Rand's wave-10 ruling worked).",
+    "beads": [
+      {
+        "repo": "/Users/randlee/github/hexide",
+        "ids": [
+          "hxd-47zf",
+          "hxd-7hzq",
+          "hxd-0at0"
+        ]
+      },
+      {
+        "repo": ".",
+        "ids": [
+          "run-ql00",
+          "run-fu3k"
+        ]
+      }
+    ],
+    "cancelled": [
+      {
+        "id": "run-phase-j.10.7",
+        "reason": "cancelled per hex-arch-1 ruling: the describe path works (typed BINDING_MISSING, unreachable when serving); a new sc-command API would add more code than the ~25 template lines it removes and widen ADR-CMD-0002's builder exception (.114). .143's removal is kept."
+      },
+      {
+        "id": "run-phase-j.10.6",
+        "reason": "cancelled per hex-arch-1 ruling: the describe path works (typed BINDING_MISSING, unreachable when serving); a new sc-command API would add more code than the ~25 template lines it removes and widen ADR-CMD-0002's builder exception (.114). .143's removal is kept."
+      }
+    ]
+  }
+}
