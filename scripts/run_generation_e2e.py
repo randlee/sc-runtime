@@ -17,6 +17,21 @@ from tests.integration.generation.owned_process import FAILURE_GUARD, run
 SMOKE_FIXTURES = {"sqlite-ui-web.json", "sqlite-ui-desktop-mcp-app.json"}
 
 
+def browser_report(path: Path, fixture: str) -> str:
+    """Report actual Playwright outcomes; skipped cases are not verified."""
+    stats = json.loads(path.read_text(encoding="utf-8"))["stats"]
+    passed, skipped = stats["expected"], stats["skipped"]
+    if (
+        type(passed) is not int
+        or type(skipped) is not int
+        or passed < 0
+        or skipped < 0
+        or not passed + skipped
+    ):
+        raise ValueError(f"{fixture}: invalid or empty Playwright results")
+    return f"{fixture}: {passed} passed, {skipped} skipped; skipped tests were not verified"
+
+
 def main() -> None:
     node = shutil.which("node")
     if node is None:
@@ -33,12 +48,12 @@ def main() -> None:
                 continue
             project = base / fixture.stem
 
-            def command(args, cwd=project, label=fixture.name):
+            def command(args, cwd=project, label=fixture.name, environment=None):
                 print(f"{label}: {' '.join(map(str, args))}", flush=True)
                 run(
                     list(map(str, args)),
                     cwd=cwd,
-                    env=env,
+                    env=env if environment is None else environment,
                     timeout=FAILURE_GUARD,
                     stdin=subprocess.DEVNULL,
                     check=True,
@@ -80,7 +95,20 @@ def main() -> None:
                     )
                     installed_browser = True
                 command(["cargo", "build", "-p", f"{answers['project_name']}-daemon"])
-                command(["npm", "--prefix", "ui", "run", "test:e2e"])
+                report = project / "playwright-results.json"
+                command(
+                    [
+                        "npm",
+                        "--prefix",
+                        "ui",
+                        "run",
+                        "test:e2e",
+                        "--",
+                        "--reporter=json",
+                    ],
+                    environment=dict(env, PLAYWRIGHT_JSON_OUTPUT_NAME=str(report)),
+                )
+                print(browser_report(report, fixture.name), flush=True)
                 command(
                     [
                         "cargo",
@@ -93,7 +121,8 @@ def main() -> None:
                     ]
                 )
         print(
-            "Generated UI discovery and both browser smoke commands passed", flush=True
+            "Generated UI discovery and browser smoke commands completed; see skip counts above",
+            flush=True,
         )
 
 
