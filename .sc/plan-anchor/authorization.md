@@ -7,13 +7,20 @@ the settings schema.
 
 ## Approved scope
 
-The user authorizes sc-runtime Phase C plan and development-anchor reviews for
-sprints C1–C6, including ordinary rechecks after fixes, through TypeSafe Jev at
-`POST https://api.typesafe.ai/v1/systemone`.
+The user authorizes, through TypeSafe Jev at
+`POST https://api.typesafe.ai/v1/systemone`, including ordinary rechecks after fixes:
+
+- sc-runtime Phase C plan and development-anchor reviews for sprints C1–C6
+  (original approval, below);
+- for every later sc-runtime phase, starting with phase-j: anchor screening and
+  tuning, plan and development-anchor reviews, and judge-jev quality and
+  cross-record judging of REQ, NFR and ADR records (extension, below).
 
 Permitted review content:
 
 - The owning sprint plan and approved anchor statements and scopes.
+- Anchor candidates: statements, the user's verbatim quotes, and scopes.
+- REQ, NFR and ADR record text, and the definitions files attached to them.
 - Normal delivery reports and PR titles and descriptions.
 - Changed-file names and counts, without full diffs.
 - Concise test, build and lint validation summaries.
@@ -49,6 +56,18 @@ The user's answer was:
 
 The user then instructed that this approval be committed to the repository so
 previously granted authorization does not become a repeated blocking question.
+
+### Extension to every later phase (2026-12-19)
+
+Asked whether phase-j records, anchors and plan beads (the same kind of payload as
+Phase C, with no source files or diffs) may be sent to Jev/TypeSafe, the user
+answered:
+
+> 1 yes, this must be committed on pr so I newver need to answer again
+
+This extension covers every sc-runtime phase after Phase C. It needs no new
+decision per phase; only a materially new destination or payload, or revocation,
+does.
 
 ## Delegation and approval review
 
