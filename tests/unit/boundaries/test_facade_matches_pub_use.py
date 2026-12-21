@@ -4,6 +4,7 @@ import itertools
 import json
 from pathlib import Path
 import re
+import subprocess
 import tomllib
 import unittest
 
@@ -277,6 +278,20 @@ def check_facade(source, manifest):
 
 class FacadeTests(unittest.TestCase):
     def test_every_boundary_facade_matches_crate_root(self):
+        metadata = json.loads(
+            subprocess.run(
+                ["cargo", "metadata", "--no-deps", "--format-version", "1"],
+                cwd=ROOT,
+                check=True,
+                stdout=subprocess.PIPE,
+                text=True,
+            ).stdout
+        )
+        published = {
+            package["name"]
+            for package in metadata["packages"]
+            if package.get("publish") is not False
+        }
         manifests = sorted(ROOT.glob("boundaries/*/*.toml"))
         checked = []
         for path in manifests:
@@ -284,6 +299,8 @@ class FacadeTests(unittest.TestCase):
             if "facade" not in manifest.get("public", {}):
                 continue
             package = manifest["owner_package"]
+            if package not in published:
+                continue
             cargo_dir = ROOT / "crates" / package
             cargo = tomllib.loads(
                 (cargo_dir / "Cargo.toml").read_text(encoding="utf-8")

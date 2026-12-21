@@ -13,12 +13,6 @@ pub(crate) const REQUEST_TIMEOUT: Duration = Duration::from_secs(2);
 /// Maximum time the daemon allows an accepted request to spend in its handler.
 pub const HANDLER_TIMEOUT: Duration = Duration::from_secs(30);
 
-#[cfg(test)]
-#[test]
-fn handler_timeout_is_thirty_seconds() {
-    assert_eq!(HANDLER_TIMEOUT, Duration::from_secs(30));
-}
-
 pub(crate) const BODY_PREVIEW_LIMIT: usize = 512;
 
 /// Stable code for an application name that fails [`crate::AppName`] construction.

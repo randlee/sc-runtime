@@ -32,13 +32,7 @@ impl Bridge {
     {
         let client = Client::new(endpoint.clone()).map_err(|e| transport(&e, &endpoint))?;
         match client.get::<Value>("/health").await {
-            Ok(_) => {
-                return Ok(Self {
-                    client: client.with_request_timeout(daemon_request_timeout()),
-                    endpoint,
-                    host: Mutex::new(None),
-                });
-            }
+            Ok(_) => return Ok(Self::attached(client, endpoint)),
             Err(e) if e.code() == CODE_DAEMON_NOT_RUNNING => (),
             Err(e) => return Err(transport(&e, &endpoint)),
         }
@@ -69,11 +63,7 @@ impl Bridge {
                     None => joined(&mut task).await,
                 };
                 if reachable {
-                    Ok(Self {
-                        client: client.with_request_timeout(daemon_request_timeout()),
-                        endpoint,
-                        host: Mutex::new(None),
-                    })
+                    Ok(Self::attached(client, endpoint))
                 } else {
                     result?;
                     Err(host_failed("host stopped before binding".into()))
@@ -111,6 +101,14 @@ impl Bridge {
             joined(&mut task).await?;
         }
         Ok(())
+    }
+
+    fn attached(client: Client, endpoint: Endpoint) -> Self {
+        Self {
+            client: client.with_request_timeout(daemon_request_timeout()),
+            endpoint,
+            host: Mutex::new(None),
+        }
     }
 }
 
@@ -217,11 +215,15 @@ mod tests {
         let endpoint = Endpoint::Tcp("127.0.0.1:1".parse().expect("endpoint"));
         let result = client_or_stop(Err(error), &endpoint, &stop, &mut task).await;
         assert_eq!(
-            result.err().expect("client error").code.as_str(),
+            result.expect_err("client error").code.as_str(),
             "TRANSPORT.INVALID_ENDPOINT"
         );
         assert!(stop.is_cancelled());
-        finished_rx.await.expect("host completed before return");
+        hexide_testing::await_guarded(
+            async { finished_rx.await.expect("host completed before return") },
+            &"desktop bridge unit test host completion",
+        )
+        .await;
     }
 
     #[tokio::test]
@@ -267,7 +269,11 @@ mod tests {
         assert_eq!(result, expected);
         bridge.shutdown().await.expect("attached shutdown");
         stop.cancel();
-        server.await.expect("server stopped");
+        hexide_testing::await_guarded(
+            async { server.await.expect("server stopped") },
+            &"desktop bridge unit test server shutdown",
+        )
+        .await;
     }
 
     #[test]
@@ -283,7 +289,11 @@ mod tests {
             sender.send(bound).expect("transfer bound sender");
             Ok(())
         }));
-        let _held_bound = captured.await.expect("retain bound sender");
+        let _held_bound = hexide_testing::await_guarded(
+            async { captured.await.expect("retain bound sender") },
+            &"desktop bridge unit test retain bound sender",
+        )
+        .await;
         match wait_ready(ready, &mut task).await {
             Err(Some(Ok(()))) => (),
             other => panic!("expected completed host, got {other:?}"),

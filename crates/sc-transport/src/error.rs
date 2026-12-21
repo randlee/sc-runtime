@@ -187,15 +187,13 @@ impl TransportError {
             Self::InvalidEndpoint { source, .. } => source.clone(),
             Self::MissingTcpPort { .. } | Self::InstanceRootUnavailable { .. } => String::new(),
             Self::ResponseDecode { status, .. } => format!("http {status}"),
-            Self::DaemonNotRunning { .. }
-            | Self::TimedOut { .. }
-            | Self::Request { .. }
-            | Self::Bind { .. }
-            | Self::EndpointBusy { .. }
-            | Self::NotASocket { .. }
-            | Self::UnsupportedEndpoint { .. } => self
-                .endpoint_cause()
-                .map_or_else(String::new, |(endpoint, _)| endpoint.to_string()),
+            Self::DaemonNotRunning { endpoint, .. }
+            | Self::TimedOut { endpoint, .. }
+            | Self::Request { endpoint, .. }
+            | Self::Bind { endpoint, .. }
+            | Self::EndpointBusy { endpoint, .. }
+            | Self::NotASocket { endpoint, .. }
+            | Self::UnsupportedEndpoint { endpoint, .. } => endpoint.to_string(),
         }
     }
 
@@ -218,15 +216,13 @@ impl TransportError {
                     format!("{cause}: {body_preview}")
                 }
             }
-            Self::DaemonNotRunning { .. }
-            | Self::TimedOut { .. }
-            | Self::Request { .. }
-            | Self::Bind { .. }
-            | Self::EndpointBusy { .. }
-            | Self::NotASocket { .. }
-            | Self::UnsupportedEndpoint { .. } => self
-                .endpoint_cause()
-                .map_or_else(String::new, |(_, cause)| cause.to_string()),
+            Self::DaemonNotRunning { cause, .. }
+            | Self::TimedOut { cause, .. }
+            | Self::Request { cause, .. }
+            | Self::Bind { cause, .. }
+            | Self::EndpointBusy { cause, .. }
+            | Self::NotASocket { cause, .. }
+            | Self::UnsupportedEndpoint { cause, .. } => cause.to_string(),
         }
     }
 
@@ -393,25 +389,6 @@ impl TransportError {
             cause: TransportCause::new(cause),
         }
     }
-
-    fn endpoint_cause(&self) -> Option<(&Endpoint, &TransportCause)> {
-        match self {
-            Self::DaemonNotRunning {
-                endpoint, cause, ..
-            }
-            | Self::TimedOut { endpoint, cause }
-            | Self::Request { endpoint, cause }
-            | Self::Bind { endpoint, cause }
-            | Self::EndpointBusy { endpoint, cause }
-            | Self::NotASocket { endpoint, cause }
-            | Self::UnsupportedEndpoint { endpoint, cause } => Some((endpoint, cause)),
-            Self::InvalidName { .. }
-            | Self::InvalidEndpoint { .. }
-            | Self::MissingTcpPort { .. }
-            | Self::InstanceRootUnavailable { .. }
-            | Self::ResponseDecode { .. } => None,
-        }
-    }
 }
 
 impl fmt::Display for TransportError {
@@ -428,21 +405,20 @@ impl fmt::Display for TransportError {
 
 impl std::error::Error for TransportError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        let cause = match self {
-            Self::ResponseDecode { cause, .. } => Some(cause),
+        match self {
+            Self::DaemonNotRunning { cause, .. }
+            | Self::ResponseDecode { cause, .. }
+            | Self::TimedOut { cause, .. }
+            | Self::Request { cause, .. }
+            | Self::Bind { cause, .. }
+            | Self::EndpointBusy { cause, .. }
+            | Self::NotASocket { cause, .. }
+            | Self::UnsupportedEndpoint { cause, .. } => Some(cause),
             Self::InvalidName { .. }
             | Self::InvalidEndpoint { .. }
             | Self::MissingTcpPort { .. }
-            | Self::InstanceRootUnavailable { .. }
-            | Self::DaemonNotRunning { .. }
-            | Self::TimedOut { .. }
-            | Self::Request { .. }
-            | Self::Bind { .. }
-            | Self::EndpointBusy { .. }
-            | Self::NotASocket { .. }
-            | Self::UnsupportedEndpoint { .. } => self.endpoint_cause().map(|(_, cause)| cause),
-        };
-        cause.map(|cause| cause as &(dyn std::error::Error + 'static))
+            | Self::InstanceRootUnavailable { .. } => None,
+        }
     }
 }
 

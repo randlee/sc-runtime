@@ -15,7 +15,6 @@ type Server = ();
 
 /// Whether this build registers MCP tools.
 pub const MCP_ENABLED: bool = cfg!(feature = "mcp");
-pub mod agent_error;
 pub mod composition;
 pub use composition::{endpoint, start};
 #[cfg(feature = "cron")]

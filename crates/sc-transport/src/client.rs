@@ -147,8 +147,12 @@ impl Client {
     /// [`TransportError::Request`] for any other client failure, including a
     /// failure to read the body after headers arrived.
     pub async fn get<T: DeserializeOwned>(&self, path: &str) -> Result<T, TransportError> {
-        self.send(self.http.get(request_url(&self.base, path)))
-            .await
+        self.send_inner(
+            self.http
+                .get(request_url(&self.base, path))
+                .timeout(self.request_timeout),
+        )
+        .await
     }
 
     /// Sends a GET with a controlled whole-request expiry in integration tests.
@@ -179,26 +183,16 @@ impl Client {
         path: &str,
         body: &B,
     ) -> Result<T, TransportError> {
-        self.send(self.http.post(request_url(&self.base, path)).json(body))
-            .await
+        self.send_inner(
+            self.http
+                .post(request_url(&self.base, path))
+                .json(body)
+                .timeout(self.request_timeout),
+        )
+        .await
     }
 
-    async fn send<T: DeserializeOwned>(
-        &self,
-        request: reqwest::RequestBuilder,
-    ) -> Result<T, TransportError> {
-        self.apply_request_timeout(self.send_inner(request)).await
-    }
-
-    async fn apply_request_timeout<T>(
-        &self,
-        request: impl std::future::Future<Output = Result<T, TransportError>>,
-    ) -> Result<T, TransportError> {
-        tokio::time::timeout(self.request_timeout, request)
-            .await
-            .map_err(|_| self.request_timed_out())?
-    }
-
+    #[cfg(feature = "test-hooks")]
     fn request_timed_out(&self) -> TransportError {
         TransportError::timed_out(self.endpoint.clone(), "request deadline elapsed")
     }
@@ -289,24 +283,39 @@ mod tests {
     use super::body_preview;
 
     #[test]
-    fn request_timeout_defaults_to_two_seconds_and_accepts_handler_deadline() {
+    fn production_timeouts_and_handler_deadline_match_policy() {
         let client = super::Client::new(crate::Endpoint::Tcp(([127, 0, 0, 1], 0).into())).unwrap();
+        assert_eq!(super::CONNECT_TIMEOUT, std::time::Duration::from_secs(2));
         assert_eq!(client.request_timeout, std::time::Duration::from_secs(2));
 
         let client = client.with_request_timeout(crate::HANDLER_TIMEOUT);
         assert_eq!(client.request_timeout, std::time::Duration::from_secs(30));
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn configured_request_timeout_expires_a_pending_request() {
-        let client = super::Client::new(crate::Endpoint::Tcp(([127, 0, 0, 1], 0).into()))
+        struct Pending;
+        impl reqwest::dns::Resolve for Pending {
+            fn resolve(&self, _: reqwest::dns::Name) -> reqwest::dns::Resolving {
+                Box::pin(std::future::pending())
+            }
+        }
+        let mut client = super::Client::new(crate::Endpoint::Tcp(([127, 0, 0, 1], 0).into()))
             .unwrap()
             .with_request_timeout(std::time::Duration::ZERO);
-
-        let error = client
-            .apply_request_timeout(std::future::pending::<Result<(), crate::TransportError>>())
-            .await
-            .expect_err("zero configured deadline expires a pending request");
+        client.http = reqwest::Client::builder()
+            .no_proxy()
+            .dns_resolver(std::sync::Arc::new(Pending))
+            .build()
+            .unwrap();
+        client.base = "http://controlled.invalid".into();
+        let error = tokio::time::timeout(
+            hexide_testing::HANG_GUARD,
+            client.get::<serde_json::Value>("/doc"),
+        )
+        .await
+        .expect("failure-only guard: configured request deadline must end pending DNS")
+        .expect_err("zero configured deadline expires a pending request");
 
         assert!(matches!(error, crate::TransportError::TimedOut { .. }));
         assert_eq!(error.code(), "TRANSPORT.TIMED_OUT");
@@ -374,17 +383,6 @@ mod tests {
         assert!(!rendered.contains("suggested_action"));
         assert!(!rendered.contains("my-app"));
         assert!(!rendered.contains("other-app"));
-    }
-
-    #[test]
-    fn production_timeouts_are_two_seconds() {
-        assert_eq!(
-            (super::CONNECT_TIMEOUT, super::REQUEST_TIMEOUT),
-            (
-                std::time::Duration::from_secs(2),
-                std::time::Duration::from_secs(2)
-            )
-        );
     }
 
     #[test]

@@ -166,7 +166,12 @@ mod tests {
         assert!(shutdown.is_cancelled());
         observed.try_recv().expect("cron stopped during drain");
         release.send(()).expect("finish cleanup");
-        assert_eq!(run.await, Err("cleanup failure".into()));
+        assert_eq!(
+            tokio::time::timeout(crate::hang_guard::HANG_GUARD, run)
+                .await
+                .expect("signal shutdown completed"),
+            Err("cleanup failure".into())
+        );
     }
 
     #[tokio::test]

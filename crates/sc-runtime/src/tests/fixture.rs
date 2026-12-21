@@ -527,6 +527,11 @@ fn error_is_a_std_error() {
     assert_bounds::<RuntimeError>();
 }
 
+const _: fn() = || {
+    fn assert_bounds<T: Clone + PartialEq + Eq>() {}
+    assert_bounds::<RuntimeError>();
+};
+
 mod lifecycle;
 
 mod observability_http;
