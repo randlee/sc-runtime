@@ -3,7 +3,7 @@
 **Status:** Active  
 **Version:** 1.1.0  
 **Created:** 2026-09-19  
-**Last Updated:** 2026-12-19  
+**Last Updated:** 2026-12-20  
 **Owner:** Rand Lee  
 
 ---
@@ -55,7 +55,9 @@ Context for the statements above:
 - `testing::DaemonFixture` sits behind the non-default cargo feature
   `test-util`. A production daemon build does not enable it and does not link
   the fixture. The temporary-directory crate is `tempfile`, an optional
-  dependency of `test-util` only.
+  dependency of `test-util` only. The fixture helper crate is
+  `hexide-testing` (crates.io, version `0.1`), also an optional normal
+  dependency enabled only by `test-util`.
 - The ban on `sqlx`, `sc-observability` and `sc-observability-otlp` is shared
   with [NFR-RT-0002](../../requirements.md).
 - `sc-runtime` is a dependency of a project's daemon binary and tests. That a
@@ -86,11 +88,11 @@ third-party dependency.
    `features = ["server"]` and `sc-command` with `features = ["server"]`.
 2. Every entry under `[dependencies]` in `crates/sc-runtime/Cargo.toml` is
    one of: `sc-transport`, `sc-command`, `sc-observability-types`, `axum`, `http-body-util`, `tokio`,
-   `tokio-util`, `futures-util`, `tower-http`, `utoipa-axum`, `utoipa`, `serde`, `rmcp`, or optional `tempfile` enabled
-   only by `test-util`. A search of `crates/sc-runtime/src` finds at least one
+   `tokio-util`, `futures-util`, `tower-http`, `utoipa-axum`, `utoipa`, `serde`, `rmcp`, or optional `tempfile` or
+   optional `hexide-testing` (version `0.1`), each enabled only by `test-util`. A search of `crates/sc-runtime/src` finds at least one
    `sc_command` use. The criterion fails when that use is absent.
-   `cargo tree -p sc-runtime -e normal --prefix none` prints no `tempfile` or
-   `tempdir` line. `cargo tree -p sc-runtime -e features --prefix none` shows
+   `cargo tree -p sc-runtime -e normal --prefix none` prints no `tempfile`,
+   `tempdir` or `hexide-testing` line. `cargo tree -p sc-runtime -e features --prefix none` shows
    `tempfile` only when `--features test-util` is set.
 3. `sc-config` is not declared. A search of `crates/sc-runtime/src` finds no
    `sc_config` item.
@@ -100,7 +102,12 @@ third-party dependency.
 5. Checks implied by the MUST statement: sc-runtime does not have `sc-config`
    as a normal dependency; sc-runtime does not have `sqlx`,
    `sc-observability` or `sc-observability-otlp` as a normal dependency; and
-   sc-runtime does not have `tempfile` as a normal dependency (`tempfile` is
+   sc-runtime does not have `tempfile` or `hexide-testing` as a
+   non-optional normal dependency (`tempfile` and `hexide-testing` are each
    optional and enabled only by `test-util`).
+6. `scripts/check_observability_dependencies.py` exits 0; it rejects an
+   sc-runtime manifest whose `hexide-testing` normal dependency is not
+   `{version = "0.1", optional = true}` or is enabled by any feature other
+   than `test-util`.
 
 ---

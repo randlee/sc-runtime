@@ -1,9 +1,9 @@
 # Requirement: Standard crates, used the documented way
 
 **Status:** Active  
-**Version:** 1.1.0  
+**Version:** 1.2.0  
 **Created:** 2026-09-19  
-**Last Updated:** 2026-12-19  
+**Last Updated:** 2026-12-20  
 **Owner:** Rand Lee  
 
 ---
@@ -36,7 +36,7 @@ The chosen crates are:
 
 **MUST NOT statements:**
 
-- A public API in `crates/` or in `template/` MUST NOT contain a wrapper type around an `axum`, `rmcp` or `sqlx` type.
+- A public API in `crates/` or in `template/` MUST NOT contain a wrapper type around an `axum`, `rmcp` or `sqlx` type, except `sc-command`'s `Ops::add`, `Built` and `Surfaces` ([ADR-RUN-0001](../../architecture.md) point 4; decision run-phase-j.178).
 
 ### Rationale
 

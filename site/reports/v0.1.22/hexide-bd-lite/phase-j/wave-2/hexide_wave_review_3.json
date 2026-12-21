@@ -1,0 +1,40 @@
+{
+ "reviewer": "hexide-bd-reviewer-aggressive",
+ "mode": "aggressive",
+ "scope": [
+  "api-types"
+ ],
+ "frozen_head": "f3194b7fb52969c20bb98230701c3d578d2cf344",
+ "crates": [],
+ "findings": [
+  {
+   "id": "W2-H3-F1",
+   "severity": "important",
+   "location": "tests/unit/generation/test_line_budgets.py:20",
+   "summary": "api-types has 316 production lines at this revision (lib.rs 201, cron.rs 115) against the budget of 300 set for every layout (Q17, run-phase-j.8.15), so it is 16 over. The overage test only warns, so nothing stops the merge. The close note of run-phase-j.8.13 records 316/300 as reviewed by the archi",
+   "net_line_delta": 0
+  },
+  {
+   "id": "W2-H3-F2",
+   "severity": "important",
+   "location": "template/crates/api-types/src/lib.rs:74",
+   "summary": "The blank-name rule belongs to the service (create_widget calls WidgetName::parse). This CLI-only parser repeats part of it and yields a different envelope. ParseError::input_envelope builds input_error(cause) alone, without the details and suggestion that From<WidgetNameError> attaches, so `--name ",
+   "net_line_delta": -8
+  },
+  {
+   "id": "W2-H3-F3",
+   "severity": "important",
+   "location": "template/crates/api-types/src/lib.rs:174",
+   "summary": "MAX_WIDGET_NAME_LEN is declared as 256, and the number is written again in the schemars attribute and in the schema description. MAX_WIDGET_ID_LEN (64) is likewise repeated in WidgetId's maxLength, pattern and error text (lines 241, 242, 255). Changing a constant would leave published schemas and me",
+   "net_line_delta": 0
+  },
+  {
+   "id": "W2-H3-F4",
+   "severity": "minor",
+   "location": "template/crates/api-types/src/cron.rs:150",
+   "summary": "The published field is documented as machine-readable, but the daemon fills it with Rust Debug output (template/crates/daemon/src/cron.rs:201, kind: format!(\"{:?}\", error.kind)), giving values such as 'Exited { code: Some(7) }'. Consumers would have to parse Debug text, which is not a stable id. The",
+   "net_line_delta": 0
+  }
+ ],
+ "net_line_delta": -8
+}

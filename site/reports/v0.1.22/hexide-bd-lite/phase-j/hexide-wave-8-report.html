@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>phase-j wave 8 hexide review</title>
+  <style type="text/css">
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; margin: 0; padding: 24px; color: #1f2937; background: #ffffff; line-height: 1.5; }
+    @media (prefers-color-scheme: dark) { body { background: #0b1220; color: #e5e7eb; } .section { background: #111827; border-color: #1f2937; } th, td { border-color: #1f2937 !important; } thead th, code { background: #1f2937; } a { color: #93c5fd; } }
+    header { border-bottom: 1px solid #e5e7eb; padding-bottom: 16px; margin-bottom: 20px; }
+    .subtitle, .fragment-source { color: #6b7280; }
+    .status { font-weight: 700; padding: 2px 8px; border-radius: 999px; font-size: 0.8em; border: 1px solid transparent; }
+    .status-info { color: #1e40af; background: #dbeafe; border-color: #3b82f6; }
+    .status-fail { color: #991b1b; background: #fee2e2; border-color: #ef4444; }
+    .section { border: 1px solid #e5e7eb; border-radius: 10px; padding: 16px; margin-top: 16px; }
+    .section-head { display: flex; justify-content: space-between; gap: 12px; }
+    .section-head h2 { margin: 0; font-size: 1.15rem; }
+    .section-summary { font-style: italic; }
+    .icon-button { width: 30px; height: 30px; border-radius: 999px; border: 1px solid #cbd5e1; background: transparent; color: inherit; cursor: pointer; }
+    table { border-collapse: collapse; width: 100%; margin: 10px 0; display: block; overflow-x: auto; }
+    th, td { border: 1px solid #e5e7eb; padding: 6px 10px; text-align: left; vertical-align: top; font-size: 0.9rem; }
+    code { background: #f3f4f6; padding: 1px 4px; border-radius: 4px; }
+    .finding { border-top: 1px dashed #e5e7eb; padding-top: 10px; margin-top: 10px; }
+    dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; }
+    dt { font-weight: 600; }
+    dd { margin: 0; }
+    .cards { display: flex; flex-wrap: wrap; gap: 12px; margin: 12px 0; }
+    .card { border: 1px solid #e5e7eb; border-radius: 10px; padding: 10px 14px; min-width: 180px; color: #6b7280; font-size: 0.85rem; }
+    .big { font-size: 1.6rem; font-weight: 700; color: inherit; }
+    td.over { color: #991b1b; font-weight: 700; }
+    .bar-dev { fill: #3b82f6; background: #3b82f6; } .bar-fix { fill: #f59e0b; background: #f59e0b; } .bar-review { fill: #8b5cf6; background: #8b5cf6; }
+    .bar-qa { fill: #10b981; background: #10b981; } .bar-triage { fill: #ef4444; background: #ef4444; } .bar-land { fill: #6b7280; background: #6b7280; } .bar-decision { fill: #ec4899; background: #ec4899; }
+    .legend span { color: #fff; padding: 1px 6px; border-radius: 4px; font-size: 0.75rem; margin-right: 4px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>phase-j wave 8 hexide review</h1>
+  </header>
+  <table>
+    <thead><tr><th scope="col">Panel</th><th scope="col">Findings / rulings</th><th scope="col">Fixed</th><th scope="col">Declined</th><th scope="col">Duplicate</th><th scope="col">Decision</th><th scope="col">Open</th><th scope="col">Fix beads</th><th scope="col">Net line delta</th><th scope="col">Crates over limit</th></tr></thead>
+    <tbody>
+      <tr><th scope="row"><a href="#panel-001">wave-8 quality-mgr</a></th><td>2</td><td>0</td><td>0</td><td>0</td><td>0</td><td>2</td><td></td><td>0</td><td>sc-runtime, sc-runtime-desktop</td></tr>
+      <tr><th scope="row"><a href="#panel-002">wave-8 hexide-bd-architect hex-arch-1</a></th><td>4</td><td>0</td><td>0</td><td>0</td><td>0</td><td>4</td><td>3</td><td>1</td><td>sc-runtime, sc-runtime-desktop</td></tr>
+      <tr><th scope="row"><a href="#panel-003">wave-8 hexide-bd-reviewer-aggressive</a></th><td>1</td><td>0</td><td>0</td><td>0</td><td>0</td><td>1</td><td></td><td>-4</td><td>sc-runtime, sc-runtime-desktop</td></tr>
+    </tbody>
+  </table>
+<section xmlns="http://www.w3.org/1999/xhtml" class="section" id="panel-001">
+  <div class="section-head">
+    <h2>quality-mgr <span class="status status-info">quality</span></h2>
+    <div class="section-actions"><button type="button" class="icon-button" title="Copy JSON" data-copy-text="{&quot;reviewer&quot;:&quot;quality-mgr&quot;,&quot;mode&quot;:&quot;quality&quot;,&quot;scope&quot;:[&quot;phase-j wave 8 (run-phase-j.283)&quot;],&quot;frozen_head&quot;:&quot;07bb4321d6eb567a3d137555e5edc862261cdf06&quot;,&quot;crates&quot;:[{&quot;crate&quot;:&quot;sc-runtime&quot;,&quot;lines&quot;:1249,&quot;limit&quot;:1235},{&quot;crate&quot;:&quot;sc-runtime-desktop&quot;,&quot;lines&quot;:217,&quot;limit&quot;:180},{&quot;crate&quot;:&quot;sc-transport&quot;,&quot;lines&quot;:957,&quot;limit&quot;:1024}],&quot;findings&quot;:[{&quot;id&quot;:&quot;run-phase-j.299&quot;,&quot;severity&quot;:&quot;blocking&quot;,&quot;location&quot;:&quot;crates/sc-runtime/Cargo.toml:39&quot;,&quot;summary&quot;:&quot;crates/sc-runtime/Cargo.toml:39 adds `hexide-testing = { version = \&quot;0.1\&quot;, optional = true }` under [dependencies] (enabled by test-util, Cargo.toml:19; used by constants.rs:62-63 and testing.rs:196). &quot;,&quot;net_line_delta&quot;:0},{&quot;id&quot;:&quot;run-phase-j.300&quot;,&quot;severity&quot;:&quot;important&quot;,&quot;location&quot;:&quot;docs/sc-transport/requirements.md:1264,1300-1301&quot;,&quot;summary&quot;:&quot;NFR-TRN-0003 states allowed_dependents is `sc-runtime` only (line 1264) and success criterion 3 repeats it (1300-1301), but boundaries/sc-transport/sc-transport.toml:24 lists [\&quot;sc-runtime-desktop\&quot;, \&quot;s&quot;,&quot;net_line_delta&quot;:0}],&quot;net_line_delta&quot;:0}">{}</button></div>
+  </div>
+  <p class="fragment-source">Head <code>07bb4321d6eb567a3d137555e5edc862261cdf06</code> · scope phase-j wave 8 (run-phase-j.283) · net line delta 0</p>
+  <table>
+    <thead><tr><th scope="col">Crate</th><th scope="col">Lines</th><th scope="col">Limit</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">sc-runtime</th><td>1249</td><td><span class="status status-fail">1235</span></td></tr>
+      <tr><th scope="row">sc-runtime-desktop</th><td>217</td><td><span class="status status-fail">180</span></td></tr>
+      <tr><th scope="row">sc-transport</th><td>957</td><td>1024</td></tr>
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Severity</th><th scope="col">Location</th><th scope="col">Summary</th><th scope="col">Net lines</th><th scope="col">Outcome</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">run-phase-j.299</th><td>blocking</td><td><code>crates/sc-runtime/Cargo.toml:39</code></td><td>crates/sc-runtime/Cargo.toml:39 adds `hexide-testing = { version = &quot;0.1&quot;, optional = true }` under [dependencies] (enabled by test-util, Cargo.toml:19; used by constants.rs:62-63 and testing.rs:196). </td><td>0</td><td>open</td></tr>
+      <tr><th scope="row">run-phase-j.300</th><td>important</td><td><code>docs/sc-transport/requirements.md:1264,1300-1301</code></td><td>NFR-TRN-0003 states allowed_dependents is `sc-runtime` only (line 1264) and success criterion 3 repeats it (1300-1301), but boundaries/sc-transport/sc-transport.toml:24 lists [&quot;sc-runtime-desktop&quot;, &quot;s</td><td>0</td><td>open</td></tr>
+    </tbody>
+  </table>
+</section>
+<section xmlns="http://www.w3.org/1999/xhtml" class="section" id="panel-002">
+  <div class="section-head">
+    <h2>hexide-bd-architect hex-arch-1 <span class="status status-info">triage</span></h2>
+    <div class="section-actions"><button type="button" class="icon-button" title="Copy JSON" data-copy-text="{&quot;reviewer&quot;:&quot;hexide-bd-architect hex-arch-1&quot;,&quot;mode&quot;:&quot;triage&quot;,&quot;scope&quot;:[&quot;crates/sc-runtime&quot;,&quot;crates/sc-transport&quot;,&quot;template&quot;,&quot;docs&quot;],&quot;frozen_head&quot;:&quot;07bb4321d6eb567a3d137555e5edc862261cdf06&quot;,&quot;crates&quot;:[{&quot;crate&quot;:&quot;sc-runtime&quot;,&quot;lines&quot;:1249,&quot;limit&quot;:1235},{&quot;crate&quot;:&quot;sc-transport&quot;,&quot;lines&quot;:970,&quot;limit&quot;:1024},{&quot;crate&quot;:&quot;sc-runtime-desktop&quot;,&quot;lines&quot;:217,&quot;limit&quot;:180}],&quot;findings&quot;:[{&quot;id&quot;:&quot;run-phase-j.290&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;crates/sc-transport/src/error.rs:296&quot;,&quot;summary&quot;:&quot;`#[cfg_attr(all(unix, not(test)), allow(dead_code))]` on missing_tcp_port() is a bare suppression with no reason, while the same file uses `expect(dead_code, reason = ...)` at lines 364-368 and 379-385&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;open&quot;},{&quot;id&quot;:&quot;run-phase-j.299&quot;,&quot;severity&quot;:&quot;blocking&quot;,&quot;location&quot;:&quot;crates/sc-runtime/Cargo.toml:39&quot;,&quot;summary&quot;:&quot;crates/sc-runtime/Cargo.toml:39 adds `hexide-testing = { version = \&quot;0.1\&quot;, optional = true }` under [dependencies] (enabled by test-util, Cargo.toml:19; used by constants.rs:62-63 and testing.rs:196). NFR-RT-0003 requirements.md:68 says the normal dependencies of sc-runtime MUST be exactly the listed&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;open&quot;},{&quot;id&quot;:&quot;run-phase-j.300&quot;,&quot;severity&quot;:&quot;important&quot;,&quot;location&quot;:&quot;docs/sc-transport/requirements.md:1264,1300-1301&quot;,&quot;summary&quot;:&quot;NFR-TRN-0003 states allowed_dependents is `sc-runtime` only (line 1264) and success criterion 3 repeats it (1300-1301), but boundaries/sc-transport/sc-transport.toml:24 lists [\&quot;sc-runtime-desktop\&quot;, \&quot;sc-runtime\&quot;] and crates/sc-runtime-desktop/Cargo.toml:16 depends on sc-transport. The manifest matche&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;open&quot;},{&quot;id&quot;:&quot;run-phase-j.289&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;docs/sc-runtime-desktop/requirements.md:111&quot;,&quot;summary&quot;:&quot;The record says DESKTOP.HOST_FAILED is reserved for a panicked host task and a host that ended Ok before binding, with the panic text as its cause; bridge.rs:177-186 `joined` also returns host_failed(\&quot;host did not stop before deadline\&quot;) for the 45s stop-deadline abort, and the panic text goes in the&quot;,&quot;net_line_delta&quot;:1,&quot;outcome&quot;:&quot;open&quot;}],&quot;net_line_delta&quot;:1,&quot;triage&quot;:[{&quot;finding&quot;:&quot;run-phase-j.290&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;reason&quot;:&quot;error.rs:296 bare allow(dead_code) still present at 07bb432; 283.4 missed it&quot;,&quot;fix_bead&quot;:&quot;run-phase-j.291.1&quot;},{&quot;finding&quot;:&quot;run-phase-j.299&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;reason&quot;:&quot;hexide-testing optional normal dep (Cargo.toml:39) not in NFR-RT-0003 or the boundary manifest; records follow the accepted R1-F1 edge&quot;,&quot;fix_bead&quot;:&quot;run-phase-j.291.2&quot;},{&quot;finding&quot;:&quot;run-phase-j.300&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;reason&quot;:&quot;NFR-TRN-0003:1264 names sc-runtime only; desktop depends on sc-transport&quot;,&quot;fix_bead&quot;:&quot;run-phase-j.291.2&quot;},{&quot;finding&quot;:&quot;run-phase-j.289&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;reason&quot;:&quot;record omits stop-deadline HOST_FAILED case; 283.6 (pyr) in progress&quot;,&quot;fix_bead&quot;:&quot;run-phase-j.283.6&quot;}],&quot;overages&quot;:[{&quot;crate&quot;:&quot;sc-runtime&quot;,&quot;plan_followed&quot;:&quot;yes&quot;,&quot;over_designed&quot;:&quot;no&quot;,&quot;wrong_layer&quot;:&quot;no&quot;,&quot;missed_in_plan&quot;:&quot;yes, original budget&quot;,&quot;action&quot;:&quot;phase-end report; not widened&quot;},{&quot;crate&quot;:&quot;sc-runtime-desktop&quot;,&quot;plan_followed&quot;:&quot;yes&quot;,&quot;over_designed&quot;:&quot;no further cuts found&quot;,&quot;wrong_layer&quot;:&quot;no&quot;,&quot;missed_in_plan&quot;:&quot;yes&quot;,&quot;action&quot;:&quot;phase-end report; limit stays 180&quot;}],&quot;limit_changes&quot;:[],&quot;summary&quot;:&quot;Wave-8 triage of phase j at 07bb4321d6eb567a3d137555e5edc862261cdf06 (base 71298b569f63e9267c0e92acc000885dcbe664cb; triage bead run-phase-j.283.wave_end-hexide_wave_triage; decider hex-arch-1 for every row).\n\nCounts: 2 new QA findings (.299 blocking, .300), 2 carried (.289, .290), 4 rows; all fix. Findings per fix bead: run-phase-j.291.1 1, run-phase-j.291.2 2, run-phase-j.283.6 1. Lead&#x27;s hexide review: one simplification (stop_cron inline, -4), no defects.\n\nNew wave-9 fix beads (run-phase-j.291):\n- 291.1 (runs, -4): .290 (missed by 283.4), review F1, and the boundaries/sc-runtime manifest edit for .299.\n- 291.2 (pyr): records for .299 (NFR-RT-0003, architecture.md:28) and .300 (NFR-TRN-0003).\n.289 stays with 283.6 (pyr, in progress).\n\nIn-phase decision on .299: record the optional, test-util-only hexide-testing edge rather than revert it. It retired X4 and STARTUP_BUDGET as the lead review asked, and scripts/check_observability_dependencies.py already enforces it (blastr agrees).\n\nClose report:\n| finding | call | fix bead | reason (decider hex-arch-1, triage bead run-phase-j.283.wave_end-hexide_wave_triage) |\n|---|---|---|---|\n| run-phase-j.290 | fix | run-phase-j.291.1 | error.rs:296 bare allow(dead_code) still present at 07bb432; 283.4 missed it |\n| run-phase-j.299 | fix | run-phase-j.291.2 | hexide-testing optional normal dep (Cargo.toml:39) not in NFR-RT-0003 or the boundary manifest; records follow the accepted R1-F1 edge |\n| run-phase-j.300 | fix | run-phase-j.291.2 | NFR-TRN-0003:1264 names sc-runtime only; desktop depends on sc-transport |\n| run-phase-j.289 | fix | run-phase-j.283.6 | record omits stop-deadline HOST_FAILED case; 283.6 (pyr) in progress |\n\nRemoval accounting, phase-wide (estimates from finding beads; landed only when measured):\n| Crate | Estimated | Landed | Kept | Obsolete | Pending |\n| --- | ---: | ---: | ---: | ---: | ---: |\n| api-types | 36 | 0 | 0 | 0 | 36 |\n| sc-command | 202 | 0 | 55 | 2 | 145 |\n| sc-runtime | 136 | 0 | 0 | 0 | 136 |\n| sc-runtime-desktop | 45 | 0 | 0 | 14 | 31 |\n| sc-runtime-ui | 37 | 0 | 0 | 0 | 37 |\n| scripts | 78 | 0 | 0 | 0 | 78 |\n| template | 114 | 0 | 0 | 0 | 114 |\n| template/api-types | 99 | 0 | 0 | 0 | 99 |\n| template/cli | 90 | 0 | 0 | 0 | 90 |\n| template/daemon | 177 | 0 | 55 | 0 | 122 |\n| template/schema | 195 | 0 | 0 | 0 | 195 |\n| template/store-mysql | 30 | 0 | 0 | 0 | 30 |\n| tests | 28 | 0 | 0 | 0 | 28 |\n\nCrate state: sc-runtime 1249/1235; sc-runtime-desktop 217/180 (283.3 confirmed the limit stays 180 and the gate reports the overage); sc-transport about 970/1024. Both overages go to the phase-end report; no limit was changed.\n\nCritical evaluation:\n- The waves have converged: the code review found no defects, and QA found only records drift. Both drift findings come from code changes that preceded their records (283.1&#x27;s dependency edge; the desktop dependent from wave 1). That&#x27;s the same lag noted in every wave this phase.\n- 283.4 closed without .290, which its notes listed. I added it after the dev had started; the dev bead&#x27;s findings list was not updated, and the close check did not catch it. Added items must go into the findings field, not only the notes.\n- Records PRs #472, #474, #478, #481 and #485 still await Rand&#x27;s merge.&quot;}">{}</button></div>
+  </div>
+  <p class="fragment-source">Head <code>07bb4321d6eb567a3d137555e5edc862261cdf06</code> · scope crates/sc-runtime, crates/sc-transport, template, docs · net line delta 1</p>
+  <p class="section-summary">Wave-8 triage of phase j at 07bb4321d6eb567a3d137555e5edc862261cdf06 (base 71298b569f63e9267c0e92acc000885dcbe664cb; triage bead run-phase-j.283.wave_end-hexide_wave_triage; decider hex-arch-1 for every row).
+
+Counts: 2 new QA findings (.299 blocking, .300), 2 carried (.289, .290), 4 rows; all fix. Findings per fix bead: run-phase-j.291.1 1, run-phase-j.291.2 2, run-phase-j.283.6 1. Lead&#x27;s hexide review: one simplification (stop_cron inline, -4), no defects.
+
+New wave-9 fix beads (run-phase-j.291):
+- 291.1 (runs, -4): .290 (missed by 283.4), review F1, and the boundaries/sc-runtime manifest edit for .299.
+- 291.2 (pyr): records for .299 (NFR-RT-0003, architecture.md:28) and .300 (NFR-TRN-0003).
+.289 stays with 283.6 (pyr, in progress).
+
+In-phase decision on .299: record the optional, test-util-only hexide-testing edge rather than revert it. It retired X4 and STARTUP_BUDGET as the lead review asked, and scripts/check_observability_dependencies.py already enforces it (blastr agrees).
+
+Close report:
+| finding | call | fix bead | reason (decider hex-arch-1, triage bead run-phase-j.283.wave_end-hexide_wave_triage) |
+|---|---|---|---|
+| run-phase-j.290 | fix | run-phase-j.291.1 | error.rs:296 bare allow(dead_code) still present at 07bb432; 283.4 missed it |
+| run-phase-j.299 | fix | run-phase-j.291.2 | hexide-testing optional normal dep (Cargo.toml:39) not in NFR-RT-0003 or the boundary manifest; records follow the accepted R1-F1 edge |
+| run-phase-j.300 | fix | run-phase-j.291.2 | NFR-TRN-0003:1264 names sc-runtime only; desktop depends on sc-transport |
+| run-phase-j.289 | fix | run-phase-j.283.6 | record omits stop-deadline HOST_FAILED case; 283.6 (pyr) in progress |
+
+Removal accounting, phase-wide (estimates from finding beads; landed only when measured):
+| Crate | Estimated | Landed | Kept | Obsolete | Pending |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| api-types | 36 | 0 | 0 | 0 | 36 |
+| sc-command | 202 | 0 | 55 | 2 | 145 |
+| sc-runtime | 136 | 0 | 0 | 0 | 136 |
+| sc-runtime-desktop | 45 | 0 | 0 | 14 | 31 |
+| sc-runtime-ui | 37 | 0 | 0 | 0 | 37 |
+| scripts | 78 | 0 | 0 | 0 | 78 |
+| template | 114 | 0 | 0 | 0 | 114 |
+| template/api-types | 99 | 0 | 0 | 0 | 99 |
+| template/cli | 90 | 0 | 0 | 0 | 90 |
+| template/daemon | 177 | 0 | 55 | 0 | 122 |
+| template/schema | 195 | 0 | 0 | 0 | 195 |
+| template/store-mysql | 30 | 0 | 0 | 0 | 30 |
+| tests | 28 | 0 | 0 | 0 | 28 |
+
+Crate state: sc-runtime 1249/1235; sc-runtime-desktop 217/180 (283.3 confirmed the limit stays 180 and the gate reports the overage); sc-transport about 970/1024. Both overages go to the phase-end report; no limit was changed.
+
+Critical evaluation:
+- The waves have converged: the code review found no defects, and QA found only records drift. Both drift findings come from code changes that preceded their records (283.1&#x27;s dependency edge; the desktop dependent from wave 1). That&#x27;s the same lag noted in every wave this phase.
+- 283.4 closed without .290, which its notes listed. I added it after the dev had started; the dev bead&#x27;s findings list was not updated, and the close check did not catch it. Added items must go into the findings field, not only the notes.
+- Records PRs #472, #474, #478, #481 and #485 still await Rand&#x27;s merge.</p>
+  <table>
+    <thead><tr><th scope="col">Crate</th><th scope="col">Lines</th><th scope="col">Limit</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">sc-runtime</th><td>1249</td><td><span class="status status-fail">1235</span></td></tr>
+      <tr><th scope="row">sc-transport</th><td>970</td><td>1024</td></tr>
+      <tr><th scope="row">sc-runtime-desktop</th><td>217</td><td><span class="status status-fail">180</span></td></tr>
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Severity</th><th scope="col">Location</th><th scope="col">Summary</th><th scope="col">Net lines</th><th scope="col">Outcome</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">run-phase-j.290</th><td>minor</td><td><code>crates/sc-transport/src/error.rs:296</code></td><td>`#[cfg_attr(all(unix, not(test)), allow(dead_code))]` on missing_tcp_port() is a bare suppression with no reason, while the same file uses `expect(dead_code, reason = ...)` at lines 364-368 and 379-385</td><td>0</td><td>open</td></tr>
+      <tr><th scope="row">run-phase-j.299</th><td>blocking</td><td><code>crates/sc-runtime/Cargo.toml:39</code></td><td>crates/sc-runtime/Cargo.toml:39 adds `hexide-testing = { version = &quot;0.1&quot;, optional = true }` under [dependencies] (enabled by test-util, Cargo.toml:19; used by constants.rs:62-63 and testing.rs:196). NFR-RT-0003 requirements.md:68 says the normal dependencies of sc-runtime MUST be exactly the listed</td><td>0</td><td>open</td></tr>
+      <tr><th scope="row">run-phase-j.300</th><td>important</td><td><code>docs/sc-transport/requirements.md:1264,1300-1301</code></td><td>NFR-TRN-0003 states allowed_dependents is `sc-runtime` only (line 1264) and success criterion 3 repeats it (1300-1301), but boundaries/sc-transport/sc-transport.toml:24 lists [&quot;sc-runtime-desktop&quot;, &quot;sc-runtime&quot;] and crates/sc-runtime-desktop/Cargo.toml:16 depends on sc-transport. The manifest matche</td><td>0</td><td>open</td></tr>
+      <tr><th scope="row">run-phase-j.289</th><td>minor</td><td><code>docs/sc-runtime-desktop/requirements.md:111</code></td><td>The record says DESKTOP.HOST_FAILED is reserved for a panicked host task and a host that ended Ok before binding, with the panic text as its cause; bridge.rs:177-186 `joined` also returns host_failed(&quot;host did not stop before deadline&quot;) for the 45s stop-deadline abort, and the panic text goes in the</td><td>1</td><td>open</td></tr>
+    </tbody>
+  </table>
+  <h3>Triage</h3>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Call</th><th scope="col">Fix bead</th><th scope="col">Reason</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">run-phase-j.290</th><td>fix</td><td>run-phase-j.291.1</td><td>error.rs:296 bare allow(dead_code) still present at 07bb432; 283.4 missed it</td></tr>
+      <tr><th scope="row">run-phase-j.299</th><td>fix</td><td>run-phase-j.291.2</td><td>hexide-testing optional normal dep (Cargo.toml:39) not in NFR-RT-0003 or the boundary manifest; records follow the accepted R1-F1 edge</td></tr>
+      <tr><th scope="row">run-phase-j.300</th><td>fix</td><td>run-phase-j.291.2</td><td>NFR-TRN-0003:1264 names sc-runtime only; desktop depends on sc-transport</td></tr>
+      <tr><th scope="row">run-phase-j.289</th><td>fix</td><td>run-phase-j.283.6</td><td>record omits stop-deadline HOST_FAILED case; 283.6 (pyr) in progress</td></tr>
+    </tbody>
+  </table>
+  <article class="finding">
+    <h4>Limit overage: sc-runtime</h4>
+    <dl>
+      <dt>Plan followed</dt><dd>yes</dd>
+      <dt>Over-designed</dt><dd>no</dd>
+      <dt>Wrong layer</dt><dd>no</dd>
+      <dt>Missed in plan</dt><dd>yes, original budget</dd>
+      <dt>Action</dt><dd>phase-end report; not widened</dd>
+    </dl>
+  </article>
+  <article class="finding">
+    <h4>Limit overage: sc-runtime-desktop</h4>
+    <dl>
+      <dt>Plan followed</dt><dd>yes</dd>
+      <dt>Over-designed</dt><dd>no further cuts found</dd>
+      <dt>Wrong layer</dt><dd>no</dd>
+      <dt>Missed in plan</dt><dd>yes</dd>
+      <dt>Action</dt><dd>phase-end report; limit stays 180</dd>
+    </dl>
+  </article>
+</section>
+<section xmlns="http://www.w3.org/1999/xhtml" class="section" id="panel-003">
+  <div class="section-head">
+    <h2>hexide-bd-reviewer-aggressive <span class="status status-info">aggressive</span></h2>
+    <div class="section-actions"><button type="button" class="icon-button" title="Copy JSON" data-copy-text="{&quot;reviewer&quot;:&quot;hexide-bd-reviewer-aggressive&quot;,&quot;mode&quot;:&quot;aggressive&quot;,&quot;scope&quot;:[&quot;wave-8 diff (all modules)&quot;],&quot;frozen_head&quot;:&quot;07bb4321d6eb567a3d137555e5edc862261cdf06&quot;,&quot;crates&quot;:[{&quot;crate&quot;:&quot;sc-runtime&quot;,&quot;lines&quot;:1249,&quot;limit&quot;:1235},{&quot;crate&quot;:&quot;sc-transport&quot;,&quot;lines&quot;:957,&quot;limit&quot;:1024},{&quot;crate&quot;:&quot;sc-runtime-desktop&quot;,&quot;lines&quot;:217,&quot;limit&quot;:180}],&quot;findings&quot;:[{&quot;id&quot;:&quot;W8-H1-F1&quot;,&quot;severity&quot;:&quot;important&quot;,&quot;location&quot;:&quot;template/crates/daemon/src/composition.rs:167&quot;,&quot;summary&quot;:&quot;High/simplification: stop_cron now has a single caller, join_cron_after_cancel. Inline it and drop the always-true is_cancelled assert in the test.&quot;,&quot;net_line_delta&quot;:-4,&quot;outcome&quot;:&quot;open: run-phase-j.291.1&quot;}],&quot;net_line_delta&quot;:-4}">{}</button></div>
+  </div>
+  <p class="fragment-source">Head <code>07bb4321d6eb567a3d137555e5edc862261cdf06</code> · scope wave-8 diff (all modules) · net line delta -4</p>
+  <table>
+    <thead><tr><th scope="col">Crate</th><th scope="col">Lines</th><th scope="col">Limit</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">sc-runtime</th><td>1249</td><td><span class="status status-fail">1235</span></td></tr>
+      <tr><th scope="row">sc-transport</th><td>957</td><td>1024</td></tr>
+      <tr><th scope="row">sc-runtime-desktop</th><td>217</td><td><span class="status status-fail">180</span></td></tr>
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Severity</th><th scope="col">Location</th><th scope="col">Summary</th><th scope="col">Net lines</th><th scope="col">Outcome</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">W8-H1-F1</th><td>important</td><td><code>template/crates/daemon/src/composition.rs:167</code></td><td>High/simplification: stop_cron now has a single caller, join_cron_after_cancel. Inline it and drop the always-true is_cancelled assert in the test.</td><td>-4</td><td>open: run-phase-j.291.1</td></tr>
+    </tbody>
+  </table>
+</section>
+  <script>
+    document.addEventListener("click", async function (event) {
+      var button = event.target.closest("[data-copy-text]");
+      if (!button) return;
+      try { await navigator.clipboard.writeText(button.getAttribute("data-copy-text") || ""); button.setAttribute("title", "Copied"); }
+      catch (err) { button.setAttribute("title", "Copy failed"); }
+    });
+  </script>
+</body>
+</html>

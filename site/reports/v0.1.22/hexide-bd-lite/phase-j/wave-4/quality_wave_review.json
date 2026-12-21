@@ -1,0 +1,89 @@
+{
+ "reviewer": "quality-mgr",
+ "mode": "quality",
+ "scope": [
+  "phase-j wave 4 (run-phase-j.10)"
+ ],
+ "frozen_head": "cffc386d5fcc280c4ad61dff369f2c5354946055",
+ "crates": [],
+ "findings": [
+  {
+   "id": "run-phase-j.247",
+   "severity": "blocking",
+   "location": "template/sc-lint.toml:11",
+   "summary": "ADR-RUN-0005 pt1 (docs/architecture.md:855-860), NFR-RUN-0006 and REQ-RUN-0307 allow template/sc-lint.toml only the consumer pin and the three analyzer invocation declarations; the template ships fmt,",
+   "net_line_delta": 15
+  },
+  {
+   "id": "run-phase-j.248",
+   "severity": "important",
+   "location": "docs/sc-runtime-desktop/requirements.md:27",
+   "summary": "REQ-DSK-0001 is Status Proposed (v1.1.0) while the crate it governs is declared publishable at order 12 in this release; none of its acceptance boxes is ticked although tests exist; it names only DESK",
+   "net_line_delta": 12
+  },
+  {
+   "id": "run-phase-j.249",
+   "severity": "important",
+   "location": "crates/sc-runtime-desktop/src/bridge.rs:111",
+   "summary": "The desktop client request timeout (DAEMON_HANDLER_TIMEOUT 30 s) equals the daemon handler deadline (sc-runtime constants.rs:18, 30 s) and its clock starts first, so the daemon's RUNTIME.REQUEST_TIMEO",
+   "net_line_delta": -3
+  },
+  {
+   "id": "run-phase-j.250",
+   "severity": "important",
+   "location": "template/crates/daemon/src/composition.rs:85",
+   "summary": "The cron worker is cancelled only inside stop_cron, after serve has drained (up to 31 s), then waits up to WORKER_JOIN_BOUND 31 s: worst case about 62 s against the desktop host stop deadline of 45 s,",
+   "net_line_delta": 6
+  },
+  {
+   "id": "run-phase-j.251",
+   "severity": "important",
+   "location": "crates/sc-runtime/src/builder.rs:352",
+   "summary": "The startup select against stopping was removed (comment cites REQ-RT-0005/0009), so a SIGTERM or cancelled token during lock::acquire, stores() or bind is ignored until all three finish and none is b",
+   "net_line_delta": 12
+  },
+  {
+   "id": "run-phase-j.252",
+   "severity": "important",
+   "location": "crates/sc-runtime-desktop/src/bridge.rs:47",
+   "summary": "After wait_ready succeeds, daemon_client(endpoint)? at :47-48 can return an error before Self::new takes the stop token and task; dropping a CancellationToken does not cancel, so the hosted daemon kee",
+   "net_line_delta": 4
+  },
+  {
+   "id": "run-phase-j.253",
+   "severity": "important",
+   "location": "crates/sc-runtime-desktop/src/bridge.rs:257",
+   "summary": "full_daemon_drain_finishes_before_host_stop_deadline spawns the host with tauri::async_runtime::spawn (own runtime, real clock) but runs the 45 s deadline on a start_paused test runtime; at each await",
+   "net_line_delta": 12
+  },
+  {
+   "id": "run-phase-j.254",
+   "severity": "important",
+   "location": "boundaries/sc-runtime/sc-runtime.toml:24",
+   "summary": "crates/sc-cron-sqlite-tests (workspace member, publish=false) has no boundaries/sc-cron-sqlite-tests manifest although four manifests name it in allowed_dev_dependents (pre-existing, phase-h.13); the ",
+   "net_line_delta": 28
+  },
+  {
+   "id": "run-phase-j.255",
+   "severity": "important",
+   "location": "CHANGELOG.md:32",
+   "summary": "CHANGELOG.md goes from [0.7.0] to [0.5.1] with no 0.6.0 section although the 0.7.0 announcement names Previous v0.6.0 and site/announcements/sc-runtime-v0.6.0.md exists; [0.5.1] is marked Unreleased b",
+   "net_line_delta": 2
+  },
+  {
+   "id": "run-phase-j.256",
+   "severity": "minor",
+   "location": "docs/architecture.md:322",
+   "summary": "ADR-RUN-0001 context says there are five published library crates (sc-config, sc-transport, sc-command, sc-runtime, sc-cron); the workspace publishes sc-runtime-desktop, sc-storage, sc-runtime-db-sqli",
+   "net_line_delta": 1
+  },
+  {
+   "id": "run-phase-j.257",
+   "severity": "minor",
+   "location": "template/crates/daemon/tests/parity.rs:73",
+   "summary": "parity.rs bounds child.wait with a 60 s wall-clock timeout, a literal while every other daemon test uses the shared HANG_GUARD; on a loaded host node startup plus the HTTP and MCP round trips can exce",
+   "net_line_delta": 0
+  }
+ ],
+ "net_line_delta": 89
+}

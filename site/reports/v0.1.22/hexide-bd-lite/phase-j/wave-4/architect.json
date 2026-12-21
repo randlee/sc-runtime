@@ -1,0 +1,220 @@
+{
+ "reviewer": "hexide-bd-architect hex-arch-1",
+ "mode": "triage",
+ "scope": [
+  "crates/sc-runtime",
+  "crates/sc-transport",
+  "crates/sc-runtime-desktop",
+  "template",
+  "boundaries",
+  "docs"
+ ],
+ "frozen_head": "cffc386d5fcc280c4ad61dff369f2c5354946055",
+ "crates": [
+  {
+   "crate": "sc-runtime",
+   "lines": 1255,
+   "limit": 1235
+  },
+  {
+   "crate": "sc-transport",
+   "lines": 1035,
+   "limit": 1024
+  },
+  {
+   "crate": "sc-runtime-desktop",
+   "lines": 222,
+   "limit": 180
+  },
+  {
+   "crate": "template/api-types",
+   "lines": 279,
+   "limit": 300
+  }
+ ],
+ "findings": [
+  {
+   "id": "run-phase-j.247",
+   "severity": "blocking",
+   "location": "template/sc-lint.toml:11",
+   "summary": "ADR-RUN-0005 pt1 (docs/architecture.md:855-860), NFR-RUN-0006 and REQ-RUN-0307 allow template/sc-lint.toml only the consumer pin and the three analyzer invocation declarations; the template ships fmt, clippy (-D warnings -D clippy::await_holding_lock) and workspace-test entries plus view-build, sche",
+   "net_line_delta": 15,
+   "outcome": "decision"
+  },
+  {
+   "id": "run-phase-j.248",
+   "severity": "important",
+   "location": "docs/sc-runtime-desktop/requirements.md:27",
+   "summary": "REQ-DSK-0001 is Status Proposed (v1.1.0) while the crate it governs is declared publishable at order 12 in this release; none of its acceptance boxes is ticked although tests exist; it names only DESKTOP.HOST_FAILED, DAEMON.NOT_RUNNING and INPUT.INVALID while the code also emits DESKTOP.OUTCOME_UNKN",
+   "net_line_delta": 12,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.249",
+   "severity": "important",
+   "location": "crates/sc-runtime-desktop/src/bridge.rs:111",
+   "summary": "The desktop client request timeout (DAEMON_HANDLER_TIMEOUT 30 s) equals the daemon handler deadline (sc-runtime constants.rs:18, 30 s) and its clock starts first, so the daemon's RUNTIME.REQUEST_TIMEOUT and DRAIN_TIMEOUT envelopes never reach the UI (it sees DESKTOP.OUTCOME_UNKNOWN); the same client",
+   "net_line_delta": -3,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.250",
+   "severity": "important",
+   "location": "template/crates/daemon/src/composition.rs:85",
+   "summary": "The cron worker is cancelled only inside stop_cron, after serve has drained (up to 31 s), then waits up to WORKER_JOIN_BOUND 31 s: worst case about 62 s against the desktop host stop deadline of 45 s, which aborts the host mid-cleanup (skipping the logger flush and the cron failure report); cron use",
+   "net_line_delta": 6,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.251",
+   "severity": "important",
+   "location": "crates/sc-runtime/src/builder.rs:352",
+   "summary": "The startup select against stopping was removed (comment cites REQ-RT-0005/0009), so a SIGTERM or cancelled token during lock::acquire, stores() or bind is ignored until all three finish and none is bounded; a stuck store open can only be killed with SIGKILL; the new test covers only a store that is",
+   "net_line_delta": 12,
+   "outcome": "decision"
+  },
+  {
+   "id": "run-phase-j.252",
+   "severity": "important",
+   "location": "crates/sc-runtime-desktop/src/bridge.rs:47",
+   "summary": "After wait_ready succeeds, daemon_client(endpoint)? at :47-48 can return an error before Self::new takes the stop token and task; dropping a CancellationToken does not cancel, so the hosted daemon keeps running with no owner and holds daemon.lock",
+   "net_line_delta": 4,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.253",
+   "severity": "important",
+   "location": "crates/sc-runtime-desktop/src/bridge.rs:257",
+   "summary": "full_daemon_drain_finishes_before_host_stop_deadline spawns the host with tauri::async_runtime::spawn (own runtime, real clock) but runs the 45 s deadline on a start_paused test runtime; at each await on the host's wake the test runtime is idle and the paused clock auto-advances past the deadline, s",
+   "net_line_delta": 12,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.254",
+   "severity": "important",
+   "location": "boundaries/sc-runtime/sc-runtime.toml:24",
+   "summary": "crates/sc-cron-sqlite-tests (workspace member, publish=false) has no boundaries/sc-cron-sqlite-tests manifest although four manifests name it in allowed_dev_dependents (pre-existing, phase-h.13); the sc-runtime manifest omits the optional normal tempfile edge (Cargo.toml:38) and the dev-dependencies",
+   "net_line_delta": 28,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.255",
+   "severity": "important",
+   "location": "CHANGELOG.md:32",
+   "summary": "CHANGELOG.md goes from [0.7.0] to [0.5.1] with no 0.6.0 section although the 0.7.0 announcement names Previous v0.6.0 and site/announcements/sc-runtime-v0.6.0.md exists; [0.5.1] is marked Unreleased below 0.7.0",
+   "net_line_delta": 2,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.256",
+   "severity": "minor",
+   "location": "docs/architecture.md:322",
+   "summary": "ADR-RUN-0001 context says there are five published library crates (sc-config, sc-transport, sc-command, sc-runtime, sc-cron); the workspace publishes sc-runtime-desktop, sc-storage, sc-runtime-db-sqlite, sc-runtime-db-sqlx, sc-invoke and monty-invoke too (decision points still hold in code)",
+   "net_line_delta": 1,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.257",
+   "severity": "minor",
+   "location": "template/crates/daemon/tests/parity.rs:73",
+   "summary": "parity.rs bounds child.wait with a 60 s wall-clock timeout, a literal while every other daemon test uses the shared HANG_GUARD; on a loaded host node startup plus the HTTP and MCP round trips can exceed it with no logic defect",
+   "net_line_delta": 0,
+   "outcome": "open"
+  }
+ ],
+ "net_line_delta": 89,
+ "triage": [
+  {
+   "finding": "run-phase-j.247",
+   "call": "decision",
+   "reason": "template/sc-lint.toml entries vs ADR-RUN-0005 pt1, NFR-RUN-0006, REQ-RUN-0307; same record family as owner decision run-phase-j.177 (screen 4) (decision bead run-phase-j.177)"
+  },
+  {
+   "finding": "run-phase-j.248",
+   "call": "fix",
+   "reason": "REQ-DSK-0001 Proposed, codes and exit rule missing; records bead (pyr); Approved is Rand's",
+   "fix_bead": "run-phase-j.246.11"
+  },
+  {
+   "finding": "run-phase-j.249",
+   "call": "fix",
+   "reason": "bridge.rs:111 client timeout equals the handler deadline, so daemon timeout envelopes never reach the UI",
+   "fix_bead": "run-phase-j.246.6"
+  },
+  {
+   "finding": "run-phase-j.250",
+   "call": "fix",
+   "reason": "composition.rs:85 cron cancelled only after the drain: about 62 s worst case against a 45 s host stop deadline",
+   "fix_bead": "run-phase-j.246.9"
+  },
+  {
+   "finding": "run-phase-j.251",
+   "call": "decision",
+   "reason": "builder.rs:352 a stuck startup cannot be stopped; the records require the deferred-signal rule, so a bound needs Rand (decision bead run-phase-j.258)"
+  },
+  {
+   "finding": "run-phase-j.252",
+   "call": "fix",
+   "reason": "bridge.rs:47 an error after wait_ready drops the stop token, leaving the hosted daemon ownerless with the lock held",
+   "fix_bead": "run-phase-j.246.6"
+  },
+  {
+   "finding": "run-phase-j.253",
+   "call": "fix",
+   "reason": "bridge.rs:257 test mixes a real-clock runtime with a paused clock: flaky by design (CLAUDE.md)",
+   "fix_bead": "run-phase-j.253"
+  },
+  {
+   "finding": "run-phase-j.254",
+   "call": "fix",
+   "reason": "boundaries: sc-cron-sqlite-tests manifest missing; sc-runtime manifest omits edges",
+   "fix_bead": "run-phase-j.254"
+  },
+  {
+   "finding": "run-phase-j.255",
+   "call": "fix",
+   "reason": "CHANGELOG.md:32 no 0.6.0 section; 0.5.1 marked Unreleased",
+   "fix_bead": "run-phase-j.255"
+  },
+  {
+   "finding": "run-phase-j.256",
+   "call": "fix",
+   "reason": "architecture.md:322 ADR-RUN-0001 enumerates five crates where more are published",
+   "fix_bead": "run-phase-j.246.11"
+  },
+  {
+   "finding": "run-phase-j.257",
+   "call": "fix",
+   "reason": "parity.rs:73 60 s wall-clock literal instead of HANG_GUARD",
+   "fix_bead": "run-phase-j.246.9"
+  }
+ ],
+ "overages": [
+  {
+   "crate": "sc-runtime",
+   "plan_followed": "yes; 10.13 (item 5 withdrawn) and 246.3 to the records",
+   "over_designed": "slightly; a drain field that is always the constant, typestate literals (R1-F1, F2)",
+   "wrong_layer": "has_media_type sits in mcp_input.rs, used only by the router",
+   "missed_in_plan": "yes; the budget was frozen before the startup and drain determinations",
+   "action": "run-phase-j.246.7 (about -16); remainder to the phase-end report; not widened"
+  },
+  {
+   "crate": "sc-transport",
+   "plan_followed": "yes; 10.4 added with_request_timeout (records PR #474 via 246.1)",
+   "over_designed": "yes; code fields duplicated on 10 variants, three copies of the endpoint/cause list, Windows stubs (R2-F1, F2, F4)",
+   "wrong_layer": "no",
+   "missed_in_plan": "yes; the 10.4 timeout API was not budgeted",
+   "action": "run-phase-j.246.8 (about -50, to about 988)"
+  },
+  {
+   "crate": "sc-runtime-desktop",
+   "plan_followed": "partly; my wave-3 rulings added codes and paths with no record",
+   "over_designed": "yes; unrecorded codes, a constructor wrapper, the bind deadline (R3-F2 to F5)",
+   "wrong_layer": "no",
+   "missed_in_plan": "yes; the +5 wave-2 budget never covered bounded lifecycle",
+   "action": "run-phase-j.246.6 (about -30, to about 192); remainder to the phase-end report"
+  }
+ ],
+ "limit_changes": [],
+ "summary": "Wave-4 triage of phase j at cffc386d5fcc280c4ad61dff369f2c5354946055 (base 4bdfaee54e72d45547971589af7263a106d6521f; triage bead run-phase-j.10.wave_end-hexide_wave_triage; decider hex-arch-1 for every row).\n\nCounts, wave 4: 11 QA findings triaged (.247-.257; QA verdict FAIL). Calls: fix 9, decision 2, declined 0, duplicate 0, ceremony 0. Fix beads holding QA findings: 6; per bead: run-phase-j.246.11 2, run-phase-j.246.6 2, run-phase-j.246.9 2, run-phase-j.253 1, run-phase-j.254 1, run-phase-j.255 1. run-lead's three hexide reviews (sc-runtime 7 items, sc-transport 14, sc-runtime-desktop 7, in w4-hexide-reviews.md) were not filed as finding beads. I triaged them inside the fix beads: 20 fixed, 4 recorded (R2-F9, F11-F13), 2 declined (R1-F5: an existing test catches axum text changes, and pinning would limit consumers; R3-F1: OUTCOME_UNKNOWN protects non-idempotent writes, .135), 2 covered by 246.1 (R2-F10, R3-F7). R1-F4 keeps testing.rs excluded, with a stated reason. The lead's reviews have no finding-bead ids, so they appear in the fix bead bodies, not in the close table below.\nPhase so far (waves 1-4): 179 finding beads triaged plus 28 review items; owner decision beads: 13 created (wave 4 adds run-phase-j.258), and .247 joins run-phase-j.177.\n\nFix beads poured into wave 5 (run-phase-j.246) with paths, commands and line budgets: DESK run-phase-j.246.6 -30, RT run-phase-j.246.7 -16, TRN run-phase-j.246.8 -50, TPL run-phase-j.246.9 +6, REC run-phase-j.246.11 +0. 246.6 (desktop) and 246.8 (transport) depend on run-phase-j.246.1, which moves HANDLER_TIMEOUT to sc_transport. run-lead dispatched .253 (runs), .254 and .255 (apyr) directly before triage, so 246.10 is closed as a duplicate and 246.6 skips item 1. Owner decisions, non-blocking: run-phase-j.258 (how a stuck startup is stopped), and run-phase-j.177, now covering .247. QA marked .247 blocking, but only a record change can resolve it, so it is Rand's.\n\nClose report:\n| finding | call | fix bead | reason (decider hex-arch-1, triage bead run-phase-j.10.wave_end-hexide_wave_triage) |\n|---|---|---|---|\n| run-phase-j.247 | decision |  | template/sc-lint.toml entries vs ADR-RUN-0005 pt1, NFR-RUN-0006, REQ-RUN-0307; same record family as owner decision run-phase-j.177 (screen 4) (decision bead run-phase-j.177) |\n| run-phase-j.248 | fix | run-phase-j.246.11 | REQ-DSK-0001 Proposed, codes and exit rule missing; records bead (pyr); Approved is Rand's |\n| run-phase-j.249 | fix | run-phase-j.246.6 | bridge.rs:111 client timeout equals the handler deadline, so daemon timeout envelopes never reach the UI |\n| run-phase-j.250 | fix | run-phase-j.246.9 | composition.rs:85 cron cancelled only after the drain: about 62 s worst case against a 45 s host stop deadline |\n| run-phase-j.251 | decision |  | builder.rs:352 a stuck startup cannot be stopped; the records require the deferred-signal rule, so a bound needs Rand (decision bead run-phase-j.258) |\n| run-phase-j.252 | fix | run-phase-j.246.6 | bridge.rs:47 an error after wait_ready drops the stop token, leaving the hosted daemon ownerless with the lock held |\n| run-phase-j.253 | fix | run-phase-j.253 | bridge.rs:257 test mixes a real-clock runtime with a paused clock: flaky by design (CLAUDE.md) |\n| run-phase-j.254 | fix | run-phase-j.254 | boundaries: sc-cron-sqlite-tests manifest missing; sc-runtime manifest omits edges |\n| run-phase-j.255 | fix | run-phase-j.255 | CHANGELOG.md:32 no 0.6.0 section; 0.5.1 marked Unreleased |\n| run-phase-j.256 | fix | run-phase-j.246.11 | architecture.md:322 ADR-RUN-0001 enumerates five crates where more are published |\n| run-phase-j.257 | fix | run-phase-j.246.9 | parity.rs:73 60 s wall-clock literal instead of HANG_GUARD |\n\nRemoval accounting, phase-wide (estimates from finding beads; landed only when measured with a commit):\n| Crate | Estimated | Landed | Kept | Obsolete | Pending |\n| --- | ---: | ---: | ---: | ---: | ---: |\n| api-types | 36 | 0 | 0 | 0 | 36 |\n| sc-command | 202 | 0 | 55 | 2 | 145 |\n| sc-runtime | 136 | 0 | 0 | 0 | 136 |\n| sc-runtime-desktop | 45 | 0 | 0 | 14 | 31 |\n| sc-runtime-ui | 37 | 0 | 0 | 0 | 37 |\n| scripts | 78 | 0 | 0 | 0 | 78 |\n| template | 114 | 0 | 0 | 0 | 114 |\n| template/api-types | 99 | 0 | 0 | 0 | 99 |\n| template/cli | 90 | 0 | 0 | 0 | 90 |\n| template/daemon | 177 | 0 | 55 | 0 | 122 |\n| template/schema | 195 | 0 | 0 | 0 | 195 |\n| template/store-mysql | 30 | 0 | 0 | 0 | 30 |\n| tests | 28 | 0 | 0 | 0 | 28 |\n\nWave-4 fix-bead budgets against measured results (sc-lint, as reported to me):\n- 10.13 sc-runtime: -23 estimated, +35 measured with the header-timeout loop. I withdrew item 5 (.241 declined against the transport ADR), so it landed at about -15. The lead review now measures sc-runtime at 1255/1235.\n- 10.15 template: net production -18 (daemon +14, api-types -29, desktop -3) against about -60 lines in total.\n- 10.16 template UI: +160 against -50, all test and script lines. My estimate miss: I never counted the native-smoke harness, and my ruling changed three times (retry, /status, strace).\n- 10.12 and 10.19 (desktop): the crate went from 188 to 222/180 across 10.5, 10.12 and 10.19. The extensions I added (shutdown awaits, exit code, outcome-unknown, no-bridge) cost more than the cuts recovered.\n- 10.14 and 10.20: not reported to me with sc-lint deltas.\n\nDiscrepancies:\n- I made three ruling errors this wave, each corrected within minutes:\n  - 246.3: I ruled from the shutdown_on rustdoc against REQ-RT-0005/0009; withdrawn.\n  - 10.16: retry-with-cap, then /status with a pause; both withdrawn for strace.\n  - .241: I ruled a fix the transport ADR does not ask for; declined after apyr measured +50.\n- Public items keep arriving without owner approval: HANDLER_TIMEOUT (10.9; Rand ruled on .245 that it moves to sc_transport), and the unrecorded desktop codes (NO_BRIDGE, HOST_PANICKED) that I introduced through 10.19. Two are now removed, and OUTCOME_UNKNOWN goes to the records.\n- run-lead's review items are not finding beads, so the removal table does not count their estimated savings (about 150 lines).\n- bd's Dolt server refused connections for long stretches. Two announcements went out with empty bead ids and were corrected, and ruling notes were delayed.\n\nCritical evaluation:\n- QA found real defects in the wave-4 desktop work again: a flaky-by-design test (.253), an ownerless hosted daemon on an error path (.252), client timeouts that hide the daemon's own timeout envelopes (.249), and a cron stop that cannot fit inside the host deadline (.250). The desktop crate is where my rulings have done the most harm. Each fix bead added behaviour, and the crate grew from 160 to 222 against a 180 limit.\n- The REQ-RT-0005 deferred-signal rule, now correctly built, exposes a real gap: a stuck startup cannot be stopped. That gap is a record decision (run-phase-j.258), not something to code around.\n- Every SDK crate the reviews covered is over its limit: sc-runtime 1255/1235, sc-transport 1035/1024, sc-runtime-desktop 222/180. The wave-5 beads target about 1243, 988 and 192. None is widened (Rand 20 Dec)."
+}

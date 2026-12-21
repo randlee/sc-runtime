@@ -1,0 +1,75 @@
+{
+ "reviewer": "hexide-bd-reviewer-aggressive",
+ "mode": "aggressive",
+ "scope": [
+  "sc-command"
+ ],
+ "frozen_head": "f3194b7fb52969c20bb98230701c3d578d2cf344",
+ "crates": [],
+ "findings": [
+  {
+   "id": "W2-H2-F1",
+   "severity": "minor",
+   "location": "docs/plans/phase-j/plan.toml:52",
+   "summary": "sc-command is at 984 production lines (sc-lint line-counts) against a target of 900, from a baseline of 740. ops.rs (146), mcp_app.rs (48) and op_name.rs (33) trace to REQ-CMD-0011 to 0018. F2 to F5 and F8 save about 63 lines, which leaves about 921, still over. Per the owner ruling of 20 Dec the ov",
+   "net_line_delta": 0
+  },
+  {
+   "id": "W2-H2-F2",
+   "severity": "minor",
+   "location": "crates/sc-command/src/error.rs:413",
+   "summary": "The OpError wire schema is written twice: as JSON here for schemars and as a utoipa ObjectBuilder chain from line 439. The Envelope schema is also written twice (envelope.rs line 207 and line 258). The existing test in constants.rs compares only the required keys, so the properties can drift. REQ-CM",
+   "net_line_delta": -45
+  },
+  {
+   "id": "W2-H2-F3",
+   "severity": "minor",
+   "location": "crates/sc-command/src/error.rs:319",
+   "summary": "serde already writes Option<&str> None as null and Some as a string, so suggestion_json is hand-written serialization.",
+   "net_line_delta": -6
+  },
+  {
+   "id": "W2-H2-F4",
+   "severity": "minor",
+   "location": "crates/sc-command/src/error.rs:71",
+   "summary": "The five ErrorKind wire names are declared by #[serde(rename_all = \"snake_case\")] and again in this match. A new variant has to keep both in step.",
+   "net_line_delta": -10
+  },
+  {
+   "id": "W2-H2-F5",
+   "severity": "minor",
+   "location": "crates/sc-command/src/ops.rs:129",
+   "summary": "Equal dotted names always give equal tool names, so the later tool_name(other) == tool check already covers this.",
+   "net_line_delta": -1
+  },
+  {
+   "id": "W2-H2-F6",
+   "severity": "important",
+   "location": "crates/sc-command/src/server.rs:132",
+   "summary": "ADR-CMD-0001 says a static JSON body with the same four keys is used when the failure envelope itself fails to serialize (docs/sc-command/architecture.md line 144). Since 522c8f9 that path returns an empty body with status 500, which hides the failure and is not an envelope. The path is practically ",
+   "net_line_delta": 0
+  },
+  {
+   "id": "W2-H2-F7",
+   "severity": "important",
+   "location": "docs/sc-command/architecture.md:148",
+   "summary": "No require_exact_keys exists in the workspace. Exact keys are enforced by serde deny_unknown_fields with MapOnly.",
+   "net_line_delta": 0
+  },
+  {
+   "id": "W2-H2-F8",
+   "severity": "minor",
+   "location": "crates/sc-command/src/server.rs:3",
+   "summary": "lib.rs already declares this module under #[cfg(feature = \"server\")].",
+   "net_line_delta": -1
+  },
+  {
+   "id": "W2-H2-F9",
+   "severity": "minor",
+   "location": "crates/sc-command/src/ops.rs:121",
+   "summary": "Ops::add never reads a JSON schema of Resp: only Req gets schema_for_type, and tests/ops.rs asserts tool.output_schema.is_none(). The bound forces every consumer response type to implement JsonSchema for nothing.",
+   "net_line_delta": 0
+  }
+ ],
+ "net_line_delta": -63
+}

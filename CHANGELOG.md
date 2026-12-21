@@ -19,6 +19,12 @@ Releases before 0.3.0 are described in `site/announcements/`.
   and shutdown rules.
 - **Template CI:** a combined SQLite, desktop, browser, and MCP App fixture runs
   the consumer recipes and presentation smoke tests on hosted CI.
+- **sc-command:** `OpError::suggested_action(&self) -> Option<&str>` is public
+  again (it was made private in 0.5.0). Callers that format an error, such as
+  the generated desktop app, read the recovery text from it instead of
+  leaving it empty. Ratified as a public item under ADR-RUN-0024 item 3 on
+  2026-12-20 (owner delegated the decision to the architect; decision
+  run-phase-j.243).
 
 ### Changed
 

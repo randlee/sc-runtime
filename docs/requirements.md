@@ -1,6 +1,6 @@
 # sc-runtime Requirements
 
-**ID Range:** REQ-RUN-0001 through REQ-RUN-0702; NFR-RUN-0001 through NFR-RUN-0010  
+**ID Range:** REQ-RUN-0001 through REQ-RUN-0706; NFR-RUN-0001 through NFR-RUN-0010  
 **Status:** Draft  
 **Created:** 2026-09-19  
 **Last Updated:** 2026-09-19  
@@ -56,7 +56,7 @@ Three principles decide what belongs here:
 | REQ-RUN-0401 through REQ-RUN-0403 | Answers contract | - |
 | REQ-RUN-0501 through REQ-RUN-0503 | Driver | - |
 | REQ-RUN-0601 through REQ-RUN-0603 | Wizard | - |
-| REQ-RUN-0701 through REQ-RUN-0702 | Release | - |
+| REQ-RUN-0701 through REQ-RUN-0706 | Release | - |
 | NFR-RUN-0001 through NFR-RUN-0010 | Non-functional requirements | - |
 
 ## Out of scope for v0.1
@@ -1338,7 +1338,7 @@ use and the path CI tests cannot drift apart.
 ## REQ-RUN-0307: sc-lint consumer install
 
 **Status:** Active  
-**Version:** 0.2.0  
+**Version:** 0.3.0  
 
 ### Requirement Statement
 
@@ -1350,19 +1350,24 @@ retired.
 
 1. The install command is `sc-lint init --just`.
 2. The template commits `template/sc-lint.toml`, whose `minimum_version` is
-   the minimum version above, and `template/.sc-lint/bootstrap.py`. The
-   `sc-lint.toml` at the repository root MUST set the same
-   `minimum_version`. `sc-lint.toml` is the consumer pin.
-   The only additional invocation wiring is the three analyzer entries below.
-3. The public recipes are `setup`, `lint`, `test`, and `upgrade`.
+   the minimum version above, and `template/.sc-lint/bootstrap.py`. The root
+   `sc-lint.toml` carries the same `minimum_version` (statement below).
+   `sc-lint.toml` is the consumer pin.
+   The only additional invocation wiring is the three analyzer entries below
+   and the generated project's own consumer-owned verification entries:
+   the lint entries `fmt`, `clippy` and `view-build` and the test entries `workspace`, `schema-stale`, `ui-unit`, `ui-types` and `parity` (decision run-phase-j.269).
+3. The public recipes are `setup`, `lint`, `test`, and `upgrade`, except the
+   generated project's own `api_snapshots` test, `api_bless` example and
+   `api-bless`/`api-check` recipes (phase-j intent A5; decisions
+   run-phase-j.177 and run-phase-j.247).
 4. Amended 2026-12-07: removed with offline query data. Phase-h stores
    have no offline query data and no `db-prepare` step
    ([ADR-RUN-0301](architecture.md), point 1).
 5. The recipe names `lint` and `test` are the standard SC base command names
-   and MUST NOT be changed. `setup` and `upgrade` are part of the same
+   (statement below). `setup` and `upgrade` are part of the same
    public set.
-6. Rendered `.github/workflows/ci.yml` MUST run lint and tests only through
-   `just lint` and `just test`. `AGENTS.md` and `CLAUDE.md` refer to those
+6. Rendered `.github/workflows/ci.yml` runs lint and tests through `just`
+   (statement below). `AGENTS.md` and `CLAUDE.md` refer to those
    commands by name only.
 7. Tests that start the daemon as a separate process never execute on a
    developer's host ([NFR-RUN-0010](requirements.md)). Whether `just test`
@@ -1370,6 +1375,16 @@ retired.
 8. a-6 owns the generated consumer install. This item owns the recipe names
    and the files the template commits. The rule that the template carries no
    hand-written lint knowledge is [NFR-RUN-0006](requirements.md).
+
+**MUST statements:**
+
+- The `sc-lint.toml` at the repository root MUST set the same `minimum_version` as `template/sc-lint.toml`.
+- Rendered `.github/workflows/ci.yml` MUST run lint and tests only through `just lint` and `just test`.
+
+**MUST NOT statements:**
+
+- The recipe name `lint` MUST NOT be changed.
+- The recipe name `test` MUST NOT be changed.
 
 ### Rationale
 
@@ -3028,17 +3043,9 @@ the easy path and test suites stay parallel and fast.
 ## NFR-RUN-0006: The template carries no lint knowledge
 
 **Status:** Active  
+**Version:** 1.1.0  
 
 ### Requirement Statement
-
-The `cargo-generate` template under `template/` MUST NOT contain:
-
-- lint configuration beyond the three REQ-RUN-0307 invocation declarations;
-- copied maintainer crate-boundary rules or manifests;
-- `just` modules or imported `just` files;
-- tooling that checks that the REST, MCP and CLI surfaces stay in step, such
-  as snapshots of `openapi.json`, of the MCP `tools/list` result or of the
-  clap command model.
 
 The template commits the sc-lint consumer install of
 [REQ-RUN-0307](requirements.md): `template/sc-lint.toml` and
@@ -3066,6 +3073,15 @@ sc-runtime repository lints itself, which includes boundary manifests under
 
 The concrete file list in Success Criteria 1 is decided in this document.
 
+The consumer-owned verification entries are the generated project's own entries in `template/sc-lint.toml`: the lint entries `fmt`, `clippy` and `view-build` and the test entries `workspace`, `schema-stale`, `ui-unit`, `ui-types` and `parity` (decision run-phase-j.269, as decision run-phase-j.177 did for A5).
+
+**MUST NOT statements:**
+
+- The `cargo-generate` template under `template/` MUST NOT contain lint configuration beyond the three REQ-RUN-0307 invocation declarations and the consumer-owned verification entries.
+- The `cargo-generate` template under `template/` MUST NOT contain copied maintainer crate-boundary rules or manifests.
+- The `cargo-generate` template under `template/` MUST NOT contain `just` modules or imported `just` files.
+- The `cargo-generate` template under `template/` MUST NOT contain tooling that checks that the REST, MCP and CLI surfaces stay in step, such as snapshots of `openapi.json`, of the MCP `tools/list` result or of the clap command model, except the generated project's own `api_snapshots` test, `api_bless` example and `api-bless`/`api-check` recipes (phase-j intent A5, [ADR-RUN-0005](architecture.md) point 2).
+
 ### Rationale
 
 If the template carried lint rules, every generated project would freeze the
@@ -3085,7 +3101,9 @@ rule changes from sc-lint and nothing in this repository changes.
    placeholder `Justfile`. Recipe names are checked by REQ-RUN-0307.
 4. `template/` contains no snapshot file of `openapi.json`, of MCP
    `tools/list` or of the clap command model, and no test that compares
-   against one.
+   against one, other than the A5 files: `api/openapi.json` and
+   `api/mcp-tools.json`, written by the `api_bless` example and compared by
+   the `api_snapshots` test, which the `api-bless` and `api-check` recipes run.
 
 ---
 

@@ -1,0 +1,74 @@
+{
+  "reviewer": "hexide-bd-reviewer-aggressive",
+  "mode": "aggressive",
+  "scope": [
+    "sc-runtime-desktop"
+  ],
+  "frozen_head": "cffc386d5fcc280c4ad61dff369f2c5354946055",
+  "crates": [
+    {
+      "crate": "sc-runtime-desktop",
+      "lines": 222,
+      "limit": 180
+    }
+  ],
+  "findings": [
+    {
+      "id": "W4-H3-F1",
+      "severity": "important",
+      "location": "crates/sc-runtime-desktop/src/bridge.rs:141",
+      "summary": "DESKTOP.OUTCOME_UNKNOWN is not in the records; use from_transport_strings.",
+      "net_line_delta": -14,
+      "outcome": "declined"
+    },
+    {
+      "id": "W4-H3-F2",
+      "severity": "important",
+      "location": "crates/sc-runtime-desktop/src/bridge.rs:168",
+      "summary": "DESKTOP.HOST_PANICKED is not in the records; map it to host_failed.",
+      "net_line_delta": -4,
+      "outcome": "open: run-phase-j.246.6"
+    },
+    {
+      "id": "W4-H3-F3",
+      "severity": "minor",
+      "location": "crates/sc-runtime-desktop/src/bridge.rs:97",
+      "summary": "The constructor only wraps Mutex::new; use struct literals.",
+      "net_line_delta": -8,
+      "outcome": "open: run-phase-j.246.6"
+    },
+    {
+      "id": "W4-H3-F4",
+      "severity": "minor",
+      "location": "crates/sc-runtime-desktop/src/bridge.rs:117",
+      "summary": "Owner question: the 45 s bind deadline is not recorded (P9 says wait on an event); record it or drop it.",
+      "net_line_delta": -17,
+      "outcome": "open: run-phase-j.246.6"
+    },
+    {
+      "id": "W4-H3-F5",
+      "severity": "minor",
+      "location": "crates/sc-runtime-desktop/src/plugin.rs:33",
+      "summary": "Owner question: DESKTOP.NO_BRIDGE is not recorded; use tauri::State or record it.",
+      "net_line_delta": -10,
+      "outcome": "open: run-phase-j.246.6"
+    },
+    {
+      "id": "W4-H3-F6",
+      "severity": "minor",
+      "location": "crates/sc-runtime-desktop/src/plugin.rs:25",
+      "summary": "Forced exit 1 on failed shutdown is not recorded; simplify the exit state.",
+      "net_line_delta": -12,
+      "outcome": "open: run-phase-j.246.6"
+    },
+    {
+      "id": "W4-H3-F7",
+      "severity": "minor",
+      "location": "crates/sc-runtime-desktop/src/bridge.rs:115",
+      "summary": "Copied 30 s handler deadline; resolved by sc_transport::HANDLER_TIMEOUT.",
+      "net_line_delta": 0,
+      "outcome": "resolved by run-phase-j.246.1"
+    }
+  ],
+  "net_line_delta": -65
+}

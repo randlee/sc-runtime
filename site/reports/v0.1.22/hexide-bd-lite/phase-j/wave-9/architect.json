@@ -1,0 +1,95 @@
+{
+ "reviewer": "hexide-bd-architect hex-arch-1",
+ "mode": "triage",
+ "scope": [
+  "crates/sc-runtime",
+  "crates/sc-transport",
+  "template",
+  "docs"
+ ],
+ "frozen_head": "cdf4259a70d49d8ba16bcc20aa23b970f75bdf3e",
+ "crates": [
+  {
+   "crate": "sc-runtime",
+   "lines": 1249,
+   "limit": 1235
+  },
+  {
+   "crate": "sc-transport",
+   "lines": 960,
+   "limit": 1024
+  },
+  {
+   "crate": "sc-runtime-desktop",
+   "lines": 217,
+   "limit": 180
+  }
+ ],
+ "findings": [
+  {
+   "id": "run-phase-j.299",
+   "severity": "blocking",
+   "location": "crates/sc-runtime/Cargo.toml:39",
+   "summary": "crates/sc-runtime/Cargo.toml:39 adds `hexide-testing = { version = \"0.1\", optional = true }` under [dependencies] (enabled by test-util, Cargo.toml:19; used by constants.rs:62-63 and testing.rs:196). NFR-RT-0003 requirements.md:68 says the normal dependencies of sc-runtime MUST be exactly the listed",
+   "net_line_delta": 0,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.300",
+   "severity": "important",
+   "location": "docs/sc-transport/requirements.md:1264",
+   "summary": "NFR-TRN-0003 states allowed_dependents is `sc-runtime` only (line 1264) and success criterion 3 repeats it (1300-1301), but boundaries/sc-transport/sc-transport.toml:24 lists [\"sc-runtime-desktop\", \"sc-runtime\"] and crates/sc-runtime-desktop/Cargo.toml:16 depends on sc-transport. The manifest matche",
+   "net_line_delta": 0,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-j.289",
+   "severity": "minor",
+   "location": "docs/sc-runtime-desktop/requirements.md:111",
+   "summary": "The record says DESKTOP.HOST_FAILED is reserved for a panicked host task and a host that ended Ok before binding, with the panic text as its cause; bridge.rs:177-186 `joined` also returns host_failed(\"host did not stop before deadline\") for the 45s stop-deadline abort, and the panic text goes in the",
+   "net_line_delta": 1,
+   "outcome": "open"
+  }
+ ],
+ "net_line_delta": 1,
+ "triage": [
+  {
+   "finding": "run-phase-j.299",
+   "call": "fix",
+   "reason": "records on #485 (77cdc13) and manifest at cdf4259 (291.1); carried from wave 8",
+   "fix_bead": "run-phase-j.291.2"
+  },
+  {
+   "finding": "run-phase-j.300",
+   "call": "fix",
+   "reason": "NFR-TRN-0003 dependents fixed on #485 (77cdc13); carried from wave 8",
+   "fix_bead": "run-phase-j.291.2"
+  },
+  {
+   "finding": "run-phase-j.289",
+   "call": "fix",
+   "reason": "record omits stop-deadline HOST_FAILED case; 283.6 (pyr) still in progress; carried",
+   "fix_bead": "run-phase-j.283.6"
+  }
+ ],
+ "overages": [
+  {
+   "crate": "sc-runtime",
+   "plan_followed": "yes",
+   "over_designed": "no",
+   "wrong_layer": "no",
+   "missed_in_plan": "yes, original budget",
+   "action": "phase-end report; not widened"
+  },
+  {
+   "crate": "sc-runtime-desktop",
+   "plan_followed": "yes",
+   "over_designed": "no further cuts found",
+   "wrong_layer": "no",
+   "missed_in_plan": "yes",
+   "action": "phase-end report; limit stays 180"
+  }
+ ],
+ "limit_changes": [],
+ "summary": "Wave-9 triage of phase j at cdf4259a70d49d8ba16bcc20aa23b970f75bdf3e (base 07bb4321d6eb567a3d137555e5edc862261cdf06; triage bead run-phase-j.291.wave_end-hexide_wave_triage; decider hex-arch-1 for every row).\n\nNull result: QA filed no new findings, and the hexide review found none. .290, wave-8 F1 and .299 are verified fixed. Rows: 3 carried findings, all fix. .299 and .300 are closed against 291.2 (#485, 77cdc13) and 291.1 (cdf4259). .289 stays with 283.6 (pyr, in progress). No fix beads were poured into wave 10 (run-phase-j.301).\n\nThe review noted one pre-existing item outside scope: resolve.rs:146 has allow(dead_code) with no reason. It is not in this phase's diff, so no bead is filed; it is listed in the phase-end report as a candidate for the next phase.\n\nClose report:\n| finding | call | fix bead | reason (decider hex-arch-1, triage bead run-phase-j.291.wave_end-hexide_wave_triage) |\n|---|---|---|---|\n| run-phase-j.299 | fix | run-phase-j.291.2 | records on #485 (77cdc13) and manifest at cdf4259 (291.1); carried from wave 8 |\n| run-phase-j.300 | fix | run-phase-j.291.2 | NFR-TRN-0003 dependents fixed on #485 (77cdc13); carried from wave 8 |\n| run-phase-j.289 | fix | run-phase-j.283.6 | record omits stop-deadline HOST_FAILED case; 283.6 (pyr) still in progress; carried |\n\nRemoval accounting, phase-wide (estimates from finding beads; landed only when measured):\n| Crate | Estimated | Landed | Kept | Obsolete | Pending |\n| --- | ---: | ---: | ---: | ---: | ---: |\n| api-types | 36 | 0 | 0 | 0 | 36 |\n| sc-command | 202 | 0 | 55 | 2 | 145 |\n| sc-runtime | 136 | 0 | 0 | 0 | 136 |\n| sc-runtime-desktop | 45 | 0 | 0 | 14 | 31 |\n| sc-runtime-ui | 37 | 0 | 0 | 0 | 37 |\n| scripts | 78 | 0 | 0 | 0 | 78 |\n| template | 114 | 0 | 0 | 0 | 114 |\n| template/api-types | 99 | 0 | 0 | 0 | 99 |\n| template/cli | 90 | 0 | 0 | 0 | 90 |\n| template/daemon | 177 | 0 | 55 | 0 | 122 |\n| template/schema | 195 | 0 | 0 | 0 | 195 |\n| template/store-mysql | 30 | 0 | 0 | 0 | 30 |\n| tests | 28 | 0 | 0 | 0 | 28 |\n\nCrate state: sc-runtime 1249/1235; sc-runtime-desktop 217/180; sc-transport 960/1024. Both overages go to the phase-end report; no limit was changed.\n\nCritical evaluation:\n- architecture.md:28 (QA: lists tracing, omits http-body-util) is already corrected on #485. .299 is blocked only on Rand's merge of #485.\n- Fix-only convergence is reached: wave 9 found nothing new. What remains open is records: 283.6 (.289), and the records PRs #472, #474, #478, #481 and #485 awaiting Rand's merge. The phase end must not claim records compliance until they merge.\n- Across the phase, the leading defect class was records lagging code, much of it from my own rulings in bead notes. The two crate overages trace mostly to wave 2-4 design growth that I accepted."
+}

@@ -43,8 +43,10 @@ It explicitly supersedes the exact-pin rejection below for the temporary
 registry types `=1.5.0` bridge; initial locks prove 1.5.0, while 1.5.1 is
 capability-gated future cleanup. Event/error value identity remains upstream.
 
+2026-12-20 amendment: RBQA-F003 names its actual mechanism (`deny_unknown_fields` wire structs read through `MapOnly<T>`); obligations unchanged.
+
 **Status:** Active  
-**Version:** 1.0.0  
+**Version:** 1.1.0  
 **Decision Date:** 2026-09-19  
 Source: sc-runtime design, 2026-09-19, sections "The crates" and "API surface"; applies [ADR-RUN-0004](../architecture.md)  
 
@@ -144,8 +146,11 @@ with the body of `Envelope::failure` for an `OpError` whose code is
 `ENVELOPE.SERIALIZATION`. A static JSON body with the same four keys is
 used only when that envelope itself fails to serialize. `into_mcp` returns
 `Err` of rmcp's `ErrorData` (imported by tools as `McpError`). This closes
-RBQA-F002. The single status table closes RBQA-F001. The shared
-`require_exact_keys` helper closes RBQA-F003.
+RBQA-F002. The single status table closes RBQA-F001. The envelope and
+error wire structs carry `#[serde(deny_unknown_fields)]`, and the
+crate-private `MapOnly<T>` wrapper deserializes them only from a JSON object
+(`deserialize_map`); together they reject unknown envelope and error keys.
+This closes RBQA-F003.
 
 `OpError::from_transport_strings(code, endpoint, cause, suggested_action)`
 builds an `OpError` from those plain strings. It does not depend on
@@ -170,9 +175,7 @@ also depend on the types crate, but only for injected canonical logging;
 `sc-config` and `sc-transport` do not. This closes EXT-004.
 The logging runtime stays forbidden on all library crates.
 
-#### Library wire-failure inventory
-
-These rows are `sc-command`'s own wire failures. Widget create and get, and
+Library wire-failure inventory: these rows are `sc-command`'s own wire failures. Widget create and get, and
 every other application operation code, are not rows.
 
 | Failure | Stable code | Cause | Recovery | Docs |
@@ -187,6 +190,16 @@ every other application operation code, are not rows.
 
 v0.1 does not define a crate error enum. The only fallible public function
 is `IntoMcp::into_mcp`, whose error type is rmcp's, the recorded exception.
+
+### Rationale
+
+- One upstream `ErrorCode` and `Remediation` mean the same failure carries
+  the same code in an API response and in the log, with one definition to
+  keep in step.
+- Depending only on `sc-observability-types`, not the logging runtime, keeps
+  each library crate usable in a program with no SC logging.
+- Rejecting unknown envelope and error keys keeps a CLI reprint from
+  dropping a field the agent did not see ([REQ-CMD-0001](requirements.md)).
 
 ### Consequences
 
@@ -254,7 +267,7 @@ a test asserts that a supplied suggestion serialises as a JSON string
 
 ## ADR-CMD-0002: REST and MCP edges are conversions, not wrappers
 
-2026-12-19 bounded exception (phase-j, A7, [REQ-CMD-0012](requirements.md)): under `server`, `sc-command` may hold the typed registration function `Ops::add`, which builds the axum route, utoipa path and rmcp tool only, and the `Ops` value that collects what it builds. `Ops` holds only each library's own builder type (`OpenApiRouter`, rmcp `ToolRouter`), which it hands back unwrapped, and a name-uniqueness set (`names: Vec<OpName>` and the first duplicate name) used only to return `OPS.DUPLICATE_NAME` ([NFR-CMD-0003](requirements.md) 1.1.0, [REQ-CMD-0015](requirements.md)). It defines no handler type, extractor, `Layer`, `Service` or macro, and no runtime operation table: the result is ordinary axum and rmcp values. Every other prohibition below continues to apply.
+2026-12-19 bounded exception (phase-j, A7, [REQ-CMD-0012](requirements.md)): under `server`, `sc-command` may hold the typed registration function `Ops::add`, which builds the axum route, utoipa path and rmcp tool only, and the `Ops` value that collects what it builds, the public `Built` struct that hands back what `Ops` built, and the public `Surfaces` struct (two booleans, `http` and `mcp`) that selects where `Ops::add` registers. These are the items [ADR-RUN-0001](../architecture.md) point 4 excepts from its ban on a command registry and on public types that wrap an axum or rmcp type. `Ops` holds only each library's own builder type (`OpenApiRouter`, rmcp `ToolRouter`), which `Built` hands back unwrapped as its public `http` and `tools` fields, and a name-uniqueness set (`names: Vec<OpName>` and the first duplicate name) used only to return `OPS.DUPLICATE_NAME` ([NFR-CMD-0003](requirements.md) 1.1.0, [REQ-CMD-0015](requirements.md)). It defines no handler type, extractor, `Layer`, `Service` or macro, and no runtime operation table: the result is ordinary axum and rmcp values. Every other prohibition below continues to apply.
 
 2026-10-31 bounded exception: ADR-RUN-0017 allows only the neutral
 CanonicalLog event-receiver trait in `observability`. It adds no REST/MCP
@@ -262,7 +275,7 @@ handler, extractor, middleware, router or framework dialect. All conversion
 and handler prohibitions below continue to apply.
 
 **Status:** Active  
-**Version:** 1.2.0  
+**Version:** 1.3.0  
 **Decision Date:** 2026-09-19  
 Source: sc-runtime design, 2026-09-19, section "API surface"; applies [ADR-RUN-0001](../architecture.md)  
 Amended: 2026-12-20 by the owner (Rand, run-phase-j.114; decision run-phase-j.1.21): the `Ops` exception may hold the name-uniqueness set beside the builders  
