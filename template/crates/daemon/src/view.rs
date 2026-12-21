@@ -1,4 +1,4 @@
-// Embedded MCP App View, built before the daemon.
+//! Embedded MCP App View, present only when the presentation is enabled.
 
 use sc_command::mcp_app::{self, ViewUri};
 

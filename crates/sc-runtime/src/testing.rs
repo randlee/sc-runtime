@@ -350,13 +350,18 @@ mod join_tests {
 
     #[tokio::test]
     async fn fixture_preserves_a_store_error_when_readiness_closes() {
+        let temp = tempfile::tempdir().unwrap();
         let app = sc_transport::AppName::new("fixture-store-error").unwrap();
-        let config = crate::DaemonConfig::default();
+        let config = crate::DaemonConfig {
+            endpoint_flag: Some("tcp:127.0.0.1:0".into()),
+            ..crate::DaemonConfig::default()
+        };
         let expected = RuntimeError::stores_failed("STORE.OPEN", "open failed", "retry", None);
         let error = expected.clone();
         let builder = crate::Daemon::builder(&app, &config)
             .stores(move || async { Err(error) })
-            .routes(|()| utoipa_axum::router::OpenApiRouter::new());
+            .routes(|()| utoipa_axum::router::OpenApiRouter::new())
+            .with_instance_root(temp.path().to_path_buf());
         let failure = super::DaemonFixture::start_with(builder, || async {})
             .await
             .err()

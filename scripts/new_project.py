@@ -288,9 +288,6 @@ def cargo_generate(root: Path, dest: Path, name: str, values: Path) -> None:
     # Liquid tag lines leave a blank line. Format before the recipes so
     # `just lint` sees a rustfmt-clean tree for both mcp values.
     run_command(["cargo", "fmt", "--all"], dest, "cargo-generate")
-    view = dest / "crates/daemon/src/view.rs"
-    if view.is_file():
-        run_command(["rustfmt", "--edition", "2024", str(view)], dest, "cargo-generate")
 
 
 def checkout_crates(root: Path) -> dict[str, Path]:
