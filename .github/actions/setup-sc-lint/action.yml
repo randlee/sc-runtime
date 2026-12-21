@@ -81,7 +81,7 @@ runs:
         url="https://github.com/${SC_LINT_REPOSITORY}/releases/download/v${SC_LINT_VERSION}/${archive}"
         install_dir="${RUNNER_TEMP}/sc-lint-${SC_LINT_VERSION}/${target}"
         mkdir -p "${install_dir}"
-        curl --fail --location --retry 5 --retry-all-errors --retry-delay 5 --silent --show-error \
+        curl --fail --location --retry 4 --retry-all-errors --silent --show-error \
           --output "${RUNNER_TEMP}/${archive}" "${url}" || {
           echo "sc-lint setup: could not download ${url}; verify that release v${SC_LINT_VERSION} publishes this runner asset" >&2
           exit 1
@@ -164,7 +164,7 @@ runs:
         archive="${RUNNER_TEMP}/sc-lint-source-${SC_LINT_VERSION}.tar.gz"
         source_root="${RUNNER_TEMP}/sc-lint-source-${SC_LINT_VERSION}"
         mkdir -p "${source_root}"
-        curl --fail --location --retry 5 --retry-all-errors --retry-delay 5 --silent --show-error \
+        curl --fail --location --retry 4 --retry-all-errors --silent --show-error \
           --output "${archive}" \
           "https://github.com/${SC_LINT_REPOSITORY}/archive/refs/tags/v${SC_LINT_VERSION}.tar.gz"
         tar -xzf "${archive}" -C "${source_root}" --strip-components=1

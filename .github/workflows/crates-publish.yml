@@ -24,9 +24,9 @@ concurrency:
 
 jobs:
   verify-release:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/checkout@v5
         with:
           ref: ${{ inputs.tag }}
       - uses: ./.github/actions/verify-published-release
@@ -35,12 +35,12 @@ jobs:
 
   publish-crates:
     needs: verify-release
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     environment: crates-io
     env:
       RELEASE_ARTIFACT_MANIFEST: release/publish-artifacts.toml
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/checkout@v5
         with:
           ref: ${{ inputs.tag }}
 
@@ -53,7 +53,7 @@ jobs:
           echo "rust_toolchain=$(jq -r '.rust_toolchain' <<<"${plan}")" >> "$GITHUB_OUTPUT"
 
       - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ steps.build_plan.outputs.rust_toolchain }}
 
@@ -61,7 +61,7 @@ jobs:
         uses: ./.github/actions/install-linux-native-deps
 
       - name: Set up Python
-        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        uses: actions/setup-python@v6
         with:
           python-version: "3.x"
 

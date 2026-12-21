@@ -25,13 +25,13 @@ permissions: read-all
 
 jobs:
   preflight:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     outputs:
       channel_preflight_results: ${{ steps.channel_results.outputs.channel_preflight_results }}
     env:
       RELEASE_ARTIFACT_MANIFEST: release/publish-artifacts.toml
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0
 
@@ -206,13 +206,13 @@ jobs:
           echo "All manifest-required repository credentials authenticated; publish permissions require channel verification."
 
       - name: Set up Python
-        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        uses: actions/setup-python@v6
         with:
           python-version: "3.x"
 
       - name: Install Rust toolchain
         if: ${{ always() && steps.build_plan.outputs.has_crates == 'true' }}
-        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ steps.build_plan.outputs.rust_toolchain }}
 
@@ -537,12 +537,12 @@ jobs:
 
   go-plan:
     needs: preflight
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     outputs:
       enabled: ${{ steps.plan.outputs.enabled }}
       matrix: ${{ steps.plan.outputs.matrix }}
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/checkout@v5
         with:
           ref: ${{ github.sha }}
       - id: plan
@@ -561,14 +561,14 @@ jobs:
       matrix: ${{ fromJSON(needs.go-plan.outputs.matrix) }}
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/checkout@v5
         with:
           ref: ${{ github.sha }}
-      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+      - uses: actions/setup-go@v6
         with:
           go-version-file: ${{ matrix.source }}/go.mod
           cache: false
-      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+      - uses: dtolnay/rust-toolchain@master
         if: ${{ matrix.rust_toolchain != '' }}
         with:
           toolchain: ${{ matrix.rust_toolchain }}
@@ -586,7 +586,7 @@ jobs:
           GO_VERSION: ${{ inputs.version }}
           CGO_ENABLED: '1'
         run: python3 .github/scripts/go_release.py build --artifact "$GO_ARTIFACT" --version "$GO_VERSION"
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+      - uses: actions/upload-artifact@v6
         with:
           name: go-bundle-${{ matrix.artifact }}
           path: go-bundles/${{ matrix.artifact }}.zip
@@ -595,14 +595,14 @@ jobs:
   go-verified:
     needs: [go-plan, build-go-modules]
     if: ${{ !failure() && !cancelled() && needs.go-plan.result == 'success' && (needs.go-plan.outputs.enabled != 'true' || needs.build-go-modules.result == 'success') }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     outputs:
       enabled: ${{ needs.go-plan.outputs.enabled }}
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/checkout@v5
         with:
           ref: ${{ github.sha }}
-      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+      - uses: actions/download-artifact@v7
         if: ${{ needs.go-plan.outputs.enabled == 'true' }}
         with:
           pattern: go-bundle-*

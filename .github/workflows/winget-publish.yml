@@ -20,12 +20,12 @@ concurrency:
 
 jobs:
   verify-release:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     outputs:
       channel_config: ${{ steps.config.outputs.channel_config }}
       asset_patterns: ${{ steps.config.outputs.asset_patterns }}
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/checkout@v5
         with:
           ref: ${{ inputs.tag }}
       - id: config
@@ -47,7 +47,7 @@ jobs:
 
   publish-winget:
     needs: verify-release
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     steps:
       # Detect-and-skip: a retried leg must not open a duplicate winget-pkgs
       # pull request for an identifier+version that is already merged or
@@ -117,11 +117,10 @@ jobs:
           KOMAC_URL: https://github.com/russellbanks/Komac/releases/download/v2.16.0/komac-2.16.0-x86_64-unknown-linux-gnu.tar.gz
           KOMAC_SHA256: 7d2707fa6210f2789a3702de49fbd150b736dbf426ee0b9bc8e098736f9fd82d
           KOMAC_DIR: ${{ runner.temp }}/komac
-          GITHUB_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           mkdir -p "${KOMAC_DIR}"
-          curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 -H "Authorization: Bearer $GITHUB_TOKEN" -o "${KOMAC_DIR}/komac.tar.gz" "${KOMAC_URL}"
+          curl -fsSL -o "${KOMAC_DIR}/komac.tar.gz" "${KOMAC_URL}"
           echo "${KOMAC_SHA256}  ${KOMAC_DIR}/komac.tar.gz" | sha256sum -c -
           tar -xzf "${KOMAC_DIR}/komac.tar.gz" -C "${KOMAC_DIR}" komac
           chmod +x "${KOMAC_DIR}/komac"

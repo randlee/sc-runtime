@@ -18,12 +18,12 @@ permissions:
 
 jobs:
   establish-provenance:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     outputs:
       release_candidate_tag: ${{ steps.candidate.outputs.tag }}
       release_candidate_sha: ${{ steps.candidate.outputs.sha }}
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0
 

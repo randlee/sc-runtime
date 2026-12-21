@@ -39,7 +39,7 @@ env:
 
 jobs:
   gate-and-tag:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     outputs:
       release_tag: ${{ steps.meta.outputs.release_tag }}
       release_version: ${{ steps.meta.outputs.release_version }}
@@ -47,12 +47,12 @@ jobs:
       build_ref: ${{ steps.release-ref.outputs.build_ref }}
       crates_already_published: ${{ steps.retry_channels.outputs.crates_already_published }}
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0
 
       - name: Set up Python
-        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        uses: actions/setup-python@v6
         with:
           python-version: "3.x"
 
@@ -196,12 +196,12 @@ jobs:
 
   go-plan:
     needs: gate-and-tag
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     outputs:
       enabled: ${{ steps.plan.outputs.enabled }}
       matrix: ${{ steps.plan.outputs.matrix }}
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/checkout@v5
         with:
           ref: ${{ needs.gate-and-tag.outputs.build_ref }}
       - id: plan
@@ -220,14 +220,14 @@ jobs:
       matrix: ${{ fromJSON(needs.go-plan.outputs.matrix) }}
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/checkout@v5
         with:
           ref: ${{ needs.gate-and-tag.outputs.build_ref }}
-      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+      - uses: actions/setup-go@v6
         with:
           go-version-file: ${{ matrix.source }}/go.mod
           cache: false
-      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+      - uses: dtolnay/rust-toolchain@master
         if: ${{ matrix.rust_toolchain != '' }}
         with:
           toolchain: ${{ matrix.rust_toolchain }}
@@ -245,7 +245,7 @@ jobs:
           GO_VERSION: ${{ needs.gate-and-tag.outputs.release_version }}
           CGO_ENABLED: '1'
         run: python3 .github/scripts/go_release.py build --artifact "$GO_ARTIFACT" --version "$GO_VERSION"
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+      - uses: actions/upload-artifact@v6
         with:
           name: go-bundle-${{ matrix.artifact }}
           path: go-bundles/${{ matrix.artifact }}.zip
@@ -254,14 +254,14 @@ jobs:
   go-verified:
     needs: [gate-and-tag, go-plan, build-go-modules]
     if: ${{ !failure() && !cancelled() && needs.go-plan.result == 'success' && (needs.go-plan.outputs.enabled != 'true' || needs.build-go-modules.result == 'success') }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     outputs:
       enabled: ${{ needs.go-plan.outputs.enabled }}
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/checkout@v5
         with:
           ref: ${{ needs.gate-and-tag.outputs.build_ref }}
-      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+      - uses: actions/download-artifact@v7
         if: ${{ needs.go-plan.outputs.enabled == 'true' }}
         with:
           pattern: go-bundle-*
@@ -283,12 +283,12 @@ jobs:
       matrix: ${{ fromJSON(needs.release-plan.outputs.release_target_matrix) }}
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/checkout@v5
         with:
           ref: ${{ needs.gate-and-tag.outputs.build_ref }}
 
       - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ needs.release-plan.outputs.rust_toolchain }}
           targets: ${{ matrix.target }}
@@ -300,7 +300,7 @@ jobs:
         uses: ./.github/actions/install-linux-native-deps
 
       - name: Cache cargo
-        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
+        uses: actions/cache@v5
         with:
           path: |
             ~/.cargo/registry
@@ -374,7 +374,7 @@ jobs:
           PY
 
       - name: Upload artifact
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        uses: actions/upload-artifact@v6
         with:
           name: ${{ matrix.target }}
           path: ${{ env.ARCHIVE }}
@@ -382,15 +382,15 @@ jobs:
   publish:
     if: ${{ !failure() && !cancelled() && needs.tag-release.result == 'success' && needs.gate-and-tag.outputs.release_target == 'production' && needs.release-plan.outputs.has_crates == 'true' && needs.gate-and-tag.outputs.crates_already_published != 'true' }}
     needs: [gate-and-tag, release-plan, go-verified, tag-release]
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     environment: crates-io
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/checkout@v5
         with:
           ref: ${{ needs.gate-and-tag.outputs.build_ref }}
 
       - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ needs.release-plan.outputs.rust_toolchain }}
 
@@ -398,7 +398,7 @@ jobs:
         uses: ./.github/actions/install-linux-native-deps
 
       - name: Set up Python
-        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        uses: actions/setup-python@v6
         with:
           python-version: "3.x"
 
@@ -456,7 +456,7 @@ jobs:
 
   release-plan:
     needs: gate-and-tag
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     outputs:
       release_target_matrix: ${{ steps.manifest.outputs.release_target_matrix }}
       python_wheel_matrix: ${{ steps.manifest.outputs.python_wheel_matrix }}
@@ -469,7 +469,7 @@ jobs:
       rust_toolchain: ${{ steps.manifest.outputs.rust_toolchain }}
       workspace_toml: ${{ steps.manifest.outputs.workspace_toml }}
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/checkout@v5
         with:
           ref: ${{ needs.gate-and-tag.outputs.build_ref }}
       - id: manifest
@@ -499,7 +499,7 @@ jobs:
       matrix: ${{ fromJSON(needs.release-plan.outputs.python_wheel_matrix) }}
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/checkout@v5
         with:
           ref: ${{ needs.gate-and-tag.outputs.build_ref }}
       - uses: ./.github/actions/setup-python-release-build
@@ -546,7 +546,7 @@ jobs:
         env:
           WHEEL_PLATFORM: ${{ matrix.platform }}
         run: python3 .github/scripts/release_python.py --asset-dir dist --platform "$WHEEL_PLATFORM" --manifest "$RELEASE_ARTIFACT_MANIFEST"
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+      - uses: actions/upload-artifact@v6
         with:
           name: python-wheel-${{ matrix.artifact }}-${{ matrix.id || matrix.os }}
           path: dist/*.whl
@@ -557,9 +557,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.release-plan.outputs.python_sdist_matrix) }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/checkout@v5
         with:
           ref: ${{ needs.gate-and-tag.outputs.build_ref }}
       - uses: ./.github/actions/setup-python-release-build
@@ -578,20 +578,20 @@ jobs:
         run: |
           python -m pip install build==1.3.0
           python -m build --sdist --outdir dist '${{ matrix.source }}'
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+      - uses: actions/upload-artifact@v6
         with:
           name: python-sdist-${{ matrix.artifact }}
           path: dist/*.tar.gz
 
   build-npm:
     needs: gate-and-tag
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/checkout@v5
         with:
           ref: ${{ needs.gate-and-tag.outputs.build_ref }}
           persist-credentials: false
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+      - uses: actions/setup-node@v6
         with:
           node-version: '24'
           package-manager-cache: false
@@ -599,7 +599,7 @@ jobs:
         env:
           RELEASE_TAG: ${{ needs.gate-and-tag.outputs.release_tag }}
         run: python3 .github/scripts/npm_release.py build --tag "$RELEASE_TAG"
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+      - uses: actions/upload-artifact@v6
         with:
           name: npm-packages
           path: npm-dist/*.tgz
@@ -616,23 +616,23 @@ jobs:
           needs.gate-and-tag.outputs.release_target == 'testpypi' &&
           (needs.build-python-wheels.result == 'success' || needs.build-python-sdists.result == 'success') }}
     needs: [gate-and-tag, release-plan, build-python-wheels, build-python-sdists, go-verified]
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     environment: testpypi
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/checkout@v5
         with:
           ref: ${{ needs.gate-and-tag.outputs.build_ref }}
-      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+      - uses: actions/download-artifact@v7
         with:
           pattern: 'python-wheel-*'
           merge-multiple: true
           path: dist
-      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+      - uses: actions/download-artifact@v7
         with:
           pattern: 'python-sdist-*'
           merge-multiple: true
           path: dist
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
       - name: Install maturin
@@ -671,9 +671,9 @@ jobs:
           needs.go-verified.result == 'success' &&
           needs.gate-and-tag.outputs.release_target == 'production' }}
     needs: [gate-and-tag, release-plan, build, build-python-wheels, build-python-sdists, build-npm, go-verified]
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/checkout@v5
         with:
           ref: ${{ needs.gate-and-tag.outputs.build_ref }}
           fetch-depth: 0
@@ -712,9 +712,9 @@ jobs:
           needs.gate-and-tag.outputs.release_target == 'production' &&
           (needs.build.result == 'success' || needs.build.result == 'skipped') }}
     needs: [gate-and-tag, build, build-python-wheels, build-python-sdists, build-npm, go-verified, tag-release]
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/checkout@v5
         with:
           ref: ${{ needs.gate-and-tag.outputs.build_ref }}
 
@@ -779,7 +779,7 @@ jobs:
 
       - name: Download all artifacts
         if: ${{ steps.published_release_probe.outputs.release_state != 'complete' || inputs.replace_release_assets == true }}
-        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        uses: actions/download-artifact@v7
         with:
           path: ${{ env.RELEASE_DOWNLOAD_DIR }}
 
@@ -802,7 +802,7 @@ jobs:
         if: ${{ steps.published_release_probe.outputs.release_state != 'complete' || inputs.replace_release_assets == true }}
         run: python3 .github/scripts/release_artifacts.py verify-python-release-assets --manifest "$RELEASE_ARTIFACT_MANIFEST" --asset-dir "$RELEASE_ASSET_DIR"
 
-      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+      - uses: actions/setup-go@v6
         if: ${{ needs.go-verified.outputs.enabled == 'true' && steps.published_release_probe.outputs.release_state != 'complete' }}
         with:
           go-version: stable
@@ -831,7 +831,7 @@ jobs:
 
       - name: Create GitHub Release
         if: ${{ steps.published_release_probe.outputs.release_state != 'complete' || inputs.replace_release_assets == true }}
-        uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ needs.gate-and-tag.outputs.release_tag }}
           generate_release_notes: true
