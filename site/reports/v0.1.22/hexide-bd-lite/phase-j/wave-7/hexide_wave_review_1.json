@@ -1,0 +1,26 @@
+{
+  "reviewer": "hexide-bd-reviewer-aggressive",
+  "mode": "aggressive",
+  "scope": [
+    "sc-runtime"
+  ],
+  "frozen_head": "71298b569f63e9267c0e92acc000885dcbe664cb",
+  "crates": [
+    {
+      "crate": "sc-runtime",
+      "lines": 1249,
+      "limit": 1235
+    }
+  ],
+  "findings": [
+    {
+      "id": "W7-H1-F1",
+      "severity": "important",
+      "location": "crates/sc-runtime/src/constants.rs:60",
+      "summary": "Violation: STARTUP_BUDGET duplicates hexide_testing::HANG_GUARD (published 0.1.0), so X4's deletion condition is met (w6-F1 / 267.3 only reworded the comment). Make hexide-testing an optional dependency of test-util, allow that edge in scripts/check_observability_dependencies.py, use HANG_GUARD in testing.rs, and delete STARTUP_BUDGET and X4.",
+      "net_line_delta": 0,
+      "outcome": "fixed: run-phase-j.283.1 (18b98d8)"
+    }
+  ],
+  "net_line_delta": 0
+}

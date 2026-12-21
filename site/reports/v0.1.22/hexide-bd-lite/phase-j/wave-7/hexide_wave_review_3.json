@@ -1,0 +1,59 @@
+{
+  "reviewer": "hexide-bd-reviewer-aggressive",
+  "mode": "aggressive",
+  "scope": [
+    "sc-runtime-desktop",
+    "template daemon and desktop"
+  ],
+  "frozen_head": "71298b569f63e9267c0e92acc000885dcbe664cb",
+  "crates": [
+    {
+      "crate": "sc-runtime-desktop",
+      "lines": 217,
+      "limit": 180
+    }
+  ],
+  "findings": [
+    {
+      "id": "W7-H3-F1",
+      "severity": "important",
+      "location": "tests/bridge.rs:472",
+      "summary": "Violation: still has result.err().expect (clippy err_expect under --all-targets); .270 fixed only src/.",
+      "net_line_delta": 0,
+      "outcome": "open: run-phase-j.283.2"
+    },
+    {
+      "id": "W7-H3-F2",
+      "severity": "important",
+      "location": "composition.rs:200",
+      "summary": "finish_cron overwrites StartupError.secondary while finish_startup appends. Use one add_secondary method.",
+      "net_line_delta": -5,
+      "outcome": "open: run-phase-j.283.2"
+    },
+    {
+      "id": "W7-H3-F3",
+      "severity": "minor",
+      "location": "composition.rs:168",
+      "summary": "cancel.cancel() in stop_cron is a no-op in production.",
+      "net_line_delta": -1,
+      "outcome": "open: run-phase-j.283.2"
+    },
+    {
+      "id": "W7-H3-F4",
+      "severity": "minor",
+      "location": "composition.rs (embedded cron cancel)",
+      "summary": "Question: the embedded path's early cron cancel depends on the shutdown_on token, but sc-runtime's signal handling deliberately doesn't cancel the caller token (builder.rs test early_signal_drains_mount_without_cancelling_application_token), so an embedded daemon receiving a signal still cancels cron late. Needs a ruling.",
+      "net_line_delta": 0,
+      "outcome": "accepted (hex-arch-1 ruling; early cancel would need a new public item, owner decision .268)"
+    },
+    {
+      "id": "W7-H3-F5",
+      "severity": "important",
+      "location": "sc-lint.toml",
+      "summary": "Violation: no production budget for sc-runtime-desktop (limit 180; measured 217 by sc-lint).",
+      "net_line_delta": 0,
+      "outcome": "open: run-phase-j.283.3 (budget stays 180, never widened)"
+    }
+  ],
+  "net_line_delta": -6
+}
