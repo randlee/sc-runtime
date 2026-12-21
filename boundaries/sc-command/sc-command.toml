@@ -23,6 +23,8 @@ roots = []
 [dependencies]
 allowed_dependents = ["sc-runtime-desktop", "sc-runtime", "sc-cron"]
 allowed_dependencies = ["serde", "serde_json", "sc-observability-types", "schemars", "utoipa", "utoipa-axum", "axum", "rmcp"]
+allowed_dev_dependencies = ["jsonschema", "tower", "tokio"]
+allowed_dev_dependents = ["sc-runtime", "sc-runtime-desktop", "sc-cron"]
 # `sc-observability` and `sc-observability-otlp` are not workspace members.
 # sc-lint 0.8.0 rejects a forbidden edge whose target is absent, so cargo tree
 # enforces those edges. `sc-observability-types` is not a forbidden edge.
