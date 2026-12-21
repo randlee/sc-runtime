@@ -371,6 +371,18 @@ What the spike means for the design:
   - add TCP and never-answer modes to `DaemonStub`;
   - move `store_conformance!` to the template's schema crate.
 
+### Spike 2 results (branch `spike/consumer-testing-2`, 0986592)
+
+Full report: `docs/plans/consumer-testing/spike2-results.md` on that branch.
+
+- **Apps measured** on the wave-4 template: bare, mcp and full (sqlite, mcp, cron, web-desktop, mcp_app). Tests went 117→122, 69→73 and 67→71, all passing. Seven mutation checks were all caught, including a new route with no case.
+- **Saving:** a constant 216 lines per app (5–13%), because the generic test files are identical across variants. Nothing moved for the ui, web-desktop or mcp_app answers: their parity, view and desktop tests compare real surfaces and bundles.
+- **Library cost:** about 1,020 lines. It breaks even at about 6 consumers. The known direct consumers add bd-example (~170) and sc-runtime-desktop (~60), both estimates. btit wasn't on disk.
+- **Coverage lost:** the describe()==router-doc check, and the real-socket and Host-check path for failure bodies. The suite adds about 25 assertions the apps didn't have.
+- **Operation list:** taken from the app's own `/openapi.json`, so no registry was added (ADR-RUN-0001 point 4).
+
+**What spike 2 means for the design:** the harness/stub layer is a coverage and consistency win, not the main saving. About 3,400 lines are copied verbatim into every generated app and untouched by it: the observability adapter tests (547), pairing, tbls and the store contract. Those are where the per-consumer saving is. The next design pass should move them into library suites shipped by the crates that own the behaviour: sc-runtime observability, the store crates, and the schema crate.
+
 ## 9a. Owner rulings (Rand, 20 Dec 2026)
 
 - **a. Router assembly:** no feature-gated method in `DaemonBuilder`. The existing `assemble` becomes `pub(crate)` without a feature gate, and `testing.rs` calls it. Production code holds nothing test-only (NFR-RUN-0010).
