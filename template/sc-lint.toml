@@ -1,6 +1,13 @@
 [tool.sc-lint]
 minimum_version = "0.8.9"
 
+{% if mcp_app %}
+[[tool.sc-lint.lint]]
+name = "view-build"
+command = ["just", "build-view"]
+
+{% endif %}
+
 [[tool.sc-lint.lint]]
 name = "fmt"
 command = ["cargo", "fmt", "--all", "--check"]
@@ -27,5 +34,25 @@ name = "sc-runtime"
 command = ["sc-lint", "lint", "sc-runtime", "--root", ".", "--config", "sc-lint.toml"]
 
 [tool.sc-lint.lint_profiles]
-full = ["fmt", "clippy", "sc-boundary", "sc-portability", "sc-runtime"]
-default = ["fmt", "clippy", "sc-boundary", "sc-portability", "sc-runtime"]
+full = [{% if mcp_app %}"view-build", {% endif %}"fmt", "clippy", "sc-boundary", "sc-portability", "sc-runtime"]
+default = [{% if mcp_app %}"view-build", {% endif %}"fmt", "clippy", "sc-boundary", "sc-portability", "sc-runtime"]
+
+[[tool.sc-lint.test]]
+name = "schema-stale"
+command = ["python3", "-c", "import os, pathlib, subprocess; os.environ['SC_TBLS'] = str(pathlib.Path('tools/bin/tbls').resolve()); subprocess.run(['just', 'schema-check'], check=True)"]
+
+{% if ui != "none" %}
+[[tool.sc-lint.test]]
+name = "ui-unit"
+command = ["npm", "--prefix", "ui", "test"]
+
+[[tool.sc-lint.test]]
+name = "ui-types"
+command = ["npm", "--prefix", "ui", "run", "check:types"]
+
+{% if mcp %}
+[[tool.sc-lint.test]]
+name = "parity"
+command = ["cargo", "test", "-p", "{{project-name}}-daemon", "--test", "parity"]
+{% endif %}
+{% endif %}

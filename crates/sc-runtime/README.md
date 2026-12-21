@@ -11,11 +11,16 @@ file. It builds on `sc-transport` (endpoint, listener) and `sc-command`
 Inside `run` the order is signals, instance lock, stores, routes and optional
 MCP, then bind. SIGINT, SIGTERM, and Windows Ctrl-C stop accepting
 connections, drain in-flight requests up to a bound, and return `Ok(())`.
+A `shutdown_on(CancellationToken)` call in any builder state selects an additional
+stop input; a second call replaces the token. A previously cancelled token starts
+shutdown right after binding. Project event streams and rmcp streams end when
+shutdown begins; other responses retain their drain budget.
 Each request has a handler timeout. Applications with background work can use
 `run_with_cleanup` to stop and join their tasks after the listener is disposed.
 
 Built-in routes: `GET /health` is a liveness probe (it does not check stores),
-`GET /openapi.json` serves the project router's OpenAPI document, and an rmcp
+`GET /openapi.json` serves the project document plus the health envelope schema
+and default 400/503 envelope responses (project declarations are preserved), and an rmcp
 service passed to `mcp` is mounted at `/mcp`.
 
 ## Example
@@ -39,6 +44,29 @@ async fn main() -> Result<(), RuntimeError> {
 
 Crate-root exports: `Daemon`, `DaemonBuilder`, `DaemonConfig`, `RuntimeError`,
 `RuntimeErrorKind`, and `mcp_request_body`.
+
+## Optional HTTP presentation
+
+`DaemonConfig.allowed_hosts` accepts `host` (any port) and `host:port` (that
+exact authority), with bracketed IPv6 literals. Names compare without ASCII
+case. Invalid entries fail startup with `RUNTIME.HOST_ENTRY_INVALID`. On TCP,
+a nonempty list rejects an unmatched or absent Host with a 400
+`RUNTIME.HOST_REJECTED` envelope; UDS skips this check. With `/mcp` mounted, an
+empty list keeps rmcp's default loopback Host policy. A configured list turns
+off rmcp's duplicate check, so one router policy covers `/mcp` too.
+
+Set `ui_dir` to an absolute built UI directory to enable tower-http static
+serving and an `index.html` SPA fallback. Explicit project and runtime routes
+win. With axum 0.8 this replaces the project's existing fallback. Unknown
+non-GET requests return 405; HEAD behaves as GET without the body. Missing
+files fall back to `index.html`; a missing directory/index returns 404. No
+Cache-Control is added. A relative directory fails before lock/bind with
+`RUNTIME.UI_DIR_RELATIVE`; there is no startup existence check.
+
+Project-route 4xx responses with a media type other than `application/json`
+become 400 `INPUT.INVALID` envelopes. An empty rejection body uses the
+original status's canonical reason as the message. Project JSON 4xx and
+`/mcp` responses are unchanged.
 
 ## Feature flags
 

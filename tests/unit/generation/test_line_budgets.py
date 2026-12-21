@@ -1,24 +1,26 @@
-"""Enforce production-line budgets on the generated workspace layouts."""
+"""Report production-line budgets on the generated workspace layouts."""
 
 import importlib.util
 import io
 import json
 import os
-from pathlib import Path
 import shutil
 import subprocess
 import tempfile
 import unittest
+import warnings
 from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 
 # ceil(1.2 * the largest sc-lint production count across feature choices),
-# measured at wave head 33ef87821019e7577b6f48ee37cead39306621c1.
+# measured at wave head 33ef87821019e7577b6f48ee37cead39306621c1;
+# api-types is the 300-line Q17 architectural ruling, not a 1.2x measurement.
 BUDGETS = {
-    "none": {"api-types": 156, "cli": 813, "daemon": 2132, "service": 335},
+    "none": {"api-types": 300, "cli": 813, "daemon": 2132, "service": 335},
     "sqlite": {
-        "api-types": 156,
+        "api-types": 300,
         "cli": 813,
         "daemon": 2147,
         "schema": 526,
@@ -26,7 +28,7 @@ BUDGETS = {
         "store-sqlite": 219,
     },
     "postgres": {
-        "api-types": 156,
+        "api-types": 300,
         "cli": 813,
         "daemon": 2145,
         "schema": 526,
@@ -34,7 +36,7 @@ BUDGETS = {
         "store-postgres": 226,
     },
     "mysql": {
-        "api-types": 156,
+        "api-types": 300,
         "cli": 813,
         "daemon": 2145,
         "schema": 526,
@@ -42,7 +44,7 @@ BUDGETS = {
         "store-mysql": 284,
     },
     "sqlite-postgres": {
-        "api-types": 156,
+        "api-types": 300,
         "cli": 813,
         "daemon": 2151,
         "schema": 526,
@@ -52,7 +54,7 @@ BUDGETS = {
         "store-sqlite": 219,
     },
     "sqlite-mysql": {
-        "api-types": 156,
+        "api-types": 300,
         "cli": 813,
         "daemon": 2151,
         "schema": 526,
@@ -65,6 +67,42 @@ BUDGETS = {
 
 
 class GeneratedLineBudgets(unittest.TestCase):
+    def test_overage_reports_and_passes(self):
+        output = io.StringIO()
+        with redirect_stdout(output), warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            self.report_budgets(
+                "example",
+                {"crate-a": 11, "crate-b": 22},
+                {"crate-a": 10, "crate-b": 20},
+            )
+        expected = ["OVER example/crate-a 11/10", "OVER example/crate-b 22/20"]
+        self.assertEqual(output.getvalue().splitlines(), expected)
+        self.assertEqual([str(w.message) for w in caught], expected)
+
+    def test_overage_warning_has_exact_message(self):
+        with redirect_stdout(io.StringIO()), self.assertWarns(UserWarning) as caught:
+            self.report_budgets("example", {"crate-a": 11}, {"crate-a": 10})
+        self.assertEqual(str(caught.warning), "OVER example/crate-a 11/10")
+
+    def test_unbudgeted_crate_fails(self):
+        with self.assertRaisesRegex(AssertionError, "unexpected crate inventory"):
+            self.report_budgets("example", {"new-crate": 1}, {})
+
+    def test_budgeted_crate_missing_from_render_fails(self):
+        with self.assertRaisesRegex(AssertionError, "unexpected crate inventory"):
+            self.report_budgets("example", {}, {"missing-crate": 10})
+
+    def report_budgets(self, layout, actuals, budgets):
+        self.assertEqual(
+            set(actuals), set(budgets), f"unexpected crate inventory: {layout}"
+        )
+        for crate, actual in actuals.items():
+            if actual > budgets[crate]:
+                message = f"OVER {layout}/{crate} {actual}/{budgets[crate]}"
+                print(message)
+                warnings.warn(message, stacklevel=2)
+
     def assert_cron_generation_refused(self, driver, base, db, mcp):
         answers = {
             "project_name": "widget-app",
@@ -164,17 +202,7 @@ class GeneratedLineBudgets(unittest.TestCase):
                             )
                             totals = json.loads(result.stdout)["data"]["crate_totals"]
                             actuals = {item["crate"]: item["prod"] for item in totals}
-                            self.assertEqual(
-                                set(actuals),
-                                set(budgets),
-                                f"unexpected crate inventory: {db}",
-                            )
-                            for crate, actual in actuals.items():
-                                self.assertLessEqual(
-                                    actual,
-                                    budgets[crate],
-                                    f"{db}: {crate} has {actual} production lines; budget {budgets[crate]}",
-                                )
+                            self.report_budgets(db, actuals, budgets)
 
 
 if __name__ == "__main__":

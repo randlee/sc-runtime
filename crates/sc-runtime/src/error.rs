@@ -10,6 +10,10 @@ use sc_transport::TransportError;
 
 const INSTANCE_FAILED_MESSAGE: &str = "the instance root could not be prepared";
 
+pub(crate) fn transport_cause(error: &TransportError) -> String {
+    format!("{}: {}", error.code(), error.fact_text())
+}
+
 /// Which assembly step produced a [`TransportError`].
 pub(crate) enum TransportStep {
     /// Instance-root resolution.
@@ -25,7 +29,7 @@ pub(crate) enum TransportStep {
 /// [`std::io::Error`] is not [`Clone`] or [`PartialEq`]. This wrapper shares
 /// one error and compares kind, OS code, and display text.
 #[derive(Debug, Clone)]
-pub struct IoCause(std::sync::Arc<std::io::Error>);
+pub(crate) struct IoCause(std::sync::Arc<std::io::Error>);
 
 impl PartialEq for IoCause {
     fn eq(&self, other: &Self) -> bool {
@@ -55,6 +59,10 @@ pub enum RuntimeErrorKind {
     ServeFailed,
     /// A project route conflicts with a reserved route.
     RouteConflict,
+    /// The configured UI directory is relative.
+    UiDirRelative,
+    /// A configured Host entry is not an HTTP authority.
+    HostEntryInvalid,
 }
 
 /// Failure returned by [`crate::DaemonBuilder::run`].
@@ -127,6 +135,26 @@ impl RuntimeError {
         }
     }
 
+    pub(crate) fn ui_dir_relative(dir: &std::path::Path) -> Self {
+        Self::new(
+            RuntimeErrorKind::UiDirRelative,
+            crate::constants::CODE_UI_DIR_RELATIVE,
+            "the UI directory is relative",
+            "resolve ui_dir to an absolute path",
+            Some(dir.display().to_string()),
+        )
+    }
+
+    pub(crate) fn host_entry_invalid(host: &str) -> Self {
+        Self::new(
+            RuntimeErrorKind::HostEntryInvalid,
+            crate::constants::CODE_HOST_ENTRY_INVALID,
+            "a Host allow-list entry is invalid",
+            "use host or host:port with bracketed IPv6 literals",
+            Some(host.into()),
+        )
+    }
+
     pub(crate) fn lock_held() -> Self {
         Self::new(
             RuntimeErrorKind::LockHeld,
@@ -163,7 +191,7 @@ impl RuntimeError {
     /// Maps a transport failure onto the assembly step that produced it.
     pub(crate) fn from_transport(step: TransportStep, err: TransportError) -> Self {
         let remediation = err.recovery().to_owned();
-        let cause = Some(format!("{}: {}", err.code(), err.fact_text()));
+        let cause = Some(transport_cause(&err));
         let (kind, code, message) = match step {
             TransportStep::Instance => (
                 RuntimeErrorKind::InstanceFailed,
@@ -204,24 +232,11 @@ impl RuntimeError {
 
     pub(crate) fn route_conflict(path: impl Into<String>) -> Self {
         let path = path.into();
-        let mut reserved: Vec<_> = crate::router::reserved_paths(true)
-            .map(|path| {
-                if path == crate::constants::MCP {
-                    path.to_owned()
-                } else {
-                    format!("GET {path}")
-                }
-            })
-            .collect();
-        let last = reserved.pop().unwrap_or_default();
         Self::new(
             RuntimeErrorKind::RouteConflict,
             CODE_ROUTE_CONFLICT,
             format!("the project router already defines reserved path {path}"),
-            format!(
-                "remove {}, or {last} from the project router",
-                reserved.join(", ")
-            ),
+            format!("remove {path} from the project router"),
             Some(path),
         )
     }

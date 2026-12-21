@@ -9,6 +9,7 @@ use sc_command::observability::{NoopCanonicalLog, SharedCanonicalLog};
 
 use rmcp::transport::streamable_http_server::StreamableHttpService;
 use sc_transport::{AppName, Endpoint};
+use tokio_util::sync::CancellationToken;
 use utoipa_axum::router::OpenApiRouter;
 
 use crate::config::DaemonConfig;
@@ -55,6 +56,8 @@ pub struct Daemon {
     _private: (),
 }
 
+type McpMount<S> = Box<dyn FnOnce(axum::Router, S, CancellationToken) -> axum::Router + Send>;
+
 /// Consuming builder for one daemon.
 ///
 /// Call [`stores`](DaemonBuilder::stores), then [`routes`](DaemonBuilder::routes),
@@ -66,8 +69,9 @@ pub struct DaemonBuilder<Phase, S = (), StoresFn = (), RoutesFn = ()> {
     stores: StoresFn,
     routes: RoutesFn,
     /// Erased inside `mcp` so the public builder does not grow a public trait.
-    mount: Option<Box<dyn FnOnce(axum::Router, S) -> axum::Router + Send>>,
+    mount: Option<McpMount<S>>,
     control: RunControl,
+    shutdown: CancellationToken,
     pub(crate) logger: SharedCanonicalLog,
     _phase: PhantomData<fn() -> (Phase, S)>,
 }
@@ -94,6 +98,7 @@ impl Daemon {
             routes: (),
             mount: None,
             control: RunControl::production(),
+            shutdown: CancellationToken::new(),
             logger: Arc::new(NoopCanonicalLog::named_or_default("sc-runtime")),
             _phase: PhantomData,
         }
@@ -101,6 +106,24 @@ impl Daemon {
 }
 
 impl<Phase, S, StoresFn, RoutesFn> DaemonBuilder<Phase, S, StoresFn, RoutesFn> {
+    fn transition<Next, NextS, NextStoresFn, NextRoutesFn>(
+        self,
+        map: impl FnOnce(StoresFn, RoutesFn) -> (NextStoresFn, NextRoutesFn),
+    ) -> DaemonBuilder<Next, NextS, NextStoresFn, NextRoutesFn> {
+        let (stores, routes) = map(self.stores, self.routes);
+        DaemonBuilder {
+            app: self.app,
+            config: self.config,
+            stores,
+            routes,
+            mount: None,
+            control: self.control,
+            shutdown: self.shutdown,
+            logger: self.logger,
+            _phase: PhantomData,
+        }
+    }
+
     /// Replaces the canonical logger without changing the builder state.
     ///
     /// Logging is optional and best effort. The application owns the logger's
@@ -108,6 +131,16 @@ impl<Phase, S, StoresFn, RoutesFn> DaemonBuilder<Phase, S, StoresFn, RoutesFn> {
     #[must_use]
     pub fn logger(mut self, logger: SharedCanonicalLog) -> Self {
         self.logger = logger;
+        self
+    }
+
+    /// Stops `run` when `token` is cancelled. A second call replaces the first token.
+    ///
+    /// Available in every builder state. Cancellation during startup is retained
+    /// until binding completes, then shutdown begins and drains accepted requests.
+    #[must_use]
+    pub fn shutdown_on(mut self, token: CancellationToken) -> Self {
+        self.shutdown = token;
         self
     }
 
@@ -127,7 +160,7 @@ impl<Phase, S, StoresFn, RoutesFn> DaemonBuilder<Phase, S, StoresFn, RoutesFn> {
 impl DaemonBuilder<NeedStores> {
     /// Stores the closure that opens the project's stores.
     ///
-    /// The closure runs once, after the instance lock is held and before
+    /// The closure runs at most once, after the instance lock is held and before
     /// routes, MCP, or bind. Its error must be [`crate::RuntimeErrorKind::StoresFailed`].
     #[must_use]
     pub fn stores<S, F, Fut>(self, stores: F) -> DaemonBuilder<NeedRoutes, S, F>
@@ -136,16 +169,7 @@ impl DaemonBuilder<NeedStores> {
         F: FnOnce() -> Fut + Send + 'static,
         Fut: Future<Output = Result<S, RuntimeError>> + Send + 'static,
     {
-        DaemonBuilder {
-            app: self.app,
-            config: self.config,
-            stores,
-            routes: (),
-            mount: None,
-            control: self.control,
-            logger: self.logger,
-            _phase: PhantomData,
-        }
+        self.transition(|_, _| (stores, ()))
     }
 }
 
@@ -165,16 +189,7 @@ where
     where
         FRoutes: FnOnce(S) -> OpenApiRouter + Send + 'static,
     {
-        DaemonBuilder {
-            app: self.app,
-            config: self.config,
-            stores: self.stores,
-            routes,
-            mount: None,
-            control: self.control,
-            logger: self.logger,
-            _phase: PhantomData,
-        }
+        self.transition(|stores, _| (stores, routes))
     }
 }
 
@@ -187,8 +202,9 @@ where
 {
     /// Stores the closure that returns an rmcp [`StreamableHttpService`].
     ///
-    /// The service is mounted at `/mcp` as given. This crate does not wrap it
-    /// and does not add session state.
+    /// The service is mounted at `/mcp` with a child of the drain token. A configured
+    /// `allowed_hosts` disables rmcp's check so the router alone decides admission.
+    /// This crate adds no wrapper or session state.
     #[must_use]
     pub fn mcp<Svc, Mgr, FMcp>(mut self, mcp: FMcp) -> Self
     where
@@ -196,8 +212,9 @@ where
         Mgr: rmcp::transport::streamable_http_server::SessionManager,
         FMcp: FnOnce(S) -> StreamableHttpService<Svc, Mgr> + Send + 'static,
     {
-        self.mount = Some(Box::new(move |router, stores| {
-            router::with_mcp(router, mcp(stores))
+        let configured_hosts = !self.config.allowed_hosts.is_empty();
+        self.mount = Some(Box::new(move |router, stores, drain| {
+            router::with_mcp(router, mcp(stores), drain, configured_hosts)
         }));
         self
     }
@@ -293,6 +310,7 @@ where
             routes,
             mount,
             mut control,
+            shutdown,
             logger,
             ..
         } = self;
@@ -304,19 +322,48 @@ where
         let retained_instance = &mut instance;
         let stores_for_cleanup = &mut retained_stores;
         let result = async move {
+            let allowed_hosts = config.validate()?;
             let root = resolve_root(&app, &config)?;
             let endpoint = resolve_endpoint(&app, &config, &root)?;
             let signals = shutdown::install(control.listen_for_signals).await?;
-            *retained_instance = Some(lock::acquire(&root)?);
-            let stores = stores().await?;
-            *stores_for_cleanup = Some(stores.clone());
-            let openapi = routes(stores.clone());
-            let router = router::with_runtime_routes(openapi, mount.is_some())?;
-            let router = match mount {
-                Some(mount) => mount(router, stores),
-                None => router,
-            };
-            serve(router, &endpoint, &mut control, signals, serve_logger).await
+            let drain = shutdown.child_token();
+            let signal = shutdown::wait(signals, shutdown.clone());
+            #[cfg(test)]
+            let signal = tests::controlled_signal(signal, control.signal_test.take());
+            let stopping = cancel_on_stop(shutdown, signal);
+            tokio::pin!(stopping);
+            let (router, listener) = async {
+                *retained_instance = Some(lock::acquire(&root)?);
+                let stores = stores().await?;
+                *stores_for_cleanup = Some(stores.clone());
+                let router =
+                    router::with_runtime_routes(routes(stores.clone()), mount.is_some(), &drain)?;
+                let router = match mount {
+                    Some(mount) => mount(router, stores, drain.clone()),
+                    None => router,
+                };
+                let router = config
+                    .ui_dir
+                    .iter()
+                    .fold(router, |router, dir| router::with_ui(router, dir));
+                let listener = sc_transport::bind(&endpoint)
+                    .await
+                    .map_err(|err| RuntimeError::from_transport(TransportStep::Bind, err))?;
+                Ok::<_, RuntimeError>((router, listener))
+            }
+            .await?;
+            // Keep early signals pending until bind (REQ-RT-0005/REQ-RT-0009).
+            // Cancelling startup here would drop stores before application cleanup.
+            serve(
+                router,
+                listener,
+                &mut control,
+                stopping,
+                serve_logger,
+                drain,
+                allowed_hosts,
+            )
+            .await
         }
         .await;
         cleanup().await;
@@ -327,16 +374,23 @@ where
     }
 }
 
+async fn cancel_on_stop(token: CancellationToken, stop: impl Future<Output = ()>) {
+    stop.await;
+    token.cancel();
+}
+
 async fn serve(
     router: axum::Router,
-    endpoint: &Endpoint,
+    listener: sc_transport::Listener,
     control: &mut RunControl,
-    signals: Option<shutdown::Signals>,
+    stopping: impl Future<Output = ()>,
     logger: SharedCanonicalLog,
+    drain_token: CancellationToken,
+    mut allowed_hosts: Vec<axum::http::uri::Authority>,
 ) -> Result<(), RuntimeError> {
     let bind_error = |err| RuntimeError::from_transport(TransportStep::Bind, err);
-    let listener = sc_transport::bind(endpoint).await.map_err(bind_error)?;
     let bound = listener.local_endpoint().map_err(bind_error)?;
+    allowed_hosts.retain(|_| matches!(bound, Endpoint::Tcp(_)));
     if let Some(on_bound) = control.on_bound.take() {
         on_bound(bound);
     }
@@ -344,41 +398,32 @@ async fn serve(
     if let Some(gate) = control.bound_gate.take() {
         let _ = gate.await;
     }
-    let drain = control.drain;
-    let cancel = control.shutdown.take();
-    let (drain_tx, drain_rx) = tokio::sync::watch::channel(false);
-    let metrics = router::RequestMetrics::new();
+    let drain = crate::constants::DRAIN_TIMEOUT;
+    let metrics = router::RequestMetrics::default();
     let (request_limit, serve_bound) = deadline_limits(control);
-    let router = router::with_request_tracking(
-        router::with_request_timeout(router, request_limit, drain_rx.clone(), drain),
-        metrics,
-        logger,
-    );
+    let router = router::with_request_timeout(router, request_limit, drain_token.clone(), drain);
+    let router = router::with_host_check(router, allowed_hosts);
+    let router = router::with_request_tracking(router, metrics, logger);
     #[cfg(test)]
     let router = if let Some(control) = control.drain_test.take() {
         router.layer(axum::Extension(control))
     } else {
         router
     };
-    let mut graceful_shutdown = drain_rx;
-    let served =
-        axum::serve(listener, router.into_make_service()).with_graceful_shutdown(async move {
-            let _ = graceful_shutdown.wait_for(|draining| *draining).await;
-        });
+    let served = axum::serve(listener, router.into_make_service())
+        .with_graceful_shutdown(drain_token.clone().cancelled_owned());
     let mut served = Box::pin(served.into_future());
 
     let early = tokio::select! {
         result = &mut served => Some(result),
-        () = shutdown::wait(signals, cancel) => None,
+        () = stopping => None,
     };
     if let Some(result) = early {
-        drop(served);
         return result.map_err(RuntimeError::serve_failed_io);
     }
 
-    let _ = drain_tx.send(true);
+    drain_token.cancel();
     let waited = tokio::time::timeout(serve_bound, &mut served).await.ok();
-    drop(served);
     backstop_outcome(waited, serve_bound)
 }
 
@@ -395,16 +440,14 @@ fn backstop_outcome(
 }
 
 /// Keep real-time fallback guards out of tests that explicitly signal expiry.
-fn deadline_limits(control: &RunControl) -> (std::time::Duration, std::time::Duration) {
+fn deadline_limits(_control: &RunControl) -> (std::time::Duration, std::time::Duration) {
     #[cfg(test)]
-    if control.drain_test.is_some() {
+    if _control.drain_test.is_some() {
         return (crate::constants::HANG_GUARD, crate::constants::HANG_GUARD);
     }
     (
-        crate::constants::REQUEST_TIMEOUT,
-        control
-            .drain
-            .saturating_add(crate::constants::DRAIN_BACKSTOP),
+        sc_transport::HANDLER_TIMEOUT,
+        crate::constants::DRAIN_TIMEOUT.saturating_add(crate::constants::DRAIN_BACKSTOP),
     )
 }
 
@@ -429,7 +472,202 @@ fn resolve_endpoint(
 }
 
 #[cfg(test)]
-mod backstop_tests {
+mod tests {
+    pub(super) async fn controlled_signal(
+        signal: impl Future<Output = ()>,
+        injected: Option<tokio::sync::oneshot::Receiver<()>>,
+    ) {
+        if let Some(injected) = injected {
+            injected.await.expect("controlled signal delivered");
+        } else {
+            signal.await;
+        }
+    }
+
+    use super::{AppName, CancellationToken, Daemon, DaemonConfig};
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+    use tokio::sync::oneshot;
+    use utoipa_axum::router::OpenApiRouter;
+
+    #[tokio::test]
+    async fn startup_shutdown_cancels_tasks_spawned_by_mount() {
+        let root = tempfile::tempdir().unwrap();
+        let mut config = DaemonConfig {
+            endpoint_flag: Some("tcp:127.0.0.1:0".into()),
+            ..DaemonConfig::default()
+        };
+        config.transport.instance_root = Some(root.path().to_owned());
+        let app = AppName::new("startup-mount-cancel-test").unwrap();
+        let shutdown = CancellationToken::new();
+        let (entered, mut stores_started) = oneshot::channel();
+        let (release, released) = oneshot::channel();
+        let (mounted, task) = oneshot::channel();
+        let mut builder = Daemon::builder(&app, &config)
+            .stores(move || async move {
+                entered.send(()).unwrap();
+                released.await.unwrap();
+                Ok(())
+            })
+            .routes(|()| OpenApiRouter::new())
+            .shutdown_on(shutdown.clone());
+        builder.control.listen_for_signals = false;
+        builder.mount = Some(Box::new(move |router, (), drain| {
+            mounted.send(tokio::spawn(drain.cancelled_owned())).unwrap();
+            router
+        }));
+
+        let mut run = std::pin::pin!(builder.run());
+        assert!(futures_util::poll!(run.as_mut()).is_pending());
+        stores_started.try_recv().expect("store setup started");
+        shutdown.cancel();
+        release.send(()).unwrap();
+        tokio::time::timeout(crate::constants::HANG_GUARD, async {
+            run.await.expect("daemon shuts down successfully");
+            task.await
+                .expect("mount ran")
+                .await
+                .expect("task cancelled");
+        })
+        .await
+        .expect("startup shutdown finishes the mount task");
+    }
+
+    #[tokio::test]
+    async fn shutdown_during_store_setup_waits_for_bind_and_retains_cleanup_resources() {
+        let root = tempfile::tempdir().unwrap();
+        let mut config = DaemonConfig {
+            endpoint_flag: Some("tcp:127.0.0.1:0".into()),
+            ..DaemonConfig::default()
+        };
+        config.transport.instance_root = Some(root.path().to_owned());
+        let app = AppName::new("startup-cancel-test").unwrap();
+        let store = Arc::new(());
+        let store_lifetime = Arc::downgrade(&store);
+        let logger: super::SharedCanonicalLog = Arc::new(
+            super::NoopCanonicalLog::named_or_default("startup-cancel-test"),
+        );
+        let logger_lifetime = Arc::downgrade(&logger);
+        let bound = Arc::new(AtomicBool::new(false));
+        let bound_receipt = bound.clone();
+        let cleanup_count = AtomicUsize::new(0);
+        let shutdown = CancellationToken::new();
+        let (entered, mut stores_started) = oneshot::channel();
+        let (release, released) = oneshot::channel();
+        let mut builder = Daemon::builder(&app, &config)
+            .logger(logger)
+            .stores(move || async move {
+                entered.send(()).unwrap();
+                released.await.unwrap();
+                Ok(store)
+            })
+            .routes(|_| OpenApiRouter::new())
+            .shutdown_on(shutdown.clone());
+        builder.control.listen_for_signals = false;
+        let mut run = std::pin::pin!(builder.run_with_cleanup_and_bound(
+            move |_| assert!(!bound_receipt.swap(true, Ordering::SeqCst)),
+            || async {
+                assert!(bound.load(Ordering::SeqCst), "bind precedes cleanup");
+                assert_eq!(cleanup_count.fetch_add(1, Ordering::SeqCst), 0);
+                assert!(
+                    store_lifetime.upgrade().is_some(),
+                    "stores retained during cleanup"
+                );
+                assert!(
+                    logger_lifetime.upgrade().is_some(),
+                    "logger retained during cleanup"
+                );
+                assert_eq!(
+                    super::lock::acquire(root.path())
+                        .err()
+                        .expect("cleanup retains lock")
+                        .kind(),
+                    crate::RuntimeErrorKind::LockHeld,
+                );
+            },
+        ));
+        assert!(futures_util::poll!(run.as_mut()).is_pending());
+        stores_started.try_recv().unwrap();
+        shutdown.cancel();
+        assert!(futures_util::poll!(run.as_mut()).is_pending());
+        assert!(!bound.load(Ordering::SeqCst));
+        assert_eq!(cleanup_count.load(Ordering::SeqCst), 0);
+        release.send(()).unwrap();
+        tokio::time::timeout(crate::constants::HANG_GUARD, run.as_mut())
+            .await
+            .expect("released startup completes cleanup")
+            .unwrap();
+        assert_eq!(cleanup_count.load(Ordering::SeqCst), 1);
+        assert!(store_lifetime.upgrade().is_none());
+        assert!(logger_lifetime.upgrade().is_none());
+        super::lock::acquire(root.path()).expect("instance released after cleanup");
+    }
+
+    #[tokio::test]
+    async fn early_signal_drains_mount_and_cancels_application_token() {
+        for before_bind in [true, false] {
+            let root = tempfile::tempdir().unwrap();
+            let mut config = DaemonConfig {
+                endpoint_flag: Some("tcp:127.0.0.1:0".into()),
+                ..DaemonConfig::default()
+            };
+            config.transport.instance_root = Some(root.path().to_owned());
+            let app = AppName::new("startup-signal-test").unwrap();
+            let shutdown = CancellationToken::new();
+            let (signal, signalled) = oneshot::channel();
+            let mut signal = Some(signal);
+            let (mounted, task) = oneshot::channel();
+            let mut builder = Daemon::builder(&app, &config)
+                .stores(|| async { Ok(()) })
+                .routes(|()| OpenApiRouter::new())
+                .shutdown_on(shutdown.clone());
+            builder.control.listen_for_signals = false;
+            builder.control.signal_test = Some(signalled);
+            builder.mount = Some(Box::new(move |router, (), drain| {
+                let child = tokio::spawn(drain.child_token().cancelled_owned());
+                mounted.send((drain, child)).unwrap();
+                router
+            }));
+            let bound = Arc::new(AtomicBool::new(false));
+            let bound_receipt = bound.clone();
+            let shutdown_at_bound = shutdown.clone();
+            let shutdown_at_cleanup = shutdown.clone();
+            if before_bind {
+                signal.take().unwrap().send(()).unwrap();
+            }
+            tokio::time::timeout(crate::constants::HANG_GUARD, async {
+                builder
+                    .run_with_cleanup_and_bound(
+                        move |_| {
+                            assert!(
+                                !shutdown_at_bound.is_cancelled(),
+                                "early signal waits for bind"
+                            );
+                            assert!(!bound_receipt.swap(true, Ordering::SeqCst));
+                            if let Some(signal) = signal {
+                                signal.send(()).expect("signal after bind");
+                            }
+                        },
+                        || async {
+                            assert!(
+                                shutdown_at_cleanup.is_cancelled(),
+                                "signal cancels before cleanup"
+                            );
+                        },
+                    )
+                    .await
+                    .unwrap();
+                let (drain, child) = task.await.expect("mount ran");
+                child.await.expect("mount task cancelled");
+                assert!(drain.is_cancelled());
+            })
+            .await
+            .expect("early signal drains the mount task");
+            assert!(bound.load(Ordering::SeqCst));
+            assert!(shutdown.is_cancelled());
+        }
+    }
+
     #[test]
     fn backstop_elapsed_is_serve_failed() {
         let error = super::backstop_outcome(None, std::time::Duration::from_secs(1)).unwrap_err();

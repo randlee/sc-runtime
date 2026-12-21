@@ -1,3 +1,5 @@
+#![cfg(feature = "test-util")]
+
 mod common;
 
 #[path = "common/child_env.rs"]
@@ -559,4 +561,35 @@ fn daemon_config_json_round_trip_shape() {
         serde_json::from_str(r#"{"tcp_port":9,"endpoint_flag":null}"#).expect("json");
     assert_eq!(config.transport.tcp_port, Some(9));
     assert!(config.endpoint_flag.is_none());
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn uds_skips_the_host_check() {
+    let mut config = DaemonConfig::default();
+    config.allowed_hosts = vec!["allowed.example".into()];
+    let app = sc_transport::AppName::new("uds-host-test").unwrap();
+    let fixture = DaemonFixture::start_with(
+        Daemon::builder(&app, &config)
+            .stores(|| async { Ok(()) })
+            .routes(|()| utoipa_axum::router::OpenApiRouter::new()),
+        || async {},
+    )
+    .await
+    .unwrap();
+    let sc_transport::Endpoint::Uds(path) = fixture.endpoint() else {
+        panic!("UDS expected");
+    };
+    let response = reqwest::Client::builder()
+        .unix_socket(path.clone())
+        .timeout(HANG_GUARD)
+        .build()
+        .unwrap()
+        .get("http://localhost/health")
+        .header("host", "evil.example")
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), reqwest::StatusCode::OK);
+    fixture.shutdown().await.unwrap();
 }

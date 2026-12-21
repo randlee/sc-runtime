@@ -18,10 +18,24 @@ async fn create_and_get_match_across_rest_mcp_and_cli() {
 async fn exercise() {
     let app = AppName::new(APP_NAME).expect("app");
     let fixture = DaemonFixture::start_with(
-        sc_runtime::Daemon::builder(&app, &fixture_config())
-            .stores(open_temp)
-            .routes(daemon::routes::router)
-            .mcp(daemon::mcp::service),
+        daemon::composition::wire(sc_runtime::Daemon::builder(&app, &fixture_config()).stores(
+            || async {
+                let stores = open_temp().await?;
+                #[cfg(feature = "cron")]
+                let cron = daemon::cron::open(
+                    &Value::Null,
+                    stores.sqlite_database(),
+                    std::sync::Arc::new(
+                        sc_command::observability::NoopCanonicalLog::named_or_default(APP_NAME),
+                    ),
+                )?;
+                daemon::composition::RuntimeStores::new(
+                    stores,
+                    #[cfg(feature = "cron")]
+                    Some(cron),
+                )
+            },
+        )),
         || async {},
     )
     .await
@@ -96,7 +110,7 @@ async fn exercise() {
     .await;
     assert_eq!(rest_blank, mcp_blank);
     assert_eq!(rest_blank, cli_blank);
-    assert_eq!(rest_blank["error"]["code"], "WIDGET.NAME_BLANK");
+    assert_eq!(rest_blank["error"]["code"], "INPUT.INVALID");
     assert_eq!(rest_blank["error"]["kind"], "invalid_input");
     assert_eq!(
         rest_blank["error"]["details"]["cause"],
@@ -120,6 +134,16 @@ async fn exercise() {
     assert_eq!(rejected_cursor["error"]["code"], -32602);
 
     let names = tool_names(&fixture).await;
+    #[cfg(feature = "cron")]
+    {
+        assert!(
+            names.iter().any(|name| name == "cron_list"),
+            "cron_list is missing from the tools registered by composition: {names:?}"
+        );
+        let listed = mcp_call(&fixture, "cron_list", json!({})).await;
+        assert_eq!(listed["ok"], true, "{listed}");
+        assert_eq!(listed["data"], json!([]));
+    }
     #[cfg(feature = "general-db")]
     {
         for required in ["widget_create", "widget_get", "widget_delete", "delete_row"] {
@@ -131,13 +155,13 @@ async fn exercise() {
         let missing_id = "missing-widget-id";
         let rest_delete = rest(
             &fixture,
-            api_types::WIDGET_DELETE_PATH,
+            &sc_command::op_path(api_types::WIDGET_DELETE.as_str()).unwrap(),
             json!({ "id": missing_id }),
         )
         .await;
         let rest_row = rest(
             &fixture,
-            api_types::DELETE_ROW_PATH,
+            &sc_command::op_path(api_types::DELETE_ROW.as_str()).unwrap(),
             json!({ "table": "widgets", "id": missing_id }),
         )
         .await;
@@ -184,10 +208,20 @@ async fn exercise() {
     {
         let mut listed = names;
         listed.sort();
-        assert_eq!(
-            listed,
-            vec!["widget_create".to_owned(), "widget_get".to_owned()]
-        );
+        let expected = ["widget_create", "widget_get"];
+        #[cfg(feature = "cron")]
+        let expected = [
+            "cron_add",
+            "cron_disable",
+            "cron_enable",
+            "cron_list",
+            "cron_remove",
+            "cron_trigger",
+        ]
+        .into_iter()
+        .chain(expected)
+        .collect::<Vec<_>>();
+        assert_eq!(listed, expected);
         assert!(
             cli::parse(&[
                 "delete".into(),
@@ -208,11 +242,16 @@ async fn exercise() {
             .is_err(),
             "widget delete is registered"
         );
-        let router = daemon::routes::openapi_router();
-        let spec = router.get_openapi();
-        let paths: Vec<&str> = spec.paths.paths.keys().map(String::as_str).collect();
-        assert!(!paths.contains(&api_types::WIDGET_DELETE_PATH), "{paths:?}");
-        assert!(!paths.contains(&api_types::DELETE_ROW_PATH), "{paths:?}");
+        let spec: Value = fixture
+            .client()
+            .get("/openapi.json")
+            .await
+            .expect("OpenAPI");
+        let paths = spec["paths"].as_object().expect("paths");
+        for name in [api_types::WIDGET_DELETE, api_types::DELETE_ROW] {
+            let path = sc_command::op_path(name.as_str()).unwrap();
+            assert!(!paths.contains_key(&path), "{paths:?}");
+        }
     }
 
     fixture.shutdown().await.expect("shutdown");
@@ -242,9 +281,15 @@ async fn rest(fixture: &DaemonFixture, path: &str, body: Value) -> Value {
 async fn cli_json(endpoint: &str, tail: &[String]) -> Value {
     let mut args = vec!["--json".into(), "--endpoint".into(), endpoint.to_owned()];
     args.extend(tail.iter().cloned());
-    let command = cli::parse(&args).expect("parse");
-    let (_code, text) = cli::execute(command).await;
-    serde_json::from_str(&text).expect("cli json")
+    match cli::parse(&args) {
+        Ok(cli::Command::Op(operation)) => {
+            let (_code, text) = cli::execute(operation).await;
+            serde_json::from_str(&text).expect("cli json")
+        }
+        Ok(cli::Command::DaemonStart { .. }) => panic!("expected a report-only operation"),
+        Err(error) => serde_json::to_value(error.input_envelope().expect("input failure envelope"))
+            .expect("serialize input failure"),
+    }
 }
 
 async fn tool_names(fixture: &DaemonFixture) -> Vec<String> {

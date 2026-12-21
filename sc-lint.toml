@@ -28,7 +28,7 @@ command = ["sc-lint", "lint", "line-counts", "--root", ".", "--config", "sc-lint
 
 [[tool.sc-lint.lint]]
 name = "crate-budgets"
-command = ["bash", "-c", "sc-lint lint line-counts --root . --config sc-lint.toml --json | python3 scripts/check_crate_budgets.py docs/plans/phase-h/plan.toml"]
+command = ["bash", "-c", "sc-lint lint line-counts --root . --config sc-lint.toml --json | python3 scripts/check_crate_budgets.py docs/plans/phase-j/plan.toml"]
 
 [[tool.sc-lint.lint]]
 name = "fmt"
@@ -102,6 +102,9 @@ nightly = ["xwin-clippy"]
     "crates/sc-storage/src/conformance.rs",
 ]
 "SCB-MANIFEST-002" = [
+    # The SQLite test self-edge enables test-util only in checkout tests; Cargo
+    # omits the versionless path edge from the published package manifest.
+    # The exact edge remains checked by scripts/check_observability_dependencies.py.
     # X3: hexide-testing is publish=false and only a dev-dependency; Cargo
     # removes these local-only test edges when packaging publishable crates.
     # scripts/check_observability_dependencies.py checks the exact helper dev
@@ -133,11 +136,15 @@ paths = ["crates/*/src/**/*.rs", "template/**/*.rs"]
 [line_counts.exclusions]
 "crates/sc-command/src/constants.rs" = "data-only constants (Rand 2026-12-02)"
 "crates/sc-config/src/constants.rs" = "data-only constants (Rand 2026-12-02)"
+"crates/sc-command/src/observability/test_util.rs" = "test-only: compiled only through feature test-util"
+"crates/sc-storage/src/async/conformance.rs" = "test-only: compiled only through feature conformance"
+"crates/sc-storage/src/sync/conformance.rs" = "test-only: compiled only through feature conformance"
 # test-util feature code is test support, not production: generated projects use it only in their
 # own tests, so the budget counts what consumers run in production (run-phase-j.266; exception X4).
 "crates/sc-runtime/src/testing.rs" = "test support: test-util feature code, not production (run-phase-j.266)"
 "crates/sc-runtime/src/constants.rs" = "data-only constants (Rand 2026-12-02)"
 "crates/sc-runtime-db-sqlite/src/constants.rs" = "data-only constants (Rand 2026-12-02)"
+"crates/sc-runtime-db-sqlite/src/ports/lock_tests.rs" = "test-only: declared as cfg(test) module in ports/mod.rs"
 "crates/sc-runtime-db-sqlite/src/test_util.rs" = "test-only: compiled only through dev-dependency feature test-util"
 "crates/sc-transport/src/constants.rs" = "data-only constants (Rand 2026-12-02)"
 "crates/sc-storage/src/conformance.rs" = "test-only: compiled only through dev-dependency feature conformance"
@@ -230,3 +237,7 @@ command = ["cargo", "test", "-p", "sc-runtime-db-sqlite", "--no-default-features
 [[tool.sc-lint.test]]
 name = "sc-runtime-db-sqlite-async-sync"
 command = ["cargo", "test", "-p", "sc-runtime-db-sqlite", "--features", "async,sync"]
+
+[[tool.sc-lint.test]]
+name = "sc-runtime-desktop"
+command = ["cargo", "test", "--locked", "-p", "sc-runtime-desktop", "--all-features"]

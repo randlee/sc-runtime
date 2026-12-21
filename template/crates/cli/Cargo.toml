@@ -16,10 +16,10 @@ default = []
 default = ["general-db"{% if cron %}, "cron"{% endif %}]
 {% endif %}
 general-db = ["daemon/general-db"]
-cron = []
+cron = [{% if db == "sqlite" or db == "sqlite-postgres" or db == "sqlite-mysql" %}"daemon/cron"{% endif %}]
 
 [dependencies]
-api-types = { path = "../api-types", version = "0.1.1" }
+api-types = { path = "../api-types", version = "0.1.1", features = ["cli"] }
 clap.workspace = true
 sc-command.workspace = true
 sc-config.workspace = true
@@ -29,7 +29,7 @@ serde_json.workspace = true
 tokio.workspace = true
 
 [dev-dependencies]
-daemon = { path = "../daemon", version = "0.1.1", default-features = false }
+daemon = { path = "../daemon", version = "0.1.1", default-features = false{% if mcp %}, features = ["mcp"]{% endif %} }
 sc-runtime = { workspace = true, features = ["test-util"] }
 sc-transport = { workspace = true, features = ["server"] }
 serde = { workspace = true, features = ["derive"] }

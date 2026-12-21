@@ -9,7 +9,7 @@ use crate::ENVELOPE_VERSION;
 use crate::constants::ENVELOPE_KEYS;
 use crate::error::OpErrorWire;
 use crate::error::discriminant;
-use crate::error::{MapOnly, OpError};
+use crate::error::{MapOnly, OpError, required_nullable};
 
 /// sc-ai-cli response envelope.
 ///
@@ -142,14 +142,6 @@ struct EnvelopeWire {
     error: Option<MapOnly<OpErrorWire>>,
 }
 
-fn required_nullable<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
-where
-    D: Deserializer<'de>,
-    T: Deserialize<'de>,
-{
-    Option::deserialize(deserializer)
-}
-
 impl<T: Serialize> Serialize for Envelope<T> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let wire = match self {
@@ -197,25 +189,22 @@ impl<'de, T: DeserializeOwned> Deserialize<'de> for Envelope<T> {
                 .ok_or_else(|| de::Error::custom(discriminant("ok is false and error is null")))?;
             Ok(Self::Failure {
                 version: wire.version,
-                error: OpError::from_wire(error.0).map_err(de::Error::custom)?,
+                error: OpError::from_wire(error.0),
             })
         }
     }
 }
 
 #[cfg(feature = "schema")]
-fn envelope_schema(data: Value, error: Value) -> serde_json::Map<String, Value> {
-    serde_json::Map::from_iter([(
-        "oneOf".into(),
-        serde_json::json!([
-            {"type":"object", "additionalProperties":false,
+fn envelope_cases(data: Value, error: Value) -> [Value; 2] {
+    [
+        serde_json::json!({"type":"object", "additionalProperties":false,
              "required":ENVELOPE_KEYS,
-             "properties":{"version":{"type":"string"},"ok":{"type":"boolean","enum":[true]},"data":data,"error":{"type":"null"}}},
-            {"type":"object", "additionalProperties":false,
+             "properties":{"version":{"type":"string"},"ok":{"type":"boolean","enum":[true]},"data":data,"error":{"type":"null"}}}),
+        serde_json::json!({"type":"object", "additionalProperties":false,
              "required":ENVELOPE_KEYS,
-             "properties":{"version":{"type":"string"},"ok":{"type":"boolean","enum":[false]},"data":{"type":"null"},"error":error}}
-        ]),
-    )])
+             "properties":{"version":{"type":"string"},"ok":{"type":"boolean","enum":[false]},"data":{"type":"null"},"error":error}}),
+    ]
 }
 
 #[cfg(feature = "schema")]
@@ -225,11 +214,11 @@ impl<T: schemars::JsonSchema> schemars::JsonSchema for Envelope<T> {
     }
 
     fn json_schema(generator: &mut schemars::SchemaGenerator) -> schemars::Schema {
-        let value = envelope_schema(
+        let cases = envelope_cases(
             generator.subschema_for::<T>().to_value(),
             generator.subschema_for::<OpError>().to_value(),
         );
-        schemars::Schema::from(value)
+        serde_json::Map::from_iter([("oneOf".into(), Value::Array(cases.into()))]).into()
     }
 }
 
@@ -238,38 +227,27 @@ impl<T: utoipa::ToSchema> utoipa::__dev::ComposeSchema for Envelope<T> {
     fn compose(
         _: Vec<utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>>,
     ) -> utoipa::openapi::RefOr<utoipa::openapi::schema::Schema> {
-        use utoipa::openapi::schema::{AdditionalProperties, ObjectBuilder, OneOfBuilder, Type};
-        let object = || {
-            ENVELOPE_KEYS
-                .into_iter()
-                .fold(
-                    ObjectBuilder::new()
-                        .schema_type(Type::Object)
-                        .additional_properties(Some(AdditionalProperties::FreeForm(false))),
-                    |builder, key| builder.required(key),
-                )
-                .property("version", <String as utoipa::PartialSchema>::schema())
-        };
-        let success = object()
-            .property(
-                "ok",
-                ObjectBuilder::new()
-                    .schema_type(Type::Boolean)
-                    .enum_values(Some([true])),
-            )
-            .property("data", T::schema())
-            .property("error", ObjectBuilder::new().schema_type(Type::Null));
-        let failure = object()
-            .property(
-                "ok",
-                ObjectBuilder::new()
-                    .schema_type(Type::Boolean)
-                    .enum_values(Some([false])),
-            )
-            .property("data", ObjectBuilder::new().schema_type(Type::Null))
-            .property("error", <OpError as utoipa::PartialSchema>::schema());
-        OneOfBuilder::new().item(success).item(failure).into()
+        use utoipa::openapi::schema::{OneOfBuilder, Ref};
+        OneOfBuilder::new()
+            .item(Ref::from_schema_name(format!(
+                "EnvelopeSuccess_{}",
+                T::name()
+            )))
+            .item(Ref::from_schema_name("EnvelopeFailure"))
+            .into()
     }
+}
+
+#[cfg(feature = "schema")]
+pub(crate) fn openapi_object(schema: serde_json::Value) -> utoipa::openapi::schema::Object {
+    use utoipa::openapi::schema::{ObjectBuilder, Type};
+
+    serde_json::from_value(schema).unwrap_or_else(|error| {
+        ObjectBuilder::new()
+            .schema_type(Type::Null)
+            .description(Some(format!("Invalid sc-command wire schema: {error}")))
+            .build()
+    })
 }
 
 #[cfg(feature = "schema")]
@@ -284,7 +262,22 @@ impl<T: utoipa::ToSchema> utoipa::ToSchema for Envelope<T> {
             utoipa::openapi::RefOr<utoipa::openapi::schema::Schema>,
         )>,
     ) {
-        schemas.push((T::name().into_owned(), T::schema()));
+        use utoipa::PartialSchema;
+
+        let [mut success, failure] = envelope_cases(
+            serde_json::json!({"type": "null"}),
+            serde_json::json!({"$ref": "#/components/schemas/OpError"}),
+        )
+        .map(openapi_object);
+        // Keep arbitrary payload components as their native utoipa types.
+        success.properties.insert("data".into(), T::schema());
+        schemas.extend([
+            (T::name().into_owned(), T::schema()),
+            (format!("EnvelopeSuccess_{}", T::name()), success.into()),
+            ("EnvelopeFailure".into(), failure.into()),
+            ("OpError".into(), OpError::schema()),
+            ("ErrorKind".into(), crate::ErrorKind::schema()),
+        ]);
         T::schemas(schemas);
     }
 }
@@ -324,9 +317,75 @@ mod typed_projection_schema {
             .expect("component reference");
         let schema = &specification["components"]["schemas"][component];
         assert_eq!(
-            schema["oneOf"][0]["properties"]["data"]["properties"]["value"]["type"],
+            specification["components"]["schemas"]["EnvelopeSuccess_Body"]["properties"]["data"]["properties"]
+                ["value"]["type"],
             "string"
         );
-        assert_eq!(schema["oneOf"][1]["properties"]["data"]["type"], "null");
+        assert_eq!(
+            schema["oneOf"][0]["$ref"],
+            "#/components/schemas/EnvelopeSuccess_Body"
+        );
+        assert_eq!(
+            schema["oneOf"][1]["$ref"],
+            "#/components/schemas/EnvelopeFailure"
+        );
+        assert_eq!(
+            specification["components"]["schemas"]["EnvelopeFailure"]["properties"]["data"]["type"],
+            "null"
+        );
+    }
+}
+
+#[cfg(all(test, feature = "schema"))]
+mod tests {
+    use crate::constants::{ENVELOPE_KEYS, OP_ERROR_KEYS};
+    use crate::{Envelope, OpError};
+    use utoipa::{PartialSchema, ToSchema};
+
+    #[test]
+    fn all_handwritten_openapi_wire_schemas_convert_without_fallback() {
+        let mut components = Vec::new();
+        Envelope::<String>::schemas(&mut components);
+        let schemas = components
+            .into_iter()
+            .collect::<std::collections::BTreeMap<_, _>>();
+        for (name, expected_type) in [
+            ("ErrorKind", "string"),
+            ("OpError", "object"),
+            ("EnvelopeSuccess_String", "object"),
+            ("EnvelopeFailure", "object"),
+        ] {
+            let value = serde_json::to_value(&schemas[name]).unwrap();
+            assert_eq!(
+                value["type"], expected_type,
+                "{name} failed conversion: {value}"
+            );
+        }
+    }
+
+    #[test]
+    fn schema_required_lists_match_decoder_keys() {
+        let error_json = serde_json::to_value(schemars::schema_for!(OpError)).unwrap();
+        let error_openapi = serde_json::to_value(OpError::schema()).unwrap();
+        let error_keys = serde_json::json!(OP_ERROR_KEYS);
+        assert_eq!(error_json["required"], error_keys);
+        assert_eq!(error_openapi["required"], error_keys);
+
+        let envelope_json = serde_json::to_value(schemars::schema_for!(Envelope<String>)).unwrap();
+        let mut components = Vec::new();
+        Envelope::<String>::schemas(&mut components);
+        let envelope_openapi = serde_json::to_value(
+            components
+                .into_iter()
+                .collect::<std::collections::BTreeMap<_, _>>(),
+        )
+        .unwrap();
+        let envelope_keys = serde_json::json!(ENVELOPE_KEYS);
+        for index in 0..2 {
+            assert_eq!(envelope_json["oneOf"][index]["required"], envelope_keys);
+        }
+        for name in ["EnvelopeSuccess_String", "EnvelopeFailure"] {
+            assert_eq!(envelope_openapi[name]["required"], envelope_keys);
+        }
     }
 }

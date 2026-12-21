@@ -1,0 +1,54 @@
+{
+  "driver": {
+    "meta": {
+      "dict": {
+        "Functions": "Stored procedures and functions"
+      }
+    },
+    "name": "mysql"
+  },
+  "name": "widgets",
+  "tables": [
+    {
+      "columns": [
+        {
+          "comment": "Stable widget identifier.",
+          "name": "id",
+          "nullable": false,
+          "type": "varchar(255)"
+        },
+        {
+          "comment": "Human-readable widget name.",
+          "name": "name",
+          "nullable": false,
+          "type": "mediumtext"
+        }
+      ],
+      "comment": "Widgets stored by the application.",
+      "constraints": [
+        {
+          "columns": [
+            "id"
+          ],
+          "def": "PRIMARY KEY (id)",
+          "name": "PRIMARY",
+          "table": "widgets",
+          "type": "PRIMARY KEY"
+        }
+      ],
+      "def": "CREATE TABLE `widgets` (\n  `id` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin NOT NULL,\n  `name` mediumtext COLLATE utf8mb4_unicode_ci NOT NULL,\n  PRIMARY KEY (`id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+      "indexes": [
+        {
+          "columns": [
+            "id"
+          ],
+          "def": "PRIMARY KEY (id) USING BTREE",
+          "name": "PRIMARY",
+          "table": "widgets"
+        }
+      ],
+      "name": "widgets",
+      "type": "BASE TABLE"
+    }
+  ]
+}

@@ -5,7 +5,7 @@ members = ["crates/*"]
 # no exclude. These crates stay out of the template workspace: daemon's
 # manifest is still a cargo-generate template, and service depends on the
 # unpublished sc-* crates until the checkout patch runs.
-exclude = ["crates/cli", "crates/daemon", "crates/service"]
+exclude = ["crates/cli", "crates/daemon", "crates/desktop", "crates/service"]
 
 [workspace.package]
 # Fill in application authors and URLs when creating its repository.
@@ -19,13 +19,13 @@ publish = false
 rust-version = "1.98.1"
 
 [workspace.dependencies]
-sc-config = { version = "0.6.0" }
-sc-transport = { version = "0.6.0" }
-sc-command = { version = "0.6.0" }
-sc-runtime = { version = "0.6.0" }
-sc-storage = { version = "0.6.0" }
-sc-runtime-db-sqlx = { version = "0.6.0", default-features = false }
-sc-runtime-db-sqlite = { version = "0.6.0" }
+sc-config = { version = "0.7.0" }
+sc-transport = { version = "0.7.0" }
+sc-command = { version = "0.7.0" }
+sc-runtime = { version = "0.7.0" }
+sc-storage = { version = "0.7.0" }
+sc-runtime-db-sqlx = { version = "0.7.0", default-features = false }
+sc-runtime-db-sqlite = { version = "0.7.0" }
 sc-observability = { version = "=1.5.0" }
 sc-observability-types = { version = "=1.5.0" }
 serde = { version = "1", features = ["derive"] }

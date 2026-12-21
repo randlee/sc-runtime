@@ -155,5 +155,26 @@ fn canonical_event_shares_timestamp_with_diagnostic_and_validates_names() {
         )
         .is_none()
     );
-    assert!(super::event(service, "target", "bad action", Level::Info, None, None).is_none());
+    assert!(
+        super::event(
+            service.clone(),
+            "target",
+            "bad action",
+            Level::Info,
+            None,
+            None
+        )
+        .is_none()
+    );
+    assert!(
+        super::event(
+            service,
+            "target",
+            "action",
+            Level::Info,
+            Some("outcome invalid"),
+            None
+        )
+        .is_none()
+    );
 }

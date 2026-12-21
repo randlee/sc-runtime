@@ -11,10 +11,12 @@ use store_adaptor::{Rollup, TableFlags, copy_shared_rows};
 #[path = "../../schema/tests/common/mod.rs"]
 mod schema_membership;
 
-fn template_membership() -> Membership {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../schema/membership.toml");
-    let text = std::fs::read_to_string(path).expect("membership.toml");
-    schema_membership::membership_from_toml(&text).expect("membership")
+fn asymmetric_membership() -> Membership {
+    Membership::try_new(vec!["widgets".into()], BTreeMap::from([
+        ("sqlite".into(), EngineMembership::new(vec!["local_notes".into()], vec!["widgets.host_id".into()])),
+        ("postgres".into(), EngineMembership::new(vec!["remote_audit".into()], Vec::new())),
+        ("mysql".into(), EngineMembership::new(vec!["remote_audit".into()], Vec::new())),
+    ])).expect("asymmetric membership")
 }
 
 struct MemoryStore {
@@ -165,8 +167,17 @@ impl Rollup for SeenColumns {
 }
 
 #[test]
-fn table_flags_follow_membership_toml() {
-    let membership = template_membership();
+fn template_membership_agrees_with_the_shared_widget_layout() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../schema/membership.toml");
+    let text = std::fs::read_to_string(path).expect("membership.toml");
+    let membership = schema_membership::membership_from_toml(&text).expect("membership");
+    assert_eq!(membership.shared(), &["widgets".to_owned()]);
+    assert!(membership.only_in().is_empty());
+}
+
+#[test]
+fn table_flags_follow_asymmetric_membership() {
+    let membership = asymmetric_membership();
     let flags = TableFlags::from_membership(&membership, "postgres").expect("flags");
     assert_eq!(flags.sqlite_only, vec!["local_notes".to_owned()]);
     assert_eq!(flags.remote_only, vec!["remote_audit".to_owned()]);
@@ -176,7 +187,7 @@ fn table_flags_follow_membership_toml() {
 
 #[test]
 fn mysql_remote_uses_the_same_one_sided_table() {
-    let membership = template_membership();
+    let membership = asymmetric_membership();
     let flags = TableFlags::from_membership(&membership, "mysql").expect("flags");
     assert_eq!(flags.sqlite_only, vec!["local_notes".to_owned()]);
     assert_eq!(flags.remote_only, vec!["remote_audit".to_owned()]);
@@ -279,7 +290,7 @@ async fn copy_shared_rows_moves_one_table_between_doubles() {
 
 #[tokio::test]
 async fn copy_shared_rows_refuses_one_sided_tables() {
-    let flags = TableFlags::from_membership(&template_membership(), "postgres").expect("flags");
+    let flags = TableFlags::from_membership(&asymmetric_membership(), "postgres").expect("flags");
     let source = MemoryStore::with_rows(vec![
         row("widgets", r#"{"id":"w1","name":"bolt"}"#),
         row("local_notes", r#"{"note":"keep"}"#),
@@ -385,7 +396,7 @@ async fn copy_shared_rows_rejects_a_source_over_the_pairing_bound() {
 
 #[tokio::test]
 async fn copy_shared_rows_writes_the_consumer_rollup() {
-    let flags = TableFlags::from_membership(&template_membership(), "postgres").expect("flags");
+    let flags = TableFlags::from_membership(&asymmetric_membership(), "postgres").expect("flags");
     let host = MemoryStore::with_rows(vec![
         row("widgets", r#"{"id":"w1","name":"bolt"}"#),
         row("widgets", r#"{"id":"w2","name":"nut"}"#),
@@ -423,7 +434,7 @@ async fn copy_shared_rows_writes_the_consumer_rollup() {
 
 #[tokio::test]
 async fn rollup_refuses_one_sided_tables_before_reading() {
-    let flags = TableFlags::from_membership(&template_membership(), "mysql").expect("flags");
+    let flags = TableFlags::from_membership(&asymmetric_membership(), "mysql").expect("flags");
     let host = MemoryStore::failing_read(StoreCode::Query, "should not be read");
     let remote = MemoryStore::failing_write(Vec::new(), StoreCode::Query, "should not be written");
     for table in ["local_notes", "remote_audit"] {
@@ -440,7 +451,7 @@ async fn rollup_refuses_one_sided_tables_before_reading() {
 
 #[tokio::test]
 async fn move_paths_pass_one_sided_columns_to_rollup() {
-    let flags = TableFlags::from_membership(&template_membership(), "postgres").expect("flags");
+    let flags = TableFlags::from_membership(&asymmetric_membership(), "postgres").expect("flags");
     assert_eq!(flags.column_on_one_side, vec!["widgets.host_id".to_owned()]);
     let host = MemoryStore::with_rows(vec![row(
         "widgets",

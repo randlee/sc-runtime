@@ -1,0 +1,49 @@
+{
+  "driver": {
+    "name": "sqlite"
+  },
+  "name": "widgets",
+  "tables": [
+    {
+      "columns": [
+        {
+          "comment": "Stable widget identifier.",
+          "name": "id",
+          "nullable": false,
+          "type": "TEXT"
+        },
+        {
+          "comment": "Human-readable widget name.",
+          "name": "name",
+          "nullable": false,
+          "type": "TEXT"
+        }
+      ],
+      "comment": "Widgets stored by the application.",
+      "constraints": [
+        {
+          "columns": [
+            "id"
+          ],
+          "def": "PRIMARY KEY (id)",
+          "name": "sqlite_autoindex_widgets_1",
+          "table": "widgets",
+          "type": "PRIMARY KEY"
+        }
+      ],
+      "def": "CREATE TABLE widgets (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL)",
+      "indexes": [
+        {
+          "columns": [
+            "id"
+          ],
+          "def": "PRIMARY KEY (id)",
+          "name": "sqlite_autoindex_widgets_1",
+          "table": "widgets"
+        }
+      ],
+      "name": "widgets",
+      "type": "table"
+    }
+  ]
+}

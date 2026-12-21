@@ -48,19 +48,11 @@ class MontyExampleTests(unittest.TestCase):
         OwnedProcessTests().witness(False, runner=run_generation)
 
     def test_manifest_inventory_and_default_off_features(self):
-        for name in ("Cargo.toml", "workspace.template.toml"):
-            dependencies = tomllib.loads((ROOT / "template" / name).read_text())[
-                "workspace"
-            ]["dependencies"]
-            self.assertEqual(
-                {name for name in dependencies if name in INTERNAL}, INTERNAL
-            )
-            for name in ("sc-observability", "sc-observability-types"):
-                self.assertEqual(dependencies[name]["version"], "=1.5.0")
         with tempfile.TemporaryDirectory(
             prefix="runtime-default-features-"
         ) as temporary:
             base = Path(temporary)
+            workspaces = [ROOT / "template/Cargo.toml"]
             for db in ("none", "sqlite"):
                 values = base / f"{db}.toml"
                 values.write_text(
@@ -68,11 +60,20 @@ class MontyExampleTests(unittest.TestCase):
                 )
                 app = base / db
                 cargo_generate(ROOT, app, "default-off-probe", values)
+                workspaces.append(app / "Cargo.toml")
                 manifest = tomllib.loads((app / "crates/daemon/Cargo.toml").read_text())
                 self.assertNotIn("cron", manifest["features"]["default"])
                 self.assertNotIn("monty", manifest["features"])
                 for package in ("sc-cron", "sc-invoke", "monty-invoke"):
                     self.assertIs(manifest["dependencies"][package]["optional"], True)
+            for workspace in workspaces:
+                with self.subTest(workspace=workspace):
+                    dependencies = tomllib.loads(workspace.read_text())["workspace"][
+                        "dependencies"
+                    ]
+                    self.assertEqual(INTERNAL.intersection(dependencies), INTERNAL)
+                    for name in ("sc-observability", "sc-observability-types"):
+                        self.assertEqual(dependencies[name]["version"], "=1.5.0")
         for path in (ROOT / "template/crates").glob("*/Cargo.toml"):
             if path.parent.name != "daemon":
                 sections = re.findall(

@@ -181,7 +181,9 @@ class WizardContractTests(unittest.TestCase):
         self.assertIsNotNone(project)
         self.assertNotIn("value=", project.group(0))
 
-        option_tags = re.findall(r'<option value="([^"]+)"([^>]*)>', options)
+        db_select = re.search(r'<select id="db".*?</select>', options, re.DOTALL)
+        self.assertIsNotNone(db_select)
+        option_tags = re.findall(r'<option value="([^"]+)"([^>]*)>', db_select.group(0))
         self.assertEqual(
             [value for value, _attrs in option_tags],
             schema["properties"]["db"]["enum"],
@@ -253,7 +255,7 @@ class WizardContractTests(unittest.TestCase):
             schema["properties"]["db"]["default"],
         )
         self.assertNotIn("x-v01-reserved", json.dumps(schema))
-        self.assertEqual(schema["x-schema-version"], 2)
+        self.assertEqual(schema["x-schema-version"], 3)
 
     def test_just_new_forwards_arguments(self):
         text = (ROOT / "Justfile").read_text(encoding="utf-8")

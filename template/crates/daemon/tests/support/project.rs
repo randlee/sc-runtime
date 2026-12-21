@@ -1,0 +1,80 @@
+//! Real generated app stores for registration and response tests.
+
+use serde_json::Value;
+
+pub(super) struct Project {
+    pub stores: service::Stores,
+    #[cfg(feature = "cron")]
+    pub cron: daemon::cron::Scheduler,
+    _instance: tempfile::TempDir,
+}
+
+impl Project {
+    pub async fn serve(
+        &self,
+    ) -> Result<sc_runtime::testing::DaemonFixture, Box<dyn std::error::Error>> {
+        let stores = daemon::composition::RuntimeStores::new(
+            self.stores.clone(),
+            #[cfg(feature = "cron")]
+            Some(self.cron.clone()),
+        )?;
+        let app = sc_transport::AppName::new(daemon::APP_NAME)?;
+        let mut config = sc_runtime::DaemonConfig::default();
+        config.endpoint_flag = Some("tcp:127.0.0.1:0".into());
+        Ok(sc_runtime::testing::DaemonFixture::start_with(
+            daemon::composition::wire(
+                sc_runtime::Daemon::builder(&app, &config)
+                    .stores(move || async move { Ok(stores) }),
+            ),
+            || async {},
+        )
+        .await?)
+    }
+
+    pub async fn open() -> Result<Option<Self>, Box<dyn std::error::Error>> {
+        let instance = tempfile::tempdir()?;
+        let mut defaults: Value =
+            serde_json::from_str(include_str!("../../../../config/default.json"))?;
+        for field in ["database", "remote_database"] {
+            let variable = defaults[field].as_str().and_then(|dsn| {
+                if dsn.starts_with("postgres://") {
+                    Some(("POSTGRES_DATABASE_URL", "REQUIRE_POSTGRES"))
+                } else if dsn.starts_with("mysql://") {
+                    Some(("MYSQL_DATABASE_URL", "REQUIRE_MYSQL"))
+                } else {
+                    None
+                }
+            });
+            if let Some((variable, required)) = variable {
+                match std::env::var(variable) {
+                    Ok(url) => defaults[field] = Value::String(url),
+                    Err(_) if std::env::var(required).as_deref() == Ok("1") => {
+                        return Err(format!("{variable} not set; required by {required}").into());
+                    }
+                    Err(_) => {
+                        eprintln!("{variable} not set; skipping live API response check");
+                        return Ok(None);
+                    }
+                }
+            }
+        }
+        let mut config: daemon::AppConfig = serde_json::from_value(defaults)?;
+        config.daemon.transport.instance_root = Some(instance.path().to_path_buf());
+        let app = sc_transport::AppName::new(daemon::APP_NAME)?;
+        let stores = daemon::open_stores(daemon::store_targets(&config, &app)?).await?;
+        #[cfg(feature = "cron")]
+        let cron = daemon::cron::open(
+            &config.cron,
+            stores.sqlite_database(),
+            std::sync::Arc::new(
+                sc_command::observability::NoopCanonicalLog::named_or_default(daemon::APP_NAME),
+            ),
+        )?;
+        Ok(Some(Self {
+            stores,
+            #[cfg(feature = "cron")]
+            cron,
+            _instance: instance,
+        }))
+    }
+}

@@ -12,6 +12,11 @@
 {% elsif db == "sqlite" %}
   "database": "widgets.db",
 {% endif %}
+{% if ui != "none" %}
+  "ui_dir": "../ui/dist",
+  "endpoint": "tcp:127.0.0.1:{{port}}",
+  "allowed_hosts": ["localhost", "127.0.0.1", "[::1]"],
+{% endif %}
   "logging": {
     "enableConsoleSink": true,
     "enableFileSink": true

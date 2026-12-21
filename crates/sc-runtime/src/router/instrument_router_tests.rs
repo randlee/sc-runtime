@@ -56,11 +56,11 @@ async fn public_helper_applies_timeout_tracking_logging_and_cancellation() {
             }
         }),
     );
-    let (_stop, shutdown) = tokio::sync::watch::channel(false);
+    let shutdown = tokio_util::sync::CancellationToken::new();
     let limit = Duration::from_millis(50);
     let router = with_request_tracking(
         with_request_timeout(router, limit, shutdown, Duration::from_secs(1)),
-        RequestMetrics::new(),
+        RequestMetrics::default(),
         shared_logger,
     );
 
@@ -78,7 +78,7 @@ async fn public_helper_applies_timeout_tracking_logging_and_cancellation() {
     }
 
     tokio::time::advance(limit).await;
-    let response = tokio::time::timeout(Duration::from_secs(1), &mut request)
+    let response = tokio::time::timeout(crate::constants::HANG_GUARD, &mut request)
         .await
         .expect("timeout response is bounded")
         .expect("router service succeeds");
@@ -95,7 +95,7 @@ async fn public_helper_applies_timeout_tracking_logging_and_cancellation() {
         .expect("bounded response body");
     let envelope: serde_json::Value = serde_json::from_slice(&body).expect("JSON envelope");
     assert_eq!(envelope["error"]["code"], "RUNTIME.REQUEST_TIMEOUT");
-    tokio::time::timeout(Duration::from_secs(1), cancelled_rx)
+    tokio::time::timeout(crate::constants::HANG_GUARD, cancelled_rx)
         .await
         .expect("handler cancellation is bounded")
         .expect("handler future was dropped");
