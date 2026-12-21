@@ -3,8 +3,10 @@ name: Registry consumer
 # Post-publication proof that a project generated from a release tag builds,
 # tests and runs its UI using only crates.io and npm. `just new --release`
 # skips the checkout [patch.crates-io] and the file: rewrite of sc-runtime-ui,
-# so every sc-runtime dependency resolves from the registries. Run it after
-# every channel of the release has published.
+# so every sc-runtime dependency resolves from the registries.
+#
+# Consumer: the publisher dispatches it with the release tag once every channel
+# has published. Gate: a release (0.7.0 first) is not done until this is green.
 
 on:
   workflow_dispatch:
@@ -99,19 +101,6 @@ jobs:
           SC_RUNTIME_RELEASE: '1'
         run: just new "$RUNNER_TEMP/app" --var-file "wizard/fixtures/${{ matrix.fixture }}" --release
 
-      - name: Reject checkout substitutes
-        working-directory: ${{ runner.temp }}/app
-        run: |
-          set -euo pipefail
-          if grep -q '^\[patch\.crates-io\]' Cargo.toml; then
-            echo 'RELEASE.CHECKOUT_PATCH: generated Cargo.toml patches crates.io' >&2
-            exit 1
-          fi
-          if [[ -f ui/package.json ]] && grep -q '"sc-runtime-ui": "file:' ui/package.json; then
-            echo 'RELEASE.CHECKOUT_PATCH: generated ui/package.json uses a file: sc-runtime-ui' >&2
-            exit 1
-          fi
-
       - name: Consumer recipes
         working-directory: ${{ runner.temp }}/app
         run: |
@@ -121,6 +110,12 @@ jobs:
           just test
           just build-cli
           just build-daemon
+
+      # After the recipes: Cargo.lock and ui/package-lock.json now exist.
+      - name: Require exact, unyanked registry resolution
+        env:
+          TAG: ${{ inputs.tag }}
+        run: python3 scripts/check_registry_consumer.py "$RUNNER_TEMP/app" "${TAG#v}"
 
       - name: Install Playwright browser
         if: contains(matrix.fixture, 'ui')
