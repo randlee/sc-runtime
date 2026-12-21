@@ -31,4 +31,4 @@ export SC_DESKTOP_BINARY="$target_dir/debug/{{project-name}}-desktop"
 # tauri-driver emits no readiness event; trace the drivers' actual listen calls.
 # smoke_driver.py detaches strace once both drivers listen, so the desktop app
 # and its daemon start untraced (a traced start took about 26 s in CI).
-exec timeout 1800s xvfb-run -a python3 "$(dirname "$0")/smoke_driver.py"
+exec timeout 420s xvfb-run -a python3 "$(dirname "$0")/smoke_driver.py"

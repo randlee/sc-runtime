@@ -1,9 +1,9 @@
 """Desktop smoke teardown ends every process that holds the driver's pipe."""
 
-import importlib.util
 import subprocess
 import sys
 import threading
+import types
 import unittest
 from pathlib import Path
 
@@ -25,9 +25,9 @@ child.wait()
 
 
 def load_driver():
-    spec = importlib.util.spec_from_file_location("smoke_driver", DRIVER)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    # Loading template source must not leave bytecode for cargo-generate to render.
+    module = types.ModuleType("smoke_driver")
+    exec(compile(DRIVER.read_bytes(), str(DRIVER), "exec"), module.__dict__)
     return module
 
 

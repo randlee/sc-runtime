@@ -2,6 +2,7 @@
 
 import os
 import re
+import select
 import signal
 import socket
 import subprocess
@@ -20,16 +21,17 @@ def select_ports():
             sock.close()
 
 
-# Failure-only bounds, each well inside the step's `timeout 1800s`; a correct
+# Failure-only bounds, each well inside the step's `timeout 420s`; a correct
 # run ends on events long before any of them and never depends on their values.
-READY_BOUND = 120
-NODE_BOUND = 900
+READY_BOUND = 60
+NODE_BOUND = 300
+DETACH_BOUND = 10
 
 
 def stop(driver, reader):
-    # strace leads its own session (start_new_session); tauri-driver,
-    # WebKitWebDriver and the desktop app stay in that process group even after
-    # strace detaches, so killing the group ends them all. A survivor would keep
+    # tauri-driver leads its own session (strace -D preserves its parent).
+    # WebKitWebDriver, the tracer and the app share that process group,
+    # so killing the group ends them all. A survivor would keep
     # the pipe open and hang reader.join().
     try:
         os.killpg(driver.pid, signal.SIGKILL)
@@ -39,12 +41,36 @@ def stop(driver, reader):
     reader.join()
 
 
+def detach(driver):
+    # With -D the Popen child is tauri-driver; its tracer is a grandchild.
+    # Interrupting a launcher strace kills the drivers it started.
+    with open(f"/proc/{driver.pid}/status", encoding="utf-8") as status:
+        tracer = next(
+            (int(line.split()[1]) for line in status if line.startswith("TracerPid:")),
+            0,
+        )
+    if not tracer:
+        sys.exit("DESKTOP.SMOKE_TRACER_MISSING: driver has no tracer at readiness")
+    # Wait for the tracer's exit event before starting the app, so its sandbox
+    # never inherits a tracer. No polling or guessed delay is involved.
+    tracer_fd = os.pidfd_open(tracer)
+    try:
+        os.kill(tracer, signal.SIGINT)
+        if not select.select([tracer_fd], [], [], DETACH_BOUND)[0]:
+            sys.exit("DESKTOP.SMOKE_DETACH_HUNG: tracer did not exit")
+    finally:
+        os.close(tracer_fd)
+
+
 def main():
     while True:
         port, native_port = select_ports()
         driver = subprocess.Popen(
             [
                 "strace",
+                "-D",
+                "-I",
+                "1",  # A daemonized tracer otherwise ignores SIGINT.
                 "-f",
                 "-yy",
                 "-e",
@@ -113,12 +139,8 @@ def main():
                 file=sys.stderr,
             )
             continue
-        # Readiness is known; detach strace (SIGINT makes it release every
-        # tracee) so the desktop app and its daemon start untraced. A traced
-        # start took about 26 s in CI.
-        driver.send_signal(signal.SIGINT)
-        driver.wait()
         try:
+            detach(driver)
             env = dict(os.environ, SC_WEBDRIVER_PORT=str(port))
             try:
                 subprocess.run(

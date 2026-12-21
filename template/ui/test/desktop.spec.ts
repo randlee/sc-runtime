@@ -11,7 +11,7 @@ const driverUrl = new URL(`http://127.0.0.1:${driverPort}/`);
 const elementKey = 'element-6066-11e4-a52e-4f735466cecf';
 // Failure-only bound for one WebDriver request or in-page wait. Correct runs
 // finish on events; this only turns a hang into a named failure.
-const requestBound = 300_000;
+const requestBound = 120_000;
 
 async function driverRequest(method: string, route: string, body?: unknown) {
   const response = await fetch(new URL(route.replace(/^\/+/, ''), driverUrl), {
@@ -58,7 +58,7 @@ test(
   // Every wait below is event-driven (session creation returns once the window
   // exists; waitFor resolves on a DOM mutation). This bound is a hang backstop
   // only and never decides a correct run.
-  { timeout: 600_000 },
+  { timeout: 300_000 },
   async () => {
     const application = process.env.SC_DESKTOP_BINARY;
     assert.ok(application, 'SC_DESKTOP_BINARY must name the built desktop executable');
