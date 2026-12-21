@@ -327,7 +327,10 @@ where
             let endpoint = resolve_endpoint(&app, &config, &root)?;
             let signals = shutdown::install(control.listen_for_signals).await?;
             let drain = shutdown.child_token();
-            let stopping = shutdown::wait(signals, shutdown);
+            let signal = shutdown::wait(signals, shutdown.clone());
+            #[cfg(test)]
+            let signal = tests::controlled_signal(signal, control.signal_test.take());
+            let stopping = cancel_on_stop(shutdown, signal);
             tokio::pin!(stopping);
             let (router, listener) = async {
                 *retained_instance = Some(lock::acquire(&root)?);
@@ -369,6 +372,11 @@ where
         drop(logger);
         result
     }
+}
+
+async fn cancel_on_stop(token: CancellationToken, stop: impl Future<Output = ()>) {
+    stop.await;
+    token.cancel();
 }
 
 async fn serve(
@@ -465,6 +473,17 @@ fn resolve_endpoint(
 
 #[cfg(test)]
 mod tests {
+    pub(super) async fn controlled_signal(
+        signal: impl Future<Output = ()>,
+        injected: Option<tokio::sync::oneshot::Receiver<()>>,
+    ) {
+        if let Some(injected) = injected {
+            injected.await.expect("controlled signal delivered");
+        } else {
+            signal.await;
+        }
+    }
+
     use super::{AppName, CancellationToken, Daemon, DaemonConfig};
     use std::sync::Arc;
     use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -585,45 +604,68 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn early_signal_drains_mount_without_cancelling_application_token() {
-        let shutdown = CancellationToken::new();
-        let drain = shutdown.child_token();
-        let task = tokio::spawn(drain.child_token().cancelled_owned());
-        let bound = Arc::new(AtomicBool::new(false));
-        let bound_receipt = bound.clone();
-        let mut control = super::RunControl::production();
-        control.on_bound = Some(Box::new(move |_| {
-            assert!(!bound_receipt.swap(true, Ordering::SeqCst));
-        }));
-        let (signal, signalled) = oneshot::channel();
-        // Inject a signal already observed during startup, before binding.
-        signal.send(()).unwrap();
-        let stopping = async { signalled.await.unwrap() };
-        let listener =
-            sc_transport::bind(&sc_transport::Endpoint::Tcp("127.0.0.1:0".parse().unwrap()))
-                .await
-                .unwrap();
-        tokio::time::timeout(crate::constants::HANG_GUARD, async {
-            super::serve(
-                axum::Router::new(),
-                listener,
-                &mut control,
-                stopping,
-                Arc::new(super::NoopCanonicalLog::named_or_default(
-                    "startup-signal-test",
-                )),
-                drain.clone(),
-                Vec::new(),
-            )
+    async fn early_signal_drains_mount_and_cancels_application_token() {
+        for before_bind in [true, false] {
+            let root = tempfile::tempdir().unwrap();
+            let mut config = DaemonConfig {
+                endpoint_flag: Some("tcp:127.0.0.1:0".into()),
+                ..DaemonConfig::default()
+            };
+            config.transport.instance_root = Some(root.path().to_owned());
+            let app = AppName::new("startup-signal-test").unwrap();
+            let shutdown = CancellationToken::new();
+            let (signal, signalled) = oneshot::channel();
+            let mut signal = Some(signal);
+            let (mounted, task) = oneshot::channel();
+            let mut builder = Daemon::builder(&app, &config)
+                .stores(|| async { Ok(()) })
+                .routes(|()| OpenApiRouter::new())
+                .shutdown_on(shutdown.clone());
+            builder.control.listen_for_signals = false;
+            builder.control.signal_test = Some(signalled);
+            builder.mount = Some(Box::new(move |router, (), drain| {
+                let child = tokio::spawn(drain.child_token().cancelled_owned());
+                mounted.send((drain, child)).unwrap();
+                router
+            }));
+            let bound = Arc::new(AtomicBool::new(false));
+            let bound_receipt = bound.clone();
+            let shutdown_at_bound = shutdown.clone();
+            let shutdown_at_cleanup = shutdown.clone();
+            if before_bind {
+                signal.take().unwrap().send(()).unwrap();
+            }
+            tokio::time::timeout(crate::constants::HANG_GUARD, async {
+                builder
+                    .run_with_cleanup_and_bound(
+                        move |_| {
+                            assert!(
+                                !shutdown_at_bound.is_cancelled(),
+                                "early signal waits for bind"
+                            );
+                            assert!(!bound_receipt.swap(true, Ordering::SeqCst));
+                            if let Some(signal) = signal {
+                                signal.send(()).expect("signal after bind");
+                            }
+                        },
+                        || async {
+                            assert!(
+                                shutdown_at_cleanup.is_cancelled(),
+                                "signal cancels before cleanup"
+                            );
+                        },
+                    )
+                    .await
+                    .unwrap();
+                let (drain, child) = task.await.expect("mount ran");
+                child.await.expect("mount task cancelled");
+                assert!(drain.is_cancelled());
+            })
             .await
-            .unwrap();
-            task.await.unwrap();
-        })
-        .await
-        .expect("early signal drains the mount task");
-        assert!(bound.load(Ordering::SeqCst));
-        assert!(!shutdown.is_cancelled());
-        assert!(drain.is_cancelled());
+            .expect("early signal drains the mount task");
+            assert!(bound.load(Ordering::SeqCst));
+            assert!(shutdown.is_cancelled());
+        }
     }
 
     #[test]

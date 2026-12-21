@@ -551,6 +551,69 @@ mod startup_tests {
     }
 
     #[cfg(feature = "cron")]
+    #[tokio::test]
+    async fn shutdown_after_bound_cancels_and_joins_cron_before_run_returns() {
+        struct SqliteLog;
+        impl sc_runtime_db_sqlite::SqliteObservability for SqliteLog {
+            fn emit(
+                &self,
+                _: sc_runtime_db_sqlite::SqliteObservabilityEvent,
+            ) -> Result<(), sc_storage::StorageError> {
+                Ok(())
+            }
+        }
+
+        let database = sc_runtime_db_sqlite::SharedDb::open_in_memory_with_observability(
+            std::sync::Arc::new(SqliteLog),
+        )
+        .expect("application database");
+        let cron = crate::cron::open(
+            &serde_json::Value::Null,
+            database,
+            std::sync::Arc::new(
+                sc_command::observability::NoopCanonicalLog::named_or_default(crate::APP_NAME),
+            ),
+        )
+        .expect("cron scheduler");
+        let shutdown = tokio_util::sync::CancellationToken::new();
+        let cancel = shutdown.child_token();
+        let worker_cancel = cancel.clone();
+        let worker = tokio::spawn(async move {
+            let result = cron.run(worker_cancel.clone()).await;
+            assert!(worker_cancel.is_cancelled(), "cron exits on cancellation");
+            result
+        });
+        let join = tokio::spawn(super::join_cron_after_cancel(cancel.clone(), worker));
+        let root = tempfile::tempdir().unwrap();
+        let app = sc_transport::AppName::new(crate::APP_NAME).unwrap();
+        let mut config = sc_runtime::DaemonConfig::default();
+        config.endpoint_flag = Some("tcp:127.0.0.1:0".into());
+        config.transport.instance_root = Some(root.path().to_owned());
+        let (bound, ready) = tokio::sync::oneshot::channel();
+        let run = sc_runtime::Daemon::builder(&app, &config)
+            .stores(|| async { Ok(()) })
+            .routes(|()| utoipa_axum::router::OpenApiRouter::new())
+            .shutdown_on(shutdown.clone())
+            .run_with_cleanup_and_bound(
+                move |_| bound.send(()).expect("bound receipt"),
+                || async {
+                    assert!(cancel.is_cancelled(), "cron cancelled before cleanup");
+                    assert_eq!(join.await.expect("cron joined before run returns"), None);
+                },
+            );
+        tokio::time::timeout(crate::hang_guard::HANG_GUARD, async {
+            let cancellation = async {
+                ready.await.expect("real daemon bound");
+                shutdown.cancel();
+            };
+            let (result, ()) = tokio::join!(run, cancellation);
+            result.expect("runtime shutdown and cron cleanup");
+        })
+        .await
+        .expect("daemon and cron stop");
+    }
+
+    #[cfg(feature = "cron")]
     #[tokio::test(start_paused = true)]
     async fn cron_join_deadline_runs_during_daemon_drain() {
         use std::future::Future;
