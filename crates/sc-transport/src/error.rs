@@ -293,7 +293,10 @@ impl TransportError {
         }
     }
 
-    #[cfg_attr(all(unix, not(test)), allow(dead_code))]
+    #[cfg_attr(
+        all(unix, not(test)),
+        expect(dead_code, reason = "Windows default endpoint error")
+    )]
     pub(crate) fn missing_tcp_port() -> Self {
         Self::MissingTcpPort {
             code: CODE_MISSING_TCP_PORT,
