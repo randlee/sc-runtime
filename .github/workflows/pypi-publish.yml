@@ -30,12 +30,12 @@ concurrency:
 
 jobs:
   verify-release:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     outputs:
       pypi_config: ${{ steps.config.outputs.config }}
       python_upload_tool: ${{ steps.config.outputs.python_upload_tool }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           ref: ${{ inputs.tag }}
       - uses: ./.github/actions/verify-published-release
@@ -54,10 +54,10 @@ jobs:
 
   publish:
     needs: verify-release
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     environment: ${{ inputs.target == 'production' && 'pypi' || 'testpypi' }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           ref: ${{ inputs.tag }}
       - name: Download Python assets from the published GitHub Release
@@ -94,7 +94,7 @@ jobs:
           key = "test_repository" if os.environ["PUBLISH_TARGET"] == "testpypi" else "production_repository"
           print(f"PYPI_REPOSITORY={config[key]}")
           PY
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.11'
       - name: Install maturin

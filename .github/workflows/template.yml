@@ -25,7 +25,7 @@ on:
       - "evidence/*"
       - "triage/*"
   push:
-    branches: [develop, main, "integrate/**"]
+    branches: [develop, main]
     tags:
       - "v*"
 
@@ -44,7 +44,7 @@ jobs:
     outputs:
       runtime: ${{ steps.scope.outputs.runtime }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
 
@@ -70,13 +70,20 @@ jobs:
       names: ${{ steps.list.outputs.names }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: List wizard fixtures
         id: list
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
         run: |
           set -euo pipefail
-          names=$(python3 -c 'import json, pathlib; print(json.dumps(sorted(path.name for path in pathlib.Path("wizard/fixtures").glob("*.json"))))')
+          if [[ "$EVENT_NAME" == pull_request && "$BASE_REF" == wave/* ]]; then
+            names='["sqlite-ui-web.json","postgres.json","sqlite-mcp.json"]'
+          else
+            names=$(python3 -c 'import json, pathlib; print(json.dumps(sorted(path.name for path in pathlib.Path("wizard/fixtures").glob("*.json"))))')
+          fi
           echo "names=$names" >> "$GITHUB_OUTPUT"
 
   generate:
@@ -119,10 +126,10 @@ jobs:
       REQUIRE_MYSQL: ${{ contains(matrix.fixture, 'mysql') && '1' || '0' }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Install Rust
-        uses: dtolnay/rust-toolchain@1.98.1
+        uses: dtolnay/rust-toolchain@7b25afce168f9439cf99dd4cfba0408820bf4d63 # 1.98.1
         with:
           components: rustfmt, clippy
 
@@ -134,22 +141,6 @@ jobs:
       - name: Install jsonschema
         run: python3 -m pip install -r requirements-generation.txt
 
-      - name: Install cargo-generate
-        run: |
-          set -euo pipefail
-          mkdir -p "$HOME/.local/bin"
-          arch="$(uname -m)"
-          case "$arch" in
-            x86_64) target="x86_64-unknown-linux-gnu" ;;
-            aarch64) target="aarch64-unknown-linux-gnu" ;;
-            *) echo "unsupported runner arch: $arch" >&2; exit 1 ;;
-          esac
-          url="https://github.com/cargo-generate/cargo-generate/releases/download/v0.25.1/cargo-generate-v0.25.1-${target}.tar.gz"
-          curl -fsSL "$url" | tar xz -C "$HOME/.local/bin" cargo-generate
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-          export PATH="$HOME/.local/bin:$PATH"
-          cargo generate --version | grep -F '0.25.1'
-
       - name: Restore Rust builds and generation tool
         uses: ./.github/actions/rust-build-cache
         with:
@@ -158,7 +149,7 @@ jobs:
 
       - name: Install Node for UI fixtures
         if: contains(matrix.fixture, 'ui')
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
 
@@ -245,30 +236,13 @@ jobs:
 
       - name: Checkout
         if: ${{ needs.ci-scope.outputs.runtime == 'true' }}
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Install Rust
         if: ${{ needs.ci-scope.outputs.runtime == 'true' }}
-        uses: dtolnay/rust-toolchain@1.98.1
+        uses: dtolnay/rust-toolchain@7b25afce168f9439cf99dd4cfba0408820bf4d63 # 1.98.1
         with:
           components: rustfmt, clippy
-
-      - name: Install cargo-generate
-        if: ${{ needs.ci-scope.outputs.runtime == 'true' }}
-        run: |
-          set -euo pipefail
-          mkdir -p "$HOME/.local/bin"
-          arch="$(uname -m)"
-          case "$arch" in
-            x86_64) target="x86_64-unknown-linux-gnu" ;;
-            aarch64) target="aarch64-unknown-linux-gnu" ;;
-            *) echo "unsupported runner arch: $arch" >&2; exit 1 ;;
-          esac
-          url="https://github.com/cargo-generate/cargo-generate/releases/download/v0.25.1/cargo-generate-v0.25.1-${target}.tar.gz"
-          curl -fsSL "$url" | tar xz -C "$HOME/.local/bin" cargo-generate
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-          export PATH="$HOME/.local/bin:$PATH"
-          cargo generate --version | grep -F '0.25.1'
 
       - name: Restore plain generation builds
         if: ${{ needs.ci-scope.outputs.runtime == 'true' }}
@@ -310,8 +284,8 @@ jobs:
     env:
       SC_RUNTIME_GHA_EPHEMERAL_SIGNAL_TEST: '1'
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@1.98.1
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: dtolnay/rust-toolchain@7b25afce168f9439cf99dd4cfba0408820bf4d63 # 1.98.1
         with:
           components: rustfmt, clippy
       - name: Install just
@@ -328,14 +302,6 @@ jobs:
         run: |
           set -euo pipefail
           python3 -m pip install -r requirements-generation.txt
-          mkdir -p "$HOME/.local/bin"
-          arch="$(uname -m)"
-          case "$arch" in
-            x86_64) target="x86_64-unknown-linux-gnu" ;;
-            aarch64) target="aarch64-unknown-linux-gnu" ;;
-            *) echo "unsupported runner arch: $arch" >&2; exit 1 ;;
-          esac
-          curl -fsSL "https://github.com/cargo-generate/cargo-generate/releases/download/v0.25.1/cargo-generate-v0.25.1-${target}.tar.gz" | tar xz -C "$HOME/.local/bin" cargo-generate
       - name: Exercise real daemon signals
         run: just test lifecycle-signal
       - name: sccache stats

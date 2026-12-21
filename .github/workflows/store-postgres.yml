@@ -25,7 +25,7 @@ on:
       - "evidence/*"
       - "triage/*"
   push:
-    branches: [develop, main, "integrate/**"]
+    branches: [develop, main]
 
 permissions:
   contents: read
@@ -47,7 +47,7 @@ concurrency:
 jobs:
   live:
     name: store-postgres live SQL
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     services:
       postgres:
@@ -69,10 +69,10 @@ jobs:
       REQUIRE_POSTGRES: "1"
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Install Rust
-        uses: dtolnay/rust-toolchain@1.98.1
+        uses: dtolnay/rust-toolchain@7b25afce168f9439cf99dd4cfba0408820bf4d63 # 1.98.1
 
       - name: Resolve runtime crates from checkout
         run: python3 scripts/new_project.py --patch-checkout template
