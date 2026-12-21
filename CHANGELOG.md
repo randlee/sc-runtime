@@ -7,6 +7,28 @@ a minor bump may break the API). All published SDK crates share one version.
 
 Releases before 0.3.0 are described in `site/announcements/`.
 
+## [0.7.0] - Unreleased
+
+### Added
+
+- **Presentations:** generated projects can select a Vue browser UI, a Tauri
+  desktop shell, and an MCP App View. Shared screens call the same `AppClient`
+  port through HTTP, Tauri, or MCP adapters in the new `sc-runtime-ui` npm package.
+- **Desktop:** the new `sc-runtime-desktop` crate provides the Tauri operation
+  bridge and attaches to an existing daemon or hosts it with the same singleton
+  and shutdown rules.
+- **Template CI:** a combined SQLite, desktop, browser, and MCP App fixture runs
+  the consumer recipes and presentation smoke tests on hosted CI.
+
+### Changed
+
+- **Operations:** typed registration shares request schemas and response envelopes
+  across HTTP and MCP; the CLI uses the same operation names and input errors.
+- **Generation:** presentation dependencies and files are selected by `ui` and
+  `mcp_app`; projects without a presentation keep those dependencies out.
+- **Release:** all SDK crates move to `0.7.0`; `sc-runtime-desktop` publishes
+  after the existing crates, and `sc-runtime-ui` uses the npm release channel.
+
 ## [0.5.1] - Unreleased
 
 ### Changed

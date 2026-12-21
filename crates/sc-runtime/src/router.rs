@@ -9,6 +9,7 @@ use crate::constants::{
     DRAIN_TIMEOUT_RECOVERY, HEALTH, MCP, METRICS, OPENAPI, REQUEST_ID, REQUEST_TIMEOUT_BODY,
     REQUEST_TIMEOUT_RECOVERY,
 };
+use std::error::Error as _;
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
@@ -108,6 +109,17 @@ struct DeadlineCode {
     message: &'static str,
     recovery: &'static str,
 }
+
+const REQUEST_DEADLINE: DeadlineCode = DeadlineCode {
+    code: CODE_REQUEST_TIMEOUT,
+    message: REQUEST_TIMEOUT_BODY,
+    recovery: REQUEST_TIMEOUT_RECOVERY,
+};
+const DRAIN_DEADLINE: DeadlineCode = DeadlineCode {
+    code: CODE_DRAIN_TIMEOUT,
+    message: DRAIN_TIMEOUT_BODY,
+    recovery: DRAIN_TIMEOUT_RECOVERY,
+};
 
 /// Test-only expiry input: real-I/O tests retain production cancellation and cleanup.
 #[cfg(test)]
@@ -358,28 +370,36 @@ pub(crate) async fn invalid_input_envelopes(request: Request, next: Next) -> Res
         return response;
     }
     let (parts, body) = response.into_parts();
-    match to_bytes(body, crate::constants::INVALID_INPUT_BODY_LIMIT).await {
-        Ok(bytes) => {
-            let reason = parts.status.canonical_reason().unwrap_or("Client Error");
-            let message = if bytes.is_empty() {
-                reason.into()
-            } else {
-                String::from_utf8_lossy(&bytes)
-            };
-            Envelope::<()>::failure(OpError::from_code(
-                ErrorKind::InvalidInput,
-                sc_command::CODE_INPUT_INVALID,
-                message,
-            ))
-            .into_response()
+    let reason = parts.status.canonical_reason().unwrap_or("Client Error");
+    let bytes = match to_bytes(body, crate::constants::INVALID_INPUT_BODY_LIMIT).await {
+        Ok(bytes) => bytes,
+        Err(error)
+            if error
+                .source()
+                .is_some_and(|cause| cause.is::<http_body_util::LengthLimitError>()) =>
+        {
+            axum::body::Bytes::new()
         }
-        Err(error) => Response::from_parts(
-            parts,
-            Body::from_stream(futures_util::stream::once(async {
-                Err::<axum::body::Bytes, _>(error)
-            })),
-        ),
-    }
+        Err(error) => {
+            return Response::from_parts(
+                parts,
+                Body::from_stream(futures_util::stream::once(async {
+                    Err::<axum::body::Bytes, _>(error)
+                })),
+            );
+        }
+    };
+    let message = if bytes.is_empty() {
+        reason.into()
+    } else {
+        String::from_utf8_lossy(&bytes)
+    };
+    Envelope::<()>::failure(OpError::from_code(
+        ErrorKind::InvalidInput,
+        sc_command::CODE_INPUT_INVALID,
+        message,
+    ))
+    .into_response()
 }
 
 /// Replaces the router fallback after all explicit project/runtime routes are present.
@@ -493,7 +513,7 @@ async fn enforce_deadlines(
     {
         Ok(Some(response)) => response,
         // Dropping `handler` with this function cancels it. See [`with_request_timeout`].
-        Err(_elapsed) => request_timeout_response(),
+        Err(_elapsed) => deadline_response(REQUEST_DEADLINE),
         Ok(None) => {
             drain_handler(
                 handler,
@@ -545,40 +565,19 @@ async fn drain_handler(
     };
     match tokio::time::timeout_at(bound, handler).await {
         Ok(response) => response,
-        Err(_elapsed) if request_first => request_timeout_response(),
-        Err(_elapsed) => deadline_response(
-            CODE_DRAIN_TIMEOUT,
-            DRAIN_TIMEOUT_BODY,
-            DRAIN_TIMEOUT_RECOVERY,
-        ),
+        Err(_elapsed) if request_first => deadline_response(REQUEST_DEADLINE),
+        Err(_elapsed) => deadline_response(DRAIN_DEADLINE),
     }
 }
 
-fn request_timeout_response() -> Response {
-    deadline_response(
-        CODE_REQUEST_TIMEOUT,
-        REQUEST_TIMEOUT_BODY,
-        REQUEST_TIMEOUT_RECOVERY,
-    )
-}
-
 /// Failure envelope whose status comes only from [`ErrorKind::http_status_code`].
-///
-/// `recovery` is the wire `suggested_action`.
-fn deadline_response(
-    code: &'static str,
-    message: &'static str,
-    recovery: &'static str,
-) -> Response {
+fn deadline_response(row: DeadlineCode) -> Response {
     let mut response = Envelope::<()>::failure(
-        OpError::from_code(ErrorKind::Unavailable, code, message).with_suggestion(recovery),
+        OpError::from_code(ErrorKind::Unavailable, row.code, row.message)
+            .with_suggestion(row.recovery),
     )
     .into_response();
-    response.extensions_mut().insert(DeadlineCode {
-        code,
-        message,
-        recovery,
-    });
+    response.extensions_mut().insert(row);
     response
 }
 
@@ -621,7 +620,7 @@ mod tests {
     use tokio::sync::oneshot;
     use tower::ServiceExt;
 
-    use crate::constants::{HANG_GUARD, REQUEST_TIMEOUT};
+    use crate::constants::{HANDLER_TIMEOUT, HANG_GUARD};
 
     fn blocked_route() -> (axum::Router, oneshot::Receiver<()>, oneshot::Sender<()>) {
         let (entered, started) = oneshot::channel();
@@ -737,7 +736,7 @@ mod tests {
         let (router, mut started, release) = blocked_route();
         let router = with_request_timeout(
             router,
-            REQUEST_TIMEOUT,
+            HANDLER_TIMEOUT,
             shutdown_rx,
             crate::constants::DRAIN_TIMEOUT,
         );
@@ -763,7 +762,7 @@ mod tests {
             entered = &mut started => entered.expect("handler started"),
             response = &mut slow => panic!("controlled handler returned before expiry: {response:?}"),
         }
-        tokio::time::advance(REQUEST_TIMEOUT + Duration::from_secs(1)).await;
+        tokio::time::advance(HANDLER_TIMEOUT + Duration::from_secs(1)).await;
         let response = tokio::time::timeout(HANG_GUARD, slow)
             .await
             .expect("request completed")
@@ -830,7 +829,7 @@ mod tests {
         let (router, _started, release) = blocked_route();
         let router = with_request_timeout(
             router,
-            REQUEST_TIMEOUT,
+            HANDLER_TIMEOUT,
             shutdown,
             crate::constants::DRAIN_TIMEOUT + Duration::from_secs(1),
         );

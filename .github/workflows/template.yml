@@ -191,6 +191,23 @@ jobs:
           just build-cli
           just build-daemon
 
+      - name: Install Playwright browser
+        if: contains(matrix.fixture, 'ui')
+        working-directory: ${{ runner.temp }}/app
+        run: npm --prefix ui exec playwright -- install --with-deps chromium
+
+      - name: Build daemon for UI smoke test
+        if: contains(matrix.fixture, 'ui')
+        working-directory: ${{ runner.temp }}/app
+        run: cargo build -p widget-app-daemon
+
+      - name: UI smoke test
+        if: contains(matrix.fixture, 'ui')
+        working-directory: ${{ runner.temp }}/app
+        env:
+          SC_RUNTIME_EPHEMERAL_CI: "1"
+        run: npm --prefix ui run test:e2e
+
       - name: Native desktop smoke
         if: contains(matrix.fixture, 'ui-desktop')
         working-directory: ${{ runner.temp }}/app

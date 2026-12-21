@@ -225,7 +225,7 @@ async fn connect_ready(
                 return Err(probe_failure(err));
             }
         };
-    let health = tokio::time::timeout(STARTUP_BUDGET, client.get::<serde::de::IgnoredAny>(HEALTH));
+    let health = client.get::<serde::de::IgnoredAny>(HEALTH);
     #[cfg(test)]
     let health = async {
         let mut probe = probe;
@@ -241,19 +241,9 @@ async fn connect_ready(
         })
         .await
     };
-    let health = health.await;
-    match health {
-        Ok(Ok(_)) => {}
-        Ok(Err(error)) => {
-            let _ = owner.stop_and_join().await;
-            return Err(probe_failure(error));
-        }
-        Err(_) => {
-            let _ = owner.stop_and_join().await;
-            return Err(RuntimeError::serve_failed(format!(
-                "daemon did not serve /health within {STARTUP_BUDGET:?}"
-            )));
-        }
+    if let Err(error) = health.await {
+        let _ = owner.stop_and_join().await;
+        return Err(probe_failure(error));
     }
     Ok((endpoint, client))
 }

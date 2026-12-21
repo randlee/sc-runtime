@@ -311,12 +311,12 @@ exit 0
         self.stub("node", "#!/bin/sh\nexit 0\n")
         self.stub("npm", "#!/bin/sh\nexit 0\n")
         cases = (
-            ("none", False, []),
-            ("web", False, []),
-            ("web-desktop", False, ["just ui-install", "just ui-build"]),
-            ("web", True, ["just ui-install", "just ui-build"]),
+            ("none", False),
+            ("web", False),
+            ("web-desktop", False),
+            ("web", True),
         )
-        for ui, mcp_app, prebuild in cases:
+        for ui, mcp_app in cases:
             with self.subTest(ui=ui, mcp_app=mcp_app):
                 self.log.unlink(missing_ok=True)
                 answers = {**self.base, "ui": ui, "mcp_app": mcp_app}
@@ -337,7 +337,6 @@ exit 0
                     recipes,
                     [
                         "just setup",
-                        *prebuild,
                         "just lint",
                         "just test",
                         "just build-cli",

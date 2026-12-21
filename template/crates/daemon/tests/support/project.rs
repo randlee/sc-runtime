@@ -10,6 +10,27 @@ pub(super) struct Project {
 }
 
 impl Project {
+    pub async fn serve(
+        &self,
+    ) -> Result<sc_runtime::testing::DaemonFixture, Box<dyn std::error::Error>> {
+        let stores = daemon::composition::RuntimeStores::new(
+            self.stores.clone(),
+            #[cfg(feature = "cron")]
+            Some(self.cron.clone()),
+        )?;
+        let app = sc_transport::AppName::new(daemon::APP_NAME)?;
+        let mut config = sc_runtime::DaemonConfig::default();
+        config.endpoint_flag = Some("tcp:127.0.0.1:0".into());
+        Ok(sc_runtime::testing::DaemonFixture::start_with(
+            daemon::composition::wire(
+                sc_runtime::Daemon::builder(&app, &config)
+                    .stores(move || async move { Ok(stores) }),
+            ),
+            || async {},
+        )
+        .await?)
+    }
+
     pub async fn open() -> Result<Option<Self>, Box<dyn std::error::Error>> {
         let instance = tempfile::tempdir()?;
         let mut defaults: Value =

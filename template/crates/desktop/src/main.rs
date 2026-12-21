@@ -1,9 +1,6 @@
 use std::process::ExitCode;
 
-use daemon::{
-    agent_error::format_agent_error,
-    composition::{endpoint, start},
-};
+use daemon::composition::{endpoint, start};
 use sc_runtime_desktop::{Bridge, plugin};
 use tauri::{Manager, WebviewWindowBuilder};
 
@@ -32,7 +29,7 @@ async fn open(app: &tauri::AppHandle) -> Result<(), String> {
     let bridge = Bridge::attach_or_host(endpoint(None)?, |stop, bound| start(None, stop, bound))
         .await
         .map_err(|error| {
-            format_agent_error(
+            api_types::agent_line(
                 error.code.as_str(),
                 &error.message,
                 error

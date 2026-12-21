@@ -274,6 +274,7 @@ async fn relative_ui_fails_before_lock_stores_and_bind() {
         .unwrap_err();
     assert_eq!(error.kind(), crate::RuntimeErrorKind::UiDirRelative);
     assert_eq!(error.code(), "RUNTIME.UI_DIR_RELATIVE");
+    assert_eq!(error.cause(), Some("relative"));
     assert!(!opened.load(std::sync::atomic::Ordering::SeqCst));
     assert!(!bound.load(std::sync::atomic::Ordering::SeqCst));
     assert!(!dir.path().join("daemon.lock").exists());
@@ -371,28 +372,18 @@ async fn oversized_json_is_input_invalid_envelope() {
 }
 
 #[tokio::test]
-async fn oversized_plain_text_rejection_preserves_the_body_error() {
+async fn oversized_plain_text_rejection_uses_the_status_reason() {
     let router = Router::new()
         .route(
             "/oversized",
             get(|| async {
                 (
-                    StatusCode::BAD_REQUEST,
+                    StatusCode::UNPROCESSABLE_ENTITY,
                     "x".repeat(crate::constants::INVALID_INPUT_BODY_LIMIT + 1),
                 )
             }),
         )
         .route_layer(axum::middleware::from_fn(invalid_input_envelopes));
     let result = response(router, "GET", "/oversized").await;
-    assert_eq!(result.status(), StatusCode::BAD_REQUEST);
-    assert!(
-        result.headers()["content-type"]
-            .to_str()
-            .unwrap()
-            .starts_with("text/plain")
-    );
-    let error = to_bytes(result.into_body(), usize::MAX)
-        .await
-        .expect_err("over-limit response keeps a body error rather than silently succeeding");
-    assert!(error.to_string().contains("length limit"), "{error}");
+    assert_input_invalid(result, "Unprocessable Entity").await;
 }

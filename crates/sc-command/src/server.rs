@@ -12,7 +12,7 @@ use crate::{Envelope, ErrorKind, OpError, SERIALIZATION_CODE};
 
 /// rmcp tool error.
 ///
-/// rmcp 3.7 names this type [`ErrorData`]. Tool handlers import that type as
+/// rmcp names this type [`ErrorData`]. Tool handlers import that type as
 /// `McpError`. This alias is the name used by [`IntoMcp::into_mcp`].
 pub type McpError = ErrorData;
 
