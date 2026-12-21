@@ -1,10 +1,15 @@
 """Valid fixtures pass the schema. Refused files fail it."""
 
 import importlib.util
+import io
 import json
+import os
 import re
+import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
+from unittest.mock import patch
 
 import jsonschema
 
@@ -105,6 +110,78 @@ class FixtureTests(unittest.TestCase):
                 )
         if smoke is not None:
             self.assertRegex(smoke, r"SC_RUNTIME_EPHEMERAL_CI:\s*['\"]?1['\"]?(?:\s|$)")
+
+    def test_browser_report_counts_skips_without_claiming_success(self):
+        spec = importlib.util.spec_from_file_location(
+            "run_generation_e2e", ROOT / "scripts/run_generation_e2e.py"
+        )
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        with tempfile.TemporaryDirectory() as temporary:
+            report = Path(temporary) / "report.json"
+            report.write_text(json.dumps({"stats": {"expected": 2, "skipped": 1}}))
+            self.assertEqual(
+                module.browser_report(report, "ui.json"),
+                "ui.json: 2 passed, 1 skipped; skipped tests were not verified",
+            )
+            report.write_text(json.dumps({"stats": {"expected": 0, "skipped": 1}}))
+            self.assertIn(
+                "0 passed, 1 skipped", module.browser_report(report, "ui.json")
+            )
+            report.write_text(json.dumps({"stats": {"expected": 0, "skipped": 0}}))
+            with self.assertRaises(ValueError):
+                module.browser_report(report, "ui.json")
+
+    def test_browser_runner_uses_json_and_preserves_ci_markers(self):
+        spec = importlib.util.spec_from_file_location(
+            "run_generation_e2e_controlled", ROOT / "scripts/run_generation_e2e.py"
+        )
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            fixtures = root / "wizard/fixtures"
+            fixtures.mkdir(parents=True)
+            (fixtures / "ui.json").write_text(
+                json.dumps({"ui": "web", "project_name": "demo"})
+            )
+            seen = []
+
+            def controlled_run(args, **kwargs):
+                if "test:e2e" in args:
+                    seen.append((args, kwargs["env"]))
+                    if "--reporter=json" in args:
+                        report = Path(kwargs["env"]["PLAYWRIGHT_JSON_OUTPUT_NAME"])
+                        report.parent.mkdir(parents=True, exist_ok=True)
+                        report.write_text(
+                            json.dumps({"stats": {"expected": 1, "skipped": 1}})
+                        )
+
+            output = io.StringIO()
+            markers = {
+                "SC_RUNTIME_EPHEMERAL_CI": "0",
+                "GITHUB_ACTIONS": "false",
+                "RUNNER_ENVIRONMENT": "local",
+            }
+            with (
+                patch.object(module, "ROOT", root),
+                patch.object(module, "SMOKE_FIXTURES", {"ui.json"}),
+                patch.object(module.shutil, "which", return_value="node"),
+                patch.object(module, "unrendered_files", return_value=[]),
+                patch.object(module, "run", side_effect=controlled_run),
+                patch.dict(os.environ, markers),
+                redirect_stdout(output),
+            ):
+                module.main()
+            self.assertEqual(len(seen), 1)
+            self.assertIn("--reporter=json", seen[0][0])
+            for key, value in markers.items():
+                self.assertEqual(seen[0][1][key], value)
+            self.assertIn(
+                "1 passed, 1 skipped; skipped tests were not verified",
+                output.getvalue(),
+            )
+            self.assertNotIn("both browser smoke commands passed", output.getvalue())
 
     def test_schema_invalid_files_are_rejected(self):
         refused = ROOT / "tests" / "fixtures" / "refused"
