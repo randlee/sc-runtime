@@ -18,6 +18,8 @@ pub(crate) struct RunControl {
     pub(crate) drain_test: Option<crate::router::DrainTestControl>,
     #[cfg(test)]
     pub(crate) bound_gate: Option<oneshot::Receiver<()>>,
+    #[cfg(test)]
+    pub(crate) signal_test: Option<oneshot::Receiver<()>>,
 }
 
 impl RunControl {
@@ -29,6 +31,8 @@ impl RunControl {
             drain_test: None,
             #[cfg(test)]
             bound_gate: None,
+            #[cfg(test)]
+            signal_test: None,
         }
     }
 
