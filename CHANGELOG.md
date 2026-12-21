@@ -7,6 +7,17 @@ a minor bump may break the API). All published SDK crates share one version.
 
 Releases before 0.3.0 are described in `site/announcements/`.
 
+## [0.7.0] - Unreleased
+
+### Added
+
+- **sc-command:** `OpError::suggested_action(&self) -> Option<&str>` is public
+  again (it was made private in 0.5.0). Callers that format an error, such as
+  the generated desktop app, read the recovery text from it instead of
+  leaving it empty. Ratified as a public item under ADR-RUN-0024 item 3 on
+  2026-12-20 (owner delegated the decision to the architect; decision
+  run-phase-j.243).
+
 ## [0.5.1] - Unreleased
 
 ### Changed

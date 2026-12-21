@@ -1222,12 +1222,14 @@ Standard crates used the documented way mean less code to own and review.
 ## NFR-TRN-0003: `sc-transport` depends on no other workspace crate
 
 **Status:** Active  
+**Version:** 1.1.0  
+**Created:** 2026-09-19  
+**Last Updated:** 2026-12-20  
+**Owner:** sc-runtime maintainers  
 
 ### Requirement Statement
 
-`crates/sc-transport/Cargo.toml` MUST NOT list any of these crates
-under `[dependencies]`, `[dev-dependencies]`, `[build-dependencies]` or any
-target-specific dependency table, with any feature set:
+Forbidden-crate table:
 
 | Forbidden crate | What it is |
 |---|---|
@@ -1242,7 +1244,7 @@ target-specific dependency table, with any feature set:
 
 The list is owned by [REQ-RUN-0005](../requirements.md), which states the
 workspace-internal and forbidden edges of all four crates; this item applies
-it to `sc-transport` and MUST stay identical to it.
+it to `sc-transport`.
 
 The crate's boundary manifest under the repository directory
 `boundaries/sc-transport/` is a TOML file. Sprint a-3 lints it as a
@@ -1261,14 +1263,22 @@ no line begins with `sc-config `, `sc-command `, `sc-runtime `,
 `sc-observability-types `, or `sc-observability-otlp ` (each name followed
 by a space).
 
-`allowed_dependents` is `sc-runtime`. a-5 added that name once the
-four-crate workspace existed. Naming it before it was a workspace member
+`allowed_dependents` is `sc-runtime-desktop` and `sc-runtime`. a-5 added
+`sc-runtime` once the four-crate workspace existed. Naming it before it was a workspace member
 would make sc-lint 0.8.0 exit 3.
 
 `allowed_dependencies` for the default build is `tokio`, `reqwest`, `serde`,
 and `serde_json`. `axum` is absent from that list because the manifest has no
 feature key; [NFR-TRN-0001](requirements.md) checks it with `cargo tree`.
 `sc-lint-boundary` checks inter-crate edges and the public facade list only.
+
+**MUST statements:**
+
+- The forbidden-crate table MUST stay identical to the `sc-transport` forbidden list in REQ-RUN-0005.
+
+**MUST NOT statements:**
+
+- `crates/sc-transport/Cargo.toml` MUST NOT list a crate from the forbidden-crate table under `[dependencies]`, `[dev-dependencies]`, `[build-dependencies]` or any target-specific dependency table, with any feature set.
 
 ### Rationale
 
@@ -1298,7 +1308,7 @@ workspace depends on it ([ADR-RUN-0004](../architecture.md)).
    members of the lint tree, including `sc-transport -> sc-runtime-db-sqlite`.
    `sc-cron` is omitted until it is a workspace member, because sc-lint 0.8.0
    exits 3 for a target absent from the workspace. Its `allowed_dependents`
-   list is `sc-runtime`. Its `allowed_dependencies` are `tokio`, `reqwest`,
+   list is `sc-runtime-desktop` and `sc-runtime`. Its `allowed_dependencies` are `tokio`, `reqwest`,
    `serde`, and `serde_json`.
 4. `sc-lint lint sc-boundary --root crates/sc-transport` exits 0. Root
    `just lint` across all four manifests stays with a-5.
@@ -1309,12 +1319,11 @@ workspace depends on it ([ADR-RUN-0004](../architecture.md)).
 ## NFR-TRN-0004: `sc-transport` returns `TransportError`, never panics
 
 **Status:** Active  
+**Version:** 1.1.0  
 
 ### Requirement Statement
 
-Every public function and method of the crate `sc-transport` that can fail
-MUST return `Result<T, TransportError>`, where `TransportError` is one public
-`enum` defined in this crate. Public functions return that enum only.
+Public functions return the one `TransportError` enum only (statement below).
 `TransportCause` is the `cause` payload and the `Error::source` value. It
 is not a function's `Err` type.
 
@@ -1322,24 +1331,28 @@ The rule is owned by [NFR-RUN-0009](../requirements.md), which applies to
 every library crate of the workspace; this item applies it to
 `sc-transport` and adds no exception. The sc-runtime design states the rule
 for `sc-config` only; applying it to `sc-transport` is decided in this
-document. Non-test code of `sc-transport` MUST
-NOT use any of the following where it is reachable from a public function:
-`unwrap`, `expect`, `panic!`, `unreachable!`, `todo!`, `unimplemented!`,
-panicking `[]` indexing. A comment does not make such a use acceptable.
+document. A comment does not make a panicking use (statement below) acceptable.
 
 No public function or method may panic because of caller input (for example
 an unparseable endpoint string or a missing path) or because of environment
 state (for example a missing directory, a refused connection or an
 unreadable environment variable).
 
-Public signatures MUST NOT use opaque error types such as `anyhow::Error` or
-`Box<dyn std::error::Error>`.
-
 Every variant, its stable code, its cause payload, and its recovery are the
 error-inventory table in [ADR-TRN-0001](architecture.md). The variants are
 `InvalidName`, `InvalidEndpoint`, `MissingTcpPort`,
 `InstanceRootUnavailable`, `DaemonNotRunning`, `ResponseDecode`, `TimedOut`,
-`Request`, `Bind`, `EndpointBusy`, and `NotASocket`.
+`Request`, `Bind`, `EndpointBusy`, `NotASocket`, and `UnsupportedEndpoint`
+(a UDS endpoint on a non-Unix target).
+
+**MUST statements:**
+
+- Every public function and method of the crate `sc-transport` that can fail MUST return `Result<T, TransportError>`, where `TransportError` is one public `enum` defined in this crate.
+
+**MUST NOT statements:**
+
+- Non-test code of `sc-transport` MUST NOT use any of the following where it is reachable from a public function: `unwrap`, `expect`, `panic!`, `unreachable!`, `todo!`, `unimplemented!`, panicking `[]` indexing.
+- Public signatures MUST NOT use opaque error types such as `anyhow::Error` or `Box<dyn std::error::Error>`.
 
 ### Rationale
 

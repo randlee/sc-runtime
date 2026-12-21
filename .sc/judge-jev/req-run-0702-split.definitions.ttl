@@ -1,0 +1,8 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d:  <urn:judge-jev:definition:> .
+@prefix a:  <urn:judge-jev:attachment:> .
+
+d:v010-crate-set a jj:Definition ; jj:term "`v0.1.0` crate set" ; jj:text "The four crates `sc-config`, `sc-transport`, `sc-command` and `sc-runtime` released as `v0.1.0`." ; jj:source "docs/staging/REQ-RUN-0702/requirements.md" ; jj:attachedTo a:v010-crate-set-0702 .
+a:v010-crate-set-0702 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0702> .
+d:shim-profile-150 a jj:Definition ; jj:term "1.5.0 shim profile" ; jj:text "The initial-release observability profile of ADR-RUN-0017: both development packages and every facade/adapter path/rewrite removed, the command-owned canonical port and private generated adapter used, the exact registry 1.5.0 logger/types pair proven, and real admission/saturation/disconnection, unwind mapping, lifecycle and best-effort proof retained." ; jj:source "docs/staging/REQ-RUN-0706/requirements.md" ; jj:attachedTo a:shim-profile-0706 .
+a:shim-profile-0706 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0706> .

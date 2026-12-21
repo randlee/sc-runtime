@@ -1,9 +1,9 @@
 # Requirement: No macro system of its own
 
 **Status:** Active  
-**Version:** 1.1.0  
+**Version:** 1.2.0  
 **Created:** 2026-09-19  
-**Last Updated:** 2026-12-19  
+**Last Updated:** 2026-12-20  
 **Owner:** Rand Lee  
 
 ---
@@ -16,7 +16,7 @@
 
 **MUST NOT statements:**
 
-- The framework source MUST NOT contain a crate with `proc-macro = true`.
+- The framework source MUST NOT contain a crate with `proc-macro = true`, except `sc-record-attr` ([ADR-RUN-0001](../../architecture.md) point 4; decision run-phase-j.275).
 - The framework source MUST NOT contain a `macro_rules!` macro that defines operations, routes or tools.
 
 ### Rationale

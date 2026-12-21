@@ -1,0 +1,11 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d:  <urn:judge-jev:definition:> .
+@prefix a:  <urn:judge-jev:attachment:> .
+
+d:dsk-hosted-daemon a jj:Definition ; jj:term "hosted daemon" ; jj:text "The daemon that `Bridge::attach_or_host` runs inside the desktop process, through the application's host closure, when no daemon answers at the endpoint." ; jj:source "docs/sc-runtime-desktop/requirements.md" ; jj:attachedTo a:dsk5-hosted-daemon .
+a:dsk5-hosted-daemon a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DSK-0005> .
+d:dsk-desktop-process a jj:Definition ; jj:term "desktop process" ; jj:text "The operating-system process of the generated desktop binary, which runs the Tauri window and the `Bridge`." ; jj:source "docs/sc-runtime-desktop/requirements.md" ; jj:attachedTo a:dsk5-desktop-process .
+a:dsk5-desktop-process a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DSK-0005> .
+a:dsk5-run a jj:Attachment ; jj:definition d:rt0010-run ; jj:record <urn:raptor:repo:sc-runtime#REQ-DSK-0005> .
+a:dsk5-seq a jj:Attachment ; jj:definition d:rt0005-seq ; jj:record <urn:raptor:repo:sc-runtime#REQ-DSK-0005> .
+a:dsk5-failure-envelope a jj:Attachment ; jj:definition d:rt0011-failure-envelope ; jj:record <urn:raptor:repo:sc-runtime#REQ-DSK-0005> .
