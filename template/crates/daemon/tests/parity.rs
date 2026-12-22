@@ -49,9 +49,9 @@ fn node_rejects_a_file_without_execute_permission() {
 async fn http_and_mcp_operation_envelopes_match() {
     let node = node();
     let ui = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../ui");
-    if !ui.join("node_modules/sc-runtime-ui").exists() {
+    if !ui.join("node_modules/@synaptic-canvas/runtime-ui").exists() {
         panic!(
-            "PARITY.UI_NOT_INSTALLED ui/node_modules/sc-runtime-ui is missing — run just ui-install"
+            "PARITY.UI_NOT_INSTALLED ui/node_modules/@synaptic-canvas/runtime-ui is missing — run just ui-install"
         );
     }
     let project = project::Project::open()

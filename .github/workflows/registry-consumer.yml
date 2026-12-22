@@ -2,7 +2,7 @@ name: Registry consumer
 
 # Post-publication proof that a project generated from a release tag builds,
 # tests and runs its UI using only crates.io and npm. `just new --release`
-# skips the checkout [patch.crates-io] and the file: rewrite of sc-runtime-ui,
+# skips the checkout [patch.crates-io] and the file: rewrite of @synaptic-canvas/runtime-ui,
 # so every sc-runtime dependency resolves from the registries.
 #
 # Consumer: the publisher dispatches it with the release tag once every channel
@@ -56,8 +56,8 @@ jobs:
             [[ "$status" == 200 ]] || missing+=("crates.io:${crate}@${version}")
           done
           status=$(curl -s -o /dev/null -w '%{http_code}' --retry 5 --retry-all-errors --retry-delay 5 \
-            "https://registry.npmjs.org/sc-runtime-ui/${version}")
-          [[ "$status" == 200 ]] || missing+=("npm:sc-runtime-ui@${version}")
+            "https://registry.npmjs.org/@synaptic-canvas%2fruntime-ui/${version}")
+          [[ "$status" == 200 ]] || missing+=("npm:@synaptic-canvas/runtime-ui@${version}")
           if (( ${#missing[@]} )); then
             printf 'RELEASE.REGISTRY_MISSING: %s\n' "${missing[@]}" >&2
             exit 1

@@ -1,7 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { describe, expect, it } from 'vitest';
 import WidgetForm from '../src/WidgetForm.vue';
-import { fakeClient } from 'sc-runtime-ui';
+import { fakeClient } from '@synaptic-canvas/runtime-ui';
 
 describe('WidgetForm', () => {
   it('submits a widget and displays the result', async () => {

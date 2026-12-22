@@ -1,6 +1,6 @@
 import { createApp } from 'vue';
 import { App } from '@modelcontextprotocol/ext-apps';
-import { mcpClient } from 'sc-runtime-ui';
+import { mcpClient } from '@synaptic-canvas/runtime-ui';
 import Root from './App.vue';
 
 const app = new App({ name: '{{project-name}}-view', version: '0.1.0' });
