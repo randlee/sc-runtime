@@ -11,9 +11,9 @@ def valid_imports(source):
     if re.search(r"\bisTauri\b", source):
         return False
     clauses = re.findall(
-        r"import\s+([^;]*?)\s+from\s*(['\"])sc-runtime-ui\2\s*;?", source
+        r"import\s+([^;]*?)\s+from\s*(['\"])@synaptic-canvas/runtime-ui\2\s*;?", source
     )
-    references = re.findall(r"\bfrom\s*['\"]sc-runtime-ui['\"]", source)
+    references = re.findall(r"\bfrom\s*['\"]@synaptic-canvas/runtime-ui['\"]", source)
     if not clauses or len(clauses) != len(references):
         return False
     for clause, _ in clauses:
@@ -37,12 +37,12 @@ class UiImportsTests(unittest.TestCase):
                 self.assertTrue(valid_imports(path.read_text()), path)
 
     def test_rejects_shell_detection_and_other_imports(self):
-        valid = "import type { AppClient } from 'sc-runtime-ui';"
+        valid = "import type { AppClient } from '@synaptic-canvas/runtime-ui';"
         self.assertTrue(valid_imports(valid))
         for source in (
             valid + " isTauri()",
-            "import { Host } from 'sc-runtime-ui';",
-            "import client from 'sc-runtime-ui';",
+            "import { Host } from '@synaptic-canvas/runtime-ui';",
+            "import client from '@synaptic-canvas/runtime-ui';",
         ):
             with self.subTest(source=source):
                 self.assertFalse(valid_imports(source))

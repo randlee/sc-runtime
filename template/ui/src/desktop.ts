@@ -1,6 +1,6 @@
 import { invoke } from '@tauri-apps/api/core';
 import { createApp } from 'vue';
-import { tauriClient } from 'sc-runtime-ui';
+import { tauriClient } from '@synaptic-canvas/runtime-ui';
 import App from './App.vue';
 
 function invokeRecord<T>(command: string, args: unknown): Promise<T> {

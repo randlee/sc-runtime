@@ -31,11 +31,14 @@ def never_yanked(name, version):
 def lock(version="0.7.0", resolved=None):
     resolved = (
         resolved
-        or f"https://registry.npmjs.org/sc-runtime-ui/-/sc-runtime-ui-{version}.tgz"
+        or f"https://registry.npmjs.org/@synaptic-canvas/runtime-ui/-/runtime-ui-{version}.tgz"
     )
     return {
         "packages": {
-            "node_modules/sc-runtime-ui": {"version": version, "resolved": resolved}
+            "node_modules/@synaptic-canvas/runtime-ui": {
+                "version": version,
+                "resolved": resolved,
+            }
         }
     }
 
@@ -92,7 +95,7 @@ class NpmResolutionTests(unittest.TestCase):
     def test_missing_entry_fails(self):
         self.assertEqual(
             check.npm_errors({"packages": {}}, "0.7.0"),
-            ["sc-runtime-ui: not in ui/package-lock.json"],
+            ["@synaptic-canvas/runtime-ui: not in ui/package-lock.json"],
         )
 
     def test_file_dependency_fails(self):
