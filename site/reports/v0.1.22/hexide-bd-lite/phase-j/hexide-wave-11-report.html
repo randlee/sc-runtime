@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>phase-j wave 11 hexide review</title>
+  <title>phase-j wave 11 hexide-review report</title>
   <style type="text/css">
     body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; margin: 0; padding: 24px; color: #1f2937; background: #ffffff; line-height: 1.5; }
     @media (prefers-color-scheme: dark) { body { background: #0b1220; color: #e5e7eb; } .section { background: #111827; border-color: #1f2937; } th, td { border-color: #1f2937 !important; } thead th, code { background: #1f2937; } a { color: #93c5fd; } }
@@ -34,17 +34,59 @@
 </head>
 <body>
   <header>
-    <h1>phase-j wave 11 hexide review</h1>
+    <h1>phase-j wave 11 hexide-review report</h1>
   </header>
   <table>
     <thead><tr><th scope="col">Panel</th><th scope="col">Findings / rulings</th><th scope="col">Fixed</th><th scope="col">Declined</th><th scope="col">Duplicate</th><th scope="col">Decision</th><th scope="col">Open</th><th scope="col">Fix beads</th><th scope="col">Net line delta</th><th scope="col">Crates over limit</th></tr></thead>
     <tbody>
-      <tr><th scope="row"><a href="#panel-001">wave-11 hexide-bd-architect hex-arch-1</a></th><td>1</td><td>0</td><td>0</td><td>0</td><td>1</td><td>0</td><td></td><td>0</td><td>sc-runtime, sc-runtime-desktop</td></tr>
+      <tr><th scope="row"><a href="#panel-001">wave-11 hexide-bd-reviewer</a></th><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td></td><td>0</td><td>sc-runtime, sc-runtime-desktop</td></tr>
       <tr><th scope="row"><a href="#panel-002">wave-11 quality-mgr</a></th><td>1</td><td>0</td><td>0</td><td>0</td><td>1</td><td>0</td><td></td><td>0</td><td>sc-runtime, sc-runtime-desktop</td></tr>
-      <tr><th scope="row"><a href="#panel-003">wave-11 hexide-bd-reviewer</a></th><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td></td><td>0</td><td>sc-runtime, sc-runtime-desktop</td></tr>
+      <tr><th scope="row"><a href="#panel-003">wave-11 hexide-bd-architect hex-arch-1</a></th><td>1</td><td>0</td><td>0</td><td>0</td><td>1</td><td>0</td><td></td><td>0</td><td>sc-runtime, sc-runtime-desktop</td></tr>
     </tbody>
   </table>
 <section xmlns="http://www.w3.org/1999/xhtml" class="section" id="panel-001">
+  <div class="section-head">
+    <h2>hexide-bd-reviewer <span class="status status-info">conservative</span></h2>
+    <div class="section-actions"><button type="button" class="icon-button" title="Copy JSON" data-copy-text="{&quot;reviewer&quot;:&quot;hexide-bd-reviewer&quot;,&quot;mode&quot;:&quot;conservative&quot;,&quot;scope&quot;:[&quot;wave-11 diff (all modules), conservative&quot;],&quot;frozen_head&quot;:&quot;0801594dba50578ab67b967a114c57a440723d90&quot;,&quot;crates&quot;:[{&quot;crate&quot;:&quot;sc-runtime&quot;,&quot;lines&quot;:1254,&quot;limit&quot;:1235},{&quot;crate&quot;:&quot;sc-transport&quot;,&quot;lines&quot;:960,&quot;limit&quot;:1024},{&quot;crate&quot;:&quot;sc-runtime-desktop&quot;,&quot;lines&quot;:217,&quot;limit&quot;:180}],&quot;findings&quot;:[],&quot;net_line_delta&quot;:0}">{}</button></div>
+  </div>
+  <p class="fragment-source">Head <code>0801594dba50578ab67b967a114c57a440723d90</code> · scope wave-11 diff (all modules), conservative · net line delta 0</p>
+  <table>
+    <thead><tr><th scope="col">Crate</th><th scope="col">Lines</th><th scope="col">Limit</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">sc-runtime</th><td>1254</td><td><span class="status status-fail">1235</span></td></tr>
+      <tr><th scope="row">sc-transport</th><td>960</td><td>1024</td></tr>
+      <tr><th scope="row">sc-runtime-desktop</th><td>217</td><td><span class="status status-fail">180</span></td></tr>
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Severity</th><th scope="col">Location</th><th scope="col">Summary</th><th scope="col">Net lines</th><th scope="col">Outcome</th></tr></thead>
+    <tbody>
+      <tr><td colspan="6">No findings.</td></tr>
+    </tbody>
+  </table>
+</section>
+<section xmlns="http://www.w3.org/1999/xhtml" class="section" id="panel-002">
+  <div class="section-head">
+    <h2>quality-mgr <span class="status status-info">conservative</span></h2>
+    <div class="section-actions"><button type="button" class="icon-button" title="Copy JSON" data-copy-text="{&quot;reviewer&quot;:&quot;quality-mgr&quot;,&quot;mode&quot;:&quot;conservative&quot;,&quot;scope&quot;:[&quot;phase-j wave 11 (run-phase-j.302)&quot;],&quot;frozen_head&quot;:&quot;0801594dba50578ab67b967a114c57a440723d90&quot;,&quot;crates&quot;:[{&quot;crate&quot;:&quot;sc-runtime&quot;,&quot;limit&quot;:1235,&quot;lines&quot;:1254},{&quot;crate&quot;:&quot;sc-runtime-desktop&quot;,&quot;limit&quot;:180,&quot;lines&quot;:217},{&quot;crate&quot;:&quot;sc-transport&quot;,&quot;limit&quot;:1024,&quot;lines&quot;:960}],&quot;findings&quot;:[{&quot;id&quot;:&quot;run-phase-j.304&quot;,&quot;severity&quot;:&quot;blocking&quot;,&quot;location&quot;:&quot;template/crates/daemon/src/lib.rs:25-29&quot;,&quot;summary&quot;:&quot;Wave 11 (301.2) made `pub mod view;` unconditional in the template (removed the `{% if mcp_app %}` wrapper; now `#[cfg(feature = \&quot;mcp-app\&quot;)]` + `#[rustfmt::skip]`). With mcp_app off, cargo-generate om&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;decision&quot;}],&quot;net_line_delta&quot;:0}">{}</button></div>
+  </div>
+  <p class="fragment-source">Head <code>0801594dba50578ab67b967a114c57a440723d90</code> · scope phase-j wave 11 (run-phase-j.302) · net line delta 0</p>
+  <table>
+    <thead><tr><th scope="col">Crate</th><th scope="col">Lines</th><th scope="col">Limit</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">sc-runtime</th><td>1254</td><td><span class="status status-fail">1235</span></td></tr>
+      <tr><th scope="row">sc-runtime-desktop</th><td>217</td><td><span class="status status-fail">180</span></td></tr>
+      <tr><th scope="row">sc-transport</th><td>960</td><td>1024</td></tr>
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Severity</th><th scope="col">Location</th><th scope="col">Summary</th><th scope="col">Net lines</th><th scope="col">Outcome</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">run-phase-j.304</th><td>blocking</td><td><code>template/crates/daemon/src/lib.rs:25-29</code></td><td>Wave 11 (301.2) made `pub mod view;` unconditional in the template (removed the `{% if mcp_app %}` wrapper; now `#[cfg(feature = &quot;mcp-app&quot;)]` + `#[rustfmt::skip]`). With mcp_app off, cargo-generate om</td><td>0</td><td>decision</td></tr>
+    </tbody>
+  </table>
+</section>
+<section xmlns="http://www.w3.org/1999/xhtml" class="section" id="panel-003">
   <div class="section-head">
     <h2>hexide-bd-architect hex-arch-1 <span class="status status-info">triage</span></h2>
     <div class="section-actions"><button type="button" class="icon-button" title="Copy JSON" data-copy-text="{&quot;reviewer&quot;:&quot;hexide-bd-architect hex-arch-1&quot;,&quot;mode&quot;:&quot;triage&quot;,&quot;scope&quot;:[&quot;crates/sc-runtime&quot;,&quot;crates/sc-transport&quot;,&quot;template&quot;,&quot;docs&quot;],&quot;frozen_head&quot;:&quot;0801594dba50578ab67b967a114c57a440723d90&quot;,&quot;crates&quot;:[{&quot;crate&quot;:&quot;sc-runtime&quot;,&quot;lines&quot;:1254,&quot;limit&quot;:1235},{&quot;crate&quot;:&quot;sc-transport&quot;,&quot;lines&quot;:960,&quot;limit&quot;:1024},{&quot;crate&quot;:&quot;sc-runtime-desktop&quot;,&quot;lines&quot;:217,&quot;limit&quot;:180}],&quot;findings&quot;:[{&quot;id&quot;:&quot;run-phase-j.304&quot;,&quot;severity&quot;:&quot;blocking&quot;,&quot;location&quot;:&quot;template/crates/daemon/src/lib.rs:25&quot;,&quot;summary&quot;:&quot;Wave 11 (301.2) made `pub mod view;` unconditional in the template (removed the `{% if mcp_app %}` wrapper; now `#[cfg(feature = \&quot;mcp-app\&quot;)]` + `#[rustfmt::skip]`). With mcp_app off, cargo-generate omits view.rs (template/cargo-generate.toml:207-208), and sc-lint-boundary ignores cfg and resolves ev&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;decision&quot;}],&quot;net_line_delta&quot;:0,&quot;triage&quot;:[{&quot;finding&quot;:&quot;run-phase-j.304&quot;,&quot;call&quot;:&quot;decision&quot;,&quot;reason&quot;:&quot;sc-boundary resolves cfg-off crate::view; needs owner decision .303 (lib.rs/view.rs invariant); blocks landing (decision bead run-phase-j.303)&quot;}],&quot;overages&quot;:[{&quot;crate&quot;:&quot;sc-runtime&quot;,&quot;plan_followed&quot;:&quot;yes&quot;,&quot;over_designed&quot;:&quot;no&quot;,&quot;wrong_layer&quot;:&quot;no&quot;,&quot;missed_in_plan&quot;:&quot;yes, original budget&quot;,&quot;action&quot;:&quot;phase-end report; not widened&quot;},{&quot;crate&quot;:&quot;sc-runtime-desktop&quot;,&quot;plan_followed&quot;:&quot;yes&quot;,&quot;over_designed&quot;:&quot;no further cuts found&quot;,&quot;wrong_layer&quot;:&quot;no&quot;,&quot;missed_in_plan&quot;:&quot;yes&quot;,&quot;action&quot;:&quot;phase-end report; limit stays 180&quot;}],&quot;limit_changes&quot;:[],&quot;summary&quot;:&quot;Wave-11 triage of phase j at 0801594dba50578ab67b967a114c57a440723d90 (base c8371581bacbc82578dad8da160740f7e82d9458; triage bead run-phase-j.302.wave_end-hexide_wave_triage; decider hex-arch-1). Conservative and diff-scoped.\n\nWave 11&#x27;s one bead, 301.2, implemented my revised ruling (option c): lib.rs carries the mcp-app cfg plus rustfmt::skip and no Liquid, and view.rs formatting coverage is kept (new_project.py rustfmt plus a view-fmt lint step), +7. rustc, clippy, fmt and both strict parity tests pass on both variants. The hexide review found nothing.\n\nQA finding .304 (blocking): sc-boundary&#x27;s resolver resolves the cfg-off crate::view, so every generated project without the View fails just lint (239 generation tests, 4 failures and 3 errors). Call: decision, owner decision run-phase-j.303 (P0). Satisfying lib.rs identical across variants, view.rs absent when off, and module-resolving tools together needs one of: (a) lib.rs varies by one line [recommended, about -7]; (b) a cfg-aware sc-boundary upstream; (c) an empty, gated view.rs. No fix bead until Rand rules; wave 12 implements his choice. The stack is red, and landing is blocked.\n\nClose report:\n| finding | call | fix bead | reason (decider hex-arch-1, triage bead run-phase-j.302.wave_end-hexide_wave_triage) |\n|---|---|---|---|\n| run-phase-j.304 | decision |  | sc-boundary resolves cfg-off crate::view; needs owner decision .303 (lib.rs/view.rs invariant); blocks landing (decision bead run-phase-j.303) |\n\nRemoval accounting, phase-wide (estimates from finding beads; landed only when measured):\n| Crate | Estimated | Landed | Kept | Obsolete | Pending |\n| --- | ---: | ---: | ---: | ---: | ---: |\n| api-types | 36 | 0 | 0 | 0 | 36 |\n| sc-command | 202 | 0 | 55 | 2 | 145 |\n| sc-runtime | 136 | 0 | 0 | 0 | 136 |\n| sc-runtime-desktop | 45 | 0 | 0 | 14 | 31 |\n| sc-runtime-ui | 37 | 0 | 0 | 0 | 37 |\n| scripts | 78 | 0 | 0 | 0 | 78 |\n| template | 114 | 0 | 0 | 0 | 114 |\n| template/api-types | 99 | 0 | 0 | 0 | 99 |\n| template/cli | 90 | 0 | 0 | 0 | 90 |\n| template/daemon | 177 | 0 | 55 | 0 | 122 |\n| template/schema | 195 | 0 | 0 | 0 | 195 |\n| template/store-mysql | 30 | 0 | 0 | 0 | 30 |\n| tests | 28 | 0 | 0 | 0 | 28 |\n\nCrate state: sc-runtime 1254/1235; sc-runtime-desktop 217/180; sc-transport 960/1024. Not widened.\n\nCritical evaluation:\n- I ruled twice on 301.2 without testing the claim against every tool that reads the template: rustfmt first, then sc-boundary. A ruling that depends on tool behaviour must name every consumer and be checked against each, or the dev&#x27;s measurement is the real ruling.\n- This defect has been red since wave 6 (05f050f), because QA ran no generation suite and I did not require it as a landing gate. The full root just test must be a triage precondition.&quot;}">{}</button></div>
@@ -124,48 +166,6 @@ Critical evaluation:
       <dt>Action</dt><dd>phase-end report; limit stays 180</dd>
     </dl>
   </article>
-</section>
-<section xmlns="http://www.w3.org/1999/xhtml" class="section" id="panel-002">
-  <div class="section-head">
-    <h2>quality-mgr <span class="status status-info">conservative</span></h2>
-    <div class="section-actions"><button type="button" class="icon-button" title="Copy JSON" data-copy-text="{&quot;reviewer&quot;:&quot;quality-mgr&quot;,&quot;mode&quot;:&quot;conservative&quot;,&quot;scope&quot;:[&quot;phase-j wave 11 (run-phase-j.302)&quot;],&quot;frozen_head&quot;:&quot;0801594dba50578ab67b967a114c57a440723d90&quot;,&quot;crates&quot;:[{&quot;crate&quot;:&quot;sc-runtime&quot;,&quot;limit&quot;:1235,&quot;lines&quot;:1254},{&quot;crate&quot;:&quot;sc-runtime-desktop&quot;,&quot;limit&quot;:180,&quot;lines&quot;:217},{&quot;crate&quot;:&quot;sc-transport&quot;,&quot;limit&quot;:1024,&quot;lines&quot;:960}],&quot;findings&quot;:[{&quot;id&quot;:&quot;run-phase-j.304&quot;,&quot;severity&quot;:&quot;blocking&quot;,&quot;location&quot;:&quot;template/crates/daemon/src/lib.rs:25-29&quot;,&quot;summary&quot;:&quot;Wave 11 (301.2) made `pub mod view;` unconditional in the template (removed the `{% if mcp_app %}` wrapper; now `#[cfg(feature = \&quot;mcp-app\&quot;)]` + `#[rustfmt::skip]`). With mcp_app off, cargo-generate om&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;decision&quot;}],&quot;net_line_delta&quot;:0}">{}</button></div>
-  </div>
-  <p class="fragment-source">Head <code>0801594dba50578ab67b967a114c57a440723d90</code> · scope phase-j wave 11 (run-phase-j.302) · net line delta 0</p>
-  <table>
-    <thead><tr><th scope="col">Crate</th><th scope="col">Lines</th><th scope="col">Limit</th></tr></thead>
-    <tbody>
-      <tr><th scope="row">sc-runtime</th><td>1254</td><td><span class="status status-fail">1235</span></td></tr>
-      <tr><th scope="row">sc-runtime-desktop</th><td>217</td><td><span class="status status-fail">180</span></td></tr>
-      <tr><th scope="row">sc-transport</th><td>960</td><td>1024</td></tr>
-    </tbody>
-  </table>
-  <table>
-    <thead><tr><th scope="col">Finding</th><th scope="col">Severity</th><th scope="col">Location</th><th scope="col">Summary</th><th scope="col">Net lines</th><th scope="col">Outcome</th></tr></thead>
-    <tbody>
-      <tr><th scope="row">run-phase-j.304</th><td>blocking</td><td><code>template/crates/daemon/src/lib.rs:25-29</code></td><td>Wave 11 (301.2) made `pub mod view;` unconditional in the template (removed the `{% if mcp_app %}` wrapper; now `#[cfg(feature = &quot;mcp-app&quot;)]` + `#[rustfmt::skip]`). With mcp_app off, cargo-generate om</td><td>0</td><td>decision</td></tr>
-    </tbody>
-  </table>
-</section>
-<section xmlns="http://www.w3.org/1999/xhtml" class="section" id="panel-003">
-  <div class="section-head">
-    <h2>hexide-bd-reviewer <span class="status status-info">conservative</span></h2>
-    <div class="section-actions"><button type="button" class="icon-button" title="Copy JSON" data-copy-text="{&quot;reviewer&quot;:&quot;hexide-bd-reviewer&quot;,&quot;mode&quot;:&quot;conservative&quot;,&quot;scope&quot;:[&quot;wave-11 diff (all modules), conservative&quot;],&quot;frozen_head&quot;:&quot;0801594dba50578ab67b967a114c57a440723d90&quot;,&quot;crates&quot;:[{&quot;crate&quot;:&quot;sc-runtime&quot;,&quot;lines&quot;:1254,&quot;limit&quot;:1235},{&quot;crate&quot;:&quot;sc-transport&quot;,&quot;lines&quot;:960,&quot;limit&quot;:1024},{&quot;crate&quot;:&quot;sc-runtime-desktop&quot;,&quot;lines&quot;:217,&quot;limit&quot;:180}],&quot;findings&quot;:[],&quot;net_line_delta&quot;:0}">{}</button></div>
-  </div>
-  <p class="fragment-source">Head <code>0801594dba50578ab67b967a114c57a440723d90</code> · scope wave-11 diff (all modules), conservative · net line delta 0</p>
-  <table>
-    <thead><tr><th scope="col">Crate</th><th scope="col">Lines</th><th scope="col">Limit</th></tr></thead>
-    <tbody>
-      <tr><th scope="row">sc-runtime</th><td>1254</td><td><span class="status status-fail">1235</span></td></tr>
-      <tr><th scope="row">sc-transport</th><td>960</td><td>1024</td></tr>
-      <tr><th scope="row">sc-runtime-desktop</th><td>217</td><td><span class="status status-fail">180</span></td></tr>
-    </tbody>
-  </table>
-  <table>
-    <thead><tr><th scope="col">Finding</th><th scope="col">Severity</th><th scope="col">Location</th><th scope="col">Summary</th><th scope="col">Net lines</th><th scope="col">Outcome</th></tr></thead>
-    <tbody>
-      <tr><td colspan="6">No findings.</td></tr>
-    </tbody>
-  </table>
 </section>
   <script>
     document.addEventListener("click", async function (event) {

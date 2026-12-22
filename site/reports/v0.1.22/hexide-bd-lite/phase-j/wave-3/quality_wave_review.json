@@ -1,7 +1,9 @@
 {
  "reviewer": "quality-mgr",
  "mode": "quality",
- "scope": "phase-j wave 3 (run-phase-j.9)",
+ "scope": [
+  "phase-j wave 3 (run-phase-j.9)"
+ ],
  "frozen_head": "4bdfaee54e72d45547971589af7263a106d6521f",
  "crates": [],
  "findings": [
