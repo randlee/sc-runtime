@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { AppClient } from 'sc-runtime-ui';
+import type { AppClient } from '@synaptic-canvas/runtime-ui';
 import WidgetForm from './WidgetForm.vue';
 defineProps<{ client: AppClient }>();
 </script>

@@ -356,7 +356,9 @@ def apply_checkout_patch(dest: Path, root: Path) -> None:
         )
         try:
             package = json.loads(ui_manifest.read_text(encoding="utf-8"))
-            package["dependencies"]["sc-runtime-ui"] = f"file:{package_path.resolve()}"
+            package["dependencies"]["@synaptic-canvas/runtime-ui"] = (
+                f"file:{package_path.resolve()}"
+            )
             ui_manifest.write_text(
                 json.dumps(package, indent=2) + "\n", encoding="utf-8"
             )

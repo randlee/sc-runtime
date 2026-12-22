@@ -1,4 +1,4 @@
-# `sc-runtime-ui` Requirements
+# `@synaptic-canvas/runtime-ui` Requirements
 
 **ID Range:** REQ-UI-0001  
 **Status:** Proposed  
@@ -8,7 +8,7 @@
 
 ---
 
-Requirements for the npm package `sc-runtime-ui` (directory `packages/sc-runtime-ui`). Repo-level requirements are in [`../requirements.md`](../requirements.md). The package is the TypeScript client port of the phase-j UI presentations: generated projects and other apps depend on it and do not copy it. Source: PRD-UI-06 in [`../plans/phase-j/ui-presentations-prd.md`](../plans/phase-j/ui-presentations-prd.md). Every id is binding and is never reused.
+Requirements for the npm package `@synaptic-canvas/runtime-ui` (directory `packages/sc-runtime-ui`). Repo-level requirements are in [`../requirements.md`](../requirements.md). The package is the TypeScript client port of the phase-j UI presentations: generated projects and other apps depend on it and do not copy it. Source: PRD-UI-06 in [`../plans/phase-j/ui-presentations-prd.md`](../plans/phase-j/ui-presentations-prd.md). Every id is binding and is never reused.
 
 ## Purpose
 
@@ -31,7 +31,7 @@ Screens call operations through one port, `AppClient`. The package holds that po
 
 **MUST statements:**
 
-- The package `sc-runtime-ui` MUST export one factory returning an `AppClient` for every presentation of the UI.
+- The package `@synaptic-canvas/runtime-ui` MUST export one factory returning an `AppClient` for every presentation of the UI.
 - The `call` of every `AppClient` the package returns MUST resolve to an `Envelope` for every outcome, including a transport failure.
 - `httpClient` MUST send `op` percent-encoded as one segment of the path `/ops/<op>`.
 - The TypeScript types `Envelope` and `OpError` MUST be generated from the sc-command schema, not written by hand.
@@ -61,7 +61,7 @@ One port and three adapters let the same screens run unchanged as a browser page
 
 **Applies To:**
 
-- the npm package `sc-runtime-ui`
+- the npm package `@synaptic-canvas/runtime-ui`
 - the generated `ui/` of a project with `ui` other than `none`
 
 ### Implementation Notes

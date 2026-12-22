@@ -5,7 +5,7 @@ Usage: check_registry_consumer.py <generated-project> <version>
 Every crate named in release/publish-artifacts.toml that the project resolves
 must come from crates.io at exactly <version> and must not be yanked; at least
 one must resolve. When the project has a UI, its npm lock must resolve
-sc-runtime-ui from registry.npmjs.org at exactly <version>.
+@synaptic-canvas/runtime-ui from registry.npmjs.org at exactly <version>.
 """
 
 import json
@@ -46,17 +46,17 @@ def crate_errors(metadata: dict, crates: set[str], version: str, yanked) -> list
 def npm_errors(lock: dict | None, version: str) -> list[str]:
     if lock is None:
         return []
-    entry = lock.get("packages", {}).get("node_modules/sc-runtime-ui")
+    entry = lock.get("packages", {}).get("node_modules/@synaptic-canvas/runtime-ui")
     if entry is None:
-        return ["sc-runtime-ui: not in ui/package-lock.json"]
+        return ["@synaptic-canvas/runtime-ui: not in ui/package-lock.json"]
     errors = []
     if entry.get("version") != version:
         errors.append(
-            f"sc-runtime-ui: resolved {entry.get('version')}, expected {version}"
+            f"@synaptic-canvas/runtime-ui: resolved {entry.get('version')}, expected {version}"
         )
     if not str(entry.get("resolved", "")).startswith(NPM_REGISTRY):
         errors.append(
-            f"sc-runtime-ui: resolved from {entry.get('resolved')}, not the npm registry"
+            f"@synaptic-canvas/runtime-ui: resolved from {entry.get('resolved')}, not the npm registry"
         )
     return errors
 
