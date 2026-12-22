@@ -77,6 +77,23 @@ def version_bump_only(root: Path, commit: str, path: str) -> bool:
     new = git(root, "show", f"HEAD:{path}")
     if old.returncode or new.returncode:
         return False
+    if Path(path).name == "Cargo.lock":
+        before, after = tomllib.loads(old.stdout), tomllib.loads(new.stdout)
+        old_packages, new_packages = before.get("package", []), after.get("package", [])
+        if len(old_packages) != len(new_packages):
+            return False
+        for left, right in zip(old_packages, new_packages):
+            if left == right:
+                continue
+            if (
+                "source" in left
+                or "source" in right
+                or left.get("version") != old_version
+                or right.get("version") != new_version
+            ):
+                return False
+            left["version"] = new_version
+        return before == after
     placeholder = "\0workspace-version\0"
     return old.stdout.replace(f'"{old_version}"', placeholder) == new.stdout.replace(
         f'"{new_version}"', placeholder
