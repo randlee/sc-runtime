@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue';
-import type { AppClient } from 'sc-runtime-ui';
+import type { AppClient } from '@synaptic-canvas/runtime-ui';
 import type { components } from './api/types';
 type CreateWidget = components['schemas']['CreateWidget'];
 type Widget = components['schemas']['Widget'];

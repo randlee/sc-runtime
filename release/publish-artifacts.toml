@@ -151,7 +151,7 @@ production_repository = "pypi"
 
 
 [[npm_packages]]
-name = "sc-runtime-ui"
+name = "@synaptic-canvas/runtime-ui"
 source = "packages/sc-runtime-ui"
 [channels.npm]
 workflow = "npm-publish.yml"

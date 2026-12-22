@@ -7,6 +7,15 @@ a minor bump may break the API). All published SDK crates share one version.
 
 Releases before 0.3.0 are described in `site/announcements/`.
 
+## [0.7.1] - Unreleased
+
+### Fixed
+
+- Publish the npm client as `@synaptic-canvas/runtime-ui` with public access.
+  Generated UI imports, local checkout dependencies, and registry consumer checks
+  use the scoped package. The source directory remains `packages/sc-runtime-ui`.
+- Advance the Rust SDK, Python binding, and template dependency versions to 0.7.1.
+
 ## [0.7.0] - 2026-12-22
 
 > Released to crates.io, PyPI and GitHub Releases. The `sc-runtime-ui` npm package was not published at 0.7.0; it publishes as `@synaptic-canvas/runtime-ui` from 0.7.1.

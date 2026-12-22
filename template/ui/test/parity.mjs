@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
-import { httpClient, mcpClient } from 'sc-runtime-ui';
+import { httpClient, mcpClient } from '@synaptic-canvas/runtime-ui';
 
 const [baseUrl, createdId = '00000000-0000-0000-0000-000000000000'] = process.argv.slice(2);
 if (!baseUrl) throw new Error('PARITY.BASE_URL_REQUIRED');
