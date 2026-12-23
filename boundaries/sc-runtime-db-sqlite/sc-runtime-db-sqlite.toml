@@ -5,7 +5,7 @@ name = "sc-runtime-db-sqlite"
 
 [public]
 facade = "SharedDb, SharedReadPoolConfig, SqliteObservability, SqliteObservabilityEvent, SqliteObservabilityOutcome, ReaderLaneMetricsSnapshot, ReaderLanesMetricsSnapshot, SqlReader, SqlWriter, SqliteTx, sync"
-notes = "Copied native SQLite core and metrics facade retained. Phase-h revision-3 Reader/Writer/Tx/Transactional implementations replace the legacy storage bridge. Root ports use async when enabled; sync ports are under sync and re-exported at root in sync-only builds. Raw SqlReader/SqlWriter share the owned SqliteTx with typed operations; user transaction control is refused. test-util remains dev-only."
+notes = "Copied native SQLite core and metrics facade retained. Phase-h revision-3 Reader/Writer/Tx/Transactional implementations replace the legacy storage bridge. Root ports use async when enabled; sync ports are under sync and re-exported at root in sync-only builds. Raw SqlReader/SqlWriter share the owned SqliteTx with typed operations; user transaction control is refused. test-util is an opt-in feature that enables the optional hexide-testing dependency."
 
 [implementation]
 type = "library"
@@ -21,7 +21,7 @@ allowed_dependents = []
 allowed_dev_dependencies = ["hexide-testing", "sc-runtime-db-sqlite"]
 allowed_dev_dependents = ["sc-runtime-db-sqlite", "sc-cron-sqlite-tests"]
 allowed_dependencies = ["hexide-testing", "rusqlite", "sc-storage", "tokio", "tracing", "sc-lint-attributes", "async-trait", "futures"]
-# sc-storage is the normal workspace dependency; hexide-testing is dev-only.
+# sc-storage is the normal workspace dependency; hexide-testing is optional and enabled by test-util.
 # No sqlx or sc-observability-types.
 forbidden_edges = [
   "sc-runtime-db-sqlite -> sc-cron",
