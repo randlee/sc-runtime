@@ -1,6 +1,7 @@
 // Compare one live migrated store to the shared membership file.
+use hexide_testing::{child, declared_env, output_guarded};
 use schema::{EngineMembership, Membership};
-use std::{collections::BTreeSet, ffi::OsString, path::Path, process::Command};
+use std::{collections::BTreeSet, ffi::OsString, path::Path};
 
 fn workspace_root() -> &'static Path {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -15,10 +16,12 @@ mod membership_toml;
 pub(super) fn executable() -> OsString {
     let binary = std::env::var_os("SC_TBLS")
         .unwrap_or_else(|| workspace_root().join("tools/bin/tbls").into_os_string());
-    let version = Command::new(&binary)
-        .arg("version")
-        .output()
-        .expect("TBLS.MISSING: could not run the SC_TBLS executable");
+    let mut command = child(
+        binary.to_str().expect("UTF-8 tbls path"),
+        &declared_env(&["PATH", "SYSTEMROOT", "TMPDIR", "TMP", "TEMP"]),
+    );
+    command.arg("version");
+    let version = output_guarded(command, &"TBLS.MISSING: tbls version");
     assert!(
         version.status.success(),
         "TBLS.MISSING: SC_TBLS is not a working tbls executable"
@@ -43,12 +46,15 @@ pub fn tbls_json(engine: &str, dsn: &str) -> String {
         .join("schema")
         .join(schema::STORE_NAME)
         .join(".tbls.yml");
-    let output = Command::new(binary)
+    let mut command = child(
+        binary.to_str().expect("UTF-8 tbls path"),
+        &declared_env(&["PATH", "SYSTEMROOT", "TMPDIR", "TMP", "TEMP"]),
+    );
+    command
         .args(["out", "--format", "json", "-c"])
         .arg(config)
-        .args(["--dsn", dsn])
-        .output()
-        .expect("TBLS.MISSING: could not run the SC_TBLS executable");
+        .args(["--dsn", dsn]);
+    let output = output_guarded(command, &format!("tbls out for {engine}"));
     assert!(
         output.status.success(),
         "tbls out failed for {engine} ({}): stdout: {}; stderr: {}",

@@ -11,12 +11,11 @@ use tower::ServiceExt;
 
 #[tokio::test]
 async fn every_route_response_matches_declared_schema() {
-    let Some(project) = project::Project::open()
+    let _guard = hexide_testing::HangGuard::new();
+    let project = project::Project::open()
         .await
         .expect("real application stores")
-    else {
-        return;
-    };
+        .expect("response schema proof requires configured databases; set POSTGRES_DATABASE_URL / MYSQL_DATABASE_URL when using remote stores");
     let built = daemon::ops::build(
         project.stores.clone(),
         #[cfg(feature = "cron")]
@@ -136,7 +135,7 @@ async fn seed(stores: &service::Stores, name: &str) -> String {
 fn schedule_body(name: &str) -> Value {
     json!({
         "name": name, "cron": "0 * * * * *",
-        "job": {"kind": "monty", "spec": {"source": "[]"}, "timeout": {"secs": 5, "nanos": 0}},
+        "job": {"kind": "monty", "spec": {"source": "[]"}, "timeout": {"secs": hexide_testing::HANG_GUARD.as_secs(), "nanos": 0}},
         "input": null
     })
 }

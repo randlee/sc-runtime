@@ -1,4 +1,6 @@
 use std::path::PathBuf;
+
+use hexide_testing::{HANG_GUARD, await_guarded, child, declared_env};
 use std::process::Stdio;
 
 use tokio::io::AsyncReadExt;
@@ -67,15 +69,28 @@ async fn http_and_mcp_operation_envelopes_match() {
         sc_transport::Endpoint::Tcp(address) => address,
         _ => panic!("fixture endpoint must use TCP"),
     };
-    let mut command = Command::new(&node);
+    let mut environment = declared_env(&["SYSTEMROOT"]);
+    environment.insert(
+        "PATH".to_owned(),
+        node.parent()
+            .expect("node directory")
+            .to_string_lossy()
+            .into_owned(),
+    );
+    environment.insert(
+        "SC_PARITY_MCP".to_owned(),
+        if daemon::MCP_ENABLED { "1" } else { "0" }.to_owned(),
+    );
+    environment.insert(
+        "SC_PARITY_HANG_GUARD_MS".to_owned(),
+        HANG_GUARD.as_millis().to_string(),
+    );
+    let mut command = Command::from(child(node.to_str().expect("UTF-8 node path"), &environment));
     command
         .current_dir(&ui)
         .arg("test/parity.mjs")
         .arg(format!("http://{address}"))
         .arg(created_id)
-        .env_clear()
-        .env("PATH", node.parent().expect("node directory"))
-        .env("SC_PARITY_MCP", if daemon::MCP_ENABLED { "1" } else { "0" })
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .kill_on_drop(true);
@@ -98,23 +113,15 @@ async fn http_and_mcp_operation_envelopes_match() {
             .expect("read node stderr");
         bytes
     });
-    let status = tokio::time::timeout(hexide_testing::HANG_GUARD, child.wait()).await;
-    if status.is_err()
-        && let Err(error) = child.kill().await
-    {
-        eprintln!("failed to stop timed-out parity client: {error}");
-    }
-    let stdout = stdout.await.expect("stdout task");
-    let stderr = stderr.await.expect("stderr task");
-    let status = status
-        .unwrap_or_else(|_| {
-            panic!(
-                "PARITY.NODE_TIMEOUT stdout: {} stderr: {}",
-                String::from_utf8_lossy(&stdout),
-                String::from_utf8_lossy(&stderr)
-            )
-        })
+    let status = await_guarded(child.wait(), &"parity client")
+        .await
         .expect("wait for UI parity client");
+    let stdout = await_guarded(stdout, &"parity stdout")
+        .await
+        .expect("stdout task");
+    let stderr = await_guarded(stderr, &"parity stderr")
+        .await
+        .expect("stderr task");
     assert!(
         status.success(),
         "node parity failed: stdout: {}; stderr: {}",
