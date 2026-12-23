@@ -405,7 +405,8 @@ mod tests {
             }
             assert!(failures.is_empty(), "{}", failures.join("\n"));
         };
-        hexide_testing::await_guarded(check, &"HTTP error classification over every invoke kind").await;
+        hexide_testing::await_guarded(check, &"HTTP error classification over every invoke kind")
+            .await;
     }
 
     #[derive(Debug)]
@@ -518,8 +519,8 @@ mod tests {
     }
 
     fn default_app(lookup: fn(&str) -> Option<std::ffi::OsString>) -> super::App {
-        let config: super::Config =
-            serde_json::from_value(default_cron_config()).expect("generated cron defaults are valid");
+        let config: super::Config = serde_json::from_value(default_cron_config())
+            .expect("generated cron defaults are valid");
         super::App {
             allowed_environment: config.environment.allow_process,
             lookup,
@@ -589,16 +590,37 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn default_generated_cron_registers_process_runs_monty_and_logs_without_storing_output() {
+    async fn default_generated_cron_runs_process_and_monty_and_logs_without_storing_output() {
         let logger = Arc::new(EventLog::new());
         let shared_logger: SharedCanonicalLog = logger.clone();
         let database = SharedDb::open_in_memory_with_observability(Arc::new(NullSqliteLog))
             .expect("in-memory application database opens");
         let cron =
             open(&default_cron_config(), database, shared_logger).expect("default cron opens");
-        add(cron.clone(), schedule_body("process-registered"))
+        let missing_program = std::env::temp_dir()
+            .join("generated-cron-probe-never-created")
+            .join("program");
+        let process = add(
+            cron.clone(),
+            serde_json::from_value(json!({
+                "name": "process",
+                "cron": "0 * * * * *",
+                "job": {"kind": "process", "spec": {"argv": [missing_program]}, "timeout": {"secs": 1800, "nanos": 0}},
+                "input": {"source": "generated-daemon"}
+            }))
+            .expect("typed process job"),
+        )
+        .await
+        .expect("the default registry accepts a process job");
+        let failed = trigger(cron.clone(), CronId { id: process.id })
             .await
-            .expect("the default registry validates a process job");
+            .expect_err("the process invoker runs and cannot spawn a missing program");
+        assert_eq!(failed.code.as_str(), "CRON.JOB_FAILED");
+        assert!(
+            failed.message.starts_with("SpawnFailed"),
+            "{}",
+            failed.message
+        );
         let mut unknown = schedule_body("unknown-kind");
         unknown.job.kind = "missing".into();
         let error = add(cron.clone(), unknown)
@@ -613,10 +635,16 @@ mod tests {
         .await;
 
         let events = logger.events();
-        assert_eq!(events.len(), 1);
-        assert_eq!(events[0].target.as_str(), "cron.run");
-        assert_eq!(events[0].action.as_str(), "invoke");
-        assert_eq!(events[0].fields["output"], monty);
+        assert_eq!(events.len(), 2);
+        assert!(
+            events
+                .iter()
+                .all(|event| event.target.as_str() == "cron.run"
+                    && event.action.as_str() == "invoke")
+        );
+        assert_eq!(events[0].fields["outcome_kind"], "SpawnFailed");
+        assert_eq!(events[0].fields["output"], json!([]));
+        assert_eq!(events[1].fields["output"], monty);
         assert_eq!(monty, json!([{"line": "monty-one"}, {"line": "monty-two"}]));
 
         let schedules =
@@ -627,7 +655,7 @@ mod tests {
         assert!(rows.iter().all(|row| row.get("output").is_none()));
         assert!(
             rows.iter()
-                .any(|row| row["input"] == json!({"source": "generated-daemon"}))
+                .all(|row| row["input"] == json!({"source": "generated-daemon"}))
         );
     }
 }
