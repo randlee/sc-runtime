@@ -1,10 +1,7 @@
 //! Executable guard for the default and server dependency graphs.
 
-use hexide_testing::HANG_GUARD;
+use hexide_testing::{child, declared_env, output_guarded};
 use std::collections::BTreeSet;
-use std::io::{Read, Seek};
-use std::process::Stdio;
-use tokio::process::Command;
 
 const FORBIDDEN: &[&str] = &[
     "sc-observability",
@@ -23,13 +20,13 @@ const FORBIDDEN: &[&str] = &[
     "aws-lc-sys",
 ];
 
-#[tokio::test]
-async fn cargo_tree_matches_the_allowed_graph() {
-    let default_tree = cargo_tree(&[]).await;
+#[test]
+fn cargo_tree_matches_the_allowed_graph() {
+    let default_tree = cargo_tree(&[]);
     assert_absent(&default_tree, FORBIDDEN);
     assert_absent(&default_tree, &["axum"]);
     assert_eq!(
-        direct_names(&cargo_tree(&["--depth", "1"]).await),
+        direct_names(&cargo_tree(&["--depth", "1"])),
         BTreeSet::from([
             "reqwest".to_owned(),
             "serde".to_owned(),
@@ -38,14 +35,14 @@ async fn cargo_tree_matches_the_allowed_graph() {
         ])
     );
 
-    let server_tree = cargo_tree(&["--features", "server"]).await;
+    let server_tree = cargo_tree(&["--features", "server"]);
     assert_absent(&server_tree, FORBIDDEN);
     assert!(
         server_tree.lines().any(|line| line.starts_with("axum ")),
         "{server_tree}"
     );
     assert_eq!(
-        direct_names(&cargo_tree(&["--depth", "1", "--features", "server"]).await),
+        direct_names(&cargo_tree(&["--depth", "1", "--features", "server"])),
         BTreeSet::from([
             "axum".to_owned(),
             "reqwest".to_owned(),
@@ -56,16 +53,25 @@ async fn cargo_tree_matches_the_allowed_graph() {
     );
 }
 
-async fn cargo_tree(extra: &[&str]) -> String {
-    let target = std::env::temp_dir().join(format!(
-        "sc-transport-tree-{}-{}",
-        std::process::id(),
-        extra.join("_").replace('-', "_")
-    ));
-    let mut command = Command::new(env!("CARGO"));
+fn cargo_tree(extra: &[&str]) -> String {
+    let target = tempfile::tempdir().expect("cargo target");
+    let environment = declared_env(&[
+        "CARGO_HOME",
+        "RUSTUP_HOME",
+        "RUSTUP_TOOLCHAIN",
+        "HOME",
+        "PATH",
+        "USERPROFILE",
+        "SYSTEMROOT",
+        "WINDIR",
+        "TEMP",
+        "TMP",
+        "TMPDIR",
+    ]);
+    let mut command = child(env!("CARGO"), &environment);
     command
         .current_dir(env!("CARGO_MANIFEST_DIR"))
-        .env("CARGO_TARGET_DIR", &target)
+        .env("CARGO_TARGET_DIR", target.path())
         .args([
             "tree",
             "-p",
@@ -78,31 +84,11 @@ async fn cargo_tree(extra: &[&str]) -> String {
             "--offline",
         ])
         .args(extra);
-    let mut stdout = tempfile::tempfile().expect("cargo tree stdout");
-    let mut stderr = tempfile::tempfile().expect("cargo tree stderr");
-    command
-        .kill_on_drop(true)
-        .stdout(Stdio::from(stdout.try_clone().expect("clone stdout")))
-        .stderr(Stdio::from(stderr.try_clone().expect("clone stderr")));
-    let result = tokio::time::timeout(HANG_GUARD, command.status()).await;
-    let read_captured = |file: &mut std::fs::File| {
-        file.rewind().expect("rewind cargo tree output");
-        let mut bytes = Vec::new();
-        file.read_to_end(&mut bytes)
-            .expect("read cargo tree output");
-        bytes
-    };
-    let stdout = read_captured(&mut stdout);
-    let stderr = read_captured(&mut stderr);
-    let status = result
-        .unwrap_or_else(|_| {
-            panic!(
-                "cargo tree {extra:?} hung; stdout: {}; stderr: {}",
-                String::from_utf8_lossy(&stdout),
-                String::from_utf8_lossy(&stderr)
-            )
-        })
-        .unwrap_or_else(|err| panic!("spawn cargo tree: {err}"));
+    let std::process::Output {
+        status,
+        stdout,
+        stderr,
+    } = output_guarded(command, &extra);
     assert!(
         status.success(),
         "cargo tree {extra:?} failed\n{}",

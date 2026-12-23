@@ -18,7 +18,7 @@ roots = []
 
 [dependencies]
 allowed_dependents = []
-allowed_dev_dependencies = ["sc-storage", "tokio"]
+allowed_dev_dependencies = ["hexide-testing", "sc-storage", "tokio"]
 allowed_dev_dependents = []
 allowed_dependencies = ["async-trait", "futures-util", "sc-storage", "sqlx"]
 forbidden_edges = []

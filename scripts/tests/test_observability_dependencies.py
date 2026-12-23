@@ -37,8 +37,47 @@ class TestingManifestTests(unittest.TestCase):
         for path in CHECK.TESTING_MANIFESTS:
             with self.subTest(path=path):
                 CHECK.check_testing_manifest(
-                    tomllib.loads((CHECK.ROOT / path).read_text()), version
+                    tomllib.loads((CHECK.ROOT / path).read_text()),
+                    version,
+                    {
+                        "git": "https://github.com/randlee/hexide",
+                        "rev": "0659ff7",
+                        "features": ["tokio"],
+                    },
                 )
+
+    def test_workspace_helper_pin_and_inherited_edge(self):
+        manifest = self.manifest()
+        manifest["dev-dependencies"]["hexide-testing"] = {"workspace": True}
+        CHECK.check_testing_manifest(
+            manifest,
+            self.version(),
+            {
+                "git": "https://github.com/randlee/hexide",
+                "rev": "0659ff7",
+                "features": ["tokio"],
+            },
+        )
+        with self.assertRaises(ValueError):
+            CHECK.check_testing_manifest(
+                manifest, self.version(), {"version": "0.2.0", "features": ["tokio"]}
+            )
+
+    def test_workspace_rejects_wrong_revision_and_direct_registry_edge(self):
+        pin = {
+            "git": "https://github.com/randlee/hexide",
+            "rev": "0659ff7",
+            "features": ["tokio"],
+        }
+        manifest = self.manifest()
+        manifest["dev-dependencies"]["hexide-testing"] = {"workspace": True}
+        with self.assertRaises(ValueError):
+            CHECK.check_testing_manifest(
+                manifest, self.version(), {**pin, "rev": "deadbee"}
+            )
+        manifest["dev-dependencies"]["hexide-testing"] = "0.1"
+        with self.assertRaises(ValueError):
+            CHECK.check_testing_manifest(manifest, self.version(), pin)
 
     def test_exclusion_does_not_allow_another_unversioned_or_misaligned_path(self):
         for kind in ("dependencies", "dev-dependencies", "build-dependencies"):

@@ -243,6 +243,7 @@ mod tests {
     }
     #[test]
     fn blocking_terminal_reply_preserves_native_commit_and_rollback_outcomes() {
+        let _guard = hexide_testing::HangGuard::new();
         for veto in [false, true] {
             let db = database();
             let (entry, entered) = std::sync::mpsc::channel();
@@ -251,7 +252,7 @@ mod tests {
                 connection
                     .commit_hook(Some(move || {
                         entry.send(()).unwrap();
-                        released.recv_timeout(crate::test_util::HANG_GUARD).unwrap();
+                        hexide_testing::recv_guarded(&released, &"commit hook release");
                         veto
                     }))
                     .unwrap()
@@ -273,9 +274,9 @@ mod tests {
                     .unwrap();
                 done.send(driver.finish_blocking(true)).unwrap();
             });
-            signal(entered);
+            hexide_testing::recv_guarded(&entered, &"entered");
             release.send(()).unwrap();
-            let result = signal(finished);
+            let result = hexide_testing::recv_guarded(&finished, &"finished");
             worker.join().unwrap();
             db.writer_queue.with_connection(|connection| {
                 connection.commit_hook(None::<fn() -> bool>).unwrap();
@@ -291,11 +292,6 @@ mod tests {
             }
         }
     }
-    fn signal<T>(receiver: std::sync::mpsc::Receiver<T>) -> T {
-        receiver
-            .recv_timeout(crate::test_util::HANG_GUARD)
-            .expect("blocking transaction test hung")
-    }
     fn database() -> SharedDb {
         let db = SharedDb::open_in_memory_with_observability(Arc::new(
             crate::observability::NullSqliteObservability,
@@ -307,6 +303,7 @@ mod tests {
     }
     #[test]
     fn cancelled_blocking_begin_does_not_park_the_bridge() {
+        let _guard = hexide_testing::HangGuard::new();
         let db = database();
         let queue = Arc::clone(&db.writer_queue);
         let (entered, held) = std::sync::mpsc::channel();
@@ -314,17 +311,17 @@ mod tests {
         let holder = std::thread::spawn(move || {
             queue.with_connection(|_| {
                 entered.send(()).unwrap();
-                released.recv().unwrap();
+                hexide_testing::recv_guarded(&released, &"writer release");
             })
         });
-        signal(held);
+        hexide_testing::recv_guarded(&held, &"held");
         let (contended, waiting) = std::sync::mpsc::channel();
         db.writer_queue.signal_next_contention(contended);
         let (ready, receiver) = std_mpsc::sync_channel(1);
         let (ready, _accepted) = ReplySlot::channel(Sender::Blocking(ready));
         let (begin, driver) = Driver::channels(1, ready);
         send(Bridge::ingress(&db).unwrap(), begin).unwrap();
-        signal(waiting);
+        hexide_testing::recv_guarded(&waiting, &"waiting");
         drop(receiver);
         drop(driver);
         release.send(()).unwrap();
@@ -335,10 +332,11 @@ mod tests {
             next.finish_blocking(true).unwrap();
             done.send(()).unwrap();
         });
-        signal(finished);
+        hexide_testing::recv_guarded(&finished, &"finished");
     }
     #[test]
     fn dropping_a_blocking_producer_rolls_back_and_leaves_the_bridge_reusable() {
+        let _guard = hexide_testing::HangGuard::new();
         let db = database();
         let mut driver = Driver::open_blocking(&db).unwrap();
         driver
@@ -364,6 +362,6 @@ mod tests {
             next.finish_blocking(true).unwrap();
             done.send(()).unwrap();
         });
-        signal(finished);
+        hexide_testing::recv_guarded(&finished, &"finished");
     }
 }

@@ -18,9 +18,10 @@ default = ["async"]
 async = ["dep:async-trait", "dep:futures", "sc-storage/async", "tokio/time", "tokio/macros"]
 sync = ["sc-storage/sync"]
 # Enabled solely by this package's dev self-edge, never a normal dependency.
-test-util = []
+test-util = ["dep:hexide-testing"]
 
 [dependencies]
+hexide-testing = { workspace = true, optional = true }
 async-trait = { version = "0.1.89", optional = true }
 futures = { version = "0.3.31", optional = true }
 sc-storage = { workspace = true, default-features = false }
@@ -34,7 +35,7 @@ tracing = "0.1"
 sc-lint-attributes = "0.8.9"
 
 [dev-dependencies]
-hexide-testing = { version = "0.1", features = ["tokio"] }
+hexide-testing = { workspace = true }
 sc-storage = { workspace = true, features = ["conformance"] }
 rusqlite = { version = "0.43", default-features = false, features = ["functions"] }
 # Checkout-only self-reference makes plain tests enable fixture helpers.

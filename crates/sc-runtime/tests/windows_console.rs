@@ -138,7 +138,7 @@ fn console_child() {
         .enable_all()
         .build()
         .expect("child runtime");
-    let result = runtime.block_on(child()); // allow: isolated native Windows test process entry
+    let result = runtime.block_on(hexide_testing::await_guarded(child(), &"console child")); // allow: isolated native Windows test process entry
     if let Err(error) = result {
         panic!("console child: {error}");
     }

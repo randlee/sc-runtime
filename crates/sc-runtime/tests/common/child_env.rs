@@ -3,12 +3,7 @@ use std::ffi::OsStr;
 use std::process::Command;
 
 pub(crate) fn command(program: impl AsRef<OsStr>) -> Command {
-    configure(Command::new(program))
-}
-
-pub(crate) fn configure(mut child: Command) -> Command {
-    child.env_clear();
-    for name in [
+    let environment = hexide_testing::declared_env(&[
         "PATH",
         "HOME",
         "USERPROFILE",
@@ -24,10 +19,9 @@ pub(crate) fn configure(mut child: Command) -> Command {
         "VIRTUAL_ENV",
         "USER",
         "USERNAME",
-    ] {
-        if let Some(value) = std::env::var_os(name) {
-            child.env(name, value);
-        }
-    }
-    child
+    ]);
+    hexide_testing::child(
+        program.as_ref().to_str().expect("child executable"),
+        &environment,
+    )
 }

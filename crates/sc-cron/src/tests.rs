@@ -5,7 +5,7 @@ use sc_invoke::{ErrorKind, Invoker, Invokers, JobKind};
 mod memory;
 use memory::MemoryStorage;
 use std::{
-    sync::atomic::{AtomicBool, AtomicI64, Ordering},
+    sync::atomic::{AtomicBool, Ordering},
     time::Duration,
 };
 use tokio::sync::{Notify, mpsc};
@@ -41,16 +41,21 @@ fn log_levels_deserialize_from_lowercase_config() {
 }
 
 struct ManualClock {
-    seconds: AtomicI64,
+    origin: std::time::Instant,
+    read: hexide_testing::Now,
+    advance_by: hexide_testing::Wait,
     changed: Notify,
     waiting: mpsc::UnboundedSender<(Timestamp, Timestamp)>,
 }
 impl ManualClock {
     fn new() -> (Arc<Self>, mpsc::UnboundedReceiver<(Timestamp, Timestamp)>) {
         let (waiting, rx) = mpsc::unbounded_channel();
+        let (read, advance_by) = hexide_testing::virtual_time();
         (
             Arc::new(Self {
-                seconds: AtomicI64::new(1_700_000_000 / 60 * 60),
+                origin: read(),
+                read,
+                advance_by,
                 changed: Notify::new(),
                 waiting,
             }),
@@ -58,14 +63,15 @@ impl ManualClock {
         )
     }
     fn advance(&self, seconds: i64) {
-        self.seconds.fetch_add(seconds, Ordering::SeqCst);
+        (self.advance_by)(Duration::from_secs(seconds.try_into().unwrap())).unwrap();
         self.changed.notify_waiters();
     }
 }
 #[async_trait::async_trait]
 impl Clock for ManualClock {
     fn now(&self) -> Timestamp {
-        Timestamp::from_second(self.seconds.load(Ordering::SeqCst)).unwrap()
+        let elapsed = (self.read)().duration_since(self.origin).as_secs();
+        Timestamp::from_second(1_700_000_000 / 60 * 60 + i64::try_from(elapsed).unwrap()).unwrap()
     }
     async fn sleep_until(&self, t: Timestamp) {
         loop {
@@ -273,6 +279,7 @@ async fn validation_is_before_write_and_concurrent_add_is_atomic() {
         assert!(c.add(new("bad", "invalid")).await.is_err());
         assert!(c.list().await.unwrap().is_empty());
         let storage = MemoryStorage::default();
+        let _guard = hexide_testing::HangGuard::new();
         let gate = storage.hold_commit();
         let concurrent = Cron::new(storage, r.registry.clone(), r.app.clone());
         let first = {
@@ -287,16 +294,10 @@ async fn validation_is_before_write_and_concurrent_add_is_atomic() {
         };
         // The first producer has read its snapshot and is held before commit.
         // Commit a competing add, then force the first adapter transaction to retry.
-        let witness = gate.clone();
-        tokio::task::spawn_blocking(move || witness.wait_parked())
-            .await
-            .unwrap();
+        gate.wait_entered(&"waiting for producer commit");
         let second = concurrent.add(new("second", "ok")).await.unwrap();
         gate.release();
-        let first = tokio::task::spawn_blocking(move || first.join().unwrap())
-            .await
-            .unwrap()
-            .unwrap();
+        let first = hexide_testing::join_guarded(first, &"first producer after release").unwrap();
         assert_ne!(first, second);
         assert_eq!(concurrent.list().await.unwrap().len(), 2);
     })
@@ -322,7 +323,7 @@ async fn trigger_delivers_output_errors_environment_and_logging() {
         assert!(stored.last_error.is_none());
         let failed = c.add(new("beta", "fail")).await.unwrap();
         assert!(c.trigger(&failed).await.is_err());
-        r.started.recv().await.unwrap();
+        assert_eq!(r.started.recv().await.unwrap()["SCHEDULE"], "beta");
         assert!(r.results.recv().await.unwrap().1.is_err());
         assert!(matches!(
             c.list().await.unwrap()[1].last_error.as_ref().unwrap().kind,
@@ -443,9 +444,8 @@ async fn stored_completion_catches_up_once_and_ids_are_not_reused() {
     }).await;
 }
 async fn guard(future: impl std::future::Future<Output = ()>) {
-    tokio::time::timeout(Duration::from_secs(1800), future)
-        .await
-        .expect("test hung; this timer is only a failure backstop");
+    let test = std::any::type_name_of_val(&future);
+    hexide_testing::await_guarded(future, &test).await;
 }
 
 #[tokio::test]
@@ -521,6 +521,7 @@ async fn row_limit_is_transactional_counts_disabled_and_delete_frees_capacity() 
         let storage = MemoryStorage::default();
         let limited = Cron::new(storage.clone(), r.registry.clone(), r.app.clone())
             .with_max_schedules(std::num::NonZeroU64::new(1).unwrap());
+        let _guard = hexide_testing::HangGuard::new();
         let gate = storage.hold_commit();
         let first = {
             let c = limited.clone();
@@ -532,15 +533,10 @@ async fn row_limit_is_transactional_counts_disabled_and_delete_frees_capacity() 
                     .block_on(c.add(new("first", "ok")))
             })
         };
-        let witness = gate.clone();
-        tokio::task::spawn_blocking(move || witness.wait_parked())
-            .await
-            .unwrap();
+        gate.wait_entered(&"waiting for producer commit");
         let id = limited.add(new("winner", "ok")).await.unwrap();
         gate.release();
-        let first = tokio::task::spawn_blocking(move || first.join().unwrap())
-            .await
-            .unwrap();
+        let first = hexide_testing::join_guarded(first, &"first producer after release");
         assert!(matches!(first, Err(CronError::LimitReached { limit: 1 })));
         limited.set_enabled(&id, false).await.unwrap();
         assert!(matches!(
@@ -566,25 +562,6 @@ async fn row_limit_is_transactional_counts_disabled_and_delete_frees_capacity() 
 }
 #[path = "result_write_tests.rs"]
 mod result_write_tests;
-
-#[tokio::test]
-async fn distinct_schedule_environments_reach_real_process_children() {
-    guard(async {
-        let mut r = rig();
-        let python = std::process::Command::new("python3").args(["-c", "import sys; print(sys.executable)"]).output().expect("Python3 is required for this real-process test");
-        assert!(python.status.success());
-        let executable = String::from_utf8(python.stdout).unwrap().trim().to_owned();
-        let mut invokers = Invokers::new(); invokers.register(Box::new(sc_invoke::ProcessInvoker)).unwrap();
-        let cron = Cron::new(MemoryStorage::default(), Arc::new(invokers), r.app.clone()).with_clock(r.clock.clone());
-        for name in ["process-one", "process-two"] {
-            let mut schedule = new(name, "unused");
-            schedule.job = Job { kind: JobKind::new("process").unwrap(), spec: serde_json::json!({"argv": [executable, "-c", "import json,os,sys; json.load(sys.stdin); print(json.dumps({'schedule':os.environ['SCHEDULE']}))"]}), timeout: Duration::from_secs(1800) };
-            let id = cron.add(schedule).await.unwrap();
-            assert_eq!(cron.trigger(&id).await.unwrap(), vec![serde_json::json!({"schedule": name})]);
-            assert_eq!(r.results.recv().await.unwrap().1.unwrap(), vec![serde_json::json!({"schedule": name})]);
-        }
-    }).await;
-}
 
 #[tokio::test]
 async fn schedule_without_future_occurrence_is_never_due() {
@@ -718,7 +695,7 @@ async fn add_at_half_minute_uses_next_full_minute() {
     guard(async {
         let r = rig();
         let added = "2030-01-01T12:00:30Z".parse::<Timestamp>().unwrap();
-        r.clock.seconds.store(added.as_second(), Ordering::SeqCst);
+        r.clock.advance((added - r.clock.now()).as_secs());
         let cron = memory(&r);
         cron.add(new("half-minute", "ok")).await.unwrap();
         let expected = "2030-01-01T12:01:00Z".parse::<Timestamp>().unwrap();

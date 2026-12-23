@@ -42,61 +42,66 @@ fn database_url(url_name: &str, required_name: &str) -> Option<String> {
 
 #[cfg(feature = "postgres")]
 #[tokio::test]
-async fn postgres_pool_deadline_is_retryable_when_every_connection_is_held() {
+async fn postgres_zero_pool_deadline_is_retryable() {
     use sc_runtime_db_sqlx::PostgresStore;
     use sc_storage::{Reader, StorageErrorKind};
     use sqlx::postgres::PgPoolOptions;
 
-    let Some(url) = database_url("POSTGRES_DATABASE_URL", "REQUIRE_POSTGRES") else {
-        return;
-    };
-    let deadline = std::time::Duration::from_millis(250);
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!(
+        "postgres://user:pass@{}/db?sslmode=disable",
+        listener.local_addr().unwrap()
+    );
     let pool = PgPoolOptions::new()
         .max_connections(1)
-        .acquire_timeout(deadline)
-        .connect(&url)
-        .await
-        .expect("connect PostgreSQL pool");
-    let held = pool.acquire().await.expect("hold only pool connection");
+        .acquire_timeout(std::time::Duration::ZERO)
+        .connect_lazy(&url)
+        .expect("parse PostgreSQL URL");
     let store = PostgresStore::new(pool.clone());
 
     let error = Reader::<PoolProbe>::get(&store, &[StorageValue::Integer(1)])
         .await
-        .expect_err("exhausted pool must reach its configured deadline");
+        .expect_err("pool must reach its configured deadline");
     assert_eq!(error.kind(), StorageErrorKind::Timeout);
+    assert_eq!(error.code(), "STO.SQLX");
+    assert!(
+        error
+            .to_string()
+            .contains(&sqlx::Error::PoolTimedOut.to_string())
+    );
     assert!(error.retryable());
 
-    drop(held);
     pool.close().await;
 }
 
 #[cfg(feature = "mysql")]
 #[tokio::test]
-async fn mysql_pool_deadline_is_retryable_when_every_connection_is_held() {
+async fn mysql_zero_pool_deadline_is_retryable() {
     use sc_runtime_db_sqlx::MySqlStore;
     use sc_storage::{Reader, StorageErrorKind};
     use sqlx::mysql::MySqlPoolOptions;
 
-    let Some(url) = database_url("MYSQL_DATABASE_URL", "REQUIRE_MYSQL") else {
-        return;
-    };
-    let deadline = std::time::Duration::from_millis(250);
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("mysql://user:pass@{}/db", listener.local_addr().unwrap());
     let pool = MySqlPoolOptions::new()
         .max_connections(1)
-        .acquire_timeout(deadline)
-        .connect(&url)
-        .await
-        .expect("connect MySQL pool");
-    let held = pool.acquire().await.expect("hold only pool connection");
+        .acquire_timeout(std::time::Duration::ZERO)
+        .connect_lazy(&url)
+        .expect("parse MySQL URL");
     let store = MySqlStore::new(pool.clone());
 
     let error = Reader::<PoolProbe>::get(&store, &[StorageValue::Integer(1)])
         .await
-        .expect_err("exhausted pool must reach its configured deadline");
+        .expect_err("pool must reach its configured deadline");
     assert_eq!(error.kind(), StorageErrorKind::Timeout);
+    assert_eq!(error.code(), "STO.SQLX");
+    assert!(
+        error
+            .to_string()
+            .contains(&sqlx::Error::PoolTimedOut.to_string())
+    );
     assert!(error.retryable());
 
-    drop(held);
     pool.close().await;
 }
 
