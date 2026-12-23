@@ -1,13 +1,34 @@
 use crate::{HostCtx, State, error, source, value};
 use monty::{FunctionCall, RunProgress};
 use monty_types::{
-    ExcType, MontyException, MontyObject, OsFunctionCall, PrintWriter, ResourceTracker,
+    ExcType, MontyException, MontyObject, OsFunctionCall, PrintWriter, ResourceLimits,
+    ResourceTracker,
 };
 use sc_invoke::{Env, ErrorKind, InvokeError, Job, Output};
 use serde_json::Value;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::time::{Duration, Instant};
 use tokio_util::sync::CancellationToken;
+
+fn tracker_limits(d: Duration, mut l: ResourceLimits) -> ResourceLimits {
+    l.max_feed_duration = Some(l.max_feed_duration.map_or(d, |c| c.min(d)));
+    l
+}
+
+pub(super) fn deadline_at(started: Instant, timeout: Duration) -> Result<Instant, InvokeError> {
+    validate_timeout(timeout)?;
+    Ok(started + timeout)
+}
+
+fn validate_timeout(timeout: Duration) -> Result<(), InvokeError> {
+    if timeout < Duration::from_millis(1) || timeout > Duration::from_secs(86_400) {
+        return Err(error(
+            ErrorKind::InvalidSpec,
+            "timeout must be 1 ms through 24 hours",
+        ));
+    }
+    Ok(())
+}
 
 impl State {
     pub(crate) fn execute_at(
@@ -16,9 +37,9 @@ impl State {
         input: &Value,
         env: &Env,
         cancel: &CancellationToken,
-        started: Instant,
+        deadline: Instant,
     ) -> Result<Output, InvokeError> {
-        protected(|| self.run(job, input, env, cancel, started))
+        protected(|| self.run(job, input, env, cancel, deadline))
     }
     fn run(
         &self,
@@ -26,20 +47,13 @@ impl State {
         input: &Value,
         env: &Env,
         cancel: &CancellationToken,
-        started: Instant,
+        deadline: Instant,
     ) -> Result<Output, InvokeError> {
-        if job.timeout < Duration::from_millis(1) || job.timeout > Duration::from_secs(86_400) {
-            return Err(error(
-                ErrorKind::InvalidSpec,
-                "timeout must be 1 ms through 24 hours",
-            ));
-        }
-        let deadline = started + job.timeout;
-        checkpoint(cancel, deadline)?;
+        checkpoint(cancel, Instant::now(), deadline)?;
         let program = self.compiled(source(&job.spec)?)?;
-        checkpoint(cancel, deadline)?;
-        let mut tracker = ResourceTracker::new(self.limits.clone());
-        tracker.set_max_feed_duration(deadline.saturating_duration_since(Instant::now()));
+        checkpoint(cancel, Instant::now(), deadline)?;
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        let tracker = ResourceTracker::new(tracker_limits(remaining, self.limits.clone()));
         let progress = self.step(deadline, || {
             program.start(
                 self.hosts
@@ -62,7 +76,7 @@ impl State {
     ) -> Result<Output, InvokeError> {
         let mut suspensions = 0;
         loop {
-            checkpoint(cancel, deadline)?;
+            checkpoint(cancel, Instant::now(), deadline)?;
             suspensions += usize::from(!matches!(progress, RunProgress::Complete(_)));
             if suspensions > self.limits.max_suspensions {
                 return Err(error(
@@ -78,9 +92,10 @@ impl State {
                         cancel,
                     };
                     let reply = self.host(&call, &ctx)?;
-                    checkpoint(cancel, deadline)?;
+                    checkpoint(cancel, Instant::now(), deadline)?;
+                    let remaining = deadline.saturating_duration_since(Instant::now());
                     call.tracker_mut()
-                        .set_max_feed_duration(deadline.saturating_duration_since(Instant::now()));
+                        .tighten_limits(&tracker_limits(remaining, self.limits.clone()));
                     self.step(deadline, || {
                         call.resume(value::into_monty(&reply), PrintWriter::Disabled)
                     })?
@@ -134,10 +149,14 @@ impl State {
         )
     }
 }
-fn checkpoint(cancel: &CancellationToken, deadline: Instant) -> Result<(), InvokeError> {
+fn checkpoint(
+    cancel: &CancellationToken,
+    now: Instant,
+    deadline: Instant,
+) -> Result<(), InvokeError> {
     if cancel.is_cancelled() {
         Err(error(ErrorKind::Cancelled, "Monty invocation cancelled"))
-    } else if Instant::now() >= deadline {
+    } else if now >= deadline {
         Err(error(ErrorKind::TimedOut, "Monty invocation timed out"))
     } else {
         Ok(())
@@ -213,10 +232,28 @@ fn protected(f: impl FnOnce() -> Result<Output, InvokeError>) -> Result<Output, 
 mod tests {
     use super::*;
     #[test]
+    fn tracker_limits_apply_the_job_deadline_and_keep_the_stricter_bound() {
+        let job_deadline = Duration::from_secs(5);
+        assert_eq!(
+            tracker_limits(job_deadline, ResourceLimits::default()).max_feed_duration,
+            Some(job_deadline)
+        );
+        let configured = Duration::from_secs(2);
+        assert_eq!(
+            tracker_limits(
+                job_deadline,
+                ResourceLimits::default().max_feed_duration(configured)
+            )
+            .max_feed_duration,
+            Some(configured)
+        );
+    }
+    #[test]
     fn timeout_classification_uses_controlled_deadline_boundaries() {
-        let deadline = Instant::now();
+        let before = Instant::now();
+        let deadline = before + Duration::from_nanos(1);
         for (now, expected) in [
-            (deadline - Duration::from_nanos(1), ErrorKind::Panicked),
+            (before, ErrorKind::Panicked),
             (deadline, ErrorKind::TimedOut),
             (deadline + Duration::from_nanos(1), ErrorKind::TimedOut),
         ] {
@@ -244,18 +281,21 @@ mod tests {
     #[test]
     fn timeout_and_cancel_checkpoints_are_controlled_inputs() {
         let token = CancellationToken::new();
-        assert_eq!(
-            checkpoint(&token, Instant::now() - Duration::from_secs(1))
-                .unwrap_err()
-                .kind,
-            ErrorKind::TimedOut
-        );
+        let now = Instant::now();
+        let later = now + Duration::from_millis(1);
+        checkpoint(&token, now, later).unwrap();
+        for observed in [now, later] {
+            assert_eq!(
+                checkpoint(&token, observed, now).unwrap_err().kind,
+                ErrorKind::TimedOut
+            );
+        }
         token.cancel();
-        assert_eq!(
-            checkpoint(&token, Instant::now() + Duration::from_secs(60))
-                .unwrap_err()
-                .kind,
-            ErrorKind::Cancelled
-        );
+        for deadline in [now, later] {
+            assert_eq!(
+                checkpoint(&token, now, deadline).unwrap_err().kind,
+                ErrorKind::Cancelled
+            );
+        }
     }
 }

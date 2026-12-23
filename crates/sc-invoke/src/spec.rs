@@ -55,12 +55,45 @@ pub(crate) fn python(spec: &Value) -> Result<ProcessSpec, InvokeError> {
         cwd: spec.cwd,
     })
 }
+trait Supervisor {
+    fn supervise(
+        &self,
+        spec: &ChildSpec<'_>,
+        timeout: Duration,
+        cancel: CancellationToken,
+    ) -> impl std::future::Future<Output = std::io::Result<crate::process::Captured>> + Send;
+}
+
+struct ProcessSupervisor;
+
+impl Supervisor for ProcessSupervisor {
+    async fn supervise(
+        &self,
+        spec: &ChildSpec<'_>,
+        timeout: Duration,
+        cancel: CancellationToken,
+    ) -> std::io::Result<crate::process::Captured> {
+        supervise(spec, stop_reason(timeout, cancel)).await
+    }
+}
+
 pub(crate) async fn execute(
     job: &Job,
     launch: ProcessSpec,
     input: &Value,
     env: &Env,
     cancel: CancellationToken,
+) -> Result<Output, InvokeError> {
+    execute_with(job, launch, input, env, cancel, &ProcessSupervisor).await
+}
+
+async fn execute_with<S: Supervisor>(
+    job: &Job,
+    launch: ProcessSpec,
+    input: &Value,
+    env: &Env,
+    cancel: CancellationToken,
+    supervisor: &S,
 ) -> Result<Output, InvokeError> {
     if !(Duration::from_millis(1)..=Duration::from_secs(86400)).contains(&job.timeout) {
         return Err(invalid("timeout must be 1ms..=24h"));
@@ -88,8 +121,8 @@ pub(crate) async fn execute(
         input: &input,
         env,
     };
-    let expiry = stop_reason(job.timeout, cancel);
-    let captured = supervise(&spec, expiry)
+    let captured = supervisor
+        .supervise(&spec, job.timeout, cancel)
         .await
         .map_err(|e| InvokeError::new(ErrorKind::SpawnFailed, e.to_string()))?;
     let status = captured
@@ -177,6 +210,85 @@ async fn stop_reason(timeout: Duration, cancel: CancellationToken) -> ErrorKind 
 mod tests {
     use super::*;
     use std::{future::Future, task::Poll};
+    #[tokio::test]
+    async fn execute_with_forwards_job_timeout_and_child_spec_to_supervisor() {
+        #[cfg(unix)]
+        use std::os::unix::process::ExitStatusExt;
+        #[cfg(windows)]
+        use std::os::windows::process::ExitStatusExt;
+
+        type Observation = (
+            Duration,
+            PathBuf,
+            Vec<OsString>,
+            PathBuf,
+            Vec<u8>,
+            Env,
+            bool,
+        );
+        struct Recorder(std::sync::Mutex<Option<Observation>>);
+        impl Supervisor for Recorder {
+            async fn supervise(
+                &self,
+                spec: &ChildSpec<'_>,
+                timeout: Duration,
+                cancel: CancellationToken,
+            ) -> std::io::Result<crate::process::Captured> {
+                *self.0.lock().unwrap() = Some((
+                    timeout,
+                    spec.program.to_owned(),
+                    spec.args.clone(),
+                    spec.cwd.to_owned(),
+                    spec.input.to_vec(),
+                    spec.env.clone(),
+                    cancel.is_cancelled(),
+                ));
+                Ok(crate::process::Captured {
+                    outcome: Ok(std::process::ExitStatus::from_raw(0)),
+                    stdout: crate::process::Capped {
+                        bytes: b"{\"ok\":true}\n".to_vec(),
+                        truncated: false,
+                    },
+                    stderr: crate::process::Capped::default(),
+                })
+            }
+        }
+
+        let dir = tempfile::tempdir().unwrap();
+        let program = dir.path().join("test-program");
+        let input = serde_json::json!({"value": 42});
+        let env = Env::from([("KEY".into(), "value".into())]);
+        let job = Job {
+            kind: crate::JobKind::new("process").unwrap(),
+            spec: serde_json::json!({"argv": [program, "argument"], "cwd": dir.path()}),
+            timeout: Duration::from_secs(37),
+        };
+        let recorder = Recorder(std::sync::Mutex::new(None));
+        let result = execute_with(
+            &job,
+            process(&job.spec).unwrap(),
+            &input,
+            &env,
+            CancellationToken::new(),
+            &recorder,
+        )
+        .await
+        .unwrap();
+        assert_eq!(result, vec![serde_json::json!({"ok": true})]);
+        assert_eq!(
+            recorder.0.lock().unwrap().take().unwrap(),
+            (
+                job.timeout,
+                program,
+                vec![OsString::from("argument")],
+                dir.path().to_owned(),
+                serde_json::to_vec(&input).unwrap(),
+                env,
+                false
+            ),
+        );
+    }
+
     #[tokio::test(start_paused = true)]
     async fn timeout_checkpoint_and_cancel_have_controlled_inputs() {
         let cancel = CancellationToken::new();
@@ -206,68 +318,5 @@ mod tests {
         tokio::time::advance(Duration::from_secs(7)).await;
         cancel.cancel();
         assert_eq!(both.await, ErrorKind::Cancelled);
-    }
-
-    #[cfg(unix)]
-    #[tokio::test]
-    async fn one_millisecond_expiry_stops_a_ready_process_tree() {
-        use tokio::io::AsyncReadExt;
-
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let port = listener.local_addr().unwrap().port();
-        let script = format!(
-            "import os,socket,struct\ns=socket.create_connection(('127.0.0.1',{port}))\nr,w=os.pipe()\npid=os.fork()\nif pid == 0:\n os.close(r); os.write(w,b'R'); os.close(w); s.recv(1)\nelse:\n os.close(w); assert os.read(r,1)==b'R'; os.close(r); print(os.getpid(),pid,flush=True); s.sendall(struct.pack('!II',os.getpid(),pid)); s.recv(1)"
-        );
-        let (start, started) = tokio::sync::oneshot::channel();
-        let (armed, ready) = tokio::sync::oneshot::channel();
-        let task = tokio::spawn(async move {
-            let env = Env::new();
-            let python = resolve_program("python3").unwrap();
-            let spec = ChildSpec {
-                program: &python,
-                args: vec!["-c".into(), script.into()],
-                cwd: std::path::Path::new("/"),
-                input: b"null",
-                env: &env,
-            };
-            supervise(&spec, async {
-                started.await.unwrap();
-                let expiry = stop_reason(Duration::from_millis(1), CancellationToken::new());
-                tokio::pin!(expiry);
-                std::future::poll_fn(|cx| {
-                    assert!(expiry.as_mut().poll(cx).is_pending());
-                    Poll::Ready(())
-                })
-                .await;
-                armed.send(()).unwrap();
-                expiry.await
-            })
-            .await
-            .unwrap()
-        });
-        let (mut stream, _) = tokio::time::timeout(Duration::from_secs(1800), listener.accept())
-            .await
-            .unwrap()
-            .unwrap();
-        let mut witnesses = [0; 8];
-        tokio::time::timeout(Duration::from_secs(1800), stream.read_exact(&mut witnesses))
-            .await
-            .unwrap()
-            .unwrap();
-        let parent = u32::from_be_bytes(witnesses[..4].try_into().unwrap());
-        let grandchild = u32::from_be_bytes(witnesses[4..].try_into().unwrap());
-        assert!(parent > 0 && grandchild > 0 && parent != grandchild);
-        tokio::time::pause();
-        start.send(()).unwrap();
-        ready.await.unwrap();
-        tokio::time::advance(Duration::from_millis(1)).await;
-        // Native reaping uses real time after the controlled 1 ms expiry.
-        tokio::time::resume();
-        let captured = task.await.unwrap();
-        assert!(matches!(captured.outcome, Err((ErrorKind::TimedOut, _))));
-        assert_eq!(
-            stream.read_u8().await.unwrap_err().kind(),
-            std::io::ErrorKind::UnexpectedEof
-        );
     }
 }

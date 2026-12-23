@@ -3,7 +3,7 @@
 
 use super::*;
 
-use crate::constants::HANG_GUARD;
+use hexide_testing::HANG_GUARD;
 
 async fn cleanup_blocks_restart(startup_error: bool) {
     let dir = tempfile::tempdir().expect("root");
@@ -57,15 +57,13 @@ async fn cleanup_blocks_restart(startup_error: bool) {
             .await
     });
     if !startup_error {
-        tokio::time::timeout(HANG_GUARD, serving)
+        hexide_testing::await_guarded(serving, &"ready bound")
             .await
-            .expect("ready bound")
             .expect("serving");
         stop.cancel();
     }
-    tokio::time::timeout(HANG_GUARD, drained)
+    hexide_testing::await_guarded(drained, &"drain bound")
         .await
-        .expect("drain bound")
         .expect("draining");
     let opened = Arc::new(AtomicBool::new(false));
     let opened_second = Arc::clone(&opened);
@@ -77,18 +75,15 @@ async fn cleanup_blocks_restart(startup_error: bool) {
         .routes(|()| OpenApiRouter::new())
         .with_control(RunControl::detached())
         .run();
-    let result = tokio::time::timeout(HANG_GUARD, second)
-        .await
-        .expect("contender bound");
+    let result = hexide_testing::await_guarded(second, &"contender bound").await;
     assert!(matches!(result, Err(ref error) if error.kind() == crate::RuntimeErrorKind::LockHeld));
     assert!(
         !opened.load(Ordering::SeqCst),
         "replacement cannot start its worker while old worker drains"
     );
     release.send(()).expect("release drain");
-    let result = tokio::time::timeout(HANG_GUARD, task)
+    let result = hexide_testing::await_guarded(task, &"join bound")
         .await
-        .expect("join bound")
         .expect("join");
     assert_eq!(result.is_err(), startup_error);
     let stop = tokio_util::sync::CancellationToken::new();
@@ -98,9 +93,8 @@ async fn cleanup_blocks_restart(startup_error: bool) {
         .shutdown_on(stop.clone())
         .with_control(RunControl::detached())
         .run_with_cleanup_and_bound(move |_| stop.cancel(), || async {});
-    tokio::time::timeout(HANG_GUARD, replacement)
+    hexide_testing::await_guarded(replacement, &"replacement bind and shutdown guard")
         .await
-        .expect("replacement bind and shutdown guard")
         .expect("replacement binds after old worker join");
 }
 
@@ -134,9 +128,8 @@ async fn early_error_drops_unused_startup_sender_before_cleanup() {
             );
         });
     assert!(
-        tokio::time::timeout(HANG_GUARD, run)
+        hexide_testing::await_guarded(run, &"cleanup cannot deadlock")
             .await
-            .expect("cleanup cannot deadlock")
             .is_err()
     );
 }
@@ -188,9 +181,8 @@ async fn shutdown_during_store_open_binds_before_cleanup_and_releases_lock() {
         "startup still owns lock"
     );
     release.send(()).expect("allow stores to finish");
-    tokio::time::timeout(HANG_GUARD, run.as_mut())
+    hexide_testing::await_guarded(run.as_mut(), &"released startup and cleanup guard")
         .await
-        .expect("released startup and cleanup guard")
         .expect("clean shutdown");
     cleanup
         .try_recv()
@@ -239,14 +231,12 @@ async fn shutdown_on_stops_run() {
     config.endpoint_flag = Some("tcp:127.0.0.1:0".into());
     let stop = tokio_util::sync::CancellationToken::new();
     let (run, ready) = spawn_run(config, stop.clone(), None);
-    tokio::time::timeout(HANG_GUARD, ready)
+    hexide_testing::await_guarded(ready, &"shutdown_on_stops_run")
         .await
-        .unwrap()
         .unwrap();
     stop.cancel();
-    tokio::time::timeout(HANG_GUARD, run)
+    hexide_testing::await_guarded(run, &"shutdown_on_stops_run")
         .await
-        .unwrap()
         .unwrap()
         .unwrap();
 }
@@ -258,9 +248,8 @@ async fn cancelled_token_starts_shutdown_after_bind() {
     let token = tokio_util::sync::CancellationToken::new();
     token.cancel();
     let (run, mut ready) = spawn_run(config, token, None);
-    tokio::time::timeout(HANG_GUARD, run)
+    hexide_testing::await_guarded(run, &"shutdown hang guard")
         .await
-        .expect("shutdown hang guard")
         .expect("run task")
         .expect("clean shutdown");
     ready
@@ -283,9 +272,8 @@ async fn shutdown_on_second_call_replaces_first() {
     let second = tokio_util::sync::CancellationToken::new();
     let stop = second.clone();
     let (run, ready) = spawn_run(config, first, Some(second));
-    let endpoint = tokio::time::timeout(HANG_GUARD, ready)
+    let endpoint = hexide_testing::await_guarded(ready, &"shutdown_on_second_call_replaces_first")
         .await
-        .unwrap()
         .unwrap();
     let sc_transport::Endpoint::Tcp(addr) = endpoint else {
         panic!("TCP");
@@ -306,9 +294,8 @@ async fn shutdown_on_second_call_replaces_first() {
         "the first cancelled token must no longer stop this daemon"
     );
     stop.cancel();
-    tokio::time::timeout(HANG_GUARD, run)
+    hexide_testing::await_guarded(run, &"shutdown_on_second_call_replaces_first")
         .await
-        .unwrap()
         .unwrap()
         .unwrap();
 }

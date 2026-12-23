@@ -27,7 +27,7 @@ tokio = { version = "1", features = ["io-util", "macros", "net", "rt", "time"] }
 
 [dev-dependencies]
 axum = { version = "0.8.9", features = ["http1", "json", "tokio"] }
-hexide-testing = "0.1"
+hexide-testing = { workspace = true }
 tempfile = "3"
 tokio = { version = "1", features = ["io-util", "macros", "net", "process", "rt-multi-thread", "sync", "test-util", "time"] }
 

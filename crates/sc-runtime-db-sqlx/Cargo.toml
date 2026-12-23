@@ -25,5 +25,6 @@ sc-storage = { workspace = true }
 sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio"] }
 
 [dev-dependencies]
+hexide-testing = { workspace = true }
 sc-storage = { workspace = true, features = ["conformance"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }

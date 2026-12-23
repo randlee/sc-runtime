@@ -1456,9 +1456,9 @@ sorted otherwise (architect ruling, 2026-12-10, run-mol-kyq.5). Each
 ## NFR-CFG-0004: `sc-config` features and dependency tables
 
 **Status:** Active
-**Version:** 1.2.0
+**Version:** 1.3.0
 **Created:** 2026-12-10
-**Last Updated:** 2026-12-20
+**Last Updated:** 2026-12-23
 **Owner:** sc-runtime maintainers
 
 ### Requirement Statement
@@ -1466,7 +1466,7 @@ sorted otherwise (architect ruling, 2026-12-10, run-mol-kyq.5). Each
 **MUST statements:**
 
 - The `[features]` table of `crates/sc-config/Cargo.toml` MUST equal one exact set of entries: {`default = []`, `yaml = ["dep:serde-saphyr"]`, `toml = ["dep:toml"]`}.
-- The `[dev-dependencies]` table of `crates/sc-config/Cargo.toml` MUST be exactly `hexide-testing` (crates.io, version `0.1`) and `tokio` (features `io-util`, `macros`, `rt`, `process`, `time`).
+- The `[dev-dependencies]` table of `crates/sc-config/Cargo.toml` MUST be exactly one entry: `hexide-testing = { workspace = true }`, which resolves to crates.io version `0.2`.
 
 **MUST NOT statements:**
 
@@ -1480,12 +1480,16 @@ corrected on 2026-12-10 by the owner: the table has held `hexide-testing` and
 2026-12-20: `hexide-testing` 0.1.0 is published on crates.io from the hexide
 repository, and bead run-rm8m removes the local `crates/hexide-testing` copy. Tests create a
 private directory under `std::env::temp_dir` and remove it when the test ends.
+Amended 2026-12-23 (phase k, beads run-phase-k.waves-wave_1.b8 and
+run-phase-k.10): the owner approved publishing `hexide-testing` 0.2.0 and
+migrating to it; the tests now use its `child` helper instead of `tokio`, so
+`tokio` left the table.
 
 ### Success Criteria
 
 **Acceptance Criteria:**
 
-- [ ] Inspection of `crates/sc-config/Cargo.toml`: the `[features]` table is as stated, `[dev-dependencies]` holds exactly the `hexide-testing` (crates.io, version `0.1`) and `tokio` entries as stated, and there is no `[target.*.dependencies]` table.
+- [ ] Inspection of `crates/sc-config/Cargo.toml`: the `[features]` table is as stated, `[dev-dependencies]` holds exactly the one `hexide-testing = { workspace = true }` entry, the workspace `hexide-testing` entry is crates.io version `0.2`, and there is no `[target.*.dependencies]` table.
 
 ---
 

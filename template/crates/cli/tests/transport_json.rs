@@ -1,7 +1,9 @@
 //! Host-safe transport JSON vectors. Daemon-down mapping uses a missing UDS
 //! on Unix; the private core unit test injects a mapped report on every host.
 
-use std::process::Command;
+use std::time::Duration;
+
+use hexide_testing::{HangGuard, child, declared_env, output_guarded};
 
 use cli::APP_NAME;
 use sc_command::Envelope;
@@ -44,10 +46,7 @@ fn instance_root_unavailable_vector() {
         assert_eq!(error.code(), "TRANSPORT.INSTANCE_ROOT_UNAVAILABLE");
         return;
     }
-    let mut child = Command::new(std::env::current_exe().expect("exe"));
-    child.env("WIDGET_UNDECLARED_ENV_CANARY", "1");
-    child.env_clear();
-    for name in [
+    let mut environment = declared_env(&[
         "PATH",
         "SYSTEMROOT",
         "SystemRoot",
@@ -55,17 +54,21 @@ fn instance_root_unavailable_vector() {
         "TMP",
         "TEMP",
         "TMPDIR",
-    ] {
-        if let Some(value) = std::env::var_os(name) {
-            child.env(name, value);
-        }
-    }
-    let status = child
-        .args(["instance_root_unavailable_vector", "--exact"])
-        .env("WIDGET_VECTOR_CHILD", "1")
-        .status()
-        .expect("child");
-    assert!(status.success());
+    ]);
+    environment.insert("WIDGET_VECTOR_CHILD".to_owned(), "1".to_owned());
+    let executable = std::env::current_exe().expect("exe");
+    let mut child = child(
+        executable.to_str().expect("UTF-8 executable path"),
+        &environment,
+    );
+    child.args(["instance_root_unavailable_vector", "--exact"]);
+    let output = output_guarded(child, &"instance root child without home environment");
+    assert!(
+        output.status.success(),
+        "child failed: stdout: {}; stderr: {}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 #[cfg(unix)]
@@ -117,6 +120,7 @@ async fn response_decode_vector() {
 
 #[tokio::test]
 async fn timed_out_vector() {
+    let _guard = HangGuard::new();
     let listener = tokio::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0))
         .await
         .expect("bind");
@@ -129,7 +133,9 @@ async fn timed_out_vector() {
         drop(stream);
     });
     let endpoint = Endpoint::Tcp(address);
-    let client = Client::new(endpoint).expect("client");
+    let client = Client::new(endpoint)
+        .expect("client")
+        .with_request_timeout(Duration::ZERO);
     let error = client.get::<Value>("/health").await.expect_err("timeout");
     assert_mapped(&error);
     assert_eq!(error.code(), "TRANSPORT.TIMED_OUT");
