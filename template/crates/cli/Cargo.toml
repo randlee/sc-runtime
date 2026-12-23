@@ -32,6 +32,9 @@ tokio.workspace = true
 hexide-testing.workspace = true
 daemon = { path = "../daemon", version = "0.1.1", default-features = false{% if mcp %}, features = ["mcp"]{% endif %} }
 sc-runtime = { workspace = true, features = ["test-util"] }
+{% if db == "sqlite" %}
+sc-runtime-db-sqlite = { workspace = true, features = ["test-util"] }
+{% endif %}
 sc-transport = { workspace = true, features = ["server"] }
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
