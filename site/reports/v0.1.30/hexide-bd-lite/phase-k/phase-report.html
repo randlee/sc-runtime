@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phase k report — run</title>
+<link rel="stylesheet" href="../../../assets/phase-report.css">
+<style>body.lin.z-1d .grid{--k:var(--kl-1d)}body.cmp.z-1d .grid{--k:var(--kc-1d)}body.lin.z-6h .grid{--k:var(--kl-6h)}body.cmp.z-6h .grid{--k:var(--kc-6h)}body.lin.z-1h .grid{--k:var(--kl-1h)}body.cmp.z-1h .grid{--k:var(--kc-1h)}.blk.c-phase-lead .ag.g-phase-lead{display:none}.blk.c-phase-lead .gh.g-phase-lead.lc::before{content:"▸"}.blk.c-phase-lead .gh.g-phase-lead .hid{display:inline}.blk.c-architect .ag.g-architect{display:none}.blk.c-architect .gh.g-architect.lc::before{content:"▸"}.blk.c-architect .gh.g-architect .hid{display:inline}.blk.c-dev .ag.g-dev{display:none}.blk.c-dev .gh.g-dev.lc::before{content:"▸"}.blk.c-dev .gh.g-dev .hid{display:inline}.blk.c-qa .ag.g-qa{display:none}.blk.c-qa .gh.g-qa.lc::before{content:"▸"}.blk.c-qa .gh.g-qa .hid{display:inline}.blk.c-sanity .ag.g-sanity{display:none}.blk.c-sanity .gh.g-sanity.lc::before{content:"▸"}.blk.c-sanity .gh.g-sanity .hid{display:inline}.blk.c-other .ag.g-other{display:none}.blk.c-other .gh.g-other.lc::before{content:"▸"}.blk.c-other .gh.g-other .hid{display:inline}body.lin.z-fit .l-fit-d{display:block}body.lin.z-fit .l-fit-p{display:block}body.lin.z-1d .l-1d-d{display:block}body.lin.z-1d .l-1d-p{display:block}body.lin.z-6h .l-6h-d{display:block}body.lin.z-6h .l-6h-p{display:block}body.lin.z-1h .l-1h-d{display:block}body.lin.z-1h .l-1h-p{display:block}body.cmp.z-fit .c-fit-d{display:block}body.cmp.z-fit .c-fit-p{display:block}body.cmp.z-1d .c-1d-d{display:block}body.cmp.z-1d .c-1d-p{display:block}body.cmp.z-6h .c-6h-d{display:block}body.cmp.z-6h .c-6h-p{display:block}body.cmp.z-1h .c-1h-d{display:block}body.cmp.z-1h .c-1h-p{display:block}@media (max-width:720px){body.lin.z-fit .l-fit-d{display:none}body.lin.z-1d .l-1d-d{display:none}body.lin.z-6h .l-6h-d{display:none}body.lin.z-1h .l-1h-d{display:none}body.cmp.z-fit .c-fit-d{display:none}body.cmp.z-1d .c-1d-d{display:none}body.cmp.z-6h .c-6h-d{display:none}body.cmp.z-1h .c-1h-d{display:none}body.lin.z-fit .l-fit-p{display:block}body.lin.z-1d .l-1d-p{display:block}body.lin.z-6h .l-6h-p{display:block}body.lin.z-1h .l-1h-p{display:block}body.cmp.z-fit .c-fit-p{display:block}body.cmp.z-1d .c-1d-p{display:block}body.cmp.z-6h .c-6h-p{display:block}body.cmp.z-1h .c-1h-p{display:block}.sov .s-fit-d{display:none}.sov .s-fit-p{display:block}
+}.t-dev{--c:var(--t-dev)}body.h-dev .bar.t-dev,body.h-dev .seg-i.t-dev{visibility:hidden}.t-review{--c:var(--t-review)}body.h-review .bar.t-review,body.h-review .seg-i.t-review{visibility:hidden}.t-qa{--c:var(--t-qa)}body.h-qa .bar.t-qa,body.h-qa .seg-i.t-qa{visibility:hidden}.t-land{--c:var(--t-land)}body.h-land .bar.t-land,body.h-land .seg-i.t-land{visibility:hidden}.t-other{--c:var(--t-other)}body.h-other .bar.t-other,body.h-other .seg-i.t-other{visibility:hidden}</style>
+</head>
+<body class="v-summary z-fit cmp">
+<div class="wrap">
+<header class="top">
+  <div>
+    <div class="crumb">Phase report · run</div>
+    <h1>Phase k</h1>
+    <div class="meta"><span>Root <b class="mono">run-phase-k</b></span><span>Generated <b>Tue Dec 22 21:50</b></span><span>Times in <b>America/Los_Angeles</b> (PST, UTC−08:00)</span></div>
+  </div>
+  <nav class="tabs"><a href="#summary" data-v="summary">Summary</a><a href="#all" data-v="all">Sprint Gantts</a></nav>
+</header>
+<section id="summary" class="view">
+  <div class="kpis"><div class="kpi "><div class="n">2</div><div class="l">sprints</div></div><div class="kpi "><div class="n">1</div><div class="l">sprints open</div></div><div class="kpi "><div class="n">26</div><div class="l">tasks</div></div><div class="kpi "><div class="n">3</div><div class="l">QA rounds</div></div><div class="kpi "><div class="n">5h 13m</div><div class="l">elapsed</div></div><div class="kpi bad"><div class="n">2</div><div class="l">task beads not closed</div></div><div class="kpi bad"><div class="n">21</div><div class="l">discrepancies</div></div><div class="kpi "><div class="n">0</div><div class="l">warnings</div></div></div>
+  <div class="sumhead">
+    <h2>Sprints</h2><span class="sub" style="color:var(--ink);font-size:14px">5h 13m · one row per sprint, first assign → close · click a row for its Gantt</span>
+    <span style="margin-left:auto;display:flex;gap:8px;align-items:center;font-size:12.5px;color:var(--mute)">
+      <label>Sort <select data-sort><option value="order">sprint order</option><option value="rounds">most rounds</option><option value="elapsed">longest</option><option value="disc">most flags</option><option value="tasks">most tasks</option></select></label>
+      <button type="button" class="chip fl" data-fo aria-pressed="false">⚠ flagged only</button>
+    </span>
+  </div>
+  <div class="legend"><span><i class="sw" style="background:var(--accent-bg);outline:1px solid #c9cbf6;outline-offset:-1px"></i>sprint span</span><span>strip inside = tasks by type</span><span><i class="sw" style="background:var(--t-dev)"></i>dev</span><span><i class="sw" style="background:var(--t-review)"></i>review</span><span><i class="sw" style="background:var(--t-qa)"></i>qa</span><span><i class="sw" style="background:var(--t-land)"></i>land</span><span><i class="sw" style="background:var(--t-other)"></i>other</span><span><i class="sw flg"></i>has discrepancies</span><span style="color:var(--amber)">▼ warning</span></div>
+  <section class="panel" style="overflow:hidden">
+    <div class="sumbox">
+      <div class="sr ax"><div class="lc">Sprint</div><div class="tc"></div><div class="st"><span>rounds</span><span>tasks</span><span>elapsed</span><span>flags</span></div></div>
+      <a class="sr row flag" href="#s/run-phase-k" style="color:inherit;text-decoration:none;--o-order:1;--o-rounds:1;--o-elapsed:2;--o-disc:1;--o-tasks:2">
+        <div class="lc"><span class="k">run-phase-k <span class="pill open">open</span><span class="pill bad">⚠ 10</span></span><span class="t">hexide-hotfix</span><span class="m">2 rounds · 7 tasks · 3h 28m</span></div>
+        <div class="tc"><div class="sbar open flag" style="left:33.786%;width:65.042%" data-card data-id="run-phase-k" data-st="open" data-ti="hexide-hotfix" data-de="Hot-fix for phase k: devs reproduce and fix clear issues while the architect plans; QA reviews the plan." data-m="First assign	Tue Dec 22 18:22
+Closed	open (drawn to generated_at)
+Elapsed	3h 28m
+Active	0.4 h
+Rounds	2
+Tasks	7
+Mix	review 1 · qa 3 · land 1 · other 2
+Discrepancies	10" data-fl="10 discrepancies">
+          <span class="cap">2 rounds · 3h 28m · open</span><span class="segs"><i class="seg-i t-qa" style="left:0.0%;width:3.433%"></i><i class="seg-i t-land" style="left:92.674%;width:3.696%"></i><i class="seg-i t-other" style="left:96.508%;width:0.232%"></i><i class="seg-i t-other" style="left:96.51%;width:2.518%"></i><i class="seg-i t-qa" style="left:96.513%;width:2.14%"></i></span></div></div>
+        <div class="st"><b>2</b><span>7</span><span>3h 28m</span><span class="bad">⚠ 10</span></div>
+      </a>
+      <a class="sr row flag" href="#s/run-phase-k_waves-wave_1" style="color:inherit;text-decoration:none;--o-order:2;--o-rounds:2;--o-elapsed:1;--o-disc:2;--o-tasks:1">
+        <div class="lc"><span class="k">run-phase-k.waves-wave_1 <span class="pill closed">closed</span><span class="pill bad">⚠ 11</span></span><span class="t">Wave 1</span><span class="m">1 round · 19 tasks · 5h 05m</span></div>
+        <div class="tc"><div class="sbar flag" style="left:1.172%;width:95.4%" data-card data-id="run-phase-k.waves-wave_1" data-st="closed" data-ti="Wave 1" data-de="" data-m="First assign	Tue Dec 22 16:37
+Closed	Tue Dec 22 21:43
+Elapsed	5h 05m
+Active	4.4 h
+Rounds	1
+Tasks	19
+Mix	dev 15 · review 1 · qa 1 · land 1 · other 1
+Discrepancies	11" data-fl="11 discrepancies">
+          <span class="cap">1 round · 5h 05m</span><span class="segs"><i class="seg-i t-dev" style="left:0.0%;width:7.502%"></i><i class="seg-i t-dev" style="left:18.306%;width:23.135%"></i><i class="seg-i t-dev" style="left:19.025%;width:35.77%"></i><i class="seg-i t-dev" style="left:19.028%;width:35.773%"></i><i class="seg-i t-dev" style="left:19.03%;width:54.657%"></i><i class="seg-i t-dev" style="left:19.036%;width:17.327%"></i><i class="seg-i t-dev" style="left:19.039%;width:17.484%"></i><i class="seg-i t-dev" style="left:19.042%;width:30.55%"></i><i class="seg-i t-dev" style="left:19.045%;width:28.249%"></i><i class="seg-i t-dev" style="left:23.358%;width:25.354%"></i><i class="seg-i t-dev" style="left:29.423%;width:55.429%"></i><i class="seg-i t-dev" style="left:46.534%;width:26.644%"></i><i class="seg-i t-dev" style="left:52.477%;width:19.264%"></i><i class="seg-i t-qa" style="left:84.927%;width:2.038%"></i><i class="seg-i t-review" style="left:85.021%;width:9.573%"></i><i class="seg-i t-dev" style="left:87.773%;width:3.644%"></i><i class="seg-i t-dev" style="left:87.776%;width:4.917%"></i><i class="seg-i t-other" style="left:94.763%;width:1.248%"></i><i class="seg-i t-land" style="left:96.066%;width:1.153%"></i></span></div></div>
+        <div class="st"><b>1</b><span>19</span><span>5h 05m</span><span class="bad">⚠ 11</span></div>
+      </a>
+      <div class="sov"><div class="tk s-fit-d" style="left:8.124%"><span>17:00</span></div><div class="tk s-fit-d" style="left:17.493%"><span>17:30</span></div><div class="tk s-fit-d s-fit-p" style="left:26.862%"><span>18:00</span></div><div class="tk s-fit-d" style="left:36.231%"><span>18:30</span></div><div class="tk s-fit-d" style="left:45.6%"><span>19:00</span></div><div class="tk s-fit-d" style="left:54.968%"><span>19:30</span></div><div class="tk s-fit-d s-fit-p" style="left:64.337%"><span>20:00</span></div><div class="tk s-fit-d" style="left:73.706%"><span>20:30</span></div><div class="tk s-fit-d" style="left:83.075%"><span>21:00</span></div><div class="tk s-fit-d" style="left:92.444%"><span>21:30</span></div>        <div class="now" style="left:98.828%"></div>
+</div>
+    </div>
+  </section>
+  <section class="panel disc"><h3>⚠ Discrepancies — all sprints (21)</h3>
+<table class="tbl"><thead><tr><th>Kind</th><th>Bead</th><th class="ph">Task</th><th class="ph">Sprint</th><th>Detail</th><th class="ph"></th></tr></thead><tbody>
+<tr class="lk" data-href="#s/run-phase-k_waves-wave_1/t-run-phase-k_waves-wave_1_wave_end-hexide_wave_report"><td><b>task-never-started</b></td><td class="mono">run-phase-k.waves-wave_1.wave_end-hexide_wave_report</td><td class="mono ph">run-phase-k.waves-wave_1.wave_end-hexide_wave_report</td><td class="mono ph">run-phase-k.waves-wave_1</td><td>task has no start event</td><td class="ph"><a href="#s/run-phase-k_waves-wave_1/t-run-phase-k_waves-wave_1_wave_end-hexide_wave_report">show bar →</a></td></tr><tr class="lk" data-href="#s/run-phase-k_waves-wave_1/"><td><b>bead-closed-no-task-close</b></td><td class="mono">run-phase-k.waves-wave_1.b2</td><td class="mono ph">run-phase-k.waves-wave_1.b2</td><td class="mono ph">run-phase-k.waves-wave_1</td><td>bead is closed without a task close</td><td class="ph"><a href="#s/run-phase-k_waves-wave_1/">show bar →</a></td></tr><tr class="lk" data-href="#s/run-phase-k_waves-wave_1/"><td><b>bead-closed-no-task-close</b></td><td class="mono">run-phase-k.waves-wave_1.9</td><td class="mono ph">run-phase-k.waves-wave_1.9</td><td class="mono ph">run-phase-k.waves-wave_1</td><td>bead is closed without a task close</td><td class="ph"><a href="#s/run-phase-k_waves-wave_1/">show bar →</a></td></tr><tr class="lk" data-href="#s/run-phase-k_waves-wave_1/"><td><b>bead-closed-no-task-close</b></td><td class="mono">run-phase-k.waves-wave_1.8</td><td class="mono ph">run-phase-k.waves-wave_1.8</td><td class="mono ph">run-phase-k.waves-wave_1</td><td>bead is closed without a task close</td><td class="ph"><a href="#s/run-phase-k_waves-wave_1/">show bar →</a></td></tr><tr class="lk" data-href="#s/run-phase-k_waves-wave_1/"><td><b>bead-closed-no-task-close</b></td><td class="mono">run-phase-k.waves-wave_1.11</td><td class="mono ph">run-phase-k.waves-wave_1.11</td><td class="mono ph">run-phase-k.waves-wave_1</td><td>bead is closed without a task close</td><td class="ph"><a href="#s/run-phase-k_waves-wave_1/">show bar →</a></td></tr><tr class="lk" data-href="#s/run-phase-k/"><td><b>bead-closed-no-task-close</b></td><td class="mono">run-phase-k.plan-finalize</td><td class="mono ph">run-phase-k.plan-finalize</td><td class="mono ph">run-phase-k</td><td>bead is closed without a task close</td><td class="ph"><a href="#s/run-phase-k/">show bar →</a></td></tr><tr class="lk" data-href="#s/run-phase-k_waves-wave_1/"><td><b>bead-closed-no-task-close</b></td><td class="mono">run-phase-k.waves-wave_1.5</td><td class="mono ph">run-phase-k.waves-wave_1.5</td><td class="mono ph">run-phase-k.waves-wave_1</td><td>bead is closed without a task close</td><td class="ph"><a href="#s/run-phase-k_waves-wave_1/">show bar →</a></td></tr><tr class="lk" data-href="#s/run-phase-k/"><td><b>bead-closed-no-task-close</b></td><td class="mono">run-phase-k.plan-template</td><td class="mono ph">run-phase-k.plan-template</td><td class="mono ph">run-phase-k</td><td>bead is closed without a task close</td><td class="ph"><a href="#s/run-phase-k/">show bar →</a></td></tr><tr class="lk" data-href="#s/run-phase-k/"><td><b>bead-closed-no-task-close</b></td><td class="mono">run-phase-k.phase_end-create_pr</td><td class="mono ph">run-phase-k.phase_end-create_pr</td><td class="mono ph">run-phase-k</td><td>bead is closed without a task close</td><td class="ph"><a href="#s/run-phase-k/">show bar →</a></td></tr><tr class="lk" data-href="#s/run-phase-k/"><td><b>bead-closed-no-task-close</b></td><td class="mono">run-phase-k.plan</td><td class="mono ph">run-phase-k.plan</td><td class="mono ph">run-phase-k</td><td>bead is closed without a task close</td><td class="ph"><a href="#s/run-phase-k/">show bar →</a></td></tr><tr class="lk" data-href="#s/run-phase-k_waves-wave_1/"><td><b>bead-closed-no-task-close</b></td><td class="mono">run-phase-k.waves-wave_1.a1</td><td class="mono ph">run-phase-k.waves-wave_1.a1</td><td class="mono ph">run-phase-k.waves-wave_1</td><td>bead is closed without a task close</td><td class="ph"><a href="#s/run-phase-k_waves-wave_1/">show bar →</a></td></tr><tr class="lk" data-href="#s/run-phase-k/"><td><b>bead-closed-no-task-close</b></td><td class="mono">run-phase-k.plan-crates</td><td class="mono ph">run-phase-k.plan-crates</td><td class="mono ph">run-phase-k</td><td>bead is closed without a task close</td><td class="ph"><a href="#s/run-phase-k/">show bar →</a></td></tr><tr class="lk" data-href="#s/run-phase-k_waves-wave_1/"><td><b>bead-closed-no-task-close</b></td><td class="mono">run-phase-k.waves-wave_1.a6</td><td class="mono ph">run-phase-k.waves-wave_1.a6</td><td class="mono ph">run-phase-k.waves-wave_1</td><td>bead is closed without a task close</td><td class="ph"><a href="#s/run-phase-k_waves-wave_1/">show bar →</a></td></tr><tr class="lk" data-href="#s/run-phase-k/"><td><b>bead-closed-no-task-close</b></td><td class="mono">run-phase-k.waves-wave_1</td><td class="mono ph">run-phase-k.waves-wave_1</td><td class="mono ph">run-phase-k</td><td>bead is closed without a task close</td><td class="ph"><a href="#s/run-phase-k/">show bar →</a></td></tr><tr class="lk" data-href="#s/run-phase-k_waves-wave_1/"><td><b>bead-closed-no-task-close</b></td><td class="mono">run-phase-k.waves-wave_1.10</td><td class="mono ph">run-phase-k.waves-wave_1.10</td><td class="mono ph">run-phase-k.waves-wave_1</td><td>bead is closed without a task close</td><td class="ph"><a href="#s/run-phase-k_waves-wave_1/">show bar →</a></td></tr><tr class="lk" data-href="#s/run-phase-k_waves-wave_1/"><td><b>bead-closed-no-task-close</b></td><td class="mono">run-phase-k.waves-wave_1.12</td><td class="mono ph">run-phase-k.waves-wave_1.12</td><td class="mono ph">run-phase-k.waves-wave_1</td><td>bead is closed without a task close</td><td class="ph"><a href="#s/run-phase-k_waves-wave_1/">show bar →</a></td></tr><tr class="lk" data-href="#s/run-phase-k_waves-wave_1/"><td><b>bead-closed-no-task-close</b></td><td class="mono">run-phase-k.waves-wave_1.13</td><td class="mono ph">run-phase-k.waves-wave_1.13</td><td class="mono ph">run-phase-k.waves-wave_1</td><td>bead is closed without a task close</td><td class="ph"><a href="#s/run-phase-k_waves-wave_1/">show bar →</a></td></tr><tr class="lk" data-href="#s/run-phase-k/"><td><b>finding-closed-no-triage-reason</b></td><td class="mono">run-phase-k.21</td><td class="mono ph"></td><td class="mono ph">run-phase-k</td><td>no triage_reason; declined: invalid. Both stores include the shared schema/tests/support/tbls.rs, which imports hexide_testing; removing the dev-dep breaks the generated build with E0432 (runt, reproduced)</td><td class="ph"><a href="#s/run-phase-k/">show bar →</a></td></tr><tr class="lk" data-href="#s/run-phase-k/"><td><b>finding-closed-no-triage-reason</b></td><td class="mono">run-phase-k.22</td><td class="mono ph"></td><td class="mono ph">run-phase-k</td><td>no triage_reason; Fixed in 36b300c6916bad83e65f37aaa33bd7c6b282b48e on phase-k: architecture.md lines 252-257 now say test-util replaces the 10 s writer reply deadline with HANG_GUARD, through an optional normal hexide-testing dependency enabled only by test-util. Docs only, no code.</td><td class="ph"><a href="#s/run-phase-k/">show bar →</a></td></tr><tr class="lk derived" data-href="#s/run-phase-k/t-run-phase-k_phase_end-fixes_re_review"><td><b>bead-not-closed</b> (derived)</td><td class="mono">run-phase-k.phase_end-fixes_re_review</td><td class="mono ph">run-phase-k.phase_end-fixes_re_review</td><td class="mono ph">run-phase-k</td><td>bead status in_progress</td><td class="ph"><a href="#s/run-phase-k/t-run-phase-k_phase_end-fixes_re_review">show bar →</a></td></tr><tr class="lk derived" data-href="#s/run-phase-k/t-run-phase-k_phase_end-hexide_retrospective"><td><b>bead-not-closed</b> (derived)</td><td class="mono">run-phase-k.phase_end-hexide_retrospective</td><td class="mono ph">run-phase-k.phase_end-hexide_retrospective</td><td class="mono ph">run-phase-k</td><td>bead status in_progress</td><td class="ph"><a href="#s/run-phase-k/t-run-phase-k_phase_end-hexide_retrospective">show bar →</a></td></tr>  </tbody></table></section>
+  <section class="panel nc"><h3>Task beads not closed (2)</h3>
+<table class="tbl"><thead><tr><th>Bead</th><th>Title</th><th>Status</th><th class="ph">Claimed by</th><th class="ph">Sprint</th><th class="ph">Last task</th><th class="ph"></th></tr></thead><tbody>
+<tr class="lk" data-href="#s/run-phase-k/t-run-phase-k_phase_end-fixes_re_review"><td class="mono"><b>run-phase-k.phase_end-fixes_re_review</b></td><td>Re-review integration fixes</td><td><span class="pill bad">in_progress</span></td><td class="ph">run-qa</td><td class="mono ph">run-phase-k</td><td class="mono ph">run-phase-k.phase_end-fixes_re_review · active</td><td class="ph"><a href="#s/run-phase-k/t-run-phase-k_phase_end-fixes_re_review">show bar →</a></td></tr><tr class="lk" data-href="#s/run-phase-k/t-run-phase-k_phase_end-hexide_retrospective"><td class="mono"><b>run-phase-k.phase_end-hexide_retrospective</b></td><td>Hexide retrospective</td><td><span class="pill bad">in_progress</span></td><td class="ph">hex-arch-1</td><td class="mono ph">run-phase-k</td><td class="mono ph">run-phase-k.phase_end-hexide_retrospective · active</td><td class="ph"><a href="#s/run-phase-k/t-run-phase-k_phase_end-hexide_retrospective">show bar →</a></td></tr>  </tbody></table></section>
+  <section class="panel"><h3>Findings triage</h3>
+<h4>run-phase-k</h4><p>18/20 triaged · 16 fix calls · 14 fix beads · 1.43</p>
+  <table class="tbl"><thead><tr><th>Finding</th><th>Call</th><th>Fix bead</th><th>Reason</th><th>Decided by</th></tr></thead><tbody><tr><td class="mono">run-phase-k.10</td><td>fix</td><td class="mono">run-phase-k.waves-wave_1.5</td><td>NFR-CFG-0004 pinned hexide-testing 0.1 while sc-config Cargo.toml:27-28 has 0.2; record amended 9a1b0e0, judge-jev pass</td><td>run-phase-k.waves-wave_1.wave_end-hexide_wave_triage</td></tr><tr><td class="mono">run-phase-k.11</td><td>fix</td><td class="mono">run-phase-k.waves-wave_1.5</td><td>NFR-RT-0003 criterion 6 and architecture.md:28 pinned 0.1 against Cargo.toml:30; same records fix as .10</td><td>run-phase-k.waves-wave_1.wave_end-hexide_wave_triage</td></tr><tr><td class="mono">run-phase-k.12</td><td>fix</td><td class="mono">run-phase-k.waves-wave_1.6</td><td>engine.rs:51,92 set_max_feed_duration(deadline) unasserted after the 1ms test was deleted; tracker_limits is now the only path, with a planted negative (d6ade23)</td><td>run-phase-k.waves-wave_1.wave_end-hexide_wave_triage</td></tr><tr><td class="mono">run-phase-k.13</td><td>fix</td><td class="mono">run-phase-k.waves-wave_1.7</td><td>Job.timeout wiring to supervise had no test after two deletions; execute_with supervisor seam test at 68480c8; partial: invoke entry and live grandchild e2e not restored</td><td>run-phase-k.waves-wave_1.wave_end-hexide_wave_triage</td></tr><tr><td class="mono">run-phase-k.14</td><td>fix</td><td class="mono">run-phase-k.waves-wave_1.8</td><td>b10 weakened cron.rs:626 (all-&gt;any, process run dropped); hermetic process run plus all() restored at a23d213</td><td>run-phase-k.waves-wave_1.wave_end-hexide_wave_triage</td></tr><tr><td class="mono">run-phase-k.15</td><td>fix</td><td class="mono">run-phase-k.waves-wave_1.9</td><td>sc-cron tests.rs:825 shutdown test had no hang guard; HangGuard held (9121530)</td><td>run-phase-k.waves-wave_1.wave_end-hexide_wave_triage</td></tr><tr><td class="mono">run-phase-k.16</td><td>fix</td><td class="mono">run-phase-k.waves-wave_1.10</td><td>test_smoke_driver_teardown.py:48 unbounded readline outside try/finally; bounded read (1b20847)</td><td>run-phase-k.waves-wave_1.wave_end-hexide_wave_triage</td></tr><tr><td class="mono">run-phase-k.17</td><td>fix</td><td class="mono">run-phase-k.waves-wave_1.11</td><td>sqlite boundary :24 and architecture.md:176 said dev-only; corrected to the optional test-util edge (afe76ea)</td><td>run-phase-k.waves-wave_1.wave_end-hexide_wave_triage</td></tr><tr><td class="mono">run-phase-k.18</td><td>fix</td><td class="mono">run-phase-k.waves-wave_1.12</td><td>sqlite Cargo.toml:20 and architecture.md:233 named only the self-edge; four generated dev edges named (1928c45)</td><td>run-phase-k.waves-wave_1.wave_end-hexide_wave_triage</td></tr><tr><td class="mono">run-phase-k.19</td><td>fix</td><td class="mono">run-phase-k.waves-wave_1.6</td><td>monty engine.rs:60 re-validated a timeout deadline_at already rejects; removed in d6ade23, folded into the .12 fix (same file)</td><td>run-phase-k.waves-wave_1.wave_end-hexide_wave_triage</td></tr><tr><td class="mono">run-phase-k.20</td><td>fix</td><td class="mono">run-phase-k.waves-wave_1.13</td><td>check_observability_dependencies.py:98-106 duplicated the version and held a test-only branch; one constant, helper required (982c615)</td><td>run-phase-k.waves-wave_1.wave_end-hexide_wave_triage</td></tr><tr><td class="mono">run-phase-k.21</td><td>not recorded</td><td class="mono"></td><td>declined: invalid. Both stores include the shared schema/tests/support/tbls.rs, which imports hexide_testing; removing the dev-dep breaks the generated build with E0432 (runt, reproduced)</td><td>not recorded</td></tr><tr><td class="mono">run-phase-k.22</td><td>not recorded</td><td class="mono"></td><td>Fixed in 36b300c6916bad83e65f37aaa33bd7c6b282b48e on phase-k: architecture.md lines 252-257 now say test-util replaces the 10 s writer reply deadline with HANG_GUARD, through an optional normal hexide-testing dependency enabled only by test-util. Docs only, no code.</td><td>not recorded</td></tr><tr><td class="mono">run-phase-k.3</td><td>decision</td><td class="mono"></td><td>plan review: guard-swap negative controls cost 1800 s each; ruled negatives only for behavioural redesigns, guard swaps rely on hexide-testing&#x27;s own proof</td><td>run-phase-k.waves-wave_1.wave_end-hexide_wave_triage</td></tr><tr><td class="mono">run-phase-k.4</td><td>fix</td><td class="mono">run-4mmj.4</td><td>plan review: parity.mjs JS timers unreviewed; added to run-4mmj.4 scope at plan finalize</td><td>run-phase-k.waves-wave_1.wave_end-hexide_wave_triage</td></tr><tr><td class="mono">run-phase-k.5</td><td>fix</td><td class="mono">run-r1wp.6</td><td>plan review: four B24 files outside sc-runtime tests had no owner; added to run-r1wp.6</td><td>run-phase-k.waves-wave_1.wave_end-hexide_wave_triage</td></tr><tr><td class="mono">run-phase-k.6</td><td>fix</td><td class="mono">run-r1wp.7</td><td>plan review: file-ownership overlaps between children; edges added and manifest wiring moved to a single owner, run-r1wp.7</td><td>run-phase-k.waves-wave_1.wave_end-hexide_wave_triage</td></tr><tr><td class="mono">run-phase-k.7</td><td>fix</td><td class="mono">run-phase-k.waves-wave_1.b5</td><td>plan review: b5 text contradicted design B21; bead text aligned (pause/resume kept)</td><td>run-phase-k.waves-wave_1.wave_end-hexide_wave_triage</td></tr><tr><td class="mono">run-phase-k.8</td><td>fix</td><td class="mono">randlee/hexide#24</td><td>hexide-testing 0.2.0 output_guarded killed only the child; fixed upstream in hexide 428faf1 (process group kill, test asserts descendant gone)</td><td>run-phase-k.waves-wave_1.wave_end-hexide_wave_triage</td></tr><tr><td class="mono">run-phase-k.9</td><td>decision</td><td class="mono"></td><td>plan review: file-overlap edges absent; run-lead ruled b8 runs on integrated phase-k before freeze, no blocking edges (Rand: no artificial gates)</td><td>run-phase-k.waves-wave_1.wave_end-hexide_wave_triage</td></tr></tbody></table>  <p>Overall: 18/20 triaged · 16 fix calls · 14 fix beads · 1.43</p></section>
+  <section class="panel"><h3>Deferred</h3><div class="none">No deferred items.</div></section>
+</section>
+<section id="gantts" class="view">
+  <div class="jump">
+    <div class="row1">
+      <a class="onlys" href="#summary" style="font-weight:600;font-size:13px">← Summary</a>
+      <div class="tools" style="padding:0">
+        <span class="grp">Zoom <span class="seg"><button type="button" data-z="fit" aria-pressed="true">Fit</button><button type="button" data-z="1d" aria-pressed="false">1 day</button><button type="button" data-z="6h" aria-pressed="false">6 h</button><button type="button" data-z="1h" aria-pressed="false">1 h</button></span></span>
+        <label title="Collapse gaps longer than 60 min where no task of the sprint was running"><input type="checkbox" data-cmp checked> collapse idle gaps</label>
+        <span class="grp types"><button type="button" class="chip fl" data-fo aria-pressed="false">⚠ flagged only</button><button type="button" class="chip t-dev" data-ft="dev" aria-pressed="true"><i></i>dev <span class="c">15</span></button><button type="button" class="chip t-review" data-ft="review" aria-pressed="true"><i></i>review <span class="c">2</span></button><button type="button" class="chip t-qa" data-ft="qa" aria-pressed="true"><i></i>qa <span class="c">4</span></button><button type="button" class="chip t-land" data-ft="land" aria-pressed="true"><i></i>land <span class="c">2</span></button><button type="button" class="chip t-other" data-ft="other" aria-pressed="true"><i></i>other <span class="c">3</span></button></span>
+      </div>
+    </div>
+    <nav aria-label="Jump to sprint"><a href="#all/run-phase-k" data-key="run-phase-k" class="flag">run-phase-k <span class="r">2r</span> ⚠</a><a href="#all/run-phase-k_waves-wave_1" data-key="run-phase-k_waves-wave_1" class="flag">run-phase-k.waves-wave_1 <span class="r">1r</span> ⚠</a></nav>
+  </div>
+  <div class="legend" style="margin-top:8px"><span><i class="sw wait"></i>assigned → <b>|</b> started → closed</span><span><i class="sw can"></i>cancelled</span><span><i class="sw ref"></i>refused</span><span><i class="sw opn"></i>open (to generated_at)</span><span><i class="sw flg"></i>bead not closed / discrepancy</span><span><i class="sw gap"></i>collapsed idle gap</span><span>Hover a bar: its QA round and bead light up · click a role header to collapse it</span></div>
+  <section class="panel blk flag" id="b-run-phase-k" data-key="run-phase-k">
+    <div class="nav2 onlys" style="padding:8px 12px 0;margin:0"><span></span><a href="#all/run-phase-k">all sprint Gantts</a><a href="#s/run-phase-k_waves-wave_1">run-phase-k.waves-wave_1 →</a></div>
+    <div class="bh">
+      <span class="id">run-phase-k</span><span class="ttl">hexide-hotfix</span>
+      <span class="pill open">open</span><span class="pill bad">⚠ 10 discrepancies</span>      <span class="facts"><span><b>2 rounds</b></span><span><b>7</b> tasks</span><span><b>3h 28m</b> elapsed</span><span><b>0.4 h</b> active</span><span>Tue Dec 22 18:22 → open (drawn to generated_at)</span></span>
+      <a class="go onlyall" href="#s/run-phase-k">Open ↗</a>
+    </div>
+<p class="desc onlys">Hot-fix for phase k: devs reproduce and fix clear issues while the architect plans; QA reviews the plan.</p>    <div class="mm" aria-hidden="true" title="Overview: click to jump"><i class="seg-i t-qa" style="--xl:1.4%;--wl:3.337%;--xc:5.724%;--wc:13.645%"></i><i class="seg-i t-land" style="--xl:91.479%;--wl:3.593%;--xc:65.163%;--wc:14.689%"></i><i class="seg-i t-other" style="--xl:95.205%;--wl:0.226%;--xc:80.397%;--wc:0.924%"></i><i class="seg-i t-other" style="--xl:95.208%;--wl:2.448%;--xc:80.407%;--wc:10.008%"></i><i class="seg-i t-qa" style="--xl:95.21%;--wl:2.081%;--xc:80.417%;--wc:8.506%"></i><span class="vp"></span></div>
+    <div class="sc">
+      <div class="grid" style="--kl-1d:1.0;--kl-6h:1.0;--kl-1h:3.571;--kc-1d:1.0;--kc-6h:1.0;--kc-1h:1.0">
+        <div class="lc ax">Agent</div><div class="tc ax"></div>
+<div class="lc rr">Rounds</div><div class="tc rr"><span class="rc" data-r="1" style="--xl:1.4%;--wl:3.337%;--xc:5.724%;--wc:13.645%"><span>R1</span></span><span class="rc alt" data-r="2" style="--xl:95.21%;--wl:3.39%;--xc:80.417%;--wc:13.859%"><span>R2</span></span></div>        <div class="lc gh g-phase-lead" data-role="phase-lead" role="button" tabindex="0">Phase lead <span class="cnt">· 1</span></div><div class="tc gh g-phase-lead"><span class="hid">1 agent · 1 tasks hidden</span></div>
+        <div class="lc ag g-phase-lead" style="height:28px"><span class="nm" title="run-lead">run-lead</span><span class="n">1</span></div>
+        <div class="tc ag g-phase-lead" style="height:28px"><div class="bar t-land o-completed" id="t-run-phase-k_phase_end-land_stack" tabindex="0" data-r="1" data-b="run-phase-k.phase_end-land_stack" style="--xl:91.479%;--wl:3.593%;--xc:65.163%;--wc:14.689%;top:4px" data-card data-id="run-phase-k.phase_end-land_stack" data-st="closed" data-ti="Land stack" data-de="" data-lb="phase-k · stage:land" data-m="Task	run-phase-k.phase_end-land_stack
+Type	land · bead task
+Agent	run-lead (phase-lead)
+Outcome	completed
+Assigned	Tue Dec 22 21:35 by run-lead
+Started	Tue Dec 22 21:36
+Closed	Tue Dec 22 21:42
+Duration	8m
+Round	1 of 2
+Chain	run-phase-k.plan-review
+Prev → next	run-phase-k.plan-review → run-phase-k.phase_end-architect_final_review" data-fl=""><span class="w" style="width:15.554%"></span><span class="s" style="left:15.554%"></span><span class="l">phase_end-land_stack</span></div></div>
+        <div class="lc gh g-architect" data-role="architect" role="button" tabindex="0">Architect <span class="cnt">· 1</span></div><div class="tc gh g-architect"><span class="hid">1 agent · 2 tasks hidden</span></div>
+        <div class="lc ag g-architect" style="height:28px"><span class="nm" title="hex-arch-1">hex-arch-1</span><span class="n">2</span></div>
+        <div class="tc ag g-architect" style="height:28px"><div class="bar t-other o-completed" id="t-run-phase-k_phase_end-architect_final_review" tabindex="0" data-r="1" data-b="run-phase-k.phase_end-architect_final_review" style="--xl:95.205%;--wl:0.226%;--xc:80.397%;--wc:0.924%;top:4px" data-card data-id="run-phase-k.phase_end-architect_final_review" data-st="closed" data-ti="Architect final review" data-de="" data-lb="phase-k · stage:triage" data-m="Task	run-phase-k.phase_end-architect_final_review
+Type	other · bead task
+Agent	hex-arch-1 (architect)
+Outcome	completed
+Assigned	Tue Dec 22 21:43 by run-lead
+Started	Tue Dec 22 21:43
+Closed	Tue Dec 22 21:43
+Duration	0m
+Round	1 of 2
+Chain	run-phase-k.plan-review
+Prev → next	run-phase-k.phase_end-land_stack → run-phase-k.phase_end-findings_audit" data-fl=""><span class="w" style="width:19.028%"></span><span class="s" style="left:19.028%"></span><span class="l">phase_end-architect_final_review</span></div><div class="bar t-review o-open flag" id="t-run-phase-k_phase_end-hexide_retrospective" tabindex="0" data-r="2" data-b="run-phase-k.phase_end-hexide_retrospective" style="--xl:97.666%;--wl:0.934%;--xc:90.458%;--wc:3.818%;top:4px" data-card data-id="run-phase-k.phase_end-hexide_retrospective" data-st="in_progress" data-ti="Hexide retrospective" data-de="" data-lb="phase-k · stage:review" data-m="Task	run-phase-k.phase_end-hexide_retrospective
+Type	review · bead task
+Agent	hex-arch-1 (architect)
+Outcome	active
+Assigned	Tue Dec 22 21:48 by run-lead
+Started	Tue Dec 22 21:48
+Closed	not closed
+Duration	2m (to generated_at)
+Round	2 of 2
+Chain	run-phase-k.phase_end-phase_review" data-fl="bead not closed (status in_progress)
+bead-not-closed: bead status in_progress"><span class="w" style="width:6.891%"></span><span class="s" style="left:6.891%"></span><span class="l">phase_end-hexide_retrospective</span></div></div>
+        <div class="lc gh g-qa" data-role="qa" role="button" tabindex="0">QA <span class="cnt">· 1</span></div><div class="tc gh g-qa"><span class="hid">1 agent · 4 tasks hidden</span></div>
+        <div class="lc ag g-qa" style="height:54px"><span class="nm" title="run-qa">run-qa</span><span class="n">4</span></div>
+        <div class="tc ag g-qa" style="height:54px"><div class="bar t-qa o-completed" id="t-run-phase-k_plan-review" tabindex="0" data-r="1" data-b="run-phase-k.plan-review" style="--xl:1.4%;--wl:3.337%;--xc:5.724%;--wc:13.645%;top:4px" data-card data-id="run-phase-k.plan-review" data-st="closed" data-ti="hotfix-plan-review" data-de="Assignee: run-qa. Review the hot-fix plan in hotfix_plan." data-lb="phase-k · stage:qa" data-m="Task	run-phase-k.plan-review
+Type	qa · bead task
+Agent	run-qa (qa)
+Outcome	completed
+Assigned	Tue Dec 22 18:22 by run-lead
+Started	Tue Dec 22 18:22
+Closed	Tue Dec 22 18:29
+Duration	7m
+Round	1 of 2
+Chain	run-phase-k.plan-review
+Prev → next	— → run-phase-k.phase_end-land_stack" data-fl=""><span class="w" style="width:2.444%"></span><span class="s" style="left:2.444%"></span><span class="l">plan-review</span></div><div class="bar t-other o-completed" id="t-run-phase-k_phase_end-findings_audit" tabindex="0" data-r="1" data-b="run-phase-k.phase_end-findings_audit" style="--xl:95.208%;--wl:2.448%;--xc:80.407%;--wc:10.008%;top:4px" data-card data-id="run-phase-k.phase_end-findings_audit" data-st="closed" data-ti="Findings audit" data-de="" data-lb="phase-k · stage:findings-audit" data-m="Task	run-phase-k.phase_end-findings_audit
+Type	other · bead task
+Agent	run-qa (qa)
+Outcome	completed
+Assigned	Tue Dec 22 21:43 by run-lead
+Started	Tue Dec 22 21:47
+Closed	Tue Dec 22 21:48
+Duration	5m
+Round	1 of 2
+Chain	run-phase-k.plan-review
+Prev → next	run-phase-k.phase_end-architect_final_review → run-phase-k.phase_end-phase_review" data-fl=""><span class="w" style="width:87.107%"></span><span class="s" style="left:87.107%"></span><span class="l">phase_end-findings_audit</span></div><div class="bar t-qa o-completed" id="t-run-phase-k_phase_end-phase_review" tabindex="0" data-r="2" data-b="run-phase-k.phase_end-phase_review" style="--xl:95.21%;--wl:2.081%;--xc:80.417%;--wc:8.506%;top:30px" data-card data-id="run-phase-k.phase_end-phase_review" data-st="closed" data-ti="Phase-end review" data-de="" data-lb="phase-k · stage:qa" data-m="Task	run-phase-k.phase_end-phase_review
+Type	qa · bead task
+Agent	run-qa (qa)
+Outcome	completed
+Assigned	Tue Dec 22 21:43 by run-lead
+Started	Tue Dec 22 21:43
+Closed	Tue Dec 22 21:47
+Duration	4m
+Round	2 of 2
+Chain	run-phase-k.phase_end-phase_review
+Prev → next	run-phase-k.phase_end-findings_audit → —" data-fl=""><span class="w" style="width:8.329%"></span><span class="s" style="left:8.329%"></span><span class="l">phase_end-phase_review</span></div><div class="bar t-qa o-open flag" id="t-run-phase-k_phase_end-fixes_re_review" tabindex="0" data-r="2" data-b="run-phase-k.phase_end-fixes_re_review" style="--xl:97.664%;--wl:0.936%;--xc:90.449%;--wc:3.827%;top:4px" data-card data-id="run-phase-k.phase_end-fixes_re_review" data-st="in_progress" data-ti="Re-review integration fixes" data-de="" data-lb="phase-k · stage:qa" data-m="Task	run-phase-k.phase_end-fixes_re_review
+Type	qa · bead task
+Agent	run-qa (qa)
+Outcome	active
+Assigned	Tue Dec 22 21:48 by run-lead
+Started	Tue Dec 22 21:48
+Closed	not closed
+Duration	2m (to generated_at)
+Round	2 of 2
+Chain	run-phase-k.phase_end-phase_review" data-fl="bead not closed (status in_progress)
+bead-not-closed: bead status in_progress"><span class="w" style="width:10.715%"></span><span class="s" style="left:10.715%"></span><span class="l">phase_end-fixes_re_review</span></div></div>
+        <div class="ov">
+<div class="rb" data-r="1" style="--xl:1.4%;--wl:3.337%;--xc:5.724%;--wc:13.645%"></div><div class="rb alt" data-r="2" style="--xl:95.21%;--wl:3.39%;--xc:80.417%;--wc:13.859%"></div><div class="tk l-fit-d l-1d-d l-6h-d l-1h-d l-1h-p" style="left:5.053%"><span>18:30</span></div><div class="tk l-1h-d l-1h-p" style="left:12.054%"><span>18:45</span></div><div class="tk l-fit-d l-fit-p l-1d-d l-1d-p l-6h-d l-6h-p l-1h-d l-1h-p" style="left:19.054%"><span>19:00</span></div><div class="tk l-1h-d l-1h-p" style="left:26.055%"><span>19:15</span></div><div class="tk l-fit-d l-1d-d l-6h-d l-1h-d l-1h-p" style="left:33.055%"><span>19:30</span></div><div class="tk l-1h-d l-1h-p" style="left:40.056%"><span>19:45</span></div><div class="tk l-fit-d l-fit-p l-1d-d l-1d-p l-6h-d l-6h-p l-1h-d l-1h-p" style="left:47.056%"><span>20:00</span></div><div class="tk l-1h-d l-1h-p" style="left:54.057%"><span>20:15</span></div><div class="tk l-fit-d l-1d-d l-6h-d l-1h-d l-1h-p" style="left:61.057%"><span>20:30</span></div><div class="tk l-1h-d l-1h-p" style="left:68.058%"><span>20:45</span></div><div class="tk l-fit-d l-fit-p l-1d-d l-1d-p l-6h-d l-6h-p l-1h-d l-1h-p" style="left:75.058%"><span>21:00</span></div><div class="tk l-1h-d l-1h-p" style="left:82.059%"><span>21:15</span></div><div class="tk l-fit-d l-1d-d l-6h-d l-1h-d l-1h-p" style="left:89.059%"><span>21:30</span></div><div class="tk l-1h-d l-1h-p" style="left:96.06%"><span>21:45</span></div><div class="dt m-l l-fit-d l-fit-p l-1d-d l-1d-p l-6h-d l-6h-p l-1h-d l-1h-p" style="left:1.4%">Tue Dec 22 18:22</div><div class="now m-l" style="left:98.6%"><span>generated</span></div><div class="tk c-fit-d c-fit-p c-1d-d c-1d-p c-6h-d c-6h-p c-1h-d c-1h-p" style="left:83.891%"><span>21:45</span></div><div class="dt m-c c-fit-d c-fit-p c-1d-d c-1d-p c-6h-d c-6h-p c-1h-d c-1h-p" style="left:5.724%">Tue Dec 22 18:22</div><div class="dt m-c c-fit-d c-fit-p c-1d-d c-1d-p c-6h-d c-6h-p c-1h-d c-1h-p" style="left:65.163%">Tue Dec 22 21:35</div><div class="brk m-c" style="left:19.369%;width:45.794%"><span>3h 06m idle</span></div><div class="now m-c" style="left:94.276%"><span>generated</span></div>        </div>
+      </div>
+    </div>
+<div class="idle"><b>Idle this sprint:</b> runt, runs, runl, apyr</div>    <section class="disc"><h3>⚠ Discrepancies — run-phase-k (10)</h3>
+<table class="tbl"><thead><tr><th>Kind</th><th>Bead</th><th class="ph">Task</th><th>Detail</th><th class="ph"></th></tr></thead><tbody>
+<tr class="lk" data-href="#s/run-phase-k/"><td><b>bead-closed-no-task-close</b></td><td class="mono">run-phase-k.plan-finalize</td><td class="mono ph">run-phase-k.plan-finalize</td><td>bead is closed without a task close</td><td class="ph"><a href="#s/run-phase-k/">show bar →</a></td></tr><tr class="lk" data-href="#s/run-phase-k/"><td><b>bead-closed-no-task-close</b></td><td class="mono">run-phase-k.plan-template</td><td class="mono ph">run-phase-k.plan-template</td><td>bead is closed without a task close</td><td class="ph"><a href="#s/run-phase-k/">show bar →</a></td></tr><tr class="lk" data-href="#s/run-phase-k/"><td><b>bead-closed-no-task-close</b></td><td class="mono">run-phase-k.phase_end-create_pr</td><td class="mono ph">run-phase-k.phase_end-create_pr</td><td>bead is closed without a task close</td><td class="ph"><a href="#s/run-phase-k/">show bar →</a></td></tr><tr class="lk" data-href="#s/run-phase-k/"><td><b>bead-closed-no-task-close</b></td><td class="mono">run-phase-k.plan</td><td class="mono ph">run-phase-k.plan</td><td>bead is closed without a task close</td><td class="ph"><a href="#s/run-phase-k/">show bar →</a></td></tr><tr class="lk" data-href="#s/run-phase-k/"><td><b>bead-closed-no-task-close</b></td><td class="mono">run-phase-k.plan-crates</td><td class="mono ph">run-phase-k.plan-crates</td><td>bead is closed without a task close</td><td class="ph"><a href="#s/run-phase-k/">show bar →</a></td></tr><tr class="lk" data-href="#s/run-phase-k/"><td><b>bead-closed-no-task-close</b></td><td class="mono">run-phase-k.waves-wave_1</td><td class="mono ph">run-phase-k.waves-wave_1</td><td>bead is closed without a task close</td><td class="ph"><a href="#s/run-phase-k/">show bar →</a></td></tr><tr class="lk" data-href="#s/run-phase-k/"><td><b>finding-closed-no-triage-reason</b></td><td class="mono">run-phase-k.21</td><td class="mono ph"></td><td>no triage_reason; declined: invalid. Both stores include the shared schema/tests/support/tbls.rs, which imports hexide_testing; removing the dev-dep breaks the generated build with E0432 (runt, reproduced)</td><td class="ph"><a href="#s/run-phase-k/">show bar →</a></td></tr><tr class="lk" data-href="#s/run-phase-k/"><td><b>finding-closed-no-triage-reason</b></td><td class="mono">run-phase-k.22</td><td class="mono ph"></td><td>no triage_reason; Fixed in 36b300c6916bad83e65f37aaa33bd7c6b282b48e on phase-k: architecture.md lines 252-257 now say test-util replaces the 10 s writer reply deadline with HANG_GUARD, through an optional normal hexide-testing dependency enabled only by test-util. Docs only, no code.</td><td class="ph"><a href="#s/run-phase-k/">show bar →</a></td></tr><tr class="lk derived" data-href="#s/run-phase-k/t-run-phase-k_phase_end-fixes_re_review"><td><b>bead-not-closed</b> (derived)</td><td class="mono">run-phase-k.phase_end-fixes_re_review</td><td class="mono ph">run-phase-k.phase_end-fixes_re_review</td><td>bead status in_progress</td><td class="ph"><a href="#s/run-phase-k/t-run-phase-k_phase_end-fixes_re_review">show bar →</a></td></tr><tr class="lk derived" data-href="#s/run-phase-k/t-run-phase-k_phase_end-hexide_retrospective"><td><b>bead-not-closed</b> (derived)</td><td class="mono">run-phase-k.phase_end-hexide_retrospective</td><td class="mono ph">run-phase-k.phase_end-hexide_retrospective</td><td>bead status in_progress</td><td class="ph"><a href="#s/run-phase-k/t-run-phase-k_phase_end-hexide_retrospective">show bar →</a></td></tr>    </tbody></table></section>
+  </section>
+  <section class="panel blk flag" id="b-run-phase-k_waves-wave_1" data-key="run-phase-k_waves-wave_1">
+    <div class="nav2 onlys" style="padding:8px 12px 0;margin:0"><a href="#s/run-phase-k">← run-phase-k</a><a href="#all/run-phase-k_waves-wave_1">all sprint Gantts</a><span></span></div>
+    <div class="bh">
+      <span class="id">run-phase-k.waves-wave_1</span><span class="ttl">Wave 1</span>
+      <span class="pill closed">closed</span><span class="pill bad">⚠ 11 discrepancies</span>      <span class="facts"><span><b>1 round</b></span><span><b>19</b> tasks</span><span><b>5h 05m</b> elapsed</span><span><b>4.4 h</b> active</span><span>Tue Dec 22 16:37 → Tue Dec 22 21:43</span></span>
+      <a class="go onlyall" href="#s/run-phase-k_waves-wave_1">Open ↗</a>
+    </div>
+    <div class="mm" aria-hidden="true" title="Overview: click to jump"><i class="seg-i t-dev" style="--xl:1.172%;--wl:7.326%;--xc:1.172%;--wc:7.326%"></i><i class="seg-i t-dev" style="--xl:19.048%;--wl:22.593%;--xc:19.048%;--wc:22.593%"></i><i class="seg-i t-dev" style="--xl:19.751%;--wl:34.932%;--xc:19.751%;--wc:34.932%"></i><i class="seg-i t-dev" style="--xl:19.754%;--wl:34.935%;--xc:19.754%;--wc:34.935%"></i><i class="seg-i t-dev" style="--xl:19.756%;--wl:53.376%;--xc:19.756%;--wc:53.376%"></i><i class="seg-i t-dev" style="--xl:19.761%;--wl:16.921%;--xc:19.761%;--wc:16.921%"></i><i class="seg-i t-dev" style="--xl:19.764%;--wl:17.074%;--xc:19.764%;--wc:17.074%"></i><i class="seg-i t-dev" style="--xl:19.767%;--wl:29.834%;--xc:19.767%;--wc:29.834%"></i><i class="seg-i t-dev" style="--xl:19.771%;--wl:27.586%;--xc:19.771%;--wc:27.586%"></i><i class="seg-i t-dev" style="--xl:23.983%;--wl:24.76%;--xc:23.983%;--wc:24.76%"></i><i class="seg-i t-dev" style="--xl:29.905%;--wl:54.13%;--xc:29.905%;--wc:54.13%"></i><i class="seg-i t-dev" style="--xl:46.616%;--wl:26.019%;--xc:46.616%;--wc:26.019%"></i><i class="seg-i t-dev" style="--xl:52.418%;--wl:18.813%;--xc:52.418%;--wc:18.813%"></i><i class="seg-i t-qa" style="--xl:84.109%;--wl:1.99%;--xc:84.109%;--wc:1.99%"></i><i class="seg-i t-review" style="--xl:84.201%;--wl:9.348%;--xc:84.201%;--wc:9.348%"></i><i class="seg-i t-dev" style="--xl:86.887%;--wl:3.559%;--xc:86.887%;--wc:3.559%"></i><i class="seg-i t-dev" style="--xl:86.891%;--wl:4.802%;--xc:86.891%;--wc:4.802%"></i><i class="seg-i t-other" style="--xl:93.713%;--wl:1.219%;--xc:93.713%;--wc:1.219%"></i><i class="seg-i t-land" style="--xl:94.986%;--wl:1.126%;--xc:94.986%;--wc:1.126%"></i><span class="vp"></span></div>
+    <div class="sc">
+      <div class="grid" style="--kl-1d:1.0;--kl-6h:1.0;--kl-1h:5.213;--kc-1d:1.0;--kc-6h:1.0;--kc-1h:5.213">
+        <div class="lc ax">Agent</div><div class="tc ax"></div>
+<div class="lc rr">Rounds</div><div class="tc rr"><span class="rc" data-r="1" style="--xl:84.109%;--wl:1.99%;--xc:84.109%;--wc:1.99%"><span>R1</span></span></div>        <div class="lc gh g-phase-lead" data-role="phase-lead" role="button" tabindex="0">Phase lead <span class="cnt">· 1</span></div><div class="tc gh g-phase-lead"><span class="hid">1 agent · 1 tasks hidden</span></div>
+        <div class="lc ag g-phase-lead" style="height:28px"><span class="nm" title="run-lead">run-lead</span><span class="n">1</span></div>
+        <div class="tc ag g-phase-lead" style="height:28px"><div class="bar t-land o-completed flag" id="t-run-phase-k_waves-wave_1_wave_end-hexide_wave_report" tabindex="0" data-r="1" data-b="run-phase-k.waves-wave_1.wave_end-hexide_wave_report" style="--xl:94.986%;--wl:1.126%;--xc:94.986%;--wc:1.126%;top:4px" data-card data-id="run-phase-k.waves-wave_1.wave_end-hexide_wave_report" data-st="closed" data-ti="hexide-wave-report" data-de="Assignee: run-lead (phase lead). Render, commit and PR the phase-k wave 1 hexide-review report per references/land-assignment.xml.j2.
+" data-lb="phase-k · stage:land" data-m="Task	run-phase-k.waves-wave_1.wave_end-hexide_wave_report
+Type	land · bead task
+Agent	run-lead (phase-lead)
+Outcome	completed
+Assigned	Tue Dec 22 21:31 by run-lead
+Started	never started
+Closed	Tue Dec 22 21:34
+Duration	4m
+Round	1 of 1
+Chain	run-phase-k.waves-wave_1.wave_end-quality_wave_review
+Prev → next	run-phase-k.waves-wave_1.wave_end-hexide_wave_triage → —" data-fl="task never started
+task-never-started: task has no start event"><span class="w" style="width:100.0%"></span><span class="l">wave_end-hexide_wave_report</span></div></div>
+        <div class="lc gh g-architect" data-role="architect" role="button" tabindex="0">Architect <span class="cnt">· 1</span></div><div class="tc gh g-architect"><span class="hid">1 agent · 2 tasks hidden</span></div>
+        <div class="lc ag g-architect" style="height:28px"><span class="nm" title="hex-arch-1">hex-arch-1</span><span class="n">2</span></div>
+        <div class="tc ag g-architect" style="height:28px"><div class="bar t-dev o-completed" id="t-run-phase-k_waves-wave_1_b10" tabindex="0" data-r="0" data-b="run-phase-k.waves-wave_1.b10" style="--xl:46.616%;--wl:26.019%;--xc:46.616%;--wc:26.019%;top:4px" data-card data-id="run-phase-k.waves-wave_1.b10" data-st="closed" data-ti="k-A2b: template cron env lookup seam + its tests (split from a3)" data-de="Split from a3 (runl not started on it). The a3 design&#x27;s cron environment-lookup seam and the cron tests that depend on it, per /Users/randlee/github/sc-runtime/.sc/qa-log/phase-k-test-redesign.json (a3/A2 cron entries). runl keeps composition.rs/main.rs await_guarded work; this bead owns only the cron files. Deterministic only; planted negative for behavioural redesigns." data-lb="phase-k · stage:dev" data-m="Task	run-phase-k.waves-wave_1.b10
+Type	dev · bead task
+Agent	hex-arch-1 (architect)
+Outcome	completed
+Assigned	Tue Dec 22 18:59 by run-lead
+Started	Tue Dec 22 19:00
+Closed	Tue Dec 22 20:21
+Duration	1h 21m
+Round	before QA rounds
+Prev → next	run-phase-k.waves-wave_1.b8 → run-phase-k.waves-wave_1.a5" data-fl=""><span class="w" style="width:0.492%"></span><span class="s" style="left:0.492%"></span><span class="l">b10</span></div><div class="bar t-other o-completed" id="t-run-phase-k_waves-wave_1_wave_end-hexide_wave_triage" tabindex="0" data-r="1" data-b="run-phase-k.waves-wave_1.wave_end-hexide_wave_triage" style="--xl:93.713%;--wl:1.219%;--xc:93.713%;--wc:1.219%;top:4px" data-card data-id="run-phase-k.waves-wave_1.wave_end-hexide_wave_triage" data-st="closed" data-ti="hexide-wave-triage" data-de="Assignee: hex-arch-1 (hexide-bd-architect).
+Base commit: e268652. Frozen commit: 9929fc647d4ea21a26a941dbccefaf8af7b9d8da. Report bead: quality_wave_review.
+" data-lb="phase-k · stage:triage" data-m="Task	run-phase-k.waves-wave_1.wave_end-hexide_wave_triage
+Type	other · bead task
+Agent	hex-arch-1 (architect)
+Outcome	completed
+Assigned	Tue Dec 22 21:27 by run-lead
+Started	Tue Dec 22 21:27
+Closed	Tue Dec 22 21:31
+Duration	4m
+Round	1 of 1
+Chain	run-phase-k.waves-wave_1.wave_end-quality_wave_review
+Prev → next	run-phase-k.waves-wave_1.6 → run-phase-k.waves-wave_1.wave_end-hexide_wave_report" data-fl=""><span class="w" style="width:4.264%"></span><span class="s" style="left:4.264%"></span><span class="l">wave_end-hexide_wave_triage</span></div></div>
+        <div class="lc gh g-dev" data-role="dev" role="button" tabindex="0">Dev <span class="cnt">· 4</span></div><div class="tc gh g-dev"><span class="hid">4 agents · 15 tasks hidden</span></div>
+        <div class="lc ag g-dev" style="height:106px"><span class="nm" title="runt">runt</span><span class="n">6</span></div>
+        <div class="tc ag g-dev" style="height:106px"><div class="bar t-dev o-completed" id="t-run-phase-k_waves-wave_1_b1" tabindex="0" data-r="0" data-b="run-phase-k.waves-wave_1.b1" style="--xl:1.172%;--wl:7.326%;--xc:1.172%;--wc:7.326%;top:4px" data-card data-id="run-phase-k.waves-wave_1.b1" data-st="closed" data-ti="k-B0: crates tests use hexide-testing HANG_GUARD; delete local copies" data-de="Mechanical. Replace local HANG_GUARD in crates/monty-invoke/src/tests.rs:270 and crates/sc-runtime-db-sqlite/src/test_util.rs:3 with hexide_testing::HANG_GUARD; add dev-dep. sc-runtime already re-exports it; consider removing the re-export and importing directly. No test logic changes. Gate: cargo test for touched crates." data-lb="phase-k · stage:dev" data-m="Task	run-phase-k.waves-wave_1.b1
+Type	dev · bead task
+Agent	runt (dev)
+Outcome	completed
+Assigned	Tue Dec 22 16:37 by run-lead
+Started	Tue Dec 22 16:37
+Closed	Tue Dec 22 17:00
+Duration	23m
+Round	before QA rounds
+Prev → next	— → run-phase-k.waves-wave_1.b7" data-fl=""><span class="w" style="width:0.924%"></span><span class="s" style="left:0.924%"></span><span class="l">b1</span></div><div class="bar t-dev o-completed" id="t-run-phase-k_waves-wave_1_b7" tabindex="0" data-r="0" data-b="run-phase-k.waves-wave_1.b7" style="--xl:19.048%;--wl:22.593%;--xc:19.048%;--wc:22.593%;top:4px" data-card data-id="run-phase-k.waves-wave_1.b7" data-st="closed" data-ti="k-W: bump hexide-testing to 0.2 and own all manifest/boundary wiring for phase-k" data-de="Single owner of every Cargo.toml dev-dependency and boundaries/*.toml change for hexide-testing in phase k (template/ and crates/). After run-phase-k.2 publishes 0.2.0: set version 0.2 everywhere it is declared (template workspace + crates/sc-config, sc-runtime (both dev and optional test-util), sc-runtime-db-sqlite, sc-runtime-desktop, sc-transport) and add it, tokio feature where async, to sc-cron, sc-cron-sqlite-tests, sc-invoke, monty-invoke, sc-runtime-db-sqlx, template daemon/cli/schema/store-sqlite, extending their boundaries allowlists. Pattern beads touch no manifest. Gate: cargo build --tests for workspace and template." data-lb="phase-k · stage:dev" data-m="Task	run-phase-k.waves-wave_1.b7
+Type	dev · bead task
+Agent	runt (dev)
+Outcome	completed
+Assigned	Tue Dec 22 17:33 by run-lead
+Started	Tue Dec 22 17:33
+Closed	Tue Dec 22 18:44
+Duration	1h 11m
+Round	before QA rounds
+Prev → next	run-phase-k.waves-wave_1.b1 → run-phase-k.waves-wave_1.a2" data-fl=""><span class="w" style="width:0.219%"></span><span class="s" style="left:0.219%"></span><span class="l">b7</span></div><div class="bar t-dev o-completed" id="t-run-phase-k_waves-wave_1_b3" tabindex="0" data-r="0" data-b="run-phase-k.waves-wave_1.b3" style="--xl:19.767%;--wl:29.834%;--xc:19.767%;--wc:29.834%;top:30px" data-card data-id="run-phase-k.waves-wave_1.b3" data-st="closed" data-ti="k-B1 sc-invoke + monty-invoke: delete pause-around-real-I/O and spinner tests, child for process tests" data-de="Pattern: adapter on real clock, core on paused. Files: crates/sc-invoke/src/{spec.rs,process.rs}, crates/sc-invoke/tests/contract.rs, crates/monty-invoke/src/tests.rs (absorbs run-phase-k.waves-wave_1.b2 minv 1ms test, and checked_sub at tests.rs:298). Designs: per-test entries in reviewer JSON (copy attached on run-phase-k.plan). Guideline: .atm-bd/hexide-bd-base/resources/hexide/docs/guidelines/deterministic-tests.md. Each changed test gets a planted negative (named in the JSON) run once and cited. Add hexide-testing dev-dep (tokio feature where async) and extend boundaries/*.toml for the crates you touch. Only the files listed are yours." data-lb="phase-k · stage:dev" data-m="Task	run-phase-k.waves-wave_1.b3
+Type	dev · bead task
+Agent	runt (dev)
+Outcome	completed
+Assigned	Tue Dec 22 17:35 by run-lead
+Started	Tue Dec 22 17:38
+Closed	Tue Dec 22 19:09
+Duration	1h 33m
+Round	before QA rounds
+Prev → next	run-phase-k.waves-wave_1.b6 → run-phase-k.waves-wave_1.b5" data-fl=""><span class="w" style="width:3.17%"></span><span class="s" style="left:3.17%"></span><span class="l">b3</span></div><div class="bar t-dev o-completed" id="t-run-phase-k_waves-wave_1_b5" tabindex="0" data-r="0" data-b="run-phase-k.waves-wave_1.b5" style="--xl:19.771%;--wl:27.586%;--xc:19.771%;--wc:27.586%;top:56px" data-card data-id="run-phase-k.waves-wave_1.b5" data-st="closed" data-ti="k-B3 sqlite + sqlx tests: recv_guarded, zero deadlines" data-de="Pattern: deadline of zero instead of short real bound. Files: crates/sc-runtime-db-sqlite/src/{test_util.rs,transaction/bridge.rs tests,reader_pool.rs tests}, crates/sc-runtime-db-sqlite/tests/errors.rs, crates/sc-runtime-db-sqlx/tests/{pool_deadline.rs,postgres.rs,mysql.rs} (acquire_timeout ZERO). Production Clock seam for the three poll loops is OUT (decision: copied code REQ-HXB-0007 / hot path). Designs: per-test entries in reviewer JSON (copy attached on run-phase-k.plan). Guideline: .atm-bd/hexide-bd-base/resources/hexide/docs/guidelines/deterministic-tests.md. Each changed test gets a planted negative (named in the JSON) run once and cited. Add hexide-testing dev-dep (tokio feature where async) and extend boundaries/*.toml for the crates you touch. Only the files listed are yours." data-lb="phase-k · stage:dev" data-m="Task	run-phase-k.waves-wave_1.b5
+Type	dev · bead task
+Agent	runt (dev)
+Outcome	completed
+Assigned	Tue Dec 22 17:35 by run-lead
+Started	Tue Dec 22 17:46
+Closed	Tue Dec 22 19:02
+Duration	1h 26m
+Round	before QA rounds
+Prev → next	run-phase-k.waves-wave_1.b3 → run-phase-k.waves-wave_1.b9" data-fl=""><span class="w" style="width:12.066%"></span><span class="s" style="left:12.066%"></span><span class="l">b5</span></div><div class="bar t-dev o-completed" id="t-run-phase-k_waves-wave_1_b8" tabindex="0" data-r="0" data-b="run-phase-k.waves-wave_1.b8" style="--xl:29.905%;--wl:54.13%;--xc:29.905%;--wc:54.13%;top:82px" data-card data-id="run-phase-k.waves-wave_1.b8" data-st="closed" data-ti="k-W2: replace hexide-testing git pins with crates.io 0.2" data-de="Once crates.io shows hexide-testing 0.2.0 (run-phase-k.2 closed): swap every git pin b7 added to version 0.2; grep for &#x27;randlee/hexide&#x27; in Cargo.toml files must find nothing. Blocks wave freeze." data-lb="phase-k · stage:dev" data-m="Task	run-phase-k.waves-wave_1.b8
+Type	dev · bead task
+Agent	runt (dev)
+Outcome	completed
+Assigned	Tue Dec 22 18:07 by run-lead
+Started	Tue Dec 22 19:11
+Closed	Tue Dec 22 20:56
+Duration	2h 49m
+Round	before QA rounds
+Prev → next	run-phase-k.waves-wave_1.b9 → run-phase-k.waves-wave_1.b10" data-fl=""><span class="w" style="width:37.484%"></span><span class="s" style="left:37.484%"></span><span class="l">b8</span></div><div class="bar t-dev o-completed" id="t-run-phase-k_waves-wave_1_7" tabindex="0" data-r="1" data-b="run-phase-k.waves-wave_1.7" style="--xl:86.887%;--wl:3.559%;--xc:86.887%;--wc:3.559%;top:4px" data-card data-id="run-phase-k.waves-wave_1.7" data-st="closed" data-ti="k-fix sc-invoke: one deterministic end-to-end test that Job.timeout terminates the process" data-de="Finding run-phase-k.13. Add one test through invoke() with a real child that blocks forever (e.g. reads stdin that never closes) under #[tokio::test(start_paused = true)]: with the runtime idle, tokio auto-advances to the job timeout, so the result is TimedOut and the child (and a grandchild, if the deleted contract test covered that) is gone. No sleeps or real-time waits; hold hexide_testing::HangGuard. Planted negative: ignore job.timeout in spec.rs:91 -&gt; the test fails via the guard or the assertion. Gates: just lint plus sc-invoke tests. line_budget 0 production." data-lb="phase-k · stage:dev · stage:wave" data-m="Task	run-phase-k.waves-wave_1.7
+Type	dev · bead task
+Agent	runt (dev)
+Outcome	completed
+Assigned	Tue Dec 22 21:05 by run-lead
+Started	Tue Dec 22 21:06
+Closed	Tue Dec 22 21:16
+Duration	11m
+Round	1 of 1
+Chain	run-phase-k.waves-wave_1.wave_end-quality_wave_review
+Prev → next	run-phase-k.waves-wave_1.wave_end-hexide_wave_review_1 → run-phase-k.waves-wave_1.6" data-fl=""><span class="w" style="width:2.394%"></span><span class="s" style="left:2.394%"></span><span class="l">7</span></div></div>
+        <div class="lc ag g-dev" style="height:54px"><span class="nm" title="runs">runs</span><span class="n">3</span></div>
+        <div class="tc ag g-dev" style="height:54px"><div class="bar t-dev o-completed" id="t-run-phase-k_waves-wave_1_a2" tabindex="0" data-r="0" data-b="run-phase-k.waves-wave_1.a2" style="--xl:19.751%;--wl:34.932%;--xc:19.751%;--wc:34.932%;top:4px" data-card data-id="run-phase-k.waves-wave_1.a2" data-st="closed" data-ti="k-A1 template observability adapter tests: delete hand-built hang harness, event+HangGuard" data-de="Pattern: event not kill-harness. Files: template/crates/daemon/src/observability_adapter_tests.rs, template/crates/daemon/tests/observability.rs. Delete ~250-line re-exec/kill harness (class d); scenario tests use HangGuard+recv_guarded, flush/shutdown_with_timeout(HANG_GUARD); saturated_real_queue keeps QUEUE_FULL as the fast assertion. Designs: per-test entries in reviewer JSON (copy attached on run-phase-k.plan). Guideline: .atm-bd/hexide-bd-base/resources/hexide/docs/guidelines/deterministic-tests.md. Each changed test gets a planted negative (named in the JSON) run once and cited. Add hexide-testing dev-dep (tokio feature where async) and extend boundaries/*.toml for the crates you touch. Only the files listed are yours." data-lb="phase-k · stage:dev" data-m="Task	run-phase-k.waves-wave_1.a2
+Type	dev · bead task
+Agent	runs (dev)
+Outcome	completed
+Assigned	Tue Dec 22 17:35 by run-lead
+Started	Tue Dec 22 17:36
+Closed	Tue Dec 22 19:25
+Duration	1h 49m
+Round	before QA rounds
+Prev → next	run-phase-k.waves-wave_1.b7 → run-phase-k.waves-wave_1.a4" data-fl=""><span class="w" style="width:0.42%"></span><span class="s" style="left:0.42%"></span><span class="l">a2</span></div><div class="bar t-dev o-completed" id="t-run-phase-k_waves-wave_1_a4" tabindex="0" data-r="0" data-b="run-phase-k.waves-wave_1.a4" style="--xl:19.754%;--wl:34.935%;--xc:19.754%;--wc:34.935%;top:30px" data-card data-id="run-phase-k.waves-wave_1.a4" data-st="closed" data-ti="k-A3 template child-process and parity tests: hexide_testing::child, no silent skip" data-de="Pattern: child with declared env. Files: template/crates/cli/tests/{config_failure.rs,transport_json.rs}, template/crates/schema/tests/support/tbls.rs, template/crates/daemon/tests/{parity.rs,bridge_parity.rs,response_schema.rs}. transport_json timeout uses with_request_timeout(Duration::ZERO). response_schema must not report pass when its DB URL is unset: fail or #[ignore] with reason, never early return. Designs: per-test entries in reviewer JSON (copy attached on run-phase-k.plan). Guideline: .atm-bd/hexide-bd-base/resources/hexide/docs/guidelines/deterministic-tests.md. Each changed test gets a planted negative (named in the JSON) run once and cited. Add hexide-testing dev-dep (tokio feature where async) and extend boundaries/*.toml for the crates you touch. Only the files listed are yours." data-lb="phase-k · stage:dev" data-m="Task	run-phase-k.waves-wave_1.a4
+Type	dev · bead task
+Agent	runs (dev)
+Outcome	completed
+Assigned	Tue Dec 22 17:35 by run-lead
+Started	Tue Dec 22 17:37
+Closed	Tue Dec 22 19:25
+Duration	1h 49m
+Round	before QA rounds
+Prev → next	run-phase-k.waves-wave_1.a2 → run-phase-k.waves-wave_1.a3" data-fl=""><span class="w" style="width:1.593%"></span><span class="s" style="left:1.593%"></span><span class="l">a4</span></div><div class="bar t-review o-completed" id="t-run-phase-k_waves-wave_1_wave_end-hexide_wave_review_1" tabindex="0" data-r="1" data-b="run-phase-k.waves-wave_1.wave_end-hexide_wave_review_1" style="--xl:84.201%;--wl:9.348%;--xc:84.201%;--wc:9.348%;top:4px" data-card data-id="run-phase-k.waves-wave_1.wave_end-hexide_wave_review_1" data-st="closed" data-ti="hexide-wave-review" data-de="Assignee: run-lead (phase lead). Mode: conservative.
+Use scope and reduction targets from the pour; preserve the selected mode.Base commit: e268652. Report bead: quality_wave_review.
+" data-lb="phase-k · stage:review" data-m="Task	run-phase-k.waves-wave_1.wave_end-hexide_wave_review_1
+Type	review · bead task
+Agent	runs (dev)
+Outcome	completed
+Assigned	Tue Dec 22 20:57 by run-lead
+Started	Tue Dec 22 21:11
+Closed	Tue Dec 22 21:26
+Duration	29m
+Round	1 of 1
+Chain	run-phase-k.waves-wave_1.wave_end-quality_wave_review
+Prev → next	run-phase-k.waves-wave_1.wave_end-quality_wave_review → run-phase-k.waves-wave_1.7" data-fl=""><span class="w" style="width:49.0%"></span><span class="s" style="left:49.0%"></span><span class="l">wave_end-hexide_wave_review_1</span></div></div>
+        <div class="lc ag g-dev" style="height:28px"><span class="nm" title="runl">runl</span><span class="n">2</span></div>
+        <div class="tc ag g-dev" style="height:28px"><div class="bar t-dev o-completed" id="t-run-phase-k_waves-wave_1_a3" tabindex="0" data-r="0" data-b="run-phase-k.waves-wave_1.a3" style="--xl:19.756%;--wl:53.376%;--xc:19.756%;--wc:53.376%;top:4px" data-card data-id="run-phase-k.waves-wave_1.a3" data-st="closed" data-ti="k-A2 template daemon composition/main/cron: await_guarded, injected cwd, cron env lookup seam" data-de="Pattern: injected value + guarded await. Files: template/crates/daemon/src/{composition.rs,main.rs,cron.rs}. await_guarded swaps; ui_dir test passes injected current_dir; cron App gets lookup: fn(&amp;str)-&gt;Option&lt;OsString&gt; (~+6 prod lines) replacing self re-exec env test; drop real-python3 half of default_generated_cron test. Designs: per-test entries in reviewer JSON (copy attached on run-phase-k.plan). Guideline: .atm-bd/hexide-bd-base/resources/hexide/docs/guidelines/deterministic-tests.md. Each changed test gets a planted negative (named in the JSON) run once and cited. Add hexide-testing dev-dep (tokio feature where async) and extend boundaries/*.toml for the crates you touch. Only the files listed are yours." data-lb="phase-k · stage:dev" data-m="Task	run-phase-k.waves-wave_1.a3
+Type	dev · bead task
+Agent	runl (dev)
+Outcome	completed
+Assigned	Tue Dec 22 17:35 by run-lead
+Started	Tue Dec 22 17:36
+Closed	Tue Dec 22 20:22
+Duration	2h 47m
+Round	before QA rounds
+Prev → next	run-phase-k.waves-wave_1.a4 → run-phase-k.waves-wave_1.b4" data-fl=""><span class="w" style="width:0.108%"></span><span class="s" style="left:0.108%"></span><span class="l">a3</span></div><div class="bar t-dev o-completed" id="t-run-phase-k_waves-wave_1_6" tabindex="0" data-r="1" data-b="run-phase-k.waves-wave_1.6" style="--xl:86.891%;--wl:4.802%;--xc:86.891%;--wc:4.802%;top:4px" data-card data-id="run-phase-k.waves-wave_1.6" data-st="closed" data-ti="k-fix monty-invoke: prove the job deadline reaches the VM tracker" data-de="Finding run-phase-k.12. engine.rs:51,92 set_max_feed_duration(deadline) is unasserted. Deterministic only: no tiny real-time deadline. Extract the tracker limits into a pure function of (job deadline, ResourceLimits) that engine.rs calls, and test that a job deadline yields max_feed_duration == that deadline (and that the smaller of the configured and job bounds wins, if that is the rule). Planted negative: drop the deadline from the function -&gt; the test fails. Gates: just lint plus monty-invoke tests. line_budget +5 production in monty-invoke." data-lb="phase-k · stage:dev · stage:wave" data-m="Task	run-phase-k.waves-wave_1.6
+Type	dev · bead task
+Agent	runl (dev)
+Outcome	completed
+Assigned	Tue Dec 22 21:05 by run-lead
+Started	Tue Dec 22 21:11
+Closed	Tue Dec 22 21:20
+Duration	15m
+Round	1 of 1
+Chain	run-phase-k.waves-wave_1.wave_end-quality_wave_review
+Prev → next	run-phase-k.waves-wave_1.7 → run-phase-k.waves-wave_1.wave_end-hexide_wave_triage" data-fl=""><span class="w" style="width:35.075%"></span><span class="s" style="left:35.075%"></span><span class="l">6</span></div></div>
+        <div class="lc ag g-dev" style="height:80px"><span class="nm" title="apyr">apyr</span><span class="n">4</span></div>
+        <div class="tc ag g-dev" style="height:80px"><div class="bar t-dev o-completed" id="t-run-phase-k_waves-wave_1_b4" tabindex="0" data-r="0" data-b="run-phase-k.waves-wave_1.b4" style="--xl:19.761%;--wl:16.921%;--xc:19.761%;--wc:16.921%;top:4px" data-card data-id="run-phase-k.waves-wave_1.b4" data-st="closed" data-ti="k-B2 sc-cron + sc-config: await_guarded, CommitGate on mpsc+recv_guarded, child" data-de="Pattern: event handshake. Files: crates/sc-cron/src/tests.rs, crates/sc-cron/src/tests/memory.rs, crates/sc-cron-sqlite-tests, crates/sc-config/tests/process.rs. Delete the duplicate test only after confirming line 306 test covers it. Replace ManualClock with virtual_time or paused clock where it fits. Designs: per-test entries in reviewer JSON (copy attached on run-phase-k.plan). Guideline: .atm-bd/hexide-bd-base/resources/hexide/docs/guidelines/deterministic-tests.md. Each changed test gets a planted negative (named in the JSON) run once and cited. Add hexide-testing dev-dep (tokio feature where async) and extend boundaries/*.toml for the crates you touch. Only the files listed are yours." data-lb="phase-k · stage:dev" data-m="Task	run-phase-k.waves-wave_1.b4
+Type	dev · bead task
+Agent	apyr (dev)
+Outcome	completed
+Assigned	Tue Dec 22 17:35 by run-lead
+Started	Tue Dec 22 17:36
+Closed	Tue Dec 22 18:28
+Duration	53m
+Round	before QA rounds
+Prev → next	run-phase-k.waves-wave_1.a3 → run-phase-k.waves-wave_1.b6" data-fl=""><span class="w" style="width:0.817%"></span><span class="s" style="left:0.817%"></span><span class="l">b4</span></div><div class="bar t-dev o-completed" id="t-run-phase-k_waves-wave_1_b6" tabindex="0" data-r="0" data-b="run-phase-k.waves-wave_1.b6" style="--xl:19.764%;--wl:17.074%;--xc:19.764%;--wc:17.074%;top:30px" data-card data-id="run-phase-k.waves-wave_1.b6" data-st="closed" data-ti="k-B4 sc-runtime + sc-transport tests: await_guarded/child swaps, signals test must not silently pass" data-de="Pattern: guarded await + child. Files: crates/sc-runtime/src/tests/*, crates/sc-runtime/tests/{signals.rs,assembly.rs,windows_console.rs,sse.rs,common/*}, crates/sc-transport/tests/{client.rs,server.rs,dependencies.rs}. timed_out_vector uses with_request_timeout(Duration::ZERO). signals.rs: no early-return pass when SC_RUNTIME_EPHEMERAL_CI unset. Designs: per-test entries in reviewer JSON (copy attached on run-phase-k.plan). Guideline: .atm-bd/hexide-bd-base/resources/hexide/docs/guidelines/deterministic-tests.md. Each changed test gets a planted negative (named in the JSON) run once and cited. Add hexide-testing dev-dep (tokio feature where async) and extend boundaries/*.toml for the crates you touch. Only the files listed are yours." data-lb="phase-k · stage:dev" data-m="Task	run-phase-k.waves-wave_1.b6
+Type	dev · bead task
+Agent	apyr (dev)
+Outcome	completed
+Assigned	Tue Dec 22 17:35 by run-lead
+Started	Tue Dec 22 17:36
+Closed	Tue Dec 22 18:29
+Duration	53m
+Round	before QA rounds
+Prev → next	run-phase-k.waves-wave_1.b4 → run-phase-k.waves-wave_1.b3" data-fl=""><span class="w" style="width:0.834%"></span><span class="s" style="left:0.834%"></span><span class="l">b6</span></div><div class="bar t-dev o-completed" id="t-run-phase-k_waves-wave_1_b9" tabindex="0" data-r="0" data-b="run-phase-k.waves-wave_1.b9" style="--xl:23.983%;--wl:24.76%;--xc:23.983%;--wc:24.76%;top:56px" data-card data-id="run-phase-k.waves-wave_1.b9" data-st="closed" data-ti="k-B: REQ-MINV-0004 expiry test with controlled input (no real-time wait)" data-de="The existing minv_0004 infinite-loop test waits on a real 1ms timeout. runt (b3) declined to keep a real-time test under the no-timing rule. Design a deterministic expiry test for REQ-MINV-0004 (e.g. expiry driven by the resource tracker&#x27;s step budget or an injected deadline already in the past at checkpoint) without a production clock seam unless pyr approves one. Planted negative required." data-lb="phase-k · stage:dev" data-m="Task	run-phase-k.waves-wave_1.b9
+Type	dev · bead task
+Agent	apyr (dev)
+Outcome	completed
+Assigned	Tue Dec 22 17:49 by run-lead
+Started	Tue Dec 22 18:29
+Closed	Tue Dec 22 19:06
+Duration	1h 17m
+Round	before QA rounds
+Prev → next	run-phase-k.waves-wave_1.b5 → run-phase-k.waves-wave_1.b8" data-fl=""><span class="w" style="width:52.184%"></span><span class="s" style="left:52.184%"></span><span class="l">b9</span></div><div class="bar t-dev o-completed" id="t-run-phase-k_waves-wave_1_a5" tabindex="0" data-r="0" data-b="run-phase-k.waves-wave_1.a5" style="--xl:52.418%;--wl:18.813%;--xc:52.418%;--wc:18.813%;top:4px" data-card data-id="run-phase-k.waves-wave_1.a5" data-st="closed" data-ti="k-A4 template store tests: enable sc-runtime-db-sqlite test-util so the 10s writer deadline is not real" data-de="Pattern: no real-clock verdict. Files: template/crates/store-sqlite (Cargo.toml dev-deps + lib.rs tests 261-359) and template Cargo dev-dep wiring. Designs: per-test entries in reviewer JSON (copy attached on run-phase-k.plan). Guideline: .atm-bd/hexide-bd-base/resources/hexide/docs/guidelines/deterministic-tests.md. Each changed test gets a planted negative (named in the JSON) run once and cited. Add hexide-testing dev-dep (tokio feature where async) and extend boundaries/*.toml for the crates you touch. Only the files listed are yours." data-lb="phase-k · stage:dev" data-m="Task	run-phase-k.waves-wave_1.a5
+Type	dev · bead task
+Agent	apyr (dev)
+Outcome	completed
+Assigned	Tue Dec 22 19:18 by run-lead
+Started	Tue Dec 22 18:57
+Closed	Tue Dec 22 20:16
+Duration	59m
+Round	before QA rounds
+Prev → next	run-phase-k.waves-wave_1.b10 → run-phase-k.waves-wave_1.wave_end-quality_wave_review" data-fl=""><span class="s" style="left:-35.546%"></span><span class="l">a5</span></div></div>
+        <div class="lc gh g-qa" data-role="qa" role="button" tabindex="0">QA <span class="cnt">· 1</span></div><div class="tc gh g-qa"><span class="hid">1 agent · 1 tasks hidden</span></div>
+        <div class="lc ag g-qa" style="height:28px"><span class="nm" title="run-qa">run-qa</span><span class="n">1</span></div>
+        <div class="tc ag g-qa" style="height:28px"><div class="bar t-qa o-completed" id="t-run-phase-k_waves-wave_1_wave_end-quality_wave_review" tabindex="0" data-r="1" data-b="run-phase-k.waves-wave_1.wave_end-quality_wave_review" style="--xl:84.109%;--wl:1.99%;--xc:84.109%;--wc:1.99%;top:4px" data-card data-id="run-phase-k.waves-wave_1.wave_end-quality_wave_review" data-st="closed" data-ti="quality-wave-review" data-de="Assignee: run-qa. Wave: 1. Mode: conservative.
+Base commit: e268652. Frozen commit: 9929fc647d4ea21a26a941dbccefaf8af7b9d8da. Report bead: quality_wave_review.
+" data-lb="phase-k · stage:qa" data-m="Task	run-phase-k.waves-wave_1.wave_end-quality_wave_review
+Type	qa · bead task
+Agent	run-qa (qa)
+Outcome	completed
+Assigned	Tue Dec 22 20:57 by run-lead
+Started	Tue Dec 22 20:57
+Closed	Tue Dec 22 21:03
+Duration	6m
+Round	1 of 1
+Chain	run-phase-k.waves-wave_1.wave_end-quality_wave_review
+Prev → next	run-phase-k.waves-wave_1.a5 → run-phase-k.waves-wave_1.wave_end-hexide_wave_review_1" data-fl=""><span class="w" style="width:2.62%"></span><span class="s" style="left:2.62%"></span><span class="l">wave_end-quality_wave_review</span></div></div>
+        <div class="ov">
+<div class="rb" data-r="1" style="--xl:84.109%;--wl:1.99%;--xc:84.109%;--wc:1.99%"></div><div class="tk l-1h-d l-1h-p" style="left:3.493%"><span>16:45</span></div><div class="tk l-fit-d l-1d-d l-6h-d l-1h-d l-1h-p" style="left:8.288%"><span>17:00</span></div><div class="tk l-1h-d l-1h-p" style="left:13.084%"><span>17:15</span></div><div class="tk l-fit-d l-1d-d l-6h-d l-1h-d l-1h-p" style="left:17.879%"><span>17:30</span></div><div class="tk l-1h-d l-1h-p" style="left:22.674%"><span>17:45</span></div><div class="tk l-fit-d l-fit-p l-1d-d l-1d-p l-6h-d l-6h-p l-1h-d l-1h-p" style="left:27.469%"><span>18:00</span></div><div class="tk l-1h-d l-1h-p" style="left:32.265%"><span>18:15</span></div><div class="tk l-fit-d l-1d-d l-6h-d l-1h-d l-1h-p" style="left:37.06%"><span>18:30</span></div><div class="tk l-1h-d l-1h-p" style="left:41.855%"><span>18:45</span></div><div class="tk l-fit-d l-1d-d l-6h-d l-1h-d l-1h-p" style="left:46.65%"><span>19:00</span></div><div class="tk l-1h-d l-1h-p" style="left:51.446%"><span>19:15</span></div><div class="tk l-fit-d l-1d-d l-6h-d l-1h-d l-1h-p" style="left:56.241%"><span>19:30</span></div><div class="tk l-1h-d l-1h-p" style="left:61.036%"><span>19:45</span></div><div class="tk l-fit-d l-fit-p l-1d-d l-1d-p l-6h-d l-6h-p l-1h-d l-1h-p" style="left:65.831%"><span>20:00</span></div><div class="tk l-1h-d l-1h-p" style="left:70.627%"><span>20:15</span></div><div class="tk l-fit-d l-1d-d l-6h-d l-1h-d l-1h-p" style="left:75.422%"><span>20:30</span></div><div class="tk l-1h-d l-1h-p" style="left:80.217%"><span>20:45</span></div><div class="tk l-fit-d l-1d-d l-6h-d l-1h-d l-1h-p" style="left:85.012%"><span>21:00</span></div><div class="tk l-1h-d l-1h-p" style="left:89.808%"><span>21:15</span></div><div class="tk l-fit-d l-1d-d l-6h-d l-1h-d l-1h-p" style="left:94.603%"><span>21:30</span></div><div class="dt m-l l-fit-d l-fit-p l-1d-d l-1d-p l-6h-d l-6h-p l-1h-d l-1h-p" style="left:1.172%">Tue Dec 22 16:37</div><div class="tk c-1h-d c-1h-p" style="left:3.493%"><span>16:45</span></div><div class="tk c-fit-d c-1d-d c-6h-d c-1h-d c-1h-p" style="left:8.288%"><span>17:00</span></div><div class="tk c-1h-d c-1h-p" style="left:13.084%"><span>17:15</span></div><div class="tk c-fit-d c-1d-d c-6h-d c-1h-d c-1h-p" style="left:17.879%"><span>17:30</span></div><div class="tk c-1h-d c-1h-p" style="left:22.674%"><span>17:45</span></div><div class="tk c-fit-d c-fit-p c-1d-d c-1d-p c-6h-d c-6h-p c-1h-d c-1h-p" style="left:27.469%"><span>18:00</span></div><div class="tk c-1h-d c-1h-p" style="left:32.265%"><span>18:15</span></div><div class="tk c-fit-d c-1d-d c-6h-d c-1h-d c-1h-p" style="left:37.06%"><span>18:30</span></div><div class="tk c-1h-d c-1h-p" style="left:41.855%"><span>18:45</span></div><div class="tk c-fit-d c-1d-d c-6h-d c-1h-d c-1h-p" style="left:46.65%"><span>19:00</span></div><div class="tk c-1h-d c-1h-p" style="left:51.446%"><span>19:15</span></div><div class="tk c-fit-d c-1d-d c-6h-d c-1h-d c-1h-p" style="left:56.241%"><span>19:30</span></div><div class="tk c-1h-d c-1h-p" style="left:61.036%"><span>19:45</span></div><div class="tk c-fit-d c-fit-p c-1d-d c-1d-p c-6h-d c-6h-p c-1h-d c-1h-p" style="left:65.831%"><span>20:00</span></div><div class="tk c-1h-d c-1h-p" style="left:70.627%"><span>20:15</span></div><div class="tk c-fit-d c-1d-d c-6h-d c-1h-d c-1h-p" style="left:75.422%"><span>20:30</span></div><div class="tk c-1h-d c-1h-p" style="left:80.217%"><span>20:45</span></div><div class="tk c-fit-d c-1d-d c-6h-d c-1h-d c-1h-p" style="left:85.012%"><span>21:00</span></div><div class="tk c-1h-d c-1h-p" style="left:89.808%"><span>21:15</span></div><div class="tk c-fit-d c-1d-d c-6h-d c-1h-d c-1h-p" style="left:94.603%"><span>21:30</span></div><div class="dt m-c c-fit-d c-fit-p c-1d-d c-1d-p c-6h-d c-6h-p c-1h-d c-1h-p" style="left:1.172%">Tue Dec 22 16:37</div>        </div>
+      </div>
+    </div>
+    <section class="disc"><h3>⚠ Discrepancies — run-phase-k.waves-wave_1 (11)</h3>
+<table class="tbl"><thead><tr><th>Kind</th><th>Bead</th><th class="ph">Task</th><th>Detail</th><th class="ph"></th></tr></thead><tbody>
+<tr class="lk" data-href="#s/run-phase-k_waves-wave_1/t-run-phase-k_waves-wave_1_wave_end-hexide_wave_report"><td><b>task-never-started</b></td><td class="mono">run-phase-k.waves-wave_1.wave_end-hexide_wave_report</td><td class="mono ph">run-phase-k.waves-wave_1.wave_end-hexide_wave_report</td><td>task has no start event</td><td class="ph"><a href="#s/run-phase-k_waves-wave_1/t-run-phase-k_waves-wave_1_wave_end-hexide_wave_report">show bar →</a></td></tr><tr class="lk" data-href="#s/run-phase-k_waves-wave_1/"><td><b>bead-closed-no-task-close</b></td><td class="mono">run-phase-k.waves-wave_1.b2</td><td class="mono ph">run-phase-k.waves-wave_1.b2</td><td>bead is closed without a task close</td><td class="ph"><a href="#s/run-phase-k_waves-wave_1/">show bar →</a></td></tr><tr class="lk" data-href="#s/run-phase-k_waves-wave_1/"><td><b>bead-closed-no-task-close</b></td><td class="mono">run-phase-k.waves-wave_1.9</td><td class="mono ph">run-phase-k.waves-wave_1.9</td><td>bead is closed without a task close</td><td class="ph"><a href="#s/run-phase-k_waves-wave_1/">show bar →</a></td></tr><tr class="lk" data-href="#s/run-phase-k_waves-wave_1/"><td><b>bead-closed-no-task-close</b></td><td class="mono">run-phase-k.waves-wave_1.8</td><td class="mono ph">run-phase-k.waves-wave_1.8</td><td>bead is closed without a task close</td><td class="ph"><a href="#s/run-phase-k_waves-wave_1/">show bar →</a></td></tr><tr class="lk" data-href="#s/run-phase-k_waves-wave_1/"><td><b>bead-closed-no-task-close</b></td><td class="mono">run-phase-k.waves-wave_1.11</td><td class="mono ph">run-phase-k.waves-wave_1.11</td><td>bead is closed without a task close</td><td class="ph"><a href="#s/run-phase-k_waves-wave_1/">show bar →</a></td></tr><tr class="lk" data-href="#s/run-phase-k_waves-wave_1/"><td><b>bead-closed-no-task-close</b></td><td class="mono">run-phase-k.waves-wave_1.5</td><td class="mono ph">run-phase-k.waves-wave_1.5</td><td>bead is closed without a task close</td><td class="ph"><a href="#s/run-phase-k_waves-wave_1/">show bar →</a></td></tr><tr class="lk" data-href="#s/run-phase-k_waves-wave_1/"><td><b>bead-closed-no-task-close</b></td><td class="mono">run-phase-k.waves-wave_1.a1</td><td class="mono ph">run-phase-k.waves-wave_1.a1</td><td>bead is closed without a task close</td><td class="ph"><a href="#s/run-phase-k_waves-wave_1/">show bar →</a></td></tr><tr class="lk" data-href="#s/run-phase-k_waves-wave_1/"><td><b>bead-closed-no-task-close</b></td><td class="mono">run-phase-k.waves-wave_1.a6</td><td class="mono ph">run-phase-k.waves-wave_1.a6</td><td>bead is closed without a task close</td><td class="ph"><a href="#s/run-phase-k_waves-wave_1/">show bar →</a></td></tr><tr class="lk" data-href="#s/run-phase-k_waves-wave_1/"><td><b>bead-closed-no-task-close</b></td><td class="mono">run-phase-k.waves-wave_1.10</td><td class="mono ph">run-phase-k.waves-wave_1.10</td><td>bead is closed without a task close</td><td class="ph"><a href="#s/run-phase-k_waves-wave_1/">show bar →</a></td></tr><tr class="lk" data-href="#s/run-phase-k_waves-wave_1/"><td><b>bead-closed-no-task-close</b></td><td class="mono">run-phase-k.waves-wave_1.12</td><td class="mono ph">run-phase-k.waves-wave_1.12</td><td>bead is closed without a task close</td><td class="ph"><a href="#s/run-phase-k_waves-wave_1/">show bar →</a></td></tr><tr class="lk" data-href="#s/run-phase-k_waves-wave_1/"><td><b>bead-closed-no-task-close</b></td><td class="mono">run-phase-k.waves-wave_1.13</td><td class="mono ph">run-phase-k.waves-wave_1.13</td><td>bead is closed without a task close</td><td class="ph"><a href="#s/run-phase-k_waves-wave_1/">show bar →</a></td></tr>    </tbody></table></section>
+  </section>
+</section>
+<div class="foot">Built by <code>python -m atm_bd.phase_report_layout phase-report.json phase-report.html --tz America/Los_Angeles</code>. Source generated_at 2026-12-23T05:50:26.540645Z (UTC). Bars run assigned → closed; the dark tick marks started_at; open items run to generated_at. Collapsed gaps hide stretches of more than 60 min in which no task of that sprint was running.</div>
+</div>
+<div id="card" role="tooltip"></div>
+<script src="../../../assets/phase-report.js"></script>
+</body>
+</html>
