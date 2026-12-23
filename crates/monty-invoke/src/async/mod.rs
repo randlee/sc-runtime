@@ -22,8 +22,9 @@ impl Invoker for MontyInvoker {
         env: &Env,
         cancel: CancellationToken,
     ) -> Result<Output, InvokeError> {
-        self.invoke_started(job, input, env, cancel, Instant::now())
-            .await
+        // Time spent queued for the blocking worker counts against the job.
+        let deadline = crate::engine::deadline_at(Instant::now(), job.timeout)?;
+        self.invoke_started(job, input, env, cancel, deadline).await
     }
 }
 impl MontyInvoker {
@@ -33,11 +34,11 @@ impl MontyInvoker {
         input: &Value,
         env: &Env,
         cancel: CancellationToken,
-        started: Instant,
+        deadline: Instant,
     ) -> Result<Output, InvokeError> {
         let (state, job, input, env) =
             (self.state.clone(), job.clone(), input.clone(), env.clone());
-        tokio::task::spawn_blocking(move || state.execute_at(&job, &input, &env, &cancel, started))
+        tokio::task::spawn_blocking(move || state.execute_at(&job, &input, &env, &cancel, deadline))
             .await
             .map_err(|error| crate::error(ErrorKind::Panicked, format!("runtime panic: {error}")))?
     }
