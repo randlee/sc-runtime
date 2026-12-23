@@ -5,8 +5,6 @@ mod common;
 #[path = "common/child_env.rs"]
 mod child_env;
 
-use hexide_testing::HANG_GUARD;
-
 #[cfg(unix)]
 use std::ffi::OsStr;
 #[cfg(unix)]
@@ -571,7 +569,7 @@ async fn uds_skips_the_host_check() {
     };
     let response = reqwest::Client::builder()
         .unix_socket(path.clone())
-        .timeout(HANG_GUARD)
+        .timeout(hexide_testing::HANG_GUARD)
         .build()
         .unwrap()
         .get("http://localhost/health")
