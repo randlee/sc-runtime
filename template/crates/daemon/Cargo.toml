@@ -75,6 +75,7 @@ tower = { version = "0.5", features = ["util"] }
 jsonschema = { version = "=0.66.1", default-features = false }
 {% if db == "sqlite" or db == "sqlite-postgres" or db == "sqlite-mysql" %}
 store-sqlite = { path = "../store-sqlite", version = "0.1.1" }
+sc-runtime-db-sqlite = { workspace = true, features = ["test-util"] }
 {% endif %}
 sc-storage.workspace = true
 sc-runtime = { workspace = true, features = ["test-util"] }
