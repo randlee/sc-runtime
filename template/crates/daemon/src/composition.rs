@@ -601,16 +601,15 @@ mod startup_tests {
                     assert_eq!(join.await.expect("cron joined before run returns"), None);
                 },
             );
-        tokio::time::timeout(hexide_testing::HANG_GUARD, async {
+        hexide_testing::await_guarded(async {
             let cancellation = async {
                 ready.await.expect("real daemon bound");
                 shutdown.cancel();
             };
             let (result, ()) = tokio::join!(run, cancellation);
             result.expect("runtime shutdown and cron cleanup");
-        })
-        .await
-        .expect("daemon and cron stop");
+        }, &"bound/cron join")
+        .await;
     }
 
     #[cfg(feature = "cron")]
@@ -664,12 +663,12 @@ mod startup_tests {
         let mut ui = std::path::PathBuf::from("../ui/dist");
         resolve_ui_path(
             &mut ui,
-            std::path::Path::new("/app/config"),
+            std::path::Path::new("config"),
             false,
-            std::env::current_dir,
+            || Ok(std::path::PathBuf::from("/work")),
         )
         .expect("resolve");
-        assert_eq!(ui, std::path::Path::new("/app/config/../ui/dist"));
+        assert_eq!(ui, std::path::Path::new("/work/config/../ui/dist"));
     }
 
     #[test]
