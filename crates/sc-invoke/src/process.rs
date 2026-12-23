@@ -211,8 +211,8 @@ mod tests {
     #[cfg(unix)]
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn controlled_timeout_uses_real_native_group_termination_path() {
-        use std::time::Duration;
         use tokio::io::AsyncReadExt;
+        let _guard = hexide_testing::HangGuard::new();
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let port = listener.local_addr().unwrap().port();
         let script = format!(
@@ -236,14 +236,12 @@ mod tests {
             .await
             .unwrap()
         });
-        let (mut stream, _) = tokio::time::timeout(Duration::from_secs(1800), listener.accept())
+        let (mut stream, _) = hexide_testing::await_guarded(listener.accept(), &"process listener")
             .await
-            .unwrap()
             .unwrap();
         let mut ready = [0; 2];
-        tokio::time::timeout(Duration::from_secs(1800), stream.read_exact(&mut ready))
+        hexide_testing::await_guarded(stream.read_exact(&mut ready), &"process handshakes")
             .await
-            .unwrap()
             .unwrap();
         ready.sort();
         assert_eq!(&ready, b"CP");
@@ -251,9 +249,8 @@ mod tests {
         let captured = task.await.unwrap();
         assert!(matches!(captured.outcome, Err((ErrorKind::TimedOut, _))));
         assert_eq!(
-            tokio::time::timeout(Duration::from_secs(1800), stream.read_u8())
+            hexide_testing::await_guarded(stream.read_u8(), &"process stream EOF")
                 .await
-                .unwrap()
                 .unwrap_err()
                 .kind(),
             io::ErrorKind::UnexpectedEof

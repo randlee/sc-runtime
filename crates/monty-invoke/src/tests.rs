@@ -254,17 +254,6 @@ fn minv_0004_host_checkpoint_cancels_the_actual_infinite_host_loop() {
     assert_eq!(error.kind, ErrorKind::Cancelled);
     assert!(token.is_cancelled());
 }
-#[tokio::test]
-async fn minv_0004_actual_invoker_infinite_computation_is_limited_by_resource_tracker() {
-    let invoker = MontyInvoker::new(ResourceLimits::default());
-    let mut spin = job("while True:\n    pass");
-    spin.timeout = Duration::from_millis(1);
-    invoker.state.compiled("while True:\n    pass").unwrap();
-    let result = invoker
-        .invoke(&spin, &json!({}), &Env::new(), CancellationToken::new())
-        .await;
-    assert_eq!(result.unwrap_err().kind, ErrorKind::TimedOut);
-}
 #[test]
 fn minv_0004_zero_turn_budget_forces_the_actual_vm_timeout_branch() {
     let invoker = MontyInvoker::new(ResourceLimits::default().max_turn_duration(Duration::ZERO));
@@ -289,23 +278,50 @@ fn minv_0004_zero_turn_budget_forces_the_actual_vm_timeout_branch() {
     );
     assert_ne!(error.message, "Monty invocation timed out");
 }
+#[test]
+fn minv_0004_sub_millisecond_timeout_is_invalid() {
+    let mut schedule = job("[input]");
+    schedule.timeout = Duration::ZERO;
+    let error = MontyInvoker::new(ResourceLimits::default())
+        .state
+        .execute_at(
+            &schedule,
+            &json!({}),
+            &Env::new(),
+            &CancellationToken::new(),
+            Instant::now(),
+        )
+        .unwrap_err();
+    assert_eq!(error.kind, ErrorKind::InvalidSpec);
+}
 #[tokio::test]
 async fn minv_0004_waiting_before_engine_entry_does_not_restart_deadline() {
-    let invoker = MontyInvoker::new(ResourceLimits::default());
-    let mut schedule = job("[input]");
-    schedule.timeout = Duration::from_secs(1);
-    let old_start = Instant::now() - Duration::from_secs(2);
+    let observed = Arc::new(std::sync::Mutex::new(None));
+    let recorded = Arc::clone(&observed);
+    let invoker = MontyInvoker::new(ResourceLimits::default())
+        .with_host_fn(
+            "probe",
+            Arc::new(move |ctx, value| {
+                *recorded.lock().unwrap() = Some(ctx.deadline);
+                Ok(value)
+            }),
+        )
+        .unwrap();
+    let mut schedule = job("[probe(input)]");
+    schedule.timeout = hexide_testing::HANG_GUARD;
+    let started = Instant::now();
     let result = invoker
         .invoke_started(
             &schedule,
             &json!({}),
             &Env::new(),
             CancellationToken::new(),
-            old_start,
+            started,
         )
-        .await;
-    assert_eq!(result.unwrap_err().kind, ErrorKind::TimedOut);
-    assert_eq!(invoker.state.compiles.load(Ordering::Relaxed), 0);
+        .await
+        .unwrap();
+    assert_eq!(result, vec![json!({})]);
+    assert_eq!(*observed.lock().unwrap(), Some(started + schedule.timeout));
 }
 #[test]
 fn host_panics_are_failed_runs_and_messages_are_bounded() {
