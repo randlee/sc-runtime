@@ -36,7 +36,7 @@ mod common {
 
     #[allow(dead_code)]
     pub fn http(endpoint: &Endpoint) -> reqwest::Client {
-        let builder = reqwest::Client::builder().timeout(crate::constants::HANG_GUARD);
+        let builder = reqwest::Client::builder().timeout(hexide_testing::HANG_GUARD);
         #[cfg(unix)]
         let builder = if let Endpoint::Uds(path) = endpoint {
             builder.unix_socket(path.clone())
@@ -103,13 +103,13 @@ async fn records_statuses_templates_ids_and_concurrency() {
     let router = instrument_router(
         Router::new().route("/status/{code}", get(status)),
         recorder.clone(),
-        crate::constants::HANG_GUARD,
+        hexide_testing::HANG_GUARD,
         rx,
-        crate::constants::HANG_GUARD,
+        hexide_testing::HANG_GUARD,
     );
     let (url, task) = start(router).await;
     let client = reqwest::Client::builder()
-        .timeout(crate::constants::HANG_GUARD)
+        .timeout(hexide_testing::HANG_GUARD)
         .build()
         .unwrap();
     for (code, outcome, action) in [
@@ -265,9 +265,8 @@ async fn deadline_codes_and_rejection_are_best_effort() {
             response = &mut request => panic!("request completed before expiry: {response:?}"),
         }
         tokio::time::advance(Duration::from_millis(30)).await;
-        let response = tokio::time::timeout(crate::constants::HANG_GUARD, request)
+        let response = hexide_testing::await_guarded(request, &"deadline exchange hung")
             .await
-            .expect("deadline exchange hung")
             .expect("router service failed");
         let status = response.status();
         let headers = response.headers().clone();
@@ -443,15 +442,14 @@ async fn queue_full_and_disconnected_preserve_responses_headers_and_metrics() {
             ("/error", StatusCode::BAD_GATEWAY, "private-error-body"),
         ] {
             let before = logger.attempts.load(std::sync::atomic::Ordering::Relaxed);
-            let response = tokio::time::timeout(
-                crate::constants::HANG_GUARD,
+            let response = hexide_testing::await_guarded(
                 client
                     .get(common::url(fixture.endpoint(), path))
                     .header("x-request-id", "rejected-request")
                     .send(),
+                &"queue_full_and_disconnected_preserve_responses_headers_and_metrics",
             )
             .await
-            .unwrap()
             .unwrap();
             assert_eq!(response.status(), status);
             assert_eq!(response.headers()["x-request-id"], "rejected-request");
@@ -534,9 +532,8 @@ async fn queue_rejection_preserves_deadlines_and_handler_cancellation() {
                 result = &mut response => panic!("response before handler entry: {result:?}"),
             }
             tokio::time::advance(Duration::from_millis(30)).await;
-            let response = tokio::time::timeout(crate::constants::HANG_GUARD, response)
+            let response = hexide_testing::await_guarded(response, &"deadline exchange hung")
                 .await
-                .expect("deadline exchange hung")
                 .unwrap();
             assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
             assert!(response.headers().contains_key("x-request-id"));
@@ -612,9 +609,8 @@ async fn timeout_requires_reconciliation_while_owned_work_can_still_commit() {
     }
     let task = owned.await.expect("owned task sent");
     tokio::time::advance(Duration::from_millis(30)).await;
-    let response = tokio::time::timeout(crate::constants::HANG_GUARD, request)
+    let response = hexide_testing::await_guarded(request, &"deadline exchange hung")
         .await
-        .expect("deadline exchange hung")
         .unwrap();
     assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
     let envelope: serde_json::Value =
@@ -628,10 +624,12 @@ async fn timeout_requires_reconciliation_while_owned_work_can_still_commit() {
         "response cannot know a held operation's outcome"
     );
     release.send(()).unwrap();
-    tokio::time::timeout(crate::constants::HANG_GUARD, task)
-        .await
-        .unwrap()
-        .unwrap();
+    hexide_testing::await_guarded(
+        task,
+        &"timeout_requires_reconciliation_while_owned_work_can_still_commit",
+    )
+    .await
+    .unwrap();
     assert!(
         committed.load(Ordering::SeqCst),
         "admitted work can commit after timeout response"

@@ -28,6 +28,8 @@ command = ["sc-lint", "lint", "line-counts", "--root", ".", "--config", "sc-lint
 
 [[tool.sc-lint.lint]]
 name = "crate-budgets"
+# Both steps write line-counts findings; wait for ordinary steps to finish.
+after_all = true
 command = ["bash", "-c", "sc-lint lint line-counts --root . --config sc-lint.toml --json | python3 scripts/check_crate_budgets.py docs/plans/phase-j/plan.toml"]
 
 [[tool.sc-lint.lint]]

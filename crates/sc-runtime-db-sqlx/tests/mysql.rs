@@ -12,7 +12,6 @@ const CREATE_STATEMENTS: &[&str] = &[
 const NARROW_SQL: &str = "CREATE TABLE narrow_numbers (id INT AUTO_INCREMENT PRIMARY KEY, small SMALLINT NOT NULL, ratio REAL NOT NULL)";
 // The generated key cannot be read back as i64, so insert must fail and leave no row.
 const UNREADABLE_GENERATED_KEY_SQL: &str = "CREATE TABLE conformance_generated (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, label TEXT NOT NULL) AUTO_INCREMENT = 9223372036854775808";
-const ACQUIRE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
 fn fresh_database_name(prefix: &str) -> String {
     static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     format!(
@@ -58,7 +57,7 @@ impl Ephemeral {
         let url = configured_url()?;
         let admin = MySqlPoolOptions::new()
             .max_connections(1)
-            .acquire_timeout(ACQUIRE_TIMEOUT)
+            .acquire_timeout(hexide_testing::HANG_GUARD)
             .connect(&replace_database(&url, "mysql"))
             .await
             .expect("admin connection");

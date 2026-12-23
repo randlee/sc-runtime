@@ -12,7 +12,6 @@ const CREATE_STATEMENTS: &[&str] = &[
 const NARROW_SQL: &str = "CREATE TABLE narrow_numbers (id SERIAL PRIMARY KEY, small SMALLINT NOT NULL, ratio REAL NOT NULL)";
 // The generated key cannot be read back as i64, so insert must fail and leave no row.
 const UNREADABLE_GENERATED_KEY_SQL: &str = "CREATE TABLE conformance_generated (id TEXT PRIMARY KEY DEFAULT 'not-a-number', label TEXT NOT NULL)";
-const ACQUIRE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
 fn fresh_database_name(prefix: &str) -> String {
     static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     format!(
@@ -59,7 +58,7 @@ impl Ephemeral {
         let url = configured_url()?;
         let admin = PgPoolOptions::new()
             .max_connections(1)
-            .acquire_timeout(ACQUIRE_TIMEOUT)
+            .acquire_timeout(hexide_testing::HANG_GUARD)
             .connect(&replace_database(&url, "postgres"))
             .await
             .expect("admin connection");

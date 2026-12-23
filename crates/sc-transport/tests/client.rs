@@ -33,41 +33,45 @@ async fn header_names_are_validated_and_valid_headers_are_sent() {
     assert!(matches!(error, TransportError::Request { .. }));
     assert_eq!(error.code(), "TRANSPORT.REQUEST");
 
-    tokio::time::timeout(HANG_GUARD, async {
-        let listener = tokio::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0))
-            .await
-            .unwrap();
-        let address = listener.local_addr().unwrap();
-        let server = tokio::spawn(async move {
-            let (mut stream, _) = listener.accept().await.unwrap();
-            let mut request = Vec::new();
-            let mut bytes = [0_u8; 1024];
-            while !request.windows(4).any(|window| window == b"\r\n\r\n") {
-                let count = stream.read(&mut bytes).await.unwrap();
-                assert_ne!(count, 0, "request ended before its headers");
-                request.extend_from_slice(&bytes[..count]);
-            }
-            stream
-                .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}")
+    hexide_testing::await_guarded(
+        async {
+            let listener = tokio::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0))
                 .await
                 .unwrap();
-            String::from_utf8(request).unwrap()
-        });
-        let client = guarded_client(Endpoint::Tcp(address))
-            .unwrap()
-            .with_header("X-Request-Id", "test-123")
-            .unwrap();
-        let _: serde_json::Value = client.get("/doc").await.unwrap();
-        let request = server.await.unwrap().to_ascii_lowercase();
-        assert!(
-            request
-                .lines()
-                .any(|line| line.trim() == "x-request-id: test-123"),
-            "{request}"
-        );
-    })
-    .await
-    .expect("header request hang guard");
+            let address = listener.local_addr().unwrap();
+            let server = tokio::spawn(async move {
+                let (mut stream, _) = listener.accept().await.unwrap();
+                let mut request = Vec::new();
+                let mut bytes = [0_u8; 1024];
+                while !request.windows(4).any(|window| window == b"\r\n\r\n") {
+                    let count = stream.read(&mut bytes).await.unwrap();
+                    assert_ne!(count, 0, "request ended before its headers");
+                    request.extend_from_slice(&bytes[..count]);
+                }
+                stream
+                    .write_all(
+                        b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}",
+                    )
+                    .await
+                    .unwrap();
+                String::from_utf8(request).unwrap()
+            });
+            let client = guarded_client(Endpoint::Tcp(address))
+                .unwrap()
+                .with_header("X-Request-Id", "test-123")
+                .unwrap();
+            let _: serde_json::Value = client.get("/doc").await.unwrap();
+            let request = server.await.unwrap().to_ascii_lowercase();
+            assert!(
+                request
+                    .lines()
+                    .any(|line| line.trim() == "x-request-id: test-123"),
+                "{request}"
+            );
+        },
+        &"header request hang guard",
+    )
+    .await;
 }
 
 #[cfg(unix)]
@@ -191,12 +195,11 @@ async fn controlled_expiry_preserves_response_without_applying_request_timeout()
     let client = guarded_client(endpoint)
         .expect("guarded client")
         .with_request_timeout(std::time::Duration::ZERO);
-    let response = tokio::time::timeout(
-        HANG_GUARD,
+    let response = hexide_testing::await_guarded(
         client.get_with_test_expiry::<Named>("/doc", std::future::pending()),
+        &"response hang guard",
     )
     .await
-    .expect("response hang guard")
     .expect("response decoded before controlled expiry");
     assert_eq!(response.name, "fixed");
     server.abort();
@@ -228,14 +231,12 @@ async fn hung_route_times_out() {
             })
             .await
     });
-    tokio::time::timeout(HANG_GUARD, observed)
+    hexide_testing::await_guarded(observed, &"server entry guard")
         .await
-        .expect("server entry guard")
         .expect("server entry");
     expire.send(()).unwrap();
-    let error = tokio::time::timeout(HANG_GUARD, request)
+    let error = hexide_testing::await_guarded(request, &"request guard")
         .await
-        .expect("request guard")
         .expect("request task")
         .expect_err("hung route");
     assert!(
@@ -244,9 +245,8 @@ async fn hung_route_times_out() {
     );
     assert_eq!(error.code(), "TRANSPORT.TIMED_OUT");
     release.send(()).unwrap();
-    tokio::time::timeout(HANG_GUARD, server)
+    hexide_testing::await_guarded(server, &"server guard")
         .await
-        .expect("server guard")
         .expect("server task");
 }
 

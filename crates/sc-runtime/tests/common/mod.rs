@@ -1,6 +1,3 @@
-#[cfg(unix)]
-pub use hexide_testing::HANG_GUARD;
-
 use sc_runtime::DaemonConfig;
 use sc_transport::{AppName, Endpoint};
 
@@ -58,12 +55,6 @@ pub fn url(endpoint: &Endpoint, path: &str) -> String {
 #[cfg(unix)]
 pub const SYNC_SOCK_ENV: &str = "SC_RUNTIME_SYNC_SOCK";
 
-/// How long a parent waits for one child sync message.
-///
-/// This covers process start plus the child's own serving probe.
-#[cfg(unix)]
-pub const CHILD_SYNC_BUDGET: std::time::Duration = HANG_GUARD;
-
 /// Parent end of a Unix-socket handshake with a re-exec child.
 ///
 /// The child connects and writes one line after it is serving. Parents block
@@ -103,14 +94,10 @@ impl ChildSync {
     ///
     /// # Errors
     ///
-    /// Returns a message when the deadline expires or the socket fails. The
+    /// Returns a message when the socket fails or the line differs. The
     /// returned stream is the child's connection, so the caller can write a
     /// reply on it.
-    pub async fn expect_line(
-        &mut self,
-        expected: &str,
-        budget: std::time::Duration,
-    ) -> Result<tokio::net::UnixStream, String> {
+    pub async fn expect_line(&mut self, expected: &str) -> Result<tokio::net::UnixStream, String> {
         let wait = async {
             let (stream, _) = self
                 .listener
@@ -124,9 +111,7 @@ impl ChildSync {
                 .map_err(|err| format!("read child sync: {err}"))?;
             Ok::<_, String>((reader.into_inner(), line))
         };
-        let (stream, line) = tokio::time::timeout(budget, wait)
-            .await
-            .map_err(|_| format!("child did not report {expected} within {budget:?}"))??;
+        let (stream, line) = hexide_testing::await_guarded(wait, &(&self.path, expected)).await?;
         let got = line.trim_end();
         if got != expected {
             return Err(format!("child reported {got:?}, expected {expected}"));
@@ -145,8 +130,8 @@ pub async fn announce_serving(endpoint: &str, sync_sock: &std::path::Path) {
     let parsed: Endpoint = endpoint.parse().expect("endpoint");
     let client = http(&parsed);
     let health = url(&parsed, "/health");
-    let response = tokio::time::timeout(HANG_GUARD, client.get(&health).send()).await;
-    if matches!(response, Ok(Ok(ref value)) if value.status().is_success()) {
+    let response = hexide_testing::await_guarded(client.get(&health).send(), &health).await;
+    if matches!(response, Ok(ref value) if value.status().is_success()) {
         write_sync_line(sync_sock, "ready").await;
     } else {
         write_sync_line(sync_sock, "failed").await;

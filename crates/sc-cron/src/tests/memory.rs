@@ -2,10 +2,7 @@
 //! Schedule-only optimistic adapter for deterministic scheduler tests.
 use super::*;
 use sc_storage::{Filter, Query, Reader, Transactional, Tx, Writer};
-use std::{
-    collections::BTreeMap,
-    sync::{Condvar, Mutex},
-};
+use std::{collections::BTreeMap, sync::Mutex};
 type E = StorageError;
 type V = StorageValue;
 #[derive(Clone, Default)]
@@ -17,37 +14,11 @@ struct State {
 #[derive(Clone, Default)]
 pub(super) struct MemoryStorage {
     state: Arc<Mutex<State>>,
-    gate: Arc<Mutex<Option<CommitGate>>>,
+    gate: Arc<Mutex<Option<hexide_testing::GatePass>>>,
     fail_select: Arc<AtomicBool>,
     fail_transaction: Arc<AtomicBool>,
 }
 pub(super) struct MemoryTx(State);
-#[derive(Clone, Default)]
-pub(super) struct CommitGate(Arc<(Mutex<(bool, bool)>, Condvar)>);
-impl CommitGate {
-    fn park(&self) {
-        let (lock, changed) = &*self.0;
-        let mut state = lock.lock().unwrap();
-        state.0 = true;
-        changed.notify_all();
-        let (_state, timeout) = changed
-            .wait_timeout_while(state, Duration::from_secs(1800), |s| !s.1)
-            .unwrap();
-        assert!(!timeout.timed_out(), "held commit was never released");
-    }
-    pub(super) fn wait_parked(&self) {
-        let (lock, changed) = &*self.0;
-        let (_state, timeout) = changed
-            .wait_timeout_while(lock.lock().unwrap(), Duration::from_secs(1800), |s| !s.0)
-            .unwrap();
-        assert!(!timeout.timed_out(), "producer never reached commit");
-    }
-    pub(super) fn release(&self) {
-        let (lock, changed) = &*self.0;
-        lock.lock().unwrap().1 = true;
-        changed.notify_all();
-    }
-}
 impl MemoryStorage {
     pub(super) fn fail_next_select(&self) {
         self.fail_select.store(true, Ordering::SeqCst);
@@ -55,10 +26,10 @@ impl MemoryStorage {
     pub(super) fn fail_next_transaction(&self) {
         self.fail_transaction.store(true, Ordering::SeqCst);
     }
-    pub(super) fn hold_commit(&self) -> CommitGate {
-        let gate = CommitGate::default();
-        *self.gate.lock().unwrap() = Some(gate.clone());
-        gate
+    pub(super) fn hold_commit(&self) -> hexide_testing::GateControl {
+        let (pass, control) = hexide_testing::gate();
+        *self.gate.lock().unwrap() = Some(pass);
+        control
     }
     fn change<R>(&self, f: impl FnOnce(&mut State) -> Result<R, E>) -> Result<R, E> {
         let mut state = self.state.lock().unwrap();
@@ -215,7 +186,7 @@ impl Transactional for MemoryStorage {
             let result = result.and_then(|value| {
                 let gate = self.gate.lock().unwrap().take();
                 if let Some(gate) = gate {
-                    gate.park();
+                    gate.pass();
                 }
                 let mut current = self.state.lock().unwrap();
                 if current.version != version {
