@@ -56,13 +56,18 @@ jobs:
           who = run_npm(["whoami"])
           account = who.stdout.strip()
           print("New-package creation permission for @synaptic-canvas: UNKNOWN (read-only checks cannot prove it)", flush=True)
-          if who.returncode or token in account or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._~-]*", account):
+          account_known = not who.returncode and token not in account and bool(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._~-]*", account))
+          if not account_known:
               print("npm authentication failed: account could not be established", file=sys.stderr)
-              sys.exit(1)
-          print(f"npm org ls synaptic-canvas {account} --json:", flush=True)
-          org = run_npm(["org", "ls", "synaptic-canvas", account, "--json"])
+          # Filter even when identity is unknown to avoid logging the entire roster.
+          lookup = account if account_known else "__npm_preflight_unknown__"
+          print(f"npm org ls synaptic-canvas {lookup} --json:", flush=True)
+          org = run_npm(["org", "ls", "synaptic-canvas", lookup, "--json"])
           if org.returncode:
-              print(f"Account {account}: organization existence and membership are UNKNOWN; npm org lookup failed", file=sys.stderr)
+              print("Organization existence and account membership are UNKNOWN; npm org lookup failed", file=sys.stderr)
+              sys.exit(1)
+          if not account_known:
+              print("Organization lookup succeeded; account membership is UNKNOWN", file=sys.stderr)
               sys.exit(1)
           try:
               roster = json.loads(org.stdout)
