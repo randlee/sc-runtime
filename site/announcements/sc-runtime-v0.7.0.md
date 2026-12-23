@@ -50,4 +50,3 @@ The benchmark version collision is fixed. Generated Cargo locks could resolve tw
 The Rust SDK crates, the Python binding (`sc_config_py`) and the generated-template runtime dependency all advance to `0.7.1`. Available now: crates.io (`sc-runtime` 0.7.1), PyPI (`sc_config_py` 0.7.1), and the [GitHub release](https://github.com/randlee/sc-runtime/releases/tag/v0.7.1) with all six `cp311-abi3` wheel platforms, the sdist, the checksums and the UI tarball. No API or behaviour change from 0.7.0 beyond these fixes — the 0.7.0 feature scope above is what you get.
 
 See the [changelog](https://github.com/randlee/sc-runtime/blob/develop/CHANGELOG.md) for the exact fix list.
-
