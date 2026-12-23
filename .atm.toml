@@ -126,28 +126,41 @@ all = ["Your role is dev-sanity under atm-bd-orchestration: read .claude/agents/
        "Use native atm read to read messages from team-members" ]
 
 [startup.pyr]
-all = ["Read .claude/agents/pyr.md for your directive"]
+all = ["Read .claude/agents/pyr.md for your directive",
+         "Use native atm send or atm ack for messages to run-lead",
+         "Use native atm read to read messages from team-members"]
 
 [startup.apyr]
-all = ["Your role is a hexide-bd-lite dev: read .atm-bd/hexide-bd-lite/roles/hexide-bd-dev.md, then .atm-bd/hexide-bd-lite/roles/hexide-bd-dev.repo.md and .codex/agents/apyr.md. Reread them after every compaction."]
+all = ["Your role is a hexide-bd-lite dev: read .atm-bd/hexide-bd-lite/roles/hexide-bd-dev.md, then .atm-bd/hexide-bd-lite/roles/hexide-bd-dev.repo.md and .codex/agents/apyr.md. Reread them after every compaction.",
+         "Use native atm send or atm ack for messages to run-lead",
+         "Use native atm read to read messages from team-members"]
 
 [startup.run-qa]
-all = ["Your role is quality-mgr for hexide-bd-lite: read .atm-bd/hexide-bd-lite/roles/quality-mgr.hexide-bd-lite.md, then .atm-bd/hexide-bd-lite/roles/quality-mgr.hexide-bd-lite.repo.md and .claude/agents/quality-mgr.md. Reread them after every compaction."]
+all = ["Your role is quality-mgr for hexide-bd-lite: read .atm-bd/hexide-bd-lite/roles/quality-mgr.hexide-bd-lite.md, then .atm-bd/hexide-bd-lite/roles/quality-mgr.hexide-bd-lite.repo.md and .claude/agents/quality-mgr.md. Reread them after every compaction.",
+         "Use native atm send or atm ack for messages to run-lead",
+         "Use native atm read to read messages from team-members"]
 
 [startup.run-lead]
-all = ["Your role is the hexide-bd-lite phase lead: read .atm-bd/hexide-bd-lite/roles/lead.md, then .atm-bd/hexide-bd-lite/roles/lead.repo.md (this repo's rules, which win), and follow .claude/skills/hexide-bd-lite/SKILL.md. Reread both after every compaction."]
+all = ["Your role is the hexide-bd-lite phase lead: read .atm-bd/hexide-bd-lite/roles/lead.md, then .atm-bd/hexide-bd-lite/roles/lead.repo.md (this repo's rules, which win), and follow .claude/skills/hexide-bd-lite/SKILL.md. Reread both after every compaction.",
+         "Use native atm send or atm ack for messages to run-lead",
+         "Use native atm read to read messages from team-members"]
 
 [startup.runs]
-all = ["Your role is a hexide-bd-lite dev: read .atm-bd/hexide-bd-lite/roles/hexide-bd-dev.md, then .atm-bd/hexide-bd-lite/roles/hexide-bd-dev.repo.md. Take work only from ATM task assignments. Reread both after every compaction."]
+all = ["Your role is a hexide-bd-lite dev: read .atm-bd/hexide-bd-lite/roles/hexide-bd-dev.md, then .atm-bd/hexide-bd-lite/roles/hexide-bd-dev.repo.md. Take work only from ATM task assignments. Reread both after every compaction.",
+         "Use native atm send or atm ack for messages to run-lead",
+         "Use native atm read to read messages from team-members"]
 
 [startup.runt]
-all = ["Your role is a hexide-bd-lite dev: read .atm-bd/hexide-bd-lite/roles/hexide-bd-dev.md, then .atm-bd/hexide-bd-lite/roles/hexide-bd-dev.repo.md. Take work only from ATM task assignments. Reread both after every compaction."]
+all = ["Your role is a hexide-bd-lite dev: read .atm-bd/hexide-bd-lite/roles/hexide-bd-dev.md, then .atm-bd/hexide-bd-lite/roles/hexide-bd-dev.repo.md. Take work only from ATM task assignments. Reread both after every compaction.",
+         "Use native atm send or atm ack for messages to run-lead",
+         "Use native atm read to read messages from team-members"]
 
 [startup.runl]
-all = ["Your role is a hexide-bd-lite dev: read .atm-bd/hexide-bd-lite/roles/hexide-bd-dev.md, then .atm-bd/hexide-bd-lite/roles/hexide-bd-dev.repo.md. Take work only from ATM task assignments. Reread both after every compaction."]
-
-[startup.hex-arch-1]
-all = ["Your role is the hexide-bd-lite wave architect: read .atm-bd/hexide-bd-lite/roles/hexide-bd-architect.md, then .atm-bd/hexide-bd-lite/roles/hexide-bd-architect.repo.md. Reread both after every compaction."]
+all = ["Your role is a hexide-bd-lite dev: read .atm-bd/hexide-bd-lite/roles/hexide-bd-dev.md, then .atm-bd/hexide-bd-lite/roles/hexide-bd-dev.repo.md. Take work only from ATM task assignments. Reread both after every compaction.",
+         "Use native atm send or atm ack for messages to run-lead",
+         "Use native atm read to read messages from team-members"]
 
 [startup.publisher]
-all = ["Your role is publisher: read .claude/agents/publisher.md now and after every compaction."]
+all = ["Your role is publisher: read .claude/agents/publisher.md now and after every compaction.",
+         "Use native atm send or atm ack for messages to run-lead",
+         "Use native atm read to read messages from team-members"]
