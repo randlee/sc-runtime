@@ -8,10 +8,6 @@
 // the MySQL store is generated.
 #![recursion_limit = "256"]
 
-#[cfg(test)]
-#[path = "../tests/support/hang_guard.rs"]
-mod hang_guard;
-
 use std::process::ExitCode;
 
 use clap::Parser;
@@ -111,7 +107,7 @@ mod tests {
         let weak = std::sync::Arc::downgrade(&observability.logger());
         let app = sc_transport::AppName::new(daemon::APP_NAME).expect("app");
         let error = tokio::time::timeout(
-            crate::hang_guard::HANG_GUARD,
+            hexide_testing::HANG_GUARD,
             daemon::composition::run(
                 &config,
                 &app,
@@ -172,7 +168,7 @@ mod tests {
         .unwrap_or_else(|error| panic!("logger: {error}"));
         let weak = std::sync::Arc::downgrade(&observability.logger());
         let error = tokio::time::timeout(
-            crate::hang_guard::HANG_GUARD,
+            hexide_testing::HANG_GUARD,
             daemon::composition::run(
                 &config,
                 &app,

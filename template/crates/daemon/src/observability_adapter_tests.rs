@@ -1,9 +1,9 @@
 use std::io::{Read, Write};
 use std::process::{Command, Stdio};
 use std::sync::{Arc, Mutex, mpsc};
-use std::time::Duration;
 
 use super::LoggerAdapter;
+use hexide_testing::{HANG_GUARD, recv_guarded};
 use sc_command::observability::CanonicalLog;
 use sc_observability::v2::{LogSink, Logger, LoggerConfig, SinkRegistration};
 use sc_observability_types::{
@@ -11,8 +11,6 @@ use sc_observability_types::{
     SinkHealth, SinkHealthState, SinkName, TargetCategory, Timestamp,
     constants::OBSERVATION_ENVELOPE_VERSION, v2::LogSinkError,
 };
-
-const WAIT: Duration = HANG_GUARD;
 
 fn event(service: ServiceName) -> LogEvent {
     LogEvent {
@@ -116,8 +114,6 @@ impl LogSink for BlockingSink {
     }
 }
 
-// A failure-only guard for a fixture that never returns.
-const HANG_GUARD: Duration = Duration::from_secs(1800);
 const READY: &[u8] = b"SC_ADAPTER_CHILD_READY";
 
 fn kill_fixture(pid: u32) -> Result<std::process::Child, String> {
@@ -388,7 +384,7 @@ fn saturation_scenario() {
     adapter
         .emit(event(adapter.service_name().clone()))
         .expect("initial admission");
-    entered_rx.recv_timeout(WAIT).expect("writer entered sink");
+    recv_guarded(&entered_rx, &"writer entered sink");
     adapter
         .emit(event(adapter.service_name().clone()))
         .expect("queue slot");
@@ -434,12 +430,10 @@ fn disconnected_scenario() {
     adapter
         .emit(event(adapter.service_name().clone()))
         .expect("initial admission");
-    entered_rx
-        .recv_timeout(WAIT)
-        .expect("writer entered panicking sink");
+    recv_guarded(&entered_rx, &"writer entered panicking sink");
     // This real failed flush synchronizes with receiver disconnection after unwind.
     let flush = logger
-        .flush_with_timeout(WAIT)
+        .flush_with_timeout(HANG_GUARD)
         .expect_err("writer receiver is disconnected");
     assert_eq!(
         flush.diagnostic().code,
@@ -475,7 +469,7 @@ fn disconnected_scenario() {
     );
     drop(adapter);
     logger
-        .shutdown_with_timeout(WAIT)
+        .shutdown_with_timeout(HANG_GUARD)
         .expect("shutdown after writer disconnect");
 }
 
