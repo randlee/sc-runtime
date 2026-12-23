@@ -27,7 +27,7 @@ repository = "https://github.com/randlee/sc-runtime"
 rust-version = "1.98.1"
 
 [workspace.dependencies]
-hexide-testing = { version = "0.1.0", features = ["tokio"] }
+hexide-testing = { git = "https://github.com/randlee/hexide", rev = "0659ff7", features = ["tokio"] }
 sc-observability-types = "1.5.0"
 sc-invoke = { default-features = false, path = "crates/sc-invoke", version = "0.7.1" }
 sc-config = { default-features = false, path = "crates/sc-config", version = "0.7.1" }

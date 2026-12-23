@@ -81,7 +81,11 @@ def check_command_manifest(manifest):
 def check_testing_manifest(manifest, version, workspace_helper=None):
     """Validate the published helper edges and other path dependency versions."""
     owner = manifest["package"]["name"]
-    workspace_expected = {"version": "0.1.0", "features": ["tokio"]}
+    workspace_expected = {
+        "git": "https://github.com/randlee/hexide",
+        "rev": "0659ff7",
+        "features": ["tokio"],
+    }
     if workspace_helper is not None and workspace_helper != workspace_expected:
         raise ValueError("workspace: expected the exact hexide-testing dependency")
 
@@ -99,19 +103,16 @@ def check_testing_manifest(manifest, version, workspace_helper=None):
     if owner in {"sc-runtime-db-sqlite", "sc-runtime-desktop"}:
         expected = {"version": TESTING_VERSION, "features": ["tokio"]}
     dev_spec = manifest.get("dev-dependencies", {}).get("hexide-testing")
+    if workspace_helper is not None and dev_spec != {"workspace": True}:
+        raise ValueError(f"{owner}: expected the inherited hexide-testing dev edge")
     if resolve(dev_spec) != (
         workspace_expected if dev_spec == {"workspace": True} else expected
     ):
         raise ValueError(f"{owner}: expected the exact hexide-testing dev edge")
 
-    fixture_helper = {"version": TESTING_VERSION, "optional": True}
     if owner in {"sc-runtime", "sc-runtime-db-sqlite"}:
         fixture_spec = manifest.get("dependencies", {}).get("hexide-testing")
-        resolved_fixture = (
-            {**workspace_expected, "optional": True}
-            if owner == "sc-runtime-db-sqlite"
-            else fixture_helper
-        )
+        resolved_fixture = {**workspace_expected, "optional": True}
         if resolve(fixture_spec) != resolved_fixture:
             raise ValueError(
                 f"{owner}: expected the optional hexide-testing fixture edge"
