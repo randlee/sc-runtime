@@ -268,6 +268,7 @@ mod tests {
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn concurrent_inserts_do_not_lock() {
+        let _guard = hexide_testing::HangGuard::new();
         let (_dir, store) = empty().await;
         let start = Arc::new(tokio::sync::Barrier::new(101));
         let mut tasks = tokio::task::JoinSet::new();

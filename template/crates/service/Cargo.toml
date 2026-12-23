@@ -34,5 +34,6 @@ serde_json.workspace = true
 tokio = { workspace = true, features = ["macros", "rt"] }
 {% endif %}
 {% if db == "sqlite" %}
+sc-runtime-db-sqlite = { workspace = true, features = ["test-util"] }
 tempfile = "3"
 {% endif %}

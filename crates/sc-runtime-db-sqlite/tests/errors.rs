@@ -157,9 +157,7 @@ mod operations {
             match future.as_mut().poll(&mut context) {
                 Poll::Ready(result) => break result,
                 // Only a real native wake permits another poll; expiry fails loudly and never selects the operation result.
-                Poll::Pending => wake
-                    .recv_timeout(std::time::Duration::from_secs(1800))
-                    .expect("native SQLite operation hung"),
+                Poll::Pending => hexide_testing::recv_guarded(&wake, &"native SQLite operation"),
             }
         };
         tokio::time::resume();

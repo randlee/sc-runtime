@@ -1013,25 +1013,9 @@ mod tests {
     // Expiry panics; it never decides a normal lifecycle assertion.
     use hexide_testing::HANG_GUARD;
 
-    fn signal<T>(receiver: &mpsc::Receiver<T>, message: &str) -> T {
-        hexide_testing::recv_guarded(receiver, &message)
-    }
-
-    async fn async_signal<T>(future: impl std::future::Future<Output = T>) -> T {
-        hexide_testing::await_guarded(future, &"reader test signal").await
-    }
-
-    fn join_guarded(handle: std::thread::JoinHandle<()>) {
-        let (completed, completion) = mpsc::channel();
-        let helper = std::thread::spawn(move || {
-            let _ = completed.send(handle.join());
-        });
-        signal(&completion, "reader worker exit signal hung").expect("reader worker panicked");
-        helper.join().expect("join signal helper panicked");
-    }
-
     fn require_worker_completion(pool: &ReaderPool) {
-        *pool.inner.join_waiter.lock().expect("test join waiter") = Some(join_guarded);
+        *pool.inner.join_waiter.lock().expect("test join waiter") =
+            Some(|handle| hexide_testing::join_guarded(handle, &"reader worker exit"));
     }
 
     static NEXT_TEST_POOL_ID: AtomicUsize = AtomicUsize::new(1);
@@ -1126,20 +1110,23 @@ mod tests {
     #[tokio::test]
     async fn panicking_read_does_not_destroy_the_only_worker() {
         let pool = test_pool(test_config(1, 1, Duration::ZERO, 1));
-        let error = async_signal(pool.submit(
-            HANG_GUARD,
-            |_, _| -> Result<(), super::ReadLaneError> {
+        let error = hexide_testing::await_guarded(
+            pool.submit(HANG_GUARD, |_, _| -> Result<(), super::ReadLaneError> {
                 panic!("controlled reader operation panic");
-            },
-        ))
+            }),
+            &"reader test signal",
+        )
         .await
         .unwrap_err();
         assert!(matches!(error, super::ReadLaneError::Unavailable { .. }));
-        let value = async_signal(pool.submit(HANG_GUARD, |connection, _| {
-            Ok(connection
-                .query_row("SELECT 42", [], |row| row.get::<_, i64>(0))
-                .unwrap())
-        }))
+        let value = hexide_testing::await_guarded(
+            pool.submit(HANG_GUARD, |connection, _| {
+                Ok(connection
+                    .query_row("SELECT 42", [], |row| row.get::<_, i64>(0))
+                    .unwrap())
+            }),
+            &"reader test signal",
+        )
         .await
         .unwrap();
         assert_eq!(value, 42);
@@ -1183,13 +1170,13 @@ mod tests {
         let deadline = config.pool.request_deadline;
         let mut read = Box::pin(db.read_with_deadline_async(deadline, move |connection| {
             started_tx.send(()).unwrap();
-            signal(&held, "test releases read");
+            hexide_testing::recv_guarded(&held, &"test releases read");
             connection
                 .query_row("SELECT 1", [], |row| row.get::<_, i64>(0))
                 .map_err(crate::error::writer_error)
         }));
         poll_pending(read.as_mut()).await;
-        signal(&started_rx, "read did not reach its hold gate");
+        hexide_testing::recv_guarded(&started_rx, &"read did not reach its hold gate");
         // No intervening future poll: the operation is held before clock control and expiry.
         tokio::time::pause();
         tokio::time::advance(deadline).await;
@@ -1204,7 +1191,7 @@ mod tests {
         );
         tokio::time::resume();
         release.send(()).unwrap();
-        signal(&reclaimed_rx, "held read did not reclaim");
+        hexide_testing::recv_guarded(&reclaimed_rx, &"held read did not reclaim");
     }
 
     #[test]
@@ -1327,16 +1314,16 @@ mod tests {
             let first_arrived = arrived_tx.clone();
             scope.spawn(move || {
                 first_arrived.send(()).expect("first drop ready");
-                signal(&first_release_rx, "first drop release hung");
+                hexide_testing::recv_guarded(&first_release_rx, &"first drop release hung");
                 drop(pool);
             });
             scope.spawn(move || {
                 arrived_tx.send(()).expect("second drop ready");
-                signal(&second_release_rx, "second drop release hung");
+                hexide_testing::recv_guarded(&second_release_rx, &"second drop release hung");
                 drop(other_owner);
             });
-            signal(&arrived_rx, "first drop thread hung");
-            signal(&arrived_rx, "second drop thread hung");
+            hexide_testing::recv_guarded(&arrived_rx, &"first drop thread hung");
+            hexide_testing::recv_guarded(&arrived_rx, &"second drop thread hung");
             first_release_tx.send(()).expect("first drop held");
             second_release_tx.send(()).expect("second drop held");
         });
@@ -1367,19 +1354,19 @@ mod tests {
             Duration::from_secs(1),
             move |_, _| {
                 started_tx.send(()).expect("test observes held worker");
-                signal(&release_rx, "held worker release hung");
+                hexide_testing::recv_guarded(&release_rx, &"held worker release hung");
                 Ok::<_, crate::ReadLaneError>(())
             },
         ));
         poll_pending(request.as_mut()).await;
-        signal(&started_rx, "worker did not reach hold gate");
+        hexide_testing::recv_guarded(&started_rx, &"worker did not reach hold gate");
         drop(request);
         // No completion waiter is installed: exercise the production zero-
         // deadline path while the worker cannot possibly exit its hold gate.
         drop(pool);
         assert_eq!(exited.load(Ordering::Acquire), 0);
         release_tx.send(()).expect("detached worker remains held");
-        signal(&exit_rx, "detached worker exit hung");
+        hexide_testing::recv_guarded(&exit_rx, &"detached worker exit hung");
         assert_eq!(exited.load(Ordering::Acquire), 1);
         tokio::time::resume();
     }
@@ -1411,8 +1398,8 @@ mod tests {
         let expires = pool.now() + HANG_GUARD;
         let mut left = Box::pin(pool.submit_at(expires, HANG_GUARD, move |connection, _| {
             left_arrived_tx.send(()).expect("right observes left");
-            signal(&right_arrived_rx, "right executes concurrently");
-            signal(&left_release_rx, "test releases left SQL");
+            hexide_testing::recv_guarded(&right_arrived_rx, &"right executes concurrently");
+            hexide_testing::recv_guarded(&left_release_rx, &"test releases left SQL");
             Ok::<_, crate::ReadLaneError>(
                 connection
                     .query_row("SELECT 1", [], |row| row.get::<_, i64>(0))
@@ -1421,8 +1408,8 @@ mod tests {
         }));
         let mut right = Box::pin(pool.submit_at(expires, HANG_GUARD, move |connection, _| {
             right_arrived_tx.send(()).expect("left observes right");
-            signal(&left_arrived_rx, "left executes concurrently");
-            signal(&right_release_rx, "test releases right SQL");
+            hexide_testing::recv_guarded(&left_arrived_rx, &"left executes concurrently");
+            hexide_testing::recv_guarded(&right_release_rx, &"test releases right SQL");
             Ok::<_, crate::ReadLaneError>(
                 connection
                     .query_row("SELECT 2", [], |row| row.get::<_, i64>(0))
@@ -1433,8 +1420,8 @@ mod tests {
         poll_pending(right.as_mut()).await;
         left_release_tx.send(()).expect("left is held");
         right_release_tx.send(()).expect("right is held");
-        signal(&reclaimed_rx, "first query reclaimed");
-        signal(&reclaimed_rx, "second query reclaimed");
+        hexide_testing::recv_guarded(&reclaimed_rx, &"first query reclaimed");
+        hexide_testing::recv_guarded(&reclaimed_rx, &"second query reclaimed");
         assert_eq!(left.await.expect("left query"), 1);
         assert_eq!(right.await.expect("right query"), 2);
     }
@@ -1456,13 +1443,13 @@ mod tests {
             active_pool
                 .submit_at(active_pool.now() + HANG_GUARD, HANG_GUARD, move |_, _| {
                     let _ = started_tx.send(());
-                    signal(&release_rx, "test releases the active worker");
+                    hexide_testing::recv_guarded(&release_rx, &"test releases the active worker");
                     Ok::<_, crate::ReadLaneError>(())
                 })
                 .await
         });
         poll_pending(active_task.as_mut()).await;
-        signal(&started_rx, "worker started");
+        hexide_testing::recv_guarded(&started_rx, &"worker started");
         // Submit through the production path with a controlled, already-
         // expired deadline. The client receives its waiting timeout while the
         // request remains queued for the held worker to drain after release.
@@ -1492,7 +1479,7 @@ mod tests {
         release_tx
             .send(())
             .expect("active worker waits for release");
-        signal(&reclaimed_rx, "active request reclaimed");
+        hexide_testing::recv_guarded(&reclaimed_rx, &"active request reclaimed");
         active_task.await.expect("active request");
         wait_for_metrics(&pool, |metrics| {
             metrics.queue_depth.load(Ordering::Relaxed) == 0
@@ -1522,14 +1509,14 @@ mod tests {
             pool.now() + HANG_GUARD,
             HANG_GUARD,
             move |connection, target| {
-                signal(&release_rx, "test releases native read");
+                hexide_testing::recv_guarded(&release_rx, &"test releases native read");
                 operation(connection, target)
             },
         ));
         poll_pending(read.as_mut()).await;
         release_tx.send(()).expect("native read is waiting");
-        signal(&reclaimed_rx, "native request reclaimed");
-        async_signal(read).await
+        hexide_testing::recv_guarded(&reclaimed_rx, &"native request reclaimed");
+        hexide_testing::await_guarded(read, &"reader test signal").await
     }
 
     async fn poll_pending<F: std::future::Future>(mut future: std::pin::Pin<&mut F>) {
@@ -1558,11 +1545,11 @@ mod tests {
         let (release_tx, release_rx) = mpsc::channel();
         let mut request = Box::pin(pool.submit(HANG_GUARD, move |_, _| {
             started_tx.send(()).expect("test observes held reader");
-            signal(&release_rx, "quarantined reader release hung");
+            hexide_testing::recv_guarded(&release_rx, &"quarantined reader release hung");
             Ok(())
         }));
         poll_pending(request.as_mut()).await;
-        signal(&started_rx, "reader did not start");
+        hexide_testing::recv_guarded(&started_rx, &"reader did not start");
         let request_id = reservation.state.active_request.lock().unwrap().unwrap();
         pool.inner
             .quarantine_if_still_active(reservation.id, request_id);
@@ -1603,10 +1590,12 @@ mod tests {
                 std::fs::rename(&path, &moved).unwrap();
             }
             release.send(()).unwrap();
-            async_signal(request).await.unwrap();
+            hexide_testing::await_guarded(request, &"reader test signal")
+                .await
+                .unwrap();
             // This witness follows retire_and_replace, including the real
             // replacement connection attempt and every metric update.
-            signal(&exited, "quarantined reader did not finish retirement");
+            hexide_testing::recv_guarded(&exited, &"quarantined reader did not finish retirement");
             let snapshot = db.reader_lane_metrics();
             let retired = snapshot.lane("shared").unwrap();
             assert_eq!(retired.quarantined, 1);
@@ -1640,8 +1629,10 @@ mod tests {
         for cycle in 0..REPLACEMENTS {
             let (request, release, exit) = hold_quarantined_reader(&pool).await;
             release.send(()).expect("reader is held");
-            async_signal(request).await.expect("held read succeeds");
-            signal(&exit, "retired reader exit hung");
+            hexide_testing::await_guarded(request, &"reader test signal")
+                .await
+                .expect("held read succeeds");
+            hexide_testing::recv_guarded(&exit, &"retired reader exit hung");
             let workers = inner.workers.lock().unwrap();
             assert_eq!(workers.active.len(), 1, "cycle {cycle}");
             assert_eq!(
@@ -1680,19 +1671,19 @@ mod tests {
             HELD_JOIN_SIGNAL.with(|slot| *slot.borrow_mut() = Some(joining_tx));
             shutdown_inner.shutdown_and_join();
         });
-        signal(
+        hexide_testing::recv_guarded(
             &joining_rx,
-            "shutdown did not take ownership of reader handle",
+            &"shutdown did not take ownership of reader handle",
         );
         assert!(inner.workers.lock().unwrap().active.is_empty());
         release
             .send(())
             .expect("reader is still held during shutdown");
-        async_signal(request)
+        hexide_testing::await_guarded(request, &"reader test signal")
             .await
             .expect("admitted read completes");
-        signal(&exit, "shutdown reader exit hung");
-        join_guarded(shutdown);
+        hexide_testing::recv_guarded(&exit, &"shutdown reader exit hung");
+        hexide_testing::join_guarded(shutdown, &"reader worker exit");
         assert_eq!(inner.worker_exit_count.load(Ordering::Acquire), 1);
         assert!(inner.workers.lock().unwrap().retired.is_empty());
         drop(pool);
@@ -1704,7 +1695,7 @@ mod tests {
 
     fn join_held_reader(handle: std::thread::JoinHandle<()>) {
         HELD_JOIN_SIGNAL.with(|slot| slot.borrow_mut().take().unwrap().send(()).unwrap());
-        join_guarded(handle);
+        hexide_testing::join_guarded(handle, &"reader worker exit");
     }
 
     #[tokio::test(start_paused = true)]
@@ -1734,14 +1725,17 @@ mod tests {
                         // the adversarial worker required by A3c.
                         // The test controls its return explicitly so worker
                         // retirement is not ordered by a sleep or wall clock.
-                        signal(&release_rx, "test releases the active worker");
+                        hexide_testing::recv_guarded(
+                            &release_rx,
+                            &"test releases the active worker",
+                        );
                         Ok::<_, crate::ReadLaneError>(())
                     },
                 )
                 .await
         });
         poll_pending(active_task.as_mut()).await;
-        signal(&started_rx, "worker started");
+        hexide_testing::recv_guarded(&started_rx, &"worker started");
         tokio::time::advance(Duration::from_secs(30)).await;
         let timed_out = active_task.await.expect_err("deadline");
         tokio::time::resume();
@@ -1753,14 +1747,15 @@ mod tests {
                 elapsed_ms: 15,
             }
         );
-        let check = async_signal(watchdogs.recv())
+        let check = hexide_testing::await_guarded(watchdogs.recv(), &"reader test signal")
             .await
             .expect("quarantine check scheduled");
         check();
         // Lifecycle notifications are the completion signal.
-        let quarantine_event = async_signal(lifecycle_rx.recv())
-            .await
-            .expect("reader lifecycle event channel remains open");
+        let quarantine_event =
+            hexide_testing::await_guarded(lifecycle_rx.recv(), &"reader test signal")
+                .await
+                .expect("reader lifecycle event channel remains open");
         assert_eq!(quarantine_event, WorkerLifecycleEvent::Quarantined);
         let quarantined = &pool.inner.metrics;
         assert_eq!(
@@ -1789,9 +1784,10 @@ mod tests {
         release_tx
             .send(())
             .expect("active worker is waiting for the release signal");
-        let replacement_event = async_signal(lifecycle_rx.recv())
-            .await
-            .expect("reader lifecycle event channel remains open");
+        let replacement_event =
+            hexide_testing::await_guarded(lifecycle_rx.recv(), &"reader test signal")
+                .await
+                .expect("reader lifecycle event channel remains open");
         assert_eq!(replacement_event, WorkerLifecycleEvent::RetiredReplaced);
         let replaced = &pool.inner.metrics;
         assert_eq!(
@@ -1883,7 +1879,7 @@ mod tests {
                     };
                     if let Some((started, release)) = control.take() {
                         let _ = started.send(());
-                        signal(&release, "test releases held SQLite VM");
+                        hexide_testing::recv_guarded(&release, &"test releases held SQLite VM");
                     }
                     0
                 }
@@ -1924,7 +1920,7 @@ mod tests {
             },
         ));
         poll_pending(query.as_mut()).await;
-        signal(&started_rx, "statement is executing");
+        hexide_testing::recv_guarded(&started_rx, &"statement is executing");
         tokio::time::advance(Duration::from_secs(30)).await;
         let timed_out = query
             .await
@@ -1942,11 +1938,11 @@ mod tests {
             }
         );
         assert!(
-            signal(&interrupted_rx, "worker reports query termination"),
+            hexide_testing::recv_guarded(&interrupted_rx, &"worker reports query termination"),
             "the worker must observe SQLite's interrupt, not merely abandon the query"
         );
-        signal(&reclaimed_rx, "reader reclaimed the interrupted request");
-        let check = async_signal(watchdogs.recv())
+        hexide_testing::recv_guarded(&reclaimed_rx, &"reader reclaimed the interrupted request");
+        let check = hexide_testing::await_guarded(watchdogs.recv(), &"reader test signal")
             .await
             .expect("quarantine check scheduled");
         check();
@@ -1996,7 +1992,7 @@ mod tests {
             .expect("first request"),
             1
         );
-        signal(&arrived_rx, "worker cleared old request");
+        hexide_testing::recv_guarded(&arrived_rx, &"worker cleared old request");
         let (reclaimed_tx, reclaimed_rx) = std::sync::mpsc::channel();
         *state.reclaimed.lock().expect("reclamation signal") = Some(reclaimed_tx);
         let mut next =
@@ -2027,7 +2023,7 @@ mod tests {
         release_tx
             .send(())
             .expect("worker waits before next activation");
-        signal(&reclaimed_rx, "next real request reclaimed");
+        hexide_testing::recv_guarded(&reclaimed_rx, &"next real request reclaimed");
         assert_eq!(next.await.expect("next request is uninterrupted"), 2);
         assert_eq!(
             pool.inner
@@ -2071,7 +2067,7 @@ mod tests {
             Box::pin(
                 pool.submit_at(pool.now() + HANG_GUARD, HANG_GUARD, move |connection, _| {
                     started_tx.send(()).expect("test observes execution");
-                    signal(&release_rx, "test releases first request");
+                    hexide_testing::recv_guarded(&release_rx, &"test releases first request");
                     let result = connection
                         .query_row("SELECT 1", [], |row| row.get::<_, i64>(0))
                         .map_err(|error| crate::ReadLaneError::Unavailable {
@@ -2084,7 +2080,7 @@ mod tests {
                 }),
             );
         poll_pending(first.as_mut()).await;
-        signal(&started_rx, "first request active");
+        hexide_testing::recv_guarded(&started_rx, &"first request active");
         let checked = if quarantine {
             let outcome = pool.expire_waiting_request(reservation, id, Duration::ZERO);
             assert!(matches!(
@@ -2094,7 +2090,7 @@ mod tests {
                     ..
                 }
             ));
-            let check = async_signal(watchdogs.recv())
+            let check = hexide_testing::await_guarded(watchdogs.recv(), &"reader test signal")
                 .await
                 .expect("watchdog action");
             std::thread::spawn(check)
@@ -2111,7 +2107,7 @@ mod tests {
                 ));
             })
         };
-        signal(&checked_rx, "handler checked the live request");
+        hexide_testing::recv_guarded(&checked_rx, &"handler checked the live request");
         assert!(
             matches!(
                 state.active_request.try_lock(),
@@ -2124,26 +2120,26 @@ mod tests {
             .expect("first request waits for release");
         // The old request finishes its SQL before interruption. Its worker
         // cannot clear the request ID until the checked action releases the lock.
-        signal(&sql_complete_rx, "first SQL completed");
+        hexide_testing::recv_guarded(&sql_complete_rx, &"first SQL completed");
         proceed_tx.send(()).expect("checked action waits for test");
-        join_guarded(checked);
-        signal(&reclaimed_rx, "first request reclaimed");
+        hexide_testing::join_guarded(checked, &"reader worker exit");
+        hexide_testing::recv_guarded(&reclaimed_rx, &"first request reclaimed");
         assert_eq!(first.await.expect("first native read"), 1);
         if quarantine {
             assert_eq!(
-                async_signal(events_rx.recv())
+                hexide_testing::await_guarded(events_rx.recv(), &"reader test signal")
                     .await
                     .expect("quarantine event"),
                 WorkerLifecycleEvent::Quarantined
             );
             assert_eq!(
-                async_signal(events_rx.recv())
+                hexide_testing::await_guarded(events_rx.recv(), &"reader test signal")
                     .await
                     .expect("replacement event"),
                 WorkerLifecycleEvent::RetiredReplaced
             );
         } else {
-            async_signal(watchdogs.recv())
+            hexide_testing::await_guarded(watchdogs.recv(), &"reader test signal")
                 .await
                 .expect("delayed watchdog")();
         }
@@ -2191,7 +2187,7 @@ mod tests {
             if predicate(&pool.inner.metrics) {
                 return;
             }
-            async_signal(changed).await;
+            hexide_testing::await_guarded(changed, &"reader test signal").await;
         }
     }
 }

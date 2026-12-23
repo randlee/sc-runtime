@@ -19,7 +19,7 @@ publish = false
 rust-version = "1.98.1"
 
 [workspace.dependencies]
-hexide-testing = { version = "0.1.0", features = ["tokio"] }
+hexide-testing = { version = "0.2", features = ["tokio"] }
 sc-config = { version = "0.7.1" }
 sc-transport = { version = "0.7.1" }
 sc-command = { version = "0.7.1" }
