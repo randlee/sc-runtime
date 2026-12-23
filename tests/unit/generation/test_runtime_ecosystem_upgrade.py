@@ -401,10 +401,10 @@ class GenericProjectionTests(unittest.TestCase):
                 cron_tests.returncode, 0, cron_tests.stdout + cron_tests.stderr
             )
             self.assertIn(
-                "default_generated_cron_runs_process_and_monty", cron_tests.stdout
+                "default_generated_cron_registers_process_runs_monty", cron_tests.stdout
             )
             self.assertIn(
-                "app_env_filters_process_environment_in_isolated_child",
+                "app_env_passes_only_allowlisted_variables",
                 cron_tests.stdout,
             )
 
