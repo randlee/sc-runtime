@@ -18,9 +18,7 @@ fn health_router() -> Router {
 }
 
 async fn assert_health(endpoint: &Endpoint) {
-    tokio::time::timeout(HANG_GUARD, assert_health_inner(endpoint))
-        .await
-        .unwrap_or_else(|_| panic!("health hang guard; endpoint={endpoint:?}"));
+    hexide_testing::await_guarded(assert_health_inner(endpoint), &endpoint).await;
 }
 
 async fn assert_health_inner(endpoint: &Endpoint) {

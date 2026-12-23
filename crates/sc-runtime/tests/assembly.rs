@@ -5,9 +5,6 @@ mod common;
 #[path = "common/child_env.rs"]
 mod child_env;
 
-#[cfg(unix)]
-use common::HANG_GUARD;
-#[cfg(not(unix))]
 use hexide_testing::HANG_GUARD;
 
 #[cfg(unix)]
@@ -339,21 +336,15 @@ async fn serving_announcement_reports_one_successful_health_check() {
     let router = axum::Router::new().route("/health", axum::routing::get(|| async { "ok" }));
     let server = tokio::spawn(async move { axum::serve(listener, router).await });
     let path = sync.path().to_path_buf();
-    let announcement =
-        tokio::spawn(async move { common::announce_serving(&endpoint, &path).await });
-    sync.expect_line("ready", common::HANG_GUARD)
-        .await
-        .expect("ready receipt");
-    tokio::time::timeout(common::HANG_GUARD, announcement)
-        .await
-        .expect("announcement guard")
-        .expect("announcement");
+    let (receipt, ()) = tokio::join!(
+        sync.expect_line("ready"),
+        common::announce_serving(&endpoint, &path)
+    );
+    receipt.expect("ready receipt");
     server.abort();
     let _ = server.await;
 }
 
-#[cfg(unix)]
-const EPHEMERAL: &str = "SC_RUNTIME_EPHEMERAL_CI";
 #[cfg(unix)]
 const SC8_CHILD: &str = "SC_RUNTIME_SC8_CHILD";
 
@@ -394,9 +385,8 @@ fn child_honours_sc_endpoint() {
                     )
                     .await
             });
-            tokio::time::timeout(common::HANG_GUARD, bound_rx)
+            hexide_testing::await_guarded(bound_rx, &"listener bound guard")
                 .await
-                .expect("listener bound guard")
                 .expect("listener bound");
             common::announce_serving(&endpoint, &sync_sock).await;
             matches!(serve.await, Ok(Ok(())))
@@ -419,7 +409,6 @@ impl ChildGuard {
             .arg("child_honours_sc_endpoint")
             .arg("--exact")
             .arg("--nocapture")
-            .env(EPHEMERAL, "1")
             .env(SC8_CHILD, "1")
             .env("SC_RUNTIME_SC8_DIR", dir)
             .env("SC_ENDPOINT", endpoint)
@@ -459,10 +448,7 @@ impl Drop for ChildGuard {
 #[cfg(unix)]
 #[tokio::test]
 async fn child_daemon_uses_sc_endpoint() {
-    if std::env::var_os(EPHEMERAL).is_none() {
-        eprintln!("{EPHEMERAL} is unset; REQ-RT-0008 SC4 not run");
-        return;
-    }
+    let _guard = hexide_testing::HangGuard::new();
     let root = tempfile::tempdir().expect("root");
     let sock_dir = tempfile::tempdir().expect("socket dir");
     let sock = sock_dir.path().join("override.sock");
@@ -479,7 +465,7 @@ async fn child_daemon_uses_sc_endpoint() {
     )
     .expect("resolve");
     let client = sc_transport::Client::new(resolved).expect("client");
-    if let Err(err) = sync.expect_line("ready", common::CHILD_SYNC_BUDGET).await {
+    if let Err(err) = sync.expect_line("ready").await {
         if let Some(status) = child.try_wait() {
             panic!("daemon exited before it became reachable at {endpoint}: {status} ({err})");
         }
@@ -515,6 +501,26 @@ async fn child_uses_the_endpoint_string() {
         assert_eq!(body, "project");
         return;
     }
+    // Put the canary in a real parent environment without mutating the test process.
+    if std::env::var_os("SC_RUNTIME_ENDPOINT_PARENT").is_none() {
+        let mut parent = child_env::command(std::env::current_exe().expect("exe"));
+        parent
+            .args(["--exact", "child_uses_the_endpoint_string"])
+            .env("SC_RUNTIME_ENDPOINT_PARENT", "1")
+            .env("SC_RUNTIME_UNDECLARED_ENV_CANARY", "1");
+        let output = hexide_testing::output_guarded(parent, &"endpoint parent");
+        assert!(
+            output.status.success(),
+            "endpoint parent failed: {} {}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+        return;
+    }
+    assert_eq!(
+        std::env::var("SC_RUNTIME_UNDECLARED_ENV_CANARY").as_deref(),
+        Ok("1")
+    );
     let fixture = DaemonFixture::start_with(
         sc_runtime::Daemon::builder(&common::app(), &(common::config()))
             .stores(|| async { Ok(()) })
@@ -523,34 +529,17 @@ async fn child_uses_the_endpoint_string() {
     )
     .await
     .expect("start");
-    let output_dir = tempfile::tempdir().expect("child output directory");
-    let stdout_path = output_dir.path().join("stdout");
-    let stderr_path = output_dir.path().join("stderr");
     let mut command = child_env::command(std::env::current_exe().expect("exe"));
-    command.env("SC_RUNTIME_UNDECLARED_ENV_CANARY", "1");
-    let mut command = child_env::configure(command);
     command
-        .arg("child_uses_the_endpoint_string")
-        .arg("--exact")
+        .args(["--exact", "child_uses_the_endpoint_string"])
         .env("SC_RUNTIME_ENDPOINT_CHILD", "1")
-        .env("SC_ENDPOINT", fixture.endpoint_str())
-        .stdout(std::fs::File::create(&stdout_path).expect("child stdout"))
-        .stderr(std::fs::File::create(&stderr_path).expect("child stderr"));
-    let mut child = tokio::process::Command::from(command)
-        .spawn()
-        .expect("child");
-    let status = match tokio::time::timeout(HANG_GUARD, child.wait()).await {
-        Ok(status) => status.expect("child wait"),
-        Err(_) => {
-            child.kill().await.expect("kill and reap child");
-            panic!("child exceeded hang guard");
-        }
-    };
+        .env("SC_ENDPOINT", fixture.endpoint_str());
+    let output = hexide_testing::output_guarded(command, &fixture.endpoint_str());
     assert!(
-        status.success(),
+        output.status.success(),
         "child failed; stdout: {}; stderr: {}",
-        std::fs::read_to_string(stdout_path).expect("read child stdout"),
-        std::fs::read_to_string(stderr_path).expect("read child stderr")
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
     );
     fixture.shutdown().await.expect("shutdown");
 }

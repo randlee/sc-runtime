@@ -105,14 +105,8 @@ async fn lock_precedes_stores_then_routes_and_mcp() {
             )
             .await
     });
-    let _endpoint = tokio::time::timeout(crate::constants::HANG_GUARD, ready_rx)
+    let _endpoint = hexide_testing::await_guarded(ready_rx, &order)
         .await
-        .unwrap_or_else(|_| {
-            panic!(
-                "daemon readiness hang guard; order={:?}",
-                order.lock().expect("order")
-            )
-        })
         .expect("daemon ready");
     let seen = order.lock().expect("order").clone();
     assert_eq!(seen.first().copied(), Some("stores"));
@@ -120,9 +114,8 @@ async fn lock_precedes_stores_then_routes_and_mcp() {
     assert!(seen.contains(&"routes"));
     assert!(seen.contains(&"mcp"));
     stop_tx.cancel();
-    tokio::time::timeout(crate::constants::HANG_GUARD, task)
+    hexide_testing::await_guarded(task, &seen)
         .await
-        .unwrap_or_else(|_| panic!("daemon shutdown hang guard; order={seen:?}"))
         .expect("join")
         .expect("run");
 }
@@ -151,9 +144,8 @@ async fn lock_contention_skips_stores() {
                 .await
         }
     });
-    tokio::time::timeout(crate::constants::HANG_GUARD, ready_rx)
+    hexide_testing::await_guarded(ready_rx, &"holder readiness hang guard")
         .await
-        .expect("holder readiness hang guard")
         .expect("holder ready");
     let called = Arc::new(Mutex::new(false));
     let flag = Arc::clone(&called);
@@ -173,9 +165,8 @@ async fn lock_contention_skips_stores() {
     assert_eq!(err.code(), "RUNTIME.LOCK_HELD");
     assert!(!*called.lock().expect("flag"));
     stop_tx.cancel();
-    tokio::time::timeout(crate::constants::HANG_GUARD, held)
+    hexide_testing::await_guarded(held, &"holder shutdown hang guard")
         .await
-        .expect("holder shutdown hang guard")
         .expect("join")
         .expect("holder");
     assert!(
@@ -401,13 +392,12 @@ async fn shutdown_drain_is_bounded() {
             )
             .await
     });
-    let endpoint = tokio::time::timeout(crate::constants::HANG_GUARD, ready_rx)
+    let endpoint = hexide_testing::await_guarded(ready_rx, &"daemon startup hung")
         .await
-        .expect("daemon startup hung")
         .expect("daemon ready");
     let client = reqwest::Client::builder()
-        .connect_timeout(crate::constants::HANG_GUARD)
-        .timeout(crate::constants::HANG_GUARD);
+        .connect_timeout(hexide_testing::HANG_GUARD)
+        .timeout(hexide_testing::HANG_GUARD);
     let (client, url) = match &endpoint {
         sc_transport::Endpoint::Tcp(address) => (client, format!("http://{address}/hang")),
         #[cfg(unix)]
@@ -427,22 +417,16 @@ async fn shutdown_drain_is_bounded() {
             .json::<serde_json::Value>()
             .await
     });
-    tokio::time::timeout(crate::constants::HANG_GUARD, started)
+    hexide_testing::await_guarded(started, &"handler startup hung")
         .await
-        .expect("handler startup hung")
         .expect("handler started");
     stop_tx.cancel();
-    tokio::time::timeout(crate::constants::HANG_GUARD, drain_entered.notified())
-        .await
-        .expect("daemon did not start draining");
+    hexide_testing::await_guarded(drain_entered.notified(), &"daemon did not start draining").await;
     expire_drain.send(true).expect("expire held handler drain");
-    let joined = tokio::time::timeout(crate::constants::HANG_GUARD, task)
-        .await
-        .expect("drain hung");
+    let joined = hexide_testing::await_guarded(task, &"drain hung").await;
     joined.expect("join").expect("shutdown");
-    let body = tokio::time::timeout(crate::constants::HANG_GUARD, request)
+    let body = hexide_testing::await_guarded(request, &"request response hung")
         .await
-        .expect("request response hung")
         .expect("request joined")
         .expect("timeout envelope");
     assert_eq!(body["error"]["code"], "RUNTIME.DRAIN_TIMEOUT");
@@ -562,7 +546,7 @@ async fn mcp_retains_the_consumers_configured_body_limit() {
         let address = fixture.endpoint_str();
         let address = address.strip_prefix("tcp:").expect("actual TCP endpoint");
         let response = reqwest::Client::new().post(format!("http://{address}/mcp"))
-            .timeout(crate::constants::HANG_GUARD)
+            .timeout(hexide_testing::HANG_GUARD)
             .header("accept", "application/json, text/event-stream")
             .json(&serde_json::json!({"jsonrpc":"2.0", "id":1, "method":"tools/list", "params":{"padding":"x".repeat(128)}}))
             .send().await.expect("MCP response");
