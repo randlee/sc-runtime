@@ -249,10 +249,12 @@ finite cap and no longer advertises a nonexistent transaction delete operation.
 
 The existing SQLite OS hang watchdog moves unchanged in mechanism to
 `hexide_testing::HangGuard`, used directly by SQLite and sc-storage unit tests
-through dev-dependency edges only. Memory commit-gate predicates still follow
+through dev-dependency edges. Memory commit-gate predicates still follow
 explicit park/release signals; both wait directions have a failure-only 1800 s
 budget matching `hexide_testing::HANG_GUARD`. Their public conformance kit keeps
-no normal helper dependency. No production storage deadline changes.
+no normal helper dependency. Without `test-util`, the writer reply deadline stays
+10 s. The `test-util` feature replaces it with `HANG_GUARD` and enables an
+optional normal `hexide-testing` dependency that only `test-util` turns on.
 
 Reader operations now catch an operation panic before it can unwind the native
 worker and strand a single-worker pool. A deterministic test drives a real panic
