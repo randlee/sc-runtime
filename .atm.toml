@@ -129,7 +129,7 @@ all = ["Your role is dev-sanity under atm-bd-orchestration: read .claude/agents/
 all = ["Your role is the hexide-bd-lite wave architect: read .atm-bd/hexide-bd-lite/roles/hexide-bd-architect.md, then .atm-bd/hexide-bd-lite/roles/hexide-bd-architect.repo.md. Reread both after every compaction."]
 
 [startup.pyr]
-all = ["Your role is architect (hexide-bd wave architect) under atm-bd-orchestration: read .atm-bd/hexide-bd-lite/roles/hexide-bd-architect.md now (again after every compaction), then .atm-bd/hexide-bd-lite/roles/hexide-bd-architect.repo.md if it has content; you own the wave plan and design rulings and you do not implement. You are also the PRD owner's representative: docs/prd/sc-runtime-prd.md is yours — read .claude/agents/pyr.md for that duty",
+all = ["Your role is architect (hexide-bd wave architect): read .atm-bd/hexide-bd-lite/roles/hexide-bd-architect.md now (again after every compaction), then .atm-bd/hexide-bd-lite/roles/hexide-bd-architect.repo.md if it has content; you own the wave plan and design rulings and you do not implement. You are also the PRD owner's representative: docs/prd/sc-runtime-prd.md is yours — read .claude/agents/pyr.md for that duty",
          "Use native atm send or atm ack for messages to run-lead",
          "Use native atm read to read messages from team-members"]
 
