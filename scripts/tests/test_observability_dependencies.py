@@ -16,6 +16,8 @@ SPEC.loader.exec_module(CHECK)
 
 
 class TestingManifestTests(unittest.TestCase):
+    pin = {"version": "0.2", "features": ["tokio"]}
+
     @staticmethod
     def version():
         return tomllib.loads((CHECK.ROOT / "Cargo.toml").read_text())["workspace"][
@@ -25,30 +27,25 @@ class TestingManifestTests(unittest.TestCase):
     def manifest(self):
         return {
             "package": {"name": "sc-storage"},
-            "dev-dependencies": {"hexide-testing": "0.2"},
+            "dev-dependencies": {"hexide-testing": {"workspace": True}},
         }
 
     def test_current_testing_manifests_use_the_exact_published_helper_edge(self):
-        import tomllib
-
-        version = tomllib.loads((CHECK.ROOT / "Cargo.toml").read_text())["workspace"][
-            "package"
-        ]["version"]
+        workspace = tomllib.loads((CHECK.ROOT / "Cargo.toml").read_text())["workspace"]
         for path in CHECK.TESTING_MANIFESTS:
             with self.subTest(path=path):
                 CHECK.check_testing_manifest(
                     tomllib.loads((CHECK.ROOT / path).read_text()),
-                    version,
-                    {"version": "0.2", "features": ["tokio"]},
+                    workspace["package"]["version"],
+                    workspace["dependencies"]["hexide-testing"],
                 )
 
     def test_workspace_helper_pin_and_inherited_edge(self):
         manifest = self.manifest()
-        manifest["dev-dependencies"]["hexide-testing"] = {"workspace": True}
         CHECK.check_testing_manifest(
             manifest,
             self.version(),
-            {"version": "0.2", "features": ["tokio"]},
+            self.pin,
         )
         with self.assertRaises(ValueError):
             CHECK.check_testing_manifest(
@@ -56,12 +53,10 @@ class TestingManifestTests(unittest.TestCase):
             )
 
     def test_workspace_rejects_wrong_version_and_direct_registry_edge(self):
-        pin = {"version": "0.2", "features": ["tokio"]}
         manifest = self.manifest()
-        manifest["dev-dependencies"]["hexide-testing"] = {"workspace": True}
         with self.assertRaises(ValueError):
             CHECK.check_testing_manifest(
-                manifest, self.version(), {**pin, "version": "0.3"}
+                manifest, self.version(), {**self.pin, "version": "0.3"}
             )
         with self.assertRaises(ValueError):
             CHECK.check_testing_manifest(
@@ -75,7 +70,7 @@ class TestingManifestTests(unittest.TestCase):
             )
         manifest["dev-dependencies"]["hexide-testing"] = "0.2"
         with self.assertRaises(ValueError):
-            CHECK.check_testing_manifest(manifest, self.version(), pin)
+            CHECK.check_testing_manifest(manifest, self.version(), self.pin)
 
     def test_exclusion_does_not_allow_another_unversioned_or_misaligned_path(self):
         for kind in ("dependencies", "dev-dependencies", "build-dependencies"):
@@ -87,9 +82,11 @@ class TestingManifestTests(unittest.TestCase):
                 manifest.setdefault(kind, {})["sc-config"] = edge
                 with (
                     self.subTest(kind=kind, version=version),
-                    self.assertRaises(ValueError),
+                    self.assertRaisesRegex(
+                        ValueError, "path dependency sc-config must use"
+                    ),
                 ):
-                    CHECK.check_testing_manifest(manifest, self.version())
+                    CHECK.check_testing_manifest(manifest, self.version(), self.pin)
 
     def test_helper_cannot_be_aliased_normal_or_target_specific(self):
         for alias, edge in (
@@ -107,20 +104,25 @@ class TestingManifestTests(unittest.TestCase):
                 table["dependencies"] = {alias: edge}
                 with (
                     self.subTest(edge=edge, target=target),
-                    self.assertRaises(ValueError),
+                    self.assertRaisesRegex(ValueError, "extra hexide-testing edge"),
                 ):
-                    CHECK.check_testing_manifest(manifest, self.version())
+                    CHECK.check_testing_manifest(manifest, self.version(), self.pin)
 
     def test_helper_dev_edge_cannot_gain_version_or_features(self):
         for edge in (
             {"version": "0.3"},
-            {"version": "0.2", "features": ["tokio"]},
+            self.pin,
             {"version": "0.2", "default-features": False},
         ):
             manifest = self.manifest()
             manifest["dev-dependencies"]["hexide-testing"] = edge
-            with self.subTest(edge=edge), self.assertRaises(ValueError):
-                CHECK.check_testing_manifest(manifest, self.version())
+            with (
+                self.subTest(edge=edge),
+                self.assertRaisesRegex(
+                    ValueError, "expected the inherited hexide-testing dev edge"
+                ),
+            ):
+                CHECK.check_testing_manifest(manifest, self.version(), self.pin)
 
 
 def graph(owner, package, transitive=False, kind=None):
