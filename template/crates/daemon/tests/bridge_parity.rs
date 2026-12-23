@@ -6,8 +6,6 @@ use sc_runtime_desktop::Bridge;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-#[path = "support/hang_guard.rs"]
-mod hang_guard;
 #[path = "support/project.rs"]
 mod project;
 
@@ -20,7 +18,7 @@ struct Case {
 
 #[tokio::test]
 async fn desktop_bridge_preserves_http_envelopes() {
-    tokio::time::timeout(hang_guard::HANG_GUARD, async {
+    tokio::time::timeout(hexide_testing::HANG_GUARD, async {
         let project = project::Project::open()
             .await
             .expect("open generated stores")
