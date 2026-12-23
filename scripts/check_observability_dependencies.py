@@ -31,7 +31,7 @@ TESTING_MANIFESTS = (
     "crates/sc-runtime-desktop/Cargo.toml",
     "crates/sc-transport/Cargo.toml",
 )
-TESTING_VERSION = "0.1"
+TESTING_VERSION = "0.2"
 NO_TYPES = frozenset({"sc-storage", "sc-config", "sc-transport"})
 FORBIDDEN = frozenset(
     {
@@ -81,11 +81,7 @@ def check_command_manifest(manifest):
 def check_testing_manifest(manifest, version, workspace_helper=None):
     """Validate the published helper edges and other path dependency versions."""
     owner = manifest["package"]["name"]
-    workspace_expected = {
-        "git": "https://github.com/randlee/hexide",
-        "rev": "0659ff7",
-        "features": ["tokio"],
-    }
+    workspace_expected = {"version": "0.2", "features": ["tokio"]}
     if workspace_helper is not None and workspace_helper != workspace_expected:
         raise ValueError("workspace: expected the exact hexide-testing dependency")
 
