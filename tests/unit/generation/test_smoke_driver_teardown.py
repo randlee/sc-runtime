@@ -1,6 +1,7 @@
 """Desktop smoke teardown ends every process that holds the driver's pipe."""
 
 import os
+import queue
 import signal
 import subprocess
 import sys
@@ -38,20 +39,28 @@ def load_driver():
 
 class SmokeTeardownTests(unittest.TestCase):
     def test_stop_ends_a_grandchild_that_holds_stdout(self):
+        stop = load_driver().stop
         driver = subprocess.Popen(
             [sys.executable, "-c", LEADER],
             stdout=subprocess.PIPE,
             text=True,
             start_new_session=True,
         )
-        # Readiness is the grandchild's pid on stdout, not elapsed time.
-        grandchild = int(driver.stdout.readline())
-        reader = threading.Thread(target=driver.stdout.read, daemon=True)
-        reader.start()
+        ready = queue.SimpleQueue()
 
-        stopper = threading.Thread(target=load_driver().stop, args=(driver, reader))
-        stopper.start()
+        def read_output():
+            ready.put(driver.stdout.readline())
+            driver.stdout.read()
+
+        reader = threading.Thread(target=read_output, daemon=True)
+        stopper = threading.Thread(target=stop, args=(driver, reader), daemon=True)
         try:
+            reader.start()
+            try:
+                grandchild = int(ready.get(timeout=HANG_GUARD))
+            except queue.Empty:
+                self.fail(f"driver {driver.pid} did not report the grandchild PID")
+            stopper.start()
             # Failure-only guard: correct stop() returns once the group is dead.
             stopper.join(HANG_GUARD)
             self.assertFalse(
@@ -63,12 +72,17 @@ class SmokeTeardownTests(unittest.TestCase):
             self.assertGreater(grandchild, 0)
         finally:
             # A failing negative control must also release its blocked threads.
-            if stopper.is_alive():
+            if driver.returncode is None or reader.is_alive():
                 try:
                     os.killpg(driver.pid, signal.SIGKILL)
                 except ProcessLookupError:
                     pass
-            stopper.join(HANG_GUARD)
+                driver.wait(timeout=HANG_GUARD)
+            if stopper.ident is not None:
+                stopper.join(HANG_GUARD)
+            if reader.ident is not None:
+                reader.join(HANG_GUARD)
+                self.assertFalse(reader.is_alive(), "driver stdout remained open")
             driver.stdout.close()
 
 

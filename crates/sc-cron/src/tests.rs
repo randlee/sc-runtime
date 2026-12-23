@@ -824,6 +824,7 @@ async fn clone_builders_keep_configuration_local_and_share_storage() {
 
 #[tokio::test(start_paused = true)]
 async fn shutdown_stops_waiting_for_a_job_that_ignores_cancel_after_the_grace() {
+    let _guard = hexide_testing::HangGuard::new();
     let mut r = rig();
     let c = memory(&r);
     c.add(new("ignores-cancel", "release")).await.unwrap();
