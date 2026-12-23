@@ -26,3 +26,4 @@ toml = { version = "0.9", optional = true, features = ["preserve_order"] }
 
 [dev-dependencies]
 hexide-testing = { workspace = true }
+tokio = { version = "1", features = ["io-util", "macros", "rt", "process", "time"] }

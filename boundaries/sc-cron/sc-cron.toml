@@ -19,7 +19,7 @@ roots = []
 allowed_dependents = []
 allowed_dev_dependents = ["sc-cron-sqlite-tests"]
 allowed_dependencies = ["sc-invoke", "sc-storage", "sc-command", "sc-observability-types", "async-trait", "jiff", "croner", "serde", "serde_json", "tokio", "tokio-util"]
-allowed_dev_dependencies = ["hexide-testing", "futures-util", "sc-storage", "sc-command", "tokio"]
+allowed_dev_dependencies = ["futures-util", "sc-storage", "sc-command", "tokio"]
 forbidden_edges = ["sc-cron -> rusqlite", "sc-cron -> sc-runtime-db-sqlite", "sc-cron -> sc-runtime-db-sqlx", "sc-cron -> sqlx"]
 
 [references]
