@@ -1,0 +1,86 @@
+{
+  "reviewer": "quality-mgr run-qa",
+  "mode": "quality",
+  "scope": [
+    "template",
+    "crates/monty-invoke",
+    "crates/sc-config",
+    "crates/sc-cron",
+    "crates/sc-invoke",
+    "crates/sc-runtime",
+    "crates/sc-runtime-db-sqlite",
+    "crates/sc-runtime-db-sqlx",
+    "crates/sc-runtime-desktop",
+    "crates/sc-transport"
+  ],
+  "frozen_head": "2f46277a6e4d244bdd32012ae45f2c9fadbe6b65",
+  "crates": [],
+  "findings": [
+    {
+      "id": "run-phase-k.10",
+      "severity": "important",
+      "location": "docs/sc-config/requirements.md:1469",
+      "summary": "NFR-CFG-0004 still pins sc-config dev-deps to hexide-testing 0.1 + tokio; Cargo.toml now has hexide-testing 0.2 only",
+      "net_line_delta": 0,
+      "outcome": "fixed 9a1b0e0 (on phase-k 5db408a); NFR-CFG-0004 v1.3.0, judge-jev pass"
+    },
+    {
+      "id": "run-phase-k.11",
+      "severity": "important",
+      "location": "docs/sc-runtime/staging/NFR-RT-0003/requirements.md:92",
+      "summary": "NFR-RT-0003 and sc-runtime architecture still pin hexide-testing 0.1 while code and the guard script require 0.2 with the tokio feature",
+      "net_line_delta": 0,
+      "outcome": "fixed 9a1b0e0 (on phase-k 5db408a); NFR-RT-0003 v1.2.0 + architecture.md, judge-jev pass"
+    },
+    {
+      "id": "run-phase-k.12",
+      "severity": "important",
+      "location": "crates/monty-invoke/src/engine.rs",
+      "summary": "monty-invoke: no test covers the job deadline reaching the VM (set_max_feed_duration) after the 1ms infinite-loop test was deleted",
+      "net_line_delta": 0,
+      "outcome": "PARTIAL d6ade23: the pure tracker_limits(job deadline, limits) is the only tracker-limit source, and its test plants a negative. Not covered: no test runs the real VM path (State::run). That needs a factory seam (~+9 lines), declined for the hot-fix."
+    },
+    {
+      "id": "run-phase-k.13",
+      "severity": "important",
+      "location": "crates/sc-invoke/src/spec.rs:91",
+      "summary": "sc-invoke: no end-to-end test that Job.timeout reaches stop_reason and supervise after two deleted tests",
+      "net_line_delta": 0,
+      "outcome": "PARTIAL 68480c8: the internal execute_with path forwards Job.timeout to the supervisor and its test plants a negative. Not covered: the ProcessInvoker::invoke entry and a live-grandchild end-to-end run. The seam is +33 production lines against a budget of 10; the architect approved it."
+    },
+    {
+      "id": "run-phase-k.14",
+      "severity": "important",
+      "location": "template/crates/daemon/src/cron.rs",
+      "summary": "template daemon default_generated_cron test weakened: all() became any(), real process job no longer run",
+      "net_line_delta": 0,
+      "outcome": "fixed a23d213: all() restored; process wiring proven hermetically via SpawnFailed"
+    },
+    {
+      "id": "run-phase-k.15",
+      "severity": "important",
+      "location": "crates/sc-cron (shutdown test)",
+      "summary": "sc-cron shutdown test is the only async test without a hang guard (unbounded waits)",
+      "net_line_delta": 0,
+      "outcome": "fixed 9121530: shutdown test holds HangGuard"
+    },
+    {
+      "id": "run-phase-k.16",
+      "severity": "important",
+      "location": "smoke teardown test",
+      "summary": "smoke teardown test: readline() for the grandchild pid has no deadline",
+      "net_line_delta": 0,
+      "outcome": "fixed 1b20847: grandchild pid read bounded"
+    },
+    {
+      "id": "run-phase-k.17",
+      "severity": "minor",
+      "location": "crates/sc-runtime-db-sqlite (test-util comments)",
+      "summary": "stale comments: hexide-testing is called dev-only but is now an optional normal dependency enabled by test-util",
+      "net_line_delta": 0,
+      "outcome": "fixed afe76ea: comments corrected"
+    }
+  ],
+  "net_line_delta": 0,
+  "measurement_notes": "run-qa filed the findings as beads run-phase-k.10-.17 but wrote no panel JSON. run-lead assembled this panel from those beads and their fix commits. Finding text is the bead title, and per-finding line deltas were not measured (0)."
+}
