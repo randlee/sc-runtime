@@ -1,0 +1,73 @@
+{
+  "reviewer": "hex-arch-1",
+  "mode": "retrospective",
+  "scope": [
+    "phase k: hot-fix wave 1 and phase end"
+  ],
+  "frozen_head": "36b300c6916bad83e65f37aaa33bd7c6b282b48e",
+  "crates": [
+    {
+      "crate": "monty-invoke",
+      "lines": 430,
+      "limit": 480
+    },
+    {
+      "crate": "sc-invoke",
+      "lines": 505,
+      "limit": 630
+    },
+    {
+      "crate": "sc-command",
+      "lines": 888,
+      "limit": 900
+    },
+    {
+      "crate": "sc-config",
+      "lines": 1727,
+      "limit": 1727
+    },
+    {
+      "crate": "sc-cron",
+      "lines": 547,
+      "limit": 620
+    },
+    {
+      "crate": "sc-runtime",
+      "lines": 1254,
+      "limit": 1235
+    },
+    {
+      "crate": "sc-runtime-desktop",
+      "lines": 217,
+      "limit": 180
+    }
+  ],
+  "findings": [],
+  "net_line_delta": 45,
+  "summary": "Phase k (hot-fix) delivered what it set out to do. Template and crate tests now run on hexide-testing 0.2 from crates.io, and the local hang harnesses and real-time waits are gone. Both halves of the full generation gate passed at d67574b. Production code grew 45 lines against 15 budgeted (monty-invoke 430/480, sc-invoke 505/630, both under limits). sc-runtime 1254/1235 and desktop 217/180 carry over from phase j unchanged (run-fu3k).\n\nThe weak spot was how determinism was proven. Two of the redesigns (.12 monty-invoke deadline, .13 sc-invoke timeout) first used a paused tokio clock around real process I/O. That is not deterministic, and it took three review rounds to reject it. .13 closed partial: the internal wiring is proven through a Supervisor seam, but invoke()'s own entry and a live grandchild kill are not (run-mpd7). .12 closed partial on the tracker limit.\n\nHexide review missed one real regression that QA caught. In .14 a hermetic fix weakened the generated cron test (all() became any(), and the process job was dropped). I wrote that change as architect; it was fixed in wave_1.8. The full gate also caught a test-name regression from b10 that lint and targeted tests did not.\n\nThe phase-end review raised .21 and .22 (doc/manifest drift about the optional hexide-testing edge). .22 is fixed in 36b300c; .21 is still in progress with a dev.",
+  "retrospective": {
+    "went_sideways": "(1) .13 went through two paused-clock designs before a seam-based one. start_paused auto-advances while the runtime waits on real child I/O, which also auto-advances reap_status's 5 s timeout, so the tests looked deterministic but were not. Runt caught it both times. (2) b10 (mine) weakened a generated test and left it unformatted. QA finding .14 caught both, not hexide review. (3) The b10 push was rejected non-fast-forward after I had already reported c2dc8ee as landed; the real landing was 9929fc6. (4) The b10 rename broke a generation test that asserts test names; only the full gate saw it. (5) Generation runs failed with GEN.TOOL_MISSING unless the venv bin was first on PATH, which cost runs 4 false errors and a rerun. (6) The plan's same-crate overlap rule (rule 9) was waived by Rand's 'Don't block work with artificial gates'. Overlaps resolved at merge without incident, but the exception had to be argued twice.",
+    "helped": "- Running the full gate once on integrated phase-k, split in two halves by sorted unittest id, gave a complete gate in about 20 minutes per half without fanning out runs.\n- Devs closing on lint plus targeted tests kept the wave moving; the one regression that slipped past this (b10 rename) was cheap to fix.\n- A pub(crate) Supervisor trait with a recording double, and an injected env lookup fn in the cron App, gave controlled-input proofs without paused clocks or re-exec children.\n- Planted negatives (environment leak, removing ProcessInvoker) confirmed the new tests fail when the behaviour breaks.\n- Publishing hexide-testing 0.2.0 to crates.io early (run-phase-k.2) let every bead drop git pins in one pass (b8).",
+    "real_issues": "- Determinism proof design: paused clocks used around real I/O (.12, .13). Guidance bead hxd-et2u.\n- A landed sha was cited before the push landed (b10). Close-hook check bead hxd-lvhm.\n- Weakened assertions were not flagged by hexide review (.14). Reviewer rule bead hxd-dbgw.\n- The generation gate depends on shell PATH (run-l75e).\n- No wizard fixture enables cron, so the generated cron tests never run in the gate (run-np31).\n- .13 remainder: invoke() entry and a live grandchild kill are unproven (run-mpd7).\n- Carried overages: sc-runtime 1254/1235, sc-runtime-desktop 217/180 (run-fu3k, from phase j).",
+    "recommendations": "1. When a finding asks for a deterministic timing proof, design the seam first: inject the clock, supervisor or lookup and record calls. Use a paused clock only for pure timer logic.\n2. Before citing a sha in a close, check it is an ancestor of origin/<integration>.\n3. Review test diffs for loosened assertions as strictly as production diffs, especially in hermeticity fixes.\n4. Make the generation gate independent of the shell (run-l75e) and give it a cron fixture (run-np31), so the one full run covers everything the phase touches.\n5. Keep the hot-fix shape: one wave, devs land on the phase branch, one full gate at the end. It held well for a test-only phase.",
+    "beads": [
+      {
+        "repo": "/Users/randlee/github/hexide",
+        "ids": [
+          "hxd-et2u",
+          "hxd-lvhm",
+          "hxd-dbgw"
+        ]
+      },
+      {
+        "repo": ".",
+        "ids": [
+          "run-l75e",
+          "run-np31",
+          "run-mpd7"
+        ]
+      }
+    ],
+    "cancelled": []
+  }
+}

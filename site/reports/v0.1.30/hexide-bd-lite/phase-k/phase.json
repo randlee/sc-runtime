@@ -1,0 +1,334 @@
+{
+ "phase": "k",
+ "pr": null,
+ "base": "e268652",
+ "final": "36b300c6916bad83e65f37aaa33bd7c6b282b48e",
+ "start": "2026-12-22 23:52 UTC",
+ "end": "2026-12-23 05:48 UTC",
+ "wall_h": 5.9,
+ "headline": {
+  "prod_base": 11433,
+  "prod_final": 11478,
+  "prod_delta": 45,
+  "dev_hours": 26.4,
+  "findings": 11,
+  "fixed": 2,
+  "fix_beads": 0
+ },
+ "deliverables": [],
+ "notes": {
+  "H1": "delivered: template tests on hexide-testing HANG_GUARD/await_guarded/child; local hang harnesses deleted (a1-a6, b10)",
+  "H2": "partly: crate tests on hexide-testing with controlled inputs (b1-b9); .12 and .13 closed partial (run-mpd7)",
+  "H3": "delivered: hexide-testing 0.2.0 on crates.io; git pins replaced (b7, b8)"
+ },
+ "agents": [
+  {
+   "agent": "runt",
+   "dev_h": 7.6
+  },
+  {
+   "agent": "runs",
+   "dev_h": 7.5
+  },
+  {
+   "agent": "apyr",
+   "dev_h": 6.3
+  },
+  {
+   "agent": "runl",
+   "dev_h": 4.8
+  },
+  {
+   "agent": "hex-arch-1",
+   "dev_h": 0.2
+  },
+  {
+   "agent": "run-qa",
+   "dev_h": 0.0
+  }
+ ],
+ "waves": [],
+ "points": [
+  "base",
+  "w1",
+  "final"
+ ],
+ "crates": [
+  {
+   "crate": "monty-invoke",
+   "limit": "",
+   "sizes": [
+    414,
+    430,
+    430
+   ],
+   "delta": 16
+  },
+  {
+   "crate": "sc-command",
+   "limit": "",
+   "sizes": [
+    888,
+    888,
+    888
+   ],
+   "delta": 0
+  },
+  {
+   "crate": "sc-config",
+   "limit": "",
+   "sizes": [
+    1727,
+    1727,
+    1727
+   ],
+   "delta": 0
+  },
+  {
+   "crate": "sc-config-py",
+   "limit": "",
+   "sizes": [
+    174,
+    174,
+    174
+   ],
+   "delta": 0
+  },
+  {
+   "crate": "sc-cron",
+   "limit": "",
+   "sizes": [
+    547,
+    547,
+    547
+   ],
+   "delta": 0
+  },
+  {
+   "crate": "sc-cron-sqlite-tests",
+   "limit": "",
+   "sizes": [
+    0,
+    0,
+    0
+   ],
+   "delta": 0
+  },
+  {
+   "crate": "sc-invoke",
+   "limit": "",
+   "sizes": [
+    476,
+    505,
+    505
+   ],
+   "delta": 29
+  },
+  {
+   "crate": "sc-record-attr",
+   "limit": "",
+   "sizes": [
+    5,
+    5,
+    5
+   ],
+   "delta": 0
+  },
+  {
+   "crate": "sc-runtime",
+   "limit": "",
+   "sizes": [
+    1254,
+    1254,
+    1254
+   ],
+   "delta": 0
+  },
+  {
+   "crate": "sc-runtime-db-sqlite",
+   "limit": "",
+   "sizes": [
+    3844,
+    3844,
+    3844
+   ],
+   "delta": 0
+  },
+  {
+   "crate": "sc-runtime-db-sqlx",
+   "limit": "",
+   "sizes": [
+    553,
+    553,
+    553
+   ],
+   "delta": 0
+  },
+  {
+   "crate": "sc-runtime-desktop",
+   "limit": "",
+   "sizes": [
+    217,
+    217,
+    217
+   ],
+   "delta": 0
+  },
+  {
+   "crate": "sc-storage",
+   "limit": "",
+   "sizes": [
+    374,
+    374,
+    374
+   ],
+   "delta": 0
+  },
+  {
+   "crate": "sc-transport",
+   "limit": "",
+   "sizes": [
+    960,
+    960,
+    960
+   ],
+   "delta": 0
+  }
+ ],
+ "totals": [
+  11433,
+  11478,
+  11478
+ ],
+ "growth": [
+  {
+   "crate": "monty-invoke",
+   "delta": 16,
+   "top_growth": "run-phase-k.waves-wave_1.b9 (+11), run-phase-k.waves-wave_1.6 (+5)",
+   "top_title": "k-B: REQ-MINV-0004 expiry test with controlled input (no real-time wait)"
+  },
+  {
+   "crate": "sc-command",
+   "delta": 0,
+   "top_growth": "",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-config",
+   "delta": 0,
+   "top_growth": "",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-config-py",
+   "delta": 0,
+   "top_growth": "",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-cron",
+   "delta": 0,
+   "top_growth": "",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-cron-sqlite-tests",
+   "delta": 0,
+   "top_growth": "",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-invoke",
+   "delta": 29,
+   "top_growth": "run-phase-k.waves-wave_1.7 (+29)",
+   "top_title": "k-fix sc-invoke: one deterministic end-to-end test that Job.timeout terminates the process"
+  },
+  {
+   "crate": "sc-record-attr",
+   "delta": 0,
+   "top_growth": "",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-runtime",
+   "delta": 0,
+   "top_growth": "",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-runtime-db-sqlite",
+   "delta": 0,
+   "top_growth": "",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-runtime-db-sqlx",
+   "delta": 0,
+   "top_growth": "",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-runtime-desktop",
+   "delta": 0,
+   "top_growth": "",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-storage",
+   "delta": 0,
+   "top_growth": "",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-transport",
+   "delta": 0,
+   "top_growth": "",
+   "top_title": ""
+  }
+ ],
+ "reviewers": [
+  {
+   "reviewer": "quality-mgr",
+   "findings": 8,
+   "fixed": 2,
+   "declined": 0,
+   "duplicate": 0,
+   "decline_rate": "0%"
+  },
+  {
+   "reviewer": "hexide-bd-reviewer",
+   "findings": 3,
+   "fixed": 0,
+   "declined": 0,
+   "duplicate": 0,
+   "decline_rate": "0%"
+  }
+ ],
+ "repeats": [],
+ "verify": {
+  "fix does not touch file": 2
+ },
+ "caused": [
+  {
+   "bead": "pre-phase or unlabelled",
+   "findings": 3,
+   "title": ""
+  },
+  {
+   "bead": "run-g1ga",
+   "findings": 1,
+   "title": ""
+  },
+  {
+   "bead": "run-rm8m",
+   "findings": 1,
+   "title": ""
+  },
+  {
+   "bead": "run-8l4q",
+   "findings": 1,
+   "title": ""
+  }
+ ],
+ "phase_report": "phase-report.html"
+}

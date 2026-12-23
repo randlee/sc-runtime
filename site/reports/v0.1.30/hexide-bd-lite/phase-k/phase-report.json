@@ -1,0 +1,2910 @@
+{
+ "phase": "k",
+ "team": "run",
+ "root": "run-phase-k",
+ "generated_at": "2026-12-23T05:50:26.540645Z",
+ "sprints": [
+  {
+   "id": "run-phase-k",
+   "title": "hexide-hotfix",
+   "description": "Hot-fix for phase k: devs reproduce and fix clear issues while the architect plans; QA reviews the plan.",
+   "status": "open",
+   "created_at": "2026-12-22T23:50:13Z",
+   "closed_at": null,
+   "children": [
+    "run-phase-k.10",
+    "run-phase-k.11",
+    "run-phase-k.12",
+    "run-phase-k.13",
+    "run-phase-k.14",
+    "run-phase-k.15",
+    "run-phase-k.16",
+    "run-phase-k.17",
+    "run-phase-k.18",
+    "run-phase-k.19",
+    "run-phase-k.2",
+    "run-phase-k.20",
+    "run-phase-k.21",
+    "run-phase-k.22",
+    "run-phase-k.3",
+    "run-phase-k.4",
+    "run-phase-k.5",
+    "run-phase-k.6",
+    "run-phase-k.7",
+    "run-phase-k.8",
+    "run-phase-k.9",
+    "run-phase-k.phase_end-architect_final_review",
+    "run-phase-k.phase_end-complete_pr",
+    "run-phase-k.phase_end-create_pr",
+    "run-phase-k.phase_end-findings_audit",
+    "run-phase-k.phase_end-fixes_re_review",
+    "run-phase-k.phase_end-hexide_retrospective",
+    "run-phase-k.phase_end-land_stack",
+    "run-phase-k.phase_end-phase_review",
+    "run-phase-k.phase_end-stop_phase",
+    "run-phase-k.plan",
+    "run-phase-k.plan-crates",
+    "run-phase-k.plan-finalize",
+    "run-phase-k.plan-review",
+    "run-phase-k.plan-template",
+    "run-phase-k.stack",
+    "run-phase-k.waves-wave_1"
+   ],
+   "blocked_hours": 0.0
+  },
+  {
+   "id": "run-phase-k.waves-wave_1",
+   "title": "Wave 1",
+   "description": "",
+   "status": "closed",
+   "created_at": "2026-12-23T00:20:03Z",
+   "closed_at": "2026-12-23T05:43:13Z",
+   "children": [
+    "run-phase-k.waves-wave_1.10",
+    "run-phase-k.waves-wave_1.11",
+    "run-phase-k.waves-wave_1.12",
+    "run-phase-k.waves-wave_1.13",
+    "run-phase-k.waves-wave_1.5",
+    "run-phase-k.waves-wave_1.6",
+    "run-phase-k.waves-wave_1.7",
+    "run-phase-k.waves-wave_1.8",
+    "run-phase-k.waves-wave_1.9",
+    "run-phase-k.waves-wave_1.a1",
+    "run-phase-k.waves-wave_1.a2",
+    "run-phase-k.waves-wave_1.a3",
+    "run-phase-k.waves-wave_1.a4",
+    "run-phase-k.waves-wave_1.a5",
+    "run-phase-k.waves-wave_1.a6",
+    "run-phase-k.waves-wave_1.b1",
+    "run-phase-k.waves-wave_1.b10",
+    "run-phase-k.waves-wave_1.b2",
+    "run-phase-k.waves-wave_1.b3",
+    "run-phase-k.waves-wave_1.b4",
+    "run-phase-k.waves-wave_1.b5",
+    "run-phase-k.waves-wave_1.b6",
+    "run-phase-k.waves-wave_1.b7",
+    "run-phase-k.waves-wave_1.b8",
+    "run-phase-k.waves-wave_1.b9",
+    "run-phase-k.waves-wave_1.wave_end-hexide_wave_report",
+    "run-phase-k.waves-wave_1.wave_end-hexide_wave_review_1",
+    "run-phase-k.waves-wave_1.wave_end-hexide_wave_triage",
+    "run-phase-k.waves-wave_1.wave_end-quality_wave_review"
+   ],
+   "blocked_hours": 0.0
+  }
+ ],
+ "tasks": [
+  {
+   "task_id": "run-phase-k.waves-wave_1.b1",
+   "bead_id": "run-phase-k.waves-wave_1.b1",
+   "sprint_id": "run-phase-k.waves-wave_1",
+   "type": "dev",
+   "agent": "runt",
+   "role": "dev",
+   "assigner": "run-lead",
+   "assigned_at": "2026-12-23T00:37:44.333948+00:00",
+   "started_at": "2026-12-23T00:37:57.036909+00:00",
+   "closed_at": "2026-12-23T01:00:39.367025+00:00",
+   "outcome": "completed"
+  },
+  {
+   "task_id": "run-phase-k.waves-wave_1.b7",
+   "bead_id": "run-phase-k.waves-wave_1.b7",
+   "sprint_id": "run-phase-k.waves-wave_1",
+   "type": "dev",
+   "agent": "runt",
+   "role": "dev",
+   "assigner": "run-lead",
+   "assigned_at": "2026-12-23T01:33:39.507027+00:00",
+   "started_at": "2026-12-23T01:33:48.774503+00:00",
+   "closed_at": "2026-12-23T02:44:19.877963+00:00",
+   "outcome": "completed"
+  },
+  {
+   "task_id": "run-phase-k.waves-wave_1.a2",
+   "bead_id": "run-phase-k.waves-wave_1.a2",
+   "sprint_id": "run-phase-k.waves-wave_1",
+   "type": "dev",
+   "agent": "runs",
+   "role": "dev",
+   "assigner": "run-lead",
+   "assigned_at": "2026-12-23T01:35:51.357453+00:00",
+   "started_at": "2026-12-23T01:36:18.910335+00:00",
+   "closed_at": "2026-12-23T03:25:07.599543+00:00",
+   "outcome": "completed"
+  },
+  {
+   "task_id": "run-phase-k.waves-wave_1.a4",
+   "bead_id": "run-phase-k.waves-wave_1.a4",
+   "sprint_id": "run-phase-k.waves-wave_1",
+   "type": "dev",
+   "agent": "runs",
+   "role": "dev",
+   "assigner": "run-lead",
+   "assigned_at": "2026-12-23T01:35:51.873863+00:00",
+   "started_at": "2026-12-23T01:37:36.334560+00:00",
+   "closed_at": "2026-12-23T03:25:08.659612+00:00",
+   "outcome": "completed"
+  },
+  {
+   "task_id": "run-phase-k.waves-wave_1.a3",
+   "bead_id": "run-phase-k.waves-wave_1.a3",
+   "sprint_id": "run-phase-k.waves-wave_1",
+   "type": "dev",
+   "agent": "runl",
+   "role": "dev",
+   "assigner": "run-lead",
+   "assigned_at": "2026-12-23T01:35:52.338641+00:00",
+   "started_at": "2026-12-23T01:36:03.108500+00:00",
+   "closed_at": "2026-12-23T04:22:50.231457+00:00",
+   "outcome": "completed"
+  },
+  {
+   "task_id": "run-phase-k.waves-wave_1.b4",
+   "bead_id": "run-phase-k.waves-wave_1.b4",
+   "sprint_id": "run-phase-k.waves-wave_1",
+   "type": "dev",
+   "agent": "apyr",
+   "role": "dev",
+   "assigner": "run-lead",
+   "assigned_at": "2026-12-23T01:35:53.293920+00:00",
+   "started_at": "2026-12-23T01:36:19.227154+00:00",
+   "closed_at": "2026-12-23T02:28:49.034304+00:00",
+   "outcome": "completed"
+  },
+  {
+   "task_id": "run-phase-k.waves-wave_1.b6",
+   "bead_id": "run-phase-k.waves-wave_1.b6",
+   "sprint_id": "run-phase-k.waves-wave_1",
+   "type": "dev",
+   "agent": "apyr",
+   "role": "dev",
+   "assigner": "run-lead",
+   "assigned_at": "2026-12-23T01:35:53.869552+00:00",
+   "started_at": "2026-12-23T01:36:20.596072+00:00",
+   "closed_at": "2026-12-23T02:29:18.437317+00:00",
+   "outcome": "completed"
+  },
+  {
+   "task_id": "run-phase-k.waves-wave_1.b3",
+   "bead_id": "run-phase-k.waves-wave_1.b3",
+   "sprint_id": "run-phase-k.waves-wave_1",
+   "type": "dev",
+   "agent": "runt",
+   "role": "dev",
+   "assigner": "run-lead",
+   "assigned_at": "2026-12-23T01:35:54.435870+00:00",
+   "started_at": "2026-12-23T01:38:51.920396+00:00",
+   "closed_at": "2026-12-23T03:09:13.835676+00:00",
+   "outcome": "completed"
+  },
+  {
+   "task_id": "run-phase-k.waves-wave_1.b5",
+   "bead_id": "run-phase-k.waves-wave_1.b5",
+   "sprint_id": "run-phase-k.waves-wave_1",
+   "type": "dev",
+   "agent": "runt",
+   "role": "dev",
+   "assigner": "run-lead",
+   "assigned_at": "2026-12-23T01:35:55.074695+00:00",
+   "started_at": "2026-12-23T01:46:19.796442+00:00",
+   "closed_at": "2026-12-23T03:02:12.698843+00:00",
+   "outcome": "completed"
+  },
+  {
+   "task_id": "run-phase-k.waves-wave_1.b9",
+   "bead_id": "run-phase-k.waves-wave_1.b9",
+   "sprint_id": "run-phase-k.waves-wave_1",
+   "type": "dev",
+   "agent": "apyr",
+   "role": "dev",
+   "assigner": "run-lead",
+   "assigned_at": "2026-12-23T01:49:05.623743+00:00",
+   "started_at": "2026-12-23T02:29:30.698429+00:00",
+   "closed_at": "2026-12-23T03:06:32.761270+00:00",
+   "outcome": "completed"
+  },
+  {
+   "task_id": "run-phase-k.waves-wave_1.b8",
+   "bead_id": "run-phase-k.waves-wave_1.b8",
+   "sprint_id": "run-phase-k.waves-wave_1",
+   "type": "dev",
+   "agent": "runt",
+   "role": "dev",
+   "assigner": "run-lead",
+   "assigned_at": "2026-12-23T02:07:37.195433+00:00",
+   "started_at": "2026-12-23T03:11:05.323987+00:00",
+   "closed_at": "2026-12-23T04:56:56.576556+00:00",
+   "outcome": "completed"
+  },
+  {
+   "task_id": "run-phase-k.plan-review",
+   "bead_id": "run-phase-k.plan-review",
+   "sprint_id": "run-phase-k",
+   "type": "qa",
+   "agent": "run-qa",
+   "role": "qa",
+   "assigner": "run-lead",
+   "assigned_at": "2026-12-23T02:22:10.343377+00:00",
+   "started_at": "2026-12-23T02:22:20.827673+00:00",
+   "closed_at": "2026-12-23T02:29:19.398259+00:00",
+   "outcome": "completed"
+  },
+  {
+   "task_id": "run-phase-k.waves-wave_1.b10",
+   "bead_id": "run-phase-k.waves-wave_1.b10",
+   "sprint_id": "run-phase-k.waves-wave_1",
+   "type": "dev",
+   "agent": "hex-arch-1",
+   "role": "architect",
+   "assigner": "run-lead",
+   "assigned_at": "2026-12-23T02:59:53.451170+00:00",
+   "started_at": "2026-12-23T03:00:17.461544+00:00",
+   "closed_at": "2026-12-23T04:21:16.889336+00:00",
+   "outcome": "completed"
+  },
+  {
+   "task_id": "run-phase-k.waves-wave_1.a5",
+   "bead_id": "run-phase-k.waves-wave_1.a5",
+   "sprint_id": "run-phase-k.waves-wave_1",
+   "type": "dev",
+   "agent": "apyr",
+   "role": "dev",
+   "assigner": "run-lead",
+   "assigned_at": "2026-12-23T03:18:02.579968+00:00",
+   "started_at": "2026-12-23T02:57:07.503760+00:00",
+   "closed_at": "2026-12-23T04:16:53.392891+00:00",
+   "outcome": "completed"
+  },
+  {
+   "task_id": "run-phase-k.waves-wave_1.wave_end-quality_wave_review",
+   "bead_id": "run-phase-k.waves-wave_1.wave_end-quality_wave_review",
+   "sprint_id": "run-phase-k.waves-wave_1",
+   "type": "qa",
+   "agent": "run-qa",
+   "role": "qa",
+   "assigner": "run-lead",
+   "assigned_at": "2026-12-23T04:57:10.379017+00:00",
+   "started_at": "2026-12-23T04:57:20.165785+00:00",
+   "closed_at": "2026-12-23T05:03:23.870254+00:00",
+   "outcome": "completed"
+  },
+  {
+   "task_id": "run-phase-k.waves-wave_1.wave_end-hexide_wave_review_1",
+   "bead_id": "run-phase-k.waves-wave_1.wave_end-hexide_wave_review_1",
+   "sprint_id": "run-phase-k.waves-wave_1",
+   "type": "review",
+   "agent": "runs",
+   "role": "dev",
+   "assigner": "run-lead",
+   "assigned_at": "2026-12-23T04:57:27.632585+00:00",
+   "started_at": "2026-12-23T05:11:47.365299+00:00",
+   "closed_at": "2026-12-23T05:26:42.195115+00:00",
+   "outcome": "completed"
+  },
+  {
+   "task_id": "run-phase-k.waves-wave_1.7",
+   "bead_id": "run-phase-k.waves-wave_1.7",
+   "sprint_id": "run-phase-k.waves-wave_1",
+   "type": "dev",
+   "agent": "runt",
+   "role": "dev",
+   "assigner": "run-lead",
+   "assigned_at": "2026-12-23T05:05:51.898+00:00",
+   "started_at": "2026-12-23T05:06:07.887431+00:00",
+   "closed_at": "2026-12-23T05:16:59.823709+00:00",
+   "outcome": "completed"
+  },
+  {
+   "task_id": "run-phase-k.waves-wave_1.6",
+   "bead_id": "run-phase-k.waves-wave_1.6",
+   "sprint_id": "run-phase-k.waves-wave_1",
+   "type": "dev",
+   "agent": "runl",
+   "role": "dev",
+   "assigner": "run-lead",
+   "assigned_at": "2026-12-23T05:05:52.548526+00:00",
+   "started_at": "2026-12-23T05:11:08.682147+00:00",
+   "closed_at": "2026-12-23T05:20:53.857740+00:00",
+   "outcome": "completed"
+  },
+  {
+   "task_id": "run-phase-k.waves-wave_1.wave_end-hexide_wave_triage",
+   "bead_id": "run-phase-k.waves-wave_1.wave_end-hexide_wave_triage",
+   "sprint_id": "run-phase-k.waves-wave_1",
+   "type": "triage",
+   "agent": "hex-arch-1",
+   "role": "architect",
+   "assigner": "run-lead",
+   "assigned_at": "2026-12-23T05:27:13.039518+00:00",
+   "started_at": "2026-12-23T05:27:22.790717+00:00",
+   "closed_at": "2026-12-23T05:31:01.719858+00:00",
+   "outcome": "completed"
+  },
+  {
+   "task_id": "run-phase-k.waves-wave_1.wave_end-hexide_wave_report",
+   "bead_id": "run-phase-k.waves-wave_1.wave_end-hexide_wave_report",
+   "sprint_id": "run-phase-k.waves-wave_1",
+   "type": "land",
+   "agent": "run-lead",
+   "role": "phase-lead",
+   "assigner": "run-lead",
+   "assigned_at": "2026-12-23T05:31:11.930008+00:00",
+   "started_at": null,
+   "closed_at": "2026-12-23T05:34:43.209692+00:00",
+   "outcome": "completed"
+  },
+  {
+   "task_id": "run-phase-k.phase_end-land_stack",
+   "bead_id": "run-phase-k.phase_end-land_stack",
+   "sprint_id": "run-phase-k",
+   "type": "land",
+   "agent": "run-lead",
+   "role": "phase-lead",
+   "assigner": "run-lead",
+   "assigned_at": "2026-12-23T05:35:11.109776+00:00",
+   "started_at": "2026-12-23T05:36:22.951269+00:00",
+   "closed_at": "2026-12-23T05:42:52.987030+00:00",
+   "outcome": "completed"
+  },
+  {
+   "task_id": "run-phase-k.phase_end-architect_final_review",
+   "bead_id": "run-phase-k.phase_end-architect_final_review",
+   "sprint_id": "run-phase-k",
+   "type": "triage",
+   "agent": "hex-arch-1",
+   "role": "architect",
+   "assigner": "run-lead",
+   "assigned_at": "2026-12-23T05:43:10.129958+00:00",
+   "started_at": "2026-12-23T05:43:15.657243+00:00",
+   "closed_at": "2026-12-23T05:43:39.177894+00:00",
+   "outcome": "completed"
+  },
+  {
+   "task_id": "run-phase-k.phase_end-findings_audit",
+   "bead_id": "run-phase-k.phase_end-findings_audit",
+   "sprint_id": "run-phase-k",
+   "type": "findings-audit",
+   "agent": "run-qa",
+   "role": "qa",
+   "assigner": "run-lead",
+   "assigned_at": "2026-12-23T05:43:10.440781+00:00",
+   "started_at": "2026-12-23T05:47:44.565749+00:00",
+   "closed_at": "2026-12-23T05:48:25.140996+00:00",
+   "outcome": "completed"
+  },
+  {
+   "task_id": "run-phase-k.phase_end-phase_review",
+   "bead_id": "run-phase-k.phase_end-phase_review",
+   "sprint_id": "run-phase-k",
+   "type": "qa",
+   "agent": "run-qa",
+   "role": "qa",
+   "assigner": "run-lead",
+   "assigned_at": "2026-12-23T05:43:10.749138+00:00",
+   "started_at": "2026-12-23T05:43:33.025642+00:00",
+   "closed_at": "2026-12-23T05:47:38.216297+00:00",
+   "outcome": "completed"
+  },
+  {
+   "task_id": "run-phase-k.phase_end-fixes_re_review",
+   "bead_id": "run-phase-k.phase_end-fixes_re_review",
+   "sprint_id": "run-phase-k",
+   "type": "qa",
+   "agent": "run-qa",
+   "role": "qa",
+   "assigner": "run-lead",
+   "assigned_at": "2026-12-23T05:48:26.195116+00:00",
+   "started_at": "2026-12-23T05:48:39.089906+00:00",
+   "closed_at": null,
+   "outcome": "active"
+  },
+  {
+   "task_id": "run-phase-k.phase_end-hexide_retrospective",
+   "bead_id": "run-phase-k.phase_end-hexide_retrospective",
+   "sprint_id": "run-phase-k",
+   "type": "review",
+   "agent": "hex-arch-1",
+   "role": "architect",
+   "assigner": "run-lead",
+   "assigned_at": "2026-12-23T05:48:26.503395+00:00",
+   "started_at": "2026-12-23T05:48:34.774660+00:00",
+   "closed_at": null,
+   "outcome": "active"
+  }
+ ],
+ "beads": {
+  "run-phase-k": {
+   "title": "hexide-hotfix",
+   "description": "Hot-fix for phase k: devs reproduce and fix clear issues while the architect plans; QA reviews the plan.",
+   "status": "open",
+   "close_reason": "",
+   "type": "molecule",
+   "labels": [
+    "phase-k"
+   ],
+   "claimed_by": null,
+   "started_at": null,
+   "closed_at": null,
+   "history": [
+    {
+     "assignee": null,
+     "f": "2026-12-23T00:21:32.624Z",
+     "id": "run-phase-k",
+     "l": "2026-12-23T05:49:19.77Z",
+     "status": "open"
+    }
+   ]
+  },
+  "run-phase-k.10": {
+   "title": "NFR-CFG-0004 still pins sc-config dev-deps to hexide-testing 0.1 + tokio; Cargo.toml now has hexide-testing 0.2 only",
+   "description": "docs/sc-config/requirements.md:1469,1488 (Active NFR-CFG-0004) says [dev-dependencies] MUST be exactly hexide-testing (crates.io 0.1) and tokio; crates/sc-runtime-worktrees phase-k-int crates/sc-config/Cargo.toml:27-28 holds only hexide-testing workspace 0.2. Fix: amend the NFR statement, rationale and acceptance criterion to the intended table (via req-author, judge-jev) and keep boundaries/sc-config/sc-config.toml in step.",
+   "status": "closed",
+   "close_reason": "fixed at 9a1b0e0 (merged to phase-k 5db408a); judge-jev pass",
+   "type": "task",
+   "labels": [
+    "phase-k",
+    "stage:finding"
+   ],
+   "claimed_by": null,
+   "started_at": null,
+   "closed_at": "2026-12-23T05:12:18Z",
+   "history": [
+    {
+     "assignee": null,
+     "f": "2026-12-23T05:12:17.671Z",
+     "id": "run-phase-k.10",
+     "l": "2026-12-23T05:49:19.77Z",
+     "status": "closed"
+    },
+    {
+     "assignee": null,
+     "f": "2026-12-23T05:02:43.931Z",
+     "id": "run-phase-k.10",
+     "l": "2026-12-23T05:11:08.233Z",
+     "status": "open"
+    }
+   ]
+  },
+  "run-phase-k.11": {
+   "title": "NFR-RT-0003 and sc-runtime architecture still pin hexide-testing 0.1 while code and the guard script require 0.2 with the tokio feature",
+   "description": "docs/sc-runtime/staging/NFR-RT-0003/requirements.md:92,109-111 (criterion 6: {version 0.1, optional}) and docs/sc-runtime/architecture.md:28 contradict Cargo.toml:30 and scripts/check_observability_dependencies.py:84-107. Fix: amend the record and doc to 0.2 + tokio feature (req-author, judge-jev).",
+   "status": "closed",
+   "close_reason": "fixed at 9a1b0e0 (merged to phase-k 5db408a); judge-jev pass",
+   "type": "task",
+   "labels": [
+    "phase-k",
+    "stage:finding"
+   ],
+   "claimed_by": null,
+   "started_at": null,
+   "closed_at": "2026-12-23T05:12:20Z",
+   "history": [
+    {
+     "assignee": null,
+     "f": "2026-12-23T05:12:20.024Z",
+     "id": "run-phase-k.11",
+     "l": "2026-12-23T05:49:19.77Z",
+     "status": "closed"
+    },
+    {
+     "assignee": null,
+     "f": "2026-12-23T05:02:45.026Z",
+     "id": "run-phase-k.11",
+     "l": "2026-12-23T05:12:17.671Z",
+     "status": "open"
+    }
+   ]
+  },
+  "run-phase-k.12": {
+   "title": "monty-invoke: no test covers the job deadline reaching the VM (set_max_feed_duration) after the 1ms infinite-loop test was deleted",
+   "description": "crates/monty-invoke/src/tests.rs: deleted minv_0004_actual_invoker_infinite_computation_is_limited_by_resource_tracker (real MontyInvoker, 1ms job timeout). The new expired_deadline test stops at checkpoint() before compilation; zero_turn_budget uses max_turn_duration. engine.rs:51,92 set_max_feed_duration(deadline) is unasserted: dropping it passes every test. Fix: add a deterministic test through the real engine where the job deadline alone makes 'while True: pass' return the VM TimedOut (tiny deadline that passes the checkpoints, or assert the value fed to the tracker), with a planted negative.",
+   "status": "closed",
+   "close_reason": "Partial at d67574bc9a7d70f15bb4a0d868464da96972a083: direct tracker_limits test proves deadline arithmetic and engine call sites have no bypass; it does not assert the tracker through State::run.",
+   "type": "task",
+   "labels": [
+    "phase-k",
+    "stage:finding"
+   ],
+   "claimed_by": null,
+   "started_at": null,
+   "closed_at": "2026-12-23T05:20:25Z",
+   "history": [
+    {
+     "assignee": null,
+     "f": "2026-12-23T05:20:25.204Z",
+     "id": "run-phase-k.12",
+     "l": "2026-12-23T05:49:19.77Z",
+     "status": "closed"
+    },
+    {
+     "assignee": null,
+     "f": "2026-12-23T05:02:45.815Z",
+     "id": "run-phase-k.12",
+     "l": "2026-12-23T05:20:23.828Z",
+     "status": "open"
+    }
+   ]
+  },
+  "run-phase-k.13": {
+   "title": "sc-invoke: no end-to-end test that Job.timeout reaches stop_reason and supervise after two deleted tests",
+   "description": "Deleted crates/sc-invoke/src/spec.rs one_millisecond_expiry_stops_a_ready_process_tree and tests/contract.rs timeout_kills_a_ready_parent_and_grandchild, the only proof invoke() wires job.timeout to termination (spec.rs:91). Remaining: stop_reason unit test and process.rs injected-expiry test. Fix: keep one deterministic end-to-end timeout test (paused clock + advance) or make the expiry a parameter of invoke() and test the wiring.",
+   "status": "closed",
+   "close_reason": "PARTIAL: internal wiring proven at 68480c8 (.7). Not covered: the ProcessInvoker::invoke entry and the live-grandchild e2e. Architect accepted the claim.",
+   "type": "task",
+   "labels": [
+    "phase-k",
+    "stage:finding"
+   ],
+   "claimed_by": null,
+   "started_at": null,
+   "closed_at": "2026-12-23T05:19:05Z",
+   "history": [
+    {
+     "assignee": null,
+     "f": "2026-12-23T05:19:04.805Z",
+     "id": "run-phase-k.13",
+     "l": "2026-12-23T05:49:19.77Z",
+     "status": "closed"
+    },
+    {
+     "assignee": null,
+     "f": "2026-12-23T05:02:46.977Z",
+     "id": "run-phase-k.13",
+     "l": "2026-12-23T05:18:54.389Z",
+     "status": "open"
+    }
+   ]
+  },
+  "run-phase-k.14": {
+   "title": "template daemon default_generated_cron test weakened: all() became any(), real process job no longer run",
+   "description": "template/crates/daemon/src/cron.rs:626 default_generated_cron_registers_process_runs_monty_and_logs_without_storing_output: row input check all()->any(); events 2->1; process job only registered. a3 allows dropping the real python3 half, but nothing else covers the generated daemon's ProcessInvoker wiring. Fix: restore all(); cite or add a hermetic test (stub program/injected invoker) that runs the process job; record the narrowing on the bead.",
+   "status": "closed",
+   "close_reason": "Fixed by run-phase-k.waves-wave_1.8 at 2637219.",
+   "type": "task",
+   "labels": [
+    "phase-k",
+    "stage:finding"
+   ],
+   "claimed_by": null,
+   "started_at": null,
+   "closed_at": "2026-12-23T05:15:19Z",
+   "history": [
+    {
+     "assignee": null,
+     "f": "2026-12-23T05:15:19.055Z",
+     "id": "run-phase-k.14",
+     "l": "2026-12-23T05:49:19.77Z",
+     "status": "closed"
+    },
+    {
+     "assignee": null,
+     "f": "2026-12-23T05:02:47.928Z",
+     "id": "run-phase-k.14",
+     "l": "2026-12-23T05:15:15.398Z",
+     "status": "open"
+    }
+   ]
+  },
+  "run-phase-k.15": {
+   "title": "sc-cron shutdown test is the only async test without a hang guard (unbounded waits)",
+   "description": "crates/sc-cron/src/tests.rs:825 shutdown_stops_waiting_for_a_job_that_ignores_cancel_after_the_grace: waits on settled(), r.started.recv() and runner.await with no guard()/HangGuard; start_paused makes await_guarded's tokio timeout unusable. If the expected handshake never arrives it blocks forever. Fix: hold hexide_testing::HangGuard::new() (as lines 282 and 524 do); keep the virtual-clock design, add no sleeps.",
+   "status": "closed",
+   "close_reason": "phase-k.15 9121530240f8846935700865a4cfb85e7c98bed5 paused cron HangGuard, 26 lib tests pass. phase-k.16 1b20847fe4aef25545472eb4f279fca8dd26c59a guarded PID readiness and cleanup, teardown passed and injected queue expiry verified real process group killed, reaped leader, closed stdout. Pushed phase-k, lint 17 + deny passed at 1b20847. Full suite reserved for integration.",
+   "type": "task",
+   "labels": [
+    "phase-k",
+    "stage:finding"
+   ],
+   "claimed_by": "apyr",
+   "started_at": "2026-12-23T05:04:24Z",
+   "closed_at": "2026-12-23T05:10:30Z",
+   "history": [
+    {
+     "assignee": "apyr",
+     "f": "2026-12-23T05:10:30.204Z",
+     "id": "run-phase-k.15",
+     "l": "2026-12-23T05:49:19.77Z",
+     "status": "closed"
+    },
+    {
+     "assignee": "apyr",
+     "f": "2026-12-23T05:04:24.284Z",
+     "id": "run-phase-k.15",
+     "l": "2026-12-23T05:10:28.433Z",
+     "status": "in_progress"
+    },
+    {
+     "assignee": null,
+     "f": "2026-12-23T05:02:49.056Z",
+     "id": "run-phase-k.15",
+     "l": "2026-12-23T05:04:23.252Z",
+     "status": "open"
+    }
+   ]
+  },
+  "run-phase-k.16": {
+   "title": "smoke teardown test: readline() for the grandchild pid has no deadline",
+   "description": "tests/unit/generation/test_smoke_driver_teardown.py:48 int(driver.stdout.readline()) runs before the guarded stop() and outside the try/finally; a stalled leader hangs the test to the CI timeout and leaks the process group. Fix: read the pid under HANG_GUARD (thread/selectors), killpg and fail with a message on expiry, inside the try/finally.",
+   "status": "closed",
+   "close_reason": "phase-k.15 9121530240f8846935700865a4cfb85e7c98bed5 paused cron HangGuard, 26 lib tests pass. phase-k.16 1b20847fe4aef25545472eb4f279fca8dd26c59a guarded PID readiness and cleanup, teardown passed and injected queue expiry verified real process group killed, reaped leader, closed stdout. Pushed phase-k, lint 17 + deny passed at 1b20847. Full suite reserved for integration.",
+   "type": "task",
+   "labels": [
+    "phase-k",
+    "stage:finding"
+   ],
+   "claimed_by": "apyr",
+   "started_at": "2026-12-23T05:04:27Z",
+   "closed_at": "2026-12-23T05:10:30Z",
+   "history": [
+    {
+     "assignee": "apyr",
+     "f": "2026-12-23T05:10:30.204Z",
+     "id": "run-phase-k.16",
+     "l": "2026-12-23T05:49:19.77Z",
+     "status": "closed"
+    },
+    {
+     "assignee": "apyr",
+     "f": "2026-12-23T05:04:28.711Z",
+     "id": "run-phase-k.16",
+     "l": "2026-12-23T05:10:28.433Z",
+     "status": "in_progress"
+    },
+    {
+     "assignee": null,
+     "f": "2026-12-23T05:02:50.251Z",
+     "id": "run-phase-k.16",
+     "l": "2026-12-23T05:04:25.282Z",
+     "status": "open"
+    }
+   ]
+  },
+  "run-phase-k.17": {
+   "title": "stale comments: hexide-testing is called dev-only but is now an optional normal dependency enabled by test-util",
+   "description": "boundaries/sc-runtime-db-sqlite/sc-runtime-db-sqlite.toml:24 and docs/sc-runtime-db-sqlite/architecture.md:176 say dev-only; Cargo.toml has test-util = [dep:hexide-testing] and the manifest lists it under allowed_dependencies. Note (boundary reviewer): test-util also swaps SQLITE_WRITER_REPLY_TIMEOUT to HANG_GUARD (lib.rs:27-30), so a consumer enabling it in [dependencies] changes production; convention only, not gated. Fix: correct both comments to the optional test-util edge.",
+   "status": "closed",
+   "close_reason": "Fixed at commit 52714a92f02c7fa78ed6df4ff259350ad3745018; pushed to phase-k.",
+   "type": "task",
+   "labels": [
+    "phase-k",
+    "stage:finding"
+   ],
+   "claimed_by": "runl",
+   "started_at": "2026-12-23T05:04:18Z",
+   "closed_at": "2026-12-23T05:10:28Z",
+   "history": [
+    {
+     "assignee": "runl",
+     "f": "2026-12-23T05:10:28.333Z",
+     "id": "run-phase-k.17",
+     "l": "2026-12-23T05:49:19.77Z",
+     "status": "closed"
+    },
+    {
+     "assignee": "runl",
+     "f": "2026-12-23T05:04:18.538Z",
+     "id": "run-phase-k.17",
+     "l": "2026-12-23T05:08:21.519Z",
+     "status": "in_progress"
+    },
+    {
+     "assignee": null,
+     "f": "2026-12-23T05:02:50.943Z",
+     "id": "run-phase-k.17",
+     "l": "2026-12-23T05:04:17.969Z",
+     "status": "open"
+    }
+   ]
+  },
+  "run-phase-k.18": {
+   "title": "A-1 minor crates/sc-runtime-db-sqlite/Cargo.toml:20: the manifest comment and architecture record say only the own dev self-edge enables test-util, but four generated crates now enable it",
+   "description": "Reviewed at 2f46277a6e4d244bdd32012ae45f2c9fadbe6b65.\n\nRule: Hexide \"one source of truth\": who enables test-util is stated in prose and in manifests, and they now disagree.\n\nEvidence:\ncrates/sc-runtime-db-sqlite/Cargo.toml:20 `# Enabled solely by this package's dev self-edge, never a normal dependency.`\ndocs/sc-runtime-db-sqlite/architecture.md:233 `The own dev dependency alone enables `test-util`; the normal library build excludes it.`\ntemplate/crates/daemon/Cargo.toml:77 `sc-runtime-db-sqlite = { workspace = true, features = [\"test-util\"] }` (same at cli/Cargo.toml:36, service/Cargo.toml:37, store-sqlite/Cargo.toml:24)\n\nWhy: the feature replaces the writer reply timeout and configured reader deadlines in consumer test builds; a reader of the manifest or record would not expect that.\n\nSmallest change: correct the Cargo.toml comment and architecture.md:233 to name the generated crates dev edges (line delta 0). run-phase-k.waves-wave_1.11 covers only the \"dev-only\" wording at boundary :24 and architecture.md:176; this can be folded into it.\n\nremoves: 0",
+   "status": "closed",
+   "close_reason": "1928c458279a467cbcfbf2a3fad7b5e9d353b6ce on phase-k. Named four generated SQLite dev dependencies and deadlines. Verified manifest semantics unchanged, all four edges present. just lint 17 + supply-chain PASS at 982c615.",
+   "type": "task",
+   "labels": [
+    "phase-k",
+    "stage:finding"
+   ],
+   "claimed_by": "apyr",
+   "started_at": "2026-12-23T05:16:59Z",
+   "closed_at": "2026-12-23T05:19:46Z",
+   "history": [
+    {
+     "assignee": "apyr",
+     "f": "2026-12-23T05:19:46.143Z",
+     "id": "run-phase-k.18",
+     "l": "2026-12-23T05:49:19.77Z",
+     "status": "closed"
+    },
+    {
+     "assignee": "apyr",
+     "f": "2026-12-23T05:16:58.628Z",
+     "id": "run-phase-k.18",
+     "l": "2026-12-23T05:19:07.575Z",
+     "status": "in_progress"
+    },
+    {
+     "assignee": null,
+     "f": "2026-12-23T05:14:07.826Z",
+     "id": "run-phase-k.18",
+     "l": "2026-12-23T05:16:58.33Z",
+     "status": "open"
+    }
+   ]
+  },
+  "run-phase-k.19": {
+   "title": "B-1 minor monty-invoke/src/engine.rs:60: State::run validates the job timeout again after deadline_at already rejected it",
+   "description": "Reviewed at 2f46277a6e4d244bdd32012ae45f2c9fadbe6b65.\n\nRule: hexide review rules: a simplification is code that need not exist, including a guard against something already prevented; default 13 \"no code without a requirement that needs it\".\n\nEvidence:\nengine.rs:13 `validate_timeout(timeout)?;` (in deadline_at)\nasync/mod.rs `let deadline = crate::engine::deadline_at(Instant::now(), job.timeout)?;`\nengine.rs (State::run) `validate_timeout(job.timeout)?;`\n\nWhy: the only production caller of execute_at obtains its deadline from deadline_at, so the second check can only fire for a test that calls execute_at with a hand-made deadline (tests.rs minv_0004_sub_millisecond_timeout_is_invalid).\n\nSmallest change: delete the call in State::run and assert the invalid timeout against deadline_at in that test (production -1). Coordinate with run-phase-k.waves-wave_1.6, which edits this file.\n\nremoves: 1",
+   "status": "closed",
+   "close_reason": "Fixed at d67574bc9a7d70f15bb4a0d868464da96972a083: removed duplicate State::run timeout validation and moved invalid-timeout tests to deadline_at.",
+   "type": "task",
+   "labels": [
+    "phase-k",
+    "stage:finding"
+   ],
+   "claimed_by": null,
+   "started_at": null,
+   "closed_at": "2026-12-23T05:20:26Z",
+   "history": [
+    {
+     "assignee": null,
+     "f": "2026-12-23T05:20:26.428Z",
+     "id": "run-phase-k.19",
+     "l": "2026-12-23T05:49:19.77Z",
+     "status": "closed"
+    },
+    {
+     "assignee": null,
+     "f": "2026-12-23T05:14:08.834Z",
+     "id": "run-phase-k.19",
+     "l": "2026-12-23T05:20:25.204Z",
+     "status": "open"
+    }
+   ]
+  },
+  "run-phase-k.2": {
+   "title": "k-0: hexide-testing 0.2.0 (declared_env, join_guarded, gate, output_guarded): QA, merge, publish",
+   "description": "Owner (Rand): sc-runtime team owns QA and release of hexide-testing; our publisher publishes to crates.io. Source: randlee/hexide branch feature/testing-helpers (worktree ~/github/hexide-worktrees/feature/testing-helpers), PR to develop (pyr opening). Steps: run-qa reviews the PR; Rand merges; publisher publishes hexide-testing 0.2.0 to crates.io. Done when crates.io shows 0.2.0.",
+   "status": "closed",
+   "close_reason": "hexide-testing 0.2.0 live on crates.io (not yanked); tag v0.2.0 at hexide main 345d74e; GitHub release immutable (1 asset); docs.rs build pending",
+   "type": "task",
+   "labels": [
+    "phase-k"
+   ],
+   "claimed_by": "publisher",
+   "started_at": null,
+   "closed_at": "2026-12-23T02:07:23Z",
+   "history": [
+    {
+     "assignee": "publisher",
+     "f": "2026-12-23T02:17:49.773Z",
+     "id": "run-phase-k.2",
+     "l": "2026-12-23T05:49:19.77Z",
+     "status": "closed"
+    },
+    {
+     "assignee": "publisher",
+     "f": "2026-12-23T00:24:46.972Z",
+     "id": "run-phase-k.2",
+     "l": "2026-12-23T01:57:11.392Z",
+     "status": "open"
+    }
+   ]
+  },
+  "run-phase-k.20": {
+   "title": "B-2 minor scripts/check_observability_dependencies.py:98-106: the helper version is written twice and the non-inherited expectation is reachable only from tests",
+   "description": "Reviewed at 2f46277a6e4d244bdd32012ae45f2c9fadbe6b65.\n\nRule: Hexide \"one source of truth\"; default 13 \"no code without a requirement that needs it\".\n\nEvidence:\n:34 `TESTING_VERSION = \"0.2\"`\n:84 `workspace_expected = {\"version\": \"0.2\", \"features\": [\"tokio\"]}`\n:98-100 `expected = TESTING_VERSION` / `if owner in {\"sc-runtime-db-sqlite\", \"sc-runtime-desktop\"}:` / `expected = {\"version\": TESTING_VERSION, \"features\": [\"tokio\"]}`\n:102 `if workspace_helper is not None and dev_spec != {\"workspace\": True}:`\n\nWhy: main() (:223-227) always passes workspace_helper, which forces the dev edge to be {workspace: true}, so `expected` is never compared in production; only unit tests omit workspace_helper. The version literal is stated at :34 and :84.\n\nSmallest change: build workspace_expected from TESTING_VERSION, require workspace_helper, delete :98-100 and the conditional comparison, and adjust the tests that omit it (about -5 script lines).\n\nremoves: 5 (script, not a crate)",
+   "status": "closed",
+   "close_reason": "982c6159d8a03a1f72471678bfa1d4ccab0d7555 on phase-k. Required workspace helper, one version constant. 14 tests and seven-SDK checker PASS. In-memory sc-config mutations rejected direct dev dependency and wrong workspace version. just lint 17 + supply-chain PASS.",
+   "type": "task",
+   "labels": [
+    "phase-k",
+    "stage:finding"
+   ],
+   "claimed_by": "apyr",
+   "started_at": "2026-12-23T05:16:59Z",
+   "closed_at": "2026-12-23T05:19:49Z",
+   "history": [
+    {
+     "assignee": "apyr",
+     "f": "2026-12-23T05:19:49.462Z",
+     "id": "run-phase-k.20",
+     "l": "2026-12-23T05:49:19.77Z",
+     "status": "closed"
+    },
+    {
+     "assignee": "apyr",
+     "f": "2026-12-23T05:16:58.686Z",
+     "id": "run-phase-k.20",
+     "l": "2026-12-23T05:19:46.143Z",
+     "status": "in_progress"
+    },
+    {
+     "assignee": null,
+     "f": "2026-12-23T05:14:09.644Z",
+     "id": "run-phase-k.20",
+     "l": "2026-12-23T05:16:58.628Z",
+     "status": "open"
+    }
+   ]
+  },
+  "run-phase-k.21": {
+   "title": "template store-postgres and store-mysql gain a hexide-testing dev-dependency that nothing uses",
+   "description": "template/crates/store-postgres/Cargo.toml:27 and template/crates/store-mysql/Cargo.toml:27 add hexide-testing.workspace = true; grep of template/crates/store-postgres and store-mysql finds no hexide_testing use. An unused dev-dependency in generated projects. Fix: remove both lines (net -2); re-add when a test needs it.",
+   "status": "closed",
+   "close_reason": "declined: invalid. Both stores include the shared schema/tests/support/tbls.rs, which imports hexide_testing; removing the dev-dep breaks the generated build with E0432 (runt, reproduced)",
+   "type": "task",
+   "labels": [
+    "phase-k",
+    "stage:finding"
+   ],
+   "claimed_by": "runt",
+   "started_at": "2026-12-23T05:47:58Z",
+   "closed_at": "2026-12-23T05:49:03Z",
+   "history": [
+    {
+     "assignee": "runt",
+     "f": "2026-12-23T05:49:02.701Z",
+     "id": "run-phase-k.21",
+     "l": "2026-12-23T05:49:19.77Z",
+     "status": "closed"
+    },
+    {
+     "assignee": "runt",
+     "f": "2026-12-23T05:47:57.902Z",
+     "id": "run-phase-k.21",
+     "l": "2026-12-23T05:48:38.733Z",
+     "status": "in_progress"
+    },
+    {
+     "assignee": null,
+     "f": "2026-12-23T05:47:28.453Z",
+     "id": "run-phase-k.21",
+     "l": "2026-12-23T05:47:44.275Z",
+     "status": "open"
+    }
+   ]
+  },
+  "run-phase-k.22": {
+   "title": "sqlite architecture still says dev-dependency edges only and no production storage deadline changes, but test-util swaps SQLITE_WRITER_REPLY_TIMEOUT to the 1800 s HANG_GUARD",
+   "description": "docs/sc-runtime-db-sqlite/architecture.md:252-255 ('through dev-dependency edges only ... No production storage deadline changes') conflicts with crates/sc-runtime-db-sqlite/src/lib.rs:27-30 (test-util: 10 s -> HANG_GUARD) and the optional normal hexide-testing edge; line 176 already documents the feature. Fix: reword 252-255 to say test-util replaces the writer reply deadline and adds an optional normal dependency enabled only by test-util.",
+   "status": "closed",
+   "close_reason": "Fixed in 36b300c6916bad83e65f37aaa33bd7c6b282b48e on phase-k: architecture.md lines 252-257 now say test-util replaces the 10 s writer reply deadline with HANG_GUARD, through an optional normal hexide-testing dependency enabled only by test-util. Docs only, no code.",
+   "type": "task",
+   "labels": [
+    "phase-k",
+    "stage:finding"
+   ],
+   "claimed_by": "hex-arch-1",
+   "started_at": "2026-12-23T05:47:58Z",
+   "closed_at": "2026-12-23T05:48:09Z",
+   "history": [
+    {
+     "assignee": "hex-arch-1",
+     "f": "2026-12-23T05:48:08.964Z",
+     "id": "run-phase-k.22",
+     "l": "2026-12-23T05:49:19.77Z",
+     "status": "closed"
+    },
+    {
+     "assignee": "hex-arch-1",
+     "f": "2026-12-23T05:47:58.349Z",
+     "id": "run-phase-k.22",
+     "l": "2026-12-23T05:47:58.349Z",
+     "status": "in_progress"
+    },
+    {
+     "assignee": null,
+     "f": "2026-12-23T05:47:29.065Z",
+     "id": "run-phase-k.22",
+     "l": "2026-12-23T05:47:57.902Z",
+     "status": "open"
+    }
+   ]
+  },
+  "run-phase-k.3": {
+   "title": "hotfix plan: guard-swap negative controls cost 1800 s each; no cheaper proof is named",
+   "description": "Designs in .sc/qa-log/phase-k-test-redesign.json (e.g. B6 'Hang regression -> guard panic at 1800s (liveness only)', most await_guarded/recv_guarded swap entries) name a planted hang as the negative control, and the child beads require 'a planted negative run once and cited' per changed test. hexide-testing 0.1.0 fixes HANG_GUARD = 1800 s (src/lib.rs:26) and HangGuard::new() takes no duration, so each such control is a 30-minute abort across ~100 sites, or it is silently skipped. Fix: name ONE shared proof per wrapper (await_guarded, recv_guarded, HangGuard, child) in a single test, mark per-site swap entries 'guard swap, control = shared', and require planted negatives only for behavioural redesigns (classes b/c/d with an assertion). About +10 lines of bead text.",
+   "status": "closed",
+   "close_reason": "agreed: negatives only for behavioural redesigns; guard swaps use shared hexide-testing proof; noted on all children",
+   "type": "task",
+   "labels": [
+    "phase-k",
+    "stage:finding"
+   ],
+   "claimed_by": null,
+   "started_at": null,
+   "closed_at": "2026-12-23T00:14:23Z",
+   "history": [
+    {
+     "assignee": null,
+     "f": "2026-12-23T00:24:46.972Z",
+     "id": "run-phase-k.3",
+     "l": "2026-12-23T05:49:19.77Z",
+     "status": "closed"
+    }
+   ]
+  },
+  "run-phase-k.4": {
+   "title": "hotfix plan: parity.rs JS-side timers not reviewed though tests/parity.rs is named in run-eztf",
+   "description": "Design A11/A11b only covers the Rust side of template/crates/daemon/tests/parity.rs; the JSON's not_reviewed lists 'template ui/test/parity.mjs and the JS side of the parity timers' (not Rust, out of scope). run-eztf names tests/parity.rs as flaky-capable, and the node child it runs may hold its own timers, so the claim 'parity.rs is deterministic' is unproven. Fix: add a review of ui/test/parity.mjs (and the desktop harness bounds already fixed in 4b374cb) to run-phase-k.waves-wave_1.a4 or state in run-eztf that JS timers are out of scope. About +1 bead line.",
+   "status": "closed",
+   "close_reason": "parity.mjs added to run-4mmj.4 scope and paths",
+   "type": "task",
+   "labels": [
+    "phase-k",
+    "stage:finding"
+   ],
+   "claimed_by": null,
+   "started_at": null,
+   "closed_at": "2026-12-23T00:14:27Z",
+   "history": [
+    {
+     "assignee": null,
+     "f": "2026-12-23T00:24:46.972Z",
+     "id": "run-phase-k.4",
+     "l": "2026-12-23T05:49:19.77Z",
+     "status": "closed"
+    }
+   ]
+  },
+  "run-phase-k.5": {
+   "title": "hotfix plan: B24 sites outside crates/sc-runtime/src/tests/* have no owning child",
+   "description": "Design B24 (class b, await_guarded swaps) lists crates/sc-runtime/src/router/instrument_router_tests.rs, router.rs tests, builder.rs tests and testing.rs tests, but run-phase-k.waves-wave_1.b6 owns only crates/sc-runtime/src/tests/*, crates/sc-runtime/tests/* and sc-transport tests; run-phase-k.waves-wave_1.b1 is mechanical-only. Those swaps would be done by nobody or by a dev outside 'only the files listed are yours'. Fix: add those four files to run-phase-k.waves-wave_1.b6's list. About +1 bead line.",
+   "status": "closed",
+   "close_reason": "four files added to run-r1wp.6",
+   "type": "task",
+   "labels": [
+    "phase-k",
+    "stage:finding"
+   ],
+   "claimed_by": null,
+   "started_at": null,
+   "closed_at": "2026-12-23T00:14:28Z",
+   "history": [
+    {
+     "assignee": null,
+     "f": "2026-12-23T00:24:46.972Z",
+     "id": "run-phase-k.5",
+     "l": "2026-12-23T05:49:19.77Z",
+     "status": "closed"
+    }
+   ]
+  },
+  "run-phase-k.6": {
+   "title": "hotfix plan: file ownership overlaps between children, not serialized",
+   "description": "(1) run-phase-k.waves-wave_1.a1 (A0) edits the #[path] hang_guard mods in daemon/src/lib.rs:6-8 and main.rs:11-13 and parity/bridge_parity, while run-phase-k.waves-wave_1.a3 owns main.rs and has no blocks edge on .1 (only .2/.4/.5 are blocked by .1). (2) run-phase-k.waves-wave_1.b1 and run-phase-k.waves-wave_1.b6 both touch crates/sc-runtime/src/constants.rs:63 and tests/common/mod.rs (re-export of HANG_GUARD) and .6 is not blocked by r1wp.1. (3) Every pattern child is told to 'add hexide-testing dev-dep and extend boundaries/*.toml' while also 'only the files listed are yours': siblings .2/.3/.4 all edit template/crates/daemon/Cargo.toml and boundaries, and r1wp.1/.3 both edit crates/monty-invoke/Cargo.toml. Fix: add blocks edges .1->.3 and r1wp.1->r1wp.6, and give manifest/boundaries wiring to A0/B0 only (A0's notes say it already wired the template workspace). About +3 dep edges.",
+   "status": "closed",
+   "close_reason": "edges 4mmj.1->.3, r1wp.1->.6 added; manifest/boundary wiring moved to single owner run-r1wp.7 (k-W), which blocks all pattern beads",
+   "type": "task",
+   "labels": [
+    "phase-k",
+    "stage:finding"
+   ],
+   "claimed_by": null,
+   "started_at": null,
+   "closed_at": "2026-12-23T00:14:32Z",
+   "history": [
+    {
+     "assignee": null,
+     "f": "2026-12-23T00:24:46.972Z",
+     "id": "run-phase-k.6",
+     "l": "2026-12-23T05:49:19.77Z",
+     "status": "closed"
+    }
+   ]
+  },
+  "run-phase-k.7": {
+   "title": "hotfix plan: run-phase-k.waves-wave_1.b5 text contradicts design B21 on pause()/resume()",
+   "description": "run-phase-k.waves-wave_1.b5 title says 'no pause/resume around native ops'; design B21 (sqlite tests/errors.rs) says the surrounding tokio::time::pause()/resume() is fine (no timers) and only recv_guarded changes. A dev following the bead will rewrite a test the design says to keep. Fix: align the bead text to the design (or the design to the bead). About +1 line.",
+   "status": "closed",
+   "close_reason": "bead aligned to design B21: pause/resume kept",
+   "type": "task",
+   "labels": [
+    "phase-k",
+    "stage:finding"
+   ],
+   "claimed_by": null,
+   "started_at": null,
+   "closed_at": "2026-12-23T00:14:34Z",
+   "history": [
+    {
+     "assignee": null,
+     "f": "2026-12-23T00:24:46.972Z",
+     "id": "run-phase-k.7",
+     "l": "2026-12-23T05:49:19.77Z",
+     "status": "closed"
+    }
+   ]
+  },
+  "run-phase-k.8": {
+   "title": "hexide-testing 0.2.0: output_guarded hang path kills only the child on unix (kill_tree), so a hung child with descendants waits a second 1800 s",
+   "description": "randlee/hexide PR #24 at 3629ef8, crates/hexide-testing/src/lib.rs output_within/kill_tree: on a hang unix runs 'kill -KILL <pid>' (child only) while Windows runs 'taskkill /T /F' (tree); the function is named kill_tree. If the hung child has spawned descendants that hold stdout/stderr, readers then block on join_within(reader_guard=HANG_GUARD) for another 1800 s and the test fails with the reader-guard message, not the hang message, leaving the descendants running. Documented only for the normal-exit case. Fix: kill the process group on unix (spawn with process_group(0) and kill -KILL -<pgid>) or rename kill_tree and document the 2x bound. About +6 lines. Non-blocking.",
+   "status": "closed",
+   "close_reason": "fixed in randlee/hexide#24 428faf1: unix process_group(0) + kill -KILL -- -pgid; test asserts hang message and descendant gone; CI Rust tests green",
+   "type": "task",
+   "labels": [
+    "phase-k",
+    "stage:finding"
+   ],
+   "claimed_by": null,
+   "started_at": null,
+   "closed_at": "2026-12-23T00:34:24Z",
+   "history": [
+    {
+     "assignee": null,
+     "f": "2026-12-23T00:34:24.229Z",
+     "id": "run-phase-k.8",
+     "l": "2026-12-23T05:49:19.77Z",
+     "status": "closed"
+    },
+    {
+     "assignee": null,
+     "f": "2026-12-23T00:27:21.693Z",
+     "id": "run-phase-k.8",
+     "l": "2026-12-23T00:34:20.634Z",
+     "status": "open"
+    }
+   ]
+  },
+  "run-phase-k.9": {
+   "title": "hotfix plan: file-overlap serialization edges recorded on .6 are absent from the live graph (b7 and b8 unordered against pattern beads)",
+   "description": "run-phase-k.6 was closed with 'edges 4mmj.1->.3, r1wp.1->.6 added; manifest/boundary wiring moved to single owner k-W (b7), which blocks all pattern beads'. At origin/phase-k 339110e and live beads, a3 and b6 have only a parent-child edge, b7 blocks nothing, and b8 (edits every Cargo.toml) depends only on run-phase-k.2, with no edge to b7 or the pattern beads (C13/C16, parallel-work rule 9). The a1->a3 and b1->b6 edges are moot now that a1 and b1 are closed. Open risk: b8 and the in-progress pattern beads (a2-a4, b3-b6) edit shared manifests concurrently with b7. Fix: add blocks b7->b8 and each in-progress pattern bead that still edits a Cargo.toml -> b8, or state on b8 that it runs after wave freeze.",
+   "status": "closed",
+   "close_reason": "Ruled by run-lead: b8 runs on integrated phase-k after all dev merges, before freeze (stated on b8 and in its ATM task); no dependency edges per Rand 'Don't block work with artificial gates'. Cargo.toml overlaps resolve at integration merges.",
+   "type": "task",
+   "labels": [
+    "phase-k",
+    "stage:finding"
+   ],
+   "claimed_by": null,
+   "started_at": null,
+   "closed_at": "2026-12-23T02:29:51Z",
+   "history": [
+    {
+     "assignee": null,
+     "f": "2026-12-23T02:29:51.951Z",
+     "id": "run-phase-k.9",
+     "l": "2026-12-23T05:49:19.77Z",
+     "status": "closed"
+    },
+    {
+     "assignee": null,
+     "f": "2026-12-23T02:28:45.458Z",
+     "id": "run-phase-k.9",
+     "l": "2026-12-23T02:29:49.97Z",
+     "status": "open"
+    }
+   ]
+  },
+  "run-phase-k.phase_end-architect_final_review": {
+   "title": "Architect final review",
+   "description": "",
+   "status": "closed",
+   "close_reason": "Phase-k final review at d67574b: no open findings, no fix beads; generation gate passed on both halves. .13 is partial (invoke entry, live grandchild). Overages carried unchanged. Report /Users/randlee/github/sc-runtime-worktrees/hexide-report/phase-k/site/reports/v0.1.30/hexide-bd-lite/phase-k/phase-end/architect.json (schema OK).",
+   "type": "task",
+   "labels": [
+    "phase-k",
+    "stage:triage"
+   ],
+   "claimed_by": "hex-arch-1",
+   "started_at": "2026-12-23T05:43:15Z",
+   "closed_at": "2026-12-23T05:43:36Z",
+   "history": [
+    {
+     "assignee": "hex-arch-1",
+     "f": "2026-12-23T05:43:36.279Z",
+     "id": "run-phase-k.phase_end-architect_final_review",
+     "l": "2026-12-23T05:49:19.77Z",
+     "status": "closed"
+    },
+    {
+     "assignee": "hex-arch-1",
+     "f": "2026-12-23T05:43:15.121Z",
+     "id": "run-phase-k.phase_end-architect_final_review",
+     "l": "2026-12-23T05:43:32.46Z",
+     "status": "in_progress"
+    },
+    {
+     "assignee": "hex-arch-1",
+     "f": "2026-12-23T05:22:37.778Z",
+     "id": "run-phase-k.phase_end-architect_final_review",
+     "l": "2026-12-23T05:43:13.497Z",
+     "status": "open"
+    }
+   ]
+  },
+  "run-phase-k.phase_end-complete_pr": {
+   "title": "Complete PR to base",
+   "description": "",
+   "status": "open",
+   "close_reason": "",
+   "type": "task",
+   "labels": [
+    "phase-k",
+    "stage:land"
+   ],
+   "claimed_by": "run-lead",
+   "started_at": null,
+   "closed_at": null,
+   "history": [
+    {
+     "assignee": "run-lead",
+     "f": "2026-12-23T05:22:37.778Z",
+     "id": "run-phase-k.phase_end-complete_pr",
+     "l": "2026-12-23T05:49:19.77Z",
+     "status": "open"
+    }
+   ]
+  },
+  "run-phase-k.phase_end-create_pr": {
+   "title": "Open phase PR",
+   "description": "",
+   "status": "closed",
+   "close_reason": "PR #521 opened",
+   "type": "task",
+   "labels": [
+    "phase-k",
+    "stage:land"
+   ],
+   "claimed_by": "run-lead",
+   "started_at": null,
+   "closed_at": "2026-12-23T05:43:08Z",
+   "history": [
+    {
+     "assignee": "run-lead",
+     "f": "2026-12-23T05:43:07.863Z",
+     "id": "run-phase-k.phase_end-create_pr",
+     "l": "2026-12-23T05:49:19.77Z",
+     "status": "closed"
+    },
+    {
+     "assignee": "run-lead",
+     "f": "2026-12-23T05:22:37.778Z",
+     "id": "run-phase-k.phase_end-create_pr",
+     "l": "2026-12-23T05:43:07.077Z",
+     "status": "open"
+    }
+   ]
+  },
+  "run-phase-k.phase_end-findings_audit": {
+   "title": "Findings audit",
+   "description": "",
+   "status": "closed",
+   "close_reason": "Closed",
+   "type": "task",
+   "labels": [
+    "phase-k",
+    "stage:findings-audit"
+   ],
+   "claimed_by": "run-qa",
+   "started_at": "2026-12-23T05:47:44Z",
+   "closed_at": "2026-12-23T05:48:10Z",
+   "history": [
+    {
+     "assignee": "run-qa",
+     "f": "2026-12-23T05:48:10.521Z",
+     "id": "run-phase-k.phase_end-findings_audit",
+     "l": "2026-12-23T05:49:19.77Z",
+     "status": "closed"
+    },
+    {
+     "assignee": "run-qa",
+     "f": "2026-12-23T05:47:44.275Z",
+     "id": "run-phase-k.phase_end-findings_audit",
+     "l": "2026-12-23T05:48:08.964Z",
+     "status": "in_progress"
+    },
+    {
+     "assignee": "run-qa",
+     "f": "2026-12-23T05:22:37.778Z",
+     "id": "run-phase-k.phase_end-findings_audit",
+     "l": "2026-12-23T05:47:36.858Z",
+     "status": "open"
+    }
+   ]
+  },
+  "run-phase-k.phase_end-fixes_re_review": {
+   "title": "Re-review integration fixes",
+   "description": "",
+   "status": "in_progress",
+   "close_reason": "",
+   "type": "task",
+   "labels": [
+    "phase-k",
+    "stage:qa"
+   ],
+   "claimed_by": "run-qa",
+   "started_at": "2026-12-23T05:48:39Z",
+   "closed_at": null,
+   "history": [
+    {
+     "assignee": "run-qa",
+     "f": "2026-12-23T05:48:38.733Z",
+     "id": "run-phase-k.phase_end-fixes_re_review",
+     "l": "2026-12-23T05:49:19.77Z",
+     "status": "in_progress"
+    },
+    {
+     "assignee": "run-qa",
+     "f": "2026-12-23T05:22:37.778Z",
+     "id": "run-phase-k.phase_end-fixes_re_review",
+     "l": "2026-12-23T05:48:33.836Z",
+     "status": "open"
+    }
+   ]
+  },
+  "run-phase-k.phase_end-hexide_retrospective": {
+   "title": "Hexide retrospective",
+   "description": "",
+   "status": "in_progress",
+   "close_reason": "",
+   "type": "task",
+   "labels": [
+    "phase-k",
+    "stage:review"
+   ],
+   "claimed_by": "hex-arch-1",
+   "started_at": "2026-12-23T05:48:34Z",
+   "closed_at": null,
+   "history": [
+    {
+     "assignee": "hex-arch-1",
+     "f": "2026-12-23T05:48:33.836Z",
+     "id": "run-phase-k.phase_end-hexide_retrospective",
+     "l": "2026-12-23T05:49:19.77Z",
+     "status": "in_progress"
+    },
+    {
+     "assignee": "hex-arch-1",
+     "f": "2026-12-23T05:22:37.778Z",
+     "id": "run-phase-k.phase_end-hexide_retrospective",
+     "l": "2026-12-23T05:48:10.521Z",
+     "status": "open"
+    }
+   ]
+  },
+  "run-phase-k.phase_end-land_stack": {
+   "title": "Land stack",
+   "description": "",
+   "status": "closed",
+   "close_reason": "final gate green at d67574b",
+   "type": "task",
+   "labels": [
+    "phase-k",
+    "stage:land"
+   ],
+   "claimed_by": "run-lead",
+   "started_at": null,
+   "closed_at": "2026-12-23T05:42:53Z",
+   "history": [
+    {
+     "assignee": "run-lead",
+     "f": "2026-12-23T05:42:53.449Z",
+     "id": "run-phase-k.phase_end-land_stack",
+     "l": "2026-12-23T05:49:19.77Z",
+     "status": "closed"
+    },
+    {
+     "assignee": "run-lead",
+     "f": "2026-12-23T05:22:37.778Z",
+     "id": "run-phase-k.phase_end-land_stack",
+     "l": "2026-12-23T05:34:26.381Z",
+     "status": "open"
+    }
+   ]
+  },
+  "run-phase-k.phase_end-phase_review": {
+   "title": "Phase-end review",
+   "description": "",
+   "status": "closed",
+   "close_reason": "Closed",
+   "type": "task",
+   "labels": [
+    "phase-k",
+    "stage:qa"
+   ],
+   "claimed_by": "run-qa",
+   "started_at": "2026-12-23T05:43:32Z",
+   "closed_at": "2026-12-23T05:47:37Z",
+   "history": [
+    {
+     "assignee": "run-qa",
+     "f": "2026-12-23T05:47:36.858Z",
+     "id": "run-phase-k.phase_end-phase_review",
+     "l": "2026-12-23T05:49:19.77Z",
+     "status": "closed"
+    },
+    {
+     "assignee": "run-qa",
+     "f": "2026-12-23T05:43:32.46Z",
+     "id": "run-phase-k.phase_end-phase_review",
+     "l": "2026-12-23T05:47:29.065Z",
+     "status": "in_progress"
+    },
+    {
+     "assignee": "run-qa",
+     "f": "2026-12-23T05:22:37.778Z",
+     "id": "run-phase-k.phase_end-phase_review",
+     "l": "2026-12-23T05:43:15.121Z",
+     "status": "open"
+    }
+   ]
+  },
+  "run-phase-k.phase_end-stop_phase": {
+   "title": "Stop phase",
+   "description": "",
+   "status": "open",
+   "close_reason": "",
+   "type": "task",
+   "labels": [
+    "phase-k",
+    "stage:land"
+   ],
+   "claimed_by": "run-lead",
+   "started_at": null,
+   "closed_at": null,
+   "history": [
+    {
+     "assignee": "run-lead",
+     "f": "2026-12-23T05:22:37.778Z",
+     "id": "run-phase-k.phase_end-stop_phase",
+     "l": "2026-12-23T05:49:19.77Z",
+     "status": "open"
+    }
+   ]
+  },
+  "run-phase-k.plan": {
+   "title": "hotfix-plan",
+   "description": "Assignee: hex-arch-1 (hexide-bd-architect).\nIssues:\n- template_tests (clear): A: template tests deterministic on hexide-testing\n- crate_tests (clear): B: sc-runtime crate tests on hexide-testing, local helpers deleted\n",
+   "status": "closed",
+   "close_reason": "split into 8 pattern beads",
+   "type": "task",
+   "labels": [
+    "phase-k",
+    "stage:plan"
+   ],
+   "claimed_by": null,
+   "started_at": null,
+   "closed_at": "2026-12-23T00:00:49Z",
+   "history": [
+    {
+     "assignee": "",
+     "f": "2026-12-23T00:37:21.882Z",
+     "id": "run-phase-k.plan",
+     "l": "2026-12-23T05:49:19.77Z",
+     "status": "closed"
+    }
+   ]
+  },
+  "run-phase-k.plan-crates": {
+   "title": "B: sc-runtime crate tests on hexide-testing, local helpers deleted",
+   "description": "run-eztf part B (owner may cut; keep separate). sc-runtime crates' own timing/process tests switch to hexide-testing; delete local HANG_GUARD/clock helpers (e.g. crates/sc-runtime constants::HANG_GUARD). Same no-sleep/real-time/polling rule and planted-hang negative controls.",
+   "status": "closed",
+   "close_reason": "finalize: crates work split into wave-1 dev beads under run-q4ur.waves-wave_1 (pattern beads, disjoint files)",
+   "type": "task",
+   "labels": [
+    "phase-k",
+    "stage:dev"
+   ],
+   "claimed_by": "runt",
+   "started_at": "2026-12-22T23:52:08Z",
+   "closed_at": "2026-12-23T00:20:24Z",
+   "history": [
+    {
+     "assignee": "runt",
+     "f": "2026-12-23T00:37:21.882Z",
+     "id": "run-phase-k.plan-crates",
+     "l": "2026-12-23T05:49:19.77Z",
+     "status": "closed"
+    }
+   ]
+  },
+  "run-phase-k.plan-finalize": {
+   "title": "hotfix-plan-finalize",
+   "description": "Assignee: hex-arch-1. Settle plan-review findings and pour the plan's dev work.",
+   "status": "closed",
+   "close_reason": "Finalized by pyr (absorbed from hex-arch-1): findings .3-.8 dispositioned; root run-phase-k with phase/integration_branch metadata, stack ledger, hexide-waves wave_1, 11 wave-1 dev beads with disjoint paths and edges (A0/B0 -> k-W -> pattern beads; run-phase-k.2 hexide-testing 0.2.0 -> k-W); plan index committed phase-k 2402d6e; atm-bd verify --phase k valid.",
+   "type": "task",
+   "labels": [
+    "phase-k",
+    "stage:triage"
+   ],
+   "claimed_by": "pyr",
+   "started_at": null,
+   "closed_at": "2026-12-23T00:34:37Z",
+   "history": [
+    {
+     "assignee": "pyr",
+     "f": "2026-12-23T00:42:21.565Z",
+     "id": "run-phase-k.plan-finalize",
+     "l": "2026-12-23T05:49:19.77Z",
+     "status": "closed"
+    }
+   ]
+  },
+  "run-phase-k.plan-review": {
+   "title": "hotfix-plan-review",
+   "description": "Assignee: run-qa. Review the hot-fix plan in hotfix_plan.",
+   "status": "closed",
+   "close_reason": "Closed",
+   "type": "task",
+   "labels": [
+    "phase-k",
+    "stage:qa"
+   ],
+   "claimed_by": "run-qa",
+   "started_at": "2026-12-23T00:05:17Z",
+   "closed_at": "2026-12-23T02:28:56Z",
+   "history": [
+    {
+     "assignee": "run-qa",
+     "f": "2026-12-23T00:42:21.565Z",
+     "id": "run-phase-k.plan-review",
+     "l": "2026-12-23T05:49:19.77Z",
+     "status": "closed"
+    },
+    {
+     "assignee": "run-qa",
+     "f": "2026-12-23T02:22:20.351Z",
+     "id": "run-phase-k.plan-review",
+     "l": "2026-12-23T02:28:56.226Z",
+     "status": "in_progress"
+    },
+    {
+     "assignee": "run-qa",
+     "f": "2026-12-23T02:22:10.006Z",
+     "id": "run-phase-k.plan-review",
+     "l": "2026-12-23T02:22:10.006Z",
+     "status": "open"
+    }
+   ]
+  },
+  "run-phase-k.plan-template": {
+   "title": "A: template tests deterministic on hexide-testing",
+   "description": "run-eztf part A. Template adds hexide-testing 0.1.0 (crates.io) as a workspace dev-dependency; every generated timing/process test (incl. the 11 tests beads-cache skips by name, listed in run-eztf) uses its virtual clock (Now/Wait/virtual_time), recv_guarded/await_guarded, HANG_GUARD, child, or tokio paused clock for async: no sleeps, real time or polling. Verify each claim first; a test needing only a real DB/listener with no timing dependence stays. Each redesigned test gets a planted-hang negative control. pyr attaches per-test designs.",
+   "status": "closed",
+   "close_reason": "finalize: template work split into wave-1 dev beads under run-q4ur.waves-wave_1 (pattern beads, disjoint files)",
+   "type": "task",
+   "labels": [
+    "phase-k",
+    "stage:dev"
+   ],
+   "claimed_by": "runs",
+   "started_at": "2026-12-22T23:52:25Z",
+   "closed_at": "2026-12-23T00:20:20Z",
+   "history": [
+    {
+     "assignee": "runs",
+     "f": "2026-12-23T00:37:21.882Z",
+     "id": "run-phase-k.plan-template",
+     "l": "2026-12-23T05:49:19.77Z",
+     "status": "closed"
+    }
+   ]
+  },
+  "run-phase-k.stack": {
+   "title": "phase-k stack ledger",
+   "description": "Stack ledger for hot-fix phase k: trunk phase-k, lands into develop.",
+   "status": "open",
+   "close_reason": "",
+   "type": "task",
+   "labels": [
+    "phase-k"
+   ],
+   "claimed_by": null,
+   "started_at": null,
+   "closed_at": null,
+   "history": [
+    {
+     "assignee": null,
+     "f": "2026-12-23T00:24:46.972Z",
+     "id": "run-phase-k.stack",
+     "l": "2026-12-23T05:49:19.77Z",
+     "status": "open"
+    }
+   ]
+  },
+  "run-phase-k.waves-wave_1": {
+   "title": "Wave 1",
+   "description": "",
+   "status": "closed",
+   "close_reason": "all wave-1 work, reviews, triage and report closed",
+   "type": "task",
+   "labels": [
+    "phase-k",
+    "stage:wave"
+   ],
+   "claimed_by": "run-lead",
+   "started_at": null,
+   "closed_at": "2026-12-23T05:43:13Z",
+   "history": [
+    {
+     "assignee": "",
+     "f": "2026-12-23T05:43:13.497Z",
+     "id": "run-phase-k.waves-wave_1",
+     "l": "2026-12-23T05:49:19.77Z",
+     "status": "closed"
+    },
+    {
+     "assignee": "",
+     "f": "2026-12-23T00:28:54.663Z",
+     "id": "run-phase-k.waves-wave_1",
+     "l": "2026-12-23T05:43:07.863Z",
+     "status": "open"
+    },
+    {
+     "assignee": "run-lead",
+     "f": "2026-12-23T00:24:46.972Z",
+     "id": "run-phase-k.waves-wave_1",
+     "l": "2026-12-23T00:27:21.693Z",
+     "status": "open"
+    }
+   ]
+  },
+  "run-phase-k.waves-wave_1.10": {
+   "title": "k-fix smoke teardown test: bound the grandchild pid read",
+   "description": "Finding run-phase-k.16. tests/unit/generation/test_smoke_driver_teardown.py:48: move int(driver.stdout.readline()) inside the try/finally and read it under HANG_GUARD (selectors or a reader thread with a bounded join). On expiry, killpg the group and fail with a message. No sleeps or polling loops. Planted negative: a leader that never prints the pid -> the test fails within the guard and leaves no process group. Gates: just lint plus that test file. line_budget 0.",
+   "status": "closed",
+   "close_reason": "fixed at 1b20847 by apyr (.16)",
+   "type": "task",
+   "labels": [
+    "phase-k",
+    "stage:dev",
+    "stage:wave"
+   ],
+   "claimed_by": "apyr",
+   "started_at": null,
+   "closed_at": "2026-12-23T05:18:53Z",
+   "history": [
+    {
+     "assignee": "apyr",
+     "f": "2026-12-23T05:18:52.948Z",
+     "id": "run-phase-k.waves-wave_1.10",
+     "l": "2026-12-23T05:49:19.77Z",
+     "status": "closed"
+    },
+    {
+     "assignee": "apyr",
+     "f": "2026-12-23T05:04:50.552Z",
+     "id": "run-phase-k.waves-wave_1.10",
+     "l": "2026-12-23T05:18:50.532Z",
+     "status": "open"
+    },
+    {
+     "assignee": "runl",
+     "f": "2026-12-23T05:04:31.397Z",
+     "id": "run-phase-k.waves-wave_1.10",
+     "l": "2026-12-23T05:04:48.617Z",
+     "status": "open"
+    }
+   ]
+  },
+  "run-phase-k.waves-wave_1.11": {
+   "title": "k-fix sqlite test-util comments: optional test-util edge, not dev-only",
+   "description": "Finding run-phase-k.17. Correct boundaries/sc-runtime-db-sqlite/sc-runtime-db-sqlite.toml:24 and docs/sc-runtime-db-sqlite/architecture.md:176 from 'dev-only' to 'optional dependency enabled by the test-util feature'. State that test-util swaps SQLITE_WRITER_REPLY_TIMEOUT to HANG_GUARD (lib.rs:27-30) and is for tests only. Comments and docs only. Gates: just lint. line_budget 0.",
+   "status": "closed",
+   "close_reason": "fixed at afe76ea by runl (.17)",
+   "type": "task",
+   "labels": [
+    "phase-k",
+    "stage:dev",
+    "stage:wave"
+   ],
+   "claimed_by": "runl",
+   "started_at": null,
+   "closed_at": "2026-12-23T05:18:54Z",
+   "history": [
+    {
+     "assignee": "runl",
+     "f": "2026-12-23T05:18:54.389Z",
+     "id": "run-phase-k.waves-wave_1.11",
+     "l": "2026-12-23T05:49:19.77Z",
+     "status": "closed"
+    },
+    {
+     "assignee": "runl",
+     "f": "2026-12-23T05:04:46.588Z",
+     "id": "run-phase-k.waves-wave_1.11",
+     "l": "2026-12-23T05:18:52.948Z",
+     "status": "open"
+    }
+   ]
+  },
+  "run-phase-k.waves-wave_1.12": {
+   "title": "k-fix sqlite test-util: name the generated crates' dev edges",
+   "description": "Finding run-phase-k.18. Correct crates/sc-runtime-db-sqlite/Cargo.toml:20 and docs/sc-runtime-db-sqlite/architecture.md:233. Test-util is enabled by this package's own dev self-edge AND by the generated crates' dev edges (template daemon, cli, service and store-sqlite Cargo.toml). Say that it replaces the writer reply timeout and the reader deadlines in those test builds. Comments and docs only; coordinate wording with runl's run-phase-k.waves-wave_1.11 (.17), which edits the same topic in the boundary manifest and architecture.md:176. Gates: just lint. line_budget 0.",
+   "status": "closed",
+   "close_reason": "1928c458279a467cbcfbf2a3fad7b5e9d353b6ce on phase-k. Named four generated SQLite dev dependencies and deadlines. Verified manifest semantics unchanged, all four edges present. just lint 17 + supply-chain PASS at 982c615.",
+   "type": "task",
+   "labels": [
+    "phase-k",
+    "stage:dev",
+    "stage:wave"
+   ],
+   "claimed_by": "apyr",
+   "started_at": null,
+   "closed_at": "2026-12-23T05:19:46Z",
+   "history": [
+    {
+     "assignee": "apyr",
+     "f": "2026-12-23T05:19:46.143Z",
+     "id": "run-phase-k.waves-wave_1.12",
+     "l": "2026-12-23T05:49:19.77Z",
+     "status": "closed"
+    },
+    {
+     "assignee": "apyr",
+     "f": "2026-12-23T05:17:07.811Z",
+     "id": "run-phase-k.waves-wave_1.12",
+     "l": "2026-12-23T05:19:07.575Z",
+     "status": "open"
+    }
+   ]
+  },
+  "run-phase-k.waves-wave_1.13": {
+   "title": "k-fix observability dependency script: one helper version, required workspace helper",
+   "description": "Finding run-phase-k.20. scripts/check_observability_dependencies.py: build workspace_expected (:84) from TESTING_VERSION (:34); make workspace_helper required; delete :98-100 and the conditional comparison at :102; adjust the unit tests that omit workspace_helper. Planted negative: a dev edge that isn't {workspace: true}, or a workspace spec at the wrong version, still fails. Gates: just lint plus the script's tests. Script budget about -5 lines; no crate production change.",
+   "status": "closed",
+   "close_reason": "982c6159d8a03a1f72471678bfa1d4ccab0d7555 on phase-k. Required workspace helper, one version constant. 14 tests and seven-SDK checker PASS. In-memory sc-config mutations rejected direct dev dependency and wrong workspace version. just lint 17 + supply-chain PASS.",
+   "type": "task",
+   "labels": [
+    "phase-k",
+    "stage:dev",
+    "stage:wave"
+   ],
+   "claimed_by": "apyr",
+   "started_at": null,
+   "closed_at": "2026-12-23T05:19:49Z",
+   "history": [
+    {
+     "assignee": "apyr",
+     "f": "2026-12-23T05:19:49.462Z",
+     "id": "run-phase-k.waves-wave_1.13",
+     "l": "2026-12-23T05:49:19.77Z",
+     "status": "closed"
+    },
+    {
+     "assignee": "apyr",
+     "f": "2026-12-23T05:17:08.296Z",
+     "id": "run-phase-k.waves-wave_1.13",
+     "l": "2026-12-23T05:19:46.143Z",
+     "status": "open"
+    }
+   ]
+  },
+  "run-phase-k.waves-wave_1.5": {
+   "title": "k-fix records: hexide-testing 0.2 in NFR-CFG-0004, NFR-RT-0003 and sc-runtime architecture",
+   "description": "Findings run-phase-k.10, .11, .17. (1) .10: amend NFR-CFG-0004 (docs/sc-config/requirements.md:1469,1488: statement, rationale, acceptance criterion) so sc-config [dev-dependencies] are hexide-testing 0.2 (workspace) only, matching crates/sc-config/Cargo.toml:27-28; keep boundaries/sc-config/sc-config.toml in step. (2) .11: amend NFR-RT-0003 criterion 6 (docs/sc-runtime/staging/NFR-RT-0003/requirements.md:92,109-111) and docs/sc-runtime/architecture.md:28 to hexide-testing 0.2 with the tokio feature, optional, matching Cargo.toml:30 and scripts/check_observability_dependencies.py:84-107. Both records via req-author and judge-jev pass (standing rule). (3) .17: correct boundaries/sc-runtime-db-sqlite/sc-runtime-db-sqlite.toml:24 and docs/sc-runtime-db-sqlite/architecture.md:176 from 'dev-only' to 'optional dependency enabled by the test-util feature'; state that test-util swaps SQLITE_WRITER_REPLY_TIMEOUT to HANG_GUARD (lib.rs:27-30) and is for tests only. No code change. Gates: just lint plus the records/boundary checks. line_budget 0.",
+   "status": "closed",
+   "close_reason": "lead req-author agent did the fix: 9a1b0e0 (phase-k 5db408a); judge-jev pass",
+   "type": "task",
+   "labels": [
+    "phase-k",
+    "stage:dev",
+    "stage:wave"
+   ],
+   "claimed_by": "runt",
+   "started_at": null,
+   "closed_at": "2026-12-23T05:12:26Z",
+   "history": [
+    {
+     "assignee": "runt",
+     "f": "2026-12-23T05:12:25.759Z",
+     "id": "run-phase-k.waves-wave_1.5",
+     "l": "2026-12-23T05:49:19.77Z",
+     "status": "closed"
+    },
+    {
+     "assignee": "runt",
+     "f": "2026-12-23T05:04:45.918Z",
+     "id": "run-phase-k.waves-wave_1.5",
+     "l": "2026-12-23T05:12:20.024Z",
+     "status": "open"
+    },
+    {
+     "assignee": "apyr",
+     "f": "2026-12-23T05:04:17.969Z",
+     "id": "run-phase-k.waves-wave_1.5",
+     "l": "2026-12-23T05:04:31.397Z",
+     "status": "open"
+    }
+   ]
+  },
+  "run-phase-k.waves-wave_1.6": {
+   "title": "k-fix monty-invoke: prove the job deadline reaches the VM tracker",
+   "description": "Finding run-phase-k.12. engine.rs:51,92 set_max_feed_duration(deadline) is unasserted. Deterministic only: no tiny real-time deadline. Extract the tracker limits into a pure function of (job deadline, ResourceLimits) that engine.rs calls, and test that a job deadline yields max_feed_duration == that deadline (and that the smaller of the configured and job bounds wins, if that is the rule). Planted negative: drop the deadline from the function -> the test fails. Gates: just lint plus monty-invoke tests. line_budget +5 production in monty-invoke.",
+   "status": "closed",
+   "close_reason": "Fixed at d67574bc9a7d70f15bb4a0d868464da96972a083. Note: tracker_limits is tested directly rather than through State::run; engine construction and resume tightening call it as their only path, with no bypass. Planted negative (ignore job deadline) failed at expected Some(5s).",
+   "type": "task",
+   "labels": [
+    "phase-k",
+    "stage:dev",
+    "stage:wave"
+   ],
+   "claimed_by": "runl",
+   "started_at": "2026-12-23T05:11:08Z",
+   "closed_at": "2026-12-23T05:20:24Z",
+   "history": [
+    {
+     "assignee": "runl",
+     "f": "2026-12-23T05:20:23.828Z",
+     "id": "run-phase-k.waves-wave_1.6",
+     "l": "2026-12-23T05:49:19.77Z",
+     "status": "closed"
+    },
+    {
+     "assignee": "runl",
+     "f": "2026-12-23T05:11:08.233Z",
+     "id": "run-phase-k.waves-wave_1.6",
+     "l": "2026-12-23T05:19:49.462Z",
+     "status": "in_progress"
+    },
+    {
+     "assignee": "runl",
+     "f": "2026-12-23T05:04:47.169Z",
+     "id": "run-phase-k.waves-wave_1.6",
+     "l": "2026-12-23T05:10:30.204Z",
+     "status": "open"
+    },
+    {
+     "assignee": "runt",
+     "f": "2026-12-23T05:04:23.252Z",
+     "id": "run-phase-k.waves-wave_1.6",
+     "l": "2026-12-23T05:04:46.588Z",
+     "status": "open"
+    }
+   ]
+  },
+  "run-phase-k.waves-wave_1.7": {
+   "title": "k-fix sc-invoke: one deterministic end-to-end test that Job.timeout terminates the process",
+   "description": "Finding run-phase-k.13. Add one test through invoke() with a real child that blocks forever (e.g. reads stdin that never closes) under #[tokio::test(start_paused = true)]: with the runtime idle, tokio auto-advances to the job timeout, so the result is TimedOut and the child (and a grandchild, if the deleted contract test covered that) is gone. No sleeps or real-time waits; hold hexide_testing::HangGuard. Planted negative: ignore job.timeout in spec.rs:91 -> the test fails via the guard or the assertion. Gates: just lint plus sc-invoke tests. line_budget 0 production.",
+   "status": "closed",
+   "close_reason": "internal supervisor wiring fixed at 68480c84807ba4b82e3a086d6959be7e96293438; scoped fmt/clippy/tests pass and timeout mutation failed as expected; finding .13 remains partial for invoke entry and live-grandchild end-to-end",
+   "type": "task",
+   "labels": [
+    "phase-k",
+    "stage:dev",
+    "stage:wave"
+   ],
+   "claimed_by": "runt",
+   "started_at": "2026-12-23T05:06:07Z",
+   "closed_at": "2026-12-23T05:16:58Z",
+   "history": [
+    {
+     "assignee": "runt",
+     "f": "2026-12-23T05:16:58.33Z",
+     "id": "run-phase-k.waves-wave_1.7",
+     "l": "2026-12-23T05:49:19.77Z",
+     "status": "closed"
+    },
+    {
+     "assignee": "runt",
+     "f": "2026-12-23T05:06:07.457Z",
+     "id": "run-phase-k.waves-wave_1.7",
+     "l": "2026-12-23T05:16:28.838Z",
+     "status": "in_progress"
+    },
+    {
+     "assignee": "runt",
+     "f": "2026-12-23T05:04:47.611Z",
+     "id": "run-phase-k.waves-wave_1.7",
+     "l": "2026-12-23T05:06:07.012Z",
+     "status": "open"
+    },
+    {
+     "assignee": "apyr",
+     "f": "2026-12-23T05:04:25.282Z",
+     "id": "run-phase-k.waves-wave_1.7",
+     "l": "2026-12-23T05:04:47.169Z",
+     "status": "open"
+    }
+   ]
+  },
+  "run-phase-k.waves-wave_1.8": {
+   "title": "k-fix template cron: restore all() and run a process job hermetically",
+   "description": "Finding run-phase-k.14 (introduced by b10, hex-arch-1). In template/crates/daemon/src/cron.rs default_generated_cron_registers_process_runs_monty_and_logs_without_storing_output: (1) give the process-registration schedule input {\"source\":\"generated-daemon\"} and restore rows.iter().all(...). (2) Trigger a process job whose argv names a program that cannot exist (e.g. an absolute path under a tempdir that is never created): the trigger must fail with CRON.JOB_FAILED and a SpawnFailed message. That proves the daemon's ProcessInvoker is wired and runs, without python3 or any host program. Events then assert both runs (process failure + monty). Update tests/unit/generation/test_runtime_ecosystem_upgrade.py:403-409 if a test name changes. Planted negative: drop ProcessInvoker from open() -> add fails with CRON.INVALID_JOB. Gates: just lint plus the cron tests in a generated project with --features cron and that generation test. line_budget 0 production.",
+   "status": "closed",
+   "close_reason": "Landed on phase-k at 2637219fcaafcaeba0e22a26a9ea76a4c3e3ac4e (change a23d213). Fixes run-phase-k.14: all() restored, and a process job runs hermetically (missing program -> CRON.JOB_FAILED/SpawnFailed, outcome_kind SpawnFailed logged). Evidence: just lint green; generated sqlite-mcp project --features cron, cron:: 6/6; test_real_generated_projections_use_canonical_double_and_schema OK. Planted negative: dropping ProcessInvoker fails add (shown on b10). line_budget 0, production lines unchanged.",
+   "type": "task",
+   "labels": [
+    "phase-k",
+    "stage:dev",
+    "stage:wave"
+   ],
+   "claimed_by": "hex-arch-1",
+   "started_at": "2026-12-23T05:05:50Z",
+   "closed_at": "2026-12-23T05:15:15Z",
+   "history": [
+    {
+     "assignee": "hex-arch-1",
+     "f": "2026-12-23T05:15:15.398Z",
+     "id": "run-phase-k.waves-wave_1.8",
+     "l": "2026-12-23T05:49:19.77Z",
+     "status": "closed"
+    },
+    {
+     "assignee": "hex-arch-1",
+     "f": "2026-12-23T05:05:50.261Z",
+     "id": "run-phase-k.waves-wave_1.8",
+     "l": "2026-12-23T05:14:11.668Z",
+     "status": "in_progress"
+    },
+    {
+     "assignee": "hex-arch-1",
+     "f": "2026-12-23T05:04:48.122Z",
+     "id": "run-phase-k.waves-wave_1.8",
+     "l": "2026-12-23T05:05:37.239Z",
+     "status": "open"
+    },
+    {
+     "assignee": "runl",
+     "f": "2026-12-23T05:04:28.998Z",
+     "id": "run-phase-k.waves-wave_1.8",
+     "l": "2026-12-23T05:04:47.611Z",
+     "status": "open"
+    }
+   ]
+  },
+  "run-phase-k.waves-wave_1.9": {
+   "title": "k-fix sc-cron shutdown test: hold HangGuard",
+   "description": "Finding run-phase-k.15. crates/sc-cron/src/tests.rs:825 shutdown_stops_waiting_for_a_job_that_ignores_cancel_after_the_grace: hold hexide_testing::HangGuard::new() as lines 282 and 524 do. Keep the virtual-clock design; no sleeps. Planted negative: break the handshake (never send started) -> the guard aborts with a message instead of hanging. Gates: just lint plus sc-cron tests. line_budget 0.",
+   "status": "closed",
+   "close_reason": "fixed at 9121530 by apyr (.15)",
+   "type": "task",
+   "labels": [
+    "phase-k",
+    "stage:dev",
+    "stage:wave"
+   ],
+   "claimed_by": "apyr",
+   "started_at": null,
+   "closed_at": "2026-12-23T05:18:50Z",
+   "history": [
+    {
+     "assignee": "apyr",
+     "f": "2026-12-23T05:18:50.532Z",
+     "id": "run-phase-k.waves-wave_1.9",
+     "l": "2026-12-23T05:49:19.77Z",
+     "status": "closed"
+    },
+    {
+     "assignee": "apyr",
+     "f": "2026-12-23T05:04:48.617Z",
+     "id": "run-phase-k.waves-wave_1.9",
+     "l": "2026-12-23T05:17:12.319Z",
+     "status": "open"
+    },
+    {
+     "assignee": "runt",
+     "f": "2026-12-23T05:04:30.385Z",
+     "id": "run-phase-k.waves-wave_1.9",
+     "l": "2026-12-23T05:04:48.122Z",
+     "status": "open"
+    }
+   ]
+  },
+  "run-phase-k.waves-wave_1.a1": {
+   "title": "k-A0: template tests use hexide-testing HANG_GUARD; delete local copies",
+   "description": "Mechanical. Replace template/crates/daemon/tests/support/hang_guard.rs HANG_GUARD, daemon/src/observability_adapter_tests.rs:120 duplicate (+WAIT alias :15) and cli/tests/widget_mcp.rs:13 30s wrapper with hexide_testing::{HANG_GUARD, await_guarded, recv_guarded}. The 30s wrapper is a pass/fail bound: replace with HANG_GUARD (deterministic-tests.md 'The hang guard'). No test logic changes. Gate: just test in template + generation fixtures.",
+   "status": "closed",
+   "close_reason": "fixed at 7ab64d2315f34c294290c9b487f6b816be31af3d",
+   "type": "task",
+   "labels": [
+    "phase-k",
+    "stage:dev"
+   ],
+   "claimed_by": "runs",
+   "started_at": "2026-12-22T23:54:21Z",
+   "closed_at": "2026-12-23T00:29:55Z",
+   "history": [
+    {
+     "assignee": "runs",
+     "f": "2026-12-23T00:36:55.958Z",
+     "id": "run-phase-k.waves-wave_1.a1",
+     "l": "2026-12-23T05:49:19.77Z",
+     "status": "closed"
+    }
+   ]
+  },
+  "run-phase-k.waves-wave_1.a2": {
+   "title": "k-A1 template observability adapter tests: delete hand-built hang harness, event+HangGuard",
+   "description": "Pattern: event not kill-harness. Files: template/crates/daemon/src/observability_adapter_tests.rs, template/crates/daemon/tests/observability.rs. Delete ~250-line re-exec/kill harness (class d); scenario tests use HangGuard+recv_guarded, flush/shutdown_with_timeout(HANG_GUARD); saturated_real_queue keeps QUEUE_FULL as the fast assertion. Designs: per-test entries in reviewer JSON (copy attached on run-phase-k.plan). Guideline: .atm-bd/hexide-bd-base/resources/hexide/docs/guidelines/deterministic-tests.md. Each changed test gets a planted negative (named in the JSON) run once and cited. Add hexide-testing dev-dep (tokio feature where async) and extend boundaries/*.toml for the crates you touch. Only the files listed are yours.",
+   "status": "closed",
+   "close_reason": "Fixed and pushed origin/phase-k-template at f15271724818a013522e55819d9a9f2b3389fb41 (a2 a0917d7d00fd1b96fcc8e809e5d86b6e50963fab; a4 bad20a938f6557fdbb3dad2035bf07cf14695deb; a6 f152717). Final just lint PASS (/tmp/runs-k-folded-lint.log); full just test PASS all 23 steps (/tmp/runs-k-folded-test.log). Real generated desktop/UI/MCP and cron-enabled SQLite/MCP fixtures passed setup/lint/test/release CLI+daemon builds. Seven named fault controls failed intended assertions; all mutations restored. A6 controlled direct-child-only negative (/tmp/runs-k-teardown-negative.py) failed original surviving-grandchild assertion and verified both threads released; positive named unittest passed. Final SDK parity and generated lint passed. Local re-verification only; independent wave QA pending. Existing git helper pin remains for runt b8 integration swap per lead.",
+   "type": "task",
+   "labels": [
+    "phase-k",
+    "stage:dev"
+   ],
+   "claimed_by": "runs",
+   "started_at": "2026-12-23T00:31:31Z",
+   "closed_at": "2026-12-23T03:24:41Z",
+   "history": [
+    {
+     "assignee": "runs",
+     "f": "2026-12-23T03:24:41.242Z",
+     "id": "run-phase-k.waves-wave_1.a2",
+     "l": "2026-12-23T05:49:19.77Z",
+     "status": "closed"
+    },
+    {
+     "assignee": "runs",
+     "f": "2026-12-23T01:36:18.253Z",
+     "id": "run-phase-k.waves-wave_1.a2",
+     "l": "2026-12-23T03:22:37.486Z",
+     "status": "in_progress"
+    },
+    {
+     "assignee": "runs",
+     "f": "2026-12-23T00:37:02.892Z",
+     "id": "run-phase-k.waves-wave_1.a2",
+     "l": "2026-12-23T01:36:02.927Z",
+     "status": "open"
+    }
+   ]
+  },
+  "run-phase-k.waves-wave_1.a3": {
+   "title": "k-A2 template daemon composition/main/cron: await_guarded, injected cwd, cron env lookup seam",
+   "description": "Pattern: injected value + guarded await. Files: template/crates/daemon/src/{composition.rs,main.rs,cron.rs}. await_guarded swaps; ui_dir test passes injected current_dir; cron App gets lookup: fn(&str)->Option<OsString> (~+6 prod lines) replacing self re-exec env test; drop real-python3 half of default_generated_cron test. Designs: per-test entries in reviewer JSON (copy attached on run-phase-k.plan). Guideline: .atm-bd/hexide-bd-base/resources/hexide/docs/guidelines/deterministic-tests.md. Each changed test gets a planted negative (named in the JSON) run once and cited. Add hexide-testing dev-dep (tokio feature where async) and extend boundaries/*.toml for the crates you touch. Only the files listed are yours.",
+   "status": "closed",
+   "close_reason": "Fixed at commit 3b96659ec3cb2a6d7a1c7940b999c80b73701100",
+   "type": "task",
+   "labels": [
+    "phase-k",
+    "stage:dev"
+   ],
+   "claimed_by": "runl",
+   "started_at": "2026-12-23T00:01:37Z",
+   "closed_at": "2026-12-23T04:36:00Z",
+   "history": [
+    {
+     "assignee": "runl",
+     "f": "2026-12-23T04:36:03.1Z",
+     "id": "run-phase-k.waves-wave_1.a3",
+     "l": "2026-12-23T05:49:19.77Z",
+     "status": "closed"
+    },
+    {
+     "assignee": "runl",
+     "f": "2026-12-23T01:36:02.927Z",
+     "id": "run-phase-k.waves-wave_1.a3",
+     "l": "2026-12-23T04:27:55.018Z",
+     "status": "in_progress"
+    },
+    {
+     "assignee": "runl",
+     "f": "2026-12-23T00:37:04.175Z",
+     "id": "run-phase-k.waves-wave_1.a3",
+     "l": "2026-12-23T01:35:31.705Z",
+     "status": "open"
+    }
+   ]
+  },
+  "run-phase-k.waves-wave_1.a4": {
+   "title": "k-A3 template child-process and parity tests: hexide_testing::child, no silent skip",
+   "description": "Pattern: child with declared env. Files: template/crates/cli/tests/{config_failure.rs,transport_json.rs}, template/crates/schema/tests/support/tbls.rs, template/crates/daemon/tests/{parity.rs,bridge_parity.rs,response_schema.rs}. transport_json timeout uses with_request_timeout(Duration::ZERO). response_schema must not report pass when its DB URL is unset: fail or #[ignore] with reason, never early return. Designs: per-test entries in reviewer JSON (copy attached on run-phase-k.plan). Guideline: .atm-bd/hexide-bd-base/resources/hexide/docs/guidelines/deterministic-tests.md. Each changed test gets a planted negative (named in the JSON) run once and cited. Add hexide-testing dev-dep (tokio feature where async) and extend boundaries/*.toml for the crates you touch. Only the files listed are yours.",
+   "status": "closed",
+   "close_reason": "Fixed and pushed origin/phase-k-template at f15271724818a013522e55819d9a9f2b3389fb41 (a2 a0917d7d00fd1b96fcc8e809e5d86b6e50963fab; a4 bad20a938f6557fdbb3dad2035bf07cf14695deb; a6 f152717). Final just lint PASS (/tmp/runs-k-folded-lint.log); full just test PASS all 23 steps (/tmp/runs-k-folded-test.log). Real generated desktop/UI/MCP and cron-enabled SQLite/MCP fixtures passed setup/lint/test/release CLI+daemon builds. Seven named fault controls failed intended assertions; all mutations restored. A6 controlled direct-child-only negative (/tmp/runs-k-teardown-negative.py) failed original surviving-grandchild assertion and verified both threads released; positive named unittest passed. Final SDK parity and generated lint passed. Local re-verification only; independent wave QA pending. Existing git helper pin remains for runt b8 integration swap per lead.",
+   "type": "task",
+   "labels": [
+    "phase-k",
+    "stage:dev"
+   ],
+   "claimed_by": "runs",
+   "started_at": "2026-12-23T00:34:33Z",
+   "closed_at": "2026-12-23T03:24:41Z",
+   "history": [
+    {
+     "assignee": "runs",
+     "f": "2026-12-23T03:24:41.242Z",
+     "id": "run-phase-k.waves-wave_1.a4",
+     "l": "2026-12-23T05:49:19.77Z",
+     "status": "closed"
+    },
+    {
+     "assignee": "runs",
+     "f": "2026-12-23T01:37:35.585Z",
+     "id": "run-phase-k.waves-wave_1.a4",
+     "l": "2026-12-23T03:22:37.486Z",
+     "status": "in_progress"
+    },
+    {
+     "assignee": "runs",
+     "f": "2026-12-23T00:37:04.979Z",
+     "id": "run-phase-k.waves-wave_1.a4",
+     "l": "2026-12-23T01:36:44.114Z",
+     "status": "open"
+    }
+   ]
+  },
+  "run-phase-k.waves-wave_1.a5": {
+   "title": "k-A4 template store tests: enable sc-runtime-db-sqlite test-util so the 10s writer deadline is not real",
+   "description": "Pattern: no real-clock verdict. Files: template/crates/store-sqlite (Cargo.toml dev-deps + lib.rs tests 261-359) and template Cargo dev-dep wiring. Designs: per-test entries in reviewer JSON (copy attached on run-phase-k.plan). Guideline: .atm-bd/hexide-bd-base/resources/hexide/docs/guidelines/deterministic-tests.md. Each changed test gets a planted negative (named in the JSON) run once and cited. Add hexide-testing dev-dep (tokio feature where async) and extend boundaries/*.toml for the crates you touch. Only the files listed are yours.",
+   "status": "closed",
+   "close_reason": "A5 pushed origin/phase-k-a5 5c2c4a72a5eff58fd7ffd9021153a8a250fec06a (dc3362c plus wfhc fix). just lint 17 + cargo deny PASS, fixtures 8 PASS, generated SQLite store 7 PASS. Duplicate write negative failed at Conflict. Four per-package dev graphs enable test-util, cargo check --workspace --release artifact async,default only. Logs /tmp/apyr-a5.QqepfO/{lint-merged,tree-merged,positive-merged,negative-merged,release-merged.jsonl}. Full just test stopped SIGTERM per Rand 01MAGHMPA3WW01DSCA546XWG7Q for single integrated phase-k run.",
+   "type": "task",
+   "labels": [
+    "phase-k",
+    "stage:dev"
+   ],
+   "claimed_by": "apyr",
+   "started_at": "2026-12-23T03:19:51Z",
+   "closed_at": "2026-12-23T04:16:45Z",
+   "history": [
+    {
+     "assignee": "apyr",
+     "f": "2026-12-23T04:16:45.412Z",
+     "id": "run-phase-k.waves-wave_1.a5",
+     "l": "2026-12-23T05:49:19.77Z",
+     "status": "closed"
+    },
+    {
+     "assignee": "apyr",
+     "f": "2026-12-23T03:19:51.071Z",
+     "id": "run-phase-k.waves-wave_1.a5",
+     "l": "2026-12-23T03:36:04.04Z",
+     "status": "in_progress"
+    },
+    {
+     "assignee": "apyr",
+     "f": "2026-12-23T03:18:02.21Z",
+     "id": "run-phase-k.waves-wave_1.a5",
+     "l": "2026-12-23T03:18:02.21Z",
+     "status": "open"
+    },
+    {
+     "assignee": "pyr",
+     "f": "2026-12-23T02:55:50.712Z",
+     "id": "run-phase-k.waves-wave_1.a5",
+     "l": "2026-12-23T03:11:04.785Z",
+     "status": "open"
+    },
+    {
+     "assignee": "runl",
+     "f": "2026-12-23T00:37:05.944Z",
+     "id": "run-phase-k.waves-wave_1.a5",
+     "l": "2026-12-23T02:51:04.942Z",
+     "status": "open"
+    }
+   ]
+  },
+  "run-phase-k.waves-wave_1.a6": {
+   "title": "k: smoke teardown test cleanup killpg raises EPERM on macOS after group is dead",
+   "description": "tests/unit/generation/test_smoke_driver_teardown.py:67 test_stop_ends_a_grandchild_that_holds_stdout: finally-block os.killpg(driver.pid, SIGKILL) raises PermissionError (EPERM) when stop() already reaped the group (darwin returns EPERM for a group of only zombies/none). Assertions above already prove the group is dead; cleanup is for the failure path only. Fix deterministically: only killpg when the stopper is still alive (negative-control path), or treat EPERM like ProcessLookupError in cleanup only. Do not touch the assertions. Planted negative (stop() leaves grandchild) must still fail and release threads. Found by runs in a2/a4 full just test (log /tmp/runs-k-final-test-verified.log).",
+   "status": "closed",
+   "close_reason": "Fixed and pushed origin/phase-k-template at f15271724818a013522e55819d9a9f2b3389fb41 (a2 a0917d7d00fd1b96fcc8e809e5d86b6e50963fab; a4 bad20a938f6557fdbb3dad2035bf07cf14695deb; a6 f152717). Final just lint PASS (/tmp/runs-k-folded-lint.log); full just test PASS all 23 steps (/tmp/runs-k-folded-test.log). Real generated desktop/UI/MCP and cron-enabled SQLite/MCP fixtures passed setup/lint/test/release CLI+daemon builds. Seven named fault controls failed intended assertions; all mutations restored. A6 controlled direct-child-only negative (/tmp/runs-k-teardown-negative.py) failed original surviving-grandchild assertion and verified both threads released; positive named unittest passed. Final SDK parity and generated lint passed. Local re-verification only; independent wave QA pending. Existing git helper pin remains for runt b8 integration swap per lead.",
+   "type": "task",
+   "labels": [
+    "phase-k",
+    "stage:dev"
+   ],
+   "claimed_by": "runs",
+   "started_at": "2026-12-23T02:48:06Z",
+   "closed_at": "2026-12-23T03:24:41Z",
+   "history": [
+    {
+     "assignee": "runs",
+     "f": "2026-12-23T03:24:41.242Z",
+     "id": "run-phase-k.waves-wave_1.a6",
+     "l": "2026-12-23T05:49:19.77Z",
+     "status": "closed"
+    },
+    {
+     "assignee": "runs",
+     "f": "2026-12-23T02:59:27.402Z",
+     "id": "run-phase-k.waves-wave_1.a6",
+     "l": "2026-12-23T03:22:37.486Z",
+     "status": "in_progress"
+    }
+   ]
+  },
+  "run-phase-k.waves-wave_1.b1": {
+   "title": "k-B0: crates tests use hexide-testing HANG_GUARD; delete local copies",
+   "description": "Mechanical. Replace local HANG_GUARD in crates/monty-invoke/src/tests.rs:270 and crates/sc-runtime-db-sqlite/src/test_util.rs:3 with hexide_testing::HANG_GUARD; add dev-dep. sc-runtime already re-exports it; consider removing the re-export and importing directly. No test logic changes. Gate: cargo test for touched crates.",
+   "status": "closed",
+   "close_reason": "fixed at 1451bd108745bd33bd5a90d84fa1ec60ba8d3174",
+   "type": "task",
+   "labels": [
+    "phase-k",
+    "stage:dev"
+   ],
+   "claimed_by": "runt",
+   "started_at": "2026-12-22T23:53:55Z",
+   "closed_at": "2026-12-23T01:00:31Z",
+   "history": [
+    {
+     "assignee": "runt",
+     "f": "2026-12-23T01:00:22.572Z",
+     "id": "run-phase-k.waves-wave_1.b1",
+     "l": "2026-12-23T05:49:19.77Z",
+     "status": "closed"
+    },
+    {
+     "assignee": "runt",
+     "f": "2026-12-23T01:00:30.883Z",
+     "id": "run-phase-k.waves-wave_1.b1",
+     "l": "2026-12-23T01:00:30.883Z",
+     "status": "open"
+    },
+    {
+     "assignee": "runt",
+     "f": "2026-12-23T00:37:06.751Z",
+     "id": "run-phase-k.waves-wave_1.b1",
+     "l": "2026-12-23T00:47:27.357Z",
+     "status": "in_progress"
+    }
+   ]
+  },
+  "run-phase-k.waves-wave_1.b10": {
+   "title": "k-A2b: template cron env lookup seam + its tests (split from a3)",
+   "description": "Split from a3 (runl not started on it). The a3 design's cron environment-lookup seam and the cron tests that depend on it, per /Users/randlee/github/sc-runtime/.sc/qa-log/phase-k-test-redesign.json (a3/A2 cron entries). runl keeps composition.rs/main.rs await_guarded work; this bead owns only the cron files. Deterministic only; planted negative for behavioural redesigns.",
+   "status": "closed",
+   "close_reason": "Landed on phase-k at c2dc8ee (change 109cb70; merge of origin/phase-k). Gates per Rand's ruling: just lint green; targeted tests in a generated sqlite-mcp project with --features cron: cron:: 6/6 pass. Planted negatives: leaking OUTSIDE_CRON_ALLOWLIST fails app_env_passes_only_allowlisted_variables; dropping ProcessInvoker fails the registration and row-cap tests. Full suite deferred to integrated phase-k (Rand).",
+   "type": "task",
+   "labels": [
+    "phase-k",
+    "stage:dev"
+   ],
+   "claimed_by": "hex-arch-1",
+   "started_at": null,
+   "closed_at": "2026-12-23T04:20:56Z",
+   "history": [
+    {
+     "assignee": "hex-arch-1",
+     "f": "2026-12-23T04:20:56.486Z",
+     "id": "run-phase-k.waves-wave_1.b10",
+     "l": "2026-12-23T05:49:19.77Z",
+     "status": "closed"
+    },
+    {
+     "assignee": "hex-arch-1",
+     "f": "2026-12-23T03:02:05.654Z",
+     "id": "run-phase-k.waves-wave_1.b10",
+     "l": "2026-12-23T04:16:45.412Z",
+     "status": "open"
+    }
+   ]
+  },
+  "run-phase-k.waves-wave_1.b2": {
+   "title": "k-B: minv_0004 infinite-computation test off real 1ms timeout",
+   "description": "crates/monty-invoke/src/tests.rs minv_0004_actual_invoker_infinite_computation_is_limited_by_resource_tracker relies on a real 1ms timeout. Redesign deterministically (resource-tracker limit driven by controlled input, not wall time), keep the assertion, add planted-hang negative control. Found by runt in run-phase-k.waves-wave_1.b1.",
+   "status": "closed",
+   "close_reason": "absorbed by run-r1wp.3",
+   "type": "task",
+   "labels": [
+    "phase-k",
+    "stage:dev"
+   ],
+   "claimed_by": "runt",
+   "started_at": null,
+   "closed_at": "2026-12-23T00:05:17Z",
+   "history": [
+    {
+     "assignee": "runt",
+     "f": "2026-12-23T00:37:07.689Z",
+     "id": "run-phase-k.waves-wave_1.b2",
+     "l": "2026-12-23T05:49:19.77Z",
+     "status": "closed"
+    }
+   ]
+  },
+  "run-phase-k.waves-wave_1.b3": {
+   "title": "k-B1 sc-invoke + monty-invoke: delete pause-around-real-I/O and spinner tests, child for process tests",
+   "description": "Pattern: adapter on real clock, core on paused. Files: crates/sc-invoke/src/{spec.rs,process.rs}, crates/sc-invoke/tests/contract.rs, crates/monty-invoke/src/tests.rs (absorbs run-phase-k.waves-wave_1.b2 minv 1ms test, and checked_sub at tests.rs:298). Designs: per-test entries in reviewer JSON (copy attached on run-phase-k.plan). Guideline: .atm-bd/hexide-bd-base/resources/hexide/docs/guidelines/deterministic-tests.md. Each changed test gets a planted negative (named in the JSON) run once and cited. Add hexide-testing dev-dep (tokio feature where async) and extend boundaries/*.toml for the crates you touch. Only the files listed are yours.",
+   "status": "closed",
+   "close_reason": "fixed at c69184a93c8dd6173d90235279dcbc3459b86f29; b9 controlled expiry integrated, apyr reports full lint/test pass, independently reran monty-invoke and sc-invoke tests",
+   "type": "task",
+   "labels": [
+    "phase-k",
+    "stage:dev"
+   ],
+   "claimed_by": "runt",
+   "started_at": "2026-12-23T01:38:51Z",
+   "closed_at": "2026-12-23T03:07:57Z",
+   "history": [
+    {
+     "assignee": "runt",
+     "f": "2026-12-23T03:07:57.175Z",
+     "id": "run-phase-k.waves-wave_1.b3",
+     "l": "2026-12-23T05:49:19.77Z",
+     "status": "closed"
+    },
+    {
+     "assignee": "runt",
+     "f": "2026-12-23T01:38:51.407Z",
+     "id": "run-phase-k.waves-wave_1.b3",
+     "l": "2026-12-23T03:06:27.546Z",
+     "status": "in_progress"
+    },
+    {
+     "assignee": "runt",
+     "f": "2026-12-23T00:37:09.305Z",
+     "id": "run-phase-k.waves-wave_1.b3",
+     "l": "2026-12-23T01:38:12.518Z",
+     "status": "open"
+    }
+   ]
+  },
+  "run-phase-k.waves-wave_1.b4": {
+   "title": "k-B2 sc-cron + sc-config: await_guarded, CommitGate on mpsc+recv_guarded, child",
+   "description": "Pattern: event handshake. Files: crates/sc-cron/src/tests.rs, crates/sc-cron/src/tests/memory.rs, crates/sc-cron-sqlite-tests, crates/sc-config/tests/process.rs. Delete the duplicate test only after confirming line 306 test covers it. Replace ManualClock with virtual_time or paused clock where it fits. Designs: per-test entries in reviewer JSON (copy attached on run-phase-k.plan). Guideline: .atm-bd/hexide-bd-base/resources/hexide/docs/guidelines/deterministic-tests.md. Each changed test gets a planted negative (named in the JSON) run once and cited. Add hexide-testing dev-dep (tokio feature where async) and extend boundaries/*.toml for the crates you touch. Only the files listed are yours.",
+   "status": "closed",
+   "close_reason": "phase-k-apyr 5186f6775dfc5f721ed890085b409747e3aad7ad pushed. just lint 17/17 plus cargo deny, just test 23/23, generation fixtures 8/8, targeted 313/313. 84a5464 and earlier WIP. Removing retry failed both concurrent tests, wrong env failed schedule and config, wrong cwd failed config. All 22 pending cron/SQLite controls hit virtual guard.",
+   "type": "task",
+   "labels": [
+    "phase-k",
+    "stage:dev"
+   ],
+   "claimed_by": "apyr",
+   "started_at": "2026-12-23T00:01:53Z",
+   "closed_at": "2026-12-23T02:28:46Z",
+   "history": [
+    {
+     "assignee": "apyr",
+     "f": "2026-12-23T02:28:45.968Z",
+     "id": "run-phase-k.waves-wave_1.b4",
+     "l": "2026-12-23T05:49:19.77Z",
+     "status": "closed"
+    },
+    {
+     "assignee": "apyr",
+     "f": "2026-12-23T01:36:18.943Z",
+     "id": "run-phase-k.waves-wave_1.b4",
+     "l": "2026-12-23T02:28:45.458Z",
+     "status": "in_progress"
+    },
+    {
+     "assignee": "apyr",
+     "f": "2026-12-23T00:37:11.168Z",
+     "id": "run-phase-k.waves-wave_1.b4",
+     "l": "2026-12-23T01:36:18.253Z",
+     "status": "open"
+    }
+   ]
+  },
+  "run-phase-k.waves-wave_1.b5": {
+   "title": "k-B3 sqlite + sqlx tests: recv_guarded, zero deadlines",
+   "description": "Pattern: deadline of zero instead of short real bound. Files: crates/sc-runtime-db-sqlite/src/{test_util.rs,transaction/bridge.rs tests,reader_pool.rs tests}, crates/sc-runtime-db-sqlite/tests/errors.rs, crates/sc-runtime-db-sqlx/tests/{pool_deadline.rs,postgres.rs,mysql.rs} (acquire_timeout ZERO). Production Clock seam for the three poll loops is OUT (decision: copied code REQ-HXB-0007 / hot path). Designs: per-test entries in reviewer JSON (copy attached on run-phase-k.plan). Guideline: .atm-bd/hexide-bd-base/resources/hexide/docs/guidelines/deterministic-tests.md. Each changed test gets a planted negative (named in the JSON) run once and cited. Add hexide-testing dev-dep (tokio feature where async) and extend boundaries/*.toml for the crates you touch. Only the files listed are yours.",
+   "status": "closed",
+   "close_reason": "fixed at bc5d3ff759d47473aaef2ff7e9a7f25ebc29f1da; just lint and just test passed; listener tests cover pool timeout mapping but not former held-connection exhaustion scenario",
+   "type": "task",
+   "labels": [
+    "phase-k",
+    "stage:dev"
+   ],
+   "claimed_by": "runt",
+   "started_at": "2026-12-23T01:46:19Z",
+   "closed_at": "2026-12-23T03:02:05Z",
+   "history": [
+    {
+     "assignee": "runt",
+     "f": "2026-12-23T03:02:05.654Z",
+     "id": "run-phase-k.waves-wave_1.b5",
+     "l": "2026-12-23T05:49:19.77Z",
+     "status": "closed"
+    },
+    {
+     "assignee": "runt",
+     "f": "2026-12-23T01:46:19.52Z",
+     "id": "run-phase-k.waves-wave_1.b5",
+     "l": "2026-12-23T02:59:46.242Z",
+     "status": "in_progress"
+    },
+    {
+     "assignee": "runt",
+     "f": "2026-12-23T00:37:12.161Z",
+     "id": "run-phase-k.waves-wave_1.b5",
+     "l": "2026-12-23T01:46:19.498Z",
+     "status": "open"
+    }
+   ]
+  },
+  "run-phase-k.waves-wave_1.b6": {
+   "title": "k-B4 sc-runtime + sc-transport tests: await_guarded/child swaps, signals test must not silently pass",
+   "description": "Pattern: guarded await + child. Files: crates/sc-runtime/src/tests/*, crates/sc-runtime/tests/{signals.rs,assembly.rs,windows_console.rs,sse.rs,common/*}, crates/sc-transport/tests/{client.rs,server.rs,dependencies.rs}. timed_out_vector uses with_request_timeout(Duration::ZERO). signals.rs: no early-return pass when SC_RUNTIME_EPHEMERAL_CI unset. Designs: per-test entries in reviewer JSON (copy attached on run-phase-k.plan). Guideline: .atm-bd/hexide-bd-base/resources/hexide/docs/guidelines/deterministic-tests.md. Each changed test gets a planted negative (named in the JSON) run once and cited. Add hexide-testing dev-dep (tokio feature where async) and extend boundaries/*.toml for the crates you touch. Only the files listed are yours.",
+   "status": "closed",
+   "close_reason": "phase-k-apyr 5186f6775dfc5f721ed890085b409747e3aad7ad pushed. just lint 17/17 plus cargo deny, just test 23/23, generation fixtures 8/8, targeted 313/313. 5186f67 and earlier WIP. Wrong drain code, premature contender success, incomplete SIGINT/TERM body, leaked canary, substituted request error all failed as expected. 16 runtime unit pending guards triggered. Unix child signals exercised without CI marker.",
+   "type": "task",
+   "labels": [
+    "phase-k",
+    "stage:dev"
+   ],
+   "claimed_by": "apyr",
+   "started_at": "2026-12-23T00:02:44Z",
+   "closed_at": "2026-12-23T02:28:56Z",
+   "history": [
+    {
+     "assignee": "apyr",
+     "f": "2026-12-23T02:28:56.226Z",
+     "id": "run-phase-k.waves-wave_1.b6",
+     "l": "2026-12-23T05:49:19.77Z",
+     "status": "closed"
+    },
+    {
+     "assignee": "apyr",
+     "f": "2026-12-23T01:36:20.362Z",
+     "id": "run-phase-k.waves-wave_1.b6",
+     "l": "2026-12-23T02:28:45.968Z",
+     "status": "in_progress"
+    },
+    {
+     "assignee": "apyr",
+     "f": "2026-12-23T00:37:13.228Z",
+     "id": "run-phase-k.waves-wave_1.b6",
+     "l": "2026-12-23T01:36:18.943Z",
+     "status": "open"
+    }
+   ]
+  },
+  "run-phase-k.waves-wave_1.b7": {
+   "title": "k-W: bump hexide-testing to 0.2 and own all manifest/boundary wiring for phase-k",
+   "description": "Single owner of every Cargo.toml dev-dependency and boundaries/*.toml change for hexide-testing in phase k (template/ and crates/). After run-phase-k.2 publishes 0.2.0: set version 0.2 everywhere it is declared (template workspace + crates/sc-config, sc-runtime (both dev and optional test-util), sc-runtime-db-sqlite, sc-runtime-desktop, sc-transport) and add it, tokio feature where async, to sc-cron, sc-cron-sqlite-tests, sc-invoke, monty-invoke, sc-runtime-db-sqlx, template daemon/cli/schema/store-sqlite, extending their boundaries allowlists. Pattern beads touch no manifest. Gate: cargo build --tests for workspace and template.",
+   "status": "closed",
+   "close_reason": "fixed at f99749a30f6cdcdb87526372a59a520598d6792a; just lint and just test passed",
+   "type": "task",
+   "labels": [
+    "phase-k",
+    "stage:dev"
+   ],
+   "claimed_by": "runt",
+   "started_at": "2026-12-23T01:33:49Z",
+   "closed_at": "2026-12-23T02:44:10Z",
+   "history": [
+    {
+     "assignee": "runt",
+     "f": "2026-12-23T02:44:10.086Z",
+     "id": "run-phase-k.waves-wave_1.b7",
+     "l": "2026-12-23T05:49:19.77Z",
+     "status": "closed"
+    },
+    {
+     "assignee": "runt",
+     "f": "2026-12-23T01:33:48.595Z",
+     "id": "run-phase-k.waves-wave_1.b7",
+     "l": "2026-12-23T02:29:51.951Z",
+     "status": "in_progress"
+    },
+    {
+     "assignee": "runt",
+     "f": "2026-12-23T00:37:16.39Z",
+     "id": "run-phase-k.waves-wave_1.b7",
+     "l": "2026-12-23T01:33:47.875Z",
+     "status": "open"
+    }
+   ]
+  },
+  "run-phase-k.waves-wave_1.b8": {
+   "title": "k-W2: replace hexide-testing git pins with crates.io 0.2",
+   "description": "Once crates.io shows hexide-testing 0.2.0 (run-phase-k.2 closed): swap every git pin b7 added to version 0.2; grep for 'randlee/hexide' in Cargo.toml files must find nothing. Blocks wave freeze.",
+   "status": "closed",
+   "close_reason": "fixed at 2f46277a6e4d244bdd32012ae45f2c9fadbe6b65; lint passed at 9929fc6, full test and generation slices reported pass except renamed-test assertion fixed and rerun at 2f46277; lint reported green at fix",
+   "type": "task",
+   "labels": [
+    "phase-k",
+    "stage:dev"
+   ],
+   "claimed_by": "runt",
+   "started_at": "2026-12-23T03:11:04Z",
+   "closed_at": "2026-12-23T04:56:54Z",
+   "history": [
+    {
+     "assignee": "runt",
+     "f": "2026-12-23T04:56:54.327Z",
+     "id": "run-phase-k.waves-wave_1.b8",
+     "l": "2026-12-23T05:49:19.77Z",
+     "status": "closed"
+    },
+    {
+     "assignee": "runt",
+     "f": "2026-12-23T03:11:04.785Z",
+     "id": "run-phase-k.waves-wave_1.b8",
+     "l": "2026-12-23T04:56:31.996Z",
+     "status": "in_progress"
+    },
+    {
+     "assignee": "runt",
+     "f": "2026-12-23T01:33:44.444Z",
+     "id": "run-phase-k.waves-wave_1.b8",
+     "l": "2026-12-23T03:07:57.175Z",
+     "status": "open"
+    }
+   ]
+  },
+  "run-phase-k.waves-wave_1.b9": {
+   "title": "k-B: REQ-MINV-0004 expiry test with controlled input (no real-time wait)",
+   "description": "The existing minv_0004 infinite-loop test waits on a real 1ms timeout. runt (b3) declined to keep a real-time test under the no-timing rule. Design a deterministic expiry test for REQ-MINV-0004 (e.g. expiry driven by the resource tracker's step budget or an injected deadline already in the past at checkpoint) without a production clock seam unless pyr approves one. Planted negative required.",
+   "status": "closed",
+   "close_reason": "phase-k-b9 c69184a93c8dd6173d90235279dcbc3459b86f29 from da85e12 pushed, clean. cargo test -p monty-invoke 21/21 and locked rerun 21/21, just lint 17/17 plus cargo deny, just test 23/23, generation fixtures 8/8. REQ-MINV-0004 expired 1ms infinite loop returns TimedOut before compilation; zero-turn test separately covers VM. Mutations in disposable copy: >= to > missed exact expiry; recomputing deadline in execute_at broke exact host observation; removing initial checkpoint produced 1 compile instead of 0; skipping validation overflowed Duration::MAX. All four failed as intended, restored suite 21/21.",
+   "type": "task",
+   "labels": [
+    "phase-k",
+    "stage:dev"
+   ],
+   "claimed_by": "apyr",
+   "started_at": "2026-12-23T02:29:30Z",
+   "closed_at": "2026-12-23T03:06:27Z",
+   "history": [
+    {
+     "assignee": "apyr",
+     "f": "2026-12-23T03:06:27.546Z",
+     "id": "run-phase-k.waves-wave_1.b9",
+     "l": "2026-12-23T05:49:19.77Z",
+     "status": "closed"
+    },
+    {
+     "assignee": "apyr",
+     "f": "2026-12-23T02:29:30.38Z",
+     "id": "run-phase-k.waves-wave_1.b9",
+     "l": "2026-12-23T03:02:05.654Z",
+     "status": "in_progress"
+    },
+    {
+     "assignee": "apyr",
+     "f": "2026-12-23T01:57:05.322Z",
+     "id": "run-phase-k.waves-wave_1.b9",
+     "l": "2026-12-23T02:28:56.924Z",
+     "status": "open"
+    },
+    {
+     "assignee": null,
+     "f": "2026-12-23T01:46:19.498Z",
+     "id": "run-phase-k.waves-wave_1.b9",
+     "l": "2026-12-23T01:51:39.489Z",
+     "status": "open"
+    }
+   ]
+  },
+  "run-phase-k.waves-wave_1.wave_end-hexide_wave_report": {
+   "title": "hexide-wave-report",
+   "description": "Assignee: run-lead (phase lead). Render, commit and PR the phase-k wave 1 hexide-review report per references/land-assignment.xml.j2.\n",
+   "status": "closed",
+   "close_reason": "report PR #520 (a86a17a)",
+   "type": "task",
+   "labels": [
+    "phase-k",
+    "stage:land"
+   ],
+   "claimed_by": "run-lead",
+   "started_at": null,
+   "closed_at": "2026-12-23T05:34:26Z",
+   "history": [
+    {
+     "assignee": "run-lead",
+     "f": "2026-12-23T05:34:26.381Z",
+     "id": "run-phase-k.waves-wave_1.wave_end-hexide_wave_report",
+     "l": "2026-12-23T05:49:19.77Z",
+     "status": "closed"
+    },
+    {
+     "assignee": "run-lead",
+     "f": "2026-12-23T04:27:55.018Z",
+     "id": "run-phase-k.waves-wave_1.wave_end-hexide_wave_report",
+     "l": "2026-12-23T05:34:25.85Z",
+     "status": "open"
+    }
+   ]
+  },
+  "run-phase-k.waves-wave_1.wave_end-hexide_wave_review_1": {
+   "title": "hexide-wave-review",
+   "description": "Assignee: run-lead (phase lead). Mode: conservative.\nUse scope and reduction targets from the pour; preserve the selected mode.Base commit: e268652. Report bead: quality_wave_review.\n",
+   "status": "closed",
+   "close_reason": "Fresh independent Claude Sonnet review succeeded at 2f46277a6e4d244bdd32012ae45f2c9fadbe6b65. No blocking/important findings; 3 minor filed .18/.19/.20, since closed by other agents. Schema-validated panel at hexide-report/phase-k/site/reports/v0.1.30/hexide-bd-lite/phase-k/wave-1/hexide_wave_review_1.json. Explicit coverage/partial-file and no-runtime-verification limits preserved. Native launcher provenance measured451514ms,79 tool calls. ATM close accepted.",
+   "type": "task",
+   "labels": [
+    "phase-k",
+    "stage:review"
+   ],
+   "claimed_by": "runs",
+   "started_at": "2026-12-23T05:06:07Z",
+   "closed_at": "2026-12-23T05:27:02Z",
+   "history": [
+    {
+     "assignee": "runs",
+     "f": "2026-12-23T05:27:02.1Z",
+     "id": "run-phase-k.waves-wave_1.wave_end-hexide_wave_review_1",
+     "l": "2026-12-23T05:49:19.77Z",
+     "status": "closed"
+    },
+    {
+     "assignee": "runs",
+     "f": "2026-12-23T05:06:07.012Z",
+     "id": "run-phase-k.waves-wave_1.wave_end-hexide_wave_review_1",
+     "l": "2026-12-23T05:22:37.778Z",
+     "status": "in_progress"
+    },
+    {
+     "assignee": "runs",
+     "f": "2026-12-23T05:06:05.194Z",
+     "id": "run-phase-k.waves-wave_1.wave_end-hexide_wave_review_1",
+     "l": "2026-12-23T05:06:05.194Z",
+     "status": "open"
+    },
+    {
+     "assignee": "run-lead",
+     "f": "2026-12-23T04:27:55.018Z",
+     "id": "run-phase-k.waves-wave_1.wave_end-hexide_wave_review_1",
+     "l": "2026-12-23T05:05:50.261Z",
+     "status": "open"
+    }
+   ]
+  },
+  "run-phase-k.waves-wave_1.wave_end-hexide_wave_triage": {
+   "title": "hexide-wave-triage",
+   "description": "Assignee: hex-arch-1 (hexide-bd-architect).\nBase commit: e268652. Frozen commit: 9929fc647d4ea21a26a941dbccefaf8af7b9d8da. Report bead: quality_wave_review.\n",
+   "status": "closed",
+   "close_reason": "Wave-1 triage at d67574bc9a7d70f15bb4a0d868464da96972a083: 18 findings (16 fix, 2 decision), all fixes landed; no next wave poured. Report /Users/randlee/github/sc-runtime-worktrees/hexide-report/phase-k/site/reports/v0.1.30/hexide-bd-lite/phase-k/wave-1/architect.json (schema OK).",
+   "type": "task",
+   "labels": [
+    "phase-k",
+    "stage:triage"
+   ],
+   "claimed_by": "hex-arch-1",
+   "started_at": "2026-12-23T05:27:22Z",
+   "closed_at": "2026-12-23T05:30:58Z",
+   "history": [
+    {
+     "assignee": "hex-arch-1",
+     "f": "2026-12-23T05:30:58.821Z",
+     "id": "run-phase-k.waves-wave_1.wave_end-hexide_wave_triage",
+     "l": "2026-12-23T05:49:19.77Z",
+     "status": "closed"
+    },
+    {
+     "assignee": "hex-arch-1",
+     "f": "2026-12-23T05:27:21.892Z",
+     "id": "run-phase-k.waves-wave_1.wave_end-hexide_wave_triage",
+     "l": "2026-12-23T05:30:03.689Z",
+     "status": "in_progress"
+    },
+    {
+     "assignee": "hex-arch-1",
+     "f": "2026-12-23T04:27:55.018Z",
+     "id": "run-phase-k.waves-wave_1.wave_end-hexide_wave_triage",
+     "l": "2026-12-23T05:27:02.1Z",
+     "status": "open"
+    }
+   ]
+  },
+  "run-phase-k.waves-wave_1.wave_end-quality_wave_review": {
+   "title": "quality-wave-review",
+   "description": "Assignee: run-qa. Wave: 1. Mode: conservative.\nBase commit: e268652. Frozen commit: 9929fc647d4ea21a26a941dbccefaf8af7b9d8da. Report bead: quality_wave_review.\n",
+   "status": "closed",
+   "close_reason": "Closed",
+   "type": "task",
+   "labels": [
+    "phase-k",
+    "stage:qa"
+   ],
+   "claimed_by": "run-qa",
+   "started_at": "2026-12-23T04:57:20Z",
+   "closed_at": "2026-12-23T05:03:21Z",
+   "history": [
+    {
+     "assignee": "run-qa",
+     "f": "2026-12-23T05:03:21.567Z",
+     "id": "run-phase-k.waves-wave_1.wave_end-quality_wave_review",
+     "l": "2026-12-23T05:49:19.77Z",
+     "status": "closed"
+    },
+    {
+     "assignee": "run-qa",
+     "f": "2026-12-23T04:57:19.606Z",
+     "id": "run-phase-k.waves-wave_1.wave_end-quality_wave_review",
+     "l": "2026-12-23T05:03:04.507Z",
+     "status": "in_progress"
+    },
+    {
+     "assignee": "run-qa",
+     "f": "2026-12-23T04:27:55.018Z",
+     "id": "run-phase-k.waves-wave_1.wave_end-quality_wave_review",
+     "l": "2026-12-23T04:56:54.327Z",
+     "status": "open"
+    }
+   ]
+  }
+ },
+ "discrepancies": [
+  {
+   "kind": "task-never-started",
+   "bead_id": "run-phase-k.waves-wave_1.wave_end-hexide_wave_report",
+   "task_id": "run-phase-k.waves-wave_1.wave_end-hexide_wave_report",
+   "detail": "task has no start event"
+  },
+  {
+   "kind": "bead-closed-no-task-close",
+   "bead_id": "run-phase-k.waves-wave_1.b2",
+   "task_id": "run-phase-k.waves-wave_1.b2",
+   "detail": "bead is closed without a task close"
+  },
+  {
+   "kind": "bead-closed-no-task-close",
+   "bead_id": "run-phase-k.waves-wave_1.9",
+   "task_id": "run-phase-k.waves-wave_1.9",
+   "detail": "bead is closed without a task close"
+  },
+  {
+   "kind": "bead-closed-no-task-close",
+   "bead_id": "run-phase-k.waves-wave_1.8",
+   "task_id": "run-phase-k.waves-wave_1.8",
+   "detail": "bead is closed without a task close"
+  },
+  {
+   "kind": "bead-closed-no-task-close",
+   "bead_id": "run-phase-k.waves-wave_1.11",
+   "task_id": "run-phase-k.waves-wave_1.11",
+   "detail": "bead is closed without a task close"
+  },
+  {
+   "kind": "bead-closed-no-task-close",
+   "bead_id": "run-phase-k.plan-finalize",
+   "task_id": "run-phase-k.plan-finalize",
+   "detail": "bead is closed without a task close"
+  },
+  {
+   "kind": "bead-closed-no-task-close",
+   "bead_id": "run-phase-k.waves-wave_1.5",
+   "task_id": "run-phase-k.waves-wave_1.5",
+   "detail": "bead is closed without a task close"
+  },
+  {
+   "kind": "bead-closed-no-task-close",
+   "bead_id": "run-phase-k.plan-template",
+   "task_id": "run-phase-k.plan-template",
+   "detail": "bead is closed without a task close"
+  },
+  {
+   "kind": "bead-closed-no-task-close",
+   "bead_id": "run-phase-k.phase_end-create_pr",
+   "task_id": "run-phase-k.phase_end-create_pr",
+   "detail": "bead is closed without a task close"
+  },
+  {
+   "kind": "bead-closed-no-task-close",
+   "bead_id": "run-phase-k.plan",
+   "task_id": "run-phase-k.plan",
+   "detail": "bead is closed without a task close"
+  },
+  {
+   "kind": "bead-closed-no-task-close",
+   "bead_id": "run-phase-k.waves-wave_1.a1",
+   "task_id": "run-phase-k.waves-wave_1.a1",
+   "detail": "bead is closed without a task close"
+  },
+  {
+   "kind": "bead-closed-no-task-close",
+   "bead_id": "run-phase-k.plan-crates",
+   "task_id": "run-phase-k.plan-crates",
+   "detail": "bead is closed without a task close"
+  },
+  {
+   "kind": "bead-closed-no-task-close",
+   "bead_id": "run-phase-k.waves-wave_1.a6",
+   "task_id": "run-phase-k.waves-wave_1.a6",
+   "detail": "bead is closed without a task close"
+  },
+  {
+   "kind": "bead-closed-no-task-close",
+   "bead_id": "run-phase-k.waves-wave_1",
+   "task_id": "run-phase-k.waves-wave_1",
+   "detail": "bead is closed without a task close"
+  },
+  {
+   "kind": "bead-closed-no-task-close",
+   "bead_id": "run-phase-k.waves-wave_1.10",
+   "task_id": "run-phase-k.waves-wave_1.10",
+   "detail": "bead is closed without a task close"
+  },
+  {
+   "kind": "bead-closed-no-task-close",
+   "bead_id": "run-phase-k.waves-wave_1.12",
+   "task_id": "run-phase-k.waves-wave_1.12",
+   "detail": "bead is closed without a task close"
+  },
+  {
+   "kind": "bead-closed-no-task-close",
+   "bead_id": "run-phase-k.waves-wave_1.13",
+   "task_id": "run-phase-k.waves-wave_1.13",
+   "detail": "bead is closed without a task close"
+  },
+  {
+   "kind": "finding-closed-no-triage-reason",
+   "bead_id": "run-phase-k.21",
+   "task_id": "",
+   "detail": "no triage_reason; declined: invalid. Both stores include the shared schema/tests/support/tbls.rs, which imports hexide_testing; removing the dev-dep breaks the generated build with E0432 (runt, reproduced)"
+  },
+  {
+   "kind": "finding-closed-no-triage-reason",
+   "bead_id": "run-phase-k.22",
+   "task_id": "",
+   "detail": "no triage_reason; Fixed in 36b300c6916bad83e65f37aaa33bd7c6b282b48e on phase-k: architecture.md lines 252-257 now say test-util replaces the 10 s writer reply deadline with HANG_GUARD, through an optional normal hexide-testing dependency enabled only by test-util. Docs only, no code."
+  }
+ ],
+ "warnings": [],
+ "findings": {
+  "sections": [
+   {
+    "id": "run-phase-k",
+    "triage": [
+     {
+      "finding": "run-phase-k.10",
+      "call": "fix",
+      "fix_bead": "run-phase-k.waves-wave_1.5",
+      "reason": "NFR-CFG-0004 pinned hexide-testing 0.1 while sc-config Cargo.toml:27-28 has 0.2; record amended 9a1b0e0, judge-jev pass",
+      "decided_by": "run-phase-k.waves-wave_1.wave_end-hexide_wave_triage"
+     },
+     {
+      "finding": "run-phase-k.11",
+      "call": "fix",
+      "fix_bead": "run-phase-k.waves-wave_1.5",
+      "reason": "NFR-RT-0003 criterion 6 and architecture.md:28 pinned 0.1 against Cargo.toml:30; same records fix as .10",
+      "decided_by": "run-phase-k.waves-wave_1.wave_end-hexide_wave_triage"
+     },
+     {
+      "finding": "run-phase-k.12",
+      "call": "fix",
+      "fix_bead": "run-phase-k.waves-wave_1.6",
+      "reason": "engine.rs:51,92 set_max_feed_duration(deadline) unasserted after the 1ms test was deleted; tracker_limits is now the only path, with a planted negative (d6ade23)",
+      "decided_by": "run-phase-k.waves-wave_1.wave_end-hexide_wave_triage"
+     },
+     {
+      "finding": "run-phase-k.13",
+      "call": "fix",
+      "fix_bead": "run-phase-k.waves-wave_1.7",
+      "reason": "Job.timeout wiring to supervise had no test after two deletions; execute_with supervisor seam test at 68480c8; partial: invoke entry and live grandchild e2e not restored",
+      "decided_by": "run-phase-k.waves-wave_1.wave_end-hexide_wave_triage"
+     },
+     {
+      "finding": "run-phase-k.14",
+      "call": "fix",
+      "fix_bead": "run-phase-k.waves-wave_1.8",
+      "reason": "b10 weakened cron.rs:626 (all->any, process run dropped); hermetic process run plus all() restored at a23d213",
+      "decided_by": "run-phase-k.waves-wave_1.wave_end-hexide_wave_triage"
+     },
+     {
+      "finding": "run-phase-k.15",
+      "call": "fix",
+      "fix_bead": "run-phase-k.waves-wave_1.9",
+      "reason": "sc-cron tests.rs:825 shutdown test had no hang guard; HangGuard held (9121530)",
+      "decided_by": "run-phase-k.waves-wave_1.wave_end-hexide_wave_triage"
+     },
+     {
+      "finding": "run-phase-k.16",
+      "call": "fix",
+      "fix_bead": "run-phase-k.waves-wave_1.10",
+      "reason": "test_smoke_driver_teardown.py:48 unbounded readline outside try/finally; bounded read (1b20847)",
+      "decided_by": "run-phase-k.waves-wave_1.wave_end-hexide_wave_triage"
+     },
+     {
+      "finding": "run-phase-k.17",
+      "call": "fix",
+      "fix_bead": "run-phase-k.waves-wave_1.11",
+      "reason": "sqlite boundary :24 and architecture.md:176 said dev-only; corrected to the optional test-util edge (afe76ea)",
+      "decided_by": "run-phase-k.waves-wave_1.wave_end-hexide_wave_triage"
+     },
+     {
+      "finding": "run-phase-k.18",
+      "call": "fix",
+      "fix_bead": "run-phase-k.waves-wave_1.12",
+      "reason": "sqlite Cargo.toml:20 and architecture.md:233 named only the self-edge; four generated dev edges named (1928c45)",
+      "decided_by": "run-phase-k.waves-wave_1.wave_end-hexide_wave_triage"
+     },
+     {
+      "finding": "run-phase-k.19",
+      "call": "fix",
+      "fix_bead": "run-phase-k.waves-wave_1.6",
+      "reason": "monty engine.rs:60 re-validated a timeout deadline_at already rejects; removed in d6ade23, folded into the .12 fix (same file)",
+      "decided_by": "run-phase-k.waves-wave_1.wave_end-hexide_wave_triage"
+     },
+     {
+      "finding": "run-phase-k.20",
+      "call": "fix",
+      "fix_bead": "run-phase-k.waves-wave_1.13",
+      "reason": "check_observability_dependencies.py:98-106 duplicated the version and held a test-only branch; one constant, helper required (982c615)",
+      "decided_by": "run-phase-k.waves-wave_1.wave_end-hexide_wave_triage"
+     },
+     {
+      "finding": "run-phase-k.21",
+      "call": "not recorded",
+      "fix_bead": null,
+      "reason": "declined: invalid. Both stores include the shared schema/tests/support/tbls.rs, which imports hexide_testing; removing the dev-dep breaks the generated build with E0432 (runt, reproduced)",
+      "decided_by": "not recorded"
+     },
+     {
+      "finding": "run-phase-k.22",
+      "call": "not recorded",
+      "fix_bead": null,
+      "reason": "Fixed in 36b300c6916bad83e65f37aaa33bd7c6b282b48e on phase-k: architecture.md lines 252-257 now say test-util replaces the 10 s writer reply deadline with HANG_GUARD, through an optional normal hexide-testing dependency enabled only by test-util. Docs only, no code.",
+      "decided_by": "not recorded"
+     },
+     {
+      "finding": "run-phase-k.3",
+      "call": "decision",
+      "fix_bead": null,
+      "reason": "plan review: guard-swap negative controls cost 1800 s each; ruled negatives only for behavioural redesigns, guard swaps rely on hexide-testing's own proof",
+      "decided_by": "run-phase-k.waves-wave_1.wave_end-hexide_wave_triage"
+     },
+     {
+      "finding": "run-phase-k.4",
+      "call": "fix",
+      "fix_bead": "run-4mmj.4",
+      "reason": "plan review: parity.mjs JS timers unreviewed; added to run-4mmj.4 scope at plan finalize",
+      "decided_by": "run-phase-k.waves-wave_1.wave_end-hexide_wave_triage"
+     },
+     {
+      "finding": "run-phase-k.5",
+      "call": "fix",
+      "fix_bead": "run-r1wp.6",
+      "reason": "plan review: four B24 files outside sc-runtime tests had no owner; added to run-r1wp.6",
+      "decided_by": "run-phase-k.waves-wave_1.wave_end-hexide_wave_triage"
+     },
+     {
+      "finding": "run-phase-k.6",
+      "call": "fix",
+      "fix_bead": "run-r1wp.7",
+      "reason": "plan review: file-ownership overlaps between children; edges added and manifest wiring moved to a single owner, run-r1wp.7",
+      "decided_by": "run-phase-k.waves-wave_1.wave_end-hexide_wave_triage"
+     },
+     {
+      "finding": "run-phase-k.7",
+      "call": "fix",
+      "fix_bead": "run-phase-k.waves-wave_1.b5",
+      "reason": "plan review: b5 text contradicted design B21; bead text aligned (pause/resume kept)",
+      "decided_by": "run-phase-k.waves-wave_1.wave_end-hexide_wave_triage"
+     },
+     {
+      "finding": "run-phase-k.8",
+      "call": "fix",
+      "fix_bead": "randlee/hexide#24",
+      "reason": "hexide-testing 0.2.0 output_guarded killed only the child; fixed upstream in hexide 428faf1 (process group kill, test asserts descendant gone)",
+      "decided_by": "run-phase-k.waves-wave_1.wave_end-hexide_wave_triage"
+     },
+     {
+      "finding": "run-phase-k.9",
+      "call": "decision",
+      "fix_bead": null,
+      "reason": "plan review: file-overlap edges absent; run-lead ruled b8 runs on integrated phase-k before freeze, no blocking edges (Rand: no artificial gates)",
+      "decided_by": "run-phase-k.waves-wave_1.wave_end-hexide_wave_triage"
+     }
+    ],
+    "ratio": {
+     "findings": 20,
+     "triaged": 18,
+     "fix_calls": 16,
+     "fix_beads": 14,
+     "per_fix": 1.43
+    }
+   }
+  ],
+  "ratio": {
+   "findings": 20,
+   "triaged": 18,
+   "fix_calls": 16,
+   "fix_beads": 14,
+   "per_fix": 1.43
+  }
+ },
+ "deferred": []
+}
