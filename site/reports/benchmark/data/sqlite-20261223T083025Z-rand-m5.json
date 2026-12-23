@@ -1,0 +1,128 @@
+{
+  "kind": "sqlite",
+  "release": "benchmark-v0.7.2",
+  "time": "2026-12-23T08:30:25Z",
+  "run": {
+    "title": "20261223T083025Z-rand-m5",
+    "time": "2026-12-23T08:30:25Z",
+    "verdict": "PASS",
+    "verdict_origin": "Current throughput floors, zero errors and equal row accounting",
+    "note": "",
+    "rows": [
+      {
+        "cells": [
+          "write / sc-runtime \u00b7 row writes/s",
+          "163,052",
+          "162,902",
+          "165,046",
+          "1,576",
+          "159,881",
+          "165,046",
+          "11",
+          "140,000",
+          "unavailable",
+          "unavailable",
+          "PASS"
+        ]
+      },
+      {
+        "cells": [
+          "transaction / sc-runtime \u00b7 row writes/s",
+          "25,542",
+          "24,987",
+          "26,022",
+          "1,389",
+          "20,896",
+          "26,022",
+          "11",
+          "24,000",
+          "unavailable",
+          "unavailable",
+          "PASS"
+        ]
+      }
+    ],
+    "provenance": {
+      "branch": "release/0.7.2",
+      "commit": "f3b8d2310df9830baf57f6de575209ed401d154a",
+      "tag": "benchmark-v0.7.2",
+      "toolchain": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+      "time": "2026-12-23T08:30:25Z",
+      "machine": "rand-m5",
+      "account": "atmbench",
+      "profile": "release",
+      "harness": "scripts/benchmark/sqlite/runtime",
+      "toolchain_at_commit": "unavailable",
+      "model": "MacBook Pro (Mac17,7)",
+      "cpu": "Apple M5 Max",
+      "cores": "18 physical / 18 logical",
+      "memory": "128 GB",
+      "os": "macOS 27.2.1 (26B131)"
+    },
+    "notes": [
+      "As of 2026-12-08, the owner attested to these specifications and no reboot or upgrade since the historical runs.",
+      "Commit f3b8d23 fixed SQLite compiler reporting before this run. The runner now queries the same Rust toolchain it uses to build the probe (1.100.1)."
+    ]
+  },
+  "table_headers": [
+    "Metric / unit",
+    "Median",
+    "MEAN",
+    "p99",
+    "Sigma",
+    "Min",
+    "Max",
+    "Count",
+    "Floor",
+    "Prior average",
+    "Change",
+    "Result"
+  ],
+  "charts": [
+    {
+      "title": "sqlite / write + transaction",
+      "data": {
+        "unit": "row writes/s",
+        "points": [
+          {
+            "p1": 159943.55258417825,
+            "p10": 160509.8821566392,
+            "median": 163052.33980107613,
+            "mean": 162901.68620960423,
+            "p90": 164459.60511034535,
+            "p99": 164987.35825587902,
+            "series": "write",
+            "aggregate_p99": 165045.99749427167,
+            "floor": 140000,
+            "id": "20261223T083025Z-rand-m5",
+            "release": "benchmark-v0.7.2",
+            "time": "2026-12-23T08:30:25Z",
+            "status": "PASS",
+            "label": "0.7.2"
+          },
+          {
+            "p1": 21213.936225937854,
+            "p10": 24078.27809684038,
+            "median": 25541.778853555756,
+            "mean": 24986.665699512647,
+            "p90": 25834.730508157423,
+            "p99": 26003.644966648593,
+            "series": "transaction",
+            "aggregate_p99": 26022.41323981428,
+            "floor": 24000,
+            "id": "20261223T083025Z-rand-m5",
+            "release": "benchmark-v0.7.2",
+            "time": "2026-12-23T08:30:25Z",
+            "status": "PASS",
+            "label": "0.7.2"
+          }
+        ]
+      }
+    }
+  ],
+  "what_is_tested": "Eleven 20-second processes per case. Each run value is the median interval rate; the reported median is the median of eleven run values. Writes use fresh connections.",
+  "zero_errors": {
+    "write": true,
+    "transaction": true
+  }
+}
