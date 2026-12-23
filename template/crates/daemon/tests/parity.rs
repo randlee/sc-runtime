@@ -6,8 +6,6 @@ use tokio::process::Command;
 
 const NODE_MISSING: &str = "PARITY.NODE_MISSING SC_UI_NODE must name the node executable — install Node 22 and set SC_UI_NODE";
 
-#[path = "support/hang_guard.rs"]
-mod hang_guard;
 #[path = "support/project.rs"]
 mod project;
 
@@ -100,7 +98,7 @@ async fn http_and_mcp_operation_envelopes_match() {
             .expect("read node stderr");
         bytes
     });
-    let status = tokio::time::timeout(hang_guard::HANG_GUARD, child.wait()).await;
+    let status = tokio::time::timeout(hexide_testing::HANG_GUARD, child.wait()).await;
     if status.is_err()
         && let Err(error) = child.kill().await
     {

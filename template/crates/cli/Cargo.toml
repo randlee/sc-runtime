@@ -29,6 +29,7 @@ serde_json.workspace = true
 tokio.workspace = true
 
 [dev-dependencies]
+hexide-testing.workspace = true
 daemon = { path = "../daemon", version = "0.1.1", default-features = false{% if mcp %}, features = ["mcp"]{% endif %} }
 sc-runtime = { workspace = true, features = ["test-util"] }
 sc-transport = { workspace = true, features = ["server"] }

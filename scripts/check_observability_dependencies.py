@@ -78,18 +78,42 @@ def check_command_manifest(manifest):
         raise ValueError("command must pin registry sc-observability-types to =1.5.0")
 
 
-def check_testing_manifest(manifest, version):
+def check_testing_manifest(manifest, version, workspace_helper=None):
     """Validate the published helper edges and other path dependency versions."""
     owner = manifest["package"]["name"]
+    workspace_expected = {
+        "git": "https://github.com/randlee/hexide",
+        "rev": "0659ff7",
+        "features": ["tokio"],
+    }
+    if workspace_helper is not None and workspace_helper != workspace_expected:
+        raise ValueError("workspace: expected the exact hexide-testing dependency")
+
+    def resolve(spec):
+        if isinstance(spec, dict) and spec.get("workspace") is True:
+            if workspace_helper is None or set(spec) - {"workspace", "optional"}:
+                raise ValueError(f"{owner}: invalid inherited hexide-testing edge")
+            return {
+                **workspace_helper,
+                **({"optional": spec["optional"]} if "optional" in spec else {}),
+            }
+        return spec
+
     expected = TESTING_VERSION
     if owner in {"sc-runtime-db-sqlite", "sc-runtime-desktop"}:
         expected = {"version": TESTING_VERSION, "features": ["tokio"]}
-    if manifest.get("dev-dependencies", {}).get("hexide-testing") != expected:
+    dev_spec = manifest.get("dev-dependencies", {}).get("hexide-testing")
+    if workspace_helper is not None and dev_spec != {"workspace": True}:
+        raise ValueError(f"{owner}: expected the inherited hexide-testing dev edge")
+    if resolve(dev_spec) != (
+        workspace_expected if dev_spec == {"workspace": True} else expected
+    ):
         raise ValueError(f"{owner}: expected the exact hexide-testing dev edge")
 
-    fixture_helper = {"version": TESTING_VERSION, "optional": True}
-    if owner == "sc-runtime":
-        if manifest.get("dependencies", {}).get("hexide-testing") != fixture_helper:
+    if owner in {"sc-runtime", "sc-runtime-db-sqlite"}:
+        fixture_spec = manifest.get("dependencies", {}).get("hexide-testing")
+        resolved_fixture = {**workspace_expected, "optional": True}
+        if resolve(fixture_spec) != resolved_fixture:
             raise ValueError(
                 f"{owner}: expected the optional hexide-testing fixture edge"
             )
@@ -130,11 +154,13 @@ def check_testing_manifest(manifest, version):
                     )
                 )
                 if helper:
-                    dev_edge = kind == "dev-dependencies" and spec == expected
+                    dev_edge = kind == "dev-dependencies" and resolve(spec) == resolve(
+                        dev_spec
+                    )
                     fixture_edge = (
-                        owner == "sc-runtime"
+                        owner in {"sc-runtime", "sc-runtime-db-sqlite"}
                         and kind == "dependencies"
-                        and spec == fixture_helper
+                        and resolve(spec) == resolved_fixture
                     )
                     if not (
                         global_table
@@ -195,11 +221,14 @@ def main():
     check_command_manifest(
         tomllib.loads((ROOT / "crates/sc-command/Cargo.toml").read_text())
     )
-    version = tomllib.loads((ROOT / "Cargo.toml").read_text())["workspace"]["package"][
-        "version"
-    ]
+    workspace = tomllib.loads((ROOT / "Cargo.toml").read_text())["workspace"]
+    version = workspace["package"]["version"]
     for path in TESTING_MANIFESTS:
-        check_testing_manifest(tomllib.loads((ROOT / path).read_text()), version)
+        check_testing_manifest(
+            tomllib.loads((ROOT / path).read_text()),
+            version,
+            workspace["dependencies"]["hexide-testing"],
+        )
     metadata = resolved_metadata()
     for owner in OWNERS:
         check_graph(metadata, owner)

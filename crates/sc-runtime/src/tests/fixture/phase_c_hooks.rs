@@ -4,7 +4,7 @@ use super::*;
 use crate::testing::DaemonFixture;
 use std::sync::atomic::AtomicUsize;
 
-use crate::constants::HANG_GUARD;
+use hexide_testing::HANG_GUARD;
 
 async fn health_at(endpoint: &sc_transport::Endpoint) -> serde_json::Value {
     let sc_transport::Endpoint::Tcp(address) = endpoint else {
@@ -65,16 +65,14 @@ async fn bound_callback_reports_continuously_owned_listener_before_serving() {
             )
             .await
     });
-    let endpoint = tokio::time::timeout(HANG_GUARD, endpoint)
+    let endpoint = hexide_testing::await_guarded(endpoint, &"bound receipt")
         .await
-        .expect("bound receipt")
         .expect("endpoint");
     let health = health_at(&endpoint).await;
     assert_eq!(health["data"]["status"], "ok");
     stop.cancel();
-    tokio::time::timeout(HANG_GUARD, run)
+    hexide_testing::await_guarded(run, &"run bound")
         .await
-        .expect("run bound")
         .expect("join")
         .expect("run");
     assert_eq!(calls.load(Ordering::SeqCst), 1);
@@ -209,9 +207,8 @@ async fn dropping_cleanup_fixture_joins_after_cleanup_and_retains_stores() {
             .expect("events")
             .push("fixture_drop_returned");
     });
-    tokio::time::timeout(HANG_GUARD, cleaning)
+    hexide_testing::await_guarded(cleaning, &"cleanup entered")
         .await
-        .expect("cleanup entered")
         .expect("notice");
     assert!(
         lifetime.upgrade().is_some(),
@@ -222,9 +219,8 @@ async fn dropping_cleanup_fixture_joins_after_cleanup_and_retains_stores() {
         "drop cannot return during held cleanup"
     );
     release.send(()).expect("release cleanup");
-    tokio::time::timeout(HANG_GUARD, dropping)
+    hexide_testing::await_guarded(dropping, &"physical join bound")
         .await
-        .expect("physical join bound")
         .expect("drop worker");
     assert!(lifetime.upgrade().is_none());
     assert_eq!(

@@ -402,7 +402,7 @@ mod tests {
             }
             assert!(failures.is_empty(), "{}", failures.join("\n"));
         };
-        tokio::time::timeout(crate::hang_guard::HANG_GUARD, check)
+        tokio::time::timeout(hexide_testing::HANG_GUARD, check)
             .await
             .expect("failure-only guard: HTTP classification test hung");
     }

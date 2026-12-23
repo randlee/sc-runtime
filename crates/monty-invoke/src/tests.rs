@@ -267,10 +267,9 @@ async fn minv_0004_actual_invoker_infinite_computation_is_limited_by_resource_tr
 }
 #[test]
 fn minv_0004_zero_turn_budget_forces_the_actual_vm_timeout_branch() {
-    const HANG_GUARD: Duration = Duration::from_secs(1800);
     let invoker = MontyInvoker::new(ResourceLimits::default().max_turn_duration(Duration::ZERO));
     let mut spin = job("while True:\n    pass");
-    spin.timeout = HANG_GUARD;
+    spin.timeout = hexide_testing::HANG_GUARD;
     invoker.state.compiled("while True:\n    pass").unwrap();
     let error = invoker
         .state
