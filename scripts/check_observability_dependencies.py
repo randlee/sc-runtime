@@ -78,16 +78,16 @@ def check_command_manifest(manifest):
         raise ValueError("command must pin registry sc-observability-types to =1.5.0")
 
 
-def check_testing_manifest(manifest, version, workspace_helper=None):
+def check_testing_manifest(manifest, version, workspace_helper):
     """Validate the published helper edges and other path dependency versions."""
     owner = manifest["package"]["name"]
-    workspace_expected = {"version": "0.2", "features": ["tokio"]}
-    if workspace_helper is not None and workspace_helper != workspace_expected:
+    workspace_expected = {"version": TESTING_VERSION, "features": ["tokio"]}
+    if workspace_helper != workspace_expected:
         raise ValueError("workspace: expected the exact hexide-testing dependency")
 
     def resolve(spec):
         if isinstance(spec, dict) and spec.get("workspace") is True:
-            if workspace_helper is None or set(spec) - {"workspace", "optional"}:
+            if set(spec) - {"workspace", "optional"}:
                 raise ValueError(f"{owner}: invalid inherited hexide-testing edge")
             return {
                 **workspace_helper,
@@ -95,16 +95,9 @@ def check_testing_manifest(manifest, version, workspace_helper=None):
             }
         return spec
 
-    expected = TESTING_VERSION
-    if owner in {"sc-runtime-db-sqlite", "sc-runtime-desktop"}:
-        expected = {"version": TESTING_VERSION, "features": ["tokio"]}
     dev_spec = manifest.get("dev-dependencies", {}).get("hexide-testing")
-    if workspace_helper is not None and dev_spec != {"workspace": True}:
+    if dev_spec != {"workspace": True}:
         raise ValueError(f"{owner}: expected the inherited hexide-testing dev edge")
-    if resolve(dev_spec) != (
-        workspace_expected if dev_spec == {"workspace": True} else expected
-    ):
-        raise ValueError(f"{owner}: expected the exact hexide-testing dev edge")
 
     if owner in {"sc-runtime", "sc-runtime-db-sqlite"}:
         fixture_spec = manifest.get("dependencies", {}).get("hexide-testing")
@@ -150,9 +143,7 @@ def check_testing_manifest(manifest, version, workspace_helper=None):
                     )
                 )
                 if helper:
-                    dev_edge = kind == "dev-dependencies" and resolve(spec) == resolve(
-                        dev_spec
-                    )
+                    dev_edge = kind == "dev-dependencies" and spec == dev_spec
                     fixture_edge = (
                         owner in {"sc-runtime", "sc-runtime-db-sqlite"}
                         and kind == "dependencies"

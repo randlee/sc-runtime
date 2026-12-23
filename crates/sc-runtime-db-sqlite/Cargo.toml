@@ -17,7 +17,7 @@ publish = true
 default = ["async"]
 async = ["dep:async-trait", "dep:futures", "sc-storage/async", "tokio/time", "tokio/macros"]
 sync = ["sc-storage/sync"]
-# Enabled solely by this package's dev self-edge, never a normal dependency.
+# Enabled by dev-dependencies here and in generated store-sqlite, daemon, service and cli crates.
 test-util = ["dep:hexide-testing"]
 
 [dependencies]
