@@ -3717,7 +3717,6 @@ dependencies = [
  "serde",
  "serde-saphyr",
  "serde_json",
- "tokio",
  "toml 0.9.12+spec-1.1.0",
 ]
 
@@ -3737,6 +3736,7 @@ dependencies = [
  "async-trait",
  "croner",
  "futures-util",
+ "hexide-testing",
  "jiff",
  "sc-command",
  "sc-invoke",
@@ -3753,6 +3753,7 @@ name = "sc-cron-sqlite-tests"
 version = "0.7.1"
 dependencies = [
  "async-trait",
+ "hexide-testing",
  "rusqlite",
  "sc-cron",
  "sc-invoke",

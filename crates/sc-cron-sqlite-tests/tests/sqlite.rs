@@ -74,9 +74,8 @@ fn new(name: &str, spec: &str) -> NewSchedule {
     }
 }
 async fn guard(future: impl std::future::Future<Output = ()>) {
-    tokio::time::timeout(Duration::from_secs(1800), future)
-        .await
-        .expect("test hung; this timer is only a failure backstop");
+    let test = std::any::type_name_of_val(&future);
+    hexide_testing::await_guarded(future, &test).await;
 }
 
 async fn roundtrip<S: sc_storage::Writer<Schedule> + sc_storage::Transactional + 'static>(
