@@ -84,4 +84,6 @@ allow-registry = ["https://github.com/rust-lang/crates.io-index"]
 # sc-lint's unreleased record directive (run-phase-h.10); remove when it is
 # released and the dependency moves to crates.io. Publishing sc-storage with
 # this git dependency remains owner-only.
-allow-git = ["https://github.com/randlee/sc-lint"]
+# hexide-testing 0.2 git pin (Rand-approved, phase k); remove in
+# run-phase-k.waves-wave_1.b8 when 0.2.0 is available on crates.io.
+allow-git = ["https://github.com/randlee/sc-lint", "https://github.com/randlee/hexide"]

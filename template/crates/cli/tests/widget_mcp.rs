@@ -1,8 +1,7 @@
 //! REST, MCP, and CLI against one fixture. This file is omitted when mcp is off.
 
-use std::time::Duration;
-
 use cli::APP_NAME;
+use hexide_testing::await_guarded;
 use sc_runtime::DaemonConfig;
 use sc_runtime::testing::DaemonFixture;
 use sc_transport::AppName;
@@ -10,9 +9,7 @@ use serde_json::{Value, json};
 
 #[tokio::test]
 async fn create_and_get_match_across_rest_mcp_and_cli() {
-    tokio::time::timeout(Duration::from_secs(30), exercise())
-        .await
-        .expect("mcp fixture deadline");
+    await_guarded(exercise(), &"REST, MCP and CLI fixture").await;
 }
 
 async fn exercise() {

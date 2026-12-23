@@ -66,6 +66,7 @@ name = "{{project-name}}-daemon"
 path = "src/main.rs"
 
 [dev-dependencies]
+hexide-testing.workspace = true
 tokio = { workspace = true, features = ["process", "io-util", "test-util"] }
 {% if ui == "web-desktop" %}
 sc-runtime-desktop.workspace = true

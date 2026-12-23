@@ -601,7 +601,7 @@ mod startup_tests {
                     assert_eq!(join.await.expect("cron joined before run returns"), None);
                 },
             );
-        tokio::time::timeout(crate::hang_guard::HANG_GUARD, async {
+        tokio::time::timeout(hexide_testing::HANG_GUARD, async {
             let cancellation = async {
                 ready.await.expect("real daemon bound");
                 shutdown.cancel();
