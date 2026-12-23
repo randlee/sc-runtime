@@ -63,10 +63,11 @@ class SmokeTeardownTests(unittest.TestCase):
             self.assertGreater(grandchild, 0)
         finally:
             # A failing negative control must also release its blocked threads.
-            try:
-                os.killpg(driver.pid, signal.SIGKILL)
-            except ProcessLookupError:
-                pass
+            if stopper.is_alive():
+                try:
+                    os.killpg(driver.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
             stopper.join(HANG_GUARD)
             driver.stdout.close()
 
