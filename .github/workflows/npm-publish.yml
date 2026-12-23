@@ -20,6 +20,68 @@ jobs:
     runs-on: ubuntu-latest
     environment: npm
     steps:
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+      - name: Diagnose npm authentication and organization access
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          python3 - <<'PYCODE'
+          import json
+          import os
+          import re
+          import subprocess
+          import sys
+
+          token = os.environ.get("NODE_AUTH_TOKEN", "")
+          if not token:
+              print("npm authentication failed: NPM_TOKEN is not configured", file=sys.stderr)
+              sys.exit(1)
+
+          def run_npm(args):
+              result = subprocess.run(["npm", *args], capture_output=True, text=True, check=False)
+              # Preserve diagnostics while ensuring the credential cannot appear in logs.
+              def safe(text):
+                  return text.replace(token, "[REDACTED]")
+              if result.stdout:
+                  print(safe(result.stdout), end="")
+              if result.stderr:
+                  print(safe(result.stderr), end="", file=sys.stderr)
+              return result
+
+          print("npm whoami:", flush=True)
+          who = run_npm(["whoami"])
+          account = who.stdout.strip()
+          print("New-package creation permission for @synaptic-canvas: UNKNOWN (read-only checks cannot prove it)", flush=True)
+          account_known = not who.returncode and token not in account and bool(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._~-]*", account))
+          if not account_known:
+              print("npm authentication failed: account could not be established", file=sys.stderr)
+          # Filter even when identity is unknown to avoid logging the entire roster.
+          lookup = account if account_known else "__npm_preflight_unknown__"
+          print(f"npm org ls synaptic-canvas {lookup} --json:", flush=True)
+          org = run_npm(["org", "ls", "synaptic-canvas", lookup, "--json"])
+          if org.returncode:
+              print("Organization existence and account membership are UNKNOWN; npm org lookup failed", file=sys.stderr)
+              sys.exit(1)
+          if not account_known:
+              print("Organization lookup succeeded; account membership is UNKNOWN", file=sys.stderr)
+              sys.exit(1)
+          try:
+              roster = json.loads(org.stdout)
+              if not isinstance(roster, dict):
+                  raise ValueError("expected an object")
+          except (ValueError, TypeError):
+              print(f"Account {account}: organization membership is UNKNOWN; npm returned invalid roster", file=sys.stderr)
+              sys.exit(1)
+          role = roster.get(account)
+          if role not in ("owner", "admin", "developer"):
+              print(f"Account {account}: not listed as a member of synaptic-canvas; publishing permission is UNKNOWN", file=sys.stderr)
+              sys.exit(1)
+          print(f"Account {account}: member of synaptic-canvas (role: {role}); new-package publishing permission remains UNKNOWN")
+          PYCODE
       - uses: actions/checkout@v5
         with:
           ref: ${{ inputs.tag }}
@@ -38,11 +100,6 @@ jobs:
           jq -e '.immutable == true and .draft == false' <<< "$release_json" >/dev/null
           mkdir -p npm-dist
           gh release download "$RELEASE_TAG" --repo "$RELEASE_REPOSITORY" --pattern '*.tgz' --pattern checksums.txt --dir npm-dist
-      - uses: actions/setup-node@v6
-        with:
-          node-version: '24'
-          registry-url: https://registry.npmjs.org
-          package-manager-cache: false
       - name: Nonpublishing preflight
         env:
           RELEASE_TAG: ${{ inputs.tag }}
