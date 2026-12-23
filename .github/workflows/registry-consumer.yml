@@ -1,9 +1,9 @@
 name: Registry consumer
 
 # Post-publication proof that a project generated from a release tag builds,
-# tests and runs its UI using only crates.io and npm. `just new --release`
+# tests and runs its UI using crates.io and the GitHub release asset. `just new --release`
 # skips the checkout [patch.crates-io] and the file: rewrite of @synaptic-canvas/runtime-ui,
-# so every sc-runtime dependency resolves from the registries.
+# so every sc-runtime dependency resolves from published artifacts.
 #
 # Consumer: the publisher dispatches it with the release tag once every channel
 # has published. Gate: a release (0.7.0 first) is not done until this is green.
@@ -25,7 +25,7 @@ concurrency:
 
 jobs:
   consumer:
-    name: ${{ matrix.fixture }} from registries
+    name: ${{ matrix.fixture }} from published artifacts
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
@@ -43,7 +43,7 @@ jobs:
         with:
           release_tag: ${{ inputs.tag }}
 
-      - name: Require every pinned version on its registry
+      - name: Require published crates and the UI archive
         env:
           TAG: ${{ inputs.tag }}
         run: |
@@ -55,9 +55,9 @@ jobs:
               -A 'sc-runtime-registry-consumer' "https://crates.io/api/v1/crates/${crate}/${version}")
             [[ "$status" == 200 ]] || missing+=("crates.io:${crate}@${version}")
           done
-          status=$(curl -s -o /dev/null -w '%{http_code}' --retry 5 --retry-all-errors --retry-delay 5 \
-            "https://registry.npmjs.org/@synaptic-canvas%2fruntime-ui/${version}")
-          [[ "$status" == 200 ]] || missing+=("npm:@synaptic-canvas/runtime-ui@${version}")
+          status=$(curl -sSL -o /dev/null -w '%{http_code}' --retry 5 --retry-all-errors --retry-delay 5 \
+            "https://github.com/randlee/sc-runtime/releases/download/${TAG}/synaptic-canvas-runtime-ui-${version}.tgz")
+          [[ "$status" == 200 ]] || missing+=("GitHub:synaptic-canvas-runtime-ui-${version}.tgz")
           if (( ${#missing[@]} )); then
             printf 'RELEASE.REGISTRY_MISSING: %s\n' "${missing[@]}" >&2
             exit 1
@@ -96,7 +96,7 @@ jobs:
         if: contains(matrix.fixture, 'ui-desktop')
         run: bash template/crates/desktop/tests/native-smoke.sh install
 
-      - name: Generate from registries
+      - name: Generate from published artifacts
         env:
           SC_RUNTIME_RELEASE: '1'
         run: just new "$RUNNER_TEMP/app" --var-file "wizard/fixtures/${{ matrix.fixture }}" --release
@@ -112,7 +112,7 @@ jobs:
           just build-daemon
 
       # After the recipes: Cargo.lock and ui/package-lock.json now exist.
-      - name: Require exact, unyanked registry resolution
+      - name: Require exact release sources and unyanked crates
         env:
           TAG: ${{ inputs.tag }}
         run: python3 scripts/check_registry_consumer.py "$RUNNER_TEMP/app" "${TAG#v}"

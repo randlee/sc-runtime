@@ -52,6 +52,17 @@ def test_installer_npm_roundtrip(tmp_path):
     assert rendered["channels"]["npm"] == values["channels"]["npm"]
 
 
+def test_asset_only_manifest_verifies_but_cannot_publish(release):
+    manifest, directory, path = release
+    del manifest["channels"]["npm"]
+    assert npm.verify(manifest, "v1.2.3", directory) == [("@example/client", path)]
+    with patch.object(npm, "registry_version") as registry:
+        for dry_run in (True, False):
+            with pytest.raises(ValueError, match="npm channel is not enabled"):
+                npm.publish(manifest, "v1.2.3", directory, dry_run=dry_run)
+        registry.assert_not_called()
+
+
 def test_channel_scope_and_scoped_urls():
     contracts = load_channel_contracts(INSTALL.PACKAGE_ROOT / "release/publish-channel-contracts.toml.j2")
     assert contracts["npm"]["environment_secrets"] == [{"environment": "npm", "name": "NPM_TOKEN"}]

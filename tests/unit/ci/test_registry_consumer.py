@@ -1,4 +1,4 @@
-"""The registry consumer check refuses every non-registry or inexact resolution."""
+"""Verify exact crates.io versions and the GitHub UI release asset."""
 
 import importlib.util
 import unittest
@@ -31,7 +31,7 @@ def never_yanked(name, version):
 def lock(version="0.7.0", resolved=None):
     resolved = (
         resolved
-        or f"https://registry.npmjs.org/@synaptic-canvas/runtime-ui/-/runtime-ui-{version}.tgz"
+        or f"https://github.com/randlee/sc-runtime/releases/download/v{version}/synaptic-canvas-runtime-ui-{version}.tgz"
     )
     return {
         "packages": {
@@ -86,7 +86,7 @@ class CrateResolutionTests(unittest.TestCase):
 
 
 class NpmResolutionTests(unittest.TestCase):
-    def test_registry_tarball_at_exact_version_passes(self):
+    def test_release_tarball_at_exact_version_passes(self):
         self.assertEqual(check.npm_errors(lock(), "0.7.0"), [])
 
     def test_project_without_ui_has_nothing_to_check(self):
@@ -98,11 +98,22 @@ class NpmResolutionTests(unittest.TestCase):
             ["@synaptic-canvas/runtime-ui: not in ui/package-lock.json"],
         )
 
-    def test_file_dependency_fails(self):
-        errors = check.npm_errors(
-            lock(resolved="file:../packages/sc-runtime-ui"), "0.7.0"
-        )
-        self.assertIn("not the npm registry", errors[0])
+    def test_rejects_other_sources_even_when_version_matches(self):
+        url = lock()["packages"]["node_modules/@synaptic-canvas/runtime-ui"]["resolved"]
+        for source in (
+            "file:../packages/sc-runtime-ui",
+            "https://registry.npmjs.org/@synaptic-canvas/runtime-ui/-/runtime-ui-0.7.0.tgz",
+            url.replace("v0.7.0", "v0.7.1"),
+            url.replace("0.7.0.tgz", "0.7.1.tgz"),
+            url + "?mirror=1",
+        ):
+            with self.subTest(source=source):
+                self.assertEqual(
+                    check.npm_errors(lock(resolved=source), "0.7.0"),
+                    [
+                        f"@synaptic-canvas/runtime-ui: resolved from {source}, expected {url}"
+                    ],
+                )
 
     def test_other_version_fails(self):
         errors = check.npm_errors(lock("0.7.1"), "0.7.0")

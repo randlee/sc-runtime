@@ -44,8 +44,8 @@ def packages(manifest):
             raise ValueError("duplicate npm package or unsafe source path")
         names.add(name)
         assets.add(asset)
-    if bool(entries) != ("npm" in manifest.get("channels", {})):
-        raise ValueError("npm_packages and channels.npm must be declared together")
+    if "npm" in manifest.get("channels", {}) and not entries:
+        raise ValueError("channels.npm requires npm_packages")
     return entries
 
 
@@ -174,6 +174,8 @@ def identical(data, path):
 
 
 def publish(manifest, tag, asset_dir, dry_run=True):
+    if "npm" not in manifest.get("channels", {}):
+        raise ValueError("npm channel is not enabled")
     verified = verify(manifest, tag, asset_dir)  # validate every archive before any write
     release_version = version(tag)
     for name, path in verified:
@@ -232,8 +234,6 @@ def main():
     elif args.command == "verify":
         verify(manifest, args.tag, args.asset_dir)
     else:
-        if not packages(manifest):
-            raise ValueError("npm channel is not enabled")
         publish(manifest, args.tag, args.asset_dir, dry_run=args.command == "preflight")
 
 
