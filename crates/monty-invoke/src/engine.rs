@@ -1,13 +1,19 @@
 use crate::{HostCtx, State, error, source, value};
 use monty::{FunctionCall, RunProgress};
 use monty_types::{
-    ExcType, MontyException, MontyObject, OsFunctionCall, PrintWriter, ResourceTracker,
+    ExcType, MontyException, MontyObject, OsFunctionCall, PrintWriter, ResourceLimits,
+    ResourceTracker,
 };
 use sc_invoke::{Env, ErrorKind, InvokeError, Job, Output};
 use serde_json::Value;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::time::{Duration, Instant};
 use tokio_util::sync::CancellationToken;
+
+fn tracker_limits(d: Duration, mut l: ResourceLimits) -> ResourceLimits {
+    l.max_feed_duration = Some(l.max_feed_duration.map_or(d, |c| c.min(d)));
+    l
+}
 
 pub(super) fn deadline_at(started: Instant, timeout: Duration) -> Result<Instant, InvokeError> {
     validate_timeout(timeout)?;
@@ -43,12 +49,11 @@ impl State {
         cancel: &CancellationToken,
         deadline: Instant,
     ) -> Result<Output, InvokeError> {
-        validate_timeout(job.timeout)?;
         checkpoint(cancel, Instant::now(), deadline)?;
         let program = self.compiled(source(&job.spec)?)?;
         checkpoint(cancel, Instant::now(), deadline)?;
-        let mut tracker = ResourceTracker::new(self.limits.clone());
-        tracker.set_max_feed_duration(deadline.saturating_duration_since(Instant::now()));
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        let tracker = ResourceTracker::new(tracker_limits(remaining, self.limits.clone()));
         let progress = self.step(deadline, || {
             program.start(
                 self.hosts
@@ -88,8 +93,9 @@ impl State {
                     };
                     let reply = self.host(&call, &ctx)?;
                     checkpoint(cancel, Instant::now(), deadline)?;
+                    let remaining = deadline.saturating_duration_since(Instant::now());
                     call.tracker_mut()
-                        .set_max_feed_duration(deadline.saturating_duration_since(Instant::now()));
+                        .tighten_limits(&tracker_limits(remaining, self.limits.clone()));
                     self.step(deadline, || {
                         call.resume(value::into_monty(&reply), PrintWriter::Disabled)
                     })?
@@ -225,6 +231,23 @@ fn protected(f: impl FnOnce() -> Result<Output, InvokeError>) -> Result<Output, 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn tracker_limits_apply_the_job_deadline_and_keep_the_stricter_bound() {
+        let job_deadline = Duration::from_secs(5);
+        assert_eq!(
+            tracker_limits(job_deadline, ResourceLimits::default()).max_feed_duration,
+            Some(job_deadline)
+        );
+        let configured = Duration::from_secs(2);
+        assert_eq!(
+            tracker_limits(
+                job_deadline,
+                ResourceLimits::default().max_feed_duration(configured)
+            )
+            .max_feed_duration,
+            Some(configured)
+        );
+    }
     #[test]
     fn timeout_classification_uses_controlled_deadline_boundaries() {
         let before = Instant::now();

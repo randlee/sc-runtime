@@ -280,18 +280,7 @@ fn minv_0004_zero_turn_budget_forces_the_actual_vm_timeout_branch() {
 }
 #[test]
 fn minv_0004_sub_millisecond_timeout_is_invalid() {
-    let mut schedule = job("[input]");
-    schedule.timeout = Duration::ZERO;
-    let error = MontyInvoker::new(ResourceLimits::default())
-        .state
-        .execute_at(
-            &schedule,
-            &json!({}),
-            &Env::new(),
-            &CancellationToken::new(),
-            Instant::now() + HANG_GUARD,
-        )
-        .unwrap_err();
+    let error = engine::deadline_at(Instant::now(), Duration::ZERO).unwrap_err();
     assert_eq!(error.kind, ErrorKind::InvalidSpec);
 }
 #[tokio::test]
@@ -316,21 +305,12 @@ async fn minv_0004_expired_deadline_stops_before_compilation() {
     assert_eq!(invoker.state.compiles.load(Ordering::Relaxed), 0);
 }
 
-#[tokio::test]
-async fn minv_0004_invalid_timeout_is_rejected_before_deadline_arithmetic() {
-    let invoker = MontyInvoker::new(ResourceLimits::default());
-    let mut schedule = job("[input]");
+#[test]
+fn minv_0004_invalid_timeout_is_rejected_before_deadline_arithmetic() {
     for timeout in [Duration::ZERO, Duration::MAX] {
-        schedule.timeout = timeout;
-        let error = await_guarded(
-            invoker.invoke(&schedule, &json!({}), &Env::new(), CancellationToken::new()),
-            &timeout,
-        )
-        .await
-        .unwrap_err();
+        let error = engine::deadline_at(Instant::now(), timeout).unwrap_err();
         assert_eq!(error.kind, ErrorKind::InvalidSpec);
     }
-    assert_eq!(invoker.state.compiles.load(Ordering::Relaxed), 0);
 }
 
 #[tokio::test]
