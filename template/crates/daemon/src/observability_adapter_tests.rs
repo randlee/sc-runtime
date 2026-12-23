@@ -1,9 +1,7 @@
-use std::io::{Read, Write};
-use std::process::{Command, Stdio};
 use std::sync::{Arc, Mutex, mpsc};
 
 use super::LoggerAdapter;
-use hexide_testing::{HANG_GUARD, recv_guarded};
+use hexide_testing::{GatePass, HANG_GUARD, HangGuard, gate, recv_guarded};
 use sc_command::observability::CanonicalLog;
 use sc_observability::v2::{LogSink, Logger, LoggerConfig, SinkRegistration};
 use sc_observability_types::{
@@ -68,6 +66,7 @@ fn logger(root: &std::path::Path, sink: Arc<dyn LogSink>, capacity: usize) -> Ar
     reason = "the pinned 1.5.0 shutdown diagnostic is the contract under test"
 )]
 fn forwards_real_events_and_native_shutdown_error() {
+    let _guard = HangGuard::new();
     let root = tempfile::tempdir().expect("temp root");
     let sink = Arc::new(RecordingSink(Mutex::new(Vec::new())));
     let logger = logger(root.path(), sink.clone(), 8);
@@ -77,7 +76,7 @@ fn forwards_real_events_and_native_shutdown_error() {
     assert_eq!(adapter.service_name(), logger.service_name());
     let original = event(adapter.service_name().clone());
     adapter.emit(original.clone()).expect("admitted");
-    logger.flush().expect("owner flush");
+    logger.flush_with_timeout(HANG_GUARD).expect("owner flush");
     let events = sink.0.lock().expect("recording lock");
     assert_eq!(events.len(), 1);
     assert_eq!(
@@ -85,7 +84,9 @@ fn forwards_real_events_and_native_shutdown_error() {
         serde_json::to_value(original).expect("wire")
     );
     drop(events);
-    logger.shutdown().expect("owner shutdown");
+    logger
+        .shutdown_with_timeout(HANG_GUARD)
+        .expect("owner shutdown");
     let emitted = adapter
         .emit(event(adapter.service_name().clone()))
         .expect_err("closed");
@@ -99,14 +100,10 @@ fn forwards_real_events_and_native_shutdown_error() {
     );
 }
 
-struct BlockingSink {
-    entered: mpsc::Sender<()>,
-    release: Mutex<mpsc::Receiver<()>>,
-}
+struct BlockingSink(GatePass);
 impl LogSink for BlockingSink {
     fn write(&self, _event: &LogEvent) -> Result<(), LogSinkError> {
-        let _ = self.entered.send(());
-        let _ = self.release.lock().expect("release lock").recv();
+        self.0.pass();
         Ok(())
     }
     fn health(&self) -> SinkHealth {
@@ -114,277 +111,22 @@ impl LogSink for BlockingSink {
     }
 }
 
-const READY: &[u8] = b"SC_ADAPTER_CHILD_READY";
-
-fn kill_fixture(pid: u32) -> Result<std::process::Child, String> {
-    // On the failure path, wait() may reap just after the guard fires and
-    // before this numeric PID is signalled; PID reuse in that interval is not
-    // ruled out by std::process. The owner accepts this limitation.
-    let mut command = if cfg!(windows) {
-        let mut command = Command::new("taskkill");
-        command.args(["/PID", &pid.to_string(), "/T", "/F"]);
-        command
-    } else {
-        let mut command = Command::new("kill");
-        command.args(["-KILL", &pid.to_string()]);
-        command
-    };
-    command
-        .spawn()
-        .map_err(|error| format!("fixture kill failed: {error}"))
-}
-
-fn reap_fixture(
-    finished: &mpsc::Receiver<std::io::Result<std::process::ExitStatus>>,
-    waiter: std::thread::JoinHandle<()>,
-    reader: Option<std::thread::JoinHandle<()>>,
-    kill: impl FnOnce() -> Result<std::process::Child, String>,
-) -> Result<(std::process::ExitStatus, String), String> {
-    let (status, action, kill_report) = match finished.try_recv() {
-        Ok(status) => (status, "child already exited; reaped", None),
-        Err(mpsc::TryRecvError::Empty) => {
-            let killer = kill();
-            let completion = finished.recv_timeout(HANG_GUARD);
-            // A single nonblocking check reports the signal utility's state;
-            // target completion above is the physical-reap witness.
-            let kill_report = killer.map(|mut child| {
-                format!("kill command pid {}: {:?}", child.id(), child.try_wait())
-            });
-            let status = completion.map_err(|error| {
-                format!("fixture completion failed: {error}; kill result: {kill_report:?}")
-            })?;
-            (status, "kill requested; child reaped", Some(kill_report))
-        }
-        Err(error) => return Err(format!("fixture completion failed: {error}")),
-    };
-    let status = status.map_err(|error| format!("fixture wait failed: {error}"))?;
-    waiter
-        .join()
-        .unwrap_or_else(|payload| std::panic::resume_unwind(payload));
-    if let Some(reader) = reader {
-        reader
-            .join()
-            .unwrap_or_else(|payload| std::panic::resume_unwind(payload));
-    }
-    let report = match kill_report {
-        Some(report) => format!("{action}; kill result: {}", report?),
-        None => action.into(),
-    };
-    Ok((status, report))
-}
-
-fn wait_fixture_child(
-    name: &str,
-    stop_on_ready: bool,
-) -> Result<(std::process::ExitStatus, String), String> {
-    let marker =
-        tempfile::tempdir().map_err(|error| format!("fixture marker directory: {error}"))?;
-    let done = marker.path().join("completed");
-    let mut command = Command::new(std::env::current_exe().map_err(|error| error.to_string())?);
-    command
-        .args(["--exact", name, "--nocapture"])
-        .env("SC_ADAPTER_FIXTURE", name)
-        .env("SC_ADAPTER_FIXTURE_DONE", &done)
-        .stdin(Stdio::piped());
-    if stop_on_ready {
-        command.stdout(Stdio::piped());
-    }
-    let mut child = command
-        .spawn()
-        .map_err(|error| format!("fixture start failed: {error}"))?;
-    let pid = child.id();
-    let _stdin = child.stdin.take();
-    let ready = child.stdout.take().map(|mut stdout| {
-        let (sender, receiver) = mpsc::channel();
-        let reader = std::thread::spawn(move || {
-            let mut seen = Vec::new();
-            let mut chunk = [0; 256];
-            while let Ok(size) = stdout.read(&mut chunk) {
-                if size == 0 {
-                    break;
-                }
-                seen.extend_from_slice(&chunk[..size]);
-                if seen.windows(READY.len()).any(|window| window == READY) {
-                    let _ = sender.send(());
-                    return;
-                }
-            }
-        });
-        (receiver, reader)
-    });
-    let (sender, finished) = mpsc::channel();
-    let waiter = std::thread::spawn(move || {
-        let _ = sender.send(child.wait());
-    });
-    let forced = if let Some((ready, reader)) = ready {
-        if let Err(error) = ready.recv_timeout(HANG_GUARD) {
-            let cleanup = reap_fixture(&finished, waiter, Some(reader), || kill_fixture(pid));
-            return Err(format!(
-                "fixture readiness failed for pid {pid}: {error}; {}",
-                cleanup
-                    .map(|(_, report)| report)
-                    .unwrap_or_else(|error| error)
-            ));
-        }
-        reader
-            .join()
-            .unwrap_or_else(|payload| std::panic::resume_unwind(payload));
-        true
-    } else {
-        false
-    };
-    let result = if forced {
-        Err(mpsc::RecvTimeoutError::Timeout)
-    } else {
-        finished.recv_timeout(HANG_GUARD)
-    };
-    let status = match result {
-        Ok(status) => status.map_err(|error| format!("fixture wait failed: {error}"))?,
-        Err(error) => {
-            let cleanup = reap_fixture(&finished, waiter, None, || kill_fixture(pid));
-            if forced {
-                return cleanup;
-            }
-            return Err(format!(
-                "fixture guard expired for pid {pid}: {error}; {}",
-                cleanup
-                    .map(|(_, report)| report)
-                    .unwrap_or_else(|error| error)
-            ));
-        }
-    };
-    waiter
-        .join()
-        .unwrap_or_else(|payload| std::panic::resume_unwind(payload));
-    if !status.success() {
-        return Err(format!("fixture child failed: {status}"));
-    }
-    if std::fs::read(&done).ok().as_deref() != Some(b"completed") {
-        return Err("fixture did not execute its exact test".into());
-    }
-    Ok((status, "child completed".into()))
-}
-
-fn bounded_fixture(name: &str, scenario: fn()) {
-    if std::env::var("SC_ADAPTER_FIXTURE").ok().as_deref() == Some(name) {
-        scenario();
-        let done = std::env::var_os("SC_ADAPTER_FIXTURE_DONE").expect("completion marker");
-        std::fs::write(done, b"completed").expect("fixture completion");
-    } else {
-        wait_fixture_child(name, false).expect("bounded real logger fixture");
-    }
-}
-
-#[test]
-fn fixture_guard_kills_and_reaps_ready_child() {
-    const NAME: &str = "observability::adapter_tests::fixture_guard_kills_and_reaps_ready_child";
-    if std::env::var("SC_ADAPTER_FIXTURE").ok().as_deref() == Some(NAME) {
-        std::io::stdout().write_all(READY).expect("ready signal");
-        std::io::stdout().flush().expect("flush ready signal");
-        let mut byte = [0];
-        let _ = std::io::stdin().read(&mut byte);
-        panic!("fixture stdin closed before termination");
-    }
-    let (status, report) = wait_fixture_child(NAME, true).expect("guard cleanup");
-    assert!(report.contains("kill requested; child reaped"), "{report}");
-    assert!(
-        !status.success(),
-        "guarded child succeeded: {status}; {report}"
-    );
-}
-
-#[test]
-fn fixture_already_exited_does_not_claim_a_kill() {
-    let (sender, finished) = mpsc::channel();
-    sender
-        .send(Ok(std::process::ExitStatus::default()))
-        .unwrap();
-    let waiter = std::thread::spawn(|| {});
-    let (status, action) = reap_fixture(&finished, waiter, None, || {
-        panic!("must not kill an exited child")
-    })
-    .expect("completed child");
-    assert!(status.success());
-    assert_eq!(action, "child already exited; reaped");
-    assert!(!action.contains("kill"));
-}
-
-#[test]
-fn fixture_completion_failure_retains_the_kill_error() {
-    let (sender, finished) = mpsc::channel();
-    let waiter = std::thread::spawn(|| {});
-    let error = reap_fixture(&finished, waiter, None, || {
-        drop(sender);
-        Err("controlled kill failure".into())
-    })
-    .unwrap_err();
-    assert!(error.contains("completion failed"), "{error}");
-    assert!(error.contains("controlled kill failure"), "{error}");
-}
-
-#[test]
-fn fixture_kill_spawn_failure_is_reported_after_target_completion() {
-    let (sender, finished) = mpsc::channel();
-    let waiter = std::thread::spawn(|| {});
-    let error = reap_fixture(&finished, waiter, None, || {
-        sender
-            .send(Ok(std::process::ExitStatus::default()))
-            .unwrap();
-        Err("controlled kill spawn failure".into())
-    })
-    .unwrap_err();
-    assert_eq!(error, "controlled kill spawn failure");
-}
-
-#[test]
-fn fixture_join_preserves_the_original_panic_payload() {
-    for waiter_panics in [true, false] {
-        let (sender, finished) = mpsc::channel();
-        sender
-            .send(Ok(std::process::ExitStatus::default()))
-            .unwrap();
-        let waiter = std::thread::spawn(move || {
-            if waiter_panics {
-                panic!("original fixture panic");
-            }
-        });
-        let reader =
-            (!waiter_panics).then(|| std::thread::spawn(|| panic!("original fixture panic")));
-        let panic = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            reap_fixture(&finished, waiter, reader, || panic!("already exited"))
-        }))
-        .expect_err("join must propagate the fixture panic");
-        assert_eq!(
-            panic.downcast_ref::<&str>(),
-            Some(&"original fixture panic")
-        );
-    }
-}
-
 #[test]
 fn saturated_real_queue_rejects_without_waiting_for_sink() {
-    bounded_fixture(
-        "observability::adapter_tests::saturated_real_queue_rejects_without_waiting_for_sink",
-        saturation_scenario,
-    );
-}
-
-fn saturation_scenario() {
+    let _guard = HangGuard::new();
     let root = tempfile::tempdir().expect("temp root");
-    let (entered_tx, entered_rx) = mpsc::channel();
-    let (release_tx, release_rx) = mpsc::channel();
-    let sink = Arc::new(BlockingSink {
-        entered: entered_tx,
-        release: Mutex::new(release_rx),
-    });
+    let (pass, control) = gate();
+    let sink = Arc::new(BlockingSink(pass));
     let logger = logger(root.path(), sink, 1);
+    // Drop the control before Logger on failure so its writer cannot remain blocked.
+    let blocked_writer = control;
     let adapter = Arc::new(LoggerAdapter {
         logger: Arc::clone(&logger),
     });
     adapter
         .emit(event(adapter.service_name().clone()))
         .expect("initial admission");
-    recv_guarded(&entered_rx, &"writer entered sink");
+    blocked_writer.wait_entered(&"writer entered sink");
     adapter
         .emit(event(adapter.service_name().clone()))
         .expect("queue slot");
@@ -396,8 +138,12 @@ fn saturation_scenario() {
         error.diagnostic().code,
         sc_observability::error_codes::LOGGER_QUEUE_FULL
     );
-    drop(release_tx);
-    logger.shutdown().expect("owner shutdown");
+    // Both admitted events must pass the sink before shutdown joins the writer.
+    blocked_writer.release();
+    blocked_writer.release();
+    logger
+        .shutdown_with_timeout(HANG_GUARD)
+        .expect("owner shutdown");
 }
 
 struct PanickingSink(mpsc::Sender<()>);
@@ -414,13 +160,7 @@ impl LogSink for PanickingSink {
 
 #[test]
 fn disconnected_writer_preserves_native_error_context_and_classification() {
-    bounded_fixture(
-        "observability::adapter_tests::disconnected_writer_preserves_native_error_context_and_classification",
-        disconnected_scenario,
-    );
-}
-
-fn disconnected_scenario() {
+    let _guard = HangGuard::new();
     let root = tempfile::tempdir().expect("temp root");
     let (entered_tx, entered_rx) = mpsc::channel();
     let logger = logger(root.path(), Arc::new(PanickingSink(entered_tx)), 8);
@@ -537,5 +277,7 @@ fn real_try_log_unwind_becomes_fixed_error_without_payload() {
         );
     }
     drop(adapter);
-    logger.shutdown().expect("owner shutdown");
+    logger
+        .shutdown_with_timeout(HANG_GUARD)
+        .expect("owner shutdown");
 }
