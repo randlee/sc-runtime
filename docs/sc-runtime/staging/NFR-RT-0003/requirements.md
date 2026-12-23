@@ -1,9 +1,9 @@
 # Requirement: Allowed dependencies of the `sc-runtime` crate
 
 **Status:** Active  
-**Version:** 1.1.0  
+**Version:** 1.2.0  
 **Created:** 2026-09-19  
-**Last Updated:** 2026-12-20  
+**Last Updated:** 2026-12-23  
 **Owner:** Rand Lee  
 
 ---
@@ -56,7 +56,7 @@ Context for the statements above:
   `test-util`. A production daemon build does not enable it and does not link
   the fixture. The temporary-directory crate is `tempfile`, an optional
   dependency of `test-util` only. The fixture helper crate is
-  `hexide-testing` (crates.io, version `0.1`), also an optional normal
+  `hexide-testing` (crates.io, version `0.2`, feature `tokio`), also an optional normal
   dependency enabled only by `test-util`.
 - The ban on `sqlx`, `sc-observability` and `sc-observability-otlp` is shared
   with [NFR-RT-0002](../../requirements.md).
@@ -89,7 +89,7 @@ third-party dependency.
 2. Every entry under `[dependencies]` in `crates/sc-runtime/Cargo.toml` is
    one of: `sc-transport`, `sc-command`, `sc-observability-types`, `axum`, `http-body-util`, `tokio`,
    `tokio-util`, `futures-util`, `tower-http`, `utoipa-axum`, `utoipa`, `serde`, `rmcp`, or optional `tempfile` or
-   optional `hexide-testing` (version `0.1`), each enabled only by `test-util`. A search of `crates/sc-runtime/src` finds at least one
+   optional `hexide-testing` (version `0.2`, feature `tokio`), each enabled only by `test-util`. A search of `crates/sc-runtime/src` finds at least one
    `sc_command` use. The criterion fails when that use is absent.
    `cargo tree -p sc-runtime -e normal --prefix none` prints no `tempfile`,
    `tempdir` or `hexide-testing` line. `cargo tree -p sc-runtime -e features --prefix none` shows
@@ -107,7 +107,8 @@ third-party dependency.
    optional and enabled only by `test-util`).
 6. `scripts/check_observability_dependencies.py` exits 0; it rejects an
    sc-runtime manifest whose `hexide-testing` normal dependency is not
-   `{version = "0.1", optional = true}` or is enabled by any feature other
+   `{version = "0.2", features = ["tokio"], optional = true}` (directly or
+   through the workspace entry) or is enabled by any feature other
    than `test-util`.
 
 ---
