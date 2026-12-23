@@ -113,6 +113,7 @@ class ArithmeticTests(unittest.TestCase):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--toolchain", required=True)
     for name in ("runtime", "runtime-source", "output"):
         parser.add_argument("--" + name, required=True, type=Path)
     args = parser.parse_args()
@@ -127,7 +128,8 @@ def main():
         if not report["controlled_host"]:
             raise ValueError("campaign must run as atmbench on rand-m5")
         report["rustc"] = subprocess.check_output(
-            ["rustup", "run", "1.98.1", "rustc", "--version", "--verbose"], text=True
+            ["rustup", "run", args.toolchain, "rustc", "--version", "--verbose"],
+            text=True,
         ).strip()
         report["commits"] = {
             "sc-runtime": subprocess.check_output(
