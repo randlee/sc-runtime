@@ -1,5 +1,6 @@
 #![cfg(test)]
 use super::*;
+use hexide_testing::{HANG_GUARD, await_guarded};
 use sc_invoke::{Env, Invoker, Job};
 use serde_json::json;
 use std::sync::atomic::Ordering;
@@ -9,7 +10,7 @@ fn job(source: &str) -> Job {
     Job {
         kind: sc_invoke::JobKind::new("monty").unwrap(),
         spec: json!({"source": source}),
-        timeout: Duration::from_secs(60),
+        timeout: HANG_GUARD,
     }
 }
 fn call(
@@ -22,7 +23,7 @@ fn call(
         &input,
         &Env::new(),
         &CancellationToken::new(),
-        Instant::now(),
+        Instant::now() + HANG_GUARD,
     )
 }
 #[test]
@@ -87,7 +88,7 @@ fn minv_0001_script_timeout_exception_is_a_panicked_run() {
                 &json!({}),
                 &Env::new(),
                 &CancellationToken::new(),
-                Instant::now(),
+                Instant::now() + schedule.timeout,
             )
             .unwrap_err();
         assert_eq!(error.kind, ErrorKind::Panicked, "{source}");
@@ -223,7 +224,7 @@ fn minv_0003_host_context_preserves_exact_start_deadline_and_environment_across_
                 &json!({"ok": true}),
                 &env,
                 &CancellationToken::new(),
-                started
+                engine::deadline_at(started, schedule.timeout).unwrap(),
             )
             .unwrap(),
         vec![json!({"ok": true})]
@@ -248,28 +249,16 @@ fn minv_0004_host_checkpoint_cancels_the_actual_infinite_host_loop() {
             &json!({}),
             &Env::new(),
             &token,
-            Instant::now(),
+            Instant::now() + HANG_GUARD,
         )
         .unwrap_err();
     assert_eq!(error.kind, ErrorKind::Cancelled);
     assert!(token.is_cancelled());
 }
-#[tokio::test]
-async fn minv_0004_actual_invoker_infinite_computation_is_limited_by_resource_tracker() {
-    let invoker = MontyInvoker::new(ResourceLimits::default());
-    let mut spin = job("while True:\n    pass");
-    spin.timeout = Duration::from_millis(1);
-    invoker.state.compiled("while True:\n    pass").unwrap();
-    let result = invoker
-        .invoke(&spin, &json!({}), &Env::new(), CancellationToken::new())
-        .await;
-    assert_eq!(result.unwrap_err().kind, ErrorKind::TimedOut);
-}
 #[test]
 fn minv_0004_zero_turn_budget_forces_the_actual_vm_timeout_branch() {
     let invoker = MontyInvoker::new(ResourceLimits::default().max_turn_duration(Duration::ZERO));
-    let mut spin = job("while True:\n    pass");
-    spin.timeout = hexide_testing::HANG_GUARD;
+    let spin = job("while True:\n    pass");
     invoker.state.compiled("while True:\n    pass").unwrap();
     let error = invoker
         .state
@@ -278,7 +267,7 @@ fn minv_0004_zero_turn_budget_forces_the_actual_vm_timeout_branch() {
             &json!({}),
             &Env::new(),
             &CancellationToken::new(),
-            Instant::now(),
+            Instant::now() + HANG_GUARD,
         )
         .unwrap_err();
     assert_eq!(error.kind, ErrorKind::TimedOut);
@@ -289,23 +278,92 @@ fn minv_0004_zero_turn_budget_forces_the_actual_vm_timeout_branch() {
     );
     assert_ne!(error.message, "Monty invocation timed out");
 }
-#[tokio::test]
-async fn minv_0004_waiting_before_engine_entry_does_not_restart_deadline() {
-    let invoker = MontyInvoker::new(ResourceLimits::default());
+#[test]
+fn minv_0004_sub_millisecond_timeout_is_invalid() {
     let mut schedule = job("[input]");
-    schedule.timeout = Duration::from_secs(1);
-    let old_start = Instant::now() - Duration::from_secs(2);
-    let result = invoker
-        .invoke_started(
+    schedule.timeout = Duration::ZERO;
+    let error = MontyInvoker::new(ResourceLimits::default())
+        .state
+        .execute_at(
+            &schedule,
+            &json!({}),
+            &Env::new(),
+            &CancellationToken::new(),
+            Instant::now() + HANG_GUARD,
+        )
+        .unwrap_err();
+    assert_eq!(error.kind, ErrorKind::InvalidSpec);
+}
+#[tokio::test]
+async fn minv_0004_expired_deadline_stops_before_compilation() {
+    let invoker = MontyInvoker::new(ResourceLimits::default());
+    let mut schedule = job("while True:\n    pass");
+    schedule.timeout = Duration::from_millis(1);
+    let deadline = Instant::now();
+    let error = await_guarded(
+        invoker.invoke_started(
             &schedule,
             &json!({}),
             &Env::new(),
             CancellationToken::new(),
-            old_start,
-        )
-        .await;
-    assert_eq!(result.unwrap_err().kind, ErrorKind::TimedOut);
+            deadline,
+        ),
+        &deadline,
+    )
+    .await
+    .unwrap_err();
+    assert_eq!(error.kind, ErrorKind::TimedOut);
     assert_eq!(invoker.state.compiles.load(Ordering::Relaxed), 0);
+}
+
+#[tokio::test]
+async fn minv_0004_invalid_timeout_is_rejected_before_deadline_arithmetic() {
+    let invoker = MontyInvoker::new(ResourceLimits::default());
+    let mut schedule = job("[input]");
+    for timeout in [Duration::ZERO, Duration::MAX] {
+        schedule.timeout = timeout;
+        let error = await_guarded(
+            invoker.invoke(&schedule, &json!({}), &Env::new(), CancellationToken::new()),
+            &timeout,
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(error.kind, ErrorKind::InvalidSpec);
+    }
+    assert_eq!(invoker.state.compiles.load(Ordering::Relaxed), 0);
+}
+
+#[tokio::test]
+async fn minv_0004_waiting_before_engine_entry_does_not_restart_deadline() {
+    let observed = Arc::new(std::sync::Mutex::new(None));
+    let recorded = Arc::clone(&observed);
+    let invoker = MontyInvoker::new(ResourceLimits::default())
+        .with_host_fn(
+            "probe",
+            Arc::new(move |ctx, value| {
+                *recorded.lock().unwrap() = Some(ctx.deadline);
+                Ok(value)
+            }),
+        )
+        .unwrap();
+    let mut schedule = job("[probe(input)]");
+    schedule.timeout = Duration::from_secs(86_400);
+    // The supplied deadline is deliberately earlier than a fresh full budget.
+    let deadline = Instant::now() + HANG_GUARD;
+    let result = await_guarded(
+        invoker.invoke_started(
+            &schedule,
+            &json!({}),
+            &Env::new(),
+            CancellationToken::new(),
+            deadline,
+        ),
+        &deadline,
+    )
+    .await
+    .unwrap();
+    assert_eq!(result, vec![json!({})]);
+    assert_eq!(*observed.lock().unwrap(), Some(deadline));
 }
 #[test]
 fn host_panics_are_failed_runs_and_messages_are_bounded() {
@@ -331,7 +389,7 @@ fn explicit_environment_and_json_integer_boundaries_are_preserved() {
             &json!({}),
             &env,
             &CancellationToken::new(),
-            Instant::now(),
+            Instant::now() + HANG_GUARD,
         )
         .unwrap();
     assert_eq!(output, vec![json!({"PUBLIC": "value"})]);
