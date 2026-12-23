@@ -2,6 +2,7 @@
 
 #[tokio::test]
 async fn production_http_writes_jsonl_and_releases_handles() {
+    use hexide_testing::{HangGuard, await_guarded};
     use std::sync::Arc;
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
@@ -10,6 +11,7 @@ async fn production_http_writes_jsonl_and_releases_handles() {
     use sc_runtime::{DaemonConfig, testing::DaemonFixture};
     use utoipa_axum::router::OpenApiRouter;
 
+    let _guard = HangGuard::new();
     let root = tempfile::tempdir().expect("log root");
     let logging = serde_json::from_value(serde_json::json!({
         "enableFileSink": true, "enableConsoleSink": false,
@@ -28,9 +30,7 @@ async fn production_http_writes_jsonl_and_releases_handles() {
         )
         .logger(Arc::clone(&shared))
         .stores(|| async { Ok(()) })
-        .routes(|()| {
-            OpenApiRouter::new().route("/fixture", axum::routing::get(|| async { "ok" }))
-        }),
+        .routes(|()| OpenApiRouter::new().route("/fixture", axum::routing::get(|| async { "ok" }))),
         || async {},
     )
     .await
@@ -41,9 +41,12 @@ async fn production_http_writes_jsonl_and_releases_handles() {
         panic!("fixture uses TCP");
     };
     for supplied in [Some("abc-1"), Some("bad id!"), None] {
-        let mut stream = tokio::net::TcpStream::connect(address)
-            .await
-            .expect("connect");
+        let mut stream = await_guarded(
+            tokio::net::TcpStream::connect(address),
+            &format!("connect supplied={supplied:?}"),
+        )
+        .await
+        .expect("connect");
         let header =
             supplied.map_or_else(String::new, |value| format!("x-request-id: {value}\r\n"));
         stream
@@ -56,7 +59,12 @@ async fn production_http_writes_jsonl_and_releases_handles() {
             .await
             .expect("request");
         let mut bytes = Vec::new();
-        stream.read_to_end(&mut bytes).await.expect("response");
+        await_guarded(
+            stream.read_to_end(&mut bytes),
+            &format!("response supplied={supplied:?}"),
+        )
+        .await
+        .expect("response");
         let text = String::from_utf8(bytes).expect("HTTP response");
         let id = text
             .lines()
