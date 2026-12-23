@@ -37,8 +37,21 @@ class TestingManifestTests(unittest.TestCase):
         for path in CHECK.TESTING_MANIFESTS:
             with self.subTest(path=path):
                 CHECK.check_testing_manifest(
-                    tomllib.loads((CHECK.ROOT / path).read_text()), version
+                    tomllib.loads((CHECK.ROOT / path).read_text()),
+                    version,
+                    {"version": "0.1.0", "features": ["tokio"]},
                 )
+
+    def test_workspace_helper_pin_and_inherited_edge(self):
+        manifest = self.manifest()
+        manifest["dev-dependencies"]["hexide-testing"] = {"workspace": True}
+        CHECK.check_testing_manifest(
+            manifest, self.version(), {"version": "0.1.0", "features": ["tokio"]}
+        )
+        with self.assertRaises(ValueError):
+            CHECK.check_testing_manifest(
+                manifest, self.version(), {"version": "0.2.0", "features": ["tokio"]}
+            )
 
     def test_exclusion_does_not_allow_another_unversioned_or_misaligned_path(self):
         for kind in ("dependencies", "dev-dependencies", "build-dependencies"):

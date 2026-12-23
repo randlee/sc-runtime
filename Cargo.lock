@@ -2458,6 +2458,7 @@ name = "monty-invoke"
 version = "0.7.1"
 dependencies = [
  "async-trait",
+ "hexide-testing",
  "monty",
  "monty-types",
  "sc-invoke",
