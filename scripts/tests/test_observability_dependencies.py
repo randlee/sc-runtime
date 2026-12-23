@@ -25,7 +25,7 @@ class TestingManifestTests(unittest.TestCase):
     def manifest(self):
         return {
             "package": {"name": "sc-storage"},
-            "dev-dependencies": {"hexide-testing": "0.1"},
+            "dev-dependencies": {"hexide-testing": "0.2"},
         }
 
     def test_current_testing_manifests_use_the_exact_published_helper_edge(self):
@@ -39,11 +39,7 @@ class TestingManifestTests(unittest.TestCase):
                 CHECK.check_testing_manifest(
                     tomllib.loads((CHECK.ROOT / path).read_text()),
                     version,
-                    {
-                        "git": "https://github.com/randlee/hexide",
-                        "rev": "0659ff7",
-                        "features": ["tokio"],
-                    },
+                    {"version": "0.2", "features": ["tokio"]},
                 )
 
     def test_workspace_helper_pin_and_inherited_edge(self):
@@ -52,30 +48,32 @@ class TestingManifestTests(unittest.TestCase):
         CHECK.check_testing_manifest(
             manifest,
             self.version(),
-            {
-                "git": "https://github.com/randlee/hexide",
-                "rev": "0659ff7",
-                "features": ["tokio"],
-            },
+            {"version": "0.2", "features": ["tokio"]},
         )
         with self.assertRaises(ValueError):
             CHECK.check_testing_manifest(
                 manifest, self.version(), {"version": "0.2.0", "features": ["tokio"]}
             )
 
-    def test_workspace_rejects_wrong_revision_and_direct_registry_edge(self):
-        pin = {
-            "git": "https://github.com/randlee/hexide",
-            "rev": "0659ff7",
-            "features": ["tokio"],
-        }
+    def test_workspace_rejects_wrong_version_and_direct_registry_edge(self):
+        pin = {"version": "0.2", "features": ["tokio"]}
         manifest = self.manifest()
         manifest["dev-dependencies"]["hexide-testing"] = {"workspace": True}
         with self.assertRaises(ValueError):
             CHECK.check_testing_manifest(
-                manifest, self.version(), {**pin, "rev": "deadbee"}
+                manifest, self.version(), {**pin, "version": "0.3"}
             )
-        manifest["dev-dependencies"]["hexide-testing"] = "0.1"
+        with self.assertRaises(ValueError):
+            CHECK.check_testing_manifest(
+                manifest,
+                self.version(),
+                {
+                    "git": "https://github.com/randlee/hexide",
+                    "rev": "0659ff7",
+                    "features": ["tokio"],
+                },
+            )
+        manifest["dev-dependencies"]["hexide-testing"] = "0.2"
         with self.assertRaises(ValueError):
             CHECK.check_testing_manifest(manifest, self.version(), pin)
 
@@ -97,7 +95,7 @@ class TestingManifestTests(unittest.TestCase):
         for alias, edge in (
             ("alias", {"package": "hexide-testing", "version": "0.1"}),
             ("alias", {"path": "../hexide-testing", "version": self.version()}),
-            ("hexide-testing", "0.1"),
+            ("hexide-testing", "0.2"),
         ):
             for target in (False, True):
                 manifest = self.manifest()
@@ -115,9 +113,9 @@ class TestingManifestTests(unittest.TestCase):
 
     def test_helper_dev_edge_cannot_gain_version_or_features(self):
         for edge in (
-            {"version": "0.2"},
-            {"version": "0.1", "features": ["tokio"]},
-            {"version": "0.1", "default-features": False},
+            {"version": "0.3"},
+            {"version": "0.2", "features": ["tokio"]},
+            {"version": "0.2", "default-features": False},
         ):
             manifest = self.manifest()
             manifest["dev-dependencies"]["hexide-testing"] = edge
