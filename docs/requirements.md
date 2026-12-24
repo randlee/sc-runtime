@@ -306,7 +306,7 @@ are never renamed or aliased was dropped from this record because
 
 
 **Status:** Active  
-**Version:** 0.6.0  
+**Version:** 0.7.0  
 **Last Updated:** 2026-12-24  
 
 2026-10-31 amendment: ADR-RUN-0017 permits exactly cron -> command
@@ -320,7 +320,7 @@ minimum checks and no longer sufficient proof. All tool-crate exclusions remain
 
 Amended 2026-12-23 in phase-l (version 0.5.0, ruling pyr 4): success criterion 1
 now lists the same `allowed_dependents` as the paragraph below, including the
-`sc-script` edges added under [ADR-RUN-0034](architecture.md).
+`sc-script` edges added under [ADR-RUN-0034](architecture.md). Amended 2026-12-24 (version 0.7.0, architect ruling, pyr): `sc-script` depends only on `sc-command`, `monty-invoke` and optional `pyo3`; its `sc-storage` and `sc-observability-types` edges are removed, matching ADR-RUN-0034 and ADR-RUN-0004.
 
 This requirement is decided in this document; the sc-runtime design does not
 state it. Split on 2026-12-19 (phase-j, run-phase-j.56) by concern: this record
@@ -346,11 +346,11 @@ forbidden edges. [ADR-RUN-0003](architecture.md) and the crate graph in
 | `sc-cron` | MUST: `sc-invoke` ([ADR-RUN-0025](architecture.md)); registry `sc-observability-types`; `sc-storage` with its `async` cargo feature for the schedule store (PRD-CRON-2); TEMPORARY `sc-command` at the shared workspace version, defaults off/no features, for the contract (ADR-RUN-0017) | `sc-config`, `sc-transport`, `sc-runtime`, `sc-runtime-db-sqlite` as a normal dependency (dev-dependencies for tests are permitted, [REQ-CRON-0101](sc-cron/requirements.md)), `sc-observability`, `sc-observability-otlp`. `sqlx` is absent and is checked with `cargo tree` |
 | `sc-invoke` | none; its dependencies are crates.io only (`async-trait`, `process-wrap`, `serde`, `serde_json`, `tokio`, `tokio-util`). Allowed dependents: `sc-cron`, `monty-invoke` | none declared (`forbidden_edges = []` in `boundaries/sc-invoke/sc-invoke.toml`) |
 | `monty-invoke` | MUST: `sc-invoke` ([ADR-RUN-0025](architecture.md)) | none declared (`forbidden_edges = []` in `boundaries/monty-invoke/monty-invoke.toml`) |
-| `sc-script` | MUST: `sc-command`, `monty-invoke`, `sc-storage` and `sc-observability-types` ([ADR-RUN-0034](architecture.md)) | `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-runtime`, `sc-cron`. `pyo3` is allowed: Python runs embedded through pyo3 (ADR-RUN-0034, amended 2026-12-24 by the owner, embedded Python) |
+| `sc-script` | MUST: `sc-command` and `monty-invoke`; optional `pyo3` ([ADR-RUN-0034](architecture.md)) | `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-runtime`, `sc-cron`, `sc-storage`, `sc-observability-types`. Python runs embedded through the optional `pyo3` dependency (ADR-RUN-0034, amended 2026-12-24 by the owner, embedded Python) |
 | `sc-runtime-desktop` | MUST: `sc-transport` and `sc-command` with default features; crates.io `tauri` 2. Allowed normal dependent: the generated `desktop` crate only; the generated `daemon` crate takes it as a dev-dependency (ADR-RUN-0303 point 9) | `sc-runtime` as a normal dependency (a dev-dependency for its tests is permitted) |
 
 `sc-observability-types` is an allowed dependency of `sc-command`,
-`sc-runtime`, `sc-cron` and `sc-script`; `sc-runtime` and `sc-cron` import the temporary command
+`sc-runtime` and `sc-cron`; `sc-runtime` and `sc-cron` import the temporary command
 contract and direct canonical values under ADR-RUN-0017. The full `sc-observability` runtime remains forbidden in
 every library crate.
 
@@ -361,7 +361,7 @@ so b-13's types-only rule is measured with direct-depth `cargo tree` checks
 for `sc-runtime` and `sc-cron`; each may print `sc-observability-types ` but
 must print no direct `sc-observability ` or `sc-observability-otlp ` line.
 `allowed_dependents` is `sc-config-py` only for `sc-config`; it is empty for
-`sc-config-py`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-cron` and `sc-script`; it is `sc-script` for `monty-invoke`; it is `sc-cron` and `monty-invoke` for `sc-invoke`, and `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-cron` and `sc-script` for `sc-storage` (amended 2026-12-07, phase-h; `sc-script` added 2026-12-23, phase-l, ADR-RUN-0034); it is `sc-runtime` and
+`sc-config-py`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-cron` and `sc-script`; it is `sc-script` for `monty-invoke`; it is `sc-cron` and `monty-invoke` for `sc-invoke`, and `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx` and `sc-cron` for `sc-storage` (amended 2026-12-07, phase-h; `sc-script` added 2026-12-23, phase-l, and removed 2026-12-24, ADR-RUN-0034); it is `sc-runtime` and
 `sc-runtime-desktop` for `sc-transport`, and `sc-runtime-desktop` plus, temporarily
 under ADR-RUN-0017, runtime+cron, plus `sc-script`, for `sc-command` (`sc-runtime-desktop` amended 2026-12-19, phase-j, ADR-RUN-0003 0.2.0). The edge `sc-runtime` -> `sc-config` is absent, so it is not an
 `allowed_dependents` entry and it is a `forbidden_edges` entry
@@ -426,8 +426,8 @@ built in parallel without touching each other.
    `sc-config`; is empty for `sc-config-py`, `sc-runtime`,
    `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-cron` and `sc-script`;
    is `sc-script` for `monty-invoke`; is `sc-cron` and `monty-invoke` for
-   `sc-invoke`; is `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-cron`
-   and `sc-script` for `sc-storage`; is `sc-runtime` and
+   `sc-invoke`; is `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx` and `sc-cron`
+   for `sc-storage`; is `sc-runtime` and
    `sc-runtime-desktop` for `sc-transport`; and is `sc-runtime-desktop`,
    `sc-runtime`, `sc-cron` and `sc-script` for `sc-command`.
    `sc-observability-types` is a crates.io package, so it has no manifest
@@ -3431,7 +3431,7 @@ The owner accepted the template answer: "10. yes" (ANC-016). Monty is the prefer
 
 Amended 2026-12-23 in phase-l (architect ruling R8): the store CRUD operation and the named custom query are generated only when `db` is not `none`; the config read is generated always.
 
-Amended 2026-12-24 (architect ruling, pyr, on the owner's recut 3b: no wrappers): the statement that each example reads a config value through `ScriptHost` is dropped. sc-script has no `ScriptHost`; the example receives the application's config and logger as app objects, which REQ-SCR-0009 requires. The statement that each example calls the script store operations is replaced, because sc-script has no store operations: the Python example runs SQL on the `conn` it receives (REQ-SCR-0016), and the Monty example calls an app host function that reads the store (REQ-SCR-0015).
+Amended 2026-12-24 by architect ruling (pyr, 2026-12-24) under the owner's principle (Rand, 2026-12-24: "you don't need to write wrappers for everything. you act like this is a plug-in." and "the more code you write, the more restrictions you add and the less flexable/usable the resulting product is."): the statement that each example reads a config value through `ScriptHost` is dropped. sc-script has no `ScriptHost`; the example receives the application's config and logger as app objects, which REQ-SCR-0009 requires. The statement that each example calls the script store operations is replaced, because sc-script has no store operations: the Python example runs SQL on the `conn` it receives (REQ-SCR-0016), and the Monty example calls an app host function that reads the store (REQ-SCR-0015).
 
 ### Success Criteria
 
@@ -3491,7 +3491,7 @@ Deferred 2026-12-24 (phase l embeds Python; the pyo3 wheel option returns in a l
 
 ### Rationale
 
-Easy test support is an MVP goal: "and setting up easy test support is a mvp goal." (ANC-006). The owner asked for a logging example: "we already have atm and sc-compose support for monty.  make sure we have a logging example w/ sc-observability using monty." (ANC-019). Both kinds get the same aids: "Keep Monty-Python parity in anchors" (ANC-020). Amended 2026-12-24 (architect ruling, pyr, on the owner's recut 3b: no wrappers): sc-script has no log API. The application passes its own sc-observability logger to a Python example as an app object (REQ-SCR-0009) and to a Monty example as an app host function (REQ-SCR-0015), and the example logs through it. REQ-SCR-0009 covers only the Python example's objects, so this statement is kept for both kinds. The acceptance criteria drop the Rust contract test (`sc_script::testing` is withdrawn with REQ-SCR-0010) and run pytest without uv (REQ-SCR-0008).
+Easy test support is an MVP goal: "and setting up easy test support is a mvp goal." (ANC-006). The owner asked for a logging example: "we already have atm and sc-compose support for monty.  make sure we have a logging example w/ sc-observability using monty." (ANC-019). Both kinds get the same aids: "Keep Monty-Python parity in anchors" (ANC-020). Amended 2026-12-24 by architect ruling (pyr, 2026-12-24) under the owner's principle (Rand, 2026-12-24: "you don't need to write wrappers for everything. you act like this is a plug-in." and "the more code you write, the more restrictions you add and the less flexable/usable the resulting product is."): sc-script has no log API. The application passes its own sc-observability logger to a Python example as an app object (REQ-SCR-0009) and to a Monty example as an app host function (REQ-SCR-0015), and the example logs through it. REQ-SCR-0009 covers only the Python example's objects, so this statement is kept for both kinds. The acceptance criteria drop the Rust contract test (`sc_script::testing` is withdrawn with REQ-SCR-0010) and run pytest without uv (REQ-SCR-0008).
 
 ### Success Criteria
 

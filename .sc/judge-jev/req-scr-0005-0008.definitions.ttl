@@ -13,7 +13,7 @@ a:sc7 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-SCR-0007> .
 a:sc8 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-SCR-0008> .
 d:concurrency-cap a jj:Definition ; jj:term "concurrency cap" ; jj:text "The maximum number of simultaneous calls of one script endpoint, a value the consumer sets in configuration for that endpoint." ; jj:source "docs/plans/phase-l/anchors.json#ANC-015" ; jj:attachedTo a:cc5 .
 a:cc5 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-SCR-0005> .
-d:call-timeout a jj:Definition ; jj:term "call timeout" ; jj:text "The maximum time one script endpoint call may run before sc-script stops it." ; jj:source "docs/plans/phase-l/intent.md" ; jj:attachedTo a:ct5 .
+d:call-timeout a jj:Definition ; jj:term "call timeout" ; jj:text "The time one call of a script endpoint may run, set per endpoint with `ScriptEndpoint::timeout(Duration)`; when unset it is `DEFAULT_TIMEOUT`, 10 seconds. There is no registration-time limit." ; jj:source "architect ruling pyr 2026-12-24 (final scope pass); docs/plans/phase-l/intent.md" ; jj:attachedTo a:ct5 .
 a:ct5 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-SCR-0005> .
 d:scripts-reload a jj:Definition ; jj:term "`scripts.reload`" ; jj:text "The boolean sc-config setting that turns script hot reload on or off." ; jj:source "docs/plans/phase-l/anchors.json#ANC-014" ; jj:attachedTo a:sr6 .
 a:sr6 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-SCR-0006> .

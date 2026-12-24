@@ -1,9 +1,9 @@
 # Requirement: Each published crate is published separately in dependency order
 
 **Status:** Proposed  
-**Version:** 0.1.0  
+**Version:** 0.2.0  
 **Created:** 2026-12-23  
-**Last Updated:** 2026-12-23  
+**Last Updated:** 2026-12-24  
 **Owner:** pyr  
 
 ---
@@ -11,9 +11,9 @@
 ## REQ-RUN-0395: Each published crate is published separately in dependency order
 
 **Status:** Proposed  
-**Version:** 0.1.0  
+**Version:** 0.2.0  
 **Created:** 2026-12-23  
-**Last Updated:** 2026-12-23  
+**Last Updated:** 2026-12-24  
 **Owner:** pyr  
 
 ### Requirement Statement
@@ -24,9 +24,8 @@ phase-l extensions on 2026-12-23 in phase-l (owner ruling pyr,
 `sc-config`, `sc-transport`, `sc-command`, `sc-runtime`, `sc-cron` and
 `sc-script`.
 
-`sc-script` depends on the workspace crates `sc-command`, `sc-storage` and
-`monty-invoke`; its fourth dependency, `sc-observability-types`, is a
-crates.io crate published from its own repository.
+`sc-script` depends on the workspace crates `sc-command` and `monty-invoke`,
+and optionally on the crates.io crate `pyo3` (ADR-RUN-0034).
 
 Open question: the Phase B text of REQ-RUN-0002 said `sc-runtime-db-sqlite`
 remains unpublished, while `release/sc-publish-consumer-input.json` marks it
@@ -36,13 +35,13 @@ for publication; which is intended is not decided.
 
 - Each published runtime crate MUST be published to crates.io by its own `cargo publish -p <crate>` command.
 - The publish order MUST place `sc-config`, `sc-transport`, `sc-command`, `sc-runtime` and `sc-cron` in that order.
-- The publish order MUST place `sc-script` after `sc-command`, `sc-storage` and `monty-invoke`.
+- The publish order MUST place `sc-script` after `sc-command` and `monty-invoke`.
 
 ### Rationale
 
 Publishing each crate on its own keeps the crates independent deliverables.
 crates.io rejects a crate whose dependency is not yet published, so a crate
-is published after the workspace crates it depends on.
+is published after the workspace crates it depends on. Amended 2026-12-24 (architect ruling, pyr): `sc-script` no longer depends on `sc-storage` or `sc-observability-types` (ADR-RUN-0034, REQ-RUN-0005), so `sc-storage` is removed from its publish order.
 
 ### Success Criteria
 
@@ -52,4 +51,4 @@ is published after the workspace crates it depends on.
    `sc-config`, `sc-transport`, `sc-command`, `sc-runtime` and `sc-cron`
    increases in that order.
 3. In the same file, the `publish_order` of `sc-script` is greater than that
-   of `sc-command`, `sc-storage` and `monty-invoke`.
+   of `sc-command` and `monty-invoke`.

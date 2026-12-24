@@ -154,3 +154,8 @@ d:app-logger a jj:Definition ; jj:term "the logger the application passes to it"
 a:alg-387 a jj:Attachment ; jj:record r:REQ-RUN-0387 .
 a:cn-385 a jj:Attachment ; jj:definition d:conn ; jj:record r:REQ-RUN-0385 .
 a:ahf-385 a jj:Attachment ; jj:definition d:app-host-fn ; jj:record r:REQ-RUN-0385 .
+d:monty-runner-shutdown a jj:Definition ; jj:term "`MontyRunner::shutdown`" ; jj:text "The async method of sc-script's `MontyRunner`, the runner of Monty script calls, that stops its Monty calls; `PythonRunner` has no such method." ; jj:source "architect ruling pyr 2026-12-24, final scope pass at f483cbf" ; jj:attachedTo a:mrs-14, a:mrs-393 .
+a:mrs-14 a jj:Attachment ; jj:record r:REQ-SCR-0014 .
+a:mrs-393 a jj:Attachment ; jj:record r:REQ-RUN-0393 .
+d:script-error-shutdown a jj:Definition ; jj:term "`ScriptError::ShutDown`" ; jj:text "The `ScriptError` variant a Monty call returns when it is made after `MontyRunner::shutdown` has returned." ; jj:source "architect ruling pyr 2026-12-24, final scope pass at f483cbf" ; jj:attachedTo a:ses-14 .
+a:ses-14 a jj:Attachment ; jj:record r:REQ-SCR-0014 .

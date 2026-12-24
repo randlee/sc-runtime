@@ -1,16 +1,16 @@
-# Requirement: Generated daemon shuts down the script runtime
+# Requirement: Generated daemon awaits MontyRunner::shutdown
 
-**Status:** Deprecated  
-**Version:** 0.2.0  
+**Status:** Proposed  
+**Version:** 0.3.0  
 **Created:** 2026-12-23  
 **Last Updated:** 2026-12-24  
 **Owner:** pyr  
 
 ---
 
-## REQ-RUN-0393: Generated daemon shuts down the script runtime
+## REQ-RUN-0393: Generated daemon awaits `MontyRunner::shutdown`
 
-**Status:** Deprecated  
+**Status:** Proposed  
 
 ### Requirement Statement
 
@@ -18,19 +18,17 @@ Applies when the answers object sets `script_endpoints` to true.
 
 **MUST statements:**
 
-- The cleanup callback of the generated daemon MUST await the shutdown of the script runtime before it returns.
+- The cleanup callback of the generated daemon MUST await `MontyRunner::shutdown` before it returns.
 
 ### Rationale
 
-Deprecated 2026-12-24 by the owner's recut 3b (fewer restrictions, no wrappers): REQ-SCR-0014 is deprecated, so sc-script has no script runtime shutdown for the cleanup callback to await; daemon shutdown already cancels the calls in flight, which stops Monty calls (REQ-SCR-0012), and embedded Python has no worker process to reap. The statement below is kept for history and is not a phase-l obligation.
-
-Owner ruling R14 (pyr, architect, 2026-12-23). `run_with_cleanup` awaits its cleanup callback after the listener is disposed and before the instance lock is released ([REQ-RT-0026](../../sc-runtime/staging/REQ-RT-0026/requirements.md)). The shutdown of the script runtime returns only after every Monty call has stopped and every Python worker process has been reaped (REQ-SCR-0014). Awaiting it in the callback means no script worker outlives the daemon, so a restarted daemon never meets an orphan worker.
+Owner ruling R14 (pyr, architect, 2026-12-23). `run_with_cleanup` awaits its cleanup callback after the listener is disposed and before the instance lock is released ([REQ-RT-0026](../../sc-runtime/staging/REQ-RT-0026/requirements.md)). `MontyRunner::shutdown` returns only after every Monty call has stopped (REQ-SCR-0014), so awaiting it in the callback means no Monty call outlives the daemon. Amended 2026-12-24 by architect ruling (pyr, 2026-12-24) under the owner's principle (Rand, 2026-12-24: "you don't need to write wrappers for everything. you act like this is a plug-in." and "the more code you write, the more restrictions you add and the less flexable/usable the resulting product is."): the record was briefly deprecated and is restored for Monty only. Python runs embedded on threads that end with the process, and `PythonRunner` has no shutdown API (owner recut 3).
 
 ### Success Criteria
 
 **Acceptance Criteria:**
 
-- [ ] A `DaemonFixture` test, with no sleeps, starts a Python script endpoint call and observes that no script worker process remains after the fixture shuts down.
+- [ ] A `DaemonFixture` test, with no sleeps, starts a Monty script endpoint call held at a host function, shuts the fixture down, and observes that the Monty call has stopped before the fixture's shutdown returns.
 
 ### Dependencies
 
