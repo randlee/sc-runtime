@@ -161,3 +161,19 @@ Every script-endpoint capability, example and test aid is delivered for both Mon
 > Keep Monty-Python parity in anchors
 
 Rand, 2026-12-23
+
+## ANC-021 (requirement, locked)
+
+Each script endpoint is marked read-only or read-write; the host enforces the mark on store and config access for Monty and Python alike, Python worker pools are separated by mark, and the mark is exposed on CLI, HTTP and MCP so a later session layer can enforce reader and editor roles.
+
+> can you set up the concept of 'read-only' workers/calls? I a thinking about setting up read-only and read-write sessions at the http/mcp layer and authentication.  I.e. as a general feature users could log-in as reader or editor. Identifying workers as read-only/read-write would make enforcement much easier.
+
+Rand, 2026-12-23
+
+## ANC-022 (decision, locked)
+
+Reader and editor login, sessions and authentication on HTTP and MCP are a later phase, not phase-l.
+
+> Auth is later phase.
+
+Rand, 2026-12-23
