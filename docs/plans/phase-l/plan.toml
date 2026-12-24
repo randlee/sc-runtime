@@ -65,7 +65,7 @@ wave = 1
 crate = "monty-invoke"
 owned = ["crates/monty-invoke/**", "boundaries/monty-invoke/**", "docs/api/monty-invoke.txt"]
 records = "docs/monty-invoke/"
-record_ids = ["REQ-MINV-0003", "REQ-MINV-0004", "ADR-RUN-0004", "NFR-RUN-0002", "ADR-RUN-0011", "ADR-RUN-0034"]
+record_ids = ["REQ-MINV-0003", "REQ-MINV-0004", "REQ-MINV-0006", "ADR-RUN-0004", "NFR-RUN-0002", "ADR-RUN-0011", "ADR-RUN-0034"]
 items = [
   "async host functions: at a Monty FunctionCall the invoker leaves the blocking worker, awaits the async host fn, then resumes (engine.rs:58-111 start/resume loop); no block_on (R4); amend REQ-MINV-0003 (async host fns, rationale) (P2-11)",
   "deadline and cancel checked at each step and host call (REQ-MINV-0004); allowed_dependents += sc-script",
