@@ -16,7 +16,6 @@ d:handler-future a jj:Definition ; jj:term "handler future" ; jj:text "The Rust 
 a:hf-5 a jj:Attachment ; jj:record r:REQ-SCR-0005 .
 
 a:cq-10 a jj:Attachment ; jj:definition <urn:judge-jev:definition:phl-scr:custom-query> ; jj:record r:REQ-SCR-0010 .
-a:cq-9 a jj:Attachment ; jj:definition <urn:judge-jev:definition:phl-scr:custom-query> ; jj:record r:REQ-SCR-0009 .
 
 a:se-12 a jj:Attachment ; jj:definition <urn:judge-jev:definition:phl-scr:script-endpoint> ; jj:record r:REQ-SCR-0012 .
 a:sc-12 a jj:Attachment ; jj:definition <urn:judge-jev:definition:scr:sc-script> ; jj:record r:REQ-SCR-0012 .
@@ -28,8 +27,5 @@ a:hf-12 a jj:Attachment ; jj:record r:REQ-SCR-0012 .
 a:se-13 a jj:Attachment ; jj:definition <urn:judge-jev:definition:phl-scr:script-endpoint> ; jj:record r:REQ-SCR-0013 .
 a:om-13 a jj:Attachment ; jj:definition <urn:judge-jev:definition:phl-scr:op-metadata> ; jj:record r:REQ-SCR-0013 .
 a:am-13 a jj:Attachment ; jj:definition <urn:judge-jev:definition:phl-scr:access-mode> ; jj:record r:REQ-SCR-0013 .
-d:reader-ops a jj:Definition ; jj:term "sc-storage `Reader` operations" ; jj:text "The read-only store calls of the `sc_storage::Reader` trait, which never change a store." ; jj:source "crates/sc-storage/src/lib.rs" ; jj:attachedTo a:ro-11 .
-a:ro-11 a jj:Attachment ; jj:record r:REQ-SCR-0011 .
-d:named-read-query a jj:Definition ; jj:term "named read queries" ; jj:text "Custom queries that only read rows and never change a store." ; jj:source "records pass 1 ruling R3 (pyr, 2026-12-23)" ; jj:attachedTo a:nrq-11 .
-a:nrq-11 a jj:Attachment ; jj:record r:REQ-SCR-0011 .
-a:cq-11 a jj:Attachment ; jj:definition <urn:judge-jev:definition:phl-scr:custom-query> ; jj:record r:REQ-SCR-0011 .
+d:reader-ops a jj:Definition ; jj:term "sc-storage `Reader` operations" ; jj:text "The read-only store calls of the `sc_storage::Reader` trait, which never change a store." ; jj:source "crates/sc-storage/src/lib.rs" .
+d:named-read-query a jj:Definition ; jj:term "named read queries" ; jj:text "Custom queries that only read rows and never change a store." ; jj:source "records pass 1 ruling R3 (pyr, 2026-12-23)" .

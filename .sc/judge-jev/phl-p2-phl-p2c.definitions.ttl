@@ -25,7 +25,6 @@ a:x-pw-0365 a jj:Attachment ; jj:definition <urn:judge-jev:definition:phl-python
 a:x-se-0365 a jj:Attachment ; jj:definition <urn:judge-jev:definition:phl-script-endpoints> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0365> .
 a:x-pw-0392 a jj:Attachment ; jj:definition <urn:judge-jev:definition:phl-python-wheel> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0392> .
 a:x-se-0392 a jj:Attachment ; jj:definition <urn:judge-jev:definition:phl-script-endpoints> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0392> .
-a:x-uv-0392 a jj:Attachment ; jj:definition <urn:judge-jev:definition:scr:uv> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0392> .
 a:x-tcw-0392 a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0336-template-ci-workflow> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0392> .
 a:x-af-0392 a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0336-answers-fixture> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0392> .
 a:x-ao-0391 a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0401-0> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0391> .

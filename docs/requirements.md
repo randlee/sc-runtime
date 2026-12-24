@@ -306,8 +306,8 @@ are never renamed or aliased was dropped from this record because
 
 
 **Status:** Active  
-**Version:** 0.5.0  
-**Last Updated:** 2026-12-23  
+**Version:** 0.6.0  
+**Last Updated:** 2026-12-24  
 
 2026-10-31 amendment: ADR-RUN-0017 permits exactly cron -> command
 (defaults off/no features). All five SDK normal/build
@@ -346,7 +346,7 @@ forbidden edges. [ADR-RUN-0003](architecture.md) and the crate graph in
 | `sc-cron` | MUST: `sc-invoke` ([ADR-RUN-0025](architecture.md)); registry `sc-observability-types`; `sc-storage` with its `async` cargo feature for the schedule store (PRD-CRON-2); TEMPORARY `sc-command` at the shared workspace version, defaults off/no features, for the contract (ADR-RUN-0017) | `sc-config`, `sc-transport`, `sc-runtime`, `sc-runtime-db-sqlite` as a normal dependency (dev-dependencies for tests are permitted, [REQ-CRON-0101](sc-cron/requirements.md)), `sc-observability`, `sc-observability-otlp`. `sqlx` is absent and is checked with `cargo tree` |
 | `sc-invoke` | none; its dependencies are crates.io only (`async-trait`, `process-wrap`, `serde`, `serde_json`, `tokio`, `tokio-util`). Allowed dependents: `sc-cron`, `monty-invoke` | none declared (`forbidden_edges = []` in `boundaries/sc-invoke/sc-invoke.toml`) |
 | `monty-invoke` | MUST: `sc-invoke` ([ADR-RUN-0025](architecture.md)) | none declared (`forbidden_edges = []` in `boundaries/monty-invoke/monty-invoke.toml`) |
-| `sc-script` | MUST: `sc-command`, `monty-invoke`, `sc-storage` and `sc-observability-types` ([ADR-RUN-0034](architecture.md)) | `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-runtime`, `sc-cron`. `pyo3` is absent and is checked with `cargo tree` (Python is never embedded, ADR-RUN-0034) |
+| `sc-script` | MUST: `sc-command`, `monty-invoke`, `sc-storage` and `sc-observability-types` ([ADR-RUN-0034](architecture.md)) | `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-runtime`, `sc-cron`. `pyo3` is allowed: Python runs embedded through pyo3 (ADR-RUN-0034, amended 2026-12-24 by the owner, embedded Python) |
 | `sc-runtime-desktop` | MUST: `sc-transport` and `sc-command` with default features; crates.io `tauri` 2. Allowed normal dependent: the generated `desktop` crate only; the generated `daemon` crate takes it as a dev-dependency (ADR-RUN-0303 point 9) | `sc-runtime` as a normal dependency (a dev-dependency for its tests is permitted) |
 
 `sc-observability-types` is an allowed dependency of `sc-command`,
@@ -3461,7 +3461,7 @@ Amended 2026-12-23 in phase-l (architect ruling R8): the store CRUD operation an
 
 ### Rationale
 
-The owner approved both a Python helper and a consumer wheel: "we can do both in mvp if it doesn't take a lot of additional work" (ANC-010). The wheel lets Python scripts call Rust functions the consumer has ported, in line with "based on testing/requirements/performance, they will then rewrite the performance critical methods in rust." (ANC-007). It is opt-in so projects without it carry no native build dependency.
+Deferred 2026-12-24 (phase l embeds Python; the pyo3 wheel option returns in a later phase, sprint wh deferred). The owner approved both a Python helper and a consumer wheel: "we can do both in mvp if it doesn't take a lot of additional work" (ANC-010). The wheel lets Python scripts call Rust functions the consumer has ported, in line with "based on testing/requirements/performance, they will then rewrite the performance critical methods in rust." (ANC-007). It is opt-in so projects without it carry no native build dependency.
 
 ### Success Criteria
 

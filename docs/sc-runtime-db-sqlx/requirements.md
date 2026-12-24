@@ -1,6 +1,6 @@
 # sc-runtime-db-sqlx Requirements
 
-**Status:** REQ-DBSX-0001 is Active (phase-h); REQ-DBSX-0002, REQ-DBSX-0004 (phase-l) and NFR-DBSX-0001 are Proposed; REQ-DBSX-0003 is Deprecated. Decisions: [ADR-RUN-0023](../architecture.md) and [ADR-RUN-0026](../architecture.md). Amended 2026-12-07 to the phase-h storage design (owner ruling): the adapters implement the `sc-storage` traits `Reader<T>`, `Writer<T>` and `Transactional`.
+**Status:** REQ-DBSX-0001 is Active (phase-h); REQ-DBSX-0002, REQ-DBSX-0004, REQ-DBSX-0005 (phase-l) and NFR-DBSX-0001 are Proposed; REQ-DBSX-0003 is Deprecated. Decisions: [ADR-RUN-0023](../architecture.md) and [ADR-RUN-0026](../architecture.md). Amended 2026-12-07 to the phase-h storage design (owner ruling): the adapters implement the `sc-storage` traits `Reader<T>`, `Writer<T>` and `Transactional`.
 
 <!-- Statuses are tracked per record below. -->
 
@@ -244,3 +244,39 @@ Owner ruling R16 (pyr, 2026-12-23). REQ-SCR-0002 lets a script run custom querie
 **Architecture Decisions:**
 
 - ADR-RUN-0026
+
+## REQ-DBSX-0005: The sqlx adapters open read-only transactions that the database enforces
+
+**Status:** Proposed
+**Version:** 0.1.0
+**Created:** 2026-12-24
+**Last Updated:** 2026-12-24
+**Owner:** pyr
+
+### Requirement Statement
+
+**MUST statements:**
+
+- On Postgres, the sqlx adapter MUST start each read-only transaction with `SET TRANSACTION READ ONLY`.
+- On MySQL, the sqlx adapter MUST start each read-only transaction with `START TRANSACTION READ ONLY`.
+- The transaction handle of a read-only transaction MUST return the result rows of a raw SQL read.
+
+### Rationale
+
+Amended 2026-12-24 (owner, embedded Python): owner ruling 6 (Rand, 2026-12-24): raw SQL runs on all three engines in phase l, and the sqlx adapter gains a read-only transaction mode for readers. Ruling 2: read-only is enforced by the database, not by parsing SQL, so a Python reader handle (REQ-SCR-0011) runs in a read-only transaction and Postgres or MySQL itself refuses any write made in it. SQLite gets the same through its read-only raw read (REQ-DBSQ-0101). The raw SQL methods are REQ-DBSX-0004; this record adds only the read-only mode. Split from REQ-DBSX-0004 on 2026-12-24.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] On Postgres, a raw SQL `UPDATE` run in a read-only transaction fails with Postgres's read-only transaction error and changes no row.
+- [ ] On MySQL, a raw SQL `UPDATE` run in a read-only transaction fails with MySQL's read-only transaction error and changes no row.
+- [ ] On each engine, a raw SQL `SELECT` run in a read-only transaction returns the expected rows.
+
+### Related Documents
+
+**Requirements:**
+
+- REQ-DBSX-0004
+- REQ-DBSQ-0101
+- REQ-SCR-0011
