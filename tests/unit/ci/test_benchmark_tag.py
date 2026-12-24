@@ -167,6 +167,38 @@ class BenchmarkTagGateTests(unittest.TestCase):
         self.commit("bump version")
         self.assertIn(self.measured, GATE.check(self.root))
 
+    def test_lock_bump_with_registry_version_collision_passes(self):
+        self.write("Cargo.toml", '[workspace.package]\nversion = "0.7.0"\n')
+        lock = """version = 4
+
+[[package]]
+name = "cssparser-macros"
+version = "0.7.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+
+[[package]]
+name = "radium"
+version = "0.7.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+
+[[package]]
+name = "sc-command"
+version = "0.7.0"
+dependencies = ["cssparser-macros", "radium"]
+"""
+        self.write("Cargo.lock", lock)
+        measured = self.commit("lock with real registry version collisions")
+        self.write("Cargo.toml", '[workspace.package]\nversion = "0.7.1"\n')
+        self.write(
+            "Cargo.lock",
+            lock.replace(
+                'name = "sc-command"\nversion = "0.7.0"',
+                'name = "sc-command"\nversion = "0.7.1"',
+            ),
+        )
+        self.commit("bump only the workspace package")
+        self.assertTrue(GATE.version_bump_only(self.root, measured, "Cargo.lock"))
+
     def test_version_bump_with_other_change_fails(self):
         self.write("crates/a/Cargo.toml", 'b = { path = "../b", version = "1.2.3" }\n')
         self.measured = self.commit("measured with crate")

@@ -7,6 +7,21 @@ a minor bump may break the API). All published SDK crates share one version.
 
 Releases before 0.3.0 are described in `site/announcements/`.
 
+## [0.7.2] - Unreleased
+
+### Changed
+
+- Tests in the generated template and the sc-runtime crates are deterministic,
+  using hexide-testing 0.2 (crates.io): no sleeps, real time or polling, with
+  planted-hang negative controls (run-eztf, #521). Records NFR-CFG-0004 and
+  NFR-RT-0003 now name hexide-testing 0.2.
+- Advance the Rust SDK, Python binding, and template dependency versions to 0.7.2.
+
+### Known gaps
+
+- sc-invoke `ProcessInvoker::invoke` entry and monty VM-path deadline tests are
+  partial (run-mpd7).
+
 ## [0.7.1] - Unreleased
 
 ### Fixed

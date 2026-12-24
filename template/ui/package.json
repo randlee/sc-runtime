@@ -13,7 +13,7 @@
     "dev": "vite"
   },
   "dependencies": {
-    "@synaptic-canvas/runtime-ui": "0.7.1",
+    "@synaptic-canvas/runtime-ui": "https://github.com/randlee/sc-runtime/releases/download/v0.7.2/synaptic-canvas-runtime-ui-0.7.2.tgz",
     "vue": "3.5.13"{% if ui == "web-desktop" %},
     "@tauri-apps/api": "2.2.0"{% endif %}{% if mcp_app %},
     "@modelcontextprotocol/ext-apps": "2.2.0"{% endif %}

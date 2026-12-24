@@ -1,11 +1,11 @@
-"""Prove a generated project resolves sc-runtime only from the registries.
+"""Prove a generated project uses the published sc-runtime artifacts.
 
 Usage: check_registry_consumer.py <generated-project> <version>
 
 Every crate named in release/publish-artifacts.toml that the project resolves
 must come from crates.io at exactly <version> and must not be yanked; at least
 one must resolve. When the project has a UI, its npm lock must resolve
-@synaptic-canvas/runtime-ui from registry.npmjs.org at exactly <version>.
+@synaptic-canvas/runtime-ui from the GitHub release asset at exactly <version>.
 """
 
 import json
@@ -17,7 +17,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 CRATES_IO = "registry+https://github.com/rust-lang/crates.io-index"
-NPM_REGISTRY = "https://registry.npmjs.org/"
+RELEASES = "https://github.com/randlee/sc-runtime/releases/download"
 
 
 def published_crates() -> set[str]:
@@ -54,9 +54,10 @@ def npm_errors(lock: dict | None, version: str) -> list[str]:
         errors.append(
             f"@synaptic-canvas/runtime-ui: resolved {entry.get('version')}, expected {version}"
         )
-    if not str(entry.get("resolved", "")).startswith(NPM_REGISTRY):
+    expected = f"{RELEASES}/v{version}/synaptic-canvas-runtime-ui-{version}.tgz"
+    if entry.get("resolved") != expected:
         errors.append(
-            f"@synaptic-canvas/runtime-ui: resolved from {entry.get('resolved')}, not the npm registry"
+            f"@synaptic-canvas/runtime-ui: resolved from {entry.get('resolved')}, expected {expected}"
         )
     return errors
 
@@ -84,6 +85,8 @@ def main(argv: list[str]) -> int:
     lock_path = project / "ui/package-lock.json"
     lock = json.loads(lock_path.read_text()) if lock_path.exists() else None
     errors = crate_errors(metadata, published_crates(), version, crates_io_yanked)
+    if lock is None and (project / "ui/package.json").is_file():
+        errors.append("missing ui/package-lock.json")
     errors += npm_errors(lock, version)
     for error in errors:
         print(f"RELEASE.REGISTRY_CONSUMER: {error}", file=sys.stderr)

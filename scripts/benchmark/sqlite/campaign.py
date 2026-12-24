@@ -18,6 +18,7 @@ from source_state import benchmark_tag, on_controlled_host, require_clean_source
 from panel_data import make_vars  # noqa: E402
 from thresholds import load_thresholds  # noqa: E402
 
+TOOLCHAIN = "1.100.1"
 RUNNER = ROOT / "scripts/benchmark/sqlite/measured.py"
 MANIFEST = ROOT / "scripts/benchmark/sqlite/runtime/Cargo.toml"
 
@@ -36,7 +37,7 @@ def run_campaign() -> Path:
     subprocess.run(
         [
             "cargo",
-            "+1.100.1",
+            f"+{TOOLCHAIN}",
             "build",
             "--release",
             "--locked",
@@ -61,6 +62,8 @@ def run_campaign() -> Path:
         cmd = [
             sys.executable,
             str(RUNNER),
+            "--toolchain",
+            TOOLCHAIN,
             "--runtime",
             str(runtime),
             "--runtime-source",

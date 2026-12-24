@@ -113,7 +113,13 @@ class VersionSyncTests(unittest.TestCase):
             r'"@synaptic-canvas/runtime-ui"\s*:\s*"([^"]+)"', path.read_text()
         )
         self.assertIsNotNone(pin, f"{path}:1: missing scoped UI dependency")
-        check(path, pin[1], pin[0])
+        covered.add(path)
+        self.assertEqual(
+            pin[1],
+            f"https://github.com/randlee/sc-runtime/releases/download/v{expected}/"
+            f"synaptic-canvas-runtime-ui-{expected}.tgz",
+            f"{path}: UI release asset must match workspace version {expected}",
+        )
         release = tomllib.loads((ROOT / "release/publish-artifacts.toml").read_text())
         for entry in release["python_packages"]:
             path = ROOT / entry["manifest"]
