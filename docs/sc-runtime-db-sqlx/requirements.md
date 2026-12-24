@@ -199,7 +199,7 @@ atm-core has no Postgres or MySQL measurement to match. The existing generated s
 ## REQ-DBSX-0004: Raw SQL runs on the sqlx transaction handle
 
 **Status:** Proposed  
-**Version:** 0.1.0  
+**Version:** 0.1.1  
 **Created:** 2026-12-23  
 **Last Updated:** 2026-12-23  
 **Owner:** pyr  
@@ -208,8 +208,8 @@ atm-core has no Postgres or MySQL measurement to match. The existing generated s
 
 **MUST statements:**
 
-- The transaction handle of each sqlx adapter MUST run a raw SQL read with positional parameters and return its result rows.
-- The transaction handle of each sqlx adapter MUST run a raw SQL write with positional parameters and return its affected row count.
+- The transaction handle of each sqlx adapter MUST return the result rows of a raw SQL read run with positional parameters.
+- The transaction handle of each sqlx adapter MUST return the affected row count of a raw SQL write run with positional parameters.
 - One transaction outcome MUST apply to both the raw SQL statements and the typed writes made through the same transaction handle.
 
 **MUST NOT statements:**
@@ -228,6 +228,10 @@ Owner ruling R16 (pyr, 2026-12-23). REQ-SCR-0002 lets a script run custom querie
 - [ ] On MySQL, a transaction that makes a typed insert and a raw SQL update of the inserted row and returns `Ok` commits both.
 - [ ] On each engine, a transaction that makes a typed insert and a raw SQL update and then returns `Err` leaves neither change.
 - [ ] On each engine, a parameter containing `'; DROP TABLE x; --` is stored as text.
+- [ ] On Postgres, a raw SQL `SELECT` with a `$1` parameter, run on the transaction handle, returns the expected rows.
+- [ ] On MySQL, a raw SQL `SELECT` with a `?` parameter, run on the transaction handle, returns the expected rows.
+- [ ] On Postgres, a raw SQL `UPDATE` of N rows, run on the transaction handle, returns an affected row count of N.
+- [ ] On MySQL, a raw SQL `UPDATE` of N rows, run on the transaction handle, returns an affected row count of N.
 
 ### Related Documents
 
