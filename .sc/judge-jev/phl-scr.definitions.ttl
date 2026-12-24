@@ -66,7 +66,7 @@ d:write-call a jj:Definition ; jj:term "write call" ; jj:text "A host API call t
 a:wc-11 a jj:Attachment ; jj:record r:REQ-SCR-0011 .
 d:op-metadata a jj:Definition ; jj:term "op metadata" ; jj:text "The description of a daemon command that sc-command publishes with the command on CLI, HTTP and MCP, such as its name and schema." ; jj:source "docs/plans/phase-l/anchors.json#ANC-021" ; jj:attachedTo a:om-11 .
 a:om-11 a jj:Attachment ; jj:record r:REQ-SCR-0011 .
-d:python-worker-pool a jj:Definition ; jj:term "Python worker pool" ; jj:text "A named set of long-lived Python worker processes that sc-script sends script calls to, one request per process at a time." ; jj:source "docs/plans/phase-l/anchors.json#ANC-008" ; jj:attachedTo a:pwp-11 .
+d:python-worker-pool a jj:Definition ; jj:term "Python worker pool" ; jj:text "The one set of long-lived Python worker processes, of configured size, that sc-script sends pooled Python script calls to, one request per process at a time." ; jj:source "docs/plans/phase-l/anchors.json#ANC-008" ; jj:attachedTo a:pwp-11 .
 a:pwp-11 a jj:Attachment ; jj:record r:REQ-SCR-0011 .
 a:se-11 a jj:Attachment ; jj:definition d:script-endpoint ; jj:record r:REQ-SCR-0011 .
 a:rc-11 a jj:Attachment ; jj:definition d:registration-call ; jj:record r:REQ-SCR-0011 .

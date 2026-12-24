@@ -5,7 +5,8 @@
 a:se5 a jj:Attachment ; jj:definition <urn:judge-jev:definition:phl-scr:script-endpoint> ; jj:record <urn:raptor:repo:sc-runtime#REQ-SCR-0005> .
 a:se6 a jj:Attachment ; jj:definition <urn:judge-jev:definition:phl-scr:script-endpoint> ; jj:record <urn:raptor:repo:sc-runtime#REQ-SCR-0006> .
 a:se7 a jj:Attachment ; jj:definition <urn:judge-jev:definition:phl-scr:script-endpoint> ; jj:record <urn:raptor:repo:sc-runtime#REQ-SCR-0007> .
-d:sc-script a jj:Definition ; jj:term "sc-script" ; jj:text "The sc-runtime crate that registers and runs script endpoints." ; jj:source "docs/plans/phase-l/anchors.json#ANC-017" ; jj:attachedTo a:sc5, a:sc6, a:sc7, a:sc8 .
+d:sc-script a jj:Definition ; jj:term "sc-script" ; jj:text "The sc-runtime crate that registers and runs script endpoints." ; jj:source "docs/plans/phase-l/anchors.json#ANC-017" ; jj:attachedTo a:sc5, a:sc6, a:sc7, a:sc8, a:sc11 .
+a:sc11 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-SCR-0011> .
 a:sc5 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-SCR-0005> .
 a:sc6 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-SCR-0006> .
 a:sc7 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-SCR-0007> .
@@ -22,9 +23,10 @@ d:file-watcher a jj:Definition ; jj:term "file watcher" ; jj:text "A background 
 a:fw6 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-SCR-0006> .
 d:python-script-endpoint a jj:Definition ; jj:term "Python script endpoint" ; jj:text "A script endpoint whose handler is a Python script file." ; jj:source "docs/plans/phase-l/intent.md" ; jj:attachedTo a:pse7 .
 a:pse7 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-SCR-0007> .
-d:python-process-mode a jj:Definition ; jj:term "Python process mode" ; jj:text "How a Python script endpoint's calls get a process: either process per call, a new Python process started for each call, or a named worker pool, a configured number of long-lived Python worker processes; the shared default pool is used unless the endpoint names its own pool." ; jj:source "docs/plans/phase-l/anchors.json#ANC-008" ; jj:attachedTo a:ppm7 .
+d:python-process-mode a jj:Definition ; jj:term "Python process mode" ; jj:text "How a Python script endpoint's calls get a process: either process per call, a new Python process started for each call, or the worker pool, the one set of long-lived Python worker processes whose size is configured; there are no named or per-endpoint pools." ; jj:source "docs/plans/phase-l/anchors.json#ANC-008" ; jj:attachedTo a:ppm7 .
 a:ppm7 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-SCR-0007> .
-d:python-worker-process a jj:Definition ; jj:term "Python worker process" ; jj:text "A long-lived Python process in a named worker pool that runs Python script endpoint calls one after another." ; jj:source "docs/plans/phase-l/anchors.json#ANC-008" ; jj:attachedTo a:pwp7 .
+d:python-worker-process a jj:Definition ; jj:term "Python worker process" ; jj:text "A long-lived Python process in the worker pool that runs Python script endpoint calls one after another." ; jj:source "docs/plans/phase-l/anchors.json#ANC-008" ; jj:attachedTo a:pwp7, a:pwp11 .
+a:pwp11 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-SCR-0011> .
 a:pwp7 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-SCR-0007> .
 d:python-process a jj:Definition ; jj:term "Python process" ; jj:text "An operating-system process, separate from the sc-runtime daemon process, that runs a Python script for sc-script." ; jj:source "docs/plans/phase-l/anchors.json#ANC-008" ; jj:attachedTo a:pp7, a:pp8 .
 a:pp7 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-SCR-0007> .

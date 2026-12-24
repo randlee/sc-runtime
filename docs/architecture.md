@@ -795,9 +795,9 @@ authorization remain binding; no hand-written workflow bypass is allowed.
 ## ADR-RUN-0034: Script endpoints: sc-script crate, typed shim, in-process Monty, out-of-process Python
 
 **Status:** Active  
-**Version:** 0.2.0  
+**Version:** 0.3.0  
 **Created:** 2026-12-23  
-**Last Updated:** 2026-12-23  
+**Last Updated:** 2026-12-24  
 **Owner:** pyr  
 **Decision Date:** 2026-12-23
 
@@ -821,7 +821,7 @@ Phase-l adds script endpoints: a consumer of sc-runtime writes an endpoint body 
 2. Registration is a typed Rust shim over `sc_command::Ops::add`, one line per endpoint: the consumer gives Req/Resp Rust types, a name and `Script::monty(path)` or `Script::python(path)`, so the endpoint is on CLI, HTTP and MCP with its schema from the Rust types (ANC-003). Config-only declaration is a later phase.
 3. One host API, the trait `ScriptHost`, serves both kinds (ANC-020).
 4. Monty runs in-process through `MontyInvoker` host functions and is the preferred kind (ANC-018).
-5. Python runs only out of process, either one process per call or on named worker pools, with a JSON-lines bridge over stdin/stdout. Python is never embedded in the daemon through pyo3 (ANC-008).
+5. Python runs only out of process, either one process per call or on the one worker pool, whose size is configurable, with a JSON-lines bridge over stdin/stdout. Python is never embedded in the daemon through pyo3 (ANC-008).
 6. `sc-invoke` stays one-shot; it gains no endpoint, pool or host-API code.
 7. No storage transaction spans a script call. A script makes one atomic host call `transaction(steps)`, a list of typed CRUD steps and named-query steps that the host runs in one rerunnable storage transaction; reads, logging and config calls run outside it.
 8. The consumer writes each named custom query in its engine's SQL inside the generated store crate, and the generated service reaches it; sc-script only routes a query by name. This works for SQLite, Postgres and MySQL. Shared test case tables exclude named queries, and tests stub their results.
@@ -831,7 +831,7 @@ Phase-l adds script endpoints: a consumer of sc-runtime writes an endpoint body 
 
 ### Rationale
 
-Embedding Python in the daemon serialises every call under the interpreter lock, and a Python crash takes the daemon down; out-of-process Python avoids both (ANC-008). Monty runs in-process because the owner prefers it for performance, memory and startup times (ANC-018). Registering through `sc_command::Ops::add` reuses the existing operation path, so script endpoints get CLI, HTTP and MCP exposure and schemas without new transport code (ANC-003). One `ScriptHost` keeps Monty and Python at parity (ANC-020). A separate crate keeps `sc-invoke` a small one-shot invoker that `sc-cron` and `monty-invoke` can depend on without endpoint code (ADR-RUN-0025). A single `transaction` call lets the host rerun every step of a transaction without rerunning the script (REQ-STO-0104) and holds the SQLite writer only for the steps (ADR-RUN-0012). Keeping named queries in the store crate reuses the place where SQL already lives and avoids a portable query layer (NFR-RUN-0204). Async host calls keep the daemon's async workers free (NFR-RUN-0002, ADR-RUN-0011). JSON-RPC 2.0 is a standard protocol with existing client libraries (ADR-RUN-0008). One `ScriptError` follows the one-error-enum rule (NFR-RUN-0009, ADR-RUN-0006). Amended 2026-12-23 in phase-l (records pass 1, rulings R1, R2, R4, R9, R10).
+Embedding Python in the daemon serialises every call under the interpreter lock, and a Python crash takes the daemon down; out-of-process Python avoids both (ANC-008). Monty runs in-process because the owner prefers it for performance, memory and startup times (ANC-018). Registering through `sc_command::Ops::add` reuses the existing operation path, so script endpoints get CLI, HTTP and MCP exposure and schemas without new transport code (ANC-003). One `ScriptHost` keeps Monty and Python at parity (ANC-020). A separate crate keeps `sc-invoke` a small one-shot invoker that `sc-cron` and `monty-invoke` can depend on without endpoint code (ADR-RUN-0025). A single `transaction` call lets the host rerun every step of a transaction without rerunning the script (REQ-STO-0104) and holds the SQLite writer only for the steps (ADR-RUN-0012). Keeping named queries in the store crate reuses the place where SQL already lives and avoids a portable query layer (NFR-RUN-0204). Async host calls keep the daemon's async workers free (NFR-RUN-0002, ADR-RUN-0011). JSON-RPC 2.0 is a standard protocol with existing client libraries (ADR-RUN-0008). One `ScriptError` follows the one-error-enum rule (NFR-RUN-0009, ADR-RUN-0006). Amended 2026-12-23 in phase-l (records pass 1, rulings R1, R2, R4, R9, R10). Amended 2026-12-24 (point 5) by the owner's ruling, Rand 2026-12-24: "All workers calls from one pool, read-only refers to what resources a worker is supplied." One worker pool serves every pooled Python endpoint; the access mode selects the resources supplied to a worker for each call, not a pool.
 
 ### Consequences
 

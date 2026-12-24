@@ -181,9 +181,9 @@ ANC-014 requires hot reload for script endpoints; Rand: "why no hot relead? Is t
 ## REQ-SCR-0007: Python script endpoints run in separate processes over a JSON-lines bridge
 
 **Status:** Proposed
-**Version:** 0.1.0
+**Version:** 0.2.0
 **Created:** 2026-12-23
-**Last Updated:** 2026-12-23
+**Last Updated:** 2026-12-24
 **Owner:** pyr
 
 ### Requirement Statement
@@ -200,17 +200,19 @@ ANC-014 requires hot reload for script endpoints; Rand: "why no hot relead? Is t
 
 ### Rationale
 
-ANC-008 decides that Python endpoints run per call or on a worker pool and never embedded; Rand: "option for both process per call, worker pool.  embedded in the daemon seems to be worst performance and most dangerous unless I am missing something." One request per worker means Python concurrency comes from processes, not threads. JSON lines over stdin and stdout carry the request, host calls and replies, log records, the result and errors.
+ANC-008 decides that Python endpoints run per call or on a worker pool and never embedded; Rand: "option for both process per call, worker pool.  embedded in the daemon seems to be worst performance and most dangerous unless I am missing something." Amended 2026-12-24 by the owner's ruling, Rand 2026-12-24: "All workers calls from one pool, read-only refers to what resources a worker is supplied." There is exactly one worker pool, with a configurable size and no named or per-endpoint pools; an endpoint is configured either for process per call or for that pool. The access mode of an endpoint selects the stores, config and secrets supplied to a worker for each call, not a pool, and a worker holds none of them between calls (REQ-SCR-0011). One request per worker means Python concurrency comes from processes, not threads. JSON lines over stdin and stdout carry the request, host calls and replies, log records, the result and errors.
 
 ### Success Criteria
 
 **Acceptance Criteria:**
 
 - [ ] An endpoint configured for process per call starts a new Python process for each call.
-- [ ] An endpoint configured for a named worker pool runs its calls on that pool's worker processes, and the pool holds the configured number of workers.
+- [ ] An endpoint configured for the worker pool runs its calls on the worker pool's Python worker processes.
+- [ ] The worker pool never holds more Python worker processes than its configured size.
 - [ ] Two simultaneous calls on a pool of one worker run one after the other.
 - [ ] Every line a Python process writes to stdout parses as one JSON object.
 - [ ] No Python interpreter is loaded into the sc-runtime daemon process.
+- [ ] On a worker pool of one worker, a `read-only` endpoint's write attempt is refused, and a following `read-write` endpoint's call on the same worker can write.
 
 ## REQ-SCR-0008: The consumer controls the Python environment, uv by default
 
@@ -302,9 +304,9 @@ Easy test support is an MVP goal: "and setting up easy test support is a mvp goa
 ## REQ-SCR-0011: Each script endpoint has an access mode that the host enforces
 
 **Status:** Proposed
-**Version:** 0.2.0
+**Version:** 0.3.0
 **Created:** 2026-12-23
-**Last Updated:** 2026-12-23
+**Last Updated:** 2026-12-24
 **Owner:** pyr
 
 ### Requirement Statement
@@ -314,14 +316,11 @@ Easy test support is an MVP goal: "and setting up easy test support is a mvp goa
 - A script endpoint whose registration call gives no access mode MUST have the access mode `read-only`.
 - The host API MUST fail with a typed error every write call made during a script call of a `read-only` script endpoint.
 - The host API MUST serve each script call of a `read-only` script endpoint only through sc-storage `Reader` operations and named read queries.
-
-**MUST NOT statements:**
-
-- A Python worker pool that serves a `read-only` script endpoint MUST NOT serve a `read-write` script endpoint.
+- A Python worker process MUST hold a store, config or secret only during the script call that sc-script supplied it for.
 
 ### Rationale
 
-Rand asked for read-only and read-write workers and calls (ANC-021: "can you set up the concept of 'read-only' workers/calls? I a thinking about setting up read-only and read-write sessions at the http/mcp layer and authentication.  I.e. as a general feature users could log-in as reader or editor. Identifying workers as read-only/read-write would make enforcement much easier."). The host, not the script, enforces the mode so a script cannot bypass it: a `read-only` call's stores open only read transactions, so a typed CRUD write and a custom query write both fail, and its config access is capped at read whatever its config access level. The rule is the same for Monty and Python (ANC-020). Separate worker pools keep a `read-only` worker from ever holding a writable store. Showing the mode in the op metadata lets a later HTTP or MCP session layer enforce reader and editor logins; authentication itself is a later phase (ANC-022: "Auth is later phase."). Amended 2026-12-23 in phase-l (records pass 1, ruling R3): a `read-only` call reaches stores only through sc-storage `Reader` operations and named read queries; the op metadata statement moved to REQ-SCR-0013.
+Rand asked for read-only and read-write workers and calls (ANC-021: "can you set up the concept of 'read-only' workers/calls? I a thinking about setting up read-only and read-write sessions at the http/mcp layer and authentication.  I.e. as a general feature users could log-in as reader or editor. Identifying workers as read-only/read-write would make enforcement much easier."). The host, not the script, enforces the mode so a script cannot bypass it: a `read-only` call's stores open only read transactions, so a typed CRUD write and a custom query write both fail, and its config access is capped at read whatever its config access level. The rule is the same for Monty and Python (ANC-020). Amended 2026-12-24 by the owner's ruling, Rand 2026-12-24: "All workers calls from one pool, read-only refers to what resources a worker is supplied." All Python workers belong to the one worker pool (REQ-SCR-0007); the access mode selects the stores, config and secrets supplied to a worker for each script call, so a `read-only` call's worker is given no writable store, and a worker keeps nothing between calls that a later call of another mode could use. Showing the mode in the op metadata lets a later HTTP or MCP session layer enforce reader and editor logins; authentication itself is a later phase (ANC-022: "Auth is later phase."). Amended 2026-12-23 in phase-l (records pass 1, ruling R3): a `read-only` call reaches stores only through sc-storage `Reader` operations and named read queries; the op metadata statement moved to REQ-SCR-0013.
 
 ### Success Criteria
 
@@ -331,7 +330,7 @@ Rand asked for read-only and read-write workers and calls (ANC-021: "can you set
 - [ ] During a script call of a `read-only` script endpoint, every store access goes through a `Reader` operation or a named read query; a named write query fails with the typed error.
 - [ ] For each script kind, a `read-only` script endpoint's typed insert, custom write query and config set each fail with the typed error and leave the store and config unchanged, while its reads succeed.
 - [ ] A `read-only` script endpoint with config access level `read-write` gets the typed error on config set.
-- [ ] With one `read-only` and one `read-write` Python script endpoint, no worker process serves calls of both.
+- [ ] After a script call ends, its Python worker process holds no store, config or secret from that call: a following `read-only` call on the same worker gets the typed error on a write.
 
 ## REQ-SCR-0012: Script endpoint calls are time-limited and cancellable
 
