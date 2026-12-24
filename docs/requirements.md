@@ -2098,7 +2098,7 @@ A layout with no database renders none of these commands.
 ## REQ-RUN-0333: Generated applications use storage traits and one table management function
 
 **Status:** Proposed
-**Version:** 0.4.0
+**Version:** 0.4.1
 **Created:** 2026-12-02
 **Last Updated:** 2026-12-24
 **Owner:** sc-runtime maintainers
@@ -2116,7 +2116,7 @@ A layout with no database renders none of these commands.
 
 Plan item 9 gives generated applications one storage path and one table management point.
 
-Amended 2026-12-23 in phase-l (owner-approved amendment, architect ruling R2): a custom query (REQ-SCR-0002, REQ-SCR-0011) lets a script run its own SQL in the same transaction as typed store calls, which the storage traits cannot express. On SQLite its writes run on the `SharedDb` transaction and its reads run in `SharedDb::read_snapshot_async`, through the `SqlReader` and `SqlWriter` seam of `sc-runtime-db-sqlite` (REQ-DBSQ-0101); on Postgres and MySQL it runs through the raw SQL methods of REQ-DBSX-0004. Every other row read and write stays on the storage traits.
+Amended 2026-12-23 in phase-l (owner-approved amendment, architect ruling R2): a custom query is application Rust code that runs its own SQL in the same transaction as typed store calls, which the storage traits cannot express. On SQLite its writes run on the `SharedDb` transaction and its reads run in `SharedDb::read_snapshot_async`, through the `SqlReader` and `SqlWriter` seam of `sc-runtime-db-sqlite` (REQ-DBSQ-0101); on Postgres and MySQL it runs through the raw SQL methods of REQ-DBSX-0004, which serve application Rust code, not scripts. Every other row read and write stays on the storage traits. Amended 2026-12-24 (architect ruling, pyr, plan critical review s5-c5): this paragraph no longer ties the raw SQL seams to scripts; a Python script runs SQL on its own driver connection (ADR-RUN-0034 point 7).
 
 Amended 2026-12-24 (architect ruling, pyr, 2026-12-24): a Python script endpoint writes rows with raw SQL on the driver connection the application opens and passes to it as `conn` (ADR-RUN-0034 point 7), so it is outside the storage traits like a custom query. The table statements of the generated application stay with the table management function, and the template's example scripts create no tables. This record adds no rule on what a consumer's own script may do.
 
