@@ -165,6 +165,13 @@ jobs:
           echo "$llvm_bin" >> "$GITHUB_PATH"
           "$llvm_bin/llvm-config" --version
 
+      # uv runs the sc-script Python helper suite (crates/sc-script/python),
+      # item 6 of the `just test` list (REQ-RUN-0004). The suite itself runs
+      # only through `just test` (REQ-RUN-0390), never as its own step.
+      - name: Install uv
+        if: ${{ needs.ci-scope.outputs.runtime == 'true' }}
+        uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+
       - name: Setup
         if: ${{ needs.ci-scope.outputs.runtime == 'true' }}
         run: just setup
