@@ -792,6 +792,114 @@ authorization remain binding; no hand-written workflow bypass is allowed.
 
 ---
 
+## ADR-RUN-0034: Script endpoints: sc-script crate, typed shim, in-process Monty, out-of-process Python
+
+**Status:** Proposed  
+**Version:** 0.1.0  
+**Created:** 2026-12-23  
+**Last Updated:** 2026-12-23  
+**Owner:** pyr  
+**Decision Date:** 2026-12-23
+
+### Related Documents
+
+Source: the phase-l anchors (docs/plans/phase-l/anchors.json) and intent (docs/plans/phase-l/intent.md).
+
+**Architecture Decisions:**
+
+- ADR-RUN-0025 (sc-invoke and monty-invoke are general invocation crates)
+
+### Context
+
+Phase-l adds script endpoints: a consumer of sc-runtime writes an endpoint body as a Monty or Python script instead of Rust (ANC-002, Rand: "python and monty"). The problem is where that code lives, how an endpoint is declared, and how a script runs next to the daemon. The forces are: the endpoint must appear on CLI, HTTP and MCP with a schema like any Rust operation (ANC-003, Rand: "Typed shim, then config (Recommended)"); the daemon must stay fast and must survive a faulty script (ANC-008, Rand: "embedded in the daemon seems to be worst performance and most dangerous unless I am missing something."); Monty is preferred for end users (ANC-018, Rand: "We will want to use monty for end user as much as possible due to performance and memory and startup times. make sure it is a first class citizen and we have solid monty examples."); and both kinds get the same capabilities, differing only in Python's process model and environment (ANC-020, Rand: "Keep Monty-Python parity in anchors"). sc-invoke is a one-shot invocation crate and monty-invoke the Monty runner (ADR-RUN-0025).
+
+### Decision
+
+1. A new crate `sc-script` holds script endpoints (ANC-017, Rand: "sc-script or sc-python? would monty scripting be added to monty-invoke? ... 11. yes"). Monty execution stays in `monty-invoke`.
+2. Registration is a typed Rust shim over `sc_command::Ops::add`, one line per endpoint: the consumer gives Req/Resp Rust types, a name and `Script::monty(path)` or `Script::python(path)`, so the endpoint is on CLI, HTTP and MCP with its schema from the Rust types (ANC-003). Config-only declaration is a later phase.
+3. One host API, the trait `ScriptHost`, serves both kinds (ANC-020).
+4. Monty runs in-process through `MontyInvoker` host functions and is the preferred kind (ANC-018).
+5. Python runs only out of process, either one process per call or on named worker pools, with a JSON-lines bridge over stdin/stdout. Python is never embedded in the daemon through pyo3 (ANC-008).
+6. `sc-invoke` stays one-shot; it gains no endpoint, pool or host-API code.
+
+### Rationale
+
+Embedding Python in the daemon serialises every call under the interpreter lock, and a Python crash takes the daemon down; out-of-process Python avoids both (ANC-008). Monty runs in-process because the owner prefers it for performance, memory and startup times (ANC-018). Registering through `sc_command::Ops::add` reuses the existing operation path, so script endpoints get CLI, HTTP and MCP exposure and schemas without new transport code (ANC-003). One `ScriptHost` keeps Monty and Python at parity (ANC-020). A separate crate keeps `sc-invoke` a small one-shot invoker that `sc-cron` and `monty-invoke` can depend on without endpoint code (ADR-RUN-0025).
+
+### Consequences
+
+**Positive:**
+
+- Script endpoints appear on CLI, HTTP and MCP with typed schemas, like Rust operations.
+- A Python crash or hang ends a child process, not the daemon.
+- Python calls run in parallel across processes instead of queuing on one interpreter lock.
+- Monty endpoints avoid process startup cost.
+- One host API means one set of tests and docs for both kinds.
+
+**Negative:**
+
+- Every Python call pays process startup (per call) or JSON serialisation over pipes (pool); per-call mode is slow for hot endpoints.
+- Worker pools add pool sizing, restart and supervision code to sc-script.
+- Every endpoint still needs a Rust shim line and Rust Req/Resp types until config-only declaration lands.
+- A new crate adds a release artifact and a crate-graph row to maintain.
+
+### Alternatives Considered
+
+#### Alternative 1: Embedded pyo3 Python runtime in the daemon
+
+**Description:**
+
+Run Python scripts inside the daemon process through pyo3.
+
+**Pros:**
+
+- No process startup or pipe serialisation per call.
+
+**Cons:**
+
+- Calls serialise under the interpreter lock.
+- A Python crash takes the daemon down.
+
+**Why Rejected:**
+
+The owner judged it the worst performance and most dangerous option (ANC-008): it serialises calls under the interpreter lock and a Python crash takes the daemon down.
+
+#### Alternative 2: Extend sc-invoke with endpoints
+
+**Description:**
+
+Add endpoint registration, the host API and worker pools to `sc-invoke`.
+
+**Pros:**
+
+- No new crate.
+
+**Cons:**
+
+- Turns a one-shot invoker into a long-lived endpoint runtime that every sc-invoke dependent would carry.
+
+**Why Rejected:**
+
+sc-invoke is a one-shot invocation crate used by sc-cron and monty-invoke (ADR-RUN-0025); endpoint, pool and host code would burden every dependent.
+
+#### Alternative 3: Name the crate sc-python
+
+**Description:**
+
+Call the new crate `sc-python`.
+
+**Pros:**
+
+- Names the Python half plainly.
+
+**Cons:**
+
+- Misnames a crate whose preferred kind is Monty.
+
+**Why Rejected:**
+
+The crate serves Monty and Python at parity with Monty preferred (ANC-018, ANC-020); the owner chose `sc-script` (ANC-017).
+
 ## ADR-RUN-0003: Crate dependency graph and the `server` cargo feature
 
 **Status:** Active  
