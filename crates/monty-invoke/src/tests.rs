@@ -400,3 +400,96 @@ async fn minv_0001_dyn_invoker_calls_the_real_engine() {
         .unwrap();
     assert_eq!(output, vec![json!({"dyn": true})]);
 }
+
+fn invoke_job(source: &str, timeout: Duration) -> Job {
+    Job {
+        timeout,
+        ..job(source)
+    }
+}
+#[tokio::test]
+async fn minv_0003_async_host_fn_is_awaited_from_a_script_beside_a_sync_one() {
+    let invoker = MontyInvoker::new(ResourceLimits::default())
+        .with_async_host_fn("fetch", |ctx, value| {
+            Box::pin(async move {
+                // A real yield point: the invoker must be off the blocking worker.
+                tokio::task::yield_now().await;
+                let n = value["n"].as_i64().unwrap_or_default();
+                Ok(json!({"n": n + 1, "env": ctx.env.get("PUBLIC")}))
+            })
+        })
+        .unwrap()
+        .with_host_fn(
+            "double",
+            Arc::new(|_, v| Ok(json!(v.as_i64().unwrap() * 2))),
+        )
+        .unwrap();
+    let env = Env::from([("PUBLIC".to_owned(), "yes".to_owned())]);
+    let out = invoker
+        .invoke(
+            &invoke_job(
+                "a = fetch({'n': input['n']})\nb = fetch({'n': a['n']})\n[{'n': double(b['n']), 'env': b['env']}]",
+                HANG_GUARD,
+            ),
+            &json!({"n": 1}),
+            &env,
+            CancellationToken::new(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(out, vec![json!({"n": 6, "env": "yes"})]);
+}
+#[test]
+fn minv_0003_async_host_fn_is_rejected_by_the_sync_entry_point() {
+    let invoker = MontyInvoker::new(ResourceLimits::default())
+        .with_async_host_fn("fetch", |_, v| Box::pin(async move { Ok(v) }))
+        .unwrap();
+    assert_eq!(
+        call(&invoker, "[fetch({})]", json!({})).unwrap_err().kind,
+        ErrorKind::InvalidSpec
+    );
+}
+#[tokio::test]
+async fn minv_0004_cancel_during_an_awaiting_host_call() {
+    let invoker = MontyInvoker::new(ResourceLimits::default())
+        .with_async_host_fn("wait", |ctx, _| {
+            Box::pin(async move {
+                // Cancel from inside the call, then never finish.
+                ctx.cancel.cancel();
+                std::future::pending().await
+            })
+        })
+        .unwrap();
+    let error = invoker
+        .invoke(
+            &invoke_job("[wait(1)]", HANG_GUARD),
+            &json!({}),
+            &Env::new(),
+            CancellationToken::new(),
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(error.kind, ErrorKind::Cancelled);
+}
+#[tokio::test(start_paused = true)]
+async fn minv_0004_deadline_during_an_awaiting_host_call() {
+    let invoker = MontyInvoker::new(ResourceLimits::default())
+        .with_async_host_fn("wait", |ctx, _| {
+            Box::pin(async move {
+                assert!(ctx.deadline > Instant::now());
+                std::future::pending().await
+            })
+        })
+        .unwrap();
+    // Paused tokio time auto-advances to the deadline once the call is pending.
+    let error = invoker
+        .invoke(
+            &invoke_job("[wait(1)]", Duration::from_secs(5)),
+            &json!({}),
+            &Env::new(),
+            CancellationToken::new(),
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(error.kind, ErrorKind::TimedOut);
+}

@@ -1,4 +1,4 @@
-use crate::{HostCtx, State, error, source, value};
+use crate::{AsyncHostFn, Host, HostCtx, State, error, source, value};
 use monty::{FunctionCall, RunProgress};
 use monty_types::{
     ExcType, MontyException, MontyObject, OsFunctionCall, PrintWriter, ResourceLimits,
@@ -30,7 +30,53 @@ fn validate_timeout(timeout: Duration) -> Result<(), InvokeError> {
     Ok(())
 }
 
+/// Outcome of running the script on the blocking worker.
+pub(crate) enum Step {
+    Done(Output),
+    /// The script called an async host function; the caller awaits it off the
+    /// worker and then calls [`State::finish`].
+    Await(Box<Pending>),
+}
+/// A suspended script (`Send` but not `Sync`) plus the host call to await.
+pub(crate) struct Pending {
+    pub(crate) suspended: Suspended,
+    pub(crate) host: HostCall,
+}
+pub(crate) struct Suspended {
+    call: FunctionCall,
+    suspensions: usize,
+}
+pub(crate) struct HostCall {
+    handler: AsyncHostFn,
+    arg: Value,
+}
+impl HostCall {
+    /// Awaits the host function; cancel and deadline abandon the future.
+    pub(crate) async fn wait(
+        &self,
+        env: &Env,
+        cancel: &CancellationToken,
+        deadline: Instant,
+    ) -> Result<Value, InvokeError> {
+        let ctx = HostCtx {
+            env,
+            deadline,
+            cancel,
+        };
+        let until =
+            tokio::time::Instant::now() + deadline.saturating_duration_since(Instant::now());
+        tokio::select! {
+            biased;
+            () = cancel.cancelled() => Err(error(ErrorKind::Cancelled, "Monty invocation cancelled")),
+            () = tokio::time::sleep_until(until) => Err(error(ErrorKind::TimedOut, "Monty invocation timed out")),
+            reply = (self.handler)(ctx, self.arg.clone()) => reply,
+        }
+    }
+}
+
 impl State {
+    /// Synchronous entry point; async host functions need `Invoker::invoke`.
+    #[cfg(test)]
     pub(crate) fn execute_at(
         &self,
         job: &Job,
@@ -39,7 +85,38 @@ impl State {
         cancel: &CancellationToken,
         deadline: Instant,
     ) -> Result<Output, InvokeError> {
+        match self.begin(job, input, env, cancel, deadline)? {
+            Step::Done(output) => Ok(output),
+            Step::Await(_) => Err(error(
+                ErrorKind::InvalidSpec,
+                "asynchronous host functions require Invoker::invoke",
+            )),
+        }
+    }
+    pub(crate) fn begin(
+        &self,
+        job: &Job,
+        input: &Value,
+        env: &Env,
+        cancel: &CancellationToken,
+        deadline: Instant,
+    ) -> Result<Step, InvokeError> {
         protected(|| self.run(job, input, env, cancel, deadline))
+    }
+    /// Resumes a script suspended at an async host call and runs it to the
+    /// next async host call or completion.
+    pub(crate) fn finish(
+        &self,
+        pending: Suspended,
+        reply: &Value,
+        env: &Env,
+        cancel: &CancellationToken,
+        deadline: Instant,
+    ) -> Result<Step, InvokeError> {
+        protected(|| {
+            let progress = self.resume_call(pending.call, reply, cancel, deadline)?;
+            self.drive(progress, pending.suspensions, env, cancel, deadline)
+        })
     }
     fn run(
         &self,
@@ -48,7 +125,7 @@ impl State {
         env: &Env,
         cancel: &CancellationToken,
         deadline: Instant,
-    ) -> Result<Output, InvokeError> {
+    ) -> Result<Step, InvokeError> {
         checkpoint(cancel, Instant::now(), deadline)?;
         let program = self.compiled(source(&job.spec)?)?;
         checkpoint(cancel, Instant::now(), deadline)?;
@@ -65,16 +142,31 @@ impl State {
                 PrintWriter::Disabled,
             )
         })?;
-        self.drive(progress, env, cancel, deadline)
+        self.drive(progress, 0, env, cancel, deadline)
+    }
+    fn resume_call(
+        &self,
+        mut call: FunctionCall,
+        reply: &Value,
+        cancel: &CancellationToken,
+        deadline: Instant,
+    ) -> Result<RunProgress, InvokeError> {
+        checkpoint(cancel, Instant::now(), deadline)?;
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        call.tracker_mut()
+            .tighten_limits(&tracker_limits(remaining, self.limits.clone()));
+        self.step(deadline, || {
+            call.resume(value::into_monty(reply), PrintWriter::Disabled)
+        })
     }
     fn drive(
         &self,
         mut progress: RunProgress,
+        mut suspensions: usize,
         env: &Env,
         cancel: &CancellationToken,
         deadline: Instant,
-    ) -> Result<Output, InvokeError> {
-        let mut suspensions = 0;
+    ) -> Result<Step, InvokeError> {
         loop {
             checkpoint(cancel, Instant::now(), deadline)?;
             suspensions += usize::from(!matches!(progress, RunProgress::Complete(_)));
@@ -85,20 +177,28 @@ impl State {
                 ));
             }
             progress = match progress {
-                RunProgress::FunctionCall(mut call) => {
-                    let ctx = HostCtx {
-                        env,
-                        deadline,
-                        cancel,
-                    };
-                    let reply = self.host(&call, &ctx)?;
-                    checkpoint(cancel, Instant::now(), deadline)?;
-                    let remaining = deadline.saturating_duration_since(Instant::now());
-                    call.tracker_mut()
-                        .tighten_limits(&tracker_limits(remaining, self.limits.clone()));
-                    self.step(deadline, || {
-                        call.resume(value::into_monty(&reply), PrintWriter::Disabled)
-                    })?
+                RunProgress::FunctionCall(call) => {
+                    let (host, arg) = self.host(&call)?;
+                    match host {
+                        Host::Sync(handler) => {
+                            let ctx = HostCtx {
+                                env,
+                                deadline,
+                                cancel,
+                            };
+                            let reply = handler(&ctx, arg)?;
+                            self.resume_call(call, &reply, cancel, deadline)?
+                        }
+                        Host::Async(handler) => {
+                            return Ok(Step::Await(Box::new(Pending {
+                                host: HostCall {
+                                    handler: handler.clone(),
+                                    arg,
+                                },
+                                suspended: Suspended { call, suspensions },
+                            })));
+                        }
+                    }
                 }
                 RunProgress::NameLookup(lookup) => {
                     return Err(error(
@@ -116,7 +216,7 @@ impl State {
                         "unregistered asynchronous operation",
                     ));
                 }
-                RunProgress::Complete(result) => return output(result),
+                RunProgress::Complete(result) => return output(result).map(Step::Done),
             };
         }
     }
@@ -130,7 +230,7 @@ impl State {
         });
         run().map_err(|error| exception(error, Instant::now(), deadline))
     }
-    fn host(&self, call: &FunctionCall, ctx: &HostCtx<'_>) -> Result<Value, InvokeError> {
+    fn host(&self, call: &FunctionCall) -> Result<(&Host, Value), InvokeError> {
         let handler = self.hosts.get(&call.function_name).ok_or_else(|| {
             error(
                 ErrorKind::InvalidSpec,
@@ -143,10 +243,8 @@ impl State {
                 "host functions take one positional JSON value",
             ));
         }
-        handler(
-            ctx,
-            value::into_json(call.args.arg(0).expect("checked argument"))?,
-        )
+        let arg = value::into_json(call.args.arg(0).expect("checked argument"))?;
+        Ok((handler, arg))
     }
 }
 fn checkpoint(
@@ -212,7 +310,7 @@ fn output(result: MontyObject) -> Result<Output, InvokeError> {
     }
     Ok(values)
 }
-fn protected(f: impl FnOnce() -> Result<Output, InvokeError>) -> Result<Output, InvokeError> {
+fn protected<T>(f: impl FnOnce() -> Result<T, InvokeError>) -> Result<T, InvokeError> {
     match catch_unwind(AssertUnwindSafe(f)) {
         Ok(result) => result,
         Err(payload) => {
@@ -271,7 +369,7 @@ mod tests {
     }
     #[test]
     fn runtime_panic_boundary_has_required_prefix() {
-        let error = protected(|| panic!("private runtime boundary probe")).unwrap_err();
+        let error = protected::<Output>(|| panic!("private runtime boundary probe")).unwrap_err();
         assert_eq!(error.kind, ErrorKind::Panicked);
         assert_eq!(
             error.message,
