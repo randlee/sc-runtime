@@ -19,7 +19,7 @@ roots = []
 allowed_dependents = ["sc-cron", "monty-invoke"]
 allowed_dev_dependents = ["sc-cron-sqlite-tests"]
 allowed_dependencies = ["async-trait", "process-wrap", "serde", "serde_json", "tokio", "tokio-util"]
-allowed_dev_dependencies = ["tempfile"]
+allowed_dev_dependencies = ["hexide-testing", "tempfile"]
 forbidden_edges = []
 
 [references]

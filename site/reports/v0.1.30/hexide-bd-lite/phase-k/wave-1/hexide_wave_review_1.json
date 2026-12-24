@@ -1,0 +1,222 @@
+{
+  "reviewer": "hexide-bd-reviewer (fresh Claude Sonnet invocation; orchestrated by runs@run)",
+  "mode": "conservative",
+  "scope": [
+    "template",
+    "monty-invoke",
+    "sc-config",
+    "sc-cron",
+    "sc-invoke",
+    "sc-runtime",
+    "sc-runtime-db-sqlite",
+    "sc-runtime-db-sqlx",
+    "sc-runtime-desktop",
+    "sc-transport",
+    "sc-cron-sqlite-tests"
+  ],
+  "frozen_head": "2f46277a6e4d244bdd32012ae45f2c9fadbe6b65",
+  "crates": [
+    {
+      "crate": "monty-invoke",
+      "lines": 425,
+      "limit": 480
+    },
+    {
+      "crate": "sc-config",
+      "lines": 1727,
+      "limit": 1727
+    },
+    {
+      "crate": "sc-cron",
+      "lines": 547,
+      "limit": 620
+    },
+    {
+      "crate": "sc-invoke",
+      "lines": 476,
+      "limit": 630
+    },
+    {
+      "crate": "sc-runtime",
+      "lines": 1254,
+      "limit": 1235
+    },
+    {
+      "crate": "sc-runtime-db-sqlite",
+      "lines": 3844,
+      "limit": 4080
+    },
+    {
+      "crate": "sc-runtime-db-sqlx",
+      "lines": 553,
+      "limit": 660
+    },
+    {
+      "crate": "sc-runtime-desktop",
+      "lines": 217,
+      "limit": 180
+    },
+    {
+      "crate": "sc-transport",
+      "lines": 960,
+      "limit": 1024
+    },
+    {
+      "crate": "sc-cron-sqlite-tests",
+      "lines": 0,
+      "limit": 0
+    }
+  ],
+  "findings": [
+    {
+      "id": "run-phase-k.18",
+      "severity": "minor",
+      "location": "crates/sc-runtime-db-sqlite/Cargo.toml:20",
+      "summary": "The comment and architecture prose incorrectly name only the own dev self-edge as enabling test-util.",
+      "net_line_delta": 0,
+      "outcome": "fixed 1928c45"
+    },
+    {
+      "id": "run-phase-k.19",
+      "severity": "minor",
+      "location": "crates/monty-invoke/src/engine.rs:60",
+      "summary": "State::run repeats timeout validation already performed by deadline_at in its sole production caller.",
+      "net_line_delta": -1,
+      "outcome": "fixed d6ade23 (folded into .6)"
+    },
+    {
+      "id": "run-phase-k.20",
+      "severity": "minor",
+      "location": "scripts/check_observability_dependencies.py:98",
+      "summary": "Duplicated helper version literal and legacy expectation branch reached only by callers omitting workspace_helper.",
+      "net_line_delta": -5,
+      "outcome": "fixed 982c615"
+    }
+  ],
+  "net_line_delta": -6,
+  "counts": {
+    "A": {
+      "blocking": 0,
+      "important": 0,
+      "minor": 1
+    },
+    "B": {
+      "important": 0,
+      "minor": 2
+    },
+    "C": {
+      "important": 0,
+      "minor": 0
+    }
+  },
+  "lines_reviewed_by_crate": {
+    "template": 815,
+    "monty-invoke": 264,
+    "sc-config": 0,
+    "sc-cron": 0,
+    "sc-invoke": 334,
+    "sc-runtime": 0,
+    "sc-runtime-db-sqlite": 997,
+    "sc-runtime-db-sqlx": 0,
+    "sc-runtime-desktop": 0,
+    "sc-transport": 0,
+    "sc-cron-sqlite-tests": 0
+  },
+  "lines_removable_by_crate": {
+    "template": 0,
+    "monty-invoke": 1,
+    "sc-config": 0,
+    "sc-cron": 0,
+    "sc-invoke": 0,
+    "sc-runtime": 0,
+    "sc-runtime-db-sqlite": 0,
+    "sc-runtime-db-sqlx": 0,
+    "sc-runtime-desktop": 0,
+    "sc-transport": 0,
+    "sc-cron-sqlite-tests": 0
+  },
+  "unreviewed_paths": [
+    {
+      "path": "production files in the scoped crates that this wave did not change",
+      "reason": "conservative mode: changed code plus blatant violations only. A crate shown with 0 production lines reviewed had only its changed tests, manifests or boundaries read."
+    },
+    {
+      "path": "Cargo.lock",
+      "reason": "generated file, not read"
+    },
+    {
+      "path": "plans/phase-k/*",
+      "reason": "developer self-reports; only bead titles were used"
+    },
+    {
+      "path": "scripts/tests/*, tests/unit/generation/*",
+      "reason": "outside the listed modules; diffs read, files not read in full"
+    },
+    {
+      "path": "scripts/check_observability_dependencies.py",
+      "reason": "outside the listed modules; diff, the head of the file, the manifest check and its callers read, not the whole file"
+    }
+  ],
+  "checked_clean": [
+    "worktree HEAD equalled the pinned SHA when the review started",
+    "exceptions X1-X4 each have a reason and a source; no finding was suppressed without one",
+    "deleted template hang_guard.rs has no remaining references",
+    "boundary allowed_dev_dependencies match the changed manifests; sc-config tokio dev-dependency removal matches its boundary",
+    "template cron environment lookup and composition cwd are injected",
+    "parity hang-guard environment value has a single setter",
+    "test child processes are given a declared environment",
+    "hand-built hang harnesses and test wait wrappers were replaced by hexide-testing helpers in the files read"
+  ],
+  "not_reviewed": [
+    {
+      "what": "builds and tests",
+      "why": "builds_allowed=false; no behavior was verified by running it"
+    },
+    {
+      "what": "commits after 2f46277a",
+      "why": "HEAD moved to 5db408a during the review, and crates/monty-invoke/src/engine.rs and crates/sc-invoke/src/spec.rs have uncommitted edits by others. The review covers the pinned content. The edited engine.rs still calls validate_timeout(job.timeout), judging by the diff against the pinned SHA."
+    },
+    {
+      "what": "template line counts against the official budget",
+      "why": "the official line-count config does not count template files; they were counted with the same counter on a synthetic copy. observability_adapter_tests.rs is test-only and is excluded from the 815."
+    },
+    {
+      "what": "poll loops at crates/sc-runtime-db-sqlite/src/reader_pool.rs:298 and src/transaction/bridge.rs:212 (park_timeout 2 ms on a full queue)",
+      "why": "observed, not filed: unchanged pre-existing lines in copied code, outside conservative mode. Neither names a source that offers no wake (default 14); the phase lead may wish to file them."
+    },
+    {
+      "what": "findings already filed by run-qa (run-phase-k.10 to .17)",
+      "why": "not filed again. run-phase-k.19 touches the same file as the open monty fix bead run-phase-k.waves-wave_1.6; run-phase-k.18 adds to run-phase-k.waves-wave_1.11."
+    },
+    {
+      "what": "scenarios (list C)",
+      "why": "none supplied"
+    }
+  ],
+  "execution_metadata": {
+    "duration_ms": 451514,
+    "tool_calls": 79,
+    "tool_calls_by_name": {
+      "Bash": 51,
+      "Read": 27,
+      "Write": 1
+    },
+    "num_turns": 82,
+    "review_launch_retry_count": 0,
+    "source": "/tmp/runs-k-review-launch.stdout.jsonl"
+  },
+  "provenance": {
+    "review_json": "/Users/randlee/github/sc-runtime-worktrees/phase-k-int/.atm-bd/reviews/run-phase-k.waves-wave_1.wave_end-hexide_wave_review_1.json",
+    "line_counts": "/tmp/hxrev-out.DLPo1p/lc.json",
+    "snapshot": "/tmp/hxrev-snap.KLpFhy",
+    "limit_source": "docs/plans/phase-j/plan.toml at frozen_head",
+    "live_read_audit": "Full engine/async/process and spec/bridge/test_util command outputs matched pinned Git contents; full cron tests and both daemon cron slices matched pinned contents. Shared worktree was subsequently edited by others.",
+    "metadata_correction": "Raw worker duration_ms/tool_calls=0 are explicitly unmeasured placeholders; execution_metadata above is measured from launcher output. Raw worker JSON is preserved."
+  },
+  "measurement_notes": [
+    "crates[].lines are official sc-lint production counts over the pinned Git archive; lines_reviewed_by_crate counts production lines in fully read files only. A zero coverage count can include changed tests/manifests/boundaries.",
+    "Template815 was counted using the same counter on a synthetic source copy; template has no applicable official workspace crate limit, so no fabricated template crates[] row is supplied.",
+    "net_line_delta=-6 is an estimate at review time: -1 production Rust and about -5 script lines, not measured final fix deltas. Outcomes are Beads close reasons by other agents; this review did not re-verify later fixes.",
+    "The out-of-module script finding .20 was based on a partial file read and is explicitly limited by unreviewed_paths."
+  ]
+}

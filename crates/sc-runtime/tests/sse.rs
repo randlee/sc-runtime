@@ -53,9 +53,8 @@ async fn open_project_sse_client_does_not_hold_shutdown() {
     assert_eq!(response.status(), 200);
     let first = response.chunk().await.unwrap().unwrap();
     assert!(String::from_utf8_lossy(&first).contains("data: ready"));
-    tokio::time::timeout(HANG_GUARD, fixture.shutdown())
+    hexide_testing::await_guarded(fixture.shutdown(), &"shutdown guard")
         .await
-        .expect("shutdown guard")
         .unwrap();
     assert!(
         response.chunk().await.unwrap().is_none(),
@@ -115,9 +114,8 @@ async fn open_mcp_stream_does_not_hold_shutdown() {
     assert_eq!(response.status(), 200);
     let frame = response.chunk().await.unwrap().unwrap();
     assert!(!frame.is_empty(), "received the initial SSE priming frame");
-    tokio::time::timeout(HANG_GUARD, fixture.shutdown())
+    hexide_testing::await_guarded(fixture.shutdown(), &"shutdown guard")
         .await
-        .expect("shutdown guard")
         .unwrap();
     assert!(response.chunk().await.unwrap().is_none());
 }

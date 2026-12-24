@@ -8,10 +8,6 @@
 // the MySQL store is generated.
 #![recursion_limit = "256"]
 
-#[cfg(test)]
-#[path = "../tests/support/hang_guard.rs"]
-mod hang_guard;
-
 use std::process::ExitCode;
 
 use clap::Parser;
@@ -110,8 +106,7 @@ mod tests {
         .unwrap_or_else(|error| panic!("logger: {error}"));
         let weak = std::sync::Arc::downgrade(&observability.logger());
         let app = sc_transport::AppName::new(daemon::APP_NAME).expect("app");
-        let error = tokio::time::timeout(
-            crate::hang_guard::HANG_GUARD,
+        let error = hexide_testing::await_guarded(
             daemon::composition::run(
                 &config,
                 &app,
@@ -119,9 +114,9 @@ mod tests {
                 CancellationToken::new(),
                 report_bound,
             ),
+            &"endpoint failure before stores",
         )
         .await
-        .expect("no worker handle exists before the stores closure runs")
         .expect_err("endpoint rejected");
         assert_eq!(error.code, "RUNTIME.ENDPOINT_FAILED");
         assert_eq!(
@@ -171,8 +166,7 @@ mod tests {
         )
         .unwrap_or_else(|error| panic!("logger: {error}"));
         let weak = std::sync::Arc::downgrade(&observability.logger());
-        let error = tokio::time::timeout(
-            crate::hang_guard::HANG_GUARD,
+        let error = hexide_testing::await_guarded(
             daemon::composition::run(
                 &config,
                 &app,
@@ -180,9 +174,9 @@ mod tests {
                 CancellationToken::new(),
                 report_bound,
             ),
+            &"lock contention and unused sender cleanup",
         )
         .await
-        .expect("lock contention and unused sender cleanup are bounded")
         .expect_err("lock held");
         assert_eq!(error.code, "RUNTIME.LOCK_HELD");
         assert_eq!(error.cause, "a daemon already holds the instance lock");

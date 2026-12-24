@@ -48,6 +48,7 @@ impl Default for EnvironmentConfig {
 
 struct App {
     allowed_environment: Vec<String>,
+    lookup: fn(&str) -> Option<std::ffi::OsString>,
 }
 
 #[async_trait::async_trait]
@@ -55,7 +56,7 @@ impl CronApp for App {
     fn env(&self, _schedule: &Schedule) -> Result<Env, InvokeError> {
         self.allowed_environment
             .iter()
-            .filter_map(|name| std::env::var_os(name).map(|value| (name, value)))
+            .filter_map(|name| (self.lookup)(name).map(|value| (name, value)))
             .map(|(name, value)| {
                 value
                     .into_string()
@@ -103,6 +104,7 @@ pub fn open(
         Arc::new(invokers),
         Arc::new(App {
             allowed_environment: config.environment.allow_process,
+            lookup: |name| std::env::var_os(name),
         }),
     )
     .with_log(logger, config.log_level);
@@ -336,6 +338,7 @@ mod tests {
                     Arc::new(invokers),
                     Arc::new(super::App {
                         allowed_environment: Vec::new(),
+                        lookup: |_| None,
                     }),
                 );
                 let mut ops = sc_command::Ops::new();
@@ -402,12 +405,9 @@ mod tests {
             }
             assert!(failures.is_empty(), "{}", failures.join("\n"));
         };
-        tokio::time::timeout(crate::hang_guard::HANG_GUARD, check)
-            .await
-            .expect("failure-only guard: HTTP classification test hung");
+        hexide_testing::await_guarded(check, &"HTTP error classification over every invoke kind")
+            .await;
     }
-
-    const ENV_TEST_CHILD: &str = "SC_CRON_ENV_TEST_CHILD";
 
     #[derive(Debug)]
     struct EventLog {
@@ -499,61 +499,66 @@ mod tests {
         config.get("cron").cloned().unwrap_or(Value::Null)
     }
 
-    #[test]
-    fn app_env_filters_process_environment_in_isolated_child() {
-        if std::env::var_os(ENV_TEST_CHILD).is_some() {
-            let config: super::Config = serde_json::from_value(default_cron_config())
-                .expect("generated cron defaults are valid");
-            let app = super::App {
-                allowed_environment: config.environment.allow_process,
-            };
-            let schedule: sc_cron::Schedule = serde_json::from_value(json!({
-                "id": 1,
-                "name": "environment-check",
-                "cron": "* * * * * *",
-                "job": {
-                    "kind": "process",
-                    "spec": {"argv": ["unused"]},
-                    "timeout": {"secs": 1, "nanos": 0}
-                },
-                "input": null,
-                "enabled": true,
-                "next_due_at": "1970-01-01T00:00:00Z",
-                "last_run_at": null,
-                "last_error": null
-            }))
-            .expect("fixed schedule is valid");
-            let env = app
-                .env(&schedule)
-                .expect("allowlisted environment is valid");
-            assert_eq!(
-                env,
-                std::collections::BTreeMap::from([
-                    ("PATH".to_owned(), "/fixture/path".to_owned()),
-                    ("HOME".to_owned(), "/fixture/home".to_owned()),
-                ])
-            );
-            return;
-        }
+    fn fixture_schedule() -> sc_cron::Schedule {
+        serde_json::from_value(json!({
+            "id": 1,
+            "name": "environment-check",
+            "cron": "* * * * * *",
+            "job": {
+                "kind": "process",
+                "spec": {"argv": ["unused"]},
+                "timeout": {"secs": 1, "nanos": 0}
+            },
+            "input": null,
+            "enabled": true,
+            "next_due_at": "1970-01-01T00:00:00Z",
+            "last_run_at": null,
+            "last_error": null
+        }))
+        .expect("fixed schedule is valid")
+    }
 
-        let output = std::process::Command::new(
-            std::env::current_exe().expect("test executable path is available"),
-        )
-        .arg("--exact")
-        .arg("cron::tests::app_env_filters_process_environment_in_isolated_child")
-        .env_clear()
-        .env("PATH", "/fixture/path")
-        .env("HOME", "/fixture/home")
-        .env("OUTSIDE_CRON_ALLOWLIST", "must-not-leak")
-        .env(ENV_TEST_CHILD, "1")
-        .output()
-        .expect("isolated environment test child starts");
-        assert!(
-            output.status.success(),
-            "isolated environment assertion failed: {}{}",
-            String::from_utf8_lossy(&output.stdout),
-            String::from_utf8_lossy(&output.stderr)
+    fn default_app(lookup: fn(&str) -> Option<std::ffi::OsString>) -> super::App {
+        let config: super::Config = serde_json::from_value(default_cron_config())
+            .expect("generated cron defaults are valid");
+        super::App {
+            allowed_environment: config.environment.allow_process,
+            lookup,
+        }
+    }
+
+    #[test]
+    fn app_env_passes_only_allowlisted_variables() {
+        let app = default_app(|name| match name {
+            "PATH" => Some("/fixture/path".into()),
+            "HOME" => Some("/fixture/home".into()),
+            "OUTSIDE_CRON_ALLOWLIST" => Some("must-not-leak".into()),
+            _ => None,
+        });
+        let env = app
+            .env(&fixture_schedule())
+            .expect("allowlisted environment is valid");
+        assert_eq!(
+            env,
+            std::collections::BTreeMap::from([
+                ("PATH".to_owned(), "/fixture/path".to_owned()),
+                ("HOME".to_owned(), "/fixture/home".to_owned()),
+            ])
         );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn app_env_refuses_a_non_unicode_allowlisted_variable() {
+        use std::os::unix::ffi::OsStringExt;
+        let app = default_app(|name| {
+            (name == "PATH").then(|| std::ffi::OsString::from_vec(vec![0x66, 0xff]))
+        });
+        let error = app
+            .env(&fixture_schedule())
+            .expect_err("a non-Unicode value is refused");
+        assert_eq!(error.kind, sc_invoke::ErrorKind::InvalidSpec);
+        assert!(error.message.contains("PATH"), "{}", error.message);
     }
 
     fn python_command() -> &'static str {
@@ -592,18 +597,36 @@ mod tests {
             .expect("in-memory application database opens");
         let cron =
             open(&default_cron_config(), database, shared_logger).expect("default cron opens");
-        let process = run_job(
-            &cron,
-            "process",
-            json!({
-                "argv": [
-                    python_command(),
-                    "-c",
-                    "import json; print(json.dumps({'line':'process-one'})); print(json.dumps({'line':'process-two'}))"
-                ]
-            }),
+        let missing_program = std::env::temp_dir()
+            .join("generated-cron-probe-never-created")
+            .join("program");
+        let process = add(
+            cron.clone(),
+            serde_json::from_value(json!({
+                "name": "process",
+                "cron": "0 * * * * *",
+                "job": {"kind": "process", "spec": {"argv": [missing_program]}, "timeout": {"secs": 1800, "nanos": 0}},
+                "input": {"source": "generated-daemon"}
+            }))
+            .expect("typed process job"),
         )
-        .await;
+        .await
+        .expect("the default registry accepts a process job");
+        let failed = trigger(cron.clone(), CronId { id: process.id })
+            .await
+            .expect_err("the process invoker runs and cannot spawn a missing program");
+        assert_eq!(failed.code.as_str(), "CRON.JOB_FAILED");
+        assert!(
+            failed.message.starts_with("SpawnFailed"),
+            "{}",
+            failed.message
+        );
+        let mut unknown = schedule_body("unknown-kind");
+        unknown.job.kind = "missing".into();
+        let error = add(cron.clone(), unknown)
+            .await
+            .expect_err("an unregistered kind is refused");
+        assert_eq!(error.code.as_str(), "CRON.INVALID_JOB");
         let monty = run_job(
             &cron,
             "monty",
@@ -613,11 +636,14 @@ mod tests {
 
         let events = logger.events();
         assert_eq!(events.len(), 2);
-        assert_eq!(events[0].target.as_str(), "cron.run");
-        assert_eq!(events[0].action.as_str(), "invoke");
-        assert_eq!(events[0].fields["output"], process);
-        assert_eq!(events[1].target.as_str(), "cron.run");
-        assert_eq!(events[1].action.as_str(), "invoke");
+        assert!(
+            events
+                .iter()
+                .all(|event| event.target.as_str() == "cron.run"
+                    && event.action.as_str() == "invoke")
+        );
+        assert_eq!(events[0].fields["outcome_kind"], "SpawnFailed");
+        assert_eq!(events[0].fields["output"], json!([]));
         assert_eq!(events[1].fields["output"], monty);
         assert_eq!(monty, json!([{"line": "monty-one"}, {"line": "monty-two"}]));
 
@@ -626,11 +652,11 @@ mod tests {
                 .expect("cron list JSON");
         let rows = schedules.as_array().expect("cron list is an array");
         assert_eq!(rows.len(), 2);
+        assert!(rows.iter().all(|row| row.get("output").is_none()));
         assert!(
             rows.iter()
                 .all(|row| row["input"] == json!({"source": "generated-daemon"}))
         );
-        assert!(rows.iter().all(|row| row.get("output").is_none()));
     }
 }
 

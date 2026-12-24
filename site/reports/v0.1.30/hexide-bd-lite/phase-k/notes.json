@@ -1,0 +1,5 @@
+{
+  "H1": "delivered: template tests on hexide-testing HANG_GUARD/await_guarded/child; local hang harnesses deleted (a1-a6, b10)",
+  "H2": "partly: crate tests on hexide-testing with controlled inputs (b1-b9); .12 and .13 closed partial (run-mpd7)",
+  "H3": "delivered: hexide-testing 0.2.0 on crates.io; git pins replaced (b7, b8)"
+}

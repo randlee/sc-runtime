@@ -1,4 +1,4 @@
-//! Process-signal proofs. They start a daemon only when the isolated-CI marker is set.
+//! Process-signal proofs. Only the owned daemon receives signals, after the socket handshake.
 #![cfg(feature = "test-util")]
 
 mod common;
@@ -12,8 +12,6 @@ use std::path::PathBuf;
 #[cfg(unix)]
 use std::process::ExitStatus;
 #[cfg(unix)]
-use std::time::Duration;
-#[cfg(unix)]
 use tokio::process::Child;
 
 #[cfg(unix)]
@@ -26,19 +24,6 @@ use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
 const CHILD: &str = "SC_RUNTIME_SIGNAL_CHILD";
-
-#[cfg(unix)]
-const EPHEMERAL: &str = "SC_RUNTIME_EPHEMERAL_CI";
-
-#[cfg(unix)]
-fn refuse_without_isolation() -> bool {
-    if std::env::var_os(EPHEMERAL).is_some() {
-        false
-    } else {
-        eprintln!("{EPHEMERAL} is unset; signal test not run");
-        true
-    }
-}
 
 #[cfg(unix)]
 #[utoipa::path(get, path = "/slow", responses((status = 200, description = "slow")))]
@@ -68,12 +53,14 @@ async fn hold_until_release() {
         .expect("flush inflight");
     let mut reader = tokio::io::BufReader::new(stream);
     let mut line = String::new();
-    let read = tokio::time::timeout(
-        common::HANG_GUARD,
+    // Axum requires Send. await_guarded holds a non-Sync Debug reference.
+    let n = tokio::time::timeout(
+        hexide_testing::HANG_GUARD,
         tokio::io::AsyncBufReadExt::read_line(&mut reader, &mut line),
     )
-    .await;
-    let n = read.expect("release deadline").expect("read release");
+    .await
+    .expect("release deadline")
+    .expect("read release");
     assert!(
         n > 0 && line.starts_with("release"),
         "release line {line:?}"
@@ -103,9 +90,6 @@ async fn signal_events() -> axum::response::Sse<
 #[cfg(unix)]
 #[tokio::test]
 async fn open_project_sse_client_does_not_hold_sigterm_shutdown() {
-    if refuse_without_isolation() {
-        return;
-    }
     let dir = tempfile::tempdir().unwrap();
     let endpoint = format!("uds:{}", dir.path().join("daemon.sock").display());
     let mut sync = common::ChildSync::bind(dir.path());
@@ -126,7 +110,7 @@ async fn open_project_sse_client_does_not_hold_sigterm_shutdown() {
     let frame = response.chunk().await.unwrap().unwrap();
     assert!(String::from_utf8_lossy(&frame).contains("data: ready"));
     child.signal("TERM");
-    let status = child.wait_or_kill(common::HANG_GUARD).await;
+    let status = child.wait().await;
     assert!(status.success(), "child shutdown failed: {status}");
     assert!(response.chunk().await.unwrap().is_none());
 }
@@ -184,9 +168,8 @@ async fn serve_child() -> bool {
                 )
                 .await
         });
-        tokio::time::timeout(common::HANG_GUARD, bound_rx)
+        hexide_testing::await_guarded(bound_rx, &"listener bound guard")
             .await
-            .expect("listener bound guard")
             .expect("listener bound");
         common::announce_serving(&endpoint, &sync_sock).await;
         matches!(serve.await, Ok(Ok(())))
@@ -206,7 +189,6 @@ impl ChildGuard {
             .arg("--exact")
             .arg("child_daemon_main")
             .arg("--nocapture")
-            .env(EPHEMERAL, "1")
             .env(CHILD, "1")
             .env("SC_RUNTIME_SIGNAL_DIR", dir)
             .env("SC_RUNTIME_SIGNAL_ENDPOINT", endpoint)
@@ -219,36 +201,29 @@ impl ChildGuard {
     }
 
     fn signal(&self, signal: &str) {
-        let child = self.child.as_ref().expect("child still owned");
-        let status = child_env::command("kill")
-            .args([
-                format!("-{signal}"),
-                child.id().expect("child id").to_string(),
-            ])
-            .status()
-            .expect("kill");
-        assert!(status.success(), "kill -{signal}");
+        let pid = self
+            .child
+            .as_ref()
+            .expect("child still owned")
+            .id()
+            .expect("child id");
+        assert!(pid > 1 && pid != std::process::id());
+        let mut command = child_env::command("/bin/kill");
+        command.args([format!("-{signal}"), pid.to_string()]);
+        let output = hexide_testing::output_guarded(command, &(signal, pid));
+        assert!(
+            output.status.success(),
+            "kill -{signal}: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
     }
 
-    async fn wait_or_kill(&mut self, timeout: Duration) -> ExitStatus {
-        let child = self.child.as_mut().expect("child still owned");
+    async fn wait(&mut self) -> ExitStatus {
+        let mut child = self.child.take().expect("child still owned");
         let pid = child.id().expect("child id");
-        match tokio::time::timeout(timeout, child.wait()).await {
-            Ok(Ok(status)) => {
-                self.child.take();
-                status
-            }
-            Ok(Err(err)) => panic!("wait for child: {err}"),
-            Err(_) => {
-                child.start_kill().expect("kill timed-out child");
-                let status = tokio::time::timeout(common::HANG_GUARD, child.wait())
-                    .await
-                    .expect("reap guard")
-                    .expect("reap child");
-                self.child.take();
-                panic!("child {pid} did not exit within {timeout:?}; killed ({status})");
-            }
-        }
+        hexide_testing::await_guarded(child.wait(), &pid)
+            .await
+            .expect("wait for child")
     }
 
     fn try_wait(&mut self) -> Option<ExitStatus> {
@@ -266,9 +241,8 @@ impl ChildGuard {
     async fn kill_and_reap(&mut self) {
         if let Some(mut child) = self.child.take() {
             let _ = child.start_kill();
-            tokio::time::timeout(common::HANG_GUARD, child.wait())
+            hexide_testing::await_guarded(child.wait(), &"killed child reap guard")
                 .await
-                .expect("killed child reap guard")
                 .expect("reap killed child");
         }
     }
@@ -301,12 +275,11 @@ async fn drain_witness(sock: &std::path::Path) -> tokio::io::BufReader<tokio::ne
     let mut status = false;
     loop {
         let mut line = String::new();
-        let count = tokio::time::timeout(
-            common::HANG_GUARD,
+        let count = hexide_testing::await_guarded(
             tokio::io::AsyncBufReadExt::read_line(&mut witness, &mut line),
+            &"witness response guard",
         )
         .await
-        .expect("witness response guard")
         .expect("witness response");
         assert!(count > 0, "witness closed before response");
         status |= line.starts_with("HTTP/1.1 200 ");
@@ -326,21 +299,17 @@ async fn drain_witness(sock: &std::path::Path) -> tokio::io::BufReader<tokio::ne
     }
     assert!(status, "witness health request failed");
     let mut body = vec![0; length.expect("health content length")];
-    tokio::time::timeout(
-        common::HANG_GUARD,
+    hexide_testing::await_guarded(
         tokio::io::AsyncReadExt::read_exact(&mut witness, &mut body),
+        &"witness body guard",
     )
     .await
-    .expect("witness body guard")
     .expect("health response body");
     witness
 }
 
 #[cfg(unix)]
 async fn drive_signal(signal: &str) {
-    if refuse_without_isolation() {
-        return;
-    }
     let dir = tempfile::tempdir().expect("dir");
     let sock = dir.path().join("daemon.sock");
     let endpoint = format!("uds:{}", sock.display());
@@ -377,12 +346,11 @@ async fn drive_signal(signal: &str) {
     let mut witness = drain_witness(&sock).await;
     child.signal(signal);
     let mut byte = [0_u8; 1];
-    let count = tokio::time::timeout(
-        common::HANG_GUARD,
+    let count = hexide_testing::await_guarded(
         tokio::io::AsyncReadExt::read(&mut witness, &mut byte),
+        &"drain witness guard",
     )
     .await
-    .expect("drain witness guard")
     .expect("drain witness read");
     assert_eq!(count, 0, "unexpected data on drain witness");
     tokio::io::AsyncWriteExt::write_all(&mut inflight, b"release\n")
@@ -391,8 +359,8 @@ async fn drive_signal(signal: &str) {
     tokio::io::AsyncWriteExt::flush(&mut inflight)
         .await
         .expect("flush release");
-    let body = match tokio::time::timeout(common::HANG_GUARD, &mut request).await {
-        Ok(Ok(Ok(body))) => body,
+    let body = match hexide_testing::await_guarded(&mut request, &endpoint).await {
+        Ok(Ok(body)) => body,
         failure => {
             request.abort();
             child.kill_and_reap().await;
@@ -400,7 +368,7 @@ async fn drive_signal(signal: &str) {
         }
     };
     assert_eq!(body, "done");
-    let finished = child.wait_or_kill(common::HANG_GUARD).await;
+    let finished = child.wait().await;
     assert!(finished.success(), "child status {finished}");
     assert!(!sock.exists(), "socket file remains");
     let later = sc_transport::Client::new(endpoint.parse().expect("endpoint"))
@@ -436,7 +404,7 @@ async fn expect_sync(
     endpoint: &str,
     failure: &str,
 ) -> tokio::net::UnixStream {
-    match sync.expect_line(expected, common::CHILD_SYNC_BUDGET).await {
+    match sync.expect_line(expected).await {
         Ok(stream) => stream,
         Err(err) => {
             if let Some(status) = child.try_wait() {

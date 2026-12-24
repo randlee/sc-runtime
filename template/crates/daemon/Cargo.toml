@@ -66,6 +66,7 @@ name = "{{project-name}}-daemon"
 path = "src/main.rs"
 
 [dev-dependencies]
+hexide-testing.workspace = true
 tokio = { workspace = true, features = ["process", "io-util", "test-util"] }
 {% if ui == "web-desktop" %}
 sc-runtime-desktop.workspace = true
@@ -73,6 +74,7 @@ sc-runtime-desktop.workspace = true
 tower = { version = "0.5", features = ["util"] }
 jsonschema = { version = "=0.66.1", default-features = false }
 {% if db == "sqlite" or db == "sqlite-postgres" or db == "sqlite-mysql" %}
+sc-runtime-db-sqlite = { workspace = true, features = ["test-util"] }
 store-sqlite = { path = "../store-sqlite", version = "0.1.1" }
 {% endif %}
 sc-storage.workspace = true

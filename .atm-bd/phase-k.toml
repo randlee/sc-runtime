@@ -1,0 +1,15 @@
+# Copied from atm-bd docs/atm-bd/phase-template.toml at da9ee97.
+phase = "k"
+team = "run"
+phase-lead = "run-lead"
+root = "run-phase-k"
+plan = "plans/phase-k/phase-k.jsonl"
+integration_branch = "phase-k"
+
+[plugin]
+profile = "hexide-bd-lite"
+reduce = []
+scope = []
+hexide_root = ""
+consumers = []
+retry_limit = "10 tries, 1 minute apart"

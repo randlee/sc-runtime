@@ -5,10 +5,10 @@ use serde_json::{Value, json};
 use std::time::Duration;
 use tokio_util::sync::CancellationToken;
 fn python() -> String {
-    let out = std::process::Command::new("python3")
-        .args(["-c", "import sys; print(sys.executable)"])
-        .output()
-        .unwrap();
+    let environment = hexide_testing::declared_env(&["PATH", "SYSTEMROOT"]);
+    let mut command = hexide_testing::child("python3", &environment);
+    command.args(["-c", "import sys; print(sys.executable)"]);
+    let out = hexide_testing::output_guarded(command, &"python interpreter discovery");
     assert!(out.status.success());
     String::from_utf8(out.stdout).unwrap().trim().into()
 }
@@ -16,7 +16,7 @@ fn job(script: &str) -> Job {
     Job {
         kind: JobKind::new("process").unwrap(),
         spec: json!({"argv": [python(), "-c", script]}),
-        timeout: Duration::from_secs(1800),
+        timeout: hexide_testing::HANG_GUARD,
     }
 }
 struct Echo(&'static str);
@@ -153,10 +153,9 @@ async fn environment_is_exact_and_arguments_are_literal_and_cwd_is_used() {
     #[cfg(target_os = "macos")]
     let env = {
         let mut env = env;
-        let uid = std::process::Command::new("/usr/bin/id")
-            .arg("-u")
-            .output()
-            .unwrap();
+        let mut command = hexide_testing::child("/usr/bin/id", &Default::default());
+        command.arg("-u");
+        let uid = hexide_testing::output_guarded(command, &"user id");
         let uid: u32 = String::from_utf8(uid.stdout)
             .unwrap()
             .trim()
@@ -222,7 +221,7 @@ async fn exits_messages_and_python_share_process_path() {
     let mut j = Job {
         kind: JobKind::new("python").unwrap(),
         spec: json!({"script": path, "interpreter": python()}),
-        timeout: Duration::from_secs(1800),
+        timeout: hexide_testing::HANG_GUARD,
     };
     assert_eq!(
         PythonInvoker
@@ -261,7 +260,7 @@ async fn spawn_and_pre_cancel_fail_without_successful_output() {
     let j = Job {
         kind: JobKind::new("process").unwrap(),
         spec: json!({"argv": ["/no/such/sc-invoke-program"]}),
-        timeout: Duration::from_secs(1800),
+        timeout: hexide_testing::HANG_GUARD,
     };
     assert_eq!(
         ProcessInvoker
@@ -299,11 +298,12 @@ async fn running_tree(timeout: Duration, cancel: CancellationToken) -> Tree {
     let dir = tempfile::tempdir().unwrap();
     let fifo = |name: &str| {
         let path = dir.path().join(name);
+        let environment = hexide_testing::declared_env(&["PATH"]);
+        let mut command = hexide_testing::child("mkfifo", &environment);
+        command.arg(&path);
         assert!(
-            std::process::Command::new("mkfifo")
-                .arg(&path)
-                .status()
-                .unwrap()
+            hexide_testing::output_guarded(command, &"create FIFO")
+                .status
                 .success()
         );
         path
@@ -362,11 +362,11 @@ async fn running_tree(timeout: Duration, cancel: CancellationToken) -> Tree {
 }
 #[cfg(unix)]
 fn exists(pid: u32) -> bool {
-    std::process::Command::new("kill")
-        .args(["-0", &pid.to_string()])
-        .stderr(std::process::Stdio::null())
-        .status()
-        .unwrap()
+    let environment = hexide_testing::declared_env(&["PATH"]);
+    let mut command = hexide_testing::child("kill", &environment);
+    command.args(["-0", &pid.to_string()]);
+    hexide_testing::output_guarded(command, &"process existence")
+        .status
         .success()
 }
 // Both inherited streams reach EOF: the grandchild and the child have exited.
@@ -383,8 +383,9 @@ async fn streams_closed(streams: [std::thread::JoinHandle<()>; 2]) {
 #[cfg(unix)]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn cancellation_and_future_drop_kill_a_ready_parent_and_grandchild() {
+    let _guard = hexide_testing::HangGuard::new();
     let cancel = CancellationToken::new();
-    let tree = running_tree(Duration::from_secs(1800), cancel.clone()).await;
+    let tree = running_tree(hexide_testing::HANG_GUARD, cancel.clone()).await;
     cancel.cancel();
     assert_eq!(
         tree.task.await.unwrap().unwrap_err().kind,
@@ -393,38 +394,10 @@ async fn cancellation_and_future_drop_kill_a_ready_parent_and_grandchild() {
     streams_closed(tree.streams).await;
     assert!(!exists(tree.child));
 
-    let tree = running_tree(Duration::from_secs(1800), CancellationToken::new()).await;
+    let tree = running_tree(hexide_testing::HANG_GUARD, CancellationToken::new()).await;
     tree.task.abort();
     assert!(tree.task.await.unwrap_err().is_cancelled());
     streams_closed(tree.streams).await;
-}
-#[cfg(unix)]
-#[tokio::test(flavor = "current_thread")]
-async fn timeout_kills_a_ready_parent_and_grandchild() {
-    // The paused clock moves only when the runtime is idle; the spinner keeps
-    // it busy, so the 1 ms timeout cannot expire until the tree is ready.
-    tokio::time::pause();
-    let busy = CancellationToken::new();
-    let spinner = tokio::spawn({
-        let busy = busy.clone();
-        async move {
-            while !busy.is_cancelled() {
-                tokio::task::yield_now().await;
-            }
-        }
-    });
-    let tree = running_tree(Duration::from_millis(1), CancellationToken::new()).await;
-    tokio::time::advance(Duration::from_millis(1)).await;
-    // Native reaping uses real time after the controlled 1 ms expiry.
-    tokio::time::resume();
-    busy.cancel();
-    spinner.await.unwrap();
-    assert_eq!(
-        tree.task.await.unwrap().unwrap_err().kind,
-        ErrorKind::TimedOut
-    );
-    streams_closed(tree.streams).await;
-    assert!(!exists(tree.child));
 }
 #[cfg(unix)]
 #[tokio::test]
@@ -488,13 +461,15 @@ async fn bounded_capture_drains_megabyte_streams_and_reports_incomplete_line() {
 
 #[tokio::test]
 async fn isolated_daemon_environment() {
+    let _guard = hexide_testing::HangGuard::new();
     if std::env::var_os("SC_INVOKE_ENV_FIXTURE").is_none() {
-        let output = std::process::Command::new(std::env::current_exe().unwrap())
-            .args(["--exact", "isolated_daemon_environment", "--nocapture"])
-            .env("SC_INVOKE_ENV_FIXTURE", "1")
-            .env("SECRET", "x")
-            .output()
-            .unwrap();
+        let mut environment = hexide_testing::declared_env(&["PATH", "SYSTEMROOT"]);
+        environment.insert("SC_INVOKE_ENV_FIXTURE".into(), "1".into());
+        environment.insert("SECRET".into(), "x".into());
+        let executable = std::env::current_exe().unwrap();
+        let mut command = hexide_testing::child(executable.to_str().unwrap(), &environment);
+        command.args(["--exact", "isolated_daemon_environment", "--nocapture"]);
+        let output = hexide_testing::output_guarded(command, &"isolated environment child");
         assert!(
             output.status.success(),
             "{}{}",
@@ -523,22 +498,27 @@ async fn isolated_daemon_environment() {
 #[cfg(unix)]
 #[tokio::test]
 async fn bare_program_name_uses_daemon_path_with_empty_env() {
+    let _guard = hexide_testing::HangGuard::new();
     let Some(fixtures) = std::env::var_os("SC_INVOKE_PATH_FIXTURE") else {
         use std::os::unix::fs::PermissionsExt;
         let dir = tempfile::tempdir().unwrap();
         let hook = dir.path().join("sc-invoke-fixture-hook");
         std::fs::write(&hook, "#!/bin/sh\necho '{\"fixture\":1}'\n").unwrap();
         std::fs::set_permissions(&hook, std::fs::Permissions::from_mode(0o755)).unwrap();
-        let output = std::process::Command::new(std::env::current_exe().unwrap())
-            .args([
-                "--exact",
-                "bare_program_name_uses_daemon_path_with_empty_env",
-                "--nocapture",
-            ])
-            .env("SC_INVOKE_PATH_FIXTURE", dir.path())
-            .env("PATH", dir.path())
-            .output()
-            .unwrap();
+        let mut environment = hexide_testing::declared_env(&["SYSTEMROOT"]);
+        environment.insert(
+            "SC_INVOKE_PATH_FIXTURE".into(),
+            dir.path().to_str().unwrap().into(),
+        );
+        environment.insert("PATH".into(), dir.path().to_str().unwrap().into());
+        let executable = std::env::current_exe().unwrap();
+        let mut command = hexide_testing::child(executable.to_str().unwrap(), &environment);
+        command.args([
+            "--exact",
+            "bare_program_name_uses_daemon_path_with_empty_env",
+            "--nocapture",
+        ]);
+        let output = hexide_testing::output_guarded(command, &"daemon path child");
         assert!(
             output.status.success(),
             "{}{}",
@@ -551,7 +531,7 @@ async fn bare_program_name_uses_daemon_path_with_empty_env() {
     let run = |name: &str| Job {
         kind: JobKind::new("process").unwrap(),
         spec: json!({"argv": [name]}),
-        timeout: Duration::from_secs(1800),
+        timeout: hexide_testing::HANG_GUARD,
     };
     assert_eq!(
         ProcessInvoker

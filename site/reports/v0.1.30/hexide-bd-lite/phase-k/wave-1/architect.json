@@ -1,0 +1,347 @@
+{
+  "reviewer": "hexide-bd-architect hex-arch-1",
+  "mode": "triage",
+  "scope": [
+    "template",
+    "monty-invoke",
+    "sc-config",
+    "sc-cron",
+    "sc-invoke",
+    "sc-runtime",
+    "sc-runtime-db-sqlite",
+    "sc-runtime-db-sqlx",
+    "sc-runtime-desktop",
+    "sc-transport",
+    "sc-cron-sqlite-tests"
+  ],
+  "frozen_head": "d67574bc9a7d70f15bb4a0d868464da96972a083",
+  "crates": [
+    {
+      "crate": "monty-invoke",
+      "lines": 430,
+      "limit": 480
+    },
+    {
+      "crate": "sc-config",
+      "lines": 1727,
+      "limit": 1727
+    },
+    {
+      "crate": "sc-cron",
+      "lines": 547,
+      "limit": 620
+    },
+    {
+      "crate": "sc-invoke",
+      "lines": 505,
+      "limit": 630
+    },
+    {
+      "crate": "sc-runtime",
+      "lines": 1254,
+      "limit": 1235
+    },
+    {
+      "crate": "sc-runtime-db-sqlite",
+      "lines": 3844,
+      "limit": 4080
+    },
+    {
+      "crate": "sc-runtime-db-sqlx",
+      "lines": 553,
+      "limit": 660
+    },
+    {
+      "crate": "sc-runtime-desktop",
+      "lines": 217,
+      "limit": 180
+    },
+    {
+      "crate": "sc-transport",
+      "lines": 960,
+      "limit": 1024
+    },
+    {
+      "crate": "sc-cron-sqlite-tests",
+      "lines": 0,
+      "limit": 0
+    }
+  ],
+  "findings": [
+    {
+      "id": "run-phase-k.10",
+      "severity": "minor",
+      "location": "docs/sc-config/requirements.md:1469",
+      "summary": "NFR-CFG-0004 pinned hexide-testing 0.1",
+      "net_line_delta": 0,
+      "outcome": "fix"
+    },
+    {
+      "id": "run-phase-k.11",
+      "severity": "minor",
+      "location": "docs/sc-runtime/staging/NFR-RT-0003/requirements.md:92",
+      "summary": "NFR-RT-0003 and architecture.md:28 pinned 0.1",
+      "net_line_delta": 0,
+      "outcome": "fix"
+    },
+    {
+      "id": "run-phase-k.12",
+      "severity": "important",
+      "location": "crates/monty-invoke/src/engine.rs:51",
+      "summary": "job deadline reaching the VM tracker unasserted",
+      "net_line_delta": 16,
+      "outcome": "fix"
+    },
+    {
+      "id": "run-phase-k.13",
+      "severity": "important",
+      "location": "crates/sc-invoke/src/spec.rs:91",
+      "summary": "Job.timeout wiring to supervise untested after deletions",
+      "net_line_delta": 29,
+      "outcome": "fix"
+    },
+    {
+      "id": "run-phase-k.14",
+      "severity": "important",
+      "location": "template/crates/daemon/src/cron.rs:626",
+      "summary": "b10 weakened the default cron test",
+      "net_line_delta": 0,
+      "outcome": "fix"
+    },
+    {
+      "id": "run-phase-k.15",
+      "severity": "minor",
+      "location": "crates/sc-cron/src/tests.rs:825",
+      "summary": "shutdown test had no hang guard",
+      "net_line_delta": 0,
+      "outcome": "fix"
+    },
+    {
+      "id": "run-phase-k.16",
+      "severity": "minor",
+      "location": "tests/unit/generation/test_smoke_driver_teardown.py:48",
+      "summary": "unbounded pid readline",
+      "net_line_delta": 0,
+      "outcome": "fix"
+    },
+    {
+      "id": "run-phase-k.17",
+      "severity": "minor",
+      "location": "boundaries/sc-runtime-db-sqlite/sc-runtime-db-sqlite.toml:24",
+      "summary": "test-util called dev-only",
+      "net_line_delta": 0,
+      "outcome": "fix"
+    },
+    {
+      "id": "run-phase-k.18",
+      "severity": "minor",
+      "location": "crates/sc-runtime-db-sqlite/Cargo.toml:20",
+      "summary": "test-util enablers named wrongly",
+      "net_line_delta": 0,
+      "outcome": "fix"
+    },
+    {
+      "id": "run-phase-k.19",
+      "severity": "minor",
+      "location": "crates/monty-invoke/src/engine.rs:60",
+      "summary": "duplicate timeout validation",
+      "net_line_delta": -1,
+      "outcome": "fix"
+    },
+    {
+      "id": "run-phase-k.20",
+      "severity": "minor",
+      "location": "scripts/check_observability_dependencies.py:98",
+      "summary": "version written twice, test-only branch",
+      "net_line_delta": -9,
+      "outcome": "fix"
+    },
+    {
+      "id": "run-phase-k.3",
+      "severity": "minor",
+      "location": "docs/plans (hotfix plan)",
+      "summary": "guard-swap negative controls cost 1800 s each",
+      "net_line_delta": 0,
+      "outcome": "decision"
+    },
+    {
+      "id": "run-phase-k.4",
+      "severity": "minor",
+      "location": "template/crates/daemon/tests/parity.mjs",
+      "summary": "JS-side timers unreviewed",
+      "net_line_delta": 0,
+      "outcome": "fix"
+    },
+    {
+      "id": "run-phase-k.5",
+      "severity": "minor",
+      "location": "crates (B24 sites)",
+      "summary": "four B24 files had no owner",
+      "net_line_delta": 0,
+      "outcome": "fix"
+    },
+    {
+      "id": "run-phase-k.6",
+      "severity": "minor",
+      "location": "plan children",
+      "summary": "file-ownership overlaps not serialized",
+      "net_line_delta": 0,
+      "outcome": "fix"
+    },
+    {
+      "id": "run-phase-k.7",
+      "severity": "minor",
+      "location": "run-phase-k.waves-wave_1.b5",
+      "summary": "b5 text contradicted design B21",
+      "net_line_delta": 0,
+      "outcome": "fix"
+    },
+    {
+      "id": "run-phase-k.8",
+      "severity": "important",
+      "location": "hexide-testing 0.2.0 output_guarded",
+      "summary": "hang path killed only the child",
+      "net_line_delta": 0,
+      "outcome": "fix"
+    },
+    {
+      "id": "run-phase-k.9",
+      "severity": "minor",
+      "location": "plan children",
+      "summary": "overlap edges absent",
+      "net_line_delta": 0,
+      "outcome": "decision"
+    }
+  ],
+  "net_line_delta": 35,
+  "triage": [
+    {
+      "finding": "run-phase-k.10",
+      "call": "fix",
+      "fix_bead": "run-phase-k.waves-wave_1.5",
+      "reason": "record amended to 0.2 (9a1b0e0, judge-jev pass)"
+    },
+    {
+      "finding": "run-phase-k.11",
+      "call": "fix",
+      "fix_bead": "run-phase-k.waves-wave_1.5",
+      "reason": "same records fix as .10"
+    },
+    {
+      "finding": "run-phase-k.12",
+      "call": "fix",
+      "fix_bead": "run-phase-k.waves-wave_1.6",
+      "reason": "tracker_limits is the only path, planted negative (d6ade23); measured +16 crate (budget 5)"
+    },
+    {
+      "finding": "run-phase-k.13",
+      "call": "fix",
+      "fix_bead": "run-phase-k.waves-wave_1.7",
+      "reason": "execute_with supervisor seam test (68480c8), +29 approved as my planning gap; partial: invoke entry and live grandchild"
+    },
+    {
+      "finding": "run-phase-k.14",
+      "call": "fix",
+      "fix_bead": "run-phase-k.waves-wave_1.8",
+      "reason": "hermetic process run plus all() restored (a23d213)"
+    },
+    {
+      "finding": "run-phase-k.15",
+      "call": "fix",
+      "fix_bead": "run-phase-k.waves-wave_1.9",
+      "reason": "HangGuard held (9121530)"
+    },
+    {
+      "finding": "run-phase-k.16",
+      "call": "fix",
+      "fix_bead": "run-phase-k.waves-wave_1.10",
+      "reason": "bounded read inside try/finally (1b20847)"
+    },
+    {
+      "finding": "run-phase-k.17",
+      "call": "fix",
+      "fix_bead": "run-phase-k.waves-wave_1.11",
+      "reason": "comments corrected (afe76ea)"
+    },
+    {
+      "finding": "run-phase-k.18",
+      "call": "fix",
+      "fix_bead": "run-phase-k.waves-wave_1.12",
+      "reason": "four generated dev edges named (1928c45)"
+    },
+    {
+      "finding": "run-phase-k.19",
+      "call": "fix",
+      "fix_bead": "run-phase-k.waves-wave_1.6",
+      "reason": "removed in d6ade23, folded into .12's fix (same file)"
+    },
+    {
+      "finding": "run-phase-k.20",
+      "call": "fix",
+      "fix_bead": "run-phase-k.waves-wave_1.13",
+      "reason": "one constant, helper required (982c615); script, not a crate"
+    },
+    {
+      "finding": "run-phase-k.3",
+      "call": "decision",
+      "fix_bead": "",
+      "reason": "ruled at plan: negatives only for behavioural redesigns"
+    },
+    {
+      "finding": "run-phase-k.4",
+      "call": "fix",
+      "fix_bead": "run-4mmj.4",
+      "reason": "added to run-4mmj.4 scope at plan finalize"
+    },
+    {
+      "finding": "run-phase-k.5",
+      "call": "fix",
+      "fix_bead": "run-r1wp.6",
+      "reason": "added to run-r1wp.6"
+    },
+    {
+      "finding": "run-phase-k.6",
+      "call": "fix",
+      "fix_bead": "run-r1wp.7",
+      "reason": "edges added; single manifest owner run-r1wp.7"
+    },
+    {
+      "finding": "run-phase-k.7",
+      "call": "fix",
+      "fix_bead": "run-phase-k.waves-wave_1.b5",
+      "reason": "bead text aligned"
+    },
+    {
+      "finding": "run-phase-k.8",
+      "call": "fix",
+      "fix_bead": "randlee/hexide#24",
+      "reason": "fixed upstream 428faf1, group kill"
+    },
+    {
+      "finding": "run-phase-k.9",
+      "call": "decision",
+      "fix_bead": "",
+      "reason": "run-lead ruled: b8 runs on integrated phase-k, no blocking edges (Rand)"
+    }
+  ],
+  "overages": [
+    {
+      "crate": "sc-runtime",
+      "plan_followed": "yes: this wave didn't touch the crate's production code",
+      "over_designed": "not assessed this wave; the overage predates phase k (phase-j growth)",
+      "wrong_layer": "no",
+      "missed_in_plan": "phase-j planning; carried in run-fu3k",
+      "action": "message: carried to run-fu3k (phase-k budget overage bead); limit not widened"
+    },
+    {
+      "crate": "sc-runtime-desktop",
+      "plan_followed": "yes: this wave didn't touch the crate's production code",
+      "over_designed": "not assessed this wave; the overage predates phase k (phase-j growth)",
+      "wrong_layer": "no",
+      "missed_in_plan": "phase-j planning; carried in run-fu3k",
+      "action": "message: carried to run-fu3k (phase-k budget overage bead); limit not widened"
+    }
+  ],
+  "limit_changes": [],
+  "summary": "Wave-1 triage of phase k (hot-fix: deterministic tests on hexide-testing), decider hex-arch-1, triage bead run-phase-k.waves-wave_1.wave_end-hexide_wave_triage. Frozen head origin/phase-k d67574bc9a7d70f15bb4a0d868464da96972a083; base e268652. All 15 dev beads (a1-a6, b1, b3-b10) and 9 fix beads (wave_1.5-.13) are closed. No next wave is poured: every finding already has a landed fix.\n\n| finding | call | fix bead | reason |\n| --- | --- | --- | --- |\n| run-phase-k.10 | fix | run-phase-k.waves-wave_1.5 | record amended to 0.2 (9a1b0e0, judge-jev pass) |\n| run-phase-k.11 | fix | run-phase-k.waves-wave_1.5 | same records fix as .10 |\n| run-phase-k.12 | fix | run-phase-k.waves-wave_1.6 | tracker_limits is the only path, planted negative (d6ade23); measured +16 crate (budget 5) |\n| run-phase-k.13 | fix | run-phase-k.waves-wave_1.7 | execute_with supervisor seam test (68480c8), +29 approved as my planning gap; partial: invoke entry and live grandchild |\n| run-phase-k.14 | fix | run-phase-k.waves-wave_1.8 | hermetic process run plus all() restored (a23d213) |\n| run-phase-k.15 | fix | run-phase-k.waves-wave_1.9 | HangGuard held (9121530) |\n| run-phase-k.16 | fix | run-phase-k.waves-wave_1.10 | bounded read inside try/finally (1b20847) |\n| run-phase-k.17 | fix | run-phase-k.waves-wave_1.11 | comments corrected (afe76ea) |\n| run-phase-k.18 | fix | run-phase-k.waves-wave_1.12 | four generated dev edges named (1928c45) |\n| run-phase-k.19 | fix | run-phase-k.waves-wave_1.6 | removed in d6ade23, folded into .12's fix (same file) |\n| run-phase-k.20 | fix | run-phase-k.waves-wave_1.13 | one constant, helper required (982c615); script, not a crate |\n| run-phase-k.3 | decision | - | ruled at plan: negatives only for behavioural redesigns |\n| run-phase-k.4 | fix | run-4mmj.4 | added to run-4mmj.4 scope at plan finalize |\n| run-phase-k.5 | fix | run-r1wp.6 | added to run-r1wp.6 |\n| run-phase-k.6 | fix | run-r1wp.7 | edges added; single manifest owner run-r1wp.7 |\n| run-phase-k.7 | fix | run-phase-k.waves-wave_1.b5 | bead text aligned |\n| run-phase-k.8 | fix | randlee/hexide#24 | fixed upstream 428faf1, group kill |\n| run-phase-k.9 | decision | - | run-lead ruled: b8 runs on integrated phase-k, no blocking edges (Rand) |\n\nCounts this wave: 18 findings triaged (8 QA .10-.17, 3 hexide .18-.20, 7 plan review .3-.9); 16 fix calls, 2 decisions; 0 declined, 0 duplicates. The 11 wave findings went to 9 distinct fix beads (1.2 findings per fix). Discrepancy: that is close to 1:1, because run-lead dispatched per finding to idle devs during a hot-fix, overriding grouping by module (wave_1.5 grouped .10+.11; wave_1.6 grouped .12+.19). No closed finding lacks triage_reason.\n\nLines: the net production delta is +45 against a summed dev/fix line_budget of 15. monty-invoke went 414 -> 430 (+16: b9 deadline, b3, .6 limits seam; .6 was budgeted 5, measured not reported to me, a discrepancy). sc-invoke went 476 -> 505 (+29: .7 supervisor seam; I approved it as call (a), my planning gap). Both are within limits (480, 630). Carried phase-j overages are unchanged: sc-runtime 1254/1235 and sc-runtime-desktop 217/180. Dev design questions to me this wave: 6 (.12 ruling and its tightening; .13 four rounds; .7 budget).\n\nRemoval accounting (phase k):\n| Crate | Estimated | Landed | Kept | Obsolete | Pending |\n| --- | ---: | ---: | ---: | ---: | ---: |\n| monty-invoke | 1 | 1 | 0 | 0 | 0 |\n| scripts | 5 | 9 | 0 | 0 | 0 |\n\nCritical evaluation:\n- My .13 design went three rounds before landing. Twice I ruled start_paused designs that runt showed were scheduling-dependent: auto-advance during real I/O, and reap_status's 5 s timeout. The binding no-flaky rule should have stopped me on the first: a paused clock with real processes isn't deterministic.\n- My first .12 ruling (a pure-function test) had the same proof gap runt found on .13. I had to tighten it after the fact.\n- My b10 change weakened a test (.14) and broke a generation assertion that the full gate caught. My b10 close evidence was lint plus targeted tests under Rand's one-full-run ruling, which is exactly the gap a full gate exists to catch.\n- .13 stays partial: invoke()'s own call and the live grandchild e2e aren't proven."
+}
