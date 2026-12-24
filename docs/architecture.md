@@ -794,7 +794,7 @@ authorization remain binding; no hand-written workflow bypass is allowed.
 
 ## ADR-RUN-0034: Script endpoints: sc-script crate, typed shim, in-process Monty, out-of-process Python
 
-**Status:** Proposed  
+**Status:** Active  
 **Version:** 0.2.0  
 **Created:** 2026-12-23  
 **Last Updated:** 2026-12-23  
