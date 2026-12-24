@@ -1,0 +1,46 @@
+boundary_id = "BOUNDARY-sc-script"
+owner_package = "sc-script"
+owner_crate_path = "sc_script"
+name = "sc-script"
+
+[public]
+facade = "ScriptError, ConfigAccess, ScriptHost, CallContext, CallInfo, GuardedHost, ReadOp, ReadReply, Step, StepOutcome, Row, ConfigEntry, log_event, Script, ScriptKind, ScriptSource, ScriptEndpoint, ScriptHandle, ScriptRuntime, RuntimeBuilder, ScriptEngine, EngineCall, Timing, MontyEngine, testing"
+
+[implementation]
+type = "library"
+module = "sc_script"
+visibility = "public"
+constructor = "public"
+
+[composition]
+roots = []
+
+# ADR-RUN-0034: sc-script depends only on sc-command, monty-invoke, sc-storage
+# and sc-observability-types among workspace crates. No sc-transport (the caller
+# passes the maximum call timeout, R15) and no sc-config (config writes are
+# handed to the consumer ScriptHost, R17).
+[dependencies]
+allowed_dependents = []
+allowed_dependencies = ["async-trait", "monty-invoke", "sc-command", "sc-observability-types", "sc-storage", "serde", "serde_json", "sha2", "tokio", "tokio-util"]
+allowed_dev_dependencies = ["tokio"]
+forbidden_edges = [
+  "sc-script -> sc-transport",
+  "sc-script -> sc-config",
+  "sc-script -> sc-config-py",
+  "sc-script -> sc-runtime",
+  "sc-script -> sc-runtime-db-sqlite",
+  "sc-script -> sc-runtime-db-sqlx",
+  "sc-script -> sc-cron",
+  "sc-script -> sc-invoke",
+]
+
+[references]
+scope = "outside_owner_crate"
+forbidden = []
+
+[testing]
+allowed_test_double_paths = ["crates/sc-script/src/testing.rs"]
+forbidden_test_bypasses = []
+
+[status]
+state = "concrete_landed"
