@@ -19,10 +19,10 @@ feature = "run-6e04"
 # Review mode per wave (Rand 15 Dec): aggressive first, normal between, conservative last.
 [waves]
 1 = { title = "foundations: monty-invoke async host fns, sc-command access mode", review = "aggressive" }
-2 = { title = "sc-script core and Monty runner", review = "aggressive" }
-3 = { title = "Python bridge, helper and pytest", review = "normal" }
-4 = { title = "template script_endpoints: Monty and Python examples, sc-observability logging", review = "conservative" }
-5 = { title = "consumer wheel (pyo3/maturin)", review = "conservative" }
+2 = { title = "sc-script contract (ScriptError, Script, ScriptEndpoint)", review = "aggressive" }
+3 = { title = "Monty runner and Python runner (handle(input, conn, objects))", review = "normal" }
+4 = { title = "template script_endpoints: Monty and Python examples; app passes its connection, cache, config and logger", review = "conservative" }
+# wave 5 (consumer wheel) removed: Python is embedded with pyo3; no wheel (ADR-RUN-0034)
 
 # Level f = runl (luna), n = runt (terra), h = runs (sol); apyr takes any level.
 [devs]
