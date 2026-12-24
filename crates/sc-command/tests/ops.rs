@@ -12,7 +12,7 @@ use rmcp::{
     service::{RequestContext, serve_directly},
     transport::OneshotTransport,
 };
-use sc_command::{ErrorKind, OpError, OpName, Ops, Surfaces};
+use sc_command::{AccessMode, ErrorKind, OpError, OpName, Ops, Surfaces};
 use sc_observability_types::ErrorCode;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -209,4 +209,66 @@ fn build_rejects_leaf_prefix() {
 #[test]
 fn build_rejects_tool_name_collision() {
     assert_duplicate("a.b_c", "a_b.c");
+}
+
+fn published(mode: Option<AccessMode>, surfaces: Surfaces) -> (Value, Vec<rmcp::model::Tool>) {
+    let mut ops = Ops::<Server>::new();
+    match mode {
+        Some(mode) => ops.add_with_access(CREATE, surfaces, mode, create),
+        None => ops.add(CREATE, surfaces, create),
+    };
+    let built = ops.build().expect("valid registration");
+    let document = serde_json::to_value(built.http.get_openapi()).expect("OpenAPI");
+    (document, built.tools.list_all())
+}
+
+#[test]
+fn access_mode_publishes_x_access_mode_and_read_only_hint() {
+    for (mode, name, hint) in [
+        (AccessMode::ReadOnly, "read-only", true),
+        (AccessMode::ReadWrite, "read-write", false),
+    ] {
+        assert_eq!(mode.as_str(), name);
+        let (document, tools) = published(Some(mode), Surfaces::ALL);
+        let operation = &document["paths"]["/ops/widget.create"]["post"];
+        assert_eq!(operation["x-access-mode"], name);
+        assert_eq!(operation["operationId"], "widget.create");
+        let annotations = tools[0].annotations.as_ref().expect("annotations");
+        assert_eq!(annotations.read_only_hint, Some(hint));
+        // Only readOnlyHint is published.
+        assert_eq!(
+            serde_json::to_value(annotations).expect("annotations"),
+            json!({"readOnlyHint": hint})
+        );
+    }
+}
+
+#[test]
+fn unmarked_operation_publishes_no_access_metadata() {
+    let (document, tools) = published(None, Surfaces::ALL);
+    let operation = document["paths"]["/ops/widget.create"]["post"]
+        .as_object()
+        .expect("operation");
+    assert!(!operation.contains_key("x-access-mode"));
+    assert!(tools[0].annotations.is_none());
+}
+
+#[test]
+fn access_mode_respects_surface_selection() {
+    let (document, tools) = published(Some(AccessMode::ReadOnly), Surfaces::ALL.without_mcp());
+    assert!(tools.is_empty());
+    assert_eq!(
+        document["paths"]["/ops/widget.create"]["post"]["x-access-mode"],
+        "read-only"
+    );
+    let (document, tools) = published(Some(AccessMode::ReadOnly), Surfaces::ALL.without_http());
+    assert!(
+        document["paths"]
+            .as_object()
+            .is_none_or(|paths| paths.is_empty())
+    );
+    assert_eq!(
+        tools[0].annotations.as_ref().unwrap().read_only_hint,
+        Some(true)
+    );
 }

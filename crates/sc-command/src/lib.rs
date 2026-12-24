@@ -13,7 +13,7 @@ pub mod mcp_app;
 
 pub use op_name::{OpName, op_path, tool_name};
 #[cfg(feature = "server")]
-pub use ops::{Built, Ops, Surfaces};
+pub use ops::{AccessMode, Built, Ops, Surfaces};
 
 #[cfg(feature = "server")]
 mod server;
