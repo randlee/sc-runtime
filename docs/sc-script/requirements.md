@@ -441,7 +441,7 @@ Amended 2026-12-24 (owner, embedded Python): owner ruling 7 (Rand, 2026-12-24): 
 ## REQ-SCR-0016: A Python script function gets its input, a database connection and the app objects
 
 **Status:** Proposed
-**Version:** 0.5.1
+**Version:** 0.6.0
 **Created:** 2026-12-24
 **Last Updated:** 2026-12-24
 **Owner:** pyr
@@ -458,13 +458,15 @@ Amended 2026-12-24 (owner, embedded Python): owner ruling 7 (Rand, 2026-12-24): 
 
 Amended 2026-12-24 by the owner's recut 3 (Rand: "you simply get a read-only db-connection or a read-write db-connection. Done. the more code you write, the more restrictions you add and the less flexable/usable the resulting product is."), ruling 1: `input` is the call's JSON input, `conn` is a plain database connection on which the script runs raw SQL freely, including its own transactions, and `objects` are the app objects (REQ-SCR-0015). There is no `ctx`, no `Reader` or `Editor` wrapper, no store lookup by name, no batch transaction API, no handle-lifetime rule and no access check in sc-script. Ruling 2: read-only means the connection itself is read-only ; there is no parsing and no guard. Python scripts are trusted code (REQ-SCR-0007). Amended 2026-12-24 by architect ruling (pyr, 2026-12-24) under the owner's principle (Rand, 2026-12-24: "you don't need to write wrappers for everything. you act like this is a plug-in." and "the more code you write, the more restrictions you add and the less flexable/usable the resulting product is."): read-only and read-write behaviour is tested on the template's SQLite fixture; on Postgres and MySQL read-only comes from a database role the application configures, which the template documents and does not test. Amended 2026-12-24 by architect ruling (pyr, 2026-12-24, reversible, to be reported to Rand) under the owner's principle (Rand, 2026-12-24: "you simply get a read-only db-connection or a read-write db-connection. Done" and "you don't need to write wrappers for everything"): `conn` is a real driver connection the application opens itself in Python; sc-script and the template add no Rust bridge or wrapper. On SQLite the template opens stdlib `sqlite3.connect("file:<db>?mode=ro", uri=True)` for `read-only` endpoints and a normal connection with WAL and `busy_timeout` for `read-write` endpoints, so `BEGIN`, `UPDATE` and `COMMIT` work natively. On Postgres and MySQL the application passes a driver connection, such as psycopg or PyMySQL, opened with a read-only role URL; this is documented and build-only. Script code is never rerun: the transaction reruns of REQ-STO-0104 apply only to Rust closures. Amended 2026-12-24 (architect ruling, pyr, plan critical review s5-c5): the application supplies the connection through an optional Python callable `connect(access, timeout) -> conn` given to `PythonRunner` by the generated `service` crate; the runner calls it on the pool thread at call start with the access mode and the call timeout in seconds and calls `conn.close()` after `handle` returns, and with no `connect`, `conn` is `None` (ADR-RUN-0034 point 7).
 
+Amended 2026-12-24 in phase-l (architect ruling pyr, plan task run-phase-l.66): the generated template wires only the read-only SQLite connection (ADR-RUN-0034 point 17), so its fixture proves only the read-only criterion; the read-write criterion is proven in sc-script's own tests with a test-supplied `connect` returning a temporary-file `sqlite3` connection. A read-write connection, opened with `timeout=<timeout>` as its busy timeout, is a documented application choice, not template behaviour.
+
 ### Success Criteria
 
 **Acceptance Criteria:**
 
 - [ ] A Python script endpoint's `handle(input, conn, objects)` receives the JSON input, a connection and the app objects.
 - [ ] On the template's SQLite fixture, a `read-only` endpoint's script runs a `SELECT` on `conn` successfully, and then an `UPDATE` on the same `conn` fails with SQLite's error "attempt to write a readonly database".
-- [ ] On the template's SQLite fixture, a `read-write` endpoint's script runs `BEGIN`, an `UPDATE` and `COMMIT` on `conn`, and the change is stored.
+- [ ] In sc-script's own tests, with a test-supplied `connect` that returns a `sqlite3` connection to a temporary file, a `read-write` endpoint's script runs `BEGIN`, an `UPDATE` and `COMMIT` on `conn`, and the change is stored.
 - [ ] The template's documentation tells the application to open the read-only Postgres or MySQL driver connection with a URL whose role holds only read privileges.
 
 ## REQ-SCR-0017: App data registered for scripts carries a mutating flag and a unique name

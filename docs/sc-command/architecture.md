@@ -277,11 +277,11 @@ handler, extractor, middleware, router or framework dialect. All conversion
 and handler prohibitions below continue to apply.
 
 **Status:** Active  
-**Version:** 1.5.0  
+**Version:** 1.6.0  
 **Last Updated:** 2026-12-24  
 **Decision Date:** 2026-09-19  
 Source: sc-runtime design, 2026-09-19, section "API surface"; applies [ADR-RUN-0001](../architecture.md)  
-Amended: 2026-12-20 by the owner (Rand, run-phase-j.114; decision run-phase-j.1.21): the `Ops` exception may hold the name-uniqueness set beside the builders  
+Amended: 2026-12-20 by the owner (Rand, run-phase-j.114; decision run-phase-j.1.21): the `Ops` exception may hold the name-uniqueness set beside the builders; 2026-12-23 in phase-l (architect ruling R6: operation access mode); 2026-12-24 in phase-l (architect ruling pyr, plan gate run-phase-l.37/.45 and task run-phase-l.66: `Ops::add_with_access` and `AccessMode`, also excepted by [ADR-RUN-0001](../architecture.md) point 4)  
 
 ### Context
 
