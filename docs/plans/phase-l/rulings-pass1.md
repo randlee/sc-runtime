@@ -39,3 +39,36 @@ conditional ignore list; REQ-RUN-0304 gains one permitted Liquid location: the `
 `crates/daemon/src/lib.rs` and its registration call (corrected in pass 2 to match the record).
 R13 Generated layout gains scripts/ (when script_endpoints) and crates/pyext (when python_wheel); daemon and
 service gain the sc-script edge; pyext Cargo.toml takes the licence answer.
+
+## Later passes (pass 2-4)
+
+P2-1 REQ-RT-0026: python worker pools need shutdown on daemon cleanup -> ruling R14: sc-script ScriptHost/pool async shutdown(), kills+reaps, deterministic test; template wires into run_with_cleanup; new REQ-SCR-0014
+P2-2 tests/unit/** unowned: template+wheel own tests/unit/**; template item updates key-set tests (10 keys); wheel item tests python_wheel rule; amend REQ-RUN-0365 with python_wheel conditional (req-author).
+P2-3 REQ-RUN-0369 add sc-script + its unpublished deps (monty-invoke, sc-storage - verify) ; REQ-RUN-0370 add uv (script_endpoints) and maturin (python_wheel).
+P2-4 HANDLER_TIMEOUT edge: R15 caller injects max timeout (daemon passes sc_transport::HANDLER_TIMEOUT); no sc-script->sc-transport edge. Amend REQ-SCR-0012.
+P2-5 REQ-RUN-0308 amend: named custom queries via SqlReader/SqlWriter raw-SQL seam allowed; add to template record_ids.
+P2-6 sqlx Tx raw SQL: R16 new wave-1 track sqlx-raw owning crates/sc-runtime-db-sqlx/** + boundaries/sc-runtime-db-sqlx/**; new REQ (sqlx adapter) raw SQL on Tx, rerun-safe, mirrors REQ-DBSQ-0101. core needs it.
+P2-7 REQ-SCR-0012 -> core+python-bridge record_ids; REQ-SCR-0013 -> core+command.
+P2-8 REQ-SCR-0003: core+template items add secrets opt-in and writable sc-config layer writes.
+P2-9 ADR-RUN-0004 pt3 add sc-script (CanonicalLog port only).
+P2-10 REQ-CMD-0012 add readOnlyHint=false for read-write + test.
+P2-11 REQ-MINV-0003 amend: async host fns awaited off blocking worker; fix rationale.
+P2-12 R17 config set: REQ-SCR-0003 -> host API passes accepted writes to consumer ScriptHost; template ScriptHost writes config/local.json via sc_config::write_file on spawn_blocking and keeps in-memory overlay so later get sees it.
+P2-13 plan: CI only installs uv/maturin; builds run in just new / just test (REQ-RUN-0390).
+P2-14 core item: release/sc-publish-consumer-input.json entry for sc-script (install.py), publish order after monty-invoke, sc-storage.
+P2-15 REQ-RUN-0002 amend: sc-script published crate (README compiled example, 6 package fields, MIT); core item.
+P2-16 REQ-RUN-0003 amend: sc-script crates.io version req, patch in checkout validation, registry in release mode; template record_ids.
+P2-17 R18 plain-defaults (REQ-RUN-0306): wave-3 end publishes a prerelease of changed crates (monty-invoke, sc-command, sc-runtime-db-sqlx, sc-storage if changed, sc-script) via publisher; template pins it. No record exception.
+P2-18 REQ-RUN-0004 rationale "Item 7"->"Item 6".
+P2-19 REQ-RUN-0005 success criterion 1 match statement.
+P2-20 NFR-RUN-0009 add sc-script/ScriptError.
+P2-21 R12 text fixed to lib.rs `pub mod scripts;`; wheel uses two whole-file pyproject variants via ignore list.
+P2-22 generated template/.github/workflows/ci.yml installs uv when script_endpoints, maturin when python_wheel (ci.yml already has Liquid conditionals).
+P2-23 named read queries: SQLite via SharedDb::read_snapshot_async (REQ-DBSQ-0030); sqlx raw SQL reads on pool outside Tx (extend R16 record).
+P3-1 record_ids: 0394/0395/0396 core, 0392 wheel. R19: revert 0704/0705 amendments (v0.1.0 historical)
+P3-2 REQ-RUN-0302 amend (script ops are ordinary ops); P3-3 REQ-SCR-0002 on template with per-engine + two-store fixtures; P3-4 REQ-RUN-0354 service +sc-config +sc-observability-types when script_endpoints; P3-5 REQ-DBSX-0004 record_ids
+P4-1 key-set test: wave 4 nine keys, wave 5 ten keys
+P4-2 scripts/uv.lock made by `uv lock` in just new (template, wheel variant).
+R20 transaction(steps): typed CRUD + named WRITE steps only; named reads outside. P2-23's "pool outside Tx" text superseded: sqlx named reads use REQ-DBSX-0004 raw read on a transaction handle (plan already says so).
+R21 ScriptEndpoint is a descriptor; daemon plain Ops::add handler calls service:: fn; service fn runs sc-script runner (REQ-RUN-0201).
+P4-3 REQ-SCR-0014 on core.
