@@ -5,7 +5,7 @@ name = "sc-command"
 
 [public]
 # IntoMcp, McpError, Ops, Surfaces and Built require `server`.
-facade = "Envelope, OpError, ErrorKind, observability, ENVELOPE_VERSION, DISCRIMINANT_CODE, SERIALIZATION_CODE, IntoMcp, McpError, CODE_INPUT_INVALID, OpName, op_path, tool_name, Ops, Surfaces, Built, DUPLICATE_NAME_CODE, mcp_app"
+facade = "AccessMode, Envelope, OpError, ErrorKind, observability, ENVELOPE_VERSION, DISCRIMINANT_CODE, SERIALIZATION_CODE, IntoMcp, McpError, CODE_INPUT_INVALID, OpName, op_path, tool_name, Ops, Surfaces, Built, DUPLICATE_NAME_CODE, mcp_app"
 
 [implementation]
 type = "marker"
