@@ -1,0 +1,28 @@
+[package]
+name = "sc-script"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+description = "Script endpoints: Monty and Python scripts served as typed operations over a ScriptHost."
+readme = "README.md"
+keywords = ["script", "monty", "python", "endpoint", "async"]
+categories = ["asynchronous", "development-tools"]
+homepage.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+async-trait = "0.1.89"
+monty-invoke = { path = "../monty-invoke", version = "0.7.2" }
+sc-command = { workspace = true, features = ["server", "test-util"] }
+sc-observability-types = { workspace = true }
+sc-storage = { workspace = true }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1.0.154"
+sha2 = "0.10.9"
+tokio = { version = "1.54.1", features = ["rt", "time", "sync", "fs"] }
+tokio-util = { version = "0.7.18", features = ["rt"] }
+
+[dev-dependencies]
+tokio = { version = "1.54.1", features = ["macros", "test-util", "rt"] }

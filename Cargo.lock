@@ -3914,6 +3914,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "sc-script"
+version = "0.7.2"
+dependencies = [
+ "async-trait",
+ "monty-invoke",
+ "sc-command",
+ "sc-observability-types",
+ "sc-storage",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tokio",
+ "tokio-util",
+]
+
+[[package]]
 name = "sc-storage"
 version = "0.7.2"
 dependencies = [

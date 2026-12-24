@@ -12,6 +12,7 @@ members = [
     "crates/sc-runtime-desktop",
     "crates/sc-invoke",
     "crates/monty-invoke",
+    "crates/sc-script",
     "crates/sc-cron",
     "crates/sc-cron-sqlite-tests",
     "crates/sc-runtime-db-sqlite",
