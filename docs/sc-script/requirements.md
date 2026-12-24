@@ -392,7 +392,7 @@ Showing the mode in the op metadata lets a later HTTP or MCP session layer enfor
 ## REQ-SCR-0014: The script runtime shuts down every Monty and Python script call
 
 **Status:** Proposed
-**Version:** 0.2.0
+**Version:** 0.3.0
 **Created:** 2026-12-23
 **Last Updated:** 2026-12-24
 **Owner:** pyr
@@ -402,18 +402,20 @@ Showing the mode in the op metadata lets a later HTTP or MCP session layer enfor
 **MUST statements:**
 
 - The async shutdown of the script runtime MUST return only after every Monty call has stopped.
-- The async shutdown of the script runtime MUST return only after every Python script call on the Python thread pool has returned.
+- The async shutdown of the script runtime MUST return once every Python script call has returned or the shutdown grace period has elapsed, whichever comes first.
+- When the shutdown grace period elapses, the async shutdown MUST log the name of each script endpoint whose Python script call is still running.
 - After shutdown, a new script endpoint call MUST fail with a typed `ScriptError`.
 
 ### Rationale
 
-The application cleanup callback of `run_with_cleanup` (REQ-RT-0026) needs a way to stop script work before the instance lock is released. Amended 2026-12-24 (owner, embedded Python): Python script calls run embedded on the Python thread pool (REQ-SCR-0007), and a Python thread is not killed when its call times out, so shutdown waits for every in-flight Python call on the pool threads to return; a script still running would otherwise use stores after the cleanup callback closes them. Calls are capped per endpoint (ANC-015), so the number of calls to wait for is bounded. Created 2026-12-23 in phase-l (ruling R14).
+The application cleanup callback of `run_with_cleanup` (REQ-RT-0026) needs a way to stop script work before the instance lock is released. Amended 2026-12-24 (owner, embedded Python): Python script calls run embedded on the Python thread pool (REQ-SCR-0007), and a Python thread is not killed when its call times out, so shutdown waits for every in-flight Python call on the pool threads to return; a script still running would otherwise use stores after the cleanup callback closes them. Calls are capped per endpoint (ANC-015), so the number of calls to wait for is bounded. Created 2026-12-23 in phase-l (ruling R14). Amended 2026-12-24 (architect, pyr, plan critical review run-phase-l-ph-s4-c3): a Python thread cannot be stopped, so an unbounded wait would let a runaway script hang shutdown; `PythonEngine::shutdown` waits up to the builder's `shutdown_grace` (default 10 s, through `tokio::time::timeout_at`), logs the endpoints still running, and returns; the remaining threads end when the process exits (ADR-RUN-0034 point 15).
 
 ### Success Criteria
 
 **Acceptance Criteria:**
 
 - [ ] A deterministic test, with no sleeps, starts a Python script call held on a controlled latch and a Monty call, awaits shutdown, releases the latch, and observes that shutdown returns only after the Python call has returned and the Monty call has stopped.
+- [ ] A deterministic test with a controlled clock holds a Python call on a latch that is never released, advances time past a shutdown grace of 10 s, and observes that shutdown returns and logs that call's endpoint name.
 - [ ] A test calls a script endpoint after shutdown and observes a typed `ScriptError`.
 
 ## REQ-SCR-0015: Scripts read the application's live data through named objects and host functions
@@ -475,3 +477,63 @@ Amended 2026-12-24 (owner, embedded Python): owner ruling 2 (Rand, 2026-12-24): 
 - [ ] On each engine, `editor.execute` of an `UPDATE` of N rows returns N.
 - [ ] On each engine, `editor.transaction` with an `INSERT` and a failing second statement leaves neither change; with two valid statements it commits both.
 - [ ] A test with a connection pool of size 1 observes that a Python handle's statement waits for the same pool connection a Rust operation holds, and the daemon opens no other database connection.
+
+## REQ-SCR-0017: App data registered for scripts carries a mutating flag and a unique name
+
+**Status:** Proposed
+**Version:** 0.1.0
+**Created:** 2026-12-24
+**Last Updated:** 2026-12-24
+**Owner:** pyr
+
+### Requirement Statement
+
+**MUST statements:**
+
+- Each app data registration MUST include a `mutating` flag.
+- A mutating app host function called by a script call of a `read-only` script endpoint MUST return `AccessDenied`.
+- Building the script runtime MUST fail with `InvalidArgument` when an app data name is not unique or is a reserved name.
+
+**MUST NOT statements:**
+
+- sc-script MUST NOT put a mutating app object in `ctx.objects` of a script call of a `read-only` script endpoint.
+
+### Rationale
+
+Amended 2026-12-24 (architect, pyr, plan critical review run-phase-l-ph-s4-c3): the access mode of an endpoint (REQ-SCR-0011) must also cover the app data scripts can reach (REQ-SCR-0015), or a `read-only` call could change app state through a registered object or host function. The application marks each one as mutating when it registers it; a `read-only` call never sees a mutating Python object and gets `AccessDenied` from a mutating Monty host function. A name used twice, or one that collides with a name sc-script reserves, would make which object a script receives ambiguous, so it is refused when the runtime is built rather than at call time (ADR-RUN-0034 point 8).
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A Python script call of a `read-only` endpoint finds a mutating app object absent from `ctx.objects` and a non-mutating one present; a `read-write` endpoint's call finds both.
+- [ ] A Monty script call of a `read-only` endpoint calling a mutating app host function receives `AccessDenied`; a non-mutating one returns its value.
+- [ ] Registering two app objects with the same name, or one with a reserved name, makes the runtime build return `InvalidArgument`.
+
+## REQ-SCR-0018: Python interpreter support and host calls after cancel
+
+**Status:** Proposed
+**Version:** 0.1.0
+**Created:** 2026-12-24
+**Last Updated:** 2026-12-24
+**Owner:** pyr
+
+### Requirement Statement
+
+**MUST statements:**
+
+- Building the application binary with `script_endpoints` true MUST fail against a CPython older than 3.14.
+- At startup, sc-script MUST log whether the GIL is enabled.
+- Once a Python script call's token is cancelled or its deadline has passed, every host call from that script MUST fail with `sc_runtime.HostError('cancelled')` without reaching the host.
+
+### Rationale
+
+Amended 2026-12-24 (architect, pyr, plan critical review run-phase-l-ph-s4-c3): sc-script supports CPython 3.14 and later in both the standard and the free-threaded build (REQ-SCR-0008), and CI runs the Python engine tests on both 3.14 and 3.14t. `PythonEngine::build` logs `sys._is_gil_enabled()` because an imported C extension can re-enable the GIL; calls then still work but run one at a time, which is documented, not refused. A timed-out Python thread keeps running (REQ-SCR-0007); its per-call host-call task is owned by the run future and dropped with it, and every later host call fails at once, so a timed-out script cannot commit writes after its caller is answered (ADR-RUN-0034 points 6 and 14).
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] Building a generated project with `script_endpoints` true against CPython 3.13 fails; against 3.14 and 3.14t it succeeds.
+- [ ] The startup log of a daemon on 3.14t says the GIL is disabled, and on 3.14 says it is enabled.
+- [ ] A deterministic test lets a Python call pass its deadline while held on a latch, releases the latch, and observes that the script's next `editor.execute` raises `HostError('cancelled')` and the store is unchanged.

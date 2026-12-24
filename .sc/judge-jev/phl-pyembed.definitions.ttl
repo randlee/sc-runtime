@@ -102,3 +102,39 @@ d:cpython-314t a jj:Definition ; jj:term "free-threaded CPython 3.14t" ; jj:text
 a:ft-392 a jj:Attachment ; jj:record r:REQ-RUN-0392 .
 d:pyright a jj:Definition ; jj:term "pyright" ; jj:text "The Microsoft static type checker for Python, run by a generated project's `just lint` as `pyright --strict` on `scripts/`." ; jj:source "owner rulings 2026-12-24 (embedded Python), ruling 8" ; jj:attachedTo a:pr-392 .
 a:pr-392 a jj:Attachment ; jj:record r:REQ-RUN-0392 .
+
+# 2026-12-24 third pass (architect review run-phase-l-ph-s4-c3)
+d:shutdown-grace a jj:Definition ; jj:term "shutdown grace period" ; jj:text "The time `PythonEngine::shutdown` waits for in-flight Python script calls, set by the builder's `shutdown_grace`, 10 seconds by default." ; jj:source "architect decision pyr 2026-12-24, run-phase-l-ph-s4-c3" ; jj:attachedTo a:sg-14 .
+a:sg-14 a jj:Attachment ; jj:record r:REQ-SCR-0014 .
+a:se14b a jj:Attachment ; jj:definition <urn:judge-jev:definition:phl-scr:script-endpoint> ; jj:record r:REQ-SCR-0014 .
+d:app-object a jj:Definition ; jj:term "app object" ; jj:text "A named Rust object the application registers with `python_object` for Python script calls." ; jj:source "owner ruling 7, 2026-12-24" ; jj:attachedTo a:ao-17 .
+a:ao-17 a jj:Attachment ; jj:record r:REQ-SCR-0017 .
+d:app-host-fn a jj:Definition ; jj:term "app host function" ; jj:text "A named Rust function the application registers with `host_fn` for Monty scripts." ; jj:source "owner ruling 7, 2026-12-24" ; jj:attachedTo a:ahf-17 .
+a:ahf-17 a jj:Attachment ; jj:record r:REQ-SCR-0017 .
+d:mutating a jj:Definition ; jj:term "mutating" ; jj:text "Marked by the application at registration as able to change application state; an app object or app host function registered with `mutating: true`." ; jj:source "architect decision pyr 2026-12-24, run-phase-l-ph-s4-c3" ; jj:attachedTo a:mu-17 .
+a:mu-17 a jj:Attachment ; jj:record r:REQ-SCR-0017 .
+d:app-data-name a jj:Definition ; jj:term "app data name" ; jj:text "The name under which an app object or app host function is registered." ; jj:source "architect decision pyr 2026-12-24, run-phase-l-ph-s4-c3" ; jj:attachedTo a:adn-17 .
+a:adn-17 a jj:Attachment ; jj:record r:REQ-SCR-0017 .
+d:reserved-name a jj:Definition ; jj:term "reserved name" ; jj:text "A name sc-script itself uses for the handles it passes to scripts, such as the store, config and log handle names, which app data may not take." ; jj:source "architect decision pyr 2026-12-24, run-phase-l-ph-s4-c3" ; jj:attachedTo a:rn-17 .
+a:rn-17 a jj:Attachment ; jj:record r:REQ-SCR-0017 .
+d:ctx-objects a jj:Definition ; jj:term "`ctx.objects`" ; jj:text "The mapping, passed to a Python script call, from app data name to the app objects that call may use." ; jj:source "architect decision pyr 2026-12-24, run-phase-l-ph-s4-c3" ; jj:attachedTo a:co-17 .
+a:co-17 a jj:Attachment ; jj:record r:REQ-SCR-0017 .
+d:script-runtime jj:attachedTo a:sr-17 .
+a:sr-17 a jj:Attachment ; jj:record r:REQ-SCR-0017 .
+a:se-17 a jj:Attachment ; jj:definition <urn:judge-jev:definition:phl-scr:script-endpoint> ; jj:record r:REQ-SCR-0017 .
+a:sc-17 a jj:Attachment ; jj:definition <urn:judge-jev:definition:phl-scr:script-call> ; jj:record r:REQ-SCR-0017 .
+a:ro-17 a jj:Attachment ; jj:definition <urn:judge-jev:definition:phl-scr:read-only-ep> ; jj:record r:REQ-SCR-0017 .
+a:scr-17 a jj:Attachment ; jj:definition <urn:judge-jev:definition:scr:sc-script> ; jj:record r:REQ-SCR-0017 .
+d:gil a jj:Definition ; jj:term "GIL" ; jj:text "CPython's global interpreter lock, which lets only one thread run Python code at a time; `sys._is_gil_enabled()` reports whether it is on." ; jj:source "architect decision pyr 2026-12-24, run-phase-l-ph-s4-c3" ; jj:attachedTo a:gil-18 .
+a:gil-18 a jj:Attachment ; jj:record r:REQ-SCR-0018 .
+d:call-token a jj:Definition ; jj:term "token" ; jj:text "The cancellation token of one script call, cancelled when its caller cancels the call or its handler future is dropped." ; jj:source "architect decision pyr 2026-12-24, run-phase-l-ph-s4-c3" ; jj:attachedTo a:tok-18 .
+a:tok-18 a jj:Attachment ; jj:record r:REQ-SCR-0018 .
+d:host-call a jj:Definition ; jj:term "host call" ; jj:text "A call a script makes on a handle or app object that sc-script carries out on the host side, such as a store query or a log write." ; jj:source "architect decision pyr 2026-12-24, run-phase-l-ph-s4-c3" ; jj:attachedTo a:hc-18 .
+a:hc-18 a jj:Attachment ; jj:record r:REQ-SCR-0018 .
+a:psc-18 a jj:Attachment ; jj:definition d:python-script-call ; jj:record r:REQ-SCR-0018 .
+a:ab-18 a jj:Attachment ; jj:definition d:app-binary ; jj:record r:REQ-SCR-0018 .
+a:scr-18 a jj:Attachment ; jj:definition <urn:judge-jev:definition:scr:sc-script> ; jj:record r:REQ-SCR-0018 .
+d:guarded-stmt a jj:Definition ; jj:term "guarded statement" ; jj:text "A transaction-control statement (such as `BEGIN`, `COMMIT`, `ROLLBACK`, `SAVEPOINT` or `SET TRANSACTION`), a session statement (such as `SET` of a session variable), or on MySQL a statement that commits implicitly (such as DDL)." ; jj:source "architect decision pyr 2026-12-24, run-phase-l-ph-s4-c3" ; jj:attachedTo a:gs-dbsx5 .
+a:gs-dbsx5 a jj:Attachment ; jj:record r:REQ-DBSX-0005 .
+d:app-data-reg a jj:Definition ; jj:term "app data registration" ; jj:text "One `python_object(name, obj)` call registering an app object, or one `host_fn(name, f)` call registering an app host function." ; jj:source "owner ruling 7, 2026-12-24" ; jj:attachedTo a:adr-17 .
+a:adr-17 a jj:Attachment ; jj:record r:REQ-SCR-0017 .
