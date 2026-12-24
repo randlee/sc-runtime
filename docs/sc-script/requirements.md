@@ -60,7 +60,7 @@ The basic script endpoint does CRUD on one or more databases (ANC-004: "the most
 ## REQ-SCR-0003: Each script endpoint has a config access level; secrets are opt-in
 
 **Status:** Proposed
-**Version:** 0.1.0
+**Version:** 0.2.0
 **Created:** 2026-12-23
 **Last Updated:** 2026-12-23
 **Owner:** pyr
@@ -71,7 +71,7 @@ The basic script endpoint does CRUD on one or more databases (ANC-004: "the most
 
 - The host API MUST reject a config read by a script endpoint whose config access level is `none`.
 - The host API MUST reject a config write by a script endpoint whose config access level is not `read-write`.
-- The host API MUST write each accepted config write to the writable sc-config layer.
+- After the host API accepts a config write, a later config read of that key by any script endpoint MUST return the written value.
 
 **MUST NOT statements:**
 
@@ -79,14 +79,14 @@ The basic script endpoint does CRUD on one or more databases (ANC-004: "the most
 
 ### Rationale
 
-A script endpoint may need config values (ANC-004: "the endpoint may also need access to config variables."), with read-only or read-write access chosen per endpoint (ANC-013: "should have option of read-only or read-write access"). The level `none` is the default so an endpoint gets only the access it declares; secrets need a separate opt-in for the same reason. The rules hold for both script kinds (ANC-020).
+A script endpoint may need config values (ANC-004: "the endpoint may also need access to config variables."), with read-only or read-write access chosen per endpoint (ANC-013: "should have option of read-only or read-write access"). The level `none` is the default so an endpoint gets only the access it declares; secrets need a separate opt-in for the same reason. sc-script has no sc-config dependency, so the host API hands each accepted write to the consumer's `ScriptHost`, which persists it (ruling R17, 2026-12-23). The rules hold for both script kinds (ANC-020).
 
 ### Success Criteria
 
 **Acceptance Criteria:**
 
 - [ ] For each script kind, a test calls config get and set from endpoints with levels `none`, `read` and `read-write` and observes the rejections the statements require.
-- [ ] A test observes an accepted write in the writable sc-config layer file.
+- [ ] A test sets a key from a `read-write` endpoint and then reads the new value of that key from a different endpoint.
 - [ ] A test reads a secret key from an endpoint without the secrets opt-in and observes no value returned.
 
 ## REQ-SCR-0004: Script calls get injected logging with request id and trace context
@@ -336,7 +336,7 @@ Rand asked for read-only and read-write workers and calls (ANC-021: "can you set
 ## REQ-SCR-0012: Script endpoint calls are time-limited and cancellable
 
 **Status:** Proposed
-**Version:** 0.1.0
+**Version:** 0.2.0
 **Created:** 2026-12-23
 **Last Updated:** 2026-12-23
 **Owner:** pyr
@@ -348,11 +348,11 @@ Rand asked for read-only and read-write workers and calls (ANC-021: "can you set
 - sc-script MUST stop a script endpoint call that runs longer than its call timeout.
 - sc-script MUST stop a script endpoint call when its caller cancels it.
 - sc-script MUST stop a script endpoint call when its handler future is dropped.
-- The registration call MUST reject a call timeout greater than `sc_transport::HANDLER_TIMEOUT`.
+- The registration call MUST reject a call timeout greater than the maximum call timeout its caller passes.
 
 ### Rationale
 
-The phase-l intent applies timeout and cancel to script endpoints. A call timeout above `sc_transport::HANDLER_TIMEOUT` could never take effect, because the transport drops the handler first, so registration rejects it. A caller's cancel and the transport's handler timeout both drop the handler future; on that drop a Monty call stops at its next step or host call and a Python worker is killed and replaced. Created 2026-12-23 in phase-l (records pass 1, ruling R7) from the timeout and cancel statements of REQ-SCR-0005.
+The phase-l intent applies timeout and cancel to script endpoints. The daemon passes `sc_transport::HANDLER_TIMEOUT` as the maximum at registration: a call timeout above it could never take effect, because the transport drops the handler first, so registration rejects it. The caller passes the maximum so that sc-script takes no sc-transport dependency (ruling R15, 2026-12-23). A caller's cancel and the transport's handler timeout both drop the handler future; on that drop a Monty call stops at its next step or host call and a Python worker is killed and replaced. Created 2026-12-23 in phase-l (records pass 1, ruling R7) from the timeout and cancel statements of REQ-SCR-0005.
 
 ### Success Criteria
 
@@ -361,7 +361,8 @@ The phase-l intent applies timeout and cancel to script endpoints. A call timeou
 - [ ] A script that runs longer than its call timeout is stopped and the call returns an error.
 - [ ] A call cancelled by its caller is stopped and its script does not run to completion.
 - [ ] When a call's handler future is dropped, a Monty call stops at its next host call and a Python call's worker process is killed and replaced; neither script runs to completion.
-- [ ] A registration call with a call timeout greater than `sc_transport::HANDLER_TIMEOUT` returns an error and registers no endpoint.
+- [ ] A registration call with a call timeout greater than the maximum its caller passes returns an error and registers no endpoint; one equal to the maximum registers.
+- [ ] sc-script has no dependency on sc-transport.
 
 ## REQ-SCR-0013: The op metadata of a script endpoint shows its access mode
 
@@ -386,3 +387,30 @@ Showing the mode in the op metadata lets a later HTTP or MCP session layer enfor
 **Acceptance Criteria:**
 
 - [ ] A script endpoint registered without an access mode shows `read-only` in its MCP tool `readOnlyHint`, its OpenAPI `x-access-mode` extension and its CLI help; one registered as `read-write` shows `read-write`.
+
+## REQ-SCR-0014: The script runtime shuts down every script call and Python worker
+
+**Status:** Proposed
+**Version:** 0.1.0
+**Created:** 2026-12-23
+**Last Updated:** 2026-12-23
+**Owner:** pyr
+
+### Requirement Statement
+
+**MUST statements:**
+
+- The async shutdown of the script runtime MUST return only after every Monty call has stopped.
+- The async shutdown of the script runtime MUST return only after every Python worker process, pooled or per-call, has been reaped.
+- After shutdown, a new script endpoint call MUST fail with a typed `ScriptError`.
+
+### Rationale
+
+The application cleanup callback of `run_with_cleanup` (REQ-RT-0026) needs a way to stop script work before the instance lock is released. Python endpoints run in separate worker processes, per call or pooled (ANC-008: "option for both process per call, worker pool."), so a shutdown that left a worker running would leave an orphan process; shutdown kills each worker and reaps it before returning, which prevents that. Calls are capped per endpoint (ANC-015), so the number of calls to stop is bounded. Created 2026-12-23 in phase-l (ruling R14).
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A deterministic test, with no sleeps, starts a pooled and a per-call Python worker and a Monty call, awaits shutdown, and observes that no worker process remains and the Monty call has stopped when shutdown returns.
+- [ ] A test calls a script endpoint after shutdown and observes a typed `ScriptError`.

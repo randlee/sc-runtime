@@ -1,0 +1,68 @@
+# Requirement: Published crates carry their own packaging metadata
+
+**Status:** Proposed  
+**Version:** 0.1.0  
+**Created:** 2026-12-23  
+**Last Updated:** 2026-12-23  
+**Owner:** pyr  
+
+---
+
+## REQ-RUN-0394: Published crates carry their own packaging metadata
+
+**Status:** Proposed  
+**Version:** 0.1.0  
+**Created:** 2026-12-23  
+**Last Updated:** 2026-12-23  
+**Owner:** pyr  
+
+### Requirement Statement
+
+Split from [REQ-RUN-0002](requirements.md) obligations 4, 5 and 6 on
+2026-12-23 in phase-l (owner ruling pyr, [ADR-RUN-0034](architecture.md)).
+It applies to each published runtime crate: `sc-config`, `sc-transport`,
+`sc-command`, `sc-runtime`, `sc-cron` and `sc-script`, each under
+`crates/<crate>/`.
+
+The README example uses that crate alone; for `sc-runtime` it may use the
+other three, since `sc-runtime` assembles them. The sc-runtime design requires
+only that each crate has its own README; that the README holds an example, and
+that the example is compiled as a doctest, is decided in this document. The
+crate versions are independent and need not be equal. The crates.io metadata fields are `name`, `version`, `description`,
+`license`, `repository` and `readme`; this six-field list is decided in this
+document; the design says only "crates.io metadata".
+
+Open question: the minimum cargo version this repository requires is not decided.
+Success criterion 4 needs a cargo whose `cargo publish` accepts `--workspace`.
+
+**MUST statements:**
+
+- Each published runtime crate MUST have its own `crates/<crate>/README.md` containing a usage example that compiles as a doctest of that crate.
+- Each published runtime crate MUST have its own `version` in its `Cargo.toml` `[package]` table.
+- Each published runtime crate's `[package]` table MUST set every crates.io metadata field.
+
+### Rationale
+
+The six fields make each crate publishable to crates.io as it stands, and an
+independent version lets one crate release without the others. A README
+example compiled as a doctest documents the crate and cannot rot.
+
+### Success Criteria
+
+1. Each `crates/<crate>/README.md` exists and contains a Rust code block
+   showing use of that crate; the code block is compiled as a doctest (for
+   example through `#![doc = include_str!("../README.md")]`) and
+   `cargo test -p <crate> --doc` exits 0.
+2. Each `crates/<crate>/Cargo.toml` `[package]` table has a `version` key.
+3. Each `crates/<crate>/Cargo.toml` sets the six `[package]` fields, and none
+   of them is inherited from a value that would be wrong for that crate.
+4. For each of `sc-config`, `sc-transport` and `sc-command`,
+   `cargo publish --dry-run -p <crate>` exits 0 and prints no warning about
+   missing manifest metadata. `sc-runtime` depends on those three, and a
+   per-crate dry run resolves them from crates.io, where they do not exist
+   before the first publish. So until all three are on crates.io,
+   `sc-runtime` is checked with `cargo publish --dry-run --workspace`
+   (exits 0, no metadata warning); after that, with
+   `cargo publish --dry-run -p sc-runtime`. This split is decided in this
+   document. For `sc-cron` and `sc-script`, `cargo package --list -p <crate>`
+   exits 0.

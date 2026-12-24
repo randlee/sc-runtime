@@ -751,8 +751,10 @@ A chat host shows a View only when the server advertises tools, resources and th
 
 Amended 2026-12-23 in phase-l (architect ruling R6): an operation may carry an operation access mode, published as the MCP tool annotation `readOnlyHint`; an unmarked operation is unchanged.
 
+Amended 2026-12-23 in phase-l (architect ruling, pass 2): an operation whose operation access mode is `read-write` publishes `readOnlyHint` `false`.
+
 **Status:** Active  
-**Version:** 2.1.0  
+**Version:** 2.2.0  
 **Last Updated:** 2026-12-23  
 
 ### Requirement Statement
@@ -762,7 +764,7 @@ Definitions: A surface is one of HTTP and MCP. An operation name is the dotted `
 **MUST statements:**
 
 - With `--features server`, `Ops::add::<Req, Resp, _, _>(name, surfaces, handler)` MUST fail to compile when `handler` does not take `Req` and return a future of `Result<Resp, OpError>`.
-- With `--features server`, when `Surfaces` enables MCP and the operation access mode is `read-only`, `Ops::add` MUST register the rmcp tool with the annotation `readOnlyHint` set to `true`.
+- With `--features server`, when `Surfaces` enables MCP and the operation has an operation access mode, `Ops::add` MUST register the rmcp tool with the annotation `readOnlyHint` set to `true` when that mode is `read-only` and to `false` when that mode is `read-write`.
 
 **MUST NOT statements:**
 
@@ -771,7 +773,7 @@ Definitions: A surface is one of HTTP and MCP. An operation name is the dotted `
 
 ### Rationale
 
-Rand 18 Dec 2026 (issue #432, option 1): "I would prefer build errors." One typed call replaces a hand-written `#[tool]` and a route attribute per operation, and a mismatch between request type, response type and handler fails the build (ANC-008). The default `Surfaces::ALL` gives parity on HTTP and MCP (ANC-021); each surface can be switched off by `Surfaces` (ANC-023) or extended through the library's own value afterwards (ANC-024), so a project can add or remove an item on one surface after `Ops::add`. Handing back library types keeps the rule against wrapper types in [NFR-RUN-0003](../requirements.md). The operation access mode lets an MCP client tell a read-only operation from one that writes, as phase-l script endpoints need (ruling R6, ADR-RUN-0034); leaving an unmarked operation without the annotation keeps every existing operation's published tool unchanged.
+Rand 18 Dec 2026 (issue #432, option 1): "I would prefer build errors." One typed call replaces a hand-written `#[tool]` and a route attribute per operation, and a mismatch between request type, response type and handler fails the build (ANC-008). The default `Surfaces::ALL` gives parity on HTTP and MCP (ANC-021); each surface can be switched off by `Surfaces` (ANC-023) or extended through the library's own value afterwards (ANC-024), so a project can add or remove an item on one surface after `Ops::add`. Handing back library types keeps the rule against wrapper types in [NFR-RUN-0003](../requirements.md). The operation access mode lets an MCP client tell a read-only operation from one that writes, as phase-l script endpoints need (ruling R6, ADR-RUN-0034); leaving an unmarked operation without the annotation keeps every existing operation's published tool unchanged. Publishing `false` for a `read-write` operation, rather than omitting the hint, tells the client the operation writes instead of leaving it unknown (architect ruling, phase-l pass 2).
 
 ### Success Criteria
 
@@ -781,6 +783,7 @@ Rand 18 Dec 2026 (issue #432, option 1): "I would prefer build errors." One type
 - [ ] The tests `mcp_disabled_leaves_http` and `http_disabled_leaves_mcp` in `crates/sc-command/tests/ops.rs` (`required-features = ["server"]`) each add one operation with one surface disabled and assert that surface holds no such operation and the other surface still holds it.
 - [ ] The test `http_and_mcp_envelopes_equal` in the same file calls the registered handler through the HTTP route and through the MCP tool and asserts the two `Envelope` JSON bodies are equal.
 - [ ] A test in `crates/sc-command/tests/ops.rs` registers one operation with operation access mode `read-only` and asserts its tool in `Built::tools` has `annotations.readOnlyHint` `true`; another registers an operation without an operation access mode and asserts its tool annotations hold no `readOnlyHint`.
+- [ ] A test in `crates/sc-command/tests/ops.rs` registers one operation with operation access mode `read-write` and asserts its tool in `Built::tools` has `annotations.readOnlyHint` `false`. Added 2026-12-23 (phase-l).
 
 ### Implementation Notes
 

@@ -1,0 +1,18 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d:  <urn:judge-jev:definition:req-run-0003:> .
+@prefix a:  <urn:judge-jev:attachment:req-run-0003:> .
+
+# REQ-RUN-0003 (phase-l amendment, record-only terms)
+d:prc a jj:Definition ; jj:term "published runtime crate" ; jj:text "One of the crates.io crates `sc-config`, `sc-transport`, `sc-command`, `sc-runtime`, `sc-cron` and `sc-script` that a generated project can depend on." ;
+    jj:source "docs/requirements.md" ; jj:attachedTo a:prc .
+a:prc a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0003> .
+d:rct a jj:Definition ; jj:term "rendered `Cargo.toml`" ; jj:text "A `Cargo.toml` file that `cargo generate` writes into a generated project." ;
+    jj:source "docs/requirements.md" ; jj:attachedTo a:rct .
+a:rct a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0003> .
+d:dt a jj:Definition ; jj:term "dependency table" ; jj:text "A `[dependencies]`, `[dev-dependencies]`, `[build-dependencies]` or `[workspace.dependencies]` table, or a `[target.*]` form of one; a `[patch.crates-io]` table is not one." ;
+    jj:source "docs/requirements.md" ; jj:attachedTo a:dt .
+a:dt a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0003> .
+d:rmg a jj:Definition ; jj:term "Release-mode generation" ; jj:text "Rendering a generated project for a release, with no `[patch.crates-io]` entry or git override that points a dependency at a checkout." ;
+    jj:source "docs/requirements.md" ; jj:attachedTo a:rmg .
+a:rmg a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0003> .
+<urn:judge-jev:attachment:req-run-0003/generated-project> a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0401-6> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0003> .

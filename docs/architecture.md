@@ -1158,11 +1158,14 @@ enforced by the `just test` recipe ([REQ-RUN-0004](requirements.md)).
 ## ADR-RUN-0004: `sc-observability` is initialised by the project, not wrapped
 
 **Status:** Active  
+**Version:** 1.1.0  
+**Created:** 2026-09-19  
+**Last Updated:** 2026-12-23  
 **Decision Date:** 2026-09-19  
-**Amends:** ADR-TRN-0003 (Phase A `DaemonNotRunning` field inventory)  
-**Source:** sc-runtime design, 2026-09-19: stated by the owner  
 
 ### Context
+
+Source: sc-runtime design, 2026-09-19, stated by the owner. This ADR amends ADR-TRN-0003 (the Phase A `DaemonNotRunning` field inventory). Amended 2026-12-23 in phase-l (architect ruling, pass 2): point 3 also allows `sc-observability-types` on `sc-script`, for the `CanonicalLog` port only, matching the crate graph and ADR-RUN-0034.
 
 The initial 0.1.1 release uses the planned registry 1.5.0 shim profile in
 [ADR-RUN-0017](#adr-run-0017-initial-release-observability-shim). Published 1.5.1
@@ -1184,9 +1187,11 @@ loaded.
 2. Library crates MUST NOT wrap `sc-observability`, re-export it, or define
    logging wrapper functions. ADR-RUN-0017 permits only the temporary neutral
    command contract and private generated-application adapter.
-3. `sc-observability-types` is allowed on `sc-command`, `sc-runtime`, and
-   `sc-cron`. Runtime and cron use only the command-owned
+3. `sc-observability-types` is allowed on `sc-command`, `sc-runtime`,
+   `sc-cron`, and `sc-script`. Runtime and cron use only the command-owned
    `CanonicalLog`/`SharedCanonicalLog` port and canonical published event types; error remediation stays on `sc-command`.
+   `sc-script` uses only the `CanonicalLog` port, through which a script
+   endpoint logs with the request id (ADR-RUN-0034).
    It is not allowed on `sc-config` or `sc-transport`. The logging runtime
    and OTel export stay forbidden on all library crates.
 4. The generated `daemon/src/main.rs` MUST, in this order: load config with
@@ -1207,6 +1212,11 @@ loaded.
    rest of those field types. a-3 consumes this decision and does not add
    `sc-observability-types` to `sc-transport`.
 
+### Rationale
+
+- Initialising `sc-observability` in the generated daemon, from plain config values, keeps every library crate free of the observability stack, so `sc-config` stays usable by a program that does not use `sc-observability`, and observability is not tied to how config is loaded.
+- Allowing only `sc-observability-types`, and only the command-owned `CanonicalLog` port and published event types, lets `sc-runtime`, `sc-cron` and `sc-script` emit canonical log events without the logging runtime or OTel export.
+
 ### Consequences
 
 `sc-config` has no observability dependency and can be used in any Rust
@@ -1215,6 +1225,12 @@ itself if it wants export.
 
 Library lifecycle events use direct injected `LogEvent` emission; no
 `tracing` bridge into `sc-observability` is assumed or added.
+
+The cost: every generated daemon carries its own observability initialisation
+in `daemon/src/main.rs`, in the order point 4 fixes, and a project that wants
+OTel export must add `sc-observability-otlp` itself. A library crate cannot log
+through `tracing` into `sc-observability`; it must be handed the
+`CanonicalLog` port, which each composition root has to wire.
 
 ### Alternatives Considered
 
@@ -1227,7 +1243,9 @@ Library lifecycle events use direct injected `LogEvent` emission; no
 
 ### Implementation
 
-**Enforced by:** `forbidden_edges` entries for `sc-observability` and
+**Key Components:**
+
+- Enforced by: `forbidden_edges` entries for `sc-observability` and
 `sc-observability-otlp` in each library crate's boundary manifest under
 `boundaries/<crate>/` (the forbidden-edge table is owned by
 [REQ-RUN-0005](requirements.md)), checked by `sc-lint-boundary` through `just lint`;

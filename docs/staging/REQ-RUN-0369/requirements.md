@@ -1,9 +1,9 @@
 # Requirement: Template CI: crates resolved from the checkout under test
 
 **Status:** Active  
-**Version:** 1.0.0  
+**Version:** 1.1.0  
 **Created:** 2026-12-19  
-**Last Updated:** 2026-12-19  
+**Last Updated:** 2026-12-23  
 **Owner:** Rand Lee  
 
 ---
@@ -14,19 +14,25 @@
 
 ### Requirement Statement
 
+Amended 2026-12-23 in phase-l (architect ruling, pass 2): a generated project with `script_endpoints` `true` also resolves `sc-script` and the workspace crates it depends on from the checkout under test.
+
 **MUST statements:**
 
 - In every run of the template CI workflow except the release run, each generated project MUST resolve `sc-config`, `sc-transport`, `sc-command` and `sc-runtime` from the checkout under test.
+- In every run of the template CI workflow except the release run, each generated project whose `script_endpoints` answer is `true` MUST resolve `sc-script`, `monty-invoke` and `sc-storage` from the checkout under test.
 
 ### Rationale
 
 This makes template CI test the template against the crates at the same commit, so that a pull request changing a crate API and the template together is tested as one change. Keeping the crates and the template in one repository is only useful if CI tests them together at one commit; after the first publish a generated project would otherwise resolve the published crates from crates.io, and a pull request would be tested against the old crate code. REQ-RUN-0003 permits two stand-ins for testing unreleased crate changes, a git tag or a `[patch.crates-io]` entry; a git tag cannot name the commit of an open pull request, which leaves a `[patch.crates-io]` entry with a `path` to each crate directory of the checkout.
+
+The phase-l amendment adds `sc-script`, which a generated project with `script_endpoints` `true` depends on (ADR-RUN-0034), and the workspace crates `sc-script` depends on in the crate graph of `docs/architecture.md`: `monty-invoke` and `sc-storage` (`sc-command` is already listed; `sc-observability-types` is a published registry crate). Crates those depend on inside this workspace resolve from the same checkout through their own path entries.
 
 ### Success Criteria
 
 **Acceptance Criteria:**
 
 - [ ] In a pull-request run, the `Cargo.lock` of each generated project lists the packages `sc-config`, `sc-transport`, `sc-command` and `sc-runtime` with no `source` line (a package resolved from a path has none; one resolved from crates.io has `source = "registry+https://github.com/rust-lang/crates.io-index"`).
+- [ ] In a pull-request run, the `Cargo.lock` of each generated project whose `script_endpoints` answer is `true` lists the packages `sc-script`, `monty-invoke` and `sc-storage` with no `source` line. Added 2026-12-23 (phase-l).
 - [ ] A pull request that renames a public function in one of the four crates and updates the template's call to it, with no other change, produces a green matrix.
 
 ### Implementation Notes
@@ -42,3 +48,4 @@ Records not yet imported: REQ-RUN-0003 (docs/requirements.md) and REQ-RUN-0702 (
 **Requirements:**
 
 - REQ-RUN-0701
+- REQ-RUN-0366

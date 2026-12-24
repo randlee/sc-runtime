@@ -1,6 +1,6 @@
 # sc-runtime-db-sqlx Requirements
 
-**Status:** REQ-DBSX-0001 is Active (phase-h); REQ-DBSX-0002 and NFR-DBSX-0001 are Proposed; REQ-DBSX-0003 is Deprecated. Decisions: [ADR-RUN-0023](../architecture.md) and [ADR-RUN-0026](../architecture.md). Amended 2026-12-07 to the phase-h storage design (owner ruling): the adapters implement the `sc-storage` traits `Reader<T>`, `Writer<T>` and `Transactional`.
+**Status:** REQ-DBSX-0001 is Active (phase-h); REQ-DBSX-0002, REQ-DBSX-0004 (phase-l) and NFR-DBSX-0001 are Proposed; REQ-DBSX-0003 is Deprecated. Decisions: [ADR-RUN-0023](../architecture.md) and [ADR-RUN-0026](../architecture.md). Amended 2026-12-07 to the phase-h storage design (owner ruling): the adapters implement the `sc-storage` traits `Reader<T>`, `Writer<T>` and `Transactional`.
 
 <!-- Statuses are tracked per record below. -->
 
@@ -195,3 +195,48 @@ atm-core has no Postgres or MySQL measurement to match. The existing generated s
 
 - ADR-RUN-0023
 - ADR-RUN-0015
+
+## REQ-DBSX-0004: Raw SQL runs on the sqlx transaction handle
+
+**Status:** Proposed  
+**Version:** 0.1.0  
+**Created:** 2026-12-23  
+**Last Updated:** 2026-12-23  
+**Owner:** pyr  
+
+### Requirement Statement
+
+**MUST statements:**
+
+- The transaction handle of each sqlx adapter MUST run a raw SQL read with positional parameters and return its result rows.
+- The transaction handle of each sqlx adapter MUST run a raw SQL write with positional parameters and return its affected row count.
+- One transaction outcome MUST apply to both the raw SQL statements and the typed writes made through the same transaction handle.
+
+**MUST NOT statements:**
+
+- The transaction handle of each sqlx adapter MUST NOT interpolate parameter values into the raw SQL text.
+
+### Rationale
+
+Owner ruling R16 (pyr, 2026-12-23). REQ-SCR-0002 lets a script run custom queries in one transaction on SQLite, Postgres and MySQL. ANC-011, Rand: "we need to be able to insert custom queries into the same pipeline.  important detail for rapid prototyping". REQ-DBSQ-0101 gives SQLite this on its `Tx`; this record gives Postgres and MySQL the same, through the sqlx executor on the open transaction, so raw SQL steps and typed `sc-storage` steps share one transaction. The adapter may rerun the transaction closure after a write conflict (REQ-STO-0104, ADR-RUN-0026), so a closure that mixes raw and typed steps keeps no effects outside the handle.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] On Postgres, a transaction that makes a typed insert and a raw SQL update of the inserted row and returns `Ok` commits both.
+- [ ] On MySQL, a transaction that makes a typed insert and a raw SQL update of the inserted row and returns `Ok` commits both.
+- [ ] On each engine, a transaction that makes a typed insert and a raw SQL update and then returns `Err` leaves neither change.
+- [ ] On each engine, a parameter containing `'; DROP TABLE x; --` is stored as text.
+
+### Related Documents
+
+**Requirements:**
+
+- REQ-SCR-0002
+- REQ-DBSQ-0101
+- REQ-STO-0104
+
+**Architecture Decisions:**
+
+- ADR-RUN-0026

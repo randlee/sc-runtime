@@ -1,0 +1,25 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d:  <urn:judge-jev:definition:> .
+@prefix a:  <urn:judge-jev:attachment:> .
+
+# NFR-RUN-0009 (phase-l amendment, record-only terms)
+d:nfr-run-0009-scoped a jj:Definition ; jj:term "scoped library crate" ; jj:text "One of the library crates `sc-config`, `sc-transport`, `sc-command`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-cron` and `sc-script`, which NFR-RUN-0009 covers." ;
+    jj:source "docs/requirements.md" ; jj:attachedTo a:nfr-run-0009-scoped .
+a:nfr-run-0009-scoped a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0009> .
+d:nfr-run-0009-banned a jj:Definition ; jj:term "banned panic construct" ; jj:text "Any of `unwrap`, `expect`, `panic!`, `unreachable!`, `todo!`, `unimplemented!` or `[]` indexing that can panic, outside test code; a comment saying why it cannot fail is no exception." ;
+    jj:source "docs/requirements.md" ; jj:attachedTo a:nfr-run-0009-banned .
+a:nfr-run-0009-banned a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0009> .
+d:nfr-run-0009-opaque a jj:Definition ; jj:term "opaque error type" ; jj:text "An error type that erases the concrete error, such as `anyhow::Error` or `Box<dyn std::error::Error>`." ;
+    jj:source "docs/requirements.md" ; jj:attachedTo a:nfr-run-0009-opaque .
+a:nfr-run-0009-opaque a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0009> .
+d:nfr-run-0009-table a jj:Definition ; jj:term "error-enum table" ; jj:text "The table in NFR-RUN-0009 that names one error enum per scoped library crate, such as `ConfigError` for `sc-config` and `ScriptError` for `sc-script`." ;
+    jj:source "docs/requirements.md" ; jj:attachedTo a:nfr-run-0009-table .
+a:nfr-run-0009-table a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0009> .
+d:nfr-run-0009-svc a jj:Definition ; jj:term "service function" ; jj:text "A consumer function that implements one operation and that the daemon calls for a REST, MCP or CLI request." ;
+    jj:source "docs/requirements.md" ; jj:attachedTo a:nfr-run-0009-svc .
+a:nfr-run-0009-svc a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0009> .
+d:nfr-run-0009-pb a jj:Definition ; jj:term "process boundary" ; jj:text "The hop from the daemon process to a separate client process, such as the CLI or an MCP client." ;
+    jj:source "docs/requirements.md" ; jj:attachedTo a:nfr-run-0009-pb .
+a:nfr-run-0009-pb a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0009> .
+<urn:judge-jev:attachment:nfr-run-0009/operror> a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-cmd-0005:OpError> ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0009> .
+<urn:judge-jev:attachment:nfr-run-0009/envelope> a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-cmd-0005:envelope> ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0009> .

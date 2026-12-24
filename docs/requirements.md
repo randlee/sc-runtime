@@ -92,105 +92,68 @@ each waits until a project asks for it.
 ## REQ-RUN-0002: Each crate is an independent deliverable
 
 **Status:** Active  
+**Version:** 0.2.0  
+**Last Updated:** 2026-12-23  
 
 ### Requirement Statement
 
-This requirement applies to each of the four workspace crates: `sc-config`,
-`sc-transport`, `sc-command` and `sc-runtime`, each under `crates/<crate>/`.
+Amended 2026-12-23 in phase-l (ruling pyr 1, [ADR-RUN-0034](architecture.md)):
+`sc-script` becomes a published crate. Version 0.2.0 is the first numbered
+version of this record. The packaging metadata obligations move to
+[REQ-RUN-0394](requirements.md), the publication obligations to
+[REQ-RUN-0395](requirements.md) and the licence obligations to
+[REQ-RUN-0396](requirements.md) (owner ruling pyr, 2026-12-23); this record
+keeps the standalone build.
 
-1. Each crate MUST build and pass its own tests when selected alone, with its
-   default cargo features: `cargo test -p <crate>` from a clean checkout
-   exits 0. The `just test` recipe runs these four commands
-   ([REQ-RUN-0004](requirements.md)).
-2. `sc-config`, `sc-transport` and `sc-command` MUST each be usable by a
-   program that depends on none of the other three crates and does not use
-   the template. None of these three may depend on another of the four
-   crates.
-3. `sc-runtime` is the assembly crate. It is the only one of the four that
-   MAY depend on the other three.
-4. Each crate MUST have its own `crates/<crate>/README.md` containing a
-   compiling usage example that uses that crate alone (for `sc-runtime`, the
-   example may use the other three, since it assembles them). The sc-runtime
-   design requires only that each crate has its own README; that the README
-   holds an example, and that the example is compiled as a doctest, is
-   decided in this document.
-5. Each crate MUST have its own `version` in its `Cargo.toml` `[package]`
-   table. The four versions are independent and need not be equal.
-6. Each crate's `[package]` table MUST set `name`, `version`, `description`,
-   `license`, `repository` and `readme`, so that the crate is publishable to
-   crates.io as it stands. This field list is decided in this document; the
-   design says only "crates.io metadata".
-7. Each crate MUST be published to crates.io separately (one
-   `cargo publish -p <crate>` per crate).
+This requirement applies to each published runtime crate: `sc-config`,
+`sc-transport`, `sc-command` and `sc-runtime` (Phase A), `sc-cron` (Phase B)
+and `sc-script` (phase-l), each under `crates/<crate>/`. `sc-runtime` is the
+assembly crate: it is the only one of the four library crates (`sc-config`,
+`sc-transport`, `sc-command` and `sc-runtime`) that MAY depend on the other
+three. `sc-config`, `sc-transport` and `sc-command` are the standalone crates. Each crate builds and passes its own tests when selected alone. The root
+`just test` recipe and its command list are owned by
+[REQ-RUN-0004](requirements.md).
 
-The Phase B continuation extends, rather than replaces, those Phase A
-obligations at workspace version `0.1.1`: `sc-cron` is the fifth independently packaged public crate. It
-MUST satisfy the same package-metadata, standalone test, README/doctest,
-publishability, and separate-publication obligations. The five-crate publish
-order is `sc-config`, `sc-transport`, `sc-command`, `sc-runtime`, then
-`sc-cron`; `sc-runtime-db-sqlite` remains unpublished.
+**MUST statements:**
 
-This repository and every crate it publishes (`sc-config`, `sc-transport`,
-`sc-command`, `sc-runtime`, `sc-cron`) MUST be MIT licensed (decided by the owner on
-2026-09-20): the `license` field of each of the five published crates MUST be `MIT`,
-and the repository's `LICENSE` file MUST be the MIT licence text. This says
-nothing about the licence of a generated project, which is a generation
-option ([REQ-RUN-0401](requirements.md)): the generator is also used for
-projects that are not MIT licensed and not open source.
+- Each published runtime crate MUST pass `cargo test -p <crate>` with its default cargo features.
 
-**OPEN:** whether each crate directory also ships its own copy of the licence
-file is not decided.
+**MUST NOT statements:**
 
-**OPEN:** the minimum cargo version this repository requires is not decided.
-Success criterion 2 needs a cargo whose `cargo publish` accepts
-`--workspace`.
+- A standalone crate MUST NOT have a normal dependency on another of the four library crates.
 
 ### Rationale
 
 `sc-config` (configuration), `sc-transport` (a local daemon and CLI pair) and
 `sc-command` (a JSON-first response envelope) are useful to programs that are
-not sc-runtime daemons, so each must stand alone. Independence also means any
-crate can move to its own repository later without an API change, and lets a
-CLI depend on `sc-transport` and `sc-command` without pulling in the daemon's
-dependencies.
+not sc-runtime daemons and do not use the template, so each must stand alone.
+Independence also means any crate can move to its own repository later without
+an API change, and lets a CLI depend on `sc-transport` and `sc-command` without
+pulling in the daemon's dependencies.
 
 ### Success Criteria
 
-1. For each of the four crates, `cargo test -p <crate>` exits 0 from a clean
-   checkout.
-2. For each of `sc-config`, `sc-transport` and `sc-command`,
-   `cargo publish --dry-run -p <crate>` exits 0 and prints no warning about
-   missing manifest metadata. `sc-runtime` depends on those three, and a
-   per-crate dry run resolves them from crates.io, where they do not exist
-   before the first publish. So until all three are on crates.io,
-   `sc-runtime` is checked with `cargo publish --dry-run --workspace`
-   (exits 0, no metadata warning); after that, with
-   `cargo publish --dry-run -p sc-runtime`. This split is decided in this
-   document.
-3. For each `<crate>` of `sc-config`, `sc-transport` and `sc-command`,
+1. For each published runtime crate, `cargo test -p <crate>` with no feature
+   flags exits 0 from a clean checkout.
+2. For each `<crate>` of `sc-config`, `sc-transport` and `sc-command`,
    `cargo tree -p <crate> -e normal --prefix none` prints no line beginning
    with `sc-config `, `sc-transport `, `sc-command ` or `sc-runtime ` (the
    name followed by a space) other than the line of `<crate>` itself. For
    `sc-transport` and `sc-command` the same holds with `--features server`
    added.
-4. Each `crates/<crate>/README.md` exists and contains a Rust code block
-   showing use of that crate; the code block is compiled as a doctest (for
-   example through `#![doc = include_str!("../README.md")]`) so it cannot
-   rot.
-5. Each `crates/<crate>/Cargo.toml` sets the six `[package]` fields listed in
-   obligation 6, and none of them is inherited from a value that would be
-   wrong for that crate.
-6. `cargo test -p sc-cron` and `cargo package --list -p sc-cron` exit 0,
-   `sc-cron` carries the same six package fields, and the authorized release
-   publishes it independently as the fifth crate after `sc-runtime`.
-
----
 
 ## REQ-RUN-0003: Generated projects depend on published versions
 
 **Status:** Active  
+**Version:** 0.2.0  
+**Last Updated:** 2026-12-23  
 
 ### Requirement Statement
+
+Amended 2026-12-23 in phase-l (ruling pyr 2, [ADR-RUN-0034](architecture.md)):
+a rendered `sc-script` dependency follows the same rule as the other runtime
+crates, and the numbered obligations are restated as the labelled statements
+below. Version 0.2.0 is the first numbered version of this record.
 
 "Generated project" means the Cargo workspace that `cargo generate` renders
 from `template/`. "The four crates" means `sc-config`, `sc-transport`,
@@ -225,14 +188,31 @@ version requirement. Checkout validation MAY satisfy that requirement with
 the same `[patch.crates-io]` mechanism above; release-mode generation MUST
 resolve all five crates from the registry without a path or git override.
 
-**OPEN:** who writes the `[patch.crates-io]` entry in the pre-publish case
+The phase-l amendment extends this requirement to `sc-script`: when the
+generated project enables script endpoints, every rendered dependency on
+`sc-script` MUST carry a crates.io version requirement. Checkout validation
+MAY satisfy it with the same `[patch.crates-io]` mechanism; release-mode
+generation resolves `sc-script` from the registry, as it does the other
+published runtime crates.
+
+Open question: who writes the `[patch.crates-io]` entry in the pre-publish case
 (a template option, the driver `scripts/new_project.py`, or the CI workflow)
 is not decided. The same undecided mechanism is what would let template CI
 build a generated project against the crates of the checkout under test
 ([REQ-RUN-0701](requirements.md)).
 
-**OPEN:** the form of the version requirement (for example caret on the
+Open question: the form of the version requirement (for example caret on the
 minor version) is not decided.
+
+**MUST statements:**
+
+- Every dependency on a published runtime crate in a rendered `Cargo.toml` that is not a git dependency on a tag of `https://github.com/randlee/sc-runtime` MUST carry a crates.io version requirement.
+- Release-mode generation MUST resolve every published runtime crate from crates.io.
+
+**MUST NOT statements:**
+
+- A generated project MUST NOT contain a copy of the source of a published runtime crate.
+- A dependency table of a rendered `Cargo.toml` MUST NOT hold a `path` dependency on a published runtime crate.
 
 ### Rationale
 
@@ -256,13 +236,14 @@ every project. Everyone who owns a generated project is affected.
 4. A release-mode render with generated feature `cron` names `sc-cron` by
    version, contains no path/git override for any of the five crates, and
    resolves all five from the registry.
-
----
+5. A release-mode render with script endpoints enabled names `sc-script` by
+   version in every rendered `Cargo.toml` that depends on it, contains no
+   path/git override for `sc-script`, and resolves it from the registry.
 
 ## REQ-RUN-0004: Root `just test` runs the test command list
 
 **Status:** Active
-**Version:** 0.2.0
+**Version:** 0.3.0
 **Created:** 2026-09-19
 **Last Updated:** 2026-12-23
 **Owner:** pyr
@@ -273,7 +254,8 @@ Amended 2026-12-23 in phase-l: split by concern (ruling pyr B). The recipe
 definitions moved to [REQ-RUN-0388](requirements.md), the `just lint` contents to
 [REQ-RUN-0389](requirements.md) and the workflow routing to
 [REQ-RUN-0390](requirements.md). Item 6, the sc-script pytest suite, was added (ruling R11). Version 0.2.0 is the first
-numbered version of this record.
+numbered version of this record. Version 0.3.0 (amended 2026-12-23 in phase-l,
+ruling pyr 3) corrects the rationale's item number for the sc-script pytest suite to item 6.
 
 The `just test` list is decided in this document; the sc-runtime design names
 only the recipe.
@@ -301,7 +283,7 @@ only the recipe.
 
 Every SC repository exposes the same base `just` commands so that agents, CI
 and people use one vocabulary; one `just test` that runs every suite means a
-green local run predicts a green CI run. Item 7 adds the sc-script Python
+green local run predicts a green CI run. Item 6 adds the sc-script Python
 helper suite (ruling R11). The former item 6, `cargo test -p sc-cron --features monty`,
 was removed on 2026-12-23 as stale: sc-cron has no `monty` feature
 ([REQ-CRON-0112](sc-cron/requirements.md)), and `monty-invoke` is tested by item 1. The rule that the recipe names `lint` and `test`
@@ -320,13 +302,12 @@ are never renamed or aliased was dropped from this record because
    does a failing test gated with `#[cfg(feature = "server")]`. This shows
    both feature configurations are tested.
 
----
-
 ## REQ-RUN-0005: Boundary manifests encode the crate edge table
 
 
 **Status:** Active  
-**Version:** 0.4.0  
+**Version:** 0.5.0  
+**Last Updated:** 2026-12-23  
 
 2026-10-31 amendment: ADR-RUN-0017 permits exactly cron -> command
 (defaults off/no features). All five SDK normal/build
@@ -336,6 +317,10 @@ minimum checks and no longer sufficient proof. All tool-crate exclusions remain
 ([REQ-RUN-0382](staging/REQ-RUN-0382/requirements.md)).
 
 ### Requirement Statement
+
+Amended 2026-12-23 in phase-l (version 0.5.0, ruling pyr 4): success criterion 1
+now lists the same `allowed_dependents` as the paragraph below, including the
+`sc-script` edges added under [ADR-RUN-0034](architecture.md).
 
 This requirement is decided in this document; the sc-runtime design does not
 state it. Split on 2026-12-19 (phase-j, run-phase-j.56) by concern: this record
@@ -438,9 +423,15 @@ built in parallel without touching each other.
    `cargo tree`. The edge table states the full policy. No manifest of
    `sc-config`, `sc-transport` or `sc-command` lists another workspace crate
    under `allowed_dependencies`. `allowed_dependents` is `sc-config-py` only for
-   `sc-config`, is empty for `sc-config-py`, `sc-runtime`,
-   `sc-runtime-db-sqlite`, and `sc-cron`, and is `sc-runtime`
-   and `sc-runtime-desktop` for `sc-transport` and `sc-command`. The absent `sc-runtime` →
+   `sc-config`; is empty for `sc-config-py`, `sc-runtime`,
+   `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-cron` and `sc-script`;
+   is `sc-script` for `monty-invoke`; is `sc-cron` and `monty-invoke` for
+   `sc-invoke`; is `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-cron`
+   and `sc-script` for `sc-storage`; is `sc-runtime` and
+   `sc-runtime-desktop` for `sc-transport`; and is `sc-runtime-desktop`,
+   `sc-runtime`, `sc-cron` and `sc-script` for `sc-command`.
+   `sc-observability-types` is a crates.io package, so it has no manifest
+   and no `allowed_dependents` entry. The absent `sc-runtime` →
    `sc-config` edge is not copied into
    `allowed_dependents`. Sprint a-1 recorded this split in
    `docs/architecture.md`.
@@ -457,8 +448,6 @@ built in parallel without touching each other.
    [ADR-RUN-0003](architecture.md) and the crate graph section of
    `docs/architecture.md` name the same workspace edges and the same
    forbidden edges.
-
----
 
 ## REQ-RUN-0101: Spike `examples/spike` proves the stack coexists
 
@@ -2109,16 +2098,17 @@ A layout with no database renders none of these commands.
 ## REQ-RUN-0333: Generated applications use storage traits and one table management function
 
 **Status:** Proposed
-**Version:** 0.2.0
+**Version:** 0.3.0
 **Created:** 2026-12-02
-**Last Updated:** 2026-12-05
+**Last Updated:** 2026-12-23
 **Owner:** sc-runtime maintainers
 
 ### Requirement Statement
 
 **MUST statements:**
 
-- A generated application MUST store its rows only through the storage traits.
+- Outside a custom query, a generated application MUST store its rows only through the storage traits.
+- A custom query of a generated application MUST run its raw SQL only through the raw SQL seam.
 - A generated application MUST run every table statement through one table management function.
 - With the cron option, a generated application MUST pass its application database to the cron scheduler.
 
@@ -2126,11 +2116,13 @@ A layout with no database renders none of these commands.
 
 Plan item 9 gives generated applications one storage path and one table management point.
 
+Amended 2026-12-23 in phase-l (owner-approved amendment, architect ruling R2): a custom query (REQ-SCR-0002, REQ-SCR-0011) lets a script run its own SQL in the same transaction as typed store calls, which the storage traits cannot express. On SQLite its writes run on the `SharedDb` transaction and its reads run in `SharedDb::read_snapshot_async`, through the `SqlReader` and `SqlWriter` seam of `sc-runtime-db-sqlite` (REQ-DBSQ-0101); on Postgres and MySQL it runs through the raw SQL methods of REQ-DBSX-0004. Every other row read and write stays on the storage traits.
+
 ### Success Criteria
 
 **Acceptance Criteria:**
 
-- [ ] Generated row storage uses the storage traits.
+- [ ] Generated row storage uses the storage traits; the only raw SQL in generated row storage belongs to a custom query and runs through the raw SQL seam.
 - [ ] Generated table creation and updates occur in one function.
 - [ ] Generated cron setup receives the application database.
 
@@ -3200,20 +3192,28 @@ comments and spacing are never a reason to split a file or to strip comments.
 
 ## NFR-RUN-0009: Library errors are values
 
-**2026-10-31 bounded amendment:** ADR-RUN-0017 explicitly permits the fixed
+**Status:** Active  
+**Version:** 0.2.0  
+**Last Updated:** 2026-12-23  
+
+### Requirement Statement
+
+Amended 2026-12-23 in phase-l (ruling R10, [ADR-RUN-0034](architecture.md)):
+`sc-script` joins the scope and the error-enum table with `ScriptError`, and the
+obligations are restated as the labelled statements below. Version 0.2.0 is the
+first numbered version of this record.
+
+2026-10-31 bounded amendment: ADR-RUN-0017 explicitly permits the fixed
 Noop fallback literal invariant under exact types 1.5.0 and the foreign
 CanonicalLog::emit EventError signature. It also defines application-only
 try_log unwind containment and its abort/hook limits. This is the only named
 exception to the otherwise absolute banned-construct rule below.
 
-**Status:** Active  
-
-### Requirement Statement
-
 This item is the single owner of the error rule and the panic rule for the
 public API of the library crates `sc-config`, `sc-transport`,
 `sc-command`, `sc-runtime`, and, from the 2026-10-25 amendment,
-`sc-runtime-db-sqlite` and `sc-cron`. Each crate's own non-functional requirement
+`sc-runtime-db-sqlite` and `sc-cron`, and, from the 2026-12-23 phase-l
+amendment, `sc-script`. Each crate's own non-functional requirement
 references this item and adds only strictness specific to that crate. The
 decision is recorded in [ADR-RUN-0006](architecture.md).
 
@@ -3244,6 +3244,7 @@ owned by that crate, with one enum per crate:
 | `sc-runtime` | `RuntimeError` |
 | `sc-runtime-db-sqlite` | `SqliteWriterError` |
 | `sc-cron` | `CronError` |
+| `sc-script` | `ScriptError` |
 | `sc-command` | undecided; see the OPEN below |
 
 A public API MUST NOT return an opaque error type such as `anyhow::Error` or
@@ -3266,16 +3267,26 @@ envelope, carrying a stable `code` and the other keys defined by
 are those of [REQ-RUN-0203](requirements.md) (REST, MCP and CLI `--json`
 return the same envelope); they are not repeated here.
 
-**OPEN:** whether `sc-command` needs an error enum of its own is not decided.
+Open question: whether `sc-command` needs an error enum of its own is not decided.
 Its one fallible public function known so far is `into_mcp`, which is covered
 by the exception above.  
-**OPEN:** whether a response the framework produces before any service
+Open question: whether a response the framework produces before any service
 function runs is an envelope is not decided
 ([REQ-RUN-0203](requirements.md) owns the question). Such responses are: an
 `axum` response for an unknown route, an `axum` rejection of a body that
 fails to deserialise, and an `rmcp` protocol error, which reaches the MCP
 client as `Err(McpError)`. Nothing in this item asserts that they are
 `OpError` values.
+
+**MUST NOT statements:**
+
+- Code reachable from a public function of a scoped library crate MUST NOT use a banned panic construct.
+- A public function of a scoped library crate MUST NOT return an opaque error type.
+
+**MUST statements:**
+
+- Every public function of a scoped library crate that can fail with an error the crate originates MUST return `Result<T, E>`, where `E` is that crate's enum in the error-enum table.
+- A service function error that crosses a process boundary MUST reach the client as an `OpError` inside the envelope.
 
 ### Rationale
 
@@ -3294,10 +3305,10 @@ into four different lists of banned constructs.
 2. Review of `crates/*/src` finds no `[]` index expression on a slice, `Vec`,
    string or map that is reachable from a public function and can panic;
    `get` or pattern matching is used.
-3. Inspection of the public API of `sc-config`, `sc-transport` and
-   `sc-runtime`: every fallible public function returns `Result<_, E>` with
-   `E` equal to `ConfigError`, `TransportError` and `RuntimeError`
-   respectively.
+3. Inspection of the public API of `sc-config`, `sc-transport`,
+   `sc-runtime` and `sc-script`: every fallible public function returns
+   `Result<_, E>` with `E` equal to `ConfigError`, `TransportError`,
+   `RuntimeError` and `ScriptError` respectively.
 4. Inspection of the public API of `sc-command`: the only public signatures
    that name an error type not defined in `sc-command` are
    `IntoMcp::into_mcp` (returning `McpError`) and the infallible
@@ -3318,8 +3329,6 @@ into four different lists of banned constructs.
    [NFR-CMD-0003](sc-command/requirements.md),
    [NFR-RT-0004](sc-runtime/requirements.md)) references this item and does
    not restate a different list of banned constructs or a weaker rule.
-
----
 
 ## NFR-RUN-0101: Release benchmark thresholds
 

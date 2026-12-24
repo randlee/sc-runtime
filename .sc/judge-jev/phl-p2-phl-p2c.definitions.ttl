@@ -1,0 +1,42 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d:  <urn:judge-jev:definition:phl-p2c:> .
+@prefix a:  <urn:judge-jev:attachment:phl-p2c/> .
+
+d:maturin a jj:Definition ; jj:term "maturin" ; jj:text "The build tool that builds a Rust crate using pyo3 into a Python wheel." ;
+    jj:source "docs/requirements.md (REQ-RUN-0386)" ; jj:attachedTo a:maturin-0392 .
+a:maturin-0392 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0392> .
+
+d:release-crates a jj:Definition ; jj:term "release crates" ; jj:text "The published crates `sc-config`, `sc-transport`, `sc-command`, `sc-runtime`, `sc-script`, `monty-invoke` and `sc-storage`." ;
+    jj:source "docs/staging/REQ-RUN-0704/requirements.md" ; jj:attachedTo a:rc-0704, a:rc-0705 .
+a:rc-0704 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0704> .
+a:rc-0705 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0705> .
+d:release-crate a jj:Definition ; jj:term "release crate" ; jj:text "One of the release crates: `sc-config`, `sc-transport`, `sc-command`, `sc-runtime`, `sc-script`, `monty-invoke` or `sc-storage`." ;
+    jj:source "docs/staging/REQ-RUN-0705/requirements.md" ; jj:attachedTo a:rc1-0705 .
+a:rc1-0705 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0705> .
+
+d:function-call a jj:Definition ; jj:term "`FunctionCall`" ; jj:text "The state at which Monty's start/resume execution loop pauses the script because it called an external (host) function, returning the function name and argument to the invoker." ;
+    jj:source "docs/architecture.md (ADR-RUN-0034 decision 9)" ; jj:attachedTo a:fc-minv3 .
+a:fc-minv3 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-MINV-0003> .
+d:blocking-worker a jj:Definition ; jj:term "blocking worker" ; jj:text "The thread of the async runtime's blocking pool on which `MontyInvoker` runs the Monty interpreter." ;
+    jj:source "docs/architecture.md (ADR-RUN-0034 decision 9)" ; jj:attachedTo a:bw-minv3 .
+a:bw-minv3 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-MINV-0003> .
+d:block-on a jj:Definition ; jj:term "`block_on`" ; jj:text "The Tokio call that blocks the calling thread until a future completes." ;
+    jj:source "docs/architecture.md (ADR-RUN-0034 alternative 6)" ; jj:attachedTo a:bo-minv3 .
+a:bo-minv3 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-MINV-0003> .
+
+# Consumer attachments of existing definitions
+a:x-ar-minv3 a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-dbsq-0022-async-runtime> ; jj:record <urn:raptor:repo:sc-runtime#REQ-MINV-0003> .
+a:x-mi-minv6 a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:31> ; jj:record <urn:raptor:repo:sc-runtime#REQ-MINV-0006> .
+a:x-hc-minv6 a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:rev3:7> ; jj:record <urn:raptor:repo:sc-runtime#REQ-MINV-0006> .
+a:x-pw-0365 a jj:Attachment ; jj:definition <urn:judge-jev:definition:phl-python-wheel> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0365> .
+a:x-se-0365 a jj:Attachment ; jj:definition <urn:judge-jev:definition:phl-script-endpoints> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0365> .
+a:x-pw-0392 a jj:Attachment ; jj:definition <urn:judge-jev:definition:phl-python-wheel> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0392> .
+a:x-se-0392 a jj:Attachment ; jj:definition <urn:judge-jev:definition:phl-script-endpoints> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0392> .
+a:x-uv-0392 a jj:Attachment ; jj:definition <urn:judge-jev:definition:scr:uv> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0392> .
+a:x-tcw-0392 a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0336-template-ci-workflow> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0392> .
+a:x-af-0392 a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0336-answers-fixture> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0392> .
+a:x-ao-0391 a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0401-0> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0391> .
+a:x-sc-0391 a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0401-1> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0391> .
+a:x-ma-0391 a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0336-mcp-app> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0391> .
+a:x-ui-0391 a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0336-ui> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0391> .
+a:x-mcp-0391 a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0342/mcp-option> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0391> .

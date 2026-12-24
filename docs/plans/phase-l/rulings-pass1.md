@@ -35,7 +35,7 @@ R10 sc-script has one error enum ScriptError (NFR-RUN-0009/ADR-RUN-0006).
 R11 Generated pytest suite is a consumer sc-lint test entry `scripts` in template/sc-lint.toml; root `just test`
 also runs the crates/sc-script/python pytest suite.
 R12 Template wiring: the script registration lives in whole files included/excluded by script_endpoints via the
-conditional ignore list; REQ-RUN-0304 gains one permitted Liquid location: the `mod scripts;` line and its
-registration call in daemon main.rs.
+conditional ignore list; REQ-RUN-0304 gains one permitted Liquid location: the `pub mod scripts;` line of
+`crates/daemon/src/lib.rs` and its registration call (corrected in pass 2 to match the record).
 R13 Generated layout gains scripts/ (when script_endpoints) and crates/pyext (when python_wheel); daemon and
 service gain the sc-script edge; pyext Cargo.toml takes the licence answer.

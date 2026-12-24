@@ -1,0 +1,19 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d:  <urn:judge-jev:definition:req-run-0395:> .
+@prefix a:  <urn:judge-jev:attachment:req-run-0395:> .
+
+# Phase-l split of REQ-RUN-0002 (REQ-RUN-0002, 0394, 0395, 0396)
+<urn:judge-jev:attachment:sc-runtime/prc-0002> a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0003:prc> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0002> .
+<urn:judge-jev:attachment:sc-runtime/prc-0394> a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0003:prc> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0394> .
+<urn:judge-jev:attachment:sc-runtime/prc-0395> a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0003:prc> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0395> .
+<urn:judge-jev:attachment:sc-runtime/prc-0396> a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0003:prc> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0396> .
+d:po a jj:Definition ; jj:term "publish order" ; jj:text "The order of the `publish_order` values of the `crates` entries in `release/sc-publish-consumer-input.json`; a crate with a lower value is published first." ;
+    jj:source "release/sc-publish-consumer-input.json" ; jj:attachedTo a:po .
+a:po a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0395> .
+<urn:judge-jev:attachment:sc-runtime/lib-0002> a jj:Attachment ; jj:definition <urn:judge-jev:definition:nfr-run-0003-split:lib> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0002> .
+d:sac a jj:Definition ; jj:term "standalone crate" ; jj:text "One of `sc-config`, `sc-transport` and `sc-command`: a crate usable by a program that depends on no other of the four library crates and does not use the template." ;
+    jj:source "docs/requirements.md" ; jj:attachedTo a:sac .
+a:sac a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0002> .
+d:cmf a jj:Definition ; jj:term "crates.io metadata field" ; jj:text "One of the six `[package]` fields `name`, `version`, `description`, `license`, `repository` and `readme`." ;
+    jj:source "docs/requirements.md" ; jj:attachedTo a:cmf .
+a:cmf a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0394> .
