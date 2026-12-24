@@ -159,3 +159,7 @@ a:mrs-14 a jj:Attachment ; jj:record r:REQ-SCR-0014 .
 a:mrs-393 a jj:Attachment ; jj:record r:REQ-RUN-0393 .
 d:script-error-shutdown a jj:Definition ; jj:term "`ScriptError::ShutDown`" ; jj:text "The `ScriptError` variant a Monty call returns when it is made after `MontyRunner::shutdown` has returned." ; jj:source "architect ruling pyr 2026-12-24, final scope pass at f483cbf" ; jj:attachedTo a:ses-14 .
 a:ses-14 a jj:Attachment ; jj:record r:REQ-SCR-0014 .
+d:sto-txh a jj:Definition ; jj:term "transaction handle" ; jj:text "The `Tx` value a storage adapter passes to the closure of a `Transactional::transaction` call (REQ-STO-0104)." ; jj:source "docs/sc-storage/requirements.md#REQ-STO-0104" ; jj:attachedTo a:txh-107 .
+a:txh-107 a jj:Attachment ; jj:record r:REQ-STO-0107 .
+d:sto-raw-sql a jj:Definition ; jj:term "raw SQL" ; jj:text "SQL text in the engine's own dialect that the caller writes, as opposed to a typed storage trait call." ; jj:source "ADR-RUN-0026" ; jj:attachedTo a:rs-107 .
+a:rs-107 a jj:Attachment ; jj:record r:REQ-STO-0107 .

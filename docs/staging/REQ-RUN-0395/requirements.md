@@ -1,7 +1,7 @@
 # Requirement: Each published crate is published separately in dependency order
 
 **Status:** Proposed  
-**Version:** 0.2.0  
+**Version:** 0.2.1  
 **Created:** 2026-12-23  
 **Last Updated:** 2026-12-24  
 **Owner:** pyr  
@@ -11,7 +11,7 @@
 ## REQ-RUN-0395: Each published crate is published separately in dependency order
 
 **Status:** Proposed  
-**Version:** 0.2.0  
+**Version:** 0.2.1  
 **Created:** 2026-12-23  
 **Last Updated:** 2026-12-24  
 **Owner:** pyr  
@@ -27,9 +27,7 @@ phase-l extensions on 2026-12-23 in phase-l (owner ruling pyr,
 `sc-script` depends on the workspace crates `sc-command` and `monty-invoke`,
 and optionally on the crates.io crate `pyo3` (ADR-RUN-0034).
 
-Open question: the Phase B text of REQ-RUN-0002 said `sc-runtime-db-sqlite`
-remains unpublished, while `release/sc-publish-consumer-input.json` marks it
-for publication; which is intended is not decided.
+Whether sc-runtime-db-sqlite is published is outside phase l; it is tracked by decision bead run-phase-l.34.
 
 **MUST statements:**
 

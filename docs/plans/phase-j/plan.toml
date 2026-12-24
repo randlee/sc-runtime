@@ -135,3 +135,9 @@ crate = "sc-runtime-desktop"
 baseline = 0
 target = 180
 frozen = true
+
+# phase-l (plan gate run-phase-l.32): budget entry lands on the plan branch, not in the code PR (NFR-RUN-0102)
+[[reduce]]
+crate = "sc-script"
+baseline = 0
+target = 820

@@ -1,9 +1,9 @@
 # Requirement: Options contract: the schema defines exactly the v0.1 options
 
 **Status:** Active  
-**Version:** 1.2.0  
+**Version:** 1.3.0  
 **Created:** 2026-12-19  
-**Last Updated:** 2026-12-23  
+**Last Updated:** 2026-12-24  
 **Owner:** Rand Lee  
 
 ---
@@ -25,7 +25,7 @@ Amended 2026-12-19 (phase-j, owner ruling run-phase-j.3): `port` is the eighth
 option; [REQ-RUN-0380](../REQ-RUN-0380/requirements.md) owns when it is required and the port map.
 Amended 2026-12-23 (phase-l, architect ruling, ANC-016, ANC-010): `script_endpoints`
 and `python_wheel` are the ninth and tenth options; REQ-RUN-0385 and
-REQ-RUN-0386 own what they do.
+REQ-RUN-0386 own what they do. Amended 2026-12-24 (phase-l, architect ruling pyr, plan gate run-phase-l.32): `python_wheel` is deferred with REQ-RUN-0386 and sprint wh, so the v0.1 options are nine.
 
 | Option | JSON type | Values the schema lists |
 |---|---|---|
@@ -37,7 +37,6 @@ REQ-RUN-0386 own what they do.
 | `mcp_app` | boolean | `true`, `false` (default); `true` requires `mcp` true and `ui` other than `none` |
 | `port` | string | the TCP port of the generated daemon's endpoint; required unless `ui` is `none`; no default; a port listed in `docs/port-map.md` is refused ([REQ-RUN-0380](../REQ-RUN-0380/requirements.md)) |
 | `script_endpoints` | boolean | `true` (default), `false` |
-| `python_wheel` | boolean | `true`, `false` (default); `true` requires `script_endpoints` true |
 | licence | string | the licence of the generated project's crates; default `MIT` when the answers object does not supply it |
 
 What each option does to the rendered project is owned by
@@ -64,7 +63,7 @@ list keeps the v0.1 interface with sc-lint fixed.
 
 **Acceptance Criteria:**
 
-- [ ] A unit test under `tests/unit/` asserts that the top-level `properties` object has exactly ten keys: `db`, `mcp`, `cron`, `ui`, `mcp_app`, `port`, `script_endpoints`, `python_wheel`, the project-name key and the licence key (amended 2026-12-19, phase-j; amended 2026-12-23, phase-l). The schema version is the root keyword `x-schema-version` ([ADR-RUN-0401](architecture.md)), not a property, so the test also asserts that `x-schema-version` is an integer at the root of the schema and is not a key of `properties`. Amended 2026-12-08; amended 2026-12-19.
+- [ ] A unit test under `tests/unit/` asserts that the top-level `properties` object has exactly nine keys: `db`, `mcp`, `cron`, `ui`, `mcp_app`, `port`, `script_endpoints`, the project-name key and the licence key (amended 2026-12-19, phase-j; amended 2026-12-23 and 2026-12-24, phase-l). The schema version is the root keyword `x-schema-version` ([ADR-RUN-0401](architecture.md)), not a property, so the test also asserts that `x-schema-version` is an integer at the root of the schema and is not a key of `properties`. Amended 2026-12-08; amended 2026-12-19.
 
 ### Dependencies
 

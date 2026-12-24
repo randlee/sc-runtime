@@ -76,9 +76,9 @@ Monty hooks are the fast path; recompiling on every call wastes it. The cache be
 ## REQ-MINV-0003: Scripts call only registered host functions, which the invoker awaits without blocking
 
 **Status:** Proposed
-**Version:** 0.3.0
+**Version:** 0.4.0
 **Created:** 2026-12-06
-**Last Updated:** 2026-12-23
+**Last Updated:** 2026-12-24
 **Owner:** arch-ai
 
 ### Requirement Statement
@@ -87,7 +87,7 @@ Amended 2026-12-23 (phase-l, architect ruling pyr 3; ADR-RUN-0034 decision 9, ru
 
 **MUST statements:**
 
-- A Monty script MUST be able to call an async host function registered with `with_host_fn` by supplying its registered name and one JSON argument.
+- A Monty script MUST be able to call an async host function registered with `with_async_host_fn` by supplying its registered name and one JSON argument.
 - For a script call to a host function with no registered name, `MontyInvoker` MUST return `InvalidSpec` with the function name.
 - At a `FunctionCall`, `MontyInvoker` MUST await the host function outside the blocking worker.
 
@@ -97,7 +97,7 @@ Amended 2026-12-23 (phase-l, architect ruling pyr 3; ADR-RUN-0034 decision 9, ru
 
 ### Rationale
 
-Host functions the app registers give fast calls to other binaries and are denied by default (phase-h PRD section 2, Monty). Host functions are async (ADR-RUN-0034 decision 9, ruling R4): script endpoint host calls reach async storage code, and calling it with `block_on` would block a thread inside async code, which NFR-RUN-0002 and ADR-RUN-0011 forbid, so the invoker awaits the host function between Monty's start and resume steps instead, and resumes the script with its result.
+Host functions the app registers give fast calls to other binaries and are denied by default (phase-h PRD section 2, Monty). Host functions are async (ADR-RUN-0034 decision 9, ruling R4): script endpoint host calls reach async storage code, and calling it with `block_on` would block a thread inside async code, which NFR-RUN-0002 and ADR-RUN-0011 forbid, so the invoker awaits the host function between Monty's start and resume steps instead, and resumes the script with its result. Amended 2026-12-24 (architect ruling pyr, plan gate run-phase-l.32): async host functions are registered with `with_async_host_fn`; sync host functions stay `with_host_fn`.
 
 ### Success Criteria
 

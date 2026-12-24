@@ -286,3 +286,29 @@ Public storage items carry a `#[sc_lint(...)]` attribute naming their record (ph
 **Acceptance Criteria:**
 
 - [ ] sc-lint reports zero public sc-storage items without a record attribute.
+
+## REQ-STO-0107: sc-storage defines the raw SQL pair `SqlReader` and `SqlWriter`
+
+**Status:** Proposed
+**Version:** 0.1.0
+**Created:** 2026-12-24
+**Last Updated:** 2026-12-24
+**Owner:** pyr
+
+### Requirement Statement
+
+**MUST statements:**
+
+- sc-storage MUST define the trait `SqlReader`, whose `query` method runs raw SQL with positional parameters on a transaction handle and returns the result rows.
+- sc-storage MUST define the trait `SqlWriter`, whose `execute` method runs raw SQL with positional parameters on a transaction handle and returns the affected row count.
+
+### Rationale
+
+Owner ruling (Rand, 2026-12-24): "add to plan: Adding it to the sqlx adapter is small: query/execute on its transaction". ADR-RUN-0026, as amended 2026-12-24, puts one raw SQL pair in sc-storage so that application Rust code uses the same pair on every engine. The pair is a storage trait, so REQ-STO-0105 gives it its async form under `async` and its sync form under `sync`. A storage adapter may implement the pair: the SQLite adapter does (REQ-DBSQ-0101, re-exported by REQ-DBSQ-0021) and the sqlx adapters do (REQ-DBSX-0004). Created 2026-12-24 (architect ruling, pyr, plan gate run-phase-l.32).
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] sc-storage built with `--features async` exports `SqlReader` with an async `query` method and `SqlWriter` with an async `execute` method.
+- [ ] sc-storage built with `--no-default-features --features sync` exports `SqlReader` with a `query` method and `SqlWriter` with an `execute` method, both declared without `async`.

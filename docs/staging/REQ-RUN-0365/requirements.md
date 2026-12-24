@@ -1,9 +1,9 @@
 # Requirement: Options contract: the schema states conditional requirements between options
 
 **Status:** Active  
-**Version:** 1.2.0  
+**Version:** 1.3.0  
 **Created:** 2026-12-19  
-**Last Updated:** 2026-12-23  
+**Last Updated:** 2026-12-24  
 **Owner:** Rand Lee  
 
 ---
@@ -23,7 +23,7 @@ The schema states the `cron` conditional requirement with the `if` and
 Amended 2026-12-23 (phase-l, architect ruling pyr 1): the two `mcp_app`
 rules moved verbatim to [REQ-RUN-0391](../REQ-RUN-0391/requirements.md), and
 the schema states the `python_wheel` rule of
-[REQ-RUN-0386](../../requirements.md) with `if` and `then`.
+[REQ-RUN-0386](../../requirements.md) with `if` and `then`. Amended 2026-12-24 (phase-l, architect ruling pyr, plan gate run-phase-l.32): the `python_wheel` rule is dropped because `python_wheel` is deferred with REQ-RUN-0386 and sprint wh; the only refused combination left is `cron` `true` with `db` not `sqlite`, `sqlite-postgres` or `sqlite-mysql`.
 The `port` conditional requirement (required unless `ui` is `none`) is
 stated by [REQ-RUN-0380](../REQ-RUN-0380/requirements.md), which owns the `port` answer.
 
@@ -31,7 +31,6 @@ stated by [REQ-RUN-0380](../REQ-RUN-0380/requirements.md), which owns the `port`
 
 - For every conditional requirement between options, the schema MUST state that requirement.
 - The schema MUST reject an answers object whose `cron` is `true` and whose `db` is not `sqlite`, `sqlite-postgres` or `sqlite-mysql`.
-- The schema MUST reject an answers object whose `python_wheel` is `true` and whose `script_endpoints` is `false`.
 
 ### Rationale
 
@@ -44,7 +43,6 @@ disagree on.
 **Acceptance Criteria:**
 
 - [ ] A unit test under `tests/unit/` validates answers objects with `cron` `true` against the schema: validation fails when `db` is `none`, `postgres` or `mysql`, and succeeds when `db` is `sqlite`, `sqlite-postgres` or `sqlite-mysql`. Amended 2026-12-08.
-- [ ] A unit test under `tests/unit/` validates answers objects with `python_wheel` `true` against the schema: validation fails when `script_endpoints` is `false`, and succeeds when `script_endpoints` is `true`. Added 2026-12-23 (phase-l).
 
 ### Dependencies
 
