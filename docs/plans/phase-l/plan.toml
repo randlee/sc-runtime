@@ -18,10 +18,11 @@ feature = "run-6e04"
 
 # Review mode per wave (Rand 15 Dec): aggressive first, normal between, conservative last.
 [waves]
-1 = { title = "sc-script core and Monty host API", review = "aggressive" }
-2 = { title = "Python bridge: process-per-call, worker pools, helper, pytest", review = "normal" }
-3 = { title = "template script_endpoints: Monty and Python examples, sc-observability logging", review = "conservative" }
-4 = { title = "consumer wheel (pyo3/maturin)", review = "conservative" }
+1 = { title = "foundations: monty-invoke async host fns, sc-command access mode", review = "aggressive" }
+2 = { title = "sc-script core and Monty runner", review = "aggressive" }
+3 = { title = "Python bridge, helper and pytest", review = "normal" }
+4 = { title = "template script_endpoints: Monty and Python examples, sc-observability logging", review = "conservative" }
+5 = { title = "consumer wheel (pyo3/maturin)", review = "conservative" }
 
 # Level f = runl (luna), n = runt (terra), h = runs (sol); apyr takes any level.
 [devs]
@@ -56,61 +57,94 @@ targets = []
 # git log --diff-filter=D on the touched paths: no removed script-endpoint code.
 # ---------------------------------------------------------------------------
 
+# Records pass 1 rulings: docs/plans/phase-l/rulings-pass1.md (R1-R13).
+
 [[tracks]]
-id = "core"
+id = "monty-async"
 wave = 1
-crate = "sc-script"
-owned = ["crates/sc-script/Cargo.toml", "crates/sc-script/src/lib.rs", "crates/sc-script/src/host.rs", "crates/sc-script/src/endpoint.rs", "crates/sc-script/src/monty.rs", "crates/sc-script/src/testing.rs", "crates/sc-script/tests/monty_*.rs", "Cargo.toml"]
-records = "docs/sc-script/"
-record_ids = ["REQ-SCR-0001","REQ-SCR-0002","REQ-SCR-0003","REQ-SCR-0004","REQ-SCR-0005","REQ-SCR-0006","REQ-SCR-0010","REQ-SCR-0011","ADR-RUN-0034","REQ-RUN-0001","REQ-RUN-0005","ADR-RUN-0003"]
+crate = "monty-invoke"
+owned = ["crates/monty-invoke/**", "boundaries/monty-invoke/**"]
+records = "docs/monty-invoke/"
+record_ids = ["REQ-MINV-0003", "REQ-MINV-0004", "NFR-RUN-0002", "ADR-RUN-0011", "ADR-RUN-0034"]
 items = [
-  "ScriptHost trait: named stores (typed CRUD + named parameterised SQL in one transaction), config get/set by access level, log with request id + trace context (ANC-004/005/011/012/013)",
-  "Script::{monty,python}(path) + ScriptEndpoint<Req,Resp> registered through Ops::add on CLI/HTTP/MCP (ANC-003)",
-  "Monty runner: host API exposed as monty host fns over MontyInvoker; per-endpoint timing, concurrency cap, timeout/cancel, content-hash hot reload behind scripts.reload (ANC-014/015)",
-  "access mode read-only|read-write per endpoint (default read-only), host-enforced, exposed in op metadata on CLI/HTTP/MCP (ANC-021)",
-  "sc_script::testing: Rust contract helper with an in-memory ScriptHost, reusable after a port to Rust (ANC-006/007)",
+  "async host functions: at a Monty FunctionCall the invoker leaves the blocking worker, awaits the async host fn, then resumes (engine.rs:58-111 start/resume loop); no block_on (R4)",
+  "deadline and cancel checked at each step and host call (REQ-MINV-0004); allowed_dependents += sc-script",
 ]
 needs = []
 
 [[tracks]]
-id = "python-bridge"
+id = "command"
+wave = 1
+crate = "sc-command"
+owned = ["crates/sc-command/**", "boundaries/sc-command/**"]
+records = "docs/sc-command/"
+record_ids = ["REQ-CMD-0012", "REQ-CMD-0017", "NFR-CMD-0002", "ADR-CMD-0002"]
+items = [
+  "optional access mode on an operation, published as MCP readOnlyHint and OpenAPI x-access-mode; existing ops unchanged; no registry (R6, ANC-021)",
+  "allowed_dependents += sc-script",
+]
+needs = []
+
+[[tracks]]
+id = "core"
 wave = 2
+crate = "sc-script"
+owned = ["crates/sc-script/Cargo.toml", "crates/sc-script/src/lib.rs", "crates/sc-script/src/error.rs", "crates/sc-script/src/host.rs", "crates/sc-script/src/endpoint.rs", "crates/sc-script/src/monty.rs", "crates/sc-script/src/testing.rs", "crates/sc-script/tests/monty_*.rs", "boundaries/sc-script/**", "boundaries/sc-storage/**", "Cargo.toml", "Justfile"]
+records = "docs/sc-script/"
+record_ids = ["REQ-SCR-0001","REQ-SCR-0002","REQ-SCR-0003","REQ-SCR-0004","REQ-SCR-0005","REQ-SCR-0006","REQ-SCR-0010","REQ-SCR-0011","ADR-RUN-0034","REQ-RUN-0001","REQ-RUN-0005","ADR-RUN-0003","NFR-RUN-0009","REQ-RT-0027"]
+items = [
+  "ScriptError, the crate's one error enum (R10)",
+  "async ScriptHost trait: named stores (Reader ops; atomic transaction(steps) of typed CRUD + named-query steps), config get/set by access level, log with request id + trace context (R1-R3, ANC-004/005/011/012/013)",
+  "registration: Script::{monty,python}(path), ScriptEndpoint<Req,Resp> with Surfaces and access mode, over Ops::add (R5/R6, ANC-003/021)",
+  "Monty runner over monty-invoke async host fns; per-endpoint timing, concurrency cap, timeout <= HANDLER_TIMEOUT, cancel on handler drop, content-hash hot reload behind scripts.reload (R7, ANC-014/015)",
+  "access mode enforcement in the host wrapper: write steps and config set fail typed for read-only calls (ANC-021)",
+  "sc_script::testing: in-memory ScriptHost + shared case table (named queries stubbed) (ANC-006/007)",
+  "boundary manifest boundaries/sc-script; sc-storage allowed_dependents += sc-script",
+]
+needs = [{ track = "monty-async", item = "async host functions" }, { track = "command", item = "access mode on Ops" }]
+
+[[tracks]]
+id = "python-bridge"
+wave = 3
 crate = "sc-script"
 owned = ["crates/sc-script/src/python/**", "crates/sc-script/tests/python_*.rs"]
 records = "docs/sc-script/"
-record_ids = ["REQ-SCR-0007","REQ-SCR-0008","REQ-SCR-0011","ADR-RUN-0034"]
+record_ids = ["REQ-SCR-0001","REQ-SCR-0005","REQ-SCR-0006","REQ-SCR-0007","REQ-SCR-0008","REQ-SCR-0011","ADR-RUN-0034","REQ-RUN-0701"]
 items = [
-  "JSON-lines protocol over stdin/stdout: request, host call/reply, log, result, error (ANC-008)",
-  "process-per-call and named worker pools (shared default + per-endpoint, configurable size), one request per worker; pools separated by access mode (ANC-008/015/021)",
-  "environment: uv default (scripts/pyproject.toml + uv.lock), interpreter/command override (ANC-009)",
+  "JSON-RPC 2.0 framed as JSON lines over stdin/stdout: request, host call/reply, log, result, error (R9, ANC-008)",
+  "process per call and named worker pools (shared default + per-endpoint, configurable size), one request per worker, pools separated by access mode (ANC-008/015/021)",
+  "Python parity: timing, concurrency cap, timeout and cancel kill+replace the worker, hot reload restarts pooled workers on content-hash change (REQ-SCR-0005/0006)",
+  "environment: uv default (scripts/pyproject.toml + uv.lock), interpreter/command override (ANC-009); no tempfile ancestry in the daemon (REQ-RUN-0701)",
 ]
-needs = [{ track = "core", item = "ScriptHost trait and ScriptEndpoint registration" }]
+needs = [{ track = "core", item = "ScriptHost, ScriptEndpoint registration" }]
 
 [[tracks]]
 id = "python-helper"
-wave = 2
+wave = 3
 crate = "sc-script (python package)"
 owned = ["crates/sc-script/python/**"]
 records = "docs/sc-script/"
-record_ids = ["REQ-SCR-0009"]
+record_ids = ["REQ-SCR-0009", "REQ-RUN-0004"]
 items = [
-  "pure-Python sc_runtime helper: host calls (stores, sql, config, log) over the protocol (ANC-010)",
-  "pytest fixtures: fake host with deterministic stores/config/log capture, same contract as sc_script::testing (ANC-006/020)",
+  "pure-Python sc_runtime helper: host calls (stores, transaction, named queries, config, log) over JSON-RPC (ANC-010)",
+  "pytest fixtures: fake host, same case table as sc_script::testing, named queries stubbed (ANC-006/020); root just test runs this suite (R11)",
 ]
-needs = [{ track = "core", item = "ScriptHost method set (the host-call vocabulary)" }]
+needs = [{ track = "core", item = "ScriptHost method set (host-call vocabulary)" }]
 
 [[tracks]]
 id = "template"
-wave = 3
+wave = 4
 crate = "template"
-owned = ["template/cargo-generate.toml", "template/crates/daemon/src/scripts.rs", "template/crates/daemon/tests/scripts_*.rs", "template/scripts/**", "template/schema/**", "wizard/fixtures/**", "tests/generation/**"]
+owned = ["template/**", "wizard/**", "tests/generation/**", ".github/workflows/template*.yml"]
 records = "docs/requirements.md"
-record_ids = ["REQ-RUN-0385","REQ-RUN-0387","REQ-RUN-0366","REQ-RUN-0302"]
+record_ids = ["REQ-RUN-0385","REQ-RUN-0387","REQ-RUN-0366","REQ-RUN-0302","REQ-SCR-0009","REQ-RUN-0201","REQ-RUN-0301","REQ-RUN-0304","REQ-RUN-0307","REQ-RUN-0338","REQ-RUN-0341","REQ-RUN-0342","REQ-RUN-0344","REQ-RUN-0345","REQ-RUN-0346","REQ-RUN-0354","REQ-RUN-0357","REQ-RUN-0364","REQ-RUN-0368","REQ-RUN-0369","REQ-RUN-0370","REQ-RUN-0401","REQ-RUN-0402","REQ-RUN-0403","REQ-RUN-0503","REQ-RUN-0601","REQ-RUN-0701","ADR-RUN-0032","ADR-RUN-0303","NFR-RUN-0006","NFR-RUN-0201","NFR-RUN-0202"]
 items = [
-  "answer script_endpoints (default true) (ANC-016)",
-  "daemon ScriptHost impl over the generated store adaptor, sc-config and sc-observability",
-  "Monty and Python example endpoints (CRUD + custom query + config), each logging through sc-observability (ANC-018/019/020)",
-  "example tests: Monty, pytest and the Rust contract helper (ANC-006)",
+  "answer script_endpoints (default true) in cargo-generate.toml, wizard/answers.schema.json, wizard pages; fixtures incl. script_endpoints=false; no schema version bump (additive with default) (ANC-016)",
+  "script ops as ordinary ops: api-types Req/Resp + name constants + descriptions + clap Args; service fn runs the script through the service's ScriptHost impl; daemon registers with Surfaces; api/*.json regenerated (R5)",
+  "named queries written per engine in the generated store crate (R2); ADR-RUN-0032 justification recorded in the bead",
+  "Monty and Python examples: config + logging always, CRUD + named query when db != none; each logs through sc-observability (R8, ANC-018/019/020)",
+  "tests: in-process (no CLI binary), DaemonFixture root, Monty + pytest (sc-lint entry scripts) + Rust contract test (R11, NFR-RUN-0201/0202)",
+  "CI: sc-script resolved from the checkout, uv in template CI; generated just test runs pytest",
 ]
 needs = [
   { track = "core", item = "ScriptHost, ScriptEndpoint, sc_script::testing" },
@@ -120,12 +154,21 @@ needs = [
 
 [[tracks]]
 id = "wheel"
-wave = 4
+wave = 5
 crate = "template (consumer wheel crate)"
-owned = ["template/crates/pyext/**"]
+owned = ["template/**", "wizard/**", "tests/generation/**", ".github/workflows/template*.yml"]
 records = "docs/requirements.md"
-record_ids = ["REQ-RUN-0386","REQ-RUN-0366"]
+record_ids = ["REQ-RUN-0386","REQ-RUN-0366","REQ-RUN-0360","REQ-RUN-0365","REQ-RUN-0301","REQ-RUN-0354"]
 items = [
-  "optional python_wheel answer (default false):  pyo3/maturin wheel crate so Python scripts call ported Rust functions, built with uv; follows crates/sc-config-py (ANC-007/010)",
+  "python_wheel answer (default false, rejected unless script_endpoints) in cargo-generate.toml, schema if/then, wizard; fixtures python_wheel=true and refused combination",
+  "template/crates/pyext pyo3/maturin wheel built with uv, licence from the answer; scripts/pyproject.toml imports it; CI maturin for python_wheel fixtures (ANC-007/010)",
 ]
 needs = [{ track = "template", item = "script_endpoints scaffold and scripts/pyproject.toml" }]
+
+# Records pass 1 (pyr): 159 record files read in 4 slices (~308 records).
+# Findings: ~45 gaps/contradictions; main ones: transaction-per-call vs rerun/
+# single writer, block_on in host fns, daemon reaching stores, unowned schema/
+# wizard/CI/boundary/sc-command files, Python parity of timeout/reload, db=none,
+# missing ADR-RUN-0034 section (fixed 0526227). Fixes: rulings R1-R13, two new
+# wave-1 tracks (monty-async, command), ownership widened, ~20 record
+# amendments via req-author. ADR-RUN-0034 ratification: owner decision bead.
