@@ -117,7 +117,7 @@ needs = [
 id = "wheel"
 wave = 4
 crate = "template (consumer wheel crate)"
-owned = ["template/crates/pyext/**", "template/scripts/pyproject.toml"]
+owned = ["template/crates/pyext/**"]
 records = "docs/template/"
 items = [
   "optional pyo3/maturin wheel crate so Python scripts call ported Rust functions, built with uv; follows crates/sc-config-py (ANC-007/010)",
