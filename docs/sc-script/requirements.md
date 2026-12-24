@@ -307,7 +307,7 @@ Easy test support is an MVP goal: "and setting up easy test support is a mvp goa
 ## REQ-SCR-0011: A script endpoint is `read-only` unless registered otherwise
 
 **Status:** Proposed
-**Version:** 0.6.0
+**Version:** 0.7.0
 **Created:** 2026-12-23
 **Last Updated:** 2026-12-24
 **Owner:** pyr
@@ -320,7 +320,7 @@ Easy test support is an MVP goal: "and setting up easy test support is a mvp goa
 
 ### Rationale
 
-Rand asked for read-only and read-write calls (ANC-021: "can you set up the concept of 'read-only' workers/calls? ... users could log-in as reader or editor. Identifying workers as read-only/read-write would make enforcement much easier."). Owner ruling, Rand 2026-12-24: "read-only refers to what resources a worker is supplied." Amended 2026-12-24 by the owner's recut 3 (Rand: "you simply get a read-only db-connection or a read-write db-connection. Done. the more code you write, the more restrictions you add and the less flexable/usable the resulting product is."): sc-script makes no access checks. A Python call of a `read-only` endpoint gets the read-only connection the application supplies (REQ-SCR-0016), and read-only means that connection itself is read-only: SQLite `query_only`, or a Postgres or MySQL role with only read privileges, so the server refuses writes with no SQL parsing and no guard. For Monty, the application chooses which host functions to register. The mode is published in the op metadata (REQ-SCR-0013), so a later HTTP or MCP session layer can enforce reader and editor logins (ANC-022: "Auth is later phase."). Earlier statements on store handles, `Editor` refusal and handle lifetime are withdrawn.
+Rand asked for read-only and read-write calls (ANC-021: "can you set up the concept of 'read-only' workers/calls? ... users could log-in as reader or editor. Identifying workers as read-only/read-write would make enforcement much easier."). Owner ruling, Rand 2026-12-24: "read-only refers to what resources a worker is supplied." Amended 2026-12-24 by the owner's recut 3 (Rand: "you simply get a read-only db-connection or a read-write db-connection. Done. the more code you write, the more restrictions you add and the less flexable/usable the resulting product is."): sc-script makes no access checks. A Python call of a `read-only` endpoint gets the read-only connection the application supplies (REQ-SCR-0016), and read-only means that connection itself is read-only: SQLite opened with `mode=ro`, or a Postgres or MySQL role with only read privileges, so the server refuses writes with no SQL parsing and no guard. For Monty, the application chooses which host functions to register. The mode is published in the op metadata (REQ-SCR-0013), so a later HTTP or MCP session layer can enforce reader and editor logins (ANC-022: "Auth is later phase."). Earlier statements on store handles, `Editor` refusal and handle lifetime are withdrawn.
 
 ### Success Criteria
 
@@ -331,7 +331,7 @@ Rand asked for read-only and read-write calls (ANC-021: "can you set up the conc
 ## REQ-SCR-0012: Monty script calls are time-limited and cancellable
 
 **Status:** Proposed
-**Version:** 0.5.0
+**Version:** 0.6.0
 **Created:** 2026-12-23
 **Last Updated:** 2026-12-24
 **Owner:** pyr
@@ -349,7 +349,7 @@ Rand asked for read-only and read-write calls (ANC-021: "can you set up the conc
 
 ### Rationale
 
-The phase-l intent applies timeout and cancel to script endpoints. The call timeout is set per endpoint with `ScriptEndpoint::timeout(Duration)`; when unset it is `DEFAULT_TIMEOUT`, 10 seconds, and there is no registration-time limit (architect ruling, pyr, 2026-12-24). A caller's cancel and the transport's handler timeout both drop the handler future; on that drop a Monty call stops at its next step or host call. Created 2026-12-23 in phase-l (records pass 1, ruling R7) from the timeout and cancel statements of REQ-SCR-0005. Amended 2026-12-24 (owner, embedded Python): owner ruling 5 (Rand, 2026-12-24): a Python script call runs embedded on a pool thread that cannot be stopped safely, so at its deadline the caller gets a timeout error and the thread runs to completion (REQ-SCR-0007); there is no Python worker to kill or replace. Amended 2026-12-24 by architect ruling (pyr, 2026-12-24) under the owner's principle (Rand, 2026-12-24: "you don't need to write wrappers for everything. you act like this is a plug-in." and "the more code you write, the more restrictions you add and the less flexable/usable the resulting product is."): the registration limit on the call timeout (ruling R15) is dropped; a call timeout above the transport's handler timeout simply never takes effect.
+The phase-l intent applies timeout and cancel to script endpoints. The call timeout is set per endpoint with `ScriptEndpoint::timeout(Duration)`; when unset it is `DEFAULT_TIMEOUT`, 10 seconds, and there is no registration-time limit (architect ruling, pyr, 2026-12-24). Monty enforces its own duration limit: monty-invoke sets `ResourceLimits::max_feed_duration` from the job deadline, so a pure-compute Monty loop that makes no host call is also stopped at the call timeout. A caller's cancel and the transport's handler timeout both drop the handler future; on that drop a Monty call stops at its next step or host call. Created 2026-12-23 in phase-l (records pass 1, ruling R7) from the timeout and cancel statements of REQ-SCR-0005. Amended 2026-12-24 (owner, embedded Python): owner ruling 5 (Rand, 2026-12-24): a Python script call runs embedded on a pool thread that cannot be stopped safely, so at its deadline the caller gets a timeout error and the thread runs to completion (REQ-SCR-0007); there is no Python worker to kill or replace. Amended 2026-12-24 by architect ruling (pyr, 2026-12-24) under the owner's principle (Rand, 2026-12-24: "you don't need to write wrappers for everything. you act like this is a plug-in." and "the more code you write, the more restrictions you add and the less flexable/usable the resulting product is."): the registration limit on the call timeout (ruling R15) is dropped; a call timeout above the transport's handler timeout simply never takes effect.
 
 ### Success Criteria
 
@@ -441,7 +441,7 @@ Amended 2026-12-24 (owner, embedded Python): owner ruling 7 (Rand, 2026-12-24): 
 ## REQ-SCR-0016: A Python script function gets its input, a database connection and the app objects
 
 **Status:** Proposed
-**Version:** 0.4.0
+**Version:** 0.5.0
 **Created:** 2026-12-24
 **Last Updated:** 2026-12-24
 **Owner:** pyr
@@ -456,16 +456,16 @@ Amended 2026-12-24 (owner, embedded Python): owner ruling 7 (Rand, 2026-12-24): 
 
 ### Rationale
 
-Amended 2026-12-24 by the owner's recut 3 (Rand: "you simply get a read-only db-connection or a read-write db-connection. Done. the more code you write, the more restrictions you add and the less flexable/usable the resulting product is."), ruling 1: `input` is the call's JSON input, `conn` is a plain database connection on which the script runs raw SQL freely, including its own transactions, and `objects` are the app objects (REQ-SCR-0015). There is no `ctx`, no `Reader` or `Editor` wrapper, no store lookup by name, no batch transaction API, no handle-lifetime rule and no access check in sc-script. Ruling 2: read-only means the connection itself is read-only (SQLite `query_only`, or a Postgres or MySQL read-only role); there is no parsing and no guard. On Postgres and MySQL the connection comes from sqlx, whose raw query and execute are REQ-DBSX-0004. Python scripts are trusted code (REQ-SCR-0007). Amended 2026-12-24 by architect ruling (pyr, 2026-12-24) under the owner's principle (Rand, 2026-12-24: "you don't need to write wrappers for everything. you act like this is a plug-in." and "the more code you write, the more restrictions you add and the less flexable/usable the resulting product is."): read-only and read-write behaviour is tested on the template's SQLite fixture; on Postgres and MySQL read-only comes from a database role the application configures, which the template documents and does not test.
+Amended 2026-12-24 by the owner's recut 3 (Rand: "you simply get a read-only db-connection or a read-write db-connection. Done. the more code you write, the more restrictions you add and the less flexable/usable the resulting product is."), ruling 1: `input` is the call's JSON input, `conn` is a plain database connection on which the script runs raw SQL freely, including its own transactions, and `objects` are the app objects (REQ-SCR-0015). There is no `ctx`, no `Reader` or `Editor` wrapper, no store lookup by name, no batch transaction API, no handle-lifetime rule and no access check in sc-script. Ruling 2: read-only means the connection itself is read-only ; there is no parsing and no guard. Python scripts are trusted code (REQ-SCR-0007). Amended 2026-12-24 by architect ruling (pyr, 2026-12-24) under the owner's principle (Rand, 2026-12-24: "you don't need to write wrappers for everything. you act like this is a plug-in." and "the more code you write, the more restrictions you add and the less flexable/usable the resulting product is."): read-only and read-write behaviour is tested on the template's SQLite fixture; on Postgres and MySQL read-only comes from a database role the application configures, which the template documents and does not test. Amended 2026-12-24 by architect ruling (pyr, 2026-12-24, reversible, to be reported to Rand) under the owner's principle (Rand, 2026-12-24: "you simply get a read-only db-connection or a read-write db-connection. Done" and "you don't need to write wrappers for everything"): `conn` is a real driver connection the application opens itself in Python; sc-script and the template add no Rust bridge or wrapper. On SQLite the template opens stdlib `sqlite3.connect("file:<db>?mode=ro", uri=True)` for `read-only` endpoints and a normal connection with WAL and `busy_timeout` for `read-write` endpoints, so `BEGIN`, `UPDATE` and `COMMIT` work natively. On Postgres and MySQL the application passes a driver connection, such as psycopg or PyMySQL, opened with a read-only role URL; this is documented and build-only. Script code is never rerun: the transaction reruns of REQ-STO-0104 apply only to Rust closures.
 
 ### Success Criteria
 
 **Acceptance Criteria:**
 
 - [ ] A Python script endpoint's `handle(input, conn, objects)` receives the JSON input, a connection and the app objects.
-- [ ] On the template's SQLite fixture, a `read-only` endpoint's script runs `SELECT` on `conn` successfully and its `UPDATE` fails with SQLite's read-only error.
+- [ ] On the template's SQLite fixture, a `read-only` endpoint's script runs a `SELECT` on `conn` successfully, and then an `UPDATE` on the same `conn` fails with SQLite's error "attempt to write a readonly database".
 - [ ] On the template's SQLite fixture, a `read-write` endpoint's script runs `BEGIN`, an `UPDATE` and `COMMIT` on `conn`, and the change is stored.
-- [ ] The template's documentation tells the application to give the read-only connection a Postgres or MySQL role holding only read privileges.
+- [ ] The template's documentation tells the application to open the read-only Postgres or MySQL driver connection with a URL whose role holds only read privileges.
 
 ## REQ-SCR-0017: App data registered for scripts carries a mutating flag and a unique name
 
