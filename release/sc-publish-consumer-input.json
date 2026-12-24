@@ -231,6 +231,12 @@
     }
   ],
   "channels": {
+    "npm": {
+      "workflow": "npm-publish.yml",
+      "dispatch_inputs": {
+        "dry_run": "false"
+      }
+    },
     "pypi": {
       "workflow": "pypi-publish.yml",
       "dispatch_inputs": {

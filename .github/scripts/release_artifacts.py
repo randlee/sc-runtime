@@ -179,9 +179,8 @@ def cmd_public_registry_check_plan(args: argparse.Namespace) -> int:
                 manifest["channel_contracts"], "pypi", distribution["name"], args.version
             )
         )
-    if "npm" in manifest["channels"]:
-        for package in manifest["npm_packages"]:
-            checks.extend(_public_registry_checks(manifest["channel_contracts"], "npm", package["name"], args.version))
+    for package in manifest.get("npm_packages", []):
+        checks.extend(_public_registry_checks(manifest["channel_contracts"], "npm", package["name"], args.version))
     print(json.dumps({"checks": checks}, separators=(",", ":")))
     return 0
 

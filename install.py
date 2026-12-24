@@ -333,8 +333,8 @@ def load_install_values(path: Path) -> dict[str, object]:
     # Channels are opt-in: a consumer declares only the post-release channels
     # it actually publishes to, and only declared channels render a table.
     channels = _require_mapping(values.get("channels"), "channels")
-    if "npm" in channels and not npm_packages:
-        raise argparse.ArgumentTypeError("channels.npm requires npm_packages")
+    if bool(npm_packages) != ("npm" in channels):
+        raise argparse.ArgumentTypeError("npm_packages and channels.npm must be declared together")
     unknown_channels = sorted(set(channels) - set(CHANNEL_NAMES))
     if unknown_channels:
         raise argparse.ArgumentTypeError(
