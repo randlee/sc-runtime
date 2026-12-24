@@ -12,7 +12,11 @@ mod common;
 mod mysql;
 #[cfg(feature = "postgres")]
 mod postgres;
+#[cfg(any(feature = "mysql", feature = "postgres"))]
+mod raw;
 #[cfg(feature = "mysql")]
 pub use mysql::{MySqlStore, MySqlTx};
 #[cfg(feature = "postgres")]
 pub use postgres::{PostgresStore, PostgresTx};
+#[cfg(any(feature = "mysql", feature = "postgres"))]
+pub use raw::{SqlReader, SqlWriter};

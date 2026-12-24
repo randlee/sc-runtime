@@ -12,6 +12,10 @@ const CREATE_STATEMENTS: &[&str] = &[
 const NARROW_SQL: &str = "CREATE TABLE narrow_numbers (id SERIAL PRIMARY KEY, small SMALLINT NOT NULL, ratio REAL NOT NULL)";
 // The generated key cannot be read back as i64, so insert must fail and leave no row.
 const UNREADABLE_GENERATED_KEY_SQL: &str = "CREATE TABLE conformance_generated (id TEXT PRIMARY KEY DEFAULT 'not-a-number', label TEXT NOT NULL)";
+const RAW_INSERT_ITEM: &str =
+    "INSERT INTO conformance_items (id, label, score, ratio) VALUES ($1, $2, $3, $4)";
+const RAW_SET_LABEL: &str = "UPDATE conformance_items SET label = $1 WHERE id = $2";
+const RAW_SELECT_ITEM: &str = "SELECT id, label, score, ratio FROM conformance_items WHERE id = $1";
 fn fresh_database_name(prefix: &str) -> String {
     static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     format!(
