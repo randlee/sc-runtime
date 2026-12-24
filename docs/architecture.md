@@ -135,10 +135,11 @@ workspace-internal edges and the forbidden edges.
 | `sc-cron` | MUST: `sc-invoke` ([ADR-RUN-0025](architecture.md)); registry `sc-observability-types`; `sc-storage` with its `async` cargo feature for the schedule store (PRD-CRON-2); TEMPORARY `sc-command` at the shared workspace version, defaults off/no features, for the contract (ADR-RUN-0017) | `sc-config`, `sc-transport`, `sc-runtime`, `sc-runtime-db-sqlite` as a normal dependency (dev-dependencies for tests are permitted, [REQ-CRON-0101](sc-cron/requirements.md)), `sc-observability`, `sc-observability-otlp`. `sqlx` is absent and is checked with `cargo tree` |
 | `sc-invoke` | none; its dependencies are crates.io only (`async-trait`, `process-wrap`, `serde`, `serde_json`, `tokio`, `tokio-util`). Allowed dependents: `sc-cron`, `monty-invoke` | none declared (`forbidden_edges = []` in `boundaries/sc-invoke/sc-invoke.toml`) |
 | `monty-invoke` | MUST: `sc-invoke` ([ADR-RUN-0025](architecture.md)) | none declared (`forbidden_edges = []` in `boundaries/monty-invoke/monty-invoke.toml`) |
+| `sc-script` | MUST: `sc-command`, `monty-invoke`, `sc-storage` and `sc-observability-types` ([ADR-RUN-0034](architecture.md)) | `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-runtime`, `sc-cron`. `pyo3` is absent and is checked with `cargo tree` (Python is never embedded, ADR-RUN-0034) |
 | `sc-runtime-desktop` | MUST: `sc-transport` and `sc-command` with default features; crates.io `tauri` 2. Allowed normal dependent: the generated `desktop` crate only; the generated `daemon` crate takes it as a dev-dependency (ADR-RUN-0303 point 9) | `sc-runtime` as a normal dependency (a dev-dependency for its tests is permitted) |
 
-`sc-observability-types` is allowed on `sc-command`, `sc-runtime`, and
-`sc-cron`; command temporarily owns the contract and runtime/cron construct canonical events from the published values.
+`sc-observability-types` is allowed on `sc-command`, `sc-runtime`,
+`sc-cron` and `sc-script`; command temporarily owns the contract and runtime/cron construct canonical events from the published values.
 The table lists the full forbidden-edge policy. Manifest `forbidden_edges`
 list only targets that are workspace members in that crate's lint tree;
 crates.io names and other non-member targets are enforced by criterion 2 of
@@ -146,10 +147,10 @@ crates.io names and other non-member targets are enforced by criterion 2 of
 crates.io edge, so direct-depth cargo-tree checks prove `sc-runtime` and
 `sc-cron` link the types crate but not the full logging runtime.
 `allowed_dependents` is empty for `sc-config-py`, `sc-runtime`,
-`sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `monty-invoke` and `sc-cron`; it is `sc-cron` and `monty-invoke` for `sc-invoke`, and `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx` and `sc-cron` for `sc-storage` (amended 2026-12-07, phase-h); it is `sc-config-py` only for
+`sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-cron` and `sc-script`; it is `sc-script` for `monty-invoke`; it is `sc-cron` and `monty-invoke` for `sc-invoke`, and `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-cron` and `sc-script` for `sc-storage` (amended 2026-12-07, phase-h; `sc-script` added 2026-12-23, phase-l, ADR-RUN-0034); it is `sc-config-py` only for
 `sc-config` ([ADR-CFG-0003](sc-config/architecture.md) decision 6), `sc-runtime` and
 `sc-runtime-desktop` for `sc-transport`, and `sc-runtime-desktop` plus, temporarily
-under ADR-RUN-0017, `sc-runtime` and `sc-cron` for `sc-command`. The
+under ADR-RUN-0017, `sc-runtime` and `sc-cron`, plus `sc-script`, for `sc-command`. The
 edge `sc-runtime` -> `sc-config` is absent. It is not an `allowed_dependents`
 entry. `boundaries/sc-runtime/sc-runtime.toml` lists it under `forbidden_edges`.
 `sc-runtime` does not depend on `sc-config` and does not load configuration
@@ -794,7 +795,7 @@ authorization remain binding; no hand-written workflow bypass is allowed.
 ## ADR-RUN-0003: Crate dependency graph and the `server` cargo feature
 
 **Status:** Active  
-**Version:** 0.3.0  
+**Version:** 0.4.0  
 **Decision Date:** 2026-09-19  
 Source: sc-runtime design, 2026-09-19: independent crates stated by the owner; the `sc-runtime-desktop` row is the owner's decision of 2026-12-19 ("new desktop crate adr approved", plan phase-j P8 and section 2); the `server` feature is stated in the design's repository layout. That the feature is off by default, the forbidden-edge lists, the testing rule in point 7 and the build-selection scope in point 8 are decided in this document  
 
@@ -828,20 +829,21 @@ as its own selection.
    | `sc-cron` | MUST: `sc-invoke` ([ADR-RUN-0025](architecture.md)); registry `sc-observability-types`; `sc-storage` with its `async` cargo feature for the schedule store (PRD-CRON-2); TEMPORARY `sc-command` at the shared workspace version, defaults off/no features, for the contract (ADR-RUN-0017) | `sc-config`, `sc-transport`, `sc-runtime`, `sc-runtime-db-sqlite` as a normal dependency (dev-dependencies for tests are permitted, [REQ-CRON-0101](sc-cron/requirements.md)), `sc-observability`, `sc-observability-otlp`. `sqlx` is absent and is checked with `cargo tree` |
    | `sc-invoke` | none; its dependencies are crates.io only (`async-trait`, `process-wrap`, `serde`, `serde_json`, `tokio`, `tokio-util`). Allowed dependents: `sc-cron`, `monty-invoke` | none declared (`forbidden_edges = []` in `boundaries/sc-invoke/sc-invoke.toml`) |
    | `monty-invoke` | MUST: `sc-invoke` ([ADR-RUN-0025](architecture.md)) | none declared (`forbidden_edges = []` in `boundaries/monty-invoke/monty-invoke.toml`) |
+   | `sc-script` | MUST: `sc-command`, `monty-invoke`, `sc-storage` and `sc-observability-types` ([ADR-RUN-0034](architecture.md)) | `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-runtime`, `sc-cron`. `pyo3` is absent and is checked with `cargo tree` (Python is never embedded, ADR-RUN-0034) |
    | `sc-runtime-desktop` | MUST: `sc-transport` and `sc-command` with default features; crates.io `tauri` 2. Allowed normal dependent: the generated `desktop` crate only; the generated `daemon` crate takes it as a dev-dependency (ADR-RUN-0303 point 9) | `sc-runtime` as a normal dependency (a dev-dependency for its tests is permitted) |
 
-`sc-observability-types` is allowed on `sc-command`, `sc-runtime`, and
-`sc-cron`; command temporarily owns the contract and runtime/cron construct canonical events from the published values.
+`sc-observability-types` is allowed on `sc-command`, `sc-runtime`,
+`sc-cron` and `sc-script`; command temporarily owns the contract and runtime/cron construct canonical events from the published values.
 The table lists the full forbidden-edge policy. Manifest `forbidden_edges`
 list only workspace-member targets in that lint tree; crates.io names use
 criterion 5 `cargo tree` checks (see sprint a-1 evidence). sc-lint 0.8.0
 cannot fail a crates.io edge, so direct-depth cargo-tree checks prove that
 `sc-runtime` and `sc-cron` contain the types crate but not the full runtime.
 `allowed_dependents` is empty for `sc-config-py`, `sc-runtime`,
-`sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `monty-invoke` and `sc-cron`; it is `sc-cron` and `monty-invoke` for `sc-invoke`, and `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx` and `sc-cron` for `sc-storage` (amended 2026-12-07, phase-h); it is `sc-config-py` only for
+`sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-cron` and `sc-script`; it is `sc-script` for `monty-invoke`; it is `sc-cron` and `monty-invoke` for `sc-invoke`, and `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-cron` and `sc-script` for `sc-storage` (amended 2026-12-07, phase-h; `sc-script` added 2026-12-23, phase-l, ADR-RUN-0034); it is `sc-config-py` only for
 `sc-config` ([ADR-CFG-0003](sc-config/architecture.md) decision 6), `sc-runtime` and
 `sc-runtime-desktop` for `sc-transport`, and `sc-runtime-desktop` plus, temporarily
-under ADR-RUN-0017, `sc-runtime` and `sc-cron` for `sc-command`. The
+under ADR-RUN-0017, `sc-runtime` and `sc-cron`, plus `sc-script`, for `sc-command`. The
 edge `sc-runtime` -> `sc-config` is absent. It is not an `allowed_dependents`
 entry. `boundaries/sc-runtime/sc-runtime.toml` lists it under `forbidden_edges`.
 

@@ -14,7 +14,7 @@
 
 ### Requirement Statement
 
-Member table. Amended 2026-10-25 ([ADR-RUN-0012](../../architecture.md)) and in phase-h ([ADR-RUN-0025](../../architecture.md), [ADR-RUN-0026](../../architecture.md)): `sc-storage`, `sc-runtime-db-sqlite`, `sc-invoke`, `monty-invoke` and `sc-cron` are members. Amended 2026-12-19 in phase-j: `sc-runtime-desktop` is a member (`docs/plans/phase-j/plan.md` sprint j-6, PRD-UI-01). Amended 2026-12-20 (decision run-phase-j.275, records follow `Cargo.toml`): `sc-record-attr`, `sc-runtime-db-sqlx` and `sc-cron-sqlite-tests` are members.
+Member table. Amended 2026-10-25 ([ADR-RUN-0012](../../architecture.md)) and in phase-h ([ADR-RUN-0025](../../architecture.md), [ADR-RUN-0026](../../architecture.md)): `sc-storage`, `sc-runtime-db-sqlite`, `sc-invoke`, `monty-invoke` and `sc-cron` are members. Amended 2026-12-19 in phase-j: `sc-runtime-desktop` is a member (`docs/plans/phase-j/plan.md` sprint j-6, PRD-UI-01). Amended 2026-12-23 in phase-l: `sc-script` is a member ([ADR-RUN-0034](../../architecture.md)). Amended 2026-12-20 (decision run-phase-j.275, records follow `Cargo.toml`): `sc-record-attr`, `sc-runtime-db-sqlx` and `sc-cron-sqlite-tests` are members.
 
 | Member path | Crate name | Purpose |
 |---|---|---|
@@ -27,6 +27,7 @@ Member table. Amended 2026-10-25 ([ADR-RUN-0012](../../architecture.md)) and in 
 | `crates/sc-runtime-db-sqlite` | `sc-runtime-db-sqlite` | rusqlite write actor (atm-core copy); SQLite adapter of `sc-storage` with raw SQL on its transaction |
 | `crates/sc-invoke` | `sc-invoke` | `Invoker` trait, registry, process and Python invokers |
 | `crates/monty-invoke` | `monty-invoke` | Monty invoker through the `Invoker` trait |
+| `crates/sc-script` | `sc-script` | script endpoints: typed registration over `sc_command::Ops::add`, the `ScriptHost` host API, in-process Monty and out-of-process Python ([ADR-RUN-0034](../../architecture.md)) |
 | `crates/sc-cron` | `sc-cron` | thin async scheduler: schedule table, due-time loop, six commands; runs jobs through registered invokers |
 | `crates/sc-config-py` | `sc-config-py` | Python binding of `sc-config`, shipped only as the `sc-config` wheel; [REQ-CFGPY-0001](../../sc-config-py/requirements.md) |
 | `crates/sc-record-attr` | `sc-record-attr` | no-op stand-in for the `sc_lint` record attribute until sc-lint-attributes ships it; the one proc-macro crate ([ADR-RUN-0001](../../architecture.md) point 4) |

@@ -353,7 +353,7 @@ test. Routing CI through the same recipes means a green local `just lint` and
 
 
 **Status:** Active  
-**Version:** 0.3.0  
+**Version:** 0.4.0  
 
 2026-10-31 amendment: ADR-RUN-0017 permits exactly cron -> command
 (defaults off/no features). All five SDK normal/build
@@ -388,10 +388,11 @@ forbidden edges. [ADR-RUN-0003](architecture.md) and the crate graph in
 | `sc-cron` | MUST: `sc-invoke` ([ADR-RUN-0025](architecture.md)); registry `sc-observability-types`; `sc-storage` with its `async` cargo feature for the schedule store (PRD-CRON-2); TEMPORARY `sc-command` at the shared workspace version, defaults off/no features, for the contract (ADR-RUN-0017) | `sc-config`, `sc-transport`, `sc-runtime`, `sc-runtime-db-sqlite` as a normal dependency (dev-dependencies for tests are permitted, [REQ-CRON-0101](sc-cron/requirements.md)), `sc-observability`, `sc-observability-otlp`. `sqlx` is absent and is checked with `cargo tree` |
 | `sc-invoke` | none; its dependencies are crates.io only (`async-trait`, `process-wrap`, `serde`, `serde_json`, `tokio`, `tokio-util`). Allowed dependents: `sc-cron`, `monty-invoke` | none declared (`forbidden_edges = []` in `boundaries/sc-invoke/sc-invoke.toml`) |
 | `monty-invoke` | MUST: `sc-invoke` ([ADR-RUN-0025](architecture.md)) | none declared (`forbidden_edges = []` in `boundaries/monty-invoke/monty-invoke.toml`) |
+| `sc-script` | MUST: `sc-command`, `monty-invoke`, `sc-storage` and `sc-observability-types` ([ADR-RUN-0034](architecture.md)) | `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-runtime`, `sc-cron`. `pyo3` is absent and is checked with `cargo tree` (Python is never embedded, ADR-RUN-0034) |
 | `sc-runtime-desktop` | MUST: `sc-transport` and `sc-command` with default features; crates.io `tauri` 2. Allowed normal dependent: the generated `desktop` crate only; the generated `daemon` crate takes it as a dev-dependency (ADR-RUN-0303 point 9) | `sc-runtime` as a normal dependency (a dev-dependency for its tests is permitted) |
 
 `sc-observability-types` is an allowed dependency of `sc-command`,
-`sc-runtime`, and `sc-cron`; the latter two import the temporary command
+`sc-runtime`, `sc-cron` and `sc-script`; `sc-runtime` and `sc-cron` import the temporary command
 contract and direct canonical values under ADR-RUN-0017. The full `sc-observability` runtime remains forbidden in
 every library crate.
 
@@ -402,9 +403,9 @@ so b-13's types-only rule is measured with direct-depth `cargo tree` checks
 for `sc-runtime` and `sc-cron`; each may print `sc-observability-types ` but
 must print no direct `sc-observability ` or `sc-observability-otlp ` line.
 `allowed_dependents` is `sc-config-py` only for `sc-config`; it is empty for
-`sc-config-py`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `monty-invoke` and `sc-cron`; it is `sc-cron` and `monty-invoke` for `sc-invoke`, and `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx` and `sc-cron` for `sc-storage` (amended 2026-12-07, phase-h); it is `sc-runtime` and
+`sc-config-py`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-cron` and `sc-script`; it is `sc-script` for `monty-invoke`; it is `sc-cron` and `monty-invoke` for `sc-invoke`, and `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-cron` and `sc-script` for `sc-storage` (amended 2026-12-07, phase-h; `sc-script` added 2026-12-23, phase-l, ADR-RUN-0034); it is `sc-runtime` and
 `sc-runtime-desktop` for `sc-transport`, and `sc-runtime-desktop` plus, temporarily
-under ADR-RUN-0017, runtime+cron for `sc-command` (`sc-runtime-desktop` amended 2026-12-19, phase-j, ADR-RUN-0003 0.2.0). The edge `sc-runtime` -> `sc-config` is absent, so it is not an
+under ADR-RUN-0017, runtime+cron, plus `sc-script`, for `sc-command` (`sc-runtime-desktop` amended 2026-12-19, phase-j, ADR-RUN-0003 0.2.0). The edge `sc-runtime` -> `sc-config` is absent, so it is not an
 `allowed_dependents` entry and it is a `forbidden_edges` entry
 `sc-runtime -> sc-config`. The measurement is the sprint a-1 evidence record
 for the other edges, and sprint a-5 for this absent edge.
@@ -436,7 +437,7 @@ lists `sc-runtime -> sc-config` under `forbidden_edges`.
 **MUST statements:**
 
 - The boundary manifests MUST encode exactly the edge table.
-- For each crate, the manifest's `allowed_dependencies` MUST list exactly the crates named in that crate's "Workspace crates it depends on" cell of the edge table and in the third-party list of that crate's requirement above.
+- For each crate, the manifest's `allowed_dependencies` MUST list exactly the union of the crates named in that crate's "Workspace crates it depends on" cell of the edge table with the third-party list of that crate's requirement above.
 
 ### Rationale
 
@@ -3411,3 +3412,90 @@ Phase-h removes code overall; the budgets keep each crate at its approved size (
 
 - [ ] A pull request one line over budget fails.
 - [ ] A pull request at exactly the budget passes.
+
+## REQ-RUN-0385: The script_endpoints template answer generates Monty and Python script endpoint examples
+
+**Status:** Proposed
+**Version:** 0.1.0
+**Created:** 2026-12-23
+**Last Updated:** 2026-12-23
+**Owner:** pyr
+
+### Requirement Statement
+
+**MUST statements:**
+
+- The template MUST offer the answer `script_endpoints` with the default `true`.
+- When `script_endpoints` is `true`, the generated project MUST contain one script endpoint example for each script kind.
+- Each script endpoint example MUST call the script example operations.
+
+### Rationale
+
+The owner accepted the template answer: "10. yes" (ANC-016). Monty is the preferred kind and needs solid examples: "We will want to use monty for end user as much as possible due to performance and memory and startup times.  make sure it is a first class citizen and we have solid monty examples." (ANC-018). Every example is delivered for both kinds: "Keep Monty-Python parity in anchors" (ANC-020).
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] Generating with default answers yields a project with a Monty script endpoint example and a Python script endpoint example.
+- [ ] Each script endpoint example performs a store CRUD operation, runs a named custom query and reads a config value.
+
+## REQ-RUN-0386: The python_wheel template answer generates a consumer pyo3 wheel crate
+
+**Status:** Proposed
+**Version:** 0.1.0
+**Created:** 2026-12-23
+**Last Updated:** 2026-12-23
+**Owner:** pyr
+
+### Requirement Statement
+
+**MUST statements:**
+
+- The template MUST offer the answer `python_wheel` with the default `false`.
+- The template MUST reject `python_wheel` set to `true` when `script_endpoints` is `false`.
+- When `python_wheel` is `true`, a Python script endpoint of the generated project MUST be able to import the wheel crate after `uv sync`.
+
+**MUST NOT statements:**
+
+- When `python_wheel` is `false`, the generated project MUST NOT contain any file that references maturin.
+
+### Rationale
+
+The owner approved both a Python helper and a consumer wheel: "we can do both in mvp if it doesn't take a lot of additional work" (ANC-010). The wheel lets Python scripts call Rust functions the consumer has ported, in line with "based on testing/requirements/performance, they will then rewrite the performance critical methods in rust." (ANC-007). It is opt-in so projects without it carry no native build dependency.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] Generating with default answers yields no wheel crate and no file that mentions maturin.
+- [ ] Generating with `script_endpoints` `false` and `python_wheel` `true` fails with an error naming `python_wheel`.
+- [ ] With `python_wheel` `true`, `uv sync` in the scripts directory builds the wheel crate, and a Python script endpoint imports it and calls one of its Rust functions.
+
+## REQ-RUN-0387: Generated script endpoint examples log through sc-observability and ship passing tests
+
+**Status:** Proposed
+**Version:** 0.1.0
+**Created:** 2026-12-23
+**Last Updated:** 2026-12-23
+**Owner:** pyr
+
+### Requirement Statement
+
+**MUST statements:**
+
+- Each script endpoint example MUST write a log record through sc-observability.
+- The generated project MUST include the script example tests for each script endpoint example.
+- The script example tests MUST pass in a newly generated project.
+
+### Rationale
+
+Easy test support is an MVP goal: "and setting up easy test support is a mvp goal." (ANC-006). The owner asked for a logging example: "we already have atm and sc-compose support for monty.  make sure we have a logging example w/ sc-observability using monty." (ANC-019). Both kinds get the same aids: "Keep Monty-Python parity in anchors" (ANC-020).
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] Calling each script endpoint example emits a log record carrying the request id through sc-observability.
+- [ ] The generated project contains a Monty test, a pytest test and a Rust contract test for the script endpoint examples.
+- [ ] `cargo test` and `uv run pytest` pass in a project generated with default answers.
