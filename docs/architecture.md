@@ -795,7 +795,7 @@ authorization remain binding; no hand-written workflow bypass is allowed.
 ## ADR-RUN-0034: Script endpoints: sc-script crate, typed shim, in-process Monty, out-of-process Python
 
 **Status:** Proposed  
-**Version:** 0.1.0  
+**Version:** 0.2.0  
 **Created:** 2026-12-23  
 **Last Updated:** 2026-12-23  
 **Owner:** pyr  
@@ -808,10 +808,12 @@ Source: the phase-l anchors (docs/plans/phase-l/anchors.json) and intent (docs/p
 **Architecture Decisions:**
 
 - ADR-RUN-0025 (sc-invoke and monty-invoke are general invocation crates)
+- ADR-RUN-0012 (single SQLite writer), ADR-RUN-0011 and NFR-RUN-0002 (no blocking in async code), ADR-RUN-0008 (standard tools), ADR-RUN-0006 and NFR-RUN-0009 (one error enum per crate)
+- REQ-STO-0104 (rerunnable storage transactions), NFR-RUN-0204 (no portable query layer)
 
 ### Context
 
-Phase-l adds script endpoints: a consumer of sc-runtime writes an endpoint body as a Monty or Python script instead of Rust (ANC-002, Rand: "python and monty"). The problem is where that code lives, how an endpoint is declared, and how a script runs next to the daemon. The forces are: the endpoint must appear on CLI, HTTP and MCP with a schema like any Rust operation (ANC-003, Rand: "Typed shim, then config (Recommended)"); the daemon must stay fast and must survive a faulty script (ANC-008, Rand: "embedded in the daemon seems to be worst performance and most dangerous unless I am missing something."); Monty is preferred for end users (ANC-018, Rand: "We will want to use monty for end user as much as possible due to performance and memory and startup times. make sure it is a first class citizen and we have solid monty examples."); and both kinds get the same capabilities, differing only in Python's process model and environment (ANC-020, Rand: "Keep Monty-Python parity in anchors"). sc-invoke is a one-shot invocation crate and monty-invoke the Monty runner (ADR-RUN-0025).
+Phase-l adds script endpoints: a consumer of sc-runtime writes an endpoint body as a Monty or Python script instead of Rust (ANC-002, Rand: "python and monty"). The problem is where that code lives, how an endpoint is declared, and how a script runs next to the daemon. The forces are: the endpoint must appear on CLI, HTTP and MCP with a schema like any Rust operation (ANC-003, Rand: "Typed shim, then config (Recommended)"); the daemon must stay fast and must survive a faulty script (ANC-008, Rand: "embedded in the daemon seems to be worst performance and most dangerous unless I am missing something."); Monty is preferred for end users (ANC-018, Rand: "We will want to use monty for end user as much as possible due to performance and memory and startup times. make sure it is a first class citizen and we have solid monty examples."); and both kinds get the same capabilities, differing only in Python's process model and environment (ANC-020, Rand: "Keep Monty-Python parity in anchors"). sc-invoke is a one-shot invocation crate and monty-invoke the Monty runner (ADR-RUN-0025). Further forces from the records pass 1 review (pyr, 2026-12-23): a storage transaction may be rerun from its start (REQ-STO-0104) and SQLite has a single writer (ADR-RUN-0012), so a transaction cannot stay open while a script runs; custom queries must run on SQLite, Postgres and MySQL without a portable query layer (NFR-RUN-0204); async code must not block (NFR-RUN-0002, ADR-RUN-0011); the bridge should use a standard protocol (ADR-RUN-0008); and each crate has one error enum (NFR-RUN-0009, ADR-RUN-0006).
 
 ### Decision
 
@@ -821,10 +823,15 @@ Phase-l adds script endpoints: a consumer of sc-runtime writes an endpoint body 
 4. Monty runs in-process through `MontyInvoker` host functions and is the preferred kind (ANC-018).
 5. Python runs only out of process, either one process per call or on named worker pools, with a JSON-lines bridge over stdin/stdout. Python is never embedded in the daemon through pyo3 (ANC-008).
 6. `sc-invoke` stays one-shot; it gains no endpoint, pool or host-API code.
+7. No storage transaction spans a script call. A script makes one atomic host call `transaction(steps)`, a list of typed CRUD steps and named-query steps that the host runs in one rerunnable storage transaction; reads, logging and config calls run outside it.
+8. The consumer writes each named custom query in its engine's SQL inside the generated store crate, and the generated service reaches it; sc-script only routes a query by name. This works for SQLite, Postgres and MySQL. Shared test case tables exclude named queries, and tests stub their results.
+9. Host calls are async, with no `block_on`. `ScriptHost` is an async trait; `monty-invoke` gains async host functions, so at a Monty `FunctionCall` the invoker leaves the blocking worker, awaits the host function and resumes the script; the Python bridge uses async I/O.
+10. The Python bridge carries JSON-RPC 2.0 messages, framed as JSON lines over stdin/stdout.
+11. `sc-script` has one error enum, `ScriptError`.
 
 ### Rationale
 
-Embedding Python in the daemon serialises every call under the interpreter lock, and a Python crash takes the daemon down; out-of-process Python avoids both (ANC-008). Monty runs in-process because the owner prefers it for performance, memory and startup times (ANC-018). Registering through `sc_command::Ops::add` reuses the existing operation path, so script endpoints get CLI, HTTP and MCP exposure and schemas without new transport code (ANC-003). One `ScriptHost` keeps Monty and Python at parity (ANC-020). A separate crate keeps `sc-invoke` a small one-shot invoker that `sc-cron` and `monty-invoke` can depend on without endpoint code (ADR-RUN-0025).
+Embedding Python in the daemon serialises every call under the interpreter lock, and a Python crash takes the daemon down; out-of-process Python avoids both (ANC-008). Monty runs in-process because the owner prefers it for performance, memory and startup times (ANC-018). Registering through `sc_command::Ops::add` reuses the existing operation path, so script endpoints get CLI, HTTP and MCP exposure and schemas without new transport code (ANC-003). One `ScriptHost` keeps Monty and Python at parity (ANC-020). A separate crate keeps `sc-invoke` a small one-shot invoker that `sc-cron` and `monty-invoke` can depend on without endpoint code (ADR-RUN-0025). A single `transaction` call lets the host rerun every step of a transaction without rerunning the script (REQ-STO-0104) and holds the SQLite writer only for the steps (ADR-RUN-0012). Keeping named queries in the store crate reuses the place where SQL already lives and avoids a portable query layer (NFR-RUN-0204). Async host calls keep the daemon's async workers free (NFR-RUN-0002, ADR-RUN-0011). JSON-RPC 2.0 is a standard protocol with existing client libraries (ADR-RUN-0008). One `ScriptError` follows the one-error-enum rule (NFR-RUN-0009, ADR-RUN-0006). Amended 2026-12-23 in phase-l (records pass 1, rulings R1, R2, R4, R9, R10).
 
 ### Consequences
 
@@ -835,6 +842,9 @@ Embedding Python in the daemon serialises every call under the interpreter lock,
 - Python calls run in parallel across processes instead of queuing on one interpreter lock.
 - Monty endpoints avoid process startup cost.
 - One host API means one set of tests and docs for both kinds.
+- A rerun of a storage transaction never reruns script code, and the SQLite writer is held only while the steps run.
+- Named queries run in each engine's own SQL, so no query dialect layer is built or maintained.
+- No host call blocks an async worker thread.
 
 **Negative:**
 
@@ -842,6 +852,9 @@ Embedding Python in the daemon serialises every call under the interpreter lock,
 - Worker pools add pool sizing, restart and supervision code to sc-script.
 - Every endpoint still needs a Rust shim line and Rust Req/Resp types until config-only declaration lands.
 - A new crate adds a release artifact and a crate-graph row to maintain.
+- A script cannot read inside its transaction and branch on the result; it must plan all write steps before the `transaction` call.
+- A named query is engine-specific SQL, so a consumer supporting several engines writes it once per engine, and shared test case tables cannot cover it.
+- `monty-invoke` gains async host function support, which is new code in that crate.
 
 ### Alternatives Considered
 
@@ -899,6 +912,61 @@ Call the new crate `sc-python`.
 **Why Rejected:**
 
 The crate serves Monty and Python at parity with Monty preferred (ANC-018, ANC-020); the owner chose `sc-script` (ANC-017).
+
+#### Alternative 4: A storage transaction that spans the script call
+
+**Description:**
+
+Open a storage transaction when a script call starts and commit it when the call returns, so every host call of the script runs inside it.
+
+**Pros:**
+
+- A script can read and write inside one transaction and branch on what it read.
+
+**Cons:**
+
+- A rerun of the transaction would have to rerun the script.
+- The SQLite writer stays held for the whole script run.
+
+**Why Rejected:**
+
+sc-storage reruns transaction closures (REQ-STO-0104), which cannot rerun a script's side effects, and SQLite has a single writer (ADR-RUN-0012) that a long script would hold.
+
+#### Alternative 5: A portable query layer in sc-script
+
+**Description:**
+
+Let scripts send query text in one portable dialect that sc-script translates for each engine.
+
+**Pros:**
+
+- One query text serves every engine.
+
+**Cons:**
+
+- sc-runtime would own a query language and its translation.
+
+**Why Rejected:**
+
+sc-runtime has no portable query layer of its own (NFR-RUN-0204); the store crate already holds each engine's SQL.
+
+#### Alternative 6: Synchronous host functions with `block_on`
+
+**Description:**
+
+Keep Monty host functions synchronous and call the async storage code with `block_on` inside them.
+
+**Pros:**
+
+- No change to `monty-invoke`'s host function interface.
+
+**Cons:**
+
+- Blocks a thread inside async code.
+
+**Why Rejected:**
+
+Async code must not block (NFR-RUN-0002, ADR-RUN-0011).
 
 ## ADR-RUN-0003: Crate dependency graph and the `server` cargo feature
 
@@ -1184,7 +1252,8 @@ for the order in point 4.
 ## ADR-RUN-0005: Lint and `just` infrastructure belong to sc-lint
 
 **Status:** Active  
-**Version:** 1.1.0  
+**Version:** 1.2.0  
+**Last Updated:** 2026-12-23  
 **Decision Date:** 2026-09-19  
 
 ### Context
@@ -1209,8 +1278,9 @@ be upgraded.
    below permits configuration-derived application boundary inventory and
    the three REQ-RUN-0307 analyzer invocation declarations, and
    `template/sc-lint.toml` may also hold the generated project's own
-   consumer-owned verification entries: the lint entries `fmt`, `clippy` and `view-build` and the test entries `workspace`, `schema-stale`, `ui-unit`, `ui-types` and `parity` (decision
-   run-phase-j.269). `sc-lint.toml` is the
+   consumer-owned verification entries: the lint entries `fmt`, `clippy` and `view-build` and the test entries `workspace`, `schema-stale`, `ui-unit`, `ui-types`, `parity` and `scripts` (decision
+   run-phase-j.269; `scripts`, the generated pytest suite of the script endpoints,
+   amended 2026-12-23 in phase-l). `sc-lint.toml` is the
    consumer pin. It is not a hand-written clippy, rustfmt, deny, or
    `boundaries/` policy.
 2. This repository MUST NOT build surface-snapshot or adapter-drift tooling,
@@ -2586,9 +2656,9 @@ built from the one `api-types` struct; for point 4, inspection of the rendered
 ## ADR-RUN-0303: Crate graph of the generated workspace
 
 **Status:** Active  
-**Version:** 0.2.0  
+**Version:** 0.3.0  
 **Decision Date:** 2026-09-19  
-Amended: 2026-10-25 by [ADR-RUN-0305](architecture.md), [REQ-RUN-0329](requirements.md), and [REQ-RUN-0330](requirements.md); 2026-12-19 by the owner's decision "new desktop crate adr approved" (plan phase-j P8, P10 and section 2: the `desktop` crate and the bridge parity test)  
+Amended: 2026-10-25 by [ADR-RUN-0305](architecture.md), [REQ-RUN-0329](requirements.md), and [REQ-RUN-0330](requirements.md); 2026-12-19 by the owner's decision "new desktop crate adr approved" (plan phase-j P8, P10 and section 2: the `desktop` crate and the bridge parity test); 2026-12-23 in phase-l (architect ruling R13: the `sc-script` edges of `service` and `daemon` under `script_endpoints`, and the `pyext` crate under `python_wheel`; point 2 aligned with ADR-RUN-0026 for the `store-sqlite` migrations edge)  
 Source: sc-runtime design, 2026-09-19: the generated-project crate table is a design recommendation accepted for sprint planning. The edges to `sc-command`, the edge `daemon` -> `api-types` and the location of `Stores` are not in that table; they follow necessarily from the design's own code for a service function, a REST handler and an MCP tool, as stated in each point  
 
 The role names in this ADR stay the roles. The published package name is the project name, a hyphen, and the role. `<project>-schema` holds the table description and the row structs. `<project>-types` holds non-database types. The adaptor depends on `<project>-schema` and on the store crates whose rows it moves. `service` depends on the adaptor. `daemon` and `cli` do not.
@@ -2597,7 +2667,8 @@ The role names in this ADR stay the roles. The published package name is the pro
 
 A project rendered from `template/` is a Cargo workspace of small crates:
 `api-types`, one `store-*` crate per database backend, `service`, `daemon` and
-`cli`, plus `desktop` when the project is generated with `ui = web-desktop`.
+`cli`, plus `desktop` when the project is generated with `ui = web-desktop` and `pyext`
+when it is generated with `python_wheel = true`.
 The problem is which crate may depend on which, so that each binary links
 only what it needs. The boundaries exist for mechanical reasons. sqlx needs one crate per
 database for its compile-time query checks. The CLI must not link the daemon's
@@ -2605,7 +2676,10 @@ dependencies (axum, rmcp, sqlx), which forces `cli` and `daemon` apart and
 puts the structs they share into `api-types`. The `desktop` binary must run the
 same application as the daemon without wiring it a second time and without
 linking `sc-runtime`. `service` is separate so that
-REST and MCP have exactly one place to call.
+REST and MCP have exactly one place to call. Script endpoints are ordinary
+operations: a `service` function runs the script through the service's
+`ScriptHost` implementation, and the `daemon` registers the endpoint, so both
+need the crate that defines script endpoints, `sc-script` (ADR-RUN-0034).
 
 The design's crate table omits edges that its own code needs. A service
 function returns `Result<Widget, OpError>`, and `OpError` is defined in
@@ -2623,14 +2697,15 @@ The owner of these edges and of their criteria is
    | Crate | MUST depend on | Source of the edge |
    |---|---|---|
    | `api-types` | `serde`, `schemars`, `utoipa` | design table |
-   | `store-*` | `store-sqlite`: `sc-runtime-db-sqlite` and `sc-storage`; `store-postgres` and `store-mysql`: `sc-runtime-db-sqlx` with that engine's feature, `sc-storage`, and `sqlx` with exactly one driver feature | [ADR-RUN-0301](architecture.md) point 1, amended 2026-12-07 |
-   | `service` | the adaptor, `api-types`; `sc-command` with default features | design table; `sc-command` follows from service functions returning `OpError` |
+   | `store-*` | `store-sqlite`: `sc-runtime-db-sqlite`, `sc-storage`, and `sqlx` for its migrations ([ADR-RUN-0026](architecture.md)); `store-postgres` and `store-mysql`: `sc-runtime-db-sqlx` with that engine's feature, `sc-storage`, and `sqlx` with exactly one driver feature | [ADR-RUN-0301](architecture.md) point 1, amended 2026-12-07 |
+   | `service` | the adaptor, `api-types`; `sc-command` with default features; `sc-script` when `script_endpoints` is true | design table; `sc-command` follows from service functions returning `OpError`; `sc-script` from the service function that runs a script (phase-l R5, R13) |
    | adaptor | `<project>-schema` and the `store-*` crates whose rows it moves | [ADR-RUN-0305](architecture.md), [REQ-RUN-0324](requirements.md) |
-   | `daemon` | `service`, `sc-runtime`, `sc-config`, `sc-transport`, `sc-observability`, and `sc-observability-types`; `api-types`; direct `sc-command` with its `server` cargo feature; optional `sc-cron` behind generated feature `cron` | design table and composition-root contract; handler/configuration types require the direct command/transport/types edges; the embedding application owns optional cron |
+   | `daemon` | `service`, `sc-runtime`, `sc-config`, `sc-transport`, `sc-observability`, and `sc-observability-types`; `api-types`; direct `sc-command` with its `server` cargo feature; optional `sc-cron` behind generated feature `cron` | design table and composition-root contract; handler/configuration types require the direct command/transport/types edges; the embedding application owns optional cron; `sc-script` when `script_endpoints` is true, because the daemon registers the script endpoints (phase-l R5, R13) |
    | `cli` | `api-types`, `sc-transport`, `sc-command`, `sc-config`, none with the `server` cargo feature | design table |
    | `desktop` (only with `ui = web-desktop`) | the `daemon` library (`daemon::endpoint`, `daemon::start`), `sc-runtime-desktop`, `tauri`, and `tauri-build` as a build dependency | plan phase-j P8, P10 and section 2.3 |
+   | `pyext` (only with `python_wheel = true`) | `pyo3` | the consumer wheel crate that Python script endpoints import (phase-l ANC-010, R13; [REQ-RUN-0386](requirements.md)) |
 
-2. Only `store-postgres` and `store-mysql` depend on sqlx (amended 2026-12-07). Only `service` and the adaptor depend on `store-*` crates. `service` depends on the adaptor. `daemon` and `cli` do not. Amended 2026-10-25.
+2. Only `store-*` crates depend on sqlx: `store-postgres` and `store-mysql` for queries (amended 2026-12-07), and `store-sqlite` for its schema migrations only, as [ADR-RUN-0026](architecture.md) decides (amended 2026-12-23). Only `service` and the adaptor depend on `store-*` crates. `service` depends on the adaptor. `daemon` and `cli` do not. Amended 2026-10-25.
 3. The project's `Stores` struct MUST be defined in `service`. Request handlers take `&Stores`. The adaptor holds the store handles it uses to move rows. Amended 2026-10-25: the adaptor, as well as `service`, may depend on `store-*`.
 4. `api-types` MUST NOT depend on any other crate of the generated workspace
    or on any framework crate from this repository.
@@ -2679,6 +2754,12 @@ once. `desktop` links no `sc-runtime` edge of its own. The cost: the `daemon`
 crate's tests build `sc-runtime-desktop` and, through it, `tauri`, under
 `ui = web-desktop`.
 
+With `script_endpoints = true`, scripts reach stores only through `service`,
+so the single code path to SQL holds for script endpoints too. The cost:
+`service` and `daemon` then build `sc-script` and, through it, `monty-invoke`.
+With `python_wheel = true`, the `pyext` crate adds `pyo3` and a maturin build
+to the project.
+
 ### Alternatives Considered
 
 - One generated crate holding daemon, CLI and queries. Rejected because the
@@ -2688,6 +2769,9 @@ crate's tests build `sc-runtime-desktop` and, through it, `tauri`, under
 - Hosting the bridge parity test in `desktop`. Rejected (run-phase-j.21)
   because the test needs the `sc-runtime` fixture, which would give `desktop`
   an edge to `sc-runtime`.
+- Giving only `daemon` the `sc-script` edge and running scripts there.
+  Rejected because a script's store calls would then bypass `service`, the
+  single code path to SQL.
 - Defining `Stores` in `api-types`. Rejected because `api-types` would then
   depend on the store crates and, through them, put sqlx into the CLI.
 
@@ -2715,8 +2799,6 @@ crate name followed by a space; `arch-qa` review of `template/` for point 3.
 - [ADR-CMD-0003](sc-command/architecture.md): the `server` cargo feature of `sc-command`.
 - [NFR-RT-0001](sc-runtime/requirements.md): the public surface of `sc-runtime`, which a
   re-export would extend.
-
----
 
 ## ADR-RUN-0304: CLI commands are two pure functions, tested without a daemon
 

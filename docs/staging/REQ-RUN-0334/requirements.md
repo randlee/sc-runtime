@@ -1,9 +1,9 @@
 # Requirement: Wizard answers `ui` and `mcp_app` include or exclude whole files
 
 **Status:** Proposed  
-**Version:** 1.0.0  
+**Version:** 1.1.0  
 **Created:** 2026-12-19  
-**Last Updated:** 2026-12-19  
+**Last Updated:** 2026-12-23  
 **Owner:** Rand Lee  
 
 ---
@@ -19,9 +19,12 @@ The values and defaults of `ui` (`none`, `web` or `web-desktop`; default `none`)
 **MUST statements:**
 
 - Two projects generated from answers objects that differ only in `ui` MUST differ only by whole files that one project contains and the other does not.
-- Two projects generated from answers objects that differ only in `mcp_app` MUST differ only by whole files that one project contains and the other does not.
+- Two projects generated from answers objects that differ only in `mcp_app` MUST differ by whole files that one project contains and the other does not.
+- Besides those whole files, two projects generated from answers objects that differ only in `mcp_app` MUST differ only at the permitted Liquid locations.
 
 ### Rationale
+
+Amended 2026-12-23 in phase-l (architect ruling): the `mcp_app` variants also differ by the `pub mod view;` line of `crates/daemon/src/lib.rs`, a permitted Liquid location of REQ-RUN-0304 shipped in phase-j (`template/crates/daemon/src/lib.rs:21`).
 
 The PRD makes each presentation optional per app (PRD-UI-09). Whole-file selection keeps every generated file valid on its own (REQ-RUN-0303 item 3). The MCP App View is the web UI built as one file and is served by the `/mcp` handler, so it needs both.
 

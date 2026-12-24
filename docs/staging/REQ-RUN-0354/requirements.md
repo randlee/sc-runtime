@@ -1,9 +1,9 @@
 # Requirement: Dependencies each crate of the rendered workspace declares
 
 **Status:** Active  
-**Version:** 1.1.0  
+**Version:** 1.2.0  
 **Created:** 2026-12-19  
-**Last Updated:** 2026-12-19  
+**Last Updated:** 2026-12-23  
 **Owner:** Rand Lee  
 
 ---
@@ -18,16 +18,17 @@ This record, REQ-RUN-0355, REQ-RUN-0356 and ADR-RUN-0303 own the crate graph of 
 
 | Crate | Required dependencies | Why it is a separate crate |
 |---|---|---|
-| `<project>-types` | `serde`, `schemars`, `utoipa`; `clap` behind its `cli` feature (REQ-RUN-0345) | shared by `daemon` and `cli`, so both compile against the same structs and no client code generator is needed |
+| `<project>-api-types` | `serde`, `schemars`, `utoipa`; `clap` behind its `cli` feature (REQ-RUN-0345) | shared by `daemon` and `cli`, so both compile against the same structs and no client code generator is needed |
 | `<project>-schema`, when the layout has a store | none | row structs |
 | each `<project>-store-*` the layout renders | `store-sqlite`: `sc-runtime-db-sqlite` and `sc-storage`; `store-postgres` and `store-mysql`: `sc-runtime-db-sqlx` and `sqlx` with that engine's feature, and `sc-storage` | one crate per engine, each bound through one `sc-storage` adapter (ADR-RUN-0301 point 1, amended 2026-12-07) |
 | `<project>-store-adaptor`, on a two-store layout | `<project>-schema` and the store crates whose rows it moves | moves rows between those stores |
-| `<project>-service` | `<project>-types`; the adaptor on a two-store layout, or that one store on a one-store layout; `sc-command` with its default features, for `OpError` | the single code path to SQL, called by REST handlers and MCP tools |
-| `<project>-daemon` | `<project>-service`, `<project>-types`, `sc-runtime`, `sc-config`, `sc-transport`, `sc-observability`, and `sc-observability-types`; `sc-command` with its `server` feature; optional `sc-cron` behind generated feature `cron` | owns the wiring and the full-observability composition root; optional cron is embedding policy |
-| `<project>-cli` | `<project>-types`, `sc-transport`, `sc-command`, `sc-config` | thin HTTP client |
+| `<project>-service` | `<project>-api-types`; the adaptor on a two-store layout, or that one store on a one-store layout; `sc-command` with its default features, for `OpError`; `sc-script`, when `script_endpoints` is true | the single code path to SQL, called by REST handlers and MCP tools |
+| `<project>-daemon` | `<project>-service`, `<project>-api-types`, `sc-runtime`, `sc-config`, `sc-transport`, `sc-observability`, and `sc-observability-types`; `sc-command` with its `server` feature; optional `sc-cron` behind generated feature `cron`; `sc-script`, when `script_endpoints` is true | owns the wiring and the full-observability composition root; optional cron is embedding policy |
+| `<project>-cli` | `<project>-api-types`, `sc-transport`, `sc-command`, `sc-config` | thin HTTP client |
 | `<project>-desktop`, when `ui` is `web-desktop` | the `<project>-daemon` library (`daemon::endpoint`, `daemon::start`), `sc-runtime-desktop`, `tauri`; `tauri-build` as a build dependency | desktop shell that runs the same application assembly as the daemon (ADR-RUN-0303 point 1, amended 2026-12-19) |
+| `<project>-pyext`, when `python_wheel` is true | `pyo3` | the wheel crate that maturin builds and Python script endpoints import (REQ-RUN-0386) |
 
-When `ui` is `web-desktop`, `<project>-daemon` also takes `sc-runtime-desktop` as a dev-dependency, because the bridge parity test lives in the `daemon` crate (ADR-RUN-0303 point 9). Amended 2026-10-25. A one-store layout has no adaptor row. A no-database layout has no schema row, no store row, and no adaptor row, and `service` depends on `<project>-types` and `sc-command` only.
+When `ui` is `web-desktop`, `<project>-daemon` also takes `sc-runtime-desktop` as a dev-dependency, because the bridge parity test lives in the `daemon` crate (ADR-RUN-0303 point 9). Amended 2026-10-25. A one-store layout has no adaptor row. A no-database layout has no schema row, no store row, and no adaptor row, and `service` depends on `<project>-api-types` and `sc-command` only, plus `sc-script` when `script_endpoints` is true. The `<project>-pyext` manifest states the licence answer, as REQ-RUN-0360 requires of every generated crate. Amended 2026-12-23 in phase-l (architect ruling R13): `service` and `daemon` gain the `sc-script` edge under `script_endpoints`, and the `pyext` row is added for `python_wheel`; the api-types package is named `<project>-api-types`, as REQ-RUN-0384 and the shipped template name it.
 
 **MUST statements:**
 
@@ -35,7 +36,7 @@ When `ui` is `web-desktop`, `<project>-daemon` also takes `sc-runtime-desktop` a
 
 ### Rationale
 
-The sc-runtime design's dependency table omits three of these edges. They follow from its own code: service functions return `OpError`, which is defined in `sc-command`; `daemon` handlers name `Envelope<T>`, call `into_mcp()`, and take `api-types` structs as input. `service` takes `sc-command` directly because REQ-RUN-0355 forbids it a dependency on `sc-runtime`, so a re-export from `sc-runtime` cannot reach it. The daemon takes `sc-command` directly with `features = ["server"]` because `sc-runtime` does not re-export it. The daemon takes `sc-observability-types` directly because its composition root names `SharedCanonicalLog`; reaching the types crate only transitively through the full logger is not sufficient for a public Rust signature.
+The sc-runtime design's dependency table omits three of these edges. They follow from its own code: service functions return `OpError`, which is defined in `sc-command`; `daemon` handlers name `Envelope<T>`, call `into_mcp()`, and take `api-types` structs as input. `service` takes `sc-command` directly because REQ-RUN-0355 forbids it a dependency on `sc-runtime`, so a re-export from `sc-runtime` cannot reach it. The daemon takes `sc-command` directly with `features = ["server"]` because `sc-runtime` does not re-export it. The daemon takes `sc-observability-types` directly because its composition root names `SharedCanonicalLog`; reaching the types crate only transitively through the full logger is not sufficient for a public Rust signature. Script operations are ordinary operations: one `service` function runs the script through the service's `ScriptHost` implementation, so `service` needs `sc-script`, and the daemon registers the script endpoints, so it needs `sc-script` too (ADR-RUN-0034, phase-l ANC-003). The owner approved a consumer wheel: "we can do both in mvp if it doesn't take a lot of additional work" (ANC-010).
 
 ### Success Criteria
 
@@ -44,6 +45,8 @@ The sc-runtime design's dependency table omits three of these edges. They follow
 - [ ] For each answers file in `wizard/fixtures/`, each rendered crate's `Cargo.toml` names every dependency the dependency table lists for it under that layout.
 - [ ] A rendered daemon manifest names `sc-config`, `sc-transport`, `sc-command` with `server`, `sc-runtime`, `sc-observability`, and `sc-observability-types` directly.
 - [ ] A two-store layout's adaptor depends on those stores. A one-store layout's `service` depends on that store.
+- [ ] With `script_endpoints` true, the rendered `service` and `daemon` manifests name `sc-script`.
+- [ ] With `python_wheel` true, the rendered `crates/pyext/Cargo.toml` names `pyo3`.
 
 ### Dependencies
 
@@ -53,6 +56,7 @@ The sc-runtime design's dependency table omits three of these edges. They follow
 - REQ-RUN-0355
 - REQ-RUN-0356
 - REQ-RUN-0357
+- REQ-RUN-0386
 
 ### Implementation Notes
 

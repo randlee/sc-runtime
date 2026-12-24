@@ -749,8 +749,11 @@ A chat host shows a View only when the server advertises tools, resources and th
 
 ## REQ-CMD-0012: Typed operation registration `Ops::add` under the `server` feature
 
+Amended 2026-12-23 in phase-l (architect ruling R6): an operation may carry an operation access mode, published as the MCP tool annotation `readOnlyHint`; an unmarked operation is unchanged.
+
 **Status:** Active  
-**Version:** 2.0.0  
+**Version:** 2.1.0  
+**Last Updated:** 2026-12-23  
 
 ### Requirement Statement
 
@@ -759,14 +762,16 @@ Definitions: A surface is one of HTTP and MCP. An operation name is the dotted `
 **MUST statements:**
 
 - With `--features server`, `Ops::add::<Req, Resp, _, _>(name, surfaces, handler)` MUST fail to compile when `handler` does not take `Req` and return a future of `Result<Resp, OpError>`.
+- With `--features server`, when `Surfaces` enables MCP and the operation access mode is `read-only`, `Ops::add` MUST register the rmcp tool with the annotation `readOnlyHint` set to `true`.
 
 **MUST NOT statements:**
 
 - `Ops::add` MUST NOT register the operation on a surface that `Surfaces` disables.
+- `Ops::add` MUST NOT give the rmcp tool the annotation `readOnlyHint` when the operation is registered without an operation access mode.
 
 ### Rationale
 
-Rand 18 Dec 2026 (issue #432, option 1): "I would prefer build errors." One typed call replaces a hand-written `#[tool]` and a route attribute per operation, and a mismatch between request type, response type and handler fails the build (ANC-008). The default `Surfaces::ALL` gives parity on HTTP and MCP (ANC-021); each surface can be switched off by `Surfaces` (ANC-023) or extended through the library's own value afterwards (ANC-024), so a project can add or remove an item on one surface after `Ops::add`. Handing back library types keeps the rule against wrapper types in [NFR-RUN-0003](../requirements.md).
+Rand 18 Dec 2026 (issue #432, option 1): "I would prefer build errors." One typed call replaces a hand-written `#[tool]` and a route attribute per operation, and a mismatch between request type, response type and handler fails the build (ANC-008). The default `Surfaces::ALL` gives parity on HTTP and MCP (ANC-021); each surface can be switched off by `Surfaces` (ANC-023) or extended through the library's own value afterwards (ANC-024), so a project can add or remove an item on one surface after `Ops::add`. Handing back library types keeps the rule against wrapper types in [NFR-RUN-0003](../requirements.md). The operation access mode lets an MCP client tell a read-only operation from one that writes, as phase-l script endpoints need (ruling R6, ADR-RUN-0034); leaving an unmarked operation without the annotation keeps every existing operation's published tool unchanged.
 
 ### Success Criteria
 
@@ -775,6 +780,7 @@ Rand 18 Dec 2026 (issue #432, option 1): "I would prefer build errors." One type
 - [ ] A `compile_fail` doc-test on `Ops::add` passes a handler whose request type differs from `Req`, and another whose response type differs from `Resp`; each fails to compile.
 - [ ] The tests `mcp_disabled_leaves_http` and `http_disabled_leaves_mcp` in `crates/sc-command/tests/ops.rs` (`required-features = ["server"]`) each add one operation with one surface disabled and assert that surface holds no such operation and the other surface still holds it.
 - [ ] The test `http_and_mcp_envelopes_equal` in the same file calls the registered handler through the HTTP route and through the MCP tool and asserts the two `Envelope` JSON bodies are equal.
+- [ ] A test in `crates/sc-command/tests/ops.rs` registers one operation with operation access mode `read-only` and asserts its tool in `Built::tools` has `annotations.readOnlyHint` `true`; another registers an operation without an operation access mode and asserts its tool annotations hold no `readOnlyHint`.
 
 ### Implementation Notes
 
@@ -792,12 +798,13 @@ Rand 18 Dec 2026 (issue #432, option 1): "I would prefer build errors." One type
 - REQ-CMD-0018
 - NFR-CMD-0001
 
----
-
 ## REQ-CMD-0017: HTTP registration by `Ops::add`
 
+Amended 2026-12-23 in phase-l (architect ruling R6): an operation with an operation access mode publishes it as the OpenAPI operation extension `x-access-mode`.
+
 **Status:** Active  
-**Version:** 1.0.0  
+**Version:** 1.1.0  
+**Last Updated:** 2026-12-23  
 
 ### Requirement Statement
 
@@ -805,16 +812,22 @@ Rand 18 Dec 2026 (issue #432, option 1): "I would prefer build errors." One type
 
 - With `--features server`, when `Surfaces` enables HTTP, `Ops::add` MUST register through utoipa-axum an axum route and utoipa path `POST` at `op_path(name.as_str())` (that is, `POST /ops/<name>`) whose response body is `Envelope<Resp>`.
 - `Ops::build` MUST hand back the HTTP surface as a `utoipa_axum::router::OpenApiRouter`.
+- With `--features server`, when `Surfaces` enables HTTP and the operation has an operation access mode, `Ops::add` MUST give the utoipa path's `POST` operation the extension `x-access-mode` whose value is that mode (`read-only` or `read-write`).
+
+**MUST NOT statements:**
+
+- `Ops::add` MUST NOT give the utoipa path's `POST` operation the extension `x-access-mode` when the operation is registered without an operation access mode.
 
 ### Rationale
 
-One typed call replaces a hand-written route attribute per operation, built from `Req`, `Resp` and `name` only, so the route and its OpenAPI path cannot drift apart (ANC-008, ANC-021). `Ops` handing back the library's own router lets a project add or remove a route afterwards (ANC-024) and keeps the rule against wrapper types in [NFR-RUN-0003](../requirements.md). Split from REQ-CMD-0012 (bead run-phase-j.8.14), whose registration statements each joined an HTTP and an MCP part.
+One typed call replaces a hand-written route attribute per operation, built from `Req`, `Resp` and `name` only, so the route and its OpenAPI path cannot drift apart (ANC-008, ANC-021). `Ops` handing back the library's own router lets a project add or remove a route afterwards (ANC-024) and keeps the rule against wrapper types in [NFR-RUN-0003](../requirements.md). Split from REQ-CMD-0012 (bead run-phase-j.8.14), whose registration statements each joined an HTTP and an MCP part. The `x-access-mode` extension lets an HTTP client read from `api/openapi.json` whether an operation writes (ruling R6, ADR-RUN-0034).
 
 ### Success Criteria
 
 **Acceptance Criteria:**
 
 - [ ] The test `all_surfaces_register_widget_create` in `crates/sc-command/tests/ops.rs` (`required-features = ["server"]`) adds one operation with `Surfaces::ALL` and asserts the `OpenApiRouter` document of `Built::http` holds the path `/ops/widget.create` with operation `post` and a `200` response schema `Envelope_<Resp>` (here `Envelope_Widget`).
+- [ ] A test in the same file registers one operation with operation access mode `read-only` and asserts its `post` operation in the `Built::http` document has the extension `x-access-mode` with value `read-only`, and that an operation registered without an operation access mode has no `x-access-mode` extension.
 
 ### Related Documents
 
@@ -822,8 +835,6 @@ One typed call replaces a hand-written route attribute per operation, built from
 
 - REQ-CMD-0012 (split from REQ-CMD-0012, bead run-phase-j.8.14)
 - REQ-CMD-0015
-
----
 
 ## REQ-CMD-0018: MCP registration by `Ops::add`
 
@@ -1093,24 +1104,27 @@ additional dependent is temporarily cron for the observability port with
 defaults off/no features. Full-runtime/OTLP exclusions cover normal/build
 transitive identities for every production feature, not just direct normal edges.
 
+Amended 2026-12-23 in phase-l (architect ruling R6, [ADR-RUN-0034](../architecture.md)): `sc-script` is an allowed dependent of `sc-command`; the statements are restated in MUST list form with no change of obligation.
+
 **Status:** Active  
-**Version:** 1.0.0  
+**Version:** 1.1.0  
+**Last Updated:** 2026-12-23  
 
 ### Requirement Statement
 
-`sc-command` MUST NOT depend on any other crate of this workspace:
-`sc-config`, `sc-transport` or `sc-runtime`.
+**MUST statements:**
 
-`sc-command` MUST depend on the published crate `sc-observability-types`
-at exact `=1.5.0` during the ADR-RUN-0017 bridge; remove this temporary pin
+- In every feature combination, including `server`, `sc-command` MUST depend on the published crate `sc-observability-types` at exact `=1.5.0`.
+
+**MUST NOT statements:**
+
+- In every feature combination, including `server`, `sc-command` MUST NOT depend on another crate of this workspace (`sc-config`, `sc-transport` or `sc-runtime`).
+- In every feature combination, including `server`, `sc-command` MUST NOT depend, directly or transitively, on the crate `sc-observability` (the logging runtime) or on its OTel export crate `sc-observability-otlp`.
+
+### Implementation Notes
+
+The `=1.5.0` pin is temporary under the ADR-RUN-0017 bridge; it is removed
 when the actual upstream capability is consumed.
-
-`sc-command` MUST NOT depend, directly or transitively, on the crate
-`sc-observability` (the logging runtime) or on its OTel export crate
-`sc-observability-otlp`.
-
-These rules apply to every feature combination, including `server`.
-
 `cargo tree` enforces the logging crates and the sibling crates.
 `sc-observability-types` is an allowed dependency and is not a forbidden
 edge. sc-lint 0.8.0 rejects a forbidden edge whose target is not a workspace
@@ -1120,8 +1134,10 @@ member, so `forbidden_edges` does not name `sc-observability` or
 `boundaries/sc-command/sc-command.toml` lists those edges under
 `forbidden_edges` ([REQ-RUN-0005](../requirements.md)). `sc-cron` stays off
 that list until it is a workspace member. Cargo.toml inspection and
-`cargo tree` still enforce the sibling edges. `allowed_dependents` is temporarily
-`sc-runtime` plus `sc-cron` under ADR-RUN-0017; command remains a leaf. Sprint a-5 deleted `crates/sc-command/lint-edge/` when `crates/sc-runtime`
+`cargo tree` still enforce the sibling edges. `allowed_dependents` is
+`sc-runtime` plus `sc-cron` (temporarily, under ADR-RUN-0017) plus
+`sc-script` (phase-l, [ADR-RUN-0034](../architecture.md)); a dependent is not
+a dependency, so command remains a leaf. Sprint a-5 deleted `crates/sc-command/lint-edge/` when `crates/sc-runtime`
 landed. The third-party crates
 `sc-command` may depend on are listed in [NFR-CMD-0001](requirements.md).
 `sc-lint lint sc-boundary` checks inter-crate edges and the public facade
@@ -1159,8 +1175,6 @@ error code and remediation types are defined there
 4. This sprint's boundary check is `sc-lint lint sc-boundary --root .` on
    `boundaries/sc-command/sc-command.toml`. Root `just lint` across all four
    manifests stays with sprint a-5.
-
----
 
 ## NFR-CMD-0003: `sc-command` never panics; `into_mcp` error exception
 

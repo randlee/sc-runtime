@@ -1,0 +1,14 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d:  <urn:judge-jev:definition:> .
+@prefix a:  <urn:judge-jev:attachment:> .
+@prefix r:  <urn:raptor:repo:sc-runtime#> .
+
+d:req-run-0304-liquid-control-tag a jj:Definition ; jj:term "Liquid control tag" ; jj:text "A Liquid template tag written `{% ... %}`, such as `{% if mcp %}` or `{% endif %}`; a value substitution written `{{ ... }}` is not a control tag." ; jj:source "docs/requirements.md (REQ-RUN-0304)" ; jj:attachedTo a:req-run-0304-liquid-control-tag .
+a:req-run-0304-liquid-control-tag a jj:Attachment ; jj:record r:REQ-RUN-0304 .
+d:req-run-0304-conditional-line a jj:Definition ; jj:term "conditional lines" ; jj:text "The lines that contain a Liquid control tag, plus the lines that lie between an opening control tag and its closing tag." ; jj:source "docs/requirements.md (REQ-RUN-0304)" ; jj:attachedTo a:req-run-0304-conditional-line .
+a:req-run-0304-conditional-line a jj:Attachment ; jj:record r:REQ-RUN-0304 .
+d:req-run-0304-permitted-locations a jj:Definition ; jj:term "permitted Liquid locations" ; jj:text "The five places in template Rust where a Liquid control tag may stand: around fields of the `Stores` struct in the `service` crate; around the `pub mod mcp;` line of `crates/daemon/src/lib.rs`; around the `.mcp(...)` line of the `Daemon::builder()` chain in `crates/daemon/src/main.rs`; around the `pub mod view;` line of `crates/daemon/src/lib.rs`; and around the `pub mod scripts;` line of `crates/daemon/src/lib.rs` and its registration call." ; jj:source "docs/requirements.md (REQ-RUN-0304); phase-l architect ruling R12 and the 2026-12-23 location ruling" ; jj:attachedTo a:req-run-0304-permitted-locations .
+a:req-run-0304-permitted-locations a jj:Attachment ; jj:record r:REQ-RUN-0304 .
+d:req-run-0304-generated-variants a jj:Definition ; jj:term "generated variants" ; jj:text "The projects that `cargo-generate` renders from `template/` for different answers objects." ; jj:source "docs/requirements.md (REQ-RUN-0304)" ; jj:attachedTo a:req-run-0304-generated-variants .
+a:req-run-0304-generated-variants a jj:Attachment ; jj:record r:REQ-RUN-0304 .
+a:req-run-0304-permitted-locations-0334 a jj:Attachment ; jj:definition d:req-run-0304-permitted-locations ; jj:record r:REQ-RUN-0334 .

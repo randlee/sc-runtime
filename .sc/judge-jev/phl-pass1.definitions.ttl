@@ -1,0 +1,35 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d:  <urn:judge-jev:definition:phl-pass1:> .
+@prefix a:  <urn:judge-jev:attachment:phl-pass1:> .
+@prefix r:  <urn:raptor:repo:sc-runtime#> .
+
+d:surfaces-value a jj:Definition ; jj:term "`Surfaces` value" ; jj:text "A value of the struct `sc_command::Surfaces`, which selects whether `sc_command::Ops::add` registers an operation's HTTP route and its MCP tool." ; jj:source "crates/sc-command/src/ops.rs" ; jj:attachedTo a:sv-1 .
+a:sv-1 a jj:Attachment ; jj:record r:REQ-SCR-0001 .
+a:am-1 a jj:Attachment ; jj:definition <urn:judge-jev:definition:phl-scr:access-mode> ; jj:record r:REQ-SCR-0001 .
+
+d:transaction-call a jj:Definition ; jj:term "`transaction` call" ; jj:text "One host API call `transaction(steps)` whose steps are a list of typed CRUD steps and custom query steps; it returns after the host has committed or rolled back all of them." ; jj:source "records pass 1 ruling R1 (pyr, 2026-12-23)" ; jj:attachedTo a:tx-2 .
+a:tx-2 a jj:Attachment ; jj:record r:REQ-SCR-0002 .
+d:storage-transaction a jj:Definition ; jj:term "storage transaction" ; jj:text "One sc-storage transaction on one store, which sc-storage may rerun from its start (REQ-STO-0104) and which commits all of its writes or none." ; jj:source "docs/sc-storage/requirements.md#REQ-STO-0104" ; jj:attachedTo a:st-2 .
+a:st-2 a jj:Attachment ; jj:record r:REQ-SCR-0002 .
+
+d:handler-future a jj:Definition ; jj:term "handler future" ; jj:text "The Rust future that the daemon polls to answer one request for a script endpoint; it is dropped when the caller cancels the request or the transport's handler timeout passes." ; jj:source "records pass 1 ruling R7 (pyr, 2026-12-23)" ; jj:attachedTo a:hf-5 .
+a:hf-5 a jj:Attachment ; jj:record r:REQ-SCR-0005 .
+
+a:cq-10 a jj:Attachment ; jj:definition <urn:judge-jev:definition:phl-scr:custom-query> ; jj:record r:REQ-SCR-0010 .
+a:cq-9 a jj:Attachment ; jj:definition <urn:judge-jev:definition:phl-scr:custom-query> ; jj:record r:REQ-SCR-0009 .
+
+a:se-12 a jj:Attachment ; jj:definition <urn:judge-jev:definition:phl-scr:script-endpoint> ; jj:record r:REQ-SCR-0012 .
+a:sc-12 a jj:Attachment ; jj:definition <urn:judge-jev:definition:scr:sc-script> ; jj:record r:REQ-SCR-0012 .
+a:ct-12 a jj:Attachment ; jj:definition <urn:judge-jev:definition:scr:call-timeout> ; jj:record r:REQ-SCR-0012 .
+a:rc-12 a jj:Attachment ; jj:definition <urn:judge-jev:definition:phl-scr:registration-call> ; jj:record r:REQ-SCR-0012 .
+a:ht-12 a jj:Attachment ; jj:definition <urn:judge-jev:definition:trn0007-handler-timeout> ; jj:record r:REQ-SCR-0012 .
+d:handler-future jj:attachedTo a:hf-12 .
+a:hf-12 a jj:Attachment ; jj:record r:REQ-SCR-0012 .
+a:se-13 a jj:Attachment ; jj:definition <urn:judge-jev:definition:phl-scr:script-endpoint> ; jj:record r:REQ-SCR-0013 .
+a:om-13 a jj:Attachment ; jj:definition <urn:judge-jev:definition:phl-scr:op-metadata> ; jj:record r:REQ-SCR-0013 .
+a:am-13 a jj:Attachment ; jj:definition <urn:judge-jev:definition:phl-scr:access-mode> ; jj:record r:REQ-SCR-0013 .
+d:reader-ops a jj:Definition ; jj:term "sc-storage `Reader` operations" ; jj:text "The read-only store calls of the `sc_storage::Reader` trait, which never change a store." ; jj:source "crates/sc-storage/src/lib.rs" ; jj:attachedTo a:ro-11 .
+a:ro-11 a jj:Attachment ; jj:record r:REQ-SCR-0011 .
+d:named-read-query a jj:Definition ; jj:term "named read queries" ; jj:text "Custom queries that only read rows and never change a store." ; jj:source "records pass 1 ruling R3 (pyr, 2026-12-23)" ; jj:attachedTo a:nrq-11 .
+a:nrq-11 a jj:Attachment ; jj:record r:REQ-SCR-0011 .
+a:cq-11 a jj:Attachment ; jj:definition <urn:judge-jev:definition:phl-scr:custom-query> ; jj:record r:REQ-SCR-0011 .

@@ -259,26 +259,26 @@ every project. Everyone who owns a generated project is affected.
 
 ---
 
-## REQ-RUN-0004: Root `justfile` recipes `lint`, `test` and `new`
+## REQ-RUN-0004: Root `just test` runs the test command list
 
-**Status:** Active  
+**Status:** Active
+**Version:** 0.2.0
+**Created:** 2026-09-19
+**Last Updated:** 2026-12-23
+**Owner:** pyr
 
 ### Requirement Statement
 
-The file `Justfile` (capital J) at the root of the `randlee/sc-runtime`
-repository MUST define these three recipes. That is the name `sc-lint init
---just` writes. The first line stays the sc-lint init header.
+Amended 2026-12-23 in phase-l: split by concern (ruling pyr B). The recipe
+definitions moved to [REQ-RUN-0388](requirements.md), the `just lint` contents to
+[REQ-RUN-0389](requirements.md) and the workflow routing to
+[REQ-RUN-0390](requirements.md). Item 6, the sc-script pytest suite, was added (ruling R11). Version 0.2.0 is the first
+numbered version of this record.
 
-| Recipe | Behaviour |
-|---|---|
-| `just lint` | Runs every static check for this repository and exits non-zero if any check fails. It MUST include the `sc-lint-boundary` check ([REQ-RUN-0383](staging/REQ-RUN-0383/requirements.md)) and the `sc-lint` source file length check, 1000 source lines not counting blank and comment-only lines ([NFR-RUN-0008](requirements.md)). |
-| `just test` | Runs every command of the `just test` list below, and exits non-zero if any of them fails. |
-| `just new <dest>` | Runs the generation driver `scripts/new_project.py` with `<dest>` as the destination directory of the new project. Any further arguments (for example `--var-file <answers.json>` or `--prefill <json>`) MUST be passed through to the driver unchanged. |
+The `just test` list is decided in this document; the sc-runtime design names
+only the recipe.
 
-`just test` MUST run all of these. The list is decided in this document; the
-sc-runtime design names only the recipe.
-
-1. `cargo test --workspace --exclude sc-cron` (Monty needs rustc 1.98; see items 2 and 6).
+1. `cargo test --workspace --exclude sc-cron` (sc-cron is tested by item 2; this item also tests `monty-invoke`).
 2. `cargo test -p sc-cron` with default features.
 3. `cargo test -p sc-config`, `cargo test -p sc-transport`,
    `cargo test -p sc-command` and `cargo test -p sc-runtime`, each with
@@ -290,62 +290,35 @@ sc-runtime design names only the recipe.
 4. `cargo test -p sc-transport --features server` and
    `cargo test -p sc-command --features server`.
 5. The generator contract tests under `tests/unit/`.
-6. `cargo test -p sc-cron --features monty` on **rustc 1.98** (the `monty`
-   1.6 crates require 1.98, which is the single workspace toolchain).
+6. The pytest suite under `crates/sc-script/python`.
 
-`lint` and `test` are the standard SC base command names; they MUST NOT be
-renamed or aliased to other primary names.
+**MUST statements:**
 
-Decided in this document: every job in `.github/workflows/` that lints, tests
-or generates MUST do so by calling one of these recipes, not by calling
-`cargo`, `python` or a lint tool directly. There is exactly one recorded
-exception: the job required by [REQ-RUN-0306](requirements.md), which proves
-that plain `cargo generate` works without the driver, and therefore runs
-`cargo generate --path template ...` and `cargo build --workspace` directly.
-
-A workflow file under `.github/workflows/` (the crate CI workflow) MUST run
-`just lint` and `just test` at the repository root on every pull request.
-
-`just lint` with no profile runs the sc-lint full profile through
-`.sc-lint/bootstrap.py` and `sc-lint.toml`: `sc-lint lint sc-boundary` (the
-`boundary` lint), line-counts, `cargo fmt --all -- --check`,
-`cargo clippy --workspace --exclude sc-cron --all-targets -- -D warnings`, and
-`cargo clippy -p sc-cron --all-targets --features monty -- -D warnings` on
-**rustc 1.98**. `just lint gates`
-is the early profile of boundary plus line-counts. The line-counts key is
-`[line_counts] max_production_lines` and its value is `1000` for non-test
-files under `crates/*/src`. `template/**/*.rs` is not configured in this
-sprint.
+- `just test` at the repository root MUST run every command of the `just test` list.
+- `just test` MUST exit non-zero when any command of the `just test` list fails.
 
 ### Rationale
 
 Every SC repository exposes the same base `just` commands so that agents, CI
-and people use one vocabulary and need no per-repository knowledge to lint or
-test. Routing CI through the same recipes means a green local `just lint` and
-`just test` predicts a green CI run.
+and people use one vocabulary; one `just test` that runs every suite means a
+green local run predicts a green CI run. Item 7 adds the sc-script Python
+helper suite (ruling R11). The former item 6, `cargo test -p sc-cron --features monty`,
+was removed on 2026-12-23 as stale: sc-cron has no `monty` feature
+([REQ-CRON-0112](sc-cron/requirements.md)), and `monty-invoke` is tested by item 1. The rule that the recipe names `lint` and `test`
+are never renamed or aliased was dropped from this record because
+[REQ-RUN-0307](requirements.md) statements 3 and 4 own it.
 
 ### Success Criteria
 
-1. `just --list` at the repository root shows `lint`, `test` and `new`.
-2. `just lint` and `just test` each exit 0 on a clean checkout of the default
-   branch.
-3. Introducing a failing unit test in any workspace crate makes `just test`
+1. `just test` exits 0 on a clean checkout of the default branch.
+2. Introducing a failing unit test in any workspace crate makes `just test`
    exit non-zero; introducing a failing test under `tests/unit/` does the
+   same; introducing a failing test under `crates/sc-script/python` does the
    same.
-4. Introducing, in `crates/sc-command`, a failing test gated with
+3. Introducing, in `crates/sc-command`, a failing test gated with
    `#[cfg(not(feature = "server"))]` makes `just test` exit non-zero, and so
    does a failing test gated with `#[cfg(feature = "server")]`. This shows
    both feature configurations are tested.
-5. `just new <dest> --var-file wizard/fixtures/sqlite-mcp.json` invokes
-   `scripts/new_project.py` with that destination and that `--var-file`
-   argument (check by inspecting the recipe body).
-6. Inspect every file in `.github/workflows/`: each lint, test or generate
-   step is a `just lint`, `just test` or `just new` invocation, except the
-   steps of the one plain-`cargo generate` job of
-   [REQ-RUN-0306](requirements.md).
-7. One workflow file under `.github/workflows/` has a `pull_request` trigger
-   and steps running `just lint` and `just test` at the repository root, and
-   a pull request's check list shows a run of that workflow.
 
 ---
 
@@ -1154,36 +1127,44 @@ item.
 ## REQ-RUN-0304: Fewer than ten Liquid conditional lines in template Rust
 
 **Status:** Active  
+**Version:** 1.1.0  
+**Last Updated:** 2026-12-23  
 
 ### Requirement Statement
 
 `cargo-generate` renders files under `template/` with the Liquid template
 language. Liquid control tags are written `{% ... %}` (for example
 `{% if mcp %}` and `{% endif %}`); value substitutions are written
-`{{ ... }}`.
+`{{ ... }}`. Value substitutions, such as the project name, are not
+conditional lines and are not limited by this requirement. The counting rule
+for conditional lines is decided in this document.
 
-1. Across all `.rs` files under `template/`, the number of conditional lines
-   MUST be fewer than ten in total. A conditional line is a line that
-   contains a Liquid control tag, or a line that lies between an opening
-   control tag and its closing tag. This counting rule is decided in this
-   document.
-2. Liquid control tags in template `.rs` files are permitted in exactly
-   these three locations and nowhere else:
-   - around fields of the project's `Stores` struct in the `service` crate
-     (they depend on option `db`);
-   - around the `mod mcp;` line of `crates/daemon/src/main.rs` (it depends
-     on option `mcp`, because `mcp.rs` is omitted when `mcp` is `false`);
-   - around the `.mcp(...)` line of the `Daemon::builder()` chain in
-     `crates/daemon/src/main.rs` (it depends on option `mcp`).
-3. Every other difference between generated variants MUST be made by
-   including or excluding a whole file through a conditional `ignore` list
-   in `template/cargo-generate.toml` (for example
-   `crates/daemon/src/mcp.rs`). The `ignore` mechanism is conditional on
-   [ADR-RUN-0402](architecture.md), which sprint a-1 made Active.
-4. Liquid control tags MUST NOT be used to vary the body of a function, a
-   handler, a query or a test in a `.rs` file.
-5. Value substitutions `{{ ... }}`, such as the project name, are not
-   conditional lines and are not limited by this requirement.
+The permitted Liquid locations are exactly these five:
+
+- around fields of the project's `Stores` struct in the `service` crate
+  (they depend on option `db`);
+- around the `pub mod mcp;` line of `crates/daemon/src/lib.rs` (it depends
+  on option `mcp`, because `mcp.rs` is omitted when `mcp` is `false`);
+- around the `.mcp(...)` line of the `Daemon::builder()` chain in
+  `crates/daemon/src/main.rs` (it depends on option `mcp`);
+- around the `pub mod view;` line of `crates/daemon/src/lib.rs` (it depends
+  on option `mcp_app`; shipped in phase-j);
+- around the `pub mod scripts;` line of `crates/daemon/src/lib.rs` and its
+  registration call (they depend on option `script_endpoints`).
+  Added 2026-12-23 in phase-l (architect ruling R12).
+
+The `ignore` mechanism is conditional on [ADR-RUN-0402](architecture.md),
+which sprint a-1 made Active.
+
+**MUST statements:**
+
+- Across all `.rs` files under `template/`, the number of conditional lines MUST be fewer than ten.
+- Every Liquid control tag in a `.rs` file under `template/` MUST stand at one of the permitted Liquid locations.
+- Every other difference between generated variants MUST be made by including or excluding a whole file through a conditional `ignore` list in `template/cargo-generate.toml`.
+
+**MUST NOT statements:**
+
+- A Liquid control tag MUST NOT vary the body of a function, a handler, a query or a test in a `.rs` file under `template/`.
 
 ### Rationale
 
@@ -1193,19 +1174,22 @@ creates a variant that no test may be exercising. Whole-file inclusion keeps
 each template `.rs` file valid Rust and makes the set of variants equal to
 the set of fixtures CI already generates and tests.
 
+Amended 2026-12-23 in phase-l (architect ruling R12): the script endpoint
+registration lives in whole files that `script_endpoints` includes or excludes
+through the conditional `ignore` list; the one new permitted Liquid location is
+the `pub mod scripts;` line of the daemon's `lib.rs` and its registration
+call. The `pub mod mcp;` location now names `lib.rs`, where the shipped
+template has it (`template/crates/daemon/src/lib.rs:6`), and the existing
+`pub mod view;` line (`lib.rs:21`, phase-j) is listed. The record was also brought to the record format: the four numbered
+obligations became MUST and MUST NOT statements with unchanged meaning.
+
 ### Success Criteria
 
-1. A unit test under `tests/unit/` (or a `just lint` step) scans
-   `template/**/*.rs`, counts conditional lines as defined in obligation 1,
-   and fails when the total is ten or more.
-2. For every match of `grep -rn '{%' template --include='*.rs'`, the tag
-   pair encloses only one of: fields of the `Stores` struct, the line
-   `mod mcp;`, or the `.mcp(...)` line, as listed in obligation 2. Any other
-   match fails this criterion.
-3. Every file that exists in one generated variant and not in another is
-   named in a conditional `ignore` list in `template/cargo-generate.toml`.
+**Acceptance Criteria:**
 
----
+- [ ] A unit test under `tests/unit/` (or a `just lint` step) scans `template/**/*.rs`, counts conditional lines, and fails when the total is ten or more.
+- [ ] For every match of `grep -rn '{%' template --include='*.rs'`, the tag pair encloses only one of: fields of the `Stores` struct, the line `pub mod mcp;`, the `.mcp(...)` line, the line `pub mod view;`, or the line `pub mod scripts;` and its registration call. Any other match fails this criterion.
+- [ ] Every file that exists in one generated variant and not in another is named in a conditional `ignore` list in `template/cargo-generate.toml`.
 
 ## REQ-RUN-0305: `AGENTS.md` and `CLAUDE.md` are rendered by `sc-compose`
 
@@ -1339,7 +1323,8 @@ use and the path CI tests cannot drift apart.
 ## REQ-RUN-0307: sc-lint consumer install
 
 **Status:** Active  
-**Version:** 0.3.0  
+**Version:** 0.4.0  
+**Last Updated:** 2026-12-23  
 
 ### Requirement Statement
 
@@ -1356,7 +1341,7 @@ retired.
    `sc-lint.toml` is the consumer pin.
    The only additional invocation wiring is the three analyzer entries below
    and the generated project's own consumer-owned verification entries:
-   the lint entries `fmt`, `clippy` and `view-build` and the test entries `workspace`, `schema-stale`, `ui-unit`, `ui-types` and `parity` (decision run-phase-j.269).
+   the lint entries `fmt`, `clippy` and `view-build` and the test entries `workspace`, `schema-stale`, `ui-unit`, `ui-types`, `parity` and `scripts` (decision run-phase-j.269; `scripts` amended 2026-12-23 in phase-l: it runs the generated project's pytest suite of its script endpoints).
 3. The public recipes are `setup`, `lint`, `test`, and `upgrade`, except the
    generated project's own `api_snapshots` test, `api_bless` example and
    `api-bless`/`api-check` recipes (phase-j intent A5; decisions
@@ -3044,7 +3029,8 @@ the easy path and test suites stay parallel and fast.
 ## NFR-RUN-0006: The template carries no lint knowledge
 
 **Status:** Active  
-**Version:** 1.1.0  
+**Version:** 1.2.0  
+**Last Updated:** 2026-12-23  
 
 ### Requirement Statement
 
@@ -3074,7 +3060,7 @@ sc-runtime repository lints itself, which includes boundary manifests under
 
 The concrete file list in Success Criteria 1 is decided in this document.
 
-The consumer-owned verification entries are the generated project's own entries in `template/sc-lint.toml`: the lint entries `fmt`, `clippy` and `view-build` and the test entries `workspace`, `schema-stale`, `ui-unit`, `ui-types` and `parity` (decision run-phase-j.269, as decision run-phase-j.177 did for A5).
+The consumer-owned verification entries are the generated project's own entries in `template/sc-lint.toml`: the lint entries `fmt`, `clippy` and `view-build` and the test entries `workspace`, `schema-stale`, `ui-unit`, `ui-types`, `parity` and `scripts` (decision run-phase-j.269, as decision run-phase-j.177 did for A5; `scripts`, the generated pytest suite of the script endpoints, amended 2026-12-23 in phase-l).
 
 **MUST NOT statements:**
 
@@ -3416,7 +3402,7 @@ Phase-h removes code overall; the budgets keep each crate at its approved size (
 ## REQ-RUN-0385: The script_endpoints template answer generates Monty and Python script endpoint examples
 
 **Status:** Proposed
-**Version:** 0.1.0
+**Version:** 0.2.0
 **Created:** 2026-12-23
 **Last Updated:** 2026-12-23
 **Owner:** pyr
@@ -3427,18 +3413,22 @@ Phase-h removes code overall; the budgets keep each crate at its approved size (
 
 - The template MUST offer the answer `script_endpoints` with the default `true`.
 - When `script_endpoints` is `true`, the generated project MUST contain one script endpoint example for each script kind.
-- Each script endpoint example MUST call the script example operations.
+- Each script endpoint example MUST read a config value through `ScriptHost`.
+- When `db` is not `none`, each script endpoint example MUST call the script store operations.
 
 ### Rationale
 
-The owner accepted the template answer: "10. yes" (ANC-016). Monty is the preferred kind and needs solid examples: "We will want to use monty for end user as much as possible due to performance and memory and startup times.  make sure it is a first class citizen and we have solid monty examples." (ANC-018). Every example is delivered for both kinds: "Keep Monty-Python parity in anchors" (ANC-020).
+The owner accepted the template answer: "10. yes" (ANC-016). Monty is the preferred kind and needs solid examples: "We will want to use monty for end user as much as possible due to performance and memory and startup times.  make sure it is a first class citizen and we have solid monty examples." (ANC-018). Every example is delivered for both kinds: "Keep Monty-Python parity in anchors" (ANC-020). A project generated with `db` set to `none` has no store, so its examples keep only the config read and the logging that REQ-RUN-0387 requires.
+
+Amended 2026-12-23 in phase-l (architect ruling R8): the store CRUD operation and the named custom query are generated only when `db` is not `none`; the config read is generated always.
 
 ### Success Criteria
 
 **Acceptance Criteria:**
 
 - [ ] Generating with default answers yields a project with a Monty script endpoint example and a Python script endpoint example.
-- [ ] Each script endpoint example performs a store CRUD operation, runs a named custom query and reads a config value.
+- [ ] With a `db` other than `none`, each script endpoint example performs a store CRUD operation, runs a named custom query and reads a config value.
+- [ ] With `db` set to `none`, each script endpoint example reads a config value, makes no store call, and the generated project builds and passes its tests.
 
 ## REQ-RUN-0386: The python_wheel template answer generates a consumer pyo3 wheel crate
 
@@ -3499,3 +3489,127 @@ Easy test support is an MVP goal: "and setting up easy test support is a mvp goa
 - [ ] Calling each script endpoint example emits a log record carrying the request id through sc-observability.
 - [ ] The generated project contains a Monty test, a pytest test and a Rust contract test for the script endpoint examples.
 - [ ] `cargo test` and `uv run pytest` pass in a project generated with default answers.
+
+## REQ-RUN-0388: Root `Justfile` defines `lint`, `test` and `new`
+
+**Status:** Proposed
+**Version:** 0.1.0
+**Created:** 2026-12-23
+**Last Updated:** 2026-12-23
+**Owner:** pyr
+
+### Requirement Statement
+
+Split from [REQ-RUN-0004](requirements.md) on 2026-12-23 in phase-l (ruling
+pyr B). The file is `Justfile` (capital J) at the root of the
+`randlee/sc-runtime` repository, the name `sc-lint init --just` writes. The root recipe list is `lint`,
+`test` and `new`.
+
+**MUST statements:**
+
+- The root `Justfile` MUST define every recipe of the root recipe list.
+- The first line of the root `Justfile` MUST be the header that `sc-lint init --just` writes.
+- `just new <dest>` MUST run `scripts/new_project.py` with `<dest>` as the destination directory.
+- `just new` MUST pass every argument after `<dest>` to `scripts/new_project.py` unchanged.
+
+### Rationale
+
+Every SC repository exposes the same base `just` commands so that agents, CI
+and people need no per-repository knowledge. Passing further arguments (for
+example `--var-file <answers.json>` or `--prefill <json>`) unchanged keeps the
+driver's interface the only generation interface.
+
+### Success Criteria
+
+1. `just --list` at the repository root shows `lint`, `test` and `new`.
+2. The first line of `Justfile` is the sc-lint init header.
+3. `just new <dest> --var-file wizard/fixtures/sqlite-mcp.json` invokes
+   `scripts/new_project.py` with that destination and that `--var-file`
+   argument (check by inspecting the recipe body).
+
+---
+
+## REQ-RUN-0389: Root `just lint` runs every static check
+
+**Status:** Proposed
+**Version:** 0.1.0
+**Created:** 2026-12-23
+**Last Updated:** 2026-12-23
+**Owner:** pyr
+
+### Requirement Statement
+
+Split from [REQ-RUN-0004](requirements.md) on 2026-12-23 in phase-l (ruling
+pyr B).
+
+`just lint` with no profile runs the sc-lint full profile through
+`.sc-lint/bootstrap.py` and `sc-lint.toml`: `sc-lint lint sc-boundary` (the
+`boundary` lint), line-counts, `cargo fmt --all -- --check`,
+and
+`cargo clippy --workspace --all-targets -- -D warnings`. `just lint gates` is the early profile of boundary plus
+line-counts. The line-counts key is `[line_counts] max_production_lines`.
+`template/**/*.rs` is not configured.
+
+**MUST statements:**
+
+- `just lint` at the repository root MUST fail when a non-test file under `crates/*/src` has more than 1000 source lines, not counting blank and comment-only lines ([NFR-RUN-0008](requirements.md)).
+- `just lint` MUST exit non-zero when any check of the sc-lint full profile fails.
+
+### Rationale
+
+One recipe runs every static check, so a green local `just lint` predicts a
+green CI lint. The `sc-lint-boundary` check that `just lint` runs is owned by
+[REQ-RUN-0383](staging/REQ-RUN-0383/requirements.md) statement 1 and is not restated here.
+The former `cargo clippy -p sc-cron --all-targets --features monty` step was
+removed on 2026-12-23 as stale: sc-cron has no `monty` feature
+([REQ-CRON-0112](sc-cron/requirements.md)). The clippy step no longer excludes sc-cron, matching the root
+`sc-lint.toml` (amended 2026-12-23).
+
+### Success Criteria
+
+1. `just lint` exits 0 on a clean checkout of the default branch.
+2. A boundary violation, a formatting error, a clippy warning, or a non-test
+   file under `crates/*/src` of 1001 source lines each makes `just lint` exit
+   non-zero.
+
+---
+
+## REQ-RUN-0390: CI lints, tests and generates only through the root recipes
+
+**Status:** Proposed
+**Version:** 0.1.0
+**Created:** 2026-12-23
+**Last Updated:** 2026-12-23
+**Owner:** pyr
+
+### Requirement Statement
+
+Split from [REQ-RUN-0004](requirements.md) on 2026-12-23 in phase-l (ruling
+pyr B). There is exactly one recorded exception: the job required by
+[REQ-RUN-0306](requirements.md), which proves that plain `cargo generate`
+works without the driver, and therefore runs `cargo generate --path template ...`
+and `cargo build --workspace` directly.
+
+**MUST statements:**
+
+- Each step in `.github/workflows/` that lints, tests or generates MUST be a `just lint`, `just test` or `just new` invocation, except the steps of the REQ-RUN-0306 job.
+- A workflow under `.github/workflows/` MUST run `just lint` at the repository root on every pull request.
+- A workflow under `.github/workflows/` MUST run `just test` at the repository root on every pull request.
+
+### Rationale
+
+Routing CI through the same recipes people run means a green local
+`just lint` and `just test` predicts a green CI run; calling `cargo`,
+`python` or a lint tool directly in CI would let the two drift.
+
+### Success Criteria
+
+1. Inspect every file in `.github/workflows/`: each lint, test or generate
+   step is a `just lint`, `just test` or `just new` invocation, except the
+   steps of the one plain-`cargo generate` job of
+   [REQ-RUN-0306](requirements.md).
+2. One workflow file under `.github/workflows/` has a `pull_request` trigger
+   and steps running `just lint` and `just test` at the repository root, and
+   a pull request's check list shows a run of that workflow.
+
+---

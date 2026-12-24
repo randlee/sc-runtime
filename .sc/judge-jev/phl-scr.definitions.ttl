@@ -30,7 +30,7 @@ a:cs-2 a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0343/co
 d:typed-crud a jj:Definition ; jj:term "typed CRUD calls" ; jj:text "Host API calls that create, read, update or delete rows of a store with typed values, without SQL text from the script." ; jj:source "docs/plans/phase-l/anchors.json#ANC-004" ; jj:attachedTo a:tc-2 .
 a:tc-2 a jj:Attachment ; jj:record r:REQ-SCR-0002 .
 
-d:custom-query a jj:Definition ; jj:term "custom query" ; jj:text "A named, parameterised SQL statement that the consumer supplies and a script runs through the host API by its name with parameter values." ; jj:source "docs/plans/phase-l/anchors.json#ANC-011" ; jj:attachedTo a:cq-2 .
+d:custom-query a jj:Definition ; jj:term "custom query" ; jj:text "A named, parameterised SQL statement that the consumer writes in its store engine's SQL inside the generated store crate, and that a script runs through the host API by its name with parameter values." ; jj:source "docs/plans/phase-l/anchors.json#ANC-011" ; jj:attachedTo a:cq-2 .
 a:cq-2 a jj:Attachment ; jj:record r:REQ-SCR-0002 .
 
 d:storage-pipeline a jj:Definition ; jj:term "storage pipeline" ; jj:text "The sc-storage path a store call takes: the store's connection, transaction handling and error mapping." ; jj:source "docs/plans/phase-l/anchors.json#ANC-011" ; jj:attachedTo a:sp-2 .
