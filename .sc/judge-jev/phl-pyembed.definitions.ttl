@@ -143,3 +143,14 @@ a:sc-16 a jj:Attachment ; jj:definition <urn:judge-jev:definition:phl-scr:script
 a:scr-16 a jj:Attachment ; jj:definition <urn:judge-jev:definition:scr:sc-script> ; jj:record r:REQ-SCR-0016 .
 a:aos-9 a jj:Attachment ; jj:definition d:app-objects ; jj:record r:REQ-SCR-0009 .
 a:se-9 a jj:Attachment ; jj:definition <urn:judge-jev:definition:phl-scr:script-endpoint> ; jj:record r:REQ-SCR-0009 .
+
+d:template-ci a jj:Definition ; jj:term "template CI" ; jj:text "The CI workflow of the sc-runtime project template that generates projects from its answers fixtures and runs their `just` recipes." ; jj:source "owner recut 3b 2026-12-24; REQ-RUN-0392" ; jj:attachedTo a:tci-8 .
+a:tci-8 a jj:Attachment ; jj:record r:REQ-SCR-0008 .
+d:pse-tests a jj:Definition ; jj:term "Python script endpoint tests" ; jj:text "The tests of a generated project that call its Python script endpoints." ; jj:source "owner recut 3b 2026-12-24" ; jj:attachedTo a:pset-8 .
+a:pset-8 a jj:Attachment ; jj:record r:REQ-SCR-0008 .
+d:cpython-314t-plain a jj:Definition ; jj:term "CPython 3.14t" ; jj:text "The free-threaded build of CPython 3.14, made without the global interpreter lock." ; jj:source "owner recut 3b 2026-12-24" ; jj:attachedTo a:c14t-8 .
+a:c14t-8 a jj:Attachment ; jj:record r:REQ-SCR-0008 .
+d:app-logger a jj:Definition ; jj:term "the logger the application passes to it" ; jj:text "The application's own sc-observability logger, which the application gives a Python script endpoint example as an app object and a Monty script endpoint example as an app host function." ; jj:source "owner recut 3 addendum and recut 3b, 2026-12-24" ; jj:attachedTo a:alg-387 .
+a:alg-387 a jj:Attachment ; jj:record r:REQ-RUN-0387 .
+a:cn-385 a jj:Attachment ; jj:definition d:conn ; jj:record r:REQ-RUN-0385 .
+a:ahf-385 a jj:Attachment ; jj:definition d:app-host-fn ; jj:record r:REQ-RUN-0385 .

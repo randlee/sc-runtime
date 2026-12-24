@@ -3411,9 +3411,9 @@ Phase-h removes code overall; the budgets keep each crate at its approved size (
 ## REQ-RUN-0385: The script_endpoints template answer generates Monty and Python script endpoint examples
 
 **Status:** Proposed
-**Version:** 0.2.0
+**Version:** 0.3.0
 **Created:** 2026-12-23
-**Last Updated:** 2026-12-23
+**Last Updated:** 2026-12-24
 **Owner:** pyr
 
 ### Requirement Statement
@@ -3422,8 +3422,8 @@ Phase-h removes code overall; the budgets keep each crate at its approved size (
 
 - The template MUST offer the answer `script_endpoints` with the default `true`.
 - When `script_endpoints` is `true`, the generated project MUST contain one script endpoint example for each script kind.
-- Each script endpoint example MUST read a config value through `ScriptHost`.
-- When `db` is not `none`, each script endpoint example MUST call the script store operations.
+- When `db` is not `none`, the Python script endpoint example MUST run SQL on `conn`.
+- When `db` is not `none`, the Monty script endpoint example MUST call an app host function that reads the store.
 
 ### Rationale
 
@@ -3431,12 +3431,14 @@ The owner accepted the template answer: "10. yes" (ANC-016). Monty is the prefer
 
 Amended 2026-12-23 in phase-l (architect ruling R8): the store CRUD operation and the named custom query are generated only when `db` is not `none`; the config read is generated always.
 
+Amended 2026-12-24 (architect ruling, pyr, on the owner's recut 3b: no wrappers): the statement that each example reads a config value through `ScriptHost` is dropped. sc-script has no `ScriptHost`; the example receives the application's config and logger as app objects, which REQ-SCR-0009 requires. The statement that each example calls the script store operations is replaced, because sc-script has no store operations: the Python example runs SQL on the `conn` it receives (REQ-SCR-0016), and the Monty example calls an app host function that reads the store (REQ-SCR-0015).
+
 ### Success Criteria
 
 **Acceptance Criteria:**
 
 - [ ] Generating with default answers yields a project with a Monty script endpoint example and a Python script endpoint example.
-- [ ] With a `db` other than `none`, each script endpoint example performs a store CRUD operation, runs a named custom query and reads a config value.
+- [ ] With a `db` other than `none`, the Python script endpoint example runs a SQL statement on `conn` and returns its rows, and the Monty script endpoint example calls an app host function that reads the store and returns its value.
 - [ ] With `db` set to `none`, each script endpoint example reads a config value, makes no store call, and the generated project builds and passes its tests.
 
 ## REQ-RUN-0386: The python_wheel template answer generates a consumer pyo3 wheel crate
@@ -3474,30 +3476,30 @@ Deferred 2026-12-24 (phase l embeds Python; the pyo3 wheel option returns in a l
 ## REQ-RUN-0387: Generated script endpoint examples log through sc-observability and ship passing tests
 
 **Status:** Proposed
-**Version:** 0.1.0
+**Version:** 0.2.0
 **Created:** 2026-12-23
-**Last Updated:** 2026-12-23
+**Last Updated:** 2026-12-24
 **Owner:** pyr
 
 ### Requirement Statement
 
 **MUST statements:**
 
-- Each script endpoint example MUST write a log record through sc-observability.
+- Each script endpoint example MUST write a log record through the logger the application passes to it.
 - The generated project MUST include the script example tests for each script endpoint example.
 - The script example tests MUST pass in a newly generated project.
 
 ### Rationale
 
-Easy test support is an MVP goal: "and setting up easy test support is a mvp goal." (ANC-006). The owner asked for a logging example: "we already have atm and sc-compose support for monty.  make sure we have a logging example w/ sc-observability using monty." (ANC-019). Both kinds get the same aids: "Keep Monty-Python parity in anchors" (ANC-020).
+Easy test support is an MVP goal: "and setting up easy test support is a mvp goal." (ANC-006). The owner asked for a logging example: "we already have atm and sc-compose support for monty.  make sure we have a logging example w/ sc-observability using monty." (ANC-019). Both kinds get the same aids: "Keep Monty-Python parity in anchors" (ANC-020). Amended 2026-12-24 (architect ruling, pyr, on the owner's recut 3b: no wrappers): sc-script has no log API. The application passes its own sc-observability logger to a Python example as an app object (REQ-SCR-0009) and to a Monty example as an app host function (REQ-SCR-0015), and the example logs through it. REQ-SCR-0009 covers only the Python example's objects, so this statement is kept for both kinds. The acceptance criteria drop the Rust contract test (`sc_script::testing` is withdrawn with REQ-SCR-0010) and run pytest without uv (REQ-SCR-0008).
 
 ### Success Criteria
 
 **Acceptance Criteria:**
 
-- [ ] Calling each script endpoint example emits a log record carrying the request id through sc-observability.
-- [ ] The generated project contains a Monty test, a pytest test and a Rust contract test for the script endpoint examples.
-- [ ] `cargo test` and `uv run pytest` pass in a project generated with default answers.
+- [ ] Calling each script endpoint example emits a log record through the application's sc-observability logger that the application passed to it.
+- [ ] The generated project contains a Monty test and a pytest test for the script endpoint examples, and no test uses `sc_script::testing`.
+- [ ] `cargo test`, and pytest run without uv, pass in a project generated with default answers.
 
 ## REQ-RUN-0388: Root `Justfile` defines `lint`, `test` and `new`
 

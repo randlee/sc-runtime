@@ -185,7 +185,7 @@ ANC-014 requires hot reload for script endpoints; Rand: "why no hot relead? Is t
 ## REQ-SCR-0007: Python script endpoints run embedded in the daemon on one Python thread pool
 
 **Status:** Proposed
-**Version:** 0.3.0
+**Version:** 0.4.0
 **Created:** 2026-12-23
 **Last Updated:** 2026-12-24
 **Owner:** pyr
@@ -195,27 +195,27 @@ ANC-014 requires hot reload for script endpoints; Rand: "why no hot relead? Is t
 **MUST statements:**
 
 - sc-script MUST run each Python script call on a thread of the Python thread pool.
-- Without a configured Python thread pool size, the Python thread pool MUST have as many threads as the daemon's sc-storage connection pool has connections.
+- The Python thread pool MUST have the number of threads the application sets.
 - When every thread of the Python thread pool is busy, sc-script MUST fail a new Python script call at once with a typed saturation error.
 - When a Python script call passes its call timeout, sc-script MUST return a timeout error to the caller while the thread that runs the call keeps running.
 
 ### Rationale
 
-Amended 2026-12-24 (owner, embedded Python): owner rulings 1, 3, 4 and 5 (Rand, 2026-12-24) replace the separate-process JSON-lines bridge. Python script endpoints run embedded in the daemon process through pyo3; there is no worker process, no JSON-lines wire protocol, no dispatch entry and no vendored Python client package. All Python calls run on one pool of N blocking threads, N configurable with a default of the store's connection-pool size, so each Python call can hold a connection; there are no separate thread pools by access mode (ruling 9; the read-only database pool of REQ-SCR-0011 is a connection pool, not a thread pool). A full pool fails the call at once instead of queueing it without bound. Python cannot be interrupted safely mid-call, so at the deadline the caller gets its answer and the Python thread runs to completion; this is documented for consumers. Python scripts are trusted code with the same standing as the app's Rust code: a C extension that segfaults, or `os._exit`, can end the daemon (documented); untrusted scripts use Monty. The earlier ruling "read-only refers to what resources a worker is supplied" (Rand, 2026-12-24) still holds (REQ-SCR-0011). Earlier: ANC-008 chose separate processes; the owner reversed that on 2026-12-24.
+Amended 2026-12-24 (owner, embedded Python): owner rulings 1, 3, 4 and 5 (Rand, 2026-12-24) replace the separate-process JSON-lines bridge. Python script endpoints run embedded in the daemon process through pyo3; there is no worker process, no JSON-lines wire protocol, no dispatch entry and no vendored Python client package. All Python calls run on one pool of N blocking threads, N set by the application; there are no separate thread pools by access mode (ruling 9; the read-only database pool of REQ-SCR-0011 is a connection pool, not a thread pool). A full pool fails the call at once instead of queueing it without bound. Python cannot be interrupted safely mid-call, so at the deadline the caller gets its answer and the Python thread runs to completion; this is documented for consumers. Python scripts are trusted code with the same standing as the app's Rust code: a C extension that segfaults, or `os._exit`, can end the daemon (documented); untrusted scripts use Monty. The earlier ruling "read-only refers to what resources a worker is supplied" (Rand, 2026-12-24) still holds (REQ-SCR-0011). Earlier: ANC-008 chose separate processes; the owner reversed that on 2026-12-24. Amended 2026-12-24 by the owner's recut 3b (fewer restrictions, no wrappers): the application sets the thread count; there is no default tied to the store's connection-pool size.
 
 ### Success Criteria
 
 **Acceptance Criteria:**
 
 - [ ] A Python script endpoint call runs in the daemon process: the daemon starts no child process for it.
-- [ ] With no configured size and a store connection pool of 4, the Python thread pool has 4 threads; with a configured size of 2, it has 2.
+- [ ] An application that sets 2 threads gets a Python thread pool of 2 threads; one that sets 5 gets 5.
 - [ ] A deterministic test holds every Python thread busy with controlled blocking scripts and observes that one more call fails at once with the typed saturation error.
 - [ ] A deterministic test makes a Python call pass its call timeout, observes the caller receive a timeout error, and then observes the script run to completion on its thread.
 
-## REQ-SCR-0008: The application links CPython, free-threaded by default
+## REQ-SCR-0008: The template CI runs the Python endpoint tests on free-threaded CPython
 
 **Status:** Proposed
-**Version:** 0.2.0
+**Version:** 0.3.0
 **Created:** 2026-12-23
 **Last Updated:** 2026-12-24
 **Owner:** pyr
@@ -224,26 +224,17 @@ Amended 2026-12-24 (owner, embedded Python): owner rulings 1, 3, 4 and 5 (Rand, 
 
 **MUST statements:**
 
-- The scaffold MUST build the application binary linked against a free-threaded CPython build by default.
-- Python script endpoints MUST run when the application binary is linked against a standard CPython build.
-
-**MUST NOT statements:**
-
-- Running a Python script endpoint MUST NOT require uv.
-- The scaffold MUST NOT require a Python wheel.
+- The template CI MUST run the Python script endpoint tests on CPython 3.14t.
 
 ### Rationale
 
-Amended 2026-12-24 (owner, embedded Python): owner rulings 4 and 9 (Rand, 2026-12-24) replace the uv-by-default environment control. Python runs embedded in the daemon through pyo3 (REQ-SCR-0007), so the application links CPython itself and needs no separate interpreter, uv, maturin or wheel. Free-threaded CPython (3.14+ or 3.15t) is the template default because Python calls run on several threads at once; the pyo3 module declares that it does not need the GIL and its handle types are `Send + Sync`. Standard (GIL) builds keep working, with Python calls serialised by the GIL. maturin is only used to build wheels, so with no wheel requirement there is no maturin step. Monty scripts need no CPython (ANC-020 allowed difference). Earlier: ANC-009 chose uv as the default environment manager.
+Amended 2026-12-24 (owner, embedded Python): owner rulings 4 and 9 (Rand, 2026-12-24) replace the uv-by-default environment control. Python runs embedded in the daemon through pyo3 (REQ-SCR-0007), so the application links CPython itself and needs no separate interpreter, uv, maturin or wheel. Free-threaded CPython is the build CI proves because Python calls run on several threads at once. Monty scripts need no CPython (ANC-020 allowed difference). Earlier: ANC-009 chose uv as the default environment manager. Amended 2026-12-24 by the owner's recut 3b (fewer restrictions, no wrappers): the record keeps one obligation, the CI build on CPython 3.14t; the default-build, standard-build, uv and wheel statements and the GIL-build and `sys._is_gil_enabled` checks are dropped, and pyo3 enforces its own CPython version floors. CI installs CPython 3.14t under REQ-RUN-0392.
 
 ### Success Criteria
 
 **Acceptance Criteria:**
 
-- [ ] A newly generated project builds, with default settings, an application binary that reports a free-threaded CPython (`sys._is_gil_enabled()` is false in a Python script call).
-- [ ] The same project built against a standard CPython build passes its Python script endpoint tests.
-- [ ] A generated project builds and serves a Python script endpoint on a host without uv on `PATH`.
-- [ ] A generated project's build produces no Python wheel and runs no maturin step.
+- [ ] The template CI run for a generated project with `script_endpoints` true builds the project and runs its Python script endpoint tests on CPython 3.14t, and the run fails when one of those tests fails.
 
 ## REQ-SCR-0009: The scaffold's example Python scripts pass `pyright --strict`
 
@@ -333,7 +324,7 @@ Rand asked for read-only and read-write calls (ANC-021: "can you set up the conc
 ## REQ-SCR-0012: Monty script calls are time-limited and cancellable
 
 **Status:** Proposed
-**Version:** 0.3.0
+**Version:** 0.4.0
 **Created:** 2026-12-23
 **Last Updated:** 2026-12-24
 **Owner:** pyr
@@ -345,11 +336,10 @@ Rand asked for read-only and read-write calls (ANC-021: "can you set up the conc
 - sc-script MUST stop a Monty script call that runs longer than its call timeout.
 - sc-script MUST stop a Monty script call when its caller cancels it.
 - sc-script MUST stop a Monty script call when its handler future is dropped.
-- The registration call MUST reject a call timeout greater than the maximum call timeout its caller passes.
 
 ### Rationale
 
-The phase-l intent applies timeout and cancel to script endpoints. The daemon passes `sc_transport::HANDLER_TIMEOUT` as the maximum at registration: a call timeout above it could never take effect, because the transport drops the handler first, so registration rejects it. The caller passes the maximum so that sc-script takes no sc-transport dependency (ruling R15, 2026-12-23). A caller's cancel and the transport's handler timeout both drop the handler future; on that drop a Monty call stops at its next step or host call. Created 2026-12-23 in phase-l (records pass 1, ruling R7) from the timeout and cancel statements of REQ-SCR-0005. Amended 2026-12-24 (owner, embedded Python): owner ruling 5 (Rand, 2026-12-24): a Python script call runs embedded on a pool thread that cannot be stopped safely, so at its deadline the caller gets a timeout error and the thread runs to completion (REQ-SCR-0007); there is no Python worker to kill or replace. The registration limit applies to both script kinds.
+The phase-l intent applies timeout and cancel to script endpoints. A caller's cancel and the transport's handler timeout both drop the handler future; on that drop a Monty call stops at its next step or host call. Created 2026-12-23 in phase-l (records pass 1, ruling R7) from the timeout and cancel statements of REQ-SCR-0005. Amended 2026-12-24 (owner, embedded Python): owner ruling 5 (Rand, 2026-12-24): a Python script call runs embedded on a pool thread that cannot be stopped safely, so at its deadline the caller gets a timeout error and the thread runs to completion (REQ-SCR-0007); there is no Python worker to kill or replace. Amended 2026-12-24 by the owner's recut 3b (fewer restrictions, no wrappers): the registration limit on the call timeout (ruling R15) is dropped; a call timeout above the transport's handler timeout simply never takes effect.
 
 ### Success Criteria
 
@@ -358,8 +348,6 @@ The phase-l intent applies timeout and cancel to script endpoints. The daemon pa
 - [ ] A Monty script that runs longer than its call timeout is stopped and the call returns an error.
 - [ ] A Monty call cancelled by its caller is stopped and its script does not run to completion.
 - [ ] When a Monty call's handler future is dropped, the call stops at its next host call and the script does not run to completion.
-- [ ] A registration call with a call timeout greater than the maximum its caller passes returns an error and registers no endpoint; one equal to the maximum registers.
-- [ ] sc-script has no dependency on sc-transport.
 
 ## REQ-SCR-0013: The op metadata of a script endpoint shows its access mode
 
@@ -387,8 +375,8 @@ Showing the mode in the op metadata lets a later HTTP or MCP session layer enfor
 
 ## REQ-SCR-0014: The script runtime stops Monty calls at shutdown and refuses later calls
 
-**Status:** Proposed
-**Version:** 0.4.0
+**Status:** Deprecated
+**Version:** 0.5.0
 **Created:** 2026-12-23
 **Last Updated:** 2026-12-24
 **Owner:** pyr
@@ -401,6 +389,8 @@ Showing the mode in the op metadata lets a later HTTP or MCP session layer enfor
 - After shutdown, a new script endpoint call MUST fail with a typed `ScriptError`.
 
 ### Rationale
+
+Deprecated 2026-12-24 by the owner's recut 3b (fewer restrictions, no wrappers): the owner dropped shutdown grace, and daemon shutdown already cancels the calls in flight, which drops their handler futures and stops Monty calls (REQ-SCR-0012). The statements below are kept for history and are not phase-l obligations.
 
 The application cleanup callback of `run_with_cleanup` (REQ-RT-0026) needs a way to stop script work before the instance lock is released. Created 2026-12-23 in phase-l (ruling R14). Amended 2026-12-24 by the owner's recut 3 (Rand: "you simply get a read-only db-connection or a read-write db-connection. Done. the more code you write, the more restrictions you add and the less flexable/usable the resulting product is."), ruling 3: the shutdown grace for Python calls and its log are dropped; a Python thread cannot be stopped and ends with the process (REQ-SCR-0007).
 
@@ -442,7 +432,7 @@ Amended 2026-12-24 (owner, embedded Python): owner ruling 7 (Rand, 2026-12-24): 
 ## REQ-SCR-0016: A Python script function gets its input, a database connection and the app objects
 
 **Status:** Proposed
-**Version:** 0.3.0
+**Version:** 0.4.0
 **Created:** 2026-12-24
 **Last Updated:** 2026-12-24
 **Owner:** pyr
@@ -457,15 +447,16 @@ Amended 2026-12-24 (owner, embedded Python): owner ruling 7 (Rand, 2026-12-24): 
 
 ### Rationale
 
-Amended 2026-12-24 by the owner's recut 3 (Rand: "you simply get a read-only db-connection or a read-write db-connection. Done. the more code you write, the more restrictions you add and the less flexable/usable the resulting product is."), ruling 1: `input` is the call's JSON input, `conn` is a plain database connection on which the script runs raw SQL freely, including its own transactions, and `objects` are the app objects (REQ-SCR-0015). There is no `ctx`, no `Reader` or `Editor` wrapper, no store lookup by name, no batch transaction API, no handle-lifetime rule and no access check in sc-script. Ruling 2: read-only means the connection itself is read-only (SQLite `query_only`, or a Postgres or MySQL read-only role); there is no parsing and no guard. On Postgres and MySQL the connection comes from sqlx, whose raw query and execute are REQ-DBSX-0004. Python scripts are trusted code (REQ-SCR-0007).
+Amended 2026-12-24 by the owner's recut 3 (Rand: "you simply get a read-only db-connection or a read-write db-connection. Done. the more code you write, the more restrictions you add and the less flexable/usable the resulting product is."), ruling 1: `input` is the call's JSON input, `conn` is a plain database connection on which the script runs raw SQL freely, including its own transactions, and `objects` are the app objects (REQ-SCR-0015). There is no `ctx`, no `Reader` or `Editor` wrapper, no store lookup by name, no batch transaction API, no handle-lifetime rule and no access check in sc-script. Ruling 2: read-only means the connection itself is read-only (SQLite `query_only`, or a Postgres or MySQL read-only role); there is no parsing and no guard. On Postgres and MySQL the connection comes from sqlx, whose raw query and execute are REQ-DBSX-0004. Python scripts are trusted code (REQ-SCR-0007). Amended 2026-12-24 by the owner's recut 3b (fewer restrictions, no wrappers): read-only and read-write behaviour is tested on the template's SQLite fixture; on Postgres and MySQL read-only comes from a database role the application configures, which the template documents and does not test.
 
 ### Success Criteria
 
 **Acceptance Criteria:**
 
 - [ ] A Python script endpoint's `handle(input, conn, objects)` receives the JSON input, a connection and the app objects.
-- [ ] A `read-only` endpoint's script runs `SELECT` on `conn` successfully and its `UPDATE` fails with the server's read-only error, on SQLite, Postgres and MySQL.
-- [ ] A `read-write` endpoint's script runs `BEGIN`, an `UPDATE` and `COMMIT` on `conn`, and the change is stored.
+- [ ] On the template's SQLite fixture, a `read-only` endpoint's script runs `SELECT` on `conn` successfully and its `UPDATE` fails with SQLite's read-only error.
+- [ ] On the template's SQLite fixture, a `read-write` endpoint's script runs `BEGIN`, an `UPDATE` and `COMMIT` on `conn`, and the change is stored.
+- [ ] The template's documentation tells the application to give the read-only connection a Postgres or MySQL role holding only read privileges.
 
 ## REQ-SCR-0017: App data registered for scripts carries a mutating flag and a unique name
 
@@ -503,8 +494,8 @@ Amended 2026-12-24 (architect, pyr, plan critical review run-phase-l-ph-s4-c3): 
 
 ## REQ-SCR-0018: Python script endpoints need CPython 3.14 or later
 
-**Status:** Proposed
-**Version:** 0.2.0
+**Status:** Deprecated
+**Version:** 0.3.0
 **Created:** 2026-12-24
 **Last Updated:** 2026-12-24
 **Owner:** pyr
@@ -516,6 +507,8 @@ Amended 2026-12-24 (architect, pyr, plan critical review run-phase-l-ph-s4-c3): 
 - Building the application binary with `script_endpoints` true MUST fail against a CPython older than 3.14.
 
 ### Rationale
+
+Deprecated 2026-12-24 by the owner's recut 3b (fewer restrictions, no wrappers): a CPython version floor is a restriction, and pyo3 enforces its own floors. The statements below are kept for history and are not phase-l obligations.
 
 sc-script supports CPython 3.14 and later in both the standard and the free-threaded (3.14t) build (REQ-SCR-0008), and CI runs the Python engine tests on both. Amended 2026-12-24 by the owner's recut 3 (Rand: "you simply get a read-only db-connection or a read-write db-connection. Done. the more code you write, the more restrictions you add and the less flexable/usable the resulting product is."): the GIL startup log and the refusal of host calls after cancel are dropped; a Python script has no host calls, only its connection and app objects (REQ-SCR-0016).
 
