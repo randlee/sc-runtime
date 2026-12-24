@@ -1,9 +1,9 @@
 ## REQ-SCR-0001: Script endpoints register through a typed shim for both script kinds
 
 **Status:** Proposed
-**Version:** 0.2.0
+**Version:** 0.3.0
 **Created:** 2026-12-23
-**Last Updated:** 2026-12-23
+**Last Updated:** 2026-12-24
 **Owner:** pyr
 
 ### Requirement Statement
@@ -11,13 +11,13 @@
 **MUST statements:**
 
 - Each script endpoint MUST be declared by one registration call.
-- The registration call MUST register the script endpoint through `sc_command::Ops::add` with a `Surfaces` value.
+- The registration call MUST register the script endpoint through `sc_command::Ops::add_with_access` with a `Surfaces` value.
 - The registration call MUST accept a script of either script kind.
 - The registration call MUST accept an access mode for the script endpoint.
 
 ### Rationale
 
-A consumer serves an endpoint implemented in a script (ANC-001: "one of the goals of sc-runtime it rapid development of python-rust apps."). Both kinds are supported (ANC-002: "python and monty"; ANC-020: "Keep Monty-Python parity in anchors"). Phase-l registers endpoints with a typed Rust shim, one line per endpoint; a config-only declaration is a later phase (ANC-003: "Typed shim, then config (Recommended)"). Registering through `sc_command::Ops::add` puts the endpoint on CLI, HTTP and MCP with a schema derived from the Rust request and response types, as for any other command. The `Surfaces` value selects the HTTP and MCP surfaces exactly as it does for a Rust operation, and the access mode given at registration is published as op metadata (an MCP `readOnlyHint` annotation, an OpenAPI `x-access-mode` extension and CLI help) without a separate metadata registry (ADR-CMD-0002). Amended 2026-12-23 in phase-l (records pass 1, rulings R5, R6).
+A consumer serves an endpoint implemented in a script (ANC-001: "one of the goals of sc-runtime it rapid development of python-rust apps."). Both kinds are supported (ANC-002: "python and monty"; ANC-020: "Keep Monty-Python parity in anchors"). Phase-l registers endpoints with a typed Rust shim, one line per endpoint; a config-only declaration is a later phase (ANC-003: "Typed shim, then config (Recommended)"). Registering through `sc_command::Ops::add` puts the endpoint on CLI, HTTP and MCP with a schema derived from the Rust request and response types, as for any other command. The `Surfaces` value selects the HTTP and MCP surfaces exactly as it does for a Rust operation, and the access mode given at registration is published as op metadata (an MCP `readOnlyHint` annotation, an OpenAPI `x-access-mode` extension and CLI help) without a separate metadata registry (ADR-CMD-0002). Amended 2026-12-23 in phase-l (records pass 1, rulings R5, R6). Amended 2026-12-24 in phase-l (architect ruling pyr, plan gate run-phase-l.37/.45): registration uses `sc_command::Ops::add_with_access`, the sibling of `Ops::add` that takes an `AccessMode`; the signature of `Ops::add` is unchanged. The template's `service` crate exposes one plain async handler function per script op and does not depend on the `server` feature of sc-command; the daemon, which has that feature, registers those handlers with `add_with_access` (ADR-RUN-0034 points 2 and 7).
 
 ### Success Criteria
 

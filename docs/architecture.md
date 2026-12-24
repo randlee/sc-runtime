@@ -795,7 +795,7 @@ authorization remain binding; no hand-written workflow bypass is allowed.
 ## ADR-RUN-0034: Script endpoints: sc-script crate, typed shim, in-process Monty, embedded Python
 
 **Status:** Active
-**Version:** 0.12.0
+**Version:** 0.13.0
 **Created:** 2026-12-23
 **Last Updated:** 2026-12-24
 **Owner:** pyr
@@ -818,7 +818,7 @@ Phase-l adds script endpoints: a consumer of sc-runtime writes an endpoint body 
 ### Decision
 
 1. A new crate `sc-script` holds script endpoints (ANC-017, Rand: "sc-script or sc-python? would monty scripting be added to monty-invoke? ... 11. yes"). Monty execution stays in `monty-invoke`.
-2. Registration is a typed Rust shim over `sc_command::Ops::add`, one line per endpoint: the consumer gives Req/Resp Rust types, a name and a script path run by `MontyRunner` or `PythonRunner`, so the endpoint is on CLI, HTTP and MCP with its schema from the Rust types (ANC-003). Config-only declaration is a later phase.
+2. Registration is a typed Rust shim over `sc_command::Ops::add_with_access`, the sibling of `Ops::add` that also takes an `AccessMode` (the signature of `Ops::add` is unchanged), one line per endpoint: the consumer gives Req/Resp Rust types, a name and a script path run by `MontyRunner` or `PythonRunner`. The template's `service` crate exposes one plain async handler function per script op and does not depend on the `server` feature of sc-command; the daemon, which has that feature, registers those handlers with `add_with_access`, so the endpoint is on CLI, HTTP and MCP with its schema from the Rust types (ANC-003). Config-only declaration is a later phase.
 3. For Monty, sc-script defines only the calling API: an endpoint names a Monty script, JSON input goes in and JSON output comes out, with timeout and cancel, and the access mode is op metadata. Anything else a Monty script uses comes from host functions the application registers on `MontyRunner`; sc-script provides no built-in Monty storage, config or log host calls.
 4. Monty runs in-process through `MontyInvoker` host functions and is the preferred kind and the kind for untrusted scripts (ANC-018).
 5. Python runs embedded in the daemon process through pyo3, on one pool of N blocking threads; the application sets N, and a call made when all N are busy fails at once with a saturation error. There is no worker process, no JSON-lines protocol and no vendored Python client package. At its timeout a Python call answers its caller and its thread runs to completion. Python scripts are trusted code with the standing of the app's Rust code.
@@ -837,7 +837,7 @@ Phase-l adds script endpoints: a consumer of sc-runtime writes an endpoint body 
 
 ### Rationale
 
-Amended 2026-12-24 by the owner (Rand), embedded Python: the owner reversed the out-of-process choice of ANC-008. Embedding removes process startup, pipe serialisation, the JSON-RPC bridge and pool supervision, and lets Python reach stores and live app data directly, which is the rapid-prototyping goal (ANC-001). Free-threaded CPython removes the interpreter-lock serialisation that made embedding slow. The crash risk is accepted by treating Python as trusted code, like the app's Rust code, while untrusted scripts use Monty. Handing a read-only connection to a read-only call makes the database server the enforcer, with no SQL parsing. Monty runs in-process because the owner prefers it for performance, memory and startup times (ANC-018). Registering through `sc_command::Ops::add` reuses the existing operation path (ANC-003). A separate crate keeps `sc-invoke` a small one-shot invoker (ADR-RUN-0025). Script code is never rerun; the transaction reruns of REQ-STO-0104 apply only to Rust closures, and a script owns the transactions on its own connection. Async Monty host calls and blocking Python threads keep the daemon's async workers free (NFR-RUN-0002, ADR-RUN-0011). One `ScriptError` follows the one-error-enum rule (NFR-RUN-0009, ADR-RUN-0006). Amended 2026-12-23 in phase-l (records pass 1, rulings R1, R2, R4, R9, R10). Amended 2026-12-24 by the architect (pyr, plan critical review run-phase-l-ph-s4-c3), points 6, 8 and 14 to 17: logging the GIL state and testing both builds catches a C extension that silently serialises calls; dropping the host-call task and failing later host calls means a timed-out script cannot commit writes after its caller is answered; a bounded shutdown grace means a runaway script cannot hang shutdown; naming the endpoints that hold threads makes saturation diagnosable without per-endpoint reserved threads (points 8, 14 and 15 of this amendment were later dropped by recut 3). Amended 2026-12-24 by the owner's recut 2 (owner, Rand 2026-12-24: "you only need to define the calling api for monty. this is overspecified."), points 3, 7, 10, 11, 16 and 17: sc-script defines only what it must, the calling API, and leaves store, config and log access for Monty to the application's host functions; dropped from phase l are hot reload, the case-table contract helper, per-endpoint concurrency caps, config access levels and secrets, built-in script logging, the sqlx read-only transaction mode and the SQL statement guard. A read-only connection replaces the statement guard because the server already refuses writes on it. Amended 2026-12-24 by the owner's recut 3 (Rand: "you simply get a read-only db-connection or a read-write db-connection. Done. the more code you write, the more restrictions you add and the less flexable/usable the resulting product is."), points 6, 7, 8, 10 and 14 to 17: a Python script gets its input, a plain connection and the app objects, and nothing else; the mutating flag, runtime builder, timing hooks, shutdown grace, host-call refusal after cancel and GIL startup log are dropped. Amended 2026-12-24 by architect ruling (pyr, 2026-12-24) under the owner's principle (Rand, 2026-12-24: "you don't need to write wrappers for everything. you act like this is a plug-in." and "the more code you write, the more restrictions you add and the less flexable/usable the resulting product is."), points 5, 6 and 15: the application sets the Python thread count with no default; sc-script sets no CPython version floor, has no registration limit on the call timeout, and only `MontyRunner` has a shutdown API; sc-script depends only on `sc-command`, `monty-invoke` and optional `pyo3`; read-only on Postgres and MySQL is a role the application configures, documented and not tested in the template. Amended 2026-12-24 by architect ruling (pyr, 2026-12-24, reversible, to be reported to Rand) under the owner's principle (Rand, 2026-12-24: "you simply get a read-only db-connection or a read-write db-connection. Done" and "you don't need to write wrappers for everything"), points 7 and 17: `conn` is a real driver connection the application opens in Python, with no Rust bridge; script code is never rerun, so the single-transaction-call rerun argument is withdrawn. Amended 2026-12-24 by architect ruling (pyr, 2026-12-24, plan critical review s5-c5), points 6, 7 and 17: the optional `connect(access)` callable gives `PythonRunner` the call's connection and closes it after the call; a read-write SQLite connection is a second WAL writer with its own busy timeout; the GIL-declaration sentence is removed because no pyo3 module exists (the template's cache is a pyclass built with `sc_script::pyo3`); REQ-STO-0104, REQ-DBSQ-0101 and REQ-DBSX-0004 no longer govern this ADR, because script code is never rerun and uses no Rust raw-SQL seam. Amended 2026-12-24 by architect ruling (pyr, 2026-12-24, plan gate run-phase-l.32), points 7, 15 and 17: scripts run from the generated `service` crate, which holds both runners, as ADR-RUN-0303 requires; `connect` also receives the call timeout, which is the SQLite read-write busy timeout; the Python failure cases of `connect`, `close` and a non-JSON return are `ScriptError::Script`; a Monty call held at shutdown returns `ScriptError::ShutDown`.
+Amended 2026-12-24 by the owner (Rand), embedded Python: the owner reversed the out-of-process choice of ANC-008. Embedding removes process startup, pipe serialisation, the JSON-RPC bridge and pool supervision, and lets Python reach stores and live app data directly, which is the rapid-prototyping goal (ANC-001). Free-threaded CPython removes the interpreter-lock serialisation that made embedding slow. The crash risk is accepted by treating Python as trusted code, like the app's Rust code, while untrusted scripts use Monty. Handing a read-only connection to a read-only call makes the database server the enforcer, with no SQL parsing. Monty runs in-process because the owner prefers it for performance, memory and startup times (ANC-018). Registering through `sc_command::Ops::add_with_access`, the sibling of `Ops::add`, reuses the existing operation path (ANC-003). A separate crate keeps `sc-invoke` a small one-shot invoker (ADR-RUN-0025). Script code is never rerun; the transaction reruns of REQ-STO-0104 apply only to Rust closures, and a script owns the transactions on its own connection. Async Monty host calls and blocking Python threads keep the daemon's async workers free (NFR-RUN-0002, ADR-RUN-0011). One `ScriptError` follows the one-error-enum rule (NFR-RUN-0009, ADR-RUN-0006). Amended 2026-12-23 in phase-l (records pass 1, rulings R1, R2, R4, R9, R10). Amended 2026-12-24 by the architect (pyr, plan critical review run-phase-l-ph-s4-c3), points 6, 8 and 14 to 17: logging the GIL state and testing both builds catches a C extension that silently serialises calls; dropping the host-call task and failing later host calls means a timed-out script cannot commit writes after its caller is answered; a bounded shutdown grace means a runaway script cannot hang shutdown; naming the endpoints that hold threads makes saturation diagnosable without per-endpoint reserved threads (points 8, 14 and 15 of this amendment were later dropped by recut 3). Amended 2026-12-24 by the owner's recut 2 (owner, Rand 2026-12-24: "you only need to define the calling api for monty. this is overspecified."), points 3, 7, 10, 11, 16 and 17: sc-script defines only what it must, the calling API, and leaves store, config and log access for Monty to the application's host functions; dropped from phase l are hot reload, the case-table contract helper, per-endpoint concurrency caps, config access levels and secrets, built-in script logging, the sqlx read-only transaction mode and the SQL statement guard. A read-only connection replaces the statement guard because the server already refuses writes on it. Amended 2026-12-24 by the owner's recut 3 (Rand: "you simply get a read-only db-connection or a read-write db-connection. Done. the more code you write, the more restrictions you add and the less flexable/usable the resulting product is."), points 6, 7, 8, 10 and 14 to 17: a Python script gets its input, a plain connection and the app objects, and nothing else; the mutating flag, runtime builder, timing hooks, shutdown grace, host-call refusal after cancel and GIL startup log are dropped. Amended 2026-12-24 by architect ruling (pyr, 2026-12-24) under the owner's principle (Rand, 2026-12-24: "you don't need to write wrappers for everything. you act like this is a plug-in." and "the more code you write, the more restrictions you add and the less flexable/usable the resulting product is."), points 5, 6 and 15: the application sets the Python thread count with no default; sc-script sets no CPython version floor, has no registration limit on the call timeout, and only `MontyRunner` has a shutdown API; sc-script depends only on `sc-command`, `monty-invoke` and optional `pyo3`; read-only on Postgres and MySQL is a role the application configures, documented and not tested in the template. Amended 2026-12-24 by architect ruling (pyr, 2026-12-24, reversible, to be reported to Rand) under the owner's principle (Rand, 2026-12-24: "you simply get a read-only db-connection or a read-write db-connection. Done" and "you don't need to write wrappers for everything"), points 7 and 17: `conn` is a real driver connection the application opens in Python, with no Rust bridge; script code is never rerun, so the single-transaction-call rerun argument is withdrawn. Amended 2026-12-24 by architect ruling (pyr, 2026-12-24, plan critical review s5-c5), points 6, 7 and 17: the optional `connect(access)` callable gives `PythonRunner` the call's connection and closes it after the call; a read-write SQLite connection is a second WAL writer with its own busy timeout; the GIL-declaration sentence is removed because no pyo3 module exists (the template's cache is a pyclass built with `sc_script::pyo3`); REQ-STO-0104, REQ-DBSQ-0101 and REQ-DBSX-0004 no longer govern this ADR, because script code is never rerun and uses no Rust raw-SQL seam. Amended 2026-12-24 by architect ruling (pyr, 2026-12-24, plan gate run-phase-l.32), points 7, 15 and 17: scripts run from the generated `service` crate, which holds both runners, as ADR-RUN-0303 requires; `connect` also receives the call timeout, which is the SQLite read-write busy timeout; the Python failure cases of `connect`, `close` and a non-JSON return are `ScriptError::Script`; a Monty call held at shutdown returns `ScriptError::ShutDown`. Amended 2026-12-24 in phase-l (architect ruling pyr, plan gate run-phase-l.37/.45), point 2: script ops register through `Ops::add_with_access`; `service` exposes plain async handlers and the daemon registers them.
 
 ### Consequences
 
@@ -2669,7 +2669,7 @@ built from the one `api-types` struct; for point 4, inspection of the rendered
 ## ADR-RUN-0303: Crate graph of the generated workspace
 
 **Status:** Active  
-**Version:** 0.5.0  
+**Version:** 0.6.0  
 **Created:** 2026-09-19  
 **Last Updated:** 2026-12-24  
 **Owner:** Rand Lee  
@@ -2684,7 +2684,7 @@ The role names in this ADR stay the roles. The published package name is the pro
 A project rendered from `template/` is a Cargo workspace of small crates:
 `api-types`, one `store-*` crate per database backend, `service`, `daemon` and
 `cli`, plus `desktop` when the project is generated with `ui = web-desktop` and `pyext`
-when it is generated with `python_wheel = true`.
+when it is generated with `python_wheel = true` (deferred, not in phase l).
 The problem is which crate may depend on which, so that each binary links
 only what it needs. The boundaries exist for mechanical reasons. sqlx needs one crate per
 database for its compile-time query checks. The CLI must not link the daemon's
@@ -2760,10 +2760,12 @@ it. The daemon crate defines `AppConfig` and owns full-observability/optional
 cron composition. The CLI loads its own client configuration and does not
 depend on the daemon crate for that type.
 
+Amended 2026-12-24 (architect ruling pyr, plan gate run-phase-l.48): the single-code-path-to-SQL consequence is softened, because a Python script opens its own SQLite driver connection (ADR-RUN-0034 point 7); `pyext`, `python_wheel` and maturin are deferred, not in phase l.
+
 ### Consequences
 
 `cargo build -p cli` links none of axum, rmcp or sqlx
-([NFR-RUN-0001](requirements.md)). There is one code path to SQL, through `service`.
+([NFR-RUN-0001](requirements.md)). The Rust operations reach SQL through `service`; a Python script endpoint also opens its own SQLite driver connection, a second path to SQL (ADR-RUN-0034 point 7).
 Because `Stores` lives in `service`, `daemon` names `service::Stores` in its
 stores closure, its routes and its MCP tools without depending on a store
 crate or on sqlx.
@@ -2774,11 +2776,12 @@ once. `desktop` links no `sc-runtime` edge of its own. The cost: the `daemon`
 crate's tests build `sc-runtime-desktop` and, through it, `tauri`, under
 `ui = web-desktop`.
 
-With `script_endpoints = true`, scripts reach stores only through `service`,
-so the single code path to SQL holds for script endpoints too. The cost:
+With `script_endpoints = true`, scripts run from `service`, which holds the
+script runners and supplies a Python script's connection; the Python
+connection is a second path to SQL, opened by the script's own driver. The cost:
 `service` and `daemon` then build `sc-script` and, through it, `monty-invoke`,
 and `service` also builds `sc-config` and `sc-observability-types`.
-With `python_wheel = true`, the `pyext` crate adds `pyo3` and a maturin build
+With `python_wheel = true` (deferred, not in phase l), the `pyext` crate would add `pyo3` and a maturin build
 to the project.
 
 ### Alternatives Considered
@@ -2791,8 +2794,8 @@ to the project.
   because the test needs the `sc-runtime` fixture, which would give `desktop`
   an edge to `sc-runtime`.
 - Giving only `daemon` the `sc-script` edge and running scripts there.
-  Rejected because a script's store calls would then bypass `service`, the
-  single code path to SQL.
+  Rejected because a script's store calls would then bypass `service`, which
+  holds the stores and the script runners.
 - Defining `Stores` in `api-types`. Rejected because `api-types` would then
   depend on the store crates and, through them, put sqlx into the CLI.
 

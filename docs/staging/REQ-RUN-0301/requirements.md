@@ -1,9 +1,9 @@
 # Requirement: Layout of the workspace rendered from `template/`
 
 **Status:** Active  
-**Version:** 1.3.0  
+**Version:** 1.4.0  
 **Created:** 2026-09-19  
-**Last Updated:** 2026-12-23  
+**Last Updated:** 2026-12-24  
 **Owner:** Rand Lee  
 
 ---
@@ -30,7 +30,7 @@ The template is configured by `template/cargo-generate.toml`. Which crates rende
     daemon/                   # always; src/main.rs, src/routes.rs, src/mcp.rs
     cli/                      # always
     desktop/                  # when `ui` is `web-desktop`
-    pyext/                    # when `python_wheel` is true; package <project>-pyext
+    pyext/                    # deferred, not in phase l: when `python_wheel` is true; package <project>-pyext
   ui/                         # when `ui` is not `none`
   api/
     openapi.json              # always; committed snapshot (REQ-RUN-0342)
@@ -47,7 +47,7 @@ The template is configured by `template/cargo-generate.toml`. Which crates rende
   .github/workflows/ci.yml
 ```
 
-A no-database layout renders no `schema` crate, no `store-*` crate, and no adaptor. A one-store layout renders that store and no adaptor. A two-store layout renders SQLite, that layout's one sqlx engine, and the adaptor. `crates/daemon/src/mcp.rs` is rendered exactly when the option `mcp` is `true`, as REQ-RUN-0359 states. `ui/`, `crates/desktop/` and the MCP App View files are rendered only as REQ-RUN-0334, REQ-RUN-0337 and REQ-RUN-0361 state (amended 2026-12-19, phase-j). The store directories a layout renders are REQ-RUN-0326; v0.1 rendered `crates/store-sqlite` only (amended 2026-10-25). Amended 2026-12-23 in phase-l (architect ruling R13): the layout gains the script endpoint files under `scripts/` when `script_endpoints` is true and `crates/pyext` when `python_wheel` is true (REQ-RUN-0385, REQ-RUN-0386). The rendered `scripts/` directory already held the consumer check scripts rendered from `template/scripts/`; it is the generated project's own directory, distinct from the top-level `scripts/` directory of the `randlee/sc-runtime` repository.
+A no-database layout renders no `schema` crate, no `store-*` crate, and no adaptor. A one-store layout renders that store and no adaptor. A two-store layout renders SQLite, that layout's one sqlx engine, and the adaptor. `crates/daemon/src/mcp.rs` is rendered exactly when the option `mcp` is `true`, as REQ-RUN-0359 states. `ui/`, `crates/desktop/` and the MCP App View files are rendered only as REQ-RUN-0334, REQ-RUN-0337 and REQ-RUN-0361 state (amended 2026-12-19, phase-j). The store directories a layout renders are REQ-RUN-0326; v0.1 rendered `crates/store-sqlite` only (amended 2026-10-25). Amended 2026-12-23 in phase-l (architect ruling R13): the layout gains the script endpoint files under `scripts/` when `script_endpoints` is true and `crates/pyext` when `python_wheel` is true (REQ-RUN-0385, REQ-RUN-0386). Deferred 2026-12-24 (not in phase l; architect ruling pyr, plan gate run-phase-l.48): `python_wheel`, `<project>-pyext` and maturin are deferred with REQ-RUN-0386 and sprint wh. The layout entry and the `pyext` checks below apply only when the option returns. The rendered `scripts/` directory already held the consumer check scripts rendered from `template/scripts/`; it is the generated project's own directory, distinct from the top-level `scripts/` directory of the `randlee/sc-runtime` repository.
 
 **MUST statements:**
 
@@ -63,8 +63,8 @@ The crate boundaries exist for mechanical reasons, not style. `sqlx` requires on
 
 **Acceptance Criteria:**
 
-- [ ] For each answers file in `wizard/fixtures/`, render the project with the driver (`just new <dest> --var-file <fixture>`) and assert the paths that layout includes exist, including `scripts/pyproject.toml` exactly when the fixture's `script_endpoints` is true and `crates/pyext` exactly when its `python_wheel` is true, and that the store and adaptor directories that layout excludes do not. `crates/daemon/src/mcp.rs` is present exactly when the fixture's `mcp` is `true`. Amended 2026-10-25.
-- [ ] In each rendered project, `cargo metadata --format-version 1` shows the package names `<project>-<role>` for the crates that layout renders: `api-types`, `schema`, each store, the adaptor when the layout has two stores, `service`, `daemon`, `cli`, `desktop` when `ui` is `web-desktop`, and `pyext` when `python_wheel` is true, and no others. Amended 2026-10-25, 2026-12-19 (ADR-RUN-0303 0.2.0) and 2026-12-23 (phase-l; the api-types package is `<project>-api-types`, as REQ-RUN-0384 and the shipped template name it).
+- [ ] For each answers file in `wizard/fixtures/`, render the project with the driver (`just new <dest> --var-file <fixture>`) and assert the paths that layout includes exist, including `scripts/pyproject.toml` exactly when the fixture's `script_endpoints` is true and that the store and adaptor directories that layout excludes do not. `crates/daemon/src/mcp.rs` is present exactly when the fixture's `mcp` is `true`. Amended 2026-10-25.
+- [ ] In each rendered project, `cargo metadata --format-version 1` shows the package names `<project>-<role>` for the crates that layout renders: `api-types`, `schema`, each store, the adaptor when the layout has two stores, `service`, `daemon`, `cli`, `desktop` when `ui` is `web-desktop`, and no others (`pyext` is deferred with `python_wheel`). Amended 2026-10-25, 2026-12-19 (ADR-RUN-0303 0.2.0) and 2026-12-23 (phase-l; the api-types package is `<project>-api-types`, as REQ-RUN-0384 and the shipped template name it).
 - [ ] The rendered `.gitignore` contains the line `config/local.json`.
 - [ ] The rendered project contains no file ending in `.j2` and no file copied from the top-level `wizard/` or `scripts/` directory of the `randlee/sc-runtime` repository. Every file in the rendered `scripts/` directory is rendered from `template/scripts/`. Amended 2026-12-23 (phase-l).
 

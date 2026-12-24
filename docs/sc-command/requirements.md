@@ -753,9 +753,11 @@ Amended 2026-12-23 in phase-l (architect ruling R6): an operation may carry an o
 
 Amended 2026-12-23 in phase-l (architect ruling, pass 2): an operation whose operation access mode is `read-write` publishes `readOnlyHint` `false`.
 
+Amended 2026-12-24 in phase-l (architect ruling pyr, plan gate run-phase-l.37/.45): the access mode is taken by `Ops::add_with_access`, the sibling of `Ops::add` with an extra `AccessMode` argument; the signature of `Ops::add` is unchanged and it registers no access mode.
+
 **Status:** Active  
-**Version:** 2.2.0  
-**Last Updated:** 2026-12-23  
+**Version:** 2.3.0  
+**Last Updated:** 2026-12-24  
 
 ### Requirement Statement
 
@@ -764,12 +766,12 @@ Definitions: A surface is one of HTTP and MCP. An operation name is the dotted `
 **MUST statements:**
 
 - With `--features server`, `Ops::add::<Req, Resp, _, _>(name, surfaces, handler)` MUST fail to compile when `handler` does not take `Req` and return a future of `Result<Resp, OpError>`.
-- With `--features server`, when `Surfaces` enables MCP and the operation has an operation access mode, `Ops::add` MUST register the rmcp tool with the annotation `readOnlyHint` set to `true` when that mode is `read-only` and to `false` when that mode is `read-write`.
+- With `--features server`, when `Surfaces` enables MCP, `Ops::add_with_access` MUST register the rmcp tool with the annotation `readOnlyHint` set to `true` when its `AccessMode` is `read-only` and to `false` when it is `read-write`.
 
 **MUST NOT statements:**
 
 - `Ops::add` MUST NOT register the operation on a surface that `Surfaces` disables.
-- `Ops::add` MUST NOT give the rmcp tool the annotation `readOnlyHint` when the operation is registered without an operation access mode.
+- `Ops::add` MUST NOT give the rmcp tool the annotation `readOnlyHint`.
 
 ### Rationale
 
@@ -782,8 +784,8 @@ Rand 18 Dec 2026 (issue #432, option 1): "I would prefer build errors." One type
 - [ ] A `compile_fail` doc-test on `Ops::add` passes a handler whose request type differs from `Req`, and another whose response type differs from `Resp`; each fails to compile.
 - [ ] The tests `mcp_disabled_leaves_http` and `http_disabled_leaves_mcp` in `crates/sc-command/tests/ops.rs` (`required-features = ["server"]`) each add one operation with one surface disabled and assert that surface holds no such operation and the other surface still holds it.
 - [ ] The test `http_and_mcp_envelopes_equal` in the same file calls the registered handler through the HTTP route and through the MCP tool and asserts the two `Envelope` JSON bodies are equal.
-- [ ] A test in `crates/sc-command/tests/ops.rs` registers one operation with operation access mode `read-only` and asserts its tool in `Built::tools` has `annotations.readOnlyHint` `true`; another registers an operation without an operation access mode and asserts its tool annotations hold no `readOnlyHint`.
-- [ ] A test in `crates/sc-command/tests/ops.rs` registers one operation with operation access mode `read-write` and asserts its tool in `Built::tools` has `annotations.readOnlyHint` `false`. Added 2026-12-23 (phase-l).
+- [ ] A test in `crates/sc-command/tests/ops.rs` registers one operation with `Ops::add_with_access` and `AccessMode` `read-only` and asserts its tool in `Built::tools` has `annotations.readOnlyHint` `true`; another registers an operation with `Ops::add` and asserts its tool annotations hold no `readOnlyHint`.
+- [ ] A test in `crates/sc-command/tests/ops.rs` registers one operation with `Ops::add_with_access` and `AccessMode` `read-write` and asserts its tool in `Built::tools` has `annotations.readOnlyHint` `false`. Added 2026-12-23 (phase-l).
 
 ### Implementation Notes
 
@@ -805,9 +807,11 @@ Rand 18 Dec 2026 (issue #432, option 1): "I would prefer build errors." One type
 
 Amended 2026-12-23 in phase-l (architect ruling R6): an operation with an operation access mode publishes it as the OpenAPI operation extension `x-access-mode`.
 
+Amended 2026-12-24 in phase-l (architect ruling pyr, plan gate run-phase-l.37/.45): the access mode is taken by `Ops::add_with_access`, which registers the route as `Ops::add` does and adds `x-access-mode`; the signature of `Ops::add` is unchanged.
+
 **Status:** Active  
-**Version:** 1.1.0  
-**Last Updated:** 2026-12-23  
+**Version:** 1.2.0  
+**Last Updated:** 2026-12-24  
 
 ### Requirement Statement
 
@@ -815,11 +819,11 @@ Amended 2026-12-23 in phase-l (architect ruling R6): an operation with an operat
 
 - With `--features server`, when `Surfaces` enables HTTP, `Ops::add` MUST register through utoipa-axum an axum route and utoipa path `POST` at `op_path(name.as_str())` (that is, `POST /ops/<name>`) whose response body is `Envelope<Resp>`.
 - `Ops::build` MUST hand back the HTTP surface as a `utoipa_axum::router::OpenApiRouter`.
-- With `--features server`, when `Surfaces` enables HTTP and the operation has an operation access mode, `Ops::add` MUST give the utoipa path's `POST` operation the extension `x-access-mode` whose value is that mode (`read-only` or `read-write`).
+- With `--features server`, when `Surfaces` enables HTTP, `Ops::add_with_access` MUST give the utoipa path's `POST` operation the extension `x-access-mode` whose value is its `AccessMode` (`read-only` or `read-write`).
 
 **MUST NOT statements:**
 
-- `Ops::add` MUST NOT give the utoipa path's `POST` operation the extension `x-access-mode` when the operation is registered without an operation access mode.
+- `Ops::add` MUST NOT give the utoipa path's `POST` operation the extension `x-access-mode`.
 
 ### Rationale
 
@@ -830,7 +834,7 @@ One typed call replaces a hand-written route attribute per operation, built from
 **Acceptance Criteria:**
 
 - [ ] The test `all_surfaces_register_widget_create` in `crates/sc-command/tests/ops.rs` (`required-features = ["server"]`) adds one operation with `Surfaces::ALL` and asserts the `OpenApiRouter` document of `Built::http` holds the path `/ops/widget.create` with operation `post` and a `200` response schema `Envelope_<Resp>` (here `Envelope_Widget`).
-- [ ] A test in the same file registers one operation with operation access mode `read-only` and asserts its `post` operation in the `Built::http` document has the extension `x-access-mode` with value `read-only`, and that an operation registered without an operation access mode has no `x-access-mode` extension.
+- [ ] A test in the same file registers one operation with `Ops::add_with_access` and `AccessMode` `read-only` and asserts its `post` operation in the `Built::http` document has the extension `x-access-mode` with value `read-only`, and that an operation registered with `Ops::add` has no `x-access-mode` extension.
 
 ### Related Documents
 

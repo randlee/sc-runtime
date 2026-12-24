@@ -102,7 +102,7 @@ my-app/
 | --- | --- | --- |
 | `api-types` | serde, schemars, utoipa | Shared by daemon and CLI so both compile against the same structs; no client codegen needed |
 | `store-*` | sqlx (one driver each) | sqlx 0.9 checks queries against one database per crate |
-| `service` | api-types, store crates | The single code path to SQL; called by both REST and MCP handlers |
+| `service` | api-types, store crates | The Rust code path to SQL (Python scripts open their own driver connection, ADR-RUN-0303); called by both REST and MCP handlers |
 | `daemon` | service, sc-runtime, sc-config | Owns wiring: which routes exist and what they call |
 | `cli` | api-types, sc-transport, sc-command, sc-config | Thin HTTP client; never links sqlx or axum |
 |  |  |  |

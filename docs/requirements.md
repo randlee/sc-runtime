@@ -3023,8 +3023,8 @@ the easy path and test suites stay parallel and fast.
 ## NFR-RUN-0006: The template carries no lint knowledge
 
 **Status:** Active  
-**Version:** 1.2.0  
-**Last Updated:** 2026-12-23  
+**Version:** 1.3.0  
+**Last Updated:** 2026-12-24  
 
 ### Requirement Statement
 
@@ -3054,11 +3054,11 @@ sc-runtime repository lints itself, which includes boundary manifests under
 
 The concrete file list in Success Criteria 1 is decided in this document.
 
-The consumer-owned verification entries are the generated project's own entries in `template/sc-lint.toml`: the lint entries `fmt`, `clippy` and `view-build` and the test entries `workspace`, `schema-stale`, `ui-unit`, `ui-types`, `parity` and `scripts` (decision run-phase-j.269, as decision run-phase-j.177 did for A5; `scripts`, the generated pytest suite of the script endpoints, amended 2026-12-23 in phase-l).
+The consumer-owned verification entries are the generated project's own entries in `template/sc-lint.toml`: the lint entries `fmt`, `clippy`, `view-build` and, only when `script_endpoints` is true, `pyright` (which runs `pyright --strict scripts/` on the generated Python scripts), and the test entries `workspace`, `schema-stale`, `ui-unit`, `ui-types`, `parity` and `scripts` (decision run-phase-j.269, as decision run-phase-j.177 did for A5; `scripts`, the generated pytest suite of the script endpoints, amended 2026-12-23 in phase-l; `pyright` amended 2026-12-24 in phase-l, owner ruling, Rand 2026-12-24: "Make sure python runs pyright (type checking) ... all examples must use it", ADR-RUN-0005 point 1).
 
 **MUST NOT statements:**
 
-- The `cargo-generate` template under `template/` MUST NOT contain lint configuration beyond the three REQ-RUN-0307 invocation declarations and the consumer-owned verification entries.
+- The `cargo-generate` template under `template/` MUST NOT contain lint configuration beyond the three REQ-RUN-0307 invocation declarations and the consumer-owned verification entries, including the `pyright` lint entry for the generated Python scripts.
 - The `cargo-generate` template under `template/` MUST NOT contain copied maintainer crate-boundary rules or manifests.
 - The `cargo-generate` template under `template/` MUST NOT contain `just` modules or imported `just` files.
 - The `cargo-generate` template under `template/` MUST NOT contain tooling that checks that the REST, MCP and CLI surfaces stay in step, such as snapshots of `openapi.json`, of the MCP `tools/list` result or of the clap command model, except the generated project's own `api_snapshots` test, `api_bless` example and `api-bless`/`api-check` recipes (phase-j intent A5, [ADR-RUN-0005](architecture.md) point 2).
@@ -3413,7 +3413,7 @@ Phase-h removes code overall; the budgets keep each crate at its approved size (
 ## REQ-RUN-0385: The script_endpoints template answer generates Monty and Python script endpoint examples
 
 **Status:** Proposed
-**Version:** 0.3.0
+**Version:** 0.4.0
 **Created:** 2026-12-23
 **Last Updated:** 2026-12-24
 **Owner:** pyr
@@ -3424,7 +3424,7 @@ Phase-h removes code overall; the budgets keep each crate at its approved size (
 
 - The template MUST offer the answer `script_endpoints` with the default `true`.
 - When `script_endpoints` is `true`, the generated project MUST contain one script endpoint example for each script kind.
-- When `db` is not `none`, the Python script endpoint example MUST run SQL on `conn`.
+- When `db` is `sqlite`, `sqlite-postgres` or `sqlite-mysql`, the Python script endpoint example MUST run SQL on `conn`, a Python `sqlite3` connection to the SQLite database.
 - When `db` is not `none`, the Monty script endpoint example MUST call an app host function that reads the store.
 
 ### Rationale
@@ -3433,14 +3433,14 @@ The owner accepted the template answer: "10. yes" (ANC-016). Monty is the prefer
 
 Amended 2026-12-23 in phase-l (architect ruling R8): the store CRUD operation and the named custom query are generated only when `db` is not `none`; the config read is generated always.
 
-Amended 2026-12-24 by architect ruling (pyr, 2026-12-24) under the owner's principle (Rand, 2026-12-24: "you don't need to write wrappers for everything. you act like this is a plug-in." and "the more code you write, the more restrictions you add and the less flexable/usable the resulting product is."): the statement that each example reads a config value through `ScriptHost` is dropped. sc-script has no `ScriptHost`; the example receives the application's config and logger as app objects, which REQ-SCR-0009 requires. The statement that each example calls the script store operations is replaced, because sc-script has no store operations: the Python example runs SQL on the `conn` it receives (REQ-SCR-0016), and the Monty example calls an app host function that reads the store (REQ-SCR-0015).
+Amended 2026-12-24 by architect ruling (pyr, 2026-12-24) under the owner's principle (Rand, 2026-12-24: "you don't need to write wrappers for everything. you act like this is a plug-in." and "the more code you write, the more restrictions you add and the less flexable/usable the resulting product is."): the statement that each example reads a config value through `ScriptHost` is dropped. sc-script has no `ScriptHost`; the example receives the application's config and logger as app objects, which REQ-SCR-0009 requires. The statement that each example calls the script store operations is replaced, because sc-script has no store operations: the Python example runs SQL on the `conn` it receives (REQ-SCR-0016), and the Monty example calls an app host function that reads the store (REQ-SCR-0015). Amended 2026-12-24 (architect ruling pyr, plan gate run-phase-l.48): the Python example's SQL is SQLite only, on a Python `sqlite3` driver connection; Postgres and MySQL read-only roles are documented, not tested (REQ-SCR-0016).
 
 ### Success Criteria
 
 **Acceptance Criteria:**
 
 - [ ] Generating with default answers yields a project with a Monty script endpoint example and a Python script endpoint example.
-- [ ] With a `db` other than `none`, the Python script endpoint example runs a SQL statement on `conn` and returns its rows, and the Monty script endpoint example calls an app host function that reads the store and returns its value.
+- [ ] With a `db` that includes SQLite, the Python script endpoint example runs a SQL statement on its `sqlite3` `conn` and returns its rows; with a `db` other than `none`, the Monty script endpoint example calls an app host function that reads the store and returns its value.
 - [ ] With `db` set to `none`, each script endpoint example reads a config value, makes no store call, and the generated project builds and passes its tests.
 
 ## REQ-RUN-0386: The python_wheel template answer generates a consumer pyo3 wheel crate

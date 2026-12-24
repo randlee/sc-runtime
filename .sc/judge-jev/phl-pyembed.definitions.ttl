@@ -163,3 +163,10 @@ d:sto-txh a jj:Definition ; jj:term "transaction handle" ; jj:text "The `Tx` val
 a:txh-107 a jj:Attachment ; jj:record r:REQ-STO-0107 .
 d:sto-raw-sql a jj:Definition ; jj:term "raw SQL" ; jj:text "SQL text in the engine's own dialect that the caller writes, as opposed to a typed storage trait call." ; jj:source "ADR-RUN-0026" ; jj:attachedTo a:rs-107 .
 a:rs-107 a jj:Attachment ; jj:record r:REQ-STO-0107 .
+d:add-with-access a jj:Definition ; jj:term "`Ops::add_with_access`" ; jj:text "The sc-command registration function, under the `server` feature, that registers an operation like `Ops::add` and also takes an `AccessMode` argument; `Ops::add` itself takes no access mode." ; jj:source "architect ruling pyr 2026-12-24, plan gate run-phase-l.37/.45" ; jj:attachedTo a:awa-c12, a:awa-c17, a:awa-s1 .
+a:awa-c12 a jj:Attachment ; jj:record r:REQ-CMD-0012 .
+a:awa-c17 a jj:Attachment ; jj:record r:REQ-CMD-0017 .
+a:awa-s1 a jj:Attachment ; jj:record r:REQ-SCR-0001 .
+d:access-mode-type a jj:Definition ; jj:term "`AccessMode`" ; jj:text "The sc-command enum of an operation's access mode, `read-only` or `read-write`." ; jj:source "architect ruling pyr 2026-12-24, plan gate run-phase-l.37/.45" ; jj:attachedTo a:am-c12, a:am-c17 .
+a:am-c12 a jj:Attachment ; jj:record r:REQ-CMD-0012 .
+a:am-c17 a jj:Attachment ; jj:record r:REQ-CMD-0017 .
