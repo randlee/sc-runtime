@@ -1,6 +1,6 @@
 # sc-runtime-db-sqlx Requirements
 
-**Status:** REQ-DBSX-0001 is Active (phase-h); REQ-DBSX-0002, REQ-DBSX-0004, REQ-DBSX-0005 (phase-l) and NFR-DBSX-0001 are Proposed; REQ-DBSX-0003 is Deprecated. Decisions: [ADR-RUN-0023](../architecture.md) and [ADR-RUN-0026](../architecture.md). Amended 2026-12-07 to the phase-h storage design (owner ruling): the adapters implement the `sc-storage` traits `Reader<T>`, `Writer<T>` and `Transactional`.
+**Status:** REQ-DBSX-0001 is Active (phase-h); REQ-DBSX-0002, REQ-DBSX-0004 (phase-l) and NFR-DBSX-0001 are Proposed; REQ-DBSX-0003 and REQ-DBSX-0005 are Deprecated. Decisions: [ADR-RUN-0023](../architecture.md) and [ADR-RUN-0026](../architecture.md). Amended 2026-12-07 to the phase-h storage design (owner ruling): the adapters implement the `sc-storage` traits `Reader<T>`, `Writer<T>` and `Transactional`.
 
 <!-- Statuses are tracked per record below. -->
 
@@ -247,8 +247,8 @@ Owner ruling R16 (pyr, 2026-12-23). REQ-SCR-0002 lets a script run custom querie
 
 ## REQ-DBSX-0005: The sqlx adapters open read-only transactions that the database enforces
 
-**Status:** Proposed
-**Version:** 0.2.0
+**Status:** Deprecated
+**Version:** 0.3.0
 **Created:** 2026-12-24
 **Last Updated:** 2026-12-24
 **Owner:** pyr
@@ -263,6 +263,8 @@ Owner ruling R16 (pyr, 2026-12-23). REQ-SCR-0002 lets a script run custom querie
 - The sqlx adapter MUST refuse a raw SQL statement from a script that is a guarded statement before it reaches the server.
 
 ### Rationale
+
+Deprecated 2026-12-24 by the owner's recut 2 (Rand: "you only need to define the calling api for monty. this is overspecified."): the sqlx read-only transaction mode and the SQL statement guard are dropped; read-only is enforced by a read-only connection instead (REQ-SCR-0011). The statements below are kept for history and are not phase-l obligations.
 
 Amended 2026-12-24 (owner, embedded Python): owner ruling 6 (Rand, 2026-12-24): raw SQL runs on all three engines in phase l, and the sqlx adapter gains a read-only transaction mode for readers. Ruling 2: read-only is enforced by the database, not by parsing SQL, so a Python reader handle (REQ-SCR-0011) runs in a read-only transaction and Postgres or MySQL itself refuses any write made in it. SQLite gets the same through its read-only raw read (REQ-DBSQ-0101). The raw SQL methods are REQ-DBSX-0004; this record adds only the read-only mode. Split from REQ-DBSX-0004 on 2026-12-24. Amended 2026-12-24 (architect, pyr, plan critical review run-phase-l-ph-s4-c3): raw SQL from scripts refuses transaction-control and session statements, and on MySQL implicit-commit statements, before they reach the server, mirroring the SQLite `raw_guard` authorizer (REQ-DBSQ-0101), so a script can bypass neither the read-only mode nor transaction atomicity (ADR-RUN-0034 point 17).
 

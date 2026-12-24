@@ -1,9 +1,9 @@
 # Requirement: Dependencies each crate of the rendered workspace declares
 
 **Status:** Active  
-**Version:** 1.3.0  
+**Version:** 1.4.0  
 **Created:** 2026-12-19  
-**Last Updated:** 2026-12-23  
+**Last Updated:** 2026-12-24  
 **Owner:** Rand Lee  
 
 ---
@@ -36,7 +36,7 @@ When `ui` is `web-desktop`, `<project>-daemon` also takes `sc-runtime-desktop` a
 
 ### Rationale
 
-The sc-runtime design's dependency table omits three of these edges. They follow from its own code: service functions return `OpError`, which is defined in `sc-command`; `daemon` handlers name `Envelope<T>`, call `into_mcp()`, and take `api-types` structs as input. `service` takes `sc-command` directly because REQ-RUN-0355 forbids it a dependency on `sc-runtime`, so a re-export from `sc-runtime` cannot reach it. The daemon takes `sc-command` directly with `features = ["server"]` because `sc-runtime` does not re-export it. The daemon takes `sc-observability-types` directly because its composition root names `SharedCanonicalLog`; reaching the types crate only transitively through the full logger is not sufficient for a public Rust signature. Script operations are ordinary operations: one `service` function runs the script through the service's `ScriptHost` implementation, so `service` needs `sc-script`; that implementation persists accepted config writes through `sc_config::write_file` (ruling R17) and logs to the canonical log (REQ-SCR-0004), so `service` needs `sc-config` and `sc-observability-types`; and the daemon registers the script endpoints, so it needs `sc-script` too (ADR-RUN-0034, phase-l ANC-003). The owner approved a consumer wheel: "we can do both in mvp if it doesn't take a lot of additional work" (ANC-010).
+The sc-runtime design's dependency table omits three of these edges. They follow from its own code: service functions return `OpError`, which is defined in `sc-command`; `daemon` handlers name `Envelope<T>`, call `into_mcp()`, and take `api-types` structs as input. `service` takes `sc-command` directly because REQ-RUN-0355 forbids it a dependency on `sc-runtime`, so a re-export from `sc-runtime` cannot reach it. The daemon takes `sc-command` directly with `features = ["server"]` because `sc-runtime` does not re-export it. The daemon takes `sc-observability-types` directly because its composition root names `SharedCanonicalLog`; reaching the types crate only transitively through the full logger is not sufficient for a public Rust signature. Script operations are ordinary operations: one `service` function runs the script, so `service` needs `sc-script`; the template passes the app's config and logger to scripts as app objects, so `service` needs `sc-config` and `sc-observability-types`; and the daemon registers the script endpoints, so it needs `sc-script` too (ADR-RUN-0034, phase-l ANC-003). Amended 2026-12-24 by the owner's recut 3 and its addendum: sc-script defines no config or log API, and the edges to `sc-config` and `sc-observability-types` now come from the template passing its config and logger as app objects. The owner approved a consumer wheel: "we can do both in mvp if it doesn't take a lot of additional work" (ANC-010).
 
 ### Success Criteria
 
