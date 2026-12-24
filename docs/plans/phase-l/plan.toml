@@ -141,7 +141,7 @@ needs = [{ track = "core", item = "ScriptHost, ScriptEndpoint registration" }]
 id = "python-helper"
 wave = 3
 crate = "sc-script (python package)"
-owned = ["crates/sc-script/python/**", ".github/workflows/crates.yml"]
+owned = ["crates/sc-script/python/**", ".github/workflows/crates.yml", "justfile"]
 records = "docs/sc-script/"
 record_ids = ["REQ-SCR-0009", "REQ-RUN-0004", "REQ-RUN-0390"]
 items = [
