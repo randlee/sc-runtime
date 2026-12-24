@@ -47,7 +47,7 @@ a:phl-example-tests-req-run-0387 a jj:Attachment ; jj:record <urn:raptor:repo:sc
 <urn:judge-jev:attachment:phl-req-run-0401-9-req-run-0386> a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0401-9> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0386> .
 a:phl-scripthost-req-run-0385 a jj:Attachment ; jj:definition d:phl-scripthost ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0385> .
 a:phl-testing-req-run-0387 a jj:Attachment ; jj:definition d:phl-sc-script-testing ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0387> .
-d:phl-rust-operations a jj:Definition ; jj:term "Rust operations" ; jj:text "The operations of a generated project whose handlers are Rust service functions registered with one `ops.add` call of `sc-command`; script endpoints are not Rust operations." ; jj:source "docs/staging/REQ-RUN-0302/requirements.md" ; jj:attachedTo a:phl-rust-operations-req-run-0302 .
+d:phl-rust-operations a jj:Definition ; jj:term "Rust operations" ; jj:text "The operations of a generated project whose handlers are Rust service functions registered with one `ops.add` call of `sc-command`, including the script example operations." ; jj:source "docs/staging/REQ-RUN-0302/requirements.md" ; jj:attachedTo a:phl-rust-operations-req-run-0302 .
 a:phl-rust-operations-req-run-0302 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0302> .
 
 <urn:judge-jev:attachment:phl-l-script-endpoint-req-scr-0010> a jj:Attachment ; jj:definition <urn:judge-jev:definition:phl-scr:script-endpoint> ; jj:record <urn:raptor:repo:sc-runtime#REQ-SCR-0010> .
@@ -56,3 +56,5 @@ a:phl-rust-operations-req-run-0302 a jj:Attachment ; jj:record <urn:raptor:repo:
 <urn:judge-jev:attachment:phl-l-script-kind-req-run-0385> a jj:Attachment ; jj:definition <urn:judge-jev:definition:phl-scr:script-kind> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0385> .
 <urn:judge-jev:attachment:phl-l-python-script-endpoint-req-run-0386> a jj:Attachment ; jj:definition <urn:judge-jev:definition:scr:python-script-endpoint> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0386> .
 a:phl-db-req-run-0385 a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0303-db> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0385> .
+d:phl-script-example-ops a jj:Definition ; jj:term "script example operations" ; jj:text "The operations of a generated project that serve the Monty and Python script endpoint examples REQ-RUN-0385 requires; each is a Rust operation whose service function runs the example script." ; jj:source "docs/staging/REQ-RUN-0302/requirements.md" ; jj:attachedTo a:phl-script-example-ops-req-run-0302 .
+a:phl-script-example-ops-req-run-0302 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0302> .

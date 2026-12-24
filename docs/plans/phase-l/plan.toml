@@ -63,7 +63,7 @@ targets = []
 id = "monty-async"
 wave = 1
 crate = "monty-invoke"
-owned = ["crates/monty-invoke/**", "boundaries/monty-invoke/**"]
+owned = ["crates/monty-invoke/**", "boundaries/monty-invoke/**", "docs/api/monty-invoke.txt"]
 records = "docs/monty-invoke/"
 record_ids = ["REQ-MINV-0003", "REQ-MINV-0004", "ADR-RUN-0004", "NFR-RUN-0002", "ADR-RUN-0011", "ADR-RUN-0034"]
 items = [
@@ -76,7 +76,7 @@ needs = []
 id = "command"
 wave = 1
 crate = "sc-command"
-owned = ["crates/sc-command/**", "boundaries/sc-command/**"]
+owned = ["crates/sc-command/**", "boundaries/sc-command/**", "docs/api/sc-command.txt"]
 records = "docs/sc-command/"
 record_ids = ["REQ-CMD-0012", "REQ-CMD-0017", "NFR-CMD-0002", "ADR-CMD-0002", "REQ-SCR-0013"]
 items = [
@@ -89,11 +89,11 @@ needs = []
 id = "sqlx-raw"
 wave = 1
 crate = "sc-runtime-db-sqlx"
-owned = ["crates/sc-runtime-db-sqlx/**", "boundaries/sc-runtime-db-sqlx/**"]
+owned = ["crates/sc-runtime-db-sqlx/**", "boundaries/sc-runtime-db-sqlx/**", "docs/api/sc-runtime-db-sqlx.txt"]
 records = "docs/sc-runtime-db-sqlx/"
-record_ids = ["REQ-STO-0104", "REQ-SCR-0002"]
+record_ids = ["REQ-STO-0104", "REQ-SCR-0002", "REQ-DBSX-0004"]
 items = [
-  "raw SQL (sqlx executor) on the sqlx adapter's transaction handle for Postgres and MySQL, mirroring REQ-DBSQ-0101, rerun-safe; named read queries use the same raw SQL read on a transaction handle (Postgres/MySQL have no single writer to avoid) (P2-23); new REQ in docs/sc-runtime-db-sqlx via req-author (R16, P2-6)",
+  "raw SQL (sqlx executor) on the sqlx adapter's transaction handle for Postgres and MySQL, mirroring REQ-DBSQ-0101, rerun-safe (REQ-DBSX-0004); named read queries use the same raw SQL read on a transaction handle (Postgres/MySQL have no single writer to avoid) (P2-23); record REQ-DBSX-0004 (R16, P2-6)",
 ]
 needs = []
 
@@ -101,9 +101,9 @@ needs = []
 id = "core"
 wave = 2
 crate = "sc-script"
-owned = ["crates/sc-script/Cargo.toml", "crates/sc-script/src/lib.rs", "crates/sc-script/src/error.rs", "crates/sc-script/src/host.rs", "crates/sc-script/src/endpoint.rs", "crates/sc-script/src/monty.rs", "crates/sc-script/src/testing.rs", "crates/sc-script/tests/monty_*.rs", "boundaries/sc-script/**", "boundaries/sc-storage/**", "Cargo.toml", "Justfile", "release/sc-publish-consumer-input.json"]
+owned = ["crates/sc-script/Cargo.toml", "crates/sc-script/src/lib.rs", "crates/sc-script/src/error.rs", "crates/sc-script/src/host.rs", "crates/sc-script/src/endpoint.rs", "crates/sc-script/src/monty.rs", "crates/sc-script/src/testing.rs", "crates/sc-script/tests/monty_*.rs", "boundaries/sc-script/**", "boundaries/sc-storage/**", "Cargo.toml", "Justfile", "release/sc-publish-consumer-input.json", "docs/api/sc-script.txt", ".github/workflows/public-api.yml"]
 records = "docs/sc-script/"
-record_ids = ["REQ-SCR-0001","REQ-SCR-0002","REQ-SCR-0003","REQ-SCR-0004","REQ-SCR-0005","REQ-SCR-0006","REQ-SCR-0010","REQ-SCR-0011","REQ-SCR-0012","REQ-SCR-0013","ADR-RUN-0034","ADR-RUN-0004","ADR-RUN-0031","REQ-RUN-0002","REQ-DBSQ-0030","REQ-RUN-0001","REQ-RUN-0005","ADR-RUN-0003","NFR-RUN-0009","REQ-RT-0027"]
+record_ids = ["REQ-SCR-0001","REQ-SCR-0002","REQ-SCR-0003","REQ-SCR-0004","REQ-SCR-0005","REQ-SCR-0006","REQ-SCR-0010","REQ-SCR-0011","REQ-SCR-0012","REQ-SCR-0013","ADR-RUN-0034","ADR-RUN-0004","ADR-RUN-0031","REQ-RUN-0002","REQ-RUN-0394","REQ-RUN-0395","REQ-RUN-0396","REQ-DBSQ-0030","REQ-RUN-0001","REQ-RUN-0005","ADR-RUN-0003","NFR-RUN-0009","REQ-RT-0027"]
 items = [
   "ScriptError, the crate's one error enum (R10)",
   "async ScriptHost trait: named stores (Reader ops; atomic transaction(steps) of typed CRUD + named-query steps), config get/set by access level (secrets opt-in; accepted sets handed to the consumer ScriptHost, R17), log with request id + trace context (R1-R3, ANC-004/005/011/012/013)",
@@ -113,8 +113,9 @@ items = [
   "sc_script::testing: in-memory ScriptHost + shared case table (named queries stubbed) (ANC-006/007)",
   "boundary manifest boundaries/sc-script; sc-storage allowed_dependents += sc-script",
   "async pool/worker shutdown hook on the script runtime, awaited until all workers exit (R14, REQ-RT-0026)",
-  "sc-script README with a compiled example, six [package] fields, MIT licence (REQ-RUN-0002)",
-  "release input entry for sc-script (install.py), published after monty-invoke and sc-storage (P2-14, ADR-RUN-0031)",
+  "public-API snapshot docs/api/sc-script.txt and sc-script added to .github/workflows/public-api.yml; wave-1 tracks update their own docs/api snapshots (ADR-RUN-0024)",
+  "sc-script README with a compiled example, six [package] fields, MIT licence; `cargo package --list -p sc-script` exits 0 (REQ-RUN-0002/0394/0396)",
+  "release input entry for sc-script (install.py), published after sc-command, sc-storage and monty-invoke (REQ-RUN-0395, P2-14, ADR-RUN-0031)",
 ]
 needs = [{ track = "monty-async", item = "async host functions" }, { track = "command", item = "access mode on Ops" }, { track = "sqlx-raw", item = "raw SQL on sqlx Tx" }]
 
@@ -139,12 +140,12 @@ needs = [{ track = "core", item = "ScriptHost, ScriptEndpoint registration" }]
 id = "python-helper"
 wave = 3
 crate = "sc-script (python package)"
-owned = ["crates/sc-script/python/**"]
+owned = ["crates/sc-script/python/**", ".github/workflows/crates.yml"]
 records = "docs/sc-script/"
-record_ids = ["REQ-SCR-0009", "REQ-RUN-0004"]
+record_ids = ["REQ-SCR-0009", "REQ-RUN-0004", "REQ-RUN-0390"]
 items = [
   "pure-Python sc_runtime helper: host calls (stores, transaction, named queries, config, log) over JSON-RPC (ANC-010)",
-  "pytest fixtures: fake host, same case table as sc_script::testing, named queries stubbed (ANC-006/020); root just test runs this suite (R11)",
+  "pytest fixtures: fake host, same case table as sc_script::testing, named queries stubbed (ANC-006/020); root just test runs this suite through uv (R11); crates.yml installs uv (REQ-RUN-0390)",
 ]
 needs = [{ track = "core", item = "ScriptHost method set (host-call vocabulary)" }]
 
@@ -154,12 +155,14 @@ wave = 4
 crate = "template"
 owned = ["template/**", "wizard/**", "tests/generation/**", "tests/unit/**", ".github/workflows/template*.yml"]
 records = "docs/requirements.md"
-record_ids = ["REQ-RUN-0385","REQ-RUN-0387","REQ-RUN-0366","REQ-RUN-0302","REQ-SCR-0009","REQ-RUN-0201","REQ-RUN-0301","REQ-RUN-0304","REQ-RUN-0307","REQ-RUN-0308","REQ-RT-0026","REQ-RUN-0003","REQ-RUN-0306","REQ-RUN-0503","REQ-DBSQ-0030","REQ-RUN-0333","REQ-RUN-0391","REQ-RUN-0392","REQ-RUN-0393","REQ-RUN-0338","REQ-RUN-0341","REQ-RUN-0342","REQ-RUN-0344","REQ-RUN-0345","REQ-RUN-0346","REQ-RUN-0354","REQ-RUN-0357","REQ-RUN-0364","REQ-RUN-0368","REQ-RUN-0369","REQ-RUN-0370","REQ-RUN-0401","REQ-RUN-0402","REQ-RUN-0403","REQ-RUN-0503","REQ-RUN-0601","REQ-RUN-0701","ADR-RUN-0032","ADR-RUN-0303","NFR-RUN-0006","NFR-RUN-0201","NFR-RUN-0202"]
+record_ids = ["REQ-RUN-0385","REQ-RUN-0387","REQ-RUN-0366","REQ-RUN-0302","REQ-SCR-0009","REQ-RUN-0201","REQ-RUN-0301","REQ-RUN-0304","REQ-RUN-0307","REQ-RUN-0308","REQ-RUN-0390","REQ-DBSX-0004","REQ-SCR-0002","REQ-RUN-0354","REQ-RT-0026","REQ-RUN-0003","REQ-RUN-0306","REQ-RUN-0503","REQ-DBSQ-0030","REQ-RUN-0333","REQ-RUN-0391","REQ-RUN-0392","REQ-RUN-0393","REQ-RUN-0338","REQ-RUN-0341","REQ-RUN-0342","REQ-RUN-0344","REQ-RUN-0345","REQ-RUN-0346","REQ-RUN-0354","REQ-RUN-0357","REQ-RUN-0364","REQ-RUN-0368","REQ-RUN-0369","REQ-RUN-0370","REQ-RUN-0401","REQ-RUN-0402","REQ-RUN-0403","REQ-RUN-0503","REQ-RUN-0601","REQ-RUN-0701","ADR-RUN-0032","ADR-RUN-0303","NFR-RUN-0006","NFR-RUN-0201","NFR-RUN-0202"]
 items = [
   "answer script_endpoints (default true) in cargo-generate.toml, wizard/answers.schema.json, wizard pages; fixtures incl. script_endpoints=false; no schema version bump (additive with default); tests/unit key-set tests updated to ten keys (ANC-016, P2-2)",
   "script ops as ordinary ops: api-types Req/Resp + name constants + descriptions + clap Args; service fn runs the script through the service's ScriptHost impl; daemon registers with Surfaces; api/*.json regenerated (R5)",
-  "named queries written per engine in the generated store crate (R2); named read queries run through SharedDb::read_snapshot_async on SQLite (never the writer) and the REQ-DBSX-0004 raw SQL read on sqlx (P2-23); named writes through the SqlReader/SqlWriter seam (REQ-RUN-0308 amended); ADR-RUN-0032 justification recorded in the bead",
+  "named queries written per engine in the generated store crate (R2); named read queries run through SharedDb::read_snapshot_async on SQLite (never the writer; generated store-sqlite enables sc-runtime-db-sqlite features sync+async when script_endpoints) and the REQ-DBSX-0004 raw SQL read on sqlx (P2-23); named writes through the SqlReader/SqlWriter seam (REQ-RUN-0308 amended); ADR-RUN-0032 justification recorded in the bead",
   "Monty and Python examples: config + logging always, CRUD + named query when db != none; each logs through sc-observability (R8, ANC-018/019/020)",
+  "named-query test per engine in the generated project under sqlite, postgres and mysql fixtures, and a two-store fixture (sqlite-postgres) for store-by-name CRUD (REQ-SCR-0002)",
+  "REQ-RUN-0302 amended: default tools/list = widget_create, widget_get plus the script example ops when script_endpoints; service gains sc-config and sc-observability-types edges when script_endpoints (REQ-RUN-0354 amended)",
   "tests: in-process (no CLI binary), DaemonFixture root, Monty + pytest (sc-lint entry scripts) + Rust contract test (R11, NFR-RUN-0201/0202)",
   "generated ScriptHost impl: config set writes config/local.json via sc_config::write_file on spawn_blocking with an in-memory overlay so later gets see it (R17)",
   "daemon run_with_cleanup callback awaits the script runtime shutdown; DaemonFixture test shows no worker remains (R14)",
@@ -178,10 +181,10 @@ wave = 5
 crate = "template (consumer wheel crate)"
 owned = ["template/**", "wizard/**", "tests/generation/**", "tests/unit/**", ".github/workflows/template*.yml"]
 records = "docs/requirements.md"
-record_ids = ["REQ-RUN-0386","REQ-RUN-0366","REQ-RUN-0360","REQ-RUN-0365","REQ-RUN-0301","REQ-RUN-0354","REQ-RUN-0370"]
+record_ids = ["REQ-RUN-0386","REQ-RUN-0366","REQ-RUN-0360","REQ-RUN-0365","REQ-RUN-0301","REQ-RUN-0354","REQ-RUN-0370","REQ-RUN-0392","REQ-RUN-0390"]
 items = [
   "python_wheel answer (default false, rejected unless script_endpoints) in cargo-generate.toml, schema if/then, wizard; fixtures python_wheel=true and refused combination; tests/unit test of the conditional rule (REQ-RUN-0365 amended)",
-  "template/crates/pyext pyo3/maturin wheel built with uv, licence from the answer; two whole-file scripts/pyproject.toml variants chosen by the ignore list, the wheel one imports it (REQ-RUN-0304); rendered ci.yml installs maturin when python_wheel (P2-22); CI installs maturin for python_wheel fixtures, build runs inside just new / just test (REQ-RUN-0390, ANC-007/010)",
+  "template/crates/pyext pyo3/maturin wheel built with uv, licence from the answer; two whole-file scripts/pyproject.toml variants chosen by the ignore list, the wheel one imports it (REQ-RUN-0304); rendered ci.yml installs maturin when python_wheel (P2-22); CI installs maturin for python_wheel fixtures, build runs inside just new / just test (REQ-RUN-0390/0392, ANC-007/010)",
 ]
 needs = [{ track = "template", item = "script_endpoints scaffold and scripts/pyproject.toml" }]
 
@@ -198,3 +201,5 @@ needs = [{ track = "template", item = "script_endpoints scaffold and scripts/pyp
 # timeout cap, R16 sqlx raw SQL on Tx (new wave-1 track sqlx-raw), R17 config
 # set via consumer ScriptHost; tests/unit owned; CI installs tools only.
 # Pass 2 re-read of slice 00 (188 records): P2-15..23; R18 wave-3 prerelease for the plain-defaults job.
+# Pass 3: R19 v0.1.0 release records REQ-RUN-0702/0704/0705 stay historical (pass-2 amendment reverted); new crates release via REQ-RUN-0003/0395.
+# Pass 3: P3-6 docs/api snapshots + public-api.yml owned; P3-7 root crates.yml installs uv (python-helper); P3-8 sqlite sync feature; P3-9 ADR-RUN-0303 daemon row.

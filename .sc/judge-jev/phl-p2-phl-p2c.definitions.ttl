@@ -6,13 +6,6 @@ d:maturin a jj:Definition ; jj:term "maturin" ; jj:text "The build tool that bui
     jj:source "docs/requirements.md (REQ-RUN-0386)" ; jj:attachedTo a:maturin-0392 .
 a:maturin-0392 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0392> .
 
-d:release-crates a jj:Definition ; jj:term "release crates" ; jj:text "The published crates `sc-config`, `sc-transport`, `sc-command`, `sc-runtime`, `sc-script`, `monty-invoke` and `sc-storage`." ;
-    jj:source "docs/staging/REQ-RUN-0704/requirements.md" ; jj:attachedTo a:rc-0704, a:rc-0705 .
-a:rc-0704 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0704> .
-a:rc-0705 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0705> .
-d:release-crate a jj:Definition ; jj:term "release crate" ; jj:text "One of the release crates: `sc-config`, `sc-transport`, `sc-command`, `sc-runtime`, `sc-script`, `monty-invoke` or `sc-storage`." ;
-    jj:source "docs/staging/REQ-RUN-0705/requirements.md" ; jj:attachedTo a:rc1-0705 .
-a:rc1-0705 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0705> .
 
 d:function-call a jj:Definition ; jj:term "`FunctionCall`" ; jj:text "The state at which Monty's start/resume execution loop pauses the script because it called an external (host) function, returning the function name and argument to the invoker." ;
     jj:source "docs/architecture.md (ADR-RUN-0034 decision 9)" ; jj:attachedTo a:fc-minv3 .

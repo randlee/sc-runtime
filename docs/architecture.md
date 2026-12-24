@@ -2674,9 +2674,12 @@ built from the one `api-types` struct; for point 4, inspection of the rendered
 ## ADR-RUN-0303: Crate graph of the generated workspace
 
 **Status:** Active  
-**Version:** 0.3.0  
+**Version:** 0.4.0  
+**Created:** 2026-09-19  
+**Last Updated:** 2026-12-23  
+**Owner:** Rand Lee  
 **Decision Date:** 2026-09-19  
-Amended: 2026-10-25 by [ADR-RUN-0305](architecture.md), [REQ-RUN-0329](requirements.md), and [REQ-RUN-0330](requirements.md); 2026-12-19 by the owner's decision "new desktop crate adr approved" (plan phase-j P8, P10 and section 2: the `desktop` crate and the bridge parity test); 2026-12-23 in phase-l (architect ruling R13: the `sc-script` edges of `service` and `daemon` under `script_endpoints`, and the `pyext` crate under `python_wheel`; point 2 aligned with ADR-RUN-0026 for the `store-sqlite` migrations edge)  
+Amended: 2026-10-25 by [ADR-RUN-0305](architecture.md), [REQ-RUN-0329](requirements.md), and [REQ-RUN-0330](requirements.md); 2026-12-19 by the owner's decision "new desktop crate adr approved" (plan phase-j P8, P10 and section 2: the `desktop` crate and the bridge parity test); 2026-12-23 in phase-l (architect ruling R13: the `sc-script` edges of `service` and `daemon` under `script_endpoints`, and the `pyext` crate under `python_wheel`; point 2 aligned with ADR-RUN-0026 for the `store-sqlite` migrations edge); 2026-12-23 by the owner's ruling (pyr): the `daemon` row's conditional `sc-script` edge moved into its "MUST depend on" cell, matching the `service` row; the `service` row gains `sc-config` and `sc-observability-types` under `script_endpoints` (phase-l R17, REQ-SCR-0004); the edge owners named as REQ-RUN-0354 and REQ-RUN-0355 instead of REQ-RUN-0301 (owner ruling, pyr)  
 Source: sc-runtime design, 2026-09-19: the generated-project crate table is a design recommendation accepted for sprint planning. The edges to `sc-command`, the edge `daemon` -> `api-types` and the location of `Stores` are not in that table; they follow necessarily from the design's own code for a service function, a REST handler and an MCP tool, as stated in each point  
 
 The role names in this ADR stay the roles. The published package name is the project name, a hyphen, and the role. `<project>-schema` holds the table description and the row structs. `<project>-types` holds non-database types. The adaptor depends on `<project>-schema` and on the store crates whose rows it moves. `service` depends on the adaptor. `daemon` and `cli` do not.
@@ -2697,7 +2700,11 @@ linking `sc-runtime`. `service` is separate so that
 REST and MCP have exactly one place to call. Script endpoints are ordinary
 operations: a `service` function runs the script through the service's
 `ScriptHost` implementation, and the `daemon` registers the endpoint, so both
-need the crate that defines script endpoints, `sc-script` (ADR-RUN-0034).
+need the crate that defines script endpoints, `sc-script` (ADR-RUN-0034). The service's `ScriptHost`
+implementation also persists accepted config writes through
+`sc_config::write_file` (phase-l R17) and logs to the canonical log
+(REQ-SCR-0004), so `service` then needs `sc-config` and
+`sc-observability-types` too.
 
 The design's crate table omits edges that its own code needs. A service
 function returns `Result<Widget, OpError>`, and `OpError` is defined in
@@ -2707,8 +2714,9 @@ names `api-types` structs.
 
 ### Decision
 
-The owner of these edges and of their criteria is
-[REQ-RUN-0301](requirements.md); this ADR records the decision behind them.
+The owners of these edges and of their criteria are
+[REQ-RUN-0354](requirements.md) (required edges) and
+[REQ-RUN-0355](requirements.md) (forbidden edges); this ADR records the decision behind them.
 
 1. Required edges:
 
@@ -2716,9 +2724,9 @@ The owner of these edges and of their criteria is
    |---|---|---|
    | `api-types` | `serde`, `schemars`, `utoipa` | design table |
    | `store-*` | `store-sqlite`: `sc-runtime-db-sqlite`, `sc-storage`, and `sqlx` for its migrations ([ADR-RUN-0026](architecture.md)); `store-postgres` and `store-mysql`: `sc-runtime-db-sqlx` with that engine's feature, `sc-storage`, and `sqlx` with exactly one driver feature | [ADR-RUN-0301](architecture.md) point 1, amended 2026-12-07 |
-   | `service` | the adaptor, `api-types`; `sc-command` with default features; `sc-script` when `script_endpoints` is true | design table; `sc-command` follows from service functions returning `OpError`; `sc-script` from the service function that runs a script (phase-l R5, R13) |
+   | `service` | the adaptor, `api-types`; `sc-command` with default features; `sc-script`, `sc-config` and `sc-observability-types` when `script_endpoints` is true | design table; `sc-command` follows from service functions returning `OpError`; `sc-script` from the service function that runs a script (phase-l R5, R13); `sc-config` because the service's `ScriptHost` implementation persists accepted config writes through `sc_config::write_file` (phase-l R17), and `sc-observability-types` because it logs to the canonical log ([REQ-SCR-0004](sc-script/requirements.md)) |
    | adaptor | `<project>-schema` and the `store-*` crates whose rows it moves | [ADR-RUN-0305](architecture.md), [REQ-RUN-0324](requirements.md) |
-   | `daemon` | `service`, `sc-runtime`, `sc-config`, `sc-transport`, `sc-observability`, and `sc-observability-types`; `api-types`; direct `sc-command` with its `server` cargo feature; optional `sc-cron` behind generated feature `cron` | design table and composition-root contract; handler/configuration types require the direct command/transport/types edges; the embedding application owns optional cron; `sc-script` when `script_endpoints` is true, because the daemon registers the script endpoints (phase-l R5, R13) |
+   | `daemon` | `service`, `sc-runtime`, `sc-config`, `sc-transport`, `sc-observability`, and `sc-observability-types`; `api-types`; direct `sc-command` with its `server` cargo feature; optional `sc-cron` behind generated feature `cron`; `sc-script` when `script_endpoints` is true | design table and composition-root contract; handler/configuration types require the direct command/transport/types edges; the embedding application owns optional cron; `sc-script` because the daemon registers the script endpoints (phase-l R5, R13) |
    | `cli` | `api-types`, `sc-transport`, `sc-command`, `sc-config`, none with the `server` cargo feature | design table |
    | `desktop` (only with `ui = web-desktop`) | the `daemon` library (`daemon::endpoint`, `daemon::start`), `sc-runtime-desktop`, `tauri`, and `tauri-build` as a build dependency | plan phase-j P8, P10 and section 2.3 |
    | `pyext` (only with `python_wheel = true`) | `pyo3` | the consumer wheel crate that Python script endpoints import (phase-l ANC-010, R13; [REQ-RUN-0386](requirements.md)) |
@@ -2774,7 +2782,8 @@ crate's tests build `sc-runtime-desktop` and, through it, `tauri`, under
 
 With `script_endpoints = true`, scripts reach stores only through `service`,
 so the single code path to SQL holds for script endpoints too. The cost:
-`service` and `daemon` then build `sc-script` and, through it, `monty-invoke`.
+`service` and `daemon` then build `sc-script` and, through it, `monty-invoke`,
+and `service` also builds `sc-config` and `sc-observability-types`.
 With `python_wheel = true`, the `pyext` crate adds `pyo3` and a maturin build
 to the project.
 
@@ -2795,7 +2804,7 @@ to the project.
 
 ### Implementation
 
-Enforced by: the criteria of [REQ-RUN-0301](requirements.md), run per fixture by the
+Enforced by: the criteria of [REQ-RUN-0354](requirements.md) and [REQ-RUN-0355](requirements.md), run per fixture by the
 fixture matrix ([REQ-RUN-0701](requirements.md)): `cargo metadata --format-version 1` in
 the rendered project shows the required edges of point 1, and sqlx appears
 under `[dependencies]` only in `store-*` manifests; for point 5,
@@ -2805,8 +2814,10 @@ crate name followed by a space; `arch-qa` review of `template/` for point 3.
 
 ### Related Documents
 
-- [REQ-RUN-0301](requirements.md): owner of the generated workspace layout, its edges and
+- [REQ-RUN-0301](requirements.md): owner of the generated workspace layout and
   the two OPEN questions.
+- [REQ-RUN-0354](requirements.md): owner of the required edges of each crate.
+- [REQ-RUN-0355](requirements.md): owner of the forbidden edges of each crate.
 - [REQ-RUN-0003](requirements.md): generated projects name framework crates by
   version, including optional `sc-cron` when selected.
 - [NFR-RUN-0001](requirements.md): a CLI built as its own selection links none of axum, rmcp
