@@ -1,7 +1,7 @@
 //! Phase-h revision 3: cached bytecode, fresh heaps and explicit host context.
 use monty::MontyRun;
 use monty_types::ResourceLimits;
-use sc_invoke::{Env, ErrorKind, InvokeError};
+pub use sc_invoke::{Env, ErrorKind, InvokeError, Invoker, Job, JobKind, Output};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
