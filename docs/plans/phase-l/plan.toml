@@ -1,0 +1,35 @@
+# Phase-l plan (hexide-bd-planning, mode --lite). The plan itself lives in beads
+# under the phase epic; this file names the roles and inputs the tools read.
+phase = "l"
+epic = "run-phase-l"
+mode = "lite"
+team = "run"
+phase-lead = "run-lead"
+architect = "pyr"
+reviewer = "pyr"
+quality = "run-qa"
+integration_branch = "integrate/phase-l"
+base = "develop"
+ceiling = "aggressive"
+final_mode = "conservative"
+intent = "docs/plans/phase-l/intent.md"
+anchors = "docs/plans/phase-l/anchors.json"
+feature = "run-6e04"
+
+# Review mode per wave (Rand 15 Dec): aggressive first, normal between, conservative last.
+[waves]
+1 = { title = "sc-script core and Monty host API", review = "aggressive" }
+2 = { title = "Python bridge: process-per-call, worker pools, helper, pytest", review = "normal" }
+3 = { title = "template script_endpoints: Monty and Python examples, sc-observability logging", review = "conservative" }
+4 = { title = "consumer wheel (pyo3/maturin)", review = "conservative" }
+
+# Level f = runl (luna), n = runt (terra), h = runs (sol); apyr takes any level.
+[devs]
+f = "runl"
+n = "runt"
+h = "runs"
+x = "apyr"
+
+[reduce]
+crates = []
+targets = []
