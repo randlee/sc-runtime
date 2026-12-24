@@ -13,14 +13,13 @@
    "1",
    "2",
    "3",
-   "4",
-   "5"
+   "4"
   ],
   "phase_lead": "run-lead",
   "qa": "run-qa",
-  "architect": "hex-arch-5",
+  "architect": "hex-arch-4",
   "final_wave_beads": [
-   "run-phase-l.waves-wave_5.wave_end-hexide_wave_report"
+   "run-phase-l.waves-wave_4.wave_end-hexide_wave_report"
   ],
   "integration_branch": "integrate/phase-l",
   "base": "develop",
@@ -30,7 +29,7 @@
  "relations": [
   {
    "from": "step:land_stack",
-   "to": "bead:run-phase-l.waves-wave_5.wave_end-hexide_wave_report",
+   "to": "bead:run-phase-l.waves-wave_4.wave_end-hexide_wave_report",
    "type": "blocks"
   }
  ],

@@ -22,14 +22,16 @@
   "scope": [
    "monty-invoke",
    "sc-command",
-   "sc-runtime-db-sqlx"
+   "sc-runtime-db-sqlx",
+   "template"
   ],
   "hexide_root": "/Users/randlee/github/sc-runtime",
   "records_root": "/Users/randlee/github/sc-runtime/docs",
   "dev_beads": [
    "run-phase-l.waves-wave_1.mi",
    "run-phase-l.waves-wave_1.cm",
-   "run-phase-l.waves-wave_1.sx"
+   "run-phase-l.waves-wave_1.sx",
+   "run-phase-l.waves-wave_1.ta"
   ]
  },
  "bead_variables": {},
@@ -50,6 +52,11 @@
    "type": "blocks"
   },
   {
+   "from": "step:hexide_wave_review_1",
+   "to": "bead:run-phase-l.waves-wave_1.ta",
+   "type": "blocks"
+  },
+  {
    "from": "step:quality_wave_review",
    "to": "bead:run-phase-l.waves-wave_1.mi",
    "type": "blocks"
@@ -62,6 +69,11 @@
   {
    "from": "step:quality_wave_review",
    "to": "bead:run-phase-l.waves-wave_1.sx",
+   "type": "blocks"
+  },
+  {
+   "from": "step:quality_wave_review",
+   "to": "bead:run-phase-l.waves-wave_1.ta",
    "type": "blocks"
   }
  ],

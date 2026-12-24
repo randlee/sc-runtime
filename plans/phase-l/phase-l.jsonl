@@ -1,5 +1,4 @@
 {"sprint":"phase-l.waves-wave_1","depends_on":[]}
 {"sprint":"phase-l.waves-wave_2","depends_on":["phase-l.waves-wave_1"]}
-{"sprint":"phase-l.waves-wave_3","depends_on":["phase-l.waves-wave_2"]}
-{"sprint":"phase-l.waves-wave_4","depends_on":["phase-l.waves-wave_3"]}
-{"sprint":"phase-l.waves-wave_5","depends_on":["phase-l.waves-wave_4"]}
+{"sprint":"phase-l.waves-wave_3","depends_on":["phase-l.waves-wave_1","phase-l.waves-wave_2"]}
+{"sprint":"phase-l.waves-wave_4","depends_on":["phase-l.waves-wave_1","phase-l.waves-wave_3"]}

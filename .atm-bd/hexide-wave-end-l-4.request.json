@@ -25,15 +25,16 @@
   "hexide_root": "/Users/randlee/github/sc-runtime",
   "records_root": "/Users/randlee/github/sc-runtime/docs",
   "dev_beads": [
-   "run-phase-l.waves-wave_4.ta",
-   "run-phase-l.waves-wave_4.tg"
+   "run-phase-l.waves-wave_4.ts",
+   "run-phase-l.waves-wave_4.tg",
+   "run-phase-l.waves-wave_4.wh"
   ]
  },
  "bead_variables": {},
  "relations": [
   {
    "from": "step:hexide_wave_review_1",
-   "to": "bead:run-phase-l.waves-wave_4.ta",
+   "to": "bead:run-phase-l.waves-wave_4.ts",
    "type": "blocks"
   },
   {
@@ -42,13 +43,23 @@
    "type": "blocks"
   },
   {
+   "from": "step:hexide_wave_review_1",
+   "to": "bead:run-phase-l.waves-wave_4.wh",
+   "type": "blocks"
+  },
+  {
    "from": "step:quality_wave_review",
-   "to": "bead:run-phase-l.waves-wave_4.ta",
+   "to": "bead:run-phase-l.waves-wave_4.ts",
    "type": "blocks"
   },
   {
    "from": "step:quality_wave_review",
    "to": "bead:run-phase-l.waves-wave_4.tg",
+   "type": "blocks"
+  },
+  {
+   "from": "step:quality_wave_review",
+   "to": "bead:run-phase-l.waves-wave_4.wh",
    "type": "blocks"
   }
  ],

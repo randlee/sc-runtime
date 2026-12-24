@@ -25,30 +25,19 @@
   "hexide_root": "/Users/randlee/github/sc-runtime",
   "records_root": "/Users/randlee/github/sc-runtime/docs",
   "dev_beads": [
-   "run-phase-l.waves-wave_2.sh",
-   "run-phase-l.waves-wave_2.se"
+   "run-phase-l.waves-wave_2.sc"
   ]
  },
  "bead_variables": {},
  "relations": [
   {
    "from": "step:hexide_wave_review_1",
-   "to": "bead:run-phase-l.waves-wave_2.sh",
-   "type": "blocks"
-  },
-  {
-   "from": "step:hexide_wave_review_1",
-   "to": "bead:run-phase-l.waves-wave_2.se",
+   "to": "bead:run-phase-l.waves-wave_2.sc",
    "type": "blocks"
   },
   {
    "from": "step:quality_wave_review",
-   "to": "bead:run-phase-l.waves-wave_2.sh",
-   "type": "blocks"
-  },
-  {
-   "from": "step:quality_wave_review",
-   "to": "bead:run-phase-l.waves-wave_2.se",
+   "to": "bead:run-phase-l.waves-wave_2.sc",
    "type": "blocks"
   }
  ],
