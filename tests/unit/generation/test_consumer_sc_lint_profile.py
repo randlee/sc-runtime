@@ -276,11 +276,12 @@ class ConsumerProfileTests(unittest.TestCase):
         original = config.read_text()
         for mutation in ("member", "command"):
             if mutation == "member":
-                changed = original.replace(', "sc-runtime"]', "]")
+                changed = original.replace(', "sc-runtime", "pyright"]', ', "pyright"]')
             else:
                 changed = original.replace(
                     'name = "sc-runtime"', 'name = "missing-runtime"'
                 )
+            self.assertNotEqual(changed, original, mutation)
             config.write_text(changed)
             result = self.execute(root, ["just", "lint", "full"])
             result.stdout += result.stderr
