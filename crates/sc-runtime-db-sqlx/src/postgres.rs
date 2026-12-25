@@ -6,13 +6,9 @@ use sc_storage::{
     Transactional, Tx, Writer,
 };
 use sqlx::postgres::{PgArgumentBuffer, PgTypeInfo, types::Oid};
-use sqlx::{
-    PgConnection, PgPool as Pool, Postgres as Db, Row, ValueRef, encode::IsNull, error::BoxDynError,
-};
+use sqlx::{PgConnection, PgPool, Postgres, Row, ValueRef, encode::IsNull, error::BoxDynError};
 
-type Postgres = Db;
 struct PgNull;
-type Null = PgNull;
 impl sqlx::Type<Postgres> for PgNull {
     fn type_info() -> PgTypeInfo {
         PgTypeInfo::with_oid(Oid(0))
@@ -97,7 +93,7 @@ insert_ops!(Postgres, PgConnection);
 async fn upsert<T: StorageRow>(c: &mut PgConnection, vals: &[V]) -> Result<(), E> {
     insert_with_mode::<T>(c, vals, true).await.map(|_| ())
 }
-engine_store!(PostgresStore, PostgresTx, Pool, Db, '"', Null);
+engine_store!(PostgresStore, PostgresTx, PgPool, Postgres, '"', PgNull);
 
 #[cfg(test)]
 mod sql_text_tests {
