@@ -756,8 +756,8 @@ Amended 2026-12-23 in phase-l (architect ruling, pass 2): an operation whose ope
 Amended 2026-12-24 in phase-l (architect ruling pyr, plan gate run-phase-l.37/.45): the access mode is taken by `Ops::add_with_access`, the sibling of `Ops::add` with an extra `AccessMode` argument; the signature of `Ops::add` is unchanged and it registers no access mode.
 
 **Status:** Active  
-**Version:** 2.3.0  
-**Last Updated:** 2026-12-24  
+**Version:** 2.3.0
+**Last Updated:** 2026-12-24
 
 ### Requirement Statement
 
@@ -810,8 +810,8 @@ Amended 2026-12-23 in phase-l (architect ruling R6): an operation with an operat
 Amended 2026-12-24 in phase-l (architect ruling pyr, plan gate run-phase-l.37/.45): the access mode is taken by `Ops::add_with_access`, which registers the route as `Ops::add` does and adds `x-access-mode`; the signature of `Ops::add` is unchanged.
 
 **Status:** Active  
-**Version:** 1.2.0  
-**Last Updated:** 2026-12-24  
+**Version:** 1.2.0
+**Last Updated:** 2026-12-24
 
 ### Requirement Statement
 
@@ -1114,8 +1114,8 @@ transitive identities for every production feature, not just direct normal edges
 Amended 2026-12-23 in phase-l (architect ruling R6, [ADR-RUN-0034](../architecture.md)): `sc-script` is an allowed dependent of `sc-command`; the statements are restated in MUST list form with no change of obligation.
 
 **Status:** Active  
-**Version:** 1.1.0  
-**Last Updated:** 2026-12-23  
+**Version:** 1.1.0
+**Last Updated:** 2026-12-23
 
 ### Requirement Statement
 

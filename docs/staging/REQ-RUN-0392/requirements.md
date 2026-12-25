@@ -1,16 +1,16 @@
 # Requirement: Template CI: script tools given to each answers fixture
 
-**Status:** Active  
-**Version:** 0.3.0  
-**Created:** 2026-12-23  
-**Last Updated:** 2026-12-24  
-**Owner:** pyr  
+**Status:** Active
+**Version:** 0.3.0
+**Created:** 2026-12-23
+**Last Updated:** 2026-12-24
+**Owner:** pyr
 
 ---
 
 ## REQ-RUN-0392: Template CI: script tools given to each answers fixture
 
-**Status:** Active  
+**Status:** Active
 
 ### Requirement Statement
 

@@ -320,7 +320,7 @@ This documentation amendment claims no implementation, QA or publication pass.
 ## ADR-RUN-0001: Framework instantiates, project wires; no command registry
 
 **Status:** Active  
-**Version:** 1.3.0  
+**Version:** 1.3.0
 **Decision Date:** 2026-09-19  
 
 ### Context
@@ -970,7 +970,7 @@ The owner's recut 2 (Rand, 2026-12-24): "you only need to define the calling api
 ## ADR-RUN-0003: Crate dependency graph and the `server` cargo feature
 
 **Status:** Active  
-**Version:** 0.5.0  
+**Version:** 0.5.0
 **Decision Date:** 2026-09-19  
 Source: sc-runtime design, 2026-09-19: independent crates stated by the owner; the `sc-runtime-desktop` row is the owner's decision of 2026-12-19 ("new desktop crate adr approved", plan phase-j P8 and section 2); the `server` feature is stated in the design's repository layout. That the feature is off by default, the forbidden-edge lists, the testing rule in point 7 and the build-selection scope in point 8 are decided in this document  
 
@@ -1157,9 +1157,9 @@ enforced by the `just test` recipe ([REQ-RUN-0004](requirements.md)).
 ## ADR-RUN-0004: `sc-observability` is initialised by the project, not wrapped
 
 **Status:** Active  
-**Version:** 1.2.0  
-**Created:** 2026-09-19  
-**Last Updated:** 2026-12-24  
+**Version:** 1.2.0
+**Created:** 2026-09-19
+**Last Updated:** 2026-12-24
 **Decision Date:** 2026-09-19  
 
 ### Context
@@ -1267,8 +1267,8 @@ for the order in point 4.
 ## ADR-RUN-0005: Lint and `just` infrastructure belong to sc-lint
 
 **Status:** Active  
-**Version:** 1.3.0  
-**Last Updated:** 2026-12-24  
+**Version:** 1.3.0
+**Last Updated:** 2026-12-24
 **Decision Date:** 2026-09-19  
 
 ### Context
@@ -2671,12 +2671,12 @@ built from the one `api-types` struct; for point 4, inspection of the rendered
 ## ADR-RUN-0303: Crate graph of the generated workspace
 
 **Status:** Active  
-**Version:** 0.7.0  
-**Created:** 2026-09-19  
-**Last Updated:** 2026-12-24  
-**Owner:** Rand Lee  
+**Version:** 0.7.0
+**Created:** 2026-09-19
+**Last Updated:** 2026-12-24
+**Owner:** Rand Lee
 **Decision Date:** 2026-09-19  
-Amended: 2026-10-25 by [ADR-RUN-0305](architecture.md), [REQ-RUN-0329](requirements.md), and [REQ-RUN-0330](requirements.md); 2026-12-19 by the owner's decision "new desktop crate adr approved" (plan phase-j P8, P10 and section 2: the `desktop` crate and the bridge parity test); 2026-12-23 in phase-l (architect ruling R13: the `sc-script` edges of `service` and `daemon` under `script_endpoints`, and the `pyext` crate under `python_wheel`; point 2 aligned with ADR-RUN-0026 for the `store-sqlite` migrations edge); 2026-12-23 by the owner's ruling (pyr): the `daemon` row's conditional `sc-script` edge moved into its "MUST depend on" cell, matching the `service` row; the `service` row gains `sc-config` and `sc-observability-types` under `script_endpoints` (phase-l R17, REQ-SCR-0004); the edge owners named as REQ-RUN-0354 and REQ-RUN-0355 instead of REQ-RUN-0301 (owner ruling, pyr); 2026-12-24 in phase-l (architect rulings pyr, plan gate run-phase-l.48 and task run-phase-l.66: the Python connection is a second path to SQL; the template wires it read-only only; `pyext`, `python_wheel` and maturin deferred)  
+Amended: 2026-10-25 by [ADR-RUN-0305](architecture.md), [REQ-RUN-0329](requirements.md), and [REQ-RUN-0330](requirements.md); 2026-12-19 by the owner's decision "new desktop crate adr approved" (plan phase-j P8, P10 and section 2: the `desktop` crate and the bridge parity test); 2026-12-23 in phase-l (architect ruling R13: the `sc-script` edges of `service` and `daemon` under `script_endpoints`, and the `pyext` crate under `python_wheel`; point 2 aligned with ADR-RUN-0026 for the `store-sqlite` migrations edge); 2026-12-23 by the owner's ruling (pyr): the `daemon` row's conditional `sc-script` edge moved into its "MUST depend on" cell, matching the `service` row; the `service` row gains `sc-config` and `sc-observability-types` under `script_endpoints` (phase-l R17, REQ-SCR-0004); the edge owners named as REQ-RUN-0354 and REQ-RUN-0355 instead of REQ-RUN-0301 (owner ruling, pyr); 2026-12-24 in phase-l (architect rulings pyr, plan gate run-phase-l.48 and task run-phase-l.66: the Python connection is a second path to SQL; the template wires it read-only only; `pyext`, `python_wheel` and maturin deferred)
 Source: sc-runtime design, 2026-09-19: the generated-project crate table is a design recommendation accepted for sprint planning. The edges to `sc-command`, the edge `daemon` -> `api-types` and the location of `Stores` are not in that table; they follow necessarily from the design's own code for a service function, a REST handler and an MCP tool, as stated in each point  
 
 The role names in this ADR stay the roles. The published package name is the project name, a hyphen, and the role. `<project>-schema` holds the table description and the row structs. `<project>-types` holds non-database types. The adaptor depends on `<project>-schema` and on the store crates whose rows it moves. `service` depends on the adaptor. `daemon` and `cli` do not.

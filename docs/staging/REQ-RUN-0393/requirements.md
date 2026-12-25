@@ -1,16 +1,16 @@
 # Requirement: Generated daemon awaits MontyRunner::shutdown
 
-**Status:** Proposed  
-**Version:** 0.4.0  
-**Created:** 2026-12-23  
-**Last Updated:** 2026-12-24  
-**Owner:** pyr  
+**Status:** Proposed
+**Version:** 0.4.0
+**Created:** 2026-12-23
+**Last Updated:** 2026-12-24
+**Owner:** pyr
 
 ---
 
 ## REQ-RUN-0393: Generated daemon awaits `MontyRunner::shutdown`
 
-**Status:** Proposed  
+**Status:** Proposed
 
 ### Requirement Statement
 

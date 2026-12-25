@@ -1,20 +1,20 @@
 # Requirement: The repository and its published crates are MIT licensed
 
-**Status:** Proposed  
-**Version:** 0.1.0  
-**Created:** 2026-12-23  
-**Last Updated:** 2026-12-23  
-**Owner:** pyr  
+**Status:** Proposed
+**Version:** 0.1.0
+**Created:** 2026-12-23
+**Last Updated:** 2026-12-23
+**Owner:** pyr
 
 ---
 
 ## REQ-RUN-0396: The repository and its published crates are MIT licensed
 
-**Status:** Proposed  
-**Version:** 0.1.0  
-**Created:** 2026-12-23  
-**Last Updated:** 2026-12-23  
-**Owner:** pyr  
+**Status:** Proposed
+**Version:** 0.1.0
+**Created:** 2026-12-23
+**Last Updated:** 2026-12-23
+**Owner:** pyr
 
 ### Requirement Statement
 

@@ -1,20 +1,20 @@
 # Requirement: Each published crate is published separately in dependency order
 
-**Status:** Proposed  
-**Version:** 0.2.1  
-**Created:** 2026-12-23  
-**Last Updated:** 2026-12-24  
-**Owner:** pyr  
+**Status:** Proposed
+**Version:** 0.2.1
+**Created:** 2026-12-23
+**Last Updated:** 2026-12-24
+**Owner:** pyr
 
 ---
 
 ## REQ-RUN-0395: Each published crate is published separately in dependency order
 
-**Status:** Proposed  
-**Version:** 0.2.1  
-**Created:** 2026-12-23  
-**Last Updated:** 2026-12-24  
-**Owner:** pyr  
+**Status:** Proposed
+**Version:** 0.2.1
+**Created:** 2026-12-23
+**Last Updated:** 2026-12-24
+**Owner:** pyr
 
 ### Requirement Statement
 

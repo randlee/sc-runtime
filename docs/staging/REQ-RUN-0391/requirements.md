@@ -1,16 +1,16 @@
 # Requirement: Options contract: the schema states the `mcp_app` conditional requirements
 
-**Status:** Active  
-**Version:** 0.1.0  
-**Created:** 2026-12-23  
-**Last Updated:** 2026-12-23  
-**Owner:** pyr  
+**Status:** Active
+**Version:** 0.1.0
+**Created:** 2026-12-23
+**Last Updated:** 2026-12-23
+**Owner:** pyr
 
 ---
 
 ## REQ-RUN-0391: Options contract: the schema states the `mcp_app` conditional requirements
 
-**Status:** Active  
+**Status:** Active
 
 ### Requirement Statement
 

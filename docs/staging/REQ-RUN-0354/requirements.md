@@ -1,9 +1,9 @@
 # Requirement: Dependencies each crate of the rendered workspace declares
 
 **Status:** Active  
-**Version:** 1.5.0  
+**Version:** 1.5.0
 **Created:** 2026-12-19  
-**Last Updated:** 2026-12-24  
+**Last Updated:** 2026-12-24
 **Owner:** Rand Lee  
 
 ---

@@ -92,8 +92,8 @@ each waits until a project asks for it.
 ## REQ-RUN-0002: Each crate is an independent deliverable
 
 **Status:** Active  
-**Version:** 0.2.0  
-**Last Updated:** 2026-12-23  
+**Version:** 0.2.0
+**Last Updated:** 2026-12-23
 
 ### Requirement Statement
 
@@ -145,8 +145,8 @@ pulling in the daemon's dependencies.
 ## REQ-RUN-0003: Generated projects depend on published versions
 
 **Status:** Active  
-**Version:** 0.2.0  
-**Last Updated:** 2026-12-23  
+**Version:** 0.2.0
+**Last Updated:** 2026-12-23
 
 ### Requirement Statement
 
@@ -306,8 +306,8 @@ are never renamed or aliased was dropped from this record because
 
 
 **Status:** Active  
-**Version:** 0.7.1  
-**Last Updated:** 2026-12-24  
+**Version:** 0.7.1
+**Last Updated:** 2026-12-24
 
 2026-10-31 amendment: ADR-RUN-0017 permits exactly cron -> command
 (defaults off/no features). All five SDK normal/build
@@ -1116,8 +1116,8 @@ item.
 ## REQ-RUN-0304: Fewer than ten Liquid conditional lines in template Rust
 
 **Status:** Active  
-**Version:** 1.1.0  
-**Last Updated:** 2026-12-23  
+**Version:** 1.1.0
+**Last Updated:** 2026-12-23
 
 ### Requirement Statement
 
@@ -1312,8 +1312,8 @@ use and the path CI tests cannot drift apart.
 ## REQ-RUN-0307: sc-lint consumer install
 
 **Status:** Active  
-**Version:** 0.4.0  
-**Last Updated:** 2026-12-23  
+**Version:** 0.4.0
+**Last Updated:** 2026-12-23
 
 ### Requirement Statement
 
@@ -3023,8 +3023,8 @@ the easy path and test suites stay parallel and fast.
 ## NFR-RUN-0006: The template carries no lint knowledge
 
 **Status:** Active  
-**Version:** 1.3.0  
-**Last Updated:** 2026-12-24  
+**Version:** 1.3.0
+**Last Updated:** 2026-12-24
 
 ### Requirement Statement
 
@@ -3194,9 +3194,9 @@ comments and spacing are never a reason to split a file or to strip comments.
 
 ## NFR-RUN-0009: Library errors are values
 
-**Status:** Active  
-**Version:** 0.2.0  
-**Last Updated:** 2026-12-23  
+**Status:** Active
+**Version:** 0.2.0
+**Last Updated:** 2026-12-23
 
 ### Requirement Statement
 

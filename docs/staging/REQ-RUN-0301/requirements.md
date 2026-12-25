@@ -1,9 +1,9 @@
 # Requirement: Layout of the workspace rendered from `template/`
 
 **Status:** Active  
-**Version:** 1.4.0  
+**Version:** 1.4.0
 **Created:** 2026-09-19  
-**Last Updated:** 2026-12-24  
+**Last Updated:** 2026-12-24
 **Owner:** Rand Lee  
 
 ---

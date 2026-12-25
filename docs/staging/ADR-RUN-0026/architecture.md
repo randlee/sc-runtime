@@ -1,9 +1,9 @@
 # Decision: One Reader/Writer storage contract for rusqlite and sqlx
 
 **Status:** Active  
-**Version:** 0.4.0  
+**Version:** 0.4.0
 **Created:** 2026-12-06  
-**Last Updated:** 2026-12-24  
+**Last Updated:** 2026-12-24
 **Owner:** arch-ai  
 **Decision Date:** 2026-12-06  
 

@@ -198,11 +198,11 @@ atm-core has no Postgres or MySQL measurement to match. The existing generated s
 
 ## REQ-DBSX-0004: Raw SQL runs on the sqlx transaction handle
 
-**Status:** Proposed  
-**Version:** 0.2.0  
-**Created:** 2026-12-23  
-**Last Updated:** 2026-12-24  
-**Owner:** pyr  
+**Status:** Proposed
+**Version:** 0.2.0
+**Created:** 2026-12-23
+**Last Updated:** 2026-12-24
+**Owner:** pyr
 
 ### Requirement Statement
 

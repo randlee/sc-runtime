@@ -1,9 +1,9 @@
 # Requirement: Template example operations `widget.create`, `widget.get`
 
 **Status:** Active  
-**Version:** 0.4.0  
+**Version:** 0.4.0
 **Created:** 2026-09-19  
-**Last Updated:** 2026-12-23  
+**Last Updated:** 2026-12-23
 **Owner:** Rand Lee  
 
 ---

@@ -1,9 +1,9 @@
 # Requirement: Repository layout: one workspace and its library crates
 
 **Status:** Active  
-**Version:** 0.5.0  
+**Version:** 0.5.0
 **Created:** 2026-09-19  
-**Last Updated:** 2026-12-24  
+**Last Updated:** 2026-12-24
 **Owner:** Rand Lee  
 
 ---

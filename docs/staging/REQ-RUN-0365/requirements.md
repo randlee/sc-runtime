@@ -1,9 +1,9 @@
 # Requirement: Options contract: the schema states conditional requirements between options
 
 **Status:** Active  
-**Version:** 1.3.0  
+**Version:** 1.3.0
 **Created:** 2026-12-19  
-**Last Updated:** 2026-12-24  
+**Last Updated:** 2026-12-24
 **Owner:** Rand Lee  
 
 ---
