@@ -4,7 +4,7 @@ owner_crate_path = "monty_invoke"
 name = "monty-invoke"
 
 [public]
-facade = "HostCtx, HostFn, HostFuture, AsyncHostFn, MontyInvoker, Env, ErrorKind, InvokeError, Invoker, Job, JobKind, Output"
+facade = "HostCtx, HostFn, HostFuture, AsyncHostFn, MontyInvoker, Env, ErrorKind, InvokeError, Invoker, Job, JobKind, MAX_JOB_TIMEOUT, MIN_JOB_TIMEOUT, Output"
 
 [implementation]
 type = "library"
