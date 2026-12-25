@@ -3,8 +3,16 @@ use super::*;
 use hexide_testing::{HANG_GUARD, await_guarded};
 use sc_invoke::{Env, Invoker, Job};
 use serde_json::json;
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
+
+pub(super) struct DropFlag(pub(super) Arc<AtomicBool>);
+
+impl Drop for DropFlag {
+    fn drop(&mut self) {
+        self.0.store(true, Ordering::SeqCst);
+    }
+}
 
 fn job(source: &str) -> Job {
     Job {
@@ -430,18 +438,11 @@ async fn minv_0003_async_and_sync_hosts_share_context_and_resume() {
 
 #[tokio::test]
 async fn minv_0004_invoker_cancels_and_drops_pending_async_host() {
-    use std::sync::atomic::AtomicBool;
-    struct Guard(Arc<AtomicBool>);
-    impl Drop for Guard {
-        fn drop(&mut self) {
-            self.0.store(true, Ordering::SeqCst);
-        }
-    }
     let dropped = Arc::new(AtomicBool::new(false));
     let flag = dropped.clone();
     let invoker = MontyInvoker::new(ResourceLimits::default())
         .with_async_host_fn("wait", move |ctx, _| {
-            let guard = Guard(flag.clone());
+            let guard = DropFlag(flag.clone());
             Box::pin(async move {
                 let _guard = guard;
                 ctx.cancel.cancel();
@@ -484,20 +485,13 @@ async fn async_host_panic_is_a_failed_run() {
 
 #[tokio::test]
 async fn minv_0004_invoker_times_out_and_drops_pending_async_host() {
-    use std::sync::atomic::AtomicBool;
-    struct Guard(Arc<AtomicBool>);
-    impl Drop for Guard {
-        fn drop(&mut self) {
-            self.0.store(true, Ordering::SeqCst);
-        }
-    }
     let dropped = Arc::new(AtomicBool::new(false));
     let flag = dropped.clone();
     let (sender, entered) = tokio::sync::oneshot::channel();
     let sender = std::sync::Mutex::new(Some(sender));
     let invoker = MontyInvoker::new(ResourceLimits::default())
         .with_async_host_fn("wait", move |_, _| {
-            let guard = Guard(flag.clone());
+            let guard = DropFlag(flag.clone());
             let sender = sender.lock().unwrap().take().unwrap();
             Box::pin(async move {
                 let _guard = guard;

@@ -336,15 +336,9 @@ fn protected<T>(f: impl FnOnce() -> Result<T, InvokeError>) -> Result<T, InvokeE
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::tests::DropFlag;
     use std::sync::Arc;
     use std::sync::atomic::{AtomicBool, Ordering};
-
-    struct DropFlag(Arc<AtomicBool>);
-    impl Drop for DropFlag {
-        fn drop(&mut self) {
-            self.0.store(true, Ordering::SeqCst);
-        }
-    }
 
     #[tokio::test(start_paused = true)]
     async fn pending_host_future_is_dropped_at_deadline() {
@@ -369,32 +363,6 @@ mod tests {
         assert!(dropped.load(Ordering::SeqCst));
     }
 
-    #[tokio::test]
-    async fn pending_host_future_is_dropped_on_cancellation() {
-        let dropped = Arc::new(AtomicBool::new(false));
-        let flag = dropped.clone();
-        let call = HostCall {
-            handler: Arc::new(move |ctx, _| {
-                let guard = DropFlag(flag.clone());
-                Box::pin(async move {
-                    let _guard = guard;
-                    ctx.cancel.cancel();
-                    std::future::pending().await
-                })
-            }),
-            arg: Value::Null,
-        };
-        let failure = call
-            .wait(
-                &Env::new(),
-                &CancellationToken::new(),
-                Instant::now() + Duration::from_secs(60),
-            )
-            .await
-            .unwrap_err();
-        assert_eq!(failure.kind, ErrorKind::Cancelled);
-        assert!(dropped.load(Ordering::SeqCst));
-    }
     #[test]
     fn tracker_limits_apply_the_job_deadline_and_keep_the_stricter_bound() {
         let job_deadline = Duration::from_secs(5);
