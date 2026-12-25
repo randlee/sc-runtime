@@ -1,9 +1,10 @@
 //! Monty calls using host functions registered by the application.
 
 use crate::{Script, ScriptEndpoint, ScriptError};
-use monty_invoke::{Env, ErrorKind, InvokeError, Invoker, Job, MontyInvoker};
+use monty_invoke::{
+    Env, ErrorKind, InvokeError, Invoker, Job, MAX_JOB_TIMEOUT, MIN_JOB_TIMEOUT, MontyInvoker,
+};
 use serde_json::{Value, json};
-use std::time::Duration;
 use tokio::time::Instant;
 use tokio_util::{sync::CancellationToken, task::TaskTracker};
 
@@ -61,7 +62,7 @@ impl MontyRunner {
         };
         // The endpoint timeout bounds the source read and the script. Below
         // monty-invoke's 1 ms floor is a timeout; above its 24 h cap is clamped.
-        if ep.timeout < Duration::from_millis(1) {
+        if ep.timeout < MIN_JOB_TIMEOUT {
             return Err(ScriptError::Timeout);
         }
         let deadline = Instant::now() + ep.timeout.min(MAX_JOB_TIMEOUT);
@@ -111,9 +112,6 @@ impl MontyRunner {
         outcome
     }
 }
-
-/// monty-invoke's largest accepted job timeout.
-const MAX_JOB_TIMEOUT: Duration = Duration::from_secs(24 * 60 * 60);
 
 fn script_error(error: InvokeError) -> ScriptError {
     match error.kind {

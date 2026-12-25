@@ -2,6 +2,11 @@
 use monty::MontyRun;
 use monty_types::ResourceLimits;
 pub use sc_invoke::{Env, ErrorKind, InvokeError, Invoker, Job, JobKind, Output};
+
+/// Shortest job timeout the invoker accepts.
+pub const MIN_JOB_TIMEOUT: std::time::Duration = std::time::Duration::from_millis(1);
+/// Longest job timeout the invoker accepts.
+pub const MAX_JOB_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(86_400);
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;

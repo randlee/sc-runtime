@@ -22,7 +22,7 @@ pub(super) fn deadline_at(started: Instant, timeout: Duration) -> Result<Instant
 }
 
 fn validate_timeout(timeout: Duration) -> Result<(), InvokeError> {
-    if timeout < Duration::from_millis(1) || timeout > Duration::from_secs(86_400) {
+    if !(crate::MIN_JOB_TIMEOUT..=crate::MAX_JOB_TIMEOUT).contains(&timeout) {
         return Err(error(
             ErrorKind::InvalidSpec,
             "timeout must be 1 ms through 24 hours",
