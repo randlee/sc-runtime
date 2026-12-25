@@ -77,6 +77,45 @@ fn minv_0001_input_final_expression_shape_and_script_exception() {
     assert!(error.message.contains("script failure"));
     assert!(!error.message.starts_with("runtime panic:"));
 }
+#[tokio::test]
+async fn invoke_value_returns_any_json_final_expression() {
+    let invoker = MontyInvoker::new(ResourceLimits::default());
+    let value = |source: &'static str, input: Value| {
+        let invoker = &invoker;
+        async move {
+            invoker
+                .invoke_value(&job(source), &input, &Env::new(), CancellationToken::new())
+                .await
+        }
+    };
+    assert_eq!(
+        value("{'n': input['a'] + 1}", json!({"a": 1}))
+            .await
+            .unwrap(),
+        json!({"n": 2})
+    );
+    assert_eq!(value("5", json!({})).await.unwrap(), json!(5));
+    assert_eq!(value("None", json!({})).await.unwrap(), Value::Null);
+    assert_eq!(value("[1, 'x']", json!({})).await.unwrap(), json!([1, "x"]));
+    let oversized = json!("x".repeat(sc_invoke::MAX_OUTPUT_BYTES));
+    assert_eq!(
+        value("input", oversized).await.unwrap_err().kind,
+        ErrorKind::BadOutput { item: 0 }
+    );
+    assert_eq!(
+        value("len", json!({})).await.unwrap_err().kind,
+        ErrorKind::BadOutput { item: 0 }
+    );
+    // The Invoker path still requires a list of objects.
+    assert_eq!(
+        invoker
+            .invoke(&job("5"), &json!({}), &Env::new(), CancellationToken::new())
+            .await
+            .unwrap_err()
+            .kind,
+        ErrorKind::BadOutput { item: 0 }
+    );
+}
 #[test]
 fn minv_0001_script_timeout_exception_is_a_panicked_run() {
     let invoker = MontyInvoker::new(ResourceLimits::default())
@@ -350,7 +389,7 @@ async fn minv_0004_waiting_before_engine_entry_does_not_restart_deadline() {
     )
     .await
     .unwrap();
-    assert_eq!(result, vec![json!({})]);
+    assert_eq!(result, json!([{}]));
     assert_eq!(*observed.lock().unwrap(), Some(deadline));
 }
 #[test]
@@ -409,6 +448,25 @@ async fn minv_0001_dyn_invoker_calls_the_real_engine() {
     assert_eq!(output, vec![json!({"dyn": true})]);
 }
 
+#[tokio::test(start_paused = true)]
+async fn host_deadline_is_start_plus_timeout_on_the_tokio_clock() {
+    let start = Instant::now();
+    let seen = Arc::new(std::sync::Mutex::new(None));
+    let record = seen.clone();
+    let invoker = MontyInvoker::new(ResourceLimits::default())
+        .with_async_host_fn("probe", move |ctx, value| {
+            *record.lock().unwrap() = Some(ctx.deadline);
+            Box::pin(async move { Ok(value) })
+        })
+        .unwrap();
+    let mut schedule = job("probe(1)");
+    schedule.timeout = Duration::from_secs(10);
+    invoker
+        .invoke_value(&schedule, &json!({}), &Env::new(), CancellationToken::new())
+        .await
+        .unwrap();
+    assert_eq!(*seen.lock().unwrap(), Some(start + Duration::from_secs(10)));
+}
 #[tokio::test]
 async fn minv_0003_async_and_sync_hosts_share_context_and_resume() {
     let before = Instant::now();

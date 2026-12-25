@@ -7,7 +7,8 @@ use monty_types::{
 use sc_invoke::{Env, ErrorKind, InvokeError, Job, Output};
 use serde_json::Value;
 use std::panic::{AssertUnwindSafe, catch_unwind};
-use std::time::{Duration, Instant};
+use std::time::Duration;
+use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
 
 fn tracker_limits(d: Duration, mut l: ResourceLimits) -> ResourceLimits {
@@ -32,7 +33,7 @@ fn validate_timeout(timeout: Duration) -> Result<(), InvokeError> {
 
 /// Outcome of running the script on the blocking worker.
 pub(crate) enum Step {
-    Done(Output),
+    Done(Value),
     /// The script called an async host function; the caller awaits it off the
     /// worker and then calls [`State::finish`].
     Await(Box<Pending>),
@@ -74,7 +75,7 @@ impl HostCall {
         tokio::select! {
             biased;
             () = cancel.cancelled() => Err(error(ErrorKind::Cancelled, "Monty invocation cancelled")),
-            reply = tokio::time::timeout_at(tokio::time::Instant::from_std(ctx.deadline), guarded) => {
+            reply = tokio::time::timeout_at(ctx.deadline, guarded) => {
                 reply.map_err(|_| error(ErrorKind::TimedOut, "Monty invocation timed out"))?
             },
         }
@@ -93,7 +94,7 @@ impl State {
         deadline: Instant,
     ) -> Result<Output, InvokeError> {
         match self.begin(job, input, env, cancel, deadline)? {
-            Step::Done(output) => Ok(output),
+            Step::Done(value) => rows(value),
             Step::Await(_) => Err(error(
                 ErrorKind::InvalidSpec,
                 "asynchronous host functions require Invoker::invoke",
@@ -293,29 +294,27 @@ fn environment(call: &OsFunctionCall, env: &Env) -> Result<MontyObject, InvokeEr
         )),
     }
 }
-fn output(result: MontyObject) -> Result<Output, InvokeError> {
-    let invalid = |item, message| error(ErrorKind::BadOutput { item }, message);
-    let reference = result.as_ref();
-    if reference.type_name() != "list" {
-        return Err(invalid(0, "Monty result must be a list of objects"));
-    }
-    let mut values = Vec::new();
-    for (index, item) in reference
-        .items()
-        .expect("list items")
-        .into_iter()
-        .enumerate()
-    {
-        if item.type_name() != "dict" {
-            return Err(invalid(index + 1, "Monty output entry must be an object"));
-        }
-        values.push(value::into_json(item)?);
-    }
-    let bytes = serde_json::to_vec(&values).map_err(|_| invalid(0, "Monty output is not JSON"))?;
+/// The final expression as JSON, within `MAX_OUTPUT_BYTES`.
+fn output(result: MontyObject) -> Result<Value, InvokeError> {
+    let value = value::into_json(result.as_ref())?;
+    let bytes = serde_json::to_vec(&value).map_err(|_| bad(0, "Monty output is not JSON"))?;
     if bytes.len() > sc_invoke::MAX_OUTPUT_BYTES {
-        return Err(invalid(0, "Monty output exceeds MAX_OUTPUT_BYTES"));
+        return Err(bad(0, "Monty output exceeds MAX_OUTPUT_BYTES"));
+    }
+    Ok(value)
+}
+/// The `Invoker` shape: a list of objects.
+pub(crate) fn rows(value: Value) -> Result<Output, InvokeError> {
+    let Value::Array(values) = value else {
+        return Err(bad(0, "Monty result must be a list of objects"));
+    };
+    if let Some(index) = values.iter().position(|item| !item.is_object()) {
+        return Err(bad(index + 1, "Monty output entry must be an object"));
     }
     Ok(values)
+}
+fn bad(item: usize, message: &str) -> InvokeError {
+    error(ErrorKind::BadOutput { item }, message)
 }
 fn protected<T>(f: impl FnOnce() -> Result<T, InvokeError>) -> Result<T, InvokeError> {
     match catch_unwind(AssertUnwindSafe(f)) {
@@ -354,7 +353,7 @@ mod tests {
             }),
             arg: Value::Null,
         };
-        let deadline = (tokio::time::Instant::now() + Duration::from_millis(50)).into_std();
+        let deadline = Instant::now() + Duration::from_millis(50);
         let failure = call
             .wait(&Env::new(), &CancellationToken::new(), deadline)
             .await

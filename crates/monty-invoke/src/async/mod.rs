@@ -3,7 +3,7 @@ use crate::engine::Step;
 use sc_invoke::{Env, ErrorKind, InvokeError, Invoker, Job, JobKind, Output};
 use serde_json::Value;
 use std::sync::Arc;
-use std::time::Instant;
+use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
 
 #[async_trait::async_trait]
@@ -26,10 +26,25 @@ impl Invoker for MontyInvoker {
     ) -> Result<Output, InvokeError> {
         // Time spent queued for the blocking worker counts against the job.
         let deadline = crate::engine::deadline_at(Instant::now(), job.timeout)?;
-        self.invoke_started(job, input, env, cancel, deadline).await
+        crate::engine::rows(
+            self.invoke_started(job, input, env, cancel, deadline)
+                .await?,
+        )
     }
 }
 impl MontyInvoker {
+    /// Like [`Invoker::invoke`], but returns the script's final expression as
+    /// any JSON value (object, scalar or list) instead of a list of objects.
+    pub async fn invoke_value(
+        &self,
+        job: &Job,
+        input: &Value,
+        env: &Env,
+        cancel: CancellationToken,
+    ) -> Result<Value, InvokeError> {
+        let deadline = crate::engine::deadline_at(Instant::now(), job.timeout)?;
+        self.invoke_started(job, input, env, cancel, deadline).await
+    }
     pub(crate) async fn invoke_started(
         &self,
         job: &Job,
@@ -37,7 +52,7 @@ impl MontyInvoker {
         env: &Env,
         cancel: CancellationToken,
         deadline: Instant,
-    ) -> Result<Output, InvokeError> {
+    ) -> Result<Value, InvokeError> {
         let state = self.state.clone();
         let (job, input) = (job.clone(), input.clone());
         let env = Arc::new(env.clone());

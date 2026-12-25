@@ -8,9 +8,11 @@ pub use monty_invoke::JobKind
 pub use monty_invoke::Output
 pub struct monty_invoke::HostCtx<'a>
 pub monty_invoke::HostCtx::cancel: &'a tokio_util::sync::cancellation_token::CancellationToken
-pub monty_invoke::HostCtx::deadline: std::time::Instant
+pub monty_invoke::HostCtx::deadline: tokio::time::instant::Instant
 pub monty_invoke::HostCtx::env: &'a sc_invoke::Env
 pub struct monty_invoke::MontyInvoker
+impl monty_invoke::MontyInvoker
+pub async fn monty_invoke::MontyInvoker::invoke_value(&self, &sc_invoke::Job, &serde_json::value::Value, &sc_invoke::Env, tokio_util::sync::cancellation_token::CancellationToken) -> core::result::Result<serde_json::value::Value, sc_invoke::InvokeError>
 impl monty_invoke::MontyInvoker
 pub fn monty_invoke::MontyInvoker::new(monty_types::resource::ResourceLimits) -> Self
 pub fn monty_invoke::MontyInvoker::with_async_host_fn<F>(self, &str, F) -> core::result::Result<Self, sc_invoke::InvokeError> where F: for<'a> core::ops::function::Fn(&'a monty_invoke::HostCtx<'a>, serde_json::value::Value) -> monty_invoke::HostFuture<'a> + core::marker::Send + core::marker::Sync + 'static
