@@ -212,7 +212,7 @@ mod tests {
     use schema::MAX_PAIRING_ROWS;
 
     fn db_url(dir: &std::path::Path) -> String {
-        dir.join("widgets.db").to_string_lossy().into_owned()
+        dir.join("{{project-name}}.db").to_string_lossy().into_owned()
     }
 
     async fn empty() -> (tempfile::TempDir, Store) {
@@ -344,7 +344,7 @@ mod tests {
         let dir = tempfile::tempdir().expect("temp dir");
         let blocker = dir.path().join("not-a-directory");
         std::fs::write(&blocker, b"x").expect("blocker");
-        let path = blocker.join("widgets.db");
+        let path = blocker.join("{{project-name}}.db");
         let cause = SharedDb::new(&path, Arc::new(LogSqlite), SharedReadPoolConfig::default())
             .expect_err("producer rejects blocked parent");
         assert_eq!(cause.kind(), StorageErrorKind::Other);

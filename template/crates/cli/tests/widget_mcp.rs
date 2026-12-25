@@ -1,6 +1,6 @@
 //! REST, MCP, and CLI against one fixture. This file is omitted when mcp is off.
 
-use cli::APP_NAME;
+use {{project-name | replace: "-", "_"}}_cli::APP_NAME;
 use hexide_testing::await_guarded;
 use sc_runtime::DaemonConfig;
 use sc_runtime::testing::DaemonFixture;
@@ -239,7 +239,7 @@ async fn exercise() {
         .collect::<Vec<_>>();
         assert_eq!(listed, expected);
         assert!(
-            cli::parse(&[
+            {{project-name | replace: "-", "_"}}_cli::parse(&[
                 "delete".into(),
                 "row".into(),
                 "widgets".into(),
@@ -249,7 +249,7 @@ async fn exercise() {
             "delete row is registered"
         );
         assert!(
-            cli::parse(&[
+            {{project-name | replace: "-", "_"}}_cli::parse(&[
                 "widget".into(),
                 "delete".into(),
                 "--id".into(),
@@ -297,12 +297,12 @@ async fn rest(fixture: &DaemonFixture, path: &str, body: Value) -> Value {
 async fn cli_json(endpoint: &str, tail: &[String]) -> Value {
     let mut args = vec!["--json".into(), "--endpoint".into(), endpoint.to_owned()];
     args.extend(tail.iter().cloned());
-    match cli::parse(&args) {
-        Ok(cli::Command::Op(operation)) => {
-            let (_code, text) = cli::execute(operation).await;
+    match {{project-name | replace: "-", "_"}}_cli::parse(&args) {
+        Ok({{project-name | replace: "-", "_"}}_cli::Command::Op(operation)) => {
+            let (_code, text) = {{project-name | replace: "-", "_"}}_cli::execute(operation).await;
             serde_json::from_str(&text).expect("cli json")
         }
-        Ok(cli::Command::DaemonStart { .. }) => panic!("expected a report-only operation"),
+        Ok({{project-name | replace: "-", "_"}}_cli::Command::DaemonStart { .. }) => panic!("expected a report-only operation"),
         Err(error) => serde_json::to_value(error.input_envelope().expect("input failure envelope"))
             .expect("serialize input failure"),
     }

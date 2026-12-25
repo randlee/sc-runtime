@@ -6,7 +6,7 @@ use schema::{
     EngineMembership, EngineStore, MAX_PAIRING_ROWS, Membership, OpenConfig, RowRecord, StoreCode,
     StoreError, TableName, check_read_limit, check_write_limit,
 };
-use store_adaptor::{Rollup, TableFlags, copy_shared_rows};
+use {{project-name | replace: "-", "_"}}_store_adaptor::{Rollup, TableFlags, copy_shared_rows};
 
 #[path = "../../schema/tests/common/mod.rs"]
 mod schema_membership;
@@ -571,21 +571,21 @@ async fn paired_delete_retries_after_sqlite_failure_without_requiring_remote_row
         }
         Ok(sqlite.replace(false))
     };
-    let error = store_adaptor::delete_paired(remote_delete(), sqlite_delete())
+    let error = {{project-name | replace: "-", "_"}}_store_adaptor::delete_paired(remote_delete(), sqlite_delete())
         .await
         .unwrap_err();
     assert_eq!(error.code, StoreCode::Query);
     assert!(!remote.get());
     assert!(sqlite.get());
     assert!(
-        store_adaptor::delete_paired(remote_delete(), sqlite_delete())
+        {{project-name | replace: "-", "_"}}_store_adaptor::delete_paired(remote_delete(), sqlite_delete())
             .await
             .unwrap()
     );
     assert_eq!(remote_calls.get(), 2);
     assert!(!sqlite.get());
     assert!(
-        !store_adaptor::delete_paired(remote_delete(), sqlite_delete())
+        !{{project-name | replace: "-", "_"}}_store_adaptor::delete_paired(remote_delete(), sqlite_delete())
             .await
             .unwrap()
     );
@@ -605,7 +605,7 @@ async fn paired_delete_does_not_poll_sqlite_after_remote_failure() {
         sqlite_called.set(true);
         Ok(true)
     };
-    let error = store_adaptor::delete_paired(remote, sqlite)
+    let error = {{project-name | replace: "-", "_"}}_store_adaptor::delete_paired(remote, sqlite)
         .await
         .unwrap_err();
     assert_eq!(error.code, StoreCode::Connection);

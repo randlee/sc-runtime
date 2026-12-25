@@ -27,7 +27,7 @@ const EXAMPLES: &[(&str, u64)] = &[
 ];
 
 #[cfg(feature = "mcp")]
-type Server = daemon::mcp::WidgetServer;
+type Server = {{project-name | replace: "-", "_"}}_daemon::mcp::WidgetServer;
 #[cfg(not(feature = "mcp"))]
 type Server = ();
 
@@ -53,7 +53,7 @@ impl CanonicalLog for Log {
 }
 fn objects(data: Data) -> (AppObjects, Arc<Log>) {
     let logger = Arc::new(Log {
-        service: ServiceName::new(daemon::APP_NAME).unwrap(),
+        service: ServiceName::new({{project-name | replace: "-", "_"}}_daemon::APP_NAME).unwrap(),
         events: Mutex::new(Vec::new()),
     });
     (
@@ -76,19 +76,19 @@ struct State {
 }
 async fn serve(scripts: Arc<Scripts>, stopped: Arc<AtomicBool>) -> DaemonFixture {
     let mut ops = Ops::<Server>::new();
-    let surfaces = if daemon::MCP_ENABLED {
+    let surfaces = if {{project-name | replace: "-", "_"}}_daemon::MCP_ENABLED {
         sc_command::Surfaces::ALL
     } else {
         sc_command::Surfaces::ALL.without_mcp()
     };
-    daemon::scripts::register(&mut ops, surfaces, Some(scripts.clone()));
+    {{project-name | replace: "-", "_"}}_daemon::scripts::register(&mut ops, surfaces, Some(scripts.clone()));
     let built = ops.build().unwrap();
     let state = State {
         http: built.http,
         #[cfg(feature = "mcp")]
         tools: built.tools,
     };
-    let app = sc_transport::AppName::new(daemon::APP_NAME).unwrap();
+    let app = sc_transport::AppName::new({{project-name | replace: "-", "_"}}_daemon::APP_NAME).unwrap();
     let mut config = DaemonConfig::default();
     config.endpoint_flag = Some("tcp:127.0.0.1:0".into());
     let builder = sc_runtime::Daemon::builder(&app, &config)

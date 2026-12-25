@@ -113,14 +113,14 @@ mod credential_debug_tests {
         let config = AppConfig {
             #[cfg(feature = "scripts")]
             scripts: serde_json::Value::Null,
-            database: "widgets.db".into(),
+            database: "{{project-name}}.db".into(),
             remote_database: remote.clone(),
             logging: LoggingConfig::default(),
             daemon: DaemonConfig::default(),
             cron: serde_json::Value::Null,
         };
         let targets = StoreTargets {
-            sqlite: "widgets.db".into(),
+            sqlite: "{{project-name}}.db".into(),
             remote,
         };
         for debug in [format!("{config:?}"), format!("{targets:?}")] {

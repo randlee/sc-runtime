@@ -4,13 +4,13 @@
 {% elsif db == "mysql" %}
   "database": "mysql://localhost/widgets",
 {% elsif db == "sqlite-postgres" %}
-  "database": "widgets.db",
+  "database": "{{project-name}}.db",
   "remote_database": "postgres://localhost/widgets",
 {% elsif db == "sqlite-mysql" %}
-  "database": "widgets.db",
+  "database": "{{project-name}}.db",
   "remote_database": "mysql://localhost/widgets",
 {% elsif db == "sqlite" %}
-  "database": "widgets.db",
+  "database": "{{project-name}}.db",
 {% endif %}
 {% if ui != "none" %}
   "ui_dir": "../ui/dist",

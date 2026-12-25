@@ -1,3 +1,5 @@
+extern crate {{project-name | replace: "-", "_"}}_schema as schema;
+
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::Mutex;

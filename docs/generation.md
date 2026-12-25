@@ -60,11 +60,12 @@ SQLite only, Postgres only, MySQL only, SQLite plus Postgres, or SQLite plus
 MySQL. No project contains both `store-postgres` and `store-mysql`.
 
 Package names in the generated project are `<project>-<role>`. The directory
-`api-types` becomes `<project>-types`. A two-store layout's one adaptor
+`api-types` becomes `<project>-api-types`. A two-store layout's one adaptor
 directory is `crates/store-adaptor`, and its package is `<project>-store-adaptor`.
-Rust crate names stay the role (`api_types`,
-`store_sqlite`, `store_adaptor`, and the rest) so existing `use` paths keep
-working. A cargo-generate post hook runs `python3 hooks/prefix_packages.py`
+Library names are `<project>_<role>`, with all hyphens replaced by underscores
+(for example, `my_app_api_types`). Dependency keys stay the short role, so
+imports of other workspace crates still use `schema::` or `api_types::`.
+A crate’s own binaries, tests, examples and doctests use its prefixed library name. A cargo-generate post hook runs `python3 hooks/prefix_packages.py`
 after Liquid. `cargo generate` needs `--allow-commands` or that hook is
 refused. `scripts/new_project.py` passes the flag. Plain `cargo generate`
 must pass it too.

@@ -2,7 +2,7 @@
 
 use std::ffi::OsStr;
 
-use cli::{APP_NAME, Command};
+use {{project-name | replace: "-", "_"}}_cli::{APP_NAME, Command};
 use sc_runtime::DaemonConfig;
 use sc_runtime::testing::DaemonFixture;
 use sc_transport::{AppName, TransportConfig, resolve_endpoint};
@@ -71,7 +71,7 @@ async fn cli_rejects_what_server_rejects() {
     let name = oversized.as_str();
     let rest_error = rest(&fixture, &path, json!({"name": name})).await;
     let args = ["widget", "create", "--name", name].map(String::from);
-    let parsed = cli::parse(&args).expect_err("CLI rejects the name before transport");
+    let parsed = {{project-name | replace: "-", "_"}}_cli::parse(&args).expect_err("CLI rejects the name before transport");
     let cli_error = serde_json::to_value(parsed.input_envelope().expect("invalid input"))
         .expect("CLI envelope");
     for envelope in [&rest_error, &cli_error] {
@@ -111,11 +111,11 @@ async fn assert_report_only(endpoint: &str) {
         "--id".into(),
         "absent".into(),
     ];
-    let command = cli::parse(&args).expect("parse");
+    let command = {{project-name | replace: "-", "_"}}_cli::parse(&args).expect("parse");
     let Command::Op(command) = command else {
         panic!("expected a report-only operation");
     };
-    let (code, text) = cli::execute(command).await;
+    let (code, text) = {{project-name | replace: "-", "_"}}_cli::execute(command).await;
     assert_eq!(code, std::process::ExitCode::from(1));
     let body: Value = serde_json::from_str(&text).expect("json");
     assert_eq!(body["ok"], false);
@@ -126,10 +126,10 @@ async fn assert_report_only(endpoint: &str) {
         format!("run {APP_NAME} daemon start")
     );
     assert!(matches!(
-        cli::parse(&["daemon".into(), "start".into()]).expect("start"),
+        {{project-name | replace: "-", "_"}}_cli::parse(&["daemon".into(), "start".into()]).expect("start"),
         Command::DaemonStart { json: false }
     ));
-    let binary = cli::daemon_binary().expect("binary");
+    let binary = {{project-name | replace: "-", "_"}}_cli::daemon_binary().expect("binary");
     assert!(
         binary
             .file_name()
@@ -223,12 +223,12 @@ async fn rest(fixture: &DaemonFixture, path: &str, body: Value) -> Value {
 async fn cli_json(endpoint: &str, tail: &[String]) -> Value {
     let mut args = vec!["--json".into(), "--endpoint".into(), endpoint.to_owned()];
     args.extend(tail.iter().cloned());
-    match cli::parse(&args) {
-        Ok(cli::Command::Op(operation)) => {
-            let (_code, text) = cli::execute(operation).await;
+    match {{project-name | replace: "-", "_"}}_cli::parse(&args) {
+        Ok({{project-name | replace: "-", "_"}}_cli::Command::Op(operation)) => {
+            let (_code, text) = {{project-name | replace: "-", "_"}}_cli::execute(operation).await;
             serde_json::from_str(&text).expect("cli json")
         }
-        Ok(cli::Command::DaemonStart { .. }) => panic!("expected a report-only operation"),
+        Ok({{project-name | replace: "-", "_"}}_cli::Command::DaemonStart { .. }) => panic!("expected a report-only operation"),
         Err(error) => serde_json::to_value(error.input_envelope().expect("input failure envelope"))
             .expect("serialize input failure"),
     }

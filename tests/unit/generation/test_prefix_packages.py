@@ -4,6 +4,7 @@ import importlib.util
 import sys
 import tempfile
 import textwrap
+import tomllib
 import unittest
 from pathlib import Path
 
@@ -69,8 +70,59 @@ class PrefixPackageTests(unittest.TestCase):
                     encoding="utf-8"
                 )
                 self.assertIn(f'name = "{package}"', text, role)
-                if role != "schema":
-                    self.assertIn('package = "acme-schema"', text, role)
+                manifest = tomllib.loads(text)
+                self.assertEqual(
+                    manifest["lib"]["name"], "acme_" + role.replace("-", "_")
+                )
+                self.assertEqual(
+                    manifest["dependencies"]["schema"],
+                    {"package": "acme-schema", "path": "../schema"},
+                )
+
+    def test_hyphenated_project_updates_existing_libs_and_keeps_role_keys(self):
+        hook = prefix()
+        with tempfile.TemporaryDirectory() as tmp:
+            dest = Path(tmp)
+            for role in ROLES:
+                crate = dest / "crates" / role
+                (crate / "src").mkdir(parents=True)
+                (crate / "src/lib.rs").write_text("", encoding="utf-8")
+                (crate / "Cargo.toml").write_text(
+                    f'[package]\nname = "{role}"\nversion = "0.1.0"\n'
+                    f'[lib]\nname = "{role.replace("-", "_")}"\npath = "src/lib.rs"\n'
+                    '[dependencies]\napi-types = { path = "../api-types" }\n'
+                    'schema = { package = "schema", path = "../schema" }\n',
+                    encoding="utf-8",
+                )
+            (dest / "Cargo.toml").write_text(
+                '[workspace.dependencies]\nschema = { path = "crates/schema" }\n',
+                encoding="utf-8",
+            )
+            hook.prefix_tree("my-app", dest)
+            before = {p: p.read_text() for p in dest.rglob("Cargo.toml")}
+            for role in ROLES:
+                manifest = tomllib.loads(before[dest / "crates" / role / "Cargo.toml"])
+                self.assertEqual(manifest["package"]["name"], f"my-app-{role}")
+                self.assertEqual(
+                    manifest["lib"]["name"], "my_app_" + role.replace("-", "_")
+                )
+                self.assertEqual(manifest["lib"]["path"], "src/lib.rs")
+                self.assertEqual(set(manifest["dependencies"]), {"api-types", "schema"})
+                self.assertEqual(
+                    manifest["dependencies"]["schema"]["package"], "my-app-schema"
+                )
+                self.assertEqual(
+                    manifest["dependencies"]["api-types"]["package"], "my-app-api-types"
+                )
+            workspace = tomllib.loads(before[dest / "Cargo.toml"])
+            self.assertEqual(
+                workspace["workspace"]["dependencies"],
+                {
+                    "schema": {"package": "my-app-schema", "path": "crates/schema"},
+                },
+            )
+            hook.prefix_tree("my-app", dest)
+            self.assertEqual(before, {p: p.read_text() for p in before})
 
     def test_two_store_render_is_one_adaptor_directory(self):
         hook = prefix()
@@ -128,7 +180,7 @@ class PrefixPackageTests(unittest.TestCase):
                     manifest = (crate / "Cargo.toml").read_text(encoding="utf-8")
                     self.assertIn('name = "acme-store-adaptor"', manifest)
                     self.assertIn("[lib]", manifest)
-                    self.assertIn('name = "store_adaptor"', manifest)
+                    self.assertIn('name = "acme_store_adaptor"', manifest)
 
 
 class AdaptorSourceTests(unittest.TestCase):

@@ -12,7 +12,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let root = snapshots::api_dir();
     let openapi_file = root.join("openapi.json");
     let tools_file = root.join("mcp-tools.json");
-    if only_missing && openapi_file.is_file() && (!daemon::MCP_ENABLED || tools_file.is_file()) {
+    if only_missing && openapi_file.is_file() && (!{{project-name | replace: "-", "_"}}_daemon::MCP_ENABLED || tools_file.is_file()) {
         return Ok(());
     }
     let (openapi, tools) = snapshots::snapshots()?;
