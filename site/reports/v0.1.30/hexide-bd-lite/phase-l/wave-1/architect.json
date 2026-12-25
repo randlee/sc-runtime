@@ -1,0 +1,140 @@
+{
+  "reviewer": "hexide-bd-architect hex-arch-1",
+  "mode": "triage",
+  "scope": [
+    "monty-invoke",
+    "sc-command",
+    "sc-runtime-db-sqlx",
+    "sc-storage",
+    "template"
+  ],
+  "frozen_head": "eff5e65233a240c8d4caac5086dae7920d0eb7cb",
+  "crates": [
+    {
+      "crate": "monty-invoke",
+      "lines": 564,
+      "limit": 480
+    },
+    {
+      "crate": "sc-command",
+      "lines": 941,
+      "limit": 900
+    },
+    {
+      "crate": "sc-runtime-db-sqlx",
+      "lines": 609,
+      "limit": 660
+    },
+    {
+      "crate": "sc-storage",
+      "lines": 400,
+      "limit": 400
+    },
+    {
+      "crate": "sc-runtime-db-sqlite",
+      "lines": 3841,
+      "limit": 4080
+    }
+  ],
+  "findings": [
+    {
+      "id": "run-phase-l.waves-wave_1.3",
+      "severity": "important",
+      "location": "crates/sc-runtime-db-sqlx/src/adapter.rs:286",
+      "summary": "raw_statement binds Null as a typed int8 NULL; value_codec! pushes a literal NULL",
+      "net_line_delta": 0,
+      "outcome": "fix"
+    },
+    {
+      "id": "run-phase-l.waves-wave_1.4",
+      "severity": "minor",
+      "location": "crates/monty-invoke/src/engine.rs:336-405",
+      "summary": "duplicate cancellation and deadline tests; DropFlag defined three times",
+      "net_line_delta": 0,
+      "outcome": "fix"
+    },
+    {
+      "id": "run-phase-l.waves-wave_1.5",
+      "severity": "important",
+      "location": "template/cargo-generate.toml:54-63",
+      "summary": "ignore list omits crates/api-types/src/scripts.rs",
+      "net_line_delta": 0,
+      "outcome": "declined"
+    },
+    {
+      "id": "run-phase-l.75",
+      "severity": "important",
+      "location": "template/cargo-generate.toml:54-63",
+      "summary": "same omission (QA REQ-QA-001/F3)",
+      "net_line_delta": 0,
+      "outcome": "duplicate"
+    },
+    {
+      "id": "run-phase-l.waves-wave_1.6",
+      "severity": "minor",
+      "location": "scripts/new_project.py:352-363",
+      "summary": "npm isolation untested; same-name concurrent runs collide",
+      "net_line_delta": 0,
+      "outcome": "declined"
+    }
+  ],
+  "net_line_delta": 0,
+  "triage": [
+    {
+      "finding": "run-phase-l.waves-wave_1.3",
+      "call": "fix",
+      "fix_bead": "run-phase-l.waves-wave_2.wave1_fixes-fix_sqlx_null",
+      "reason": "adapter.rs:286 None::<i64> vs value_codec! adapter.rs:110 literal NULL; the typed NULL is a Postgres type error on text/bytea columns. Reproduce on live Postgres first."
+    },
+    {
+      "finding": "run-phase-l.waves-wave_1.4",
+      "call": "fix",
+      "fix_bead": "run-phase-l.waves-wave_2.wave1_fixes-fix_mi_dup_tests",
+      "reason": "engine.rs:336-405 repeats the tests at tests.rs:471 and :527. Test-only; a deletion needs proof that another test covers the same behaviour."
+    },
+    {
+      "finding": "run-phase-l.waves-wave_1.5",
+      "call": "declined",
+      "fix_bead": "",
+      "reason": "pyr's 2026-12-25 ruling on the ta bead keeps the file, cfg-gated (lib.rs:5), because cargo-generate's rustfmt resolves the gated module. REQ-RUN-0385 has no MUST that drops files when the answer is false. No record requires the added tests."
+    },
+    {
+      "finding": "run-phase-l.75",
+      "call": "duplicate",
+      "fix_bead": "",
+      "reason": "duplicate of run-phase-l.waves-wave_1.5"
+    },
+    {
+      "finding": "run-phase-l.waves-wave_1.6",
+      "call": "declined",
+      "fix_bead": "",
+      "reason": "Two runs with the same dest already collide on dest itself; the copy path adds no new collision. The path runs in every generation case, and no record requires a harness unit test."
+    }
+  ],
+  "overages": [
+    {
+      "crate": "monty-invoke",
+      "plan_followed": "yes: mi grew +134 production lines (430 to 564) against its 300 line budget",
+      "over_designed": "no evidence; inside the bead budget",
+      "wrong_layer": "no",
+      "missed_in_plan": "yes: the phase-l plan budgeted growth (mi 300) but left the 480 limit in docs/plans/phase-j/plan.toml unchanged",
+      "action": "recorded as call (a), gap in planning; limit not widened. Overage carried to phase end."
+    },
+    {
+      "crate": "sc-command",
+      "plan_followed": "yes: cm grew +53 (888 to 941) against its 180 line budget",
+      "over_designed": "no evidence; inside the bead budget",
+      "wrong_layer": "no",
+      "missed_in_plan": "yes: same gap; the 900 limit was not adjusted for the planned AccessMode work",
+      "action": "recorded as call (a); limit not widened. Overage carried to phase end."
+    }
+  ],
+  "limit_changes": [],
+  "wave": {
+    "net_production_delta": 266,
+    "line_budget_sum": 1200,
+    "dev_design_questions": "not counted: no question beads are labelled for wave 1"
+  },
+  "removal_accounting": "No removal findings this wave: none of the 5 findings removes production lines (B-1 is test-only). Per-crate table: no rows; estimated 0, landed 0, kept 0, obsolete 0, pending 0.",
+  "summary": "Wave-1 triage of phase l. Decider hex-arch-1; triage bead run-phase-l.waves-wave_1.wave_end-hexide_wave_triage for every finding. Frozen head integrate/phase-l eff5e65233a240c8d4caac5086dae7920d0eb7cb, base e81aac9. All 4 dev beads (mi, cm, sx, ta) are closed.\n\nfinding|call|fix bead|reason\n---|---|---|---\nrun-phase-l.waves-wave_1.3|fix|run-phase-l.waves-wave_2.wave1_fixes-fix_sqlx_null|adapter.rs:286 None::<i64> vs value_codec! adapter.rs:110 literal NULL; the typed NULL is a Postgres type error on text/bytea columns. Reproduce on live Postgres first.\nrun-phase-l.waves-wave_1.4|fix|run-phase-l.waves-wave_2.wave1_fixes-fix_mi_dup_tests|engine.rs:336-405 repeats the tests at tests.rs:471 and :527. Test-only; a deletion needs proof that another test covers the same behaviour.\nrun-phase-l.waves-wave_1.5|declined|-|pyr's 2026-12-25 ruling on the ta bead keeps the file, cfg-gated (lib.rs:5), because cargo-generate's rustfmt resolves the gated module. REQ-RUN-0385 has no MUST that drops files when the answer is false. No record requires the added tests.\nrun-phase-l.75|duplicate|-|duplicate of run-phase-l.waves-wave_1.5\nrun-phase-l.waves-wave_1.6|declined|-|Two runs with the same dest already collide on dest itself; the copy path adds no new collision. The path runs in every generation case, and no record requires a harness unit test.\n\nCounts, this wave and the phase so far: 5 findings triaged, 2 fix calls, 2 distinct fix beads (1 finding each, in different modules, so there is nothing to group), 2 declined, 1 duplicate. Both fix beads are in wave 2, link to their findings (related) and block wave 2's QA and hexide review beads. The sqlx fix is P1; the monty-invoke fix is P3.\n\nLines: net production delta +266 (11478 to 11744) against 1200 of dev line budgets (mi 300, cm 180, sx 320, ta 400; ta is template and not counted by sc-lint). Two crates are over their phase-j limits: monty-invoke 564/480 and sc-command 941/900. sc-storage is at its limit (400/400). Both overages are inside their bead budgets. The plan budgeted the growth without raising the limits: a planning gap, call (a). Limits are not widened; the overages are recorded and carried to phase end.\n\nCritical evaluation: the hexide review was well aimed. A-1 is a real cross-database defect that the SQLite-first test suite hides, and the fix bead asks for live Postgres evidence before any change. C-1 and QA's .75 both read ta deliverable 3 literally. pyr had already ruled on the ta bead that the file stays, and the plan text was never updated, so two reviewers spent effort on a settled question. I added a superseding note to the ta bead. C-2 asked for a test and an extra tempdir for a collision that can't happen. Discrepancies: none. No closed finding lacks triage_reason. Not independently verified: whether live Postgres rejects the typed NULL (it is the fix bead's first step). The formula also created run-phase-l.waves-wave_2.wave1_fixes-wave_pr, which is not needed; I removed its edges, and run-lead (its assignee) should close it."
+}

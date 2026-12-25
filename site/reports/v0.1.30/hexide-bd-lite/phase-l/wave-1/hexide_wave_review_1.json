@@ -1,0 +1,70 @@
+{
+  "reviewer": "hexide-bd-reviewer (phase-l wave 1, panel 1)",
+  "mode": "aggressive",
+  "scope": [
+    "crates/monty-invoke",
+    "crates/sc-command",
+    "crates/sc-runtime-db-sqlx",
+    "crates/sc-storage (SqlReader/SqlWriter)",
+    "crates/sc-runtime-db-sqlite (re-export of the moved pair)",
+    "template/cargo-generate.toml, template/crates/api-types, wizard/**, scripts/new_project.py (c5a21f1), tests/unit/generation"
+  ],
+  "frozen_head": "eff5e65233a240c8d4caac5086dae7920d0eb7cb",
+  "crates": [
+    {
+      "crate": "monty-invoke",
+      "lines": 1191,
+      "limit": 0
+    },
+    {
+      "crate": "sc-command",
+      "lines": 1163,
+      "limit": 0
+    },
+    {
+      "crate": "sc-runtime-db-sqlx",
+      "lines": 890,
+      "limit": 0
+    }
+  ],
+  "findings": [
+    {
+      "id": "run-phase-l.waves-wave_1.3",
+      "severity": "important",
+      "location": "crates/sc-runtime-db-sqlx/src/adapter.rs:286",
+      "summary": "raw_statement repeats the value-to-bind match from value_codec! (adapter.rs:108-125), and the two disagree on Null: raw_statement binds None::<i64>, a typed int8 NULL. Postgres may reject that when the NULL is compared with, or assigned to, a text or bytea column. Plausible but unconfirmed on a live Postgres. Fix: use one bind helper for both paths, or bind Null without a type; add a case with Null for a text column or in a WHERE.",
+      "net_line_delta": -2,
+      "outcome": "open (fix bead wave1_fixes-fix_sqlx_null)"
+    },
+    {
+      "id": "run-phase-l.waves-wave_1.4",
+      "severity": "minor",
+      "location": "crates/monty-invoke/src/engine.rs:336-405",
+      "summary": "engine.rs repeats the cancellation and deadline-drop tests that also exist in tests.rs:471 and :527, and the drop-flag guard struct is defined three times. Fix: hoist one shared guard, delete the engine.rs cancellation duplicate, and keep the start_paused deadline test.",
+      "net_line_delta": -38,
+      "outcome": "open (fix bead wave1_fixes-fix_mi_dup_tests)"
+    },
+    {
+      "id": "run-phase-l.waves-wave_1.5",
+      "severity": "important",
+      "location": "template/cargo-generate.toml:54-63",
+      "summary": "The script_endpoints == false ignore list omits crates/api-types/src/scripts.rs, which bead .ta deliverable 3 requires to be ignored. The ignore list has no test, and scripts.rs has no serde test. Fix: add the ignore row, a data-driven test of the ignore rows, and a ScriptExampleReq/Resp round-trip test.",
+      "net_line_delta": 21,
+      "outcome": "declined (architect: pyr ruling keeps scripts.rs cfg-gated; REQ-RUN-0385 has no file-drop MUST)"
+    },
+    {
+      "id": "run-phase-l.waves-wave_1.6",
+      "severity": "minor",
+      "location": "scripts/new_project.py:352-363",
+      "summary": "The npm isolation in c5a21f1 is untested. The private copy path derives only from the destination name, so two concurrent runs generating the same name in one parent dir still collide. Fix: a unit test with a stubbed run_command, or derive the path from tempfile.mkdtemp.",
+      "net_line_delta": 20,
+      "outcome": "declined (architect)"
+    }
+  ],
+  "net_line_delta": 1,
+  "counts": {
+    "blocking": 0,
+    "important": 2,
+    "minor": 2
+  }
+}
