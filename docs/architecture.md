@@ -2562,7 +2562,7 @@ stores follow this contract. They do not clear the table before the write.
 **Source:** Owner, 2026-10-25. The storage plan is a generated adaptor in the consumer repository.  
 **Amends:** [ADR-RUN-0301](architecture.md) points 4 and 6  
 
-Amended: 2026-12-25 (issue #533, owner-backed ruling pyr, run-phase-l.waves-wave_1.rn): point 12 gains the `[lib]` name `<project>_<role>` and the role dependency key; point 13 names `<project>-api-types`.  
+Amended: 2026-12-25 (issue #533, owner-backed ruling pyr, run-phase-l.waves-wave_1.rn): point 12 gains the `[lib]` name `<project>_<role>` and the role dependency key; point 13 names `<project>-api-types`.
 ### Context
 
 SC projects pair a local SQLite database with a remote Postgres or SQL database. The local database is a cache. A cache moves rows between the two stores. The first phase-b writeup put that pairing behind one `StorageBackend` and one constructor that accepted both `sqlite://` and `postgres://`. A query written for both engines is forbidden by [ADR-RUN-0301](architecture.md) point 4. That writeup was deleted. The pairing itself is the plan.
