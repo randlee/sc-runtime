@@ -717,6 +717,7 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
                 "monty-invoke",
                 "sc-cron",
                 "sc-runtime-desktop",
+                "sc-script",
             ],
         )
         for crates in (declared, rendered):
@@ -809,7 +810,7 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
         self.assertEqual(
             [c["publish_order"] for c in crates], list(range(1, len(crates) + 1))
         )
-        self.assertEqual(len(crates), 12)
+        self.assertEqual(len(crates), 13)
         checks = {c["id"]: c["run"] for c in consumer["preflight_checks"]}
         self.assertEqual(
             checks["observability-registry-only"],

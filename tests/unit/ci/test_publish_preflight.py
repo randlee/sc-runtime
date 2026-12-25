@@ -70,6 +70,7 @@ class PublishPreflightTests(unittest.TestCase):
                 "monty-invoke",
                 "sc-cron",
                 "sc-runtime-desktop",
+                "sc-script",
             ],
         )
         workspace = tomllib.loads((ROOT / "Cargo.toml").read_text())["workspace"]

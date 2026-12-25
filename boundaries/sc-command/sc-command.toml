@@ -21,7 +21,7 @@ roots = []
 # aliases/package identity and checks external/transitive cargo trees too;
 # dev-only test/benchmark references remain permitted (REQ-RUN-0005).
 [dependencies]
-allowed_dependents = ["sc-runtime-desktop", "sc-runtime", "sc-cron"]
+allowed_dependents = ["sc-runtime-desktop", "sc-runtime", "sc-cron", "sc-script"]
 allowed_dependencies = ["serde", "serde_json", "sc-observability-types", "schemars", "utoipa", "utoipa-axum", "axum", "rmcp"]
 allowed_dev_dependencies = ["jsonschema", "tower", "tokio"]
 allowed_dev_dependents = ["sc-runtime", "sc-runtime-desktop", "sc-cron"]

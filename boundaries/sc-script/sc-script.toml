@@ -1,0 +1,34 @@
+boundary_id = "BOUNDARY-sc-script"
+owner_package = "sc-script"
+owner_crate_path = "sc_script"
+name = "sc-script"
+
+[public]
+facade = "DEFAULT_TIMEOUT, Script, ScriptEndpoint, ScriptError, monty, python, pyo3"
+
+[implementation]
+type = "library"
+module = "sc_script"
+visibility = "public"
+constructor = "public"
+
+[composition]
+roots = []
+
+[dependencies]
+allowed_dependents = []
+allowed_dev_dependents = []
+allowed_dependencies = ["sc-command", "monty-invoke", "serde", "serde_json", "tokio", "tokio-util", "thiserror", "pyo3"]
+allowed_dev_dependencies = ["hexide-testing", "tokio"]
+forbidden_edges = ["sc-script -> sc-invoke", "sc-script -> sc-config", "sc-script -> sc-transport", "sc-script -> sc-runtime", "sc-script -> sc-cron", "sc-script -> sc-storage", "sc-script -> sc-runtime-db-sqlite", "sc-script -> sc-runtime-db-sqlx"]
+
+[references]
+scope = "outside_owner_crate"
+forbidden = []
+
+[testing]
+allowed_test_double_paths = []
+forbidden_test_bypasses = []
+
+[status]
+state = "concrete_landed"
