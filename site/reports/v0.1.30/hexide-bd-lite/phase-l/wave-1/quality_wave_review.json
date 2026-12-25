@@ -1,0 +1,46 @@
+{
+  "reviewer": "quality-mgr (run-qa)",
+  "mode": "quality",
+  "scope": [
+    "monty-invoke",
+    "sc-command",
+    "sc-runtime-db-sqlx",
+    "sc-storage",
+    "template"
+  ],
+  "frozen_head": "eff5e65233a240c8d4caac5086dae7920d0eb7cb",
+  "crates": [
+    {
+      "crate": "monty-invoke",
+      "lines": 564,
+      "limit": 480
+    },
+    {
+      "crate": "sc-command",
+      "lines": 941,
+      "limit": 900
+    },
+    {
+      "crate": "sc-runtime-db-sqlx",
+      "lines": 609,
+      "limit": 660
+    },
+    {
+      "crate": "sc-storage",
+      "lines": 400,
+      "limit": 400
+    }
+  ],
+  "findings": [
+    {
+      "id": "run-phase-l.75",
+      "severity": "minor",
+      "location": "template/cargo-generate.toml:54-63",
+      "summary": "script_endpoints=false ignore list omits crates/api-types/src/scripts.rs (ta D3/D6, REQ-RUN-0385); no test pins the ignore list.",
+      "net_line_delta": 1,
+      "outcome": "duplicate (of run-phase-l.waves-wave_1.5, declined)"
+    }
+  ],
+  "net_line_delta": 1,
+  "measurement_notes": "6 reviewers (req-qa, arch-qa, ruthless-boundary-qa, Hexide aggressive, rust-best-practices, extensibility-qa): 26 raw findings, 1 filed and 25 declined with reasons. Static review only: just test, just lint, the generation suite and the live sqlx tests were not run by QA. Budget overruns are owner triggers under decisions .13 and .33, not findings."
+}
