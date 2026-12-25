@@ -56,8 +56,13 @@ objects or Monty host functions. The app chooses a Python pool of two threads.
 Monty runs `scripts/monty_example.mty` with JSON `input` and uses its last
 expression as the response. The application registers `app_config`, `cache_get`,
 `store_count` (when there is a store), and `log` on its invoker. The source is read
-on every call; `source()` in the service chooses its location. Daemon cleanup
-awaits the service's Monty shutdown before returning.
+on every call from the runtime project's `scripts/` directory, beside `config/`.
+The project root is the nearest current-directory ancestor containing
+`config/default.json`; it falls back to the current directory without that file.
+Run the daemon from that project directory when moving or installing it with
+its scripts and configuration. Set `scripts.directory` in the app configuration
+to choose another script directory (absolute, or relative to the runtime project).
+Daemon cleanup awaits the service's Monty shutdown before returning.
 
 Python calls `handle(input, conn, objects)` in `scripts/python_example.py`. On
 SQLite layouts, the app opens a stdlib SQLite connection with `mode=ro`; the

@@ -70,10 +70,13 @@ class ScriptEndpointGenerationTests(unittest.TestCase):
                         ),
                     )
                     if enabled:
-                        for dependency in ("sc-config", "sc-observability-types"):
-                            self.assertIn(
-                                dependency, manifests["service"]["dependencies"]
-                            )
+                        self.assertIn(
+                            "sc-observability-types",
+                            manifests["service"]["dependencies"],
+                        )
+                        self.assertNotIn(
+                            "sc-config", manifests["service"]["dependencies"]
+                        )
                         config = tomllib.loads(
                             (root / "scripts/pyproject.toml").read_text()
                         )

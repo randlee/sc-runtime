@@ -94,13 +94,12 @@ pub async fn run(
     let targets =
         crate::store_targets(config, transport_name).map_err(|error| transport_error(&error))?;
     #[cfg(feature = "scripts")]
-    let script_config = config.scripts.clone();
-    #[cfg(feature = "scripts")]
-    let script_logger = observability.logger();
-    #[cfg(feature = "scripts")]
-    let script_database = targets.script_database();
-    #[cfg(feature = "scripts")]
-    let (scripts_tx, scripts_rx) = tokio::sync::oneshot::channel();
+    let (script_config, script_logger, script_database, (scripts_tx, scripts_rx)) = (
+        config.scripts.clone(),
+        observability.logger(),
+        targets.script_database(),
+        tokio::sync::oneshot::channel(),
+    );
     #[cfg(feature = "cron")]
     let cron_config = config.cron.clone();
     #[cfg(feature = "cron")]

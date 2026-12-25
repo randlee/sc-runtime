@@ -126,6 +126,80 @@ async fn rpc(fixture: &DaemonFixture, method: &str, params: Value) -> Value {
 }
 
 #[tokio::test]
+async fn scripts_follow_relocated_application_sources() {
+    await_guarded(
+        async {
+            const PROBE: &str = "SC_TEMPLATE_RELOCATED_SCRIPT_PROBE";
+            if std::env::var_os(PROBE).is_some() {
+                let (app, _) = objects(Data {
+                    path: None,
+                    reader: None,
+                    rows: 0,
+                });
+                let scripts = Arc::new(Scripts::new(app).unwrap());
+                let stopped = Arc::new(AtomicBool::new(false));
+                let fixture = serve(scripts, stopped.clone()).await;
+                for name in ["monty_example", "python_example"] {
+                    let response: Value = fixture
+                        .client()
+                        .post(&format!("/ops/script.{name}"), &json!({"name":"Ada"}))
+                        .await
+                        .unwrap();
+                    assert_eq!(response["ok"], true, "{response}");
+                    assert_eq!(response["data"]["greeting"], "hi Ada; relocated rows=0");
+                }
+                fixture.shutdown().await.unwrap();
+                assert!(stopped.load(Ordering::SeqCst));
+                return;
+            }
+            let relocated = tempfile::tempdir().unwrap();
+            let executable = std::env::current_exe().unwrap();
+            let probe = relocated.path().join(executable.file_name().unwrap());
+            std::fs::copy(executable, &probe).unwrap();
+            std::fs::create_dir(relocated.path().join("config")).unwrap();
+            std::fs::copy(
+                Path::new(env!("CARGO_MANIFEST_DIR")).join("../../config/default.json"),
+                relocated.path().join("config/default.json"),
+            )
+            .unwrap();
+            let sources = relocated.path().join("scripts");
+            std::fs::create_dir(&sources).unwrap();
+            for name in ["monty_example.mty", "python_example.py"] {
+                let source = std::fs::read_to_string(
+                    Path::new(env!("CARGO_MANIFEST_DIR"))
+                        .join("../../scripts")
+                        .join(name),
+                )
+                .unwrap();
+                let changed = source.replace("; rows=", "; relocated rows=");
+                assert_ne!(changed, source);
+                std::fs::write(sources.join(name), changed).unwrap();
+            }
+            let output = tokio::process::Command::new(probe)
+                .args([
+                    "--exact",
+                    "scripts_follow_relocated_application_sources",
+                    "--nocapture",
+                ])
+                .current_dir(relocated.path())
+                .env(PROBE, "1")
+                .kill_on_drop(true)
+                .output()
+                .await
+                .unwrap();
+            assert!(
+                output.status.success(),
+                "{}\n{}",
+                String::from_utf8_lossy(&output.stdout),
+                String::from_utf8_lossy(&output.stderr)
+            );
+        },
+        &"relocated script sources",
+    )
+    .await;
+}
+
+#[tokio::test]
 async fn scripts_return_live_cache_sql_rows_logs_and_access_metadata() {
     await_guarded(
         async {

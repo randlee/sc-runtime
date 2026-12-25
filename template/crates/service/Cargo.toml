@@ -11,7 +11,7 @@ rust-version.workspace = true
 
 [features]
 default = [{% if script_endpoints %}"scripts"{% endif %}]
-scripts = ["api-types/scripts"{% if script_endpoints %}, "dep:sc-script", "dep:monty-invoke", "dep:tokio-util", "dep:sc-config", "dep:sc-observability-types"{% endif %}]
+scripts = ["api-types/scripts"{% if script_endpoints %}, "dep:sc-script", "dep:monty-invoke", "dep:tokio-util", "dep:sc-observability-types"{% endif %}]
 
 [dependencies]
 api-types = { path = "../api-types", version = "0.1.1" }
@@ -34,7 +34,6 @@ sc-runtime-db-sqlite.workspace = true
 sc-script = { workspace = true, optional = true }
 monty-invoke = { workspace = true, optional = true }
 tokio-util = { workspace = true, optional = true }
-sc-config = { workspace = true, optional = true }
 sc-observability-types = { workspace = true, optional = true }
 {% endif %}
 sc-command.workspace = true

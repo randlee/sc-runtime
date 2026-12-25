@@ -114,7 +114,7 @@ impl Scripts {
     pub async fn monty_example(&self, req: ScriptExampleReq) -> Result<ScriptExampleResp, OpError> {
         let endpoint = ScriptEndpoint::new(
             SCRIPT_MONTY_EXAMPLE,
-            Script::Monty(source("monty_example.mty")),
+            Script::Monty(source(&self.app.config, "monty_example.mty").map_err(op_error)?),
         );
         let result = self
             .monty
@@ -144,7 +144,7 @@ impl Scripts {
         .map_err(op_error)?;
         let endpoint = ScriptEndpoint::new(
             SCRIPT_PYTHON_EXAMPLE,
-            Script::Python(source("python_example.py")),
+            Script::Python(source(&self.app.config, "python_example.py").map_err(op_error)?),
         );
         let result = self
             .python
@@ -164,10 +164,12 @@ impl Scripts {
     }
 }
 
-fn source(name: &str) -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../scripts")
-        .join(name)
+fn source(config: &Value, name: &str) -> std::io::Result<PathBuf> {
+    let current = std::env::current_dir()?;
+    let root = current.ancestors()
+        .find(|root| root.join("config/default.json").is_file())
+        .unwrap_or(&current);
+    Ok(root.join(config["directory"].as_str().unwrap_or("scripts")).join(name))
 }
 
 fn connect(path: &Path) -> Result<Py<PyAny>, ScriptError> {
