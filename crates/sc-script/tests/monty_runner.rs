@@ -308,7 +308,7 @@ async fn invocation_deadline_uses_the_endpoint_timeout() {
 }
 
 #[tokio::test]
-async fn invoker_rejects_timeouts_outside_its_supported_range() {
+async fn timeout_above_invoker_cap_is_clamped() {
     let runner = MontyRunner::new(MontyInvoker::new(Default::default()));
     let source = Source::new("input");
     let zero = source.endpoint().timeout(Duration::ZERO);
@@ -317,8 +317,5 @@ async fn invoker_rejects_timeouts_outside_its_supported_range() {
         Err(ScriptError::Timeout)
     ));
     let too_long = source.endpoint().timeout(Duration::MAX);
-    assert!(matches!(
-        call(&runner, &too_long, json!(1)).await,
-        Err(ScriptError::Script { message }) if message.contains("timeout must be 1 ms through 24 hours")
-    ));
+    assert_eq!(call(&runner, &too_long, json!(1)).await.unwrap(), json!(1));
 }
