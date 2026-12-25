@@ -28,4 +28,5 @@ pyo3 = { version = "0.30.1", optional = true, features = ["macros", "auto-initia
 
 [dev-dependencies]
 hexide-testing = { workspace = true }
+monty-types = "1.7.0"
 tokio = { version = "1", features = ["macros", "rt", "rt-multi-thread", "test-util"] }

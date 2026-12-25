@@ -1,9 +1,7 @@
 //! Monty calls using host functions registered by the application.
 
 use crate::{Script, ScriptEndpoint, ScriptError};
-use monty_invoke::{
-    Env, ErrorKind, InvokeError, Invoker, Job, MAX_JOB_TIMEOUT, MIN_JOB_TIMEOUT, MontyInvoker,
-};
+use monty_invoke::{Env, ErrorKind, InvokeError, Invoker, Job, MontyInvoker};
 use serde_json::{Value, json};
 use tokio::time::Instant;
 use tokio_util::{sync::CancellationToken, task::TaskTracker};
@@ -60,56 +58,65 @@ impl MontyRunner {
                 message: "MontyRunner requires a Monty endpoint".into(),
             });
         };
-        // The endpoint timeout bounds the source read and the script. Below
-        // monty-invoke's 1 ms floor is a timeout; above its 24 h cap is clamped.
-        if ep.timeout < MIN_JOB_TIMEOUT {
+        if caller.is_cancelled() {
+            return Err(ScriptError::Cancelled);
+        }
+        // Keep the existing sub-millisecond endpoint behavior without making
+        // it depend on whether the source read wins its timeout race.
+        if ep.timeout < std::time::Duration::from_millis(1) {
             return Err(ScriptError::Timeout);
         }
-        let deadline = Instant::now() + ep.timeout.min(MAX_JOB_TIMEOUT);
+        // The invoker owns the script deadline. Its token inherits shutdown;
+        // the caller branch below forwards caller cancellation into it.
         let cancel = self.closed.child_token();
         let _on_drop = cancel.clone().drop_guard();
-        let work = async {
-            let source_path = path.clone();
-            let source = tokio::task::spawn_blocking(move || std::fs::read_to_string(source_path))
-                .await
+        let source_path = path.clone();
+        let read = tokio::task::spawn_blocking(move || std::fs::read_to_string(source_path));
+        let source = tokio::select! {
+            biased;
+            () = caller.cancelled() => {
+                cancel.cancel();
+                return Err(ScriptError::Cancelled);
+            },
+            () = self.closed.cancelled() => return Err(ScriptError::ShutDown),
+            result = async {
+                match Instant::now().checked_add(ep.timeout) {
+                    Some(deadline) => match tokio::time::timeout_at(deadline, read).await {
+                        Ok(result) => result,
+                        Err(_) => return Err(ScriptError::Timeout),
+                    },
+                    None => read.await,
+                }
                 .map_err(|error| error.to_string())
                 .and_then(|read| read.map_err(|error| error.to_string()))
                 .map_err(|message| ScriptError::Source {
                     path: path.display().to_string(),
                     message,
-                })?;
-            let remaining = deadline.saturating_duration_since(Instant::now());
-            if remaining.is_zero() {
-                return Err(ScriptError::Timeout);
-            }
-            let job = Job {
-                kind: self.invoker.kind(),
-                spec: json!({"source": source}),
-                timeout: remaining,
-            };
-            self.invoker
-                .invoke_value(&job, &input, &Env::new(), cancel.clone())
-                .await
-                .map_err(|error| match error.kind {
-                    // Interrupted by shutdown; completed results are never rewritten.
-                    ErrorKind::Cancelled if self.closed.is_cancelled() => ScriptError::ShutDown,
-                    _ => script_error(error),
                 })
+            } => result?,
         };
-        tokio::pin!(work);
-        let bounded = tokio::time::timeout_at(deadline, &mut work);
-        let outcome = tokio::select! {
+        let job = Job {
+            kind: self.invoker.kind(),
+            spec: json!({"source": source}),
+            timeout: ep.timeout,
+        };
+        let env = Env::new();
+        let invocation = self
+            .invoker
+            .invoke_value(&job, &input, &env, cancel.clone());
+        tokio::pin!(invocation);
+        let result = tokio::select! {
             biased;
-            () = caller.cancelled() => Err(ScriptError::Cancelled),
-            finished = bounded => match finished {
-                Ok(result) => return result,
-                Err(_) => Err(ScriptError::Timeout),
+            () = caller.cancelled() => {
+                cancel.cancel();
+                invocation.await
             },
+            result = &mut invocation => result,
         };
-        // Stop the script before reporting cancellation or timeout.
-        cancel.cancel();
-        let _ = work.await;
-        outcome
+        result.map_err(|error| match error.kind {
+            ErrorKind::Cancelled if self.closed.is_cancelled() => ScriptError::ShutDown,
+            _ => script_error(error),
+        })
     }
 }
 

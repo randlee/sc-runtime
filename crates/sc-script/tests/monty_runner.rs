@@ -1,5 +1,6 @@
 use hexide_testing::HANG_GUARD;
 use monty_invoke::MontyInvoker;
+use monty_types::ResourceLimits;
 use sc_command::OpName;
 use sc_script::{Script, ScriptEndpoint, ScriptError, monty::MontyRunner};
 use serde_json::{Value, json};
@@ -110,12 +111,12 @@ async fn app_host_reads_live_data_between_calls() {
 }
 
 #[tokio::test]
-async fn pure_compute_loop_returns_timeout() {
-    let runner = MontyRunner::new(MontyInvoker::new(Default::default()));
+async fn pure_compute_loop_uses_the_invokers_controlled_timeout() {
+    let limits = ResourceLimits::default().max_turn_duration(Duration::ZERO);
+    let runner = MontyRunner::new(MontyInvoker::new(limits));
     let source = Source::new("while True:\n    pass");
-    let endpoint = source.endpoint().timeout(Duration::from_millis(50));
     assert!(matches!(
-        call(&runner, &endpoint, json!({})).await,
+        call(&runner, &source.endpoint(), json!({})).await,
         Err(ScriptError::Timeout)
     ));
 }
@@ -281,7 +282,7 @@ async fn shutdown_waits_for_host_drop_and_refuses_later_calls() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn default_endpoint_deadline_is_call_start_plus_default_timeout() {
+async fn invocation_deadline_uses_the_endpoint_timeout() {
     let seen = Arc::new(std::sync::Mutex::new(None));
     let record = seen.clone();
     let invoker = MontyInvoker::new(Default::default())
@@ -296,19 +297,18 @@ async fn default_endpoint_deadline_is_call_start_plus_default_timeout() {
         OpName::new("example.script").unwrap(),
         Script::Monty(source.0.clone()),
     );
+    let timeout = Duration::from_secs(37);
+    let endpoint = endpoint.timeout(timeout);
     let start = tokio::time::Instant::now();
     runner
         .call(&endpoint, json!({}), CancellationToken::new())
         .await
         .unwrap();
-    assert_eq!(
-        *seen.lock().unwrap(),
-        Some(start + sc_script::DEFAULT_TIMEOUT)
-    );
+    assert_eq!(*seen.lock().unwrap(), Some(start + timeout));
 }
 
 #[tokio::test]
-async fn out_of_range_timeouts_are_honoured() {
+async fn invoker_rejects_timeouts_outside_its_supported_range() {
     let runner = MontyRunner::new(MontyInvoker::new(Default::default()));
     let source = Source::new("input");
     let zero = source.endpoint().timeout(Duration::ZERO);
@@ -316,6 +316,9 @@ async fn out_of_range_timeouts_are_honoured() {
         call(&runner, &zero, json!(1)).await,
         Err(ScriptError::Timeout)
     ));
-    let unbounded = source.endpoint().timeout(Duration::MAX);
-    assert_eq!(call(&runner, &unbounded, json!(1)).await.unwrap(), json!(1));
+    let too_long = source.endpoint().timeout(Duration::MAX);
+    assert!(matches!(
+        call(&runner, &too_long, json!(1)).await,
+        Err(ScriptError::Script { message }) if message.contains("timeout must be 1 ms through 24 hours")
+    ));
 }
