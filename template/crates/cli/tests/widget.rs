@@ -186,8 +186,42 @@ async fn start() -> DaemonFixture {
     DaemonFixture::start_with(
         daemon::composition::wire(sc_runtime::Daemon::builder(&app, &fixture_config()).stores(
             || async {
+                let stores = open_temp().await?;
+                #[cfg(feature = "scripts")]
+                let scripts = {
+                    let config: Value =
+                        serde_json::from_str(include_str!("../../../config/default.json"))
+                            .map_err(|error| {
+                                sc_runtime::RuntimeError::stores_failed(
+                                    "SCRIPT.CONFIG",
+                                    error.to_string(),
+                                    "check fixture config",
+                                    None,
+                                )
+                            })?;
+                    let mut config = config["scripts"].clone();
+                    config["directory"] = json!(
+                        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../scripts")
+                    );
+                    let logger = std::sync::Arc::new(
+                        sc_command::observability::NoopCanonicalLog::named_or_default(APP_NAME),
+                    );
+                    let scripts = daemon::scripts::app(&stores, config, logger, None)
+                        .and_then(daemon::scripts::build)
+                        .map_err(|error| {
+                            sc_runtime::RuntimeError::stores_failed(
+                                "SCRIPT.STARTUP",
+                                error.to_string(),
+                                "check fixture scripts",
+                                None,
+                            )
+                        })?;
+                    std::sync::Arc::new(scripts)
+                };
                 daemon::composition::RuntimeStores::new(
-                    open_temp().await?,
+                    stores,
+                    #[cfg(feature = "scripts")]
+                    scripts,
                     #[cfg(feature = "cron")]
                     None,
                 )
@@ -228,7 +262,9 @@ async fn cli_json(endpoint: &str, tail: &[String]) -> Value {
             let (_code, text) = {{project-name | replace: "-", "_"}}_cli::execute(operation).await;
             serde_json::from_str(&text).expect("cli json")
         }
-        Ok({{project-name | replace: "-", "_"}}_cli::Command::DaemonStart { .. }) => panic!("expected a report-only operation"),
+        Ok({{project-name | replace: "-", "_"}}_cli::Command::DaemonStart { .. }) => {
+            panic!("expected a report-only operation")
+        }
         Err(error) => serde_json::to_value(error.input_envelope().expect("input failure envelope"))
             .expect("serialize input failure"),
     }

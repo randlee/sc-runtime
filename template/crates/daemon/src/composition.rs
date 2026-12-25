@@ -141,10 +141,10 @@ pub async fn run(
                         })?;
                 #[cfg(feature = "scripts")]
                 let _ = scripts_tx.send(scripts.clone());
-                let state = RuntimeStores::with_scripts(
+                let state = RuntimeStores::new(
                     stores,
                     #[cfg(feature = "scripts")]
-                    Some(scripts),
+                    scripts,
                     #[cfg(feature = "cron")]
                     Some(cron.clone()),
                 )?;
@@ -404,26 +404,13 @@ pub struct RuntimeStores {
 }
 
 impl RuntimeStores {
-    /// Registers the operations once against the opened application stores.
+    /// Registers live operations against opened stores and explicitly supplied script runners.
     ///
     /// # Errors
     /// Returns the startup error if the operation names collide.
     pub fn new(
         stores: service::Stores,
-        #[cfg(feature = "cron")] cron: Option<crate::cron::Scheduler>,
-    ) -> Result<Self, RuntimeError> {
-        Self::with_scripts(
-            stores,
-            #[cfg(feature = "scripts")]
-            None,
-            #[cfg(feature = "cron")]
-            cron,
-        )
-    }
-
-    pub fn with_scripts(
-        stores: service::Stores,
-        #[cfg(feature = "scripts")] scripts: Option<std::sync::Arc<service::scripts::Scripts>>,
+        #[cfg(feature = "scripts")] scripts: std::sync::Arc<service::scripts::Scripts>,
         #[cfg(feature = "cron")] cron: Option<crate::cron::Scheduler>,
     ) -> Result<Self, RuntimeError> {
         let built = crate::ops::build_with_scripts(

@@ -15,10 +15,10 @@ impl Project {
     pub async fn serve(
         &self,
     ) -> Result<sc_runtime::testing::DaemonFixture, Box<dyn std::error::Error>> {
-        let stores = {{project-name | replace: "-", "_"}}_daemon::composition::RuntimeStores::with_scripts(
+        let stores = {{project-name | replace: "-", "_"}}_daemon::composition::RuntimeStores::new(
             self.stores.clone(),
             #[cfg(feature = "scripts")]
-            Some(self.scripts.clone()),
+            self.scripts.clone(),
             #[cfg(feature = "cron")]
             Some(self.cron.clone()),
         )?;

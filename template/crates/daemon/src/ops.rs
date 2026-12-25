@@ -14,7 +14,8 @@ const fn surfaces() -> Surfaces {
     }
 }
 
-/// Registers each enabled operation once and returns the native HTTP and MCP routers.
+/// Builds store-backed routers with script metadata only.
+/// Live application startup uses `build_with_scripts` with explicit runners.
 ///
 /// # Errors
 ///
@@ -23,24 +24,24 @@ pub fn build(
     stores: Stores,
     #[cfg(feature = "cron")] cron: Option<crate::cron::Scheduler>,
 ) -> Result<Built<crate::Server>, OpError> {
-    build_with_scripts(
-        stores,
+    registrations(
+        Binding::Live(stores),
         #[cfg(feature = "scripts")]
-        None,
+        Binding::Describe,
         #[cfg(feature = "cron")]
-        cron,
+        cron.map(Binding::Live),
     )
 }
 
 pub fn build_with_scripts(
     stores: Stores,
-    #[cfg(feature = "scripts")] scripts: Option<std::sync::Arc<service::scripts::Scripts>>,
+    #[cfg(feature = "scripts")] scripts: std::sync::Arc<service::scripts::Scripts>,
     #[cfg(feature = "cron")] cron: Option<crate::cron::Scheduler>,
 ) -> Result<Built<crate::Server>, OpError> {
     registrations(
         Binding::Live(stores),
         #[cfg(feature = "scripts")]
-        scripts.map_or(Binding::Describe, Binding::Live),
+        Binding::Live(scripts),
         #[cfg(feature = "cron")]
         cron.map(Binding::Live),
     )

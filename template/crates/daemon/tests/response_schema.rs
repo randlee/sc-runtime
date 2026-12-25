@@ -19,7 +19,7 @@ async fn every_route_response_matches_declared_schema() {
     let built = {{project-name | replace: "-", "_"}}_daemon::ops::build_with_scripts(
         project.stores.clone(),
         #[cfg(feature = "scripts")]
-        Some(project.scripts.clone()),
+        project.scripts.clone(),
         #[cfg(feature = "cron")]
         Some(project.cron.clone()),
     )
