@@ -3,6 +3,8 @@
 use crate::{Script, ScriptEndpoint, ScriptError};
 use monty_invoke::{Env, ErrorKind, InvokeError, Invoker, Job, MontyInvoker};
 use serde_json::{Value, json};
+use std::time::Duration;
+use tokio::time::Instant;
 use tokio_util::{sync::CancellationToken, task::TaskTracker};
 
 /// Runs script endpoints without adding host functions or spawning call tasks.
@@ -29,20 +31,14 @@ impl MontyRunner {
         input: Value,
         cancel: CancellationToken,
     ) -> Result<Value, ScriptError> {
-        let result = self
-            .calls
+        self.calls
             .track_future(async {
                 if self.closed.is_cancelled() {
                     return Err(ScriptError::ShutDown);
                 }
                 self.run(ep, input, cancel).await
             })
-            .await;
-        if self.closed.is_cancelled() {
-            Err(ScriptError::ShutDown)
-        } else {
-            result
-        }
+            .await
     }
 
     /// Cancels all calls, waits for them to stop, and refuses subsequent calls.
@@ -63,44 +59,61 @@ impl MontyRunner {
                 message: "MontyRunner requires a Monty endpoint".into(),
             });
         };
+        // The endpoint timeout bounds the source read and the script. Below
+        // monty-invoke's 1 ms floor is a timeout; above its 24 h cap is clamped.
+        if ep.timeout < Duration::from_millis(1) {
+            return Err(ScriptError::Timeout);
+        }
+        let deadline = Instant::now() + ep.timeout.min(MAX_JOB_TIMEOUT);
         let cancel = self.closed.child_token();
         let _on_drop = cancel.clone().drop_guard();
-        let source_path = path.clone();
-        let source = tokio::task::spawn_blocking(move || std::fs::read_to_string(source_path))
-            .await
-            .map_err(|error| ScriptError::Source {
-                path: path.display().to_string(),
-                message: error.to_string(),
-            })?
-            .map_err(|error| ScriptError::Source {
-                path: path.display().to_string(),
-                message: error.to_string(),
-            })?;
-        let job = self.job(ep, source);
-        let env = Env::new();
-        let invocation = self
-            .invoker
-            .invoke_value(&job, &input, &env, cancel.clone());
-        tokio::pin!(invocation);
-        tokio::select! {
-            biased;
-            () = caller.cancelled() => {
-                cancel.cancel();
-                let _ = invocation.await;
-                Err(ScriptError::Cancelled)
+        let work = async {
+            let source_path = path.clone();
+            let source = tokio::task::spawn_blocking(move || std::fs::read_to_string(source_path))
+                .await
+                .map_err(|error| error.to_string())
+                .and_then(|read| read.map_err(|error| error.to_string()))
+                .map_err(|message| ScriptError::Source {
+                    path: path.display().to_string(),
+                    message,
+                })?;
+            let remaining = deadline.saturating_duration_since(Instant::now());
+            if remaining.is_zero() {
+                return Err(ScriptError::Timeout);
             }
-            result = &mut invocation => result.map_err(script_error),
-        }
-    }
-
-    fn job(&self, ep: &ScriptEndpoint, source: String) -> Job {
-        Job {
-            kind: self.invoker.kind(),
-            spec: json!({"source": source}),
-            timeout: ep.timeout,
-        }
+            let job = Job {
+                kind: self.invoker.kind(),
+                spec: json!({"source": source}),
+                timeout: remaining,
+            };
+            self.invoker
+                .invoke_value(&job, &input, &Env::new(), cancel.clone())
+                .await
+                .map_err(|error| match error.kind {
+                    // Interrupted by shutdown; completed results are never rewritten.
+                    ErrorKind::Cancelled if self.closed.is_cancelled() => ScriptError::ShutDown,
+                    _ => script_error(error),
+                })
+        };
+        tokio::pin!(work);
+        let bounded = tokio::time::timeout_at(deadline, &mut work);
+        let outcome = tokio::select! {
+            biased;
+            () = caller.cancelled() => Err(ScriptError::Cancelled),
+            finished = bounded => match finished {
+                Ok(result) => return result,
+                Err(_) => Err(ScriptError::Timeout),
+            },
+        };
+        // Stop the script before reporting cancellation or timeout.
+        cancel.cancel();
+        let _ = work.await;
+        outcome
     }
 }
+
+/// monty-invoke's largest accepted job timeout.
+const MAX_JOB_TIMEOUT: Duration = Duration::from_secs(24 * 60 * 60);
 
 fn script_error(error: InvokeError) -> ScriptError {
     match error.kind {
@@ -109,32 +122,5 @@ fn script_error(error: InvokeError) -> ScriptError {
         _ => ScriptError::Script {
             message: error.to_string(),
         },
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::DEFAULT_TIMEOUT;
-    use sc_command::OpName;
-    use std::time::Duration;
-
-    #[test]
-    fn job_preserves_endpoint_timeout_including_the_default() {
-        let runner = MontyRunner::new(MontyInvoker::new(Default::default()));
-        let endpoint = ScriptEndpoint::new(
-            OpName::new("example.script").unwrap(),
-            Script::Monty("example.py".into()),
-        );
-        let job = runner.job(&endpoint, "input".into());
-        assert_eq!(job.timeout, DEFAULT_TIMEOUT);
-        assert_eq!(job.timeout, Duration::from_secs(10));
-        assert_eq!(job.kind.as_str(), "monty");
-        assert_eq!(job.spec, json!({"source": "input"}));
-        for timeout in [Duration::ZERO, Duration::from_millis(50), Duration::MAX] {
-            let endpoint =
-                ScriptEndpoint::new(endpoint.name, endpoint.script.clone()).timeout(timeout);
-            assert_eq!(runner.job(&endpoint, "input".into()).timeout, timeout);
-        }
     }
 }

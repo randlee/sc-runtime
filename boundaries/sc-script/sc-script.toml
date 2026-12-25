@@ -18,7 +18,7 @@ roots = []
 [dependencies]
 allowed_dependents = []
 allowed_dev_dependents = []
-allowed_dependencies = ["sc-command", "monty-invoke", "serde", "serde_json", "tokio", "tokio-util", "thiserror", "pyo3"]
+allowed_dependencies = ["sc-command", "monty-invoke", "serde_json", "tokio", "tokio-util", "thiserror", "pyo3"]
 allowed_dev_dependencies = ["hexide-testing", "tokio"]
 forbidden_edges = ["sc-script -> sc-invoke", "sc-script -> sc-config", "sc-script -> sc-transport", "sc-script -> sc-runtime", "sc-script -> sc-cron", "sc-script -> sc-storage", "sc-script -> sc-runtime-db-sqlite", "sc-script -> sc-runtime-db-sqlx"]
 

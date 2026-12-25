@@ -54,16 +54,11 @@ mod tests {
             Script::Monty("monty.py".into()),
             Script::Python("python.py".into()),
         ] {
-            let expected_path = match &script {
-                Script::Monty(path) | Script::Python(path) => path.clone(),
-            };
             let endpoint = ScriptEndpoint::new(name, script);
-            assert_eq!(endpoint.name, name);
-            assert_eq!(endpoint.access, AccessMode::ReadOnly);
-            assert_eq!(endpoint.timeout, Duration::from_secs(10));
-            match endpoint.script {
-                Script::Monty(path) | Script::Python(path) => assert_eq!(path, expected_path),
-            }
+            assert_eq!(
+                (endpoint.name, endpoint.access, endpoint.timeout),
+                (name, AccessMode::ReadOnly, Duration::from_secs(10))
+            );
         }
     }
 

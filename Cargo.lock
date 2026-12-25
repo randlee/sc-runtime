@@ -3922,7 +3922,6 @@ dependencies = [
  "monty-invoke",
  "pyo3",
  "sc-command",
- "serde",
  "serde_json",
  "thiserror 2.0.21",
  "tokio",

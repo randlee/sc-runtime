@@ -279,3 +279,43 @@ async fn shutdown_waits_for_host_drop_and_refuses_later_calls() {
         Err(ScriptError::ShutDown)
     ));
 }
+
+#[tokio::test(start_paused = true)]
+async fn default_endpoint_deadline_is_call_start_plus_default_timeout() {
+    let seen = Arc::new(std::sync::Mutex::new(None));
+    let record = seen.clone();
+    let invoker = MontyInvoker::new(Default::default())
+        .with_async_host_fn("probe", move |ctx, value| {
+            *record.lock().unwrap() = Some(ctx.deadline);
+            Box::pin(async move { Ok(value) })
+        })
+        .unwrap();
+    let runner = MontyRunner::new(invoker);
+    let source = Source::new("probe(1)");
+    let endpoint = ScriptEndpoint::new(
+        OpName::new("example.script").unwrap(),
+        Script::Monty(source.0.clone()),
+    );
+    let start = tokio::time::Instant::now();
+    runner
+        .call(&endpoint, json!({}), CancellationToken::new())
+        .await
+        .unwrap();
+    assert_eq!(
+        *seen.lock().unwrap(),
+        Some(start + sc_script::DEFAULT_TIMEOUT)
+    );
+}
+
+#[tokio::test]
+async fn out_of_range_timeouts_are_honoured() {
+    let runner = MontyRunner::new(MontyInvoker::new(Default::default()));
+    let source = Source::new("input");
+    let zero = source.endpoint().timeout(Duration::ZERO);
+    assert!(matches!(
+        call(&runner, &zero, json!(1)).await,
+        Err(ScriptError::Timeout)
+    ));
+    let unbounded = source.endpoint().timeout(Duration::MAX);
+    assert_eq!(call(&runner, &unbounded, json!(1)).await.unwrap(), json!(1));
+}
