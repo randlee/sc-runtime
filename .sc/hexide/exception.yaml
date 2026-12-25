@@ -25,3 +25,10 @@
   statement: Code behind the test-util feature (crates/sc-runtime/src/testing.rs, DaemonFixture and endpoint_str) is test support, not production, and is excluded from the production line count.
   reason: Generated projects use test-util only in their own tests, so the budget measures what consumers run in production.
   source: hex-arch-1 in-phase decision run-phase-j.266 (decided (a), 2026-12-20), reported to oversight
+- id: X5
+  applies_to: template/**
+  rule: growth (crate line budget)
+  statement: Template crates carry no line budget in plan.toml. Their growth is bounded by the wave and phase-end hexide reviews and the generation tests, not by a budget.
+  reason: Template code becomes the consumer's own code after generation and is edited there. check_crate_budgets.py budgets only workspace crates and npm packages; budgeting rendered template crates would need new tooling that nothing else uses.
+  source: pyr in-phase decision on phase-l aggressive finding F13 (2026-12-25), reported to oversight
+  deletion_condition: Remove when a template crate gets a budget in a plan.toml.
