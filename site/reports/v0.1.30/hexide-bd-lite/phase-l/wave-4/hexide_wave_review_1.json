@@ -1,0 +1,59 @@
+{
+  "reviewer": "hexide-bd-reviewer (normal, wave 4)",
+  "mode": "normal",
+  "frozen_head": "54f589c75fc6ffd64db8523e318410d554b27721",
+  "findings": [
+    {
+      "id": "W4-1",
+      "severity": "important",
+      "location": "crates/sc-script/src/monty.rs:64,116",
+      "summary": "sc-script hard-codes monty-invoke's 1ms/24h job-timeout bounds (monty.rs:64,116); the originals are at engine.rs:25, so the two can drift apart. Fix: export MIN_JOB_TIMEOUT and MAX_JOB_TIMEOUT from monty-invoke and use them in both places.",
+      "net_line_delta": -2
+    },
+    {
+      "id": "W4-2",
+      "severity": "important",
+      "location": "template/crates/daemon/src/composition.rs:395-405,150-171",
+      "summary": "The template's daemon code (ops.rs:22, composition.rs) looks unformatted by rustfmt. Unverified: the 13/13 just new matrix ran the consumer fmt gate and passed, so the reviewer may be mistaken here. Also collapse the repeated single-statement cfg(feature=\"scripts\") lets into one block.",
+      "net_line_delta": -6
+    },
+    {
+      "id": "W4-3",
+      "severity": "minor",
+      "location": "crates/sc-runtime-db-sqlx/src/postgres.rs:13-15,100",
+      "summary": "The PgPool as Pool, Postgres as Db, type Postgres=Db and type Null=PgNull aliases exist only to feed engine_store!. Pass PgPool, Postgres and PgNull directly.",
+      "net_line_delta": -3
+    },
+    {
+      "id": "W4-4",
+      "severity": "minor",
+      "location": "template/crates/service/src/scripts.rs:88",
+      "summary": "Logger and store failures are reported as ErrorKind::Panicked (scripts.rs:88, layouts/sqlite/{{db}}.rs:72). Use a non-panic host-function kind, adding one in monty-invoke if none exists.",
+      "net_line_delta": 0
+    }
+  ],
+  "net_line_delta": -11,
+  "counts": {
+    "blocking": 0,
+    "important": 2,
+    "minor": 2
+  },
+  "scope": [
+    "template",
+    "sc-script",
+    "sc-runtime-db-sqlx",
+    "monty-invoke"
+  ],
+  "crates": [
+    {
+      "crate": "monty-invoke",
+      "lines": 574,
+      "limit": 480
+    },
+    {
+      "crate": "sc-command",
+      "lines": 941,
+      "limit": 900
+    }
+  ]
+}
