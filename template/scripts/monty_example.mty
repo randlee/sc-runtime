@@ -1,0 +1,4 @@
+config = app_config(input)
+rows = store_count(input) if config["store"] else 0
+log("monty example")
+{"greeting": config["greeting"] + " " + input["name"] + "; rows=" + str(rows), "count": cache_get(input)}

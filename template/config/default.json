@@ -17,6 +17,9 @@
   "endpoint": "tcp:127.0.0.1:{{port}}",
   "allowed_hosts": ["localhost", "127.0.0.1", "[::1]"],
 {% endif %}
+{% if script_endpoints %}
+  "scripts": {"greeting": "hi", "cache": 7},
+{% endif %}
   "logging": {
     "enableConsoleSink": true,
     "enableFileSink": true

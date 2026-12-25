@@ -44,6 +44,8 @@ async fn every_route_response_matches_declared_schema() {
         };
         let name = operation["operationId"].as_str().expect("operation name");
         let body = match name {
+            #[cfg(feature = "scripts")]
+            name if name == api_types::scripts::SCRIPT_MONTY_EXAMPLE.as_str() || name == api_types::scripts::SCRIPT_PYTHON_EXAMPLE.as_str() => json!({"name":"schema"}),
             name if name == api_types::WIDGET_CREATE.as_str() => json!({"name": "new"}),
             name if name == api_types::WIDGET_GET.as_str() => json!({"id": get_id}),
             #[cfg(feature = "general-db")]

@@ -99,3 +99,18 @@ async fn insert_local_widget_row(
         .map_err(store_query)?;
     text_row(row)
 }
+
+#[cfg(feature = "scripts")]
+impl Stores {
+    pub fn script_reader(&self) -> Option<monty_invoke::AsyncHostFn> {
+        let store = self.sqlite.clone();
+        Some(std::sync::Arc::new(move |_, _| {
+            let store = store.clone();
+            Box::pin(async move {
+                schema::EngineStore::read_rows(&store, &schema::TableName::widgets()).await
+                    .map(|rows| serde_json::json!(rows.len()))
+                    .map_err(|error| monty_invoke::InvokeError { kind: monty_invoke::ErrorKind::Panicked, message: error.to_string() })
+            })
+        }))
+    }
+}

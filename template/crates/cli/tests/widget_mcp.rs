@@ -66,6 +66,18 @@ async fn exercise() {
     assert_eq!(rest_get, mcp_get);
     assert_eq!(rest_get, cli_get);
 
+    #[cfg(feature = "scripts")]
+    for name in ["monty_example", "python_example"] {
+        let path = format!("/ops/script.{name}");
+        let http = rest(&fixture, &path, json!({"name":"Ada"})).await;
+        let mcp = mcp_call(&fixture, &format!("script_{name}"), json!({"name":"Ada"})).await;
+        let cli = cli_json(&endpoint, &["script".into(), name.into(), "--name".into(), "Ada".into()]).await;
+        assert_eq!(http["ok"], true, "{http}");
+        assert_eq!(http, mcp);
+        assert_eq!(http, cli);
+        assert_eq!(http["data"]["count"], 7);
+    }
+
     let missing = json!({ "id": "missing-widget-id" });
     let rest_missing = rest(&fixture, "/ops/widget.get", missing.clone()).await;
     let mcp_missing = mcp_call(&fixture, "widget_get", missing.clone()).await;

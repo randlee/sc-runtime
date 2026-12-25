@@ -93,6 +93,14 @@ pub async fn run(
 ) -> Result<(), StartupError> {
     let targets =
         crate::store_targets(config, transport_name).map_err(|error| transport_error(&error))?;
+    #[cfg(feature = "scripts")]
+    let script_config = config.scripts.clone();
+    #[cfg(feature = "scripts")]
+    let script_logger = observability.logger();
+    #[cfg(feature = "scripts")]
+    let script_database = targets.script_database();
+    #[cfg(feature = "scripts")]
+    let (scripts_tx, scripts_rx) = tokio::sync::oneshot::channel();
     #[cfg(feature = "cron")]
     let cron_config = config.cron.clone();
     #[cfg(feature = "cron")]
@@ -114,8 +122,16 @@ pub async fn run(
                 let stores = crate::open_stores(targets).await?;
                 #[cfg(feature = "cron")]
                 let cron = crate::cron::open(&cron_config, stores.sqlite_database(), cron_logger)?;
-                let state = RuntimeStores::new(
+                #[cfg(feature = "scripts")]
+                let scripts = std::sync::Arc::new(service::scripts::Scripts::new(
+                    crate::scripts::app(&stores, script_config, script_logger, script_database)
+                ).map_err(|error| sc_runtime::RuntimeError::stores_failed("SCRIPT.STARTUP", error.to_string(), "check script configuration", None))?);
+                #[cfg(feature = "scripts")]
+                let _ = scripts_tx.send(scripts.clone());
+                let state = RuntimeStores::with_scripts(
                     stores,
+                    #[cfg(feature = "scripts")]
+                    scripts,
                     #[cfg(feature = "cron")]
                     Some(cron.clone()),
                 )?;
@@ -134,6 +150,8 @@ pub async fn run(
     {
         let result = builder
             .run_with_cleanup_and_bound(on_bound, || async {
+                #[cfg(feature = "scripts")]
+                if let Ok(scripts) = scripts_rx.await { scripts.shutdown().await; }
                 if let Ok((cancel, worker)) = worker_rx.await {
                     cancel.cancel();
                     cron_failure = match worker.await {
@@ -148,7 +166,10 @@ pub async fn run(
     #[cfg(not(feature = "cron"))]
     {
         builder
-            .run_with_cleanup_and_bound(on_bound, || async {})
+            .run_with_cleanup_and_bound(on_bound, || async {
+                #[cfg(feature = "scripts")]
+                if let Ok(scripts) = scripts_rx.await { scripts.shutdown().await; }
+            })
             .await
             .map_err(|error| runtime_error(&error))
     }
@@ -374,8 +395,20 @@ impl RuntimeStores {
         stores: service::Stores,
         #[cfg(feature = "cron")] cron: Option<crate::cron::Scheduler>,
     ) -> Result<Self, RuntimeError> {
-        let built = crate::ops::build(
+        #[cfg(feature = "scripts")]
+        let scripts = crate::scripts::defaults(&stores).map_err(operations_failed)?;
+        Self::with_scripts(stores, #[cfg(feature = "scripts")] scripts, #[cfg(feature = "cron")] cron)
+    }
+
+    pub fn with_scripts(
+        stores: service::Stores,
+        #[cfg(feature = "scripts")] scripts: std::sync::Arc<service::scripts::Scripts>,
+        #[cfg(feature = "cron")] cron: Option<crate::cron::Scheduler>,
+    ) -> Result<Self, RuntimeError> {
+        let built = crate::ops::build_with_scripts(
             stores.clone(),
+            #[cfg(feature = "scripts")]
+            scripts,
             #[cfg(feature = "cron")]
             cron,
         )

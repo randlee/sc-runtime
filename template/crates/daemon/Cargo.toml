@@ -11,10 +11,11 @@ rust-version.workspace = true
 
 [features]
 {% if db == "none" %}
-default = [{% if mcp %}"mcp"{% endif %}{% if ui == "web-desktop" %}{% if mcp %}, {% endif %}"ui-desktop"{% endif %}{% if mcp_app %}{% if mcp or ui == "web-desktop" %}, {% endif %}"mcp-app"{% endif %}]
+default = [{% if script_endpoints %}"scripts", {% endif %}{% if mcp %}"mcp"{% endif %}{% if ui == "web-desktop" %}{% if mcp %}, {% endif %}"ui-desktop"{% endif %}{% if mcp_app %}{% if mcp or ui == "web-desktop" %}, {% endif %}"mcp-app"{% endif %}]
 {% else %}
-default = ["general-db"{% if cron %}, "cron"{% endif %}{% if mcp %}, "mcp"{% endif %}{% if ui == "web-desktop" %}, "ui-desktop"{% endif %}{% if mcp_app %}, "mcp-app"{% endif %}]
+default = [{% if script_endpoints %}"scripts", {% endif %}"general-db"{% if cron %}, "cron"{% endif %}{% if mcp %}, "mcp"{% endif %}{% if ui == "web-desktop" %}, "ui-desktop"{% endif %}{% if mcp_app %}, "mcp-app"{% endif %}]
 {% endif %}
+scripts = ["api-types/scripts", "service/scripts"{% if script_endpoints %}, "dep:sc-script"{% endif %}]
 general-db = []
 ui-desktop = []
 mcp-app = []
@@ -33,6 +34,9 @@ api-types = { path = "../api-types", version = "0.1.1", features = ["schema"] }
 service = { path = "../service", version = "0.1.1" }
 clap.workspace = true
 sc-command = { workspace = true, features = ["server"] }
+{% if script_endpoints %}
+sc-script = { workspace = true, optional = true }
+{% endif %}
 sc-config.workspace = true
 {% if db == "sqlite" or db == "sqlite-postgres" or db == "sqlite-mysql" %}
 sc-runtime-db-sqlite.workspace = true
@@ -66,6 +70,10 @@ name = "{{project-name}}-daemon"
 path = "src/main.rs"
 
 [dev-dependencies]
+{% if script_endpoints %}
+monty-invoke.workspace = true
+{% endif %}
+reqwest = { version = "0.13", default-features = false, features = ["json"] }
 hexide-testing.workspace = true
 tokio = { workspace = true, features = ["process", "io-util", "test-util"] }
 {% if ui == "web-desktop" %}

@@ -1,6 +1,9 @@
 /// Application configuration for the {{ db | remove: "sqlite-" | replace: "mysql", "MySQL" | replace: "postgres", "Postgres" }} layout.
 #[derive(Deserialize)]
 pub struct AppConfig {
+    #[cfg(feature = "scripts")]
+    #[serde(default)]
+    pub scripts: serde_json::Value,
     /// {{ db | remove: "sqlite-" | replace: "mysql", "MySQL" | replace: "postgres", "Postgres" }} URL (`{{ db | remove: "sqlite-" }}://`). Not a filesystem path.
     pub database: String,
     /// Plain logging values. Defaults: console and file on; logs under `<instance>/logs/`.
@@ -97,4 +100,9 @@ mod credential_debug_tests {
         }
         assert!(database_url(&config).contains(password));
     }
+}
+
+#[cfg(feature = "scripts")]
+impl StoreTargets {
+    pub fn script_database(&self) -> Option<std::path::PathBuf> { None }
 }

@@ -20,6 +20,9 @@ rust-version = "1.98.1"
 
 [workspace.dependencies]
 hexide-testing = { version = "0.2", features = ["tokio"] }
+sc-script = { version = "0.7.2", features = ["python"] }
+monty-invoke = { version = "0.7.2" }
+tokio-util = { version = "0.7", features = ["rt"] }
 sc-config = { version = "0.7.2" }
 sc-transport = { version = "0.7.2" }
 sc-command = { version = "0.7.2" }

@@ -1,6 +1,9 @@
 /// Application configuration for the SQLite layout.
 #[derive(Debug, Deserialize)]
 pub struct AppConfig {
+    #[cfg(feature = "scripts")]
+    #[serde(default)]
+    pub scripts: serde_json::Value,
     /// SQLite file. A relative path is joined to the instance root.
     pub database: PathBuf,
     /// Plain logging values. Defaults: console and file on; logs under `<instance>/logs/`.
@@ -55,4 +58,9 @@ pub async fn open_stores(
     service::Stores::open(targets.path)
         .await
         .map_err(map_store_open)
+}
+
+#[cfg(feature = "scripts")]
+impl StoreTargets {
+    pub fn script_database(&self) -> Option<std::path::PathBuf> { Some(self.path.clone()) }
 }

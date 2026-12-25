@@ -1,5 +1,10 @@
 //! Report-only CLI. `daemon start` is the one command that execs the daemon.
 
+#[cfg(feature = "scripts")]
+pub mod scripts {
+    include!("scripts.rs");
+}
+
 use std::ffi::OsStr;
 use std::fmt;
 use std::path::{Path, PathBuf};
@@ -144,6 +149,11 @@ struct CliArgs {
 
 #[derive(Subcommand, Debug)]
 enum CliCommand {
+    #[cfg(feature = "scripts")]
+    Script {
+        #[command(subcommand)]
+        action: scripts::ScriptAction,
+    },
     /// Daemon process commands.
     Daemon {
         #[command(subcommand)]
@@ -252,6 +262,8 @@ pub fn parse(args: &[String]) -> Result<Command, ParseError> {
         CliArgs::try_parse_from(std::iter::once(APP_NAME.to_owned()).chain(args.iter().cloned()))
             .map_err(ParseError::from_clap)?;
     let (op, body) = match parsed.command {
+        #[cfg(feature = "scripts")]
+        CliCommand::Script { action } => action.request(),
         CliCommand::Daemon {
             action: DaemonAction::Start,
         } => {
@@ -700,6 +712,10 @@ mod operation_tests {
     fn every_name_constant_has_a_command() {
         let command = command();
         let names = [
+            #[cfg(feature = "scripts")]
+            api_types::scripts::SCRIPT_MONTY_EXAMPLE,
+            #[cfg(feature = "scripts")]
+            api_types::scripts::SCRIPT_PYTHON_EXAMPLE,
             api_types::WIDGET_CREATE,
             api_types::WIDGET_GET,
             #[cfg(feature = "general-db")]

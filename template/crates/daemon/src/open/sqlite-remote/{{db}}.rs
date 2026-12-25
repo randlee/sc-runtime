@@ -1,6 +1,9 @@
 /// Application configuration for SQLite plus {{ db | remove: "sqlite-" | replace: "mysql", "MySQL" | replace: "postgres", "Postgres" }}.
 #[derive(Deserialize)]
 pub struct AppConfig {
+    #[cfg(feature = "scripts")]
+    #[serde(default)]
+    pub scripts: serde_json::Value,
     /// SQLite file. A relative path is joined to the instance root.
     pub database: PathBuf,
     /// {{ db | remove: "sqlite-" | replace: "mysql", "MySQL" | replace: "postgres", "Postgres" }} URL. Not joined onto the instance root.
@@ -119,4 +122,9 @@ mod credential_debug_tests {
         }
         assert!(config.remote_database.contains(password));
     }
+}
+
+#[cfg(feature = "scripts")]
+impl StoreTargets {
+    pub fn script_database(&self) -> Option<std::path::PathBuf> { Some(self.sqlite.clone()) }
 }
