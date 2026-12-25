@@ -2,11 +2,12 @@
 """Prefix generated package names with the project name.
 
 The template workspace keeps role names (`store-sqlite`, `api-types`, …) so
-`cargo test -p store-sqlite --manifest-path template/Cargo.toml` still
-selects those crates. This hook runs after Liquid, inside the generated
+raw checkout tests and doctests compile against those short library names. This hook runs after Liquid, inside the generated
 project. Packages become `<project>-<role>` and libraries become
 `<project>_<role>` with hyphens replaced by underscores. Dependency keys
 stay the role, so imports of other workspace crates keep their short names.
+The hook also prefixes own-library doctest imports and adds own-library aliases
+to integration-test roots after rendering, leaving checkout sources valid Rust.
 """
 
 from __future__ import annotations
@@ -147,6 +148,32 @@ def _ensure_lib_name(text: str, lib_name: str, crate_dir: Path) -> str:
     return rendered
 
 
+def _prefix_sources(
+    project: str, dest: Path, roles: dict[str, tuple[str, str]]
+) -> None:
+    for directory, (role, lib) in roles.items():
+        crate = dest / "crates" / directory
+        own_path = re.compile(r"(?<![\w:])" + re.escape(lib) + r"::")
+        prefixed = f"{project}_{role}".replace("-", "_")
+        for path in crate.rglob("*.rs"):
+            original = path.read_text(encoding="utf-8")
+            text = original.replace("widgets.db", f"{project}.db")
+            text = "".join(
+                own_path.sub(prefixed + "::", line)
+                if line.lstrip().startswith(("///", "//!"))
+                else line
+                for line in text.splitlines(keepends=True)
+            )
+            # Shared test modules retain dependency aliases when other crates include them.
+            # An alias in the integration-test root also reaches its child modules.
+            if path.parent == crate / "tests" and own_path.search(text):
+                alias = f"extern crate {prefixed} as {lib};\n\n"
+                if not text.startswith(alias):
+                    text = alias + text
+            if text != original:
+                path.write_text(text, encoding="utf-8")
+
+
 def prefix_tree(project: str, dest: Path) -> None:
     roles = roles_from(dest)
     for path in sorted(dest.rglob("Cargo.toml")):
@@ -156,6 +183,7 @@ def prefix_tree(project: str, dest: Path) -> None:
         updated = rewrite(original, project, path.parent, roles)
         if updated != original:
             path.write_text(updated, encoding="utf-8")
+    _prefix_sources(project, dest, roles)
 
 
 _LAYOUT_MANIFESTS = {

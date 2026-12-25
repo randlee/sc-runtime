@@ -7,8 +7,8 @@ mod tbls;
 #[tokio::test]
 async fn membership_matches_migrated_schema() {
     let root = tempfile::tempdir().expect("temporary SQLite directory");
-    let path = root.path().join("{{project-name}}.db");
-    let store = {{project-name | replace: "-", "_"}}_store_sqlite::open(&{{project-name | replace: "-", "_"}}_store_sqlite::OpenConfig::sqlite(&path))
+    let path = root.path().join("widgets.db");
+    let store = store_sqlite::open(&store_sqlite::OpenConfig::sqlite(&path))
         .await
         .expect("open migrated SQLite store");
     tbls::assert_membership(&format!("sqlite://{}", path.display()), "sqlite");
@@ -21,10 +21,10 @@ async fn snapshot_is_location_independent() {
     let second = tempfile::tempdir().expect("second directory");
     let first_path = first.path().join("first.db");
     let second_path = second.path().join("second.db");
-    let first_store = {{project-name | replace: "-", "_"}}_store_sqlite::open(&{{project-name | replace: "-", "_"}}_store_sqlite::OpenConfig::sqlite(&first_path))
+    let first_store = store_sqlite::open(&store_sqlite::OpenConfig::sqlite(&first_path))
         .await
         .expect("first migrated store");
-    let second_store = {{project-name | replace: "-", "_"}}_store_sqlite::open(&{{project-name | replace: "-", "_"}}_store_sqlite::OpenConfig::sqlite(&second_path))
+    let second_store = store_sqlite::open(&store_sqlite::OpenConfig::sqlite(&second_path))
         .await
         .expect("second migrated store");
     let first_json = tbls::tbls_json("sqlite", &format!("sqlite://{}", first_path.display()));
@@ -36,8 +36,8 @@ async fn snapshot_is_location_independent() {
 #[tokio::test]
 async fn tbls_tables_and_columns_have_descriptions() {
     let root = tempfile::tempdir().expect("temporary directory");
-    let path = root.path().join("{{project-name}}.db");
-    let store = {{project-name | replace: "-", "_"}}_store_sqlite::open(&{{project-name | replace: "-", "_"}}_store_sqlite::OpenConfig::sqlite(&path))
+    let path = root.path().join("widgets.db");
+    let store = store_sqlite::open(&store_sqlite::OpenConfig::sqlite(&path))
         .await
         .expect("migrated store");
     let json = tbls::tbls_json("sqlite", &format!("sqlite://{}", path.display()));
@@ -56,8 +56,8 @@ async fn tbls_tables_and_columns_have_descriptions() {
 async fn schema_check_fails_on_unblessed_migration() {
     use sqlx::Connection;
     let root = tempfile::tempdir().expect("temporary directory");
-    let path = root.path().join("{{project-name}}.db");
-    let store = {{project-name | replace: "-", "_"}}_store_sqlite::open(&{{project-name | replace: "-", "_"}}_store_sqlite::OpenConfig::sqlite(&path))
+    let path = root.path().join("widgets.db");
+    let store = store_sqlite::open(&store_sqlite::OpenConfig::sqlite(&path))
         .await
         .expect("migrated store");
     let dsn = format!("sqlite://{}", path.display());

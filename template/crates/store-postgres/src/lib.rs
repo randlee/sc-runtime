@@ -119,12 +119,12 @@ impl EngineStore for Store {
 /// # Examples
 ///
 /// ```no_run
-/// use {{project-name | replace: "-", "_"}}_store_postgres::{OpenConfig, open};
+/// use store_postgres::{OpenConfig, open};
 ///
-/// # async fn demo() -> Result<(), {{project-name | replace: "-", "_"}}_store_postgres::StoreError> {
+/// # async fn demo() -> Result<(), store_postgres::StoreError> {
 /// let store = open(&OpenConfig::postgres("postgres://localhost/widgets")).await?;
-/// let row = {{project-name | replace: "-", "_"}}_store_postgres::insert_widget(&store, "bolt").await?;
-/// let loaded = {{project-name | replace: "-", "_"}}_store_postgres::get_widget(&store, &row.id).await?;
+/// let row = store_postgres::insert_widget(&store, "bolt").await?;
+/// let loaded = store_postgres::get_widget(&store, &row.id).await?;
 /// assert!(loaded.is_some());
 /// # Ok(())
 /// # }
@@ -215,12 +215,12 @@ impl Store {
     /// # Examples
     ///
     /// ```no_run
-    /// use {{project-name | replace: "-", "_"}}_store_postgres::{OpenConfig, open};
+    /// use store_postgres::{OpenConfig, open};
     ///
-    /// # async fn demo() -> Result<(), {{project-name | replace: "-", "_"}}_store_postgres::StoreError> {
+    /// # async fn demo() -> Result<(), store_postgres::StoreError> {
     /// let store = open(&OpenConfig::postgres("postgres://localhost/widgets")).await?;
-    /// let row = {{project-name | replace: "-", "_"}}_store_postgres::insert_widget(&store, "bolt").await?;
-    /// let loaded = {{project-name | replace: "-", "_"}}_store_postgres::get_widget(&store, &row.id).await?;
+    /// let row = store_postgres::insert_widget(&store, "bolt").await?;
+    /// let loaded = store_postgres::get_widget(&store, &row.id).await?;
     /// assert!(loaded.is_some());
     /// # Ok(())
     /// # }
@@ -610,7 +610,7 @@ mod tests {
 
     #[tokio::test]
     async fn open_rejects_a_non_postgres_url() {
-        for url in ["{{project-name}}.db", "", "mysql://localhost/widgets"] {
+        for url in ["widgets.db", "", "mysql://localhost/widgets"] {
             let err = open(&OpenConfig::postgres(url)).await.expect_err("open");
             assert_eq!(err.code, StoreCode::Connection);
             assert!(err.to_string().starts_with("Connection:"));

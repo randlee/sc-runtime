@@ -124,6 +124,56 @@ class PrefixPackageTests(unittest.TestCase):
             hook.prefix_tree("my-app", dest)
             self.assertEqual(before, {p: p.read_text() for p in before})
 
+    def test_raw_sources_are_prefixed_only_in_generated_own_targets(self):
+        hook = prefix()
+        with tempfile.TemporaryDirectory() as tmp:
+            dest = Path(tmp)
+            for role in ("schema", "store-sqlite"):
+                crate = dest / "crates" / role
+                (crate / "src").mkdir(parents=True)
+                (crate / "tests/common").mkdir(parents=True)
+                lib = role.replace("-", "_")
+                (crate / "Cargo.toml").write_text(f'[package]\nname = "{role}"\n')
+                (crate / "src/lib.rs").write_text(
+                    f"//! use {lib}::Store;\nuse schema::Row;\n"
+                    'pub const PATH: &str = "widgets.db";\n'
+                )
+                (crate / "tests/check.rs").write_text(
+                    f"use {lib}::Store;\nmod common;\n"
+                )
+                (crate / "tests/common/mod.rs").write_text("use schema::Row;\n")
+            hook.prefix_tree("my-app", dest)
+            for role in ("schema", "store-sqlite"):
+                crate = dest / "crates" / role
+                lib = role.replace("-", "_")
+                source = (crate / "src/lib.rs").read_text()
+                self.assertIn(f"//! use my_app_{lib}::Store;", source)
+                self.assertIn("\nuse schema::Row;", source)
+                self.assertIn('"my-app.db"', source)
+                test = (crate / "tests/check.rs").read_text()
+                self.assertTrue(
+                    test.startswith(f"extern crate my_app_{lib} as {lib};\n")
+                )
+                self.assertIn(f"use {lib}::Store;", test)
+                self.assertEqual(
+                    (crate / "tests/common/mod.rs").read_text(), "use schema::Row;\n"
+                )
+            before = {p: p.read_text() for p in dest.rglob("*") if p.is_file()}
+            hook.prefix_tree("my-app", dest)
+            self.assertEqual(before, {p: p.read_text() for p in before})
+
+    def test_checkout_compiled_rust_is_liquid_free(self):
+        for role in (
+            "schema",
+            "store-sqlite",
+            "store-mysql",
+            "store-postgres",
+            "store-adaptor",
+        ):
+            for path in (ROOT / "template/crates" / role).rglob("*.rs"):
+                with self.subTest(path=path.relative_to(ROOT)):
+                    self.assertNotIn("{{", path.read_text(encoding="utf-8"))
+
     def test_two_store_render_is_one_adaptor_directory(self):
         hook = prefix()
         template = ROOT / "template" / "crates" / "store-adaptor"

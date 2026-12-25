@@ -50,7 +50,7 @@ impl TableFlags {
     /// use std::collections::BTreeMap;
     ///
     /// use schema::{EngineMembership, Membership};
-    /// use {{project-name | replace: "-", "_"}}_store_adaptor::TableFlags;
+    /// use store_adaptor::TableFlags;
     ///
     /// let mut only_in = BTreeMap::new();
     /// only_in.insert(
@@ -145,7 +145,7 @@ impl TableFlags {
 ///
 /// ```
 /// use schema::{RowRecord, TableName};
-/// use {{project-name | replace: "-", "_"}}_store_adaptor::Rollup;
+/// use store_adaptor::Rollup;
 ///
 /// struct CountRows;
 ///
@@ -210,7 +210,7 @@ pub trait Rollup {
 ///
 /// ```
 /// use schema::StoreCode;
-/// use {{project-name | replace: "-", "_"}}_store_adaptor::TableFlags;
+/// use store_adaptor::TableFlags;
 ///
 /// let flags = TableFlags {
 ///     sqlite_only: vec!["local_notes".to_owned()],

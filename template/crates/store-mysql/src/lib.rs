@@ -134,12 +134,12 @@ impl EngineStore for Store {
 /// # Examples
 ///
 /// ```no_run
-/// use {{project-name | replace: "-", "_"}}_store_mysql::{OpenConfig, open};
+/// use store_mysql::{OpenConfig, open};
 ///
-/// # async fn demo() -> Result<(), {{project-name | replace: "-", "_"}}_store_mysql::StoreError> {
+/// # async fn demo() -> Result<(), store_mysql::StoreError> {
 /// let store = open(&OpenConfig::mysql("mysql://localhost/widgets")).await?;
-/// let row = {{project-name | replace: "-", "_"}}_store_mysql::insert_widget(&store, "bolt").await?;
-/// let loaded = {{project-name | replace: "-", "_"}}_store_mysql::get_widget(&store, &row.id).await?;
+/// let row = store_mysql::insert_widget(&store, "bolt").await?;
+/// let loaded = store_mysql::get_widget(&store, &row.id).await?;
 /// assert!(loaded.is_some());
 /// # Ok(())
 /// # }
@@ -262,12 +262,12 @@ impl Store {
     /// # Examples
     ///
     /// ```no_run
-    /// use {{project-name | replace: "-", "_"}}_store_mysql::{OpenConfig, open};
+    /// use store_mysql::{OpenConfig, open};
     ///
-    /// # async fn demo() -> Result<(), {{project-name | replace: "-", "_"}}_store_mysql::StoreError> {
+    /// # async fn demo() -> Result<(), store_mysql::StoreError> {
     /// let store = open(&OpenConfig::mysql("mysql://localhost/widgets")).await?;
-    /// let row = {{project-name | replace: "-", "_"}}_store_mysql::insert_widget(&store, "bolt").await?;
-    /// let loaded = {{project-name | replace: "-", "_"}}_store_mysql::get_widget(&store, &row.id).await?;
+    /// let row = store_mysql::insert_widget(&store, "bolt").await?;
+    /// let loaded = store_mysql::get_widget(&store, &row.id).await?;
     /// assert!(loaded.is_some());
     /// # Ok(())
     /// # }
@@ -738,7 +738,7 @@ mod tests {
 
     #[tokio::test]
     async fn open_rejects_a_non_mysql_url() {
-        for url in ["{{project-name}}.db", "", "postgres://localhost/widgets"] {
+        for url in ["widgets.db", "", "postgres://localhost/widgets"] {
             let err = open(&OpenConfig::mysql(url)).await.expect_err("open");
             assert_eq!(err.code, StoreCode::Connection);
             assert!(err.to_string().starts_with("Connection:"));

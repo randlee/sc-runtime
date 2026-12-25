@@ -20,7 +20,7 @@
 //! # Examples
 //!
 //! ```
-//! use {{project-name | replace: "-", "_"}}_schema::{EngineStore, OpenConfig, RowRecord, StoreError, TableName};
+//! use schema::{EngineStore, OpenConfig, RowRecord, StoreError, TableName};
 //!
 //! struct MemoryStore {
 //!     rows: Vec<RowRecord>,
@@ -61,7 +61,7 @@
 //! A type that does not implement [`EngineStore`] cannot be used as one:
 //!
 //! ```compile_fail
-//! use {{project-name | replace: "-", "_"}}_schema::EngineStore;
+//! use schema::EngineStore;
 //!
 //! struct PathStore;
 //!
@@ -97,7 +97,7 @@ pub const STORE_NAME: &str = "widgets";
 /// that engine's constructor, and a database URL cannot be passed to SQLite
 /// without [`OpenConfig::sqlite`].
 ///
-/// * [`StoreTarget::SqlitePath`] is a filesystem path (for example `{{project-name}}.db`).
+/// * [`StoreTarget::SqlitePath`] is a filesystem path (for example `widgets.db`).
 ///   This template does not parse a `sqlite:` URL.
 /// * [`StoreTarget::PostgresUrl`] is a `postgres://` or `postgresql://` URL.
 /// * [`StoreTarget::MysqlUrl`] is a `mysql://` URL.
@@ -246,7 +246,7 @@ impl StoreCode {
 /// # Examples
 ///
 /// ```
-/// use {{project-name | replace: "-", "_"}}_schema::{StoreCode, StoreError};
+/// use schema::{StoreCode, StoreError};
 ///
 /// let err = StoreError::new(StoreCode::Unavailable, "sqlite pool acquire timed out");
 /// assert!(err.code.is_retryable());

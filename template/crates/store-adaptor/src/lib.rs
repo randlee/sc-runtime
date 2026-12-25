@@ -31,7 +31,7 @@
 //!
 //! ```
 //! use schema::{EngineStore, OpenConfig, RowRecord, StoreError, TableName};
-//! use {{project-name | replace: "-", "_"}}_store_adaptor::{Rollup, TableFlags, copy_shared_rows};
+//! use store_adaptor::{Rollup, TableFlags, copy_shared_rows};
 //!
 //! # struct Memory {
 //! #     rows: std::sync::Mutex<Vec<RowRecord>>,
