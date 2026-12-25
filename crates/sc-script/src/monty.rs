@@ -9,6 +9,7 @@ use tokio::time::Instant;
 use tokio_util::{sync::CancellationToken, task::TaskTracker};
 
 const MAX_JOB_TIMEOUT: Duration = Duration::from_secs(86_400);
+const MIN_JOB_TIMEOUT: Duration = Duration::from_millis(1);
 
 /// Runs script endpoints without adding host functions or spawning call tasks.
 pub struct MontyRunner {
@@ -91,7 +92,7 @@ impl MontyRunner {
             return Err(ScriptError::Cancelled);
         }
         // Preserve sub-millisecond endpoint behavior before source reading.
-        if ep.timeout < Duration::from_millis(1) {
+        if ep.timeout < MIN_JOB_TIMEOUT {
             return Err(ScriptError::Timeout);
         }
         let timeout = ep.timeout.min(MAX_JOB_TIMEOUT);
@@ -113,7 +114,7 @@ impl MontyRunner {
             },
         };
         let remaining = deadline.saturating_duration_since(Instant::now());
-        if remaining.is_zero() {
+        if remaining < MIN_JOB_TIMEOUT {
             return Err(ScriptError::Timeout);
         }
         let job = Job {
@@ -220,5 +221,35 @@ mod deadline_tests {
         tokio::time::advance(Duration::from_secs(10)).await;
         assert!(matches!(invocation.await, Err(ScriptError::Timeout)));
         assert!(dropped.load(Ordering::SeqCst));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn source_read_leaving_less_than_minimum_budget_times_out() {
+        let (source_started, mut source_started_rx) = oneshot::channel();
+        let (source_tx, source_rx) = oneshot::channel();
+        let runner = MontyRunner::new(MontyInvoker::new(Default::default()));
+        let endpoint = ScriptEndpoint::new(
+            OpName::new("example.script").unwrap(),
+            Script::Monty(PathBuf::new()),
+        )
+        .timeout(Duration::from_secs(30));
+        let source_read = async move {
+            let _ = source_started.send(());
+            source_rx.await.map_err(|_| ScriptError::Cancelled)
+        };
+        let invocation =
+            runner.run_with_source(&endpoint, json!({}), CancellationToken::new(), source_read);
+        tokio::pin!(invocation);
+        tokio::select! {
+            biased;
+            result = &mut invocation => panic!("call ended before source was supplied: {result:?}"),
+            started = &mut source_started_rx => assert!(started.is_ok()),
+        }
+        tokio::time::advance(
+            Duration::from_secs(29) + Duration::from_millis(999) + Duration::from_micros(999),
+        )
+        .await;
+        source_tx.send("input".into()).unwrap();
+        assert!(matches!(invocation.await, Err(ScriptError::Timeout)));
     }
 }
