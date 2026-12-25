@@ -35,14 +35,14 @@ h = "runs"
 crate = "monty-invoke"
 # independent = 413; sc-lint counts one test-only continuation
 baseline = 414
-target = 480
+target = 580  # pyr ruling run-phase-l.13 (2026-12-25)
 frozen = true
 
 [[reduce]]
 crate = "sc-command"
 # independent = 761; independent count includes excluded data-only constants
 baseline = 740
-target = 900
+target = 950  # pyr ruling run-phase-l.33 (2026-12-25)
 frozen = true
 
 [[reduce]]
