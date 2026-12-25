@@ -45,6 +45,10 @@ name = "clippy-sc-config-all-features"
 command = ["cargo", "clippy", "-p", "sc-config", "--all-features", "--all-targets", "--", "-D", "warnings", "-D", "clippy::await_holding_lock"]
 
 [[tool.sc-lint.lint]]
+name = "clippy-sc-script-python"
+command = ["cargo", "clippy", "-p", "sc-script", "--features", "python", "--all-targets", "--", "-D", "warnings", "-D", "clippy::await_holding_lock"]
+
+[[tool.sc-lint.lint]]
 name = "sc-portability"
 command = ["sc-lint", "lint", "sc-portability", "--root", ".", "--config", "sc-lint.toml"]
 
@@ -88,7 +92,7 @@ command = ["bash", "-lc", "set -e; tree=$(cargo tree -p sc-script -e normal --pr
 # Fast boundary-only pass while leaf crates land (a-2..a-4).
 gates = ["boundary", "production-tool-boundary", "observability-boundary", "line-counts", "crate-budgets"]
 # Full maintainer gate once the workspace exists (a-5+).
-full = ["boundary", "production-tool-boundary", "observability-boundary", "line-counts", "crate-budgets", "fmt", "clippy", "clippy-sc-config-all-features", "sc-portability", "sc-runtime", "function-length", "identity-literals", "compatibility", "adr-run-0011", "xwin-check", "sc-script-tree"]
+full = ["boundary", "production-tool-boundary", "observability-boundary", "line-counts", "crate-budgets", "fmt", "clippy", "clippy-sc-config-all-features", "clippy-sc-script-python", "sc-portability", "sc-runtime", "function-length", "identity-literals", "compatibility", "adr-run-0011", "xwin-check", "sc-script-tree"]
 # Nightly only (.github/workflows/nightly.yml); PR CI keeps xwin-check.
 nightly = ["xwin-clippy"]
 

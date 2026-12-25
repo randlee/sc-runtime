@@ -55,9 +55,7 @@ impl PythonRunner {
                             Err(_) => return,
                         };
                         let Ok(work) = work else { return };
-                        let result = run(&work, connect.as_deref());
-                        drop(work.slot);
-                        let _ = work.reply.send(result);
+                        execute_work(work, connect.as_deref());
                     }
                 })
                 .map_err(|error| script_error(error.to_string()))?;
@@ -78,10 +76,7 @@ impl PythonRunner {
             .slots
             .clone()
             .try_acquire_owned()
-            .map_err(|error| match error {
-                tokio::sync::TryAcquireError::NoPermits => ScriptError::Busy,
-                tokio::sync::TryAcquireError::Closed => ScriptError::ShutDown,
-            })?;
+            .map_err(|_| ScriptError::Busy)?;
         let Script::Python(path) = &ep.script else {
             return Err(script_error("endpoint is not a Python script"));
         };
@@ -109,6 +104,9 @@ impl PythonRunner {
         cancel: CancellationToken,
     ) -> Result<Value, ScriptError> {
         let deadline = tokio::time::Instant::now().checked_add(ep.timeout);
+        if deadline.is_some_and(|deadline| deadline <= tokio::time::Instant::now()) {
+            return Err(ScriptError::Timeout);
+        }
         let result = wait(self.submit(ep, input, objects)?, cancel);
         match deadline {
             Some(deadline) => tokio::time::timeout_at(deadline, result)
@@ -151,6 +149,15 @@ fn script_error(message: impl Into<String>) -> ScriptError {
     ScriptError::Script {
         message: message.into(),
     }
+}
+
+fn execute_work(work: Work, connect: Option<&Py<PyAny>>) {
+    if work.reply.is_closed() {
+        return;
+    }
+    let result = run(&work, connect);
+    drop(work.slot);
+    let _ = work.reply.send(result);
 }
 
 fn run(work: &Work, connect: Option<&Py<PyAny>>) -> Result<Value, ScriptError> {
@@ -201,4 +208,48 @@ fn run(work: &Work, connect: Option<&Py<PyAny>>) -> Result<Value, ScriptError> {
         cleanup.map_err(|error| script_error(error.to_string()))?;
         serde_json::from_str(&encoded).map_err(|error| script_error(error.to_string()))
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    #[pyclass]
+    struct Marker(Arc<AtomicBool>);
+
+    #[pymethods]
+    impl Marker {
+        fn notify(&self) {
+            self.0.store(true, Ordering::SeqCst);
+        }
+    }
+
+    #[test]
+    fn abandoned_work_does_not_run_and_releases_its_slot() {
+        let called = Arc::new(AtomicBool::new(false));
+        let objects = Python::attach(|py| {
+            let objects = PyDict::new(py);
+            objects
+                .set_item("signal", Py::new(py, Marker(called.clone())).unwrap())
+                .unwrap();
+            objects.unbind()
+        });
+        let slots = Arc::new(Semaphore::new(1));
+        let slot = slots.clone().try_acquire_owned().unwrap();
+        let (reply, receiver) = oneshot::channel();
+        drop(receiver);
+        let work = Work {
+            path: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/python/marker.py"),
+            access: "read-only",
+            timeout: 1.0,
+            input: serde_json::json!({}),
+            objects,
+            slot,
+            reply,
+        };
+        execute_work(work, None);
+        assert!(!called.load(Ordering::SeqCst));
+        assert_eq!(slots.available_permits(), 1);
+    }
 }

@@ -594,3 +594,59 @@ def cleanup(): os.unlink(path)
         module.call_method0("cleanup").unwrap();
     });
 }
+
+#[tokio::test]
+async fn overflowing_timeout_allows_a_successful_call() {
+    let ep = endpoint("error.py").timeout(std::time::Duration::MAX);
+    let value = guarded(runner(1, None).call(
+        &ep,
+        json!({"mode": "ok"}),
+        objects(),
+        CancellationToken::new(),
+    ))
+    .await
+    .unwrap();
+    assert_eq!(value, json!({"ok": true}));
+}
+
+#[tokio::test]
+async fn zero_timeout_returns_timeout_before_starting_work() {
+    let ep = endpoint("error.py").timeout(std::time::Duration::ZERO);
+    assert!(matches!(
+        runner(1, None)
+            .call(
+                &ep,
+                json!({"mode": "ok"}),
+                objects(),
+                CancellationToken::new()
+            )
+            .await,
+        Err(ScriptError::Timeout)
+    ));
+}
+
+#[tokio::test(start_paused = true)]
+async fn call_timeout_keeps_worker_slot_until_script_finishes() {
+    use std::future::Future;
+    use std::task::{Context, Poll, Waker};
+    let runner = runner(1, None);
+    let (gate_objects, entered, release) = gated_objects();
+    let ep = endpoint("gate.py").timeout(std::time::Duration::from_secs(10));
+    let mut call = Box::pin(runner.call(&ep, json!({}), gate_objects, CancellationToken::new()));
+    let mut context = Context::from_waker(Waker::noop());
+    assert!(matches!(call.as_mut().poll(&mut context), Poll::Pending));
+    let (started_tx, started_rx) = mpsc::channel();
+    std::thread::spawn(move || {
+        let _ = started_tx.send(entered.blocking_recv());
+    });
+    started_rx.recv_timeout(HANG_GUARD).unwrap().unwrap();
+    tokio::time::advance(std::time::Duration::from_secs(10)).await;
+    assert!(matches!(call.await, Err(ScriptError::Timeout)));
+    assert!(matches!(
+        runner
+            .call(&ep, json!({}), objects(), CancellationToken::new())
+            .await,
+        Err(ScriptError::Busy)
+    ));
+    release.send(()).unwrap();
+}
