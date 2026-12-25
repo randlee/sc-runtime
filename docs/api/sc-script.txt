@@ -1,0 +1,37 @@
+pub mod sc_script
+pub use sc_script::pyo3
+pub mod sc_script::monty
+pub struct sc_script::monty::MontyRunner
+impl sc_script::monty::MontyRunner
+pub async fn sc_script::monty::MontyRunner::call(&self, &sc_script::ScriptEndpoint, serde_json::value::Value, tokio_util::sync::cancellation_token::CancellationToken) -> core::result::Result<serde_json::value::Value, sc_script::ScriptError>
+pub fn sc_script::monty::MontyRunner::new(monty_invoke::MontyInvoker) -> Self
+pub async fn sc_script::monty::MontyRunner::shutdown(&self)
+pub mod sc_script::python
+pub struct sc_script::python::PythonRunner
+impl sc_script::python::PythonRunner
+pub async fn sc_script::python::PythonRunner::call(&self, &sc_script::ScriptEndpoint, serde_json::value::Value, pyo3::instance::Py<pyo3::types::dict::PyDict>, tokio_util::sync::cancellation_token::CancellationToken) -> core::result::Result<serde_json::value::Value, sc_script::ScriptError>
+pub async fn sc_script::python::PythonRunner::call_until(&self, &sc_script::ScriptEndpoint, serde_json::value::Value, pyo3::instance::Py<pyo3::types::dict::PyDict>, tokio_util::sync::cancellation_token::CancellationToken, impl core::future::future::Future<Output = ()>) -> core::result::Result<serde_json::value::Value, sc_script::ScriptError>
+pub fn sc_script::python::PythonRunner::new(core::num::nonzero::NonZeroUsize, core::option::Option<pyo3::instance::Py<pyo3::types::any::PyAny>>) -> core::result::Result<Self, sc_script::ScriptError>
+#[non_exhaustive] pub enum sc_script::Script
+pub sc_script::Script::Monty(std::path::PathBuf)
+pub sc_script::Script::Python(std::path::PathBuf)
+#[non_exhaustive] pub enum sc_script::ScriptError
+pub sc_script::ScriptError::Busy
+pub sc_script::ScriptError::Cancelled
+pub sc_script::ScriptError::Script
+pub sc_script::ScriptError::Script::message: alloc::string::String
+pub sc_script::ScriptError::ShutDown
+pub sc_script::ScriptError::Source
+pub sc_script::ScriptError::Source::message: alloc::string::String
+pub sc_script::ScriptError::Source::path: alloc::string::String
+pub sc_script::ScriptError::Timeout
+pub struct sc_script::ScriptEndpoint
+pub sc_script::ScriptEndpoint::access: sc_command::access::AccessMode
+pub sc_script::ScriptEndpoint::name: sc_command::op_name::OpName
+pub sc_script::ScriptEndpoint::script: sc_script::Script
+pub sc_script::ScriptEndpoint::timeout: core::time::Duration
+impl sc_script::ScriptEndpoint
+pub fn sc_script::ScriptEndpoint::access(self, sc_command::access::AccessMode) -> Self
+pub fn sc_script::ScriptEndpoint::new(sc_command::op_name::OpName, sc_script::Script) -> Self
+pub fn sc_script::ScriptEndpoint::timeout(self, core::time::Duration) -> Self
+pub const sc_script::DEFAULT_TIMEOUT: core::time::Duration

@@ -5,6 +5,7 @@ use std::{path::PathBuf, time::Duration};
 pub const DEFAULT_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// The language and source path of an application script.
+#[non_exhaustive]
 #[derive(Clone, Debug)]
 pub enum Script {
     Monty(PathBuf),

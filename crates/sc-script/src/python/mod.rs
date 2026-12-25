@@ -107,7 +107,7 @@ impl PythonRunner {
         if deadline.is_some_and(|deadline| deadline <= tokio::time::Instant::now()) {
             return Err(ScriptError::Timeout);
         }
-        let result = wait(self.submit(ep, input, objects)?, cancel);
+        let result = self.call_until(ep, input, objects, cancel, std::future::pending());
         match deadline {
             Some(deadline) => tokio::time::timeout_at(deadline, result)
                 .await
@@ -116,7 +116,8 @@ impl PythonRunner {
         }
     }
 
-    /// Calls an endpoint with a caller-controlled deadline future.
+    /// Calls a Python endpoint, ending with [`ScriptError::Timeout`] when the
+    /// deadline completes first; `call()` is `call_until` with the endpoint timeout.
     pub async fn call_until(
         &self,
         ep: &ScriptEndpoint,
