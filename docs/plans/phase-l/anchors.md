@@ -58,7 +58,9 @@ A consumer can prototype an endpoint in Python or Monty and later rewrite it in 
 
 Rand, 2026-12-23
 
-## ANC-008 (decision, locked)
+## ANC-008 (decision, retired)
+
+Retired 2026-12-25: replaced by ANC-023.
 
 Python endpoints can run either as a process per call or on a worker pool; Python is never embedded in the daemon process.
 
@@ -66,7 +68,9 @@ Python endpoints can run either as a process per call or on a worker pool; Pytho
 
 Rand, 2026-12-23
 
-## ANC-009 (requirement, locked)
+## ANC-009 (requirement, retired)
+
+Retired 2026-12-25: replaced by ANC-024.
 
 The Python environment is under the consumer's control, with uv as the default.
 
@@ -74,7 +78,9 @@ The Python environment is under the consumer's control, with uv as the default.
 
 Rand, 2026-12-23
 
-## ANC-010 (decision, locked)
+## ANC-010 (decision, retired)
+
+Retired 2026-12-25: replaced by ANC-025.
 
 Phase-l delivers both a scaffolded Python helper and a consumer-built wheel that lets Python call the consumer's Rust code, unless the wheel proves to need a lot of additional work.
 
@@ -98,7 +104,9 @@ A script selects a database by its configured store name.
 
 Rand, 2026-12-23
 
-## ANC-013 (requirement, locked)
+## ANC-013 (requirement, retired)
+
+Retired 2026-12-25: dropped by owner recut 2 (Rand 2026-12-24); retirement locked by Rand 2026-12-25 (run-yjmg).
 
 Each script endpoint declares config access as none, read-only or read-write.
 
@@ -106,7 +114,9 @@ Each script endpoint declares config access as none, read-only or read-write.
 
 Rand, 2026-12-23
 
-## ANC-014 (requirement, locked)
+## ANC-014 (requirement, retired)
+
+Retired 2026-12-25: dropped by owner recut 2 (Rand 2026-12-24); retirement locked by Rand 2026-12-25 (run-yjmg).
 
 Script endpoints support hot reload.
 
@@ -114,7 +124,9 @@ Script endpoints support hot reload.
 
 Rand, 2026-12-23
 
-## ANC-015 (requirement, locked)
+## ANC-015 (requirement, retired)
+
+Retired 2026-12-25: replaced by ANC-026.
 
 Each endpoint's concurrent-call limit is adjustable by the consumer.
 
@@ -162,7 +174,9 @@ Every script-endpoint capability, example and test aid is delivered for both Mon
 
 Rand, 2026-12-23
 
-## ANC-021 (requirement, locked)
+## ANC-021 (requirement, retired)
+
+Retired 2026-12-25: replaced by ANC-027.
 
 Each script endpoint is marked read-only or read-write; the host enforces the mark on store and config access for Monty and Python alike, Python worker pools are separated by mark, and the mark is exposed on CLI, HTTP and MCP so a later session layer can enforce reader and editor roles.
 
@@ -177,3 +191,43 @@ Reader and editor login, sessions and authentication on HTTP and MCP are a later
 > Auth is later phase.
 
 Rand, 2026-12-23
+
+## ANC-023 (directive, locked)
+
+Python endpoints run embedded in the daemon process through pyo3, on one pool of blocking threads whose size the application sets; a call made when every thread is busy fails at once. Python scripts are trusted code like the app's Rust code; untrusted scripts use Monty. In the generated template, embedded Python is an opt-in python feature, off by default.
+
+> lock
+
+Rand, 2026-12-25. Replaces ANC-008; owner rulings 2026-12-24 recorded in ADR-RUN-0034 (run-yjmg).
+
+## ANC-024 (directive, locked)
+
+Python uses the interpreter the daemon is built against; sc-script sets no version floor and requires no uv, maturin or wheel. The template CI tests on free-threaded CPython 3.14t.
+
+> lock
+
+Rand, 2026-12-25. Replaces ANC-009; owner rulings 2026-12-24 recorded in ADR-RUN-0034 (run-yjmg).
+
+## ANC-025 (directive, locked)
+
+Phase-l delivers a scaffolded Python example endpoint with pytest tests; there is no consumer-built wheel, because embedded Python reaches the app's objects directly.
+
+> lock
+
+Rand, 2026-12-25. Replaces ANC-010; owner rulings 2026-12-24 recorded in ADR-RUN-0034 (run-yjmg).
+
+## ANC-026 (directive, locked)
+
+The application sets the size of the one Python thread pool shared by all Python endpoints; there are no per-endpoint concurrency caps.
+
+> lock
+
+Rand, 2026-12-25. Replaces ANC-015; owner rulings 2026-12-24 recorded in ADR-RUN-0034 (run-yjmg).
+
+## ANC-027 (directive, locked)
+
+A read-only endpoint gets a read-only connection from the application, and the database server refuses writes; sc-script parses no SQL and makes no access checks.
+
+> lock
+
+Rand, 2026-12-25. Replaces ANC-021; owner rulings 2026-12-24 recorded in ADR-RUN-0034 (run-yjmg).

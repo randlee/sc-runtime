@@ -97,7 +97,16 @@
       "stated_by": "Rand",
       "stated_at": "2026-12-23",
       "context": "Rand to pyr@run, phase-l intake discussion",
-      "status": "locked"
+      "status": "retired",
+      "version": 2,
+      "history": [
+        {
+          "at": "2026-12-25T21:57:34+00:00",
+          "event": "retired",
+          "replaced_by": "ANC-023",
+          "reason": "Replaced by owner ruling (Rand 2026-12-24, ADR-RUN-0034); new text locked by Rand 2026-12-25 (run-yjmg)."
+        }
+      ]
     },
     {
       "id": "ANC-009",
@@ -109,7 +118,16 @@
       "stated_by": "Rand",
       "stated_at": "2026-12-23",
       "context": "Rand to pyr@run, phase-l intake discussion",
-      "status": "locked"
+      "status": "retired",
+      "version": 2,
+      "history": [
+        {
+          "at": "2026-12-25T21:57:34+00:00",
+          "event": "retired",
+          "replaced_by": "ANC-024",
+          "reason": "Replaced by owner ruling (Rand 2026-12-24, ADR-RUN-0034); new text locked by Rand 2026-12-25 (run-yjmg)."
+        }
+      ]
     },
     {
       "id": "ANC-010",
@@ -121,7 +139,16 @@
       "stated_by": "Rand",
       "stated_at": "2026-12-23",
       "context": "Rand to pyr@run, phase-l intake discussion",
-      "status": "locked"
+      "status": "retired",
+      "version": 2,
+      "history": [
+        {
+          "at": "2026-12-25T21:57:34+00:00",
+          "event": "retired",
+          "replaced_by": "ANC-025",
+          "reason": "Replaced by owner ruling (Rand 2026-12-24, ADR-RUN-0034); new text locked by Rand 2026-12-25 (run-yjmg)."
+        }
+      ]
     },
     {
       "id": "ANC-011",
@@ -157,7 +184,16 @@
       "stated_by": "Rand",
       "stated_at": "2026-12-23",
       "context": "Rand to pyr@run, phase-l intake discussion",
-      "status": "locked"
+      "status": "retired",
+      "version": 2,
+      "history": [
+        {
+          "at": "2026-12-25T21:57:35+00:00",
+          "event": "retired",
+          "replaced_by": null,
+          "reason": "Config access levels dropped by owner recut 2 (Rand 2026-12-24: 'you only need to define the calling api for monty. this is overspecified.'); config reaches scripts through app objects or host functions. Retirement locked by Rand 2026-12-25 (run-yjmg)."
+        }
+      ]
     },
     {
       "id": "ANC-014",
@@ -169,7 +205,16 @@
       "stated_by": "Rand",
       "stated_at": "2026-12-23",
       "context": "Rand to pyr@run, phase-l intake discussion",
-      "status": "locked"
+      "status": "retired",
+      "version": 2,
+      "history": [
+        {
+          "at": "2026-12-25T21:57:35+00:00",
+          "event": "retired",
+          "replaced_by": null,
+          "reason": "Hot reload dropped from phase l by owner recut 2 (Rand 2026-12-24). Retirement locked by Rand 2026-12-25 (run-yjmg)."
+        }
+      ]
     },
     {
       "id": "ANC-015",
@@ -181,7 +226,16 @@
       "stated_by": "Rand",
       "stated_at": "2026-12-23",
       "context": "Rand to pyr@run, phase-l intake discussion",
-      "status": "locked"
+      "status": "retired",
+      "version": 2,
+      "history": [
+        {
+          "at": "2026-12-25T21:57:35+00:00",
+          "event": "retired",
+          "replaced_by": "ANC-026",
+          "reason": "Replaced by owner ruling (Rand 2026-12-24, ADR-RUN-0034); new text locked by Rand 2026-12-25 (run-yjmg)."
+        }
+      ]
     },
     {
       "id": "ANC-016",
@@ -253,7 +307,16 @@
       "stated_by": "Rand",
       "stated_at": "2026-12-23",
       "context": "Rand to pyr@run, phase-l intake discussion",
-      "status": "locked"
+      "status": "retired",
+      "version": 2,
+      "history": [
+        {
+          "at": "2026-12-25T21:57:35+00:00",
+          "event": "retired",
+          "replaced_by": "ANC-027",
+          "reason": "Replaced by owner ruling (Rand 2026-12-24, ADR-RUN-0034); new text locked by Rand 2026-12-25 (run-yjmg)."
+        }
+      ]
     },
     {
       "id": "ANC-022",
@@ -266,6 +329,176 @@
       "stated_at": "2026-12-23",
       "context": "Rand to pyr@run, phase-l intake discussion",
       "status": "locked"
+    },
+    {
+      "id": "ANC-023",
+      "source_type": "ANC",
+      "source_ref": null,
+      "statement": "Python endpoints run embedded in the daemon process through pyo3, on one pool of blocking threads whose size the application sets; a call made when every thread is busy fails at once. Python scripts are trusted code like the app's Rust code; untrusted scripts use Monty. In the generated template, embedded Python is an opt-in python feature, off by default.",
+      "quote": "lock",
+      "kind": "directive",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-25",
+      "context": "Rand to pyr@run 2026-12-25: 'lock' on the run-yjmg draft; owner rulings 2026-12-24 recorded in ADR-RUN-0034",
+      "summary": "",
+      "scope": "",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      },
+      "question_overrides": {},
+      "version": 1,
+      "status": "locked",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-25T21:57:34+00:00",
+          "event": "created",
+          "status": "locked"
+        }
+      ]
+    },
+    {
+      "id": "ANC-024",
+      "source_type": "ANC",
+      "source_ref": null,
+      "statement": "Python uses the interpreter the daemon is built against; sc-script sets no version floor and requires no uv, maturin or wheel. The template CI tests on free-threaded CPython 3.14t.",
+      "quote": "lock",
+      "kind": "directive",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-25",
+      "context": "Rand to pyr@run 2026-12-25: 'lock' on the run-yjmg draft; owner rulings 2026-12-24 recorded in ADR-RUN-0034",
+      "summary": "",
+      "scope": "",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      },
+      "question_overrides": {},
+      "version": 1,
+      "status": "locked",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-25T21:57:34+00:00",
+          "event": "created",
+          "status": "locked"
+        }
+      ]
+    },
+    {
+      "id": "ANC-025",
+      "source_type": "ANC",
+      "source_ref": null,
+      "statement": "Phase-l delivers a scaffolded Python example endpoint with pytest tests; there is no consumer-built wheel, because embedded Python reaches the app's objects directly.",
+      "quote": "lock",
+      "kind": "directive",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-25",
+      "context": "Rand to pyr@run 2026-12-25: 'lock' on the run-yjmg draft; owner rulings 2026-12-24 recorded in ADR-RUN-0034",
+      "summary": "",
+      "scope": "",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      },
+      "question_overrides": {},
+      "version": 1,
+      "status": "locked",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-25T21:57:34+00:00",
+          "event": "created",
+          "status": "locked"
+        }
+      ]
+    },
+    {
+      "id": "ANC-026",
+      "source_type": "ANC",
+      "source_ref": null,
+      "statement": "The application sets the size of the one Python thread pool shared by all Python endpoints; there are no per-endpoint concurrency caps.",
+      "quote": "lock",
+      "kind": "directive",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-25",
+      "context": "Rand to pyr@run 2026-12-25: 'lock' on the run-yjmg draft; owner rulings 2026-12-24 recorded in ADR-RUN-0034",
+      "summary": "",
+      "scope": "",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      },
+      "question_overrides": {},
+      "version": 1,
+      "status": "locked",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-25T21:57:34+00:00",
+          "event": "created",
+          "status": "locked"
+        }
+      ]
+    },
+    {
+      "id": "ANC-027",
+      "source_type": "ANC",
+      "source_ref": null,
+      "statement": "A read-only endpoint gets a read-only connection from the application, and the database server refuses writes; sc-script parses no SQL and makes no access checks.",
+      "quote": "lock",
+      "kind": "directive",
+      "stated_by": "Rand",
+      "stated_at": "2026-12-25",
+      "context": "Rand to pyr@run 2026-12-25: 'lock' on the run-yjmg draft; owner rulings 2026-12-24 recorded in ADR-RUN-0034",
+      "summary": "",
+      "scope": "",
+      "deterministic_check": "",
+      "fixtures": {
+        "pass": [],
+        "fail": []
+      },
+      "question_overrides": {},
+      "version": 1,
+      "status": "locked",
+      "promoted_to": null,
+      "beads": {
+        "anchor": null,
+        "plan_questions": null,
+        "dev_questions": null
+      },
+      "history": [
+        {
+          "at": "2026-12-25T21:57:35+00:00",
+          "event": "created",
+          "status": "locked"
+        }
+      ]
     }
   ]
 }
