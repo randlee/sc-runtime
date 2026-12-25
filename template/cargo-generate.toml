@@ -25,6 +25,7 @@ ignore = [
     # Consumers resolve their own selected application graph.
     "Cargo.lock",
     "config/cron.schema.json",
+    "tools/bin",
 ]
 
 [hooks]
