@@ -19,6 +19,8 @@ use tokio_util::sync::CancellationToken;
 pub struct AppObjects {
     pub cache: Arc<AtomicU64>,
     pub config: Value,
+    /// Script directory resolved by the application at startup.
+    pub directory: PathBuf,
     pub logger: SharedCanonicalLog,
     pub database: Option<PathBuf>,
     pub store_read: Option<AsyncHostFn>,
@@ -54,13 +56,8 @@ impl Scripts {
             })
             .map_err(script_error)?
             .with_async_host_fn("log", move |_, message| {
-                let result = log(&logger, message.as_str().unwrap_or_default()).map_err(|error| {
-                    InvokeError {
-                        kind: ErrorKind::Panicked,
-                        message: error.to_string(),
-                    }
-                });
-                Box::pin(async move { result.map(|()| Value::Null) })
+                let result = log_message(&logger, &message);
+                Box::pin(async move { result })
             })
             .map_err(script_error)?;
         if let Some(reader) = app.store_read.clone() {
@@ -94,7 +91,7 @@ impl Scripts {
     pub async fn monty_example(&self, req: ScriptExampleReq) -> Result<ScriptExampleResp, OpError> {
         let endpoint = ScriptEndpoint::new(
             SCRIPT_MONTY_EXAMPLE,
-            Script::Monty(source(&self.app.config, "monty_example.mty").map_err(op_error)?),
+            Script::Monty(self.app.directory.join("monty_example.mty")),
         );
         let result = self
             .monty
@@ -116,7 +113,7 @@ impl Scripts {
         let objects = python::objects(&self.app).map_err(op_error)?;
         let endpoint = ScriptEndpoint::new(
             SCRIPT_PYTHON_EXAMPLE,
-            Script::Python(source(&self.app.config, "python_example.py").map_err(op_error)?),
+            Script::Python(self.app.directory.join("python_example.py")),
         );
         let result = self
             .python
@@ -136,15 +133,35 @@ impl Scripts {
     }
 }
 
-fn source(config: &Value, name: &str) -> std::io::Result<PathBuf> {
-    let current = std::env::current_dir()?;
-    let root = current
-        .ancestors()
-        .find(|root| root.join("config/default.json").is_file())
-        .unwrap_or(&current);
-    Ok(root
-        .join(config["directory"].as_str().unwrap_or("scripts"))
-        .join(name))
+{% if db != "none" %}
+pub(super) fn store_count<S: schema::EngineStore + Clone + 'static>(store: S) -> AsyncHostFn {
+    Arc::new(move |_, _| {
+        let store = store.clone();
+        Box::pin(async move {
+            store
+                .read_rows(&schema::TableName::widgets())
+                .await
+                .map(|rows| json!(rows.len()))
+                .map_err(host_error)
+        })
+    })
+}
+{% endif %}
+
+fn host_error(error: impl std::fmt::Display) -> InvokeError {
+    InvokeError {
+        kind: ErrorKind::Panicked,
+        message: error.to_string(),
+    }
+}
+
+fn log_message(logger: &SharedCanonicalLog, message: &Value) -> Result<Value, InvokeError> {
+    let message = message.as_str().ok_or_else(|| InvokeError {
+        kind: ErrorKind::InvalidSpec,
+        message: "log requires a string argument".into(),
+    })?;
+    log(logger, message).map_err(host_error)?;
+    Ok(Value::Null)
 }
 
 fn log(logger: &SharedCanonicalLog, message: &str) -> Result<(), ScriptError> {
@@ -245,5 +262,20 @@ mod python {
         module.setattr("database", path.to_string_lossy().as_ref())?;
         Ok(module.getattr("connect")?.unbind())
     }).map_err(script_error)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use sc_command::observability::NoopCanonicalLog;
+
+    #[test]
+    fn log_requires_a_string_argument() {
+        let logger: SharedCanonicalLog = Arc::new(NoopCanonicalLog::named_or_default("test"));
+        let error = log_message(&logger, &json!(42)).unwrap_err();
+        assert_eq!(error.kind, ErrorKind::InvalidSpec);
+        assert!(error.message.contains("string"));
+        assert_eq!(log_message(&logger, &json!("hello")).unwrap(), Value::Null);
     }
 }
