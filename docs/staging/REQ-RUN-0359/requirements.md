@@ -1,9 +1,9 @@
 # Requirement: Template option `mcp` renders or omits the MCP files
 
 **Status:** Active  
-**Version:** 1.0.0  
+**Version:** 1.1.0
 **Created:** 2026-12-19  
-**Last Updated:** 2026-12-19  
+**Last Updated:** 2026-12-23
 **Owner:** Rand Lee  
 
 ---
@@ -19,12 +19,14 @@ Split from REQ-RUN-0303 item 1 (2026-12-19, phase-j). REQ-RUN-0401 owns the `mcp
 **MUST statements:**
 
 - The generated project MUST contain `crates/daemon/src/mcp.rs` if and only if `mcp` is `true`.
-- The `crates/daemon/src/main.rs` of the generated project MUST contain the `mod mcp;` line if and only if `mcp` is `true`.
+- The `crates/daemon/src/lib.rs` of the generated project MUST contain the `pub mod mcp;` line if and only if `mcp` is `true`.
 - The `crates/daemon/src/main.rs` of the generated project MUST contain a `.mcp(...)` call if and only if `mcp` is `true`.
 
 ### Rationale
 
 A project generated without MCP carries no MCP module and no MCP registration, so it compiles without the MCP code path.
+
+Amended 2026-12-23 in phase-l (architect ruling): the module line is `pub mod mcp;` in `crates/daemon/src/lib.rs`, where the shipped template has it (`template/crates/daemon/src/lib.rs:6`), matching REQ-RUN-0304.
 
 ### Success Criteria
 

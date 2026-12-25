@@ -1,0 +1,60 @@
+# Phase-l plan (hexide-bd-planning, mode --lite). The plan itself lives in beads
+# under the phase epic; this file names the roles and inputs the tools read.
+phase = "l"
+epic = "run-phase-l"
+mode = "lite"
+team = "run"
+phase-lead = "run-lead"
+architect = "pyr"
+reviewer = "pyr"
+quality = "run-qa"
+integration_branch = "integrate/phase-l"
+base = "develop"
+ceiling = "aggressive"
+final_mode = "conservative"
+intent = "docs/plans/phase-l/intent.md"
+anchors = "docs/plans/phase-l/anchors.json"
+feature = "run-6e04"
+
+# Review mode per wave (Rand 15 Dec): aggressive first, normal between, conservative last.
+[waves]
+1 = { title = "foundations: monty-invoke async host fns, sc-command access mode, raw SQL on sqlx, wizard keys", review = "aggressive" }
+2 = { title = "sc-script contract (ScriptError, Script, ScriptEndpoint)", review = "aggressive" }
+3 = { title = "Monty runner and Python runner (connect(access, timeout); handle(input, conn, objects))", review = "normal" }
+4 = { title = "template script_endpoints: service handlers, daemon registers with add_with_access; Monty and Python examples", review = "conservative" }
+# wave 5 (consumer wheel) removed: Python is embedded with pyo3; no wheel (ADR-RUN-0034)
+
+# Level f = runl (luna), n = runt (terra), h = runs (sol); apyr takes any level.
+[devs]
+f = "runl"
+n = "runt"
+h = "runs"
+x = "apyr"
+
+[reduce]
+crates = ["sc-script"]
+targets = [820]  # entry in docs/plans/phase-j/plan.toml is added by sprint sc with the crate
+
+# ---------------------------------------------------------------------------
+# Skeleton (plan-skeleton, pyr). Laid out by crate, lowest layer first.
+# Evidence at origin/develop eb16238.
+#   sc-command   Ops::add<Req,Resp,H,Fut> registers one handler on CLI/HTTP/MCP
+#                (crates/sc-command/src/ops.rs:113); schema from Rust types.
+#   monty-invoke MontyInvoker::with_host_fn (crates/monty-invoke/src/lib.rs:46);
+#                compile cache keyed by sha256 of source (lib.rs:66-72), so
+#                content-hash hot reload needs only a re-read of the file;
+#                runs on spawn_blocking (src/async/mod.rs:41), so sync host fns
+#                may block_on async storage. No monty-invoke change found
+#                necessary (null result; wave-1 design re-checks).
+#   sc-invoke    one-shot ProcessInvoker/PythonInvoker; stays one-shot (ANC-017).
+#   sc-runtime-db-sqlite  SqlReader/SqlWriter (src/ports/body.rs:12,16): the raw
+#                SQL seam for custom queries in the same pipeline (ANC-011).
+#   sc-config-py pyo3/maturin cdylib + pytest + wheel checks: the precedent for
+#                the wave-4 consumer wheel (ANC-010).
+#   template     daemon already wires sc-observability (crates/daemon/src/
+#                observability.rs) and Monty/Python invokers for cron
+#                (crates/daemon/src/cron.rs:94-97); answers in cargo-generate.toml.
+# git log --diff-filter=D on the touched paths: no removed script-endpoint code.
+# ---------------------------------------------------------------------------
+
+# Records pass 1 rulings: docs/plans/phase-l/rulings-pass1.md (R1-R13).

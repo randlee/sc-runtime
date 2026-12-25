@@ -73,35 +73,40 @@ Monty hooks are the fast path; recompiling on every call wastes it. The cache be
 - [ ] A unit test in the crate makes two calls with the same source on one invoker and observes one compile.
 - [ ] A script that sets a global on its first call does not see it on the second call.
 
-## REQ-MINV-0003: Scripts call only registered host functions, which receive the call context
+## REQ-MINV-0003: Scripts call only registered host functions, which the invoker awaits without blocking
 
 **Status:** Proposed
-**Version:** 0.2.0
+**Version:** 0.4.0
 **Created:** 2026-12-06
-**Last Updated:** 2026-12-06
+**Last Updated:** 2026-12-24
 **Owner:** arch-ai
 
 ### Requirement Statement
 
+Amended 2026-12-23 (phase-l, architect ruling pyr 3; ADR-RUN-0034 decision 9, ruling R4): host functions are async, and the three `HostCtx` statements moved verbatim to REQ-MINV-0006.
+
 **MUST statements:**
 
-- A Monty script MUST be able to call a host function registered with `with_host_fn` by supplying its registered name and one JSON argument.
-- `MontyInvoker` MUST pass the invocation environment in `HostCtx` to the host function.
-- `MontyInvoker` MUST pass the invocation deadline in `HostCtx` to the host function.
-- `MontyInvoker` MUST pass the invocation cancellation token in `HostCtx` to the host function.
+- A Monty script MUST be able to call an async host function registered with `with_async_host_fn` by supplying its registered name and one JSON argument.
 - For a script call to a host function with no registered name, `MontyInvoker` MUST return `InvalidSpec` with the function name.
+- At a `FunctionCall`, `MontyInvoker` MUST await the host function outside the blocking worker.
+
+**MUST NOT statements:**
+
+- `MontyInvoker` MUST NOT call `block_on` to run a host function.
 
 ### Rationale
 
-Host functions the app registers give fast calls to other binaries and are denied by default (phase-h PRD section 2, Monty). Host functions are synchronous: one that blocks or starts a process must honour `deadline` and `cancel` itself, because monty-invoke cannot preempt it.
+Host functions the app registers give fast calls to other binaries and are denied by default (phase-h PRD section 2, Monty). Host functions are async (ADR-RUN-0034 decision 9, ruling R4): script endpoint host calls reach async storage code, and calling it with `block_on` would block a thread inside async code, which NFR-RUN-0002 and ADR-RUN-0011 forbid, so the invoker awaits the host function between Monty's start and resume steps instead, and resumes the script with its result. Amended 2026-12-24 (architect ruling pyr, plan gate run-phase-l.32): async host functions are registered with `with_async_host_fn`; sync host functions stay `with_host_fn`.
 
 ### Success Criteria
 
 **Acceptance Criteria:**
 
 - [ ] A registered `echo` returns its argument.
-- [ ] A registered host function sees the invocation's `env` and a deadline equal to the call start plus the job's timeout.
+- [ ] A registered async host function that awaits a `tokio::time::sleep` returns its value to the script.
 - [ ] Calling `rm` fails with `InvalidSpec`.
+- [ ] `grep -rn block_on` over the `monty-invoke` sources prints no line.
 
 ## REQ-MINV-0004: Monty jobs honour timeout and cancel
 
@@ -154,3 +159,31 @@ sc-cron and monty-invoke never depend on each other (phase-h PRD section 3).
 **Acceptance Criteria:**
 
 - [ ] `cargo tree -p monty-invoke --all-features` lists no `sc-cron`.
+
+## REQ-MINV-0006: Host functions receive the call context
+
+**Status:** Proposed
+**Version:** 0.1.0
+**Created:** 2026-12-23
+**Last Updated:** 2026-12-23
+**Owner:** arch-ai
+
+### Requirement Statement
+
+Split from REQ-MINV-0003 on 2026-12-23 (phase-l, architect ruling pyr 3); the three `HostCtx` statements and their acceptance criterion moved verbatim.
+
+**MUST statements:**
+
+- `MontyInvoker` MUST pass the invocation environment in `HostCtx` to the host function.
+- `MontyInvoker` MUST pass the invocation deadline in `HostCtx` to the host function.
+- `MontyInvoker` MUST pass the invocation cancellation token in `HostCtx` to the host function.
+
+### Rationale
+
+A host function that waits or starts a process must honour `deadline` and `cancel` itself, because monty-invoke cannot preempt it; it can only do so if it receives them (phase-h PRD section 2, Monty).
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A registered host function sees the invocation's `env` and a deadline equal to the call start plus the job's timeout.

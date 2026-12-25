@@ -31,17 +31,17 @@ Plan item 1 copies the atm-core SQLite implementation into a workspace crate.
 ## REQ-DBSQ-0021: Public surface
 
 **Status:** Proposed
-**Version:** 0.4.0
+**Version:** 0.5.0
 **Created:** 2026-12-04
-**Last Updated:** 2026-12-07
+**Last Updated:** 2026-12-24
 **Owner:** sc-runtime maintainers
 
 ### Requirement Statement
 
 **MUST statements:**
 
-- With the cargo feature `sync`, the set of crate-root exports of `sc-runtime-db-sqlite` MUST equal `SharedDb`, `SharedReadPoolConfig`, `SqliteObservability`, `SqliteObservabilityEvent`, `SqliteObservabilityOutcome`, `ReaderLaneMetricsSnapshot`, `ReaderLanesMetricsSnapshot`, `SqliteTx`, `SqlReader`, `SqlWriter` and the module `sync`.
-- Without the cargo feature `sync`, the set of crate-root exports of `sc-runtime-db-sqlite` MUST equal `SharedDb`, `SharedReadPoolConfig`, `SqliteObservability`, `SqliteObservabilityEvent`, `SqliteObservabilityOutcome`, `ReaderLaneMetricsSnapshot`, `ReaderLanesMetricsSnapshot`, `SqliteTx`, `SqlReader` and `SqlWriter`.
+- With the cargo feature `sync`, the set of crate-root exports of `sc-runtime-db-sqlite` MUST equal `SharedDb`, `SharedReadPoolConfig`, `SqliteObservability`, `SqliteObservabilityEvent`, `SqliteObservabilityOutcome`, `ReaderLaneMetricsSnapshot`, `ReaderLanesMetricsSnapshot`, `SqliteTx`, `SqlReader` and `SqlWriter` re-exported from `sc-storage`, and the module `sync`.
+- Without the cargo feature `sync`, the set of crate-root exports of `sc-runtime-db-sqlite` MUST equal `SharedDb`, `SharedReadPoolConfig`, `SqliteObservability`, `SqliteObservabilityEvent`, `SqliteObservabilityOutcome`, `ReaderLaneMetricsSnapshot`, `ReaderLanesMetricsSnapshot`, `SqliteTx`, and `SqlReader` and `SqlWriter` re-exported from `sc-storage`.
 
 ### Rationale
 
@@ -49,11 +49,13 @@ The SQLite adapter exposes the copied handle, pool configuration and observer ty
 
 Amended 2026-12-07 (owner ruling, phase-h design, ADR-RUN-0026): admits `SqliteTx`, `SqlReader`, `SqlWriter`, the `sync` module and the reader-lane metrics snapshots `ReaderLaneMetricsSnapshot` and `ReaderLanesMetricsSnapshot`.
 
+Amended 2026-12-24 (architect ruling, pyr, plan gate run-phase-l.32): `SqlReader` and `SqlWriter` are defined in `sc-storage` (REQ-STO-0107, ADR-RUN-0026 as amended) and stay in both export lists as the re-export `pub use sc_storage::{SqlReader, SqlWriter}`, so existing consumers do not break.
+
 ### Success Criteria
 
 **Acceptance Criteria:**
 
-- [ ] Without the cargo feature `sync`, the crate-root exports are exactly the ten named items.
+- [ ] Without the cargo feature `sync`, the crate-root exports are exactly the ten named items, and `SqlReader` and `SqlWriter` are the same traits as `sc_storage::SqlReader` and `sc_storage::SqlWriter`.
 - [ ] With the cargo feature `sync`, the crate-root exports are exactly the ten named items and the module `sync`.
 
 ## REQ-DBSQ-0022: Storage traits on SQLite

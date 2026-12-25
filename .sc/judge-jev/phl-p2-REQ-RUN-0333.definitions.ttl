@@ -1,0 +1,11 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d:  <urn:judge-jev:definition:phl-p2:> .
+@prefix a:  <urn:judge-jev:attachment:phl-p2:> .
+
+d:run0333-seam a jj:Definition ; jj:term "raw SQL seam" ;
+    jj:text "On SQLite, the `SqlReader` and `SqlWriter` methods of `sc-runtime-db-sqlite`: writes on the `SharedDb` transaction, reads inside `SharedDb::read_snapshot_async`. On Postgres and MySQL, the raw SQL methods of the `sc-runtime-db-sqlx` transaction handle (REQ-DBSX-0004)." ;
+    jj:source "owner ruling R2 (pyr, 2026-12-23); docs/sc-runtime-db-sqlite/architecture.md" ; jj:attachedTo a:run0333-seam-0333 .
+a:run0333-seam-0333 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0333> .
+
+a:run0333-cq a jj:Attachment ; jj:definition <urn:judge-jev:definition:phl-scr:custom-query> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0333> .
+a:run0333-raw a jj:Attachment ; jj:definition d:dbsx4-raw ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0333> .

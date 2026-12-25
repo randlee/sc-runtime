@@ -1,9 +1,9 @@
 # Requirement: Repository layout: one workspace and its library crates
 
 **Status:** Active  
-**Version:** 0.4.0  
+**Version:** 0.5.0
 **Created:** 2026-09-19  
-**Last Updated:** 2026-12-20  
+**Last Updated:** 2026-12-24
 **Owner:** Rand Lee  
 
 ---
@@ -14,7 +14,7 @@
 
 ### Requirement Statement
 
-Member table. Amended 2026-10-25 ([ADR-RUN-0012](../../architecture.md)) and in phase-h ([ADR-RUN-0025](../../architecture.md), [ADR-RUN-0026](../../architecture.md)): `sc-storage`, `sc-runtime-db-sqlite`, `sc-invoke`, `monty-invoke` and `sc-cron` are members. Amended 2026-12-19 in phase-j: `sc-runtime-desktop` is a member (`docs/plans/phase-j/plan.md` sprint j-6, PRD-UI-01). Amended 2026-12-20 (decision run-phase-j.275, records follow `Cargo.toml`): `sc-record-attr`, `sc-runtime-db-sqlx` and `sc-cron-sqlite-tests` are members.
+Member table. Amended 2026-10-25 ([ADR-RUN-0012](../../architecture.md)) and in phase-h ([ADR-RUN-0025](../../architecture.md), [ADR-RUN-0026](../../architecture.md)): `sc-storage`, `sc-runtime-db-sqlite`, `sc-invoke`, `monty-invoke` and `sc-cron` are members. Amended 2026-12-19 in phase-j: `sc-runtime-desktop` is a member (`docs/plans/phase-j/plan.md` sprint j-6, PRD-UI-01). Amended 2026-12-23 in phase-l: `sc-script` is a member ([ADR-RUN-0034](../../architecture.md)). Amended 2026-12-24 in phase-l (architect ruling pyr, plan gate run-phase-l.32): the `sc-script` row names `MontyRunner` and `PythonRunner`, and the `sc-storage` row adds the `SqlReader`/`SqlWriter` pair (ADR-RUN-0026). Amended 2026-12-20 (decision run-phase-j.275, records follow `Cargo.toml`): `sc-record-attr`, `sc-runtime-db-sqlx` and `sc-cron-sqlite-tests` are members.
 
 | Member path | Crate name | Purpose |
 |---|---|---|
@@ -23,10 +23,11 @@ Member table. Amended 2026-10-25 ([ADR-RUN-0012](../../architecture.md)) and in 
 | `crates/sc-command` | `sc-command` | response envelope, `OpError`, REST and MCP conversions |
 | `crates/sc-runtime` | `sc-runtime` | daemon assembly: `Daemon::builder()`, `daemon.lock`, `DaemonFixture` |
 | `crates/sc-runtime-desktop` | `sc-runtime-desktop` | Tauri plugin: one command `call(op, input)`, a `Bridge` that attaches to or hosts the daemon, and an exit hook |
-| `crates/sc-storage` | `sc-storage` | storage contract: `Reader`, `Writer`, `Tx`, `Transactional` in `async/` and `sync/` |
+| `crates/sc-storage` | `sc-storage` | storage contract: `Reader`, `Writer`, `Tx`, `Transactional` and the `SqlReader`/`SqlWriter` raw-SQL pair in `async/` and `sync/` |
 | `crates/sc-runtime-db-sqlite` | `sc-runtime-db-sqlite` | rusqlite write actor (atm-core copy); SQLite adapter of `sc-storage` with raw SQL on its transaction |
 | `crates/sc-invoke` | `sc-invoke` | `Invoker` trait, registry, process and Python invokers |
 | `crates/monty-invoke` | `monty-invoke` | Monty invoker through the `Invoker` trait |
+| `crates/sc-script` | `sc-script` | script endpoints: `MontyRunner` (in-process Monty) and `PythonRunner` (embedded CPython through optional pyo3) ([ADR-RUN-0034](../../architecture.md)) |
 | `crates/sc-cron` | `sc-cron` | thin async scheduler: schedule table, due-time loop, six commands; runs jobs through registered invokers |
 | `crates/sc-config-py` | `sc-config-py` | Python binding of `sc-config`, shipped only as the `sc-config` wheel; [REQ-CFGPY-0001](../../sc-config-py/requirements.md) |
 | `crates/sc-record-attr` | `sc-record-attr` | no-op stand-in for the `sc_lint` record attribute until sc-lint-attributes ships it; the one proc-macro crate ([ADR-RUN-0001](../../architecture.md) point 4) |

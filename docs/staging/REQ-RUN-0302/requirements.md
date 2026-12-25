@@ -1,9 +1,9 @@
 # Requirement: Template example operations `widget.create`, `widget.get`
 
 **Status:** Active  
-**Version:** 0.3.0  
+**Version:** 0.4.0
 **Created:** 2026-09-19  
-**Last Updated:** 2026-12-19  
+**Last Updated:** 2026-12-23
 **Owner:** Rand Lee  
 
 ---
@@ -45,18 +45,20 @@ Nothing in the `sc-runtime` crate may depend on it.
 
 **MUST statements:**
 
-- The project rendered from `template/` MUST contain exactly one worked example.
+- The Rust operations of the project rendered from `template/`, other than the script example operations (REQ-RUN-0385), MUST contain exactly one worked example.
 - The worked example MUST contain each piece of the example wiring table at the place that table names.
-- The example test MUST keep its database under the temporary instance root of its `DaemonFixture`.
 
 ### Rationale
 
 This example is the pattern a project copies for its first real operation and
 then deletes. An example that skipped a surface, or reached SQL some other
-way, would teach the wrong pattern to every project. Keeping it to one
-example keeps the template thin and leaves little to delete. The example test
-runs on a developer's host, so its database stays under the fixture's
-temporary instance root.
+way, would teach the wrong pattern to every project. The script example operations (REQ-RUN-0385) are ordinary Rust operations, but they
+are excluded by name from the one-example count: they show script endpoints, not
+the first-operation pattern (phase-l architect ruling R5). Keeping it to one
+example keeps the template thin and leaves little to delete. Amended 2026-12-23
+(phase-l, ruling R5): the script example operations are excluded by name and added to the `tools/list` check. Where the example
+test keeps its database is owned by NFR-RUN-0201 (moved from this record on
+2026-12-23, phase-l architect ruling).
 
 ### Success Criteria
 
@@ -64,10 +66,9 @@ temporary instance root.
 
 - [ ] In a project generated from `wizard/fixtures/sqlite-mcp.json`, `just test` exits 0. Inspect the example test's source: it starts a `DaemonFixture` and calls `widget.create` and `widget.get` through REST, MCP and the CLI. Once the test's name is decided: the `just test` output contains `<name> ... ok`.
 - [ ] In a project generated with `mcp` equal to `false`, `just test` exits 0, `crates/daemon/src/mcp.rs` does not exist, and the example test covers REST and the CLI.
-- [ ] The generated daemon's `openapi.json` lists the paths `/ops/widget.create` and `/ops/widget.get`. With `mcp` on and the general database surface off, or with no database, an MCP `tools/list` returns exactly `widget_create` and `widget_get`. With `mcp` on and the general surface on, `tools/list` also returns the [REQ-RUN-0331](../../requirements.md) commands, including `delete row`. Amended 2026-10-25.
+- [ ] The generated daemon's `openapi.json` lists the paths `/ops/widget.create` and `/ops/widget.get`. With `mcp` on and the general database surface off, or with no database, an MCP `tools/list` returns exactly `widget_create` and `widget_get`, plus the script example operations (REQ-RUN-0385) when `script_endpoints` is `true`. With `mcp` on and the general surface on, `tools/list` also returns the [REQ-RUN-0331](../../requirements.md) commands, including `delete row`. Amended 2026-10-25.
 - [ ] `grep -rn 'ops/' crates/` in the `randlee/sc-runtime` repository (the four library crates) finds no match outside tests and documentation.
 - [ ] Inspect the generated project: `crates/daemon` registers `widget.create` and `widget.get` with one `ops.add` call each and contains no `routes!` macro and no `#[tool]` attribute. Amended 2026-12-19.
-- [ ] Inspect the example test: the database path it uses lies under the `DaemonFixture` temporary instance root.
 
 ### Dependencies
 

@@ -1,0 +1,33 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d:  <urn:judge-jev:definition:scr:> .
+@prefix a:  <urn:judge-jev:attachment:scr:> .
+
+a:se5 a jj:Attachment ; jj:definition <urn:judge-jev:definition:phl-scr:script-endpoint> ; jj:record <urn:raptor:repo:sc-runtime#REQ-SCR-0005> .
+a:se6 a jj:Attachment ; jj:definition <urn:judge-jev:definition:phl-scr:script-endpoint> ; jj:record <urn:raptor:repo:sc-runtime#REQ-SCR-0006> .
+a:se7 a jj:Attachment ; jj:definition <urn:judge-jev:definition:phl-scr:script-endpoint> ; jj:record <urn:raptor:repo:sc-runtime#REQ-SCR-0007> .
+d:sc-script a jj:Definition ; jj:term "sc-script" ; jj:text "The sc-runtime crate that registers and runs script endpoints." ; jj:source "docs/plans/phase-l/anchors.json#ANC-017" ; jj:attachedTo a:sc5, a:sc6, a:sc7, a:sc8, a:sc11 .
+a:sc11 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-SCR-0011> .
+a:sc5 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-SCR-0005> .
+a:sc6 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-SCR-0006> .
+a:sc7 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-SCR-0007> .
+a:sc8 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-SCR-0008> .
+d:concurrency-cap a jj:Definition ; jj:term "concurrency cap" ; jj:text "The maximum number of simultaneous calls of one script endpoint, a value the consumer sets in configuration for that endpoint." ; jj:source "docs/plans/phase-l/anchors.json#ANC-015" ; jj:attachedTo a:cc5 .
+a:cc5 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-SCR-0005> .
+d:call-timeout a jj:Definition ; jj:term "call timeout" ; jj:text "The time one call of a script endpoint may run, set per endpoint with `ScriptEndpoint::timeout(Duration)`; when unset it is `DEFAULT_TIMEOUT`, 10 seconds. There is no registration-time limit." ; jj:source "architect ruling pyr 2026-12-24 (final scope pass); docs/plans/phase-l/intent.md" ; jj:attachedTo a:ct5 .
+a:ct5 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-SCR-0005> .
+d:scripts-reload a jj:Definition ; jj:term "`scripts.reload`" ; jj:text "The boolean sc-config setting that turns script hot reload on or off." ; jj:source "docs/plans/phase-l/anchors.json#ANC-014" ; jj:attachedTo a:sr6 .
+a:sr6 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-SCR-0006> .
+d:content-hash a jj:Definition ; jj:term "content hash" ; jj:text "A cryptographic hash of a script file's bytes." ; jj:source "docs/plans/phase-l/anchors.json#ANC-014" ; jj:attachedTo a:ch6 .
+a:ch6 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-SCR-0006> .
+d:file-watcher a jj:Definition ; jj:term "file watcher" ; jj:text "A background mechanism that subscribes to operating-system file change events." ; jj:source "docs/plans/phase-l/anchors.json#ANC-014" ; jj:attachedTo a:fw6 .
+a:fw6 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-SCR-0006> .
+d:python-script-endpoint a jj:Definition ; jj:term "Python script endpoint" ; jj:text "A script endpoint whose handler is a Python script file." ; jj:source "docs/plans/phase-l/intent.md" ; jj:attachedTo a:pse7 .
+a:pse7 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-SCR-0007> .
+d:python-process-mode a jj:Definition ; jj:term "Python process mode" ; jj:text "How a Python script endpoint's calls get a process: either process per call, a new Python process started for each call, or the worker pool, the one set of long-lived Python worker processes whose size is configured; there are no named or per-endpoint pools." ; jj:source "docs/plans/phase-l/anchors.json#ANC-008" .
+d:python-worker-process a jj:Definition ; jj:term "Python worker process" ; jj:text "A long-lived Python process in the worker pool that runs Python script endpoint calls one after another." ; jj:source "docs/plans/phase-l/anchors.json#ANC-008" .
+d:python-process a jj:Definition ; jj:term "Python process" ; jj:text "An operating-system process, separate from the sc-runtime daemon process, that runs a Python script for sc-script." ; jj:source "docs/plans/phase-l/anchors.json#ANC-008" .
+d:json-lines a jj:Definition ; jj:term "JSON lines" ; jj:text "A text stream in which each line is exactly one JSON value." ; jj:source "docs/plans/phase-l/anchors.json#ANC-008" .
+a:srd7 a jj:Attachment ; jj:definition <urn:judge-jev:definition:rt0002s-daemon> ; jj:record <urn:raptor:repo:sc-runtime#REQ-SCR-0007> .
+d:interp-override a jj:Definition ; jj:term "Python interpreter override" ; jj:text "A consumer setting naming the Python interpreter or command that sc-script starts for Python processes in place of uv." ; jj:source "docs/plans/phase-l/anchors.json#ANC-009" .
+d:uv a jj:Definition ; jj:term "uv" ; jj:text "The Astral Python package and project manager; `uv run` starts Python in the environment locked by a project's `pyproject.toml` and `uv.lock`." ; jj:source "docs/plans/phase-l/anchors.json#ANC-009" ; jj:attachedTo a:uv8 .
+a:uv8 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-SCR-0008> .
