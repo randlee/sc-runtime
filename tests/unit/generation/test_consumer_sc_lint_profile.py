@@ -235,7 +235,10 @@ class ConsumerProfileTests(unittest.TestCase):
         version = json.loads(self.command(root, str(binary), "version", "--json"))
         self.assertEqual(version["data"]["version"], "0.8.9")
         receipt_env = dict(self.env)
-        receipt_env["PATH"] = str(binary.parent) + os.pathsep + receipt_env["PATH"]
+        venv_bin = root / ".sc-lint/venv" / ("Scripts" if os.name == "nt" else "bin")
+        receipt_env["PATH"] = os.pathsep.join(
+            (str(binary.parent), str(venv_bin), receipt_env["PATH"])
+        )
         for profile in ((), ("default",), ("full",)):
             assert_receipts(self, self.command(root, "just", "lint", *profile))
         receipt = json.loads(

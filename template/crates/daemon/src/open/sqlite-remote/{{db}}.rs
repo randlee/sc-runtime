@@ -95,6 +95,11 @@ pub async fn open_stores(
         .map_err(map_store_open)
 }
 
+#[cfg(feature = "scripts")]
+impl StoreTargets {
+    pub fn script_database(&self) -> Option<std::path::PathBuf> { Some(self.sqlite.clone()) }
+}
+
 #[cfg(test)]
 mod credential_debug_tests {
     use super::{AppConfig, StoreTargets};
@@ -106,6 +111,8 @@ mod credential_debug_tests {
         let password = "remote-password-canary";
         let remote = format!("postgres://operator:{password}@db.example/widgets");
         let config = AppConfig {
+            #[cfg(feature = "scripts")]
+            scripts: serde_json::Value::Null,
             database: "widgets.db".into(),
             remote_database: remote.clone(),
             logging: LoggingConfig::default(),
@@ -122,9 +129,4 @@ mod credential_debug_tests {
         }
         assert!(config.remote_database.contains(password));
     }
-}
-
-#[cfg(feature = "scripts")]
-impl StoreTargets {
-    pub fn script_database(&self) -> Option<std::path::PathBuf> { Some(self.sqlite.clone()) }
 }

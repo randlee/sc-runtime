@@ -40,7 +40,7 @@ command = ["python3", "-m", "pyright", "--project", "scripts"]
 
 [[tool.sc-lint.test]]
 name = "scripts"
-command = ["python3", "-m", "pytest", "-c", "scripts/pyproject.toml", "scripts/tests"]
+command = ["python3", "-B", "-m", "pytest", "-p", "no:cacheprovider", "-c", "scripts/pyproject.toml", "scripts/tests"]
 {% endif %}
 
 [tool.sc-lint.lint_profiles]

@@ -217,7 +217,12 @@ async fn exercise() {
     {
         let mut listed = names;
         listed.sort();
-        let expected = ["widget_create", "widget_get"];
+        let expected = vec!["widget_create", "widget_get"];
+        #[cfg(feature = "scripts")]
+        let expected = ["script_monty_example", "script_python_example"]
+            .into_iter()
+            .chain(expected)
+            .collect::<Vec<_>>();
         #[cfg(feature = "cron")]
         let expected = [
             "cron_add",
