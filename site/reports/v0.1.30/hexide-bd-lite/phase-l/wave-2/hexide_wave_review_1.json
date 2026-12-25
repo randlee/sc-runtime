@@ -1,0 +1,70 @@
+{
+  "reviewer": "hexide-bd-reviewer (aggressive, wave 2)",
+  "mode": "aggressive",
+  "scope": [
+    "sc-script contract 2722d49",
+    "fix_mi_dup_tests 909adc3",
+    "fix_sqlx_null fb49f64"
+  ],
+  "frozen_head": "fb49f64bd6c9e7c9a3d8d8b04cba02b22514e6c3",
+  "crates": [
+    {
+      "crate": "sc-script",
+      "lines": 457,
+      "limit": 820
+    },
+    {
+      "crate": "sc-runtime-db-sqlx",
+      "lines": 907,
+      "limit": 660
+    },
+    {
+      "crate": "monty-invoke",
+      "lines": 1293,
+      "limit": 480
+    }
+  ],
+  "findings": [
+    {
+      "id": "W2-1",
+      "severity": "important",
+      "location": "crates/sc-script/Cargo.toml:21",
+      "summary": "sc-script declares an unused serde dependency (no serde:: or derive use in src or tests). ADR-RUN-0034 pt17 limits sc-script deps to sc-command, monty-invoke and optional pyo3. Fix: drop the line, the boundary allowed_dependencies entry and the lock edge.",
+      "net_line_delta": -1
+    },
+    {
+      "id": "W2-2",
+      "severity": "minor",
+      "location": "crates/sc-script/src/endpoint.rs:49-82",
+      "summary": "Default-access and timeout test repeats the README doctest and round-trips the path through two matches. Fix: one table-driven defaults test; drop the path matches.",
+      "net_line_delta": -9
+    },
+    {
+      "id": "W2-3",
+      "severity": "important",
+      "location": "crates/sc-runtime-db-sqlx/src/adapter.rs:3-41",
+      "summary": "bind_raw_null! switches on the engine name inside a macro, which forced $database:ty to become :ident in raw_ops!/engine_store!. Fix: engine_store! takes $raw_null:ty (PgNull in postgres.rs, i64 in mysql.rs); delete bind_raw_null! and the ident changes. About -9 lines. (+17 was lead-accepted; this is a shrink on merit.)",
+      "net_line_delta": -9
+    },
+    {
+      "id": "W2-4",
+      "severity": "important",
+      "location": "crates/sc-runtime-db-sqlx/tests/postgres.rs:150-222",
+      "summary": "Two raw-NULL tests repeat the same setup, and both return Ok when no database is configured; REQUIRE_POSTGRES isn't enforced, so a plain cargo test silently skips both regressions. Fix: merge into one test; fail rather than skip when REQUIRE_POSTGRES is set.",
+      "net_line_delta": -40
+    },
+    {
+      "id": "W2-5",
+      "severity": "minor",
+      "location": "crates/sc-runtime-db-sqlx/src/adapter.rs:147-150",
+      "summary": "Shared bind macro: V::Null on the query-builder Writer path and the MySQL raw-Null arm are untested. Fix: one Writer-path Null case in cases.rs and one MySQL raw-Null round trip.",
+      "net_line_delta": 0
+    }
+  ],
+  "net_line_delta": -59,
+  "counts": {
+    "blocking": 0,
+    "important": 3,
+    "minor": 2
+  }
+}

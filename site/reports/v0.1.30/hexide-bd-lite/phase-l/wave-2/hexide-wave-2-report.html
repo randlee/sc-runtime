@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Phase l wave 2</title>
+  <style type="text/css">
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; margin: 0; padding: 24px; color: #1f2937; background: #ffffff; line-height: 1.5; }
+    @media (prefers-color-scheme: dark) { body { background: #0b1220; color: #e5e7eb; } .section { background: #111827; border-color: #1f2937; } th, td { border-color: #1f2937 !important; } thead th, code { background: #1f2937; } a { color: #93c5fd; } }
+    header { border-bottom: 1px solid #e5e7eb; padding-bottom: 16px; margin-bottom: 20px; }
+    .subtitle, .fragment-source { color: #6b7280; }
+    .status { font-weight: 700; padding: 2px 8px; border-radius: 999px; font-size: 0.8em; border: 1px solid transparent; }
+    .status-info { color: #1e40af; background: #dbeafe; border-color: #3b82f6; }
+    .status-fail { color: #991b1b; background: #fee2e2; border-color: #ef4444; }
+    .section { border: 1px solid #e5e7eb; border-radius: 10px; padding: 16px; margin-top: 16px; }
+    .section-head { display: flex; justify-content: space-between; gap: 12px; }
+    .section-head h2 { margin: 0; font-size: 1.15rem; }
+    .section-summary { font-style: italic; }
+    .icon-button { width: 30px; height: 30px; border-radius: 999px; border: 1px solid #cbd5e1; background: transparent; color: inherit; cursor: pointer; }
+    table { border-collapse: collapse; width: 100%; margin: 10px 0; display: block; overflow-x: auto; }
+    th, td { border: 1px solid #e5e7eb; padding: 6px 10px; text-align: left; vertical-align: top; font-size: 0.9rem; }
+    code { background: #f3f4f6; padding: 1px 4px; border-radius: 4px; }
+    .finding { border-top: 1px dashed #e5e7eb; padding-top: 10px; margin-top: 10px; }
+    dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; }
+    dt { font-weight: 600; }
+    dd { margin: 0; }
+    .cards { display: flex; flex-wrap: wrap; gap: 12px; margin: 12px 0; }
+    .card { border: 1px solid #e5e7eb; border-radius: 10px; padding: 10px 14px; min-width: 180px; color: #6b7280; font-size: 0.85rem; }
+    .big { font-size: 1.6rem; font-weight: 700; color: inherit; }
+    td.over { color: #991b1b; font-weight: 700; }
+    .bar-dev { fill: #3b82f6; background: #3b82f6; } .bar-fix { fill: #f59e0b; background: #f59e0b; } .bar-review { fill: #8b5cf6; background: #8b5cf6; }
+    .bar-qa { fill: #10b981; background: #10b981; } .bar-triage { fill: #ef4444; background: #ef4444; } .bar-land { fill: #6b7280; background: #6b7280; } .bar-decision { fill: #ec4899; background: #ec4899; }
+    .legend span { color: #fff; padding: 1px 6px; border-radius: 4px; font-size: 0.75rem; margin-right: 4px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Phase l wave 2</h1>
+  </header>
+  <table>
+    <thead><tr><th scope="col">Panel</th><th scope="col">Findings / rulings</th><th scope="col">Fixed</th><th scope="col">Declined</th><th scope="col">Duplicate</th><th scope="col">Decision</th><th scope="col">Open</th><th scope="col">Fix beads</th><th scope="col">Net line delta</th><th scope="col">Crates over limit</th></tr></thead>
+    <tbody>
+      <tr><th scope="row"><a href="#panel-001">wave-2 hexide-bd-architect hex-arch-1</a></th><td>5</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>2</td><td>-9</td><td>monty-invoke, sc-command</td></tr>
+      <tr><th scope="row"><a href="#panel-002">wave-2 hexide-bd-reviewer (aggressive, wave 2)</a></th><td>5</td><td>0</td><td>0</td><td>0</td><td>0</td><td>5</td><td></td><td>-59</td><td>sc-runtime-db-sqlx, monty-invoke</td></tr>
+    </tbody>
+  </table>
+<section xmlns="http://www.w3.org/1999/xhtml" class="section" id="panel-001">
+  <div class="section-head">
+    <h2>hexide-bd-architect hex-arch-1 <span class="status status-info">triage</span></h2>
+    <div class="section-actions"><button type="button" class="icon-button" title="Copy JSON" data-copy-text="{&quot;reviewer&quot;:&quot;hexide-bd-architect hex-arch-1&quot;,&quot;mode&quot;:&quot;triage&quot;,&quot;scope&quot;:[&quot;sc-script&quot;,&quot;sc-runtime-db-sqlx&quot;,&quot;monty-invoke&quot;],&quot;frozen_head&quot;:&quot;fb49f64bd6c9e7c9a3d8d8b04cba02b22514e6c3&quot;,&quot;crates&quot;:[{&quot;crate&quot;:&quot;sc-script&quot;,&quot;lines&quot;:347,&quot;limit&quot;:820},{&quot;crate&quot;:&quot;sc-runtime-db-sqlx&quot;,&quot;lines&quot;:626,&quot;limit&quot;:660},{&quot;crate&quot;:&quot;monty-invoke&quot;,&quot;lines&quot;:574,&quot;limit&quot;:480},{&quot;crate&quot;:&quot;sc-command&quot;,&quot;lines&quot;:941,&quot;limit&quot;:900},{&quot;crate&quot;:&quot;sc-storage&quot;,&quot;lines&quot;:400,&quot;limit&quot;:400}],&quot;findings&quot;:[{&quot;id&quot;:&quot;run-phase-l.waves-wave_2.1&quot;,&quot;severity&quot;:&quot;important&quot;,&quot;location&quot;:&quot;crates/sc-script/Cargo.toml:21&quot;,&quot;summary&quot;:&quot;sc-script/Cargo.toml:23 serde is unused in src and tests; ADR-RUN-0034 pt17 limits sc-script&#x27;s dependencies&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;fix&quot;},{&quot;id&quot;:&quot;run-phase-l.waves-wave_2.2&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;crates/sc-script/src/endpoint.rs:49-82&quot;,&quot;summary&quot;:&quot;endpoint.rs:49-82 repeats the README doctest; test-only shrink in the same module, so it rides with W2-1&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;fix&quot;},{&quot;id&quot;:&quot;run-phase-l.waves-wave_2.3&quot;,&quot;severity&quot;:&quot;important&quot;,&quot;location&quot;:&quot;crates/sc-runtime-db-sqlx/src/adapter.rs:3-41&quot;,&quot;summary&quot;:&quot;adapter.rs:3-41 bind_raw_null! switches on the engine name; an engine type parameter removes about 9 lines&quot;,&quot;net_line_delta&quot;:-9,&quot;outcome&quot;:&quot;fix&quot;},{&quot;id&quot;:&quot;run-phase-l.waves-wave_2.4&quot;,&quot;severity&quot;:&quot;important&quot;,&quot;location&quot;:&quot;crates/sc-runtime-db-sqlx/tests/postgres.rs:150-222&quot;,&quot;summary&quot;:&quot;tests/postgres.rs:150-222 returns Ok when REQUIRE_POSTGRES is set but no database is configured, so the regression check silently skips&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;fix&quot;},{&quot;id&quot;:&quot;run-phase-l.waves-wave_2.5&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;crates/sc-runtime-db-sqlx/src/adapter.rs:147-150&quot;,&quot;summary&quot;:&quot;adapter.rs:147-150: the shared bind&#x27;s Writer-path Null and the new MySQL raw-Null arm are code with no test&quot;,&quot;net_line_delta&quot;:0,&quot;outcome&quot;:&quot;fix&quot;}],&quot;net_line_delta&quot;:-9,&quot;triage&quot;:[{&quot;finding&quot;:&quot;run-phase-l.waves-wave_2.1&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;fix_bead&quot;:&quot;run-phase-l.waves-wave_4.fixes_w23-script_hygiene&quot;,&quot;reason&quot;:&quot;sc-script/Cargo.toml:23 serde is unused in src and tests; ADR-RUN-0034 pt17 limits sc-script&#x27;s dependencies&quot;},{&quot;finding&quot;:&quot;run-phase-l.waves-wave_2.2&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;fix_bead&quot;:&quot;run-phase-l.waves-wave_4.fixes_w23-script_hygiene&quot;,&quot;reason&quot;:&quot;endpoint.rs:49-82 repeats the README doctest; test-only shrink in the same module, so it rides with W2-1&quot;},{&quot;finding&quot;:&quot;run-phase-l.waves-wave_2.3&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;fix_bead&quot;:&quot;run-phase-l.waves-wave_4.fixes_w23-sqlx_raw_null&quot;,&quot;reason&quot;:&quot;adapter.rs:3-41 bind_raw_null! switches on the engine name; an engine type parameter removes about 9 lines&quot;},{&quot;finding&quot;:&quot;run-phase-l.waves-wave_2.4&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;fix_bead&quot;:&quot;run-phase-l.waves-wave_4.fixes_w23-sqlx_raw_null&quot;,&quot;reason&quot;:&quot;tests/postgres.rs:150-222 returns Ok when REQUIRE_POSTGRES is set but no database is configured, so the regression check silently skips&quot;},{&quot;finding&quot;:&quot;run-phase-l.waves-wave_2.5&quot;,&quot;call&quot;:&quot;fix&quot;,&quot;fix_bead&quot;:&quot;run-phase-l.waves-wave_4.fixes_w23-sqlx_raw_null&quot;,&quot;reason&quot;:&quot;adapter.rs:147-150: the shared bind&#x27;s Writer-path Null and the new MySQL raw-Null arm are code with no test&quot;}],&quot;overages&quot;:[{&quot;crate&quot;:&quot;monty-invoke&quot;,&quot;plan_followed&quot;:&quot;yes: wave 3 se added invoke_value (+10, 564 to 574)&quot;,&quot;over_designed&quot;:&quot;no; invoke_value is the smallest any-JSON path, though unrecorded (W3-2 fix adds the record)&quot;,&quot;wrong_layer&quot;:&quot;no&quot;,&quot;missed_in_plan&quot;:&quot;yes: the 480 limit was never raised for planned phase-l growth (wave-1 triage)&quot;,&quot;action&quot;:&quot;recorded, limit not widened; carried to phase end&quot;},{&quot;crate&quot;:&quot;sc-command&quot;,&quot;plan_followed&quot;:&quot;yes: no change since wave 1 (941/900)&quot;,&quot;over_designed&quot;:&quot;no&quot;,&quot;wrong_layer&quot;:&quot;no&quot;,&quot;missed_in_plan&quot;:&quot;yes, as recorded in wave-1 triage&quot;,&quot;action&quot;:&quot;carried; limit not widened&quot;}],&quot;limit_changes&quot;:[],&quot;removal_accounting&quot;:&quot;No production removal findings: W2-3&#x27;s about -9 lines is a fix budget, not a reviewer removal estimate. Per-crate table: no rows (estimated 0, landed 0, kept 0, obsolete 0, pending 0).&quot;,&quot;summary&quot;:&quot;Wave-2 triage of phase l. hex-arch-1 decided it at run-lead&#x27;s request (the bead was assigned to hex-arch-2). Triage bead run-phase-l.waves-wave_2.wave_end-hexide_wave_triage. Frozen head integrate/phase-l fb49f64bd6c9e7c9a3d8d8b04cba02b22514e6c3; waves 2 and 3 were reviewed at the same head.\n\nfinding|call|fix bead|reason\n---|---|---|---\nrun-phase-l.waves-wave_2.1|fix|run-phase-l.waves-wave_4.fixes_w23-script_hygiene|sc-script/Cargo.toml:23 serde is unused in src and tests; ADR-RUN-0034 pt17 limits sc-script&#x27;s dependencies\nrun-phase-l.waves-wave_2.2|fix|run-phase-l.waves-wave_4.fixes_w23-script_hygiene|endpoint.rs:49-82 repeats the README doctest; test-only shrink in the same module, so it rides with W2-1\nrun-phase-l.waves-wave_2.3|fix|run-phase-l.waves-wave_4.fixes_w23-sqlx_raw_null|adapter.rs:3-41 bind_raw_null! switches on the engine name; an engine type parameter removes about 9 lines\nrun-phase-l.waves-wave_2.4|fix|run-phase-l.waves-wave_4.fixes_w23-sqlx_raw_null|tests/postgres.rs:150-222 returns Ok when REQUIRE_POSTGRES is set but no database is configured, so the regression check silently skips\nrun-phase-l.waves-wave_2.5|fix|run-phase-l.waves-wave_4.fixes_w23-sqlx_raw_null|adapter.rs:147-150: the shared bind&#x27;s Writer-path Null and the new MySQL raw-Null arm are code with no test\n\nThis wave: 5 findings triaged, 5 fix calls, 2 distinct fix beads (script_hygiene, sqlx_raw_null). Phase so far, waves 1-3: 22 findings, 18 fix calls, 8 fix beads (2 from wave 1, 6 in wave 4&#x27;s fixes_w23), 2 declined, 2 duplicates. The 6 fix beads went to the idle devs as run-lead asked: runl sqlx_raw_null and script_hygiene; runt monty_deadline and monty_outcomes; pyr python_runner and minv_records. All 6 link to their findings and block wave 4&#x27;s QA and hexide review. P1: monty_deadline, monty_outcomes, python_runner. P2: sqlx_raw_null, minv_records. P3: script_hygiene.\n\nLines: waves 2 and 3 together took production from 11744 to 12118 (+374): sc-script +347 (new crate, 347/820), sqlx +17 (lead-accepted at wave 2; W2-3 shrinks it about 9), monty-invoke +10. Wave 2 dev budgets sum to 150 (sc) plus 0 for the two wave-1 fixes; sc-script&#x27;s 347 lines also include wave 3. Dev design questions: not counted.\n\nCritical evaluation: the wave-2 review was precise. W2-4 is the important one: the Postgres regression test for wave 1&#x27;s A-1 fix silently passes without a database, so the A-1 fix had less evidence than its close claimed.\n\nDiscrepancies: none. No fix bead holds exactly one finding apart from minv_records (a records edit). No closed finding lacks triage_reason. The formula also created run-phase-l.waves-wave_4.fixes_w23-wave_pr; I removed its edges, and run-lead should close it.&quot;}">{}</button></div>
+  </div>
+  <p class="fragment-source">Head <code>fb49f64bd6c9e7c9a3d8d8b04cba02b22514e6c3</code> · scope sc-script, sc-runtime-db-sqlx, monty-invoke · net line delta -9</p>
+  <p class="section-summary">Wave-2 triage of phase l. hex-arch-1 decided it at run-lead&#x27;s request (the bead was assigned to hex-arch-2). Triage bead run-phase-l.waves-wave_2.wave_end-hexide_wave_triage. Frozen head integrate/phase-l fb49f64bd6c9e7c9a3d8d8b04cba02b22514e6c3; waves 2 and 3 were reviewed at the same head.
+
+finding|call|fix bead|reason
+---|---|---|---
+run-phase-l.waves-wave_2.1|fix|run-phase-l.waves-wave_4.fixes_w23-script_hygiene|sc-script/Cargo.toml:23 serde is unused in src and tests; ADR-RUN-0034 pt17 limits sc-script&#x27;s dependencies
+run-phase-l.waves-wave_2.2|fix|run-phase-l.waves-wave_4.fixes_w23-script_hygiene|endpoint.rs:49-82 repeats the README doctest; test-only shrink in the same module, so it rides with W2-1
+run-phase-l.waves-wave_2.3|fix|run-phase-l.waves-wave_4.fixes_w23-sqlx_raw_null|adapter.rs:3-41 bind_raw_null! switches on the engine name; an engine type parameter removes about 9 lines
+run-phase-l.waves-wave_2.4|fix|run-phase-l.waves-wave_4.fixes_w23-sqlx_raw_null|tests/postgres.rs:150-222 returns Ok when REQUIRE_POSTGRES is set but no database is configured, so the regression check silently skips
+run-phase-l.waves-wave_2.5|fix|run-phase-l.waves-wave_4.fixes_w23-sqlx_raw_null|adapter.rs:147-150: the shared bind&#x27;s Writer-path Null and the new MySQL raw-Null arm are code with no test
+
+This wave: 5 findings triaged, 5 fix calls, 2 distinct fix beads (script_hygiene, sqlx_raw_null). Phase so far, waves 1-3: 22 findings, 18 fix calls, 8 fix beads (2 from wave 1, 6 in wave 4&#x27;s fixes_w23), 2 declined, 2 duplicates. The 6 fix beads went to the idle devs as run-lead asked: runl sqlx_raw_null and script_hygiene; runt monty_deadline and monty_outcomes; pyr python_runner and minv_records. All 6 link to their findings and block wave 4&#x27;s QA and hexide review. P1: monty_deadline, monty_outcomes, python_runner. P2: sqlx_raw_null, minv_records. P3: script_hygiene.
+
+Lines: waves 2 and 3 together took production from 11744 to 12118 (+374): sc-script +347 (new crate, 347/820), sqlx +17 (lead-accepted at wave 2; W2-3 shrinks it about 9), monty-invoke +10. Wave 2 dev budgets sum to 150 (sc) plus 0 for the two wave-1 fixes; sc-script&#x27;s 347 lines also include wave 3. Dev design questions: not counted.
+
+Critical evaluation: the wave-2 review was precise. W2-4 is the important one: the Postgres regression test for wave 1&#x27;s A-1 fix silently passes without a database, so the A-1 fix had less evidence than its close claimed.
+
+Discrepancies: none. No fix bead holds exactly one finding apart from minv_records (a records edit). No closed finding lacks triage_reason. The formula also created run-phase-l.waves-wave_4.fixes_w23-wave_pr; I removed its edges, and run-lead should close it.</p>
+  <table>
+    <thead><tr><th scope="col">Crate</th><th scope="col">Lines</th><th scope="col">Limit</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">sc-script</th><td>347</td><td>820</td></tr>
+      <tr><th scope="row">sc-runtime-db-sqlx</th><td>626</td><td>660</td></tr>
+      <tr><th scope="row">monty-invoke</th><td>574</td><td><span class="status status-fail">480</span></td></tr>
+      <tr><th scope="row">sc-command</th><td>941</td><td><span class="status status-fail">900</span></td></tr>
+      <tr><th scope="row">sc-storage</th><td>400</td><td>400</td></tr>
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Severity</th><th scope="col">Location</th><th scope="col">Summary</th><th scope="col">Net lines</th><th scope="col">Outcome</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">run-phase-l.waves-wave_2.1</th><td>important</td><td><code>crates/sc-script/Cargo.toml:21</code></td><td>sc-script/Cargo.toml:23 serde is unused in src and tests; ADR-RUN-0034 pt17 limits sc-script&#x27;s dependencies</td><td>0</td><td>fix</td></tr>
+      <tr><th scope="row">run-phase-l.waves-wave_2.2</th><td>minor</td><td><code>crates/sc-script/src/endpoint.rs:49-82</code></td><td>endpoint.rs:49-82 repeats the README doctest; test-only shrink in the same module, so it rides with W2-1</td><td>0</td><td>fix</td></tr>
+      <tr><th scope="row">run-phase-l.waves-wave_2.3</th><td>important</td><td><code>crates/sc-runtime-db-sqlx/src/adapter.rs:3-41</code></td><td>adapter.rs:3-41 bind_raw_null! switches on the engine name; an engine type parameter removes about 9 lines</td><td>-9</td><td>fix</td></tr>
+      <tr><th scope="row">run-phase-l.waves-wave_2.4</th><td>important</td><td><code>crates/sc-runtime-db-sqlx/tests/postgres.rs:150-222</code></td><td>tests/postgres.rs:150-222 returns Ok when REQUIRE_POSTGRES is set but no database is configured, so the regression check silently skips</td><td>0</td><td>fix</td></tr>
+      <tr><th scope="row">run-phase-l.waves-wave_2.5</th><td>minor</td><td><code>crates/sc-runtime-db-sqlx/src/adapter.rs:147-150</code></td><td>adapter.rs:147-150: the shared bind&#x27;s Writer-path Null and the new MySQL raw-Null arm are code with no test</td><td>0</td><td>fix</td></tr>
+    </tbody>
+  </table>
+  <h3>Triage</h3>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Call</th><th scope="col">Fix bead</th><th scope="col">Reason</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">run-phase-l.waves-wave_2.1</th><td>fix</td><td>run-phase-l.waves-wave_4.fixes_w23-script_hygiene</td><td>sc-script/Cargo.toml:23 serde is unused in src and tests; ADR-RUN-0034 pt17 limits sc-script&#x27;s dependencies</td></tr>
+      <tr><th scope="row">run-phase-l.waves-wave_2.2</th><td>fix</td><td>run-phase-l.waves-wave_4.fixes_w23-script_hygiene</td><td>endpoint.rs:49-82 repeats the README doctest; test-only shrink in the same module, so it rides with W2-1</td></tr>
+      <tr><th scope="row">run-phase-l.waves-wave_2.3</th><td>fix</td><td>run-phase-l.waves-wave_4.fixes_w23-sqlx_raw_null</td><td>adapter.rs:3-41 bind_raw_null! switches on the engine name; an engine type parameter removes about 9 lines</td></tr>
+      <tr><th scope="row">run-phase-l.waves-wave_2.4</th><td>fix</td><td>run-phase-l.waves-wave_4.fixes_w23-sqlx_raw_null</td><td>tests/postgres.rs:150-222 returns Ok when REQUIRE_POSTGRES is set but no database is configured, so the regression check silently skips</td></tr>
+      <tr><th scope="row">run-phase-l.waves-wave_2.5</th><td>fix</td><td>run-phase-l.waves-wave_4.fixes_w23-sqlx_raw_null</td><td>adapter.rs:147-150: the shared bind&#x27;s Writer-path Null and the new MySQL raw-Null arm are code with no test</td></tr>
+    </tbody>
+  </table>
+  <article class="finding">
+    <h4>Limit overage: monty-invoke</h4>
+    <dl>
+      <dt>Plan followed</dt><dd>yes: wave 3 se added invoke_value (+10, 564 to 574)</dd>
+      <dt>Over-designed</dt><dd>no; invoke_value is the smallest any-JSON path, though unrecorded (W3-2 fix adds the record)</dd>
+      <dt>Wrong layer</dt><dd>no</dd>
+      <dt>Missed in plan</dt><dd>yes: the 480 limit was never raised for planned phase-l growth (wave-1 triage)</dd>
+      <dt>Action</dt><dd>recorded, limit not widened; carried to phase end</dd>
+    </dl>
+  </article>
+  <article class="finding">
+    <h4>Limit overage: sc-command</h4>
+    <dl>
+      <dt>Plan followed</dt><dd>yes: no change since wave 1 (941/900)</dd>
+      <dt>Over-designed</dt><dd>no</dd>
+      <dt>Wrong layer</dt><dd>no</dd>
+      <dt>Missed in plan</dt><dd>yes, as recorded in wave-1 triage</dd>
+      <dt>Action</dt><dd>carried; limit not widened</dd>
+    </dl>
+  </article>
+</section>
+<section xmlns="http://www.w3.org/1999/xhtml" class="section" id="panel-002">
+  <div class="section-head">
+    <h2>hexide-bd-reviewer (aggressive, wave 2) <span class="status status-info">aggressive</span></h2>
+    <div class="section-actions"><button type="button" class="icon-button" title="Copy JSON" data-copy-text="{&quot;reviewer&quot;:&quot;hexide-bd-reviewer (aggressive, wave 2)&quot;,&quot;mode&quot;:&quot;aggressive&quot;,&quot;scope&quot;:[&quot;sc-script contract 2722d49&quot;,&quot;fix_mi_dup_tests 909adc3&quot;,&quot;fix_sqlx_null fb49f64&quot;],&quot;frozen_head&quot;:&quot;fb49f64bd6c9e7c9a3d8d8b04cba02b22514e6c3&quot;,&quot;crates&quot;:[{&quot;crate&quot;:&quot;sc-script&quot;,&quot;lines&quot;:457,&quot;limit&quot;:820},{&quot;crate&quot;:&quot;sc-runtime-db-sqlx&quot;,&quot;lines&quot;:907,&quot;limit&quot;:660},{&quot;crate&quot;:&quot;monty-invoke&quot;,&quot;lines&quot;:1293,&quot;limit&quot;:480}],&quot;findings&quot;:[{&quot;id&quot;:&quot;W2-1&quot;,&quot;severity&quot;:&quot;important&quot;,&quot;location&quot;:&quot;crates/sc-script/Cargo.toml:21&quot;,&quot;summary&quot;:&quot;sc-script declares an unused serde dependency (no serde:: or derive use in src or tests). ADR-RUN-0034 pt17 limits sc-script deps to sc-command, monty-invoke and optional pyo3. Fix: drop the line, the boundary allowed_dependencies entry and the lock edge.&quot;,&quot;net_line_delta&quot;:-1},{&quot;id&quot;:&quot;W2-2&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;crates/sc-script/src/endpoint.rs:49-82&quot;,&quot;summary&quot;:&quot;Default-access and timeout test repeats the README doctest and round-trips the path through two matches. Fix: one table-driven defaults test; drop the path matches.&quot;,&quot;net_line_delta&quot;:-9},{&quot;id&quot;:&quot;W2-3&quot;,&quot;severity&quot;:&quot;important&quot;,&quot;location&quot;:&quot;crates/sc-runtime-db-sqlx/src/adapter.rs:3-41&quot;,&quot;summary&quot;:&quot;bind_raw_null! switches on the engine name inside a macro, which forced $database:ty to become :ident in raw_ops!/engine_store!. Fix: engine_store! takes $raw_null:ty (PgNull in postgres.rs, i64 in mysql.rs); delete bind_raw_null! and the ident changes. About -9 lines. (+17 was lead-accepted; this is a shrink on merit.)&quot;,&quot;net_line_delta&quot;:-9},{&quot;id&quot;:&quot;W2-4&quot;,&quot;severity&quot;:&quot;important&quot;,&quot;location&quot;:&quot;crates/sc-runtime-db-sqlx/tests/postgres.rs:150-222&quot;,&quot;summary&quot;:&quot;Two raw-NULL tests repeat the same setup, and both return Ok when no database is configured; REQUIRE_POSTGRES isn&#x27;t enforced, so a plain cargo test silently skips both regressions. Fix: merge into one test; fail rather than skip when REQUIRE_POSTGRES is set.&quot;,&quot;net_line_delta&quot;:-40},{&quot;id&quot;:&quot;W2-5&quot;,&quot;severity&quot;:&quot;minor&quot;,&quot;location&quot;:&quot;crates/sc-runtime-db-sqlx/src/adapter.rs:147-150&quot;,&quot;summary&quot;:&quot;Shared bind macro: V::Null on the query-builder Writer path and the MySQL raw-Null arm are untested. Fix: one Writer-path Null case in cases.rs and one MySQL raw-Null round trip.&quot;,&quot;net_line_delta&quot;:0}],&quot;net_line_delta&quot;:-59,&quot;counts&quot;:{&quot;blocking&quot;:0,&quot;important&quot;:3,&quot;minor&quot;:2}}">{}</button></div>
+  </div>
+  <p class="fragment-source">Head <code>fb49f64bd6c9e7c9a3d8d8b04cba02b22514e6c3</code> · scope sc-script contract 2722d49, fix_mi_dup_tests 909adc3, fix_sqlx_null fb49f64 · net line delta -59</p>
+  <table>
+    <thead><tr><th scope="col">Crate</th><th scope="col">Lines</th><th scope="col">Limit</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">sc-script</th><td>457</td><td>820</td></tr>
+      <tr><th scope="row">sc-runtime-db-sqlx</th><td>907</td><td><span class="status status-fail">660</span></td></tr>
+      <tr><th scope="row">monty-invoke</th><td>1293</td><td><span class="status status-fail">480</span></td></tr>
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th scope="col">Finding</th><th scope="col">Severity</th><th scope="col">Location</th><th scope="col">Summary</th><th scope="col">Net lines</th><th scope="col">Outcome</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">W2-1</th><td>important</td><td><code>crates/sc-script/Cargo.toml:21</code></td><td>sc-script declares an unused serde dependency (no serde:: or derive use in src or tests). ADR-RUN-0034 pt17 limits sc-script deps to sc-command, monty-invoke and optional pyo3. Fix: drop the line, the boundary allowed_dependencies entry and the lock edge.</td><td>-1</td><td>open</td></tr>
+      <tr><th scope="row">W2-2</th><td>minor</td><td><code>crates/sc-script/src/endpoint.rs:49-82</code></td><td>Default-access and timeout test repeats the README doctest and round-trips the path through two matches. Fix: one table-driven defaults test; drop the path matches.</td><td>-9</td><td>open</td></tr>
+      <tr><th scope="row">W2-3</th><td>important</td><td><code>crates/sc-runtime-db-sqlx/src/adapter.rs:3-41</code></td><td>bind_raw_null! switches on the engine name inside a macro, which forced $database:ty to become :ident in raw_ops!/engine_store!. Fix: engine_store! takes $raw_null:ty (PgNull in postgres.rs, i64 in mysql.rs); delete bind_raw_null! and the ident changes. About -9 lines. (+17 was lead-accepted; this is a shrink on merit.)</td><td>-9</td><td>open</td></tr>
+      <tr><th scope="row">W2-4</th><td>important</td><td><code>crates/sc-runtime-db-sqlx/tests/postgres.rs:150-222</code></td><td>Two raw-NULL tests repeat the same setup, and both return Ok when no database is configured; REQUIRE_POSTGRES isn&#x27;t enforced, so a plain cargo test silently skips both regressions. Fix: merge into one test; fail rather than skip when REQUIRE_POSTGRES is set.</td><td>-40</td><td>open</td></tr>
+      <tr><th scope="row">W2-5</th><td>minor</td><td><code>crates/sc-runtime-db-sqlx/src/adapter.rs:147-150</code></td><td>Shared bind macro: V::Null on the query-builder Writer path and the MySQL raw-Null arm are untested. Fix: one Writer-path Null case in cases.rs and one MySQL raw-Null round trip.</td><td>0</td><td>open</td></tr>
+    </tbody>
+  </table>
+</section>
+  <script>
+    document.addEventListener("click", async function (event) {
+      var button = event.target.closest("[data-copy-text]");
+      if (!button) return;
+      try { await navigator.clipboard.writeText(button.getAttribute("data-copy-text") || ""); button.setAttribute("title", "Copied"); }
+      catch (err) { button.setAttribute("title", "Copy failed"); }
+    });
+  </script>
+</body>
+</html>
