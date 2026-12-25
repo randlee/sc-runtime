@@ -2054,10 +2054,22 @@ Two stores in one application use one shared trait or a different trait per stor
 ## REQ-RUN-0329: A generated package name carries the project name
 
 **Status:** Active
+**Version:** 1.1.0
+**Created:** 2026-10-25
+**Last Updated:** 2026-12-25
+**Owner:** Rand Lee
 
 ### Requirement Statement
 
-A generated crate's package name is the project name, a hyphen, and its role. Every generated package that is published uses that prefix. `<project>-types` is the non-database types crate. `<project>-schema` is the schema crate.
+A generated crate's package name is the project name, a hyphen, and its role. Every generated package that is published uses that prefix. `<project>-api-types` is the non-database types crate. `<project>-schema` is the schema crate.
+
+**MUST statements:**
+
+- Two projects generated with different project names MUST have no generated package name in common.
+
+### Rationale
+
+This record is [ADR-RUN-0305](architecture.md) point 12 (owner, 2026-10-25). A project-prefixed package name keeps generated packages from different projects distinct on crates.io; [REQ-RUN-0384](staging/REQ-RUN-0384/requirements.md) states the exact package and `[lib]` names. Amended 2026-12-25 (issue #533, owner-backed ruling pyr, run-phase-l.waves-wave_1.rn): the non-database types crate is `<project>-api-types`; version 1.1.0 adds the Raptor header fields, this Rationale section and the MUST statement, which restates the record's own success criterion.
 
 ### Success Criteria
 

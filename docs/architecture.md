@@ -2557,14 +2557,22 @@ stores follow this contract. They do not clear the table before the write.
 
 ## ADR-RUN-0305: SQLite and Postgres meet in a generated consumer adaptor
 
-**Status:** Active  
-**Decision Date:** 2026-10-25  
-**Source:** Owner, 2026-10-25. The storage plan is a generated adaptor in the consumer repository.  
-**Amends:** [ADR-RUN-0301](architecture.md) points 4 and 6  
+**Status:** Active
+**Version:** 1.1.0
+**Created:** 2026-10-25
+**Last Updated:** 2026-12-25
+**Owner:** Rand Lee
+**Decision Date:** 2026-10-25
+
+Source: Owner, 2026-10-25. The storage plan is a generated adaptor in the consumer repository.
+Amends: [ADR-RUN-0301](architecture.md) points 4 and 6.
+Amended: 2026-12-25 (issue #533, owner-backed ruling pyr, run-phase-l.waves-wave_1.rn): point 12 gains the `[lib]` name `<project>_<role>` and the role dependency key; point 13 names `<project>-api-types`. Version 1.1.0 adds the Raptor header fields and the Rationale section; the other decision points are unchanged.
 
 ### Context
 
 SC projects pair a local SQLite database with a remote Postgres or SQL database. The local database is a cache. A cache moves rows between the two stores. The first phase-b writeup put that pairing behind one `StorageBackend` and one constructor that accepted both `sqlite://` and `postgres://`. A query written for both engines is forbidden by [ADR-RUN-0301](architecture.md) point 4. That writeup was deleted. The pairing itself is the plan.
+
+The problem is where rows cross between the two engines. The forces: each engine must keep its own SQL; the two stores hold the same schema or a similar one, with tables or columns on only one side; the copy and host-aggregate patterns recur across SC projects; and the sc-runtime library crates must not own any one consumer's rollup or schedule.
 
 ### Decision
 
@@ -2579,13 +2587,19 @@ SC projects pair a local SQLite database with a remote Postgres or SQL database.
 9. The consumer adaptor moves rows between the stores. The sc-runtime crates do not.
 10. Two stores in one application use the same schema or a similar schema.
 11. Two stores in one application use one shared trait or a different trait per store.
-12. A generated package name is the project name, a hyphen, and its role.
-13. Row type structs are in `<project>-schema`. `<project>-types` is for non-database types. The adaptor depends on `<project>-schema`.
+12. A generated package name is the project name, a hyphen, and its role. Its `[lib]` name is the project name, an underscore, and its role, with every hyphen turned into an underscore (for example `trus_schema`). Its workspace dependency key stays the role (`schema = { package = "trus-schema", ... }`), so `use schema::` works inside the workspace; the crate's own binaries, tests, examples and doctests use the `[lib]` name.
+13. Row type structs are in `<project>-schema`. `<project>-api-types` is for non-database types. The adaptor depends on `<project>-schema`.
 14. `RowRecord.payload` is UTF-8 JSON whose keys are column names. Amended 2026-10-25.
+
+### Rationale
+
+The owner set the storage plan as a generated adaptor in the consumer repository (Source, 2026-10-25). A query written for both engines is forbidden by [ADR-RUN-0301](architecture.md) point 4, so each engine keeps its own SQL in its store crate and the adaptor only moves rows between them. Generating the common copy and host-aggregate patterns gives every consumer the same implementation instead of each inventing its own. Project-prefixed package and `[lib]` names let generated crates be published to crates.io without collisions between projects ([REQ-RUN-0384](staging/REQ-RUN-0384/requirements.md)); keeping the role as the workspace dependency key keeps `use schema::` paths short inside the workspace (owner-backed ruling, issue #533).
 
 ### Consequences
 
 [REQ-RUN-0313](requirements.md) through [REQ-RUN-0330](requirements.md) are this decision. Phase b plans them with the writer, the lint profile, and sc-cron: eight sprints, `b-1` through `b-8`. The adaptor is rendered for a layout that has SQLite and a SQL engine. The rusqlite writer sprint does not replace the template sqlx store.
+
+Positive: every consumer repository gets the same generated implementation of the copy and host-aggregate patterns, and the library crates stay free of row movement and scheduling (points 6, 8 and 9). Negative: the adaptor code lives in each consumer repository rather than in a shared crate, the consumer must schedule synchronization itself, and an adaptor outside the two patterns is written by hand from the store building blocks (point 7).
 
 ### Alternatives Considered
 
@@ -2671,15 +2685,15 @@ built from the one `api-types` struct; for point 4, inspection of the rendered
 ## ADR-RUN-0303: Crate graph of the generated workspace
 
 **Status:** Active  
-**Version:** 0.7.0
+**Version:** 0.8.0
 **Created:** 2026-09-19
-**Last Updated:** 2026-12-24
+**Last Updated:** 2026-12-25
 **Owner:** Rand Lee
 **Decision Date:** 2026-09-19  
 Amended: 2026-10-25 by [ADR-RUN-0305](architecture.md), [REQ-RUN-0329](requirements.md), and [REQ-RUN-0330](requirements.md); 2026-12-19 by the owner's decision "new desktop crate adr approved" (plan phase-j P8, P10 and section 2: the `desktop` crate and the bridge parity test); 2026-12-23 in phase-l (architect ruling R13: the `sc-script` edges of `service` and `daemon` under `script_endpoints`, and the `pyext` crate under `python_wheel`; point 2 aligned with ADR-RUN-0026 for the `store-sqlite` migrations edge); 2026-12-23 by the owner's ruling (pyr): the `daemon` row's conditional `sc-script` edge moved into its "MUST depend on" cell, matching the `service` row; the `service` row gains `sc-config` and `sc-observability-types` under `script_endpoints` (phase-l R17, REQ-SCR-0004); the edge owners named as REQ-RUN-0354 and REQ-RUN-0355 instead of REQ-RUN-0301 (owner ruling, pyr); 2026-12-24 in phase-l (architect rulings pyr, plan gate run-phase-l.48 and task run-phase-l.66: the Python connection is a second path to SQL; the template wires it read-only only; `pyext`, `python_wheel` and maturin deferred)
 Source: sc-runtime design, 2026-09-19: the generated-project crate table is a design recommendation accepted for sprint planning. The edges to `sc-command`, the edge `daemon` -> `api-types` and the location of `Stores` are not in that table; they follow necessarily from the design's own code for a service function, a REST handler and an MCP tool, as stated in each point  
 
-The role names in this ADR stay the roles. The published package name is the project name, a hyphen, and the role. `<project>-schema` holds the table description and the row structs. `<project>-types` holds non-database types. The adaptor depends on `<project>-schema` and on the store crates whose rows it moves. `service` depends on the adaptor. `daemon` and `cli` do not.
+The crate names in this ADR are the roles, which are also the workspace dependency keys. The published package name is the project name, a hyphen, and the role; the `[lib]` name is `<project>_<role>` with hyphens turned into underscores ([ADR-RUN-0305](architecture.md) point 12). `<project>-schema` holds the table description and the row structs. `<project>-api-types` holds non-database types. Amended 2026-12-25 (issue #533, owner-backed ruling pyr, run-phase-l.waves-wave_1.rn). The adaptor depends on `<project>-schema` and on the store crates whose rows it moves. `service` depends on the adaptor. `daemon` and `cli` do not.
 
 ### Context
 
@@ -3081,11 +3095,17 @@ failing before `cargo generate` runs); the fixture matrix in
 
 ## ADR-RUN-0402: `cargo-generate` mechanics used by the generation pipeline
 
-**Status:** Active  
-**Decision Date:** 2026-09-19  
-**Amended:** 2026-10-26 by sprint b-8. The post hook, `hooks/prefix_packages.py`, and `--allow-commands` are part of the generate command.  
-**Source:** sc-runtime design, 2026-09-19: the design describes these `cargo-generate` behaviours and marks them as unverified, to be confirmed by the spike before anything relies on them. Split out of ADR-RUN-0401 so that it holds only accepted decisions  
-**Acceptance:** made Active, or amended, by sprint a-1. Amended again 2026-10-26.
+**Status:** Active
+**Version:** 1.1.0
+**Created:** 2026-09-19
+**Last Updated:** 2026-12-25
+**Owner:** Rand Lee
+**Decision Date:** 2026-09-19
+
+Amended: 2026-12-25 (issue #533, owner-backed ruling pyr, run-phase-l.waves-wave_1.rn): point 6 refers to ADR-RUN-0305 point 12 for `[lib]` naming; version 1.1.0 adds the Raptor header fields and the Rationale section.
+Amended: 2026-10-26 by sprint b-8. The post hook, `hooks/prefix_packages.py`, and `--allow-commands` are part of the generate command.
+Source: sc-runtime design, 2026-09-19: the design describes these `cargo-generate` behaviours and marks them as unverified, to be confirmed by the spike before anything relies on them. Split out of ADR-RUN-0401 so that it holds only accepted decisions
+Acceptance: made Active, or amended, by sprint a-1. Amended again 2026-10-26.
 
 ### Context
 
@@ -3095,6 +3115,8 @@ include or exclude whole files; `AGENTS.md.j2` and `CLAUDE.md.j2` reach the
 generated project unrendered so that `sc-compose` can render them. Each of
 these relies on a `cargo-generate` behaviour that sprint a-1 verified on
 cargo-generate 0.25.1. That is the pinned version.
+
+The problem is that the design described these behaviours without verifying them (Source). The forces: the pipeline must not rely on an unverified tool behaviour; options must include or exclude whole files with no prompt; the agent documents must stay unrendered Jinja for `sc-compose`; and the driver should not rewrite lines inside a generated `Cargo.toml`.
 
 ### Decision
 
@@ -3121,8 +3143,8 @@ cargo-generate 0.25.1. That is the pinned version.
    files. The script prefixes every generated package name with the project
    name (`<project>-<role>`) and, for a two-store layout, installs that
    layout's adaptor manifest and `engine.rs` inside `crates/store-adaptor`.
-   Package naming stays [ADR-RUN-0305](architecture.md) point 12. This point
-   records the hook. The driver does not rewrite lines inside a `Cargo.toml`.
+   Package and `[lib]` naming follow [ADR-RUN-0305](architecture.md) point 12.
+   This point records the hook. The driver does not rewrite lines inside a `Cargo.toml`.
    The same `cargo generate` step then runs `cargo fmt --all` in the generated
    project so a removed Liquid line does not fail rustfmt. Amended 2026-10-26.
 
@@ -3141,6 +3163,11 @@ summary of those rows:
 The right-hand column summarises the rows; the rows in
 [REQ-RUN-0102](requirements.md) are the definition of "proven".
 
+
+### Rationale
+
+The design marked these `cargo-generate` behaviours as unverified (Source, 2026-09-19), so each one the pipeline relies on was proven on the pinned version before use, with evidence rows defined in [REQ-RUN-0102](requirements.md). Pinning the version that sprint a-1 verified keeps the driver and CI on behaviour that is known to hold. Doing package prefixing and adaptor installation in the post hook (sprint b-8) keeps the driver from rewriting lines inside a `Cargo.toml`.
+
 ### Consequences
 
 Sprint a-1 proved V3a, V3b, V4a, and V4b on cargo-generate 0.25.1
@@ -3152,6 +3179,8 @@ and without the driver. It must pass `--allow-commands`, and `python3` must
 be on `PATH`, because the post hook prefixes package names. A two-store value
 of `db` also makes that hook install one `crates/store-adaptor` directory.
 Amended 2026-10-26.
+
+Positive: every relied-on behaviour has evidence on the pinned version, and the driver stays free of `Cargo.toml` rewriting. Negative: the pipeline is bound to the pinned `cargo-generate` version, so a version change needs the evidence rows rerun; plain `cargo generate` needs `--allow-commands` and `python3`; and the destination directory must already exist.
 
 An array `default` is accepted only when `choices` is also set. Working
 syntax, copied from `examples/spike/generate-scratch/template/cargo-generate.toml`:
@@ -3201,7 +3230,7 @@ Two `cargo generate --path <template> --template-values-file <file> --name spike
 
 ### Implementation
 
-**Enforced by:** before acceptance, the scratch template and values file of
+Enforced by: before acceptance, the scratch template and values file of
 sprint a-1, which produce the evidence of rows V3a, V3b, V4a and V4b of
 [REQ-RUN-0102](requirements.md). After acceptance: the fixture matrix
 ([REQ-RUN-0701](requirements.md)), which runs the pinned `cargo-generate` through the
