@@ -11,14 +11,14 @@
  "ANC-010": "not delivered: wheel wave removed by owner recut 3; run-yjmg",
  "ANC-011": "partly: custom queries go through the app-provided store host fn; no sc-script query API by design",
  "ANC-012": "partly: the app chooses the store it passes in; not a name lookup in sc-script",
- "ANC-013": "delivered: AccessMode per endpoint (sc-command, sc-script endpoint)",
- "ANC-014": "delivered: script source read per call (per closed beads; not re-verified in this retrospective)",
- "ANC-015": "delivered: per-endpoint concurrency limit (per closed beads; not re-verified in this retrospective)",
+ "ANC-013": "not delivered as written: config access levels dropped by owner recut 2 (ADR-RUN-0034); config reaches scripts as app objects/host fns; run-yjmg",
+ "ANC-014": "not delivered as written: hot reload dropped by owner recut 2 (ADR-RUN-0034); run-yjmg",
+ "ANC-015": "not delivered as written: per-endpoint caps dropped by owner recut 2; the app sets one Python thread-pool size; run-yjmg",
  "ANC-016": "delivered: script_endpoints answer (default true) with Monty and Python examples and tests",
  "ANC-017": "delivered: sc-script crate; Monty stays in monty-invoke",
  "ANC-018": "delivered: Monty default build, Python opt-in feature",
  "ANC-019": "delivered: both examples log through sc-observability",
  "ANC-020": "partly: parity in examples; Python opt-in path not built in generated CI (.84)",
- "ANC-021": "delivered: read-only/read-write mark enforced on host access (per closed beads; not re-verified in this retrospective)",
+ "ANC-021": "partly: read-only is the connection the app hands the call (server refuses writes); sc-script makes no access checks (recut 3); run-yjmg",
  "ANC-022": "delivered: auth out of scope"
 }
