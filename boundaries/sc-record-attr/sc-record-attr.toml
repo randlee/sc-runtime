@@ -19,7 +19,7 @@ constructor = "public"
 roots = []
 
 [dependencies]
-allowed_dependents = ["sc-storage"]
+allowed_dependents = ["sc-storage", "sc-runtime-db-sqlx"]
 allowed_dev_dependents = []
 allowed_dependencies = []
 allowed_dev_dependencies = []

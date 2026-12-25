@@ -52,6 +52,10 @@ pub trait sc_storage::sync::Reader<T: sc_storage::StorageRow>: core::marker::Sen
 pub fn sc_storage::sync::Reader::count(&self, &sc_storage::Filter) -> core::result::Result<u64, sc_storage::StorageError>
 pub fn sc_storage::sync::Reader::get(&self, &[sc_storage::StorageValue]) -> core::result::Result<core::option::Option<T>, sc_storage::StorageError>
 pub fn sc_storage::sync::Reader::select(&self, &sc_storage::Query) -> core::result::Result<alloc::vec::Vec<T>, sc_storage::StorageError>
+pub trait sc_storage::sync::SqlReader
+pub fn sc_storage::sync::SqlReader::query(&mut self, &str, &[sc_storage::StorageValue]) -> core::result::Result<alloc::vec::Vec<alloc::vec::Vec<sc_storage::StorageValue>>, sc_storage::StorageError>
+pub trait sc_storage::sync::SqlWriter: sc_storage::sync::SqlReader
+pub fn sc_storage::sync::SqlWriter::execute(&mut self, &str, &[sc_storage::StorageValue]) -> core::result::Result<u64, sc_storage::StorageError>
 pub trait sc_storage::sync::Transactional: core::marker::Send + core::marker::Sync
 pub type sc_storage::sync::Transactional::Tx: sc_storage::sync::Tx
 pub fn sc_storage::sync::Transactional::transaction<R: core::marker::Send, F>(&self, F) -> core::result::Result<R, sc_storage::StorageError> where F: core::ops::function::FnMut(&mut Self::Tx) -> core::result::Result<R, sc_storage::StorageError> + core::marker::Send
@@ -142,6 +146,10 @@ pub trait sc_storage::Reader<T: sc_storage::StorageRow>: core::marker::Send + co
 pub fn sc_storage::Reader::count<'life0, 'life1, 'async_trait>(&'life0 self, &'life1 sc_storage::Filter) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<u64, sc_storage::StorageError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait
 pub fn sc_storage::Reader::get<'life0, 'life1, 'async_trait>(&'life0 self, &'life1 [sc_storage::StorageValue]) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<core::option::Option<T>, sc_storage::StorageError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait
 pub fn sc_storage::Reader::select<'life0, 'life1, 'async_trait>(&'life0 self, &'life1 sc_storage::Query) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<alloc::vec::Vec<T>, sc_storage::StorageError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait
+pub trait sc_storage::SqlReader
+pub fn sc_storage::SqlReader::query<'life0, 'life1, 'life2, 'async_trait>(&'life0 mut self, &'life1 str, &'life2 [sc_storage::StorageValue]) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<alloc::vec::Vec<alloc::vec::Vec<sc_storage::StorageValue>>, sc_storage::StorageError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait, 'life2: 'async_trait
+pub trait sc_storage::SqlWriter: sc_storage::SqlReader
+pub fn sc_storage::SqlWriter::execute<'life0, 'life1, 'life2, 'async_trait>(&'life0 mut self, &'life1 str, &'life2 [sc_storage::StorageValue]) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<u64, sc_storage::StorageError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait, 'life2: 'async_trait
 pub trait sc_storage::StorageRow: core::marker::Sized + core::marker::Send + core::marker::Sync + 'static
 pub const sc_storage::StorageRow::COLUMNS: &'static [&'static str]
 pub const sc_storage::StorageRow::GENERATED_KEY: bool

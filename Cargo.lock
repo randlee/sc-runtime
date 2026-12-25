@@ -3887,6 +3887,7 @@ dependencies = [
  "async-trait",
  "futures-util",
  "hexide-testing",
+ "sc-record-attr",
  "sc-storage",
  "sqlx",
  "tokio",

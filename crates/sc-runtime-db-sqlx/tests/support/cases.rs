@@ -282,3 +282,216 @@ async fn generated_null_placeholder_and_null_key_refusal() {
     drop(store);
     db.close().await;
 }
+
+async fn raw_sql_database() -> Option<(Ephemeral, EngineStore)> {
+    let db = live_database().await?;
+    let pool = EnginePoolOptions::new()
+        .connect(&db.url())
+        .await
+        .expect("connect");
+    sqlx::query(sqlx::AssertSqlSafe(CREATE_STATEMENTS[0]))
+        .execute(&pool)
+        .await
+        .unwrap();
+    Some((db, EngineStore::new(pool)))
+}
+
+fn raw_item(id: i64, label: &str) -> sc_storage::conformance::Item {
+    sc_storage::conformance::Item {
+        id,
+        label: label.into(),
+        score: None,
+        ratio: 1.5,
+    }
+}
+
+#[tokio::test]
+async fn raw_sql_and_typed_writes_commit_together() {
+    use sc_storage::conformance::Item;
+    use sc_storage::{Reader, StorageValue as V, Transactional, Tx};
+    use sc_storage::{SqlReader, SqlWriter};
+    let Some((db, store)) = raw_sql_database().await else {
+        return;
+    };
+    let rows = store
+        .transaction(|tx| {
+            Box::pin(async move {
+                tx.insert(&raw_item(1, "typed")).await?;
+                let affected = tx
+                    .execute(RAW_SET_LABEL, &[V::Text("raw".into()), V::Integer(1)])
+                    .await?;
+                assert_eq!(affected, 1);
+                tx.query(RAW_SELECT_ITEM, &[V::Integer(1)]).await
+            })
+        })
+        .await
+        .unwrap();
+    // The raw read sees the uncommitted typed insert and raw update.
+    assert_eq!(
+        rows,
+        vec![vec![
+            V::Integer(1),
+            V::Text("raw".into()),
+            V::Null,
+            V::Real(1.5)
+        ]]
+    );
+    let stored = Reader::<Item>::get(&store, &[V::Integer(1)])
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(stored.label, "raw");
+    drop(store);
+    db.close().await;
+}
+
+#[tokio::test]
+async fn raw_sql_and_typed_writes_roll_back_together() {
+    use sc_storage::SqlWriter;
+    use sc_storage::conformance::Item;
+    use sc_storage::{Filter, Reader, StorageError, StorageValue as V, Transactional, Tx, Writer};
+    let Some((db, store)) = raw_sql_database().await else {
+        return;
+    };
+    Writer::<Item>::insert(&store, &raw_item(2, "before"))
+        .await
+        .unwrap();
+    let result: Result<(), StorageError> = store
+        .transaction(|tx| {
+            Box::pin(async move {
+                tx.insert(&raw_item(1, "typed")).await?;
+                tx.execute(RAW_SET_LABEL, &[V::Text("raw".into()), V::Integer(1)])
+                    .await?;
+                tx.execute(RAW_SET_LABEL, &[V::Text("raw".into()), V::Integer(2)])
+                    .await?;
+                Err(StorageError::invalid("abort after mixed writes"))
+            })
+        })
+        .await;
+    assert!(result.is_err());
+    assert_eq!(
+        Reader::<Item>::count(&store, &Filter::all()).await.unwrap(),
+        1
+    );
+    let kept = Reader::<Item>::get(&store, &[V::Integer(2)])
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(kept.label, "before");
+    drop(store);
+    db.close().await;
+}
+
+#[tokio::test]
+async fn raw_sql_parameters_are_bound_not_interpolated() {
+    use sc_storage::{SqlReader, SqlWriter};
+    use sc_storage::{StorageValue as V, Transactional};
+    const HOSTILE: &str = "'; DROP TABLE x; --";
+    let Some((db, store)) = raw_sql_database().await else {
+        return;
+    };
+    let rows = store
+        .transaction(|tx| {
+            Box::pin(async move {
+                tx.execute(
+                    RAW_INSERT_ITEM,
+                    &[
+                        V::Integer(5),
+                        V::Text(HOSTILE.into()),
+                        V::Null,
+                        V::Real(2.5),
+                    ],
+                )
+                .await?;
+                tx.query(RAW_SELECT_ITEM, &[V::Integer(5)]).await
+            })
+        })
+        .await
+        .unwrap();
+    assert_eq!(
+        rows,
+        vec![vec![
+            V::Integer(5),
+            V::Text(HOSTILE.into()),
+            V::Null,
+            V::Real(2.5)
+        ]]
+    );
+    drop(store);
+    db.close().await;
+}
+
+#[tokio::test]
+async fn raw_and_typed_writes_replay_once_after_controlled_conflict() {
+    use sc_storage::conformance::Item;
+    use sc_storage::{
+        Filter, Reader, SqlReader, SqlWriter, StorageError, StorageErrorKind, StorageValue as V,
+        Transactional, Tx,
+    };
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    let Some((db, store)) = raw_sql_database().await else {
+        return;
+    };
+    let attempts = AtomicUsize::new(0);
+    store
+        .transaction(|tx| {
+            let first = attempts.fetch_add(1, Ordering::SeqCst) == 0;
+            Box::pin(async move {
+                tx.insert(&raw_item(1, "typed")).await?;
+                assert_eq!(
+                    tx.execute(
+                        RAW_INSERT_ITEM,
+                        &[
+                            V::Integer(2),
+                            V::Text("raw's row".into()),
+                            V::Null,
+                            V::Real(2.5)
+                        ]
+                    )
+                    .await?,
+                    1
+                );
+                assert_eq!(
+                    tx.execute(RAW_SET_LABEL, &[V::Text("updated".into()), V::Integer(1)])
+                        .await?,
+                    1
+                );
+                if first {
+                    return Err(StorageError::new(
+                        StorageErrorKind::Conflict,
+                        "TEST.CONFLICT",
+                        "controlled first-attempt conflict",
+                        true,
+                        "rerun transaction",
+                    ));
+                }
+                assert_eq!(
+                    tx.query(RAW_SELECT_ITEM, &[V::Integer(2)]).await?,
+                    vec![vec![
+                        V::Integer(2),
+                        V::Text("raw's row".into()),
+                        V::Null,
+                        V::Real(2.5)
+                    ]]
+                );
+                Ok(())
+            })
+        })
+        .await
+        .unwrap();
+    assert_eq!(attempts.load(Ordering::SeqCst), 2);
+    assert_eq!(
+        Reader::<Item>::count(&store, &Filter::all()).await.unwrap(),
+        2
+    );
+    assert_eq!(
+        Reader::<Item>::get(&store, &[V::Integer(1)])
+            .await
+            .unwrap()
+            .unwrap()
+            .label,
+        "updated"
+    );
+    drop(store);
+    db.close().await;
+}
