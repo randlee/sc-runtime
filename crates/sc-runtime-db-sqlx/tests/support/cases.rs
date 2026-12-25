@@ -341,6 +341,7 @@ async fn raw_sql_and_typed_writes_commit_together() {
         .unwrap()
         .unwrap();
     assert_eq!(stored.label, "raw");
+    assert_eq!(stored.score, None);
     drop(store);
     db.close().await;
 }

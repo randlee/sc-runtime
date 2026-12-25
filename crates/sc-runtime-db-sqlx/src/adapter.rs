@@ -1,33 +1,4 @@
 //! Trait plumbing shared by the engine-specific SQL implementations.
-#[cfg(feature = "postgres")]
-use sqlx::{
-    Postgres,
-    encode::IsNull,
-    error::BoxDynError,
-    postgres::{PgArgumentBuffer, PgTypeInfo, types::Oid},
-};
-#[cfg(feature = "postgres")]
-pub(crate) struct PgNull;
-#[cfg(feature = "postgres")]
-impl sqlx::Type<Postgres> for PgNull {
-    fn type_info() -> PgTypeInfo {
-        PgTypeInfo::with_oid(Oid(0))
-    }
-}
-#[cfg(feature = "postgres")]
-impl<'q> sqlx::Encode<'q, Postgres> for PgNull {
-    fn encode_by_ref(&self, _: &mut PgArgumentBuffer) -> Result<IsNull, BoxDynError> {
-        Ok(IsNull::Yes)
-    }
-}
-macro_rules! bind_raw_null {
-    (Postgres, $query:ident) => {
-        $query.bind(None::<$crate::adapter::PgNull>)
-    };
-    (MySql, $query:ident) => {
-        $query.bind(None::<i64>)
-    };
-}
 macro_rules! bind_value {
     ($sink:ident, $value:expr, $null:expr, $method:ident) => {
         match $value {
@@ -298,7 +269,7 @@ macro_rules! query_ops {
 
 // Raw SQL: statement text is the caller's, values are only ever bound.
 macro_rules! raw_ops {
-    ($database:ident, $connection:ty) => {
+    ($database:ty, $connection:ty, $raw_null:ty) => {
         fn raw_statement<'q>(
             sql: &str,
             params: &'q [V],
@@ -306,7 +277,7 @@ macro_rules! raw_ops {
         {
             let mut q = sqlx::query::<$database>(sqlx::AssertSqlSafe(sql.to_owned()));
             for value in params {
-                q = bind_value!(q, value, bind_raw_null!($database, q), bind);
+                q = bind_value!(q, value, q.bind(None::<$raw_null>), bind);
             }
             Ok(q)
         }
@@ -378,7 +349,7 @@ macro_rules! insert_ops {
 }
 
 macro_rules! engine_store {
-    ($store:ident, $tx:ident, $pool:ty, $database:ident, $delimiter:literal) => {
+    ($store:ident, $tx:ident, $pool:ty, $database:ty, $delimiter:literal, $raw_null:ty) => {
         /// Storage adapter sharing an existing SQLx connection pool.
         #[derive(Clone, Debug)]
         pub struct $store {
@@ -408,7 +379,11 @@ macro_rules! engine_store {
             s.iter().map(|s| quote(s)).collect::<Vec<_>>().join(",")
         }
         adapter_traits!($store, $tx);
-        raw_ops!($database, <$database as sqlx::Database>::Connection);
+        raw_ops!(
+            $database,
+            <$database as sqlx::Database>::Connection,
+            $raw_null
+        );
         #[async_trait::async_trait]
         #[sc_lint_attributes::sc_lint(record("REQ-DBSX-0004"))]
         impl sc_storage::SqlReader for $tx {

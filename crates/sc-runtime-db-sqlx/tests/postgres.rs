@@ -148,10 +148,14 @@ async fn live_database() -> Option<Ephemeral> {
 include!("support/cases.rs");
 
 #[tokio::test]
-async fn raw_null_parameter_updates_nullable_text_column() {
+async fn raw_null_parameters_work_for_nullable_text_column() {
     use sc_storage::{SqlReader, SqlWriter, StorageValue as V, Transactional};
 
     let Some((db, store)) = raw_sql_database().await else {
+        assert!(
+            !postgres_required(),
+            "REQUIRE_POSTGRES=1 but POSTGRES_DATABASE_URL is unset"
+        );
         return;
     };
     let rows = store
@@ -167,6 +171,11 @@ async fn raw_null_parameter_updates_nullable_text_column() {
                     &[V::Integer(1), V::Text("before".into())],
                 )
                 .await?;
+                tx.execute(
+                    "INSERT INTO raw_nullable_values (id, label) VALUES ($1, $2)",
+                    &[V::Integer(2), V::Text("compare".into())],
+                )
+                .await?;
                 let affected = tx
                     .execute(
                         "UPDATE raw_nullable_values SET label = $1 WHERE id = $2",
@@ -174,50 +183,26 @@ async fn raw_null_parameter_updates_nullable_text_column() {
                     )
                     .await?;
                 assert_eq!(affected, 1);
-                tx.query(
-                    "SELECT label FROM raw_nullable_values WHERE id = $1",
-                    &[V::Integer(1)],
-                )
-                .await
+                let rows = tx
+                    .query(
+                        "SELECT label FROM raw_nullable_values WHERE id = $1",
+                        &[V::Integer(1)],
+                    )
+                    .await?;
+                assert!(
+                    tx.query(
+                        "SELECT id FROM raw_nullable_values WHERE label = $1",
+                        &[V::Null],
+                    )
+                    .await?
+                    .is_empty()
+                );
+                Ok(rows)
             })
         })
         .await
         .unwrap();
     assert_eq!(rows, vec![vec![V::Null]]);
-    drop(store);
-    db.close().await;
-}
-
-#[tokio::test]
-async fn raw_null_parameter_compares_against_text_column() {
-    use sc_storage::{SqlReader, SqlWriter, StorageValue as V, Transactional};
-
-    let Some((db, store)) = raw_sql_database().await else {
-        return;
-    };
-    let rows = store
-        .transaction(|tx| {
-            Box::pin(async move {
-                tx.execute(
-                    "CREATE TABLE raw_nullable_comparisons (id BIGINT PRIMARY KEY, label TEXT)",
-                    &[],
-                )
-                .await?;
-                tx.execute(
-                    "INSERT INTO raw_nullable_comparisons (id, label) VALUES ($1, $2)",
-                    &[V::Integer(1), V::Text("before".into())],
-                )
-                .await?;
-                tx.query(
-                    "SELECT id FROM raw_nullable_comparisons WHERE label = $1",
-                    &[V::Null],
-                )
-                .await
-            })
-        })
-        .await
-        .unwrap();
-    assert!(rows.is_empty());
     drop(store);
     db.close().await;
 }
