@@ -1,10 +1,12 @@
 //! Phase-h revision 3: cached bytecode, fresh heaps and explicit host context.
 use monty::MontyRun;
 use monty_types::ResourceLimits;
-use sc_invoke::{Env, ErrorKind, InvokeError};
+pub use sc_invoke::{Env, ErrorKind, InvokeError, Invoker, Job, JobKind, Output};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
+use std::future::Future;
+use std::pin::Pin;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 use tokio_util::sync::CancellationToken;
@@ -14,19 +16,32 @@ mod asynchronous;
 mod engine;
 mod value;
 
+/// Per-call context handed to every host function (REQ-MINV-0006).
 pub struct HostCtx<'a> {
     pub env: &'a Env,
     pub deadline: Instant,
     pub cancel: &'a CancellationToken,
 }
+/// Synchronous host function; runs on the blocking worker.
 pub type HostFn = Arc<dyn Fn(&HostCtx<'_>, Value) -> Result<Value, InvokeError> + Send + Sync>;
+/// Future returned by an asynchronous host function.
+pub type HostFuture<'a> = Pin<Box<dyn Future<Output = Result<Value, InvokeError>> + Send + 'a>>;
+/// Asynchronous host function; awaited on the tokio runtime, off the blocking
+/// worker (REQ-MINV-0003).
+pub type AsyncHostFn = Arc<dyn for<'a> Fn(&'a HostCtx<'a>, Value) -> HostFuture<'a> + Send + Sync>;
+
+#[derive(Clone)]
+enum Host {
+    Sync(HostFn),
+    Async(AsyncHostFn),
+}
 
 pub struct MontyInvoker {
     state: Arc<State>,
 }
 struct State {
     limits: ResourceLimits,
-    hosts: BTreeMap<String, HostFn>,
+    hosts: BTreeMap<String, Host>,
     cache: Mutex<BTreeMap<[u8; 32], Result<MontyRun, String>>>,
     #[cfg(test)]
     compiles: std::sync::atomic::AtomicUsize,
@@ -43,7 +58,20 @@ impl MontyInvoker {
             }),
         }
     }
-    pub fn with_host_fn(mut self, name: &str, f: HostFn) -> Result<Self, InvokeError> {
+    /// Registers a synchronous host function that runs on the blocking worker.
+    pub fn with_host_fn(self, name: &str, f: HostFn) -> Result<Self, InvokeError> {
+        self.register(name, Host::Sync(f))
+    }
+    /// Registers an asynchronous host function. At a script call the invoker
+    /// leaves the blocking worker, awaits the returned future (abandoning it on
+    /// cancel or deadline), then resumes the script.
+    pub fn with_async_host_fn<F>(self, name: &str, f: F) -> Result<Self, InvokeError>
+    where
+        F: for<'a> Fn(&'a HostCtx<'a>, Value) -> HostFuture<'a> + Send + Sync + 'static,
+    {
+        self.register(name, Host::Async(Arc::new(f)))
+    }
+    fn register(mut self, name: &str, f: Host) -> Result<Self, InvokeError> {
         let state = Arc::get_mut(&mut self.state)
             .ok_or_else(|| error(ErrorKind::InvalidSpec, "invocation is still running"))?;
         if name.is_empty()

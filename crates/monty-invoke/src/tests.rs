@@ -400,3 +400,124 @@ async fn minv_0001_dyn_invoker_calls_the_real_engine() {
         .unwrap();
     assert_eq!(output, vec![json!({"dyn": true})]);
 }
+
+#[tokio::test]
+async fn minv_0003_async_and_sync_hosts_share_context_and_resume() {
+    let before = Instant::now();
+    let env = Env::from([("PUBLIC".into(), "yes".into())]);
+    let invoker = MontyInvoker::new(ResourceLimits::default())
+        .with_async_host_fn("fetch", move |ctx, value| {
+            Box::pin(async move {
+                assert_eq!(ctx.env.get("PUBLIC").map(String::as_str), Some("yes"));
+                assert!(ctx.deadline > before);
+                Ok(value)
+            })
+        })
+        .unwrap()
+        .with_host_fn("echo", Arc::new(|_, value| Ok(value)))
+        .unwrap();
+    let out = invoker
+        .invoke(
+            &job("[echo(fetch(input))]"),
+            &json!({"n": 1}),
+            &env,
+            CancellationToken::new(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(out, vec![json!({"n": 1})]);
+}
+
+#[tokio::test]
+async fn minv_0004_invoker_cancels_and_drops_pending_async_host() {
+    use std::sync::atomic::AtomicBool;
+    struct Guard(Arc<AtomicBool>);
+    impl Drop for Guard {
+        fn drop(&mut self) {
+            self.0.store(true, Ordering::SeqCst);
+        }
+    }
+    let dropped = Arc::new(AtomicBool::new(false));
+    let flag = dropped.clone();
+    let invoker = MontyInvoker::new(ResourceLimits::default())
+        .with_async_host_fn("wait", move |ctx, _| {
+            let guard = Guard(flag.clone());
+            Box::pin(async move {
+                let _guard = guard;
+                ctx.cancel.cancel();
+                std::future::pending().await
+            })
+        })
+        .unwrap();
+    let failure = invoker
+        .invoke(
+            &job("[wait(input)]"),
+            &json!({}),
+            &Env::new(),
+            CancellationToken::new(),
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(failure.kind, ErrorKind::Cancelled);
+    assert!(dropped.load(Ordering::SeqCst));
+}
+
+#[tokio::test]
+async fn async_host_panic_is_a_failed_run() {
+    let invoker = MontyInvoker::new(ResourceLimits::default())
+        .with_async_host_fn("panic_here", |_, _| {
+            Box::pin(async { panic!("async host panic") })
+        })
+        .unwrap();
+    let failure = invoker
+        .invoke(
+            &job("[panic_here(input)]"),
+            &json!({}),
+            &Env::new(),
+            CancellationToken::new(),
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(failure.kind, ErrorKind::Panicked);
+    assert!(failure.message.starts_with("runtime panic:"));
+}
+
+#[tokio::test]
+async fn minv_0004_invoker_times_out_and_drops_pending_async_host() {
+    use std::sync::atomic::AtomicBool;
+    struct Guard(Arc<AtomicBool>);
+    impl Drop for Guard {
+        fn drop(&mut self) {
+            self.0.store(true, Ordering::SeqCst);
+        }
+    }
+    let dropped = Arc::new(AtomicBool::new(false));
+    let flag = dropped.clone();
+    let (sender, entered) = tokio::sync::oneshot::channel();
+    let sender = std::sync::Mutex::new(Some(sender));
+    let invoker = MontyInvoker::new(ResourceLimits::default())
+        .with_async_host_fn("wait", move |_, _| {
+            let guard = Guard(flag.clone());
+            let sender = sender.lock().unwrap().take().unwrap();
+            Box::pin(async move {
+                let _guard = guard;
+                sender.send(()).unwrap();
+                std::future::pending().await
+            })
+        })
+        .unwrap();
+    let mut schedule = job("[wait(input)]");
+    schedule.timeout = Duration::from_secs(3600);
+    let input = json!({});
+    let env = Env::new();
+    let invocation = invoker.invoke(&schedule, &input, &env, CancellationToken::new());
+    tokio::pin!(invocation);
+    tokio::select! {
+        ready = entered => ready.unwrap(),
+        result = &mut invocation => panic!("host did not suspend: {result:?}"),
+    }
+    tokio::time::pause();
+    tokio::time::advance(Duration::from_secs(3600)).await;
+    assert_eq!(invocation.await.unwrap_err().kind, ErrorKind::TimedOut);
+    assert!(dropped.load(Ordering::SeqCst));
+}

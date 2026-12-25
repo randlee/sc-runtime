@@ -1,6 +1,8 @@
 use crate::MontyInvoker;
+use crate::engine::Step;
 use sc_invoke::{Env, ErrorKind, InvokeError, Invoker, Job, JobKind, Output};
 use serde_json::Value;
+use std::sync::Arc;
 use std::time::Instant;
 use tokio_util::sync::CancellationToken;
 
@@ -36,10 +38,31 @@ impl MontyInvoker {
         cancel: CancellationToken,
         deadline: Instant,
     ) -> Result<Output, InvokeError> {
-        let (state, job, input, env) =
-            (self.state.clone(), job.clone(), input.clone(), env.clone());
-        tokio::task::spawn_blocking(move || state.execute_at(&job, &input, &env, &cancel, deadline))
-            .await
-            .map_err(|error| crate::error(ErrorKind::Panicked, format!("runtime panic: {error}")))?
+        let state = self.state.clone();
+        let (job, input) = (job.clone(), input.clone());
+        let env = Arc::new(env.clone());
+        let mut step = {
+            let (state, env, cancel) = (state.clone(), env.clone(), cancel.clone());
+            blocking(move || state.begin(&job, &input, &env, &cancel, deadline)).await??
+        };
+        loop {
+            let pending = match step {
+                Step::Done(output) => return Ok(output),
+                Step::Await(pending) => pending,
+            };
+            // The blocking worker is released while the host function runs.
+            let reply = pending.host.wait(&env, &cancel, deadline).await?;
+            let (state, env, cancel) = (state.clone(), env.clone(), cancel.clone());
+            step =
+                blocking(move || state.finish(pending.suspended, &reply, &env, &cancel, deadline))
+                    .await??;
+        }
     }
+}
+async fn blocking<T: Send + 'static>(
+    f: impl FnOnce() -> T + Send + 'static,
+) -> Result<T, InvokeError> {
+    tokio::task::spawn_blocking(f)
+        .await
+        .map_err(|error| crate::error(ErrorKind::Panicked, format!("runtime panic: {error}")))
 }
