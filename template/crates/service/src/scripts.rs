@@ -117,22 +117,7 @@ pub fn register_hosts(
     Ok(invoker)
 }
 
-{% if db != "none" %}
-pub(super) fn store_count<S: schema::EngineStore + Clone + 'static>(store: S) -> AsyncHostFn {
-    Arc::new(move |_, _| {
-        let store = store.clone();
-        Box::pin(async move {
-            store
-                .read_rows(&schema::TableName::widgets())
-                .await
-                .map(|rows| json!(rows.len()))
-                .map_err(host_error)
-        })
-    })
-}
-{% endif %}
-
-fn host_error(error: impl std::fmt::Display) -> InvokeError {
+pub(super) fn host_error(error: impl std::fmt::Display) -> InvokeError {
     InvokeError {
         kind: ErrorKind::Panicked,
         message: error.to_string(),

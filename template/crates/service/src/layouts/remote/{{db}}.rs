@@ -56,6 +56,6 @@ impl Stores {
 #[cfg(feature = "scripts")]
 impl Stores {
     pub fn script_reader(&self) -> Option<monty_invoke::AsyncHostFn> {
-        Some(scripts::store_count(self.{{ db | remove: "sqlite-" }}.clone()))
+        Some(store_count(self.{{ db | remove: "sqlite-" }}.clone()))
     }
 }
