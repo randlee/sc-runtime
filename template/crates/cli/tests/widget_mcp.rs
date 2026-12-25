@@ -67,7 +67,9 @@ async fn exercise() {
     assert_eq!(rest_get, cli_get);
 
     #[cfg(feature = "scripts")]
-    for name in ["monty_example", "python_example"] {
+    let examples: &[&str] = &["monty_example", #[cfg(feature = "python")] "python_example"];
+    #[cfg(feature = "scripts")]
+    for &name in examples {
         let path = format!("/ops/script.{name}");
         let http = rest(&fixture, &path, json!({"name":"Ada"})).await;
         let mcp = mcp_call(&fixture, &format!("script_{name}"), json!({"name":"Ada"})).await;
@@ -219,7 +221,7 @@ async fn exercise() {
         listed.sort();
         let expected = vec!["widget_create", "widget_get"];
         #[cfg(feature = "scripts")]
-        let expected = ["script_monty_example", "script_python_example"]
+        let expected = ["script_monty_example", #[cfg(feature = "python")] "script_python_example"]
             .into_iter()
             .chain(expected)
             .collect::<Vec<_>>();

@@ -16,6 +16,7 @@ default = [{% if script_endpoints %}"scripts", {% endif %}{% if mcp %}"mcp"{% en
 default = [{% if script_endpoints %}"scripts", {% endif %}"general-db"{% if cron %}, "cron"{% endif %}{% if mcp %}, "mcp"{% endif %}{% if ui == "web-desktop" %}, "ui-desktop"{% endif %}{% if mcp_app %}, "mcp-app"{% endif %}]
 {% endif %}
 scripts = ["api-types/scripts", "service/scripts"{% if script_endpoints %}, "dep:sc-script"{% endif %}]
+python = [{% if script_endpoints %}"scripts", "sc-script/python", "service/python"{% endif %}]
 general-db = []
 ui-desktop = []
 mcp-app = []

@@ -714,7 +714,7 @@ mod operation_tests {
         let names = [
             #[cfg(feature = "scripts")]
             api_types::scripts::SCRIPT_MONTY_EXAMPLE,
-            #[cfg(feature = "scripts")]
+            #[cfg(all(feature = "scripts", feature = "python"))]
             api_types::scripts::SCRIPT_PYTHON_EXAMPLE,
             api_types::WIDGET_CREATE,
             api_types::WIDGET_GET,

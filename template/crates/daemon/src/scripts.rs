@@ -1,11 +1,19 @@
 // Registers the application's plain service handlers on HTTP and MCP.
-use api_types::scripts::{SCRIPT_MONTY_EXAMPLE, SCRIPT_PYTHON_EXAMPLE, ScriptExampleReq};
+#[cfg(feature = "python")]
+use api_types::scripts::SCRIPT_PYTHON_EXAMPLE;
+use api_types::scripts::{SCRIPT_MONTY_EXAMPLE, ScriptExampleReq};
 use sc_command::{AccessMode, OpError, Ops, Surfaces, observability::SharedCanonicalLog};
 use service::{
     Stores,
     scripts::{AppObjects, Scripts},
 };
 use std::sync::{Arc, atomic::AtomicU64};
+
+const SCRIPT_NAMES: &[sc_command::OpName] = &[
+    SCRIPT_MONTY_EXAMPLE,
+    #[cfg(feature = "python")]
+    SCRIPT_PYTHON_EXAMPLE,
+];
 
 pub fn app(
     stores: &Stores,
@@ -50,7 +58,7 @@ pub fn register(
     scripts: Option<Arc<Scripts>>,
 ) {
     let binding = scripts;
-    for (name, python) in [(SCRIPT_MONTY_EXAMPLE, false), (SCRIPT_PYTHON_EXAMPLE, true)] {
+    for &name in SCRIPT_NAMES {
         let binding = binding.clone();
         registry.add_with_access(
             name,
@@ -66,11 +74,11 @@ pub fn register(
                             "API description only",
                         ));
                     };
-                    if python {
-                        scripts.python_example(request).await
-                    } else {
-                        scripts.monty_example(request).await
+                    #[cfg(feature = "python")]
+                    if name == SCRIPT_PYTHON_EXAMPLE {
+                        return scripts.python_example(request).await;
                     }
+                    scripts.monty_example(request).await
                 }
             },
         );

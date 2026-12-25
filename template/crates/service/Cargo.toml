@@ -12,6 +12,7 @@ rust-version.workspace = true
 [features]
 default = [{% if script_endpoints %}"scripts"{% endif %}]
 scripts = ["api-types/scripts"{% if script_endpoints %}, "dep:sc-script", "dep:monty-invoke", "dep:tokio-util", "dep:sc-observability-types"{% endif %}]
+python = [{% if script_endpoints %}"scripts", "sc-script/python"{% endif %}]
 
 [dependencies]
 api-types = { path = "../api-types", version = "0.1.1" }

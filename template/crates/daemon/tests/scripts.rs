@@ -4,11 +4,14 @@ use hexide_testing::await_guarded;
 use sc_command::{Ops, observability::CanonicalLog};
 use sc_observability_types::{LogEvent, ServiceName, v2::EventError};
 use sc_runtime::{DaemonConfig, testing::DaemonFixture};
-use sc_script::{monty::MontyRunner, python::PythonRunner};
+use sc_script::monty::MontyRunner;
+#[cfg(feature = "python")]
+use sc_script::python::PythonRunner;
 use serde_json::{Value, json};
 use service::scripts::{AppObjects, Scripts};
+#[cfg(feature = "python")]
+use std::num::NonZeroUsize;
 use std::{
-    num::NonZeroUsize,
     path::{Path, PathBuf},
     sync::{
         Arc, Mutex,
@@ -16,6 +19,12 @@ use std::{
     },
 };
 use utoipa_axum::router::OpenApiRouter;
+
+const EXAMPLES: &[(&str, u64)] = &[
+    ("monty_example", 7),
+    #[cfg(feature = "python")]
+    ("python_example", 9),
+];
 
 #[cfg(feature = "mcp")]
 type Server = daemon::mcp::WidgetServer;
@@ -139,7 +148,7 @@ async fn scripts_follow_relocated_application_sources() {
                 let scripts = Arc::new(Scripts::new(app).unwrap());
                 let stopped = Arc::new(AtomicBool::new(false));
                 let fixture = serve(scripts, stopped.clone()).await;
-                for name in ["monty_example", "python_example"] {
+                for &(name, _) in EXAMPLES {
                     let response: Value = fixture
                         .client()
                         .post(&format!("/ops/script.{name}"), &json!({"name":"Ada"}))
@@ -211,7 +220,7 @@ async fn scripts_return_live_cache_sql_rows_logs_and_access_metadata() {
             let scripts = Arc::new(Scripts::new(app).unwrap());
             let stopped = Arc::new(AtomicBool::new(false));
             let fixture = serve(scripts, stopped.clone()).await;
-            for (name, count) in [("monty_example", 7), ("python_example", 9)] {
+            for &(name, count) in EXAMPLES {
                 cache.store(count, Ordering::Relaxed);
                 let response: Value = fixture
                     .client()
@@ -225,11 +234,21 @@ async fn scripts_return_live_cache_sql_rows_logs_and_access_metadata() {
                 );
             }
             let events = logger.events.lock().unwrap().clone();
-            assert_eq!(events.len(), 2);
-            assert_eq!(events[0].message.as_deref(), Some("monty example"));
-            assert_eq!(events[1].message.as_deref(), Some("python example"));
+            assert_eq!(
+                events
+                    .iter()
+                    .map(|event| event.message.as_deref())
+                    .collect::<Vec<_>>(),
+                [
+                    Some("monty example"),
+                    #[cfg(feature = "python")]
+                    Some("python example")
+                ]
+            );
             let spec: Value = fixture.client().get("/openapi.json").await.unwrap();
-            for name in ["monty_example", "python_example"] {
+            #[cfg(not(feature = "python"))]
+            assert!(spec["paths"].get("/ops/script.python_example").is_none());
+            for &(name, _) in EXAMPLES {
                 assert_eq!(
                     spec["paths"][format!("/ops/script.{name}")]["post"]["x-access-mode"],
                     "read-only"
@@ -238,7 +257,15 @@ async fn scripts_return_live_cache_sql_rows_logs_and_access_metadata() {
             #[cfg(feature = "mcp")]
             {
                 let tools = rpc(&fixture, "tools/list", json!({})).await;
-                for name in ["monty_example", "python_example"] {
+                #[cfg(not(feature = "python"))]
+                assert!(
+                    tools["result"]["tools"]
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .all(|tool| tool["name"] != "script_python_example")
+                );
+                for &(name, _) in EXAMPLES {
                     let tool = tools["result"]["tools"]
                         .as_array()
                         .unwrap()
@@ -256,7 +283,10 @@ async fn scripts_return_live_cache_sql_rows_logs_and_access_metadata() {
                         response["result"]["structuredContent"]["ok"], true,
                         "{response}"
                     );
-                    assert_eq!(response["result"]["structuredContent"]["data"]["count"], 9);
+                    assert_eq!(
+                        response["result"]["structuredContent"]["data"]["count"],
+                        EXAMPLES.last().unwrap().1
+                    );
                 }
             }
             fixture.shutdown().await.unwrap();
@@ -301,9 +331,11 @@ async fn daemon_cleanup_stops_a_channel_gated_monty_call() {
                 reader: None,
                 rows: 0,
             });
+            #[cfg(feature = "python")]
             let python = PythonRunner::new(NonZeroUsize::MIN, None).unwrap();
             let scripts = Arc::new(Scripts::with_runners(
                 MontyRunner::new(invoker),
+                #[cfg(feature = "python")]
                 python,
                 app,
             ));

@@ -33,12 +33,22 @@ Cargo package names use `<project-name>-<crate-directory>`. For example,
 {% if script_endpoints %}
 ## Script endpoints
 
-`just setup` installs the pinned Pyright and pytest tools with plain pip. Build
-with CPython 3.14t on PATH; CI sets it up before building. `just lint` checks
+`just setup` installs the pinned Pyright and pytest tools with plain pip.
+`just lint` checks
 `scripts/` in Pyright strict mode, and `just test` runs pytest and the Rust tests.
 No uv, wheel, or maturin step is needed.
 
-The two typed operations are available through CLI, HTTP, and MCP:
+The Monty operation is enabled by default, without linking libpython. The Python
+operation is opt-in: with CPython 3.14t available, build both the daemon and CLI
+using `cargo build --workspace --features python`. That daemon requires the
+matching libpython runtime when deployed. Pyright and pytest still check the
+Python source in default builds.
+
+If you enable Python after the initial setup, review and update the API
+snapshots for that feature set with
+`cargo run -p {{project-name}}-daemon --features python --example api_bless`.
+
+The enabled typed operations are available through CLI, HTTP, and MCP:
 
 ```sh
 {{project-name}} script monty_example --name Ada

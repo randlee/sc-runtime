@@ -9,6 +9,7 @@ from pathlib import Path
 
 from scripts import new_project as driver
 from tests.integration.generation.generate_owned import cargo_generate, run_generation
+from tests.integration.generation.owned_process import tool_environment
 
 ROOT = Path(__file__).resolve().parents[3]
 
@@ -42,6 +43,8 @@ class ScriptEndpointGenerationTests(unittest.TestCase):
                     }
                     for role, manifest in manifests.items():
                         self.assertIn("scripts", manifest["features"])
+                        self.assertIn("python", manifest["features"])
+                        self.assertNotIn("python", manifest["features"]["default"])
                         self.assertEqual(
                             "scripts" in manifest["features"]["default"], enabled
                         )
@@ -70,6 +73,20 @@ class ScriptEndpointGenerationTests(unittest.TestCase):
                         ),
                     )
                     if enabled:
+                        self.assertNotIn(
+                            "features",
+                            workspace["workspace"]["dependencies"]["sc-script"],
+                        )
+                        self.assertIn(
+                            "sc-script/python",
+                            manifests["service"]["features"]["python"],
+                        )
+                        self.assertIn(
+                            "service/python", manifests["daemon"]["features"]["python"]
+                        )
+                        self.assertIn(
+                            "daemon/python", manifests["cli"]["features"]["python"]
+                        )
                         self.assertIn(
                             "sc-observability-types",
                             manifests["service"]["dependencies"],
@@ -101,6 +118,139 @@ class ScriptEndpointGenerationTests(unittest.TestCase):
                         "scripts" in {step["name"] for step in policy["test"]},
                         enabled,
                     )
+
+    def test_default_daemon_has_no_python_runtime_and_python_is_opt_in(self):
+        with tempfile.TemporaryDirectory(prefix="script-python-feature-") as temporary:
+            root, _ = self.generate(
+                Path(temporary), ROOT / "wizard/fixtures/sqlite-mcp.json"
+            )
+            env = dict(os.environ)
+            env["CARGO_TERM_COLOR"] = "never"
+            if target := env.get("SC_RUNTIME_GENERATED_TARGET_DIR"):
+                env["CARGO_TARGET_DIR"] = target
+            packages = {
+                role: tomllib.loads((root / f"crates/{role}/Cargo.toml").read_text())[
+                    "package"
+                ]["name"]
+                for role in ("daemon", "cli")
+            }
+
+            def command(*args, environment=env):
+                result = run_generation(
+                    list(args), cwd=root, env=environment, timeout=1800
+                )
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                return result.stdout
+
+            tree = command(
+                "cargo",
+                "tree",
+                "-p",
+                packages["daemon"],
+                "-e",
+                "normal,build",
+                "--prefix",
+                "none",
+                "--format",
+                "{p}",
+            )
+            self.assertFalse(
+                any(line.startswith("pyo3") for line in tree.splitlines()), tree
+            )
+            built = command(
+                "cargo",
+                "build",
+                "-p",
+                packages["daemon"],
+                "--bin",
+                packages["daemon"],
+                "--message-format=json",
+            )
+            binaries = [
+                message["executable"]
+                for line in built.splitlines()
+                if (message := json.loads(line)).get("reason") == "compiler-artifact"
+                and message.get("target", {}).get("name") == packages["daemon"]
+                and message.get("executable")
+            ]
+            self.assertEqual(len(binaries), 1, built)
+            # Match the lifecycle job's explicit environment: no libpython loader path.
+            help_text = command(binaries[0], "--help", environment=tool_environment())
+            self.assertIn("Usage:", help_text)
+            command("cargo", "test", "-p", packages["daemon"], "--test", "scripts")
+            python_tree = command(
+                "cargo",
+                "tree",
+                "-p",
+                packages["daemon"],
+                "--features",
+                "python",
+                "-e",
+                "normal,build",
+                "--prefix",
+                "none",
+                "--format",
+                "{p}",
+            )
+            self.assertTrue(
+                any(line.startswith("pyo3 ") for line in python_tree.splitlines()),
+                python_tree,
+            )
+            cli_tree = command(
+                "cargo",
+                "tree",
+                "-p",
+                packages["cli"],
+                "--features",
+                "python",
+                "-e",
+                "normal,build",
+                "--prefix",
+                "none",
+                "--format",
+                "{p}",
+            )
+            self.assertFalse(
+                any(
+                    line.startswith(("pyo3", "sc-script "))
+                    for line in cli_tree.splitlines()
+                ),
+                cli_tree,
+            )
+            command(
+                "cargo",
+                "test",
+                "-p",
+                packages["daemon"],
+                "--features",
+                "python",
+                "--test",
+                "scripts",
+            )
+            self.assertFalse((root / "api/openapi.json").exists())
+            command(
+                "cargo",
+                "run",
+                "-p",
+                packages["daemon"],
+                "--features",
+                "python",
+                "--example",
+                "api_bless",
+                "--",
+                "--if-missing",
+            )
+            command(
+                "cargo",
+                "test",
+                "-p",
+                packages["cli"],
+                "--features",
+                "python",
+                "--lib",
+                "--test",
+                "widget_mcp",
+            )
 
     def test_type_error_and_failing_pytest_fail_the_public_recipes(self):
         with tempfile.TemporaryDirectory(prefix="script-public-gates-") as temporary:
