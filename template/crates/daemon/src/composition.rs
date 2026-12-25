@@ -122,15 +122,29 @@ pub async fn run(
                 #[cfg(feature = "cron")]
                 let cron = crate::cron::open(&cron_config, stores.sqlite_database(), cron_logger)?;
                 #[cfg(feature = "scripts")]
-                let scripts = std::sync::Arc::new(service::scripts::Scripts::new(
+                let scripts =
                     crate::scripts::app(&stores, script_config, script_logger, script_database)
-                ).map_err(|error| sc_runtime::RuntimeError::stores_failed("SCRIPT.STARTUP", error.to_string(), "check script configuration", None))?);
+                        .and_then(crate::scripts::build)
+                        .map(std::sync::Arc::new)
+                        .map_err(|error| {
+                            let code = if error.code.as_str() == "SCRIPT.CONFIG" {
+                                "SCRIPT.CONFIG"
+                            } else {
+                                "SCRIPT.STARTUP"
+                            };
+                            sc_runtime::RuntimeError::stores_failed(
+                                code,
+                                error.to_string(),
+                                "check script configuration in config/default.json",
+                                None,
+                            )
+                        })?;
                 #[cfg(feature = "scripts")]
                 let _ = scripts_tx.send(scripts.clone());
                 let state = RuntimeStores::with_scripts(
                     stores,
                     #[cfg(feature = "scripts")]
-                    scripts,
+                    Some(scripts),
                     #[cfg(feature = "cron")]
                     Some(cron.clone()),
                 )?;
@@ -150,7 +164,9 @@ pub async fn run(
         let result = builder
             .run_with_cleanup_and_bound(on_bound, || async {
                 #[cfg(feature = "scripts")]
-                if let Ok(scripts) = scripts_rx.await { scripts.shutdown().await; }
+                if let Ok(scripts) = scripts_rx.await {
+                    scripts.shutdown().await;
+                }
                 if let Ok((cancel, worker)) = worker_rx.await {
                     cancel.cancel();
                     cron_failure = match worker.await {
@@ -167,7 +183,9 @@ pub async fn run(
         builder
             .run_with_cleanup_and_bound(on_bound, || async {
                 #[cfg(feature = "scripts")]
-                if let Ok(scripts) = scripts_rx.await { scripts.shutdown().await; }
+                if let Ok(scripts) = scripts_rx.await {
+                    scripts.shutdown().await;
+                }
             })
             .await
             .map_err(|error| runtime_error(&error))
@@ -394,14 +412,18 @@ impl RuntimeStores {
         stores: service::Stores,
         #[cfg(feature = "cron")] cron: Option<crate::cron::Scheduler>,
     ) -> Result<Self, RuntimeError> {
-        #[cfg(feature = "scripts")]
-        let scripts = crate::scripts::defaults(&stores).map_err(operations_failed)?;
-        Self::with_scripts(stores, #[cfg(feature = "scripts")] scripts, #[cfg(feature = "cron")] cron)
+        Self::with_scripts(
+            stores,
+            #[cfg(feature = "scripts")]
+            None,
+            #[cfg(feature = "cron")]
+            cron,
+        )
     }
 
     pub fn with_scripts(
         stores: service::Stores,
-        #[cfg(feature = "scripts")] scripts: std::sync::Arc<service::scripts::Scripts>,
+        #[cfg(feature = "scripts")] scripts: Option<std::sync::Arc<service::scripts::Scripts>>,
         #[cfg(feature = "cron")] cron: Option<crate::cron::Scheduler>,
     ) -> Result<Self, RuntimeError> {
         let built = crate::ops::build_with_scripts(
@@ -633,14 +655,17 @@ mod startup_tests {
                     assert_eq!(join.await.expect("cron joined before run returns"), None);
                 },
             );
-        hexide_testing::await_guarded(async {
-            let cancellation = async {
-                ready.await.expect("real daemon bound");
-                shutdown.cancel();
-            };
-            let (result, ()) = tokio::join!(run, cancellation);
-            result.expect("runtime shutdown and cron cleanup");
-        }, &"bound/cron join")
+        hexide_testing::await_guarded(
+            async {
+                let cancellation = async {
+                    ready.await.expect("real daemon bound");
+                    shutdown.cancel();
+                };
+                let (result, ()) = tokio::join!(run, cancellation);
+                result.expect("runtime shutdown and cron cleanup");
+            },
+            &"bound/cron join",
+        )
         .await;
     }
 
@@ -693,12 +718,9 @@ mod startup_tests {
     #[test]
     fn ui_dir_relative_resolves_against_config_file() {
         let mut ui = std::path::PathBuf::from("../ui/dist");
-        resolve_ui_path(
-            &mut ui,
-            std::path::Path::new("config"),
-            false,
-            || Ok(std::path::PathBuf::from("/work")),
-        )
+        resolve_ui_path(&mut ui, std::path::Path::new("config"), false, || {
+            Ok(std::path::PathBuf::from("/work"))
+        })
         .expect("resolve");
         assert_eq!(ui, std::path::Path::new("/work/config/../ui/dist"));
     }

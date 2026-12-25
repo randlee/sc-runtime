@@ -51,7 +51,7 @@ impl CanonicalLog for Log {
         Ok(())
     }
 }
-fn objects(data: Data) -> (AppObjects, Arc<Log>) {
+fn objects(data: Data, directory: PathBuf) -> (AppObjects, Arc<Log>) {
     let logger = Arc::new(Log {
         service: ServiceName::new({{project-name | replace: "-", "_"}}_daemon::APP_NAME).unwrap(),
         events: Mutex::new(Vec::new()),
@@ -59,7 +59,8 @@ fn objects(data: Data) -> (AppObjects, Arc<Log>) {
     (
         AppObjects {
             cache: Arc::new(AtomicU64::new(7)),
-            config: json!({"greeting":"hi"}),
+            config: json!({"greeting":"hi", "python_threads":2}),
+            directory,
             logger: logger.clone(),
             database: data.path,
             store_read: data.reader,
@@ -140,12 +141,15 @@ async fn scripts_follow_relocated_application_sources() {
         async {
             const PROBE: &str = "SC_TEMPLATE_RELOCATED_SCRIPT_PROBE";
             if std::env::var_os(PROBE).is_some() {
-                let (app, _) = objects(Data {
-                    path: None,
-                    reader: None,
-                    rows: 0,
-                });
-                let scripts = Arc::new(Scripts::new(app).unwrap());
+                let (app, _) = objects(
+                    Data {
+                        path: None,
+                        reader: None,
+                        rows: 0,
+                    },
+                    std::env::current_dir().unwrap().join("scripts"),
+                );
+                let scripts = Arc::new({{project-name | replace: "-", "_"}}_daemon::scripts::build(app).unwrap());
                 let stopped = Arc::new(AtomicBool::new(false));
                 let fixture = serve(scripts, stopped.clone()).await;
                 for &(name, _) in EXAMPLES {
@@ -215,9 +219,12 @@ async fn scripts_return_live_cache_sql_rows_logs_and_access_metadata() {
             let root = tempfile::tempdir().unwrap();
             let data = database(root.path()).await;
             let expected_rows = data.rows;
-            let (app, logger) = objects(data);
+            let (app, logger) = objects(
+                data,
+                Path::new(env!("CARGO_MANIFEST_DIR")).join("../../scripts"),
+            );
             let cache = app.cache.clone();
-            let scripts = Arc::new(Scripts::new(app).unwrap());
+            let scripts = Arc::new({{project-name | replace: "-", "_"}}_daemon::scripts::build(app).unwrap());
             let stopped = Arc::new(AtomicBool::new(false));
             let fixture = serve(scripts, stopped.clone()).await;
             for &(name, count) in EXAMPLES {
@@ -326,11 +333,14 @@ async fn daemon_cleanup_stops_a_channel_gated_monty_call() {
                     })
                 })
                 .unwrap();
-            let (app, _) = objects(Data {
-                path: None,
-                reader: None,
-                rows: 0,
-            });
+            let (app, _) = objects(
+                Data {
+                    path: None,
+                    reader: None,
+                    rows: 0,
+                },
+                Path::new(env!("CARGO_MANIFEST_DIR")).join("../../scripts"),
+            );
             #[cfg(feature = "python")]
             let python = PythonRunner::new(NonZeroUsize::MIN, None).unwrap();
             let scripts = Arc::new(Scripts::with_runners(
@@ -341,9 +351,12 @@ async fn daemon_cleanup_stops_a_channel_gated_monty_call() {
             ));
             let stopped = Arc::new(AtomicBool::new(false));
             let fixture = serve(scripts.clone(), stopped.clone()).await;
-            let call = scripts.monty_example(api_types::scripts::ScriptExampleReq {
-                name: "held".into(),
-            });
+            let call = scripts.call(
+                api_types::scripts::MONTY_EXAMPLE,
+                api_types::scripts::ScriptExampleReq {
+                    name: "held".into(),
+                },
+            );
             tokio::pin!(call);
             tokio::select! {
                 result = &mut call => panic!("host not held: {result:?}"),

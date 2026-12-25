@@ -19,21 +19,28 @@ const fn surfaces() -> Surfaces {
 /// # Errors
 ///
 /// Returns an operation error if the registration names conflict.
-pub fn build(stores: Stores, #[cfg(feature = "cron")] cron: Option<crate::cron::Scheduler>) -> Result<Built<crate::Server>, OpError> {
-    #[cfg(feature = "scripts")]
-    let scripts = crate::scripts::defaults(&stores)?;
-    build_with_scripts(stores, #[cfg(feature = "scripts")] scripts, #[cfg(feature = "cron")] cron)
+pub fn build(
+    stores: Stores,
+    #[cfg(feature = "cron")] cron: Option<crate::cron::Scheduler>,
+) -> Result<Built<crate::Server>, OpError> {
+    build_with_scripts(
+        stores,
+        #[cfg(feature = "scripts")]
+        None,
+        #[cfg(feature = "cron")]
+        cron,
+    )
 }
 
 pub fn build_with_scripts(
     stores: Stores,
-    #[cfg(feature = "scripts")] scripts: std::sync::Arc<service::scripts::Scripts>,
+    #[cfg(feature = "scripts")] scripts: Option<std::sync::Arc<service::scripts::Scripts>>,
     #[cfg(feature = "cron")] cron: Option<crate::cron::Scheduler>,
 ) -> Result<Built<crate::Server>, OpError> {
     registrations(
         Binding::Live(stores),
         #[cfg(feature = "scripts")]
-        Binding::Live(scripts),
+        scripts.map_or(Binding::Describe, Binding::Live),
         #[cfg(feature = "cron")]
         cron.map(Binding::Live),
     )
@@ -137,7 +144,14 @@ fn registrations(
         register_cron(&mut ops, scheduler);
     }
     #[cfg(feature = "scripts")]
-    crate::scripts::register(&mut ops, surfaces(), match scripts { Binding::Live(scripts) => Some(scripts), Binding::Describe => None });
+    crate::scripts::register(
+        &mut ops,
+        surfaces(),
+        match scripts {
+            Binding::Live(scripts) => Some(scripts),
+            Binding::Describe => None,
+        },
+    );
     let built = ops.build()?;
     #[cfg(feature = "mcp-app")]
     let built = {

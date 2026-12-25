@@ -1,7 +1,5 @@
 // Application-owned script endpoints and the objects they can reach.
-#[cfg(feature = "python")]
-use api_types::scripts::SCRIPT_PYTHON_EXAMPLE;
-use api_types::scripts::{SCRIPT_MONTY_EXAMPLE, ScriptExampleReq, ScriptExampleResp};
+use api_types::scripts::{ScriptExampleReq, ScriptExampleResp, ScriptKind, ScriptSpec};
 use monty_invoke::{AsyncHostFn, ErrorKind, InvokeError, MontyInvoker};
 use sc_command::{OpError, observability::SharedCanonicalLog};
 use sc_script::{Script, ScriptEndpoint, ScriptError, monty::MontyRunner};
@@ -35,46 +33,6 @@ pub struct Scripts {
 }
 
 impl Scripts {
-    pub fn new(app: AppObjects) -> Result<Self, ScriptError> {
-        let cache = app.cache.clone();
-        let mut config = app
-            .config
-            .as_object()
-            .cloned()
-            .ok_or_else(|| script_error("script config must be an object"))?;
-        config.insert("store".into(), json!(app.store_read.is_some()));
-        let logger = app.logger.clone();
-        let mut invoker = MontyInvoker::new(Default::default())
-            .with_async_host_fn("cache_get", move |_, _| {
-                let value = cache.load(Ordering::Relaxed);
-                Box::pin(async move { Ok(json!(value)) })
-            })
-            .map_err(script_error)?
-            .with_async_host_fn("app_config", move |_, _| {
-                let value = Value::Object(config.clone());
-                Box::pin(async move { Ok(value) })
-            })
-            .map_err(script_error)?
-            .with_async_host_fn("log", move |_, message| {
-                let result = log_message(&logger, &message);
-                Box::pin(async move { result })
-            })
-            .map_err(script_error)?;
-        if let Some(reader) = app.store_read.clone() {
-            invoker = invoker
-                .with_async_host_fn("store_count", move |ctx, input| reader(ctx, input))
-                .map_err(script_error)?;
-        }
-        #[cfg(feature = "python")]
-        let python = python::runner(&app)?;
-        Ok(Self::with_runners(
-            MontyRunner::new(invoker),
-            #[cfg(feature = "python")]
-            python,
-            app,
-        ))
-    }
-
     pub fn with_runners(
         monty: MontyRunner,
         #[cfg(feature = "python")] python: sc_script::python::PythonRunner,
@@ -88,49 +46,75 @@ impl Scripts {
         }
     }
 
-    pub async fn monty_example(&self, req: ScriptExampleReq) -> Result<ScriptExampleResp, OpError> {
-        let endpoint = ScriptEndpoint::new(
-            SCRIPT_MONTY_EXAMPLE,
-            Script::Monty(self.app.directory.join("monty_example.mty")),
-        );
-        let result = self
-            .monty
-            .call(
-                &endpoint,
-                json!({"name": req.name}),
-                CancellationToken::new(),
-            )
-            .await
-            .map_err(op_error)?;
-        serde_json::from_value(result).map_err(op_error)
-    }
-
-    #[cfg(feature = "python")]
-    pub async fn python_example(
+    pub async fn call(
         &self,
+        spec: ScriptSpec,
         req: ScriptExampleReq,
     ) -> Result<ScriptExampleResp, OpError> {
-        let objects = python::objects(&self.app).map_err(op_error)?;
-        let endpoint = ScriptEndpoint::new(
-            SCRIPT_PYTHON_EXAMPLE,
-            Script::Python(self.app.directory.join("python_example.py")),
-        );
-        let result = self
-            .python
-            .call(
-                &endpoint,
-                json!({"name": req.name}),
-                objects,
-                CancellationToken::new(),
-            )
-            .await
-            .map_err(op_error)?;
+        let path = self.app.directory.join(spec.file);
+        let script = match spec.kind {
+            ScriptKind::Monty => Script::Monty(path),
+            ScriptKind::Python => Script::Python(path),
+        };
+        let endpoint = ScriptEndpoint::new(spec.name, script).access(spec.access);
+        let input = json!({"name": req.name});
+        let cancel = CancellationToken::new();
+        let result = match spec.kind {
+            ScriptKind::Monty => self.monty.call(&endpoint, input, cancel).await,
+            #[cfg(feature = "python")]
+            ScriptKind::Python => {
+                let objects = python::objects(&self.app).map_err(op_error)?;
+                self.python.call(&endpoint, input, objects, cancel).await
+            }
+            #[cfg(not(feature = "python"))]
+            ScriptKind::Python => {
+                return Err(op_error("Python scripts require the python feature"));
+            }
+        }
+        .map_err(op_error)?;
         serde_json::from_value(result).map_err(op_error)
     }
 
     pub async fn shutdown(&self) {
         self.monty.shutdown().await;
     }
+}
+
+/// Registers the host functions that expose live application objects.
+pub fn register_hosts(
+    invoker: MontyInvoker,
+    app: &AppObjects,
+) -> Result<MontyInvoker, ScriptError> {
+    let cache = app.cache.clone();
+    let mut config = app
+        .config
+        .as_object()
+        .cloned()
+        .ok_or_else(|| script_error("script config must be an object"))?;
+    config.insert("store".into(), json!(app.store_read.is_some()));
+    let logger = app.logger.clone();
+    let mut invoker = invoker
+        .with_async_host_fn("cache_get", move |_, _| {
+            let value = cache.load(Ordering::Relaxed);
+            Box::pin(async move { Ok(json!(value)) })
+        })
+        .map_err(script_error)?
+        .with_async_host_fn("app_config", move |_, _| {
+            let value = Value::Object(config.clone());
+            Box::pin(async move { Ok(value) })
+        })
+        .map_err(script_error)?
+        .with_async_host_fn("log", move |_, message| {
+            let result = log_message(&logger, &message);
+            Box::pin(async move { result })
+        })
+        .map_err(script_error)?;
+    if let Some(reader) = app.store_read.clone() {
+        invoker = invoker
+            .with_async_host_fn("store_count", move |ctx, input| reader(ctx, input))
+            .map_err(script_error)?;
+    }
+    Ok(invoker)
 }
 
 {% if db != "none" %}
@@ -207,15 +191,11 @@ fn op_error(error: impl std::fmt::Display) -> OpError {
 #[cfg(feature = "python")]
 mod python {
     use super::*;
-    use sc_script::{
-        pyo3::{
-            self,
-            prelude::*,
-            types::{PyDict, PyModule},
-        },
-        python::PythonRunner,
+    use sc_script::pyo3::{
+        self,
+        prelude::*,
+        types::{PyDict, PyModule},
     };
-    use std::{num::NonZeroUsize, path::Path};
 
     #[pyclass(crate = "sc_script::pyo3")]
     struct Cache(Arc<AtomicU64>);
@@ -237,13 +217,6 @@ mod python {
         }
     }
 
-    pub(super) fn runner(app: &AppObjects) -> Result<PythonRunner, ScriptError> {
-        let connect = app.database.as_deref().map(connect).transpose()?;
-        let threads =
-            NonZeroUsize::new(2).ok_or_else(|| script_error("invalid application thread count"))?;
-        PythonRunner::new(threads, connect)
-    }
-
     pub(super) fn objects(app: &AppObjects) -> PyResult<Py<PyDict>> {
         Python::attach(|py| -> PyResult<Py<PyDict>> {
             let objects = PyDict::new(py);
@@ -254,14 +227,6 @@ mod python {
             objects.set_item("config", config)?;
             Ok(objects.unbind())
         })
-    }
-
-    fn connect(path: &Path) -> Result<Py<PyAny>, ScriptError> {
-        Python::attach(|py| -> PyResult<Py<PyAny>> {
-        let module = PyModule::from_code(py, c"import sqlite3\nfrom pathlib import Path\ndef connect(access, timeout):\n    return sqlite3.connect(Path(database).resolve().as_uri() + '?mode=ro', uri=True, timeout=timeout)\n", c"app_connect.py", c"app_connect")?;
-        module.setattr("database", path.to_string_lossy().as_ref())?;
-        Ok(module.getattr("connect")?.unbind())
-    }).map_err(script_error)
     }
 }
 

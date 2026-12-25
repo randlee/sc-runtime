@@ -1,15 +1,15 @@
 // Pure argument-to-request construction for the script examples.
+use api_types::scripts::{MONTY_EXAMPLE, SCRIPT_MONTY_EXAMPLE, ScriptExampleReq};
 #[cfg(feature = "python")]
-use api_types::scripts::SCRIPT_PYTHON_EXAMPLE;
-use api_types::scripts::{SCRIPT_MONTY_EXAMPLE, ScriptExampleReq};
-use sc_command::{AccessMode, OpName};
+use api_types::scripts::{PYTHON_EXAMPLE, SCRIPT_PYTHON_EXAMPLE};
+use sc_command::OpName;
 
 #[derive(clap::Subcommand, Debug)]
 pub enum ScriptAction {
-    #[command(name = crate::word(SCRIPT_MONTY_EXAMPLE, false), about = AccessMode::ReadOnly.as_str())]
+    #[command(name = crate::word(SCRIPT_MONTY_EXAMPLE, false), about = MONTY_EXAMPLE.help)]
     Monty(ScriptExampleReq),
     #[cfg(feature = "python")]
-    #[command(name = crate::word(SCRIPT_PYTHON_EXAMPLE, false), about = AccessMode::ReadOnly.as_str())]
+    #[command(name = crate::word(SCRIPT_PYTHON_EXAMPLE, false), about = PYTHON_EXAMPLE.help)]
     Python(ScriptExampleReq),
 }
 
@@ -26,6 +26,7 @@ impl ScriptAction {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use sc_command::AccessMode;
 
     fn request_and_help(action: ScriptAction, expected: OpName, word: &str) {
         let (name, body) = action.request();
@@ -40,6 +41,11 @@ mod tests {
             .render_help()
             .to_string();
         assert!(help.contains(AccessMode::ReadOnly.as_str()));
+        let spec = api_types::scripts::SCRIPT_EXAMPLES
+            .iter()
+            .find(|spec| spec.name == expected)
+            .unwrap();
+        assert!(help.contains(spec.help));
     }
 
     #[test]

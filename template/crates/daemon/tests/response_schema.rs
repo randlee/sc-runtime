@@ -16,8 +16,10 @@ async fn every_route_response_matches_declared_schema() {
         .await
         .expect("real application stores")
         .expect("response schema proof requires configured databases; set POSTGRES_DATABASE_URL / MYSQL_DATABASE_URL when using remote stores");
-    let built = {{project-name | replace: "-", "_"}}_daemon::ops::build(
+    let built = {{project-name | replace: "-", "_"}}_daemon::ops::build_with_scripts(
         project.stores.clone(),
+        #[cfg(feature = "scripts")]
+        Some(project.scripts.clone()),
         #[cfg(feature = "cron")]
         Some(project.cron.clone()),
     )
@@ -45,7 +47,11 @@ async fn every_route_response_matches_declared_schema() {
         let name = operation["operationId"].as_str().expect("operation name");
         let body = match name {
             #[cfg(feature = "scripts")]
-            name if name == api_types::scripts::SCRIPT_MONTY_EXAMPLE.as_str() || name == api_types::scripts::SCRIPT_PYTHON_EXAMPLE.as_str() => json!({"name":"schema"}),
+            name if name == api_types::scripts::SCRIPT_MONTY_EXAMPLE.as_str()
+                || name == api_types::scripts::SCRIPT_PYTHON_EXAMPLE.as_str() =>
+            {
+                json!({"name":"schema"})
+            }
             name if name == api_types::WIDGET_CREATE.as_str() => json!({"name": "new"}),
             name if name == api_types::WIDGET_GET.as_str() => json!({"id": get_id}),
             #[cfg(feature = "general-db")]

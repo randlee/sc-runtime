@@ -4,6 +4,8 @@ use serde_json::Value;
 
 pub(super) struct Project {
     pub stores: service::Stores,
+    #[cfg(feature = "scripts")]
+    pub scripts: std::sync::Arc<service::scripts::Scripts>,
     #[cfg(feature = "cron")]
     pub cron: {{project-name | replace: "-", "_"}}_daemon::cron::Scheduler,
     _instance: tempfile::TempDir,
@@ -13,8 +15,10 @@ impl Project {
     pub async fn serve(
         &self,
     ) -> Result<sc_runtime::testing::DaemonFixture, Box<dyn std::error::Error>> {
-        let stores = {{project-name | replace: "-", "_"}}_daemon::composition::RuntimeStores::new(
+        let stores = {{project-name | replace: "-", "_"}}_daemon::composition::RuntimeStores::with_scripts(
             self.stores.clone(),
+            #[cfg(feature = "scripts")]
+            Some(self.scripts.clone()),
             #[cfg(feature = "cron")]
             Some(self.cron.clone()),
         )?;
@@ -61,17 +65,43 @@ impl Project {
         let mut config: {{project-name | replace: "-", "_"}}_daemon::AppConfig = serde_json::from_value(defaults)?;
         config.daemon.transport.instance_root = Some(instance.path().to_path_buf());
         let app = sc_transport::AppName::new({{project-name | replace: "-", "_"}}_daemon::APP_NAME)?;
-        let stores = {{project-name | replace: "-", "_"}}_daemon::open_stores({{project-name | replace: "-", "_"}}_daemon::store_targets(&config, &app)?).await?;
+        let targets = {{project-name | replace: "-", "_"}}_daemon::store_targets(&config, &app)?;
+        #[cfg(feature = "scripts")]
+        let database = targets.script_database();
+        let stores = {{project-name | replace: "-", "_"}}_daemon::open_stores(targets).await?;
+        #[cfg(feature = "scripts")]
+        let scripts = std::sync::Arc::new({{project-name | replace: "-", "_"}}_daemon::scripts::build(
+            {{project-name | replace: "-", "_"}}_daemon::scripts::app(
+                &stores,
+                {
+                    let mut scripts = config.scripts.clone();
+                    scripts["directory"] = serde_json::json!(
+                        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../scripts")
+                    );
+                    scripts
+                },
+                std::sync::Arc::new(
+                    sc_command::observability::NoopCanonicalLog::named_or_default(
+                        {{project-name | replace: "-", "_"}}_daemon::APP_NAME,
+                    ),
+                ),
+                database,
+            )?,
+        )?);
         #[cfg(feature = "cron")]
         let cron = {{project-name | replace: "-", "_"}}_daemon::cron::open(
             &config.cron,
             stores.sqlite_database(),
             std::sync::Arc::new(
-                sc_command::observability::NoopCanonicalLog::named_or_default({{project-name | replace: "-", "_"}}_daemon::APP_NAME),
+                sc_command::observability::NoopCanonicalLog::named_or_default(
+                    {{project-name | replace: "-", "_"}}_daemon::APP_NAME,
+                ),
             ),
         )?;
         Ok(Some(Self {
             stores,
+            #[cfg(feature = "scripts")]
+            scripts,
             #[cfg(feature = "cron")]
             cron,
             _instance: instance,

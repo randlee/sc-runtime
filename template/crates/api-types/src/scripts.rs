@@ -11,6 +11,39 @@ pub const SCRIPT_PYTHON_EXAMPLE: sc_command::OpName =
 pub const SCRIPT_MONTY_EXAMPLE: sc_command::OpName =
     sc_command::OpName::new("script.monty_example").unwrap();
 
+/// Interpreter used by an application script.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ScriptKind {
+    Monty,
+    Python,
+}
+
+/// Metadata shared by operation registration, dispatch and CLI help.
+#[derive(Debug, Clone, Copy)]
+pub struct ScriptSpec {
+    pub name: sc_command::OpName,
+    pub kind: ScriptKind,
+    pub file: &'static str,
+    pub access: sc_command::AccessMode,
+    pub help: &'static str,
+}
+
+pub const MONTY_EXAMPLE: ScriptSpec = ScriptSpec {
+    name: SCRIPT_MONTY_EXAMPLE,
+    kind: ScriptKind::Monty,
+    file: "monty_example.mty",
+    access: sc_command::AccessMode::ReadOnly,
+    help: "Run the Monty greeting script (read-only)",
+};
+pub const PYTHON_EXAMPLE: ScriptSpec = ScriptSpec {
+    name: SCRIPT_PYTHON_EXAMPLE,
+    kind: ScriptKind::Python,
+    file: "python_example.py",
+    access: sc_command::AccessMode::ReadOnly,
+    help: "Run the Python greeting script (read-only)",
+};
+pub const SCRIPT_EXAMPLES: &[ScriptSpec] = &[MONTY_EXAMPLE, PYTHON_EXAMPLE];
+
 /// Input to a script example.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema, ToSchema))]
