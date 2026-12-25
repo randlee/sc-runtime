@@ -2562,7 +2562,6 @@ stores follow this contract. They do not clear the table before the write.
 **Source:** Owner, 2026-10-25. The storage plan is a generated adaptor in the consumer repository.  
 **Amends:** [ADR-RUN-0301](architecture.md) points 4 and 6  
 
-Amended: 2026-12-25 (issue #533, owner-backed ruling pyr, run-phase-l.waves-wave_1.rn): point 12 gains the `[lib]` name `<project>_<role>` and the role dependency key; point 13 names `<project>-api-types`.
 ### Context
 
 SC projects pair a local SQLite database with a remote Postgres or SQL database. The local database is a cache. A cache moves rows between the two stores. The first phase-b writeup put that pairing behind one `StorageBackend` and one constructor that accepted both `sqlite://` and `postgres://`. A query written for both engines is forbidden by [ADR-RUN-0301](architecture.md) point 4. That writeup was deleted. The pairing itself is the plan.
@@ -2580,8 +2579,8 @@ SC projects pair a local SQLite database with a remote Postgres or SQL database.
 9. The consumer adaptor moves rows between the stores. The sc-runtime crates do not.
 10. Two stores in one application use the same schema or a similar schema.
 11. Two stores in one application use one shared trait or a different trait per store.
-12. A generated package name is the project name, a hyphen, and its role. Its `[lib]` name is the project name, an underscore, and its role, with every hyphen turned into an underscore (for example `trus_schema`). Its workspace dependency key stays the role (`schema = { package = "trus-schema", ... }`), so `use schema::` works inside the workspace; the crate's own binaries, tests, examples and doctests use the `[lib]` name.
-13. Row type structs are in `<project>-schema`. `<project>-api-types` is for non-database types. The adaptor depends on `<project>-schema`.
+12. A generated package name is the project name, a hyphen, and its role.
+13. Row type structs are in `<project>-schema`. `<project>-types` is for non-database types. The adaptor depends on `<project>-schema`.
 14. `RowRecord.payload` is UTF-8 JSON whose keys are column names. Amended 2026-10-25.
 
 ### Consequences
@@ -2672,15 +2671,15 @@ built from the one `api-types` struct; for point 4, inspection of the rendered
 ## ADR-RUN-0303: Crate graph of the generated workspace
 
 **Status:** Active  
-**Version:** 0.8.0
+**Version:** 0.7.0
 **Created:** 2026-09-19
-**Last Updated:** 2026-12-25
+**Last Updated:** 2026-12-24
 **Owner:** Rand Lee
 **Decision Date:** 2026-09-19  
-Amended: 2026-10-25 by [ADR-RUN-0305](architecture.md), [REQ-RUN-0329](requirements.md), and [REQ-RUN-0330](requirements.md); 2026-12-19 by the owner's decision "new desktop crate adr approved" (plan phase-j P8, P10 and section 2: the `desktop` crate and the bridge parity test); 2026-12-23 in phase-l (architect ruling R13: the `sc-script` edges of `service` and `daemon` under `script_endpoints`, and the `pyext` crate under `python_wheel`; point 2 aligned with ADR-RUN-0026 for the `store-sqlite` migrations edge); 2026-12-23 by the owner's ruling (pyr): the `daemon` row's conditional `sc-script` edge moved into its "MUST depend on" cell, matching the `service` row; the `service` row gains `sc-config` and `sc-observability-types` under `script_endpoints` (phase-l R17, REQ-SCR-0004); the edge owners named as REQ-RUN-0354 and REQ-RUN-0355 instead of REQ-RUN-0301 (owner ruling, pyr); 2026-12-24 in phase-l (architect rulings pyr, plan gate run-phase-l.48 and task run-phase-l.66: the Python connection is a second path to SQL; the template wires it read-only only; `pyext`, `python_wheel` and maturin deferred); 2026-12-25 (issue #533, owner-backed ruling pyr, run-phase-l.waves-wave_1.rn: `[lib]` names are `<project>_<role>`, dependency keys stay the role, `<project>-api-types`)
+Amended: 2026-10-25 by [ADR-RUN-0305](architecture.md), [REQ-RUN-0329](requirements.md), and [REQ-RUN-0330](requirements.md); 2026-12-19 by the owner's decision "new desktop crate adr approved" (plan phase-j P8, P10 and section 2: the `desktop` crate and the bridge parity test); 2026-12-23 in phase-l (architect ruling R13: the `sc-script` edges of `service` and `daemon` under `script_endpoints`, and the `pyext` crate under `python_wheel`; point 2 aligned with ADR-RUN-0026 for the `store-sqlite` migrations edge); 2026-12-23 by the owner's ruling (pyr): the `daemon` row's conditional `sc-script` edge moved into its "MUST depend on" cell, matching the `service` row; the `service` row gains `sc-config` and `sc-observability-types` under `script_endpoints` (phase-l R17, REQ-SCR-0004); the edge owners named as REQ-RUN-0354 and REQ-RUN-0355 instead of REQ-RUN-0301 (owner ruling, pyr); 2026-12-24 in phase-l (architect rulings pyr, plan gate run-phase-l.48 and task run-phase-l.66: the Python connection is a second path to SQL; the template wires it read-only only; `pyext`, `python_wheel` and maturin deferred)
 Source: sc-runtime design, 2026-09-19: the generated-project crate table is a design recommendation accepted for sprint planning. The edges to `sc-command`, the edge `daemon` -> `api-types` and the location of `Stores` are not in that table; they follow necessarily from the design's own code for a service function, a REST handler and an MCP tool, as stated in each point  
 
-The crate names in this ADR are the roles, which are also the workspace dependency keys. The published package name is the project name, a hyphen, and the role; the `[lib]` name is `<project>_<role>` with hyphens turned into underscores ([ADR-RUN-0305](architecture.md) point 12). `<project>-schema` holds the table description and the row structs. `<project>-api-types` holds non-database types. The adaptor depends on `<project>-schema` and on the store crates whose rows it moves. `service` depends on the adaptor. `daemon` and `cli` do not.
+The role names in this ADR stay the roles. The published package name is the project name, a hyphen, and the role. `<project>-schema` holds the table description and the row structs. `<project>-types` holds non-database types. The adaptor depends on `<project>-schema` and on the store crates whose rows it moves. `service` depends on the adaptor. `daemon` and `cli` do not.
 
 ### Context
 
@@ -3122,12 +3121,12 @@ cargo-generate 0.25.1. That is the pinned version.
    files. The script prefixes every generated package name with the project
    name (`<project>-<role>`) and, for a two-store layout, installs that
    layout's adaptor manifest and `engine.rs` inside `crates/store-adaptor`.
-   Package and `[lib]` naming follow [ADR-RUN-0305](architecture.md) point 12.
-   This point records the hook. The driver does not rewrite lines inside a `Cargo.toml`.
+   Package naming stays [ADR-RUN-0305](architecture.md) point 12. This point
+   records the hook. The driver does not rewrite lines inside a `Cargo.toml`.
    The same `cargo generate` step then runs `cargo fmt --all` in the generated
    project so a removed Liquid line does not fail rustfmt. Amended 2026-10-26.
 
-Points 1 to 4 were verified by sprint a-1. Point 6 is the b-8 amendment. Amended 2026-12-25 (issue #533, owner-backed ruling pyr, run-phase-l.waves-wave_1.rn): point 6 refers to ADR-RUN-0305 point 12 for `[lib]` naming as well as package naming. The
+Points 1 to 4 were verified by sprint a-1. Point 6 is the b-8 amendment. The
 evidence rows for points 1 to 4 are defined in
 [REQ-RUN-0102](requirements.md). The right-hand column below is a non-normative
 summary of those rows:
