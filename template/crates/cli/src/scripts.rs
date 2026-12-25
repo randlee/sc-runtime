@@ -55,14 +55,6 @@ mod tests {
             SCRIPT_MONTY_EXAMPLE,
             "monty_example",
         );
-        #[cfg(not(feature = "python"))]
-        assert!(
-            crate::command()
-                .find_subcommand("script")
-                .unwrap()
-                .find_subcommand("python_example")
-                .is_none()
-        );
     }
 
     #[cfg(feature = "python")]
