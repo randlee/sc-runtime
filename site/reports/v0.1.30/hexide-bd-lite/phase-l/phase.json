@@ -1,0 +1,474 @@
+{
+ "phase": "l",
+ "pr": null,
+ "base": "e81aac9edb2d02d15c5c193b2f7a64ad2a864a55",
+ "final": "b2b4710eaa1d862d73af88bdbaa6926932e62cdb",
+ "start": "2026-12-24 01:40 UTC",
+ "end": "2026-12-25 16:21 UTC",
+ "wall_h": 38.7,
+ "headline": {
+  "history": "unavailable: bd command failed: bd sql 'select id,status,assignee,min(commit_date) f,max(commit_date) l from dolt_history_issues where id in ('\"'\"'run-phase-l'\"'\"','\"'\"'run-phase-l-ph-s1-c1'\"'\"','\"'\"'run-phase-l-ph-s1-c2'\"'\"','\"'\"'run-phase-l-ph-s1-c3'\"'\"','\"'\"'run-phase-l-ph-s1-c4'\"'\"','\"'\"'run-phase-l-ph-s1-c5'\"'\"','\"'\"'run-phase-l-ph-s1-c6'\"'\"','\"'\"'run-phase-l-ph-s1-c7'\"'\"','\"'\"'run-phase-l-ph-s1-c8'\"'\"','\"'\"'run-phase-l-ph-s2-c1'\"'\"','\"'\"'run-phase-l-ph-s2-c1-plan-scope-001'\"'\"','\"'\"'run-phase-l-ph-s2-c1-plan-scope-002'\"'\"','\"'\"'run-phase-l-ph-s2-c1-plan-scope-003'\"'\"','\"'\"'run-phase-l-ph-s2-c1-plan-scope-004'\"'\"','\"'\"'run-phase-l-ph-s2-c1-plan-scope-005'\"'\"','\"'\"'run-phase-l-ph-s2-c1-plan-scope-006'\"'\"','\"'\"'run-phase-l-ph-s2-c1-plan-scope-007'\"'\"','\"'\"'run-phase-l-ph-s2-c1-plan-scope-008'\"'\"','\"'\"'run-phase-l-ph-s2-c1-plan-scope-009'\"'\"','\"'\"'run-phase-l-ph-s2-c1-plan-scope-010'\"'\"','\"'\"'run-phase-l-ph-s2-c1-plan-scope-011'\"'\"','\"'\"'run-phase-l-ph-s2-c1-plan-scope-012'\"'\"','\"'\"'run-phase-l-ph-s2-c1-plan-scope-m1'\"'\"','\"'\"'run-phase-l-ph-s2-c1-plan-scope-m2'\"'\"','\"'\"'run-phase-l-ph-s2-c2'\"'\"','\"'\"'run-phase-l-ph-s2-c2-plan-scope-001'\"'\"','\"'\"'run-phase-l-ph-s2-c2-plan-scope-002'\"'\"','\"'\"'run-phase-l-ph-s2-c2-plan-scope-003'\"'\"','\"'\"'run-phase-l-ph-s2-c2-plan-scope-004'\"'\"','\"'\"'run-phase-l-ph-s2-c2-plan-scope-005'\"'\"','\"'\"'run-phase-l-ph-s2-c2-plan-scope-006'\"'\"','\"'\"'run-phase-l-ph-s2-c2-plan-scope-007'\"'\"','\"'\"'run-phase-l-ph-s2-c2-plan-scope-008'\"'\"','\"'\"'run-phase-l-ph-s2-c2-plan-scope-009'\"'\"','\"'\"'run-phase-l-ph-s2-c2-plan-scope-m1'\"'\"','\"'\"'run-phase-l-ph-s2-c3'\"'\"','\"'\"'run-phase-l-ph-s2-c3-plan-scope-001'\"'\"','\"'\"'run-phase-l-ph-s2-c3-plan-scope-002'\"'\"','\"'\"'run-phase-l-ph-s2-c3-plan-scope-003'\"'\"','\"'\"'run-phase-l-ph-s2-c3-plan-scope-004'\"'\"','\"'\"'run-phase-l-ph-s2-c3-plan-scope-005'\"'\"','\"'\"'run-phase-l-ph-s2-c3-plan-scope-006'\"'\"','\"'\"'run-phase-l-ph-s2-c3-plan-scope-007'\"'\"','\"'\"'run-phase-l-ph-s2-c3-plan-scope-008'\"'\"','\"'\"'run-phase-l-ph-s2-c3-plan-scope-009'\"'\"','\"'\"'run-phase-l-ph-s2-c3-plan-scope-m1'\"'\"','\"'\"'run-phase-l-ph-s2-c3-plan-scope-m2'\"'\"','\"'\"'run-phase-l-ph-s2-c4'\"'\"','\"'\"'run-phase-l-ph-s2-c4-plan-scope-m3'\"'\"','\"'\"'run-phase-l-ph-s2-c4-plan-scope-m4'\"'\"','\"'\"'run-phase-l-ph-s2-c4-plan-scope-r2-001'\"'\"','\"'\"'run-phase-l-ph-s2-c4-plan-scope-r2-002'\"'\"','\"'\"'run-phase-l-ph-s2-c5'\"'\"','\"'\"'run-phase-l-ph-s2-c5-plan-scope-001'\"'\"','\"'\"'run-phase-l-ph-s2-c5-plan-scope-002'\"'\"','\"'\"'run-phase-l-ph-s2-c5-plan-scope-003'\"'\"','\"'\"'run-phase-l-ph-s2-c5-plan-scope-004'\"'\"','\"'\"'run-phase-l-ph-s2-c5-plan-scope-005'\"'\"','\"'\"'run-phase-l-ph-s2-c5-plan-scope-006'\"'\"','\"'\"'run-phase-l-ph-s2-c5-plan-scope-007'\"'\"','\"'\"'run-phase-l-ph-s2-c5-plan-scope-008'\"'\"','\"'\"'run-phase-l-ph-s2-c5-plan-scope-m1'\"'\"','\"'\"'run-phase-l-ph-s2-c5-plan-scope-m2'\"'\"','\"'\"'run-phase-l-ph-s2-c5-plan-scope-m3'\"'\"','\"'\"'run-phase-l-ph-s2-c6'\"'\"','\"'\"'run-phase-l-ph-s2-c6-plan-scope-009'\"'\"','\"'\"'run-phase-l-ph-s2-c6-plan-scope-010'\"'\"','\"'\"'run-phase-l-ph-s2-c6-plan-scope-011'\"'\"','\"'\"'run-phase-l-ph-s2-c6-plan-scope-012'\"'\"','\"'\"'run-phase-l-ph-s2-c6-plan-scope-013'\"'\"','\"'\"'run-phase-l-ph-s2-c6-plan-scope-m4'\"'\"','\"'\"'run-phase-l-ph-s2-c6-plan-scope-m5'\"'\"','\"'\"'run-phase-l-ph-s2-c6-plan-scope-m6'\"'\"','\"'\"'run-phase-l-ph-s3-c1'\"'\"','\"'\"'run-phase-l-ph-s3-c2'\"'\"','\"'\"'run-phase-l-ph-s3-c3'\"'\"','\"'\"'run-phase-l-ph-s3-c4'\"'\"','\"'\"'run-phase-l-ph-s3-c5'\"'\"','\"'\"'run-phase-l-ph-s4-c1'\"'\"','\"'\"'run-phase-l-ph-s4-c1-plan-crit-001'\"'\"','\"'\"'run-phase-l-ph-s4-c1-plan-crit-002'\"'\"','\"'\"'run-phase-l-ph-s4-c1-plan-crit-003'\"'\"','\"'\"'run-phase-l-ph-s4-c1-plan-crit-004'\"'\"','\"'\"'run-phase-l-ph-s4-c1-plan-crit-005'\"'\"','\"'\"'run-phase-l-ph-s4-c1-plan-crit-006'\"'\"','\"'\"'run-phase-l-ph-s4-c1-plan-crit-007'\"'\"','\"'\"'run-phase-l-ph-s4-c1-plan-crit-008'\"'\"','\"'\"'run-phase-l-ph-s4-c1-plan-crit-m1'\"'\"','\"'\"'run-phase-l-ph-s4-c2'\"'\"','\"'\"'run-phase-l-ph-s4-c2-plan-crit-009'\"'\"','\"'\"'run-phase-l-ph-s4-c2-plan-crit-010'\"'\"','\"'\"'run-phase-l-ph-s4-c2-plan-crit-011'\"'\"','\"'\"'run-phase-l-ph-s4-c2-plan-crit-012'\"'\"','\"'\"'run-phase-l-ph-s4-c2-plan-crit-m2'\"'\"','\"'\"'run-phase-l-ph-s4-c2-plan-crit-m3'\"'\"','\"'\"'run-phase-l-ph-s4-c3'\"'\"','\"'\"'run-phase-l-ph-s4-c3-plan-crit-001'\"'\"','\"'\"'run-phase-l-ph-s4-c3-plan-crit-002'\"'\"','\"'\"'run-phase-l-ph-s4-c3-plan-crit-003'\"'\"','\"'\"'run-phase-l-ph-s4-c3-plan-crit-004'\"'\"','\"'\"'run-phase-l-ph-s4-c3-plan-crit-005'\"'\"','\"'\"'run-phase-l-ph-s4-c3-plan-crit-006'\"'\"','\"'\"'run-phase-l-ph-s4-c3-plan-crit-007'\"'\"','\"'\"'run-phase-l-ph-s4-c3-plan-crit-008'\"'\"','\"'\"'run-phase-l-ph-s4-c3-plan-crit-m1'\"'\"','\"'\"'run-phase-l-ph-s4-c4'\"'\"','\"'\"'run-phase-l-ph-s4-c4-plan-crit-009'\"'\"','\"'\"'run-phase-l-ph-s4-c4-plan-crit-010'\"'\"','\"'\"'run-phase-l-ph-s4-c4-plan-crit-011'\"'\"','\"'\"'run-phase-l-ph-s4-c4-plan-crit-012'\"'\"','\"'\"'run-phase-l-ph-s4-c4-plan-crit-013'\"'\"','\"'\"'run-phase-l-ph-s4-c4-plan-crit-m2'\"'\"','\"'\"'run-phase-l-ph-s4-c4-plan-crit-m3'\"'\"','\"'\"'run-phase-l-ph-s4-c4-plan-crit-m4'\"'\"','\"'\"'run-phase-l-ph-s4-c5'\"'\"','\"'\"'run-phase-l-ph-s4-c5-plan-crit-001'\"'\"','\"'\"'run-phase-l-ph-s4-c5-plan-crit-002'\"'\"','\"'\"'run-phase-l-ph-s4-c5-plan-crit-003'\"'\"','\"'\"'run-phase-l-ph-s4-c5-plan-crit-004'\"'\"','\"'\"'run-phase-l-ph-s4-c5-plan-crit-005'\"'\"','\"'\"'run-phase-l-ph-s4-c5-plan-crit-006'\"'\"','\"'\"'run-phase-l-ph-s4-c5-plan-crit-007'\"'\"','\"'\"'run-phase-l-ph-s4-c5-plan-crit-008'\"'\"','\"'\"'run-phase-l-ph-s4-c5-plan-crit-009'\"'\"','\"'\"'run-phase-l-ph-s4-c5-plan-crit-010'\"'\"','\"'\"'run-phase-l-ph-s4-c5-plan-crit-m1'\"'\"','\"'\"'run-phase-l-ph-s4-c6'\"'\"','\"'\"'run-phase-l-ph-s4-c6-plan-crit-011'\"'\"','\"'\"'run-phase-l-ph-s4-c6-plan-crit-012'\"'\"','\"'\"'run-phase-l-ph-s4-c6-plan-crit-013'\"'\"','\"'\"'run-phase-l-ph-s4-c6-plan-crit-014'\"'\"','\"'\"'run-phase-l-ph-s4-c6-plan-crit-015'\"'\"','\"'\"'run-phase-l-ph-s4-c6-plan-crit-016'\"'\"','\"'\"'run-phase-l-ph-s4-c6-plan-crit-017'\"'\"','\"'\"'run-phase-l-ph-s4-c6-plan-crit-018'\"'\"','\"'\"'run-phase-l-ph-s4-c6-plan-crit-m2'\"'\"','\"'\"'run-phase-l-ph-s4-c6-plan-crit-m3'\"'\"','\"'\"'run-phase-l-ph-s5-c1'\"'\"','\"'\"'run-phase-l-ph-s5-c2'\"'\"','\"'\"'run-phase-l-ph-s5-c3'\"'\"','\"'\"'run-phase-l-ph-s5-c4'\"'\"','\"'\"'run-phase-l-ph-s5-c5'\"'\"','\"'\"'run-phase-l-ph-s5-c6'\"'\"','\"'\"'run-phase-l-ph-s6-c1'\"'\"','\"'\"'run-phase-l-ph-s6-c1-cqa-f001'\"'\"','\"'\"'run-phase-l-ph-s6-c1-cqa-f002'\"'\"','\"'\"'run-phase-l-ph-s6-c1-cqa-f003'\"'\"','\"'\"'run-phase-l-ph-s6-c1-cqa-f004'\"'\"','\"'\"'run-phase-l-ph-s6-c1-cqa-f005'\"'\"','\"'\"'run-phase-l-ph-s6-c1-cqa-f006'\"'\"','\"'\"'run-phase-l-ph-s6-c1-cqa-f007'\"'\"','\"'\"'run-phase-l-ph-s6-c2'\"'\"','\"'\"'run-phase-l-ph-s6-c2-cqa-f001'\"'\"','\"'\"'run-phase-l-ph-s6-c2-cqa-f002'\"'\"','\"'\"'run-phase-l-ph-s6-c2-cqa-f003'\"'\"','\"'\"'run-phase-l-ph-s6-c2-cqa-f004'\"'\"','\"'\"'run-phase-l-ph-s6-c2-cqa-f005'\"'\"','\"'\"'run-phase-l-ph-s6-c2-cqa-f006'\"'\"','\"'\"'run-phase-l-ph-s6-c2-cqa-f007'\"'\"','\"'\"'run-phase-l-ph-s6-c2-cqa-f008'\"'\"','\"'\"'run-phase-l.10'\"'\"','\"'\"'run-phase-l.11'\"'\"','\"'\"'run-phase-l.12'\"'\"','\"'\"'run-phase-l.13'\"'\"','\"'\"'run-phase-l.14'\"'\"','\"'\"'run-phase-l.15'\"'\"','\"'\"'run-phase-l.16'\"'\"','\"'\"'run-phase-l.17'\"'\"','\"'\"'run-phase-l.18'\"'\"','\"'\"'run-phase-l.19'\"'\"','\"'\"'run-phase-l.2'\"'\"','\"'\"'run-phase-l.20'\"'\"','\"'\"'run-phase-l.21'\"'\"','\"'\"'run-phase-l.22'\"'\"','\"'\"'run-phase-l.23'\"'\"','\"'\"'run-phase-l.24'\"'\"','\"'\"'run-phase-l.25'\"'\"','\"'\"'run-phase-l.26'\"'\"','\"'\"'run-phase-l.27'\"'\"','\"'\"'run-phase-l.28'\"'\"','\"'\"'run-phase-l.29'\"'\"','\"'\"'run-phase-l.3'\"'\"','\"'\"'run-phase-l.30'\"'\"','\"'\"'run-phase-l.31'\"'\"','\"'\"'run-phase-l.32'\"'\"','\"'\"'run-phase-l.33'\"'\"','\"'\"'run-phase-l.34'\"'\"','\"'\"'run-phase-l.35'\"'\"','\"'\"'run-phase-l.36'\"'\"','\"'\"'run-phase-l.37'\"'\"','\"'\"'run-phase-l.38'\"'\"','\"'\"'run-phase-l.39'\"'\"','\"'\"'run-phase-l.4'\"'\"','\"'\"'run-phase-l.40'\"'\"','\"'\"'run-phase-l.41'\"'\"','\"'\"'run-phase-l.42'\"'\"','\"'\"'run-phase-l.43'\"'\"','\"'\"'run-phase-l.44'\"'\"','\"'\"'run-phase-l.45'\"'\"','\"'\"'run-phase-l.46'\"'\"','\"'\"'run-phase-l.47'\"'\"','\"'\"'run-phase-l.48'\"'\"','\"'\"'run-phase-l.49'\"'\"','\"'\"'run-phase-l.5'\"'\"','\"'\"'run-phase-l.50'\"'\"','\"'\"'run-phase-l.51'\"'\"','\"'\"'run-phase-l.52'\"'\"','\"'\"'run-phase-l.53'\"'\"','\"'\"'run-phase-l.54'\"'\"','\"'\"'run-phase-l.55'\"'\"','\"'\"'run-phase-l.56'\"'\"','\"'\"'run-phase-l.57'\"'\"','\"'\"'run-phase-l.58'\"'\"','\"'\"'run-phase-l.59'\"'\"','\"'\"'run-phase-l.6'\"'\"','\"'\"'run-phase-l.60'\"'\"','\"'\"'run-phase-l.61'\"'\"','\"'\"'run-phase-l.62'\"'\"','\"'\"'run-phase-l.63'\"'\"','\"'\"'run-phase-l.64'\"'\"','\"'\"'run-phase-l.65'\"'\"','\"'\"'run-phase-l.66'\"'\"','\"'\"'run-phase-l.67'\"'\"','\"'\"'run-phase-l.68'\"'\"','\"'\"'run-phase-l.69'\"'\"','\"'\"'run-phase-l.7'\"'\"','\"'\"'run-phase-l.70'\"'\"','\"'\"'run-phase-l.71'\"'\"','\"'\"'run-phase-l.72'\"'\"','\"'\"'run-phase-l.73'\"'\"','\"'\"'run-phase-l.74'\"'\"','\"'\"'run-phase-l.75'\"'\"','\"'\"'run-phase-l.76'\"'\"','\"'\"'run-phase-l.77'\"'\"','\"'\"'run-phase-l.78'\"'\"','\"'\"'run-phase-l.79'\"'\"','\"'\"'run-phase-l.8'\"'\"','\"'\"'run-phase-l.80'\"'\"','\"'\"'run-phase-l.81'\"'\"','\"'\"'run-phase-l.82'\"'\"','\"'\"'run-phase-l.83'\"'\"','\"'\"'run-phase-l.84'\"'\"','\"'\"'run-phase-l.9'\"'\"','\"'\"'run-phase-l.d1'\"'\"','\"'\"'run-phase-l.d2'\"'\"','\"'\"'run-phase-l.d3'\"'\"','\"'\"'run-phase-l.phase_end-architect_final_review'\"'\"','\"'\"'run-phase-l.phase_end-complete_pr'\"'\"','\"'\"'run-phase-l.phase_end-create_pr'\"'\"','\"'\"'run-phase-l.phase_end-findings_audit'\"'\"','\"'\"'run-phase-l.phase_end-fixes_re_review'\"'\"','\"'\"'run-phase-l.phase_end-hexide_retrospective'\"'\"','\"'\"'run-phase-l.phase_end-land_stack'\"'\"','\"'\"'run-phase-l.phase_end-phase_review'\"'\"','\"'\"'run-phase-l.phase_end-stop_phase'\"'\"','\"'\"'run-phase-l.plan-plan_records'\"'\"','\"'\"'run-phase-l.plan-plan_records_pass_1'\"'\"','\"'\"'run-phase-l.plan-plan_records_pass_2'\"'\"','\"'\"'run-phase-l.plan-plan_records_pass_3'\"'\"','\"'\"'run-phase-l.plan-plan_records_pass_4'\"'\"','\"'\"'run-phase-l.plan-plan_skeleton'\"'\"','\"'\"'run-phase-l.plan-plan_wave_1_design'\"'\"','\"'\"'run-phase-l.plan-plan_wave_2_design'\"'\"','\"'\"'run-phase-l.plan-plan_wave_3_design'\"'\"','\"'\"'run-phase-l.plan-plan_wave_4_design'\"'\"','\"'\"'run-phase-l.plan-plan_wave_5_design'\"'\"','\"'\"'run-phase-l.plan-plan_wave_cut'\"'\"','\"'\"'run-phase-l.stack'\"'\"','\"'\"'run-phase-l.waves-wave_1'\"'\"','\"'\"'run-phase-l.waves-wave_1.1'\"'\"','\"'\"'run-phase-l.waves-wave_1.2'\"'\"','\"'\"'run-phase-l.waves-wave_1.3'\"'\"','\"'\"'run-phase-l.waves-wave_1.4'\"'\"','\"'\"'run-phase-l.waves-wave_1.5'\"'\"','\"'\"'run-phase-l.waves-wave_1.6'\"'\"','\"'\"'run-phase-l.waves-wave_1.cm'\"'\"','\"'\"'run-phase-l.waves-wave_1.mi'\"'\"','\"'\"'run-phase-l.waves-wave_1.rn'\"'\"','\"'\"'run-phase-l.waves-wave_1.sx'\"'\"','\"'\"'run-phase-l.waves-wave_1.ta'\"'\"','\"'\"'run-phase-l.waves-wave_1.wave_end-hexide_wave_report'\"'\"','\"'\"'run-phase-l.waves-wave_1.wave_end-hexide_wave_review_1'\"'\"','\"'\"'run-phase-l.waves-wave_1.wave_end-hexide_wave_triage'\"'\"','\"'\"'run-phase-l.waves-wave_1.wave_end-quality_wave_review'\"'\"','\"'\"'run-phase-l.waves-wave_2'\"'\"','\"'\"'run-phase-l.waves-wave_2.1'\"'\"','\"'\"'run-phase-l.waves-wave_2.2'\"'\"','\"'\"'run-phase-l.waves-wave_2.3'\"'\"','\"'\"'run-phase-l.waves-wave_2.4'\"'\"','\"'\"'run-phase-l.waves-wave_2.5'\"'\"','\"'\"'run-phase-l.waves-wave_2.sc'\"'\"','\"'\"'run-phase-l.waves-wave_2.wave1_fixes-fix_mi_dup_tests'\"'\"','\"'\"'run-phase-l.waves-wave_2.wave1_fixes-fix_sqlx_null'\"'\"','\"'\"'run-phase-l.waves-wave_2.wave1_fixes-wave_pr'\"'\"','\"'\"'run-phase-l.waves-wave_2.wave_end-hexide_wave_report'\"'\"','\"'\"'run-phase-l.waves-wave_2.wave_end-hexide_wave_review_1'\"'\"','\"'\"'run-phase-l.waves-wave_2.wave_end-hexide_wave_triage'\"'\"','\"'\"'run-phase-l.waves-wave_2.wave_end-quality_wave_review'\"'\"','\"'\"'run-phase-l.waves-wave_3'\"'\"','\"'\"'run-phase-l.waves-wave_3.1'\"'\"','\"'\"'run-phase-l.waves-wave_3.2'\"'\"','\"'\"'run-phase-l.waves-wave_3.3'\"'\"','\"'\"'run-phase-l.waves-wave_3.4'\"'\"','\"'\"'run-phase-l.waves-wave_3.5'\"'\"','\"'\"'run-phase-l.waves-wave_3.6'\"'\"','\"'\"'run-phase-l.waves-wave_3.7'\"'\"','\"'\"'run-phase-l.waves-wave_3.mi_value'\"'\"','\"'\"'run-phase-l.waves-wave_3.pe'\"'\"','\"'\"'run-phase-l.waves-wave_3.se'\"'\"','\"'\"'run-phase-l.waves-wave_3.wave_end-hexide_wave_report'\"'\"','\"'\"'run-phase-l.waves-wave_3.wave_end-hexide_wave_review_1'\"'\"','\"'\"'run-phase-l.waves-wave_3.wave_end-hexide_wave_triage'\"'\"','\"'\"'run-phase-l.waves-wave_3.wave_end-quality_wave_review'\"'\"','\"'\"'run-phase-l.waves-wave_4'\"'\"','\"'\"'run-phase-l.waves-wave_4.1'\"'\"','\"'\"'run-phase-l.waves-wave_4.2'\"'\"','\"'\"'run-phase-l.waves-wave_4.3'\"'\"','\"'\"'run-phase-l.waves-wave_4.4'\"'\"','\"'\"'run-phase-l.waves-wave_4.5'\"'\"','\"'\"'run-phase-l.waves-wave_4.fixes_w23-minv_records'\"'\"','\"'\"'run-phase-l.waves-wave_4.fixes_w23-monty_deadline'\"'\"','\"'\"'run-phase-l.waves-wave_4.fixes_w23-monty_outcomes'\"'\"','\"'\"'run-phase-l.waves-wave_4.fixes_w23-python_runner'\"'\"','\"'\"'run-phase-l.waves-wave_4.fixes_w23-script_hygiene'\"'\"','\"'\"'run-phase-l.waves-wave_4.fixes_w23-sqlx_raw_null'\"'\"','\"'\"'run-phase-l.waves-wave_4.fixes_w23-wave_pr'\"'\"','\"'\"'run-phase-l.waves-wave_4.tg'\"'\"','\"'\"'run-phase-l.waves-wave_4.wave_end-hexide_wave_report'\"'\"','\"'\"'run-phase-l.waves-wave_4.wave_end-hexide_wave_review_1'\"'\"','\"'\"'run-phase-l.waves-wave_4.wave_end-hexide_wave_triage'\"'\"','\"'\"'run-phase-l.waves-wave_4.wave_end-quality_wave_review'\"'\"','\"'\"'run-yjmg'\"'\"') group by id,status,assignee' --json: [mysql] 2026/12/25 08:21:46 packets.go:58 read tcp 127.0.0.1:64796->127.0.0.1:3308: i/o timeout. Run `bd sql 'select id,status,assignee,min(commit_date) f,max(commit_date) l from dolt_history_issues where id in ('\"'\"'run-phase-l'\"'\"','\"'\"'run-phase-l-ph-s1-c1'\"'\"','\"'\"'run-phase-l-ph-s1-c2'\"'\"','\"'\"'run-phase-l-ph-s1-c3'\"'\"','\"'\"'run-phase-l-ph-s1-c4'\"'\"','\"'\"'run-phase-l-ph-s1-c5'\"'\"','\"'\"'run-phase-l-ph-s1-c6'\"'\"','\"'\"'run-phase-l-ph-s1-c7'\"'\"','\"'\"'run-phase-l-ph-s1-c8'\"'\"','\"'\"'run-phase-l-ph-s2-c1'\"'\"','\"'\"'run-phase-l-ph-s2-c1-plan-scope-001'\"'\"','\"'\"'run-phase-l-ph-s2-c1-plan-scope-002'\"'\"','\"'\"'run-phase-l-ph-s2-c1-plan-scope-003'\"'\"','\"'\"'run-phase-l-ph-s2-c1-plan-scope-004'\"'\"','\"'\"'run-phase-l-ph-s2-c1-plan-scope-005'\"'\"','\"'\"'run-phase-l-ph-s2-c1-plan-scope-006'\"'\"','\"'\"'run-phase-l-ph-s2-c1-plan-scope-007'\"'\"','\"'\"'run-phase-l-ph-s2-c1-plan-scope-008'\"'\"','\"'\"'run-phase-l-ph-s2-c1-plan-scope-009'\"'\"','\"'\"'run-phase-l-ph-s2-c1-plan-scope-010'\"'\"','\"'\"'run-phase-l-ph-s2-c1-plan-scope-011'\"'\"','\"'\"'run-phase-l-ph-s2-c1-plan-scope-012'\"'\"','\"'\"'run-phase-l-ph-s2-c1-plan-scope-m1'\"'\"','\"'\"'run-phase-l-ph-s2-c1-plan-scope-m2'\"'\"','\"'\"'run-phase-l-ph-s2-c2'\"'\"','\"'\"'run-phase-l-ph-s2-c2-plan-scope-001'\"'\"','\"'\"'run-phase-l-ph-s2-c2-plan-scope-002'\"'\"','\"'\"'run-phase-l-ph-s2-c2-plan-scope-003'\"'\"','\"'\"'run-phase-l-ph-s2-c2-plan-scope-004'\"'\"','\"'\"'run-phase-l-ph-s2-c2-plan-scope-005'\"'\"','\"'\"'run-phase-l-ph-s2-c2-plan-scope-006'\"'\"','\"'\"'run-phase-l-ph-s2-c2-plan-scope-007'\"'\"','\"'\"'run-phase-l-ph-s2-c2-plan-scope-008'\"'\"','\"'\"'run-phase-l-ph-s2-c2-plan-scope-009'\"'\"','\"'\"'run-phase-l-ph-s2-c2-plan-scope-m1'\"'\"','\"'\"'run-phase-l-ph-s2-c3'\"'\"','\"'\"'run-phase-l-ph-s2-c3-plan-scope-001'\"'\"','\"'\"'run-phase-l-ph-s2-c3-plan-scope-002'\"'\"','\"'\"'run-phase-l-ph-s2-c3-plan-scope-003'\"'\"','\"'\"'run-phase-l-ph-s2-c3-plan-scope-004'\"'\"','\"'\"'run-phase-l-ph-s2-c3-plan-scope-005'\"'\"','\"'\"'run-phase-l-ph-s2-c3-plan-scope-006'\"'\"','\"'\"'run-phase-l-ph-s2-c3-plan-scope-007'\"'\"','\"'\"'run-phase-l-ph-s2-c3-plan-scope-008'\"'\"','\"'\"'run-phase-l-ph-s2-c3-plan-scope-009'\"'\"','\"'\"'run-phase-l-ph-s2-c3-plan-scope-m1'\"'\"','\"'\"'run-phase-l-ph-s2-c3-plan-scope-m2'\"'\"','\"'\"'run-phase-l-ph-s2-c4'\"'\"','\"'\"'run-phase-l-ph-s2-c4-plan-scope-m3'\"'\"','\"'\"'run-phase-l-ph-s2-c4-plan-scope-m4'\"'\"','\"'\"'run-phase-l-ph-s2-c4-plan-scope-r2-001'\"'\"','\"'\"'run-phase-l-ph-s2-c4-plan-scope-r2-002'\"'\"','\"'\"'run-phase-l-ph-s2-c5'\"'\"','\"'\"'run-phase-l-ph-s2-c5-plan-scope-001'\"'\"','\"'\"'run-phase-l-ph-s2-c5-plan-scope-002'\"'\"','\"'\"'run-phase-l-ph-s2-c5-plan-scope-003'\"'\"','\"'\"'run-phase-l-ph-s2-c5-plan-scope-004'\"'\"','\"'\"'run-phase-l-ph-s2-c5-plan-scope-005'\"'\"','\"'\"'run-phase-l-ph-s2-c5-plan-scope-006'\"'\"','\"'\"'run-phase-l-ph-s2-c5-plan-scope-007'\"'\"','\"'\"'run-phase-l-ph-s2-c5-plan-scope-008'\"'\"','\"'\"'run-phase-l-ph-s2-c5-plan-scope-m1'\"'\"','\"'\"'run-phase-l-ph-s2-c5-plan-scope-m2'\"'\"','\"'\"'run-phase-l-ph-s2-c5-plan-scope-m3'\"'\"','\"'\"'run-phase-l-ph-s2-c6'\"'\"','\"'\"'run-phase-l-ph-s2-c6-plan-scope-009'\"'\"','\"'\"'run-phase-l-ph-s2-c6-plan-scope-010'\"'\"','\"'\"'run-phase-l-ph-s2-c6-plan-scope-011'\"'\"','\"'\"'run-phase-l-ph-s2-c6-plan-scope-012'\"'\"','\"'\"'run-phase-l-ph-s2-c6-plan-scope-013'\"'\"','\"'\"'run-phase-l-ph-s2-c6-plan-scope-m4'\"'\"','\"'\"'run-phase-l-ph-s2-c6-plan-scope-m5'\"'\"','\"'\"'run-phase-l-ph-s2-c6-plan-scope-m6'\"'\"','\"'\"'run-phase-l-ph-s3-c1'\"'\"','\"'\"'run-phase-l-ph-s3-c2'\"'\"','\"'\"'run-phase-l-ph-s3-c3'\"'\"','\"'\"'run-phase-l-ph-s3-c4'\"'\"','\"'\"'run-phase-l-ph-s3-c5'\"'\"','\"'\"'run-phase-l-ph-s4-c1'\"'\"','\"'\"'run-phase-l-ph-s4-c1-plan-crit-001'\"'\"','\"'\"'run-phase-l-ph-s4-c1-plan-crit-002'\"'\"','\"'\"'run-phase-l-ph-s4-c1-plan-crit-003'\"'\"','\"'\"'run-phase-l-ph-s4-c1-plan-crit-004'\"'\"','\"'\"'run-phase-l-ph-s4-c1-plan-crit-005'\"'\"','\"'\"'run-phase-l-ph-s4-c1-plan-crit-006'\"'\"','\"'\"'run-phase-l-ph-s4-c1-plan-crit-007'\"'\"','\"'\"'run-phase-l-ph-s4-c1-plan-crit-008'\"'\"','\"'\"'run-phase-l-ph-s4-c1-plan-crit-m1'\"'\"','\"'\"'run-phase-l-ph-s4-c2'\"'\"','\"'\"'run-phase-l-ph-s4-c2-plan-crit-009'\"'\"','\"'\"'run-phase-l-ph-s4-c2-plan-crit-010'\"'\"','\"'\"'run-phase-l-ph-s4-c2-plan-crit-011'\"'\"','\"'\"'run-phase-l-ph-s4-c2-plan-crit-012'\"'\"','\"'\"'run-phase-l-ph-s4-c2-plan-crit-m2'\"'\"','\"'\"'run-phase-l-ph-s4-c2-plan-crit-m3'\"'\"','\"'\"'run-phase-l-ph-s4-c3'\"'\"','\"'\"'run-phase-l-ph-s4-c3-plan-crit-001'\"'\"','\"'\"'run-phase-l-ph-s4-c3-plan-crit-002'\"'\"','\"'\"'run-phase-l-ph-s4-c3-plan-crit-003'\"'\"','\"'\"'run-phase-l-ph-s4-c3-plan-crit-004'\"'\"','\"'\"'run-phase-l-ph-s4-c3-plan-crit-005'\"'\"','\"'\"'run-phase-l-ph-s4-c3-plan-crit-006'\"'\"','\"'\"'run-phase-l-ph-s4-c3-plan-crit-007'\"'\"','\"'\"'run-phase-l-ph-s4-c3-plan-crit-008'\"'\"','\"'\"'run-phase-l-ph-s4-c3-plan-crit-m1'\"'\"','\"'\"'run-phase-l-ph-s4-c4'\"'\"','\"'\"'run-phase-l-ph-s4-c4-plan-crit-009'\"'\"','\"'\"'run-phase-l-ph-s4-c4-plan-crit-010'\"'\"','\"'\"'run-phase-l-ph-s4-c4-plan-crit-011'\"'\"','\"'\"'run-phase-l-ph-s4-c4-plan-crit-012'\"'\"','\"'\"'run-phase-l-ph-s4-c4-plan-crit-013'\"'\"','\"'\"'run-phase-l-ph-s4-c4-plan-crit-m2'\"'\"','\"'\"'run-phase-l-ph-s4-c4-plan-crit-m3'\"'\"','\"'\"'run-phase-l-ph-s4-c4-plan-crit-m4'\"'\"','\"'\"'run-phase-l-ph-s4-c5'\"'\"','\"'\"'run-phase-l-ph-s4-c5-plan-crit-001'\"'\"','\"'\"'run-phase-l-ph-s4-c5-plan-crit-002'\"'\"','\"'\"'run-phase-l-ph-s4-c5-plan-crit-003'\"'\"','\"'\"'run-phase-l-ph-s4-c5-plan-crit-004'\"'\"','\"'\"'run-phase-l-ph-s4-c5-plan-crit-005'\"'\"','\"'\"'run-phase-l-ph-s4-c5-plan-crit-006'\"'\"','\"'\"'run-phase-l-ph-s4-c5-plan-crit-007'\"'\"','\"'\"'run-phase-l-ph-s4-c5-plan-crit-008'\"'\"','\"'\"'run-phase-l-ph-s4-c5-plan-crit-009'\"'\"','\"'\"'run-phase-l-ph-s4-c5-plan-crit-010'\"'\"','\"'\"'run-phase-l-ph-s4-c5-plan-crit-m1'\"'\"','\"'\"'run-phase-l-ph-s4-c6'\"'\"','\"'\"'run-phase-l-ph-s4-c6-plan-crit-011'\"'\"','\"'\"'run-phase-l-ph-s4-c6-plan-crit-012'\"'\"','\"'\"'run-phase-l-ph-s4-c6-plan-crit-013'\"'\"','\"'\"'run-phase-l-ph-s4-c6-plan-crit-014'\"'\"','\"'\"'run-phase-l-ph-s4-c6-plan-crit-015'\"'\"','\"'\"'run-phase-l-ph-s4-c6-plan-crit-016'\"'\"','\"'\"'run-phase-l-ph-s4-c6-plan-crit-017'\"'\"','\"'\"'run-phase-l-ph-s4-c6-plan-crit-018'\"'\"','\"'\"'run-phase-l-ph-s4-c6-plan-crit-m2'\"'\"','\"'\"'run-phase-l-ph-s4-c6-plan-crit-m3'\"'\"','\"'\"'run-phase-l-ph-s5-c1'\"'\"','\"'\"'run-phase-l-ph-s5-c2'\"'\"','\"'\"'run-phase-l-ph-s5-c3'\"'\"','\"'\"'run-phase-l-ph-s5-c4'\"'\"','\"'\"'run-phase-l-ph-s5-c5'\"'\"','\"'\"'run-phase-l-ph-s5-c6'\"'\"','\"'\"'run-phase-l-ph-s6-c1'\"'\"','\"'\"'run-phase-l-ph-s6-c1-cqa-f001'\"'\"','\"'\"'run-phase-l-ph-s6-c1-cqa-f002'\"'\"','\"'\"'run-phase-l-ph-s6-c1-cqa-f003'\"'\"','\"'\"'run-phase-l-ph-s6-c1-cqa-f004'\"'\"','\"'\"'run-phase-l-ph-s6-c1-cqa-f005'\"'\"','\"'\"'run-phase-l-ph-s6-c1-cqa-f006'\"'\"','\"'\"'run-phase-l-ph-s6-c1-cqa-f007'\"'\"','\"'\"'run-phase-l-ph-s6-c2'\"'\"','\"'\"'run-phase-l-ph-s6-c2-cqa-f001'\"'\"','\"'\"'run-phase-l-ph-s6-c2-cqa-f002'\"'\"','\"'\"'run-phase-l-ph-s6-c2-cqa-f003'\"'\"','\"'\"'run-phase-l-ph-s6-c2-cqa-f004'\"'\"','\"'\"'run-phase-l-ph-s6-c2-cqa-f005'\"'\"','\"'\"'run-phase-l-ph-s6-c2-cqa-f006'\"'\"','\"'\"'run-phase-l-ph-s6-c2-cqa-f007'\"'\"','\"'\"'run-phase-l-ph-s6-c2-cqa-f008'\"'\"','\"'\"'run-phase-l.10'\"'\"','\"'\"'run-phase-l.11'\"'\"','\"'\"'run-phase-l.12'\"'\"','\"'\"'run-phase-l.13'\"'\"','\"'\"'run-phase-l.14'\"'\"','\"'\"'run-phase-l.15'\"'\"','\"'\"'run-phase-l.16'\"'\"','\"'\"'run-phase-l.17'\"'\"','\"'\"'run-phase-l.18'\"'\"','\"'\"'run-phase-l.19'\"'\"','\"'\"'run-phase-l.2'\"'\"','\"'\"'run-phase-l.20'\"'\"','\"'\"'run-phase-l.21'\"'\"','\"'\"'run-phase-l.22'\"'\"','\"'\"'run-phase-l.23'\"'\"','\"'\"'run-phase-l.24'\"'\"','\"'\"'run-phase-l.25'\"'\"','\"'\"'run-phase-l.26'\"'\"','\"'\"'run-phase-l.27'\"'\"','\"'\"'run-phase-l.28'\"'\"','\"'\"'run-phase-l.29'\"'\"','\"'\"'run-phase-l.3'\"'\"','\"'\"'run-phase-l.30'\"'\"','\"'\"'run-phase-l.31'\"'\"','\"'\"'run-phase-l.32'\"'\"','\"'\"'run-phase-l.33'\"'\"','\"'\"'run-phase-l.34'\"'\"','\"'\"'run-phase-l.35'\"'\"','\"'\"'run-phase-l.36'\"'\"','\"'\"'run-phase-l.37'\"'\"','\"'\"'run-phase-l.38'\"'\"','\"'\"'run-phase-l.39'\"'\"','\"'\"'run-phase-l.4'\"'\"','\"'\"'run-phase-l.40'\"'\"','\"'\"'run-phase-l.41'\"'\"','\"'\"'run-phase-l.42'\"'\"','\"'\"'run-phase-l.43'\"'\"','\"'\"'run-phase-l.44'\"'\"','\"'\"'run-phase-l.45'\"'\"','\"'\"'run-phase-l.46'\"'\"','\"'\"'run-phase-l.47'\"'\"','\"'\"'run-phase-l.48'\"'\"','\"'\"'run-phase-l.49'\"'\"','\"'\"'run-phase-l.5'\"'\"','\"'\"'run-phase-l.50'\"'\"','\"'\"'run-phase-l.51'\"'\"','\"'\"'run-phase-l.52'\"'\"','\"'\"'run-phase-l.53'\"'\"','\"'\"'run-phase-l.54'\"'\"','\"'\"'run-phase-l.55'\"'\"','\"'\"'run-phase-l.56'\"'\"','\"'\"'run-phase-l.57'\"'\"','\"'\"'run-phase-l.58'\"'\"','\"'\"'run-phase-l.59'\"'\"','\"'\"'run-phase-l.6'\"'\"','\"'\"'run-phase-l.60'\"'\"','\"'\"'run-phase-l.61'\"'\"','\"'\"'run-phase-l.62'\"'\"','\"'\"'run-phase-l.63'\"'\"','\"'\"'run-phase-l.64'\"'\"','\"'\"'run-phase-l.65'\"'\"','\"'\"'run-phase-l.66'\"'\"','\"'\"'run-phase-l.67'\"'\"','\"'\"'run-phase-l.68'\"'\"','\"'\"'run-phase-l.69'\"'\"','\"'\"'run-phase-l.7'\"'\"','\"'\"'run-phase-l.70'\"'\"','\"'\"'run-phase-l.71'\"'\"','\"'\"'run-phase-l.72'\"'\"','\"'\"'run-phase-l.73'\"'\"','\"'\"'run-phase-l.74'\"'\"','\"'\"'run-phase-l.75'\"'\"','\"'\"'run-phase-l.76'\"'\"','\"'\"'run-phase-l.77'\"'\"','\"'\"'run-phase-l.78'\"'\"','\"'\"'run-phase-l.79'\"'\"','\"'\"'run-phase-l.8'\"'\"','\"'\"'run-phase-l.80'\"'\"','\"'\"'run-phase-l.81'\"'\"','\"'\"'run-phase-l.82'\"'\"','\"'\"'run-phase-l.83'\"'\"','\"'\"'run-phase-l.84'\"'\"','\"'\"'run-phase-l.9'\"'\"','\"'\"'run-phase-l.d1'\"'\"','\"'\"'run-phase-l.d2'\"'\"','\"'\"'run-phase-l.d3'\"'\"','\"'\"'run-phase-l.phase_end-architect_final_review'\"'\"','\"'\"'run-phase-l.phase_end-complete_pr'\"'\"','\"'\"'run-phase-l.phase_end-create_pr'\"'\"','\"'\"'run-phase-l.phase_end-findings_audit'\"'\"','\"'\"'run-phase-l.phase_end-fixes_re_review'\"'\"','\"'\"'run-phase-l.phase_end-hexide_retrospective'\"'\"','\"'\"'run-phase-l.phase_end-land_stack'\"'\"','\"'\"'run-phase-l.phase_end-phase_review'\"'\"','\"'\"'run-phase-l.phase_end-stop_phase'\"'\"','\"'\"'run-phase-l.plan-plan_records'\"'\"','\"'\"'run-phase-l.plan-plan_records_pass_1'\"'\"','\"'\"'run-phase-l.plan-plan_records_pass_2'\"'\"','\"'\"'run-phase-l.plan-plan_records_pass_3'\"'\"','\"'\"'run-phase-l.plan-plan_records_pass_4'\"'\"','\"'\"'run-phase-l.plan-plan_skeleton'\"'\"','\"'\"'run-phase-l.plan-plan_wave_1_design'\"'\"','\"'\"'run-phase-l.plan-plan_wave_2_design'\"'\"','\"'\"'run-phase-l.plan-plan_wave_3_design'\"'\"','\"'\"'run-phase-l.plan-plan_wave_4_design'\"'\"','\"'\"'run-phase-l.plan-plan_wave_5_design'\"'\"','\"'\"'run-phase-l.plan-plan_wave_cut'\"'\"','\"'\"'run-phase-l.stack'\"'\"','\"'\"'run-phase-l.waves-wave_1'\"'\"','\"'\"'run-phase-l.waves-wave_1.1'\"'\"','\"'\"'run-phase-l.waves-wave_1.2'\"'\"','\"'\"'run-phase-l.waves-wave_1.3'\"'\"','\"'\"'run-phase-l.waves-wave_1.4'\"'\"','\"'\"'run-phase-l.waves-wave_1.5'\"'\"','\"'\"'run-phase-l.waves-wave_1.6'\"'\"','\"'\"'run-phase-l.waves-wave_1.cm'\"'\"','\"'\"'run-phase-l.waves-wave_1.mi'\"'\"','\"'\"'run-phase-l.waves-wave_1.rn'\"'\"','\"'\"'run-phase-l.waves-wave_1.sx'\"'\"','\"'\"'run-phase-l.waves-wave_1.ta'\"'\"','\"'\"'run-phase-l.waves-wave_1.wave_end-hexide_wave_report'\"'\"','\"'\"'run-phase-l.waves-wave_1.wave_end-hexide_wave_review_1'\"'\"','\"'\"'run-phase-l.waves-wave_1.wave_end-hexide_wave_triage'\"'\"','\"'\"'run-phase-l.waves-wave_1.wave_end-quality_wave_review'\"'\"','\"'\"'run-phase-l.waves-wave_2'\"'\"','\"'\"'run-phase-l.waves-wave_2.1'\"'\"','\"'\"'run-phase-l.waves-wave_2.2'\"'\"','\"'\"'run-phase-l.waves-wave_2.3'\"'\"','\"'\"'run-phase-l.waves-wave_2.4'\"'\"','\"'\"'run-phase-l.waves-wave_2.5'\"'\"','\"'\"'run-phase-l.waves-wave_2.sc'\"'\"','\"'\"'run-phase-l.waves-wave_2.wave1_fixes-fix_mi_dup_tests'\"'\"','\"'\"'run-phase-l.waves-wave_2.wave1_fixes-fix_sqlx_null'\"'\"','\"'\"'run-phase-l.waves-wave_2.wave1_fixes-wave_pr'\"'\"','\"'\"'run-phase-l.waves-wave_2.wave_end-hexide_wave_report'\"'\"','\"'\"'run-phase-l.waves-wave_2.wave_end-hexide_wave_review_1'\"'\"','\"'\"'run-phase-l.waves-wave_2.wave_end-hexide_wave_triage'\"'\"','\"'\"'run-phase-l.waves-wave_2.wave_end-quality_wave_review'\"'\"','\"'\"'run-phase-l.waves-wave_3'\"'\"','\"'\"'run-phase-l.waves-wave_3.1'\"'\"','\"'\"'run-phase-l.waves-wave_3.2'\"'\"','\"'\"'run-phase-l.waves-wave_3.3'\"'\"','\"'\"'run-phase-l.waves-wave_3.4'\"'\"','\"'\"'run-phase-l.waves-wave_3.5'\"'\"','\"'\"'run-phase-l.waves-wave_3.6'\"'\"','\"'\"'run-phase-l.waves-wave_3.7'\"'\"','\"'\"'run-phase-l.waves-wave_3.mi_value'\"'\"','\"'\"'run-phase-l.waves-wave_3.pe'\"'\"','\"'\"'run-phase-l.waves-wave_3.se'\"'\"','\"'\"'run-phase-l.waves-wave_3.wave_end-hexide_wave_report'\"'\"','\"'\"'run-phase-l.waves-wave_3.wave_end-hexide_wave_review_1'\"'\"','\"'\"'run-phase-l.waves-wave_3.wave_end-hexide_wave_triage'\"'\"','\"'\"'run-phase-l.waves-wave_3.wave_end-quality_wave_review'\"'\"','\"'\"'run-phase-l.waves-wave_4'\"'\"','\"'\"'run-phase-l.waves-wave_4.1'\"'\"','\"'\"'run-phase-l.waves-wave_4.2'\"'\"','\"'\"'run-phase-l.waves-wave_4.3'\"'\"','\"'\"'run-phase-l.waves-wave_4.4'\"'\"','\"'\"'run-phase-l.waves-wave_4.5'\"'\"','\"'\"'run-phase-l.waves-wave_4.fixes_w23-minv_records'\"'\"','\"'\"'run-phase-l.waves-wave_4.fixes_w23-monty_deadline'\"'\"','\"'\"'run-phase-l.waves-wave_4.fixes_w23-monty_outcomes'\"'\"','\"'\"'run-phase-l.waves-wave_4.fixes_w23-python_runner'\"'\"','\"'\"'run-phase-l.waves-wave_4.fixes_w23-script_hygiene'\"'\"','\"'\"'run-phase-l.waves-wave_4.fixes_w23-sqlx_raw_null'\"'\"','\"'\"'run-phase-l.waves-wave_4.fixes_w23-wave_pr'\"'\"','\"'\"'run-phase-l.waves-wave_4.tg'\"'\"','\"'\"'run-phase-l.waves-wave_4.wave_end-hexide_wave_report'\"'\"','\"'\"'run-phase-l.waves-wave_4.wave_end-hexide_wave_review_1'\"'\"','\"'\"'run-phase-l.waves-wave_4.wave_end-hexide_wave_triage'\"'\"','\"'\"'run-phase-l.waves-wave_4.wave_end-quality_wave_review'\"'\"','\"'\"'run-yjmg'\"'\"') group by id,status,assignee' --json` in the repo; check bd is on PATH and the phase beads db opens.",
+  "prod_base": 11478,
+  "prod_final": 12120,
+  "prod_delta": 642,
+  "dev_hours": 22.4,
+  "findings": 20,
+  "fixed": 1,
+  "fix_beads": 4
+ },
+ "deliverables": [],
+ "notes": {
+  "ANC-001": "delivered: Monty, Python and Rust endpoints in one app (sc-script, template examples)",
+  "ANC-002": "delivered: Script::Monty and Script::Python",
+  "ANC-003": "delivered: typed one-line registration on CLI, HTTP and MCP (sc-command add_with_access)",
+  "ANC-004": "partly: config read and store reads via host fns the app passes in; write examples left to the consumer",
+  "ANC-005": "delivered: daemon logger injected as a host fn; OTel deferred by the anchor",
+  "ANC-006": "delivered: Rust contract tests and pytest for the examples",
+  "ANC-007": "delivered: same Req/Resp contract and tests across script and Rust",
+  "ANC-008": "not delivered as written: owner ruled embedded pyo3 instead (ADR-RUN-0034); anchor amendment run-yjmg",
+  "ANC-009": "not delivered as written: embedded interpreter, no uv-managed env (owner ruling); run-yjmg",
+  "ANC-010": "not delivered: wheel wave removed by owner recut 3; run-yjmg",
+  "ANC-011": "partly: custom queries go through the app-provided store host fn; no sc-script query API by design",
+  "ANC-012": "partly: the app chooses the store it passes in; not a name lookup in sc-script",
+  "ANC-013": "not delivered as written: config access levels dropped by owner recut 2 (ADR-RUN-0034); config reaches scripts as app objects/host fns; run-yjmg",
+  "ANC-014": "not delivered as written: hot reload dropped by owner recut 2 (ADR-RUN-0034); run-yjmg",
+  "ANC-015": "not delivered as written: per-endpoint caps dropped by owner recut 2; the app sets one Python thread-pool size; run-yjmg",
+  "ANC-016": "delivered: script_endpoints answer (default true) with Monty and Python examples and tests",
+  "ANC-017": "delivered: sc-script crate; Monty stays in monty-invoke",
+  "ANC-018": "delivered: Monty default build, Python opt-in feature",
+  "ANC-019": "delivered: both examples log through sc-observability",
+  "ANC-020": "partly: parity in examples; Python opt-in path not built in generated CI (.84)",
+  "ANC-021": "partly: read-only is the connection the app hands the call (server refuses writes); sc-script makes no access checks (recut 3); run-yjmg",
+  "ANC-022": "delivered: auth out of scope"
+ },
+ "agents": [
+  {
+   "agent": "runt",
+   "dev_h": 6.6
+  },
+  {
+   "agent": "runs",
+   "dev_h": 5.3
+  },
+  {
+   "agent": "runl",
+   "dev_h": 5.2
+  },
+  {
+   "agent": "pyr",
+   "dev_h": 4.3
+  },
+  {
+   "agent": "run-qa",
+   "dev_h": 1.0
+  }
+ ],
+ "waves": [
+  {
+   "wave": 1,
+   "deliverables": "fix-only",
+   "start": "12-24 01:40",
+   "end": "12-25 16:21",
+   "wall_h": 38.7,
+   "dev_h": 22.4,
+   "freeze_to_triage_h": 5.0,
+   "blocked_h": 0.0
+  }
+ ],
+ "points": [
+  "base",
+  "w1",
+  "w2",
+  "w3",
+  "w4",
+  "final"
+ ],
+ "crates": [
+  {
+   "crate": "monty-invoke",
+   "limit": "",
+   "sizes": [
+    430,
+    564,
+    574,
+    574,
+    574,
+    576
+   ],
+   "delta": 146
+  },
+  {
+   "crate": "sc-command",
+   "limit": "",
+   "sizes": [
+    888,
+    941,
+    941,
+    941,
+    941,
+    941
+   ],
+   "delta": 53
+  },
+  {
+   "crate": "sc-config",
+   "limit": "",
+   "sizes": [
+    1727,
+    1727,
+    1727,
+    1727,
+    1727,
+    1727
+   ],
+   "delta": 0
+  },
+  {
+   "crate": "sc-config-py",
+   "limit": "",
+   "sizes": [
+    174,
+    174,
+    174,
+    174,
+    174,
+    174
+   ],
+   "delta": 0
+  },
+  {
+   "crate": "sc-cron",
+   "limit": "",
+   "sizes": [
+    547,
+    547,
+    547,
+    547,
+    547,
+    547
+   ],
+   "delta": 0
+  },
+  {
+   "crate": "sc-cron-sqlite-tests",
+   "limit": "",
+   "sizes": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "delta": 0
+  },
+  {
+   "crate": "sc-invoke",
+   "limit": "",
+   "sizes": [
+    505,
+    505,
+    505,
+    505,
+    505,
+    505
+   ],
+   "delta": 0
+  },
+  {
+   "crate": "sc-record-attr",
+   "limit": "",
+   "sizes": [
+    5,
+    5,
+    5,
+    5,
+    5,
+    5
+   ],
+   "delta": 0
+  },
+  {
+   "crate": "sc-runtime",
+   "limit": "",
+   "sizes": [
+    1254,
+    1254,
+    1254,
+    1254,
+    1254,
+    1254
+   ],
+   "delta": 0
+  },
+  {
+   "crate": "sc-runtime-db-sqlite",
+   "limit": "",
+   "sizes": [
+    3844,
+    3841,
+    3841,
+    3841,
+    3841,
+    3841
+   ],
+   "delta": -3
+  },
+  {
+   "crate": "sc-runtime-db-sqlx",
+   "limit": "",
+   "sizes": [
+    553,
+    609,
+    626,
+    626,
+    616,
+    612
+   ],
+   "delta": 59
+  },
+  {
+   "crate": "sc-runtime-desktop",
+   "limit": "",
+   "sizes": [
+    217,
+    217,
+    217,
+    217,
+    217,
+    217
+   ],
+   "delta": 0
+  },
+  {
+   "crate": "sc-script",
+   "limit": 820,
+   "sizes": [
+    "",
+    "",
+    347,
+    347,
+    361,
+    361
+   ],
+   "delta": 361
+  },
+  {
+   "crate": "sc-storage",
+   "limit": "",
+   "sizes": [
+    374,
+    400,
+    400,
+    400,
+    400,
+    400
+   ],
+   "delta": 26
+  },
+  {
+   "crate": "sc-transport",
+   "limit": "",
+   "sizes": [
+    960,
+    960,
+    960,
+    960,
+    960,
+    960
+   ],
+   "delta": 0
+  }
+ ],
+ "totals": [
+  11478,
+  11744,
+  12118,
+  12118,
+  12122,
+  12120
+ ],
+ "growth": [
+  {
+   "crate": "monty-invoke",
+   "delta": 146,
+   "top_growth": "run-phase-l.waves-wave_1.mi (+134), run-phase-l.waves-wave_3.mi_value + wave_3.1: monty-invoke  (+10), run-phase-l.waves-wave_4.1 (+2)",
+   "top_title": "l-1: monty-invoke async host fns without block_on, one tokio clock"
+  },
+  {
+   "crate": "sc-command",
+   "delta": 53,
+   "top_growth": "run-phase-l.waves-wave_1.cm (+53)",
+   "top_title": "l-2: sc-command AccessMode and add_with_access on CLI, HTTP and MCP"
+  },
+  {
+   "crate": "sc-config",
+   "delta": 0,
+   "top_growth": "",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-config-py",
+   "delta": 0,
+   "top_growth": "",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-cron",
+   "delta": 0,
+   "top_growth": "",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-cron-sqlite-tests",
+   "delta": 0,
+   "top_growth": "",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-invoke",
+   "delta": 0,
+   "top_growth": "",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-record-attr",
+   "delta": 0,
+   "top_growth": "",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-runtime",
+   "delta": 0,
+   "top_growth": "",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-runtime-db-sqlite",
+   "delta": -3,
+   "top_growth": "",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-runtime-db-sqlx",
+   "delta": 59,
+   "top_growth": "run-phase-l.waves-wave_1.sx (+56), run-phase-l.waves-wave_2.wave1_fixes-fix_sqlx_null (+17)",
+   "top_title": "l-3: Raw SQL on sqlx transactions; one SqlReader/SqlWriter pair in sc-storage"
+  },
+  {
+   "crate": "sc-runtime-desktop",
+   "delta": 0,
+   "top_growth": "",
+   "top_title": ""
+  },
+  {
+   "crate": "sc-script",
+   "delta": 361,
+   "top_growth": "run-phase-l.waves-wave_3.pe (+188), run-phase-l.waves-wave_3.se (+100), run-phase-l.waves-wave_2.sc (+59)",
+   "top_title": "l-7: sc-script Python runner: handle(input, conn, objects)"
+  },
+  {
+   "crate": "sc-storage",
+   "delta": 26,
+   "top_growth": "run-phase-l.waves-wave_1.sx (+26)",
+   "top_title": "l-3: Raw SQL on sqlx transactions; one SqlReader/SqlWriter pair in sc-storage"
+  },
+  {
+   "crate": "sc-transport",
+   "delta": 0,
+   "top_growth": "",
+   "top_title": ""
+  }
+ ],
+ "reviewers": [
+  {
+   "reviewer": "hexide-bd-reviewer",
+   "findings": 19,
+   "fixed": 1,
+   "declined": 2,
+   "duplicate": 0,
+   "decline_rate": "11%"
+  },
+  {
+   "reviewer": "quality-mgr",
+   "findings": 1,
+   "fixed": 0,
+   "declined": 0,
+   "duplicate": 1,
+   "decline_rate": "0%"
+  }
+ ],
+ "repeats": [
+  {
+   "file": "crates/sc-script/src/monty.rs",
+   "first": "wave 3 W3-1",
+   "again": "wave 4 W4-1"
+  },
+  {
+   "file": "crates/sc-script/src/monty.rs",
+   "first": "wave 3 W3-4",
+   "again": "wave 4 W4-1"
+  },
+  {
+   "file": "crates/sc-script/src/monty.rs",
+   "first": "wave 3 W3-6",
+   "again": "wave 4 W4-1"
+  }
+ ],
+ "verify": {
+  "fix touches file": 1
+ },
+ "caused": [
+  {
+   "bead": "pre-phase or unlabelled",
+   "findings": 3,
+   "title": ""
+  },
+  {
+   "bead": "run-phase-l.waves-wave_3.se",
+   "findings": 3,
+   "title": "l-6: sc-script Monty runner with app host functions"
+  },
+  {
+   "bead": "run-phase-l.waves-wave_1.ta",
+   "findings": 2,
+   "title": "l-4: template contract: script_endpoints answer and script op api-types"
+  },
+  {
+   "bead": "run-phase-l.waves-wave_2.sc",
+   "findings": 2,
+   "title": "l-5: sc-script contract: ScriptError, Script, ScriptEndpoint"
+  },
+  {
+   "bead": "run-phase-l.waves-wave_2.wave1_fixes-fix_sqlx_null",
+   "findings": 2,
+   "title": "l-fix sqlx raw SQL: bind Null the same way on both paths (w1 A-1)"
+  },
+  {
+   "bead": "run-phase-l.waves-wave_3.pe",
+   "findings": 2,
+   "title": "l-7: sc-script Python runner: handle(input, conn, objects)"
+  },
+  {
+   "bead": "run-phase-l.waves-wave_1.sx",
+   "findings": 1,
+   "title": "l-3: Raw SQL on sqlx transactions; one SqlReader/SqlWriter pair in sc-storage"
+  },
+  {
+   "bead": "run-g1ga",
+   "findings": 1,
+   "title": ""
+  },
+  {
+   "bead": "run-phase-l.waves-wave_1.2",
+   "findings": 1,
+   "title": "l-flaky: generation tests race on a shared npm ci in packages/sc-runtime-ui"
+  },
+  {
+   "bead": "run-phase-j.8.12",
+   "findings": 1,
+   "title": ""
+  }
+ ],
+ "phase_report": "unavailable: bd command failed: bd sql 'select id,status,assignee,min(commit_date) f,max(commit_date) l from dolt_history_issues where id in ('\"'\"'run-phase-l'\"'\"','\"'\"'run-phase-l-ph-s1-c1'\"'\"','\"'\"'run-phase-l-ph-s1-c2'\"'\"','\"'\"'run-phase-l-ph-s1-c3'\"'\"','\"'\"'run-phase-l-ph-s1-c4'\"'\"','\"'\"'run-phase-l-ph-s1-c5'\"'\"','\"'\"'run-phase-l-ph-s1-c6'\"'\"','\"'\"'run-phase-l-ph-s1-c7'\"'\"','\"'\"'run-phase-l-ph-s1-c8'\"'\"','\"'\"'run-phase-l-ph-s2-c1'\"'\"','\"'\"'run-phase-l-ph-s2-c1-plan-scope-001'\"'\"','\"'\"'run-phase-l-ph-s2-c1-plan-scope-002'\"'\"','\"'\"'run-phase-l-ph-s2-c1-plan-scope-003'\"'\"','\"'\"'run-phase-l-ph-s2-c1-plan-scope-004'\"'\"','\"'\"'run-phase-l-ph-s2-c1-plan-scope-005'\"'\"','\"'\"'run-phase-l-ph-s2-c1-plan-scope-006'\"'\"','\"'\"'run-phase-l-ph-s2-c1-plan-scope-007'\"'\"','\"'\"'run-phase-l-ph-s2-c1-plan-scope-008'\"'\"','\"'\"'run-phase-l-ph-s2-c1-plan-scope-009'\"'\"','\"'\"'run-phase-l-ph-s2-c1-plan-scope-010'\"'\"','\"'\"'run-phase-l-ph-s2-c1-plan-scope-011'\"'\"','\"'\"'run-phase-l-ph-s2-c1-plan-scope-012'\"'\"','\"'\"'run-phase-l-ph-s2-c1-plan-scope-m1'\"'\"','\"'\"'run-phase-l-ph-s2-c1-plan-scope-m2'\"'\"','\"'\"'run-phase-l-ph-s2-c2'\"'\"','\"'\"'run-phase-l-ph-s2-c2-plan-scope-001'\"'\"','\"'\"'run-phase-l-ph-s2-c2-plan-scope-002'\"'\"','\"'\"'run-phase-l-ph-s2-c2-plan-scope-003'\"'\"','\"'\"'run-phase-l-ph-s2-c2-plan-scope-004'\"'\"','\"'\"'run-phase-l-ph-s2-c2-plan-scope-005'\"'\"','\"'\"'run-phase-l-ph-s2-c2-plan-scope-006'\"'\"','\"'\"'run-phase-l-ph-s2-c2-plan-scope-007'\"'\"','\"'\"'run-phase-l-ph-s2-c2-plan-scope-008'\"'\"','\"'\"'run-phase-l-ph-s2-c2-plan-scope-009'\"'\"','\"'\"'run-phase-l-ph-s2-c2-plan-scope-m1'\"'\"','\"'\"'run-phase-l-ph-s2-c3'\"'\"','\"'\"'run-phase-l-ph-s2-c3-plan-scope-001'\"'\"','\"'\"'run-phase-l-ph-s2-c3-plan-scope-002'\"'\"','\"'\"'run-phase-l-ph-s2-c3-plan-scope-003'\"'\"','\"'\"'run-phase-l-ph-s2-c3-plan-scope-004'\"'\"','\"'\"'run-phase-l-ph-s2-c3-plan-scope-005'\"'\"','\"'\"'run-phase-l-ph-s2-c3-plan-scope-006'\"'\"','\"'\"'run-phase-l-ph-s2-c3-plan-scope-007'\"'\"','\"'\"'run-phase-l-ph-s2-c3-plan-scope-008'\"'\"','\"'\"'run-phase-l-ph-s2-c3-plan-scope-009'\"'\"','\"'\"'run-phase-l-ph-s2-c3-plan-scope-m1'\"'\"','\"'\"'run-phase-l-ph-s2-c3-plan-scope-m2'\"'\"','\"'\"'run-phase-l-ph-s2-c4'\"'\"','\"'\"'run-phase-l-ph-s2-c4-plan-scope-m3'\"'\"','\"'\"'run-phase-l-ph-s2-c4-plan-scope-m4'\"'\"','\"'\"'run-phase-l-ph-s2-c4-plan-scope-r2-001'\"'\"','\"'\"'run-phase-l-ph-s2-c4-plan-scope-r2-002'\"'\"','\"'\"'run-phase-l-ph-s2-c5'\"'\"','\"'\"'run-phase-l-ph-s2-c5-plan-scope-001'\"'\"','\"'\"'run-phase-l-ph-s2-c5-plan-scope-002'\"'\"','\"'\"'run-phase-l-ph-s2-c5-plan-scope-003'\"'\"','\"'\"'run-phase-l-ph-s2-c5-plan-scope-004'\"'\"','\"'\"'run-phase-l-ph-s2-c5-plan-scope-005'\"'\"','\"'\"'run-phase-l-ph-s2-c5-plan-scope-006'\"'\"','\"'\"'run-phase-l-ph-s2-c5-plan-scope-007'\"'\"','\"'\"'run-phase-l-ph-s2-c5-plan-scope-008'\"'\"','\"'\"'run-phase-l-ph-s2-c5-plan-scope-m1'\"'\"','\"'\"'run-phase-l-ph-s2-c5-plan-scope-m2'\"'\"','\"'\"'run-phase-l-ph-s2-c5-plan-scope-m3'\"'\"','\"'\"'run-phase-l-ph-s2-c6'\"'\"','\"'\"'run-phase-l-ph-s2-c6-plan-scope-009'\"'\"','\"'\"'run-phase-l-ph-s2-c6-plan-scope-010'\"'\"','\"'\"'run-phase-l-ph-s2-c6-plan-scope-011'\"'\"','\"'\"'run-phase-l-ph-s2-c6-plan-scope-012'\"'\"','\"'\"'run-phase-l-ph-s2-c6-plan-scope-013'\"'\"','\"'\"'run-phase-l-ph-s2-c6-plan-scope-m4'\"'\"','\"'\"'run-phase-l-ph-s2-c6-plan-scope-m5'\"'\"','\"'\"'run-phase-l-ph-s2-c6-plan-scope-m6'\"'\"','\"'\"'run-phase-l-ph-s3-c1'\"'\"','\"'\"'run-phase-l-ph-s3-c2'\"'\"','\"'\"'run-phase-l-ph-s3-c3'\"'\"','\"'\"'run-phase-l-ph-s3-c4'\"'\"','\"'\"'run-phase-l-ph-s3-c5'\"'\"','\"'\"'run-phase-l-ph-s4-c1'\"'\"','\"'\"'run-phase-l-ph-s4-c1-plan-crit-001'\"'\"','\"'\"'run-phase-l-ph-s4-c1-plan-crit-002'\"'\"','\"'\"'run-phase-l-ph-s4-c1-plan-crit-003'\"'\"','\"'\"'run-phase-l-ph-s4-c1-plan-crit-004'\"'\"','\"'\"'run-phase-l-ph-s4-c1-plan-crit-005'\"'\"','\"'\"'run-phase-l-ph-s4-c1-plan-crit-006'\"'\"','\"'\"'run-phase-l-ph-s4-c1-plan-crit-007'\"'\"','\"'\"'run-phase-l-ph-s4-c1-plan-crit-008'\"'\"','\"'\"'run-phase-l-ph-s4-c1-plan-crit-m1'\"'\"','\"'\"'run-phase-l-ph-s4-c2'\"'\"','\"'\"'run-phase-l-ph-s4-c2-plan-crit-009'\"'\"','\"'\"'run-phase-l-ph-s4-c2-plan-crit-010'\"'\"','\"'\"'run-phase-l-ph-s4-c2-plan-crit-011'\"'\"','\"'\"'run-phase-l-ph-s4-c2-plan-crit-012'\"'\"','\"'\"'run-phase-l-ph-s4-c2-plan-crit-m2'\"'\"','\"'\"'run-phase-l-ph-s4-c2-plan-crit-m3'\"'\"','\"'\"'run-phase-l-ph-s4-c3'\"'\"','\"'\"'run-phase-l-ph-s4-c3-plan-crit-001'\"'\"','\"'\"'run-phase-l-ph-s4-c3-plan-crit-002'\"'\"','\"'\"'run-phase-l-ph-s4-c3-plan-crit-003'\"'\"','\"'\"'run-phase-l-ph-s4-c3-plan-crit-004'\"'\"','\"'\"'run-phase-l-ph-s4-c3-plan-crit-005'\"'\"','\"'\"'run-phase-l-ph-s4-c3-plan-crit-006'\"'\"','\"'\"'run-phase-l-ph-s4-c3-plan-crit-007'\"'\"','\"'\"'run-phase-l-ph-s4-c3-plan-crit-008'\"'\"','\"'\"'run-phase-l-ph-s4-c3-plan-crit-m1'\"'\"','\"'\"'run-phase-l-ph-s4-c4'\"'\"','\"'\"'run-phase-l-ph-s4-c4-plan-crit-009'\"'\"','\"'\"'run-phase-l-ph-s4-c4-plan-crit-010'\"'\"','\"'\"'run-phase-l-ph-s4-c4-plan-crit-011'\"'\"','\"'\"'run-phase-l-ph-s4-c4-plan-crit-012'\"'\"','\"'\"'run-phase-l-ph-s4-c4-plan-crit-013'\"'\"','\"'\"'run-phase-l-ph-s4-c4-plan-crit-m2'\"'\"','\"'\"'run-phase-l-ph-s4-c4-plan-crit-m3'\"'\"','\"'\"'run-phase-l-ph-s4-c4-plan-crit-m4'\"'\"','\"'\"'run-phase-l-ph-s4-c5'\"'\"','\"'\"'run-phase-l-ph-s4-c5-plan-crit-001'\"'\"','\"'\"'run-phase-l-ph-s4-c5-plan-crit-002'\"'\"','\"'\"'run-phase-l-ph-s4-c5-plan-crit-003'\"'\"','\"'\"'run-phase-l-ph-s4-c5-plan-crit-004'\"'\"','\"'\"'run-phase-l-ph-s4-c5-plan-crit-005'\"'\"','\"'\"'run-phase-l-ph-s4-c5-plan-crit-006'\"'\"','\"'\"'run-phase-l-ph-s4-c5-plan-crit-007'\"'\"','\"'\"'run-phase-l-ph-s4-c5-plan-crit-008'\"'\"','\"'\"'run-phase-l-ph-s4-c5-plan-crit-009'\"'\"','\"'\"'run-phase-l-ph-s4-c5-plan-crit-010'\"'\"','\"'\"'run-phase-l-ph-s4-c5-plan-crit-m1'\"'\"','\"'\"'run-phase-l-ph-s4-c6'\"'\"','\"'\"'run-phase-l-ph-s4-c6-plan-crit-011'\"'\"','\"'\"'run-phase-l-ph-s4-c6-plan-crit-012'\"'\"','\"'\"'run-phase-l-ph-s4-c6-plan-crit-013'\"'\"','\"'\"'run-phase-l-ph-s4-c6-plan-crit-014'\"'\"','\"'\"'run-phase-l-ph-s4-c6-plan-crit-015'\"'\"','\"'\"'run-phase-l-ph-s4-c6-plan-crit-016'\"'\"','\"'\"'run-phase-l-ph-s4-c6-plan-crit-017'\"'\"','\"'\"'run-phase-l-ph-s4-c6-plan-crit-018'\"'\"','\"'\"'run-phase-l-ph-s4-c6-plan-crit-m2'\"'\"','\"'\"'run-phase-l-ph-s4-c6-plan-crit-m3'\"'\"','\"'\"'run-phase-l-ph-s5-c1'\"'\"','\"'\"'run-phase-l-ph-s5-c2'\"'\"','\"'\"'run-phase-l-ph-s5-c3'\"'\"','\"'\"'run-phase-l-ph-s5-c4'\"'\"','\"'\"'run-phase-l-ph-s5-c5'\"'\"','\"'\"'run-phase-l-ph-s5-c6'\"'\"','\"'\"'run-phase-l-ph-s6-c1'\"'\"','\"'\"'run-phase-l-ph-s6-c1-cqa-f001'\"'\"','\"'\"'run-phase-l-ph-s6-c1-cqa-f002'\"'\"','\"'\"'run-phase-l-ph-s6-c1-cqa-f003'\"'\"','\"'\"'run-phase-l-ph-s6-c1-cqa-f004'\"'\"','\"'\"'run-phase-l-ph-s6-c1-cqa-f005'\"'\"','\"'\"'run-phase-l-ph-s6-c1-cqa-f006'\"'\"','\"'\"'run-phase-l-ph-s6-c1-cqa-f007'\"'\"','\"'\"'run-phase-l-ph-s6-c2'\"'\"','\"'\"'run-phase-l-ph-s6-c2-cqa-f001'\"'\"','\"'\"'run-phase-l-ph-s6-c2-cqa-f002'\"'\"','\"'\"'run-phase-l-ph-s6-c2-cqa-f003'\"'\"','\"'\"'run-phase-l-ph-s6-c2-cqa-f004'\"'\"','\"'\"'run-phase-l-ph-s6-c2-cqa-f005'\"'\"','\"'\"'run-phase-l-ph-s6-c2-cqa-f006'\"'\"','\"'\"'run-phase-l-ph-s6-c2-cqa-f007'\"'\"','\"'\"'run-phase-l-ph-s6-c2-cqa-f008'\"'\"','\"'\"'run-phase-l.10'\"'\"','\"'\"'run-phase-l.11'\"'\"','\"'\"'run-phase-l.12'\"'\"','\"'\"'run-phase-l.13'\"'\"','\"'\"'run-phase-l.14'\"'\"','\"'\"'run-phase-l.15'\"'\"','\"'\"'run-phase-l.16'\"'\"','\"'\"'run-phase-l.17'\"'\"','\"'\"'run-phase-l.18'\"'\"','\"'\"'run-phase-l.19'\"'\"','\"'\"'run-phase-l.2'\"'\"','\"'\"'run-phase-l.20'\"'\"','\"'\"'run-phase-l.21'\"'\"','\"'\"'run-phase-l.22'\"'\"','\"'\"'run-phase-l.23'\"'\"','\"'\"'run-phase-l.24'\"'\"','\"'\"'run-phase-l.25'\"'\"','\"'\"'run-phase-l.26'\"'\"','\"'\"'run-phase-l.27'\"'\"','\"'\"'run-phase-l.28'\"'\"','\"'\"'run-phase-l.29'\"'\"','\"'\"'run-phase-l.3'\"'\"','\"'\"'run-phase-l.30'\"'\"','\"'\"'run-phase-l.31'\"'\"','\"'\"'run-phase-l.32'\"'\"','\"'\"'run-phase-l.33'\"'\"','\"'\"'run-phase-l.34'\"'\"','\"'\"'run-phase-l.35'\"'\"','\"'\"'run-phase-l.36'\"'\"','\"'\"'run-phase-l.37'\"'\"','\"'\"'run-phase-l.38'\"'\"','\"'\"'run-phase-l.39'\"'\"','\"'\"'run-phase-l.4'\"'\"','\"'\"'run-phase-l.40'\"'\"','\"'\"'run-phase-l.41'\"'\"','\"'\"'run-phase-l.42'\"'\"','\"'\"'run-phase-l.43'\"'\"','\"'\"'run-phase-l.44'\"'\"','\"'\"'run-phase-l.45'\"'\"','\"'\"'run-phase-l.46'\"'\"','\"'\"'run-phase-l.47'\"'\"','\"'\"'run-phase-l.48'\"'\"','\"'\"'run-phase-l.49'\"'\"','\"'\"'run-phase-l.5'\"'\"','\"'\"'run-phase-l.50'\"'\"','\"'\"'run-phase-l.51'\"'\"','\"'\"'run-phase-l.52'\"'\"','\"'\"'run-phase-l.53'\"'\"','\"'\"'run-phase-l.54'\"'\"','\"'\"'run-phase-l.55'\"'\"','\"'\"'run-phase-l.56'\"'\"','\"'\"'run-phase-l.57'\"'\"','\"'\"'run-phase-l.58'\"'\"','\"'\"'run-phase-l.59'\"'\"','\"'\"'run-phase-l.6'\"'\"','\"'\"'run-phase-l.60'\"'\"','\"'\"'run-phase-l.61'\"'\"','\"'\"'run-phase-l.62'\"'\"','\"'\"'run-phase-l.63'\"'\"','\"'\"'run-phase-l.64'\"'\"','\"'\"'run-phase-l.65'\"'\"','\"'\"'run-phase-l.66'\"'\"','\"'\"'run-phase-l.67'\"'\"','\"'\"'run-phase-l.68'\"'\"','\"'\"'run-phase-l.69'\"'\"','\"'\"'run-phase-l.7'\"'\"','\"'\"'run-phase-l.70'\"'\"','\"'\"'run-phase-l.71'\"'\"','\"'\"'run-phase-l.72'\"'\"','\"'\"'run-phase-l.73'\"'\"','\"'\"'run-phase-l.74'\"'\"','\"'\"'run-phase-l.75'\"'\"','\"'\"'run-phase-l.76'\"'\"','\"'\"'run-phase-l.77'\"'\"','\"'\"'run-phase-l.78'\"'\"','\"'\"'run-phase-l.79'\"'\"','\"'\"'run-phase-l.8'\"'\"','\"'\"'run-phase-l.80'\"'\"','\"'\"'run-phase-l.81'\"'\"','\"'\"'run-phase-l.82'\"'\"','\"'\"'run-phase-l.83'\"'\"','\"'\"'run-phase-l.84'\"'\"','\"'\"'run-phase-l.9'\"'\"','\"'\"'run-phase-l.d1'\"'\"','\"'\"'run-phase-l.d2'\"'\"','\"'\"'run-phase-l.phase_end-architect_final_review'\"'\"','\"'\"'run-phase-l.phase_end-complete_pr'\"'\"','\"'\"'run-phase-l.phase_end-create_pr'\"'\"','\"'\"'run-phase-l.phase_end-findings_audit'\"'\"','\"'\"'run-phase-l.phase_end-fixes_re_review'\"'\"','\"'\"'run-phase-l.phase_end-hexide_retrospective'\"'\"','\"'\"'run-phase-l.phase_end-land_stack'\"'\"','\"'\"'run-phase-l.phase_end-phase_review'\"'\"','\"'\"'run-phase-l.phase_end-stop_phase'\"'\"','\"'\"'run-phase-l.plan-plan_records'\"'\"','\"'\"'run-phase-l.plan-plan_records_pass_1'\"'\"','\"'\"'run-phase-l.plan-plan_records_pass_2'\"'\"','\"'\"'run-phase-l.plan-plan_records_pass_3'\"'\"','\"'\"'run-phase-l.plan-plan_records_pass_4'\"'\"','\"'\"'run-phase-l.plan-plan_skeleton'\"'\"','\"'\"'run-phase-l.plan-plan_wave_1_design'\"'\"','\"'\"'run-phase-l.plan-plan_wave_2_design'\"'\"','\"'\"'run-phase-l.plan-plan_wave_3_design'\"'\"','\"'\"'run-phase-l.plan-plan_wave_4_design'\"'\"','\"'\"'run-phase-l.plan-plan_wave_5_design'\"'\"','\"'\"'run-phase-l.plan-plan_wave_cut'\"'\"','\"'\"'run-phase-l.stack'\"'\"','\"'\"'run-phase-l.waves-wave_1'\"'\"','\"'\"'run-phase-l.waves-wave_1.1'\"'\"','\"'\"'run-phase-l.waves-wave_1.2'\"'\"','\"'\"'run-phase-l.waves-wave_1.3'\"'\"','\"'\"'run-phase-l.waves-wave_1.4'\"'\"','\"'\"'run-phase-l.waves-wave_1.5'\"'\"','\"'\"'run-phase-l.waves-wave_1.6'\"'\"','\"'\"'run-phase-l.waves-wave_1.cm'\"'\"','\"'\"'run-phase-l.waves-wave_1.mi'\"'\"','\"'\"'run-phase-l.waves-wave_1.rn'\"'\"','\"'\"'run-phase-l.waves-wave_1.sx'\"'\"','\"'\"'run-phase-l.waves-wave_1.ta'\"'\"','\"'\"'run-phase-l.waves-wave_1.wave_end-hexide_wave_report'\"'\"','\"'\"'run-phase-l.waves-wave_1.wave_end-hexide_wave_review_1'\"'\"','\"'\"'run-phase-l.waves-wave_1.wave_end-hexide_wave_triage'\"'\"','\"'\"'run-phase-l.waves-wave_1.wave_end-quality_wave_review'\"'\"','\"'\"'run-phase-l.waves-wave_2'\"'\"','\"'\"'run-phase-l.waves-wave_2.1'\"'\"','\"'\"'run-phase-l.waves-wave_2.2'\"'\"','\"'\"'run-phase-l.waves-wave_2.3'\"'\"','\"'\"'run-phase-l.waves-wave_2.4'\"'\"','\"'\"'run-phase-l.waves-wave_2.5'\"'\"','\"'\"'run-phase-l.waves-wave_2.sc'\"'\"','\"'\"'run-phase-l.waves-wave_2.wave1_fixes-fix_mi_dup_tests'\"'\"','\"'\"'run-phase-l.waves-wave_2.wave1_fixes-fix_sqlx_null'\"'\"','\"'\"'run-phase-l.waves-wave_2.wave1_fixes-wave_pr'\"'\"','\"'\"'run-phase-l.waves-wave_2.wave_end-hexide_wave_report'\"'\"','\"'\"'run-phase-l.waves-wave_2.wave_end-hexide_wave_review_1'\"'\"','\"'\"'run-phase-l.waves-wave_2.wave_end-hexide_wave_triage'\"'\"','\"'\"'run-phase-l.waves-wave_2.wave_end-quality_wave_review'\"'\"','\"'\"'run-phase-l.waves-wave_3'\"'\"','\"'\"'run-phase-l.waves-wave_3.1'\"'\"','\"'\"'run-phase-l.waves-wave_3.2'\"'\"','\"'\"'run-phase-l.waves-wave_3.3'\"'\"','\"'\"'run-phase-l.waves-wave_3.4'\"'\"','\"'\"'run-phase-l.waves-wave_3.5'\"'\"','\"'\"'run-phase-l.waves-wave_3.6'\"'\"','\"'\"'run-phase-l.waves-wave_3.7'\"'\"','\"'\"'run-phase-l.waves-wave_3.mi_value'\"'\"','\"'\"'run-phase-l.waves-wave_3.pe'\"'\"','\"'\"'run-phase-l.waves-wave_3.se'\"'\"','\"'\"'run-phase-l.waves-wave_3.wave_end-hexide_wave_report'\"'\"','\"'\"'run-phase-l.waves-wave_3.wave_end-hexide_wave_review_1'\"'\"','\"'\"'run-phase-l.waves-wave_3.wave_end-hexide_wave_triage'\"'\"','\"'\"'run-phase-l.waves-wave_3.wave_end-quality_wave_review'\"'\"','\"'\"'run-phase-l.waves-wave_4'\"'\"','\"'\"'run-phase-l.waves-wave_4.1'\"'\"','\"'\"'run-phase-l.waves-wave_4.2'\"'\"','\"'\"'run-phase-l.waves-wave_4.3'\"'\"','\"'\"'run-phase-l.waves-wave_4.4'\"'\"','\"'\"'run-phase-l.waves-wave_4.5'\"'\"','\"'\"'run-phase-l.waves-wave_4.fixes_w23-minv_records'\"'\"','\"'\"'run-phase-l.waves-wave_4.fixes_w23-monty_deadline'\"'\"','\"'\"'run-phase-l.waves-wave_4.fixes_w23-monty_outcomes'\"'\"','\"'\"'run-phase-l.waves-wave_4.fixes_w23-python_runner'\"'\"','\"'\"'run-phase-l.waves-wave_4.fixes_w23-script_hygiene'\"'\"','\"'\"'run-phase-l.waves-wave_4.fixes_w23-sqlx_raw_null'\"'\"','\"'\"'run-phase-l.waves-wave_4.fixes_w23-wave_pr'\"'\"','\"'\"'run-phase-l.waves-wave_4.tg'\"'\"','\"'\"'run-phase-l.waves-wave_4.wave_end-hexide_wave_report'\"'\"','\"'\"'run-phase-l.waves-wave_4.wave_end-hexide_wave_review_1'\"'\"','\"'\"'run-phase-l.waves-wave_4.wave_end-hexide_wave_triage'\"'\"','\"'\"'run-phase-l.waves-wave_4.wave_end-quality_wave_review'\"'\"') group by id,status,assignee' --json: [mysql] 2026/12/25 08:22:18 packets.go:58 read tcp 127.0.0.1:65302->127.0.0.1:3308: i/o timeout. Run `bd sql 'select id,status,assignee,min(commit_date) f,max(commit_date) l from dolt_history_issues where id in ('\"'\"'run-phase-l'\"'\"','\"'\"'run-phase-l-ph-s1-c1'\"'\"','\"'\"'run-phase-l-ph-s1-c2'\"'\"','\"'\"'run-phase-l-ph-s1-c3'\"'\"','\"'\"'run-phase-l-ph-s1-c4'\"'\"','\"'\"'run-phase-l-ph-s1-c5'\"'\"','\"'\"'run-phase-l-ph-s1-c6'\"'\"','\"'\"'run-phase-l-ph-s1-c7'\"'\"','\"'\"'run-phase-l-ph-s1-c8'\"'\"','\"'\"'run-phase-l-ph-s2-c1'\"'\"','\"'\"'run-phase-l-ph-s2-c1-plan-scope-001'\"'\"','\"'\"'run-phase-l-ph-s2-c1-plan-scope-002'\"'\"','\"'\"'run-phase-l-ph-s2-c1-plan-scope-003'\"'\"','\"'\"'run-phase-l-ph-s2-c1-plan-scope-004'\"'\"','\"'\"'run-phase-l-ph-s2-c1-plan-scope-005'\"'\"','\"'\"'run-phase-l-ph-s2-c1-plan-scope-006'\"'\"','\"'\"'run-phase-l-ph-s2-c1-plan-scope-007'\"'\"','\"'\"'run-phase-l-ph-s2-c1-plan-scope-008'\"'\"','\"'\"'run-phase-l-ph-s2-c1-plan-scope-009'\"'\"','\"'\"'run-phase-l-ph-s2-c1-plan-scope-010'\"'\"','\"'\"'run-phase-l-ph-s2-c1-plan-scope-011'\"'\"','\"'\"'run-phase-l-ph-s2-c1-plan-scope-012'\"'\"','\"'\"'run-phase-l-ph-s2-c1-plan-scope-m1'\"'\"','\"'\"'run-phase-l-ph-s2-c1-plan-scope-m2'\"'\"','\"'\"'run-phase-l-ph-s2-c2'\"'\"','\"'\"'run-phase-l-ph-s2-c2-plan-scope-001'\"'\"','\"'\"'run-phase-l-ph-s2-c2-plan-scope-002'\"'\"','\"'\"'run-phase-l-ph-s2-c2-plan-scope-003'\"'\"','\"'\"'run-phase-l-ph-s2-c2-plan-scope-004'\"'\"','\"'\"'run-phase-l-ph-s2-c2-plan-scope-005'\"'\"','\"'\"'run-phase-l-ph-s2-c2-plan-scope-006'\"'\"','\"'\"'run-phase-l-ph-s2-c2-plan-scope-007'\"'\"','\"'\"'run-phase-l-ph-s2-c2-plan-scope-008'\"'\"','\"'\"'run-phase-l-ph-s2-c2-plan-scope-009'\"'\"','\"'\"'run-phase-l-ph-s2-c2-plan-scope-m1'\"'\"','\"'\"'run-phase-l-ph-s2-c3'\"'\"','\"'\"'run-phase-l-ph-s2-c3-plan-scope-001'\"'\"','\"'\"'run-phase-l-ph-s2-c3-plan-scope-002'\"'\"','\"'\"'run-phase-l-ph-s2-c3-plan-scope-003'\"'\"','\"'\"'run-phase-l-ph-s2-c3-plan-scope-004'\"'\"','\"'\"'run-phase-l-ph-s2-c3-plan-scope-005'\"'\"','\"'\"'run-phase-l-ph-s2-c3-plan-scope-006'\"'\"','\"'\"'run-phase-l-ph-s2-c3-plan-scope-007'\"'\"','\"'\"'run-phase-l-ph-s2-c3-plan-scope-008'\"'\"','\"'\"'run-phase-l-ph-s2-c3-plan-scope-009'\"'\"','\"'\"'run-phase-l-ph-s2-c3-plan-scope-m1'\"'\"','\"'\"'run-phase-l-ph-s2-c3-plan-scope-m2'\"'\"','\"'\"'run-phase-l-ph-s2-c4'\"'\"','\"'\"'run-phase-l-ph-s2-c4-plan-scope-m3'\"'\"','\"'\"'run-phase-l-ph-s2-c4-plan-scope-m4'\"'\"','\"'\"'run-phase-l-ph-s2-c4-plan-scope-r2-001'\"'\"','\"'\"'run-phase-l-ph-s2-c4-plan-scope-r2-002'\"'\"','\"'\"'run-phase-l-ph-s2-c5'\"'\"','\"'\"'run-phase-l-ph-s2-c5-plan-scope-001'\"'\"','\"'\"'run-phase-l-ph-s2-c5-plan-scope-002'\"'\"','\"'\"'run-phase-l-ph-s2-c5-plan-scope-003'\"'\"','\"'\"'run-phase-l-ph-s2-c5-plan-scope-004'\"'\"','\"'\"'run-phase-l-ph-s2-c5-plan-scope-005'\"'\"','\"'\"'run-phase-l-ph-s2-c5-plan-scope-006'\"'\"','\"'\"'run-phase-l-ph-s2-c5-plan-scope-007'\"'\"','\"'\"'run-phase-l-ph-s2-c5-plan-scope-008'\"'\"','\"'\"'run-phase-l-ph-s2-c5-plan-scope-m1'\"'\"','\"'\"'run-phase-l-ph-s2-c5-plan-scope-m2'\"'\"','\"'\"'run-phase-l-ph-s2-c5-plan-scope-m3'\"'\"','\"'\"'run-phase-l-ph-s2-c6'\"'\"','\"'\"'run-phase-l-ph-s2-c6-plan-scope-009'\"'\"','\"'\"'run-phase-l-ph-s2-c6-plan-scope-010'\"'\"','\"'\"'run-phase-l-ph-s2-c6-plan-scope-011'\"'\"','\"'\"'run-phase-l-ph-s2-c6-plan-scope-012'\"'\"','\"'\"'run-phase-l-ph-s2-c6-plan-scope-013'\"'\"','\"'\"'run-phase-l-ph-s2-c6-plan-scope-m4'\"'\"','\"'\"'run-phase-l-ph-s2-c6-plan-scope-m5'\"'\"','\"'\"'run-phase-l-ph-s2-c6-plan-scope-m6'\"'\"','\"'\"'run-phase-l-ph-s3-c1'\"'\"','\"'\"'run-phase-l-ph-s3-c2'\"'\"','\"'\"'run-phase-l-ph-s3-c3'\"'\"','\"'\"'run-phase-l-ph-s3-c4'\"'\"','\"'\"'run-phase-l-ph-s3-c5'\"'\"','\"'\"'run-phase-l-ph-s4-c1'\"'\"','\"'\"'run-phase-l-ph-s4-c1-plan-crit-001'\"'\"','\"'\"'run-phase-l-ph-s4-c1-plan-crit-002'\"'\"','\"'\"'run-phase-l-ph-s4-c1-plan-crit-003'\"'\"','\"'\"'run-phase-l-ph-s4-c1-plan-crit-004'\"'\"','\"'\"'run-phase-l-ph-s4-c1-plan-crit-005'\"'\"','\"'\"'run-phase-l-ph-s4-c1-plan-crit-006'\"'\"','\"'\"'run-phase-l-ph-s4-c1-plan-crit-007'\"'\"','\"'\"'run-phase-l-ph-s4-c1-plan-crit-008'\"'\"','\"'\"'run-phase-l-ph-s4-c1-plan-crit-m1'\"'\"','\"'\"'run-phase-l-ph-s4-c2'\"'\"','\"'\"'run-phase-l-ph-s4-c2-plan-crit-009'\"'\"','\"'\"'run-phase-l-ph-s4-c2-plan-crit-010'\"'\"','\"'\"'run-phase-l-ph-s4-c2-plan-crit-011'\"'\"','\"'\"'run-phase-l-ph-s4-c2-plan-crit-012'\"'\"','\"'\"'run-phase-l-ph-s4-c2-plan-crit-m2'\"'\"','\"'\"'run-phase-l-ph-s4-c2-plan-crit-m3'\"'\"','\"'\"'run-phase-l-ph-s4-c3'\"'\"','\"'\"'run-phase-l-ph-s4-c3-plan-crit-001'\"'\"','\"'\"'run-phase-l-ph-s4-c3-plan-crit-002'\"'\"','\"'\"'run-phase-l-ph-s4-c3-plan-crit-003'\"'\"','\"'\"'run-phase-l-ph-s4-c3-plan-crit-004'\"'\"','\"'\"'run-phase-l-ph-s4-c3-plan-crit-005'\"'\"','\"'\"'run-phase-l-ph-s4-c3-plan-crit-006'\"'\"','\"'\"'run-phase-l-ph-s4-c3-plan-crit-007'\"'\"','\"'\"'run-phase-l-ph-s4-c3-plan-crit-008'\"'\"','\"'\"'run-phase-l-ph-s4-c3-plan-crit-m1'\"'\"','\"'\"'run-phase-l-ph-s4-c4'\"'\"','\"'\"'run-phase-l-ph-s4-c4-plan-crit-009'\"'\"','\"'\"'run-phase-l-ph-s4-c4-plan-crit-010'\"'\"','\"'\"'run-phase-l-ph-s4-c4-plan-crit-011'\"'\"','\"'\"'run-phase-l-ph-s4-c4-plan-crit-012'\"'\"','\"'\"'run-phase-l-ph-s4-c4-plan-crit-013'\"'\"','\"'\"'run-phase-l-ph-s4-c4-plan-crit-m2'\"'\"','\"'\"'run-phase-l-ph-s4-c4-plan-crit-m3'\"'\"','\"'\"'run-phase-l-ph-s4-c4-plan-crit-m4'\"'\"','\"'\"'run-phase-l-ph-s4-c5'\"'\"','\"'\"'run-phase-l-ph-s4-c5-plan-crit-001'\"'\"','\"'\"'run-phase-l-ph-s4-c5-plan-crit-002'\"'\"','\"'\"'run-phase-l-ph-s4-c5-plan-crit-003'\"'\"','\"'\"'run-phase-l-ph-s4-c5-plan-crit-004'\"'\"','\"'\"'run-phase-l-ph-s4-c5-plan-crit-005'\"'\"','\"'\"'run-phase-l-ph-s4-c5-plan-crit-006'\"'\"','\"'\"'run-phase-l-ph-s4-c5-plan-crit-007'\"'\"','\"'\"'run-phase-l-ph-s4-c5-plan-crit-008'\"'\"','\"'\"'run-phase-l-ph-s4-c5-plan-crit-009'\"'\"','\"'\"'run-phase-l-ph-s4-c5-plan-crit-010'\"'\"','\"'\"'run-phase-l-ph-s4-c5-plan-crit-m1'\"'\"','\"'\"'run-phase-l-ph-s4-c6'\"'\"','\"'\"'run-phase-l-ph-s4-c6-plan-crit-011'\"'\"','\"'\"'run-phase-l-ph-s4-c6-plan-crit-012'\"'\"','\"'\"'run-phase-l-ph-s4-c6-plan-crit-013'\"'\"','\"'\"'run-phase-l-ph-s4-c6-plan-crit-014'\"'\"','\"'\"'run-phase-l-ph-s4-c6-plan-crit-015'\"'\"','\"'\"'run-phase-l-ph-s4-c6-plan-crit-016'\"'\"','\"'\"'run-phase-l-ph-s4-c6-plan-crit-017'\"'\"','\"'\"'run-phase-l-ph-s4-c6-plan-crit-018'\"'\"','\"'\"'run-phase-l-ph-s4-c6-plan-crit-m2'\"'\"','\"'\"'run-phase-l-ph-s4-c6-plan-crit-m3'\"'\"','\"'\"'run-phase-l-ph-s5-c1'\"'\"','\"'\"'run-phase-l-ph-s5-c2'\"'\"','\"'\"'run-phase-l-ph-s5-c3'\"'\"','\"'\"'run-phase-l-ph-s5-c4'\"'\"','\"'\"'run-phase-l-ph-s5-c5'\"'\"','\"'\"'run-phase-l-ph-s5-c6'\"'\"','\"'\"'run-phase-l-ph-s6-c1'\"'\"','\"'\"'run-phase-l-ph-s6-c1-cqa-f001'\"'\"','\"'\"'run-phase-l-ph-s6-c1-cqa-f002'\"'\"','\"'\"'run-phase-l-ph-s6-c1-cqa-f003'\"'\"','\"'\"'run-phase-l-ph-s6-c1-cqa-f004'\"'\"','\"'\"'run-phase-l-ph-s6-c1-cqa-f005'\"'\"','\"'\"'run-phase-l-ph-s6-c1-cqa-f006'\"'\"','\"'\"'run-phase-l-ph-s6-c1-cqa-f007'\"'\"','\"'\"'run-phase-l-ph-s6-c2'\"'\"','\"'\"'run-phase-l-ph-s6-c2-cqa-f001'\"'\"','\"'\"'run-phase-l-ph-s6-c2-cqa-f002'\"'\"','\"'\"'run-phase-l-ph-s6-c2-cqa-f003'\"'\"','\"'\"'run-phase-l-ph-s6-c2-cqa-f004'\"'\"','\"'\"'run-phase-l-ph-s6-c2-cqa-f005'\"'\"','\"'\"'run-phase-l-ph-s6-c2-cqa-f006'\"'\"','\"'\"'run-phase-l-ph-s6-c2-cqa-f007'\"'\"','\"'\"'run-phase-l-ph-s6-c2-cqa-f008'\"'\"','\"'\"'run-phase-l.10'\"'\"','\"'\"'run-phase-l.11'\"'\"','\"'\"'run-phase-l.12'\"'\"','\"'\"'run-phase-l.13'\"'\"','\"'\"'run-phase-l.14'\"'\"','\"'\"'run-phase-l.15'\"'\"','\"'\"'run-phase-l.16'\"'\"','\"'\"'run-phase-l.17'\"'\"','\"'\"'run-phase-l.18'\"'\"','\"'\"'run-phase-l.19'\"'\"','\"'\"'run-phase-l.2'\"'\"','\"'\"'run-phase-l.20'\"'\"','\"'\"'run-phase-l.21'\"'\"','\"'\"'run-phase-l.22'\"'\"','\"'\"'run-phase-l.23'\"'\"','\"'\"'run-phase-l.24'\"'\"','\"'\"'run-phase-l.25'\"'\"','\"'\"'run-phase-l.26'\"'\"','\"'\"'run-phase-l.27'\"'\"','\"'\"'run-phase-l.28'\"'\"','\"'\"'run-phase-l.29'\"'\"','\"'\"'run-phase-l.3'\"'\"','\"'\"'run-phase-l.30'\"'\"','\"'\"'run-phase-l.31'\"'\"','\"'\"'run-phase-l.32'\"'\"','\"'\"'run-phase-l.33'\"'\"','\"'\"'run-phase-l.34'\"'\"','\"'\"'run-phase-l.35'\"'\"','\"'\"'run-phase-l.36'\"'\"','\"'\"'run-phase-l.37'\"'\"','\"'\"'run-phase-l.38'\"'\"','\"'\"'run-phase-l.39'\"'\"','\"'\"'run-phase-l.4'\"'\"','\"'\"'run-phase-l.40'\"'\"','\"'\"'run-phase-l.41'\"'\"','\"'\"'run-phase-l.42'\"'\"','\"'\"'run-phase-l.43'\"'\"','\"'\"'run-phase-l.44'\"'\"','\"'\"'run-phase-l.45'\"'\"','\"'\"'run-phase-l.46'\"'\"','\"'\"'run-phase-l.47'\"'\"','\"'\"'run-phase-l.48'\"'\"','\"'\"'run-phase-l.49'\"'\"','\"'\"'run-phase-l.5'\"'\"','\"'\"'run-phase-l.50'\"'\"','\"'\"'run-phase-l.51'\"'\"','\"'\"'run-phase-l.52'\"'\"','\"'\"'run-phase-l.53'\"'\"','\"'\"'run-phase-l.54'\"'\"','\"'\"'run-phase-l.55'\"'\"','\"'\"'run-phase-l.56'\"'\"','\"'\"'run-phase-l.57'\"'\"','\"'\"'run-phase-l.58'\"'\"','\"'\"'run-phase-l.59'\"'\"','\"'\"'run-phase-l.6'\"'\"','\"'\"'run-phase-l.60'\"'\"','\"'\"'run-phase-l.61'\"'\"','\"'\"'run-phase-l.62'\"'\"','\"'\"'run-phase-l.63'\"'\"','\"'\"'run-phase-l.64'\"'\"','\"'\"'run-phase-l.65'\"'\"','\"'\"'run-phase-l.66'\"'\"','\"'\"'run-phase-l.67'\"'\"','\"'\"'run-phase-l.68'\"'\"','\"'\"'run-phase-l.69'\"'\"','\"'\"'run-phase-l.7'\"'\"','\"'\"'run-phase-l.70'\"'\"','\"'\"'run-phase-l.71'\"'\"','\"'\"'run-phase-l.72'\"'\"','\"'\"'run-phase-l.73'\"'\"','\"'\"'run-phase-l.74'\"'\"','\"'\"'run-phase-l.75'\"'\"','\"'\"'run-phase-l.76'\"'\"','\"'\"'run-phase-l.77'\"'\"','\"'\"'run-phase-l.78'\"'\"','\"'\"'run-phase-l.79'\"'\"','\"'\"'run-phase-l.8'\"'\"','\"'\"'run-phase-l.80'\"'\"','\"'\"'run-phase-l.81'\"'\"','\"'\"'run-phase-l.82'\"'\"','\"'\"'run-phase-l.83'\"'\"','\"'\"'run-phase-l.84'\"'\"','\"'\"'run-phase-l.9'\"'\"','\"'\"'run-phase-l.d1'\"'\"','\"'\"'run-phase-l.d2'\"'\"','\"'\"'run-phase-l.phase_end-architect_final_review'\"'\"','\"'\"'run-phase-l.phase_end-complete_pr'\"'\"','\"'\"'run-phase-l.phase_end-create_pr'\"'\"','\"'\"'run-phase-l.phase_end-findings_audit'\"'\"','\"'\"'run-phase-l.phase_end-fixes_re_review'\"'\"','\"'\"'run-phase-l.phase_end-hexide_retrospective'\"'\"','\"'\"'run-phase-l.phase_end-land_stack'\"'\"','\"'\"'run-phase-l.phase_end-phase_review'\"'\"','\"'\"'run-phase-l.phase_end-stop_phase'\"'\"','\"'\"'run-phase-l.plan-plan_records'\"'\"','\"'\"'run-phase-l.plan-plan_records_pass_1'\"'\"','\"'\"'run-phase-l.plan-plan_records_pass_2'\"'\"','\"'\"'run-phase-l.plan-plan_records_pass_3'\"'\"','\"'\"'run-phase-l.plan-plan_records_pass_4'\"'\"','\"'\"'run-phase-l.plan-plan_skeleton'\"'\"','\"'\"'run-phase-l.plan-plan_wave_1_design'\"'\"','\"'\"'run-phase-l.plan-plan_wave_2_design'\"'\"','\"'\"'run-phase-l.plan-plan_wave_3_design'\"'\"','\"'\"'run-phase-l.plan-plan_wave_4_design'\"'\"','\"'\"'run-phase-l.plan-plan_wave_5_design'\"'\"','\"'\"'run-phase-l.plan-plan_wave_cut'\"'\"','\"'\"'run-phase-l.stack'\"'\"','\"'\"'run-phase-l.waves-wave_1'\"'\"','\"'\"'run-phase-l.waves-wave_1.1'\"'\"','\"'\"'run-phase-l.waves-wave_1.2'\"'\"','\"'\"'run-phase-l.waves-wave_1.3'\"'\"','\"'\"'run-phase-l.waves-wave_1.4'\"'\"','\"'\"'run-phase-l.waves-wave_1.5'\"'\"','\"'\"'run-phase-l.waves-wave_1.6'\"'\"','\"'\"'run-phase-l.waves-wave_1.cm'\"'\"','\"'\"'run-phase-l.waves-wave_1.mi'\"'\"','\"'\"'run-phase-l.waves-wave_1.rn'\"'\"','\"'\"'run-phase-l.waves-wave_1.sx'\"'\"','\"'\"'run-phase-l.waves-wave_1.ta'\"'\"','\"'\"'run-phase-l.waves-wave_1.wave_end-hexide_wave_report'\"'\"','\"'\"'run-phase-l.waves-wave_1.wave_end-hexide_wave_review_1'\"'\"','\"'\"'run-phase-l.waves-wave_1.wave_end-hexide_wave_triage'\"'\"','\"'\"'run-phase-l.waves-wave_1.wave_end-quality_wave_review'\"'\"','\"'\"'run-phase-l.waves-wave_2'\"'\"','\"'\"'run-phase-l.waves-wave_2.1'\"'\"','\"'\"'run-phase-l.waves-wave_2.2'\"'\"','\"'\"'run-phase-l.waves-wave_2.3'\"'\"','\"'\"'run-phase-l.waves-wave_2.4'\"'\"','\"'\"'run-phase-l.waves-wave_2.5'\"'\"','\"'\"'run-phase-l.waves-wave_2.sc'\"'\"','\"'\"'run-phase-l.waves-wave_2.wave1_fixes-fix_mi_dup_tests'\"'\"','\"'\"'run-phase-l.waves-wave_2.wave1_fixes-fix_sqlx_null'\"'\"','\"'\"'run-phase-l.waves-wave_2.wave1_fixes-wave_pr'\"'\"','\"'\"'run-phase-l.waves-wave_2.wave_end-hexide_wave_report'\"'\"','\"'\"'run-phase-l.waves-wave_2.wave_end-hexide_wave_review_1'\"'\"','\"'\"'run-phase-l.waves-wave_2.wave_end-hexide_wave_triage'\"'\"','\"'\"'run-phase-l.waves-wave_2.wave_end-quality_wave_review'\"'\"','\"'\"'run-phase-l.waves-wave_3'\"'\"','\"'\"'run-phase-l.waves-wave_3.1'\"'\"','\"'\"'run-phase-l.waves-wave_3.2'\"'\"','\"'\"'run-phase-l.waves-wave_3.3'\"'\"','\"'\"'run-phase-l.waves-wave_3.4'\"'\"','\"'\"'run-phase-l.waves-wave_3.5'\"'\"','\"'\"'run-phase-l.waves-wave_3.6'\"'\"','\"'\"'run-phase-l.waves-wave_3.7'\"'\"','\"'\"'run-phase-l.waves-wave_3.mi_value'\"'\"','\"'\"'run-phase-l.waves-wave_3.pe'\"'\"','\"'\"'run-phase-l.waves-wave_3.se'\"'\"','\"'\"'run-phase-l.waves-wave_3.wave_end-hexide_wave_report'\"'\"','\"'\"'run-phase-l.waves-wave_3.wave_end-hexide_wave_review_1'\"'\"','\"'\"'run-phase-l.waves-wave_3.wave_end-hexide_wave_triage'\"'\"','\"'\"'run-phase-l.waves-wave_3.wave_end-quality_wave_review'\"'\"','\"'\"'run-phase-l.waves-wave_4'\"'\"','\"'\"'run-phase-l.waves-wave_4.1'\"'\"','\"'\"'run-phase-l.waves-wave_4.2'\"'\"','\"'\"'run-phase-l.waves-wave_4.3'\"'\"','\"'\"'run-phase-l.waves-wave_4.4'\"'\"','\"'\"'run-phase-l.waves-wave_4.5'\"'\"','\"'\"'run-phase-l.waves-wave_4.fixes_w23-minv_records'\"'\"','\"'\"'run-phase-l.waves-wave_4.fixes_w23-monty_deadline'\"'\"','\"'\"'run-phase-l.waves-wave_4.fixes_w23-monty_outcomes'\"'\"','\"'\"'run-phase-l.waves-wave_4.fixes_w23-python_runner'\"'\"','\"'\"'run-phase-l.waves-wave_4.fixes_w23-script_hygiene'\"'\"','\"'\"'run-phase-l.waves-wave_4.fixes_w23-sqlx_raw_null'\"'\"','\"'\"'run-phase-l.waves-wave_4.fixes_w23-wave_pr'\"'\"','\"'\"'run-phase-l.waves-wave_4.tg'\"'\"','\"'\"'run-phase-l.waves-wave_4.wave_end-hexide_wave_report'\"'\"','\"'\"'run-phase-l.waves-wave_4.wave_end-hexide_wave_review_1'\"'\"','\"'\"'run-phase-l.waves-wave_4.wave_end-hexide_wave_triage'\"'\"','\"'\"'run-phase-l.waves-wave_4.wave_end-quality_wave_review'\"'\"') group by id,status,assignee' --json` in the repo; check bd is on PATH and the phase beads db opens."
+}
