@@ -16,7 +16,7 @@ pub fn app(
     logger: SharedCanonicalLog,
     database: Option<PathBuf>,
 ) -> Result<AppObjects, OpError> {
-    let directory = directory(&config, std::env::current_dir)?;
+    let directory = directory(&config)?;
     Ok(AppObjects {
         cache: Arc::new(AtomicU64::new(config["cache"].as_u64().unwrap_or_default())),
         config,
@@ -27,26 +27,12 @@ pub fn app(
     })
 }
 
-fn directory(
-    config: &serde_json::Value,
-    current_dir: impl FnOnce() -> std::io::Result<PathBuf>,
-) -> Result<PathBuf, OpError> {
+fn directory(config: &serde_json::Value) -> Result<PathBuf, OpError> {
     let configured = config["directory"]
         .as_str()
         .filter(|path| !path.is_empty())
         .ok_or_else(|| config_error("scripts.directory is required in config/default.json"))?;
     let path = PathBuf::from(configured);
-    let path = if path.is_absolute() {
-        path
-    } else {
-        current_dir()
-            .map_err(|error| {
-                config_error(&format!(
-                    "scripts.directory in config/default.json: {error}"
-                ))
-            })?
-            .join(path)
-    };
     let path = path.canonicalize().map_err(|error| {
         config_error(&format!(
             "scripts.directory in config/default.json: {error}"
@@ -164,10 +150,10 @@ mod tests {
             json!({}),
             json!({"directory":""}),
             json!({"directory":42}),
-            json!({"directory":"missing"}),
-            json!({"directory":"file"}),
+            json!({"directory":root.path().join("missing")}),
+            json!({"directory":root.path().join("file")}),
         ] {
-            let error = directory(&config, || Ok(root.path().to_path_buf())).unwrap_err();
+            let error = directory(&config).unwrap_err();
             assert_eq!(error.code.as_str(), "SCRIPT.CONFIG");
             assert!(error.message.contains("config/default.json"));
         }
@@ -177,20 +163,7 @@ mod tests {
             .join("application-scripts")
             .canonicalize()
             .unwrap();
-        assert_eq!(
-            directory(&json!({"directory":"application-scripts"}), || Ok(root
-                .path()
-                .to_path_buf()))
-            .unwrap(),
-            expected
-        );
-        assert_eq!(
-            directory(&json!({"directory":expected}), || panic!(
-                "absolute directory must not query cwd"
-            ))
-            .unwrap(),
-            expected
-        );
+        assert_eq!(directory(&json!({"directory":expected})).unwrap(), expected);
     }
 
     #[cfg(feature = "python")]
