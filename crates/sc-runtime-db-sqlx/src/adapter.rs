@@ -1,4 +1,45 @@
 //! Trait plumbing shared by the engine-specific SQL implementations.
+#[cfg(feature = "postgres")]
+use sqlx::{
+    Postgres,
+    encode::IsNull,
+    error::BoxDynError,
+    postgres::{PgArgumentBuffer, PgTypeInfo, types::Oid},
+};
+#[cfg(feature = "postgres")]
+pub(crate) struct PgNull;
+#[cfg(feature = "postgres")]
+impl sqlx::Type<Postgres> for PgNull {
+    fn type_info() -> PgTypeInfo {
+        PgTypeInfo::with_oid(Oid(0))
+    }
+}
+#[cfg(feature = "postgres")]
+impl<'q> sqlx::Encode<'q, Postgres> for PgNull {
+    fn encode_by_ref(&self, _: &mut PgArgumentBuffer) -> Result<IsNull, BoxDynError> {
+        Ok(IsNull::Yes)
+    }
+}
+macro_rules! bind_raw_null {
+    (Postgres, $query:ident) => {
+        $query.bind(None::<$crate::adapter::PgNull>)
+    };
+    (MySql, $query:ident) => {
+        $query.bind(None::<i64>)
+    };
+}
+macro_rules! bind_value {
+    ($sink:ident, $value:expr, $null:expr, $method:ident) => {
+        match $value {
+            V::Null => $null,
+            V::Integer(n) => $sink.$method(*n),
+            V::Real(n) => $sink.$method(*n),
+            V::Text(s) => $sink.$method(s.as_str()),
+            V::Blob(s) => $sink.$method(s.as_slice()),
+            _ => return Err(E::invalid("unsupported value")),
+        }
+    };
+}
 macro_rules! adapter_traits {
     ($store:ident, $tx:ident) => {
         #[async_trait::async_trait]
@@ -106,24 +147,7 @@ macro_rules! adapter_traits {
 macro_rules! value_codec {
     ($database:ty, $row:ty) => {
         fn bind(b: &mut sqlx::QueryBuilder<$database>, v: &V) -> Result<(), E> {
-            match v {
-                V::Null => {
-                    b.push("NULL");
-                }
-                V::Integer(n) => {
-                    b.push_bind(*n);
-                }
-                V::Real(n) => {
-                    b.push_bind(*n);
-                }
-                V::Text(s) => {
-                    b.push_bind(s);
-                }
-                V::Blob(s) => {
-                    b.push_bind(s);
-                }
-                _ => return Err(E::invalid("unsupported value")),
-            };
+            bind_value!(b, v, b.push("NULL"), push_bind);
             Ok(())
         }
         fn decode<T: StorageRow>(row: $row) -> Result<T, E> {
@@ -274,7 +298,7 @@ macro_rules! query_ops {
 
 // Raw SQL: statement text is the caller's, values are only ever bound.
 macro_rules! raw_ops {
-    ($database:ty, $connection:ty) => {
+    ($database:ident, $connection:ty) => {
         fn raw_statement<'q>(
             sql: &str,
             params: &'q [V],
@@ -282,14 +306,7 @@ macro_rules! raw_ops {
         {
             let mut q = sqlx::query::<$database>(sqlx::AssertSqlSafe(sql.to_owned()));
             for value in params {
-                q = match value {
-                    V::Null => q.bind(None::<i64>),
-                    V::Integer(n) => q.bind(*n),
-                    V::Real(n) => q.bind(*n),
-                    V::Text(s) => q.bind(s.as_str()),
-                    V::Blob(b) => q.bind(b.as_slice()),
-                    _ => return Err(E::invalid("unsupported value")),
-                };
+                q = bind_value!(q, value, bind_raw_null!($database, q), bind);
             }
             Ok(q)
         }
@@ -361,7 +378,7 @@ macro_rules! insert_ops {
 }
 
 macro_rules! engine_store {
-    ($store:ident, $tx:ident, $pool:ty, $database:ty, $delimiter:literal) => {
+    ($store:ident, $tx:ident, $pool:ty, $database:ident, $delimiter:literal) => {
         /// Storage adapter sharing an existing SQLx connection pool.
         #[derive(Clone, Debug)]
         pub struct $store {
