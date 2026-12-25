@@ -305,12 +305,64 @@ fn load_config(
 ) -> Result<crate::AppConfig, StartupError> {
     let app = sc_config::AppName::new(crate::APP_NAME)
         .map_err(|error| StartupError::new(error.code(), error.cause(), error.recovery()))?;
-    sc_config::Layers::new()
+    let config: crate::AppConfig = sc_config::Layers::new()
         .push(sc_config::FileSource::new(config_dir.join("default.json")))
         .push(sc_config::FileSource::new(config_dir.join("local.json")).optional())
         .push(sc_config::EnvSource::new(app.env_prefix(), environment))
         .load()
-        .map_err(|error| StartupError::new(error.code(), error.cause(), error.recovery()))
+        .map_err(|error| StartupError::new(error.code(), error.cause(), error.recovery()))?;
+    #[cfg(feature = "scripts")]
+    let config = {
+        let mut config = config;
+        resolve_script_directory(&mut config, config_dir)?;
+        config
+    };
+    Ok(config)
+}
+
+#[cfg(feature = "scripts")]
+fn resolve_script_directory(
+    config: &mut crate::AppConfig,
+    config_dir: &Path,
+) -> Result<(), StartupError> {
+    let configured = config.scripts["directory"]
+        .as_str()
+        .filter(|value| !value.is_empty())
+        .ok_or_else(|| {
+            StartupError::new(
+                "SCRIPT.CONFIG",
+                "scripts.directory is required",
+                "set scripts.directory in config/default.json",
+            )
+        })?;
+    let path = std::path::PathBuf::from(configured);
+    if path.is_absolute() {
+        return Ok(());
+    }
+    let project = config_dir.parent().map_or(config_dir, |parent| parent);
+    let project = if project.is_absolute() {
+        project.to_path_buf()
+    } else {
+        std::env::current_dir()
+            .map_err(|error| {
+                StartupError::new(
+                    "SCRIPT.CONFIG",
+                    error,
+                    "resolve config/default.json from a valid project directory",
+                )
+            })?
+            .join(project)
+    };
+    let path = project.join(path);
+    let text = path.to_str().ok_or_else(|| {
+        StartupError::new(
+            "SCRIPT.CONFIG",
+            "script directory is not UTF-8",
+            "use a UTF-8 scripts.directory in config/default.json",
+        )
+    })?;
+    config.scripts["directory"] = serde_json::Value::String(text.to_owned());
+    Ok(())
 }
 
 fn endpoint_in(
@@ -796,6 +848,95 @@ mod startup_tests {
             config.daemon.transport.endpoint.as_deref(),
             Some("tcp:127.0.0.1:41003")
         );
+    }
+
+    #[cfg(feature = "scripts")]
+    #[test]
+    fn script_directory_is_resolved_from_the_config_project_root() {
+        let root = tempfile::tempdir().unwrap();
+        let project = root.path().join("deployed-project");
+        let config_dir = project.join("config");
+        std::fs::create_dir_all(&config_dir).unwrap();
+        let config = include_str!("../../../config/default.json");
+        std::fs::write(config_dir.join("default.json"), config).unwrap();
+        assert_ne!(std::env::current_dir().unwrap(), project);
+        let loaded = super::load_config(&config_dir, Vec::new()).unwrap();
+        assert_eq!(
+            std::path::Path::new(loaded.scripts["directory"].as_str().unwrap()),
+            project.join("scripts")
+        );
+    }
+
+    #[cfg(all(feature = "scripts", not(feature = "general-db")))]
+    #[tokio::test]
+    async fn script_startup_uses_config_root_outside_current_directory() {
+        let _guard = hexide_testing::HangGuard::new();
+        let root = tempfile::tempdir().unwrap();
+        let project = root.path().join("deployed-project");
+        let config_dir = project.join("config");
+        std::fs::create_dir_all(&config_dir).unwrap();
+        std::fs::create_dir(project.join("scripts")).unwrap();
+        for name in ["monty_example.mty", "python_example.py"] {
+            let source = std::fs::read_to_string(
+                std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                    .join("../../scripts")
+                    .join(name),
+            )
+            .unwrap();
+            std::fs::write(
+                project.join("scripts").join(name),
+                source.replace("; rows=", "; config-root rows="),
+            )
+            .unwrap();
+        }
+        let mut values: serde_json::Value =
+            serde_json::from_str(include_str!("../../../config/default.json")).unwrap();
+        values["instance_root"] = serde_json::json!(root.path().join("instance"));
+        values["scripts"]["cache"] = serde_json::json!(13);
+        values["logging"] = serde_json::json!({"enableConsoleSink":false,"enableFileSink":true});
+        std::fs::write(config_dir.join("default.json"), values.to_string()).unwrap();
+        assert_ne!(std::env::current_dir().unwrap(), project);
+        let mut config = super::load_config(&config_dir, Vec::new()).unwrap();
+        config.daemon.endpoint_flag = Some("tcp:127.0.0.1:0".into());
+        let app = sc_transport::AppName::new(crate::APP_NAME).unwrap();
+        let observability = crate::observability::Observability::init(
+            crate::APP_NAME,
+            &config.logging,
+            root.path().join("logs"),
+        )
+        .unwrap_or_else(|error| panic!("logger: {error}"));
+        let stop = tokio_util::sync::CancellationToken::new();
+        let (bound, endpoint) = tokio::sync::oneshot::channel();
+        let run = super::run(
+            &config,
+            &app,
+            &observability,
+            stop.clone(),
+            move |address| {
+                let _ = bound.send(address);
+            },
+        );
+        let exercise = async {
+            let sc_transport::Endpoint::Tcp(address) = endpoint.await.unwrap() else {
+                panic!("TCP endpoint required");
+            };
+            let response: serde_json::Value = reqwest::Client::new()
+                .post(format!("http://{address}/ops/script.monty_example"))
+                .json(&serde_json::json!({"name":"Ada"}))
+                .send()
+                .await
+                .unwrap()
+                .json()
+                .await
+                .unwrap();
+            assert_eq!(response["ok"], true, "{response}");
+            assert_eq!(response["data"]["count"], 13);
+            assert_eq!(response["data"]["greeting"], "hi Ada; config-root rows=0");
+            stop.cancel();
+        };
+        let (result, ()) = tokio::join!(run, exercise);
+        result.unwrap();
+        observability.shutdown().unwrap();
     }
 
     #[test]

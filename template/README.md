@@ -60,18 +60,37 @@ examples read `scripts.greeting` and `scripts.cache` from the app configuration;
 `count` is the live cache value. The greeting also reports the number of stored
 widgets when a store connection is available. Each example logs through the
 logger the app supplies. `service::scripts` owns the app objects and runners;
-`daemon::scripts` registers the typed handlers. Edit those app modules to add
-objects or Monty host functions. The app chooses a Python pool of two threads.
+`daemon::scripts` composes the runners and registers the typed handlers. Edit
+those app modules to add objects or Monty host functions.
+`scripts.python_threads` configures the Python pool (two threads by default).
 
 Monty runs `scripts/monty_example.mty` with JSON `input` and uses its last
 expression as the response. The application registers `app_config`, `cache_get`,
 `store_count` (when there is a store), and `log` on its invoker. The source is read
 on every call from the runtime project's `scripts/` directory, beside `config/`.
-The project root is the nearest current-directory ancestor containing
-`config/default.json`; it falls back to the current directory without that file.
-Run the daemon from that project directory when moving or installing it with
-its scripts and configuration. Set `scripts.directory` in the app configuration
-to choose another script directory (absolute, or relative to the runtime project).
+Relative `scripts.directory` paths resolve once against the project root (the
+parent of the loaded `config/` directory). An absolute path selects an external
+script directory. A missing setting or directory fails startup with
+`SCRIPT.CONFIG`; the daemon does not search ancestor or build-host directories.
+
+`build-cli`, `build-daemon`, and `desktop-build` produce binaries. When deploying,
+copy the generated `config/` **and** `scripts/` directories with the binaries:
+
+```text
+runtime/
+  {{project-name}}-daemon
+  config/default.json
+  scripts/monty_example.mty
+  scripts/python_example.py
+```
+
+Start the daemon with `runtime/` as its working directory. Copy `ui/dist/` too
+when the application serves a UI. If configuration lives in a separate runtime
+directory, either deploy `scripts/` beside its `config/` or set
+`scripts.directory` to the absolute path of the installed scripts. Keep the
+script sources available when distributing a binary; they are loaded on each
+call.
+
 Daemon cleanup awaits the service's Monty shutdown before returning.
 
 Python calls `handle(input, conn, objects)` in `scripts/python_example.py`. On

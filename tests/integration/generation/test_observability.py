@@ -486,6 +486,7 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
                     runtime = root / sig.name
                     runtime.mkdir()
                     (runtime / "config").mkdir()
+                    shutil.copytree(app / "scripts", runtime / "scripts")
                     config = json.loads((app / "config/default.json").read_text())
                     config["instance_root"] = str(runtime)
                     config["logging"] = {
