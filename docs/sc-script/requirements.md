@@ -528,4 +528,3 @@ sc-script supports CPython 3.14 and later in both the standard and the free-thre
 **Acceptance Criteria:**
 
 - [ ] Building a generated project with `script_endpoints` true against CPython 3.13 fails; against 3.14 and 3.14t it succeeds.
-

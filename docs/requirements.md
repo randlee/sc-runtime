@@ -2057,7 +2057,7 @@ Two stores in one application use one shared trait or a different trait per stor
 
 ### Requirement Statement
 
-A generated crate's package name is the project name, a hyphen, and its role. Every generated package that is published uses that prefix. `<project>-types` is the non-database types crate. `<project>-schema` is the schema crate.
+A generated crate's package name is the project name, a hyphen, and its role. Every generated package that is published uses that prefix. `<project>-api-types` is the non-database types crate. `<project>-schema` is the schema crate.
 
 ### Success Criteria
 

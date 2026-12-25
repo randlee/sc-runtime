@@ -135,4 +135,3 @@ crate = "sc-runtime-desktop"
 baseline = 0
 target = 180
 frozen = true
-
