@@ -104,6 +104,18 @@ jobs:
           fi
           just test
 
+{% if script_endpoints %}
+      - name: Embedded Python
+        run: |
+          cargo build --workspace --features python
+          cargo clippy --workspace --all-targets --features python -- -D warnings -D clippy::await_holding_lock
+          cargo test -p {{project-name}}-daemon --features python --test scripts --test response_schema
+          cargo test -p {{project-name}}-cli --features python --lib
+{% if mcp %}
+          cargo test -p {{project-name}}-cli --features python --test widget_mcp
+{% endif %}
+
+{% endif %}
       - name: Install Playwright browser
         if: hashFiles('ui/test/smoke.spec.ts') != ''
         run: npm --prefix ui exec playwright -- install --with-deps chromium

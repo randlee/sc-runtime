@@ -2,6 +2,7 @@
 
 import json
 import os
+import shlex
 import tempfile
 import tomllib
 import unittest
@@ -12,6 +13,7 @@ from tests.integration.generation.generate_owned import cargo_generate, run_gene
 from tests.integration.generation.owned_process import tool_environment
 
 ROOT = Path(__file__).resolve().parents[3]
+PYTHON_CI_STEP = "      - name: Embedded Python\n        run: |\n"
 
 
 class ScriptEndpointGenerationTests(unittest.TestCase):
@@ -105,6 +107,29 @@ class ScriptEndpointGenerationTests(unittest.TestCase):
                         )
                     self.assertFalse((root / "scripts/uv.lock").exists())
                     workflow = (root / ".github/workflows/ci.yml").read_text()
+                    self.assertEqual(PYTHON_CI_STEP in workflow, enabled)
+                    if enabled:
+                        self.assertLess(
+                            workflow.index('python-version: "3.14t"'),
+                            workflow.index(PYTHON_CI_STEP),
+                        )
+                        self.assertLess(
+                            workflow.index("          just test\n"),
+                            workflow.index(PYTHON_CI_STEP),
+                        )
+                        python_ci = workflow.split(PYTHON_CI_STEP, 1)[1].split(
+                            "\n      - name:", 1
+                        )[0]
+                        for required in (
+                            "cargo build --workspace --features python",
+                            "cargo clippy --workspace --all-targets --features python -- -D warnings -D clippy::await_holding_lock",
+                            f"cargo test -p {manifests['daemon']['package']['name']} --features python --test scripts --test response_schema",
+                            f"cargo test -p {manifests['cli']['package']['name']} --features python --lib",
+                        ):
+                            self.assertIn(required, python_ci)
+                        self.assertEqual(
+                            "--test widget_mcp" in python_ci, answers["mcp"]
+                        )
                     self.assertNotIn("setup-uv", workflow)
                     self.assertNotIn("maturin", workflow)
                     self.assertNotIn("wheel", workflow)
@@ -217,40 +242,28 @@ class ScriptEndpointGenerationTests(unittest.TestCase):
                 ),
                 cli_tree,
             )
-            command(
-                "cargo",
-                "test",
-                "-p",
-                packages["daemon"],
-                "--features",
-                "python",
-                "--test",
-                "scripts",
-            )
             self.assertFalse((root / "api/openapi.json").exists())
             command(
                 "cargo",
                 "run",
                 "-p",
                 packages["daemon"],
-                "--features",
-                "python",
                 "--example",
                 "api_bless",
                 "--",
                 "--if-missing",
             )
-            command(
-                "cargo",
-                "test",
-                "-p",
-                packages["cli"],
-                "--features",
-                "python",
-                "--lib",
-                "--test",
-                "widget_mcp",
-            )
+            snapshots = {
+                path: path.read_bytes() for path in (root / "api").glob("*.json")
+            }
+            workflow = (root / ".github/workflows/ci.yml").read_text()
+            python_ci = workflow.split(PYTHON_CI_STEP, 1)[1].split(
+                "\n      - name:", 1
+            )[0]
+            for line in python_ci.splitlines():
+                if line.strip():
+                    command(*shlex.split(line.strip(), comments=True))
+            self.assertEqual({path: path.read_bytes() for path in snapshots}, snapshots)
 
     def test_type_error_and_failing_pytest_fail_the_public_recipes(self):
         with tempfile.TemporaryDirectory(prefix="script-public-gates-") as temporary:
