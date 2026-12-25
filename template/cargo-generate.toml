@@ -46,6 +46,23 @@ type = "bool"
 prompt = "Include cron scheduler support?"
 default = false
 
+[placeholders.script_endpoints]
+type = "bool"
+prompt = "Include script endpoint examples?"
+default = true
+
+[conditional.'script_endpoints == false']
+ignore = [
+    "scripts/monty_example.mty",
+    "scripts/python_example.py",
+    "scripts/pyproject.toml",
+    "scripts/requirements-dev.txt",
+    "scripts/tests",
+    "crates/service/src/scripts.rs",
+    "crates/daemon/src/scripts.rs",
+    "crates/cli/src/scripts.rs",
+]
+
 [placeholders.licence]
 type = "string"
 prompt = "Licence?"

@@ -170,7 +170,8 @@ cat << 'EOF'
         self.assertIn(str(ROOT / "wizard"), log.read_text(encoding="utf-8"))
         if writes:
             self.assertEqual(
-                json.loads(output.read_text(encoding="utf-8")), self.fixture
+                json.loads(output.read_text(encoding="utf-8")),
+                {**self.fixture, "script_endpoints": True},
             )
             self.runner.validate_answers(
                 json.loads(output.read_text(encoding="utf-8")), self.schema

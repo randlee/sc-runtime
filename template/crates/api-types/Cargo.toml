@@ -13,6 +13,7 @@ rust-version.workspace = true
 default = []
 schema = ["dep:schemars", "dep:utoipa"]
 cli = ["dep:clap"]
+scripts = []
 
 [dependencies]
 serde.workspace = true

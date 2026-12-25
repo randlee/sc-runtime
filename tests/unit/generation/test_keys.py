@@ -30,6 +30,8 @@ class KeySetTests(unittest.TestCase):
             (ROOT / "template" / "cargo-generate.toml").read_text(encoding="utf-8")
         )
         schema_keys = set(schema["properties"]) - {PROJECT_NAME_KEY}
+        self.assertEqual(len(schema["properties"]), 9)
+        self.assertNotIn("python_wheel", schema["properties"])
         placeholder_keys = set(cargo["placeholders"])
         for conditional in cargo.get("conditional", {}).values():
             placeholder_keys.update(conditional.get("placeholders", {}))

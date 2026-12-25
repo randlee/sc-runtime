@@ -70,7 +70,7 @@ class CronEnvironmentTests(unittest.TestCase):
                 }
                 self.assertEqual(
                     driver["validate"](schema, answers),
-                    {**answers, "licence": "MIT"},
+                    {**answers, "licence": "MIT", "script_endpoints": True},
                 )
 
         rejected = ("none", "postgres", "mysql", None)

@@ -1,0 +1,8 @@
+{
+  "project_name": "widget-app",
+  "db": "sqlite",
+  "mcp": true,
+  "licence": "MIT",
+  "cron": false,
+  "script_endpoints": false
+}

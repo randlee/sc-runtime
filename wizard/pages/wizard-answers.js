@@ -15,6 +15,7 @@
     db: "sqlite",
     mcp: true,
     cron: false,
+    script_endpoints: true,
     licence: "MIT",
     ui: "none",
     mcp_app: false,
