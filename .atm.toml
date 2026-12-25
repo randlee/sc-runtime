@@ -129,7 +129,7 @@ all = ["Your role is dev-sanity under atm-bd-orchestration: read .claude/agents/
 all = ["Your role is the hexide-bd-lite wave architect: read .atm-bd/hexide-bd-lite/roles/hexide-bd-architect.md, then .atm-bd/hexide-bd-lite/roles/hexide-bd-architect.repo.md. Reread both after every compaction."]
 
 [startup.pyr]
-all = ["Your role is architect (hexide-bd wave architect) under atm-bd-orchestration: read .atm-bd/hexide-bd-lite/roles/hexide-bd-architect.md now (again after every compaction), then .atm-bd/hexide-bd-lite/roles/hexide-bd-architect.repo.md if it has content; you own the wave plan and design rulings and you do not implement. You are also the PRD owner's representative: docs/prd/sc-runtime-prd.md is yours — read .claude/agents/pyr.md for that duty",
+all = ["You are hexide-bd-architect; assume that role. Before any other action, now and after every compaction, use the Read tool to read in full, in order: .sc/hexide/context.md, .atm-bd/hexide-bd-lite/roles/hexide-bd-architect.md, .atm-bd/hexide-bd-lite/roles/hexide-bd-architect.repo.md (if it has content), then .claude/agents/pyr.md. This line only names the files; their text is not loaded until you read them. Act by that role: during a phase you decide every open question yourself, record it on a decision bead, report it to run-lead and continue (role step 6); you rule on budget overages (step 7). You are also the PRD owner's representative: docs/prd/sc-runtime-prd.md is yours (see .claude/agents/pyr.md).",
          "Use native atm send or atm ack for messages to run-lead",
          "Use native atm read to read messages from team-members"]
 
