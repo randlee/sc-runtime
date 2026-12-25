@@ -893,10 +893,32 @@ mod startup_tests {
             serde_json::from_str(include_str!("../../../config/default.json")).unwrap();
         values["instance_root"] = serde_json::json!(root.path().join("instance"));
         values["scripts"]["cache"] = serde_json::json!(13);
+        if values.get("ui_dir").is_some() {
+            fn copy_assets(source: &std::path::Path, destination: &std::path::Path) {
+                std::fs::create_dir_all(destination).unwrap();
+                for entry in std::fs::read_dir(source).unwrap() {
+                    let entry = entry.unwrap();
+                    let target = destination.join(entry.file_name());
+                    if entry.file_type().unwrap().is_dir() {
+                        copy_assets(&entry.path(), &target);
+                    } else {
+                        std::fs::copy(entry.path(), target).unwrap();
+                    }
+                }
+            }
+            copy_assets(
+                &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ui/dist"),
+                &project.join("ui/dist"),
+            );
+        }
         values["logging"] = serde_json::json!({"enableConsoleSink":false,"enableFileSink":true});
         std::fs::write(config_dir.join("default.json"), values.to_string()).unwrap();
         assert_ne!(std::env::current_dir().unwrap(), project);
         let mut config = super::load_config(&config_dir, Vec::new()).unwrap();
+        if let Some(path) = config.daemon.ui_dir.as_mut() {
+            // This configuration came from the file, with an explicitly empty environment.
+            super::resolve_ui_path(path, &config_dir, false, std::env::current_dir).unwrap();
+        }
         config.daemon.endpoint_flag = Some("tcp:127.0.0.1:0".into());
         let app = sc_transport::AppName::new(crate::APP_NAME).unwrap();
         let observability = crate::observability::Observability::init(
@@ -917,7 +939,9 @@ mod startup_tests {
             },
         );
         let exercise = async {
-            let sc_transport::Endpoint::Tcp(address) = endpoint.await.unwrap() else {
+            let sc_transport::Endpoint::Tcp(address) =
+                endpoint.await.map_err(|error| error.to_string())?
+            else {
                 panic!("TCP endpoint required");
             };
             let response: serde_json::Value = reqwest::Client::new()
@@ -933,9 +957,11 @@ mod startup_tests {
             assert_eq!(response["data"]["count"], 13);
             assert_eq!(response["data"]["greeting"], "hi Ada; config-root rows=0");
             stop.cancel();
+            Ok::<(), String>(())
         };
-        let (result, ()) = tokio::join!(run, exercise);
+        let (result, exercise) = tokio::join!(run, exercise);
         result.unwrap();
+        exercise.unwrap();
         observability.shutdown().unwrap();
     }
 
