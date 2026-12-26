@@ -33,11 +33,21 @@
       "source_ref": null,
       "statement": "Script endpoints are registered with a typed Rust shim (one line per endpoint, Req/Resp Rust types) in phase-l; a config-only declaration file is a later phase.",
       "quote": "Typed shim, then config (Recommended)",
-      "kind": "decision",
+      "kind": "directive",
       "stated_by": "Rand",
       "stated_at": "2026-12-23",
       "context": "Rand to pyr@run, phase-l intake discussion",
-      "status": "locked"
+      "status": "locked",
+      "history": [
+        {
+          "at": "2026-12-25T00:00:00+00:00",
+          "event": "updated",
+          "fields": [
+            "kind"
+          ],
+          "note": "legacy kind 'decision' mapped to 'directive' (pyr ruling, run-yzi8); statement and quote unchanged"
+        }
+      ]
     },
     {
       "id": "ANC-004",
@@ -45,11 +55,21 @@
       "source_ref": null,
       "statement": "A script endpoint can do CRUD on one or more of the app's databases and can read config values.",
       "quote": "the most basic would do crud operations w/ one or more databases.  the endpoint may also need access to config variables.",
-      "kind": "requirement",
+      "kind": "directive",
       "stated_by": "Rand",
       "stated_at": "2026-12-23",
       "context": "Rand to pyr@run, phase-l intake discussion",
-      "status": "locked"
+      "status": "locked",
+      "history": [
+        {
+          "at": "2026-12-25T00:00:00+00:00",
+          "event": "updated",
+          "fields": [
+            "kind"
+          ],
+          "note": "legacy kind 'requirement' mapped to 'directive' (pyr ruling, run-yzi8); statement and quote unchanged"
+        }
+      ]
     },
     {
       "id": "ANC-005",
@@ -57,11 +77,21 @@
       "source_ref": null,
       "statement": "Every script endpoint gets logging injected by the daemon; OpenTelemetry propagates into script endpoints once sc-observability supports it.",
       "quote": "we definantly want logging injected and otel when sc-observability is improved.",
-      "kind": "requirement",
+      "kind": "directive",
       "stated_by": "Rand",
       "stated_at": "2026-12-23",
       "context": "Rand to pyr@run, phase-l intake discussion",
-      "status": "locked"
+      "status": "locked",
+      "history": [
+        {
+          "at": "2026-12-25T00:00:00+00:00",
+          "event": "updated",
+          "fields": [
+            "kind"
+          ],
+          "note": "legacy kind 'requirement' mapped to 'directive' (pyr ruling, run-yzi8); statement and quote unchanged"
+        }
+      ]
     },
     {
       "id": "ANC-006",
@@ -69,11 +99,21 @@
       "source_ref": null,
       "statement": "Easy test support for script endpoints is part of the MVP.",
       "quote": "and setting up easy test support is a mvp goal.",
-      "kind": "requirement",
+      "kind": "directive",
       "stated_by": "Rand",
       "stated_at": "2026-12-23",
       "context": "Rand to pyr@run, phase-l intake discussion",
-      "status": "locked"
+      "status": "locked",
+      "history": [
+        {
+          "at": "2026-12-25T00:00:00+00:00",
+          "event": "updated",
+          "fields": [
+            "kind"
+          ],
+          "note": "legacy kind 'requirement' mapped to 'directive' (pyr ruling, run-yzi8); statement and quote unchanged"
+        }
+      ]
     },
     {
       "id": "ANC-007",
@@ -81,11 +121,21 @@
       "source_ref": null,
       "statement": "A consumer can prototype an endpoint in Python or Monty and later rewrite it in Rust with the same contract and tests, choosing what to port from tests, requirements and performance.",
       "quote": "what I expect the pattern to be is consumers quickly prototype what they need in python or monty.  based on testing/requirements/performance, they will then rewrite the performance critical methods in rust.",
-      "kind": "requirement",
+      "kind": "directive",
       "stated_by": "Rand",
       "stated_at": "2026-12-23",
       "context": "Rand to pyr@run, phase-l intake discussion",
-      "status": "locked"
+      "status": "locked",
+      "history": [
+        {
+          "at": "2026-12-25T00:00:00+00:00",
+          "event": "updated",
+          "fields": [
+            "kind"
+          ],
+          "note": "legacy kind 'requirement' mapped to 'directive' (pyr ruling, run-yzi8); statement and quote unchanged"
+        }
+      ]
     },
     {
       "id": "ANC-008",
@@ -93,7 +143,7 @@
       "source_ref": null,
       "statement": "Python endpoints can run either as a process per call or on a worker pool; Python is never embedded in the daemon process.",
       "quote": "option for both process per call, worker pool.  embedded in the daemon seems to be worst performance and most dangerous unless I am missing something.",
-      "kind": "decision",
+      "kind": "directive",
       "stated_by": "Rand",
       "stated_at": "2026-12-23",
       "context": "Rand to pyr@run, phase-l intake discussion",
@@ -105,6 +155,14 @@
           "event": "retired",
           "replaced_by": "ANC-023",
           "reason": "Replaced by owner ruling (Rand 2026-12-24, ADR-RUN-0034); new text locked by Rand 2026-12-25 (run-yjmg)."
+        },
+        {
+          "at": "2026-12-25T00:00:00+00:00",
+          "event": "updated",
+          "fields": [
+            "kind"
+          ],
+          "note": "legacy kind 'decision' mapped to 'directive' (pyr ruling, run-yzi8); statement and quote unchanged"
         }
       ]
     },
@@ -114,7 +172,7 @@
       "source_ref": null,
       "statement": "The Python environment is under the consumer's control, with uv as the default.",
       "quote": "environment should be under the consumers control w/ default fast (uv?).",
-      "kind": "requirement",
+      "kind": "directive",
       "stated_by": "Rand",
       "stated_at": "2026-12-23",
       "context": "Rand to pyr@run, phase-l intake discussion",
@@ -126,6 +184,14 @@
           "event": "retired",
           "replaced_by": "ANC-024",
           "reason": "Replaced by owner ruling (Rand 2026-12-24, ADR-RUN-0034); new text locked by Rand 2026-12-25 (run-yjmg)."
+        },
+        {
+          "at": "2026-12-25T00:00:00+00:00",
+          "event": "updated",
+          "fields": [
+            "kind"
+          ],
+          "note": "legacy kind 'requirement' mapped to 'directive' (pyr ruling, run-yzi8); statement and quote unchanged"
         }
       ]
     },
@@ -135,7 +201,7 @@
       "source_ref": null,
       "statement": "Phase-l delivers both a scaffolded Python helper and a consumer-built wheel that lets Python call the consumer's Rust code, unless the wheel proves to need a lot of additional work.",
       "quote": "we can do both in mvp if it doesn't take a lot of additional work",
-      "kind": "decision",
+      "kind": "directive",
       "stated_by": "Rand",
       "stated_at": "2026-12-23",
       "context": "Rand to pyr@run, phase-l intake discussion",
@@ -147,6 +213,14 @@
           "event": "retired",
           "replaced_by": "ANC-025",
           "reason": "Replaced by owner ruling (Rand 2026-12-24, ADR-RUN-0034); new text locked by Rand 2026-12-25 (run-yjmg)."
+        },
+        {
+          "at": "2026-12-25T00:00:00+00:00",
+          "event": "updated",
+          "fields": [
+            "kind"
+          ],
+          "note": "legacy kind 'decision' mapped to 'directive' (pyr ruling, run-yzi8); statement and quote unchanged"
         }
       ]
     },
@@ -156,11 +230,21 @@
       "source_ref": null,
       "statement": "Scripts can run custom queries through the same storage pipeline as the typed storage calls.",
       "quote": "we need to be able to insert custom queries into the same pipeline.  important detail for rapid prototyping",
-      "kind": "requirement",
+      "kind": "directive",
       "stated_by": "Rand",
       "stated_at": "2026-12-23",
       "context": "Rand to pyr@run, phase-l intake discussion",
-      "status": "locked"
+      "status": "locked",
+      "history": [
+        {
+          "at": "2026-12-25T00:00:00+00:00",
+          "event": "updated",
+          "fields": [
+            "kind"
+          ],
+          "note": "legacy kind 'requirement' mapped to 'directive' (pyr ruling, run-yzi8); statement and quote unchanged"
+        }
+      ]
     },
     {
       "id": "ANC-012",
@@ -168,11 +252,21 @@
       "source_ref": null,
       "statement": "A script selects a database by its configured store name.",
       "quote": "6. yes (multiple databases: a script picks a store by its configured name)",
-      "kind": "decision",
+      "kind": "directive",
       "stated_by": "Rand",
       "stated_at": "2026-12-23",
       "context": "Rand to pyr@run, phase-l intake discussion",
-      "status": "locked"
+      "status": "locked",
+      "history": [
+        {
+          "at": "2026-12-25T00:00:00+00:00",
+          "event": "updated",
+          "fields": [
+            "kind"
+          ],
+          "note": "legacy kind 'decision' mapped to 'directive' (pyr ruling, run-yzi8); statement and quote unchanged"
+        }
+      ]
     },
     {
       "id": "ANC-013",
@@ -180,7 +274,7 @@
       "source_ref": null,
       "statement": "Each script endpoint declares config access as none, read-only or read-write.",
       "quote": "should have option of read-only or read-write access",
-      "kind": "requirement",
+      "kind": "directive",
       "stated_by": "Rand",
       "stated_at": "2026-12-23",
       "context": "Rand to pyr@run, phase-l intake discussion",
@@ -192,6 +286,14 @@
           "event": "retired",
           "replaced_by": null,
           "reason": "Config access levels dropped by owner recut 2 (Rand 2026-12-24: 'you only need to define the calling api for monty. this is overspecified.'); config reaches scripts through app objects or host functions. Retirement locked by Rand 2026-12-25 (run-yjmg)."
+        },
+        {
+          "at": "2026-12-25T00:00:00+00:00",
+          "event": "updated",
+          "fields": [
+            "kind"
+          ],
+          "note": "legacy kind 'requirement' mapped to 'directive' (pyr ruling, run-yzi8); statement and quote unchanged"
         }
       ]
     },
@@ -201,7 +303,7 @@
       "source_ref": null,
       "statement": "Script endpoints support hot reload.",
       "quote": "why no hot relead? Is that difficult? ... 8. yes",
-      "kind": "requirement",
+      "kind": "directive",
       "stated_by": "Rand",
       "stated_at": "2026-12-23",
       "context": "Rand to pyr@run, phase-l intake discussion",
@@ -213,6 +315,14 @@
           "event": "retired",
           "replaced_by": null,
           "reason": "Hot reload dropped from phase l by owner recut 2 (Rand 2026-12-24). Retirement locked by Rand 2026-12-25 (run-yjmg)."
+        },
+        {
+          "at": "2026-12-25T00:00:00+00:00",
+          "event": "updated",
+          "fields": [
+            "kind"
+          ],
+          "note": "legacy kind 'requirement' mapped to 'directive' (pyr ruling, run-yzi8); statement and quote unchanged"
         }
       ]
     },
@@ -222,7 +332,7 @@
       "source_ref": null,
       "statement": "Each endpoint's concurrent-call limit is adjustable by the consumer.",
       "quote": "as long as we can adjust the value this is fine",
-      "kind": "requirement",
+      "kind": "directive",
       "stated_by": "Rand",
       "stated_at": "2026-12-23",
       "context": "Rand to pyr@run, phase-l intake discussion",
@@ -234,6 +344,14 @@
           "event": "retired",
           "replaced_by": "ANC-026",
           "reason": "Replaced by owner ruling (Rand 2026-12-24, ADR-RUN-0034); new text locked by Rand 2026-12-25 (run-yjmg)."
+        },
+        {
+          "at": "2026-12-25T00:00:00+00:00",
+          "event": "updated",
+          "fields": [
+            "kind"
+          ],
+          "note": "legacy kind 'requirement' mapped to 'directive' (pyr ruling, run-yzi8); statement and quote unchanged"
         }
       ]
     },
@@ -243,11 +361,21 @@
       "source_ref": null,
       "statement": "The template's answers gain script_endpoints (default true), generating Python and Monty example endpoints with tests.",
       "quote": "10. yes",
-      "kind": "decision",
+      "kind": "directive",
       "stated_by": "Rand",
       "stated_at": "2026-12-23",
       "context": "Rand to pyr@run, phase-l intake discussion",
-      "status": "locked"
+      "status": "locked",
+      "history": [
+        {
+          "at": "2026-12-25T00:00:00+00:00",
+          "event": "updated",
+          "fields": [
+            "kind"
+          ],
+          "note": "legacy kind 'decision' mapped to 'directive' (pyr ruling, run-yzi8); statement and quote unchanged"
+        }
+      ]
     },
     {
       "id": "ANC-017",
@@ -255,11 +383,21 @@
       "source_ref": null,
       "statement": "The script-endpoint crate is named sc-script; Monty execution stays in monty-invoke.",
       "quote": "sc-script or sc-python?  would monty scripting be added to monty-invoke? ... 11. yes",
-      "kind": "decision",
+      "kind": "directive",
       "stated_by": "Rand",
       "stated_at": "2026-12-23",
       "context": "Rand to pyr@run, phase-l intake discussion",
-      "status": "locked"
+      "status": "locked",
+      "history": [
+        {
+          "at": "2026-12-25T00:00:00+00:00",
+          "event": "updated",
+          "fields": [
+            "kind"
+          ],
+          "note": "legacy kind 'decision' mapped to 'directive' (pyr ruling, run-yzi8); statement and quote unchanged"
+        }
+      ]
     },
     {
       "id": "ANC-018",
@@ -279,11 +417,21 @@
       "source_ref": null,
       "statement": "The template ships a Monty endpoint example and a Python endpoint example that each log through sc-observability, reusing the existing Monty support in atm and sc-compose.",
       "quote": "we already have atm and sc-compose support for monty.  make sure we have a logging example w/ sc-observability using monty.",
-      "kind": "requirement",
+      "kind": "directive",
       "stated_by": "Rand",
       "stated_at": "2026-12-23",
       "context": "Rand to pyr@run, phase-l intake discussion",
-      "status": "locked"
+      "status": "locked",
+      "history": [
+        {
+          "at": "2026-12-25T00:00:00+00:00",
+          "event": "updated",
+          "fields": [
+            "kind"
+          ],
+          "note": "legacy kind 'requirement' mapped to 'directive' (pyr ruling, run-yzi8); statement and quote unchanged"
+        }
+      ]
     },
     {
       "id": "ANC-020",
@@ -303,7 +451,7 @@
       "source_ref": null,
       "statement": "Each script endpoint is marked read-only or read-write; the host enforces the mark on store and config access for Monty and Python alike, Python worker pools are separated by mark, and the mark is exposed on CLI, HTTP and MCP so a later session layer can enforce reader and editor roles.",
       "quote": "can you set up the concept of 'read-only' workers/calls? I a thinking about setting up read-only and read-write sessions at the http/mcp layer and authentication.  I.e. as a general feature users could log-in as reader or editor. Identifying workers as read-only/read-write would make enforcement much easier.",
-      "kind": "requirement",
+      "kind": "directive",
       "stated_by": "Rand",
       "stated_at": "2026-12-23",
       "context": "Rand to pyr@run, phase-l intake discussion",
@@ -315,6 +463,14 @@
           "event": "retired",
           "replaced_by": "ANC-027",
           "reason": "Replaced by owner ruling (Rand 2026-12-24, ADR-RUN-0034); new text locked by Rand 2026-12-25 (run-yjmg)."
+        },
+        {
+          "at": "2026-12-25T00:00:00+00:00",
+          "event": "updated",
+          "fields": [
+            "kind"
+          ],
+          "note": "legacy kind 'requirement' mapped to 'directive' (pyr ruling, run-yzi8); statement and quote unchanged"
         }
       ]
     },
@@ -324,11 +480,21 @@
       "source_ref": null,
       "statement": "Reader and editor login, sessions and authentication on HTTP and MCP are a later phase, not phase-l.",
       "quote": "Auth is later phase.",
-      "kind": "decision",
+      "kind": "directive",
       "stated_by": "Rand",
       "stated_at": "2026-12-23",
       "context": "Rand to pyr@run, phase-l intake discussion",
-      "status": "locked"
+      "status": "locked",
+      "history": [
+        {
+          "at": "2026-12-25T00:00:00+00:00",
+          "event": "updated",
+          "fields": [
+            "kind"
+          ],
+          "note": "legacy kind 'decision' mapped to 'directive' (pyr ruling, run-yzi8); statement and quote unchanged"
+        }
+      ]
     },
     {
       "id": "ANC-023",
