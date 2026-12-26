@@ -9,6 +9,7 @@ from pathlib import Path
 
 SKILL = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SKILL / "scripts"))
+import sc_compose
 import sc_render  # noqa: E402
 
 
@@ -35,12 +36,13 @@ class StrictRenderTests(unittest.TestCase):
         template.write_text("---\nrequired_variables:\n  - needed\n---\n{{ needed }}\n")
         self.assert_rejected(template, {}, "needed")
 
-    def test_a_json_template_that_renders_invalid_json_is_rejected(self):
-        # The wheel has no checked render (sc-compose#787); sc_render's own JSON check is what refuses this.
+    def test_bad_json_template_returns_a_typed_compose_error(self):
         template = self.dir / "record.json.j2"
         template.write_text('---\nrequired_variables:\n  - a\n---\n{"a": {{ a }}, }\n')
         with self.assertRaises(sc_render.RenderError) as caught:
             sc_render.render(template, {"a": 1})
+        self.assertIsInstance(caught.exception.error, sc_compose.ScError)
+        self.assertEqual(caught.exception.error.code, "ERR_RENDER_JSON_MALFORMED")
         self.assertIn("ERR_RENDER_JSON_MALFORMED", sc_render.error_text(caught.exception))
 
     def test_there_is_no_lenient_render(self):

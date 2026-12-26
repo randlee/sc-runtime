@@ -28,6 +28,7 @@ impl StorageRow for PoolProbe {
     }
 }
 
+#[cfg(feature = "postgres")]
 fn database_url(url_name: &str, required_name: &str) -> Option<String> {
     let url = std::env::var(url_name).ok().filter(|url| !url.is_empty());
     if url.is_some() {

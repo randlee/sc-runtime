@@ -1,0 +1,81 @@
+{
+ "schema": "sc-compose/beads/v1",
+ "operation": "attach",
+ "parent": "run-phase-l.waves-wave_1",
+ "ref": "wave_end",
+ "working_directory": "/Users/randlee/github/sc-runtime",
+ "template": ".atm-bd/hexide-bd-base/formulas/hexide-wave-end.formula.toml.j2",
+ "rendered_formula": "/Users/randlee/github/sc-runtime/.atm-bd/hexide-wave-end-l-1.formula.toml",
+ "formula_name": "hexide-wave-end",
+ "compose_variables": {
+  "phase": "l",
+  "wave": "1",
+  "branch": "integrate/phase-l",
+  "mode": "aggressive",
+  "qa": "run-qa",
+  "reduce": [],
+  "base_commit": "e81aac9edb2d02d15c5c193b2f7a64ad2a864a55",
+  "frozen_commit": "",
+  "architect": "hex-arch-1",
+  "phase_lead": "run-lead",
+  "report_bead": "quality_wave_review",
+  "scope": [
+   "monty-invoke",
+   "sc-command",
+   "sc-runtime-db-sqlx",
+   "template"
+  ],
+  "hexide_root": "/Users/randlee/github/sc-runtime",
+  "records_root": "/Users/randlee/github/sc-runtime/docs",
+  "dev_beads": [
+   "run-phase-l.waves-wave_1.mi",
+   "run-phase-l.waves-wave_1.cm",
+   "run-phase-l.waves-wave_1.sx",
+   "run-phase-l.waves-wave_1.ta"
+  ]
+ },
+ "bead_variables": {},
+ "relations": [
+  {
+   "from": "step:hexide_wave_review_1",
+   "to": "bead:run-phase-l.waves-wave_1.mi",
+   "type": "blocks"
+  },
+  {
+   "from": "step:hexide_wave_review_1",
+   "to": "bead:run-phase-l.waves-wave_1.cm",
+   "type": "blocks"
+  },
+  {
+   "from": "step:hexide_wave_review_1",
+   "to": "bead:run-phase-l.waves-wave_1.sx",
+   "type": "blocks"
+  },
+  {
+   "from": "step:hexide_wave_review_1",
+   "to": "bead:run-phase-l.waves-wave_1.ta",
+   "type": "blocks"
+  },
+  {
+   "from": "step:quality_wave_review",
+   "to": "bead:run-phase-l.waves-wave_1.mi",
+   "type": "blocks"
+  },
+  {
+   "from": "step:quality_wave_review",
+   "to": "bead:run-phase-l.waves-wave_1.cm",
+   "type": "blocks"
+  },
+  {
+   "from": "step:quality_wave_review",
+   "to": "bead:run-phase-l.waves-wave_1.sx",
+   "type": "blocks"
+  },
+  {
+   "from": "step:quality_wave_review",
+   "to": "bead:run-phase-l.waves-wave_1.ta",
+   "type": "blocks"
+  }
+ ],
+ "pour_authorization": "CreatePersistentBeads"
+}

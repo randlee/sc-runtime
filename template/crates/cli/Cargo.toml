@@ -11,10 +11,12 @@ rust-version.workspace = true
 
 [features]
 {% if db == "none" %}
-default = []
+default = [{% if script_endpoints %}"scripts", {% endif %}]
 {% else %}
-default = ["general-db"{% if cron %}, "cron"{% endif %}]
+default = [{% if script_endpoints %}"scripts", {% endif %}"general-db"{% if cron %}, "cron"{% endif %}]
 {% endif %}
+scripts = ["api-types/scripts", "daemon/scripts"]
+python = [{% if script_endpoints %}"scripts", "daemon/python"{% endif %}]
 general-db = ["daemon/general-db"]
 cron = [{% if db == "sqlite" or db == "sqlite-postgres" or db == "sqlite-mysql" %}"daemon/cron"{% endif %}]
 

@@ -1,0 +1,12 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d:  <urn:judge-jev:definition:> .
+@prefix a:  <urn:judge-jev:attachment:> .
+d:req-run-0393-cleanup-callback a jj:Definition ; jj:term "cleanup callback" ; jj:text "The async function an application passes to `run_with_cleanup`, which `run_with_cleanup` awaits after the listener is disposed and before the instance lock is released." ;
+    jj:source "docs/sc-runtime/staging/REQ-RT-0026/requirements.md" ; jj:attachedTo a:req-run-0393-cleanup-callback-r393 .
+a:req-run-0393-cleanup-callback-r393 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0393> .
+d:req-run-0393-generated-daemon a jj:Definition ; jj:term "generated daemon" ; jj:text "The daemon binary of a generated workspace, which runs its service through `run_with_cleanup`." ;
+    jj:source "scripts/new_project.py" ; jj:attachedTo a:req-run-0393-generated-daemon-r393 .
+a:req-run-0393-generated-daemon-r393 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0393> .
+d:req-run-0393-script-runtime a jj:Definition ; jj:term "script runtime" ; jj:text "The sc-script object that runs the daemon's Monty and Python script endpoint calls; its async shutdown returns after every call has stopped and every Python worker process has been reaped." ;
+    jj:source "docs/sc-script/requirements.md" ; jj:attachedTo a:req-run-0393-script-runtime-r393 .
+a:req-run-0393-script-runtime-r393 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0393> .

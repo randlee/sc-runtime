@@ -161,6 +161,18 @@
       "wait_after_publish_seconds": 60,
       "verify_install": false,
       "verify_registry_visibility": true
+    },
+    {
+      "artifact": "sc-script",
+      "package": "sc-script",
+      "cargo_toml": "crates/sc-script/Cargo.toml",
+      "required": true,
+      "publish": true,
+      "publish_order": 13,
+      "preflight_check": "locked",
+      "wait_after_publish_seconds": 60,
+      "verify_install": false,
+      "verify_registry_visibility": true
     }
   ],
   "release_binaries": [],
@@ -266,7 +278,7 @@
     {
       "id": "benchmark-pass",
       "description": "Configured benchmark tag exists, committed campaigns name its commit, and measured paths are unchanged.",
-      "run": "bash scripts/with_sc_compose.sh python3 scripts/check_benchmark_tag.py"
+      "run": "bash scripts/with_sc_compose.sh python3 scripts/check_benchmark_tag.py --tag benchmark-v0.8.0"
     },
     {
       "id": "publish-list",

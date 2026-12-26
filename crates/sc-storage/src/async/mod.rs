@@ -43,5 +43,22 @@ pub trait Transactional: Send + Sync {
             + Send;
 }
 
+/// Raw SQL reads on the adapter's open transaction, with positional bound parameters.
+#[async_trait::async_trait]
+#[sc_record(record("REQ-STO-0107"))]
+pub trait SqlReader {
+    async fn query(
+        &mut self,
+        sql: &str,
+        params: &[StorageValue],
+    ) -> Result<Vec<Vec<StorageValue>>, StorageError>;
+}
+/// Raw SQL writes sharing the transaction outcome of typed operations.
+#[async_trait::async_trait]
+#[sc_record(record("REQ-STO-0107"))]
+pub trait SqlWriter: SqlReader {
+    async fn execute(&mut self, sql: &str, params: &[StorageValue]) -> Result<u64, StorageError>;
+}
+
 #[cfg(any(test, feature = "conformance"))]
 pub(crate) mod conformance;

@@ -9,6 +9,11 @@ repository.workspace = true
 publish.workspace = true
 rust-version.workspace = true
 
+[features]
+default = [{% if script_endpoints %}"scripts"{% endif %}]
+scripts = ["api-types/scripts"{% if script_endpoints %}, "dep:sc-script", "dep:monty-invoke", "dep:tokio-util", "dep:sc-observability-types"{% endif %}]
+python = [{% if script_endpoints %}"scripts", "sc-script/python"{% endif %}]
+
 [dependencies]
 api-types = { path = "../api-types", version = "0.1.1" }
 {% if db != "none" %}
@@ -25,6 +30,12 @@ store-adaptor = { path = "../store-adaptor", version = "0.1.1" }
 {% endif %}
 {% if db == "sqlite" or db == "sqlite-postgres" or db == "sqlite-mysql" %}
 sc-runtime-db-sqlite.workspace = true
+{% endif %}
+{% if script_endpoints %}
+sc-script = { workspace = true, optional = true }
+monty-invoke = { workspace = true, optional = true }
+tokio-util = { workspace = true, optional = true }
+sc-observability-types = { workspace = true, optional = true }
 {% endif %}
 sc-command.workspace = true
 serde_json.workspace = true

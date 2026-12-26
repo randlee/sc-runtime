@@ -1,6 +1,7 @@
 use super::*;
 use crate::{SharedDb, transaction::Command};
 use sc_storage::sync::{Reader, Transactional, Tx, Writer};
+pub use sc_storage::sync::{SqlReader, SqlWriter};
 
 macro_rules! producer {
     (($($owned:ident),*) $body:block) => {
@@ -52,5 +53,22 @@ mod tests {
             assert_eq!(error.kind(), K::Closed);
             assert_eq!(error.code(), crate::constants::CODE_CHANNEL_CLOSED);
         }
+    }
+}
+
+#[cfg(test)]
+mod sql_trait_identity {
+    #[test]
+    fn sqlite_exports_the_storage_traits() {
+        fn reader<T: super::SqlReader>() {
+            fn original<T: sc_storage::sync::SqlReader>() {}
+            original::<T>();
+        }
+        fn writer<T: super::SqlWriter>() {
+            fn original<T: sc_storage::sync::SqlWriter>() {}
+            original::<T>();
+        }
+        reader::<super::SqliteTx>();
+        writer::<super::SqliteTx>();
     }
 }

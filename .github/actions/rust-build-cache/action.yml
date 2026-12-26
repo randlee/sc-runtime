@@ -15,7 +15,7 @@ inputs:
     default: 'true'
   compose-version:
     description: Exact sc-compose release to install from GitHub (not crates.io compile)
-    default: '1.9.0'
+    default: '1.10.1'
   generate:
     description: Install cargo-generate on Linux
     default: 'true'

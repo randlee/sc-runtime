@@ -30,6 +30,9 @@ lint *profile:
 test *layer:
     {{ if layer == "owned-process-windows" { python + " tests/integration/generation/test_owned_process.py" } else if layer == "generated-workspace" { "bash -eu -c 'cd \"$SC_RUNTIME_GENERATED_DIR\"; cargo check --workspace'" } else if layer == "generated-general-db-off" { "bash -eu -c 'cd \"$SC_RUNTIME_GENERATED_DIR\"; cargo test -p widget-app-cli --no-default-features --lib general_db_off_omits_delete_commands; cargo test -p widget-app-daemon --no-default-features --lib openapi_paths_omit_general_delete; cargo test -p widget-app-cli --no-default-features --test widget_mcp'" } else if layer == "sc-config-py-wheel" { python + " scripts/run_sc_config_py_wheel_test.py" } else if layer == "lifecycle-signal" { python + " scripts/run_lifecycle_signal_test.py" } else { python + " .sc-lint/bootstrap.py test --config sc-lint.toml " + layer } }}
 
+test-python:
+    cargo test -p sc-script --features python --test 'python_*'
+
 upgrade:
     {{python}} .sc-lint/bootstrap.py upgrade --config sc-lint.toml
 

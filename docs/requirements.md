@@ -92,105 +92,68 @@ each waits until a project asks for it.
 ## REQ-RUN-0002: Each crate is an independent deliverable
 
 **Status:** Active  
+**Version:** 0.2.0
+**Last Updated:** 2026-12-23
 
 ### Requirement Statement
 
-This requirement applies to each of the four workspace crates: `sc-config`,
-`sc-transport`, `sc-command` and `sc-runtime`, each under `crates/<crate>/`.
+Amended 2026-12-23 in phase-l (ruling pyr 1, [ADR-RUN-0034](architecture.md)):
+`sc-script` becomes a published crate. Version 0.2.0 is the first numbered
+version of this record. The packaging metadata obligations move to
+[REQ-RUN-0394](requirements.md), the publication obligations to
+[REQ-RUN-0395](requirements.md) and the licence obligations to
+[REQ-RUN-0396](requirements.md) (owner ruling pyr, 2026-12-23); this record
+keeps the standalone build.
 
-1. Each crate MUST build and pass its own tests when selected alone, with its
-   default cargo features: `cargo test -p <crate>` from a clean checkout
-   exits 0. The `just test` recipe runs these four commands
-   ([REQ-RUN-0004](requirements.md)).
-2. `sc-config`, `sc-transport` and `sc-command` MUST each be usable by a
-   program that depends on none of the other three crates and does not use
-   the template. None of these three may depend on another of the four
-   crates.
-3. `sc-runtime` is the assembly crate. It is the only one of the four that
-   MAY depend on the other three.
-4. Each crate MUST have its own `crates/<crate>/README.md` containing a
-   compiling usage example that uses that crate alone (for `sc-runtime`, the
-   example may use the other three, since it assembles them). The sc-runtime
-   design requires only that each crate has its own README; that the README
-   holds an example, and that the example is compiled as a doctest, is
-   decided in this document.
-5. Each crate MUST have its own `version` in its `Cargo.toml` `[package]`
-   table. The four versions are independent and need not be equal.
-6. Each crate's `[package]` table MUST set `name`, `version`, `description`,
-   `license`, `repository` and `readme`, so that the crate is publishable to
-   crates.io as it stands. This field list is decided in this document; the
-   design says only "crates.io metadata".
-7. Each crate MUST be published to crates.io separately (one
-   `cargo publish -p <crate>` per crate).
+This requirement applies to each published runtime crate: `sc-config`,
+`sc-transport`, `sc-command` and `sc-runtime` (Phase A), `sc-cron` (Phase B)
+and `sc-script` (phase-l), each under `crates/<crate>/`. `sc-runtime` is the
+assembly crate: it is the only one of the four library crates (`sc-config`,
+`sc-transport`, `sc-command` and `sc-runtime`) that MAY depend on the other
+three. `sc-config`, `sc-transport` and `sc-command` are the standalone crates. Each crate builds and passes its own tests when selected alone. The root
+`just test` recipe and its command list are owned by
+[REQ-RUN-0004](requirements.md).
 
-The Phase B continuation extends, rather than replaces, those Phase A
-obligations at workspace version `0.1.1`: `sc-cron` is the fifth independently packaged public crate. It
-MUST satisfy the same package-metadata, standalone test, README/doctest,
-publishability, and separate-publication obligations. The five-crate publish
-order is `sc-config`, `sc-transport`, `sc-command`, `sc-runtime`, then
-`sc-cron`; `sc-runtime-db-sqlite` remains unpublished.
+**MUST statements:**
 
-This repository and every crate it publishes (`sc-config`, `sc-transport`,
-`sc-command`, `sc-runtime`, `sc-cron`) MUST be MIT licensed (decided by the owner on
-2026-09-20): the `license` field of each of the five published crates MUST be `MIT`,
-and the repository's `LICENSE` file MUST be the MIT licence text. This says
-nothing about the licence of a generated project, which is a generation
-option ([REQ-RUN-0401](requirements.md)): the generator is also used for
-projects that are not MIT licensed and not open source.
+- Each published runtime crate MUST pass `cargo test -p <crate>` with its default cargo features.
 
-**OPEN:** whether each crate directory also ships its own copy of the licence
-file is not decided.
+**MUST NOT statements:**
 
-**OPEN:** the minimum cargo version this repository requires is not decided.
-Success criterion 2 needs a cargo whose `cargo publish` accepts
-`--workspace`.
+- A standalone crate MUST NOT have a normal dependency on another of the four library crates.
 
 ### Rationale
 
 `sc-config` (configuration), `sc-transport` (a local daemon and CLI pair) and
 `sc-command` (a JSON-first response envelope) are useful to programs that are
-not sc-runtime daemons, so each must stand alone. Independence also means any
-crate can move to its own repository later without an API change, and lets a
-CLI depend on `sc-transport` and `sc-command` without pulling in the daemon's
-dependencies.
+not sc-runtime daemons and do not use the template, so each must stand alone.
+Independence also means any crate can move to its own repository later without
+an API change, and lets a CLI depend on `sc-transport` and `sc-command` without
+pulling in the daemon's dependencies.
 
 ### Success Criteria
 
-1. For each of the four crates, `cargo test -p <crate>` exits 0 from a clean
-   checkout.
-2. For each of `sc-config`, `sc-transport` and `sc-command`,
-   `cargo publish --dry-run -p <crate>` exits 0 and prints no warning about
-   missing manifest metadata. `sc-runtime` depends on those three, and a
-   per-crate dry run resolves them from crates.io, where they do not exist
-   before the first publish. So until all three are on crates.io,
-   `sc-runtime` is checked with `cargo publish --dry-run --workspace`
-   (exits 0, no metadata warning); after that, with
-   `cargo publish --dry-run -p sc-runtime`. This split is decided in this
-   document.
-3. For each `<crate>` of `sc-config`, `sc-transport` and `sc-command`,
+1. For each published runtime crate, `cargo test -p <crate>` with no feature
+   flags exits 0 from a clean checkout.
+2. For each `<crate>` of `sc-config`, `sc-transport` and `sc-command`,
    `cargo tree -p <crate> -e normal --prefix none` prints no line beginning
    with `sc-config `, `sc-transport `, `sc-command ` or `sc-runtime ` (the
    name followed by a space) other than the line of `<crate>` itself. For
    `sc-transport` and `sc-command` the same holds with `--features server`
    added.
-4. Each `crates/<crate>/README.md` exists and contains a Rust code block
-   showing use of that crate; the code block is compiled as a doctest (for
-   example through `#![doc = include_str!("../README.md")]`) so it cannot
-   rot.
-5. Each `crates/<crate>/Cargo.toml` sets the six `[package]` fields listed in
-   obligation 6, and none of them is inherited from a value that would be
-   wrong for that crate.
-6. `cargo test -p sc-cron` and `cargo package --list -p sc-cron` exit 0,
-   `sc-cron` carries the same six package fields, and the authorized release
-   publishes it independently as the fifth crate after `sc-runtime`.
-
----
 
 ## REQ-RUN-0003: Generated projects depend on published versions
 
 **Status:** Active  
+**Version:** 0.2.0
+**Last Updated:** 2026-12-23
 
 ### Requirement Statement
+
+Amended 2026-12-23 in phase-l (ruling pyr 2, [ADR-RUN-0034](architecture.md)):
+a rendered `sc-script` dependency follows the same rule as the other runtime
+crates, and the numbered obligations are restated as the labelled statements
+below. Version 0.2.0 is the first numbered version of this record.
 
 "Generated project" means the Cargo workspace that `cargo generate` renders
 from `template/`. "The four crates" means `sc-config`, `sc-transport`,
@@ -225,14 +188,31 @@ version requirement. Checkout validation MAY satisfy that requirement with
 the same `[patch.crates-io]` mechanism above; release-mode generation MUST
 resolve all five crates from the registry without a path or git override.
 
-**OPEN:** who writes the `[patch.crates-io]` entry in the pre-publish case
+The phase-l amendment extends this requirement to `sc-script`: when the
+generated project enables script endpoints, every rendered dependency on
+`sc-script` MUST carry a crates.io version requirement. Checkout validation
+MAY satisfy it with the same `[patch.crates-io]` mechanism; release-mode
+generation resolves `sc-script` from the registry, as it does the other
+published runtime crates.
+
+Open question: who writes the `[patch.crates-io]` entry in the pre-publish case
 (a template option, the driver `scripts/new_project.py`, or the CI workflow)
 is not decided. The same undecided mechanism is what would let template CI
 build a generated project against the crates of the checkout under test
 ([REQ-RUN-0701](requirements.md)).
 
-**OPEN:** the form of the version requirement (for example caret on the
+Open question: the form of the version requirement (for example caret on the
 minor version) is not decided.
+
+**MUST statements:**
+
+- Every dependency on a published runtime crate in a rendered `Cargo.toml` that is not a git dependency on a tag of `https://github.com/randlee/sc-runtime` MUST carry a crates.io version requirement.
+- Release-mode generation MUST resolve every published runtime crate from crates.io.
+
+**MUST NOT statements:**
+
+- A generated project MUST NOT contain a copy of the source of a published runtime crate.
+- A dependency table of a rendered `Cargo.toml` MUST NOT hold a `path` dependency on a published runtime crate.
 
 ### Rationale
 
@@ -256,29 +236,31 @@ every project. Everyone who owns a generated project is affected.
 4. A release-mode render with generated feature `cron` names `sc-cron` by
    version, contains no path/git override for any of the five crates, and
    resolves all five from the registry.
+5. A release-mode render with script endpoints enabled names `sc-script` by
+   version in every rendered `Cargo.toml` that depends on it, contains no
+   path/git override for `sc-script`, and resolves it from the registry.
 
----
+## REQ-RUN-0004: Root `just test` runs the test command list
 
-## REQ-RUN-0004: Root `justfile` recipes `lint`, `test` and `new`
-
-**Status:** Active  
+**Status:** Active
+**Version:** 0.3.0
+**Created:** 2026-09-19
+**Last Updated:** 2026-12-23
+**Owner:** pyr
 
 ### Requirement Statement
 
-The file `Justfile` (capital J) at the root of the `randlee/sc-runtime`
-repository MUST define these three recipes. That is the name `sc-lint init
---just` writes. The first line stays the sc-lint init header.
+Amended 2026-12-23 in phase-l: split by concern (ruling pyr B). The recipe
+definitions moved to [REQ-RUN-0388](requirements.md), the `just lint` contents to
+[REQ-RUN-0389](requirements.md) and the workflow routing to
+[REQ-RUN-0390](requirements.md). Item 6, the sc-script pytest suite, was added (ruling R11). Version 0.2.0 is the first
+numbered version of this record. Version 0.3.0 (amended 2026-12-23 in phase-l,
+ruling pyr 3) corrects the rationale's item number for the sc-script pytest suite to item 6.
 
-| Recipe | Behaviour |
-|---|---|
-| `just lint` | Runs every static check for this repository and exits non-zero if any check fails. It MUST include the `sc-lint-boundary` check ([REQ-RUN-0383](staging/REQ-RUN-0383/requirements.md)) and the `sc-lint` source file length check, 1000 source lines not counting blank and comment-only lines ([NFR-RUN-0008](requirements.md)). |
-| `just test` | Runs every command of the `just test` list below, and exits non-zero if any of them fails. |
-| `just new <dest>` | Runs the generation driver `scripts/new_project.py` with `<dest>` as the destination directory of the new project. Any further arguments (for example `--var-file <answers.json>` or `--prefill <json>`) MUST be passed through to the driver unchanged. |
+The `just test` list is decided in this document; the sc-runtime design names
+only the recipe.
 
-`just test` MUST run all of these. The list is decided in this document; the
-sc-runtime design names only the recipe.
-
-1. `cargo test --workspace --exclude sc-cron` (Monty needs rustc 1.98; see items 2 and 6).
+1. `cargo test --workspace --exclude sc-cron` (sc-cron is tested by item 2; this item also tests `monty-invoke`).
 2. `cargo test -p sc-cron` with default features.
 3. `cargo test -p sc-config`, `cargo test -p sc-transport`,
    `cargo test -p sc-command` and `cargo test -p sc-runtime`, each with
@@ -290,70 +272,42 @@ sc-runtime design names only the recipe.
 4. `cargo test -p sc-transport --features server` and
    `cargo test -p sc-command --features server`.
 5. The generator contract tests under `tests/unit/`.
-6. `cargo test -p sc-cron --features monty` on **rustc 1.98** (the `monty`
-   1.6 crates require 1.98, which is the single workspace toolchain).
+6. The pytest suite under `crates/sc-script/python`.
 
-`lint` and `test` are the standard SC base command names; they MUST NOT be
-renamed or aliased to other primary names.
+**MUST statements:**
 
-Decided in this document: every job in `.github/workflows/` that lints, tests
-or generates MUST do so by calling one of these recipes, not by calling
-`cargo`, `python` or a lint tool directly. There is exactly one recorded
-exception: the job required by [REQ-RUN-0306](requirements.md), which proves
-that plain `cargo generate` works without the driver, and therefore runs
-`cargo generate --path template ...` and `cargo build --workspace` directly.
-
-A workflow file under `.github/workflows/` (the crate CI workflow) MUST run
-`just lint` and `just test` at the repository root on every pull request.
-
-`just lint` with no profile runs the sc-lint full profile through
-`.sc-lint/bootstrap.py` and `sc-lint.toml`: `sc-lint lint sc-boundary` (the
-`boundary` lint), line-counts, `cargo fmt --all -- --check`,
-`cargo clippy --workspace --exclude sc-cron --all-targets -- -D warnings`, and
-`cargo clippy -p sc-cron --all-targets --features monty -- -D warnings` on
-**rustc 1.98**. `just lint gates`
-is the early profile of boundary plus line-counts. The line-counts key is
-`[line_counts] max_production_lines` and its value is `1000` for non-test
-files under `crates/*/src`. `template/**/*.rs` is not configured in this
-sprint.
+- `just test` at the repository root MUST run every command of the `just test` list.
+- `just test` MUST exit non-zero when any command of the `just test` list fails.
 
 ### Rationale
 
 Every SC repository exposes the same base `just` commands so that agents, CI
-and people use one vocabulary and need no per-repository knowledge to lint or
-test. Routing CI through the same recipes means a green local `just lint` and
-`just test` predicts a green CI run.
+and people use one vocabulary; one `just test` that runs every suite means a
+green local run predicts a green CI run. Item 6 adds the sc-script Python
+helper suite (ruling R11). The former item 6, `cargo test -p sc-cron --features monty`,
+was removed on 2026-12-23 as stale: sc-cron has no `monty` feature
+([REQ-CRON-0112](sc-cron/requirements.md)), and `monty-invoke` is tested by item 1. The rule that the recipe names `lint` and `test`
+are never renamed or aliased was dropped from this record because
+[REQ-RUN-0307](requirements.md) statements 3 and 4 own it.
 
 ### Success Criteria
 
-1. `just --list` at the repository root shows `lint`, `test` and `new`.
-2. `just lint` and `just test` each exit 0 on a clean checkout of the default
-   branch.
-3. Introducing a failing unit test in any workspace crate makes `just test`
+1. `just test` exits 0 on a clean checkout of the default branch.
+2. Introducing a failing unit test in any workspace crate makes `just test`
    exit non-zero; introducing a failing test under `tests/unit/` does the
+   same; introducing a failing test under `crates/sc-script/python` does the
    same.
-4. Introducing, in `crates/sc-command`, a failing test gated with
+3. Introducing, in `crates/sc-command`, a failing test gated with
    `#[cfg(not(feature = "server"))]` makes `just test` exit non-zero, and so
    does a failing test gated with `#[cfg(feature = "server")]`. This shows
    both feature configurations are tested.
-5. `just new <dest> --var-file wizard/fixtures/sqlite-mcp.json` invokes
-   `scripts/new_project.py` with that destination and that `--var-file`
-   argument (check by inspecting the recipe body).
-6. Inspect every file in `.github/workflows/`: each lint, test or generate
-   step is a `just lint`, `just test` or `just new` invocation, except the
-   steps of the one plain-`cargo generate` job of
-   [REQ-RUN-0306](requirements.md).
-7. One workflow file under `.github/workflows/` has a `pull_request` trigger
-   and steps running `just lint` and `just test` at the repository root, and
-   a pull request's check list shows a run of that workflow.
-
----
 
 ## REQ-RUN-0005: Boundary manifests encode the crate edge table
 
 
 **Status:** Active  
-**Version:** 0.3.0  
+**Version:** 0.7.1
+**Last Updated:** 2026-12-24
 
 2026-10-31 amendment: ADR-RUN-0017 permits exactly cron -> command
 (defaults off/no features). All five SDK normal/build
@@ -363,6 +317,10 @@ minimum checks and no longer sufficient proof. All tool-crate exclusions remain
 ([REQ-RUN-0382](staging/REQ-RUN-0382/requirements.md)).
 
 ### Requirement Statement
+
+Amended 2026-12-23 in phase-l (version 0.5.0, ruling pyr 4): success criterion 1
+now lists the same `allowed_dependents` as the paragraph below, including the
+`sc-script` edges added under [ADR-RUN-0034](architecture.md). Amended 2026-12-24 (version 0.7.0, architect ruling, pyr): `sc-script` depends only on `sc-command`, `monty-invoke` and optional `pyo3`; its `sc-storage` and `sc-observability-types` edges are removed, matching ADR-RUN-0034 and ADR-RUN-0004. Amended 2026-12-24 (architect ruling, pyr, plan gate run-phase-l.32): `sc-invoke`, `sc-config` and `sc-transport` are listed as forbidden for `sc-script`.
 
 This requirement is decided in this document; the sc-runtime design does not
 state it. Split on 2026-12-19 (phase-j, run-phase-j.56) by concern: this record
@@ -388,10 +346,11 @@ forbidden edges. [ADR-RUN-0003](architecture.md) and the crate graph in
 | `sc-cron` | MUST: `sc-invoke` ([ADR-RUN-0025](architecture.md)); registry `sc-observability-types`; `sc-storage` with its `async` cargo feature for the schedule store (PRD-CRON-2); TEMPORARY `sc-command` at the shared workspace version, defaults off/no features, for the contract (ADR-RUN-0017) | `sc-config`, `sc-transport`, `sc-runtime`, `sc-runtime-db-sqlite` as a normal dependency (dev-dependencies for tests are permitted, [REQ-CRON-0101](sc-cron/requirements.md)), `sc-observability`, `sc-observability-otlp`. `sqlx` is absent and is checked with `cargo tree` |
 | `sc-invoke` | none; its dependencies are crates.io only (`async-trait`, `process-wrap`, `serde`, `serde_json`, `tokio`, `tokio-util`). Allowed dependents: `sc-cron`, `monty-invoke` | none declared (`forbidden_edges = []` in `boundaries/sc-invoke/sc-invoke.toml`) |
 | `monty-invoke` | MUST: `sc-invoke` ([ADR-RUN-0025](architecture.md)) | none declared (`forbidden_edges = []` in `boundaries/monty-invoke/monty-invoke.toml`) |
+| `sc-script` | MUST: `sc-command` and `monty-invoke`; optional `pyo3` ([ADR-RUN-0034](architecture.md)) | `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-runtime`, `sc-cron`, `sc-storage`, `sc-observability-types`, `sc-invoke`, `sc-config`, `sc-transport`. Python runs embedded through the optional `pyo3` dependency (ADR-RUN-0034, amended 2026-12-24 by the owner, embedded Python) |
 | `sc-runtime-desktop` | MUST: `sc-transport` and `sc-command` with default features; crates.io `tauri` 2. Allowed normal dependent: the generated `desktop` crate only; the generated `daemon` crate takes it as a dev-dependency (ADR-RUN-0303 point 9) | `sc-runtime` as a normal dependency (a dev-dependency for its tests is permitted) |
 
 `sc-observability-types` is an allowed dependency of `sc-command`,
-`sc-runtime`, and `sc-cron`; the latter two import the temporary command
+`sc-runtime` and `sc-cron`; `sc-runtime` and `sc-cron` import the temporary command
 contract and direct canonical values under ADR-RUN-0017. The full `sc-observability` runtime remains forbidden in
 every library crate.
 
@@ -402,9 +361,9 @@ so b-13's types-only rule is measured with direct-depth `cargo tree` checks
 for `sc-runtime` and `sc-cron`; each may print `sc-observability-types ` but
 must print no direct `sc-observability ` or `sc-observability-otlp ` line.
 `allowed_dependents` is `sc-config-py` only for `sc-config`; it is empty for
-`sc-config-py`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `monty-invoke` and `sc-cron`; it is `sc-cron` and `monty-invoke` for `sc-invoke`, and `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx` and `sc-cron` for `sc-storage` (amended 2026-12-07, phase-h); it is `sc-runtime` and
+`sc-config-py`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-cron` and `sc-script`; it is `sc-script` for `monty-invoke`; it is `sc-cron` and `monty-invoke` for `sc-invoke`, and `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx` and `sc-cron` for `sc-storage` (amended 2026-12-07, phase-h; `sc-script` added 2026-12-23, phase-l, and removed 2026-12-24, ADR-RUN-0034); it is `sc-runtime` and
 `sc-runtime-desktop` for `sc-transport`, and `sc-runtime-desktop` plus, temporarily
-under ADR-RUN-0017, runtime+cron for `sc-command` (`sc-runtime-desktop` amended 2026-12-19, phase-j, ADR-RUN-0003 0.2.0). The edge `sc-runtime` -> `sc-config` is absent, so it is not an
+under ADR-RUN-0017, runtime+cron, plus `sc-script`, for `sc-command` (`sc-runtime-desktop` amended 2026-12-19, phase-j, ADR-RUN-0003 0.2.0). The edge `sc-runtime` -> `sc-config` is absent, so it is not an
 `allowed_dependents` entry and it is a `forbidden_edges` entry
 `sc-runtime -> sc-config`. The measurement is the sprint a-1 evidence record
 for the other edges, and sprint a-5 for this absent edge.
@@ -436,7 +395,7 @@ lists `sc-runtime -> sc-config` under `forbidden_edges`.
 **MUST statements:**
 
 - The boundary manifests MUST encode exactly the edge table.
-- For each crate, the manifest's `allowed_dependencies` MUST list exactly the crates named in that crate's "Workspace crates it depends on" cell of the edge table and in the third-party list of that crate's requirement above.
+- For each crate, the manifest's `allowed_dependencies` MUST list exactly the union of the crates named in that crate's "Workspace crates it depends on" cell of the edge table with the third-party list of that crate's requirement above.
 
 ### Rationale
 
@@ -464,9 +423,15 @@ built in parallel without touching each other.
    `cargo tree`. The edge table states the full policy. No manifest of
    `sc-config`, `sc-transport` or `sc-command` lists another workspace crate
    under `allowed_dependencies`. `allowed_dependents` is `sc-config-py` only for
-   `sc-config`, is empty for `sc-config-py`, `sc-runtime`,
-   `sc-runtime-db-sqlite`, and `sc-cron`, and is `sc-runtime`
-   and `sc-runtime-desktop` for `sc-transport` and `sc-command`. The absent `sc-runtime` →
+   `sc-config`; is empty for `sc-config-py`, `sc-runtime`,
+   `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-cron` and `sc-script`;
+   is `sc-script` for `monty-invoke`; is `sc-cron` and `monty-invoke` for
+   `sc-invoke`; is `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx` and `sc-cron`
+   for `sc-storage`; is `sc-runtime` and
+   `sc-runtime-desktop` for `sc-transport`; and is `sc-runtime-desktop`,
+   `sc-runtime`, `sc-cron` and `sc-script` for `sc-command`.
+   `sc-observability-types` is a crates.io package, so it has no manifest
+   and no `allowed_dependents` entry. The absent `sc-runtime` →
    `sc-config` edge is not copied into
    `allowed_dependents`. Sprint a-1 recorded this split in
    `docs/architecture.md`.
@@ -483,8 +448,6 @@ built in parallel without touching each other.
    [ADR-RUN-0003](architecture.md) and the crate graph section of
    `docs/architecture.md` name the same workspace edges and the same
    forbidden edges.
-
----
 
 ## REQ-RUN-0101: Spike `examples/spike` proves the stack coexists
 
@@ -1153,36 +1116,44 @@ item.
 ## REQ-RUN-0304: Fewer than ten Liquid conditional lines in template Rust
 
 **Status:** Active  
+**Version:** 1.1.0
+**Last Updated:** 2026-12-23
 
 ### Requirement Statement
 
 `cargo-generate` renders files under `template/` with the Liquid template
 language. Liquid control tags are written `{% ... %}` (for example
 `{% if mcp %}` and `{% endif %}`); value substitutions are written
-`{{ ... }}`.
+`{{ ... }}`. Value substitutions, such as the project name, are not
+conditional lines and are not limited by this requirement. The counting rule
+for conditional lines is decided in this document.
 
-1. Across all `.rs` files under `template/`, the number of conditional lines
-   MUST be fewer than ten in total. A conditional line is a line that
-   contains a Liquid control tag, or a line that lies between an opening
-   control tag and its closing tag. This counting rule is decided in this
-   document.
-2. Liquid control tags in template `.rs` files are permitted in exactly
-   these three locations and nowhere else:
-   - around fields of the project's `Stores` struct in the `service` crate
-     (they depend on option `db`);
-   - around the `mod mcp;` line of `crates/daemon/src/main.rs` (it depends
-     on option `mcp`, because `mcp.rs` is omitted when `mcp` is `false`);
-   - around the `.mcp(...)` line of the `Daemon::builder()` chain in
-     `crates/daemon/src/main.rs` (it depends on option `mcp`).
-3. Every other difference between generated variants MUST be made by
-   including or excluding a whole file through a conditional `ignore` list
-   in `template/cargo-generate.toml` (for example
-   `crates/daemon/src/mcp.rs`). The `ignore` mechanism is conditional on
-   [ADR-RUN-0402](architecture.md), which sprint a-1 made Active.
-4. Liquid control tags MUST NOT be used to vary the body of a function, a
-   handler, a query or a test in a `.rs` file.
-5. Value substitutions `{{ ... }}`, such as the project name, are not
-   conditional lines and are not limited by this requirement.
+The permitted Liquid locations are exactly these five:
+
+- around fields of the project's `Stores` struct in the `service` crate
+  (they depend on option `db`);
+- around the `pub mod mcp;` line of `crates/daemon/src/lib.rs` (it depends
+  on option `mcp`, because `mcp.rs` is omitted when `mcp` is `false`);
+- around the `.mcp(...)` line of the `Daemon::builder()` chain in
+  `crates/daemon/src/main.rs` (it depends on option `mcp`);
+- around the `pub mod view;` line of `crates/daemon/src/lib.rs` (it depends
+  on option `mcp_app`; shipped in phase-j);
+- around the `pub mod scripts;` line of `crates/daemon/src/lib.rs` and its
+  registration call (they depend on option `script_endpoints`).
+  Added 2026-12-23 in phase-l (architect ruling R12).
+
+The `ignore` mechanism is conditional on [ADR-RUN-0402](architecture.md),
+which sprint a-1 made Active.
+
+**MUST statements:**
+
+- Across all `.rs` files under `template/`, the number of conditional lines MUST be fewer than ten.
+- Every Liquid control tag in a `.rs` file under `template/` MUST stand at one of the permitted Liquid locations.
+- Every other difference between generated variants MUST be made by including or excluding a whole file through a conditional `ignore` list in `template/cargo-generate.toml`.
+
+**MUST NOT statements:**
+
+- A Liquid control tag MUST NOT vary the body of a function, a handler, a query or a test in a `.rs` file under `template/`.
 
 ### Rationale
 
@@ -1192,19 +1163,22 @@ creates a variant that no test may be exercising. Whole-file inclusion keeps
 each template `.rs` file valid Rust and makes the set of variants equal to
 the set of fixtures CI already generates and tests.
 
+Amended 2026-12-23 in phase-l (architect ruling R12): the script endpoint
+registration lives in whole files that `script_endpoints` includes or excludes
+through the conditional `ignore` list; the one new permitted Liquid location is
+the `pub mod scripts;` line of the daemon's `lib.rs` and its registration
+call. The `pub mod mcp;` location now names `lib.rs`, where the shipped
+template has it (`template/crates/daemon/src/lib.rs:6`), and the existing
+`pub mod view;` line (`lib.rs:21`, phase-j) is listed. The record was also brought to the record format: the four numbered
+obligations became MUST and MUST NOT statements with unchanged meaning.
+
 ### Success Criteria
 
-1. A unit test under `tests/unit/` (or a `just lint` step) scans
-   `template/**/*.rs`, counts conditional lines as defined in obligation 1,
-   and fails when the total is ten or more.
-2. For every match of `grep -rn '{%' template --include='*.rs'`, the tag
-   pair encloses only one of: fields of the `Stores` struct, the line
-   `mod mcp;`, or the `.mcp(...)` line, as listed in obligation 2. Any other
-   match fails this criterion.
-3. Every file that exists in one generated variant and not in another is
-   named in a conditional `ignore` list in `template/cargo-generate.toml`.
+**Acceptance Criteria:**
 
----
+- [ ] A unit test under `tests/unit/` (or a `just lint` step) scans `template/**/*.rs`, counts conditional lines, and fails when the total is ten or more.
+- [ ] For every match of `grep -rn '{%' template --include='*.rs'`, the tag pair encloses only one of: fields of the `Stores` struct, the line `pub mod mcp;`, the `.mcp(...)` line, the line `pub mod view;`, or the line `pub mod scripts;` and its registration call. Any other match fails this criterion.
+- [ ] Every file that exists in one generated variant and not in another is named in a conditional `ignore` list in `template/cargo-generate.toml`.
 
 ## REQ-RUN-0305: `AGENTS.md` and `CLAUDE.md` are rendered by `sc-compose`
 
@@ -1338,7 +1312,8 @@ use and the path CI tests cannot drift apart.
 ## REQ-RUN-0307: sc-lint consumer install
 
 **Status:** Active  
-**Version:** 0.3.0  
+**Version:** 0.4.0
+**Last Updated:** 2026-12-23
 
 ### Requirement Statement
 
@@ -1355,7 +1330,7 @@ retired.
    `sc-lint.toml` is the consumer pin.
    The only additional invocation wiring is the three analyzer entries below
    and the generated project's own consumer-owned verification entries:
-   the lint entries `fmt`, `clippy` and `view-build` and the test entries `workspace`, `schema-stale`, `ui-unit`, `ui-types` and `parity` (decision run-phase-j.269).
+   the lint entries `fmt`, `clippy` and `view-build` and the test entries `workspace`, `schema-stale`, `ui-unit`, `ui-types`, `parity` and `scripts` (decision run-phase-j.269; `scripts` amended 2026-12-23 in phase-l: it runs the generated project's pytest suite of its script endpoints).
 3. The public recipes are `setup`, `lint`, `test`, and `upgrade`, except the
    generated project's own `api_snapshots` test, `api_bless` example and
    `api-bless`/`api-check` recipes (phase-j intent A5; decisions
@@ -2079,10 +2054,22 @@ Two stores in one application use one shared trait or a different trait per stor
 ## REQ-RUN-0329: A generated package name carries the project name
 
 **Status:** Active
+**Version:** 1.1.0
+**Created:** 2026-10-25
+**Last Updated:** 2026-12-25
+**Owner:** Rand Lee
 
 ### Requirement Statement
 
-A generated crate's package name is the project name, a hyphen, and its role. Every generated package that is published uses that prefix. `<project>-types` is the non-database types crate. `<project>-schema` is the schema crate.
+A generated crate's package name is the project name, a hyphen, and its role. Every generated package that is published uses that prefix. `<project>-api-types` is the non-database types crate. `<project>-schema` is the schema crate.
+
+**MUST statements:**
+
+- Two projects generated with different project names MUST have no generated package name in common.
+
+### Rationale
+
+This record is [ADR-RUN-0305](architecture.md) point 12 (owner, 2026-10-25). A project-prefixed package name keeps generated packages from different projects distinct on crates.io; [REQ-RUN-0384](staging/REQ-RUN-0384/requirements.md) states the exact package and `[lib]` names. Amended 2026-12-25 (issue #533, owner-backed ruling pyr, run-phase-l.waves-wave_1.rn): the non-database types crate is `<project>-api-types`; version 1.1.0 adds the Raptor header fields, this Rationale section and the MUST statement, which restates the record's own success criterion.
 
 ### Success Criteria
 
@@ -2123,16 +2110,17 @@ A layout with no database renders none of these commands.
 ## REQ-RUN-0333: Generated applications use storage traits and one table management function
 
 **Status:** Proposed
-**Version:** 0.2.0
+**Version:** 0.4.1
 **Created:** 2026-12-02
-**Last Updated:** 2026-12-05
+**Last Updated:** 2026-12-24
 **Owner:** sc-runtime maintainers
 
 ### Requirement Statement
 
 **MUST statements:**
 
-- A generated application MUST store its rows only through the storage traits.
+- Outside a custom query or a Python script endpoint, a generated application MUST store its rows only through the storage traits.
+- A custom query of a generated application MUST run its raw SQL only through the raw SQL seam.
 - A generated application MUST run every table statement through one table management function.
 - With the cron option, a generated application MUST pass its application database to the cron scheduler.
 
@@ -2140,11 +2128,15 @@ A layout with no database renders none of these commands.
 
 Plan item 9 gives generated applications one storage path and one table management point.
 
+Amended 2026-12-23 in phase-l (owner-approved amendment, architect ruling R2): a custom query is application Rust code that runs its own SQL in the same transaction as typed store calls, which the storage traits cannot express. On SQLite its writes run on the `SharedDb` transaction and its reads run in `SharedDb::read_snapshot_async`, through the `SqlReader` and `SqlWriter` seam of `sc-runtime-db-sqlite` (REQ-DBSQ-0101); on Postgres and MySQL it runs through the raw SQL methods of REQ-DBSX-0004, which serve application Rust code, not scripts. Every other row read and write stays on the storage traits. Amended 2026-12-24 (architect ruling, pyr, plan critical review s5-c5): this paragraph no longer ties the raw SQL seams to scripts; a Python script runs SQL on its own driver connection (ADR-RUN-0034 point 7).
+
+Amended 2026-12-24 (architect ruling, pyr, 2026-12-24): a Python script endpoint writes rows with raw SQL on the driver connection the application opens and passes to it as `conn` (ADR-RUN-0034 point 7), so it is outside the storage traits like a custom query. The table statements of the generated application stay with the table management function, and the template's example scripts create no tables. This record adds no rule on what a consumer's own script may do.
+
 ### Success Criteria
 
 **Acceptance Criteria:**
 
-- [ ] Generated row storage uses the storage traits.
+- [ ] Generated row storage uses the storage traits; the only raw SQL in generated row storage belongs to a custom query and runs through the raw SQL seam.
 - [ ] Generated table creation and updates occur in one function.
 - [ ] Generated cron setup receives the application database.
 
@@ -3043,7 +3035,8 @@ the easy path and test suites stay parallel and fast.
 ## NFR-RUN-0006: The template carries no lint knowledge
 
 **Status:** Active  
-**Version:** 1.1.0  
+**Version:** 1.3.0
+**Last Updated:** 2026-12-24
 
 ### Requirement Statement
 
@@ -3073,11 +3066,11 @@ sc-runtime repository lints itself, which includes boundary manifests under
 
 The concrete file list in Success Criteria 1 is decided in this document.
 
-The consumer-owned verification entries are the generated project's own entries in `template/sc-lint.toml`: the lint entries `fmt`, `clippy` and `view-build` and the test entries `workspace`, `schema-stale`, `ui-unit`, `ui-types` and `parity` (decision run-phase-j.269, as decision run-phase-j.177 did for A5).
+The consumer-owned verification entries are the generated project's own entries in `template/sc-lint.toml`: the lint entries `fmt`, `clippy`, `view-build` and, only when `script_endpoints` is true, `pyright` (which runs `pyright --strict scripts/` on the generated Python scripts), and the test entries `workspace`, `schema-stale`, `ui-unit`, `ui-types`, `parity` and `scripts` (decision run-phase-j.269, as decision run-phase-j.177 did for A5; `scripts`, the generated pytest suite of the script endpoints, amended 2026-12-23 in phase-l; `pyright` amended 2026-12-24 in phase-l, owner ruling, Rand 2026-12-24: "Make sure python runs pyright (type checking) ... all examples must use it", ADR-RUN-0005 point 1).
 
 **MUST NOT statements:**
 
-- The `cargo-generate` template under `template/` MUST NOT contain lint configuration beyond the three REQ-RUN-0307 invocation declarations and the consumer-owned verification entries.
+- The `cargo-generate` template under `template/` MUST NOT contain lint configuration beyond the three REQ-RUN-0307 invocation declarations and the consumer-owned verification entries, including the `pyright` lint entry for the generated Python scripts.
 - The `cargo-generate` template under `template/` MUST NOT contain copied maintainer crate-boundary rules or manifests.
 - The `cargo-generate` template under `template/` MUST NOT contain `just` modules or imported `just` files.
 - The `cargo-generate` template under `template/` MUST NOT contain tooling that checks that the REST, MCP and CLI surfaces stay in step, such as snapshots of `openapi.json`, of the MCP `tools/list` result or of the clap command model, except the generated project's own `api_snapshots` test, `api_bless` example and `api-bless`/`api-check` recipes (phase-j intent A5, [ADR-RUN-0005](architecture.md) point 2).
@@ -3213,20 +3206,28 @@ comments and spacing are never a reason to split a file or to strip comments.
 
 ## NFR-RUN-0009: Library errors are values
 
-**2026-10-31 bounded amendment:** ADR-RUN-0017 explicitly permits the fixed
+**Status:** Active
+**Version:** 0.2.0
+**Last Updated:** 2026-12-23
+
+### Requirement Statement
+
+Amended 2026-12-23 in phase-l (ruling R10, [ADR-RUN-0034](architecture.md)):
+`sc-script` joins the scope and the error-enum table with `ScriptError`, and the
+obligations are restated as the labelled statements below. Version 0.2.0 is the
+first numbered version of this record.
+
+2026-10-31 bounded amendment: ADR-RUN-0017 explicitly permits the fixed
 Noop fallback literal invariant under exact types 1.5.0 and the foreign
 CanonicalLog::emit EventError signature. It also defines application-only
 try_log unwind containment and its abort/hook limits. This is the only named
 exception to the otherwise absolute banned-construct rule below.
 
-**Status:** Active  
-
-### Requirement Statement
-
 This item is the single owner of the error rule and the panic rule for the
 public API of the library crates `sc-config`, `sc-transport`,
 `sc-command`, `sc-runtime`, and, from the 2026-10-25 amendment,
-`sc-runtime-db-sqlite` and `sc-cron`. Each crate's own non-functional requirement
+`sc-runtime-db-sqlite` and `sc-cron`, and, from the 2026-12-23 phase-l
+amendment, `sc-script`. Each crate's own non-functional requirement
 references this item and adds only strictness specific to that crate. The
 decision is recorded in [ADR-RUN-0006](architecture.md).
 
@@ -3257,6 +3258,7 @@ owned by that crate, with one enum per crate:
 | `sc-runtime` | `RuntimeError` |
 | `sc-runtime-db-sqlite` | `SqliteWriterError` |
 | `sc-cron` | `CronError` |
+| `sc-script` | `ScriptError` |
 | `sc-command` | undecided; see the OPEN below |
 
 A public API MUST NOT return an opaque error type such as `anyhow::Error` or
@@ -3279,16 +3281,26 @@ envelope, carrying a stable `code` and the other keys defined by
 are those of [REQ-RUN-0203](requirements.md) (REST, MCP and CLI `--json`
 return the same envelope); they are not repeated here.
 
-**OPEN:** whether `sc-command` needs an error enum of its own is not decided.
+Open question: whether `sc-command` needs an error enum of its own is not decided.
 Its one fallible public function known so far is `into_mcp`, which is covered
 by the exception above.  
-**OPEN:** whether a response the framework produces before any service
+Open question: whether a response the framework produces before any service
 function runs is an envelope is not decided
 ([REQ-RUN-0203](requirements.md) owns the question). Such responses are: an
 `axum` response for an unknown route, an `axum` rejection of a body that
 fails to deserialise, and an `rmcp` protocol error, which reaches the MCP
 client as `Err(McpError)`. Nothing in this item asserts that they are
 `OpError` values.
+
+**MUST NOT statements:**
+
+- Code reachable from a public function of a scoped library crate MUST NOT use a banned panic construct.
+- A public function of a scoped library crate MUST NOT return an opaque error type.
+
+**MUST statements:**
+
+- Every public function of a scoped library crate that can fail with an error the crate originates MUST return `Result<T, E>`, where `E` is that crate's enum in the error-enum table.
+- A service function error that crosses a process boundary MUST reach the client as an `OpError` inside the envelope.
 
 ### Rationale
 
@@ -3307,10 +3319,10 @@ into four different lists of banned constructs.
 2. Review of `crates/*/src` finds no `[]` index expression on a slice, `Vec`,
    string or map that is reachable from a public function and can panic;
    `get` or pattern matching is used.
-3. Inspection of the public API of `sc-config`, `sc-transport` and
-   `sc-runtime`: every fallible public function returns `Result<_, E>` with
-   `E` equal to `ConfigError`, `TransportError` and `RuntimeError`
-   respectively.
+3. Inspection of the public API of `sc-config`, `sc-transport`,
+   `sc-runtime` and `sc-script`: every fallible public function returns
+   `Result<_, E>` with `E` equal to `ConfigError`, `TransportError`,
+   `RuntimeError` and `ScriptError` respectively.
 4. Inspection of the public API of `sc-command`: the only public signatures
    that name an error type not defined in `sc-command` are
    `IntoMcp::into_mcp` (returning `McpError`) and the infallible
@@ -3331,8 +3343,6 @@ into four different lists of banned constructs.
    [NFR-CMD-0003](sc-command/requirements.md),
    [NFR-RT-0004](sc-runtime/requirements.md)) references this item and does
    not restate a different list of banned constructs or a weaker rule.
-
----
 
 ## NFR-RUN-0101: Release benchmark thresholds
 
@@ -3411,3 +3421,220 @@ Phase-h removes code overall; the budgets keep each crate at its approved size (
 
 - [ ] A pull request one line over budget fails.
 - [ ] A pull request at exactly the budget passes.
+
+## REQ-RUN-0385: The script_endpoints template answer generates Monty and Python script endpoint examples
+
+**Status:** Proposed
+**Version:** 0.4.0
+**Created:** 2026-12-23
+**Last Updated:** 2026-12-24
+**Owner:** pyr
+
+### Requirement Statement
+
+**MUST statements:**
+
+- The template MUST offer the answer `script_endpoints` with the default `true`.
+- When `script_endpoints` is `true`, the generated project MUST contain one script endpoint example for each script kind.
+- When `db` is `sqlite`, `sqlite-postgres` or `sqlite-mysql`, the Python script endpoint example MUST run SQL on `conn`, a Python `sqlite3` connection to the SQLite database.
+- When `db` is not `none`, the Monty script endpoint example MUST call an app host function that reads the store.
+
+### Rationale
+
+The owner accepted the template answer: "10. yes" (ANC-016). Monty is the preferred kind and needs solid examples: "We will want to use monty for end user as much as possible due to performance and memory and startup times.  make sure it is a first class citizen and we have solid monty examples." (ANC-018). Every example is delivered for both kinds: "Keep Monty-Python parity in anchors" (ANC-020). A project generated with `db` set to `none` has no store, so its examples keep only the config read and the logging that REQ-RUN-0387 requires.
+
+Amended 2026-12-23 in phase-l (architect ruling R8): the store CRUD operation and the named custom query are generated only when `db` is not `none`; the config read is generated always.
+
+Amended 2026-12-24 by architect ruling (pyr, 2026-12-24) under the owner's principle (Rand, 2026-12-24: "you don't need to write wrappers for everything. you act like this is a plug-in." and "the more code you write, the more restrictions you add and the less flexable/usable the resulting product is."): the statement that each example reads a config value through `ScriptHost` is dropped. sc-script has no `ScriptHost`; the example receives the application's config and logger as app objects, which REQ-SCR-0009 requires. The statement that each example calls the script store operations is replaced, because sc-script has no store operations: the Python example runs SQL on the `conn` it receives (REQ-SCR-0016), and the Monty example calls an app host function that reads the store (REQ-SCR-0015). Amended 2026-12-24 (architect ruling pyr, plan gate run-phase-l.48): the Python example's SQL is SQLite only, on a Python `sqlite3` driver connection; Postgres and MySQL read-only roles are documented, not tested (REQ-SCR-0016).
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] Generating with default answers yields a project with a Monty script endpoint example and a Python script endpoint example.
+- [ ] With a `db` that includes SQLite, the Python script endpoint example runs a SQL statement on its `sqlite3` `conn` and returns its rows; with a `db` other than `none`, the Monty script endpoint example calls an app host function that reads the store and returns its value.
+- [ ] With `db` set to `none`, each script endpoint example reads a config value, makes no store call, and the generated project builds and passes its tests.
+
+## REQ-RUN-0386: The python_wheel template answer generates a consumer pyo3 wheel crate
+
+**Status:** Proposed
+**Version:** 0.1.0
+**Created:** 2026-12-23
+**Last Updated:** 2026-12-23
+**Owner:** pyr
+
+### Requirement Statement
+
+**MUST statements:**
+
+- The template MUST offer the answer `python_wheel` with the default `false`.
+- The template MUST reject `python_wheel` set to `true` when `script_endpoints` is `false`.
+- When `python_wheel` is `true`, a Python script endpoint of the generated project MUST be able to import the wheel crate after `uv sync`.
+
+**MUST NOT statements:**
+
+- When `python_wheel` is `false`, the generated project MUST NOT contain any file that references maturin.
+
+### Rationale
+
+Deferred 2026-12-24 (phase l embeds Python; the pyo3 wheel option returns in a later phase, sprint wh deferred). The owner approved both a Python helper and a consumer wheel: "we can do both in mvp if it doesn't take a lot of additional work" (ANC-010). The wheel lets Python scripts call Rust functions the consumer has ported, in line with "based on testing/requirements/performance, they will then rewrite the performance critical methods in rust." (ANC-007). It is opt-in so projects without it carry no native build dependency.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] Generating with default answers yields no wheel crate and no file that mentions maturin.
+- [ ] Generating with `script_endpoints` `false` and `python_wheel` `true` fails with an error naming `python_wheel`.
+- [ ] With `python_wheel` `true`, `uv sync` in the scripts directory builds the wheel crate, and a Python script endpoint imports it and calls one of its Rust functions.
+
+## REQ-RUN-0387: Generated script endpoint examples log through sc-observability and ship passing tests
+
+**Status:** Proposed
+**Version:** 0.2.0
+**Created:** 2026-12-23
+**Last Updated:** 2026-12-24
+**Owner:** pyr
+
+### Requirement Statement
+
+**MUST statements:**
+
+- Each script endpoint example MUST write a log record through the logger the application passes to it.
+- The generated project MUST include the script example tests for each script endpoint example.
+- The script example tests MUST pass in a newly generated project.
+
+### Rationale
+
+Easy test support is an MVP goal: "and setting up easy test support is a mvp goal." (ANC-006). The owner asked for a logging example: "we already have atm and sc-compose support for monty.  make sure we have a logging example w/ sc-observability using monty." (ANC-019). Both kinds get the same aids: "Keep Monty-Python parity in anchors" (ANC-020). Amended 2026-12-24 by architect ruling (pyr, 2026-12-24) under the owner's principle (Rand, 2026-12-24: "you don't need to write wrappers for everything. you act like this is a plug-in." and "the more code you write, the more restrictions you add and the less flexable/usable the resulting product is."): sc-script has no log API. The application passes its own sc-observability logger to a Python example as an app object (REQ-SCR-0009) and to a Monty example as an app host function (REQ-SCR-0015), and the example logs through it. REQ-SCR-0009 covers only the Python example's objects, so this statement is kept for both kinds. The acceptance criteria drop the Rust contract test (`sc_script::testing` is withdrawn with REQ-SCR-0010) and run pytest without uv (REQ-SCR-0008).
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] Calling each script endpoint example emits a log record through the application's sc-observability logger that the application passed to it.
+- [ ] The generated project contains a Monty test and a pytest test for the script endpoint examples, and no test uses `sc_script::testing`.
+- [ ] `cargo test`, and pytest run without uv, pass in a project generated with default answers.
+
+## REQ-RUN-0388: Root `Justfile` defines `lint`, `test` and `new`
+
+**Status:** Proposed
+**Version:** 0.1.0
+**Created:** 2026-12-23
+**Last Updated:** 2026-12-23
+**Owner:** pyr
+
+### Requirement Statement
+
+Split from [REQ-RUN-0004](requirements.md) on 2026-12-23 in phase-l (ruling
+pyr B). The file is `Justfile` (capital J) at the root of the
+`randlee/sc-runtime` repository, the name `sc-lint init --just` writes. The root recipe list is `lint`,
+`test` and `new`.
+
+**MUST statements:**
+
+- The root `Justfile` MUST define every recipe of the root recipe list.
+- The first line of the root `Justfile` MUST be the header that `sc-lint init --just` writes.
+- `just new <dest>` MUST run `scripts/new_project.py` with `<dest>` as the destination directory.
+- `just new` MUST pass every argument after `<dest>` to `scripts/new_project.py` unchanged.
+
+### Rationale
+
+Every SC repository exposes the same base `just` commands so that agents, CI
+and people need no per-repository knowledge. Passing further arguments (for
+example `--var-file <answers.json>` or `--prefill <json>`) unchanged keeps the
+driver's interface the only generation interface.
+
+### Success Criteria
+
+1. `just --list` at the repository root shows `lint`, `test` and `new`.
+2. The first line of `Justfile` is the sc-lint init header.
+3. `just new <dest> --var-file wizard/fixtures/sqlite-mcp.json` invokes
+   `scripts/new_project.py` with that destination and that `--var-file`
+   argument (check by inspecting the recipe body).
+
+---
+
+## REQ-RUN-0389: Root `just lint` runs every static check
+
+**Status:** Proposed
+**Version:** 0.1.0
+**Created:** 2026-12-23
+**Last Updated:** 2026-12-23
+**Owner:** pyr
+
+### Requirement Statement
+
+Split from [REQ-RUN-0004](requirements.md) on 2026-12-23 in phase-l (ruling
+pyr B).
+
+`just lint` with no profile runs the sc-lint full profile through
+`.sc-lint/bootstrap.py` and `sc-lint.toml`: `sc-lint lint sc-boundary` (the
+`boundary` lint), line-counts, `cargo fmt --all -- --check`,
+and
+`cargo clippy --workspace --all-targets -- -D warnings`. `just lint gates` is the early profile of boundary plus
+line-counts. The line-counts key is `[line_counts] max_production_lines`.
+`template/**/*.rs` is not configured.
+
+**MUST statements:**
+
+- `just lint` at the repository root MUST fail when a non-test file under `crates/*/src` has more than 1000 source lines, not counting blank and comment-only lines ([NFR-RUN-0008](requirements.md)).
+- `just lint` MUST exit non-zero when any check of the sc-lint full profile fails.
+
+### Rationale
+
+One recipe runs every static check, so a green local `just lint` predicts a
+green CI lint. The `sc-lint-boundary` check that `just lint` runs is owned by
+[REQ-RUN-0383](staging/REQ-RUN-0383/requirements.md) statement 1 and is not restated here.
+The former `cargo clippy -p sc-cron --all-targets --features monty` step was
+removed on 2026-12-23 as stale: sc-cron has no `monty` feature
+([REQ-CRON-0112](sc-cron/requirements.md)). The clippy step no longer excludes sc-cron, matching the root
+`sc-lint.toml` (amended 2026-12-23).
+
+### Success Criteria
+
+1. `just lint` exits 0 on a clean checkout of the default branch.
+2. A boundary violation, a formatting error, a clippy warning, or a non-test
+   file under `crates/*/src` of 1001 source lines each makes `just lint` exit
+   non-zero.
+
+---
+
+## REQ-RUN-0390: CI lints, tests and generates only through the root recipes
+
+**Status:** Proposed
+**Version:** 0.1.0
+**Created:** 2026-12-23
+**Last Updated:** 2026-12-23
+**Owner:** pyr
+
+### Requirement Statement
+
+Split from [REQ-RUN-0004](requirements.md) on 2026-12-23 in phase-l (ruling
+pyr B). There is exactly one recorded exception: the job required by
+[REQ-RUN-0306](requirements.md), which proves that plain `cargo generate`
+works without the driver, and therefore runs `cargo generate --path template ...`
+and `cargo build --workspace` directly.
+
+**MUST statements:**
+
+- Each step in `.github/workflows/` that lints, tests or generates MUST be a `just lint`, `just test` or `just new` invocation, except the steps of the REQ-RUN-0306 job.
+- A workflow under `.github/workflows/` MUST run `just lint` at the repository root on every pull request.
+- A workflow under `.github/workflows/` MUST run `just test` at the repository root on every pull request.
+
+### Rationale
+
+Routing CI through the same recipes people run means a green local
+`just lint` and `just test` predicts a green CI run; calling `cargo`,
+`python` or a lint tool directly in CI would let the two drift.
+
+### Success Criteria
+
+1. Inspect every file in `.github/workflows/`: each lint, test or generate
+   step is a `just lint`, `just test` or `just new` invocation, except the
+   steps of the one plain-`cargo generate` job of
+   [REQ-RUN-0306](requirements.md).
+2. One workflow file under `.github/workflows/` has a `pull_request` trigger
+   and steps running `just lint` and `just test` at the repository root, and
+   a pull request's check list shows a run of that workflow.
+
+---

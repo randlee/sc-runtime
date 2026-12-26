@@ -2,6 +2,7 @@
 
 import fnmatch
 import json
+import shutil
 import tempfile
 import tomllib
 import unittest
@@ -80,7 +81,7 @@ class LiquidTests(unittest.TestCase):
         )
         self.assertEqual(
             cargo["template"]["ignore"],
-            ["Cargo.lock", "config/cron.schema.json"],
+            ["Cargo.lock", "config/cron.schema.json", "tools/bin"],
         )
 
     def test_exclusions_do_not_copy_liquid_without_rendering(self):
@@ -98,6 +99,36 @@ class LiquidTests(unittest.TestCase):
                 relative = path.relative_to(template).as_posix()
                 with self.subTest(pattern=pattern, path=relative):
                     self.assertEqual(remaining_liquid(path, relative), [])
+
+    def test_installed_binary_in_template_tools_bin_is_not_rendered(self):
+        with tempfile.TemporaryDirectory(prefix="runtime-tools-bin-ignore-") as tmp:
+            base = Path(tmp)
+            source = base / "source"
+            source.mkdir()
+            shutil.copytree(
+                ROOT / "template",
+                source / "template",
+                ignore=shutil.ignore_patterns(
+                    "target", "node_modules", "__pycache__", "dist"
+                ),
+            )
+            binary = source / "template" / "tools" / "bin" / "tbls"
+            binary.parent.mkdir(parents=True, exist_ok=True)
+            binary.write_bytes(b"\x00\xff{{invalid-liquid-bytes}}")
+
+            fixture = ROOT / "wizard" / "fixtures" / "sqlite-no-mcp.json"
+            answers = driver.validate(
+                driver.load_schema(ROOT),
+                json.loads(fixture.read_text(encoding="utf-8")),
+            )
+            values = driver.write_values(answers)
+            destination = base / "generated"
+            try:
+                cargo_generate(source, destination, "tools-bin-ignore-probe", values)
+            finally:
+                values.unlink()
+
+            self.assertFalse((destination / "tools" / "bin").exists())
 
     def test_all_fixture_outputs_render_liquid_outside_deliberately_raw_files(self):
         schema = driver.load_schema(ROOT)

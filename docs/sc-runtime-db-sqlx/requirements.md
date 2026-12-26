@@ -1,6 +1,6 @@
 # sc-runtime-db-sqlx Requirements
 
-**Status:** REQ-DBSX-0001 is Active (phase-h); REQ-DBSX-0002 and NFR-DBSX-0001 are Proposed; REQ-DBSX-0003 is Deprecated. Decisions: [ADR-RUN-0023](../architecture.md) and [ADR-RUN-0026](../architecture.md). Amended 2026-12-07 to the phase-h storage design (owner ruling): the adapters implement the `sc-storage` traits `Reader<T>`, `Writer<T>` and `Transactional`.
+**Status:** REQ-DBSX-0001 is Active (phase-h); REQ-DBSX-0002, REQ-DBSX-0004 (phase-l) and NFR-DBSX-0001 are Proposed; REQ-DBSX-0003 and REQ-DBSX-0005 are Deprecated. Decisions: [ADR-RUN-0023](../architecture.md) and [ADR-RUN-0026](../architecture.md). Amended 2026-12-07 to the phase-h storage design (owner ruling): the adapters implement the `sc-storage` traits `Reader<T>`, `Writer<T>` and `Transactional`.
 
 <!-- Statuses are tracked per record below. -->
 
@@ -195,3 +195,91 @@ atm-core has no Postgres or MySQL measurement to match. The existing generated s
 
 - ADR-RUN-0023
 - ADR-RUN-0015
+
+## REQ-DBSX-0004: Raw SQL runs on the sqlx transaction handle
+
+**Status:** Proposed
+**Version:** 0.2.0
+**Created:** 2026-12-23
+**Last Updated:** 2026-12-24
+**Owner:** pyr
+
+### Requirement Statement
+
+**MUST statements:**
+
+- The transaction handle of each sqlx adapter MUST return the result rows of a raw SQL read run with positional parameters.
+- The transaction handle of each sqlx adapter MUST return the affected row count of a raw SQL write run with positional parameters.
+- One transaction outcome MUST apply to both the raw SQL statements and the typed writes made through the same transaction handle.
+
+**MUST NOT statements:**
+
+- The transaction handle of each sqlx adapter MUST NOT interpolate parameter values into the raw SQL text.
+
+### Rationale
+
+Owner ruling R16 (pyr, 2026-12-23). The consumer is application Rust code; scripts use their own driver connection (ADR-RUN-0034 point 7). ANC-011, Rand: "we need to be able to insert custom queries into the same pipeline.  important detail for rapid prototyping". REQ-DBSQ-0101 gives SQLite this on its `Tx`; this record gives Postgres and MySQL the same, through the sqlx executor on the open transaction, by implementing the `SqlReader`/`SqlWriter` pair of `sc-storage` (ADR-RUN-0026 as amended 2026-12-24), so raw SQL steps and typed `sc-storage` steps share one transaction. The adapter may rerun the transaction closure after a write conflict (REQ-STO-0104, ADR-RUN-0026), so a closure that mixes raw and typed steps keeps no effects outside the handle. Amended 2026-12-24 (architect ruling, pyr, plan gate run-phase-l.32): the script justification (REQ-SCR-0002) is dropped.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] On Postgres, a transaction that makes a typed insert and a raw SQL update of the inserted row and returns `Ok` commits both.
+- [ ] On MySQL, a transaction that makes a typed insert and a raw SQL update of the inserted row and returns `Ok` commits both.
+- [ ] On each engine, a transaction that makes a typed insert and a raw SQL update and then returns `Err` leaves neither change.
+- [ ] On each engine, a parameter containing `'; DROP TABLE x; --` is stored as text.
+- [ ] On Postgres, a raw SQL `SELECT` with a `$1` parameter, run on the transaction handle, returns the expected rows.
+- [ ] On MySQL, a raw SQL `SELECT` with a `?` parameter, run on the transaction handle, returns the expected rows.
+- [ ] On Postgres, a raw SQL `UPDATE` of N rows, run on the transaction handle, returns an affected row count of N.
+- [ ] On MySQL, a raw SQL `UPDATE` of N rows, run on the transaction handle, returns an affected row count of N.
+
+### Related Documents
+
+**Requirements:**
+
+- REQ-DBSQ-0101
+- REQ-STO-0104
+
+**Architecture Decisions:**
+
+- ADR-RUN-0026
+
+## REQ-DBSX-0005: The sqlx adapters open read-only transactions that the database enforces
+
+**Status:** Deprecated
+**Version:** 0.3.0
+**Created:** 2026-12-24
+**Last Updated:** 2026-12-24
+**Owner:** pyr
+
+### Requirement Statement
+
+**MUST statements:**
+
+- On Postgres, the sqlx adapter MUST start each read-only transaction with `SET TRANSACTION READ ONLY`.
+- On MySQL, the sqlx adapter MUST start each read-only transaction with `START TRANSACTION READ ONLY`.
+- The transaction handle of a read-only transaction MUST return the result rows of a raw SQL read.
+- The sqlx adapter MUST refuse a raw SQL statement from a script that is a guarded statement before it reaches the server.
+
+### Rationale
+
+Deprecated 2026-12-24 by the owner's recut 2 (Rand: "you only need to define the calling api for monty. this is overspecified."): the sqlx read-only transaction mode and the SQL statement guard are dropped; read-only is enforced by a read-only connection instead (REQ-SCR-0011). The statements below are kept for history and are not phase-l obligations.
+
+Amended 2026-12-24 (owner, embedded Python): owner ruling 6 (Rand, 2026-12-24): raw SQL runs on all three engines in phase l, and the sqlx adapter gains a read-only transaction mode for readers. Ruling 2: read-only is enforced by the database, not by parsing SQL, so a Python reader handle (REQ-SCR-0011) runs in a read-only transaction and Postgres or MySQL itself refuses any write made in it. SQLite gets the same through its read-only raw read (REQ-DBSQ-0101). The raw SQL methods are REQ-DBSX-0004; this record adds only the read-only mode. Split from REQ-DBSX-0004 on 2026-12-24. Amended 2026-12-24 (architect, pyr, plan critical review run-phase-l-ph-s4-c3): raw SQL from scripts refuses transaction-control and session statements, and on MySQL implicit-commit statements, before they reach the server, mirroring the SQLite `raw_guard` authorizer (REQ-DBSQ-0101), so a script can bypass neither the read-only mode nor transaction atomicity (ADR-RUN-0034 point 17).
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] On Postgres, a raw SQL `UPDATE` run in a read-only transaction fails with Postgres's read-only transaction error and changes no row.
+- [ ] On MySQL, a raw SQL `UPDATE` run in a read-only transaction fails with MySQL's read-only transaction error and changes no row.
+- [ ] On each engine, a raw SQL `SELECT` run in a read-only transaction returns the expected rows.
+- [ ] On Postgres, a script's `COMMIT`, `SET TRANSACTION READ WRITE` and `SET search_path` are refused without being sent; on MySQL, the same and a `CREATE TABLE` (implicit commit) are refused without being sent.
+
+### Related Documents
+
+**Requirements:**
+
+- REQ-DBSX-0004
+- REQ-DBSQ-0101
+- REQ-SCR-0011

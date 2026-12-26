@@ -1,6 +1,6 @@
 //! REST, MCP, and CLI against one fixture. This file is omitted when mcp is off.
 
-use cli::APP_NAME;
+use {{project-name | replace: "-", "_"}}_cli::APP_NAME;
 use hexide_testing::await_guarded;
 use sc_runtime::DaemonConfig;
 use sc_runtime::testing::DaemonFixture;
@@ -18,6 +18,37 @@ async fn exercise() {
         daemon::composition::wire(sc_runtime::Daemon::builder(&app, &fixture_config()).stores(
             || async {
                 let stores = open_temp().await?;
+                #[cfg(feature = "scripts")]
+                let scripts = {
+                    let config: Value =
+                        serde_json::from_str(include_str!("../../../config/default.json"))
+                            .map_err(|error| {
+                                sc_runtime::RuntimeError::stores_failed(
+                                    "SCRIPT.CONFIG",
+                                    error.to_string(),
+                                    "check fixture config",
+                                    None,
+                                )
+                            })?;
+                    let mut config = config["scripts"].clone();
+                    config["directory"] = json!(
+                        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../scripts")
+                    );
+                    let logger = std::sync::Arc::new(
+                        sc_command::observability::NoopCanonicalLog::named_or_default(APP_NAME),
+                    );
+                    let scripts = daemon::scripts::app(&stores, config, logger, None)
+                        .and_then(daemon::scripts::build)
+                        .map_err(|error| {
+                            sc_runtime::RuntimeError::stores_failed(
+                                "SCRIPT.STARTUP",
+                                error.to_string(),
+                                "check fixture scripts",
+                                None,
+                            )
+                        })?;
+                    std::sync::Arc::new(scripts)
+                };
                 #[cfg(feature = "cron")]
                 let cron = daemon::cron::open(
                     &Value::Null,
@@ -28,6 +59,8 @@ async fn exercise() {
                 )?;
                 daemon::composition::RuntimeStores::new(
                     stores,
+                    #[cfg(feature = "scripts")]
+                    scripts,
                     #[cfg(feature = "cron")]
                     Some(cron),
                 )
@@ -65,6 +98,28 @@ async fn exercise() {
     .await;
     assert_eq!(rest_get, mcp_get);
     assert_eq!(rest_get, cli_get);
+
+    #[cfg(feature = "scripts")]
+    let examples: &[&str] = &[
+        "monty_example",
+        #[cfg(feature = "python")]
+        "python_example",
+    ];
+    #[cfg(feature = "scripts")]
+    for &name in examples {
+        let path = format!("/ops/script.{name}");
+        let http = rest(&fixture, &path, json!({"name":"Ada"})).await;
+        let mcp = mcp_call(&fixture, &format!("script_{name}"), json!({"name":"Ada"})).await;
+        let cli = cli_json(
+            &endpoint,
+            &["script".into(), name.into(), "--name".into(), "Ada".into()],
+        )
+        .await;
+        assert_eq!(http["ok"], true, "{http}");
+        assert_eq!(http, mcp);
+        assert_eq!(http, cli);
+        assert_eq!(http["data"]["count"], 7);
+    }
 
     let missing = json!({ "id": "missing-widget-id" });
     let rest_missing = rest(&fixture, "/ops/widget.get", missing.clone()).await;
@@ -205,7 +260,16 @@ async fn exercise() {
     {
         let mut listed = names;
         listed.sort();
-        let expected = ["widget_create", "widget_get"];
+        let expected = vec!["widget_create", "widget_get"];
+        #[cfg(feature = "scripts")]
+        let expected = [
+            "script_monty_example",
+            #[cfg(feature = "python")]
+            "script_python_example",
+        ]
+        .into_iter()
+        .chain(expected)
+        .collect::<Vec<_>>();
         #[cfg(feature = "cron")]
         let expected = [
             "cron_add",
@@ -220,7 +284,7 @@ async fn exercise() {
         .collect::<Vec<_>>();
         assert_eq!(listed, expected);
         assert!(
-            cli::parse(&[
+            {{project-name | replace: "-", "_"}}_cli::parse(&[
                 "delete".into(),
                 "row".into(),
                 "widgets".into(),
@@ -230,7 +294,7 @@ async fn exercise() {
             "delete row is registered"
         );
         assert!(
-            cli::parse(&[
+            {{project-name | replace: "-", "_"}}_cli::parse(&[
                 "widget".into(),
                 "delete".into(),
                 "--id".into(),
@@ -278,12 +342,14 @@ async fn rest(fixture: &DaemonFixture, path: &str, body: Value) -> Value {
 async fn cli_json(endpoint: &str, tail: &[String]) -> Value {
     let mut args = vec!["--json".into(), "--endpoint".into(), endpoint.to_owned()];
     args.extend(tail.iter().cloned());
-    match cli::parse(&args) {
-        Ok(cli::Command::Op(operation)) => {
-            let (_code, text) = cli::execute(operation).await;
+    match {{project-name | replace: "-", "_"}}_cli::parse(&args) {
+        Ok({{project-name | replace: "-", "_"}}_cli::Command::Op(operation)) => {
+            let (_code, text) = {{project-name | replace: "-", "_"}}_cli::execute(operation).await;
             serde_json::from_str(&text).expect("cli json")
         }
-        Ok(cli::Command::DaemonStart { .. }) => panic!("expected a report-only operation"),
+        Ok({{project-name | replace: "-", "_"}}_cli::Command::DaemonStart { .. }) => {
+            panic!("expected a report-only operation")
+        }
         Err(error) => serde_json::to_value(error.input_envelope().expect("input failure envelope"))
             .expect("serialize input failure"),
     }

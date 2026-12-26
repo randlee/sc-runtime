@@ -1,0 +1,55 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d:  <urn:judge-jev:definition:> .
+@prefix a:  <urn:judge-jev:attachment:> .
+
+d:phl-scaffold a jj:Definition ; jj:term "scaffold" ; jj:text "The files the sc-runtime template generates for a new consumer project when its script_endpoints answer is true." ; jj:source "docs/plans/phase-l/anchors.json" ; jj:attachedTo a:phl-scaffold-req-scr-0009 .
+a:phl-scaffold-req-scr-0009 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-SCR-0009> .
+d:phl-sc-runtime a jj:Definition ; jj:term "`sc_runtime`" ; jj:text "A pure-Python package, with no compiled extension, that Python script endpoints import to call the host." ; jj:source "docs/plans/phase-l/anchors.json" .
+d:phl-scripthost a jj:Definition ; jj:term "`ScriptHost`" ; jj:text "The one Rust trait of the sc-script crate that lists the operations a Monty or Python script endpoint may call on the host: store CRUD, named custom queries, config get and set, and logging." ; jj:source "docs/plans/phase-l/anchors.json" ; jj:attachedTo a:phl-scripthost-req-scr-0010 .
+a:phl-scripthost-req-scr-0010 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-SCR-0010> .
+d:phl-fake-host a jj:Definition ; jj:term "fake host" ; jj:text "A Python object that answers every `ScriptHost` operation from in-memory state, and each custom query with the result the test set for it, so a script endpoint runs in a test without the daemon." ; jj:source "docs/plans/phase-l/anchors.json" .
+d:phl-sc-script-testing a jj:Definition ; jj:term "`sc_script::testing`" ; jj:text "The Rust module of the sc-script crate that provides contract-test helpers for script endpoints." ; jj:source "docs/plans/phase-l/anchors.json" ; jj:attachedTo a:phl-sc-script-testing-req-scr-0010 .
+a:phl-sc-script-testing-req-scr-0010 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-SCR-0010> .
+d:phl-in-memory-host a jj:Definition ; jj:term "in-memory host" ; jj:text "A `ScriptHost` implementation in `sc_script::testing` that keeps stores, config and log records in memory for tests and answers each custom query with the result the test set for it." ; jj:source "docs/plans/phase-l/anchors.json" ; jj:attachedTo a:phl-in-memory-host-req-scr-0010 .
+a:phl-in-memory-host-req-scr-0010 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-SCR-0010> .
+d:phl-sc-script-crate a jj:Definition ; jj:term "sc-script crate" ; jj:text "The sc-runtime crate that registers Monty and Python script endpoints and defines `ScriptHost`." ; jj:source "docs/plans/phase-l/anchors.json" ; jj:attachedTo a:phl-sc-script-crate-req-scr-0010 .
+a:phl-sc-script-crate-req-scr-0010 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-SCR-0010> .
+d:phl-rust-endpoint a jj:Definition ; jj:term "Rust endpoint" ; jj:text "A command endpoint whose handler is Rust code registered through sc_command::Ops::add." ; jj:source "docs/plans/phase-l/anchors.json" ; jj:attachedTo a:phl-rust-endpoint-req-scr-0010 .
+a:phl-rust-endpoint-req-scr-0010 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-SCR-0010> .
+d:phl-contract-test a jj:Definition ; jj:term "contract test" ; jj:text "A test that calls an endpoint by name with a request value and checks the response value and host effects." ; jj:source "docs/plans/phase-l/anchors.json" ; jj:attachedTo a:phl-contract-test-req-scr-0010 .
+a:phl-contract-test-req-scr-0010 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-SCR-0010> .
+
+d:phl-example-endpoint a jj:Definition ; jj:term "script endpoint example" ; jj:text "A script endpoint that the template generates as a working sample for the consumer; it is separate from the worked example of the Rust operation path." ; jj:source "docs/plans/phase-l/anchors.json" ; jj:attachedTo a:phl-example-endpoint-req-run-0385, a:phl-example-endpoint-req-run-0387 .
+a:phl-example-endpoint-req-run-0385 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0385> .
+a:phl-example-endpoint-req-run-0387 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0387> .
+d:phl-example-operations a jj:Definition ; jj:term "script store operations" ; jj:text "One store CRUD operation and one named custom query, each made through `ScriptHost`." ; jj:source "docs/plans/phase-l/anchors.json" ; jj:attachedTo a:phl-example-operations-req-run-0385 .
+a:phl-example-operations-req-run-0385 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0385> .
+d:phl-script-endpoints a jj:Definition ; jj:term "`script_endpoints`" ; jj:text "The template answer that selects whether the generated project includes script endpoint support." ; jj:source "docs/plans/phase-l/anchors.json" ; jj:attachedTo a:phl-script-endpoints-req-run-0385, a:phl-script-endpoints-req-run-0386 .
+a:phl-script-endpoints-req-run-0385 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0385> .
+a:phl-script-endpoints-req-run-0386 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0386> .
+d:phl-python-wheel a jj:Definition ; jj:term "`python_wheel`" ; jj:text "The template answer that selects whether the generated project includes the wheel crate." ; jj:source "docs/plans/phase-l/anchors.json" ; jj:attachedTo a:phl-python-wheel-req-run-0386 .
+a:phl-python-wheel-req-run-0386 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0386> .
+d:phl-wheel-crate a jj:Definition ; jj:term "wheel crate" ; jj:text "A Rust crate in the generated project, built with pyo3 and maturin, that exposes the consumer's Rust functions as a Python module." ; jj:source "docs/plans/phase-l/anchors.json" ; jj:attachedTo a:phl-wheel-crate-req-run-0386 .
+a:phl-wheel-crate-req-run-0386 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0386> .
+d:phl-sc-observability a jj:Definition ; jj:term "sc-observability" ; jj:text "The sc-runtime logging crate through which applications emit structured log records." ; jj:source "docs/plans/phase-l/anchors.json" ; jj:attachedTo a:phl-sc-observability-req-run-0387 .
+a:phl-sc-observability-req-run-0387 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0387> .
+d:phl-example-tests a jj:Definition ; jj:term "script example tests" ; jj:text "For each script endpoint example: a Monty or pytest test of its script, and a Rust contract test using `sc_script::testing`." ; jj:source "docs/plans/phase-l/anchors.json" ; jj:attachedTo a:phl-example-tests-req-run-0387 .
+a:phl-example-tests-req-run-0387 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0387> .
+<urn:judge-jev:attachment:phl-req-run-0401-6-req-run-0385> a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0401-6> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0385> .
+<urn:judge-jev:attachment:phl-req-run-0401-6-req-run-0386> a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0401-6> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0386> .
+<urn:judge-jev:attachment:phl-req-run-0401-6-req-run-0387> a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0401-6> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0387> .
+<urn:judge-jev:attachment:phl-req-run-0401-9-req-run-0385> a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0401-9> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0385> .
+<urn:judge-jev:attachment:phl-req-run-0401-9-req-run-0386> a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0401-9> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0386> .
+a:phl-scripthost-req-run-0385 a jj:Attachment ; jj:definition d:phl-scripthost ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0385> .
+a:phl-testing-req-run-0387 a jj:Attachment ; jj:definition d:phl-sc-script-testing ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0387> .
+d:phl-rust-operations a jj:Definition ; jj:term "Rust operations" ; jj:text "The operations of a generated project whose handlers are Rust service functions registered with one `ops.add` call of `sc-command`, including the script example operations." ; jj:source "docs/staging/REQ-RUN-0302/requirements.md" ; jj:attachedTo a:phl-rust-operations-req-run-0302 .
+a:phl-rust-operations-req-run-0302 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0302> .
+
+<urn:judge-jev:attachment:phl-l-script-endpoint-req-scr-0010> a jj:Attachment ; jj:definition <urn:judge-jev:definition:phl-scr:script-endpoint> ; jj:record <urn:raptor:repo:sc-runtime#REQ-SCR-0010> .
+<urn:judge-jev:attachment:phl-l-script-endpoint-req-run-0385> a jj:Attachment ; jj:definition <urn:judge-jev:definition:phl-scr:script-endpoint> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0385> .
+<urn:judge-jev:attachment:phl-l-script-endpoint-req-run-0387> a jj:Attachment ; jj:definition <urn:judge-jev:definition:phl-scr:script-endpoint> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0387> .
+<urn:judge-jev:attachment:phl-l-script-kind-req-run-0385> a jj:Attachment ; jj:definition <urn:judge-jev:definition:phl-scr:script-kind> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0385> .
+<urn:judge-jev:attachment:phl-l-python-script-endpoint-req-run-0386> a jj:Attachment ; jj:definition <urn:judge-jev:definition:scr:python-script-endpoint> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0386> .
+a:phl-db-req-run-0385 a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0303-db> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0385> .
+d:phl-script-example-ops a jj:Definition ; jj:term "script example operations" ; jj:text "The operations of a generated project that serve the Monty and Python script endpoint examples REQ-RUN-0385 requires; each is a Rust operation whose service function runs the example script." ; jj:source "docs/staging/REQ-RUN-0302/requirements.md" ; jj:attachedTo a:phl-script-example-ops-req-run-0302 .
+a:phl-script-example-ops-req-run-0302 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0302> .

@@ -1,0 +1,73 @@
+{
+  "reviewer": "hexide-bd-reviewer (normal, wave 3)",
+  "mode": "normal",
+  "scope": [
+    "bdafa9c monty-invoke invoke_value and tokio clock",
+    "16e21e9 pe",
+    "0dd8598 se",
+    "ph deferred, out of scope"
+  ],
+  "frozen_head": "fb49f64bd6c9e7c9a3d8d8b04cba02b22514e6c3",
+  "crates": [
+    {
+      "crate": "monty-invoke",
+      "lines": 574,
+      "limit": 480
+    },
+    {
+      "crate": "sc-script",
+      "lines": 457,
+      "limit": 820
+    }
+  ],
+  "findings": [
+    {
+      "id": "W3-1",
+      "severity": "important",
+      "location": "crates/sc-script/src/monty.rs:69",
+      "summary": "MontyRunner::run reads the source via spawn_blocking before any deadline is fixed; the deadline is fixed only inside invoke_value (line 83). The read isn't bounded by ep.timeout and isn't interrupted by cancel or shutdown (REQ-SCR-0012, ADR-RUN-0011). Fix: fix the deadline first, then wrap the read and the invoke together in timeout_at plus the cancel select.",
+      "net_line_delta": 4
+    },
+    {
+      "id": "W3-2",
+      "severity": "important",
+      "location": "crates/monty-invoke/src/async/mod.rs:36",
+      "summary": "The public MontyInvoker::invoke_value (any-JSON final value) and HostCtx.deadline becoming tokio::time::Instant aren't in any record; docs/monty-invoke/requirements.md:20,40-41 still say a final scalar returns BadOutput. Fix: add a REQ-MINV record for invoke_value and name the tokio clock in REQ-MINV-0006 (req-author, Jev pass, develop first).",
+      "net_line_delta": 8
+    },
+    {
+      "id": "W3-3",
+      "severity": "important",
+      "location": "crates/sc-script/src/python/mod.rs:111",
+      "summary": "PythonRunner::call (now + ep.timeout, then timeout_at; ADR-RUN-0011, REQ-SCR-0007) has no test; every timeout test drives call_until with a oneshot. Fix: one start_paused test with a gated script, 10s timeout, asserting Timeout and the slot still Busy (no real I/O under the paused clock).",
+      "net_line_delta": 25
+    },
+    {
+      "id": "W3-4",
+      "severity": "minor",
+      "location": "crates/sc-script/src/monty.rs:71",
+      "summary": "The ScriptError::Source map_err is written twice (JoinError and io error). Fix: flatten so one constructor remains.",
+      "net_line_delta": -5
+    },
+    {
+      "id": "W3-5",
+      "severity": "minor",
+      "location": "crates/sc-script/src/python/mod.rs:83",
+      "summary": "TryAcquireError::Closed => ShutDown is unreachable: the semaphore is never closed and PythonRunner has no shutdown. Fix: map every error to Busy.",
+      "net_line_delta": -4
+    },
+    {
+      "id": "W3-6",
+      "severity": "minor",
+      "location": "crates/sc-script/src/monty.rs:96",
+      "summary": "fn job and its unit test check a struct literal already exercised end to end; its MAX and ZERO rows are inputs invoke_value rejects. Fix: inline the Job literal and delete the test.",
+      "net_line_delta": -20
+    }
+  ],
+  "net_line_delta": 8,
+  "counts": {
+    "blocking": 0,
+    "important": 3,
+    "minor": 3
+  }
+}

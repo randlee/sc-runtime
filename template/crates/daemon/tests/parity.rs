@@ -79,7 +79,7 @@ async fn http_and_mcp_operation_envelopes_match() {
     );
     environment.insert(
         "SC_PARITY_MCP".to_owned(),
-        if daemon::MCP_ENABLED { "1" } else { "0" }.to_owned(),
+        if {{project-name | replace: "-", "_"}}_daemon::MCP_ENABLED { "1" } else { "0" }.to_owned(),
     );
     environment.insert(
         "SC_PARITY_HANG_GUARD_MS".to_owned(),
@@ -139,7 +139,7 @@ async fn http_and_mcp_operation_envelopes_match() {
             "case={case} response={response}"
         );
     }
-    if daemon::MCP_ENABLED {
+    if {{project-name | replace: "-", "_"}}_daemon::MCP_ENABLED {
         let mcp = result["mcp"].as_array().expect("MCP results");
         assert_eq!(http.len(), mcp.len());
         for (http, mcp) in http.iter().zip(mcp) {

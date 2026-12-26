@@ -14,17 +14,15 @@ const fn surfaces() -> Surfaces {
     }
 }
 
-/// Registers each enabled operation once and returns the native HTTP and MCP routers.
-///
-/// # Errors
-///
-/// Returns an operation error if the registration names conflict.
-pub fn build(
+pub fn build_with_scripts(
     stores: Stores,
+    #[cfg(feature = "scripts")] scripts: std::sync::Arc<service::scripts::Scripts>,
     #[cfg(feature = "cron")] cron: Option<crate::cron::Scheduler>,
 ) -> Result<Built<crate::Server>, OpError> {
     registrations(
         Binding::Live(stores),
+        #[cfg(feature = "scripts")]
+        Binding::Live(scripts),
         #[cfg(feature = "cron")]
         cron.map(Binding::Live),
     )
@@ -36,6 +34,8 @@ pub fn build(
 /// Returns an operation error if the registration names conflict.
 pub fn describe() -> Result<(utoipa::openapi::OpenApi, Vec<Value>), OpError> {
     let built = registrations(
+        Binding::Describe,
+        #[cfg(feature = "scripts")]
         Binding::Describe,
         #[cfg(feature = "cron")]
         Some(Binding::Describe),
@@ -86,6 +86,7 @@ macro_rules! bind {
 
 fn registrations(
     stores: Binding<Stores>,
+    #[cfg(feature = "scripts")] scripts: Binding<std::sync::Arc<service::scripts::Scripts>>,
     #[cfg(feature = "cron")] cron: Option<Binding<crate::cron::Scheduler>>,
 ) -> Result<Built<crate::Server>, OpError> {
     let mut ops = Ops::new();
@@ -124,6 +125,15 @@ fn registrations(
     if let Some(scheduler) = cron {
         register_cron(&mut ops, scheduler);
     }
+    #[cfg(feature = "scripts")]
+    crate::scripts::register(
+        &mut ops,
+        surfaces(),
+        match scripts {
+            Binding::Live(scripts) => Some(scripts),
+            Binding::Describe => None,
+        },
+    );
     let built = ops.build()?;
     #[cfg(feature = "mcp-app")]
     let built = {

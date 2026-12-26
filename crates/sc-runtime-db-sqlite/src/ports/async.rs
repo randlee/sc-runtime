@@ -4,7 +4,7 @@ use crate::{
     error::closed,
     reply::{ReplySlot, Sender},
 };
-use sc_storage::{Reader, Transactional, Tx, Writer};
+use sc_storage::{Reader, SqlReader, SqlWriter, Transactional, Tx, Writer};
 use std::sync::atomic::Ordering;
 use tokio::sync::oneshot;
 
@@ -175,5 +175,22 @@ mod contention_test {
                 .unwrap()
                 .is_some()
         );
+    }
+}
+
+#[cfg(test)]
+mod sql_trait_identity {
+    #[test]
+    fn sqlite_exports_the_storage_traits() {
+        fn reader<T: crate::SqlReader>() {
+            fn original<T: sc_storage::SqlReader>() {}
+            original::<T>();
+        }
+        fn writer<T: crate::SqlWriter>() {
+            fn original<T: sc_storage::SqlWriter>() {}
+            original::<T>();
+        }
+        reader::<super::SqliteTx>();
+        writer::<super::SqliteTx>();
     }
 }

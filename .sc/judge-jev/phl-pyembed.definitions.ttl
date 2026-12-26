@@ -1,0 +1,172 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d:  <urn:judge-jev:definition:phl-pyembed:> .
+@prefix a:  <urn:judge-jev:attachment:phl-pyembed:> .
+@prefix r:  <urn:raptor:repo:sc-runtime#> .
+
+d:python-script-call a jj:Definition ; jj:term "Python script call" ; jj:text "One script call of a script endpoint whose script is a Python script file." ; jj:source "owner rulings 2026-12-24 (embedded Python), ruling 1" ; jj:attachedTo a:psc-7, a:psc-15 .
+a:psc-7 a jj:Attachment ; jj:record r:REQ-SCR-0007 .
+a:psc-15 a jj:Attachment ; jj:record r:REQ-SCR-0015 .
+
+d:python-thread-pool a jj:Definition ; jj:term "Python thread pool" ; jj:text "The one set of blocking threads inside the daemon process on which sc-script runs Python scripts with CPython embedded through pyo3; its size is the configured Python thread pool size." ; jj:source "owner rulings 2026-12-24 (embedded Python), rulings 1 and 3" ; jj:attachedTo a:ptp-7 .
+a:ptp-7 a jj:Attachment ; jj:record r:REQ-SCR-0007 .
+
+d:python-thread-pool-size a jj:Definition ; jj:term "configured Python thread pool size" ; jj:text "The number of threads of the Python thread pool that the consumer sets in configuration." ; jj:source "owner rulings 2026-12-24 (embedded Python), ruling 3" ; jj:attachedTo a:ptps-7 .
+a:ptps-7 a jj:Attachment ; jj:record r:REQ-SCR-0007 .
+
+d:storage-conn-pool a jj:Definition ; jj:term "daemon's sc-storage connection pool" ; jj:text "The one pool of database connections that the daemon's sc-storage store opens and that Rust operations and Python handles share." ; jj:source "owner rulings 2026-12-24 (embedded Python), ruling 2" ; jj:attachedTo a:scp-7 .
+a:scp-7 a jj:Attachment ; jj:record r:REQ-SCR-0007 .
+
+d:saturation-error a jj:Definition ; jj:term "typed saturation error" ; jj:text "The `ScriptError` variant returned when a Python script call cannot start because every thread of the Python thread pool is busy." ; jj:source "owner rulings 2026-12-24 (embedded Python), ruling 3" ; jj:attachedTo a:sat-7 .
+a:sat-7 a jj:Attachment ; jj:record r:REQ-SCR-0007 .
+
+a:ct-7 a jj:Attachment ; jj:definition <urn:judge-jev:definition:scr:call-timeout> ; jj:record r:REQ-SCR-0007 .
+
+d:free-threaded a jj:Definition ; jj:term "free-threaded CPython build" ; jj:text "A CPython 3.14 or later build made without the global interpreter lock (GIL), such as `python3.14t`, in which Python code runs on several threads at once." ; jj:source "owner rulings 2026-12-24 (embedded Python), ruling 4" ; jj:attachedTo a:ft-8 .
+a:ft-8 a jj:Attachment ; jj:record r:REQ-SCR-0008 .
+d:standard-cpython a jj:Definition ; jj:term "standard CPython build" ; jj:text "A CPython build with the global interpreter lock (GIL), the default build of CPython." ; jj:source "owner rulings 2026-12-24 (embedded Python), ruling 4" ; jj:attachedTo a:sb-8 .
+a:sb-8 a jj:Attachment ; jj:record r:REQ-SCR-0008 .
+d:app-binary a jj:Definition ; jj:term "application binary" ; jj:text "The executable the consumer's generated project builds, which runs the sc-runtime daemon." ; jj:source "owner rulings 2026-12-24 (embedded Python), ruling 4" ; jj:attachedTo a:ab-8 .
+a:ab-8 a jj:Attachment ; jj:record r:REQ-SCR-0008 .
+d:python-wheel a jj:Definition ; jj:term "Python wheel" ; jj:text "A built Python package file (`.whl`) installed into a Python environment." ; jj:source "owner rulings 2026-12-24 (embedded Python), ruling 9" ; jj:attachedTo a:pw-8 .
+a:pw-8 a jj:Attachment ; jj:record r:REQ-SCR-0008 .
+a:scaf-8 a jj:Attachment ; jj:definition <urn:judge-jev:definition:phl-scaffold> ; jj:record r:REQ-SCR-0008 .
+a:pse-8 a jj:Attachment ; jj:definition <urn:judge-jev:definition:scr:python-script-endpoint> ; jj:record r:REQ-SCR-0008 .
+
+d:typed-stub a jj:Definition ; jj:term "typed stub `sc_runtime.pyi`" ; jj:text "A Python type stub file for the `sc_runtime` module that declares the types and methods of `ctx`, `Reader` and `Editor` that a Python script function receives." ; jj:source "owner rulings 2026-12-24 (embedded Python), ruling 8" .
+d:example-script a jj:Definition ; jj:term "example script" ; jj:text "A Python script file under `scripts/` that the scaffold generates to show a script endpoint." ; jj:source "owner rulings 2026-12-24 (embedded Python), ruling 8" ; jj:attachedTo a:es-9 .
+a:es-9 a jj:Attachment ; jj:record r:REQ-SCR-0009 .
+d:just-lint a jj:Definition ; jj:term "`just lint` recipe" ; jj:text "The `lint` recipe of the `justfile` the scaffold generates, which a developer runs as `just lint`." ; jj:source "owner rulings 2026-12-24 (embedded Python), ruling 8" ; jj:attachedTo a:jl-9 .
+a:jl-9 a jj:Attachment ; jj:record r:REQ-SCR-0009 .
+d:pyright-strict a jj:Definition ; jj:term "`pyright --strict`" ; jj:text "The pyright Python type checker run in strict mode, which reports missing or inexact type annotations as errors." ; jj:source "owner rulings 2026-12-24 (embedded Python), ruling 8" ; jj:attachedTo a:ps-9 .
+a:ps-9 a jj:Attachment ; jj:record r:REQ-SCR-0009 .
+
+d:reader-handle a jj:Definition ; jj:term "reader handles" ; jj:text "Per-store Python objects whose `query` method runs SQL only in a read-only database transaction, so the database refuses any write." ; jj:source "owner rulings 2026-12-24 (embedded Python), ruling 2" .
+d:editor-handle a jj:Definition ; jj:term "editor handle" ; jj:text "A per-store Python object whose `query`, `execute` and `transaction` methods run SQL in a read-write database transaction." ; jj:source "owner rulings 2026-12-24 (embedded Python), ruling 2" .
+d:store-handle a jj:Definition ; jj:term "store handle" ; jj:text "A `Reader` or an `Editor`: the object `ctx.store(name)` returns to a Python script call for one configured store." ; jj:source "owner rulings 2026-12-24 (embedded Python), ruling 2" .
+d:monty-ep a jj:Definition ; jj:term "`read-only` Monty script endpoint" ; jj:text "A `read-only` script endpoint whose script is a Monty script file." ; jj:source "owner rulings 2026-12-24 (embedded Python), ruling 2" .
+
+d:monty-call a jj:Definition ; jj:term "Monty call" ; jj:text "One script call of a script endpoint whose script is a Monty script file." ; jj:source "docs/sc-script/requirements.md#REQ-SCR-0014" ; jj:attachedTo a:mc-14 .
+a:mc-14 a jj:Attachment ; jj:record r:REQ-SCR-0014 .
+d:script-runtime a jj:Definition ; jj:term "script runtime" ; jj:text "The sc-script value that runs every Monty and Python script call of the daemon." ; jj:source "docs/sc-script/requirements.md#REQ-SCR-0014" ; jj:attachedTo a:sr-14 .
+a:sr-14 a jj:Attachment ; jj:record r:REQ-SCR-0014 .
+a:se-14 a jj:Attachment ; jj:definition <urn:judge-jev:definition:phl-scr:script-endpoint> ; jj:record r:REQ-SCR-0014 .
+
+d:python-object a jj:Definition ; jj:term "`python_object`" ; jj:text "The sc-script runtime-builder function `python_object(name, obj)` that registers, once at startup, a named Rust object wrapped as a pyo3 class for Python script calls." ; jj:source "owner rulings 2026-12-24 (embedded Python), ruling 7" .
+d:host-fn a jj:Definition ; jj:term "`host_fn`" ; jj:text "The sc-script runtime-builder function `host_fn(name, f)` that registers a named Rust function a Monty script can call; the function reads the application's data on the Rust side and returns a value." ; jj:source "owner rulings 2026-12-24 (embedded Python), ruling 7" .
+d:registered-object a jj:Definition ; jj:term "registered object" ; jj:text "An object the application registered with `python_object`." ; jj:source "owner rulings 2026-12-24 (embedded Python), ruling 7" .
+d:send-sync a jj:Definition ; jj:term "`Send + Sync`" ; jj:text "The Rust trait bounds that let a value move to and be shared between threads." ; jj:source "owner rulings 2026-12-24 (embedded Python), ruling 7" .
+a:sc-15 a jj:Attachment ; jj:definition <urn:judge-jev:definition:scr:sc-script> ; jj:record r:REQ-SCR-0015 .
+a:sc-9 a jj:Attachment ; jj:definition <urn:judge-jev:definition:scr:sc-script> ; jj:record r:REQ-SCR-0014 .
+
+# 2026-12-24 second pass: amended and split records
+d:monty-script a jj:Definition ; jj:term "Monty script" ; jj:text "A script file in the Monty Python subset that `monty-invoke` runs inside the daemon process." ; jj:source "docs/architecture.md#ADR-RUN-0034" ; jj:attachedTo a:ms-2 .
+a:ms-2 a jj:Attachment ; jj:record r:REQ-SCR-0002 .
+d:monty-script-endpoint a jj:Definition ; jj:term "Monty script endpoint" ; jj:text "A script endpoint whose script is a Monty script file." ; jj:source "docs/architecture.md#ADR-RUN-0034" ; jj:attachedTo a:mse-3, a:mse-10 .
+a:mse-3 a jj:Attachment ; jj:record r:REQ-SCR-0003 .
+a:mse-10 a jj:Attachment ; jj:record r:REQ-SCR-0010 .
+a:sc-3 a jj:Attachment ; jj:definition <urn:judge-jev:definition:scr:sc-script> ; jj:record r:REQ-SCR-0003 .
+d:monty-script-call a jj:Definition ; jj:term "Monty script call" ; jj:text "One script call of a script endpoint whose script is a Monty script file." ; jj:source "docs/architecture.md#ADR-RUN-0034" ; jj:attachedTo a:msc-12 .
+a:msc-12 a jj:Attachment ; jj:record r:REQ-SCR-0012 .
+d:memory-host a jj:Definition ; jj:term "`MemoryHost`" ; jj:text "The in-memory host of `sc_script::testing`: a `ScriptHost` that keeps stores, config and log records in memory for tests, answers SQL from Python store handles with results set by `stub_sql`, and records each such statement in `sql_log`." ; jj:source "coordinator direction 2026-12-24 on the owner's embedded-Python rulings" ; jj:attachedTo a:mh-10 .
+a:mh-10 a jj:Attachment ; jj:record r:REQ-SCR-0010 .
+d:stub-sql a jj:Definition ; jj:term "`stub_sql`" ; jj:text "The `MemoryHost` method with which a test sets the result returned for a given SQL statement run through a Python store handle." ; jj:source "coordinator direction 2026-12-24 on the owner's embedded-Python rulings" ; jj:attachedTo a:ss-10 .
+a:ss-10 a jj:Attachment ; jj:record r:REQ-SCR-0010 .
+a:psc-10 a jj:Attachment ; jj:definition d:python-script-call ; jj:record r:REQ-SCR-0010 .
+a:sh-10 a jj:Attachment ; jj:definition d:store-handle ; jj:record r:REQ-SCR-0010 .
+d:db-transaction a jj:Definition ; jj:term "database transaction" ; jj:text "One transaction of the store's database engine, which commits all of its statements or none." ; jj:source "owner rulings 2026-12-24 (embedded Python), ruling 2" .
+
+d:ro-tx a jj:Definition ; jj:term "read-only transaction" ; jj:text "A transaction of a sqlx adapter opened for a reader, in which the database engine refuses every write." ; jj:source "owner rulings 2026-12-24 (embedded Python), ruling 6" ; jj:attachedTo a:rotx-dbsx5 .
+a:rotx-dbsx5 a jj:Attachment ; jj:record r:REQ-DBSX-0005 .
+a:ad-dbsx5 a jj:Attachment ; jj:definition <urn:judge-jev:definition:phl-p2:dbsx4-adapter> ; jj:record r:REQ-DBSX-0005 .
+a:txh-dbsx5 a jj:Attachment ; jj:definition <urn:judge-jev:definition:phl-p2:dbsx4-txh> ; jj:record r:REQ-DBSX-0005 .
+a:raw-dbsx5 a jj:Attachment ; jj:definition <urn:judge-jev:definition:phl-p2:dbsx4-raw> ; jj:record r:REQ-DBSX-0005 .
+d:cpython-314t a jj:Definition ; jj:term "free-threaded CPython 3.14t" ; jj:text "The CPython 3.14 build made without the global interpreter lock, installed as `python3.14t`." ; jj:source "architect ruling pyr 2026-12-24 on the owner's embedded-Python rulings" ; jj:attachedTo a:ft-392 .
+a:ft-392 a jj:Attachment ; jj:record r:REQ-RUN-0392 .
+d:pyright a jj:Definition ; jj:term "pyright" ; jj:text "The Microsoft static type checker for Python, run by a generated project's `just lint` as `pyright --strict` on `scripts/`." ; jj:source "owner rulings 2026-12-24 (embedded Python), ruling 8" ; jj:attachedTo a:pr-392 .
+a:pr-392 a jj:Attachment ; jj:record r:REQ-RUN-0392 .
+
+# 2026-12-24 third pass (architect review run-phase-l-ph-s4-c3)
+d:shutdown-grace a jj:Definition ; jj:term "shutdown grace period" ; jj:text "The time `PythonEngine::shutdown` waits for in-flight Python script calls, set by the builder's `shutdown_grace`, 10 seconds by default." ; jj:source "architect decision pyr 2026-12-24, run-phase-l-ph-s4-c3" .
+d:app-object a jj:Definition ; jj:term "app object" ; jj:text "One of the app objects the application supplies for Python script calls." ; jj:source "owner ruling 7, 2026-12-24" ; jj:attachedTo a:ao-17 .
+a:ao-17 a jj:Attachment ; jj:record r:REQ-SCR-0017 .
+d:app-host-fn a jj:Definition ; jj:term "app host function" ; jj:text "A named Rust function the application registers with `host_fn` for Monty scripts." ; jj:source "owner ruling 7, 2026-12-24" ; jj:attachedTo a:ahf-17 .
+a:ahf-17 a jj:Attachment ; jj:record r:REQ-SCR-0017 .
+d:mutating a jj:Definition ; jj:term "mutating" ; jj:text "Marked by the application at registration as able to change application state; an app object or app host function registered with `mutating: true`." ; jj:source "architect decision pyr 2026-12-24, run-phase-l-ph-s4-c3" ; jj:attachedTo a:mu-17 .
+a:mu-17 a jj:Attachment ; jj:record r:REQ-SCR-0017 .
+d:app-data-name a jj:Definition ; jj:term "app data name" ; jj:text "The name under which an app object or app host function is registered." ; jj:source "architect decision pyr 2026-12-24, run-phase-l-ph-s4-c3" ; jj:attachedTo a:adn-17 .
+a:adn-17 a jj:Attachment ; jj:record r:REQ-SCR-0017 .
+d:reserved-name a jj:Definition ; jj:term "reserved name" ; jj:text "A name sc-script itself uses for the handles it passes to scripts, such as `store` and `objects` on `ctx`, which app data may not take." ; jj:source "architect decision pyr 2026-12-24, run-phase-l-ph-s4-c3" ; jj:attachedTo a:rn-17 .
+a:rn-17 a jj:Attachment ; jj:record r:REQ-SCR-0017 .
+d:ctx-objects a jj:Definition ; jj:term "`ctx.objects`" ; jj:text "The mapping, passed to a Python script call, from app data name to the app objects that call may use." ; jj:source "architect decision pyr 2026-12-24, run-phase-l-ph-s4-c3" ; jj:attachedTo a:co-17 .
+a:co-17 a jj:Attachment ; jj:record r:REQ-SCR-0017 .
+d:script-runtime jj:attachedTo a:sr-17 .
+a:sr-17 a jj:Attachment ; jj:record r:REQ-SCR-0017 .
+a:se-17 a jj:Attachment ; jj:definition <urn:judge-jev:definition:phl-scr:script-endpoint> ; jj:record r:REQ-SCR-0017 .
+a:sc-17 a jj:Attachment ; jj:definition <urn:judge-jev:definition:phl-scr:script-call> ; jj:record r:REQ-SCR-0017 .
+a:ro-17 a jj:Attachment ; jj:definition <urn:judge-jev:definition:phl-scr:read-only-ep> ; jj:record r:REQ-SCR-0017 .
+a:scr-17 a jj:Attachment ; jj:definition <urn:judge-jev:definition:scr:sc-script> ; jj:record r:REQ-SCR-0017 .
+d:gil a jj:Definition ; jj:term "GIL" ; jj:text "CPython's global interpreter lock, which lets only one thread run Python code at a time; `sys._is_gil_enabled()` reports whether it is on." ; jj:source "architect decision pyr 2026-12-24, run-phase-l-ph-s4-c3" .
+d:call-token a jj:Definition ; jj:term "token" ; jj:text "The cancellation token of one script call, cancelled when its caller cancels the call or its handler future is dropped." ; jj:source "architect decision pyr 2026-12-24, run-phase-l-ph-s4-c3" .
+d:host-call a jj:Definition ; jj:term "host call" ; jj:text "A call a script makes on a handle or app object that sc-script carries out on the host side, such as a store query or an app host function call." ; jj:source "architect decision pyr 2026-12-24, run-phase-l-ph-s4-c3" .
+a:ab-18 a jj:Attachment ; jj:definition d:app-binary ; jj:record r:REQ-SCR-0018 .
+d:guarded-stmt a jj:Definition ; jj:term "guarded statement" ; jj:text "A transaction-control statement (such as `BEGIN`, `COMMIT`, `ROLLBACK`, `SAVEPOINT` or `SET TRANSACTION`), a session statement (such as `SET` of a session variable), or on MySQL a statement that commits implicitly (such as DDL)." ; jj:source "architect decision pyr 2026-12-24, run-phase-l-ph-s4-c3" ; jj:attachedTo a:gs-dbsx5 .
+a:gs-dbsx5 a jj:Attachment ; jj:record r:REQ-DBSX-0005 .
+d:app-data-reg a jj:Definition ; jj:term "app data registration" ; jj:text "One `python_object(name, obj)` call registering an app object, or one `host_fn(name, f)` call registering an app host function." ; jj:source "owner ruling 7, 2026-12-24" ; jj:attachedTo a:adr-17 .
+a:adr-17 a jj:Attachment ; jj:record r:REQ-SCR-0017 .
+
+# 2026-12-24 recut 2
+d:reader a jj:Definition ; jj:term "`Reader`" ; jj:text "The store handle `ctx.store(name)` returns to a Python script call of a `read-only` script endpoint; its `query` method runs SQL on a read-only connection." ; jj:source "owner recut 2, Rand 2026-12-24, rulings 2 and 3" .
+d:editor a jj:Definition ; jj:term "`Editor`" ; jj:text "The store handle `ctx.store(name)` returns to a Python script call of a `read-write` script endpoint; its `query`, `execute` and `transaction` methods run SQL on the daemon's sc-storage connection pool." ; jj:source "owner recut 2, Rand 2026-12-24, rulings 2 and 4" .
+d:ro-conn a jj:Definition ; jj:term "read-only connection" ; jj:text "A database connection on which the server refuses every write: on SQLite one opened `query_only`; on Postgres or MySQL one whose database role has only read privileges." ; jj:source "owner recut 2, Rand 2026-12-24, ruling 3" .
+d:ctx-store a jj:Definition ; jj:term "`ctx.store(name)`" ; jj:text "The method of the `ctx` argument of a Python script function `handle(input, ctx)` that returns the store handle for the configured store with that name." ; jj:source "owner recut 2, Rand 2026-12-24, ruling 2" .
+a:msc-2 a jj:Attachment ; jj:definition d:monty-script-call ; jj:record r:REQ-SCR-0002 .
+a:scr-2 a jj:Attachment ; jj:definition <urn:judge-jev:definition:scr:sc-script> ; jj:record r:REQ-SCR-0002 .
+d:host-function a jj:Definition ; jj:term "host function" ; jj:text "A named Rust function a Monty script can call; in phase l every one is an app host function the application registers with `MontyEngine::host_fn`." ; jj:source "owner recut 2, Rand 2026-12-24, ruling 1" ; jj:attachedTo a:hfn-2 .
+a:hfn-2 a jj:Attachment ; jj:record r:REQ-SCR-0002 .
+
+# 2026-12-24 recut 3
+a:roc-16 a jj:Attachment ; jj:definition d:ro-conn ; jj:record r:REQ-SCR-0016 .
+d:rw-conn a jj:Definition ; jj:term "read-write connection" ; jj:text "A database connection the application supplies on which a script may read and write, with no guard from sc-script." ; jj:source "owner recut 3, Rand 2026-12-24, ruling 1" ; jj:attachedTo a:rwc-16 .
+a:rwc-16 a jj:Attachment ; jj:record r:REQ-SCR-0016 .
+d:handle-fn a jj:Definition ; jj:term "`handle(input, conn, objects)`" ; jj:text "The function a Python script defines; sc-script calls it with the call's JSON input, one database connection and the app objects, and returns its result as the response." ; jj:source "owner recut 3, Rand 2026-12-24, ruling 1" ; jj:attachedTo a:hdl-16 .
+a:hdl-16 a jj:Attachment ; jj:record r:REQ-SCR-0016 .
+d:conn a jj:Definition ; jj:term "`conn`" ; jj:text "The database connection argument of `handle(input, conn, objects)`." ; jj:source "owner recut 3, Rand 2026-12-24, ruling 1" ; jj:attachedTo a:cn-16 .
+a:cn-16 a jj:Attachment ; jj:record r:REQ-SCR-0016 .
+d:app-objects a jj:Definition ; jj:term "app objects" ; jj:text "The Rust objects, wrapped as pyo3 classes, that the application supplies for Python script calls to read." ; jj:source "owner rulings 2026-12-24, ruling 7; recut 3" ; jj:attachedTo a:aos-15, a:aos-16 .
+a:aos-15 a jj:Attachment ; jj:record r:REQ-SCR-0015 .
+a:aos-16 a jj:Attachment ; jj:record r:REQ-SCR-0016 .
+a:psc-15b a jj:Attachment ; jj:definition d:python-script-call ; jj:record r:REQ-SCR-0015 .
+a:ao-15 a jj:Attachment ; jj:definition d:app-object ; jj:record r:REQ-SCR-0015 .
+a:hfn-15 a jj:Attachment ; jj:definition d:host-function ; jj:record r:REQ-SCR-0015 .
+a:se-16 a jj:Attachment ; jj:definition <urn:judge-jev:definition:phl-scr:script-endpoint> ; jj:record r:REQ-SCR-0016 .
+a:sc-16 a jj:Attachment ; jj:definition <urn:judge-jev:definition:phl-scr:script-call> ; jj:record r:REQ-SCR-0016 .
+a:scr-16 a jj:Attachment ; jj:definition <urn:judge-jev:definition:scr:sc-script> ; jj:record r:REQ-SCR-0016 .
+a:aos-9 a jj:Attachment ; jj:definition d:app-objects ; jj:record r:REQ-SCR-0009 .
+a:se-9 a jj:Attachment ; jj:definition <urn:judge-jev:definition:phl-scr:script-endpoint> ; jj:record r:REQ-SCR-0009 .
+
+d:template-ci a jj:Definition ; jj:term "template CI" ; jj:text "The CI workflow of the sc-runtime project template that generates projects from its answers fixtures and runs their `just` recipes." ; jj:source "owner recut 3b 2026-12-24; REQ-RUN-0392" ; jj:attachedTo a:tci-8 .
+a:tci-8 a jj:Attachment ; jj:record r:REQ-SCR-0008 .
+d:pse-tests a jj:Definition ; jj:term "Python script endpoint tests" ; jj:text "The tests of a generated project that call its Python script endpoints." ; jj:source "owner recut 3b 2026-12-24" ; jj:attachedTo a:pset-8 .
+a:pset-8 a jj:Attachment ; jj:record r:REQ-SCR-0008 .
+d:cpython-314t-plain a jj:Definition ; jj:term "CPython 3.14t" ; jj:text "The free-threaded build of CPython 3.14, made without the global interpreter lock." ; jj:source "owner recut 3b 2026-12-24" ; jj:attachedTo a:c14t-8 .
+a:c14t-8 a jj:Attachment ; jj:record r:REQ-SCR-0008 .
+d:app-logger a jj:Definition ; jj:term "the logger the application passes to it" ; jj:text "The application's own sc-observability logger, which the application gives a Python script endpoint example as an app object and a Monty script endpoint example as an app host function." ; jj:source "owner recut 3 addendum and recut 3b, 2026-12-24" ; jj:attachedTo a:alg-387 .
+a:alg-387 a jj:Attachment ; jj:record r:REQ-RUN-0387 .
+a:cn-385 a jj:Attachment ; jj:definition d:conn ; jj:record r:REQ-RUN-0385 .
+a:ahf-385 a jj:Attachment ; jj:definition d:app-host-fn ; jj:record r:REQ-RUN-0385 .
+d:monty-runner-shutdown a jj:Definition ; jj:term "`MontyRunner::shutdown`" ; jj:text "The async method of sc-script's `MontyRunner`, the runner of Monty script calls, that stops its Monty calls; `PythonRunner` has no such method." ; jj:source "architect ruling pyr 2026-12-24, final scope pass at f483cbf" ; jj:attachedTo a:mrs-14, a:mrs-393 .
+a:mrs-14 a jj:Attachment ; jj:record r:REQ-SCR-0014 .
+a:mrs-393 a jj:Attachment ; jj:record r:REQ-RUN-0393 .
+d:script-error-shutdown a jj:Definition ; jj:term "`ScriptError::ShutDown`" ; jj:text "The `ScriptError` variant a Monty call returns when it is made after `MontyRunner::shutdown` has returned." ; jj:source "architect ruling pyr 2026-12-24, final scope pass at f483cbf" ; jj:attachedTo a:ses-14 .
+a:ses-14 a jj:Attachment ; jj:record r:REQ-SCR-0014 .
+d:sto-txh a jj:Definition ; jj:term "transaction handle" ; jj:text "The `Tx` value a storage adapter passes to the closure of a `Transactional::transaction` call (REQ-STO-0104)." ; jj:source "docs/sc-storage/requirements.md#REQ-STO-0104" ; jj:attachedTo a:txh-107 .
+a:txh-107 a jj:Attachment ; jj:record r:REQ-STO-0107 .
+d:sto-raw-sql a jj:Definition ; jj:term "raw SQL" ; jj:text "SQL text in the engine's own dialect that the caller writes, as opposed to a typed storage trait call." ; jj:source "ADR-RUN-0026" ; jj:attachedTo a:rs-107 .
+a:rs-107 a jj:Attachment ; jj:record r:REQ-STO-0107 .
+d:add-with-access a jj:Definition ; jj:term "`Ops::add_with_access`" ; jj:text "The sc-command registration function, under the `server` feature, that registers an operation like `Ops::add` and also takes an `AccessMode` argument; `Ops::add` itself takes no access mode." ; jj:source "architect ruling pyr 2026-12-24, plan gate run-phase-l.37/.45" ; jj:attachedTo a:awa-c12, a:awa-c17, a:awa-s1 .
+a:awa-c12 a jj:Attachment ; jj:record r:REQ-CMD-0012 .
+a:awa-c17 a jj:Attachment ; jj:record r:REQ-CMD-0017 .
+a:awa-s1 a jj:Attachment ; jj:record r:REQ-SCR-0001 .
+d:access-mode-type a jj:Definition ; jj:term "`AccessMode`" ; jj:text "The sc-command enum of an operation's access mode, `read-only` or `read-write`." ; jj:source "architect ruling pyr 2026-12-24, plan gate run-phase-l.37/.45" ; jj:attachedTo a:am-c12, a:am-c17 .
+a:am-c12 a jj:Attachment ; jj:record r:REQ-CMD-0012 .
+a:am-c17 a jj:Attachment ; jj:record r:REQ-CMD-0017 .

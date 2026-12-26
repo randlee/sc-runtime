@@ -13,6 +13,7 @@ setup:
     {% raw %}{{python}}{% endraw %} .sc-lint/bootstrap.py setup --config sc-lint.toml
 {% if ui == "web-desktop" or mcp_app %}    just ui-install
 {% endif %}{% if mcp_app %}    just build-view
+{% endif %}{% if script_endpoints %}    {% raw %}{{python}}{% endraw %} .sc-lint/bootstrap.py exec --config sc-lint.toml -- {% raw %}{{python}}{% endraw %} -m pip install -r scripts/requirements-dev.txt
 {% endif %}    cargo run -p {{project-name}}-daemon --example api_bless -- --if-missing
 {% if ui == "web-desktop" %}    just ui-build
 {% endif %}

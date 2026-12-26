@@ -144,6 +144,8 @@ One convention for every phase. Everything is lower case.
 | Sprint branch | `sprint/<phase>-<n>-<slug>` | `sprint/c-4-runtime-ecosystem-release` |
 | Fix layer | `fix/<phase>-<n>-<slug>`; phase-level: `fix/<phase>-<slug>` | `fix/c-4-qa1` |
 
+hexide-bd-lite phases override the sprint rows: sprints are bead ids `<root>.waves-wave_<w>.<short>` titled `<phase>-<n>: <title>` (n unique per phase); every sprint lands on the phase branch `integrate/phase-<phase>` (its pr_target) as part of one wave layer, with no sprint branch or sprint doc; the plan file is `plans/phase-<phase>/phase-<phase>.beads.jsonl` (run-lead accepted, phase-l plan hardening 2026-12-24).
+
 - Phase plans never live outside `docs/plans/phase-<phase>/`.
 - Every sprint declares its branch in `.sprints/` (`triage:branch`). Tools
   read the declared branch and never infer it from a file name.

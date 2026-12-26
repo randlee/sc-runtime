@@ -157,6 +157,11 @@ jobs:
         with:
           just-version: '1.58.0'
 
+      - name: Install free-threaded Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.14t"
+
       - name: Install jsonschema
         run: python3 -m pip install -r requirements-generation.txt
 
@@ -264,6 +269,11 @@ jobs:
         with:
           components: rustfmt, clippy
 
+      - name: Install free-threaded Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.14t"
+
       - name: Restore plain generation builds
         if: ${{ needs.ci-scope.outputs.runtime == 'true' }}
         uses: ./.github/actions/rust-build-cache
@@ -312,6 +322,11 @@ jobs:
         uses: extractions/setup-just@dd310ad5a97d8e7b41793f8ef055398d51ad4de6 # v2
         with:
           just-version: '1.58.0'
+      - name: Install free-threaded Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.14t"
+
       - name: Restore isolated lifecycle builds and generation tool
         uses: ./.github/actions/rust-build-cache
         with:

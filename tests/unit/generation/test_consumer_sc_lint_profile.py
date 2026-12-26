@@ -14,7 +14,7 @@ from tests.integration.generation.generate_owned import cargo_generate, run_gene
 
 ROOT = Path(__file__).resolve().parents[3]
 ANALYZERS = ("sc-boundary", "sc-portability", "sc-runtime")
-MEMBERS = ("fmt", "clippy", *ANALYZERS)
+MEMBERS = ("fmt", "clippy", *ANALYZERS, "pyright")
 
 
 def module(path, name):
@@ -25,7 +25,7 @@ def module(path, name):
 
 
 def assert_receipts(test, output):
-    if "lint.ci.consumer: pass (5 steps)" in output:
+    if "lint.ci.consumer: pass (6 steps)" in output:
         return
     for name in MEMBERS:
         test.assertIn(f"lint.{name}: running ", output)
@@ -235,7 +235,10 @@ class ConsumerProfileTests(unittest.TestCase):
         version = json.loads(self.command(root, str(binary), "version", "--json"))
         self.assertEqual(version["data"]["version"], "0.8.9")
         receipt_env = dict(self.env)
-        receipt_env["PATH"] = str(binary.parent) + os.pathsep + receipt_env["PATH"]
+        venv_bin = root / ".sc-lint/venv" / ("Scripts" if os.name == "nt" else "bin")
+        receipt_env["PATH"] = os.pathsep.join(
+            (str(binary.parent), str(venv_bin), receipt_env["PATH"])
+        )
         for profile in ((), ("default",), ("full",)):
             assert_receipts(self, self.command(root, "just", "lint", *profile))
         receipt = json.loads(
@@ -273,11 +276,12 @@ class ConsumerProfileTests(unittest.TestCase):
         original = config.read_text()
         for mutation in ("member", "command"):
             if mutation == "member":
-                changed = original.replace(', "sc-runtime"]', "]")
+                changed = original.replace(', "sc-runtime", "pyright"]', ', "pyright"]')
             else:
                 changed = original.replace(
                     'name = "sc-runtime"', 'name = "missing-runtime"'
                 )
+            self.assertNotEqual(changed, original, mutation)
             config.write_text(changed)
             result = self.execute(root, ["just", "lint", "full"])
             result.stdout += result.stderr
@@ -364,14 +368,14 @@ class ConsumerProfileTests(unittest.TestCase):
         )
         custom_config = config.read_text()
         self.assertIn(
-            'full = ["fmt", "clippy", "sc-boundary", "sc-portability", "sc-runtime"]',
+            'full = ["fmt", "clippy", "sc-boundary", "sc-portability", "sc-runtime", "pyright"]',
             custom_config,
         )
         config.write_text(
             custom_config.replace(
-                'full = ["fmt", "clippy", "sc-boundary", "sc-portability", "sc-runtime"]',
-                'full = ["fmt", "clippy", "sc-boundary", "sc-portability", "sc-runtime"]\n'
-                'sdk = ["fmt", "clippy", "sc-boundary", "sc-portability", "sc-runtime"]',
+                'full = ["fmt", "clippy", "sc-boundary", "sc-portability", "sc-runtime", "pyright"]',
+                'full = ["fmt", "clippy", "sc-boundary", "sc-portability", "sc-runtime", "pyright"]\n'
+                'sdk = ["fmt", "clippy", "sc-boundary", "sc-portability", "sc-runtime", "pyright"]',
             )
         )
         preserved = {p: p.read_bytes() for p in (config, policy, root / "Justfile")}

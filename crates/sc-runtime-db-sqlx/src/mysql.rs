@@ -91,7 +91,7 @@ async fn upsert<T: StorageRow>(c: &mut MySqlConnection, vals: &[V]) -> Result<()
     query.build().execute(c).await.map_err(driver)?;
     Ok(())
 }
-engine_store!(MySqlStore, MySqlTx, sqlx::MySqlPool, MySql, '`');
+engine_store!(MySqlStore, MySqlTx, sqlx::MySqlPool, MySql, '`', i64);
 
 #[cfg(test)]
 mod sql_text_tests {

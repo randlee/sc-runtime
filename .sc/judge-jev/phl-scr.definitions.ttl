@@ -1,0 +1,73 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d:  <urn:judge-jev:definition:phl-scr:> .
+@prefix a:  <urn:judge-jev:attachment:phl-scr:> .
+@prefix r:  <urn:raptor:repo:sc-runtime#> .
+
+d:script-endpoint a jj:Definition ; jj:term "script endpoint" ; jj:text "A command of the consumer's daemon whose logic is a Monty or Python script file instead of Rust code." ; jj:source "docs/plans/phase-l/anchors.json#ANC-001" ; jj:attachedTo a:se-1, a:se-3 .
+a:se-3 a jj:Attachment ; jj:record r:REQ-SCR-0003 .
+a:se-1 a jj:Attachment ; jj:record r:REQ-SCR-0001 .
+
+d:registration-call a jj:Definition ; jj:term "registration call" ; jj:text "The one-line Rust function call in `sc_script` that a consumer writes for one script endpoint, giving its Rust request type, Rust response type, name and script." ; jj:source "docs/plans/phase-l/anchors.json#ANC-003" ; jj:attachedTo a:rc-1 .
+a:rc-1 a jj:Attachment ; jj:record r:REQ-SCR-0001 .
+
+d:script-kind a jj:Definition ; jj:term "script kind" ; jj:text "Monty, given as `Script::monty(path)`, or Python, given as `Script::python(path)`." ; jj:source "docs/plans/phase-l/anchors.json#ANC-002" ; jj:attachedTo a:sk-1 .
+a:sk-1 a jj:Attachment ; jj:record r:REQ-SCR-0001 .
+
+d:ops-add a jj:Definition ; jj:term "`sc_command::Ops::add`" ; jj:text "The sc-command call that adds a typed command to the daemon, which then serves it on CLI, HTTP and MCP with a schema from its Rust types." ; jj:source "docs/plans/phase-l/anchors.json#ANC-003" ; jj:attachedTo a:oa-1 .
+a:oa-1 a jj:Attachment ; jj:record r:REQ-SCR-0001 .
+
+d:script-call a jj:Definition ; jj:term "script call" ; jj:text "One invocation of a script endpoint, from the request it receives to the response it returns." ; jj:source "docs/plans/phase-l/anchors.json#ANC-001" ; jj:attachedTo a:sc-2, a:sc-4 .
+a:sc-2 a jj:Attachment ; jj:record r:REQ-SCR-0002 .
+a:sc-4 a jj:Attachment ; jj:record r:REQ-SCR-0004 .
+
+d:host-api a jj:Definition ; jj:term "host API" ; jj:text "The functions sc-script gives a script during a script call to reach stores, config and logging: `sc_script::ScriptHost` for a Monty script, and the store, config and log handles for a Python script." ; jj:source "docs/plans/phase-l/anchors.json#ANC-020" ; jj:attachedTo a:ha-2, a:ha-3, a:ha-4 .
+a:ha-2 a jj:Attachment ; jj:record r:REQ-SCR-0002 .
+a:ha-3 a jj:Attachment ; jj:record r:REQ-SCR-0003 .
+a:ha-4 a jj:Attachment ; jj:record r:REQ-SCR-0004 .
+
+a:cs-2 a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0343/configured-store> ; jj:record r:REQ-SCR-0002 .
+
+d:typed-crud a jj:Definition ; jj:term "typed CRUD calls" ; jj:text "Host API calls that create, read, update or delete rows of a store with typed values, without SQL text from the script." ; jj:source "docs/plans/phase-l/anchors.json#ANC-004" ; jj:attachedTo a:tc-2 .
+a:tc-2 a jj:Attachment ; jj:record r:REQ-SCR-0002 .
+
+d:custom-query a jj:Definition ; jj:term "custom query" ; jj:text "A named, parameterised SQL statement that the consumer writes in its store engine's SQL inside the generated store crate, and that a script runs through the host API by its name with parameter values." ; jj:source "docs/plans/phase-l/anchors.json#ANC-011" ; jj:attachedTo a:cq-2 .
+a:cq-2 a jj:Attachment ; jj:record r:REQ-SCR-0002 .
+
+d:storage-pipeline a jj:Definition ; jj:term "storage pipeline" ; jj:text "The sc-storage path a store call takes: the store's connection, transaction handling and error mapping." ; jj:source "docs/plans/phase-l/anchors.json#ANC-011" ; jj:attachedTo a:sp-2 .
+a:sp-2 a jj:Attachment ; jj:record r:REQ-SCR-0002 .
+
+d:config-access-level a jj:Definition ; jj:term "config access level" ; jj:text "The setting `none`, `read` or `read-write` that a script endpoint's registration gives for its config access; `none` when not given." ; jj:source "docs/plans/phase-l/anchors.json#ANC-013" ; jj:attachedTo a:cal-3 .
+a:cal-3 a jj:Attachment ; jj:record r:REQ-SCR-0003 .
+
+d:writable-layer a jj:Definition ; jj:term "writable sc-config layer" ; jj:text "The one sc-config file layer of the daemon's configuration that the daemon writes to at run time." ; jj:source "docs/plans/phase-l/anchors.json#ANC-013" ; jj:attachedTo a:wl-3 .
+a:wl-3 a jj:Attachment ; jj:record r:REQ-SCR-0003 .
+
+d:secret-config a jj:Definition ; jj:term "secret config value" ; jj:text "A config value whose key the configuration marks as a secret, such as a password or API token." ; jj:source "docs/plans/phase-l/anchors.json#ANC-013" ; jj:attachedTo a:scv-3 .
+a:scv-3 a jj:Attachment ; jj:record r:REQ-SCR-0003 .
+
+d:opt-in-secrets a jj:Definition ; jj:term "opted in to secrets" ; jj:text "Registered with the secrets option set, which is off unless the consumer sets it for that script endpoint." ; jj:source "docs/plans/phase-l/anchors.json#ANC-013" ; jj:attachedTo a:ois-3 .
+a:ois-3 a jj:Attachment ; jj:record r:REQ-SCR-0003 .
+
+d:request-id a jj:Definition ; jj:term "request id" ; jj:text "The identifier the daemon assigns to each incoming request and records in that request's log records." ; jj:source "docs/plans/phase-l/anchors.json#ANC-005" ; jj:attachedTo a:rid-4 .
+a:rid-4 a jj:Attachment ; jj:record r:REQ-SCR-0004 .
+
+d:trace-context a jj:Definition ; jj:term "trace context" ; jj:text "The W3C trace id and span id of the request that started a script call." ; jj:source "docs/plans/phase-l/anchors.json#ANC-005" ; jj:attachedTo a:tcx-4 .
+a:tcx-4 a jj:Attachment ; jj:record r:REQ-SCR-0004 .
+
+a:col-4 a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:40> ; jj:record r:REQ-SCR-0004 .
+
+d:access-mode a jj:Definition ; jj:term "access mode" ; jj:text "The setting `read-only` or `read-write` that a script endpoint's registration call gives for whether its script calls may write to stores and config." ; jj:source "docs/plans/phase-l/anchors.json#ANC-021" ; jj:attachedTo a:am-11 .
+a:am-11 a jj:Attachment ; jj:record r:REQ-SCR-0011 .
+d:read-only-ep a jj:Definition ; jj:term "`read-only` script endpoint" ; jj:text "A script endpoint whose access mode is `read-only`." ; jj:source "docs/plans/phase-l/anchors.json#ANC-021" ; jj:attachedTo a:ro-11 .
+a:ro-11 a jj:Attachment ; jj:record r:REQ-SCR-0011 .
+d:read-write-ep a jj:Definition ; jj:term "`read-write` script endpoint" ; jj:text "A script endpoint whose access mode is `read-write`." ; jj:source "docs/plans/phase-l/anchors.json#ANC-021" ; jj:attachedTo a:rw-11 .
+a:rw-11 a jj:Attachment ; jj:record r:REQ-SCR-0011 .
+d:write-call a jj:Definition ; jj:term "write call" ; jj:text "A host API call that changes a store or config: a typed create, update or delete, a custom query that changes rows, or a config set." ; jj:source "docs/plans/phase-l/anchors.json#ANC-013" ; jj:attachedTo a:wc-11 .
+a:wc-11 a jj:Attachment ; jj:record r:REQ-SCR-0011 .
+d:op-metadata a jj:Definition ; jj:term "op metadata" ; jj:text "The description of a daemon command that sc-command publishes with the command on CLI, HTTP and MCP, such as its name and schema." ; jj:source "docs/plans/phase-l/anchors.json#ANC-021" ; jj:attachedTo a:om-11 .
+a:om-11 a jj:Attachment ; jj:record r:REQ-SCR-0011 .
+d:python-worker-pool a jj:Definition ; jj:term "Python worker pool" ; jj:text "The one set of long-lived Python worker processes, of configured size, that sc-script sends pooled Python script calls to, one request per process at a time." ; jj:source "docs/plans/phase-l/anchors.json#ANC-008" .
+a:se-11 a jj:Attachment ; jj:definition d:script-endpoint ; jj:record r:REQ-SCR-0011 .
+a:rc-11 a jj:Attachment ; jj:definition d:registration-call ; jj:record r:REQ-SCR-0011 .
+a:ha-11 a jj:Attachment ; jj:definition d:host-api ; jj:record r:REQ-SCR-0011 .
+a:sc-11 a jj:Attachment ; jj:definition d:script-call ; jj:record r:REQ-SCR-0011 .

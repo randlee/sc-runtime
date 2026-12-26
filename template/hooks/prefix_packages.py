@@ -2,10 +2,12 @@
 """Prefix generated package names with the project name.
 
 The template workspace keeps role names (`store-sqlite`, `api-types`, …) so
-`cargo test -p store-sqlite --manifest-path template/Cargo.toml` still
-selects those crates. This hook runs after Liquid, inside the generated
-project. It does not change Rust crate names: `[lib] name` stays the role,
-and dependency keys stay the role. The package name becomes `<project>-<role>`.
+raw checkout tests and doctests compile against those short library names. This hook runs after Liquid, inside the generated
+project. Packages become `<project>-<role>` and libraries become
+`<project>_<role>` with hyphens replaced by underscores. Dependency keys
+stay the role, so imports of other workspace crates keep their short names.
+The hook also prefixes own-library doctest imports and adds own-library aliases
+to integration-test roots after rendering, leaving checkout sources valid Rust.
 """
 
 from __future__ import annotations
@@ -17,16 +19,16 @@ from pathlib import Path
 
 _NAME = re.compile(r'^(\s*name\s*=\s*)"([^"]+)"(\s*)$')
 _PACKAGE = re.compile(r'package\s*=\s*"([^"]+)"')
-_DEP_HEADER = re.compile(r"^\[(dev-dependencies|build-dependencies|dependencies)\]$")
+_DEP_HEADER = re.compile(
+    r"^\[(workspace\.)?(dev-dependencies|build-dependencies|dependencies)\]$"
+)
 
 
 def roles_from(dest: Path) -> dict[str, tuple[str, str]]:
     """Map each rendered crate directory to `(package role, rust lib name)`.
 
-    `api-types` keeps its directory role and Rust lib name `api_types`. A
-    `store-adaptor-*` sidecar collapses to `store-adaptor`. Every other
-    directory keeps its name as the role. The lib name is `[lib] name` when
-    the manifest already has one, otherwise hyphens become underscores.
+    Package roles follow directory names, except adaptor sidecars which
+    collapse to `store-adaptor`. Library roles replace hyphens with underscores.
     """
     crates = dest / "crates"
     found: dict[str, tuple[str, str]] = {}
@@ -43,25 +45,8 @@ def roles_from(dest: Path) -> dict[str, tuple[str, str]]:
         if directory.startswith("store-adaptor-"):
             found[directory] = ("store-adaptor", "store_adaptor")
             continue
-        found[directory] = (directory, _lib_name(manifest, directory))
+        found[directory] = (directory, directory.replace("-", "_"))
     return found
-
-
-def _lib_name(manifest: Path, directory: str) -> str:
-    text = manifest.read_text(encoding="utf-8")
-    in_lib = False
-    for line in text.splitlines():
-        stripped = line.strip()
-        if stripped == "[lib]":
-            in_lib = True
-            continue
-        if in_lib and stripped.startswith("[") and stripped.endswith("]"):
-            break
-        if in_lib:
-            matched = _NAME.match(line)
-            if matched:
-                return matched.group(2)
-    return directory.replace("-", "_")
 
 
 def mapping(project: str, dest: Path) -> dict[str, str]:
@@ -91,6 +76,8 @@ def rewrite(
                     f'{matched.group(1)}"{names[renamed_from]}"{matched.group(3)}'
                 )
                 continue
+            if matched and matched.group(2) == names.get(crate_dir.name):
+                renamed_from = crate_dir.name
         if _DEP_HEADER.match(section) and "=" in line and not stripped.startswith("#"):
             out.append(_rewrite_dep(line, names))
             continue
@@ -100,7 +87,8 @@ def rewrite(
         rendered += "\n"
     if renamed_from is None:
         return rendered
-    return _ensure_lib_name(rendered, roles[renamed_from][1], crate_dir)
+    lib_name = f"{project}_{roles[renamed_from][0]}".replace("-", "_")
+    return _ensure_lib_name(rendered, lib_name, crate_dir)
 
 
 def _rewrite_dep(line: str, names: dict[str, str]) -> str:
@@ -127,9 +115,19 @@ def _rewrite_dep(line: str, names: dict[str, str]) -> str:
 
 
 def _ensure_lib_name(text: str, lib_name: str, crate_dir: Path) -> str:
-    if "[lib]" in text or not (crate_dir / "src" / "lib.rs").is_file():
+    if not (crate_dir / "src" / "lib.rs").is_file():
         return text
     lines = text.splitlines()
+    if "[lib]" in lines:
+        start = lines.index("[lib]") + 1
+        for index in range(start, len(lines)):
+            if lines[index].strip().startswith("["):
+                break
+            if _NAME.match(lines[index]):
+                lines[index] = f'name = "{lib_name}"'
+                return "\n".join(lines) + ("\n" if text.endswith("\n") else "")
+        lines.insert(start, f'name = "{lib_name}"')
+        return "\n".join(lines) + ("\n" if text.endswith("\n") else "")
     insert_at = 0
     in_package = False
     for index, line in enumerate(lines):
@@ -150,6 +148,32 @@ def _ensure_lib_name(text: str, lib_name: str, crate_dir: Path) -> str:
     return rendered
 
 
+def _prefix_sources(
+    project: str, dest: Path, roles: dict[str, tuple[str, str]]
+) -> None:
+    for directory, (role, lib) in roles.items():
+        crate = dest / "crates" / directory
+        own_path = re.compile(r"(?<![\w:])" + re.escape(lib) + r"::")
+        prefixed = f"{project}_{role}".replace("-", "_")
+        for path in crate.rglob("*.rs"):
+            original = path.read_text(encoding="utf-8")
+            text = original.replace("widgets.db", f"{project}.db")
+            text = "".join(
+                own_path.sub(prefixed + "::", line)
+                if line.lstrip().startswith(("///", "//!"))
+                else line
+                for line in text.splitlines(keepends=True)
+            )
+            # Shared test modules retain dependency aliases when other crates include them.
+            # An alias in the integration-test root also reaches its child modules.
+            if path.parent == crate / "tests" and own_path.search(text):
+                alias = f"extern crate {prefixed} as {lib};\n\n"
+                if not text.startswith(alias):
+                    text = alias + text
+            if text != original:
+                path.write_text(text, encoding="utf-8")
+
+
 def prefix_tree(project: str, dest: Path) -> None:
     roles = roles_from(dest)
     for path in sorted(dest.rglob("Cargo.toml")):
@@ -159,6 +183,7 @@ def prefix_tree(project: str, dest: Path) -> None:
         updated = rewrite(original, project, path.parent, roles)
         if updated != original:
             path.write_text(updated, encoding="utf-8")
+    _prefix_sources(project, dest, roles)
 
 
 _LAYOUT_MANIFESTS = {

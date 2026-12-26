@@ -1,0 +1,133 @@
+{
+  "reviewer": "hexide-bd-architect hex-arch-1",
+  "mode": "triage",
+  "scope": [
+    "sc-script",
+    "sc-runtime-db-sqlx",
+    "monty-invoke"
+  ],
+  "frozen_head": "fb49f64bd6c9e7c9a3d8d8b04cba02b22514e6c3",
+  "crates": [
+    {
+      "crate": "sc-script",
+      "lines": 347,
+      "limit": 820
+    },
+    {
+      "crate": "sc-runtime-db-sqlx",
+      "lines": 626,
+      "limit": 660
+    },
+    {
+      "crate": "monty-invoke",
+      "lines": 574,
+      "limit": 480
+    },
+    {
+      "crate": "sc-command",
+      "lines": 941,
+      "limit": 900
+    },
+    {
+      "crate": "sc-storage",
+      "lines": 400,
+      "limit": 400
+    }
+  ],
+  "findings": [
+    {
+      "id": "run-phase-l.waves-wave_2.1",
+      "severity": "important",
+      "location": "crates/sc-script/Cargo.toml:21",
+      "summary": "sc-script/Cargo.toml:23 serde is unused in src and tests; ADR-RUN-0034 pt17 limits sc-script's dependencies",
+      "net_line_delta": 0,
+      "outcome": "fix"
+    },
+    {
+      "id": "run-phase-l.waves-wave_2.2",
+      "severity": "minor",
+      "location": "crates/sc-script/src/endpoint.rs:49-82",
+      "summary": "endpoint.rs:49-82 repeats the README doctest; test-only shrink in the same module, so it rides with W2-1",
+      "net_line_delta": 0,
+      "outcome": "fix"
+    },
+    {
+      "id": "run-phase-l.waves-wave_2.3",
+      "severity": "important",
+      "location": "crates/sc-runtime-db-sqlx/src/adapter.rs:3-41",
+      "summary": "adapter.rs:3-41 bind_raw_null! switches on the engine name; an engine type parameter removes about 9 lines",
+      "net_line_delta": -9,
+      "outcome": "fix"
+    },
+    {
+      "id": "run-phase-l.waves-wave_2.4",
+      "severity": "important",
+      "location": "crates/sc-runtime-db-sqlx/tests/postgres.rs:150-222",
+      "summary": "tests/postgres.rs:150-222 returns Ok when REQUIRE_POSTGRES is set but no database is configured, so the regression check silently skips",
+      "net_line_delta": 0,
+      "outcome": "fix"
+    },
+    {
+      "id": "run-phase-l.waves-wave_2.5",
+      "severity": "minor",
+      "location": "crates/sc-runtime-db-sqlx/src/adapter.rs:147-150",
+      "summary": "adapter.rs:147-150: the shared bind's Writer-path Null and the new MySQL raw-Null arm are code with no test",
+      "net_line_delta": 0,
+      "outcome": "fix"
+    }
+  ],
+  "net_line_delta": -9,
+  "triage": [
+    {
+      "finding": "run-phase-l.waves-wave_2.1",
+      "call": "fix",
+      "fix_bead": "run-phase-l.waves-wave_4.fixes_w23-script_hygiene",
+      "reason": "sc-script/Cargo.toml:23 serde is unused in src and tests; ADR-RUN-0034 pt17 limits sc-script's dependencies"
+    },
+    {
+      "finding": "run-phase-l.waves-wave_2.2",
+      "call": "fix",
+      "fix_bead": "run-phase-l.waves-wave_4.fixes_w23-script_hygiene",
+      "reason": "endpoint.rs:49-82 repeats the README doctest; test-only shrink in the same module, so it rides with W2-1"
+    },
+    {
+      "finding": "run-phase-l.waves-wave_2.3",
+      "call": "fix",
+      "fix_bead": "run-phase-l.waves-wave_4.fixes_w23-sqlx_raw_null",
+      "reason": "adapter.rs:3-41 bind_raw_null! switches on the engine name; an engine type parameter removes about 9 lines"
+    },
+    {
+      "finding": "run-phase-l.waves-wave_2.4",
+      "call": "fix",
+      "fix_bead": "run-phase-l.waves-wave_4.fixes_w23-sqlx_raw_null",
+      "reason": "tests/postgres.rs:150-222 returns Ok when REQUIRE_POSTGRES is set but no database is configured, so the regression check silently skips"
+    },
+    {
+      "finding": "run-phase-l.waves-wave_2.5",
+      "call": "fix",
+      "fix_bead": "run-phase-l.waves-wave_4.fixes_w23-sqlx_raw_null",
+      "reason": "adapter.rs:147-150: the shared bind's Writer-path Null and the new MySQL raw-Null arm are code with no test"
+    }
+  ],
+  "overages": [
+    {
+      "crate": "monty-invoke",
+      "plan_followed": "yes: wave 3 se added invoke_value (+10, 564 to 574)",
+      "over_designed": "no; invoke_value is the smallest any-JSON path, though unrecorded (W3-2 fix adds the record)",
+      "wrong_layer": "no",
+      "missed_in_plan": "yes: the 480 limit was never raised for planned phase-l growth (wave-1 triage)",
+      "action": "recorded, limit not widened; carried to phase end"
+    },
+    {
+      "crate": "sc-command",
+      "plan_followed": "yes: no change since wave 1 (941/900)",
+      "over_designed": "no",
+      "wrong_layer": "no",
+      "missed_in_plan": "yes, as recorded in wave-1 triage",
+      "action": "carried; limit not widened"
+    }
+  ],
+  "limit_changes": [],
+  "removal_accounting": "No production removal findings: W2-3's about -9 lines is a fix budget, not a reviewer removal estimate. Per-crate table: no rows (estimated 0, landed 0, kept 0, obsolete 0, pending 0).",
+  "summary": "Wave-2 triage of phase l. hex-arch-1 decided it at run-lead's request (the bead was assigned to hex-arch-2). Triage bead run-phase-l.waves-wave_2.wave_end-hexide_wave_triage. Frozen head integrate/phase-l fb49f64bd6c9e7c9a3d8d8b04cba02b22514e6c3; waves 2 and 3 were reviewed at the same head.\n\nfinding|call|fix bead|reason\n---|---|---|---\nrun-phase-l.waves-wave_2.1|fix|run-phase-l.waves-wave_4.fixes_w23-script_hygiene|sc-script/Cargo.toml:23 serde is unused in src and tests; ADR-RUN-0034 pt17 limits sc-script's dependencies\nrun-phase-l.waves-wave_2.2|fix|run-phase-l.waves-wave_4.fixes_w23-script_hygiene|endpoint.rs:49-82 repeats the README doctest; test-only shrink in the same module, so it rides with W2-1\nrun-phase-l.waves-wave_2.3|fix|run-phase-l.waves-wave_4.fixes_w23-sqlx_raw_null|adapter.rs:3-41 bind_raw_null! switches on the engine name; an engine type parameter removes about 9 lines\nrun-phase-l.waves-wave_2.4|fix|run-phase-l.waves-wave_4.fixes_w23-sqlx_raw_null|tests/postgres.rs:150-222 returns Ok when REQUIRE_POSTGRES is set but no database is configured, so the regression check silently skips\nrun-phase-l.waves-wave_2.5|fix|run-phase-l.waves-wave_4.fixes_w23-sqlx_raw_null|adapter.rs:147-150: the shared bind's Writer-path Null and the new MySQL raw-Null arm are code with no test\n\nThis wave: 5 findings triaged, 5 fix calls, 2 distinct fix beads (script_hygiene, sqlx_raw_null). Phase so far, waves 1-3: 22 findings, 18 fix calls, 8 fix beads (2 from wave 1, 6 in wave 4's fixes_w23), 2 declined, 2 duplicates. The 6 fix beads went to the idle devs as run-lead asked: runl sqlx_raw_null and script_hygiene; runt monty_deadline and monty_outcomes; pyr python_runner and minv_records. All 6 link to their findings and block wave 4's QA and hexide review. P1: monty_deadline, monty_outcomes, python_runner. P2: sqlx_raw_null, minv_records. P3: script_hygiene.\n\nLines: waves 2 and 3 together took production from 11744 to 12118 (+374): sc-script +347 (new crate, 347/820), sqlx +17 (lead-accepted at wave 2; W2-3 shrinks it about 9), monty-invoke +10. Wave 2 dev budgets sum to 150 (sc) plus 0 for the two wave-1 fixes; sc-script's 347 lines also include wave 3. Dev design questions: not counted.\n\nCritical evaluation: the wave-2 review was precise. W2-4 is the important one: the Postgres regression test for wave 1's A-1 fix silently passes without a database, so the A-1 fix had less evidence than its close claimed.\n\nDiscrepancies: none. No fix bead holds exactly one finding apart from minv_records (a records edit). No closed finding lacks triage_reason. The formula also created run-phase-l.waves-wave_4.fixes_w23-wave_pr; I removed its edges, and run-lead should close it."
+}

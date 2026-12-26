@@ -1,6 +1,6 @@
 ---
 name: installation-and-troubleshooting
-version: 0.16.1
+version: 0.16.4
 description: Installing plan-anchor into a repository or a parent folder with the plan-anchor-installer skill (install.py), per-repository overrides and per-folder upgrades, the anchor tracker this install is rendered for and how to switch it, the CLIs and credentials plan-anchoring depends on (python3, PyYAML, bd, sc-compose, jq, TypeSafe API key), minimum versions, PATH issues in Claude Code, Codex and Cursor environment policy, validation, and known issues.
 ---
 
@@ -116,9 +116,9 @@ RAPTOR="$(pwd)/raptor"     # pass --raptor "$RAPTOR" to trace
 
 Each repository whose records are traced needs a `.raptor/` inventory (Raptor's README). Without Raptor, `trace --source` returns `DEPENDENCY.RAPTOR`; a repository with no inventory returns `RAPTOR.NO_INVENTORY`. A saved Raptor index (`extract.py --output`) can be passed with `--index` instead of `--source`.
 
-**sc-compose** (1.8.0 or newer)
+**sc-compose** (1.10.1 or newer)
 
-The Python wheel supplies bindings, not the CLI. Use the GitHub release binary (CI uses release 1.8.0). On macOS or Linux, run this in a directory where you want to keep the extracted CLI; choose your release target below:
+The Python wheel supplies bindings, not the CLI. Use the GitHub release binary (CI uses release 1.10.1). On macOS or Linux, run this in a directory where you want to keep the extracted CLI; choose your release target below:
 
 | Machine | target |
 | --- | --- |
@@ -129,14 +129,14 @@ The Python wheel supplies bindings, not the CLI. Use the GitHub release binary (
 
 ```bash
 target=aarch64-apple-darwin
-bundle="sc-compose_1.8.0_${target}"
-curl --fail --location "https://github.com/randlee/sc-compose/releases/download/v1.8.0/${bundle}.tar.gz" --output "${bundle}.tar.gz"
+bundle="sc-compose_1.10.1_${target}"
+curl --fail --location "https://github.com/randlee/sc-compose/releases/download/v1.10.1/${bundle}.tar.gz" --output "${bundle}.tar.gz"
 tar -xzf "${bundle}.tar.gz"
 export PATH="$(pwd)/${bundle}/bin:$PATH"
 sc-compose --version
 ```
 
-Keep that `bin` directory on PATH in future shells. On Windows, install the CLI with `winget install --id randlee.sc-compose --exact`, then run `sc-compose --version` in a new shell. The version must be at least 1.8.0.
+Keep that `bin` directory on PATH in future shells. On Windows, install the CLI with `winget install --id randlee.sc-compose --exact`, then run `sc-compose --version` in a new shell. The version must be at least 1.10.1.
 - The skill uses strict checked-in Jinja2 templates for every anchor-tuning
   request/result. Do not continue with hand-built JSON when this CLI is absent.
 
@@ -147,6 +147,7 @@ The live judge uses sc-decidr's shared credential lookup: repository `.env`, the
 - macOS: Keychain generic-password item with service `TYPESAFE_API_KEY` and the current account.
 - Windows: Credential Manager generic credential with target `TYPESAFE_API_KEY` and the current account.
 - Linux: Secret Service item returned by `secret-tool lookup service TYPESAFE_API_KEY account "$USER"`.
+- The keyring account comes from `USER`, or `USERNAME` on Windows. Interactive shells set it, but launchd agents, cron jobs, `env -i` and some containers may not. Without either variable the platform credential store is skipped, with no error. In those environments, set `USER` in the job's environment or supply the key through `.env` or `TYPESAFE_API_KEY`.
 
 - Create a key at typesafe.ai. Read it silently so it does not appear in the command line, shell history, or terminal output, then export it in the shell that launches Claude Code or Codex:
   ```bash
@@ -183,7 +184,7 @@ Use the full path, or `export PATH="/opt/homebrew/bin:$PATH"` for the session.
 | python3 | 3.11 | tested floor; standard library only, except `anchor_tracker.py` |
 | PyYAML | 5.1 | `SafeLoader`-based strict reading of `.sc/plan-anchor/settings.yaml`; CI tests 5.1 and the latest release |
 | bd | 1.x, Dolt-backed `.beads/` only | `--parent`, `--labels`, `--silent`, `--body-file`, `show --json`, `children --json`, `comment --file`, `ready --exclude-label` |
-| sc-compose | 1.8.0 | strict render, declared-variable validation, and `--check-render` |
+| sc-compose | 1.10.1 | strict render, declared-variable validation, and `--check-render` |
 | jq | any current release | gate agents read question-override beads |
 | Raptor | revision `8ce2be83` | `jev_judge.py trace` only: the import index (`metadata.repository`, `requirements`, `decisions`, `diagnostics.issues`) |
 | Jev | `jev-latest` | pin a version once thresholds are tuned |
@@ -191,7 +192,7 @@ Use the full path, or `export PATH="/opt/homebrew/bin:$PATH"` for the session.
 ## PATH troubleshooting
 
 - A tool works in your terminal but not in the skill: Claude Code's bash did not source the shell init that added it to PATH. Export the directory in the session or use the full path.
-- `sc-compose` is missing: install 1.8.0 or newer and rerun the dependency
+- `sc-compose` is missing: install 1.10.1 or newer and rerun the dependency
   gate; do not hand-assemble the fenced tuning payload.
 - `bd show --json` errors with "no database": run from the repo root that has `.beads/`, or pass `--db <path>` or `-C <repo root>`.
 - The key works in your terminal but the skill says it is missing: it was exported after Claude Code started, or only in an interactive rc file. Put it in `~/.zshenv`; restart Claude Code.

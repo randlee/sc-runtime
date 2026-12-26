@@ -46,6 +46,11 @@ pub fn sc_command::observability::RejectingCanonicalLog::emit(&self, sc_observab
 pub fn sc_command::observability::RejectingCanonicalLog::service_name(&self) -> &sc_observability_types::validation::ServiceName
 pub fn sc_command::observability::event(sc_observability_types::validation::ServiceName, &str, &str, sc_observability_types::level::Level, core::option::Option<&str>, core::option::Option<(&'static str, &str, &str)>) -> core::option::Option<sc_observability_types::events::LogEvent>
 pub type sc_command::observability::SharedCanonicalLog = alloc::rcs::arc::Arc<dyn sc_command::observability::CanonicalLog>
+pub enum sc_command::AccessMode
+pub sc_command::AccessMode::ReadOnly
+pub sc_command::AccessMode::ReadWrite
+impl sc_command::AccessMode
+pub const fn sc_command::AccessMode::as_str(self) -> &'static str
 pub enum sc_command::Envelope<T>
 pub sc_command::Envelope::Failure
 pub sc_command::Envelope::Failure::error: sc_command::OpError
@@ -129,6 +134,7 @@ pub const fn sc_command::OpName::new(&'static str) -> core::option::Option<Self>
 pub struct sc_command::Ops<S>
 impl<S: core::marker::Send + core::marker::Sync + 'static> sc_command::Ops<S>
 pub fn sc_command::Ops<S>::add<Req, Resp, H, Fut>(&mut self, sc_command::OpName, sc_command::Surfaces, H) -> &mut Self where Req: serde_core::de::DeserializeOwned + schemars::JsonSchema + utoipa::ToSchema + core::marker::Send + 'static, Resp: serde_core::ser::Serialize + schemars::JsonSchema + utoipa::ToSchema + core::marker::Send + 'static, H: core::ops::function::Fn(Req) -> Fut + core::clone::Clone + core::marker::Send + core::marker::Sync + 'static, Fut: core::future::future::Future<Output = core::result::Result<Resp, sc_command::OpError>> + core::marker::Send + 'static
+pub fn sc_command::Ops<S>::add_with_access<Req, Resp, H, Fut>(&mut self, sc_command::OpName, sc_command::Surfaces, sc_command::AccessMode, H) -> &mut Self where Req: serde_core::de::DeserializeOwned + schemars::JsonSchema + utoipa::ToSchema + core::marker::Send + 'static, Resp: serde_core::ser::Serialize + schemars::JsonSchema + utoipa::ToSchema + core::marker::Send + 'static, H: core::ops::function::Fn(Req) -> Fut + core::clone::Clone + core::marker::Send + core::marker::Sync + 'static, Fut: core::future::future::Future<Output = core::result::Result<Resp, sc_command::OpError>> + core::marker::Send + 'static
 pub fn sc_command::Ops<S>::build(self) -> core::result::Result<sc_command::Built<S>, sc_command::OpError>
 pub fn sc_command::Ops<S>::new() -> Self
 impl<S: core::marker::Send + core::marker::Sync + 'static> core::default::Default for sc_command::Ops<S>

@@ -70,7 +70,7 @@ class CronEnvironmentTests(unittest.TestCase):
                 }
                 self.assertEqual(
                     driver["validate"](schema, answers),
-                    {**answers, "licence": "MIT"},
+                    {**answers, "licence": "MIT", "script_endpoints": True},
                 )
 
         rejected = ("none", "postgres", "mysql", None)
@@ -151,7 +151,8 @@ class CronEnvironmentTests(unittest.TestCase):
         self.assertIn("\ntokio-util.workspace = true\n", manifest)
         self.assertNotIn('"dep:tokio-util"', manifest)
         self.assertIn(
-            'default = ["general-db"{% if cron %}, "cron"{% endif %}'
+            'default = [{% if script_endpoints %}"scripts", {% endif %}'
+            '"general-db"{% if cron %}, "cron"{% endif %}'
             '{% if mcp %}, "mcp"{% endif %}'
             '{% if ui == "web-desktop" %}, "ui-desktop"{% endif %}'
             '{% if mcp_app %}, "mcp-app"{% endif %}]',

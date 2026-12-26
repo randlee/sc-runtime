@@ -1,0 +1,23 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d:  <urn:judge-jev:definition:phl-p2:> .
+@prefix a:  <urn:judge-jev:attachment:phl-p2:> .
+
+d:dbsx4-adapter a jj:Definition ; jj:term "sqlx adapter" ; jj:text "`PostgresStore` or `MySqlStore`: a type of the crate `sc-runtime-db-sqlx` that implements the `sc-storage` traits `Reader<T>`, `Writer<T>` and `Transactional` on Postgres or on MySQL with the `sqlx` library." ;
+    jj:source "docs/sc-runtime-db-sqlx/requirements.md#REQ-DBSX-0001" ; jj:attachedTo a:dbsx4-adapter .
+a:dbsx4-adapter a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSX-0004> .
+
+d:dbsx4-txh a jj:Definition ; jj:term "transaction handle" ; jj:text "The row-access interface supplied to the transaction closure for the duration of its transaction." ;
+    jj:source "docs/plans/phase-h/sc-cron-split-prd.md" ; jj:attachedTo a:dbsx4-txh .
+a:dbsx4-txh a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSX-0004> .
+
+d:dbsx4-raw a jj:Definition ; jj:term "raw SQL" ; jj:text "SQL text that the caller writes in the engine's own SQL dialect and passes to the adapter as a string, as opposed to a typed `sc-storage` call." ;
+    jj:source "docs/sc-runtime-db-sqlite/requirements.md#REQ-DBSQ-0101" ; jj:attachedTo a:dbsx4-raw .
+a:dbsx4-raw a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSX-0004> .
+
+d:dbsx4-typed a jj:Definition ; jj:term "typed writes" ; jj:text "Calls of the `sc-storage` `Tx` methods `insert`, `upsert`, `delete` and `delete_where` for a row type." ;
+    jj:source "docs/sc-storage/requirements.md#REQ-STO-0104" ; jj:attachedTo a:dbsx4-typed .
+a:dbsx4-typed a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSX-0004> .
+
+d:dbsx4-outcome a jj:Definition ; jj:term "transaction outcome" ; jj:text "Whether a transaction commits all of its writes or rolls all of them back." ;
+    jj:source "docs/sc-storage/requirements.md#REQ-STO-0104" ; jj:attachedTo a:dbsx4-outcome .
+a:dbsx4-outcome a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSX-0004> .

@@ -45,6 +45,10 @@ name = "clippy-sc-config-all-features"
 command = ["cargo", "clippy", "-p", "sc-config", "--all-features", "--all-targets", "--", "-D", "warnings", "-D", "clippy::await_holding_lock"]
 
 [[tool.sc-lint.lint]]
+name = "clippy-sc-script-python"
+command = ["cargo", "clippy", "-p", "sc-script", "--features", "python", "--all-targets", "--", "-D", "warnings", "-D", "clippy::await_holding_lock"]
+
+[[tool.sc-lint.lint]]
 name = "sc-portability"
 command = ["sc-lint", "lint", "sc-portability", "--root", ".", "--config", "sc-lint.toml"]
 
@@ -79,11 +83,16 @@ command = ["cargo", "xwin", "check", "--workspace", "--exclude", "sc-runtime-db-
 name = "xwin-clippy"
 command = ["cargo", "xwin", "clippy", "--workspace", "--exclude", "sc-runtime-db-sqlite", "--all-targets", "--target", "x86_64-pc-windows-msvc", "--", "-D", "warnings", "-D", "clippy::await_holding_lock"]
 
+
+[[tool.sc-lint.lint]]
+name = "sc-script-tree"
+command = ["bash", "-lc", "set -e; tree=$(cargo tree -p sc-script -e normal --prefix none --color never); printf '%s\\n' \"$tree\"; if printf '%s\\n' \"$tree\" | grep -Eq '^((pyo3|sqlx)(-| )|sc-storage )'; then exit 1; fi; tree=$(cargo tree -p sc-script --features python -e normal --prefix none --color never); printf '%s\\n' \"$tree\"; printf '%s\\n' \"$tree\" | grep -Eq '^pyo3 '; if printf '%s\\n' \"$tree\" | grep -Eq '^(sqlx(-| )|sc-storage )'; then exit 1; fi"]
+
 [tool.sc-lint.lint_profiles]
 # Fast boundary-only pass while leaf crates land (a-2..a-4).
 gates = ["boundary", "production-tool-boundary", "observability-boundary", "line-counts", "crate-budgets"]
 # Full maintainer gate once the workspace exists (a-5+).
-full = ["boundary", "production-tool-boundary", "observability-boundary", "line-counts", "crate-budgets", "fmt", "clippy", "clippy-sc-config-all-features", "sc-portability", "sc-runtime", "function-length", "identity-literals", "compatibility", "adr-run-0011", "xwin-check"]
+full = ["boundary", "production-tool-boundary", "observability-boundary", "line-counts", "crate-budgets", "fmt", "clippy", "clippy-sc-config-all-features", "clippy-sc-script-python", "sc-portability", "sc-runtime", "function-length", "identity-literals", "compatibility", "adr-run-0011", "xwin-check", "sc-script-tree"]
 # Nightly only (.github/workflows/nightly.yml); PR CI keeps xwin-check.
 nightly = ["xwin-clippy"]
 

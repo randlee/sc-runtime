@@ -486,6 +486,7 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
                     runtime = root / sig.name
                     runtime.mkdir()
                     (runtime / "config").mkdir()
+                    shutil.copytree(app / "scripts", runtime / "scripts")
                     config = json.loads((app / "config/default.json").read_text())
                     config["instance_root"] = str(runtime)
                     config["logging"] = {
@@ -717,6 +718,7 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
                 "monty-invoke",
                 "sc-cron",
                 "sc-runtime-desktop",
+                "sc-script",
             ],
         )
         for crates in (declared, rendered):
@@ -754,7 +756,7 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
         spec.loader.exec_module(module)
         copies = module.install_inventory(ROOT)
         paths = [relative for _, relative in copies] + list(module.TEMPLATES.values())
-        self.assertEqual(len(paths), 109)
+        self.assertEqual(len(paths), 112)
         self.assertEqual(len(paths), len(set(paths)))
         for path in paths:
             self.assertFalse(
@@ -809,7 +811,7 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
         self.assertEqual(
             [c["publish_order"] for c in crates], list(range(1, len(crates) + 1))
         )
-        self.assertEqual(len(crates), 12)
+        self.assertEqual(len(crates), 13)
         checks = {c["id"]: c["run"] for c in consumer["preflight_checks"]}
         self.assertEqual(
             checks["observability-registry-only"],
@@ -840,6 +842,8 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
                 "scripts/with_sc_compose.sh",
                 "python3",
                 "scripts/check_benchmark_tag.py",
+                "--tag",
+                "benchmark-v0.8.0",
             ],
         )
         rendered_checks = tomllib.loads(
@@ -848,7 +852,8 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
         benchmark = next(
             check for check in rendered_checks if check["id"] == "benchmark-pass"
         )
-        self.assertNotIn(benchmark["tag"], benchmark["run"])
+        self.assertNotIn("tag", benchmark)
+        self.assertEqual(shlex.split(benchmark["run"]), benchmark_command)
         self.assertEqual(
             checks["benchmark-pass"],
             next(

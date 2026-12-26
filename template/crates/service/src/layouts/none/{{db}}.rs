@@ -100,6 +100,13 @@ impl Stores {
     }
 }
 
+#[cfg(feature = "scripts")]
+impl Stores {
+    pub fn script_reader(&self) -> Option<monty_invoke::AsyncHostFn> {
+        None
+    }
+}
+
 #[cfg(test)]
 mod tests {
     #[tokio::test]

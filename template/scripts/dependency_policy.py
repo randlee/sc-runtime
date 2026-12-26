@@ -3,6 +3,8 @@
 Only the actual direct ``sc_cron`` SDK binding can own the approved private
 Python scratch dependency. A second path to the same tempfile identity still
 fails; package-name occurrence or global reachability is not an exemption.
+The script runtime has no scratch exemption: sc-script and monty-invoke
+are evaluated under these same ancestry rules.
 """
 
 from pathlib import Path

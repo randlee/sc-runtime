@@ -1,0 +1,10 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d:  <urn:judge-jev:definition:> .
+@prefix a:  <urn:judge-jev:attachment:> .
+
+d:cmd-operation-access-mode a jj:Definition ; jj:term "operation access mode" ;
+    jj:text "The value `read-only` or `read-write` that a registration may give an operation, stating whether the operation may write. An operation given none is unmarked and is treated as `read-write`." ;
+    jj:source "docs/plans/phase-l (architect ruling R6)" ;
+    jj:attachedTo a:cmd-oam-0012, a:cmd-oam-0017 .
+a:cmd-oam-0012 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CMD-0012> .
+a:cmd-oam-0017 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-CMD-0017> .

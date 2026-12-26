@@ -184,9 +184,12 @@ cat << 'EOF'
         self.assertEqual(
             len([line for line in text.splitlines() if line.startswith("wyvern ")]), 1
         )
-        self.assertEqual(self.captured_answers(), self.fixture)
         self.assertEqual(
-            json.loads(self.compose.read_text(encoding="utf-8")), self.fixture
+            self.captured_answers(), {**self.fixture, "script_endpoints": True}
+        )
+        self.assertEqual(
+            json.loads(self.compose.read_text(encoding="utf-8")),
+            {**self.fixture, "script_endpoints": True},
         )
         self.assertIn("--silent", text)
         self.assertIn("--template-values-file", text)
@@ -206,7 +209,7 @@ cat << 'EOF'
         self.assertNotIn("not_a_field", json.dumps(descriptor))
         self.assertIn("not_a_field", completed.stderr)
         captured = self.captured_answers()
-        self.assertEqual(captured, self.fixture)
+        self.assertEqual(captured, {**self.fixture, "script_endpoints": True})
         self.assertIs(captured["mcp"], True)
         on_disk = json.loads(
             (ROOT / "wizard" / "wizard.json").read_text(encoding="utf-8")
@@ -235,7 +238,10 @@ cat << 'EOF'
                 self.assertEqual(
                     wizard_compose, json.loads(self.compose.read_text(encoding="utf-8"))
                 )
-                self.assertEqual(from_wizard, answers)
+                self.assertEqual(
+                    from_wizard,
+                    {"script_endpoints": True, **answers},
+                )
 
     def test_cancel_does_not_call_cargo_or_create_a_destination(self):
         self.stub_tools('{"button":"cancel","data":{},"stack":[]}\n')
@@ -288,7 +294,9 @@ echo '{{"button":"finish","data":{{}},"stack":[]}}'
         self.assertEqual(completed.returncode, 0, completed.stderr)
         self.assertFalse(marker.exists())
         self.assertNotIn("wyvern ", self.log_text())
-        self.assertEqual(self.captured_answers(), self.fixture)
+        self.assertEqual(
+            self.captured_answers(), {**self.fixture, "script_endpoints": True}
+        )
 
     def test_runner_rejects_use_inventory_codes(self):
         unknown = dict(self.fixture)

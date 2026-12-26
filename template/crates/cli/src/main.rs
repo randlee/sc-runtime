@@ -5,9 +5,9 @@ use std::process::ExitCode;
 #[tokio::main]
 async fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    match cli::parse(&args) {
-        Ok(cli::Command::DaemonStart { json }) => {
-            let report = cli::exec_daemon(json);
+    match {{project-name | replace: "-", "_"}}_cli::parse(&args) {
+        Ok({{project-name | replace: "-", "_"}}_cli::Command::DaemonStart { json }) => {
+            let report = {{project-name | replace: "-", "_"}}_cli::exec_daemon(json);
             if !report.stderr.is_empty() {
                 eprintln!("{}", report.stderr);
             }
@@ -16,7 +16,7 @@ async fn main() -> ExitCode {
             }
             report.code
         }
-        Ok(cli::Command::Op(operation)) => cli::run(operation).await,
+        Ok({{project-name | replace: "-", "_"}}_cli::Command::Op(operation)) => {{project-name | replace: "-", "_"}}_cli::run(operation).await,
         Err(error) => {
             if let Some(help) = &error.help {
                 print!("{help}");

@@ -8,14 +8,6 @@ pub struct SqliteTx {
     driver: Driver,
     pending: bool,
 }
-$($attr)*
-pub trait SqlReader {
-    $($async)? fn query(&mut self, sql: &str, params: &[V]) -> Result<Vec<Vec<V>>, E>;
-}
-$($attr)*
-pub trait SqlWriter: SqlReader {
-    $($async)? fn execute(&mut self, sql: &str, params: &[V]) -> Result<u64, E>;
-}
 impl SqliteTx {
     $($async)? fn read(&mut self, op: ReadOp) -> Result<Vec<Vec<V>>, E> {
         self.pending = true;

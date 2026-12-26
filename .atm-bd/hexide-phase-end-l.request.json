@@ -1,0 +1,37 @@
+{
+ "schema": "sc-compose/beads/v1",
+ "operation": "attach",
+ "parent": "run-phase-l",
+ "ref": "phase_end",
+ "working_directory": "/Users/randlee/github/sc-runtime",
+ "template": ".atm-bd/hexide-bd-base/formulas/hexide-phase-end.formula.toml.j2",
+ "rendered_formula": "/Users/randlee/github/sc-runtime/.atm-bd/hexide-phase-end-l.formula.toml",
+ "formula_name": "hexide-phase-end",
+ "compose_variables": {
+  "phase": "l",
+  "waves": [
+   "1",
+   "2",
+   "3",
+   "4"
+  ],
+  "phase_lead": "run-lead",
+  "qa": "run-qa",
+  "architect": "hex-arch-4",
+  "final_wave_beads": [
+   "run-phase-l.waves-wave_4.wave_end-hexide_wave_report"
+  ],
+  "integration_branch": "integrate/phase-l",
+  "base": "develop",
+  "base_commit": "e81aac9edb2d02d15c5c193b2f7a64ad2a864a55"
+ },
+ "bead_variables": {},
+ "relations": [
+  {
+   "from": "step:land_stack",
+   "to": "bead:run-phase-l.waves-wave_4.wave_end-hexide_wave_report",
+   "type": "blocks"
+  }
+ ],
+ "pour_authorization": "CreatePersistentBeads"
+}

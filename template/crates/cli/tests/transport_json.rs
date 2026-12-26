@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use hexide_testing::{HangGuard, child, declared_env, output_guarded};
 
-use cli::APP_NAME;
+use {{project-name | replace: "-", "_"}}_cli::APP_NAME;
 use sc_command::Envelope;
 use sc_transport::{AppName, Client, Endpoint, TransportError};
 use serde::Serialize;
@@ -191,7 +191,7 @@ async fn not_a_socket_vector() {
 }
 
 fn assert_mapped(error: &TransportError) {
-    let operation = cli::map_transport(error);
+    let operation = {{project-name | replace: "-", "_"}}_cli::map_transport(error);
     let envelope: Envelope<Value> = Envelope::failure(operation);
     let value = serde_json::to_value(&envelope).expect("envelope");
     assert_eq!(value["ok"], false);

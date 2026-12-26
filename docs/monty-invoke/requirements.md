@@ -5,21 +5,23 @@
 ## REQ-MINV-0001: MontyInvoker runs Monty jobs through the Invoker trait
 
 **Status:** Proposed
-**Version:** 0.2.0
+**Version:** 0.3.0
 **Created:** 2026-12-06
-**Last Updated:** 2026-12-06
+**Last Updated:** 2026-12-25
 **Owner:** arch-ai
 
 ### Requirement Statement
+
+Amended 2026-12-25 (phase-l, run-phase-l.waves-wave_3.3): the list-of-dictionaries result rules apply to `Invoker::invoke` only; `MontyInvoker::invoke_value` returns any JSON value (REQ-MINV-0007).
 
 **MUST statements:**
 
 - `MontyInvoker` MUST implement `sc_invoke::Invoker`.
 - The kind of `MontyInvoker` MUST be `monty`.
 - `MontyInvoker` MUST bind the invocation's `input` as the script's `input`.
-- The result that `MontyInvoker` uses MUST be the value of the script’s final expression.
-- For a result that is a list of dictionaries, `MontyInvoker` MUST return those elements as `Output` in list order.
-- When the result is not a list, `MontyInvoker` MUST return `BadOutput { item: 0 }`.
+- The result that `Invoker::invoke` uses MUST be the value of the script’s final expression.
+- For a result that is a list of dictionaries, `Invoker::invoke` MUST return those elements as `Output` in list order.
+- When the result is not a list, `Invoker::invoke` MUST return `BadOutput { item: 0 }`.
 - For a result list containing an element that is not a dictionary, `MontyInvoker` MUST return `BadOutput`.
 - For a result element that is not a dictionary, the `BadOutput` error MUST carry that element’s 1-based position in `item`.
 - When the JSON encoding of the result exceeds `sc_invoke::MAX_OUTPUT_BYTES`, `MontyInvoker` MUST return `BadOutput { item: 0 }`.
@@ -37,8 +39,8 @@ Monty jobs run through the same interface as process and Python jobs, with the s
 **Acceptance Criteria:**
 
 - [ ] `[{"n": input["a"] + 1}]` with input `{a: 1}` returns `[{"n": 2}]`.
-- [ ] A script whose final expression is `5` returns `BadOutput { item: 0 }`.
-- [ ] A script whose final expression is `[{}, 3]` returns `BadOutput { item: 2 }`.
+- [ ] Through `Invoker::invoke`, a script whose final expression is `5` returns `BadOutput { item: 0 }`.
+- [ ] Through `Invoker::invoke`, a script whose final expression is `[{}, 3]` returns `BadOutput { item: 2 }`.
 - [ ] `raise ValueError("x")` returns `Panicked` with a message containing `x`.
 
 ## REQ-MINV-0002: Each invoker compiles a source once and runs each call on a fresh heap
@@ -73,35 +75,40 @@ Monty hooks are the fast path; recompiling on every call wastes it. The cache be
 - [ ] A unit test in the crate makes two calls with the same source on one invoker and observes one compile.
 - [ ] A script that sets a global on its first call does not see it on the second call.
 
-## REQ-MINV-0003: Scripts call only registered host functions, which receive the call context
+## REQ-MINV-0003: Scripts call only registered host functions, which the invoker awaits without blocking
 
 **Status:** Proposed
-**Version:** 0.2.0
+**Version:** 0.4.0
 **Created:** 2026-12-06
-**Last Updated:** 2026-12-06
+**Last Updated:** 2026-12-24
 **Owner:** arch-ai
 
 ### Requirement Statement
 
+Amended 2026-12-23 (phase-l, architect ruling pyr 3; ADR-RUN-0034 decision 9, ruling R4): host functions are async, and the three `HostCtx` statements moved verbatim to REQ-MINV-0006.
+
 **MUST statements:**
 
-- A Monty script MUST be able to call a host function registered with `with_host_fn` by supplying its registered name and one JSON argument.
-- `MontyInvoker` MUST pass the invocation environment in `HostCtx` to the host function.
-- `MontyInvoker` MUST pass the invocation deadline in `HostCtx` to the host function.
-- `MontyInvoker` MUST pass the invocation cancellation token in `HostCtx` to the host function.
+- A Monty script MUST be able to call an async host function registered with `with_async_host_fn` by supplying its registered name and one JSON argument.
 - For a script call to a host function with no registered name, `MontyInvoker` MUST return `InvalidSpec` with the function name.
+- At a `FunctionCall`, `MontyInvoker` MUST await the host function outside the blocking worker.
+
+**MUST NOT statements:**
+
+- `MontyInvoker` MUST NOT call `block_on` to run a host function.
 
 ### Rationale
 
-Host functions the app registers give fast calls to other binaries and are denied by default (phase-h PRD section 2, Monty). Host functions are synchronous: one that blocks or starts a process must honour `deadline` and `cancel` itself, because monty-invoke cannot preempt it.
+Host functions the app registers give fast calls to other binaries and are denied by default (phase-h PRD section 2, Monty). Host functions are async (ADR-RUN-0034 decision 9, ruling R4): script endpoint host calls reach async storage code, and calling it with `block_on` would block a thread inside async code, which NFR-RUN-0002 and ADR-RUN-0011 forbid, so the invoker awaits the host function between Monty's start and resume steps instead, and resumes the script with its result. Amended 2026-12-24 (architect ruling pyr, plan gate run-phase-l.32): async host functions are registered with `with_async_host_fn`; sync host functions stay `with_host_fn`.
 
 ### Success Criteria
 
 **Acceptance Criteria:**
 
 - [ ] A registered `echo` returns its argument.
-- [ ] A registered host function sees the invocation's `env` and a deadline equal to the call start plus the job's timeout.
+- [ ] A registered async host function that awaits a `tokio::time::sleep` returns its value to the script.
 - [ ] Calling `rm` fails with `InvalidSpec`.
+- [ ] `grep -rn block_on` over the `monty-invoke` sources prints no line.
 
 ## REQ-MINV-0004: Monty jobs honour timeout and cancel
 
@@ -154,3 +161,62 @@ sc-cron and monty-invoke never depend on each other (phase-h PRD section 3).
 **Acceptance Criteria:**
 
 - [ ] `cargo tree -p monty-invoke --all-features` lists no `sc-cron`.
+
+## REQ-MINV-0006: Host functions receive the call context
+
+**Status:** Proposed
+**Version:** 0.2.0
+**Created:** 2026-12-23
+**Last Updated:** 2026-12-25
+**Owner:** arch-ai
+
+### Requirement Statement
+
+Split from REQ-MINV-0003 on 2026-12-23 (phase-l, architect ruling pyr 3); the three `HostCtx` statements and their acceptance criterion moved verbatim. Amended 2026-12-25 (phase-l, run-phase-l.waves-wave_3.3): the deadline is a `tokio::time::Instant`.
+
+**MUST statements:**
+
+- `MontyInvoker` MUST pass the invocation environment in `HostCtx` to the host function.
+- `MontyInvoker` MUST pass the invocation deadline in `HostCtx` to the host function.
+- The `HostCtx` deadline MUST be a `tokio::time::Instant` equal to `tokio::time::Instant::now()` at call entry plus the job's `timeout`.
+- `MontyInvoker` MUST pass the invocation cancellation token in `HostCtx` to the host function.
+
+### Rationale
+
+A host function that waits or starts a process must honour `deadline` and `cancel` itself, because monty-invoke cannot preempt it; it can only do so if it receives them (phase-h PRD section 2, Monty). The deadline is on the tokio clock and is fixed at call entry, before any await, so a host function can pass it to `tokio::time::timeout_at` and a test with a paused tokio clock observes it exactly.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A registered host function sees the invocation's `env` and a deadline equal to the call start plus the job's timeout.
+- [ ] With the tokio clock paused, a registered host function sees a `HostCtx` deadline exactly equal to the tokio `Instant` before the call plus the job's `timeout`.
+
+## REQ-MINV-0007: MontyInvoker::invoke_value returns the final expression as any JSON value
+
+**Status:** Proposed
+**Version:** 0.1.0
+**Created:** 2026-12-25
+**Last Updated:** 2026-12-25
+**Owner:** arch-ai
+
+### Requirement Statement
+
+**MUST statements:**
+
+- `MontyInvoker::invoke_value` MUST return the value of the script’s final expression as a `serde_json::Value` of any JSON type.
+- When the script’s final expression has no JSON representation, `MontyInvoker::invoke_value` MUST return `BadOutput { item: 0 }`.
+- When the JSON encoding of the final expression exceeds `sc_invoke::MAX_OUTPUT_BYTES`, `MontyInvoker::invoke_value` MUST return `BadOutput { item: 0 }`.
+- For a script that `Invoker::invoke` stops with an error before its final expression, `MontyInvoker::invoke_value` MUST return an error of the same kind.
+
+### Rationale
+
+Some callers need a script's result as a scalar, object, list or null rather than as a list of `Output` items; `Invoker::invoke` keeps its list-of-dictionaries contract (REQ-MINV-0001), so the any-value result is a separate method. It runs under the same limits and output cap so a script cannot escape them by being called through it.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] Final expressions `5`, `"s"`, `None`, `[1, 2]` and `{"a": 1}` return `5`, `"s"`, `null`, `[1, 2]` and `{"a": 1}`.
+- [ ] A final expression whose JSON encoding exceeds `sc_invoke::MAX_OUTPUT_BYTES` returns `BadOutput { item: 0 }`.
+- [ ] An infinite-loop script with a 1 ms timeout returns `TimedOut` through `invoke_value`.

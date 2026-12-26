@@ -1,6 +1,9 @@
 /// Application configuration for SQLite plus {{ db | remove: "sqlite-" | replace: "mysql", "MySQL" | replace: "postgres", "Postgres" }}.
 #[derive(Deserialize)]
 pub struct AppConfig {
+    #[cfg(feature = "scripts")]
+    #[serde(default)]
+    pub scripts: serde_json::Value,
     /// SQLite file. A relative path is joined to the instance root.
     pub database: PathBuf,
     /// {{ db | remove: "sqlite-" | replace: "mysql", "MySQL" | replace: "postgres", "Postgres" }} URL. Not joined onto the instance root.
@@ -92,6 +95,11 @@ pub async fn open_stores(
         .map_err(map_store_open)
 }
 
+#[cfg(feature = "scripts")]
+impl StoreTargets {
+    pub fn script_database(&self) -> Option<std::path::PathBuf> { Some(self.sqlite.clone()) }
+}
+
 #[cfg(test)]
 mod credential_debug_tests {
     use super::{AppConfig, StoreTargets};
@@ -103,14 +111,16 @@ mod credential_debug_tests {
         let password = "remote-password-canary";
         let remote = format!("postgres://operator:{password}@db.example/widgets");
         let config = AppConfig {
-            database: "widgets.db".into(),
+            #[cfg(feature = "scripts")]
+            scripts: serde_json::Value::Null,
+            database: "{{project-name}}.db".into(),
             remote_database: remote.clone(),
             logging: LoggingConfig::default(),
             daemon: DaemonConfig::default(),
             cron: serde_json::Value::Null,
         };
         let targets = StoreTargets {
-            sqlite: "widgets.db".into(),
+            sqlite: "{{project-name}}.db".into(),
             remote,
         };
         for debug in [format!("{config:?}"), format!("{targets:?}")] {

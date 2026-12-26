@@ -1,0 +1,72 @@
+{
+  "reviewer": "pyr (architect triage, wave 4)",
+  "mode": "triage",
+  "frozen_head": "54f589c75fc6ffd64db8523e318410d554b27721",
+  "findings": [
+    {
+      "id": "W4-1",
+      "severity": "triage",
+      "summary": "fix: pyr: export MIN/MAX_JOB_TIMEOUT from monty-invoke",
+      "location": "see bead",
+      "net_line_delta": 0
+    },
+    {
+      "id": "W4-2",
+      "severity": "triage",
+      "summary": "fix: runs: collapse cfg(scripts) lets; fmt claim not reproduced",
+      "location": "see bead",
+      "net_line_delta": 0
+    },
+    {
+      "id": "W4-3",
+      "severity": "triage",
+      "summary": "fix: runl: drop postgres aliases",
+      "location": "see bead",
+      "net_line_delta": 0
+    },
+    {
+      "id": "W4-4",
+      "severity": "triage",
+      "summary": "wontfix: Panicked is monty-invoke's kind for script-side failure; a new variant is scope growth",
+      "location": "see bead",
+      "net_line_delta": 0
+    },
+    {
+      "id": ".82",
+      "severity": "triage",
+      "summary": "fix: runs: runtime config-root script resolution + relocated-copy test",
+      "location": "see bead",
+      "net_line_delta": 0
+    },
+    {
+      "id": ".83",
+      "severity": "triage",
+      "summary": "fix: runs: drop unused sc-config dep",
+      "location": "see bead",
+      "net_line_delta": 0
+    }
+  ],
+  "counts": {
+    "fix": 5,
+    "wontfix": 1
+  },
+  "scope": [
+    "template",
+    "sc-script",
+    "sc-runtime-db-sqlx",
+    "monty-invoke"
+  ],
+  "crates": [
+    {
+      "crate": "monty-invoke",
+      "lines": 574,
+      "limit": 480
+    },
+    {
+      "crate": "sc-command",
+      "lines": 941,
+      "limit": 900
+    }
+  ],
+  "net_line_delta": 0
+}

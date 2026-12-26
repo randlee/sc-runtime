@@ -1,0 +1,7 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d:  <urn:judge-jev:definition:phl-p2b:> .
+@prefix a:  <urn:judge-jev:attachment:phl-p2b:> .
+
+d:se-answer a jj:Definition ; jj:term "`script_endpoints` answer" ; jj:text "The boolean template option `script_endpoints` in a project's answers object; `true` (the default) makes the generated project include script endpoints that depend on the crate `sc-script`." ;
+    jj:source "docs/staging/REQ-RUN-0366/requirements.md" ; jj:attachedTo a:se-answer-0369 .
+a:se-answer-0369 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0369> .

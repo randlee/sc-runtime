@@ -1,9 +1,9 @@
 # Requirement: Generated `store-sqlite` crate
 
 **Status:** Active  
-**Version:** 0.3.0  
+**Version:** 0.4.0
 **Created:** 2026-09-19  
-**Last Updated:** 2026-12-19  
+**Last Updated:** 2026-12-23
 **Owner:** Rand Lee  
 
 ---
@@ -31,7 +31,7 @@ Its properties:
 | Connections | one `sc_runtime_db_sqlite::SharedDb` on the database file: its read pool serves reads, and its single writer connection serves every write. Amended 2026-12-07 |
 | Journal mode | WAL (write-ahead logging) is turned on when the store is opened |
 | Schema | the crate's `sqlx` migrations in its `migrations/` directory, which create the widget table, are applied when the store is opened, inside the one table management function of REQ-RUN-0333. Amended 2026-12-07; amended 2026-12-19 |
-| Queries | go through the `sc-storage` `Reader`, `Writer` and `Transactional` traits on the `SharedDb`. The crate uses no `sqlx` query macros. Amended 2026-12-07 |
+| Queries | go through the `sc-storage` `Reader`, `Writer` and `Transactional` traits on the `SharedDb`, except a named custom query (REQ-SCR-0002, REQ-SCR-0011), whose raw SQL runs through the `sc-runtime-db-sqlite` seam (REQ-RUN-0333): a write calls `SqlWriter` on the `SharedDb` transaction, and a read calls `SqlReader` inside `SharedDb::read_snapshot_async` on the read pool, never on the writer connection. In `store-postgres` and `store-mysql` a named custom query runs through the raw SQL methods of REQ-DBSX-0004 instead. The crate uses no `sqlx` query macros. Amended 2026-12-07; amended 2026-12-23 |
 | Widget id | a new widget's id is a UUID v4 generated in Rust. Amended 2026-12-07 |
 | Public API | `open(cfg) -> Result<Store>`, which opens the `SharedDb` and applies the `sqlx` migrations, plus typed async functions (for the example: insert a widget, fetch a widget). Amended 2026-12-07; amended 2026-12-19 |
 | Callers | A two-store layout: the adaptor depends on each `store-*` crate whose rows it moves, and `service` depends on the adaptor. A one-store layout has no adaptor, and `service` depends on that store. `daemon` and `cli` do not depend on a store crate. REST handlers, MCP tools, and the CLI never call a store crate. Amended 2026-10-25 |
@@ -82,7 +82,15 @@ measured atm-core writer: one write connection plus a read pool, with WAL on
 `sqlx` migrations give SQLite the schema mechanism that `store-postgres` and
 `store-mysql` already use (REQ-RUN-0339). The migrations are embedded at
 build time and need no build-time database, so the crate builds in CI and on
-a fresh clone with no offline query data. Amended 2026-12-19. `store-postgres` and
+a fresh clone with no offline query data. Amended 2026-12-19. Amended
+2026-12-23 (phase-l, owner ruling R2): named custom queries (REQ-SCR-0002,
+REQ-SCR-0011) let a script run raw SQL in the same transaction as typed
+calls, through the `SqlReader` and `SqlWriter` seam of
+`sc-runtime-db-sqlite` (REQ-DBSQ-0101). A named read runs in
+`SharedDb::read_snapshot_async` so it never holds the single writer
+connection; `store-postgres` and `store-mysql` use the raw SQL methods of
+REQ-DBSX-0004 (owner ruling, 2026-12-23). Every other write still goes
+through the `sc-storage` `Writer` and `Transactional` traits. `store-postgres` and
 `store-mysql` keep `sqlx`, each with its own URL variable. Amended 2026-12-07.
 
 ### Success Criteria
@@ -108,8 +116,11 @@ a fresh clone with no offline query data. Amended 2026-12-19. `store-postgres` a
    `store-mysql` crate, and of no other generated crate. Amended 2026-10-25;
    amended 2026-12-07; amended 2026-12-19.
 6. Inspect the source: every insert, update or delete in the crate calls the
-   `sc-storage` `Writer` or `Transactional` traits on its `SharedDb`, and the
-   crate defines no writer thread, channel or queue. Amended 2026-12-07.
+   `sc-storage` `Writer` or `Transactional` traits on its `SharedDb`, except
+   a write in a named custom query, which calls `SqlWriter::execute` on a
+   `SharedDb` transaction; every named custom read calls `SqlReader` inside
+   `SharedDb::read_snapshot_async` and none runs on a `SharedDb` transaction; and the crate defines no writer thread, channel
+   or queue. Amended 2026-12-07; amended 2026-12-23.
 
 ### Dependencies
 
@@ -117,5 +128,9 @@ a fresh clone with no offline query data. Amended 2026-12-19. `store-postgres` a
 
 - REQ-RUN-0333
 - REQ-RUN-0339
+- REQ-SCR-0002
+- REQ-SCR-0011
+- REQ-DBSQ-0101
+- REQ-DBSX-0004
 - ADR-RUN-0023
 - ADR-RUN-0026
