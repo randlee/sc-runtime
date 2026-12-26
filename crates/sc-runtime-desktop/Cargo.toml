@@ -26,7 +26,7 @@ tauri-plugin = { version = "=2.8.1", features = ["build"] }
 tauri = { version = "=2.13.1", default-features = false, features = ["test"] }
 tauri-utils = "2.11.1"
 toml = "1"
-sc-runtime = { version = "0.7.2", path = "../sc-runtime", features = ["test-util"] }
+sc-runtime = { version = "0.8.0", path = "../sc-runtime", features = ["test-util"] }
 sc-command = { workspace = true, features = ["test-util"] }
 axum = { version = "0.8.9", features = ["json"] }
 utoipa-axum = "=0.3.0"
