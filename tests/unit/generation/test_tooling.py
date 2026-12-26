@@ -5,12 +5,15 @@ import hashlib
 import importlib.util
 import io
 import json
-from pathlib import Path
+import os
 import runpy
+import subprocess
+import sys
 import tempfile
 import unittest
-from unittest.mock import patch
 import zipfile
+from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[3]
 SPEC = importlib.util.spec_from_file_location(
@@ -18,6 +21,46 @@ SPEC = importlib.util.spec_from_file_location(
 )
 driver = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(driver)
+
+
+class ComposeVersionTests(unittest.TestCase):
+    def test_wrapper_rejects_versions_below_floor_and_accepts_newer(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            binary = Path(temporary) / "sc-compose"
+            environment = dict(
+                os.environ, PATH=f"{temporary}{os.pathsep}{os.environ.get('PATH', '')}"
+            )
+            for version, accepted in (
+                ("1.9.0", False),
+                ("1.10.1-rc1", False),
+                ("1.10.1", True),
+                ("2.0.0", True),
+            ):
+                with self.subTest(version=version):
+                    binary.write_text(f"#!/bin/sh\nprintf 'sc-compose {version}\\n'\n")
+                    binary.chmod(0o755)
+                    result = subprocess.run(
+                        [
+                            "bash",
+                            str(ROOT / "scripts/with_sc_compose.sh"),
+                            sys.executable,
+                            "-c",
+                            "print('ran')",
+                        ],
+                        env=environment,
+                        capture_output=True,
+                        text=True,
+                        timeout=30,
+                        check=False,
+                    )
+                    self.assertEqual(
+                        result.returncode, 0 if accepted else 1, result.stderr
+                    )
+                    self.assertEqual(result.stdout.strip(), "ran" if accepted else "")
+                    if not accepted:
+                        self.assertIn(
+                            "sc-compose 1.10.1 or newer is required", result.stderr
+                        )
 
 
 class RenderDocumentsTests(unittest.TestCase):
