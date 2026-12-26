@@ -121,8 +121,6 @@ publish = true
 publish_order = 12
 wait_after_publish_seconds = 60
 verify_registry_visibility = true
-
-
 [[crates]]
 artifact = "sc-script"
 package = "sc-script"
@@ -131,6 +129,7 @@ publish = true
 publish_order = 13
 wait_after_publish_seconds = 60
 verify_registry_visibility = true
+
 
 [[python_packages]]
 artifact = "sc-config-wheel"
