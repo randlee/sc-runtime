@@ -10,41 +10,55 @@ caller's working directory. The wheel and the CLI are the same version, in the
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any, Mapping, TypeVar
 
 import sc_compose
 
-RenderError = sc_compose.ScComposeError
+class RenderError(Exception):
+    """A checked-render failure returned by sc-compose."""
+
+    def __init__(self, error: sc_compose.ScError):
+        self.error = error
+        super().__init__(error.message, error.code)
+
+
+_Rendered = TypeVar("_Rendered")
+
+
+def _checked(value: _Rendered | sc_compose.ScError) -> _Rendered:
+    if isinstance(value, sc_compose.ScError):
+        raise RenderError(value)
+    return value
 
 
 def render(template: str | Path, variables: Mapping[str, Any]) -> str:
     """The rendered text, newline-terminated as `sc-compose render` prints it.
 
     Always strict (`--strict`); there is no lenient render. A referenced
-    variable that is missing or undeclared raises, naming the variable and the
-    template. A `.json` template's output must parse: the wheel applies the CLI's
-    checked-render contract (sc-compose 1.8.0, sc-compose#787). Raises `RenderError`;
-    `error_text(exc)` is its diagnostic.
+    variable that is missing or undeclared returns a typed `ScError`, wrapped as
+    `RenderError` for callers. Checked JSON rendering returns typed errors too.
     """
     path = Path(template).resolve()
-    request = sc_compose.ComposeRequest(
-        str(path.parent), sc_compose.ComposeMode.file(str(path)), vars_input=dict(variables),
-        policy=sc_compose.ComposePolicy(strict_undeclared_variables=True))
-    text = sc_compose.compose_file(request).rendered_text
+    mode = _checked(sc_compose.ComposeMode.file(str(path)))
+    policy = _checked(sc_compose.ComposePolicy.create(strict_undeclared_variables=True))
+    request = _checked(sc_compose.ComposeRequest.create(
+        str(path.parent), mode, vars_input=dict(variables), policy=policy))
+    result = _checked(sc_compose.compose_file(request))
+    text = result.rendered_text
     return text if text.endswith("\n") else text + "\n"
 
 
 def error_text(exc: BaseException) -> str:
     """The sc-compose diagnostic (`ERR_...: ... | location=...`) of a `RenderError`.
 
-    The wheel's error carries the message in `args[0]` and, since 1.8.0, the `ERR_...` code in
-    `args[1]`; the code is prefixed when the message does not already start with it, so callers
-    see the shape the CLI prints.
+    The wrapper keeps the sc-compose error's typed code and message in the
+    same diagnostic shape the CLI prints.
     """
-    if not exc.args:
+    if isinstance(exc, RenderError):
+        message = exc.error.message
+        code = exc.error.code
+    else:
         return str(exc)
-    message = str(exc.args[0])
-    code = exc.args[1] if len(exc.args) > 1 else None
     if isinstance(code, str) and code.startswith("ERR_") and not message.startswith(code):
         return f"{code}: {message}"
     return message
