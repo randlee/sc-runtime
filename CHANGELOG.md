@@ -7,7 +7,29 @@ a minor bump may break the API). All published SDK crates share one version.
 
 Releases before 0.3.0 are described in `site/announcements/`.
 
-## [0.7.2] - Unreleased
+## [0.8.0] - 2026-12-26
+
+### Added
+
+- `sc-script`: a consumer serves an endpoint, on the CLI, HTTP and MCP, whose
+  body is a Monty or Python script, registered with one typed Rust line per
+  endpoint. A Monty script calls host functions the app registers; a Python
+  script receives a read-only or read-write database connection and the app's
+  own objects. Script paths resolve
+  from the configuration root, and a deployed app stages its script assets.
+  Monty is the preferred kind. Python runs embedded in the daemon through the
+  optional `python` feature (pyo3), on a thread pool the application sizes.
+- Generated apps: embedded Python is opt-in, and generated CI exercises it.
+- Benchmarks recorded at benchmark-v0.8.0: hook 8/8 cases within ceilings;
+  SQLite write 161,751 and transaction 24,912 row writes per second.
+
+### Changed
+
+- Advance the Rust SDK, Python binding, template and npm UI package versions
+  to 0.8.0 (`@synaptic-canvas/runtime-ui` 0.8.0).
+- Pin the publish kit to sc-publish d9f9272 (sc-compose 1.10.1 floor).
+
+## [0.7.2] - 2026-12-24
 
 ### Changed
 
@@ -31,7 +53,7 @@ Releases before 0.3.0 are described in `site/announcements/`.
 - sc-invoke `ProcessInvoker::invoke` entry and monty VM-path deadline tests are
   partial (run-mpd7).
 
-## [0.7.1] - Unreleased
+## [0.7.1] - 2026-12-23
 
 ### Fixed
 
