@@ -92,7 +92,7 @@ class BenchmarkTagGateTests(unittest.TestCase):
             for item in values["preflight_checks"]
             if item["id"] == "benchmark-pass"
         )
-        self.assertIn("--tag benchmark-v0.7.2", check["run"])
+        self.assertIn("--tag benchmark-v0.8.0", check["run"])
 
     def git(self, *args, cwd=None):
         return subprocess.run(
