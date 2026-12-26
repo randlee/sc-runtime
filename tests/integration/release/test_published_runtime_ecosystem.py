@@ -1,8 +1,7 @@
 """Release-fixture identity checks shared by checkout and registry qualification."""
 
-import json
-import unittest
 import tomllib
+import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -84,7 +83,7 @@ class IdentityGuardTests(unittest.TestCase):
             {
                 "id": "old-rmcp",
                 "name": "rmcp",
-                "version": "0.8.0",
+                "version": f"{WORKSPACE_VERSION}-duplicate",
                 "source": CRATES_IO_SOURCE,
             }
         )

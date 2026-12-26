@@ -19,7 +19,7 @@ python = ["dep:pyo3"]
 
 [dependencies]
 sc-command = { workspace = true, default-features = false }
-monty-invoke = { path = "../monty-invoke", version = "0.7.2" }
+monty-invoke = { path = "../monty-invoke", version = "0.8.0" }
 serde_json = "1"
 tokio = { version = "1", features = ["rt", "time", "sync"] }
 tokio-util = { version = "0.7", features = ["rt"] }
