@@ -2,7 +2,7 @@
 name: plan-anchoring
 description: Capture the facts a user states while planning as numbered anchors (ANC-001...), one clear, testable requirement each, with the user's verbatim words kept as provenance, alongside existing requirements (REQ) and ADRs. Turn them into Jev-judged questions, tune and test the questions per anchor, and enforce them at two gates with a triage-apply-rerun loop. The planning gate checks each plan bead still says what the user said; the development gate checks the delivered sprint work followed it. Use when planning a phase or sprint with beads, when the user says "anchor this", "lock this", "don't let this drift", or "remember I said", when re-opening a plan after context compression, when reviewing a sprint against its plan, or to trace REQ/ADR/NFR records against anchors, find duplicate records, and clean up records in waves. Not for general code review, and not a replacement for plan hardening.
 metadata:
-  version: "0.16.1"
+  version: "0.16.4"
 ---
 
 # Plan Anchoring
@@ -23,7 +23,7 @@ T="<this skill's directory>/scripts/anchor_tracker.py"
 python3 "$T" resolve > /tmp/anchor-tracker.json; jq '{success, error: .error.code}' /tmp/anchor-tracker.json
 ANCHOR_TRACKER="$(jq -r '.data.tracker // empty' /tmp/anchor-tracker.json)"
 which "$ANCHOR_TRACKER" && "$ANCHOR_TRACKER" --version
-which sc-compose && sc-compose --version    # 1.8.0 or newer
+which sc-compose && sc-compose --version    # 1.10.1 or newer
 python3 -c 'import sc_agent'               # sc-decidr wheel; version in scripts/decidr_client.py; live Jev calls only
 test -n "$TYPESAFE_API_KEY" && echo "TYPESAFE_API_KEY set (preferred)" || echo "TYPESAFE_API_KEY absent; live Jev may use the documented platform credential store"
 python3 "<this skill's directory>/scripts/plan_anchor_settings.py" show | jq '.data.allow_remote_judge'   # true, false, or null (never asked)
