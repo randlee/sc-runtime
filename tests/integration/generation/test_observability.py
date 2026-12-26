@@ -843,7 +843,7 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
                 "python3",
                 "scripts/check_benchmark_tag.py",
                 "--tag",
-                "benchmark-v0.7.2",
+                "benchmark-v0.8.0",
             ],
         )
         rendered_checks = tomllib.loads(
