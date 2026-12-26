@@ -15,7 +15,8 @@ Releases before 0.3.0 are described in `site/announcements/`.
   body is a Monty or Python script, registered with one typed Rust line per
   endpoint. Scripts reach the app through one host API. Script paths resolve
   from the configuration root, and a deployed app stages its script assets.
-  Monty is the preferred kind; Python runs per call, never embedded.
+  Monty is the preferred kind. Python runs embedded in the daemon through the
+  optional `python` feature (pyo3), on a thread pool the application sizes.
 - Generated apps: embedded Python is opt-in, and generated CI exercises it.
 - Benchmarks recorded at benchmark-v0.8.0: hook 8/8 cases within ceilings;
   SQLite write 161,751 and transaction 24,912 row writes per second.
