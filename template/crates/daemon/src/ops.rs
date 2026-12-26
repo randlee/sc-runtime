@@ -14,25 +14,6 @@ const fn surfaces() -> Surfaces {
     }
 }
 
-/// Builds store-backed routers with script metadata only.
-/// Live application startup uses `build_with_scripts` with explicit runners.
-///
-/// # Errors
-///
-/// Returns an operation error if the registration names conflict.
-pub fn build(
-    stores: Stores,
-    #[cfg(feature = "cron")] cron: Option<crate::cron::Scheduler>,
-) -> Result<Built<crate::Server>, OpError> {
-    registrations(
-        Binding::Live(stores),
-        #[cfg(feature = "scripts")]
-        Binding::Describe,
-        #[cfg(feature = "cron")]
-        cron.map(Binding::Live),
-    )
-}
-
 pub fn build_with_scripts(
     stores: Stores,
     #[cfg(feature = "scripts")] scripts: std::sync::Arc<service::scripts::Scripts>,
