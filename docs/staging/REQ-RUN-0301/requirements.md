@@ -1,9 +1,9 @@
 # Requirement: Layout of the workspace rendered from `template/`
 
 **Status:** Active  
-**Version:** 1.4.0
+**Version:** 1.5.0
 **Created:** 2026-09-19  
-**Last Updated:** 2026-12-24
+**Last Updated:** 2026-12-25
 **Owner:** Rand Lee  
 
 ---
@@ -20,7 +20,7 @@ The template is configured by `template/cargo-generate.toml`. Which crates rende
 <project>/
   Cargo.toml                  # workspace
   crates/
-    api-types/                # always; rendered package <project>-api-types
+    api-types/                # always; rendered package <project>-api-types, library <project>_api_types
     schema/                   # when the layout has a store; package <project>-schema
     store-sqlite/             # when the layout includes SQLite
     store-postgres/           # when the layout's engine is Postgres
@@ -48,6 +48,8 @@ The template is configured by `template/cargo-generate.toml`. Which crates rende
 ```
 
 A no-database layout renders no `schema` crate, no `store-*` crate, and no adaptor. A one-store layout renders that store and no adaptor. A two-store layout renders SQLite, that layout's one sqlx engine, and the adaptor. `crates/daemon/src/mcp.rs` is rendered exactly when the option `mcp` is `true`, as REQ-RUN-0359 states. `ui/`, `crates/desktop/` and the MCP App View files are rendered only as REQ-RUN-0334, REQ-RUN-0337 and REQ-RUN-0361 state (amended 2026-12-19, phase-j). The store directories a layout renders are REQ-RUN-0326; v0.1 rendered `crates/store-sqlite` only (amended 2026-10-25). Amended 2026-12-23 in phase-l (architect ruling R13): the layout gains the script endpoint files under `scripts/` when `script_endpoints` is true and `crates/pyext` when `python_wheel` is true (REQ-RUN-0385, REQ-RUN-0386). Deferred 2026-12-24 (not in phase l; architect ruling pyr, plan gate run-phase-l.48): `python_wheel`, `<project>-pyext` and maturin are deferred with REQ-RUN-0386 and sprint wh. The layout entry and the `pyext` checks below apply only when the option returns. The rendered `scripts/` directory already held the consumer check scripts rendered from `template/scripts/`; it is the generated project's own directory, distinct from the top-level `scripts/` directory of the `randlee/sc-runtime` repository.
+
+Amended 2026-12-25 (issue #533, owner-backed ruling pyr, run-phase-l.waves-wave_1.rn): the api-types package is `<project>-api-types` and its library is `<project>_api_types` (REQ-RUN-0384, ADR-RUN-0305 point 12).
 
 **MUST statements:**
 
