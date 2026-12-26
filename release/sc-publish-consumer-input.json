@@ -278,7 +278,7 @@
     {
       "id": "benchmark-pass",
       "description": "Configured benchmark tag exists, committed campaigns name its commit, and measured paths are unchanged.",
-      "run": "bash scripts/with_sc_compose.sh python3 scripts/check_benchmark_tag.py"
+      "run": "bash scripts/with_sc_compose.sh python3 scripts/check_benchmark_tag.py --tag benchmark-v0.7.2"
     },
     {
       "id": "publish-list",
