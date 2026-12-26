@@ -7,7 +7,7 @@ description: Run, review, and retain sc-runtime hook and SQLite benchmark campai
 
 Run benchmarks only when all release content has landed. Measure after the
 version bump, at the exact final release version. Use the controlled
-host `atmbench@rand-m5`, a clean pushed source tagged with the benchmark tag set in `release/publish-preflight.toml`,
+host `atmbench@rand-m5`, a clean pushed source tagged with the `--tag` in the benchmark-pass command in `release/publish-preflight.toml`,
 and a quiet window. Never substitute a workload or host. Changes after the tag
 to `*.rs`, Cargo manifests or locks, rust-toolchain files, or `scripts/benchmark`
 require new measurements.

@@ -6,11 +6,11 @@ import getpass
 import html
 import os
 import re
+import shlex
 import socket
 import subprocess
 import tomllib
 from pathlib import Path
-
 
 DEFAULT_GATE_HOSTS = frozenset({"rand-m5"})
 ALLOW_ANY_HOST_ENV = "SC_BENCH_GATE_ALLOW_ANY_HOST"
@@ -94,17 +94,25 @@ def require_clean_source(root: Path) -> None:
 def benchmark_tag(root: Path) -> str:
     preflight_path = root / "release/publish-preflight.toml"
     preflight = tomllib.loads(preflight_path.read_text())
-    configured = next(
+    command = next(
         (
-            entry.get("tag")
+            entry.get("run")
             for entry in preflight.get("checks", [])
             if entry.get("id") == "benchmark-pass"
         ),
         None,
     )
-    if not isinstance(configured, str) or not configured.strip():
+    try:
+        args = shlex.split(command) if isinstance(command, str) else []
+    except ValueError:
+        args = []
+    positions = [index for index, arg in enumerate(args) if arg == "--tag"]
+    if len(positions) != 1 or positions[0] + 1 >= len(args):
         raise ValueError("publish preflight must configure a benchmark tag")
-    return configured
+    tag = args[positions[0] + 1].strip()
+    if not tag or tag.startswith("-"):
+        raise ValueError("publish preflight must configure a benchmark tag")
+    return tag
 
 
 def on_controlled_host() -> bool:

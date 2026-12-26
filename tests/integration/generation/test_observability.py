@@ -840,6 +840,8 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
                 "scripts/with_sc_compose.sh",
                 "python3",
                 "scripts/check_benchmark_tag.py",
+                "--tag",
+                "benchmark-v0.7.2",
             ],
         )
         rendered_checks = tomllib.loads(
@@ -848,7 +850,8 @@ class GeneratedObservabilityIntegration(unittest.TestCase):
         benchmark = next(
             check for check in rendered_checks if check["id"] == "benchmark-pass"
         )
-        self.assertNotIn(benchmark["tag"], benchmark["run"])
+        self.assertNotIn("tag", benchmark)
+        self.assertEqual(shlex.split(benchmark["run"]), benchmark_command)
         self.assertEqual(
             checks["benchmark-pass"],
             next(

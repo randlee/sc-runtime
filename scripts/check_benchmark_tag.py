@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Release preflight benchmark gate. No campaign is run here.
 
-Passes only when all three hold for the configured benchmark tag:
+The tag is configured by ``--tag`` in the benchmark-pass preflight command.
+Passes only when all three hold for that configured benchmark tag:
 
 1. the selected tag exists on origin;
 2. a committed campaign records that tag's commit as its measured source;
@@ -295,7 +296,7 @@ def verify_panel(
     verify_rendered_reports(root, commit, kind, panel)
 
 
-def check(root: Path = ROOT) -> str:
+def check(root: Path = ROOT, expected_tag: str | None = None) -> str:
     evidence_status = output(
         root,
         "status",
@@ -311,6 +312,8 @@ def check(root: Path = ROOT) -> str:
         tag = benchmark_tag(root)
     except ValueError as exc:
         raise GateError(str(exc)) from exc
+    if expected_tag is not None and expected_tag != tag:
+        raise GateError("--tag must match the configured benchmark tag")
     commit = tag_commit(root, tag)
     if git(root, "merge-base", "--is-ancestor", commit, "HEAD").returncode:
         raise GateError(f"benchmark tag {tag} is not an ancestor of HEAD")
@@ -337,9 +340,12 @@ def check(root: Path = ROOT) -> str:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.parse_args()
+    parser.add_argument(
+        "--tag", help="the benchmark tag configured in the preflight command"
+    )
+    args = parser.parse_args()
     try:
-        print(f"benchmark gate: OK: {check()}")
+        print(f"benchmark gate: OK: {check(expected_tag=args.tag)}")
         return 0
     except GateError as exc:
         print(f"benchmark gate: FAIL: {exc}", file=sys.stderr)

@@ -37,7 +37,7 @@ class BenchmarkTagGateTests(unittest.TestCase):
         self.write("Cargo.toml", '[workspace.package]\nversion = "1.2.3"\n')
         self.write(
             "release/publish-preflight.toml",
-            '[[checks]]\nid = "benchmark-pass"\ntag = "benchmark-v1.2.3"\n',
+            '[[checks]]\nid = "benchmark-pass"\nrun = "python3 scripts/check_benchmark_tag.py --tag benchmark-v1.2.3"\n',
         )
         for name in (
             "scripts/benchmark/thresholds.py",
@@ -53,6 +53,46 @@ class BenchmarkTagGateTests(unittest.TestCase):
         )
         self.thresholds = load_thresholds(self.root)
         self.measured = self.commit("measured source")
+
+    def test_tag_is_read_from_the_configured_run_line(self):
+        self.assertEqual(GATE.benchmark_tag(self.root), "benchmark-v1.2.3")
+
+    def test_missing_or_empty_tag_is_rejected(self):
+        for run in (
+            "python3 scripts/check_benchmark_tag.py",
+            "python3 scripts/check_benchmark_tag.py --tag ''",
+        ):
+            with self.subTest(run=run):
+                self.write(
+                    "release/publish-preflight.toml",
+                    f'[[checks]]\nid = "benchmark-pass"\nrun = "{run}"\n',
+                )
+                with self.assertRaisesRegex(
+                    ValueError, "publish preflight must configure a benchmark tag"
+                ):
+                    GATE.benchmark_tag(self.root)
+
+    def test_command_line_tag_must_match_configured_tag(self):
+        with self.assertRaisesRegex(
+            GATE.GateError, "--tag must match the configured benchmark tag"
+        ):
+            GATE.check(self.root, expected_tag="benchmark-v9.9.9")
+
+    def test_installer_normalization_keeps_the_benchmark_tag_argument(self):
+        spec = importlib.util.spec_from_file_location(
+            "publish_installer", ROOT / "install.py"
+        )
+        installer = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(installer)
+        values = installer.load_install_values(
+            ROOT / "release/sc-publish-consumer-input.json"
+        )
+        check = next(
+            item
+            for item in values["preflight_checks"]
+            if item["id"] == "benchmark-pass"
+        )
+        self.assertIn("--tag benchmark-v0.7.2", check["run"])
 
     def git(self, *args, cwd=None):
         return subprocess.run(
