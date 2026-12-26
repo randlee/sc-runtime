@@ -7,7 +7,7 @@ a minor bump may break the API). All published SDK crates share one version.
 
 Releases before 0.3.0 are described in `site/announcements/`.
 
-## [0.8.0] - Unreleased
+## [0.8.0] - 2026-12-26
 
 ### Added
 
