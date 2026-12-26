@@ -20,7 +20,7 @@ roots = []
 allowed_dependents = []
 allowed_dev_dependencies = ["hexide-testing", "sc-storage", "tokio"]
 allowed_dev_dependents = []
-allowed_dependencies = ["async-trait", "futures-util", "sc-storage", "sqlx"]
+allowed_dependencies = ["sc-lint-attributes", "sc-record-attr", "async-trait", "futures-util", "sc-storage", "sqlx"]
 forbidden_edges = []
 
 [references]

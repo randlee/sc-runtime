@@ -2,6 +2,9 @@
 
 use std::fmt;
 
+#[cfg(feature = "scripts")]
+pub mod scripts;
+
 mod cron;
 pub use cron::{
     CronAdd, CronId, CronInvokeError, CronJob, CronList, CronOutput, CronSchedule, CronScheduleId,

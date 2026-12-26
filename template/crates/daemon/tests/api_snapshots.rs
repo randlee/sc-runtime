@@ -84,7 +84,7 @@ fn no_empty_descriptions() {
         };
         described_schema(name, schema);
     }
-    if daemon::MCP_ENABLED {
+    if {{project-name | replace: "-", "_"}}_daemon::MCP_ENABLED {
         let tools: Vec<Value> =
             serde_json::from_str(&committed("mcp-tools.json")).expect("MCP tools");
         assert!(!tools.is_empty());

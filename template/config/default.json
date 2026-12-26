@@ -4,18 +4,21 @@
 {% elsif db == "mysql" %}
   "database": "mysql://localhost/widgets",
 {% elsif db == "sqlite-postgres" %}
-  "database": "widgets.db",
+  "database": "{{project-name}}.db",
   "remote_database": "postgres://localhost/widgets",
 {% elsif db == "sqlite-mysql" %}
-  "database": "widgets.db",
+  "database": "{{project-name}}.db",
   "remote_database": "mysql://localhost/widgets",
 {% elsif db == "sqlite" %}
-  "database": "widgets.db",
+  "database": "{{project-name}}.db",
 {% endif %}
 {% if ui != "none" %}
   "ui_dir": "../ui/dist",
   "endpoint": "tcp:127.0.0.1:{{port}}",
   "allowed_hosts": ["localhost", "127.0.0.1", "[::1]"],
+{% endif %}
+{% if script_endpoints %}
+  "scripts": {"directory": "scripts", "python_threads": 2, "greeting": "hi", "cache": 7},
 {% endif %}
   "logging": {
     "enableConsoleSink": true,

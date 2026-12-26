@@ -20,6 +20,7 @@ SERVER_ONLY = (
     "rmcp",
     "sqlx",
     "sc-runtime",
+    "sc-script",
     "sc-observability",
     "service",
     "daemon",

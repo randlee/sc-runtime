@@ -4,7 +4,7 @@ owner_crate_path = "monty_invoke"
 name = "monty-invoke"
 
 [public]
-facade = "HostCtx, HostFn, MontyInvoker"
+facade = "HostCtx, HostFn, HostFuture, AsyncHostFn, MontyInvoker, Env, ErrorKind, InvokeError, Invoker, Job, JobKind, Output"
 
 [implementation]
 type = "library"
@@ -16,7 +16,7 @@ constructor = "public"
 roots = []
 
 [dependencies]
-allowed_dependents = []
+allowed_dependents = ["sc-script"]
 allowed_dependencies = ["async-trait", "monty", "monty-types", "sc-invoke", "serde_json", "sha2", "tokio", "tokio-util"]
 allowed_dev_dependencies = ["hexide-testing", "tokio"]
 forbidden_edges = []

@@ -60,6 +60,13 @@ impl Stores {
     }
 }
 
+#[cfg(feature = "scripts")]
+impl Stores {
+    pub fn script_reader(&self) -> Option<monty_invoke::AsyncHostFn> {
+        Some(store_count(self.sqlite.clone()))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -67,7 +74,7 @@ mod tests {
     #[tokio::test]
     async fn delete_row_removes_widget_and_reports_missing() {
         let directory = tempfile::tempdir().expect("temporary directory");
-        let stores = Stores::open(directory.path().join("widgets.db")).await.expect("open");
+        let stores = Stores::open(directory.path().join("{{project-name}}.db")).await.expect("open");
         let widget = create_widget(&stores, CreateWidget { name: WidgetName::parse("one").unwrap() })
             .await.expect("create");
         let id = widget.id.as_str();

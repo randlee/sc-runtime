@@ -12,6 +12,10 @@ const CREATE_STATEMENTS: &[&str] = &[
 const NARROW_SQL: &str = "CREATE TABLE narrow_numbers (id INT AUTO_INCREMENT PRIMARY KEY, small SMALLINT NOT NULL, ratio REAL NOT NULL)";
 // The generated key cannot be read back as i64, so insert must fail and leave no row.
 const UNREADABLE_GENERATED_KEY_SQL: &str = "CREATE TABLE conformance_generated (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, label TEXT NOT NULL) AUTO_INCREMENT = 9223372036854775808";
+const RAW_INSERT_ITEM: &str =
+    "INSERT INTO conformance_items (id, label, score, ratio) VALUES (?, ?, ?, ?)";
+const RAW_SET_LABEL: &str = "UPDATE conformance_items SET label = ? WHERE id = ?";
+const RAW_SELECT_ITEM: &str = "SELECT id, label, score, ratio FROM conformance_items WHERE id = ?";
 fn fresh_database_name(prefix: &str) -> String {
     static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     format!(
@@ -135,6 +139,52 @@ async fn live_database() -> Option<Ephemeral> {
 }
 
 include!("support/cases.rs");
+
+#[tokio::test]
+async fn raw_null_parameter_round_trips_through_mysql_text() {
+    use sc_storage::{SqlReader, SqlWriter, StorageValue as V, Transactional};
+
+    let Some((db, store)) = raw_sql_database().await else {
+        assert!(
+            !mysql_required(),
+            "REQUIRE_MYSQL=1 but MYSQL_DATABASE_URL is unset"
+        );
+        return;
+    };
+    let rows = store
+        .transaction(|tx| {
+            Box::pin(async move {
+                tx.execute(
+                    "CREATE TABLE raw_nullable_values (id BIGINT PRIMARY KEY, label TEXT)",
+                    &[],
+                )
+                .await?;
+                tx.execute(
+                    "INSERT INTO raw_nullable_values (id, label) VALUES (?, ?)",
+                    &[V::Integer(1), V::Text("before".into())],
+                )
+                .await?;
+                assert_eq!(
+                    tx.execute(
+                        "UPDATE raw_nullable_values SET label = ? WHERE id = ?",
+                        &[V::Null, V::Integer(1)],
+                    )
+                    .await?,
+                    1
+                );
+                tx.query(
+                    "SELECT label FROM raw_nullable_values WHERE id = ?",
+                    &[V::Integer(1)],
+                )
+                .await
+            })
+        })
+        .await
+        .unwrap();
+    assert_eq!(rows, vec![vec![V::Null]]);
+    drop(store);
+    db.close().await;
+}
 
 #[tokio::test]
 async fn transaction_uses_serializable_isolation() {

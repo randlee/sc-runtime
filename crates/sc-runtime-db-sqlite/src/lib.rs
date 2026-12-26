@@ -39,8 +39,12 @@ mod transaction;
 mod ports;
 mod sql;
 #[cfg(feature = "async")]
-pub use ports::asynchronous::{SqlReader, SqlWriter, SqliteTx};
+pub use ports::asynchronous::SqliteTx;
 #[cfg(feature = "sync")]
 pub use ports::sync;
 #[cfg(all(feature = "sync", not(feature = "async")))]
-pub use sync::{SqlReader, SqlWriter, SqliteTx};
+pub use sc_storage::sync::{SqlReader, SqlWriter};
+#[cfg(feature = "async")]
+pub use sc_storage::{SqlReader, SqlWriter};
+#[cfg(all(feature = "sync", not(feature = "async")))]
+pub use sync::SqliteTx;

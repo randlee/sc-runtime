@@ -52,3 +52,10 @@ impl Stores {
         Ok(if removed { Remove::Gone } else { Remove::Missing })
     }
 }
+
+#[cfg(feature = "scripts")]
+impl Stores {
+    pub fn script_reader(&self) -> Option<monty_invoke::AsyncHostFn> {
+        Some(store_count(self.{{ db | remove: "sqlite-" }}.clone()))
+    }
+}

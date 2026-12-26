@@ -1,4 +1,16 @@
 //! Trait plumbing shared by the engine-specific SQL implementations.
+macro_rules! bind_value {
+    ($sink:ident, $value:expr, $null:expr, $method:ident) => {
+        match $value {
+            V::Null => $null,
+            V::Integer(n) => $sink.$method(*n),
+            V::Real(n) => $sink.$method(*n),
+            V::Text(s) => $sink.$method(s.as_str()),
+            V::Blob(s) => $sink.$method(s.as_slice()),
+            _ => return Err(E::invalid("unsupported value")),
+        }
+    };
+}
 macro_rules! adapter_traits {
     ($store:ident, $tx:ident) => {
         #[async_trait::async_trait]
@@ -106,29 +118,15 @@ macro_rules! adapter_traits {
 macro_rules! value_codec {
     ($database:ty, $row:ty) => {
         fn bind(b: &mut sqlx::QueryBuilder<$database>, v: &V) -> Result<(), E> {
-            match v {
-                V::Null => {
-                    b.push("NULL");
-                }
-                V::Integer(n) => {
-                    b.push_bind(*n);
-                }
-                V::Real(n) => {
-                    b.push_bind(*n);
-                }
-                V::Text(s) => {
-                    b.push_bind(s);
-                }
-                V::Blob(s) => {
-                    b.push_bind(s);
-                }
-                _ => return Err(E::invalid("unsupported value")),
-            };
+            bind_value!(b, v, b.push("NULL"), push_bind);
             Ok(())
         }
         fn decode<T: StorageRow>(row: $row) -> Result<T, E> {
+            T::decode(row_values(&row, T::COLUMNS.len())?)
+        }
+        fn row_values(row: &$row, columns: usize) -> Result<Vec<V>, E> {
             let mut v = Vec::new();
-            for i in 0..T::COLUMNS.len() {
+            for i in 0..columns {
                 if row.try_get_raw(i).map_err(driver)?.is_null() {
                     v.push(V::Null)
                 } else if let Ok(x) = row.try_get::<i64, _>(i) {
@@ -149,7 +147,7 @@ macro_rules! value_codec {
                     return Err(E::invalid("unsupported database column type"));
                 }
             }
-            T::decode(v)
+            Ok(v)
         }
     };
 }
@@ -269,6 +267,39 @@ macro_rules! query_ops {
     };
 }
 
+// Raw SQL: statement text is the caller's, values are only ever bound.
+macro_rules! raw_ops {
+    ($database:ty, $connection:ty, $raw_null:ty) => {
+        fn raw_statement<'q>(
+            sql: &str,
+            params: &'q [V],
+        ) -> Result<sqlx::query::Query<'q, $database, <$database as sqlx::Database>::Arguments>, E>
+        {
+            let mut q = sqlx::query::<$database>(sqlx::AssertSqlSafe(sql.to_owned()));
+            for value in params {
+                q = bind_value!(q, value, q.bind(None::<$raw_null>), bind);
+            }
+            Ok(q)
+        }
+        async fn raw_query(c: &mut $connection, sql: &str, params: &[V]) -> Result<Vec<Vec<V>>, E> {
+            let rows = raw_statement(sql, params)?
+                .fetch_all(c)
+                .await
+                .map_err(driver)?;
+            rows.iter()
+                .map(|row| row_values(row, sqlx::Row::len(row)))
+                .collect()
+        }
+        async fn raw_execute(c: &mut $connection, sql: &str, params: &[V]) -> Result<u64, E> {
+            Ok(raw_statement(sql, params)?
+                .execute(c)
+                .await
+                .map_err(driver)?
+                .rows_affected())
+        }
+    };
+}
+
 // Shared insertion flow; engine hooks own their SQL and generated-key handling.
 macro_rules! insert_ops {
     ($database:ty, $connection:ty) => {
@@ -318,7 +349,7 @@ macro_rules! insert_ops {
 }
 
 macro_rules! engine_store {
-    ($store:ident, $tx:ident, $pool:ty, $database:ty, $delimiter:literal) => {
+    ($store:ident, $tx:ident, $pool:ty, $database:ty, $delimiter:literal, $raw_null:ty) => {
         /// Storage adapter sharing an existing SQLx connection pool.
         #[derive(Clone, Debug)]
         pub struct $store {
@@ -348,5 +379,24 @@ macro_rules! engine_store {
             s.iter().map(|s| quote(s)).collect::<Vec<_>>().join(",")
         }
         adapter_traits!($store, $tx);
+        raw_ops!(
+            $database,
+            <$database as sqlx::Database>::Connection,
+            $raw_null
+        );
+        #[async_trait::async_trait]
+        #[sc_lint_attributes::sc_lint(record("REQ-DBSX-0004"))]
+        impl sc_storage::SqlReader for $tx {
+            async fn query(&mut self, sql: &str, params: &[V]) -> Result<Vec<Vec<V>>, E> {
+                raw_query(&mut self.tx, sql, params).await
+            }
+        }
+        #[async_trait::async_trait]
+        #[sc_lint_attributes::sc_lint(record("REQ-DBSX-0004"))]
+        impl sc_storage::SqlWriter for $tx {
+            async fn execute(&mut self, sql: &str, params: &[V]) -> Result<u64, E> {
+                raw_execute(&mut self.tx, sql, params).await
+            }
+        }
     };
 }

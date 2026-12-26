@@ -3,8 +3,16 @@ use super::*;
 use hexide_testing::{HANG_GUARD, await_guarded};
 use sc_invoke::{Env, Invoker, Job};
 use serde_json::json;
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
+
+pub(super) struct DropFlag(pub(super) Arc<AtomicBool>);
+
+impl Drop for DropFlag {
+    fn drop(&mut self) {
+        self.0.store(true, Ordering::SeqCst);
+    }
+}
 
 fn job(source: &str) -> Job {
     Job {
@@ -68,6 +76,45 @@ fn minv_0001_input_final_expression_shape_and_script_exception() {
     assert_eq!(error.kind, ErrorKind::Panicked);
     assert!(error.message.contains("script failure"));
     assert!(!error.message.starts_with("runtime panic:"));
+}
+#[tokio::test]
+async fn invoke_value_returns_any_json_final_expression() {
+    let invoker = MontyInvoker::new(ResourceLimits::default());
+    let value = |source: &'static str, input: Value| {
+        let invoker = &invoker;
+        async move {
+            invoker
+                .invoke_value(&job(source), &input, &Env::new(), CancellationToken::new())
+                .await
+        }
+    };
+    assert_eq!(
+        value("{'n': input['a'] + 1}", json!({"a": 1}))
+            .await
+            .unwrap(),
+        json!({"n": 2})
+    );
+    assert_eq!(value("5", json!({})).await.unwrap(), json!(5));
+    assert_eq!(value("None", json!({})).await.unwrap(), Value::Null);
+    assert_eq!(value("[1, 'x']", json!({})).await.unwrap(), json!([1, "x"]));
+    let oversized = json!("x".repeat(sc_invoke::MAX_OUTPUT_BYTES));
+    assert_eq!(
+        value("input", oversized).await.unwrap_err().kind,
+        ErrorKind::BadOutput { item: 0 }
+    );
+    assert_eq!(
+        value("len", json!({})).await.unwrap_err().kind,
+        ErrorKind::BadOutput { item: 0 }
+    );
+    // The Invoker path still requires a list of objects.
+    assert_eq!(
+        invoker
+            .invoke(&job("5"), &json!({}), &Env::new(), CancellationToken::new())
+            .await
+            .unwrap_err()
+            .kind,
+        ErrorKind::BadOutput { item: 0 }
+    );
 }
 #[test]
 fn minv_0001_script_timeout_exception_is_a_panicked_run() {
@@ -342,7 +389,7 @@ async fn minv_0004_waiting_before_engine_entry_does_not_restart_deadline() {
     )
     .await
     .unwrap();
-    assert_eq!(result, vec![json!({})]);
+    assert_eq!(result, json!([{}]));
     assert_eq!(*observed.lock().unwrap(), Some(deadline));
 }
 #[test]
@@ -399,4 +446,130 @@ async fn minv_0001_dyn_invoker_calls_the_real_engine() {
         .await
         .unwrap();
     assert_eq!(output, vec![json!({"dyn": true})]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn host_deadline_is_start_plus_timeout_on_the_tokio_clock() {
+    let start = Instant::now();
+    let seen = Arc::new(std::sync::Mutex::new(None));
+    let record = seen.clone();
+    let invoker = MontyInvoker::new(ResourceLimits::default())
+        .with_async_host_fn("probe", move |ctx, value| {
+            *record.lock().unwrap() = Some(ctx.deadline);
+            Box::pin(async move { Ok(value) })
+        })
+        .unwrap();
+    let mut schedule = job("probe(1)");
+    schedule.timeout = Duration::from_secs(10);
+    invoker
+        .invoke_value(&schedule, &json!({}), &Env::new(), CancellationToken::new())
+        .await
+        .unwrap();
+    assert_eq!(*seen.lock().unwrap(), Some(start + Duration::from_secs(10)));
+}
+#[tokio::test]
+async fn minv_0003_async_and_sync_hosts_share_context_and_resume() {
+    let before = Instant::now();
+    let env = Env::from([("PUBLIC".into(), "yes".into())]);
+    let invoker = MontyInvoker::new(ResourceLimits::default())
+        .with_async_host_fn("fetch", move |ctx, value| {
+            Box::pin(async move {
+                assert_eq!(ctx.env.get("PUBLIC").map(String::as_str), Some("yes"));
+                assert!(ctx.deadline > before);
+                Ok(value)
+            })
+        })
+        .unwrap()
+        .with_host_fn("echo", Arc::new(|_, value| Ok(value)))
+        .unwrap();
+    let out = invoker
+        .invoke(
+            &job("[echo(fetch(input))]"),
+            &json!({"n": 1}),
+            &env,
+            CancellationToken::new(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(out, vec![json!({"n": 1})]);
+}
+
+#[tokio::test]
+async fn minv_0004_invoker_cancels_and_drops_pending_async_host() {
+    let dropped = Arc::new(AtomicBool::new(false));
+    let flag = dropped.clone();
+    let invoker = MontyInvoker::new(ResourceLimits::default())
+        .with_async_host_fn("wait", move |ctx, _| {
+            let guard = DropFlag(flag.clone());
+            Box::pin(async move {
+                let _guard = guard;
+                ctx.cancel.cancel();
+                std::future::pending().await
+            })
+        })
+        .unwrap();
+    let failure = invoker
+        .invoke(
+            &job("[wait(input)]"),
+            &json!({}),
+            &Env::new(),
+            CancellationToken::new(),
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(failure.kind, ErrorKind::Cancelled);
+    assert!(dropped.load(Ordering::SeqCst));
+}
+
+#[tokio::test]
+async fn async_host_panic_is_a_failed_run() {
+    let invoker = MontyInvoker::new(ResourceLimits::default())
+        .with_async_host_fn("panic_here", |_, _| {
+            Box::pin(async { panic!("async host panic") })
+        })
+        .unwrap();
+    let failure = invoker
+        .invoke(
+            &job("[panic_here(input)]"),
+            &json!({}),
+            &Env::new(),
+            CancellationToken::new(),
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(failure.kind, ErrorKind::Panicked);
+    assert!(failure.message.starts_with("runtime panic:"));
+}
+
+#[tokio::test]
+async fn minv_0004_invoker_times_out_and_drops_pending_async_host() {
+    let dropped = Arc::new(AtomicBool::new(false));
+    let flag = dropped.clone();
+    let (sender, entered) = tokio::sync::oneshot::channel();
+    let sender = std::sync::Mutex::new(Some(sender));
+    let invoker = MontyInvoker::new(ResourceLimits::default())
+        .with_async_host_fn("wait", move |_, _| {
+            let guard = DropFlag(flag.clone());
+            let sender = sender.lock().unwrap().take().unwrap();
+            Box::pin(async move {
+                let _guard = guard;
+                sender.send(()).unwrap();
+                std::future::pending().await
+            })
+        })
+        .unwrap();
+    let mut schedule = job("[wait(input)]");
+    schedule.timeout = Duration::from_secs(3600);
+    let input = json!({});
+    let env = Env::new();
+    let invocation = invoker.invoke(&schedule, &input, &env, CancellationToken::new());
+    tokio::pin!(invocation);
+    tokio::select! {
+        ready = entered => ready.unwrap(),
+        result = &mut invocation => panic!("host did not suspend: {result:?}"),
+    }
+    tokio::time::pause();
+    tokio::time::advance(Duration::from_secs(3600)).await;
+    assert_eq!(invocation.await.unwrap_err().kind, ErrorKind::TimedOut);
+    assert!(dropped.load(Ordering::SeqCst));
 }

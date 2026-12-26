@@ -15,6 +15,9 @@ rust-version = "1.98.1"
 
 [workspace.dependencies]
 hexide-testing = { version = "0.2", features = ["tokio"] }
+{% if script_endpoints %}
+sc-script = { version = "0.7.2" }
+{% endif %}
 sc-config = { version = "0.7.2" }
 sc-transport = { version = "0.7.2" }
 sc-command = { version = "0.7.2" }

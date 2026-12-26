@@ -1,6 +1,9 @@
 /// Application configuration for the no-database layout.
 #[derive(Debug, Deserialize)]
 pub struct AppConfig {
+    #[cfg(feature = "scripts")]
+    #[serde(default)]
+    pub scripts: serde_json::Value,
     /// Plain logging values. Defaults: console and file on; logs under `<instance>/logs/`.
     #[serde(default)]
     pub logging: crate::observability::LoggingConfig,
@@ -35,4 +38,9 @@ pub async fn open_stores(
     _targets: StoreTargets,
 ) -> Result<service::Stores, sc_runtime::RuntimeError> {
     Ok(service::Stores::open().await)
+}
+
+#[cfg(feature = "scripts")]
+impl StoreTargets {
+    pub fn script_database(&self) -> Option<std::path::PathBuf> { None }
 }

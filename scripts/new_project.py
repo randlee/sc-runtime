@@ -349,11 +349,17 @@ def apply_checkout_patch(dest: Path, root: Path) -> None:
         # or rewrite the template source itself as package JSON.
         if "{%" in package_text or "{{" in package_text:
             return
-        package_path = root / "packages" / "sc-runtime-ui"
-        run_command(["npm", "--prefix", str(package_path), "ci"], dest, "ui-package")
-        run_command(
-            ["npm", "--prefix", str(package_path), "run", "build"], dest, "ui-package"
+        # Install and build a private copy per project, beside it (not inside
+        # its npm workspace): concurrent runs never write a shared node_modules.
+        package_path = dest.parent / f".{dest.name}-sc-runtime-ui"
+        shutil.rmtree(package_path, ignore_errors=True)
+        shutil.copytree(
+            root / "packages" / "sc-runtime-ui",
+            package_path,
+            ignore=shutil.ignore_patterns("node_modules", "dist"),
         )
+        run_command(["npm", "ci"], package_path, "ui-package")
+        run_command(["npm", "run", "build"], package_path, "ui-package")
         try:
             package = json.loads(ui_manifest.read_text(encoding="utf-8"))
             package["dependencies"]["@synaptic-canvas/runtime-ui"] = (

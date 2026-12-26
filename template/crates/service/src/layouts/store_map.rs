@@ -81,3 +81,17 @@ fn stored_blank_widget_name_can_be_read() {
     };
     assert_eq!(text_row(row).expect("read legacy row").name.as_str(), " ");
 }
+
+#[cfg(feature = "scripts")]
+fn store_count<S: schema::EngineStore + Clone + 'static>(store: S) -> monty_invoke::AsyncHostFn {
+    std::sync::Arc::new(move |_, _| {
+        let store = store.clone();
+        Box::pin(async move {
+            store
+                .read_rows(&schema::TableName::widgets())
+                .await
+                .map(|rows| serde_json::json!(rows.len()))
+                .map_err(scripts::host_error)
+        })
+    })
+}

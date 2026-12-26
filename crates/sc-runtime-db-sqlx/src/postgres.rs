@@ -5,8 +5,20 @@ use sc_storage::{
     Dir, Filter, Op, Query, Reader, StorageError as E, StorageRow, StorageValue as V,
     Transactional, Tx, Writer,
 };
-use sqlx::{PgConnection, Postgres};
-use sqlx::{Row, ValueRef};
+use sqlx::postgres::{PgArgumentBuffer, PgTypeInfo, types::Oid};
+use sqlx::{PgConnection, PgPool, Postgres, Row, ValueRef, encode::IsNull, error::BoxDynError};
+
+struct PgNull;
+impl sqlx::Type<Postgres> for PgNull {
+    fn type_info() -> PgTypeInfo {
+        PgTypeInfo::with_oid(Oid(0))
+    }
+}
+impl<'q> sqlx::Encode<'q, Postgres> for PgNull {
+    fn encode_by_ref(&self, _: &mut PgArgumentBuffer) -> Result<IsNull, BoxDynError> {
+        Ok(IsNull::Yes)
+    }
+}
 
 pub(crate) const CONFLICTS: &[&str] = &["40001", "40P01"];
 async fn begin(pool: &sqlx::PgPool) -> Result<sqlx::Transaction<'static, Postgres>, E> {
@@ -81,7 +93,7 @@ insert_ops!(Postgres, PgConnection);
 async fn upsert<T: StorageRow>(c: &mut PgConnection, vals: &[V]) -> Result<(), E> {
     insert_with_mode::<T>(c, vals, true).await.map(|_| ())
 }
-engine_store!(PostgresStore, PostgresTx, sqlx::PgPool, Postgres, '"');
+engine_store!(PostgresStore, PostgresTx, PgPool, Postgres, '"', PgNull);
 
 #[cfg(test)]
 mod sql_text_tests {

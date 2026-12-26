@@ -35,5 +35,20 @@ pub trait Transactional: Send + Sync {
         F: FnMut(&mut Self::Tx) -> Result<R, StorageError> + Send;
 }
 
+/// Raw SQL reads on the adapter's open transaction, with positional bound parameters.
+#[sc_record(record("REQ-STO-0107"))]
+pub trait SqlReader {
+    fn query(
+        &mut self,
+        sql: &str,
+        params: &[StorageValue],
+    ) -> Result<Vec<Vec<StorageValue>>, StorageError>;
+}
+/// Raw SQL writes sharing the transaction outcome of typed operations.
+#[sc_record(record("REQ-STO-0107"))]
+pub trait SqlWriter: SqlReader {
+    fn execute(&mut self, sql: &str, params: &[StorageValue]) -> Result<u64, StorageError>;
+}
+
 #[cfg(any(test, feature = "conformance"))]
 pub(crate) mod conformance;

@@ -50,6 +50,10 @@
         <label for="cron">Cron scheduler</label>
       </div>
       <p class="hint">Cron defaults off; MCP remains an independent choice.</p>
+      <div class="checkbox-row">
+        <input id="script_endpoints" type="checkbox" data-testid="script_endpoints" data-answer="script_endpoints" checked />
+        <label for="script_endpoints">Script endpoint examples</label>
+      </div>
       <div>
         <label for="ui">UI presentation</label>
         <select id="ui" data-testid="ui" data-answer="ui">
@@ -97,6 +101,7 @@
       var mcp = document.getElementById("mcp");
       if (mcp) mcp.checked = !!ANSWERS.mcp;
       document.getElementById("cron").checked = !!ANSWERS.cron;
+      document.getElementById("script_endpoints").checked = !!ANSWERS.script_endpoints;
       document.getElementById("ui").value = ANSWERS.ui || "none";
       document.getElementById("mcp_app").checked = !!ANSWERS.mcp_app;
       document.getElementById("port").value = ANSWERS.port || "";
@@ -107,6 +112,7 @@
       out.db = document.getElementById("db").value;
       out.mcp = checked("mcp");
       out.cron = checked("cron");
+      out.script_endpoints = checked("script_endpoints");
       out.ui = document.getElementById("ui").value;
       out.mcp_app = checked("mcp_app");
       if (out.ui !== "none") out.port = Number(document.getElementById("port").value);

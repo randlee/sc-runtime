@@ -1,5 +1,6 @@
 #![doc = include_str!("../README.md")]
 
+mod access;
 mod constants;
 mod envelope;
 mod error;
@@ -11,6 +12,7 @@ mod ops;
 #[cfg(feature = "server")]
 pub mod mcp_app;
 
+pub use access::AccessMode;
 pub use op_name::{OpName, op_path, tool_name};
 #[cfg(feature = "server")]
 pub use ops::{Built, Ops, Surfaces};

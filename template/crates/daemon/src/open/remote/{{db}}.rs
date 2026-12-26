@@ -1,6 +1,9 @@
 /// Application configuration for the {{ db | remove: "sqlite-" | replace: "mysql", "MySQL" | replace: "postgres", "Postgres" }} layout.
 #[derive(Deserialize)]
 pub struct AppConfig {
+    #[cfg(feature = "scripts")]
+    #[serde(default)]
+    pub scripts: serde_json::Value,
     /// {{ db | remove: "sqlite-" | replace: "mysql", "MySQL" | replace: "postgres", "Postgres" }} URL (`{{ db | remove: "sqlite-" }}://`). Not a filesystem path.
     pub database: String,
     /// Plain logging values. Defaults: console and file on; logs under `<instance>/logs/`.
@@ -74,6 +77,11 @@ pub async fn open_stores(
         .map_err(map_store_open)
 }
 
+#[cfg(feature = "scripts")]
+impl StoreTargets {
+    pub fn script_database(&self) -> Option<std::path::PathBuf> { None }
+}
+
 #[cfg(test)]
 mod credential_debug_tests {
     use super::{AppConfig, StoreTargets, database_url};
@@ -85,6 +93,8 @@ mod credential_debug_tests {
         let password = "remote-password-canary";
         let url = format!("postgres://operator:{password}@db.example/widgets");
         let config = AppConfig {
+            #[cfg(feature = "scripts")]
+            scripts: serde_json::Value::Null,
             database: url.clone(),
             logging: LoggingConfig::default(),
             daemon: DaemonConfig::default(),

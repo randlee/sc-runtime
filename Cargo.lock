@@ -3887,6 +3887,7 @@ dependencies = [
  "async-trait",
  "futures-util",
  "hexide-testing",
+ "sc-record-attr",
  "sc-storage",
  "sqlx",
  "tokio",
@@ -3911,6 +3912,21 @@ dependencies = [
  "tokio-util",
  "toml 1.2.3+spec-1.1.0",
  "utoipa-axum",
+]
+
+[[package]]
+name = "sc-script"
+version = "0.7.2"
+dependencies = [
+ "hexide-testing",
+ "monty-invoke",
+ "monty-types",
+ "pyo3",
+ "sc-command",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-util",
 ]
 
 [[package]]

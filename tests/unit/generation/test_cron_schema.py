@@ -82,7 +82,8 @@ class CronSchemaTests(unittest.TestCase):
             ],
         )
         self.assertEqual(
-            cargo["template"]["ignore"], ["Cargo.lock", "config/cron.schema.json"]
+            cargo["template"]["ignore"],
+            ["Cargo.lock", "config/cron.schema.json", "tools/bin"],
         )
         schema = self.schema()
         self.assertEqual(set(schema["properties"]), {"cron"})

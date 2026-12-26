@@ -12,6 +12,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[3]
 INTERNAL = {
+    "sc-script",
     "sc-config",
     "sc-transport",
     "sc-command",

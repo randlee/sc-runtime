@@ -7,7 +7,7 @@ use rmcp::{
         router::tool::{ToolRoute, ToolRouter},
         wrapper::Parameters,
     },
-    model::Tool,
+    model::{Tool, ToolAnnotations},
 };
 use schemars::JsonSchema;
 use serde::{Serialize, de::DeserializeOwned};
@@ -15,6 +15,7 @@ use utoipa::{
     PartialSchema, ToSchema,
     openapi::{
         Content, HttpMethod, Ref, Required,
+        extensions::Extensions,
         path::{OperationBuilder, PathItem, PathsBuilder},
         request_body::RequestBodyBuilder,
         response::ResponseBuilder,
@@ -22,7 +23,7 @@ use utoipa::{
 };
 use utoipa_axum::router::OpenApiRouter;
 
-use crate::{Envelope, ErrorKind, IntoMcp, OpError, OpName, op_path, tool_name};
+use crate::{AccessMode, Envelope, ErrorKind, IntoMcp, OpError, OpName, op_path, tool_name};
 
 /// Selects the surfaces on which to register an operation.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -122,6 +123,43 @@ impl<S: Send + Sync + 'static> Ops<S> {
         H: Fn(Req) -> Fut + Clone + Send + Sync + 'static,
         Fut: Future<Output = Result<Resp, OpError>> + Send + 'static,
     {
+        self.register(name, surfaces, None, handler)
+    }
+
+    /// Like [`Ops::add`], and publishes the operation's [`AccessMode`] as the
+    /// MCP `readOnlyHint` annotation and the OpenAPI `x-access-mode` extension.
+    ///
+    /// `Ops` keeps no access-mode table: the mode is written only into the
+    /// values it builds.
+    pub fn add_with_access<Req, Resp, H, Fut>(
+        &mut self,
+        name: OpName,
+        surfaces: Surfaces,
+        access: AccessMode,
+        handler: H,
+    ) -> &mut Self
+    where
+        Req: DeserializeOwned + JsonSchema + ToSchema + Send + 'static,
+        Resp: Serialize + JsonSchema + ToSchema + Send + 'static,
+        H: Fn(Req) -> Fut + Clone + Send + Sync + 'static,
+        Fut: Future<Output = Result<Resp, OpError>> + Send + 'static,
+    {
+        self.register(name, surfaces, Some(access), handler)
+    }
+
+    fn register<Req, Resp, H, Fut>(
+        &mut self,
+        name: OpName,
+        surfaces: Surfaces,
+        access: Option<AccessMode>,
+        handler: H,
+    ) -> &mut Self
+    where
+        Req: DeserializeOwned + JsonSchema + ToSchema + Send + 'static,
+        Resp: Serialize + JsonSchema + ToSchema + Send + 'static,
+        H: Fn(Req) -> Fut + Clone + Send + Sync + 'static,
+        Fut: Future<Output = Result<Resp, OpError>> + Send + 'static,
+    {
         let dotted = name.as_str();
         let tool = tool_name(&name);
         if self.names.iter().any(|other| {
@@ -154,7 +192,10 @@ impl<S: Send + Sync + 'static> Ops<S> {
                 .summary(description.and_then(|text| text.lines().next()))
                 .description(description)
                 .request_body(Some(request.build()))
-                .response("200", response);
+                .response("200", response)
+                .extensions(
+                    access.map(|mode| Extensions::from_iter([("x-access-mode", mode.as_str())])),
+                );
             let operation = PathItem::new(HttpMethod::Post, operation);
             let paths = PathsBuilder::new().path(path, operation).build();
             let handler = handler.clone();
@@ -163,8 +204,12 @@ impl<S: Send + Sync + 'static> Ops<S> {
             self.built.http = std::mem::take(&mut self.built.http).routes((schemas, paths, route));
         }
         if surfaces.mcp {
-            let tool =
+            let mut tool =
                 Tool::new_with_raw(tool, description.map(|text| text.to_owned().into()), input);
+            if let Some(mode) = access {
+                tool =
+                    tool.annotate(ToolAnnotations::new().read_only(mode == AccessMode::ReadOnly));
+            }
             self.built.tools.add_route(ToolRoute::new(tool, move |Parameters(req): Parameters<Req>| async move {
                 handler(req).await.into_mcp()
             }));

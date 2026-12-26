@@ -62,7 +62,7 @@ pub trait StorageRow: Sized + Send + Sync + 'static {
 #[path = "async/mod.rs"]
 mod asynchronous;
 #[cfg(feature = "async")]
-pub use asynchronous::{Reader, Transactional, Tx, Writer};
+pub use asynchronous::{Reader, SqlReader, SqlWriter, Transactional, Tx, Writer};
 #[cfg(feature = "sync")]
 pub mod sync;
 

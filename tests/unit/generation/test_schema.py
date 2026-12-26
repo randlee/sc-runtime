@@ -36,9 +36,42 @@ class SchemaTests(unittest.TestCase):
         )
         self.assertEqual(
             sorted(schema["properties"]),
-            ["cron", "db", "licence", "mcp", "mcp_app", "port", "project_name", "ui"],
+            [
+                "cron",
+                "db",
+                "licence",
+                "mcp",
+                "mcp_app",
+                "port",
+                "project_name",
+                "script_endpoints",
+                "ui",
+            ],
         )
+        self.assertTrue(schema["properties"]["script_endpoints"]["default"])
         self.assertNotIn("x-v01-reserved", json.dumps(schema))
+
+    def test_cron_requires_sqlite_layout(self):
+        schema = load_json(ROOT / "wizard" / "answers.schema.json")
+        for db in ("none", "postgres", "mysql"):
+            with self.subTest(db=db):
+                self.assertFalse(
+                    jsonschema.Draft202012Validator(schema).is_valid(
+                        {"project_name": "example", "db": db, "mcp": True, "cron": True}
+                    )
+                )
+
+    def test_fixtures_match_schema(self):
+        schema = load_json(ROOT / "wizard" / "answers.schema.json")
+        validator = jsonschema.Draft202012Validator(schema)
+        for fixture in (ROOT / "wizard" / "fixtures").glob("*.json"):
+            with self.subTest(fixture=fixture.name):
+                answers = load_json(fixture)
+                validator.validate(answers)
+                self.assertIs(
+                    answers.get("script_endpoints", True),
+                    fixture.name != "sqlite-no-scripts.json",
+                )
 
     def test_driver_has_no_option_list(self):
         source = (ROOT / "scripts" / "new_project.py").read_text(encoding="utf-8")

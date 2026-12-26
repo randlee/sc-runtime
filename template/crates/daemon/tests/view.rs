@@ -40,7 +40,7 @@ async fn view_resource_and_tool_metadata_are_served_over_mcp() {
     );
     assert_eq!(
         initialized["result"]["serverInfo"]["name"],
-        daemon::APP_NAME
+        {{project-name | replace: "-", "_"}}_daemon::APP_NAME
     );
 
     let tools = rpc(&client, "tools/list", json!({})).await;

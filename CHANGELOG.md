@@ -11,6 +11,15 @@ Releases before 0.3.0 are described in `site/announcements/`.
 
 ### Changed
 
+- Generated libraries now use `<project>_<role>` (hyphens become underscores),
+  including `<project>_api_types`; packages use `<project>-<role>`. To migrate an
+  existing project, set each crate's `[lib] name` and update its own binary,
+  integration-test, example and doctest imports. Keep dependency keys such as
+  `schema` and `api_types` unchanged, with `package` pointing to the prefixed
+  package. Rename the UI package to `<project>-ui`. Move an existing `widgets.db`
+  to `<project>.db` and update configuration paths, or retain the existing path
+  explicitly; the `widgets` table and schema are unchanged.
+
 - Tests in the generated template and the sc-runtime crates are deterministic,
   using hexide-testing 0.2 (crates.io): no sleeps, real time or polling, with
   planted-hang negative controls (run-eztf, #521). Records NFR-CFG-0004 and

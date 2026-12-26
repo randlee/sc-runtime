@@ -16,8 +16,10 @@ async fn every_route_response_matches_declared_schema() {
         .await
         .expect("real application stores")
         .expect("response schema proof requires configured databases; set POSTGRES_DATABASE_URL / MYSQL_DATABASE_URL when using remote stores");
-    let built = daemon::ops::build(
+    let built = {{project-name | replace: "-", "_"}}_daemon::ops::build_with_scripts(
         project.stores.clone(),
+        #[cfg(feature = "scripts")]
+        project.scripts.clone(),
         #[cfg(feature = "cron")]
         Some(project.cron.clone()),
     )
@@ -29,10 +31,10 @@ async fn every_route_response_matches_declared_schema() {
     let row_id = seed(&project.stores, "delete row").await;
     #[cfg(feature = "cron")]
     let schedule = seed_cron(&project).await;
-    let router = daemon::routes::router(project.stores.clone(), built.http);
+    let router = {{project-name | replace: "-", "_"}}_daemon::routes::router(project.stores.clone(), built.http);
     let (http, document) = router.clone().split_for_parts();
     let spec = serde_json::to_value(document).expect("OpenAPI JSON");
-    let (described, _) = daemon::ops::describe().expect("API description");
+    let (described, _) = {{project-name | replace: "-", "_"}}_daemon::ops::describe().expect("API description");
     let described = serde_json::to_value(described).expect("API description JSON");
     assert_eq!(described["paths"], spec["paths"]);
     assert_eq!(described["components"], spec["components"]);
@@ -44,6 +46,12 @@ async fn every_route_response_matches_declared_schema() {
         };
         let name = operation["operationId"].as_str().expect("operation name");
         let body = match name {
+            #[cfg(feature = "scripts")]
+            name if name == api_types::scripts::SCRIPT_MONTY_EXAMPLE.as_str()
+                || name == api_types::scripts::SCRIPT_PYTHON_EXAMPLE.as_str() =>
+            {
+                json!({"name":"schema"})
+            }
             name if name == api_types::WIDGET_CREATE.as_str() => json!({"name": "new"}),
             name if name == api_types::WIDGET_GET.as_str() => json!({"id": get_id}),
             #[cfg(feature = "general-db")]

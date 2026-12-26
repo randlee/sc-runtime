@@ -19,6 +19,7 @@ postgres = ["sqlx/postgres", "sqlx/tls-rustls-ring-webpki"]
 mysql = ["sqlx/mysql", "sqlx/mysql-rsa", "sqlx/tls-rustls-ring-webpki"]
 
 [dependencies]
+sc-lint-attributes.workspace = true
 async-trait = "0.1"
 futures-util = "0.3"
 sc-storage = { workspace = true }

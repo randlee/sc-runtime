@@ -99,3 +99,10 @@ async fn insert_local_widget_row(
         .map_err(store_query)?;
     text_row(row)
 }
+
+#[cfg(feature = "scripts")]
+impl Stores {
+    pub fn script_reader(&self) -> Option<monty_invoke::AsyncHostFn> {
+        Some(store_count(self.sqlite.clone()))
+    }
+}
