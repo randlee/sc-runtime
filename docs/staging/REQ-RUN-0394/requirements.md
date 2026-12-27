@@ -1,7 +1,7 @@
 ## REQ-RUN-0394: Published crates carry their own packaging metadata
 
 **Status:** Proposed
-**Version:** 0.6.0
+**Version:** 0.6.1
 **Created:** 2026-12-23
 **Last Updated:** 2026-12-27
 **Owner:** pyr
@@ -61,3 +61,5 @@ Amended 2026-12-27 (phase-m, decisions D62 and D60): the extension modules take 
    `cargo package --list -p <crate>` exits 0.
 
 Amended 2026-12-27 (phase-m, version 0.6.0, decision D65: in-repo lockstep dependency on `sc-error` 0.2.1).
+
+Amended 2026-12-27 (phase-m, architect decision D78): the sc-error release version is 0.2.2, superseding 0.2.1 above; inside randlee/sc-error the workspace lockstep version is 0.2.2, and sc-runtime crates require `sc-error` `>=0.2.2`.
