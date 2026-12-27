@@ -1,7 +1,7 @@
 # Requirement: `run()` returns `sc_error::Error` with a `RuntimeError` code
 
 **Status:** Active  
-**Version:** 2.2.0  
+**Version:** 2.3.0  
 **Created:** 2026-09-19  
 **Last Updated:** 2026-12-27  
 **Owner:** Rand Lee  
@@ -30,7 +30,7 @@ text) is in [the ADR-RT-0005 inventory](../ADR-RT-0005/architecture.md#runtime-e
 | `InstanceFailed` | the instance root or `daemon.lock` could not be prepared, and the lock is not held |
 | `EndpointFailed` | endpoint resolution failed |
 | `BindFailed` | `sc-transport` could not bind the listener |
-| `ServeFailed` | signal registration or serving failed, or the graceful-drain backstop expired |
+| `ServeFailed` | signal registration or serving failed |
 | `RouteConflict` | the project's router already defines `GET /health`, `GET /openapi.json`, `GET /metrics`, or, when `.mcp(...)` was called, `/mcp` |
 | `UiDirRelative` | `DaemonConfig.ui_dir` is a relative path ([REQ-RT-0031](../REQ-RT-0031/requirements.md)) |
 | `HostEntryInvalid` | an entry of `DaemonConfig.allowed_hosts` cannot be parsed, code `RUNTIME.HOST_ENTRY_INVALID` at start-up ([ADR-RT-0006](../ADR-RT-0006/architecture.md)) |
@@ -94,7 +94,7 @@ wrapper ([NFR-RT-0001](../../requirements.md)). Version 2.1.0 adds the
 `HostRejected`, `RequestTimeout` and `DrainTimeout` variants, whose codes
 answer a request rather than end `run` (phase-m decision D13), and names the
 `StoresFailed` code. Version 2.2.0 points the inventory link at the ADR-RT-0005
-runtime error inventory, which now lists every variant of the table.
+runtime error inventory, which now lists every variant of the table. Version 2.3.0 (phase-m decision D54) drops drain-backstop expiry from `ServeFailed`: after drain expiry `run` returns `Ok(())` ([REQ-RT-0025](../REQ-RT-0025/requirements.md), [REQ-RT-0027](../REQ-RT-0027/requirements.md)).
 
 ### Related Documents
 
