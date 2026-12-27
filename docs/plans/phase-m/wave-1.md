@@ -588,7 +588,7 @@ impl<T> Envelope<T> {
     pub fn is_ok(&self) -> bool;
     pub fn data(&self) -> Option<&T>;
     pub fn error(&self) -> Option<&ErrorDocument>;
-    pub fn into_result(self) -> Result<T, ErrorDocument>;          // D10, NFR-CMD-0012
+    pub fn into_result(self) -> Result<T, Box<ErrorDocument>>;     // D10, D72, NFR-CMD-0012
 }
 
 /// No bound on T; version "1". [REQ-CMD-0003, D8]

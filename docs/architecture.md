@@ -1512,7 +1512,7 @@ Enforced by: `req-qa` on [REQ-RUN-0005](requirements.md), and
 ## ADR-RUN-0006: Library errors are typed values; no public panics
 
 **Status:** Active  
-**Version:** 1.4.0
+**Version:** 1.5.0
 **Last Updated:** 2026-12-27
 **Decision Date:** 2026-09-19  
 
@@ -1589,10 +1589,10 @@ The owner of the error rule and of the panic rule is
    `Result<CallToolResult, McpError>`, where `McpError` is rmcp's error type,
    the `sc-command` conversion of `Envelope<T>` into an axum response
    (`IntoResponse`) is infallible, and `sc_command::Envelope::into_result`
-   returns `Result<T, ErrorDocument>`. The first two signatures are dictated
+   returns `Result<T, Box<ErrorDocument>>`. The first two signatures are dictated
    by rmcp and axum; `into_result` returns `ErrorDocument` because a client
    cannot rebuild an `sc_error::Error` from a document, as sc-error 0.2.0 has
-   no `Deserialize` (D10, [NFR-CMD-0012](sc-command/requirements.md)). Point 1
+   no `Deserialize` (D10, D72, [NFR-CMD-0012](sc-command/requirements.md)). Point 1
    does not apply to them.
 3. No public function in those crates may panic on caller input or on
    environment state. None of `unwrap`, `expect`, `panic!`, `unreachable!`,

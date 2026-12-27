@@ -104,3 +104,7 @@ sc-runtime keeps crates.io version requirements (sc-error >=0.2.0 per D63/D65; s
 - REQ-CFG-0001/0002/0007 change `Result<T, ConfigError>` to `Result<T, sc_error::Error>`, the error's code being a `ConfigError` variant (NFR-CFG-0005, NFR-RUN-0009; same pattern as sc-command REQ-CMD-0003). Repaired by req-author, Jev quality only.
 - `pub use sc_error::Error` in sc-config is refused: ANC-005 ("no wrapper or re-export") and REQ-RUN-0713 forbid any published crate re-exporting sc-error. Template crates keep a direct sc-error dependency.
 - Noted: run-lead's deny.toml allow-git for https://github.com/randlee/sc-error only follows from D70 and is removed with run-phase-m.27.
+
+## D72 — Box the envelope's ErrorDocument (run-lead, runl .8)
+
+Option (a). `Envelope::Failure` holds `error: Box<ErrorDocument>` and `Envelope::into_result` returns `Result<T, Box<ErrorDocument>>`; `Envelope::error()` still returns `Option<&ErrorDocument>`. The ~240-byte document otherwise trips clippy `large_enum_variant`/`result_large_err` under -D warnings, and suppression is refused. The wire shape and every MUST of REQ-CMD-0001/0002/0019 are unchanged; only the implementation notes and the D10 signature text move. Rejected: (b) shrinking ErrorDocument in sc-error (cross-repo, re-pin, and the size comes from its required fields); (c) other shapes give no benefit over a Box. Amends D10.
