@@ -164,3 +164,7 @@ fenix@atm-dev reviewed sc-error wave/phase-m-2 @ f491c54: no blocking gaps for a
 1. Serialize goes through `serde_json::Value`, so keys come out sorted and f64 details can drift; REQ-SER-0003 says it writes exactly what `to_json` writes, so this is a defect. Fix before the 0.2.2 publish: serialize in `to_json` order with float round-trip (enable `preserve_order` and `float_roundtrip` on the optional serde_json, or serialize from the fields), and test byte equality with `to_json`, including a non-integer f64 detail.
 2. Same bead adds a test with Error as a field of a `#[derive(Serialize)]` struct.
 3. `report_exit` writing stderr is as specified; consumers that render themselves use `exit_code` + `ExitCode::from`. No change.
+
+## D82 — sc-error-py serde_json requirement is caret "1" (run-phase-m.77 F3)
+
+REQ-SEP-0001 said `serde_json` `>=1`, which admits an untested serde_json 2. The hexide finding (F3) is right: declare `serde_json = "1"` (caret, major-capped), as pyo3 stays caret under D79. REQ-SEP-0001 is amended to the requirement `1` (`^1`). F4 (private Rust fields, Python getters kept) needs no record change.
