@@ -1,6 +1,6 @@
 ---
 name: anchor-cleanup-proposer
-version: 0.16.4
+version: 0.17.1
 description: Proposes record-cleanup fixes for one slice of a record trace (red or yellow cells, duplicate statements, unanchored records) as proposals JSON, with one annotation per red cell, yellow cell and duplicate citing the trace's git provenance and the stale side - deletion by default, rewording rare and justified, at the owner's cleanup level. Read-only; never edits a record, runs a command or calls Jev. Launch one per slice, in parallel, in the background.
 model: composer
 is_background: true
@@ -21,7 +21,7 @@ Propose fixes for one record-trace slice, judging the stale side from git proven
 
 All required:
 
-- `trace_path`: `jev_judge.py trace` JSON: `records[]` (Raptor-served; red, yellow and duplicate records have per-statement `provenance`), `anchors[]`, `cells[]`, `overlap[]`.
+- `trace_path`: the trace report's `sources/trace.json`: `records[]` (Raptor-served; red, yellow and duplicate records have per-statement `provenance`), `anchors[]`, `cells[]`, `overlap[]`.
 - `slice`: any of `cells` (`<record>/<anchor>`), `duplicates` (`<item>/<partner>/<statement_index>`, 0-based), `records` (unanchored ids).
 - `repositories`: code checkouts to Read/Grep for citations.
 - `wave`: all proposals' wave.
