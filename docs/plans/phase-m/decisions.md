@@ -139,3 +139,12 @@ sc-command uses `sc_error::ERROR_SCHEMA` (REQ-SER-0001, added at sc-error da4f07
 - D70/.27: the `[patch.crates-io]` override stays until all of sc-error, -py, -http, -cli 0.2.2 are on crates.io; its rev follows the wave's sc-error head.
 - D75/.32: the vendored tarball is replaced by `@synaptic-canvas/sc-error` 0.2.2 from npm.
 - Publish order (Rand): 1 sc-error-macros 0.2.2, 2 sc-error 0.2.2, 3 sc-error-http 0.2.2, 4 sc-error-cli 0.2.2, 5 sc-error-py 0.2.2 (crates.io), 6 @synaptic-canvas/sc-error 0.2.2 (npm); then the sc-runtime release (.27 and .32 land first).
+
+## D79 — atm-core (fenix) review of sc-error wave/phase-m-1 @ 34cb5b3
+
+1. sc-error-py `pyo3 = "0.30.1"` stays: in Cargo that is `^0.30.1`, which already accepts every 0.30.x. A `>=0.30` floor would admit 0.31, a breaking pyo3 minor, and pyo3-ffi links one Python per graph. atm-core's block is its own 0.29 → 0.30 move (its phase bx).
+2. No caller default status in sc-error-http now; unmapped class stays 500. atm-core maps every class (non-blocking). Revisit if a second consumer needs it.
+3. Class-only mapping stays (REQ-SEH-0002, REQ-SEC-0002); per-code overrides only on a concrete case.
+4. No serde/Eq on `sc_error::Error`: deliberate (sc-error design; wire form is ErrorDocument in sc-error-http).
+5. Accepted: sc-error CI builds sc-error-py once with pyo3 `abi3-py311` to prove abi3 works (bead filed, wave 2).
+6. D67 helpers (IntoPyReturn, assert_sc_error, REQ-SEP-0005) remain open for atm-core to contribute after .6; not in 0.2.2.
