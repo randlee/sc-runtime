@@ -2,12 +2,12 @@
 
 The seam, in three rules:
 
-* Only JSON crosses ``Transport``. Its contract is the batch request and result
-  schemas (``assets/schemas/jev-batch-request.schema.json`` and
-  ``jev-batch-result.schema.json``), unchanged. The Python core implements it
+* Only JSON crosses ``Transport``. Its contract is the batch request schema
+  (``assets/schemas/jev-batch-request.schema.json``) and sc-decidr's
+  jev-batch-result/2 line. The Python core implements it
   now (``PythonCoreTransport``); sc-agent's Jev tool may implement it later.
-* The sc-observability run log is the record of a run. A run's triples are a
-  projection of its result lines and the tree (``jev_runs.rebuild_from_log``),
+* judge-jev's tables are the record of a run. A run's triples are a
+  projection of its rows and the tree (``jev_runs.rebuild_run``),
   so they can be rebuilt at any time and nothing is lost when the graph store
   moves to the other side of the seam.
 * ``GraphStore`` is everything graph: load a tree, validate it, compile a wave
@@ -61,19 +61,18 @@ class GraphStore(Protocol):
 
 
 class PythonCoreTransport:
-    """``Transport`` over the Python core: ``pump`` is ``jev_judge.pump_batch``, injected so this module never imports it.
+    """``Transport`` over the Python core: ``pump`` is ``jev_judge.judge_batch``, injected so this module never imports it.
 
-    ``send`` runs ``pump(lines, settings, fixture, log, echo, fields)``; the settings, fixture (an answers fixture,
-    or None for a live call), run log and log fields are the caller's, fixed at construction.
+    The settings, the answers fixture (or None) and the open Run (``jev_judge.Live``, or None without one) are the
+    caller's, fixed at construction.
     """
 
-    def __init__(self, pump: Callable[..., Result], settings: Any, fixture: Any, log: Any,
-                 echo: bool = False, fields: Optional[dict] = None):
-        self._pump, self._settings = pump, settings
-        self._fixture, self._log, self._echo, self._fields = fixture, log, echo, fields
+    def __init__(self, pump: Callable[..., Result], settings: Any, fixture: Any, live: Any = None):
+        self._pump, self._settings, self._fixture, self._live = pump, settings, fixture, live
 
     def send(self, lines: list[dict]) -> Result[list[dict], Any]:
-        return self._pump(lines, self._settings, self._fixture, self._log, self._echo, self._fields)
+        sent = self._pump(lines, self._settings, self._fixture, self._live)
+        return sent if isinstance(sent, Err) else Ok([outcome.line for outcome in sent.value])
 
 
 class FixtureTransport:
