@@ -1,16 +1,16 @@
 # Requirement: api-types request structs are the only declaration of request fields
 
-**Status:** Proposed  
-**Version:** 1.0.0  
-**Created:** 2026-12-19  
-**Last Updated:** 2026-12-19  
-**Owner:** Rand Lee  
+**Status:** Proposed
+**Version:** 1.0.0
+**Created:** 2026-12-19
+**Last Updated:** 2026-12-19
+**Owner:** Rand Lee
 
 ---
 
 ## REQ-RUN-0345: api-types request structs are the only declaration of request fields
 
-**Status:** Proposed  
+**Status:** Proposed
 
 ### Requirement Statement
 

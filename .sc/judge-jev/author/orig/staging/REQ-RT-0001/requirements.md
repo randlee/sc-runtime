@@ -1,10 +1,10 @@
 ## REQ-RT-0001: `DaemonBuilder` call sequence and terminal run methods
 
-**Status:** Active  
-**Version:** 1.1.0  
-**Created:** 2026-09-19  
-**Last Updated:** 2026-12-19  
-**Owner:** Rand Lee  
+**Status:** Active
+**Version:** 1.1.0
+**Created:** 2026-09-19
+**Last Updated:** 2026-12-19
+**Owner:** Rand Lee
 
 ### Requirement Statement
 
@@ -40,7 +40,7 @@ The optional logger is a `SharedCanonicalLog` retained through `stores`,
 replace and drop the prior handle; only explicit injection changes the fixed
 `sc-runtime` identity. Library code never flushes or shuts down the logger.
 Emission errors are best effort and cannot replace an HTTP or `RuntimeError`
-result. 
+result.
 `.logger(...)` only replaces the event handle carried by the builder. It is
 available on `NeedStores`, `NeedRoutes`, and `Ready`, adds no typestate, and
 does not add or reorder a `run()` step. The required transition remains

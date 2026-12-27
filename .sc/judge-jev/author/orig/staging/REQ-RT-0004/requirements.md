@@ -1,16 +1,16 @@
 # Requirement: Built-in routes and their priority over project routes
 
-**Status:** Active  
-**Version:** 1.2.0  
-**Created:** 2026-09-19  
-**Last Updated:** 2026-12-27  
-**Owner:** Rand Lee  
+**Status:** Active
+**Version:** 1.2.0
+**Created:** 2026-09-19
+**Last Updated:** 2026-12-27
+**Owner:** Rand Lee
 
 ---
 
 ## REQ-RT-0004: Built-in routes and their priority over project routes
 
-**Status:** Active  
+**Status:** Active
 
 ### Requirement Statement
 

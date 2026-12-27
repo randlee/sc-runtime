@@ -1,10 +1,10 @@
 ## REQ-RUN-0706: Release `0.1.1`: initial five-package release on the 1.5.0 shim profile
 
-**Status:** Active  
-**Version:** 1.0.0  
-**Created:** 2026-12-20  
-**Last Updated:** 2026-12-20  
-**Owner:** Rand Lee  
+**Status:** Active
+**Version:** 1.0.0
+**Created:** 2026-12-20
+**Last Updated:** 2026-12-20
+**Owner:** Rand Lee
 
 ### Requirement Statement
 

@@ -1,9 +1,9 @@
 # Requirement: MCP flags a failure envelope as an error result
 
 **Status:** Active  
-**Version:** 1.1.0  
+**Version:** 1.1.0
 **Created:** 2026-09-19  
-**Last Updated:** 2026-12-27  
+**Last Updated:** 2026-12-27
 **Owner:** Rand Lee  
 
 ---

@@ -1,17 +1,17 @@
 # Decision: One Reader/Writer storage contract for rusqlite and sqlx
 
-**Status:** Active  
+**Status:** Active
 **Version:** 0.4.0
-**Created:** 2026-12-06  
+**Created:** 2026-12-06
 **Last Updated:** 2026-12-24
-**Owner:** arch-ai  
-**Decision Date:** 2026-12-06  
+**Owner:** arch-ai
+**Decision Date:** 2026-12-06
 
 ---
 
 ## ADR-RUN-0026: One Reader/Writer storage contract for rusqlite and sqlx
 
-**Status:** Active  
+**Status:** Active
 
 ### Context
 

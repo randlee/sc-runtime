@@ -1,16 +1,16 @@
 # Requirement: Repository layout: `examples/spike` stays outside the workspace
 
-**Status:** Active  
-**Version:** 1.0.0  
-**Created:** 2026-09-19  
-**Last Updated:** 2026-12-19  
-**Owner:** Rand Lee  
+**Status:** Active
+**Version:** 1.0.0
+**Created:** 2026-09-19
+**Last Updated:** 2026-12-19
+**Owner:** Rand Lee
 
 ---
 
 ## REQ-RUN-0376: Repository layout: `examples/spike` stays outside the workspace
 
-**Status:** Active  
+**Status:** Active
 
 ### Requirement Statement
 

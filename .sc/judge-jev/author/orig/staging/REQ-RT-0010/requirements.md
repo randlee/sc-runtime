@@ -1,10 +1,10 @@
 ## REQ-RT-0010: Open streams end when shutdown begins
 
-**Status:** Active  
-**Version:** 1.0.0  
-**Created:** 2026-12-19  
-**Last Updated:** 2026-12-19  
-**Owner:** Rand Lee  
+**Status:** Active
+**Version:** 1.0.0
+**Created:** 2026-12-19
+**Last Updated:** 2026-12-19
+**Owner:** Rand Lee
 
 ### Requirement Statement
 

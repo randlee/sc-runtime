@@ -258,8 +258,8 @@ The platforms are those of [NFR-CFGPY-0002](requirements.md).
 
 ## REQ-CFGPY-0002: The error value is an sc-error-py `ScError` carrying the Rust error's code and text
 
-**Status:** Active  
-**Version:** 2.0.0  
+**Status:** Active
+**Version:** 2.0.0
 **Last Updated:** 2026-12-27
 
 ### Requirement Statement
@@ -298,11 +298,11 @@ Version 2.0.0 replaces the `code`/`message`/`recovery` dict of 1.0.0.
 
 ## NFR-CFGPY-0001: Wheel build and tags
 
-**Status:** Active  
-**Version:** 2.0.0  
-**Created:** 2026-11-29  
-**Last Updated:** 2026-12-27  
-**Owner:** sc-runtime maintainers  
+**Status:** Active
+**Version:** 2.0.0
+**Created:** 2026-11-29
+**Last Updated:** 2026-12-27
+**Owner:** sc-runtime maintainers
 
 ### Requirement Statement
 
@@ -335,9 +335,9 @@ from 3.11.
 
 **Status:** Active  
 **Version:** 1.0.0  
-**Created:** 2026-12-27  
-**Last Updated:** 2026-12-27  
-**Owner:** sc-runtime maintainers  
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
+**Owner:** sc-runtime maintainers
 
 ### Requirement Statement
 
@@ -370,9 +370,9 @@ plan-anchor's `install_sc_decidr_ci.py` work unchanged apart from the names.
 
 **Status:** Active  
 **Version:** 1.0.0  
-**Created:** 2026-12-27  
-**Last Updated:** 2026-12-27  
-**Owner:** sc-runtime maintainers  
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
+**Owner:** sc-runtime maintainers
 
 ### Requirement Statement
 
@@ -396,4 +396,3 @@ The crate reaches users only as a wheel. A fixed table keeps the binding thin
 **Acceptance Criteria:**
 
 - [ ] Inspection of `crates/sc-config-py/Cargo.toml` finds `publish = false` and exactly those five keys under `[dependencies]`.
-

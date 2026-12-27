@@ -1,16 +1,16 @@
 # Requirement: `run` rejects a relative `DaemonConfig.ui_dir` before binding
 
-**Status:** Proposed  
-**Version:** 1.1.0  
-**Created:** 2026-12-19  
-**Last Updated:** 2026-12-27  
-**Owner:** Rand Lee  
+**Status:** Proposed
+**Version:** 1.1.0
+**Created:** 2026-12-19
+**Last Updated:** 2026-12-27
+**Owner:** Rand Lee
 
 ---
 
 ## REQ-RT-0031: `run` rejects a relative `DaemonConfig.ui_dir` before binding
 
-**Status:** Proposed  
+**Status:** Proposed
 
 ### Requirement Statement
 

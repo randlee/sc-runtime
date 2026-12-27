@@ -1,7 +1,7 @@
 ## REQ-CFGPY-0002: The error value is the Rust error's own code and text
 
-**Status:** Active  
-**Version:** 1.0.0  
+**Status:** Active
+**Version:** 1.0.0
 
 ### Requirement Statement
 
@@ -35,4 +35,3 @@ keeps one source for them. A caller branches on `code`.
 2. Inspection: `crates/sc-config-py/src` names no `ConfigError` variant.
 
 ---
-

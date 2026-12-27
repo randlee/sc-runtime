@@ -1,10 +1,10 @@
 # `sc-runtime` Architecture
 
-**ID Range:** ADR-RT-0001 through ADR-RT-0008  
-**Status:** Draft  
-**Created:** 2026-09-19  
-**Last Updated:** 2026-10-30  
-**Owner:** sc-runtime maintainers  
+**ID Range:** ADR-RT-0001 through ADR-RT-0008
+**Status:** Draft
+**Created:** 2026-09-19
+**Last Updated:** 2026-10-30
+**Owner:** sc-runtime maintainers
 
 ---
 
@@ -71,10 +71,10 @@ decision.
 
 ## ADR-RT-0003: The project's `Stores`, router and rmcp service pass through
 
-**Status:** Active  
-**Version:** 1.1.0  
-**Decision Date:** 2026-09-19  
-Source: sc-runtime design, 2026-09-19, section "The crates" (`Stores` is a plain struct defined by the project); applies repo [ADR-RUN-0001](../architecture.md)  
+**Status:** Active
+**Version:** 1.1.0
+**Decision Date:** 2026-09-19
+Source: sc-runtime design, 2026-09-19, section "The crates" (`Stores` is a plain struct defined by the project); applies repo [ADR-RUN-0001](../architecture.md)
 
 ### Context
 
@@ -161,4 +161,3 @@ boundary manifest under `boundaries/sc-runtime/`, checked by
 - [NFR-RT-0002](requirements.md)
 
 ---
-

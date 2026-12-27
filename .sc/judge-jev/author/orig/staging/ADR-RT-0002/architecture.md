@@ -1,11 +1,11 @@
 ## ADR-RT-0002: Daemon singleton by `std::fs::File::try_lock` on `daemon.lock`
 
-**Status:** Active  
-**Version:** 1.1.0  
-**Created:** 2026-09-19  
-**Last Updated:** 2026-12-19  
-**Owner:** Rand Lee  
-**Decision Date:** 2026-09-19  
+**Status:** Active
+**Version:** 1.1.0
+**Created:** 2026-09-19
+**Last Updated:** 2026-12-19
+**Owner:** Rand Lee
+**Decision Date:** 2026-09-19
 
 ### Context
 

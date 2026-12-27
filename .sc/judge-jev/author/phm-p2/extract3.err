@@ -1,7 +1,7 @@
 docs/architecture.md:1680:3: error[UNKNOWN_LABEL]: Found 'Source'; expected ['ID', 'Title', 'Status', 'Version', 'Created', 'Last Updated', 'Owner', 'Supersedes', 'Superseded By', 'ID Range', 'Decision Date'].
     --> docs/architecture.md:1680:3
      |
-1680 | **Source:** sc-runtime design, 2026-09-19: "everything is async end to end: handler, service function, sqlx pool" stated by the owner and carried unchanged from the earlier SC scaffold decisions; the synchronous `sc-config` follows from the design's dependency list for that crate. Point 4 (library crates, and what is outside the request path) is decided in this document; not stated by the sc-runtime design  
+1680 | **Source:** sc-runtime design, 2026-09-19: "everything is async end to end: handler, service function, sqlx pool" stated by the owner and carried unchanged from the earlier SC scaffold decisions; the synchronous `sc-config` follows from the design's dependency list for that crate. Point 4 (library crates, and what is outside the request path) is decided in this document; not stated by the sc-runtime design
      |   ^
      = note: record ADR-RUN-0007, field Source
      = help: rename `Source` on line 1680 to one of `ID`, `Title`, `Status`, `Version`, `Created`, `Last Updated`, `Owner`, `Supersedes`, `Superseded By`, `ID Range`, `Decision Date`, or delete line 1680
@@ -9,7 +9,7 @@ docs/architecture.md:1680:3: error[UNKNOWN_LABEL]: Found 'Source'; expected ['ID
 docs/architecture.md:1681:1: error[MISSING_FIELD]: header field 'Version' of ADR-RUN-0007 is missing; expected a version in N.N.N format.
     --> docs/architecture.md:1681:1
      |
-1681 | 
+1681 |
      | ^
      = note: record ADR-RUN-0007, field Version
      = help: write `**Version:** <value>` after line 1680, where <value> is a version in N.N.N format
@@ -33,7 +33,7 @@ docs/architecture.md:1748:3: error[UNKNOWN_LABEL]: Found 'Enforced by' under 'Im
 docs/architecture.md:1774:3: error[UNKNOWN_LABEL]: Found 'Source'; expected ['ID', 'Title', 'Status', 'Version', 'Created', 'Last Updated', 'Owner', 'Supersedes', 'Superseded By', 'ID Range', 'Decision Date'].
     --> docs/architecture.md:1774:3
      |
-1774 | **Source:** sc-runtime design, 2026-09-19: stated by the owner as the design's third principle ("standardise below the application layer, with general code, not extra requirements") and as "prefer standard designs over hand-rolled pieces"  
+1774 | **Source:** sc-runtime design, 2026-09-19: stated by the owner as the design's third principle ("standardise below the application layer, with general code, not extra requirements") and as "prefer standard designs over hand-rolled pieces"
      |   ^
      = note: record ADR-RUN-0008, field Source
      = help: rename `Source` on line 1774 to one of `ID`, `Title`, `Status`, `Version`, `Created`, `Last Updated`, `Owner`, `Supersedes`, `Superseded By`, `ID Range`, `Decision Date`, or delete line 1774
@@ -41,7 +41,7 @@ docs/architecture.md:1774:3: error[UNKNOWN_LABEL]: Found 'Source'; expected ['ID
 docs/architecture.md:1775:1: error[MISSING_FIELD]: header field 'Version' of ADR-RUN-0008 is missing; expected a version in N.N.N format.
     --> docs/architecture.md:1775:1
      |
-1775 | 
+1775 |
      | ^
      = note: record ADR-RUN-0008, field Version
      = help: write `**Version:** <value>` after line 1774, where <value> is a version in N.N.N format
@@ -65,7 +65,7 @@ docs/architecture.md:1822:3: error[UNKNOWN_LABEL]: Found 'Enforced by' under 'Im
 docs/architecture.md:1841:3: error[UNKNOWN_LABEL]: Found 'Source'; expected ['ID', 'Title', 'Status', 'Version', 'Created', 'Last Updated', 'Owner', 'Supersedes', 'Superseded By', 'ID Range', 'Decision Date'].
     --> docs/architecture.md:1841:3
      |
-1841 | **Source:** decided by the owner on 2026-09-20, from experience in another SC project; not stated in the sc-runtime design  
+1841 | **Source:** decided by the owner on 2026-09-20, from experience in another SC project; not stated in the sc-runtime design
      |   ^
      = note: record ADR-RUN-0009, field Source
      = help: rename `Source` on line 1841 to one of `ID`, `Title`, `Status`, `Version`, `Created`, `Last Updated`, `Owner`, `Supersedes`, `Superseded By`, `ID Range`, `Decision Date`, or delete line 1841
@@ -73,7 +73,7 @@ docs/architecture.md:1841:3: error[UNKNOWN_LABEL]: Found 'Source'; expected ['ID
 docs/architecture.md:1842:1: error[MISSING_FIELD]: header field 'Version' of ADR-RUN-0009 is missing; expected a version in N.N.N format.
     --> docs/architecture.md:1842:1
      |
-1842 | 
+1842 |
      | ^
      = note: record ADR-RUN-0009, field Version
      = help: write `**Version:** <value>` after line 1841, where <value> is a version in N.N.N format
@@ -105,7 +105,7 @@ docs/architecture.md:1933:3: error[UNKNOWN_LABEL]: Found 'Enforced by' under 'Im
 docs/architecture.md:1953:3: error[UNKNOWN_LABEL]: Found 'Source'; expected ['ID', 'Title', 'Status', 'Version', 'Created', 'Last Updated', 'Owner', 'Supersedes', 'Superseded By', 'ID Range', 'Decision Date'].
     --> docs/architecture.md:1953:3
      |
-1953 | **Source:** sprint a-1, recorded before a-2, a-3, or a-5 freezes a facade. ADR-RUN-0006 stays the typed-error rule and does not carry this decision  
+1953 | **Source:** sprint a-1, recorded before a-2, a-3, or a-5 freezes a facade. ADR-RUN-0006 stays the typed-error rule and does not carry this decision
      |   ^
      = note: record ADR-RUN-0010, field Source
      = help: rename `Source` on line 1953 to one of `ID`, `Title`, `Status`, `Version`, `Created`, `Last Updated`, `Owner`, `Supersedes`, `Superseded By`, `ID Range`, `Decision Date`, or delete line 1953
@@ -113,7 +113,7 @@ docs/architecture.md:1953:3: error[UNKNOWN_LABEL]: Found 'Source'; expected ['ID
 docs/architecture.md:1954:1: error[MISSING_FIELD]: header field 'Version' of ADR-RUN-0010 is missing; expected a version in N.N.N format.
     --> docs/architecture.md:1954:1
      |
-1954 | 
+1954 |
      | ^
      = note: record ADR-RUN-0010, field Version
      = help: write `**Version:** <value>` after line 1953, where <value> is a version in N.N.N format
@@ -145,7 +145,7 @@ docs/architecture.md:2479:13: error[BAD_VALUE]: Found 'Deferred — post-core ap
 docs/architecture.md:2481:3: error[UNKNOWN_LABEL]: Found 'Source'; expected ['ID', 'Title', 'Status', 'Version', 'Created', 'Last Updated', 'Owner', 'Supersedes', 'Superseded By', 'ID Range', 'Decision Date'].
     --> docs/architecture.md:2481:3
      |
-2481 | **Source:** decided by the owner on 2026-09-20. The sc-runtime design, 2026-09-19, records report-only as the default and lists auto-start as undecided; this ADR replaces that default  
+2481 | **Source:** decided by the owner on 2026-09-20. The sc-runtime design, 2026-09-19, records report-only as the default and lists auto-start as undecided; this ADR replaces that default
      |   ^
      = note: record ADR-RUN-0204, field Source
      = help: rename `Source` on line 2481 to one of `ID`, `Title`, `Status`, `Version`, `Created`, `Last Updated`, `Owner`, `Supersedes`, `Superseded By`, `ID Range`, `Decision Date`, or delete line 2481
@@ -153,7 +153,7 @@ docs/architecture.md:2481:3: error[UNKNOWN_LABEL]: Found 'Source'; expected ['ID
 docs/architecture.md:2482:3: error[UNKNOWN_LABEL]: Found 'Amends'; expected ['ID', 'Title', 'Status', 'Version', 'Created', 'Last Updated', 'Owner', 'Supersedes', 'Superseded By', 'ID Range', 'Decision Date'].
     --> docs/architecture.md:2482:3
      |
-2482 | **Amends:** [ADR-RUN-0201](architecture.md) point 6 (the CLI never starts the daemon)  
+2482 | **Amends:** [ADR-RUN-0201](architecture.md) point 6 (the CLI never starts the daemon)
      |   ^
      = note: record ADR-RUN-0204, field Amends
      = help: rename `Amends` on line 2482 to one of `ID`, `Title`, `Status`, `Version`, `Created`, `Last Updated`, `Owner`, `Supersedes`, `Superseded By`, `ID Range`, `Decision Date`, or delete line 2482
@@ -241,7 +241,7 @@ docs/architecture.md:2597:3: error[UNKNOWN_LABEL]: Found 'Enforced by' under 'Im
 docs/architecture.md:2618:3: error[UNKNOWN_LABEL]: Found 'Source'; expected ['ID', 'Title', 'Status', 'Version', 'Created', 'Last Updated', 'Owner', 'Supersedes', 'Superseded By', 'ID Range', 'Decision Date'].
     --> docs/architecture.md:2618:3
      |
-2618 | **Source:** arch-qa ARCH-002, 2026-10-27. The upsert contract is recorded here so the earlier sentence stays intact.  
+2618 | **Source:** arch-qa ARCH-002, 2026-10-27. The upsert contract is recorded here so the earlier sentence stays intact.
      |   ^
      = note: record ADR-RUN-0307, field Source
      = help: rename `Source` on line 2618 to one of `ID`, `Title`, `Status`, `Version`, `Created`, `Last Updated`, `Owner`, `Supersedes`, `Superseded By`, `ID Range`, `Decision Date`, or delete line 2618
@@ -249,7 +249,7 @@ docs/architecture.md:2618:3: error[UNKNOWN_LABEL]: Found 'Source'; expected ['ID
 docs/architecture.md:2619:3: error[UNKNOWN_LABEL]: Found 'Amends'; expected ['ID', 'Title', 'Status', 'Version', 'Created', 'Last Updated', 'Owner', 'Supersedes', 'Superseded By', 'ID Range', 'Decision Date'].
     --> docs/architecture.md:2619:3
      |
-2619 | **Amends:** [ADR-RUN-0301](architecture.md) point 2  
+2619 | **Amends:** [ADR-RUN-0301](architecture.md) point 2
      |   ^
      = note: record ADR-RUN-0307, field Amends
      = help: rename `Amends` on line 2619 to one of `ID`, `Title`, `Status`, `Version`, `Created`, `Last Updated`, `Owner`, `Supersedes`, `Superseded By`, `ID Range`, `Decision Date`, or delete line 2619
@@ -257,7 +257,7 @@ docs/architecture.md:2619:3: error[UNKNOWN_LABEL]: Found 'Amends'; expected ['ID
 docs/architecture.md:2620:1: error[MISSING_FIELD]: header field 'Version' of ADR-RUN-0307 is missing; expected a version in N.N.N format.
     --> docs/architecture.md:2620:1
      |
-2620 | 
+2620 |
      | ^
      = note: record ADR-RUN-0307, field Version
      = help: write `**Version:** <value>` after line 2619, where <value> is a version in N.N.N format
@@ -273,7 +273,7 @@ docs/architecture.md:2640:1: error[MISSING_FIELD]: section 'Rationale' of ADR-RU
 docs/architecture.md:2714:3: error[UNKNOWN_LABEL]: Found 'Source'; expected ['ID', 'Title', 'Status', 'Version', 'Created', 'Last Updated', 'Owner', 'Supersedes', 'Superseded By', 'ID Range', 'Decision Date'].
     --> docs/architecture.md:2714:3
      |
-2714 | **Source:** sc-runtime design, 2026-09-19: design recommendations accepted for sprint planning; the allowance for differing edge shapes was stated by the owner. The clause that one struct carries both schema derives and is the rmcp `Parameters<T>` input is unverified and is held in ADR-RUN-0203  
+2714 | **Source:** sc-runtime design, 2026-09-19: design recommendations accepted for sprint planning; the allowance for differing edge shapes was stated by the owner. The clause that one struct carries both schema derives and is the rmcp `Parameters<T>` input is unverified and is held in ADR-RUN-0203
      |   ^
      = note: record ADR-RUN-0302, field Source
      = help: rename `Source` on line 2714 to one of `ID`, `Title`, `Status`, `Version`, `Created`, `Last Updated`, `Owner`, `Supersedes`, `Superseded By`, `ID Range`, `Decision Date`, or delete line 2714
@@ -281,7 +281,7 @@ docs/architecture.md:2714:3: error[UNKNOWN_LABEL]: Found 'Source'; expected ['ID
 docs/architecture.md:2715:1: error[MISSING_FIELD]: header field 'Version' of ADR-RUN-0302 is missing; expected a version in N.N.N format.
     --> docs/architecture.md:2715:1
      |
-2715 | 
+2715 |
      | ^
      = note: record ADR-RUN-0302, field Version
      = help: write `**Version:** <value>` after line 2714, where <value> is a version in N.N.N format
@@ -313,7 +313,7 @@ docs/architecture.md:2945:13: error[BAD_VALUE]: Found 'Deferred — architecture
 docs/architecture.md:2947:3: error[UNKNOWN_LABEL]: Found 'Source'; expected ['ID', 'Title', 'Status', 'Version', 'Created', 'Last Updated', 'Owner', 'Supersedes', 'Superseded By', 'ID Range', 'Decision Date'].
     --> docs/architecture.md:2947:3
      |
-2947 | **Source:** direction given by the owner on 2026-09-20 (reduce the complexity of testing a CLI that posts and gets over HTTP; generated code with generated tests can be proven in a unit test without a daemon); the two-function shape is decided in this document and is pending the owner's confirmation  
+2947 | **Source:** direction given by the owner on 2026-09-20 (reduce the complexity of testing a CLI that posts and gets over HTTP; generated code with generated tests can be proven in a unit test without a daemon); the two-function shape is decided in this document and is pending the owner's confirmation
      |   ^
      = note: record ADR-RUN-0304, field Source
      = help: rename `Source` on line 2947 to one of `ID`, `Title`, `Status`, `Version`, `Created`, `Last Updated`, `Owner`, `Supersedes`, `Superseded By`, `ID Range`, `Decision Date`, or delete line 2947
@@ -369,7 +369,7 @@ docs/architecture.md:3018:3: error[UNKNOWN_LABEL]: Found 'Enforced by' under 'Im
 docs/architecture.md:3043:3: error[UNKNOWN_LABEL]: Found 'Source'; expected ['ID', 'Title', 'Status', 'Version', 'Created', 'Last Updated', 'Owner', 'Supersedes', 'Superseded By', 'ID Range', 'Decision Date'].
     --> docs/architecture.md:3043:3
      |
-3043 | **Source:** sc-runtime design, 2026-09-19: the Wyvern wizard and the tool-per-job rule stated by the owner; the schema contract, rendering by `cargo-generate` and `sc-compose`, the Python driver and fixture-matrix CI are design recommendations accepted for sprint planning. The `cargo-generate` behaviour the design marks as unverified is held separately in ADR-RUN-0402  
+3043 | **Source:** sc-runtime design, 2026-09-19: the Wyvern wizard and the tool-per-job rule stated by the owner; the schema contract, rendering by `cargo-generate` and `sc-compose`, the Python driver and fixture-matrix CI are design recommendations accepted for sprint planning. The `cargo-generate` behaviour the design marks as unverified is held separately in ADR-RUN-0402
      |   ^
      = note: record ADR-RUN-0401, field Source
      = help: rename `Source` on line 3043 to one of `ID`, `Title`, `Status`, `Version`, `Created`, `Last Updated`, `Owner`, `Supersedes`, `Superseded By`, `ID Range`, `Decision Date`, or delete line 3043
@@ -377,7 +377,7 @@ docs/architecture.md:3043:3: error[UNKNOWN_LABEL]: Found 'Source'; expected ['ID
 docs/architecture.md:3044:1: error[MISSING_FIELD]: header field 'Version' of ADR-RUN-0401 is missing; expected a version in N.N.N format.
     --> docs/architecture.md:3044:1
      |
-3044 | 
+3044 |
      | ^
      = note: record ADR-RUN-0401, field Version
      = help: write `**Version:** <value>` after line 3043, where <value> is a version in N.N.N format
@@ -409,7 +409,7 @@ docs/architecture.md:3353:3: error[UNKNOWN_LABEL]: Found 'Source'; expected ['ID
 docs/architecture.md:3354:1: error[MISSING_FIELD]: header field 'Version' of ADR-RUN-0011 is missing; expected a version in N.N.N format.
     --> docs/architecture.md:3354:1
      |
-3354 | 
+3354 |
      | ^
      = note: record ADR-RUN-0011, field Version
      = help: write `**Version:** <value>` after line 3353, where <value> is a version in N.N.N format
@@ -433,7 +433,7 @@ docs/architecture.md:3435:3: error[UNKNOWN_LABEL]: Found 'Source'; expected ['ID
 docs/architecture.md:3436:1: error[MISSING_FIELD]: header field 'Version' of ADR-RUN-0306 is missing; expected a version in N.N.N format.
     --> docs/architecture.md:3436:1
      |
-3436 | 
+3436 |
      | ^
      = note: record ADR-RUN-0306, field Version
      = help: write `**Version:** <value>` after line 3435, where <value> is a version in N.N.N format
@@ -449,7 +449,7 @@ docs/architecture.md:3437:1: error[MISSING_FIELD]: section 'Context' of ADR-RUN-
 docs/architecture.md:3447:1: error[MISSING_FIELD]: section 'Rationale' of ADR-RUN-0306 is missing; expected a `### Rationale` section with its content.
     --> docs/architecture.md:3447:1
      |
-3447 | 
+3447 |
      | ^
      = note: record ADR-RUN-0306, field Rationale
      = help: add `### Rationale` before line 3447 and write at least one list item under it
@@ -457,7 +457,7 @@ docs/architecture.md:3447:1: error[MISSING_FIELD]: section 'Rationale' of ADR-RU
 docs/architecture.md:3447:1: error[MISSING_FIELD]: section 'Consequences' of ADR-RUN-0306 is missing; expected a `### Consequences` section with its content.
     --> docs/architecture.md:3447:1
      |
-3447 | 
+3447 |
      | ^
      = note: record ADR-RUN-0306, field Consequences
      = help: add `### Consequences` before line 3447 and write at least one list item under it
@@ -465,7 +465,7 @@ docs/architecture.md:3447:1: error[MISSING_FIELD]: section 'Consequences' of ADR
 docs/requirements.md:477:1: error[MISSING_FIELD]: header field 'Version' of REQ-RUN-0101 is missing; expected a version in N.N.N format.
    --> docs/requirements.md:477:1
     |
-477 | 
+477 |
     | ^
     = note: record REQ-RUN-0101, field Version
     = help: write `**Version:** <value>` after line 476, where <value> is a version in N.N.N format
@@ -489,7 +489,7 @@ docs/requirements.md:509:3: error[UNKNOWN_LABEL]: Found 'OPEN' under 'Requiremen
 docs/requirements.md:543:1: error[MISSING_FIELD]: header field 'Version' of REQ-RUN-0102 is missing; expected a version in N.N.N format.
    --> docs/requirements.md:543:1
     |
-543 | 
+543 |
     | ^
     = note: record REQ-RUN-0102, field Version
     = help: write `**Version:** <value>` after line 542, where <value> is a version in N.N.N format
@@ -497,7 +497,7 @@ docs/requirements.md:543:1: error[MISSING_FIELD]: header field 'Version' of REQ-
 docs/requirements.md:638:1: error[MISSING_FIELD]: header field 'Version' of REQ-RUN-0103 is missing; expected a version in N.N.N format.
    --> docs/requirements.md:638:1
     |
-638 | 
+638 |
     | ^
     = note: record REQ-RUN-0103, field Version
     = help: write `**Version:** <value>` after line 637, where <value> is a version in N.N.N format
@@ -505,7 +505,7 @@ docs/requirements.md:638:1: error[MISSING_FIELD]: header field 'Version' of REQ-
 docs/requirements.md:849:1: error[MISSING_FIELD]: header field 'Version' of REQ-RUN-0204 is missing; expected a version in N.N.N format.
    --> docs/requirements.md:849:1
     |
-849 | 
+849 |
     | ^
     = note: record REQ-RUN-0204, field Version
     = help: write `**Version:** <value>` after line 848, where <value> is a version in N.N.N format
@@ -513,7 +513,7 @@ docs/requirements.md:849:1: error[MISSING_FIELD]: header field 'Version' of REQ-
 docs/requirements.md:899:1: error[MISSING_FIELD]: header field 'Version' of REQ-RUN-0205 is missing; expected a version in N.N.N format.
    --> docs/requirements.md:899:1
     |
-899 | 
+899 |
     | ^
     = note: record REQ-RUN-0205, field Version
     = help: write `**Version:** <value>` after line 898, where <value> is a version in N.N.N format
@@ -625,7 +625,7 @@ docs/requirements.md:1101:3: error[UNKNOWN_LABEL]: Found 'OPEN' under 'Requireme
 docs/requirements.md:1248:1: error[MISSING_FIELD]: header field 'Version' of REQ-RUN-0305 is missing; expected a version in N.N.N format.
     --> docs/requirements.md:1248:1
      |
-1248 | 
+1248 |
      | ^
      = note: record REQ-RUN-0305, field Version
      = help: write `**Version:** <value>` after line 1247, where <value> is a version in N.N.N format
@@ -649,7 +649,7 @@ docs/requirements.md:1276:3: error[UNKNOWN_LABEL]: Found 'OPEN' under 'Requireme
 docs/requirements.md:1304:1: error[MISSING_FIELD]: header field 'Version' of REQ-RUN-0306 is missing; expected a version in N.N.N format.
     --> docs/requirements.md:1304:1
      |
-1304 | 
+1304 |
      | ^
      = note: record REQ-RUN-0306, field Version
      = help: write `**Version:** <value>` after line 1303, where <value> is a version in N.N.N format
@@ -673,7 +673,7 @@ docs/requirements.md:1336:3: error[UNKNOWN_LABEL]: Found 'OPEN' under 'Requireme
 docs/requirements.md:1616:1: error[MISSING_FIELD]: header field 'Version' of REQ-RUN-0310 is missing; expected a version in N.N.N format.
     --> docs/requirements.md:1616:1
      |
-1616 | 
+1616 |
      | ^
      = note: record REQ-RUN-0310, field Version
      = help: write `**Version:** <value>` after line 1615, where <value> is a version in N.N.N format
@@ -753,7 +753,7 @@ docs/requirements.md:1881:3: error[UNKNOWN_LABEL]: Found 'OPEN' under 'Requireme
 docs/requirements.md:1922:1: error[MISSING_FIELD]: header field 'Version' of REQ-RUN-0313 is missing; expected a version in N.N.N format.
     --> docs/requirements.md:1922:1
      |
-1922 | 
+1922 |
      | ^
      = note: record REQ-RUN-0313, field Version
      = help: write `**Version:** <value>` after line 1921, where <value> is a version in N.N.N format
@@ -769,7 +769,7 @@ docs/requirements.md:1927:1: error[MISSING_FIELD]: section 'Rationale' of REQ-RU
 docs/requirements.md:1934:1: error[MISSING_FIELD]: header field 'Version' of REQ-RUN-0314 is missing; expected a version in N.N.N format.
     --> docs/requirements.md:1934:1
      |
-1934 | 
+1934 |
      | ^
      = note: record REQ-RUN-0314, field Version
      = help: write `**Version:** <value>` after line 1933, where <value> is a version in N.N.N format
@@ -785,7 +785,7 @@ docs/requirements.md:1939:1: error[MISSING_FIELD]: section 'Rationale' of REQ-RU
 docs/requirements.md:1946:1: error[MISSING_FIELD]: header field 'Version' of REQ-RUN-0315 is missing; expected a version in N.N.N format.
     --> docs/requirements.md:1946:1
      |
-1946 | 
+1946 |
      | ^
      = note: record REQ-RUN-0315, field Version
      = help: write `**Version:** <value>` after line 1945, where <value> is a version in N.N.N format
@@ -801,7 +801,7 @@ docs/requirements.md:1951:1: error[MISSING_FIELD]: section 'Rationale' of REQ-RU
 docs/requirements.md:1958:1: error[MISSING_FIELD]: header field 'Version' of REQ-RUN-0316 is missing; expected a version in N.N.N format.
     --> docs/requirements.md:1958:1
      |
-1958 | 
+1958 |
      | ^
      = note: record REQ-RUN-0316, field Version
      = help: write `**Version:** <value>` after line 1957, where <value> is a version in N.N.N format
@@ -817,7 +817,7 @@ docs/requirements.md:1963:1: error[MISSING_FIELD]: section 'Rationale' of REQ-RU
 docs/requirements.md:1970:1: error[MISSING_FIELD]: header field 'Version' of REQ-RUN-0317 is missing; expected a version in N.N.N format.
     --> docs/requirements.md:1970:1
      |
-1970 | 
+1970 |
      | ^
      = note: record REQ-RUN-0317, field Version
      = help: write `**Version:** <value>` after line 1969, where <value> is a version in N.N.N format
@@ -833,7 +833,7 @@ docs/requirements.md:1975:1: error[MISSING_FIELD]: section 'Rationale' of REQ-RU
 docs/requirements.md:1982:1: error[MISSING_FIELD]: header field 'Version' of REQ-RUN-0318 is missing; expected a version in N.N.N format.
     --> docs/requirements.md:1982:1
      |
-1982 | 
+1982 |
      | ^
      = note: record REQ-RUN-0318, field Version
      = help: write `**Version:** <value>` after line 1981, where <value> is a version in N.N.N format
@@ -849,7 +849,7 @@ docs/requirements.md:1987:1: error[MISSING_FIELD]: section 'Rationale' of REQ-RU
 docs/requirements.md:1994:1: error[MISSING_FIELD]: header field 'Version' of REQ-RUN-0319 is missing; expected a version in N.N.N format.
     --> docs/requirements.md:1994:1
      |
-1994 | 
+1994 |
      | ^
      = note: record REQ-RUN-0319, field Version
      = help: write `**Version:** <value>` after line 1993, where <value> is a version in N.N.N format
@@ -865,7 +865,7 @@ docs/requirements.md:1999:1: error[MISSING_FIELD]: section 'Rationale' of REQ-RU
 docs/requirements.md:2006:1: error[MISSING_FIELD]: header field 'Version' of REQ-RUN-0320 is missing; expected a version in N.N.N format.
     --> docs/requirements.md:2006:1
      |
-2006 | 
+2006 |
      | ^
      = note: record REQ-RUN-0320, field Version
      = help: write `**Version:** <value>` after line 2005, where <value> is a version in N.N.N format
@@ -881,7 +881,7 @@ docs/requirements.md:2011:1: error[MISSING_FIELD]: section 'Rationale' of REQ-RU
 docs/requirements.md:2018:1: error[MISSING_FIELD]: header field 'Version' of REQ-RUN-0321 is missing; expected a version in N.N.N format.
     --> docs/requirements.md:2018:1
      |
-2018 | 
+2018 |
      | ^
      = note: record REQ-RUN-0321, field Version
      = help: write `**Version:** <value>` after line 2017, where <value> is a version in N.N.N format
@@ -897,7 +897,7 @@ docs/requirements.md:2023:1: error[MISSING_FIELD]: section 'Rationale' of REQ-RU
 docs/requirements.md:2030:1: error[MISSING_FIELD]: header field 'Version' of REQ-RUN-0322 is missing; expected a version in N.N.N format.
     --> docs/requirements.md:2030:1
      |
-2030 | 
+2030 |
      | ^
      = note: record REQ-RUN-0322, field Version
      = help: write `**Version:** <value>` after line 2029, where <value> is a version in N.N.N format
@@ -913,7 +913,7 @@ docs/requirements.md:2035:1: error[MISSING_FIELD]: section 'Rationale' of REQ-RU
 docs/requirements.md:2042:1: error[MISSING_FIELD]: header field 'Version' of REQ-RUN-0323 is missing; expected a version in N.N.N format.
     --> docs/requirements.md:2042:1
      |
-2042 | 
+2042 |
      | ^
      = note: record REQ-RUN-0323, field Version
      = help: write `**Version:** <value>` after line 2041, where <value> is a version in N.N.N format
@@ -929,7 +929,7 @@ docs/requirements.md:2047:1: error[MISSING_FIELD]: section 'Rationale' of REQ-RU
 docs/requirements.md:2054:1: error[MISSING_FIELD]: header field 'Version' of REQ-RUN-0324 is missing; expected a version in N.N.N format.
     --> docs/requirements.md:2054:1
      |
-2054 | 
+2054 |
      | ^
      = note: record REQ-RUN-0324, field Version
      = help: write `**Version:** <value>` after line 2053, where <value> is a version in N.N.N format
@@ -945,7 +945,7 @@ docs/requirements.md:2059:1: error[MISSING_FIELD]: section 'Rationale' of REQ-RU
 docs/requirements.md:2066:1: error[MISSING_FIELD]: header field 'Version' of REQ-RUN-0325 is missing; expected a version in N.N.N format.
     --> docs/requirements.md:2066:1
      |
-2066 | 
+2066 |
      | ^
      = note: record REQ-RUN-0325, field Version
      = help: write `**Version:** <value>` after line 2065, where <value> is a version in N.N.N format
@@ -961,7 +961,7 @@ docs/requirements.md:2071:1: error[MISSING_FIELD]: section 'Rationale' of REQ-RU
 docs/requirements.md:2078:1: error[MISSING_FIELD]: header field 'Version' of REQ-RUN-0326 is missing; expected a version in N.N.N format.
     --> docs/requirements.md:2078:1
      |
-2078 | 
+2078 |
      | ^
      = note: record REQ-RUN-0326, field Version
      = help: write `**Version:** <value>` after line 2077, where <value> is a version in N.N.N format
@@ -977,7 +977,7 @@ docs/requirements.md:2098:1: error[MISSING_FIELD]: section 'Rationale' of REQ-RU
 docs/requirements.md:2107:1: error[MISSING_FIELD]: header field 'Version' of REQ-RUN-0327 is missing; expected a version in N.N.N format.
     --> docs/requirements.md:2107:1
      |
-2107 | 
+2107 |
      | ^
      = note: record REQ-RUN-0327, field Version
      = help: write `**Version:** <value>` after line 2106, where <value> is a version in N.N.N format
@@ -993,7 +993,7 @@ docs/requirements.md:2112:1: error[MISSING_FIELD]: section 'Rationale' of REQ-RU
 docs/requirements.md:2119:1: error[MISSING_FIELD]: header field 'Version' of REQ-RUN-0328 is missing; expected a version in N.N.N format.
     --> docs/requirements.md:2119:1
      |
-2119 | 
+2119 |
      | ^
      = note: record REQ-RUN-0328, field Version
      = help: write `**Version:** <value>` after line 2118, where <value> is a version in N.N.N format
@@ -1009,7 +1009,7 @@ docs/requirements.md:2124:1: error[MISSING_FIELD]: section 'Rationale' of REQ-RU
 docs/requirements.md:2155:1: error[MISSING_FIELD]: header field 'Version' of REQ-RUN-0330 is missing; expected a version in N.N.N format.
     --> docs/requirements.md:2155:1
      |
-2155 | 
+2155 |
      | ^
      = note: record REQ-RUN-0330, field Version
      = help: write `**Version:** <value>` after line 2154, where <value> is a version in N.N.N format
@@ -1025,7 +1025,7 @@ docs/requirements.md:2162:1: error[MISSING_FIELD]: section 'Rationale' of REQ-RU
 docs/requirements.md:2171:1: error[MISSING_FIELD]: header field 'Version' of REQ-RUN-0331 is missing; expected a version in N.N.N format.
     --> docs/requirements.md:2171:1
      |
-2171 | 
+2171 |
      | ^
      = note: record REQ-RUN-0331, field Version
      = help: write `**Version:** <value>` after line 2170, where <value> is a version in N.N.N format
@@ -1041,7 +1041,7 @@ docs/requirements.md:2178:1: error[MISSING_FIELD]: section 'Rationale' of REQ-RU
 docs/requirements.md:2220:1: error[MISSING_FIELD]: header field 'Version' of REQ-RUN-0402 is missing; expected a version in N.N.N format.
     --> docs/requirements.md:2220:1
      |
-2220 | 
+2220 |
      | ^
      = note: record REQ-RUN-0402, field Version
      = help: write `**Version:** <value>` after line 2219, where <value> is a version in N.N.N format
@@ -1065,7 +1065,7 @@ docs/requirements.md:2255:3: error[UNKNOWN_LABEL]: Found 'OPEN' under 'Requireme
 docs/requirements.md:2287:1: error[MISSING_FIELD]: header field 'Version' of REQ-RUN-0403 is missing; expected a version in N.N.N format.
     --> docs/requirements.md:2287:1
      |
-2287 | 
+2287 |
      | ^
      = note: record REQ-RUN-0403, field Version
      = help: write `**Version:** <value>` after line 2286, where <value> is a version in N.N.N format
@@ -1073,7 +1073,7 @@ docs/requirements.md:2287:1: error[MISSING_FIELD]: header field 'Version' of REQ
 docs/requirements.md:2332:3: error[UNKNOWN_LABEL]: Found 'OPEN' under 'Requirement Statement'; expected a label defined at this level.
     --> docs/requirements.md:2332:3
      |
-2332 | **OPEN:** the directory that holds the refused answers files is not decided.  
+2332 | **OPEN:** the directory that holds the refused answers files is not decided.
      |   ^
      = note: record REQ-RUN-0403, field Requirement Statement
      = help: rename `OPEN` on line 2332 to one of `MUST statements`, `SHOULD statements`, `MUST NOT statements`, or delete line 2332
@@ -1097,7 +1097,7 @@ docs/requirements.md:2337:3: error[UNKNOWN_LABEL]: Found 'OPEN' under 'Requireme
 docs/requirements.md:2374:1: error[MISSING_FIELD]: header field 'Version' of REQ-RUN-0501 is missing; expected a version in N.N.N format.
     --> docs/requirements.md:2374:1
      |
-2374 | 
+2374 |
      | ^
      = note: record REQ-RUN-0501, field Version
      = help: write `**Version:** <value>` after line 2373, where <value> is a version in N.N.N format
@@ -1137,7 +1137,7 @@ docs/requirements.md:2427:3: error[UNKNOWN_LABEL]: Found 'OPEN' under 'Requireme
 docs/requirements.md:2470:1: error[MISSING_FIELD]: header field 'Version' of REQ-RUN-0502 is missing; expected a version in N.N.N format.
     --> docs/requirements.md:2470:1
      |
-2470 | 
+2470 |
      | ^
      = note: record REQ-RUN-0502, field Version
      = help: write `**Version:** <value>` after line 2469, where <value> is a version in N.N.N format
@@ -1145,7 +1145,7 @@ docs/requirements.md:2470:1: error[MISSING_FIELD]: header field 'Version' of REQ
 docs/requirements.md:2536:1: error[MISSING_FIELD]: header field 'Version' of REQ-RUN-0503 is missing; expected a version in N.N.N format.
     --> docs/requirements.md:2536:1
      |
-2536 | 
+2536 |
      | ^
      = note: record REQ-RUN-0503, field Version
      = help: write `**Version:** <value>` after line 2535, where <value> is a version in N.N.N format
@@ -1153,7 +1153,7 @@ docs/requirements.md:2536:1: error[MISSING_FIELD]: header field 'Version' of REQ
 docs/requirements.md:2617:1: error[MISSING_FIELD]: header field 'Version' of REQ-RUN-0601 is missing; expected a version in N.N.N format.
     --> docs/requirements.md:2617:1
      |
-2617 | 
+2617 |
      | ^
      = note: record REQ-RUN-0601, field Version
      = help: write `**Version:** <value>` after line 2616, where <value> is a version in N.N.N format
@@ -1161,7 +1161,7 @@ docs/requirements.md:2617:1: error[MISSING_FIELD]: header field 'Version' of REQ
 docs/requirements.md:2679:1: error[MISSING_FIELD]: header field 'Version' of REQ-RUN-0602 is missing; expected a version in N.N.N format.
     --> docs/requirements.md:2679:1
      |
-2679 | 
+2679 |
      | ^
      = note: record REQ-RUN-0602, field Version
      = help: write `**Version:** <value>` after line 2678, where <value> is a version in N.N.N format
@@ -1169,7 +1169,7 @@ docs/requirements.md:2679:1: error[MISSING_FIELD]: header field 'Version' of REQ
 docs/requirements.md:2765:1: error[MISSING_FIELD]: header field 'Version' of REQ-RUN-0603 is missing; expected a version in N.N.N format.
     --> docs/requirements.md:2765:1
      |
-2765 | 
+2765 |
      | ^
      = note: record REQ-RUN-0603, field Version
      = help: write `**Version:** <value>` after line 2764, where <value> is a version in N.N.N format
@@ -1185,7 +1185,7 @@ docs/requirements.md:3155:3: error[UNKNOWN_LABEL]: Found '2026-10-31 clarificati
 docs/requirements.md:3160:1: error[MISSING_FIELD]: header field 'Version' of NFR-RUN-0002 is missing; expected a version in N.N.N format.
     --> docs/requirements.md:3160:1
      |
-3160 | 
+3160 |
      | ^
      = note: record NFR-RUN-0002, field Version
      = help: write `**Version:** <value>` after line 3159, where <value> is a version in N.N.N format
@@ -1193,7 +1193,7 @@ docs/requirements.md:3160:1: error[MISSING_FIELD]: header field 'Version' of NFR
 docs/requirements.md:3239:1: error[MISSING_FIELD]: header field 'Version' of NFR-RUN-0004 is missing; expected a version in N.N.N format.
     --> docs/requirements.md:3239:1
      |
-3239 | 
+3239 |
      | ^
      = note: record NFR-RUN-0004, field Version
      = help: write `**Version:** <value>` after line 3238, where <value> is a version in N.N.N format
@@ -1201,7 +1201,7 @@ docs/requirements.md:3239:1: error[MISSING_FIELD]: header field 'Version' of NFR
 docs/requirements.md:3285:1: error[MISSING_FIELD]: header field 'Version' of NFR-RUN-0005 is missing; expected a version in N.N.N format.
     --> docs/requirements.md:3285:1
      |
-3285 | 
+3285 |
      | ^
      = note: record NFR-RUN-0005, field Version
      = help: write `**Version:** <value>` after line 3284, where <value> is a version in N.N.N format
@@ -1209,7 +1209,7 @@ docs/requirements.md:3285:1: error[MISSING_FIELD]: header field 'Version' of NFR
 docs/requirements.md:3415:1: error[MISSING_FIELD]: header field 'Version' of NFR-RUN-0007 is missing; expected a version in N.N.N format.
     --> docs/requirements.md:3415:1
      |
-3415 | 
+3415 |
      | ^
      = note: record NFR-RUN-0007, field Version
      = help: write `**Version:** <value>` after line 3414, where <value> is a version in N.N.N format
@@ -1217,7 +1217,7 @@ docs/requirements.md:3415:1: error[MISSING_FIELD]: header field 'Version' of NFR
 docs/requirements.md:3460:1: error[MISSING_FIELD]: header field 'Version' of NFR-RUN-0008 is missing; expected a version in N.N.N format.
     --> docs/requirements.md:3460:1
      |
-3460 | 
+3460 |
      | ^
      = note: record NFR-RUN-0008, field Version
      = help: write `**Version:** <value>` after line 3459, where <value> is a version in N.N.N format
@@ -1361,7 +1361,7 @@ docs/sc-transport/architecture.md:544:1: error[MISSING_FIELD]: section 'Rational
 docs/sc-transport/requirements.md:39:1: error[MISSING_FIELD]: header field 'Version' of REQ-TRN-0001 is missing; expected a version in N.N.N format.
   --> docs/sc-transport/requirements.md:39:1
    |
-39 | 
+39 |
    | ^
    = note: record REQ-TRN-0001, field Version
    = help: write `**Version:** <value>` after line 38, where <value> is a version in N.N.N format
@@ -1369,7 +1369,7 @@ docs/sc-transport/requirements.md:39:1: error[MISSING_FIELD]: header field 'Vers
 docs/sc-transport/requirements.md:211:1: error[MISSING_FIELD]: header field 'Version' of REQ-TRN-0002 is missing; expected a version in N.N.N format.
    --> docs/sc-transport/requirements.md:211:1
     |
-211 | 
+211 |
     | ^
     = note: record REQ-TRN-0002, field Version
     = help: write `**Version:** <value>` after line 210, where <value> is a version in N.N.N format
@@ -1377,7 +1377,7 @@ docs/sc-transport/requirements.md:211:1: error[MISSING_FIELD]: header field 'Ver
 docs/sc-transport/requirements.md:305:1: error[MISSING_FIELD]: header field 'Version' of REQ-TRN-0003 is missing; expected a version in N.N.N format.
    --> docs/sc-transport/requirements.md:305:1
     |
-305 | 
+305 |
     | ^
     = note: record REQ-TRN-0003, field Version
     = help: write `**Version:** <value>` after line 304, where <value> is a version in N.N.N format
@@ -1385,7 +1385,7 @@ docs/sc-transport/requirements.md:305:1: error[MISSING_FIELD]: header field 'Ver
 docs/sc-transport/requirements.md:384:1: error[MISSING_FIELD]: header field 'Version' of REQ-TRN-0004 is missing; expected a version in N.N.N format.
    --> docs/sc-transport/requirements.md:384:1
     |
-384 | 
+384 |
     | ^
     = note: record REQ-TRN-0004, field Version
     = help: write `**Version:** <value>` after line 383, where <value> is a version in N.N.N format
@@ -1393,8 +1393,7 @@ docs/sc-transport/requirements.md:384:1: error[MISSING_FIELD]: header field 'Ver
 docs/sc-transport/requirements.md:1254:1: error[MISSING_FIELD]: header field 'Version' of NFR-TRN-0002 is missing; expected a version in N.N.N format.
     --> docs/sc-transport/requirements.md:1254:1
      |
-1254 | 
+1254 |
      | ^
      = note: record NFR-TRN-0002, field Version
      = help: write `**Version:** <value>` after line 1253, where <value> is a version in N.N.N format
-

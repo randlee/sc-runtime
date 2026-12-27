@@ -1,16 +1,16 @@
 # Requirement: Error details never carry secret values
 
-**Status:** Active  
-**Version:** 0.1.0  
-**Created:** 2026-12-27  
-**Last Updated:** 2026-12-27  
-**Owner:** Rand  
+**Status:** Active
+**Version:** 0.1.0
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
+**Owner:** Rand
 
 ---
 
 ## REQ-RUN-0707: Error details never carry secret values
 
-**Status:** Active  
+**Status:** Active
 
 ### Requirement Statement
 

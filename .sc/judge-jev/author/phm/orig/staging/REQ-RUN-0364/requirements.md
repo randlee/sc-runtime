@@ -1,16 +1,16 @@
 # Requirement: Options contract: what the schema states for each option
 
-**Status:** Active  
-**Version:** 1.0.0  
-**Created:** 2026-12-19  
-**Last Updated:** 2026-12-19  
-**Owner:** Rand Lee  
+**Status:** Active
+**Version:** 1.0.0
+**Created:** 2026-12-19
+**Last Updated:** 2026-12-19
+**Owner:** Rand Lee
 
 ---
 
 ## REQ-RUN-0364: Options contract: what the schema states for each option
 
-**Status:** Active  
+**Status:** Active
 
 ### Requirement Statement
 
@@ -27,7 +27,7 @@ recorded in Active [ADR-RUN-0402](architecture.md). Sprint a-1 proved it
 (rows V3a and V4a of [REQ-RUN-0102](requirements.md)).
 
 OPEN: the property key for the project-name option is not decided.
-That key is exempt from the placeholders of `template/cargo-generate.toml` by one named constant, because `cargo generate` takes the project name through `--name` ([ADR-RUN-0401](architecture.md) point 2; [REQ-RUN-0402](requirements.md) holds the key-set test).  
+That key is exempt from the placeholders of `template/cargo-generate.toml` by one named constant, because `cargo generate` takes the project name through `--name` ([ADR-RUN-0401](architecture.md) point 2; [REQ-RUN-0402](requirements.md) holds the key-set test).
 OPEN: the defaults of `db` and `mcp` are not decided.
 
 **MUST statements:**

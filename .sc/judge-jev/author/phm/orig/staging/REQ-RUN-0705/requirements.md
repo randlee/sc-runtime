@@ -1,10 +1,10 @@
 ## REQ-RUN-0705: Release `v0.1.0`: fixture matrix resolves crates.io and the spike is absent at the tag
 
-**Status:** Active  
-**Version:** 1.0.0  
-**Created:** 2026-12-20  
-**Last Updated:** 2026-12-20  
-**Owner:** Rand Lee  
+**Status:** Active
+**Version:** 1.0.0
+**Created:** 2026-12-20
+**Last Updated:** 2026-12-20
+**Owner:** Rand Lee
 
 ### Requirement Statement
 

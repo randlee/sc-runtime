@@ -1,16 +1,16 @@
 # Requirement: Dependency edges the rendered workspace forbids
 
-**Status:** Active  
-**Version:** 1.2.0  
-**Created:** 2026-12-19  
-**Last Updated:** 2026-12-19  
-**Owner:** Rand Lee  
+**Status:** Active
+**Version:** 1.2.0
+**Created:** 2026-12-19
+**Last Updated:** 2026-12-19
+**Owner:** Rand Lee
 
 ---
 
 ## REQ-RUN-0355: Dependency edges the rendered workspace forbids
 
-**Status:** Active  
+**Status:** Active
 
 ### Requirement Statement
 

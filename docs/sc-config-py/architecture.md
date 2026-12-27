@@ -3,7 +3,7 @@
 **ID Range:** ADR-CFGPY-0001  
 **Status:** Draft  
 **Created:** 2026-11-29  
-**Last Updated:** 2026-12-27  
+**Last Updated:** 2026-12-27
 **Owner:** sc-runtime maintainers  
 
 ---
@@ -15,8 +15,8 @@ Its requirements are in [`requirements.md`](requirements.md). Only
 ## ADR-CFGPY-0001: The wheel is a thin binding that returns result values
 
 **Status:** Active  
-**Version:** 1.1.1  
-**Last Updated:** 2026-12-27  
+**Version:** 1.1.1
+**Last Updated:** 2026-12-27
 **Decision Date:** 2026-11-29  
 Source: Owner, 2026-11-28 ("typed errors as values" means following Rust's `Result<T, E>`) and 2026-11-29 (the wheel is an easy, tested interface to the Rust code, not a layer of code that needs infrastructure; no wrapper types). Reference implementation: the sc-decidr wheel, `crates/sc-agent-py` in sc-agent.
 

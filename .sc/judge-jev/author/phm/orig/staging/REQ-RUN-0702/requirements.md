@@ -1,10 +1,10 @@
 ## REQ-RUN-0702: Release `v0.1.0`: crates published, repository tagged
 
-**Status:** Active  
-**Version:** 2.0.0  
-**Created:** 2026-09-19  
-**Last Updated:** 2026-12-20  
-**Owner:** Rand Lee  
+**Status:** Active
+**Version:** 2.0.0
+**Created:** 2026-09-19
+**Last Updated:** 2026-12-20
+**Owner:** Rand Lee
 
 ### Requirement Statement
 

@@ -1,16 +1,16 @@
 # Requirement: No test variant of the daemon
 
-**Status:** Active  
-**Version:** 0.2.0  
-**Created:** 2026-09-19  
-**Last Updated:** 2026-12-19  
-**Owner:** Rand Lee  
+**Status:** Active
+**Version:** 0.2.0
+**Created:** 2026-09-19
+**Last Updated:** 2026-12-19
+**Owner:** Rand Lee
 
 ---
 
 ## NFR-RUN-0010: No test variant of the daemon
 
-**Status:** Active  
+**Status:** Active
 
 ### Requirement Statement
 

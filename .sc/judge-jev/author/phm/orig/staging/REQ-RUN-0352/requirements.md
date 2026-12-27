@@ -1,16 +1,16 @@
 # Requirement: Malformed input returns an `INPUT.INVALID` envelope on REST and MCP
 
-**Status:** Active  
-**Version:** 2.0.0  
-**Created:** 2026-09-19  
-**Last Updated:** 2026-12-27  
-**Owner:** Rand Lee  
+**Status:** Active
+**Version:** 2.0.0
+**Created:** 2026-09-19
+**Last Updated:** 2026-12-27
+**Owner:** Rand Lee
 
 ---
 
 ## REQ-RUN-0352: Malformed input returns an `INPUT.INVALID` envelope on REST and MCP
 
-**Status:** Active  
+**Status:** Active
 
 ### Requirement Statement
 

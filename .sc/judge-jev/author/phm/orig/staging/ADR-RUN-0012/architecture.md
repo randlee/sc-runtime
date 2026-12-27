@@ -1,17 +1,17 @@
 # Decision: Rusqlite writer is its own crate; template store-sqlite uses it
 
-**Status:** Active  
-**Version:** 1.2.0  
-**Created:** 2026-09-19  
-**Last Updated:** 2026-12-27  
-**Owner:** Rand Lee  
-**Decision Date:** 2026-10-25  
+**Status:** Active
+**Version:** 1.2.0
+**Created:** 2026-09-19
+**Last Updated:** 2026-12-27
+**Owner:** Rand Lee
+**Decision Date:** 2026-10-25
 
 ---
 
 ## ADR-RUN-0012: Rusqlite writer is its own crate; template store-sqlite uses it
 
-**Status:** Active  
+**Status:** Active
 
 ### Context
 

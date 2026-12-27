@@ -1,16 +1,16 @@
 # Requirement: Operation responses have the envelope shape
 
-**Status:** Active  
-**Version:** 2.0.0  
-**Created:** 2026-09-19  
-**Last Updated:** 2026-12-27  
-**Owner:** Rand Lee  
+**Status:** Active
+**Version:** 2.0.0
+**Created:** 2026-09-19
+**Last Updated:** 2026-12-27
+**Owner:** Rand Lee
 
 ---
 
 ## REQ-RUN-0350: Operation responses have the envelope shape
 
-**Status:** Active  
+**Status:** Active
 
 ### Requirement Statement
 

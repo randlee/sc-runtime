@@ -1,10 +1,10 @@
 # `sc-runtime` Requirements
 
-**ID Range:** REQ-RT-0001 through REQ-RT-0014; NFR-RT-0001 through NFR-RT-0004  
-**Status:** Draft  
-**Created:** 2026-09-19  
-**Last Updated:** 2026-09-19  
-**Owner:** sc-runtime maintainers  
+**ID Range:** REQ-RT-0001 through REQ-RT-0014; NFR-RT-0001 through NFR-RT-0004
+**Status:** Draft
+**Created:** 2026-09-19
+**Last Updated:** 2026-09-19
+**Owner:** sc-runtime maintainers
 
 ---
 
@@ -34,11 +34,11 @@ of the CLI.
 
 ## NFR-RT-0001: `sc-runtime` is assembly only, no registry, macro or wrapper
 
-**Status:** Active  
-**Version:** 1.2.0  
-**Created:** 2026-09-19  
-**Last Updated:** 2026-12-27  
-**Owner:** Rand Lee  
+**Status:** Active
+**Version:** 1.2.0
+**Created:** 2026-09-19
+**Last Updated:** 2026-12-27
+**Owner:** Rand Lee
 
 ### Requirement Statement
 
@@ -126,4 +126,3 @@ libraries, and would be code every project has to learn.
    structure exists.
 
 ---
-

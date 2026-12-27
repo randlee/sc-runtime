@@ -1,16 +1,16 @@
 # Requirement: No public function in `sc-runtime` panics
 
-**Status:** Active  
-**Version:** 1.2.0  
-**Created:** 2026-09-19  
-**Last Updated:** 2026-12-27  
-**Owner:** Rand Lee  
+**Status:** Active
+**Version:** 1.2.0
+**Created:** 2026-09-19
+**Last Updated:** 2026-12-27
+**Owner:** Rand Lee
 
 ---
 
 ## NFR-RT-0004: No public function in `sc-runtime` panics
 
-**Status:** Active  
+**Status:** Active
 
 ### Requirement Statement
 

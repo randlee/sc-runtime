@@ -1,16 +1,16 @@
 # Requirement: MCP mounted at /mcp without session state of the runtime
 
-**Status:** Active  
-**Version:** 1.0.0  
-**Created:** 2026-09-19  
-**Last Updated:** 2026-12-19  
-**Owner:** Rand Lee  
+**Status:** Active
+**Version:** 1.0.0
+**Created:** 2026-09-19
+**Last Updated:** 2026-12-19
+**Owner:** Rand Lee
 
 ---
 
 ## REQ-RT-0022: MCP mounted at /mcp without session state of the runtime
 
-**Status:** Active  
+**Status:** Active
 
 ### Requirement Statement
 

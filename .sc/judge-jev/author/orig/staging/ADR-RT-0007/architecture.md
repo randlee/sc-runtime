@@ -1,17 +1,17 @@
 # Decision: `.mcp(...)` sets the rmcp service's cancellation token and host check
 
-**Status:** Approved  
-**Version:** 1.1.0  
-**Created:** 2026-12-19  
-**Last Updated:** 2026-12-19  
-**Owner:** Rand Lee  
-**Decision Date:** 2026-12-19  
+**Status:** Approved
+**Version:** 1.1.0
+**Created:** 2026-12-19
+**Last Updated:** 2026-12-19
+**Owner:** Rand Lee
+**Decision Date:** 2026-12-19
 
 ---
 
 ## ADR-RT-0007: `.mcp(...)` sets the rmcp service's cancellation token and host check
 
-**Status:** Approved  
+**Status:** Approved
 
 ### Related Documents
 
