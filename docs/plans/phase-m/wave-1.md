@@ -320,6 +320,7 @@ Location `crates/sc-error-py/` (own workspace; REQ-SEP-0004, D4, D7).
 [package]
 name = "sc-error-py"
 version = "0.2.0"
+edition = "2024"
 license = "MIT"
 
 [workspace]
@@ -330,6 +331,7 @@ crate-type = ["rlib"]   # consumed by Rust crates that expose their own Python m
 [dependencies]
 sc-error = ">=0.2.0"
 pyo3 = { version = "0.30.1", features = ["macros"] }   # same version as sc-script / sc-config-py
+serde_json = ">=1"   # from_json parsing; sc-error has no parser (D47)
 
 [dev-dependencies]
 pyo3 = { version = "0.30.1", features = ["macros", "auto-initialize"] }
@@ -370,8 +372,9 @@ impl From<&sc_error::Error> for ScError;
 ### 3.3 Failures returned, not raised [REQ-SEP-0003, Strategies section 8]
 
 ```rust
-/// Parses an sc-error/1 document. Bad input returns an ScError of
-/// `sc_error::standard::ERR_ARGUMENT`; it never raises. [REQ-SEP-0003]
+/// Parses an sc-error/1 document with serde_json. Bad input returns the
+/// ScError of `sc_error::Error::argument("text", "sc-error/1 document", ..)`
+/// (class ARGUMENT); it never raises. [REQ-SEP-0003, D47]
 #[pyfunction]
 pub fn from_json(text: &str) -> ScError;
 
@@ -381,13 +384,15 @@ pub fn register(module: &Bound<'_, PyModule>) -> PyResult<()>;
 
 **OPEN (Y1):** REQ-SEP-0003 needs "a function with bad input"; no record names
 it. Recommend `from_json` as above; its test passes `"not json"` and asserts the
-returned value's `code == "ERR.ARGUMENT"` wire of `ERR_ARGUMENT` (read from
-`sc_error::standard::ERR_ARGUMENT.wire()`, not a literal; D40).
+returned value's `code == sc_error::standard::ERR_ARGUMENT.wire()` (the wire is
+`"ERR_ARGUMENT"`; the test reads `wire()`, never a literal; D40). Decided D46.
 
 **Prototype (P2):** Python-side tests run inside `cargo test` (the CI step,
 REQ-SEP-0004) through `Python::attach` with `auto-initialize`: frozen
 assignment raising `AttributeError`, `class_` attribute name, `details` dict.
 pyo3 0.30 `frozen` + `get, name=` on a field is the unproven part.
+Proven in `scratch/phase-m-wave-1-pyts` commit 5c5fe3a: `cargo test` 3 passed
+(a planted wrong assertion failed, then reverted).
 
 ### 3.4 Docs, CI [REQ-SEP-0004]
 
@@ -419,12 +424,15 @@ Location `packages/sc-error-ts/` (REQ-SET-0001, D4, D15).
     "build": "tsc -p .",
     "test": "npm run check:gen && npm run build && node --test dist/test/"
   },
-  "devDependencies": { "json-schema-to-typescript": "^15", "typescript": "^5" }
+  "devDependencies": { "json-schema-to-typescript": "^15", "typescript": "^5",
+                       "ajv": "^8", "@types/node": "*" }
 }
 ```
 
 No `sc-runtime` package dependencies (REQ-SET-0001). `schema/error-1.json` is
 copied verbatim from the sc-error 0.2.0 crate (its `schema/error-1.json`).
+`tsconfig.json` uses `"module": "NodeNext"`, `"moduleResolution": "NodeNext"`,
+`outDir: "dist"`, includes `src` and `test`.
 
 ### 4.2 Exported type and guard [REQ-SET-0002, REQ-SET-0003, D15]
 
@@ -438,12 +446,14 @@ export interface ScError {
   message: string;
   details: { [k: string]: unknown };
   hints: string[];
-  cause: (ScError | { message: string; kind?: string; os_error?: number })[];
+  cause: (ScError | { message: string; kind?: string; os_error?: number | null; [k: string]: unknown })[];
   [k: string]: unknown;
 }
 
-// src/index.ts
-export type { ScError } from "./generated.js";
+// src/index.ts — json2ts names the root type from the schema title
+// (ScError1ErrorDocument); index.ts re-exports it under the stable name. [D47]
+import type { ScError1ErrorDocument } from "./generated.js";
+export type ScError = ScError1ErrorDocument;
 /** True exactly when `value` is valid against schema/error-1.json. [REQ-SET-0002] */
 export function isScError(value: unknown): value is ScError;
 ```
@@ -460,13 +470,15 @@ hand-written guard plus the ajv equivalence test (keeps runtime dependencies at
 zero); add `ajv` to NFR-RUN-0003's list only as a dev dependency (D41 covers
 third-party lists).
 
-**Prototype (P3):** `json2ts` output for the recursive `cause` `anyOf` with
-`$ref: "#"` (self-reference naming) is unproven.
+**Prototype (P3):** proven in `scratch/phase-m-wave-1-pyts` commit f7f4eee:
+`json2ts` emits the recursive `cause` as a self-reference to the root type;
+`npm test` 32 pass (guard vs ajv corpus).
 
 ### 4.3 Docs, CI [REQ-SET-0004]
 
 `packages/sc-error-ts/docs/` holds the records; job in `sc-error-ext.yml` runs
-`npm ci && npm test` in the package folder.
+`npm ci && npm test` in the package folder. `check:gen` runs `git diff`, so the
+job needs a git checkout (actions/checkout), not a bare tarball.
 
 Item count: 5 (package.json, generated type, guard, stale check, docs+CI).
 
