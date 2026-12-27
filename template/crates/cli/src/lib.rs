@@ -313,7 +313,17 @@ pub fn parse(args: &[String]) -> Result<Command, ParseError> {
 /// context.
 #[must_use]
 pub fn map_transport(error: &sc_error::Error) -> OpError {
-    let code = error.code().wire();
+    let (endpoint, cause) = transport_fields(error);
+    let action = if matches!(TransportError::of(error), Some(TransportError::DaemonNotRunning { .. })) {
+        Some(format!("run {APP_NAME} daemon start"))
+    } else {
+        None
+    };
+    OpError::from_transport_strings(error.code().wire(), &endpoint.unwrap_or_default(), &cause, action.as_deref())
+}
+
+// REQ-RUN-0202/0203: both transport projections retain the same occurrence facts.
+fn transport_fields(error: &sc_error::Error) -> (Option<String>, String) {
     let fields = error.fields();
     let text = |key| fields.details.iter().find_map(|(name, value)| {
         if *name == key && let sc_error::Field::Text(text) = value { Some(text.as_str()) } else { None }
@@ -321,7 +331,7 @@ pub fn map_transport(error: &sc_error::Error) -> OpError {
     let endpoint = text("name").or_else(|| text("source")).or_else(|| text("endpoint"))
         .map(str::to_owned).or_else(|| fields.details.iter().find_map(|(key, value)| {
             (*key == "status").then(|| format!("http {}", value.to_json()))
-        })).unwrap_or_default();
+        }));
     let mut cause = text("detail").map(str::to_owned).unwrap_or_else(|| {
         std::error::Error::source(error).map(ToString::to_string)
             .unwrap_or_else(|| fields.message.to_string())
@@ -330,12 +340,7 @@ pub fn map_transport(error: &sc_error::Error) -> OpError {
         cause.push_str(": ");
         cause.push_str(preview);
     }
-    let action = if matches!(TransportError::of(error), Some(TransportError::DaemonNotRunning { .. })) {
-        Some(format!("run {APP_NAME} daemon start"))
-    } else {
-        None
-    };
-    OpError::from_transport_strings(code, &endpoint, &cause, action.as_deref())
+    (endpoint, cause)
 }
 
 /// Runs a report-only operation.
@@ -403,7 +408,14 @@ fn transport_report(error: &sc_error::Error, json: bool) -> (ExitCode, String) {
         let envelope: Envelope<Value> = Envelope::failure(map_transport(error));
         serde_json::to_string(&envelope).unwrap_or_else(|_| "{}".to_owned())
     } else {
-        error.to_string()
+        let (subject, detail) = transport_fields(error);
+        let fact = match subject {
+            Some(subject) => format!("{subject}: {detail}"),
+            None => detail,
+        };
+        let line = format!("{}: {fact}", error.code());
+        let recovery = error.fields().hints.join(" ");
+        if recovery.is_empty() || line.contains(&recovery) { line } else { format!("{line}; {recovery}") }
     };
     (ExitCode::from(1), text)
 }
@@ -627,6 +639,15 @@ mod report_only_tests;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // REQ-RUN-0202: shared Error's Display alone omits the stable code.
+    #[test]
+    fn plain_transport_report_keeps_code_input_detail_and_recovery() {
+        let error = "invalid-endpoint".parse::<Endpoint>().expect_err("invalid endpoint");
+        let (status, text) = transport_report(&error, false);
+        assert_eq!(status, ExitCode::from(1));
+        assert_eq!(text, "TRANSPORT.INVALID_ENDPOINT: invalid-endpoint: endpoint must start with uds: or tcp:; Use uds:<path> or tcp:<socket-addr>.");
+    }
 
     #[test]
     fn unknown_flag_uses_the_usage_code() {
