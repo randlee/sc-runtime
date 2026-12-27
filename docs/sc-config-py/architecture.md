@@ -79,7 +79,7 @@ keeps one error form for Rust and Python.
   gets the `ScError` attributes, including the code and the message, which
   names the file, line or variable.
 - The wheel depends on `sc-error` and `sc-error-py`
-  ([NFR-CFGPY-0001](requirements.md)).
+  ([NFR-CFGPY-0003](requirements.md)).
 - A Rust panic surfaces as PyO3's `PanicException`. `sc-config` does not
   panic on input ([NFR-CFG-0001](../sc-config/requirements.md)), so a
   panic is a bug and is not turned into a configuration error.

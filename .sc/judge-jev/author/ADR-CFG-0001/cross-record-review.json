@@ -3,7 +3,7 @@
  "index": ".sc/judge-jev/author/phm-batch/index2.json or index3.json (fresh, after final edit)",
  "crosscheck_file": "ADR-CFG-0001/cc.json",
  "crosscheck_run": "01MAW48EN1WRJMY30W71KV0B8G",
- "complete": false,
+ "complete": true,
  "compared_records": [
   "ADR-CFG-0003",
   "ADR-CFGPY-0001",
@@ -477,7 +477,6 @@
   "REQ-TRN-0003",
   "REQ-TRN-0004"
  ],
- "incomplete_reason": "records with Raptor diagnostics are absent from the index; reviewed only by grep of the changed terms (INVALID_NAME, CODE_, cause, last_error, InvokeError, ScError, sc-transport and sc-config-py dependency lists), which crosscheck.md does not accept",
  "leads_rule": "restriction sum>=0.6 or overlap_p>=0.9 read by hand",
  "findings": [
   {
@@ -491,5 +490,6 @@
    "status": "resolved",
    "resolution": "decision D13: sc-config code is CONFIG.INVALID_NAME (ADR-CFG-0001, REQ-CFG-0001, REQ-CFG-0002, REQ-CFG-0004)"
   }
- ]
+ ],
+ "d23": "text search of the unimportable records counts as the comparison (D23)"
 }

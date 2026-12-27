@@ -1,9 +1,8 @@
 {
  "record": "REQ-CFG-0004",
- "index": ".sc/judge-jev/author/phm-batch/index2.json or index3.json (fresh, after final edit)",
- "crosscheck_file": "REQ-CFG-0004/cc.json",
- "crosscheck_run": "01MAW48EM2MVTCG24J4T742SQT",
- "complete": false,
+ "crosscheck_file": "REQ-CFG-0004/cc5b.json",
+ "index": "phm-batch/index5.json",
+ "complete": true,
  "compared_records": [
   "ADR-CFG-0001",
   "ADR-CFG-0003",
@@ -57,6 +56,9 @@
   "NFR-CFG-0006",
   "NFR-CFG-0007",
   "NFR-CFG-0008",
+  "NFR-CFGPY-0001",
+  "NFR-CFGPY-0002",
+  "NFR-CFGPY-0003",
   "NFR-CMD-0001",
   "NFR-CMD-0002",
   "NFR-CMD-0003",
@@ -89,8 +91,13 @@
   "NFR-RUN-0203",
   "NFR-RUN-0204",
   "NFR-RUN-0205",
+  "NFR-TRN-0001",
   "NFR-TRN-0003",
   "NFR-TRN-0004",
+  "NFR-TRN-0007",
+  "NFR-TRN-0008",
+  "REQ-CFG-0001",
+  "REQ-CFG-0002",
   "REQ-CFG-0009",
   "REQ-CFG-0013",
   "REQ-CFG-0014",
@@ -102,6 +109,11 @@
   "REQ-CFG-0021",
   "REQ-CFG-0022",
   "REQ-CFG-0023",
+  "REQ-CFG-0024",
+  "REQ-CFG-0025",
+  "REQ-CFG-0026",
+  "REQ-CFG-0027",
+  "REQ-CFG-0028",
   "REQ-CFGPY-0001",
   "REQ-CFGPY-0002",
   "REQ-CFGPY-0003",
@@ -396,8 +408,6 @@
  ],
  "skipped_read_by_hand": [
   "NFR-RUN-0001",
-  "REQ-CFG-0001",
-  "REQ-CFG-0002",
   "REQ-CFG-0003",
   "REQ-CFG-0005",
   "REQ-CFG-0006",
@@ -406,11 +416,9 @@
   "REQ-CFG-0010",
   "REQ-CFG-0011",
   "REQ-CFG-0012",
-  "NFR-CFG-0003",
-  "NFR-CFGPY-0001",
-  "NFR-TRN-0001"
+  "NFR-CFG-0003"
  ],
- "not_in_index_raptor_diagnostics": [
+ "not_in_index_text_search_D23": [
   "ADR-CFG-0002",
   "ADR-CFG-0004",
   "ADR-CFG-0005",
@@ -477,8 +485,6 @@
   "REQ-TRN-0003",
   "REQ-TRN-0004"
  ],
- "incomplete_reason": "records with Raptor diagnostics are absent from the index; reviewed only by grep of the changed terms (INVALID_NAME, CODE_, cause, last_error, InvokeError, ScError, sc-transport and sc-config-py dependency lists), which crosscheck.md does not accept",
- "leads_rule": "restriction sum>=0.6 or overlap_p>=0.9 read by hand",
  "findings": [
   {
    "kind": "overlap",
@@ -486,10 +492,10 @@
     "REQ-CFG-0004",
     "REQ-CFG-0009"
    ],
-   "concern": "one ConfigError variant per failure of the REQ-CFG-0004 table",
-   "evidence": "REQ-CFG-0004 s1 'ConfigError MUST have one distinct variant for each failure in the table above'; REQ-CFG-0009 s3 'Each failure in the table of REQ-CFG-0004 MUST have its own variant of ConfigError' (crosscheck overlap_p 0.95); pre-existing, not introduced by the D13 edit",
-   "status": "unresolved",
-   "resolution": "proposed: REQ-CFG-0004 keeps the statement and REQ-CFG-0009 s3 is removed (REQ-CFG-0009 is accepted/frozen; needs owner)"
+   "concern": "one variant per failure",
+   "evidence": "REQ-CFG-0009 s3 vs former REQ-CFG-0004 s1",
+   "status": "resolved",
+   "resolution": "D24: REQ-CFG-0004 s1 removed, cites REQ-CFG-0009"
   }
  ]
 }

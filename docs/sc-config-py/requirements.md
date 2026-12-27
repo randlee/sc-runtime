@@ -1,6 +1,6 @@
 # `sc-config-py` Requirements
 
-**ID Range:** REQ-CFGPY-0001 through REQ-CFGPY-0007; NFR-CFGPY-0001. Decisions: [ADR-CFGPY-0001](architecture.md)
+**ID Range:** REQ-CFGPY-0001 through REQ-CFGPY-0007; NFR-CFGPY-0001 through NFR-CFGPY-0003. Decisions: [ADR-CFGPY-0001](architecture.md)
 **Status:** Draft  
 **Created:** 2026-11-28  
 **Last Updated:** 2026-12-10
@@ -29,7 +29,7 @@ provenance and coded errors without PyYAML or a tool-specific loader
 | REQ-CFGPY-0001 through REQ-CFGPY-0002 | Requirements | Active |
 | REQ-CFGPY-0003 | Requirements: `write_file` (GitHub #419) | Active |
 | REQ-CFGPY-0004 through REQ-CFGPY-0007 | Requirements: split from REQ-CFGPY-0001 | Active |
-| NFR-CFGPY-0001 | Non-functional: wheel tags and platforms | Active |
+| NFR-CFGPY-0001 through NFR-CFGPY-0003 | Non-functional: wheel build, platforms, crate settings (split phase-m D25) | Active |
 
 ---
 
@@ -296,39 +296,104 @@ Version 2.0.0 replaces the `code`/`message`/`recovery` dict of 1.0.0.
 
 ---
 
-## NFR-CFGPY-0001: Wheel tags and platforms
+## NFR-CFGPY-0001: Wheel build and tags
 
 **Status:** Active  
-**Version:** 1.1.0  
+**Version:** 2.0.0  
+**Created:** 2026-11-29  
 **Last Updated:** 2026-12-27  
+**Owner:** sc-runtime maintainers  
 
 ### Requirement Statement
 
-1. Wheels are built with maturin against PyO3 `abi3-py311` and tagged
-   `cp311-abi3`.
-2. One wheel per platform: `manylinux_2_28_x86_64`,
-   `manylinux_2_28_aarch64`, `macosx_11_0_x86_64`, `macosx_11_0_arm64`,
-   `win_amd64`, `win_arm64`, plus an sdist.
-3. The wheel enables `sc-config`'s `yaml` and `toml` features.
-4. Asset names are `sc_config_py-<version>-cp311-abi3-<platform>.whl`,
-   published with a `checksums.txt` of SHA-256 lines, so the
-   checksum-verified install used by plan-anchor's
-   `install_sc_decidr_ci.py` works unchanged apart from the names.
-5. The crate is `publish = false`; it reaches users only as a wheel.
-6. The `[dependencies]` table of `crates/sc-config-py/Cargo.toml` contains
-   exactly `sc-config`, `sc-error`, `sc-error-py`, `pyo3` and `serde_json`
-   ([REQ-RUN-0005](../requirements.md) MUST statement 2). Amended 2026-12-27
-   (owner, phase-m, decision D12): `sc-error-py` builds the `ScError` error
-   value ([REQ-CFGPY-0002](requirements.md)) from the `sc-error` error.
+Split 2026-12-27 (owner, phase-m, decision D25): the platform set and asset
+names moved to [NFR-CFGPY-0002](requirements.md), and `publish = false` and
+the dependency table to [NFR-CFGPY-0003](requirements.md).
+
+**MUST statements:**
+
+- Each wheel MUST be built with maturin against PyO3 `abi3-py311`.
+- Each wheel MUST carry the tag `cp311-abi3`.
+- The wheel build MUST enable the `yaml` and `toml` cargo features of `sc-config`.
 
 ### Rationale
 
 This matches the sc-decidr wheel that plan-anchor already installs, so
-consumers reuse one install pattern.
+consumers reuse one install pattern, and one abi3 wheel serves every CPython
+from 3.11.
 
 ### Success Criteria
 
-1. The release workflow produces exactly the six wheels and the sdist,
-   with the names in item 4.
-2. Each wheel installs with `pip install --no-index` on its platform and
-   `import sc_config` loads a YAML file there.
+**Acceptance Criteria:**
+
+- [ ] Every wheel the release workflow produces has a file name containing `cp311-abi3`.
+- [ ] On each platform, `pip install --no-index <wheel>` succeeds and `import sc_config` loads a YAML file and a TOML file.
+
+---
+
+## NFR-CFGPY-0002: Wheel platforms and release asset names
+
+**Status:** Active  
+**Version:** 1.0.0  
+**Created:** 2026-12-27  
+**Last Updated:** 2026-12-27  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+Split 2026-12-27 from [NFR-CFGPY-0001](requirements.md) items 2 and 4
+(owner, phase-m, decision D25). The platforms are `manylinux_2_28_x86_64`,
+`manylinux_2_28_aarch64`, `macosx_11_0_x86_64`, `macosx_11_0_arm64`,
+`win_amd64` and `win_arm64`.
+
+**MUST statements:**
+
+- A release MUST publish one wheel for each of the six listed platforms and one sdist.
+- Each wheel asset MUST be named `sc_config_py-<version>-cp311-abi3-<platform>.whl`.
+- A release MUST publish `checksums.txt` holding one SHA-256 line per asset.
+
+### Rationale
+
+The names and checksum file let the checksum-verified install used by
+plan-anchor's `install_sc_decidr_ci.py` work unchanged apart from the names.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] The release workflow produces exactly the six wheels and the sdist, with the names above.
+- [ ] `sha256sum -c checksums.txt` passes over the downloaded assets.
+
+---
+
+## NFR-CFGPY-0003: `sc-config-py` is unpublished and has a fixed dependency table
+
+**Status:** Active  
+**Version:** 1.0.0  
+**Created:** 2026-12-27  
+**Last Updated:** 2026-12-27  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+Split 2026-12-27 from [NFR-CFGPY-0001](requirements.md) items 5 and 6
+(owner, phase-m, decision D25). `sc-error-py` builds the `ScError` error value
+([REQ-CFGPY-0002](requirements.md)) from the `sc-error` error (decision D12);
+the workspace edges are owned by [REQ-RUN-0005](../requirements.md).
+
+**MUST statements:**
+
+- `crates/sc-config-py/Cargo.toml` MUST set `publish = false`.
+- The `[dependencies]` table of `crates/sc-config-py/Cargo.toml` MUST contain exactly `sc-config`, `sc-error`, `sc-error-py`, `pyo3` and `serde_json`.
+
+### Rationale
+
+The crate reaches users only as a wheel. A fixed table keeps the binding thin
+(ADR-CFGPY-0001).
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] Inspection of `crates/sc-config-py/Cargo.toml` finds `publish = false` and exactly those five keys under `[dependencies]`.
+

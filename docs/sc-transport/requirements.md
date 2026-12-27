@@ -1,6 +1,6 @@
 # `sc-transport` Requirements
 
-**ID Range:** REQ-TRN-0001 through REQ-TRN-0018; NFR-TRN-0001 through NFR-TRN-0004  
+**ID Range:** REQ-TRN-0001 through REQ-TRN-0018; NFR-TRN-0001 through NFR-TRN-0004, NFR-TRN-0007 through NFR-TRN-0008  
 **Status:** Draft  
 **Created:** 2026-09-19  
 **Last Updated:** 2026-12-20
@@ -29,7 +29,7 @@ pair, not only sc-runtime ones.
 | Range | Area | Scope |
 |---|---|---|
 | REQ-TRN-0001 through REQ-TRN-0018 | Requirements | - |
-| NFR-TRN-0001 through NFR-TRN-0004 | Non-functional requirements | - |
+| NFR-TRN-0001 through NFR-TRN-0004, NFR-TRN-0007 through NFR-TRN-0008 | Non-functional requirements | - |
 
 ---
 
@@ -1127,78 +1127,124 @@ surface.
 
 ---
 
-## NFR-TRN-0001: `sc-transport` links axum only behind `server`
+## NFR-TRN-0001: `sc-transport` direct dependencies, with and without `server`
 
 **Status:** Active  
-**Version:** 1.1.0  
+**Version:** 2.0.0  
+**Created:** 2026-09-19  
 **Last Updated:** 2026-12-27  
+**Owner:** sc-runtime maintainers  
 
 ### Requirement Statement
 
-In `crates/sc-transport/Cargo.toml`:
+Split 2026-12-27 (owner, phase-m, decision D25): the `server` feature gating
+of axum moved to [NFR-TRN-0007](requirements.md) and the two test builds to
+[NFR-TRN-0008](requirements.md). `sc-error` is added (ANC-002, ANC-004).
 
-1. There MUST be a cargo feature named `server`.
-2. `server` MUST NOT be in the `default` feature list.
-3. `axum` MUST be declared `optional = true` and MUST be enabled only by the
-   `server` feature.
-4. With default features the direct non-dev dependencies MUST be exactly
-   `tokio`, `reqwest`, `serde`, `serde_json` and `sc-error`. `tokio` and
-   `reqwest` are stated by the sc-runtime design. `sc-error` declares
-   `TransportError` with `sc_error::error_codes!` (amended 2026-12-27, owner,
-   phase-m, ANC-002 and ANC-004). `serde` follows from the crate's own API:
-   the client methods are bounded by `serde::Serialize` and
-   `serde::de::DeserializeOwned` ([REQ-TRN-0005](requirements.md)) and the
-   configuration type implements `serde::Deserialize`
-   ([REQ-TRN-0001](requirements.md)). `serde_json` decodes a buffered body so
-   `ResponseDecode` can keep `body_preview`. The list does not name
-   `sc-observability-types`. `allowed_dependencies` does not include it.
-   `server` still adds only `axum`.
-5. With the `server` feature the direct non-dev dependencies MUST be exactly
-   those five plus `axum`.
-6. The default build MUST NOT have `axum` anywhere in its normal dependency
-   tree.
-7. All listener-binding code MUST be compiled only under
-   `#[cfg(feature = "server")]`.
+This item owns the list of third-party crates `sc-transport` may depend on.
+[REQ-RUN-0005](../requirements.md) owns the workspace-internal and forbidden
+edges. `tokio` and `reqwest` are stated by the sc-runtime design; `serde`
+follows from the client's `Serialize` and `DeserializeOwned` bounds
+([REQ-TRN-0005](requirements.md)) and the `Deserialize` configuration type
+([REQ-TRN-0001](requirements.md)); `serde_json` decodes a buffered body so
+`ResponseDecode` keeps `body_preview`; `sc-error` declares `TransportError`
+with `sc_error::error_codes!`. The list does not name `sc-observability-types`.
 
-This item is the owner of the list of third-party crates `sc-transport` may
-depend on. [REQ-RUN-0005](../requirements.md) owns the workspace-internal
-and forbidden edges and refers here for the third-party list.
+**MUST statements:**
 
-The crate MUST build and pass its tests both with and without the feature.
-`just test` MUST run both `cargo test -p sc-transport` and
-`cargo test -p sc-transport --features server`
-([REQ-RUN-0004](../requirements.md)), because `cargo test --workspace`
-alone builds this crate only with `server` enabled.
+- With default features, the direct non-dev dependencies of `sc-transport` MUST be exactly `tokio`, `reqwest`, `serde`, `serde_json` and `sc-error`.
+- With the `server` feature, the direct non-dev dependencies of `sc-transport` MUST be exactly those five crates plus `axum`.
 
 ### Rationale
 
-The CLI of a generated project depends on this crate for its client, and a
-CLI binary must link none of axum, rmcp or sqlx
-([NFR-RUN-0001](../requirements.md)): linking the daemon's stack would
-multiply its build time and binary size. Listener binding needs axum, so it
-is opt-in. Cargo unifies features across one build, so under
-`cargo build --workspace` this crate is compiled with `server` for every
-member; whether such builds are exempt or the crate must be split is an
-OPEN owned by [NFR-RUN-0001](../requirements.md). The criteria below are
-therefore all run with `-p sc-transport`.
+The CLI of a generated project links this crate, and a CLI binary must link
+none of axum, rmcp or sqlx ([NFR-RUN-0001](../requirements.md)). A fixed list
+keeps that binary small and makes any new dependency a reviewed change.
 
 ### Success Criteria
 
-1. `cargo tree -p sc-transport -e normal --prefix none` prints no line
-   beginning with `axum ` (the name followed by a space).
-2. `cargo tree -p sc-transport -e normal --prefix none --features server`
-   prints a line beginning with `axum `.
-3. `cargo test -p sc-transport` passes, run by `just test`.
-4. `cargo test -p sc-transport --features server` passes, run by
-   `just test`.
-5. `Cargo.toml` inspection: `default` does not list `server`; `axum` has
-   `optional = true`.
-6. `cargo tree -p sc-transport -e normal --depth 1 --prefix none` prints,
-   after the first line (the crate itself), exactly five lines, beginning
-   with `reqwest `, `sc-error `, `serde `, `serde_json `, and `tokio `.
-7. The same command with `--features server` prints, after the first line,
-   exactly six lines, beginning with `axum `, `reqwest `, `sc-error `,
-   `serde `, `serde_json `, and `tokio `.
+**Acceptance Criteria:**
+
+- [ ] `cargo tree -p sc-transport -e normal --depth 1 --prefix none` prints, after the first line, exactly five lines, beginning with `reqwest `, `sc-error `, `serde `, `serde_json ` and `tokio `.
+- [ ] The same command with `--features server` prints, after the first line, exactly six lines, beginning with `axum `, `reqwest `, `sc-error `, `serde `, `serde_json ` and `tokio `.
+
+---
+
+## NFR-TRN-0007: The `server` feature of `sc-transport` gates axum and listener binding
+
+**Status:** Active  
+**Version:** 1.0.0  
+**Created:** 2026-12-27  
+**Last Updated:** 2026-12-27  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+Split 2026-12-27 from [NFR-TRN-0001](requirements.md) items 1, 2, 3, 6 and 7
+(owner, phase-m, decision D25). Cargo unifies features across one build, so
+under `cargo build --workspace` this crate is compiled with `server`; the
+criteria are run with `-p sc-transport`, and whether workspace builds are
+exempt is owned by [NFR-RUN-0001](../requirements.md).
+
+**MUST statements:**
+
+- `crates/sc-transport/Cargo.toml` MUST declare `axum` as an optional dependency that only the `server` feature enables.
+- Listener-binding code of `sc-transport` MUST be compiled only under `#[cfg(feature = "server")]`.
+
+**MUST NOT statements:**
+
+- The `default` feature list of `sc-transport` MUST NOT contain `server`.
+- The default build of `sc-transport` MUST NOT have `axum` anywhere in its normal dependency tree.
+
+### Rationale
+
+Listener binding needs axum, and a CLI that links the client must not link
+the daemon's stack, which would multiply its build time and binary size.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] `cargo tree -p sc-transport -e normal --prefix none` prints no line beginning with `axum `.
+- [ ] `cargo tree -p sc-transport -e normal --prefix none --features server` prints a line beginning with `axum `.
+- [ ] `Cargo.toml` inspection: `default` does not list `server`; `axum` has `optional = true` and is listed only in the `server` feature.
+- [ ] `cargo build -p sc-transport` succeeds and `sc_transport::bind` is absent from its documentation.
+
+---
+
+## NFR-TRN-0008: `sc-transport` is tested with and without `server`
+
+**Status:** Active  
+**Version:** 1.0.0  
+**Created:** 2026-12-27  
+**Last Updated:** 2026-12-27  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+Split 2026-12-27 from [NFR-TRN-0001](requirements.md) (owner, phase-m,
+decision D25). `cargo test --workspace` alone builds this crate only with
+`server` enabled ([REQ-RUN-0004](../requirements.md)).
+
+**MUST statements:**
+
+- `cargo test -p sc-transport` MUST pass.
+- `cargo test -p sc-transport --features server` MUST pass.
+- `just test` MUST run `cargo test -p sc-transport`.
+- `just test` MUST run `cargo test -p sc-transport --features server`.
+
+### Rationale
+
+A default-feature build is what a CLI links, and a workspace build never
+compiles it, so only an explicit run catches code that breaks without
+`server`.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] `cargo test -p sc-transport` passes, run by `just test`.
+- [ ] `cargo test -p sc-transport --features server` passes, run by `just test`.
 
 ---
 
@@ -1295,7 +1341,7 @@ REQ-RUN-0005, as the MUST statement below requires.
 
 `allowed_dependencies` for the default build is `tokio`, `reqwest`, `serde`,
 `serde_json` and `sc-error`. `axum` is absent from that list because the manifest has no
-feature key; [NFR-TRN-0001](requirements.md) checks it with `cargo tree`.
+feature key; [NFR-TRN-0007](requirements.md) checks it with `cargo tree`.
 `sc-lint-boundary` checks inter-crate edges and the public facade list only.
 
 **MUST statements:**

@@ -1,6 +1,6 @@
 # `sc-config` Requirements
 
-**ID Range:** REQ-CFG-0001 through REQ-CFG-0023; NFR-CFG-0001 through NFR-CFG-0008
+**ID Range:** REQ-CFG-0001 through REQ-CFG-0028; NFR-CFG-0001 through NFR-CFG-0008
 **Status:** Draft  
 **Created:** 2026-09-19  
 **Last Updated:** 2026-12-10
@@ -40,58 +40,69 @@ they agree on the endpoint and the instance root.
 | REQ-CFG-0017 | Withdrawn 2026-12-10, never active; moved to REQ-CFGPY-0003 | Withdrawn |
 | REQ-CFG-0019 through REQ-CFG-0020 | Requirements: split from REQ-CFG-0009 | Active |
 | REQ-CFG-0021 through REQ-CFG-0023 | Requirements: split from REQ-CFG-0004 (phase-m) | Active |
+| REQ-CFG-0024 through REQ-CFG-0025 | Requirements: split from REQ-CFG-0001 (phase-m, D25) | Active |
+| REQ-CFG-0026 through REQ-CFG-0028 | Requirements: split from REQ-CFG-0002 (phase-m, D25) | Active |
 | NFR-CFG-0001 through NFR-CFG-0008 | Non-functional requirements | Active |
 
 ---
 
-## REQ-CFG-0001: `load` merges `default.json` and `local.json`
+## REQ-CFG-0001: `load` reads `default.json` and `local.json`
 
 **Status:** Active  
-**Version:** 1.1.0  
+**Version:** 2.0.0  
+**Created:** 2026-09-19  
 **Last Updated:** 2026-12-27  
+**Owner:** sc-runtime maintainers  
 
 ### Requirement Statement
 
-This item covers the file layer of the `sc-config` crate (`crates/sc-config`).
-The design fixes the two file names and that `local.json` is gitignored. The
-merge rules below are decided in this document. `load` runs these rules on
-the layered engine without changing them ([REQ-CFG-0008](requirements.md)).
+Split 2026-12-27 (owner, phase-m, decision D25): the merge rules moved to
+[REQ-CFG-0024](requirements.md), and the `load` signature, the single
+deserialisation, the role of the app name and the read-only rule moved to
+[REQ-CFG-0025](requirements.md). An absent `local.json` is owned by
+[REQ-CFG-0021](requirements.md). The design fixes the two file names and that
+`local.json` is gitignored. `load` runs on the layered engine
+([REQ-CFG-0008](requirements.md)).
 
-The crate MUST export this function:
+**MUST statements:**
 
-```rust
-pub fn load<T: serde::de::DeserializeOwned>(app: AppName) -> Result<T, ConfigError>
-```
+- `load` MUST read `config/default.json`, resolved against the process's current working directory.
+- When `config/default.json` does not exist, `load` MUST return the `ConfigError` variant for a missing default file.
+- When `config/local.json` exists, `load` MUST read it from the same directory as `config/default.json`.
+- `load` MUST parse each file it reads as one JSON document.
 
-`app` is an `sc_config::AppName`. Callers construct it with `AppName::new` or
-`TryFrom<&str>`. A name that is empty, longer than 64 bytes, or outside ASCII
-letters, digits, `-`, and `_` fails in that constructor with
-`ConfigError::InvalidName` and stable code `CONFIG.INVALID_NAME` (amended
-2026-12-27, owner, phase-m, decision D13). It does not reach `load`. The name still selects only the environment-variable prefix
-(entry 9). Display is `as_str` or `AsRef<str>`. The type does not implement
-`Deref`.
+### Rationale
 
-1. `load` MUST read `config/default.json`, resolved against the process's
-   current working directory.
-2. `config/default.json` MUST exist. If it does not, `load` MUST return the
-   `ConfigError` variant for a missing default file
-   ([REQ-CFG-0004](requirements.md)).
-3. `load` MUST read `config/local.json` from the same directory when that file
-   exists.
-4. An absent `config/local.json` MUST NOT be an error. The result is then
-   built from `config/default.json` alone.
-5. Each file MUST be read as bytes and parsed as one JSON document into a
-   `serde_json::Value` (`serde_json::from_slice`).
-6. `load` MUST merge the `local.json` value over the `default.json` value with
-   the function `merge(base, overlay)` defined in the table below.
-7. `load` MUST then apply the environment-variable overrides of app `app` to
-   the merged value. Those overrides take precedence over both files
-   ([REQ-CFG-0002](requirements.md)).
-8. `load` MUST deserialise the final value into `T` exactly once, with
-   `serde_json::from_value::<T>`.
-9. The `app` argument MUST NOT change which files are read. It selects only
-   the environment-variable prefix.
-10. `load` MUST NOT write, create or modify any file.
+`config/default.json` is checked in and documents every setting, so a load
+without it has nothing to stand on. `config/local.json` is gitignored and
+holds one machine's differences. The failure variants are listed in
+[REQ-CFG-0004](requirements.md).
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A unit test with only `default.json` present asserts the load succeeds and the result equals the content of `default.json`.
+- [ ] A unit test with no `default.json` in the directory asserts `Err` with the missing-default-file variant.
+- [ ] A unit test with `default.json` `{"a":1}` and `local.json` `{"a":2}` asserts the result is `{"a":2}`, showing `local.json` was read.
+- [ ] A unit test with `default.json` content `{"a":1}{"b":2}` asserts `Err` with the parse-failure variant.
+
+---
+
+## REQ-CFG-0024: `load` merges `local.json` over `default.json`, then applies overrides
+
+**Status:** Active  
+**Version:** 1.0.0  
+**Created:** 2026-12-27  
+**Last Updated:** 2026-12-27  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+Split 2026-12-27 from [REQ-CFG-0001](requirements.md) (owner, phase-m,
+decision D25); the merge table and the worked example moved unchanged. This
+record also owns the precedence of overrides over both files, which
+[REQ-CFG-0002](requirements.md) item 14 stated before its split.
 
 `merge(base, overlay)`, decided in this document:
 
@@ -134,241 +145,239 @@ Merged value, with no environment overrides set:
 }
 ```
 
-`daemon.host` survives because objects merge key by key. `logging.targets` is
-replaced, not concatenated. `logging.level` becomes `null`. `stores` changes
-from an object to a string because a non-object overlay replaces whatever is
-beneath it.
+**MUST statements:**
+
+- `load` MUST merge the `local.json` value over the `default.json` value with the `merge(base, overlay)` table above.
+- An environment override MUST take precedence over the value of the same key in `config/default.json` and in `config/local.json`.
 
 ### Rationale
 
-`config/default.json` is checked in and documents every setting.
-`config/local.json` is gitignored and holds one machine's differences.
 Recursive object merge lets `local.json` change one nested key without
 restating its siblings, so a developer's local file stays a few lines long.
 Replacing arrays whole avoids the question of how two lists combine, which has
-no answer that suits every setting. The design fixes the two file names and
-says nothing about merge semantics; this item decides them so that every
-project built on `sc-config` layers its files the same way.
+no answer that suits every setting. Overrides come last so a deployment or CI
+can change a setting without editing a file ([REQ-CFG-0002](requirements.md)).
 
 ### Success Criteria
 
-All tests live in `crates/sc-config` and compare `serde_json::Value`s for
-equality, so key order is irrelevant.
+**Acceptance Criteria:**
 
-1. A unit test writes the `default.json` and `local.json` of the worked example
-   into a temporary directory, loads with an empty environment into
-   `serde_json::Value`, and asserts the result equals the merged value shown
-   above.
-2. A unit test with only `default.json` present asserts the load succeeds and
-   the result equals the content of `default.json`.
-3. A unit test with `default.json` `{"a":[1,2,3]}` and `local.json`
-   `{"a":[9]}` asserts the result is `{"a":[9]}`.
-4. A unit test with `default.json` `{"a":{"b":1,"c":2}}` and `local.json`
-   `{"a":{"b":null}}` asserts the result is `{"a":{"b":null,"c":2}}`.
-5. A unit test with `default.json` `{"a":1}` and `local.json` `{"a":{"b":2}}`
-   asserts the result is `{"a":{"b":2}}`.
-6. A unit test with `default.json` `{"a":1}`, `local.json` `{"a":2}` and an
-   environment override that sets `a` to `3` asserts the result is `{"a":3}`.
-7. A unit test with no `default.json` in the directory asserts the result is
-   `Err` with the missing-default-file variant
-   ([REQ-CFG-0004](requirements.md)).
-8. A unit test lists the temporary config directory before and after a load
-   and asserts the file names and file contents are unchanged.
-9. A unit test loads one temporary config directory twice with an empty
-   environment, once for app `my-app` and once for app `other-app`, and
-   asserts the two results are equal: the app name does not change which
-   files are read (entry 9).
+- [ ] A unit test writes the `default.json` and `local.json` of the worked example into a temporary directory, loads with an empty environment into `serde_json::Value`, and asserts the result equals the merged value shown above.
+- [ ] A unit test with `default.json` `{"a":[1,2,3]}` and `local.json` `{"a":[9]}` asserts the result is `{"a":[9]}`.
+- [ ] A unit test with `default.json` `{"a":{"b":1,"c":2}}` and `local.json` `{"a":{"b":null}}` asserts the result is `{"a":{"b":null,"c":2}}`.
+- [ ] A unit test with `default.json` `{"a":1}` and `local.json` `{"a":{"b":2}}` asserts the result is `{"a":{"b":2}}`.
+- [ ] A unit test with `default.json` `{"a":1}`, `local.json` `{"a":2}` and an environment override that sets `a` to `3` asserts the result is `{"a":3}`.
 
 ---
 
-## REQ-CFG-0002: Environment overrides named `APP__KEY__KEY`
+## REQ-CFG-0025: `load` signature, one deserialisation, and no file writes
 
 **Status:** Active  
-**Version:** 1.1.0  
+**Version:** 1.0.0  
+**Created:** 2026-12-27  
 **Last Updated:** 2026-12-27  
+**Owner:** sc-runtime maintainers  
 
 ### Requirement Statement
 
-This item covers the environment layer of the `sc-config` crate
-(`crates/sc-config`). The design fixes only that JSON config files have
-environment-variable overrides. The naming scheme, the value parsing and the
-path rules below are decided in this document. `load` runs these rules on
-the layered engine without changing them ([REQ-CFG-0008](requirements.md)).
+Split 2026-12-27 from [REQ-CFG-0001](requirements.md) (owner, phase-m,
+decision D25).
 
-Overrides are applied to the `serde_json::Value` produced by merging
-`config/default.json` and `config/local.json`
-([REQ-CFG-0001](requirements.md)), before that value is deserialised into the
-caller's type.
+`app` is an `sc_config::AppName`. Callers construct it with `AppName::new` or
+`TryFrom<&str>`; a rejected name fails there with `ConfigError::InvalidName`
+and code `CONFIG.INVALID_NAME` (decision D13) and does not reach `load`.
 
-Variable name:
+**MUST statements:**
 
-1. The prefix MUST be the app name with every ASCII lower-case letter
-   upper-cased and every `-` replaced by `_`, followed by `__` (two
-   underscores). App `my-app` gives prefix `MY_APP__`. `_` is already that
-   character, so `my_app` yields the same prefix. `AppName::env_prefix` is
-   the function that implements this rule.
-2. A variable MUST be treated as an override if and only if its encoded name
-   starts with that prefix. The comparison is exact and case-sensitive. Empty
-   segments, application order, and non-Unicode names or values are decided
-   below.
-3. Every variable whose name does not start with the prefix MUST be ignored,
-   whatever its value. `OTHER_APP__DAEMON__PORT` and `MY_APP_DAEMON_PORT`
-   (single underscores) are both ignored for app `my-app`.
-4. The part of the name after the prefix MUST be split at every
-   non-overlapping occurrence of `__`, scanning left to right (Rust
-   `str::split("__")`).
-5. Each resulting segment MUST be converted to ASCII lower case. The segments,
-   in order, are the key path. `MY_APP__DAEMON__MAX_CONNECTIONS` addresses key
-   `max_connections` inside object `daemon`.
-6. A single `_` MUST NOT separate segments. It is part of the key.
-7. A key that contains an ASCII upper-case letter, or that contains `__`,
-   cannot be addressed by an override. Array elements cannot be addressed; an
-   array is overridden whole.
+- `sc-config` MUST export `pub fn load<T: serde::de::DeserializeOwned>(app: AppName) -> Result<T, ConfigError>`.
+- `load` MUST deserialise the final value into `T` exactly once, with `serde_json::from_value::<T>`.
 
-Value:
+**MUST NOT statements:**
 
-8. The variable's value MUST be parsed with
-   `serde_json::from_str::<serde_json::Value>`.
-9. If parsing succeeds, the parsed JSON value MUST be used. `8080` is a number,
-   `true` is a boolean, `null` is JSON null, `["a"]` is an array, `{"x":1}` is
-   an object and `"8080"` (with the quotes) is the string `8080`.
-10. If parsing fails, the value MUST be used unchanged as a JSON string.
-    `debug` becomes `"debug"`, `0.0.0.0` becomes `"0.0.0.0"` and the empty
-    value becomes `""`.
-
-Applying an override with key path `k1, k2, ..., kn`:
-
-11. Starting at the document root, for each of `k1` to `k(n-1)`: if the current
-    value is an object that lacks the key, an empty object MUST be created at
-    that key. The walk then moves to the value at that key.
-12. If the current value at any step of that walk, including the root, is not
-    an object (it is a string, number, boolean, array or `null`), the load MUST
-    fail with the `ConfigError` variant for an override that cannot be applied
-    ([REQ-CFG-0004](requirements.md)). The document MUST NOT be silently
-    restructured.
-13. At the last object, key `kn` MUST be set to the override value. An existing
-    value at `kn` is replaced whole, whatever its type. An override value that
-    is an object replaces; it is not merged.
-14. Overrides MUST take precedence over `config/default.json` and
-    `config/local.json`.
-
-Decided: An application name is `sc_config::AppName`, not a free `&str`.
-`AppName::new` accepts only ASCII `A-Z`, `a-z`, `0-9`, `-`, and `_`, length 1
-through 64 bytes. Every other string is `ConfigError::InvalidName` with code
-`CONFIG.INVALID_NAME` (amended 2026-12-27, owner, phase-m, decision D13). The only accept and reject list is
-`tests/fixtures/app-name-vectors.json`.
-
-Decided: An empty path segment is the cannot-be-applied failure
-(`ConfigError::Override`, code `CFG.OVERRIDE`). `MY_APP__`, `MY_APP__A____B`,
-and `MY_APP__A__` each return that variant and carry the variable name. The
-variable is not ignored.
-
-Decided: Matching variables are applied in ascending order of the
-variable name's encoded bytes. Process-environment order is not used. A name
-that is a byte-prefix of another is applied first, so
-`MY_APP__DAEMON__PORT` wins over `MY_APP__DAEMON` on the keys the longer path
-sets.
-
-Decided: A variable whose encoded name starts with the prefix, and whose
-name or value is not valid Unicode, returns `ConfigError::NonUnicode` (code
-`CFG.NON_UNICODE`) and carries the name as `OsString`. A non-Unicode name
-that does not start with the prefix is ignored. The load does not panic and
-does not apply a lossy conversion
-([NFR-CFG-0001](requirements.md)).
-
-Worked example for app `my-app`. Value after merging the files:
-
-```json
-{
-  "daemon": { "host": "127.0.0.1", "port": 9000 },
-  "logging": { "level": "info", "targets": ["stdout", "file"] }
-}
-```
-
-Environment:
-
-```text
-MY_APP__DAEMON__PORT=8080
-MY_APP__DAEMON__HOST=0.0.0.0
-MY_APP__DAEMON__TLS=true
-MY_APP__DAEMON__MAX_CONNECTIONS=5
-MY_APP__LOGGING__LEVEL=debug
-MY_APP__LOGGING__TARGETS=["stderr"]
-MY_APP__STORES__SQLITE__PATH=data/other.db
-MY_APP__LABEL="8080"
-OTHER_APP__DAEMON__PORT=1
-MY_APP_DAEMON_PORT=2
-PATH=/usr/bin
-```
-
-Result:
-
-```json
-{
-  "daemon": {
-    "host": "0.0.0.0",
-    "port": 8080,
-    "tls": true,
-    "max_connections": 5
-  },
-  "logging": { "level": "debug", "targets": ["stderr"] },
-  "stores": { "sqlite": { "path": "data/other.db" } },
-  "label": "8080"
-}
-```
-
-`port` is the number `8080` and `label` is the string `"8080"`. `stores` and
-`stores.sqlite` did not exist and were created. The last three variables do
-not start with `MY_APP__` and are ignored. Adding `MY_APP__DAEMON__PORT__X=1`
-to this environment makes the load fail, because `daemon.port` is a number and
-cannot be descended into.
+- The `app` argument MUST NOT change which files `load` reads.
+- `load` MUST NOT write to the file system.
 
 ### Rationale
 
-Deployments and CI need to change a setting without editing a file, and the
-design requires environment-variable overrides for that reason. `__` is the
-separator so that a key may itself contain `_`, which snake-case keys do.
-Lower-casing the segments lets variables follow the upper-case convention
-while JSON keys stay snake case. Parsing the value as JSON lets a number or a
-boolean be overridden with the right type, so the caller's `u16` port field
-still deserialises; falling back to a string keeps plain values such as paths
-and log levels free of quoting. Failing on a path that runs through a
-non-object value surfaces a typo or a stale variable instead of reshaping the
-document behind the user's back. The design does not state a naming scheme;
-this item decides one so that every `sc-config` application is overridden the
-same way.
+Deserialising once, after every layer is applied, means a field set only by an
+override still type-checks against `T`. The app name selects only the
+environment-variable prefix ([REQ-CFG-0002](requirements.md)), so two apps
+sharing a config directory read the same files. A loader that writes would
+surprise a user who runs it in a checked-in directory.
 
 ### Success Criteria
 
-All tests live in `crates/sc-config`, use an in-memory environment and a
-temporary config directory ([REQ-CFG-0003](requirements.md)), and do not set
-process environment variables.
+**Acceptance Criteria:**
 
-1. A unit test loads the merged value and the environment of the worked
-   example into `serde_json::Value` for app `my-app` and asserts the result
-   equals the result shown above.
-2. A unit test asserts, one case each, that the values `8080`, `true`, `null`,
-   `["a"]` and `{"x":1}` produce a JSON number, boolean, null, array and
-   object at the addressed key.
-3. A unit test asserts that the values `debug`, `0.0.0.0` and the empty value
-   produce the JSON strings `"debug"`, `"0.0.0.0"` and `""`, and that the
-   value `"8080"` (with quotes) produces the JSON string `"8080"`.
-4. A unit test with file value `{"daemon":{"port":1}}` and only
-   `OTHER_APP__DAEMON__PORT=2`, `MY_APP_DAEMON_PORT=3` and
-   `my_app__daemon__port=4` set asserts that the result for app `my-app` is
-   `{"daemon":{"port":1}}`.
-5. A unit test with file value `{}` and `MY_APP__A__B__C=1` asserts the result
-   is `{"a":{"b":{"c":1}}}`.
-6. A unit test with file value `{"daemon":{"port":7400}}` and
-   `MY_APP__DAEMON__PORT__X=1` asserts the result is `Err` with the
-   cannot-be-applied variant and that the error names the variable
-   `MY_APP__DAEMON__PORT__X`.
-7. A unit test with file value `{"daemon":{"host":"h","port":1}}` and
-   `MY_APP__DAEMON={"port":2}` asserts the result is `{"daemon":{"port":2}}`
-   (replaced, not merged).
-8. A unit test for app `my-app` deserialises into a struct with a field
-   `port: u16` inside `daemon`, with `MY_APP__DAEMON__PORT=8080` set, and
-   asserts `port == 8080`.
+- [ ] A compile test calls `sc_config::load::<serde_json::Value>(AppName::new("my-app")?)`.
+- [ ] A unit test lists the temporary config directory before and after a load and asserts the file names and file contents are unchanged.
+- [ ] A unit test loads one temporary config directory twice with an empty environment, once for app `my-app` and once for app `other-app`, and asserts the two results are equal.
+- [ ] Inspection: the `load` path calls `serde_json::from_value` once.
+
+---
+
+## REQ-CFG-0002: Environment override names start with the app prefix
+
+**Status:** Active  
+**Version:** 2.0.0  
+**Created:** 2026-09-19  
+**Last Updated:** 2026-12-27  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+Split 2026-12-27 (owner, phase-m, decision D25): the key path moved to
+[REQ-CFG-0026](requirements.md), value parsing to
+[REQ-CFG-0027](requirements.md), applying an override to
+[REQ-CFG-0028](requirements.md), and precedence over the files to
+[REQ-CFG-0024](requirements.md). The design fixes only that JSON config
+files have environment-variable overrides; the naming scheme is decided in
+this document. `load` runs these rules on the layered engine
+([REQ-CFG-0008](requirements.md)).
+
+An application name is `sc_config::AppName`. `AppName::new` accepts only ASCII
+`A-Z`, `a-z`, `0-9`, `-`, and `_`, length 1 through 64 bytes; every other
+string is `ConfigError::InvalidName` with code `CONFIG.INVALID_NAME` (amended
+2026-12-27, owner, phase-m, decision D13). The only accept and reject list is
+`tests/fixtures/app-name-vectors.json`.
+
+Decided: Matching variables are applied in ascending order of the variable
+name's encoded bytes; process-environment order is not used. A variable whose
+name starts with the prefix and whose name or value is not valid Unicode
+returns `ConfigError::NonUnicode` (code `CFG.NON_UNICODE`); a non-Unicode name
+without the prefix is ignored.
+
+**MUST statements:**
+
+- The override prefix MUST be the app name with every ASCII lower-case letter upper-cased and every `-` replaced by `_`, followed by `__`.
+- `load` MUST treat a variable as an override when its name starts with the override prefix, compared exactly and case-sensitively.
+
+**MUST NOT statements:**
+
+- `load` MUST NOT apply a variable whose name does not start with the override prefix.
+
+### Rationale
+
+Deployments and CI need to change a setting without editing a file. A prefix
+per app keeps one app's variables from reaching another; `my-app` and
+`my_app` share `MY_APP__`. `AppName::env_prefix` implements the prefix rule.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A unit test asserts `AppName::new("my-app")?.env_prefix()` and `AppName::new("my_app")?.env_prefix()` both equal `MY_APP__`.
+- [ ] A unit test with file value `{"daemon":{"port":1}}` and only `OTHER_APP__DAEMON__PORT=2`, `MY_APP_DAEMON_PORT=3` and `my_app__daemon__port=4` set asserts that the result for app `my-app` is `{"daemon":{"port":1}}`.
+- [ ] A unit test for app `my-app` with `MY_APP__A=1` asserts the result has `a` equal to `1`.
+
+---
+
+## REQ-CFG-0026: An override name after the prefix is a `__`-separated key path
+
+**Status:** Active  
+**Version:** 1.0.0  
+**Created:** 2026-12-27  
+**Last Updated:** 2026-12-27  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+Split 2026-12-27 from [REQ-CFG-0002](requirements.md) items 4 to 7 (owner,
+phase-m, decision D25). A single `_` is part of a key, not a separator. A key
+that contains an ASCII upper-case letter or `__` cannot be addressed, and an
+array is overridden whole. An empty segment is the cannot-be-applied failure
+(`ConfigError::Override`, code `CFG.OVERRIDE`): `MY_APP__`, `MY_APP__A____B`
+and `MY_APP__A__` each return it.
+
+**MUST statements:**
+
+- `load` MUST split the part of an override name after the override prefix at every non-overlapping `__`, scanning left to right.
+- `load` MUST use the segments, converted to ASCII lower case and kept in order, as the key path.
+
+### Rationale
+
+`__` is the separator so that a key may itself contain `_`, which snake-case
+keys do. Lower-casing lets variables follow the upper-case convention while
+JSON keys stay snake case.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A unit test with file value `{}` and `MY_APP__DAEMON__MAX_CONNECTIONS=5` asserts the result is `{"daemon":{"max_connections":5}}`.
+- [ ] A unit test with `MY_APP__A____B=1` asserts `Err` with `ConfigError::Override` naming that variable.
+
+---
+
+## REQ-CFG-0027: An override value is parsed as JSON, else kept as a string
+
+**Status:** Active  
+**Version:** 1.0.0  
+**Created:** 2026-12-27  
+**Last Updated:** 2026-12-27  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+Split 2026-12-27 from [REQ-CFG-0002](requirements.md) items 8 to 10 (owner,
+phase-m, decision D25). `8080` is a number, `true` a boolean, `null` JSON
+null, `["a"]` an array, `{"x":1}` an object and `"8080"` (with the quotes)
+the string `8080`; `debug` becomes `"debug"` and the empty value `""`.
+
+**MUST statements:**
+
+- When `serde_json::from_str::<serde_json::Value>` parses an override value, `load` MUST use the parsed JSON value.
+- When that parse fails, `load` MUST use the override value unchanged as a JSON string.
+
+### Rationale
+
+Parsing as JSON lets a number or a boolean be overridden with the right type,
+so a `u16` port field still deserialises; falling back to a string keeps paths
+and log levels free of quoting.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A unit test asserts, one case each, that the values `8080`, `true`, `null`, `["a"]` and `{"x":1}` produce a JSON number, boolean, null, array and object at the addressed key.
+- [ ] A unit test asserts that `debug`, `0.0.0.0`, the empty value and `"8080"` (with quotes) produce `"debug"`, `"0.0.0.0"`, `""` and `"8080"`.
+- [ ] A unit test deserialises into a struct with `port: u16` inside `daemon`, with `MY_APP__DAEMON__PORT=8080`, and asserts `port == 8080`.
+
+---
+
+## REQ-CFG-0028: Applying an override creates missing objects and fails on a non-object
+
+**Status:** Active  
+**Version:** 1.0.0  
+**Created:** 2026-12-27  
+**Last Updated:** 2026-12-27  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+Split 2026-12-27 from [REQ-CFG-0002](requirements.md) items 11 to 13 (owner,
+phase-m, decision D25). For a key path `k1, ..., kn` the walk starts at the
+document root and visits `k1` to `k(n-1)`.
+
+**MUST statements:**
+
+- When the current object of the walk lacks the next key, `load` MUST create an empty object at that key.
+- When a value on the walk, including the root, is not a JSON object, `load` MUST return the `ConfigError` variant for an override that cannot be applied.
+- At the last object, `load` MUST replace the value at `kn` whole with the override value.
+
+### Rationale
+
+Failing on a path that runs through a non-object surfaces a typo or a stale
+variable instead of reshaping the document behind the user's back. An object
+override replaces rather than merges, so the result is what the variable says.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A unit test with file value `{}` and `MY_APP__A__B__C=1` asserts the result is `{"a":{"b":{"c":1}}}`.
+- [ ] A unit test with file value `{"daemon":{"port":7400}}` and `MY_APP__DAEMON__PORT__X=1` asserts `Err` with the cannot-be-applied variant naming `MY_APP__DAEMON__PORT__X`.
+- [ ] A unit test with file value `{"daemon":{"host":"h","port":1}}` and `MY_APP__DAEMON={"port":2}` asserts the result is `{"daemon":{"port":2}}`.
 
 ---
 
@@ -483,10 +492,12 @@ for the tests of any program that uses it.
 ## REQ-CFG-0004: `ConfigError` variants name the file or variable at fault
 
 **Status:** Active  
-**Version:** 3.1.0  
+**Version:** 3.2.0  
 **Last Updated:** 2026-12-27  
 
 ### Requirement Statement
+
+Amended 2026-12-27 (owner, phase-m, decision D24): the one-variant-per-failure statement is removed; REQ-CFG-0009 owns it.
 
 Amended 2026-12-27 (owner, phase-m, decision D13): the name-rejection code is
 `CONFIG.INVALID_NAME`; `APP.INVALID_NAME` stays with `sc-transport`.
@@ -526,9 +537,11 @@ non-Unicode environment entry adds `NonUnicode { variable }`. Stable codes
 and recovery steps are the error inventory in
 [ADR-CFG-0001](architecture.md).
 
+One distinct variant per failure in the table above is required by
+[REQ-CFG-0009](requirements.md) statement 3 (decision D24).
+
 **MUST statements:**
 
-- `ConfigError` MUST have one distinct variant for each failure in the table above.
 - Each `ConfigError` variant MUST carry the data its table row lists as typed fields, or for a list in the error's details, and not only inside a message string.
 
 ### Rationale
