@@ -132,3 +132,10 @@ Option (b): `npm pack` packages/sc-error-ts at randlee/sc-error rev 02d2d76 (the
 ## D77 — REQ-CMD-0009 hints: call-site hints, then the row hint (finding .41)
 
 sc-error-macros accepts exactly one literal hint per error_codes! row. sc-error (src/error.rs:361-368, documented :212, tested tests/envelope.rs:54) orders a document's hints as each `with_hint` hint in call order, then the row hint last. REQ-CMD-0009's MUST and AC follow sc-error. AC: code declared with row hint `retry`, failure built with `.with_hint("run my-app daemon start")`, envelope serialised, `error.hints` equals ["run my-app daemon start", "retry"]. (Corrected the same day: the first wording had the order reversed.)
+
+## D78 — sc-error release target moves to 0.2.2 (run-phase-m.60)
+
+sc-command uses `sc_error::ERROR_SCHEMA` (REQ-SER-0001, added at sc-error da4f07e), which published 0.2.1 lacks. Adding a public constant is backward compatible, so the release is 0.2.2, not 0.3.0. The whole randlee/sc-error workspace (sc-error-macros, sc-error, sc-error-http, sc-error-cli, sc-error-py) and `@synaptic-canvas/sc-error` move to 0.2.2 in lockstep (D64/D65 workspace version and `[workspace.dependencies] sc-error = { path, version = "0.2.2" }`). sc-runtime's `sc-error` requirement becomes `>=0.2.2` for every published crate (REQ-RUN-0708), and each extension requirement is `0.2.2`. Supersedes the 0.2.1 target of D62/D65.
+- D70/.27: the `[patch.crates-io]` override stays until all of sc-error, -py, -http, -cli 0.2.2 are on crates.io; its rev follows the wave's sc-error head.
+- D75/.32: the vendored tarball is replaced by `@synaptic-canvas/sc-error` 0.2.2 from npm.
+- Publish order (Rand): 1 sc-error-macros 0.2.2, 2 sc-error 0.2.2, 3 sc-error-http 0.2.2, 4 sc-error-cli 0.2.2, 5 sc-error-py 0.2.2 (crates.io), 6 @synaptic-canvas/sc-error 0.2.2 (npm); then the sc-runtime release (.27 and .32 land first).
