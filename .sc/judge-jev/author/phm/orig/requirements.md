@@ -1,10 +1,10 @@
 # sc-runtime Requirements
 
-**ID Range:** REQ-RUN-0001 through REQ-RUN-0712; NFR-RUN-0001 through NFR-RUN-0010  
-**Status:** Draft  
-**Created:** 2026-09-19  
-**Last Updated:** 2026-09-19  
-**Owner:** sc-runtime maintainers  
+**ID Range:** REQ-RUN-0001 through REQ-RUN-0712; NFR-RUN-0001 through NFR-RUN-0010
+**Status:** Draft
+**Created:** 2026-09-19
+**Last Updated:** 2026-09-19
+**Owner:** sc-runtime maintainers
 
 ---
 
@@ -94,7 +94,7 @@ each waits until a project asks for it.
 
 ## REQ-RUN-0002: Each crate is an independent deliverable
 
-**Status:** Active  
+**Status:** Active
 **Version:** 0.3.0
 **Last Updated:** 2026-12-27
 
@@ -150,7 +150,7 @@ pulling in the daemon's dependencies.
 
 ## REQ-RUN-0003: Generated projects depend on published versions
 
-**Status:** Active  
+**Status:** Active
 **Version:** 0.3.0
 **Last Updated:** 2026-12-27
 
@@ -314,7 +314,7 @@ are never renamed or aliased was dropped from this record because
 ## REQ-RUN-0005: Boundary manifests encode the crate edge table
 
 
-**Status:** Active  
+**Status:** Active
 **Version:** 0.8.0
 **Last Updated:** 2026-12-27
 
@@ -466,7 +466,7 @@ built in parallel without touching each other.
 
 ## REQ-RUN-0101: Spike `examples/spike` proves the stack coexists
 
-**Status:** Active  
+**Status:** Active
 
 ### Requirement Statement
 
@@ -532,7 +532,7 @@ four crates and a template are built on the assumption.
 
 ## REQ-RUN-0102: Spike answers the four unverified facts and pins versions
 
-**Status:** Active  
+**Status:** Active
 
 ### Requirement Statement
 
@@ -627,7 +627,7 @@ them.
 
 ## REQ-RUN-0103: `examples/spike` is rewritten once, then deleted
 
-**Status:** Active  
+**Status:** Active
 
 ### Requirement Statement
 
@@ -675,9 +675,9 @@ second example that nobody maintains.
 
 ## REQ-RUN-0202: CLI reports `DAEMON.NOT_RUNNING`; no database fallback
 
-**Status:** Active  
-**Version:** 3.0.0  
-**Last Updated:** 2026-12-27  
+**Status:** Active
+**Version:** 3.0.0
+**Last Updated:** 2026-12-27
 
 ### Requirement Statement
 
@@ -745,11 +745,11 @@ spawning the binary.
 
 ## REQ-RUN-0710: The generated CLI reaches data only through the daemon
 
-**Status:** Active  
-**Version:** 1.0.0  
-**Created:** 2026-12-27  
-**Last Updated:** 2026-12-27  
-**Owner:** Rand Lee  
+**Status:** Active
+**Version:** 1.0.0
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
+**Owner:** Rand Lee
 
 ### Requirement Statement
 
@@ -777,11 +777,11 @@ The daemon is the only process allowed to open the local database. A CLI that fe
 
 ## REQ-RUN-0711: Report-only CLI commands do not start the daemon
 
-**Status:** Active  
-**Version:** 1.0.0  
-**Created:** 2026-12-27  
-**Last Updated:** 2026-12-27  
-**Owner:** Rand Lee  
+**Status:** Active
+**Version:** 1.0.0
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
+**Owner:** Rand Lee
 
 ### Requirement Statement
 
@@ -805,11 +805,11 @@ A command that silently started a daemon would behave differently depending on w
 
 ## REQ-RUN-0712: Other CLI transport failures are not `DAEMON.NOT_RUNNING`
 
-**Status:** Active  
-**Version:** 1.0.0  
-**Created:** 2026-12-27  
-**Last Updated:** 2026-12-27  
-**Owner:** Rand Lee  
+**Status:** Active
+**Version:** 1.0.0
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
+**Owner:** Rand Lee
 
 ### Requirement Statement
 
@@ -832,7 +832,7 @@ A response, or a timeout after connecting, proves a daemon is running, so report
 
 ## REQ-RUN-0204: Rewritten spike `main.rs` is under 30 lines
 
-**Status:** Active  
+**Status:** Active
 
 ### Requirement Statement
 
@@ -882,7 +882,7 @@ not removed the hand-assembly they exist to remove.
 
 ## REQ-RUN-0205: One listener serves routes, OpenAPI, health and `/mcp`
 
-**Status:** Active  
+**Status:** Active
 
 ### Requirement Statement
 
@@ -1041,13 +1041,13 @@ those values passed explicitly, which is the exception in obligation 2; or
 auto-start applies only to the default endpoint and the CLI reports
 `DAEMON.NOT_RUNNING` whenever an override is in effect, which keeps the launch
 exactly equal to the launchd launch but leaves obligation 9's tests needing
-another way to reach a tempdir.  
+another way to reach a tempdir.
 **OPEN:** the carrier by which the CLI passes a resolved endpoint and
 instance root to the daemon it starts is not decided: command-line arguments
 of the daemon (the `--endpoint` option of
 [REQ-RUN-0310](requirements.md); whether the binaries accept an
 instance-root option is OPEN there), or a configuration value and where it is
-stored.  
+stored.
 **OPEN:** the mechanism that satisfies obligation 2 is not decided: asking
 launchd to start the daemon's registered job (so launchd itself performs the
 launch), or spawning the daemon directly with an environment, working
@@ -1055,9 +1055,9 @@ directory, standard streams and session constructed to match a launchd
 launch. A job started from its registered definition takes no
 per-invocation values, so the first mechanism cannot satisfy obligation 4 or
 obligation 9 on its own; if it is chosen, the decision MUST also say how a
-non-default endpoint or instance root is handled.  
+non-default endpoint or instance root is handled.
 **OPEN:** the equivalent on Linux (for example a systemd user unit) and on
-Windows is not decided; obligations 3 to 9 apply on every platform.  
+Windows is not decided; obligations 3 to 9 apply on every platform.
 **OPEN:** whether the generated project ships a launchd service definition
 (and the Linux and Windows equivalents), where it is installed, and what
 program path, arguments, environment and working directory it names, are not
@@ -1067,11 +1067,11 @@ the equality clause of obligation 2 cannot be checked, and the binding floor
 on every platform is obligation 3 together with: the daemon does not inherit
 the CLI's working directory, terminal, standard streams or session. A
 shipped definition is a rendered file, so it also changes the layout owned by
-[REQ-RUN-0301](requirements.md).  
+[REQ-RUN-0301](requirements.md).
 **OPEN:** how auto-start is disabled (a command-line option, a configuration
-value, an environment variable, or more than one) is not decided.  
+value, an environment variable, or more than one) is not decided.
 **OPEN:** how long the CLI waits for the started daemon to accept a
-connection, and how it polls, are not decided.  
+connection, and how it polls, are not decided.
 **OPEN:** which crate holds the auto-start code is not decided. Each option
 has a cost. The generated `cli` crate conflicts with nothing, but the code is
 then copied into every project and cannot be upgraded
@@ -1084,7 +1084,7 @@ added. A new library crate requires amending
 [REQ-RUN-0001](requirements.md),
 [REQ-RUN-0005](requirements.md), [ADR-RUN-0002](architecture.md) and
 [ADR-RUN-0003](architecture.md), and the crate must itself satisfy
-[NFR-RUN-0001](requirements.md).  
+[NFR-RUN-0001](requirements.md).
 **OPEN:** whether the generated CLI also provides explicit `daemon start`
 and `daemon stop` subcommands is not decided
 ([REQ-RUN-0202](requirements.md)).
@@ -1164,7 +1164,7 @@ item.
 
 ## REQ-RUN-0304: Fewer than ten Liquid conditional lines in template Rust
 
-**Status:** Active  
+**Status:** Active
 **Version:** 1.1.0
 **Last Updated:** 2026-12-23
 
@@ -1231,7 +1231,7 @@ obligations became MUST and MUST NOT statements with unchanged meaning.
 
 ## REQ-RUN-0305: `AGENTS.md` and `CLAUDE.md` are rendered by `sc-compose`
 
-**Status:** Active  
+**Status:** Active
 
 ### Requirement Statement
 
@@ -1287,7 +1287,7 @@ each tool does the job it is built for and no render engine is written here.
 
 ## REQ-RUN-0306: Plain `cargo generate` works without wizard or driver
 
-**Status:** Active  
+**Status:** Active
 
 ### Requirement Statement
 
@@ -1360,7 +1360,7 @@ use and the path CI tests cannot drift apart.
 
 ## REQ-RUN-0307: sc-lint consumer install
 
-**Status:** Active  
+**Status:** Active
 **Version:** 0.4.0
 **Last Updated:** 2026-12-23
 
@@ -1471,9 +1471,9 @@ evidence records the 0.8.4 exit-3 behavior and remains unchanged.
 
 ## REQ-RUN-0309: Generated daemon initialises `sc-observability` directly
 
-**Status:** Active  
-**Version:** 1.1.0  
-**Last Updated:** 2026-12-27  
+**Status:** Active
+**Version:** 1.1.0
+**Last Updated:** 2026-12-27
 
 ### Requirement Statement
 
@@ -1599,7 +1599,7 @@ is logged.
 
 ## REQ-RUN-0310: Generated `cli` and `daemon` accept `--endpoint`
 
-**Status:** Active  
+**Status:** Active
 
 ### Requirement Statement
 
@@ -1864,7 +1864,7 @@ decided. The request and response types are shared through `api-types`, but
 the route string (`/ops/widget.create`) is written once in the daemon's
 routes and once in the CLI; either it becomes a shared constant, or the
 host-run test of obligation 4 and the end-to-end run of obligation 6 are
-what catch a mismatch.  
+what catch a mismatch.
 **OPEN:** the names and signatures of the two functions, and the names of the
 unit tests, are not decided; they are pinned with the rest of the template's
 example code.
@@ -2203,7 +2203,7 @@ Amended 2026-12-24 (architect ruling, pyr, 2026-12-24): a Python script endpoint
 
 ## REQ-RUN-0402: Key-set test: schema versus template placeholders
 
-**Status:** Active  
+**Status:** Active
 
 ### Requirement Statement
 
@@ -2238,7 +2238,7 @@ two key sets in both directions and reads both files from the working tree.
 argument, not through a template-defined placeholder. Whether the schema's
 project-name key is exempt from this comparison, or is also declared as a
 placeholder, is not decided. Until it is, "the two sets are equal" is not
-defined for that one key; it is defined for every other key.  
+defined for that one key; it is defined for every other key.
 **OPEN:** the language and test runner of `tests/unit/` are not decided (the
 driver is Python).
 
@@ -2270,7 +2270,7 @@ mechanically.
 
 ## REQ-RUN-0403: Answers fixtures and fail-closed validation tests
 
-**Status:** Active  
+**Status:** Active
 
 ### Requirement Statement
 
@@ -2316,11 +2316,11 @@ No clause of this item depends on the unverified `cargo-generate` mechanics
 held in [ADR-RUN-0402](architecture.md): the fail-closed test uses a stub
 `cargo` and only asserts that it was not called.
 
-**OPEN:** the directory that holds the refused answers files is not decided.  
+**OPEN:** the directory that holds the refused answers files is not decided.
 **OPEN:** the file name of the `mcp = false` fixture, and the file names of
-the refused answers files, are not decided.  
+the refused answers files, are not decided.
 `both` is schema-invalid. `postgres` is accepted by sprint `b-8` and is not
-a refused file. Amended 2026-10-25.  
+a refused file. Amended 2026-10-25.
 **OPEN:** the language and test runner of `tests/unit/` are not decided (the
 driver is Python).
 
@@ -2357,7 +2357,7 @@ finished and is wrong.
 
 ## REQ-RUN-0501: Generation driver `scripts/new_project.py` pipeline
 
-**Status:** Active  
+**Status:** Active
 
 ### Requirement Statement
 
@@ -2406,11 +2406,11 @@ and V4b of [REQ-RUN-0102](requirements.md)). The six steps, their order, and
 the rule that the driver stops at the first failure are unchanged.
 
 **OPEN:** how `<dest>` maps onto `cargo generate`'s `--name` and output
-directory arguments is not decided.  
+directory arguments is not decided.
 **OPEN:** the exact `sc-compose` command line (how the answers and the two
-`.j2` paths are passed) is not decided.  
+`.j2` paths are passed) is not decided.
 **OPEN:** where the values TOML file is written, and whether it is deleted
-afterwards, is not decided.  
+afterwards, is not decided.
 **OPEN:** whether the project-name answer is also written into the `[values]`
 table, or is passed only through `--name`, is not decided
 ([REQ-RUN-0402](requirements.md) owns the question of whether the
@@ -2453,7 +2453,7 @@ naming the failed step tells a person or an agent where to look.
 
 ## REQ-RUN-0502: Fully non-interactive mode and tool discovery
 
-**Status:** Active  
+**Status:** Active
 
 ### Requirement Statement
 
@@ -2519,7 +2519,7 @@ is not on `PATH` without the script guessing install prefixes.
 
 ## REQ-RUN-0503: A generated project is green with no edits
 
-**Status:** Active  
+**Status:** Active
 
 ### Requirement Statement
 
@@ -2600,7 +2600,7 @@ workflow of [REQ-RUN-0701](requirements.md); no separate CI job is required.
 
 ## REQ-RUN-0601: A Wyvern wizard built by copy and edit
 
-**Status:** Active  
+**Status:** Active
 
 ### Requirement Statement
 
@@ -2662,7 +2662,7 @@ has to be deleted from a generated project after rendering.
 
 ## REQ-RUN-0602: Driver entry modes: wizard, `--prefill`, `--var-file`
 
-**Status:** Active  
+**Status:** Active
 
 ### Requirement Statement
 
@@ -2748,7 +2748,7 @@ was given and prints a canned finished-wizard result.
 
 ## REQ-RUN-0603: Wizard output equals the equivalent answers fixture
 
-**Status:** Active  
+**Status:** Active
 
 ### Requirement Statement
 
@@ -2808,11 +2808,11 @@ the template, the driver or CI.
 
 ## REQ-RUN-0707: Error details never carry secret values
 
-**Status:** Active  
-**Version:** 0.1.0  
-**Created:** 2026-12-27  
-**Last Updated:** 2026-12-27  
-**Owner:** Rand  
+**Status:** Active
+**Version:** 0.1.0
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
+**Owner:** Rand
 
 ### Requirement Statement
 
@@ -2845,11 +2845,11 @@ Source: owner decision ANC-006 (Rand, 2026-12-27, docs/plans/phase-m/anchors.jso
 
 ## REQ-RUN-0708: sc-error dependency has a minimum version and no upper bound
 
-**Status:** Active  
-**Version:** 0.1.0  
-**Created:** 2026-12-27  
-**Last Updated:** 2026-12-27  
-**Owner:** Rand  
+**Status:** Active
+**Version:** 0.1.0
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
+**Owner:** Rand
 
 ### Requirement Statement
 
@@ -2880,11 +2880,11 @@ The owner chose a minimum version of 0.2.0 with no upper bound (ANC-004, 2026-12
 
 ## REQ-RUN-0709: Generated CLI maps failures through sc-error-cli
 
-**Status:** Active  
-**Version:** 0.1.0  
-**Created:** 2026-12-27  
-**Last Updated:** 2026-12-27  
-**Owner:** pyr  
+**Status:** Active
+**Version:** 0.1.0
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
+**Owner:** pyr
 
 ### Requirement Statement
 
@@ -2925,11 +2925,11 @@ wrapper. One exit-code mapping and one stderr rendering, owned by sc-error-cli
 
 ## REQ-RUN-0713: Generated project crates use sc-error directly
 
-**Status:** Active  
-**Version:** 0.2.0  
-**Created:** 2026-12-27  
-**Last Updated:** 2026-12-27  
-**Owner:** Rand  
+**Status:** Active
+**Version:** 0.2.0
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
+**Owner:** Rand
 
 ### Requirement Statement
 
@@ -2970,11 +2970,11 @@ The goal of sc-error is to "simplify error passing between crates", and the owne
 
 ## REQ-RUN-0714: Each published crate's error codes are documented for consumers
 
-**Status:** Active  
-**Version:** 0.1.0  
-**Created:** 2026-12-27  
-**Last Updated:** 2026-12-27  
-**Owner:** Rand  
+**Status:** Active
+**Version:** 0.1.0
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
+**Owner:** Rand
 
 ### Requirement Statement
 
@@ -3005,11 +3005,11 @@ A consumer that branches on an error code needs the list of codes each crate can
 
 ## REQ-RUN-0715: Upgrade notes for the sc-error/1 wire change
 
-**Status:** Active  
-**Version:** 0.1.0  
-**Created:** 2026-12-27  
-**Last Updated:** 2026-12-27  
-**Owner:** Rand  
+**Status:** Active
+**Version:** 0.1.0
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
+**Owner:** Rand
 
 ### Requirement Statement
 
@@ -3043,8 +3043,8 @@ Replacing `OpError` with the sc-error/1 document is a breaking change for every 
 
 ## NFR-RUN-0001: A CLI never links server-side dependencies
 
-**Status:** Active  
-**Version:** 0.1.0  
+**Status:** Active
+**Version:** 0.1.0
 
 ### Requirement Statement
 
@@ -3089,7 +3089,7 @@ workspace-wide build is exempt: under `cargo build --workspace` the CLI graph
 may contain `axum`, `rmcp`, and `sqlx` because cargo unifies the `server`
 feature. Splitting `sc-transport` and `sc-command` into client and server
 crates is rejected for v0.1. a-5 does not run that command. The measurement
-is the sprint a-1 evidence record in `docs/architecture.md`.  
+is the sprint a-1 evidence record in `docs/architecture.md`.
 Open question: the recipe or command by which a generated project builds and
 releases its `cli` binary (so that it is built with `-p`) is not decided. The
 public recipes of the sc-lint 0.8.4 install do not include a build recipe.
@@ -3143,7 +3143,7 @@ projection edges, never shared CLI defaults.
 try_log admission, which has no capacity wait/sink I/O but takes internal locks.
 This is not a wait-free guarantee; all other request-path rules below apply.
 
-**Status:** Active  
+**Status:** Active
 
 ### Requirement Statement
 
@@ -3222,7 +3222,7 @@ the symptom (latency spikes under load) is hard to trace back to its cause.
 
 ## NFR-RUN-0004: Requirements must mean less code
 
-**Status:** Active  
+**Status:** Active
 
 ### Requirement Statement
 
@@ -3268,7 +3268,7 @@ item and [NFR-RUN-0003](requirements.md) as its enforcement.
 
 ## NFR-RUN-0005: Isolated, parallel tests; no fixed paths
 
-**Status:** Active  
+**Status:** Active
 
 ### Requirement Statement
 
@@ -3330,7 +3330,7 @@ the easy path and test suites stay parallel and fast.
 
 ## NFR-RUN-0006: The template carries no lint knowledge
 
-**Status:** Active  
+**Status:** Active
 **Version:** 1.3.0
 **Last Updated:** 2026-12-24
 
@@ -3398,7 +3398,7 @@ rule changes from sc-lint and nothing in this repository changes.
 
 ## NFR-RUN-0007: rmcp is pinned to a minor version
 
-**Status:** Active  
+**Status:** Active
 
 ### Requirement Statement
 
@@ -3443,7 +3443,7 @@ A pin turns every upgrade into a reviewed change that CI has tested.
 
 ## NFR-RUN-0008: Source file length limit (enforced by sc-lint)
 
-**Status:** Active  
+**Status:** Active
 
 ### Requirement Statement
 
@@ -3468,10 +3468,10 @@ program of its own for this rule
 
 The sc-lint 0.8.4 key is `[line_counts] max_production_lines = 1000` in
 `sc-lint.toml`. `just lint` runs `sc-lint lint line-counts --config sc-lint.toml`.
-The `template/**/*.rs` half of this limit stays with a later sprint.  
+The `template/**/*.rs` half of this limit stays with a later sprint.
 **OPEN:** whether the limit also applies to non-Rust source (for example
 `scripts/new_project.py` and the wizard's HTML and JavaScript) is not
-decided; it follows what the `sc-lint` rule covers.  
+decided; it follows what the `sc-lint` rule covers.
 **OPEN:** whether a Rust file that holds only a `#[cfg(test)]` module inside
 `src/` counts as a test file is not decided; it follows what the `sc-lint`
 rule does.

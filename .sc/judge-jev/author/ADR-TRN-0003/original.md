@@ -1,12 +1,12 @@
 ## ADR-TRN-0003: Response types and `OpError` mapping belong to the caller
 
-**Status:** Active  
-**Version:** 1.0.0  
-**Decision Date:** 2026-09-19  
+**Status:** Active
+**Version:** 1.0.0
+**Decision Date:** 2026-09-19
 Amended: 2026-10-23 by sprint a-3. `DaemonNotRunning` carries `code`,
 the endpoint, and the cause. Sprint a-1 (2026-10-24,
 [ADR-RUN-0004](../architecture.md)) kept the code a `&'static str`.
-Source: decided in this document; applies repo [ADR-RUN-0003](../architecture.md)  
+Source: decided in this document; applies repo [ADR-RUN-0003](../architecture.md)
 
 ### Context
 
@@ -89,4 +89,3 @@ inspection criterion of [REQ-TRN-0005](requirements.md).
 - [NFR-TRN-0003](requirements.md)
 
 ---
-

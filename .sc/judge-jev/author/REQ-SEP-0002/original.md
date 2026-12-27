@@ -1,7 +1,7 @@
 ## REQ-SEP-0002: Frozen Python value class `ScError`
 
-**Status:** Active  
-**Version:** 1.0.0  
+**Status:** Active
+**Version:** 1.0.0
 
 ### Requirement Statement
 

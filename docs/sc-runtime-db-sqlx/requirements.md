@@ -52,9 +52,9 @@ Postgres and MySQL are where sqlx is used (PRD-STO-2). One crate with a feature 
 ## REQ-DBSX-0002: The sqlx adapter uses a connection pool
 
 **Status:** Proposed  
-**Version:** 1.0.0  
+**Version:** 1.0.0
 **Created:** 2026-12-02  
-**Last Updated:** 2026-12-27  
+**Last Updated:** 2026-12-27
 **Owner:** sc-runtime maintainers  
 
 ### Requirement Statement
@@ -91,11 +91,11 @@ Postgres and MySQL run concurrent writers in the server, so a pool is the direct
 
 ## REQ-DBSX-0006: The sqlx adapter retries a serialization conflict at most five attempts
 
-**Status:** Proposed  
-**Version:** 1.0.0  
-**Created:** 2026-12-27  
-**Last Updated:** 2026-12-27  
-**Owner:** sc-runtime maintainers  
+**Status:** Proposed
+**Version:** 1.0.0
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
+**Owner:** sc-runtime maintainers
 
 ### Requirement Statement
 
@@ -126,11 +126,11 @@ A serializable transaction can fail only because another writer ran at the same 
 
 ## REQ-DBSX-0007: A sqlx operation that reaches the pool deadline returns a retryable error
 
-**Status:** Proposed  
-**Version:** 1.0.0  
-**Created:** 2026-12-27  
-**Last Updated:** 2026-12-27  
-**Owner:** sc-runtime maintainers  
+**Status:** Proposed
+**Version:** 1.0.0
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
+**Owner:** sc-runtime maintainers
 
 ### Requirement Statement
 

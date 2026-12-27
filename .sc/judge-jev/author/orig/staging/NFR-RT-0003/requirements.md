@@ -1,16 +1,16 @@
 # Requirement: Allowed dependencies of the `sc-runtime` crate
 
-**Status:** Active  
-**Version:** 1.3.0  
-**Created:** 2026-09-19  
-**Last Updated:** 2026-12-27  
-**Owner:** Rand Lee  
+**Status:** Active
+**Version:** 1.3.0
+**Created:** 2026-09-19
+**Last Updated:** 2026-12-27
+**Owner:** Rand Lee
 
 ---
 
 ## NFR-RT-0003: Allowed dependencies of the `sc-runtime` crate
 
-**Status:** Active  
+**Status:** Active
 
 ### Requirement Statement
 

@@ -1,16 +1,16 @@
 # Requirement: Repository layout: one workspace and its library crates
 
-**Status:** Active  
+**Status:** Active
 **Version:** 0.6.0
-**Created:** 2026-09-19  
+**Created:** 2026-09-19
 **Last Updated:** 2026-12-27
-**Owner:** Rand Lee  
+**Owner:** Rand Lee
 
 ---
 
 ## REQ-RUN-0001: Repository layout: one workspace and its library crates
 
-**Status:** Active  
+**Status:** Active
 
 ### Requirement Statement
 

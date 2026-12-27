@@ -1,9 +1,9 @@
 # Requirement: `run()` returns `sc_error::Error` with a `RuntimeError` code
 
 **Status:** Active  
-**Version:** 2.3.0  
+**Version:** 2.3.0
 **Created:** 2026-09-19  
-**Last Updated:** 2026-12-27  
+**Last Updated:** 2026-12-27
 **Owner:** Rand Lee  
 
 ---

@@ -1,16 +1,16 @@
 # Requirement: Template CI: crates resolved from the checkout under test
 
-**Status:** Active  
+**Status:** Active
 **Version:** 1.3.0
-**Created:** 2026-12-19  
+**Created:** 2026-12-19
 **Last Updated:** 2026-12-27
-**Owner:** Rand Lee  
+**Owner:** Rand Lee
 
 ---
 
 ## REQ-RUN-0369: Template CI: crates resolved from the checkout under test
 
-**Status:** Active  
+**Status:** Active
 
 ### Requirement Statement
 

@@ -1,16 +1,16 @@
 # Requirement: Every documented item of a generated project carries a description
 
-**Status:** Proposed  
-**Version:** 1.0.0  
-**Created:** 2026-12-19  
-**Last Updated:** 2026-12-19  
-**Owner:** Rand Lee  
+**Status:** Proposed
+**Version:** 1.0.0
+**Created:** 2026-12-19
+**Last Updated:** 2026-12-19
+**Owner:** Rand Lee
 
 ---
 
 ## REQ-RUN-0344: Every documented item of a generated project carries a description
 
-**Status:** Proposed  
+**Status:** Proposed
 
 ### Requirement Statement
 

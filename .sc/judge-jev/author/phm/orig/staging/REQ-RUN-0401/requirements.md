@@ -1,16 +1,16 @@
 # Requirement: Options contract `wizard/answers.schema.json`
 
-**Status:** Active  
-**Version:** 0.4.0  
-**Created:** 2026-09-19  
-**Last Updated:** 2026-12-19  
-**Owner:** Rand Lee  
+**Status:** Active
+**Version:** 0.4.0
+**Created:** 2026-09-19
+**Last Updated:** 2026-12-19
+**Owner:** Rand Lee
 
 ---
 
 ## REQ-RUN-0401: Options contract `wizard/answers.schema.json`
 
-**Status:** Active  
+**Status:** Active
 
 ### Requirement Statement
 
@@ -27,8 +27,8 @@ REQ-RUN-0363 (the driver reads the schema), REQ-RUN-0364 (what the schema
 states for each option), REQ-RUN-0365 (conditional requirements), REQ-RUN-0366
 (the v0.1 option set) and REQ-RUN-0367 (the licence option).
 
-The schema version is `x-schema-version`, an integer at the root of the schema, bumped when a breaking option change ships ([ADR-RUN-0401](architecture.md)).  
-OPEN: the JSON Schema draft (the `$schema` value) is not decided.  
+The schema version is `x-schema-version`, an integer at the root of the schema, bumped when a breaking option change ships ([ADR-RUN-0401](architecture.md)).
+OPEN: the JSON Schema draft (the `$schema` value) is not decided.
 OPEN: the language and test runner of `tests/unit/` are not decided (the
 driver is Python).
 

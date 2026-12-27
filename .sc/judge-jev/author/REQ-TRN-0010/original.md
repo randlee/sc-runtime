@@ -1,10 +1,10 @@
 ## REQ-TRN-0010: `sc-transport` independent of response types
 
-**Status:** Active  
-**Version:** 1.0.0  
-**Created:** 2026-12-20  
-**Last Updated:** 2026-12-20  
-**Owner:** sc-runtime maintainers  
+**Status:** Active
+**Version:** 1.0.0
+**Created:** 2026-12-20
+**Last Updated:** 2026-12-20
+**Owner:** sc-runtime maintainers
 
 ### Requirement Statement
 
@@ -37,4 +37,3 @@ independent so either can be used alone ([ADR-TRN-0003](architecture.md)).
 - [REQ-TRN-0009](requirements.md)
 
 ---
-

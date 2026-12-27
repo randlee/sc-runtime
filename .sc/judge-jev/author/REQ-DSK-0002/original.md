@@ -1,8 +1,8 @@
 ## REQ-DSK-0002: Desktop shell passes through the host's error and reports bridge-detected failures and a timed-out `call` with their own codes
 
-**Status:** Proposed  
-**Version:** 1.6.0  
-**Last Updated:** 2026-12-27  
+**Status:** Proposed
+**Version:** 1.6.0
+**Last Updated:** 2026-12-27
 
 ### Requirement Statement
 
@@ -65,4 +65,3 @@ A panicked host is a failure only the bridge can see, so it is reported as `DESK
 - [REQ-DSK-0006](#req-dsk-0006-desktop-shell-aborts-a-host-task-that-misses-the-stop-deadline) (the stop-deadline abort, the third `DESKTOP.HOST_FAILED` case; split from this record, which holds four MUST statements)
 
 ---
-

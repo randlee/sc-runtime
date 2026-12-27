@@ -1,16 +1,16 @@
 # Requirement: Boundary manifests exist for every crate and record its facade and edges
 
-**Status:** Active  
-**Version:** 1.0.0  
-**Created:** 2026-12-19  
-**Last Updated:** 2026-12-19  
-**Owner:** Rand Lee  
+**Status:** Active
+**Version:** 1.0.0
+**Created:** 2026-12-19
+**Last Updated:** 2026-12-19
+**Owner:** Rand Lee
 
 ---
 
 ## REQ-RUN-0381: Boundary manifests exist for every crate and record its facade and edges
 
-**Status:** Active  
+**Status:** Active
 
 ### Requirement Statement
 

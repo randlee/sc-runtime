@@ -1,16 +1,16 @@
 # Requirement: Repository layout: root paths outside the workspace
 
-**Status:** Active  
-**Version:** 1.0.0  
-**Created:** 2026-09-19  
-**Last Updated:** 2026-12-19  
-**Owner:** Rand Lee  
+**Status:** Active
+**Version:** 1.0.0
+**Created:** 2026-09-19
+**Last Updated:** 2026-12-19
+**Owner:** Rand Lee
 
 ---
 
 ## REQ-RUN-0375: Repository layout: root paths outside the workspace
 
-**Status:** Active  
+**Status:** Active
 
 ### Requirement Statement
 

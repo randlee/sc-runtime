@@ -1,10 +1,10 @@
 # sc-runtime Architecture
 
-**ID Range:** ADR-RUN-0001 through ADR-RUN-0402  
-**Status:** Draft  
-**Created:** 2026-09-19  
-**Last Updated:** 2026-11-29  
-**Owner:** sc-runtime maintainers  
+**ID Range:** ADR-RUN-0001 through ADR-RUN-0402
+**Status:** Draft
+**Created:** 2026-09-19
+**Last Updated:** 2026-11-29
+**Owner:** sc-runtime maintainers
 
 ---
 
@@ -234,8 +234,8 @@ ADR-RUN-0203 and ADR-RUN-0402 `Active`.
 
 ## ADR-RUN-0017: Initial release observability shim
 
-**Status:** Active  
-**Version:** 0.1.0  
+**Status:** Active
+**Version:** 0.1.0
 **Decision Date:** 2026-10-31
 
 ### Context
@@ -324,9 +324,9 @@ This documentation amendment claims no implementation, QA or publication pass.
 
 ## ADR-RUN-0001: Framework instantiates, project wires; no command registry
 
-**Status:** Active  
+**Status:** Active
 **Version:** 1.4.0
-**Decision Date:** 2026-09-19  
+**Decision Date:** 2026-09-19
 
 ### Context
 
@@ -441,12 +441,12 @@ crate's exported items a visible manifest change for that review.
 
 ## ADR-RUN-0028: `Daemon::builder()` is the single assembly point
 
-**Status:** Active  
-**Version:** 1.1.0  
-**Created:** 2026-12-20  
-**Last Updated:** 2026-12-20  
-**Owner:** sc-runtime maintainers  
-**Decision Date:** 2026-09-19  
+**Status:** Active
+**Version:** 1.1.0
+**Created:** 2026-12-20
+**Last Updated:** 2026-12-20
+**Owner:** sc-runtime maintainers
+**Decision Date:** 2026-09-19
 
 ### Context
 
@@ -521,9 +521,9 @@ Negative: the project cannot change the assembly order, and v0.1 serves one
 
 ## ADR-RUN-0002: Thin template; crates published and named by version
 
-**Status:** Active  
-**Version:** 1.1.0  
-**Decision Date:** 2026-09-19  
+**Status:** Active
+**Version:** 1.1.0
+**Decision Date:** 2026-09-19
 
 ### Context
 
@@ -594,9 +594,9 @@ own).
 
 ## ADR-RUN-0031: Template in the same repository; generated manifests name crates by version
 
-**Status:** Active  
-**Version:** 1.0.0  
-**Decision Date:** 2026-09-19  
+**Status:** Active
+**Version:** 1.0.0
+**Decision Date:** 2026-09-19
 
 ### Context
 
@@ -667,9 +667,9 @@ for these crates); the fixture matrix ([REQ-RUN-0701](requirements.md)).
 
 ## ADR-RUN-0032: Placement rule for new code: crate or template
 
-**Status:** Active  
-**Version:** 1.0.0  
-**Decision Date:** 2026-09-19  
+**Status:** Active
+**Version:** 1.0.0
+**Decision Date:** 2026-09-19
 
 ### Context
 
@@ -720,9 +720,9 @@ Enforced by: `arch-qa` review of the sprint document for point 6.
 
 ## ADR-RUN-0033: Release workflows are sc-publish kit output
 
-**Status:** Active  
-**Version:** 1.0.0  
-**Decision Date:** 2026-10-24  
+**Status:** Active
+**Version:** 1.0.0
+**Decision Date:** 2026-10-24
 
 ### Context
 
@@ -976,11 +976,11 @@ The owner's recut 2 (Rand, 2026-12-24): "you only need to define the calling api
 
 ## ADR-RUN-0003: Crate dependency graph and the `server` cargo feature
 
-**Status:** Active  
+**Status:** Active
 **Version:** 0.7.1
 **Last Updated:** 2026-12-27
-**Decision Date:** 2026-09-19  
-Source: sc-runtime design, 2026-09-19: independent crates stated by the owner; the `sc-runtime-desktop` row is the owner's decision of 2026-12-19 ("new desktop crate adr approved", plan phase-j P8 and section 2); the `server` feature is stated in the design's repository layout. That the feature is off by default, the forbidden-edge lists, the testing rule in point 7 and the build-selection scope in point 8 are decided in this document  
+**Decision Date:** 2026-09-19
+Source: sc-runtime design, 2026-09-19: independent crates stated by the owner; the `sc-runtime-desktop` row is the owner's decision of 2026-12-19 ("new desktop crate adr approved", plan phase-j P8 and section 2); the `server` feature is stated in the design's repository layout. That the feature is off by default, the forbidden-edge lists, the testing rule in point 7 and the build-selection scope in point 8 are decided in this document
 
 ### Context
 
@@ -1175,11 +1175,11 @@ enforced by the `just test` recipe ([REQ-RUN-0004](requirements.md)).
 
 ## ADR-RUN-0004: `sc-observability` is initialised by the project, not wrapped
 
-**Status:** Active  
+**Status:** Active
 **Version:** 1.3.1
 **Created:** 2026-09-19
 **Last Updated:** 2026-12-27
-**Decision Date:** 2026-09-19  
+**Decision Date:** 2026-09-19
 
 ### Context
 
@@ -1285,10 +1285,10 @@ for the order in point 4.
 
 ## ADR-RUN-0005: Lint and `just` infrastructure belong to sc-lint
 
-**Status:** Active  
+**Status:** Active
 **Version:** 1.3.0
 **Last Updated:** 2026-12-24
-**Decision Date:** 2026-09-19  
+**Decision Date:** 2026-09-19
 
 ### Context
 
@@ -1446,9 +1446,9 @@ configuration, Justfile, and policy were unchanged.
 
 ## ADR-RUN-0029: This repository's own crates are linted by the standard sc-lint setup
 
-**Status:** Active  
-**Version:** 1.0.0  
-**Decision Date:** 2026-09-19  
+**Status:** Active
+**Version:** 1.0.0
+**Decision Date:** 2026-09-19
 
 ### Context
 
@@ -1511,10 +1511,10 @@ Enforced by: `req-qa` on [REQ-RUN-0005](requirements.md), and
 
 ## ADR-RUN-0006: Library errors are typed values; no public panics
 
-**Status:** Active  
-**Version:** 1.4.0  
-**Last Updated:** 2026-12-27  
-**Decision Date:** 2026-09-19  
+**Status:** Active
+**Version:** 1.4.0
+**Last Updated:** 2026-12-27
+**Decision Date:** 2026-09-19
 
 ### Context
 
@@ -1694,9 +1694,9 @@ constructs of point 3 reachable from public functions.
 
 ## ADR-RUN-0007: Async end to end on Tokio; `sc-config` is synchronous
 
-**Status:** Active  
-**Decision Date:** 2026-09-19  
-**Source:** sc-runtime design, 2026-09-19: "everything is async end to end: handler, service function, sqlx pool" stated by the owner and carried unchanged from the earlier SC scaffold decisions; the synchronous `sc-config` follows from the design's dependency list for that crate. Point 4 (library crates, and what is outside the request path) is decided in this document; not stated by the sc-runtime design  
+**Status:** Active
+**Decision Date:** 2026-09-19
+**Source:** sc-runtime design, 2026-09-19: "everything is async end to end: handler, service function, sqlx pool" stated by the owner and carried unchanged from the earlier SC scaffold decisions; the synchronous `sc-config` follows from the design's dependency list for that crate. Point 4 (library crates, and what is outside the request path) is decided in this document; not stated by the sc-runtime design
 
 ### Context
 
@@ -1788,9 +1788,9 @@ criterion for the request paths of `crates/sc-transport` and
 
 ## ADR-RUN-0008: Requirements must mean less code; prefer standard designs
 
-**Status:** Active  
-**Decision Date:** 2026-09-19  
-**Source:** sc-runtime design, 2026-09-19: stated by the owner as the design's third principle ("standardise below the application layer, with general code, not extra requirements") and as "prefer standard designs over hand-rolled pieces"  
+**Status:** Active
+**Decision Date:** 2026-09-19
+**Source:** sc-runtime design, 2026-09-19: stated by the owner as the design's third principle ("standardise below the application layer, with general code, not extra requirements") and as "prefer standard designs over hand-rolled pieces"
 
 ### Context
 
@@ -1855,9 +1855,9 @@ saves a project from writing); [NFR-RUN-0003](requirements.md), by its `proc-mac
 
 ## ADR-RUN-0009: Daemon-process tests run in a virtual machine; no test daemon
 
-**Status:** Active  
-**Decision Date:** 2026-09-20  
-**Source:** decided by the owner on 2026-09-20, from experience in another SC project; not stated in the sc-runtime design  
+**Status:** Active
+**Decision Date:** 2026-09-20
+**Source:** decided by the owner on 2026-09-20, from experience in another SC project; not stated in the sc-runtime design
 
 ### Context
 
@@ -1967,10 +1967,10 @@ new crate, binary or feature whose purpose is testing the daemon.
 
 ## ADR-RUN-0010: Two AppName newtypes; no runtime name
 
-**Status:** Active  
-**Version:** 1.1.0  
-**Last Updated:** 2026-12-27  
-**Decision Date:** 2026-10-24  
+**Status:** Active
+**Version:** 1.1.0
+**Last Updated:** 2026-12-27
+**Decision Date:** 2026-10-24
 
 ### Related Documents
 
@@ -2084,10 +2084,10 @@ The two identities stay crate-local.
 
 ## ADR-RUN-0201: Daemon owns the database; all clients use HTTP
 
-**Status:** Active  
-**Version:** 1.1.0  
-**Last Updated:** 2026-12-27  
-**Decision Date:** 2026-09-19  
+**Status:** Active
+**Version:** 1.1.0
+**Last Updated:** 2026-12-27
+**Decision Date:** 2026-09-19
 
 ### Context
 
@@ -2193,10 +2193,10 @@ test in [REQ-RT-0002](sc-runtime/requirements.md).
 
 ## ADR-RUN-0202: One Axum router carries REST, OpenAPI and MCP
 
-**Status:** Active  
-**Version:** 1.2.0  
-**Last Updated:** 2026-12-27  
-**Decision Date:** 2026-09-19  
+**Status:** Active
+**Version:** 1.2.0
+**Last Updated:** 2026-12-27
+**Decision Date:** 2026-09-19
 
 ### Context
 
@@ -2303,9 +2303,9 @@ prior `initialize` and no session header succeeds); the one-listener test of
 
 ## ADR-RUN-0030: rmcp is pinned to a minor version, and `mcpkit-axum` and `aide` are not used
 
-**Status:** Active  
-**Version:** 1.0.0  
-**Decision Date:** 2026-09-19  
+**Status:** Active
+**Version:** 1.0.0
+**Decision Date:** 2026-09-19
 
 ### Context
 
@@ -2384,11 +2384,11 @@ schemas in place of the typed library-native projections. Amended 2026-12-27
 (owner, phase-m, ANC-003): `OpError` and `ErrorKind` are removed; the
 envelope's `error` is the sc-error/1 document.
 
-**Status:** Active  
-**Version:** 1.2.0  
-**Decision Date:** 2026-09-19  
-Source: sc-runtime design, 2026-09-19: both facts are marked by the design as unverified and to be confirmed by the spike before anything relies on them. Split out of ADR-RUN-0202 and ADR-RUN-0302 so that those two hold only accepted decisions  
-Acceptance: made Active, or amended, by sprint a-1  
+**Status:** Active
+**Version:** 1.2.0
+**Decision Date:** 2026-09-19
+Source: sc-runtime design, 2026-09-19: both facts are marked by the design as unverified and to be confirmed by the spike before anything relies on them. Split out of ADR-RUN-0202 and ADR-RUN-0302 so that those two hold only accepted decisions
+Acceptance: made Active, or amended, by sprint a-1
 Amended: 2026-12-20 by the owner (Rand, run-phase-j.116): the frozen matrix's rmcp entry moves from 3.8/3.9 to the 3.13 series
 
 #### Phase C frozen runtime matrix (queried 2026-11-04)
@@ -2550,9 +2550,9 @@ structs.
 ## ADR-RUN-0204: The CLI auto-starts the daemon, launched as launchd would
 
 **Status:** Deferred — post-core application layer
-**Decision Date:** 2026-09-20  
-**Source:** decided by the owner on 2026-09-20. The sc-runtime design, 2026-09-19, records report-only as the default and lists auto-start as undecided; this ADR replaces that default  
-**Amends:** [ADR-RUN-0201](architecture.md) point 6 (the CLI never starts the daemon)  
+**Decision Date:** 2026-09-20
+**Source:** decided by the owner on 2026-09-20. The sc-runtime design, 2026-09-19, records report-only as the default and lists auto-start as undecided; this ADR replaces that default
+**Amends:** [ADR-RUN-0201](architecture.md) point 6 (the CLI never starts the daemon)
 
 **Disposition Date:** 2026-09-21
 **Disposition:** The owner-directed Phase A recut restores report-only as the
@@ -2620,16 +2620,16 @@ session from the CLI.
 **OPEN:** what auto-start does when the CLI's resolved endpoint or instance
 root is not the default is undecided: pass the values explicitly (the
 exception in point 2), or auto-start only for the default endpoint and report
-`DAEMON.NOT_RUNNING` when an override is in effect.  
+`DAEMON.NOT_RUNNING` when an override is in effect.
 **OPEN:** the carrier for the explicit values of point 4 (daemon command-line
-arguments, or a configuration value and where it is stored) is undecided.  
+arguments, or a configuration value and where it is stored) is undecided.
 **OPEN:** the launch mechanism is undecided: ask launchd to start the
 registered job, or spawn directly with a constructed clean launch. A job
 started from its registered definition takes no per-invocation values, so
-that mechanism cannot satisfy point 4 on its own.  
+that mechanism cannot satisfy point 4 on its own.
 **OPEN:** the Linux and Windows equivalents, whether the template ships the
 service definitions, how auto-start is disabled, and the wait bound are
-undecided.  
+undecided.
 **OPEN:** which crate holds the auto-start code is undecided. The generated
 `cli` crate conflicts with nothing but cannot be upgraded after generation;
 `sc-transport` requires narrowing its crate-wide ban on process spawning
@@ -2686,10 +2686,10 @@ process spawn that inherits the caller's environment.
 
 ## ADR-RUN-0307: write_rows upserts one row identity
 
-**Status:** Active  
-**Decision Date:** 2026-10-27  
-**Source:** arch-qa ARCH-002, 2026-10-27. The upsert contract is recorded here so the earlier sentence stays intact.  
-**Amends:** [ADR-RUN-0301](architecture.md) point 2  
+**Status:** Active
+**Decision Date:** 2026-10-27
+**Source:** arch-qa ARCH-002, 2026-10-27. The upsert contract is recorded here so the earlier sentence stays intact.
+**Amends:** [ADR-RUN-0301](architecture.md) point 2
 
 ### Context
 
@@ -2784,9 +2784,9 @@ Positive: every consumer repository gets the same generated implementation of th
 
 ## ADR-RUN-0302: One shared `api-types` struct; no generated Rust client
 
-**Status:** Active  
-**Decision Date:** 2026-09-19  
-**Source:** sc-runtime design, 2026-09-19: design recommendations accepted for sprint planning; the allowance for differing edge shapes was stated by the owner. The clause that one struct carries both schema derives and is the rmcp `Parameters<T>` input is unverified and is held in ADR-RUN-0203  
+**Status:** Active
+**Decision Date:** 2026-09-19
+**Source:** sc-runtime design, 2026-09-19: design recommendations accepted for sprint planning; the allowance for differing edge shapes was stated by the owner. The clause that one struct carries both schema derives and is the rmcp `Parameters<T>` input is unverified and is held in ADR-RUN-0203
 
 ### Context
 
@@ -2853,14 +2853,14 @@ built from the one `api-types` struct; for point 4, inspection of the rendered
 
 ## ADR-RUN-0303: Crate graph of the generated workspace
 
-**Status:** Active  
+**Status:** Active
 **Version:** 0.13.0
 **Created:** 2026-09-19
 **Last Updated:** 2026-12-27
 **Owner:** Rand Lee
-**Decision Date:** 2026-09-19  
+**Decision Date:** 2026-09-19
 Amended: 2026-10-25 by [ADR-RUN-0305](architecture.md), [REQ-RUN-0329](requirements.md), and [REQ-RUN-0330](requirements.md); 2026-12-19 by the owner's decision "new desktop crate adr approved" (plan phase-j P8, P10 and section 2: the `desktop` crate and the bridge parity test); 2026-12-23 in phase-l (architect ruling R13: the `sc-script` edges of `service` and `daemon` under `script_endpoints`, and the `pyext` crate under `python_wheel`; point 2 aligned with ADR-RUN-0026 for the `store-sqlite` migrations edge); 2026-12-23 by the owner's ruling (pyr): the `daemon` row's conditional `sc-script` edge moved into its "MUST depend on" cell, matching the `service` row; the `service` row gains `sc-config` and `sc-observability-types` under `script_endpoints` (phase-l R17, REQ-SCR-0004); the edge owners named as REQ-RUN-0354 and REQ-RUN-0355 instead of REQ-RUN-0301 (owner ruling, pyr); 2026-12-24 in phase-l (architect rulings pyr, plan gate run-phase-l.48 and task run-phase-l.66: the Python connection is a second path to SQL; the template wires it read-only only; `pyext`, `python_wheel` and maturin deferred)
-Source: sc-runtime design, 2026-09-19: the generated-project crate table is a design recommendation accepted for sprint planning. The edges to `sc-command`, the edge `daemon` -> `api-types` and the location of `Stores` are not in that table; they follow necessarily from the design's own code for a service function, a REST handler and an MCP tool, as stated in each point  
+Source: sc-runtime design, 2026-09-19: the generated-project crate table is a design recommendation accepted for sprint planning. The edges to `sc-command`, the edge `daemon` -> `api-types` and the location of `Stores` are not in that table; they follow necessarily from the design's own code for a service function, a REST handler and an MCP tool, as stated in each point
 
 The crate names in this ADR are the roles, which are also the workspace dependency keys. The published package name is the project name, a hyphen, and the role; the `[lib]` name is `<project>_<role>` with hyphens turned into underscores ([ADR-RUN-0305](architecture.md) point 12). `<project>-schema` holds the table description and the row structs. `<project>-api-types` holds non-database types. Amended 2026-12-25 (issue #533, owner-backed ruling pyr, run-phase-l.waves-wave_1.rn). The adaptor depends on `<project>-schema` and on the store crates whose rows it moves. `service` depends on the adaptor. `daemon` and `cli` do not.
 
@@ -3023,8 +3023,8 @@ crate name followed by a space; `arch-qa` review of `template/` for point 3.
 ## ADR-RUN-0304: CLI commands are two pure functions, tested without a daemon
 
 **Status:** Deferred — architecture reopened
-**Decision Date:** 2026-09-20  
-**Source:** direction given by the owner on 2026-09-20 (reduce the complexity of testing a CLI that posts and gets over HTTP; generated code with generated tests can be proven in a unit test without a daemon); the two-function shape is decided in this document and is pending the owner's confirmation  
+**Decision Date:** 2026-09-20
+**Source:** direction given by the owner on 2026-09-20 (reduce the complexity of testing a CLI that posts and gets over HTTP; generated code with generated tests can be proven in a unit test without a daemon); the two-function shape is decided in this document and is pending the owner's confirmation
 
 **Disposition Date:** 2026-09-21
 **Disposition:** The pending two-function shape is not part of Phase A. The
@@ -3118,9 +3118,9 @@ functions.
 
 ## ADR-RUN-0401: Generation pipeline and the `answers.schema.json` contract
 
-**Status:** Active  
-**Decision Date:** 2026-09-19  
-**Source:** sc-runtime design, 2026-09-19: the Wyvern wizard and the tool-per-job rule stated by the owner; the schema contract, rendering by `cargo-generate` and `sc-compose`, the Python driver and fixture-matrix CI are design recommendations accepted for sprint planning. The `cargo-generate` behaviour the design marks as unverified is held separately in ADR-RUN-0402  
+**Status:** Active
+**Decision Date:** 2026-09-19
+**Source:** sc-runtime design, 2026-09-19: the Wyvern wizard and the tool-per-job rule stated by the owner; the schema contract, rendering by `cargo-generate` and `sc-compose`, the Python driver and fixture-matrix CI are design recommendations accepted for sprint planning. The `cargo-generate` behaviour the design marks as unverified is held separately in ADR-RUN-0402
 
 ### Context
 
@@ -3428,8 +3428,8 @@ option excludes is absent from the rendered project) and of
 
 ## ADR-RUN-0011: No sleep or `block_on` on the hot path; no `Mutex` guard across `.await`
 
-**Status:** Active  
-**Decision Date:** 2026-10-25  
+**Status:** Active
+**Decision Date:** 2026-10-25
 **Source:** Owner, 2026-10-25. These crates run on macOS, Linux, and Windows, and some sit on a high-rate write path. The rusqlite writer drains with `yield_now` inside a 1 ms budget. [sc-lint#640](https://github.com/randlee/sc-lint/issues/640) asks `sc-lint-runtime` for the rules. sc-lint 0.8.0 does not have them.
 
 ### Context
@@ -3464,12 +3464,12 @@ Sprint `b-2` keeps the grep until sc-lint#640 lands, then deletes it and raises 
 
 ## ADR-RUN-0015: Benchmark campaigns in a controlled environment
 
-**Status:** Active  
-**Version:** 0.3.0  
-**Decision Date:** 2026-10-27  
-**Created:** 2026-10-27  
-**Last Updated:** 2026-12-08  
-**Owner:** arch-ai  
+**Status:** Active
+**Version:** 0.3.0
+**Decision Date:** 2026-10-27
+**Created:** 2026-10-27
+**Last Updated:** 2026-12-08
+**Owner:** arch-ai
 
 ### Context
 
@@ -3510,8 +3510,8 @@ Owner ruling: Owner, 2026-10-27. Sprint plan: [sprint-b-11-benchmark-monty-repor
 
 ## ADR-RUN-0306: General database commands ship on CLI, MCP, and HTTP
 
-**Status:** Active  
-**Decision Date:** 2026-10-25  
+**Status:** Active
+**Decision Date:** 2026-10-25
 **Source:** Owner, 2026-10-25, recorded as [REQ-RUN-0331](requirements.md).
 
 ### Decision
@@ -3532,10 +3532,10 @@ This section is the compatibility evidence for sprint a-1. The spike under
 and it does not start a test daemon.
 
 **Platform:** GitHub Actions ephemeral runner, `ubuntu-latest` (Linux). A
-developer host is not the acceptance environment.  
+developer host is not the acceptance environment.
 **Workflow:** `.github/workflows/phase-a-spike.yml`.
 It runs on pull requests, on pushes to `sprint/a-1-compatibility-spike` and
-`main`, and on `workflow_dispatch`.  
+`main`, and on `workflow_dispatch`.
 **Commands,** from `examples/spike`:
 
 ```text
@@ -3551,9 +3551,9 @@ The workflow installs Rust 1.99.0 with rustfmt and clippy, `pkg-config`,
 `sc-lint_0.8.0_x86_64-unknown-linux-gnu.tar.gz`). The boundary step fails
 when a case's `lint_exit` differs from the table below. That script is the
 child-process boundary proof; acceptance is this runner, not a developer
-host.  
-**Tools:** `sc-lint 0.8.0`, `sc-lint-boundary 0.8.0`, `cargo generate-generate 0.25.1`.  
-**Rust:** `rustc 1.99.0`.  
+host.
+**Tools:** `sc-lint 0.8.0`, `sc-lint-boundary 0.8.0`, `cargo generate-generate 0.25.1`.
+**Rust:** `rustc 1.99.0`.
 **Evidence:** acceptance is a green run of
 `.github/workflows/phase-a-spike.yml` on `ubuntu-latest` for the commit that
 contains this workflow. Version rows below are the lockfile resolutions the
@@ -3750,9 +3750,9 @@ no signing/approval gates, and no production dependency on sc-compose or ATM.
 
 ## ADR-RUN-0022: New designs start from ports and adapters with four added rules
 
-**Status:** Proposed  
-**Version:** 0.1.0  
-**Decision Date:** 2026-11-29  
+**Status:** Proposed
+**Version:** 0.1.0
+**Decision Date:** 2026-11-29
 
 ### Context
 
@@ -3828,12 +3828,12 @@ tool checks them.
 
 ## ADR-RUN-0024: sc-runtime 0.5.0 public API: traits and crate boundaries
 
-**Status:** Proposed  
-**Version:** 0.2.0  
-**Created:** 2026-12-05  
+**Status:** Proposed
+**Version:** 0.2.0
+**Created:** 2026-12-05
 **Last Updated:** 2026-12-27
-**Owner:** pyr  
-**Decision Date:** 2026-12-05  
+**Owner:** pyr
+**Decision Date:** 2026-12-05
 
 ### Context
 
@@ -3885,12 +3885,12 @@ Public items with no caller and no record add cost (arch-ai ruling 13:55), so ea
 
 ## ADR-RUN-0025: Invocation is a general crate; cron is a thin consumer
 
-**Status:** Active  
-**Version:** 0.2.0  
-**Created:** 2026-12-06  
-**Last Updated:** 2026-12-07  
-**Owner:** arch-ai  
-**Decision Date:** 2026-12-06  
+**Status:** Active
+**Version:** 0.2.0
+**Created:** 2026-12-06
+**Last Updated:** 2026-12-07
+**Owner:** arch-ai
+**Decision Date:** 2026-12-06
 
 ### Context
 
@@ -3940,4 +3940,3 @@ No 0.5 consumer needs compatibility.
 
 - Source: [the phase-h PRD](plans/phase-h/sc-cron-split-prd.md), revision 3, sections 2 and 4.
 - [REQ-INV-0001 to REQ-INV-0009](sc-invoke/requirements.md), [REQ-MINV-0001 to REQ-MINV-0005](monty-invoke/requirements.md), [REQ-CRON-0101 to REQ-CRON-0112](sc-cron/requirements.md).
-

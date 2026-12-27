@@ -1,16 +1,16 @@
 # Requirement: One operation, three surfaces, one service function
 
-**Status:** Active  
-**Version:** 1.2.0  
-**Created:** 2026-09-19  
-**Last Updated:** 2026-12-27  
-**Owner:** Rand Lee  
+**Status:** Active
+**Version:** 1.2.0
+**Created:** 2026-09-19
+**Last Updated:** 2026-12-27
+**Owner:** Rand Lee
 
 ---
 
 ## REQ-RUN-0201: One operation, three surfaces, one service function
 
-**Status:** Active  
+**Status:** Active
 
 ### Requirement Statement
 

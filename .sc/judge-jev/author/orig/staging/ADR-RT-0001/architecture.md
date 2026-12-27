@@ -1,11 +1,11 @@
 ## ADR-RT-0001: `DaemonBuilder` `run()` is assembly only, in a fixed order
 
-**Status:** Active  
-**Version:** 1.1.0  
-**Created:** 2026-09-19  
-**Last Updated:** 2026-12-19  
-**Owner:** Rand Lee  
-**Decision Date:** 2026-09-19  
+**Status:** Active
+**Version:** 1.1.0
+**Created:** 2026-09-19
+**Last Updated:** 2026-12-19
+**Owner:** Rand Lee
+**Decision Date:** 2026-09-19
 
 Phase C narrow public-surface reconciliation: NFR-RT-0001's closed table and
 rustdoc criterion include existing run_with_cleanup and the approved bound

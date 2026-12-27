@@ -1,8 +1,8 @@
 ## NFR-RUN-0001: A CLI never links server-side dependencies
 
-**Status:** Active  
-**Version:** 0.1.1  
-**Last Updated:** 2026-12-27  
+**Status:** Active
+**Version:** 0.1.1
+**Last Updated:** 2026-12-27
 
 ### Requirement Statement
 
@@ -49,7 +49,7 @@ workspace-wide build is exempt: under `cargo build --workspace` the CLI graph
 may contain `axum`, `rmcp`, and `sqlx` because cargo unifies the `server`
 feature. Splitting `sc-transport` and `sc-command` into client and server
 crates is rejected for v0.1. a-5 does not run that command. The measurement
-is the sprint a-1 evidence record in `docs/architecture.md`.  
+is the sprint a-1 evidence record in `docs/architecture.md`.
 Open question: the recipe or command by which a generated project builds and
 releases its `cli` binary (so that it is built with `-p`) is not decided. The
 public recipes of the sc-lint 0.8.4 install do not include a build recipe.

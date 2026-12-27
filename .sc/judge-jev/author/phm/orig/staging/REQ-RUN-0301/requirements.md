@@ -1,16 +1,16 @@
 # Requirement: Layout of the workspace rendered from `template/`
 
-**Status:** Active  
+**Status:** Active
 **Version:** 1.5.0
-**Created:** 2026-09-19  
+**Created:** 2026-09-19
 **Last Updated:** 2026-12-25
-**Owner:** Rand Lee  
+**Owner:** Rand Lee
 
 ---
 
 ## REQ-RUN-0301: Layout of the workspace rendered from `template/`
 
-**Status:** Active  
+**Status:** Active
 
 ### Requirement Statement
 

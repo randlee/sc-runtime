@@ -1,7 +1,7 @@
 ## REQ-UI-0001: One npm package holds the client port, the three adapters and the fake
 
-**Status:** Proposed  
-**Version:** 1.0.0  
+**Status:** Proposed
+**Version:** 1.0.0
 
 ### Requirement Statement
 

@@ -14,9 +14,9 @@ no-public-panics decision (point 3) is unchanged.
 records the fixed-literal Noop invariant, foreign EventError signature and
 application-only try_log unwind dispositions; all other panic/error rules below apply.
 
-**Status:** Active  
-**Decision Date:** 2026-09-19  
-**Source:** sc-runtime design, 2026-09-19: stated by the owner for `sc-config` only. The `sc-error` decision of points 1 and 6: owner (Rand), 2026-12-27, phase-m anchors ANC-001, ANC-002, ANC-004 and ANC-006 (docs/plans/phase-m/anchors.json). Extending the rule to `sc-transport`, `sc-command` and `sc-runtime`, the one-enum-per-crate rule and the banned-construct list are decided in this document  
+**Status:** Active
+**Decision Date:** 2026-09-19
+**Source:** sc-runtime design, 2026-09-19: stated by the owner for `sc-config` only. The `sc-error` decision of points 1 and 6: owner (Rand), 2026-12-27, phase-m anchors ANC-001, ANC-002, ANC-004 and ANC-006 (docs/plans/phase-m/anchors.json). Extending the rule to `sc-transport`, `sc-command` and `sc-runtime`, the one-enum-per-crate rule and the banned-construct list are decided in this document
 
 ### Context
 
@@ -146,4 +146,3 @@ constructs of point 3 reachable from public functions.
   question.
 
 ---
-

@@ -1,9 +1,9 @@
 # Requirement: Repository layout: root paths outside the workspace
 
 **Status:** Active  
-**Version:** 1.0.1  
+**Version:** 1.0.1
 **Created:** 2026-09-19  
-**Last Updated:** 2026-12-27  
+**Last Updated:** 2026-12-27
 **Owner:** Rand Lee  
 
 ---

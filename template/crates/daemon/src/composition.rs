@@ -304,13 +304,13 @@ fn load_config(
     environment: Vec<(std::ffi::OsString, std::ffi::OsString)>,
 ) -> Result<crate::AppConfig, StartupError> {
     let app = sc_config::AppName::new(crate::APP_NAME)
-        .map_err(|error| StartupError::new(error.code(), error.cause(), error.recovery()))?;
+        .map_err(|error| StartupError::new(error.code().wire(), &error, error.code().hint()))?;
     let config: crate::AppConfig = sc_config::Layers::new()
         .push(sc_config::FileSource::new(config_dir.join("default.json")))
         .push(sc_config::FileSource::new(config_dir.join("local.json")).optional())
         .push(sc_config::EnvSource::new(app.env_prefix(), environment))
         .load()
-        .map_err(|error| StartupError::new(error.code(), error.cause(), error.recovery()))?;
+        .map_err(|error| StartupError::new(error.code().wire(), &error, error.code().hint()))?;
     #[cfg(feature = "scripts")]
     let config = {
         let mut config = config;

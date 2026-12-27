@@ -1,16 +1,16 @@
 # Requirement: The generated OpenAPI document matches the wire
 
-**Status:** Proposed  
-**Version:** 1.0.0  
-**Created:** 2026-12-19  
-**Last Updated:** 2026-12-19  
-**Owner:** Rand Lee  
+**Status:** Proposed
+**Version:** 1.0.0
+**Created:** 2026-12-19
+**Last Updated:** 2026-12-19
+**Owner:** Rand Lee
 
 ---
 
 ## REQ-RUN-0338: The generated OpenAPI document matches the wire
 
-**Status:** Proposed  
+**Status:** Proposed
 
 ### Requirement Statement
 

@@ -1,9 +1,9 @@
 ## REQ-RT-0017: `run` stops at a failed start-up step
 
 **Status:** Active  
-**Version:** 1.1.0  
+**Version:** 1.1.0
 **Created:** 2026-09-19  
-**Last Updated:** 2026-12-27  
+**Last Updated:** 2026-12-27
 **Owner:** Rand Lee  
 
 ### Requirement Statement

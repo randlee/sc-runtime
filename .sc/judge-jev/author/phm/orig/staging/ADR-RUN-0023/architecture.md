@@ -1,17 +1,17 @@
 # Decision: One storage contract; SQLite writer and sqlx pool as adapters; cron as a consumer
 
-**Status:** Active  
-**Version:** 0.2.0  
-**Created:** 2026-12-04  
-**Last Updated:** 2026-12-19  
-**Owner:** pyr  
-**Decision Date:** 2026-12-04  
+**Status:** Active
+**Version:** 0.2.0
+**Created:** 2026-12-04
+**Last Updated:** 2026-12-19
+**Owner:** pyr
+**Decision Date:** 2026-12-04
 
 ---
 
 ## ADR-RUN-0023: One storage contract; SQLite writer and sqlx pool as adapters; cron as a consumer
 
-**Status:** Active  
+**Status:** Active
 
 ### Context
 

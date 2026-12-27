@@ -52,4 +52,3 @@ environment where `import yaml` fails.
 - [ ] Inspection: `crates/sc-config-py/Cargo.toml` has no `[features]` entry other than `default = []`, and `crates/sc-config-py/src` contains no `#[pyclass]` and no `create_exception!`.
 
 ---
-

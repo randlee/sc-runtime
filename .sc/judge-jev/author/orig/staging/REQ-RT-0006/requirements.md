@@ -1,16 +1,16 @@
 # Requirement: Test fixture `DaemonFixture` in the `testing` module
 
-**Status:** Active  
-**Version:** 1.1.0  
-**Created:** 2026-09-19  
-**Last Updated:** 2026-12-19  
-**Owner:** Rand Lee  
+**Status:** Active
+**Version:** 1.1.0
+**Created:** 2026-09-19
+**Last Updated:** 2026-12-19
+**Owner:** Rand Lee
 
 ---
 
 ## REQ-RT-0006: Test fixture `DaemonFixture` in the `testing` module
 
-**Status:** Active  
+**Status:** Active
 
 ### Requirement Statement
 

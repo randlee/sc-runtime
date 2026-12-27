@@ -1,10 +1,10 @@
 ## REQ-RUN-0704: Release `v0.1.0`: template manifests name the crates by published version
 
-**Status:** Active  
-**Version:** 1.0.0  
-**Created:** 2026-12-20  
-**Last Updated:** 2026-12-20  
-**Owner:** Rand Lee  
+**Status:** Active
+**Version:** 1.0.0
+**Created:** 2026-12-20
+**Last Updated:** 2026-12-20
+**Owner:** Rand Lee
 
 ### Requirement Statement
 

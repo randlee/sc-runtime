@@ -150,4 +150,3 @@ conversion code, which was the purpose of `sc-error` (ANC-001).
    not restate a different list of banned constructs or a weaker rule.
 8. Review of `crates/*/src` finds no `impl From<` and no `map_err` whose
    source type is an error type of another published sc-runtime crate.
-

@@ -1,16 +1,16 @@
 # Requirement: Release `0.7.0`: tagged commit passes the combined fixture and pins `0.7.0`
 
-**Status:** Active  
-**Version:** 1.0.0  
-**Created:** 2026-12-19  
-**Last Updated:** 2026-12-19  
-**Owner:** Rand Lee  
+**Status:** Active
+**Version:** 1.0.0
+**Created:** 2026-12-19
+**Last Updated:** 2026-12-19
+**Owner:** Rand Lee
 
 ---
 
 ## REQ-RUN-0374: Release `0.7.0`: tagged commit passes the combined fixture and pins `0.7.0`
 
-**Status:** Active  
+**Status:** Active
 
 ### Requirement Statement
 

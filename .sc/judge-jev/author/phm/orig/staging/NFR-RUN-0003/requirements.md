@@ -1,16 +1,16 @@
 # Requirement: Standard crates, used the documented way
 
-**Status:** Active  
-**Version:** 1.2.0  
-**Created:** 2026-09-19  
-**Last Updated:** 2026-12-20  
-**Owner:** Rand Lee  
+**Status:** Active
+**Version:** 1.2.0
+**Created:** 2026-09-19
+**Last Updated:** 2026-12-20
+**Owner:** Rand Lee
 
 ---
 
 ## NFR-RUN-0003: Standard crates, used the documented way
 
-**Status:** Active  
+**Status:** Active
 
 ### Requirement Statement
 

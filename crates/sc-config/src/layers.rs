@@ -10,7 +10,6 @@ use std::path::PathBuf;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 
-use crate::error::ConfigError;
 use crate::provenance::{Provenance, ResolvedRow, Source};
 
 /// One layer's contribution: a JSON value and where it came from.
@@ -57,9 +56,9 @@ pub trait LayerSource {
     ///
     /// # Errors
     ///
-    /// Returns a [`ConfigError`]; use [`ConfigError::SourceFailed`] for a
+    /// Returns a [`sc_error::Error`]; use [`crate::codes::source_failed`] for a
     /// failure of your own.
-    fn load(&self, base: &Value) -> Result<Option<Layer>, ConfigError>;
+    fn load(&self, base: &Value) -> Result<Option<Layer>, sc_error::Error>;
 }
 
 /// The merged value of a stack with the source of each leaf.
@@ -87,14 +86,11 @@ impl Resolved {
     ///
     /// # Errors
     ///
-    /// Returns [`ConfigError::Deserialize`] listing the files that were read
+    /// Returns [`crate::ConfigError::Deserialize`] listing the files that were read
     /// and the variables that were applied.
-    pub fn deserialize<T: DeserializeOwned>(self) -> Result<T, ConfigError> {
-        serde_json::from_value(self.value).map_err(|error| ConfigError::Deserialize {
-            message: error.to_string(),
-            files: self.files,
-            variables: self.variables,
-        })
+    pub fn deserialize<T: DeserializeOwned>(self) -> Result<T, sc_error::Error> {
+        serde_json::from_value(self.value)
+            .map_err(|error| crate::codes::decode(error, &self.files, self.variables))
     }
 }
 
@@ -112,7 +108,7 @@ impl Resolved {
 ///     .push(source(json!({"a": 2})))
 ///     .resolve()?;
 /// assert_eq!(resolved.value, json!({"a": 2, "b": 1}));
-/// # Ok::<(), sc_config::ConfigError>(())
+/// # Ok::<(), sc_error::Error>(())
 /// ```
 #[derive(Default)]
 pub struct Layers {
@@ -151,7 +147,7 @@ impl Layers {
     ///
     /// Returns the first error a source returns, unchanged. Sources above it
     /// are not called.
-    pub fn resolve(&self) -> Result<Resolved, ConfigError> {
+    pub fn resolve(&self) -> Result<Resolved, sc_error::Error> {
         let mut value = Value::Object(Map::new());
         let mut provenance = Provenance::default();
         let mut files = Vec::new();
@@ -184,7 +180,7 @@ impl Layers {
     /// # Errors
     ///
     /// Returns the errors of [`Layers::resolve`] and [`Resolved::deserialize`].
-    pub fn load<T: DeserializeOwned>(&self) -> Result<T, ConfigError> {
+    pub fn load<T: DeserializeOwned>(&self) -> Result<T, sc_error::Error> {
         self.resolve()?.deserialize()
     }
 }

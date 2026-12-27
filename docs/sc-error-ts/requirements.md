@@ -1,10 +1,10 @@
 # `sc-error-ts` Requirements
 
 **ID Range:** REQ-SET-0001 through REQ-SET-0004
-**Status:** Draft  
-**Created:** 2026-12-27  
-**Last Updated:** 2026-12-27  
-**Owner:** sc-runtime maintainers  
+**Status:** Draft
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
+**Owner:** sc-runtime maintainers
 
 ---
 
@@ -32,8 +32,8 @@ sc-runtime, so its ownership can move to the sc-error repository later.
 
 ## REQ-SET-0001: Self-contained npm package published as `@synaptic-canvas/sc-error` 0.2.1
 
-**Status:** Active  
-**Version:** 1.1.0  
+**Status:** Active
+**Version:** 1.1.0
 
 ### Requirement Statement
 
@@ -76,8 +76,8 @@ Amended 2026-12-27 (phase-m, decisions D62 and D60): the extension module takes 
 
 ## REQ-SET-0002: `ScError` type and type guard from `schema/error-1.json`
 
-**Status:** Active  
-**Version:** 1.0.0  
+**Status:** Active
+**Version:** 1.0.0
 
 ### Requirement Statement
 
@@ -110,8 +110,8 @@ schema keeps one definition of the sc-error/1 document.
 
 ## REQ-SET-0003: Build check for a stale generated `ScError` type
 
-**Status:** Active  
-**Version:** 1.0.0  
+**Status:** Active
+**Version:** 1.0.0
 
 ### Requirement Statement
 
@@ -138,10 +138,10 @@ differently from sc-error; failing the build makes the drift visible.
 
 ## REQ-SET-0004: `@synaptic-canvas/sc-error` keeps its own records and is published before sc-runtime-ui
 
-**Status:** Active  
-**Version:** 1.2.0  
-**Created:** 2026-12-27  
-**Last Updated:** 2026-12-27  
+**Status:** Active
+**Version:** 1.2.0
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
 
 ### Requirement Statement
 

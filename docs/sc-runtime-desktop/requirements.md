@@ -24,8 +24,8 @@ The desktop window is a client of the daemon. `Bridge` attaches to a running dae
 ## REQ-DSK-0001: Desktop shell attaches to or hosts the daemon, forwards `call` and stops what it hosts
 
 **Status:** Approved  
-**Version:** 1.5.0  
-**Last Updated:** 2026-12-27  
+**Version:** 1.5.0
+**Last Updated:** 2026-12-27
 
 ### Requirement Statement
 
@@ -101,8 +101,8 @@ One crate keeps the desktop shell free of operation logic, so desktop calls retu
 ## REQ-DSK-0002: Desktop shell passes through the host's error and reports bridge-detected failures and a timed-out `call` with their own codes
 
 **Status:** Proposed  
-**Version:** 1.6.0  
-**Last Updated:** 2026-12-27  
+**Version:** 1.6.0
+**Last Updated:** 2026-12-27
 
 ### Requirement Statement
 
@@ -339,9 +339,9 @@ A daemon hosted in the desktop process keeps the process signal handling of ever
 ## REQ-DSK-0006: Desktop shell aborts a host task that misses the stop deadline
 
 **Status:** Proposed  
-**Version:** 1.1.0  
+**Version:** 1.1.0
 **Created:** 2026-12-20  
-**Last Updated:** 2026-12-27  
+**Last Updated:** 2026-12-27
 **Owner:** sc-runtime maintainers  
 
 ### Requirement Statement

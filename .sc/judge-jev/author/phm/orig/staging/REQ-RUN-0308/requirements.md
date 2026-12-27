@@ -1,16 +1,16 @@
 # Requirement: Generated `store-sqlite` crate
 
-**Status:** Active  
+**Status:** Active
 **Version:** 0.4.0
-**Created:** 2026-09-19  
+**Created:** 2026-09-19
 **Last Updated:** 2026-12-23
-**Owner:** Rand Lee  
+**Owner:** Rand Lee
 
 ---
 
 ## REQ-RUN-0308: Generated `store-sqlite` crate
 
-**Status:** Active  
+**Status:** Active
 
 ### Requirement Statement
 
