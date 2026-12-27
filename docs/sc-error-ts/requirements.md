@@ -30,19 +30,19 @@ sc-runtime, so its ownership can move to the sc-error repository later.
 
 ---
 
-## REQ-SET-0001: Self-contained npm package published as `@synaptic-canvas/sc-error` 0.2.0
+## REQ-SET-0001: Self-contained npm package published as `@synaptic-canvas/sc-error` 0.2.1
 
 **Status:** Active  
-**Version:** 1.0.0  
+**Version:** 1.1.0  
 
 ### Requirement Statement
 
-The package lives in `packages/sc-error-ts` and depends on nothing in
+The package lives in `packages/sc-error-ts` of the randlee/sc-error repository and depends on nothing in
 sc-runtime.
 
 **MUST statements:**
 
-- The package in `packages/sc-error-ts` MUST be published to the npm registry under the name `@synaptic-canvas/sc-error` at version `0.2.0`.
+- The package in `packages/sc-error-ts` MUST be published to the npm registry under the name `@synaptic-canvas/sc-error` at version `0.2.1`.
 
 **MUST NOT statements:**
 
@@ -56,11 +56,13 @@ plan and we will move to sc-error repo." Owner words, ANC-011: "Yes.  Use
 same version as sc-error 0.2.0". A package with no path into sc-runtime can
 move to the sc-error repository without change.
 
+Amended 2026-12-27 (phase-m, decisions D62 and D60): the extension module takes the sc-error release version, 0.2.1, while its `sc-error` dependency floor stays `>=0.2.0`; the module is written in the randlee/sc-error repository, so its paths (`packages/sc-error-ts`) are in that repository and its tests run in that repository's pull-request CI, superseding the in-tree location of D7 and the `sc-error-ext.yml` workflow of D33.
+
 ### Success Criteria
 
 **Acceptance Criteria:**
 
-- [ ] `packages/sc-error-ts/package.json` has `name` `@synaptic-canvas/sc-error` and `version` `0.2.0`, and `npm pack` produces `synaptic-canvas-sc-error-0.2.0.tgz`.
+- [ ] `packages/sc-error-ts/package.json` has `name` `@synaptic-canvas/sc-error` and `version` `0.2.1`, and `npm pack` produces `synaptic-canvas-sc-error-0.2.1.tgz`.
 - [ ] No entry of `dependencies`, `devDependencies` or `peerDependencies` in `packages/sc-error-ts/package.json` names an sc-runtime package or a path outside `packages/sc-error-ts`.
 
 ### Related Documents
@@ -137,7 +139,7 @@ differently from sc-error; failing the build makes the drift visible.
 ## REQ-SET-0004: `@synaptic-canvas/sc-error` keeps its own records and is published before sc-runtime-ui
 
 **Status:** Active  
-**Version:** 1.1.0  
+**Version:** 1.2.0  
 **Created:** 2026-12-27  
 **Last Updated:** 2026-12-27  
 
@@ -147,21 +149,23 @@ Added 2026-12-27 (phase-m, architect decision D7; [REQ-SET-0001](requirements.md
 
 **MUST statements:**
 
-- The `packages/sc-error-ts` folder MUST hold the requirement records of `@synaptic-canvas/sc-error` in its own `packages/sc-error-ts/docs/` folder.
-- `@synaptic-canvas/sc-error` 0.2.0 MUST be published to the npm registry before `sc-runtime-ui` is published.
-- The pull-request workflow `.github/workflows/sc-error-ext.yml` MUST run the tests of `@synaptic-canvas/sc-error` with `packages/sc-error-ts` as the working directory.
+- The `packages/sc-error-ts` folder of the randlee/sc-error repository MUST hold the requirement records of `@synaptic-canvas/sc-error` in its own `packages/sc-error-ts/docs/` folder.
+- `@synaptic-canvas/sc-error` 0.2.1 MUST be published to the npm registry before `sc-runtime-ui` is published.
+- The pull-request CI of the randlee/sc-error repository MUST run the tests of `@synaptic-canvas/sc-error` with `packages/sc-error-ts` as the working directory.
 
 ### Rationale
 
 Owner words, ANC-011: "Yes.  Use same version as sc-error 0.2.0". Architect decision D7: the package keeps its records with it so it can move to the sc-error repository, and `sc-runtime-ui` imports `ScError` from it (REQ-UI-0002), so it is published first. Amended 2026-12-27 (version 1.1.0, architect decision D33): the module is outside the sc-runtime workspace, so the workspace test run does not reach it; one pull-request workflow, `.github/workflows/sc-error-ext.yml`, runs each extension module's tests from its own folder, and this module's track owns its job in it.
+
+Amended 2026-12-27 (phase-m, decisions D62 and D60): the extension module takes the sc-error release version, 0.2.1, while its `sc-error` dependency floor stays `>=0.2.0`; the module is written in the randlee/sc-error repository, so its paths (`packages/sc-error-ts`) are in that repository and its tests run in that repository's pull-request CI, superseding the in-tree location of D7 and the `sc-error-ext.yml` workflow of D33.
 
 ### Success Criteria
 
 **Acceptance Criteria:**
 
 - [ ] `packages/sc-error-ts/docs/requirements.md` exists and holds every `REQ-SET` record.
-- [ ] The npm publish time of `@synaptic-canvas/sc-error` 0.2.0 is earlier than the publish time of the `sc-runtime-ui` package that depends on it.
-- [ ] `.github/workflows/sc-error-ext.yml` runs on `pull_request` and has a job step that runs `npm test` with `working-directory: packages/sc-error-ts`, and that job passes on the pull request that adds it.
+- [ ] The npm publish time of `@synaptic-canvas/sc-error` 0.2.1 is earlier than the publish time of the `sc-runtime-ui` package that depends on it.
+- [ ] A randlee/sc-error workflow that runs on `pull_request` has a job step that runs `npm test` with `working-directory: packages/sc-error-ts`, and that job passes on the pull request that adds it.
 
 ### Related Documents
 
