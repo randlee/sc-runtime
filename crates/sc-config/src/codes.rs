@@ -107,3 +107,7 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "../../../docs/errors/catalog.rs"]
+mod catalog_docs;

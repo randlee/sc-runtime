@@ -37,3 +37,7 @@ sc_error::error_codes! {
 
 // All parameters are strings; sources live on the shared error, not this view.
 impl Eq for RuntimeError<'_> {}
+
+#[cfg(test)]
+#[path = "../../../docs/errors/catalog.rs"]
+mod catalog_docs;

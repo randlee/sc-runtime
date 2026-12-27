@@ -16,3 +16,7 @@ sc_error::error_codes! {
     LIMIT_REACHED(limit: u64) wire "CRON.LIMIT_REACHED"
         => CONFLICT, Error, "schedule limit {limit} reached", "Remove a schedule before adding another.";
 }
+
+#[cfg(test)]
+#[path = "../../../docs/errors/catalog.rs"]
+mod catalog_docs;

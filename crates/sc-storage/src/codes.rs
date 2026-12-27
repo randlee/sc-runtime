@@ -84,3 +84,7 @@ mod tests {
         assert!(ALL.contains(&WRITE_CONFLICT));
     }
 }
+
+#[cfg(test)]
+#[path = "../../../docs/errors/catalog.rs"]
+mod catalog_docs;

@@ -26,3 +26,11 @@ sc_error::error_codes! {
         => INVALID_INPUT, Error, "operation name `{name}` is registered twice",
            "Register each operation name once.";
 }
+
+#[cfg(test)]
+#[path = "../../../docs/errors/catalog.rs"]
+mod catalog_docs;
+
+#[cfg(all(test, feature = "server"))]
+#[path = "../../../docs/upgrade/responses.rs"]
+mod upgrade_responses;
