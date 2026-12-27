@@ -5,8 +5,8 @@
 <urn:judge-jev:attachment:rt0014:sc-command> a jj:Attachment ;
     jj:definition <urn:judge-jev:definition:cmdsplit:sc-command> ;
     jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0014> .
-<urn:judge-jev:attachment:rt0014:operror> a jj:Attachment ;
-    jj:definition <urn:judge-jev:definition:cmdsplit:operror> ;
+<urn:judge-jev:attachment:rt0014:scerror> a jj:Attachment ;
+    jj:definition <urn:judge-jev:definition:phm-cmd:n4> ;
     jj:record <urn:raptor:repo:sc-runtime#REQ-RT-0014> .
 
 d:envelope a jj:Definition ; jj:term "`Envelope`" ; jj:text "The `sc-command` response type `Envelope<T>`, whose JSON is an object with the keys version, ok, data and error." ;

@@ -1,26 +1,29 @@
-# Requirement: `run()` returns the typed error `RuntimeError`
+# Requirement: `run()` returns `sc_error::Error` with a `RuntimeError` code
 
 **Status:** Active  
-**Version:** 1.3.0  
+**Version:** 2.0.0  
 **Created:** 2026-09-19  
-**Last Updated:** 2026-12-20  
+**Last Updated:** 2026-12-27  
 **Owner:** Rand Lee  
 
 ---
 
-## REQ-RT-0007: `run()` returns the typed error `RuntimeError`
+## REQ-RT-0007: `run()` returns `sc_error::Error` with a `RuntimeError` code
 
 **Status:** Active  
 
 ### Requirement Statement
 
-`RuntimeError` is a public non-generic struct with private fields in
-`sc-runtime`. Public signatures contain no `Box<dyn Error>`. Its `kind()`
-returns the public non-exhaustive `RuntimeErrorKind` enum. The kinds are
-pinned. The inventory (failure mode, stable code, cause payload, recovery
+Amended 2026-12-27 (owner, phase-m, ANC-002; ruling pyr R1): `RuntimeError`
+is the enum `sc-runtime` declares with `sc_error::error_codes!`, one variant
+per row below, in place of the hand-written struct with `kind()` and
+`RuntimeErrorKind`; the sc-error class replaces `kind()`. A generated variant
+holds plain values only, so `run` returns `sc_error::Error`, whose source is
+the underlying error. Public signatures contain no `Box<dyn Error>`. The
+variants are pinned. The inventory (failure mode, stable code, cause payload, recovery
 text) is in [the crate architecture](../../architecture.md#runtime-error-inventory).
 
-| `RuntimeErrorKind` | Returned when |
+| `RuntimeError` variant | Returned when |
 |---|---|
 | `LockHeld` | another process holds the lock on `<instance-root>/daemon.lock` |
 | `StoresFailed` | the project's stores closure returned this value ([REQ-RT-0033](../REQ-RT-0033/requirements.md)) |
@@ -36,16 +39,15 @@ text) is in [the crate architecture](../../architecture.md#runtime-error-invento
 sc-transport, or an explicitly supplied path; its default location is
 undecided ([REQ-TRN-0002](../../../sc-transport/requirements.md)).
 
-`std::error::Error` requires `Debug` and `Display`, so `RuntimeError`
-implements both. The retained underlying error is read through `cause()`
-(its text) and `source()`.
+`sc_error::Error` implements `std::error::Error`, `Debug` and `Display`. The
+retained underlying error is read through `source()`.
 
 **MUST statements:**
 
-- `run` MUST return `Result<(), RuntimeError>`.
-- `RuntimeError` MUST implement `std::error::Error`.
-- Each `RuntimeError` MUST retain the underlying error.
-- A caller MUST be able to tell each `RuntimeErrorKind` apart by matching `kind()`, so that `LockHeld` is distinguishable from `BindFailed`.
+- `run` MUST return `Result<(), sc_error::Error>`.
+- `RuntimeError` MUST be the enum that the `sc_error::error_codes!` invocation of `sc-runtime` declares, with one variant per row of the table above.
+- Each error that `run` returns for an underlying failure MUST have that underlying error as its `source()`.
+- A caller MUST be able to tell each `RuntimeError` variant apart with `RuntimeError::of`, so that `LockHeld` is distinguishable from `BindFailed`.
 
 ### Rationale
 
@@ -74,8 +76,8 @@ separate record because this one already holds four MUST statements.
 
 **Acceptance Criteria:**
 
-- [ ] A test holds the lock, calls `run`, and matches the result against the `RuntimeErrorKind::LockHeld` returned by `kind()`.
-- [ ] A test that makes the bind fail (TCP port already in use) matches the result's `kind()` against `RuntimeErrorKind::BindFailed`.
+- [ ] A test holds the lock, calls `run`, and asserts that `RuntimeError::of` on the result returns `LockHeld`.
+- [ ] A test that makes the bind fail (TCP port already in use) asserts that `RuntimeError::of` on the result returns `BindFailed`.
 - [ ] A test makes `run` fail and reads both `cause()` and `source()` from the returned error.
 - [ ] A compile-time assertion in the tests checks `RuntimeError: std::error::Error + Send + Sync + 'static`.
 

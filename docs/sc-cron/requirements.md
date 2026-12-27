@@ -34,24 +34,27 @@ sc-cron is an independent crate layered on sc-runtime (phase-g plan decision 5),
 ## REQ-CRON-0005: One error enum
 
 **Status:** Proposed  
-**Version:** 0.2.0  
+**Version:** 0.3.0  
 **Created:** 2026-10-25  
-**Last Updated:** 2026-12-06  
+**Last Updated:** 2026-12-27  
 **Owner:** arch-ai  
 
 ### Requirement Statement
 
+Amended 2026-12-27 (owner, phase-m, ANC-002): `CronError` is the enum `sc-cron`
+declares with `sc_error::error_codes!`. It no longer wraps
+`sc_invoke::InvokeError` or `sc_storage::StorageError`: the `Invoke` and
+`Storage` variants and their `From` implementations are removed, and an
+`sc-invoke` or `sc-storage` error passes on as `sc_error::Error` through `?`.
+The remaining variants carry the same values as named fields: `InvalidCron`
+the cron expression, `NotFound` the schedule id, `LimitReached` the `limit`.
+
 **MUST statements:**
 
-- Each fallible public sc-cron method MUST return `CronError` as its error type.
-- `CronError` MUST have the variant `InvalidCron(String)`.
-- `CronError` MUST have the variant `Invoke(sc_invoke::InvokeError)`.
-- `CronError` MUST have the variant `NotFound(ScheduleId)`.
-- `CronError` MUST have the variant `Storage(sc_storage::StorageError)`.
-- `CronError` MUST have the variant `LimitReached { limit: u64 }`.
-- `CronError` MUST have no variant other than these five.
-- `CronError` MUST implement `From<sc_storage::StorageError>` producing the `Storage` variant.
-- `CronError` MUST implement `From<sc_invoke::InvokeError>` producing the `Invoke` variant.
+- Each fallible public sc-cron method MUST return `Result<_, CronError>` or `Result<_, sc_error::Error>`.
+- `CronError` MUST be the enum that the `sc_error::error_codes!` invocation of sc-cron declares.
+- `CronError` MUST have exactly the variants `InvalidCron`, `NotFound` and `LimitReached`.
+- An sc-cron method that receives an `sc-invoke` or `sc-storage` error MUST return it as `sc_error::Error` through `?`.
 
 ### Rationale
 
@@ -61,8 +64,9 @@ sc-cron keeps one error enum (phase-h PRD section 6 keeps REQ-CRON-0005). PRD re
 
 **Acceptance Criteria:**
 
-- [ ] The `CronError` declaration lists exactly the five variants above.
-- [ ] Every public method of `Cron` that can fail returns `Result<_, CronError>`.
+- [ ] The `sc_error::error_codes!` declaration of `CronError` lists exactly the rows `INVALID_CRON` (cron expression), `NOT_FOUND` (schedule id) and `LIMIT_REACHED` (`limit: u64`), and `crates/sc-cron/src` has no hand-written `enum CronError`.
+- [ ] Every public method of `Cron` that can fail returns `Result<_, CronError>` or `Result<_, sc_error::Error>`.
+- [ ] `crates/sc-cron/src` contains no `impl From<sc_invoke::InvokeError>`, no `impl From<sc_storage::StorageError>` and no `map_err` from either type; a test makes the invoker fail and asserts the returned `sc_error::Error` has the `sc-invoke` code.
 
 ## Phase C approved target contract (planned, not implemented)
 
@@ -345,18 +349,20 @@ After a restart, a schedule that missed one or more times runs once (phase-h PRD
 ## REQ-CRON-0107: trigger runs a schedule now
 
 **Status:** Active
-**Version:** 0.2.0
+**Version:** 0.3.0
 **Created:** 2026-12-06
-**Last Updated:** 2026-12-06
+**Last Updated:** 2026-12-27
 **Owner:** arch-ai
 
 ### Requirement Statement
+
+Amended 2026-12-27 (owner, phase-m, ANC-002; ruling pyr R2): `CronError::Invoke` is removed (REQ-CRON-0005); an invocation error passes on as `sc_error::Error` through `?`.
 
 **MUST statements:**
 
 - `trigger` MUST execute the selected schedule using the run operation specified by REQ-CRON-0108.
 - If the invocation succeeds, `trigger` MUST return the invocation's `Output`.
-- If the invocation fails, `trigger` MUST wrap the invocation error in `CronError::Invoke`.
+- If the invocation fails, `trigger` MUST return the invocation error as `sc_error::Error` through `?`.
 
 **MUST NOT statements:**
 
@@ -372,30 +378,24 @@ An operator can run a schedule on demand without moving its schedule. Triggered 
 
 - [ ] `trigger` on an `echo {}` job returns `[{}]` and sets `last_run_at`.
 
-## REQ-CRON-0108: One run operation records each result and gives it to the app
+## REQ-CRON-0108: One run operation serves due and triggered runs
 
 **Status:** Active
-**Version:** 0.2.0
+**Version:** 1.0.0
 **Created:** 2026-12-06
-**Last Updated:** 2026-12-06
+**Last Updated:** 2026-12-27
 **Owner:** arch-ai
 
 ### Requirement Statement
+
+Amended 2026-12-27 (owner, phase-m, ANC-002; ruling pyr R2): `CronError::Storage` is removed (REQ-CRON-0005); a failed run-state write passes on as `sc_error::Error` through `?`.
+
+Split 2026-12-27 (ruling pyr, phase-m): recording the run state moved to REQ-CRON-0118, handing the result to the app to REQ-CRON-0119, and a failed write and hook output to REQ-CRON-0120.
 
 **MUST statements:**
 
 - The scheduler MUST use a single run operation for both due runs and manually triggered runs.
 - The run operation MUST obtain the environment specified in REQ-CRON-0109.
-- When the run completes, the run operation MUST write `last_run_at` as the completion time.
-- After each failed run, the run operation MUST set the schedule row's `last_error` to the run error.
-- After each successful run, the run operation MUST set the schedule row's `last_error` to none.
-- After writing `last_run_at` and `last_error`, the run operation MUST call `CronApp::on_result` with the run's `Result<Output, InvokeError>`.
-- When writing `last_run_at` or `last_error` fails, the run operation MUST still call `CronApp::on_result` with the run's result.
-- `trigger` MUST return `CronError::Storage` if writing either run-state field fails.
-
-**MUST NOT statements:**
-
-- sc-cron MUST NOT persist the output lines returned by a hook.
 
 ### Rationale
 
@@ -405,8 +405,95 @@ Cron does not store hook output; it passes it to the app, which parses the lines
 
 **Acceptance Criteria:**
 
-- [ ] A failing job leaves `last_error.kind = Exited` and the app receives the same error.
-- [ ] With a test adapter that fails the result write, `trigger` returns `CronError::Storage` and the app still receives the run result.
+- [ ] A due run and a `trigger` call of the same schedule both run through the one run operation and receive the REQ-CRON-0109 environment.
+
+## REQ-CRON-0118: The run operation records each run's completion
+
+**Status:** Active
+**Version:** 1.0.0
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
+**Owner:** arch-ai
+
+### Requirement Statement
+
+Split 2026-12-27 from REQ-CRON-0108 (ruling pyr, phase-m).
+
+**MUST statements:**
+
+- When the run completes, the run operation MUST write `last_run_at` as the completion time.
+- After each failed run, the run operation MUST set the schedule row's `last_error` to the run error.
+- After each successful run, the run operation MUST set the schedule row's `last_error` to none.
+
+### Rationale
+
+Completion (`last_run_at`, `last_error`) is recorded separately from the occurrence (`next_due_at`, REQ-CRON-0105), which the run operation does not touch.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A failing job leaves `last_error.kind = Exited`; a following successful run clears `last_error` and updates `last_run_at`.
+
+## REQ-CRON-0119: The run operation gives each result to the app
+
+**Status:** Active
+**Version:** 1.0.0
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
+**Owner:** arch-ai
+
+### Requirement Statement
+
+Split 2026-12-27 from REQ-CRON-0108 (ruling pyr, phase-m).
+
+**MUST statements:**
+
+- After writing `last_run_at` and `last_error`, the run operation MUST call `CronApp::on_result` with the run's `Result<Output, InvokeError>`.
+- When writing `last_run_at` or `last_error` fails, the run operation MUST still call `CronApp::on_result` with the run's result.
+
+### Rationale
+
+Cron does not store hook output; it passes it to the app, which parses the lines as actions (phase-h PRD section 2, Cron output).
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A failing job delivers the same error to the app that REQ-CRON-0118 records.
+- [ ] With a test adapter that fails the result write, the app still receives the run result.
+
+## REQ-CRON-0120: A failed run-state write reaches the caller; hook output is not kept
+
+**Status:** Active
+**Version:** 1.0.0
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
+**Owner:** arch-ai
+
+### Requirement Statement
+
+Split 2026-12-27 from REQ-CRON-0108 (ruling pyr, phase-m).
+
+**MUST statements:**
+
+- `trigger` MUST return the storage error as `sc_error::Error` if writing either run-state field fails.
+
+**MUST NOT statements:**
+
+- sc-cron MUST NOT persist the output lines returned by a hook.
+
+### Rationale
+
+`CronError::Storage` is removed (REQ-CRON-0005, ANC-002), so the storage error passes on through `?`. Hook output belongs to the app (phase-h PRD section 2, Cron output).
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] With a test adapter that fails the result write, `trigger` returns an `sc_error::Error` carrying the adapter's storage code.
+- [ ] After a run, the schedule row holds no hook output lines.
+
 
 ## REQ-CRON-0109: Each run gets the environment the app builds
 

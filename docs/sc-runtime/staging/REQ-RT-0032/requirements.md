@@ -1,9 +1,9 @@
 # Requirement: `run` reports every failure as a `RuntimeError` of the matching kind
 
 **Status:** Active  
-**Version:** 1.0.0  
+**Version:** 1.1.0  
 **Created:** 2026-09-19  
-**Last Updated:** 2026-12-19  
+**Last Updated:** 2026-12-27  
 **Owner:** Rand Lee  
 
 ---
@@ -13,6 +13,10 @@
 **Status:** Active  
 
 ### Requirement Statement
+
+Amended 2026-12-27 (owner, phase-m, ANC-002): `RuntimeError` is the enum
+`sc-runtime` declares with `sc_error::error_codes!`; a kind below is the
+`RuntimeError` variant of that name.
 
 **MUST statements:**
 

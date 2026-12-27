@@ -1,0 +1,255 @@
+{
+  "success": true,
+  "error": null,
+  "data": {
+    "dry_run": false,
+    "pairs": 17,
+    "requests": 3,
+    "skipped": [],
+    "run_id": "01MAW14XRJM1RJ5CJ3DDY8BC1N",
+    "entries": [
+      {
+        "item": "REQ-CFGPY-0001",
+        "partner": "REQ-CFGPY-0002",
+        "statement_index": 1,
+        "statement": "The `error` of a failure result MUST be the sc-error-py `ScError` built from the `sc_error::Error` of the Rust failure.",
+        "overlap_p": 0.16,
+        "relation": {
+          "A restricts B": 0.0,
+          "B restricts A": 0.23,
+          "both": 0.0,
+          "compatible": 0.77,
+          "unrelated": 0.0
+        }
+      },
+      {
+        "item": "REQ-CFGPY-0001",
+        "partner": "REQ-CFGPY-0002",
+        "statement_index": 2,
+        "statement": "The binding MUST NOT contain code for a single `ConfigError` variant.",
+        "overlap_p": 0.01,
+        "relation": {
+          "A restricts B": 0.07,
+          "B restricts A": 0.07,
+          "both": 0.01,
+          "compatible": 0.4,
+          "unrelated": 0.45
+        }
+      },
+      {
+        "item": "REQ-CFGPY-0001",
+        "partner": "REQ-CFGPY-0003",
+        "statement_index": 1,
+        "statement": "`sc_config.write_file` MUST write the same file that `sc_config::write_file` writes for the same `path` and `value`.",
+        "overlap_p": 0.03,
+        "relation": {
+          "A restricts B": 0.0,
+          "B restricts A": 0.03,
+          "both": 0.0,
+          "compatible": 0.36,
+          "unrelated": 0.61
+        }
+      },
+      {
+        "item": "REQ-CFGPY-0001",
+        "partner": "REQ-CFGPY-0003",
+        "statement_index": 2,
+        "statement": "`sc_config.write_file` MUST write the keys of each Python `dict` in `value` in that `dict`'s order.",
+        "overlap_p": 0.0,
+        "relation": {
+          "A restricts B": 0.0,
+          "B restricts A": 0.02,
+          "both": 0.0,
+          "compatible": 0.25,
+          "unrelated": 0.73
+        }
+      },
+      {
+        "item": "REQ-CFGPY-0001",
+        "partner": "REQ-CFGPY-0003",
+        "statement_index": 3,
+        "statement": "When writing fails, `sc_config.write_file` MUST report the error as the load functions of sc-config-py report a configuration failure.",
+        "overlap_p": 0.1,
+        "relation": {
+          "A restricts B": 0.06,
+          "B restricts A": 0.06,
+          "both": 0.01,
+          "compatible": 0.8,
+          "unrelated": 0.07
+        }
+      },
+      {
+        "item": "REQ-CFGPY-0001",
+        "partner": "REQ-CFGPY-0004",
+        "statement_index": 1,
+        "statement": "The merged value MUST be the value that Python's `json.loads` gives for the merged `serde_json::Value`.",
+        "overlap_p": 0.0,
+        "relation": {
+          "A restricts B": 0.01,
+          "B restricts A": 0.21,
+          "both": 0.0,
+          "compatible": 0.64,
+          "unrelated": 0.14
+        }
+      },
+      {
+        "item": "REQ-CFGPY-0001",
+        "partner": "REQ-CFGPY-0004",
+        "statement_index": 2,
+        "statement": "Each provenance row MUST be a list `[key_path, kind, name]`.",
+        "overlap_p": 0.0,
+        "relation": {
+          "A restricts B": 0.0,
+          "B restricts A": 0.09,
+          "both": 0.0,
+          "compatible": 0.84,
+          "unrelated": 0.07
+        }
+      },
+      {
+        "item": "REQ-CFGPY-0001",
+        "partner": "REQ-CFGPY-0004",
+        "statement_index": 3,
+        "statement": "The binding MUST move values across the boundary as JSON text, using Python's `json` module and `serde_json`.",
+        "overlap_p": 0.0,
+        "relation": {
+          "A restricts B": 0.02,
+          "B restricts A": 0.02,
+          "both": 0.01,
+          "compatible": 0.15,
+          "unrelated": 0.8
+        }
+      },
+      {
+        "item": "REQ-CFGPY-0001",
+        "partner": "REQ-CFGPY-0004",
+        "statement_index": 4,
+        "statement": "The binding MUST NOT contain value-conversion code of its own.",
+        "overlap_p": 0.0,
+        "relation": {
+          "A restricts B": 0.0,
+          "B restricts A": 0.03,
+          "both": 0.0,
+          "compatible": 0.23,
+          "unrelated": 0.74
+        }
+      },
+      {
+        "item": "REQ-CFGPY-0001",
+        "partner": "REQ-CFGPY-0005",
+        "statement_index": 1,
+        "statement": "When `environment` is `None`, each load function MUST pass a snapshot of `os.environ`, taken at the call, as the environment.",
+        "overlap_p": 0.0,
+        "relation": {
+          "A restricts B": 0.0,
+          "B restricts A": 0.0,
+          "both": 0.0,
+          "compatible": 0.12,
+          "unrelated": 0.88
+        }
+      },
+      {
+        "item": "REQ-CFGPY-0001",
+        "partner": "REQ-CFGPY-0005",
+        "statement_index": 2,
+        "statement": "A load function MUST raise `TypeError` or `ValueError` before loading when an argument has the wrong type or shape.",
+        "overlap_p": 0.0,
+        "relation": {
+          "A restricts B": 0.07,
+          "B restricts A": 0.03,
+          "both": 0.02,
+          "compatible": 0.66,
+          "unrelated": 0.22
+        }
+      },
+      {
+        "item": "REQ-CFGPY-0001",
+        "partner": "REQ-CFGPY-0005",
+        "statement_index": 3,
+        "statement": "`defaults` and `flags` MUST accept any value that `json.dumps` accepts.",
+        "overlap_p": 0.0,
+        "relation": {
+          "A restricts B": 0.01,
+          "B restricts A": 0.01,
+          "both": 0.0,
+          "compatible": 0.08,
+          "unrelated": 0.9
+        }
+      },
+      {
+        "item": "REQ-CFGPY-0001",
+        "partner": "REQ-SEP-0002",
+        "statement_index": 1,
+        "statement": "Assigning to any attribute of an `ScError` instance MUST raise a Python `AttributeError`.",
+        "overlap_p": 0.0,
+        "relation": {
+          "A restricts B": 0.0,
+          "B restricts A": 0.0,
+          "both": 0.0,
+          "compatible": 0.07,
+          "unrelated": 0.93
+        }
+      },
+      {
+        "item": "REQ-CFGPY-0001",
+        "partner": "REQ-SEP-0002",
+        "statement_index": 2,
+        "statement": "An `ScError` built from an `sc_error::Error` MUST expose the attributes `code`, `class_`, `severity`, `message`, `details` and `hints`, each equal to its document field in that error's sc-error/1 document.",
+        "overlap_p": 0.01,
+        "relation": {
+          "A restricts B": 0.0,
+          "B restricts A": 0.01,
+          "both": 0.0,
+          "compatible": 0.24,
+          "unrelated": 0.75
+        }
+      },
+      {
+        "item": "REQ-CFGPY-0001",
+        "partner": "REQ-SEP-0002",
+        "statement_index": 3,
+        "statement": "The `code` attribute of an `ScError` MUST be a Python `str`.",
+        "overlap_p": 0.0,
+        "relation": {
+          "A restricts B": 0.0,
+          "B restricts A": 0.01,
+          "both": 0.0,
+          "compatible": 0.31,
+          "unrelated": 0.68
+        }
+      },
+      {
+        "item": "REQ-CFGPY-0001",
+        "partner": "REQ-SEP-0002",
+        "statement_index": 4,
+        "statement": "The `to_json()` method of an `ScError` MUST return a string equal to the string `Error::to_json` returns for the `sc_error::Error` it was built from.",
+        "overlap_p": 0.0,
+        "relation": {
+          "A restricts B": 0.0,
+          "B restricts A": 0.0,
+          "both": 0.0,
+          "compatible": 0.05,
+          "unrelated": 0.95
+        }
+      },
+      {
+        "item": "REQ-CFGPY-0001",
+        "partner": "REQ-SEP-0003",
+        "statement_index": 1,
+        "statement": "A function of `sc-error-py` that meets a library failure MUST return an `ScError` value to its Python caller instead of raising a Python exception.",
+        "overlap_p": 0.44,
+        "relation": {
+          "A restricts B": 0.01,
+          "B restricts A": 0.03,
+          "both": 0.0,
+          "compatible": 0.93,
+          "unrelated": 0.03
+        }
+      }
+    ],
+    "model": "jev-1.14.0",
+    "models": [
+      "jev-1.14.0"
+    ]
+  }
+}

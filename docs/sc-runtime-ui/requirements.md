@@ -1,6 +1,6 @@
 # `@synaptic-canvas/runtime-ui` Requirements
 
-**ID Range:** REQ-UI-0001  
+**ID Range:** REQ-UI-0001 through REQ-UI-0002  
 **Status:** Proposed  
 **Created:** 2026-12-19  
 **Last Updated:** 2026-12-19  
@@ -18,7 +18,8 @@ Screens call operations through one port, `AppClient`. The package holds that po
 
 | Range | Area | Scope |
 |---|---|---|
-| REQ-UI-0001 | Requirements | - |
+| REQ-UI-0001 | Requirements: client port and adapters | - |
+| REQ-UI-0002 | Requirements: client wire types (split from REQ-UI-0001) | - |
 
 ---
 
@@ -34,11 +35,10 @@ Screens call operations through one port, `AppClient`. The package holds that po
 - The package `@synaptic-canvas/runtime-ui` MUST export one factory returning an `AppClient` for every presentation of the UI.
 - The `call` of every `AppClient` the package returns MUST resolve to an `Envelope` for every outcome, including a transport failure.
 - `httpClient` MUST send `op` percent-encoded as one segment of the path `/ops/<op>`.
-- The TypeScript types `Envelope` and `OpError` MUST be generated from the sc-command schema, not written by hand.
 
 ### Rationale
 
-One port and three adapters let the same screens run unchanged as a browser page, a Tauri window and an MCP App View (PRD-UI-06, ANC-013, ANC-015). A call that resolves to an envelope for every outcome keeps one error shape for every presentation (ANC-018). Encoding `op` as one path segment keeps a crafted name inside `/ops/` without validation code (Rand 18 Dec: "isn't this part of how ui clients are built?"). Generated envelope types cannot drift from the daemon's `Envelope` (ANC-019).
+One port and three adapters let the same screens run unchanged as a browser page, a Tauri window and an MCP App View (PRD-UI-06, ANC-013, ANC-015). A call that resolves to an envelope for every outcome keeps one error shape for every presentation (ANC-018). Encoding `op` as one path segment keeps a crafted name inside `/ops/` without validation code (Rand 18 Dec: "isn't this part of how ui clients are built?"). The wire types the adapters return are REQ-UI-0002.
 
 ### Success Criteria
 
@@ -47,7 +47,6 @@ One port and three adapters let the same screens run unchanged as a browser page
 - [ ] A vitest run with an injected `fetch` double asserts that `httpClient` posts to `/ops/<op>` with the JSON body, returns the parsed envelope for a 200 and a 4xx response, and, for an `op` containing `/`, `?` and `%`, requests a path with that name as one encoded segment.
 - [ ] A vitest run asserts that each adapter resolves to a failure envelope, with its code (`CLIENT.UNREACHABLE` for `httpClient`, `CLIENT.TOOL_ERROR` for `mcpClient` without structured content) and does not reject, when its injected effect (`fetch`, `invoke`, `callServerTool`) rejects or returns no envelope.
 - [ ] A vitest run asserts that `tauriClient` passes `{ op, input }` to the command `plugin:sc|call`, `mcpClient` calls the tool named `op` with `.` replaced by `_`, and `fakeClient` returns a failure envelope for an op without a handler.
-- [ ] `npm run check:generated` regenerates `src/generated/envelope.ts` from the committed sc-command schema document into a temporary file and fails when it differs from the committed file.
 - [ ] `npm ci`, `npm run build`, `npm test` and `npm pack --dry-run` pass, and the packed archive lists only `dist/`, `package.json` and `README.md`.
 
 ### Dependencies
@@ -77,10 +76,49 @@ One port and three adapters let the same screens run unchanged as a browser page
 **Test Types:**
 
 - vitest unit tests with injected doubles and no network
-- generated-type drift check in CI
 
 ### Related Documents
 
 **Design Documents:**
 
 - [ui-presentations-prd.md](../plans/phase-j/ui-presentations-prd.md) (PRD-UI-06, section 6)
+
+---
+
+## REQ-UI-0002: The client's wire types come from the sc-command schema and sc-error-ts
+
+**Status:** Proposed  
+**Version:** 1.0.0  
+
+### Requirement Statement
+
+**MUST statements:**
+
+- The TypeScript type `Envelope` MUST be generated from the sc-command schema, not written by hand.
+- The `error` of a failure `Envelope` MUST have the type `ScError` imported from sc-error-ts.
+
+### Rationale
+
+Generated envelope types cannot drift from the daemon's `Envelope` (ANC-019). Failed operations are typed with sc-error-ts's `ScError` (REQ-SET-0002), because the CLI, HTTP and MCP return the sc-error/1 document in place of the `OpError` wire form and the npm UI package moves in the same phase (phase-m ANC-003, ANC-008). Split from REQ-UI-0001, 2026-12-27.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] `npm run check:generated` regenerates `src/generated/envelope.ts` from the committed sc-command schema document into a temporary file and fails when it differs from the committed file.
+- [ ] A `tsc --noEmit` type test assigns the `error` of a failure `Envelope` to a variable of sc-error-ts's `ScError` and passes, and `src` declares no error type of its own.
+
+### Dependencies
+
+**Requires:**
+
+- REQ-UI-0001
+- REQ-SET-0002
+
+### Test Strategy
+
+**Test Types:**
+
+- generated-type drift check in CI
+- TypeScript type test
+

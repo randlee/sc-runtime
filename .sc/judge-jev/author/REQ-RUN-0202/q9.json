@@ -1,0 +1,24 @@
+{
+  "success": false,
+  "data": {
+    "record": {
+      "id": "REQ-RUN-0202",
+      "kind": "req",
+      "source": {
+        "raptor_index": ".sc/judge-jev/author/run/index9.json"
+      }
+    },
+    "tree": {
+      "id": "quality-req",
+      "sha256": "286dbbe508a84b04e12b5302bcce41ad9b19f2e3d115342e7c1a8c53bee9f1be",
+      "source": "shipped",
+      "path": ".claude/skills/judge-jev/assets/questions/quality-req.json"
+    }
+  },
+  "error": {
+    "code": "RECORD.STATEMENTS",
+    "message": "REQ-RUN-0202 field requirement_statement.statements has no statement with modal ['Must', 'MustNot']",
+    "recoverable": false,
+    "suggested_action": "Add the record's MUST or MUST NOT statements, rebuild the index, then rerun."
+  }
+}

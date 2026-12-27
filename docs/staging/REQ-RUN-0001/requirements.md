@@ -1,9 +1,9 @@
 # Requirement: Repository layout: one workspace and its library crates
 
 **Status:** Active  
-**Version:** 0.5.0
+**Version:** 0.6.0
 **Created:** 2026-09-19  
-**Last Updated:** 2026-12-24
+**Last Updated:** 2026-12-27
 **Owner:** Rand Lee  
 
 ---
@@ -20,7 +20,7 @@ Member table. Amended 2026-10-25 ([ADR-RUN-0012](../../architecture.md)) and in 
 |---|---|---|
 | `crates/sc-config` | `sc-config` | JSON config files with environment overrides |
 | `crates/sc-transport` | `sc-transport` | UDS/TCP listener and client connector |
-| `crates/sc-command` | `sc-command` | response envelope, `OpError`, REST and MCP conversions |
+| `crates/sc-command` | `sc-command` | response envelope, its `sc_error::error_codes!` codes, REST and MCP conversions (amended 2026-12-27, phase-m, ANC-002, ANC-003: `OpError` is replaced by `sc_error::Error`) |
 | `crates/sc-runtime` | `sc-runtime` | daemon assembly: `Daemon::builder()`, `daemon.lock`, `DaemonFixture` |
 | `crates/sc-runtime-desktop` | `sc-runtime-desktop` | Tauri plugin: one command `call(op, input)`, a `Bridge` that attaches to or hosts the daemon, and an exit hook |
 | `crates/sc-storage` | `sc-storage` | storage contract: `Reader`, `Writer`, `Tx`, `Transactional` and the `SqlReader`/`SqlWriter` raw-SQL pair in `async/` and `sync/` |

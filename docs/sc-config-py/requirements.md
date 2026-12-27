@@ -46,7 +46,7 @@ provenance and coded errors without PyYAML or a tool-specific loader
 
 - The `sc_config` module MUST export exactly the functions `load_standard`, `load_files` and `write_file` for callers.
 - On success, each load function MUST return `{"ok": True, "value": <merged value>, "provenance": <rows>}`.
-- On a configuration failure, each load function MUST return `{"ok": False, "error": <error value>}`.
+- On a configuration failure, each load function MUST return `{"ok": False, "error": <ScError>}`.
 
 **MUST NOT statements:**
 
@@ -59,7 +59,10 @@ returns, `Result<T, E>`, as a value. The wheel exists to give Python an
 easy, tested way to call the Rust code; it must not add a layer of code
 that needs its own infrastructure. The result value has the same shape as
 the one the sc-decidr wheel returns (`crates/sc-agent-py` in sc-agent), so
-a Python caller handles both wheels the same way.
+a Python caller handles both wheels the same way. The failure is an sc-error-py
+`ScError` value (REQ-SEP-0002, REQ-SEP-0003), read through its attributes
+(`code`, `class_`, `severity`, `message`, `details`, `hints`), in place of the
+binding's own error dict (phase-m ANC-006, ANC-008).
 
 The load functions are `load_standard(family, products, *,
 project_root=None, home=None, system_dir=None, environment=None,
@@ -106,7 +109,7 @@ environment where `import yaml` fails.
 
 ### Rationale
 
-Owner ruling, 2026-12-10 (GitHub #419): Python tools write configuration through the same Rust code, `sc_config.write_file(path, value)`. Architect ruling, 2026-12-10: errors are reported the way the load functions report them, as `{"ok": False, "error": <error value>}` ([REQ-CFGPY-0001](requirements.md), [REQ-CFGPY-0002](requirements.md)), not raised. Moved from REQ-CFG-0017, which is withdrawn.
+Owner ruling, 2026-12-10 (GitHub #419): Python tools write configuration through the same Rust code, `sc_config.write_file(path, value)`. Architect ruling, 2026-12-10: errors are reported the way the load functions report them, as `{"ok": False, "error": <ScError>}` with an sc-error-py `ScError` ([REQ-CFGPY-0001](requirements.md), [REQ-CFGPY-0002](requirements.md)), not raised. Moved from REQ-CFG-0017, which is withdrawn.
 
 ### Success Criteria
 
@@ -253,41 +256,43 @@ The platforms are those of [NFR-CFGPY-0001](requirements.md).
 
 ---
 
-## REQ-CFGPY-0002: The error value is the Rust error's own code and text
+## REQ-CFGPY-0002: The error value is an sc-error-py `ScError` carrying the Rust error's code and text
 
 **Status:** Active  
-**Version:** 1.0.0  
+**Version:** 2.0.0  
+**Last Updated:** 2026-12-27
 
 ### Requirement Statement
 
-1. The error value is a `dict` with these keys, each read from the Rust
-   `ConfigError` ([REQ-CFG-0004](../sc-config/requirements.md),
-   [REQ-CFG-0009](../sc-config/requirements.md)):
+**MUST statements:**
 
-   | Key | Value |
-   |---|---|
-   | `code` | the stable code, for example `CFG.PARSE` |
-   | `message` | the `Display` text |
-   | `recovery` | the recovery step |
-2. The binding contains no code for a single variant. A variant added to
-   `ConfigError` later reaches Python with no change to the binding.
-3. A key may be added to the error value later. A caller MUST ignore keys
-   it does not know.
+- The `error` of a failure result MUST be the sc-error-py `ScError` built from the `sc_error::Error` of the Rust failure.
+
+**MUST NOT statements:**
+
+- The binding MUST NOT contain code for a single `ConfigError` variant.
 
 ### Rationale
 
-The Rust error already carries a stable code, a message that names the
-file, line or variable at fault, and a recovery step
-([ADR-CFG-0001](../sc-config/architecture.md)). Passing those through
-keeps one source for them. A caller branches on `code`.
+The error value is sc-error-py's frozen `ScError` (REQ-SEP-0002), returned as a
+value rather than raised (REQ-SEP-0003). Its attributes `code`, `class_`,
+`severity`, `message`, `details` and `hints` carry the same-named fields of the
+error's sc-error/1 document (`class_` holds the key `class`), so sc-config-py has
+no error dict of its own (phase-m ANC-006, ANC-008). The Rust error already
+carries a stable code and a message that names the file, line or variable at
+fault ([REQ-CFG-0004](../sc-config/requirements.md),
+[REQ-CFG-0009](../sc-config/requirements.md),
+[ADR-CFG-0001](../sc-config/architecture.md)); passing it through keeps one
+source for them. With no per-variant code, a variant added to `ConfigError`
+later reaches Python with no change to the binding. A caller branches on `code`.
+Version 2.0.0 replaces the `code`/`message`/`recovery` dict of 1.0.0.
 
 ### Success Criteria
 
-1. Python tests trigger a missing required file, a malformed file, two
-   files for one stem and an invalid family name, and assert `code`,
-   that `message` names the path or name at fault, and that `recovery`
-   is not empty.
-2. Inspection: `crates/sc-config-py/src` names no `ConfigError` variant.
+**Acceptance Criteria:**
+
+- [ ] Python tests trigger a missing required file, a malformed file, two files for one stem and an invalid family name, and assert that `error` is an `ScError`, its `code`, that `message` names the path or name at fault, and that `class_` and `severity` are not empty.
+- [ ] Inspection: `crates/sc-config-py/src` names no `ConfigError` variant.
 
 ---
 

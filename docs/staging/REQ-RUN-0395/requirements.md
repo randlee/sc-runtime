@@ -1,9 +1,9 @@
 # Requirement: Each published crate is published separately in dependency order
 
 **Status:** Proposed
-**Version:** 0.2.1
+**Version:** 0.3.0
 **Created:** 2026-12-23
-**Last Updated:** 2026-12-24
+**Last Updated:** 2026-12-27
 **Owner:** pyr
 
 ---
@@ -20,9 +20,7 @@
 
 Split from [REQ-RUN-0002](requirements.md) obligation 7 and its Phase B and
 phase-l extensions on 2026-12-23 in phase-l (owner ruling pyr,
-[ADR-RUN-0034](architecture.md)). It applies to each published runtime crate:
-`sc-config`, `sc-transport`, `sc-command`, `sc-runtime`, `sc-cron` and
-`sc-script`.
+[ADR-RUN-0034](architecture.md)). It applies to each published runtime crate. Amended 2026-12-27 (owner, phase-m, ANC-006; ruling pyr R2): the published runtime crates are `sc-command`, `sc-storage`, `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-invoke`, `monty-invoke`, `sc-script`, `sc-config`, `sc-cron`, `sc-transport`, `sc-runtime` and `sc-runtime-desktop`; before phase-m they were `sc-config`, `sc-transport`, `sc-command`, `sc-runtime`, `sc-cron` and `sc-script`.
 
 `sc-script` depends on the workspace crates `sc-command` and `monty-invoke`,
 and optionally on the crates.io crate `pyo3` (ADR-RUN-0034).

@@ -31,16 +31,18 @@
 ## REQ-STO-0004: Storage failures are StorageError values
 
 **Status:** Proposed
-**Version:** 0.3.0
+**Version:** 0.4.0
 **Created:** 2026-12-02
-**Last Updated:** 2026-12-05
+**Last Updated:** 2026-12-27
 **Owner:** sc-runtime maintainers
 
 ### Requirement Statement
 
+Amended 2026-12-27 (owner, phase-m, ANC-002; ruling pyr R1): `StorageError` is the enum `sc-storage` declares with `sc_error::error_codes!`; its sc-error class replaces `StorageErrorKind`. An adapter crate returns a storage failure as `sc_error::Error` carrying a `StorageError` code.
+
 **MUST statements:**
 
-- Every storage operation failure MUST be a `StorageError` classified by `StorageErrorKind`.
+- Every storage operation failure MUST carry a code of the `StorageError` enum that the `sc_error::error_codes!` invocation of `sc-storage` declares.
 - `StorageError::retryable()` MUST report whether repeating the failed call is safe.
 
 ### Rationale
@@ -51,7 +53,7 @@ Plan item 3 uses typed storage failures at the adapter boundary.
 
 **Acceptance Criteria:**
 
-- [ ] An adapter failure is a `StorageError` with a `StorageErrorKind`.
+- [ ] A test asserts that `StorageError::of` returns a variant, with its sc-error class, for an adapter failure.
 - [ ] An error inspection test asserts the value returned by `StorageError::retryable()`.
 
 ## REQ-STO-0006: Adapter conformance suite

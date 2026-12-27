@@ -1,9 +1,9 @@
 # Requirement: Operation responses have the envelope shape
 
 **Status:** Active  
-**Version:** 1.0.0  
+**Version:** 2.0.0  
 **Created:** 2026-09-19  
-**Last Updated:** 2026-12-19  
+**Last Updated:** 2026-12-27  
 **Owner:** Rand Lee  
 
 ---
@@ -14,6 +14,8 @@
 
 ### Requirement Statement
 
+Amended 2026-12-27 (owner, phase-m, ANC-003; ruling pyr R2): a failed operation's `error` value is the sc-error/1 document that REQ-CMD-0002 defines, in place of an `OpError` object.
+
 This is a property of a project generated from `template/`. Split from REQ-RUN-0203 items 1 to 3 on 2026-12-19. These obligations cover responses whose content comes from a service function; REQ-RUN-0203 owns the open question for framework-generated responses.
 
 **MUST statements:**
@@ -21,7 +23,7 @@ This is a property of a project generated from `template/`. Split from REQ-RUN-0
 - Every operation response of a generated project, on every surface, MUST be a JSON object whose set of keys is exactly {`version`, `ok`, `data`, `error`}.
 - Every operation response of a generated project MUST be produced by serialising the type `Envelope<T>` of the `sc-command` crate.
 - On success, the envelope MUST be `{"ok": true, "data": <the operation's response struct>, "error": null}` apart from its `version` key.
-- On failure, the envelope MUST be `{"ok": false, "data": null, "error": <an OpError object>}` apart from its `version` key, where that `OpError` object has exactly the keys that REQ-CMD-0002 defines for the JSON form of `OpError`.
+- On failure, the envelope MUST be `{"ok": false, "data": null, "error": <an sc-error/1 document>}` apart from its `version` key, where that document has exactly the keys that REQ-CMD-0002 defines.
 
 ### Rationale
 

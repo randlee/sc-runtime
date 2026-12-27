@@ -3,9 +3,8 @@
 @prefix a:  <urn:judge-jev:attachment:req-run-0003:> .
 
 # REQ-RUN-0003 (phase-l amendment, record-only terms)
-d:prc a jj:Definition ; jj:term "published runtime crate" ; jj:text "One of the crates.io crates `sc-config`, `sc-transport`, `sc-command`, `sc-runtime`, `sc-cron` and `sc-script` that a generated project can depend on." ;
-    jj:source "docs/requirements.md" ; jj:attachedTo a:prc .
-a:prc a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0003> .
+d:prc a jj:Definition ; jj:term "published runtime crate" ; jj:text "One of the crates sc-runtime publishes to crates.io: `sc-command`, `sc-storage`, `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-invoke`, `monty-invoke`, `sc-script`, `sc-config`, `sc-cron`, `sc-transport`, `sc-runtime` and `sc-runtime-desktop` (ANC-006)." ;
+    jj:source "docs/requirements.md" .
 d:rct a jj:Definition ; jj:term "rendered `Cargo.toml`" ; jj:text "A `Cargo.toml` file that `cargo generate` writes into a generated project." ;
     jj:source "docs/requirements.md" ; jj:attachedTo a:rct .
 a:rct a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0003> .

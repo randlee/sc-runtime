@@ -1,0 +1,148 @@
+# `sc-error-py` Requirements
+
+**ID Range:** REQ-SEP-0001 through REQ-SEP-0003
+**Status:** Draft  
+**Created:** 2026-12-27  
+**Last Updated:** 2026-12-27  
+**Owner:** sc-runtime maintainers  
+
+---
+
+Crate-level requirements for `sc-error-py`. Extracted from the phase-m
+anchors ANC-008 and ANC-011 (`docs/plans/phase-m/anchors.json`, locked by
+Rand 2026-12-27) and the Python guidance of sc-error 0.2.0 (strategies
+document, section 8). Entries follow the shared SC requirement template: each
+has the sections **Requirement Statement**, **Rationale** and **Success
+Criteria**, in that order. Every id is binding and is never reused.
+
+## Purpose
+
+`sc-error-py` is the Python support for `sc-error`: it gives Python callers an
+`sc_error::Error` as a Python value. It lives in `crates/sc-error-py` as a
+self-contained folder with no path into sc-runtime, so its ownership can move
+to the sc-error repository later.
+
+## ID Ranges
+
+| Range | Area | Scope |
+|---|---|---|
+| REQ-SEP-0001 through REQ-SEP-0003 | Requirements | - |
+
+---
+
+## REQ-SEP-0001: Self-contained crate published as `sc-error-py` 0.2.0
+
+**Status:** Active  
+**Version:** 1.0.0  
+
+### Requirement Statement
+
+The crate lives in `crates/sc-error-py`. It depends on `sc-error` and `pyo3`
+and on nothing in sc-runtime.
+
+**MUST statements:**
+
+- The `crates/sc-error-py/Cargo.toml` manifest MUST declare a dependency on `sc-error` with the version requirement `>=0.2.0`.
+- The `crates/sc-error-py/Cargo.toml` manifest MUST declare a dependency on `pyo3`.
+- The crate MUST be published to crates.io under the name `sc-error-py` at version `0.2.0`.
+
+**MUST NOT statements:**
+
+- The `crates/sc-error-py/Cargo.toml` manifest MUST NOT declare a dependency on any sc-runtime crate.
+
+### Rationale
+
+Owner words, ANC-008: "We can build Python and typescripts on the new repo, I
+would recommend prototyping these as separate modules/tools as part of your
+plan and we will move to sc-error repo." Owner words, ANC-011: "Yes.  Use
+same version as sc-error 0.2.0". A crate with no path into sc-runtime can
+move to the sc-error repository without change. The requirement has no upper
+bound so later sc-error releases stay usable.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] `cargo metadata` for `crates/sc-error-py` lists `sc-error` with requirement `>=0.2.0` and lists `pyo3`.
+- [ ] `cargo metadata` for `crates/sc-error-py` lists no dependency whose package is a member of the sc-runtime workspace.
+- [ ] `cargo package -p sc-error-py` produces `sc-error-py-0.2.0.crate`.
+
+### Related Documents
+
+**External References:**
+
+- [ANC-008](../plans/phase-m/anchors.json)
+- [ANC-011](../plans/phase-m/anchors.json)
+
+---
+
+## REQ-SEP-0002: Frozen Python value class `ScError`
+
+**Status:** Active  
+**Version:** 1.0.0  
+
+### Requirement Statement
+
+The crate provides a Python class `ScError` built from an `sc_error::Error`.
+
+**MUST statements:**
+
+- Assigning to any attribute of an `ScError` instance MUST raise a Python `AttributeError`.
+- An `ScError` built from an `sc_error::Error` MUST expose the attributes `code`, `class`, `severity`, `message`, `details` and `hints`, each equal to the same-named field of that error's sc-error/1 document.
+- The `code` attribute of an `ScError` MUST be a Python `str`.
+- The `to_json()` method of an `ScError` MUST return a string equal to the string `Error::to_json` returns for the `sc_error::Error` it was built from.
+
+### Rationale
+
+Owner words, ANC-008: "We can build Python and typescripts on the new repo, I
+would recommend prototyping these as separate modules/tools as part of your
+plan and we will move to sc-error repo." sc-error 0.2.0 guidance, strategies
+section 8: a Python library returns "either the result or an error value with
+code, message, details and hints". A code containing a dot cannot be a Python
+attribute, so codes stay text.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A Python test assigns to an attribute of an `ScError` and asserts `AttributeError` is raised.
+- [ ] A Python test builds an `ScError` from an error and asserts each of the six attributes equals the same-named field of that error's sc-error/1 document.
+- [ ] A Python test asserts `code` of an `ScError` whose code contains a dot is a `str` equal to that code.
+- [ ] A Python test asserts `to_json()` equals `Error::to_json` of the source error.
+
+### Related Documents
+
+**External References:**
+
+- [ANC-008](../plans/phase-m/anchors.json)
+
+---
+
+## REQ-SEP-0003: Library failures returned as `ScError` values
+
+**Status:** Active  
+**Version:** 1.0.0  
+
+### Requirement Statement
+
+**MUST statements:**
+
+- A function of `sc-error-py` that meets a library failure MUST return an `ScError` value to its Python caller instead of raising a Python exception.
+
+### Rationale
+
+sc-error 0.2.0 guidance, strategies section 8: "return either the result or
+an error value with code, message, details and hints. Do not raise for a
+library failure".
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A Python test calls a function of `sc-error-py` with input that causes a library failure and asserts it returns an `ScError` and raises no exception.
+
+### Related Documents
+
+**External References:**
+
+- [ANC-008](../plans/phase-m/anchors.json)

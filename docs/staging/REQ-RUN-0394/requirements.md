@@ -1,9 +1,9 @@
 # Requirement: Published crates carry their own packaging metadata
 
 **Status:** Proposed
-**Version:** 0.1.0
+**Version:** 0.2.0
 **Created:** 2026-12-23
-**Last Updated:** 2026-12-23
+**Last Updated:** 2026-12-27
 **Owner:** pyr
 
 ---
@@ -20,9 +20,7 @@
 
 Split from [REQ-RUN-0002](requirements.md) obligations 4, 5 and 6 on
 2026-12-23 in phase-l (owner ruling pyr, [ADR-RUN-0034](architecture.md)).
-It applies to each published runtime crate: `sc-config`, `sc-transport`,
-`sc-command`, `sc-runtime`, `sc-cron` and `sc-script`, each under
-`crates/<crate>/`.
+It applies to each published runtime crate. Amended 2026-12-27 (owner, phase-m, ANC-006; ruling pyr R2): the published runtime crates are `sc-command`, `sc-storage`, `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-invoke`, `monty-invoke`, `sc-script`, `sc-config`, `sc-cron`, `sc-transport`, `sc-runtime` and `sc-runtime-desktop`, each under `crates/<crate>/`; before phase-m they were `sc-config`, `sc-transport`, `sc-command`, `sc-runtime`, `sc-cron` and `sc-script`.
 
 The README example uses that crate alone; for `sc-runtime` it may use the
 other three, since `sc-runtime` assembles them. The sc-runtime design requires

@@ -42,8 +42,8 @@ operations or stores.
 ## ADR-TRN-0001: Client uses reqwest `unix_socket`, no custom connector
 
 **Status:** Active  
-**Version:** 2.0.0  
-**Last Updated:** 2026-12-20  
+**Version:** 2.1.0  
+**Last Updated:** 2026-12-27  
 **Decision Date:** 2026-09-19  
 Source: sc-runtime design, 2026-09-19  
 
@@ -118,20 +118,24 @@ no UDS client on Windows; that is why the Windows default endpoint is TCP on
 
 Error inventory:
 
+Amended 2026-12-27 (owner, phase-m, ANC-002; ruling pyr R1): `TransportError`
+is the enum declared with `sc_error::error_codes!`, one row per variant below;
+a variant holds plain values only. Where the table lists `cause`, the
+underlying error is the `sc_error::Error` source (a `TransportCause`), not a
+variant field.
+
 Every `TransportError` variant is a `Result` value. `code()` returns the
-stable code and is the source of truth; the `code` field is informational
-and `code()` does not read it. Each struct variant is `#[non_exhaustive]`.
-Variants that carry `cause` return that `TransportCause` from `Error::source`.
-`TransportCause` is not a second `Result` error. a-6 maps the code to
-`ErrorCode` and owns `suggested_action`. This crate carries neither.
+stable code (the row's `wire` code); no variant has a `code` field.
+`TransportCause` is not a second `Result` error. The remediation is the
+code's hint.
 
 | Variant | Failure | Stable code | Payload | Recovery |
 |---|---|---|---|---|
 | `InvalidName` | `AppName::new` rejected the string | `APP.INVALID_NAME` | `name`, `detail` | `detail` says empty, longer than 64 bytes, or which character was outside ASCII `A-Z`, `a-z`, `0-9`, `-`, `_` |
-| `InvalidEndpoint` | Endpoint text did not parse | `TRANSPORT.INVALID_ENDPOINT` | `source`, `detail` | Use `uds:<path>` or `tcp:<socket-addr>`. An empty string is invalid |
-| `MissingTcpPort` | Windows default has no `tcp_port` | `TRANSPORT.MISSING_TCP_PORT` | `code`, `detail` | `detail` says to set `TransportConfig.tcp_port` or pass a `tcp:` override. This crate has no default port |
+| `InvalidEndpoint` | Endpoint text did not parse | `TRANSPORT.INVALID_ENDPOINT` | `detail`; the parse error is the source | Use `uds:<path>` or `tcp:<socket-addr>`. An empty string is invalid |
+| `MissingTcpPort` | Windows default has no `tcp_port` | `TRANSPORT.MISSING_TCP_PORT` | `detail` | `detail` says to set `TransportConfig.tcp_port` or pass a `tcp:` override. This crate has no default port |
 | `InstanceRootUnavailable` | Per-user base directory is missing | `TRANSPORT.INSTANCE_ROOT_UNAVAILABLE` | `detail` | Set `XDG_RUNTIME_DIR` or `HOME` on Unix, or `LOCALAPPDATA` on Windows, or pass `TransportConfig.instance_root` |
-| `DaemonNotRunning` | UDS path missing, or the connection was refused | `DAEMON.NOT_RUNNING` | `code`, `endpoint`, `cause` | Report the code, endpoint, and cause. `Error::source` is the cause. The variant has no `suggested_action`, no `AppName`, and no `ErrorCode`. This crate does not name `daemon start` |
+| `DaemonNotRunning` | UDS path missing, or the connection was refused | `DAEMON.NOT_RUNNING` | `endpoint`, `cause` | Report the code, endpoint, and cause. The cause is the `sc_error::Error` source, and the remediation is the code's hint. The variant has no `AppName`. This crate does not name `daemon start` |
 | `ResponseDecode` | The body is not `T` | `TRANSPORT.RESPONSE_DECODE` | `status`, `cause`, `body_preview` | `body_preview` is a lossy UTF-8 prefix of at most 512 bytes. Read `status`, `cause`, and that preview. A body that is `T` is `Ok(T)` at every HTTP status |
 | `TimedOut` | The connect timeout (two seconds) or the request timeout (two seconds unless set by `with_request_timeout`) elapsed | `TRANSPORT.TIMED_OUT` | `endpoint`, `cause` | Raise the request timeout with `with_request_timeout`, for example to `HANDLER_TIMEOUT`. Outside `test-hooks` the connect timeout is fixed (REQ-TRN-0014). This is neither `DaemonNotRunning` nor `ResponseDecode` |
 | `Request` | Other client failure, including a directory path and a UDS endpoint on non-Unix | `TRANSPORT.REQUEST` | `endpoint`, `cause` | Correct the endpoint. This is not a down-daemon signal |
@@ -282,11 +286,17 @@ anywhere.
 
 ---
 
-## ADR-TRN-0003: Response types and `OpError` mapping belong to the caller
+## ADR-TRN-0003: Response types belong to the caller; transport errors pass on as `sc_error::Error`
 
 **Status:** Active  
-**Version:** 1.0.0  
+**Version:** 2.0.0  
+**Last Updated:** 2026-12-27  
 **Decision Date:** 2026-09-19  
+Amended: 2026-12-27 (owner, phase-m, ANC-002, ANC-003). `TransportError` is
+the enum of `sc-transport`'s `sc_error::error_codes!` invocation; its errors
+cross crates as `sc_error::Error` through `?`. The `sc-command` constructor
+that mapped the code into an `OpError` is removed, with `OpError` and
+`suggested_action`; remediation is the code's hint.  
 Amended: 2026-10-23 by sprint a-3. `DaemonNotRunning` carries `code`,
 the endpoint, and the cause. Sprint a-1 (2026-10-24,
 [ADR-RUN-0004](../architecture.md)) kept the code a `&'static str`.
@@ -297,9 +307,10 @@ Source: decided in this document; applies repo [ADR-RUN-0003](../architecture.md
 Two facts pull `sc-transport` toward knowing the types of the crate
 `sc-command`. First, the CLI example in the sc-runtime design receives an
 `Envelope<Widget>` from `client.post(...)`, and `Envelope<T>` is defined in
-`sc-command`. Second, `DAEMON.NOT_RUNNING` is an error code in the sc-ai-cli
-error convention, whose error type `OpError` is also defined in
-`sc-command`. But the repository rule is that `sc-config`, `sc-transport`
+`sc-command`. Second, the CLI must report `DAEMON.NOT_RUNNING` in the
+sc-error/1 document that the envelope carries (ANC-003), and the owner
+decided that errors cross crate boundaries as `sc_error::Error` through `?`,
+with no conversion code between crates (ANC-002). But the repository rule is that `sc-config`, `sc-transport`
 and `sc-command` are standalone crates with no dependency edges among them,
 so each can be published and used alone
 ([ADR-RUN-0003](../architecture.md)). A dependency from `sc-transport` on
@@ -310,38 +321,49 @@ so each can be published and used alone
 1. The `sc-transport` client methods `get` and `post` are generic over the
    response type `T: serde::de::DeserializeOwned`. The caller names the
    type, for example `Envelope<Widget>`. `sc-transport` never names
-   `Envelope` or `OpError`.
-2. `TransportError::DaemonNotRunning` is `sc-transport`'s own typed error
-   variant. It carries `code: &'static str`, exactly `DAEMON.NOT_RUNNING`,
-   the endpoint, and the cause. It carries no `suggested_action`, no
+   `Envelope` or any other `sc-command` type.
+2. `TransportError::DaemonNotRunning` is a variant of `TransportError`, the
+   enum that `sc-transport`'s `sc_error::error_codes!` invocation declares,
+   with the wire code `DAEMON.NOT_RUNNING`. It carries the endpoint; the cause
+   is the source of the `sc_error::Error`; its remediation is the hint declared with the code. It carries no
    `AppName`, no `sc_observability_types::ErrorCode`, and no `Remediation`.
    This crate does not name `daemon start`. The error-inventory table under
    ADR-TRN-0001 lists every variant.
-3. Converting that code plus endpoint and cause into an `OpError` (including
-   `ErrorCode` and `suggested_action`) is owned by `sc-command` as a published
-   constructor that takes plain strings only, so `sc-command` still does not
-   depend on `sc-transport`. The generated `cli` crate (a-6) calls that
-   constructor and owns `suggested_action` for every `TransportError`. It
-   does not embed a copy of the mapping in `main.rs`.
-4. `crates/sc-transport/Cargo.toml` does not list `sc-command`,
+3. A `TransportError` reaches the generated `cli` crate as `sc_error::Error`
+   through `?`. Neither `sc-command` nor the `cli` crate contains conversion
+   code for `TransportError`; the failure envelope carries the error's
+   sc-error/1 document ([REQ-CMD-0002](../sc-command/requirements.md)).
+4. `crates/sc-transport/Cargo.toml` lists `sc-error` directly and does not list `sc-command`,
    `sc-observability`, `sc-observability-types`, or `sc-observability-otlp`.
 
 The method and type names above are the pinned public contract. This
 decision was made in this document; the sc-runtime design does not state
 where the mapping lives.
 
+### Rationale
+
+- A generic `T` keeps `sc-transport` free of a dependency on `sc-command`, so the standalone crates stay independent ([ADR-RUN-0003](../architecture.md)).
+- Declaring `DAEMON.NOT_RUNNING` in `sc-transport`'s own `sc_error::error_codes!` invocation and passing the error on as `sc_error::Error` through `?` removes the conversion code between crates, as the owner decided (ANC-002).
+
 ### Consequences
 
 There is no dependency edge among the standalone crates, and `sc-transport`
 is usable by a daemon and CLI pair that does not use the sc-ai-cli envelope
-at all. The cost is one published `sc-command` constructor per Phase A
-decision, called from the generated CLI. The strings `DAEMON.NOT_RUNNING` and the
-`OpError` field layout are defined in two crates that cannot check each
-other at compile time.
+at all. Positive (2026-12-27): no crate holds conversion code for a
+transport error, and `DAEMON.NOT_RUNNING` and its hint are declared once, in
+`sc-transport`. Negative (2026-12-27): `sc-transport` depends on `sc-error`,
+whose releases sc-runtime does not control; a caller that matched the
+former `code` field of `DaemonNotRunning` must read the error's code
+instead; and the hint, written in `sc-transport`, cannot name the
+application's own CLI command.
 
 ### Alternatives Considered
 
-- `sc-transport` depends on `sc-command` and returns `OpError` directly.
+- Keep a published `sc-command` constructor that maps the code, endpoint
+  and cause into the envelope's error (the pre-2026-12-27 decision).
+  Rejected because it is conversion code between crates, which the owner
+  removed (ANC-002).
+- `sc-transport` depends on `sc-command` and returns its error type directly.
   Rejected because it adds an edge between two crates that must stay
   standalone, and forces every user of the transport to take the envelope.
 - A shared types crate that both depend on. Rejected because it is a fifth
@@ -363,7 +385,7 @@ it is a member) stay off that list. The cargo-tree test is the gate for those
 names. `axum` is allowed only with the
 `server` feature. The manifest omits it because sc-lint 0.8.0 has no
 feature key. `sc-lint lint sc-boundary --root crates/sc-transport` exits 0.
-That the source never names `Envelope` or `OpError` is checked by the
+That the source never names `Envelope` or another `sc-command` type is checked by the
 inspection criterion of [REQ-TRN-0005](requirements.md).
 
 ### Related Documents

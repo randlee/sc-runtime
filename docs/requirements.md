@@ -1,6 +1,6 @@
 # sc-runtime Requirements
 
-**ID Range:** REQ-RUN-0001 through REQ-RUN-0706; NFR-RUN-0001 through NFR-RUN-0010  
+**ID Range:** REQ-RUN-0001 through REQ-RUN-0712; NFR-RUN-0001 through NFR-RUN-0010  
 **Status:** Draft  
 **Created:** 2026-09-19  
 **Last Updated:** 2026-09-19  
@@ -57,6 +57,8 @@ Three principles decide what belongs here:
 | REQ-RUN-0501 through REQ-RUN-0503 | Driver | - |
 | REQ-RUN-0601 through REQ-RUN-0603 | Wizard | - |
 | REQ-RUN-0701 through REQ-RUN-0706 | Release | - |
+| REQ-RUN-0707 through REQ-RUN-0708 | Errors through `sc-error` (phase-m) | - |
+| REQ-RUN-0710 through REQ-RUN-0712 | Split from REQ-RUN-0202 (phase-m) | - |
 | NFR-RUN-0001 through NFR-RUN-0010 | Non-functional requirements | - |
 
 ## Out of scope for v0.1
@@ -92,10 +94,13 @@ each waits until a project asks for it.
 ## REQ-RUN-0002: Each crate is an independent deliverable
 
 **Status:** Active  
-**Version:** 0.2.0
-**Last Updated:** 2026-12-23
+**Version:** 0.3.0
+**Last Updated:** 2026-12-27
 
 ### Requirement Statement
+
+Amended 2026-12-27 (owner, phase-m, ANC-006): the scope widens from the
+published runtime crates to every published sc-runtime crate: `sc-command`, `sc-storage`, `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-invoke`, `monty-invoke`, `sc-script`, `sc-config`, `sc-cron`, `sc-transport`, `sc-runtime` and `sc-runtime-desktop`.
 
 Amended 2026-12-23 in phase-l (ruling pyr 1, [ADR-RUN-0034](architecture.md)):
 `sc-script` becomes a published crate. Version 0.2.0 is the first numbered
@@ -105,7 +110,7 @@ version of this record. The packaging metadata obligations move to
 [REQ-RUN-0396](requirements.md) (owner ruling pyr, 2026-12-23); this record
 keeps the standalone build.
 
-This requirement applies to each published runtime crate: `sc-config`,
+This requirement applies to each published sc-runtime crate (list above). Before phase-m it applied to `sc-config`,
 `sc-transport`, `sc-command` and `sc-runtime` (Phase A), `sc-cron` (Phase B)
 and `sc-script` (phase-l), each under `crates/<crate>/`. `sc-runtime` is the
 assembly crate: it is the only one of the four library crates (`sc-config`,
@@ -116,7 +121,7 @@ three. `sc-config`, `sc-transport` and `sc-command` are the standalone crates. E
 
 **MUST statements:**
 
-- Each published runtime crate MUST pass `cargo test -p <crate>` with its default cargo features.
+- Each published sc-runtime crate MUST pass `cargo test -p <crate>` with its default cargo features.
 
 **MUST NOT statements:**
 
@@ -133,7 +138,7 @@ pulling in the daemon's dependencies.
 
 ### Success Criteria
 
-1. For each published runtime crate, `cargo test -p <crate>` with no feature
+1. For each published sc-runtime crate, `cargo test -p <crate>` with no feature
    flags exits 0 from a clean checkout.
 2. For each `<crate>` of `sc-config`, `sc-transport` and `sc-command`,
    `cargo tree -p <crate> -e normal --prefix none` prints no line beginning
@@ -145,10 +150,13 @@ pulling in the daemon's dependencies.
 ## REQ-RUN-0003: Generated projects depend on published versions
 
 **Status:** Active  
-**Version:** 0.2.0
-**Last Updated:** 2026-12-23
+**Version:** 0.3.0
+**Last Updated:** 2026-12-27
 
 ### Requirement Statement
+
+Amended 2026-12-27 (owner, phase-m, ANC-006): the labelled statements below
+apply to every published sc-runtime crate: `sc-command`, `sc-storage`, `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-invoke`, `monty-invoke`, `sc-script`, `sc-config`, `sc-cron`, `sc-transport`, `sc-runtime` and `sc-runtime-desktop`.
 
 Amended 2026-12-23 in phase-l (ruling pyr 2, [ADR-RUN-0034](architecture.md)):
 a rendered `sc-script` dependency follows the same rule as the other runtime
@@ -206,13 +214,13 @@ minor version) is not decided.
 
 **MUST statements:**
 
-- Every dependency on a published runtime crate in a rendered `Cargo.toml` that is not a git dependency on a tag of `https://github.com/randlee/sc-runtime` MUST carry a crates.io version requirement.
-- Release-mode generation MUST resolve every published runtime crate from crates.io.
+- Every dependency on a published sc-runtime crate in a rendered `Cargo.toml` that is not a git dependency on a tag of `https://github.com/randlee/sc-runtime` MUST carry a crates.io version requirement.
+- Release-mode generation MUST resolve every published sc-runtime crate from crates.io.
 
 **MUST NOT statements:**
 
-- A generated project MUST NOT contain a copy of the source of a published runtime crate.
-- A dependency table of a rendered `Cargo.toml` MUST NOT hold a `path` dependency on a published runtime crate.
+- A generated project MUST NOT contain a copy of the source of a published sc-runtime crate.
+- A dependency table of a rendered `Cargo.toml` MUST NOT hold a `path` dependency on a published sc-runtime crate.
 
 ### Rationale
 
@@ -306,8 +314,8 @@ are never renamed or aliased was dropped from this record because
 
 
 **Status:** Active  
-**Version:** 0.7.1
-**Last Updated:** 2026-12-24
+**Version:** 0.8.0
+**Last Updated:** 2026-12-27
 
 2026-10-31 amendment: ADR-RUN-0017 permits exactly cron -> command
 (defaults off/no features). All five SDK normal/build
@@ -318,7 +326,7 @@ minimum checks and no longer sufficient proof. All tool-crate exclusions remain
 
 ### Requirement Statement
 
-Amended 2026-12-23 in phase-l (version 0.5.0, ruling pyr 4): success criterion 1
+Amended 2026-12-27 (owner, phase-m, ANC-004, ANC-006, ANC-009, ANC-011): the edge `sc-command` -> `sc-error-http` and the `sc-error-http` row are added, and `sc-error` is a dependency of every published crate. Amended 2026-12-23 in phase-l (version 0.5.0, ruling pyr 4): success criterion 1
 now lists the same `allowed_dependents` as the paragraph below, including the
 `sc-script` edges added under [ADR-RUN-0034](architecture.md). Amended 2026-12-24 (version 0.7.0, architect ruling, pyr): `sc-script` depends only on `sc-command`, `monty-invoke` and optional `pyo3`; its `sc-storage` and `sc-observability-types` edges are removed, matching ADR-RUN-0034 and ADR-RUN-0004. Amended 2026-12-24 (architect ruling, pyr, plan gate run-phase-l.32): `sc-invoke`, `sc-config` and `sc-transport` are listed as forbidden for `sc-script`.
 
@@ -338,7 +346,8 @@ forbidden edges. [ADR-RUN-0003](architecture.md) and the crate graph in
 | `sc-config` | none | `sc-transport`, `sc-command`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-storage`, `sc-cron`, `sc-observability`, `sc-observability-otlp`, `sc-observability-types`, `tokio` |
 | `sc-config-py` | MUST: `sc-config` with its `yaml` and `toml` cargo features. No workspace crate depends on `sc-config-py` | `sc-transport`, `sc-command`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-cron`, `sc-cron-commands` |
 | `sc-transport` | none | `sc-config`, `sc-command`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-storage`, `sc-cron`, `sc-observability`, `sc-observability-otlp`, `sc-observability-types` |
-| `sc-command` | none | `sc-config`, `sc-transport`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-storage`, `sc-cron`, `sc-observability`, `sc-observability-otlp` |
+| `sc-command` | MUST: `sc-error-http` (ANC-009, ANC-011) | `sc-config`, `sc-transport`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-storage`, `sc-cron`, `sc-observability`, `sc-observability-otlp` |
+| `sc-error-http` | none; its only dependency in the sc-error family is the crates.io package `sc-error` (ANC-009, ANC-011). Allowed dependent: `sc-command` | every other workspace crate |
 | `sc-runtime` | MUST: `sc-transport` with its `server` cargo feature, `sc-command` with its `server` cargo feature, and `sc-observability-types` for injected canonical events. The edge `sc-runtime` -> `sc-config` is absent | `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-storage`, `sc-cron`, `sqlx` (cargo tree; not a workspace member), `sc-observability`, `sc-observability-otlp` |
 | `sc-storage` | none ([ADR-RUN-0023](architecture.md)) | every workspace crate, `rusqlite`, `sqlx` |
 | `sc-runtime-db-sqlite` | MUST: `sc-storage` ([ADR-RUN-0023](architecture.md)) | `sc-runtime-db-sqlx`, `sc-config`, `sc-transport`, `sc-command`, `sc-runtime`, `sc-cron`. `sqlx` is absent and is checked with `cargo tree`, because it is not a workspace member |
@@ -388,6 +397,11 @@ kinds of rule are enforced as follows:
 | dependencies allowed only behind the `server` cargo feature (`axum` in `sc-transport`; `axum` and `rmcp` in `sc-command`) | the `cargo tree` criteria of [NFR-TRN-0001](sc-transport/requirements.md), [NFR-CMD-0001](sc-command/requirements.md) and [NFR-RUN-0001](requirements.md) |
 | `sc-runtime` wraps no `axum` or `rmcp` type ([NFR-RT-0001](sc-runtime/requirements.md)) | architecture review of the pull request |
 
+Every published sc-runtime crate (ANC-006) also depends on the crates.io
+package `sc-error` with the version requirement `>=0.2.0`
+([REQ-RUN-0708](requirements.md)); it is part of each crate's third-party
+list, not an edge of the table.
+
 The edge `sc-runtime -> sc-config` is absent. `sc-runtime` does not depend on
 `sc-config` and does not load configuration. `boundaries/sc-runtime/sc-runtime.toml`
 lists `sc-runtime -> sc-config` under `forbidden_edges`.
@@ -429,7 +443,7 @@ built in parallel without touching each other.
    `sc-invoke`; is `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx` and `sc-cron`
    for `sc-storage`; is `sc-runtime` and
    `sc-runtime-desktop` for `sc-transport`; and is `sc-runtime-desktop`,
-   `sc-runtime`, `sc-cron` and `sc-script` for `sc-command`.
+   `sc-runtime`, `sc-cron` and `sc-script` for `sc-command`; and is `sc-command` for `sc-error-http`.
    `sc-observability-types` is a crates.io package, so it has no manifest
    and no `allowed_dependents` entry. The absent `sc-runtime` →
    `sc-config` edge is not copied into
@@ -661,80 +675,39 @@ second example that nobody maintains.
 ## REQ-RUN-0202: CLI reports `DAEMON.NOT_RUNNING`; no database fallback
 
 **Status:** Active  
+**Version:** 3.0.0  
+**Last Updated:** 2026-12-27  
 
 ### Requirement Statement
 
+Amended 2026-12-27 (owner, phase-m, ANC-002, ANC-003, ANC-010; ruling pyr
+R1): the CLI passes the transport error on as `sc_error::Error` through `?`,
+with no mapping to `OpError`; the generated CLI adds the hint
+`run <app> daemon start` to a `DAEMON.NOT_RUNNING` error, and `sc-error-cli`
+renders it and chooses the exit code ([REQ-RUN-0709](requirements.md)). The
+former kind, message and `suggested_action` table is removed. Split
+2026-12-27 (ruling pyr, phase-m) into one concern per record: the no-database
+rule moved to [REQ-RUN-0710](requirements.md), the no-auto-start rule to
+[REQ-RUN-0711](requirements.md), and the other transport failures to
+[REQ-RUN-0712](requirements.md).
+
 This applies to the `cli` crate of a project generated from `template/`.
-`<app>` below is the project's application name.
+`<app>` below is the project's application name. The daemon cannot be reached
+when the socket file does not exist or the connection is refused; the
+`sc-transport` client then returns `TransportError::DaemonNotRunning`
+([REQ-TRN-0006](sc-transport/requirements.md)). Whether `connect` or the first
+`get` or `post` call returns it is open in
+[REQ-TRN-0005](sc-transport/requirements.md). Every `TransportError` keeps the
+code, class and message that `sc-transport` declares for it
+([ADR-TRN-0001](sc-transport/architecture.md)). The envelope is
+`{version, ok, data, error}`. Open question: the format and stream of the
+message when `--json` is not given are not stated.
 
-1. The CLI MUST reach data only by sending HTTP requests to the daemon
-   through `sc_transport::Client`. It MUST NOT open the database. The `cli`
-   crate MUST NOT have `sqlx` or any generated `store-*` or `service` crate
-   among its normal (non-dev) dependencies; the rule that a CLI links no
-   daemon-side dependency is owned by [NFR-RUN-0001](requirements.md).
-2. Report-only commands MUST NOT start the daemon. The generated CLI provides
-   an explicit `daemon start` subcommand that execs the daemon binary named
-   `{app}-daemon` beside the CLI binary. That subcommand is not auto-start.
-   Obligations 3 to 6 describe what a report-only command reports when the
-   daemon cannot be reached. A later optional auto-start layer may amend
-   launch behavior under deferred [REQ-RUN-0206](requirements.md). The
-   reusable transport client remains report-only and MUST NOT spawn or retry
-   for readiness. Transport does not carry the `suggested_action` string.
-3. When the daemon cannot be reached (the socket file does not exist, or the
-   connection is refused), the `sc-transport` client returns the typed error
-   `TransportError::DaemonNotRunning`
-   ([REQ-TRN-0006](sc-transport/requirements.md)). Whether `connect` or the
-   first `get` or `post` call returns it is OPEN in
-   [REQ-TRN-0005](sc-transport/requirements.md), and the client method names
-   are illustrative until pinned there. The CLI MUST map that error to an
-   `OpError` with `code` equal to `"DAEMON.NOT_RUNNING"` and
-   `suggested_action` equal to `"run <app> daemon start"`, with `<app>`
-   replaced by the application name. `suggested_action` MUST serialise as a
-   JSON string; its Rust type is OPEN in
-   [REQ-CMD-0002](sc-command/requirements.md), constrained to serialise as
-   a string.
-4. In that case the CLI MUST exit with a non-zero status.
-5. In that case, when the command was given `--json`, the CLI MUST print to
-   stdout one envelope `{version, ok, data, error}` with `ok` equal to
-   `false`, `data` equal to `null`, and `error` equal to the `OpError` of
-   obligation 3.
-6. Decided in this document: any other transport failure (a timeout, a
-   response body that cannot be decoded) MUST NOT be reported as
-   `DAEMON.NOT_RUNNING`. A response that arrives with a non-2xx HTTP status
-   proves a daemon is running, so it MUST NOT be reported as
-   `DAEMON.NOT_RUNNING` either; how the `sc-transport` client presents a
-   non-2xx response is OPEN in
-   [REQ-TRN-0006](sc-transport/requirements.md).
+**MUST statements:**
 
-Decided in this document: `--json` prints one envelope on stdout and exits 1.
-`DAEMON.NOT_RUNNING` uses kind `unavailable`, message `the daemon is not running`,
-and `suggested_action` `run <app> daemon start`. Every other `TransportError`
-uses kind `internal`, message `transport failure {code} at {endpoint}: {cause}`,
-and `suggested_action` null. The mapping lives in the generated CLI. The code
-is `sc_observability_types::ErrorCode` built from the transport `&'static str`.
-Transport does not depend on that type and does not carry `suggested_action`.
-
-| Variant | Kind | Code | Message | suggested_action |
-|---|---|---|---|---|
-| `InvalidName` | internal | `APP.INVALID_NAME` | `transport failure APP.INVALID_NAME at {endpoint}: {cause}` | null |
-| `InvalidEndpoint` | internal | `TRANSPORT.INVALID_ENDPOINT` | `transport failure TRANSPORT.INVALID_ENDPOINT at {endpoint}: {cause}` | null |
-| `MissingTcpPort` | internal | `TRANSPORT.MISSING_TCP_PORT` | `transport failure TRANSPORT.MISSING_TCP_PORT at {endpoint}: {cause}` | null |
-| `InstanceRootUnavailable` | internal | `TRANSPORT.INSTANCE_ROOT_UNAVAILABLE` | `transport failure TRANSPORT.INSTANCE_ROOT_UNAVAILABLE at {endpoint}: {cause}` | null |
-| `DaemonNotRunning` | unavailable | `DAEMON.NOT_RUNNING` | `the daemon is not running` | `run <app> daemon start` |
-| `ResponseDecode` | internal | `TRANSPORT.RESPONSE_DECODE` | `transport failure TRANSPORT.RESPONSE_DECODE at {endpoint}: {cause}` | null |
-| `TimedOut` | internal | `TRANSPORT.TIMED_OUT` | `transport failure TRANSPORT.TIMED_OUT at {endpoint}: {cause}` | null |
-| `Request` | internal | `TRANSPORT.REQUEST` | `transport failure TRANSPORT.REQUEST at {endpoint}: {cause}` | null |
-| `Bind` | internal | `TRANSPORT.BIND` | `transport failure TRANSPORT.BIND at {endpoint}: {cause}` | null |
-| `EndpointBusy` | internal | `TRANSPORT.ENDPOINT_BUSY` | `transport failure TRANSPORT.ENDPOINT_BUSY at {endpoint}: {cause}` | null |
-| `NotASocket` | internal | `TRANSPORT.NOT_A_SOCKET` | `transport failure TRANSPORT.NOT_A_SOCKET at {endpoint}: {cause}` | null |
-
-The envelope is `{version, ok, data, error}` with `ok` false and `data` null.
-`daemon start` exists and execs the daemon binary. Transport does not carry
-`run <app> daemon start`.
-
-**OPEN:** the format and stream of the message when `--json` is not given are
-not stated.
-
+- When the daemon cannot be reached, the CLI MUST report an `sc_error::Error` with the code `DAEMON.NOT_RUNNING` whose hints include `run <app> daemon start`, with `<app>` replaced by the application name.
+- When the daemon cannot be reached, the CLI MUST exit with a non-zero status.
+- When the daemon cannot be reached and the command was given `--json`, the CLI MUST print to stdout one envelope with `ok` equal to `false`, `data` equal to `null`, and `error` equal to the sc-error/1 document of that error.
 
 ### Rationale
 
@@ -747,37 +720,112 @@ back to opening the database itself would be a second
 writer to a SQLite file and a second code path to SQL, and would behave
 differently depending on whether a daemon happened to be up. Every CLI
 command therefore needs a running daemon. In Phase A the absence of a daemon
-gets a typed code an agent can branch on and a suggested action that says how
+gets a typed code an agent can branch on and a hint that says how
 to fix it. Deferred REQ-RUN-0206 may later add an optional auto-start layer
 without changing the transport or envelope contracts.
 
 ### Success Criteria
 
-These criteria constrain externally observable behavior and do not prescribe
-the CLI's internal helper-function or generated-test architecture. A host-safe
-in-process test may exercise the CLI command path without spawning the binary;
-criterion 2 runs the real binary only on an isolated runner.
+A host-safe in-process test may exercise the CLI command path without
+spawning the binary.
 
 1. A host-safe test gives the generated CLI command path
    `TransportError::DaemonNotRunning` with `--json` selected. It asserts:
    the exit status is non-zero; the output parses as JSON; `ok` is `false`;
    `data` is `null`; `error.code` is `"DAEMON.NOT_RUNNING"`;
-   `error.suggested_action` is `"run <app> daemon start"` with the
+   `error.hints` contains `"run <app> daemon start"` with the
    application name substituted.
 2. On an isolated machine ([NFR-RUN-0010](requirements.md)), a test runs the
-   real Phase A CLI binary with `--json` against an endpoint where no daemon is
-   listening. It asserts the
-   same envelope as criterion 1 and a non-zero exit status, and that
-   afterwards the instance root contains no `daemon.lock`, no `daemon.sock`
-   and no database file.
-3. `cargo tree -p <project>-cli -e normal --prefix none` in the generated project
-   prints no line beginning with `sqlx `, `<project>-service `, or a store package (the
-   name followed by a space). Amended 2026-10-25. v0.1 rendered the package as `cli`.
-4. A host-safe test gives the same CLI reporting path a transport failure that is not
-   `DaemonNotRunning` (an undecodable response body) and asserts that
-   `error.code` is not `"DAEMON.NOT_RUNNING"`. How a non-2xx response reaches
-   the rendering function follows the OPEN in
-   [REQ-TRN-0006](sc-transport/requirements.md).
+   real CLI binary with `--json` against an endpoint where no daemon is
+   listening and asserts the same envelope as criterion 1 and a non-zero exit
+   status.
+
+---
+
+## REQ-RUN-0710: The generated CLI reaches data only through the daemon
+
+**Status:** Active  
+**Version:** 1.0.0  
+**Created:** 2026-12-27  
+**Last Updated:** 2026-12-27  
+**Owner:** Rand Lee  
+
+### Requirement Statement
+
+Split 2026-12-27 from [REQ-RUN-0202](requirements.md) (ruling pyr, phase-m). This applies to the `cli` crate of a project generated from `template/`. The rule that a CLI links no daemon-side dependency is owned by [NFR-RUN-0001](requirements.md).
+
+**MUST statements:**
+
+- The CLI MUST reach data only by sending HTTP requests to the daemon through `sc_transport::Client`.
+
+**MUST NOT statements:**
+
+- The CLI MUST NOT open the database.
+- The `cli` crate MUST NOT have `sqlx` or any generated `store-*` or `service` crate among its normal (non-dev) dependencies.
+
+### Rationale
+
+The daemon is the only process allowed to open the local database. A CLI that fell back to opening the database itself would be a second writer to a SQLite file and a second code path to SQL.
+
+### Success Criteria
+
+1. `cargo tree -p <project>-cli -e normal --prefix none` in the generated project prints no line beginning with `sqlx `, `<project>-service `, or a store package (the name followed by a space).
+2. The isolated-machine run of [REQ-RUN-0202](requirements.md) criterion 2 finds no database file in the instance root afterwards.
+
+---
+
+## REQ-RUN-0711: Report-only CLI commands do not start the daemon
+
+**Status:** Active  
+**Version:** 1.0.0  
+**Created:** 2026-12-27  
+**Last Updated:** 2026-12-27  
+**Owner:** Rand Lee  
+
+### Requirement Statement
+
+Split 2026-12-27 from [REQ-RUN-0202](requirements.md) (ruling pyr, phase-m). This applies to the `cli` crate of a project generated from `template/`. The generated CLI provides an explicit `daemon start` subcommand that execs the daemon binary named `{app}-daemon` beside the CLI binary; that subcommand is not auto-start. A later optional auto-start layer may amend launch behavior under deferred [REQ-RUN-0206](requirements.md).
+
+**MUST NOT statements:**
+
+- A report-only command MUST NOT start the daemon.
+- The reusable transport client MUST NOT spawn a daemon.
+- The reusable transport client MUST NOT retry a request to wait for daemon readiness.
+
+### Rationale
+
+A command that silently started a daemon would behave differently depending on whether a daemon happened to be up; the absence of a daemon is reported with a typed code instead ([REQ-RUN-0202](requirements.md)).
+
+### Success Criteria
+
+1. The isolated-machine run of [REQ-RUN-0202](requirements.md) criterion 2 finds no `daemon.lock` and no `daemon.sock` in the instance root afterwards.
+
+---
+
+## REQ-RUN-0712: Other CLI transport failures are not `DAEMON.NOT_RUNNING`
+
+**Status:** Active  
+**Version:** 1.0.0  
+**Created:** 2026-12-27  
+**Last Updated:** 2026-12-27  
+**Owner:** Rand Lee  
+
+### Requirement Statement
+
+Split 2026-12-27 from [REQ-RUN-0202](requirements.md) (ruling pyr, phase-m). This applies to the `cli` crate of a project generated from `template/`. How the `sc-transport` client presents a non-2xx response is open in [REQ-TRN-0006](sc-transport/requirements.md).
+
+**MUST NOT statements:**
+
+- The CLI MUST NOT report a timeout or an undecodable response body as `DAEMON.NOT_RUNNING`.
+- The CLI MUST NOT report a response that arrives with a non-2xx HTTP status as `DAEMON.NOT_RUNNING`.
+
+### Rationale
+
+A response, or a timeout after connecting, proves a daemon is running, so reporting it as not running would send a person or an agent to start a second daemon.
+
+### Success Criteria
+
+1. A host-safe test gives the CLI reporting path a transport failure that is not `DaemonNotRunning` (an undecodable response body) and asserts that `error.code` is not `"DAEMON.NOT_RUNNING"`.
 
 ---
 
@@ -1423,75 +1471,77 @@ evidence records the 0.8.4 exit-3 behavior and remains unchanged.
 ## REQ-RUN-0309: Generated daemon initialises `sc-observability` directly
 
 **Status:** Active  
+**Version:** 1.1.0  
+**Last Updated:** 2026-12-27  
 
 ### Requirement Statement
 
 This applies to `crates/daemon` of a project rendered from `template/`.
 `sc-observability` is the SC logging crate.
 
-1. For the initial 0.1.1 release, `crates/daemon/Cargo.toml` MUST use real
-   registry `sc-observability = "=1.5.0"` and
-   `sc-observability-types = "=1.5.0"`; root/generated lock evidence proves
-   matching registry identity. The temporary contract is defined once in
-   `sc_command::observability`, with a private inline generated LoggerAdapter.
-   [ADR-RUN-0017](architecture.md#adr-run-0017-initial-release-observability-shim)
-   specifies the exact pin, panic dispositions, dependency and removal policy.
-   Future published upstream trait/direct Arc proof is a cleanup gate.
-2. `crates/daemon/src/main.rs` MUST perform these three steps, in this order:
-   1. load the project's configuration with `sc-config` into the project's
-      own config struct; on error, report it and return a failure exit code
-      without panicking;
-   2. initialise `sc-observability` by calling it directly, passing plain
-      values taken from the loaded config (its logging section); if the
-      initialisation call returns a guard value, bind it to a variable that
-      lives until `main` returns;
-   3. assemble and run the daemon with `sc_runtime::Daemon::builder(...)`.
+Point 1: For the initial 0.1.1 release, `crates/daemon/Cargo.toml` MUST use real
+registry `sc-observability = "=1.5.0"` and
+`sc-observability-types = "=1.5.0"`; root/generated lock evidence proves
+matching registry identity. The temporary contract is defined once in
+`sc_command::observability`, with a private inline generated LoggerAdapter.
+[ADR-RUN-0017](architecture.md#adr-run-0017-initial-release-observability-shim)
+specifies the exact pin, panic dispositions, dependency and removal policy.
+Future published upstream trait/direct Arc proof is a cleanup gate.
+Point 2: `crates/daemon/src/main.rs` MUST perform these three steps, in this order:
+1. load the project's configuration with `sc-config` into the project's
+   own config struct; on error, report it and return a failure exit code
+   without panicking;
+2. initialise `sc-observability` by calling it directly, passing plain
+   values taken from the loaded config (its logging section); if the
+   initialisation call returns a guard value, bind it to a variable that
+   lives until `main` returns;
+3. assemble and run the daemon with `sc_runtime::Daemon::builder(...)`.
 
-   The shape below fixes the ownership and lifetime, while the generated
-   `daemon::observability` module owns the detailed settings conversion:
+The shape below fixes the ownership and lifetime, while the generated
+`daemon::observability` module owns the detailed settings conversion:
 
-   ```rust
-   let cfg: AppConfig = match sc_config::load("my-app") {
-       Ok(cfg) => cfg,
-       Err(e) => return report(e),
-   };
-   let app = sc_transport::AppName::new(APP_NAME)?;
-   let log_root = resolve_log_root(&cfg, &app)?;
-   let observability = daemon::observability::Observability::build(
-       APP_NAME,
-       log_root,
-       &cfg.logging,
-   )?; // generated main maps this to DAEMON.OBSERVABILITY
-   let logger = observability.logger();
-   let result = sc_runtime::Daemon::builder(&app, &cfg.daemon)
-       .logger(logger.clone())
-       /* .stores(...).routes(...).mcp(...) */
-       .run()
-       .await;
-   drop(logger);
-   let shutdown = observability.shutdown();
-   prefer_run_error(result, shutdown)?;
-   ```
+```rust
+let cfg: AppConfig = match sc_config::load("my-app") {
+    Ok(cfg) => cfg,
+    Err(e) => return report(e),
+};
+let app = sc_transport::AppName::new(APP_NAME)?;
+let log_root = resolve_log_root(&cfg, &app)?;
+let observability = daemon::observability::Observability::build(
+    APP_NAME,
+    log_root,
+    &cfg.logging,
+)?; // generated main maps this to DAEMON.OBSERVABILITY
+let logger = observability.logger();
+let result = sc_runtime::Daemon::builder(&app, &cfg.daemon)
+    .logger(logger.clone())
+    /* .stores(...).routes(...).mcp(...) */
+    .run()
+    .await;
+drop(logger);
+let shutdown = observability.shutdown();
+prefer_run_error(result, shutdown)?;
+```
 
-3. No library crate may initialise, wrap or depend on
-   `sc-observability` or its OpenTelemetry export crate
-   `sc-observability-otlp`; the forbidden edges are owned by
-   [REQ-RUN-0005](requirements.md). The only observability dependency inside
-   library crates is registry `sc-observability-types`: command temporarily
-   pins `=1.5.0`, runtime/cron use compatible `1.5.0`, and root lock resolution
-   is exact registry 1.5.0. Runtime/cron receive the command-owned neutral port;
-   no library wraps or links the full logger. Types remain forbidden on
-   config/transport and remediation stays on command only.
-   `DaemonNotRunning` carries `code: &'static str`
-   (`DAEMON.NOT_RUNNING`) plus the endpoint and the cause, and does not
-   carry `sc_observability_types::ErrorCode`
-   ([ADR-RUN-0004](architecture.md)). a-4's `sc-command` publishes the
-   string-to-`OpError` constructor; a-6's generated CLI calls it.
-4. The template MUST NOT add OpenTelemetry export. A project that wants it
-   adds `sc-observability-otlp` to its own `daemon` crate.
-5. The template MUST NOT contain a bridge from the `tracing` crate into
-   `sc-observability`. Phase B resolves the earlier open question in favor of
-   direct injected `LogEvent` emission; no tracing bridge is added.
+Point 3: No library crate may initialise, wrap or depend on
+`sc-observability` or its OpenTelemetry export crate
+`sc-observability-otlp`; the forbidden edges are owned by
+[REQ-RUN-0005](requirements.md). The only observability dependency inside
+library crates is registry `sc-observability-types`: command temporarily
+pins `=1.5.0`, runtime/cron use compatible `1.5.0`, and root lock resolution
+is exact registry 1.5.0. Runtime/cron receive the command-owned neutral port;
+no library wraps or links the full logger. Types remain forbidden on
+config/transport.
+`DaemonNotRunning` is the `sc-transport` code `DAEMON.NOT_RUNNING` with
+the endpoint; its cause is the `sc_error::Error` source and its remedy is
+the code's hint (amended 2026-12-27, phase-m, ANC-002, ruling pyr R1). It
+reaches the generated CLI as `sc_error::Error` through `?`, with no
+string-to-`OpError` constructor ([ADR-RUN-0004](architecture.md)).
+Point 4: The template MUST NOT add OpenTelemetry export. A project that wants it
+adds `sc-observability-otlp` to its own `daemon` crate.
+Point 5: The template MUST NOT contain a bridge from the `tracing` crate into
+`sc-observability`. Phase B resolves the earlier open question in favor of
+direct injected `LogEvent` emission; no tracing bridge is added.
 
 The Phase B composition contract fixes the concrete path: the generated
 daemon crate defines `AppConfig`; its `observability` module builds
@@ -1499,6 +1549,16 @@ daemon crate defines `AppConfig`; its `observability` module builds
 the generated logging settings, and calls `LoggerBuilder::build`. It retains
 the resulting `Arc<Logger>` until all injected handles have drained and then
 consumes the generated `Observability` owner with `shutdown(self)`.
+
+**MUST statements:**
+
+- For the initial 0.1.1 release, `crates/daemon/Cargo.toml` MUST pin registry `sc-observability` and `sc-observability-types` to `=1.5.0`.
+- `crates/daemon/src/main.rs` MUST initialise `sc-observability` after loading the configuration and before calling `sc_runtime::Daemon::builder`.
+
+**MUST NOT statements:**
+
+- The template MUST NOT add OpenTelemetry export.
+- The template MUST NOT contain a bridge from the `tracing` crate into `sc-observability`.
 
 ### Rationale
 
@@ -2745,6 +2805,123 @@ the template, the driver or CI.
 
 ---
 
+## REQ-RUN-0707: Error details never carry secret values
+
+**Status:** Active  
+**Version:** 0.1.0  
+**Created:** 2026-12-27  
+**Last Updated:** 2026-12-27  
+**Owner:** Rand  
+
+### Requirement Statement
+
+Source: owner decision ANC-006 (Rand, 2026-12-27, docs/plans/phase-m/anchors.json); sc-error 0.2.0 `docs/strategies.md` section 7 "Sensitive data".
+
+**MUST NOT statements:**
+
+- sc-runtime code MUST NOT pass a secret value as a typed parameter to an sc-error constructor.
+
+### Rationale
+
+`sc-error` redacts nothing: `to_json()` sends the message, arguments, details, hints and every source, so a secret passed to a constructor reaches every client that receives the error (sc-error 0.2.0 strategies guide, section 7 "Sensitive data"). Naming the thing, such as the config key, instead of its value keeps the error useful without the secret. Owner decision ANC-006 (2026-12-27) puts every published crate and the template on `sc-error`, so the rule applies to all of them.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] Review of `crates/*/src` and the template source finds no call to an sc-error constructor whose typed parameter is a secret value; each error about a secret names its config key or credential name instead.
+- [ ] A test configures a config value marked secret with a known string, triggers the error about that value, and asserts that neither the error's message nor its `to_json()` output contains the string.
+- [ ] A test triggers a connection failure with a connection URL that contains a known password and asserts that the error's `to_json()` output does not contain the password.
+
+### Dependencies
+
+**Related:**
+
+- NFR-RUN-0009
+- ADR-RUN-0006
+
+---
+
+## REQ-RUN-0708: sc-error dependency has a minimum version and no upper bound
+
+**Status:** Active  
+**Version:** 0.1.0  
+**Created:** 2026-12-27  
+**Last Updated:** 2026-12-27  
+**Owner:** Rand  
+
+### Requirement Statement
+
+Source: owner decision ANC-004 (Rand, 2026-12-27, docs/plans/phase-m/anchors.json).
+
+**MUST statements:**
+
+- The `sc-error` dependency of each published sc-runtime crate MUST have the version requirement `>=0.2.0`.
+
+### Rationale
+
+The owner chose a minimum version of 0.2.0 with no upper bound (ANC-004, 2026-12-27). A bare `0.2.0` requirement in Cargo means `^0.2.0`, which excludes 0.3.0 and later, so only `>=0.2.0` states no upper bound. Without an upper bound a project can take a newer `sc-error` without waiting for an sc-runtime release.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] For each published sc-runtime crate, `cargo metadata --format-version 1 --no-deps` reports exactly one dependency named `sc-error`, and its `req` field is `>=0.2.0`.
+
+### Dependencies
+
+**Related:**
+
+- NFR-RUN-0009
+- ADR-RUN-0006
+
+---
+
+## REQ-RUN-0709: Generated CLI maps failures through sc-error-cli
+
+**Status:** Active  
+**Version:** 0.1.0  
+**Created:** 2026-12-27  
+**Last Updated:** 2026-12-27  
+**Owner:** pyr  
+
+### Requirement Statement
+
+Source: owner words ANC-010 and anchor ANC-005 (docs/plans/phase-m/anchors.json).
+
+**MUST statements:**
+
+- The generated CLI MUST set the process exit code of a failed operation to the exit code that sc-error-cli returns for the operation's error.
+- The generated CLI MUST write the stderr output of a failed operation by calling sc-error-cli.
+
+**MUST NOT statements:**
+
+- sc-command MUST NOT define a mapping from an error to an exit code.
+
+### Rationale
+
+Owner words, ANC-010: "You can build a cli extension as well if it is a
+cleaner design." ANC-005: the template depends on sc-error directly, with no
+wrapper. One exit-code mapping and one stderr rendering, owned by sc-error-cli
+(REQ-SEC-0002, REQ-SEC-0003), replace a per-crate table in sc-command.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A generated-project test runs a CLI command whose operation fails and asserts the process exit code equals the code sc-error-cli returns for that error.
+- [ ] The same test asserts the command's stderr equals the output sc-error-cli writes for that error.
+- [ ] Inspection of the sc-command crate finds no mapping from an error or error class to an exit code.
+
+### Dependencies
+
+**Related:**
+
+- REQ-SEC-0002
+- REQ-SEC-0003
+
+---
+
 ## NFR-RUN-0001: A CLI never links server-side dependencies
 
 **Status:** Active  
@@ -3207,10 +3384,28 @@ comments and spacing are never a reason to split a file or to strip comments.
 ## NFR-RUN-0009: Library errors are values
 
 **Status:** Active
-**Version:** 0.2.0
-**Last Updated:** 2026-12-23
+**Version:** 0.4.0
+**Last Updated:** 2026-12-27
 
 ### Requirement Statement
+
+Amended 2026-12-27 (owner, phase-m, ANC-003): a service function error that
+crosses a process boundary reaches the client as an sc-error/1 document in the
+envelope's `error` value, in place of the `OpError` wire form, matching
+[REQ-CMD-0002](sc-command/requirements.md).
+
+Amended 2026-12-27 (owner, phase-m, ANC-002, [ADR-RUN-0006](architecture.md)):
+every published sc-runtime crate declares its error codes once with
+`sc_error::error_codes!` (crate `sc-error`, ANC-004), and that generated enum
+is the crate's one error enum, replacing its hand-written error type. Errors
+cross crate boundaries as `sc_error::Error` through `?`, with no conversion
+code between crates. The scope widens to every published sc-runtime crate
+(ANC-006). The panic rule is unchanged. The phase-l error-enum table is
+replaced by the error rule below; the hand-written enums it named
+(`ConfigError`, `TransportError`, `RuntimeError`, `SqliteWriterError`,
+`CronError`, `ScriptError`) are replaced by each crate's generated enum, and
+the `sc-command` enum question is decided: `sc-command` declares its codes
+like every other crate.
 
 Amended 2026-12-23 in phase-l (ruling R10, [ADR-RUN-0034](architecture.md)):
 `sc-script` joins the scope and the error-enum table with `ScriptError`, and the
@@ -3224,17 +3419,21 @@ try_log unwind containment and its abort/hook limits. This is the only named
 exception to the otherwise absolute banned-construct rule below.
 
 This item is the single owner of the error rule and the panic rule for the
-public API of the library crates `sc-config`, `sc-transport`,
-`sc-command`, `sc-runtime`, and, from the 2026-10-25 amendment,
-`sc-runtime-db-sqlite` and `sc-cron`, and, from the 2026-12-23 phase-l
-amendment, `sc-script`. Each crate's own non-functional requirement
+public API of every published sc-runtime crate: `sc-command`, `sc-storage`,
+`sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-invoke`, `monty-invoke`,
+`sc-script`, `sc-config`, `sc-cron`, `sc-transport`, `sc-runtime` and
+`sc-runtime-desktop` (ANC-006). Earlier scopes were `sc-config`,
+`sc-transport`, `sc-command`, `sc-runtime`, from the 2026-10-25 amendment
+`sc-runtime-db-sqlite` and `sc-cron`, and from the 2026-12-23 phase-l
+amendment `sc-script`. Each crate's own non-functional requirement
 references this item and adds only strictness specific to that crate. The
 decision is recorded in [ADR-RUN-0006](architecture.md).
 
 The sc-runtime design states the rule ("discriminated union; no panics") for
 `sc-config` only. Extending it to `sc-transport`, `sc-command` and
-`sc-runtime`, the rule of one error enum per crate, the ban on opaque error
-types, and the list of banned constructs below are decided in this document.
+`sc-runtime`, the ban on opaque error types, and the list of banned
+constructs below are decided in this document; the use of `sc-error` is the
+owner's decision of 2026-12-27 (ANC-002).
 
 **Panic rule.** No public function or method may panic because of the input a
 caller passes or because of the state of the environment. Environment state
@@ -3247,22 +3446,17 @@ Code reachable from a public function MUST NOT use any of: `unwrap`,
 indexing. There is no exception for a use that carries a comment saying why
 it cannot fail. Test code is exempt.
 
-**Error rule.** Every public operation that can fail with an error the crate
-itself originates MUST return `Result<T, E>`, where `E` is a typed error enum
-owned by that crate, with one enum per crate:
-
-| Crate | Error enum |
-|---|---|
-| `sc-config` | `ConfigError` |
-| `sc-transport` | `TransportError` |
-| `sc-runtime` | `RuntimeError` |
-| `sc-runtime-db-sqlite` | `SqliteWriterError` |
-| `sc-cron` | `CronError` |
-| `sc-script` | `ScriptError` |
-| `sc-command` | undecided; see the OPEN below |
+**Error rule.** Every public operation of a published sc-runtime crate that
+can fail MUST return `Result<T, E>`, where `E` is either the crate's
+generated error enum or `sc_error::Error`. A crate's generated error enum is
+the one enum its single `sc_error::error_codes!` invocation declares; the
+crate defines no other error enum or struct. An error from another published
+sc-runtime crate passes on through `?` into `sc_error::Error`, with no
+`From` implementation and no `map_err` between two crates' error types.
 
 A public API MUST NOT return an opaque error type such as `anyhow::Error` or
-`Box<dyn std::error::Error>`.
+`Box<dyn std::error::Error>`; the error rule already excludes them, and
+`sc_error::Error` is not opaque because it carries a stable code.
 
 Recorded exception: a signature dictated by a third-party trait or macro
 contract keeps the types that contract requires. There are two.
@@ -3275,40 +3469,40 @@ Neither is an error the crate itself originates.
 
 **Errors returned by a service function.** When a service function returns an
 error and that error crosses a process boundary (daemon to CLI, daemon to MCP
-client), it MUST be an `OpError` from `sc-command` inside the response
-envelope, carrying a stable `code` and the other keys defined by
-[REQ-CMD-0002](sc-command/requirements.md). The criteria for this paragraph
+client), it MUST reach the client as the sc-error/1 document of its
+`sc_error::Error` in the `error` value of the response envelope, as
+[REQ-CMD-0002](sc-command/requirements.md) defines; it is no longer an
+`OpError`. The criteria for this paragraph
 are those of [REQ-RUN-0203](requirements.md) (REST, MCP and CLI `--json`
 return the same envelope); they are not repeated here.
 
-Open question: whether `sc-command` needs an error enum of its own is not decided.
-Its one fallible public function known so far is `into_mcp`, which is covered
-by the exception above.  
 Open question: whether a response the framework produces before any service
 function runs is an envelope is not decided
 ([REQ-RUN-0203](requirements.md) owns the question). Such responses are: an
 `axum` response for an unknown route, an `axum` rejection of a body that
 fails to deserialise, and an `rmcp` protocol error, which reaches the MCP
 client as `Err(McpError)`. Nothing in this item asserts that they are
-`OpError` values.
+sc-error/1 documents.
 
 **MUST NOT statements:**
 
-- Code reachable from a public function of a scoped library crate MUST NOT use a banned panic construct.
-- A public function of a scoped library crate MUST NOT return an opaque error type.
+- Code reachable from a public function of a published sc-runtime crate MUST NOT use a banned panic construct.
+- A published sc-runtime crate MUST NOT contain code that converts another published sc-runtime crate's error type into its own error type.
 
 **MUST statements:**
 
-- Every public function of a scoped library crate that can fail with an error the crate originates MUST return `Result<T, E>`, where `E` is that crate's enum in the error-enum table.
-- A service function error that crosses a process boundary MUST reach the client as an `OpError` inside the envelope.
+- Every public function of a published sc-runtime crate that can fail MUST return `Result<T, E>`, where `E` is that crate's generated error enum or `sc_error::Error`.
+- A service function error that crosses a process boundary MUST reach the client as an sc-error/1 document in the envelope's `error` value.
 
 ### Rationale
 
 These crates run inside long-lived daemons and inside CLIs driven by agents.
 A panic in a daemon is an outage. A panic in a CLI is a failure no agent can
-parse or recover from, where a typed error with a code and a suggested action
-lets it branch. One owner for the rule keeps the four crates from drifting
-into four different lists of banned constructs.
+parse or recover from, where a typed error with a code and hints
+lets it branch. One owner for the rule keeps the crates from drifting
+into different lists of banned constructs. One error type shared through
+`sc-error` lets an error pass between crates through `?` without per-crate
+conversion code, which was the purpose of `sc-error` (ANC-001).
 
 ### Success Criteria
 
@@ -3319,30 +3513,32 @@ into four different lists of banned constructs.
 2. Review of `crates/*/src` finds no `[]` index expression on a slice, `Vec`,
    string or map that is reachable from a public function and can panic;
    `get` or pattern matching is used.
-3. Inspection of the public API of `sc-config`, `sc-transport`,
-   `sc-runtime` and `sc-script`: every fallible public function returns
-   `Result<_, E>` with `E` equal to `ConfigError`, `TransportError`,
-   `RuntimeError` and `ScriptError` respectively.
+3. Inspection of the public API of each published sc-runtime crate: every
+   fallible public function returns `Result<_, E>` with `E` equal to that
+   crate's generated error enum or `sc_error::Error`, and the crate's source
+   contains exactly one `sc_error::error_codes!` invocation.
 4. Inspection of the public API of `sc-command`: the only public signatures
-   that name an error type not defined in `sc-command` are
+   that name an error type outside criterion 3 are
    `IntoMcp::into_mcp` (returning `McpError`) and the infallible
-   `IntoResponse` implementation. Once the `sc-command` enum question above
-   is decided: any other fallible public function returns that enum, or none
-   exists.
-5. In all four crates no public signature names `anyhow::Error` or
+   `IntoResponse` implementation.
+5. In all published sc-runtime crates no public signature names `anyhow::Error` or
    `Box<dyn Error>`
    (`grep -rn "anyhow::Error\|Box<dyn .*Error" crates/*/src` prints no line
-   in a `pub` signature).
+   in a `pub` signature), and no crate defines a hand-written error enum or
+   struct (no `enum` or `struct` whose name ends in `Error` outside the
+   `sc_error::error_codes!` invocation and test code).
 6. Each crate has tests that pass bad input or a bad environment to its
    public functions (at least: missing file, malformed JSON, unreachable
    endpoint, lock already held, as applicable to the crate) and assert the
-   specific `Err` variant returned.
+   specific `Err` variant or error code returned.
 7. Each crate's non-functional requirement on errors and panics
    ([NFR-CFG-0001](sc-config/requirements.md),
    [NFR-TRN-0004](sc-transport/requirements.md),
    [NFR-CMD-0003](sc-command/requirements.md),
    [NFR-RT-0004](sc-runtime/requirements.md)) references this item and does
    not restate a different list of banned constructs or a weaker rule.
+8. Review of `crates/*/src` finds no `impl From<` and no `map_err` whose
+   source type is an error type of another published sc-runtime crate.
 
 ## NFR-RUN-0101: Release benchmark thresholds
 

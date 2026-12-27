@@ -1,0 +1,139 @@
+# `sc-error-cli` Requirements
+
+**ID Range:** REQ-SEC-0001 through REQ-SEC-0003
+**Status:** Draft  
+**Created:** 2026-12-27  
+**Last Updated:** 2026-12-27  
+**Owner:** sc-runtime maintainers  
+
+---
+
+Crate-level requirements for `sc-error-cli`. Extracted from the phase-m
+anchors ANC-010 and ANC-011 (`docs/plans/phase-m/anchors.json`, locked by
+Rand 2026-12-27). Entries follow the shared SC requirement template: each has
+the sections **Requirement Statement**, **Rationale** and **Success
+Criteria**, in that order. Every id is binding and is never reused.
+
+## Purpose
+
+`sc-error-cli` is the CLI extension for `sc-error`: it maps an
+`sc_error::Error` to a process exit code and renders it to stderr. It lives in
+`crates/sc-error-cli` as a self-contained folder with no path into
+sc-runtime, so its ownership can move to the sc-error repository later.
+
+## ID Ranges
+
+| Range | Area | Scope |
+|---|---|---|
+| REQ-SEC-0001 through REQ-SEC-0003 | Requirements | - |
+
+---
+
+## REQ-SEC-0001: Self-contained crate published as `sc-error-cli` 0.2.0
+
+**Status:** Active  
+**Version:** 1.0.0  
+
+### Requirement Statement
+
+The crate lives in `crates/sc-error-cli` and depends on `sc-error` only.
+
+**MUST statements:**
+
+- The only normal dependency that the `crates/sc-error-cli/Cargo.toml` manifest declares MUST be `sc-error`.
+- The crate MUST be published to crates.io under the name `sc-error-cli` at version `0.2.0`.
+
+### Rationale
+
+Owner words, ANC-010: "You can build a cli extension as well if it is a
+cleaner design." Owner words, ANC-011: "Yes.  Use same version as sc-error
+0.2.0". A crate with no path into sc-runtime can move to the sc-error
+repository without change.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] `cargo metadata` for `crates/sc-error-cli` lists `sc-error` as its only normal dependency.
+- [ ] `cargo package -p sc-error-cli` produces `sc-error-cli-0.2.0.crate`.
+
+### Related Documents
+
+**External References:**
+
+- [ANC-010](../plans/phase-m/anchors.json)
+- [ANC-011](../plans/phase-m/anchors.json)
+
+---
+
+## REQ-SEC-0002: Exit code from a caller-supplied class-to-exit-code table
+
+**Status:** Active  
+**Version:** 1.0.0  
+
+### Requirement Statement
+
+The crate maps an `sc_error::Error` to a process exit code by the error's
+class. The table is data the caller supplies. The crate's default table maps
+`ARGUMENT` and `USAGE` to 2; every other class gets 1.
+
+**MUST statements:**
+
+- The exit code for an `sc_error::Error` MUST be the exit code that the class-to-exit-code table gives for the error's class.
+- The default class-to-exit-code table MUST map the classes `ARGUMENT` and `USAGE` to exit code 2.
+- The exit code for an `sc_error::Error` whose class has no entry in the class-to-exit-code table MUST be 1.
+
+### Rationale
+
+Owner words, ANC-010: "You can build a cli extension as well if it is a
+cleaner design." The defaults keep today's generated CLI exit codes: 2 for
+usage, 1 for failure. Success is exit code 0 and is not this crate's concern.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A test supplies a table mapping a test class to 3 and asserts an error of that class maps to 3.
+- [ ] A test asserts the default table maps `ARGUMENT` and `USAGE` to 2.
+- [ ] A test asserts errors of class `IO`, `INTERNAL` and a class absent from the table map to 1.
+
+### Related Documents
+
+**External References:**
+
+- [ANC-010](../plans/phase-m/anchors.json)
+
+---
+
+## REQ-SEC-0003: stderr rendering as text or as the sc-error/1 document
+
+**Status:** Active  
+**Version:** 1.0.0  
+
+### Requirement Statement
+
+The caller selects text or JSON rendering.
+
+**MUST statements:**
+
+- In text rendering, the crate MUST write to stderr the error message on the first line, followed by each hint of the error on its own line.
+- In JSON rendering, the crate MUST write to stderr the string `Error::to_json` returns for the error, on one line.
+
+### Rationale
+
+Owner words, ANC-010: "You can build a cli extension as well if it is a
+cleaner design." One stderr rendering shared by every CLI replaces a
+per-CLI renderer.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A test renders an error with two hints as text and asserts the output is three lines: the message, then the two hints in order.
+- [ ] A test renders an error as JSON and asserts the output is one line equal to `Error::to_json` of that error.
+
+### Related Documents
+
+**External References:**
+
+- [ANC-010](../plans/phase-m/anchors.json)

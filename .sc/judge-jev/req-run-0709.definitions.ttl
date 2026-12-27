@@ -1,0 +1,18 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d:  <urn:judge-jev:definition:req-run-0709:> .
+@prefix a:  <urn:judge-jev:attachment:req-run-0709:> .
+
+d:sc-error-cli a jj:Definition ; jj:term "sc-error-cli" ; jj:text "The Rust crate that maps an `sc_error::Error` to a process exit code and writes the error to stderr." ;
+    jj:source "docs/sc-error-cli/requirements.md" ; jj:attachedTo a:sc-error-cli .
+a:sc-error-cli a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0709> .
+
+d:sc-command a jj:Definition ; jj:term "sc-command" ; jj:text "The sc-runtime crate that provides the response envelope for a JSON-first CLI or API and its conversions to an axum response and an rmcp tool result." ;
+    jj:source "docs/sc-command/requirements.md" ; jj:attachedTo a:sc-command .
+a:sc-command a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0709> .
+
+d:failed-operation a jj:Definition ; jj:term "failed operation" ; jj:text "An operation called by a generated CLI command that returns an `sc_error::Error` instead of a result." ;
+    jj:source "docs/sc-error-cli/requirements.md" ; jj:attachedTo a:failed-operation .
+a:failed-operation a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0709> .
+
+<urn:judge-jev:attachment:req-run-0709:generated-cli> a jj:Attachment ;
+    jj:definition <urn:judge-jev:definition:req-run-0345-cli> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0709> .
