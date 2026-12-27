@@ -161,13 +161,14 @@ impl DaemonBuilder<NeedStores> {
     /// Stores the closure that opens the project's stores.
     ///
     /// The closure runs at most once, after the instance lock is held and before
-    /// routes, MCP, or bind. Its error must be [`crate::RuntimeErrorKind::StoresFailed`].
+    /// routes, MCP, or bind. Its shared error becomes the source of
+    /// [`crate::codes::STORES_FAILED`].
     #[must_use]
     pub fn stores<S, F, Fut>(self, stores: F) -> DaemonBuilder<NeedRoutes, S, F>
     where
         S: Clone + Send + Sync + 'static,
         F: FnOnce() -> Fut + Send + 'static,
-        Fut: Future<Output = Result<S, RuntimeError>> + Send + 'static,
+        Fut: Future<Output = Result<S, sc_error::Error>> + Send + 'static,
     {
         self.transition(|_, _| (stores, ()))
     }
@@ -177,7 +178,7 @@ impl<S, FStores, Fut> DaemonBuilder<NeedRoutes, S, FStores>
 where
     S: Clone + Send + Sync + 'static,
     FStores: FnOnce() -> Fut + Send + 'static,
-    Fut: Future<Output = Result<S, RuntimeError>> + Send + 'static,
+    Fut: Future<Output = Result<S, sc_error::Error>> + Send + 'static,
 {
     /// Stores the closure that returns the project's [`OpenApiRouter`].
     ///
@@ -197,7 +198,7 @@ impl<S, FStores, Fut, FRoutes> DaemonBuilder<Ready, S, FStores, FRoutes>
 where
     S: Clone + Send + Sync + 'static,
     FStores: FnOnce() -> Fut + Send + 'static,
-    Fut: Future<Output = Result<S, RuntimeError>> + Send + 'static,
+    Fut: Future<Output = Result<S, sc_error::Error>> + Send + 'static,
     FRoutes: FnOnce(S) -> OpenApiRouter + Send + 'static,
 {
     /// Stores the closure that returns an rmcp [`StreamableHttpService`].
@@ -234,7 +235,7 @@ where
     ///
     /// # Errors
     ///
-    /// Returns [`RuntimeError`] for lock contention, a stores failure, endpoint
+    /// Returns [`sc_error::Error`] for lock contention, a stores failure, endpoint
     /// resolution, a reserved-route conflict, bind, or serve. A failed step
     /// does not run later steps. Shutdown on SIGINT or SIGTERM returns `Ok(())`
     /// after the listener is released. This function does not call
@@ -250,7 +251,7 @@ where
     ///     Ok(())
     /// }
     /// ```
-    pub async fn run(self) -> Result<(), RuntimeError> {
+    pub async fn run(self) -> Result<(), sc_error::Error> {
         self.run_with_cleanup(|| async {}).await
     }
 
@@ -275,7 +276,7 @@ where
     pub async fn run_with_cleanup<FCleanup, Cleanup>(
         self,
         cleanup: FCleanup,
-    ) -> Result<(), RuntimeError>
+    ) -> Result<(), sc_error::Error>
     where
         FCleanup: FnOnce() -> Cleanup,
         Cleanup: Future<Output = ()>,
@@ -297,7 +298,7 @@ where
         self,
         on_bound: FBound,
         cleanup: FCleanup,
-    ) -> Result<(), RuntimeError>
+    ) -> Result<(), sc_error::Error>
     where
         FBound: FnOnce(Endpoint) + Send + 'static,
         FCleanup: FnOnce() -> Cleanup,
@@ -334,7 +335,7 @@ where
             tokio::pin!(stopping);
             let (router, listener) = async {
                 *retained_instance = Some(lock::acquire(&root)?);
-                let stores = stores().await?;
+                let stores = stores().await.map_err(RuntimeError::stores_failed)?;
                 *stores_for_cleanup = Some(stores.clone());
                 let router =
                     router::with_runtime_routes(routes(stores.clone()), mount.is_some(), &drain)?;
@@ -349,7 +350,7 @@ where
                 let listener = sc_transport::bind(&endpoint)
                     .await
                     .map_err(|err| RuntimeError::from_transport(TransportStep::Bind, err))?;
-                Ok::<_, RuntimeError>((router, listener))
+                Ok::<_, sc_error::Error>((router, listener))
             }
             .await?;
             // Keep early signals pending until bind (REQ-RT-0005/REQ-RT-0009).
@@ -387,7 +388,7 @@ async fn serve(
     logger: SharedCanonicalLog,
     drain_token: CancellationToken,
     mut allowed_hosts: Vec<axum::http::uri::Authority>,
-) -> Result<(), RuntimeError> {
+) -> Result<(), sc_error::Error> {
     let bind_error = |err| RuntimeError::from_transport(TransportStep::Bind, err);
     let bound = listener.local_endpoint().map_err(bind_error)?;
     allowed_hosts.retain(|_| matches!(bound, Endpoint::Tcp(_)));
@@ -430,7 +431,7 @@ async fn serve(
 fn backstop_outcome(
     waited: Option<std::io::Result<()>>,
     bound: std::time::Duration,
-) -> Result<(), RuntimeError> {
+) -> Result<(), sc_error::Error> {
     match waited {
         Some(result) => result.map_err(RuntimeError::serve_failed_io),
         None => Err(RuntimeError::serve_failed(format!(
@@ -451,7 +452,7 @@ fn deadline_limits(_control: &RunControl) -> (std::time::Duration, std::time::Du
     )
 }
 
-fn resolve_root(app: &AppName, config: &DaemonConfig) -> Result<PathBuf, RuntimeError> {
+fn resolve_root(app: &AppName, config: &DaemonConfig) -> Result<PathBuf, sc_error::Error> {
     if let Some(root) = &config.transport.instance_root {
         return Ok(root.clone());
     }
@@ -463,7 +464,7 @@ fn resolve_endpoint(
     app: &AppName,
     config: &DaemonConfig,
     root: &Path,
-) -> Result<Endpoint, RuntimeError> {
+) -> Result<Endpoint, sc_error::Error> {
     let mut transport = config.transport.clone();
     transport.instance_root = Some(root.to_path_buf());
     let flag = config.endpoint_flag.as_ref().map(std::ffi::OsString::from);
@@ -577,12 +578,12 @@ mod tests {
                     logger_lifetime.upgrade().is_some(),
                     "logger retained during cleanup"
                 );
+                let error = super::lock::acquire(root.path())
+                    .err()
+                    .expect("cleanup retains lock");
                 assert_eq!(
-                    super::lock::acquire(root.path())
-                        .err()
-                        .expect("cleanup retains lock")
-                        .kind(),
-                    crate::RuntimeErrorKind::LockHeld,
+                    crate::RuntimeError::of(&error),
+                    Some(crate::RuntimeError::LockHeld {})
                 );
             },
         ));
@@ -671,6 +672,6 @@ mod tests {
     #[test]
     fn backstop_elapsed_is_serve_failed() {
         let error = super::backstop_outcome(None, std::time::Duration::from_secs(1)).unwrap_err();
-        assert_eq!(error.code(), crate::constants::CODE_SERVE_FAILED);
+        assert_eq!(error.code().wire(), crate::codes::SERVE_FAILED.wire());
     }
 }
