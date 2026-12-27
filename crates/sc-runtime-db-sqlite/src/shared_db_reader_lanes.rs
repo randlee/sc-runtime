@@ -10,7 +10,7 @@ use crate::shared_db::{
 };
 use crate::writer::{SerialWriterQueue, SqliteWriter};
 use rusqlite::{Connection, OpenFlags};
-use sc_storage::compat::StorageError;
+use sc_error::Error as StorageError;
 use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};

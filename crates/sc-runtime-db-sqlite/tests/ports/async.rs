@@ -1,6 +1,5 @@
 use super::*;
 use sc_runtime_db_sqlite::{SqlReader, SqlWriter};
-use sc_storage::compat::AdapterError as _;
 use sc_storage::{Dir, Filter, Query, Reader, Transactional, Tx, Writer};
 async fn reader<T: StorageRow, R: Reader<T>>(r: &R, key: &[V], expected: u64) {
     assert!(r.get(key).await.unwrap().is_some());
@@ -132,8 +131,8 @@ async fn reader_writer_generated_keys_filters_and_paging() {
     )
     .await
     .unwrap_err();
-    assert_eq!(error.kind(), K::Constraint);
-    assert!(!error.retryable());
+    assert_eq!(error.code(), sc_storage::codes::CONSTRAINT);
+    assert!(!sc_storage::StorageError::of(&error).unwrap().retryable());
     assert!(Reader::<Item>::get(&db, &[]).await.is_err());
     assert!(
         Reader::<Item>::count(&db, &Filter::all().eq("missing", V::Integer(1)))
@@ -162,7 +161,7 @@ async fn typed_and_parameterized_raw_share_commit_and_rollback() {
                 &[V::Text("seed".into())],
             )
             .await?;
-            Err::<(), E>(failure(K::Other, "rollback requested"))
+            Err::<(), E>(sc_storage::codes::other("rollback requested"))
         }))
         .await
         .is_err()
@@ -214,7 +213,7 @@ async fn raw_cannot_escape_adapter_transaction_and_commit_errors_are_truthful() 
                         .await
                         .is_err()
                 );
-                Err::<(), E>(failure(K::Other, "rollback after refused control"))
+                Err::<(), E>(sc_storage::codes::other("rollback after refused control"))
             }))
             .await
             .is_err()
@@ -230,12 +229,13 @@ async fn raw_cannot_escape_adapter_transaction_and_commit_errors_are_truthful() 
     })
     .await
     .unwrap_err();
-    assert_eq!(error.kind(), K::Constraint);
+    assert_eq!(error.code(), sc_storage::codes::CONSTRAINT);
     assert_eq!(Reader::<Item>::count(&db, &Filter::all()).await.unwrap(), 0);
     Writer::<Item>::insert(&db, &item("usable", None))
         .await
         .unwrap();
 }
+// REQ-STO-0109 through REQ-STO-0113. Replay follows confirmed rollback.
 #[tokio::test]
 async fn conflict_replays_closure_after_actual_rollback_with_finite_limit() {
     let (_directory, db) = database();
@@ -246,7 +246,7 @@ async fn conflict_replays_closure_after_actual_rollback_with_finite_limit() {
         Box::pin(async move {
             let key = Tx::insert(tx, &item(&format!("attempt-{attempt}"), None)).await?;
             if attempt == 1 {
-                Err(failure(K::Conflict, "observed write conflict"))
+                Err(sc_storage::codes::write_conflict("observed write conflict"))
             } else {
                 Ok(key)
             }
@@ -265,20 +265,18 @@ async fn conflict_replays_closure_after_actual_rollback_with_finite_limit() {
         exhausted_calls += 1;
         Box::pin(async move {
             Tx::insert(tx, &item("never-committed", None)).await?;
-            Err::<(), E>(sc_storage::compat::new(
-                K::Conflict,
-                "TEST.CONFLICT",
-                "always conflict",
-                false,
-                "retry",
-            ))
+            Err::<(), E>(
+                sc_storage::codes::write_conflict("always conflict")
+                    .with_field("adapter_code", "TEST.CONFLICT")
+                    .with_hint("retry"),
+            )
         })
     })
     .await
     .unwrap_err();
     assert_eq!(exhausted_calls, 5);
-    assert_eq!(error.kind(), K::Conflict);
-    assert!(error.retryable());
+    assert_eq!(error.code(), sc_storage::codes::WRITE_CONFLICT);
+    assert!(sc_storage::StorageError::of(&error).unwrap().retryable());
     assert_eq!(Reader::<Item>::count(&db, &Filter::all()).await.unwrap(), 1);
 }
 #[tokio::test]
@@ -314,9 +312,9 @@ async fn sql_reader_refuses_writes_with_returning_and_transaction_remains_usable
                 "INSERT INTO items(id,name) VALUES(2,'injected') RETURNING id",
             ] {
                 let error = SqlReader::query(tx, sql, &[]).await.unwrap_err();
-                assert_eq!(error.kind(), K::Other);
-                assert_eq!(error.adapter_code(), "STO.INVALID");
-                assert!(!error.retryable());
+                assert_eq!(error.code(), sc_storage::codes::INVALID);
+                assert_eq!(error.code().wire(), "STO.INVALID");
+                assert!(!sc_storage::StorageError::of(&error).unwrap().retryable());
             }
             assert_eq!(
                 SqlReader::query(tx, "SELECT id FROM items ORDER BY id", &[]).await?,
@@ -340,14 +338,16 @@ async fn rejected_insert_rolls_back_its_trigger_effects_when_error_is_caught() {
                 Tx::insert(tx, &item("refused", None))
                     .await
                     .unwrap_err()
-                    .adapter_code(),
+                    .code()
+                    .wire(),
                 "STO.INVALID"
             );
             assert_eq!(
                 Tx::insert(tx, &BadGenerated)
                     .await
                     .unwrap_err()
-                    .adapter_code(),
+                    .code()
+                    .wire(),
                 "STO.INVALID"
             );
             Tx::insert(tx, &item("accepted", None)).await?;
