@@ -41,8 +41,8 @@ template that is rendered once into a project and then belongs to that
 project. The public release artifacts are `sc-config`, `sc-transport`,
 `sc-command`, `sc-runtime`, optional `sc-cron` and optional `sc-cron-commands`
 (removed in phase-h, ADR-RUN-0025), each independently versioned, and from release 0.5.0 the storage
-crates `sc-storage`, `sc-runtime-db-sqlx` and `sc-runtime-db-sqlite` (ADR-RUN-0023;
-`sc-runtime-db-sqlite` was unpublished through release 0.4.0); the workspace also holds
+crates `sc-storage` and `sc-runtime-db-sqlx` (ADR-RUN-0023); the SQLite adapter
+`sc-runtime-db-sqlite` stays unpublished (D18, REQ-RUN-0706, phase-m D57); the workspace also holds
 `sc-config-py`, which ships only as the sc-config wheel (ADR-CFGPY-0001). Under the 2026-10-30 timing amendment
 in [REQ-RUN-0702](requirements.md), b-18 owns real development composition,
 JSONL/lifecycle proof, qualified exact-kit installation, and pre-publication
@@ -62,7 +62,7 @@ remain release predicates; the source change is under verification.
 | Optional reusable scheduler | Rust/Python/Monty cron hooks stored through `Storage<CronRow>` | this repo, public release artifact | `crates/sc-cron` |
 | Optional cron command adapter | versioned cron command DTOs and an injectable executor; uses sc-cron only under the `scheduler` feature | this repo, public release artifact; removed in phase-h (ADR-RUN-0025) | `crates/sc-cron-commands` |
 | Python binding | thin binding of sc-config, shipped only as the sc-config wheel; no dependents | this repo, `publish = false` (ADR-CFGPY-0001) | `crates/sc-config-py` |
-| SQLite storage adapter | the SQLite adapter of `sc-storage`: one writer thread and a reader pool (ADR-RUN-0023) | this repo, published from release 0.5.0 | `crates/sc-runtime-db-sqlite` |
+| SQLite storage adapter | the SQLite adapter of `sc-storage`: one writer thread and a reader pool (ADR-RUN-0023) | this repo, `publish = false` (D18, REQ-RUN-0706) | `crates/sc-runtime-db-sqlite` |
 | Application layer | operations, routes, MCP tools, CLI commands, stores, schemas | the generated project | rendered from `template/` |
 | Generation tooling | options contract, fixtures, driver, wizard | this repo, not published | `wizard/`, `scripts/`, `tests/unit/` |
 
@@ -1512,11 +1512,13 @@ Enforced by: `req-qa` on [REQ-RUN-0005](requirements.md), and
 ## ADR-RUN-0006: Library errors are typed values; no public panics
 
 **Status:** Active  
-**Version:** 1.3.0  
+**Version:** 1.4.0  
 **Last Updated:** 2026-12-27  
 **Decision Date:** 2026-09-19  
 
 ### Context
+
+Amended 2026-12-27 (phase-m P6, architect decision D57): point 1 covers every sc-runtime library crate; `sc-runtime-db-sqlite` stays unpublished (D18, REQ-RUN-0706) and leaves the published-crate list.
 
 Amended 2026-12-27 (owner, phase-m, ANC-002):
 every published sc-runtime crate declares its error codes once with
@@ -1569,10 +1571,11 @@ conversion cannot fail.
 The owner of the error rule and of the panic rule is
 [NFR-RUN-0009](requirements.md); this ADR records the decision behind it.
 
-1. Every fallible public function in a published sc-runtime crate
-   (`sc-command`, `sc-storage`, `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`,
+1. Every fallible public function in every sc-runtime library crate
+   (the published crates `sc-command`, `sc-storage`, `sc-runtime-db-sqlx`,
    `sc-invoke`, `monty-invoke`, `sc-script`, `sc-config`, `sc-cron`,
-   `sc-transport`, `sc-runtime` and `sc-runtime-desktop`) MUST return
+   `sc-transport`, `sc-runtime` and `sc-runtime-desktop`, and the unpublished
+   `sc-runtime-db-sqlite`, D18) MUST return
    `Result<T, E>`, where `E` is either the crate's one error enum, generated
    by its single `sc_error::error_codes!` invocation, or `sc_error::Error`.
    A crate whose errors are another crate's codes declares no
@@ -2690,9 +2693,11 @@ process spawn that inherits the caller's environment.
 
 ### Context
 
+Amended 2026-12-27 (phase-m P6, architect decision D55): `StoreError` declares the classes `NOT_FOUND`, `CONFLICT` and `UNAVAILABLE`; its colliding rows are renamed `RowNotFound`, `StoreConflict` and `StoreUnavailable`, with wire codes unchanged.
+
 [ADR-RUN-0301](architecture.md) point 2 says `write_rows` replaces the named
 table: it clears the rows, then inserts the batch, so a second copy does not
-return `Conflict`. The generated stores upsert one row identity and do not
+return `StoreConflict`. The generated stores upsert one row identity and do not
 clear the table. Writing that contract into the Active sentence of point 2
 is not how an ADR changes. A later ADR names the decision it amends.
 
@@ -2701,7 +2706,7 @@ is not how an ADR changes. A later ADR names the decision it amends.
 1. `write_rows` upserts one row identity and does not clear the table.
    Distinct identities accumulate, so `abc` and `ABC` both remain. A second
    write of the same identity replaces that row and does not return
-   `Conflict`.
+   `StoreConflict`.
 2. This decision amends the `write_rows` sentence of
    [ADR-RUN-0301](architecture.md) point 2. The rest of that point stays as
    written, including optional `EngineStore`, `StoreTarget`, `StoreCode`, and
@@ -2710,7 +2715,7 @@ is not how an ADR changes. A later ADR names the decision it amends.
 ### Consequences
 
 Distinct identities stay in the destination table. A second write of the same
-identity replaces that row and does not return `Conflict`. The template
+identity replaces that row and does not return `StoreConflict`. The template
 stores follow this contract. They do not clear the table before the write.
 
 ### Related Documents
@@ -2849,7 +2854,7 @@ built from the one `api-types` struct; for point 4, inspection of the rendered
 ## ADR-RUN-0303: Crate graph of the generated workspace
 
 **Status:** Active  
-**Version:** 0.12.0
+**Version:** 0.13.0
 **Created:** 2026-09-19
 **Last Updated:** 2026-12-27
 **Owner:** Rand Lee
@@ -2882,7 +2887,7 @@ the app's own config and logger to scripts as ordinary app objects, so
 
 The design's crate table omits edges that its own code needs. A service
 function returns `Result<Widget, sc_error::Error>` and declares its codes
-with `sc-error` directly (amended 2026-12-27, phase-m, ANC-002, ANC-005). Every generated crate that defines an error type or has a fallible public function depends on `sc-error` directly, and a crate with neither does not (amended 2026-12-27, architect ruling pyr under ANC-005, [REQ-RUN-0713](requirements.md)): `api-types`, `schema`, each `store-*`, the adaptor, `service`, `daemon` and `cli`; not `desktop`. The `cli` crate also depends on `sc-error-cli`, which maps a failure to the exit code and the stderr output (amended 2026-12-27, ANC-010, [REQ-RUN-0709](requirements.md)). A `daemon` handler returns `Envelope<T>`, calls `into_mcp()`
+with `sc-error` directly (amended 2026-12-27, phase-m, ANC-002, ANC-005). Every generated crate that defines an error type or has a fallible public function depends on `sc-error` directly, and a crate with neither does not (amended 2026-12-27, architect ruling pyr under ANC-005, [REQ-RUN-0713](requirements.md)): `api-types`, `schema`, each `store-*`, the adaptor, `service`, `daemon` and `cli`; not `desktop`. The `cli` crate also depends on `sc-error-cli`, which maps a failure to the exit code and renders to stderr only an error outside an operation (an argument error or an error before an operation is chosen); an operation failure under `--json` is the response envelope on stdout (amended 2026-12-27, ANC-010, [REQ-RUN-0709](requirements.md); amended 2026-12-27, phase-m P6, architect decision D58, following D29 and D39). A `daemon` handler returns `Envelope<T>`, calls `into_mcp()`
 (both from `sc-command`, the second only with its `server` cargo feature) and
 names `api-types` structs.
 
@@ -2902,7 +2907,7 @@ The owners of these edges and of their criteria are
    | `service` | the adaptor, `api-types`; `sc-error`; `sc-script`, `sc-command` with default features, `sc-config` and `sc-observability-types` when `script_endpoints` is true | design table; `sc-error` follows from service functions returning `sc_error::Error` (ANC-005); `sc-script` from the service function that runs a script (phase-l R5, R13); `sc-command` because script code names `sc_command::observability::SharedCanonicalLog` (decision D38); `sc-config` and `sc-observability-types` because the template passes the app's config and logger to scripts as app objects (owner recut 3 addendum, 2026-12-24) |
    | adaptor | `<project>-schema`, the `store-*` crates whose rows it moves, and `sc-error` | [ADR-RUN-0305](architecture.md), [REQ-RUN-0324](requirements.md); `sc-error` for its fallible public functions (ANC-005, REQ-RUN-0713) |
    | `daemon` | `service`, `sc-runtime`, `sc-config`, `sc-transport`, `sc-observability`, and `sc-observability-types`; `api-types`; direct `sc-command` with its `server` cargo feature; optional `sc-cron` behind generated feature `cron`; `sc-script` when `script_endpoints` is true; `sc-error` | design table and composition-root contract; `sc-error` for its error type and fallible public functions (ANC-005, REQ-RUN-0713); handler/configuration types require the direct command/transport/types edges; the embedding application owns optional cron; `sc-script` because the daemon registers the script endpoints (phase-l R5, R13) |
-   | `cli` | `api-types`, `sc-transport`, `sc-command`, `sc-config`, none with the `server` cargo feature; `sc-error`; `sc-error-cli` | design table; `sc-error` for its error types (ANC-005, REQ-RUN-0713); `sc-error-cli` because the CLI maps a failure to its exit code and stderr through it (ANC-010, [REQ-RUN-0709](requirements.md)) |
+   | `cli` | `api-types`, `sc-transport`, `sc-command`, `sc-config`, none with the `server` cargo feature; `sc-error`; `sc-error-cli` | design table; `sc-error` for its error types (ANC-005, REQ-RUN-0713); `sc-error-cli` because the CLI maps a failure to its exit code, and an error outside an operation to stderr, through it (ANC-010, D58, [REQ-RUN-0709](requirements.md)) |
    | `desktop` (only with `ui = web-desktop`) | the `daemon` library (`daemon::endpoint`, `daemon::start`), `sc-runtime-desktop`, `tauri`, and `tauri-build` as a build dependency | plan phase-j P8, P10 and section 2.3 |
    | `pyext` (only with `python_wheel = true`; deferred) | `pyo3` | the consumer wheel crate that Python script endpoints import (phase-l ANC-010, R13; [REQ-RUN-0386](requirements.md)). Deferred 2026-12-24 (phase l embeds Python; the pyo3 wheel option returns in a later phase, sprint wh deferred) |
 

@@ -1,7 +1,7 @@
 # Decision: One store crate per database backend
 
 **Status:** Active  
-**Version:** 1.3.0  
+**Version:** 1.4.0  
 **Created:** 2026-09-19  
 **Last Updated:** 2026-12-27  
 **Owner:** Rand Lee  
@@ -14,6 +14,8 @@
 **Status:** Active  
 
 ### Context
+
+Amended 2026-12-27 (phase-m P6, architect decision D55): `StoreError` declares the classes `NOT_FOUND`, `CONFLICT` and `UNAVAILABLE`; its colliding rows are renamed `RowNotFound`, `StoreConflict` and `StoreUnavailable`, with wire codes unchanged.
 
 Source: sc-runtime design, 2026-09-19: one code path to SQL and the SQLite-plus-Postgres pairing stated by the owner; one crate per backend is a design recommendation forced by sqlx 0.9. Amended 2026-12-07 to the phase-h storage design ([ADR-RUN-0023](../../architecture.md), [ADR-RUN-0026](../../architecture.md)): each store reaches its engine through an `sc-storage` adapter.
 
@@ -50,7 +52,7 @@ engines, and both stores must build in one workspace. Amended 2026-12-07.
    is not a published workspace trait. Where a store exposes it, the methods
    are `open`, `read_rows`, and `write_rows`, as the sprint `b-4` sample states
    them. `write_rows` replaces the named table: it clears the rows, then
-   inserts the batch, so a second copy does not return `Conflict`. `OpenConfig`
+   inserts the batch, so a second copy does not return `StoreConflict`. `OpenConfig`
    carries `target: StoreTarget`. `StoreTarget` is `SqlitePath(PathBuf)`,
    `PostgresUrl(String)`, or `MysqlUrl(String)`, constructed with
    `OpenConfig::sqlite`, `OpenConfig::postgres`, or `OpenConfig::mysql`. A
@@ -61,9 +63,9 @@ engines, and both stores must build in one workspace. Amended 2026-12-07.
    fallible functions return
    `sc_error::Error` (amended 2026-12-27, phase-m, ANC-002, ANC-005, architect
    decision D2; this replaces the hand-written `StoreError`/`StoreCode` pair).
-   The codes are `Connection`, `Query`, `Migration`, `NotFound`, `Conflict`,
-   `Unavailable`, and `Membership`; each variant holds plain values only.
-   `Unavailable` is the only retryable code. A code's recovery text is an
+   The codes are `Connection`, `Query`, `Migration`, `RowNotFound`, `StoreConflict`,
+   `StoreUnavailable`, and `Membership`; each variant holds plain values only.
+   `StoreUnavailable` is the only retryable code. A code's recovery text is an
    sc-error hint, not a `remediation` method. `Membership` names
    `membership.toml` and the engine, table, and column rule. The driver error
    is the `sc_error::Error` source, so the schema crate's public signatures

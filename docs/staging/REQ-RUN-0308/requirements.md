@@ -1,7 +1,7 @@
 # Requirement: Generated `store-sqlite` crate
 
 **Status:** Active  
-**Version:** 0.7.0
+**Version:** 0.8.0
 **Created:** 2026-09-19  
 **Last Updated:** 2026-12-27
 **Owner:** Rand Lee  
@@ -13,6 +13,8 @@
 **Status:** Active  
 
 ### Requirement Statement
+
+Amended 2026-12-27 (phase-m P6, architect decision D55): `StoreError` declares the classes `NOT_FOUND`, `CONFLICT` and `UNAVAILABLE`; its colliding rows are renamed `RowNotFound`, `StoreConflict` and `StoreUnavailable`, with wire codes unchanged.
 
 Amended 2026-12-27 (phase-m pass 5, architect decision D43): scripts make no store calls, so the named-custom-query exception is removed from the Queries row, the rationale and criterion 6.
 
@@ -59,10 +61,10 @@ carries `target: StoreTarget`; `StoreTarget` is `SqlitePath(PathBuf)`,
 `PostgresUrl(String)` or `MysqlUrl(String)`, constructed with
 `OpenConfig::sqlite`, `OpenConfig::postgres` or `OpenConfig::mysql`, and a
 store's `open` accepts only its own variant. The codes are `Connection`,
-`Query`, `Migration`, `NotFound`, `Conflict`, `Unavailable` and
+`Query`, `Migration`, `RowNotFound`, `StoreConflict`, `StoreUnavailable` and
 `Membership`; each variant holds plain values only, and the
 recovery text is an sc-error hint of the code, not a `remediation` method.
-`Unavailable` is the only retryable code. `Membership` names
+`StoreUnavailable` is the only retryable code. `Membership` names
 `membership.toml` and the engine, table and column rule. The driver error is the `sc_error::Error` source,
 so no public signature names a driver type. The adaptor calls `read_rows` and
 `write_rows` on `EngineStore`. Those calls reject more than 10_000 rows or a

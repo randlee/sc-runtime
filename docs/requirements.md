@@ -96,13 +96,15 @@ each waits until a project asks for it.
 ## REQ-RUN-0002: Each crate is an independent deliverable
 
 **Status:** Active  
-**Version:** 0.3.0
+**Version:** 0.4.0
 **Last Updated:** 2026-12-27
 
 ### Requirement Statement
 
+Amended 2026-12-27 (phase-m P6, architect decision D57): `sc-runtime-db-sqlite` leaves the published-crate list, because it stays unpublished (D18, REQ-RUN-0706).
+
 Amended 2026-12-27 (owner, phase-m, ANC-006): the scope widens from the
-published runtime crates to every published sc-runtime crate: `sc-command`, `sc-storage`, `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-invoke`, `monty-invoke`, `sc-script`, `sc-config`, `sc-cron`, `sc-transport`, `sc-runtime` and `sc-runtime-desktop`.
+published runtime crates to every published sc-runtime crate: `sc-command`, `sc-storage`, `sc-runtime-db-sqlx`, `sc-invoke`, `monty-invoke`, `sc-script`, `sc-config`, `sc-cron`, `sc-transport`, `sc-runtime` and `sc-runtime-desktop`.
 
 Amended 2026-12-23 in phase-l (ruling pyr 1, [ADR-RUN-0034](architecture.md)):
 `sc-script` becomes a published crate. Version 0.2.0 is the first numbered
@@ -152,13 +154,15 @@ pulling in the daemon's dependencies.
 ## REQ-RUN-0003: Generated projects depend on published versions
 
 **Status:** Active  
-**Version:** 0.3.0
+**Version:** 0.4.0
 **Last Updated:** 2026-12-27
 
 ### Requirement Statement
 
+Amended 2026-12-27 (phase-m P6, architect decision D57): `sc-runtime-db-sqlite` leaves the published-crate list, because it stays unpublished (D18, REQ-RUN-0706).
+
 Amended 2026-12-27 (owner, phase-m, ANC-006): the labelled statements below
-apply to every published sc-runtime crate: `sc-command`, `sc-storage`, `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-invoke`, `monty-invoke`, `sc-script`, `sc-config`, `sc-cron`, `sc-transport`, `sc-runtime` and `sc-runtime-desktop`.
+apply to every published sc-runtime crate: `sc-command`, `sc-storage`, `sc-runtime-db-sqlx`, `sc-invoke`, `monty-invoke`, `sc-script`, `sc-config`, `sc-cron`, `sc-transport`, `sc-runtime` and `sc-runtime-desktop`.
 
 Amended 2026-12-23 in phase-l (ruling pyr 2, [ADR-RUN-0034](architecture.md)):
 a rendered `sc-script` dependency follows the same rule as the other runtime
@@ -2921,7 +2925,7 @@ The owner chose a minimum version of 0.2.0 with no upper bound (ANC-004, 2026-12
 ## REQ-RUN-0709: Generated CLI maps failures through sc-error-cli
 
 **Status:** Active  
-**Version:** 0.1.0  
+**Version:** 0.2.0  
 **Created:** 2026-12-27  
 **Last Updated:** 2026-12-27  
 **Owner:** pyr  
@@ -2930,10 +2934,13 @@ The owner chose a minimum version of 0.2.0 with no upper bound (ANC-004, 2026-12
 
 Source: owner words ANC-010 and anchor ANC-005 (docs/plans/phase-m/anchors.json).
 
+Amended 2026-12-27 (phase-m P6, architect decision D58, following D29 and D39): sc-error-cli renders to stderr only an error outside an operation, which is an argument error or an error before an operation is chosen. A failure while running a chosen operation, including a transport failure, is an operation failure; under `--json` it is the response envelope on stdout (REQ-RUN-0202).
+
 **MUST statements:**
 
 - The generated CLI MUST set the process exit code of a failed operation to the exit code that sc-error-cli returns for the operation's error.
-- The generated CLI MUST write the stderr output of a failed operation by calling sc-error-cli.
+- The generated CLI MUST write an argument error, or an error raised before an operation is chosen, to stderr by calling sc-error-cli.
+- Under `--json`, the generated CLI MUST write an operation failure as the response envelope on stdout.
 
 **MUST NOT statements:**
 
@@ -2943,7 +2950,7 @@ Source: owner words ANC-010 and anchor ANC-005 (docs/plans/phase-m/anchors.json)
 
 Owner words, ANC-010: "You can build a cli extension as well if it is a
 cleaner design." ANC-005: the template depends on sc-error directly, with no
-wrapper. One exit-code mapping and one stderr rendering, owned by sc-error-cli
+wrapper. One exit-code mapping and one stderr rendering of errors outside an operation, owned by sc-error-cli
 (REQ-SEC-0002, REQ-SEC-0003), replace a per-crate table in sc-command.
 
 ### Success Criteria
@@ -2951,7 +2958,8 @@ wrapper. One exit-code mapping and one stderr rendering, owned by sc-error-cli
 **Acceptance Criteria:**
 
 - [ ] A generated-project test runs a CLI command whose operation fails and asserts the process exit code equals the code sc-error-cli returns for that error.
-- [ ] The same test asserts the command's stderr equals the output sc-error-cli writes for that error.
+- [ ] The same test, run with `--json`, asserts stdout holds the response envelope with `ok` false and the error's sc-error/1 document in `error`.
+- [ ] A generated-project test passes an invalid argument and asserts the command's stderr equals the output sc-error-cli writes for that error.
 - [ ] Inspection of the sc-command crate finds no mapping from an error or error class to an exit code.
 
 ### Dependencies
@@ -3551,12 +3559,14 @@ comments and spacing are never a reason to split a file or to strip comments.
 ## NFR-RUN-0009: Library errors are values
 
 **Status:** Active
-**Version:** 0.6.0
+**Version:** 0.7.0
 **Last Updated:** 2026-12-27
 
 ### Requirement Statement
 
-Amended 2026-12-27 (phase-m, architect decision D28): a published crate has
+Amended 2026-12-27 (phase-m P6, architect decision D57): the rules cover every sc-runtime library crate, not only the published ones; `sc-runtime-db-sqlite` stays unpublished (D18, REQ-RUN-0706) and is no longer listed as a published crate.
+
+Amended 2026-12-27 (phase-m, architect decision D28): a library crate has
 at most one `sc_error::error_codes!` invocation. A crate whose errors are
 another crate's codes (`monty-invoke`, `sc-runtime-db-sqlite`) declares none.
 
@@ -3572,11 +3582,11 @@ envelope's `error` value, in place of the `OpError` wire form, matching
 [REQ-CMD-0002](sc-command/requirements.md).
 
 Amended 2026-12-27 (owner, phase-m, ANC-002, [ADR-RUN-0006](architecture.md)):
-every published sc-runtime crate declares its error codes once with
+every sc-runtime library crate declares its error codes once with
 `sc_error::error_codes!` (crate `sc-error`, ANC-004), and that generated enum
 is the crate's one error enum, replacing its hand-written error type. Errors
 cross crate boundaries as `sc_error::Error` through `?`, with no conversion
-code between crates. The scope widens to every published sc-runtime crate
+code between crates. The scope widens to every sc-runtime library crate
 (ANC-006). The panic rule is unchanged. The phase-l error-enum table is
 replaced by the error rule below; the hand-written enums it named
 (`ConfigError`, `TransportError`, `RuntimeError`, `SqliteWriterError`,
@@ -3596,10 +3606,10 @@ try_log unwind containment and its abort/hook limits. This is the only named
 exception to the otherwise absolute banned-construct rule below.
 
 This item is the single owner of the error rule and the panic rule for the
-public API of every published sc-runtime crate: `sc-command`, `sc-storage`,
-`sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-invoke`, `monty-invoke`,
+public API of every sc-runtime library crate: the published crates `sc-command`, `sc-storage`, `sc-runtime-db-sqlx`, `sc-invoke`, `monty-invoke`,
 `sc-script`, `sc-config`, `sc-cron`, `sc-transport`, `sc-runtime` and
-`sc-runtime-desktop` (ANC-006). Earlier scopes were `sc-config`,
+`sc-runtime-desktop` (ANC-006), and the unpublished library crate
+`sc-runtime-db-sqlite` (D18). Earlier scopes were `sc-config`,
 `sc-transport`, `sc-command`, `sc-runtime`, from the 2026-10-25 amendment
 `sc-runtime-db-sqlite` and `sc-cron`, and from the 2026-12-23 phase-l
 amendment `sc-script`. Each crate's own non-functional requirement
@@ -3623,7 +3633,7 @@ Code reachable from a public function MUST NOT use any of: `unwrap`,
 indexing. There is no exception for a use that carries a comment saying why
 it cannot fail. Test code is exempt.
 
-**Error rule.** Every public operation of a published sc-runtime crate that
+**Error rule.** Every public operation of a sc-runtime library crate that
 can fail MUST return `Result<T, E>`, where `E` is either the crate's
 generated error enum or `sc_error::Error`. A crate's generated error enum is
 the one enum its `sc_error::error_codes!` invocation declares; a crate has at
@@ -3669,12 +3679,12 @@ sc-error/1 documents.
 
 **MUST NOT statements:**
 
-- Code reachable from a public function of a published sc-runtime crate MUST NOT use a banned panic construct.
-- A published sc-runtime crate MUST NOT contain code that converts another published sc-runtime crate's error type into its own error type.
+- Code reachable from a public function of a sc-runtime library crate MUST NOT use a banned panic construct.
+- A sc-runtime library crate MUST NOT contain code that converts another sc-runtime library crate's error type into its own error type.
 
 **MUST statements:**
 
-- Every public function of a published sc-runtime crate that can fail MUST return `Result<T, E>`, where `E` is that crate's generated error enum or `sc_error::Error`.
+- Every public function of a sc-runtime library crate that can fail MUST return `Result<T, E>`, where `E` is that crate's generated error enum or `sc_error::Error`.
 - A service function error that crosses a process boundary MUST reach the client as an sc-error/1 document in the envelope's `error` value.
 
 ### Rationale
@@ -3696,7 +3706,7 @@ conversion code, which was the purpose of `sc-error` (ANC-001).
 2. Review of `crates/*/src` finds no `[]` index expression on a slice, `Vec`,
    string or map that is reachable from a public function and can panic;
    `get` or pattern matching is used.
-3. Inspection of the public API of each published sc-runtime crate: every
+3. Inspection of the public API of each sc-runtime library crate: every
    fallible public function returns `Result<_, E>` with `E` equal to that
    crate's generated error enum or `sc_error::Error`, and the crate's source
    contains at most one `sc_error::error_codes!` invocation (none in
@@ -3727,7 +3737,7 @@ conversion code, which was the purpose of `sc-error` (ANC-001).
    [NFR-RT-0004](sc-runtime/requirements.md)) references this item and does
    not restate a different list of banned constructs or a weaker rule.
 8. Review of `crates/*/src` finds no `impl From<` and no `map_err` whose
-   source type is an error type of another published sc-runtime crate.
+   source type is an error type of another sc-runtime library crate.
 
 ## NFR-RUN-0101: Release benchmark thresholds
 
