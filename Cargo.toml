@@ -42,7 +42,7 @@ sc-runtime-desktop = { default-features = false, path = "crates/sc-runtime-deskt
 
 # D70: remove after the 0.2.1 release (run-phase-m.27).
 [patch.crates-io]
-sc-error = { git = "https://github.com/randlee/sc-error", rev = "846dbb98365b05f712974b489cb7f2b7fee89872" }
-sc-error-cli = { git = "https://github.com/randlee/sc-error", rev = "846dbb98365b05f712974b489cb7f2b7fee89872" }
-sc-error-http = { git = "https://github.com/randlee/sc-error", rev = "846dbb98365b05f712974b489cb7f2b7fee89872" }
-sc-error-py = { git = "https://github.com/randlee/sc-error", rev = "846dbb98365b05f712974b489cb7f2b7fee89872" }
+sc-error = { git = "https://github.com/randlee/sc-error", rev = "da4f07e732b44b5468a03301fd6e7b87e64b212f" }
+sc-error-cli = { git = "https://github.com/randlee/sc-error", rev = "da4f07e732b44b5468a03301fd6e7b87e64b212f" }
+sc-error-http = { git = "https://github.com/randlee/sc-error", rev = "da4f07e732b44b5468a03301fd6e7b87e64b212f" }
+sc-error-py = { git = "https://github.com/randlee/sc-error", rev = "da4f07e732b44b5468a03301fd6e7b87e64b212f" }
