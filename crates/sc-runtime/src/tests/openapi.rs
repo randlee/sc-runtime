@@ -53,7 +53,7 @@ async fn runtime_envelopes_are_declared_without_overwriting_project_statuses() {
     .unwrap();
     let spec = json(router.clone(), "/openapi.json").await;
     assert!(spec["components"]["schemas"].get("Envelope").is_some());
-    assert!(spec["components"]["schemas"].get("OpError").is_some());
+    assert!(spec["components"]["schemas"].get("ScError").is_some());
     let health = &spec["paths"]["/health"]["get"]["responses"]["200"]["content"]["application/json"]
         ["schema"];
     assert_eq!(

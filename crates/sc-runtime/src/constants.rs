@@ -24,11 +24,11 @@ pub(crate) const CODE_REQUEST_TIMEOUT: &str = "RUNTIME.REQUEST_TIMEOUT";
 /// Stable code when shutdown stops waiting for an in-flight handler.
 pub(crate) const CODE_DRAIN_TIMEOUT: &str = "RUNTIME.DRAIN_TIMEOUT";
 
-/// Wire `suggested_action` for [`CODE_REQUEST_TIMEOUT`].
+/// Wire hint for [`CODE_REQUEST_TIMEOUT`].
 pub(crate) const REQUEST_TIMEOUT_RECOVERY: &str =
     "completion may be unknown; reconcile the operation outcome before considering a replay";
 
-/// Wire `suggested_action` for [`CODE_DRAIN_TIMEOUT`].
+/// Wire hint for [`CODE_DRAIN_TIMEOUT`].
 pub(crate) const DRAIN_TIMEOUT_RECOVERY: &str = "completion may be unknown; after serving resumes, reconcile the operation outcome before considering a replay";
 
 /// Stable code when another daemon holds `<instance-root>/daemon.lock`.
@@ -66,8 +66,5 @@ pub(crate) use hexide_testing::HANG_GUARD;
 pub(crate) const CODE_UI_DIR_RELATIVE: &str = "RUNTIME.UI_DIR_RELATIVE";
 /// Invalid configured Host authority.
 pub(crate) const CODE_HOST_ENTRY_INVALID: &str = "RUNTIME.HOST_ENTRY_INVALID";
-/// Rejected request Host.
-pub(crate) const CODE_HOST_REJECTED: &str = "RUNTIME.HOST_REJECTED";
-
 /// Maximum plain-text input rejection buffered for envelope conversion.
 pub(crate) const INVALID_INPUT_BODY_LIMIT: usize = 64 * 1024;

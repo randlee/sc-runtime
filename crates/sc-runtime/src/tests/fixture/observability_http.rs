@@ -616,7 +616,7 @@ async fn timeout_requires_reconciliation_while_owned_work_can_still_commit() {
     let envelope: serde_json::Value =
         serde_json::from_slice(&to_bytes(response.into_body(), 16 * 1024).await.unwrap()).unwrap();
     assert_eq!(envelope["error"]["code"], "RUNTIME.REQUEST_TIMEOUT");
-    let recovery = envelope["error"]["suggested_action"].as_str().unwrap();
+    let recovery = envelope["error"]["hints"][0].as_str().unwrap();
     assert!(recovery.contains("unknown") && recovery.contains("reconcile"));
     assert!(!recovery.contains("retry"));
     assert!(

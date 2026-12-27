@@ -147,7 +147,7 @@ async fn malformed_json_is_input_invalid_envelope() {
             serde_json::from_slice(&to_bytes(result.into_body(), usize::MAX).await.unwrap())
                 .unwrap();
         assert_eq!(value["error"]["code"], "INPUT.INVALID");
-        assert_eq!(value["error"]["kind"], "invalid_input");
+        assert_eq!(value["error"]["class"], "INVALID_INPUT");
         assert!(!value["error"]["message"].as_str().unwrap().is_empty());
     }
     assert_eq!(
@@ -191,7 +191,7 @@ async fn assert_input_invalid(result: axum::response::Response, message: &str) {
     let value: serde_json::Value =
         serde_json::from_slice(&to_bytes(result.into_body(), usize::MAX).await.unwrap()).unwrap();
     assert_eq!(value["error"]["code"], "INPUT.INVALID");
-    assert_eq!(value["error"]["kind"], "invalid_input");
+    assert_eq!(value["error"]["class"], "INVALID_INPUT");
     assert_eq!(value["error"]["message"], message);
 }
 

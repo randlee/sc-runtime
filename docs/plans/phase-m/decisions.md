@@ -112,3 +112,9 @@ Option (a). `Envelope::Failure` holds `error: Box<ErrorDocument>` and `Envelope:
 ## D73 — sc-runtime-db-sqlite stays published (supersedes D18, D57)
 
 Option (a). crates.io already has sc-runtime-db-sqlite 0.8.0, and template/Cargo.toml:32, workspace.template.toml:27, template/crates/store-sqlite and cli depend on it; the release tooling publishes all 13 crates in order. D18 and D57 were wrong: REQ-RUN-0706 (docs/staging/REQ-RUN-0706) keeps sc-runtime-db-sqlite unpublished only for the historical 0.1.1 release; it does not govern later releases, and the crate was published from 0.5.0. sc-runtime-db-sqlite returns to the published-crate lists of REQ-RUN-0002, REQ-RUN-0003, NFR-RUN-0009, ADR-RUN-0006, the REQ-RUN-0395 amendment and architecture.md; the D57 wording "every sc-runtime library crate" stays. apyr's .11 does NOT set publish = false; release/ and publish-policy stay as on develop.
+
+## D74 — REQ-MINV-0008 timeout criterion made deterministic (run-phase-m.30)
+
+The 1 ms wall-clock timeout on an infinite loop is replaced: a test calls `MontyInvoker::invoke_value` with a deadline that has already expired (or a zero turn/step budget) on a script that would otherwise run, and asserts the returned error has the code of `InvokeError::TimedOut`. No wall-clock duration, sleep or load assumption. The MUST statement is unchanged. Required by the owner's no-flaky-tests rule.
+
+**D74 amendment:** invoke_value has no deadline or turn-budget parameter and rejects timeouts under 1 ms, so the criterion uses the controlled-clock option: paused tokio clock, script awaits a never-completing async host function, the test advances the clock past the job timeout, asserts InvokeError::TimedOut (REQ-MINV-0008 1.1.0, 6d6e6a5).
