@@ -47,30 +47,6 @@ fn sc_error_schema(self_ref: Value) -> Map<String, Value> {
     schema
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn canonical_error_schema_is_valid_and_identifies_v1() {
-        let schema: serde_json::Value = serde_json::from_str(sc_error::ERROR_SCHEMA).unwrap();
-        assert!(schema.as_object().is_some());
-        assert!(schema["properties"]["severity"].is_object());
-        assert!(schema["properties"]["details"].is_object());
-        assert_eq!(schema["properties"]["schema"]["const"], "sc-error/1");
-        assert_eq!(
-            schema["properties"]["cause"]["items"]["anyOf"]
-                .as_array()
-                .unwrap()
-                .len(),
-            2
-        );
-        assert_eq!(
-            schema["properties"]["cause"]["items"]["anyOf"][0]["$ref"],
-            "#"
-        );
-        assert!(schema["properties"]["cause"]["items"]["anyOf"][1]["not"].is_object());
-    }
-}
-
 impl schemars::JsonSchema for ScError {
     fn schema_name() -> std::borrow::Cow<'static, str> {
         "ScError".into()
@@ -94,3 +70,27 @@ impl utoipa::PartialSchema for ScError {
 }
 
 impl utoipa::ToSchema for ScError {}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn canonical_error_schema_is_valid_and_identifies_v1() {
+        let schema: serde_json::Value = serde_json::from_str(sc_error::ERROR_SCHEMA).unwrap();
+        assert!(schema.as_object().is_some());
+        assert!(schema["properties"]["severity"].is_object());
+        assert!(schema["properties"]["details"].is_object());
+        assert_eq!(schema["properties"]["schema"]["const"], "sc-error/1");
+        assert_eq!(
+            schema["properties"]["cause"]["items"]["anyOf"]
+                .as_array()
+                .unwrap()
+                .len(),
+            2
+        );
+        assert_eq!(
+            schema["properties"]["cause"]["items"]["anyOf"][0]["$ref"],
+            "#"
+        );
+        assert!(schema["properties"]["cause"]["items"]["anyOf"][1]["not"].is_object());
+    }
+}
