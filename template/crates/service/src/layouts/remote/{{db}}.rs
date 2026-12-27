@@ -25,7 +25,7 @@ impl Stores {
     }
 
     async fn check_connectivity(&self) -> Result<(), sc_error::Error> {
-        store_{{ db | remove: "sqlite-" }}::probe(&self.{{ db | remove: "sqlite-" }}).await?
+        store_{{ db | remove: "sqlite-" }}::probe(&self.{{ db | remove: "sqlite-" }}).await
     }
 
     async fn insert_widget_row(&self, name: &str) -> Result<RowText, sc_error::Error> {

@@ -32,7 +32,7 @@ impl Stores {
     }
 
     async fn check_connectivity(&self) -> Result<(), sc_error::Error> {
-        store_sqlite::probe(&self.sqlite).await?
+        store_sqlite::probe(&self.sqlite).await
     }
 
     async fn insert_widget_row(&self, name: &str) -> Result<RowText, sc_error::Error> {
