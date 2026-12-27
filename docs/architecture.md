@@ -2767,7 +2767,7 @@ built from the one `api-types` struct; for point 4, inspection of the rendered
 ## ADR-RUN-0303: Crate graph of the generated workspace
 
 **Status:** Active  
-**Version:** 0.9.0
+**Version:** 0.10.0
 **Created:** 2026-09-19
 **Last Updated:** 2026-12-27
 **Owner:** Rand Lee
@@ -2800,7 +2800,7 @@ the app's own config and logger to scripts as ordinary app objects, so
 
 The design's crate table omits edges that its own code needs. A service
 function returns `Result<Widget, sc_error::Error>` and declares its codes
-with `sc-error` directly (amended 2026-12-27, phase-m, ANC-002, ANC-005). A `daemon` handler returns `Envelope<T>`, calls `into_mcp()`
+with `sc-error` directly (amended 2026-12-27, phase-m, ANC-002, ANC-005). Every generated crate that defines an error type or has a fallible public function depends on `sc-error` directly, and a crate with neither does not (amended 2026-12-27, architect ruling pyr under ANC-005, [REQ-RUN-0713](requirements.md)): `api-types`, `schema`, each `store-*`, the adaptor, `service`, `daemon` and `cli`; not `desktop`. A `daemon` handler returns `Envelope<T>`, calls `into_mcp()`
 (both from `sc-command`, the second only with its `server` cargo feature) and
 names `api-types` structs.
 
@@ -2814,12 +2814,13 @@ The owners of these edges and of their criteria are
 
    | Crate | MUST depend on | Source of the edge |
    |---|---|---|
-   | `api-types` | `serde`, `schemars`, `utoipa` | design table |
-   | `store-*` | `store-sqlite`: `sc-runtime-db-sqlite`, `sc-storage`, and `sqlx` for its migrations ([ADR-RUN-0026](architecture.md)); `store-postgres` and `store-mysql`: `sc-runtime-db-sqlx` with that engine's feature, `sc-storage`, and `sqlx` with exactly one driver feature | [ADR-RUN-0301](architecture.md) point 1, amended 2026-12-07 |
+   | `api-types` | `serde`, `schemars`, `utoipa`, `sc-error` | design table; `sc-error` because it defines error types (ANC-005, REQ-RUN-0713) |
+   | `schema` (only with a store) | `sc-error` | it defines error types (ANC-005, REQ-RUN-0713) |
+   | `store-*` | `store-sqlite`: `sc-runtime-db-sqlite`, `sc-storage`, and `sqlx` for its migrations ([ADR-RUN-0026](architecture.md)); `store-postgres` and `store-mysql`: `sc-runtime-db-sqlx` with that engine's feature, `sc-storage`, and `sqlx` with exactly one driver feature; each also `sc-error` | [ADR-RUN-0301](architecture.md) point 1, amended 2026-12-07; `sc-error` for its fallible public functions (ANC-005, REQ-RUN-0713) |
    | `service` | the adaptor, `api-types`; `sc-error`; `sc-command` with default features; `sc-script`, `sc-config` and `sc-observability-types` when `script_endpoints` is true | design table; `sc-error` follows from service functions returning `sc_error::Error` (ANC-005); `sc-script` from the service function that runs a script (phase-l R5, R13); `sc-config` and `sc-observability-types` because the template passes the app's config and logger to scripts as app objects (owner recut 3 addendum, 2026-12-24) |
-   | adaptor | `<project>-schema` and the `store-*` crates whose rows it moves | [ADR-RUN-0305](architecture.md), [REQ-RUN-0324](requirements.md) |
-   | `daemon` | `service`, `sc-runtime`, `sc-config`, `sc-transport`, `sc-observability`, and `sc-observability-types`; `api-types`; direct `sc-command` with its `server` cargo feature; optional `sc-cron` behind generated feature `cron`; `sc-script` when `script_endpoints` is true | design table and composition-root contract; handler/configuration types require the direct command/transport/types edges; the embedding application owns optional cron; `sc-script` because the daemon registers the script endpoints (phase-l R5, R13) |
-   | `cli` | `api-types`, `sc-transport`, `sc-command`, `sc-config`, none with the `server` cargo feature | design table |
+   | adaptor | `<project>-schema`, the `store-*` crates whose rows it moves, and `sc-error` | [ADR-RUN-0305](architecture.md), [REQ-RUN-0324](requirements.md); `sc-error` for its fallible public functions (ANC-005, REQ-RUN-0713) |
+   | `daemon` | `service`, `sc-runtime`, `sc-config`, `sc-transport`, `sc-observability`, and `sc-observability-types`; `api-types`; direct `sc-command` with its `server` cargo feature; optional `sc-cron` behind generated feature `cron`; `sc-script` when `script_endpoints` is true; `sc-error` | design table and composition-root contract; `sc-error` for its error type and fallible public functions (ANC-005, REQ-RUN-0713); handler/configuration types require the direct command/transport/types edges; the embedding application owns optional cron; `sc-script` because the daemon registers the script endpoints (phase-l R5, R13) |
+   | `cli` | `api-types`, `sc-transport`, `sc-command`, `sc-config`, none with the `server` cargo feature; `sc-error` | design table; `sc-error` for its error types (ANC-005, REQ-RUN-0713) |
    | `desktop` (only with `ui = web-desktop`) | the `daemon` library (`daemon::endpoint`, `daemon::start`), `sc-runtime-desktop`, `tauri`, and `tauri-build` as a build dependency | plan phase-j P8, P10 and section 2.3 |
    | `pyext` (only with `python_wheel = true`; deferred) | `pyo3` | the consumer wheel crate that Python script endpoints import (phase-l ANC-010, R13; [REQ-RUN-0386](requirements.md)). Deferred 2026-12-24 (phase l embeds Python; the pyo3 wheel option returns in a later phase, sprint wh deferred) |
 

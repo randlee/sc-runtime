@@ -1,8 +1,23 @@
 {
- "record": "ADR-RUN-0303",
- "index": "index12/index13",
- "crosscheck_run": "01MAW2RQNWJHYPSV4XT3VKFBER",
- "complete": true,
+ "candidate": "ADR-RUN-0303",
+ "quality_run": "01MAW3EJX6NA7K6A7C9GAKE98Z",
+ "crosscheck_run": "01MAW3EKECEW83NZAHTYGA32Q7",
+ "index": ".sc/judge-jev/author/ADR-RUN-0303/index.json",
+ "skipped_empty_statement_records": [
+  "NFR-RUN-0001",
+  "REQ-CFG-0001",
+  "REQ-CFG-0002",
+  "REQ-CFG-0003",
+  "REQ-CFG-0005",
+  "REQ-CFG-0006",
+  "REQ-CFG-0007",
+  "REQ-CFG-0008",
+  "REQ-CFG-0010",
+  "REQ-CFG-0011",
+  "REQ-CFG-0012",
+  "NFR-CFG-0003",
+  "NFR-CFGPY-0001"
+ ],
  "compared_records": [
   "ADR-CFG-0001",
   "ADR-CFG-0003",
@@ -322,6 +337,9 @@
   "REQ-RUN-0710",
   "REQ-RUN-0711",
   "REQ-RUN-0712",
+  "REQ-RUN-0713",
+  "REQ-RUN-0714",
+  "REQ-RUN-0715",
   "REQ-SCR-0001",
   "REQ-SCR-0002",
   "REQ-SCR-0003",
@@ -381,7 +399,43 @@
   "REQ-UI-0001",
   "REQ-UI-0002"
  ],
- "max_conflict_p": 0.22,
- "leads_reviewed": "both>=0.2 read by hand; restricts-relations are scope narrowing",
- "findings": []
+ "findings": [
+  {
+   "kind": "gap",
+   "pair": [
+    "REQ-RUN-0354",
+    "ADR-RUN-0303"
+   ],
+   "concern": "required sc-error edges of generated crates",
+   "evidence": "ADR-RUN-0303 v0.10.0 required-edges table now lists sc-error on api-types, schema (new row), store-*, adaptor, service, daemon, cli, matching REQ-RUN-0354 v1.7.0; desktop and pyext unchanged.",
+   "status": "resolved",
+   "resolution": "ADR-RUN-0303 amended (pyr authorization 2026-12-27, ANC-005)."
+  },
+  {
+   "kind": "none",
+   "pair": [
+    "REQ-RUN-0354",
+    "REQ-RUN-0355"
+   ],
+   "concern": "forbidden edges",
+   "evidence": "REQ-RUN-0355 forbidden-edge table forbids api-types only workspace crates and the daemon library; sc-error is a crates.io crate.",
+   "status": "no conflict"
+  },
+  {
+   "kind": "none",
+   "pair": [
+    "ADR-RUN-0303",
+    "ADR-RUN-0303"
+   ],
+   "concern": "api-types point 4",
+   "evidence": "point 4 forbids workspace crates and framework crates from this repository; sc-error is neither.",
+   "status": "no conflict"
+  },
+  {
+   "kind": "none",
+   "note": "leads REQ-CRON-0001, REQ-SEC-0001, NFR-RT-0003, NFR-TRN-0003, REQ-MINV-0005, ADR-RUN-0004 concern sc-runtime framework crates, not the generated workspace; read, no shared obligation."
+  }
+ ],
+ "complete": true,
+ "result": "no unresolved findings"
 }

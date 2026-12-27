@@ -59,6 +59,7 @@ Three principles decide what belongs here:
 | REQ-RUN-0701 through REQ-RUN-0706 | Release | - |
 | REQ-RUN-0707 through REQ-RUN-0708 | Errors through `sc-error` (phase-m) | - |
 | REQ-RUN-0710 through REQ-RUN-0712 | Split from REQ-RUN-0202 (phase-m) | - |
+| REQ-RUN-0713 through REQ-RUN-0715 | Template adoption, error-code docs and upgrade notes for `sc-error` (phase-m) | - |
 | NFR-RUN-0001 through NFR-RUN-0010 | Non-functional requirements | - |
 
 ## Out of scope for v0.1
@@ -2921,6 +2922,124 @@ wrapper. One exit-code mapping and one stderr rendering, owned by sc-error-cli
 - REQ-SEC-0003
 
 ---
+
+## REQ-RUN-0713: Generated project crates use sc-error directly
+
+**Status:** Active  
+**Version:** 0.2.0  
+**Created:** 2026-12-27  
+**Last Updated:** 2026-12-27  
+**Owner:** Rand  
+
+### Requirement Statement
+
+Source: owner decisions ANC-005 and ANC-006 (Rand, 2026-12-26, docs/plans/phase-m/anchors.json). ANC-005 quote: "template depends on sc-error directly; no wrapper or re-export; no opt-out option". ANC-006 quote: "all published crates, template and npm UI". Scope ruling (architect pyr, 2026-12-27, under ANC-005): the rule covers each generated crate that defines an error type or has a fallible public function; a crate with neither gains no `sc-error` dependency. At this commit those are `api-types`, `schema`, each store, the adaptor, `service`, `daemon` and `cli`; `desktop` is not. REQ-RUN-0354's dependency table lists `sc-error` on exactly those rows.
+
+**MUST statements:**
+
+- Each error-bearing generated crate MUST declare its error codes with `error_codes!`.
+- Each error-bearing generated crate MUST list `sc-error` as a direct dependency in its `Cargo.toml`.
+
+**MUST NOT statements:**
+
+- A published sc-runtime crate MUST NOT re-export `sc-error`.
+- The template MUST NOT offer an answer that generates a project without `sc-error`.
+
+### Rationale
+
+The goal of sc-error is to "simplify error passing between crates", and the owner asked that "our consumers use it as well" (ANC-001). A generated project that depends on `sc-error` itself, rather than through an sc-runtime re-export, takes newer `sc-error` releases on its own schedule and uses the same `?` path as the sc-runtime crates. A wrapper error type is already excluded for sc-runtime crates by NFR-RUN-0009, which allows each crate no error type besides its generated enum and `sc_error::Error`.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] For a project generated with each answers fixture, the source of every error-bearing generated crate contains an `sc_error::error_codes!` invocation.
+- [ ] For the same projects, `cargo metadata --format-version 1 --no-deps` lists a dependency named `sc-error` for every error-bearing generated crate.
+- [ ] `grep -rn "pub use sc_error" crates/*/src` prints no line.
+- [ ] The template's answer schema has no question whose answer omits `sc-error` from the generated project.
+
+### Dependencies
+
+**Related:**
+
+- NFR-RUN-0009
+- REQ-RUN-0708
+- REQ-RUN-0354
+
+---
+
+## REQ-RUN-0714: Each published crate's error codes are documented for consumers
+
+**Status:** Active  
+**Version:** 0.1.0  
+**Created:** 2026-12-27  
+**Last Updated:** 2026-12-27  
+**Owner:** Rand  
+
+### Requirement Statement
+
+Source: owner decisions ANC-006 and ANC-007 (Rand, 2026-12-26, docs/plans/phase-m/anchors.json). ANC-006 quote: "all published crates, template and npm UI". ANC-007 places "error-code docs" in wave 3.
+
+**MUST statements:**
+
+- For each published sc-runtime crate, the release MUST publish a document that lists every error code in that crate's sc-error Catalog.
+
+### Rationale
+
+A consumer that branches on an error code needs the list of codes each crate can return. The sc-error Catalog of a crate already holds every code its `error_codes!` invocation declares, so documentation built from it lists exactly the codes the crate returns.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] For each published sc-runtime crate, the release's error-code document for that crate lists exactly the codes in that crate's `codes::CATALOG`.
+
+### Dependencies
+
+**Related:**
+
+- NFR-RUN-0009
+- REQ-RUN-0713
+
+---
+
+## REQ-RUN-0715: Upgrade notes for the sc-error/1 wire change
+
+**Status:** Active  
+**Version:** 0.1.0  
+**Created:** 2026-12-27  
+**Last Updated:** 2026-12-27  
+**Owner:** Rand  
+
+### Requirement Statement
+
+Source: owner decision ANC-003 (Rand, 2026-12-26, docs/plans/phase-m/anchors.json). Quote: "switch the wire form to sc-error/1; npm UI moves in the same phase; upgrade notes".
+
+**MUST statements:**
+
+- The upgrade notes of the sc-error/1 release MUST describe how the CLI, HTTP and MCP response to an operation's error changes.
+- The upgrade notes of the sc-error/1 release MUST describe each change a consumer makes to its own code to build against that release.
+
+### Rationale
+
+Replacing `OpError` with the sc-error/1 document is a breaking change for every client that reads a failure response and for every crate that names an sc-runtime error type (ANC-002, ANC-003). Upgrade notes let a consumer make those changes without reading the diff.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] The sc-error/1 release's upgrade notes show a failed-operation response before and after the change for the CLI, HTTP and MCP.
+- [ ] The same upgrade notes list each public error type that the release removes or changes and what a consumer uses in its place.
+
+### Dependencies
+
+**Related:**
+
+- REQ-CMD-0002
+- NFR-RUN-0009
+
+---
+
 
 ## NFR-RUN-0001: A CLI never links server-side dependencies
 
