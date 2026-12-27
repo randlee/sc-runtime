@@ -3,7 +3,8 @@
 
 use sc_runtime_db_sqlite::SharedDb;
 use sc_storage::{
-    Reader, StorageError, StorageErrorKind, StorageRow, StorageValue, Transactional, Tx, Writer,
+    Reader, StorageRow, StorageValue, Transactional, Tx, Writer, compat::StorageError,
+    compat::StorageErrorKind,
 };
 
 #[derive(Debug, PartialEq)]
@@ -27,7 +28,7 @@ impl StorageRow for Widget {
                 id: id.clone(),
                 name: name.clone(),
             }),
-            _ => Err(StorageError::new(
+            _ => Err(sc_storage::compat::new(
                 StorageErrorKind::Other,
                 "TEST.ROW",
                 "bad widget row",
@@ -41,9 +42,14 @@ impl StorageRow for Widget {
 async fn application_database_preserves_rows_and_rolls_back_failed_transactions() {
     let root = tempfile::tempdir().expect("root");
     let path = root.path().join("application.db");
-    let first_open = store_sqlite::open(&store_sqlite::OpenConfig::sqlite(&path)).await.expect("application schema");
+    let first_open = store_sqlite::open(&store_sqlite::OpenConfig::sqlite(&path))
+        .await
+        .expect("application schema");
     drop(first_open);
-    let db = store_sqlite::open(&store_sqlite::OpenConfig::sqlite(&path)).await.expect("idempotent migration").database();
+    let db = store_sqlite::open(&store_sqlite::OpenConfig::sqlite(&path))
+        .await
+        .expect("idempotent migration")
+        .database();
     let widget = Widget {
         id: "widget-1".into(),
         name: "one".into(),
@@ -64,7 +70,7 @@ async fn application_database_preserves_rows_and_rolls_back_failed_transactions(
                     name: "rollback".into(),
                 })
                 .await?;
-                Err::<(), _>(StorageError::new(
+                Err::<(), _>(sc_storage::compat::new(
                     StorageErrorKind::Other,
                     "TEST.ROLLBACK",
                     "producer refused",
@@ -75,8 +81,9 @@ async fn application_database_preserves_rows_and_rolls_back_failed_transactions(
         })
         .await
         .expect_err("producer failure");
+    use sc_storage::compat::AdapterError as _;
     assert_eq!(error.kind(), StorageErrorKind::Other);
-    assert_eq!(error.code(), "TEST.ROLLBACK");
+    assert_eq!(error.adapter_code(), "TEST.ROLLBACK");
     assert!(
         <SharedDb as Reader<Widget>>::get(&db, &[StorageValue::Text("doomed".into())])
             .await
@@ -84,7 +91,10 @@ async fn application_database_preserves_rows_and_rolls_back_failed_transactions(
             .is_none()
     );
     drop(db);
-    let reopened = store_sqlite::open(&store_sqlite::OpenConfig::sqlite(path)).await.expect("second start schema").database();
+    let reopened = store_sqlite::open(&store_sqlite::OpenConfig::sqlite(path))
+        .await
+        .expect("second start schema")
+        .database();
     assert!(
         <SharedDb as Reader<Widget>>::get(&reopened, &key)
             .await

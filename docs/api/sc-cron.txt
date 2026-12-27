@@ -5,11 +5,11 @@ pub sc_cron::CronError::Invoke(sc_invoke::InvokeError)
 pub sc_cron::CronError::LimitReached
 pub sc_cron::CronError::LimitReached::limit: u64
 pub sc_cron::CronError::NotFound(sc_cron::ScheduleId)
-pub sc_cron::CronError::Storage(sc_storage::error::StorageError)
+pub sc_cron::CronError::Storage(sc_error::error::Error)
+impl core::convert::From<sc_error::error::Error> for sc_cron::CronError
+pub fn sc_cron::CronError::from(sc_error::error::Error) -> Self
 impl core::convert::From<sc_invoke::InvokeError> for sc_cron::CronError
 pub fn sc_cron::CronError::from(sc_invoke::InvokeError) -> Self
-impl core::convert::From<sc_storage::error::StorageError> for sc_cron::CronError
-pub fn sc_cron::CronError::from(sc_storage::error::StorageError) -> Self
 impl core::error::Error for sc_cron::CronError
 pub fn sc_cron::CronError::source(&self) -> core::option::Option<&(dyn core::error::Error + 'static)>
 impl core::fmt::Display for sc_cron::CronError
@@ -60,8 +60,8 @@ pub const sc_cron::Schedule::COLUMNS: &'static [&'static str]
 pub const sc_cron::Schedule::GENERATED_KEY: bool
 pub const sc_cron::Schedule::KEY_COLUMNS: &'static [&'static str]
 pub const sc_cron::Schedule::TABLE: &'static str
-pub fn sc_cron::Schedule::decode(alloc::vec::Vec<sc_storage::value::StorageValue>) -> core::result::Result<Self, sc_storage::error::StorageError>
-pub fn sc_cron::Schedule::encode(&self) -> core::result::Result<alloc::vec::Vec<sc_storage::value::StorageValue>, sc_storage::error::StorageError>
+pub fn sc_cron::Schedule::decode(alloc::vec::Vec<sc_storage::value::StorageValue>) -> core::result::Result<Self, sc_error::error::Error>
+pub fn sc_cron::Schedule::encode(&self) -> core::result::Result<alloc::vec::Vec<sc_storage::value::StorageValue>, sc_error::error::Error>
 pub struct sc_cron::ScheduleId(_)
 impl sc_cron::ScheduleId
 pub fn sc_cron::ScheduleId::get(&self) -> i64

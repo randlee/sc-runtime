@@ -1,6 +1,7 @@
 include!("support/conformance_schema.rs");
 use sc_runtime_db_sqlite::{SharedDb, SqliteObservability, SqliteObservabilityEvent};
-use sc_storage::StorageError;
+use sc_storage::compat::AdapterError as _;
+use sc_storage::compat::StorageError;
 use std::sync::Arc;
 struct Observer;
 impl SqliteObservability for Observer {
@@ -23,7 +24,7 @@ fn blocking_suite_without_runtime() {
 
 #[test]
 fn confirmed_producer_rollback_retains_the_failure_and_the_writer() {
-    use sc_storage::StorageErrorKind;
+    use sc_storage::compat::StorageErrorKind;
     use sc_storage::conformance::Item;
     use sc_storage::sync::{Transactional, Tx, Writer};
 
@@ -39,7 +40,7 @@ fn confirmed_producer_rollback_retains_the_failure_and_the_writer() {
     let error = db
         .transaction(|tx| {
             tx.upsert(&item(1, "discarded", None))?;
-            Err::<(), _>(StorageError::new(
+            Err::<(), _>(sc_storage::compat::new(
                 StorageErrorKind::Other,
                 "TEST.VETO",
                 "refused",
@@ -49,7 +50,7 @@ fn confirmed_producer_rollback_retains_the_failure_and_the_writer() {
         })
         .unwrap_err();
     assert_eq!(error.kind(), StorageErrorKind::Other);
-    assert_eq!(error.code(), "TEST.VETO");
+    assert_eq!(error.adapter_code(), "TEST.VETO");
     assert!(
         <SharedDb as sc_storage::sync::Reader<Item>>::select(
             &db,
@@ -72,14 +73,14 @@ fn confirmed_producer_rollback_retains_the_failure_and_the_writer() {
 #[test]
 fn producer_conflict_retries_and_exhausts_the_same_five_attempt_cap() {
     let _guard = hexide_testing::HangGuard::new();
-    use sc_storage::StorageErrorKind;
+    use sc_storage::compat::StorageErrorKind;
     for failures in [1, 5] {
         let db = SharedDb::open_in_memory_with_observability(Arc::new(Observer)).unwrap();
         let mut attempts = 0;
         let result = sc_storage::sync::Transactional::transaction(&db, |_| {
             attempts += 1;
             if attempts <= failures {
-                Err(StorageError::new(
+                Err(sc_storage::compat::new(
                     StorageErrorKind::Conflict,
                     "PRODUCER.CONFLICT",
                     "producer refused this run",
@@ -113,7 +114,7 @@ fn schema_with_if_not_exists_applies_twice() {
 fn failed_statement_is_rolled_back_alone_and_producer_commits_the_rest() {
     let _guard = hexide_testing::HangGuard::new();
     use sc_storage::sync::{Transactional, Tx};
-    use sc_storage::{StorageErrorKind, conformance::Item};
+    use sc_storage::{compat::StorageErrorKind, conformance::Item};
     let db = SharedDb::open_in_memory_with_observability(Arc::new(Observer)).unwrap();
     db.apply_schema("CREATE TABLE conformance_items(id INTEGER PRIMARY KEY CHECK(id>=0),label TEXT NOT NULL,score INTEGER,ratio REAL NOT NULL)").unwrap();
     let item = |id| Item {
@@ -145,16 +146,16 @@ impl sc_storage::sync::Reader<sc_storage::conformance::Item> for ReadOnly {
     fn get(
         &self,
         key: &[sc_storage::StorageValue],
-    ) -> Result<Option<sc_storage::conformance::Item>, sc_storage::StorageError> {
+    ) -> Result<Option<sc_storage::conformance::Item>, sc_storage::compat::StorageError> {
         sc_storage::sync::Reader::get(&self.0, key)
     }
     fn select(
         &self,
         query: &sc_storage::Query,
-    ) -> Result<Vec<sc_storage::conformance::Item>, sc_storage::StorageError> {
+    ) -> Result<Vec<sc_storage::conformance::Item>, sc_storage::compat::StorageError> {
         sc_storage::sync::Reader::select(&self.0, query)
     }
-    fn count(&self, filter: &sc_storage::Filter) -> Result<u64, sc_storage::StorageError> {
+    fn count(&self, filter: &sc_storage::Filter) -> Result<u64, sc_storage::compat::StorageError> {
         sc_storage::sync::Reader::<sc_storage::conformance::Item>::count(&self.0, filter)
     }
 }

@@ -3,7 +3,7 @@ mod workload;
 use sc_runtime_db_sqlite::{
     SharedDb, SharedReadPoolConfig, SqliteObservability, SqliteObservabilityEvent,
 };
-use sc_storage::{StorageError, StorageRow, StorageValue as V, Transactional, Tx, Writer};
+use sc_storage::{StorageRow, StorageValue as V, Transactional, Tx, Writer, compat::StorageError};
 use std::{path::Path, sync::Arc};
 use workload::{Error, Record, Store};
 #[derive(Clone)]
@@ -45,8 +45,8 @@ impl StorageRow for Row {
     }
 }
 fn row_error(message: &str) -> StorageError {
-    StorageError::new(
-        sc_storage::StorageErrorKind::SchemaMismatch,
+    sc_storage::compat::new(
+        sc_storage::compat::StorageErrorKind::SchemaMismatch,
         "BENCH.ROW",
         message,
         false,

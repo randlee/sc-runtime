@@ -1,6 +1,6 @@
 use std::fmt;
 
-use sc_storage::StorageError;
+use sc_storage::compat::StorageError;
 
 /// Explicit resource-management outcomes from a bounded reader lane.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -49,7 +49,7 @@ impl std::error::Error for ReadLaneError {}
 impl From<ReadLaneError> for StorageError {
     fn from(error: ReadLaneError) -> Self {
         use crate::constants::*;
-        use sc_storage::StorageErrorKind as K;
+        use sc_storage::compat::StorageErrorKind as K;
         let (kind, code) = match &error {
             ReadLaneError::Saturated { .. } => (K::Timeout, CODE_QUEUE_FULL),
             ReadLaneError::DeadlineExpired { .. } => (K::Timeout, CODE_DEADLINE_EXCEEDED),
@@ -68,7 +68,7 @@ impl From<ReadLaneError> for StorageError {
             }
             ReadLaneError::Closed { .. } => "Reopen the database before submitting another read.",
         };
-        StorageError::new(
+        sc_storage::compat::new(
             kind,
             code,
             error.to_string(),

@@ -251,7 +251,7 @@ mod tests {
     use sc_cron::CronApp;
     use sc_observability_types::{LogEvent, ServiceName, v2};
     use sc_runtime_db_sqlite::{SharedDb, SqliteObservability, SqliteObservabilityEvent};
-    use sc_storage::StorageError;
+    use sc_storage::compat::StorageError;
     use serde_json::{Value, json};
     use std::sync::{Arc, Mutex};
     use tower::ServiceExt;

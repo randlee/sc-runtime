@@ -3,7 +3,7 @@ use sc_invoke::{Env, InvokeError, Job, Output};
 use sc_invoke::{ErrorKind, Invokers};
 use sc_observability_types::Level::{Error, Info};
 use sc_storage::{Filter, Query, Transactional, Tx, Writer};
-use sc_storage::{StorageError, StorageErrorKind, StorageRow, StorageValue};
+use sc_storage::{StorageRow, StorageValue, compat::StorageError, compat::StorageErrorKind};
 use serde::{Deserialize, Serialize};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
@@ -153,7 +153,7 @@ impl StorageRow for Schedule {
     }
 }
 fn codec_error(e: impl std::fmt::Display) -> StorageError {
-    StorageError::new(
+    sc_storage::compat::new(
         StorageErrorKind::SchemaMismatch,
         "CRON.ROW",
         e.to_string(),

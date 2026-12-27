@@ -1,4 +1,4 @@
-use crate::{StorageError, StorageRow, StorageValue};
+use crate::{StorageRow, StorageValue, codes};
 use sc_lint_attributes::sc_lint as sc_record;
 #[derive(Clone, Copy, Debug)]
 #[sc_record(record("REQ-STO-0103"))]
@@ -54,10 +54,10 @@ impl Filter {
             .map(|(c, o, v)| (c.as_str(), *o, v.as_slice()))
     }
     /// Builds the full primary-key predicate in declared key order.
-    pub fn key<T: StorageRow>(keys: &[StorageValue]) -> Result<Self, StorageError> {
+    pub fn key<T: StorageRow>(keys: &[StorageValue]) -> Result<Self, sc_error::Error> {
         T::check()?;
         if keys.len() != T::KEY_COLUMNS.len() || keys.contains(&StorageValue::Null) {
-            return Err(StorageError::invalid("invalid key width or NULL part"));
+            return Err(codes::invalid("invalid key width or NULL part"));
         }
         keys.iter().try_for_each(StorageValue::validate)?;
         Ok(T::KEY_COLUMNS
@@ -65,11 +65,11 @@ impl Filter {
             .zip(keys)
             .fold(Self::all(), |f, (c, v)| f.eq(c, v.clone())))
     }
-    pub fn validate<T: StorageRow>(&self) -> Result<(), StorageError> {
+    pub fn validate<T: StorageRow>(&self) -> Result<(), sc_error::Error> {
         T::check()?;
         for (column, _, values) in &self.0 {
             if !T::COLUMNS.contains(&column.as_str()) {
-                return Err(StorageError::invalid("unknown filter column"));
+                return Err(codes::invalid("unknown filter column"));
             }
             values.iter().try_for_each(StorageValue::validate)?;
         }
@@ -114,14 +114,14 @@ impl Query {
     pub fn page(&self) -> (Option<u64>, u64) {
         (self.limit, self.offset)
     }
-    pub fn validate<T: StorageRow>(&self) -> Result<(), StorageError> {
+    pub fn validate<T: StorageRow>(&self) -> Result<(), sc_error::Error> {
         self.filter.validate::<T>()?;
         if self
             .order
             .iter()
             .any(|(c, _)| !T::COLUMNS.contains(&c.as_str()))
         {
-            return Err(StorageError::invalid("unknown order column"));
+            return Err(codes::invalid("unknown order column"));
         }
         Ok(())
     }
@@ -137,7 +137,8 @@ mod null_key_tests {
         assert_eq!(
             Filter::key::<Item>(&[StorageValue::Null])
                 .unwrap_err()
-                .code(),
+                .code()
+                .wire(),
             "STO.INVALID"
         );
     }
@@ -145,7 +146,10 @@ mod null_key_tests {
     #[test]
     fn null_key_is_refused_for_encoded_rows() {
         assert_eq!(
-            Item::key_values(&[StorageValue::Null]).unwrap_err().code(),
+            Item::key_values(&[StorageValue::Null])
+                .unwrap_err()
+                .code()
+                .wire(),
             "STO.INVALID"
         );
     }

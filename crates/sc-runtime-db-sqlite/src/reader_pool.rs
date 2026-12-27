@@ -26,7 +26,7 @@ use std::time::{Duration, Instant};
 
 use crate::ReadLaneError;
 use rusqlite::{Connection, InterruptHandle};
-use sc_storage::StorageError;
+use sc_storage::compat::StorageError;
 
 use crate::shared_db::SharedDbTarget;
 use crate::shared_db_reader_lanes::open_read_connection_for_target;
@@ -329,7 +329,7 @@ impl ReaderPool {
         if config.max_quarantined > config.pool_size
             || config.tool_class_max_in_flight >= config.pool_size.get()
         {
-            return Err(sc_storage::StorageError::invalid(format!(
+            return Err(sc_storage::codes::invalid(format!(
                 "SQLite {lane} reader pool requires max_quarantined <= pool_size and tool_class_max_in_flight < pool_size"
             )));
         }
@@ -602,7 +602,7 @@ impl PoolInner {
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         if self.shutting_down.load(Ordering::Acquire) {
             return Err(crate::error::failure(
-                sc_storage::StorageErrorKind::Closed,
+                sc_storage::compat::StorageErrorKind::Closed,
                 crate::constants::CODE_CHANNEL_CLOSED,
                 format!("SQLite {} reader pool is shutting down", self.lane),
             ));
@@ -655,7 +655,7 @@ impl PoolInner {
             })
             .map_err(|error| {
                 crate::error::failure(
-                    sc_storage::StorageErrorKind::Unavailable,
+                    sc_storage::compat::StorageErrorKind::Unavailable,
                     crate::constants::CODE_OPEN,
                     format!("failed to start SQLite {lane} reader worker {id}: {error}"),
                 )
@@ -1004,6 +1004,7 @@ fn handle_active_request(
 mod tests {
     use super::{ReaderPool, ReaderPoolConfig, WorkerLifecycleEvent, deadline_at};
     use crate::shared_db::SharedDbTarget;
+    use sc_storage::compat::AdapterError as _;
     use std::num::NonZeroUsize;
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::sync::{Arc, mpsc};
@@ -1101,8 +1102,8 @@ mod tests {
             .unwrap_err();
         assert!(matches!(&error, super::ReadLaneError::Closed { .. }));
         assert_eq!(
-            sc_storage::StorageError::from(error).kind(),
-            sc_storage::StorageErrorKind::Closed
+            sc_storage::compat::StorageError::from(error).kind(),
+            sc_storage::compat::StorageErrorKind::Closed
         );
         assert!(!invoked.load(Ordering::Acquire));
     }
@@ -1135,7 +1136,7 @@ mod tests {
 
     #[tokio::test]
     async fn held_shared_read_deadline_is_a_typed_timeout() {
-        use sc_storage::StorageErrorKind;
+        use sc_storage::compat::StorageErrorKind;
         let config = crate::SharedReadPoolConfig {
             pool: super::ReaderPoolConfig {
                 request_deadline: Duration::from_millis(10),
@@ -1182,7 +1183,10 @@ mod tests {
         tokio::time::advance(deadline).await;
         let error = read.await.unwrap_err();
         assert_eq!(error.kind(), StorageErrorKind::Timeout);
-        assert_eq!(error.code(), crate::constants::CODE_DEADLINE_EXCEEDED);
+        assert_eq!(
+            error.adapter_code(),
+            crate::constants::CODE_DEADLINE_EXCEEDED
+        );
         assert!(!error.retryable());
         assert!(
             std::error::Error::source(&error)

@@ -25,7 +25,7 @@ Add `sc-runtime-db-sqlx`, `sc-storage` and `sqlx` (with its `postgres` and
 
 ```rust
 use sc_runtime_db_sqlx::PostgresStore;
-use sc_storage::{Reader, StorageError, StorageRow, StorageValue, Writer};
+use sc_storage::{Reader, compat::StorageError, StorageRow, StorageValue, Writer};
 use sqlx::postgres::PgPoolOptions;
 
 struct Note {
@@ -51,7 +51,7 @@ impl StorageRow for Note {
                 id: *id,
                 body: body.clone(),
             }),
-            _ => Err(StorageError::invalid("unexpected note row")),
+            _ => Err(sc_storage::codes::invalid("unexpected note row")),
         }
     }
 }
