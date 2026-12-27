@@ -85,7 +85,7 @@ wave = 1  # no dependency: earliest wave (skeleton step g); ANC-007 names no wav
 module = "sc-error-ts"
 repo = "randlee/sc-error"  # D60
 paths = ["packages/sc-error-ts/**", ".github/workflows/ci.yml"]
-items = ["ScError type generated from sc-error schema/error-1.json with json-schema-to-typescript (REQ-SET-0002; D15)", "type guard for ScError (REQ-SET-0002)", "build check fails on a stale generated type (REQ-SET-0003)", "own tests and README; npm package @synaptic-canvas/sc-error 0.2.0, no sc-runtime dependency (REQ-SET-0001); records copied into the module docs/ in the sc-error repo (D60)", "sc-error repo CI runs this module's tests (D60)", "MIT licence in package.json (REQ-RUN-0396)"]
+items = ["ScError type generated from sc-error schema/error-1.json with json-schema-to-typescript (REQ-SET-0002; D15)", "type guard for ScError (REQ-SET-0002)", "build check fails on a stale generated type (REQ-SET-0003)", "own tests and README; npm package @synaptic-canvas/sc-error-version (0.2.1, D62), no sc-runtime dependency (REQ-SET-0001); records copied into the module docs/ in the sc-error repo (D60)", "sc-error repo CI runs this module's tests (D60)", "MIT licence in package.json (REQ-RUN-0396)"]
 records = ["REQ-SET-0001..0004", "NFR-RUN-0003", "NFR-RUN-0204", "REQ-RUN-0335", "REQ-RUN-0395", "REQ-RUN-0396"]
 depends = []
 
