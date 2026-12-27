@@ -216,7 +216,9 @@ impl<T: schemars::JsonSchema> schemars::JsonSchema for Envelope<T> {
     fn json_schema(generator: &mut schemars::SchemaGenerator) -> schemars::Schema {
         let cases = envelope_cases(
             generator.subschema_for::<T>().to_value(),
-            generator.subschema_for::<crate::sc_error_schema::ScError>().to_value(),
+            generator
+                .subschema_for::<crate::sc_error_schema::ScError>()
+                .to_value(),
         );
         serde_json::Map::from_iter([("oneOf".into(), Value::Array(cases.into()))]).into()
     }
