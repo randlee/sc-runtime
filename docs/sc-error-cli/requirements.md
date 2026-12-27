@@ -1,6 +1,6 @@
 # `sc-error-cli` Requirements
 
-**ID Range:** REQ-SEC-0001 through REQ-SEC-0004
+**ID Range:** REQ-SEC-0001 through REQ-SEC-0005
 **Status:** Draft
 **Created:** 2026-12-27
 **Last Updated:** 2026-12-27
@@ -25,7 +25,7 @@ sc-runtime, so its ownership can move to the sc-error repository later.
 
 | Range | Area | Scope |
 |---|---|---|
-| REQ-SEC-0001 through REQ-SEC-0004 | Requirements | - |
+| REQ-SEC-0001 through REQ-SEC-0005 | Requirements | - |
 
 ---
 
@@ -198,3 +198,36 @@ Amended 2026-12-27 (phase-m, architect decision D78): release target 0.2.2.
 - [ANC-011](../plans/phase-m/anchors.json)
 
 ---
+
+## REQ-SEC-0005: `report_exit` renders like `report` and returns `std::process::ExitCode`
+
+**Status:** Active
+**Version:** 1.0.0
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
+
+### Requirement Statement
+
+Source: architect decision D80 (`docs/plans/phase-m/decisions.md`), from the atm-core review by fenix, requested by owner Rand. The crate adds `pub fn report_exit(error: &Error, json: bool, table: &ExitTable) -> std::process::ExitCode`, so a `main` can return the result directly.
+
+**MUST statements:**
+
+- `report_exit(error, json, table)` MUST write to stderr the same bytes that `report(error, json, table)` writes.
+- `report_exit(error, json, table)` MUST return `ExitCode::from(exit_code(error, table))`.
+
+### Rationale
+
+Every CLI `main` converts the `u8` from `report` into `ExitCode`; one helper removes that repeated step while keeping one rendering (REQ-SEC-0003) and one exit table (REQ-SEC-0002).
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A test renders an error through the shared writer path for both text and JSON and asserts `report_exit` output equals `report` output.
+- [ ] A test asserts `report_exit` returns `ExitCode::from(3)` for a table mapping the error's class to 3, and `ExitCode::from(1)` for an unmapped class.
+
+### Related Documents
+
+**External References:**
+
+- [D80](../plans/phase-m/decisions.md)
