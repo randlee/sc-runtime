@@ -1,7 +1,8 @@
 //! Monty calls using host functions registered by the application.
 
 use crate::{Script, ScriptEndpoint, ScriptError};
-use monty_invoke::{Env, InvokeError, Invoker, Job, MontyInvoker};
+use monty_invoke::{Env, Invoker, Job, MontyInvoker};
+use sc_error::Error;
 use serde_json::{Value, json};
 use std::future::Future;
 use std::time::Duration;
@@ -145,7 +146,7 @@ impl MontyRunner {
     }
 }
 
-fn script_error(error: InvokeError) -> ScriptError {
+fn script_error(error: Error) -> ScriptError {
     if error.code().wire() == "INVOKE.TIMED_OUT" {
         ScriptError::Timeout
     } else if error.code().wire() == "INVOKE.CANCELLED" {
@@ -160,7 +161,6 @@ fn script_error(error: InvokeError) -> ScriptError {
 #[cfg(test)]
 mod deadline_tests {
     use super::*;
-    use monty_invoke::InvokeError;
     use sc_command::OpName;
     use serde_json::json;
     use std::path::PathBuf;
@@ -192,7 +192,7 @@ mod deadline_tests {
                 Box::pin(async move {
                     let _dropped = Dropped(dropped);
                     let _ = started.send(deadline);
-                    std::future::pending::<Result<Value, InvokeError>>().await
+                    std::future::pending::<Result<Value, Error>>().await
                 })
             })
             .unwrap();

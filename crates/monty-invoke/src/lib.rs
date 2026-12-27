@@ -1,7 +1,7 @@
 //! Phase-h revision 3: cached bytecode, fresh heaps and explicit host context.
 use monty::MontyRun;
 use monty_types::ResourceLimits;
-pub use sc_error::Error as InvokeError;
+use sc_error::Error;
 pub use sc_invoke::{Env, Invoker, Job, JobKind, Output};
 
 /// Shortest job timeout the invoker accepts.
@@ -29,9 +29,9 @@ pub struct HostCtx<'a> {
     pub cancel: &'a CancellationToken,
 }
 /// Synchronous host function; runs on the blocking worker.
-pub type HostFn = Arc<dyn Fn(&HostCtx<'_>, Value) -> Result<Value, InvokeError> + Send + Sync>;
+pub type HostFn = Arc<dyn Fn(&HostCtx<'_>, Value) -> Result<Value, Error> + Send + Sync>;
 /// Future returned by an asynchronous host function.
-pub type HostFuture<'a> = Pin<Box<dyn Future<Output = Result<Value, InvokeError>> + Send + 'a>>;
+pub type HostFuture<'a> = Pin<Box<dyn Future<Output = Result<Value, Error>> + Send + 'a>>;
 /// Asynchronous host function; awaited on the tokio runtime, off the blocking
 /// worker (REQ-MINV-0003).
 pub type AsyncHostFn = Arc<dyn for<'a> Fn(&'a HostCtx<'a>, Value) -> HostFuture<'a> + Send + Sync>;
@@ -65,19 +65,19 @@ impl MontyInvoker {
         }
     }
     /// Registers a synchronous host function that runs on the blocking worker.
-    pub fn with_host_fn(self, name: &str, f: HostFn) -> Result<Self, InvokeError> {
+    pub fn with_host_fn(self, name: &str, f: HostFn) -> Result<Self, Error> {
         self.register(name, Host::Sync(f))
     }
     /// Registers an asynchronous host function. At a script call the invoker
     /// leaves the blocking worker, awaits the returned future (abandoning it on
     /// cancel or deadline), then resumes the script.
-    pub fn with_async_host_fn<F>(self, name: &str, f: F) -> Result<Self, InvokeError>
+    pub fn with_async_host_fn<F>(self, name: &str, f: F) -> Result<Self, Error>
     where
         F: for<'a> Fn(&'a HostCtx<'a>, Value) -> HostFuture<'a> + Send + Sync + 'static,
     {
         self.register(name, Host::Async(Arc::new(f)))
     }
-    fn register(mut self, name: &str, f: Host) -> Result<Self, InvokeError> {
+    fn register(mut self, name: &str, f: Host) -> Result<Self, Error> {
         let state = Arc::get_mut(&mut self.state)
             .ok_or_else(|| crate::invalid_spec("invocation is still running"))?;
         if name.is_empty()
@@ -98,7 +98,7 @@ impl MontyInvoker {
     }
 }
 impl State {
-    fn compiled(&self, source: &str) -> Result<MontyRun, InvokeError> {
+    fn compiled(&self, source: &str) -> Result<MontyRun, Error> {
         let hash = Sha256::digest(source.as_bytes()).into();
         let mut entries = self
             .cache
@@ -119,7 +119,7 @@ impl State {
             .map_err(crate::panicked)
     }
 }
-fn source(spec: &Value) -> Result<&str, InvokeError> {
+fn source(spec: &Value) -> Result<&str, Error> {
     spec.get("source")
         .and_then(Value::as_str)
         .filter(|source| !source.is_empty())
@@ -128,19 +128,19 @@ fn source(spec: &Value) -> Result<&str, InvokeError> {
 fn bounded(message: &str, prefix: usize) -> &str {
     &message[..message.floor_char_boundary(4096_usize.saturating_sub(prefix))]
 }
-fn invalid_spec(message: impl AsRef<str>) -> InvokeError {
+fn invalid_spec(message: impl AsRef<str>) -> Error {
     sc_invoke::codes::invalid_spec(bounded(message.as_ref(), "invalid job spec: ".len()))
 }
-fn panicked(message: impl AsRef<str>) -> InvokeError {
+fn panicked(message: impl AsRef<str>) -> Error {
     sc_invoke::codes::panicked(bounded(message.as_ref(), "script panicked: ".len()))
 }
-fn timed_out(message: impl AsRef<str>) -> InvokeError {
+fn timed_out(message: impl AsRef<str>) -> Error {
     sc_invoke::codes::timed_out(bounded(message.as_ref(), 0))
 }
-fn cancelled(message: impl AsRef<str>) -> InvokeError {
+fn cancelled(message: impl AsRef<str>) -> Error {
     sc_invoke::codes::cancelled(bounded(message.as_ref(), 0))
 }
-fn bad_output(item: usize, message: impl AsRef<str>) -> InvokeError {
+fn bad_output(item: usize, message: impl AsRef<str>) -> Error {
     let prefix = format!("output line {item} is not usable: ");
     sc_invoke::codes::bad_output(item, bounded(message.as_ref(), prefix.len()))
 }

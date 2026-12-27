@@ -1,6 +1,7 @@
 // Application-owned script endpoints and the objects they can reach.
 use api_types::scripts::{ScriptExampleReq, ScriptExampleResp, ScriptKind, ScriptSpec};
-use monty_invoke::{AsyncHostFn, InvokeError, MontyInvoker};
+use monty_invoke::{AsyncHostFn, MontyInvoker};
+use sc_error::Error;
 use sc_command::{OpError, observability::SharedCanonicalLog};
 use sc_invoke::codes;
 use sc_script::{Script, ScriptEndpoint, ScriptError, monty::MontyRunner};
@@ -118,11 +119,11 @@ pub fn register_hosts(
     Ok(invoker)
 }
 
-pub(super) fn host_error(error: impl std::fmt::Display) -> InvokeError {
+pub(super) fn host_error(error: impl std::fmt::Display) -> Error {
     codes::panicked(error.to_string())
 }
 
-fn log_message(logger: &SharedCanonicalLog, message: &Value) -> Result<Value, InvokeError> {
+fn log_message(logger: &SharedCanonicalLog, message: &Value) -> Result<Value, Error> {
     let message = message
         .as_str()
         .ok_or_else(|| codes::invalid_spec("log requires a string argument"))?;

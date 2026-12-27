@@ -1,6 +1,5 @@
 pub mod monty_invoke
 pub use monty_invoke::Env
-pub use monty_invoke::InvokeError
 pub use monty_invoke::Invoker
 pub use monty_invoke::Job
 pub use monty_invoke::JobKind
