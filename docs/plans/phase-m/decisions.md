@@ -108,3 +108,7 @@ sc-runtime keeps crates.io version requirements (sc-error >=0.2.0 per D63/D65; s
 ## D72 — Box the envelope's ErrorDocument (run-lead, runl .8)
 
 Option (a). `Envelope::Failure` holds `error: Box<ErrorDocument>` and `Envelope::into_result` returns `Result<T, Box<ErrorDocument>>`; `Envelope::error()` still returns `Option<&ErrorDocument>`. The ~240-byte document otherwise trips clippy `large_enum_variant`/`result_large_err` under -D warnings, and suppression is refused. The wire shape and every MUST of REQ-CMD-0001/0002/0019 are unchanged; only the implementation notes and the D10 signature text move. Rejected: (b) shrinking ErrorDocument in sc-error (cross-repo, re-pin, and the size comes from its required fields); (c) other shapes give no benefit over a Box. Amends D10.
+
+## D73 — sc-runtime-db-sqlite stays published (supersedes D18, D57)
+
+Option (a). crates.io already has sc-runtime-db-sqlite 0.8.0, and template/Cargo.toml:32, workspace.template.toml:27, template/crates/store-sqlite and cli depend on it; the release tooling publishes all 13 crates in order. D18 and D57 were wrong: they cited REQ-RUN-0706, which states no such rule (no REQ-RUN-0706 heading exists). sc-runtime-db-sqlite returns to the published-crate lists of REQ-RUN-0002, REQ-RUN-0003, NFR-RUN-0009, ADR-RUN-0006, the REQ-RUN-0395 amendment and architecture.md; the D57 wording "every sc-runtime library crate" stays. apyr's .11 does NOT set publish = false; release/ and publish-policy stay as on develop.
