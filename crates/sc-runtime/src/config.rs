@@ -53,7 +53,7 @@ pub struct DaemonConfig {
 }
 
 impl DaemonConfig {
-    pub(crate) fn validate(&self) -> Result<Vec<Authority>, RuntimeError> {
+    pub(crate) fn validate(&self) -> Result<Vec<Authority>, sc_error::Error> {
         if let Some(dir) = self.ui_dir.as_ref().filter(|dir| dir.is_relative()) {
             return Err(RuntimeError::ui_dir_relative(dir));
         }

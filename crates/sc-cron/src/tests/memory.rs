@@ -3,7 +3,7 @@
 use super::*;
 use sc_storage::{Filter, Query, Reader, Transactional, Tx, Writer};
 use std::{collections::BTreeMap, sync::Mutex};
-type E = StorageError;
+type E = Error;
 type V = StorageValue;
 #[derive(Clone, Default)]
 struct State {
@@ -95,13 +95,7 @@ fn put<T: StorageRow>(state: &mut State, row: &T, insert: bool) -> Result<Vec<V>
     let keys = T::key_values(&values)?;
     let id = key(&keys)?;
     if insert && state.rows.contains_key(&id) {
-        return Err(sc_storage::compat::new(
-            StorageErrorKind::Constraint,
-            "TEST.DUPLICATE",
-            "duplicate schedule",
-            false,
-            "choose another id",
-        ));
+        return Err(sc_storage::codes::constraint("duplicate schedule"));
     }
     state.next_id = state.next_id.max(id);
     state.rows.insert(id, values);
@@ -198,13 +192,7 @@ impl Transactional for MemoryStorage {
                 }
                 let mut current = self.state.lock().unwrap();
                 if current.version != version {
-                    return Err(sc_storage::compat::new(
-                        StorageErrorKind::Conflict,
-                        "TEST.CONFLICT",
-                        "snapshot changed",
-                        true,
-                        "retry",
-                    ));
+                    return Err(sc_storage::codes::write_conflict("snapshot changed"));
                 }
                 tx.0.version = version + 1;
                 *current = tx.0;

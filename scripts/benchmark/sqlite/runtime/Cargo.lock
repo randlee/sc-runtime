@@ -329,6 +329,7 @@ version = "0.0.0"
 dependencies = [
  "chrono",
  "rusqlite",
+ "sc-error",
  "sc-runtime-db-sqlite",
  "sc-storage",
  "serde_json",

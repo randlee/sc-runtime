@@ -91,7 +91,7 @@ fn python_threads(config: &serde_json::Value) -> Result<std::num::NonZeroUsize, 
 fn python_runner(
     app: &AppObjects,
     threads: std::num::NonZeroUsize,
-) -> Result<sc_script::python::PythonRunner, sc_script::ScriptError> {
+) -> Result<sc_script::python::PythonRunner, sc_error::Error> {
     let connect = app.database.as_deref().map(connect).transpose()?;
     sc_script::python::PythonRunner::new(threads, connect)
 }
@@ -99,13 +99,13 @@ fn python_runner(
 #[cfg(feature = "python")]
 fn connect(
     path: &std::path::Path,
-) -> Result<sc_script::pyo3::Py<sc_script::pyo3::PyAny>, sc_script::ScriptError> {
+) -> Result<sc_script::pyo3::Py<sc_script::pyo3::PyAny>, sc_error::Error> {
     use sc_script::pyo3::{prelude::*, types::PyModule};
     Python::attach(|py| -> PyResult<Py<PyAny>> {
         let module = PyModule::from_code(py, c"import sqlite3\nfrom pathlib import Path\ndef connect(access, timeout):\n    return sqlite3.connect(Path(database).resolve().as_uri() + '?mode=ro', uri=True, timeout=timeout)\n", c"app_connect.py", c"app_connect")?;
         module.setattr("database", path.to_string_lossy().as_ref())?;
         Ok(module.getattr("connect")?.unbind())
-    }).map_err(|error| sc_script::ScriptError::Script { message: error.to_string() })
+    }).map_err(|error| sc_error::Error::from(sc_script::ScriptError::Script {}).with_message(error))
 }
 
 pub fn register(
