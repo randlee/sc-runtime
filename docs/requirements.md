@@ -96,15 +96,15 @@ each waits until a project asks for it.
 ## REQ-RUN-0002: Each crate is an independent deliverable
 
 **Status:** Active  
-**Version:** 0.4.0
+**Version:** 0.5.0
 **Last Updated:** 2026-12-27
 
 ### Requirement Statement
 
-Amended 2026-12-27 (phase-m P6, architect decision D57): `sc-runtime-db-sqlite` leaves the published-crate list, because it stays unpublished (D18, REQ-RUN-0706).
+Amended 2026-12-27 (phase-m, architect decision D73, superseding D57): sc-runtime-db-sqlite is published (crates.io 0.8.0; the template depends on it).
 
 Amended 2026-12-27 (owner, phase-m, ANC-006): the scope widens from the
-published runtime crates to every published sc-runtime crate: `sc-command`, `sc-storage`, `sc-runtime-db-sqlx`, `sc-invoke`, `monty-invoke`, `sc-script`, `sc-config`, `sc-cron`, `sc-transport`, `sc-runtime` and `sc-runtime-desktop`.
+published runtime crates to every published sc-runtime crate: `sc-command`, `sc-storage`, `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-invoke`, `monty-invoke`, `sc-script`, `sc-config`, `sc-cron`, `sc-transport`, `sc-runtime` and `sc-runtime-desktop`.
 
 Amended 2026-12-23 in phase-l (ruling pyr 1, [ADR-RUN-0034](architecture.md)):
 `sc-script` becomes a published crate. Version 0.2.0 is the first numbered
@@ -154,15 +154,15 @@ pulling in the daemon's dependencies.
 ## REQ-RUN-0003: Generated projects depend on published versions
 
 **Status:** Active  
-**Version:** 0.4.0
+**Version:** 0.5.0
 **Last Updated:** 2026-12-27
 
 ### Requirement Statement
 
-Amended 2026-12-27 (phase-m P6, architect decision D57): `sc-runtime-db-sqlite` leaves the published-crate list, because it stays unpublished (D18, REQ-RUN-0706).
+Amended 2026-12-27 (phase-m, architect decision D73, superseding D57): sc-runtime-db-sqlite is published (crates.io 0.8.0; the template depends on it).
 
 Amended 2026-12-27 (owner, phase-m, ANC-006): the labelled statements below
-apply to every published sc-runtime crate: `sc-command`, `sc-storage`, `sc-runtime-db-sqlx`, `sc-invoke`, `monty-invoke`, `sc-script`, `sc-config`, `sc-cron`, `sc-transport`, `sc-runtime` and `sc-runtime-desktop`.
+apply to every published sc-runtime crate: `sc-command`, `sc-storage`, `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-invoke`, `monty-invoke`, `sc-script`, `sc-config`, `sc-cron`, `sc-transport`, `sc-runtime` and `sc-runtime-desktop`.
 
 Amended 2026-12-23 in phase-l (ruling pyr 2, [ADR-RUN-0034](architecture.md)):
 a rendered `sc-script` dependency follows the same rule as the other runtime
@@ -3559,12 +3559,12 @@ comments and spacing are never a reason to split a file or to strip comments.
 ## NFR-RUN-0009: Library errors are values
 
 **Status:** Active
-**Version:** 0.7.0
+**Version:** 0.9.0
 **Last Updated:** 2026-12-27
 
 ### Requirement Statement
 
-Amended 2026-12-27 (phase-m P6, architect decision D57): the rules cover every sc-runtime library crate, not only the published ones; `sc-runtime-db-sqlite` stays unpublished (D18, REQ-RUN-0706) and is no longer listed as a published crate.
+Amended 2026-12-27 (phase-m, architect decision D73, superseding D57): sc-runtime-db-sqlite is published (crates.io 0.8.0; the template depends on it).
 
 Amended 2026-12-27 (phase-m, architect decision D28): a library crate has
 at most one `sc_error::error_codes!` invocation. A crate whose errors are
@@ -3606,10 +3606,9 @@ try_log unwind containment and its abort/hook limits. This is the only named
 exception to the otherwise absolute banned-construct rule below.
 
 This item is the single owner of the error rule and the panic rule for the
-public API of every sc-runtime library crate: the published crates `sc-command`, `sc-storage`, `sc-runtime-db-sqlx`, `sc-invoke`, `monty-invoke`,
+public API of every sc-runtime library crate: the published crates `sc-command`, `sc-storage`, `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-invoke`, `monty-invoke`,
 `sc-script`, `sc-config`, `sc-cron`, `sc-transport`, `sc-runtime` and
-`sc-runtime-desktop` (ANC-006), and the unpublished library crate
-`sc-runtime-db-sqlite` (D18). Earlier scopes were `sc-config`,
+`sc-runtime-desktop` (ANC-006). Earlier scopes were `sc-config`,
 `sc-transport`, `sc-command`, `sc-runtime`, from the 2026-10-25 amendment
 `sc-runtime-db-sqlite` and `sc-cron`, and from the 2026-12-23 phase-l
 amendment `sc-script`. Each crate's own non-functional requirement
@@ -3649,9 +3648,9 @@ A public API MUST NOT return an opaque error type such as `anyhow::Error` or
 Recorded exception: a signature dictated by a third-party trait or macro
 contract keeps the types that contract requires. There are two.
 A third recorded exception is a function that parses the sc-error/1 wire
-form: `sc_command::Envelope::into_result` returns `Result<T, ErrorDocument>`,
+form: `sc_command::Envelope::into_result` returns `Result<T, Box<ErrorDocument>>`,
 because a client cannot rebuild an `sc_error::Error` from a document
-(sc-error 0.2.0 has no `Deserialize`; D10,
+(sc-error 0.2.0 has no `Deserialize`; D10, D72,
 [NFR-CMD-0012](sc-command/requirements.md)).
 `sc_command::IntoMcp::into_mcp` returns
 `Result<CallToolResult, McpError>`, where `McpError` is `rmcp`'s error type,

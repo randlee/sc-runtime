@@ -37,7 +37,7 @@ uses it to parse the answer and to print it for `--json`.
 Amended 2026-12-27 (owner, phase-m, ANC-003; architect answers pyr 2026-12-27, reversible, reported to Rand): the failure case's `error` is the sc-error/1 document held as `ErrorDocument` ([REQ-CMD-0002](requirements.md)); serde, deserialisation and round trip move to [REQ-CMD-0019](requirements.md), the derived traits to [REQ-CMD-0007](requirements.md). The envelope keeps its four keys.
 
 **Status:** Active  
-**Version:** 2.0.0
+**Version:** 2.1.0
 **Last Updated:** 2026-12-27
 
 ### Requirement Statement
@@ -64,7 +64,7 @@ Agents and scripts consume these responses. One fixed shape with an explicit `ok
 
 ### Implementation Notes
 
-The contract version is the JSON string `"1"`; constructors stamp it and deserialisation keeps the input's value. `Envelope<T>` is an enum `Success { version: String, data: T }` or `Failure { version: String, error: ErrorDocument }` with a custom serde implementation; accessors are `version`, `is_ok`, `data` and `error`. `Envelope::into_result` consumes the envelope and returns `Result<T, ErrorDocument>`, dropping `version`. Deserialisation rejects an object whose `ok` disagrees with its content, a missing key, an unknown key or a wrong JSON type, with the stable code `ENVELOPE.DISCRIMINANT`; a new envelope key is a new contract.
+The contract version is the JSON string `"1"`; constructors stamp it and deserialisation keeps the input's value. `Envelope<T>` is an enum `Success { version: String, data: T }` or `Failure { version: String, error: Box<ErrorDocument> }` with a custom serde implementation; accessors are `version`, `is_ok`, `data` and `error`. `Envelope::into_result` consumes the envelope and returns `Result<T, Box<ErrorDocument>>`, dropping `version`; `error` still returns `Option<&ErrorDocument>` (D72). Deserialisation rejects an object whose `ok` disagrees with its content, a missing key, an unknown key or a wrong JSON type, with the stable code `ENVELOPE.DISCRIMINANT`; a new envelope key is a new contract.
 
 ### Related Documents
 
@@ -1502,7 +1502,7 @@ Split from NFR-CMD-0003 on 2026-12-27 (owner, phase-m, ANC-003; architect answer
 Amended 2026-12-27 (phase-m, architect decision D10): `Envelope::into_result` is added to the allowed list.
 
 **Status:** Active
-**Version:** 1.1.0
+**Version:** 1.2.0
 **Last Updated:** 2026-12-27
 
 ### Requirement Statement
@@ -1513,7 +1513,7 @@ Amended 2026-12-27 (phase-m, architect decision D10): `Envelope::into_result` is
 
 ### Rationale
 
-Library errors are typed values (ADR-RUN-0006). `into_mcp` returns rmcp's `McpError` because rmcp dictates a `#[tool]` signature; `into_response` is infallible because axum dictates it; `Ops::build` reports duplicate or prefix-conflicting operation names (code `OPS.DUPLICATE_NAME`, class `INVALID_INPUT`) as an `sc_error::Error` instead of panicking. `Ops::add` cannot fail, and `OpName::new` and `ViewUri::new` are non-panicking `const fn`s returning `Option`. `Envelope::into_result` returns `Result<T, ErrorDocument>` because a client cannot rebuild an `sc_error::Error` from a document: sc-error 0.2.0 has no `Deserialize` (D10).
+Library errors are typed values (ADR-RUN-0006). `into_mcp` returns rmcp's `McpError` because rmcp dictates a `#[tool]` signature; `into_response` is infallible because axum dictates it; `Ops::build` reports duplicate or prefix-conflicting operation names (code `OPS.DUPLICATE_NAME`, class `INVALID_INPUT`) as an `sc_error::Error` instead of panicking. `Ops::add` cannot fail, and `OpName::new` and `ViewUri::new` are non-panicking `const fn`s returning `Option`. `Envelope::into_result` returns `Result<T, Box<ErrorDocument>>` because a client cannot rebuild an `sc_error::Error` from a document: sc-error 0.2.0 has no `Deserialize` (D10); the document is boxed so clippy `large_enum_variant` and `result_large_err` pass (D72).
 
 ### Success Criteria
 
