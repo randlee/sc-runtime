@@ -122,3 +122,9 @@ The 1 ms wall-clock timeout on an infinite loop is replaced: a test calls `Monty
 ## D75 — npm source for unpublished @synaptic-canvas/sc-error 0.2.1 (run-phase-m.31)
 
 Option (b): `npm pack` packages/sc-error-ts at randlee/sc-error rev 02d2d76 (the D70 rev) and commit the .tgz under the npm-ui tree as a `file:` dependency, with its integrity hash in the lockfile. The version requirement stays 0.2.1. Rejected: (a) git subdirectory dependencies are poorly supported by npm and need a build at install time; (c) publishing is a release action outside this phase's control and would block .21. The publish of sc-error-ts is the trigger to remove the tarball and switch to the registry (removal bead filed alongside run-phase-m.27). A generated app must not be released while it references the vendored tarball.
+
+## D76 — One sc-error/1 validator (run-phase-m.33, wave-1 F3+F4)
+
+- Rust: sc-error-http owns the only validator (`ErrorDocument` deserialization goes through it: schema == "sc-error/1", code pattern, severity enum, cause shape). sc_command::Envelope decoding uses it.
+- Python: sc-error-py depends on sc-error-http (workspace dependency, version 0.2.1) and calls that validator; its own valid_document/valid_code/valid_cause are deleted. REQ-SEP-0001 gains the dependency; the sc-error-py boundary manifest gains the edge. Still no sc-runtime dependency.
+- TypeScript: replaces the hand-written guard (amends D46 T1) with an ajv standalone guard generated at build time from schema/error-1.json. The generated module MUST import nothing at runtime (inline any ajv runtime helpers), so REQ-SET-0001's self-contained package holds; ajv stays a dev dependency. The build's stale check (REQ-SET-0003) covers the generated guard too. The dev-only ajv agreement test is no longer needed and is removed.
