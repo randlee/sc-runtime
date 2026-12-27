@@ -64,7 +64,7 @@ depends = []
 
 [[tracks]]
 id = "ext-py"
-wave = 2
+wave = 1  # no dependency: earliest wave (skeleton step g); ANC-007 names no wave for extensions
 module = "sc-error-py"
 paths = ["crates/sc-error-py/**", "boundaries/sc-error-py/**", "docs/sc-error-py/**"]
 items = ["pyo3 frozen ScError value class (code, message, details, hints, to_json); errors returned as values, not raised (sc-error strategies s8)", "own tests"]
@@ -72,7 +72,7 @@ depends = []
 
 [[tracks]]
 id = "ext-ts"
-wave = 3
+wave = 1  # no dependency: earliest wave (skeleton step g); ANC-007 names no wave for extensions
 module = "sc-error-ts"
 paths = ["packages/sc-error-ts/**"]
 items = ["ScError type generated from sc-error schema/error-1.json", "code constants generated from each crate's Catalog", "drift check in build", "own tests"]
