@@ -58,6 +58,7 @@ impl RuntimeError<'_> {
         Self::serve_failed(source.to_string()).with_source(source)
     }
 
+    #[cfg(feature = "test-util")]
     pub(crate) fn serve_failed_error(source: Error) -> Error {
         Self::serve_failed(source.message()).with_source(source)
     }

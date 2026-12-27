@@ -267,13 +267,12 @@ async fn host_error_is_returned() {
             let store = host_errors::store_failed("stores failed\nverbatim").with_hint("retry");
             let expected = sc_runtime::codes::stores_failed().with_source(store.clone());
             let error = Bridge::attach_or_host(endpoint.clone(), move |_, bound| async move {
-                let result = Daemon::builder(&app(), &config)
+                Daemon::builder(&app(), &config)
                     .logger(Arc::new(NoopCanonicalLog::named_or_default("desktop-test")))
                     .stores(move || async move { Err::<(), _>(store) })
                     .routes(|()| OpenApiRouter::new())
                     .run_with_cleanup_and_bound(bound, || async {})
-                    .await;
-                result
+                    .await
             })
             .await
             .err()
