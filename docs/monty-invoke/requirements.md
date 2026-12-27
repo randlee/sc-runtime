@@ -226,7 +226,7 @@ Some callers need a script's result as a scalar, object, list or null rather tha
 ## REQ-MINV-0008: MontyInvoker failures are sc-invoke codes
 
 **Status:** Active
-**Version:** 1.0.0
+**Version:** 1.1.0
 **Created:** 2026-12-27
 **Last Updated:** 2026-12-27
 **Owner:** arch-ai
@@ -239,11 +239,11 @@ Some callers need a script's result as a scalar, object, list or null rather tha
 
 ### Rationale
 
-Monty errors are sc-invoke codes (decision D14, ANC-006), so a Monty script exception, a runtime panic, a timeout and a cancellation reach the caller with the same codes as process and Python jobs. `InvokeError` is the enum sc-invoke declares with `sc_error::error_codes!` (REQ-INV-0010). Through `Invoker::invoke` the error is an `InvokeError` value; a function that returns `sc_error::Error` under the error rule of NFR-RUN-0009 carries the same code.
+Monty errors are sc-invoke codes (decision D14, ANC-006), so a Monty script exception, a runtime panic, a timeout and a cancellation reach the caller with the same codes as process and Python jobs. `InvokeError` is the enum sc-invoke declares with `sc_error::error_codes!` (REQ-INV-0010). Through `Invoker::invoke` the error is an `InvokeError` value; a function that returns `sc_error::Error` under the error rule of NFR-RUN-0009 carries the same code. Amended 2026-12-27 (phase-m, architect decision D74; owner no-flaky-tests rule): the 1 ms wall-clock timeout criterion is replaced by a paused-clock criterion. `invoke_value` takes no deadline parameter; the deadline is the start plus the job timeout on the tokio clock, so advancing the paused clock expires it deterministically.
 
 ### Success Criteria
 
 **Acceptance Criteria:**
 
 - [ ] A test runs `raise ValueError("x")` and asserts the `sc_error::Error` made from the returned error has the code of `InvokeError::Panicked`.
-- [ ] A test runs an infinite-loop script with a 1 ms timeout through `MontyInvoker::invoke_value` and asserts the returned error has the code of `InvokeError::TimedOut`.
+- [ ] A test pauses the tokio clock, calls `MontyInvoker::invoke_value` on a script that awaits an asynchronous host function that never completes, advances the tokio clock past the job timeout, and asserts the returned error has the code of `InvokeError::TimedOut`; the test uses no sleep, no wall-clock wait and no load assumption.
