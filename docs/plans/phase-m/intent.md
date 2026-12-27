@@ -6,6 +6,6 @@ The CLI, HTTP and MCP return the `sc-error/1` document in place of `OpError`; th
 
 Four extension modules are built here and later move to the sc-error repository (ANC-008..011): `sc-error-http` (error to HTTP status and body), `sc-error-cli` (error to exit code and stderr text or JSON), `sc-error-py` (Python error values) and `sc-error-ts` (TypeScript types from the sc-error schema). Each is a self-contained folder that depends on sc-error and nothing in sc-runtime, published at 0.2.0.
 
-Three waves (ANC-007): wave 1 sc-command, sc-storage, sc-invoke, sc-error-http and sc-error-cli (aggressive); wave 2 the remaining crates and sc-error-py (normal); wave 3 the template, the npm UI package, sc-error-ts, error-code docs and upgrade notes (conservative).
+Three waves (ANC-007): wave 1 sc-command, sc-storage, sc-invoke and the four extension modules sc-error-http, sc-error-cli, sc-error-py and sc-error-ts, which depend on nothing (aggressive); wave 2 the remaining crates (normal); wave 3 the template, the npm UI package, error-code docs, upgrade notes and the release lineup (conservative). Architect decisions: decisions.md.
 
 Not in this phase: sc-observability integration (owned by the sc-error/sc-observability teams).

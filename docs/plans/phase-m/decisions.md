@@ -1,0 +1,31 @@
+# Phase m architect decisions
+
+Decided by pyr (hexide-bd-architect, run) on 2026-12-27 under the locked anchors. Every decision here can be reversed. Each is listed in the phase-end report (Rand, 15 Dec: "Decisions are made during phase and reported to oversight, but not blocking the phase").
+
+## Records step
+
+- D1. `ErrorDocument` (sc-error-http, REQ-SEH-0005) is the serde form of the sc-error/1 document. `Envelope<T>.error` is an `ErrorDocument`, and handlers return `sc_error::Error`. ADR-CMD-0004 supersedes ADR-CMD-0001.
+- D2. Variants of `error_codes!` hold plain values only. An underlying error is the `sc_error::Error` source, lists go into `details`, and the sc-error class replaces `kind()` accessors.
+- D3. The sc-error-py attribute for the `class` key is named `class_`.
+- D4. sc-error-py is published on crates.io and `@synaptic-canvas/sc-error` on npm.
+- D5. ANC-005 covers every generated crate that declares an error type or has a fallible public function (REQ-RUN-0713, REQ-RUN-0354).
+- D6. Deprecated and Deferred records bind nothing and get no new obligations; this covers REQ-DBSX-0003 and REQ-RUN-0206.
+
+## Records pass 1
+
+- D7. **The extension modules are outside the sc-runtime workspace.** sc-error-http, sc-error-cli and sc-error-py are each a self-contained crate folder with its own workspace, tests, README and `docs/` folder (ANC-011). They are not members of the REQ-RUN-0001 table, get no `boundaries/` manifest (REQ-RUN-0381 applies to members only), and are not in the shared-version release. Each is published at 0.2.0 on its own, before every sc-runtime crate that depends on it, and sc-error-ts is published to npm before sc-runtime-ui. Each module's records move into its folder's `docs/` in its wave-1 track. REQ-RUN-0702 and REQ-RUN-0394–0396 state this. REQ-RUN-0373 is a closed 0.7.0 record and stays as it is.
+- D8. **The storage error path follows the records.** REQ-STO-0004 and REQ-DBSQ-0028 have adapters return `sc_error::Error`, so the plan's "generated enum on the hot path, convert at the edge" is withdrawn. "The edge" means `?` into `sc_error::Error`; there is no mapping code (ANC-002). The writer's benchmark run in the db-sqlite track still guards the hot path (ADR-HXB-0002).
+- D9. **Retry** follows REQ-STO-0104 and REQ-DBSX-0007: `StorageError::retryable()` stays as a method on the generated enum, and it is true for a conflict and for a pool deadline. The plan's "Conflict-only, 5 attempts" citation is withdrawn.
+- D10. **`Envelope::into_result` returns `Result<T, ErrorDocument>`.** A client cannot rebuild an `sc_error::Error` from a document, because sc-error 0.2.0 has no Deserialize. NFR-CMD-0012 lists it as an allowed `Result`-returning function, and NFR-RUN-0009's error rule admits `ErrorDocument` for functions that parse the wire form.
+- D11. **sc-command declares its own codes with `error_codes!`** (ADR-RUN-0006). ADR-CMD-0002's "no sc-command error enum" is amended. sc-command supplies its own five-entry class-to-status table (REQ-CMD-0022) to sc-error-http.
+- D12. **Edges.** sc-config-py → sc-error-py and sc-script → sc-error-py are added to REQ-RUN-0005 and ADR-RUN-0003, and sc-error is added to sc-invoke's row. sc-runtime builds its failure envelopes through sc-command and takes no direct sc-error-http edge, so the plan's "via sc-error-http" item is withdrawn. sc-runtime-desktop keeps the exit-code behaviour of REQ-DSK-0003 and takes no sc-error-cli edge: no record requires it (default 13), so the plan item is withdrawn.
+- D13. **Codes.** `APP.INVALID_NAME` stays with sc-transport, and sc-config's duplicate becomes `CONFIG.INVALID_NAME`. The `StoresFailed` code is `RUNTIME.STORES_FAILED`. The host-rejection code `RUNTIME.HOST_REJECTED` has class `INVALID_INPUT` (400). `RUNTIME.REQUEST_TIMEOUT` and `RUNTIME.DRAIN_TIMEOUT` have class `UNAVAILABLE` (503).
+- D14. **Script failures** (ANC-006): Python exceptions and Monty errors reach the caller as sc-error codes. Monty errors are sc-invoke codes, and a Python exception becomes an sc-error-py `ScError` with the script code and the exception text as its message. These rules go in a new sc-script record. sc-invoke and monty-invoke records are amended for `error_codes!`, and `Schedule.last_error` is stored as the sc-error/1 document.
+- D15. **TypeScript generation** uses the standard tool `json-schema-to-typescript` on `schema/error-1.json`, which is not a code generator of our own (NFR-RUN-0204). NFR-RUN-0003's chosen-crate table gains rows for sc-error (errors), pyo3 (Python bindings) and json-schema-to-typescript (TS error type). The ext-ts item "code constants from each crate's Catalog" is withdrawn, because it would be a path into sc-runtime (ANC-011).
+- D16. **Error-code documentation** (REQ-RUN-0714) is a committed Markdown list for each crate, written by the crate's developer. A test compares it with the crate's sc-error Catalog. This is a drift check, not a generator.
+- D17. **Generated-project TypeScript:** types still come from `api/openapi.json` (REQ-RUN-0335), whose `ScError` component (REQ-CMD-0013) describes the error. The npm package's own `src` imports `ScError` from sc-error-ts (REQ-UI-0002), and its generated envelope file may contain the structurally equal schema type.
+- D18. **sc-runtime-db-sqlite stays unpublished** (REQ-RUN-0706). The phase-m amendment to REQ-RUN-0395 is corrected.
+- D19. **sc-error is a runtime dependency**, not a tool package (REQ-RUN-0382).
+- D20. **NFR-RUN-0009 criterion 5** (no hand-written `…Error` types) covers sc-runtime workspace members only. The extension modules (D7), including sc-error-py's `ScError` value class, are outside it.
+- D21. **REQ-STO-0106:** the enum generated by `error_codes!` is exempt from the rule against macro-generated public items, and carries its record attribute on the macro call if sc-lint can see it there.
+- D22. **No public-api snapshot track:** ADR-RUN-0024 is Proposed and binds nothing (D6), so no snapshot work is planned.
