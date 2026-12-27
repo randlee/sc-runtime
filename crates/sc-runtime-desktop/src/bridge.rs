@@ -1,12 +1,24 @@
 use std::{future::Future, time::Duration};
 
-use sc_command::{CODE_INPUT_INVALID, Envelope, ErrorKind, OpError};
+use sc_command::Envelope;
+use sc_error::Error;
 use sc_transport::{Client, Endpoint, codes};
 use serde_json::{Value, json};
 use tokio::sync::{Mutex, oneshot};
 use tokio_util::sync::CancellationToken;
 
-type HostTask = tauri::async_runtime::JoinHandle<Result<(), OpError>>;
+// run-omae(a): private rows until the public Desktop catalog lands in .19.
+mod compatibility_codes {
+    sc_error::error_codes! {
+        classes { UNAVAILABLE = "A dependency or resource is unavailable or timed out; retrying later may succeed.", }
+        HOST_FAILED(detail) wire "DESKTOP.HOST_FAILED" => UNAVAILABLE, Error, "{detail}", "";
+        OUTCOME_UNKNOWN wire "DESKTOP.OUTCOME_UNKNOWN" => UNAVAILABLE, Error,
+            "the operation may have completed before the request timed out",
+            "Verify the operation's result before retrying.";
+    }
+}
+
+type HostTask = tauri::async_runtime::JoinHandle<Result<(), Error>>;
 // Must exceed sc-runtime's 30s drain so cleanup can finish before host abort.
 const HOST_LIFECYCLE_TIMEOUT: Duration = Duration::from_secs(45);
 // Exceeds sc-runtime's one-second DRAIN_BACKSTOP so its timeout envelope can arrive.
@@ -25,10 +37,10 @@ impl Bridge {
     ///
     /// # Errors
     /// Returns host errors unchanged, transport failures, or `DESKTOP.HOST_FAILED`.
-    pub async fn attach_or_host<H, Fut>(endpoint: Endpoint, host: H) -> Result<Self, OpError>
+    pub async fn attach_or_host<H, Fut>(endpoint: Endpoint, host: H) -> Result<Self, Error>
     where
         H: FnOnce(CancellationToken, Box<dyn FnOnce(Endpoint) + Send>) -> Fut,
-        Fut: Future<Output = Result<(), OpError>> + Send + 'static,
+        Fut: Future<Output = Result<(), Error>> + Send + 'static,
     {
         let client = Client::new(endpoint.clone()).map_err(|e| transport(&e, &endpoint))?;
         match client.get::<Value>("/health").await {
@@ -84,20 +96,16 @@ impl Bridge {
                 Ok(envelope) => return envelope,
                 Err(e) => transport(&e, &self.endpoint),
             },
-            None => OpError::from_code(
-                ErrorKind::InvalidInput,
-                CODE_INPUT_INVALID,
-                "invalid operation name",
-            ),
+            None => sc_command::codes::input_invalid("invalid operation name"),
         };
-        json!(Envelope::<Value>::failure(error))
+        json!(Envelope::<Value>::from(Err(error)))
     }
 
     /// Cancels and joins a hosted daemon; attached and stopped bridges do nothing.
     ///
     /// # Errors
     /// Returns host errors unchanged or `DESKTOP.HOST_FAILED`.
-    pub async fn shutdown(&self) -> Result<(), OpError> {
+    pub async fn shutdown(&self) -> Result<(), Error> {
         // Keep the guard through joining so concurrent callers also wait for release.
         let mut host = self.host.lock().await;
         if let Some((stop, mut task)) = host.take() {
@@ -121,7 +129,7 @@ async fn client_or_stop(
     endpoint: &Endpoint,
     stop: &CancellationToken,
     task: &mut HostTask,
-) -> Result<Client, OpError> {
+) -> Result<Client, Error> {
     match client {
         Ok(client) => Ok(client),
         Err(error) => {
@@ -143,7 +151,7 @@ fn daemon_client(endpoint: Endpoint) -> Result<Client, sc_error::Error> {
 async fn wait_ready(
     ready: oneshot::Receiver<Endpoint>,
     task: &mut HostTask,
-) -> Result<Endpoint, Option<Result<(), OpError>>> {
+) -> Result<Endpoint, Option<Result<(), Error>>> {
     tokio::select! {
         biased;
         result = ready => result.map_err(|_| None),
@@ -151,12 +159,12 @@ async fn wait_ready(
     }
 }
 
-fn host_result(result: tauri::Result<Result<(), OpError>>) -> Result<(), OpError> {
+fn host_result(result: tauri::Result<Result<(), Error>>) -> Result<(), Error> {
     result.map_err(|error| host_failed(error.to_string()))?
 }
 
-fn transport(error: &sc_error::Error, endpoint: &Endpoint) -> OpError {
-    let mut detail = std::error::Error::source(error)
+fn transport(error: &Error, endpoint: &Endpoint) -> Error {
+    let mut cause = std::error::Error::source(error)
         .map(ToString::to_string)
         .unwrap_or_else(|| error.message().into_owned());
     for (key, value) in error.fields().details {
@@ -164,33 +172,25 @@ fn transport(error: &sc_error::Error, endpoint: &Endpoint) -> OpError {
             && let sc_error::Field::Text(preview) = value
             && !preview.is_empty()
         {
-            detail.push_str(": ");
-            detail.push_str(&preview);
+            cause.push_str(": ");
+            cause.push_str(&preview);
         }
     }
-    transport_parts(error.code().wire(), endpoint, &detail)
-}
-
-fn transport_parts(code: &str, endpoint: &Endpoint, cause: &str) -> OpError {
-    let endpoint = endpoint.to_string();
-    if code == codes::TIMED_OUT.wire() {
-        OpError::from_code(
-            ErrorKind::Unavailable,
-            "DESKTOP.OUTCOME_UNKNOWN",
-            "the operation may have completed before the request timed out",
-        )
-        .with_details(json!({"endpoint": endpoint, "cause": cause}))
-        .with_suggestion("Verify the operation's result before retrying.")
+    let projected = if error.code() == codes::TIMED_OUT {
+        compatibility_codes::outcome_unknown().with_source(error.clone())
     } else {
-        OpError::from_transport_strings(code, &endpoint, cause, None)
-    }
+        error.clone()
+    };
+    projected
+        .with_field("endpoint", endpoint.to_string())
+        .with_field("cause", cause)
 }
 
-fn host_failed(message: String) -> OpError {
-    OpError::from_code(ErrorKind::Unavailable, "DESKTOP.HOST_FAILED", message)
+fn host_failed(message: String) -> Error {
+    compatibility_codes::host_failed(message)
 }
 
-async fn joined(task: &mut HostTask) -> Result<(), OpError> {
+async fn joined(task: &mut HostTask) -> Result<(), Error> {
     match tokio::time::timeout(HOST_LIFECYCLE_TIMEOUT, &mut *task).await {
         Err(_) => {
             task.abort();
@@ -231,7 +231,7 @@ mod tests {
         let endpoint = Endpoint::Tcp("127.0.0.1:1".parse().expect("endpoint"));
         let result = client_or_stop(Err(error), &endpoint, &stop, &mut task).await;
         assert_eq!(
-            result.expect_err("client error").code.as_str(),
+            result.expect_err("client error").code().wire(),
             "TRANSPORT.INVALID_ENDPOINT"
         );
         assert!(stop.is_cancelled());
@@ -248,14 +248,17 @@ mod tests {
             Json, Router,
             routing::{get, post},
         };
-        let envelope = json!(Envelope::<Value>::failure(
-            OpError::from_code(
-                ErrorKind::Unavailable,
-                "RUNTIME.REQUEST_TIMEOUT",
-                "the handler exceeded its time limit"
-            )
-            .with_suggestion("completion may be unknown; reconcile the operation outcome before considering a replay")
-        ));
+        // Controlled HTTP response body; this test checks lossless forwarding.
+        let envelope = json!({
+            "version": "1", "ok": false, "data": null,
+            "error": {
+                "schema": "sc-error/1", "code": "RUNTIME.REQUEST_TIMEOUT",
+                "class": "UNAVAILABLE", "severity": "error",
+                "message": "the handler exceeded its time limit", "details": {},
+                "hints": ["completion may be unknown; reconcile the operation outcome before considering a replay"],
+                "cause": []
+            }
+        });
         let expected = envelope.clone();
         let router = Router::new()
             .route("/health", get(|| async { Json(json!({"status": "ok"})) }))
@@ -324,37 +327,55 @@ mod tests {
         let mut task = HostTask::Tokio(tokio::spawn(async move {
             let _signal = DropSignal(Some(dropped));
             let _ = started.send(());
-            std::future::pending::<Result<(), OpError>>().await
+            std::future::pending::<Result<(), Error>>().await
         }));
         started_rx.await.expect("host task started");
         let error = joined(&mut task).await.expect_err("shutdown deadline");
-        assert_eq!(error.code.as_str(), "DESKTOP.HOST_FAILED");
+        assert_eq!(error.code().wire(), "DESKTOP.HOST_FAILED");
         dropped_rx
             .await
             .expect("aborted host was dropped before return");
     }
 
+    // ADR-RUN-0006: a forwarded shared error retains all occurrence data.
+    #[test]
+    fn other_transport_errors_keep_data_source_and_desktop_context() {
+        let endpoint = Endpoint::Tcp("127.0.0.1:9".parse().expect("address"));
+        let original = codes::request(endpoint.to_string())
+            .with_field("attempt", sc_error::Field::UInt(1))
+            .with_source(std::io::Error::other("original request cause"));
+        let expected = original
+            .clone()
+            .with_field("endpoint", endpoint.to_string())
+            .with_field("cause", "original request cause");
+        assert_eq!(
+            transport(&original, &endpoint).to_json(),
+            expected.to_json()
+        );
+    }
+
     #[test]
     fn transport_timeouts_report_unknown_outcome_and_verify_before_retry() {
         let endpoint = Endpoint::Tcp("127.0.0.1:9".parse().expect("address"));
-        let error = transport_parts(
-            codes::TIMED_OUT.wire(),
-            &endpoint,
-            "request deadline elapsed",
-        );
-        assert_eq!(error.kind, ErrorKind::Unavailable);
-        assert_eq!(error.code.as_str(), "DESKTOP.OUTCOME_UNKNOWN");
+        let timed_out = codes::timed_out(endpoint.to_string())
+            .with_source(std::io::Error::other("request deadline elapsed"));
+        let error = transport(&timed_out, &endpoint);
+        assert_eq!(error.class(), compatibility_codes::UNAVAILABLE);
+        assert_eq!(error.code().wire(), "DESKTOP.OUTCOME_UNKNOWN");
         assert_eq!(
-            error.suggested_action(),
-            Some("Verify the operation's result before retrying.")
+            error.fields().hints,
+            ["Verify the operation's result before retrying."]
         );
+        let wire: Value = serde_json::from_str(&error.to_json()).expect("shared error document");
+        assert_eq!(wire["details"]["endpoint"], endpoint.to_string());
+        assert_eq!(wire["details"]["cause"], "request deadline elapsed");
+        let source = std::error::Error::source(&error).expect("transport source");
         assert_eq!(
-            error.details.as_deref().unwrap()["endpoint"],
-            endpoint.to_string()
-        );
-        assert_eq!(
-            error.details.as_deref().unwrap()["cause"],
-            "request deadline elapsed"
+            source
+                .downcast_ref::<Error>()
+                .expect("shared source")
+                .to_json(),
+            timed_out.to_json()
         );
     }
 
