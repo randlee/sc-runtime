@@ -412,7 +412,8 @@ The public canonical port/Noop is unconditional. Exact bridge types pin is
 Amended 2026-12-27 by [ADR-CMD-0004](#adr-cmd-0004-failed-operations-carry-the-sc-error1-document) (owner, phase-m, ANC-003; architect answers pyr 2026-12-27, reversible, reported to Rand): the CLI parses `ErrorDocument` in place of `OpError`, the default dependencies gain `sc-error` and `sc-error-http`, and the schema covers `Envelope<T>` with the `ScError` component.
 
 **Status:** Active  
-**Version:** 1.2.0  
+**Version:** 1.3.0  
+**Last Updated:** 2026-12-27  
 **Decision Date:** 2026-09-19  
 Source: sc-runtime design, 2026-09-19, section "Repository layout"; applies [ADR-RUN-0003](../architecture.md)  
 Amended: 2026-12-20 by the owner (Rand, run-phase-j.115 and run-phase-j.116; ruling C on run-phase-j.4, 2026-12-19): `server` also enables `schema` and `dep:utoipa-axum`; rmcp moves to the 3.13 series  
@@ -454,16 +455,20 @@ unification with this crate. `rmcp` is already `default-features = false`.
 This closes EXT-009.
 
 Within this repository `sc-runtime` depends on `sc-command` with `server`
-enabled. In a generated project the `cli` crate and the `service` crate use
-`sc-command` with default features (`service` returns `sc_error::Error`; `cli`
-parses `Envelope<T>`), and the `daemon` crate needs the `server` conversions
+enabled. In a generated project the `cli` crate uses
+`sc-command` with default features (`cli` parses `Envelope<T>`), as does the
+`service` crate when `script_endpoints` is true, and the `daemon` crate needs the `server` conversions
 (its handlers return `Envelope<T>` and its tools call `into_mcp()`). The
 generated workspace's crate graph is owned by
 [REQ-RUN-0301](../requirements.md) and
 [ADR-RUN-0303](../architecture.md); this ADR does not decide it.
 
-The generated `service` crate takes `sc-command` (default features) as a
-direct dependency, because it may not depend on `sc-runtime`.
+When `script_endpoints` is true, the generated `service` crate takes
+`sc-command` (default features) as a direct dependency, because its script
+code names `sc_command::observability::SharedCanonicalLog` and it may not
+depend on `sc-runtime`. Without script endpoints `service` has no
+`sc-command` edge (amended 2026-12-27, phase-m decision D38; owner
+[REQ-RUN-0354](../staging/REQ-RUN-0354/requirements.md)).
 
 OPEN: Whether the generated `daemon` crate takes `sc-command` as a direct
 dependency with `features = ["server"]`, or reaches it through a re-export

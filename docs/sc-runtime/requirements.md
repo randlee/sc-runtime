@@ -35,7 +35,7 @@ of the CLI.
 ## NFR-RT-0001: `sc-runtime` is assembly only, no registry, macro or wrapper
 
 **Status:** Active  
-**Version:** 1.2.0  
+**Version:** 1.2.1  
 **Created:** 2026-09-19  
 **Last Updated:** 2026-12-27  
 **Owner:** Rand Lee  
@@ -75,8 +75,10 @@ A macro definition is a procedural or declarative macro; the crate neither
 defines nor exports one. A server-stack type is a type from `axum`, `rmcp` or
 `sqlx`.
 
-The generated `daemon` and `service` crates take `sc-command` directly as
-fixed by [REQ-RUN-0301](../requirements.md). `sc-runtime` does not re-export
+The generated `daemon` crate takes `sc-command` directly, and the generated
+`service` crate takes it directly only when `script_endpoints` is true, as
+fixed by [REQ-RUN-0354](../staging/REQ-RUN-0354/requirements.md) (amended
+2026-12-27, phase-m decision D38). `sc-runtime` does not re-export
 it, so the closed public-surface table remains complete.
 
 **MUST statements:**
