@@ -1,9 +1,9 @@
 //! Response envelope `{version, ok, data, error}`.
 
-use serde::de::{self, DeserializeOwned};
+use serde::de::{self, DeserializeOwned, MapAccess, Visitor, value::MapAccessDeserializer};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::Value;
-use std::fmt::Display;
+use std::fmt::{self, Display};
 
 use crate::ENVELOPE_VERSION;
 #[cfg(feature = "schema")]
@@ -132,6 +132,30 @@ struct EnvelopeRef<'a, T> {
     error: Option<&'a ErrorDocument>,
 }
 
+// Serde structs also accept positional sequences. Require maps at both
+// object boundaries while retaining duplicate-field checks on raw JSON.
+struct MapOnly<T>(T);
+
+impl<'de, T: Deserialize<'de>> Deserialize<'de> for MapOnly<T> {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct MapVisitor<T>(std::marker::PhantomData<T>);
+
+        impl<'de, T: Deserialize<'de>> Visitor<'de> for MapVisitor<T> {
+            type Value = MapOnly<T>;
+
+            fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+                formatter.write_str("a JSON object")
+            }
+
+            fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<Self::Value, A::Error> {
+                T::deserialize(MapAccessDeserializer::new(map)).map(MapOnly)
+            }
+        }
+
+        deserializer.deserialize_map(MapVisitor(std::marker::PhantomData))
+    }
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct EnvelopeWire {
@@ -139,7 +163,7 @@ struct EnvelopeWire {
     ok: bool,
     data: Value,
     #[serde(deserialize_with = "required_nullable")]
-    error: Option<ErrorDocument>,
+    error: Option<MapOnly<ErrorDocument>>,
 }
 
 impl<T: Serialize> Serialize for Envelope<T> {
@@ -164,7 +188,7 @@ impl<T: Serialize> Serialize for Envelope<T> {
 
 impl<'de, T: DeserializeOwned> Deserialize<'de> for Envelope<T> {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let wire = EnvelopeWire::deserialize(deserializer)
+        let MapOnly(wire) = MapOnly::<EnvelopeWire>::deserialize(deserializer)
             .map_err(|error| de::Error::custom(discriminant(error)))?;
         if wire.ok {
             if wire.error.is_some() {
@@ -183,7 +207,7 @@ impl<'de, T: DeserializeOwned> Deserialize<'de> for Envelope<T> {
                     "ok is false and data is not null",
                 )));
             }
-            let error = wire
+            let MapOnly(error) = wire
                 .error
                 .ok_or_else(|| de::Error::custom(discriminant("ok is false and error is null")))?;
             Ok(Self::Failure {
@@ -300,7 +324,7 @@ mod typed_projection_schema {
     use super::Envelope;
     use utoipa::OpenApi;
 
-    #[derive(utoipa::ToSchema)]
+    #[derive(utoipa::ToSchema, serde::Serialize)]
     struct Body {
         value: String,
     }
@@ -311,6 +335,32 @@ mod typed_projection_schema {
     #[derive(utoipa::OpenApi)]
     #[openapi(paths(typed_route))]
     struct Api;
+
+    // REQ-CMD-0013, NFR-CMD-0010
+    #[test]
+    fn typed_envelope_schema_validates_both_serialized_results() {
+        let spec = serde_json::to_value(Api::openapi()).unwrap();
+        let reference = spec["paths"]["/typed"]["post"]["responses"]["200"]["content"]["application/json"]["schema"]["$ref"].as_str().unwrap();
+        assert!(reference.contains("Envelope_Body"), "{reference}");
+        let schema = serde_json::json!({
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$ref": reference,
+            "components": spec["components"]
+        });
+        let validator = jsonschema::validator_for(&schema).unwrap();
+        for result in [
+            Ok(Body {
+                value: "typed".into(),
+            }),
+            Err(crate::codes::input_invalid("bad input")),
+        ] {
+            let wire = serde_json::to_value(Envelope::from(result)).unwrap();
+            validator.validate(&wire).unwrap();
+        }
+        assert!(!validator.is_valid(&serde_json::json!({
+            "version":"1", "ok":true, "data":{"value":42}, "error":null
+        })));
+    }
 
     #[test]
     fn actual_typed_path_preserves_generic_envelope_payload_schema() {

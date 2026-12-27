@@ -129,6 +129,14 @@ fn response_decode_retains_status_preview_and_source() {
             })
         );
         assert_eq!(error.source().unwrap().to_string(), "decode");
+        let doc: serde_json::Value = serde_json::from_str(&error.to_json()).unwrap();
+        assert_eq!(doc["details"]["status"], 404);
+        let expected = if preview.is_empty() {
+            "http 404: decode"
+        } else {
+            "http 404: decode: preview"
+        };
+        assert_eq!(crate::cause_text(&error), expected);
     }
 }
 

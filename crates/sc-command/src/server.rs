@@ -26,6 +26,12 @@ mod seal {
 }
 
 /// Converts handler results into an rmcp tool result.
+///
+/// ```
+/// use sc_command::IntoMcp;
+/// let result = Ok::<_, sc_error::Error>("ready").into_mcp().unwrap();
+/// assert_ne!(result.is_error, Some(true));
+/// ```
 pub trait IntoMcp: seal::Seal + Sized {
     /// Converts this result into an rmcp tool result that carries the envelope.
     ///
@@ -98,4 +104,20 @@ fn static_serialization_failure_preserves_the_wire_contract() {
     let expected = Envelope::<()>::failure(ErrorDocument::from(&codes::envelope_serialization()));
     let expected = serde_json::to_vec(&expected).expect("serialize declared document");
     assert_eq!(crate::constants::SERIALIZATION_FAILURE_BODY, expected);
+}
+
+// REQ-CMD-0022
+#[test]
+fn exactly_five_http_status_mappings() {
+    let expected = [
+        (codes::INVALID_INPUT, 400),
+        (codes::NOT_FOUND, 404),
+        (codes::CONFLICT, 409),
+        (codes::UNAVAILABLE, 503),
+        (codes::INTERNAL, 500),
+    ];
+    assert_eq!(STATUS.len(), expected.len());
+    for row in expected {
+        assert!(STATUS.contains(&row));
+    }
 }
