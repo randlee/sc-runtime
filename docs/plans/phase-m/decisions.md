@@ -148,3 +148,12 @@ sc-command uses `sc_error::ERROR_SCHEMA` (REQ-SER-0001, added at sc-error da4f07
 4. No serde/Eq on `sc_error::Error`: deliberate (sc-error design; wire form is ErrorDocument in sc-error-http).
 5. Accepted: sc-error CI builds sc-error-py once with pyo3 `abi3-py311` to prove abi3 works (bead filed, wave 2).
 6. D67 helpers (IntoPyReturn, assert_sc_error, REQ-SEP-0005) remain open for atm-core to contribute after .6; not in 0.2.2.
+
+## D80 — Shared-library requests from atm-core (fenix follow-up; Rand asked for them)
+
+Accepted for sc-error 0.2.2 (wave 2, before the D78 publish), each as a record and a bead:
+- REQ-SER-0002: `Error::is(code)` (true when the error's code equals the given generated code) and `Error::class_is(class)`. No PartialEq on Error (unchanged).
+- REQ-SER-0003: optional `serde` cargo feature on sc-error: `Serialize for Error` writes exactly the sc-error/1 document `to_json` writes. Deserialize is declined: an Error holds static codes that cannot be rebuilt from text; consumers that read documents use sc-error-http's `ErrorDocument`.
+- REQ-SEH-0007: the class→status table takes a caller default status for unmapped classes; without one it stays 500 (D79 item 2 reversed on Rand's request).
+- REQ-SEC-0005: sc-error-cli helper that renders the error (text or --json, as `report`) and returns `std::process::ExitCode` from the class→exit table.
+Unchanged from D79: pyo3 stays `0.30.1` (caret already admits 0.30.x); class-only mapping; abi3 CI build is run-phase-m.62.
