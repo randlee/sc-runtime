@@ -159,10 +159,10 @@ Amended 2026-12-07: `argv[0]` is either an absolute path or a bare program name.
 - [ ] A bare program name found only in a directory of the daemon's `PATH` runs with an empty job environment.
 - [ ] A bare program name absent from every directory of the daemon's `PATH` returns `SpawnFailed`.
 
-## REQ-INV-0006: A failed run is an error with an id and a message
+## REQ-INV-0006: A failed run returns an error of the right kind
 
 **Status:** Proposed
-**Version:** 0.3.0
+**Version:** 0.4.0
 **Created:** 2026-12-06
 **Last Updated:** 2026-12-27
 **Owner:** arch-ai
@@ -172,10 +172,7 @@ Amended 2026-12-07: `argv[0]` is either an absolute path or a bare program name.
 **MUST statements:**
 
 - When the child exits with a non-zero code, `invoke` MUST return `Exited { code }`.
-- When the child exits with a non-zero code, the error message MUST use the child's standard error text.
 - When a signal terminates the child, `invoke` MUST return `Killed`.
-- Each error message MUST be at most 4,096 bytes.
-- Each error message MUST be valid UTF-8.
 
 **MUST NOT statements:**
 
@@ -183,15 +180,14 @@ Amended 2026-12-07: `argv[0]` is either an absolute path or a bare program name.
 
 ### Rationale
 
-A failed run is a normal result with an error kind and message (phase-h PRD section 2, Panics and crashes). A crashing child process or Python interpreter cannot be told apart from a non-zero exit, so process failures are `Exited`; `Panicked` is reserved for Monty (REQ-MINV-0001). Amended 2026-12-27 (phase-m, D45): a child terminated by a signal is the `Killed` row of `InvokeError` (code `INVOKE.KILLED`, class `UNAVAILABLE`), and `Exited` always carries the exit code as a detail.
+A failed run is a normal result with an error kind and message (phase-h PRD section 2, Panics and crashes). A crashing child process or Python interpreter cannot be told apart from a non-zero exit, so process failures are `Exited`; `Panicked` is reserved for Monty (REQ-MINV-0001). Amended 2026-12-27 (phase-m, D45): a child terminated by a signal is the `Killed` row of `InvokeError` (code `INVOKE.KILLED`, class `UNAVAILABLE`), and `Exited` always carries the exit code as a detail. Amended 2026-12-27 (phase-m, D48): this record keeps the error kind; the content of the error message moved to REQ-INV-0011.
 
 ### Success Criteria
 
 **Acceptance Criteria:**
 
-- [ ] `exit 3` with stderr `bad` returns `Exited { code: 3 }` and `bad`.
+- [ ] `exit 3` with stderr `bad` returns `Exited { code: 3 }`.
 - [ ] A child that kills itself with SIGKILL returns `Killed`.
-- [ ] 10,000 bytes of stderr returns a 4,096-byte message.
 
 ## REQ-INV-0007: Timeout and cancel stop the whole process tree
 
@@ -317,3 +313,30 @@ Each sc-runtime library crate declares its error codes once with `sc_error::erro
 
 - [ ] Inspection: `crates/sc-invoke/src` holds one `sc_error::error_codes!` invocation, and it declares `InvokeError`.
 - [ ] A test converts `InvokeError::Exited` into `sc_error::Error` with `?` and asserts the code equals the `Exited` entry of the sc-invoke sc-error Catalog.
+
+## REQ-INV-0011: The message of a failed run is bounded stderr text
+
+**Status:** Proposed
+**Version:** 0.1.0
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
+**Owner:** arch-ai
+
+### Requirement Statement
+
+**MUST statements:**
+
+- When the child exits with a non-zero code, the error message MUST use the child's standard error text.
+- Each error message MUST be at most 4,096 bytes.
+- Each error message MUST be valid UTF-8.
+
+### Rationale
+
+A failed run is a normal result with an error kind and message (phase-h PRD section 2, Panics and crashes); the caller reads why the child failed from its standard error, and a bounded, valid UTF-8 message can be logged and serialized safely. Split from REQ-INV-0006 on 2026-12-27 (phase-m, D48): REQ-INV-0006 keeps the error kind and this record holds the message content.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] `exit 3` with stderr `bad` returns the error message `bad`.
+- [ ] 10,000 bytes of stderr returns a 4,096-byte message.

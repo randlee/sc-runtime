@@ -921,7 +921,7 @@ D12). sc-invoke adds no helper.
 Inspection: one `error_codes!` call in `crates/sc-invoke/src`. Test: a function
 returning `Result<(), sc_error::Error>` does `Err(InvokeError::Exited { .. })?`
 and asserts `err.code() == codes::EXITED` (Catalog entry,
-`codes::CATALOG.errors` contains it). REQ-INV-0006 tests: `exit 3` stderr `bad`
+`codes::CATALOG.errors` contains it). REQ-INV-0006 and REQ-INV-0011 tests: `exit 3` stderr `bad`
 -> `InvokeError::of(&err) == Some(Exited { code: 3, .. })`, `err.message() == "bad"`;
 child killed by SIGKILL -> `InvokeError::of(&err) == Some(Killed { .. })`;
 10,000 bytes stderr -> 4,096-byte message. All process tests use controlled
