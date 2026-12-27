@@ -15,11 +15,14 @@ const unreachable = {
   ok: false,
   data: null,
   error: {
-    kind: "unavailable",
+    schema: "sc-error/1",
+    class: "UNAVAILABLE",
+    severity: "error",
     code: "CLIENT.UNREACHABLE",
     message: "offline",
-    details: null,
-    suggested_action: null,
+    details: {},
+    hints: [],
+    cause: [],
   },
 } as const;
 const toolError = {
@@ -27,11 +30,14 @@ const toolError = {
   ok: false,
   data: null,
   error: {
-    kind: "internal",
+    schema: "sc-error/1",
+    class: "INTERNAL",
+    severity: "error",
     code: "CLIENT.TOOL_ERROR",
     message: "Tool returned no envelope",
-    details: null,
-    suggested_action: null,
+    details: {},
+    hints: [],
+    cause: [],
   },
 } as const;
 

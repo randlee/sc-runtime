@@ -8,8 +8,8 @@ export type ToolCaller = (
 function toolFailure(cause: unknown) {
   const error = cause as (Error & { code?: number }) | undefined;
   return error?.code === -32602
-    ? failure("invalid_input", "INPUT.INVALID", String(error.message ?? cause))
-    : failure("internal", "CLIENT.TOOL_ERROR", errorMessage(cause));
+    ? failure("INVALID_INPUT", "INPUT.INVALID", String(error.message ?? cause))
+    : failure("INTERNAL", "CLIENT.TOOL_ERROR", errorMessage(cause));
 }
 
 export function mcpClient(callServerTool: ToolCaller): AppClient {

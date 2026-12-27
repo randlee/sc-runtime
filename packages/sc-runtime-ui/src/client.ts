@@ -1,10 +1,13 @@
+import { isScError, type ScError } from "@synaptic-canvas/sc-error";
 import type {
-  EnvelopeFailure,
+  EnvelopeFailure as GeneratedFailure,
   EnvelopeSuccess,
-  OpError,
 } from "./generated/envelope.js";
 
-export type { OpError };
+export type { ScError };
+export type EnvelopeFailure = Omit<GeneratedFailure, "error"> & {
+  error: ScError;
+};
 export type Envelope<T> =
   | (Omit<EnvelopeSuccess, "data"> & { data: T })
   | EnvelopeFailure;
@@ -15,7 +18,7 @@ export interface AppClient {
 export const VERSION = "1";
 
 export function failure(
-  kind: OpError["kind"],
+  errorClass: ScError["class"],
   code: string,
   message: string,
 ): EnvelopeFailure {
@@ -23,7 +26,16 @@ export function failure(
     version: VERSION,
     ok: false,
     data: null,
-    error: { kind, code, message, details: null, suggested_action: null },
+    error: {
+      schema: "sc-error/1",
+      class: errorClass,
+      severity: "error",
+      code,
+      message,
+      details: {},
+      hints: [],
+      cause: [],
+    },
   };
 }
 
@@ -35,11 +47,7 @@ export function isEnvelope(value: unknown): value is Envelope<unknown> {
     Object.hasOwn(value, "data") &&
     (ok === true
       ? error === null
-      : ok === false &&
-        data === null &&
-        typeof error === "object" &&
-        error !== null &&
-        !Array.isArray(error))
+      : ok === false && data === null && isScError(error))
   );
 }
 
@@ -49,7 +57,7 @@ export const errorMessage = (cause: unknown): string =>
 export async function settle<T>(
   receive: () => Promise<unknown>,
   onFailure = (cause: unknown) =>
-    failure("unavailable", "CLIENT.UNREACHABLE", errorMessage(cause)),
+    failure("UNAVAILABLE", "CLIENT.UNREACHABLE", errorMessage(cause)),
   invalid = "Response was not an envelope",
 ): Promise<Envelope<T>> {
   try {
