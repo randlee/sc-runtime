@@ -1,6 +1,6 @@
 # `@synaptic-canvas/runtime-ui` Requirements
 
-**ID Range:** REQ-UI-0001 through REQ-UI-0002  
+**ID Range:** REQ-UI-0001 through REQ-UI-0002
 **Status:** Proposed  
 **Created:** 2026-12-19  
 **Last Updated:** 2026-12-19  
@@ -26,8 +26,8 @@ Screens call operations through one port, `AppClient`. The package holds that po
 ## REQ-UI-0001: One npm package holds the client port, the three adapters and the fake
 
 **Status:** Proposed  
-**Version:** 1.1.0  
-**Last Updated:** 2026-12-27  
+**Version:** 1.1.0
+**Last Updated:** 2026-12-27
 
 ### Requirement Statement
 
@@ -88,8 +88,8 @@ One port and three adapters let the same screens run unchanged as a browser page
 
 ## REQ-UI-0002: The client's wire types come from the sc-command schema and sc-error-ts
 
-**Status:** Proposed  
-**Version:** 1.0.1  
+**Status:** Proposed
+**Version:** 1.0.1
 
 ### Requirement Statement
 
@@ -122,4 +122,3 @@ Generated envelope types cannot drift from the daemon's `Envelope` (ANC-019). Fa
 
 - generated-type drift check in CI
 - TypeScript type test
-

@@ -42,8 +42,8 @@ operations or stores.
 ## ADR-TRN-0001: Client uses reqwest `unix_socket`, no custom connector
 
 **Status:** Active  
-**Version:** 2.2.0  
-**Last Updated:** 2026-12-27  
+**Version:** 2.2.0
+**Last Updated:** 2026-12-27
 **Decision Date:** 2026-09-19  
 Source: sc-runtime design, 2026-09-19  
 
@@ -289,17 +289,17 @@ anywhere.
 ## ADR-TRN-0003: Response types belong to the caller; transport errors pass on as `sc_error::Error`
 
 **Status:** Active  
-**Version:** 2.1.0  
-**Last Updated:** 2026-12-27  
+**Version:** 2.1.0
+**Last Updated:** 2026-12-27
 **Decision Date:** 2026-09-19  
 Amended: 2026-12-27 (owner, phase-m, D39). Under `--json`, a transport
 failure while a chosen operation runs is a failure envelope on stdout; only an
-error before an operation is chosen goes to stderr.  
+error before an operation is chosen goes to stderr.
 Amended: 2026-12-27 (owner, phase-m, ANC-002, ANC-003). `TransportError` is
 the enum of `sc-transport`'s `sc_error::error_codes!` invocation; its errors
 cross crates as `sc_error::Error` through `?`. The `sc-command` constructor
 that mapped the code into an `OpError` is removed, with `OpError` and
-`suggested_action`; remediation is the code's hint.  
+`suggested_action`; remediation is the code's hint.
 Amended: 2026-10-23 by sprint a-3. `DaemonNotRunning` carries `code`,
 the endpoint, and the cause. Sprint a-1 (2026-10-24,
 [ADR-RUN-0004](../architecture.md)) kept the code a `&'static str`.
@@ -411,9 +411,9 @@ inspection criterion of [REQ-TRN-0005](requirements.md).
 ## ADR-TRN-0004: The `server` cargo feature gates axum and listener binding
 
 **Status:** Active  
-**Version:** 1.0.1  
+**Version:** 1.0.1
 **Decision Date:** 2026-09-19  
-**Last Updated:** 2026-12-27  
+**Last Updated:** 2026-12-27
 Source: sc-runtime design, 2026-09-19; applies repo [ADR-RUN-0003](../architecture.md)  
 
 ### Context
@@ -599,9 +599,9 @@ default TCP address other than `127.0.0.1`.
 ## ADR-TRN-0006: endpoint lock guards UDS replacement and listener lifetime
 
 **Status:** Active  
-**Version:** 1.0.1  
+**Version:** 1.0.1
 **Decision Date:** 2026-09-19  
-**Last Updated:** 2026-12-27  
+**Last Updated:** 2026-12-27
 Source: decided in this document; the sc-runtime design does not state it  
 
 ### Context

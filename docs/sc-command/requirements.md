@@ -3,7 +3,7 @@
 **ID Range:** REQ-CMD-0001 through REQ-CMD-0025 (REQ-CMD-0020 unused); NFR-CMD-0001 through NFR-CMD-0012
 **Status:** Draft  
 **Created:** 2026-09-19  
-**Last Updated:** 2026-12-27  
+**Last Updated:** 2026-12-27
 **Owner:** sc-runtime maintainers  
 
 ---
@@ -37,7 +37,7 @@ uses it to parse the answer and to print it for `--json`.
 Amended 2026-12-27 (owner, phase-m, ANC-003; architect answers pyr 2026-12-27, reversible, reported to Rand): the failure case's `error` is the sc-error/1 document held as `ErrorDocument` ([REQ-CMD-0002](requirements.md)); serde, deserialisation and round trip move to [REQ-CMD-0019](requirements.md), the derived traits to [REQ-CMD-0007](requirements.md). The envelope keeps its four keys.
 
 **Status:** Active  
-**Version:** 2.0.0
+**Version:** 2.1.0
 **Last Updated:** 2026-12-27
 
 ### Requirement Statement
@@ -64,7 +64,7 @@ Agents and scripts consume these responses. One fixed shape with an explicit `ok
 
 ### Implementation Notes
 
-The contract version is the JSON string `"1"`; constructors stamp it and deserialisation keeps the input's value. `Envelope<T>` is an enum `Success { version: String, data: T }` or `Failure { version: String, error: ErrorDocument }` with a custom serde implementation; accessors are `version`, `is_ok`, `data` and `error`. `Envelope::into_result` consumes the envelope and returns `Result<T, ErrorDocument>`, dropping `version`. Deserialisation rejects an object whose `ok` disagrees with its content, a missing key, an unknown key or a wrong JSON type, with the stable code `ENVELOPE.DISCRIMINANT`; a new envelope key is a new contract.
+The contract version is the JSON string `"1"`; constructors stamp it and deserialisation keeps the input's value. `Envelope<T>` is an enum `Success { version: String, data: T }` or `Failure { version: String, error: Box<ErrorDocument> }` with a custom serde implementation; accessors are `version`, `is_ok`, `data` and `error`. `Envelope::into_result` consumes the envelope and returns `Result<T, Box<ErrorDocument>>`, dropping `version`; `error` still returns `Option<&ErrorDocument>` (D72). Deserialisation rejects an object whose `ok` disagrees with its content, a missing key, an unknown key or a wrong JSON type, with the stable code `ENVELOPE.DISCRIMINANT`; a new envelope key is a new contract.
 
 ### Related Documents
 
@@ -120,7 +120,7 @@ The CLI parses the daemon's envelope with the same type the daemon answers with.
 
 Amended 2026-12-27 (owner, phase-m, ANC-003): the CLI, HTTP and MCP return the sc-error/1 document (sc-error 0.2.0 `Error::to_json`: keys `schema`, `code`, `class`, `severity`, `message`, `details`, `hints`, `cause`) for a failed operation, in place of the `OpError` wire form with keys `kind`, `code`, `message`, `details` and `suggested_action`. The envelope keeps its shape `{version, ok, data, error}`; only `error` changes. The HTTP status comes from the class-to-status table of `sc-error-http` (ANC-009). Architect answers (pyr 2026-12-27, reversible, reported to Rand): handlers return `sc_error::Error`, and the envelope holds the document as `ErrorDocument` of `sc-error-http`, built from the error on the server and deserialised on the client. This record was the owner of the `OpError` wire keys and is now the sc-error/1 statement under the same id.
 
-**Status:** Active  
+**Status:** Active
 **Version:** 3.0.0
 **Last Updated:** 2026-12-27
 
@@ -204,7 +204,7 @@ Handlers and library code return `sc_error::Error` (ANC-002). With this conversi
 
 Amended 2026-12-27 (owner, phase-m, ANC-003; architect answers pyr 2026-12-27, reversible, reported to Rand): split by concern. Body and success status move to [REQ-CMD-0021](requirements.md), the failure status (now from the `sc-error-http` class-to-status table) to [REQ-CMD-0022](requirements.md), serialisation failure to [REQ-CMD-0023](requirements.md). This record keeps the implementation and its feature gate.
 
-**Status:** Active  
+**Status:** Active
 **Version:** 2.0.0
 **Last Updated:** 2026-12-27
 
@@ -281,7 +281,7 @@ The envelope in the body stays the source of truth for agents, so the body is ex
 
 Split from REQ-CMD-0004 on 2026-12-27 (owner, phase-m, ANC-003; architect answers pyr 2026-12-27, reversible, reported to Rand, ANC-009): the status comes from the `sc-error-http` class-to-status table instead of `ErrorKind::http_status_code`; the statuses do not change.
 
-**Status:** Active  
+**Status:** Active
 **Version:** 1.0.0
 **Last Updated:** 2026-12-27
 
@@ -357,7 +357,7 @@ A daemon request handler must always answer with an envelope a client can parse.
 
 Amended 2026-12-27 (owner, phase-m, ANC-003; architect answers pyr 2026-12-27, reversible, reported to Rand): split by concern. The implementation and envelope content move to [REQ-CMD-0024](requirements.md) (for `Result<T, sc_error::Error>`), error handling to [REQ-CMD-0025](requirements.md). This record keeps the trait and its feature gate.
 
-**Status:** Active  
+**Status:** Active
 **Version:** 2.0.0
 **Last Updated:** 2026-12-27
 
@@ -402,7 +402,7 @@ An rmcp tool body is one line, `service::create_widget(&self.stores, input).awai
 
 Split from REQ-CMD-0005 on 2026-12-27 (owner, phase-m, ANC-003; architect answers pyr 2026-12-27, reversible, reported to Rand): the implementation is for `Result<T, sc_error::Error>` in place of `Result<T, OpError>`.
 
-**Status:** Active  
+**Status:** Active
 **Version:** 1.0.0
 **Last Updated:** 2026-12-27
 
@@ -445,7 +445,7 @@ Success uses `CallToolResult::structured` (`is_error` `Some(false)`); failure us
 
 Split from REQ-CMD-0005 on 2026-12-27 (owner, phase-m, ANC-003; architect answers pyr 2026-12-27, reversible, reported to Rand): the service error is an `sc_error::Error` in place of an `OpError`.
 
-**Status:** Active  
+**Status:** Active
 **Version:** 1.0.0
 **Last Updated:** 2026-12-27
 
@@ -481,7 +481,7 @@ An MCP protocol error would hide the envelope from the client. `into_mcp()` retu
 
 Amended 2026-12-27 (owner, phase-m, ANC-003; architect answers pyr 2026-12-27, reversible, reported to Rand): the `error.details` statement moves to [REQ-CMD-0010](requirements.md); the failure value is the sc-error/1 document read as `ErrorDocument`.
 
-**Status:** Active  
+**Status:** Active
 **Version:** 2.0.0
 **Last Updated:** 2026-12-27
 
@@ -520,7 +520,7 @@ A CLI's `--json` flag prints the envelope it received from the daemon unchanged.
 
 Amended 2026-12-27 (owner, phase-m, ANC-003; architect answers pyr 2026-12-27, reversible, reported to Rand): the failure type is `sc_error::Error` as sc-error ships it, and `ErrorDocument` carries `Clone` and `PartialEq` ([REQ-SEH-0005](../sc-error-http/requirements.md)); the `OpError` and `ErrorKind` trait sets are retired. The `Envelope<T>` trait statements, including `serde::Serialize`, move here from REQ-CMD-0001.
 
-**Status:** Active  
+**Status:** Active
 **Version:** 2.0.0
 **Last Updated:** 2026-12-27
 
@@ -556,7 +556,7 @@ The CLI compares and copies parsed envelopes, and the round-trip tests need `Par
 
 Amended 2026-12-27 (owner, phase-m, ANC-003; architect answers pyr 2026-12-27, reversible, reported to Rand): `code` is sc-error's code text and `sc_observability_types::ErrorCode` leaves the error path; the statement that `code` has that type is withdrawn. The no-duplicate-error-model statement moves here from NFR-CMD-0001.
 
-**Status:** Active  
+**Status:** Active
 **Version:** 2.1.0
 **Last Updated:** 2026-12-27
 
@@ -593,7 +593,7 @@ An error code is declared once with `sc_error::error_codes!` and crosses crates 
 
 Amended 2026-12-27 (owner, phase-m, ANC-003; architect answers pyr 2026-12-27, reversible, reported to Rand): `suggested_action` is gone; remediation steps become the document's `hints`, in order. Amended again 2026-12-27 (architect answer 3 follow-through, pyr): `sc_observability_types` leaves the error path; remediation steps are plain hint strings declared on the sc-error code with `error_codes!`, carried into `ErrorDocument.hints` in order, so the `Remediation`/`RecoverableSteps` input statement is replaced.
 
-**Status:** Active  
+**Status:** Active
 **Version:** 2.1.0
 **Last Updated:** 2026-12-27
 
@@ -632,7 +632,7 @@ Amended 2026-12-27 (owner, phase-m, ANC-003; architect answers pyr 2026-12-27, r
 
 Amended 2026-12-27 (owner, phase-m, ANC-003; architect answers pyr 2026-12-27, reversible, reported to Rand): `details` is the sc-error/1 document's `details`, held by `ErrorDocument` as arbitrary JSON ([REQ-SEH-0005](../sc-error-http/requirements.md)); the `error.details` statement moves here from REQ-CMD-0006.
 
-**Status:** Active  
+**Status:** Active
 **Version:** 2.0.0
 **Last Updated:** 2026-12-27
 
@@ -663,8 +663,8 @@ The CLI's `--json` output must reproduce the daemon's error exactly ([REQ-CMD-00
 
 ## REQ-CMD-0011: MCP App helpers under the `server` feature
 
-**Status:** Active  
-**Version:** 1.2.0  
+**Status:** Active
+**Version:** 1.2.0
 
 ### Requirement Statement
 
@@ -707,8 +707,8 @@ Public items, all in the module `mcp_app` (`#[cfg(feature = "server")]`): `MIME`
 
 ## REQ-CMD-0014: MCP server capabilities for MCP Apps under the `server` feature
 
-**Status:** Active  
-**Version:** 1.0.0  
+**Status:** Active
+**Version:** 1.0.0
 
 ### Requirement Statement
 
@@ -745,7 +745,7 @@ Amended 2026-12-24 in phase-l (architect ruling pyr, plan gate run-phase-l.37/.4
 
 Amended 2026-12-27 (owner, phase-m, ANC-003; architect answers pyr 2026-12-27, reversible, reported to Rand): a handler returns a future of `Result<Resp, sc_error::Error>` in place of `Result<Resp, OpError>`.
 
-**Status:** Active  
+**Status:** Active
 **Version:** 3.0.0
 **Last Updated:** 2026-12-27
 
@@ -799,7 +799,7 @@ Amended 2026-12-23 in phase-l (architect ruling R6): an operation with an operat
 
 Amended 2026-12-24 in phase-l (architect ruling pyr, plan gate run-phase-l.37/.45): the access mode is taken by `Ops::add_with_access`, which registers the route as `Ops::add` does and adds `x-access-mode`; the signature of `Ops::add` is unchanged.
 
-**Status:** Active  
+**Status:** Active
 **Version:** 1.2.0
 **Last Updated:** 2026-12-24
 
@@ -835,8 +835,8 @@ One typed call replaces a hand-written route attribute per operation, built from
 
 ## REQ-CMD-0018: MCP registration by `Ops::add`
 
-**Status:** Active  
-**Version:** 1.0.0  
+**Status:** Active
+**Version:** 1.0.0
 
 ### Requirement Statement
 
@@ -866,8 +866,8 @@ One typed call replaces a hand-written `#[tool]` per operation (ANC-008, ANC-021
 
 ## REQ-CMD-0015: Operation names, HTTP paths and MCP tool names
 
-**Status:** Active  
-**Version:** 1.0.0  
+**Status:** Active
+**Version:** 1.0.0
 
 ### Requirement Statement
 
@@ -902,8 +902,8 @@ One name gives one HTTP path segment and one MCP tool name, so the same operatio
 
 ## REQ-CMD-0016: Operation descriptions copied from the request schema
 
-**Status:** Active  
-**Version:** 1.0.0  
+**Status:** Active
+**Version:** 1.0.0
 
 ### Requirement Statement
 
@@ -935,7 +935,7 @@ The request type's doc comment is the one place an operation is described, so th
 
 Amended 2026-12-27 (owner, phase-m, ANC-003; architect answers pyr 2026-12-27, reversible, reported to Rand): the component `ScError` replaces `OpError` and `ErrorKind`.
 
-**Status:** Active  
+**Status:** Active
 **Version:** 2.0.0
 **Last Updated:** 2026-12-27
 
@@ -1501,8 +1501,8 @@ Split from NFR-CMD-0003 on 2026-12-27 (owner, phase-m, ANC-003; architect answer
 
 Amended 2026-12-27 (phase-m, architect decision D10): `Envelope::into_result` is added to the allowed list.
 
-**Status:** Active  
-**Version:** 1.1.0
+**Status:** Active
+**Version:** 1.2.0
 **Last Updated:** 2026-12-27
 
 ### Requirement Statement
@@ -1513,7 +1513,7 @@ Amended 2026-12-27 (phase-m, architect decision D10): `Envelope::into_result` is
 
 ### Rationale
 
-Library errors are typed values (ADR-RUN-0006). `into_mcp` returns rmcp's `McpError` because rmcp dictates a `#[tool]` signature; `into_response` is infallible because axum dictates it; `Ops::build` reports duplicate or prefix-conflicting operation names (code `OPS.DUPLICATE_NAME`, class `INVALID_INPUT`) as an `sc_error::Error` instead of panicking. `Ops::add` cannot fail, and `OpName::new` and `ViewUri::new` are non-panicking `const fn`s returning `Option`. `Envelope::into_result` returns `Result<T, ErrorDocument>` because a client cannot rebuild an `sc_error::Error` from a document: sc-error 0.2.0 has no `Deserialize` (D10).
+Library errors are typed values (ADR-RUN-0006). `into_mcp` returns rmcp's `McpError` because rmcp dictates a `#[tool]` signature; `into_response` is infallible because axum dictates it; `Ops::build` reports duplicate or prefix-conflicting operation names (code `OPS.DUPLICATE_NAME`, class `INVALID_INPUT`) as an `sc_error::Error` instead of panicking. `Ops::add` cannot fail, and `OpName::new` and `ViewUri::new` are non-panicking `const fn`s returning `Option`. `Envelope::into_result` returns `Result<T, Box<ErrorDocument>>` because a client cannot rebuild an `sc_error::Error` from a document: sc-error 0.2.0 has no `Deserialize` (D10); the document is boxed so clippy `large_enum_variant` and `result_large_err` pass (D72).
 
 ### Success Criteria
 

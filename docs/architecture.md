@@ -1512,8 +1512,8 @@ Enforced by: `req-qa` on [REQ-RUN-0005](requirements.md), and
 ## ADR-RUN-0006: Library errors are typed values; no public panics
 
 **Status:** Active  
-**Version:** 1.4.0  
-**Last Updated:** 2026-12-27  
+**Version:** 1.5.0
+**Last Updated:** 2026-12-27
 **Decision Date:** 2026-09-19  
 
 ### Context
@@ -1589,10 +1589,10 @@ The owner of the error rule and of the panic rule is
    `Result<CallToolResult, McpError>`, where `McpError` is rmcp's error type,
    the `sc-command` conversion of `Envelope<T>` into an axum response
    (`IntoResponse`) is infallible, and `sc_command::Envelope::into_result`
-   returns `Result<T, ErrorDocument>`. The first two signatures are dictated
+   returns `Result<T, Box<ErrorDocument>>`. The first two signatures are dictated
    by rmcp and axum; `into_result` returns `ErrorDocument` because a client
    cannot rebuild an `sc_error::Error` from a document, as sc-error 0.2.0 has
-   no `Deserialize` (D10, [NFR-CMD-0012](sc-command/requirements.md)). Point 1
+   no `Deserialize` (D10, D72, [NFR-CMD-0012](sc-command/requirements.md)). Point 1
    does not apply to them.
 3. No public function in those crates may panic on caller input or on
    environment state. None of `unwrap`, `expect`, `panic!`, `unreachable!`,
@@ -1968,8 +1968,8 @@ new crate, binary or feature whose purpose is testing the daemon.
 ## ADR-RUN-0010: Two AppName newtypes; no runtime name
 
 **Status:** Active  
-**Version:** 1.1.0  
-**Last Updated:** 2026-12-27  
+**Version:** 1.1.0
+**Last Updated:** 2026-12-27
 **Decision Date:** 2026-10-24  
 
 ### Related Documents
@@ -2085,8 +2085,8 @@ The two identities stay crate-local.
 ## ADR-RUN-0201: Daemon owns the database; all clients use HTTP
 
 **Status:** Active  
-**Version:** 1.1.0  
-**Last Updated:** 2026-12-27  
+**Version:** 1.1.0
+**Last Updated:** 2026-12-27
 **Decision Date:** 2026-09-19  
 
 ### Context
@@ -2194,8 +2194,8 @@ test in [REQ-RT-0002](sc-runtime/requirements.md).
 ## ADR-RUN-0202: One Axum router carries REST, OpenAPI and MCP
 
 **Status:** Active  
-**Version:** 1.2.0  
-**Last Updated:** 2026-12-27  
+**Version:** 1.2.0
+**Last Updated:** 2026-12-27
 **Decision Date:** 2026-09-19  
 
 ### Context
@@ -2385,7 +2385,7 @@ schemas in place of the typed library-native projections. Amended 2026-12-27
 envelope's `error` is the sc-error/1 document.
 
 **Status:** Active  
-**Version:** 1.2.0  
+**Version:** 1.2.0
 **Decision Date:** 2026-09-19  
 Source: sc-runtime design, 2026-09-19: both facts are marked by the design as unverified and to be confirmed by the spike before anything relies on them. Split out of ADR-RUN-0202 and ADR-RUN-0302 so that those two hold only accepted decisions  
 Acceptance: made Active, or amended, by sprint a-1  
@@ -2687,10 +2687,10 @@ process spawn that inherits the caller's environment.
 ## ADR-RUN-0307: write_rows upserts one row identity
 
 **Status:** Active  
-**Version:** 1.0.0  
-**Created:** 2026-10-27  
-**Last Updated:** 2026-12-27  
-**Owner:** Rand Lee  
+**Version:** 1.0.0
+**Created:** 2026-10-27
+**Last Updated:** 2026-12-27
+**Owner:** Rand Lee
 **Decision Date:** 2026-10-27  
 
 Source: arch-qa ARCH-002, 2026-10-27. The upsert contract is recorded here so the earlier sentence stays intact.
@@ -3878,7 +3878,7 @@ tool checks them.
 ## ADR-RUN-0024: sc-runtime 0.5.0 public API: traits and crate boundaries
 
 **Status:** Proposed  
-**Version:** 0.2.0  
+**Version:** 0.2.0
 **Created:** 2026-12-05  
 **Last Updated:** 2026-12-27
 **Owner:** pyr  

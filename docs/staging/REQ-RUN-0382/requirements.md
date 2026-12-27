@@ -1,9 +1,9 @@
 # Requirement: Production release crates link no sc-compose or ATM crate
 
 **Status:** Active  
-**Version:** 1.1.0  
+**Version:** 1.1.0
 **Created:** 2026-12-19  
-**Last Updated:** 2026-12-27  
+**Last Updated:** 2026-12-27
 **Owner:** Rand Lee  
 
 ---
