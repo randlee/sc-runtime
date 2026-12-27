@@ -281,9 +281,6 @@ impl StoreError {
         };
         error.with_message(detail.to_string())
     }
-
-    pub fn remediation(self) -> &'static str {
-    }
 }
 
 /// Identity of one store table.
@@ -453,7 +450,7 @@ impl sc_storage::StorageRow for WidgetRow {
     const COLUMNS: &'static [&'static str] = &["id", "name"];
     const KEY_COLUMNS: &'static [&'static str] = &["id"];
 
-    fn encode(&self) -> Result<Vec<sc_storage::StorageValue>, sc_storage::StorageError> {
+    fn encode(&self) -> Result<Vec<sc_storage::StorageValue>, sc_error::Error> {
         Ok(vec![
             sc_storage::StorageValue::Text(self.id.to_string()),
             sc_storage::StorageValue::Text(self.name.clone()),
@@ -462,7 +459,7 @@ impl sc_storage::StorageRow for WidgetRow {
 
     fn decode(
         values: Vec<sc_storage::StorageValue>,
-    ) -> Result<Self, sc_storage::StorageError> {
+    ) -> Result<Self, sc_error::Error> {
         match values.as_slice() {
             [
                 sc_storage::StorageValue::Text(id),
