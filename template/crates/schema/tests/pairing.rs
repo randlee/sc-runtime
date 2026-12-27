@@ -118,18 +118,21 @@ fn membership_errors_have_structured_categories() {
 }
 
 #[test]
-fn store_error_display_includes_the_code_and_has_no_source() {
-    let err = StoreError {
-        code: StoreCode::Query,
-        message: "missing column".to_owned(),
-    };
-    assert_eq!(err.to_string(), "Query: missing column");
+fn store_error_preserves_code_and_message_without_a_source() {
+    let err = StoreError::new(StoreCode::Query, "missing column");
+    assert_eq!(err.code().wire(), "STORE.QUERY");
+    assert_eq!(err.message(), "missing column");
     assert!(std::error::Error::source(&err).is_none());
-    assert!(!err.code.is_retryable());
-    assert!(!err.code.remediation().is_empty());
+    let query = StoreError::of(&err).expect("query error");
+    assert!(!query.is_retryable());
+    assert!(!err.fields().hints.is_empty());
     let retry = StoreError::new(StoreCode::Unavailable, "sqlite pool acquire timed out");
-    assert!(retry.code.is_retryable());
-    assert!(retry.to_string().starts_with("Unavailable:"));
+    assert!(
+        StoreError::of(&retry)
+            .expect("unavailable error")
+            .is_retryable()
+    );
+    assert_eq!(retry.code().wire(), "STORE.UNAVAILABLE");
 }
 
 #[test]
@@ -166,16 +169,16 @@ fn pairing_limits_reject_unbounded_batches() {
     };
     let too_many = vec![row; schema::MAX_PAIRING_ROWS + 1];
     let err = check_write_limit(&too_many).expect_err("rows");
-    assert_eq!(err.code, StoreCode::Query);
+    assert_eq!(StoreError::of(&err), Some(StoreError::Query {}));
     let huge = RowRecord {
         table: TableName::widgets(),
         payload: vec![b'x'; schema::MAX_ROW_PAYLOAD_BYTES + 1],
     };
     let err = check_write_limit(std::slice::from_ref(&huge)).expect_err("bytes");
-    assert_eq!(err.code, StoreCode::Query);
+    assert_eq!(StoreError::of(&err), Some(StoreError::Query {}));
     let widgets = TableName::widgets();
     let err = check_read_limit(&widgets, schema::MAX_PAIRING_ROWS + 1).expect_err("read");
-    assert_eq!(err.code, StoreCode::Query);
+    assert_eq!(StoreError::of(&err), Some(StoreError::Query {}));
     assert!(check_read_limit(&widgets, schema::MAX_PAIRING_ROWS).is_ok());
 }
 
@@ -419,8 +422,8 @@ async fn stub_open_rejects_an_empty_url() {
     let err = PostgresStub::open(&OpenConfig::postgres(String::new()))
         .await
         .expect_err("empty url");
-    assert_eq!(err.code, StoreCode::Connection);
-    assert!(err.to_string().starts_with("Connection:"));
+    assert_eq!(StoreError::of(&err), Some(StoreError::Connection {}));
+    assert_eq!(err.code().wire(), "STORE.CONNECTION");
     assert!(std::error::Error::source(&err).is_none());
 }
 
@@ -437,7 +440,7 @@ async fn stub_rejects_an_oversized_write() {
         .write_rows(&TableName::widgets(), &[row])
         .await
         .expect_err("limit");
-    assert_eq!(err.code, StoreCode::Query);
+    assert_eq!(StoreError::of(&err), Some(StoreError::Query {}));
 }
 
 async fn mismatched_batch_leaves_stub_unchanged<S>(store: &S)
@@ -464,7 +467,7 @@ where
         .write_rows(&TableName::widgets(), &[accepted, rejected])
         .await
         .expect_err("table mismatch");
-    assert_eq!(err.code, StoreCode::Query);
+    assert_eq!(StoreError::of(&err), Some(StoreError::Query {}));
     let rows = store.read_rows(&TableName::widgets()).await.expect("read");
     assert_eq!(rows, vec![kept]);
     let other = store
@@ -490,8 +493,8 @@ async fn stub_write_rejects_a_later_table_mismatch_without_partial_rows() {
 fn require_widgets_rejects_other_tables() {
     let table = TableName::new("other").unwrap();
     let error = table.require_widgets().expect_err("other table");
-    assert_eq!(error.code, StoreCode::NotFound);
-    assert_eq!(error.message, "unknown table other");
+    assert_eq!(StoreError::of(&error), Some(StoreError::TableMissing {}));
+    assert_eq!(error.message(), "unknown table other");
     assert!(TableName::widgets().require_widgets().is_ok());
 }
 
