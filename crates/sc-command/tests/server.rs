@@ -81,10 +81,16 @@ async fn response_json(envelope: Envelope<impl Serialize>) -> (StatusCode, Value
 }
 
 fn envelope_from_tool(result: &CallToolResult) -> Value {
-    result
+    let structured = result
         .structured_content
         .clone()
-        .expect("structured envelope")
+        .expect("structured envelope");
+    let text = result.content.first().unwrap().as_text().unwrap();
+    assert_eq!(
+        serde_json::from_str::<Value>(&text.text).unwrap(),
+        structured
+    );
+    structured
 }
 
 #[tokio::test]
@@ -92,6 +98,12 @@ async fn success_response_is_200_json() {
     let envelope = Envelope::success(sample());
     let (status, body) = response_json(envelope.clone()).await;
     assert_eq!(status, StatusCode::OK);
+    let tool = Ok::<Sample, Error>(sample()).into_mcp().unwrap();
+    assert_ne!(tool.is_error, Some(true));
+    let structured = envelope_from_tool(&tool);
+    assert_eq!(structured["ok"], true);
+    assert_eq!(structured["data"], serde_json::to_value(sample()).unwrap());
+    assert_eq!(structured, body);
     assert_eq!(body, serde_json::to_value(envelope).expect("envelope JSON"));
 }
 
@@ -129,6 +141,12 @@ async fn tool_result_carries_same_envelope_as_http() {
         .expect("MCP result");
     assert_eq!(result.is_error, Some(true));
     let envelope = envelope_from_tool(&result);
+    assert_eq!(envelope["ok"], false);
+    assert!(envelope["data"].is_null());
+    assert_eq!(
+        envelope["error"],
+        serde_json::from_str::<Value>(&sample_codes::missing().to_json()).unwrap()
+    );
     assert_eq!(
         envelope["error"],
         serde_json::to_value(&expected).expect("document")

@@ -324,7 +324,7 @@ mod typed_projection_schema {
     use super::Envelope;
     use utoipa::OpenApi;
 
-    #[derive(utoipa::ToSchema)]
+    #[derive(utoipa::ToSchema, serde::Serialize)]
     struct Body {
         value: String,
     }
@@ -335,6 +335,32 @@ mod typed_projection_schema {
     #[derive(utoipa::OpenApi)]
     #[openapi(paths(typed_route))]
     struct Api;
+
+    // REQ-CMD-0013, NFR-CMD-0010
+    #[test]
+    fn typed_envelope_schema_validates_both_serialized_results() {
+        let spec = serde_json::to_value(Api::openapi()).unwrap();
+        let reference = spec["paths"]["/typed"]["post"]["responses"]["200"]["content"]["application/json"]["schema"]["$ref"].as_str().unwrap();
+        assert!(reference.contains("Envelope_Body"), "{reference}");
+        let schema = serde_json::json!({
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$ref": reference,
+            "components": spec["components"]
+        });
+        let validator = jsonschema::validator_for(&schema).unwrap();
+        for result in [
+            Ok(Body {
+                value: "typed".into(),
+            }),
+            Err(crate::codes::input_invalid("bad input")),
+        ] {
+            let wire = serde_json::to_value(Envelope::from(result)).unwrap();
+            validator.validate(&wire).unwrap();
+        }
+        assert!(!validator.is_valid(&serde_json::json!({
+            "version":"1", "ok":true, "data":{"value":42}, "error":null
+        })));
+    }
 
     #[test]
     fn actual_typed_path_preserves_generic_envelope_payload_schema() {

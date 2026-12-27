@@ -154,3 +154,51 @@ fn from_result_builds_a_document_from_the_shared_error() {
     assert_eq!(document.schema, "sc-error/1");
     assert_eq!(document.message, "bad input");
 }
+
+// REQ-CMD-0003, REQ-CMD-0007
+#[test]
+fn conversion_has_no_serde_bound_and_envelope_inherits_payload_traits() {
+    struct NotSerialize;
+    let _: Envelope<NotSerialize> = Ok(NotSerialize).into();
+    fn check<T: Serialize + std::fmt::Debug + Clone + PartialEq>() {}
+    check::<Envelope<Sample>>();
+}
+
+// NFR-CMD-0010: both builds compare against the same wire representation.
+#[test]
+fn result_conversion_has_feature_independent_json() {
+    let sample = Sample {
+        name: "ready".into(),
+    };
+    let data = serde_json::to_value(&sample).unwrap();
+    let success: Envelope<Sample> = Ok::<Sample, Error>(sample).into();
+    assert_eq!(
+        serde_json::to_value(success).unwrap(),
+        json!({
+            "version":"1", "ok":true, "data":data, "error":null
+        })
+    );
+    let error = codes::input_invalid("bad input");
+    let document: Value = serde_json::from_str(&error.to_json()).unwrap();
+    let failure: Envelope<Sample> = Err::<Sample, Error>(error).into();
+    assert_eq!(
+        serde_json::to_value(failure).unwrap(),
+        json!({
+            "version":"1", "ok":false, "data":null, "error":document
+        })
+    );
+}
+
+// REQ-CMD-0009
+#[test]
+fn occurrence_hint_precedes_the_declared_hint() {
+    sc_error::error_codes! {
+        classes { UNAVAILABLE = "Unavailable", }
+        OFFLINE wire "TEST.OFFLINE" => UNAVAILABLE, Error, "offline", "retry";
+    }
+    let failure: Envelope<()> = Err(offline().with_hint("run my-app daemon start")).into();
+    assert_eq!(
+        serde_json::to_value(failure).unwrap()["error"]["hints"],
+        json!(["run my-app daemon start", "retry"])
+    );
+}
