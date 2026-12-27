@@ -1,0 +1,25 @@
+[package]
+name = "sc-error-http"
+version = "0.2.0"
+edition = "2024"
+license = "MIT"
+description = "HTTP status mapping and sc-error/1 response bodies for sc-error."
+repository = "https://github.com/randlee/sc-runtime"
+readme = "README.md"
+
+[workspace]
+
+[dependencies]
+sc-error = ">=0.2.0"
+serde = { version = "1", features = ["derive"] }
+# preserve_order: details/cause keys keep wire order; float_roundtrip: exact f64 parse.
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
+axum = { version = "0.8", optional = true, default-features = false }
+http = "1"
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros", "rt"] }
+
+[features]
+default = []
+axum = ["dep:axum"]
