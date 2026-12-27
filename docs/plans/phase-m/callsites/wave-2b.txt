@@ -1,0 +1,399 @@
+== sc-cron
+sc-cron/src/tests/memory.rs:6:type E = StorageError;
+sc-cron/src/tests/memory.rs:91:            StorageErrorKind::Constraint,
+sc-cron/src/tests/memory.rs:92:            "TEST.DUPLICATE",
+sc-cron/src/tests/memory.rs:194:                        StorageErrorKind::Conflict,
+sc-cron/src/tests/memory.rs:195:                        "TEST.CONFLICT",
+sc-cron/src/result_write_tests.rs:12:    async fn get(&self, key: &[StorageValue]) -> Result<Option<Schedule>, StorageError> {
+sc-cron/src/result_write_tests.rs:15:    async fn select(&self, query: &Query) -> Result<Vec<Schedule>, StorageError> {
+sc-cron/src/result_write_tests.rs:18:    async fn count(&self, filter: &Filter) -> Result<u64, StorageError> {
+sc-cron/src/result_write_tests.rs:24:    async fn insert(&self, row: &Schedule) -> Result<Vec<StorageValue>, StorageError> {
+sc-cron/src/result_write_tests.rs:27:    async fn upsert(&self, row: &Schedule) -> Result<(), StorageError> {
+sc-cron/src/result_write_tests.rs:30:    async fn delete(&self, key: &[StorageValue]) -> Result<bool, StorageError> {
+sc-cron/src/result_write_tests.rs:33:    async fn delete_where(&self, filter: &Filter) -> Result<u64, StorageError> {
+sc-cron/src/result_write_tests.rs:40:    async fn transaction<R: Send, F>(&self, producer: F) -> Result<R, StorageError>
+sc-cron/src/result_write_tests.rs:45:                -> futures_util::future::BoxFuture<'t, Result<R, StorageError>>
+sc-cron/src/result_write_tests.rs:49:            return Err(StorageError::new(
+sc-cron/src/result_write_tests.rs:50:                StorageErrorKind::Other,
+sc-cron/src/result_write_tests.rs:51:                "TEST.RESULT_WRITE",
+sc-cron/src/result_write_tests.rs:69:            assert!(matches!(cron.trigger(&id).await, Err(CronError::Storage(e)) if e.code() == "TEST.RESULT_WRITE"));
+sc-cron/src/result_write_tests.rs:73:            else { assert!(matches!(result, Err(InvokeError { kind: ErrorKind::Exited { code: Some(3) }, .. }))); }
+sc-cron/src/result_write_tests.rs:75:            assert!(row.last_run_at.is_none()); assert!(row.last_error.is_none());
+sc-cron/src/result_write_tests.rs:136:            assert!(error.contains(if spec == "release" { "TEST.RESULT_WRITE" } else { "controlled invoker panic" }));
+sc-cron/src/lib.rs:2:use sc_invoke::{Env, InvokeError, Job, Output};
+sc-cron/src/lib.rs:3:use sc_invoke::{ErrorKind, Invokers};
+sc-cron/src/lib.rs:6:use sc_storage::{StorageError, StorageErrorKind, StorageRow, StorageValue};
+sc-cron/src/lib.rs:19:    pub fn parse(s: &str) -> Result<Self, CronError> {
+sc-cron/src/lib.rs:58:impl From<i64> for ScheduleId {
+sc-cron/src/lib.rs:78:    pub last_error: Option<InvokeError>,
+sc-cron/src/lib.rs:87:pub enum CronError {
+sc-cron/src/lib.rs:89:    Invoke(InvokeError),
+sc-cron/src/lib.rs:91:    Storage(StorageError),
+sc-cron/src/lib.rs:94:impl std::fmt::Display for CronError {
+sc-cron/src/lib.rs:105:impl std::error::Error for CronError {
+sc-cron/src/lib.rs:114:impl From<StorageError> for CronError {
+sc-cron/src/lib.rs:115:    fn from(e: StorageError) -> Self {
+sc-cron/src/lib.rs:119:impl From<InvokeError> for CronError {
+sc-cron/src/lib.rs:120:    fn from(e: InvokeError) -> Self {
+sc-cron/src/lib.rs:129:    fn encode(&self) -> Result<Vec<StorageValue>, StorageError> {
+sc-cron/src/lib.rs:136:    fn decode(values: Vec<StorageValue>) -> Result<Self, StorageError> {
+sc-cron/src/lib.rs:155:fn codec_error(e: impl std::fmt::Display) -> StorageError {
+sc-cron/src/lib.rs:156:    StorageError::new(
+sc-cron/src/lib.rs:157:        StorageErrorKind::SchemaMismatch,
+sc-cron/src/lib.rs:158:        "CRON.ROW",
+sc-cron/src/lib.rs:166:    fn env(&self, schedule: &Schedule) -> Result<Env, InvokeError>;
+sc-cron/src/lib.rs:167:    async fn on_result(&self, _schedule: &Schedule, _result: &Result<Output, InvokeError>) {}
+sc-cron/src/lib.rs:195:fn invoke_error(kind: sc_invoke::ErrorKind, message: &str) -> InvokeError {
+sc-cron/src/lib.rs:196:    InvokeError {
+sc-cron/src/lib.rs:255:    pub async fn add(&self, new: NewSchedule) -> Result<ScheduleId, CronError> {
+sc-cron/src/lib.rs:260:            .ok_or_else(|| invoke_error(ErrorKind::UnknownKind, "Unregistered job kind"))?;
+sc-cron/src/lib.rs:266:                invoke_error(ErrorKind::InvalidSpec, "Timeout must be 1 ms through 24 h").into(),
+sc-cron/src/lib.rs:280:            last_error: None,
+sc-cron/src/lib.rs:304:    pub async fn list(&self) -> Result<Vec<Schedule>, CronError> {
+sc-cron/src/lib.rs:309:    pub async fn remove(&self, id: &ScheduleId) -> Result<(), CronError> {
+sc-cron/src/lib.rs:316:    pub async fn set_enabled(&self, id: &ScheduleId, enabled: bool) -> Result<(), CronError> {
+sc-cron/src/lib.rs:342:    pub async fn trigger(&self, id: &ScheduleId) -> Result<Output, CronError> {
+sc-cron/src/lib.rs:358:                .ok_or_else(|| invoke_error(ErrorKind::UnknownKind, "Unregistered job kind"))?;
+sc-cron/src/lib.rs:378:                        current.last_error = error;
+sc-cron/src/lib.rs:392:        run: Option<(ScheduleId, &Result<Output, InvokeError>, Duration)>,
+sc-cron/src/lib.rs:440:    pub async fn run(&self, cancel: CancellationToken) -> Result<(), CronError> {
+sc-cron/src/tests.rs:3:use sc_invoke::{ErrorKind, Invoker, Invokers, JobKind};
+sc-cron/src/tests.rs:91:    results: mpsc::UnboundedSender<(i64, Result<Output, InvokeError>)>,
+sc-cron/src/tests.rs:95:    fn env(&self, row: &Schedule) -> Result<Env, InvokeError> {
+sc-cron/src/tests.rs:97:            Err(invoke_error(ErrorKind::InvalidSpec, "env denied"))
+sc-cron/src/tests.rs:102:    async fn on_result(&self, row: &Schedule, result: &Result<Output, InvokeError>) {
+sc-cron/src/tests.rs:116:    fn validate(&self, spec: &serde_json::Value) -> Result<(), InvokeError> {
+sc-cron/src/tests.rs:118:            Err(invoke_error(ErrorKind::InvalidSpec, "bad spec"))
+sc-cron/src/tests.rs:129:    ) -> Result<Output, InvokeError> {
+sc-cron/src/tests.rs:138:            return Err(invoke_error(ErrorKind::Cancelled, "cancelled"));
+sc-cron/src/tests.rs:145:                ErrorKind::Exited { code: Some(3) },
+sc-cron/src/tests.rs:150:            return Err(invoke_error(ErrorKind::Exited { code: Some(3) }, "failed"));
+sc-cron/src/tests.rs:166:    results: mpsc::UnboundedReceiver<(i64, Result<Output, InvokeError>)>,
+sc-cron/src/tests.rs:274:            Err(CronError::Invoke(InvokeError {
+sc-cron/src/tests.rs:275:                kind: ErrorKind::UnknownKind,
+sc-cron/src/tests.rs:323:        assert!(stored.last_error.is_none());
+sc-cron/src/tests.rs:329:            c.list().await.unwrap()[1].last_error.as_ref().unwrap().kind,
+sc-cron/src/tests.rs:330:            ErrorKind::Exited { code: Some(3) }
+sc-cron/src/tests.rs:383:        Err(InvokeError {
+sc-cron/src/tests.rs:384:            kind: ErrorKind::Cancelled,
+sc-cron/src/tests.rs:388:    assert!(matches!(r.results.recv().await.unwrap().1, Err(InvokeError { kind: ErrorKind::Cancelled, .. })));
+sc-cron/src/tests.rs:396:            .last_error
+sc-cron/src/tests.rs:685:            .last_error
+sc-cron/src/tests.rs:776:            assert_eq!(error.kind, ErrorKind::InvalidSpec);
+sc-cron/src/tests.rs:866:    let storage = StorageError::invalid("bad row");
+== sc-cron-sqlite-tests
+sc-cron-sqlite-tests/tests/sqlite.rs:2:use sc_invoke::{Env, ErrorKind, InvokeError, Invoker, Invokers, Job, JobKind, Output};
+sc-cron-sqlite-tests/tests/sqlite.rs:3:use sc_storage::StorageError;
+sc-cron-sqlite-tests/tests/sqlite.rs:20:    fn env(&self, row: &Schedule) -> Result<Env, InvokeError> {
+sc-cron-sqlite-tests/tests/sqlite.rs:30:    fn validate(&self, _: &serde_json::Value) -> Result<(), InvokeError> {
+sc-cron-sqlite-tests/tests/sqlite.rs:39:    ) -> Result<Output, InvokeError> {
+sc-cron-sqlite-tests/tests/sqlite.rs:41:            Err(InvokeError {
+sc-cron-sqlite-tests/tests/sqlite.rs:42:                kind: ErrorKind::Exited { code: Some(3) },
+sc-cron-sqlite-tests/tests/sqlite.rs:122:        ) -> Result<(), StorageError> {
+sc-cron-sqlite-tests/tests/sqlite.rs:138:            fn emit(&self, _: sc_runtime_db_sqlite::SqliteObservabilityEvent) -> Result<(), StorageError> { Ok(()) }
+sc-cron-sqlite-tests/tests/sqlite.rs:163:        assert_eq!(serde_json::to_value(&rows[0].last_error).unwrap(), serde_json::json!(error));
+== sc-transport
+sc-transport/tests/server.rs:114:    assert_eq!(err.code(), "TRANSPORT.BIND");
+sc-transport/tests/server.rs:160:    assert_eq!(err.code(), "TRANSPORT.ENDPOINT_BUSY");
+sc-transport/tests/server.rs:206:    assert_eq!(err.code(), "TRANSPORT.NOT_A_SOCKET");
+sc-transport/tests/client.rs:27:        assert_eq!(error.code(), "TRANSPORT.REQUEST");
+sc-transport/tests/client.rs:34:    assert_eq!(error.code(), "TRANSPORT.REQUEST");
+sc-transport/tests/client.rs:86:            assert_eq!(*code, "DAEMON.NOT_RUNNING");
+sc-transport/tests/client.rs:171:    assert_eq!(err.code(), "TRANSPORT.RESPONSE_DECODE");
+sc-transport/tests/client.rs:246:    assert_eq!(error.code(), "TRANSPORT.TIMED_OUT");
+sc-transport/tests/client.rs:295:    assert_ne!(err.code(), "TRANSPORT.RESPONSE_DECODE");
+sc-transport/tests/resolve.rs:92:    assert_eq!(err.code(), "TRANSPORT.INVALID_ENDPOINT");
+sc-transport/src/constants.rs:19:pub const CODE_INVALID_NAME: &str = "APP.INVALID_NAME";
+sc-transport/src/constants.rs:22:pub const CODE_INVALID_ENDPOINT: &str = "TRANSPORT.INVALID_ENDPOINT";
+sc-transport/src/constants.rs:25:pub const CODE_MISSING_TCP_PORT: &str = "TRANSPORT.MISSING_TCP_PORT";
+sc-transport/src/constants.rs:28:pub const CODE_INSTANCE_ROOT: &str = "TRANSPORT.INSTANCE_ROOT_UNAVAILABLE";
+sc-transport/src/constants.rs:31:pub const CODE_DAEMON_NOT_RUNNING: &str = "DAEMON.NOT_RUNNING";
+sc-transport/src/constants.rs:34:pub const CODE_RESPONSE_DECODE: &str = "TRANSPORT.RESPONSE_DECODE";
+sc-transport/src/constants.rs:37:pub const CODE_TIMED_OUT: &str = "TRANSPORT.TIMED_OUT";
+sc-transport/src/constants.rs:40:pub const CODE_REQUEST: &str = "TRANSPORT.REQUEST";
+sc-transport/src/constants.rs:43:pub const CODE_BIND: &str = "TRANSPORT.BIND";
+sc-transport/src/constants.rs:46:pub const CODE_ENDPOINT_BUSY: &str = "TRANSPORT.ENDPOINT_BUSY";
+sc-transport/src/constants.rs:49:pub const CODE_NOT_A_SOCKET: &str = "TRANSPORT.NOT_A_SOCKET";
+sc-transport/src/constants.rs:52:pub const CODE_UNSUPPORTED_ENDPOINT: &str = "TRANSPORT.UNSUPPORTED_ENDPOINT";
+sc-transport/tests/app_name.rs:23:    assert_eq!(vectors.code, "APP.INVALID_NAME");
+sc-transport/src/resolve.rs:36:pub fn instance_root(app: &AppName) -> Result<PathBuf, TransportError> {
+sc-transport/src/resolve.rs:195:                if *code == "TRANSPORT.MISSING_TCP_PORT" && *detail == crate::constants::MISSING_TCP_PORT_DETAIL
+sc-transport/src/resolve.rs:221:            assert_eq!(error.code(), "TRANSPORT.INSTANCE_ROOT_UNAVAILABLE");
+sc-transport/src/client.rs:57:    pub fn new(endpoint: Endpoint) -> Result<Self, TransportError> {
+sc-transport/src/client.rs:130:    pub fn with_header(mut self, name: &'static str, value: &str) -> Result<Self, TransportError> {
+sc-transport/src/client.rs:149:    pub async fn get<T: DeserializeOwned>(&self, path: &str) -> Result<T, TransportError> {
+sc-transport/src/client.rs:266:        Some(std::io::ErrorKind::NotFound | std::io::ErrorKind::ConnectionRefused)
+sc-transport/src/client.rs:270:fn io_kind(err: &reqwest::Error) -> Option<std::io::ErrorKind> {
+sc-transport/src/client.rs:321:        assert_eq!(error.code(), "TRANSPORT.TIMED_OUT");
+sc-transport/src/client.rs:339:                        std::io::ErrorKind::ConnectionRefused,
+sc-transport/src/client.rs:376:                assert_eq!(*code, "DAEMON.NOT_RUNNING");
+sc-transport/src/endpoint.rs:56:impl fmt::Display for Endpoint {
+sc-transport/src/app_name.rs:33:    pub fn new(name: impl AsRef<str>) -> Result<Self, TransportError> {
+sc-transport/src/app_name.rs:53:impl fmt::Display for AppName {
+sc-transport/src/error.rs:37:impl fmt::Display for TransportCause {
+sc-transport/src/error.rs:43:impl std::error::Error for TransportCause {}
+sc-transport/src/error.rs:58:pub enum TransportError {
+sc-transport/src/error.rs:384:impl fmt::Display for TransportError {
+sc-transport/src/error.rs:396:impl std::error::Error for TransportError {
+sc-transport/src/server.rs:71:pub async fn bind(endpoint: &Endpoint) -> Result<Listener, TransportError> {
+sc-transport/src/server.rs:109:    pub fn local_endpoint(&self) -> Result<Endpoint, TransportError> {
+sc-transport/src/server.rs:232:            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+== sc-runtime
+sc-runtime/tests/windows_console.rs:11:use sc_runtime::{Daemon, DaemonConfig, RuntimeError};
+sc-runtime/tests/windows_console.rs:49:async fn child() -> Result<(), RuntimeError> {
+sc-runtime/tests/windows_console.rs:70:        assert!(error.kind() == sc_runtime::RuntimeErrorKind::LockHeld);
+sc-runtime/tests/observability_contract.rs:8:use sc_runtime::{Daemon, DaemonBuilder, DaemonConfig, RuntimeError};
+sc-runtime/tests/observability_contract.rs:66:            Err::<(), _>(RuntimeError::stores_failed(
+sc-runtime/tests/common/mod.rs:100:    pub async fn expect_line(&mut self, expected: &str) -> Result<tokio::net::UnixStream, String> {
+sc-runtime/tests/assembly.rs:255:    assert!(err.kind() == sc_runtime::RuntimeErrorKind::BindFailed);
+sc-runtime/tests/assembly.rs:288:    assert!(err.kind() == sc_runtime::RuntimeErrorKind::LockHeld);
+sc-runtime/src/config.rs:7:use crate::error::RuntimeError;
+sc-runtime/src/config.rs:56:    pub(crate) fn validate(&self) -> Result<Vec<Authority>, RuntimeError> {
+sc-runtime/src/config.rs:58:            return Err(RuntimeError::ui_dir_relative(dir));
+sc-runtime/src/config.rs:62:            .map(|host| host_authority(host).ok_or_else(|| RuntimeError::host_entry_invalid(host)))
+sc-runtime/src/constants.rs:22:pub(crate) const CODE_REQUEST_TIMEOUT: &str = "RUNTIME.REQUEST_TIMEOUT";
+sc-runtime/src/constants.rs:25:pub(crate) const CODE_DRAIN_TIMEOUT: &str = "RUNTIME.DRAIN_TIMEOUT";
+sc-runtime/src/constants.rs:35:pub(crate) const CODE_LOCK_HELD: &str = "RUNTIME.LOCK_HELD";
+sc-runtime/src/constants.rs:38:pub(crate) const CODE_INSTANCE_FAILED: &str = "RUNTIME.INSTANCE_FAILED";
+sc-runtime/src/constants.rs:41:pub(crate) const CODE_ENDPOINT_FAILED: &str = "RUNTIME.ENDPOINT_FAILED";
+sc-runtime/src/constants.rs:44:pub(crate) const CODE_BIND_FAILED: &str = "RUNTIME.BIND_FAILED";
+sc-runtime/src/constants.rs:47:pub(crate) const CODE_SERVE_FAILED: &str = "RUNTIME.SERVE_FAILED";
+sc-runtime/src/constants.rs:50:pub(crate) const CODE_ROUTE_CONFLICT: &str = "RUNTIME.ROUTE_CONFLICT";
+sc-runtime/src/constants.rs:66:pub(crate) const CODE_UI_DIR_RELATIVE: &str = "RUNTIME.UI_DIR_RELATIVE";
+sc-runtime/src/constants.rs:68:pub(crate) const CODE_HOST_ENTRY_INVALID: &str = "RUNTIME.HOST_ENTRY_INVALID";
+sc-runtime/src/constants.rs:70:pub(crate) const CODE_HOST_REJECTED: &str = "RUNTIME.HOST_REJECTED";
+sc-runtime/src/error.rs:47:pub enum RuntimeErrorKind {
+sc-runtime/src/error.rs:78:/// use sc_runtime::RuntimeError;
+sc-runtime/src/error.rs:80:/// let err = RuntimeError::stores_failed(
+sc-runtime/src/error.rs:81:///     "STORE.OPEN",
+sc-runtime/src/error.rs:86:/// assert_eq!(err.code(), "STORE.OPEN");
+sc-runtime/src/error.rs:89:pub struct RuntimeError {
+sc-runtime/src/error.rs:90:    kind: RuntimeErrorKind,
+sc-runtime/src/error.rs:99:impl RuntimeError {
+sc-runtime/src/error.rs:100:    /// Builds [`RuntimeErrorKind::StoresFailed`] from text the application owns.
+sc-runtime/src/error.rs:112:            RuntimeErrorKind::StoresFailed,
+sc-runtime/src/error.rs:121:        kind: RuntimeErrorKind,
+sc-runtime/src/error.rs:140:            RuntimeErrorKind::UiDirRelative,
+sc-runtime/src/error.rs:150:            RuntimeErrorKind::HostEntryInvalid,
+sc-runtime/src/error.rs:160:            RuntimeErrorKind::LockHeld,
+sc-runtime/src/error.rs:170:            RuntimeErrorKind::InstanceFailed,
+sc-runtime/src/error.rs:197:                RuntimeErrorKind::InstanceFailed,
+sc-runtime/src/error.rs:202:                RuntimeErrorKind::EndpointFailed,
+sc-runtime/src/error.rs:207:                RuntimeErrorKind::BindFailed,
+sc-runtime/src/error.rs:219:            RuntimeErrorKind::ServeFailed,
+sc-runtime/src/error.rs:236:            RuntimeErrorKind::RouteConflict,
+sc-runtime/src/error.rs:246:    pub fn kind(&self) -> RuntimeErrorKind {
+sc-runtime/src/error.rs:283:    /// use sc_runtime::RuntimeError;
+sc-runtime/src/error.rs:285:    /// fn reads_transport_code(err: &RuntimeError) -> Option<&'static str> {
+sc-runtime/src/error.rs:289:    /// let err = RuntimeError::stores_failed("STORE.OPEN", "closed", "check the path", None);
+sc-runtime/src/error.rs:298:impl fmt::Display for RuntimeError {
+sc-runtime/src/error.rs:314:impl std::error::Error for RuntimeError {
+sc-runtime/src/error.rs:332:        assert_error_bounds::<RuntimeError>();
+sc-runtime/src/error.rs:333:        let err = RuntimeError::stores_failed(
+sc-runtime/src/error.rs:334:            "STORE.OPEN",
+sc-runtime/src/error.rs:339:        assert_eq!(err.kind(), RuntimeErrorKind::StoresFailed);
+sc-runtime/src/error.rs:340:        let RuntimeError {
+sc-runtime/src/error.rs:351:        assert_eq!(_code, "STORE.OPEN");
+sc-runtime/src/error.rs:359:        let err = RuntimeError::serve_failed_io(std::io::Error::new(
+sc-runtime/src/error.rs:360:            std::io::ErrorKind::ConnectionRefused,
+sc-runtime/src/error.rs:365:        assert_eq!(io.kind(), std::io::ErrorKind::ConnectionRefused);
+sc-runtime/src/error.rs:387:                let mapped = RuntimeError::from_transport(step, error.clone());
+sc-runtime/src/error.rs:403:            let err = RuntimeError::from_transport(step, missing.clone());
+sc-runtime/src/error.rs:428:        let error = RuntimeError::from_transport(TransportStep::Endpoint, missing);
+sc-runtime/src/error.rs:429:        assert_eq!(error.kind(), RuntimeErrorKind::EndpointFailed);
+sc-runtime/src/shutdown.rs:7:use crate::error::RuntimeError;
+sc-runtime/src/shutdown.rs:77:/// Returns [`crate::RuntimeErrorKind::ServeFailed`] when a handler cannot be installed.
+sc-runtime/src/shutdown.rs:78:pub(crate) async fn install(listen: bool) -> Result<Option<Signals>, RuntimeError> {
+sc-runtime/src/shutdown.rs:85:            .map_err(RuntimeError::serve_failed_io)?;
+sc-runtime/src/shutdown.rs:87:            .map_err(RuntimeError::serve_failed_io)?;
+sc-runtime/src/shutdown.rs:95:        let mut ctrl_c = tokio::signal::windows::ctrl_c().map_err(RuntimeError::serve_failed_io)?;
+sc-runtime/src/shutdown.rs:97:            tokio::signal::windows::ctrl_break().map_err(RuntimeError::serve_failed_io)?;
+sc-runtime/src/testing.rs:11://! returns [`RuntimeError`] when `run` fails or the thread panics.
+sc-runtime/src/testing.rs:25:use crate::error::{RuntimeError, transport_cause};
+sc-runtime/src/testing.rs:60:    ) -> Result<Self, RuntimeError>
+sc-runtime/src/testing.rs:64:        Fut: Future<Output = Result<S, RuntimeError>> + Send + 'static,
+sc-runtime/src/testing.rs:74:                return Err(RuntimeError::instance_failed(error));
+sc-runtime/src/testing.rs:122:    pub async fn shutdown(mut self) -> Result<(), RuntimeError> {
+sc-runtime/src/testing.rs:132:) -> Result<DaemonFixture, RuntimeError>
+sc-runtime/src/testing.rs:136:    Fut: Future<Output = Result<S, RuntimeError>> + Send + 'static,
+sc-runtime/src/testing.rs:153:            return Err(RuntimeError::serve_failed_io(error));
+sc-runtime/src/testing.rs:195:) -> Result<(Endpoint, Client), RuntimeError> {
+sc-runtime/src/testing.rs:201:                RuntimeError::serve_failed(format!(
+sc-runtime/src/testing.rs:205:            .map_err(|_| RuntimeError::serve_failed(EXITED_BEFORE_READY))?;
+sc-runtime/src/testing.rs:207:            .map_err(|error| RuntimeError::serve_failed(transport_cause(&error)))?;
+sc-runtime/src/testing.rs:226:            .map_err(|error| RuntimeError::serve_failed(transport_cause(&error)))?;
+sc-runtime/src/testing.rs:246:    async fn stop_and_join(&mut self) -> Result<(), RuntimeError> {
+sc-runtime/src/testing.rs:259:    thread: Option<JoinHandle<Result<(), RuntimeError>>>,
+sc-runtime/src/testing.rs:263:    fn new(thread: JoinHandle<Result<(), RuntimeError>>) -> Self {
+sc-runtime/src/testing.rs:270:    fn join(mut self) -> Result<(), RuntimeError> {
+sc-runtime/src/testing.rs:276:            .map_err(|_| RuntimeError::serve_failed(JOIN_PANIC))?
+sc-runtime/src/testing.rs:288:async fn join_async(guard: JoinGuard) -> Result<(), RuntimeError> {
+sc-runtime/src/testing.rs:296:fn join_failure(error: tokio::task::JoinError) -> RuntimeError {
+sc-runtime/src/testing.rs:297:    RuntimeError::serve_failed(if error.is_panic() {
+sc-runtime/src/testing.rs:310:) -> Result<(), RuntimeError>
+sc-runtime/src/testing.rs:314:    Fut: Future<Output = Result<S, RuntimeError>> + Send + 'static,
+sc-runtime/src/testing.rs:347:    use super::{JoinGuard, RuntimeError, join_failure};
+sc-runtime/src/testing.rs:359:        let expected = RuntimeError::stores_failed("STORE.OPEN", "open failed", "retry", None);
+sc-runtime/src/testing.rs:430:        let error = RuntimeError::serve_failed("joined worker's primary error");
+sc-runtime/src/testing.rs:450:        let thread = std::thread::spawn(|| -> Result<(), RuntimeError> {
+sc-runtime/src/lib.rs:61:pub use error::{RuntimeError, RuntimeErrorKind};
+sc-runtime/src/tests/openapi.rs:56:    assert!(spec["components"]["schemas"].get("OpError").is_some());
+sc-runtime/src/tests/openapi.rs:98:        (StatusCode::BAD_REQUEST, "{", "INPUT.INVALID"),
+sc-runtime/src/tests/openapi.rs:102:            "RUNTIME.REQUEST_TIMEOUT",
+sc-runtime/src/lock.rs:7:use crate::error::RuntimeError;
+sc-runtime/src/lock.rs:17:/// [`crate::RuntimeErrorKind::InstanceFailed`]. Lock contention is
+sc-runtime/src/lock.rs:18:/// [`crate::RuntimeErrorKind::LockHeld`] and does not wait.
+sc-runtime/src/lock.rs:19:pub(crate) fn acquire(root: &Path) -> Result<InstanceLock, RuntimeError> {
+sc-runtime/src/lock.rs:21:        .map_err(|error| RuntimeError::instance_failed_at("create instance root", root, error))?;
+sc-runtime/src/lock.rs:29:        .map_err(|error| RuntimeError::instance_failed_at("open instance lock", &path, error))?;
+sc-runtime/src/lock.rs:32:        Err(std::fs::TryLockError::WouldBlock) => Err(RuntimeError::lock_held()),
+sc-runtime/src/lock.rs:33:        Err(std::fs::TryLockError::Error(error)) => Err(RuntimeError::instance_failed_at(
+sc-runtime/src/router.rs:30:use sc_command::{Envelope, ErrorKind, OpError};
+sc-runtime/src/router.rs:39:use crate::error::RuntimeError;
+sc-runtime/src/router.rs:249:/// Returns [`crate::RuntimeErrorKind::RouteConflict`] when the project router already
+sc-runtime/src/router.rs:255:) -> Result<axum::Router, RuntimeError> {
+sc-runtime/src/router.rs:404:    Envelope::<()>::failure(OpError::from_code(
+sc-runtime/src/router.rs:405:        ErrorKind::InvalidInput,
+sc-runtime/src/router.rs:442:                    Envelope::<()>::failure(OpError::from_code(
+sc-runtime/src/router.rs:443:                        ErrorKind::InvalidInput,
+sc-runtime/src/router.rs:454:fn route_conflict_or_resume(path: &str, payload: Box<dyn std::any::Any + Send>) -> RuntimeError {
+sc-runtime/src/router.rs:465:        RuntimeError::route_conflict(path)
+sc-runtime/src/router.rs:476:/// [`ErrorKind::Unavailable`]. [`ErrorKind::http_status_code`] selects the
+sc-runtime/src/router.rs:580:/// Failure envelope whose status comes only from [`ErrorKind::http_status_code`].
+sc-runtime/src/router.rs:583:        OpError::from_code(ErrorKind::Unavailable, row.code, row.message)
+sc-runtime/src/router.rs:680:            assert_eq!(error.code(), "RUNTIME.ROUTE_CONFLICT");
+sc-runtime/src/router.rs:720:        assert_eq!(error.code(), "RUNTIME.ROUTE_CONFLICT");
+sc-runtime/src/router.rs:738:            assert_eq!(error.code(), "RUNTIME.ROUTE_CONFLICT", "{path}");
+sc-runtime/src/router.rs:876:        assert_eq!(status.as_u16(), ErrorKind::Unavailable.http_status_code());
+sc-runtime/src/router.rs:889:        assert_eq!(err.code(), "RUNTIME.ROUTE_CONFLICT");
+sc-runtime/src/tests/fixture/phase_c_hooks.rs:59:                    assert_eq!(error.kind(), std::io::ErrorKind::AddrInUse);
+sc-runtime/src/tests/fixture/phase_c_hooks.rs:115:    assert!(error.kind() == crate::RuntimeErrorKind::EndpointFailed);
+sc-runtime/src/tests/fixture/phase_c_hooks.rs:164:        RuntimeError::stores_failed("STORE.CAUSAL", "primary failure", "fix application", None);
+sc-runtime/src/tests/host.rs:62:            assert_eq!(body["error"]["code"], "RUNTIME.HOST_REJECTED");
+sc-runtime/src/tests/host.rs:170:    assert_eq!(body["error"]["code"], "RUNTIME.HOST_REJECTED");
+sc-runtime/src/tests/host.rs:207:                Err::<(), _>(crate::RuntimeError::stores_failed(
+sc-runtime/src/tests/host.rs:208:                    "TEST.STORES",
+sc-runtime/src/tests/host.rs:220:            crate::RuntimeErrorKind::HostEntryInvalid,
+sc-runtime/src/tests/host.rs:223:        assert_eq!(error.code(), "RUNTIME.HOST_ENTRY_INVALID");
+sc-runtime/src/builder.rs:16:use crate::error::{RuntimeError, TransportStep};
+sc-runtime/src/builder.rs:164:    /// routes, MCP, or bind. Its error must be [`crate::RuntimeErrorKind::StoresFailed`].
+sc-runtime/src/builder.rs:170:        Fut: Future<Output = Result<S, RuntimeError>> + Send + 'static,
+sc-runtime/src/builder.rs:180:    Fut: Future<Output = Result<S, RuntimeError>> + Send + 'static,
+sc-runtime/src/builder.rs:200:    Fut: Future<Output = Result<S, RuntimeError>> + Send + 'static,
+sc-runtime/src/builder.rs:237:    /// Returns [`RuntimeError`] for lock contention, a stores failure, endpoint
+sc-runtime/src/builder.rs:253:    pub async fn run(self) -> Result<(), RuntimeError> {
+sc-runtime/src/builder.rs:278:    ) -> Result<(), RuntimeError>
+sc-runtime/src/builder.rs:300:    ) -> Result<(), RuntimeError>
+sc-runtime/src/builder.rs:351:                    .map_err(|err| RuntimeError::from_transport(TransportStep::Bind, err))?;
+sc-runtime/src/builder.rs:352:                Ok::<_, RuntimeError>((router, listener))
+sc-runtime/src/builder.rs:390:) -> Result<(), RuntimeError> {
+sc-runtime/src/builder.rs:391:    let bind_error = |err| RuntimeError::from_transport(TransportStep::Bind, err);
+sc-runtime/src/builder.rs:422:        return result.map_err(RuntimeError::serve_failed_io);
+sc-runtime/src/builder.rs:433:) -> Result<(), RuntimeError> {
+sc-runtime/src/builder.rs:435:        Some(result) => result.map_err(RuntimeError::serve_failed_io),
+sc-runtime/src/builder.rs:436:        None => Err(RuntimeError::serve_failed(format!(
+sc-runtime/src/builder.rs:454:fn resolve_root(app: &AppName, config: &DaemonConfig) -> Result<PathBuf, RuntimeError> {
+sc-runtime/src/builder.rs:459:        .map_err(|err| RuntimeError::from_transport(TransportStep::Instance, err))
+sc-runtime/src/builder.rs:466:) -> Result<Endpoint, RuntimeError> {
+sc-runtime/src/builder.rs:471:        .map_err(|err| RuntimeError::from_transport(TransportStep::Endpoint, err))
+sc-runtime/src/builder.rs:585:                    crate::RuntimeErrorKind::LockHeld,
+sc-runtime/src/tests/ui.rs:149:        assert_eq!(value["error"]["code"], "INPUT.INVALID");
+sc-runtime/src/tests/ui.rs:193:    assert_eq!(value["error"]["code"], "INPUT.INVALID");
+sc-runtime/src/tests/ui.rs:275:    assert_eq!(error.kind(), crate::RuntimeErrorKind::UiDirRelative);
+sc-runtime/src/tests/ui.rs:276:    assert_eq!(error.code(), "RUNTIME.UI_DIR_RELATIVE");
+sc-runtime/src/tests/ui.rs:365:    assert_eq!(value["error"]["code"], "INPUT.INVALID");
+sc-runtime/src/tests/fixture/lifecycle.rs:28:                    Err(RuntimeError::stores_failed(
+sc-runtime/src/tests/fixture/lifecycle.rs:29:                        "STORE.OPEN",
+sc-runtime/src/tests/fixture/lifecycle.rs:79:    assert!(matches!(result, Err(ref error) if error.kind() == crate::RuntimeErrorKind::LockHeld));
+sc-runtime/src/tests/fixture/lifecycle.rs:201:    tokio::task::JoinHandle<Result<(), RuntimeError>>,
+sc-runtime/src/tests/fixture/lifecycle.rs:322:    assert_eq!(error.kind(), crate::RuntimeErrorKind::LockHeld);
+sc-runtime/src/tests/fixture.rs:14:use crate::{Daemon, DaemonConfig, RuntimeError};
+sc-runtime/src/tests/fixture.rs:164:    assert!(err.kind() == crate::RuntimeErrorKind::LockHeld);
+sc-runtime/src/tests/fixture.rs:165:    assert_eq!(err.code(), "RUNTIME.LOCK_HELD");
+sc-runtime/src/tests/fixture.rs:188:            Err(RuntimeError::stores_failed(
+sc-runtime/src/tests/fixture.rs:189:                "STORE.OPEN",
+sc-runtime/src/tests/fixture.rs:202:    assert_eq!(err.kind(), crate::RuntimeErrorKind::StoresFailed);
+sc-runtime/src/tests/fixture.rs:207:    assert_eq!(_code, "STORE.OPEN");
+sc-runtime/src/tests/fixture.rs:235:    assert!(err.kind() == crate::RuntimeErrorKind::InstanceFailed);
+sc-runtime/src/tests/fixture.rs:236:    assert_ne!(err.kind(), crate::RuntimeErrorKind::LockHeld);
+sc-runtime/src/tests/fixture.rs:266:    assert!(err.kind() == crate::RuntimeErrorKind::EndpointFailed);
+sc-runtime/src/tests/fixture.rs:267:    assert_eq!(err.code(), "RUNTIME.ENDPOINT_FAILED");
+sc-runtime/src/tests/fixture.rs:289:        err.kind() == crate::RuntimeErrorKind::RouteConflict,
+sc-runtime/src/tests/fixture.rs:292:    assert_eq!(err.code(), "RUNTIME.ROUTE_CONFLICT");
+sc-runtime/src/tests/fixture.rs:309:    assert!(err.kind() == crate::RuntimeErrorKind::BindFailed);
+sc-runtime/src/tests/fixture.rs:310:    assert_eq!(err.code(), "RUNTIME.BIND_FAILED");
+sc-runtime/src/tests/fixture.rs:432:    assert_eq!(body["error"]["code"], "RUNTIME.DRAIN_TIMEOUT");
+sc-runtime/src/tests/fixture.rs:462:    assert_eq!(diagnostic.code.as_str(), "RUNTIME.DRAIN_TIMEOUT");
+sc-runtime/src/tests/fixture.rs:511:    assert_bounds::<RuntimeError>();
+sc-runtime/src/tests/fixture.rs:516:    assert_bounds::<RuntimeError>();
+sc-runtime/src/tests/fixture/observability_http.rs:229:        (false, "RUNTIME.REQUEST_TIMEOUT"),
+sc-runtime/src/tests/fixture/observability_http.rs:230:        (true, "RUNTIME.DRAIN_TIMEOUT"),
+sc-runtime/src/tests/fixture/observability_http.rs:546:                    "RUNTIME.DRAIN_TIMEOUT"
+sc-runtime/src/tests/fixture/observability_http.rs:548:                    "RUNTIME.REQUEST_TIMEOUT"
+sc-runtime/src/tests/fixture/observability_http.rs:618:    assert_eq!(envelope["error"]["code"], "RUNTIME.REQUEST_TIMEOUT");
+sc-runtime/src/router/instrument_router_tests.rs:97:    assert_eq!(envelope["error"]["code"], "RUNTIME.REQUEST_TIMEOUT");
+== sc-runtime-desktop
+sc-runtime-desktop/src/bridge.rs:3:use sc_command::{CODE_INPUT_INVALID, Envelope, ErrorKind, OpError};
+sc-runtime-desktop/src/bridge.rs:9:type HostTask = tauri::async_runtime::JoinHandle<Result<(), OpError>>;
+sc-runtime-desktop/src/bridge.rs:28:    pub async fn attach_or_host<H, Fut>(endpoint: Endpoint, host: H) -> Result<Self, OpError>
+sc-runtime-desktop/src/bridge.rs:31:        Fut: Future<Output = Result<(), OpError>> + Send + 'static,
+sc-runtime-desktop/src/bridge.rs:83:            None => OpError::from_code(
+sc-runtime-desktop/src/bridge.rs:84:                ErrorKind::InvalidInput,
+sc-runtime-desktop/src/bridge.rs:96:    pub async fn shutdown(&self) -> Result<(), OpError> {
+sc-runtime-desktop/src/bridge.rs:120:) -> Result<Client, OpError> {
+sc-runtime-desktop/src/bridge.rs:142:) -> Result<Endpoint, Option<Result<(), OpError>>> {
+sc-runtime-desktop/src/bridge.rs:150:fn host_result(result: tauri::Result<Result<(), OpError>>) -> Result<(), OpError> {
+sc-runtime-desktop/src/bridge.rs:154:fn transport(error: &TransportError, endpoint: &Endpoint) -> OpError {
+sc-runtime-desktop/src/bridge.rs:158:fn transport_parts(code: &str, endpoint: &Endpoint, cause: &str) -> OpError {
+sc-runtime-desktop/src/bridge.rs:161:        OpError::from_code(
+sc-runtime-desktop/src/bridge.rs:162:            ErrorKind::Unavailable,
+sc-runtime-desktop/src/bridge.rs:163:            "DESKTOP.OUTCOME_UNKNOWN",
+sc-runtime-desktop/src/bridge.rs:169:        OpError::from_transport_strings(code, &endpoint, cause, None)
+sc-runtime-desktop/src/bridge.rs:173:fn host_failed(message: String) -> OpError {
+sc-runtime-desktop/src/bridge.rs:174:    OpError::from_code(ErrorKind::Unavailable, "DESKTOP.HOST_FAILED", message)
+sc-runtime-desktop/src/bridge.rs:177:async fn joined(task: &mut HostTask) -> Result<(), OpError> {
+sc-runtime-desktop/src/bridge.rs:219:            "TRANSPORT.INVALID_ENDPOINT"
+sc-runtime-desktop/src/bridge.rs:236:            OpError::from_code(
+sc-runtime-desktop/src/bridge.rs:237:                ErrorKind::Unavailable,
+sc-runtime-desktop/src/bridge.rs:238:                "RUNTIME.REQUEST_TIMEOUT",
+sc-runtime-desktop/src/bridge.rs:268:        assert_eq!(result["error"]["code"], "RUNTIME.REQUEST_TIMEOUT");
+sc-runtime-desktop/src/bridge.rs:311:            std::future::pending::<Result<(), OpError>>().await
+sc-runtime-desktop/src/bridge.rs:315:        assert_eq!(error.code.as_str(), "DESKTOP.HOST_FAILED");
+sc-runtime-desktop/src/bridge.rs:325:        assert_eq!(error.kind, ErrorKind::Unavailable);
+sc-runtime-desktop/src/bridge.rs:326:        assert_eq!(error.code.as_str(), "DESKTOP.OUTCOME_UNKNOWN");
+sc-runtime-desktop/tests/bridge.rs:10:use sc_command::{Envelope, ErrorKind, OpError, observability::NoopCanonicalLog};
+sc-runtime-desktop/tests/bridge.rs:11:use sc_runtime::{Daemon, DaemonConfig, RuntimeError, testing::DaemonFixture};
+sc-runtime-desktop/tests/bridge.rs:35:    let error = OpError::from_transport_strings(
+sc-runtime-desktop/tests/bridge.rs:41:    assert_eq!(error.kind, ErrorKind::Unavailable);
+sc-runtime-desktop/tests/bridge.rs:72:) -> Result<(), OpError> {
+sc-runtime-desktop/tests/bridge.rs:83:fn startup_error(error: RuntimeError) -> OpError {
+sc-runtime-desktop/tests/bridge.rs:84:    let mut result = OpError::from_code(ErrorKind::Unavailable, error.code(), error.message())
+sc-runtime-desktop/tests/bridge.rs:165:                    Err(OpError::from_code(
+sc-runtime-desktop/tests/bridge.rs:166:                        ErrorKind::Internal,
+sc-runtime-desktop/tests/bridge.rs:167:                        "TEST.UNEXPECTED_HOST",
+sc-runtime-desktop/tests/bridge.rs:243:            let expected = OpError::from_code(
+sc-runtime-desktop/tests/bridge.rs:244:                ErrorKind::Unavailable,
+sc-runtime-desktop/tests/bridge.rs:245:                "RUNTIME.LOCK_HELD",
+sc-runtime-desktop/tests/bridge.rs:260:            assert_eq!(error.code.as_str(), "RUNTIME.LOCK_HELD");
+sc-runtime-desktop/tests/bridge.rs:275:            let expected = startup_error(RuntimeError::stores_failed(
+sc-runtime-desktop/tests/bridge.rs:276:                "STORE.FAILED",
+sc-runtime-desktop/tests/bridge.rs:285:                        Err::<(), _>(RuntimeError::stores_failed(
+sc-runtime-desktop/tests/bridge.rs:286:                            "STORE.FAILED",
+sc-runtime-desktop/tests/bridge.rs:300:            assert_eq!(error.code.as_str(), "STORE.FAILED");
+sc-runtime-desktop/tests/bridge.rs:322:            assert_eq!(result["error"]["code"], "DAEMON.NOT_RUNNING");
+sc-runtime-desktop/tests/bridge.rs:361:            assert_eq!(invalid["error"]["code"], "INPUT.INVALID");
+sc-runtime-desktop/tests/bridge.rs:390:            assert_eq!(result["error"]["code"], "TRANSPORT.RESPONSE_DECODE");
+sc-runtime-desktop/tests/bridge.rs:417:            assert_eq!(error.code.as_str(), "DESKTOP.HOST_FAILED");
+sc-runtime-desktop/tests/bridge.rs:425:            assert_eq!(error.code.as_str(), "DESKTOP.HOST_FAILED");
+sc-runtime-desktop/tests/bridge.rs:452:                        Err(OpError::from_code(
+sc-runtime-desktop/tests/bridge.rs:453:                            ErrorKind::Internal,
+sc-runtime-desktop/tests/bridge.rs:454:                            "TEST.UNEXPECTED_HOST",
+sc-runtime-desktop/tests/bridge.rs:472:                        Err(error) => assert_eq!(error.code.as_str(), "TRANSPORT.RESPONSE_DECODE"),
+sc-runtime-desktop/tests/bridge.rs:500:                Err(OpError::from_code(
+sc-runtime-desktop/tests/bridge.rs:501:                    ErrorKind::Unavailable,
+sc-runtime-desktop/tests/bridge.rs:502:                    "TEST.HOST_FAILED",
+sc-runtime-desktop/tests/bridge.rs:516:            assert_eq!(error.code.as_str(), "TEST.HOST_FAILED");
+sc-runtime-desktop/tests/bridge.rs:543:            assert_eq!(error.code.as_str(), "DESKTOP.HOST_FAILED");
+sc-runtime-desktop/tests/bridge.rs:575:                Err(OpError::from_code(
+sc-runtime-desktop/tests/bridge.rs:576:                    ErrorKind::Unavailable,
+sc-runtime-desktop/tests/bridge.rs:577:                    "RUNTIME.LOCK_HELD",
