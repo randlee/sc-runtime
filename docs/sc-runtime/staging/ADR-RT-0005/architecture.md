@@ -1,7 +1,7 @@
 # Decision: Await application cleanup before releasing runtime ownership
 
 **Status:** Active  
-**Version:** 1.4.0  
+**Version:** 1.5.0  
 **Created:** 2026-09-19  
 **Last Updated:** 2026-12-27  
 **Owner:** Rand Lee  
@@ -222,7 +222,7 @@ REQ-RT-0007.
 | `InstanceFailed` | the instance root could not be prepared or `daemon.lock` could not be opened, and this is not lock contention | `RUNTIME.INSTANCE_FAILED` | `String` from the resolver or the I/O error | pass a directory the process can create as `TransportConfig::instance_root` |
 | `EndpointFailed` | endpoint resolution failed; no listener was bound | `RUNTIME.ENDPOINT_FAILED` | `String` from the resolver | use `uds:<path>` or `tcp:<socket-addr>`, or set `TransportConfig::tcp_port` when the platform default needs a port |
 | `BindFailed` | `sc-transport` could not bind the listener | `RUNTIME.BIND_FAILED` | `String` from the bind error | leave a live endpoint in place, or choose an address that is free |
-| `ServeFailed` | signal registration or serving failed, a fixture lifecycle failed, or the graceful-drain backstop expired | `RUNTIME.SERVE_FAILED` | `String` from the serve error | read the cause and start the daemon again |
+| `ServeFailed` | signal registration or serving failed, a fixture lifecycle failed | `RUNTIME.SERVE_FAILED` | `String` from the serve error | read the cause and start the daemon again |
 | `RouteConflict` | the project router already defines `GET /health`, `GET /openapi.json`, `GET /metrics`, or `/mcp` | `RUNTIME.ROUTE_CONFLICT` | the reserved path that collided | remove the reserved path from the project router |
 | `UiDirRelative` | `DaemonConfig.ui_dir` is a relative path; nothing was bound | `RUNTIME.UI_DIR_RELATIVE` | the path as given | give an absolute path; the composition root resolves it against its config file |
 | `HostEntryInvalid` | an entry of `DaemonConfig.allowed_hosts` cannot be parsed; nothing was bound (ADR-RT-0006) | `RUNTIME.HOST_ENTRY_INVALID` | the entry as given | give each allowed host as `host` or `host:port` |
@@ -234,3 +234,5 @@ The private shutdown-deadline test hook stays behind `cfg(test)` so tests can
 control expiry without adding an always-on production receiver and branches.
 This follows the Phase F owner ruling recorded in
 `~/.config/atm/share/run/rulings-hexide-e6c6c61.md` (sc-runtime F13).
+
+Amended 2026-12-27 (phase-m, version 1.5.0, decision D54: the `ServeFailed` row no longer lists graceful-drain backstop expiry; after drain expiry `run` returns `Ok(())`).

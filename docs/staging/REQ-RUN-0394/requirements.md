@@ -1,7 +1,7 @@
 ## REQ-RUN-0394: Published crates carry their own packaging metadata
 
 **Status:** Proposed
-**Version:** 0.5.0
+**Version:** 0.6.0
 **Created:** 2026-12-23
 **Last Updated:** 2026-12-27
 **Owner:** pyr
@@ -35,7 +35,7 @@ The six fields make each crate publishable to crates.io as it stands, and an
 independent version lets one crate release without the others. A README
 example compiled as a doctest documents the crate and cannot rot.
 
-Amended 2026-12-27 (phase-m, decisions D62 and D60): the extension modules take the sc-error release version, 0.2.1 (their `sc-error` floor stays `>=0.2.0`), and are written and tested in the randlee/sc-error repository.
+Amended 2026-12-27 (phase-m, decisions D62 and D60): the extension modules take the sc-error release version, 0.2.1 (inside randlee/sc-error they depend on `sc-error` through the workspace in lockstep at 0.2.1, D65; sc-runtime crates keep the `>=0.2.0` floor), and are written and tested in the randlee/sc-error repository.
 
 ### Success Criteria
 
@@ -59,3 +59,5 @@ Amended 2026-12-27 (phase-m, decisions D62 and D60): the extension modules take 
    document. For `sc-cron`, `sc-script`, `sc-storage`, `sc-runtime-db-sqlx`,
    `sc-invoke`, `monty-invoke` and `sc-runtime-desktop`,
    `cargo package --list -p <crate>` exits 0.
+
+Amended 2026-12-27 (phase-m, version 0.6.0, decision D65: in-repo lockstep dependency on `sc-error` 0.2.1).
