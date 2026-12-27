@@ -3778,16 +3778,16 @@ dependencies = [
 
 [[package]]
 name = "sc-error"
-version = "0.2.1"
-source = "git+https://github.com/randlee/sc-error?rev=da4f07e732b44b5468a03301fd6e7b87e64b212f#da4f07e732b44b5468a03301fd6e7b87e64b212f"
+version = "0.2.2"
+source = "git+https://github.com/randlee/sc-error?rev=34cb5b365290d15f14f3ce6de01484e1565631d1#34cb5b365290d15f14f3ce6de01484e1565631d1"
 dependencies = [
  "sc-error-macros",
 ]
 
 [[package]]
 name = "sc-error-http"
-version = "0.2.1"
-source = "git+https://github.com/randlee/sc-error?rev=da4f07e732b44b5468a03301fd6e7b87e64b212f#da4f07e732b44b5468a03301fd6e7b87e64b212f"
+version = "0.2.2"
+source = "git+https://github.com/randlee/sc-error?rev=34cb5b365290d15f14f3ce6de01484e1565631d1#34cb5b365290d15f14f3ce6de01484e1565631d1"
 dependencies = [
  "http",
  "sc-error",
@@ -3797,13 +3797,13 @@ dependencies = [
 
 [[package]]
 name = "sc-error-macros"
-version = "0.2.1"
-source = "git+https://github.com/randlee/sc-error?rev=da4f07e732b44b5468a03301fd6e7b87e64b212f#da4f07e732b44b5468a03301fd6e7b87e64b212f"
+version = "0.2.2"
+source = "git+https://github.com/randlee/sc-error?rev=34cb5b365290d15f14f3ce6de01484e1565631d1#34cb5b365290d15f14f3ce6de01484e1565631d1"
 
 [[package]]
 name = "sc-error-py"
-version = "0.2.1"
-source = "git+https://github.com/randlee/sc-error?rev=da4f07e732b44b5468a03301fd6e7b87e64b212f#da4f07e732b44b5468a03301fd6e7b87e64b212f"
+version = "0.2.2"
+source = "git+https://github.com/randlee/sc-error?rev=34cb5b365290d15f14f3ce6de01484e1565631d1#34cb5b365290d15f14f3ce6de01484e1565631d1"
 dependencies = [
  "pyo3",
  "sc-error",
@@ -6265,5 +6265,5 @@ checksum = "29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b"
 
 [[patch.unused]]
 name = "sc-error-cli"
-version = "0.2.1"
-source = "git+https://github.com/randlee/sc-error?rev=da4f07e732b44b5468a03301fd6e7b87e64b212f#da4f07e732b44b5468a03301fd6e7b87e64b212f"
+version = "0.2.2"
+source = "git+https://github.com/randlee/sc-error?rev=34cb5b365290d15f14f3ce6de01484e1565631d1#34cb5b365290d15f14f3ce6de01484e1565631d1"
