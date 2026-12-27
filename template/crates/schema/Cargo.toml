@@ -10,6 +10,9 @@ publish.workspace = true
 rust-version.workspace = true
 description = "Row types and the shared store trait for paired database engines."
 
+[lib]
+name = "schema"
+
 [dependencies]
 sc-error.workspace = true
 sc-storage.workspace = true
