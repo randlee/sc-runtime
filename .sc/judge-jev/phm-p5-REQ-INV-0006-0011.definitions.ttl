@@ -9,3 +9,4 @@ a:killed-inv-0006 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-IN
 a:processinvoker-inv-0006 a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:14> ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0006> .
 a:child-inv-0011 a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:51> ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0011> .
 a:error-message-inv-0011 a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:53> ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0011> .
+a:termination-path-inv-0006 a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:rev3:12> ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0006> .

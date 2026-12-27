@@ -162,7 +162,7 @@ Amended 2026-12-07: `argv[0]` is either an absolute path or a bare program name.
 ## REQ-INV-0006: A failed run returns an error of the right kind
 
 **Status:** Proposed
-**Version:** 0.4.0
+**Version:** 0.5.0
 **Created:** 2026-12-06
 **Last Updated:** 2026-12-27
 **Owner:** arch-ai
@@ -172,7 +172,7 @@ Amended 2026-12-07: `argv[0]` is either an absolute path or a bare program name.
 **MUST statements:**
 
 - When the child exits with a non-zero code, `invoke` MUST return `Exited { code }`.
-- When a signal terminates the child, `invoke` MUST return `Killed`.
+- When a signal that the termination path did not send terminates the child, `invoke` MUST return `Killed`.
 
 **MUST NOT statements:**
 
@@ -180,7 +180,7 @@ Amended 2026-12-07: `argv[0]` is either an absolute path or a bare program name.
 
 ### Rationale
 
-A failed run is a normal result with an error kind and message (phase-h PRD section 2, Panics and crashes). A crashing child process or Python interpreter cannot be told apart from a non-zero exit, so process failures are `Exited`; `Panicked` is reserved for Monty (REQ-MINV-0001). Amended 2026-12-27 (phase-m, D45): a child terminated by a signal is the `Killed` row of `InvokeError` (code `INVOKE.KILLED`, class `UNAVAILABLE`), and `Exited` always carries the exit code as a detail. Amended 2026-12-27 (phase-m, D48): this record keeps the error kind; the content of the error message moved to REQ-INV-0011.
+A failed run is a normal result with an error kind and message (phase-h PRD section 2, Panics and crashes). A crashing child process or Python interpreter cannot be told apart from a non-zero exit, so process failures are `Exited`; `Panicked` is reserved for Monty (REQ-MINV-0001). Amended 2026-12-27 (phase-m, D45): a child terminated by a signal is the `Killed` row of `InvokeError` (code `INVOKE.KILLED`, class `UNAVAILABLE`), and `Exited` always carries the exit code as a detail. Amended 2026-12-27 (phase-m, D48): this record keeps the error kind; the content of the error message moved to REQ-INV-0011. Amended 2026-12-27 (phase-m, D52): `Killed` applies only to a signal the termination path of REQ-INV-0007 did not send; after a timeout or cancel, `invoke` returns `TimedOut` or `Cancelled`.
 
 ### Success Criteria
 
