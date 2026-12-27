@@ -89,10 +89,8 @@ pub fn store_targets(config: &AppConfig, app: &AppName) -> Result<StoreTargets, 
 /// Returns the daemon stores error when either database cannot be opened.
 pub async fn open_stores(
     targets: StoreTargets,
-) -> Result<service::Stores, sc_runtime::RuntimeError> {
-    service::Stores::open(targets.sqlite, targets.remote)
-        .await
-        .map_err(map_store_open)
+) -> Result<service::Stores, sc_error::Error> {
+    service::Stores::open(targets.sqlite, targets.remote).await
 }
 
 #[cfg(feature = "scripts")]

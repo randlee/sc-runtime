@@ -2,10 +2,7 @@
 #![cfg(feature = "general-db")]
 
 use sc_runtime_db_sqlite::SharedDb;
-use sc_storage::{
-    Reader, StorageRow, StorageValue, Transactional, Tx, Writer, compat::StorageError,
-    compat::StorageErrorKind,
-};
+use sc_storage::{Reader, StorageRow, StorageValue, Transactional, Tx, Writer};
 
 #[derive(Debug, PartialEq)]
 struct Widget {
@@ -16,25 +13,19 @@ impl StorageRow for Widget {
     const TABLE: &'static str = "widgets";
     const COLUMNS: &'static [&'static str] = &["id", "name"];
     const KEY_COLUMNS: &'static [&'static str] = &["id"];
-    fn encode(&self) -> Result<Vec<StorageValue>, StorageError> {
+    fn encode(&self) -> Result<Vec<StorageValue>, sc_error::Error> {
         Ok(vec![
             StorageValue::Text(self.id.clone()),
             StorageValue::Text(self.name.clone()),
         ])
     }
-    fn decode(values: Vec<StorageValue>) -> Result<Self, StorageError> {
+    fn decode(values: Vec<StorageValue>) -> Result<Self, sc_error::Error> {
         match values.as_slice() {
             [StorageValue::Text(id), StorageValue::Text(name)] => Ok(Self {
                 id: id.clone(),
                 name: name.clone(),
             }),
-            _ => Err(sc_storage::compat::new(
-                StorageErrorKind::Other,
-                "TEST.ROW",
-                "bad widget row",
-                false,
-                "inspect widget",
-            )),
+            _ => Err(sc_storage::codes::other("bad widget row")),
         }
     }
 }
@@ -70,20 +61,15 @@ async fn application_database_preserves_rows_and_rolls_back_failed_transactions(
                     name: "rollback".into(),
                 })
                 .await?;
-                Err::<(), _>(sc_storage::compat::new(
-                    StorageErrorKind::Other,
-                    "TEST.ROLLBACK",
-                    "producer refused",
-                    false,
-                    "retry",
-                ))
+                Err::<(), _>(sc_storage::codes::other("producer refused"))
             })
         })
         .await
         .expect_err("producer failure");
-    use sc_storage::compat::AdapterError as _;
-    assert_eq!(error.kind(), StorageErrorKind::Other);
-    assert_eq!(error.adapter_code(), "TEST.ROLLBACK");
+    assert!(matches!(
+        sc_storage::StorageError::of(&error),
+        Some(sc_storage::StorageError::Other { .. })
+    ));
     assert!(
         <SharedDb as Reader<Widget>>::get(&db, &[StorageValue::Text("doomed".into())])
             .await

@@ -24,9 +24,6 @@ mod codes;
 /// Generated application name. cargo-generate fills this from `--name`.
 pub const APP_NAME: &str = "{{project-name}}";
 
-/// Stable code for argv that does not match a command.
-pub const CODE_USAGE: &str = "CLI.USAGE";
-
 /// Stable code when `daemon start` cannot exec the sibling daemon binary.
 pub const CODE_DAEMON_EXEC: &str = "DAEMON.EXEC_FAILED";
 
@@ -43,6 +40,8 @@ pub enum Command {
     },
     /// A report-only operation.
     Op(Operation),
+    /// Clap rendered help or version text.
+    Help { text: String, exit_code: u8 },
 }
 
 /// An HTTP operation prepared from its typed command-line arguments.
@@ -54,80 +53,53 @@ pub struct Operation {
     json: bool,
 }
 
-/// Structured parse failure. `--help` carries clap's rendered text.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ParseError {
-    /// Stable code. Usage failures use [`CODE_USAGE`].
-    pub code: &'static str,
-    /// What was wrong with the arguments.
-    pub cause: String,
-    /// How to recover.
-    pub recovery: &'static str,
-    /// Process status. Help exits 0. Usage exits 2.
-    pub exit_code: u8,
-    /// Rendered help or version text, when clap asked to display it.
-    pub help: Option<String>,
-}
-
-impl fmt::Display for ParseError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(&api_types::agent_line(
-            self.code,
-            &self.cause,
-            self.recovery,
-        ))
+sc_error::error_codes! {
+    classes {
+        USAGE = "The invocation violates the tool's usage contract.",
+        INVALID_INPUT = "The command line contains an invalid value.",
     }
+    pub enum ParseError;
+
+    UNKNOWN_COMMAND wire "CLI.USAGE"
+        => USAGE, Error, "invalid command line", "run with --help";
+    INVALID_ARGUMENT wire "INPUT.INVALID"
+        => INVALID_INPUT, Error, "invalid argument", "correct the invalid argument";
 }
 
 impl ParseError {
-    /// The request validation envelope for `--json`. Usage and help remain text.
-    #[must_use]
-    pub fn input_envelope(&self) -> Option<Envelope<Value>> {
-        (self.code == sc_command::codes::INPUT_INVALID.wire())
-            .then(|| Envelope::from(Err::<Value, _>(api_types::input_error(&self.cause))))
-    }
-
-    fn usage(cause: impl Into<String>) -> Self {
-        Self {
-            code: CODE_USAGE,
-            cause: cause.into(),
-            recovery: "run with --help",
-            exit_code: 2,
-            help: None,
-        }
-    }
-
-    fn from_clap(err: clap::Error) -> Self {
-        let help = matches!(
+    fn from_clap(err: clap::Error) -> Result<Command, sc_error::Error> {
+        if matches!(
             err.kind(),
             clap::error::ErrorKind::DisplayHelp | clap::error::ErrorKind::DisplayVersion
-        );
-        if help {
+        ) {
             let exit_code = u8::try_from(err.exit_code()).unwrap_or(0);
-            return Self {
-                code: CODE_USAGE,
-                cause: "help requested".to_owned(),
-                recovery: "see the command help",
+            return Ok(Command::Help {
+                text: err.to_string(),
                 exit_code,
-                help: Some(err.to_string()),
-            };
+            });
         }
-        if err.kind() == clap::error::ErrorKind::ValueValidation {
-            let cause = std::error::Error::source(&err)
+        let cause = if err.kind() == clap::error::ErrorKind::ValueValidation {
+            std::error::Error::source(&err)
                 .map(ToString::to_string)
-                .unwrap_or_else(|| err.to_string());
-            return Self {
-                code: sc_command::codes::INPUT_INVALID.wire(),
-                ..Self::usage(cause)
+                .unwrap_or_else(|| err.to_string())
+        } else {
+            err.to_string()
+                .lines()
+                .find(|line| !line.is_empty())
+                .unwrap_or("invalid arguments")
+                .to_owned()
+        };
+        let (base, hint): (sc_error::Error, &str) =
+            if err.kind() == clap::error::ErrorKind::ValueValidation {
+                (
+                    ParseError::InvalidArgument {}.into(),
+                    "correct the invalid argument",
+                )
+            } else {
+                (ParseError::UnknownCommand {}.into(), "run with --help")
             };
-        }
-        let cause = err
-            .to_string()
-            .lines()
-            .find(|line| !line.is_empty())
-            .unwrap_or("invalid arguments")
-            .to_owned();
-        Self::usage(cause)
+        let error = base.with_message(cause).with_hint(hint);
+        Err(error)
     }
 }
 
@@ -254,12 +226,14 @@ struct CliConfig {
 ///
 /// # Errors
 ///
-/// Returns [`ParseError`] with code [`CODE_USAGE`] when the arguments do not
-/// match a command.
-pub fn parse(args: &[String]) -> Result<Command, ParseError> {
-    let parsed =
-        CliArgs::try_parse_from(std::iter::once(APP_NAME.to_owned()).chain(args.iter().cloned()))
-            .map_err(ParseError::from_clap)?;
+/// Returns an `sc_error::Error` when the arguments do not match a command.
+pub fn parse(args: &[String]) -> Result<Command, sc_error::Error> {
+    let parsed = match CliArgs::try_parse_from(
+        std::iter::once(APP_NAME.to_owned()).chain(args.iter().cloned()),
+    ) {
+        Ok(parsed) => parsed,
+        Err(error) => return ParseError::from_clap(error),
+    };
     let (op, body) = match parsed.command {
         #[cfg(feature = "scripts")]
         CliCommand::Script { action } => action.request(),
@@ -297,9 +271,14 @@ pub fn parse(args: &[String]) -> Result<Command, ParseError> {
         },
     };
     Ok(Command::Op(Operation {
-        path: sc_command::op_path(op.as_str())
-            .ok_or_else(|| ParseError::usage("invalid operation name"))?,
-        body: body.map_err(|error| ParseError::usage(error.to_string()))?,
+        path: sc_command::op_path(op.as_str()).ok_or_else(|| {
+            let error: sc_error::Error = ParseError::UnknownCommand {}.into();
+            error.with_message("invalid operation name")
+        })?,
+        body: body.map_err(|serde_error| {
+            let error: sc_error::Error = ParseError::UnknownCommand {}.into();
+            error.with_message(serde_error.to_string())
+        })?,
         endpoint: parsed.endpoint,
         json: parsed.json,
     }))
@@ -313,7 +292,10 @@ pub fn parse(args: &[String]) -> Result<Command, ParseError> {
 #[must_use]
 pub fn map_transport(error: &sc_error::Error) -> sc_error::Error {
     let (endpoint, cause) = transport_fields(error);
-    let action = if matches!(TransportError::of(error), Some(TransportError::DaemonNotRunning { .. })) {
+    let action = if matches!(
+        TransportError::of(error),
+        Some(TransportError::DaemonNotRunning { .. })
+    ) {
         Some(format!("run {APP_NAME} daemon start"))
     } else {
         None
@@ -333,7 +315,9 @@ pub fn map_transport(error: &sc_error::Error) -> sc_error::Error {
         .with_field("cause", cause)
         .with_message(message);
     if let Some(action) = action {
-        mapped = mapped.with_field("action", action.clone()).with_hint(action);
+        mapped = mapped
+            .with_field("action", action.clone())
+            .with_hint(action);
     }
     mapped
 }
@@ -341,15 +325,29 @@ pub fn map_transport(error: &sc_error::Error) -> sc_error::Error {
 // REQ-RUN-0202/0203: both transport projections retain the same occurrence facts.
 fn transport_fields(error: &sc_error::Error) -> (Option<String>, String) {
     let fields = error.fields();
-    let text = |key| fields.details.iter().find_map(|(name, value)| {
-        if *name == key && let sc_error::Field::Text(text) = value { Some(text.as_str()) } else { None }
-    });
-    let endpoint = text("name").or_else(|| text("source")).or_else(|| text("endpoint"))
-        .map(str::to_owned).or_else(|| fields.details.iter().find_map(|(key, value)| {
-            (*key == "status").then(|| format!("http {}", value.to_json()))
-        }));
+    let text = |key| {
+        fields.details.iter().find_map(|(name, value)| {
+            if *name == key
+                && let sc_error::Field::Text(text) = value
+            {
+                Some(text.as_str())
+            } else {
+                None
+            }
+        })
+    };
+    let endpoint = text("name")
+        .or_else(|| text("source"))
+        .or_else(|| text("endpoint"))
+        .map(str::to_owned)
+        .or_else(|| {
+            fields.details.iter().find_map(|(key, value)| {
+                (*key == "status").then(|| format!("http {}", value.to_json()))
+            })
+        });
     let mut cause = text("detail").map(str::to_owned).unwrap_or_else(|| {
-        std::error::Error::source(error).map(ToString::to_string)
+        std::error::Error::source(error)
+            .map(ToString::to_string)
             .unwrap_or_else(|| fields.message.to_string())
     });
     if let Some(preview) = text("body_preview").filter(|preview| !preview.is_empty()) {
@@ -431,7 +429,11 @@ fn transport_report(error: &sc_error::Error, json: bool) -> (ExitCode, String) {
         };
         let line = format!("{}: {fact}", error.code());
         let recovery = error.fields().hints.join(" ");
-        if recovery.is_empty() || line.contains(&recovery) { line } else { format!("{line}; {recovery}") }
+        if recovery.is_empty() || line.contains(&recovery) {
+            line
+        } else {
+            format!("{line}; {recovery}")
+        }
     };
     (ExitCode::from(1), text)
 }
@@ -644,7 +646,9 @@ fn load_transport() -> Result<TransportConfig, sc_error::Error> {
     };
     match sc_config::load::<CliConfig>(config_name) {
         Ok(config) => Ok(config.transport),
-        Err(error) if error.code() == sc_config::codes::MISSING_DEFAULT => Ok(TransportConfig::default()),
+        Err(error) if error.code() == sc_config::codes::MISSING_DEFAULT => {
+            Ok(TransportConfig::default())
+        }
         Err(error) => Err(error),
     }
 }
@@ -660,20 +664,23 @@ mod tests {
     // REQ-RUN-0202: shared Error's Display alone omits the stable code.
     #[test]
     fn plain_transport_report_keeps_code_input_detail_and_recovery() {
-        let error = "invalid-endpoint".parse::<Endpoint>().expect_err("invalid endpoint");
+        let error = "invalid-endpoint"
+            .parse::<Endpoint>()
+            .expect_err("invalid endpoint");
         let (status, text) = transport_report(&error, false);
         assert_eq!(status, ExitCode::from(1));
-        assert_eq!(text, "TRANSPORT.INVALID_ENDPOINT: invalid-endpoint: endpoint must start with uds: or tcp:; Use uds:<path> or tcp:<socket-addr>.");
+        assert_eq!(
+            text,
+            "TRANSPORT.INVALID_ENDPOINT: invalid-endpoint: endpoint must start with uds: or tcp:; Use uds:<path> or tcp:<socket-addr>."
+        );
     }
 
     #[test]
     fn unknown_flag_uses_the_usage_code() {
         let err = parse(&["--nope".into()]).expect_err("flag");
-        assert_eq!(err.code, CODE_USAGE);
-        assert_eq!(err.exit_code, 2);
-        let text = err.to_string();
-        assert!(text.starts_with("CLI.USAGE "));
-        assert!(text.contains('—'));
+        assert_eq!(err.code().wire(), "CLI.USAGE");
+        assert_eq!(err.class().name(), "USAGE");
+        assert!(err.fields().hints.contains(&"run with --help".to_owned()));
     }
 
     #[test]
@@ -700,7 +707,10 @@ mod tests {
         assert_eq!(body["version"], "1");
         assert_eq!(body["error"]["code"], CODE_DAEMON_EXEC);
         assert_eq!(body["error"]["class"], "UNAVAILABLE");
-        assert_eq!(body["error"]["message"], codes::daemon_exec_failed().to_string());
+        assert_eq!(
+            body["error"]["message"],
+            codes::daemon_exec_failed().to_string()
+        );
         assert_eq!(body["error"]["hints"][0], DAEMON_EXEC_RECOVERY);
         assert_eq!(body["error"]["details"]["path"], path.display().to_string());
         let plain = DaemonExecError::missing(&path).report(false);

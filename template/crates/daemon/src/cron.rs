@@ -5,8 +5,8 @@ use std::sync::Arc;
 use api_types::{
     CronAdd, CronId, CronInvokeError, CronJob, CronList, CronOutput, CronSchedule, CronScheduleId,
 };
+use sc_cron::{Cron, CronApp, LogLevel, NewSchedule, Schedule};
 use sc_error::Error;
-use sc_cron::{Cron, CronApp, CronError, LogLevel, NewSchedule, Schedule};
 use sc_error::Error as InvokeError;
 use sc_invoke::{Env, Invoker, Invokers, Job, JobKind, codes};
 use sc_runtime_db_sqlite::SharedDb;
@@ -81,7 +81,7 @@ pub fn open(
     value: &Value,
     database: SharedDb,
     logger: sc_command::observability::SharedCanonicalLog,
-) -> Result<Scheduler, sc_runtime::RuntimeError> {
+) -> Result<Scheduler, sc_error::Error> {
     let config = if value.is_null() {
         Config::default()
     } else {
@@ -116,13 +116,9 @@ pub fn open(
     Ok(cron)
 }
 
-fn startup_failure(error: impl std::fmt::Display) -> sc_runtime::RuntimeError {
-    sc_runtime::RuntimeError::stores_failed(
-        "CRON.STARTUP",
-        error.to_string(),
-        "check the cron configuration and SQLite database, then restart the daemon",
-        None,
-    )
+fn startup_failure(error: impl std::fmt::Display) -> Error {
+    let cause = error.to_string();
+    crate::codes::cron_startup(&cause).with_message(cause)
 }
 
 /// The scheduler on the application's shared SQLite database.
@@ -142,42 +138,28 @@ pub(crate) async fn add(cron: Scheduler, request: CronAdd) -> Result<CronSchedul
             },
             input: request.input,
         })
-        .await
-        .map_err(map_error)?;
+        .await?;
     Ok(CronScheduleId { id: id.get() })
 }
 
 pub(crate) async fn list(cron: Scheduler, _: CronList) -> Result<Vec<CronSchedule>, Error> {
-    Ok(cron
-        .list()
-        .await
-        .map_err(map_error)?
-        .into_iter()
-        .map(schedule)
-        .collect())
+    Ok(cron.list().await?.into_iter().map(schedule).collect())
 }
 
 pub(crate) async fn remove(cron: Scheduler, request: CronId) -> Result<(), Error> {
-    cron.remove(&request.id.into()).await.map_err(map_error)
+    cron.remove(&request.id.into()).await
 }
 
 pub(crate) async fn enable(cron: Scheduler, request: CronId) -> Result<(), Error> {
-    cron.set_enabled(&request.id.into(), true)
-        .await
-        .map_err(map_error)
+    cron.set_enabled(&request.id.into(), true).await
 }
 
 pub(crate) async fn disable(cron: Scheduler, request: CronId) -> Result<(), Error> {
-    cron.set_enabled(&request.id.into(), false)
-        .await
-        .map_err(map_error)
+    cron.set_enabled(&request.id.into(), false).await
 }
 
 pub(crate) async fn trigger(cron: Scheduler, request: CronId) -> Result<CronOutput, Error> {
-    cron.trigger(&request.id.into())
-        .await
-        .map(CronOutput)
-        .map_err(map_error)
+    cron.trigger(&request.id.into()).await.map(CronOutput)
 }
 
 fn schedule(value: Schedule) -> CronSchedule {
@@ -213,36 +195,15 @@ fn schedule(value: Schedule) -> CronSchedule {
     }
 }
 
-fn map_error(error: CronError) -> Error {
-    match error {
-        CronError::InvalidCron(expression) => crate::codes::cron_invalid_cron(expression),
-        CronError::Invoke(error) => {
-            let message = error.to_string();
-            match error.code().wire() {
-                "INVOKE.INVALID_SPEC" | "INVOKE.UNKNOWN_KIND" => {
-                    crate::codes::cron_invalid_job(&message).with_message(message)
-                }
-                _ => crate::codes::cron_job_failed(&message).with_message(message),
-            }
-        }
-        CronError::NotFound(_) => crate::codes::cron_not_found(),
-        CronError::Storage(error) => {
-            let cause = error.to_string();
-            crate::codes::cron_storage(&cause).with_message(cause)
-        }
-        CronError::LimitReached { limit } => crate::codes::cron_limit_reached(limit),
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::{InvokeError, add, codes, list, open, trigger};
     use api_types::{CronAdd, CronId, CronList};
     use sc_command::observability::{CanonicalLog, SharedCanonicalLog};
     use sc_cron::CronApp;
+    use sc_error::Error as StorageError;
     use sc_observability_types::{LogEvent, ServiceName, v2};
     use sc_runtime_db_sqlite::{SharedDb, SqliteObservability, SqliteObservabilityEvent};
-    use sc_storage::compat::StorageError;
     use serde_json::{Value, json};
     use std::sync::{Arc, Mutex};
     use tower::ServiceExt;

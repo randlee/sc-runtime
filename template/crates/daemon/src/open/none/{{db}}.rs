@@ -36,7 +36,7 @@ pub fn store_targets(_config: &AppConfig, _app: &AppName) -> Result<StoreTargets
 /// layouts' daemon entry point.
 pub async fn open_stores(
     _targets: StoreTargets,
-) -> Result<service::Stores, sc_runtime::RuntimeError> {
+) -> Result<service::Stores, sc_error::Error> {
     Ok(service::Stores::open().await)
 }
 

@@ -115,40 +115,17 @@ pub struct Widget {
     pub name: WidgetName,
 }
 
-/// A widget name failed validation.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum WidgetNameError {
-    /// The name is empty or whitespace only.
-    Blank,
-    /// The name exceeds the byte limit.
-    TooLong,
-}
-
-impl fmt::Display for WidgetNameError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Blank => formatter.write_str("name is empty or only whitespace"),
-            Self::TooLong => write!(
-                formatter,
-                "widget name is longer than {MAX_WIDGET_NAME_LEN} bytes"
-            ),
-        }
+sc_error::error_codes! {
+    classes {
+        INVALID_INPUT = "The request or input is invalid; correct it before retrying.",
     }
-}
+    /// A widget name failed validation.
+    pub enum WidgetNameError;
 
-impl std::error::Error for WidgetNameError {}
-
-impl From<WidgetNameError> for sc_error::Error {
-    fn from(error: WidgetNameError) -> Self {
-        let cause = error.to_string();
-        let envelope = input_error(&cause);
-        match error {
-            WidgetNameError::Blank => envelope
-                .with_field("cause", cause)
-                .with_hint("send a non-empty name"),
-            WidgetNameError::TooLong => envelope,
-        }
-    }
+    BLANK wire "INPUT.INVALID"
+        => INVALID_INPUT, Error, "name is empty or only whitespace", "Send a non-empty name.";
+    TOO_LONG(max: usize) shares BLANK
+        => INVALID_INPUT, Error, "widget name is longer than {max} bytes", "Use a name no longer than the limit.";
 }
 
 /// Validated widget name. At most [`MAX_WIDGET_NAME_LEN`] bytes.
@@ -170,11 +147,11 @@ impl WidgetName {
     /// Rejects blank names and names over the byte limit. Serde and
     /// `TryFrom<String>` accept blank names so all request surfaces can
     /// return the same error from the service.
-    pub fn parse(raw: &str) -> Result<Self, WidgetNameError> {
+    pub fn parse(raw: &str) -> Result<Self, sc_error::Error> {
         if raw.trim().is_empty() {
-            return Err(WidgetNameError::Blank);
+            return Err(WidgetNameError::Blank {}.into());
         }
-        Self::try_from(raw.to_owned())
+        Ok(Self::try_from(raw.to_owned())?)
     }
 
     /// Returns the name text.
@@ -185,10 +162,10 @@ impl WidgetName {
 }
 
 impl std::str::FromStr for WidgetName {
-    type Err = WidgetNameError;
+    type Err = sc_error::Error;
 
     fn from_str(raw: &str) -> Result<Self, Self::Err> {
-        Self::try_from(raw.to_owned())
+        Ok(Self::try_from(raw.to_owned())?)
     }
 }
 
@@ -203,7 +180,9 @@ impl TryFrom<String> for WidgetName {
 
     fn try_from(value: String) -> Result<Self, Self::Error> {
         if value.len() > MAX_WIDGET_NAME_LEN {
-            return Err(WidgetNameError::TooLong);
+            return Err(WidgetNameError::TooLong {
+                max: MAX_WIDGET_NAME_LEN,
+            });
         }
         Ok(Self(value))
     }
@@ -301,19 +280,16 @@ mod tests {
 
     #[test]
     fn blank_name_retains_the_cause_and_recovery_hint() {
-        let error = sc_error::Error::from(WidgetNameError::Blank);
+        let error: sc_error::Error = WidgetNameError::Blank {}.into();
         let document: serde_json::Value = serde_json::from_str(&error.to_json()).unwrap();
-        assert_eq!(error.code(), sc_command::codes::INPUT_INVALID);
-        assert_eq!(
-            document["details"]["cause"],
-            WidgetNameError::Blank.to_string()
-        );
+        assert_eq!(error.code().wire(), "INPUT.INVALID");
+        assert_eq!(document["message"], "name is empty or only whitespace");
         assert!(
             error
                 .fields()
                 .hints
                 .iter()
-                .any(|hint| hint == "send a non-empty name")
+                .any(|hint| hint == "Send a non-empty name.")
         );
     }
 
@@ -348,8 +324,13 @@ mod tests {
             )
         );
         assert_eq!(
-            WidgetNameError::TooLong.to_string(),
-            format!("widget name is longer than {MAX_WIDGET_NAME_LEN} bytes")
+            WidgetNameError::of(&sc_error::Error::from(WidgetNameError::TooLong {
+                max: MAX_WIDGET_NAME_LEN
+            }))
+            .unwrap(),
+            WidgetNameError::TooLong {
+                max: MAX_WIDGET_NAME_LEN
+            }
         );
         assert_eq!(
             WidgetId::parse("").unwrap_err(),
@@ -369,10 +350,16 @@ mod tests {
 
     #[test]
     fn widget_name_validates_create_but_decodes_existing_names() {
-        assert_eq!(WidgetName::parse(" "), Err(WidgetNameError::Blank));
         assert_eq!(
-            WidgetName::parse(&"n".repeat(MAX_WIDGET_NAME_LEN + 1)),
-            Err(WidgetNameError::TooLong)
+            WidgetName::parse(" ").unwrap_err().code().wire(),
+            "INPUT.INVALID"
+        );
+        let error = WidgetName::parse(&"n".repeat(MAX_WIDGET_NAME_LEN + 1)).unwrap_err();
+        assert_eq!(
+            WidgetNameError::of(&error),
+            Some(WidgetNameError::TooLong {
+                max: MAX_WIDGET_NAME_LEN
+            })
         );
         assert_eq!(WidgetName::try_from(" ".to_owned()).unwrap().as_str(), " ");
         assert_eq!(

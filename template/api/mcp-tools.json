@@ -1,0 +1,74 @@
+[
+  {
+    "description": "Input to a script example.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "description": "Input to a script example.",
+      "properties": {
+        "name": {
+          "description": "Name used in the greeting.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "ScriptExampleReq",
+      "type": "object"
+    },
+    "name": "script_monty_example"
+  },
+  {
+    "description": "Body of `widget.create`.",
+    "inputSchema": {
+      "$defs": {
+        "WidgetName": {
+          "description": "Validated widget name. At most [`MAX_WIDGET_NAME_LEN`] bytes.",
+          "maxLength": 256,
+          "type": "string"
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "description": "Body of `widget.create`.",
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/WidgetName",
+          "description": "Caller-supplied widget name. Blank names are rejected by the service.\n\nNames longer than [`MAX_WIDGET_NAME_LEN`] bytes are rejected at this\ntype before the service runs."
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "CreateWidget",
+      "type": "object"
+    },
+    "name": "widget_create"
+  },
+  {
+    "description": "Body of `widget.get`.",
+    "inputSchema": {
+      "$defs": {
+        "WidgetId": {
+          "description": "Validated widget identifier.\n\nIds are 1 to [`MAX_WIDGET_ID_LEN`] ASCII letters, digits, hyphens, or\nunderscores. The store assigns 32 hex characters.",
+          "maxLength": 64,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "description": "Body of `widget.get`.",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/WidgetId",
+          "description": "Identifier returned by `widget.create`."
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "GetWidget",
+      "type": "object"
+    },
+    "name": "widget_get"
+  }
+]

@@ -44,10 +44,10 @@ impl Stores {
         rows.next_id = rows.next_id.saturating_add(1);
         let raw = format!("{:032x}", rows.next_id);
         let id = WidgetId::parse(&raw)
-            .map_err(|_| widget_error(codes::store_query, "the stored id is not a widget id"))?;
+            .map_err(|_| widget_error(api_types::input_error, "the stored id is not a widget id"))?;
         let stored_name = WidgetName::try_from(name.to_owned()).map_err(|_| {
             widget_error(
-                codes::store_query,
+                api_types::input_error,
                 "the stored name is longer than the widget name limit",
             )
         })?;
@@ -65,10 +65,10 @@ impl Stores {
             return Ok(None);
         };
         let id = WidgetId::parse(id)
-            .map_err(|_| widget_error(codes::store_query, "the stored id is not a widget id"))?;
+            .map_err(|_| widget_error(api_types::input_error, "the stored id is not a widget id"))?;
         let name = WidgetName::try_from(name.clone()).map_err(|_| {
             widget_error(
-                codes::store_query,
+                api_types::input_error,
                 "the stored name is longer than the widget name limit",
             )
         })?;

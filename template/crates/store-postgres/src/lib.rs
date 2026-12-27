@@ -61,17 +61,16 @@ impl Store {
 impl EngineStore for Store {
     fn open(
         cfg: &OpenConfig,
-    ) -> impl std::future::Future<Output = Result<Self, StoreError>> + Send {
+    ) -> impl std::future::Future<Output = Result<Self, sc_error::Error>> + Send {
         Self::connect(cfg)
     }
 
-    async fn read_rows(&self, table: &TableName) -> Result<Vec<RowRecord>, StoreError> {
+    async fn read_rows(&self, table: &TableName) -> Result<Vec<RowRecord>, sc_error::Error> {
         table.require_widgets()?;
         let limit = u64::try_from(schema::MAX_PAIRING_ROWS + 1).expect("pairing limit fits u64");
         let widgets =
             Reader::<WidgetRow>::select(&self.storage, &Query::new(Filter::all()).limit(limit))
-                .await
-                .map_err(StoreError::from)?;
+                .await?;
         schema::check_read_limit(&TableName::widgets(), widgets.len())?;
         widgets
             .into_iter()
@@ -79,7 +78,7 @@ impl EngineStore for Store {
             .collect()
     }
 
-    async fn write_rows(&self, table: &TableName, rows: &[RowRecord]) -> Result<(), StoreError> {
+    async fn write_rows(&self, table: &TableName, rows: &[RowRecord]) -> Result<(), sc_error::Error> {
         table.require_widgets()?;
         check_write_limit(rows)?;
         let widgets = rows
@@ -105,7 +104,6 @@ impl EngineStore for Store {
                 })
             })
             .await
-            .map_err(StoreError::from)
     }
 }
 
@@ -135,7 +133,7 @@ impl EngineStore for Store {
 /// Returns [`StoreCode::Connection`] when `url` is not a Postgres URL or a
 /// pool cannot be opened, [`StoreCode::Unavailable`] when the pool or engine is
 /// temporarily unavailable, and [`StoreCode::Migration`] when a migration fails.
-pub async fn open(config: &OpenConfig) -> Result<Store, StoreError> {
+pub async fn open(config: &OpenConfig) -> Result<Store, sc_error::Error> {
     Store::connect(config).await
 }
 
@@ -149,7 +147,7 @@ pub async fn open(config: &OpenConfig) -> Result<Store, StoreError> {
 /// Returns [`StoreCode::Query`] when the insert fails, [`StoreCode::Conflict`]
 /// when a constraint rejects it, and [`StoreCode::Unavailable`] when the pool
 /// or engine is temporarily unavailable.
-pub async fn insert_widget(store: &Store, name: &str) -> Result<WidgetRow, StoreError> {
+pub async fn insert_widget(store: &Store, name: &str) -> Result<WidgetRow, sc_error::Error> {
     store.insert_widget(name).await
 }
 
@@ -165,7 +163,7 @@ pub async fn insert_widget(store: &Store, name: &str) -> Result<WidgetRow, Store
 pub async fn get_widget(
     store: &Store,
     id: impl AsRef<str>,
-) -> Result<Option<WidgetRow>, StoreError> {
+) -> Result<Option<WidgetRow>, sc_error::Error> {
     store.get_widget(id).await
 }
 
@@ -174,10 +172,9 @@ pub async fn get_widget(
 /// # Errors
 ///
 /// Returns a mapped store error when the delete statement fails.
-pub async fn delete_widget(store: &Store, id: &str) -> Result<bool, StoreError> {
+pub async fn delete_widget(store: &Store, id: &str) -> Result<bool, sc_error::Error> {
     Writer::<WidgetRow>::delete(&store.storage, &[StorageValue::Text(id.to_owned())])
         .await
-        .map_err(StoreError::from)
 }
 
 /// Checks that the pool can run a statement.
@@ -186,15 +183,14 @@ pub async fn delete_widget(store: &Store, id: &str) -> Result<bool, StoreError> 
 ///
 /// Returns [`StoreCode::Query`] when the probe statement fails, and
 /// [`StoreCode::Unavailable`] when the pool times out.
-pub async fn probe(store: &Store) -> Result<(), StoreError> {
+pub async fn probe(store: &Store) -> Result<(), sc_error::Error> {
     Reader::<WidgetRow>::count(&store.storage, &Filter::all())
         .await
         .map(|_| ())
-        .map_err(StoreError::from)
 }
 
 impl Store {
-    fn require_postgres_url(url: &str) -> Result<(), StoreError> {
+    fn require_postgres_url(url: &str) -> Result<(), sc_error::Error> {
         if url.starts_with("postgres://") || url.starts_with("postgresql://") {
             Ok(())
         } else {
@@ -233,7 +229,7 @@ impl Store {
     /// times out, the pool is closed, the driver reports an I/O failure, or
     /// Postgres returns SQLSTATE `40001`, `40P01`, or `57P03`, and
     /// [`StoreCode::Migration`] when a migration fails.
-    async fn connect(config: &OpenConfig) -> Result<Store, StoreError> {
+    async fn connect(config: &OpenConfig) -> Result<Store, sc_error::Error> {
         let StoreTarget::PostgresUrl(url) = &config.target else {
             return Err(StoreError::new(
                 StoreCode::Connection,
@@ -279,14 +275,13 @@ impl Store {
     /// Returns [`StoreCode::Query`] when the insert fails, [`StoreCode::Conflict`]
     /// when a constraint rejects it, and [`StoreCode::Unavailable`] when the pool
     /// or engine is temporarily unavailable.
-    async fn insert_widget(&self, name: &str) -> Result<WidgetRow, StoreError> {
+    async fn insert_widget(&self, name: &str) -> Result<WidgetRow, sc_error::Error> {
         let row = WidgetRow {
             id: WidgetId::from_column(uuid::Uuid::new_v4().to_string()),
             name: name.to_owned(),
         };
         Writer::<WidgetRow>::insert(&self.storage, &row)
-            .await
-            .map_err(StoreError::from)?;
+            .await?;
         Ok(row)
     }
 
@@ -301,10 +296,9 @@ impl Store {
     /// [`StoreCode::Unavailable`] when the pool times out, the pool is closed,
     /// the driver reports an I/O failure, or Postgres returns SQLSTATE `40001`,
     /// `40P01`, or `57P03`.
-    async fn get_widget(&self, id: impl AsRef<str>) -> Result<Option<WidgetRow>, StoreError> {
+    async fn get_widget(&self, id: impl AsRef<str>) -> Result<Option<WidgetRow>, sc_error::Error> {
         Reader::<WidgetRow>::get(&self.storage, &[StorageValue::Text(id.as_ref().to_owned())])
             .await
-            .map_err(StoreError::from)
     }
 
     /// Counts widgets.
@@ -313,10 +307,9 @@ impl Store {
     ///
     /// Returns [`StoreCode::Query`] when the query fails.
     #[cfg(test)]
-    async fn count_widgets(&self) -> Result<u64, StoreError> {
+    async fn count_widgets(&self) -> Result<u64, sc_error::Error> {
         let count = Reader::<WidgetRow>::count(&self.storage, &Filter::all())
-            .await
-            .map_err(StoreError::from)?;
+            .await?;
         Ok(count)
     }
 }

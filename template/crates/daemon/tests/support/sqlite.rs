@@ -9,7 +9,7 @@ impl SqliteObservability for Observer {
     fn emit(
         &self,
         event: SqliteObservabilityEvent,
-    ) -> Result<(), sc_storage::compat::StorageError> {
+    ) -> Result<(), sc_error::Error> {
         self.0.lock().expect("observer").push(event);
         Ok(())
     }
