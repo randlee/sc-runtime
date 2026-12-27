@@ -1,5 +1,6 @@
 use super::*;
 use sc_runtime_db_sqlite::sync::{SqlReader, SqlWriter};
+use sc_storage::compat::AdapterError as _;
 use sc_storage::sync::{Reader, Transactional, Tx, Writer};
 use sc_storage::{Dir, Filter, Query};
 fn reader<T: StorageRow, R: Reader<T>>(r: &R, key: &[V], expected: u64) {
@@ -221,7 +222,7 @@ fn conflict_replays_closure_after_actual_rollback_with_finite_limit() {
     let error = Transactional::transaction(&db, |tx| {
         exhausted_calls += 1;
         Tx::insert(tx, &item("never-committed", None))?;
-        Err::<(), E>(E::new(
+        Err::<(), E>(sc_storage::compat::new(
             K::Conflict,
             "TEST.CONFLICT",
             "always conflict",
@@ -262,7 +263,7 @@ fn sql_reader_refuses_writes_with_returning_and_transaction_remains_usable() {
         ] {
             let error = SqlReader::query(tx, sql, &[]).unwrap_err();
             assert_eq!(error.kind(), K::Other);
-            assert_eq!(error.code(), "STO.INVALID");
+            assert_eq!(error.adapter_code(), "STO.INVALID");
             assert!(!error.retryable());
         }
         assert_eq!(
@@ -281,11 +282,13 @@ fn rejected_insert_rolls_back_its_trigger_effects_when_error_is_caught() {
     db.apply_schema("CREATE TABLE audit(message TEXT); CREATE TABLE text_keys(id TEXT PRIMARY KEY DEFAULT 'bad', body TEXT); CREATE TRIGGER ignore_item BEFORE INSERT ON items WHEN NEW.name='refused' BEGIN INSERT INTO audit VALUES('leaked'); SELECT RAISE(IGNORE); END;").unwrap();
     Transactional::transaction(&db, |tx| {
         assert_eq!(
-            Tx::insert(tx, &item("refused", None)).unwrap_err().code(),
+            Tx::insert(tx, &item("refused", None))
+                .unwrap_err()
+                .adapter_code(),
             "STO.INVALID"
         );
         assert_eq!(
-            Tx::insert(tx, &BadGenerated).unwrap_err().code(),
+            Tx::insert(tx, &BadGenerated).unwrap_err().adapter_code(),
             "STO.INVALID"
         );
         Tx::insert(tx, &item("accepted", None))?;

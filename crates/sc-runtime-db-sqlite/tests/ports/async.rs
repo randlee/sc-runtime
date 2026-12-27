@@ -1,5 +1,6 @@
 use super::*;
 use sc_runtime_db_sqlite::{SqlReader, SqlWriter};
+use sc_storage::compat::AdapterError as _;
 use sc_storage::{Dir, Filter, Query, Reader, Transactional, Tx, Writer};
 async fn reader<T: StorageRow, R: Reader<T>>(r: &R, key: &[V], expected: u64) {
     assert!(r.get(key).await.unwrap().is_some());
@@ -264,7 +265,7 @@ async fn conflict_replays_closure_after_actual_rollback_with_finite_limit() {
         exhausted_calls += 1;
         Box::pin(async move {
             Tx::insert(tx, &item("never-committed", None)).await?;
-            Err::<(), E>(E::new(
+            Err::<(), E>(sc_storage::compat::new(
                 K::Conflict,
                 "TEST.CONFLICT",
                 "always conflict",
@@ -314,7 +315,7 @@ async fn sql_reader_refuses_writes_with_returning_and_transaction_remains_usable
             ] {
                 let error = SqlReader::query(tx, sql, &[]).await.unwrap_err();
                 assert_eq!(error.kind(), K::Other);
-                assert_eq!(error.code(), "STO.INVALID");
+                assert_eq!(error.adapter_code(), "STO.INVALID");
                 assert!(!error.retryable());
             }
             assert_eq!(
@@ -339,11 +340,14 @@ async fn rejected_insert_rolls_back_its_trigger_effects_when_error_is_caught() {
                 Tx::insert(tx, &item("refused", None))
                     .await
                     .unwrap_err()
-                    .code(),
+                    .adapter_code(),
                 "STO.INVALID"
             );
             assert_eq!(
-                Tx::insert(tx, &BadGenerated).await.unwrap_err().code(),
+                Tx::insert(tx, &BadGenerated)
+                    .await
+                    .unwrap_err()
+                    .adapter_code(),
                 "STO.INVALID"
             );
             Tx::insert(tx, &item("accepted", None)).await?;

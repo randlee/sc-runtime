@@ -2,7 +2,9 @@
 use sc_runtime_db_sqlite::{
     SharedDb, SharedReadPoolConfig, SqliteObservability, SqliteObservabilityEvent,
 };
-use sc_storage::{StorageError as E, StorageErrorKind as K, StorageRow, StorageValue as V};
+use sc_storage::{
+    StorageRow, StorageValue as V, compat::StorageError as E, compat::StorageErrorKind as K,
+};
 use std::sync::Arc;
 #[derive(Debug, Clone, PartialEq)]
 struct Item {
@@ -68,7 +70,7 @@ impl StorageRow for Pair {
 }
 struct Observer;
 impl SqliteObservability for Observer {
-    fn emit(&self, _: SqliteObservabilityEvent) -> Result<(), sc_storage::StorageError> {
+    fn emit(&self, _: SqliteObservabilityEvent) -> Result<(), sc_storage::compat::StorageError> {
         Ok(())
     }
 }
@@ -91,7 +93,7 @@ fn item(name: &str, score: Option<i64>) -> Item {
     }
 }
 fn failure(kind: K, message: &str) -> E {
-    E::new(kind, "TEST", message, kind == K::Conflict, "inspect test")
+    sc_storage::compat::new(kind, "TEST", message, kind == K::Conflict, "inspect test")
 }
 #[cfg(feature = "async")]
 #[path = "ports/async.rs"]

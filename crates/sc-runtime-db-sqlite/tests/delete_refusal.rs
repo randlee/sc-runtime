@@ -2,7 +2,8 @@
 use sc_runtime_db_sqlite::{
     SharedDb, SharedReadPoolConfig, SqliteObservability, SqliteObservabilityEvent,
 };
-use sc_storage::{StorageError, StorageErrorKind, StorageValue, conformance::Item};
+use sc_storage::compat::AdapterError as _;
+use sc_storage::{StorageValue, compat::StorageError, compat::StorageErrorKind, conformance::Item};
 use std::{path::Path, sync::Arc};
 struct Observer;
 impl SqliteObservability for Observer {
@@ -51,7 +52,7 @@ fn assert_refusal(path: &Path, result: Result<bool, StorageError>) {
     );
     let error = result.unwrap_err();
     assert_eq!(error.kind(), StorageErrorKind::Constraint);
-    assert_eq!(error.code(), "DBSQ.SQLITE");
+    assert_eq!(error.adapter_code(), "DBSQ.SQLITE");
     assert!(!error.retryable());
 }
 #[cfg(feature = "async")]

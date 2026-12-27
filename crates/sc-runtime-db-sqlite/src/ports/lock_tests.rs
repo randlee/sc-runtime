@@ -1,5 +1,6 @@
 use crate::SharedDb;
-use sc_storage::{StorageError as E, StorageErrorKind as K};
+use sc_storage::compat::AdapterError as _;
+use sc_storage::{compat::StorageError as E, compat::StorageErrorKind as K};
 use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
 fn locked_database(busy: fn(i32) -> bool) -> (tempfile::TempDir, SharedDb, rusqlite::Connection) {
     let directory = tempfile::tempdir().unwrap();

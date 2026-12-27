@@ -1,6 +1,6 @@
 #![cfg(test)]
 //! Consumer-defined rows and native fixtures, compiled only in tests.
-use sc_storage::{StorageError, StorageRow, StorageValue as V};
+use sc_storage::{StorageRow, StorageValue as V, compat::StorageError};
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Scalar {
@@ -27,7 +27,7 @@ impl StorageRow for Scalar {
                 let label = match label {
                     V::Null => None,
                     V::Text(text) => Some(text),
-                    _ => return Err(StorageError::invalid("label")),
+                    _ => return Err(sc_storage::codes::invalid("label")),
                 };
                 Ok(Self {
                     id,
@@ -36,7 +36,7 @@ impl StorageRow for Scalar {
                     bytes,
                 })
             }
-            _ => Err(StorageError::invalid("scalar row")),
+            _ => Err(sc_storage::codes::invalid("scalar row")),
         }
     }
 }
@@ -60,7 +60,7 @@ impl StorageRow for Composite {
     fn decode(values: Vec<V>) -> Result<Self, StorageError> {
         match <[V; 3]>::try_from(values) {
             Ok([V::Integer(n), V::Text(value), V::Text(tenant)]) => Ok(Self { tenant, n, value }),
-            _ => Err(StorageError::invalid("composite row")),
+            _ => Err(sc_storage::codes::invalid("composite row")),
         }
     }
 }

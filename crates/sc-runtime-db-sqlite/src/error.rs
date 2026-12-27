@@ -1,23 +1,6 @@
 //! Classification copied from 2f3e118/49b09f4 and policy from fb0924c/f0cff44.
 use crate::constants::*;
-use sc_storage::{StorageError, StorageErrorKind as K};
-
-// Copied observability code asks for a message view. The storage boundary
-// formats the neutral error while retaining its code, recovery and source.
-pub(crate) trait UpstreamMessage {
-    fn message(&self) -> FormattedMessage<'_>;
-}
-pub(crate) struct FormattedMessage<'a>(&'a StorageError);
-impl FormattedMessage<'_> {
-    pub(crate) fn to_owned(&self) -> String {
-        self.0.to_string()
-    }
-}
-impl UpstreamMessage for StorageError {
-    fn message(&self) -> FormattedMessage<'_> {
-        FormattedMessage(self)
-    }
-}
+use sc_storage::{compat::StorageError, compat::StorageErrorKind as K};
 
 // The copied native budget validator uses its upstream constructor spelling;
 // the storage boundary owns the corresponding backend-neutral error policy.
@@ -26,7 +9,7 @@ pub(crate) trait UpstreamValidation {
 }
 impl UpstreamValidation for StorageError {
     fn validation(message: impl Into<String>) -> Self {
-        StorageError::invalid(message)
+        sc_storage::codes::invalid(message.into())
     }
 }
 
@@ -64,7 +47,7 @@ pub(crate) fn failure(kind: K, code: &'static str, message: impl Into<String>) -
         }
         _ => "Inspect the source error and correct the SQLite operation before retrying.",
     };
-    StorageError::new(
+    sc_storage::compat::new(
         kind,
         code,
         message,
@@ -161,11 +144,12 @@ pub(crate) fn closed() -> StorageError {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use sc_storage::compat::AdapterError as _;
     use std::error::Error;
 
     fn assert_native(error: StorageError, kind: K, native_code: i32) {
         assert_eq!(error.kind(), kind);
-        assert_eq!(error.code(), CODE_SQLITE);
+        assert_eq!(error.adapter_code(), CODE_SQLITE);
         assert_eq!(error.retryable(), kind == K::Conflict);
         let source = error
             .source()
@@ -257,7 +241,7 @@ mod tests {
         assert!(matches!(error, rusqlite::Error::SqlInputError { .. }));
         let error = prepare_error(error);
         assert_eq!(error.kind(), K::Other);
-        assert_eq!(error.code(), CODE_SQLITE);
+        assert_eq!(error.adapter_code(), CODE_SQLITE);
         assert!(!error.retryable());
         match error
             .source()
@@ -357,7 +341,7 @@ mod tests {
             .execute(&connection)
             .expect_err("invalid UTF-8 is refused");
         assert_eq!(error.kind(), K::SchemaMismatch);
-        assert_eq!(error.code(), CODE_SQLITE);
+        assert_eq!(error.adapter_code(), CODE_SQLITE);
         assert!(!error.retryable());
         assert!(
             error

@@ -3,7 +3,8 @@
 use sc_runtime_db_sqlite::{
     SharedDb, SharedReadPoolConfig, SqliteObservability, SqliteObservabilityEvent,
 };
-use sc_storage::{StorageError, StorageErrorKind};
+use sc_storage::compat::AdapterError as _;
+use sc_storage::{compat::StorageError, compat::StorageErrorKind};
 use std::error::Error;
 use std::sync::Arc;
 
@@ -24,7 +25,7 @@ fn opening_an_existing_directory_has_a_typed_open_error() {
     )
     .unwrap_err();
     assert_eq!(error.kind(), StorageErrorKind::Other);
-    assert_eq!(error.code(), "DBSQ.OPEN");
+    assert_eq!(error.adapter_code(), "DBSQ.OPEN");
     assert!(!error.retryable());
     assert!(error.source().unwrap().is::<rusqlite::Error>());
 }
@@ -47,7 +48,7 @@ mod operations {
         fn decode(values: Vec<StorageValue>) -> Result<Self, StorageError> {
             match values.as_slice() {
                 [StorageValue::Integer(id)] => Ok(Self(*id)),
-                _ => Err(StorageError::new(
+                _ => Err(sc_storage::compat::new(
                     StorageErrorKind::SchemaMismatch,
                     "TEST.ROW",
                     "one integer required",
@@ -75,7 +76,7 @@ mod operations {
     }
     fn assert_native(error: StorageError, kind: StorageErrorKind) {
         assert_eq!(error.kind(), kind);
-        assert_eq!(error.code(), "DBSQ.SQLITE");
+        assert_eq!(error.adapter_code(), "DBSQ.SQLITE");
         assert!(!error.retryable());
         assert!(error.source().unwrap().is::<rusqlite::Error>());
     }
@@ -175,7 +176,7 @@ mod operations {
         .unwrap();
         let error = native_result(db.upsert(&Probe(1))).await.unwrap_err();
         assert_eq!(error.kind(), StorageErrorKind::SchemaMismatch);
-        assert_eq!(error.code(), "DBSQ.SQLITE");
+        assert_eq!(error.adapter_code(), "DBSQ.SQLITE");
         assert!(!error.retryable());
         for error in [
             native_result(<SharedDb as Reader<Probe>>::select(
@@ -190,7 +191,7 @@ mod operations {
                 .unwrap_err(),
         ] {
             assert_eq!(error.kind(), StorageErrorKind::SchemaMismatch);
-            assert_eq!(error.code(), "DBSQ.SQLITE");
+            assert_eq!(error.adapter_code(), "DBSQ.SQLITE");
             assert!(!error.retryable());
             assert!(error.source().unwrap().is::<rusqlite::Error>());
         }

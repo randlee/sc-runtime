@@ -1,4 +1,4 @@
-use sc_storage::{StorageError as E, StorageErrorKind as K};
+use sc_storage::{compat::StorageError as E, compat::StorageErrorKind as K};
 pub(crate) fn driver(e: sqlx::Error, conflicts: &[&str]) -> E {
     let code = e
         .as_database_error()
@@ -22,7 +22,7 @@ pub(crate) fn driver(e: sqlx::Error, conflicts: &[&str]) -> E {
         _ if unavailable => K::Unavailable,
         _ => K::Other,
     };
-    E::new(
+    sc_storage::compat::new(
         kind,
         "STO.SQLX",
         e.to_string(),
@@ -33,17 +33,18 @@ pub(crate) fn driver(e: sqlx::Error, conflicts: &[&str]) -> E {
 
 #[cfg(test)]
 mod tests {
+    use sc_storage::compat::AdapterError as _;
     #[test]
     fn pool_timeout_is_retryable() {
         let error = super::driver(sqlx::Error::PoolTimedOut, &[]);
-        assert_eq!(error.kind(), sc_storage::StorageErrorKind::Timeout);
+        assert_eq!(error.kind(), sc_storage::compat::StorageErrorKind::Timeout);
         assert!(error.retryable());
     }
 
     #[test]
     fn closed_pool_is_closed_and_not_retryable() {
         let error = super::driver(sqlx::Error::PoolClosed, &[]);
-        assert_eq!(error.kind(), sc_storage::StorageErrorKind::Closed);
+        assert_eq!(error.kind(), sc_storage::compat::StorageErrorKind::Closed);
         assert!(!error.retryable());
     }
 
@@ -90,7 +91,7 @@ mod tests {
             let error = super::driver(sqlx::Error::from(CodedError(code)), &[]);
             assert_eq!(
                 error.kind(),
-                sc_storage::StorageErrorKind::Unavailable,
+                sc_storage::compat::StorageErrorKind::Unavailable,
                 "{code}"
             );
             assert!(error.retryable(), "{code}");
@@ -108,7 +109,7 @@ mod tests {
             );
             assert_eq!(
                 error.kind(),
-                sc_storage::StorageErrorKind::Conflict,
+                sc_storage::compat::StorageErrorKind::Conflict,
                 "{code}"
             );
             assert!(error.retryable(), "{code}");

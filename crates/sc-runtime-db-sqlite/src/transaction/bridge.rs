@@ -5,7 +5,7 @@ use crate::SharedDb;
 use crate::error::closed;
 #[cfg(feature = "sync")]
 use crate::reply::{ReplySlot, Sender};
-use sc_storage::{StorageError, StorageErrorKind};
+use sc_storage::{compat::StorageError, compat::StorageErrorKind};
 use std::sync::{Arc, OnceLock};
 #[cfg(feature = "sync")]
 use std::{sync::mpsc as std_mpsc, time::Instant};
@@ -228,6 +228,7 @@ fn deadline() -> StorageError {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use sc_storage::compat::AdapterError as _;
     #[test]
     fn blocking_context_explains_the_required_caller_thread() {
         let db = database();
@@ -237,7 +238,7 @@ mod tests {
             .unwrap()
             .join()
             .unwrap();
-        assert_eq!(error.code(), "DBSQ.BLOCKING_CONTEXT");
+        assert_eq!(error.adapter_code(), "DBSQ.BLOCKING_CONTEXT");
         assert!(error.recovery().contains("separate native caller thread"));
         assert!(!error.recovery().contains("source error"));
     }
@@ -286,7 +287,10 @@ mod tests {
                 assert_eq!(count, i64::from(!veto));
             });
             if veto {
-                assert_eq!(result.unwrap_err().code(), crate::constants::CODE_COMMIT);
+                assert_eq!(
+                    result.unwrap_err().adapter_code(),
+                    crate::constants::CODE_COMMIT
+                );
             } else {
                 result.unwrap();
             }

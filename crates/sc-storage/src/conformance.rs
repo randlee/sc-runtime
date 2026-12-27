@@ -1,6 +1,7 @@
 //! Shared engine-neutral adapter fixtures and acceptance cases.
 //! Factories supply empty stores and create their own engine-specific schema.
-use crate::{Filter, StorageError as E, StorageErrorKind as K, StorageRow, StorageValue as V};
+use crate::{Filter, StorageRow, StorageValue as V, codes};
+use sc_error::Error as E;
 use sc_lint_attributes::sc_lint as sc_record;
 #[derive(Clone, Debug, PartialEq)]
 #[sc_record(record("REQ-STO-0006"))]
@@ -28,7 +29,7 @@ impl StorageRow for Item {
                 let score = match score {
                     V::Null => None,
                     V::Integer(x) => Some(x),
-                    _ => return Err(E::invalid("bad score")),
+                    _ => return Err(codes::invalid("bad score")),
                 };
                 Ok(Self {
                     id,
@@ -37,7 +38,7 @@ impl StorageRow for Item {
                     ratio,
                 })
             }
-            _ => Err(E::invalid("bad item")),
+            _ => Err(codes::invalid("bad item")),
         }
     }
 }
@@ -66,7 +67,7 @@ impl StorageRow for Pair {
                 sequence,
                 payload,
             }),
-            _ => Err(E::invalid("bad pair")),
+            _ => Err(codes::invalid("bad pair")),
         }
     }
 }
@@ -87,7 +88,7 @@ impl StorageRow for Generated {
     fn decode(v: Vec<V>) -> Result<Self, E> {
         match <Vec<V> as TryInto<[V; 2]>>::try_into(v) {
             Ok([V::Integer(id), V::Text(label)]) => Ok(Self { id, label }),
-            _ => Err(E::invalid("bad generated row")),
+            _ => Err(codes::invalid("bad generated row")),
         }
     }
 }
@@ -130,13 +131,7 @@ pub(crate) fn bytewise_pairs() -> Vec<Pair> {
         .collect()
 }
 pub(crate) fn conflict() -> E {
-    E::new(
-        K::Conflict,
-        "STO.TEST_CONFLICT",
-        "controlled write conflict",
-        true,
-        "Retry the transaction.",
-    )
+    codes::write_conflict("controlled write conflict")
 }
 pub(crate) fn cases() -> Vec<(Filter, Vec<i64>)> {
     vec![
@@ -289,7 +284,7 @@ macro_rules! conformance_suite {
         assert!(matches!(generated.as_slice(), [V::Integer(_)]));
         let stored = Reader::<Generated>::get(&store, &generated)
             $($wait)*?
-            .ok_or_else(|| E::invalid("inserted generated row missing"))?;
+            .ok_or_else(|| codes::invalid("inserted generated row missing"))?;
         assert_eq!(vec![V::Integer(stored.id)], generated);
         assert_eq!(stored.label, g.label);
         assert!(Writer::<Item>::delete(&store, &[V::Integer(1)])$($wait)*?);
@@ -328,7 +323,7 @@ macro_rules! conformance_suite {
                 let mut row = tx
                     .get::<Item>(&[V::Integer(1)])
                     $($wait)*?
-                    .ok_or_else(|| E::invalid("tx read missing"))?;
+                    .ok_or_else(|| codes::invalid("tx read missing"))?;
                 row.label = "tx updated".into();
                 tx.upsert(&row)$($wait)*?;
                 assert_eq!(
@@ -352,14 +347,14 @@ macro_rules! conformance_suite {
                 let mut p = pair();
                 p.sequence = 10;
                 tx.insert(&p)$($wait)*?;
-                Err(E::invalid("producer failed"))
+                Err(codes::invalid("producer failed"))
             })
         })
         $($wait)*;
         let rollback = rollback.unwrap_err();
-        assert_eq!(rollback.kind(), K::Other);
-        assert_eq!(rollback.code(), "STO.INVALID");
-        assert!(!rollback.retryable());
+        assert_eq!(rollback.class(), codes::INVALID_INPUT);
+        assert_eq!(rollback.code().wire(), "STO.INVALID");
+        assert!(!StorageError::of(&rollback).unwrap().retryable());
         assert!(
             Reader::<Item>::get(&store, &[V::Integer(2)])
                 $($wait)*?
@@ -400,6 +395,17 @@ macro_rules! conformance_suite {
         $($wait)*?;
         assert_eq!(calls.load(std::sync::atomic::Ordering::SeqCst), 2);
         assert_eq!(Reader::<Item>::count(&store, &Filter::all())$($wait)*?, 1);
+
+        // REQ-STO-0113: inspect the error returned after the adapter exhausts retries.
+        let exhausted: Result<(), E> = Transactional::transaction(&store, |_| {
+            producer!({ Err(conflict()) })
+        })$($wait)*;
+        let error = exhausted.unwrap_err();
+        assert_eq!(error.code(), codes::WRITE_CONFLICT);
+        assert_eq!(error.class(), codes::CONFLICT);
+        let variant = StorageError::of(&error).unwrap();
+        assert!(matches!(variant, StorageError::WriteConflict { .. }));
+        assert!(variant.retryable());
         Ok(())
     }
     /// Runs the writer, key-shape, predicate, paging and transaction acceptance cases.

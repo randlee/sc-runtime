@@ -1,5 +1,6 @@
 #![cfg(test)]
 use super::*;
+use sc_storage::compat::AdapterError as _;
 use sc_storage::{Filter, Query, Reader, Transactional, Writer};
 use std::sync::atomic::AtomicBool;
 #[derive(Clone, Default)]
@@ -46,7 +47,7 @@ impl Transactional for FaultStore {
             + Send,
     {
         if self.fail_transaction.swap(false, Ordering::SeqCst) {
-            return Err(StorageError::new(
+            return Err(sc_storage::compat::new(
                 StorageErrorKind::Other,
                 "TEST.RESULT_WRITE",
                 "controlled result transaction failure",
@@ -66,7 +67,7 @@ async fn result_write_failure_still_delivers_original_success_and_failure() {
         for spec in ["ok", "fail"] {
             let id = cron.add(new(spec, spec)).await.unwrap();
             store.fail_transaction.store(true, Ordering::SeqCst);
-            assert!(matches!(cron.trigger(&id).await, Err(CronError::Storage(e)) if e.code() == "TEST.RESULT_WRITE"));
+            assert!(matches!(cron.trigger(&id).await, Err(CronError::Storage(e)) if e.adapter_code() == "TEST.RESULT_WRITE"));
             r.started.recv().await.unwrap(); let (seen, result) = r.results.recv().await.unwrap();
             assert_eq!(seen, id.0);
             if spec == "ok" { assert_eq!(result.unwrap(), vec![serde_json::json!({"ok": true})]); }

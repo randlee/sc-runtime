@@ -1,5 +1,5 @@
 include!("copied/observability.rs");
-use sc_storage::StorageError;
+use sc_storage::compat::StorageError;
 
 #[derive(Debug, Clone)]
 pub struct SqliteObservabilityEvent {

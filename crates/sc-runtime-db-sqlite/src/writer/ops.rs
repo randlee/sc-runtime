@@ -5,7 +5,9 @@ use crate::{
     error::{prepare_error, writer_error},
 };
 use rusqlite::{Connection, params_from_iter};
-use sc_storage::{Filter, StorageError, StorageErrorKind, StorageRow, StorageValue};
+use sc_storage::{
+    Filter, StorageRow, StorageValue, compat::StorageError, compat::StorageErrorKind,
+};
 
 #[derive(Clone)]
 pub(crate) struct RowType {
@@ -158,7 +160,7 @@ impl ReadOp {
             if error.sqlite_error_code()
                 == Some(rusqlite::ErrorCode::AuthorizationForStatementDenied)
             {
-                StorageError::invalid(
+                sc_storage::codes::invalid(
                     "raw SQL refuses transaction, savepoint, attach and detach statements, \
                      pragmas with an argument (writes, table_info(x)) and pragma_*() table functions",
                 )
@@ -167,7 +169,7 @@ impl ReadOp {
             }
         })?;
         if self.readonly && !statement.readonly() {
-            return Err(StorageError::invalid(
+            return Err(sc_storage::codes::invalid(
                 "SqlReader requires a read-only statement",
             ));
         }
@@ -219,7 +221,7 @@ pub(crate) fn execute(
 ) -> Result<WriteOpResult, StorageError> {
     let changed = op.execute(connection)?;
     if matches!(op, WriteOp::Write { .. }) && changed != 1 {
-        return Err(StorageError::new(
+        return Err(sc_storage::compat::new(
             StorageErrorKind::Constraint,
             crate::constants::CODE_SQLITE,
             "row was not stored; its unique key conflicts under a different comparison",
@@ -251,7 +253,7 @@ fn delete(
             .and_then(|mut statement| statement.exists(params_from_iter(params)))
             .map_err(writer_error)?;
         if remains {
-            return Err(StorageError::new(
+            return Err(sc_storage::compat::new(
                 StorageErrorKind::Constraint,
                 crate::constants::CODE_SQLITE,
                 "row was not deleted; its full key still exists",
@@ -271,6 +273,7 @@ fn panic_operation_for_test() -> ! {
 
 #[cfg(test)]
 mod read_only_test {
+    use sc_storage::compat::AdapterError as _;
     #[test]
     fn raw_reader_refuses_delete_returning_without_changing_rows() {
         let connection = rusqlite::Connection::open_in_memory().unwrap();
@@ -280,8 +283,8 @@ mod read_only_test {
         let op =
             super::ReadOp::raw("DELETE FROM items RETURNING id".into(), vec![]).read_only(true);
         let error = op.execute(&connection).unwrap_err();
-        assert_eq!(error.kind(), sc_storage::StorageErrorKind::Other);
-        assert_eq!(error.code(), "STO.INVALID");
+        assert_eq!(error.kind(), sc_storage::compat::StorageErrorKind::Other);
+        assert_eq!(error.adapter_code(), "STO.INVALID");
         assert!(!error.retryable());
         assert_eq!(
             connection

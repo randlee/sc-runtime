@@ -1,7 +1,7 @@
 use sc_cron::{Clock, Cron, CronApp, CronError, NewSchedule, Schedule, Timestamp};
 use sc_error::Error as InvokeError;
 use sc_invoke::{Env, Invoker, Invokers, Job, JobKind, Output, codes};
-use sc_storage::StorageError;
+use sc_storage::compat::StorageError;
 use std::{sync::Arc, time::Duration};
 use tokio_util::sync::CancellationToken;
 

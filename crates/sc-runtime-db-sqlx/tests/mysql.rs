@@ -189,7 +189,7 @@ async fn raw_null_parameter_round_trips_through_mysql_text() {
 #[tokio::test]
 async fn transaction_uses_serializable_isolation() {
     use sc_storage::conformance::Item;
-    use sc_storage::{StorageError, StorageRow, StorageValue as V, Transactional, Tx};
+    use sc_storage::{StorageRow, StorageValue as V, Transactional, Tx, compat::StorageError};
     struct Isolation(String);
     impl StorageRow for Isolation {
         const TABLE: &'static str = "isolation_probe";
@@ -201,8 +201,8 @@ async fn transaction_uses_serializable_isolation() {
         fn decode(values: Vec<V>) -> Result<Self, StorageError> {
             match values.as_slice() {
                 [V::Integer(1), V::Text(level)] => Ok(Self(level.clone())),
-                _ => Err(StorageError::new(
-                    sc_storage::StorageErrorKind::Other,
+                _ => Err(sc_storage::compat::new(
+                    sc_storage::compat::StorageErrorKind::Other,
                     "TEST.ISOLATION",
                     "invalid isolation row",
                     false,

@@ -3,7 +3,7 @@
 use sc_runtime_db_sqlite::{
     SharedDb, SharedReadPoolConfig, SqliteObservability, SqliteObservabilityEvent,
 };
-use sc_storage::StorageError;
+use sc_storage::compat::StorageError;
 use std::sync::Arc;
 
 struct Observer;
@@ -41,8 +41,8 @@ mod storage {
         fn decode(values: Vec<StorageValue>) -> Result<Self, StorageError> {
             match values.as_slice() {
                 [StorageValue::Integer(id)] => Ok(Self(*id)),
-                _ => Err(StorageError::new(
-                    sc_storage::StorageErrorKind::Other,
+                _ => Err(sc_storage::compat::new(
+                    sc_storage::compat::StorageErrorKind::Other,
                     "TEST.ROW",
                     "expected one integer",
                     false,

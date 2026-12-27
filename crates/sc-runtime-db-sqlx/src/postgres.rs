@@ -2,8 +2,8 @@
 
 use futures_util::future::BoxFuture;
 use sc_storage::{
-    Dir, Filter, Op, Query, Reader, StorageError as E, StorageRow, StorageValue as V,
-    Transactional, Tx, Writer,
+    Dir, Filter, Op, Query, Reader, StorageRow, StorageValue as V, Transactional, Tx, Writer,
+    compat::StorageError as E,
 };
 use sqlx::postgres::{PgArgumentBuffer, PgTypeInfo, types::Oid};
 use sqlx::{PgConnection, PgPool, Postgres, Row, ValueRef, encode::IsNull, error::BoxDynError};
@@ -120,8 +120,8 @@ mod sql_text_tests {
                     id: *id,
                     label: label.clone(),
                 }),
-                _ => Err(E::new(
-                    sc_storage::StorageErrorKind::Other,
+                _ => Err(sc_storage::compat::new(
+                    sc_storage::compat::StorageErrorKind::Other,
                     "TEST.SQL_ROW",
                     "invalid SQL test row",
                     false,

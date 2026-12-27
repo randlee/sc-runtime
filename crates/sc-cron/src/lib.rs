@@ -3,7 +3,7 @@ use sc_error::Error as InvokeError;
 use sc_invoke::{Env, Invokers, Job, Output, codes};
 use sc_observability_types::Level::{Error, Info};
 use sc_storage::{Filter, Query, Transactional, Tx, Writer};
-use sc_storage::{StorageError, StorageErrorKind, StorageRow, StorageValue};
+use sc_storage::{StorageRow, StorageValue, compat::StorageError, compat::StorageErrorKind};
 use serde::{Deserialize, Serialize};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
@@ -116,11 +116,6 @@ impl From<StorageError> for CronError {
         Self::Storage(e)
     }
 }
-impl From<InvokeError> for CronError {
-    fn from(e: InvokeError) -> Self {
-        Self::Invoke(e)
-    }
-}
 impl StorageRow for Schedule {
     const TABLE: &'static str = "sc_cron_schedules";
     const COLUMNS: &'static [&'static str] = &["id", "name", "body"];
@@ -153,7 +148,7 @@ impl StorageRow for Schedule {
     }
 }
 fn codec_error(e: impl std::fmt::Display) -> StorageError {
-    StorageError::new(
+    sc_storage::compat::new(
         StorageErrorKind::SchemaMismatch,
         "CRON.ROW",
         e.to_string(),
@@ -270,12 +265,14 @@ impl<S: Writer<Schedule> + Transactional + 'static> Cron<S> {
         let invoker = self
             .invokers
             .get(&new.job.kind)
-            .ok_or_else(|| codes::unknown_kind(new.job.kind.as_str()))?;
-        invoker.validate(&new.job.spec)?;
+            .ok_or_else(|| CronError::Invoke(codes::unknown_kind(new.job.kind.as_str())))?;
+        invoker.validate(&new.job.spec).map_err(CronError::Invoke)?;
         if !(std::time::Duration::from_millis(1)..=std::time::Duration::from_secs(86400))
             .contains(&new.job.timeout)
         {
-            return Err(codes::invalid_spec("Timeout must be 1 ms through 24 h").into());
+            return Err(CronError::Invoke(codes::invalid_spec(
+                "Timeout must be 1 ms through 24 h",
+            )));
         }
         let next_due_at = due_after(&cron, self.clock.now());
         let limit = self.max_schedules;
