@@ -20,7 +20,7 @@ use crate::error::TransportError;
 ///
 /// ```no_run
 /// # #[tokio::main]
-/// # async fn main() -> Result<(), sc_transport::TransportError> {
+/// # async fn main() -> Result<(), sc_error::Error> {
 /// let endpoint = "tcp:127.0.0.1:9".parse()?;
 /// let client = sc_transport::Client::new(endpoint)?;
 /// #[derive(serde::Deserialize)]
@@ -54,7 +54,7 @@ impl Client {
     ///
     /// Returns [`TransportError::Request`] when the reqwest client cannot be
     /// built, or on a non-Unix target when `endpoint` is a UDS path.
-    pub fn new(endpoint: Endpoint) -> Result<Self, TransportError> {
+    pub fn new(endpoint: Endpoint) -> Result<Self, sc_error::Error> {
         Self::with_timeouts(endpoint, CONNECT_TIMEOUT, REQUEST_TIMEOUT)
     }
 
@@ -78,7 +78,7 @@ impl Client {
         endpoint: Endpoint,
         connect: std::time::Duration,
         request: std::time::Duration,
-    ) -> Result<Self, TransportError> {
+    ) -> Result<Self, sc_error::Error> {
         Self::with_timeouts(endpoint, connect, request)
     }
 
@@ -86,7 +86,7 @@ impl Client {
         endpoint: Endpoint,
         connect: std::time::Duration,
         request: std::time::Duration,
-    ) -> Result<Self, TransportError> {
+    ) -> Result<Self, sc_error::Error> {
         let builder = reqwest::Client::builder().connect_timeout(connect);
         let (builder, base) = match &endpoint {
             Endpoint::Tcp(addr) => (builder, format!("http://{addr}")),
@@ -127,7 +127,7 @@ impl Client {
     /// # Errors
     ///
     /// Returns [`TransportError::Request`] when `name` or `value` is not a valid header.
-    pub fn with_header(mut self, name: &'static str, value: &str) -> Result<Self, TransportError> {
+    pub fn with_header(mut self, name: &'static str, value: &str) -> Result<Self, sc_error::Error> {
         let header_value = reqwest::header::HeaderValue::from_str(value)
             .map_err(|err| TransportError::request(self.endpoint.clone(), err.to_string()))?;
         let header_name = reqwest::header::HeaderName::from_bytes(name.as_bytes())
@@ -146,7 +146,7 @@ impl Client {
     /// bytes are not `T` (with a bounded `body_preview`), and
     /// [`TransportError::Request`] for any other client failure, including a
     /// failure to read the body after headers arrived.
-    pub async fn get<T: DeserializeOwned>(&self, path: &str) -> Result<T, TransportError> {
+    pub async fn get<T: DeserializeOwned>(&self, path: &str) -> Result<T, sc_error::Error> {
         self.send_inner(
             self.http
                 .get(request_url(&self.base, path))
@@ -164,7 +164,7 @@ impl Client {
         &self,
         path: &str,
         expiry: impl std::future::Future<Output = ()>,
-    ) -> Result<T, TransportError> {
+    ) -> Result<T, sc_error::Error> {
         tokio::select! {
             biased;
             result = self.send_inner(self.http.get(request_url(&self.base, path))) => result,
@@ -182,7 +182,7 @@ impl Client {
         &self,
         path: &str,
         body: &B,
-    ) -> Result<T, TransportError> {
+    ) -> Result<T, sc_error::Error> {
         self.send_inner(
             self.http
                 .post(request_url(&self.base, path))
@@ -193,14 +193,14 @@ impl Client {
     }
 
     #[cfg(feature = "test-hooks")]
-    fn request_timed_out(&self) -> TransportError {
+    fn request_timed_out(&self) -> sc_error::Error {
         TransportError::timed_out(self.endpoint.clone(), "request deadline elapsed")
     }
 
     async fn send_inner<T: DeserializeOwned>(
         &self,
         request: reqwest::RequestBuilder,
-    ) -> Result<T, TransportError> {
+    ) -> Result<T, sc_error::Error> {
         let response = request
             .headers(self.headers.clone())
             .send()
@@ -227,7 +227,7 @@ fn request_url(base: &str, path: &str) -> String {
 async fn read_json<T: DeserializeOwned>(
     endpoint: &Endpoint,
     response: reqwest::Response,
-) -> Result<T, TransportError> {
+) -> Result<T, sc_error::Error> {
     let status = response.status().as_u16();
     // Body-read failures have the same classification as send failures.
     let bytes = response
@@ -249,7 +249,7 @@ fn body_preview(bytes: &[u8]) -> String {
     preview
 }
 
-fn classify(endpoint: &Endpoint, err: reqwest::Error) -> TransportError {
+fn classify(endpoint: &Endpoint, err: reqwest::Error) -> sc_error::Error {
     let cause = err.to_string();
     if err.is_timeout() {
         TransportError::timed_out(endpoint.clone(), cause)
@@ -317,8 +317,11 @@ mod tests {
         .expect("failure-only guard: configured request deadline must end pending DNS")
         .expect_err("zero configured deadline expires a pending request");
 
-        assert!(matches!(error, crate::TransportError::TimedOut { .. }));
-        assert_eq!(error.code(), "TRANSPORT.TIMED_OUT");
+        assert!(matches!(
+            crate::TransportError::of(&error),
+            Some(crate::TransportError::TimedOut { .. })
+        ));
+        assert_eq!(error.code().wire(), "TRANSPORT.TIMED_OUT");
     }
 
     // The resolver supplies the connect error before any socket can be opened.
@@ -366,15 +369,14 @@ mod tests {
             1,
             "one controlled connection attempt"
         );
-        match &error {
-            crate::TransportError::DaemonNotRunning {
-                code,
-                endpoint: got,
-                cause,
-                ..
-            } => {
-                assert_eq!(*code, "DAEMON.NOT_RUNNING");
-                assert_eq!(got, &endpoint);
+        match crate::TransportError::of(&error) {
+            Some(crate::TransportError::DaemonNotRunning { endpoint: got }) => {
+                assert_eq!(error.code(), crate::codes::DAEMON_NOT_RUNNING);
+                assert_eq!(got, endpoint.to_string());
+                let cause = std::error::Error::source(&error)
+                    .unwrap()
+                    .downcast_ref::<crate::TransportCause>()
+                    .unwrap();
                 assert!(!cause.as_str().is_empty());
             }
             other => panic!("expected DaemonNotRunning, got {other:?}"),

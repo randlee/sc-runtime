@@ -76,8 +76,17 @@ fn runtime_error(error: &RuntimeError) -> StartupError {
     StartupError::new(error.code(), cause, error.remediation())
 }
 
-fn transport_error(error: &sc_transport::TransportError) -> StartupError {
-    StartupError::new(error.code(), error.fact_text(), error.recovery())
+fn transport_error(error: &sc_error::Error) -> StartupError {
+    let fields = error.fields();
+    let text = |key| fields.details.iter().find_map(|(name, value)| {
+        if *name == key && let sc_error::Field::Text(text) = value { Some(text.as_str()) } else { None }
+    });
+    let detail = text("detail").unwrap_or(fields.message.as_ref());
+    let cause = match text("name").or_else(|| text("source")) {
+        Some(subject) => format!("{subject}: {detail}"),
+        None => detail.to_owned(),
+    };
+    StartupError::new(error.code().wire(), cause, &fields.hints.join(" "))
 }
 
 /// Runs the application until its runtime shuts down.

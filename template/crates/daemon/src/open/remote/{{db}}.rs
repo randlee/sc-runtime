@@ -58,7 +58,7 @@ pub fn database_url(config: &AppConfig) -> &str {
 /// # Errors
 ///
 /// This layout's target is a URL, so resolving it does not fail.
-pub fn store_targets(config: &AppConfig, _app: &AppName) -> Result<StoreTargets, TransportError> {
+pub fn store_targets(config: &AppConfig, _app: &AppName) -> Result<StoreTargets, sc_error::Error> {
     Ok(StoreTargets {
         url: database_url(config).to_owned(),
     })

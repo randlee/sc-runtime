@@ -3766,6 +3766,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "sc-error"
+version = "0.2.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "81664518026d3dff8a167815382cfb7b44a86ee6864619f25826ee8ac40fe804"
+dependencies = [
+ "sc-error-macros",
+]
+
+[[package]]
+name = "sc-error-macros"
+version = "0.2.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "453dcf291278c44fe99d2ea6fc61aeaa94e15776ad3728c368cf32b274a15c3d"
+
+[[package]]
 name = "sc-invoke"
 version = "0.8.0"
 dependencies = [
@@ -3851,6 +3866,7 @@ dependencies = [
  "reqwest",
  "rmcp",
  "sc-command",
+ "sc-error",
  "sc-observability-types",
  "sc-transport",
  "serde",
@@ -3900,6 +3916,7 @@ dependencies = [
  "axum",
  "hexide-testing",
  "sc-command",
+ "sc-error",
  "sc-runtime",
  "sc-transport",
  "serde_json",
@@ -3945,6 +3962,7 @@ dependencies = [
  "axum",
  "hexide-testing",
  "reqwest",
+ "sc-error",
  "serde",
  "serde_json",
  "tempfile",

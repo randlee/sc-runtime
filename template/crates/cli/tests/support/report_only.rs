@@ -8,7 +8,7 @@ async fn report_only_keeps_an_injected_daemon_down_report() {
     let endpoint = "tcp:127.0.0.1:0";
     let action = format!("run {APP_NAME} daemon start");
     let operation = OpError::from_transport_strings(
-        sc_transport::CODE_DAEMON_NOT_RUNNING,
+        sc_transport::codes::DAEMON_NOT_RUNNING.wire(),
         endpoint,
         "controlled refusal",
         Some(&action),

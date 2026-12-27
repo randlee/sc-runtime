@@ -29,6 +29,7 @@ fn cargo_tree_matches_the_allowed_graph() {
         direct_names(&cargo_tree(&["--depth", "1"])),
         BTreeSet::from([
             "reqwest".to_owned(),
+            "sc-error".to_owned(),
             "serde".to_owned(),
             "serde_json".to_owned(),
             "tokio".to_owned(),
@@ -46,6 +47,7 @@ fn cargo_tree_matches_the_allowed_graph() {
         BTreeSet::from([
             "axum".to_owned(),
             "reqwest".to_owned(),
+            "sc-error".to_owned(),
             "serde".to_owned(),
             "serde_json".to_owned(),
             "tokio".to_owned(),
