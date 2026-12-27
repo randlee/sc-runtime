@@ -116,3 +116,5 @@ Option (a). crates.io already has sc-runtime-db-sqlite 0.8.0, and template/Cargo
 ## D74 — REQ-MINV-0008 timeout criterion made deterministic (run-phase-m.30)
 
 The 1 ms wall-clock timeout on an infinite loop is replaced: a test calls `MontyInvoker::invoke_value` with a deadline that has already expired (or a zero turn/step budget) on a script that would otherwise run, and asserts the returned error has the code of `InvokeError::TimedOut`. No wall-clock duration, sleep or load assumption. The MUST statement is unchanged. Required by the owner's no-flaky-tests rule.
+
+**D74 amendment:** invoke_value has no deadline or turn-budget parameter and rejects timeouts under 1 ms, so the criterion uses the controlled-clock option: paused tokio clock, script awaits a never-completing async host function, the test advances the clock past the job timeout, asserts InvokeError::TimedOut (REQ-MINV-0008 1.1.0, 6d6e6a5).
