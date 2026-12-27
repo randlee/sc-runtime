@@ -5,30 +5,21 @@
 
 pub use schema::redact_url_credentials;
 
-fn store_code_name(code: schema::StoreCode) -> &'static str {
+fn store_code(code: schema::StoreCode) -> sc_error::Code {
     match code {
-        schema::StoreCode::Connection => "STORE.CONNECTION",
-        schema::StoreCode::Query => "STORE.QUERY",
-        schema::StoreCode::Migration => "STORE.MIGRATION",
-        schema::StoreCode::NotFound => "STORE.NOT_FOUND",
-        schema::StoreCode::Conflict => "STORE.CONFLICT",
-        schema::StoreCode::Unavailable => "STORE.UNAVAILABLE",
-        schema::StoreCode::Membership => "STORE.MEMBERSHIP",
-        _ => "STORE.QUERY",
-    }
-}
-
-fn store_kind(code: schema::StoreCode) -> ErrorKind {
-    match code {
-        schema::StoreCode::NotFound => ErrorKind::NotFound,
-        schema::StoreCode::Conflict => ErrorKind::Conflict,
-        schema::StoreCode::Unavailable | schema::StoreCode::Connection => ErrorKind::Unavailable,
-        _ => ErrorKind::Internal,
+        schema::StoreCode::Connection => codes::STORE_CONNECTION,
+        schema::StoreCode::Query => codes::STORE_QUERY,
+        schema::StoreCode::Migration => codes::STORE_MIGRATION,
+        schema::StoreCode::NotFound => codes::STORE_NOT_FOUND,
+        schema::StoreCode::Conflict => codes::STORE_CONFLICT,
+        schema::StoreCode::Unavailable => codes::STORE_UNAVAILABLE,
+        schema::StoreCode::Membership => codes::STORE_MEMBERSHIP,
+        _ => codes::STORE_QUERY,
     }
 }
 
 fn open_error(err: schema::StoreError) -> StoreOpenError {
-    let code = store_code_name(err.code);
+    let code = store_code(err.code).wire();
     let recovery = err.code.remediation();
     let detail = err.to_string();
     StoreOpenError {
@@ -39,34 +30,26 @@ fn open_error(err: schema::StoreError) -> StoreOpenError {
     }
 }
 
-fn store_query(err: schema::StoreError) -> OpError {
-    let code = store_code_name(err.code);
-    let kind = store_kind(err.code);
-    let retryable = err.code.is_retryable();
+fn store_query(err: schema::StoreError) -> sc_error::Error {
+    let code = store_code(err.code);
+    let error = sc_error::Error::from_code(code, err.message)
+        .with_field("code", code.wire())
+        .with_field("retryable", err.code.is_retryable());
     let recovery = err.code.remediation();
-    OpError::from_code(kind, code, err.message)
-        .with_suggestion(recovery)
-        .with_details(serde_json::json!({
-            "code": code,
-            "retryable": retryable,
-        }))
+    if recovery == code.hint() {
+        error
+    } else {
+        error.with_hint(recovery)
+    }
 }
 
-fn text_row(row: schema::WidgetRow) -> Result<RowText, OpError> {
-    let id = WidgetId::parse(row.id.as_str()).map_err(|_| {
-        widget_error(
-            ErrorKind::Internal,
-            "STORE.QUERY",
-            "the stored id is not a widget id",
-            STORE_RECOVERY,
-        )
-    })?;
+fn text_row(row: schema::WidgetRow) -> Result<RowText, sc_error::Error> {
+    let id = WidgetId::parse(row.id.as_str())
+        .map_err(|_| widget_error(codes::store_query, "the stored id is not a widget id"))?;
     let name = WidgetName::try_from(row.name).map_err(|_| {
         widget_error(
-            ErrorKind::Internal,
-            "STORE.QUERY",
+            codes::store_query,
             "the stored name is longer than the widget name limit",
-            STORE_RECOVERY,
         )
     })?;
     Ok(RowText { id, name })

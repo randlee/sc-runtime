@@ -1,8 +1,8 @@
 // Application-owned script endpoints and the objects they can reach.
 use api_types::scripts::{ScriptExampleReq, ScriptExampleResp, ScriptKind, ScriptSpec};
 use monty_invoke::{AsyncHostFn, MontyInvoker};
+use sc_command::observability::SharedCanonicalLog;
 use sc_error::Error;
-use sc_command::{OpError, observability::SharedCanonicalLog};
 use sc_invoke::codes;
 use sc_script::{Script, ScriptEndpoint, ScriptError, monty::MontyRunner};
 use serde_json::{Value, json};
@@ -52,7 +52,7 @@ impl Scripts {
         &self,
         spec: ScriptSpec,
         req: ScriptExampleReq,
-    ) -> Result<ScriptExampleResp, OpError> {
+    ) -> Result<ScriptExampleResp, sc_error::Error> {
         let path = self.app.directory.join(spec.file);
         let script = match spec.kind {
             ScriptKind::Monty => Script::Monty(path),
@@ -162,13 +162,8 @@ fn script_error(error: impl std::fmt::Display) -> ScriptError {
         message: error.to_string(),
     }
 }
-fn op_error(error: impl std::fmt::Display) -> OpError {
-    OpError::from_code(
-        sc_command::ErrorKind::Internal,
-        "SCRIPT.FAILED",
-        error.to_string(),
-    )
-    .with_suggestion("check the script source and application objects")
+fn op_error(error: impl std::fmt::Display) -> sc_error::Error {
+    crate::codes::script_failed(error)
 }
 
 #[cfg(feature = "python")]
