@@ -316,7 +316,7 @@ are never renamed or aliased was dropped from this record because
 
 
 **Status:** Active  
-**Version:** 0.10.0
+**Version:** 0.11.0
 **Last Updated:** 2026-12-27
 
 2026-10-31 amendment: ADR-RUN-0017 permits exactly cron -> command
@@ -410,7 +410,7 @@ each one (decision D41): the crate's third-party `[dependencies]` in its
 | `sc-runtime-db-sqlx` | `async-trait`, `futures-util`, `sqlx`, `sc-error` |
 | `sc-invoke` | `async-trait`, `serde`, `serde_json`, `tokio`, `tokio-util`, `process-wrap`, `sc-error` |
 | `monty-invoke` | `async-trait`, `monty`, `monty-types`, `serde_json`, `sha2`, `tokio`, `tokio-util`, `sc-error` |
-| `sc-script` | `serde_json`, `tokio`, `tokio-util`, `thiserror`, `pyo3` (optional), `sc-error` |
+| `sc-script` | `serde_json`, `tokio`, `tokio-util`, `pyo3` (optional), `sc-error`. Amended 2026-12-27 (phase-m pass 5): `thiserror` removed, because `sc-script` drops it |
 | `sc-runtime-desktop` | `tauri`, `tokio`, `tokio-util`, `serde_json`, `sc-error` |
 
 `sc-lint-attributes` counts as third-party only where it is the crates.io
