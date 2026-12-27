@@ -124,9 +124,9 @@ Owner ruling, 2026-12-10 (GitHub #419): Python tools write configuration through
 ## REQ-CFGPY-0004: Values cross the boundary as JSON
 
 **Status:** Active
-**Version:** 1.0.0
+**Version:** 1.0.1
 **Created:** 2026-12-10
-**Last Updated:** 2026-12-10
+**Last Updated:** 2026-12-27
 **Owner:** sc-runtime maintainers
 
 ### Requirement Statement
@@ -145,7 +145,7 @@ Owner ruling, 2026-12-10 (GitHub #419): Python tools write configuration through
 
 Split from REQ-CFGPY-0001 on 2026-12-10; the obligations are unchanged.
 Python's `json` module and `serde_json` already convert values. Provenance
-rows are those of [REQ-CFG-0007](../sc-config/requirements.md).
+rows are those of [REQ-CFG-0041](../sc-config/requirements.md).
 
 ### Success Criteria
 

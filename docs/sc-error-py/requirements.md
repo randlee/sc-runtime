@@ -152,7 +152,7 @@ library failure".
 ## REQ-SEP-0004: `sc-error-py` is a self-contained module outside the sc-runtime workspace
 
 **Status:** Active  
-**Version:** 1.0.0  
+**Version:** 1.1.0  
 **Created:** 2026-12-27  
 **Last Updated:** 2026-12-27  
 
@@ -164,6 +164,7 @@ Added 2026-12-27 (phase-m, architect decision D7; the module record [REQ-SEP-000
 
 - The `crates/sc-error-py` folder MUST hold the requirement records of `sc-error-py` in its own `crates/sc-error-py/docs/` folder.
 - `sc-error-py` 0.2.0 MUST be published to crates.io before every sc-runtime crate that depends on it is published.
+- The pull-request workflow `.github/workflows/sc-error-ext.yml` MUST run the tests of `sc-error-py` with `crates/sc-error-py` as the working directory.
 
 **MUST NOT statements:**
 
@@ -171,7 +172,7 @@ Added 2026-12-27 (phase-m, architect decision D7; the module record [REQ-SEP-000
 
 ### Rationale
 
-Owner words, ANC-011: "Yes.  Use same version as sc-error 0.2.0". Architect decision D7: the extension modules are outside the sc-runtime workspace, so they are not in its shared-version release and can move to the sc-error repository with their records. crates.io rejects a crate whose dependency is not yet published, so this crate goes first.
+Owner words, ANC-011: "Yes.  Use same version as sc-error 0.2.0". Architect decision D7: the extension modules are outside the sc-runtime workspace, so they are not in its shared-version release and can move to the sc-error repository with their records. crates.io rejects a crate whose dependency is not yet published, so this crate goes first. Amended 2026-12-27 (version 1.1.0, architect decision D33): the module is outside the sc-runtime workspace, so the workspace test run does not reach it; one pull-request workflow, `.github/workflows/sc-error-ext.yml`, runs each extension module's tests from its own folder, and this module's track owns its job in it.
 
 ### Success Criteria
 
@@ -180,6 +181,7 @@ Owner words, ANC-011: "Yes.  Use same version as sc-error 0.2.0". Architect deci
 - [ ] `cargo metadata --manifest-path Cargo.toml` at the repository root lists no package from `crates/sc-error-py`.
 - [ ] `crates/sc-error-py/docs/requirements.md` exists and holds every `REQ-SEP` record.
 - [ ] The crates.io publish time of `sc-error-py` 0.2.0 is earlier than that of every sc-runtime crate whose manifest depends on `sc-error-py`.
+- [ ] `.github/workflows/sc-error-ext.yml` runs on `pull_request` and has a job step that runs `cargo test` with `working-directory: crates/sc-error-py`, and that job passes on the pull request that adds it.
 
 ### Related Documents
 

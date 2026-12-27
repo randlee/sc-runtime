@@ -977,13 +977,14 @@ The owner's recut 2 (Rand, 2026-12-24): "you only need to define the calling api
 ## ADR-RUN-0003: Crate dependency graph and the `server` cargo feature
 
 **Status:** Active  
-**Version:** 0.7.0
+**Version:** 0.7.1
+**Last Updated:** 2026-12-27
 **Decision Date:** 2026-09-19  
 Source: sc-runtime design, 2026-09-19: independent crates stated by the owner; the `sc-runtime-desktop` row is the owner's decision of 2026-12-19 ("new desktop crate adr approved", plan phase-j P8 and section 2); the `server` feature is stated in the design's repository layout. That the feature is off by default, the forbidden-edge lists, the testing rule in point 7 and the build-selection scope in point 8 are decided in this document  
 
 ### Context
 
-Amended 2026-12-27 (owner, phase-m, ANC-003): the sc-error/1 document replaces the `OpError` wire form; `sc-command` depends on `sc-error-http` (ANC-009). Amended 2026-12-27 (phase-m, architect decisions D7 and D12): `sc-config-py` and `sc-script` depend on `sc-error-py`, `sc-invoke` depends on `sc-error`, and the extension modules are not workspace members, so the `sc-error-http` row is removed.
+Amended 2026-12-27 (owner, phase-m, ANC-003): the sc-error/1 document replaces the `OpError` wire form; `sc-command` depends on `sc-error-http` (ANC-009). Amended 2026-12-27 (phase-m, architect decisions D7 and D12): `sc-config-py` and `sc-script` depend on `sc-error-py`, `sc-invoke` depends on `sc-error`, and the extension modules are not workspace members, so the `sc-error-http` row is removed. Amended 2026-12-27 (phase-m pass 3, D25): feature-gating checks cite NFR-TRN-0007 and NFR-TRN-0008.
 
 Two properties pull against each other. Each of `sc-config`, `sc-transport`
 and `sc-command` must be usable alone by programs that are not sc-runtime
@@ -1136,8 +1137,9 @@ TOML with `boundary_id`, `owner_package`, `[public] facade`,
 `allowed_dependents`, `allowed_dependencies` and
 `forbidden_edges = ["a -> b"]`, and `[references]`; it has no cargo-feature
 key. Feature-conditional dependencies (point 4) are enforced by `cargo tree`
-checks of this form, owned by [NFR-TRN-0001](sc-transport/requirements.md) and
-[NFR-CMD-0001](sc-command/requirements.md):
+checks of this form, owned by [NFR-TRN-0007](sc-transport/requirements.md) (`server`
+gating in `sc-transport`), [NFR-TRN-0008](sc-transport/requirements.md) (its tests with
+and without `server`) and [NFR-CMD-0001](sc-command/requirements.md):
 `cargo tree -p <crate> -e normal --prefix none` prints no line beginning with
 `axum ` or `rmcp ` (the name followed by a space). For the generated `cli`
 crate the check is owned by [NFR-RUN-0001](requirements.md): the same command with
@@ -1155,7 +1157,9 @@ enforced by the `just test` recipe ([REQ-RUN-0004](requirements.md)).
   boundary manifest per crate, enforced by `sc-lint-boundary`.
 - [NFR-CFG-0002](sc-config/requirements.md): allowed third-party dependencies of `sc-config`.
 - [NFR-TRN-0001](sc-transport/requirements.md): allowed third-party dependencies of
-  `sc-transport`; axum only behind `server`.
+  `sc-transport`.
+- [NFR-TRN-0007](sc-transport/requirements.md): axum in `sc-transport` only behind `server`.
+- [NFR-TRN-0008](sc-transport/requirements.md): `sc-transport` is tested with and without `server`.
 - [NFR-CMD-0001](sc-command/requirements.md): allowed third-party dependencies of
   `sc-command`; axum and rmcp only behind `server`.
 - [NFR-RT-0003](sc-runtime/requirements.md): allowed dependencies of `sc-runtime`, the only
@@ -1508,7 +1512,7 @@ Enforced by: `req-qa` on [REQ-RUN-0005](requirements.md), and
 ## ADR-RUN-0006: Library errors are typed values; no public panics
 
 **Status:** Active  
-**Version:** 1.2.1  
+**Version:** 1.3.0  
 **Last Updated:** 2026-12-27  
 **Decision Date:** 2026-09-19  
 
@@ -1523,6 +1527,12 @@ its hand-written error type, and errors cross crate boundaries as
 scope is every published sc-runtime crate (ANC-006). Point 1 is restated,
 point 6 is added, the `sc-command` enum OPEN is closed, and the
 no-public-panics decision (point 3) is unchanged.
+
+Amended 2026-12-27 (phase-m, architect decisions D28 and D10): point 1
+admits a crate that declares no `sc_error::error_codes!` invocation because
+its errors are another crate's codes (`monty-invoke`,
+`sc-runtime-db-sqlite`); such a crate returns `sc_error::Error`. Point 2 adds
+`Envelope::into_result`, which returns `ErrorDocument`.
 
 Amended 2026-12-27 (owner, phase-m, ANC-003): point 5 now sends an error
 that crosses a process boundary as the sc-error/1 document in the envelope's
@@ -1565,6 +1575,8 @@ The owner of the error rule and of the panic rule is
    `sc-transport`, `sc-runtime` and `sc-runtime-desktop`) MUST return
    `Result<T, E>`, where `E` is either the crate's one error enum, generated
    by its single `sc_error::error_codes!` invocation, or `sc_error::Error`.
+   A crate whose errors are another crate's codes declares no
+   `sc_error::error_codes!` invocation and returns `sc_error::Error` (D28).
    The generated enum replaces the crate's hand-written error type
    (`ConfigError` in `sc-config`, `TransportError` in `sc-transport`,
    `RuntimeError` in `sc-runtime`, and the like). The design states the typed
@@ -1572,9 +1584,13 @@ The owner of the error rule and of the panic rule is
    document, and the use of `sc-error` is the owner's decision (ANC-002).
 2. Recorded exception: `sc_command::IntoMcp::into_mcp` returns
    `Result<CallToolResult, McpError>`, where `McpError` is rmcp's error type,
-   and the `sc-command` conversion of `Envelope<T>` into an axum response
-   (`IntoResponse`) is infallible. Those signatures are dictated by rmcp and
-   axum. Point 1 does not apply to them.
+   the `sc-command` conversion of `Envelope<T>` into an axum response
+   (`IntoResponse`) is infallible, and `sc_command::Envelope::into_result`
+   returns `Result<T, ErrorDocument>`. The first two signatures are dictated
+   by rmcp and axum; `into_result` returns `ErrorDocument` because a client
+   cannot rebuild an `sc_error::Error` from a document, as sc-error 0.2.0 has
+   no `Deserialize` (D10, [NFR-CMD-0012](sc-command/requirements.md)). Point 1
+   does not apply to them.
 3. No public function in those crates may panic on caller input or on
    environment state. None of `unwrap`, `expect`, `panic!`, `unreachable!`,
    `todo!`, `unimplemented!`, panicking `[]` indexing may be reachable from a

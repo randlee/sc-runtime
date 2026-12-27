@@ -1,6 +1,6 @@
 # `sc-config` Requirements
 
-**ID Range:** REQ-CFG-0001 through REQ-CFG-0037; NFR-CFG-0001 through NFR-CFG-0008
+**ID Range:** REQ-CFG-0001 through REQ-CFG-0041; NFR-CFG-0001 through NFR-CFG-0008
 **Status:** Draft  
 **Created:** 2026-09-19  
 **Last Updated:** 2026-12-27
@@ -45,6 +45,8 @@ they agree on the endpoint and the instance root.
 | REQ-CFG-0029 through REQ-CFG-0032 | Requirements: split from REQ-CFG-0003 (phase-m, D32) | Active |
 | REQ-CFG-0033 through REQ-CFG-0035 | Requirements: split from REQ-CFG-0005 (phase-m, D32) | Active |
 | REQ-CFG-0036 through REQ-CFG-0037 | Requirements: split from REQ-CFG-0006 (phase-m, D32) | Active |
+| REQ-CFG-0038 through REQ-CFG-0040 | Requirements: split from REQ-CFG-0010 (phase-m, D36) | Active |
+| REQ-CFG-0041 | Requirements: split from REQ-CFG-0007 (phase-m, D36) | Active |
 | NFR-CFG-0001 through NFR-CFG-0008 | Non-functional requirements | Active |
 
 ---
@@ -694,16 +696,19 @@ Split 2026-12-27 from [REQ-CFG-0004](requirements.md) (ruling pyr, phase-m). Fai
 ## REQ-CFG-0022: `ConfigError` text names the file or variable at fault
 
 **Status:** Active  
-**Version:** 1.0.0  
+**Version:** 1.1.0  
 **Last Updated:** 2026-12-27  
 
 ### Requirement Statement
 
 Split 2026-12-27 from [REQ-CFG-0004](requirements.md) (ruling pyr, phase-m). Failure numbers are the rows of the table in REQ-CFG-0004.
 
+Amended 2026-12-27 (owner, phase-m, decision D35): variants that keep lists in the error's details (decision D2), namely `Deserialize` and `AmbiguousFile`, render those lists in their `Display` text.
+
 **MUST statements:**
 
-- The `Display` text of every `ConfigError` variant MUST contain the file path or the variable name that the variant carries.
+- The `Display` text of every `ConfigError` variant MUST contain the file path or the variable name that the variant carries as a field.
+- The `Display` text of the `Deserialize` and `AmbiguousFile` variants MUST contain the lists that the error's details hold.
 - The `Display` text of failure 3 MUST contain the line and the column.
 
 ### Rationale
@@ -713,6 +718,7 @@ In a generated project `main.rs` prints this error to the terminal before any lo
 ### Success Criteria
 
 1. For each of the five errors produced by the tests of REQ-CFG-0004, a test asserts that `to_string()` contains the carried file path or variable name, and for failure 3 the line number.
+2. A test asserts that the `to_string()` of the failure 5 error contains each file path and variable name in its details, and that the `to_string()` of an `AmbiguousFile` error contains each matching path.
 
 ---
 
@@ -829,7 +835,7 @@ Each source sees what lies below it, so a source can depend on lower layers; sto
 ## REQ-CFG-0034: `Layers::resolve` folds layers with `merge` and lists contributors on failure
 
 **Status:** Active  
-**Version:** 1.0.0  
+**Version:** 1.1.0  
 **Created:** 2026-12-27  
 **Last Updated:** 2026-12-27  
 **Owner:** sc-runtime maintainers  
@@ -838,11 +844,13 @@ Each source sees what lies below it, so a source can depend on lower layers; sto
 
 Split 2026-12-27 (owner, phase-m, decision D32) from [REQ-CFG-0005](requirements.md) item 4.
 
+Amended 2026-12-27 (owner, phase-m, decision D2): the contributor lists are in the details of the `Deserialize` error, as [REQ-CFG-0004](requirements.md) states.
+
 **MUST statements:**
 
 - `Layers::resolve()` MUST start from the empty JSON object `{}`.
 - `Layers::resolve()` MUST fold each layer onto the accumulated value with `merge` from [REQ-CFG-0024](requirements.md).
-- On a deserialise failure, `Deserialize.files` and `Deserialize.variables` MUST list the files and variables that contributed to the value (REQ-CFG-0004 criterion 7).
+- On a deserialise failure, the details of the `Deserialize` error MUST list the files and variables that contributed to the value (REQ-CFG-0004 criterion 7).
 
 ### Rationale
 
@@ -853,7 +861,7 @@ One fold with one merge function gives every stack the same layering; listing co
 **Acceptance Criteria:**
 
 - [ ] An empty stack loads a `#[serde(default)]` struct as its default.
-- [ ] A load over an existing `default.json` and an empty `local.json` that fails to deserialise lists both files in `Deserialize.files`.
+- [ ] A load over an existing `default.json` and an empty `local.json` that fails to deserialise lists both files in the details of the `Deserialize` error.
 
 ---
 
@@ -928,7 +936,7 @@ These are the sources the template and sc-agent use. `accepts` is sc-agent's per
 ## REQ-CFG-0036: `EnvSource` applies prefixed and aliased variables from a supplied environment
 
 **Status:** Active  
-**Version:** 1.0.0  
+**Version:** 1.0.1  
 **Created:** 2026-12-27  
 **Last Updated:** 2026-12-27  
 **Owner:** sc-runtime maintainers  
@@ -939,7 +947,7 @@ Split 2026-12-27 (owner, phase-m, decision D32) from [REQ-CFG-0006](requirements
 takes the prefix exactly as the consumer gives it (for example `DECIDR_` or
 `MY_APP__`) and an explicit `Vec<(OsString, OsString)>`; an empty prefix
 matches every variable. `load` passes `app.env_prefix()`. Each overridden path
-is reported in provenance under its variable ([REQ-CFG-0007](requirements.md)).
+is reported in provenance under its variable ([REQ-CFG-0041](requirements.md)).
 
 **MUST statements:**
 
@@ -990,28 +998,88 @@ A program that parses its own flags or computes defaults adds them as a layer wi
 
 ---
 
-## REQ-CFG-0007: Per-leaf provenance
+## REQ-CFG-0007: Provenance source types
 
 **Status:** Active  
-**Version:** 1.0.0  
+**Version:** 2.0.0  
+**Last Updated:** 2026-12-27  
+**Owner:** sc-runtime maintainers  
 
 ### Requirement Statement
 
-This item covers the provenance in `Resolved`
-([REQ-CFG-0005](requirements.md)).
+Split 2026-12-27 (owner, phase-m, decision D36): the rows of `Resolved::rows()`
+moved to [REQ-CFG-0041](requirements.md).
 
-1. `Source { kind, name }` and `SourceKind { File, Env, Flag, Default,
-   Custom(String) }` MUST be public, `#[non_exhaustive]`, `Clone`, `Eq`,
-   `Display` and `Serialize`, built with `Source::file`, `env`, `flag`,
-   `default` and `custom`. A consumer's own kind uses `Custom`.
-2. A leaf is a scalar, an array, `null` or an empty object of the merged
-   value.
-3. `Resolved::rows()` returns every leaf as
-   `ResolvedRow { path, source, value }` (`Serialize`,
-   `#[non_exhaustive]`), sorted by path:
-   `path` is the leaf's segments, `source` the source of the highest layer
-   that set it (an environment leaf names its variable) and `value` the
-   JSON value. A leaf replaced by a higher layer has no row.
+This item covers the source types of the provenance in `Resolved`
+([REQ-CFG-0033](requirements.md) through [REQ-CFG-0035](requirements.md)).
+A consumer's own kind uses `Custom`.
+
+```rust
+#[derive(Clone, PartialEq, Eq, Serialize)]
+#[non_exhaustive]
+pub enum SourceKind { File, Env, Flag, Default, Custom(String) }
+impl std::fmt::Display for SourceKind { /* ... */ }
+
+#[derive(Clone, PartialEq, Eq, Serialize)]
+#[non_exhaustive]
+pub struct Source { pub kind: SourceKind, pub name: String }
+impl std::fmt::Display for Source { /* ... */ }
+impl Source {
+    pub fn file(path: impl AsRef<std::path::Path>) -> Self;
+    pub fn env(variable: impl Into<String>) -> Self;
+    pub fn flag(name: impl Into<String>) -> Self;
+    pub fn default(name: impl Into<String>) -> Self;
+    pub fn custom(kind: impl Into<String>, name: impl Into<String>) -> Self;
+}
+```
+
+**MUST statements:**
+
+- `sc-config` MUST export `SourceKind` with the attributes, derives, variants and `Display` implementation declared above.
+- `sc-config` MUST export `Source` with the attributes, derives, fields, `Display` implementation and constructors declared above.
+
+### Rationale
+
+sc-agent's `config show` needs to say where each setting came from.
+
+### Success Criteria
+
+1. A source with `Source::custom("keychain", "login")` is reported as such.
+2. A compile-time test asserts `Source` and `SourceKind` implement `Clone`, `Eq`, `Display` and `Serialize`.
+
+---
+
+## REQ-CFG-0041: `Resolved::rows()` reports the source of each leaf
+
+**Status:** Active  
+**Version:** 1.0.0  
+**Created:** 2026-12-27  
+**Last Updated:** 2026-12-27  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+Split 2026-12-27 (owner, phase-m, decision D36) from [REQ-CFG-0007](requirements.md) items 2 and 3.
+
+A leaf is a scalar, an array, `null` or an empty object of the merged value.
+
+```rust
+#[derive(Serialize)]
+#[non_exhaustive]
+pub struct ResolvedRow { pub path: Vec<String>, pub source: Source, pub value: serde_json::Value }
+```
+A row's `path` is the leaf's segments and its `value` the JSON value; an
+environment leaf's source names its variable.
+
+**MUST statements:**
+
+- `Resolved::rows()` MUST return a list, sorted by path, that holds one `ResolvedRow { path, source, value }` for each leaf.
+- The `source` of a row MUST be the source of the highest layer that set that leaf.
+- `sc-config` MUST export `ResolvedRow` with the attributes, derive and fields declared above.
+
+**MUST NOT statements:**
+
+- `Resolved::rows()` MUST NOT return a row for a leaf that a higher layer replaced.
 
 ### Rationale
 
@@ -1022,27 +1090,26 @@ sc-agent's `config show` needs to say where each setting came from.
 1. Stack `[file {"a":{"b":1,"c":2}}, env MY_APP__A__B=3]` gives rows
    `a.b` from `MY_APP__A__B` with `3` and `a.c` from the file with `2`.
 2. Stack `[{"a":{"b":1}}, {"a":5}]` gives a row for `a` and none for `a.b`.
-3. A source with `Source::custom("keychain", "login")` is reported as such.
-4. `serde_json::to_value(rows)` succeeds.
+3. `serde_json::to_value(rows)` succeeds.
 
 ---
 
 ## REQ-CFG-0008: `load` runs on the layered engine
 
 **Status:** Active  
-**Version:** 1.0.1  
+**Version:** 1.0.2  
 **Last Updated:** 2026-12-27  
 
 ### Requirement Statement
 
 Repaired 2026-12-27 (owner, phase-m, D25): the two obligations are listed one
 per statement, and the behaviour reference names the records split from
-REQ-CFG-0001, REQ-CFG-0002 and REQ-CFG-0004.
+REQ-CFG-0001, REQ-CFG-0002 and REQ-CFG-0004. Repointed 2026-12-27 (owner, phase-m, D32): the engine reference names the records split from REQ-CFG-0005, and the behaviour reference adds the records split from REQ-CFG-0003.
 
 **MUST statements:**
 
-- `load` MUST resolve its configuration through `Layers` ([REQ-CFG-0005](requirements.md)).
-- `load` MUST behave as [REQ-CFG-0001](requirements.md) through [REQ-CFG-0004](requirements.md) and [REQ-CFG-0021](requirements.md) through [REQ-CFG-0028](requirements.md) state.
+- `load` MUST resolve its configuration through `Layers` ([REQ-CFG-0033](requirements.md) through [REQ-CFG-0035](requirements.md)).
+- `load` MUST behave as [REQ-CFG-0001](requirements.md) through [REQ-CFG-0004](requirements.md) and [REQ-CFG-0021](requirements.md) through [REQ-CFG-0032](requirements.md) state.
 
 ### Rationale
 
@@ -1176,72 +1243,42 @@ not only `default.json`.
 
 ---
 
-## REQ-CFG-0010: `StandardLayers` enforces one layer order
+## REQ-CFG-0010: `StandardLayers` loads its slots in one fixed order
 
 **Status:** Active  
-**Version:** 1.0.0  
+**Version:** 2.0.0  
+**Last Updated:** 2026-12-27  
+**Owner:** sc-runtime maintainers  
 
 ### Requirement Statement
 
-This item covers `StandardLayers`, the stack products use
-([ADR-CFG-0005](architecture.md)).
+Split 2026-12-27 (owner, phase-m, decision D36): the context and folders moved to
+[REQ-CFG-0038](requirements.md), the per-product files and `accepts` to
+[REQ-CFG-0039](requirements.md), and the `Env` slot prefixes and aliases to
+[REQ-CFG-0040](requirements.md).
 
-1. The standard slots, lowest first, are the variants of the public enum
-   `Slot` (`#[non_exhaustive]`): `Defaults`, `System`, `User`,
-   `Project`, `Local`, `Env`, `Flags`.
-2. `StandardLayers::new(ctx: StandardContext)` and one method per slot,
-   each taking `self` and returning `Self`: `.defaults(value)`,
-   `.system()`, `.user()`, `.project()`, `.local()`, `.env(prefixes)`,
-   `.flags(value)`. `prefixes` is the consumer's list of literal env
-   prefixes, one per product (REQ-CFG-0006 item 4), applied in list order
-   so a later prefix wins; aliases apply after all of them. A slot not
-   called is not loaded; calling one again replaces the earlier call.
-   Call order does not matter: slots load in slot order.
-3. `.load::<T>()` and `.resolve()` build the stack and return what
-   `Layers` does (REQ-CFG-0005).
-4. `.insert(above: Slot, source: impl LayerSource + 'static)` adds a
-   consumer source directly above the named slot; several at one point
-   apply in call order. There is no way to reorder slots.
-5. `StandardContext::new(family: AppName, products: Vec<AppName>,
-   environment: Vec<(OsString, OsString)>)` names the folder and the files. `.with_home(dir)`,
-   `.with_system_dir(dir)` and `.with_project_root(dir)` set the folders.
-   The name of the variable that relocates the user folder is fixed to
-   `family.env_prefix()` with its trailing `__` replaced by `_HOME`
-   (`sc-agent` gives `SC_AGENT_HOME`). The home variable is never applied
-   as an environment override, whatever the env prefixes.
-6. Folders: System is the system dir. User is, first match wins:
-   `with_home(dir)` if set; else the home variable (item 5) if set and
-   non-empty in the context's environment. Either is used as the user
-   folder itself, with nothing appended. Otherwise
-   `<home>/.<family>/`, where `<home>` is `USERPROFILE` on Windows and
-   `HOME` elsewhere, from the context's environment. Project and Local are
-   `<project_root>/.<family>/`. A slot whose folder is not set reads
-   nothing. There is no per-tool sub-folder: a tool's file is
-   `<project_root>/.<family>/<tool>.<ext>`, for example
-   `.sc/plan-anchor.yaml` with family `sc` and product `plan-anchor`.
-7. Files: in every folder, each product's `<product>.<ext>` is read in list
-   order, then each product's `<product>.local.<ext>` in list order, so a
-   local file wins. `<ext>` is chosen per stem by
-   [REQ-CFG-0011](requirements.md) item 5. `<product>` and
-   `<product>.local` are different stems, so `settings.yaml` beside
-   `settings.local.json` is allowed. In the project folder the
-   `<product>.<ext>` files are the `Project` slot and the
-   `<product>.local.<ext>` files are the `Local` slot; in the system and
-   user folders both belong to that folder's slot. Every file is an
-   optional `FileSource`.
-8. `.accepts(product, paths)` applies `FileSource::accepts` to that
-   product's files in every slot; a product not in the context is ignored.
-9. `.alias(variable, path)` adds an alias to the `Env` slot; calling it
-   fills that slot even when `.env` is not called.
+This item covers `StandardLayers`, the stack products use
+([ADR-CFG-0005](architecture.md)). `StandardLayers::new(ctx: StandardContext)`
+has one method per slot, each taking `self` and returning `Self`:
+`.defaults(value)`, `.system()`, `.user()`, `.project()`, `.local()`,
+`.env(prefixes)`, `.flags(value)`. A slot not called is not loaded.
+`.load::<T>()` and `.resolve()` build the stack and return what `Layers` does
+([REQ-CFG-0033](requirements.md) through [REQ-CFG-0035](requirements.md)).
+There is no way to reorder slots.
+
+**MUST statements:**
+
+- `sc-config` MUST export the public `#[non_exhaustive]` enum `Slot` with the variants `Defaults`, `System`, `User`, `Project`, `Local`, `Env` and `Flags`, in that order from lowest to highest precedence.
+- `StandardLayers` MUST load the called slots in `Slot` order, whatever order the slot methods were called in.
+- A second call of the same slot method MUST replace the earlier call of that method.
+- `.insert(above: Slot, source: impl LayerSource + 'static)` MUST place the source directly above the named slot, after every source inserted above that slot earlier.
 
 ### Rationale
 
 If each product picks its own order and paths, products built on
 `sc-config` behave differently. One builder with fixed slots and
 consumer-given names (family, products, env prefix, aliases) makes them
-behave the same and keeps the folder layout `~/.<family>/<product>.<ext>`
-that sc-agent uses. The owner ruled on 2026-11-28 that consumers move their
-files into this layout, so there is no per-tool sub-folder.
+behave the same.
 
 ### Success Criteria
 
@@ -1254,30 +1291,139 @@ Tests use temporary directories passed with `with_home`,
 2. `.flags(a)` then `.flags(b)` resolves to `b`.
 3. A source inserted above `Slot::User` overrides the user file and is
    overridden by the project file.
-4. With family `sc-agent` and products `[sc-agent, decidr]`,
-   `decidr.json` overrides `sc-agent.json` in the same folder, and
-   `decidr.local.json` in the project folder overrides both.
-5. An unset system dir, home or project root reads nothing for that slot.
-6. `.accepts("decidr", [["model"]])` with `decidr.json` holding `log_root`
-   returns `UnknownKey`.
-7. `.env(["A_", "B_"])` with `A_X=1` and `B_X=2` gives `x` = `2`.
-8. With no `with_home` and `HOME` (or `USERPROFILE` on Windows) set to a
+
+---
+
+## REQ-CFG-0038: `StandardContext` sets the folders of the standard slots
+
+**Status:** Active  
+**Version:** 1.0.0  
+**Created:** 2026-12-27  
+**Last Updated:** 2026-12-27  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+Split 2026-12-27 (owner, phase-m, decision D36) from [REQ-CFG-0010](requirements.md) items 5 and 6.
+
+`StandardContext::new(family: AppName, products: Vec<AppName>,
+environment: Vec<(OsString, OsString)>)` names the folder and the files.
+`.with_home(dir)`, `.with_system_dir(dir)` and `.with_project_root(dir)` set
+the folders. The `System` folder is the system dir; the `Project` and `Local`
+folders are `<project_root>/.<family>/`. There is no per-tool sub-folder.
+The home variable is the variable that relocates the user folder.
+
+**MUST statements:**
+
+- The name of the home variable MUST be `family.env_prefix()` with its trailing `__` replaced by `_HOME`.
+- The `User` folder MUST be the first that is set of: `with_home(dir)`; the home variable when it is set and non-empty in the context's environment; `<home>/.<family>/`, where `<home>` is `USERPROFILE` on Windows and `HOME` elsewhere in the context's environment.
+- A slot whose folder is not set MUST read nothing.
+
+**MUST NOT statements:**
+
+- `StandardLayers` MUST NOT apply the home variable as an environment override.
+
+### Rationale
+
+The folder layout `~/.<family>/<product>.<ext>` is the one sc-agent uses. The
+owner ruled on 2026-11-28 that consumers move their files into this layout,
+so there is no per-tool sub-folder. The home variable lets a user relocate
+the user folder; it is not a setting.
+
+### Success Criteria
+
+1. An unset system dir, home or project root reads nothing for that slot.
+2. With no `with_home` and `HOME` (or `USERPROFILE` on Windows) set to a
    temporary directory in the context's environment, `.user()` reads
    `<home>/.<family>/`. With `SC_AGENT_HOME` also set to another temporary
    directory, `.user()` reads that directory instead. With
-   `with_home(dir)` also set, it reads `dir`. With prefix
-   `SC_AGENT_` and `SC_AGENT_HOME` set, the result has no `home` key.
-9. `.alias("SC_PROJECT", ["project"])` with no `.env` call and
+   `with_home(dir)` also set, it reads `dir`.
+3. With family `sc-agent`, prefix `SC_AGENT_` and `SC_AGENT_HOME` set, the
+   result has no `home` key.
+
+---
+
+## REQ-CFG-0039: `StandardLayers` reads each product's file and local file in every folder
+
+**Status:** Active  
+**Version:** 1.0.0  
+**Created:** 2026-12-27  
+**Last Updated:** 2026-12-27  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+Split 2026-12-27 (owner, phase-m, decision D36) from [REQ-CFG-0010](requirements.md) items 7 and 8.
+
+`<ext>` is chosen per stem by [REQ-CFG-0011](requirements.md) item 5.
+`<product>` and `<product>.local` are different stems, so `settings.yaml`
+beside `settings.local.json` is allowed. In the system and user folders both
+files belong to that folder's slot. A product not in the context is ignored
+by `.accepts`.
+
+**MUST statements:**
+
+- In each folder, `StandardLayers` MUST read the product files in this order: every `<product>.<ext>` in product-list order, followed by every `<product>.local.<ext>` in product-list order.
+- In the folder `<project_root>/.<family>/`, a product file MUST belong to the `Local` slot when its stem is `<product>.local`, and otherwise to the `Project` slot.
+- `StandardLayers` MUST read each of these files as an optional `FileSource`.
+- `.accepts(product, paths)` MUST apply `FileSource::accepts` with `paths` to the files of that product in every slot.
+
+### Rationale
+
+Reading the product files in list order lets a later product refine an
+earlier one, and reading the local files last lets a per-machine file win.
+
+### Success Criteria
+
+1. With family `sc-agent` and products `[sc-agent, decidr]`,
+   `decidr.json` overrides `sc-agent.json` in the same folder, and
+   `decidr.local.json` in the project folder overrides both.
+2. `.accepts("decidr", [["model"]])` with `decidr.json` holding `log_root`
+   returns `UnknownKey`.
+3. A folder with no product file loads without error.
+
+---
+
+## REQ-CFG-0040: The `Env` slot applies prefixes in list order, then aliases
+
+**Status:** Active  
+**Version:** 1.0.0  
+**Created:** 2026-12-27  
+**Last Updated:** 2026-12-27  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+Split 2026-12-27 (owner, phase-m, decision D36) from [REQ-CFG-0010](requirements.md) items 2 and 9.
+
+`prefixes` is the consumer's list of literal env prefixes, one per product,
+each applied as [REQ-CFG-0036](requirements.md) states.
+
+**MUST statements:**
+
+- `.env(prefixes)` MUST apply the prefixes in list order, so a variable under a later prefix wins.
+- The `Env` slot MUST apply every alias after all prefixed variables, whatever the call order.
+- A call of `.alias(variable, path)` MUST fill the `Env` slot even when `.env` is not called.
+
+### Rationale
+
+Products share one environment, so a later product's prefix refines an
+earlier one; an alias names one exact variable and so wins over prefixes.
+
+### Success Criteria
+
+1. `.env(["A_", "B_"])` with `A_X=1` and `B_X=2` gives `x` = `2`.
+2. `.alias("SC_PROJECT", ["project"])` with no `.env` call and
    `SC_PROJECT=p` gives `project` = `"p"`. With `.env(["SC_AGENT_"])` also called and
-   `SC_AGENT_PROJECT=q`, `project` is still `"p"`: aliases apply after the
-   prefixes, whatever the call order.
+   `SC_AGENT_PROJECT=q`, `project` is still `"p"`.
 
 ---
 
 ## REQ-CFG-0011: `FileSource` picks the parser by extension
 
 **Status:** Active  
-**Version:** 1.0.0  
+**Version:** 1.0.1  
+**Last Updated:** 2026-12-27  
 
 ### Requirement Statement
 
@@ -1297,7 +1443,7 @@ This item covers how `FileSource` ([REQ-CFG-0006](requirements.md)) and
    so `.optional()` does not hide it.
 4. A path with any other extension, or with none, is read as JSON.
 5. `StandardLayers` looks for each stem (`<product>` and
-   `<product>.local`, REQ-CFG-0010 item 7) with every extension that is
+   `<product>.local`, [REQ-CFG-0039](requirements.md)) with every extension that is
    enabled: `.json` always, `.yaml` and `.yml` with `yaml`, `.toml` with
    `toml`. When none exists, the slot reads nothing for that stem. When one
    exists, it is read. When two or more exist in one folder,

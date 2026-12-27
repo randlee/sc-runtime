@@ -44,8 +44,8 @@ is `#[non_exhaustive]` and also has `UnknownKey`, `SourceFailed`,
 ## How loading works
 
 This is `Loader`'s behaviour. Its rules are owned by
-[REQ-CFG-0001](requirements.md) (files and `merge`) and
-[REQ-CFG-0002](requirements.md) (environment); the steps below summarise
+[REQ-CFG-0001](requirements.md) (files), [REQ-CFG-0024](requirements.md) (`merge`), and
+[REQ-CFG-0002](requirements.md) and [REQ-CFG-0026](requirements.md) through [REQ-CFG-0028](requirements.md) (environment); the steps below summarise
 them. The same steps run as `Loader`'s preset stack on the layered engine
 ([ADR-CFG-0004](#adr-cfg-0004-one-layered-engine-consumers-extend-it-with-sources-and-names),
 [REQ-CFG-0008](requirements.md)).
@@ -212,7 +212,7 @@ panicking constructs and opaque error types in the public API.
 ## ADR-CFG-0002: Merge layers as `serde_json::Value`, deserialise once
 
 **Status:** Active  
-**Version:** 1.0.1  
+**Version:** 1.0.2  
 **Decision Date:** 2026-09-19  
 **Last Updated:** 2026-12-27  
 Source: sc-runtime design, 2026-09-19 (JSON files with environment overrides); merge strategy and environment-variable naming scheme decided in this document  
@@ -228,7 +228,7 @@ result must be the caller's own serde type, for example a generated project's
 `AppConfig` struct. The design fixes the layers and the JSON format. It does
 not say how layers are combined, and it states no naming scheme for the
 environment variables. The naming scheme `<APP>__<KEY>__<KEY>` is decided in
-this document ([REQ-CFG-0002](requirements.md)). The problem decided here is
+this document ([REQ-CFG-0002](requirements.md) and [REQ-CFG-0026](requirements.md)). The problem decided here is
 how the three layers combine into one value of the caller's type.
 
 Layering can be done in two places. It can be done on typed structs: each
@@ -317,16 +317,16 @@ this decision: one `serde_json::from_value::<T>` call on the merged value, no
 per-layer typed deserialisation, no partial-struct trait or macro, no parser
 other than `serde_json`, `serde-saphyr` behind feature `yaml` and `toml`
 behind feature `toml`, and no format-specific code in the merge. The merge
-and override unit tests required by [REQ-CFG-0001](requirements.md) and
-[REQ-CFG-0002](requirements.md), and the format tests required by
+and override unit tests required by [REQ-CFG-0024](requirements.md) and
+[REQ-CFG-0026](requirements.md) through [REQ-CFG-0028](requirements.md), and the format tests required by
 [REQ-CFG-0011](requirements.md) and [REQ-CFG-0012](requirements.md), check
 the behaviour.
 
 ### Related Documents
 
-- [REQ-CFG-0001](requirements.md): file layers and the `merge` rules
-- [REQ-CFG-0002](requirements.md): environment-variable naming, value parsing
-  and path rules
+- [REQ-CFG-0001](requirements.md): file layers; [REQ-CFG-0024](requirements.md): the `merge` rules
+- [REQ-CFG-0002](requirements.md): environment-variable naming; [REQ-CFG-0026](requirements.md) through
+  [REQ-CFG-0028](requirements.md): key path, value parsing and apply rules
 - [REQ-CFG-0004](requirements.md): the deserialisation error lists the
   contributing files and variables
 - [REQ-CFG-0011](requirements.md), [REQ-CFG-0012](requirements.md): the
@@ -480,8 +480,9 @@ grep in [NFR-CFG-0003](requirements.md) covers the synchronous rule.
 ## ADR-CFG-0004: One layered engine; consumers extend it with sources and names
 
 **Status:** Active  
-**Version:** 1.0.0  
+**Version:** 1.0.1  
 **Decision Date:** 2026-11-22  
+**Last Updated:** 2026-12-27  
 Source: extensibility review of PR #153 (`sc-config` `layers`, sc-agent team), 2026-11-22; owner rulings of 2026-11-22 (extension points are a trait and consumer-given names; no options beyond those). Amends [ADR-CFG-0002](architecture.md) Context and item 3, and [ADR-CFG-0001](architecture.md) items 3 and 4 and its inventory, as stated in Decision item 5  
 
 ### Context
@@ -504,7 +505,7 @@ precedence, a separate error type without codes and a per-layer decode into
    sources have only the options their consumers use (`optional`,
    `accepts`, `alias`): no format hook beyond the built-in `yaml` and
    `toml` features ([REQ-CFG-0011](requirements.md)), no size cap, no
-   environment naming options ([REQ-CFG-0006](requirements.md)).
+   environment naming options ([REQ-CFG-0036](requirements.md)).
 3. Layers fold as `serde_json::Value` with the one `merge`, and the result
    is deserialised into `T` once. An environment value and a file value for
    the same setting therefore reach `T` the same way.
@@ -522,6 +523,16 @@ precedence, a separate error type without codes and a per-layer decode into
      required file is absent" in place of "`default.json` is absent".
 6. New public enums, and new public structs with public fields, are
    `#[non_exhaustive]`, so a later field or variant does not break callers.
+
+### Rationale
+
+- One engine over caller-supplied sources removes the second loader of
+  PR #153, with its closed source enum, fixed precedence, uncoded error type
+  and per-layer decode into `T`.
+- A public trait and consumer-given names are the only extension points the
+  owner ruled for (2026-11-22). A consumer that needs another source writes a
+  `LayerSource`, so the built-in sources carry no options their consumers do
+  not use.
 
 ### Consequences
 
@@ -549,7 +560,8 @@ precedence, a separate error type without codes and a per-layer decode into
 ### Implementation
 
 Enforced by: the success criteria of
-[REQ-CFG-0005](requirements.md) through [REQ-CFG-0009](requirements.md), run
+[REQ-CFG-0005](requirements.md) through [REQ-CFG-0009](requirements.md) and
+[REQ-CFG-0033](requirements.md) through [REQ-CFG-0037](requirements.md), run
 by `cargo test -p sc-config`, and
 `arch-qa` review for a second load pipeline, a second error type, or a
 new public enum or field-bearing struct without `#[non_exhaustive]`.
@@ -559,7 +571,8 @@ new public enum or field-bearing struct without `#[non_exhaustive]`.
 - [ADR-CFG-0001](architecture.md), [ADR-CFG-0002](architecture.md):
   amended by item 5
 - [ADR-CFG-0005](architecture.md): the standard stack built on this engine
-- [REQ-CFG-0005](requirements.md) through [REQ-CFG-0009](requirements.md)
+- [REQ-CFG-0005](requirements.md) through [REQ-CFG-0009](requirements.md), and [REQ-CFG-0033](requirements.md) through
+  [REQ-CFG-0037](requirements.md)
 
 ---
 

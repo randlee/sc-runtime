@@ -289,7 +289,7 @@ anywhere.
 ## ADR-TRN-0003: Response types belong to the caller; transport errors pass on as `sc_error::Error`
 
 **Status:** Active  
-**Version:** 2.0.0  
+**Version:** 2.0.1  
 **Last Updated:** 2026-12-27  
 **Decision Date:** 2026-09-19  
 Amended: 2026-12-27 (owner, phase-m, ANC-002, ANC-003). `TransportError` is
@@ -374,7 +374,7 @@ application's own CLI command.
 Enforced by: `cargo tree -p sc-transport -e normal --prefix none`, with
 and without `--features server`, printing no line beginning with
 `sc-config `, `sc-command `, `sc-runtime `, `sc-runtime-db-sqlite `,
-`sc-cron `, `sc-observability `, `sc-observability-types `, or
+`sc-runtime-db-sqlx `, `sc-storage `, `sc-cron `, `sc-observability `, `sc-observability-types `, or
 `sc-observability-otlp `
 ([NFR-TRN-0003](requirements.md)). The `dependencies` integration test runs
 that check. The boundary manifest's `forbidden_edges` records the

@@ -263,9 +263,9 @@ atm-core has no Postgres or MySQL measurement to match. The existing generated s
 ## REQ-DBSX-0004: Raw SQL runs on the sqlx transaction handle
 
 **Status:** Proposed
-**Version:** 0.2.0
+**Version:** 0.2.1
 **Created:** 2026-12-23
-**Last Updated:** 2026-12-24
+**Last Updated:** 2026-12-27
 **Owner:** pyr
 
 ### Requirement Statement
@@ -282,7 +282,7 @@ atm-core has no Postgres or MySQL measurement to match. The existing generated s
 
 ### Rationale
 
-Owner ruling R16 (pyr, 2026-12-23). The consumer is application Rust code; scripts use their own driver connection (ADR-RUN-0034 point 7). ANC-011, Rand: "we need to be able to insert custom queries into the same pipeline.  important detail for rapid prototyping". REQ-DBSQ-0101 gives SQLite this on its `Tx`; this record gives Postgres and MySQL the same, through the sqlx executor on the open transaction, by implementing the `SqlReader`/`SqlWriter` pair of `sc-storage` (ADR-RUN-0026 as amended 2026-12-24), so raw SQL steps and typed `sc-storage` steps share one transaction. The adapter may rerun the transaction closure after a write conflict (REQ-STO-0104, ADR-RUN-0026), so a closure that mixes raw and typed steps keeps no effects outside the handle. Amended 2026-12-24 (architect ruling, pyr, plan gate run-phase-l.32): the script justification (REQ-SCR-0002) is dropped.
+Owner ruling R16 (pyr, 2026-12-23). The consumer is application Rust code; scripts use their own driver connection (ADR-RUN-0034 point 7). ANC-011, Rand: "we need to be able to insert custom queries into the same pipeline.  important detail for rapid prototyping". REQ-DBSQ-0101 gives SQLite this on its `Tx`; this record gives Postgres and MySQL the same, through the sqlx executor on the open transaction, by implementing the `SqlReader`/`SqlWriter` pair of `sc-storage` (ADR-RUN-0026 as amended 2026-12-24), so raw SQL steps and typed `sc-storage` steps share one transaction. The adapter may rerun the transaction closure after a write conflict (REQ-STO-0112, ADR-RUN-0026), so a closure that mixes raw and typed steps keeps no effects outside the handle. Amended 2026-12-24 (architect ruling, pyr, plan gate run-phase-l.32): the script justification (REQ-SCR-0002) is dropped. Amended 2026-12-27 (phase-m pass 3): the rerun is cited as REQ-STO-0112, split from REQ-STO-0104.
 
 ### Success Criteria
 
@@ -302,7 +302,7 @@ Owner ruling R16 (pyr, 2026-12-23). The consumer is application Rust code; scrip
 **Requirements:**
 
 - REQ-DBSQ-0101
-- REQ-STO-0104
+- REQ-STO-0112
 
 **Architecture Decisions:**
 

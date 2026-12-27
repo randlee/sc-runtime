@@ -654,3 +654,44 @@ Version 0.6.0 replaced the previous chrono timestamp type with `jiff::Timestamp`
 ### Implementation Notes
 
 Implemented at `crates/sc-cron/src/lib.rs`: `pub type Timestamp = jiff::Timestamp;`.
+
+## NFR-CRON-0003: sc-cron's crates.io dependencies
+
+**Status:** Active  
+**Version:** 1.0.0  
+**Created:** 2026-12-27  
+**Last Updated:** 2026-12-27  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+Source: architect decision D36 (phase-m, 2026-12-27); the list is the `[dependencies]` table of `crates/sc-cron/Cargo.toml` plus `sc-error`, whose version requirement is owned by [REQ-RUN-0708](../requirements.md). The workspace crates `sc-cron` depends on, and its forbidden edges, are owned by [REQ-RUN-0005](../requirements.md).
+
+| Crate | Version requirement | Features |
+|---|---|---|
+| `async-trait` | `>=0.1` | default |
+| `jiff` | `1` | `serde` |
+| `croner` | `5` | `default-features = false`, `jiff` |
+| `serde` | `>=1` | `derive` |
+| `serde_json` | `>=1` | default |
+| `tokio` | `>=1` | `macros`, `rt`, `sync`, `time` |
+| `tokio-util` | `>=0.7` | `rt` |
+| `sc-observability-types` | `>=1.5.0` | default |
+| `sc-error` | `>=0.2.0` | default |
+
+**MUST statements:**
+
+- The crates.io entries of the `[dependencies]` table of `crates/sc-cron/Cargo.toml` MUST be exactly the crates of the table above.
+- Each of these entries MUST have the version requirement that the table above lists for it.
+- Each of these entries MUST enable exactly the features that the table above lists for it.
+
+### Rationale
+
+REQ-RUN-0005 owns the edges between workspace crates and leaves each crate's third-party list to that crate's own requirement; this item is that list for `sc-cron`. A fixed list keeps a new dependency from entering the scheduler without a record change.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] Inspection of `crates/sc-cron/Cargo.toml`: the `[dependencies]` entries other than `sc-invoke`, `sc-storage` and `sc-command` are exactly the crates of the table, each with the listed version requirement and features.
+- [ ] `cargo metadata --format-version 1 --no-deps` reports, for `sc-cron`'s normal dependencies from crates.io, exactly the crates and `req` values of the table.

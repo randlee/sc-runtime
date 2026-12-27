@@ -52,3 +52,5 @@ Decided by pyr (hexide-bd-architect, run) on 2026-12-27 under the locked anchors
 - D33: one pull-request workflow, `.github/workflows/sc-error-ext.yml`, runs each extension module's tests from its own folder (the modules are outside the sc-runtime workspace, D7); each ext track owns its job in it. REQ-SEH/SEC/SEP/SET-0004 state it.
 - D34: REQ-RUN-0375's `boundaries/` row covers workspace members of the REQ-RUN-0001 table only (D7).
 - D35: ConfigError variants that keep lists in details (D2) still render them in Display; REQ-CFG-0022 says Display contains the field path/variable, or the details lists for Deserialize and AmbiguousFile.
+- D36: REQ-CFG-0010 and REQ-CFG-0007 are split by concern (next free REQ-CFG ids); a new NFR-CRON record holds sc-cron's third-party dependency list including sc-error >=0.2.0, and REQ-RUN-0005 points to it.
+- D37: ScriptError::Script (SCRIPT.FAILED) has class INTERNAL; Busy, Timeout and ShutDown are UNAVAILABLE (REQ-SCR-0019).

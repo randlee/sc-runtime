@@ -1,11 +1,12 @@
 {
  "record": "ADR-CFG-0002",
- "crosscheck_file": "phm-p2/cc-ADR-CFG-0002.json",
- "index": ".sc/judge-jev/author/phm-p2/index2.json",
+ "index": ".sc/judge-jev/author/pass3/index.json",
+ "crosscheck_run": "01MAW61H5XYW472FJ3HRQHZKGB",
  "complete": true,
  "compared_records": [
   "ADR-CFG-0001",
   "ADR-CFG-0003",
+  "ADR-CFG-0004",
   "ADR-CFGPY-0001",
   "ADR-CMD-0001",
   "ADR-CMD-0002",
@@ -100,7 +101,10 @@
   "NFR-TRN-0008",
   "REQ-CFG-0001",
   "REQ-CFG-0002",
+  "REQ-CFG-0003",
   "REQ-CFG-0004",
+  "REQ-CFG-0005",
+  "REQ-CFG-0006",
   "REQ-CFG-0008",
   "REQ-CFG-0009",
   "REQ-CFG-0013",
@@ -118,6 +122,15 @@
   "REQ-CFG-0026",
   "REQ-CFG-0027",
   "REQ-CFG-0028",
+  "REQ-CFG-0029",
+  "REQ-CFG-0030",
+  "REQ-CFG-0031",
+  "REQ-CFG-0032",
+  "REQ-CFG-0033",
+  "REQ-CFG-0034",
+  "REQ-CFG-0035",
+  "REQ-CFG-0036",
+  "REQ-CFG-0037",
   "REQ-CFGPY-0001",
   "REQ-CFGPY-0002",
   "REQ-CFGPY-0003",
@@ -393,6 +406,11 @@
   "REQ-STO-0106",
   "REQ-STO-0107",
   "REQ-STO-0108",
+  "REQ-STO-0109",
+  "REQ-STO-0110",
+  "REQ-STO-0111",
+  "REQ-STO-0112",
+  "REQ-STO-0113",
   "REQ-TRN-0005",
   "REQ-TRN-0006",
   "REQ-TRN-0007",
@@ -410,17 +428,57 @@
   "REQ-UI-0001",
   "REQ-UI-0002"
  ],
- "skipped_read_from_index": [
+ "skipped": [
   "NFR-RUN-0001",
-  "REQ-CFG-0003",
-  "REQ-CFG-0005",
-  "REQ-CFG-0006",
   "REQ-CFG-0007",
   "REQ-CFG-0010",
   "REQ-CFG-0011",
   "REQ-CFG-0012",
   "NFR-CFG-0003"
  ],
- "findings": [],
- "review": "Leads REQ-CFG-0001.s4, REQ-CFG-0025.s2: the REQs carry the ADR's decision items 1 and 4 as obligations (compatible refinement). Skipped REQ-CFG-0003/0005/0006 read from the index: they cite REQ-CFG-0024 and REQ-CFG-0026..0028 for merge and override, as this ADR now does. REQ-RUN-0363/0366 leads: schema options, unrelated."
+ "reviewed_leads": [
+  {
+   "partner": "REQ-CFG-0024",
+   "shared": "merge",
+   "finding": "none",
+   "evidence": "REQ implements ADR decision; repointed references now name 0024",
+   "resolution": "none"
+  },
+  {
+   "partner": "REQ-CFG-0025",
+   "shared": "single deserialise",
+   "finding": "none",
+   "evidence": "implements item",
+   "resolution": "none"
+  },
+  {
+   "partner": "REQ-CFG-0026",
+   "shared": "env naming",
+   "finding": "none",
+   "evidence": "repointed",
+   "resolution": "none"
+  },
+  {
+   "partner": "REQ-CFG-0034",
+   "shared": "fold",
+   "finding": "none",
+   "evidence": "implements amended item 3",
+   "resolution": "none"
+  },
+  {
+   "partner": "REQ-CFG-0035",
+   "shared": "single deserialise",
+   "finding": "none",
+   "evidence": "implements Enforced-by",
+   "resolution": "none"
+  },
+  {
+   "partner": "ADR-CFG-0004",
+   "shared": "amendment",
+   "finding": "none",
+   "evidence": "0004 item 5 amends 0002 as declared",
+   "resolution": "none"
+  }
+ ],
+ "findings": []
 }

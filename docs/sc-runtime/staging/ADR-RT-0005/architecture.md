@@ -1,7 +1,7 @@
 # Decision: Await application cleanup before releasing runtime ownership
 
 **Status:** Active  
-**Version:** 1.3.0  
+**Version:** 1.4.0  
 **Created:** 2026-09-19  
 **Last Updated:** 2026-12-27  
 **Owner:** Rand Lee  
@@ -210,7 +210,10 @@ read with `RuntimeError::of`; `kind()`, `RuntimeErrorKind` and the text
 accessors are removed. Each error's message and hint come from its code, and
 `source()` is the underlying I/O, transport or stores-closure error when
 present. `StoresFailed` has the stores closure's `sc_error::Error` as its
-source (REQ-RT-0033). The other variants are filled by this crate.
+source (REQ-RT-0033). The other variants are filled by this crate. Amended
+2026-12-27 (phase-m decision D13): the `HostEntryInvalid`, `HostRejected`,
+`RequestTimeout` and `DrainTimeout` rows complete the variant table of
+REQ-RT-0007.
 
 | `RuntimeError` variant | Failure mode | Stable code | Cause | Hint |
 |---|---|---|---|---|
@@ -222,6 +225,10 @@ source (REQ-RT-0033). The other variants are filled by this crate.
 | `ServeFailed` | signal registration or serving failed, a fixture lifecycle failed, or the graceful-drain backstop expired | `RUNTIME.SERVE_FAILED` | `String` from the serve error | read the cause and start the daemon again |
 | `RouteConflict` | the project router already defines `GET /health`, `GET /openapi.json`, `GET /metrics`, or `/mcp` | `RUNTIME.ROUTE_CONFLICT` | the reserved path that collided | remove the reserved path from the project router |
 | `UiDirRelative` | `DaemonConfig.ui_dir` is a relative path; nothing was bound | `RUNTIME.UI_DIR_RELATIVE` | the path as given | give an absolute path; the composition root resolves it against its config file |
+| `HostEntryInvalid` | an entry of `DaemonConfig.allowed_hosts` cannot be parsed; nothing was bound (ADR-RT-0006) | `RUNTIME.HOST_ENTRY_INVALID` | the entry as given | give each allowed host as `host` or `host:port` |
+| `HostRejected` | the router rejects a request whose `Host` matches no allowed entry; class `INVALID_INPUT`; not returned by `run` (REQ-RT-0011) | `RUNTIME.HOST_REJECTED` | the `Host` value received | send the request to an allowed host, or add the host to `DaemonConfig.allowed_hosts` |
+| `RequestTimeout` | the router answers a handler that ran longer than `sc_transport::HANDLER_TIMEOUT`; class `UNAVAILABLE`; not returned by `run` (REQ-RT-0027) | `RUNTIME.REQUEST_TIMEOUT` | none | retry the request later, or make the operation finish within the handler timeout |
+| `DrainTimeout` | `run` answers an in-flight handler when the drain bound expires; class `UNAVAILABLE`; not returned by `run` (REQ-RT-0027) | `RUNTIME.DRAIN_TIMEOUT` | none | retry the request once a daemon is running again |
 
 The private shutdown-deadline test hook stays behind `cfg(test)` so tests can
 control expiry without adding an always-on production receiver and branches.

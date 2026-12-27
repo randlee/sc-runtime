@@ -1,12 +1,13 @@
 {
  "record": "REQ-CFG-0034",
- "crosscheck_file": "phm-p2/cc5-REQ-CFG-0034.json",
- "index": ".sc/judge-jev/author/phm-p2/index5.json",
+ "index": ".sc/judge-jev/author/pass3/index.json",
+ "crosscheck_run": "01MAW61GZY1TFTJ82BY9K7YWQR",
  "complete": true,
  "compared_records": [
   "ADR-CFG-0001",
   "ADR-CFG-0002",
   "ADR-CFG-0003",
+  "ADR-CFG-0004",
   "ADR-CFGPY-0001",
   "ADR-CMD-0001",
   "ADR-CMD-0002",
@@ -427,7 +428,7 @@
   "REQ-UI-0001",
   "REQ-UI-0002"
  ],
- "skipped_read_from_index": [
+ "skipped": [
   "NFR-RUN-0001",
   "REQ-CFG-0007",
   "REQ-CFG-0010",
@@ -435,6 +436,28 @@
   "REQ-CFG-0012",
   "NFR-CFG-0003"
  ],
- "findings": [],
- "review": "D32 split. Leads read: REQ-CFGPY-0001 (Python binding over the same engine), REQ-CFG-0001.s1 (load reads ./config; explicit stack reads supplied paths), ADR-CFG-0001 (ConfigError decision), REQ-CFGPY-0001.s4 vs argument TypeError (programming error, not configuration failure), REQ-STO-0104 vs REQ-STO-0110 (split siblings), ADR-RUN-0301 (store crates) are compatible refinements or unrelated. Skipped records (no statement list) read from the index: no conflict."
+ "reviewed_leads": [
+  {
+   "partner": "REQ-CFG-0004",
+   "shared": "Deserialize details lists",
+   "finding": "none",
+   "evidence": "0004 s1 owns that the failure-5 lists are in the error's details; 0034 s3 owns that Layers::resolve fills them with the contributors. Wording now matches D2/0004",
+   "resolution": "none"
+  },
+  {
+   "partner": "REQ-CFG-0030",
+   "shared": "merge in explicit stack",
+   "finding": "none",
+   "evidence": "0030 applies 0024 merge for the explicit stack; 0034 is the engine fold. Compatible",
+   "resolution": "none"
+  },
+  {
+   "partner": "REQ-CFG-0008",
+   "shared": "load on Layers",
+   "finding": "none",
+   "evidence": "compatible",
+   "resolution": "none"
+  }
+ ],
+ "findings": []
 }

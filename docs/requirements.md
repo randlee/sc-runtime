@@ -316,7 +316,7 @@ are never renamed or aliased was dropped from this record because
 
 
 **Status:** Active  
-**Version:** 0.9.1
+**Version:** 0.9.2
 **Last Updated:** 2026-12-27
 
 2026-10-31 amendment: ADR-RUN-0017 permits exactly cron -> command
@@ -327,6 +327,8 @@ minimum checks and no longer sufficient proof. All tool-crate exclusions remain
 ([REQ-RUN-0382](staging/REQ-RUN-0382/requirements.md)).
 
 ### Requirement Statement
+
+Amended 2026-12-27 (phase-m pass 3): the `server`-feature row cites NFR-TRN-0007 and NFR-TRN-0008, split from NFR-TRN-0001 (D25).
 
 Amended 2026-12-27 (phase-m pass 2): the `sc-config-py` third-party list is owned by NFR-CFGPY-0003, which replaces the former reference to NFR-CFGPY-0001.
 
@@ -392,7 +394,7 @@ Each list is owned by that crate's own requirement:
    [NFR-TRN-0001](sc-transport/requirements.md) for `sc-transport`,
    [NFR-CMD-0001](sc-command/requirements.md) for `sc-command`,
    [NFR-RT-0003](sc-runtime/requirements.md) for `sc-runtime`,
-   [REQ-CRON-0101](sc-cron/requirements.md) for `sc-cron`, and
+   [NFR-CRON-0003](sc-cron/requirements.md) for `sc-cron`, and
    [REQ-DBSQ-0001](sc-runtime-db-sqlite/requirements.md) for `sc-runtime-db-sqlite`.
 
 The manifest format has no key for cargo features, so `sc-lint-boundary`
@@ -402,7 +404,7 @@ kinds of rule are enforced as follows:
 | Rule | Enforced by |
 |---|---|
 | inter-crate edges and forbidden edges; public facade list | `sc-lint-boundary`, run by `just lint` |
-| dependencies allowed only behind the `server` cargo feature (`axum` in `sc-transport`; `axum` and `rmcp` in `sc-command`) | the `cargo tree` criteria of [NFR-TRN-0001](sc-transport/requirements.md), [NFR-CMD-0001](sc-command/requirements.md) and [NFR-RUN-0001](requirements.md) |
+| dependencies allowed only behind the `server` cargo feature (`axum` in `sc-transport`; `axum` and `rmcp` in `sc-command`) | the `cargo tree` criteria of [NFR-TRN-0007](sc-transport/requirements.md) (`server`-feature gating in `sc-transport`), [NFR-TRN-0008](sc-transport/requirements.md) (its tests with and without `server`), [NFR-CMD-0001](sc-command/requirements.md) and [NFR-RUN-0001](requirements.md) |
 | `sc-runtime` wraps no `axum` or `rmcp` type ([NFR-RT-0001](sc-runtime/requirements.md)) | architecture review of the pull request |
 
 Every published sc-runtime crate (ANC-006) also depends on the crates.io
@@ -3057,7 +3059,8 @@ Replacing `OpError` with the sc-error/1 document is a breaking change for every 
 ## NFR-RUN-0001: A CLI never links server-side dependencies
 
 **Status:** Active  
-**Version:** 0.1.0  
+**Version:** 0.2.0  
+**Last Updated:** 2026-12-27  
 
 ### Requirement Statement
 
@@ -3065,8 +3068,10 @@ This item is the single owner of the rule that a command-line client does not
 depend on the daemon's stack. Other items that touch the rule reference this
 one and use its criteria.
 
-A command-line client built on these crates MUST NOT have `axum`, `rmcp` or
-`sqlx` anywhere in its normal dependency graph, directly or transitively.
+Amended 2026-12-27 (phase-m pass 3, D25): the obligations are listed as MUST
+and MUST NOT statements so they can be judged. The per-crate `server` gating
+is a reference to its owners, not a statement of this record.
+
 "Normal" means the edges `cargo tree -e normal` follows: dev-dependencies and
 build-dependencies are outside the rule, so a test inside the `cli` crate may
 use server-side crates. The rule applies to the `cli` crate of every
@@ -3076,22 +3081,17 @@ The rule is defined for a CLI built as its own cargo selection:
 `cargo build -p <cli package>`. In that build cargo resolves features for
 the CLI's own dependency graph only.
 
-To make that possible:
-
-- `sc-transport` and `sc-command` MUST keep their server-side dependencies
-  (`axum` for both, and also `rmcp` for `sc-command`) behind a cargo feature
-  named `server`, and `server` MUST be off by default. The feature name comes
-  from the sc-runtime design; that it is off by default is decided in this
-  document. The per-crate statement of this, the allowed third-party
-  dependencies and the criteria on the two crates are owned by
-  [NFR-TRN-0001](sc-transport/requirements.md) and
-  [NFR-CMD-0001](sc-command/requirements.md).
-- The generated `cli` crate MUST depend only on `api-types`, `sc-transport`,
-  `sc-command` and `sc-config` among workspace and sc-runtime crates. It MUST
-  NOT enable the `server` feature of `sc-transport` or `sc-command`.
-- The generated `cli` crate MUST NOT have a normal dependency on the
-  `sc-runtime` crate, the `service` crate, the `daemon` crate or any
-  `store-*` crate.
+To make that possible, `sc-transport` and `sc-command` keep their server-side
+dependencies (`axum` for both, and also `rmcp` for `sc-command`) behind a
+cargo feature named `server` that is off by default. The feature name comes
+from the sc-runtime design; that it is off by default is decided in this
+document. For `sc-transport`, the `server` gating is owned by
+[NFR-TRN-0007](sc-transport/requirements.md), its tests with and without
+`server` by [NFR-TRN-0008](sc-transport/requirements.md), and its allowed
+third-party dependencies by [NFR-TRN-0001](sc-transport/requirements.md).
+For `sc-command`, the `server` gating is owned by
+[NFR-CMD-0008](sc-command/requirements.md) and its allowed third-party
+dependencies by [NFR-CMD-0001](sc-command/requirements.md).
 
 Sprint a-1 measured both selections and closed this question. The normative
 selection is `cargo build -p <project>-cli`. v0.1 rendered that package as
@@ -3106,6 +3106,16 @@ is the sprint a-1 evidence record in `docs/architecture.md`.
 Open question: the recipe or command by which a generated project builds and
 releases its `cli` binary (so that it is built with `-p`) is not decided. The
 public recipes of the sc-lint 0.8.4 install do not include a build recipe.
+
+**MUST statements:**
+
+- The generated `cli` crate MUST depend only on `api-types`, `sc-transport`, `sc-command` and `sc-config` among workspace and sc-runtime crates.
+
+**MUST NOT statements:**
+
+- The normal dependency graph of the generated `cli` crate, built as its own cargo selection, MUST NOT contain `axum`, `rmcp` or `sqlx`, directly or transitively.
+- The generated `cli` crate MUST NOT enable the `server` feature of `sc-transport` or `sc-command`.
+- The generated `cli` crate MUST NOT have a normal dependency on the `sc-runtime` crate, the `service` crate, the `daemon` crate or any `store-*` crate.
 
 ### Rationale
 
@@ -3133,7 +3143,7 @@ the only process that opens the local database.
    `sc-runtime`, `service`, `daemon`, `store-sqlite`, `store-postgres` under
    `[dependencies]`.
 4. The default-feature trees of `sc-transport` and `sc-command` in this
-   repository are checked by the criteria of NFR-TRN-0001 and NFR-CMD-0001,
+   repository are checked by the criteria of NFR-TRN-0008 and NFR-CMD-0001,
    in the same `cargo tree` form as criterion 1; they are not repeated here.
 5. Workspace-wide builds are exempt, as stated in the Requirement Statement.
    No criterion inspects the `cli` binary produced by `cargo build --workspace`.

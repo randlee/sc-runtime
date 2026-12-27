@@ -137,7 +137,7 @@ differently from sc-error; failing the build makes the drift visible.
 ## REQ-SET-0004: `@synaptic-canvas/sc-error` keeps its own records and is published before sc-runtime-ui
 
 **Status:** Active  
-**Version:** 1.0.0  
+**Version:** 1.1.0  
 **Created:** 2026-12-27  
 **Last Updated:** 2026-12-27  
 
@@ -149,10 +149,11 @@ Added 2026-12-27 (phase-m, architect decision D7; [REQ-SET-0001](requirements.md
 
 - The `packages/sc-error-ts` folder MUST hold the requirement records of `@synaptic-canvas/sc-error` in its own `packages/sc-error-ts/docs/` folder.
 - `@synaptic-canvas/sc-error` 0.2.0 MUST be published to the npm registry before `sc-runtime-ui` is published.
+- The pull-request workflow `.github/workflows/sc-error-ext.yml` MUST run the tests of `@synaptic-canvas/sc-error` with `packages/sc-error-ts` as the working directory.
 
 ### Rationale
 
-Owner words, ANC-011: "Yes.  Use same version as sc-error 0.2.0". Architect decision D7: the package keeps its records with it so it can move to the sc-error repository, and `sc-runtime-ui` imports `ScError` from it (REQ-UI-0002), so it is published first.
+Owner words, ANC-011: "Yes.  Use same version as sc-error 0.2.0". Architect decision D7: the package keeps its records with it so it can move to the sc-error repository, and `sc-runtime-ui` imports `ScError` from it (REQ-UI-0002), so it is published first. Amended 2026-12-27 (version 1.1.0, architect decision D33): the module is outside the sc-runtime workspace, so the workspace test run does not reach it; one pull-request workflow, `.github/workflows/sc-error-ext.yml`, runs each extension module's tests from its own folder, and this module's track owns its job in it.
 
 ### Success Criteria
 
@@ -160,6 +161,7 @@ Owner words, ANC-011: "Yes.  Use same version as sc-error 0.2.0". Architect deci
 
 - [ ] `packages/sc-error-ts/docs/requirements.md` exists and holds every `REQ-SET` record.
 - [ ] The npm publish time of `@synaptic-canvas/sc-error` 0.2.0 is earlier than the publish time of the `sc-runtime-ui` package that depends on it.
+- [ ] `.github/workflows/sc-error-ext.yml` runs on `pull_request` and has a job step that runs `npm test` with `working-directory: packages/sc-error-ts`, and that job passes on the pull request that adds it.
 
 ### Related Documents
 

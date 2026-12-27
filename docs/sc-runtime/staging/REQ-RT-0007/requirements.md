@@ -1,7 +1,7 @@
 # Requirement: `run()` returns `sc_error::Error` with a `RuntimeError` code
 
 **Status:** Active  
-**Version:** 2.1.0  
+**Version:** 2.2.0  
 **Created:** 2026-09-19  
 **Last Updated:** 2026-12-27  
 **Owner:** Rand Lee  
@@ -21,7 +21,7 @@ per row below, in place of the hand-written struct with `kind()` and
 holds plain values only, so `run` returns `sc_error::Error`, whose source is
 the underlying error. Public signatures contain no `Box<dyn Error>`. The
 variants are pinned. The inventory (failure mode, stable code, cause payload, recovery
-text) is in [the crate architecture](../../architecture.md#runtime-error-inventory).
+text) is in [the ADR-RT-0005 inventory](../ADR-RT-0005/architecture.md#runtime-error-inventory).
 
 | `RuntimeError` variant | Used when |
 |---|---|
@@ -93,7 +93,8 @@ returned `sc_error::Error`, and the sc-error class replaces the former
 wrapper ([NFR-RT-0001](../../requirements.md)). Version 2.1.0 adds the
 `HostRejected`, `RequestTimeout` and `DrainTimeout` variants, whose codes
 answer a request rather than end `run` (phase-m decision D13), and names the
-`StoresFailed` code.
+`StoresFailed` code. Version 2.2.0 points the inventory link at the ADR-RT-0005
+runtime error inventory, which now lists every variant of the table.
 
 ### Related Documents
 
