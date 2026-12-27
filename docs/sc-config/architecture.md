@@ -579,8 +579,9 @@ new public enum or field-bearing struct without `#[non_exhaustive]`.
 ## ADR-CFG-0005: Products use one standard layer order
 
 **Status:** Active  
-**Version:** 1.0.0  
+**Version:** 1.1.0  
 **Decision Date:** 2026-11-22  
+**Last Updated:** 2026-12-27  
 Source: owner instruction, 2026-11-22 ("define a recommended order and methods that enforce that order ... if teams pick and choose, all products will work differently"); owner rulings of 2026-11-22 on folders (`~/.<family>/<product>`) and names; owner ruling of 2026-11-28 (no per-tool sub-folder: a tool is a product); owner direction relayed by ai-lead@sc-ai  
 
 ### Context
@@ -602,18 +603,29 @@ sc-agent ships several products (CLIs and wheels) that share one folder,
 3. The family names the folder and each product names its files:
    `~/.<family>/<product>.<ext>` and
    `<project_root>/.<family>/<product>.<ext>`, each overridden by
-   `<product>.local.<ext>` in the same folder. `<ext>` is the enabled
-   extension found for that stem ([REQ-CFG-0011](requirements.md) item 5).
+   `<product>.local.<ext>` in the same folder ([REQ-CFG-0039](requirements.md)). `<ext>` is the enabled
+   extension found for that stem ([REQ-CFG-0042](requirements.md)).
    There is no per-tool sub-folder: a tool is a product.
 4. The consumer passes the home override, system folder and project root.
    `sc-config` derives only the user folder: a consumer-nameable
    `<FAMILY>_HOME` variable relocates it (so several apps and instances
    can share one environment), else `~/.<family>/` from `HOME`, or
-   `USERPROFILE` on Windows, in the environment it is given.
+   `USERPROFILE` on Windows, in the environment it is given
+   ([REQ-CFG-0038](requirements.md)).
 5. Products built on `sc-config` use `StandardLayers`. A product that uses
    raw `Layers` says why in its own architecture document. `load` and
    `Loader` remain for the template's `config/` layout
    ([REQ-CFG-0008](requirements.md)).
+
+### Rationale
+
+- The owner's instruction of 2026-11-22: "if teams pick and choose, all
+  products will work differently". Enforcing one order in `StandardLayers`
+  makes every product find and override its settings the same way.
+- One folder per family with one file per product keeps the layout
+  sc-agent already uses, `~/.sc-agent/`, shared by its products.
+- The consumer passes the folders it knows, so `sc-config` guesses no
+  location except the user folder.
 
 ### Consequences
 
@@ -624,6 +636,9 @@ sc-agent ships several products (CLIs and wheels) that share one folder,
 - The system folder has no built-in location. The crate README and the
   rustdoc of `with_system_dir` recommend `/etc/<family>/` on Unix and
   `%ProgramData%\<family>\` on Windows.
+- Cost: a consumer whose files live elsewhere must move them into this
+  layout (owner ruling, 2026-11-28), and no product can change the slot
+  order, even where another order would suit it.
 
 ### Alternatives Considered
 
@@ -636,11 +651,12 @@ sc-agent ships several products (CLIs and wheels) that share one folder,
 
 ### Implementation
 
-Enforced by: the success criteria of [REQ-CFG-0010](requirements.md),
+Enforced by: the success criteria of [REQ-CFG-0010](requirements.md), [REQ-CFG-0038](requirements.md)
+through [REQ-CFG-0040](requirements.md) and [REQ-CFG-0042](requirements.md),
 run by `cargo test -p sc-config`, and `arch-qa` review for a product using
 raw `Layers` without a stated reason.
 
 ### Related Documents
 
 - [ADR-CFG-0004](architecture.md): the engine and extension points
-- [REQ-CFG-0010](requirements.md)
+- [REQ-CFG-0010](requirements.md), [REQ-CFG-0038](requirements.md) through [REQ-CFG-0040](requirements.md), [REQ-CFG-0042](requirements.md)
