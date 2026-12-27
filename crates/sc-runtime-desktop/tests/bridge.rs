@@ -9,7 +9,7 @@ use axum::{
 };
 use sc_command::{Envelope, observability::NoopCanonicalLog};
 use sc_error::Error;
-use sc_runtime::{Daemon, DaemonConfig, RuntimeError, testing::DaemonFixture};
+use sc_runtime::{Daemon, DaemonConfig, testing::DaemonFixture};
 use sc_runtime_desktop::Bridge;
 use sc_transport::{AppName, Client, Endpoint, codes};
 use serde_json::{Value, json};
@@ -88,20 +88,6 @@ async fn host(
         .shutdown_on(stop)
         .run_with_cleanup_and_bound(bound, || async {})
         .await
-        .map_err(startup_error)
-}
-
-fn startup_error(error: RuntimeError) -> Error {
-    let code = match error.code() {
-        "RUNTIME.LOCK_HELD" => host_errors::LOCK_HELD,
-        "STORE.FAILED" => host_errors::STORE_FAILED,
-        other => panic!("unexpected runtime failure in host fixture: {other}: {error}"),
-    };
-    let mut result = Error::from_code(code, error.message()).with_hint(error.remediation());
-    if let Some(cause) = error.cause() {
-        result = result.with_field("cause", cause);
-    }
-    result
 }
 
 // A real HTTP peer for controlled status/invalid-body responses and path observation.
@@ -278,33 +264,25 @@ async fn host_error_is_returned() {
             let endpoint = unavailable.endpoint.clone();
             let root = tempfile::tempdir().expect("root");
             let config = config(root.path());
-            let expected = startup_error(RuntimeError::stores_failed(
-                "STORE.FAILED",
-                "stores failed\nverbatim",
-                "retry",
-                None,
-            ));
+            let store = host_errors::store_failed("stores failed\nverbatim").with_hint("retry");
+            let expected = sc_runtime::codes::stores_failed().with_source(store.clone());
             let error = Bridge::attach_or_host(endpoint.clone(), move |_, bound| async move {
-                let result = Daemon::builder(&app(), &config)
+                Daemon::builder(&app(), &config)
                     .logger(Arc::new(NoopCanonicalLog::named_or_default("desktop-test")))
-                    .stores(|| async {
-                        Err::<(), _>(RuntimeError::stores_failed(
-                            "STORE.FAILED",
-                            "stores failed\nverbatim",
-                            "retry",
-                            None,
-                        ))
-                    })
+                    .stores(move || async move { Err::<(), _>(store) })
                     .routes(|()| OpenApiRouter::new())
                     .run_with_cleanup_and_bound(bound, || async {})
-                    .await;
-                result.map_err(startup_error)
+                    .await
             })
             .await
             .err()
             .expect("host error");
-            assert_eq!(error.code().wire(), "STORE.FAILED");
+            assert_eq!(error.code().wire(), "RUNTIME.STORES_FAILED");
             assert_eq!(error.to_json(), expected.to_json());
+            assert_eq!(
+                serde_json::from_str::<Value>(&error.to_json()).unwrap()["cause"][0]["code"],
+                "STORE.FAILED"
+            );
         },
         &"sc-runtime-desktop bridge test",
     )

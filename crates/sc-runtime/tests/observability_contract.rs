@@ -1,3 +1,5 @@
+#[path = "support/store_errors.rs"]
+mod store_errors;
 use std::sync::Arc;
 
 use sc_command::observability::{
@@ -5,7 +7,7 @@ use sc_command::observability::{
     SharedCanonicalLog,
 };
 use sc_observability_types::ServiceName;
-use sc_runtime::{Daemon, DaemonBuilder, DaemonConfig, RuntimeError};
+use sc_runtime::{Daemon, DaemonBuilder, DaemonConfig};
 use sc_transport::AppName;
 use utoipa_axum::router::OpenApiRouter;
 
@@ -63,8 +65,11 @@ async fn rejecting_receiver_preserves_runtime_failure() {
     let outcome = Daemon::builder(&app, &config)
         .logger(receiver)
         .stores(|| async {
-            Err::<(), _>(RuntimeError::stores_failed(
-                "SENTINEL", "sentinel", "retry", None,
+            Err::<(), _>(store_errors::make(
+                store_errors::SENTINEL,
+                "sentinel",
+                "retry",
+                None,
             ))
         })
         .routes(|()| OpenApiRouter::new())

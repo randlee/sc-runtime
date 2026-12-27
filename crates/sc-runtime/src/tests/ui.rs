@@ -272,9 +272,15 @@ async fn relative_ui_fails_before_lock_stores_and_bind() {
         )
         .await
         .unwrap_err();
-    assert_eq!(error.kind(), crate::RuntimeErrorKind::UiDirRelative);
-    assert_eq!(error.code(), "RUNTIME.UI_DIR_RELATIVE");
-    assert_eq!(error.cause(), Some("relative"));
+    assert!(matches!(
+        crate::RuntimeError::of(&error),
+        Some(crate::RuntimeError::UiDirRelative { .. })
+    ));
+    assert_eq!(error.code().wire(), "RUNTIME.UI_DIR_RELATIVE");
+    assert_eq!(
+        crate::RuntimeError::of(&error),
+        Some(crate::RuntimeError::UiDirRelative { path: "relative" })
+    );
     assert!(!opened.load(std::sync::atomic::Ordering::SeqCst));
     assert!(!bound.load(std::sync::atomic::Ordering::SeqCst));
     assert!(!dir.path().join("daemon.lock").exists());
