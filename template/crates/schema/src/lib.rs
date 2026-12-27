@@ -269,6 +269,12 @@ impl StoreError {
         Self::new(StoreCode::Membership, detail)
     }
 
+    /// Whether retrying may make an unavailable store succeed.
+    #[must_use]
+    pub fn is_retryable(&self) -> bool {
+        matches!(self, Self::StoreUnavailable {})
+    }
+
     pub fn new(code: StoreCode, detail: impl std::fmt::Display) -> sc_error::Error {
         let error: sc_error::Error = match code {
             StoreCode::Connection => Self::Connection {}.into(),
