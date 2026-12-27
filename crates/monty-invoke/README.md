@@ -21,9 +21,8 @@ and its final expression is the result, which must be a list of JSON objects.
 
 Compiled bytecode is cached per invoker by SHA-256 of the source. Every call
 starts from a fresh heap. The deadline is fixed at call start; the job timeout
-yields `ErrorKind::TimedOut`, and cancellation is observed at the next host
-call and yields `ErrorKind::Cancelled`. Script exceptions return
-`ErrorKind::Panicked`.
+yields `INVOKE.TIMED_OUT`, and cancellation is observed at the next host call
+and yields `INVOKE.CANCELLED`. Script exceptions return `INVOKE.PANICKED`.
 
 ## Example
 

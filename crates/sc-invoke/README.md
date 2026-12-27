@@ -10,10 +10,10 @@ Async invocation contracts and built-in invokers for process and Python jobs.
 - The `Invoker` trait (`kind`, `validate`, async `invoke` with a
   `CancellationToken`) and the `Invokers` registry (`register` refuses a
   duplicate kind, `get` looks one up by `JobKind`).
-- `InvokeError { kind: ErrorKind, message }`. `ErrorKind` is `InvalidSpec`,
-  `UnknownKind`, `DuplicateKind`, `SpawnFailed`, `Exited { code }`,
-  `BadOutput { item }`, `Panicked`, `TimedOut` or `Cancelled`. Messages are
-  capped at 4096 bytes.
+- Failures are `sc_error::Error` values. `InvokeError::of(&error)` identifies
+  invocation errors as `InvalidSpec`, `UnknownKind`, `DuplicateKind`,
+  `SpawnFailed`, `Exited { code, stderr }`, `Killed`, `BadOutput { item, .. }`,
+  `Panicked`, `TimedOut` or `Cancelled`. Messages are capped at 4096 bytes.
 - `ProcessInvoker` (kind `process`, spec `{"argv": [...], "cwd": ...}`) and
   `PythonInvoker` (kind `python`, spec `{"script", "args", "cwd",
   "interpreter"}`, default interpreter `python3`).
@@ -38,7 +38,7 @@ use std::time::Duration;
 use tokio_util::sync::CancellationToken;
 
 #[tokio::main]
-async fn main() -> Result<(), sc_invoke::InvokeError> {
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let job = Job {
         kind: JobKind::new("process")?,
         spec: serde_json::json!({ "argv": ["echo", "{\"ok\":true}"] }),
@@ -54,8 +54,9 @@ async fn main() -> Result<(), sc_invoke::InvokeError> {
 }
 ```
 
-A nonzero exit returns `ErrorKind::Exited { code }` with stderr as the message;
-stdout lines that are not JSON objects return `BadOutput { item }`.
+A nonzero exit returns `InvokeError::Exited { code, .. }` with stderr as the
+message; signal termination returns `Killed`. Stdout lines that are not JSON
+objects return `BadOutput { item, .. }`.
 
 ## Feature flags
 

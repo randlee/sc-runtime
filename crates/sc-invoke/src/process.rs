@@ -1,7 +1,11 @@
 //! Adapted from crates/sc-cron/src/process.rs at f7712de: tree ownership,
 //! process-wrap containment, concurrent feed/drain/wait, and bounded reaping.
 //! Cron logging, inherited environment, TempCwd, and public helpers are removed.
-use crate::ErrorKind;
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum StopReason {
+    TimedOut,
+    Cancelled,
+}
 #[cfg(windows)]
 use process_wrap::tokio::JobObject;
 #[cfg(unix)]
@@ -24,7 +28,7 @@ pub(crate) struct ChildSpec<'a> {
     pub env: &'a crate::Env,
 }
 pub(crate) struct Captured {
-    pub outcome: Result<ExitStatus, (ErrorKind, String)>,
+    pub outcome: Result<ExitStatus, (StopReason, String)>,
     pub stdout: Capped,
     pub stderr: Capped,
 }
@@ -41,7 +45,7 @@ impl Drop for Tree {
 }
 pub(crate) async fn supervise(
     spec: &ChildSpec<'_>,
-    expiry: impl Future<Output = ErrorKind>,
+    expiry: impl Future<Output = StopReason>,
 ) -> io::Result<Captured> {
     let mut tree = spawn_tree(spec)?;
     let stdin = tree.child.stdin().take();
@@ -231,7 +235,7 @@ mod tests {
             };
             supervise(&spec, async {
                 expired.await.unwrap();
-                ErrorKind::TimedOut
+                StopReason::TimedOut
             })
             .await
             .unwrap()
@@ -247,7 +251,7 @@ mod tests {
         assert_eq!(&ready, b"CP");
         expire.send(()).unwrap();
         let captured = task.await.unwrap();
-        assert!(matches!(captured.outcome, Err((ErrorKind::TimedOut, _))));
+        assert!(matches!(captured.outcome, Err((StopReason::TimedOut, _))));
         assert_eq!(
             hexide_testing::await_guarded(stream.read_u8(), &"process stream EOF")
                 .await
