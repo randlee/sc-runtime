@@ -223,6 +223,6 @@ id = "docs-upgrade"
 wave = 3
 module = "docs"
 paths = ["docs/upgrade/**", "docs/errors/**", "site/announcements/**", "release/**"]
-items = ["committed error-code list per published crate, with a test comparing it to the crate's sc-error Catalog (REQ-RUN-0714; D16)", "0.9.0 upgrade notes for the sc-error/1 wire change and every public error type change, including removed RuntimeError/StoresFailed accessors and run returning sc_error::Error; RuntimeError keeps Clone/PartialEq/Eq (REQ-RUN-0715; REQ-RT-0007, 0033, 0044)", "release lineup: extension modules at 0.2.0 published before their dependents, sc-error-ts before sc-runtime-ui (REQ-RUN-0395, 0702; D7)"]
+items = ["committed error-code list per published crate, with a test comparing it to the crate's sc-error Catalog (REQ-RUN-0714; D16)", "0.9.0 upgrade notes for the sc-error/1 wire change and every public error type change, including removed RuntimeError/StoresFailed accessors and run returning sc_error::Error; RuntimeError keeps Clone/PartialEq/Eq (REQ-RUN-0715; REQ-RT-0007, 0033, 0044)", "release lineup: extension modules at the sc-error release version, 0.2.1 (D62), published from randlee/sc-error (D60) before their dependents, sc-error-ts before sc-runtime-ui (REQ-RUN-0395, 0702; D7)"]
 records = ["REQ-RUN-0714", "REQ-RUN-0715", "REQ-RUN-0395", "REQ-RUN-0702", "NFR-RUN-0204", "REQ-RT-0007", "REQ-RT-0033", "REQ-RT-0044", "REQ-STO-0004"]
 depends = ["every wave-1 and wave-2 track"]
