@@ -1,7 +1,8 @@
 // Application-owned script endpoints and the objects they can reach.
 use api_types::scripts::{ScriptExampleReq, ScriptExampleResp, ScriptKind, ScriptSpec};
-use monty_invoke::{AsyncHostFn, ErrorKind, InvokeError, MontyInvoker};
+use monty_invoke::{AsyncHostFn, InvokeError, MontyInvoker};
 use sc_command::{OpError, observability::SharedCanonicalLog};
+use sc_invoke::codes;
 use sc_script::{Script, ScriptEndpoint, ScriptError, monty::MontyRunner};
 use serde_json::{Value, json};
 use std::{
@@ -118,17 +119,13 @@ pub fn register_hosts(
 }
 
 pub(super) fn host_error(error: impl std::fmt::Display) -> InvokeError {
-    InvokeError {
-        kind: ErrorKind::Panicked,
-        message: error.to_string(),
-    }
+    codes::panicked(error.to_string())
 }
 
 fn log_message(logger: &SharedCanonicalLog, message: &Value) -> Result<Value, InvokeError> {
-    let message = message.as_str().ok_or_else(|| InvokeError {
-        kind: ErrorKind::InvalidSpec,
-        message: "log requires a string argument".into(),
-    })?;
+    let message = message
+        .as_str()
+        .ok_or_else(|| codes::invalid_spec("log requires a string argument"))?;
     log(logger, message).map_err(host_error)?;
     Ok(Value::Null)
 }
@@ -224,8 +221,8 @@ mod tests {
     fn log_requires_a_string_argument() {
         let logger: SharedCanonicalLog = Arc::new(NoopCanonicalLog::named_or_default("test"));
         let error = log_message(&logger, &json!(42)).unwrap_err();
-        assert_eq!(error.kind, ErrorKind::InvalidSpec);
-        assert!(error.message.contains("string"));
+        assert_eq!(error.code(), codes::INVALID_SPEC);
+        assert!(error.message().contains("string"));
         assert_eq!(log_message(&logger, &json!("hello")).unwrap(), Value::Null);
     }
 }
