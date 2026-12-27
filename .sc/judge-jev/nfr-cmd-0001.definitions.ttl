@@ -60,7 +60,7 @@ a:nfrcmd1-schemaimpl a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR
 d:nfrcmd1-obs a jj:Definition ; jj:term "`observability` module" ; jj:text "The neutral observability contract module of `sc-command` that ADR-RUN-0017 adds." ; jj:source "docs/architecture.md#ADR-RUN-0017" ; jj:attachedTo a:nfrcmd1-obs .
 a:nfrcmd1-obs a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-CMD-0001> .
 
-d:nfrcmd1-orphan a jj:Definition ; jj:term "orphan impl" ; jj:text "A Rust trait implementation in which neither the trait nor the type belongs to the implementing crate." ; jj:source "Rust reference" ; jj:attachedTo a:nfrcmd1-orphan .
+d:nfrcmd1-orphan a jj:Definition ; jj:term "orphan impl" ; jj:text "A Rust trait implementation in which neither the trait nor the type belongs to the implementing crate." ; jj:source "docs/sc-command/requirements.md#NFR-CMD-0001" ; jj:attachedTo a:nfrcmd1-orphan .
 a:nfrcmd1-orphan a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-CMD-0001> .
 
 d:nfrcmd1-errmodel a jj:Definition ; jj:term "error model" ; jj:text "A Rust type that represents an operation error and its fields, as `OpError` does." ; jj:source "docs/sc-command/requirements.md#REQ-CMD-0002" ; jj:attachedTo a:nfrcmd1-errmodel .

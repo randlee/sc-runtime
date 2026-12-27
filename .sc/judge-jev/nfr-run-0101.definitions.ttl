@@ -34,7 +34,7 @@ a:median-rate a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-01
 
 d:benchmark-campaign-data a jj:Definition ; jj:term "benchmark campaign data" ;
     jj:text "The committed report JSON with the measured source commit, host, benchmark case, median rate, error count and run count; provenance identifies the source and environment without retaining raw interval rates." ;
-    jj:source "scripts/check_benchmark_tag.py; scripts/benchmark/sqlite/evidence.py" ; jj:attachedTo a:benchmark-campaign-data .
+    jj:source "docs/requirements.md#NFR-RUN-0101" ; jj:attachedTo a:benchmark-campaign-data .
 a:benchmark-campaign-data a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0101> .
 
 d:release-sqlite-report-json a jj:Definition ; jj:term "release SQLite report JSON" ;
@@ -54,7 +54,7 @@ a:hook-benchmark a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN
 
 d:sc-cron a jj:Definition ; jj:term "sc-cron" ;
     jj:text "The workspace crate that schedules and invokes the benchmarked hook jobs." ;
-    jj:source "crates/sc-cron" ; jj:attachedTo a:sc-cron .
+    jj:source "crates/sc-cron/Cargo.toml" ; jj:attachedTo a:sc-cron .
 a:sc-cron a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0101> .
 
 d:monty-invoke-job a jj:Definition ; jj:term "monty-invoke job" ;
