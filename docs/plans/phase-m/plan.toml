@@ -47,15 +47,15 @@ x = "apyr"
 # ---------------------------------------------------------------------------
 
 # Extension modules (ANC-008..011; D7): each a self-contained folder with its own
-# workspace, tests, README and docs/, outside the sc-runtime workspace member table,
-# no boundaries/ manifest, published at 0.2.0 before its sc-runtime dependents.
+# a member of the randlee/sc-error workspace (D60, D64), tests, README and docs/,
+# no boundaries/ manifest, published at the sc-error release version, 0.2.1 (D62), before its sc-runtime dependents.
 [[tracks]]
 id = "ext-http"
 wave = 1
 module = "sc-error-http"
 repo = "randlee/sc-error"  # D60
 paths = ["crates/sc-error-http/**", ".github/workflows/ci.yml"]
-items = ["class -> HTTP status table, caller-supplied with defaults (REQ-SEH-0002; replaces sc-command ErrorKind::http_status, crates/sc-command/src/error.rs:61-69)", "sc-error/1 response body", "ErrorDocument serde type (REQ-SEH-0005)", "optional axum IntoResponse behind a feature", "own workspace, tests, README, MIT metadata; records copied into the module docs/ in the sc-error repo (D60)", "sc-error repo CI runs this module's tests (D60)"]
+items = ["class -> HTTP status table, caller-supplied with defaults (REQ-SEH-0002; replaces sc-command ErrorKind::http_status, crates/sc-command/src/error.rs:61-69)", "sc-error/1 response body", "ErrorDocument serde type (REQ-SEH-0005)", "optional axum IntoResponse behind a feature", "member of the sc-error workspace, version.workspace = true (D64); tests, README, MIT metadata; records copied into the module docs/ in the sc-error repo (D60)", "sc-error repo CI runs this module's tests (D60)"]
 records = ["REQ-SEH-0001..0006", "REQ-CMD-0022", "REQ-RUN-0005", "REQ-RUN-0355", "REQ-RUN-0394..0396", "REQ-RUN-0702", "REQ-RT-0011", "REQ-RT-0027"]
 depends = []
 
@@ -65,7 +65,7 @@ wave = 1
 module = "sc-error-cli"
 repo = "randlee/sc-error"  # D60
 paths = ["crates/sc-error-cli/**", ".github/workflows/ci.yml"]
-items = ["class -> exit code table (REQ-SEC-0002; replaces template cli exit codes, template/crates/cli/src/lib.rs:332-393, 96, 107, 513)", "stderr text (message, hints) and --json sc-error/1 rendering (REQ-SEC-0003)", "own workspace, tests, README, MIT metadata; records copied into the module docs/ in the sc-error repo (D60)", "sc-error repo CI runs this module's tests (D60)"]
+items = ["class -> exit code table (REQ-SEC-0002; replaces template cli exit codes, template/crates/cli/src/lib.rs:332-393, 96, 107, 513)", "stderr text (message, hints) and --json sc-error/1 rendering (REQ-SEC-0003)", "member of the sc-error workspace, version.workspace = true (D64); tests, README, MIT metadata; records copied into the module docs/ in the sc-error repo (D60)", "sc-error repo CI runs this module's tests (D60)"]
 records = ["REQ-SEC-0001..0004", "REQ-RUN-0709", "REQ-RUN-0354", "REQ-RUN-0355", "REQ-RUN-0369", "REQ-RUN-0394..0396", "REQ-RUN-0702"]
 depends = []
 
@@ -75,7 +75,7 @@ wave = 1  # no dependency: earliest wave (skeleton step g); ANC-007 names no wav
 module = "sc-error-py"
 repo = "randlee/sc-error"  # D60
 paths = ["crates/sc-error-py/**", ".github/workflows/ci.yml"]
-items = ["pyo3 frozen ScError value class (code, class_, severity, message, details, hints; REQ-SEP-0002; D3)", "library failures returned as values, not raised (REQ-SEP-0003)", "own workspace, tests, README, MIT metadata; records copied into the module docs/ in the sc-error repo (D60)", "sc-error repo CI runs this module's tests (D60)"]
+items = ["pyo3 frozen ScError value class (code, class_, severity, message, details, hints; REQ-SEP-0002; D3)", "library failures returned as values, not raised (REQ-SEP-0003)", "member of the sc-error workspace, version.workspace = true (D64); tests, README, MIT metadata; records copied into the module docs/ in the sc-error repo (D60)", "sc-error repo CI runs this module's tests (D60)"]
 records = ["REQ-SEP-0001..0004", "NFR-RUN-0003", "NFR-RUN-0205", "NFR-RUN-0009", "REQ-RUN-0005", "REQ-RUN-0394..0396", "REQ-SCR-0007", "REQ-SCR-0016"]
 depends = []
 
@@ -85,7 +85,7 @@ wave = 1  # no dependency: earliest wave (skeleton step g); ANC-007 names no wav
 module = "sc-error-ts"
 repo = "randlee/sc-error"  # D60
 paths = ["packages/sc-error-ts/**", ".github/workflows/ci.yml"]
-items = ["ScError type generated from sc-error schema/error-1.json with json-schema-to-typescript (REQ-SET-0002; D15)", "type guard for ScError (REQ-SET-0002)", "build check fails on a stale generated type (REQ-SET-0003)", "own tests and README; npm package @synaptic-canvas/sc-error-version (0.2.1, D62), no sc-runtime dependency (REQ-SET-0001); records copied into the module docs/ in the sc-error repo (D60)", "sc-error repo CI runs this module's tests (D60)", "MIT licence in package.json (REQ-RUN-0396)"]
+items = ["ScError type generated from sc-error schema/error-1.json with json-schema-to-typescript (REQ-SET-0002; D15)", "type guard for ScError (REQ-SET-0002)", "build check fails on a stale generated type (REQ-SET-0003)", "own tests and README; npm package @synaptic-canvas/sc-error at the sc-error release version, 0.2.1 (D62), no sc-runtime dependency (REQ-SET-0001); records copied into the module docs/ in the sc-error repo (D60)", "sc-error repo CI runs this module's tests (D60)", "MIT licence in package.json (REQ-RUN-0396)"]
 records = ["REQ-SET-0001..0004", "NFR-RUN-0003", "NFR-RUN-0204", "REQ-RUN-0335", "REQ-RUN-0395", "REQ-RUN-0396"]
 depends = []
 
