@@ -2461,6 +2461,7 @@ dependencies = [
  "hexide-testing",
  "monty",
  "monty-types",
+ "sc-error",
  "sc-invoke",
  "serde_json",
  "sha2 0.10.9",
@@ -3739,6 +3740,7 @@ dependencies = [
  "hexide-testing",
  "jiff",
  "sc-command",
+ "sc-error",
  "sc-invoke",
  "sc-observability-types",
  "sc-storage",
@@ -3756,6 +3758,7 @@ dependencies = [
  "hexide-testing",
  "rusqlite",
  "sc-cron",
+ "sc-error",
  "sc-invoke",
  "sc-runtime-db-sqlite",
  "sc-storage",
@@ -3766,12 +3769,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "sc-error"
+version = "0.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9c06760f33f722762b863c65ea5de99d268dded66d9c620b377633b13e349eac"
+dependencies = [
+ "sc-error-macros",
+]
+
+[[package]]
+name = "sc-error-macros"
+version = "0.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "762b3680f49c9e3bdc5ae08971a5465bcc31fe2046861d46dda64c1389ef3ac6"
+
+[[package]]
 name = "sc-invoke"
 version = "0.8.0"
 dependencies = [
  "async-trait",
  "hexide-testing",
  "process-wrap",
+ "sc-error",
  "serde",
  "serde_json",
  "tempfile",

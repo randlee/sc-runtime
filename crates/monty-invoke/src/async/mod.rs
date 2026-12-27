@@ -1,6 +1,7 @@
+use crate::InvokeError;
 use crate::MontyInvoker;
 use crate::engine::Step;
-use sc_invoke::{Env, ErrorKind, InvokeError, Invoker, Job, JobKind, Output};
+use sc_invoke::{Env, Invoker, Job, JobKind, Output};
 use serde_json::Value;
 use std::sync::Arc;
 use tokio::time::Instant;
@@ -15,7 +16,10 @@ impl Invoker for MontyInvoker {
         self.state
             .compiled(crate::source(spec)?)
             .map(|_| ())
-            .map_err(|failure| crate::error(ErrorKind::InvalidSpec, failure.message))
+            .map_err(|failure| match sc_invoke::InvokeError::of(&failure) {
+                Some(sc_invoke::InvokeError::Panicked { detail }) => crate::invalid_spec(detail),
+                _ => crate::invalid_spec(failure.message()),
+            })
     }
     async fn invoke(
         &self,
@@ -79,5 +83,5 @@ async fn blocking<T: Send + 'static>(
 ) -> Result<T, InvokeError> {
     tokio::task::spawn_blocking(f)
         .await
-        .map_err(|error| crate::error(ErrorKind::Panicked, format!("runtime panic: {error}")))
+        .map_err(|error| crate::panicked(format!("runtime panic: {error}")))
 }

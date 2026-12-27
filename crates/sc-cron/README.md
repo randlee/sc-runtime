@@ -18,7 +18,8 @@ any adapter fits:
 use std::{sync::Arc, time::Duration};
 
 use sc_cron::{Cron, CronApp, CronError, NewSchedule, Schedule, ScheduleId};
-use sc_invoke::{Env, InvokeError, Job, JobKind, Invokers, ProcessInvoker};
+use sc_error::Error as InvokeError;
+use sc_invoke::{Env, Job, JobKind, Invokers, ProcessInvoker};
 use sc_storage::{Transactional, Writer};
 use tokio_util::sync::CancellationToken;
 

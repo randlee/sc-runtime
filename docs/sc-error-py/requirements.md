@@ -33,7 +33,7 @@ to the sc-error repository later.
 ## REQ-SEP-0001: Self-contained crate published as `sc-error-py` 0.2.1
 
 **Status:** Active  
-**Version:** 1.2.0  
+**Version:** 1.3.0  
 
 ### Requirement Statement
 
@@ -44,7 +44,7 @@ and on nothing in sc-runtime.
 
 **MUST statements:**
 
-- The `crates/sc-error-py/Cargo.toml` manifest MUST declare a dependency on `sc-error` with the version requirement `>=0.2.0`.
+- The `crates/sc-error-py/Cargo.toml` manifest MUST declare its `sc-error` dependency as `sc-error.workspace = true`, the randlee/sc-error workspace dependency at version `0.2.1`.
 - The `crates/sc-error-py/Cargo.toml` manifest MUST declare a dependency on `pyo3`.
 - The `crates/sc-error-py/Cargo.toml` manifest MUST declare a dependency on `serde_json` with the version requirement `>=1`.
 - The crate MUST be published to crates.io under the name `sc-error-py` at version `0.2.1`.
@@ -64,11 +64,13 @@ bound so later sc-error releases stay usable.
 
 Amended 2026-12-27 (phase-m, decisions D62 and D60): the extension module takes the sc-error release version, 0.2.1, while its `sc-error` dependency floor stays `>=0.2.0`; the module is written in the randlee/sc-error repository, so its paths (`crates/sc-error-py`) are in that repository and its tests run in that repository's pull-request CI, superseding the in-tree location of D7 and the `sc-error-ext.yml` workflow of D33.
 
+Amended 2026-12-27 (version 1.3.0, decisions D64 and D65): the crate is a member of the randlee/sc-error Cargo workspace and declares `sc-error` through that workspace's `[workspace.dependencies]` entry, `{ path = "crates/sc-error", version = "0.2.1" }`, in lockstep with the workspace; this replaces the `>=0.2.0` requirement for this crate. sc-runtime crates keep their `>=0.2.0` floor on sc-error.
+
 ### Success Criteria
 
 **Acceptance Criteria:**
 
-- [ ] `cargo metadata` for `crates/sc-error-py` lists `sc-error` with requirement `>=0.2.0` and lists `pyo3`.
+- [ ] `cargo metadata` for `crates/sc-error-py` lists `sc-error` with requirement `^0.2.1`, resolved to the `crates/sc-error` path of the workspace, and lists `pyo3`.
 - [ ] `cargo metadata` for `crates/sc-error-py` lists `serde_json` with requirement `>=1`.
 - [ ] `cargo metadata` for `crates/sc-error-py` lists no dependency whose package is a member of the sc-runtime workspace.
 - [ ] `cargo package -p sc-error-py` produces `sc-error-py-0.2.1.crate`.
@@ -159,7 +161,7 @@ library failure".
 ## REQ-SEP-0004: `sc-error-py` is a self-contained module outside the sc-runtime workspace
 
 **Status:** Active  
-**Version:** 1.2.0  
+**Version:** 1.3.0  
 **Created:** 2026-12-27  
 **Last Updated:** 2026-12-27  
 
@@ -172,10 +174,8 @@ Added 2026-12-27 (phase-m, architect decision D7; the module record [REQ-SEP-000
 - The `crates/sc-error-py` folder of the randlee/sc-error repository MUST hold the requirement records of `sc-error-py` in its own `crates/sc-error-py/docs/` folder.
 - `sc-error-py` 0.2.1 MUST be published to crates.io before every sc-runtime crate that depends on it is published.
 - The pull-request CI of the randlee/sc-error repository MUST run the tests of `sc-error-py` with `crates/sc-error-py` as the working directory.
+- The `crates/sc-error-py/Cargo.toml` manifest MUST declare `version.workspace = true`, as a member of the randlee/sc-error repository's Cargo workspace.
 
-**MUST NOT statements:**
-
-- The `[workspace]` table of the repository root `Cargo.toml` MUST NOT list `crates/sc-error-py` as a member.
 
 ### Rationale
 
@@ -183,11 +183,13 @@ Owner words, ANC-011: "Yes.  Use same version as sc-error 0.2.0". Architect deci
 
 Amended 2026-12-27 (phase-m, decisions D62 and D60): the extension module takes the sc-error release version, 0.2.1, while its `sc-error` dependency floor stays `>=0.2.0`; the module is written in the randlee/sc-error repository, so its paths (`crates/sc-error-py`) are in that repository and its tests run in that repository's pull-request CI, superseding the in-tree location of D7 and the `sc-error-ext.yml` workflow of D33.
 
+Amended 2026-12-27 (version 1.3.0, decision D64): `sc-error-py` is a member of the randlee/sc-error repository's Cargo workspace and takes the workspace version, the sc-error version; it declares `sc-error` through the randlee/sc-error workspace dependency, version 0.2.1, in lockstep with the workspace (decision D65). This supersedes the earlier rule that the module is not a member of a repository-root workspace.
+
 ### Success Criteria
 
 **Acceptance Criteria:**
 
-- [ ] `cargo metadata --manifest-path Cargo.toml` at the repository root lists no package from `crates/sc-error-py`.
+- [ ] `cargo metadata --no-deps` at the randlee/sc-error repository root lists `sc-error-py` among `workspace_members`, with the same version as `sc-error`.
 - [ ] `crates/sc-error-py/docs/requirements.md` exists and holds every `REQ-SEP` record.
 - [ ] The crates.io publish time of `sc-error-py` 0.2.1 is earlier than that of every sc-runtime crate whose manifest depends on `sc-error-py`.
 - [ ] A randlee/sc-error workflow that runs on `pull_request` has a job step that runs `cargo test` with `working-directory: crates/sc-error-py`, and that job passes on the pull request that adds it.

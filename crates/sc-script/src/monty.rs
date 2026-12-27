@@ -1,7 +1,7 @@
 //! Monty calls using host functions registered by the application.
 
 use crate::{Script, ScriptEndpoint, ScriptError};
-use monty_invoke::{Env, ErrorKind, InvokeError, Invoker, Job, MontyInvoker};
+use monty_invoke::{Env, InvokeError, Invoker, Job, MontyInvoker};
 use serde_json::{Value, json};
 use std::future::Future;
 use std::time::Duration;
@@ -135,20 +135,25 @@ impl MontyRunner {
             },
             result = &mut invocation => result,
         };
-        result.map_err(|error| match error.kind {
-            ErrorKind::Cancelled if self.closed.is_cancelled() => ScriptError::ShutDown,
-            _ => script_error(error),
+        result.map_err(|error| {
+            if error.code().wire() == "INVOKE.CANCELLED" && self.closed.is_cancelled() {
+                ScriptError::ShutDown
+            } else {
+                script_error(error)
+            }
         })
     }
 }
 
 fn script_error(error: InvokeError) -> ScriptError {
-    match error.kind {
-        ErrorKind::TimedOut => ScriptError::Timeout,
-        ErrorKind::Cancelled => ScriptError::Cancelled,
-        _ => ScriptError::Script {
+    if error.code().wire() == "INVOKE.TIMED_OUT" {
+        ScriptError::Timeout
+    } else if error.code().wire() == "INVOKE.CANCELLED" {
+        ScriptError::Cancelled
+    } else {
+        ScriptError::Script {
             message: error.to_string(),
-        },
+        }
     }
 }
 
