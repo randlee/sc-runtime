@@ -60,6 +60,35 @@ fn openapi_component_refs_itself_and_is_byte_identical_across_runs() {
     );
 }
 
+// REQ-SER-0001: the projection retains constraints from the canonical schema.
+#[test]
+fn openapi_component_retains_canonical_code_and_detail_constraints() {
+    let canonical: Value = serde_json::from_str(sc_error::ERROR_SCHEMA).unwrap();
+    let document: Value = serde_json::from_str(&example::document()).unwrap();
+    let projected = &document["components"]["schemas"]["ScError"];
+    assert_eq!(projected["required"], canonical["required"]);
+    assert_eq!(
+        projected["properties"]["schema"]["enum"],
+        json!(["sc-error/1"])
+    );
+    assert_eq!(
+        projected["properties"]["severity"]["enum"],
+        canonical["properties"]["severity"]["enum"]
+    );
+    assert_eq!(
+        projected["properties"]["code"]["pattern"],
+        canonical["properties"]["code"]["pattern"]
+    );
+    assert_eq!(
+        projected["properties"]["details"]["description"],
+        canonical["properties"]["details"]["description"]
+    );
+    assert_eq!(
+        projected["properties"]["details"]["additionalProperties"],
+        true
+    );
+}
+
 #[test]
 fn openapi_schema_accepts_real_nested_documents_and_rejects_bad_ones() {
     let document: Value = serde_json::from_str(&example::document()).unwrap();
@@ -88,6 +117,15 @@ fn openapi_schema_accepts_real_nested_documents_and_rejects_bad_ones() {
     let mut bad_severity = nested_document();
     bad_severity["severity"] = json!("fatal");
     assert!(validator.validate(&failure(bad_severity)).is_err());
+    let mut bad_marker = nested_document();
+    bad_marker["schema"] = json!("sc-error/2");
+    assert!(validator.validate(&failure(bad_marker)).is_err());
+    let mut bad_code = nested_document();
+    bad_code["code"] = json!("invalid code");
+    assert!(validator.validate(&failure(bad_code)).is_err());
+    let mut with_detail = nested_document();
+    with_detail["details"]["context"] = json!("retained");
+    assert!(validator.validate(&failure(with_detail)).is_ok());
 }
 
 #[test]

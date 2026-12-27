@@ -100,9 +100,12 @@
             "type": "string"
           },
           "code": {
+            "pattern": "^[A-Z][A-Z0-9_]*([.][A-Z][A-Z0-9_]*)*$",
             "type": "string"
           },
           "details": {
+            "additionalProperties": true,
+            "description": "Structured values including null, booleans, JSON numbers, strings, arrays and objects with arbitrary keys.",
             "type": "object"
           },
           "hints": {
@@ -139,6 +142,7 @@
           "hints",
           "cause"
         ],
+        "title": "sc-error/1 error document",
         "type": "object"
       }
     }
