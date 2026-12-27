@@ -291,3 +291,28 @@ Monty is added by the separate `monty-invoke` crate; callers that run only proce
 **Acceptance Criteria:**
 
 - [ ] `cargo tree -p sc-invoke --all-features -e normal,build,dev` lists none of them.
+
+## REQ-INV-0010: `InvokeError` is the error enum sc-invoke declares with `error_codes!`
+
+**Status:** Active
+**Version:** 1.0.0
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
+**Owner:** arch-ai
+
+### Requirement Statement
+
+**MUST statements:**
+
+- `InvokeError` MUST be the enum that the `sc_error::error_codes!` invocation of sc-invoke declares.
+
+### Rationale
+
+Each sc-runtime library crate declares its error codes once with `sc_error::error_codes!`, and that generated enum is its one error enum (phase-m ANC-002). Script failures become sc-error codes, and Monty errors are sc-invoke codes (decision D14, ANC-006). The error kinds the other sc-invoke records name, such as `Exited`, `BadOutput` and `Panicked`, are variants of this enum; the message of a failed run is the message of its `sc_error::Error`. That the crate defines no other error type is the error rule of NFR-RUN-0009, which this record does not restate.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] Inspection: `crates/sc-invoke/src` holds one `sc_error::error_codes!` invocation, and it declares `InvokeError`.
+- [ ] A test converts `InvokeError::Exited` into `sc_error::Error` with `?` and asserts the code equals the `Exited` entry of the sc-invoke sc-error Catalog.

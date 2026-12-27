@@ -3,12 +3,12 @@
 **Status:** Active  
 **Version:** 1.0.0  
 **Created:** 2026-09-19  
-**Last Updated:** 2026-12-19  
+**Last Updated:** 2026-12-27  
 **Owner:** Rand Lee  
 
 ### Requirement Statement
 
-A failed start-up step is returned as an `Err(RuntimeError)`, as every failure of `run` is ([REQ-RT-0032](../REQ-RT-0032/requirements.md)).
+A failed start-up step is returned as an `Err` holding an `sc_error::Error`, as every failure of `run` is ([REQ-RT-0032](../REQ-RT-0032/requirements.md)).
 
 **MUST NOT statements:**
 

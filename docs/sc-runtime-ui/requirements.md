@@ -88,7 +88,7 @@ One port and three adapters let the same screens run unchanged as a browser page
 ## REQ-UI-0002: The client's wire types come from the sc-command schema and sc-error-ts
 
 **Status:** Proposed  
-**Version:** 1.0.0  
+**Version:** 1.0.1  
 
 ### Requirement Statement
 
@@ -99,14 +99,14 @@ One port and three adapters let the same screens run unchanged as a browser page
 
 ### Rationale
 
-Generated envelope types cannot drift from the daemon's `Envelope` (ANC-019). Failed operations are typed with sc-error-ts's `ScError` (REQ-SET-0002), because the CLI, HTTP and MCP return the sc-error/1 document in place of the `OpError` wire form and the npm UI package moves in the same phase (phase-m ANC-003, ANC-008). Split from REQ-UI-0001, 2026-12-27.
+Generated envelope types cannot drift from the daemon's `Envelope` (ANC-019). Failed operations are typed with sc-error-ts's `ScError` (REQ-SET-0002), because the CLI, HTTP and MCP return the sc-error/1 document in place of the `OpError` wire form and the npm UI package moves in the same phase (phase-m ANC-003, ANC-008). Split from REQ-UI-0001, 2026-12-27. Amended 2026-12-27 (decision D17): the generated envelope file's structurally equal schema type is allowed.
 
 ### Success Criteria
 
 **Acceptance Criteria:**
 
 - [ ] `npm run check:generated` regenerates `src/generated/envelope.ts` from the committed sc-command schema document into a temporary file and fails when it differs from the committed file.
-- [ ] A `tsc --noEmit` type test assigns the `error` of a failure `Envelope` to a variable of sc-error-ts's `ScError` and passes, and `src` declares no error type of its own.
+- [ ] A `tsc --noEmit` type test assigns the `error` of a failure `Envelope` to a variable of sc-error-ts's `ScError` and passes, and `src` declares no error type of its own outside `src/generated/envelope.ts`; that generated file may contain a schema type structurally equal to `ScError` (decision D17).
 
 ### Dependencies
 

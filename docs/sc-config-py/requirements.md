@@ -299,7 +299,8 @@ Version 2.0.0 replaces the `code`/`message`/`recovery` dict of 1.0.0.
 ## NFR-CFGPY-0001: Wheel tags and platforms
 
 **Status:** Active  
-**Version:** 1.0.0  
+**Version:** 1.1.0  
+**Last Updated:** 2026-12-27  
 
 ### Requirement Statement
 
@@ -315,8 +316,10 @@ Version 2.0.0 replaces the `code`/`message`/`recovery` dict of 1.0.0.
    `install_sc_decidr_ci.py` works unchanged apart from the names.
 5. The crate is `publish = false`; it reaches users only as a wheel.
 6. The `[dependencies]` table of `crates/sc-config-py/Cargo.toml` contains
-   exactly `sc-config`, `pyo3` and `serde_json`
-   ([REQ-RUN-0005](../requirements.md) MUST statement 2).
+   exactly `sc-config`, `sc-error`, `sc-error-py`, `pyo3` and `serde_json`
+   ([REQ-RUN-0005](../requirements.md) MUST statement 2). Amended 2026-12-27
+   (owner, phase-m, decision D12): `sc-error-py` builds the `ScError` error
+   value ([REQ-CFGPY-0002](requirements.md)) from the `sc-error` error.
 
 ### Rationale
 

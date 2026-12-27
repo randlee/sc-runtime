@@ -1,9 +1,9 @@
 # Requirement: Standard crates, used the documented way
 
 **Status:** Active  
-**Version:** 1.2.0  
+**Version:** 1.3.0  
 **Created:** 2026-09-19  
-**Last Updated:** 2026-12-20  
+**Last Updated:** 2026-12-27  
 **Owner:** Rand Lee  
 
 ---
@@ -13,6 +13,8 @@
 **Status:** Active  
 
 ### Requirement Statement
+
+Amended 2026-12-27 (phase-m, ANC-002, ANC-008, architect decision D15): rows are added for errors (`sc-error`), Python bindings (`pyo3`) and the TypeScript error type (`json-schema-to-typescript`).
 
 The chosen crates are:
 
@@ -28,6 +30,9 @@ The chosen crates are:
 | UI build and types | `vite`, `vue`, `openapi-typescript` |
 | HTTP client | `reqwest` 0.13 |
 | template rendering | `cargo-generate` |
+| errors | `sc-error` 0.2.0 or later (`error_codes!`, `sc_error::Error`) |
+| Python bindings | `pyo3` |
+| TypeScript error type | `json-schema-to-typescript`, run on sc-error's `schema/error-1.json` |
 
 **MUST statements:**
 

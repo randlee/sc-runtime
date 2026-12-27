@@ -18,7 +18,7 @@ The crate `sc-runtime` (`crates/sc-runtime`) exposes this builder (consuming typ
 | `.mcp(closure)` | a closure that receives the `Stores` value and returns an rmcp Streamable HTTP service | no |
 | `.logger(handle)` | a `sc_command::observability::SharedCanonicalLog` (ADR-RUN-0017 initial bridge); optional in every builder state and replaces the fixed `sc-runtime` Noop | no |
 | `.shutdown_on(token)` | a `tokio_util::sync::CancellationToken` that stops `run` when cancelled, in every builder state ([REQ-RT-0009](../REQ-RT-0009/requirements.md)) | no |
-| `.run().await` | none; returns `Result<(), RuntimeError>` | yes |
+| `.run().await` | none; returns `Result<(), sc_error::Error>` | yes |
 | `.run_with_cleanup(cleanup).await` | ready-state alternative terminal run with once-only asynchronous application cleanup | no |
 | `.run_with_cleanup_and_bound(on_bound, cleanup).await` | Phase C ready-state alternative terminal run; reports the actual owned bound Endpoint, then preserves the same cleanup sequence | no |
 
@@ -26,12 +26,12 @@ A project chooses exactly one ready-state terminal run method. These alternative
 
 `Daemon::builder(&sc_transport::AppName, &DaemonConfig)` returns a builder on
 which `run` is not implemented. `.stores` takes `FnOnce() -> Fut` where `Fut`
-is a future of `Result<S, RuntimeError>` and `S: Clone + Send + Sync + 'static`.
+is a future of `Result<S, sc_error::Error>` and `S: Clone + Send + Sync + 'static`.
 `.routes` takes `FnOnce(S) -> utoipa_axum::router::OpenApiRouter` after the
 project has applied Axum state, so the router parameter is `()`. `.mcp` is
 available only on that ready state, returns the same builder, and takes
 `FnOnce(S) -> rmcp::transport::streamable_http_server::StreamableHttpService<Svc, Mgr>`.
-The service is mounted as given (superseded for the rmcp service settings by ADR-RT-0007 and for router rewriting by ADR-RT-0008). `.run().await` returns `Result<(), RuntimeError>`
+The service is mounted as given (superseded for the rmcp service settings by ADR-RT-0007 and for router rewriting by ADR-RT-0008). `.run().await` returns `Result<(), sc_error::Error>`
 only after `stores` and `routes`. `NeedStores`, `NeedRoutes`, and `Ready` are
 `#[doc(hidden)]` typestate markers. They are not facade items.
 

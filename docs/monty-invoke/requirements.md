@@ -220,3 +220,28 @@ Some callers need a script's result as a scalar, object, list or null rather tha
 - [ ] Final expressions `5`, `"s"`, `None`, `[1, 2]` and `{"a": 1}` return `5`, `"s"`, `null`, `[1, 2]` and `{"a": 1}`.
 - [ ] A final expression whose JSON encoding exceeds `sc_invoke::MAX_OUTPUT_BYTES` returns `BadOutput { item: 0 }`.
 - [ ] An infinite-loop script with a 1 ms timeout returns `TimedOut` through `invoke_value`.
+
+## REQ-MINV-0008: MontyInvoker failures are sc-invoke codes
+
+**Status:** Active
+**Version:** 1.0.0
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
+**Owner:** arch-ai
+
+### Requirement Statement
+
+**MUST statements:**
+
+- Every error that `MontyInvoker` returns MUST carry the code of an `InvokeError` variant.
+
+### Rationale
+
+Monty errors are sc-invoke codes (decision D14, ANC-006), so a Monty script exception, a runtime panic, a timeout and a cancellation reach the caller with the same codes as process and Python jobs. `InvokeError` is the enum sc-invoke declares with `sc_error::error_codes!` (REQ-INV-0010). Through `Invoker::invoke` the error is an `InvokeError` value; a function that returns `sc_error::Error` under the error rule of NFR-RUN-0009 carries the same code.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A test runs `raise ValueError("x")` and asserts the `sc_error::Error` made from the returned error has the code of `InvokeError::Panicked`.
+- [ ] A test runs an infinite-loop script with a 1 ms timeout through `MontyInvoker::invoke_value` and asserts the returned error has the code of `InvokeError::TimedOut`.

@@ -1,7 +1,7 @@
 # Requirement: Operation responses have the envelope shape
 
 **Status:** Active  
-**Version:** 2.0.0  
+**Version:** 2.1.0  
 **Created:** 2026-09-19  
 **Last Updated:** 2026-12-27  
 **Owner:** Rand Lee  
@@ -27,7 +27,7 @@ This is a property of a project generated from `template/`. Split from REQ-RUN-0
 
 ### Rationale
 
-This is the sc-ai-cli envelope. Agents are the main consumers of these CLIs and APIs. One response shape, with an explicit `ok`, a typed `code` to branch on and a `suggested_action` to recover with, means an agent needs one parser and one error-handling path. `OpError` has the five fields `kind`, `code`, `message`, `details` and `suggested_action`; REQ-CMD-0002 decides which keys appear in its JSON form.
+This is the sc-ai-cli envelope. Agents are the main consumers of these CLIs and APIs. One response shape, with an explicit `ok`, a typed `code` to branch on and `hints` to recover with, means an agent needs one parser and one error-handling path. The sc-error/1 document has the keys `schema`, `code`, `class`, `severity`, `message`, `details`, `hints` and `cause`; REQ-CMD-0002 owns them. It replaced the `OpError` wire form on 2026-12-27 (ANC-003).
 
 ### Success Criteria
 
@@ -52,4 +52,4 @@ This is the sc-ai-cli envelope. Agents are the main consumers of these CLIs and 
 
 The type and value of `version` are those of REQ-CMD-0001: the JSON string `"1"`. (Recorded as open in REQ-RUN-0203 before 2026-12-19; REQ-CMD-0001 decides it.)
 
-Whether `details` and `suggested_action` are present as `null` or omitted when they are empty is owned by REQ-CMD-0002, which decides that all five keys are always present and that `details` and `suggested_action` are JSON `null` when empty.
+Which keys the `error` document carries, and how an empty `details` or `hints` is written, is owned by REQ-CMD-0002 through sc-error 0.2.0 `Error::to_json`.

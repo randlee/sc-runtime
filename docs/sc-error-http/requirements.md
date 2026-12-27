@@ -1,6 +1,6 @@
 # `sc-error-http` Requirements
 
-**ID Range:** REQ-SEH-0001 through REQ-SEH-0005
+**ID Range:** REQ-SEH-0001 through REQ-SEH-0006
 **Status:** Draft  
 **Created:** 2026-12-27  
 **Last Updated:** 2026-12-27  
@@ -25,7 +25,7 @@ sc-runtime, so its ownership can move to the sc-error repository later.
 
 | Range | Area | Scope |
 |---|---|---|
-| REQ-SEH-0001 through REQ-SEH-0005 | Requirements | - |
+| REQ-SEH-0001 through REQ-SEH-0006 | Requirements | - |
 
 ---
 
@@ -233,3 +233,48 @@ sc-error 0.2.0 has no third-party dependencies and so no `Deserialize`; a client
 
 - [ANC-003](../plans/phase-m/anchors.json)
 - [ANC-009](../plans/phase-m/anchors.json)
+
+## REQ-SEH-0006: `sc-error-http` is a self-contained module outside the sc-runtime workspace
+
+**Status:** Active  
+**Version:** 1.0.0  
+**Created:** 2026-12-27  
+**Last Updated:** 2026-12-27  
+
+### Requirement Statement
+
+Added 2026-12-27 (phase-m, architect decision D7; the module record [REQ-SEH-0001](requirements.md) states the crate name, version and dependencies). The sc-runtime workspace is the Cargo workspace that the repository root `Cargo.toml` declares. An sc-runtime crate is a member of that workspace.
+
+**MUST statements:**
+
+- The `crates/sc-error-http` folder MUST hold the requirement records of `sc-error-http` in its own `crates/sc-error-http/docs/` folder.
+- `sc-error-http` 0.2.0 MUST be published to crates.io before every sc-runtime crate that depends on it is published.
+
+**MUST NOT statements:**
+
+- The `[workspace]` table of the repository root `Cargo.toml` MUST NOT list `crates/sc-error-http` as a member.
+
+### Rationale
+
+Owner words, ANC-011: "Yes.  Use same version as sc-error 0.2.0". Architect decision D7: the extension modules are outside the sc-runtime workspace, so they are not in its shared-version release and can move to the sc-error repository with their records. crates.io rejects a crate whose dependency is not yet published, so this crate goes first.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] `cargo metadata --manifest-path Cargo.toml` at the repository root lists no package from `crates/sc-error-http`.
+- [ ] `crates/sc-error-http/docs/requirements.md` exists and holds every `REQ-SEH` record.
+- [ ] The crates.io publish time of `sc-error-http` 0.2.0 is earlier than that of every sc-runtime crate whose manifest depends on `sc-error-http`.
+
+### Related Documents
+
+**Requirements:**
+
+- REQ-SEH-0001
+
+**External References:**
+
+- [ANC-009](../plans/phase-m/anchors.json)
+- [ANC-011](../plans/phase-m/anchors.json)
+
+---

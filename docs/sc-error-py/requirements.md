@@ -1,6 +1,6 @@
 # `sc-error-py` Requirements
 
-**ID Range:** REQ-SEP-0001 through REQ-SEP-0003
+**ID Range:** REQ-SEP-0001 through REQ-SEP-0004
 **Status:** Draft  
 **Created:** 2026-12-27  
 **Last Updated:** 2026-12-27  
@@ -26,7 +26,7 @@ to the sc-error repository later.
 
 | Range | Area | Scope |
 |---|---|---|
-| REQ-SEP-0001 through REQ-SEP-0003 | Requirements | - |
+| REQ-SEP-0001 through REQ-SEP-0004 | Requirements | - |
 
 ---
 
@@ -148,3 +148,48 @@ library failure".
 **External References:**
 
 - [ANC-008](../plans/phase-m/anchors.json)
+
+## REQ-SEP-0004: `sc-error-py` is a self-contained module outside the sc-runtime workspace
+
+**Status:** Active  
+**Version:** 1.0.0  
+**Created:** 2026-12-27  
+**Last Updated:** 2026-12-27  
+
+### Requirement Statement
+
+Added 2026-12-27 (phase-m, architect decision D7; the module record [REQ-SEP-0001](requirements.md) states the crate name, version and dependencies). The sc-runtime workspace is the Cargo workspace that the repository root `Cargo.toml` declares. An sc-runtime crate is a member of that workspace.
+
+**MUST statements:**
+
+- The `crates/sc-error-py` folder MUST hold the requirement records of `sc-error-py` in its own `crates/sc-error-py/docs/` folder.
+- `sc-error-py` 0.2.0 MUST be published to crates.io before every sc-runtime crate that depends on it is published.
+
+**MUST NOT statements:**
+
+- The `[workspace]` table of the repository root `Cargo.toml` MUST NOT list `crates/sc-error-py` as a member.
+
+### Rationale
+
+Owner words, ANC-011: "Yes.  Use same version as sc-error 0.2.0". Architect decision D7: the extension modules are outside the sc-runtime workspace, so they are not in its shared-version release and can move to the sc-error repository with their records. crates.io rejects a crate whose dependency is not yet published, so this crate goes first.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] `cargo metadata --manifest-path Cargo.toml` at the repository root lists no package from `crates/sc-error-py`.
+- [ ] `crates/sc-error-py/docs/requirements.md` exists and holds every `REQ-SEP` record.
+- [ ] The crates.io publish time of `sc-error-py` 0.2.0 is earlier than that of every sc-runtime crate whose manifest depends on `sc-error-py`.
+
+### Related Documents
+
+**Requirements:**
+
+- REQ-SEP-0001
+
+**External References:**
+
+- [ANC-008](../plans/phase-m/anchors.json)
+- [ANC-011](../plans/phase-m/anchors.json)
+
+---

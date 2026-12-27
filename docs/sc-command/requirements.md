@@ -1337,8 +1337,10 @@ Amended 2026-12-23 in phase-l (architect ruling R6, [ADR-RUN-0034](../architectu
 
 Amended 2026-12-27 (owner, phase-m, ANC-003; architect answers pyr 2026-12-27, reversible, reported to Rand): `Envelope<T>` holds an `ErrorDocument` of `sc-error-http`, so `sc-error-http` is the one workspace crate `sc-command` may depend on.
 
+Amended 2026-12-27 (phase-m, architect decision D7): `sc-error-http` is an extension module outside this workspace (REQ-SEH-0006), so the workspace exception is removed; `sc-command` depends on no crate of this workspace.
+
 **Status:** Active  
-**Version:** 2.0.0
+**Version:** 2.1.0
 **Last Updated:** 2026-12-27
 
 ### Requirement Statement
@@ -1349,7 +1351,7 @@ Amended 2026-12-27 (owner, phase-m, ANC-003; architect answers pyr 2026-12-27, r
 
 **MUST NOT statements:**
 
-- In every feature combination, including `server`, `sc-command` MUST NOT depend on any crate of this workspace other than `sc-error-http`.
+- In every feature combination, including `server`, `sc-command` MUST NOT depend on any crate of this workspace.
 - In every feature combination, including `server`, `sc-command` MUST NOT depend, directly or transitively, on the crate `sc-observability` (the logging runtime) or on its OTel export crate `sc-observability-otlp`.
 
 ### Implementation Notes
@@ -1417,8 +1419,10 @@ existing expect into command without this amendment would violate it.
 
 Amended 2026-12-27 (owner, phase-m, ANC-003; architect answers pyr 2026-12-27, reversible, reported to Rand): the failure type is `sc_error::Error` in place of the former typed error; the fallible-function statement moves to [NFR-CMD-0012](requirements.md).
 
+Amended 2026-12-27 (phase-m, decisions D10 and D11): stale rationale on crate-owned typed error enums replaced.
+
 **Status:** Active  
-**Version:** 2.0.0
+**Version:** 2.0.1
 **Last Updated:** 2026-12-27
 
 ### Requirement Statement
@@ -1462,25 +1466,15 @@ in this repository are typed values, not panics
 `into_response` is recorded here so that a reviewer applying the typed-enum
 rule does not reject the two signatures that rmcp and axum require.
 
-The same repository rule requires a fallible public function to return
-`Result<T, E>` where `E` is a typed error enum owned by the crate
-(`ConfigError`, `TransportError` and `RuntimeError` in the other three
-crates). It applies to errors a crate itself originates, and it is decided
-in this document for `sc-command` (the design states it for `sc-config`
-only). Two `sc-command` signatures are the recorded exception, because a
+Since phase-m a fallible public function of `sc-command` returns `sc_error::Error`, built from codes the crate
+declares with `sc_error::error_codes!` (ADR-RUN-0006, ANC-002, decision D11). Two `sc-command` signatures differ, because a
 third-party crate dictates them: `sc_command::IntoMcp::into_mcp` returns
 `Result<CallToolResult, McpError>` with rmcp's `ErrorData` (imported as
 `McpError`), which is what an rmcp `#[tool]` function must return; and
-axum's `IntoResponse::into_response` is infallible. `into_mcp` and `Ops::build` are the only
-fallible public functions this document requires of `sc-command`.
-`Ops::build(self) -> Result<Built<S>, sc_error::Error>` reports duplicate or
-prefix-conflicting operation names (code `OPS.DUPLICATE_NAME`, class
-`INVALID_INPUT`) instead of panicking; `Ops::add` cannot fail, and
-`OpName::new` and `ViewUri::new` are non-panicking `const fn`s returning
+axum's `IntoResponse::into_response` is infallible. The list of fallible public functions is
+[NFR-CMD-0012](requirements.md). `OpName::new` and `ViewUri::new` are non-panicking `const fn`s returning
 `Option`, so an invalid literal bound in a `const` item is a compile error
-in the caller (owner decision, 2026-12-19). Since phase-m the crate's
-errors are `sc_error::Error` values from codes declared with
-`sc_error::error_codes!` (ADR-RUN-0006, ANC-002). No function required by
+in the caller (owner decision, 2026-12-19). No function required by
 [REQ-CMD-0001](requirements.md) through [REQ-CMD-0006](requirements.md)
 originates an error other than through serde or rmcp.
 
@@ -1505,31 +1499,34 @@ originates an error other than through serde or rmcp.
 
 Split from NFR-CMD-0003 on 2026-12-27 (owner, phase-m, ANC-003; architect answers pyr 2026-12-27, reversible, reported to Rand): its fallible-function statement; `Ops::build` now returns `Result<Built<S>, sc_error::Error>`.
 
+Amended 2026-12-27 (phase-m, architect decision D10): `Envelope::into_result` is added to the allowed list.
+
 **Status:** Active  
-**Version:** 1.0.0
+**Version:** 1.1.0
 **Last Updated:** 2026-12-27
 
 ### Requirement Statement
 
 **MUST statements:**
 
-- `IntoMcp::into_mcp` and `Ops::build` MUST be the only public functions of `sc-command` that return a `Result`, apart from the serde implementations.
+- `IntoMcp::into_mcp`, `Ops::build` and `Envelope::into_result` MUST be the only public functions of `sc-command` that return a `Result`, apart from the serde implementations.
 
 ### Rationale
 
-Library errors are typed values (ADR-RUN-0006). `into_mcp` returns rmcp's `McpError` because rmcp dictates a `#[tool]` signature; `into_response` is infallible because axum dictates it; `Ops::build` reports duplicate or prefix-conflicting operation names (code `OPS.DUPLICATE_NAME`, class `INVALID_INPUT`) as an `sc_error::Error` instead of panicking. `Ops::add` cannot fail, and `OpName::new` and `ViewUri::new` are non-panicking `const fn`s returning `Option`.
+Library errors are typed values (ADR-RUN-0006). `into_mcp` returns rmcp's `McpError` because rmcp dictates a `#[tool]` signature; `into_response` is infallible because axum dictates it; `Ops::build` reports duplicate or prefix-conflicting operation names (code `OPS.DUPLICATE_NAME`, class `INVALID_INPUT`) as an `sc_error::Error` instead of panicking. `Ops::add` cannot fail, and `OpName::new` and `ViewUri::new` are non-panicking `const fn`s returning `Option`. `Envelope::into_result` returns `Result<T, ErrorDocument>` because a client cannot rebuild an `sc_error::Error` from a document: sc-error 0.2.0 has no `Deserialize` (D10).
 
 ### Success Criteria
 
 **Acceptance Criteria:**
 
-- [ ] Inspection of the public API of `crates/sc-command/src`: apart from the `serde::Serialize` and `serde::Deserialize` implementations, the only public functions returning a `Result` are `IntoMcp::into_mcp`, whose error type is `McpError`, and `Ops::build`, whose error type is `sc_error::Error`.
+- [ ] Inspection of the public API of `crates/sc-command/src`: apart from the `serde::Serialize` and `serde::Deserialize` implementations, the only public functions returning a `Result` are `IntoMcp::into_mcp`, whose error type is `McpError`, `Ops::build`, whose error type is `sc_error::Error`, and `Envelope::into_result`, whose error type is `ErrorDocument`.
 
 ### Related Documents
 
 **Requirements:**
 
 - NFR-CMD-0003
+- REQ-CMD-0001
 - REQ-CMD-0015
 
 ---

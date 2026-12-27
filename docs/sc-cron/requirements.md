@@ -410,19 +410,19 @@ Cron does not store hook output; it passes it to the app, which parses the lines
 ## REQ-CRON-0118: The run operation records each run's completion
 
 **Status:** Active
-**Version:** 1.0.0
+**Version:** 1.1.0
 **Created:** 2026-12-27
 **Last Updated:** 2026-12-27
 **Owner:** arch-ai
 
 ### Requirement Statement
 
-Split 2026-12-27 from REQ-CRON-0108 (ruling pyr, phase-m).
+Split 2026-12-27 from REQ-CRON-0108 (ruling pyr, phase-m). Amended 2026-12-27 (owner, phase-m, decision D14): `last_error` stores the sc-error/1 document of the run error.
 
 **MUST statements:**
 
 - When the run completes, the run operation MUST write `last_run_at` as the completion time.
-- After each failed run, the run operation MUST set the schedule row's `last_error` to the run error.
+- After each failed run, the run operation MUST set the schedule row's `last_error` to the sc-error/1 document of the run error.
 - After each successful run, the run operation MUST set the schedule row's `last_error` to none.
 
 ### Rationale
@@ -433,23 +433,23 @@ Completion (`last_run_at`, `last_error`) is recorded separately from the occurre
 
 **Acceptance Criteria:**
 
-- [ ] A failing job leaves `last_error.kind = Exited`; a following successful run clears `last_error` and updates `last_run_at`.
+- [ ] A failing process job leaves `last_error` holding an sc-error/1 document whose `code` is the code of `InvokeError::Exited`; a following successful run clears `last_error` and updates `last_run_at`.
 
 ## REQ-CRON-0119: The run operation gives each result to the app
 
 **Status:** Active
-**Version:** 1.0.0
+**Version:** 1.1.0
 **Created:** 2026-12-27
 **Last Updated:** 2026-12-27
 **Owner:** arch-ai
 
 ### Requirement Statement
 
-Split 2026-12-27 from REQ-CRON-0108 (ruling pyr, phase-m).
+Split 2026-12-27 from REQ-CRON-0108 (ruling pyr, phase-m). Amended 2026-12-27 (owner, phase-m, decision D2): the run's error reaches the app as `sc_error::Error`.
 
 **MUST statements:**
 
-- After writing `last_run_at` and `last_error`, the run operation MUST call `CronApp::on_result` with the run's `Result<Output, InvokeError>`.
+- After writing `last_run_at` and `last_error`, the run operation MUST call `CronApp::on_result` with the run's `Result<Output, sc_error::Error>`.
 - When writing `last_run_at` or `last_error` fails, the run operation MUST still call `CronApp::on_result` with the run's result.
 
 ### Rationale

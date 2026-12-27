@@ -125,19 +125,23 @@ workspace-internal edges and the forbidden edges.
 | Crate | Workspace crates it depends on | Forbidden edges (`forbidden_edges`) |
 |---|---|---|
 | `sc-config` | none | `sc-transport`, `sc-command`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-storage`, `sc-cron`, `sc-observability`, `sc-observability-otlp`, `sc-observability-types`, `tokio` |
-| `sc-config-py` | MUST: `sc-config` with its `yaml` and `toml` cargo features. No workspace crate depends on `sc-config-py` | `sc-transport`, `sc-command`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-cron`, `sc-cron-commands` |
+| `sc-config-py` | MUST: `sc-config` with its `yaml` and `toml` cargo features; extension module `sc-error-py` (D12). No workspace crate depends on `sc-config-py` | `sc-transport`, `sc-command`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-cron`, `sc-cron-commands` |
 | `sc-transport` | none | `sc-config`, `sc-command`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-storage`, `sc-cron`, `sc-observability`, `sc-observability-otlp`, `sc-observability-types` |
-| `sc-command` | MUST: `sc-error-http` (ANC-009, ANC-011) | `sc-config`, `sc-transport`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-storage`, `sc-cron`, `sc-observability`, `sc-observability-otlp` |
-| `sc-error-http` | none; its only dependency in the sc-error family is the crates.io package `sc-error` (ANC-009, ANC-011). Allowed dependent: `sc-command` | every other workspace crate |
+| `sc-command` | MUST: extension module `sc-error-http` (ANC-009, ANC-011) | `sc-config`, `sc-transport`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-storage`, `sc-cron`, `sc-observability`, `sc-observability-otlp` |
 | `sc-runtime` | MUST: `sc-transport` with its `server` cargo feature, `sc-command` with its `server` cargo feature, and `sc-observability-types` for injected canonical events. The edge `sc-runtime` -> `sc-config` is absent | `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-storage`, `sc-cron`, `sqlx` (cargo tree; not a workspace member), `sc-observability`, `sc-observability-otlp` |
 | `sc-storage` | none ([ADR-RUN-0023](architecture.md)) | every workspace crate, `rusqlite`, `sqlx` |
 | `sc-runtime-db-sqlite` | MUST: `sc-storage` ([ADR-RUN-0023](architecture.md)) | `sc-runtime-db-sqlx`, `sc-config`, `sc-transport`, `sc-command`, `sc-runtime`, `sc-cron`. `sqlx` is absent and is checked with `cargo tree`, because it is not a workspace member |
 | `sc-runtime-db-sqlx` | MUST: `sc-storage` ([ADR-RUN-0023](architecture.md)) | `sc-runtime-db-sqlite`, `sc-config`, `sc-transport`, `sc-command`, `sc-runtime`, `sc-cron`. The `sqlx` SQLite driver is absent and is checked with `cargo tree` |
 | `sc-cron` | MUST: `sc-invoke` ([ADR-RUN-0025](architecture.md)); registry `sc-observability-types`; `sc-storage` with its `async` cargo feature for the schedule store (PRD-CRON-2); TEMPORARY `sc-command` at the shared workspace version, defaults off/no features, for the contract (ADR-RUN-0017) | `sc-config`, `sc-transport`, `sc-runtime`, `sc-runtime-db-sqlite` as a normal dependency (dev-dependencies for tests are permitted, [REQ-CRON-0101](sc-cron/requirements.md)), `sc-observability`, `sc-observability-otlp`. `sqlx` is absent and is checked with `cargo tree` |
-| `sc-invoke` | none; its dependencies are crates.io only (`async-trait`, `process-wrap`, `serde`, `serde_json`, `tokio`, `tokio-util`). Allowed dependents: `sc-cron`, `monty-invoke` | none declared (`forbidden_edges = []` in `boundaries/sc-invoke/sc-invoke.toml`) |
+| `sc-invoke` | none; its dependencies are crates.io only (`async-trait`, `process-wrap`, `sc-error`, `serde`, `serde_json`, `tokio`, `tokio-util`). Allowed dependents: `sc-cron`, `monty-invoke` | none declared (`forbidden_edges = []` in `boundaries/sc-invoke/sc-invoke.toml`) |
 | `monty-invoke` | MUST: `sc-invoke` ([ADR-RUN-0025](architecture.md)) | none declared (`forbidden_edges = []` in `boundaries/monty-invoke/monty-invoke.toml`) |
-| `sc-script` | MUST: `sc-command` and `monty-invoke`; optional `pyo3` ([ADR-RUN-0034](architecture.md)) | `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-runtime`, `sc-cron`, `sc-storage`, `sc-observability-types`, `sc-invoke`, `sc-config`, `sc-transport`. Python runs embedded through the optional `pyo3` dependency (ADR-RUN-0034, amended 2026-12-24 by the owner, embedded Python). `sc-storage` and `sc-observability-types` removed 2026-12-24 by architect ruling (pyr): a script gets a plain connection and the app's own objects, so sc-script needs neither |
+| `sc-script` | MUST: `sc-command` and `monty-invoke`; extension module `sc-error-py` (D12); optional `pyo3` ([ADR-RUN-0034](architecture.md)) | `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-runtime`, `sc-cron`, `sc-storage`, `sc-observability-types`, `sc-invoke`, `sc-config`, `sc-transport`. Python runs embedded through the optional `pyo3` dependency (ADR-RUN-0034, amended 2026-12-24 by the owner, embedded Python). `sc-storage` and `sc-observability-types` removed 2026-12-24 by architect ruling (pyr): a script gets a plain connection and the app's own objects, so sc-script needs neither |
 | `sc-runtime-desktop` | MUST: `sc-transport` and `sc-command` with default features; crates.io `tauri` 2. Allowed normal dependent: the generated `desktop` crate only; the generated `daemon` crate takes it as a dev-dependency (ADR-RUN-0303 point 9) | `sc-runtime` as a normal dependency (a dev-dependency for its tests is permitted) |
+
+The extension modules `sc-error-http`, `sc-error-cli` and `sc-error-py` are
+not workspace members (D7, ANC-011): each is a self-contained crate folder
+with its own workspace, so it has no row and no boundary manifest, and an edge
+to one appears only in the depending crate's cell.
 
 `sc-observability-types` is allowed on `sc-command`, `sc-runtime` and
 `sc-cron`; command temporarily owns the contract and runtime/cron construct canonical events from the published values.
@@ -973,13 +977,13 @@ The owner's recut 2 (Rand, 2026-12-24): "you only need to define the calling api
 ## ADR-RUN-0003: Crate dependency graph and the `server` cargo feature
 
 **Status:** Active  
-**Version:** 0.6.0
+**Version:** 0.7.0
 **Decision Date:** 2026-09-19  
 Source: sc-runtime design, 2026-09-19: independent crates stated by the owner; the `sc-runtime-desktop` row is the owner's decision of 2026-12-19 ("new desktop crate adr approved", plan phase-j P8 and section 2); the `server` feature is stated in the design's repository layout. That the feature is off by default, the forbidden-edge lists, the testing rule in point 7 and the build-selection scope in point 8 are decided in this document  
 
 ### Context
 
-Amended 2026-12-27 (owner, phase-m, ANC-003): the sc-error/1 document replaces the `OpError` wire form; `sc-command` depends on `sc-error-http` (ANC-009).
+Amended 2026-12-27 (owner, phase-m, ANC-003): the sc-error/1 document replaces the `OpError` wire form; `sc-command` depends on `sc-error-http` (ANC-009). Amended 2026-12-27 (phase-m, architect decisions D7 and D12): `sc-config-py` and `sc-script` depend on `sc-error-py`, `sc-invoke` depends on `sc-error`, and the extension modules are not workspace members, so the `sc-error-http` row is removed.
 
 Two properties pull against each other. Each of `sc-config`, `sc-transport`
 and `sc-command` must be usable alone by programs that are not sc-runtime
@@ -999,19 +1003,23 @@ as its own selection.
    | Crate | Workspace crates it depends on | Forbidden edges (`forbidden_edges`) |
    |---|---|---|
    | `sc-config` | none | `sc-transport`, `sc-command`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-storage`, `sc-cron`, `sc-observability`, `sc-observability-otlp`, `sc-observability-types`, `tokio` |
-   | `sc-config-py` | MUST: `sc-config` with its `yaml` and `toml` cargo features. No workspace crate depends on `sc-config-py` | `sc-transport`, `sc-command`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-cron`, `sc-cron-commands` |
+   | `sc-config-py` | MUST: `sc-config` with its `yaml` and `toml` cargo features; extension module `sc-error-py` (D12). No workspace crate depends on `sc-config-py` | `sc-transport`, `sc-command`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-cron`, `sc-cron-commands` |
    | `sc-transport` | none | `sc-config`, `sc-command`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-storage`, `sc-cron`, `sc-observability`, `sc-observability-otlp`, `sc-observability-types` |
-   | `sc-command` | MUST: `sc-error-http` (ANC-009, ANC-011) | `sc-config`, `sc-transport`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-storage`, `sc-cron`, `sc-observability`, `sc-observability-otlp` |
-   | `sc-error-http` | none; its only dependency in the sc-error family is the crates.io package `sc-error` (ANC-009, ANC-011). Allowed dependent: `sc-command` | every other workspace crate |
-   | `sc-runtime` | MUST: `sc-transport` with its `server` cargo feature, `sc-command` with its `server` cargo feature, and `sc-observability-types` for injected canonical events. The edge `sc-runtime` -> `sc-config` is absent | `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-storage`, `sc-cron`, `sqlx` (cargo tree; not a workspace member), `sc-observability`, `sc-observability-otlp` |
+   | `sc-command` | MUST: extension module `sc-error-http` (ANC-009, ANC-011) | `sc-config`, `sc-transport`, `sc-runtime`, `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-storage`, `sc-cron`, `sc-observability`, `sc-observability-otlp` |
+      | `sc-runtime` | MUST: `sc-transport` with its `server` cargo feature, `sc-command` with its `server` cargo feature, and `sc-observability-types` for injected canonical events. The edge `sc-runtime` -> `sc-config` is absent | `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-storage`, `sc-cron`, `sqlx` (cargo tree; not a workspace member), `sc-observability`, `sc-observability-otlp` |
    | `sc-storage` | none ([ADR-RUN-0023](architecture.md)) | every workspace crate, `rusqlite`, `sqlx` |
    | `sc-runtime-db-sqlite` | MUST: `sc-storage` ([ADR-RUN-0023](architecture.md)) | `sc-runtime-db-sqlx`, `sc-config`, `sc-transport`, `sc-command`, `sc-runtime`, `sc-cron`. `sqlx` is absent and is checked with `cargo tree`, because it is not a workspace member |
    | `sc-runtime-db-sqlx` | MUST: `sc-storage` ([ADR-RUN-0023](architecture.md)) | `sc-runtime-db-sqlite`, `sc-config`, `sc-transport`, `sc-command`, `sc-runtime`, `sc-cron`. The `sqlx` SQLite driver is absent and is checked with `cargo tree` |
    | `sc-cron` | MUST: `sc-invoke` ([ADR-RUN-0025](architecture.md)); registry `sc-observability-types`; `sc-storage` with its `async` cargo feature for the schedule store (PRD-CRON-2); TEMPORARY `sc-command` at the shared workspace version, defaults off/no features, for the contract (ADR-RUN-0017) | `sc-config`, `sc-transport`, `sc-runtime`, `sc-runtime-db-sqlite` as a normal dependency (dev-dependencies for tests are permitted, [REQ-CRON-0101](sc-cron/requirements.md)), `sc-observability`, `sc-observability-otlp`. `sqlx` is absent and is checked with `cargo tree` |
-   | `sc-invoke` | none; its dependencies are crates.io only (`async-trait`, `process-wrap`, `serde`, `serde_json`, `tokio`, `tokio-util`). Allowed dependents: `sc-cron`, `monty-invoke` | none declared (`forbidden_edges = []` in `boundaries/sc-invoke/sc-invoke.toml`) |
+   | `sc-invoke` | none; its dependencies are crates.io only (`async-trait`, `process-wrap`, `sc-error`, `serde`, `serde_json`, `tokio`, `tokio-util`). Allowed dependents: `sc-cron`, `monty-invoke` | none declared (`forbidden_edges = []` in `boundaries/sc-invoke/sc-invoke.toml`) |
    | `monty-invoke` | MUST: `sc-invoke` ([ADR-RUN-0025](architecture.md)) | none declared (`forbidden_edges = []` in `boundaries/monty-invoke/monty-invoke.toml`) |
-   | `sc-script` | MUST: `sc-command` and `monty-invoke`; optional `pyo3` ([ADR-RUN-0034](architecture.md)) | `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-runtime`, `sc-cron`, `sc-storage`, `sc-observability-types`, `sc-invoke`, `sc-config`, `sc-transport`. Python runs embedded through the optional `pyo3` dependency (ADR-RUN-0034, amended 2026-12-24 by the owner, embedded Python). `sc-storage` and `sc-observability-types` removed 2026-12-24 by architect ruling (pyr): a script gets a plain connection and the app's own objects, so sc-script needs neither |
+   | `sc-script` | MUST: `sc-command` and `monty-invoke`; extension module `sc-error-py` (D12); optional `pyo3` ([ADR-RUN-0034](architecture.md)) | `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-runtime`, `sc-cron`, `sc-storage`, `sc-observability-types`, `sc-invoke`, `sc-config`, `sc-transport`. Python runs embedded through the optional `pyo3` dependency (ADR-RUN-0034, amended 2026-12-24 by the owner, embedded Python). `sc-storage` and `sc-observability-types` removed 2026-12-24 by architect ruling (pyr): a script gets a plain connection and the app's own objects, so sc-script needs neither |
    | `sc-runtime-desktop` | MUST: `sc-transport` and `sc-command` with default features; crates.io `tauri` 2. Allowed normal dependent: the generated `desktop` crate only; the generated `daemon` crate takes it as a dev-dependency (ADR-RUN-0303 point 9) | `sc-runtime` as a normal dependency (a dev-dependency for its tests is permitted) |
+
+The extension modules `sc-error-http`, `sc-error-cli` and `sc-error-py` are
+not workspace members (D7, ANC-011): each is a self-contained crate folder
+with its own workspace, so it has no row and no boundary manifest, and an edge
+to one appears only in the depending crate's cell.
 
 `sc-observability-types` is allowed on `sc-command`, `sc-runtime` and
 `sc-cron`; command temporarily owns the contract and runtime/cron construct canonical events from the published values.
@@ -1101,8 +1109,9 @@ Cost: `sc-lint-boundary` cannot express "axum only with `server`": its manifest
 format has no cargo-feature key. Feature-conditional dependencies are checked
 with `cargo tree`, and wrapper-type rules by `arch-qa` review.
 
-`sc-runtime-desktop` reaches a daemon through `sc-transport` and reports
-errors as `sc-command` values without linking `sc-runtime`. Cost: its tests
+`sc-runtime-desktop` reaches a daemon through `sc-transport` and receives a
+failure as the sc-error/1 document in an `sc-command` envelope, without
+linking `sc-runtime`. Cost: its tests
 need `sc-runtime`'s test fixture as a dev-dependency, and the boundary
 manifests of `sc-transport` and `sc-command` gain it as an allowed dependent.
 
@@ -1499,7 +1508,7 @@ Enforced by: `req-qa` on [REQ-RUN-0005](requirements.md), and
 ## ADR-RUN-0006: Library errors are typed values; no public panics
 
 **Status:** Active  
-**Version:** 1.2.0  
+**Version:** 1.2.1  
 **Last Updated:** 2026-12-27  
 **Decision Date:** 2026-09-19  
 
@@ -1650,7 +1659,8 @@ constructs of point 3 reachable from public functions.
 - [NFR-RUN-0009](requirements.md): owner of the error rule and the panic rule, including the
   `into_mcp` exception.
 - [NFR-CFG-0001](sc-config/requirements.md): every fallible `sc-config` function returns
-  `Result<T, ConfigError>`.
+  `Result<T, ConfigError>` or `Result<T, sc_error::Error>`.
+- [NFR-CFG-0007](sc-config/requirements.md): no public `sc-config` function panics.
 - [NFR-TRN-0004](sc-transport/requirements.md): `sc-transport` errors are `TransportError`
   values.
 - [NFR-CMD-0003](sc-command/requirements.md): no public `sc-command` function panics; the
@@ -2767,7 +2777,7 @@ built from the one `api-types` struct; for point 4, inspection of the rendered
 ## ADR-RUN-0303: Crate graph of the generated workspace
 
 **Status:** Active  
-**Version:** 0.10.0
+**Version:** 0.11.0
 **Created:** 2026-09-19
 **Last Updated:** 2026-12-27
 **Owner:** Rand Lee
@@ -2800,7 +2810,7 @@ the app's own config and logger to scripts as ordinary app objects, so
 
 The design's crate table omits edges that its own code needs. A service
 function returns `Result<Widget, sc_error::Error>` and declares its codes
-with `sc-error` directly (amended 2026-12-27, phase-m, ANC-002, ANC-005). Every generated crate that defines an error type or has a fallible public function depends on `sc-error` directly, and a crate with neither does not (amended 2026-12-27, architect ruling pyr under ANC-005, [REQ-RUN-0713](requirements.md)): `api-types`, `schema`, each `store-*`, the adaptor, `service`, `daemon` and `cli`; not `desktop`. A `daemon` handler returns `Envelope<T>`, calls `into_mcp()`
+with `sc-error` directly (amended 2026-12-27, phase-m, ANC-002, ANC-005). Every generated crate that defines an error type or has a fallible public function depends on `sc-error` directly, and a crate with neither does not (amended 2026-12-27, architect ruling pyr under ANC-005, [REQ-RUN-0713](requirements.md)): `api-types`, `schema`, each `store-*`, the adaptor, `service`, `daemon` and `cli`; not `desktop`. The `cli` crate also depends on `sc-error-cli`, which maps a failure to the exit code and the stderr output (amended 2026-12-27, ANC-010, [REQ-RUN-0709](requirements.md)). A `daemon` handler returns `Envelope<T>`, calls `into_mcp()`
 (both from `sc-command`, the second only with its `server` cargo feature) and
 names `api-types` structs.
 
@@ -2820,7 +2830,7 @@ The owners of these edges and of their criteria are
    | `service` | the adaptor, `api-types`; `sc-error`; `sc-command` with default features; `sc-script`, `sc-config` and `sc-observability-types` when `script_endpoints` is true | design table; `sc-error` follows from service functions returning `sc_error::Error` (ANC-005); `sc-script` from the service function that runs a script (phase-l R5, R13); `sc-config` and `sc-observability-types` because the template passes the app's config and logger to scripts as app objects (owner recut 3 addendum, 2026-12-24) |
    | adaptor | `<project>-schema`, the `store-*` crates whose rows it moves, and `sc-error` | [ADR-RUN-0305](architecture.md), [REQ-RUN-0324](requirements.md); `sc-error` for its fallible public functions (ANC-005, REQ-RUN-0713) |
    | `daemon` | `service`, `sc-runtime`, `sc-config`, `sc-transport`, `sc-observability`, and `sc-observability-types`; `api-types`; direct `sc-command` with its `server` cargo feature; optional `sc-cron` behind generated feature `cron`; `sc-script` when `script_endpoints` is true; `sc-error` | design table and composition-root contract; `sc-error` for its error type and fallible public functions (ANC-005, REQ-RUN-0713); handler/configuration types require the direct command/transport/types edges; the embedding application owns optional cron; `sc-script` because the daemon registers the script endpoints (phase-l R5, R13) |
-   | `cli` | `api-types`, `sc-transport`, `sc-command`, `sc-config`, none with the `server` cargo feature; `sc-error` | design table; `sc-error` for its error types (ANC-005, REQ-RUN-0713) |
+   | `cli` | `api-types`, `sc-transport`, `sc-command`, `sc-config`, none with the `server` cargo feature; `sc-error`; `sc-error-cli` | design table; `sc-error` for its error types (ANC-005, REQ-RUN-0713); `sc-error-cli` because the CLI maps a failure to its exit code and stderr through it (ANC-010, [REQ-RUN-0709](requirements.md)) |
    | `desktop` (only with `ui = web-desktop`) | the `daemon` library (`daemon::endpoint`, `daemon::start`), `sc-runtime-desktop`, `tauri`, and `tauri-build` as a build dependency | plan phase-j P8, P10 and section 2.3 |
    | `pyext` (only with `python_wheel = true`; deferred) | `pyo3` | the consumer wheel crate that Python script endpoints import (phase-l ANC-010, R13; [REQ-RUN-0386](requirements.md)). Deferred 2026-12-24 (phase l embeds Python; the pyo3 wheel option returns in a later phase, sprint wh deferred) |
 

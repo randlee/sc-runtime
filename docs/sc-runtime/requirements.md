@@ -106,8 +106,7 @@ libraries, and would be code every project has to learn.
    `Daemon, DaemonBuilder, DaemonConfig, RuntimeError, mcp_request_body, testing`. It does not
    list `AppName`. It contains exactly one entry type, one builder type, one
    configuration struct, one generated error enum, the one read-only
-   raw-body accessor and one test module, and nothing else. `IoCause` remains
-   internal to the private error module and is not a facade item.
+   raw-body accessor and one test module, and nothing else.
    `just lint` (which runs `sc-lint lint sc-boundary`) is clean. A default
    build does not expose `testing`. With `test-util`, the module exposes
    only `DaemonFixture`.

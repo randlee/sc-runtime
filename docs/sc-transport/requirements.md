@@ -1130,6 +1130,8 @@ surface.
 ## NFR-TRN-0001: `sc-transport` links axum only behind `server`
 
 **Status:** Active  
+**Version:** 1.1.0  
+**Last Updated:** 2026-12-27  
 
 ### Requirement Statement
 
@@ -1140,8 +1142,10 @@ In `crates/sc-transport/Cargo.toml`:
 3. `axum` MUST be declared `optional = true` and MUST be enabled only by the
    `server` feature.
 4. With default features the direct non-dev dependencies MUST be exactly
-   `tokio`, `reqwest`, `serde`, and `serde_json`. `tokio` and `reqwest` are
-   stated by the sc-runtime design. `serde` follows from the crate's own API:
+   `tokio`, `reqwest`, `serde`, `serde_json` and `sc-error`. `tokio` and
+   `reqwest` are stated by the sc-runtime design. `sc-error` declares
+   `TransportError` with `sc_error::error_codes!` (amended 2026-12-27, owner,
+   phase-m, ANC-002 and ANC-004). `serde` follows from the crate's own API:
    the client methods are bounded by `serde::Serialize` and
    `serde::de::DeserializeOwned` ([REQ-TRN-0005](requirements.md)) and the
    configuration type implements `serde::Deserialize`
@@ -1150,7 +1154,7 @@ In `crates/sc-transport/Cargo.toml`:
    `sc-observability-types`. `allowed_dependencies` does not include it.
    `server` still adds only `axum`.
 5. With the `server` feature the direct non-dev dependencies MUST be exactly
-   those four plus `axum`.
+   those five plus `axum`.
 6. The default build MUST NOT have `axum` anywhere in its normal dependency
    tree.
 7. All listener-binding code MUST be compiled only under
@@ -1190,11 +1194,11 @@ therefore all run with `-p sc-transport`.
 5. `Cargo.toml` inspection: `default` does not list `server`; `axum` has
    `optional = true`.
 6. `cargo tree -p sc-transport -e normal --depth 1 --prefix none` prints,
-   after the first line (the crate itself), exactly four lines, beginning
-   with `reqwest `, `serde `, `serde_json `, and `tokio `.
+   after the first line (the crate itself), exactly five lines, beginning
+   with `reqwest `, `sc-error `, `serde `, `serde_json `, and `tokio `.
 7. The same command with `--features server` prints, after the first line,
-   exactly five lines, beginning with `axum `, `reqwest `, `serde `,
-   `serde_json `, and `tokio `.
+   exactly six lines, beginning with `axum `, `reqwest `, `sc-error `,
+   `serde `, `serde_json `, and `tokio `.
 
 ---
 
@@ -1236,9 +1240,9 @@ Standard crates used the documented way mean less code to own and review.
 ## NFR-TRN-0003: `sc-transport` depends on no other workspace crate
 
 **Status:** Active  
-**Version:** 1.1.0  
+**Version:** 1.2.0  
 **Created:** 2026-09-19  
-**Last Updated:** 2026-12-20  
+**Last Updated:** 2026-12-27  
 **Owner:** sc-runtime maintainers  
 
 ### Requirement Statement
@@ -1251,6 +1255,8 @@ Forbidden-crate table:
 | `sc-command` | library crate of this workspace |
 | `sc-runtime` | library crate of this workspace |
 | `sc-runtime-db-sqlite` | rusqlite write actor |
+| `sc-runtime-db-sqlx` | sqlx storage adapter |
+| `sc-storage` | storage contract crate |
 | `sc-cron` | SQLite-backed cron |
 | `sc-observability` | the SC logging and telemetry crate |
 | `sc-observability-otlp` | its OpenTelemetry export crate |
@@ -1273,7 +1279,7 @@ table above are listed when those targets are members of the lint tree.
 `sc-cron` is not a member during sprint `b-1`, so it is not a
 `forbidden_edges` entry yet. Crates.io names stay on the `cargo tree` check:
 no line begins with `sc-config `, `sc-command `, `sc-runtime `,
-`sc-runtime-db-sqlite `, `sc-cron `, `sc-observability `,
+`sc-runtime-db-sqlite `, `sc-runtime-db-sqlx `, `sc-storage `, `sc-cron `, `sc-observability `,
 `sc-observability-types `, or `sc-observability-otlp ` (each name followed
 by a space).
 
@@ -1281,8 +1287,14 @@ by a space).
 `sc-runtime` once the four-crate workspace existed. Naming it before it was a workspace member
 would make sc-lint 0.8.0 exit 3.
 
+Amended 2026-12-27 (owner, phase-m, ANC-004): `sc-error` is added to
+`allowed_dependencies`. It is a crates.io crate, not a crate of this
+workspace. The forbidden-crate table gains `sc-runtime-db-sqlx` and
+`sc-storage`, so that it is identical to the `sc-transport` row of
+REQ-RUN-0005, as the MUST statement below requires.
+
 `allowed_dependencies` for the default build is `tokio`, `reqwest`, `serde`,
-and `serde_json`. `axum` is absent from that list because the manifest has no
+`serde_json` and `sc-error`. `axum` is absent from that list because the manifest has no
 feature key; [NFR-TRN-0001](requirements.md) checks it with `cargo tree`.
 `sc-lint-boundary` checks inter-crate edges and the public facade list only.
 
@@ -1310,7 +1322,8 @@ workspace depends on it ([ADR-RUN-0004](../architecture.md)).
 
 1. `cargo tree -p sc-transport -e normal --prefix none` and the same command
    with `--features server` each print no line beginning with `sc-config `,
-   `sc-command `, `sc-runtime `, `sc-runtime-db-sqlite `, `sc-cron `,
+   `sc-command `, `sc-runtime `, `sc-runtime-db-sqlite `,
+   `sc-runtime-db-sqlx `, `sc-storage `, `sc-cron `,
    `sc-observability `, `sc-observability-types `, or
    `sc-observability-otlp ` (each name followed by a space).
 2. Inspection of `crates/sc-transport/Cargo.toml` finds none of those names
@@ -1323,7 +1336,7 @@ workspace depends on it ([ADR-RUN-0004](../architecture.md)).
    `sc-cron` is omitted until it is a workspace member, because sc-lint 0.8.0
    exits 3 for a target absent from the workspace. Its `allowed_dependents`
    list is `sc-runtime-desktop` and `sc-runtime`. Its `allowed_dependencies` are `tokio`, `reqwest`,
-   `serde`, and `serde_json`.
+   `serde`, `serde_json` and `sc-error`.
 4. `sc-lint lint sc-boundary --root crates/sc-transport` exits 0. Root
    `just lint` across all four manifests stays with a-5.
 5. `cargo test -p sc-transport` passes from a clean checkout.

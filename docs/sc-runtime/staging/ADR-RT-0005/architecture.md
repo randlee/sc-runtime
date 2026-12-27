@@ -215,7 +215,7 @@ source (REQ-RT-0033). The other variants are filled by this crate.
 | `RuntimeError` variant | Failure mode | Stable code | Cause | Hint |
 |---|---|---|---|---|
 | `LockHeld` | another daemon holds `<instance-root>/daemon.lock`; stores did not run | `RUNTIME.LOCK_HELD` | optional `String` from the lock call | stop the other daemon for this instance root, or choose a different instance root |
-| `StoresFailed` | the stores closure returned this value; routes and bind did not run | the code `sc-runtime` declares for it with `error_codes!` (not yet named) | the stores closure's `sc_error::Error`, as the source | the hints of that source error |
+| `StoresFailed` | the stores closure returned this value; routes and bind did not run | `RUNTIME.STORES_FAILED` | the stores closure's `sc_error::Error`, as the source | the hints of that source error |
 | `InstanceFailed` | the instance root could not be prepared or `daemon.lock` could not be opened, and this is not lock contention | `RUNTIME.INSTANCE_FAILED` | `String` from the resolver or the I/O error | pass a directory the process can create as `TransportConfig::instance_root` |
 | `EndpointFailed` | endpoint resolution failed; no listener was bound | `RUNTIME.ENDPOINT_FAILED` | `String` from the resolver | use `uds:<path>` or `tcp:<socket-addr>`, or set `TransportConfig::tcp_port` when the platform default needs a port |
 | `BindFailed` | `sc-transport` could not bind the listener | `RUNTIME.BIND_FAILED` | `String` from the bind error | leave a live endpoint in place, or choose an address that is free |

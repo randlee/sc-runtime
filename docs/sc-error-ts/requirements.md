@@ -1,6 +1,6 @@
 # `sc-error-ts` Requirements
 
-**ID Range:** REQ-SET-0001 through REQ-SET-0003
+**ID Range:** REQ-SET-0001 through REQ-SET-0004
 **Status:** Draft  
 **Created:** 2026-12-27  
 **Last Updated:** 2026-12-27  
@@ -26,7 +26,7 @@ sc-runtime, so its ownership can move to the sc-error repository later.
 
 | Range | Area | Scope |
 |---|---|---|
-| REQ-SET-0001 through REQ-SET-0003 | Requirements | - |
+| REQ-SET-0001 through REQ-SET-0004 | Requirements | - |
 
 ---
 
@@ -133,3 +133,43 @@ differently from sc-error; failing the build makes the drift visible.
 **External References:**
 
 - [ANC-008](../plans/phase-m/anchors.json)
+
+## REQ-SET-0004: `@synaptic-canvas/sc-error` keeps its own records and is published before sc-runtime-ui
+
+**Status:** Active  
+**Version:** 1.0.0  
+**Created:** 2026-12-27  
+**Last Updated:** 2026-12-27  
+
+### Requirement Statement
+
+Added 2026-12-27 (phase-m, architect decision D7; [REQ-SET-0001](requirements.md) states the package name, version and dependencies).
+
+**MUST statements:**
+
+- The `packages/sc-error-ts` folder MUST hold the requirement records of `@synaptic-canvas/sc-error` in its own `packages/sc-error-ts/docs/` folder.
+- `@synaptic-canvas/sc-error` 0.2.0 MUST be published to the npm registry before `sc-runtime-ui` is published.
+
+### Rationale
+
+Owner words, ANC-011: "Yes.  Use same version as sc-error 0.2.0". Architect decision D7: the package keeps its records with it so it can move to the sc-error repository, and `sc-runtime-ui` imports `ScError` from it (REQ-UI-0002), so it is published first.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] `packages/sc-error-ts/docs/requirements.md` exists and holds every `REQ-SET` record.
+- [ ] The npm publish time of `@synaptic-canvas/sc-error` 0.2.0 is earlier than the publish time of the `sc-runtime-ui` package that depends on it.
+
+### Related Documents
+
+**Requirements:**
+
+- REQ-SET-0001
+
+**External References:**
+
+- [ANC-008](../plans/phase-m/anchors.json)
+- [ANC-011](../plans/phase-m/anchors.json)
+
+---

@@ -1,9 +1,9 @@
 # Requirement: Generated `store-sqlite` crate
 
 **Status:** Active  
-**Version:** 0.4.0
+**Version:** 0.5.0
 **Created:** 2026-09-19  
-**Last Updated:** 2026-12-23
+**Last Updated:** 2026-12-27
 **Owner:** Rand Lee  
 
 ---
@@ -47,13 +47,15 @@ mechanism. Amended 2026-12-07.
 OPEN: the size of the `SharedDb` read pool and whether the generated
 project makes it configurable are not stated. Amended 2026-12-07.
 
-`open` takes `OpenConfig { url: String }` and returns `StoreError` with
-`StoreCode` (`Connection`, `Query`, `Migration`, `NotFound`, `Conflict`,
-`Unavailable`) and `message`. `StoreCode` is `non_exhaustive`. `Unavailable`
-is retryable. `StoreCode::remediation` returns the recovery text.
-`StoreError` implements `Display` and `std::error::Error`. `Display` includes
-the code. The engine copies the driver error into `message`, and
-`Error::source` stays empty. SQLite reads a file path from `url`. Postgres
+Amended 2026-12-27 (phase-m, ANC-002, ANC-005, architect decision D2): the
+hand-written `StoreError`/`StoreCode` pair is replaced by the store's
+`sc_error::error_codes!` enum. `open` takes `OpenConfig { url: String }` and
+returns `sc_error::Error` on failure. The store declares its codes
+(`Connection`, `Query`, `Migration`, `NotFound`, `Conflict`, `Unavailable`)
+with `sc_error::error_codes!`; each variant holds plain values only, and the
+recovery text is an sc-error hint of the code, not a `remediation` method.
+`Unavailable` is retryable. The driver error is the `sc_error::Error` source,
+so no public signature names a driver type. SQLite reads a file path from `url`. Postgres
 and MySQL read a database URL. Crates other than the schema crate construct
 the config with `OpenConfig::new`. The adaptor calls `read_rows` and
 `write_rows` on `EngineStore`. Those calls reject more than 10_000 rows or a

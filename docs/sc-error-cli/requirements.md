@@ -1,6 +1,6 @@
 # `sc-error-cli` Requirements
 
-**ID Range:** REQ-SEC-0001 through REQ-SEC-0003
+**ID Range:** REQ-SEC-0001 through REQ-SEC-0004
 **Status:** Draft  
 **Created:** 2026-12-27  
 **Last Updated:** 2026-12-27  
@@ -25,7 +25,7 @@ sc-runtime, so its ownership can move to the sc-error repository later.
 
 | Range | Area | Scope |
 |---|---|---|
-| REQ-SEC-0001 through REQ-SEC-0003 | Requirements | - |
+| REQ-SEC-0001 through REQ-SEC-0004 | Requirements | - |
 
 ---
 
@@ -137,3 +137,48 @@ per-CLI renderer.
 **External References:**
 
 - [ANC-010](../plans/phase-m/anchors.json)
+
+## REQ-SEC-0004: `sc-error-cli` is a self-contained module outside the sc-runtime workspace
+
+**Status:** Active  
+**Version:** 1.0.0  
+**Created:** 2026-12-27  
+**Last Updated:** 2026-12-27  
+
+### Requirement Statement
+
+Added 2026-12-27 (phase-m, architect decision D7; the module record [REQ-SEC-0001](requirements.md) states the crate name, version and dependencies). The sc-runtime workspace is the Cargo workspace that the repository root `Cargo.toml` declares. An sc-runtime crate is a member of that workspace.
+
+**MUST statements:**
+
+- The `crates/sc-error-cli` folder MUST hold the requirement records of `sc-error-cli` in its own `crates/sc-error-cli/docs/` folder.
+- `sc-error-cli` 0.2.0 MUST be published to crates.io before every sc-runtime crate that depends on it is published.
+
+**MUST NOT statements:**
+
+- The `[workspace]` table of the repository root `Cargo.toml` MUST NOT list `crates/sc-error-cli` as a member.
+
+### Rationale
+
+Owner words, ANC-011: "Yes.  Use same version as sc-error 0.2.0". Architect decision D7: the extension modules are outside the sc-runtime workspace, so they are not in its shared-version release and can move to the sc-error repository with their records. crates.io rejects a crate whose dependency is not yet published, so this crate goes first.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] `cargo metadata --manifest-path Cargo.toml` at the repository root lists no package from `crates/sc-error-cli`.
+- [ ] `crates/sc-error-cli/docs/requirements.md` exists and holds every `REQ-SEC` record.
+- [ ] The crates.io publish time of `sc-error-cli` 0.2.0 is earlier than that of every sc-runtime crate whose manifest depends on `sc-error-cli`.
+
+### Related Documents
+
+**Requirements:**
+
+- REQ-SEC-0001
+
+**External References:**
+
+- [ANC-010](../plans/phase-m/anchors.json)
+- [ANC-011](../plans/phase-m/anchors.json)
+
+---

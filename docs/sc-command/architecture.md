@@ -278,10 +278,12 @@ CanonicalLog event-receiver trait in `observability`. It adds no REST/MCP
 handler, extractor, middleware, router or framework dialect. All conversion
 and handler prohibitions below continue to apply.
 
+Amended 2026-12-27 (phase-m, architect decision D11): the former "v0.1 does not add an `sc-command` error enum" is replaced; `sc-command` declares its own codes with `sc_error::error_codes!`.
+
 Amended 2026-12-27 by [ADR-CMD-0004](#adr-cmd-0004-failed-operations-carry-the-sc-error1-document) (owner, phase-m, ANC-003; architect answers pyr 2026-12-27, reversible, reported to Rand): the edge conversions take `Result<T, sc_error::Error>` in place of `Result<T, OpError>`.
 
 **Status:** Active  
-**Version:** 1.7.0
+**Version:** 1.8.0
 **Last Updated:** 2026-12-27
 **Decision Date:** 2026-09-19  
 Source: sc-runtime design, 2026-09-19, section "API surface"; applies [ADR-RUN-0001](../architecture.md)  
@@ -323,10 +325,14 @@ contracts, their signatures are dictated by axum and rmcp:
 `IntoResponse::into_response` is infallible, and `IntoMcp::into_mcp` returns
 `Result<CallToolResult, McpError>` with rmcp 3.7's `rmcp::ErrorData` (the
 name tools import as `McpError`). These two signatures are the recorded
-exception to the repository rule that a fallible public function returns a
-typed error enum owned by its crate ([ADR-RUN-0006](../architecture.md),
+exception to the repository rule that a fallible public function returns the
+error type its crate declares ([ADR-RUN-0006](../architecture.md),
 [NFR-RUN-0009](../requirements.md)); that rule applies to errors a crate
-itself originates. v0.1 does not add an `sc-command` error enum. Serialization
+itself originates. Since phase-m `sc-command` declares its own error codes
+with `sc_error::error_codes!` and returns them as `sc_error::Error` values
+(decision D11); it supplies its own five-entry class-to-status table
+([REQ-CMD-0022](requirements.md)) to `sc-error-http`. Calling
+`error_codes!` defines no macro in `sc-command`. Serialization
 failure uses those two recorded signatures.
 
 `sc-command` MUST NOT define: a handler type or trait; an axum extractor
@@ -369,7 +375,7 @@ keeping the three surfaces in step is left to lint tooling.
 
 Enforced by: `arch-qa` architecture review of `crates/sc-command/src`
 against the MUST NOT list in the Decision: no `proc-macro = true` in
-`crates/sc-command/Cargo.toml`; no `macro_rules!`; no `impl` of
+`crates/sc-command/Cargo.toml`; no `macro_rules!` (a call of `sc_error::error_codes!` is not a definition); no `impl` of
 `FromRequest`, `FromRequestParts`, `Layer`, `Service` or `Handler`; no
 struct with a field of an axum or rmcp type. The same review applies the
 repository rule against wrappers and macro systems

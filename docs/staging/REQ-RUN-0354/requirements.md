@@ -1,7 +1,7 @@
 # Requirement: Dependencies each crate of the rendered workspace declares
 
 **Status:** Active  
-**Version:** 1.7.0
+**Version:** 1.8.0
 **Created:** 2026-12-19  
 **Last Updated:** 2026-12-27
 **Owner:** Rand Lee  
@@ -14,7 +14,7 @@
 
 ### Requirement Statement
 
-This record, REQ-RUN-0355, REQ-RUN-0356 and ADR-RUN-0303 own the crate graph of the rendered workspace. Amended 2026-12-27 (owner, phase-m, ANC-003, ANC-005): service functions return `sc_error::Error`, so `service` depends on `sc-error` directly; sc-runtime does not re-export it. Amended 2026-12-27 (architect ruling pyr under ANC-005, REQ-RUN-0713): every generated crate that defines an error type or has a fallible public function lists `sc-error` directly: `api-types`, `schema`, each store, the adaptor, `service`, `daemon` and `cli`; `desktop` has neither and does not. The dependency table:
+This record, REQ-RUN-0355, REQ-RUN-0356 and ADR-RUN-0303 own the crate graph of the rendered workspace. Amended 2026-12-27 (owner, phase-m, ANC-003, ANC-005): service functions return `sc_error::Error`, so `service` depends on `sc-error` directly; sc-runtime does not re-export it. Amended 2026-12-27 (architect ruling pyr under ANC-005, REQ-RUN-0713): every generated crate that defines an error type or has a fallible public function lists `sc-error` directly: `api-types`, `schema`, each store, the adaptor, `service`, `daemon` and `cli`; `desktop` has neither and does not. Amended 2026-12-27 (phase-m, ANC-010, REQ-RUN-0709): `cli` also lists the extension module `sc-error-cli`, through which it maps a failure to its exit code and stderr output. The dependency table:
 
 | Crate | Required dependencies | Why it is a separate crate |
 |---|---|---|
@@ -24,7 +24,7 @@ This record, REQ-RUN-0355, REQ-RUN-0356 and ADR-RUN-0303 own the crate graph of 
 | `<project>-store-adaptor`, on a two-store layout | `<project>-schema`, the store crates whose rows it moves, and `sc-error` (ANC-005) | moves rows between those stores |
 | `<project>-service` | `<project>-api-types`; the adaptor on a two-store layout, or that one store on a one-store layout; `sc-error` (ANC-005), for `sc_error::Error` and its own `sc_error::error_codes!`; `sc-command` with its default features; `sc-script`, `sc-config` and `sc-observability-types`, when `script_endpoints` is true | the code path to SQL of the Rust operations, called by REST handlers and MCP tools; Python scripts also open their own SQLite connection (ADR-RUN-0303) |
 | `<project>-daemon` | `<project>-service`, `<project>-api-types`, `sc-runtime`, `sc-config`, `sc-transport`, `sc-observability`, `sc-observability-types` and `sc-error` (ANC-005); `sc-command` with its `server` feature; optional `sc-cron` behind generated feature `cron`; `sc-script`, when `script_endpoints` is true | owns the wiring and the full-observability composition root; optional cron is embedding policy |
-| `<project>-cli` | `<project>-api-types`, `sc-transport`, `sc-command`, `sc-config`, `sc-error` (ANC-005) | thin HTTP client |
+| `<project>-cli` | `<project>-api-types`, `sc-transport`, `sc-command`, `sc-config`, `sc-error` (ANC-005), `sc-error-cli` (ANC-010) | thin HTTP client |
 | `<project>-desktop`, when `ui` is `web-desktop` | the `<project>-daemon` library (`daemon::endpoint`, `daemon::start`), `sc-runtime-desktop`, `tauri`; `tauri-build` as a build dependency | desktop shell that runs the same application assembly as the daemon (ADR-RUN-0303 point 1, amended 2026-12-19) |
 | `<project>-pyext`, when `python_wheel` is true (deferred, not in phase l) | `pyo3` | the wheel crate that maturin builds and Python script endpoints import (REQ-RUN-0386); deferred |
 
@@ -46,6 +46,7 @@ The sc-runtime design's dependency table omits three of these edges. They follow
 - [ ] A rendered daemon manifest names `sc-config`, `sc-transport`, `sc-command` with `server`, `sc-runtime`, `sc-observability`, and `sc-observability-types` directly.
 - [ ] A rendered `service` manifest names `sc-error` with the version requirement `>=0.2.0`.
 - [ ] The rendered `api-types`, `schema`, store, adaptor, `daemon` and `cli` manifests name `sc-error`; the rendered `desktop` manifest does not.
+- [ ] A rendered `cli` manifest names `sc-error-cli`.
 - [ ] A two-store layout's adaptor depends on those stores. A one-store layout's `service` depends on that store.
 - [ ] With `script_endpoints` true, the rendered `service` and `daemon` manifests name `sc-script`.
 - [ ] With `script_endpoints` true, the rendered `service` manifest names `sc-config` and `sc-observability-types`.

@@ -55,7 +55,7 @@ wave = 1
 module = "sc-error-http"
 paths = ["crates/sc-error-http/**", "docs/sc-error-http/**"]
 items = ["class -> HTTP status table, caller-supplied with defaults (REQ-SEH-0002; replaces sc-command ErrorKind::http_status, crates/sc-command/src/error.rs:61-69)", "sc-error/1 response body", "ErrorDocument serde type (REQ-SEH-0005)", "optional axum IntoResponse behind a feature", "own workspace, tests, README, MIT metadata; records moved from docs/sc-error-http/ into the module docs/ (D7)"]
-records = ["REQ-SEH-0001..0005", "REQ-CMD-0022", "REQ-RUN-0005", "REQ-RUN-0355", "REQ-RUN-0394..0396", "REQ-RUN-0702", "REQ-RT-0011", "REQ-RT-0027"]
+records = ["REQ-SEH-0001..0006", "REQ-CMD-0022", "REQ-RUN-0005", "REQ-RUN-0355", "REQ-RUN-0394..0396", "REQ-RUN-0702", "REQ-RT-0011", "REQ-RT-0027"]
 depends = []
 
 [[tracks]]
@@ -64,7 +64,7 @@ wave = 1
 module = "sc-error-cli"
 paths = ["crates/sc-error-cli/**", "docs/sc-error-cli/**"]
 items = ["class -> exit code table (REQ-SEC-0002; replaces template cli exit codes, template/crates/cli/src/lib.rs:332-393, 96, 107, 513)", "stderr text (message, hints) and --json sc-error/1 rendering (REQ-SEC-0003)", "own workspace, tests, README, MIT metadata; records moved into the module docs/ (D7)"]
-records = ["REQ-SEC-0001..0003", "REQ-RUN-0709", "REQ-RUN-0354", "REQ-RUN-0355", "REQ-RUN-0369", "REQ-RUN-0394..0396", "REQ-RUN-0702"]
+records = ["REQ-SEC-0001..0004", "REQ-RUN-0709", "REQ-RUN-0354", "REQ-RUN-0355", "REQ-RUN-0369", "REQ-RUN-0394..0396", "REQ-RUN-0702"]
 depends = []
 
 [[tracks]]
@@ -73,7 +73,7 @@ wave = 1  # no dependency: earliest wave (skeleton step g); ANC-007 names no wav
 module = "sc-error-py"
 paths = ["crates/sc-error-py/**", "docs/sc-error-py/**"]
 items = ["pyo3 frozen ScError value class (code, class_, severity, message, details, hints; REQ-SEP-0002; D3)", "library failures returned as values, not raised (REQ-SEP-0003)", "own workspace, tests, README, MIT metadata; records moved into the module docs/ (D7)"]
-records = ["REQ-SEP-0001..0003", "NFR-RUN-0003", "NFR-RUN-0205", "NFR-RUN-0009", "REQ-RUN-0005", "REQ-RUN-0394..0396", "REQ-SCR-0007", "REQ-SCR-0016"]
+records = ["REQ-SEP-0001..0004", "NFR-RUN-0003", "NFR-RUN-0205", "NFR-RUN-0009", "REQ-RUN-0005", "REQ-RUN-0394..0396", "REQ-SCR-0007", "REQ-SCR-0016"]
 depends = []
 
 [[tracks]]
@@ -82,7 +82,7 @@ wave = 1  # no dependency: earliest wave (skeleton step g); ANC-007 names no wav
 module = "sc-error-ts"
 paths = ["packages/sc-error-ts/**"]
 items = ["ScError type generated from sc-error schema/error-1.json with json-schema-to-typescript (REQ-SET-0002; D15)", "type guard for ScError (REQ-SET-0002)", "build check fails on a stale generated type (REQ-SET-0003)", "own tests and README; npm package @synaptic-canvas/sc-error 0.2.0, no sc-runtime dependency (REQ-SET-0001); records moved into the module docs/ (D7)"]
-records = ["REQ-SET-0001..0003", "NFR-RUN-0003", "NFR-RUN-0204", "REQ-RUN-0335", "REQ-RUN-0395"]
+records = ["REQ-SET-0001..0004", "NFR-RUN-0003", "NFR-RUN-0204", "REQ-RUN-0335", "REQ-RUN-0395"]
 depends = []
 
 # Wave 1: lowest layer and the wire path.
@@ -101,7 +101,7 @@ wave = 1
 module = "sc-storage"
 paths = ["crates/sc-storage/**", "docs/sc-storage/**", "boundaries/sc-storage/**", "docs/api/sc-storage.txt"]
 items = ["public-api snapshot docs/api/sc-storage.txt updated with the error type change (CI public-api; D22)", "StorageError/StorageErrorKind -> error_codes! enum (error.rs:10,31); record attribute per REQ-STO-0106 (D21)", "retryable() stays on the generated enum: true for conflict and pool deadline (REQ-STO-0104, REQ-DBSX-0007; D9; error.rs:88-95)", "conformance expects the Conflict code (conformance.rs:134)", "adapters return sc_error::Error through ? (REQ-STO-0004; D8)"]
-records = ["REQ-STO-0004", "REQ-STO-0006", "REQ-STO-0104", "REQ-STO-0106", "ADR-RUN-0012", "ADR-RUN-0023", "ADR-RUN-0026", "REQ-RUN-0381", "REQ-RUN-0383", "REQ-RUN-0394..0396"]
+records = ["REQ-STO-0004", "REQ-STO-0006", "REQ-STO-0104", "REQ-STO-0106", "REQ-STO-0108", "ADR-RUN-0012", "ADR-RUN-0023", "ADR-RUN-0026", "REQ-RUN-0381", "REQ-RUN-0383", "REQ-RUN-0394..0396"]
 depends = []
 
 [[tracks]]
@@ -138,7 +138,7 @@ wave = 2
 module = "monty-invoke"
 paths = ["crates/monty-invoke/**", "docs/monty-invoke/**", "boundaries/monty-invoke/**", "docs/api/monty-invoke.txt"]
 items = ["public-api snapshot docs/api/monty-invoke.txt updated with the error type change (CI public-api; D22)", "MontyException and error() helper -> sc-invoke codes (D14; engine.rs:271; lib.rs:133-140)"]
-records = ["REQ-MINV-0001..0007", "REQ-SCR-0002", "REQ-SCR-0012", "REQ-RUN-0381", "REQ-RUN-0383", "REQ-RUN-0394..0396"]
+records = ["REQ-MINV-0001..0008", "REQ-SCR-0002", "REQ-SCR-0012", "REQ-RUN-0381", "REQ-RUN-0383", "REQ-RUN-0394..0396"]
 depends = ["sc-invoke: generated error enum"]
 
 [[tracks]]
@@ -147,7 +147,7 @@ wave = 2
 module = "sc-script"
 paths = ["crates/sc-script/**", "docs/sc-script/**", "boundaries/sc-script/**", "docs/api/sc-script.txt"]
 items = ["public-api snapshot docs/api/sc-script.txt updated with the error type change (CI public-api; D22)", "ScriptError -> error_codes! enum; drop thiserror (error.rs:4)", "a Python exception becomes an sc-error-py ScError with the script code and exception text (D14)", "Monty failures from sc-invoke codes (D14; monty.rs:139-151)", "boundary manifest gains sc-error and sc-error-py (REQ-RUN-0005; D12)"]
-records = ["REQ-SCR-0001", "REQ-SCR-0002", "REQ-SCR-0007", "REQ-SCR-0012", "REQ-SCR-0014..0016", "REQ-RUN-0005", "REQ-RUN-0381", "REQ-RUN-0383", "REQ-RUN-0394..0396"]
+records = ["REQ-SCR-0001", "REQ-SCR-0002", "REQ-SCR-0007", "REQ-SCR-0012", "REQ-SCR-0014..0016", "REQ-SCR-0019", "REQ-RUN-0005", "REQ-RUN-0381", "REQ-RUN-0383", "REQ-RUN-0394..0396"]
 depends = ["sc-invoke: generated error enum", "ext-py: ScError value class", "sc-command: handlers return sc_error::Error"]
 
 [[tracks]]

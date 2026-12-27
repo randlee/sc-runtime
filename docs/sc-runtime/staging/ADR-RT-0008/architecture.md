@@ -37,7 +37,7 @@ Source: Rand 2026-12-19, phase-j (`docs/plans/phase-j/plan.md` decisions P1, P3,
 
 1. The router maps every project-route response whose media type is `text/event-stream` to a body that ends when the drain token is cancelled (`take_until(drain.cancelled_owned())`). Other bodies and `/mcp` are left alone.
 2. When `DaemonConfig.ui_dir` is set, the router's fallback is tower-http `ServeDir` on that directory with `index.html` as its own fallback. Project routes, `/mcp`, `/health`, `/metrics` and `/openapi.json` match first, and an unmatched non-GET request gets 405.
-3. The router turns any project-route 4xx response whose `content-type` is not `application/json` into a failure envelope of kind `invalid_input`, code `INPUT.INVALID`, with the rejection text as its message. A project route's own JSON 4xx and `/mcp` are left alone.
+3. The router turns any project-route 4xx response whose `content-type` is not `application/json` into a failure envelope whose `error` has class `INVALID_INPUT` and code `INPUT.INVALID`, with the rejection text as its message. A project route's own JSON 4xx and `/mcp` are left alone.
 
 This supersedes, for these three cases only, "served unchanged" in [ADR-RUN-0202](../../../architecture.md) point 1 and [ADR-RT-0001](../ADR-RT-0001/architecture.md) point 5, and "mounted as they are" for the router in [ADR-RT-0003](../../architecture.md).
 
@@ -51,13 +51,13 @@ Each case is met by a router layer that already fits the router's role (it owns 
 
 - An open project event stream no longer holds the daemon's shutdown.
 - A generated daemon serves its built UI from the same listener, with client-side routes falling back to `index.html`.
-- Malformed input on HTTP returns an envelope with kind `invalid_input` and code `INPUT.INVALID`, as REST, MCP and the CLI already do for other failures.
+- Malformed input on HTTP returns an envelope with class `INVALID_INPUT` and code `INPUT.INVALID`, as REST, MCP and the CLI already do for other failures.
 
 **Negative:**
 
 - Project responses are no longer byte-for-byte what the project's handlers produced in these three cases.
 - Every daemon links tower-http's `fs` module, adding `mime_guess`, `httpdate`, `http-range-header` and `percent-encoding` (a stated departure from Hexide default 11).
-- The `INPUT.INVALID` message is the rejection text, so it differs between HTTP and MCP; only kind and code are the contract.
+- The `INPUT.INVALID` message is the rejection text, so it differs between HTTP and MCP; only class and code are the contract.
 
 ### Alternatives Considered
 

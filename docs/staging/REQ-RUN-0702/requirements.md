@@ -1,9 +1,9 @@
 ## REQ-RUN-0702: Release `v0.1.0`: crates published, repository tagged
 
 **Status:** Active  
-**Version:** 2.0.0  
+**Version:** 2.1.0  
 **Created:** 2026-09-19  
-**Last Updated:** 2026-12-20  
+**Last Updated:** 2026-12-27  
 **Owner:** Rand Lee  
 
 ### Requirement Statement
@@ -46,6 +46,15 @@ private. Publish in dependency order, including command before cron/runtime
 and cron before adapter, after each prerequisite's exact registry visibility.
 The tag v0.2.0 identifies that shared-version release only after the existing
 human authorization and real consumer-proof conditions hold.
+
+Amended 2026-12-27 (phase-m, architect decision D7, ANC-011): the sc-error
+extension modules `sc-error-http`, `sc-error-cli` and `sc-error-py` (crates.io)
+and `sc-error-ts` (npm package `@synaptic-canvas/sc-error`) are not members of the
+[REQ-RUN-0001](../REQ-RUN-0001/requirements.md) member table and are not in
+the shared-version release. Each is published at 0.2.0 by its own release,
+before every sc-runtime crate that depends on it; `sc-error-ts` is published
+before `sc-runtime-ui`. REQ-SEH-0006, REQ-SEC-0004, REQ-SEP-0004 and
+REQ-SET-0004 own that order.
 
 C-3 owns coherent normal manifests/lock/template and canonical kit-input
 regeneration; C-4 qualifies the existing pinned kit's all-crates version

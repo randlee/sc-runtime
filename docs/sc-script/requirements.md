@@ -528,3 +528,30 @@ sc-script supports CPython 3.14 and later in both the standard and the free-thre
 **Acceptance Criteria:**
 
 - [ ] Building a generated project with `script_endpoints` true against CPython 3.13 fails; against 3.14 and 3.14t it succeeds.
+
+## REQ-SCR-0019: Script failures reach the caller as sc-error codes
+
+**Status:** Active
+**Version:** 1.0.0
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
+**Owner:** pyr
+
+### Requirement Statement
+
+**MUST statements:**
+
+- When a Python script function raises an exception, sc-script MUST return an sc-error-py `ScError` with the script code.
+- The `message` of that `ScError` MUST be the text of the exception.
+- When a Monty script call fails, the error sc-script returns MUST carry the code of the `InvokeError` variant that sc-invoke returned for it.
+
+### Rationale
+
+Script failures, Python exceptions and Monty errors, become sc-error codes (phase-m ANC-006). Decision D14 states the two rules: Monty errors are sc-invoke codes, and a Python exception becomes an sc-error-py `ScError` with the script code and the exception text as its message. A caller then branches on one code set for every script endpoint, whatever its script kind.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A test calls a Python script endpoint whose function runs `raise ValueError("bad input")` and asserts the error is an `ScError` whose `code` is the script code and whose `message` is `bad input`.
+- [ ] A test calls a Monty script endpoint whose script runs `raise ValueError("x")` and asserts the returned error's code is the code of `InvokeError::Panicked`.
