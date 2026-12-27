@@ -3699,6 +3699,8 @@ dependencies = [
  "axum",
  "jsonschema",
  "rmcp",
+ "sc-error",
+ "sc-error-http",
  "sc-observability-types",
  "schemars 1.2.3",
  "serde",
@@ -3772,6 +3774,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9c06760f33f722762b863c65ea5de99d268dded66d9c620b377633b13e349eac"
 dependencies = [
  "sc-error-macros",
+]
+
+[[package]]
+name = "sc-error-http"
+version = "0.2.0"
+dependencies = [
+ "http",
+ "sc-error",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

@@ -5,6 +5,8 @@ mod constants;
 mod envelope;
 mod error;
 mod op_name;
+#[cfg(feature = "schema")]
+mod sc_error_schema;
 
 #[cfg(feature = "server")]
 mod ops;

@@ -216,7 +216,7 @@ impl<T: schemars::JsonSchema> schemars::JsonSchema for Envelope<T> {
     fn json_schema(generator: &mut schemars::SchemaGenerator) -> schemars::Schema {
         let cases = envelope_cases(
             generator.subschema_for::<T>().to_value(),
-            generator.subschema_for::<OpError>().to_value(),
+            generator.subschema_for::<crate::sc_error_schema::ScError>().to_value(),
         );
         serde_json::Map::from_iter([("oneOf".into(), Value::Array(cases.into()))]).into()
     }
@@ -266,7 +266,7 @@ impl<T: utoipa::ToSchema> utoipa::ToSchema for Envelope<T> {
 
         let [mut success, failure] = envelope_cases(
             serde_json::json!({"type": "null"}),
-            serde_json::json!({"$ref": "#/components/schemas/OpError"}),
+            serde_json::json!({"$ref": "#/components/schemas/ScError"}),
         )
         .map(openapi_object);
         // Keep arbitrary payload components as their native utoipa types.
@@ -275,8 +275,7 @@ impl<T: utoipa::ToSchema> utoipa::ToSchema for Envelope<T> {
             (T::name().into_owned(), T::schema()),
             (format!("EnvelopeSuccess_{}", T::name()), success.into()),
             ("EnvelopeFailure".into(), failure.into()),
-            ("OpError".into(), OpError::schema()),
-            ("ErrorKind".into(), crate::ErrorKind::schema()),
+            ("ScError".into(), crate::sc_error_schema::ScError::schema()),
         ]);
         T::schemas(schemas);
     }
@@ -350,8 +349,7 @@ mod tests {
             .into_iter()
             .collect::<std::collections::BTreeMap<_, _>>();
         for (name, expected_type) in [
-            ("ErrorKind", "string"),
-            ("OpError", "object"),
+            ("ScError", "object"),
             ("EnvelopeSuccess_String", "object"),
             ("EnvelopeFailure", "object"),
         ] {

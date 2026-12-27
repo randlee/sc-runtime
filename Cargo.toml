@@ -1,5 +1,6 @@
 [workspace]
 resolver = "2"
+exclude = ["crates/sc-error-http"]
 members = [
     "crates/sc-record-attr",
     "crates/sc-storage",

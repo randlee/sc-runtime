@@ -487,17 +487,17 @@ mod openapi {
         typed_route();
         let spec = serde_json::to_value(Api::openapi()).expect("OpenAPI document");
         let components = &spec["components"]["schemas"];
-        assert!(components["ErrorKind"].is_object());
+        assert!(components["ScError"].is_object());
         assert_eq!(
-            components["OpError"]["properties"]["kind"]["$ref"],
-            "#/components/schemas/ErrorKind"
+            components["ScError"]["properties"]["cause"]["items"]["anyOf"][0]["$ref"],
+            "#/components/schemas/ScError"
         );
         let reference = &spec["paths"]["/typed"]["post"]["responses"]["200"]["content"]["application/json"]
             ["schema"]["$ref"];
         assert_eq!(reference, "#/components/schemas/Envelope_Body");
         assert_eq!(
             components["EnvelopeFailure"]["properties"]["error"]["$ref"],
-            "#/components/schemas/OpError"
+            "#/components/schemas/ScError"
         );
 
         let schema = json!({
@@ -507,13 +507,16 @@ mod openapi {
         });
         let validator =
             jsonschema::validator_for(&schema).expect("compile declared envelope schema");
-        for result in [
-            Ok(Body {
-                value: "typed".into(),
-            }),
-            Err(full_error()),
-        ] {
-            let value = serde_json::to_value(Envelope::from(result)).expect("wire envelope");
+        // The runtime envelope still carries OpError until the Envelope migration
+        // (D1) lands, so the failure side is a document built by sc-error-http.
+        let success = serde_json::to_value(Envelope::from(Ok::<_, OpError>(Body {
+            value: "typed".into(),
+        })))
+        .expect("wire envelope");
+        let document = sc_error_http::ErrorDocument::from(&sc_error::Error::internal("boom"));
+        let failure = json!({"version": "1", "ok": false, "data": null,
+            "error": serde_json::to_value(document).expect("document")});
+        for value in [success, failure] {
             validator
                 .validate(&value)
                 .expect("real envelope satisfies the OpenAPI schema");

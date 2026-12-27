@@ -33,8 +33,7 @@ fn example_document_is_deterministic_and_has_exact_components() {
             "Envelope",
             "EnvelopeFailure",
             "EnvelopeSuccess",
-            "ErrorKind",
-            "OpError"
+            "ScError"
         ]
     );
 }
