@@ -6,15 +6,64 @@ use crate::constants::{
 };
 use std::fmt;
 
+#[cfg(test)]
 use sc_transport::TransportError;
 
 const INSTANCE_FAILED_MESSAGE: &str = "the instance root could not be prepared";
 
-pub(crate) fn transport_cause(error: &TransportError) -> String {
-    format!("{}: {}", error.code(), error.fact_text())
+pub(crate) fn transport_cause(error: &sc_error::Error) -> String {
+    let fields = error.fields();
+    let text = |key| {
+        fields.details.iter().find_map(|(name, value)| {
+            if *name == key
+                && let sc_error::Field::Text(text) = value
+            {
+                return Some(text.as_str());
+            }
+            None
+        })
+    };
+    let subject = text("name")
+        .or_else(|| text("source"))
+        .or_else(|| text("endpoint"))
+        .map(str::to_owned)
+        .or_else(|| {
+            fields.details.iter().find_map(|(name, value)| {
+                if *name == "status" {
+                    Some(format!("http {}", value.to_json()))
+                } else {
+                    None
+                }
+            })
+        });
+    let mut detail = text("detail").map(str::to_owned).unwrap_or_else(|| {
+        std::error::Error::source(error)
+            .map(ToString::to_string)
+            .unwrap_or_else(|| error.message().into_owned())
+    });
+    if let Some(preview) = text("body_preview").filter(|preview| !preview.is_empty()) {
+        detail.push_str(": ");
+        detail.push_str(preview);
+    }
+    match subject {
+        Some(subject) => format!("{}: {subject}: {detail}", error.code()),
+        None => format!("{}: {detail}", error.code()),
+    }
 }
 
-/// Which assembly step produced a [`TransportError`].
+// D69: temporary until RuntimeError's own shared-error conversion in .18.
+#[derive(Debug, Clone)]
+struct TransportFailure(sc_error::Error);
+
+impl PartialEq for TransportFailure {
+    fn eq(&self, other: &Self) -> bool {
+        self.0.to_json() == other.0.to_json()
+    }
+}
+
+impl Eq for TransportFailure {}
+
+/// Which assembly step produced a transport error.
 pub(crate) enum TransportStep {
     /// Instance-root resolution.
     Instance,
@@ -92,7 +141,7 @@ pub struct RuntimeError {
     message: String,
     remediation: String,
     cause: Option<String>,
-    transport: Option<Box<TransportError>>,
+    transport: Option<Box<TransportFailure>>,
     io: Option<IoCause>,
 }
 
@@ -189,8 +238,8 @@ impl RuntimeError {
     }
 
     /// Maps a transport failure onto the assembly step that produced it.
-    pub(crate) fn from_transport(step: TransportStep, err: TransportError) -> Self {
-        let remediation = err.recovery().to_owned();
+    pub(crate) fn from_transport(step: TransportStep, err: sc_error::Error) -> Self {
+        let remediation = err.fields().hints.join(" ");
         let cause = Some(transport_cause(&err));
         let (kind, code, message) = match step {
             TransportStep::Instance => (
@@ -210,7 +259,7 @@ impl RuntimeError {
             ),
         };
         let mut failure = Self::new(kind, code, message, remediation, cause);
-        failure.transport = Some(Box::new(err));
+        failure.transport = Some(Box::new(TransportFailure(err)));
         failure
     }
 
@@ -283,15 +332,15 @@ impl RuntimeError {
     /// use sc_runtime::RuntimeError;
     ///
     /// fn reads_transport_code(err: &RuntimeError) -> Option<&'static str> {
-    ///     err.transport().map(sc_transport::TransportError::code)
+    ///     err.transport().map(|error| error.code().wire())
     /// }
     ///
     /// let err = RuntimeError::stores_failed("STORE.OPEN", "closed", "check the path", None);
     /// assert!(reads_transport_code(&err).is_none());
     /// ```
     #[must_use]
-    pub fn transport(&self) -> Option<&TransportError> {
-        self.transport.as_deref()
+    pub fn transport(&self) -> Option<&sc_error::Error> {
+        self.transport.as_deref().map(|failure| &failure.0)
     }
 }
 
@@ -390,6 +439,26 @@ mod tests {
         }
     }
 
+    // D69: the temporary storage bridge retains Eq over the complete wire error.
+    #[test]
+    fn transport_equality_keeps_fields_and_sources() {
+        let error = sc_transport::codes::bind("tcp:127.0.0.1:9")
+            .with_source(std::io::Error::other("bind refused"));
+        let mapped = || RuntimeError::from_transport(TransportStep::Bind, error.clone());
+        assert_eq!(mapped(), mapped());
+        for changed in [
+            error.clone().with_field("extra", "different"),
+            error
+                .clone()
+                .with_source(std::io::Error::other("different source")),
+        ] {
+            assert_ne!(
+                mapped(),
+                RuntimeError::from_transport(TransportStep::Bind, changed)
+            );
+        }
+    }
+
     #[test]
     fn transport_mapping_keeps_code_and_fields() {
         let missing = "not-an-endpoint"
@@ -403,27 +472,32 @@ mod tests {
             let err = RuntimeError::from_transport(step, missing.clone());
             let transport = err.transport().expect("structured transport error");
             assert_eq!(transport.code(), missing.code());
-            assert_eq!(err.remediation(), missing.recovery());
+            assert_eq!(err.remediation(), missing.fields().hints.join(" "));
             let cause = err.cause().expect("cause");
-            assert!(cause.contains(missing.code()), "{cause}");
+            assert!(cause.contains(missing.code().wire()), "{cause}");
             assert!(cause.contains("not-an-endpoint"), "{cause}");
             assert!(
                 cause.contains("endpoint must start with uds: or tcp:"),
                 "{cause}"
             );
             assert_ne!(cause, missing.to_string());
-            match transport {
-                TransportError::InvalidEndpoint { source, detail, .. } => {
-                    assert_eq!(source, "not-an-endpoint");
+            match TransportError::of(transport) {
+                Some(TransportError::InvalidEndpoint { detail }) => {
+                    assert!(
+                        transport
+                            .fields()
+                            .details
+                            .contains(&("source", sc_error::Field::Text("not-an-endpoint".into())))
+                    );
                     assert_eq!(detail, "endpoint must start with uds: or tcp:");
                 }
                 other => panic!("expected InvalidEndpoint, got {other:?}"),
             }
             let source = std::error::Error::source(&err).expect("source");
             let downcast = source
-                .downcast_ref::<TransportError>()
-                .expect("downcast to TransportError");
-            assert_eq!(downcast, &missing);
+                .downcast_ref::<sc_error::Error>()
+                .expect("downcast to shared Error");
+            assert_eq!(downcast.to_json(), missing.to_json());
         }
         let error = RuntimeError::from_transport(TransportStep::Endpoint, missing);
         assert_eq!(error.kind(), RuntimeErrorKind::EndpointFailed);

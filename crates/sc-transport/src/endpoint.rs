@@ -22,7 +22,7 @@ use crate::error::TransportError;
 ///
 /// let endpoint: Endpoint = "tcp:127.0.0.1:9".parse()?;
 /// assert_eq!(endpoint.to_string(), "tcp:127.0.0.1:9");
-/// # Ok::<(), sc_transport::TransportError>(())
+/// # Ok::<(), sc_error::Error>(())
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
@@ -40,13 +40,13 @@ impl Endpoint {
     ///
     /// Returns [`TransportError::InvalidEndpoint`] when `text` is empty, is not
     /// valid Unicode on Windows, or is not `uds:<path>` or `tcp:<socket-addr>`.
-    pub(crate) fn parse_os(text: &OsStr) -> Result<Self, TransportError> {
+    pub(crate) fn parse_os(text: &OsStr) -> Result<Self, sc_error::Error> {
         parse_bytes(&os_bytes(text)?, text)
     }
 }
 
 impl FromStr for Endpoint {
-    type Err = TransportError;
+    type Err = sc_error::Error;
 
     fn from_str(text: &str) -> Result<Self, Self::Err> {
         Self::parse_os(OsStr::new(text))
@@ -62,7 +62,7 @@ impl fmt::Display for Endpoint {
     }
 }
 
-fn parse_bytes(bytes: &[u8], original: &OsStr) -> Result<Endpoint, TransportError> {
+fn parse_bytes(bytes: &[u8], original: &OsStr) -> Result<Endpoint, sc_error::Error> {
     if bytes.is_empty() {
         return Err(TransportError::invalid_endpoint(
             display_os(original),
@@ -98,13 +98,13 @@ fn display_os(text: &OsStr) -> String {
 }
 
 #[cfg(unix)]
-fn os_bytes(text: &OsStr) -> Result<std::borrow::Cow<'_, [u8]>, TransportError> {
+fn os_bytes(text: &OsStr) -> Result<std::borrow::Cow<'_, [u8]>, sc_error::Error> {
     use std::os::unix::ffi::OsStrExt;
     Ok(std::borrow::Cow::Borrowed(text.as_bytes()))
 }
 
 #[cfg(windows)]
-fn os_bytes(text: &OsStr) -> Result<std::borrow::Cow<'_, [u8]>, TransportError> {
+fn os_bytes(text: &OsStr) -> Result<std::borrow::Cow<'_, [u8]>, sc_error::Error> {
     match text.to_str() {
         Some(text) => Ok(std::borrow::Cow::Borrowed(text.as_bytes())),
         None => Err(TransportError::invalid_endpoint(
@@ -115,13 +115,13 @@ fn os_bytes(text: &OsStr) -> Result<std::borrow::Cow<'_, [u8]>, TransportError> 
 }
 
 #[cfg(unix)]
-fn path_from_bytes(bytes: &[u8], _original: &OsStr) -> Result<PathBuf, TransportError> {
+fn path_from_bytes(bytes: &[u8], _original: &OsStr) -> Result<PathBuf, sc_error::Error> {
     use std::os::unix::ffi::OsStrExt;
     Ok(PathBuf::from(OsStr::from_bytes(bytes)))
 }
 
 #[cfg(windows)]
-fn path_from_bytes(bytes: &[u8], original: &OsStr) -> Result<PathBuf, TransportError> {
+fn path_from_bytes(bytes: &[u8], original: &OsStr) -> Result<PathBuf, sc_error::Error> {
     std::str::from_utf8(bytes).map(PathBuf::from).map_err(|_| {
         TransportError::invalid_endpoint(display_os(original), "endpoint text is not valid Unicode")
     })
@@ -159,8 +159,8 @@ mod tests {
         units.push(0xD800);
         let text = OsString::from_wide(&units);
         let err = Endpoint::parse_os(&text).expect_err("non-unicode");
-        match err {
-            TransportError::InvalidEndpoint { ref detail, .. } => {
+        match TransportError::of(&err) {
+            Some(TransportError::InvalidEndpoint { detail }) => {
                 assert!(detail.contains("Unicode"), "{detail}");
             }
             other => panic!("expected InvalidEndpoint, got {other:?}"),

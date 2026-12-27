@@ -5,8 +5,10 @@ Endpoint resolution and local HTTP between a daemon and its CLI, part of
 UDS or loopback-TCP `Endpoint` from an override, config, or the platform default,
 computes a per-user instance root, and provides a `Client` that sends JSON `GET`
 and `POST` requests over that endpoint. With the `server` feature, `bind`
-returns a `Listener` that `axum::serve` accepts. Failures are `TransportError`
-values. The crate does not start daemons, retry for readiness, or decode
+returns a `Listener` that `axum::serve` accepts. Fallible functions return shared
+`sc_error::Error` values; `TransportError::of(&error)` recovers the generated
+plain-value variant, and causes are attached as the error's source.
+The crate does not start daemons, retry for readiness, or decode
 application envelopes.
 
 ## Example
@@ -14,9 +16,9 @@ application envelopes.
 Requires the `server` feature, plus `axum`, `serde` (with `derive`), and `tokio`
 in your own dependencies.
 
-```rust
+```rust,no_run
 use axum::{routing::get, Json, Router};
-use sc_transport::{bind, Client, TransportError};
+use sc_transport::{bind, Client};
 use serde::{Deserialize, Serialize};
 
 #[derive(Serialize, Deserialize)]
@@ -25,7 +27,7 @@ struct Health {
 }
 
 #[tokio::main]
-async fn main() -> Result<(), TransportError> {
+async fn main() -> Result<(), sc_error::Error> {
     // Bind an ephemeral loopback port and serve a router on it.
     let listener = bind(&"tcp:127.0.0.1:0".parse()?).await?;
     let endpoint = listener.local_endpoint()?;

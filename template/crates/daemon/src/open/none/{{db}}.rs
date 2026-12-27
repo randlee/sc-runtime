@@ -24,7 +24,7 @@ pub struct StoreTargets;
 /// # Errors
 ///
 /// This function does not fail.
-pub fn store_targets(_config: &AppConfig, _app: &AppName) -> Result<StoreTargets, TransportError> {
+pub fn store_targets(_config: &AppConfig, _app: &AppName) -> Result<StoreTargets, sc_error::Error> {
     Ok(StoreTargets)
 }
 

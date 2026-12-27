@@ -312,10 +312,25 @@ pub fn parse(args: &[String]) -> Result<Command, ParseError> {
 /// name. Transport does not carry that string. This mapping has no operation
 /// context.
 #[must_use]
-pub fn map_transport(error: &TransportError) -> OpError {
-    let code = error.code();
-    let (endpoint, cause) = (error.subject(), error.detail());
-    let action = if code == sc_transport::CODE_DAEMON_NOT_RUNNING {
+pub fn map_transport(error: &sc_error::Error) -> OpError {
+    let code = error.code().wire();
+    let fields = error.fields();
+    let text = |key| fields.details.iter().find_map(|(name, value)| {
+        if *name == key && let sc_error::Field::Text(text) = value { Some(text.as_str()) } else { None }
+    });
+    let endpoint = text("name").or_else(|| text("source")).or_else(|| text("endpoint"))
+        .map(str::to_owned).or_else(|| fields.details.iter().find_map(|(key, value)| {
+            (*key == "status").then(|| format!("http {}", value.to_json()))
+        })).unwrap_or_default();
+    let mut cause = text("detail").map(str::to_owned).unwrap_or_else(|| {
+        std::error::Error::source(error).map(ToString::to_string)
+            .unwrap_or_else(|| fields.message.to_string())
+    });
+    if let Some(preview) = text("body_preview").filter(|preview| !preview.is_empty()) {
+        cause.push_str(": ");
+        cause.push_str(preview);
+    }
+    let action = if matches!(TransportError::of(error), Some(TransportError::DaemonNotRunning { .. })) {
         Some(format!("run {APP_NAME} daemon start"))
     } else {
         None
@@ -383,7 +398,7 @@ async fn execute_inner(
     }
 }
 
-fn transport_report(error: &TransportError, json: bool) -> (ExitCode, String) {
+fn transport_report(error: &sc_error::Error, json: bool) -> (ExitCode, String) {
     let text = if json {
         let envelope: Envelope<Value> = Envelope::failure(map_transport(error));
         serde_json::to_string(&envelope).unwrap_or_else(|_| "{}".to_owned())
@@ -577,12 +592,12 @@ fn correlation_id() -> String {
 }
 
 enum RequestError {
-    Transport(TransportError),
+    Transport(sc_error::Error),
     Config(sc_config::ConfigError),
 }
 
-impl From<TransportError> for RequestError {
-    fn from(error: TransportError) -> Self {
+impl From<sc_error::Error> for RequestError {
+    fn from(error: sc_error::Error) -> Self {
         Self::Transport(error)
     }
 }

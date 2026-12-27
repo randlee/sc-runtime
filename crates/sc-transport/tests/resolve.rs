@@ -88,8 +88,11 @@ fn unparseable_flag_does_not_fall_through() {
         &cfg,
     )
     .expect_err("bad flag");
-    assert!(matches!(err, TransportError::InvalidEndpoint { .. }));
-    assert_eq!(err.code(), "TRANSPORT.INVALID_ENDPOINT");
+    assert!(matches!(
+        TransportError::of(&err),
+        Some(TransportError::InvalidEndpoint { .. })
+    ));
+    assert_eq!(err.code().wire(), "TRANSPORT.INVALID_ENDPOINT");
 }
 
 #[test]
@@ -101,7 +104,10 @@ fn empty_flag_does_not_fall_through() {
         &config(),
     )
     .expect_err("empty flag");
-    assert!(matches!(err, TransportError::InvalidEndpoint { .. }));
+    assert!(matches!(
+        TransportError::of(&err),
+        Some(TransportError::InvalidEndpoint { .. })
+    ));
 }
 
 #[test]

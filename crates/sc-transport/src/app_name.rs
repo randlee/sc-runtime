@@ -18,7 +18,7 @@ use crate::error::TransportError;
 /// let name = AppName::new("my-app")?;
 /// assert_eq!(name.as_str(), "my-app");
 /// assert!(AppName::new("my app").is_err());
-/// # Ok::<(), sc_transport::TransportError>(())
+/// # Ok::<(), sc_error::Error>(())
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct AppName(String);
@@ -30,7 +30,7 @@ impl AppName {
     ///
     /// Returns [`TransportError::InvalidName`] when `name` is empty, longer
     /// than 64 bytes, or contains a character outside the allowed set.
-    pub fn new(name: impl AsRef<str>) -> Result<Self, TransportError> {
+    pub fn new(name: impl AsRef<str>) -> Result<Self, sc_error::Error> {
         let name = name.as_ref();
         if let Some(detail) = rejection_detail(name) {
             return Err(TransportError::invalid_name(name, detail));
@@ -57,7 +57,7 @@ impl fmt::Display for AppName {
 }
 
 impl TryFrom<&str> for AppName {
-    type Error = TransportError;
+    type Error = sc_error::Error;
 
     fn try_from(value: &str) -> Result<Self, Self::Error> {
         Self::new(value)
@@ -65,7 +65,7 @@ impl TryFrom<&str> for AppName {
 }
 
 impl TryFrom<String> for AppName {
-    type Error = TransportError;
+    type Error = sc_error::Error;
 
     fn try_from(value: String) -> Result<Self, Self::Error> {
         Self::new(value)

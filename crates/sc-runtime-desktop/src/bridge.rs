@@ -1,7 +1,7 @@
 use std::{future::Future, time::Duration};
 
 use sc_command::{CODE_INPUT_INVALID, Envelope, ErrorKind, OpError};
-use sc_transport::{CODE_DAEMON_NOT_RUNNING, CODE_TIMED_OUT, Client, Endpoint, TransportError};
+use sc_transport::{Client, Endpoint, codes};
 use serde_json::{Value, json};
 use tokio::sync::{Mutex, oneshot};
 use tokio_util::sync::CancellationToken;
@@ -33,7 +33,11 @@ impl Bridge {
         let client = Client::new(endpoint.clone()).map_err(|e| transport(&e, &endpoint))?;
         match client.get::<Value>("/health").await {
             Ok(_) => return Ok(Self::attached(client, endpoint)),
-            Err(e) if e.code() == CODE_DAEMON_NOT_RUNNING => (),
+            Err(e)
+                if matches!(
+                    sc_transport::TransportError::of(&e),
+                    Some(sc_transport::TransportError::DaemonNotRunning { .. })
+                ) => {}
             Err(e) => return Err(transport(&e, &endpoint)),
         }
         let stop = CancellationToken::new();
@@ -113,7 +117,7 @@ impl Bridge {
 }
 
 async fn client_or_stop(
-    client: Result<Client, TransportError>,
+    client: Result<Client, sc_error::Error>,
     endpoint: &Endpoint,
     stop: &CancellationToken,
     task: &mut HostTask,
@@ -132,7 +136,7 @@ fn daemon_request_timeout() -> Duration {
     sc_transport::HANDLER_TIMEOUT + DAEMON_RESPONSE_MARGIN
 }
 
-fn daemon_client(endpoint: Endpoint) -> Result<Client, TransportError> {
+fn daemon_client(endpoint: Endpoint) -> Result<Client, sc_error::Error> {
     Ok(Client::new(endpoint)?.with_request_timeout(daemon_request_timeout()))
 }
 
@@ -151,13 +155,25 @@ fn host_result(result: tauri::Result<Result<(), OpError>>) -> Result<(), OpError
     result.map_err(|error| host_failed(error.to_string()))?
 }
 
-fn transport(error: &TransportError, endpoint: &Endpoint) -> OpError {
-    transport_parts(error.code(), endpoint, &error.detail())
+fn transport(error: &sc_error::Error, endpoint: &Endpoint) -> OpError {
+    let mut detail = std::error::Error::source(error)
+        .map(ToString::to_string)
+        .unwrap_or_else(|| error.message().into_owned());
+    for (key, value) in error.fields().details {
+        if key == "body_preview"
+            && let sc_error::Field::Text(preview) = value
+            && !preview.is_empty()
+        {
+            detail.push_str(": ");
+            detail.push_str(&preview);
+        }
+    }
+    transport_parts(error.code().wire(), endpoint, &detail)
 }
 
 fn transport_parts(code: &str, endpoint: &Endpoint, cause: &str) -> OpError {
     let endpoint = endpoint.to_string();
-    if code == CODE_TIMED_OUT {
+    if code == codes::TIMED_OUT.wire() {
         OpError::from_code(
             ErrorKind::Unavailable,
             "DESKTOP.OUTCOME_UNKNOWN",
@@ -321,7 +337,11 @@ mod tests {
     #[test]
     fn transport_timeouts_report_unknown_outcome_and_verify_before_retry() {
         let endpoint = Endpoint::Tcp("127.0.0.1:9".parse().expect("address"));
-        let error = transport_parts(CODE_TIMED_OUT, &endpoint, "request deadline elapsed");
+        let error = transport_parts(
+            codes::TIMED_OUT.wire(),
+            &endpoint,
+            "request deadline elapsed",
+        );
         assert_eq!(error.kind, ErrorKind::Unavailable);
         assert_eq!(error.code.as_str(), "DESKTOP.OUTCOME_UNKNOWN");
         assert_eq!(

@@ -10,7 +10,7 @@ use axum::{
 use sc_command::{Envelope, ErrorKind, OpError, observability::NoopCanonicalLog};
 use sc_runtime::{Daemon, DaemonConfig, RuntimeError, testing::DaemonFixture};
 use sc_runtime_desktop::Bridge;
-use sc_transport::{AppName, CODE_DAEMON_NOT_RUNNING, Client, Endpoint};
+use sc_transport::{AppName, Client, Endpoint, codes};
 use serde_json::{Value, json};
 use tokio::sync::oneshot;
 use tokio_util::sync::CancellationToken;
@@ -33,13 +33,13 @@ fn app() -> AppName {
 #[test]
 fn daemon_not_running_transport_code_maps_to_unavailable() {
     let error = OpError::from_transport_strings(
-        CODE_DAEMON_NOT_RUNNING,
+        codes::DAEMON_NOT_RUNNING.wire(),
         "tcp:127.0.0.1:9",
         "connection refused",
         None,
     );
     assert_eq!(error.kind, ErrorKind::Unavailable);
-    assert_eq!(error.code.as_str(), CODE_DAEMON_NOT_RUNNING);
+    assert_eq!(error.code.as_str(), codes::DAEMON_NOT_RUNNING.wire());
 }
 
 fn routes() -> OpenApiRouter {
