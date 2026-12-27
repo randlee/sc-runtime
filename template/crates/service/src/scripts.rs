@@ -1,7 +1,8 @@
 // Application-owned script endpoints and the objects they can reach.
 use api_types::scripts::{ScriptExampleReq, ScriptExampleResp, ScriptKind, ScriptSpec};
-use monty_invoke::{AsyncHostFn, InvokeError, MontyInvoker};
-use sc_command::{OpError, observability::SharedCanonicalLog};
+use monty_invoke::{AsyncHostFn, MontyInvoker};
+use sc_command::observability::SharedCanonicalLog;
+use sc_error::Error;
 use sc_invoke::codes;
 use sc_script::{Script, ScriptEndpoint, ScriptError, monty::MontyRunner};
 use serde_json::{Value, json};
@@ -51,7 +52,7 @@ impl Scripts {
         &self,
         spec: ScriptSpec,
         req: ScriptExampleReq,
-    ) -> Result<ScriptExampleResp, OpError> {
+    ) -> Result<ScriptExampleResp, Error> {
         let path = self.app.directory.join(spec.file);
         let script = match spec.kind {
             ScriptKind::Monty => Script::Monty(path),
@@ -64,16 +65,15 @@ impl Scripts {
             ScriptKind::Monty => self.monty.call(&endpoint, input, cancel).await,
             #[cfg(feature = "python")]
             ScriptKind::Python => {
-                let objects = python::objects(&self.app).map_err(op_error)?;
+                let objects = python::objects(&self.app).map_err(script_error)?;
                 self.python.call(&endpoint, input, objects, cancel).await
             }
             #[cfg(not(feature = "python"))]
             ScriptKind::Python => {
-                return Err(op_error("Python scripts require the python feature"));
+                return Err(script_error("Python scripts require the python feature"));
             }
-        }
-        .map_err(op_error)?;
-        serde_json::from_value(result).map_err(op_error)
+        }?;
+        serde_json::from_value(result).map_err(script_error)
     }
 
     pub async fn shutdown(&self) {
@@ -82,10 +82,7 @@ impl Scripts {
 }
 
 /// Registers the host functions that expose live application objects.
-pub fn register_hosts(
-    invoker: MontyInvoker,
-    app: &AppObjects,
-) -> Result<MontyInvoker, ScriptError> {
+pub fn register_hosts(invoker: MontyInvoker, app: &AppObjects) -> Result<MontyInvoker, Error> {
     let cache = app.cache.clone();
     let mut config = app
         .config
@@ -98,31 +95,27 @@ pub fn register_hosts(
         .with_async_host_fn("cache_get", move |_, _| {
             let value = cache.load(Ordering::Relaxed);
             Box::pin(async move { Ok(json!(value)) })
-        })
-        .map_err(script_error)?
+        })?
         .with_async_host_fn("app_config", move |_, _| {
             let value = Value::Object(config.clone());
             Box::pin(async move { Ok(value) })
-        })
-        .map_err(script_error)?
+        })?
         .with_async_host_fn("log", move |_, message| {
             let result = log_message(&logger, &message);
             Box::pin(async move { result })
-        })
-        .map_err(script_error)?;
+        })?;
     if let Some(reader) = app.store_read.clone() {
-        invoker = invoker
-            .with_async_host_fn("store_count", move |ctx, input| reader(ctx, input))
-            .map_err(script_error)?;
+        invoker =
+            invoker.with_async_host_fn("store_count", move |ctx, input| reader(ctx, input))?;
     }
     Ok(invoker)
 }
 
-pub(super) fn host_error(error: impl std::fmt::Display) -> InvokeError {
+pub(super) fn host_error(error: impl std::fmt::Display) -> Error {
     codes::panicked(error.to_string())
 }
 
-fn log_message(logger: &SharedCanonicalLog, message: &Value) -> Result<Value, InvokeError> {
+fn log_message(logger: &SharedCanonicalLog, message: &Value) -> Result<Value, Error> {
     let message = message
         .as_str()
         .ok_or_else(|| codes::invalid_spec("log requires a string argument"))?;
@@ -130,7 +123,7 @@ fn log_message(logger: &SharedCanonicalLog, message: &Value) -> Result<Value, In
     Ok(Value::Null)
 }
 
-fn log(logger: &SharedCanonicalLog, message: &str) -> Result<(), ScriptError> {
+fn log(logger: &SharedCanonicalLog, message: &str) -> Result<(), Error> {
     use sc_observability_types::{
         ActionName, Level, LogEvent, ProcessIdentity, SchemaVersion, TargetCategory, Timestamp,
         constants::OBSERVATION_ENVELOPE_VERSION,
@@ -156,18 +149,8 @@ fn log(logger: &SharedCanonicalLog, message: &str) -> Result<(), ScriptError> {
         .map_err(script_error)
 }
 
-fn script_error(error: impl std::fmt::Display) -> ScriptError {
-    ScriptError::Script {
-        message: error.to_string(),
-    }
-}
-fn op_error(error: impl std::fmt::Display) -> OpError {
-    OpError::from_code(
-        sc_command::ErrorKind::Internal,
-        "SCRIPT.FAILED",
-        error.to_string(),
-    )
-    .with_suggestion("check the script source and application objects")
+fn script_error(error: impl std::fmt::Display) -> Error {
+    Error::from(ScriptError::Script {}).with_message(error)
 }
 
 #[cfg(feature = "python")]

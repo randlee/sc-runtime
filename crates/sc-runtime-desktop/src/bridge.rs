@@ -7,17 +7,6 @@ use serde_json::{Value, json};
 use tokio::sync::{Mutex, oneshot};
 use tokio_util::sync::CancellationToken;
 
-// run-omae(a): private rows until the public Desktop catalog lands in .19.
-mod compatibility_codes {
-    sc_error::error_codes! {
-        classes { UNAVAILABLE = "A dependency or resource is unavailable or timed out; retrying later may succeed.", }
-        HOST_FAILED(detail) wire "DESKTOP.HOST_FAILED" => UNAVAILABLE, Error, "{detail}", "";
-        OUTCOME_UNKNOWN wire "DESKTOP.OUTCOME_UNKNOWN" => UNAVAILABLE, Error,
-            "the operation may have completed before the request timed out",
-            "Verify the operation's result before retrying.";
-    }
-}
-
 type HostTask = tauri::async_runtime::JoinHandle<Result<(), Error>>;
 // Must exceed sc-runtime's 30s drain so cleanup can finish before host abort.
 const HOST_LIFECYCLE_TIMEOUT: Duration = Duration::from_secs(45);
@@ -164,20 +153,9 @@ fn host_result(result: tauri::Result<Result<(), Error>>) -> Result<(), Error> {
 }
 
 fn transport(error: &Error, endpoint: &Endpoint) -> Error {
-    let mut cause = std::error::Error::source(error)
-        .map(ToString::to_string)
-        .unwrap_or_else(|| error.message().into_owned());
-    for (key, value) in error.fields().details {
-        if key == "body_preview"
-            && let sc_error::Field::Text(preview) = value
-            && !preview.is_empty()
-        {
-            cause.push_str(": ");
-            cause.push_str(&preview);
-        }
-    }
+    let cause = sc_transport::cause_text(error);
     let projected = if error.code() == codes::TIMED_OUT {
-        compatibility_codes::outcome_unknown().with_source(error.clone())
+        crate::codes::outcome_unknown().with_source(error.clone())
     } else {
         error.clone()
     };
@@ -187,7 +165,7 @@ fn transport(error: &Error, endpoint: &Endpoint) -> Error {
 }
 
 fn host_failed(message: String) -> Error {
-    compatibility_codes::host_failed(message)
+    crate::codes::host_failed(message)
 }
 
 async fn joined(task: &mut HostTask) -> Result<(), Error> {
@@ -337,6 +315,19 @@ mod tests {
             .expect("aborted host was dropped before return");
     }
 
+    #[test]
+    fn transport_decode_failure_preserves_http_status_and_preview() {
+        let endpoint = Endpoint::Tcp("127.0.0.1:9".parse().unwrap());
+        let error = codes::response_decode(502, "bad gateway")
+            .with_source(std::io::Error::other("invalid JSON"));
+        let wire: Value = serde_json::from_str(&transport(&error, &endpoint).to_json()).unwrap();
+        assert_eq!(
+            wire["details"]["cause"],
+            "http 502: invalid JSON: bad gateway"
+        );
+        assert_eq!(wire["details"]["status"], 502);
+    }
+
     // ADR-RUN-0006: a forwarded shared error retains all occurrence data.
     #[test]
     fn other_transport_errors_keep_data_source_and_desktop_context() {
@@ -360,7 +351,7 @@ mod tests {
         let timed_out = codes::timed_out(endpoint.to_string())
             .with_source(std::io::Error::other("request deadline elapsed"));
         let error = transport(&timed_out, &endpoint);
-        assert_eq!(error.class(), compatibility_codes::UNAVAILABLE);
+        assert_eq!(error.class(), crate::codes::UNAVAILABLE);
         assert_eq!(error.code().wire(), "DESKTOP.OUTCOME_UNKNOWN");
         assert_eq!(
             error.fields().hints,

@@ -175,7 +175,7 @@ async fn two_slots_reject_a_third_and_release_before_reply() {
             CancellationToken::new()
         ))
         .await,
-        Err(ScriptError::Busy)
+        Err(e) if ScriptError::of(&e) == Some(ScriptError::Busy {})
     ));
     a_release.send(()).unwrap();
     b_release.send(()).unwrap();
@@ -229,7 +229,7 @@ async fn five_threads_allow_five_simultaneous_calls() {
             CancellationToken::new()
         ))
         .await,
-        Err(ScriptError::Busy)
+        Err(e) if ScriptError::of(&e) == Some(ScriptError::Busy {})
     ));
     for release in releases {
         release.send(()).unwrap();
@@ -336,9 +336,9 @@ async fn timeout_and_cancel_leave_a_busy_slot_until_python_finishes() {
         }
         let error = guarded(call).await.unwrap().unwrap_err();
         assert!(if cancel_case {
-            matches!(error, ScriptError::Cancelled)
+            ScriptError::of(&error) == Some(ScriptError::Cancelled {})
         } else {
-            matches!(error, ScriptError::Timeout)
+            ScriptError::of(&error) == Some(ScriptError::Timeout {})
         });
         assert!(matches!(
             guarded(runner.call(
@@ -348,7 +348,7 @@ async fn timeout_and_cancel_leave_a_busy_slot_until_python_finishes() {
                 CancellationToken::new()
             ))
             .await,
-            Err(ScriptError::Busy)
+            Err(e) if ScriptError::of(&e) == Some(ScriptError::Busy {})
         ));
         release.send(()).unwrap();
     }
@@ -438,7 +438,7 @@ async fn closes_connection_after_a_timed_out_script_finishes() {
     deadline_tx.send(()).unwrap();
     assert!(matches!(
         guarded(call).await.unwrap(),
-        Err(ScriptError::Timeout)
+        Err(e) if ScriptError::of(&e) == Some(ScriptError::Timeout {})
     ));
     release.send(()).unwrap();
     guarded(closed_rx).await.unwrap();
@@ -459,7 +459,10 @@ async fn maps_handle_close_and_non_json_errors() {
         ))
         .await
         .unwrap_err();
-        assert!(matches!(failure, ScriptError::Script { message } if message.contains(fragment)));
+        assert!(
+            ScriptError::of(&failure) == Some(ScriptError::Script {})
+                && failure.message().contains(fragment)
+        );
     }
     let (connect, _) = callable(
         "class Conn:\n    def close(self): raise ValueError('close failure')\ndef connect(access, timeout): return Conn()\n",
@@ -473,7 +476,8 @@ async fn maps_handle_close_and_non_json_errors() {
     .await
     .unwrap_err();
     assert!(
-        matches!(failure, ScriptError::Script { message } if message.contains("close failure"))
+        ScriptError::of(&failure) == Some(ScriptError::Script {})
+            && failure.message().contains("close failure")
     );
 }
 
@@ -506,7 +510,8 @@ async fn failing_connect_never_invokes_handle() {
     .await
     .unwrap_err();
     assert!(
-        matches!(failure, ScriptError::Script { message } if message.contains("connect failure"))
+        ScriptError::of(&failure) == Some(ScriptError::Script {})
+            && failure.message().contains("connect failure")
     );
     assert!(matches!(
         called_rx.try_recv(),
@@ -621,7 +626,7 @@ async fn zero_timeout_returns_timeout_before_starting_work() {
                 CancellationToken::new()
             )
             .await,
-        Err(ScriptError::Timeout)
+        Err(e) if ScriptError::of(&e) == Some(ScriptError::Timeout {})
     ));
 }
 
@@ -641,12 +646,29 @@ async fn call_timeout_keeps_worker_slot_until_script_finishes() {
     });
     started_rx.recv_timeout(HANG_GUARD).unwrap().unwrap();
     tokio::time::advance(std::time::Duration::from_secs(10)).await;
-    assert!(matches!(call.await, Err(ScriptError::Timeout)));
+    assert!(matches!(call.await, Err(e) if ScriptError::of(&e) == Some(ScriptError::Timeout {})));
     assert!(matches!(
         runner
             .call(&ep, json!({}), objects(), CancellationToken::new())
             .await,
-        Err(ScriptError::Busy)
+        Err(e) if ScriptError::of(&e) == Some(ScriptError::Busy {})
     ));
     release.send(()).unwrap();
+}
+
+#[tokio::test]
+async fn exception_text_survives_python_error_conversion() {
+    let failure = guarded(runner(1, None).call(
+        &endpoint("error.py"),
+        json!({"mode":"bad_input"}),
+        objects(),
+        CancellationToken::new(),
+    ))
+    .await
+    .unwrap_err();
+    assert_eq!(ScriptError::of(&failure), Some(ScriptError::Script {}));
+    assert_eq!(failure.message(), "bad input");
+    let value = sc_error_py::ScError::from(&failure);
+    assert_eq!(value.code, "SCRIPT.FAILED");
+    assert_eq!(value.message, "bad input");
 }

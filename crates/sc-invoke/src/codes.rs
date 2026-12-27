@@ -47,6 +47,37 @@ mod tests {
         Ok(())
     }
 
+    // REQ-INV-0011: cap the rendered message, preserving UTF-8 and occurrence data.
+    #[test]
+    fn bounded_error_preserves_code_details_hints_and_source() {
+        use std::error::Error as _;
+
+        let detail = "🙂".repeat(2000);
+        let original = bad_output(7, &detail)
+            .with_field("marker", "retained")
+            .with_source(std::io::Error::other("original cause"));
+        let raw_message = original.message().into_owned();
+        let expected = &raw_message[..raw_message.floor_char_boundary(4096)];
+        let original_doc: serde_json::Value = serde_json::from_str(&original.to_json()).unwrap();
+        let bounded = crate::bound_error(original);
+        assert_eq!(bounded.code(), BAD_OUTPUT);
+        assert!(matches!(
+            InvokeError::of(&bounded),
+            Some(InvokeError::BadOutput { item: 7, .. })
+        ));
+        assert_eq!(bounded.message(), expected);
+        assert!(bounded.message().len() <= 4096);
+        assert_eq!(bounded.source().unwrap().to_string(), "original cause");
+        let bounded_doc: serde_json::Value = serde_json::from_str(&bounded.to_json()).unwrap();
+        assert_eq!(bounded_doc["details"], original_doc["details"]);
+        assert_eq!(bounded_doc["hints"], original_doc["hints"]);
+        assert_eq!(bounded_doc["cause"], original_doc["cause"]);
+
+        let short = invalid_spec("short");
+        let unchanged = short.to_json();
+        assert_eq!(crate::bound_error(short).to_json(), unchanged);
+    }
+
     #[test]
     fn exited_carries_the_exit_code_as_a_detail_and_round_trips() {
         let err = exits().unwrap_err();

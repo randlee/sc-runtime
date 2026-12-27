@@ -372,9 +372,7 @@ impl<S: Writer<Schedule> + Transactional + 'static> Cron<S> {
             .as_ref()
             .err()
             .map(|error| {
-                let message = error.message();
-                let bounded = &message[..message.floor_char_boundary(4096)];
-                serde_json::from_str(&error.clone().with_message(bounded).to_json())
+                serde_json::from_str(&sc_invoke::bound_error(error.clone()).to_json())
                     .map_err(codec_error)
             })
             .transpose()?;

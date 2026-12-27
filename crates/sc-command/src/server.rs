@@ -26,6 +26,12 @@ mod seal {
 }
 
 /// Converts handler results into an rmcp tool result.
+///
+/// ```
+/// use sc_command::IntoMcp;
+/// let result = Ok::<_, sc_error::Error>("ready").into_mcp().unwrap();
+/// assert_ne!(result.is_error, Some(true));
+/// ```
 pub trait IntoMcp: seal::Seal + Sized {
     /// Converts this result into an rmcp tool result that carries the envelope.
     ///
@@ -41,8 +47,8 @@ impl<T: Serialize> IntoMcp for Result<T, Error> {
     fn into_mcp(self) -> Result<CallToolResult, McpError> {
         let envelope = Envelope::from(self);
         let failed = !envelope.is_ok();
-        let value = serde_json::to_value(&envelope).map_err(|_| {
-            let document = ErrorDocument::from(&codes::envelope_serialization());
+        let value = serde_json::to_value(&envelope).map_err(|source| {
+            let document = serialization_document(&source);
             let data = serde_json::to_value(document).unwrap_or(serde_json::Value::Null);
             McpError::internal_error("response envelope could not be serialized", Some(data))
         })?;
@@ -78,10 +84,14 @@ fn json_response(status: StatusCode, body: Vec<u8>) -> Response {
     (status, [(header::CONTENT_TYPE, "application/json")], body).into_response()
 }
 
-fn failure_body(source: &serde_json::Error) -> Vec<u8> {
+fn serialization_document(source: &serde_json::Error) -> ErrorDocument {
     let error =
         codes::envelope_serialization().with_source(std::io::Error::other(source.to_string()));
-    serde_json::to_vec(&Envelope::<()>::failure(ErrorDocument::from(&error)))
+    ErrorDocument::from(&error)
+}
+
+fn failure_body(source: &serde_json::Error) -> Vec<u8> {
+    serde_json::to_vec(&Envelope::<()>::failure(serialization_document(source)))
         .unwrap_or_else(|_| crate::constants::SERIALIZATION_FAILURE_BODY.to_vec())
 }
 
@@ -98,4 +108,20 @@ fn static_serialization_failure_preserves_the_wire_contract() {
     let expected = Envelope::<()>::failure(ErrorDocument::from(&codes::envelope_serialization()));
     let expected = serde_json::to_vec(&expected).expect("serialize declared document");
     assert_eq!(crate::constants::SERIALIZATION_FAILURE_BODY, expected);
+}
+
+// REQ-CMD-0022
+#[test]
+fn exactly_five_http_status_mappings() {
+    let expected = [
+        (codes::INVALID_INPUT, 400),
+        (codes::NOT_FOUND, 404),
+        (codes::CONFLICT, 409),
+        (codes::UNAVAILABLE, 503),
+        (codes::INTERNAL, 500),
+    ];
+    assert_eq!(STATUS.len(), expected.len());
+    for row in expected {
+        assert!(STATUS.contains(&row));
+    }
 }

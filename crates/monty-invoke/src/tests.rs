@@ -17,7 +17,7 @@ pub(super) enum ErrorKind {
 pub(super) trait ErrorKindExt {
     fn kind(&self) -> ErrorKind;
 }
-impl ErrorKindExt for InvokeError {
+impl ErrorKindExt for Error {
     fn kind(&self) -> ErrorKind {
         match sc_invoke::InvokeError::of(self) {
             Some(sc_invoke::InvokeError::InvalidSpec { .. }) => ErrorKind::InvalidSpec,
@@ -45,11 +45,7 @@ fn job(source: &str) -> Job {
         timeout: HANG_GUARD,
     }
 }
-fn call(
-    invoker: &MontyInvoker,
-    source: &str,
-    input: Value,
-) -> Result<sc_invoke::Output, InvokeError> {
+fn call(invoker: &MontyInvoker, source: &str, input: Value) -> Result<sc_invoke::Output, Error> {
     invoker.state.execute_at(
         &job(source),
         &input,

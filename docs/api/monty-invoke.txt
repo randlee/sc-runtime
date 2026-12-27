@@ -1,10 +1,12 @@
 pub mod monty_invoke
 pub use monty_invoke::Env
-pub use monty_invoke::InvokeError
 pub use monty_invoke::Invoker
 pub use monty_invoke::Job
 pub use monty_invoke::JobKind
 pub use monty_invoke::Output
+pub mod monty_invoke::codes
+pub use monty_invoke::codes::CANCELLED
+pub use monty_invoke::codes::TIMED_OUT
 pub struct monty_invoke::HostCtx<'a>
 pub monty_invoke::HostCtx::cancel: &'a tokio_util::sync::cancellation_token::CancellationToken
 pub monty_invoke::HostCtx::deadline: tokio::time::instant::Instant

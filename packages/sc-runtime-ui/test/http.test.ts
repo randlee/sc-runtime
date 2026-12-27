@@ -15,11 +15,14 @@ const unreachable = {
   ok: false,
   data: null,
   error: {
-    kind: "unavailable",
+    schema: "sc-error/1",
+    class: "UNAVAILABLE",
+    severity: "error",
     code: "CLIENT.UNREACHABLE",
     message: "offline",
-    details: null,
-    suggested_action: null,
+    details: {},
+    hints: [],
+    cause: [],
   },
 } as const;
 const toolError = {
@@ -27,11 +30,14 @@ const toolError = {
   ok: false,
   data: null,
   error: {
-    kind: "internal",
+    schema: "sc-error/1",
+    class: "INTERNAL",
+    severity: "error",
     code: "CLIENT.TOOL_ERROR",
     message: "Tool returned no envelope",
-    details: null,
-    suggested_action: null,
+    details: {},
+    hints: [],
+    cause: [],
   },
 } as const;
 
@@ -56,11 +62,14 @@ describe("httpClient", () => {
       ok: false,
       data: null,
       error: {
-        kind: "invalid_input",
+        schema: "sc-error/1",
+        class: "INVALID_INPUT",
+        severity: "error",
         code: "INPUT.INVALID",
         message: "bad",
-        details: null,
-        suggested_action: null,
+        details: { field: "name" },
+        hints: ["Correct the name"],
+        cause: [{ message: "invalid value" }],
       },
     };
     const client = httpClient(
@@ -83,6 +92,22 @@ describe("httpClient", () => {
       throw new Error("offline");
     });
     expect(await client.call("x", {})).toEqual(unreachable);
+  });
+  it("returns unreachable for a malformed failure document", async () => {
+    const client = httpClient("", async () =>
+      Response.json({
+        version: "1",
+        ok: false,
+        data: null,
+        error: { schema: "sc-error/2", message: "broken" },
+      }),
+    );
+    expect((await client.call("x", {})).error).toMatchObject({
+      schema: "sc-error/1",
+      code: "CLIENT.UNREACHABLE",
+      class: "UNAVAILABLE",
+      message: "Response was not an envelope",
+    });
   });
   it("returns unreachable for a non-envelope body", async () => {
     const client = httpClient("", async () => Response.json({ nope: true }));

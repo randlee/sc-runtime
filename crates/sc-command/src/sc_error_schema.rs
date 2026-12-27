@@ -35,7 +35,7 @@ fn sc_error_schema(self_ref: Value) -> Map<String, Value> {
             "class": {"type": "string"},
             "severity": {"type": "string", "enum": ["error", "warning", "info"]},
             "message": {"type": "string"},
-            "details": {"type": "object"},
+            "details": {"type": "object", "additionalProperties": true},
             "hints": {"type": "array", "items": {"type": "string"}},
             "cause": {"type": "array", "items": {"anyOf": cause_item_alternatives(&self_ref)}}
         }

@@ -48,5 +48,18 @@ mod invoker;
 mod process;
 mod spec;
 pub use invoker::{Invoker, Invokers, ProcessInvoker, PythonInvoker};
+const MAX_ERROR_MESSAGE_BYTES: usize = 4096;
+
+/// Bounds an invocation failure's message to 4096 UTF-8 bytes, retaining its
+/// structured code, details, hints and source. [REQ-INV-0011]
+pub fn bound_error(error: sc_error::Error) -> sc_error::Error {
+    let message = error.message();
+    if message.len() <= MAX_ERROR_MESSAGE_BYTES {
+        return error;
+    }
+    let bounded = message[..message.floor_char_boundary(MAX_ERROR_MESSAGE_BYTES)].to_owned();
+    error.with_message(bounded)
+}
+
 /// Per-stream capture limit; streams are drained past it.
 pub const MAX_OUTPUT_BYTES: usize = 64 * 1024;

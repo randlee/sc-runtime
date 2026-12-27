@@ -153,3 +153,40 @@ fn error_document_lists_the_catalog_exactly() {
         .collect();
     assert_eq!(listed, codes::ALL.iter().map(|code| code.wire()).collect());
 }
+
+// .44/REQ-RT-0007: structured decode diagnostics survive the shared source chain.
+#[test]
+fn transport_decode_keeps_status_preview_and_original_cause() {
+    let original = sc_transport::codes::response_decode(502, "bad gateway")
+        .with_source(std::io::Error::other("invalid JSON"));
+    let error = RuntimeError::from_transport(TransportStep::Endpoint, original.clone());
+    let source = error
+        .source()
+        .unwrap()
+        .downcast_ref::<sc_error::Error>()
+        .unwrap();
+    assert_eq!(source.to_json(), original.to_json());
+    assert_eq!(
+        sc_transport::TransportError::of(source),
+        Some(sc_transport::TransportError::ResponseDecode {
+            status: 502,
+            body_preview: "bad gateway"
+        })
+    );
+    assert_eq!(source.source().unwrap().to_string(), "invalid JSON");
+}
+
+#[test]
+fn transport_mapping_keeps_differences_in_fields_and_sources() {
+    let original = sc_transport::codes::bind("tcp:127.0.0.1:9")
+        .with_source(std::io::Error::other("bind refused"));
+    let baseline = RuntimeError::from_transport(TransportStep::Bind, original.clone());
+    for changed in [
+        original.clone().with_field("extra", "different"),
+        original.with_source(std::io::Error::other("different source")),
+    ] {
+        let mapped = RuntimeError::from_transport(TransportStep::Bind, changed);
+        assert_eq!(RuntimeError::of(&mapped), RuntimeError::of(&baseline));
+        assert_ne!(mapped.to_json(), baseline.to_json());
+    }
+}

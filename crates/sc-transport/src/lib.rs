@@ -54,7 +54,7 @@ pub use constants::HANDLER_TIMEOUT;
 #[doc(inline)]
 pub use endpoint::Endpoint;
 #[doc(inline)]
-pub use error::TransportCause;
+pub use error::{TransportCause, cause_text};
 #[doc(inline)]
 pub use resolve::{instance_root, resolve_endpoint, resolve_endpoint_from_env};
 

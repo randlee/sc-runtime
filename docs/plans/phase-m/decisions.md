@@ -118,3 +118,17 @@ Option (a). crates.io already has sc-runtime-db-sqlite 0.8.0, and template/Cargo
 The 1 ms wall-clock timeout on an infinite loop is replaced: a test calls `MontyInvoker::invoke_value` with a deadline that has already expired (or a zero turn/step budget) on a script that would otherwise run, and asserts the returned error has the code of `InvokeError::TimedOut`. No wall-clock duration, sleep or load assumption. The MUST statement is unchanged. Required by the owner's no-flaky-tests rule.
 
 **D74 amendment:** invoke_value has no deadline or turn-budget parameter and rejects timeouts under 1 ms, so the criterion uses the controlled-clock option: paused tokio clock, script awaits a never-completing async host function, the test advances the clock past the job timeout, asserts InvokeError::TimedOut (REQ-MINV-0008 1.1.0, 6d6e6a5).
+
+## D75 — npm source for unpublished @synaptic-canvas/sc-error 0.2.1 (run-phase-m.31)
+
+Option (b): `npm pack` packages/sc-error-ts at randlee/sc-error rev 02d2d76 (the D70 rev) and commit the .tgz under the npm-ui tree as a `file:` dependency, with its integrity hash in the lockfile. The version requirement stays 0.2.1. Rejected: (a) git subdirectory dependencies are poorly supported by npm and need a build at install time; (c) publishing is a release action outside this phase's control and would block .21. The publish of sc-error-ts is the trigger to remove the tarball and switch to the registry (removal bead filed alongside run-phase-m.27). A generated app must not be released while it references the vendored tarball.
+
+## D76 — One sc-error/1 validator (run-phase-m.33, wave-1 F3+F4)
+
+- Rust: sc-error-http owns the only validator (`ErrorDocument` deserialization goes through it: schema == "sc-error/1", code pattern, severity enum, cause shape). sc_command::Envelope decoding uses it.
+- Python: sc-error-py depends on sc-error-http (workspace dependency, version 0.2.1) and calls that validator; its own valid_document/valid_code/valid_cause are deleted. REQ-SEP-0001 gains the dependency; the sc-error-py boundary manifest gains the edge. Still no sc-runtime dependency.
+- TypeScript: replaces the hand-written guard (amends D46 T1) with an ajv standalone guard generated at build time from schema/error-1.json. The generated module MUST import nothing at runtime (inline any ajv runtime helpers), so REQ-SET-0001's self-contained package holds; ajv stays a dev dependency. The build's stale check (REQ-SET-0003) covers the generated guard too. The dev-only ajv agreement test is no longer needed and is removed.
+
+## D77 — REQ-CMD-0009 hints: call-site hints, then the row hint (finding .41)
+
+sc-error-macros accepts exactly one literal hint per error_codes! row. sc-error (src/error.rs:361-368, documented :212, tested tests/envelope.rs:54) orders a document's hints as each `with_hint` hint in call order, then the row hint last. REQ-CMD-0009's MUST and AC follow sc-error. AC: code declared with row hint `retry`, failure built with `.with_hint("run my-app daemon start")`, envelope serialised, `error.hints` equals ["run my-app daemon start", "retry"]. (Corrected the same day: the first wording had the order reversed.)

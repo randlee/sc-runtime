@@ -23,6 +23,7 @@ roots = []
 [dependencies]
 allowed_dev_dependencies = ["hexide-testing"]
 allowed_dependents = ["sc-config-py"]
+allowed_dev_dependents = ["sc-cron-sqlite-tests"]
 allowed_dependencies = ["sc-error", "serde", "serde_json", "serde-saphyr", "toml"]
 # crates.io names (tokio, sc-observability, sc-observability-otlp,
 # sc-observability-types) stay on the cargo tree check.

@@ -12,7 +12,7 @@ export interface components {
       | components["schemas"]["EnvelopeFailure"];
     EnvelopeFailure: {
       data: null;
-      error: components["schemas"]["OpError"];
+      error: components["schemas"]["ScError"];
       /** @enum {boolean} */
       ok: false;
       version: string;
@@ -24,25 +24,26 @@ export interface components {
       ok: true;
       version: string;
     };
-    /** @enum {string} */
-    ErrorKind:
-      | "invalid_input"
-      | "not_found"
-      | "conflict"
-      | "unavailable"
-      | "internal";
-    OpError: {
+    ScError: {
+      cause: (
+        | components["schemas"]["ScError"]
+        | {
+            kind?: string;
+            message: string;
+            os_error?: number | null;
+          }
+      )[];
+      class: string;
       code: string;
-      details:
-        | Record<string, never>
-        | unknown[]
-        | string
-        | number
-        | boolean
-        | null;
-      kind: components["schemas"]["ErrorKind"];
+      details: {
+        [key: string]: unknown;
+      };
+      hints: string[];
       message: string;
-      suggested_action: string | null;
+      /** @enum {string} */
+      schema: "sc-error/1";
+      /** @enum {string} */
+      severity: "error" | "warning" | "info";
     };
   };
   responses: never;
@@ -54,7 +55,6 @@ export interface components {
 export type Envelope = components["schemas"]["Envelope"];
 export type EnvelopeFailure = components["schemas"]["EnvelopeFailure"];
 export type EnvelopeSuccess = components["schemas"]["EnvelopeSuccess"];
-export type ErrorKind = components["schemas"]["ErrorKind"];
-export type OpError = components["schemas"]["OpError"];
+export type ScError = components["schemas"]["ScError"];
 export type $defs = Record<string, never>;
 export type operations = Record<string, never>;

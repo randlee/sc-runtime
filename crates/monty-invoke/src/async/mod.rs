@@ -1,4 +1,4 @@
-use crate::InvokeError;
+use crate::Error;
 use crate::MontyInvoker;
 use crate::engine::Step;
 use sc_invoke::{Env, Invoker, Job, JobKind, Output};
@@ -12,7 +12,7 @@ impl Invoker for MontyInvoker {
     fn kind(&self) -> JobKind {
         JobKind::new("monty").expect("literal kind")
     }
-    fn validate(&self, spec: &Value) -> Result<(), InvokeError> {
+    fn validate(&self, spec: &Value) -> Result<(), Error> {
         self.state
             .compiled(crate::source(spec)?)
             .map(|_| ())
@@ -27,7 +27,7 @@ impl Invoker for MontyInvoker {
         input: &Value,
         env: &Env,
         cancel: CancellationToken,
-    ) -> Result<Output, InvokeError> {
+    ) -> Result<Output, Error> {
         // Time spent queued for the blocking worker counts against the job.
         let deadline = crate::engine::deadline_at(Instant::now(), job.timeout)?;
         crate::engine::rows(
@@ -45,7 +45,7 @@ impl MontyInvoker {
         input: &Value,
         env: &Env,
         cancel: CancellationToken,
-    ) -> Result<Value, InvokeError> {
+    ) -> Result<Value, Error> {
         let deadline = crate::engine::deadline_at(Instant::now(), job.timeout)?;
         self.invoke_started(job, input, env, cancel, deadline).await
     }
@@ -56,7 +56,7 @@ impl MontyInvoker {
         env: &Env,
         cancel: CancellationToken,
         deadline: Instant,
-    ) -> Result<Value, InvokeError> {
+    ) -> Result<Value, Error> {
         let state = self.state.clone();
         let (job, input) = (job.clone(), input.clone());
         let env = Arc::new(env.clone());
@@ -78,9 +78,7 @@ impl MontyInvoker {
         }
     }
 }
-async fn blocking<T: Send + 'static>(
-    f: impl FnOnce() -> T + Send + 'static,
-) -> Result<T, InvokeError> {
+async fn blocking<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> Result<T, Error> {
     tokio::task::spawn_blocking(f)
         .await
         .map_err(|error| crate::panicked(format!("runtime panic: {error}")))

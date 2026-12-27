@@ -4,7 +4,7 @@ import { fakeClient } from "../src/fake.js";
 
 describe("fakeClient", () => {
   it("passes through a handler's failure envelope", async () => {
-    const denied = failure("invalid_input", "INPUT.INVALID", "missing name");
+    const denied = failure("INVALID_INPUT", "INPUT.INVALID", "missing name");
     const client = fakeClient({ "items.create": async () => denied });
     expect(await client.call("items.create", {})).toEqual(denied);
   });
@@ -22,11 +22,14 @@ describe("fakeClient", () => {
   it("returns not found for an unknown operation", async () => {
     const client = fakeClient({});
     expect((await client.call("missing.op", {})).error).toEqual({
-      kind: "not_found",
+      schema: "sc-error/1",
+      class: "NOT_FOUND",
+      severity: "error",
       code: "CLIENT.UNKNOWN_OP",
       message: "no handler for missing.op",
-      details: null,
-      suggested_action: null,
+      details: {},
+      hints: [],
+      cause: [],
     });
   });
 });

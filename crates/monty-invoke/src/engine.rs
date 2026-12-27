@@ -1,4 +1,4 @@
-use crate::{AsyncHostFn, Host, HostCtx, InvokeError, State, source, value};
+use crate::{AsyncHostFn, Error, Host, HostCtx, State, source, value};
 use monty::{FunctionCall, RunProgress};
 use monty_types::{
     ExcType, MontyException, MontyObject, OsFunctionCall, PrintWriter, ResourceLimits,
@@ -16,12 +16,12 @@ fn tracker_limits(d: Duration, mut l: ResourceLimits) -> ResourceLimits {
     l
 }
 
-pub(super) fn deadline_at(started: Instant, timeout: Duration) -> Result<Instant, InvokeError> {
+pub(super) fn deadline_at(started: Instant, timeout: Duration) -> Result<Instant, Error> {
     validate_timeout(timeout)?;
     Ok(started + timeout)
 }
 
-fn validate_timeout(timeout: Duration) -> Result<(), InvokeError> {
+fn validate_timeout(timeout: Duration) -> Result<(), Error> {
     if !(crate::MIN_JOB_TIMEOUT..=crate::MAX_JOB_TIMEOUT).contains(&timeout) {
         return Err(crate::invalid_spec("timeout must be 1 ms through 24 hours"));
     }
@@ -55,7 +55,7 @@ impl HostCall {
         env: &Env,
         cancel: &CancellationToken,
         deadline: Instant,
-    ) -> Result<Value, InvokeError> {
+    ) -> Result<Value, Error> {
         let ctx = HostCtx {
             env,
             deadline,
@@ -89,7 +89,7 @@ impl State {
         env: &Env,
         cancel: &CancellationToken,
         deadline: Instant,
-    ) -> Result<Output, InvokeError> {
+    ) -> Result<Output, Error> {
         match self.begin(job, input, env, cancel, deadline)? {
             Step::Done(value) => rows(value),
             Step::Await(_) => Err(crate::invalid_spec(
@@ -104,7 +104,7 @@ impl State {
         env: &Env,
         cancel: &CancellationToken,
         deadline: Instant,
-    ) -> Result<Step, InvokeError> {
+    ) -> Result<Step, Error> {
         protected(|| self.run(job, input, env, cancel, deadline))
     }
     /// Resumes a script suspended at an async host call and runs it to the
@@ -116,7 +116,7 @@ impl State {
         env: &Env,
         cancel: &CancellationToken,
         deadline: Instant,
-    ) -> Result<Step, InvokeError> {
+    ) -> Result<Step, Error> {
         protected(|| {
             let progress = self.resume_call(pending.call, reply, cancel, deadline)?;
             self.drive(progress, pending.suspensions, env, cancel, deadline)
@@ -129,7 +129,7 @@ impl State {
         env: &Env,
         cancel: &CancellationToken,
         deadline: Instant,
-    ) -> Result<Step, InvokeError> {
+    ) -> Result<Step, Error> {
         checkpoint(cancel, Instant::now(), deadline)?;
         let program = self.compiled(source(&job.spec)?)?;
         checkpoint(cancel, Instant::now(), deadline)?;
@@ -154,7 +154,7 @@ impl State {
         reply: &Value,
         cancel: &CancellationToken,
         deadline: Instant,
-    ) -> Result<RunProgress, InvokeError> {
+    ) -> Result<RunProgress, Error> {
         checkpoint(cancel, Instant::now(), deadline)?;
         let remaining = deadline.saturating_duration_since(Instant::now());
         call.tracker_mut()
@@ -170,7 +170,7 @@ impl State {
         env: &Env,
         cancel: &CancellationToken,
         deadline: Instant,
-    ) -> Result<Step, InvokeError> {
+    ) -> Result<Step, Error> {
         loop {
             checkpoint(cancel, Instant::now(), deadline)?;
             suspensions += usize::from(!matches!(progress, RunProgress::Complete(_)));
@@ -222,13 +222,13 @@ impl State {
         &self,
         deadline: Instant,
         run: impl FnOnce() -> Result<RunProgress, MontyException>,
-    ) -> Result<RunProgress, InvokeError> {
+    ) -> Result<RunProgress, Error> {
         let deadline = self.limits.max_turn_duration.map_or(deadline, |limit| {
             deadline.min(Instant::now().checked_add(limit).unwrap_or(deadline))
         });
         run().map_err(|error| exception(error, Instant::now(), deadline))
     }
-    fn host(&self, call: &FunctionCall) -> Result<(&Host, Value), InvokeError> {
+    fn host(&self, call: &FunctionCall) -> Result<(&Host, Value), Error> {
         let handler = self.hosts.get(&call.function_name).ok_or_else(|| {
             crate::invalid_spec(format!("unregistered function: {}", call.function_name))
         })?;
@@ -241,11 +241,7 @@ impl State {
         Ok((handler, arg))
     }
 }
-fn checkpoint(
-    cancel: &CancellationToken,
-    now: Instant,
-    deadline: Instant,
-) -> Result<(), InvokeError> {
+fn checkpoint(cancel: &CancellationToken, now: Instant, deadline: Instant) -> Result<(), Error> {
     if cancel.is_cancelled() {
         Err(crate::cancelled("Monty invocation cancelled"))
     } else if now >= deadline {
@@ -254,14 +250,14 @@ fn checkpoint(
         Ok(())
     }
 }
-fn exception(exception: MontyException, now: Instant, deadline: Instant) -> InvokeError {
+fn exception(exception: MontyException, now: Instant, deadline: Instant) -> Error {
     if exception.exc_type() == ExcType::TimeoutError && now >= deadline {
         crate::timed_out(exception.to_string())
     } else {
         crate::panicked(exception.to_string())
     }
 }
-fn environment(call: &OsFunctionCall, env: &Env) -> Result<MontyObject, InvokeError> {
+fn environment(call: &OsFunctionCall, env: &Env) -> Result<MontyObject, Error> {
     match call {
         OsFunctionCall::Getenv(args) => Ok(env.get(&args.key).map_or_else(
             || args.default.clone(),
@@ -277,7 +273,7 @@ fn environment(call: &OsFunctionCall, env: &Env) -> Result<MontyObject, InvokeEr
     }
 }
 /// The final expression as JSON, within `MAX_OUTPUT_BYTES`.
-fn output(result: MontyObject) -> Result<Value, InvokeError> {
+fn output(result: MontyObject) -> Result<Value, Error> {
     let value = value::into_json(result.as_ref())?;
     let bytes = serde_json::to_vec(&value).map_err(|_| bad(0, "Monty output is not JSON"))?;
     if bytes.len() > sc_invoke::MAX_OUTPUT_BYTES {
@@ -286,7 +282,7 @@ fn output(result: MontyObject) -> Result<Value, InvokeError> {
     Ok(value)
 }
 /// The `Invoker` shape: a list of objects.
-pub(crate) fn rows(value: Value) -> Result<Output, InvokeError> {
+pub(crate) fn rows(value: Value) -> Result<Output, Error> {
     let Value::Array(values) = value else {
         return Err(bad(0, "Monty result must be a list of objects"));
     };
@@ -295,10 +291,10 @@ pub(crate) fn rows(value: Value) -> Result<Output, InvokeError> {
     }
     Ok(values)
 }
-fn bad(item: usize, message: &str) -> InvokeError {
+fn bad(item: usize, message: &str) -> Error {
     crate::bad_output(item, message)
 }
-fn protected<T>(f: impl FnOnce() -> Result<T, InvokeError>) -> Result<T, InvokeError> {
+fn protected<T>(f: impl FnOnce() -> Result<T, Error>) -> Result<T, Error> {
     match catch_unwind(AssertUnwindSafe(f)) {
         Ok(result) => result,
         Err(payload) => {
