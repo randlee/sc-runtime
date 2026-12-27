@@ -67,7 +67,7 @@ them. The same steps run as `Loader`'s preset stack on the layered engine
 ## ADR-CFG-0001: `sc-config` returns `ConfigError` values and never panics
 
 **Status:** Active  
-**Version:** 1.3.0
+**Version:** 1.3.1
 **Last Updated:** 2026-12-27
 **Decision Date:** 2026-09-19  
 Source: sc-runtime design, 2026-09-19; applies the repository rule that library errors are typed values ([ADR-RUN-0006](../architecture.md)); the `ConfigError` variant set is decided in this document  
@@ -143,7 +143,7 @@ carry a source location.
 | A present file cannot be read | `CFG.READ` | `Read.path`; the `std::io::Error` is the source | Make the file readable, or replace a directory at that path with a file. |
 | File content breaks the rules of its format (JSON, or YAML or TOML under [REQ-CFG-0012](requirements.md)), including non-UTF-8 | `CFG.PARSE` | `Parse.path`, `Parse.line`, `Parse.column`, and `Parse.message` | Fix the file at that line and column; the message names the rule. The file must be UTF-8. |
 | Two or more files for one stem in one folder | `CFG.AMBIGUOUS_FILE` | every path found, in the details | Keep one file per stem and delete or rename the others. |
-| A `.yaml`, `.yml` or `.toml` file whose feature is not enabled ([REQ-CFG-0011](requirements.md) item 3) | `CFG.UNSUPPORTED_FORMAT` | `UnsupportedFormat.path`, `.extension`, `.feature` | Enable the named feature, or use a `.json` file. |
+| A `.yaml`, `.yml` or `.toml` file whose feature is not enabled ([REQ-CFG-0011](requirements.md)) | `CFG.UNSUPPORTED_FORMAT` | `UnsupportedFormat.path`, `.extension`, `.feature` | Enable the named feature, or use a `.json` file. |
 | Override path is empty or walks through a non-object | `CFG.OVERRIDE` | `Override.variable`, the full variable name | Drop the empty segment, or change the name so the path does not descend through a scalar, array, or null. |
 | Merged document does not match `T` | `CFG.DESERIALIZE` | `Deserialize.message`; the files and variables in the details | Align the merged JSON with `T`. The listed files and variables are the inputs that were applied. |
 | Prefix-matching environment entry is not Unicode | `CFG.NON_UNICODE` | `NonUnicode.variable`, the name as lossy text | Use a Unicode name and value. Names that do not start with the prefix are ignored. |

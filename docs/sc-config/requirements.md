@@ -1,6 +1,6 @@
 # `sc-config` Requirements
 
-**ID Range:** REQ-CFG-0001 through REQ-CFG-0041; NFR-CFG-0001 through NFR-CFG-0008
+**ID Range:** REQ-CFG-0001 through REQ-CFG-0045; NFR-CFG-0001 through NFR-CFG-0008
 **Status:** Draft  
 **Created:** 2026-09-19  
 **Last Updated:** 2026-12-27
@@ -47,6 +47,7 @@ they agree on the endpoint and the instance root.
 | REQ-CFG-0036 through REQ-CFG-0037 | Requirements: split from REQ-CFG-0006 (phase-m, D32) | Active |
 | REQ-CFG-0038 through REQ-CFG-0040 | Requirements: split from REQ-CFG-0010 (phase-m, D36) | Active |
 | REQ-CFG-0041 | Requirements: split from REQ-CFG-0007 (phase-m, D36) | Active |
+| REQ-CFG-0042 through REQ-CFG-0045 | Requirements: split from REQ-CFG-0011 (phase-m, D36) | Active |
 | NFR-CFG-0001 through NFR-CFG-0008 | Non-functional requirements | Active |
 
 ---
@@ -1169,7 +1170,7 @@ GitHub #419).
 ## REQ-CFG-0019: `ConfigError` has the added variants
 
 **Status:** Active
-**Version:** 2.0.0
+**Version:** 2.0.1
 **Created:** 2026-12-10
 **Last Updated:** 2026-12-27
 **Owner:** sc-runtime maintainers
@@ -1200,8 +1201,8 @@ from `Write`, added by architect ruling, 2026-12-10 (GitHub #419), for every
 | `UnsupportedFormat { path, extension, feature }` | `CFG.UNSUPPORTED_FORMAT` |
 | `Write { path, message }` | `CFG.WRITE` |
 
-`AmbiguousFile` is returned as [REQ-CFG-0011](requirements.md) item 5
-states, `UnsupportedFormat` as REQ-CFG-0011 item 3 and
+`AmbiguousFile` is returned as [REQ-CFG-0042](requirements.md)
+states, `UnsupportedFormat` as [REQ-CFG-0011](requirements.md) and
 [REQ-CFG-0013](requirements.md) state, and `Write` as
 [REQ-CFG-0016](requirements.md) and [REQ-CFG-0018](requirements.md) state.
 
@@ -1346,7 +1347,7 @@ the user folder; it is not a setting.
 ## REQ-CFG-0039: `StandardLayers` reads each product's file and local file in every folder
 
 **Status:** Active  
-**Version:** 1.0.0  
+**Version:** 1.0.1  
 **Created:** 2026-12-27  
 **Last Updated:** 2026-12-27  
 **Owner:** sc-runtime maintainers  
@@ -1355,7 +1356,7 @@ the user folder; it is not a setting.
 
 Split 2026-12-27 (owner, phase-m, decision D36) from [REQ-CFG-0010](requirements.md) items 7 and 8.
 
-`<ext>` is chosen per stem by [REQ-CFG-0011](requirements.md) item 5.
+`<ext>` is chosen per stem by [REQ-CFG-0042](requirements.md).
 `<product>` and `<product>.local` are different stems, so `settings.yaml`
 beside `settings.local.json` is allowed. In the system and user folders both
 files belong to that folder's slot. A product not in the context is ignored
@@ -1422,51 +1423,38 @@ earlier one; an alias names one exact variable and so wins over prefixes.
 ## REQ-CFG-0011: `FileSource` picks the parser by extension
 
 **Status:** Active  
-**Version:** 1.0.1  
+**Version:** 2.0.0  
 **Last Updated:** 2026-12-27  
+**Owner:** sc-runtime maintainers  
 
 ### Requirement Statement
 
-This item covers how `FileSource` ([REQ-CFG-0006](requirements.md)) and
-`StandardLayers` ([REQ-CFG-0010](requirements.md)) handle file formats.
+Split 2026-12-27 (owner, phase-m, decision D36): the `StandardLayers` file
+probe moved to [REQ-CFG-0042](requirements.md), the parser output and
+encoding to [REQ-CFG-0043](requirements.md), the format table to
+[REQ-CFG-0044](requirements.md), and the feature-independent surface to
+[REQ-CFG-0045](requirements.md).
 
-1. The extension of the path, compared ASCII case-insensitively, picks the
-   parser: `.json` uses `serde_json`; `.yaml` and `.yml` use `serde-saphyr`
-   when the `yaml` feature is enabled; `.toml` uses `toml` when the `toml`
-   feature is enabled.
-2. Every parser produces one `serde_json::Value`. Merge, `accepts`,
-   provenance and deserialisation never see the format
-   ([ADR-CFG-0002](architecture.md)).
-3. A `.yaml`, `.yml` or `.toml` path whose feature is not enabled returns
-   `ConfigError::UnsupportedFormat { path, extension, feature }`, naming
-   the feature to enable. This check comes before the absent-file check,
-   so `.optional()` does not hide it.
-4. A path with any other extension, or with none, is read as JSON.
-5. `StandardLayers` looks for each stem (`<product>` and
-   `<product>.local`, [REQ-CFG-0039](requirements.md)) with every extension that is
-   enabled: `.json` always, `.yaml` and `.yml` with `yaml`, `.toml` with
-   `toml`. When none exists, the slot reads nothing for that stem. When one
-   exists, it is read. When two or more exist in one folder,
-   `ConfigError::AmbiguousFile { paths }` lists every path found, in
-   byte order. A file whose extension is not enabled is not looked for,
-   so a default build behaves exactly as before.
-6. A UTF-8 byte-order mark at the start of a YAML or TOML file is
-   accepted; other non-UTF-8 content is `Parse`, as for JSON.
-7. `load` stays JSON-only: it reads `config/default.json` and
-   `config/local.json` ([REQ-CFG-0001](requirements.md)) whatever features
-   are enabled.
-8. One internal table, with one row per extension (extension, feature,
-   parser function returning `serde_json::Value`), is the only place a
-   format is named. `FileSource` dispatch, the probe list of item 5 and the
-   `UnsupportedFormat` text all read it, so adding a format is a one-row
-   change. The table is not public.
-9. `ConfigError::AmbiguousFile` and `ConfigError::UnsupportedFormat` exist
-   in every build, whatever features are enabled.
+This item covers how `FileSource` ([REQ-CFG-0006](requirements.md)) handles
+file formats. The format table:
+
+| Extension | Parser | Feature |
+|---|---|---|
+| `.json` | `serde_json` | none (always) |
+| `.yaml`, `.yml` | `serde-saphyr` | `yaml` |
+| `.toml` | `toml` | `toml` |
+
+**MUST statements:**
+
+- `FileSource` MUST pick the parser that the format table lists for the path's extension, compared ASCII case-insensitively.
+- For a `.yaml`, `.yml` or `.toml` path whose feature is not enabled, `FileSource` MUST return `ConfigError::UnsupportedFormat { path, extension, feature }` naming that feature.
+- `FileSource` MUST make the `UnsupportedFormat` check before the absent-file check, so `.optional()` does not hide it.
+- `FileSource` MUST read a path whose extension is not in the format table, or that has no extension, as JSON.
 
 ### Rationale
 
-Reading a path with an unknown extension as JSON (item 4) breaks no
-existing caller: the only consumer outside this crate, sc-agent
+Reading a path with an unknown extension as JSON breaks no existing caller:
+the only consumer outside this crate, sc-agent
 (`crates/sc-agent/src/lib.rs`), passes `sc-agent.json`, `decidr.json` and
 `decidr.local.json` (checked 2026-11-28 with `grep -rn "FileSource::new"`
 over sc-runtime and sc-agent).
@@ -1474,28 +1462,161 @@ over sc-runtime and sc-agent).
 Owner request (GitHub #165, verbatim): "expose yml parsing and create
 sc-config wheel that supports .sc/ config yml parsing in addition to yml
 parsing options for consuming sc-runtime apps". GitHub #152 asks for TOML
-for hand-edited files that need comments. Parsing to `serde_json::Value`
-keeps one merge and one deserialise for all formats. Refusing two files
-for one stem avoids a silent precedence rule between formats.
+for hand-edited files that need comments.
 
 ### Success Criteria
 
 Tests run with `--all-features` unless stated.
 
+1. Built without `yaml`, `FileSource::new("a.yaml").optional()` returns
+   `UnsupportedFormat` naming `yaml`, whether or not the file exists.
+2. `FileSource::new("a.conf")` and `FileSource::new("a")` holding
+   `{"x":1}` load `x` = `1` as JSON in every build.
+3. `FileSource::new("A.YAML")` holding `x: 1` loads `x` = `1`.
+
+---
+
+## REQ-CFG-0042: `StandardLayers` probes each stem with the enabled extensions
+
+**Status:** Active  
+**Version:** 1.0.0  
+**Created:** 2026-12-27  
+**Last Updated:** 2026-12-27  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+Split 2026-12-27 (owner, phase-m, decision D36) from [REQ-CFG-0011](requirements.md) item 5. Amended by decision D2: the paths of `AmbiguousFile` are in the error's details.
+
+A stem is `<product>` or `<product>.local` ([REQ-CFG-0039](requirements.md)).
+The enabled extensions are `.json` always, `.yaml` and `.yml` with the `yaml`
+feature, and `.toml` with the `toml` feature.
+
+**MUST statements:**
+
+- For each stem in a folder, `StandardLayers` MUST look for one file per enabled extension.
+- When no file exists for a stem, `StandardLayers` MUST read nothing for that stem.
+- When two or more files exist for one stem in one folder, `StandardLayers` MUST return `ConfigError::AmbiguousFile` with every path found, in byte order, in the error's details.
+
+**MUST NOT statements:**
+
+- `StandardLayers` MUST NOT look for a file whose extension's feature is not enabled.
+
+### Rationale
+
+Refusing two files for one stem avoids a silent precedence rule between
+formats. Not probing disabled extensions keeps a default build behaving
+exactly as before formats were added.
+
+### Success Criteria
+
+1. `x.json` and `x.yaml` in one project folder return `AmbiguousFile` with
+   both paths; so do `x.yaml` and `x.yml`. `x.yaml` with `x.local.json`
+   loads, the local file winning.
+2. Default-feature build: a project folder holding `p.json` and `p.yaml`
+   loads `p.json` and ignores `p.yaml`.
+
+---
+
+## REQ-CFG-0043: Every format parses to one `serde_json::Value`
+
+**Status:** Active  
+**Version:** 1.0.0  
+**Created:** 2026-12-27  
+**Last Updated:** 2026-12-27  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+Split 2026-12-27 (owner, phase-m, decision D36) from [REQ-CFG-0011](requirements.md) items 2 and 6. Merge, `accepts`, provenance and deserialisation never
+see the format ([ADR-CFG-0002](architecture.md)).
+
+**MUST statements:**
+
+- Each parser MUST return the file content as one `serde_json::Value`.
+- The YAML parser and the TOML parser MUST accept a UTF-8 byte-order mark at the start of a file.
+- For YAML or TOML content that is not valid UTF-8, `FileSource` MUST return `ConfigError::Parse`, as for JSON.
+
+### Rationale
+
+Parsing to `serde_json::Value` keeps one merge and one deserialise for all
+formats.
+
+### Success Criteria
+
+Tests run with `--all-features`.
+
 1. One document written as JSON, YAML and TOML, with no null value (TOML
    has none), resolves to equal values and equal provenance rows apart
    from the path.
-2. `x.json` and `x.yaml` in one project folder return `AmbiguousFile` with
-   both paths; so do `x.yaml` and `x.yml`. `x.yaml` with `x.local.json`
-   loads, the local file winning.
-3. Built without `yaml`, `FileSource::new("a.yaml").optional()` returns
-   `UnsupportedFormat` naming `yaml`, whether or not the file exists.
-4. `FileSource::new("a.conf")` and `FileSource::new("a")` holding
-   `{"x":1}` load `x` = `1` as JSON in every build.
-5. Default-feature build: a project folder holding `p.json` and `p.yaml`
-   loads `p.json` and ignores `p.yaml`.
-6. The explicit `load`-equivalent `Layers` stack with `config/default.yaml`
-   and no `default.json` returns
+2. A YAML file and a TOML file that start with the bytes `EF BB BF` load.
+3. A YAML file holding the bytes `FF FE 00` returns `Parse`.
+
+---
+
+## REQ-CFG-0044: One private table names every file format
+
+**Status:** Active  
+**Version:** 1.0.0  
+**Created:** 2026-12-27  
+**Last Updated:** 2026-12-27  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+Split 2026-12-27 (owner, phase-m, decision D36) from [REQ-CFG-0011](requirements.md) item 8. The table has one row per extension: extension, feature, and
+parser function returning `serde_json::Value`. `FileSource` dispatch, the
+probe list of [REQ-CFG-0042](requirements.md) and the `UnsupportedFormat`
+text all read it.
+
+**MUST statements:**
+
+- The format table MUST be the only place in `crates/sc-config/src` that maps a file extension to a parser or a feature.
+
+**MUST NOT statements:**
+
+- The format table MUST NOT be public.
+
+### Rationale
+
+One table makes adding a format a one-row change.
+
+### Success Criteria
+
+1. Inspection of `crates/sc-config/src`: `FileSource` dispatch, the probe list of REQ-CFG-0042 and the `UnsupportedFormat` text each read the format table, and no other code matches on an extension.
+2. The public-API snapshot `docs/api/sc-config.txt` names no format table.
+
+---
+
+## REQ-CFG-0045: Format features do not change the error type or `load`
+
+**Status:** Active  
+**Version:** 1.0.0  
+**Created:** 2026-12-27  
+**Last Updated:** 2026-12-27  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+Split 2026-12-27 (owner, phase-m, decision D36) from [REQ-CFG-0011](requirements.md) items 7 and 9.
+
+**MUST statements:**
+
+- `ConfigError::AmbiguousFile` MUST exist in every build, whatever features are enabled.
+- `ConfigError::UnsupportedFormat` MUST exist in every build, whatever features are enabled.
+- `load` MUST read only `config/default.json` and `config/local.json` ([REQ-CFG-0001](requirements.md)), whatever features are enabled.
+
+### Rationale
+
+Cargo unifies features across one build, so a variant or a `load` behaviour
+that depended on a format feature would change under a caller that never
+asked for it.
+
+### Success Criteria
+
+1. A default-feature build compiles a match on `ConfigError::AmbiguousFile` and `ConfigError::UnsupportedFormat`.
+2. The explicit `load`-equivalent `Layers` stack with `config/default.yaml`
+   and no `default.json`, built with `--all-features`, returns
    `MissingDefault`.
 
 ---
@@ -1567,9 +1688,9 @@ consumers can rely on them; no consumer has asked to change them.
 ## REQ-CFG-0013: `write_file` picks the output format by extension
 
 **Status:** Active
-**Version:** 0.1.0
+**Version:** 0.1.1
 **Created:** 2026-12-10
-**Last Updated:** 2026-12-10
+**Last Updated:** 2026-12-27
 **Owner:** sc-runtime maintainers
 
 ### Requirement Statement
@@ -1582,7 +1703,7 @@ consumers can rely on them; no consumer has asked to change them.
 
 ### Rationale
 
-Owner ruling, 2026-12-10 (GitHub #419): atm-bd writes `.claude/agents/registry.yaml` and a TOML install record, so `sc-config` gains `write_file(path, value: &serde_json::Value) -> Result<(), ConfigError>`, which writes one file (one layer). Writes use the same format table as reads ([REQ-CFG-0011](requirements.md) items 1, 4 and 8), so a path is written in the format it is read in: `.toml` needs the `toml` feature and `.yaml` and `.yml` need the `yaml` feature. Comments in an existing file are not kept; preserving them is out of scope.
+Owner ruling, 2026-12-10 (GitHub #419): atm-bd writes `.claude/agents/registry.yaml` and a TOML install record, so `sc-config` gains `write_file(path, value: &serde_json::Value) -> Result<(), ConfigError>`, which writes one file (one layer). Writes use the same format table as reads ([REQ-CFG-0011](requirements.md) and [REQ-CFG-0044](requirements.md)), so a path is written in the format it is read in: `.toml` needs the `toml` feature and `.yaml` and `.yml` need the `yaml` feature. Comments in an existing file are not kept; preserving them is out of scope.
 
 ### Success Criteria
 
