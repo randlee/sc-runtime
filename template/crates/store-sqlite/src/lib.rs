@@ -3,9 +3,7 @@
 use sc_runtime_db_sqlite::{
     SharedDb, SharedReadPoolConfig, SqliteObservability, SqliteObservabilityEvent,
 };
-use sc_storage::{
-    Dir, Filter, Query, Reader, StorageValue, Transactional, Tx, Writer,
-};
+use sc_storage::{Dir, Filter, Query, Reader, StorageValue, Transactional, Tx, Writer};
 use schema::{EngineStore, RowRecord, StoreTarget, TableName, check_read_limit, check_write_limit};
 use sqlx::{Connection, SqliteConnection, sqlite::SqliteConnectOptions};
 #[cfg(test)]
@@ -13,7 +11,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 #[doc(inline)]
-pub use schema::{OpenConfig, StoreCode, StoreError, WidgetId, WidgetRow};
+pub use schema::{OpenConfig, StoreError, WidgetId, WidgetRow};
 
 #[derive(Debug, Clone)]
 pub struct Store {
@@ -40,7 +38,11 @@ impl EngineStore for Store {
         table.require_widgets()?;
         self.read_widget_rows().await
     }
-    async fn write_rows(&self, table: &TableName, rows: &[RowRecord]) -> Result<(), sc_error::Error> {
+    async fn write_rows(
+        &self,
+        table: &TableName,
+        rows: &[RowRecord],
+    ) -> Result<(), sc_error::Error> {
         table.require_widgets()?;
         check_write_limit(rows)?;
         self.write_widget_rows(rows).await
@@ -57,8 +59,7 @@ pub async fn insert_widget(store: &Store, name: &str) -> Result<WidgetRow, sc_er
         id: WidgetId::from_column(uuid::Uuid::new_v4().simple().to_string()),
         name: name.to_owned(),
     };
-    Writer::<WidgetRow>::insert(&store.db, &row)
-        .await?;
+    Writer::<WidgetRow>::insert(&store.db, &row).await?;
     Ok(row)
 }
 
@@ -67,14 +68,12 @@ pub async fn get_widget(
     store: &Store,
     id: impl AsRef<str>,
 ) -> Result<Option<WidgetRow>, sc_error::Error> {
-    Reader::<WidgetRow>::get(&store.db, &[StorageValue::Text(id.as_ref().to_owned())])
-        .await
+    Reader::<WidgetRow>::get(&store.db, &[StorageValue::Text(id.as_ref().to_owned())]).await
 }
 
 /// Deletes a widget by identifier.
 pub async fn delete_widget(store: &Store, id: &str) -> Result<bool, sc_error::Error> {
-    Writer::<WidgetRow>::delete(&store.db, &[StorageValue::Text(id.to_owned())])
-        .await
+    Writer::<WidgetRow>::delete(&store.db, &[StorageValue::Text(id.to_owned())]).await
 }
 
 /// Checks that the widget table can be queried.
@@ -91,10 +90,8 @@ impl Store {
     }
     async fn connect(config: &OpenConfig) -> Result<Self, sc_error::Error> {
         let StoreTarget::SqlitePath(path) = &config.target else {
-            return Err(StoreError::new(
-                StoreCode::Connection,
-                "sqlite OpenConfig must be a filesystem path, not a database URL",
-            ));
+            return Err(schema::connection()
+                .with_message("sqlite OpenConfig must be a filesystem path, not a database URL"));
         };
         if let Some(parent) = path.parent() {
             tokio::fs::create_dir_all(parent).await.map_err(|error| {
@@ -110,16 +107,16 @@ impl Store {
             .create_if_missing(true);
         let mut connection = SqliteConnection::connect_with(&options)
             .await
-            .map_err(|error| StoreError::new(StoreCode::Connection, error.to_string()))?;
+            .map_err(|error| schema::connection().with_message(error.to_string()))?;
         // Use SQLx's direct connection path so the store-open future is Send.
         sqlx::migrate!("./migrations")
             .run_direct(None, &mut connection, false)
             .await
-            .map_err(|error| StoreError::new(StoreCode::Migration, error.to_string()))?;
+            .map_err(|error| schema::migration().with_message(error.to_string()))?;
         connection
             .close()
             .await
-            .map_err(|error| StoreError::new(StoreCode::Connection, error.to_string()))?;
+            .map_err(|error| schema::connection().with_message(error.to_string()))?;
 
         let database_path = path.clone();
         let db = tokio::task::spawn_blocking(move || {
@@ -130,7 +127,7 @@ impl Store {
             )
         })
         .await
-        .map_err(|error| StoreError::new(StoreCode::Connection, error.to_string()))??;
+        .map_err(|error| schema::connection().with_message(error.to_string()))??;
         Ok(Self {
             db,
             #[cfg(test)]
@@ -141,8 +138,7 @@ impl Store {
         let query = Query::new(Filter::all())
             .order("id", Dir::Asc)
             .limit(u64::try_from(schema::MAX_PAIRING_ROWS + 1).expect("pairing limit fits u64"));
-        let rows = Reader::<WidgetRow>::select(&self.db, &query)
-            .await?;
+        let rows = Reader::<WidgetRow>::select(&self.db, &query).await?;
         check_read_limit(&TableName::widgets(), rows.len())?;
         rows.into_iter()
             .map(|row| schema::widget_record_from_columns(row.id.to_string(), row.name))
@@ -153,10 +149,8 @@ impl Store {
             .iter()
             .map(|row| {
                 if row.table != TableName::widgets() {
-                    return Err(StoreError::new(
-                        StoreCode::Query,
-                        "row table does not match the destination table",
-                    ));
+                    return Err(schema::query()
+                        .with_message("row table does not match the destination table"));
                 }
                 schema::widget_from_payload(&row.payload)
             })
@@ -182,9 +176,9 @@ impl Store {
     #[cfg(test)]
     async fn journal_mode(&self) -> Result<String, sc_error::Error> {
         let db = rusqlite::Connection::open(&self.path)
-            .map_err(|e| StoreError::new(StoreCode::Query, e.to_string()))?;
+            .map_err(|e| schema::query().with_message(e.to_string()))?;
         db.query_row("PRAGMA journal_mode", [], |row| row.get(0))
-            .map_err(|e| StoreError::new(StoreCode::Query, e.to_string()))
+            .map_err(|e| schema::query().with_message(e.to_string()))
     }
 }
 
@@ -306,7 +300,10 @@ mod tests {
             .read_rows(&TableName::widgets())
             .await
             .expect_err("limit plus one");
-        assert_eq!(schema::StoreError::of(&error), Some(schema::StoreError::Query {}));
+        assert_eq!(
+            schema::StoreError::of(&error),
+            Some(schema::StoreError::Query {})
+        );
     }
 
     #[test]
@@ -327,14 +324,30 @@ mod tests {
         let path = blocker.join("widgets.db");
         let cause = SharedDb::new(&path, Arc::new(LogSqlite), SharedReadPoolConfig::default())
             .expect_err("producer rejects blocked parent");
-        assert!(matches!(sc_storage::StorageError::of(&cause), Some(sc_storage::StorageError::Other { .. })));
+        assert!(matches!(
+            sc_storage::StorageError::of(&cause),
+            Some(sc_storage::StorageError::Invalid { .. })
+        ));
         assert_eq!(cause.code().wire(), "STO.INVALID");
         let err = open(&OpenConfig::sqlite(path.to_string_lossy().into_owned()))
             .await
             .expect_err("open");
-        assert_eq!(err.code, StoreCode::Query);
-        assert_eq!(err.message, cause.to_string());
-        assert!(err.to_string().starts_with("Query:"));
-        assert!(!err.code.is_retryable());
+        let view = sc_storage::StorageError::of(&err).expect("storage error");
+        assert!(matches!(view, sc_storage::StorageError::Other { .. }));
+        assert_eq!(err.code(), sc_storage::codes::OTHER);
+        let source = std::error::Error::source(&err)
+            .unwrap()
+            .downcast_ref::<std::io::Error>()
+            .unwrap();
+        let original = std::error::Error::source(&cause)
+            .unwrap()
+            .downcast_ref::<std::io::Error>()
+            .unwrap();
+        assert_eq!(source.kind(), original.kind());
+        assert_eq!(source.raw_os_error(), original.raw_os_error());
+        assert!(err.message().contains(&blocker.display().to_string()));
+        assert!(err.message().contains(&original.to_string()));
+        assert_eq!(err.to_string(), err.message());
+        assert!(!view.retryable());
     }
 }

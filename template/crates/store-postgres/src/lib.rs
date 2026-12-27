@@ -35,7 +35,7 @@ use sqlx::postgres::PgPool;
 use sqlx::postgres::PgPoolOptions;
 
 #[doc(inline)]
-pub use schema::{OpenConfig, StoreCode, StoreError, WidgetId, WidgetRow};
+pub use schema::{OpenConfig, StoreError, WidgetId, WidgetRow};
 
 /// Example choice: how many connections the single pool opens.
 const POOL_SIZE: u32 = 10;
@@ -78,17 +78,19 @@ impl EngineStore for Store {
             .collect()
     }
 
-    async fn write_rows(&self, table: &TableName, rows: &[RowRecord]) -> Result<(), sc_error::Error> {
+    async fn write_rows(
+        &self,
+        table: &TableName,
+        rows: &[RowRecord],
+    ) -> Result<(), sc_error::Error> {
         table.require_widgets()?;
         check_write_limit(rows)?;
         let widgets = rows
             .iter()
             .map(|row| {
                 if row.table != TableName::widgets() {
-                    return Err(StoreError::new(
-                        StoreCode::Query,
-                        "row table does not match the destination table",
-                    ));
+                    return Err(schema::query()
+                        .with_message("row table does not match the destination table"));
                 }
                 schema::widget_from_payload(&row.payload)
             })
@@ -119,7 +121,7 @@ impl EngineStore for Store {
 /// ```no_run
 /// use store_postgres::{OpenConfig, open};
 ///
-/// # async fn demo() -> Result<(), store_postgres::StoreError> {
+/// # async fn demo() -> Result<(), sc_error::Error> {
 /// let store = open(&OpenConfig::postgres("postgres://localhost/widgets")).await?;
 /// let row = store_postgres::insert_widget(&store, "bolt").await?;
 /// let loaded = store_postgres::get_widget(&store, &row.id).await?;
@@ -130,9 +132,8 @@ impl EngineStore for Store {
 ///
 /// # Errors
 ///
-/// Returns [`StoreCode::Connection`] when `url` is not a Postgres URL or a
-/// pool cannot be opened, [`StoreCode::Unavailable`] when the pool or engine is
-/// temporarily unavailable, and [`StoreCode::Migration`] when a migration fails.
+/// Returns [`StoreError::Connection`] for an invalid database URL/configuration
+/// or a connection failure, and [`StoreError::Migration`] for a failed migration.
 pub async fn open(config: &OpenConfig) -> Result<Store, sc_error::Error> {
     Store::connect(config).await
 }
@@ -144,9 +145,8 @@ pub async fn open(config: &OpenConfig) -> Result<Store, sc_error::Error> {
 ///
 /// # Errors
 ///
-/// Returns [`StoreCode::Query`] when the insert fails, [`StoreCode::Conflict`]
-/// when a constraint rejects it, and [`StoreCode::Unavailable`] when the pool
-/// or engine is temporarily unavailable.
+/// Propagates the original storage code and cause for write failures; classify
+/// them with [`sc_storage::StorageError::of`].
 pub async fn insert_widget(store: &Store, name: &str) -> Result<WidgetRow, sc_error::Error> {
     store.insert_widget(name).await
 }
@@ -158,8 +158,8 @@ pub async fn insert_widget(store: &Store, name: &str) -> Result<WidgetRow, sc_er
 ///
 /// # Errors
 ///
-/// Returns [`StoreCode::Query`] when the query fails, and
-/// [`StoreCode::Unavailable`] when the pool or engine is temporarily unavailable.
+/// Propagates the database error with its original code and cause; classify
+/// it with [`sc_storage::StorageError::of`].
 pub async fn get_widget(
     store: &Store,
     id: impl AsRef<str>,
@@ -171,18 +171,18 @@ pub async fn get_widget(
 ///
 /// # Errors
 ///
-/// Returns a mapped store error when the delete statement fails.
+/// Propagates the database error with its original code and cause; classify
+/// it with [`sc_storage::StorageError::of`].
 pub async fn delete_widget(store: &Store, id: &str) -> Result<bool, sc_error::Error> {
-    Writer::<WidgetRow>::delete(&store.storage, &[StorageValue::Text(id.to_owned())])
-        .await
+    Writer::<WidgetRow>::delete(&store.storage, &[StorageValue::Text(id.to_owned())]).await
 }
 
 /// Checks that the pool can run a statement.
 ///
 /// # Errors
 ///
-/// Returns [`StoreCode::Query`] when the probe statement fails, and
-/// [`StoreCode::Unavailable`] when the pool times out.
+/// Propagates the database error with its original code and cause; classify
+/// it with [`sc_storage::StorageError::of`].
 pub async fn probe(store: &Store) -> Result<(), sc_error::Error> {
     Reader::<WidgetRow>::count(&store.storage, &Filter::all())
         .await
@@ -194,8 +194,7 @@ impl Store {
         if url.starts_with("postgres://") || url.starts_with("postgresql://") {
             Ok(())
         } else {
-            Err(StoreError::new(
-                StoreCode::Connection,
+            Err(schema::connection().with_message(
                 "postgres OpenConfig.url must be a postgres:// or postgresql:// database URL",
             ))
         }
@@ -213,7 +212,7 @@ impl Store {
     /// ```no_run
     /// use store_postgres::{OpenConfig, open};
     ///
-    /// # async fn demo() -> Result<(), store_postgres::StoreError> {
+    /// # async fn demo() -> Result<(), sc_error::Error> {
     /// let store = open(&OpenConfig::postgres("postgres://localhost/widgets")).await?;
     /// let row = store_postgres::insert_widget(&store, "bolt").await?;
     /// let loaded = store_postgres::get_widget(&store, &row.id).await?;
@@ -224,15 +223,11 @@ impl Store {
     ///
     /// # Errors
     ///
-    /// Returns [`StoreCode::Connection`] when `url` is not a Postgres URL or a
-    /// pool cannot be opened, [`StoreCode::Unavailable`] when a pool acquire
-    /// times out, the pool is closed, the driver reports an I/O failure, or
-    /// Postgres returns SQLSTATE `40001`, `40P01`, or `57P03`, and
-    /// [`StoreCode::Migration`] when a migration fails.
+    /// Returns [`StoreError::Connection`] for an invalid database URL/configuration
+    /// or a connection failure, and [`StoreError::Migration`] for a failed migration.
     async fn connect(config: &OpenConfig) -> Result<Store, sc_error::Error> {
         let StoreTarget::PostgresUrl(url) = &config.target else {
-            return Err(StoreError::new(
-                StoreCode::Connection,
+            return Err(schema::connection().with_message(
                 "postgres OpenConfig must be a postgres:// or postgresql:// database URL",
             ));
         };
@@ -243,19 +238,13 @@ impl Store {
             .connect(url)
             .await
             .map_err(|err| {
-                StoreError::new(
-                    StoreCode::Connection,
-                    schema::redact_url_credentials(&err.to_string()),
-                )
+                schema::connection().with_message(schema::redact_url_credentials(&err.to_string()))
             })?;
         sqlx::migrate!("./migrations")
             .run(&pool)
             .await
             .map_err(|err| {
-                StoreError::new(
-                    StoreCode::Migration,
-                    schema::redact_url_credentials(&err.to_string()),
-                )
+                schema::migration().with_message(schema::redact_url_credentials(&err.to_string()))
             })?;
         let storage = sc_runtime_db_sqlx::PostgresStore::new(pool.clone());
         Ok(Store {
@@ -272,16 +261,14 @@ impl Store {
     ///
     /// # Errors
     ///
-    /// Returns [`StoreCode::Query`] when the insert fails, [`StoreCode::Conflict`]
-    /// when a constraint rejects it, and [`StoreCode::Unavailable`] when the pool
-    /// or engine is temporarily unavailable.
+    /// Propagates the original storage code and cause for write failures; classify
+    /// them with [`sc_storage::StorageError::of`].
     async fn insert_widget(&self, name: &str) -> Result<WidgetRow, sc_error::Error> {
         let row = WidgetRow {
             id: WidgetId::from_column(uuid::Uuid::new_v4().to_string()),
             name: name.to_owned(),
         };
-        Writer::<WidgetRow>::insert(&self.storage, &row)
-            .await?;
+        Writer::<WidgetRow>::insert(&self.storage, &row).await?;
         Ok(row)
     }
 
@@ -292,24 +279,21 @@ impl Store {
     ///
     /// # Errors
     ///
-    /// Returns [`StoreCode::Query`] when the query fails, and
-    /// [`StoreCode::Unavailable`] when the pool times out, the pool is closed,
-    /// the driver reports an I/O failure, or Postgres returns SQLSTATE `40001`,
-    /// `40P01`, or `57P03`.
+    /// Propagates the database error with its original code and cause; classify
+    /// it with [`sc_storage::StorageError::of`].
     async fn get_widget(&self, id: impl AsRef<str>) -> Result<Option<WidgetRow>, sc_error::Error> {
-        Reader::<WidgetRow>::get(&self.storage, &[StorageValue::Text(id.as_ref().to_owned())])
-            .await
+        Reader::<WidgetRow>::get(&self.storage, &[StorageValue::Text(id.as_ref().to_owned())]).await
     }
 
     /// Counts widgets.
     ///
     /// # Errors
     ///
-    /// Returns [`StoreCode::Query`] when the query fails.
+    /// Propagates the database error with its original code and cause; classify
+    /// it with [`sc_storage::StorageError::of`].
     #[cfg(test)]
     async fn count_widgets(&self) -> Result<u64, sc_error::Error> {
-        let count = Reader::<WidgetRow>::count(&self.storage, &Filter::all())
-            .await?;
+        let count = Reader::<WidgetRow>::count(&self.storage, &Filter::all()).await?;
         Ok(count)
     }
 }
@@ -575,9 +559,13 @@ mod tests {
     fn read_rows_rejects_payload_over_one_mib() {
         let name = "n".repeat(MAX_ROW_PAYLOAD_BYTES);
         let err = schema::widget_record_from_columns("id".to_owned(), name).expect_err("payload");
-        assert_eq!(err.code, StoreCode::Query);
-        assert!(!err.code.is_retryable());
-        assert!(err.message.contains("exceeds the limit"));
+        assert_eq!(StoreError::of(&err), Some(StoreError::Query {}));
+        assert!(
+            !StoreError::of(&err)
+                .expect("declared store error")
+                .is_retryable()
+        );
+        assert!(err.message().contains("exceeds the limit"));
 
         let record = schema::widget_record_from_columns("abc".to_owned(), "bolt".to_owned())
             .expect("record");
@@ -605,10 +593,14 @@ mod tests {
     async fn open_rejects_a_non_postgres_url() {
         for url in ["widgets.db", "", "mysql://localhost/widgets"] {
             let err = open(&OpenConfig::postgres(url)).await.expect_err("open");
-            assert_eq!(err.code, StoreCode::Connection);
-            assert!(err.to_string().starts_with("Connection:"));
+            assert_eq!(StoreError::of(&err), Some(StoreError::Connection {}));
+            assert_eq!(err.to_string(), err.message());
             assert!(std::error::Error::source(&err).is_none());
-            assert!(!err.code.is_retryable());
+            assert!(
+                !StoreError::of(&err)
+                    .expect("declared store error")
+                    .is_retryable()
+            );
         }
     }
 
@@ -619,10 +611,18 @@ mod tests {
             "postgresql://localhost:not-a-port/widgets",
         ] {
             let err = open(&OpenConfig::postgres(url)).await.expect_err("open");
-            assert_eq!(err.code, StoreCode::Connection, "{url}");
-            assert!(err.to_string().starts_with("Connection:"));
+            assert_eq!(
+                StoreError::of(&err),
+                Some(StoreError::Connection {}),
+                "{url}"
+            );
+            assert_eq!(err.to_string(), err.message());
             assert!(std::error::Error::source(&err).is_none());
-            assert!(!err.code.is_retryable());
+            assert!(
+                !StoreError::of(&err)
+                    .expect("declared store error")
+                    .is_retryable()
+            );
         }
     }
 
@@ -633,10 +633,14 @@ mod tests {
         ))
         .await
         .expect_err("open");
-        assert_eq!(err.code, StoreCode::Connection);
-        assert!(!err.message.contains("super-secret-password"));
+        assert_eq!(StoreError::of(&err), Some(StoreError::Connection {}));
+        assert!(!err.message().contains("super-secret-password"));
         assert!(!err.to_string().contains("super-secret-password"));
-        assert!(!err.code.is_retryable());
+        assert!(
+            !StoreError::of(&err)
+                .expect("declared store error")
+                .is_retryable()
+        );
     }
 
     #[tokio::test]
