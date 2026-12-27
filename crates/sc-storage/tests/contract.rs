@@ -1,8 +1,6 @@
 //! External consumers of the declared phase-h surface, not a database proof.
 use sc_lint_attributes::sc_lint as sc_record;
-use sc_storage::{
-    Dir, Filter, Op, Query, StorageError, StorageErrorKind, StorageRow, StorageValue as V,
-};
+use sc_storage::{Dir, Filter, Op, Query, StorageError, StorageRow, StorageValue as V, codes};
 use std::error::Error;
 #[path = "support/contract_row.rs"]
 mod support;
@@ -92,14 +90,15 @@ fn all_ten_filter_operators_keep_order_and_validate_each_operand() {
         .eq("absent", V::Integer(1))
         .validate::<Record>()
         .unwrap_err();
-    assert_eq!(err.code(), "STO.INVALID");
-    assert!(!err.retryable());
+    assert_eq!(err.code().wire(), "STO.INVALID");
+    assert!(!StorageError::of(&err).unwrap().retryable());
     assert_eq!(
         Filter::all()
             .eq("tenant", V::Text("x".into()))
             .validate::<Record<7>>()
             .unwrap_err()
-            .code(),
+            .code()
+            .wire(),
         "STO.INVALID"
     );
 }
@@ -135,20 +134,25 @@ fn query_holds_one_filter_and_read_only_order_and_page() {
             .order("absent", Dir::Asc)
             .validate::<Record>()
             .unwrap_err()
-            .code(),
+            .code()
+            .wire(),
         "STO.INVALID"
     );
 }
+// REQ-STO-0004
 #[test]
 fn errors_retain_machine_fields_and_share_original_engine_source() {
     let e = invalid_value().with_source(std::io::Error::other("original error"));
     let c = e.clone();
-    assert_eq!(e.kind(), StorageErrorKind::Other);
-    assert_eq!(e.code(), "STO.INVALID");
-    assert!(!e.retryable());
-    assert!(!e.recovery().is_empty());
-    assert!(e.to_string().contains(e.code()));
-    assert!(e.to_string().contains(e.recovery()));
+    assert_eq!(e.class(), codes::INVALID_INPUT);
+    assert_eq!(e.code().wire(), "STO.INVALID");
+    assert!(!StorageError::of(&e).unwrap().retryable());
+    assert!(!e.fields().hints.is_empty());
+    assert_eq!(e.to_string(), "invalid encoded row");
+    assert_eq!(
+        e.fields().hints,
+        ["Correct the row description or input before retrying."]
+    );
     let first = e
         .source()
         .unwrap()
@@ -162,14 +166,9 @@ fn errors_retain_machine_fields_and_share_original_engine_source() {
     assert!(std::ptr::eq(first, second));
     assert_eq!(first.to_string(), "original error");
     assert!(
-        StorageError::new(
-            StorageErrorKind::Conflict,
-            "TEST.CONFLICT",
-            "conflict",
-            true,
-            "retry"
-        )
-        .retryable()
+        StorageError::of(&codes::write_conflict("conflict"))
+            .unwrap()
+            .retryable()
     );
 }
 // Compiler checks for external adapter callers in every selected mode.
@@ -197,7 +196,7 @@ pub fn sync_consumer<S: sc_storage::sync::Writer<Record>>(
     row: &Record,
     q: &Query,
     f: &Filter,
-) -> Result<(), StorageError> {
+) -> Result<(), sc_error::Error> {
     let _: Option<Record> = s.get(&[V::Text("t".into()), V::Integer(1)])?;
     let _: Vec<Record> = s.select(q)?;
     let _: u64 = s.count(f)?;
@@ -210,7 +209,7 @@ pub fn sync_consumer<S: sc_storage::sync::Writer<Record>>(
 
 #[test]
 fn shared_row_and_key_validation_refuses_every_invalid_description_and_value() {
-    fn validate<const N: u8>() -> Result<Vec<V>, StorageError> {
+    fn validate<const N: u8>() -> Result<Vec<V>, sc_error::Error> {
         Record::<N> {
             tenant: "t".into(),
             sequence: 9,
@@ -243,24 +242,41 @@ fn shared_row_and_key_validation_refuses_every_invalid_description_and_value() {
     );
     assert_error(Record::<0>::key_values(&[]), "STO.INVALID");
 }
+// REQ-STO-0112, REQ-STO-0113
 #[test]
 fn retry_policy_is_bounded_and_preserves_conflict_fields_and_source() {
-    let mut error = StorageError::new(
-        StorageErrorKind::Conflict,
-        "TEST.CONFLICT",
-        "conflict",
-        false,
-        "retry",
-    )
-    .with_source(std::io::Error::other("original conflict"));
+    let error =
+        codes::write_conflict("conflict").with_source(std::io::Error::other("original conflict"));
     let mut attempts = 0;
     for expected in [true, true, true, true, false] {
-        assert_eq!(error.retry(&mut attempts), expected);
+        assert_eq!(sc_storage::retry_conflict(&error, &mut attempts), expected);
     }
     assert_eq!(attempts, 5);
-    assert_eq!(error.kind(), StorageErrorKind::Conflict);
-    assert_eq!(error.code(), "TEST.CONFLICT");
-    assert!(error.retryable());
+    assert_eq!(
+        StorageError::of(&error),
+        Some(StorageError::WriteConflict { detail: "conflict" })
+    );
+    assert_eq!(error.code().wire(), "STO.CONFLICT");
+    assert!(StorageError::of(&error).unwrap().retryable());
     assert_eq!(error.source().unwrap().to_string(), "original conflict");
-    assert!(!StorageError::invalid("bad input").retry(&mut 0));
+    assert!(!sc_storage::retry_conflict(
+        &codes::invalid("bad input"),
+        &mut 0
+    ));
+}
+
+// REQ-STO-0004, REQ-STO-0112, REQ-DBSX-0007
+#[test]
+fn pool_deadline_allows_retry_but_does_not_replay_a_transaction() {
+    let error = codes::timeout("pool deadline");
+    assert_eq!(error.class(), codes::UNAVAILABLE);
+    assert!(StorageError::of(&error).unwrap().retryable());
+    let mut attempts = 0;
+    assert!(!sc_storage::retry_conflict(&error, &mut attempts));
+    assert_eq!(attempts, 1);
+    assert!(
+        !StorageError::of(&codes::constraint("duplicate"))
+            .unwrap()
+            .retryable()
+    );
 }

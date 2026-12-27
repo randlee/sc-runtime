@@ -35,7 +35,7 @@ async fn shared_storage_conformance_on_live_database() {
 
 #[tokio::test]
 async fn narrow_numeric_columns_and_generated_keys_round_trip() {
-    use sc_storage::{Reader, StorageError, StorageRow, StorageValue as V, Writer};
+    use sc_storage::{Reader, compat::StorageError, StorageRow, StorageValue as V, Writer};
     #[derive(Debug, PartialEq)]
     struct Narrow {
         id: i64,
@@ -61,8 +61,8 @@ async fn narrow_numeric_columns_and_generated_keys_round_trip() {
                     small: *small,
                     ratio: *ratio,
                 }),
-                _ => Err(StorageError::new(
-                    sc_storage::StorageErrorKind::Other,
+                _ => Err(sc_storage::compat::new(
+                    sc_storage::compat::StorageErrorKind::Other,
                     "TEST.ROW",
                     "bad narrow row",
                     false,
@@ -143,7 +143,7 @@ async fn failed_generated_key_insert_leaves_no_row() {
 
 #[tokio::test]
 async fn upsert_encodes_once_without_decoding_its_input() {
-    use sc_storage::{Filter, Reader, StorageError, StorageRow, StorageValue as V, Writer};
+    use sc_storage::{Filter, Reader, compat::StorageError, StorageRow, StorageValue as V, Writer};
     use std::sync::{
         Arc,
         atomic::{AtomicUsize, Ordering::SeqCst},
@@ -158,7 +158,7 @@ async fn upsert_encodes_once_without_decoding_its_input() {
             Ok(vec![V::Integer(7)])
         }
         fn decode(_: Vec<V>) -> Result<Self, StorageError> {
-            Err(StorageError::invalid("upsert must not decode its input"))
+            Err(sc_storage::codes::invalid("upsert must not decode its input"))
         }
     }
     let Some(db) = live_database().await else {
@@ -190,7 +190,7 @@ async fn upsert_encodes_once_without_decoding_its_input() {
 
 #[tokio::test]
 async fn generated_null_placeholder_and_null_key_refusal() {
-    use sc_storage::{Reader, StorageError, StorageRow, StorageValue as V, Writer};
+    use sc_storage::{Reader, compat::StorageError, StorageRow, StorageValue as V, Writer};
     #[derive(Debug)]
     struct GeneratedNull(Option<i64>);
     impl StorageRow for GeneratedNull {
@@ -207,7 +207,7 @@ async fn generated_null_placeholder_and_null_key_refusal() {
         fn decode(values: Vec<V>) -> Result<Self, StorageError> {
             match values.as_slice() {
                 [V::Integer(id), V::Text(_)] => Ok(Self(Some(*id))),
-                _ => Err(StorageError::invalid("invalid generated row")),
+                _ => Err(sc_storage::codes::invalid("invalid generated row")),
             }
         }
     }
@@ -223,7 +223,7 @@ async fn generated_null_placeholder_and_null_key_refusal() {
         fn decode(values: Vec<V>) -> Result<Self, StorageError> {
             match values.as_slice() {
                 [V::Null, V::Integer(_), V::Blob(_)] => Ok(Self),
-                _ => Err(StorageError::invalid("invalid nullable key row")),
+                _ => Err(sc_storage::codes::invalid("invalid nullable key row")),
             }
         }
     }
@@ -255,28 +255,28 @@ async fn generated_null_placeholder_and_null_key_refusal() {
         Writer::<GeneratedNull>::upsert(&store, &GeneratedNull(None))
             .await
             .unwrap_err()
-            .code(),
+            .code().wire(),
         "STO.INVALID"
     );
     assert_eq!(
         Writer::<NullKey>::insert(&store, &NullKey)
             .await
             .unwrap_err()
-            .code(),
+            .code().wire(),
         "STO.INVALID"
     );
     assert_eq!(
         Writer::<NullKey>::upsert(&store, &NullKey)
             .await
             .unwrap_err()
-            .code(),
+            .code().wire(),
         "STO.INVALID"
     );
     assert_eq!(
         Reader::<NullKey>::get(&store, &[V::Null, V::Integer(1)])
             .await
             .unwrap_err()
-            .code(),
+            .code().wire(),
         "STO.INVALID"
     );
     drop(store);
@@ -350,7 +350,7 @@ async fn raw_sql_and_typed_writes_commit_together() {
 async fn raw_sql_and_typed_writes_roll_back_together() {
     use sc_storage::SqlWriter;
     use sc_storage::conformance::Item;
-    use sc_storage::{Filter, Reader, StorageError, StorageValue as V, Transactional, Tx, Writer};
+    use sc_storage::{Filter, Reader, compat::StorageError, StorageValue as V, Transactional, Tx, Writer};
     let Some((db, store)) = raw_sql_database().await else {
         return;
     };
@@ -365,7 +365,7 @@ async fn raw_sql_and_typed_writes_roll_back_together() {
                     .await?;
                 tx.execute(RAW_SET_LABEL, &[V::Text("raw".into()), V::Integer(2)])
                     .await?;
-                Err(StorageError::invalid("abort after mixed writes"))
+                Err(sc_storage::codes::invalid("abort after mixed writes"))
             })
         })
         .await;
@@ -426,7 +426,7 @@ async fn raw_sql_parameters_are_bound_not_interpolated() {
 async fn raw_and_typed_writes_replay_once_after_controlled_conflict() {
     use sc_storage::conformance::Item;
     use sc_storage::{
-        Filter, Reader, SqlReader, SqlWriter, StorageError, StorageErrorKind, StorageValue as V,
+        Filter, Reader, SqlReader, SqlWriter, compat::StorageErrorKind, StorageValue as V,
         Transactional, Tx,
     };
     use std::sync::atomic::{AtomicUsize, Ordering};
@@ -458,7 +458,7 @@ async fn raw_and_typed_writes_replay_once_after_controlled_conflict() {
                     1
                 );
                 if first {
-                    return Err(StorageError::new(
+                    return Err(sc_storage::compat::new(
                         StorageErrorKind::Conflict,
                         "TEST.CONFLICT",
                         "controlled first-attempt conflict",

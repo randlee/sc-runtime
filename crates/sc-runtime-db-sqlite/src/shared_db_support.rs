@@ -1,6 +1,6 @@
 include!("copied/shared_db_support.rs");
 use rusqlite::{Connection, Error as RusqliteError};
-use sc_storage::StorageError;
+use sc_storage::compat::StorageError;
 use std::path::PathBuf;
 
 mod native_target {

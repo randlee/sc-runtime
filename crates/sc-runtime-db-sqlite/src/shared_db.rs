@@ -2,7 +2,7 @@ include!("copied/shared_db.rs");
 pub(crate) use crate::shared_db_reader_lanes::SharedDb;
 use rusqlite::Connection;
 use rusqlite::OpenFlags;
-use sc_storage::StorageError;
+use sc_storage::compat::StorageError;
 
 // Keep this SQLite-specific timeout beside its backend implementation rather
 // than in the backend-neutral storage contract. Reserve time within the
@@ -39,8 +39,8 @@ impl SharedDb {
             let rollback = connection.execute_batch("ROLLBACK");
             result.map_err(crate::error::writer_error)?;
             rollback.map_err(crate::error::writer_error)?;
-            Err(StorageError::new(
-                sc_storage::StorageErrorKind::Other,
+            Err(sc_storage::compat::new(
+                sc_storage::compat::StorageErrorKind::Other,
                 crate::constants::CODE_SQLITE,
                 "schema batch left a transaction open; its changes were rolled back",
                 false,
@@ -109,7 +109,7 @@ fn enable_write_ahead_log(
                 sqlite_error(target, "failed to enable sqlite wal journal mode", error)
             })?;
         if !journal_mode.eq_ignore_ascii_case("wal") {
-            return Err(sc_storage::StorageError::invalid(format!(
+            return Err(sc_storage::codes::invalid(format!(
                 "SQLite declined WAL journal mode for {} (reported {journal_mode:?})",
                 target.display()
             )));
@@ -142,6 +142,7 @@ pub(crate) fn open_connection_for_target(
 mod tests {
     use super::*;
     use crate::shared_db_reader_lanes::open_read_connection_for_target;
+    use sc_storage::compat::AdapterError as _;
 
     #[test]
     fn sqlite_constraint_violations_keep_the_sqlite_cause() {
@@ -155,8 +156,11 @@ mod tests {
             .execute("INSERT INTO probe (value) VALUES (NULL)", [])
             .expect_err("NOT NULL constraint must fail");
         let error = sqlite_error(&target, "failed to persist probe", failure);
-        assert_eq!(error.code(), crate::constants::CODE_SQLITE);
-        assert_eq!(error.kind(), sc_storage::StorageErrorKind::Constraint);
+        assert_eq!(error.adapter_code(), crate::constants::CODE_SQLITE);
+        assert_eq!(
+            error.kind(),
+            sc_storage::compat::StorageErrorKind::Constraint
+        );
         assert!(!error.retryable());
         assert!(error.to_string().contains("failed to persist probe"));
         assert_eq!(

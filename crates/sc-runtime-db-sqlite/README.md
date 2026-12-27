@@ -32,7 +32,7 @@ Requires `sc-storage`, `sc-runtime-db-sqlite` and `tokio` (with `macros` and
 use sc_runtime_db_sqlite::{
     SharedDb, SharedReadPoolConfig, SqliteObservability, SqliteObservabilityEvent,
 };
-use sc_storage::{Reader, StorageError, StorageRow, StorageValue, Writer};
+use sc_storage::{Reader, compat::StorageError, StorageRow, StorageValue, Writer};
 use std::sync::Arc;
 
 struct Note {
@@ -55,7 +55,7 @@ impl StorageRow for Note {
     fn decode(values: Vec<StorageValue>) -> Result<Self, StorageError> {
         match <[StorageValue; 2]>::try_from(values) {
             Ok([StorageValue::Integer(id), StorageValue::Text(body)]) => Ok(Self { id, body }),
-            _ => Err(StorageError::invalid("bad notes row")),
+            _ => Err(sc_storage::codes::invalid("bad notes row")),
         }
     }
 }

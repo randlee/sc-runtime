@@ -651,7 +651,7 @@ mod startup_tests {
             fn emit(
                 &self,
                 _: sc_runtime_db_sqlite::SqliteObservabilityEvent,
-            ) -> Result<(), sc_storage::StorageError> {
+            ) -> Result<(), sc_storage::compat::StorageError> {
                 Ok(())
             }
         }

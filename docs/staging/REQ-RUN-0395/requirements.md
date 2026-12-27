@@ -1,7 +1,7 @@
 ## REQ-RUN-0395: Each published crate is published separately in dependency order
 
 **Status:** Proposed
-**Version:** 0.6.0
+**Version:** 0.7.0
 **Created:** 2026-12-23
 **Last Updated:** 2026-12-27
 **Owner:** pyr
@@ -32,7 +32,7 @@ Publishing each crate on its own keeps the crates independent deliverables.
 crates.io rejects a crate whose dependency is not yet published, so a crate
 is published after the workspace crates it depends on. Amended 2026-12-24 (architect ruling, pyr): `sc-script` no longer depends on `sc-storage` or `sc-observability-types` (ADR-RUN-0034, REQ-RUN-0005), so `sc-storage` is removed from its publish order.
 
-Amended 2026-12-27 (phase-m, decisions D62 and D60): the extension modules take the sc-error release version, 0.2.1 (their `sc-error` floor stays `>=0.2.0`), and are written and tested in the randlee/sc-error repository.
+Amended 2026-12-27 (phase-m, decisions D62 and D60): the extension modules take the sc-error release version, 0.2.1 (inside randlee/sc-error they depend on `sc-error` through the workspace in lockstep at 0.2.1, D65; sc-runtime crates keep the `>=0.2.0` floor), and are written and tested in the randlee/sc-error repository.
 
 ### Success Criteria
 
@@ -45,3 +45,5 @@ Amended 2026-12-27 (phase-m, decisions D62 and D60): the extension modules take 
    of `sc-command` and `monty-invoke`.
 4. In the same file, the `publish_order` of each published runtime crate is
    greater than that of every workspace crate it depends on.
+
+Amended 2026-12-27 (phase-m, version 0.7.0, decision D65: in-repo lockstep dependency on `sc-error` 0.2.1).

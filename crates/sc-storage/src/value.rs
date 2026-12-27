@@ -1,4 +1,4 @@
-use crate::StorageError;
+use crate::codes;
 use sc_lint_attributes::sc_lint as sc_record;
 
 /// One engine-neutral column value. Text and blobs retain their owned buffers.
@@ -23,9 +23,9 @@ impl StorageValue {
     ///
     /// # Errors
     /// Returns `STO.INVALID` for NaN, which SQLite would store as null.
-    pub fn validate(&self) -> Result<(), StorageError> {
+    pub fn validate(&self) -> Result<(), sc_error::Error> {
         if matches!(self, Self::Real(value) if value.is_nan()) {
-            return Err(StorageError::invalid("NaN is not a storage value"));
+            return Err(codes::invalid("NaN is not a storage value"));
         }
         Ok(())
     }

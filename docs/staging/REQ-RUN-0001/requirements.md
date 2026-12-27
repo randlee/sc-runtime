@@ -1,7 +1,7 @@
 # Requirement: Repository layout: one workspace and its library crates
 
 **Status:** Active  
-**Version:** 0.7.0
+**Version:** 0.8.0
 **Created:** 2026-09-19  
 **Last Updated:** 2026-12-27
 **Owner:** Rand Lee  
@@ -34,7 +34,7 @@ Member table. Amended 2026-10-25 ([ADR-RUN-0012](../../architecture.md)) and in 
 | `crates/sc-runtime-db-sqlx` | `sc-runtime-db-sqlx` | SQLx adapter of `sc-storage` for PostgreSQL and MySQL |
 | `crates/sc-cron-sqlite-tests` | `sc-cron-sqlite-tests` | unpublished: real SQLite integration tests for `sc-cron` |
 
-Notes on the table: `sc-runtime-db-sqlite` is not a store the generated daemon opens and is not a template dependency. The generated daemon may depend on `sc-cron` only through the optional `cron` feature fixed by [REQ-RUN-0301](../../requirements.md); feature-off generated builds do not link it. There is no cron command adapter crate: the cron commands are `sc-cron` methods ([ADR-RUN-0025](../../architecture.md)). `sc-observability` and `sc-observability-otlp` are not workspace members. `examples/spike` is not a member ([REQ-RUN-0376](../REQ-RUN-0376/requirements.md)). Sprint a-5 deleted `crates/sc-command/lint-edge/` when `crates/sc-runtime` landed. `hexide-testing` is published from the hexide repository and used as a crates.io dev-dependency, not a member. Amended 2026-12-27 (phase-m, architect decision D7, ANC-011): the sc-error extension modules `crates/sc-error-http`, `crates/sc-error-cli` and `crates/sc-error-py` are outside the member table and are not workspace members; each is a self-contained crate folder with its own workspace, tests, README and `docs/` folder, and `packages/sc-error-ts` is an npm package, not a Cargo crate. The root workspace is therefore the one sc-runtime workspace but not the only Cargo workspace in the repository; that each extension module is not a root workspace member is owned by [REQ-SEH-0006](../../sc-error-http/requirements.md), [REQ-SEC-0004](../../sc-error-cli/requirements.md) and [REQ-SEP-0004](../../sc-error-py/requirements.md).
+Notes on the table: `sc-runtime-db-sqlite` is not a store the generated daemon opens and is not a template dependency. The generated daemon may depend on `sc-cron` only through the optional `cron` feature fixed by [REQ-RUN-0301](../../requirements.md); feature-off generated builds do not link it. There is no cron command adapter crate: the cron commands are `sc-cron` methods ([ADR-RUN-0025](../../architecture.md)). `sc-observability` and `sc-observability-otlp` are not workspace members. `examples/spike` is not a member ([REQ-RUN-0376](../REQ-RUN-0376/requirements.md)). Sprint a-5 deleted `crates/sc-command/lint-edge/` when `crates/sc-runtime` landed. `hexide-testing` is published from the hexide repository and used as a crates.io dev-dependency, not a member. Amended 2026-12-27 (phase-m, architect decision D7, ANC-011): the sc-error extension modules `crates/sc-error-http`, `crates/sc-error-cli` and `crates/sc-error-py` are not workspace members: the extension modules live in the randlee/sc-error repository as members of its workspace (D60, D64) and are not in this repository; that each extension module is not a root workspace member is owned by [REQ-SEH-0006](../../sc-error-http/requirements.md), [REQ-SEC-0004](../../sc-error-cli/requirements.md) and [REQ-SEP-0004](../../sc-error-py/requirements.md).
 
 **MUST statements:**
 
@@ -64,3 +64,5 @@ Keeping the crates and the template in one repository means a crate API change a
 - [REQ-RUN-0377](../REQ-RUN-0377/requirements.md) - no core crate depends on `sc-cron`.
 
 ---
+
+Amended 2026-12-27 (phase-m, version 0.8.0, decisions D60 and D64: the extension modules live in the randlee/sc-error workspace, not in this repository).

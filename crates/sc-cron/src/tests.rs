@@ -863,7 +863,7 @@ fn cron_error_displays_each_variant_and_exposes_storage_source() {
         CronError::LimitReached { limit: 3 }.to_string(),
         "schedule limit 3 reached"
     );
-    let storage = StorageError::invalid("bad row");
+    let storage = sc_storage::codes::invalid("bad row");
     let expected = format!("storage failed: {storage}");
     let error = CronError::from(storage);
     assert_eq!(error.to_string(), expected);

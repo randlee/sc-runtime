@@ -5,7 +5,7 @@ use crate::{
     writer::ops::{ReadOp, ReadOutput, WriteOp},
 };
 use rusqlite::{Savepoint, Transaction};
-use sc_storage::{StorageError, StorageErrorKind};
+use sc_storage::{compat::StorageError, compat::StorageErrorKind};
 use std::sync::{
     Arc,
     atomic::{AtomicBool, Ordering},
@@ -19,7 +19,7 @@ pub(crate) type Completion = Box<dyn FnOnce(Option<&StorageError>) + Send>;
 
 pub(crate) struct Begin {
     pub(crate) commands: mpsc::Receiver<Command>,
-    pub(crate) ready: ReplySlot<Result<bool, sc_storage::StorageError>>,
+    pub(crate) ready: ReplySlot<Result<bool, sc_storage::compat::StorageError>>,
     pub(crate) aborted: Arc<AtomicBool>,
 }
 pub(crate) struct Driver {
@@ -157,7 +157,7 @@ pub(crate) fn finish_result<T>(
 ) -> Result<T, StorageError> {
     match terminal {
         Ok(_) => result,
-        Err(error) if result.is_err() => Err(StorageError::new(
+        Err(error) if result.is_err() => Err(sc_storage::compat::new(
             StorageErrorKind::Other,
             "DBSQ.ROLLBACK_UNCERTAIN",
             "transaction rollback did not complete",
@@ -172,10 +172,11 @@ pub(crate) fn finish_result<T>(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use sc_storage::compat::AdapterError as _;
     #[test]
     fn confirmed_rollback_retains_cause_and_conflict_retry() {
         for terminal in [Terminal::Finished, Terminal::EngineAborted] {
-            let cause = StorageError::new(
+            let cause = sc_storage::compat::new(
                 StorageErrorKind::Other,
                 "TEST.CAUSE",
                 "producer refusal",
@@ -184,10 +185,10 @@ mod tests {
             );
             let error = finish_result::<()>(Err(cause), Ok(terminal)).unwrap_err();
             assert_eq!(error.kind(), StorageErrorKind::Other);
-            assert_eq!(error.code(), "TEST.CAUSE");
-            assert!(!error.clone().retry(&mut 0));
+            assert_eq!(error.adapter_code(), "TEST.CAUSE");
+            assert!(!sc_storage::retry_conflict(&error, &mut 0));
         }
-        let conflict = StorageError::new(
+        let conflict = sc_storage::compat::new(
             StorageErrorKind::Conflict,
             "TEST.CONFLICT",
             "conflict",
@@ -196,19 +197,19 @@ mod tests {
         );
         let error = finish_result::<()>(Err(conflict), Ok(Terminal::Finished)).unwrap_err();
         assert_eq!(error.kind(), StorageErrorKind::Conflict);
-        assert!(error.clone().retry(&mut 0));
-        assert!(!error.clone().retry(&mut 4));
+        assert!(sc_storage::retry_conflict(&error, &mut 0));
+        assert!(!sc_storage::retry_conflict(&error, &mut 4));
     }
     #[test]
     fn failed_rollback_overrides_producer_refusal_and_cannot_be_retried() {
         use std::error::Error;
-        let failure = |kind, code| StorageError::new(kind, code, code, false, "inspect");
+        let failure = |kind, code| sc_storage::compat::new(kind, code, code, false, "inspect");
         let result: Result<(), _> = finish_result(
             Err(failure(StorageErrorKind::Other, "TEST.REFUSED")),
             Err(failure(StorageErrorKind::Conflict, "TEST.ROLLBACK")),
         );
         let error = result.unwrap_err();
-        assert_eq!(error.code(), "DBSQ.ROLLBACK_UNCERTAIN");
+        assert_eq!(error.adapter_code(), "DBSQ.ROLLBACK_UNCERTAIN");
         assert!(
             error
                 .source()
@@ -216,7 +217,7 @@ mod tests {
                 .to_string()
                 .contains("TEST.ROLLBACK")
         );
-        assert!(!error.clone().retry(&mut 0));
+        assert!(!sc_storage::retry_conflict(&error, &mut 0));
     }
     #[test]
     fn writer_ops_execute_rejects_unstored_row_before_transaction_statement_commit() {

@@ -3,7 +3,7 @@ use crate::{
     error::{prepare_error, writer_error},
 };
 use rusqlite::{Connection, params_from_iter};
-use sc_storage::StorageError;
+use sc_storage::compat::StorageError;
 
 pub(crate) fn execute_sql(
     connection: &Connection,
