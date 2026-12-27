@@ -26,7 +26,7 @@ Screens call operations through one port, `AppClient`. The package holds that po
 ## REQ-UI-0001: One npm package holds the client port, the three adapters and the fake
 
 **Status:** Proposed  
-**Version:** 1.1.0
+**Version:** 1.1.1
 **Last Updated:** 2026-12-27
 
 ### Requirement Statement
@@ -70,7 +70,7 @@ One port and three adapters let the same screens run unchanged as a browser page
 
 - `AppClient` has one method, `call<I, O>(op: string, input: I): Promise<Envelope<O>>`; the presentations are the browser, the Tauri window and the MCP App, and the factories are `httpClient`, `tauriClient` and `mcpClient`.
 - The package also exports the port `Host` and `fakeClient` for screen tests; both serve PRD-UI-06 and are checked by the criteria above.
-- Each factory takes its effect as an argument (`fetch`, Tauri `invoke`, ext-apps `App`), so the package's only dependency is `@synaptic-canvas/sc-error`, from which it imports only the type `ScError` (REQ-UI-0002); it imports no runtime value from any package. Amended 2026-12-27 (phase-m): this note formerly said the package has no runtime dependencies.
+- Each factory takes its effect as an argument (`fetch`, Tauri `invoke`, ext-apps `App`), so the package's only dependency is `@synaptic-canvas/sc-error`, from which it imports the type `ScError` and the guard `isScError` (REQ-UI-0002). `isEnvelope` accepts a failure only when `isScError(failure.error)` is true; a malformed failure takes the existing not-an-Envelope path. Amended 2026-12-27 (phase-m, ruling run-phase-m.48 (b), D76): this note formerly said the package imports only the type `ScError` and no runtime value.
 
 ### Test Strategy
 
