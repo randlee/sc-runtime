@@ -33,9 +33,11 @@ to the sc-error repository later.
 ## REQ-SEP-0001: Self-contained crate published as `sc-error-py` 0.2.0
 
 **Status:** Active  
-**Version:** 1.0.0  
+**Version:** 1.1.0  
 
 ### Requirement Statement
+
+Amended 2026-12-27 (phase-m, architect decision D47): the crate also depends on `serde_json` for `from_json`, because `sc-error` has no JSON parser.
 
 The crate lives in `crates/sc-error-py`. It depends on `sc-error` and `pyo3`
 and on nothing in sc-runtime.
@@ -44,6 +46,7 @@ and on nothing in sc-runtime.
 
 - The `crates/sc-error-py/Cargo.toml` manifest MUST declare a dependency on `sc-error` with the version requirement `>=0.2.0`.
 - The `crates/sc-error-py/Cargo.toml` manifest MUST declare a dependency on `pyo3`.
+- The `crates/sc-error-py/Cargo.toml` manifest MUST declare a dependency on `serde_json` with the version requirement `>=1`.
 - The crate MUST be published to crates.io under the name `sc-error-py` at version `0.2.0`.
 
 **MUST NOT statements:**
@@ -64,6 +67,7 @@ bound so later sc-error releases stay usable.
 **Acceptance Criteria:**
 
 - [ ] `cargo metadata` for `crates/sc-error-py` lists `sc-error` with requirement `>=0.2.0` and lists `pyo3`.
+- [ ] `cargo metadata` for `crates/sc-error-py` lists `serde_json` with requirement `>=1`.
 - [ ] `cargo metadata` for `crates/sc-error-py` lists no dependency whose package is a member of the sc-runtime workspace.
 - [ ] `cargo package -p sc-error-py` produces `sc-error-py-0.2.0.crate`.
 
@@ -73,6 +77,7 @@ bound so later sc-error releases stay usable.
 
 - [ANC-008](../plans/phase-m/anchors.json)
 - [ANC-011](../plans/phase-m/anchors.json)
+- [D47](../plans/phase-m/decisions.md)
 
 ---
 
