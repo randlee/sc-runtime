@@ -591,7 +591,7 @@ An error code is declared once with `sc_error::error_codes!` and crosses crates 
 
 ## REQ-CMD-0009: Remediation steps become sc-error/1 `hints`
 
-Amended 2026-12-27 (owner, phase-m, ANC-003; architect answers pyr 2026-12-27, reversible, reported to Rand): `suggested_action` is gone; remediation steps become the document's `hints`, in order. Amended again 2026-12-27 (architect answer 3 follow-through, pyr): `sc_observability_types` leaves the error path; remediation steps are plain hint strings declared on the sc-error code with `error_codes!`, carried into `ErrorDocument.hints` in order, so the `Remediation`/`RecoverableSteps` input statement is replaced. Amended 2026-12-27 (phase-m, architect decision D77): `error_codes!` accepts exactly one literal hint per row, so the row's hint comes first and hints added with `with_hint` follow in call order.
+Amended 2026-12-27 (owner, phase-m, ANC-003; architect answers pyr 2026-12-27, reversible, reported to Rand): `suggested_action` is gone; remediation steps become the document's `hints`, in order. Amended again 2026-12-27 (architect answer 3 follow-through, pyr): `sc_observability_types` leaves the error path; remediation steps are plain hint strings declared on the sc-error code with `error_codes!`, carried into `ErrorDocument.hints` in order, so the `Remediation`/`RecoverableSteps` input statement is replaced. Amended 2026-12-27 (phase-m, architect decision D77): `error_codes!` accepts exactly one literal hint per row, so hints added with `with_hint` come first in call order and the row's hint comes last.
 
 **Status:** Active
 **Version:** 2.2.0
@@ -601,7 +601,7 @@ Amended 2026-12-27 (owner, phase-m, ANC-003; architect answers pyr 2026-12-27, r
 
 **MUST statements:**
 
-- The `hints` of a failure's sc-error/1 document MUST list the hint declared on its code's `error_codes!` row first, followed by each hint added with `with_hint`, in call order.
+- The `hints` of a failure's sc-error/1 document MUST list each hint added with `with_hint`, in call order, followed by the hint declared on its code's `error_codes!` row.
 
 **MUST NOT statements:**
 
@@ -617,7 +617,7 @@ Amended 2026-12-27 (owner, phase-m, ANC-003; architect answers pyr 2026-12-27, r
 
 **Acceptance Criteria:**
 
-- [ ] A unit test declares a code with the hint `run my-app daemon start` in `error_codes!`, builds a failure of it with `.with_hint("retry")`, serialises the envelope, and asserts `error.hints` is `["run my-app daemon start", "retry"]`.
+- [ ] A unit test declares a code with the hint `retry` in `error_codes!`, builds a failure of it with `.with_hint("run my-app daemon start")`, serialises the envelope, and asserts `error.hints` is `["run my-app daemon start", "retry"]`.
 - [ ] `grep -rnE "Remediation|RecoverableSteps" crates/sc-command/src` finds no use on the failure path, and no type defined there is a remediation type.
 
 ### Related Documents
