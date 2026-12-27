@@ -19,6 +19,7 @@ scripts = []
 serde.workspace = true
 serde_json.workspace = true
 sc-command.workspace = true
+sc-error.workspace = true
 clap = { workspace = true, optional = true }
 schemars = { workspace = true, optional = true }
 utoipa = { workspace = true, optional = true }

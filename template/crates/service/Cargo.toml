@@ -39,6 +39,7 @@ tokio-util = { workspace = true, optional = true }
 sc-observability-types = { workspace = true, optional = true }
 {% endif %}
 sc-command.workspace = true
+sc-error.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]
