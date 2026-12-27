@@ -1,0 +1,34 @@
+# Phase-m plan (hexide-bd-planning, mode --lite). The plan itself lives in beads
+# under the phase epic; this file names the roles and inputs the tools read.
+phase = "m"
+epic = "run-phase-m"
+mode = "lite"
+team = "run"
+phase-lead = "run-lead"
+architect = "pyr"
+reviewer = "pyr"
+quality = "run-qa"
+integration_branch = "integrate/phase-m"
+base = "develop"
+base_commit = "f95b9ef63e3e47fade0cdfae3e7b7d2d28a198be"
+ceiling = "aggressive"
+final_mode = "conservative"
+intent = "docs/plans/phase-m/intent.md"
+anchors = "docs/plans/phase-m/anchors.json"
+
+# Review mode per wave (ANC-007; Rand 15 Dec): aggressive first, normal between, conservative last.
+[waves]
+1 = { title = "sc-command error path and sc-error/1 wire form; sc-storage; sc-invoke; sc-error-http; sc-error-cli", review = "aggressive" }
+2 = { title = "remaining crates (db-sqlite, db-sqlx, monty-invoke, sc-script, sc-config, sc-cron, sc-transport, sc-runtime, sc-runtime-desktop); sc-error-py", review = "normal" }
+3 = { title = "template, npm UI package, sc-error-ts, error-code docs, upgrade notes", review = "conservative" }
+
+# Level f = runl, n = runt, h = runs; apyr takes any level.
+[devs]
+f = "runl"
+n = "runt"
+h = "runs"
+x = "apyr"
+
+# Hot path (ADR-HXB-0002): the SQLite writer. Error-type changes there carry the
+# benchmark run (skill benchmark-run); storage crates return their generated enum
+# on the hot path and convert at the edge.
