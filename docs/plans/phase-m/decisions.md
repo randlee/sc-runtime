@@ -128,3 +128,7 @@ Option (b): `npm pack` packages/sc-error-ts at randlee/sc-error rev 02d2d76 (the
 - Rust: sc-error-http owns the only validator (`ErrorDocument` deserialization goes through it: schema == "sc-error/1", code pattern, severity enum, cause shape). sc_command::Envelope decoding uses it.
 - Python: sc-error-py depends on sc-error-http (workspace dependency, version 0.2.1) and calls that validator; its own valid_document/valid_code/valid_cause are deleted. REQ-SEP-0001 gains the dependency; the sc-error-py boundary manifest gains the edge. Still no sc-runtime dependency.
 - TypeScript: replaces the hand-written guard (amends D46 T1) with an ajv standalone guard generated at build time from schema/error-1.json. The generated module MUST import nothing at runtime (inline any ajv runtime helpers), so REQ-SET-0001's self-contained package holds; ajv stays a dev dependency. The build's stale check (REQ-SET-0003) covers the generated guard too. The dev-only ajv agreement test is no longer needed and is removed.
+
+## D77 — REQ-CMD-0009 hints: one row hint plus call-site hints (finding .41)
+
+sc-error-macros accepts exactly one literal hint per error_codes! row. REQ-CMD-0009's MUST and AC change: a failure's document `hints` lists the hint declared on its code's error_codes! row first, then each hint added with `Error::with_hint`, in call order. AC: a code declared with the hint `run my-app daemon start`, a failure built with `.with_hint("retry")`, envelope serialised, `error.hints` equals ["run my-app daemon start", "retry"].
