@@ -1,6 +1,5 @@
 #![cfg(test)]
 use super::*;
-use sc_storage::compat::AdapterError as _;
 use sc_storage::{Filter, Query, Reader, Transactional, Writer};
 use std::sync::atomic::AtomicBool;
 #[derive(Clone, Default)]
@@ -10,49 +9,42 @@ struct FaultStore {
 }
 #[async_trait::async_trait]
 impl Reader<Schedule> for FaultStore {
-    async fn get(&self, key: &[StorageValue]) -> Result<Option<Schedule>, StorageError> {
+    async fn get(&self, key: &[StorageValue]) -> Result<Option<Schedule>, Error> {
         self.inner.get(key).await
     }
-    async fn select(&self, query: &Query) -> Result<Vec<Schedule>, StorageError> {
+    async fn select(&self, query: &Query) -> Result<Vec<Schedule>, Error> {
         self.inner.select(query).await
     }
-    async fn count(&self, filter: &Filter) -> Result<u64, StorageError> {
+    async fn count(&self, filter: &Filter) -> Result<u64, Error> {
         self.inner.count(filter).await
     }
 }
 #[async_trait::async_trait]
 impl Writer<Schedule> for FaultStore {
-    async fn insert(&self, row: &Schedule) -> Result<Vec<StorageValue>, StorageError> {
+    async fn insert(&self, row: &Schedule) -> Result<Vec<StorageValue>, Error> {
         self.inner.insert(row).await
     }
-    async fn upsert(&self, row: &Schedule) -> Result<(), StorageError> {
+    async fn upsert(&self, row: &Schedule) -> Result<(), Error> {
         self.inner.upsert(row).await
     }
-    async fn delete(&self, key: &[StorageValue]) -> Result<bool, StorageError> {
+    async fn delete(&self, key: &[StorageValue]) -> Result<bool, Error> {
         self.inner.delete(key).await
     }
-    async fn delete_where(&self, filter: &Filter) -> Result<u64, StorageError> {
+    async fn delete_where(&self, filter: &Filter) -> Result<u64, Error> {
         self.inner.delete_where(filter).await
     }
 }
 #[async_trait::async_trait]
 impl Transactional for FaultStore {
     type Tx = <MemoryStorage as Transactional>::Tx;
-    async fn transaction<R: Send, F>(&self, producer: F) -> Result<R, StorageError>
+    async fn transaction<R: Send, F>(&self, producer: F) -> Result<R, Error>
     where
-        F: for<'t> FnMut(
-                &'t mut Self::Tx,
-            )
-                -> futures_util::future::BoxFuture<'t, Result<R, StorageError>>
+        F: for<'t> FnMut(&'t mut Self::Tx) -> futures_util::future::BoxFuture<'t, Result<R, Error>>
             + Send,
     {
         if self.fail_transaction.swap(false, Ordering::SeqCst) {
-            return Err(sc_storage::compat::new(
-                StorageErrorKind::Other,
-                "TEST.RESULT_WRITE",
+            return Err(sc_storage::codes::other(
                 "controlled result transaction failure",
-                false,
-                "test-only controlled failure",
             ));
         }
         self.inner.transaction(producer).await
@@ -67,7 +59,7 @@ async fn result_write_failure_still_delivers_original_success_and_failure() {
         for spec in ["ok", "fail"] {
             let id = cron.add(new(spec, spec)).await.unwrap();
             store.fail_transaction.store(true, Ordering::SeqCst);
-            assert!(matches!(cron.trigger(&id).await, Err(CronError::Storage(e)) if e.adapter_code() == "TEST.RESULT_WRITE"));
+            assert!(matches!(cron.trigger(&id).await, Err(error) if error.code().wire() == "STO.OTHER"));
             r.started.recv().await.unwrap(); let (seen, result) = r.results.recv().await.unwrap();
             assert_eq!(seen, id.0);
             if spec == "ok" { assert_eq!(result.unwrap(), vec![serde_json::json!({"ok": true})]); }
@@ -134,7 +126,11 @@ async fn scheduler_logs_completion_write_and_join_failures_and_keeps_running() {
             };
             assert_eq!(event.level, sc_observability_types::Level::Error);
             let error = event.fields["error"].as_str().unwrap();
-            assert!(error.contains(if spec == "release" { "TEST.RESULT_WRITE" } else { "controlled invoker panic" }));
+            assert!(error.contains(if spec == "release" {
+                "controlled result transaction failure"
+            } else {
+                "controlled invoker panic"
+            }));
             assert!(cron.list().await.unwrap()[0].last_run_at.is_none());
             cron.remove(&id).await.unwrap();
             cron.add(new("next", "ok")).await.unwrap();

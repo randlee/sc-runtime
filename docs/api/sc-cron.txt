@@ -1,30 +1,60 @@
 pub mod sc_cron
-pub enum sc_cron::CronError
-pub sc_cron::CronError::InvalidCron(alloc::string::String)
-pub sc_cron::CronError::Invoke(sc_error::error::Error)
+pub mod sc_cron::codes
+pub enum sc_cron::codes::CronError<'a>
+pub sc_cron::codes::CronError::InvalidCron
+pub sc_cron::codes::CronError::InvalidCron::expression: &'a str
+pub sc_cron::codes::CronError::LimitReached
+pub sc_cron::codes::CronError::LimitReached::limit: u64
+pub sc_cron::codes::CronError::NotFound
+pub sc_cron::codes::CronError::NotFound::id: i64
+impl<'a> sc_cron::codes::CronError<'a>
+pub const fn sc_cron::codes::CronError<'a>::code(&self) -> sc_error::row::Code
+pub fn sc_cron::codes::CronError<'a>::of(&'a sc_error::error::Error) -> core::option::Option<Self>
+impl<'a> core::convert::From<sc_cron::codes::CronError<'a>> for sc_error::error::Error
+pub fn sc_error::error::Error::from(sc_cron::codes::CronError<'a>) -> Self
+impl<'a> core::error::Error for sc_cron::codes::CronError<'a>
+impl<'a> core::fmt::Display for sc_cron::codes::CronError<'a>
+pub fn sc_cron::codes::CronError<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub const sc_cron::codes::ALL: &[sc_error::row::Code]
+pub const sc_cron::codes::CATALOG: sc_error::macros::Catalog
+pub const sc_cron::codes::CLASSES: &[sc_error::row::Class]
+pub const sc_cron::codes::CONFLICT: sc_error::row::Class
+pub const sc_cron::codes::INVALID_CRON: sc_error::row::Code
+pub const sc_cron::codes::INVALID_INPUT: sc_error::row::Class
+pub const sc_cron::codes::LIMIT_REACHED: sc_error::row::Code
+pub const sc_cron::codes::NOT_FOUND: sc_error::row::Code
+pub const sc_cron::codes::SCHEDULE_MISSING: sc_error::row::Class
+pub fn sc_cron::codes::invalid_cron(impl core::fmt::Display) -> sc_error::error::Error
+pub fn sc_cron::codes::limit_reached(u64) -> sc_error::error::Error
+pub fn sc_cron::codes::not_found(i64) -> sc_error::error::Error
+pub enum sc_cron::CronError<'a>
+pub sc_cron::CronError::InvalidCron
+pub sc_cron::CronError::InvalidCron::expression: &'a str
 pub sc_cron::CronError::LimitReached
 pub sc_cron::CronError::LimitReached::limit: u64
-pub sc_cron::CronError::NotFound(sc_cron::ScheduleId)
-pub sc_cron::CronError::Storage(sc_error::error::Error)
-impl core::convert::From<sc_error::error::Error> for sc_cron::CronError
-pub fn sc_cron::CronError::from(sc_error::error::Error) -> Self
-impl core::error::Error for sc_cron::CronError
-pub fn sc_cron::CronError::source(&self) -> core::option::Option<&(dyn core::error::Error + 'static)>
-impl core::fmt::Display for sc_cron::CronError
-pub fn sc_cron::CronError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub sc_cron::CronError::NotFound
+pub sc_cron::CronError::NotFound::id: i64
+impl<'a> sc_cron::codes::CronError<'a>
+pub const fn sc_cron::codes::CronError<'a>::code(&self) -> sc_error::row::Code
+pub fn sc_cron::codes::CronError<'a>::of(&'a sc_error::error::Error) -> core::option::Option<Self>
+impl<'a> core::convert::From<sc_cron::codes::CronError<'a>> for sc_error::error::Error
+pub fn sc_error::error::Error::from(sc_cron::codes::CronError<'a>) -> Self
+impl<'a> core::error::Error for sc_cron::codes::CronError<'a>
+impl<'a> core::fmt::Display for sc_cron::codes::CronError<'a>
+pub fn sc_cron::codes::CronError<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub enum sc_cron::LogLevel
 pub sc_cron::LogLevel::All
 pub sc_cron::LogLevel::Errors
 pub sc_cron::LogLevel::Off
 pub struct sc_cron::Cron<S>
 impl<S: sc_storage::asynchronous::Writer<sc_cron::Schedule> + sc_storage::asynchronous::Transactional + 'static> sc_cron::Cron<S>
-pub async fn sc_cron::Cron<S>::add(&self, sc_cron::NewSchedule) -> core::result::Result<sc_cron::ScheduleId, sc_cron::CronError>
-pub async fn sc_cron::Cron<S>::list(&self) -> core::result::Result<alloc::vec::Vec<sc_cron::Schedule>, sc_cron::CronError>
+pub async fn sc_cron::Cron<S>::add(&self, sc_cron::NewSchedule) -> core::result::Result<sc_cron::ScheduleId, sc_error::error::Error>
+pub async fn sc_cron::Cron<S>::list(&self) -> core::result::Result<alloc::vec::Vec<sc_cron::Schedule>, sc_error::error::Error>
 pub fn sc_cron::Cron<S>::new(S, alloc::rcs::arc::Arc<sc_invoke::invoker::Invokers>, alloc::rcs::arc::Arc<dyn sc_cron::CronApp>) -> Self
-pub async fn sc_cron::Cron<S>::remove(&self, &sc_cron::ScheduleId) -> core::result::Result<(), sc_cron::CronError>
-pub async fn sc_cron::Cron<S>::run(&self, tokio_util::sync::cancellation_token::CancellationToken) -> core::result::Result<(), sc_cron::CronError>
-pub async fn sc_cron::Cron<S>::set_enabled(&self, &sc_cron::ScheduleId, bool) -> core::result::Result<(), sc_cron::CronError>
-pub async fn sc_cron::Cron<S>::trigger(&self, &sc_cron::ScheduleId) -> core::result::Result<sc_invoke::Output, sc_cron::CronError>
+pub async fn sc_cron::Cron<S>::remove(&self, &sc_cron::ScheduleId) -> core::result::Result<(), sc_error::error::Error>
+pub async fn sc_cron::Cron<S>::run(&self, tokio_util::sync::cancellation_token::CancellationToken) -> core::result::Result<(), sc_error::error::Error>
+pub async fn sc_cron::Cron<S>::set_enabled(&self, &sc_cron::ScheduleId, bool) -> core::result::Result<(), sc_error::error::Error>
+pub async fn sc_cron::Cron<S>::trigger(&self, &sc_cron::ScheduleId) -> core::result::Result<sc_invoke::Output, sc_error::error::Error>
 pub fn sc_cron::Cron<S>::with_clock(self, alloc::rcs::arc::Arc<dyn sc_cron::Clock>) -> Self
 pub fn sc_cron::Cron<S>::with_log(self, sc_command::observability::SharedCanonicalLog, sc_cron::LogLevel) -> Self
 pub fn sc_cron::Cron<S>::with_max_schedules(self, core::num::nonzero::NonZeroU64) -> Self
@@ -33,7 +63,7 @@ pub fn sc_cron::Cron<S>::clone(&self) -> Self
 pub struct sc_cron::CronExpr(_, _)
 impl sc_cron::CronExpr
 pub fn sc_cron::CronExpr::as_str(&self) -> &str
-pub fn sc_cron::CronExpr::parse(&str) -> core::result::Result<Self, sc_cron::CronError>
+pub fn sc_cron::CronExpr::parse(&str) -> core::result::Result<Self, sc_error::error::Error>
 impl serde_core::ser::Serialize for sc_cron::CronExpr
 pub fn sc_cron::CronExpr::serialize<S: serde_core::ser::Serializer>(&self, S) -> core::result::Result<<S as serde_core::ser::Serializer>::Ok, <S as serde_core::ser::Serializer>::Error>
 impl<'de> serde_core::de::Deserialize<'de> for sc_cron::CronExpr
