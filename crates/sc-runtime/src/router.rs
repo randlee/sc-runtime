@@ -639,6 +639,17 @@ mod tests {
     use crate::constants::HANG_GUARD;
     use sc_transport::HANDLER_TIMEOUT;
 
+    // D46/C1: the router and transport share the command status classes.
+    #[test]
+    fn shared_class_descriptions_match_command() {
+        let conflicts = sc_error::conflicting_classes(&[
+            command_codes::CATALOG,
+            compatibility_codes::CATALOG,
+            sc_transport::codes::CATALOG,
+        ]);
+        assert!(conflicts.is_empty(), "conflicting classes: {conflicts:?}");
+    }
+
     fn blocked_route() -> (axum::Router, oneshot::Receiver<()>, oneshot::Sender<()>) {
         let (entered, started) = oneshot::channel();
         let (release, released) = oneshot::channel();
