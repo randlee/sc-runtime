@@ -22,6 +22,11 @@ mod asynchronous;
 mod engine;
 mod value;
 
+/// Shared invocation codes used by Monty callers.
+pub mod codes {
+    pub use sc_invoke::codes::{CANCELLED, TIMED_OUT};
+}
+
 /// Per-call context handed to every host function (REQ-MINV-0006).
 pub struct HostCtx<'a> {
     pub env: &'a Env,
@@ -125,24 +130,20 @@ fn source(spec: &Value) -> Result<&str, Error> {
         .filter(|source| !source.is_empty())
         .ok_or_else(|| crate::invalid_spec("monty spec requires non-empty source"))
 }
-fn bounded(message: &str, prefix: usize) -> &str {
-    &message[..message.floor_char_boundary(4096_usize.saturating_sub(prefix))]
-}
 fn invalid_spec(message: impl AsRef<str>) -> Error {
-    sc_invoke::codes::invalid_spec(bounded(message.as_ref(), "invalid job spec: ".len()))
+    sc_invoke::bound_error(sc_invoke::codes::invalid_spec(message.as_ref()))
 }
 fn panicked(message: impl AsRef<str>) -> Error {
-    sc_invoke::codes::panicked(bounded(message.as_ref(), "script panicked: ".len()))
+    sc_invoke::bound_error(sc_invoke::codes::panicked(message.as_ref()))
 }
 fn timed_out(message: impl AsRef<str>) -> Error {
-    sc_invoke::codes::timed_out(bounded(message.as_ref(), 0))
+    sc_invoke::bound_error(sc_invoke::codes::timed_out(message.as_ref()))
 }
 fn cancelled(message: impl AsRef<str>) -> Error {
-    sc_invoke::codes::cancelled(bounded(message.as_ref(), 0))
+    sc_invoke::bound_error(sc_invoke::codes::cancelled(message.as_ref()))
 }
 fn bad_output(item: usize, message: impl AsRef<str>) -> Error {
-    let prefix = format!("output line {item} is not usable: ");
-    sc_invoke::codes::bad_output(item, bounded(message.as_ref(), prefix.len()))
+    sc_invoke::bound_error(sc_invoke::codes::bad_output(item, message.as_ref()))
 }
 
 #[cfg(test)]

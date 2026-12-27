@@ -21,11 +21,8 @@ struct PythonSpec {
     cwd: Option<String>,
     interpreter: Option<String>,
 }
-fn cap(text: &str, prefix: usize) -> &str {
-    &text[..text.floor_char_boundary(4096_usize.saturating_sub(prefix))]
-}
 fn invalid(message: impl AsRef<str>) -> sc_error::Error {
-    codes::invalid_spec(cap(message.as_ref(), "invalid job spec: ".len()))
+    crate::bound_error(codes::invalid_spec(message.as_ref()))
 }
 pub(crate) fn process(spec: &Value) -> Result<ProcessSpec, sc_error::Error> {
     validate(ProcessSpec::deserialize(spec).map_err(|e| invalid(e.to_string()))?)
@@ -128,14 +125,14 @@ async fn execute_with<S: Supervisor>(
         .await
         .map_err(spawn_failed)?;
     let status = captured.outcome.map_err(|(kind, message)| match kind {
-        StopReason::TimedOut => codes::timed_out(cap(&message, 0)),
-        StopReason::Cancelled => codes::cancelled(cap(&message, 0)),
+        StopReason::TimedOut => crate::bound_error(codes::timed_out(&message)),
+        StopReason::Cancelled => crate::bound_error(codes::cancelled(&message)),
     })?;
     if !status.success() {
         let stderr = String::from_utf8_lossy(&captured.stderr.bytes);
         return Err(match status.code() {
-            Some(code) => codes::exited(i64::from(code), cap(&stderr, 0)),
-            None => codes::killed(cap(&stderr, 0)),
+            Some(code) => crate::bound_error(codes::exited(i64::from(code), &stderr)),
+            None => crate::bound_error(codes::killed(&stderr)),
         });
     }
     if captured.stdout.truncated {
@@ -151,7 +148,7 @@ async fn execute_with<S: Supervisor>(
 }
 fn spawn_failed(error: std::io::Error) -> sc_error::Error {
     let message = error.to_string();
-    codes::spawn_failed(cap(&message, "the process could not be started: ".len()))
+    crate::bound_error(codes::spawn_failed(&message))
 }
 fn output(stdout: &[u8]) -> Result<Output, sc_error::Error> {
     stdout

@@ -130,5 +130,6 @@ impl sc_invoke::Invoker for sc_invoke::PythonInvoker
 pub fn sc_invoke::PythonInvoker::invoke<'life0, 'life1, 'life2, 'life3, 'async_trait>(&'life0 self, &'life1 sc_invoke::Job, &'life2 serde_json::value::Value, &'life3 sc_invoke::Env, tokio_util::sync::cancellation_token::CancellationToken) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<sc_invoke::Output, sc_error::error::Error>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait, 'life2: 'async_trait, 'life3: 'async_trait
 pub fn sc_invoke::PythonInvoker::kind(&self) -> sc_invoke::JobKind
 pub fn sc_invoke::PythonInvoker::validate(&self, &serde_json::value::Value) -> core::result::Result<(), sc_error::error::Error>
+pub fn sc_invoke::bound_error(sc_error::error::Error) -> sc_error::error::Error
 pub type sc_invoke::Env = alloc::collections::btree::map::BTreeMap<alloc::string::String, alloc::string::String>
 pub type sc_invoke::Output = alloc::vec::Vec<serde_json::value::Value>

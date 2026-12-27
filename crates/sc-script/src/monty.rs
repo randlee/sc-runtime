@@ -137,7 +137,7 @@ impl MontyRunner {
             result = &mut invocation => result,
         };
         result.map_err(|error| {
-            if error.code().wire() == "INVOKE.CANCELLED" && self.closed.is_cancelled() {
+            if error.code() == monty_invoke::codes::CANCELLED && self.closed.is_cancelled() {
                 ScriptError::ShutDown
             } else {
                 script_error(error)
@@ -147,9 +147,9 @@ impl MontyRunner {
 }
 
 fn script_error(error: Error) -> ScriptError {
-    if error.code().wire() == "INVOKE.TIMED_OUT" {
+    if error.code() == monty_invoke::codes::TIMED_OUT {
         ScriptError::Timeout
-    } else if error.code().wire() == "INVOKE.CANCELLED" {
+    } else if error.code() == monty_invoke::codes::CANCELLED {
         ScriptError::Cancelled
     } else {
         ScriptError::Script {
