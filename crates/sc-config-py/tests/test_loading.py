@@ -152,8 +152,8 @@ class LoadingTests(unittest.TestCase):
         path = self.file("user/p.yaml", "bad: true")
         result = self.standard(home=path.parent, accepts={"p": [["allowed"]]})
         self.assertIs(result["ok"], False)
-        self.assertEqual(result["error"]["code"], "CFG.UNKNOWN_KEY")
-        self.assertIn("bad", result["error"]["message"])
+        self.assertEqual(result["error"].code, "CFG.UNKNOWN_KEY")
+        self.assertIn("bad", result["error"].message)
 
     def test_standard_defaults_supply_values_below_files(self):
         path = self.file("user/p.json", '{"x":2}')
@@ -236,7 +236,7 @@ class LoadingTests(unittest.TestCase):
             with self.subTest(load=load):
                 result = load({"SC_TEST_VALUE": invalid})
                 self.assertIs(result["ok"], False)
-                self.assertEqual(result["error"]["code"], "CFG.NON_UNICODE")
+                self.assertEqual(result["error"].code, "CFG.NON_UNICODE")
 
     @unittest.skipUnless(os.name == "posix", "Unix filesystem surrogate escapes")
     def test_explicit_non_unicode_nonmatching_value_is_ignored(self):
@@ -261,7 +261,7 @@ class LoadingTests(unittest.TestCase):
                 self.standard(environment=None, env_prefixes=["SC_TEST_"]),
             ):
                 self.assertIs(result["ok"], False)
-                self.assertEqual(result["error"]["code"], "CFG.NON_UNICODE")
+                self.assertEqual(result["error"].code, "CFG.NON_UNICODE")
 
     def test_files_defaults_round_trip_stdlib_json_and_copy_inputs(self):
         supplied = {

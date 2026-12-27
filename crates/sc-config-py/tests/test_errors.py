@@ -1,5 +1,6 @@
 """Configuration failures use generic core code, Display and recovery strings."""
 
+import json
 from pathlib import Path
 import tempfile
 import unittest
@@ -17,12 +18,20 @@ class ErrorTests(unittest.TestCase):
         self.assertIs(type(result), dict)
         self.assertIs(result["ok"], False)
         error = result["error"]
-        self.assertIs(type(error), dict)
-        self.assertEqual(error["code"], code)
-        self.assertIn(fault, error["message"])
-        self.assertIsInstance(error["recovery"], str)
-        self.assertTrue(error["recovery"])
-        self.assertNotIn("kind", error)
+        # REQ-CFGPY-0001, REQ-CFGPY-0002
+        self.assertEqual(type(error).__name__, "ScError")
+        document = json.loads(error.to_json())
+        for key in ("code", "class", "severity", "message", "details", "hints"):
+            self.assertEqual(
+                getattr(error, "class_" if key == "class" else key), document[key]
+            )
+        with self.assertRaises(AttributeError):
+            error.code = "OTHER"
+        self.assertEqual(error.code, code)
+        self.assertIn(fault, error.message)
+        self.assertIsInstance(error.hints, list)
+        self.assertTrue(error.hints)
+        self.assertFalse(hasattr(error, "kind"))
         return error
 
     def test_missing_required_file_and_optional_file(self):
@@ -32,7 +41,7 @@ class ErrorTests(unittest.TestCase):
             "CFG.MISSING_DEFAULT",
             str(path),
         )
-        self.assertEqual(error["recovery"], "Create that file and load again.")
+        self.assertEqual(error.hints, ["Create that file and load again."])
         self.assertEqual(
             sc_config.load_files([(path, True)], environment={})["value"], {}
         )
@@ -62,12 +71,12 @@ class ErrorTests(unittest.TestCase):
             "CFG.AMBIGUOUS_FILE",
             str(paths[0]),
         )
-        self.assertIn(str(paths[1]), error["message"])
+        self.assertIn(str(paths[1]), error.message)
 
     def test_invalid_family_is_a_configuration_failure(self):
         self.error(
             sc_config.load_standard("bad/name", [], environment={}),
-            "APP.INVALID_NAME",
+            "CONFIG.INVALID_NAME",
             "bad/name",
         )
 

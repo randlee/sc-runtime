@@ -38,7 +38,7 @@ fn precedence_is_push_order() {
 struct Fixed(Option<Layer>);
 
 impl LayerSource for Fixed {
-    fn load(&self, _base: &Value) -> Result<Option<Layer>, ConfigError> {
+    fn load(&self, _base: &Value) -> Result<Option<Layer>, sc_error::Error> {
         Ok(self.0.clone())
     }
 }
@@ -69,13 +69,13 @@ struct Counting {
 }
 
 impl LayerSource for Counting {
-    fn load(&self, _base: &Value) -> Result<Option<Layer>, ConfigError> {
+    fn load(&self, _base: &Value) -> Result<Option<Layer>, sc_error::Error> {
         self.calls.fetch_add(1, Ordering::SeqCst);
         if self.fail {
-            Err(ConfigError::SourceFailed {
-                origin: Source::custom("count", "n"),
-                message: "boom".to_owned(),
-            })
+            Err(sc_config::codes::source_failed(
+                Source::custom("count", "n"),
+                "boom",
+            ))
         } else {
             Ok(None)
         }
@@ -96,7 +96,7 @@ fn the_first_error_is_returned_and_later_sources_are_not_called() {
             fail: false,
         });
     let error = layers.load::<Value>().unwrap_err();
-    assert_eq!(error.code(), "CFG.SOURCE");
+    assert_eq!(error.code().wire(), "CFG.SOURCE");
     let text = error.to_string();
     assert!(text.contains("count n"), "{text}");
     assert!(text.contains("boom"), "{text}");
@@ -107,7 +107,7 @@ fn the_first_error_is_returned_and_later_sources_are_not_called() {
 struct SeesBase(Arc<Mutex<Option<Value>>>);
 
 impl LayerSource for SeesBase {
-    fn load(&self, base: &Value) -> Result<Option<Layer>, ConfigError> {
+    fn load(&self, base: &Value) -> Result<Option<Layer>, sc_error::Error> {
         *self.0.lock().unwrap() = Some(base.clone());
         Ok(None)
     }
@@ -169,15 +169,18 @@ fn deserialize_error_lists_files_and_variables_from_the_sources() {
         dir.path().to_path_buf(),
         environment(&[("MY_APP__NAME", "n")]),
     );
-    match loader.load::<Defaulted>().unwrap_err() {
-        ConfigError::Deserialize {
-            files, variables, ..
-        } => {
-            assert_eq!(files, vec![dir.path().join("default.json")]);
-            assert_eq!(variables, vec!["MY_APP__NAME".to_owned()]);
-        }
-        other => panic!("unexpected {other}"),
-    }
+    let error = loader.load::<Defaulted>().unwrap_err();
+    assert!(matches!(
+        ConfigError::of(&error),
+        Some(ConfigError::Deserialize { .. })
+    ));
+    let files: Vec<std::path::PathBuf> = support::detail_list(&error, "files")
+        .into_iter()
+        .map(Into::into)
+        .collect();
+    let variables = support::detail_list(&error, "variables");
+    assert_eq!(files, vec![dir.path().join("default.json")]);
+    assert_eq!(variables, vec!["MY_APP__NAME".to_owned()]);
 }
 
 #[test]
@@ -185,10 +188,13 @@ fn overridden_env_variable_is_still_listed_in_deserialize_variables() {
     let layers = Layers::new()
         .push(EnvSource::new("APP__", environment(&[("APP__PORT", "7")])))
         .push(val(json!({"port": "invalid"})));
-    match layers.load::<Defaulted>().unwrap_err() {
-        ConfigError::Deserialize { variables, .. } => assert_eq!(variables, ["APP__PORT"]),
-        other => panic!("unexpected {other}"),
-    }
+    let error = layers.load::<Defaulted>().unwrap_err();
+    assert!(matches!(
+        ConfigError::of(&error),
+        Some(ConfigError::Deserialize { .. })
+    ));
+    let variables = support::detail_list(&error, "variables");
+    assert_eq!(variables, ["APP__PORT"]);
 }
 
 #[test]
@@ -202,12 +208,13 @@ fn alias_and_prefixed_variables_are_listed_in_application_order() {
         ]),
     )
     .alias("ALT_PORT", ["port"]);
-    match Layers::new().push(source).load::<Defaulted>().unwrap_err() {
-        ConfigError::Deserialize { variables, .. } => {
-            assert_eq!(variables, ["APP__NAME", "APP__PORT", "ALT_PORT"]);
-        }
-        other => panic!("unexpected {other}"),
-    }
+    let error = Layers::new().push(source).load::<Defaulted>().unwrap_err();
+    assert!(matches!(
+        ConfigError::of(&error),
+        Some(ConfigError::Deserialize { .. })
+    ));
+    let variables = support::detail_list(&error, "variables");
+    assert_eq!(variables, ["APP__NAME", "APP__PORT", "ALT_PORT"]);
 }
 
 // Provenance (REQ-CFG-0007).
@@ -276,8 +283,10 @@ fn a_required_file_that_is_absent_is_missing_default() {
         .push(FileSource::new(&path))
         .load::<Value>()
         .unwrap_err();
-    match error {
-        ConfigError::MissingDefault { path: reported } => assert_eq!(reported, path),
+    match sc_config::ConfigError::of(&error).unwrap() {
+        ConfigError::MissingDefault { path: reported } => {
+            assert_eq!(reported, path.to_string_lossy())
+        }
         other => panic!("unexpected {other}"),
     }
 }
@@ -307,8 +316,8 @@ fn layered_exports_are_usable_from_outside_the_crate() {
     assert_ne!(Slot::User, Slot::Flags);
 
     let error = ConfigError::UnknownKey {
-        path: "a.json".into(),
-        key: "b".to_owned(),
+        path: "a.json",
+        key: "b",
     };
     let named = match error {
         ConfigError::UnknownKey { .. } => "unknown key",

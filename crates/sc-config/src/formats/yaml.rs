@@ -6,10 +6,9 @@ use std::path::Path;
 use serde_json::{Map, Value};
 use serde_saphyr::granit_parser::{Event, Parser, ScalarStyle, Tag};
 
-use crate::ConfigError;
 use crate::constants::{MAX_NESTING_DEPTH, MAX_YAML_ALIASES};
 
-pub(super) fn parse(path: &Path, bytes: &[u8]) -> Result<Value, ConfigError> {
+pub(super) fn parse(path: &Path, bytes: &[u8]) -> Result<Value, sc_error::Error> {
     let input = super::text(path, bytes)?;
     let mut budget = serde_saphyr::Budget::default();
     budget.max_aliases = MAX_YAML_ALIASES;
@@ -66,7 +65,7 @@ fn convert(
     input: &str,
     budget: &serde_saphyr::Budget,
     report: &serde_saphyr::budget::BudgetReport,
-) -> Result<Value, ConfigError> {
+) -> Result<Value, sc_error::Error> {
     let mut frames: Vec<(usize, Frame)> = Vec::new();
     let mut anchors: BTreeMap<usize, Anchor> = BTreeMap::new();
     let mut root = None;
@@ -336,11 +335,12 @@ fn usage(value: &Value) -> (usize, usize, usize) {
     (depth, nodes, bytes)
 }
 
-fn scan_error(path: &Path, error: serde_saphyr::granit_parser::ScanError) -> ConfigError {
+fn scan_error(path: &Path, error: serde_saphyr::granit_parser::ScanError) -> sc_error::Error {
     super::failure(
         path,
         error.marker().line(),
         error.marker().col() + 1,
         error.to_string(),
     )
+    .with_source(error)
 }

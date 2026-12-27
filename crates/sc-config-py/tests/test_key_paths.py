@@ -39,9 +39,9 @@ class KeyPathTests(unittest.TestCase):
             with self.subTest(mode=mode):
                 result, variable, _ = self.load_path(mode, 65)
                 self.assertFalse(result["ok"])
-                self.assertEqual(result["error"]["code"], "CFG.OVERRIDE")
-                self.assertIn(variable, result["error"]["message"])
-                self.assertIn("64", result["error"]["message"])
+                self.assertEqual(result["error"].code, "CFG.OVERRIDE")
+                self.assertIn(variable, result["error"].message)
+                self.assertIn("64", result["error"].message)
 
     def test_absent_long_alias_is_not_applied(self):
         result = sc_config.load_standard(

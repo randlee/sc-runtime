@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use sc_config::{AppName, ConfigError, Loader};
+use sc_config::{AppName, Loader};
 use serde_json::Value;
 
 static TEMP_COUNTER: AtomicU64 = AtomicU64::new(0);
@@ -50,7 +50,7 @@ pub fn environment(pairs: &[(&str, &str)]) -> Vec<(OsString, OsString)> {
         .collect()
 }
 
-pub fn load_value(dir: &Path, app: &str, pairs: &[(&str, &str)]) -> Result<Value, ConfigError> {
+pub fn load_value(dir: &Path, app: &str, pairs: &[(&str, &str)]) -> Result<Value, sc_error::Error> {
     Loader::new(
         AppName::new(app).unwrap(),
         dir.to_path_buf(),
@@ -69,4 +69,10 @@ pub fn snapshot(dir: &Path) -> Vec<(String, Vec<u8>)> {
     }
     entries.sort();
     entries
+}
+
+// REQ-CFG-0004: lists remain ordered on the public wire document.
+pub fn detail_list(error: &sc_error::Error, name: &str) -> Vec<String> {
+    let document: serde_json::Value = serde_json::from_str(&error.to_json()).unwrap();
+    serde_json::from_value(document["details"][name].clone()).unwrap()
 }
