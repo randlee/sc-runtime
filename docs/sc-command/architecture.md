@@ -27,7 +27,7 @@ handler.
 |---|---|---|
 | `Envelope<T>` | default | `{version, ok, data, error}`; version string `"1"` on constructors |
 | `ErrorDocument` (from `sc-error-http`) | default | the failure value: the sc-error/1 document, parsed or built from `sc_error::Error` (ADR-CMD-0004) |
-| `Envelope::into_result` | default | `Result<T, ErrorDocument>` from an envelope |
+| `Envelope::into_result` | default | `Result<T, Box<ErrorDocument>>` from an envelope (D72) |
 | `From<Result<T, sc_error::Error>> for Envelope<T>` | default | `.into()` in handlers |
 | `impl IntoResponse for Envelope<T>` | `server` | REST edge |
 | `IntoMcp::into_mcp` | `server` | MCP edge; sealed; static dispatch only |

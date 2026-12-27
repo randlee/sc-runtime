@@ -3559,7 +3559,7 @@ comments and spacing are never a reason to split a file or to strip comments.
 ## NFR-RUN-0009: Library errors are values
 
 **Status:** Active
-**Version:** 0.7.0
+**Version:** 0.8.0
 **Last Updated:** 2026-12-27
 
 ### Requirement Statement
@@ -3649,9 +3649,9 @@ A public API MUST NOT return an opaque error type such as `anyhow::Error` or
 Recorded exception: a signature dictated by a third-party trait or macro
 contract keeps the types that contract requires. There are two.
 A third recorded exception is a function that parses the sc-error/1 wire
-form: `sc_command::Envelope::into_result` returns `Result<T, ErrorDocument>`,
+form: `sc_command::Envelope::into_result` returns `Result<T, Box<ErrorDocument>>`,
 because a client cannot rebuild an `sc_error::Error` from a document
-(sc-error 0.2.0 has no `Deserialize`; D10,
+(sc-error 0.2.0 has no `Deserialize`; D10, D72,
 [NFR-CMD-0012](sc-command/requirements.md)).
 `sc_command::IntoMcp::into_mcp` returns
 `Result<CallToolResult, McpError>`, where `McpError` is `rmcp`'s error type,
