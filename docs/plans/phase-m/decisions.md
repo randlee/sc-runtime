@@ -45,3 +45,9 @@ Decided by pyr (hexide-bd-architect, run) on 2026-12-27 under the locked anchors
 - D30: a Proposed record listed on a track binds that track's work this phase (unlike Deprecated/Deferred, D6).
 - D31: sc-runtime needs no sc-error-http dependency (D12 stands); NFR-RT-0003 is correct without it.
 - D32: REQ-CFG-0003, REQ-CFG-0005, REQ-CFG-0006 and REQ-STO-0104 are split by concern as proposed in pass 2 (next free ids), per the standing Raptor/Jev rule. sc-script's failure code is the SCRIPT.* row of the `Script` variant of ScriptError (REQ-SCR-0019). The lock in ADR-TRN-0006 uses std `File::try_lock`; no new dependency.
+
+## Pass 3
+
+- D28 stands: sc-runtime-db-sqlite declares no error_codes! enum; ADR-RUN-0012 point 5 and the db-sqlite plan item are corrected to sc-storage codes.
+- D33: one pull-request workflow, `.github/workflows/sc-error-ext.yml`, runs each extension module's tests from its own folder (the modules are outside the sc-runtime workspace, D7); each ext track owns its job in it. REQ-SEH/SEC/SEP/SET-0004 state it.
+- D34: REQ-RUN-0375's `boundaries/` row covers workspace members of the REQ-RUN-0001 table only (D7).

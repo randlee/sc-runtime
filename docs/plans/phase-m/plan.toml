@@ -53,8 +53,8 @@ x = "apyr"
 id = "ext-http"
 wave = 1
 module = "sc-error-http"
-paths = ["crates/sc-error-http/**", "docs/sc-error-http/**"]
-items = ["class -> HTTP status table, caller-supplied with defaults (REQ-SEH-0002; replaces sc-command ErrorKind::http_status, crates/sc-command/src/error.rs:61-69)", "sc-error/1 response body", "ErrorDocument serde type (REQ-SEH-0005)", "optional axum IntoResponse behind a feature", "own workspace, tests, README, MIT metadata; records moved from docs/sc-error-http/ into the module docs/ (D7)"]
+paths = ["crates/sc-error-http/**", "docs/sc-error-http/**", ".github/workflows/sc-error-ext.yml"]
+items = ["class -> HTTP status table, caller-supplied with defaults (REQ-SEH-0002; replaces sc-command ErrorKind::http_status, crates/sc-command/src/error.rs:61-69)", "sc-error/1 response body", "ErrorDocument serde type (REQ-SEH-0005)", "optional axum IntoResponse behind a feature", "own workspace, tests, README, MIT metadata; records moved from docs/sc-error-http/ into the module docs/ (D7)", "pull-request workflow .github/workflows/sc-error-ext.yml runs this module's tests from its own folder (D33)"]
 records = ["REQ-SEH-0001..0006", "REQ-CMD-0022", "REQ-RUN-0005", "REQ-RUN-0355", "REQ-RUN-0394..0396", "REQ-RUN-0702", "REQ-RT-0011", "REQ-RT-0027"]
 depends = []
 
@@ -62,8 +62,8 @@ depends = []
 id = "ext-cli"
 wave = 1
 module = "sc-error-cli"
-paths = ["crates/sc-error-cli/**", "docs/sc-error-cli/**"]
-items = ["class -> exit code table (REQ-SEC-0002; replaces template cli exit codes, template/crates/cli/src/lib.rs:332-393, 96, 107, 513)", "stderr text (message, hints) and --json sc-error/1 rendering (REQ-SEC-0003)", "own workspace, tests, README, MIT metadata; records moved into the module docs/ (D7)"]
+paths = ["crates/sc-error-cli/**", "docs/sc-error-cli/**", ".github/workflows/sc-error-ext.yml"]
+items = ["class -> exit code table (REQ-SEC-0002; replaces template cli exit codes, template/crates/cli/src/lib.rs:332-393, 96, 107, 513)", "stderr text (message, hints) and --json sc-error/1 rendering (REQ-SEC-0003)", "own workspace, tests, README, MIT metadata; records moved into the module docs/ (D7)", "pull-request workflow .github/workflows/sc-error-ext.yml runs this module's tests from its own folder (D33)"]
 records = ["REQ-SEC-0001..0004", "REQ-RUN-0709", "REQ-RUN-0354", "REQ-RUN-0355", "REQ-RUN-0369", "REQ-RUN-0394..0396", "REQ-RUN-0702"]
 depends = []
 
@@ -71,8 +71,8 @@ depends = []
 id = "ext-py"
 wave = 1  # no dependency: earliest wave (skeleton step g); ANC-007 names no wave for extensions
 module = "sc-error-py"
-paths = ["crates/sc-error-py/**", "docs/sc-error-py/**"]
-items = ["pyo3 frozen ScError value class (code, class_, severity, message, details, hints; REQ-SEP-0002; D3)", "library failures returned as values, not raised (REQ-SEP-0003)", "own workspace, tests, README, MIT metadata; records moved into the module docs/ (D7)"]
+paths = ["crates/sc-error-py/**", "docs/sc-error-py/**", ".github/workflows/sc-error-ext.yml"]
+items = ["pyo3 frozen ScError value class (code, class_, severity, message, details, hints; REQ-SEP-0002; D3)", "library failures returned as values, not raised (REQ-SEP-0003)", "own workspace, tests, README, MIT metadata; records moved into the module docs/ (D7)", "pull-request workflow .github/workflows/sc-error-ext.yml runs this module's tests from its own folder (D33)"]
 records = ["REQ-SEP-0001..0004", "NFR-RUN-0003", "NFR-RUN-0205", "NFR-RUN-0009", "REQ-RUN-0005", "REQ-RUN-0394..0396", "REQ-SCR-0007", "REQ-SCR-0016"]
 depends = []
 
@@ -80,9 +80,9 @@ depends = []
 id = "ext-ts"
 wave = 1  # no dependency: earliest wave (skeleton step g); ANC-007 names no wave for extensions
 module = "sc-error-ts"
-paths = ["packages/sc-error-ts/**"]
-items = ["ScError type generated from sc-error schema/error-1.json with json-schema-to-typescript (REQ-SET-0002; D15)", "type guard for ScError (REQ-SET-0002)", "build check fails on a stale generated type (REQ-SET-0003)", "own tests and README; npm package @synaptic-canvas/sc-error 0.2.0, no sc-runtime dependency (REQ-SET-0001); records moved into the module docs/ (D7)"]
-records = ["REQ-SET-0001..0004", "NFR-RUN-0003", "NFR-RUN-0204", "REQ-RUN-0335", "REQ-RUN-0395"]
+paths = ["packages/sc-error-ts/**", ".github/workflows/sc-error-ext.yml"]
+items = ["ScError type generated from sc-error schema/error-1.json with json-schema-to-typescript (REQ-SET-0002; D15)", "type guard for ScError (REQ-SET-0002)", "build check fails on a stale generated type (REQ-SET-0003)", "own tests and README; npm package @synaptic-canvas/sc-error 0.2.0, no sc-runtime dependency (REQ-SET-0001); records moved into the module docs/ (D7)", "pull-request workflow .github/workflows/sc-error-ext.yml runs this module's tests from its own folder (D33)", "MIT licence in package.json (REQ-RUN-0396)"]
+records = ["REQ-SET-0001..0004", "NFR-RUN-0003", "NFR-RUN-0204", "REQ-RUN-0335", "REQ-RUN-0395", "REQ-RUN-0396"]
 depends = []
 
 # Wave 1: lowest layer and the wire path.
@@ -100,7 +100,7 @@ id = "sc-storage"
 wave = 1
 module = "sc-storage"
 paths = ["crates/sc-storage/**", "docs/sc-storage/**", "boundaries/sc-storage/**", "docs/api/sc-storage.txt"]
-items = ["public-api snapshot docs/api/sc-storage.txt updated with the error type change (CI public-api; D22)", "StorageError/StorageErrorKind -> error_codes! enum (error.rs:10,31); record attribute per REQ-STO-0106 (D21)", "retryable() stays on the generated enum: true for conflict and pool deadline (REQ-STO-0104, REQ-DBSX-0007; D9; error.rs:88-95)", "conformance expects the Conflict code (conformance.rs:134)", "adapters return sc_error::Error through ? (REQ-STO-0004; D8)"]
+items = ["public-api snapshot docs/api/sc-storage.txt updated with the error type change (CI public-api; D22)", "StorageError/StorageErrorKind -> error_codes! enum (error.rs:10,31); record attribute on the error_codes! call per REQ-STO-0108 (D21)", "retryable() stays on the generated enum: true for conflict and pool deadline (REQ-STO-0004, REQ-STO-0113, REQ-DBSX-0007; D9; error.rs:88-95)", "conformance expects the Conflict code (conformance.rs:134)", "adapters return sc_error::Error through ? (REQ-STO-0004; D8)"]
 records = ["REQ-STO-0004", "REQ-STO-0006", "REQ-STO-0104", "REQ-STO-0109..0113", "REQ-STO-0106", "REQ-STO-0108", "ADR-RUN-0012", "ADR-RUN-0023", "ADR-RUN-0026", "REQ-RUN-0381", "REQ-RUN-0383", "REQ-RUN-0394..0396", "REQ-RUN-0708"]
 depends = []
 
@@ -119,7 +119,7 @@ id = "db-sqlite"
 wave = 2
 module = "sc-runtime-db-sqlite"
 paths = ["crates/sc-runtime-db-sqlite/**", "docs/sc-runtime-db-sqlite/**", "boundaries/sc-runtime-db-sqlite/**", "docs/api/sc-runtime-db-sqlite.txt"]
-items = ["public-api snapshot docs/api/sc-runtime-db-sqlite.txt updated with the error type change (CI public-api; D22)", "SqliteWriterError is the crate's one error_codes! enum with DBSQ.* codes (ADR-RUN-0012; constants.rs:2-9; error.rs:33-152); ReadLaneError folded in (read_lane_error.rs:7); fallible public fns return sc_error::Error (REQ-DBSQ-0028)", "HOT PATH: writer path error type change carries the benchmark run (skill benchmark-run)", "atm-core difference list updated for the writer error change (REQ-DBSQ-0023)", "transaction rerun via sc-storage retry (ports/body.rs:121)", "stays unpublished (REQ-RUN-0706; D18)"]
+items = ["public-api snapshot docs/api/sc-runtime-db-sqlite.txt updated with the error type change (CI public-api; D22)", "the crate declares no error_codes! enum (D28): SqliteWriterError and ReadLaneError failures map to sc-storage StorageError codes (ADR-RUN-0012; constants.rs:2-9; error.rs:33-152; read_lane_error.rs:7); fallible public fns return sc_error::Error (REQ-DBSQ-0028)", "HOT PATH: writer path error type change carries the benchmark run (skill benchmark-run)", "atm-core difference list updated for the writer error change (REQ-DBSQ-0023)", "transaction rerun via sc-storage retry (ports/body.rs:121)", "stays unpublished (REQ-RUN-0706; D18)"]
 records = ["REQ-DBSQ-0023", "REQ-DBSQ-0028", "REQ-STO-0004", "REQ-STO-0006", "REQ-STO-0104", "REQ-STO-0109..0113", "ADR-RUN-0012", "ADR-RUN-0023", "ADR-RUN-0026", "REQ-RUN-0381", "REQ-RUN-0383", "REQ-RUN-0708"]
 depends = ["sc-storage: generated error enum and retry"]
 
@@ -219,6 +219,6 @@ id = "docs-upgrade"
 wave = 3
 module = "docs"
 paths = ["docs/upgrade/**", "docs/errors/**", "site/announcements/**", "release/**"]
-items = ["committed error-code list per published crate, with a test comparing it to the crate's sc-error Catalog (REQ-RUN-0714; D16)", "0.9.0 upgrade notes for the sc-error/1 wire change and every public error type change, including removed RuntimeError/StoresFailed accessors and Clone/PartialEq changes (REQ-RUN-0715; REQ-RT-0033, 0044)", "release lineup: extension modules at 0.2.0 published before their dependents, sc-error-ts before sc-runtime-ui (REQ-RUN-0395, 0702; D7)"]
+items = ["committed error-code list per published crate, with a test comparing it to the crate's sc-error Catalog (REQ-RUN-0714; D16)", "0.9.0 upgrade notes for the sc-error/1 wire change and every public error type change, including removed RuntimeError/StoresFailed accessors and run returning sc_error::Error; RuntimeError keeps Clone/PartialEq/Eq (REQ-RUN-0715; REQ-RT-0007, 0033, 0044)", "release lineup: extension modules at 0.2.0 published before their dependents, sc-error-ts before sc-runtime-ui (REQ-RUN-0395, 0702; D7)"]
 records = ["REQ-RUN-0714", "REQ-RUN-0715", "REQ-RUN-0395", "REQ-RUN-0702", "NFR-RUN-0204", "REQ-RT-0007", "REQ-RT-0033", "REQ-RT-0044", "REQ-STO-0004"]
 depends = ["every wave-1 and wave-2 track"]
