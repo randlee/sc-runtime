@@ -1,7 +1,7 @@
 ## REQ-RUN-0702: Release `v0.1.0`: crates published, repository tagged
 
 **Status:** Active  
-**Version:** 2.2.0  
+**Version:** 2.3.0  
 **Created:** 2026-09-19  
 **Last Updated:** 2026-12-27  
 **Owner:** Rand Lee  
@@ -30,7 +30,7 @@ only be met through a patch entry or a git tag standing in. The release is
 the point at which generated projects become upgradeable by a normal
 `cargo update`.
 
-Amended 2026-12-27 (phase-m, decisions D62 and D60): the extension modules take the sc-error release version, 0.2.1 (their `sc-error` floor stays `>=0.2.0`), and are written and tested in the randlee/sc-error repository.
+Amended 2026-12-27 (phase-m, decisions D62 and D60): the extension modules take the sc-error release version, 0.2.1 (inside randlee/sc-error they depend on `sc-error` through the workspace in lockstep at 0.2.1, D65; sc-runtime crates keep the `>=0.2.0` floor), and are written and tested in the randlee/sc-error repository.
 
 ### Success Criteria
 
@@ -75,3 +75,5 @@ workflow bypass or publication authority follows from these declarations.
 - [ADR-RUN-0031](../../architecture.md): generated manifests name the crates by version.
 
 ---
+
+Amended 2026-12-27 (phase-m, version 2.3.0, decision D65: in-repo lockstep dependency on `sc-error` 0.2.1).
