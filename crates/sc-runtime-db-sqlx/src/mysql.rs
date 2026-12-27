@@ -1,9 +1,9 @@
 //! Engine-specific sc-storage adapter.
 
 use futures_util::future::BoxFuture;
+use sc_error::Error as E;
 use sc_storage::{
     Dir, Filter, Op, Query, Reader, StorageRow, StorageValue as V, Transactional, Tx, Writer,
-    compat::StorageError as E,
 };
 use sqlx::{MySql, MySqlConnection};
 use sqlx::{Row, ValueRef};
@@ -118,13 +118,7 @@ mod sql_text_tests {
                     id: *id,
                     label: label.clone(),
                 }),
-                _ => Err(sc_storage::compat::new(
-                    sc_storage::compat::StorageErrorKind::Other,
-                    "TEST.SQL_ROW",
-                    "invalid SQL test row",
-                    false,
-                    "fix the test input",
-                )),
+                _ => Err(sc_storage::codes::other("invalid SQL test row")),
             }
         }
     }

@@ -365,7 +365,7 @@ macro_rules! engine_store {
                 Self { pool }
             }
         }
-        /// Exclusive transaction handle. Conflicts are retried at most five times.
+        /// Exclusive transaction handle. Write conflicts allow at most five total attempts.
         pub struct $tx {
             tx: sqlx::Transaction<'static, $database>,
         }
