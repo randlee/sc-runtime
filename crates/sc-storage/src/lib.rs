@@ -1,6 +1,7 @@
 //! Async ports are at the crate root; sync ports always use `sync` when enabled.
 #![forbid(unsafe_code)]
 use sc_lint_attributes::sc_lint as sc_record;
+pub mod codes;
 mod error;
 mod query;
 mod value;
