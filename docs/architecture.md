@@ -804,9 +804,9 @@ authorization remain binding; no hand-written workflow bypass is allowed.
 ## ADR-RUN-0034: Script endpoints: sc-script crate, typed shim, in-process Monty, embedded Python
 
 **Status:** Active
-**Version:** 0.14.0
+**Version:** 0.14.1
 **Created:** 2026-12-23
-**Last Updated:** 2026-12-24
+**Last Updated:** 2026-12-27
 **Owner:** pyr
 **Decision Date:** 2026-12-23
 
@@ -822,7 +822,7 @@ Source: the phase-l anchors (docs/plans/phase-l/anchors.json) and intent (docs/p
 
 ### Context
 
-Phase-l adds script endpoints: a consumer of sc-runtime writes an endpoint body as a Monty or Python script instead of Rust (ANC-002, Rand: "python and monty"). The problem is where that code lives, how an endpoint is declared, and how a script runs next to the daemon. The forces are: the endpoint must appear on CLI, HTTP and MCP with a schema like any Rust operation (ANC-003, Rand: "Typed shim, then config (Recommended)"); the purpose is rapid prototyping of Python-Rust apps (ANC-001), so a Python call must be cheap, must reach the app's stores and live app data without a wire protocol, and must not need a separate Python environment; Monty is preferred for end users and for untrusted scripts (ANC-018, Rand: "We will want to use monty for end user as much as possible due to performance and memory and startup times. make sure it is a first class citizen and we have solid monty examples."); both kinds get the same capabilities (ANC-020, Rand: "Keep Monty-Python parity in anchors"). Against embedding stand the interpreter lock and the fact that a Python crash ends the process that hosts it (ANC-008). sc-invoke is a one-shot invocation crate and monty-invoke the Monty runner (ADR-RUN-0025). Script code is never rerun: the reruns of a storage transaction (REQ-STO-0104) apply only to Rust closures, and a script owns the transactions on its own connection; queries must run on SQLite, Postgres and MySQL without a portable query layer (NFR-RUN-0204); async code must not block (NFR-RUN-0002, ADR-RUN-0011); and each crate has one error enum (NFR-RUN-0009, ADR-RUN-0006).
+Phase-l adds script endpoints: a consumer of sc-runtime writes an endpoint body as a Monty or Python script instead of Rust (ANC-002, Rand: "python and monty"). The problem is where that code lives, how an endpoint is declared, and how a script runs next to the daemon. The forces are: the endpoint must appear on CLI, HTTP and MCP with a schema like any Rust operation (ANC-003, Rand: "Typed shim, then config (Recommended)"); the purpose is rapid prototyping of Python-Rust apps (ANC-001), so a Python call must be cheap, must reach the app's stores and live app data without a wire protocol, and must not need a separate Python environment; Monty is preferred for end users and for untrusted scripts (ANC-018, Rand: "We will want to use monty for end user as much as possible due to performance and memory and startup times. make sure it is a first class citizen and we have solid monty examples."); both kinds get the same capabilities (ANC-020, Rand: "Keep Monty-Python parity in anchors"). Against embedding stand the interpreter lock and the fact that a Python crash ends the process that hosts it (ANC-008). sc-invoke is a one-shot invocation crate and monty-invoke the Monty runner (ADR-RUN-0025). Script code is never rerun: the reruns of a storage transaction (REQ-STO-0112) apply only to Rust closures, and a script owns the transactions on its own connection; queries must run on SQLite, Postgres and MySQL without a portable query layer (NFR-RUN-0204); async code must not block (NFR-RUN-0002, ADR-RUN-0011); and each crate has one error enum (NFR-RUN-0009, ADR-RUN-0006).
 
 ### Decision
 
@@ -846,7 +846,7 @@ Phase-l adds script endpoints: a consumer of sc-runtime writes an endpoint body 
 
 ### Rationale
 
-Amended 2026-12-24 by the owner (Rand), embedded Python: the owner reversed the out-of-process choice of ANC-008. Embedding removes process startup, pipe serialisation, the JSON-RPC bridge and pool supervision, and lets Python reach stores and live app data directly, which is the rapid-prototyping goal (ANC-001). Free-threaded CPython removes the interpreter-lock serialisation that made embedding slow. The crash risk is accepted by treating Python as trusted code, like the app's Rust code, while untrusted scripts use Monty. Handing a read-only connection to a read-only call makes the database server the enforcer, with no SQL parsing. Monty runs in-process because the owner prefers it for performance, memory and startup times (ANC-018). Registering through `sc_command::Ops::add_with_access`, the sibling of `Ops::add`, reuses the existing operation path (ANC-003). A separate crate keeps `sc-invoke` a small one-shot invoker (ADR-RUN-0025). Script code is never rerun; the transaction reruns of REQ-STO-0104 apply only to Rust closures, and a script owns the transactions on its own connection. Async Monty host calls and blocking Python threads keep the daemon's async workers free (NFR-RUN-0002, ADR-RUN-0011). One `ScriptError` follows the one-error-enum rule (NFR-RUN-0009, ADR-RUN-0006). Amended 2026-12-23 in phase-l (records pass 1, rulings R1, R2, R4, R9, R10). Amended 2026-12-24 by the architect (pyr, plan critical review run-phase-l-ph-s4-c3), points 6, 8 and 14 to 17: logging the GIL state and testing both builds catches a C extension that silently serialises calls; dropping the host-call task and failing later host calls means a timed-out script cannot commit writes after its caller is answered; a bounded shutdown grace means a runaway script cannot hang shutdown; naming the endpoints that hold threads makes saturation diagnosable without per-endpoint reserved threads (points 8, 14 and 15 of this amendment were later dropped by recut 3). Amended 2026-12-24 by the owner's recut 2 (owner, Rand 2026-12-24: "you only need to define the calling api for monty. this is overspecified."), points 3, 7, 10, 11, 16 and 17: sc-script defines only what it must, the calling API, and leaves store, config and log access for Monty to the application's host functions; dropped from phase l are hot reload, the case-table contract helper, per-endpoint concurrency caps, config access levels and secrets, built-in script logging, the sqlx read-only transaction mode and the SQL statement guard. A read-only connection replaces the statement guard because the server already refuses writes on it. Amended 2026-12-24 by the owner's recut 3 (Rand: "you simply get a read-only db-connection or a read-write db-connection. Done. the more code you write, the more restrictions you add and the less flexable/usable the resulting product is."), points 6, 7, 8, 10 and 14 to 17: a Python script gets its input, a plain connection and the app objects, and nothing else; the mutating flag, runtime builder, timing hooks, shutdown grace, host-call refusal after cancel and GIL startup log are dropped. Amended 2026-12-24 by architect ruling (pyr, 2026-12-24) under the owner's principle (Rand, 2026-12-24: "you don't need to write wrappers for everything. you act like this is a plug-in." and "the more code you write, the more restrictions you add and the less flexable/usable the resulting product is."), points 5, 6 and 15: the application sets the Python thread count with no default; sc-script sets no CPython version floor, has no registration limit on the call timeout, and only `MontyRunner` has a shutdown API; sc-script depends only on `sc-command`, `monty-invoke` and optional `pyo3`; read-only on Postgres and MySQL is a role the application configures, documented and not tested in the template. Amended 2026-12-24 by architect ruling (pyr, 2026-12-24, reversible, to be reported to Rand) under the owner's principle (Rand, 2026-12-24: "you simply get a read-only db-connection or a read-write db-connection. Done" and "you don't need to write wrappers for everything"), points 7 and 17: `conn` is a real driver connection the application opens in Python, with no Rust bridge; script code is never rerun, so the single-transaction-call rerun argument is withdrawn. Amended 2026-12-24 by architect ruling (pyr, 2026-12-24, plan critical review s5-c5), points 6, 7 and 17: the optional `connect(access)` callable gives `PythonRunner` the call's connection and closes it after the call; a read-write SQLite connection is a second WAL writer with its own busy timeout; the GIL-declaration sentence is removed because no pyo3 module exists (the template's cache is a pyclass built with `sc_script::pyo3`); REQ-STO-0104, REQ-DBSQ-0101 and REQ-DBSX-0004 no longer govern this ADR, because script code is never rerun and uses no Rust raw-SQL seam. Amended 2026-12-24 by architect ruling (pyr, 2026-12-24, plan gate run-phase-l.32), points 7, 15 and 17: scripts run from the generated `service` crate, which holds both runners, as ADR-RUN-0303 requires; `connect` also receives the call timeout, which is the SQLite read-write busy timeout; the Python failure cases of `connect`, `close` and a non-JSON return are `ScriptError::Script`; a Monty call held at shutdown returns `ScriptError::ShutDown`. Amended 2026-12-24 in phase-l (architect ruling pyr, plan gate run-phase-l.37/.45), point 2: script ops register through `Ops::add_with_access`; `service` exposes plain async handlers and the daemon registers them. Amended 2026-12-24 in phase-l (architect ruling pyr, plan task run-phase-l.66), point 17: the template's example wires only the read-only SQLite connection, keeping one writer of the local store; a read-write connection and its busy timeout are a documented application choice.
+Amended 2026-12-24 by the owner (Rand), embedded Python: the owner reversed the out-of-process choice of ANC-008. Embedding removes process startup, pipe serialisation, the JSON-RPC bridge and pool supervision, and lets Python reach stores and live app data directly, which is the rapid-prototyping goal (ANC-001). Free-threaded CPython removes the interpreter-lock serialisation that made embedding slow. The crash risk is accepted by treating Python as trusted code, like the app's Rust code, while untrusted scripts use Monty. Handing a read-only connection to a read-only call makes the database server the enforcer, with no SQL parsing. Monty runs in-process because the owner prefers it for performance, memory and startup times (ANC-018). Registering through `sc_command::Ops::add_with_access`, the sibling of `Ops::add`, reuses the existing operation path (ANC-003). A separate crate keeps `sc-invoke` a small one-shot invoker (ADR-RUN-0025). Script code is never rerun; the transaction reruns of REQ-STO-0112 apply only to Rust closures, and a script owns the transactions on its own connection. Async Monty host calls and blocking Python threads keep the daemon's async workers free (NFR-RUN-0002, ADR-RUN-0011). One `ScriptError` follows the one-error-enum rule (NFR-RUN-0009, ADR-RUN-0006). Amended 2026-12-23 in phase-l (records pass 1, rulings R1, R2, R4, R9, R10). Amended 2026-12-24 by the architect (pyr, plan critical review run-phase-l-ph-s4-c3), points 6, 8 and 14 to 17: logging the GIL state and testing both builds catches a C extension that silently serialises calls; dropping the host-call task and failing later host calls means a timed-out script cannot commit writes after its caller is answered; a bounded shutdown grace means a runaway script cannot hang shutdown; naming the endpoints that hold threads makes saturation diagnosable without per-endpoint reserved threads (points 8, 14 and 15 of this amendment were later dropped by recut 3). Amended 2026-12-24 by the owner's recut 2 (owner, Rand 2026-12-24: "you only need to define the calling api for monty. this is overspecified."), points 3, 7, 10, 11, 16 and 17: sc-script defines only what it must, the calling API, and leaves store, config and log access for Monty to the application's host functions; dropped from phase l are hot reload, the case-table contract helper, per-endpoint concurrency caps, config access levels and secrets, built-in script logging, the sqlx read-only transaction mode and the SQL statement guard. A read-only connection replaces the statement guard because the server already refuses writes on it. Amended 2026-12-24 by the owner's recut 3 (Rand: "you simply get a read-only db-connection or a read-write db-connection. Done. the more code you write, the more restrictions you add and the less flexable/usable the resulting product is."), points 6, 7, 8, 10 and 14 to 17: a Python script gets its input, a plain connection and the app objects, and nothing else; the mutating flag, runtime builder, timing hooks, shutdown grace, host-call refusal after cancel and GIL startup log are dropped. Amended 2026-12-24 by architect ruling (pyr, 2026-12-24) under the owner's principle (Rand, 2026-12-24: "you don't need to write wrappers for everything. you act like this is a plug-in." and "the more code you write, the more restrictions you add and the less flexable/usable the resulting product is."), points 5, 6 and 15: the application sets the Python thread count with no default; sc-script sets no CPython version floor, has no registration limit on the call timeout, and only `MontyRunner` has a shutdown API; sc-script depends only on `sc-command`, `monty-invoke` and optional `pyo3`; read-only on Postgres and MySQL is a role the application configures, documented and not tested in the template. Amended 2026-12-24 by architect ruling (pyr, 2026-12-24, reversible, to be reported to Rand) under the owner's principle (Rand, 2026-12-24: "you simply get a read-only db-connection or a read-write db-connection. Done" and "you don't need to write wrappers for everything"), points 7 and 17: `conn` is a real driver connection the application opens in Python, with no Rust bridge; script code is never rerun, so the single-transaction-call rerun argument is withdrawn. Amended 2026-12-24 by architect ruling (pyr, 2026-12-24, plan critical review s5-c5), points 6, 7 and 17: the optional `connect(access)` callable gives `PythonRunner` the call's connection and closes it after the call; a read-write SQLite connection is a second WAL writer with its own busy timeout; the GIL-declaration sentence is removed because no pyo3 module exists (the template's cache is a pyclass built with `sc_script::pyo3`); REQ-STO-0104, REQ-DBSQ-0101 and REQ-DBSX-0004 no longer govern this ADR, because script code is never rerun and uses no Rust raw-SQL seam. Amended 2026-12-24 by architect ruling (pyr, 2026-12-24, plan gate run-phase-l.32), points 7, 15 and 17: scripts run from the generated `service` crate, which holds both runners, as ADR-RUN-0303 requires; `connect` also receives the call timeout, which is the SQLite read-write busy timeout; the Python failure cases of `connect`, `close` and a non-JSON return are `ScriptError::Script`; a Monty call held at shutdown returns `ScriptError::ShutDown`. Amended 2026-12-24 in phase-l (architect ruling pyr, plan gate run-phase-l.37/.45), point 2: script ops register through `Ops::add_with_access`; `service` exposes plain async handlers and the daemon registers them. Amended 2026-12-24 in phase-l (architect ruling pyr, plan task run-phase-l.66), point 17: the template's example wires only the read-only SQLite connection, keeping one writer of the local store; a read-write connection and its busy timeout are a documented application choice. Amended 2026-12-27 (phase-m records pass 4): the transaction-rerun citation is REQ-STO-0112, the record that owns reruns after a write conflict, in place of REQ-STO-0104.
 
 ### Consequences
 
@@ -1965,15 +1965,25 @@ new crate, binary or feature whose purpose is testing the daemon.
 ## ADR-RUN-0010: Two AppName newtypes; no runtime name
 
 **Status:** Active  
+**Version:** 1.1.0  
+**Last Updated:** 2026-12-27  
 **Decision Date:** 2026-10-24  
-**Source:** sprint a-1, recorded before a-2, a-3, or a-5 freezes a facade. ADR-RUN-0006 stays the typed-error rule and does not carry this decision  
+
+### Related Documents
+
+Source: sprint a-1, recorded before a-2, a-3, or a-5 freezes a facade. ADR-RUN-0006 stays the typed-error rule and does not carry this decision. Amended 2026-12-27 (phase-m records pass 4, decision D13): `sc_config::AppName` rejects with `CONFIG.INVALID_NAME`; only `sc_transport::AppName` keeps `APP.INVALID_NAME`.
+
+- [ADR-RUN-0006](architecture.md): typed library errors. Unchanged by this ADR.
+- `tests/fixtures/app-name-vectors.json`: the only accept and reject enumeration.
 
 ### Context
 
 Configuration and the client wire each need a validated application name.
 `sc-runtime` already depends on `sc-transport`, so a third newtype inside
 `sc-runtime` would duplicate the predicate and add a fallible conversion that
-is not a boundary.
+is not a boundary. The forces are: each crate keeps its own typed error
+(ADR-RUN-0006), the two identities must accept exactly the same strings, and
+no crate should gain a dependency only to share one name type.
 
 ### Decision
 
@@ -1986,9 +1996,11 @@ is not a boundary.
 3. There is no `sc_runtime::AppName`. `sc-runtime` does not re-export the
    transport type under another name and does not convert inside `run`.
 4. Both constructors use one predicate: ASCII `A-Z`, `a-z`, `0-9`, `-`, `_`,
-   length 1 through 64 bytes. Rejection uses that crate's own error with code
-   `APP.INVALID_NAME`. Display is `as_str` or `AsRef<str>`. There is no
-   `Deref`.
+   length 1 through 64 bytes. Rejection uses that crate's own error code:
+   `sc_config::AppName` rejects with `CONFIG.INVALID_NAME`, and
+   `sc_transport::AppName` rejects with `APP.INVALID_NAME` (amended
+   2026-12-27, phase-m decision D13). Display is `as_str` or `AsRef<str>`.
+   There is no `Deref`.
 5. The only enumeration of accept and reject strings is
    `tests/fixtures/app-name-vectors.json`. This ADR does not paste those
    strings. The file is not packaged in any crate. Generation tooling uses
@@ -1996,31 +2008,73 @@ is not a boundary.
    re-implement the predicate. a-2, a-3, and a-6 tests load the file. a-5
    does not construct a runtime name.
 
+### Rationale
+
+Each identity stays in the crate that owns its boundary, so neither crate
+depends on the other and each keeps its own error enum (ADR-RUN-0006). One
+predicate and one vector file keep the two types accepting the same strings.
+A distinct code per crate (decision D13) tells a caller which boundary
+rejected the name; `APP.INVALID_NAME` stays with `sc-transport`, which owns the
+wire identity.
+
 ### Consequences
 
-a-2 does not freeze `sc_config::AppName` until this ADR is Active. a-3 uses
-`sc_transport::AppName` for `resolve_endpoint`, `instance_root`, and
-`Daemon::builder`. A third runtime newtype is rejected: `sc-runtime` already
-depends on `sc-transport`.
+**Positive:**
+
+- No fifth crate and no shared dependency only for a name type.
+- `sc-runtime` has no fallible name conversion inside `run`.
+- One vector file proves both types accept the same strings.
+
+**Negative:**
+
+- The predicate is implemented twice, once per crate, and only the shared vector file keeps the two in step.
+- A program using both crates constructs two name values from one string.
+- a-2 does not freeze `sc_config::AppName` until this ADR is Active. a-3 uses `sc_transport::AppName` for `resolve_endpoint`, `instance_root`, and `Daemon::builder`.
 
 ### Alternatives Considered
 
-- A third `sc_runtime::AppName`, with a fallible conversion from the transport
-  type inside `run`. Rejected. The duplicate predicate is not a boundary.
-- One shared `AppName` in a fifth crate. Rejected. The two identities stay
-  crate-local.
+#### Alternative 1: A third `sc_runtime::AppName`
+
+**Description:**
+
+A third `sc_runtime::AppName`, with a fallible conversion from the transport type inside `run`.
+
+**Pros:**
+
+- `sc-runtime` names its own type.
+
+**Cons:**
+
+- Duplicates the predicate and adds a conversion that is not a boundary.
+
+**Why Rejected:**
+
+`sc-runtime` already depends on `sc-transport`; the duplicate predicate is not a boundary.
+
+#### Alternative 2: One shared `AppName` in a fifth crate
+
+**Description:**
+
+Put one `AppName` type in a new crate that `sc-config` and `sc-transport` both depend on.
+
+**Pros:**
+
+- One implementation of the predicate.
+
+**Cons:**
+
+- Adds a fifth crate and a shared edge between two crates that must stay independent.
+
+**Why Rejected:**
+
+The two identities stay crate-local.
 
 ### Implementation
 
-**Enforced by:** a-2, a-3, and a-6 tests that load
-`tests/fixtures/app-name-vectors.json` and do not embed a second list.
-`arch-qa` review that `sc-runtime` has no `AppName` type and does not convert
-inside `run`.
+**Key Components:**
 
-### Related Documents
-
-- [ADR-RUN-0006](architecture.md): typed library errors. Unchanged by this ADR.
-- `tests/fixtures/app-name-vectors.json`: the only accept and reject enumeration.
+- a-2, a-3, and a-6 tests that load `tests/fixtures/app-name-vectors.json` and do not embed a second list.
+- `arch-qa` review that `sc-runtime` has no `AppName` type and does not convert inside `run`.
 
 ---
 
@@ -2795,7 +2849,7 @@ built from the one `api-types` struct; for point 4, inspection of the rendered
 ## ADR-RUN-0303: Crate graph of the generated workspace
 
 **Status:** Active  
-**Version:** 0.11.0
+**Version:** 0.12.0
 **Created:** 2026-09-19
 **Last Updated:** 2026-12-27
 **Owner:** Rand Lee
@@ -2845,7 +2899,7 @@ The owners of these edges and of their criteria are
    | `api-types` | `serde`, `schemars`, `utoipa`, `sc-error` | design table; `sc-error` because it defines error types (ANC-005, REQ-RUN-0713) |
    | `schema` (only with a store) | `sc-error` | it defines error types (ANC-005, REQ-RUN-0713) |
    | `store-*` | `store-sqlite`: `sc-runtime-db-sqlite`, `sc-storage`, and `sqlx` for its migrations ([ADR-RUN-0026](architecture.md)); `store-postgres` and `store-mysql`: `sc-runtime-db-sqlx` with that engine's feature, `sc-storage`, and `sqlx` with exactly one driver feature; each also `sc-error` | [ADR-RUN-0301](architecture.md) point 1, amended 2026-12-07; `sc-error` for its fallible public functions (ANC-005, REQ-RUN-0713) |
-   | `service` | the adaptor, `api-types`; `sc-error`; `sc-command` with default features; `sc-script`, `sc-config` and `sc-observability-types` when `script_endpoints` is true | design table; `sc-error` follows from service functions returning `sc_error::Error` (ANC-005); `sc-script` from the service function that runs a script (phase-l R5, R13); `sc-config` and `sc-observability-types` because the template passes the app's config and logger to scripts as app objects (owner recut 3 addendum, 2026-12-24) |
+   | `service` | the adaptor, `api-types`; `sc-error`; `sc-script`, `sc-command` with default features, `sc-config` and `sc-observability-types` when `script_endpoints` is true | design table; `sc-error` follows from service functions returning `sc_error::Error` (ANC-005); `sc-script` from the service function that runs a script (phase-l R5, R13); `sc-command` because script code names `sc_command::observability::SharedCanonicalLog` (decision D38); `sc-config` and `sc-observability-types` because the template passes the app's config and logger to scripts as app objects (owner recut 3 addendum, 2026-12-24) |
    | adaptor | `<project>-schema`, the `store-*` crates whose rows it moves, and `sc-error` | [ADR-RUN-0305](architecture.md), [REQ-RUN-0324](requirements.md); `sc-error` for its fallible public functions (ANC-005, REQ-RUN-0713) |
    | `daemon` | `service`, `sc-runtime`, `sc-config`, `sc-transport`, `sc-observability`, and `sc-observability-types`; `api-types`; direct `sc-command` with its `server` cargo feature; optional `sc-cron` behind generated feature `cron`; `sc-script` when `script_endpoints` is true; `sc-error` | design table and composition-root contract; `sc-error` for its error type and fallible public functions (ANC-005, REQ-RUN-0713); handler/configuration types require the direct command/transport/types edges; the embedding application owns optional cron; `sc-script` because the daemon registers the script endpoints (phase-l R5, R13) |
    | `cli` | `api-types`, `sc-transport`, `sc-command`, `sc-config`, none with the `server` cargo feature; `sc-error`; `sc-error-cli` | design table; `sc-error` for its error types (ANC-005, REQ-RUN-0713); `sc-error-cli` because the CLI maps a failure to its exit code and stderr through it (ANC-010, [REQ-RUN-0709](requirements.md)) |
@@ -2880,8 +2934,13 @@ The owners of these edges and of their criteria are
 
 ### Rationale
 
-`service` takes `sc-command` as a direct dependency: by point 7 it may not
-depend on `sc-runtime`, so a re-export cannot reach it. The generated daemon
+When `script_endpoints` is true, `service` takes `sc-command` as a direct
+dependency, because its script code names
+`sc_command::observability::SharedCanonicalLog`; by point 7 it may not depend
+on `sc-runtime`, so a re-export cannot reach it. Without script endpoints
+`service` uses no `sc-command` item other than `OpError`, which
+`sc_error::Error` replaces, so it has no `sc-command` edge (amended
+2026-12-27, phase-m decision D38). The generated daemon
 also takes `sc-command` directly with `server`; `sc-runtime` does not re-export
 it. The daemon crate defines `AppConfig` and owns full-observability/optional
 cron composition. The CLI loads its own client configuration and does not

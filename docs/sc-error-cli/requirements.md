@@ -111,12 +111,12 @@ usage, 1 for failure. Success is exit code 0 and is not this crate's concern.
 ## REQ-SEC-0003: stderr rendering as text or as the sc-error/1 document
 
 **Status:** Active  
-**Version:** 1.1.0  
+**Version:** 1.2.0  
 **Last Updated:** 2026-12-27  
 
 ### Requirement Statement
 
-The caller selects text or JSON rendering. This rendering applies to an error outside an operation, such as an argument or connection-setup error. An operation failure under `--json` is an envelope on stdout (REQ-RUN-0202), not this stderr document.
+The caller selects text or JSON rendering. This rendering applies only to an argument error or an error before an operation is chosen. A failure while running a chosen operation, including a transport failure such as `DAEMON.NOT_RUNNING`, is under `--json` an envelope on stdout (REQ-RUN-0202), not this stderr document.
 
 **MUST statements:**
 
@@ -127,7 +127,7 @@ The caller selects text or JSON rendering. This rendering applies to an error ou
 
 Owner words, ANC-010: "You can build a cli extension as well if it is a
 cleaner design." One stderr rendering shared by every CLI replaces a
-per-CLI renderer. Amended 2026-12-27 (decision D29): the bare document on stderr is limited to errors outside an operation.
+per-CLI renderer. Amended 2026-12-27 (decision D29): the bare document on stderr is limited to errors outside an operation. Amended 2026-12-27 (decision D39): a transport failure while running a chosen operation is an operation failure, so the bare stderr document is limited to argument errors and errors before an operation is chosen.
 
 ### Success Criteria
 

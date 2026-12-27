@@ -316,7 +316,7 @@ are never renamed or aliased was dropped from this record because
 
 
 **Status:** Active  
-**Version:** 0.9.2
+**Version:** 0.10.0
 **Last Updated:** 2026-12-27
 
 2026-10-31 amendment: ADR-RUN-0017 permits exactly cron -> command
@@ -327,6 +327,8 @@ minimum checks and no longer sufficient proof. All tool-crate exclusions remain
 ([REQ-RUN-0382](staging/REQ-RUN-0382/requirements.md)).
 
 ### Requirement Statement
+
+Amended 2026-12-27 (phase-m pass 4, decision D41): the citation of superseded REQ-DBSQ-0001 is removed; this item states the third-party list of `sc-storage`, `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-invoke`, `monty-invoke`, `sc-script` and `sc-runtime-desktop`.
 
 Amended 2026-12-27 (phase-m pass 3): the `server`-feature row cites NFR-TRN-0007 and NFR-TRN-0008, split from NFR-TRN-0001 (D25).
 
@@ -394,8 +396,26 @@ Each list is owned by that crate's own requirement:
    [NFR-TRN-0001](sc-transport/requirements.md) for `sc-transport`,
    [NFR-CMD-0001](sc-command/requirements.md) for `sc-command`,
    [NFR-RT-0003](sc-runtime/requirements.md) for `sc-runtime`,
-   [NFR-CRON-0003](sc-cron/requirements.md) for `sc-cron`, and
-   [REQ-DBSQ-0001](sc-runtime-db-sqlite/requirements.md) for `sc-runtime-db-sqlite`.
+   [NFR-CRON-0003](sc-cron/requirements.md) for `sc-cron`.
+No record owns a third-party list for the crates below, so this item states
+each one (decision D41): the crate's third-party `[dependencies]` in its
+`Cargo.toml` at the phase base commit
+`f95b9ef63e3e47fade0cdfae3e7b7d2d28a198be`, plus `sc-error`
+([REQ-RUN-0708](requirements.md)). Optional dependencies are marked.
+
+| Crate | Third-party list |
+|---|---|
+| `sc-storage` | `async-trait` (optional), `futures` (optional), `sc-error` |
+| `sc-runtime-db-sqlite` | `hexide-testing` (optional), `async-trait` (optional), `futures` (optional), `tokio`, `rusqlite`, `tracing`, `sc-lint-attributes`, `sc-error` |
+| `sc-runtime-db-sqlx` | `async-trait`, `futures-util`, `sqlx`, `sc-error` |
+| `sc-invoke` | `async-trait`, `serde`, `serde_json`, `tokio`, `tokio-util`, `process-wrap`, `sc-error` |
+| `monty-invoke` | `async-trait`, `monty`, `monty-types`, `serde_json`, `sha2`, `tokio`, `tokio-util`, `sc-error` |
+| `sc-script` | `serde_json`, `tokio`, `tokio-util`, `thiserror`, `pyo3` (optional), `sc-error` |
+| `sc-runtime-desktop` | `tauri`, `tokio`, `tokio-util`, `serde_json`, `sc-error` |
+
+`sc-lint-attributes` counts as third-party only where it is the crates.io
+package; in `sc-storage` and `sc-runtime-db-sqlx` at the base commit it
+resolves to the workspace member `sc-record-attr`, so it is not in their lists.
 
 The manifest format has no key for cargo features, so `sc-lint-boundary`
 enforces only the inter-crate edges and the public facade list. The three
@@ -685,7 +705,7 @@ second example that nobody maintains.
 ## REQ-RUN-0202: CLI reports `DAEMON.NOT_RUNNING`; no database fallback
 
 **Status:** Active  
-**Version:** 3.1.0  
+**Version:** 3.2.0  
 **Last Updated:** 2026-12-27  
 
 ### Requirement Statement
@@ -701,11 +721,12 @@ rule moved to [REQ-RUN-0710](requirements.md), the no-auto-start rule to
 [REQ-RUN-0711](requirements.md), and the other transport failures to
 [REQ-RUN-0712](requirements.md).
 
-Amended 2026-12-27 (phase-m, architect decision D29): the envelope on stdout
-is the `--json` form of an operation failure. An error outside an operation,
-such as an argument error or a connection-setup error, is written by
-`sc-error-cli` to stderr as the bare sc-error/1 document, with no envelope
-([REQ-SEC-0003](sc-error-cli/requirements.md)).
+Amended 2026-12-27 (phase-m, architect decisions D29 and D39): a failure
+while running a chosen operation, including a transport failure such as
+`DAEMON.NOT_RUNNING`, is an operation failure, and under `--json` it is an
+envelope on stdout. Only an argument error, or an error before an operation
+is chosen, is written by `sc-error-cli` to stderr as the bare sc-error/1
+document, with no envelope ([REQ-SEC-0003](sc-error-cli/requirements.md)).
 
 This applies to the `cli` crate of a project generated from `template/`.
 `<app>` below is the project's application name. The daemon cannot be reached
@@ -1487,7 +1508,7 @@ evidence records the 0.8.4 exit-3 behavior and remains unchanged.
 ## REQ-RUN-0309: Generated daemon initialises `sc-observability` directly
 
 **Status:** Active  
-**Version:** 1.1.0  
+**Version:** 1.1.1  
 **Last Updated:** 2026-12-27  
 
 ### Requirement Statement
@@ -1513,11 +1534,15 @@ Point 2: `crates/daemon/src/main.rs` MUST perform these three steps, in this ord
    lives until `main` returns;
 3. assemble and run the daemon with `sc_runtime::Daemon::builder(...)`.
 
+Amended 2026-12-27 (phase-m pass 4): the sample loads configuration with
+`sc_config::load(AppName::new("my-app")?)`, where `AppName` is
+`sc_config::AppName` ([ADR-RUN-0010](architecture.md)).
+
 The shape below fixes the ownership and lifetime, while the generated
 `daemon::observability` module owns the detailed settings conversion:
 
 ```rust
-let cfg: AppConfig = match sc_config::load("my-app") {
+let cfg: AppConfig = match sc_config::load(AppName::new("my-app")?) {
     Ok(cfg) => cfg,
     Err(e) => return report(e),
 };
