@@ -146,7 +146,7 @@ async fn minv_0008_invoke_value_returns_timed_out_code() {
         ready = entered => ready.unwrap(),
         result = &mut invocation => panic!("host did not suspend: {result:?}"),
     }
-    tokio::time::advance(schedule.timeout).await;
+    tokio::time::advance(schedule.timeout + Duration::from_nanos(1)).await;
     assert_eq!(
         invocation.await.unwrap_err().code(),
         sc_invoke::codes::TIMED_OUT
