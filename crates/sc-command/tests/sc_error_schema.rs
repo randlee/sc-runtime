@@ -12,7 +12,7 @@ mod example;
 
 fn nested_document() -> Value {
     let inner = Error::io(
-        std::path::Path::new("/tmp/x"),
+        &std::env::temp_dir().join("x"),
         std::io::Error::other("disk gone"),
     );
     let outer = Error::internal("outer")
