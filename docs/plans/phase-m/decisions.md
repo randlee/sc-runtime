@@ -157,3 +157,10 @@ Accepted for sc-error 0.2.2 (wave 2, before the D78 publish), each as a record a
 - REQ-SEH-0007: the class→status table takes a caller default status for unmapped classes; without one it stays 500 (D79 item 2 reversed on Rand's request).
 - REQ-SEC-0005: sc-error-cli helper that renders the error (text or --json, as `report`) and returns `std::process::ExitCode` from the class→exit table.
 Unchanged from D79: pyo3 stays `0.30.1` (caret already admits 0.30.x); class-only mapping; abi3 CI build is run-phase-m.62.
+
+## D81 — fenix review of D80 APIs (run-phase-m.73)
+
+fenix@atm-dev reviewed sc-error wave/phase-m-2 @ f491c54: no blocking gaps for atm-core. Rulings on the non-blocking notes:
+1. Serialize goes through `serde_json::Value`, so keys come out sorted and f64 details can drift; REQ-SER-0003 says it writes exactly what `to_json` writes, so this is a defect. Fix before the 0.2.2 publish: serialize in `to_json` order with float round-trip (enable `preserve_order` and `float_roundtrip` on the optional serde_json, or serialize from the fields), and test byte equality with `to_json`, including a non-integer f64 detail.
+2. Same bead adds a test with Error as a field of a `#[derive(Serialize)]` struct.
+3. `report_exit` writing stderr is as specified; consumers that render themselves use `exit_code` + `ExitCode::from`. No change.
