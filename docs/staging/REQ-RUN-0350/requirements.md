@@ -1,9 +1,9 @@
 # Requirement: Operation responses have the envelope shape
 
 **Status:** Active  
-**Version:** 2.1.0  
+**Version:** 2.1.0
 **Created:** 2026-09-19  
-**Last Updated:** 2026-12-27  
+**Last Updated:** 2026-12-27
 **Owner:** Rand Lee  
 
 ---

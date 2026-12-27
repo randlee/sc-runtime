@@ -3,7 +3,7 @@
 **ID Range:** ADR-CFG-0001 through ADR-CFG-0005  
 **Status:** Draft  
 **Created:** 2026-09-19  
-**Last Updated:** 2026-12-27  
+**Last Updated:** 2026-12-27
 **Owner:** sc-runtime maintainers  
 
 ---
@@ -67,7 +67,7 @@ them. The same steps run as `Loader`'s preset stack on the layered engine
 ## ADR-CFG-0001: `sc-config` returns `ConfigError` values and never panics
 
 **Status:** Active  
-**Version:** 1.3.2  
+**Version:** 1.3.2
 **Last Updated:** 2026-12-27
 **Decision Date:** 2026-09-19  
 Source: sc-runtime design, 2026-09-19; applies the repository rule that library errors are typed values ([ADR-RUN-0006](../architecture.md)); the `ConfigError` variant set is decided in this document  
@@ -217,9 +217,9 @@ panicking constructs and opaque error types in the public API.
 ## ADR-CFG-0002: Merge layers as `serde_json::Value`, deserialise once
 
 **Status:** Active  
-**Version:** 1.0.2  
+**Version:** 1.0.2
 **Decision Date:** 2026-09-19  
-**Last Updated:** 2026-12-27  
+**Last Updated:** 2026-12-27
 Source: sc-runtime design, 2026-09-19 (JSON files with environment overrides); merge strategy and environment-variable naming scheme decided in this document  
 
 Amended by: [ADR-CFG-0004](#adr-cfg-0004-one-layered-engine-consumers-extend-it-with-sources-and-names) item 5 amends the Context and item 3. The other items stay binding, and the Enforced-by check of one `serde_json::from_value::<T>` call applies to the single call in `Resolved::deserialize`.
@@ -485,9 +485,9 @@ grep in [NFR-CFG-0003](requirements.md) covers the synchronous rule.
 ## ADR-CFG-0004: One layered engine; consumers extend it with sources and names
 
 **Status:** Active  
-**Version:** 1.0.1  
+**Version:** 1.0.1
 **Decision Date:** 2026-11-22  
-**Last Updated:** 2026-12-27  
+**Last Updated:** 2026-12-27
 Source: extensibility review of PR #153 (`sc-config` `layers`, sc-agent team), 2026-11-22; owner rulings of 2026-11-22 (extension points are a trait and consumer-given names; no options beyond those). Amends [ADR-CFG-0002](architecture.md) Context and item 3, and [ADR-CFG-0001](architecture.md) items 3 and 4 and its inventory, as stated in Decision item 5  
 
 ### Context
@@ -584,9 +584,9 @@ new public enum or field-bearing struct without `#[non_exhaustive]`.
 ## ADR-CFG-0005: Products use one standard layer order
 
 **Status:** Active  
-**Version:** 1.1.0  
+**Version:** 1.1.0
 **Decision Date:** 2026-11-22  
-**Last Updated:** 2026-12-27  
+**Last Updated:** 2026-12-27
 Source: owner instruction, 2026-11-22 ("define a recommended order and methods that enforce that order ... if teams pick and choose, all products will work differently"); owner rulings of 2026-11-22 on folders (`~/.<family>/<product>`) and names; owner ruling of 2026-11-28 (no per-tool sub-folder: a tool is a product); owner direction relayed by ai-lead@sc-ai  
 
 ### Context

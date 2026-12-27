@@ -1,9 +1,9 @@
 # Decision: Await application cleanup before releasing runtime ownership
 
 **Status:** Active  
-**Version:** 1.5.0  
+**Version:** 1.5.0
 **Created:** 2026-09-19  
-**Last Updated:** 2026-12-27  
+**Last Updated:** 2026-12-27
 **Owner:** Rand Lee  
 **Decision Date:** 2026-10-30  
 

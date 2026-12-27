@@ -1,9 +1,9 @@
 # `sc-command` Architecture
 
-**ID Range:** ADR-CMD-0001 through ADR-CMD-0004  
+**ID Range:** ADR-CMD-0001 through ADR-CMD-0004
 **Status:** Draft  
 **Created:** 2026-09-19  
-**Last Updated:** 2026-12-27  
+**Last Updated:** 2026-12-27
 **Owner:** sc-runtime maintainers  
 
 ---
@@ -27,7 +27,7 @@ handler.
 |---|---|---|
 | `Envelope<T>` | default | `{version, ok, data, error}`; version string `"1"` on constructors |
 | `ErrorDocument` (from `sc-error-http`) | default | the failure value: the sc-error/1 document, parsed or built from `sc_error::Error` (ADR-CMD-0004) |
-| `Envelope::into_result` | default | `Result<T, ErrorDocument>` from an envelope |
+| `Envelope::into_result` | default | `Result<T, Box<ErrorDocument>>` from an envelope (D72) |
 | `From<Result<T, sc_error::Error>> for Envelope<T>` | default | `.into()` in handlers |
 | `impl IntoResponse for Envelope<T>` | `server` | REST edge |
 | `IntoMcp::into_mcp` | `server` | MCP edge; sealed; static dispatch only |
@@ -46,9 +46,9 @@ capability-gated future cleanup. Event/error value identity remains upstream.
 
 Amended 2026-12-27 (owner, phase-m, ANC-003; architect answers pyr 2026-12-27, reversible, reported to Rand): superseded by [ADR-CMD-0004](#adr-cmd-0004-failed-operations-carry-the-sc-error1-document). A failed operation carries the sc-error/1 document in place of the `OpError` wire form; the text below is kept as history.
 
-**Status:** Superseded  
-**Superseded By:** ADR-CMD-0004  
-**Version:** 1.2.0  
+**Status:** Superseded
+**Superseded By:** ADR-CMD-0004
+**Version:** 1.2.0
 **Decision Date:** 2026-09-19  
 Source: sc-runtime design, 2026-09-19, sections "The crates" and "API surface"; applies [ADR-RUN-0004](../architecture.md)  
 
@@ -412,8 +412,8 @@ The public canonical port/Noop is unconditional. Exact bridge types pin is
 Amended 2026-12-27 by [ADR-CMD-0004](#adr-cmd-0004-failed-operations-carry-the-sc-error1-document) (owner, phase-m, ANC-003; architect answers pyr 2026-12-27, reversible, reported to Rand): the CLI parses `ErrorDocument` in place of `OpError`, the default dependencies gain `sc-error` and `sc-error-http`, and the schema covers `Envelope<T>` with the `ScError` component.
 
 **Status:** Active  
-**Version:** 1.3.0  
-**Last Updated:** 2026-12-27  
+**Version:** 1.3.0
+**Last Updated:** 2026-12-27
 **Decision Date:** 2026-09-19  
 Source: sc-runtime design, 2026-09-19, section "Repository layout"; applies [ADR-RUN-0003](../architecture.md)  
 Amended: 2026-12-20 by the owner (Rand, run-phase-j.115 and run-phase-j.116; ruling C on run-phase-j.4, 2026-12-19): `server` also enables `schema` and `dep:utoipa-axum`; rmcp moves to the 3.13 series  
@@ -542,10 +542,10 @@ only with `server`".
 
 ## ADR-CMD-0004: Failed operations carry the sc-error/1 document
 
-**Status:** Active  
-**Version:** 1.0.0  
-**Decision Date:** 2026-12-27  
-**Supersedes:** ADR-CMD-0001  
+**Status:** Active
+**Version:** 1.0.0
+**Decision Date:** 2026-12-27
+**Supersedes:** ADR-CMD-0001
 
 ### Context
 
