@@ -26,12 +26,12 @@ service passed to `mcp` is mounted at `/mcp`.
 ## Example
 
 ```rust,no_run
-use sc_runtime::{Daemon, DaemonConfig, RuntimeError};
+use sc_runtime::{Daemon, DaemonConfig};
 use sc_transport::AppName;
 use utoipa_axum::router::OpenApiRouter;
 
 #[tokio::main(flavor = "current_thread")]
-async fn main() -> Result<(), RuntimeError> {
+async fn main() -> Result<(), sc_error::Error> {
     let app = AppName::new("my-app").expect("valid app name");
     let config = DaemonConfig::default();
     Daemon::builder(&app, &config)
@@ -43,7 +43,11 @@ async fn main() -> Result<(), RuntimeError> {
 ```
 
 Crate-root exports: `Daemon`, `DaemonBuilder`, `DaemonConfig`, `RuntimeError`,
-`RuntimeErrorKind`, and `mcp_request_body`.
+`codes`, and `mcp_request_body`. Fallible APIs return `sc_error::Error`;
+use `RuntimeError::of(&error)` for the generated view and `std::error::Error::source`
+for store, transport, and I/O causes. The stores closure returns its own shared
+error, which becomes the source of `RUNTIME.STORES_FAILED`. See
+[the error inventory](../../docs/sc-runtime/errors.md).
 
 ## Optional HTTP presentation
 

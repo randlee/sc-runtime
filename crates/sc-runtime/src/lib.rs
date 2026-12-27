@@ -45,6 +45,7 @@
 #![deny(unsafe_code)]
 
 mod builder;
+pub mod codes;
 mod config;
 mod constants;
 mod error;
@@ -56,9 +57,9 @@ mod shutdown;
 #[doc(inline)]
 pub use builder::{Daemon, DaemonBuilder};
 #[doc(inline)]
-pub use config::DaemonConfig;
+pub use codes::RuntimeError;
 #[doc(inline)]
-pub use error::{RuntimeError, RuntimeErrorKind};
+pub use config::DaemonConfig;
 #[doc(inline)]
 pub use mcp_input::mcp_request_body;
 

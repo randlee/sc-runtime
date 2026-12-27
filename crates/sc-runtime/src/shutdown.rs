@@ -74,8 +74,8 @@ pub(crate) struct Signals {
 ///
 /// # Errors
 ///
-/// Returns [`crate::RuntimeErrorKind::ServeFailed`] when a handler cannot be installed.
-pub(crate) async fn install(listen: bool) -> Result<Option<Signals>, RuntimeError> {
+/// Returns [`crate::RuntimeError::ServeFailed`] when a handler cannot be installed.
+pub(crate) async fn install(listen: bool) -> Result<Option<Signals>, sc_error::Error> {
     if !listen {
         return Ok(None);
     }
