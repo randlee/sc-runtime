@@ -1,7 +1,7 @@
 ## REQ-RUN-0395: Each published crate is published separately in dependency order
 
 **Status:** Proposed
-**Version:** 0.8.0
+**Version:** 0.8.1
 **Created:** 2026-12-23
 **Last Updated:** 2026-12-27
 **Owner:** pyr
@@ -47,3 +47,5 @@ Amended 2026-12-27 (phase-m, decisions D62 and D60): the extension modules take 
    greater than that of every workspace crate it depends on.
 
 Amended 2026-12-27 (phase-m, version 0.7.0, decision D65: in-repo lockstep dependency on `sc-error` 0.2.1).
+
+Amended 2026-12-27 (phase-m, architect decision D78): the sc-error release version is 0.2.2, superseding 0.2.1 above; inside randlee/sc-error the workspace lockstep version is 0.2.2, and sc-runtime crates require `sc-error` `>=0.2.2`.
