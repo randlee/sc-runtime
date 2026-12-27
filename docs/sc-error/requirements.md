@@ -32,7 +32,7 @@ source of for every consuming crate.
 ## REQ-SER-0001: Public `ERROR_SCHEMA` constant holds the packaged sc-error/1 schema
 
 **Status:** Active
-**Version:** 1.0.0
+**Version:** 1.1.0
 
 ### Requirement Statement
 
@@ -51,6 +51,8 @@ The `sc-error` crate (`crates/sc-error` in the randlee/sc-error repository) expo
 ### Rationale
 
 Architect ruling run-phase-m.52 (hex-arch-1, 2026-12-27, under D76): sc-command needs the canonical error-1.json at compile time to remove its hand-written schema copy. The schema file belongs to sc-error core, so core is its one source; sc-command already depends on sc-error directly, so `sc-error-http` needs no re-export.
+
+Amended 2026-12-27 (phase-m, architect decision D78): release target 0.2.2: `ERROR_SCHEMA` first ships in sc-error 0.2.2; published 0.2.1 lacks it.
 
 ### Success Criteria
 
