@@ -26,23 +26,28 @@ fn cause_item_alternatives(self_ref: &Value) -> Value {
 }
 
 fn sc_error_schema(self_ref: Value) -> Map<String, Value> {
-    match json!({
-        "type": "object",
-        "required": ["schema", "code", "class", "severity", "message", "details", "hints", "cause"],
-        "properties": {
-            "schema": {"type": "string", "enum": ["sc-error/1"]},
-            "code": {"type": "string"},
-            "class": {"type": "string"},
-            "severity": {"type": "string", "enum": ["error", "warning", "info"]},
-            "message": {"type": "string"},
-            "details": {"type": "object"},
-            "hints": {"type": "array", "items": {"type": "string"}},
-            "cause": {"type": "array", "items": {"anyOf": cause_item_alternatives(&self_ref)}}
-        }
-    }) {
-        Value::Object(map) => map,
-        _ => Map::new(),
-    }
+    Map::from_iter([
+        ("type".into(), json!("object")),
+        (
+            "required".into(),
+            json!([
+                "schema", "code", "class", "severity", "message", "details", "hints", "cause"
+            ]),
+        ),
+        (
+            "properties".into(),
+            json!({
+                "schema": {"type": "string", "enum": ["sc-error/1"]},
+                "code": {"type": "string"},
+                "class": {"type": "string"},
+                "severity": {"type": "string", "enum": ["error", "warning", "info"]},
+                "message": {"type": "string"},
+                "details": {"type": "object"},
+                "hints": {"type": "array", "items": {"type": "string"}},
+                "cause": {"type": "array", "items": {"anyOf": cause_item_alternatives(&self_ref)}}
+            }),
+        ),
+    ])
 }
 
 impl schemars::JsonSchema for ScError {
@@ -51,8 +56,13 @@ impl schemars::JsonSchema for ScError {
     }
 
     fn json_schema(generator: &mut schemars::SchemaGenerator) -> schemars::Schema {
-        // Recursive: the generator hands back a `$ref` to this definition.
-        sc_error_schema(generator.subschema_for::<ScError>().to_value()).into()
+        // Refer to the current definition without invoking its generator again.
+        let path = generator
+            .settings()
+            .definitions_path
+            .trim_start_matches('#')
+            .trim_end_matches('/');
+        sc_error_schema(json!({"$ref": format!("#{path}/ScError")})).into()
     }
 }
 
