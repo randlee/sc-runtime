@@ -336,21 +336,21 @@ Because the closure may run more than once, it must have no effects outside the 
 - [ ] A test adapter that reports one write conflict runs the closure twice and commits once.
 - [ ] Inspection: the adapter's rustdoc for `transaction` states its attempt limit.
 
-## REQ-STO-0113: The last conflicting attempt returns a retryable `Conflict` error
+## REQ-STO-0113: The last conflicting attempt returns a retryable `WriteConflict` error
 
 **Status:** Active
-**Version:** 1.0.0
+**Version:** 1.1.0
 **Created:** 2026-12-27
 **Last Updated:** 2026-12-27
 **Owner:** arch-ai
 
 ### Requirement Statement
 
-Split 2026-12-27 (owner, phase-m, decision D32) from [REQ-STO-0104](requirements.md). Amended in pass 2 (ANC-002, D8, D9): the adapter returns `sc_error::Error`; `retryable()` stays a method of the generated `StorageError` enum.
+Split 2026-12-27 (owner, phase-m, decision D32) from [REQ-STO-0104](requirements.md). Amended in pass 2 (ANC-002, D8, D9): the adapter returns `sc_error::Error`; `retryable()` stays a method of the generated `StorageError` enum. Amended 2026-12-27 (phase-m, D44): the variant is `StorageError::WriteConflict` (code `STO.CONFLICT`, class `CONFLICT`), because `error_codes!` rejects a row and a class with the same name.
 
 **MUST statements:**
 
-- If a write conflict occurs on the last allowed transaction attempt, `Transactional::transaction` MUST return an `sc_error::Error` whose `StorageError::of` value is `Conflict`.
+- If a write conflict occurs on the last allowed transaction attempt, `Transactional::transaction` MUST return an `sc_error::Error` whose `StorageError::of` value is `WriteConflict`.
 - If a write conflict occurs on the last allowed transaction attempt, the `StorageError` value of the returned error MUST have `retryable()` true.
 
 ### Rationale
@@ -361,7 +361,7 @@ A caller can tell a conflict from other failures and may retry the whole operati
 
 **Acceptance Criteria:**
 
-- [ ] A test adapter that reports a write conflict on every attempt makes `transaction` return an error whose `StorageError::of` is `Some(StorageError::Conflict)` and whose `retryable()` is true.
+- [ ] A test adapter that reports a write conflict on every attempt makes `transaction` return an error whose `StorageError::of` is `Some(StorageError::WriteConflict)` and whose `retryable()` is true.
 
 ## REQ-STO-0105: Sync and async are separate features with the same traits
 

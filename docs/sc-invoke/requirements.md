@@ -162,9 +162,9 @@ Amended 2026-12-07: `argv[0]` is either an absolute path or a bare program name.
 ## REQ-INV-0006: A failed run is an error with an id and a message
 
 **Status:** Proposed
-**Version:** 0.2.0
+**Version:** 0.3.0
 **Created:** 2026-12-06
-**Last Updated:** 2026-12-06
+**Last Updated:** 2026-12-27
 **Owner:** arch-ai
 
 ### Requirement Statement
@@ -173,7 +173,7 @@ Amended 2026-12-07: `argv[0]` is either an absolute path or a bare program name.
 
 - When the child exits with a non-zero code, `invoke` MUST return `Exited { code }`.
 - When the child exits with a non-zero code, the error message MUST use the child's standard error text.
-- When a signal terminates the child, `invoke` MUST return `Exited { code: None }`.
+- When a signal terminates the child, `invoke` MUST return `Killed`.
 - Each error message MUST be at most 4,096 bytes.
 - Each error message MUST be valid UTF-8.
 
@@ -183,13 +183,14 @@ Amended 2026-12-07: `argv[0]` is either an absolute path or a bare program name.
 
 ### Rationale
 
-A failed run is a normal result with an error kind and message (phase-h PRD section 2, Panics and crashes). A crashing child process or Python interpreter cannot be told apart from a non-zero exit, so process failures are `Exited`; `Panicked` is reserved for Monty (REQ-MINV-0001).
+A failed run is a normal result with an error kind and message (phase-h PRD section 2, Panics and crashes). A crashing child process or Python interpreter cannot be told apart from a non-zero exit, so process failures are `Exited`; `Panicked` is reserved for Monty (REQ-MINV-0001). Amended 2026-12-27 (phase-m, D45): a child terminated by a signal is the `Killed` row of `InvokeError` (code `INVOKE.KILLED`, class `UNAVAILABLE`), and `Exited` always carries the exit code as a detail.
 
 ### Success Criteria
 
 **Acceptance Criteria:**
 
-- [ ] `exit 3` with stderr `bad` returns `Exited { code: Some(3) }` and `bad`.
+- [ ] `exit 3` with stderr `bad` returns `Exited { code: 3 }` and `bad`.
+- [ ] A child that kills itself with SIGKILL returns `Killed`.
 - [ ] 10,000 bytes of stderr returns a 4,096-byte message.
 
 ## REQ-INV-0007: Timeout and cancel stop the whole process tree
@@ -238,9 +239,9 @@ Amended 2026-12-07 (owner ruling, option (a)): the grandchild's exit is shown by
 ## REQ-INV-0008: Python runs through the process path
 
 **Status:** Proposed
-**Version:** 0.1.0
+**Version:** 0.1.1
 **Created:** 2026-12-06
-**Last Updated:** 2026-12-06
+**Last Updated:** 2026-12-27
 **Owner:** arch-ai
 
 ### Requirement Statement
@@ -258,7 +259,7 @@ Python jobs share the process job's run, failure and environment handling instea
 
 **Acceptance Criteria:**
 
-- [ ] A Python job that exits 2 returns `Exited { code: Some(2) }`.
+- [ ] A Python job that exits 2 returns `Exited { code: 2 }` (D45: `Exited` always carries the exit code).
 
 ## REQ-INV-0009: sc-invoke does not link Monty
 

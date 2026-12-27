@@ -185,7 +185,7 @@ ANC-014 requires hot reload for script endpoints; Rand: "why no hot relead? Is t
 ## REQ-SCR-0007: Python script endpoints run embedded in the daemon on one Python thread pool
 
 **Status:** Proposed
-**Version:** 0.5.0
+**Version:** 0.5.1
 **Created:** 2026-12-23
 **Last Updated:** 2026-12-27
 **Owner:** pyr
@@ -201,7 +201,7 @@ ANC-014 requires hot reload for script endpoints; Rand: "why no hot relead? Is t
 
 ### Rationale
 
-Amended 2026-12-27 (owner, phase-m, ANC-002, D13): a saturated pool and a passed call timeout are the `Busy` and `Timeout` rows of the `ScriptError` table in [REQ-SCR-0019](#req-scr-0019-script-failures-reach-the-caller-as-sc-error-codes), both class `UNAVAILABLE`.
+Amended 2026-12-27 (owner, phase-m, ANC-002, D37; table per D32): a saturated pool and a passed call timeout are the `Busy` and `Timeout` rows of the `ScriptError` table in [REQ-SCR-0019](#req-scr-0019-script-failures-reach-the-caller-as-sc-error-codes), both class `UNAVAILABLE`.
 
 Amended 2026-12-24 (owner, embedded Python): owner rulings 1, 3, 4 and 5 (Rand, 2026-12-24) replace the separate-process JSON-lines bridge. Python script endpoints run embedded in the daemon process through pyo3; there is no worker process, no JSON-lines wire protocol, no dispatch entry and no vendored Python client package. All Python calls run on one pool of N blocking threads, N set by the application; there are no separate thread pools by access mode (ruling 9; the read-only database pool of REQ-SCR-0011 is a connection pool, not a thread pool). A full pool fails the call at once instead of queueing it without bound. Python cannot be interrupted safely mid-call, so at the deadline the caller gets its answer and the Python thread runs to completion; this is documented for consumers. Python scripts are trusted code with the same standing as the app's Rust code: a C extension that segfaults, or `os._exit`, can end the daemon (documented); untrusted scripts use Monty. The earlier ruling "read-only refers to what resources a worker is supplied" (Rand, 2026-12-24) still holds (REQ-SCR-0011). Earlier: ANC-008 chose separate processes; the owner reversed that on 2026-12-24. Amended 2026-12-24 by architect ruling (pyr, 2026-12-24) under the owner's principle (Rand, 2026-12-24: "you don't need to write wrappers for everything. you act like this is a plug-in." and "the more code you write, the more restrictions you add and the less flexable/usable the resulting product is."): the application sets the thread count; there is no default tied to the store's connection-pool size.
 

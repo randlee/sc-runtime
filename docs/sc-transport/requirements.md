@@ -1,9 +1,9 @@
 # `sc-transport` Requirements
 
-**ID Range:** REQ-TRN-0001 through REQ-TRN-0018; NFR-TRN-0001 through NFR-TRN-0004, NFR-TRN-0007 through NFR-TRN-0008  
+**ID Range:** REQ-TRN-0001 through REQ-TRN-0019; NFR-TRN-0001 through NFR-TRN-0004, NFR-TRN-0007 through NFR-TRN-0008  
 **Status:** Draft  
 **Created:** 2026-09-19  
-**Last Updated:** 2026-12-20
+**Last Updated:** 2026-12-27
 **Owner:** sc-runtime maintainers  
 
 ---
@@ -28,7 +28,7 @@ pair, not only sc-runtime ones.
 
 | Range | Area | Scope |
 |---|---|---|
-| REQ-TRN-0001 through REQ-TRN-0018 | Requirements | - |
+| REQ-TRN-0001 through REQ-TRN-0019 | Requirements | - |
 | NFR-TRN-0001 through NFR-TRN-0004, NFR-TRN-0007 through NFR-TRN-0008 | Non-functional requirements | - |
 
 ---
