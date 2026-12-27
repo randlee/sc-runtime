@@ -53,3 +53,7 @@ a:phl-rust-operations-req-run-0302 a jj:Attachment ; jj:record <urn:raptor:repo:
 a:phl-db-req-run-0385 a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-run-0303-db> ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0385> .
 d:phl-script-example-ops a jj:Definition ; jj:term "script example operations" ; jj:text "The operations of a generated project that serve the Monty and Python script endpoint examples REQ-RUN-0385 requires; each is a Rust operation whose service function runs the example script." ; jj:source "docs/staging/REQ-RUN-0302/requirements.md" ; jj:attachedTo a:phl-script-example-ops-req-run-0302 .
 a:phl-script-example-ops-req-run-0302 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0302> .
+
+# Historical terms explicitly named in the current script contract record.
+a:phl-sc-runtime-scr9 a jj:Attachment ; jj:definition d:phl-sc-runtime ; jj:record <urn:raptor:repo:sc-runtime#REQ-SCR-0009> .
+a:phl-fake-host-scr10 a jj:Attachment ; jj:definition d:phl-fake-host ; jj:record <urn:raptor:repo:sc-runtime#REQ-SCR-0010> .

@@ -3,18 +3,18 @@
 @prefix a:  <urn:judge-jev:attachment:phl-p2c/> .
 
 d:maturin a jj:Definition ; jj:term "maturin" ; jj:text "The build tool that builds a Rust crate using pyo3 into a Python wheel." ;
-    jj:source "docs/requirements.md (REQ-RUN-0386)" ; jj:attachedTo a:maturin-0392 .
+    jj:source "docs/requirements.md#REQ-RUN-0386" ; jj:attachedTo a:maturin-0392 .
 a:maturin-0392 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0392> .
 
 
 d:function-call a jj:Definition ; jj:term "`FunctionCall`" ; jj:text "The state at which Monty's start/resume execution loop pauses the script because it called an external (host) function, returning the function name and argument to the invoker." ;
-    jj:source "docs/architecture.md (ADR-RUN-0034 decision 9)" ; jj:attachedTo a:fc-minv3 .
+    jj:source "docs/architecture.md#ADR-RUN-0034" ; jj:attachedTo a:fc-minv3 .
 a:fc-minv3 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-MINV-0003> .
 d:blocking-worker a jj:Definition ; jj:term "blocking worker" ; jj:text "The thread of the async runtime's blocking pool on which `MontyInvoker` runs the Monty interpreter." ;
-    jj:source "docs/architecture.md (ADR-RUN-0034 decision 9)" ; jj:attachedTo a:bw-minv3 .
+    jj:source "docs/architecture.md#ADR-RUN-0034" ; jj:attachedTo a:bw-minv3 .
 a:bw-minv3 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-MINV-0003> .
 d:block-on a jj:Definition ; jj:term "`block_on`" ; jj:text "The Tokio call that blocks the calling thread until a future completes." ;
-    jj:source "docs/architecture.md (ADR-RUN-0034 alternative 6)" ; jj:attachedTo a:bo-minv3 .
+    jj:source "docs/architecture.md#ADR-RUN-0034" ; jj:attachedTo a:bo-minv3 .
 a:bo-minv3 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-MINV-0003> .
 
 # Consumer attachments of existing definitions

@@ -30,7 +30,7 @@ a:cmd0003-mcperr a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-CMD
 d:cmd0003-crate a jj:Definition ; jj:term "`sc-command`" ; jj:text "The Rust library crate in `crates/sc-command` that defines the response envelope `Envelope<T>`, the error type `OpError` and their HTTP and MCP conversions." ; jj:source "docs/sc-command/requirements.md#Purpose" ; jj:attachedTo a:cmd0003-crate .
 a:cmd0003-crate a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-CMD-0003> .
 
-d:cmd0003-result a jj:Definition ; jj:term "`Result`" ; jj:text "The Rust standard type `Result<T, E>`: a value that is either `Ok` with a success value or `Err` with an error value." ; jj:source "Rust standard library" ; jj:attachedTo a:cmd0003-result .
+d:cmd0003-result a jj:Definition ; jj:term "`Result`" ; jj:text "The Rust standard type `Result<T, E>`: a value that is either `Ok` with a success value or `Err` with an error value." ; jj:source "docs/requirements.md#NFR-RUN-0009" ; jj:attachedTo a:cmd0003-result .
 a:cmd0003-result a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#NFR-CMD-0003> .
 
 d:cmd0003-src a jj:Definition ; jj:term "`crates/sc-command/src`" ; jj:text "The source directory of the `sc-command` crate." ; jj:source "docs/sc-command/requirements.md" ; jj:attachedTo a:cmd0003-src .

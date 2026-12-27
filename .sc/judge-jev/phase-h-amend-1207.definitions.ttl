@@ -13,7 +13,7 @@ a:amend1207-SqlReader-0021 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runti
 d:amend1207-SqlWriter a jj:Definition ; jj:term "`SqlWriter`" ; jj:text "The `sc-runtime-db-sqlite` trait whose `execute` method runs a write statement with SQL text and positional parameters." ; jj:source "docs/sc-runtime-db-sqlite/requirements.md#REQ-DBSQ-0101" ; jj:attachedTo a:amend1207-SqlWriter-0021 .
 a:amend1207-SqlWriter-0021 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSQ-0021> .
 
-d:amend1207-crate-root a jj:Definition ; jj:term "crate root" ; jj:text "The top-level module of a Rust crate (`src/lib.rs`), whose `pub` items are the crate's root exports." ; jj:source "Rust reference" ; jj:attachedTo a:amend1207-crate-root-0021 .
+d:amend1207-crate-root a jj:Definition ; jj:term "crate root" ; jj:text "The top-level module of a Rust crate (`src/lib.rs`), whose `pub` items are the crate's root exports." ; jj:source "docs/sc-runtime-db-sqlite/requirements.md#REQ-DBSQ-0021" ; jj:attachedTo a:amend1207-crate-root-0021 .
 a:amend1207-crate-root-0021 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSQ-0021> .
 
 d:amend1207-module-sync a jj:Definition ; jj:term "module `sync`" ; jj:text "The public `sync` module of `sc-runtime-db-sqlite`, holding the sync forms of `SqliteTx`, `SqlReader` and `SqlWriter`." ; jj:source "docs/sc-storage/requirements.md#REQ-STO-0105" ; jj:attachedTo a:amend1207-module-sync-0021 .
@@ -56,7 +56,7 @@ a:amend1207-ssqlitetx-0022 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runti
 d:amend1207-simpls a jj:Definition ; jj:term "`sc_storage::sync` trait implementations of `sc-runtime-db-sqlite`" ; jj:text "The implementations by `SharedDb` and the sync `SqliteTx` of the traits in `sc_storage::sync`." ; jj:source "docs/sc-storage/requirements.md#REQ-STO-0105" ; jj:attachedTo a:amend1207-simpls-0022 .
 a:amend1207-simpls-0022 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSQ-0022> .
 
-d:amend1207-crate-root-exports a jj:Definition ; jj:term "crate-root exports" ; jj:text "The public items, including modules, that a Rust crate makes reachable directly under its crate root." ; jj:source "Rust reference" ; jj:attachedTo a:amend1207-crate-root-exports-0021 .
+d:amend1207-crate-root-exports a jj:Definition ; jj:term "crate-root exports" ; jj:text "The public items, including modules, that a Rust crate makes reachable directly under its crate root." ; jj:source "docs/sc-runtime-db-sqlite/requirements.md#REQ-DBSQ-0021" ; jj:attachedTo a:amend1207-crate-root-exports-0021 .
 a:amend1207-crate-root-exports-0021 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSQ-0021> .
 
 d:amend1207-rlms a jj:Definition ; jj:term "`ReaderLaneMetricsSnapshot`" ; jj:text "The copied struct holding a point-in-time copy of one reader lane's metrics in the reader pool of `sc-runtime-db-sqlite`." ; jj:source "crates/sc-runtime-db-sqlite/src/reader_pool.rs" ; jj:attachedTo a:amend1207-rlms-0021 .
@@ -75,7 +75,7 @@ a:amend1207-invalidspec-inv5-0005 a jj:Attachment ; jj:record <urn:raptor:repo:s
 d:amend1207-bare-inv5 a jj:Definition ; jj:term "bare program name" ; jj:text "An `argv[0]` that contains no path separator, such as `git`." ; jj:source "docs/sc-invoke/requirements.md#REQ-INV-0005" ; jj:attachedTo a:amend1207-bare-inv5-0005 .
 a:amend1207-bare-inv5-0005 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0005> .
 
-d:amend1207-dpath-inv5 a jj:Definition ; jj:term "daemon's `PATH`" ; jj:text "The `PATH` environment variable of the running daemon process, as distinct from the environment passed to a job." ; jj:source "crates/sc-invoke (commit 0d622e1, test bare_program_name_uses_daemon_path_with_empty_env)" ; jj:attachedTo a:amend1207-dpath-inv5-0005 .
+d:amend1207-dpath-inv5 a jj:Definition ; jj:term "daemon's `PATH`" ; jj:text "The `PATH` environment variable of the running daemon process, as distinct from the environment passed to a job." ; jj:source "docs/sc-invoke/requirements.md#REQ-INV-0005" ; jj:attachedTo a:amend1207-dpath-inv5-0005 .
 a:amend1207-dpath-inv5-0005 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0005> .
 
 # Phase-h amendment 2026-12-07 (owner ruling): terms of REQ-DBSX-0001 and REQ-DBSX-0002.

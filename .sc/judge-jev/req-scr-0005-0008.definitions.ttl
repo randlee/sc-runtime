@@ -13,7 +13,7 @@ a:sc7 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-SCR-0007> .
 a:sc8 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-SCR-0008> .
 d:concurrency-cap a jj:Definition ; jj:term "concurrency cap" ; jj:text "The maximum number of simultaneous calls of one script endpoint, a value the consumer sets in configuration for that endpoint." ; jj:source "docs/plans/phase-l/anchors.json#ANC-015" ; jj:attachedTo a:cc5 .
 a:cc5 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-SCR-0005> .
-d:call-timeout a jj:Definition ; jj:term "call timeout" ; jj:text "The time one call of a script endpoint may run, set per endpoint with `ScriptEndpoint::timeout(Duration)`; when unset it is `DEFAULT_TIMEOUT`, 10 seconds. There is no registration-time limit." ; jj:source "architect ruling pyr 2026-12-24 (final scope pass); docs/plans/phase-l/intent.md" ; jj:attachedTo a:ct5 .
+d:call-timeout a jj:Definition ; jj:term "call timeout" ; jj:text "The time one call of a script endpoint may run, set per endpoint with `ScriptEndpoint::timeout(Duration)`; when unset it is `DEFAULT_TIMEOUT`, 10 seconds. There is no registration-time limit." ; jj:source "docs/sc-script/requirements.md#REQ-SCR-0012" ; jj:attachedTo a:ct5 .
 a:ct5 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-SCR-0005> .
 d:scripts-reload a jj:Definition ; jj:term "`scripts.reload`" ; jj:text "The boolean sc-config setting that turns script hot reload on or off." ; jj:source "docs/plans/phase-l/anchors.json#ANC-014" ; jj:attachedTo a:sr6 .
 a:sr6 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-SCR-0006> .
@@ -31,3 +31,6 @@ a:srd7 a jj:Attachment ; jj:definition <urn:judge-jev:definition:rt0002s-daemon>
 d:interp-override a jj:Definition ; jj:term "Python interpreter override" ; jj:text "A consumer setting naming the Python interpreter or command that sc-script starts for Python processes in place of uv." ; jj:source "docs/plans/phase-l/anchors.json#ANC-009" .
 d:uv a jj:Definition ; jj:term "uv" ; jj:text "The Astral Python package and project manager; `uv run` starts Python in the environment locked by a project's `pyproject.toml` and `uv.lock`." ; jj:source "docs/plans/phase-l/anchors.json#ANC-009" ; jj:attachedTo a:uv8 .
 a:uv8 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-SCR-0008> .
+
+# REQ-INV-0003 names the JSON-lines output format.
+a:json-lines-inv3 a jj:Attachment ; jj:definition d:json-lines ; jj:record <urn:raptor:repo:sc-runtime#REQ-INV-0003> .
