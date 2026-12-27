@@ -33,7 +33,7 @@ to the sc-error repository later.
 ## REQ-SEP-0001: Self-contained crate published as `sc-error-py` 0.2.2
 
 **Status:** Active
-**Version:** 1.5.0
+**Version:** 1.6.0
 
 ### Requirement Statement
 
@@ -49,7 +49,7 @@ Amended 2026-12-27 (phase-m, architect decision D76): the crate also depends on 
 - The `crates/sc-error-py/Cargo.toml` manifest MUST declare its `sc-error` dependency as `sc-error.workspace = true`, the randlee/sc-error workspace dependency at version `0.2.2`.
 - The `crates/sc-error-py/Cargo.toml` manifest MUST declare its `sc-error-http` dependency as `sc-error-http.workspace = true`, the randlee/sc-error workspace dependency at version `0.2.2`.
 - The `crates/sc-error-py/Cargo.toml` manifest MUST declare a dependency on `pyo3`.
-- The `crates/sc-error-py/Cargo.toml` manifest MUST declare a dependency on `serde_json` with the version requirement `>=1`.
+- The `crates/sc-error-py/Cargo.toml` manifest MUST declare a dependency on `serde_json` with the caret version requirement `1`.
 - The crate MUST be published to crates.io under the name `sc-error-py` at version `0.2.2`.
 
 **MUST NOT statements:**
@@ -71,13 +71,15 @@ Amended 2026-12-27 (version 1.3.0, decisions D64 and D65): the crate is a member
 
 Amended 2026-12-27 (phase-m, architect decision D78): release target 0.2.2.
 
+Amended 2026-12-27 (decision D82): the `serde_json` requirement is the caret requirement `1` (`^1`), replacing `>=1`, so an untested serde_json 2 is not admitted.
+
 ### Success Criteria
 
 **Acceptance Criteria:**
 
 - [ ] `cargo metadata` for `crates/sc-error-py` lists `sc-error` with requirement `^0.2.2`, resolved to the `crates/sc-error` path of the workspace, and lists `pyo3`.
 - [ ] `cargo metadata` for `crates/sc-error-py` lists `sc-error-http` with requirement `^0.2.2`, resolved to the randlee/sc-error workspace.
-- [ ] `cargo metadata` for `crates/sc-error-py` lists `serde_json` with requirement `>=1`.
+- [ ] `cargo metadata` for `crates/sc-error-py` lists `serde_json` with requirement `^1`.
 - [ ] `cargo metadata` for `crates/sc-error-py` lists no dependency whose package is a member of the sc-runtime workspace.
 - [ ] `cargo package -p sc-error-py` produces `sc-error-py-0.2.2.crate`.
 
