@@ -98,3 +98,9 @@ Decided by pyr (hexide-bd-architect, run) on 2026-12-27 under the locked anchors
 sc-runtime keeps crates.io version requirements (sc-error >=0.2.0 per D63/D65; sc-error-py "0.2.1") and resolves them through a root `[patch.crates-io]` git override of randlee/sc-error pinned to an exact `rev` (the sc-error develop commit after sc-error #3 merges; never a branch), so Cargo.lock is reproducible. A removal bead deletes the override once D62's crates.io publish of sc-error 0.2.1 and the extensions lands. Rejected: plain git deps (would have to rewrite every manifest at publish); publish-first (delays .15 and later on an outside release).
 
 **D70 amendment (2026-12-27):** run-phase-m.26 said sc-error 0.2.1 was unpublished; crates.io shows sc-error and sc-error-macros 0.2.1 published. Only sc-error-py/-http/-cli are missing. The override still covers sc-error as well as sc-error-py, because a git sc-error-py resolves its sc-error from the same git source; patching sc-error-py alone would build two distinct sc_error crates and their Error types would not match. Override sc-error-py only once it can depend on crates.io sc-error; run-phase-m.27 removes the override as soon as sc-error-py 0.2.1 is published, which needs no new sc-error release.
+
+## D71 — sc-config return type and re-export (run-lead 2026-12-27)
+
+- REQ-CFG-0001/0002/0007 change `Result<T, ConfigError>` to `Result<T, sc_error::Error>`, the error's code being a `ConfigError` variant (NFR-CFG-0005, NFR-RUN-0009; same pattern as sc-command REQ-CMD-0003). Repaired by req-author, Jev quality only.
+- `pub use sc_error::Error` in sc-config is refused: ANC-005 ("no wrapper or re-export") and REQ-RUN-0713 forbid any published crate re-exporting sc-error. Template crates keep a direct sc-error dependency.
+- Noted: run-lead's deny.toml allow-git for https://github.com/randlee/sc-error only follows from D70 and is removed with run-phase-m.27.
