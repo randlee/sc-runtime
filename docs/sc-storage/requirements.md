@@ -1,6 +1,6 @@
 # sc-storage Requirements
 
-**Status:** Phase-h (2026-12-06): REQ-STO-0101..0106 define the Reader/Writer/Transactional contract (ADR-RUN-0026). REQ-STO-0107 (2026-12-24) defines the raw SQL pair `SqlReader` and `SqlWriter`. Phase-m (2026-12-27, D21): REQ-STO-0108 is split from REQ-STO-0106. REQ-STO-0002, 0004 and 0006 remain active; 0001, 0003, 0005 and 0012 are retired. Record numbers REQ-STO-0007 to REQ-STO-0011 are not used.
+**Status:** Phase-h (2026-12-06): REQ-STO-0101..0106 define the Reader/Writer/Transactional contract (ADR-RUN-0026). REQ-STO-0107 (2026-12-24) defines the raw SQL pair `SqlReader` and `SqlWriter`. Phase-m (2026-12-27, D21): REQ-STO-0108 is split from REQ-STO-0106; (D32) REQ-STO-0109 to REQ-STO-0113 are split from REQ-STO-0104. REQ-STO-0002, 0004 and 0006 remain active; 0001, 0003, 0005 and 0012 are retired. Record numbers REQ-STO-0007 to REQ-STO-0011 are not used.
 
 ## REQ-STO-0002: A row type describes its own table
 
@@ -189,50 +189,179 @@ The MySQL adapter uses the `utf8mb4_0900_as_ci` collation (`crates/sc-runtime-db
 - [ ] The conformance suite checks each operator, a two-column order and limit/offset paging against SQLite and the sqlx adapter.
 - [ ] In the conformance suite, `like` with pattern `ab%` matches a stored `ABc`.
 
-## REQ-STO-0104: Groups of reads and writes can run atomically
+## REQ-STO-0104: A transaction closure receives an exclusive `Tx` handle
 
 **Status:** Active
-**Version:** 0.3.0
+**Version:** 0.4.0
 **Created:** 2026-12-06
 **Last Updated:** 2026-12-27
 **Owner:** arch-ai
 
 ### Requirement Statement
 
-Amended 2026-12-27 (owner, phase-m, ANC-002, D8, D9): the adapter returns
-`sc_error::Error`; the conflict is identified by `StorageError::of`, and
-`retryable()` stays a method of the generated `StorageError` enum.
+Split 2026-12-27 (owner, phase-m, decision D32): the read operations of `Tx`
+moved to [REQ-STO-0109](requirements.md), its write operations to
+[REQ-STO-0110](requirements.md), commit and rollback to
+[REQ-STO-0111](requirements.md), the conflict retry to
+[REQ-STO-0112](requirements.md), and the final conflict error to
+[REQ-STO-0113](requirements.md).
 
 **MUST statements:**
 
 - `Transactional::transaction` MUST pass the closure a `&mut` reference to its transaction handle.
 - The transaction handle passed to the closure MUST implement `Tx`.
+
+### Rationale
+
+`Transactional` runs atomic groups (ADR-RUN-0026). An exclusive handle needs no per-transaction synchronization.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A compile test passes a closure taking `&mut impl Tx` to `Transactional::transaction`.
+
+## REQ-STO-0109: `Tx` reads every row type
+
+**Status:** Active
+**Version:** 1.0.0
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
+**Owner:** arch-ai
+
+### Requirement Statement
+
+Split 2026-12-27 (owner, phase-m, decision D32) from [REQ-STO-0104](requirements.md).
+
+**MUST statements:**
+
 - For every row type, `Tx` MUST provide `get`.
 - For every row type, `Tx` MUST provide `select`.
 - For every row type, `Tx` MUST provide `count`.
+
+### Rationale
+
+A transaction reads through the same handle it writes through, so its reads see its own writes.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A compile test calls `get`, `select` and `count` on a `Tx` handle for a test row type.
+
+## REQ-STO-0110: `Tx` writes every row type
+
+**Status:** Active
+**Version:** 1.0.0
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
+**Owner:** arch-ai
+
+### Requirement Statement
+
+Split 2026-12-27 (owner, phase-m, decision D32) from [REQ-STO-0104](requirements.md). Today's transaction handle cannot delete (ADR-RUN-0026).
+
+**MUST statements:**
+
 - For every row type, `Tx` MUST provide `insert`.
 - `Tx` MUST let the closure insert or replace a row using `upsert`, for every row type.
 - For every row type, `Tx` MUST provide `delete`.
 - For every row type, `Tx` MUST provide `delete_where`.
-- When a transaction closure returns `Ok`, `Transactional::transaction` MUST commit all writes made in that closure.
-- If the closure returns `Err`, `Transactional::transaction` MUST commit none of the writes in the closure.
-- After a write conflict, the adapter MUST roll back the transaction.
-- When another attempt is allowed after it rolls back a write conflict, the storage adapter MUST rerun the closure.
-- The storage adapter MUST document its transaction attempt limit.
-- If a write conflict occurs on the last allowed transaction attempt, `Transactional::transaction` MUST return an `sc_error::Error` whose `StorageError::of` value is `Conflict`.
-- If a write conflict occurs on the last allowed transaction attempt, the `StorageError` value of the returned error MUST have `retryable()` true.
 
 ### Rationale
 
-`Transactional` runs atomic groups; today's transaction handle cannot delete (ADR-RUN-0026). An exclusive handle needs no per-transaction synchronization. Because the closure may run more than once, it must have no effects outside the handle.
+Every write a `Writer` offers is available inside a transaction, including deletes.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A closure that deletes a row through the handle and returns `Ok` removes it.
+- [ ] A compile test calls `insert`, `upsert`, `delete` and `delete_where` on a `Tx` handle for a test row type.
+
+## REQ-STO-0111: A transaction commits on `Ok` and commits nothing on `Err`
+
+**Status:** Active
+**Version:** 1.0.0
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
+**Owner:** arch-ai
+
+### Requirement Statement
+
+Split 2026-12-27 (owner, phase-m, decision D32) from [REQ-STO-0104](requirements.md).
+
+**MUST statements:**
+
+- When a transaction closure returns `Ok`, `Transactional::transaction` MUST commit all writes made in that closure.
+- If the closure returns `Err`, `Transactional::transaction` MUST commit none of the writes in the closure.
+
+### Rationale
+
+All or nothing is what makes a group of writes atomic.
 
 ### Success Criteria
 
 **Acceptance Criteria:**
 
 - [ ] A closure that inserts two rows then returns `Err` leaves neither row.
-- [ ] A closure that deletes a row through the handle and returns `Ok` removes it.
+- [ ] A closure that inserts two rows then returns `Ok` leaves both rows.
+
+## REQ-STO-0112: A storage adapter reruns a transaction after a write conflict
+
+**Status:** Active
+**Version:** 1.0.0
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
+**Owner:** arch-ai
+
+### Requirement Statement
+
+Split 2026-12-27 (owner, phase-m, decision D32) from [REQ-STO-0104](requirements.md).
+
+**MUST statements:**
+
+- After a write conflict, the adapter MUST roll back the transaction.
+- When another attempt is allowed after it rolls back a write conflict, the storage adapter MUST rerun the closure.
+- The storage adapter MUST document its transaction attempt limit.
+
+### Rationale
+
+Because the closure may run more than once, it must have no effects outside the handle.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
 - [ ] A test adapter that reports one write conflict runs the closure twice and commits once.
+- [ ] Inspection: the adapter's rustdoc for `transaction` states its attempt limit.
+
+## REQ-STO-0113: The last conflicting attempt returns a retryable `Conflict` error
+
+**Status:** Active
+**Version:** 1.0.0
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
+**Owner:** arch-ai
+
+### Requirement Statement
+
+Split 2026-12-27 (owner, phase-m, decision D32) from [REQ-STO-0104](requirements.md). Amended in pass 2 (ANC-002, D8, D9): the adapter returns `sc_error::Error`; `retryable()` stays a method of the generated `StorageError` enum.
+
+**MUST statements:**
+
+- If a write conflict occurs on the last allowed transaction attempt, `Transactional::transaction` MUST return an `sc_error::Error` whose `StorageError::of` value is `Conflict`.
+- If a write conflict occurs on the last allowed transaction attempt, the `StorageError` value of the returned error MUST have `retryable()` true.
+
+### Rationale
+
+A caller can tell a conflict from other failures and may retry the whole operation later.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A test adapter that reports a write conflict on every attempt makes `transaction` return an error whose `StorageError::of` is `Some(StorageError::Conflict)` and whose `retryable()` is true.
 
 ## REQ-STO-0105: Sync and async are separate features with the same traits
 

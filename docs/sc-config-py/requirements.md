@@ -158,9 +158,9 @@ rows are those of [REQ-CFG-0007](../sc-config/requirements.md).
 ## REQ-CFGPY-0005: Load function arguments
 
 **Status:** Active
-**Version:** 1.0.0
+**Version:** 1.0.1
 **Created:** 2026-12-10
-**Last Updated:** 2026-12-10
+**Last Updated:** 2026-12-27
 **Owner:** sc-runtime maintainers
 
 ### Requirement Statement
@@ -175,7 +175,7 @@ rows are those of [REQ-CFG-0007](../sc-config/requirements.md).
 
 Split from REQ-CFGPY-0001 on 2026-12-10; the obligations are unchanged.
 `environment` is a `dict[str, str]`; Rust never reads the process
-environment ([REQ-CFG-0006](../sc-config/requirements.md) item 4). A wrong
+environment ([REQ-CFG-0036](../sc-config/requirements.md)). A wrong
 argument is a programming error, not a configuration failure.
 
 ### Success Criteria

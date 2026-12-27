@@ -1,6 +1,6 @@
 # `sc-config` Requirements
 
-**ID Range:** REQ-CFG-0001 through REQ-CFG-0028; NFR-CFG-0001 through NFR-CFG-0008
+**ID Range:** REQ-CFG-0001 through REQ-CFG-0037; NFR-CFG-0001 through NFR-CFG-0008
 **Status:** Draft  
 **Created:** 2026-09-19  
 **Last Updated:** 2026-12-27
@@ -42,6 +42,9 @@ they agree on the endpoint and the instance root.
 | REQ-CFG-0021 through REQ-CFG-0023 | Requirements: split from REQ-CFG-0004 (phase-m) | Active |
 | REQ-CFG-0024 through REQ-CFG-0025 | Requirements: split from REQ-CFG-0001 (phase-m, D25) | Active |
 | REQ-CFG-0026 through REQ-CFG-0028 | Requirements: split from REQ-CFG-0002 (phase-m, D25) | Active |
+| REQ-CFG-0029 through REQ-CFG-0032 | Requirements: split from REQ-CFG-0003 (phase-m, D32) | Active |
+| REQ-CFG-0033 through REQ-CFG-0035 | Requirements: split from REQ-CFG-0005 (phase-m, D32) | Active |
+| REQ-CFG-0036 through REQ-CFG-0037 | Requirements: split from REQ-CFG-0006 (phase-m, D32) | Active |
 | NFR-CFG-0001 through NFR-CFG-0008 | Non-functional requirements | Active |
 
 ---
@@ -381,113 +384,188 @@ override replaces rather than merges, so the result is what the variable says.
 
 ---
 
-## REQ-CFG-0003: `Layers` takes explicit file and environment sources
+## REQ-CFG-0003: An explicit `Layers` stack takes caller-supplied file and environment sources
 
 **Status:** Active  
-**Version:** 1.0.1  
+**Version:** 2.0.0  
 **Last Updated:** 2026-12-27  
+**Owner:** sc-runtime maintainers  
 
 ### Requirement Statement
 
-This item covers explicit configuration composition with `Layers` in
-`sc-config` (`crates/sc-config`) and the convenience function `load`.
-
-1. The crate MUST export `Layers`, `FileSource`, `EnvSource` and `AppName`.
-2. A caller MUST be able to construct a `Layers` stack from an explicit
-   config directory and an explicit environment source, using `AppName` to
-   select the environment prefix.
-3. The environment source MUST contain (variable name, value) pairs supplied
-   by the caller. It may be built in memory as a `Vec` of pairs.
-4. `Layers` MUST expose `Layers::load::<T>()` for any
-   `T: serde::de::DeserializeOwned`, returning `Result<T, ConfigError>`.
-5. The equivalent of the `load` preset MUST be expressible as an ordered
-   `Layers` stack: required `FileSource::new(config_dir.join("default.json"))`,
-   optional `FileSource::new(config_dir.join("local.json")).optional()`, then
-   `EnvSource::new(app.env_prefix(), environment)`.
-6. That explicit stack MUST read only the supplied file paths and environment
-   pairs. It MUST NOT read the process environment.
-7. That stack MUST apply the same file merge
-   ([REQ-CFG-0024](requirements.md)) and override rules
-   ([REQ-CFG-0026](requirements.md) through
-   [REQ-CFG-0028](requirements.md)) as the free function `load`.
-8. The free function `load::<T>(app)` MUST be the convenience form. It MUST
-   behave exactly as that stack with app name `app`, the directory `config`
-   resolved against the current working directory, and the process
-   environment.
-9. When reading the process environment, `load` MUST use
-   `std::env::vars_os`. It MUST NOT use `std::env::vars`, which panics when
-   any variable is not valid Unicode.
-10. No code in the crate may call `std::env::set_var`,
-    `std::env::remove_var` or `std::env::set_current_dir`, in `src/` or in
-    tests. Setting the environment or the working directory of a child
-    process with `std::process::Command::env` and
-    `std::process::Command::current_dir` is allowed, because it does not
-    change the state of the test process.
-11. No file under `crates/sc-config`, code or tests, may contain a literal
-    temporary-directory path or a literal home-directory path (`/tmp/`,
-    `/home/`, `/Users/`). Tests MUST obtain their directories from a
-    temporary-directory API. The repository-wide rule is
-    [NFR-RUN-0005](../requirements.md): non-test code contains no such
-    literal, and every test that writes files uses its own temporary
-    directory. Extending the literal-path ban to this crate's test code is
-    decided in this document.
-
-
-Using `./config` and the process environment as the defaults of `load` is
-decided in this document; the design fixes only the file names
-`config/default.json` and `config/local.json`. The call takes
-`AppName::new("my-app")`.
+Split 2026-12-27 (owner, phase-m, decision D32): the exports moved to
+[REQ-CFG-0029](requirements.md), the supplied-sources-only rule and the shared
+rules to [REQ-CFG-0030](requirements.md), the free function `load` and
+`std::env::vars_os` to [REQ-CFG-0031](requirements.md), and the test-state and
+literal-path rules to [REQ-CFG-0032](requirements.md). This record keeps the
+construction of an explicit `Layers` stack.
 
 `Layers::new()` returns an empty stack. `Layers::push(source)` adds a source
-and returns the stack. Neither constructor returns `Result`.
-`Layers::load` and `load` return `Result<T, ConfigError>`. Environment pairs
-are `OsString` so a non-Unicode value is reported instead of panicking.
+and returns the stack. Neither constructor returns `Result`. Environment pairs
+are `OsString` so a non-Unicode value is reported instead of panicking; the
+pairs may be built in memory as a `Vec`. `AppName` selects the environment
+prefix through `app.env_prefix()`.
+
+**MUST statements:**
+
+- A caller MUST be able to build a `Layers` stack from an explicit config directory and an explicit environment source.
+- An `EnvSource` MUST hold only the (variable name, value) pairs its caller supplies.
+- `Layers` MUST expose `Layers::load::<T>()` for any `T: serde::de::DeserializeOwned`, returning `Result<T, ConfigError>`.
+- `Layers` MUST be able to express the `load` preset as the ordered stack: required `FileSource::new(config_dir.join("default.json"))`, `FileSource::new(config_dir.join("local.json")).optional()`, then `EnvSource::new(app.env_prefix(), environment)`.
 
 ### Rationale
 
 The process environment and the current working directory are global to the
-process. A test that sets a variable or changes directory races with every
-other test in the same binary, and Rust's test runner runs tests in parallel
-by default. The repository requires every test that touches the filesystem to
-use its own temporary directory and to pass when run in parallel
-([NFR-RUN-0005](../requirements.md)). Passing the directory and the
-environment in explicitly makes that possible for this crate's own tests and
-for the tests of any program that uses it.
+process. Passing the directory and the environment in explicitly lets this
+crate's tests and the tests of any program that uses it run in parallel with
+their own temporary directories ([NFR-RUN-0005](../requirements.md)).
 
 ### Success Criteria
 
-1. Inspection: `crates/sc-config/src/lib.rs` exports `AppName`, `Layers`,
-   `FileSource`, `EnvSource`, `load` and `ConfigError`.
-2. A unit test creates two temporary directories with different
-   `default.json` content, builds one explicit `Layers` stack per directory, and asserts each
-   returns its own directory's values.
-3. A unit test passes an in-memory environment containing `MY_APP__A=1` to
-   `EnvSource::new("MY_APP__", environment)` in a `Layers` stack over file
-   value `{"a":0}`, without setting any process variable, and asserts the
-   result is `{"a":1}`.
-4. A unit test passes an empty in-memory environment and asserts the result
-   equals the file value.
-5. An integration test covers the free function `load` (entries 8 and 9). It
-   writes `config/default.json` with content `{"a":0}` under a temporary
-   directory `D`. It starts a helper executable with `std::process::Command`,
-   with `.current_dir(D)` and `.env("MY_APP__A", "1")`. The helper calls
-   `sc_config::load::<serde_json::Value>` for `AppName::new("my-app")` and prints the result as
-   JSON on standard output. The test asserts the printed value is `{"a":1}`.
-   How the helper executable is built (for example a test-only binary target
-   of the crate) is left to the implementation.
-6. An integration test covers entry 6. It starts a helper executable the same
-   way, with `.env("MY_APP__A", "1")` set on the child. The helper builds an explicit
-   `Layers` stack for app `my-app` over a directory whose `default.json` is
-   `{"a":0}`, with an empty in-memory environment, and prints the result. The
-   test asserts the printed value is `{"a":0}`: a matching variable in the
-   process environment is not read.
-7. `cargo test -p sc-config` passes with the default parallel test runner,
-   and passes when two such commands run at the same time.
-8. `grep -rnE "set_var|remove_var|set_current_dir" crates/sc-config` returns
-   no match.
-9. `grep -rn "env::vars()" crates/sc-config/src` returns no match.
-10. `grep -rnE "/tmp/|/home/|/Users/" crates/sc-config` returns no match: no
-    fixed temporary or home path in code or tests (entry 11).
+**Acceptance Criteria:**
+
+- [ ] A unit test creates two temporary directories with different `default.json` content, builds one explicit `Layers` stack per directory, and asserts each returns its own directory's values.
+- [ ] A unit test passes an in-memory environment containing `MY_APP__A=1` to `EnvSource::new("MY_APP__", environment)` in a `Layers` stack over file value `{"a":0}`, without setting any process variable, and asserts the result is `{"a":1}`.
+- [ ] A unit test passes an empty in-memory environment and asserts the result equals the file value.
+- [ ] A compile test calls `Layers::new().push(source).load::<serde_json::Value>()` and binds the result to `Result<serde_json::Value, ConfigError>`.
+
+---
+
+## REQ-CFG-0029: `sc-config` exports the explicit-composition types
+
+**Status:** Active  
+**Version:** 1.0.0  
+**Created:** 2026-12-27  
+**Last Updated:** 2026-12-27  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+Split 2026-12-27 (owner, phase-m, decision D32) from [REQ-CFG-0003](requirements.md) item 1.
+
+**MUST statements:**
+
+- `sc-config` MUST export the types `Layers`, `FileSource`, `EnvSource` and `AppName` at the crate root.
+
+### Rationale
+
+A caller that composes its own stack needs these four names from the crate root.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] Inspection: `crates/sc-config/src/lib.rs` exports `AppName`, `Layers`, `FileSource` and `EnvSource`.
+- [ ] A compile test outside the crate names `sc_config::Layers`, `sc_config::FileSource`, `sc_config::EnvSource` and `sc_config::AppName`.
+
+---
+
+## REQ-CFG-0030: An explicit `Layers` stack reads only its supplied sources
+
+**Status:** Active  
+**Version:** 1.0.0  
+**Created:** 2026-12-27  
+**Last Updated:** 2026-12-27  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+Split 2026-12-27 (owner, phase-m, decision D32) from [REQ-CFG-0003](requirements.md) items 6 and 7. The explicit stack is the one [REQ-CFG-0003](requirements.md) describes.
+
+**MUST statements:**
+
+- An explicit `Layers` stack MUST read only the file paths and environment pairs its caller supplies.
+- An explicit `Layers` stack MUST apply the file merge of [REQ-CFG-0024](requirements.md) and the override rules of [REQ-CFG-0026](requirements.md) through [REQ-CFG-0028](requirements.md), as the free function `load` does.
+
+### Rationale
+
+A stack that read the process environment would make tests race on global state; one set of merge and override rules keeps the explicit stack and `load` interchangeable.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] An integration test starts a helper executable with `std::process::Command` and `.env("MY_APP__A", "1")`. The helper builds an explicit `Layers` stack for app `my-app` over a directory whose `default.json` is `{"a":0}`, with an empty in-memory environment, and prints the result. The test asserts the printed value is `{"a":0}`.
+- [ ] A unit test runs the merge and override cases of the REQ-CFG-0024 and REQ-CFG-0026 through REQ-CFG-0028 criteria through an explicit stack and asserts the same results.
+
+---
+
+## REQ-CFG-0031: The free function `load` is the explicit stack over `./config` and the process environment
+
+**Status:** Active  
+**Version:** 1.0.0  
+**Created:** 2026-12-27  
+**Last Updated:** 2026-12-27  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+Split 2026-12-27 (owner, phase-m, decision D32) from [REQ-CFG-0003](requirements.md) items 8 and 9. Using `./config` and the process environment as the
+defaults of `load` is decided in this document; the design fixes only the file
+names `config/default.json` and `config/local.json`.
+
+**MUST statements:**
+
+- `load::<T>(app)` MUST return the same result as the stack of [REQ-CFG-0003](requirements.md) with app name `app`, the directory `config` resolved against the current working directory, and the process environment.
+- When `load` reads the process environment, it MUST read it with `std::env::vars_os`.
+
+**MUST NOT statements:**
+
+- `sc-config` MUST NOT call `std::env::vars`.
+
+### Rationale
+
+`std::env::vars` panics when any variable is not valid Unicode; `vars_os` lets a non-Unicode value be reported as an error.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] An integration test writes `config/default.json` with content `{"a":0}` under a temporary directory `D`, starts a helper executable with `.current_dir(D)` and `.env("MY_APP__A", "1")` that calls `sc_config::load::<serde_json::Value>` for `AppName::new("my-app")` and prints the result, and asserts the printed value is `{"a":1}`.
+- [ ] `grep -rn "env::vars()" crates/sc-config/src` returns no match.
+
+---
+
+## REQ-CFG-0032: `sc-config` code and tests leave process state and literal paths alone
+
+**Status:** Active  
+**Version:** 1.0.0  
+**Created:** 2026-12-27  
+**Last Updated:** 2026-12-27  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+Split 2026-12-27 (owner, phase-m, decision D32) from [REQ-CFG-0003](requirements.md) items 10 and 11. Setting the environment or working directory of a
+child process with `std::process::Command::env` and
+`std::process::Command::current_dir` is allowed, because it does not change
+the state of the test process. The process-changing calls are
+`std::env::set_var`, `std::env::remove_var` and `std::env::set_current_dir`.
+The repository-wide rule is
+[NFR-RUN-0005](../requirements.md); extending the literal-path ban to this
+crate's test code is decided in this document.
+
+**MUST statements:**
+
+- Each test of `sc-config` that needs a directory MUST obtain it from a temporary-directory API.
+
+**MUST NOT statements:**
+
+- Code under `crates/sc-config`, in `src/` or in tests, MUST NOT change the environment variables of its own process.
+- Code under `crates/sc-config`, in `src/` or in tests, MUST NOT change the working directory of its own process.
+- A file under `crates/sc-config` MUST NOT contain the literal path prefix `/tmp/`, `/home/` or `/Users/`.
+
+### Rationale
+
+A test that sets a variable or changes directory races with every other test in the same binary, and Rust's test runner runs tests in parallel by default.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] `grep -rnE "set_var|remove_var|set_current_dir" crates/sc-config` returns no match.
+- [ ] `grep -rnE "/tmp/|/home/|/Users/" crates/sc-config` returns no match.
+- [ ] `cargo test -p sc-config` passes with the default parallel test runner, and passes when two such commands run at the same time.
 
 ---
 
@@ -664,49 +742,40 @@ A caller prints the error and passes it on through `?`, which needs the standard
 
 ---
 
-## REQ-CFG-0005: One layered engine over caller-supplied sources
+## REQ-CFG-0005: `LayerSource` is the public extension trait of the layered engine
 
 **Status:** Active  
-**Version:** 1.0.1  
+**Version:** 2.0.0  
 **Last Updated:** 2026-12-27  
+**Owner:** sc-runtime maintainers  
 
 ### Requirement Statement
 
-This item covers the layered engine of `sc-config` (`crates/sc-config`):
-`Layers`, the `LayerSource` trait and `Layer`. `load`
-([REQ-CFG-0008](requirements.md)) and `StandardLayers`
-([REQ-CFG-0010](requirements.md)) are stacks built on it; the crate has no
-other load pipeline ([ADR-CFG-0004](architecture.md)).
+Split 2026-12-27 (owner, phase-m, decision D32): the call order of
+`resolve` moved to [REQ-CFG-0033](requirements.md), the fold and failure lists
+to [REQ-CFG-0034](requirements.md), and the single deserialisation to
+[REQ-CFG-0035](requirements.md). `load` ([REQ-CFG-0008](requirements.md)) and
+`StandardLayers` ([REQ-CFG-0010](requirements.md)) are stacks built on
+`Layers`; the crate has no other load pipeline ([ADR-CFG-0004](architecture.md)).
 
-1. `LayerSource` MUST be a public, object-safe, unsealed trait:
+```rust
+pub trait LayerSource {
+    fn load(&self, base: &serde_json::Value) -> Result<Option<Layer>, ConfigError>;
+}
+```
 
-   ```rust
-   pub trait LayerSource {
-       fn load(&self, base: &serde_json::Value) -> Result<Option<Layer>, ConfigError>;
-   }
-   ```
+`base` is the value accumulated from the layers below, read-only. `Ok(None)`
+means the source is absent and contributes nothing. `Layer::new(source:
+Source, value)` builds a layer; `source` is what provenance reports for its
+leaves ([REQ-CFG-0007](requirements.md)). A key path is a list of string
+segments. `Layers::new()` creates an empty stack and `Layers::push(source)`
+adds a source as the new highest layer; precedence is push order.
 
-   `base` is the value accumulated from the layers below, read-only.
-   `Ok(None)` means the source is absent and contributes nothing.
-2. `Layer::new(source: Source, value)` builds a layer; `source` is what
-   provenance reports for all its leaves ([REQ-CFG-0007](requirements.md)).
-   `EnvSource` attributes each leaf to its own variable internally; the
-   variables applied and the files read come from those sources.
-   A key path is a list of string segments; criteria write it as
-   `["a","b"]`.
-3. `Layers::new()` creates an empty stack and `Layers::push(source)` adds a
-   source as the new highest layer. Precedence is push order.
-4. `Layers::resolve()` MUST call each source's `load` once, lowest first,
-   with the value accumulated so far; skip `Ok(None)`; return the first
-   `Err` unchanged; and fold each layer onto the accumulated value with
-   `merge` from [REQ-CFG-0024](requirements.md). It starts from `{}` and
-   returns a `Resolved`. On a deserialise failure, `Deserialize.files` and
-   `Deserialize.variables` list the files and variables that contributed
-   (REQ-CFG-0004 criterion 7).
-5. `Layers::load::<T>()` MUST equal `resolve()` followed by
-   `Resolved::deserialize::<T>()`, which calls `serde_json::from_value::<T>`
-   once on the final value. No layer is deserialised into `T` on its own
-   ([ADR-CFG-0002](architecture.md) item 4).
+**MUST statements:**
+
+- `sc-config` MUST export the public trait `LayerSource` with exactly the method shown above.
+- `LayerSource` MUST be object-safe.
+- A type defined outside `sc-config` MUST be able to implement `LayerSource`.
 
 ### Rationale
 
@@ -717,95 +786,207 @@ keychain, a remote store or another file format writes a source.
 
 ### Success Criteria
 
-Tests live in `crates/sc-config/tests` and use `ValueSource`
-([REQ-CFG-0006](requirements.md)) unless stated.
+**Acceptance Criteria:**
 
-1. Stack `[{"a":1,"b":1}, {"a":2}]` resolves to `{"a":2,"b":1}`; pushed in
-   reverse it resolves to `{"a":1,"b":1}`.
-2. A source defined in the test file implements `LayerSource` and its value
-   appears in the result.
-3. A source returning `Ok(None)` leaves the result unchanged.
-4. A source returning `Err` makes `load` return that error, and a source
-   above it is never called (it holds a per-test `Arc<AtomicUsize>`).
-5. An empty stack loads a `#[serde(default)]` struct as its default.
-6. A `T` whose `Deserialize` increments a per-test `Arc<AtomicUsize>` is
-   deserialised once for a three-layer stack.
-7. A load over an existing `default.json` and an empty `local.json` that
-   fails to deserialise lists both files in `Deserialize.files`.
+- [ ] A source defined in a test file under `crates/sc-config/tests` implements `LayerSource`, and its value appears in the result.
+- [ ] A test holds sources as `Box<dyn LayerSource>` in one stack and loads it.
 
 ---
 
-## REQ-CFG-0006: Built-in file, environment and value sources
+## REQ-CFG-0033: `Layers::resolve` calls each source once, lowest first
 
 **Status:** Active  
-**Version:** 1.0.1  
+**Version:** 1.0.0  
+**Created:** 2026-12-27  
 **Last Updated:** 2026-12-27  
+**Owner:** sc-runtime maintainers  
 
 ### Requirement Statement
 
-This item covers the three sources `sc-config` ships. Each implements
-`LayerSource` ([REQ-CFG-0005](requirements.md)).
+Split 2026-12-27 (owner, phase-m, decision D32) from [REQ-CFG-0005](requirements.md) item 4.
 
-**`FileSource`**
+**MUST statements:**
 
-1. `FileSource::new(path)` reads one file and parses it by its extension,
-   as [REQ-CFG-0011](requirements.md) states; a `.json` file keeps the
-   parsing and error rules of [REQ-CFG-0001](requirements.md) and
-   [REQ-CFG-0004](requirements.md). A path that exists but is not a regular
-   file is `ConfigError::Read`.
-2. A file is required by default: absent is `ConfigError::MissingDefault
-   { path }`. `.optional()` makes an absent file return `Ok(None)`.
-3. `.accepts(paths)` limits the file to the given key paths: a leaf outside
-   them is `ConfigError::UnknownKey { path, key }`; a leaf is inside an
-   accepted path when its path equals it or lies under it. Without
-   `.accepts`, every key is allowed.
-
-**`EnvSource`**
-
-4. `EnvSource::new(prefix: impl Into<String>, environment)` takes the
-   prefix exactly as the consumer gives it (for example `DECIDR_` or
-   `MY_APP__`) and matches it literally against each variable name in the
-   explicit `Vec<(OsString, OsString)>`. The rest of the name is turned
-   into a key path and the value parsed exactly as in
-   [REQ-CFG-0026](requirements.md) through [REQ-CFG-0028](requirements.md):
-   same splitting on `__`,
-   same JSON or string parsing, same order and the same errors. It never
-   reads the process environment. An empty prefix matches every variable.
-   `load` passes `app.env_prefix()`, so its behaviour is unchanged.
-5. `.alias(variable, path)` maps one exact variable name to a key path,
-   with the same value parsing. Aliases are applied after prefixed
-   variables, in ascending byte order of the variable name.
-6. An override through a non-object in `base` fails with `CFG.OVERRIDE`,
-   as in REQ-CFG-0028; each overridden path is replaced whole and reported
-   in provenance under its variable.
-
-**`ValueSource`**
-
-7. `ValueSource::new(source, value)` contributes a caller-built
-   `serde_json::Value`, for defaults and parsed command-line flags.
-   `sc-config` does not parse command lines.
+- `Layers::resolve()` MUST call the `load` method of each source once, lowest layer first.
+- `Layers::resolve()` MUST pass each source's `load` the value accumulated from the layers below that source.
+- When a source returns `Ok(None)`, `Layers::resolve()` MUST leave the accumulated value unchanged.
+- When a source returns `Err`, `Layers::resolve()` MUST return that error unchanged without calling any source above it.
 
 ### Rationale
 
-These are the sources the template and sc-agent use. An environment value
-and a file value for the same setting reach `T` the same way, through the
-one merged value. YAML and TOML are built-in behind the `yaml` and `toml`
-features ([REQ-CFG-0011](requirements.md)); other formats and naming schemes
-are a consumer's own `LayerSource`. `accepts` is sc-agent's per-file key
-set (REQ-SAG-0019).
+Each source sees what lies below it, so a source can depend on lower layers; stopping at the first error keeps a failure attributable to one source.
 
 ### Success Criteria
 
-1. An absent file returns `MissingDefault`; with `.optional()` it returns
-   `Ok(None)`. A directory at the path returns `Read`.
-2. `.accepts([["a"]])` over `{"a":1,"b":2}` returns `UnknownKey` naming
-   `b`; `.accepts([["laya"]])` over `{"laya":{"port":1}}` loads.
-3. The REQ-CFG-0026 through REQ-CFG-0028 success criteria pass against
-   `EnvSource::new("MY_APP__", env)`, and with prefix `DECIDR_` the
-   variable `DECIDR_LAYA__PORT=1` sets `{"laya":{"port":1}}`.
-4. `.alias("SC_PROJECT", ["project"])` with `SC_PROJECT=x` sets
-   `{"project":"x"}`.
-5. `MY_APP__A__B=2` over a base `{"a":1}` returns `Override`.
+**Acceptance Criteria:**
+
+- [ ] Stack `[{"a":1,"b":1}, {"a":2}]` resolves to `{"a":2,"b":1}`; pushed in reverse it resolves to `{"a":1,"b":1}`.
+- [ ] A source returning `Ok(None)` leaves the result unchanged.
+- [ ] A source returning `Err` makes `load` return that error, and a source above it, holding a per-test `Arc<AtomicUsize>`, is never called.
+
+---
+
+## REQ-CFG-0034: `Layers::resolve` folds layers with `merge` and lists contributors on failure
+
+**Status:** Active  
+**Version:** 1.0.0  
+**Created:** 2026-12-27  
+**Last Updated:** 2026-12-27  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+Split 2026-12-27 (owner, phase-m, decision D32) from [REQ-CFG-0005](requirements.md) item 4.
+
+**MUST statements:**
+
+- `Layers::resolve()` MUST start from the empty JSON object `{}`.
+- `Layers::resolve()` MUST fold each layer onto the accumulated value with `merge` from [REQ-CFG-0024](requirements.md).
+- On a deserialise failure, `Deserialize.files` and `Deserialize.variables` MUST list the files and variables that contributed to the value (REQ-CFG-0004 criterion 7).
+
+### Rationale
+
+One fold with one merge function gives every stack the same layering; listing contributors lets a user find the file or variable at fault after the merge has erased origins.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] An empty stack loads a `#[serde(default)]` struct as its default.
+- [ ] A load over an existing `default.json` and an empty `local.json` that fails to deserialise lists both files in `Deserialize.files`.
+
+---
+
+## REQ-CFG-0035: `Layers::load` deserialises the final value once
+
+**Status:** Active  
+**Version:** 1.0.0  
+**Created:** 2026-12-27  
+**Last Updated:** 2026-12-27  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+Split 2026-12-27 (owner, phase-m, decision D32) from [REQ-CFG-0005](requirements.md) item 5.
+
+**MUST statements:**
+
+- `Layers::load::<T>()` MUST return the result of `resolve()` followed by `Resolved::deserialize::<T>()`.
+- `Resolved::deserialize::<T>()` MUST call `serde_json::from_value::<T>` exactly once, on the final value.
+
+### Rationale
+
+No layer is deserialised into `T` on its own ([ADR-CFG-0002](architecture.md) item 4), so a partial layer need not be a complete `T`.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A `T` whose `Deserialize` increments a per-test `Arc<AtomicUsize>` is deserialised once for a three-layer stack.
+- [ ] Inspection: `Layers::load` calls `resolve` and then `Resolved::deserialize`.
+
+---
+
+## REQ-CFG-0006: `FileSource` reads one file
+
+**Status:** Active  
+**Version:** 2.0.0  
+**Last Updated:** 2026-12-27  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+Split 2026-12-27 (owner, phase-m, decision D32): `EnvSource` moved to
+[REQ-CFG-0036](requirements.md) and `ValueSource` to
+[REQ-CFG-0037](requirements.md). An absent required file is
+`ConfigError::MissingDefault`, owned by [REQ-CFG-0020](requirements.md). A
+`.json` file keeps the parsing and error rules of [REQ-CFG-0001](requirements.md)
+and [REQ-CFG-0004](requirements.md). A leaf is inside an accepted path when
+its path equals it or lies under it; without `.accepts`, every key is allowed.
+Each built-in source implements `LayerSource` ([REQ-CFG-0005](requirements.md)).
+
+**MUST statements:**
+
+- `FileSource::new(path)` MUST parse the file by its extension, as [REQ-CFG-0011](requirements.md) states.
+- When the path exists but is not a regular file, `FileSource` MUST return `ConfigError::Read`.
+- When the file of a `FileSource` built with `.optional()` is absent, its `load` MUST return `Ok(None)`.
+- When `.accepts(paths)` is set and a leaf lies outside every accepted path, `FileSource` MUST return `ConfigError::UnknownKey { path, key }`.
+
+### Rationale
+
+These are the sources the template and sc-agent use. `accepts` is sc-agent's per-file key set (REQ-SAG-0019). YAML and TOML are built in behind the `yaml` and `toml` features ([REQ-CFG-0011](requirements.md)).
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] With `.optional()` an absent file returns `Ok(None)`. A directory at the path returns `Read`.
+- [ ] `.accepts([["a"]])` over `{"a":1,"b":2}` returns `UnknownKey` naming `b`; `.accepts([["laya"]])` over `{"laya":{"port":1}}` loads.
+
+---
+
+## REQ-CFG-0036: `EnvSource` applies prefixed and aliased variables from a supplied environment
+
+**Status:** Active  
+**Version:** 1.0.0  
+**Created:** 2026-12-27  
+**Last Updated:** 2026-12-27  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+Split 2026-12-27 (owner, phase-m, decision D32) from [REQ-CFG-0006](requirements.md) items 4 to 6. `EnvSource::new(prefix: impl Into<String>, environment)`
+takes the prefix exactly as the consumer gives it (for example `DECIDR_` or
+`MY_APP__`) and an explicit `Vec<(OsString, OsString)>`; an empty prefix
+matches every variable. `load` passes `app.env_prefix()`. Each overridden path
+is reported in provenance under its variable ([REQ-CFG-0007](requirements.md)).
+
+**MUST statements:**
+
+- `EnvSource` MUST treat a variable as an override when its name starts with the prefix, compared literally.
+- `EnvSource` MUST apply each override with the key-path, value and apply rules of [REQ-CFG-0026](requirements.md) through [REQ-CFG-0028](requirements.md), in the variable order of [REQ-CFG-0002](requirements.md).
+- `.alias(variable, path)` MUST set the value of the variable with exactly that name at `path`, with the value parsing of [REQ-CFG-0027](requirements.md).
+- `EnvSource` MUST apply aliases after prefixed variables, in ascending byte order of the variable name.
+
+### Rationale
+
+An environment value and a file value for the same setting reach `T` the same way, through the one merged value; aliases let a consumer keep an established variable name such as `SC_PROJECT`.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] The REQ-CFG-0026 through REQ-CFG-0028 success criteria pass against `EnvSource::new("MY_APP__", env)`, and with prefix `DECIDR_` the variable `DECIDR_LAYA__PORT=1` sets `{"laya":{"port":1}}`.
+- [ ] `.alias("SC_PROJECT", ["project"])` with `SC_PROJECT=x` sets `{"project":"x"}`.
+- [ ] `MY_APP__A__B=2` over a base `{"a":1}` returns `Override`.
+
+---
+
+## REQ-CFG-0037: `ValueSource` contributes a caller-built value
+
+**Status:** Active  
+**Version:** 1.0.0  
+**Created:** 2026-12-27  
+**Last Updated:** 2026-12-27  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+Split 2026-12-27 (owner, phase-m, decision D32) from [REQ-CFG-0006](requirements.md) item 7. It serves defaults and parsed command-line flags; `sc-config` does not parse command lines.
+
+**MUST statements:**
+
+- `ValueSource::new(source, value)` MUST contribute `value` as one layer whose provenance source is `source`.
+
+### Rationale
+
+A program that parses its own flags or computes defaults adds them as a layer without writing a source.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A stack `[ValueSource::new(Source::flag("port"), {"port":1})]` resolves to `{"port":1}` with the row for `port` reported from that source.
 
 ---
 
