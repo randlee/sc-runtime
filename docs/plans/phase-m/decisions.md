@@ -54,3 +54,9 @@ Decided by pyr (hexide-bd-architect, run) on 2026-12-27 under the locked anchors
 - D35: ConfigError variants that keep lists in details (D2) still render them in Display; REQ-CFG-0022 says Display contains the field path/variable, or the details lists for Deserialize and AmbiguousFile.
 - D36: REQ-CFG-0010 and REQ-CFG-0007 are split by concern (next free REQ-CFG ids); a new NFR-CRON record holds sc-cron's third-party dependency list including sc-error >=0.2.0, and REQ-RUN-0005 points to it.
 - D37: ScriptError::Script (SCRIPT.FAILED) has class INTERNAL; Busy, Timeout and ShutDown are UNAVAILABLE (REQ-SCR-0019).
+
+## Pass 4
+
+- D38: the generated `service` crate keeps its `sc-command` edge only if its source uses an `sc-command` item other than `OpError`; otherwise the edge leaves REQ-RUN-0354. REQ-RUN-0201 drops "for the operation registration" (registration is in `daemon`, REQ-RUN-0302).
+- D39 (refines D29): a failure while running a chosen operation, including a transport failure such as DAEMON.NOT_RUNNING, is an operation failure: under `--json` it is an envelope on stdout. Only argument errors and errors before an operation is chosen go to stderr as the bare document. ADR-TRN-0003 and REQ-TRN-0006 say so.
+- D40: callers recognise a down daemon by the generated `TransportError` code, never by comparing the string "DAEMON.NOT_RUNNING"; REQ-TRN-0006 states it with a source-search criterion.
