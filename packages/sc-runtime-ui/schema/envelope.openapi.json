@@ -103,6 +103,7 @@
             "type": "string"
           },
           "details": {
+            "additionalProperties": true,
             "type": "object"
           },
           "hints": {

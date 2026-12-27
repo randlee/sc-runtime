@@ -32,7 +32,7 @@ try {
     ]);
     if (!expected.equals(actual))
       throw new Error("Generated envelope types are stale");
-    run("typescript/bin/tsc", ["--noEmit", "-p", "."]);
+    run("typescript/bin/tsc", ["--noEmit", "-p", "tsconfig.type-tests.json"]);
   }
 } finally {
   if (dir) await rm(dir, { recursive: true, force: true });
