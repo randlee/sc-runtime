@@ -195,19 +195,21 @@ A host function that waits or starts a process must honour `deadline` and `cance
 ## REQ-MINV-0007: MontyInvoker::invoke_value returns the final expression as any JSON value
 
 **Status:** Proposed
-**Version:** 0.1.0
+**Version:** 0.2.0
 **Created:** 2026-12-25
-**Last Updated:** 2026-12-25
+**Last Updated:** 2026-12-27
 **Owner:** arch-ai
 
 ### Requirement Statement
 
+Amended 2026-12-27 (phase-m, decisions D14 and D28): monty-invoke declares no error enum of its own, so `MontyInvoker::invoke_value` returns `sc_error::Error`, and its code is read with `InvokeError::of`, the sc-invoke enum (REQ-INV-0010).
+
 **MUST statements:**
 
 - `MontyInvoker::invoke_value` MUST return the value of the script’s final expression as a `serde_json::Value` of any JSON type.
-- When the script’s final expression has no JSON representation, `MontyInvoker::invoke_value` MUST return `BadOutput { item: 0 }`.
-- When the JSON encoding of the final expression exceeds `sc_invoke::MAX_OUTPUT_BYTES`, `MontyInvoker::invoke_value` MUST return `BadOutput { item: 0 }`.
-- For a script that `Invoker::invoke` stops with an error before its final expression, `MontyInvoker::invoke_value` MUST return an error of the same kind.
+- When the script’s final expression has no JSON representation, `MontyInvoker::invoke_value` MUST return an `sc_error::Error` whose `InvokeError::of` value is `BadOutput { item: 0 }`.
+- When the JSON encoding of the final expression exceeds `sc_invoke::MAX_OUTPUT_BYTES`, `MontyInvoker::invoke_value` MUST return an `sc_error::Error` whose `InvokeError::of` value is `BadOutput { item: 0 }`.
+- For a script that `Invoker::invoke` stops with an error before its final expression, `MontyInvoker::invoke_value` MUST return an `sc_error::Error` whose `InvokeError::of` value is the `InvokeError` that `Invoker::invoke` returns.
 
 ### Rationale
 
@@ -218,5 +220,30 @@ Some callers need a script's result as a scalar, object, list or null rather tha
 **Acceptance Criteria:**
 
 - [ ] Final expressions `5`, `"s"`, `None`, `[1, 2]` and `{"a": 1}` return `5`, `"s"`, `null`, `[1, 2]` and `{"a": 1}`.
-- [ ] A final expression whose JSON encoding exceeds `sc_invoke::MAX_OUTPUT_BYTES` returns `BadOutput { item: 0 }`.
-- [ ] An infinite-loop script with a 1 ms timeout returns `TimedOut` through `invoke_value`.
+- [ ] A test asserts that `InvokeError::of` on the `sc_error::Error` returned for a final expression whose JSON encoding exceeds `sc_invoke::MAX_OUTPUT_BYTES` is `Some(InvokeError::BadOutput { item: 0 })`.
+- [ ] A test runs an infinite-loop script with a 1 ms timeout through `invoke_value` and asserts that `InvokeError::of` on the returned `sc_error::Error` is `Some(InvokeError::TimedOut)`.
+
+## REQ-MINV-0008: MontyInvoker failures are sc-invoke codes
+
+**Status:** Active
+**Version:** 1.1.0
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
+**Owner:** arch-ai
+
+### Requirement Statement
+
+**MUST statements:**
+
+- Every error that `MontyInvoker` returns MUST carry the code of an `InvokeError` variant.
+
+### Rationale
+
+Monty errors are sc-invoke codes (decision D14, ANC-006), so a Monty script exception, a runtime panic, a timeout and a cancellation reach the caller with the same codes as process and Python jobs. `InvokeError` is the enum sc-invoke declares with `sc_error::error_codes!` (REQ-INV-0010). Through `Invoker::invoke` the error is an `InvokeError` value; a function that returns `sc_error::Error` under the error rule of NFR-RUN-0009 carries the same code. Amended 2026-12-27 (phase-m, architect decision D74; owner no-flaky-tests rule): the 1 ms wall-clock timeout criterion is replaced by a paused-clock criterion. `invoke_value` takes no deadline parameter; the deadline is the start plus the job timeout on the tokio clock, so advancing the paused clock expires it deterministically.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A test runs `raise ValueError("x")` and asserts the `sc_error::Error` made from the returned error has the code of `InvokeError::Panicked`.
+- [ ] A test pauses the tokio clock, calls `MontyInvoker::invoke_value` on a script that awaits an asynchronous host function that never completes, advances the tokio clock past the job timeout, and asserts the returned error has the code of `InvokeError::TimedOut`; the test uses no sleep, no wall-clock wait and no load assumption.

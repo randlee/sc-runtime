@@ -1,9 +1,9 @@
 # `sc-transport` Requirements
 
-**ID Range:** REQ-TRN-0001 through REQ-TRN-0018; NFR-TRN-0001 through NFR-TRN-0004  
+**ID Range:** REQ-TRN-0001 through REQ-TRN-0019; NFR-TRN-0001 through NFR-TRN-0004, NFR-TRN-0007 through NFR-TRN-0008
 **Status:** Draft  
 **Created:** 2026-09-19  
-**Last Updated:** 2026-12-20
+**Last Updated:** 2026-12-27
 **Owner:** sc-runtime maintainers  
 
 ---
@@ -28,8 +28,8 @@ pair, not only sc-runtime ones.
 
 | Range | Area | Scope |
 |---|---|---|
-| REQ-TRN-0001 through REQ-TRN-0018 | Requirements | - |
-| NFR-TRN-0001 through NFR-TRN-0004 | Non-functional requirements | - |
+| REQ-TRN-0001 through REQ-TRN-0019 | Requirements | - |
+| NFR-TRN-0001 through NFR-TRN-0004, NFR-TRN-0007 through NFR-TRN-0008 | Non-functional requirements | - |
 
 ---
 
@@ -545,18 +545,23 @@ endpoint logic in one resolver ([REQ-TRN-0001](requirements.md)).
 ## REQ-TRN-0006: Typed error `DaemonNotRunning` (`DAEMON.NOT_RUNNING`)
 
 **Status:** Active  
-**Version:** 2.0.0  
+**Version:** 2.1.1
 **Created:** 2026-09-19  
-**Last Updated:** 2026-12-20  
+**Last Updated:** 2026-12-27
 **Owner:** sc-runtime maintainers  
 
 ### Requirement Statement
 
-`DaemonNotRunning` carries `code: &'static str`, the endpoint and the cause;
-`code()` returns `DAEMON.NOT_RUNNING`. The variant has no `suggested_action`,
-no `AppName`, no `sc_observability_types::ErrorCode`, and no `Remediation`.
-This crate does not name `daemon start`. a-6 maps the string to `ErrorCode`
-and owns `suggested_action` for every `TransportError`.
+Amended 2026-12-27 (owner, phase-m, ANC-002): `TransportError` is the enum
+that the `sc_error::error_codes!` invocation of `sc-transport` declares
+([NFR-TRN-0004](requirements.md)), and `DaemonNotRunning` is its variant with
+the wire code `DAEMON.NOT_RUNNING`. The variant carries the endpoint; the
+cause is the source of the `sc_error::Error` (ruling pyr R1,
+[ADR-TRN-0001](architecture.md)); its remediation is the hint declared with the code. It has no
+`AppName`, no `sc_observability_types::ErrorCode` and no `Remediation`. This
+crate does not name `daemon start`. The error reaches a caller in another
+crate as `sc_error::Error` through `?`, with no conversion code
+([ADR-RUN-0006](../architecture.md)).
 
 Connect timeout and request timeout are each two seconds by default.
 `Client::with_request_timeout` replaces the request timeout
@@ -579,20 +584,27 @@ statements (ruling run-phase-j.246.11).
 
 **MUST statements:**
 
-- The error enum `TransportError` of the crate `sc-transport` MUST have a variant `DaemonNotRunning`.
-- On a down-daemon failure, the first `get` or `post` of the client MUST return `TransportError::DaemonNotRunning`.
-- `TransportError::DaemonNotRunning` MUST carry the down-daemon fields.
+- The error enum `TransportError` of the crate `sc-transport` MUST have a variant `DaemonNotRunning` whose wire code is `DAEMON.NOT_RUNNING`.
+- On a down-daemon failure, the first `get` or `post` of the client MUST return an error whose code is `DAEMON.NOT_RUNNING`.
+- That error MUST carry the down-daemon fields.
 
 ### Rationale
 
 The daemon being down is the most common CLI failure. It must be told apart
 from every other failure so that an agent or a person can branch on the
-stable code `DAEMON.NOT_RUNNING`. The code is a `&'static str` because this
-crate must not depend on `sc-observability-types` or on `sc-command`, where
-`ErrorCode` and `OpError` live. a-6 maps the string and chooses
-`suggested_action`, including any `daemon start` text. Which envelope a CLI
-prints for the other `TransportError` variants is recorded in
-[REQ-RUN-0202](../requirements.md).
+stable code `DAEMON.NOT_RUNNING`. The code is declared once in this crate's
+`sc_error::error_codes!` invocation and the error passes to the CLI as
+`sc_error::Error` through `?`, so no crate converts it and this crate still
+depends on neither `sc-observability-types` nor `sc-command` (ANC-002).
+
+Under `--json`, a `TransportError` returned while a chosen operation runs,
+`DAEMON.NOT_RUNNING` or any other variant, is an operation failure that the
+CLI prints as a failure envelope on stdout ([REQ-RUN-0202](../requirements.md)).
+Only an error raised before an operation is chosen goes to stderr, as the bare
+sc-error/1 document that `sc-error-cli` renders
+([REQ-SEC-0003](../sc-error-cli/requirements.md)) (D39). Callers recognise a
+down daemon by the generated code or variant, not by the string
+([REQ-TRN-0019](requirements.md), D40).
 
 ### Success Criteria
 
@@ -601,14 +613,15 @@ prints for the other `TransportError` variants is recorded in
 - [ ] A test on Unix constructs the client against a UDS path in a tempdir where no file exists and asserts the first `Err` returned by `get` is `TransportError::DaemonNotRunning`.
 - [ ] A test on Unix does the same against a stale socket file (a listener bound and dropped without removing the file) and asserts `DaemonNotRunning`.
 - [ ] A test binds `127.0.0.1:0`, records the port, closes the listener, calls the client against that port, and asserts `DaemonNotRunning`.
-- [ ] Each of those three tests asserts the code equals `DAEMON.NOT_RUNNING`, the endpoint equals the endpoint passed to `Client::new`, and the cause is present.
-- [ ] A same-crate unit test matches `DaemonNotRunning` exhaustively on `code`, `endpoint`, and `cause`. The error carries no application name.
+- [ ] Each of those three tests asserts the wire string of the error's code equals `DAEMON.NOT_RUNNING`, the endpoint equals the endpoint passed to `Client::new`, and the cause is present.
+- [ ] A same-crate unit test matches `DaemonNotRunning` exhaustively on `endpoint`. The error carries no application name.
 - [ ] A test calls the client against a route that never responds and asserts `TimedOut`.
 
 ### Related Documents
 
 - [REQ-TRN-0017](requirements.md): the client only reports a down daemon.
 - [REQ-TRN-0018](requirements.md): the decode failure `ResponseDecode`.
+- [REQ-TRN-0019](requirements.md): callers recognise a down daemon by its code, not its string.
 - [REQ-TRN-0005](requirements.md): the client.
 
 ---
@@ -663,6 +676,11 @@ deferred [REQ-RUN-0206](../requirements.md) would act outside this boundary.
 
 ### Requirement Statement
 
+Amended 2026-12-27 (owner, phase-m, ANC-002; ruling pyr R1): `TransportError`
+is generated by `sc_error::error_codes!`, whose variants hold plain values
+only; the deserialisation error is the `sc_error::Error` source instead of a
+`cause` field.
+
 Split from REQ-TRN-0006 1.x point 4. A body that deserialises as `T` is
 `Ok(T)` for every HTTP status ([REQ-TRN-0009](requirements.md)).
 
@@ -691,6 +709,53 @@ preview let a caller report what came back without holding an unbounded body.
 - [REQ-TRN-0006](requirements.md): the down-daemon signal.
 - [REQ-TRN-0017](requirements.md): the report-only client.
 - [REQ-TRN-0009](requirements.md): decoding at every status.
+
+---
+
+## REQ-TRN-0019: Callers recognise a down daemon by the generated `TransportError` code, not the string
+
+**Status:** Active
+**Version:** 1.0.0
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
+**Owner:** sc-runtime maintainers
+
+### Requirement Statement
+
+Added 2026-12-27 (owner, phase-m, D40). REQ-TRN-0006 already holds three
+statements, so this obligation has its own record. The definition site of
+`DAEMON.NOT_RUNNING`, the `sc_error::error_codes!` invocation in
+`crates/sc-transport`, is exempt. Tests in those trees are caller code too: a
+test that asserts an error's code, such as the down-daemon tests of
+[ADR-RUN-0201](../architecture.md) and [REQ-DSK-0001](../sc-runtime-desktop/requirements.md),
+compares it with the generated code, not with the literal.
+
+**MUST statements:**
+
+- Caller code that checks whether an error is a down daemon MUST identify it by the `TransportError::DaemonNotRunning` variant or by its generated code.
+
+**MUST NOT statements:**
+
+- Caller code MUST NOT compare a value with the string literal `"DAEMON.NOT_RUNNING"`.
+
+### Rationale
+
+The code string is declared once, in `sc-transport`'s
+`sc_error::error_codes!` invocation ([REQ-TRN-0006](requirements.md)). A
+caller that repeats the string would keep compiling if the code were renamed
+and silently stop recognising a down daemon; matching the generated variant
+or code makes that rename a compile error.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A source search of `crates/sc-command`, `crates/sc-runtime-desktop` and `template/` for the string `"DAEMON.NOT_RUNNING"` finds no comparison with it (`==`, `!=`, `matches!` or a `match` arm); the definition site in `crates/sc-transport` is exempt.
+
+### Related Documents
+
+- [REQ-TRN-0006](requirements.md): the down-daemon error and its code.
+- [ADR-TRN-0003](architecture.md): transport errors pass on as `sc_error::Error`.
 
 ---
 
@@ -817,14 +882,18 @@ One call per operation is all a CLI needs after the constructor
 ## REQ-TRN-0010: `sc-transport` independent of response types
 
 **Status:** Active  
-**Version:** 1.0.0  
+**Version:** 1.1.0
 **Created:** 2026-12-20  
-**Last Updated:** 2026-12-20  
+**Last Updated:** 2026-12-27
 **Owner:** sc-runtime maintainers  
 
 ### Requirement Statement
 
-The caller chooses `T`. Every failure is a `TransportError` value. No method
+Amended 2026-12-27 (owner, phase-m, ANC-002, ANC-003): `OpError` is gone; the
+envelope's error is sc-error's document, which this crate does not name either.
+
+The caller chooses `T`. Every failure is a `TransportError` or
+`sc_error::Error` value ([NFR-TRN-0004](requirements.md)). No method
 of the client panics; [NFR-TRN-0004](requirements.md) owns that rule for
 every public function and method of the crate. Split
 from [REQ-TRN-0005](requirements.md) on 2026-12-20.
@@ -843,7 +912,7 @@ independent so either can be used alone ([ADR-TRN-0003](architecture.md)).
 
 **Acceptance Criteria:**
 
-- [ ] Inspection of `crates/sc-transport/src` finds no mention of `Envelope` or `OpError`.
+- [ ] Inspection of `crates/sc-transport/src` finds no mention of `Envelope`, `ErrorDocument` or `ScError`.
 
 ### Dependencies
 
@@ -1113,74 +1182,124 @@ surface.
 
 ---
 
-## NFR-TRN-0001: `sc-transport` links axum only behind `server`
+## NFR-TRN-0001: `sc-transport` direct dependencies, with and without `server`
 
 **Status:** Active  
+**Version:** 2.0.0
+**Created:** 2026-09-19
+**Last Updated:** 2026-12-27
+**Owner:** sc-runtime maintainers
 
 ### Requirement Statement
 
-In `crates/sc-transport/Cargo.toml`:
+Split 2026-12-27 (owner, phase-m, decision D25): the `server` feature gating
+of axum moved to [NFR-TRN-0007](requirements.md) and the two test builds to
+[NFR-TRN-0008](requirements.md). `sc-error` is added (ANC-002, ANC-004).
 
-1. There MUST be a cargo feature named `server`.
-2. `server` MUST NOT be in the `default` feature list.
-3. `axum` MUST be declared `optional = true` and MUST be enabled only by the
-   `server` feature.
-4. With default features the direct non-dev dependencies MUST be exactly
-   `tokio`, `reqwest`, `serde`, and `serde_json`. `tokio` and `reqwest` are
-   stated by the sc-runtime design. `serde` follows from the crate's own API:
-   the client methods are bounded by `serde::Serialize` and
-   `serde::de::DeserializeOwned` ([REQ-TRN-0005](requirements.md)) and the
-   configuration type implements `serde::Deserialize`
-   ([REQ-TRN-0001](requirements.md)). `serde_json` decodes a buffered body so
-   `ResponseDecode` can keep `body_preview`. The list does not name
-   `sc-observability-types`. `allowed_dependencies` does not include it.
-   `server` still adds only `axum`.
-5. With the `server` feature the direct non-dev dependencies MUST be exactly
-   those four plus `axum`.
-6. The default build MUST NOT have `axum` anywhere in its normal dependency
-   tree.
-7. All listener-binding code MUST be compiled only under
-   `#[cfg(feature = "server")]`.
+This item owns the list of third-party crates `sc-transport` may depend on.
+[REQ-RUN-0005](../requirements.md) owns the workspace-internal and forbidden
+edges. `tokio` and `reqwest` are stated by the sc-runtime design; `serde`
+follows from the client's `Serialize` and `DeserializeOwned` bounds
+([REQ-TRN-0005](requirements.md)) and the `Deserialize` configuration type
+([REQ-TRN-0001](requirements.md)); `serde_json` decodes a buffered body so
+`ResponseDecode` keeps `body_preview`; `sc-error` declares `TransportError`
+with `sc_error::error_codes!`. The list does not name `sc-observability-types`.
 
-This item is the owner of the list of third-party crates `sc-transport` may
-depend on. [REQ-RUN-0005](../requirements.md) owns the workspace-internal
-and forbidden edges and refers here for the third-party list.
+**MUST statements:**
 
-The crate MUST build and pass its tests both with and without the feature.
-`just test` MUST run both `cargo test -p sc-transport` and
-`cargo test -p sc-transport --features server`
-([REQ-RUN-0004](../requirements.md)), because `cargo test --workspace`
-alone builds this crate only with `server` enabled.
+- With default features, the direct non-dev dependencies of `sc-transport` MUST be exactly `tokio`, `reqwest`, `serde`, `serde_json` and `sc-error`.
+- With the `server` feature, the direct non-dev dependencies of `sc-transport` MUST be exactly those five crates plus `axum`.
 
 ### Rationale
 
-The CLI of a generated project depends on this crate for its client, and a
-CLI binary must link none of axum, rmcp or sqlx
-([NFR-RUN-0001](../requirements.md)): linking the daemon's stack would
-multiply its build time and binary size. Listener binding needs axum, so it
-is opt-in. Cargo unifies features across one build, so under
-`cargo build --workspace` this crate is compiled with `server` for every
-member; whether such builds are exempt or the crate must be split is an
-OPEN owned by [NFR-RUN-0001](../requirements.md). The criteria below are
-therefore all run with `-p sc-transport`.
+The CLI of a generated project links this crate, and a CLI binary must link
+none of axum, rmcp or sqlx ([NFR-RUN-0001](../requirements.md)). A fixed list
+keeps that binary small and makes any new dependency a reviewed change.
 
 ### Success Criteria
 
-1. `cargo tree -p sc-transport -e normal --prefix none` prints no line
-   beginning with `axum ` (the name followed by a space).
-2. `cargo tree -p sc-transport -e normal --prefix none --features server`
-   prints a line beginning with `axum `.
-3. `cargo test -p sc-transport` passes, run by `just test`.
-4. `cargo test -p sc-transport --features server` passes, run by
-   `just test`.
-5. `Cargo.toml` inspection: `default` does not list `server`; `axum` has
-   `optional = true`.
-6. `cargo tree -p sc-transport -e normal --depth 1 --prefix none` prints,
-   after the first line (the crate itself), exactly four lines, beginning
-   with `reqwest `, `serde `, `serde_json `, and `tokio `.
-7. The same command with `--features server` prints, after the first line,
-   exactly five lines, beginning with `axum `, `reqwest `, `serde `,
-   `serde_json `, and `tokio `.
+**Acceptance Criteria:**
+
+- [ ] `cargo tree -p sc-transport -e normal --depth 1 --prefix none` prints, after the first line, exactly five lines, beginning with `reqwest `, `sc-error `, `serde `, `serde_json ` and `tokio `.
+- [ ] The same command with `--features server` prints, after the first line, exactly six lines, beginning with `axum `, `reqwest `, `sc-error `, `serde `, `serde_json ` and `tokio `.
+
+---
+
+## NFR-TRN-0007: The `server` feature of `sc-transport` gates axum and listener binding
+
+**Status:** Active
+**Version:** 1.0.0
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
+**Owner:** sc-runtime maintainers
+
+### Requirement Statement
+
+Split 2026-12-27 from [NFR-TRN-0001](requirements.md) items 1, 2, 3, 6 and 7
+(owner, phase-m, decision D25). Cargo unifies features across one build, so
+under `cargo build --workspace` this crate is compiled with `server`; the
+criteria are run with `-p sc-transport`, and whether workspace builds are
+exempt is owned by [NFR-RUN-0001](../requirements.md).
+
+**MUST statements:**
+
+- `crates/sc-transport/Cargo.toml` MUST declare `axum` as an optional dependency that only the `server` feature enables.
+- Listener-binding code of `sc-transport` MUST be compiled only under `#[cfg(feature = "server")]`.
+
+**MUST NOT statements:**
+
+- The `default` feature list of `sc-transport` MUST NOT contain `server`.
+- The default build of `sc-transport` MUST NOT have `axum` anywhere in its normal dependency tree.
+
+### Rationale
+
+Listener binding needs axum, and a CLI that links the client must not link
+the daemon's stack, which would multiply its build time and binary size.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] `cargo tree -p sc-transport -e normal --prefix none` prints no line beginning with `axum `.
+- [ ] `cargo tree -p sc-transport -e normal --prefix none --features server` prints a line beginning with `axum `.
+- [ ] `Cargo.toml` inspection: `default` does not list `server`; `axum` has `optional = true` and is listed only in the `server` feature.
+- [ ] `cargo build -p sc-transport` succeeds and `sc_transport::bind` is absent from its documentation.
+
+---
+
+## NFR-TRN-0008: `sc-transport` is tested with and without `server`
+
+**Status:** Active
+**Version:** 1.0.0
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
+**Owner:** sc-runtime maintainers
+
+### Requirement Statement
+
+Split 2026-12-27 from [NFR-TRN-0001](requirements.md) (owner, phase-m,
+decision D25). `cargo test --workspace` alone builds this crate only with
+`server` enabled ([REQ-RUN-0004](../requirements.md)).
+
+**MUST statements:**
+
+- `cargo test -p sc-transport` MUST pass.
+- `cargo test -p sc-transport --features server` MUST pass.
+- `just test` MUST run `cargo test -p sc-transport`.
+- `just test` MUST run `cargo test -p sc-transport --features server`.
+
+### Rationale
+
+A default-feature build is what a CLI links, and a workspace build never
+compiles it, so only an explicit run catches code that breaks without
+`server`.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] `cargo test -p sc-transport` passes, run by `just test`.
+- [ ] `cargo test -p sc-transport --features server` passes, run by `just test`.
 
 ---
 
@@ -1222,9 +1341,9 @@ Standard crates used the documented way mean less code to own and review.
 ## NFR-TRN-0003: `sc-transport` depends on no other workspace crate
 
 **Status:** Active  
-**Version:** 1.1.0  
+**Version:** 1.2.0
 **Created:** 2026-09-19  
-**Last Updated:** 2026-12-20  
+**Last Updated:** 2026-12-27
 **Owner:** sc-runtime maintainers  
 
 ### Requirement Statement
@@ -1237,6 +1356,8 @@ Forbidden-crate table:
 | `sc-command` | library crate of this workspace |
 | `sc-runtime` | library crate of this workspace |
 | `sc-runtime-db-sqlite` | rusqlite write actor |
+| `sc-runtime-db-sqlx` | sqlx storage adapter |
+| `sc-storage` | storage contract crate |
 | `sc-cron` | SQLite-backed cron |
 | `sc-observability` | the SC logging and telemetry crate |
 | `sc-observability-otlp` | its OpenTelemetry export crate |
@@ -1259,7 +1380,7 @@ table above are listed when those targets are members of the lint tree.
 `sc-cron` is not a member during sprint `b-1`, so it is not a
 `forbidden_edges` entry yet. Crates.io names stay on the `cargo tree` check:
 no line begins with `sc-config `, `sc-command `, `sc-runtime `,
-`sc-runtime-db-sqlite `, `sc-cron `, `sc-observability `,
+`sc-runtime-db-sqlite `, `sc-runtime-db-sqlx `, `sc-storage `, `sc-cron `, `sc-observability `,
 `sc-observability-types `, or `sc-observability-otlp ` (each name followed
 by a space).
 
@@ -1267,9 +1388,15 @@ by a space).
 `sc-runtime` once the four-crate workspace existed. Naming it before it was a workspace member
 would make sc-lint 0.8.0 exit 3.
 
+Amended 2026-12-27 (owner, phase-m, ANC-004): `sc-error` is added to
+`allowed_dependencies`. It is a crates.io crate, not a crate of this
+workspace. The forbidden-crate table gains `sc-runtime-db-sqlx` and
+`sc-storage`, so that it is identical to the `sc-transport` row of
+REQ-RUN-0005, as the MUST statement below requires.
+
 `allowed_dependencies` for the default build is `tokio`, `reqwest`, `serde`,
-and `serde_json`. `axum` is absent from that list because the manifest has no
-feature key; [NFR-TRN-0001](requirements.md) checks it with `cargo tree`.
+`serde_json` and `sc-error`. `axum` is absent from that list because the manifest has no
+feature key; [NFR-TRN-0007](requirements.md) checks it with `cargo tree`.
 `sc-lint-boundary` checks inter-crate edges and the public facade list only.
 
 **MUST statements:**
@@ -1296,7 +1423,8 @@ workspace depends on it ([ADR-RUN-0004](../architecture.md)).
 
 1. `cargo tree -p sc-transport -e normal --prefix none` and the same command
    with `--features server` each print no line beginning with `sc-config `,
-   `sc-command `, `sc-runtime `, `sc-runtime-db-sqlite `, `sc-cron `,
+   `sc-command `, `sc-runtime `, `sc-runtime-db-sqlite `,
+   `sc-runtime-db-sqlx `, `sc-storage `, `sc-cron `,
    `sc-observability `, `sc-observability-types `, or
    `sc-observability-otlp ` (each name followed by a space).
 2. Inspection of `crates/sc-transport/Cargo.toml` finds none of those names
@@ -1309,7 +1437,7 @@ workspace depends on it ([ADR-RUN-0004](../architecture.md)).
    `sc-cron` is omitted until it is a workspace member, because sc-lint 0.8.0
    exits 3 for a target absent from the workspace. Its `allowed_dependents`
    list is `sc-runtime-desktop` and `sc-runtime`. Its `allowed_dependencies` are `tokio`, `reqwest`,
-   `serde`, and `serde_json`.
+   `serde`, `serde_json` and `sc-error`.
 4. `sc-lint lint sc-boundary --root crates/sc-transport` exits 0. Root
    `just lint` across all four manifests stays with a-5.
 5. `cargo test -p sc-transport` passes from a clean checkout.
@@ -1319,13 +1447,20 @@ workspace depends on it ([ADR-RUN-0004](../architecture.md)).
 ## NFR-TRN-0004: `sc-transport` returns `TransportError`, never panics
 
 **Status:** Active  
-**Version:** 1.1.0  
+**Version:** 1.2.0
+**Last Updated:** 2026-12-27
 
 ### Requirement Statement
 
-Public functions return the one `TransportError` enum only (statement below).
-`TransportCause` is the `cause` payload and the `Error::source` value. It
-is not a function's `Err` type.
+Amended 2026-12-27 (owner, phase-m, ANC-002): `TransportError` is the one
+enum `sc-transport` declares with `sc_error::error_codes!`, and a fallible
+function may return `sc_error::Error` instead, as
+[NFR-RUN-0009](../requirements.md) allows. A generated variant holds only
+scalar values, so the underlying error is the `sc_error::Error` source.
+
+Public functions return `TransportError` or `sc_error::Error` only
+(statement below). `TransportCause` is the `Error::source` value. It is not a
+function's `Err` type.
 
 The rule is owned by [NFR-RUN-0009](../requirements.md), which applies to
 every library crate of the workspace; this item applies it to
@@ -1347,7 +1482,7 @@ error-inventory table in [ADR-TRN-0001](architecture.md). The variants are
 
 **MUST statements:**
 
-- Every public function and method of the crate `sc-transport` that can fail MUST return `Result<T, TransportError>`, where `TransportError` is one public `enum` defined in this crate.
+- Every public function and method of the crate `sc-transport` that can fail MUST return `Result<T, TransportError>` or `Result<T, sc_error::Error>`, where `TransportError` is the one public `enum` that the `sc_error::error_codes!` invocation of this crate declares.
 
 **MUST NOT statements:**
 
@@ -1366,7 +1501,9 @@ crate ([ADR-RUN-0006](../architecture.md)).
 ### Success Criteria
 
 1. Inspection of the public API (`cargo doc -p sc-transport --all-features`)
-   shows every fallible function returns `Result<_, TransportError>` and no
+   shows every fallible function returns `Result<_, TransportError>` or
+   `Result<_, sc_error::Error>`, `TransportError` is declared by an
+   `sc_error::error_codes!` invocation, and no
    signature mentions `anyhow` or `Box<dyn Error>`.
 2. Inspection of non-test code in `crates/sc-transport/src` finds none of
    `unwrap`, `expect`, `panic!`, `unreachable!`, `todo!`, `unimplemented!`,

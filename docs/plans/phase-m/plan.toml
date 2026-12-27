@@ -1,0 +1,228 @@
+# Phase-m plan (hexide-bd-planning, mode --lite). The plan itself lives in beads
+# under the phase epic; this file names the roles and inputs the tools read.
+phase = "m"
+epic = "run-phase-m"
+mode = "lite"
+team = "run"
+phase-lead = "run-lead"
+architect = "pyr"
+reviewer = "pyr"
+quality = "run-qa"
+integration_branch = "integrate/phase-m"
+base = "develop"
+base_commit = "f95b9ef63e3e47fade0cdfae3e7b7d2d28a198be"
+ceiling = "aggressive"
+final_mode = "conservative"
+intent = "docs/plans/phase-m/intent.md"
+anchors = "docs/plans/phase-m/anchors.json"
+
+# Review mode per wave (ANC-007; Rand 15 Dec): aggressive first, normal between, conservative last.
+[waves]
+1 = { title = "sc-error-http, sc-error-cli, sc-error-py, sc-error-ts; sc-command error path and sc-error/1 wire form; sc-storage; sc-invoke", review = "aggressive" }
+2 = { title = "remaining crates (db-sqlite, db-sqlx, monty-invoke, sc-script, sc-config, sc-cron, sc-transport, sc-runtime, sc-runtime-desktop)", review = "normal" }
+3 = { title = "template, npm UI package, error-code docs, upgrade notes, release lineup", review = "conservative" }
+
+# Level f = runl, n = runt, h = runs; apyr takes any level.
+[devs]
+f = "runl"
+n = "runt"
+h = "runs"
+x = "apyr"
+
+# Hot path (ADR-HXB-0002): the SQLite writer. Error-type changes there carry the
+# benchmark run (skill benchmark-run). Adapters return sc_error::Error through ?
+# (REQ-STO-0004, REQ-DBSQ-0028; decisions.md D8): no mapping code on the path.
+# Architect decisions for this phase: docs/plans/phase-m/decisions.md.
+
+# ---------------------------------------------------------------------------
+# Skeleton (plan-skeleton, pyr). Laid out by crate, lowest layer first.
+# Evidence at origin/develop f95b9ef (survey 2026-12-27). Every crate below has a
+# hand-written error type except sc-script (thiserror, crates/sc-script/Cargo.toml:26).
+# Cross-crate conversion today: 7 From impls, ~250 map_err sites, string matches
+# on codes (DAEMON.NOT_RUNNING in sc-command error.rs:225, desktop bridge.rs:36,
+# template cli lib.rs:315). No HOT PATH marker exists in code; the SQLite writer
+# path returns StorageError (writer/batch.rs, writer/ops.rs, writer/mod.rs).
+# git log --diff-filter=D: old error catalogs removed earlier (11228ec, b0599ec,
+# eec9cfe, ee11a06); nothing to restore.
+# ---------------------------------------------------------------------------
+
+# Extension modules (ANC-008..011; D7): each a self-contained folder with its own
+# a member of the randlee/sc-error workspace (D60, D64), tests, README and docs/,
+# no boundaries/ manifest, published at the sc-error release version, 0.2.1 (D62), before its sc-runtime dependents.
+[[tracks]]
+id = "ext-http"
+wave = 1
+module = "sc-error-http"
+repo = "randlee/sc-error"  # D60
+paths = ["crates/sc-error-http/**", ".github/workflows/ci.yml"]
+items = ["class -> HTTP status table, caller-supplied with defaults (REQ-SEH-0002; replaces sc-command ErrorKind::http_status, crates/sc-command/src/error.rs:61-69)", "sc-error/1 response body", "ErrorDocument serde type (REQ-SEH-0005)", "optional axum IntoResponse behind a feature", "member of the sc-error workspace, version.workspace = true (D64); tests, README, MIT metadata; records copied into the module docs/ in the sc-error repo (D60)", "sc-error repo CI runs this module's tests (D60)"]
+records = ["REQ-SEH-0001..0006", "REQ-CMD-0022", "REQ-RUN-0005", "REQ-RUN-0355", "REQ-RUN-0394..0396", "REQ-RUN-0702", "REQ-RT-0011", "REQ-RT-0027"]
+depends = []
+
+[[tracks]]
+id = "ext-cli"
+wave = 1
+module = "sc-error-cli"
+repo = "randlee/sc-error"  # D60
+paths = ["crates/sc-error-cli/**", ".github/workflows/ci.yml"]
+items = ["class -> exit code table (REQ-SEC-0002; replaces template cli exit codes, template/crates/cli/src/lib.rs:332-393, 96, 107, 513)", "stderr text (message, hints) and --json sc-error/1 rendering (REQ-SEC-0003)", "member of the sc-error workspace, version.workspace = true (D64); tests, README, MIT metadata; records copied into the module docs/ in the sc-error repo (D60)", "sc-error repo CI runs this module's tests (D60)"]
+records = ["REQ-SEC-0001..0004", "REQ-RUN-0709", "REQ-RUN-0354", "REQ-RUN-0355", "REQ-RUN-0369", "REQ-RUN-0394..0396", "REQ-RUN-0702"]
+depends = []
+
+[[tracks]]
+id = "ext-py"
+wave = 1  # no dependency: earliest wave (skeleton step g); ANC-007 names no wave for extensions
+module = "sc-error-py"
+repo = "randlee/sc-error"  # D60
+paths = ["crates/sc-error-py/**", ".github/workflows/ci.yml"]
+items = ["pyo3 frozen ScError value class (code, class_, severity, message, details, hints; REQ-SEP-0002; D3)", "library failures returned as values, not raised (REQ-SEP-0003)", "member of the sc-error workspace, version.workspace = true (D64); tests, README, MIT metadata; records copied into the module docs/ in the sc-error repo (D60)", "sc-error repo CI runs this module's tests (D60)"]
+records = ["REQ-SEP-0001..0004", "NFR-RUN-0003", "NFR-RUN-0205", "NFR-RUN-0009", "REQ-RUN-0005", "REQ-RUN-0394..0396", "REQ-SCR-0007", "REQ-SCR-0016"]
+depends = []
+
+[[tracks]]
+id = "ext-ts"
+wave = 1  # no dependency: earliest wave (skeleton step g); ANC-007 names no wave for extensions
+module = "sc-error-ts"
+repo = "randlee/sc-error"  # D60
+paths = ["packages/sc-error-ts/**", ".github/workflows/ci.yml"]
+items = ["ScError type generated from sc-error schema/error-1.json with json-schema-to-typescript (REQ-SET-0002; D15)", "type guard for ScError (REQ-SET-0002)", "build check fails on a stale generated type (REQ-SET-0003)", "own tests and README; npm package @synaptic-canvas/sc-error at the sc-error release version, 0.2.1 (D62), no sc-runtime dependency (REQ-SET-0001); records copied into the module docs/ in the sc-error repo (D60)", "sc-error repo CI runs this module's tests (D60)", "MIT licence in package.json (REQ-RUN-0396)"]
+records = ["REQ-SET-0001..0004", "NFR-RUN-0003", "NFR-RUN-0204", "REQ-RUN-0335", "REQ-RUN-0395", "REQ-RUN-0396"]
+depends = []
+
+# Wave 1: lowest layer and the wire path.
+[[tracks]]
+id = "sc-command"
+wave = 1
+module = "sc-command"
+paths = ["crates/sc-command/**", "docs/sc-command/**", "boundaries/sc-command/**", "packages/sc-runtime-ui/schema/envelope.openapi.json", "docs/api/sc-command.txt"]
+items = ["public-api snapshot docs/api/sc-command.txt updated with the error type change (CI public-api; D22)", "handlers return sc_error::Error; OpError, ErrorKind and from_transport_strings removed (error.rs:42,98,219-245)", "Envelope<T>.error is ErrorDocument; into_result returns Result<T, Box<ErrorDocument>> (D72) (REQ-CMD-0001; D10)", "HTTP via sc-error-http with sc-command's class table INVALID_INPUT 400, NOT_FOUND 404, CONFLICT 409, UNAVAILABLE 503, INTERNAL 500 (REQ-CMD-0022; server.rs:98-130); MCP structured_error carries sc-error/1 (server.rs:72-95)", "own codes via error_codes! (ENVELOPE.*, INPUT.INVALID, OPS.DUPLICATE_NAME; D11)", "hints replace suggested_action (REQ-CMD-0009); OpenAPI component ScError and the committed envelope.openapi.json (REQ-CMD-0013)", "drop sc-observability-types ErrorCode from the error path", "boundary manifest gains sc-error and sc-error-http (NFR-CMD-0002/0005)"]
+records = ["REQ-CMD-0001..0025", "NFR-CMD-0001..0012", "ADR-CMD-0002..0004", "ADR-RUN-0003", "ADR-RUN-0004", "ADR-RUN-0006", "ADR-TRN-0003", "REQ-RUN-0001", "REQ-RUN-0005", "REQ-RUN-0203", "REQ-RUN-0338", "REQ-RUN-0344", "REQ-RUN-0346", "REQ-RUN-0350..0352", "REQ-RUN-0358", "REQ-RUN-0377", "REQ-RUN-0381..0383", "REQ-RUN-0394..0396", "REQ-RT-0011", "REQ-RT-0014", "REQ-RUN-0708", "REQ-TRN-0019"]
+depends = ["ext-http: status table and body"]
+
+[[tracks]]
+id = "sc-storage"
+wave = 1
+module = "sc-storage"
+paths = ["crates/sc-storage/**", "docs/sc-storage/**", "boundaries/sc-storage/**", "docs/api/sc-storage.txt"]
+items = ["public-api snapshot docs/api/sc-storage.txt updated with the error type change (CI public-api; D22)", "StorageError/StorageErrorKind -> error_codes! enum (error.rs:10,31); record attribute on the error_codes! call per REQ-STO-0108 (D21)", "retryable() stays on the generated enum: true for conflict and pool deadline (REQ-STO-0004, REQ-STO-0113, REQ-DBSX-0007; D9; error.rs:88-95)", "conformance expects the Conflict code (conformance.rs:134)", "adapters return sc_error::Error through ? (REQ-STO-0004; D8)"]
+records = ["REQ-STO-0004", "REQ-STO-0006", "REQ-STO-0104", "REQ-STO-0109..0113", "REQ-STO-0106", "REQ-STO-0108", "ADR-RUN-0012", "ADR-RUN-0023", "ADR-RUN-0026", "REQ-RUN-0381", "REQ-RUN-0383", "REQ-RUN-0394..0396", "REQ-RUN-0708", "REQ-RUN-0005"]
+depends = []
+
+[[tracks]]
+id = "sc-invoke"
+wave = 1
+module = "sc-invoke"
+paths = ["crates/sc-invoke/**", "docs/sc-invoke/**", "boundaries/sc-invoke/**", "docs/api/sc-invoke.txt"]
+items = ["public-api snapshot docs/api/sc-invoke.txt updated with the error type change (CI public-api; D22)", "InvokeError/ErrorKind -> error_codes! enum (lib.rs:47,52)", "serialized form for sc-cron Schedule.last_error becomes the sc-error/1 document (D14; sc-cron lib.rs:78)"]
+records = ["REQ-INV-*", "REQ-CRON-0118", "REQ-SCR-0002", "REQ-RUN-0005", "REQ-RUN-0381", "REQ-RUN-0383", "REQ-RUN-0394..0396", "REQ-RUN-0708"]
+depends = []
+
+# Wave 2: crates above wave 1.
+[[tracks]]
+id = "db-sqlite"
+wave = 2
+module = "sc-runtime-db-sqlite"
+paths = ["crates/sc-runtime-db-sqlite/**", "docs/sc-runtime-db-sqlite/**", "boundaries/sc-runtime-db-sqlite/**", "docs/api/sc-runtime-db-sqlite.txt"]
+items = ["public-api snapshot docs/api/sc-runtime-db-sqlite.txt updated with the error type change (CI public-api; D22)", "the crate declares no error_codes! enum (D28): SqliteWriterError and ReadLaneError failures map to sc-storage StorageError codes (ADR-RUN-0012; constants.rs:2-9; error.rs:33-152; read_lane_error.rs:7); fallible public fns return sc_error::Error (REQ-DBSQ-0028)", "HOT PATH: writer path error type change carries the benchmark run (skill benchmark-run)", "atm-core difference list updated for the writer error change (REQ-DBSQ-0023)", "transaction rerun via sc-storage retry (ports/body.rs:121)", "stays unpublished (REQ-RUN-0706; D18)"]
+records = ["REQ-DBSQ-0023", "REQ-DBSQ-0028", "REQ-STO-0004", "REQ-STO-0006", "REQ-STO-0104", "REQ-STO-0109..0113", "ADR-RUN-0012", "ADR-RUN-0023", "ADR-RUN-0026", "REQ-RUN-0381", "REQ-RUN-0383", "REQ-RUN-0708", "REQ-RUN-0005", "REQ-DBSQ-0031"]
+depends = ["sc-storage: generated error enum and retry"]
+
+[[tracks]]
+id = "db-sqlx"
+wave = 2
+module = "sc-runtime-db-sqlx"
+paths = ["crates/sc-runtime-db-sqlx/**", "docs/sc-runtime-db-sqlx/**", "boundaries/sc-runtime-db-sqlx/**", "docs/api/sc-runtime-db-sqlx.txt"]
+items = ["public-api snapshot docs/api/sc-runtime-db-sqlx.txt updated with the error type change (CI public-api; D22)", "STO.SQLX driver mapping (common.rs:2-32) onto sc-storage codes with classes CONFLICT/TIMEOUT (REQ-DBSX-0002/0006)", "rerun via retry; pool deadline retryable (REQ-DBSX-0007; adapter.rs:69)"]
+records = ["REQ-DBSX-0002", "REQ-DBSX-0006", "REQ-DBSX-0007", "REQ-STO-0004", "REQ-STO-0006", "REQ-STO-0104", "REQ-STO-0109..0113", "ADR-RUN-0023", "ADR-RUN-0026", "REQ-RUN-0381", "REQ-RUN-0383", "REQ-RUN-0394..0396", "REQ-RUN-0707", "REQ-RUN-0708", "REQ-RUN-0005"]
+depends = ["sc-storage: generated error enum and retry"]
+
+[[tracks]]
+id = "monty-invoke"
+wave = 2
+module = "monty-invoke"
+paths = ["crates/monty-invoke/**", "docs/monty-invoke/**", "boundaries/monty-invoke/**", "docs/api/monty-invoke.txt"]
+items = ["public-api snapshot docs/api/monty-invoke.txt updated with the error type change (CI public-api; D22)", "MontyException and error() helper -> sc-invoke codes (D14; engine.rs:271; lib.rs:133-140)"]
+records = ["REQ-MINV-0001..0008", "REQ-SCR-0002", "REQ-SCR-0012", "REQ-RUN-0381", "REQ-RUN-0383", "REQ-RUN-0394..0396", "REQ-RUN-0708", "REQ-RUN-0005"]
+depends = ["sc-invoke: generated error enum"]
+
+[[tracks]]
+id = "sc-script"
+wave = 2
+module = "sc-script"
+paths = ["crates/sc-script/**", "docs/sc-script/**", "boundaries/sc-script/**", "docs/api/sc-script.txt"]
+items = ["public-api snapshot docs/api/sc-script.txt updated with the error type change (CI public-api; D22)", "ScriptError -> error_codes! enum; drop thiserror (error.rs:4)", "a Python exception becomes an sc-error-py ScError with the script code and exception text (D14)", "Monty failures from sc-invoke codes (D14; monty.rs:139-151)", "boundary manifest gains sc-error and sc-error-py (REQ-RUN-0005; D12)"]
+records = ["REQ-SCR-0001", "REQ-SCR-0002", "REQ-SCR-0007", "REQ-SCR-0012", "REQ-SCR-0014..0016", "REQ-SCR-0019", "REQ-RUN-0005", "REQ-RUN-0381", "REQ-RUN-0383", "REQ-RUN-0394..0396", "REQ-RUN-0708"]
+depends = ["sc-invoke: generated error enum", "ext-py: ScError value class", "sc-command: handlers return sc_error::Error"]
+
+[[tracks]]
+id = "sc-config"
+wave = 2
+module = "sc-config"
+paths = ["crates/sc-config/**", "crates/sc-config-py/**", "docs/sc-config/**", "docs/sc-config-py/**", "boundaries/sc-config/**", "boundaries/sc-config-py/**", "docs/api/sc-config.txt"]
+items = ["public-api snapshot docs/api/sc-config.txt updated with the error type change (CI public-api; D22)", "ConfigError -> error_codes! enum, plain-value variants; io and decode errors as source, file lists as details (REQ-CFG-0004, 0021..0023; error.rs:14,112-162)", "sc-config's invalid-name code becomes CONFIG.INVALID_NAME; APP.INVALID_NAME stays with sc-transport (D13; error.rs:122)", "secrets never typed parameters (REQ-RUN-0707)", "sc-config-py error dict -> sc-error-py ScError (REQ-CFGPY-0001/0002; sc-config-py lib.rs:43-47)"]
+records = ["REQ-CFG-0001", "REQ-CFG-0002", "REQ-CFG-0004", "REQ-CFG-0024..0028", "REQ-CFG-0009", "REQ-CFG-0012", "REQ-CFG-0018", "REQ-CFG-0020", "REQ-CFG-0019", "REQ-CFG-0021..0023", "REQ-CFG-0029..0037", "REQ-CFG-0007", "REQ-CFG-0010", "REQ-CFG-0038..0041", "REQ-CFG-0011", "REQ-CFG-0042..0045", "NFR-CFG-0001", "NFR-CFG-0002", "NFR-CFG-0005", "NFR-CFG-0007", "NFR-CFG-0008", "ADR-CFG-0001", "ADR-CFG-0003", "REQ-CFGPY-0001..0007", "NFR-CFGPY-0001..0003", "ADR-CFGPY-0001", "REQ-RUN-0707", "REQ-RUN-0358", "REQ-RUN-0381..0383", "REQ-RUN-0394..0396", "REQ-RUN-0708", "REQ-RUN-0005"]
+depends = ["ext-py: ScError value class"]
+
+[[tracks]]
+id = "sc-cron"
+wave = 2
+module = "sc-cron"
+paths = ["crates/sc-cron/**", "docs/sc-cron/**", "boundaries/sc-cron/**", "docs/api/sc-cron.txt"]
+items = ["public-api snapshot docs/api/sc-cron.txt updated with the error type change (CI public-api; D22)", "CronError -> error_codes! enum without Invoke/Storage variants; storage and invoke errors pass through ? (REQ-CRON-0005, 0107; lib.rs:87-123)", "Schedule.last_error stored as the sc-error/1 document (REQ-CRON-0118; D14)"]
+records = ["REQ-CRON-0005", "REQ-CRON-0107", "REQ-CRON-0108", "REQ-CRON-0118..0120", "ADR-RUN-0023", "REQ-RUN-0377", "REQ-RUN-0381..0383", "REQ-RUN-0394..0396", "REQ-CRON-0103", "NFR-CRON-0003", "REQ-RUN-0708", "REQ-RUN-0005"]
+depends = ["sc-storage: generated error enum", "sc-invoke: generated error enum", "sc-command: handlers return sc_error::Error"]
+
+[[tracks]]
+id = "sc-transport"
+wave = 2
+module = "sc-transport"
+paths = ["crates/sc-transport/**", "docs/sc-transport/**", "boundaries/sc-transport/**", "docs/api/sc-transport.txt"]
+items = ["public-api snapshot docs/api/sc-transport.txt updated with the error type change (CI public-api; D22)", "TransportError -> error_codes! enum, plain-value variants; cause as source (ADR-TRN-0001, REQ-TRN-0018; error.rs:58,164-279)", "DAEMON.NOT_RUNNING matched through the generated enum, not string compare (REQ-TRN-0006)", "sc-error added to the default dependencies (NFR-TRN-0001/0003)"]
+records = ["ADR-TRN-0001..0004", "ADR-TRN-0006", "REQ-TRN-0001..0018", "NFR-TRN-0001", "NFR-TRN-0003", "NFR-TRN-0004", "NFR-TRN-0007..0008", "REQ-CFG-0004", "REQ-RUN-0358", "REQ-RUN-0381..0383", "REQ-RUN-0394..0396", "REQ-RUN-0707", "REQ-RUN-0708", "REQ-TRN-0019", "REQ-RUN-0005"]
+depends = []
+
+[[tracks]]
+id = "sc-runtime"
+wave = 2
+module = "sc-runtime"
+paths = ["crates/sc-runtime/**", "docs/sc-runtime/**", "boundaries/sc-runtime/**", "docs/api/sc-runtime.txt"]
+items = ["public-api snapshot docs/api/sc-runtime.txt updated with the error type change (CI public-api; D22)", "hand-written impl Eq for RuntimeError<'_> beside the generated enum; REQ-RT-0044 compile assertion (D53)", "RuntimeError -> error_codes! enum; run returns Result<(), sc_error::Error>; failures read with RuntimeError::of and source() (REQ-RT-0007; error.rs:47,89,192-215)", "host rejection RUNTIME.HOST_REJECTED (INVALID_INPUT, 400), RUNTIME.REQUEST_TIMEOUT and RUNTIME.DRAIN_TIMEOUT (UNAVAILABLE, 503), RUNTIME.STORES_FAILED, all as sc-error/1 envelopes built through sc-command (D12, D13; router.rs:580-584)", "served OpenAPI declares the ScError component (REQ-RT-0014)"]
+records = ["REQ-RT-0001..0007", "REQ-RT-0010", "REQ-RT-0011", "REQ-RT-0014", "REQ-RT-0017", "REQ-RT-0025..0027", "REQ-RT-0031..0033", "REQ-RT-0036", "REQ-RT-0037", "REQ-RT-0044", "NFR-RT-0001", "NFR-RT-0003", "NFR-RT-0004", "ADR-RT-0001", "ADR-RT-0002", "ADR-RT-0005", "REQ-TRN-0007", "REQ-RUN-0005", "REQ-RUN-0352", "REQ-RUN-0358", "REQ-RUN-0381..0383", "REQ-RUN-0394..0396", "ADR-RUN-0003", "REQ-RUN-0707", "REQ-RUN-0708"]
+depends = ["sc-transport: generated error enum", "sc-command: handlers return sc_error::Error"]
+
+[[tracks]]
+id = "sc-runtime-desktop"
+wave = 2
+module = "sc-runtime-desktop"
+paths = ["crates/sc-runtime-desktop/**", "docs/sc-runtime-desktop/**", "boundaries/sc-runtime-desktop/**", "docs/api/sc-runtime-desktop.txt"]
+items = ["public-api snapshot docs/api/sc-runtime-desktop.txt updated with the error type change (CI public-api; D22)", "bridge passes sc_error::Error; DESKTOP.* codes via error_codes!; unavailable host is class UNAVAILABLE with a hint (REQ-DSK-0001/0002; bridge.rs:36,83,150-174,236)", "exit code behaviour unchanged (REQ-DSK-0003; D12)"]
+records = ["REQ-DSK-0001..0006", "REQ-TRN-0006", "ADR-RUN-0003", "REQ-RUN-0381", "REQ-RUN-0383", "REQ-RUN-0394..0396", "REQ-RUN-0708", "REQ-TRN-0019", "REQ-RUN-0005"]
+depends = ["sc-transport: generated error enum", "sc-command: handlers return sc_error::Error"]
+
+# Wave 3: consumers.
+[[tracks]]
+id = "template"
+wave = 3
+module = "template"
+paths = ["template/**", ".github/workflows/template.yml"]
+items = ["each error-bearing generated crate declares its codes with error_codes! and depends on sc-error directly (REQ-RUN-0713, REQ-RUN-0354; D5): schema StoreError/StoreCode, api-types WidgetNameError, cli ParseError, daemon StartupError, service StoreOpenError", "remove map_err tables (service store_map.rs:8-53, daemon cron.rs:196-240, scripts.rs) in favour of ?", "generated CLI maps failures through sc-error-cli (REQ-RUN-0709); template CI resolves sc-error-cli from the checkout (REQ-RUN-0369)", "committed api/openapi.json and api/mcp-tools.json regenerated for the sc-error/1 failure shape (REQ-RUN-0338, 0342)", "every cargo-generate variant builds and tests, including db, mcp, mcp_app, cron, script_endpoints and ui (REQ-RUN-0368, 0370)"]
+records = ["REQ-RUN-0002", "REQ-RUN-0309", "REQ-RUN-0201..0203", "REQ-RUN-0301..0303", "REQ-RUN-0308", "REQ-RUN-0334..0346", "REQ-RUN-0350", "REQ-RUN-0354..0361", "REQ-RUN-0363..0372", "REQ-RUN-0379", "REQ-RUN-0380", "REQ-RUN-0384", "REQ-RUN-0391..0393", "REQ-RUN-0401", "REQ-RUN-0701", "REQ-RUN-0704", "REQ-RUN-0709..0713", "ADR-RUN-0001", "ADR-RUN-0301", "ADR-RUN-0303", "NFR-RUN-0003", "NFR-RUN-0009", "NFR-RUN-0201", "NFR-RUN-0202", "REQ-RT-0033", "REQ-SCR-0008", "REQ-SCR-0009", "REQ-SCR-0016", "REQ-TRN-0006", "REQ-RUN-0351", "REQ-RUN-0708", "REQ-RUN-0707", "REQ-RUN-0003", "REQ-TRN-0019"]
+depends = ["every wave-2 track", "ext-cli: exit code table"]
+
+[[tracks]]
+id = "npm-ui"
+wave = 3
+module = "sc-runtime-ui"
+paths = ["packages/sc-runtime-ui/**", "template/ui/**"]
+items = ["failure Envelope error typed as ScError from sc-error-ts; Envelope generated from the sc-command schema (REQ-UI-0002; D17; src/generated/envelope.ts:28-58)", "client failure builders and MCP mapping emit sc-error/1 (client.ts:17-27; mcp.ts:8-21)", "template UI reads message/hints (template/ui/src/WidgetForm.vue:13)", "packages/sc-runtime-ui/package.json declares @synaptic-canvas/sc-error as its only dependency (REQ-UI-0001)"]
+records = ["REQ-UI-0001", "REQ-UI-0002", "REQ-CMD-0013", "REQ-RT-0014", "REQ-RUN-0334", "REQ-RUN-0335", "REQ-RUN-0337", "REQ-RUN-0350", "REQ-RUN-0352", "REQ-RUN-0361", "REQ-RUN-0368", "REQ-RUN-0370", "REQ-RUN-0375"]
+depends = ["ext-ts: ScError type", "sc-command: sc-error/1 envelope"]
+
+[[tracks]]
+id = "docs-upgrade"
+wave = 3
+module = "docs"
+paths = ["docs/upgrade/**", "docs/errors/**", "site/announcements/**", "release/**"]
+items = ["committed error-code list per published crate, with a test comparing it to the crate's sc-error Catalog (REQ-RUN-0714; D16)", "0.9.0 upgrade notes for the sc-error/1 wire change and every public error type change, including removed RuntimeError/StoresFailed accessors and run returning sc_error::Error; RuntimeError keeps Clone/PartialEq/Eq (REQ-RUN-0715; REQ-RT-0007, 0033, 0044)", "release lineup: extension modules at the sc-error release version, 0.2.1 (D62), published from randlee/sc-error (D60) before their dependents, sc-error-ts before sc-runtime-ui (REQ-RUN-0395, 0702; D7)"]
+records = ["REQ-RUN-0714", "REQ-RUN-0715", "REQ-RUN-0395", "REQ-RUN-0702", "NFR-RUN-0204", "REQ-RT-0007", "REQ-RT-0033", "REQ-RT-0044", "REQ-STO-0004"]
+depends = ["every wave-1 and wave-2 track"]

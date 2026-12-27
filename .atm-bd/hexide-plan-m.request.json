@@ -1,0 +1,25 @@
+{
+ "schema": "sc-compose/beads/v1",
+ "operation": "attach",
+ "parent": "run-phase-m",
+ "ref": "plan",
+ "working_directory": "/Users/randlee/github/sc-runtime-worktrees/plan/phase-m",
+ "template": ".atm-bd/tmp-hexide-plan.formula.toml.j2",
+ "rendered_formula": "/Users/randlee/github/sc-runtime-worktrees/plan/phase-m/.atm-bd/hexide-plan-m.formula.toml",
+ "formula_name": "hexide-plan",
+ "compose_variables": {
+  "phase": "m",
+  "branch": "plan/phase-m",
+  "base_commit": "f95b9ef63e3e47fade0cdfae3e7b7d2d28a198be",
+  "phase_lead": "run-lead",
+  "architect": "pyr",
+  "waves": [
+   "1",
+   "2",
+   "3"
+  ]
+ },
+ "bead_variables": {},
+ "pour_authorization": "CreatePersistentBeads",
+ "relations": []
+}

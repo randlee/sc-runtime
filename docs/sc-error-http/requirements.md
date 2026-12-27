@@ -1,0 +1,288 @@
+# `sc-error-http` Requirements
+
+**ID Range:** REQ-SEH-0001 through REQ-SEH-0006
+**Status:** Draft
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
+**Owner:** sc-runtime maintainers
+
+---
+
+Crate-level requirements for `sc-error-http`. Extracted from the phase-m
+anchors ANC-009 and ANC-011 (`docs/plans/phase-m/anchors.json`, locked by
+Rand 2026-12-27). Entries follow the shared SC requirement template: each has
+the sections **Requirement Statement**, **Rationale** and **Success
+Criteria**, in that order. Every id is binding and is never reused.
+
+## Purpose
+
+`sc-error-http` is the HTTP extension for `sc-error`: it turns an
+`sc_error::Error` into an HTTP response (status and sc-error/1 body). It
+lives in `crates/sc-error-http` as a self-contained folder with no path into
+sc-runtime, so its ownership can move to the sc-error repository later.
+
+## ID Ranges
+
+| Range | Area | Scope |
+|---|---|---|
+| REQ-SEH-0001 through REQ-SEH-0006 | Requirements | - |
+
+---
+
+## REQ-SEH-0001: Self-contained crate published as `sc-error-http` 0.2.1
+
+**Status:** Active
+**Version:** 1.2.0
+
+### Requirement Statement
+
+The crate lives in `crates/sc-error-http` of the randlee/sc-error repository. It depends on `sc-error` and on
+nothing in sc-runtime.
+
+**MUST statements:**
+
+- The `crates/sc-error-http/Cargo.toml` manifest MUST declare its `sc-error` dependency as `sc-error.workspace = true`, the randlee/sc-error workspace dependency at version `0.2.1`.
+- The crate MUST be published to crates.io under the name `sc-error-http` at version `0.2.1`.
+
+**MUST NOT statements:**
+
+- The `crates/sc-error-http/Cargo.toml` manifest MUST NOT declare a dependency on any sc-runtime crate.
+
+### Rationale
+
+Owner words, ANC-009: "We should also build http extensions that can be
+added to sc-error." Owner words, ANC-011: "Yes.  Use same version as
+sc-error 0.2.0". A crate with no path into sc-runtime can move to the
+sc-error repository without change. The requirement has no upper bound so
+later sc-error releases stay usable.
+
+Amended 2026-12-27 (phase-m, decisions D62 and D60): the extension module takes the sc-error release version, 0.2.1, while its `sc-error` dependency floor stays `>=0.2.0`; the module is written in the randlee/sc-error repository, so its paths (`crates/sc-error-http`) are in that repository and its tests run in that repository's pull-request CI, superseding the in-tree location of D7 and the `sc-error-ext.yml` workflow of D33.
+
+Amended 2026-12-27 (version 1.2.0, decisions D64 and D65): the crate is a member of the randlee/sc-error Cargo workspace and declares `sc-error` through that workspace's `[workspace.dependencies]` entry, `{ path = "crates/sc-error", version = "0.2.1" }`, in lockstep with the workspace; this replaces the `>=0.2.0` requirement for this crate. sc-runtime crates keep their `>=0.2.0` floor on sc-error.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] `cargo metadata` for `crates/sc-error-http` lists `sc-error` with requirement `^0.2.1`, resolved to the `crates/sc-error` path of the workspace.
+- [ ] `cargo metadata` for `crates/sc-error-http` lists no dependency whose package is a member of the sc-runtime workspace.
+- [ ] `cargo package -p sc-error-http` produces `sc-error-http-0.2.1.crate`.
+
+### Related Documents
+
+**External References:**
+
+- [ANC-009](../plans/phase-m/anchors.json)
+- [ANC-011](../plans/phase-m/anchors.json)
+
+---
+
+## REQ-SEH-0002: HTTP status from a caller-supplied class-to-status table
+
+**Status:** Active
+**Version:** 1.0.0
+
+### Requirement Statement
+
+The crate maps an `sc_error::Error` to an HTTP status by the error's class.
+The table is data the caller supplies. The crate's default table is:
+
+| Class | HTTP status |
+|---|---|
+| `ARGUMENT` | 400 |
+| `USAGE` | 400 |
+| `IO` | 500 |
+| `INTERNAL` | 500 |
+
+**MUST statements:**
+
+- The HTTP status for an `sc_error::Error` MUST be the status that the class-to-status table gives for the error's class.
+- The default class-to-status table MUST contain exactly the four entries of the table above.
+- The HTTP status for an `sc_error::Error` whose class has no entry in the class-to-status table MUST be 500.
+
+### Rationale
+
+Owner words, ANC-009: "We should also build http extensions that can be
+added to sc-error." A table supplied as data lets each service map its own
+classes without code in this crate.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A test supplies a table mapping a test class to 404 and asserts an error of that class maps to 404.
+- [ ] A test asserts the default table maps `ARGUMENT` and `USAGE` to 400 and `IO` and `INTERNAL` to 500, and has no other entries.
+- [ ] A test asserts an error whose class is absent from the table maps to 500.
+
+### Related Documents
+
+**External References:**
+
+- [ANC-009](../plans/phase-m/anchors.json)
+
+---
+
+## REQ-SEH-0003: Response body is the sc-error/1 document
+
+**Status:** Active
+**Version:** 1.0.0
+
+### Requirement Statement
+
+**MUST statements:**
+
+- The HTTP response body for an `sc_error::Error` MUST be byte-equal to the string `Error::to_json` returns for that error.
+- The HTTP response for an `sc_error::Error` MUST carry the `Content-Type` header value `application/json`.
+
+### Rationale
+
+Owner words, ANC-009: "We should also build http extensions that can be
+added to sc-error." The anchor names the body as the sc-error/1 document;
+reusing `Error::to_json` keeps one serialisation.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A test builds the response for an error and asserts its body bytes equal `Error::to_json` of that error.
+- [ ] A test asserts the response's `Content-Type` header is `application/json`.
+
+### Related Documents
+
+**External References:**
+
+- [ANC-009](../plans/phase-m/anchors.json)
+
+---
+
+## REQ-SEH-0004: axum `IntoResponse` adapter behind the optional `axum` feature
+
+**Status:** Active
+**Version:** 1.0.0
+
+### Requirement Statement
+
+**MUST statements:**
+
+- With the cargo feature `axum` enabled, the crate MUST provide an implementation of `axum::response::IntoResponse` that produces the HTTP response for an `sc_error::Error`.
+
+**MUST NOT statements:**
+
+- The `default` feature list of `crates/sc-error-http/Cargo.toml` MUST NOT include the `axum` feature.
+
+### Rationale
+
+Owner words, ANC-009: "We should also build http extensions that can be
+added to sc-error." sc-runtime's HTTP transport uses axum; keeping the
+adapter optional leaves the crate free of axum for other users.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] `cargo test -p sc-error-http --features axum` runs a test that converts an error with `into_response()` and checks status and body.
+- [ ] `cargo tree -p sc-error-http -e normal` with default features lists no `axum` package.
+
+### Related Documents
+
+**External References:**
+
+- [ANC-009](../plans/phase-m/anchors.json)
+
+---
+
+## REQ-SEH-0005: `ErrorDocument`, the serde form of the sc-error/1 document
+
+Added 2026-12-27 (architect answers pyr, phase-m planning, under ANC-003 and ANC-009; reversible, reported to Rand): `sc_error::Error` has no `Deserialize` in sc-error 0.2.0, so a client parses the sc-error/1 document into this crate's `ErrorDocument`.
+
+**Status:** Active
+**Version:** 1.0.0
+
+### Requirement Statement
+
+**MUST statements:**
+
+- The crate MUST export a public type `ErrorDocument` whose serialised JSON object has exactly the keys of the sc-error/1 document.
+- `ErrorDocument` MUST implement every trait in the `ErrorDocument` trait set.
+- For every `sc_error::Error`, serialising the `ErrorDocument` built from it with `From<&sc_error::Error>` MUST yield a JSON value equal to the JSON parsed from `Error::to_json` of that error.
+- Deserialising an `ErrorDocument` from an sc-error/1 document and serialising it again MUST yield a JSON value equal to the input.
+
+### Rationale
+
+sc-error 0.2.0 has no third-party dependencies and so no `Deserialize`; a client that receives the sc-error/1 document still needs a typed value it can compare and clone. One serde type next to the HTTP mapping keeps the server's document and the client's parsed value identical, and a lossless round trip lets a CLI reprint a daemon's error unchanged (REQ-CMD-0006).
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A unit test serialises an `ErrorDocument` with `serde_json::to_value` and asserts its keys are exactly `schema`, `code`, `class`, `severity`, `message`, `details`, `hints` and `cause`.
+- [ ] A compile-time check requires `ErrorDocument: serde::Serialize + serde::de::DeserializeOwned + Clone + PartialEq + Debug`.
+- [ ] A unit test builds an `sc_error::Error` with a hint and a field, converts it with `ErrorDocument::from(&error)`, and asserts the serialised value equals the parse of `error.to_json()`.
+- [ ] A unit test deserialises a document whose `details` is a nested object holding an array, a number, a string, a boolean and `null`, serialises it again, and asserts equality with the input.
+
+### Implementation Notes
+
+`details` is held as `serde_json::Value`, so arbitrary JSON survives unchanged.
+
+### Related Documents
+
+**Requirements:**
+
+- REQ-SEH-0003
+- REQ-CMD-0001
+- REQ-CMD-0002
+- REQ-CMD-0006
+
+**External References:**
+
+- [ANC-003](../plans/phase-m/anchors.json)
+- [ANC-009](../plans/phase-m/anchors.json)
+
+## REQ-SEH-0006: `sc-error-http` is a self-contained module outside the sc-runtime workspace
+
+**Status:** Active
+**Version:** 1.3.0
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
+
+### Requirement Statement
+
+Added 2026-12-27 (phase-m, architect decision D7; the module record [REQ-SEH-0001](requirements.md) states the crate name, version and dependencies). The sc-runtime workspace is the Cargo workspace that the repository root `Cargo.toml` declares. An sc-runtime crate is a member of that workspace.
+
+**MUST statements:**
+
+- The `crates/sc-error-http` folder of the randlee/sc-error repository MUST hold the requirement records of `sc-error-http` in its own `crates/sc-error-http/docs/` folder.
+- `sc-error-http` 0.2.1 MUST be published to crates.io before every sc-runtime crate that depends on it is published.
+- The pull-request CI of the randlee/sc-error repository MUST run the tests of `sc-error-http` with `crates/sc-error-http` as the working directory.
+- The `crates/sc-error-http/Cargo.toml` manifest MUST declare `version.workspace = true`, as a member of the randlee/sc-error repository's Cargo workspace.
+
+
+### Rationale
+
+Owner words, ANC-011: "Yes.  Use same version as sc-error 0.2.0". Architect decision D7: the extension modules are outside the sc-runtime workspace, so they are not in its shared-version release and can move to the sc-error repository with their records. crates.io rejects a crate whose dependency is not yet published, so this crate goes first. Amended 2026-12-27 (version 1.1.0, architect decision D33): the module is outside the sc-runtime workspace, so the workspace test run does not reach it; one pull-request workflow, `.github/workflows/sc-error-ext.yml`, runs each extension module's tests from its own folder, and this module's track owns its job in it.
+
+Amended 2026-12-27 (phase-m, decisions D62 and D60): the extension module takes the sc-error release version, 0.2.1, while its `sc-error` dependency floor stays `>=0.2.0`; the module is written in the randlee/sc-error repository, so its paths (`crates/sc-error-http`) are in that repository and its tests run in that repository's pull-request CI, superseding the in-tree location of D7 and the `sc-error-ext.yml` workflow of D33.
+
+Amended 2026-12-27 (version 1.3.0, decision D64): `sc-error-http` is a member of the randlee/sc-error repository's Cargo workspace and takes the workspace version, the sc-error version; it declares `sc-error` through the randlee/sc-error workspace dependency, version 0.2.1, in lockstep with the workspace (decision D65). This supersedes the earlier rule that the module is not a member of a repository-root workspace.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] `cargo metadata --no-deps` at the randlee/sc-error repository root lists `sc-error-http` among `workspace_members`, with the same version as `sc-error`.
+- [ ] `crates/sc-error-http/docs/requirements.md` exists and holds every `REQ-SEH` record.
+- [ ] The crates.io publish time of `sc-error-http` 0.2.1 is earlier than that of every sc-runtime crate whose manifest depends on `sc-error-http`.
+- [ ] A randlee/sc-error workflow that runs on `pull_request` has a job step that runs `cargo test` with `working-directory: crates/sc-error-http`, and that job passes on the pull request that adds it.
+
+### Related Documents
+
+**Requirements:**
+
+- REQ-SEH-0001
+
+**External References:**
+
+- [ANC-009](../plans/phase-m/anchors.json)
+- [ANC-011](../plans/phase-m/anchors.json)
+
+---

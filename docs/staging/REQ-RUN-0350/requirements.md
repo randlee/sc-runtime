@@ -1,9 +1,9 @@
 # Requirement: Operation responses have the envelope shape
 
 **Status:** Active  
-**Version:** 1.0.0  
+**Version:** 2.1.0
 **Created:** 2026-09-19  
-**Last Updated:** 2026-12-19  
+**Last Updated:** 2026-12-27
 **Owner:** Rand Lee  
 
 ---
@@ -14,6 +14,8 @@
 
 ### Requirement Statement
 
+Amended 2026-12-27 (owner, phase-m, ANC-003; ruling pyr R2): a failed operation's `error` value is the sc-error/1 document that REQ-CMD-0002 defines, in place of an `OpError` object.
+
 This is a property of a project generated from `template/`. Split from REQ-RUN-0203 items 1 to 3 on 2026-12-19. These obligations cover responses whose content comes from a service function; REQ-RUN-0203 owns the open question for framework-generated responses.
 
 **MUST statements:**
@@ -21,11 +23,11 @@ This is a property of a project generated from `template/`. Split from REQ-RUN-0
 - Every operation response of a generated project, on every surface, MUST be a JSON object whose set of keys is exactly {`version`, `ok`, `data`, `error`}.
 - Every operation response of a generated project MUST be produced by serialising the type `Envelope<T>` of the `sc-command` crate.
 - On success, the envelope MUST be `{"ok": true, "data": <the operation's response struct>, "error": null}` apart from its `version` key.
-- On failure, the envelope MUST be `{"ok": false, "data": null, "error": <an OpError object>}` apart from its `version` key, where that `OpError` object has exactly the keys that REQ-CMD-0002 defines for the JSON form of `OpError`.
+- On failure, the envelope MUST be `{"ok": false, "data": null, "error": <an sc-error/1 document>}` apart from its `version` key, where that document has exactly the keys that REQ-CMD-0002 defines.
 
 ### Rationale
 
-This is the sc-ai-cli envelope. Agents are the main consumers of these CLIs and APIs. One response shape, with an explicit `ok`, a typed `code` to branch on and a `suggested_action` to recover with, means an agent needs one parser and one error-handling path. `OpError` has the five fields `kind`, `code`, `message`, `details` and `suggested_action`; REQ-CMD-0002 decides which keys appear in its JSON form.
+This is the sc-ai-cli envelope. Agents are the main consumers of these CLIs and APIs. One response shape, with an explicit `ok`, a typed `code` to branch on and `hints` to recover with, means an agent needs one parser and one error-handling path. The sc-error/1 document has the keys `schema`, `code`, `class`, `severity`, `message`, `details`, `hints` and `cause`; REQ-CMD-0002 owns them. It replaced the `OpError` wire form on 2026-12-27 (ANC-003).
 
 ### Success Criteria
 
@@ -50,4 +52,4 @@ This is the sc-ai-cli envelope. Agents are the main consumers of these CLIs and 
 
 The type and value of `version` are those of REQ-CMD-0001: the JSON string `"1"`. (Recorded as open in REQ-RUN-0203 before 2026-12-19; REQ-CMD-0001 decides it.)
 
-Whether `details` and `suggested_action` are present as `null` or omitted when they are empty is owned by REQ-CMD-0002, which decides that all five keys are always present and that `details` and `suggested_action` are JSON `null` when empty.
+Which keys the `error` document carries, and how an empty `details` or `hints` is written, is owned by REQ-CMD-0002 through sc-error 0.2.0 `Error::to_json`.

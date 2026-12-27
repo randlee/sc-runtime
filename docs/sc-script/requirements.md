@@ -185,9 +185,9 @@ ANC-014 requires hot reload for script endpoints; Rand: "why no hot relead? Is t
 ## REQ-SCR-0007: Python script endpoints run embedded in the daemon on one Python thread pool
 
 **Status:** Proposed
-**Version:** 0.4.0
+**Version:** 0.5.1
 **Created:** 2026-12-23
-**Last Updated:** 2026-12-24
+**Last Updated:** 2026-12-27
 **Owner:** pyr
 
 ### Requirement Statement
@@ -196,10 +196,12 @@ ANC-014 requires hot reload for script endpoints; Rand: "why no hot relead? Is t
 
 - sc-script MUST run each Python script call on a thread of the Python thread pool.
 - The Python thread pool MUST have the number of threads the application sets.
-- When every thread of the Python thread pool is busy, sc-script MUST fail a new Python script call at once with a typed saturation error.
-- When a Python script call passes its call timeout, sc-script MUST return a timeout error to the caller while the thread that runs the call keeps running.
+- When every thread of the Python thread pool is busy, sc-script MUST fail a new Python script call at once with an `sc_error::Error` whose `ScriptError::of` value is `Busy`.
+- When a Python script call passes its call timeout, sc-script MUST return to the caller an `sc_error::Error` whose `ScriptError::of` value is `Timeout`, while the thread that runs the call keeps running.
 
 ### Rationale
+
+Amended 2026-12-27 (owner, phase-m, ANC-002, D37; table per D32): a saturated pool and a passed call timeout are the `Busy` and `Timeout` rows of the `ScriptError` table in [REQ-SCR-0019](#req-scr-0019-script-failures-reach-the-caller-as-sc-error-codes), both class `UNAVAILABLE`.
 
 Amended 2026-12-24 (owner, embedded Python): owner rulings 1, 3, 4 and 5 (Rand, 2026-12-24) replace the separate-process JSON-lines bridge. Python script endpoints run embedded in the daemon process through pyo3; there is no worker process, no JSON-lines wire protocol, no dispatch entry and no vendored Python client package. All Python calls run on one pool of N blocking threads, N set by the application; there are no separate thread pools by access mode (ruling 9; the read-only database pool of REQ-SCR-0011 is a connection pool, not a thread pool). A full pool fails the call at once instead of queueing it without bound. Python cannot be interrupted safely mid-call, so at the deadline the caller gets its answer and the Python thread runs to completion; this is documented for consumers. Python scripts are trusted code with the same standing as the app's Rust code: a C extension that segfaults, or `os._exit`, can end the daemon (documented); untrusted scripts use Monty. The earlier ruling "read-only refers to what resources a worker is supplied" (Rand, 2026-12-24) still holds (REQ-SCR-0011). Earlier: ANC-008 chose separate processes; the owner reversed that on 2026-12-24. Amended 2026-12-24 by architect ruling (pyr, 2026-12-24) under the owner's principle (Rand, 2026-12-24: "you don't need to write wrappers for everything. you act like this is a plug-in." and "the more code you write, the more restrictions you add and the less flexable/usable the resulting product is."): the application sets the thread count; there is no default tied to the store's connection-pool size.
 
@@ -209,8 +211,8 @@ Amended 2026-12-24 (owner, embedded Python): owner rulings 1, 3, 4 and 5 (Rand, 
 
 - [ ] A Python script endpoint call runs in the daemon process: the daemon starts no child process for it.
 - [ ] An application that sets 2 threads gets a Python thread pool of 2 threads; one that sets 5 gets 5.
-- [ ] A deterministic test holds every Python thread busy with controlled blocking scripts and observes that one more call fails at once with the typed saturation error.
-- [ ] A deterministic test makes a Python call pass its call timeout, observes the caller receive a timeout error, and then observes the script run to completion on its thread.
+- [ ] A deterministic test holds every Python thread busy with controlled blocking scripts and observes that one more call fails at once and that `ScriptError::of` on the returned `sc_error::Error` is `Some(ScriptError::Busy)`.
+- [ ] A deterministic test makes a Python call pass its call timeout, asserts that `ScriptError::of` on the `sc_error::Error` the caller receives is `Some(ScriptError::Timeout)`, and then observes the script run to completion on its thread.
 
 ## REQ-SCR-0008: The template CI runs the Python endpoint tests on free-threaded CPython
 
@@ -387,17 +389,21 @@ Showing the mode in the op metadata lets a later HTTP or MCP session layer enfor
 ## REQ-SCR-0014: `MontyRunner::shutdown` stops Monty calls and refuses later calls
 
 **Status:** Proposed
-**Version:** 0.6.0
+**Version:** 0.7.0
 **Created:** 2026-12-23
-**Last Updated:** 2026-12-24
+**Last Updated:** 2026-12-27
 **Owner:** pyr
 
 ### Requirement Statement
 
+Amended 2026-12-27 (owner, phase-m, ANC-002): `ScriptError` is the enum that
+sc-script declares with `sc_error::error_codes!`, and calls fail with
+`sc_error::Error`.
+
 **MUST statements:**
 
 - `MontyRunner::shutdown` MUST return only after every Monty call has stopped.
-- After `MontyRunner::shutdown` returns, a new Monty call MUST fail with `ScriptError::ShutDown`.
+- After `MontyRunner::shutdown` returns, a new Monty call MUST fail with an `sc_error::Error` whose `ScriptError::of` value is `ShutDown`.
 
 ### Rationale
 
@@ -408,7 +414,7 @@ The application cleanup callback of `run_with_cleanup` (REQ-RT-0026) needs a way
 **Acceptance Criteria:**
 
 - [ ] A deterministic test, with no sleeps, starts a Monty call held at a host function, awaits `MontyRunner::shutdown`, and observes that the Monty call has stopped when shutdown returns.
-- [ ] A test makes a Monty call after `MontyRunner::shutdown` returns and observes `ScriptError::ShutDown`.
+- [ ] A test makes a Monty call after `MontyRunner::shutdown` returns and asserts `ScriptError::of` on the returned `sc_error::Error` is `Some(ScriptError::ShutDown)`.
 
 ## REQ-SCR-0015: Scripts read the application's live data through named objects and host functions
 
@@ -441,9 +447,9 @@ Amended 2026-12-24 (owner, embedded Python): owner ruling 7 (Rand, 2026-12-24): 
 ## REQ-SCR-0016: A Python script function gets its input, a database connection and the app objects
 
 **Status:** Proposed
-**Version:** 0.6.0
+**Version:** 0.7.0
 **Created:** 2026-12-24
-**Last Updated:** 2026-12-24
+**Last Updated:** 2026-12-27
 **Owner:** pyr
 
 ### Requirement Statement
@@ -456,7 +462,7 @@ Amended 2026-12-24 (owner, embedded Python): owner ruling 7 (Rand, 2026-12-24): 
 
 ### Rationale
 
-Amended 2026-12-24 by the owner's recut 3 (Rand: "you simply get a read-only db-connection or a read-write db-connection. Done. the more code you write, the more restrictions you add and the less flexable/usable the resulting product is."), ruling 1: `input` is the call's JSON input, `conn` is a plain database connection on which the script runs raw SQL freely, including its own transactions, and `objects` are the app objects (REQ-SCR-0015). There is no `ctx`, no `Reader` or `Editor` wrapper, no store lookup by name, no batch transaction API, no handle-lifetime rule and no access check in sc-script. Ruling 2: read-only means the connection itself is read-only ; there is no parsing and no guard. Python scripts are trusted code (REQ-SCR-0007). Amended 2026-12-24 by architect ruling (pyr, 2026-12-24) under the owner's principle (Rand, 2026-12-24: "you don't need to write wrappers for everything. you act like this is a plug-in." and "the more code you write, the more restrictions you add and the less flexable/usable the resulting product is."): read-only and read-write behaviour is tested on the template's SQLite fixture; on Postgres and MySQL read-only comes from a database role the application configures, which the template documents and does not test. Amended 2026-12-24 by architect ruling (pyr, 2026-12-24, reversible, to be reported to Rand) under the owner's principle (Rand, 2026-12-24: "you simply get a read-only db-connection or a read-write db-connection. Done" and "you don't need to write wrappers for everything"): `conn` is a real driver connection the application opens itself in Python; sc-script and the template add no Rust bridge or wrapper. On SQLite the template opens stdlib `sqlite3.connect("file:<db>?mode=ro", uri=True)` for `read-only` endpoints and a normal connection with WAL and `busy_timeout` for `read-write` endpoints, so `BEGIN`, `UPDATE` and `COMMIT` work natively. On Postgres and MySQL the application passes a driver connection, such as psycopg or PyMySQL, opened with a read-only role URL; this is documented and build-only. Script code is never rerun: the transaction reruns of REQ-STO-0104 apply only to Rust closures. Amended 2026-12-24 (architect ruling, pyr, plan critical review s5-c5): the application supplies the connection through an optional Python callable `connect(access, timeout) -> conn` given to `PythonRunner` by the generated `service` crate; the runner calls it on the pool thread at call start with the access mode and the call timeout in seconds and calls `conn.close()` after `handle` returns, and with no `connect`, `conn` is `None` (ADR-RUN-0034 point 7).
+Amended 2026-12-24 by the owner's recut 3 (Rand: "you simply get a read-only db-connection or a read-write db-connection. Done. the more code you write, the more restrictions you add and the less flexable/usable the resulting product is."), ruling 1: `input` is the call's JSON input, `conn` is a plain database connection on which the script runs raw SQL freely, including its own transactions, and `objects` are the app objects (REQ-SCR-0015). There is no `ctx`, no `Reader` or `Editor` wrapper, no store lookup by name, no batch transaction API, no handle-lifetime rule and no access check in sc-script. Ruling 2: read-only means the connection itself is read-only ; there is no parsing and no guard. Python scripts are trusted code (REQ-SCR-0007). Amended 2026-12-24 by architect ruling (pyr, 2026-12-24) under the owner's principle (Rand, 2026-12-24: "you don't need to write wrappers for everything. you act like this is a plug-in." and "the more code you write, the more restrictions you add and the less flexable/usable the resulting product is."): read-only and read-write behaviour is tested on the template's SQLite fixture; on Postgres and MySQL read-only comes from a database role the application configures, which the template documents and does not test. Amended 2026-12-24 by architect ruling (pyr, 2026-12-24, reversible, to be reported to Rand) under the owner's principle (Rand, 2026-12-24: "you simply get a read-only db-connection or a read-write db-connection. Done" and "you don't need to write wrappers for everything"): `conn` is a real driver connection the application opens itself in Python; sc-script and the template add no Rust bridge or wrapper. On SQLite the template opens stdlib `sqlite3.connect("file:<db>?mode=ro", uri=True)` for `read-only` endpoints and a normal connection with WAL and `busy_timeout` for `read-write` endpoints, so `BEGIN`, `UPDATE` and `COMMIT` work natively. On Postgres and MySQL the application passes a driver connection, such as psycopg or PyMySQL, opened with a read-only role URL; this is documented and build-only. Script code is never rerun: the transaction reruns of REQ-STO-0112 apply only to Rust closures. Amended 2026-12-24 (architect ruling, pyr, plan critical review s5-c5): the application supplies the connection through an optional Python callable `connect(access, timeout) -> conn` given to `PythonRunner` by the generated `service` crate; the runner calls it on the pool thread at call start with the access mode and the call timeout in seconds and calls `conn.close()` after `handle` returns, and with no `connect`, `conn` is `None` (ADR-RUN-0034 point 7).
 
 Amended 2026-12-24 in phase-l (architect ruling pyr, plan task run-phase-l.66): the generated template wires only the read-only SQLite connection (ADR-RUN-0034 point 17), so its fixture proves only the read-only criterion; the read-write criterion is proven in sc-script's own tests with a test-supplied `connect` returning a temporary-file `sqlite3` connection. A read-write connection, opened with `timeout=<timeout>` as its busy timeout, is a documented application choice, not template behaviour.
 
@@ -528,3 +534,46 @@ sc-script supports CPython 3.14 and later in both the standard and the free-thre
 **Acceptance Criteria:**
 
 - [ ] Building a generated project with `script_endpoints` true against CPython 3.13 fails; against 3.14 and 3.14t it succeeds.
+
+## REQ-SCR-0019: Script failures reach the caller as sc-error codes
+
+**Status:** Active
+**Version:** 1.2.0
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
+**Owner:** pyr
+
+### Requirement Statement
+
+Amended 2026-12-27 (owner, phase-m, ANC-002, D14): sc-script returns an
+`sc_error::Error`, and sc-error-py builds the Python `ScError` from that error
+([REQ-SEP-0002](../sc-error-py/requirements.md)). `ScriptError` is the enum
+that sc-script declares with `sc_error::error_codes!`; each variant is a
+`SCRIPT.*` code row with its class, and the script code is the row of the
+`Script` variant.
+
+| `ScriptError` variant | Code | Class | Used when |
+|---|---|---|---|
+| `Script` | `SCRIPT.FAILED` | `INTERNAL` | a Python script function raised an exception |
+| `ShutDown` | `SCRIPT.SHUT_DOWN` | `UNAVAILABLE` | a Monty call was made after `MontyRunner::shutdown` returned ([REQ-SCR-0014](#req-scr-0014-montyrunnershutdown-stops-monty-calls-and-refuses-later-calls)) |
+| `Busy` | `SCRIPT.BUSY` | `UNAVAILABLE` | every thread of the Python thread pool was busy ([REQ-SCR-0007](#req-scr-0007-python-script-endpoints-run-embedded-in-the-daemon-on-one-python-thread-pool)) |
+| `Timeout` | `SCRIPT.TIMEOUT` | `UNAVAILABLE` | a Python script call passed its call timeout ([REQ-SCR-0007](#req-scr-0007-python-script-endpoints-run-embedded-in-the-daemon-on-one-python-thread-pool)) |
+
+**MUST statements:**
+
+- When a Python script function raises an exception, sc-script MUST return an `sc_error::Error` whose `ScriptError::of` value is `Script`.
+- The message of that `sc_error::Error` MUST be the text of the exception.
+- When a Monty script call fails, the error sc-script returns MUST carry the code of the `InvokeError` variant that sc-invoke returned for it.
+- Each `ScriptError` variant in the table above MUST have the code and class of its row.
+
+### Rationale
+
+Script failures, Python exceptions and Monty errors, become sc-error codes (phase-m ANC-006). Decision D14 states the two rules: Monty errors are sc-invoke codes, and a Python exception becomes an sc-error-py `ScError` with the script code and the exception text as its message. A caller then branches on one code set for every script endpoint, whatever its script kind. Version 1.2.0 adds the `ScriptError` code table (decisions D13 and D32): the script code is `SCRIPT.FAILED`, and a refused call (shut down, saturated pool or passed call timeout) is class `UNAVAILABLE` because the caller can retry it later. A Monty script exception is `InvokeError::Panicked` by REQ-MINV-0001 ("If the script raises an exception, `MontyInvoker` MUST return `Panicked`"), and its code is an sc-invoke code by REQ-MINV-0008.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A test calls a Python script endpoint whose function runs `raise ValueError("bad input")` and asserts `ScriptError::of` on the returned `sc_error::Error` is `Some(ScriptError::Script)` and its message is `bad input`.
+- [ ] A test calls a Monty script endpoint whose script runs `raise ValueError("x")` and asserts the returned error's code is the code of `InvokeError::Panicked` (REQ-MINV-0001, REQ-MINV-0008).
+- [ ] A test asserts, for each row of the `ScriptError` table, that the `sc_error::Error` made from that variant has the row's code and class.

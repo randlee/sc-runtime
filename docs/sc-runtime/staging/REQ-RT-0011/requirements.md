@@ -1,16 +1,16 @@
 ## REQ-RT-0011: `Host` allow-list on a TCP listener
 
 **Status:** Active  
-**Version:** 1.0.0  
+**Version:** 1.1.0
 **Created:** 2026-12-19  
-**Last Updated:** 2026-12-19  
+**Last Updated:** 2026-12-27
 **Owner:** Rand Lee  
 
 ### Requirement Statement
 
 **MUST statements:**
 
-- When `DaemonConfig.allowed_hosts` is non-empty and the listener is TCP, the router MUST answer a request whose `Host` header matches no entry with status 400 and a failure envelope of kind `invalid_input` and code `RUNTIME.HOST_REJECTED`.
+- When `DaemonConfig.allowed_hosts` is non-empty and the listener is TCP, the router MUST answer a request whose `Host` header matches no entry with status 400 and a failure envelope whose `error` is an sc-error/1 document with code `RUNTIME.HOST_REJECTED` and class `INVALID_INPUT`.
 
 **MUST NOT statements:**
 
@@ -19,7 +19,7 @@
 
 ### Rationale
 
-A browser reaching the daemon through a proxy sends the public name in `Host`; a DNS-rebinding page sends its own. The list is data in `DaemonConfig`, so each app names its hosts. Empty keeps the 0.6.0 behaviour. A socket file is not reachable by DNS rebinding ([ADR-TRN-0005](../sc-transport/architecture.md)). No new error kind exists in `sc-command` for a 403, so the rejection is `invalid_input`. An entry is `host`, which matches any port, or `host:port`, which matches that port only: the rule rmcp documents.
+A browser reaching the daemon through a proxy sends the public name in `Host`; a DNS-rebinding page sends its own. The list is data in `DaemonConfig`, so each app names its hosts. Empty keeps the 0.6.0 behaviour. A socket file is not reachable by DNS rebinding ([ADR-TRN-0005](../sc-transport/architecture.md)). The sc-command class-to-status table has no 403 class ([REQ-CMD-0022](../../../sc-command/requirements.md)), so the rejection has class `INVALID_INPUT`; `RUNTIME.HOST_REJECTED` is declared in the `error_codes!` invocation of `RuntimeError` ([REQ-RT-0007](../REQ-RT-0007/requirements.md)). An entry is `host`, which matches any port, or `host:port`, which matches that port only: the rule rmcp documents.
 
 ### Success Criteria
 

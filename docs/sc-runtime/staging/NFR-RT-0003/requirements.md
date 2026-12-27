@@ -1,9 +1,9 @@
 # Requirement: Allowed dependencies of the `sc-runtime` crate
 
 **Status:** Active  
-**Version:** 1.2.0  
+**Version:** 1.3.0
 **Created:** 2026-09-19  
-**Last Updated:** 2026-12-23  
+**Last Updated:** 2026-12-27
 **Owner:** Rand Lee  
 
 ---
@@ -13,6 +13,8 @@
 **Status:** Active  
 
 ### Requirement Statement
+
+Amended 2026-12-27 (owner, phase-m, ANC-002, ANC-004): `sc-error` joins the dependency table with the version requirement `>=0.2.0` (REQ-RUN-0708).
 
 The workspace library set includes `sc-config`, `sc-transport`, `sc-command`,
 `sc-runtime`, `sc-runtime-db-sqlite`, and `sc-cron`. This item owns only the list of third-party
@@ -41,6 +43,7 @@ Dependency table:
 | `tokio-util` | `sync::CancellationToken` in `shutdown_on`, the drain token and rmcp's cancellation token |
 | `futures-util` | `StreamExt::take_until` ends project event streams at shutdown ([REQ-RT-0010](../REQ-RT-0010/requirements.md)) |
 | `tower-http` with feature `fs` | `ServeDir` and `ServeFile` serve `ui_dir` ([REQ-RT-0013](../REQ-RT-0013/requirements.md)) |
+| `sc-error` with version requirement `>=0.2.0` | the error type: `RuntimeError` is declared with `sc_error::error_codes!` and errors cross crates as `sc_error::Error` (NFR-RUN-0009) |
 
 Context for the statements above:
 
@@ -88,7 +91,7 @@ third-party dependency.
    `features = ["server"]` and `sc-command` with `features = ["server"]`.
 2. Every entry under `[dependencies]` in `crates/sc-runtime/Cargo.toml` is
    one of: `sc-transport`, `sc-command`, `sc-observability-types`, `axum`, `http-body-util`, `tokio`,
-   `tokio-util`, `futures-util`, `tower-http`, `utoipa-axum`, `utoipa`, `serde`, `rmcp`, or optional `tempfile` or
+   `tokio-util`, `futures-util`, `tower-http`, `utoipa-axum`, `utoipa`, `serde`, `rmcp`, `sc-error` (version requirement `>=0.2.0`), or optional `tempfile` or
    optional `hexide-testing` (version `0.2`, feature `tokio`), each enabled only by `test-util`. A search of `crates/sc-runtime/src` finds at least one
    `sc_command` use. The criterion fails when that use is absent.
    `cargo tree -p sc-runtime -e normal --prefix none` prints no `tempfile`,

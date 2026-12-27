@@ -1,9 +1,9 @@
 # Requirement: No registry, generator or portable query layer of its own
 
 **Status:** Active  
-**Version:** 1.1.0  
+**Version:** 1.1.2
 **Created:** 2026-09-19  
-**Last Updated:** 2026-12-19  
+**Last Updated:** 2026-12-27
 **Owner:** Rand Lee  
 
 ---
@@ -22,7 +22,7 @@
 
 ### Rationale
 
-Each of these would be code this project has to maintain and every generated project has to learn, where a standard crate already does the job and is already documented. The decision that standard designs are preferred is recorded in ADR-RUN-0008. Split from NFR-RUN-0003. Phase-j intent A7 amends NFR-RUN-0003: the typed op-registration function `ops.add::<Req, Resp>(name, surfaces, handler)` in `sc-command`, under its `server` feature, builds the axum route, the utoipa path and the rmcp tool from one line through each library's builders, so it is not the forbidden registry (Rand 18 Dec, issue #432; Rand 19 Dec, decision run-phase-j.4). A portable query layer is read as ADR-RUN-0301 reads it: one SQL text run on several engines. The typed `Query` and `Filter` of `sc-storage`, which REQ-STO-0101, REQ-STO-0103 and REQ-STO-0104 require, are not that layer (pyr ruling, 19 Dec).
+Each of these would be code this project has to maintain and every generated project has to learn, where a standard crate already does the job and is already documented. The decision that standard designs are preferred is recorded in ADR-RUN-0008. Split from NFR-RUN-0003. Phase-j intent A7 amends NFR-RUN-0003: the typed op-registration function `ops.add::<Req, Resp>(name, surfaces, handler)` in `sc-command`, under its `server` feature, builds the axum route, the utoipa path and the rmcp tool from one line through each library's builders, so it is not the forbidden registry (Rand 18 Dec, issue #432; Rand 19 Dec, decision run-phase-j.4). A portable query layer is read as ADR-RUN-0301 reads it: one SQL text run on several engines. The typed `Query` and `Filter` of `sc-storage`, which REQ-STO-0101, REQ-STO-0103 and REQ-STO-0109 require, are not that layer (pyr ruling, 19 Dec). Amended 2026-12-27 (phase-m, architect decision D15): sc-error-ts generates its TypeScript error type with the standard tool `json-schema-to-typescript`, a chosen crate of NFR-RUN-0003, so it is not a code generator of the project's own. Amended 2026-12-27 (phase-m pass 3): `Tx` reads of a `Query` are cited as REQ-STO-0109, split from REQ-STO-0104.
 
 ### Success Criteria
 

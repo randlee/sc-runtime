@@ -1,9 +1,9 @@
 # Requirement: Template example operations `widget.create`, `widget.get`
 
 **Status:** Active  
-**Version:** 0.4.0
+**Version:** 0.5.0
 **Created:** 2026-09-19  
-**Last Updated:** 2026-12-23
+**Last Updated:** 2026-12-27
 **Owner:** Rand Lee  
 
 ---
@@ -22,7 +22,7 @@ The worked example is made of two operations named `widget.create` and `widget.g
 |---|---|---|
 | Types | `crates/api-types` | `pub struct CreateWidget { pub name: String }` and a response struct `Widget`, each deriving `Serialize`, `Deserialize`, `schemars::JsonSchema` and `utoipa::ToSchema`; plus the request struct for `widget.get` |
 | Storage | `crates/store-sqlite` | the widget table's `sqlx` migration in `migrations/`, applied when the store opens, and typed functions to insert and to fetch a widget through the `sc-storage` contract (Amended 2026-12-07: phase-h, [ADR-RUN-0023](../ADR-RUN-0023/architecture.md), [ADR-RUN-0026](../ADR-RUN-0026/architecture.md); amended 2026-12-19: REQ-RUN-0339) |
-| Service | `crates/service` | `pub async fn create_widget(s: &Stores, input: CreateWidget) -> Result<Widget, OpError>` and the matching function for `widget.get` |
+| Service | `crates/service` | `pub async fn create_widget(s: &Stores, input: CreateWidget) -> Result<Widget, sc_error::Error>` and the matching function for `widget.get` (amended 2026-12-27, phase-m, ANC-002: `sc_error::Error` replaces `OpError`) |
 | Registration | `crates/daemon` | one `ops.add::<Req, Resp>(name, surfaces, handler)` call of `sc-command` per operation, whose handler calls that operation's service function (REQ-RUN-0346). Amended 2026-12-19 |
 | REST | built by the `ops.add` call | `POST /ops/widget.create` and `POST /ops/widget.get`, each with its `utoipa` path, returning `Envelope<Widget>`; no hand-written `routes!` registration. Amended 2026-12-19 |
 | MCP | built by the `ops.add` call (only when option `mcp` is `true`) | tools named `widget_create` and `widget_get`, taking `Parameters<...>` of the same `api-types` request structs and returning through `.into_mcp()`; no hand-written `#[tool]` method. The MCP service mode is REQ-RUN-0379. Amended 2026-12-19 |

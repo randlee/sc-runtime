@@ -1,9 +1,9 @@
 # Requirement: REST, MCP and CLI `--json` return the same envelope
 
 **Status:** Active  
-**Version:** 1.1.0  
+**Version:** 1.2.0
 **Created:** 2026-09-19  
-**Last Updated:** 2026-12-19  
+**Last Updated:** 2026-12-27
 **Owner:** Rand Lee  
 
 ---
@@ -25,14 +25,14 @@ This is a property of a project generated from `template/`. The envelope's shape
 
 ### Rationale
 
-Agents are the main consumers of these CLIs and APIs. One response shape, with an explicit `ok`, a typed `code` to branch on and a `suggested_action` to recover with, means an agent needs one parser and one error-handling path no matter which surface it used, and can move between surfaces without relearning anything.
+Agents are the main consumers of these CLIs and APIs. One response shape, with an explicit `ok`, a typed `code` to branch on and `hints` to recover with, means an agent needs one parser and one error-handling path no matter which surface it used, and can move between surfaces without relearning anything.
 
 ### Success Criteria
 
 **Acceptance Criteria:**
 
 - [ ] A test against one `DaemonFixture` daemon calls `widget.get` for the same existing widget through REST, through an MCP `tools/call`, and through the production CLI command path with `--json` rendering: parsed arguments, endpoint resolution, `sc_transport::Client`, and unchanged JSON output are exercised inside the test process without running the CLI binary. This criterion does not prescribe the deferred helper or test-generation shape of REQ-RUN-0312. It parses the three results as JSON and asserts all three are equal, with `ok` equal to `true` and `error` equal to `null`. Any real CLI-binary proof follows the process-isolation rule in NFR-RUN-0010.
-- [ ] The same test repeats the three calls for a widget that does not exist and asserts the three envelopes are equal, with `ok` equal to `false`, `data` equal to `null`, and `error` containing `kind`, `code` and `message`.
+- [ ] The same test repeats the three calls for a widget that does not exist and asserts the three envelopes are equal, with `ok` equal to `false`, `data` equal to `null`, and `error` containing `class`, `code` and `message` (sc-error/1, REQ-CMD-0002; `class` replaced `kind` on 2026-12-27, phase-m, ANC-003).
 - [ ] A test feeds the CLI a daemon response whose `data` contains a field unknown to the CLI's `api-types` struct and asserts the field is present in the `--json` output.
 
 ### Dependencies

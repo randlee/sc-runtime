@@ -1,0 +1,32 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d:  <urn:judge-jev:definition:phm-sl:> .
+@prefix a:  <urn:judge-jev:attachment:phm-sl:> .
+
+d:library-failure a jj:Definition ; jj:term "library failure" ; jj:text "A failure of an `sc-error-py` operation that sc-error represents as an `sc_error::Error`." ;
+    jj:source "docs/plans/phase-m/anchors.json" ; jj:attachedTo a:library-failure-req-sep-0003 .
+a:library-failure-req-sep-0003 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-SEP-0003> .
+
+d:runtime-package a jj:Definition ; jj:term "sc-runtime package" ; jj:text "An npm package that lives in the sc-runtime repository or is published from it, other than `packages/sc-error-ts`." ;
+    jj:source "docs/plans/phase-m/anchors.json" ; jj:attachedTo a:runtime-package-req-set-0001 .
+a:runtime-package-req-set-0001 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-SET-0001> .
+
+d:build-check a jj:Definition ; jj:term "build check" ; jj:text "The command the package's build runs that exits non-zero to fail the build." ;
+    jj:source "docs/plans/phase-m/anchors.json" ; jj:attachedTo a:build-check-req-set-0003 .
+a:build-check-req-set-0003 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-SET-0003> .
+
+d:type-guard a jj:Definition ; jj:term "type guard" ; jj:text "A TypeScript function whose return type is `value is T`, so that a `true` result narrows its argument to type `T`." ;
+    jj:source "docs/plans/phase-m/anchors.json" ; jj:attachedTo a:type-guard-req-set-0002 .
+a:type-guard-req-set-0002 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-SET-0002> .
+
+<urn:judge-jev:attachment:phm-sl:runtime-crate-req-sep-0001> a jj:Attachment ;
+    jj:definition <urn:judge-jev:definition:phm-se:runtime-crate> ; jj:record <urn:raptor:repo:sc-runtime#REQ-SEP-0001> .
+<urn:judge-jev:attachment:phm-sl:sc-error-error-req-sep-0002> a jj:Attachment ;
+    jj:definition <urn:judge-jev:definition:phm-se:sc-error-error> ; jj:record <urn:raptor:repo:sc-runtime#REQ-SEP-0002> .
+<urn:judge-jev:attachment:phm-sl:to-json-req-sep-0002> a jj:Attachment ;
+    jj:definition <urn:judge-jev:definition:phm-se:to-json> ; jj:record <urn:raptor:repo:sc-runtime#REQ-SEP-0002> .
+<urn:judge-jev:attachment:phm-sl:doc-req-sep-0002> a jj:Attachment ;
+    jj:definition <urn:judge-jev:definition:req-cmd-0002:sc-error-1-document> ; jj:record <urn:raptor:repo:sc-runtime#REQ-SEP-0002> .
+
+d:document-field a jj:Definition ; jj:term "document field" ; jj:text "For an attribute of an `ScError`, the sc-error/1 document key with the same name as the attribute, except that the attribute `class_` corresponds to the key `class`." ;
+    jj:source "docs/sc-error-py/requirements.md" ; jj:attachedTo a:document-field-req-sep-0002 .
+a:document-field-req-sep-0002 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-SEP-0002> .

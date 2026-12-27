@@ -1,6 +1,6 @@
 # sc-runtime-db-sqlx Requirements
 
-**Status:** REQ-DBSX-0001 is Active (phase-h); REQ-DBSX-0002, REQ-DBSX-0004 (phase-l) and NFR-DBSX-0001 are Proposed; REQ-DBSX-0003 and REQ-DBSX-0005 are Deprecated. Decisions: [ADR-RUN-0023](../architecture.md) and [ADR-RUN-0026](../architecture.md). Amended 2026-12-07 to the phase-h storage design (owner ruling): the adapters implement the `sc-storage` traits `Reader<T>`, `Writer<T>` and `Transactional`.
+**Status:** REQ-DBSX-0001 is Active (phase-h); REQ-DBSX-0002, REQ-DBSX-0004 (phase-l), REQ-DBSX-0006 and REQ-DBSX-0007 (split from REQ-DBSX-0002, phase-m) and NFR-DBSX-0001 are Proposed; REQ-DBSX-0003 and REQ-DBSX-0005 are Deprecated. Decisions: [ADR-RUN-0023](../architecture.md) and [ADR-RUN-0026](../architecture.md). Amended 2026-12-07 to the phase-h storage design (owner ruling): the adapters implement the `sc-storage` traits `Reader<T>`, `Writer<T>` and `Transactional`.
 
 <!-- Statuses are tracked per record below. -->
 
@@ -52,40 +52,104 @@ Postgres and MySQL are where sqlx is used (PRD-STO-2). One crate with a feature 
 ## REQ-DBSX-0002: The sqlx adapter uses a connection pool
 
 **Status:** Proposed  
-**Version:** 0.2.0  
+**Version:** 1.0.0
 **Created:** 2026-12-02  
-**Last Updated:** 2026-12-07  
+**Last Updated:** 2026-12-27
 **Owner:** sc-runtime maintainers  
 
 ### Requirement Statement
 
-Definitions: The pool is the `sqlx` connection pool that the application creates and passes to `PostgresStore::new` or `MySqlStore::new`. An operation is a `Reader<T>` call, a `Writer<T>` call or a `Transactional::transaction` call. A transaction is a `Transactional::transaction` call. A serialization failure is the engine's report that a transaction must be run again. The serializable isolation level is the SQL isolation level `SERIALIZABLE`. `StorageError` is the error type of `sc-storage`. `sc-runtime-db-sqlx` is the workspace crate that implements the storage traits on Postgres and MySQL with the `sqlx` library. An attempt is one run of the closure of a transaction. The pool deadline is the longest time an operation waits for a pool connection.
+Definitions: The pool is the `sqlx` connection pool that the application creates and passes to `PostgresStore::new` or `MySqlStore::new`. An operation is a `Reader<T>` call, a `Writer<T>` call or a `Transactional::transaction` call. A transaction is a `Transactional::transaction` call. A serialization failure is the engine's report that a transaction must be run again. The serializable isolation level is the SQL isolation level `SERIALIZABLE`. `StorageError` is the enum `sc-storage` declares with `sc_error::error_codes!` (amended 2026-12-27, ANC-002, ruling pyr R1: a failure is returned as `sc_error::Error` carrying a `StorageError` code, and the sc-error class replaces the kind). `sc-runtime-db-sqlx` is the workspace crate that implements the storage traits on Postgres and MySQL with the `sqlx` library. An attempt is one run of the closure of a transaction. The pool deadline is the longest time an operation waits for a pool connection.
 
 Withdrawn (Amended 2026-12-07): "The pool deadline MUST have a finite default." Phase-h adapters use the pool the application owns, so the application sets the pool deadline. Read-write transactions: phase-h `Transactional` has no transaction mode, so every transaction runs at the serializable isolation level.
+
+Split 2026-12-27 (ruling pyr, phase-m): serialization-conflict attempts moved to REQ-DBSX-0006 and the pool deadline to REQ-DBSX-0007.
 
 **MUST statements:**
 
 - Every operation of `sc-runtime-db-sqlx` MUST run on a connection taken from the pool.
 - A transaction of `sc-runtime-db-sqlx` MUST run at the serializable isolation level.
-- A transaction that fails for a serialization failure after its last attempt MUST return a `StorageError` of the kind `Conflict`.
-- `sc-runtime-db-sqlx` MUST start another attempt of a transaction only after a `StorageError` of the kind `Conflict`.
-- A transaction of `sc-runtime-db-sqlx` MUST make at most five attempts.
-- An operation whose wait for a pool connection reaches the pool deadline MUST return a `StorageError`.
-- `retryable()` MUST be true on the `StorageError` of an operation that reached the pool deadline.
 
 ### Rationale
 
-Postgres and MySQL run concurrent writers in the server, so a pool is the direct design, and sharing the application's pool avoids a second pool. Serializable isolation keeps a check-then-insert transaction correct under concurrent writers. The five-attempt limit is the one `sc-storage` shares with the SQLite adapter (`StorageError::retry`). A writer channel is added only if a campaign measures it faster.
+Postgres and MySQL run concurrent writers in the server, so a pool is the direct design, and sharing the application's pool avoids a second pool. Serializable isolation keeps a check-then-insert transaction correct under concurrent writers. A writer channel is added only if a campaign measures it faster.
 
 ### Success Criteria
 
 **Acceptance Criteria:**
 
 - [ ] The sitr query in `.raptor/implements/REQ-DBSX-0002.toml` matches at least once.
-- [ ] A unit test maps a pool timeout to a `StorageError` and asserts its retry flag.
 - [ ] A test reads the isolation level inside a transaction on each engine.
-- [ ] A test makes every attempt of a transaction fail with a serialization failure and asserts five attempts and the kind `Conflict`.
 - [ ] The campaign of NFR-DBSX-0001 passes on the controlled host.
+
+### Related Documents
+
+**Architecture Decisions:**
+
+- ADR-RUN-0023
+- ADR-RUN-0026
+
+## REQ-DBSX-0006: The sqlx adapter retries a serialization conflict at most five attempts
+
+**Status:** Proposed
+**Version:** 1.0.0
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
+**Owner:** sc-runtime maintainers
+
+### Requirement Statement
+
+Split 2026-12-27 from REQ-DBSX-0002 (ruling pyr, phase-m). Definitions: The pool is the `sqlx` connection pool that the application creates and passes to `PostgresStore::new` or `MySqlStore::new`. An operation is a `Reader<T>` call, a `Writer<T>` call or a `Transactional::transaction` call. A transaction is a `Transactional::transaction` call. A serialization failure is the engine's report that a transaction must be run again. The serializable isolation level is the SQL isolation level `SERIALIZABLE`. `StorageError` is the enum `sc-storage` declares with `sc_error::error_codes!` (amended 2026-12-27, ANC-002, ruling pyr R1: a failure is returned as `sc_error::Error` carrying a `StorageError` code, and the sc-error class replaces the kind). `sc-runtime-db-sqlx` is the workspace crate that implements the storage traits on Postgres and MySQL with the `sqlx` library. An attempt is one run of the closure of a transaction. The pool deadline is the longest time an operation waits for a pool connection.
+
+**MUST statements:**
+
+- A transaction that fails for a serialization failure after its last attempt MUST return a `StorageError` of the class `CONFLICT`.
+- `sc-runtime-db-sqlx` MUST start another attempt of a transaction only after a `StorageError` of the class `CONFLICT`.
+- A transaction of `sc-runtime-db-sqlx` MUST make at most five attempts.
+
+### Rationale
+
+A serializable transaction can fail only because another writer ran at the same time, so running it again usually succeeds. The five-attempt limit is the one `sc-storage` shares with the SQLite adapter (`StorageError::retry`).
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A test makes every attempt of a transaction fail with a serialization failure and asserts five attempts and the class `CONFLICT`.
+
+### Related Documents
+
+**Architecture Decisions:**
+
+- ADR-RUN-0023
+- ADR-RUN-0026
+
+## REQ-DBSX-0007: A sqlx operation that reaches the pool deadline returns a retryable error
+
+**Status:** Proposed
+**Version:** 1.0.0
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
+**Owner:** sc-runtime maintainers
+
+### Requirement Statement
+
+Split 2026-12-27 from REQ-DBSX-0002 (ruling pyr, phase-m). Definitions: The pool is the `sqlx` connection pool that the application creates and passes to `PostgresStore::new` or `MySqlStore::new`. An operation is a `Reader<T>` call, a `Writer<T>` call or a `Transactional::transaction` call. A transaction is a `Transactional::transaction` call. A serialization failure is the engine's report that a transaction must be run again. The serializable isolation level is the SQL isolation level `SERIALIZABLE`. `StorageError` is the enum `sc-storage` declares with `sc_error::error_codes!` (amended 2026-12-27, ANC-002, ruling pyr R1: a failure is returned as `sc_error::Error` carrying a `StorageError` code, and the sc-error class replaces the kind). `sc-runtime-db-sqlx` is the workspace crate that implements the storage traits on Postgres and MySQL with the `sqlx` library. An attempt is one run of the closure of a transaction. The pool deadline is the longest time an operation waits for a pool connection.
+
+**MUST statements:**
+
+- An operation whose wait for a pool connection reaches the pool deadline MUST return a `StorageError`.
+- `retryable()` MUST be true on the `StorageError` of an operation that reached the pool deadline.
+
+### Rationale
+
+The application owns the pool and sets the pool deadline; a wait that reaches it is a transient overload, so the caller may run the operation again.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A unit test maps a pool timeout to a `StorageError` and asserts its retry flag.
 
 ### Related Documents
 
@@ -199,9 +263,9 @@ atm-core has no Postgres or MySQL measurement to match. The existing generated s
 ## REQ-DBSX-0004: Raw SQL runs on the sqlx transaction handle
 
 **Status:** Proposed
-**Version:** 0.2.0
+**Version:** 0.2.1
 **Created:** 2026-12-23
-**Last Updated:** 2026-12-24
+**Last Updated:** 2026-12-27
 **Owner:** pyr
 
 ### Requirement Statement
@@ -218,7 +282,7 @@ atm-core has no Postgres or MySQL measurement to match. The existing generated s
 
 ### Rationale
 
-Owner ruling R16 (pyr, 2026-12-23). The consumer is application Rust code; scripts use their own driver connection (ADR-RUN-0034 point 7). ANC-011, Rand: "we need to be able to insert custom queries into the same pipeline.  important detail for rapid prototyping". REQ-DBSQ-0101 gives SQLite this on its `Tx`; this record gives Postgres and MySQL the same, through the sqlx executor on the open transaction, by implementing the `SqlReader`/`SqlWriter` pair of `sc-storage` (ADR-RUN-0026 as amended 2026-12-24), so raw SQL steps and typed `sc-storage` steps share one transaction. The adapter may rerun the transaction closure after a write conflict (REQ-STO-0104, ADR-RUN-0026), so a closure that mixes raw and typed steps keeps no effects outside the handle. Amended 2026-12-24 (architect ruling, pyr, plan gate run-phase-l.32): the script justification (REQ-SCR-0002) is dropped.
+Owner ruling R16 (pyr, 2026-12-23). The consumer is application Rust code; scripts use their own driver connection (ADR-RUN-0034 point 7). ANC-011, Rand: "we need to be able to insert custom queries into the same pipeline.  important detail for rapid prototyping". REQ-DBSQ-0101 gives SQLite this on its `Tx`; this record gives Postgres and MySQL the same, through the sqlx executor on the open transaction, by implementing the `SqlReader`/`SqlWriter` pair of `sc-storage` (ADR-RUN-0026 as amended 2026-12-24), so raw SQL steps and typed `sc-storage` steps share one transaction. The adapter may rerun the transaction closure after a write conflict (REQ-STO-0112, ADR-RUN-0026), so a closure that mixes raw and typed steps keeps no effects outside the handle. Amended 2026-12-24 (architect ruling, pyr, plan gate run-phase-l.32): the script justification (REQ-SCR-0002) is dropped. Amended 2026-12-27 (phase-m pass 3): the rerun is cited as REQ-STO-0112, split from REQ-STO-0104.
 
 ### Success Criteria
 
@@ -238,7 +302,7 @@ Owner ruling R16 (pyr, 2026-12-23). The consumer is application Rust code; scrip
 **Requirements:**
 
 - REQ-DBSQ-0101
-- REQ-STO-0104
+- REQ-STO-0112
 
 **Architecture Decisions:**
 

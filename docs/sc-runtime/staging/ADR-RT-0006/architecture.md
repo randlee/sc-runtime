@@ -32,7 +32,7 @@ PRD-UI-03 asks for a `Host` allow-list on a TCP listener, because a browser page
 
 1. The `Host` check lives in sc-runtime's router and is configured by `DaemonConfig.allowed_hosts: Vec<String>`. `sc-transport` is unchanged.
 2. When `allowed_hosts` is empty (the default), the router performs no `Host` check, and rmcp keeps its loopback default on `/mcp`.
-3. When `allowed_hosts` is non-empty and the listener is TCP, sc-runtime checks the `Host` of every request on every route. An entry is `host` (any port) or `host:port`. A request whose `Host` matches no entry gets HTTP 400 with a failure envelope of kind `invalid_input` and code `RUNTIME.HOST_REJECTED`.
+3. When `allowed_hosts` is non-empty and the listener is TCP, sc-runtime checks the `Host` of every request on every route. An entry is `host` (any port) or `host:port`. A request whose `Host` matches no entry gets HTTP 400 with a failure envelope whose `error` is an sc-error/1 document with code `RUNTIME.HOST_REJECTED` and class `INVALID_INPUT`.
 4. On a UDS listener no `Host` check runs, whatever `allowed_hosts` holds.
 
 This supersedes [ADR-TRN-0005](../../../sc-transport/architecture.md) point 4 for the `Host` check only; bearer tokens and `Origin` checks stay deferred there. For the `Host` check only, it also supersedes "served unchanged" in [ADR-RUN-0202](../../../architecture.md) point 1 and [ADR-RT-0001](../ADR-RT-0001/architecture.md) point 5.
@@ -52,7 +52,7 @@ The router is where every other request-level rule already lives, so the check n
 **Negative:**
 
 - With the default empty list, project routes on a TCP listener still accept any `Host`; protection needs the project to configure the list.
-- A rejected request gets HTTP 400 with kind `invalid_input`, not 403, because sc-command's error kinds have no 403 kind.
+- A rejected request gets HTTP 400 with class `INVALID_INPUT`, not 403, because sc-command's class-to-status table has no 403 class.
 - Bearer tokens and `Origin` checks are still absent, so a client that sends an allowed `Host` is admitted without authentication.
 
 ### Alternatives Considered
@@ -94,11 +94,11 @@ Keep only rmcp's built-in check on `/mcp`.
 
 It covers `/mcp` only, so it cannot satisfy PRD-UI-03 for the project's routes.
 
-#### Alternative 3: A new error kind answered with HTTP 403
+#### Alternative 3: A new error class answered with HTTP 403
 
 **Description:**
 
-Add a forbidden kind to the failure envelope for rejected hosts.
+Add a forbidden class to the failure envelope for rejected hosts.
 
 **Pros:**
 
@@ -106,11 +106,11 @@ Add a forbidden kind to the failure envelope for rejected hosts.
 
 **Cons:**
 
-- Adds a kind to sc-command's shared error enum.
+- Adds a class to sc-command's class-to-status table.
 
 **Why Rejected:**
 
-sc-command's error kinds have no 403 kind, and the plan adds no new kind; `invalid_input` with a dedicated code identifies the case.
+sc-command's class-to-status table has no 403 class, and the plan adds no new class; `INVALID_INPUT` with a dedicated code identifies the case.
 
 #### Alternative 4: Keep the check deferred
 

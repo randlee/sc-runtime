@@ -1,9 +1,9 @@
 ## REQ-RT-0025: Instance-lock release and return value of graceful shutdown
 
 **Status:** Active  
-**Version:** 1.0.0  
+**Version:** 1.1.0
 **Created:** 2026-09-19  
-**Last Updated:** 2026-12-19  
+**Last Updated:** 2026-12-27
 **Owner:** Rand Lee  
 
 ### Requirement Statement
@@ -20,7 +20,9 @@
 
 ### Rationale
 
-Steps 1 to 5 of the shutdown sequence happen in order: drain, stop serving, endpoint cleanup ([REQ-RT-0024](../REQ-RT-0024/requirements.md)), application cleanup ([REQ-RT-0026](../REQ-RT-0026/requirements.md)), then instance-lock release. Releasing the lock is enough for the next start; deleting the file would let a second daemon lock a new file while the first still holds the old one. `Ok(())` follows from the `Result<(), RuntimeError>` return type in [REQ-RT-0007](../REQ-RT-0007/requirements.md).
+Amended 2026-12-27 (phase-m, ANC-002).
+
+Steps 1 to 5 of the shutdown sequence happen in order: drain, stop serving, endpoint cleanup ([REQ-RT-0024](../REQ-RT-0024/requirements.md)), application cleanup ([REQ-RT-0026](../REQ-RT-0026/requirements.md)), then instance-lock release. Releasing the lock is enough for the next start; deleting the file would let a second daemon lock a new file while the first still holds the old one. `Ok(())` follows from the `Result<(), sc_error::Error>` return type in [REQ-RT-0007](../REQ-RT-0007/requirements.md).
 
 ### Success Criteria
 

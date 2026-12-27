@@ -1,9 +1,9 @@
 # Requirement: The generated OpenAPI document matches the wire
 
 **Status:** Proposed  
-**Version:** 1.0.0  
+**Version:** 1.1.0
 **Created:** 2026-12-19  
-**Last Updated:** 2026-12-19  
+**Last Updated:** 2026-12-27
 **Owner:** Rand Lee  
 
 ---
@@ -14,9 +14,11 @@
 
 ### Requirement Statement
 
+Amended 2026-12-27 (phase-m, ANC-003, architect decision D17): the schema of the envelope's failure shape is sc-command's `ScError` component (REQ-CMD-0013).
+
 **MUST statements:**
 
-- The OpenAPI document of a generated project MUST declare the sc-command `Envelope`, including its failure shape, as the response of every operation route.
+- The OpenAPI document of a generated project MUST declare the sc-command `Envelope`, with the `ScError` component as its failure shape's `error` schema, as the response of every operation route.
 - The OpenAPI document of a generated project MUST declare a request type for every cron route.
 - The OpenAPI document of a generated project MUST declare a response type for every cron route.
 - A test of a generated project MUST validate the body of a real response from each route against the schema the OpenAPI document declares for that route.

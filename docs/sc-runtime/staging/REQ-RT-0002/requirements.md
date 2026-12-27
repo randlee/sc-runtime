@@ -40,7 +40,7 @@ lock failure that is not contention, with instance-root creation, is
 
 **Acceptance Criteria:**
 
-- [ ] A test starts one daemon on a tempdir instance root, then calls `run()` for a second daemon on the same instance root, and asserts the second returns the `RuntimeErrorKind::LockHeld` kind while the first daemon still answers a request.
+- [ ] A test starts one daemon on a tempdir instance root, then calls `run()` for a second daemon on the same instance root, and asserts `RuntimeError::of` on the second's error returns `LockHeld` while the first daemon still answers a request.
 - [ ] A test stops the first daemon, then starts a new daemon on the same instance root, and asserts it starts successfully even though `daemon.lock` still exists on disk.
 - [ ] The crate source acquires the lock with `std::fs::File::try_lock` and contains no code that writes or reads a PID file.
 

@@ -1,9 +1,9 @@
 # Requirement: Repository layout: root paths outside the workspace
 
 **Status:** Active  
-**Version:** 1.0.0  
+**Version:** 1.0.1
 **Created:** 2026-09-19  
-**Last Updated:** 2026-12-19  
+**Last Updated:** 2026-12-27
 **Owner:** Rand Lee  
 
 ---
@@ -24,7 +24,7 @@ Root path table (none of these is a workspace member):
 | `tests/unit/` | contract tests for the generator: schema validity, key-set match, invalid fixtures failing closed |
 | `examples/spike/` | the throwaway spike; present only until the `v0.1.0` tag ([REQ-RUN-0103](../../requirements.md)) |
 | `docs/` | requirements and architecture files; the ADRs are sections of the architecture files |
-| `boundaries/` | one directory per library crate holding its `sc-lint-boundary` manifest ([REQ-RUN-0381](../REQ-RUN-0381/requirements.md)) |
+| `boundaries/` | one directory per workspace member of the [REQ-RUN-0001](../REQ-RUN-0001/requirements.md) table, holding its `sc-lint-boundary` manifest; a crate that is not a workspace member has none (D34) ([REQ-RUN-0381](../REQ-RUN-0381/requirements.md)) |
 | `Justfile` | the `just` recipes, including `just new <dest>` |
 | `.github/workflows/` | crate CI and the template fixture-matrix CI |
 
@@ -40,7 +40,7 @@ Root path table (none of these is a workspace member):
 
 ### Rationale
 
-This record holds the root-path rules split out of [REQ-RUN-0001](../REQ-RUN-0001/requirements.md). Keeping wizard and driver files out of `template/` means no generated project ever contains a wizard or driver file; this record owns that rule, and records about the wizard or the driver refer to it. The sc-runtime design's `docs/adr/` directory is not used, so ADRs have one home. Decided in this document: ADRs live in the architecture files (`docs/architecture.md` and `docs/<crate>/architecture.md`).
+This record holds the root-path rules split out of [REQ-RUN-0001](../REQ-RUN-0001/requirements.md). Keeping wizard and driver files out of `template/` means no generated project ever contains a wizard or driver file; this record owns that rule, and records about the wizard or the driver refer to it. The sc-runtime design's `docs/adr/` directory is not used, so ADRs have one home. Decided in this document: ADRs live in the architecture files (`docs/architecture.md` and `docs/<crate>/architecture.md`). Amended 2026-12-27 (phase-m, decision D34): the `boundaries/` row covers workspace members of the REQ-RUN-0001 table only.
 
 ### Success Criteria
 
