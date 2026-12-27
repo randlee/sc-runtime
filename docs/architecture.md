@@ -41,8 +41,8 @@ template that is rendered once into a project and then belongs to that
 project. The public release artifacts are `sc-config`, `sc-transport`,
 `sc-command`, `sc-runtime`, optional `sc-cron` and optional `sc-cron-commands`
 (removed in phase-h, ADR-RUN-0025), each independently versioned, and from release 0.5.0 the storage
-crates `sc-storage` and `sc-runtime-db-sqlx` (ADR-RUN-0023); the SQLite adapter
-`sc-runtime-db-sqlite` stays unpublished (D18, REQ-RUN-0706, phase-m D57); the workspace also holds
+crates `sc-storage`, `sc-runtime-db-sqlx` and `sc-runtime-db-sqlite` (ADR-RUN-0023;
+phase-m D73); the workspace also holds
 `sc-config-py`, which ships only as the sc-config wheel (ADR-CFGPY-0001). Under the 2026-10-30 timing amendment
 in [REQ-RUN-0702](requirements.md), b-18 owns real development composition,
 JSONL/lifecycle proof, qualified exact-kit installation, and pre-publication
@@ -62,7 +62,7 @@ remain release predicates; the source change is under verification.
 | Optional reusable scheduler | Rust/Python/Monty cron hooks stored through `Storage<CronRow>` | this repo, public release artifact | `crates/sc-cron` |
 | Optional cron command adapter | versioned cron command DTOs and an injectable executor; uses sc-cron only under the `scheduler` feature | this repo, public release artifact; removed in phase-h (ADR-RUN-0025) | `crates/sc-cron-commands` |
 | Python binding | thin binding of sc-config, shipped only as the sc-config wheel; no dependents | this repo, `publish = false` (ADR-CFGPY-0001) | `crates/sc-config-py` |
-| SQLite storage adapter | the SQLite adapter of `sc-storage`: one writer thread and a reader pool (ADR-RUN-0023) | this repo, `publish = false` (D18, REQ-RUN-0706) | `crates/sc-runtime-db-sqlite` |
+| SQLite storage adapter | the SQLite adapter of `sc-storage`: one writer thread and a reader pool (ADR-RUN-0023) | this repo, published from release 0.5.0 (phase-m D73) | `crates/sc-runtime-db-sqlite` |
 | Application layer | operations, routes, MCP tools, CLI commands, stores, schemas | the generated project | rendered from `template/` |
 | Generation tooling | options contract, fixtures, driver, wizard | this repo, not published | `wizard/`, `scripts/`, `tests/unit/` |
 
@@ -1512,13 +1512,13 @@ Enforced by: `req-qa` on [REQ-RUN-0005](requirements.md), and
 ## ADR-RUN-0006: Library errors are typed values; no public panics
 
 **Status:** Active  
-**Version:** 1.5.0
+**Version:** 1.6.0
 **Last Updated:** 2026-12-27
 **Decision Date:** 2026-09-19  
 
 ### Context
 
-Amended 2026-12-27 (phase-m P6, architect decision D57): point 1 covers every sc-runtime library crate; `sc-runtime-db-sqlite` stays unpublished (D18, REQ-RUN-0706) and leaves the published-crate list.
+Amended 2026-12-27 (phase-m, architect decision D73, superseding D57): sc-runtime-db-sqlite is published (crates.io 0.8.0; the template depends on it).
 
 Amended 2026-12-27 (owner, phase-m, ANC-002):
 every published sc-runtime crate declares its error codes once with
@@ -1572,10 +1572,9 @@ The owner of the error rule and of the panic rule is
 [NFR-RUN-0009](requirements.md); this ADR records the decision behind it.
 
 1. Every fallible public function in every sc-runtime library crate
-   (the published crates `sc-command`, `sc-storage`, `sc-runtime-db-sqlx`,
-   `sc-invoke`, `monty-invoke`, `sc-script`, `sc-config`, `sc-cron`,
-   `sc-transport`, `sc-runtime` and `sc-runtime-desktop`, and the unpublished
-   `sc-runtime-db-sqlite`, D18) MUST return
+   (the published crates `sc-command`, `sc-storage`, `sc-runtime-db-sqlite`,
+   `sc-runtime-db-sqlx`, `sc-invoke`, `monty-invoke`, `sc-script`, `sc-config`,
+   `sc-cron`, `sc-transport`, `sc-runtime` and `sc-runtime-desktop`) MUST return
    `Result<T, E>`, where `E` is either the crate's one error enum, generated
    by its single `sc_error::error_codes!` invocation, or `sc_error::Error`.
    A crate whose errors are another crate's codes declares no
