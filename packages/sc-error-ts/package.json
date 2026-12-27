@@ -1,0 +1,24 @@
+{
+  "name": "@synaptic-canvas/sc-error",
+  "version": "0.2.0",
+  "license": "MIT",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist",
+    "schema"
+  ],
+  "scripts": {
+    "gen": "json2ts -i schema/error-1.json -o src/generated.ts --bannerComment \"\"",
+    "check:gen": "npm run gen && git diff --exit-code src/generated.ts",
+    "build": "tsc -p .",
+    "test": "npm run check:gen && npm run build && node --test dist/test/"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "ajv": "^8.21.0",
+    "json-schema-to-typescript": "^15.0.4",
+    "typescript": "^5.9.3"
+  }
+}
