@@ -80,7 +80,7 @@ fn missing_default_is_an_error() {
     let dir = TempDir::new();
     let error = load_value(dir.path(), "my-app", &[]).unwrap_err();
     assert!(matches!(
-        error,
+        sc_config::ConfigError::of(&error).unwrap(),
         sc_config::ConfigError::MissingDefault { .. }
     ));
 }

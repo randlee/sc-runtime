@@ -4,14 +4,12 @@ use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 
-use crate::ConfigError;
-
 #[cfg(feature = "toml")]
 mod toml;
 #[cfg(feature = "yaml")]
 mod yaml;
 
-pub(crate) type Parser = fn(&Path, &[u8]) -> Result<Value, ConfigError>;
+pub(crate) type Parser = fn(&Path, &[u8]) -> Result<Value, sc_error::Error>;
 type Serializer = fn(&Value) -> Result<String, String>;
 
 struct Format {
@@ -60,23 +58,23 @@ fn lookup(path: &Path) -> (&str, Option<&'static Format>) {
     (extension, format)
 }
 
-pub(crate) fn parser(path: &Path) -> Result<Parser, ConfigError> {
+pub(crate) fn parser(path: &Path) -> Result<Parser, sc_error::Error> {
     let (extension, format) = lookup(path);
     match format {
         Some(Format {
             parser: Some(parser),
             ..
         }) => Ok(*parser),
-        Some(format) => Err(ConfigError::UnsupportedFormat {
-            path: path.to_owned(),
-            extension: extension.to_owned(),
-            feature: format.feature,
-        }),
+        Some(format) => Err(crate::codes::unsupported_format(
+            path.display(),
+            extension,
+            format.feature,
+        )),
         None => Ok(json),
     }
 }
 
-pub(crate) fn serialize(path: &Path, value: &Value) -> Result<String, ConfigError> {
+pub(crate) fn serialize(path: &Path, value: &Value) -> Result<String, sc_error::Error> {
     let (extension, format) = lookup(path);
     let writer = match format {
         Some(Format {
@@ -84,18 +82,15 @@ pub(crate) fn serialize(path: &Path, value: &Value) -> Result<String, ConfigErro
             ..
         }) => *writer,
         Some(format) => {
-            return Err(ConfigError::UnsupportedFormat {
-                path: path.to_owned(),
-                extension: extension.to_owned(),
-                feature: format.feature,
-            });
+            return Err(crate::codes::unsupported_format(
+                path.display(),
+                extension,
+                format.feature,
+            ));
         }
         None => json_write,
     };
-    writer(value).map_err(|message| ConfigError::Write {
-        path: path.to_owned(),
-        message,
-    })
+    writer(value).map_err(|message| crate::codes::write(path.display(), message))
 }
 
 fn json_write(value: &Value) -> Result<String, String> {
@@ -143,40 +138,36 @@ fn toml_write(value: &Value) -> Result<String, String> {
     Ok(output)
 }
 
-pub(crate) fn probe(folder: &Path, stem: &str) -> Result<Option<PathBuf>, ConfigError> {
+pub(crate) fn probe(folder: &Path, stem: &str) -> Result<Option<PathBuf>, sc_error::Error> {
     let mut paths = Vec::new();
     for format in FORMATS.iter().filter(|row| row.parser.is_some()) {
         let path = folder.join(format!("{stem}.{}", format.extension));
         match path.try_exists() {
             Ok(true) => paths.push(path),
             Ok(false) => {}
-            Err(source) => return Err(ConfigError::Read { path, source }),
+            Err(source) => return Err(crate::codes::read(path.display()).with_source(source)),
         }
     }
     paths.sort();
     if paths.len() > 1 {
-        return Err(ConfigError::AmbiguousFile { paths });
+        return Err(crate::codes::ambiguous(&paths));
     }
     Ok(paths.pop())
 }
 
-fn json(path: &Path, bytes: &[u8]) -> Result<Value, ConfigError> {
-    serde_json::from_slice(bytes)
-        .map_err(|error| failure(path, error.line(), error.column(), error.to_string()))
+fn json(path: &Path, bytes: &[u8]) -> Result<Value, sc_error::Error> {
+    serde_json::from_slice(bytes).map_err(|error| {
+        failure(path, error.line(), error.column(), error.to_string()).with_source(error)
+    })
 }
 
 #[cfg(any(feature = "yaml", feature = "toml"))]
-fn text<'a>(path: &Path, bytes: &'a [u8]) -> Result<&'a str, ConfigError> {
-    let text =
-        std::str::from_utf8(bytes).map_err(|error| failure(path, 0, 0, error.to_string()))?;
+fn text<'a>(path: &Path, bytes: &'a [u8]) -> Result<&'a str, sc_error::Error> {
+    let text = std::str::from_utf8(bytes)
+        .map_err(|error| failure(path, 0, 0, error.to_string()).with_source(error))?;
     Ok(text.strip_prefix('\u{feff}').unwrap_or(text))
 }
 
-fn failure(path: &Path, line: usize, column: usize, message: impl Into<String>) -> ConfigError {
-    ConfigError::Parse {
-        path: path.to_owned(),
-        line,
-        column,
-        message: message.into(),
-    }
+fn failure(path: &Path, line: usize, column: usize, message: impl Into<String>) -> sc_error::Error {
+    crate::codes::parse(path.display(), line, column, message.into())
 }

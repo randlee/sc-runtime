@@ -17,26 +17,20 @@ if result["ok"] is True:
     sources = result["provenance"]
 else:
     error = result["error"]
-    print(error["code"], error["message"], error["recovery"])
+    print(error.code, error.message, error.hints)
 ```
 
-The only public functions are `load_standard` and `load_files`. Both return
-plain dictionaries: success contains `ok=True`, `value` and `provenance`;
-failure contains `ok=False` and `error`. Error dictionaries contain the core's
-stable `code`, Display `message` and `recovery`. Callers should ignore future
-unknown error keys. Provenance rows are JSON lists `[key_path, kind, name]`,
-where `key_path` is a list of string segments.
-
-| Error key | Meaning |
-| --- | --- |
-| `code` | Stable code identifying the failure. |
-| `message` | Human-readable diagnostic. |
-| `recovery` | Suggested next step. |
+The public functions `load_standard`, `load_files` and `write_file` return
+dictionaries. Success contains `ok=True`, `value` and `provenance`. Failure
+contains `ok=False` and a frozen `ScError` in `error`. Use its `code`,
+`class_`, `severity`, `message`, `details` and `hints` attributes, or call
+`to_json()` for the full document. Provenance rows are JSON lists
+`[key_path, kind, name]`, where `key_path` is a list of string segments.
 
 Common codes are `CFG.MISSING_DEFAULT` (required file absent), `CFG.READ`
 (unreadable file), `CFG.PARSE` (invalid input), `CFG.AMBIGUOUS_FILE`
 (competing files), `CFG.UNSUPPORTED_FORMAT`, `CFG.OVERRIDE`, `CFG.NON_UNICODE`,
-`CFG.UNKNOWN_KEY`, and `APP.INVALID_NAME`. The core also defines
+`CFG.UNKNOWN_KEY`, and `CONFIG.INVALID_NAME`. The core also defines
 `CFG.DESERIALIZE` and `CFG.SOURCE`.
 
 | Provenance kind | Name identifies |

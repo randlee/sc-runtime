@@ -1,7 +1,8 @@
 //! Phase-h revision 3: cached bytecode, fresh heaps and explicit host context.
 use monty::MontyRun;
 use monty_types::ResourceLimits;
-pub use sc_invoke::{Env, ErrorKind, InvokeError, Invoker, Job, JobKind, Output};
+pub use sc_error::Error as InvokeError;
+pub use sc_invoke::{Env, Invoker, Job, JobKind, Output};
 
 /// Shortest job timeout the invoker accepts.
 const MIN_JOB_TIMEOUT: std::time::Duration = std::time::Duration::from_millis(1);
@@ -78,7 +79,7 @@ impl MontyInvoker {
     }
     fn register(mut self, name: &str, f: Host) -> Result<Self, InvokeError> {
         let state = Arc::get_mut(&mut self.state)
-            .ok_or_else(|| error(ErrorKind::InvalidSpec, "invocation is still running"))?;
+            .ok_or_else(|| crate::invalid_spec("invocation is still running"))?;
         if name.is_empty()
             || name == "input"
             || !name
@@ -87,8 +88,7 @@ impl MontyInvoker {
                 .all(|(i, b)| b == b'_' || b.is_ascii_alphabetic() || i > 0 && b.is_ascii_digit())
             || state.hosts.contains_key(name)
         {
-            return Err(error(
-                ErrorKind::InvalidSpec,
+            return Err(crate::invalid_spec(
                 "invalid or duplicate host function name",
             ));
         }
@@ -116,28 +116,34 @@ impl State {
                     .map_err(|error| error.to_string())
             })
             .clone()
-            .map_err(|message| error(ErrorKind::Panicked, message))
+            .map_err(crate::panicked)
     }
 }
 fn source(spec: &Value) -> Result<&str, InvokeError> {
     spec.get("source")
         .and_then(Value::as_str)
         .filter(|source| !source.is_empty())
-        .ok_or_else(|| {
-            error(
-                ErrorKind::InvalidSpec,
-                "monty spec requires non-empty source",
-            )
-        })
+        .ok_or_else(|| crate::invalid_spec("monty spec requires non-empty source"))
 }
-fn error(kind: ErrorKind, message: impl Into<String>) -> InvokeError {
-    let mut message = message.into();
-    let mut end = message.len().min(4096);
-    while !message.is_char_boundary(end) {
-        end -= 1;
-    }
-    message.truncate(end);
-    InvokeError { kind, message }
+fn bounded(message: &str, prefix: usize) -> &str {
+    &message[..message.floor_char_boundary(4096_usize.saturating_sub(prefix))]
 }
+fn invalid_spec(message: impl AsRef<str>) -> InvokeError {
+    sc_invoke::codes::invalid_spec(bounded(message.as_ref(), "invalid job spec: ".len()))
+}
+fn panicked(message: impl AsRef<str>) -> InvokeError {
+    sc_invoke::codes::panicked(bounded(message.as_ref(), "script panicked: ".len()))
+}
+fn timed_out(message: impl AsRef<str>) -> InvokeError {
+    sc_invoke::codes::timed_out(bounded(message.as_ref(), 0))
+}
+fn cancelled(message: impl AsRef<str>) -> InvokeError {
+    sc_invoke::codes::cancelled(bounded(message.as_ref(), 0))
+}
+fn bad_output(item: usize, message: impl AsRef<str>) -> InvokeError {
+    let prefix = format!("output line {item} is not usable: ");
+    sc_invoke::codes::bad_output(item, bounded(message.as_ref(), prefix.len()))
+}
+
 #[cfg(test)]
 mod tests;

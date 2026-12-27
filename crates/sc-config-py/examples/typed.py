@@ -27,9 +27,9 @@ if standard["ok"] is True:
         print(path, kind, name)
 else:
     print(
-        standard["error"]["code"],
-        standard["error"]["message"],
-        standard["error"]["recovery"],
+        standard["error"].code,
+        standard["error"].message,
+        standard["error"].hints,
     )
 
 files = sc_config.load_files(
@@ -38,4 +38,4 @@ files = sc_config.load_files(
 if files["ok"] is True:
     print(files["value"], files["provenance"])
 else:
-    print(files["error"]["code"], files["error"]["message"], files["error"]["recovery"])
+    print(files["error"].code, files["error"].message, files["error"].hints)

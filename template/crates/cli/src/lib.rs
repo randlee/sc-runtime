@@ -371,8 +371,8 @@ pub async fn run(operation: Operation) -> ExitCode {
     }
 }
 
-fn config_error(error: &sc_config::ConfigError) -> String {
-    api_types::agent_line(error.code(), error.cause(), error.recovery())
+fn config_error(error: &sc_error::Error) -> String {
+    api_types::agent_line(error.code().wire(), error, error.code().hint())
 }
 
 async fn execute_inner(
@@ -382,8 +382,8 @@ async fn execute_inner(
         endpoint,
         json,
     }: Operation,
-    post: impl AsyncFnOnce(Option<&str>, &str, &Value, bool) -> Result<Reply, sc_config::ConfigError>,
-) -> Result<(ExitCode, String), sc_config::ConfigError> {
+    post: impl AsyncFnOnce(Option<&str>, &str, &Value, bool) -> Result<Reply, sc_error::Error>,
+) -> Result<(ExitCode, String), sc_error::Error> {
     match post(endpoint.as_deref(), &path, &body, json).await? {
         Reply::Value(value) => {
             let failed = value.get("ok").and_then(Value::as_bool) != Some(true);
@@ -577,7 +577,7 @@ async fn post_widget(
     path: &str,
     body: &Value,
     json: bool,
-) -> Result<Reply, sc_config::ConfigError> {
+) -> Result<Reply, sc_error::Error> {
     let result = async {
         let endpoint = resolve(endpoint_flag)?;
         let client = Client::new(endpoint)?.with_header("x-request-id", &correlation_id())?;
@@ -605,7 +605,7 @@ fn correlation_id() -> String {
 
 enum RequestError {
     Transport(sc_error::Error),
-    Config(sc_config::ConfigError),
+    Config(sc_error::Error),
 }
 
 impl From<sc_error::Error> for RequestError {
@@ -621,13 +621,13 @@ fn resolve(endpoint_flag: Option<&str>) -> Result<Endpoint, RequestError> {
     sc_transport::resolve_endpoint_from_env(&app, flag, &transport).map_err(RequestError::Transport)
 }
 
-fn load_transport() -> Result<TransportConfig, sc_config::ConfigError> {
+fn load_transport() -> Result<TransportConfig, sc_error::Error> {
     let Ok(config_name) = sc_config::AppName::new(APP_NAME) else {
         return Ok(TransportConfig::default());
     };
     match sc_config::load::<CliConfig>(config_name) {
         Ok(config) => Ok(config.transport),
-        Err(sc_config::ConfigError::MissingDefault { .. }) => Ok(TransportConfig::default()),
+        Err(error) if error.code() == sc_config::codes::MISSING_DEFAULT => Ok(TransportConfig::default()),
         Err(error) => Err(error),
     }
 }

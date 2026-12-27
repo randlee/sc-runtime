@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use serde_json::Value;
 
-use crate::{ConfigError, formats};
+use crate::formats;
 
 static NEXT_TEMP: AtomicU64 = AtomicU64::new(0);
 
@@ -18,9 +18,9 @@ static NEXT_TEMP: AtomicU64 = AtomicU64::new(0);
 ///
 /// # Errors
 ///
-/// Returns [`ConfigError::UnsupportedFormat`] for a disabled format and
-/// [`ConfigError::Write`] if serialization, writing or replacement fails.
-pub fn write_file(path: &Path, value: &Value) -> Result<(), ConfigError> {
+/// Returns [`crate::ConfigError::UnsupportedFormat`] for a disabled format and
+/// [`crate::ConfigError::Write`] if serialization, writing or replacement fails.
+pub fn write_file(path: &Path, value: &Value) -> Result<(), sc_error::Error> {
     let content = formats::serialize(path, value)?;
     replace_with(path, |file| file.write_all(content.as_bytes()))
 }
@@ -28,11 +28,8 @@ pub fn write_file(path: &Path, value: &Value) -> Result<(), ConfigError> {
 fn replace_with(
     path: &Path,
     write: impl FnOnce(&mut File) -> io::Result<()>,
-) -> Result<(), ConfigError> {
-    let error = |error: io::Error| ConfigError::Write {
-        path: path.to_owned(),
-        message: error.to_string(),
-    };
+) -> Result<(), sc_error::Error> {
+    let error = |error: io::Error| crate::codes::write(path.display(), &error).with_source(error);
     let destination = resolve_destination(path).map_err(error)?;
     let permissions = match fs::metadata(&destination) {
         Ok(metadata) => Some(metadata.permissions()),
@@ -106,7 +103,7 @@ mod tests {
             Err(io::Error::other("controlled write failure"))
         })
         .unwrap_err();
-        assert_eq!(error.code(), "CFG.WRITE");
+        assert_eq!(error.code().wire(), "CFG.WRITE");
         assert!(error.to_string().contains("settings.json"));
         assert_eq!(std::fs::read(&path).unwrap(), b"original");
         assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);

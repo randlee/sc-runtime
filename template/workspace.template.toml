@@ -20,6 +20,7 @@ hexide-testing = { version = "0.2", features = ["tokio"] }
 sc-script = { version = "0.8.0" }
 {% endif %}
 sc-config = { version = "0.8.0" }
+sc-error = ">=0.2.0"
 sc-transport = { version = "0.8.0" }
 sc-command = { version = "0.8.0" }
 sc-runtime = { version = "0.8.0" }

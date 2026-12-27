@@ -71,7 +71,7 @@ async fn result_write_failure_still_delivers_original_success_and_failure() {
             r.started.recv().await.unwrap(); let (seen, result) = r.results.recv().await.unwrap();
             assert_eq!(seen, id.0);
             if spec == "ok" { assert_eq!(result.unwrap(), vec![serde_json::json!({"ok": true})]); }
-            else { assert!(matches!(result, Err(InvokeError { kind: ErrorKind::Exited { code: Some(3) }, .. }))); }
+            else { assert!(matches!(result, Err(error) if matches!(sc_invoke::InvokeError::of(&error), Some(sc_invoke::InvokeError::Exited { code: 3, .. })))); }
             let row = cron.list().await.unwrap().into_iter().find(|r| r.id == id).unwrap();
             assert!(row.last_run_at.is_none()); assert!(row.last_error.is_none());
         }

@@ -2,19 +2,20 @@
 #![forbid(unsafe_code)]
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, time::Duration};
+pub mod codes;
+pub use codes::InvokeError;
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(try_from = "String", into = "String")]
 pub struct JobKind(String);
 impl JobKind {
-    pub fn new(name: &str) -> Result<Self, InvokeError> {
+    pub fn new(name: &str) -> Result<Self, sc_error::Error> {
         if !(1..=32).contains(&name.len())
             || !name
                 .bytes()
                 .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-')
         {
-            return Err(InvokeError::new(
-                ErrorKind::InvalidSpec,
+            return Err(codes::invalid_spec(
                 "kind must be 1..=32 lowercase letters, digits or hyphens",
             ));
         }
@@ -25,7 +26,7 @@ impl JobKind {
     }
 }
 impl TryFrom<String> for JobKind {
-    type Error = InvokeError;
+    type Error = sc_error::Error;
     fn try_from(value: String) -> Result<Self, Self::Error> {
         Self::new(&value)
     }
@@ -43,36 +44,6 @@ pub struct Job {
 }
 pub type Env = BTreeMap<String, String>;
 pub type Output = Vec<serde_json::Value>;
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct InvokeError {
-    pub kind: ErrorKind,
-    pub message: String,
-}
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum ErrorKind {
-    InvalidSpec,
-    UnknownKind,
-    DuplicateKind,
-    SpawnFailed,
-    Exited { code: Option<i32> },
-    BadOutput { item: usize },
-    Panicked,
-    TimedOut,
-    Cancelled,
-}
-impl InvokeError {
-    pub(crate) fn new(kind: ErrorKind, message: impl Into<String>) -> Self {
-        let mut message = message.into();
-        message.truncate(message.floor_char_boundary(4096));
-        Self { kind, message }
-    }
-}
-impl std::fmt::Display for InvokeError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{:?}: {}", self.kind, self.message)
-    }
-}
-impl std::error::Error for InvokeError {}
 mod invoker;
 mod process;
 mod spec;

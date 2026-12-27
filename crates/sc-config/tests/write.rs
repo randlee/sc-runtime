@@ -94,15 +94,18 @@ fn toml_rejects_null_and_nonobject_without_touching_files() {
     std::fs::write(&path, "original").unwrap();
     for value in [json!({"x": null}), json!({"x": [1, null]}), json!([1])] {
         let error = write_file(&path, &value).unwrap_err();
-        assert!(matches!(error, ConfigError::Write { .. }));
-        assert_eq!(error.code(), "CFG.WRITE");
+        assert!(matches!(
+            sc_config::ConfigError::of(&error).unwrap(),
+            ConfigError::Write { .. }
+        ));
+        assert_eq!(error.code().wire(), "CFG.WRITE");
         assert!(error.to_string().contains("existing.toml"));
         assert_eq!(std::fs::read(&path).unwrap(), b"original");
         assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
         let absent = dir.path().join("absent.toml");
         assert!(matches!(
-            write_file(&absent, &value),
-            Err(ConfigError::Write { .. })
+            ConfigError::of(&write_file(&absent, &value).unwrap_err()),
+            Some(ConfigError::Write { .. })
         ));
         assert!(!absent.exists());
     }
@@ -114,8 +117,8 @@ fn disabled_yaml_returns_unsupported_format() {
     let dir = TempDir::new();
     let path = dir.path().join("settings.yaml");
     assert!(matches!(
-        write_file(&path, &json!({})),
-        Err(ConfigError::UnsupportedFormat {
+        ConfigError::of(&write_file(&path, &json!({})).unwrap_err()),
+        Some(ConfigError::UnsupportedFormat {
             feature: "yaml",
             ..
         })
@@ -129,8 +132,8 @@ fn disabled_toml_returns_unsupported_format() {
     let dir = TempDir::new();
     let path = dir.path().join("settings.toml");
     assert!(matches!(
-        write_file(&path, &json!({})),
-        Err(ConfigError::UnsupportedFormat {
+        ConfigError::of(&write_file(&path, &json!({})).unwrap_err()),
+        Some(ConfigError::UnsupportedFormat {
             feature: "toml",
             ..
         })
@@ -144,12 +147,12 @@ fn failed_rename_or_missing_parent_returns_write_and_cleans_temp() {
     let destination = dir.path().join("folder.json");
     std::fs::create_dir(&destination).unwrap();
     let error = write_file(&destination, &json!({"value": 1})).unwrap_err();
-    assert_eq!(error.code(), "CFG.WRITE");
+    assert_eq!(error.code().wire(), "CFG.WRITE");
     assert!(destination.is_dir());
     assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
     let absent = dir.path().join("missing/file.json");
     let error = write_file(&absent, &json!({})).unwrap_err();
-    assert_eq!(error.code(), "CFG.WRITE");
+    assert_eq!(error.code().wire(), "CFG.WRITE");
     assert!(error.to_string().contains("file.json"));
     assert!(!absent.exists());
 }

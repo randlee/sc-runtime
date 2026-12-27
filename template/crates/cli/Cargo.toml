@@ -26,6 +26,7 @@ api-types = { path = "../api-types", version = "0.1.1", features = ["cli"] }
 clap.workspace = true
 sc-command.workspace = true
 sc-config.workspace = true
+sc-error.workspace = true
 sc-transport.workspace = true
 serde.workspace = true
 serde_json.workspace = true
