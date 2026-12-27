@@ -36,3 +36,11 @@ Decided by pyr (hexide-bd-architect, run) on 2026-12-27 under the locked anchors
 - D24: REQ-CFG-0004 statement 1 duplicates accepted REQ-CFG-0009 statement 3. REQ-CFG-0009 keeps the rule; REQ-CFG-0004 drops statement 1 and cites REQ-CFG-0009.
 - D25: the four touched records without statement lists (NFR-TRN-0001, REQ-CFG-0001, REQ-CFG-0002, NFR-CFGPY-0001) are split by concern as the agent proposed (NFR-TRN-0001 → +NFR-TRN-0007, +NFR-TRN-0008; the CFG and CFGPY splits take the next free ids), per the standing Raptor/Jev rule.
 - D26: pass 1 had findings, but passes 2 and 3 are already poured, so no repour now (`sc-compose bead repour` also fails: "formula ... not found in search paths"). The plan adds pass 4 only if pass 3 still has findings.
+
+## Pass 2
+
+- D27: the generated schema crate owns the store's `error_codes!` enum (StoreError); REQ-RUN-0308 follows ADR-RUN-0301 (seven codes incl. Membership, OpenConfig/StoreTarget constructors).
+- D28: NFR-RUN-0009 requires at most one `error_codes!` invocation per published crate; a crate whose errors are another crate's codes (monty-invoke, sc-runtime-db-sqlite) declares none.
+- D29: an operation failure under `--json` is an envelope on stdout (REQ-RUN-0202); sc-error-cli writes the bare sc-error/1 document to stderr only for errors outside an operation (argument, connection-setup). REQ-SEC-0003 is aligned.
+- D30: a Proposed record listed on a track binds that track's work this phase (unlike Deprecated/Deferred, D6).
+- D31: sc-runtime needs no sc-error-http dependency (D12 stands); NFR-RT-0003 is correct without it.
