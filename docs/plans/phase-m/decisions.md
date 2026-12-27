@@ -51,3 +51,4 @@ Decided by pyr (hexide-bd-architect, run) on 2026-12-27 under the locked anchors
 - D28 stands: sc-runtime-db-sqlite declares no error_codes! enum; ADR-RUN-0012 point 5 and the db-sqlite plan item are corrected to sc-storage codes.
 - D33: one pull-request workflow, `.github/workflows/sc-error-ext.yml`, runs each extension module's tests from its own folder (the modules are outside the sc-runtime workspace, D7); each ext track owns its job in it. REQ-SEH/SEC/SEP/SET-0004 state it.
 - D34: REQ-RUN-0375's `boundaries/` row covers workspace members of the REQ-RUN-0001 table only (D7).
+- D35: ConfigError variants that keep lists in details (D2) still render them in Display; REQ-CFG-0022 says Display contains the field path/variable, or the details lists for Deserialize and AmbiguousFile.
