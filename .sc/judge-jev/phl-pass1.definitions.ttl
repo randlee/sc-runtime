@@ -27,5 +27,3 @@ a:hf-12 a jj:Attachment ; jj:record r:REQ-SCR-0012 .
 a:se-13 a jj:Attachment ; jj:definition <urn:judge-jev:definition:phl-scr:script-endpoint> ; jj:record r:REQ-SCR-0013 .
 a:om-13 a jj:Attachment ; jj:definition <urn:judge-jev:definition:phl-scr:op-metadata> ; jj:record r:REQ-SCR-0013 .
 a:am-13 a jj:Attachment ; jj:definition <urn:judge-jev:definition:phl-scr:access-mode> ; jj:record r:REQ-SCR-0013 .
-d:reader-ops a jj:Definition ; jj:term "sc-storage `Reader` operations" ; jj:text "The read-only store calls of the `sc_storage::Reader` trait, which never change a store." ; jj:source "crates/sc-storage/src/lib.rs" .
-d:named-read-query a jj:Definition ; jj:term "named read queries" ; jj:text "Custom queries that only read rows and never change a store." ; jj:source "docs/plans/phase-l/rulings-pass1.md" .

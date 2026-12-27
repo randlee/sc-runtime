@@ -32,7 +32,6 @@ a:pw-8 a jj:Attachment ; jj:record r:REQ-SCR-0008 .
 a:scaf-8 a jj:Attachment ; jj:definition <urn:judge-jev:definition:phl-scaffold> ; jj:record r:REQ-SCR-0008 .
 a:pse-8 a jj:Attachment ; jj:definition <urn:judge-jev:definition:scr:python-script-endpoint> ; jj:record r:REQ-SCR-0008 .
 
-d:typed-stub a jj:Definition ; jj:term "typed stub `sc_runtime.pyi`" ; jj:text "A Python type stub file for the `sc_runtime` module that declares the types and methods of `ctx`, `Reader` and `Editor` that a Python script function receives." ; jj:source "docs/sc-script/requirements.md#REQ-SCR-0009" .
 d:example-script a jj:Definition ; jj:term "example script" ; jj:text "A Python script file under `scripts/` that the scaffold generates to show a script endpoint." ; jj:source "docs/sc-script/requirements.md#REQ-SCR-0009" ; jj:attachedTo a:es-9 .
 a:es-9 a jj:Attachment ; jj:record r:REQ-SCR-0009 .
 d:just-lint a jj:Definition ; jj:term "`just lint` recipe" ; jj:text "The `lint` recipe of the `justfile` the scaffold generates, which a developer runs as `just lint`." ; jj:source "docs/sc-script/requirements.md#REQ-SCR-0009" ; jj:attachedTo a:jl-9 .
@@ -40,10 +39,7 @@ a:jl-9 a jj:Attachment ; jj:record r:REQ-SCR-0009 .
 d:pyright-strict a jj:Definition ; jj:term "`pyright --strict`" ; jj:text "The pyright Python type checker run in strict mode, which reports missing or inexact type annotations as errors." ; jj:source "docs/sc-script/requirements.md#REQ-SCR-0009" ; jj:attachedTo a:ps-9 .
 a:ps-9 a jj:Attachment ; jj:record r:REQ-SCR-0009 .
 
-d:reader-handle a jj:Definition ; jj:term "reader handles" ; jj:text "Per-store Python objects whose `query` method runs SQL only in a read-only database transaction, so the database refuses any write." ; jj:source "owner rulings 2026-12-24 (embedded Python), ruling 2" .
-d:editor-handle a jj:Definition ; jj:term "editor handle" ; jj:text "A per-store Python object whose `query`, `execute` and `transaction` methods run SQL in a read-write database transaction." ; jj:source "owner rulings 2026-12-24 (embedded Python), ruling 2" .
 d:store-handle a jj:Definition ; jj:term "store handle" ; jj:text "A `Reader` or an `Editor`: the object `ctx.store(name)` returns to a Python script call for one configured store." ; jj:source "docs/sc-script/requirements.md#REQ-SCR-0010" .
-d:monty-ep a jj:Definition ; jj:term "`read-only` Monty script endpoint" ; jj:text "A `read-only` script endpoint whose script is a Monty script file." ; jj:source "owner rulings 2026-12-24 (embedded Python), ruling 2" .
 
 d:monty-call a jj:Definition ; jj:term "Monty call" ; jj:text "One script call of a script endpoint whose script is a Monty script file." ; jj:source "docs/sc-script/requirements.md#REQ-SCR-0014" ; jj:attachedTo a:mc-14 .
 a:mc-14 a jj:Attachment ; jj:record r:REQ-SCR-0014 .
@@ -73,7 +69,6 @@ d:stub-sql a jj:Definition ; jj:term "`stub_sql`" ; jj:text "The `MemoryHost` me
 a:ss-10 a jj:Attachment ; jj:record r:REQ-SCR-0010 .
 a:psc-10 a jj:Attachment ; jj:definition d:python-script-call ; jj:record r:REQ-SCR-0010 .
 a:sh-10 a jj:Attachment ; jj:definition d:store-handle ; jj:record r:REQ-SCR-0010 .
-d:db-transaction a jj:Definition ; jj:term "database transaction" ; jj:text "One transaction of the store's database engine, which commits all of its statements or none." ; jj:source "owner rulings 2026-12-24 (embedded Python), ruling 2" .
 
 d:ro-tx a jj:Definition ; jj:term "read-only transaction" ; jj:text "A transaction of a sqlx adapter opened for a reader, in which the database engine refuses every write." ; jj:source "docs/sc-runtime-db-sqlx/requirements.md#REQ-DBSX-0005" ; jj:attachedTo a:rotx-dbsx5 .
 a:rotx-dbsx5 a jj:Attachment ; jj:record r:REQ-DBSX-0005 .
@@ -86,7 +81,6 @@ d:pyright a jj:Definition ; jj:term "pyright" ; jj:text "The Microsoft static ty
 a:pr-392 a jj:Attachment ; jj:record r:REQ-RUN-0392 .
 
 # 2026-12-24 third pass (architect review run-phase-l-ph-s4-c3)
-d:shutdown-grace a jj:Definition ; jj:term "shutdown grace period" ; jj:text "The time `PythonEngine::shutdown` waits for in-flight Python script calls, set by the builder's `shutdown_grace`, 10 seconds by default." ; jj:source "docs/sc-script/requirements.md#REQ-SCR-0016" .
 d:app-object a jj:Definition ; jj:term "app object" ; jj:text "One of the app objects the application supplies for Python script calls." ; jj:source "docs/sc-script/requirements.md#REQ-SCR-0015" ; jj:attachedTo a:ao-17 .
 a:ao-17 a jj:Attachment ; jj:record r:REQ-SCR-0017 .
 d:app-host-fn a jj:Definition ; jj:term "app host function" ; jj:text "A named Rust function the application registers with `host_fn` for Monty scripts." ; jj:source "docs/sc-script/requirements.md#REQ-SCR-0015" ; jj:attachedTo a:ahf-17 .
@@ -118,7 +112,6 @@ a:adr-17 a jj:Attachment ; jj:record r:REQ-SCR-0017 .
 d:reader a jj:Definition ; jj:term "`Reader`" ; jj:text "The store handle `ctx.store(name)` returns to a Python script call of a `read-only` script endpoint; its `query` method runs SQL on a read-only connection." ; jj:source "docs/sc-script/requirements.md#REQ-SCR-0016" .
 d:editor a jj:Definition ; jj:term "`Editor`" ; jj:text "The store handle `ctx.store(name)` returns to a Python script call of a `read-write` script endpoint; its `query`, `execute` and `transaction` methods run SQL on the daemon's sc-storage connection pool." ; jj:source "docs/sc-script/requirements.md#REQ-SCR-0016" .
 d:ro-conn a jj:Definition ; jj:term "read-only connection" ; jj:text "A database connection on which the server refuses every write: on SQLite one opened `query_only`; on Postgres or MySQL one whose database role has only read privileges." ; jj:source "docs/sc-script/requirements.md#REQ-SCR-0016" .
-d:ctx-store a jj:Definition ; jj:term "`ctx.store(name)`" ; jj:text "The method of the `ctx` argument of a Python script function `handle(input, ctx)` that returns the store handle for the configured store with that name." ; jj:source "owner recut 2, Rand 2026-12-24, ruling 2" .
 a:msc-2 a jj:Attachment ; jj:definition d:monty-script-call ; jj:record r:REQ-SCR-0002 .
 a:scr-2 a jj:Attachment ; jj:definition <urn:judge-jev:definition:scr:sc-script> ; jj:record r:REQ-SCR-0002 .
 d:host-function a jj:Definition ; jj:term "host function" ; jj:text "A named Rust function a Monty script can call; in phase l every one is an app host function the application registers with `MontyEngine::host_fn`." ; jj:source "docs/monty-invoke/requirements.md#REQ-MINV-0003" ; jj:attachedTo a:hfn-2 .
