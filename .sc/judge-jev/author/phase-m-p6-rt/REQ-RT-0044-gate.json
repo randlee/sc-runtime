@@ -1,0 +1,203 @@
+{
+  "data": {
+    "band": {
+      "lower": 0.55,
+      "upper": 0.65
+    },
+    "failed": 0,
+    "passed": 1,
+    "records": [
+      {
+        "answers": [
+          {
+            "asked": 1,
+            "borderline": false,
+            "choice": "yes",
+            "confidences": [
+              1.0
+            ],
+            "criterion": "Yes, by a test, a command run, or reading files.",
+            "gating": true,
+            "median": 1.0,
+            "question": "checkable",
+            "runner_up": null,
+            "runs": [
+              {
+                "choice": "yes",
+                "confidence": 1.0,
+                "criterion": "Yes, by a test, a command run, or reading files.",
+                "runner_up": null
+              }
+            ],
+            "statement": 1
+          },
+          {
+            "asked": 1,
+            "borderline": false,
+            "choice": "1",
+            "confidences": [
+              1.0
+            ],
+            "criterion": "One duty, including the required parts, content, sources and conditions of a single output or action.",
+            "gating": false,
+            "median": 1.0,
+            "question": "obligations",
+            "routing": true,
+            "runner_up": null,
+            "runs": [
+              {
+                "choice": "1",
+                "confidence": 1.0,
+                "criterion": "One duty, including the required parts, content, sources and conditions of a single output or action.",
+                "runner_up": null
+              }
+            ],
+            "statement": 1
+          },
+          {
+            "asked": 1,
+            "borderline": false,
+            "choice": "yes",
+            "confidences": [
+              1.0
+            ],
+            "criterion": "Yes, by a test, a command run, or reading files.",
+            "gating": true,
+            "median": 1.0,
+            "question": "checkable",
+            "runner_up": null,
+            "runs": [
+              {
+                "choice": "yes",
+                "confidence": 1.0,
+                "criterion": "Yes, by a test, a command run, or reading files.",
+                "runner_up": null
+              }
+            ],
+            "statement": 2
+          },
+          {
+            "asked": 1,
+            "borderline": false,
+            "choice": "1",
+            "confidences": [
+              1.0
+            ],
+            "criterion": "One duty, including the required parts, content, sources and conditions of a single output or action.",
+            "gating": false,
+            "median": 1.0,
+            "question": "obligations",
+            "routing": true,
+            "runner_up": null,
+            "runs": [
+              {
+                "choice": "1",
+                "confidence": 1.0,
+                "criterion": "One duty, including the required parts, content, sources and conditions of a single output or action.",
+                "runner_up": null
+              }
+            ],
+            "statement": 2
+          },
+          {
+            "asked": 1,
+            "borderline": false,
+            "choice": "yes",
+            "confidences": [
+              0.98
+            ],
+            "criterion": "Yes, by a test, a command run, or reading files.",
+            "gating": true,
+            "median": 0.98,
+            "question": "checkable",
+            "runner_up": {
+              "choice": "needs a measure",
+              "criterion": "A check exists only once a measure is stated.",
+              "probability": 0.01
+            },
+            "runs": [
+              {
+                "choice": "yes",
+                "confidence": 0.98,
+                "criterion": "Yes, by a test, a command run, or reading files.",
+                "runner_up": {
+                  "choice": "needs a measure",
+                  "criterion": "A check exists only once a measure is stated.",
+                  "probability": 0.01
+                }
+              }
+            ],
+            "statement": 3
+          },
+          {
+            "asked": 1,
+            "borderline": false,
+            "choice": "1",
+            "confidences": [
+              1.0
+            ],
+            "criterion": "One duty, including the required parts, content, sources and conditions of a single output or action.",
+            "gating": false,
+            "median": 1.0,
+            "question": "obligations",
+            "routing": true,
+            "runner_up": null,
+            "runs": [
+              {
+                "choice": "1",
+                "confidence": 1.0,
+                "criterion": "One duty, including the required parts, content, sources and conditions of a single output or action.",
+                "runner_up": null
+              }
+            ],
+            "statement": 3
+          }
+        ],
+        "borderline": false,
+        "borderline_answers": [],
+        "comparable": true,
+        "id": "REQ-RT-0044",
+        "kind": "req",
+        "low": [],
+        "lowest": {
+          "asked": 1,
+          "borderline": false,
+          "choice": "yes",
+          "confidences": [
+            0.98
+          ],
+          "criterion": "Yes, by a test, a command run, or reading files.",
+          "gating": true,
+          "median": 0.98,
+          "question": "checkable",
+          "runner_up": {
+            "choice": "needs a measure",
+            "criterion": "A check exists only once a measure is stated.",
+            "probability": 0.01
+          },
+          "runs": [
+            {
+              "choice": "yes",
+              "confidence": 0.98,
+              "criterion": "Yes, by a test, a command run, or reading files.",
+              "runner_up": {
+                "choice": "needs a measure",
+                "criterion": "A check exists only once a measure is stated.",
+                "probability": 0.01
+              }
+            }
+          ],
+          "statement": 3
+        },
+        "pass": true,
+        "verdicts": [
+          "yes"
+        ]
+      }
+    ],
+    "runs": 1,
+    "threshold": 0.6
+  },
+  "error": null,
+  "success": true
+}

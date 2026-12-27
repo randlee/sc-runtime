@@ -1,0 +1,7 @@
+{"complete": true, "quality_run": "01MAW3YYFQ7XKP7WRTQTAPY9SW", "mode": "crosscheck --against-all --split, one run per touched record (cc-<id>.json)",
+ "records": ["REQ-RT-0001","REQ-RT-0002","REQ-RT-0007","REQ-RT-0011","REQ-RT-0017","REQ-RT-0025","REQ-RT-0027","REQ-RT-0032","REQ-RT-0044","NFR-RT-0001","ADR-RT-0001","ADR-RT-0002","ADR-RT-0005","ADR-RT-0006","ADR-RT-0008"],
+ "findings": [
+  {"kind":"overlap","pair":["REQ-RT-0032","REQ-RT-0007"],"concern":"run's failure return","evidence":"0032 s1 'Every failure of run MUST be returned as an Err holding an sc_error::Error' vs 0007 s1 'run MUST return Result<(), sc_error::Error>' (overlap_p 0.62/0.91)","status":"resolved","resolution":"kept: 0007 fixes the signature, 0032 requires that every failure go through Err (with no process exit), which the signature alone does not ensure. This pair existed before the edit, as Err(RuntimeError)."},
+  {"kind":"conflict","pair":["REQ-RT-0007","REQ-RT-0027"],"concern":"where RUNTIME.REQUEST_TIMEOUT/DRAIN_TIMEOUT/HOST_REJECTED are declared","evidence":"D13 plus the brief: the codes are declared in RuntimeError's error_codes!, but 0007 MUST says one variant per table row","status":"resolved","resolution":"added rows HostRejected/RequestTimeout/DrainTimeout to the 0007 table (column 'Used when', each marked 'not returned by run')"}
+ ],
+ "jev_leads": "every lead with overlap_p >= 0.5 is classed compatible or unrelated; Jev reported no conflict"}

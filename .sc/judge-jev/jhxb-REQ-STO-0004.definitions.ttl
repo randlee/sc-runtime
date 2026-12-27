@@ -1,5 +1,5 @@
 @prefix jj: <urn:judge-jev:ontology#> .
-<urn:judge-jev:definition:jhxb-REQ-STO-0004/storageerror> a jj:Definition ; jj:term "`StorageError`" ; jj:text "The error type of `sc-storage` that carries a failure classification and whether repeating the failed call is safe." ;
+<urn:judge-jev:definition:jhxb-REQ-STO-0004/storageerror> a jj:Definition ; jj:term "`StorageError`" ; jj:text "The enum `sc-storage` declares with `sc_error::error_codes!`; each variant is one storage failure code with an sc-error class, and `StorageError::retryable()` says whether repeating the failed call is safe." ;
     jj:source "crates/sc-storage/src/error.rs" ; jj:attachedTo <urn:judge-jev:attachment:jhxb-REQ-STO-0004/storageerror> .
 <urn:judge-jev:attachment:jhxb-REQ-STO-0004/storageerror> a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-STO-0004> .
 

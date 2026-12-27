@@ -1,0 +1,1545 @@
+{
+  "success": true,
+  "error": null,
+  "data": {
+    "dry_run": false,
+    "run_id": "01MAW1N9Z1KTEC7JAMK2DV4RPK",
+    "results": [
+      {
+        "record": {
+          "id": "REQ-TRN-0006",
+          "kind": "req",
+          "source": {
+            "raptor_index": ".sc/judge-jev/author/phm-tdr/index.json"
+          }
+        },
+        "tree": {
+          "id": "quality-req",
+          "sha256": "286dbbe508a84b04e12b5302bcce41ad9b19f2e3d115342e7c1a8c53bee9f1be",
+          "source": "shipped",
+          "path": ".claude/skills/judge-jev/assets/questions/quality-req.json"
+        },
+        "definitions": [
+          {
+            "iri": "urn:judge-jev:definition:trn6-down",
+            "term": "down-daemon failure",
+            "digest": "751302fa4e06fd03a0c7ae45ee4c3362a9c300b786361f6117322aa5816ffb7f"
+          },
+          {
+            "iri": "urn:judge-jev:definition:trn6-fields",
+            "term": "down-daemon fields",
+            "digest": "8e246eb8c7e982986f84f8758ab2cc4d2321985c9bd8644be054a247bffd3587"
+          },
+          {
+            "iri": "urn:judge-jev:definition:phm-tdr:wire-code",
+            "term": "wire code",
+            "digest": "d661dfeae31bce237d2f9258e478b882902d16bb46bbde80e25708089ba668d4"
+          }
+        ],
+        "verdict": "yes",
+        "path": [
+          "wave-1",
+          "yes"
+        ],
+        "waves": [
+          {
+            "node": "wave-1",
+            "per": "statement",
+            "request_ids": [
+              "quality/REQ-TRN-0006.s1/wave-1/r1",
+              "quality/REQ-TRN-0006.s2/wave-1/r1",
+              "quality/REQ-TRN-0006.s3/wave-1/r1"
+            ],
+            "reason": [
+              {
+                "statement": {
+                  "index": 1,
+                  "modal": "Must",
+                  "text": "The error enum `TransportError` of the crate `sc-transport` MUST have a variant `DaemonNotRunning` whose wire code is `DAEMON.NOT_RUNNING`."
+                },
+                "answers": [
+                  {
+                    "id": "obligations",
+                    "text": "`item.text` is JSON: `statement` is one MUST or MUST NOT statement of the requirement record in `record`. Judge only `statement`; use `record` as context. How many independent obligations does this statement impose? Count distinct duties, not the parts specifying one duty. A duty to emit an output containing several named values is ONE obligation, whether or not a literal output format is given. Its content fields, their source clauses, and conditions specify that duty rather than add duties. For example, printing a name read from stdin, a timestamp and a status is one output duty; printing a value from a named file is one duty. Printing a line and deleting a file are TWO duties, even under one MUST or one concern. Count each separately required action or outcome; a shared source or purpose does not merge separate duties.",
+                    "choice": "1",
+                    "criterion": "One duty, including the required parts, content, sources and conditions of a single output or action.",
+                    "confidence": 0.72,
+                    "probabilities": {
+                      "1": 0.79,
+                      "2": 0.16,
+                      "3": 0.05,
+                      "4+": 0.0
+                    },
+                    "runner_up": {
+                      "choice": "2",
+                      "probability": 0.16,
+                      "criterion": "Two distinct duties, rather than two parts or properties of one output or action."
+                    },
+                    "routing": true
+                  },
+                  {
+                    "id": "checkable",
+                    "text": "`item.text` is JSON: `statement` is one MUST or MUST NOT statement of the requirement record in `record`. Judge only `statement`; use `record` as context. Can a tester decide whether this statement holds?",
+                    "choice": "yes",
+                    "criterion": "Yes, by a test, a command run, or reading files.",
+                    "confidence": 1.0,
+                    "probabilities": {
+                      "needs a measure": 0.0,
+                      "no": 0.0,
+                      "yes": 1.0
+                    },
+                    "runner_up": null
+                  },
+                  {
+                    "id": "d_term_kind",
+                    "text": "`item.text` is JSON: `statement` is one MUST or MUST NOT statement of the requirement record in `record`. Judge only `statement`; use `record` as context. What kind of term in this statement is unclear?",
+                    "choice": "none",
+                    "criterion": "Every term is common usage or defined in the record.",
+                    "confidence": 0.7,
+                    "probabilities": {
+                      "none": 0.76,
+                      "project term defined in a linked record": 0.02,
+                      "project term defined nowhere": 0.12,
+                      "undefined acronym": 0.1,
+                      "vague qualifier": 0.0
+                    },
+                    "runner_up": {
+                      "choice": "project term defined nowhere",
+                      "probability": 0.12,
+                      "criterion": "A project term defined neither here nor in a linked record. Fix: define it or link the record."
+                    }
+                  },
+                  {
+                    "id": "d_check_method",
+                    "text": "`item.text` is JSON: `statement` is one MUST or MUST NOT statement of the requirement record in `record`. Judge only `statement`; use `record` as context. What would check this statement?",
+                    "choice": "inspection or grep",
+                    "criterion": "Reading or searching files or output.",
+                    "confidence": 0.89,
+                    "probabilities": {
+                      "CLI run": 0.0,
+                      "inspection or grep": 0.91,
+                      "needs a measure": 0.0,
+                      "none": 0.0,
+                      "unit test": 0.09
+                    },
+                    "runner_up": {
+                      "choice": "unit test",
+                      "probability": 0.09,
+                      "criterion": "A unit or integration test."
+                    }
+                  }
+                ]
+              },
+              {
+                "statement": {
+                  "index": 2,
+                  "modal": "Must",
+                  "text": "On a down-daemon failure, the first `get` or `post` of the client MUST return `TransportError::DaemonNotRunning`."
+                },
+                "answers": [
+                  {
+                    "id": "obligations",
+                    "text": "`item.text` is JSON: `statement` is one MUST or MUST NOT statement of the requirement record in `record`. Judge only `statement`; use `record` as context. How many independent obligations does this statement impose? Count distinct duties, not the parts specifying one duty. A duty to emit an output containing several named values is ONE obligation, whether or not a literal output format is given. Its content fields, their source clauses, and conditions specify that duty rather than add duties. For example, printing a name read from stdin, a timestamp and a status is one output duty; printing a value from a named file is one duty. Printing a line and deleting a file are TWO duties, even under one MUST or one concern. Count each separately required action or outcome; a shared source or purpose does not merge separate duties.",
+                    "choice": "1",
+                    "criterion": "One duty, including the required parts, content, sources and conditions of a single output or action.",
+                    "confidence": 0.91,
+                    "probabilities": {
+                      "1": 0.93,
+                      "2": 0.06,
+                      "3": 0.01,
+                      "4+": 0.0
+                    },
+                    "runner_up": {
+                      "choice": "2",
+                      "probability": 0.06,
+                      "criterion": "Two distinct duties, rather than two parts or properties of one output or action."
+                    },
+                    "routing": true
+                  },
+                  {
+                    "id": "checkable",
+                    "text": "`item.text` is JSON: `statement` is one MUST or MUST NOT statement of the requirement record in `record`. Judge only `statement`; use `record` as context. Can a tester decide whether this statement holds?",
+                    "choice": "yes",
+                    "criterion": "Yes, by a test, a command run, or reading files.",
+                    "confidence": 0.97,
+                    "probabilities": {
+                      "needs a measure": 0.02,
+                      "no": 0.0,
+                      "yes": 0.98
+                    },
+                    "runner_up": {
+                      "choice": "needs a measure",
+                      "probability": 0.02,
+                      "criterion": "A check exists only once a measure is stated."
+                    }
+                  },
+                  {
+                    "id": "d_term_kind",
+                    "text": "`item.text` is JSON: `statement` is one MUST or MUST NOT statement of the requirement record in `record`. Judge only `statement`; use `record` as context. What kind of term in this statement is unclear?",
+                    "choice": "none",
+                    "criterion": "Every term is common usage or defined in the record.",
+                    "confidence": 0.61,
+                    "probabilities": {
+                      "none": 0.69,
+                      "project term defined in a linked record": 0.05,
+                      "project term defined nowhere": 0.15,
+                      "undefined acronym": 0.06,
+                      "vague qualifier": 0.05
+                    },
+                    "runner_up": {
+                      "choice": "project term defined nowhere",
+                      "probability": 0.15,
+                      "criterion": "A project term defined neither here nor in a linked record. Fix: define it or link the record."
+                    }
+                  },
+                  {
+                    "id": "d_check_method",
+                    "text": "`item.text` is JSON: `statement` is one MUST or MUST NOT statement of the requirement record in `record`. Judge only `statement`; use `record` as context. What would check this statement?",
+                    "choice": "unit test",
+                    "criterion": "A unit or integration test.",
+                    "confidence": 1.0,
+                    "probabilities": {
+                      "CLI run": 0.0,
+                      "inspection or grep": 0.0,
+                      "needs a measure": 0.0,
+                      "none": 0.0,
+                      "unit test": 1.0
+                    },
+                    "runner_up": null
+                  }
+                ]
+              },
+              {
+                "statement": {
+                  "index": 3,
+                  "modal": "Must",
+                  "text": "`TransportError::DaemonNotRunning` MUST carry the down-daemon fields."
+                },
+                "answers": [
+                  {
+                    "id": "obligations",
+                    "text": "`item.text` is JSON: `statement` is one MUST or MUST NOT statement of the requirement record in `record`. Judge only `statement`; use `record` as context. How many independent obligations does this statement impose? Count distinct duties, not the parts specifying one duty. A duty to emit an output containing several named values is ONE obligation, whether or not a literal output format is given. Its content fields, their source clauses, and conditions specify that duty rather than add duties. For example, printing a name read from stdin, a timestamp and a status is one output duty; printing a value from a named file is one duty. Printing a line and deleting a file are TWO duties, even under one MUST or one concern. Count each separately required action or outcome; a shared source or purpose does not merge separate duties.",
+                    "choice": "1",
+                    "criterion": "One duty, including the required parts, content, sources and conditions of a single output or action.",
+                    "confidence": 0.96,
+                    "probabilities": {
+                      "1": 0.97,
+                      "2": 0.02,
+                      "3": 0.01,
+                      "4+": 0.0
+                    },
+                    "runner_up": {
+                      "choice": "2",
+                      "probability": 0.02,
+                      "criterion": "Two distinct duties, rather than two parts or properties of one output or action."
+                    },
+                    "routing": true
+                  },
+                  {
+                    "id": "checkable",
+                    "text": "`item.text` is JSON: `statement` is one MUST or MUST NOT statement of the requirement record in `record`. Judge only `statement`; use `record` as context. Can a tester decide whether this statement holds?",
+                    "choice": "yes",
+                    "criterion": "Yes, by a test, a command run, or reading files.",
+                    "confidence": 0.97,
+                    "probabilities": {
+                      "needs a measure": 0.02,
+                      "no": 0.0,
+                      "yes": 0.98
+                    },
+                    "runner_up": {
+                      "choice": "needs a measure",
+                      "probability": 0.02,
+                      "criterion": "A check exists only once a measure is stated."
+                    }
+                  },
+                  {
+                    "id": "d_term_kind",
+                    "text": "`item.text` is JSON: `statement` is one MUST or MUST NOT statement of the requirement record in `record`. Judge only `statement`; use `record` as context. What kind of term in this statement is unclear?",
+                    "choice": "none",
+                    "criterion": "Every term is common usage or defined in the record.",
+                    "confidence": 0.89,
+                    "probabilities": {
+                      "none": 0.91,
+                      "project term defined in a linked record": 0.04,
+                      "project term defined nowhere": 0.04,
+                      "undefined acronym": 0.01,
+                      "vague qualifier": 0.0
+                    },
+                    "runner_up": {
+                      "choice": "project term defined in a linked record",
+                      "probability": 0.04,
+                      "criterion": "A project term defined in a record this one links. Acceptable."
+                    }
+                  },
+                  {
+                    "id": "d_check_method",
+                    "text": "`item.text` is JSON: `statement` is one MUST or MUST NOT statement of the requirement record in `record`. Judge only `statement`; use `record` as context. What would check this statement?",
+                    "choice": "unit test",
+                    "criterion": "A unit or integration test.",
+                    "confidence": 0.68,
+                    "probabilities": {
+                      "CLI run": 0.0,
+                      "inspection or grep": 0.26,
+                      "needs a measure": 0.0,
+                      "none": 0.0,
+                      "unit test": 0.74
+                    },
+                    "runner_up": {
+                      "choice": "inspection or grep",
+                      "probability": 0.26,
+                      "criterion": "Reading or searching files or output."
+                    }
+                  }
+                ]
+              }
+            ],
+            "matched_statements": [
+              1,
+              2,
+              3
+            ],
+            "next": "yes",
+            "verdict": null,
+            "models": [
+              "jev-1.14.0"
+            ]
+          }
+        ]
+      },
+      {
+        "record": {
+          "id": "REQ-TRN-0010",
+          "kind": "req",
+          "source": {
+            "raptor_index": ".sc/judge-jev/author/phm-tdr/index.json"
+          }
+        },
+        "tree": {
+          "id": "quality-req",
+          "sha256": "286dbbe508a84b04e12b5302bcce41ad9b19f2e3d115342e7c1a8c53bee9f1be",
+          "source": "shipped",
+          "path": ".claude/skills/judge-jev/assets/questions/quality-req.json"
+        },
+        "definitions": [
+          {
+            "iri": "urn:judge-jev:definition:trn0010-env",
+            "term": "`Envelope<T>`",
+            "digest": "374d43c6df17c96e9a4b71811472d44f793bf3ccf81f6defda8aae6db1dc76c9"
+          },
+          {
+            "iri": "urn:judge-jev:definition:trn0007-client",
+            "term": "client",
+            "digest": "ae415a355e6bbdcb632d58292714b59fd6f1254fd1134db8f29c0b0b3c7cd87a"
+          },
+          {
+            "iri": "urn:judge-jev:definition:trn0010-crt",
+            "term": "concrete response type",
+            "digest": "3f97599f715d0ad690accef83acd9f476edb71802e4b7c40a55d0fb15f2193dc"
+          },
+          {
+            "iri": "urn:judge-jev:definition:trn0007-sc-transport",
+            "term": "sc-transport",
+            "digest": "f006b90a93619ec228656bbe70d18033d2c1c7831dec1471a0bbabdc3f7be963"
+          }
+        ],
+        "verdict": "yes",
+        "path": [
+          "wave-1",
+          "yes"
+        ],
+        "waves": [
+          {
+            "node": "wave-1",
+            "per": "statement",
+            "request_ids": [
+              "quality/REQ-TRN-0010.s1/wave-1/r1"
+            ],
+            "reason": [
+              {
+                "statement": {
+                  "index": 1,
+                  "modal": "MustNot",
+                  "text": "The crate `sc-transport` MUST NOT depend on any concrete response type such as `Envelope<T>`."
+                },
+                "answers": [
+                  {
+                    "id": "obligations",
+                    "text": "`item.text` is JSON: `statement` is one MUST or MUST NOT statement of the requirement record in `record`. Judge only `statement`; use `record` as context. How many independent obligations does this statement impose? Count distinct duties, not the parts specifying one duty. A duty to emit an output containing several named values is ONE obligation, whether or not a literal output format is given. Its content fields, their source clauses, and conditions specify that duty rather than add duties. For example, printing a name read from stdin, a timestamp and a status is one output duty; printing a value from a named file is one duty. Printing a line and deleting a file are TWO duties, even under one MUST or one concern. Count each separately required action or outcome; a shared source or purpose does not merge separate duties.",
+                    "choice": "1",
+                    "criterion": "One duty, including the required parts, content, sources and conditions of a single output or action.",
+                    "confidence": 1.0,
+                    "probabilities": {
+                      "1": 1.0,
+                      "2": 0.0,
+                      "3": 0.0,
+                      "4+": 0.0
+                    },
+                    "runner_up": null,
+                    "routing": true
+                  },
+                  {
+                    "id": "checkable",
+                    "text": "`item.text` is JSON: `statement` is one MUST or MUST NOT statement of the requirement record in `record`. Judge only `statement`; use `record` as context. Can a tester decide whether this statement holds?",
+                    "choice": "yes",
+                    "criterion": "Yes, by a test, a command run, or reading files.",
+                    "confidence": 0.96,
+                    "probabilities": {
+                      "needs a measure": 0.03,
+                      "no": 0.0,
+                      "yes": 0.97
+                    },
+                    "runner_up": {
+                      "choice": "needs a measure",
+                      "probability": 0.03,
+                      "criterion": "A check exists only once a measure is stated."
+                    }
+                  },
+                  {
+                    "id": "d_term_kind",
+                    "text": "`item.text` is JSON: `statement` is one MUST or MUST NOT statement of the requirement record in `record`. Judge only `statement`; use `record` as context. What kind of term in this statement is unclear?",
+                    "choice": "none",
+                    "criterion": "Every term is common usage or defined in the record.",
+                    "confidence": 0.55,
+                    "probabilities": {
+                      "none": 0.64,
+                      "project term defined in a linked record": 0.01,
+                      "project term defined nowhere": 0.29,
+                      "undefined acronym": 0.03,
+                      "vague qualifier": 0.03
+                    },
+                    "runner_up": {
+                      "choice": "project term defined nowhere",
+                      "probability": 0.29,
+                      "criterion": "A project term defined neither here nor in a linked record. Fix: define it or link the record."
+                    }
+                  },
+                  {
+                    "id": "d_check_method",
+                    "text": "`item.text` is JSON: `statement` is one MUST or MUST NOT statement of the requirement record in `record`. Judge only `statement`; use `record` as context. What would check this statement?",
+                    "choice": "inspection or grep",
+                    "criterion": "Reading or searching files or output.",
+                    "confidence": 0.99,
+                    "probabilities": {
+                      "CLI run": 0.01,
+                      "inspection or grep": 0.99,
+                      "needs a measure": 0.0,
+                      "none": 0.0,
+                      "unit test": 0.0
+                    },
+                    "runner_up": {
+                      "choice": "CLI run",
+                      "probability": 0.01,
+                      "criterion": "Running a command and reading its output or exit code."
+                    }
+                  }
+                ]
+              }
+            ],
+            "matched_statements": [
+              1
+            ],
+            "next": "yes",
+            "verdict": null,
+            "models": [
+              "jev-1.14.0"
+            ]
+          }
+        ]
+      },
+      {
+        "record": {
+          "id": "REQ-DSK-0002",
+          "kind": "req",
+          "source": {
+            "raptor_index": ".sc/judge-jev/author/phm-tdr/index.json"
+          }
+        },
+        "tree": {
+          "id": "quality-req",
+          "sha256": "286dbbe508a84b04e12b5302bcce41ad9b19f2e3d115342e7c1a8c53bee9f1be",
+          "source": "shipped",
+          "path": ".claude/skills/judge-jev/assets/questions/quality-req.json"
+        },
+        "definitions": [
+          {
+            "iri": "urn:judge-jev:definition:phm-tdr:error-code",
+            "term": "`code`",
+            "digest": "df4d505d6ecbcae525641c60878f9c82de332453e4b1ddc98ed40e3c64bf4416"
+          },
+          {
+            "iri": "urn:judge-jev:definition:phm-tdr:error-message",
+            "term": "`message`",
+            "digest": "8fc0035f225ffdaf60c0cf77b98b0dc92e132151260f1d4c6563fd1c12c53066"
+          },
+          {
+            "iri": "urn:judge-jev:definition:phm-se:sc-error-error",
+            "term": "`sc_error::Error`",
+            "digest": "bf11b4b144f3ab1bb1bf9c84440d40fbd59075c4e48c20c74dce8a3b560ee3d2"
+          },
+          {
+            "iri": "urn:judge-jev:definition:phm-se:class",
+            "term": "class",
+            "digest": "eaafe990c30ddb8d207f439205e6719ada7249c694bf489861fd6c00356eeb32"
+          },
+          {
+            "iri": "urn:judge-jev:definition:rt0006-endpoint",
+            "term": "endpoint",
+            "digest": "fd68a4d1b1ee26cd43be8ade849ac51a3b33acff6cbf4e33f4ea0c63d010c076"
+          },
+          {
+            "iri": "urn:judge-jev:definition:rt0011-failure-envelope",
+            "term": "failure envelope",
+            "digest": "c287c1f1a0845a17fffba4130744a6ebe627ace1a28b24b2c80b158cdc4e92ad"
+          },
+          {
+            "iri": "urn:judge-jev:definition:phm-se:hint",
+            "term": "hint",
+            "digest": "d484cdeb29b64bb910b1968902a7a9d8eae93e0dfab5a5507ee08fcd2e97882a"
+          },
+          {
+            "iri": "urn:judge-jev:definition:dsk-host-closure",
+            "term": "host closure",
+            "digest": "59eea5b798f73165d5d74391f0fd995d09dae16297c8f001a55403b51f97a66e"
+          },
+          {
+            "iri": "urn:judge-jev:definition:dsk-host-task",
+            "term": "host task",
+            "digest": "f92dba4d1153d95140a0de23fad7a2d2576a38fd3de213914bc87defadb203e2"
+          }
+        ],
+        "verdict": "yes",
+        "path": [
+          "wave-1",
+          "yes"
+        ],
+        "waves": [
+          {
+            "node": "wave-1",
+            "per": "statement",
+            "request_ids": [
+              "quality/REQ-DSK-0002.s1/wave-1/r1",
+              "quality/REQ-DSK-0002.s2/wave-1/r1",
+              "quality/REQ-DSK-0002.s3/wave-1/r1",
+              "quality/REQ-DSK-0002.s4/wave-1/r1"
+            ],
+            "reason": [
+              {
+                "statement": {
+                  "index": 1,
+                  "modal": "Must",
+                  "text": "When the host task panics, each `Bridge` method that waits for the host task to finish MUST return an `sc_error::Error` whose `code` is `DESKTOP.HOST_FAILED` and whose `message` contains the panic text."
+                },
+                "answers": [
+                  {
+                    "id": "obligations",
+                    "text": "`item.text` is JSON: `statement` is one MUST or MUST NOT statement of the requirement record in `record`. Judge only `statement`; use `record` as context. How many independent obligations does this statement impose? Count distinct duties, not the parts specifying one duty. A duty to emit an output containing several named values is ONE obligation, whether or not a literal output format is given. Its content fields, their source clauses, and conditions specify that duty rather than add duties. For example, printing a name read from stdin, a timestamp and a status is one output duty; printing a value from a named file is one duty. Printing a line and deleting a file are TWO duties, even under one MUST or one concern. Count each separately required action or outcome; a shared source or purpose does not merge separate duties.",
+                    "choice": "1",
+                    "criterion": "One duty, including the required parts, content, sources and conditions of a single output or action.",
+                    "confidence": 0.91,
+                    "probabilities": {
+                      "1": 0.93,
+                      "2": 0.04,
+                      "3": 0.02,
+                      "4+": 0.01
+                    },
+                    "runner_up": {
+                      "choice": "2",
+                      "probability": 0.04,
+                      "criterion": "Two distinct duties, rather than two parts or properties of one output or action."
+                    },
+                    "routing": true
+                  },
+                  {
+                    "id": "checkable",
+                    "text": "`item.text` is JSON: `statement` is one MUST or MUST NOT statement of the requirement record in `record`. Judge only `statement`; use `record` as context. Can a tester decide whether this statement holds?",
+                    "choice": "yes",
+                    "criterion": "Yes, by a test, a command run, or reading files.",
+                    "confidence": 0.98,
+                    "probabilities": {
+                      "needs a measure": 0.01,
+                      "no": 0.0,
+                      "yes": 0.99
+                    },
+                    "runner_up": {
+                      "choice": "needs a measure",
+                      "probability": 0.01,
+                      "criterion": "A check exists only once a measure is stated."
+                    }
+                  },
+                  {
+                    "id": "d_term_kind",
+                    "text": "`item.text` is JSON: `statement` is one MUST or MUST NOT statement of the requirement record in `record`. Judge only `statement`; use `record` as context. What kind of term in this statement is unclear?",
+                    "choice": "none",
+                    "criterion": "Every term is common usage or defined in the record.",
+                    "confidence": 0.71,
+                    "probabilities": {
+                      "none": 0.77,
+                      "project term defined in a linked record": 0.01,
+                      "project term defined nowhere": 0.14,
+                      "undefined acronym": 0.02,
+                      "vague qualifier": 0.06
+                    },
+                    "runner_up": {
+                      "choice": "project term defined nowhere",
+                      "probability": 0.14,
+                      "criterion": "A project term defined neither here nor in a linked record. Fix: define it or link the record."
+                    }
+                  },
+                  {
+                    "id": "d_check_method",
+                    "text": "`item.text` is JSON: `statement` is one MUST or MUST NOT statement of the requirement record in `record`. Judge only `statement`; use `record` as context. What would check this statement?",
+                    "choice": "unit test",
+                    "criterion": "A unit or integration test.",
+                    "confidence": 1.0,
+                    "probabilities": {
+                      "CLI run": 0.0,
+                      "inspection or grep": 0.0,
+                      "needs a measure": 0.0,
+                      "none": 0.0,
+                      "unit test": 1.0
+                    },
+                    "runner_up": null
+                  }
+                ]
+              },
+              {
+                "statement": {
+                  "index": 2,
+                  "modal": "Must",
+                  "text": "When the host closure's future returns an `sc_error::Error` and no daemon answers at the endpoint, `Bridge::attach_or_host` MUST return that same `sc_error::Error`, with the same `code`, as its top-level error."
+                },
+                "answers": [
+                  {
+                    "id": "obligations",
+                    "text": "`item.text` is JSON: `statement` is one MUST or MUST NOT statement of the requirement record in `record`. Judge only `statement`; use `record` as context. How many independent obligations does this statement impose? Count distinct duties, not the parts specifying one duty. A duty to emit an output containing several named values is ONE obligation, whether or not a literal output format is given. Its content fields, their source clauses, and conditions specify that duty rather than add duties. For example, printing a name read from stdin, a timestamp and a status is one output duty; printing a value from a named file is one duty. Printing a line and deleting a file are TWO duties, even under one MUST or one concern. Count each separately required action or outcome; a shared source or purpose does not merge separate duties.",
+                    "choice": "1",
+                    "criterion": "One duty, including the required parts, content, sources and conditions of a single output or action.",
+                    "confidence": 0.91,
+                    "probabilities": {
+                      "1": 0.93,
+                      "2": 0.04,
+                      "3": 0.03,
+                      "4+": 0.0
+                    },
+                    "runner_up": {
+                      "choice": "2",
+                      "probability": 0.04,
+                      "criterion": "Two distinct duties, rather than two parts or properties of one output or action."
+                    },
+                    "routing": true
+                  },
+                  {
+                    "id": "checkable",
+                    "text": "`item.text` is JSON: `statement` is one MUST or MUST NOT statement of the requirement record in `record`. Judge only `statement`; use `record` as context. Can a tester decide whether this statement holds?",
+                    "choice": "yes",
+                    "criterion": "Yes, by a test, a command run, or reading files.",
+                    "confidence": 0.98,
+                    "probabilities": {
+                      "needs a measure": 0.01,
+                      "no": 0.0,
+                      "yes": 0.99
+                    },
+                    "runner_up": {
+                      "choice": "needs a measure",
+                      "probability": 0.01,
+                      "criterion": "A check exists only once a measure is stated."
+                    }
+                  },
+                  {
+                    "id": "d_term_kind",
+                    "text": "`item.text` is JSON: `statement` is one MUST or MUST NOT statement of the requirement record in `record`. Judge only `statement`; use `record` as context. What kind of term in this statement is unclear?",
+                    "choice": "none",
+                    "criterion": "Every term is common usage or defined in the record.",
+                    "confidence": 0.77,
+                    "probabilities": {
+                      "none": 0.82,
+                      "project term defined in a linked record": 0.01,
+                      "project term defined nowhere": 0.09,
+                      "undefined acronym": 0.02,
+                      "vague qualifier": 0.06
+                    },
+                    "runner_up": {
+                      "choice": "project term defined nowhere",
+                      "probability": 0.09,
+                      "criterion": "A project term defined neither here nor in a linked record. Fix: define it or link the record."
+                    }
+                  },
+                  {
+                    "id": "d_check_method",
+                    "text": "`item.text` is JSON: `statement` is one MUST or MUST NOT statement of the requirement record in `record`. Judge only `statement`; use `record` as context. What would check this statement?",
+                    "choice": "unit test",
+                    "criterion": "A unit or integration test.",
+                    "confidence": 1.0,
+                    "probabilities": {
+                      "CLI run": 0.0,
+                      "inspection or grep": 0.0,
+                      "needs a measure": 0.0,
+                      "none": 0.0,
+                      "unit test": 1.0
+                    },
+                    "runner_up": null
+                  }
+                ]
+              },
+              {
+                "statement": {
+                  "index": 3,
+                  "modal": "Must",
+                  "text": "When the host closure's future returns `Ok` before the daemon binds the endpoint, `Bridge::attach_or_host` MUST return an `sc_error::Error` whose `code` is `DESKTOP.HOST_FAILED` and whose `message` is `host stopped before binding`."
+                },
+                "answers": [
+                  {
+                    "id": "obligations",
+                    "text": "`item.text` is JSON: `statement` is one MUST or MUST NOT statement of the requirement record in `record`. Judge only `statement`; use `record` as context. How many independent obligations does this statement impose? Count distinct duties, not the parts specifying one duty. A duty to emit an output containing several named values is ONE obligation, whether or not a literal output format is given. Its content fields, their source clauses, and conditions specify that duty rather than add duties. For example, printing a name read from stdin, a timestamp and a status is one output duty; printing a value from a named file is one duty. Printing a line and deleting a file are TWO duties, even under one MUST or one concern. Count each separately required action or outcome; a shared source or purpose does not merge separate duties.",
+                    "choice": "1",
+                    "criterion": "One duty, including the required parts, content, sources and conditions of a single output or action.",
+                    "confidence": 0.97,
+                    "probabilities": {
+                      "1": 0.98,
+                      "2": 0.01,
+                      "3": 0.01,
+                      "4+": 0.0
+                    },
+                    "runner_up": {
+                      "choice": "2",
+                      "probability": 0.01,
+                      "criterion": "Two distinct duties, rather than two parts or properties of one output or action."
+                    },
+                    "routing": true
+                  },
+                  {
+                    "id": "checkable",
+                    "text": "`item.text` is JSON: `statement` is one MUST or MUST NOT statement of the requirement record in `record`. Judge only `statement`; use `record` as context. Can a tester decide whether this statement holds?",
+                    "choice": "yes",
+                    "criterion": "Yes, by a test, a command run, or reading files.",
+                    "confidence": 0.98,
+                    "probabilities": {
+                      "needs a measure": 0.01,
+                      "no": 0.0,
+                      "yes": 0.99
+                    },
+                    "runner_up": {
+                      "choice": "needs a measure",
+                      "probability": 0.01,
+                      "criterion": "A check exists only once a measure is stated."
+                    }
+                  },
+                  {
+                    "id": "d_term_kind",
+                    "text": "`item.text` is JSON: `statement` is one MUST or MUST NOT statement of the requirement record in `record`. Judge only `statement`; use `record` as context. What kind of term in this statement is unclear?",
+                    "choice": "none",
+                    "criterion": "Every term is common usage or defined in the record.",
+                    "confidence": 0.89,
+                    "probabilities": {
+                      "none": 0.91,
+                      "project term defined in a linked record": 0.01,
+                      "project term defined nowhere": 0.05,
+                      "undefined acronym": 0.01,
+                      "vague qualifier": 0.02
+                    },
+                    "runner_up": {
+                      "choice": "project term defined nowhere",
+                      "probability": 0.05,
+                      "criterion": "A project term defined neither here nor in a linked record. Fix: define it or link the record."
+                    }
+                  },
+                  {
+                    "id": "d_check_method",
+                    "text": "`item.text` is JSON: `statement` is one MUST or MUST NOT statement of the requirement record in `record`. Judge only `statement`; use `record` as context. What would check this statement?",
+                    "choice": "unit test",
+                    "criterion": "A unit or integration test.",
+                    "confidence": 1.0,
+                    "probabilities": {
+                      "CLI run": 0.0,
+                      "inspection or grep": 0.0,
+                      "needs a measure": 0.0,
+                      "none": 0.0,
+                      "unit test": 1.0
+                    },
+                    "runner_up": null
+                  }
+                ]
+              },
+              {
+                "statement": {
+                  "index": 4,
+                  "modal": "Must",
+                  "text": "When the transport times out on a `Bridge::call` request, `Bridge::call` MUST return a failure envelope whose error has the class `UNAVAILABLE`, the code `DESKTOP.OUTCOME_UNKNOWN` and a hint telling the caller to verify the outcome before retrying."
+                },
+                "answers": [
+                  {
+                    "id": "obligations",
+                    "text": "`item.text` is JSON: `statement` is one MUST or MUST NOT statement of the requirement record in `record`. Judge only `statement`; use `record` as context. How many independent obligations does this statement impose? Count distinct duties, not the parts specifying one duty. A duty to emit an output containing several named values is ONE obligation, whether or not a literal output format is given. Its content fields, their source clauses, and conditions specify that duty rather than add duties. For example, printing a name read from stdin, a timestamp and a status is one output duty; printing a value from a named file is one duty. Printing a line and deleting a file are TWO duties, even under one MUST or one concern. Count each separately required action or outcome; a shared source or purpose does not merge separate duties.",
+                    "choice": "1",
+                    "criterion": "One duty, including the required parts, content, sources and conditions of a single output or action.",
+                    "confidence": 0.88,
+                    "probabilities": {
+                      "1": 0.91,
+                      "2": 0.03,
+                      "3": 0.04,
+                      "4+": 0.02
+                    },
+                    "runner_up": {
+                      "choice": "3",
+                      "probability": 0.04,
+                      "criterion": "Three distinct duties, rather than three parts or properties of one output or action."
+                    },
+                    "routing": true
+                  },
+                  {
+                    "id": "checkable",
+                    "text": "`item.text` is JSON: `statement` is one MUST or MUST NOT statement of the requirement record in `record`. Judge only `statement`; use `record` as context. Can a tester decide whether this statement holds?",
+                    "choice": "yes",
+                    "criterion": "Yes, by a test, a command run, or reading files.",
+                    "confidence": 0.92,
+                    "probabilities": {
+                      "needs a measure": 0.05,
+                      "no": 0.0,
+                      "yes": 0.95
+                    },
+                    "runner_up": {
+                      "choice": "needs a measure",
+                      "probability": 0.05,
+                      "criterion": "A check exists only once a measure is stated."
+                    }
+                  },
+                  {
+                    "id": "d_term_kind",
+                    "text": "`item.text` is JSON: `statement` is one MUST or MUST NOT statement of the requirement record in `record`. Judge only `statement`; use `record` as context. What kind of term in this statement is unclear?",
+                    "choice": "none",
+                    "criterion": "Every term is common usage or defined in the record.",
+                    "confidence": 0.5,
+                    "probabilities": {
+                      "none": 0.6,
+                      "project term defined in a linked record": 0.03,
+                      "project term defined nowhere": 0.25,
+                      "undefined acronym": 0.03,
+                      "vague qualifier": 0.09
+                    },
+                    "runner_up": {
+                      "choice": "project term defined nowhere",
+                      "probability": 0.25,
+                      "criterion": "A project term defined neither here nor in a linked record. Fix: define it or link the record."
+                    }
+                  },
+                  {
+                    "id": "d_check_method",
+                    "text": "`item.text` is JSON: `statement` is one MUST or MUST NOT statement of the requirement record in `record`. Judge only `statement`; use `record` as context. What would check this statement?",
+                    "choice": "unit test",
+                    "criterion": "A unit or integration test.",
+                    "confidence": 1.0,
+                    "probabilities": {
+                      "CLI run": 0.0,
+                      "inspection or grep": 0.0,
+                      "needs a measure": 0.0,
+                      "none": 0.0,
+                      "unit test": 1.0
+                    },
+                    "runner_up": null
+                  }
+                ]
+              }
+            ],
+            "matched_statements": [
+              1,
+              2,
+              3,
+              4
+            ],
+            "next": "yes",
+            "verdict": null,
+            "models": [
+              "jev-1.14.0"
+            ]
+          }
+        ]
+      },
+      {
+        "record": {
+          "id": "REQ-DSK-0006",
+          "kind": "req",
+          "source": {
+            "raptor_index": ".sc/judge-jev/author/phm-tdr/index.json"
+          }
+        },
+        "tree": {
+          "id": "quality-req",
+          "sha256": "286dbbe508a84b04e12b5302bcce41ad9b19f2e3d115342e7c1a8c53bee9f1be",
+          "source": "shipped",
+          "path": ".claude/skills/judge-jev/assets/questions/quality-req.json"
+        },
+        "definitions": [
+          {
+            "iri": "urn:judge-jev:definition:phm-tdr:error-code",
+            "term": "`code`",
+            "digest": "df4d505d6ecbcae525641c60878f9c82de332453e4b1ddc98ed40e3c64bf4416"
+          },
+          {
+            "iri": "urn:judge-jev:definition:phm-tdr:error-message",
+            "term": "`message`",
+            "digest": "8fc0035f225ffdaf60c0cf77b98b0dc92e132151260f1d4c6563fd1c12c53066"
+          },
+          {
+            "iri": "urn:judge-jev:definition:phm-se:sc-error-error",
+            "term": "`sc_error::Error`",
+            "digest": "bf11b4b144f3ab1bb1bf9c84440d40fbd59075c4e48c20c74dce8a3b560ee3d2"
+          }
+        ],
+        "verdict": "yes",
+        "path": [
+          "wave-1",
+          "yes"
+        ],
+        "waves": [
+          {
+            "node": "wave-1",
+            "per": "statement",
+            "request_ids": [
+              "quality/REQ-DSK-0006.s1/wave-1/r1",
+              "quality/REQ-DSK-0006.s2/wave-1/r1"
+            ],
+            "reason": [
+              {
+                "statement": {
+                  "index": 1,
+                  "modal": "Must",
+                  "text": "When the host task has not finished within `HOST_LIFECYCLE_TIMEOUT` of a `Bridge` method starting to wait for it, that method MUST abort the host task before it returns."
+                },
+                "answers": [
+                  {
+                    "id": "obligations",
+                    "text": "`item.text` is JSON: `statement` is one MUST or MUST NOT statement of the requirement record in `record`. Judge only `statement`; use `record` as context. How many independent obligations does this statement impose? Count distinct duties, not the parts specifying one duty. A duty to emit an output containing several named values is ONE obligation, whether or not a literal output format is given. Its content fields, their source clauses, and conditions specify that duty rather than add duties. For example, printing a name read from stdin, a timestamp and a status is one output duty; printing a value from a named file is one duty. Printing a line and deleting a file are TWO duties, even under one MUST or one concern. Count each separately required action or outcome; a shared source or purpose does not merge separate duties.",
+                    "choice": "1",
+                    "criterion": "One duty, including the required parts, content, sources and conditions of a single output or action.",
+                    "confidence": 0.75,
+                    "probabilities": {
+                      "1": 0.81,
+                      "2": 0.17,
+                      "3": 0.02,
+                      "4+": 0.0
+                    },
+                    "runner_up": {
+                      "choice": "2",
+                      "probability": 0.17,
+                      "criterion": "Two distinct duties, rather than two parts or properties of one output or action."
+                    },
+                    "routing": true
+                  },
+                  {
+                    "id": "checkable",
+                    "text": "`item.text` is JSON: `statement` is one MUST or MUST NOT statement of the requirement record in `record`. Judge only `statement`; use `record` as context. Can a tester decide whether this statement holds?",
+                    "choice": "yes",
+                    "criterion": "Yes, by a test, a command run, or reading files.",
+                    "confidence": 0.67,
+                    "probabilities": {
+                      "needs a measure": 0.22,
+                      "no": 0.0,
+                      "yes": 0.78
+                    },
+                    "runner_up": {
+                      "choice": "needs a measure",
+                      "probability": 0.22,
+                      "criterion": "A check exists only once a measure is stated."
+                    }
+                  },
+                  {
+                    "id": "d_term_kind",
+                    "text": "`item.text` is JSON: `statement` is one MUST or MUST NOT statement of the requirement record in `record`. Judge only `statement`; use `record` as context. What kind of term in this statement is unclear?",
+                    "choice": "project term defined nowhere",
+                    "criterion": "A project term defined neither here nor in a linked record. Fix: define it or link the record.",
+                    "confidence": 0.37,
+                    "probabilities": {
+                      "none": 0.33,
+                      "project term defined in a linked record": 0.04,
+                      "project term defined nowhere": 0.5,
+                      "undefined acronym": 0.12,
+                      "vague qualifier": 0.01
+                    },
+                    "runner_up": {
+                      "choice": "none",
+                      "probability": 0.33,
+                      "criterion": "Every term is common usage or defined in the record."
+                    }
+                  },
+                  {
+                    "id": "d_check_method",
+                    "text": "`item.text` is JSON: `statement` is one MUST or MUST NOT statement of the requirement record in `record`. Judge only `statement`; use `record` as context. What would check this statement?",
+                    "choice": "unit test",
+                    "criterion": "A unit or integration test.",
+                    "confidence": 0.99,
+                    "probabilities": {
+                      "CLI run": 0.0,
+                      "inspection or grep": 0.01,
+                      "needs a measure": 0.0,
+                      "none": 0.0,
+                      "unit test": 0.99
+                    },
+                    "runner_up": {
+                      "choice": "inspection or grep",
+                      "probability": 0.01,
+                      "criterion": "Reading or searching files or output."
+                    }
+                  }
+                ]
+              },
+              {
+                "statement": {
+                  "index": 2,
+                  "modal": "Must",
+                  "text": "When a `Bridge` method aborts the host task at `HOST_LIFECYCLE_TIMEOUT`, that method MUST return an `sc_error::Error` whose `code` is `DESKTOP.HOST_FAILED` and whose `message` is `host did not stop before deadline`."
+                },
+                "answers": [
+                  {
+                    "id": "obligations",
+                    "text": "`item.text` is JSON: `statement` is one MUST or MUST NOT statement of the requirement record in `record`. Judge only `statement`; use `record` as context. How many independent obligations does this statement impose? Count distinct duties, not the parts specifying one duty. A duty to emit an output containing several named values is ONE obligation, whether or not a literal output format is given. Its content fields, their source clauses, and conditions specify that duty rather than add duties. For example, printing a name read from stdin, a timestamp and a status is one output duty; printing a value from a named file is one duty. Printing a line and deleting a file are TWO duties, even under one MUST or one concern. Count each separately required action or outcome; a shared source or purpose does not merge separate duties.",
+                    "choice": "1",
+                    "criterion": "One duty, including the required parts, content, sources and conditions of a single output or action.",
+                    "confidence": 0.99,
+                    "probabilities": {
+                      "1": 0.99,
+                      "2": 0.01,
+                      "3": 0.0,
+                      "4+": 0.0
+                    },
+                    "runner_up": {
+                      "choice": "2",
+                      "probability": 0.01,
+                      "criterion": "Two distinct duties, rather than two parts or properties of one output or action."
+                    },
+                    "routing": true
+                  },
+                  {
+                    "id": "checkable",
+                    "text": "`item.text` is JSON: `statement` is one MUST or MUST NOT statement of the requirement record in `record`. Judge only `statement`; use `record` as context. Can a tester decide whether this statement holds?",
+                    "choice": "yes",
+                    "criterion": "Yes, by a test, a command run, or reading files.",
+                    "confidence": 0.96,
+                    "probabilities": {
+                      "needs a measure": 0.03,
+                      "no": 0.0,
+                      "yes": 0.97
+                    },
+                    "runner_up": {
+                      "choice": "needs a measure",
+                      "probability": 0.03,
+                      "criterion": "A check exists only once a measure is stated."
+                    }
+                  },
+                  {
+                    "id": "d_term_kind",
+                    "text": "`item.text` is JSON: `statement` is one MUST or MUST NOT statement of the requirement record in `record`. Judge only `statement`; use `record` as context. What kind of term in this statement is unclear?",
+                    "choice": "none",
+                    "criterion": "Every term is common usage or defined in the record.",
+                    "confidence": 0.52,
+                    "probabilities": {
+                      "none": 0.62,
+                      "project term defined in a linked record": 0.03,
+                      "project term defined nowhere": 0.19,
+                      "undefined acronym": 0.16,
+                      "vague qualifier": 0.0
+                    },
+                    "runner_up": {
+                      "choice": "project term defined nowhere",
+                      "probability": 0.19,
+                      "criterion": "A project term defined neither here nor in a linked record. Fix: define it or link the record."
+                    }
+                  },
+                  {
+                    "id": "d_check_method",
+                    "text": "`item.text` is JSON: `statement` is one MUST or MUST NOT statement of the requirement record in `record`. Judge only `statement`; use `record` as context. What would check this statement?",
+                    "choice": "unit test",
+                    "criterion": "A unit or integration test.",
+                    "confidence": 0.98,
+                    "probabilities": {
+                      "CLI run": 0.0,
+                      "inspection or grep": 0.02,
+                      "needs a measure": 0.0,
+                      "none": 0.0,
+                      "unit test": 0.98
+                    },
+                    "runner_up": {
+                      "choice": "inspection or grep",
+                      "probability": 0.02,
+                      "criterion": "Reading or searching files or output."
+                    }
+                  }
+                ]
+              }
+            ],
+            "matched_statements": [
+              1,
+              2
+            ],
+            "next": "yes",
+            "verdict": null,
+            "models": [
+              "jev-1.14.0"
+            ]
+          }
+        ]
+      },
+      {
+        "record": {
+          "id": "REQ-RT-0014",
+          "kind": "req",
+          "source": {
+            "raptor_index": ".sc/judge-jev/author/phm-tdr/index.json"
+          }
+        },
+        "tree": {
+          "id": "quality-req",
+          "sha256": "286dbbe508a84b04e12b5302bcce41ad9b19f2e3d115342e7c1a8c53bee9f1be",
+          "source": "shipped",
+          "path": ".claude/skills/judge-jev/assets/questions/quality-req.json"
+        },
+        "definitions": [
+          {
+            "iri": "urn:judge-jev:definition:rt0014:envelope",
+            "term": "`Envelope`",
+            "digest": "ca4aa49021bb15367d44738caaf5b492102deeb00d5015fb07c3ccba67a78889"
+          },
+          {
+            "iri": "urn:judge-jev:definition:rt0014:openapi",
+            "term": "`GET /openapi.json`",
+            "digest": "fbbdd6016c686e84f5bb01adcc22d06b541fe6fdfb576fc1a013088fd869322d"
+          },
+          {
+            "iri": "urn:judge-jev:definition:phm-cmd:n4",
+            "term": "`ScError`",
+            "digest": "0f19f715db481d9ef3404d43109849238d83335c0fe04e49c6c2ceb1e3b38ad5"
+          },
+          {
+            "iri": "urn:judge-jev:definition:cmdsplit:sc-command",
+            "term": "`sc-command`",
+            "digest": "e71945abc65cb49d83c3fa6a2f2a11db1cdc3be439d5ee179b6444d6a6b75752"
+          }
+        ],
+        "verdict": "yes",
+        "path": [
+          "wave-1",
+          "yes"
+        ],
+        "waves": [
+          {
+            "node": "wave-1",
+            "per": "statement",
+            "request_ids": [
+              "quality/REQ-RT-0014.s1/wave-1/r1",
+              "quality/REQ-RT-0014.s2/wave-1/r1",
+              "quality/REQ-RT-0014.s3/wave-1/r1",
+              "quality/REQ-RT-0014.s4/wave-1/r1"
+            ],
+            "reason": [
+              {
+                "statement": {
+                  "index": 1,
+                  "modal": "Must",
+                  "text": "`GET /openapi.json` MUST declare `GET /health` with a response whose body schema is the `sc-command` `Envelope`."
+                },
+                "answers": [
+                  {
+                    "id": "obligations",
+                    "text": "`item.text` is JSON: `statement` is one MUST or MUST NOT statement of the requirement record in `record`. Judge only `statement`; use `record` as context. How many independent obligations does this statement impose? Count distinct duties, not the parts specifying one duty. A duty to emit an output containing several named values is ONE obligation, whether or not a literal output format is given. Its content fields, their source clauses, and conditions specify that duty rather than add duties. For example, printing a name read from stdin, a timestamp and a status is one output duty; printing a value from a named file is one duty. Printing a line and deleting a file are TWO duties, even under one MUST or one concern. Count each separately required action or outcome; a shared source or purpose does not merge separate duties.",
+                    "choice": "1",
+                    "criterion": "One duty, including the required parts, content, sources and conditions of a single output or action.",
+                    "confidence": 0.88,
+                    "probabilities": {
+                      "1": 0.91,
+                      "2": 0.05,
+                      "3": 0.04,
+                      "4+": 0.0
+                    },
+                    "runner_up": {
+                      "choice": "2",
+                      "probability": 0.05,
+                      "criterion": "Two distinct duties, rather than two parts or properties of one output or action."
+                    },
+                    "routing": true
+                  },
+                  {
+                    "id": "checkable",
+                    "text": "`item.text` is JSON: `statement` is one MUST or MUST NOT statement of the requirement record in `record`. Judge only `statement`; use `record` as context. Can a tester decide whether this statement holds?",
+                    "choice": "yes",
+                    "criterion": "Yes, by a test, a command run, or reading files.",
+                    "confidence": 0.98,
+                    "probabilities": {
+                      "needs a measure": 0.01,
+                      "no": 0.0,
+                      "yes": 0.99
+                    },
+                    "runner_up": {
+                      "choice": "needs a measure",
+                      "probability": 0.01,
+                      "criterion": "A check exists only once a measure is stated."
+                    }
+                  },
+                  {
+                    "id": "d_term_kind",
+                    "text": "`item.text` is JSON: `statement` is one MUST or MUST NOT statement of the requirement record in `record`. Judge only `statement`; use `record` as context. What kind of term in this statement is unclear?",
+                    "choice": "none",
+                    "criterion": "Every term is common usage or defined in the record.",
+                    "confidence": 0.81,
+                    "probabilities": {
+                      "none": 0.85,
+                      "project term defined in a linked record": 0.03,
+                      "project term defined nowhere": 0.09,
+                      "undefined acronym": 0.02,
+                      "vague qualifier": 0.01
+                    },
+                    "runner_up": {
+                      "choice": "project term defined nowhere",
+                      "probability": 0.09,
+                      "criterion": "A project term defined neither here nor in a linked record. Fix: define it or link the record."
+                    }
+                  },
+                  {
+                    "id": "d_check_method",
+                    "text": "`item.text` is JSON: `statement` is one MUST or MUST NOT statement of the requirement record in `record`. Judge only `statement`; use `record` as context. What would check this statement?",
+                    "choice": "unit test",
+                    "criterion": "A unit or integration test.",
+                    "confidence": 0.85,
+                    "probabilities": {
+                      "CLI run": 0.01,
+                      "inspection or grep": 0.11,
+                      "needs a measure": 0.0,
+                      "none": 0.0,
+                      "unit test": 0.88
+                    },
+                    "runner_up": {
+                      "choice": "inspection or grep",
+                      "probability": 0.11,
+                      "criterion": "Reading or searching files or output."
+                    }
+                  }
+                ]
+              },
+              {
+                "statement": {
+                  "index": 2,
+                  "modal": "Must",
+                  "text": "`GET /openapi.json` MUST declare on every operation the failure statuses 400 and 503 that the runtime itself returns, each with the `sc-command` `Envelope` as its body schema, unless the project declared that status for the operation."
+                },
+                "answers": [
+                  {
+                    "id": "obligations",
+                    "text": "`item.text` is JSON: `statement` is one MUST or MUST NOT statement of the requirement record in `record`. Judge only `statement`; use `record` as context. How many independent obligations does this statement impose? Count distinct duties, not the parts specifying one duty. A duty to emit an output containing several named values is ONE obligation, whether or not a literal output format is given. Its content fields, their source clauses, and conditions specify that duty rather than add duties. For example, printing a name read from stdin, a timestamp and a status is one output duty; printing a value from a named file is one duty. Printing a line and deleting a file are TWO duties, even under one MUST or one concern. Count each separately required action or outcome; a shared source or purpose does not merge separate duties.",
+                    "choice": "1",
+                    "criterion": "One duty, including the required parts, content, sources and conditions of a single output or action.",
+                    "confidence": 0.51,
+                    "probabilities": {
+                      "1": 0.63,
+                      "2": 0.26,
+                      "3": 0.08,
+                      "4+": 0.03
+                    },
+                    "runner_up": {
+                      "choice": "2",
+                      "probability": 0.26,
+                      "criterion": "Two distinct duties, rather than two parts or properties of one output or action."
+                    },
+                    "routing": true
+                  },
+                  {
+                    "id": "checkable",
+                    "text": "`item.text` is JSON: `statement` is one MUST or MUST NOT statement of the requirement record in `record`. Judge only `statement`; use `record` as context. Can a tester decide whether this statement holds?",
+                    "choice": "yes",
+                    "criterion": "Yes, by a test, a command run, or reading files.",
+                    "confidence": 0.92,
+                    "probabilities": {
+                      "needs a measure": 0.04,
+                      "no": 0.01,
+                      "yes": 0.95
+                    },
+                    "runner_up": {
+                      "choice": "needs a measure",
+                      "probability": 0.04,
+                      "criterion": "A check exists only once a measure is stated."
+                    }
+                  },
+                  {
+                    "id": "d_term_kind",
+                    "text": "`item.text` is JSON: `statement` is one MUST or MUST NOT statement of the requirement record in `record`. Judge only `statement`; use `record` as context. What kind of term in this statement is unclear?",
+                    "choice": "project term defined nowhere",
+                    "criterion": "A project term defined neither here nor in a linked record. Fix: define it or link the record.",
+                    "confidence": 0.35,
+                    "probabilities": {
+                      "none": 0.46,
+                      "project term defined in a linked record": 0.02,
+                      "project term defined nowhere": 0.48,
+                      "undefined acronym": 0.02,
+                      "vague qualifier": 0.02
+                    },
+                    "runner_up": {
+                      "choice": "none",
+                      "probability": 0.46,
+                      "criterion": "Every term is common usage or defined in the record."
+                    }
+                  },
+                  {
+                    "id": "d_check_method",
+                    "text": "`item.text` is JSON: `statement` is one MUST or MUST NOT statement of the requirement record in `record`. Judge only `statement`; use `record` as context. What would check this statement?",
+                    "choice": "unit test",
+                    "criterion": "A unit or integration test.",
+                    "confidence": 0.81,
+                    "probabilities": {
+                      "CLI run": 0.01,
+                      "inspection or grep": 0.14,
+                      "needs a measure": 0.0,
+                      "none": 0.0,
+                      "unit test": 0.85
+                    },
+                    "runner_up": {
+                      "choice": "inspection or grep",
+                      "probability": 0.14,
+                      "criterion": "Reading or searching files or output."
+                    }
+                  }
+                ]
+              },
+              {
+                "statement": {
+                  "index": 3,
+                  "modal": "Must",
+                  "text": "`GET /openapi.json` MUST contain the `sc-command` `Envelope` schema in its components."
+                },
+                "answers": [
+                  {
+                    "id": "obligations",
+                    "text": "`item.text` is JSON: `statement` is one MUST or MUST NOT statement of the requirement record in `record`. Judge only `statement`; use `record` as context. How many independent obligations does this statement impose? Count distinct duties, not the parts specifying one duty. A duty to emit an output containing several named values is ONE obligation, whether or not a literal output format is given. Its content fields, their source clauses, and conditions specify that duty rather than add duties. For example, printing a name read from stdin, a timestamp and a status is one output duty; printing a value from a named file is one duty. Printing a line and deleting a file are TWO duties, even under one MUST or one concern. Count each separately required action or outcome; a shared source or purpose does not merge separate duties.",
+                    "choice": "1",
+                    "criterion": "One duty, including the required parts, content, sources and conditions of a single output or action.",
+                    "confidence": 1.0,
+                    "probabilities": {
+                      "1": 1.0,
+                      "2": 0.0,
+                      "3": 0.0,
+                      "4+": 0.0
+                    },
+                    "runner_up": null,
+                    "routing": true
+                  },
+                  {
+                    "id": "checkable",
+                    "text": "`item.text` is JSON: `statement` is one MUST or MUST NOT statement of the requirement record in `record`. Judge only `statement`; use `record` as context. Can a tester decide whether this statement holds?",
+                    "choice": "yes",
+                    "criterion": "Yes, by a test, a command run, or reading files.",
+                    "confidence": 1.0,
+                    "probabilities": {
+                      "needs a measure": 0.0,
+                      "no": 0.0,
+                      "yes": 1.0
+                    },
+                    "runner_up": null
+                  },
+                  {
+                    "id": "d_term_kind",
+                    "text": "`item.text` is JSON: `statement` is one MUST or MUST NOT statement of the requirement record in `record`. Judge only `statement`; use `record` as context. What kind of term in this statement is unclear?",
+                    "choice": "none",
+                    "criterion": "Every term is common usage or defined in the record.",
+                    "confidence": 0.86,
+                    "probabilities": {
+                      "none": 0.89,
+                      "project term defined in a linked record": 0.05,
+                      "project term defined nowhere": 0.05,
+                      "undefined acronym": 0.01,
+                      "vague qualifier": 0.0
+                    },
+                    "runner_up": {
+                      "choice": "project term defined in a linked record",
+                      "probability": 0.05,
+                      "criterion": "A project term defined in a record this one links. Acceptable."
+                    }
+                  },
+                  {
+                    "id": "d_check_method",
+                    "text": "`item.text` is JSON: `statement` is one MUST or MUST NOT statement of the requirement record in `record`. Judge only `statement`; use `record` as context. What would check this statement?",
+                    "choice": "unit test",
+                    "criterion": "A unit or integration test.",
+                    "confidence": 0.71,
+                    "probabilities": {
+                      "CLI run": 0.01,
+                      "inspection or grep": 0.22,
+                      "needs a measure": 0.0,
+                      "none": 0.0,
+                      "unit test": 0.77
+                    },
+                    "runner_up": {
+                      "choice": "inspection or grep",
+                      "probability": 0.22,
+                      "criterion": "Reading or searching files or output."
+                    }
+                  }
+                ]
+              },
+              {
+                "statement": {
+                  "index": 4,
+                  "modal": "Must",
+                  "text": "`GET /openapi.json` MUST contain the `sc-command` `ScError` schema in its components."
+                },
+                "answers": [
+                  {
+                    "id": "obligations",
+                    "text": "`item.text` is JSON: `statement` is one MUST or MUST NOT statement of the requirement record in `record`. Judge only `statement`; use `record` as context. How many independent obligations does this statement impose? Count distinct duties, not the parts specifying one duty. A duty to emit an output containing several named values is ONE obligation, whether or not a literal output format is given. Its content fields, their source clauses, and conditions specify that duty rather than add duties. For example, printing a name read from stdin, a timestamp and a status is one output duty; printing a value from a named file is one duty. Printing a line and deleting a file are TWO duties, even under one MUST or one concern. Count each separately required action or outcome; a shared source or purpose does not merge separate duties.",
+                    "choice": "1",
+                    "criterion": "One duty, including the required parts, content, sources and conditions of a single output or action.",
+                    "confidence": 0.99,
+                    "probabilities": {
+                      "1": 0.99,
+                      "2": 0.01,
+                      "3": 0.0,
+                      "4+": 0.0
+                    },
+                    "runner_up": {
+                      "choice": "2",
+                      "probability": 0.01,
+                      "criterion": "Two distinct duties, rather than two parts or properties of one output or action."
+                    },
+                    "routing": true
+                  },
+                  {
+                    "id": "checkable",
+                    "text": "`item.text` is JSON: `statement` is one MUST or MUST NOT statement of the requirement record in `record`. Judge only `statement`; use `record` as context. Can a tester decide whether this statement holds?",
+                    "choice": "yes",
+                    "criterion": "Yes, by a test, a command run, or reading files.",
+                    "confidence": 1.0,
+                    "probabilities": {
+                      "needs a measure": 0.0,
+                      "no": 0.0,
+                      "yes": 1.0
+                    },
+                    "runner_up": null
+                  },
+                  {
+                    "id": "d_term_kind",
+                    "text": "`item.text` is JSON: `statement` is one MUST or MUST NOT statement of the requirement record in `record`. Judge only `statement`; use `record` as context. What kind of term in this statement is unclear?",
+                    "choice": "none",
+                    "criterion": "Every term is common usage or defined in the record.",
+                    "confidence": 0.75,
+                    "probabilities": {
+                      "none": 0.8,
+                      "project term defined in a linked record": 0.09,
+                      "project term defined nowhere": 0.08,
+                      "undefined acronym": 0.03,
+                      "vague qualifier": 0.0
+                    },
+                    "runner_up": {
+                      "choice": "project term defined in a linked record",
+                      "probability": 0.09,
+                      "criterion": "A project term defined in a record this one links. Acceptable."
+                    }
+                  },
+                  {
+                    "id": "d_check_method",
+                    "text": "`item.text` is JSON: `statement` is one MUST or MUST NOT statement of the requirement record in `record`. Judge only `statement`; use `record` as context. What would check this statement?",
+                    "choice": "unit test",
+                    "criterion": "A unit or integration test.",
+                    "confidence": 0.62,
+                    "probabilities": {
+                      "CLI run": 0.02,
+                      "inspection or grep": 0.28,
+                      "needs a measure": 0.0,
+                      "none": 0.0,
+                      "unit test": 0.7
+                    },
+                    "runner_up": {
+                      "choice": "inspection or grep",
+                      "probability": 0.28,
+                      "criterion": "Reading or searching files or output."
+                    }
+                  }
+                ]
+              }
+            ],
+            "matched_statements": [
+              1,
+              2,
+              3,
+              4
+            ],
+            "next": "yes",
+            "verdict": null,
+            "models": [
+              "jev-1.14.0"
+            ]
+          }
+        ]
+      },
+      {
+        "record": {
+          "id": "ADR-TRN-0003",
+          "kind": "adr",
+          "source": {
+            "raptor_index": ".sc/judge-jev/author/phm-tdr/index.json"
+          }
+        },
+        "tree": {
+          "id": "quality-adr",
+          "sha256": "2ee15b3641c6e3effae3eb7892151a110f0eda740080f83a0a1be9e2cd257fc1",
+          "source": "shipped",
+          "path": ".claude/skills/judge-jev/assets/questions/quality-adr.json"
+        },
+        "verdict": "yes",
+        "path": [
+          "wave-1"
+        ],
+        "waves": [
+          {
+            "node": "wave-1",
+            "request_id": "quality/ADR-TRN-0003/wave-1/r1",
+            "reason": [
+              {
+                "id": "context",
+                "text": "`item.text` is one architecture decision record as JSON. Does its context name the problem and the forces behind the decision?",
+                "choice": "problem and forces",
+                "criterion": "Names the problem and the forces or constraints that shaped the decision.",
+                "confidence": 0.94,
+                "probabilities": {
+                  "background only": 0.04,
+                  "missing": 0.0,
+                  "problem and forces": 0.96
+                },
+                "runner_up": {
+                  "choice": "background only",
+                  "probability": 0.04,
+                  "criterion": "Gives background but no problem. Fix: state the problem."
+                }
+              },
+              {
+                "id": "alternatives",
+                "text": "`item.text` is one architecture decision record as JSON. Does it name the alternatives considered?",
+                "choice": "named with reasons rejected",
+                "criterion": "Names alternatives and why each was rejected.",
+                "confidence": 1.0,
+                "probabilities": {
+                  "named only": 0.0,
+                  "named with reasons rejected": 1.0,
+                  "none": 0.0
+                },
+                "runner_up": null
+              },
+              {
+                "id": "consequences",
+                "text": "`item.text` is one architecture decision record as JSON. Does it name the decision's consequences?",
+                "choice": "positive and negative",
+                "criterion": "Names benefits and costs.",
+                "confidence": 1.0,
+                "probabilities": {
+                  "missing": 0.0,
+                  "positive and negative": 1.0,
+                  "positive only": 0.0
+                },
+                "runner_up": null
+              }
+            ],
+            "next": null,
+            "verdict": "yes",
+            "models": [
+              "jev-1.14.0"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

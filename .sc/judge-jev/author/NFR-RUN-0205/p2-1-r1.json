@@ -1,0 +1,10 @@
+{
+  "success": false,
+  "data": null,
+  "error": {
+    "code": "VALIDATION.INPUT",
+    "message": "jev_judge.py: unrecognized arguments: --run-name NFR-RUN-0205-p2-1-r1",
+    "recoverable": false,
+    "suggested_action": "Run 'jev_judge.py <subcommand> --help' for the accepted arguments."
+  }
+}

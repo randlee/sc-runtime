@@ -1,0 +1,13 @@
+{
+ "complete": false,
+ "blocker": "crosscheck --against-all refused: RECORD.DIAGNOSTICS (REQ-CMD-0008 first of 190 import issues in other records); targeted --against review run instead",
+ "compared_records": [
+  "REQ-UI-0001",
+  "REQ-CMD-0001",
+  "REQ-CMD-0002",
+  "REQ-SET-0001",
+  "REQ-SET-0002"
+ ],
+ "findings": [],
+ "run": "01MAW14XFZCEG4JY6HHZS5PN9T"
+}

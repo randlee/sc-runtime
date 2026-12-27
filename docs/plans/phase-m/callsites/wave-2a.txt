@@ -1,0 +1,607 @@
+=== sc-runtime-db-sqlite
+sc-runtime-db-sqlite/tests/external_observer.rs:6:use sc_storage::StorageError;
+sc-runtime-db-sqlite/tests/external_observer.rs:11:    fn emit(&self, _: SqliteObservabilityEvent) -> Result<(), StorageError> {
+sc-runtime-db-sqlite/tests/external_observer.rs:17:fn public_observer_and_constructors_are_usable_downstream() -> Result<(), StorageError> {
+sc-runtime-db-sqlite/tests/external_observer.rs:38:        fn encode(&self) -> Result<Vec<StorageValue>, StorageError> {
+sc-runtime-db-sqlite/tests/external_observer.rs:41:        fn decode(values: Vec<StorageValue>) -> Result<Self, StorageError> {
+sc-runtime-db-sqlite/tests/external_observer.rs:44:                _ => Err(StorageError::new(
+sc-runtime-db-sqlite/tests/external_observer.rs:45:                    sc_storage::StorageErrorKind::Other,
+sc-runtime-db-sqlite/tests/external_observer.rs:55:    async fn downstream_storage_uses_the_observer() -> Result<(), StorageError> {
+sc-runtime-db-sqlite/tests/external_observer.rs:73:fn file_constructor_enables_wal() -> Result<(), StorageError> {
+sc-runtime-db-sqlite/tests/ports.rs:5:use sc_storage::{StorageError as E, StorageErrorKind as K, StorageRow, StorageValue as V};
+sc-runtime-db-sqlite/tests/ports.rs:71:    fn emit(&self, _: SqliteObservabilityEvent) -> Result<(), sc_storage::StorageError> {
+sc-runtime-db-sqlite/tests/schema_rollback.rs:5:use sc_storage::{StorageError, StorageValue, conformance::Item};
+sc-runtime-db-sqlite/tests/schema_rollback.rs:13:    fn emit(&self, _: SqliteObservabilityEvent) -> Result<(), StorageError> {
+sc-runtime-db-sqlite/tests/schema_rollback.rs:24:    assert_eq!(error.code(), "DBSQ.SQLITE");
+sc-runtime-db-sqlite/tests/schema_rollback.rs:25:    assert_eq!(error.kind(), sc_storage::StorageErrorKind::Other);
+sc-runtime-db-sqlite/tests/schema_rollback.rs:26:    assert!(!error.retryable());
+sc-runtime-db-sqlite/tests/nullable_refusal.rs:3:use sc_storage::{StorageError, StorageRow, StorageValue as V};
+sc-runtime-db-sqlite/tests/nullable_refusal.rs:15:    fn encode(&self) -> Result<Vec<V>, StorageError> {
+sc-runtime-db-sqlite/tests/nullable_refusal.rs:18:    fn decode(values: Vec<V>) -> Result<Self, StorageError> {
+sc-runtime-db-sqlite/tests/nullable_refusal.rs:21:            _ => Err(StorageError::invalid("bad row")),
+sc-runtime-db-sqlite/tests/nullable_refusal.rs:32:    fn encode(&self) -> Result<Vec<V>, StorageError> {
+sc-runtime-db-sqlite/tests/nullable_refusal.rs:35:    fn decode(values: Vec<V>) -> Result<Self, StorageError> {
+sc-runtime-db-sqlite/tests/nullable_refusal.rs:40:                .ok_or_else(|| StorageError::invalid("missing id"))?,
+sc-runtime-db-sqlite/tests/nullable_refusal.rs:46:    fn emit(&self, _: SqliteObservabilityEvent) -> Result<(), StorageError> {
+sc-runtime-db-sqlite/tests/nullable_refusal.rs:59:fn native(error: &StorageError) -> &rusqlite::Error {
+sc-runtime-db-sqlite/tests/nullable_refusal.rs:65:fn invalid(error: StorageError) {
+sc-runtime-db-sqlite/tests/nullable_refusal.rs:66:    assert_eq!(error.code(), "STO.INVALID");
+sc-runtime-db-sqlite/tests/delete_refusal.rs:5:use sc_storage::{StorageError, StorageErrorKind, StorageValue, conformance::Item};
+sc-runtime-db-sqlite/tests/delete_refusal.rs:9:    fn emit(&self, _: SqliteObservabilityEvent) -> Result<(), StorageError> {
+sc-runtime-db-sqlite/tests/delete_refusal.rs:33:fn assert_refusal(path: &Path, result: Result<bool, StorageError>) {
+sc-runtime-db-sqlite/tests/delete_refusal.rs:53:    assert_eq!(error.kind(), StorageErrorKind::Constraint);
+sc-runtime-db-sqlite/tests/delete_refusal.rs:54:    assert_eq!(error.code(), "DBSQ.SQLITE");
+sc-runtime-db-sqlite/tests/delete_refusal.rs:55:    assert!(!error.retryable());
+sc-runtime-db-sqlite/tests/conformance.rs:7:    fn emit(&self, _: SqliteObservabilityEvent) -> Result<(), sc_storage::StorageError> {
+sc-runtime-db-sqlite/tests/conformance.rs:26:    use sc_storage::{StorageError, StorageErrorKind};
+sc-runtime-db-sqlite/tests/conformance.rs:36:                    Err(StorageError::new(
+sc-runtime-db-sqlite/tests/conformance.rs:37:                        StorageErrorKind::Conflict,
+sc-runtime-db-sqlite/tests/conformance.rs:53:            assert_eq!(result.unwrap_err().kind(), StorageErrorKind::Conflict);
+sc-runtime-db-sqlite/tests/conformance.rs:65:    ) -> Result<Option<sc_storage::conformance::Item>, sc_storage::StorageError> {
+sc-runtime-db-sqlite/tests/conformance.rs:71:    ) -> Result<Vec<sc_storage::conformance::Item>, sc_storage::StorageError> {
+sc-runtime-db-sqlite/tests/conformance.rs:74:    async fn count(&self, filter: &sc_storage::Filter) -> Result<u64, sc_storage::StorageError> {
+sc-runtime-db-sqlite/tests/errors.rs:6:use sc_storage::{StorageError, StorageErrorKind};
+sc-runtime-db-sqlite/tests/errors.rs:12:    fn emit(&self, _: SqliteObservabilityEvent) -> Result<(), StorageError> {
+sc-runtime-db-sqlite/tests/errors.rs:26:    assert_eq!(error.kind(), StorageErrorKind::Other);
+sc-runtime-db-sqlite/tests/errors.rs:27:    assert_eq!(error.code(), "DBSQ.OPEN");
+sc-runtime-db-sqlite/tests/errors.rs:28:    assert!(!error.retryable());
+sc-runtime-db-sqlite/tests/errors.rs:44:        fn encode(&self) -> Result<Vec<StorageValue>, StorageError> {
+sc-runtime-db-sqlite/tests/errors.rs:47:        fn decode(values: Vec<StorageValue>) -> Result<Self, StorageError> {
+sc-runtime-db-sqlite/tests/errors.rs:50:                _ => Err(StorageError::new(
+sc-runtime-db-sqlite/tests/errors.rs:51:                    StorageErrorKind::SchemaMismatch,
+sc-runtime-db-sqlite/tests/errors.rs:66:        fn encode(&self) -> Result<Vec<StorageValue>, StorageError> {
+sc-runtime-db-sqlite/tests/errors.rs:72:        fn decode(values: Vec<StorageValue>) -> Result<Self, StorageError> {
+sc-runtime-db-sqlite/tests/errors.rs:76:    fn assert_native(error: StorageError, kind: StorageErrorKind) {
+sc-runtime-db-sqlite/tests/errors.rs:77:        assert_eq!(error.kind(), kind);
+sc-runtime-db-sqlite/tests/errors.rs:78:        assert_eq!(error.code(), "DBSQ.SQLITE");
+sc-runtime-db-sqlite/tests/errors.rs:79:        assert!(!error.retryable());
+sc-runtime-db-sqlite/tests/errors.rs:98:        assert_native(error, StorageErrorKind::SchemaMismatch);
+sc-runtime-db-sqlite/tests/errors.rs:105:            StorageErrorKind::SchemaMismatch,
+sc-runtime-db-sqlite/tests/errors.rs:114:            StorageErrorKind::SchemaMismatch,
+sc-runtime-db-sqlite/tests/errors.rs:123:            StorageErrorKind::SchemaMismatch,
+sc-runtime-db-sqlite/tests/errors.rs:129:            StorageErrorKind::SchemaMismatch,
+sc-runtime-db-sqlite/tests/errors.rs:142:        assert_native(error, StorageErrorKind::Other);
+sc-runtime-db-sqlite/tests/errors.rs:177:        assert_eq!(error.kind(), StorageErrorKind::SchemaMismatch);
+sc-runtime-db-sqlite/tests/errors.rs:178:        assert_eq!(error.code(), "DBSQ.SQLITE");
+sc-runtime-db-sqlite/tests/errors.rs:179:        assert!(!error.retryable());
+sc-runtime-db-sqlite/tests/errors.rs:192:            assert_eq!(error.kind(), StorageErrorKind::SchemaMismatch);
+sc-runtime-db-sqlite/tests/errors.rs:193:            assert_eq!(error.code(), "DBSQ.SQLITE");
+sc-runtime-db-sqlite/tests/errors.rs:194:            assert!(!error.retryable());
+sc-runtime-db-sqlite/tests/sync_conformance.rs:3:use sc_storage::StorageError;
+sc-runtime-db-sqlite/tests/sync_conformance.rs:7:    fn emit(&self, _: SqliteObservabilityEvent) -> Result<(), StorageError> {
+sc-runtime-db-sqlite/tests/sync_conformance.rs:26:    use sc_storage::StorageErrorKind;
+sc-runtime-db-sqlite/tests/sync_conformance.rs:42:            Err::<(), _>(StorageError::new(
+sc-runtime-db-sqlite/tests/sync_conformance.rs:43:                StorageErrorKind::Other,
+sc-runtime-db-sqlite/tests/sync_conformance.rs:51:    assert_eq!(error.kind(), StorageErrorKind::Other);
+sc-runtime-db-sqlite/tests/sync_conformance.rs:52:    assert_eq!(error.code(), "TEST.VETO");
+sc-runtime-db-sqlite/tests/sync_conformance.rs:75:    use sc_storage::StorageErrorKind;
+sc-runtime-db-sqlite/tests/sync_conformance.rs:82:                Err(StorageError::new(
+sc-runtime-db-sqlite/tests/sync_conformance.rs:83:                    StorageErrorKind::Conflict,
+sc-runtime-db-sqlite/tests/sync_conformance.rs:97:            assert_eq!(result.unwrap_err().kind(), StorageErrorKind::Conflict);
+sc-runtime-db-sqlite/tests/sync_conformance.rs:116:    use sc_storage::{StorageErrorKind, conformance::Item};
+sc-runtime-db-sqlite/tests/sync_conformance.rs:127:            tx.upsert(&item(-1)).unwrap_err().kind(),
+sc-runtime-db-sqlite/tests/sync_conformance.rs:128:            StorageErrorKind::Constraint
+sc-runtime-db-sqlite/tests/sync_conformance.rs:148:    ) -> Result<Option<sc_storage::conformance::Item>, sc_storage::StorageError> {
+sc-runtime-db-sqlite/tests/sync_conformance.rs:154:    ) -> Result<Vec<sc_storage::conformance::Item>, sc_storage::StorageError> {
+sc-runtime-db-sqlite/tests/sync_conformance.rs:157:    fn count(&self, filter: &sc_storage::Filter) -> Result<u64, sc_storage::StorageError> {
+sc-runtime-db-sqlite/tests/ports/sync.rs:124:    assert_eq!(error.kind(), K::Constraint);
+sc-runtime-db-sqlite/tests/ports/sync.rs:125:    assert!(!error.retryable());
+sc-runtime-db-sqlite/tests/ports/sync.rs:196:    assert_eq!(error.kind(), K::Constraint);
+sc-runtime-db-sqlite/tests/ports/sync.rs:234:    assert_eq!(error.kind(), K::Conflict);
+sc-runtime-db-sqlite/tests/ports/sync.rs:235:    assert!(error.retryable());
+sc-runtime-db-sqlite/tests/ports/sync.rs:264:            assert_eq!(error.kind(), K::Other);
+sc-runtime-db-sqlite/tests/ports/sync.rs:265:            assert_eq!(error.code(), "STO.INVALID");
+sc-runtime-db-sqlite/tests/ports/sync.rs:266:            assert!(!error.retryable());
+sc-runtime-db-sqlite/tests/ports/sync.rs:284:            Tx::insert(tx, &item("refused", None)).unwrap_err().code(),
+sc-runtime-db-sqlite/tests/ports/sync.rs:288:            Tx::insert(tx, &BadGenerated).unwrap_err().code(),
+sc-runtime-db-sqlite/tests/ports/async.rs:134:    assert_eq!(error.kind(), K::Constraint);
+sc-runtime-db-sqlite/tests/ports/async.rs:135:    assert!(!error.retryable());
+sc-runtime-db-sqlite/tests/ports/async.rs:232:    assert_eq!(error.kind(), K::Constraint);
+sc-runtime-db-sqlite/tests/ports/async.rs:279:    assert_eq!(error.kind(), K::Conflict);
+sc-runtime-db-sqlite/tests/ports/async.rs:280:    assert!(error.retryable());
+sc-runtime-db-sqlite/tests/ports/async.rs:316:                assert_eq!(error.kind(), K::Other);
+sc-runtime-db-sqlite/tests/ports/async.rs:317:                assert_eq!(error.code(), "STO.INVALID");
+sc-runtime-db-sqlite/tests/ports/async.rs:318:                assert!(!error.retryable());
+sc-runtime-db-sqlite/tests/ports/async.rs:342:                    .code(),
+sc-runtime-db-sqlite/tests/ports/async.rs:346:                Tx::insert(tx, &BadGenerated).await.unwrap_err().code(),
+sc-runtime-db-sqlite/src/observability.rs:2:use sc_storage::StorageError;
+sc-runtime-db-sqlite/src/transaction.rs:8:use sc_storage::{StorageError, StorageErrorKind};
+sc-runtime-db-sqlite/src/transaction.rs:18:pub(crate) type Completion = Box<dyn FnOnce(Option<&StorageError>) + Send>;
+sc-runtime-db-sqlite/src/transaction.rs:22:    pub(crate) ready: ReplySlot<Result<bool, sc_storage::StorageError>>,
+sc-runtime-db-sqlite/src/transaction.rs:32:        ready: ReplySlot<Result<bool, StorageError>>,
+sc-runtime-db-sqlite/src/transaction.rs:61:    fn fail(self, error: &StorageError) -> Option<Completion> {
+sc-runtime-db-sqlite/src/transaction.rs:98:    let mut abort_error: Option<StorageError> = None;
+sc-runtime-db-sqlite/src/transaction.rs:140:pub(crate) fn read(savepoint: &mut Savepoint<'_>, op: &ReadOp) -> Result<ReadOutput, StorageError> {
+sc-runtime-db-sqlite/src/transaction.rs:146:pub(crate) fn execute(savepoint: &mut Savepoint<'_>, op: &WriteOp) -> Result<u64, StorageError> {
+sc-runtime-db-sqlite/src/transaction.rs:155:    result: Result<T, StorageError>,
+sc-runtime-db-sqlite/src/transaction.rs:156:    terminal: Result<Terminal, StorageError>,
+sc-runtime-db-sqlite/src/transaction.rs:157:) -> Result<T, StorageError> {
+sc-runtime-db-sqlite/src/transaction.rs:160:        Err(error) if result.is_err() => Err(StorageError::new(
+sc-runtime-db-sqlite/src/transaction.rs:161:            StorageErrorKind::Other,
+sc-runtime-db-sqlite/src/transaction.rs:178:            let cause = StorageError::new(
+sc-runtime-db-sqlite/src/transaction.rs:179:                StorageErrorKind::Other,
+sc-runtime-db-sqlite/src/transaction.rs:186:            assert_eq!(error.kind(), StorageErrorKind::Other);
+sc-runtime-db-sqlite/src/transaction.rs:187:            assert_eq!(error.code(), "TEST.CAUSE");
+sc-runtime-db-sqlite/src/transaction.rs:190:        let conflict = StorageError::new(
+sc-runtime-db-sqlite/src/transaction.rs:191:            StorageErrorKind::Conflict,
+sc-runtime-db-sqlite/src/transaction.rs:198:        assert_eq!(error.kind(), StorageErrorKind::Conflict);
+sc-runtime-db-sqlite/src/transaction.rs:205:        let failure = |kind, code| StorageError::new(kind, code, code, false, "inspect");
+sc-runtime-db-sqlite/src/transaction.rs:207:            Err(failure(StorageErrorKind::Other, "TEST.REFUSED")),
+sc-runtime-db-sqlite/src/transaction.rs:208:            Err(failure(StorageErrorKind::Conflict, "TEST.ROLLBACK")),
+sc-runtime-db-sqlite/src/transaction.rs:211:        assert_eq!(error.code(), "DBSQ.ROLLBACK_UNCERTAIN");
+sc-runtime-db-sqlite/src/transaction.rs:243:            assert_eq!(error.kind(), StorageErrorKind::Constraint);
+sc-runtime-db-sqlite/src/transaction.rs:247:            execute(&mut unit, &op).unwrap_err().kind(),
+sc-runtime-db-sqlite/src/transaction.rs:248:            StorageErrorKind::Constraint
+sc-runtime-db-sqlite/src/batch.rs:6:use sc_storage::StorageError;
+sc-runtime-db-sqlite/src/batch.rs:12:) -> Result<u64, StorageError> {
+sc-runtime-db-sqlite/src/shared_db.rs:5:use sc_storage::StorageError;
+sc-runtime-db-sqlite/src/shared_db.rs:33:    pub fn apply_schema(&self, sql: &str) -> Result<(), StorageError> {
+sc-runtime-db-sqlite/src/shared_db.rs:42:            Err(StorageError::new(
+sc-runtime-db-sqlite/src/shared_db.rs:43:                sc_storage::StorageErrorKind::Other,
+sc-runtime-db-sqlite/src/shared_db.rs:59:        operation: impl FnOnce(&Connection) -> Result<T, StorageError> + Send + 'static,
+sc-runtime-db-sqlite/src/shared_db.rs:60:    ) -> Result<T, StorageError>
+sc-runtime-db-sqlite/src/shared_db.rs:69:            .map_err(StorageError::from)?
+sc-runtime-db-sqlite/src/shared_db.rs:76:) -> Result<(), StorageError> {
+sc-runtime-db-sqlite/src/shared_db.rs:98:) -> Result<(), StorageError> {
+sc-runtime-db-sqlite/src/shared_db.rs:112:            return Err(sc_storage::StorageError::invalid(format!(
+sc-runtime-db-sqlite/src/shared_db.rs:123:) -> Result<Connection, StorageError> {
+sc-runtime-db-sqlite/src/shared_db.rs:158:        assert_eq!(error.code(), crate::constants::CODE_SQLITE);
+sc-runtime-db-sqlite/src/shared_db.rs:159:        assert_eq!(error.kind(), sc_storage::StorageErrorKind::Constraint);
+sc-runtime-db-sqlite/src/shared_db.rs:160:        assert!(!error.retryable());
+sc-runtime-db-sqlite/src/error.rs:3:use sc_storage::{StorageError, StorageErrorKind as K};
+sc-runtime-db-sqlite/src/error.rs:10:pub(crate) struct FormattedMessage<'a>(&'a StorageError);
+sc-runtime-db-sqlite/src/error.rs:16:impl UpstreamMessage for StorageError {
+sc-runtime-db-sqlite/src/error.rs:27:impl UpstreamValidation for StorageError {
+sc-runtime-db-sqlite/src/error.rs:29:        StorageError::invalid(message)
+sc-runtime-db-sqlite/src/error.rs:33:pub(crate) fn failure(kind: K, code: &'static str, message: impl Into<String>) -> StorageError {
+sc-runtime-db-sqlite/src/error.rs:67:    StorageError::new(
+sc-runtime-db-sqlite/src/error.rs:76:pub(crate) fn unavailable(message: impl Into<String>) -> StorageError {
+sc-runtime-db-sqlite/src/error.rs:89:pub(crate) fn writer_panic(payload: Box<dyn std::any::Any + Send>) -> StorageError {
+sc-runtime-db-sqlite/src/error.rs:124:pub(crate) fn writer_error(error: rusqlite::Error) -> StorageError {
+sc-runtime-db-sqlite/src/error.rs:129:pub(crate) fn prepare_error(error: rusqlite::Error) -> StorageError {
+sc-runtime-db-sqlite/src/error.rs:149:pub(crate) fn commit_error(error: rusqlite::Error) -> StorageError {
+sc-runtime-db-sqlite/src/error.rs:153:pub(crate) fn closed() -> StorageError {
+sc-runtime-db-sqlite/src/error.rs:166:    fn assert_native(error: StorageError, kind: K, native_code: i32) {
+sc-runtime-db-sqlite/src/error.rs:167:        assert_eq!(error.kind(), kind);
+sc-runtime-db-sqlite/src/error.rs:168:        assert_eq!(error.code(), CODE_SQLITE);
+sc-runtime-db-sqlite/src/error.rs:169:        assert_eq!(error.retryable(), kind == K::Conflict);
+sc-runtime-db-sqlite/src/error.rs:187:        assert!(startup.recovery().contains("resources"));
+sc-runtime-db-sqlite/src/error.rs:188:        assert!(!startup.recovery().contains("database path"));
+sc-runtime-db-sqlite/src/error.rs:190:        assert!(lost.recovery().contains("outcome"));
+sc-runtime-db-sqlite/src/error.rs:191:        assert!(lost.recovery().contains("do not retry automatically"));
+sc-runtime-db-sqlite/src/error.rs:192:        assert!(!lost.retryable());
+sc-runtime-db-sqlite/src/error.rs:259:        assert_eq!(error.kind(), K::Other);
+sc-runtime-db-sqlite/src/error.rs:260:        assert_eq!(error.code(), CODE_SQLITE);
+sc-runtime-db-sqlite/src/error.rs:261:        assert!(!error.retryable());
+sc-runtime-db-sqlite/src/error.rs:319:        assert!(error.retryable());
+sc-runtime-db-sqlite/src/error.rs:359:        assert_eq!(error.kind(), K::SchemaMismatch);
+sc-runtime-db-sqlite/src/error.rs:360:        assert_eq!(error.code(), CODE_SQLITE);
+sc-runtime-db-sqlite/src/error.rs:361:        assert!(!error.retryable());
+sc-runtime-db-sqlite/src/snapshot_read.rs:6:use sc_storage::{StorageError, StorageValue};
+sc-runtime-db-sqlite/src/snapshot_read.rs:23:    ) -> Result<Vec<Vec<StorageValue>>, StorageError> {
+sc-runtime-db-sqlite/src/snapshot_read.rs:32:    work: impl FnOnce(&mut dyn SqlReader) -> Result<T, StorageError>,
+sc-runtime-db-sqlite/src/snapshot_read.rs:33:) -> Result<T, StorageError> {
+sc-runtime-db-sqlite/src/snapshot_read.rs:64:        work: impl FnOnce(&mut dyn SqlReader) -> Result<T, StorageError> + Send + 'static,
+sc-runtime-db-sqlite/src/snapshot_read.rs:65:    ) -> Result<T, StorageError>
+sc-runtime-db-sqlite/src/snapshot_read.rs:71:            .map_err(StorageError::from)?
+sc-runtime-db-sqlite/src/snapshot_read.rs:87:        work: impl FnOnce(&mut dyn SqlReader) -> Result<T, StorageError> + Send + 'static,
+sc-runtime-db-sqlite/src/snapshot_read.rs:88:    ) -> Result<T, StorageError>
+sc-runtime-db-sqlite/src/snapshot_read.rs:129:    fn query_only(r: &mut dyn SqlReader) -> Result<Vec<Vec<V>>, StorageError> {
+sc-runtime-db-sqlite/src/snapshot_read.rs:133:    fn count(read: &mut dyn SqlReader) -> Result<i64, StorageError> {
+sc-runtime-db-sqlite/src/snapshot_read.rs:204:        async fn pick(db: &SharedDb) -> Result<Vec<Vec<V>>, StorageError> {
+sc-runtime-db-sqlite/src/snapshot_read.rs:233:                    Err::<(), _>(StorageError::invalid("closure refused"))
+sc-runtime-db-sqlite/src/snapshot_read.rs:237:            assert_eq!(error.code(), "STO.INVALID");
+sc-runtime-db-sqlite/src/snapshot_read.rs:253:        assert_eq!(error.code(), "STO.INVALID");
+sc-runtime-db-sqlite/src/snapshot_read.rs:303:                assert_eq!(refused.code(), "STO.INVALID");
+sc-runtime-db-sqlite/src/snapshot_read.rs:306:                assert_eq!(begin.code(), "STO.INVALID");
+sc-runtime-db-sqlite/src/snapshot_read.rs:334:                assert_eq!(error.code(), "STO.INVALID", "{sql}");
+sc-runtime-db-sqlite/src/snapshot_read.rs:350:            .read_snapshot(D, |r| -> Result<(), StorageError> {
+sc-runtime-db-sqlite/src/snapshot_read.rs:355:        assert_eq!(error.kind(), sc_storage::StorageErrorKind::Unavailable);
+sc-runtime-db-sqlite/src/test_rows.rs:3:use sc_storage::{StorageError, StorageRow, StorageValue as V};
+sc-runtime-db-sqlite/src/test_rows.rs:16:    fn encode(&self) -> Result<Vec<V>, StorageError> {
+sc-runtime-db-sqlite/src/test_rows.rs:24:    fn decode(values: Vec<V>) -> Result<Self, StorageError> {
+sc-runtime-db-sqlite/src/test_rows.rs:30:                    _ => return Err(StorageError::invalid("label")),
+sc-runtime-db-sqlite/src/test_rows.rs:39:            _ => Err(StorageError::invalid("scalar row")),
+sc-runtime-db-sqlite/src/test_rows.rs:53:    fn encode(&self) -> Result<Vec<V>, StorageError> {
+sc-runtime-db-sqlite/src/test_rows.rs:60:    fn decode(values: Vec<V>) -> Result<Self, StorageError> {
+sc-runtime-db-sqlite/src/test_rows.rs:63:            _ => Err(StorageError::invalid("composite row")),
+sc-runtime-db-sqlite/src/test_rows.rs:86:pub(crate) fn open(path: impl AsRef<std::path::Path>) -> Result<crate::SharedDb, StorageError> {
+sc-runtime-db-sqlite/src/shared_db_reader_lanes.rs:13:use sc_storage::StorageError;
+sc-runtime-db-sqlite/src/shared_db_reader_lanes.rs:37:    ) -> Result<Self, StorageError> {
+sc-runtime-db-sqlite/src/shared_db_reader_lanes.rs:44:    ) -> Result<Self, StorageError> {
+sc-runtime-db-sqlite/src/shared_db_reader_lanes.rs:62:    ) -> Result<Self, StorageError> {
+sc-runtime-db-sqlite/src/shared_db_reader_lanes.rs:66:                sc_storage::StorageError::invalid(format!(
+sc-runtime-db-sqlite/src/shared_db_reader_lanes.rs:84:    ) -> Result<Self, StorageError> {
+sc-runtime-db-sqlite/src/shared_db_reader_lanes.rs:114:) -> Result<Connection, StorageError> {
+sc-runtime-db-sqlite/src/reader_pool.rs:29:use sc_storage::StorageError;
+sc-runtime-db-sqlite/src/reader_pool.rs:77:    pub(crate) fn validate(self) -> Result<(), StorageError> {
+sc-runtime-db-sqlite/src/reader_pool.rs:319:    ) -> Result<Self, StorageError> {
+sc-runtime-db-sqlite/src/reader_pool.rs:328:    ) -> Result<Self, StorageError> {
+sc-runtime-db-sqlite/src/reader_pool.rs:332:            return Err(sc_storage::StorageError::invalid(format!(
+sc-runtime-db-sqlite/src/reader_pool.rs:596:    fn spawn_worker(self: &Arc<Self>, id: usize) -> Result<(), StorageError> {
+sc-runtime-db-sqlite/src/reader_pool.rs:605:                sc_storage::StorageErrorKind::Closed,
+sc-runtime-db-sqlite/src/reader_pool.rs:658:                    sc_storage::StorageErrorKind::Unavailable,
+sc-runtime-db-sqlite/src/reader_pool.rs:1104:            sc_storage::StorageError::from(error).kind(),
+sc-runtime-db-sqlite/src/reader_pool.rs:1105:            sc_storage::StorageErrorKind::Closed
+sc-runtime-db-sqlite/src/reader_pool.rs:1138:        use sc_storage::StorageErrorKind;
+sc-runtime-db-sqlite/src/reader_pool.rs:1184:        assert_eq!(error.kind(), StorageErrorKind::Timeout);
+sc-runtime-db-sqlite/src/reader_pool.rs:1185:        assert_eq!(error.code(), crate::constants::CODE_DEADLINE_EXCEEDED);
+sc-runtime-db-sqlite/src/reader_pool.rs:1186:        assert!(!error.retryable());
+sc-runtime-db-sqlite/src/shared_db_support.rs:3:use sc_storage::StorageError;
+sc-runtime-db-sqlite/src/shared_db_support.rs:62:pub(crate) fn sqlite_open_error(target: &SharedDbTarget, source: RusqliteError) -> StorageError {
+sc-runtime-db-sqlite/src/shared_db_support.rs:75:) -> StorageError {
+sc-runtime-db-sqlite/src/shared_db_support.rs:84:) -> StorageError {
+sc-runtime-db-sqlite/src/copied/observability.rs:9:    fn emit(&self, _event: SqliteObservabilityEvent) -> Result<(), StorageError> {
+sc-runtime-db-sqlite/src/copied/observability.rs:26:    fn emit(&self, event: SqliteObservabilityEvent) -> Result<(), StorageError>;
+sc-runtime-db-sqlite/src/reply.rs:2:use sc_storage::StorageError;
+sc-runtime-db-sqlite/src/reply.rs:10:    Async(tokio::sync::oneshot::Sender<Result<T, StorageError>>),
+sc-runtime-db-sqlite/src/reply.rs:12:    Blocking(std::sync::mpsc::SyncSender<Result<T, StorageError>>),
+sc-runtime-db-sqlite/src/reply.rs:32:    pub(crate) fn completion(self, result: Result<T, StorageError>) -> Completion
+sc-runtime-db-sqlite/src/reply.rs:43:    pub(crate) fn send(self, result: Result<T, StorageError>) {
+sc-runtime-db-sqlite/src/read_lane_error.rs:3:use sc_storage::StorageError;
+sc-runtime-db-sqlite/src/read_lane_error.rs:7:pub(crate) enum ReadLaneError {
+sc-runtime-db-sqlite/src/read_lane_error.rs:24:impl fmt::Display for ReadLaneError {
+sc-runtime-db-sqlite/src/read_lane_error.rs:47:impl std::error::Error for ReadLaneError {}
+sc-runtime-db-sqlite/src/read_lane_error.rs:49:impl From<ReadLaneError> for StorageError {
+sc-runtime-db-sqlite/src/read_lane_error.rs:52:        use sc_storage::StorageErrorKind as K;
+sc-runtime-db-sqlite/src/read_lane_error.rs:71:        StorageError::new(
+sc-runtime-db-sqlite/src/copied/writer_batch.rs:6:) -> Result<WriteOpResult, StorageError> {
+sc-runtime-db-sqlite/src/copied/writer_batch.rs:46:fn copy_error(target: &SharedDbTarget, error: &StorageError) -> StorageError {
+sc-runtime-db-sqlite/src/transaction/bridge.rs:8:use sc_storage::{StorageError, StorageErrorKind};
+sc-runtime-db-sqlite/src/transaction/bridge.rs:46:    pub(crate) fn ingress(database: &SharedDb) -> Result<&mpsc::Sender<Begin>, StorageError> {
+sc-runtime-db-sqlite/src/transaction/bridge.rs:53:                    StorageErrorKind::Other,
+sc-runtime-db-sqlite/src/transaction/bridge.rs:139:    pub(crate) fn open_blocking(db: &SharedDb) -> Result<Self, StorageError> {
+sc-runtime-db-sqlite/src/transaction/bridge.rs:145:                StorageErrorKind::Other,
+sc-runtime-db-sqlite/src/transaction/bridge.rs:160:    ) -> Result<T, StorageError> {
+sc-runtime-db-sqlite/src/transaction/bridge.rs:174:    ) -> Result<super::Terminal, StorageError> {
+sc-runtime-db-sqlite/src/transaction/bridge.rs:193:fn receive<T>(receiver: std_mpsc::Receiver<T>) -> Result<T, StorageError> {
+sc-runtime-db-sqlite/src/transaction/bridge.rs:202:fn send<T>(sender: &tokio::sync::mpsc::Sender<T>, mut message: T) -> Result<(), StorageError> {
+sc-runtime-db-sqlite/src/transaction/bridge.rs:219:fn deadline() -> StorageError {
+sc-runtime-db-sqlite/src/transaction/bridge.rs:221:        StorageErrorKind::Timeout,
+sc-runtime-db-sqlite/src/transaction/bridge.rs:240:        assert_eq!(error.code(), "DBSQ.BLOCKING_CONTEXT");
+sc-runtime-db-sqlite/src/transaction/bridge.rs:241:        assert!(error.recovery().contains("separate native caller thread"));
+sc-runtime-db-sqlite/src/transaction/bridge.rs:242:        assert!(!error.recovery().contains("source error"));
+sc-runtime-db-sqlite/src/transaction/bridge.rs:289:                assert_eq!(result.unwrap_err().code(), crate::constants::CODE_COMMIT);
+sc-runtime-db-sqlite/src/copied/shared_db.rs:8:) -> Result<Connection, StorageError> {
+sc-runtime-db-sqlite/src/copied/shared_db.rs:33:) -> Result<(), StorageError> {
+sc-runtime-db-sqlite/src/writer/shutdown_support.rs:9:use sc_storage::StorageError;
+sc-runtime-db-sqlite/src/writer/shutdown_support.rs:13:pub(super) fn writer_channel_closed_error() -> StorageError {
+sc-runtime-db-sqlite/src/writer/shutdown_support.rs:15:        sc_storage::StorageErrorKind::Closed,
+sc-runtime-db-sqlite/src/writer/shutdown_support.rs:20:pub(super) fn writer_queue_timeout_error(deadline: Duration) -> StorageError {
+sc-runtime-db-sqlite/src/writer/shutdown_support.rs:22:        sc_storage::StorageErrorKind::Timeout,
+sc-runtime-db-sqlite/src/writer/shutdown_support.rs:27:pub(super) fn writer_reply_timeout_error(deadline: Duration) -> StorageError {
+sc-runtime-db-sqlite/src/writer/shutdown_support.rs:29:        sc_storage::StorageErrorKind::Timeout,
+sc-runtime-db-sqlite/src/writer/shutdown_support.rs:73:            Some(error.code()),
+sc-runtime-db-sqlite/src/copied/writer_mod.rs:111:    error: StorageError,
+sc-runtime-db-sqlite/src/copied/writer_mod.rs:112:) -> StorageError {
+sc-runtime-db-sqlite/src/copied/writer_mod.rs:117:        Some(error.code()),
+sc-runtime-db-sqlite/src/copied/reader_config.rs:21:    pub(crate) fn validate(self) -> Result<(), StorageError> {
+sc-runtime-db-sqlite/src/copied/reader_config.rs:29:) -> Result<(), StorageError> {
+sc-runtime-db-sqlite/src/copied/reader_config.rs:38:        return Err(StorageError::validation(format!(
+sc-runtime-db-sqlite/src/writer/batch.rs:98:    let mut replies: Vec<(ReplyTx, Result<WriteOpResult, StorageError>)> =
+sc-runtime-db-sqlite/src/writer/batch.rs:106:                    sc_storage::StorageErrorKind::Other,
+sc-runtime-db-sqlite/src/writer/batch.rs:136:    replies: Vec<(ReplyTx, Result<WriteOpResult, StorageError>)>,
+sc-runtime-db-sqlite/src/writer/batch.rs:138:    cause: StorageError,
+sc-runtime-db-sqlite/src/writer/batch.rs:144:        sc_storage::StorageErrorKind::Other,
+sc-runtime-db-sqlite/src/writer/batch.rs:155:    result: Result<WriteOpResult, StorageError>,
+sc-runtime-db-sqlite/src/writer/batch.rs:156:    commit_error: Option<&StorageError>,
+sc-runtime-db-sqlite/src/writer/batch.rs:157:) -> Result<WriteOpResult, StorageError> {
+sc-runtime-db-sqlite/src/writer/batch.rs:171:) -> (ReplyTx, Result<WriteOpResult, StorageError>) {
+sc-runtime-db-sqlite/src/writer/batch.rs:195:    result: std::thread::Result<Result<WriteOpResult, StorageError>>,
+sc-runtime-db-sqlite/src/writer/batch.rs:196:) -> Result<WriteOpResult, StorageError> {
+sc-runtime-db-sqlite/src/writer/tests/path.rs:7:    tokio::sync::oneshot::Receiver<Result<u64, StorageError>>,
+sc-runtime-db-sqlite/src/writer/tests/path.rs:39:        two.blocking_recv().unwrap().unwrap_err().kind(),
+sc-runtime-db-sqlite/src/writer/tests/path.rs:40:        sc_storage::StorageErrorKind::Constraint
+sc-runtime-db-sqlite/src/writer/tests/path.rs:63:        assert_eq!(error.kind(), sc_storage::StorageErrorKind::Constraint);
+sc-runtime-db-sqlite/src/writer/tests/path.rs:64:        assert_eq!(error.code(), crate::constants::CODE_SQLITE);
+sc-runtime-db-sqlite/src/writer/tests/path.rs:65:        assert!(!error.retryable());
+sc-runtime-db-sqlite/src/writer/tests/path.rs:155:    assert_eq!(error.kind(), sc_storage::StorageErrorKind::Unavailable);
+sc-runtime-db-sqlite/src/writer/tests/path.rs:156:    assert_eq!(error.code(), crate::constants::CODE_SQLITE);
+sc-runtime-db-sqlite/src/writer/tests/path.rs:157:    assert!(!error.retryable());
+sc-runtime-db-sqlite/src/writer/tests/path.rs:188:    assert_eq!(error.kind(), sc_storage::StorageErrorKind::Timeout);
+sc-runtime-db-sqlite/src/writer/tests/path.rs:189:    assert_eq!(error.code(), crate::constants::CODE_DEADLINE_EXCEEDED);
+sc-runtime-db-sqlite/src/writer/tests/path.rs:190:    assert!(!error.retryable());
+sc-runtime-db-sqlite/src/writer/tests/path.rs:195:    Async(tokio::sync::oneshot::Receiver<Result<u64, StorageError>>),
+sc-runtime-db-sqlite/src/writer/tests/path.rs:197:    Sync(mpsc::Receiver<Result<u64, StorageError>>),
+sc-runtime-db-sqlite/src/writer/tests/path.rs:200:    fn result(self) -> Result<u64, StorageError> {
+sc-runtime-db-sqlite/src/writer/tests/path.rs:256:            assert!(!error.retryable());
+sc-runtime-db-sqlite/src/writer/tests/path.rs:257:            assert_eq!(error.code(), crate::constants::CODE_SQLITE);
+sc-runtime-db-sqlite/src/writer/tests/path.rs:259:                assert_eq!(error.kind(), sc_storage::StorageErrorKind::Constraint);
+sc-runtime-db-sqlite/src/writer/tests/path.rs:269:                assert_eq!(error.kind(), sc_storage::StorageErrorKind::Other);
+sc-runtime-db-sqlite/src/writer/tests/path.rs:273:                    .downcast_ref::<StorageError>()
+sc-runtime-db-sqlite/src/writer/tests/path.rs:275:                assert_eq!(cause.kind(), sc_storage::StorageErrorKind::Constraint);
+sc-runtime-db-sqlite/src/writer/ops.rs:8:use sc_storage::{Filter, StorageError, StorageErrorKind, StorageRow, StorageValue};
+sc-runtime-db-sqlite/src/writer/ops.rs:57:    pub(crate) fn write<T: StorageRow>(value: &T) -> Result<Self, StorageError> {
+sc-runtime-db-sqlite/src/writer/ops.rs:63:    pub(crate) fn delete<T: StorageRow>(key: &[StorageValue]) -> Result<Self, StorageError> {
+sc-runtime-db-sqlite/src/writer/ops.rs:70:    pub(crate) fn execute(&self, connection: &Connection) -> Result<u64, StorageError> {
+sc-runtime-db-sqlite/src/writer/ops.rs:129:    pub(crate) validate: fn(ReadOutput) -> Result<ReadOutput, StorageError>,
+sc-runtime-db-sqlite/src/writer/ops.rs:145:    ) -> Result<Self, StorageError> {
+sc-runtime-db-sqlite/src/writer/ops.rs:153:    pub(crate) fn execute(&self, conn: &Connection) -> Result<ReadOutput, StorageError> {
+sc-runtime-db-sqlite/src/writer/ops.rs:161:                StorageError::invalid(
+sc-runtime-db-sqlite/src/writer/ops.rs:170:            return Err(StorageError::invalid(
+sc-runtime-db-sqlite/src/writer/ops.rs:219:) -> Result<WriteOpResult, StorageError> {
+sc-runtime-db-sqlite/src/writer/ops.rs:222:        return Err(StorageError::new(
+sc-runtime-db-sqlite/src/writer/ops.rs:223:            StorageErrorKind::Constraint,
+sc-runtime-db-sqlite/src/writer/ops.rs:237:) -> Result<u64, StorageError> {
+sc-runtime-db-sqlite/src/writer/ops.rs:254:            return Err(StorageError::new(
+sc-runtime-db-sqlite/src/writer/ops.rs:255:                StorageErrorKind::Constraint,
+sc-runtime-db-sqlite/src/writer/ops.rs:283:        assert_eq!(error.kind(), sc_storage::StorageErrorKind::Other);
+sc-runtime-db-sqlite/src/writer/ops.rs:284:        assert_eq!(error.code(), "STO.INVALID");
+sc-runtime-db-sqlite/src/writer/ops.rs:285:        assert!(!error.retryable());
+sc-runtime-db-sqlite/src/ports/mod.rs:7:use sc_storage::StorageErrorKind as K;
+sc-runtime-db-sqlite/src/ports/mod.rs:8:use sc_storage::{Dir, Filter, Op, Query, StorageError as E, StorageRow, StorageValue as V};
+sc-runtime-db-sqlite/src/ports/lock_tests.rs:2:use sc_storage::{StorageError as E, StorageErrorKind as K};
+sc-runtime-db-sqlite/src/ports/lock_tests.rs:21:    assert_eq!(error.kind(), K::Timeout);
+sc-runtime-db-sqlite/src/ports/lock_tests.rs:22:    assert!(!error.retryable());
+sc-runtime-db-sqlite/src/ports/sync.rs:43:        assert_eq!(error.code(), "STO.INVALID");
+sc-runtime-db-sqlite/src/ports/sync.rs:53:            assert_eq!(error.kind(), K::Closed);
+sc-runtime-db-sqlite/src/ports/sync.rs:54:            assert_eq!(error.code(), crate::constants::CODE_CHANNEL_CLOSED);
+sc-runtime-db-sqlite/src/ports/async.rs:90:            assert_eq!(error.kind(), K::Closed);
+sc-runtime-db-sqlite/src/ports/async.rs:91:            assert_eq!(error.code(), crate::constants::CODE_CHANNEL_CLOSED);
+sc-runtime-db-sqlite/src/writer/mod.rs:14:use sc_storage::StorageError;
+sc-runtime-db-sqlite/src/writer/mod.rs:58:    pub(crate) fn open(target: &SharedDbTarget) -> Result<Self, StorageError> {
+sc-runtime-db-sqlite/src/writer/mod.rs:70:    Sync(mpsc::SyncSender<Result<WriteOpResult, StorageError>>),
+sc-runtime-db-sqlite/src/writer/mod.rs:72:    Async(tokio::sync::oneshot::Sender<Result<WriteOpResult, StorageError>>),
+sc-runtime-db-sqlite/src/writer/mod.rs:76:    fn send(self, result: Result<WriteOpResult, StorageError>) {
+sc-runtime-db-sqlite/src/writer/mod.rs:111:    pub(crate) fn submit(&self, op: WriteOp) -> Result<WriteOpResult, StorageError> {
+sc-runtime-db-sqlite/src/writer/mod.rs:170:    ) -> Result<Self, StorageError> {
+sc-runtime-db-sqlite/src/writer/mod.rs:194:    ) -> Result<Self, StorageError>
+sc-runtime-db-sqlite/src/writer/mod.rs:201:                sc_storage::StorageErrorKind::Unavailable,
+sc-runtime-db-sqlite/src/writer/mod.rs:210:                Some(error.code()),
+sc-runtime-db-sqlite/src/writer/mod.rs:229:                    sc_storage::StorageErrorKind::Unavailable,
+sc-runtime-db-sqlite/src/writer/mod.rs:238:                    Some(error.code()),
+sc-runtime-db-sqlite/src/writer/mod.rs:254:    pub(crate) async fn submit_async(&self, op: WriteOp) -> Result<WriteOpResult, StorageError> {
+sc-runtime-db-sqlite/src/writer/mod.rs:305:    ) -> StorageError {
+sc-runtime-db-sqlite/src/writer/mod.rs:312:            Some(error.code()),
+sc-runtime-db-sqlite/src/writer/mod.rs:404:        fn emit(&self, event: SqliteObservabilityEvent) -> Result<(), sc_storage::StorageError> {
+sc-runtime-db-sqlite/src/writer/mod.rs:470:        let code = error.code();
+sc-runtime-db-sqlite/src/writer/mod.rs:480:        assert_eq!(returned.code(), code);
+sc-runtime-db-sqlite/src/writer/mod.rs:507:        assert_eq!(error.code(), crate::constants::CODE_OPEN);
+sc-runtime-db-sqlite/src/writer/mod.rs:508:        assert_eq!(error.kind(), sc_storage::StorageErrorKind::Unavailable);
+sc-runtime-db-sqlite/src/writer/mod.rs:509:        assert!(!error.retryable());
+sc-runtime-db-sqlite/src/writer/mod.rs:549:        assert_eq!(error.kind(), sc_storage::StorageErrorKind::Closed);
+sc-runtime-db-sqlite/src/writer/mod.rs:550:        assert_eq!(error.code(), crate::constants::CODE_CHANNEL_CLOSED);
+sc-runtime-db-sqlite/src/writer/mod.rs:551:        assert!(!error.retryable());
+sc-runtime-db-sqlite/src/writer/mod.rs:572:        assert_eq!(error.kind(), sc_storage::StorageErrorKind::Timeout);
+sc-runtime-db-sqlite/src/writer/mod.rs:573:        assert_eq!(error.code(), crate::constants::CODE_DEADLINE_EXCEEDED);
+sc-runtime-db-sqlite/src/writer/mod.rs:574:        assert!(!error.retryable());
+sc-runtime-db-sqlite/src/writer/mod.rs:575:        assert!(error.recovery().contains("may still commit"));
+sc-runtime-db-sqlite/src/writer/mod.rs:576:        assert!(error.recovery().contains("do not retry automatically"));
+sc-runtime-db-sqlite/src/writer/mod.rs:620:        assert_eq!(error.kind(), sc_storage::StorageErrorKind::Timeout);
+sc-runtime-db-sqlite/src/writer/mod.rs:621:        assert_eq!(error.code(), crate::constants::CODE_QUEUE_FULL);
+sc-runtime-db-sqlite/src/writer/mod.rs:622:        assert!(error.retryable());
+sc-runtime-db-sqlite/src/writer/mod.rs:658:        assert_eq!(error.kind(), sc_storage::StorageErrorKind::Constraint);
+sc-runtime-db-sqlite/src/writer/mod.rs:659:        assert_eq!(error.code(), crate::constants::CODE_SQLITE);
+sc-runtime-db-sqlite/src/writer/mod.rs:660:        assert!(!error.retryable());
+sc-runtime-db-sqlite/src/sql/raw_guard.rs:37:    operation: impl FnOnce(&mut Connection) -> Result<T, sc_storage::StorageError>,
+sc-runtime-db-sqlite/src/sql/raw_guard.rs:38:) -> Result<T, sc_storage::StorageError> {
+sc-runtime-db-sqlite/src/sql/raw_guard.rs:64:    use sc_storage::{StorageError, StorageValue as V, conformance::Item};
+sc-runtime-db-sqlite/src/sql/raw_guard.rs:127:            let result: Result<(), StorageError> = Transactional::transaction(&db, |tx| {
+sc-runtime-db-sqlite/src/sql/raw_guard.rs:165:            let result: Result<(), StorageError> = Transactional::transaction(&db, |tx| {
+=== sc-runtime-db-sqlx
+sc-runtime-db-sqlx/tests/mysql.rs:192:    use sc_storage::{StorageError, StorageRow, StorageValue as V, Transactional, Tx};
+sc-runtime-db-sqlx/tests/mysql.rs:198:        fn encode(&self) -> Result<Vec<V>, StorageError> {
+sc-runtime-db-sqlx/tests/mysql.rs:201:        fn decode(values: Vec<V>) -> Result<Self, StorageError> {
+sc-runtime-db-sqlx/tests/mysql.rs:204:                _ => Err(StorageError::new(
+sc-runtime-db-sqlx/tests/mysql.rs:205:                    sc_storage::StorageErrorKind::Other,
+sc-runtime-db-sqlx/tests/pool_deadline.rs:3:use sc_storage::{StorageError, StorageRow, StorageValue};
+sc-runtime-db-sqlx/tests/pool_deadline.rs:13:    fn encode(&self) -> Result<Vec<StorageValue>, StorageError> {
+sc-runtime-db-sqlx/tests/pool_deadline.rs:17:    fn decode(values: Vec<StorageValue>) -> Result<Self, StorageError> {
+sc-runtime-db-sqlx/tests/pool_deadline.rs:20:            _ => Err(StorageError::new(
+sc-runtime-db-sqlx/tests/pool_deadline.rs:21:                sc_storage::StorageErrorKind::Other,
+sc-runtime-db-sqlx/tests/pool_deadline.rs:48:    use sc_storage::{Reader, StorageErrorKind};
+sc-runtime-db-sqlx/tests/pool_deadline.rs:66:    assert_eq!(error.kind(), StorageErrorKind::Timeout);
+sc-runtime-db-sqlx/tests/pool_deadline.rs:67:    assert_eq!(error.code(), "STO.SQLX");
+sc-runtime-db-sqlx/tests/pool_deadline.rs:73:    assert!(error.retryable());
+sc-runtime-db-sqlx/tests/pool_deadline.rs:82:    use sc_storage::{Reader, StorageErrorKind};
+sc-runtime-db-sqlx/tests/pool_deadline.rs:97:    assert_eq!(error.kind(), StorageErrorKind::Timeout);
+sc-runtime-db-sqlx/tests/pool_deadline.rs:98:    assert_eq!(error.code(), "STO.SQLX");
+sc-runtime-db-sqlx/tests/pool_deadline.rs:104:    assert!(error.retryable());
+sc-runtime-db-sqlx/tests/support/cases.rs:38:    use sc_storage::{Reader, StorageError, StorageRow, StorageValue as V, Writer};
+sc-runtime-db-sqlx/tests/support/cases.rs:50:        fn encode(&self) -> Result<Vec<V>, StorageError> {
+sc-runtime-db-sqlx/tests/support/cases.rs:57:        fn decode(values: Vec<V>) -> Result<Self, StorageError> {
+sc-runtime-db-sqlx/tests/support/cases.rs:64:                _ => Err(StorageError::new(
+sc-runtime-db-sqlx/tests/support/cases.rs:65:                    sc_storage::StorageErrorKind::Other,
+sc-runtime-db-sqlx/tests/support/cases.rs:146:    use sc_storage::{Filter, Reader, StorageError, StorageRow, StorageValue as V, Writer};
+sc-runtime-db-sqlx/tests/support/cases.rs:156:        fn encode(&self) -> Result<Vec<V>, StorageError> {
+sc-runtime-db-sqlx/tests/support/cases.rs:160:        fn decode(_: Vec<V>) -> Result<Self, StorageError> {
+sc-runtime-db-sqlx/tests/support/cases.rs:161:            Err(StorageError::invalid("upsert must not decode its input"))
+sc-runtime-db-sqlx/tests/support/cases.rs:193:    use sc_storage::{Reader, StorageError, StorageRow, StorageValue as V, Writer};
+sc-runtime-db-sqlx/tests/support/cases.rs:201:        fn encode(&self) -> Result<Vec<V>, StorageError> {
+sc-runtime-db-sqlx/tests/support/cases.rs:207:        fn decode(values: Vec<V>) -> Result<Self, StorageError> {
+sc-runtime-db-sqlx/tests/support/cases.rs:210:                _ => Err(StorageError::invalid("invalid generated row")),
+sc-runtime-db-sqlx/tests/support/cases.rs:220:        fn encode(&self) -> Result<Vec<V>, StorageError> {
+sc-runtime-db-sqlx/tests/support/cases.rs:223:        fn decode(values: Vec<V>) -> Result<Self, StorageError> {
+sc-runtime-db-sqlx/tests/support/cases.rs:226:                _ => Err(StorageError::invalid("invalid nullable key row")),
+sc-runtime-db-sqlx/tests/support/cases.rs:258:            .code(),
+sc-runtime-db-sqlx/tests/support/cases.rs:265:            .code(),
+sc-runtime-db-sqlx/tests/support/cases.rs:272:            .code(),
+sc-runtime-db-sqlx/tests/support/cases.rs:279:            .code(),
+sc-runtime-db-sqlx/tests/support/cases.rs:353:    use sc_storage::{Filter, Reader, StorageError, StorageValue as V, Transactional, Tx, Writer};
+sc-runtime-db-sqlx/tests/support/cases.rs:360:    let result: Result<(), StorageError> = store
+sc-runtime-db-sqlx/tests/support/cases.rs:368:                Err(StorageError::invalid("abort after mixed writes"))
+sc-runtime-db-sqlx/tests/support/cases.rs:429:        Filter, Reader, SqlReader, SqlWriter, StorageError, StorageErrorKind, StorageValue as V,
+sc-runtime-db-sqlx/tests/support/cases.rs:461:                    return Err(StorageError::new(
+sc-runtime-db-sqlx/tests/support/cases.rs:462:                        StorageErrorKind::Conflict,
+sc-runtime-db-sqlx/src/mysql.rs:5:    Dir, Filter, Op, Query, Reader, StorageError as E, StorageRow, StorageValue as V,
+sc-runtime-db-sqlx/src/mysql.rs:122:                    sc_storage::StorageErrorKind::Other,
+sc-runtime-db-sqlx/src/postgres.rs:5:    Dir, Filter, Op, Query, Reader, StorageError as E, StorageRow, StorageValue as V,
+sc-runtime-db-sqlx/src/postgres.rs:124:                    sc_storage::StorageErrorKind::Other,
+sc-runtime-db-sqlx/src/common.rs:1:use sc_storage::{StorageError as E, StorageErrorKind as K};
+sc-runtime-db-sqlx/src/common.rs:5:        .and_then(|e| e.code())
+sc-runtime-db-sqlx/src/common.rs:39:        assert_eq!(error.kind(), sc_storage::StorageErrorKind::Timeout);
+sc-runtime-db-sqlx/src/common.rs:40:        assert!(error.retryable());
+sc-runtime-db-sqlx/src/common.rs:46:        assert_eq!(error.kind(), sc_storage::StorageErrorKind::Closed);
+sc-runtime-db-sqlx/src/common.rs:47:        assert!(!error.retryable());
+sc-runtime-db-sqlx/src/common.rs:51:    struct CodedError(&'static str);
+sc-runtime-db-sqlx/src/common.rs:53:    impl std::fmt::Display for CodedError {
+sc-runtime-db-sqlx/src/common.rs:59:    impl std::error::Error for CodedError {}
+sc-runtime-db-sqlx/src/common.rs:61:    impl sqlx::error::DatabaseError for CodedError {
+sc-runtime-db-sqlx/src/common.rs:70:        fn kind(&self) -> sqlx::error::ErrorKind {
+sc-runtime-db-sqlx/src/common.rs:71:            sqlx::error::ErrorKind::Other
+sc-runtime-db-sqlx/src/common.rs:92:                error.kind(),
+sc-runtime-db-sqlx/src/common.rs:93:                sc_storage::StorageErrorKind::Unavailable,
+sc-runtime-db-sqlx/src/common.rs:96:            assert!(error.retryable(), "{code}");
+sc-runtime-db-sqlx/src/common.rs:110:                error.kind(),
+sc-runtime-db-sqlx/src/common.rs:111:                sc_storage::StorageErrorKind::Conflict,
+sc-runtime-db-sqlx/src/common.rs:114:            assert!(error.retryable(), "{code}");
+=== monty-invoke
+monty-invoke/src/value.rs:3:use sc_invoke::{ErrorKind, InvokeError};
+monty-invoke/src/value.rs:28:pub(crate) fn into_json(value: ObjectRef<'_>) -> Result<Value, InvokeError> {
+monty-invoke/src/value.rs:29:    let invalid = || super::error(ErrorKind::BadOutput { item: 0 }, "Monty value is not JSON");
+monty-invoke/src/engine.rs:7:use sc_invoke::{Env, ErrorKind, InvokeError, Job, Output};
+monty-invoke/src/engine.rs:19:pub(super) fn deadline_at(started: Instant, timeout: Duration) -> Result<Instant, InvokeError> {
+monty-invoke/src/engine.rs:24:fn validate_timeout(timeout: Duration) -> Result<(), InvokeError> {
+monty-invoke/src/engine.rs:27:            ErrorKind::InvalidSpec,
+monty-invoke/src/engine.rs:61:    ) -> Result<Value, InvokeError> {
+monty-invoke/src/engine.rs:77:            () = cancel.cancelled() => Err(error(ErrorKind::Cancelled, "Monty invocation cancelled")),
+monty-invoke/src/engine.rs:79:                reply.map_err(|_| error(ErrorKind::TimedOut, "Monty invocation timed out"))?
+monty-invoke/src/engine.rs:95:    ) -> Result<Output, InvokeError> {
+monty-invoke/src/engine.rs:99:                ErrorKind::InvalidSpec,
+monty-invoke/src/engine.rs:111:    ) -> Result<Step, InvokeError> {
+monty-invoke/src/engine.rs:123:    ) -> Result<Step, InvokeError> {
+monty-invoke/src/engine.rs:136:    ) -> Result<Step, InvokeError> {
+monty-invoke/src/engine.rs:161:    ) -> Result<RunProgress, InvokeError> {
+monty-invoke/src/engine.rs:177:    ) -> Result<Step, InvokeError> {
+monty-invoke/src/engine.rs:183:                    ErrorKind::Panicked,
+monty-invoke/src/engine.rs:213:                        ErrorKind::InvalidSpec,
+monty-invoke/src/engine.rs:223:                        ErrorKind::InvalidSpec,
+monty-invoke/src/engine.rs:235:    ) -> Result<RunProgress, InvokeError> {
+monty-invoke/src/engine.rs:241:    fn host(&self, call: &FunctionCall) -> Result<(&Host, Value), InvokeError> {
+monty-invoke/src/engine.rs:244:                ErrorKind::InvalidSpec,
+monty-invoke/src/engine.rs:250:                ErrorKind::InvalidSpec,
+monty-invoke/src/engine.rs:262:) -> Result<(), InvokeError> {
+monty-invoke/src/engine.rs:264:        Err(error(ErrorKind::Cancelled, "Monty invocation cancelled"))
+monty-invoke/src/engine.rs:266:        Err(error(ErrorKind::TimedOut, "Monty invocation timed out"))
+monty-invoke/src/engine.rs:271:fn exception(exception: MontyException, now: Instant, deadline: Instant) -> InvokeError {
+monty-invoke/src/engine.rs:273:        ErrorKind::TimedOut
+monty-invoke/src/engine.rs:275:        ErrorKind::Panicked
+monty-invoke/src/engine.rs:279:fn environment(call: &OsFunctionCall, env: &Env) -> Result<MontyObject, InvokeError> {
+monty-invoke/src/engine.rs:292:            ErrorKind::InvalidSpec,
+monty-invoke/src/engine.rs:298:fn output(result: MontyObject) -> Result<Value, InvokeError> {
+monty-invoke/src/engine.rs:307:pub(crate) fn rows(value: Value) -> Result<Output, InvokeError> {
+monty-invoke/src/engine.rs:316:fn bad(item: usize, message: &str) -> InvokeError {
+monty-invoke/src/engine.rs:317:    error(ErrorKind::BadOutput { item }, message)
+monty-invoke/src/engine.rs:319:fn protected<T>(f: impl FnOnce() -> Result<T, InvokeError>) -> Result<T, InvokeError> {
+monty-invoke/src/engine.rs:329:                ErrorKind::Panicked,
+monty-invoke/src/engine.rs:361:        assert_eq!(failure.kind, ErrorKind::TimedOut);
+monty-invoke/src/engine.rs:387:            (before, ErrorKind::Panicked),
+monty-invoke/src/engine.rs:388:            (deadline, ErrorKind::TimedOut),
+monty-invoke/src/engine.rs:389:            (deadline + Duration::from_nanos(1), ErrorKind::TimedOut),
+monty-invoke/src/engine.rs:400:            ErrorKind::Panicked
+monty-invoke/src/engine.rs:406:        assert_eq!(error.kind, ErrorKind::Panicked);
+monty-invoke/src/engine.rs:421:                ErrorKind::TimedOut
+monty-invoke/src/engine.rs:428:                ErrorKind::Cancelled
+monty-invoke/src/lib.rs:4:pub use sc_invoke::{Env, ErrorKind, InvokeError, Invoker, Job, JobKind, Output};
+monty-invoke/src/lib.rs:31:pub type HostFn = Arc<dyn Fn(&HostCtx<'_>, Value) -> Result<Value, InvokeError> + Send + Sync>;
+monty-invoke/src/lib.rs:33:pub type HostFuture<'a> = Pin<Box<dyn Future<Output = Result<Value, InvokeError>> + Send + 'a>>;
+monty-invoke/src/lib.rs:67:    pub fn with_host_fn(self, name: &str, f: HostFn) -> Result<Self, InvokeError> {
+monty-invoke/src/lib.rs:73:    pub fn with_async_host_fn<F>(self, name: &str, f: F) -> Result<Self, InvokeError>
+monty-invoke/src/lib.rs:79:    fn register(mut self, name: &str, f: Host) -> Result<Self, InvokeError> {
+monty-invoke/src/lib.rs:81:            .ok_or_else(|| error(ErrorKind::InvalidSpec, "invocation is still running"))?;
+monty-invoke/src/lib.rs:91:                ErrorKind::InvalidSpec,
+monty-invoke/src/lib.rs:101:    fn compiled(&self, source: &str) -> Result<MontyRun, InvokeError> {
+monty-invoke/src/lib.rs:119:            .map_err(|message| error(ErrorKind::Panicked, message))
+monty-invoke/src/lib.rs:122:fn source(spec: &Value) -> Result<&str, InvokeError> {
+monty-invoke/src/lib.rs:128:                ErrorKind::InvalidSpec,
+monty-invoke/src/lib.rs:133:fn error(kind: ErrorKind, message: impl Into<String>) -> InvokeError {
+monty-invoke/src/lib.rs:140:    InvokeError { kind, message }
+monty-invoke/src/tests.rs:28:) -> Result<sc_invoke::Output, InvokeError> {
+monty-invoke/src/tests.rs:51:            ErrorKind::InvalidSpec
+monty-invoke/src/tests.rs:69:        ErrorKind::BadOutput { item: 0 }
+monty-invoke/src/tests.rs:73:        ErrorKind::BadOutput { item: 2 }
+monty-invoke/src/tests.rs:76:    assert_eq!(error.kind, ErrorKind::Panicked);
+monty-invoke/src/tests.rs:103:        ErrorKind::BadOutput { item: 0 }
+monty-invoke/src/tests.rs:107:        ErrorKind::BadOutput { item: 0 }
+monty-invoke/src/tests.rs:116:        ErrorKind::BadOutput { item: 0 }
+monty-invoke/src/tests.rs:141:        assert_eq!(error.kind, ErrorKind::Panicked, "{source}");
+monty-invoke/src/tests.rs:157:        ErrorKind::BadOutput { item: 0 }
+monty-invoke/src/tests.rs:162:        ErrorKind::BadOutput { item: 0 }
+monty-invoke/src/tests.rs:208:    assert_eq!(error.kind, ErrorKind::InvalidSpec);
+monty-invoke/src/tests.rs:214:        ErrorKind::InvalidSpec
+monty-invoke/src/tests.rs:302:    assert_eq!(error.kind, ErrorKind::Cancelled);
+monty-invoke/src/tests.rs:320:    assert_eq!(error.kind, ErrorKind::TimedOut);
+monty-invoke/src/tests.rs:331:    assert_eq!(error.kind, ErrorKind::InvalidSpec);
+monty-invoke/src/tests.rs:351:    assert_eq!(error.kind, ErrorKind::TimedOut);
+monty-invoke/src/tests.rs:359:        assert_eq!(error.kind, ErrorKind::InvalidSpec);
+monty-invoke/src/tests.rs:404:    assert_eq!(error.kind, ErrorKind::Panicked);
+monty-invoke/src/tests.rs:436:    assert_eq!(invoker.kind().as_str(), "monty");
+monty-invoke/src/tests.rs:520:    assert_eq!(failure.kind, ErrorKind::Cancelled);
+monty-invoke/src/tests.rs:540:    assert_eq!(failure.kind, ErrorKind::Panicked);
+monty-invoke/src/tests.rs:573:    assert_eq!(invocation.await.unwrap_err().kind, ErrorKind::TimedOut);
+monty-invoke/src/async/mod.rs:3:use sc_invoke::{Env, ErrorKind, InvokeError, Invoker, Job, JobKind, Output};
+monty-invoke/src/async/mod.rs:14:    fn validate(&self, spec: &Value) -> Result<(), InvokeError> {
+monty-invoke/src/async/mod.rs:18:            .map_err(|failure| crate::error(ErrorKind::InvalidSpec, failure.message))
+monty-invoke/src/async/mod.rs:26:    ) -> Result<Output, InvokeError> {
+monty-invoke/src/async/mod.rs:44:    ) -> Result<Value, InvokeError> {
+monty-invoke/src/async/mod.rs:55:    ) -> Result<Value, InvokeError> {
+monty-invoke/src/async/mod.rs:79:) -> Result<T, InvokeError> {
+monty-invoke/src/async/mod.rs:82:        .map_err(|error| crate::error(ErrorKind::Panicked, format!("runtime panic: {error}")))
+=== sc-script
+sc-script/tests/monty_runner.rs:36:                Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
+sc-script/src/error.rs:4:pub enum ScriptError {
+sc-script/src/monty.rs:4:use monty_invoke::{Env, ErrorKind, InvokeError, Invoker, Job, MontyInvoker};
+sc-script/src/monty.rs:121:            kind: self.invoker.kind(),
+sc-script/src/monty.rs:139:            ErrorKind::Cancelled if self.closed.is_cancelled() => ScriptError::ShutDown,
+sc-script/src/monty.rs:145:fn script_error(error: InvokeError) -> ScriptError {
+sc-script/src/monty.rs:147:        ErrorKind::TimedOut => ScriptError::Timeout,
+sc-script/src/monty.rs:148:        ErrorKind::Cancelled => ScriptError::Cancelled,
+sc-script/src/monty.rs:158:    use monty_invoke::InvokeError;
+sc-script/src/monty.rs:190:                    std::future::pending::<Result<Value, InvokeError>>().await
+sc-script/src/python/mod.rs:39:    pub fn new(threads: NonZeroUsize, connect: Option<Py<PyAny>>) -> Result<Self, ScriptError> {
+=== sc-config
+sc-config/tests/write.rs:98:        assert_eq!(error.code(), "CFG.WRITE");
+sc-config/tests/write.rs:147:    assert_eq!(error.code(), "CFG.WRITE");
+sc-config/tests/write.rs:152:    assert_eq!(error.code(), "CFG.WRITE");
+sc-config/tests/standard.rs:224:    assert_eq!(error.code(), "CFG.UNKNOWN_KEY");
+sc-config/tests/errors.rs:70:        assert_eq!(error.code(), "CFG.READ", "{name}: {error}");
+sc-config/tests/errors.rs:80:        assert_eq!(error.code(), "CFG.READ", "{name}: {error}");
+sc-config/tests/errors.rs:179:    assert_eq!(missing.code(), "CFG.MISSING_DEFAULT");
+sc-config/tests/errors.rs:184:    assert_eq!(read.code(), "CFG.READ");
+sc-config/tests/errors.rs:191:    assert_eq!(parse.code(), "CFG.PARSE");
+sc-config/tests/errors.rs:196:    assert_eq!(over.code(), "CFG.OVERRIDE");
+sc-config/tests/errors.rs:202:    assert_eq!(typed.code(), "CFG.DESERIALIZE");
+sc-config/tests/errors.rs:207:    assert_eq!(name.code(), "APP.INVALID_NAME");
+sc-config/tests/errors.rs:208:    assert!(!name.recovery().is_empty());
+sc-config/tests/key_paths.rs:44:        assert_eq!(error.code(), "CFG.OVERRIDE");
+sc-config/tests/key_paths.rs:45:        assert!(error.recovery().contains("64"));
+sc-config/tests/layers.rs:99:    assert_eq!(error.code(), "CFG.SOURCE");
+sc-config/tests/formats.rs:29:    assert_eq!(error.code(), "CFG.PARSE", "{error}");
+sc-config/tests/formats.rs:86:            assert_eq!(error.code(), "CFG.UNSUPPORTED_FORMAT");
+sc-config/tests/formats.rs:391:        assert_eq!(error.code(), "CFG.AMBIGUOUS_FILE");
+sc-config/tests/formats.rs:556:    assert_eq!(error.code(), "CFG.PARSE");
+sc-config/tests/support/mod.rs:53:pub fn load_value(dir: &Path, app: &str, pairs: &[(&str, &str)]) -> Result<Value, ConfigError> {
+sc-config/tests/app_name.rs:37:        assert_eq!(error.code(), vectors.code);
+sc-config/tests/app_name.rs:38:        assert_eq!(error.code(), "APP.INVALID_NAME");
+sc-config/tests/environment.rs:226:    assert_eq!(error.code(), "CFG.NON_UNICODE");
+sc-config/tests/environment.rs:238:    assert_eq!(value_error.code(), "CFG.NON_UNICODE");
+sc-config/tests/sources.rs:35:    assert_eq!(error.code(), "CFG.READ");
+sc-config/tests/sources.rs:54:    assert_eq!(error.code(), "CFG.UNKNOWN_KEY");
+sc-config/tests/sources.rs:71:    assert_eq!(error.code(), "CFG.UNKNOWN_KEY");
+sc-config/tests/sources.rs:148:    assert_eq!(failed.code(), "CFG.SOURCE");
+sc-config/src/error.rs:14:pub enum ConfigError {
+sc-config/src/error.rs:233:impl fmt::Display for ConfigError {
+sc-config/src/error.rs:235:        write!(formatter, "{}: ", self.code())?;
+sc-config/src/error.rs:237:        write!(formatter, "; {}", self.recovery())
+sc-config/src/error.rs:241:impl std::error::Error for ConfigError {
+sc-config/src/error.rs:269:                .recovery()
+sc-config/src/error.rs:289:                format!("{}: {}; {}", error.code(), error.cause(), error.recovery()),
+sc-config/src/standard.rs:289:    pub fn resolve(self) -> Result<Resolved, ConfigError> {
+sc-config/src/standard.rs:299:    pub fn load<T: DeserializeOwned>(self) -> Result<T, ConfigError> {
+sc-config/src/load.rs:95:pub fn load<T: DeserializeOwned>(app: AppName) -> Result<T, ConfigError> {
+sc-config/src/layers.rs:92:    pub fn deserialize<T: DeserializeOwned>(self) -> Result<T, ConfigError> {
+sc-config/src/layers.rs:154:    pub fn resolve(&self) -> Result<Resolved, ConfigError> {
+sc-config/src/layers.rs:187:    pub fn load<T: DeserializeOwned>(&self) -> Result<T, ConfigError> {
+sc-config/src/write.rs:23:pub fn write_file(path: &Path, value: &Value) -> Result<(), ConfigError> {
+sc-config/src/write.rs:39:        Err(error) if error.kind() == io::ErrorKind::NotFound => None,
+sc-config/src/write.rs:69:            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+sc-config/src/write.rs:76:        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(path.to_owned()),
+sc-config/src/write.rs:87:            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => continue,
+sc-config/src/write.rs:109:        assert_eq!(error.code(), "CFG.WRITE");
+sc-config/src/sources.rs:74:                    std::io::ErrorKind::InvalidInput,
+sc-config/src/sources.rs:81:            Err(source) if source.kind() == std::io::ErrorKind::NotFound && self.optional => {
+sc-config/src/sources.rs:84:            Err(source) if source.kind() == std::io::ErrorKind::NotFound => {
+sc-config/src/app_name.rs:32:    pub fn new(name: &str) -> Result<Self, ConfigError> {
+=== sc-config-py
+sc-config-py/src/lib.rs:45:        "code": error.code(), "message": error.to_string(), "recovery": error.recovery()
+sc-config-py/src/lib.rs:185:pub fn python_module(module: &Bound<'_, PyModule>) -> PyResult<()> {

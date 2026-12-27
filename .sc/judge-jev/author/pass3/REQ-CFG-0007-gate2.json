@@ -1,0 +1,425 @@
+{
+  "data": {
+    "band": {
+      "lower": 0.55,
+      "upper": 0.65
+    },
+    "failed": 1,
+    "passed": 0,
+    "records": [
+      {
+        "answers": [
+          {
+            "asked": 1,
+            "borderline": false,
+            "choice": "yes",
+            "confidences": [
+              0.98
+            ],
+            "criterion": "Yes, by a test, a command run, or reading files.",
+            "gating": true,
+            "median": 0.98,
+            "question": "checkable",
+            "runner_up": {
+              "choice": "needs a measure",
+              "criterion": "A check exists only once a measure is stated.",
+              "probability": 0.01
+            },
+            "runs": [
+              {
+                "choice": "yes",
+                "confidence": 0.98,
+                "criterion": "Yes, by a test, a command run, or reading files.",
+                "runner_up": {
+                  "choice": "needs a measure",
+                  "criterion": "A check exists only once a measure is stated.",
+                  "probability": 0.01
+                }
+              }
+            ],
+            "statement": 1
+          },
+          {
+            "asked": 1,
+            "borderline": false,
+            "choice": "1",
+            "confidences": [
+              0.35
+            ],
+            "criterion": "One duty, including the required parts, content, sources and conditions of a single output or action.",
+            "gating": false,
+            "median": 0.35,
+            "question": "obligations",
+            "routing": true,
+            "runner_up": {
+              "choice": "3",
+              "criterion": "Three distinct duties, rather than three parts or properties of one output or action.",
+              "probability": 0.32
+            },
+            "runs": [
+              {
+                "choice": "1",
+                "confidence": 0.35,
+                "criterion": "One duty, including the required parts, content, sources and conditions of a single output or action.",
+                "runner_up": {
+                  "choice": "3",
+                  "criterion": "Three distinct duties, rather than three parts or properties of one output or action.",
+                  "probability": 0.32
+                }
+              }
+            ],
+            "statement": 1
+          },
+          {
+            "asked": 1,
+            "borderline": false,
+            "choice": "yes",
+            "confidences": [
+              0.98
+            ],
+            "criterion": "Yes, by a test, a command run, or reading files.",
+            "gating": true,
+            "median": 0.98,
+            "question": "checkable",
+            "runner_up": {
+              "choice": "needs a measure",
+              "criterion": "A check exists only once a measure is stated.",
+              "probability": 0.01
+            },
+            "runs": [
+              {
+                "choice": "yes",
+                "confidence": 0.98,
+                "criterion": "Yes, by a test, a command run, or reading files.",
+                "runner_up": {
+                  "choice": "needs a measure",
+                  "criterion": "A check exists only once a measure is stated.",
+                  "probability": 0.01
+                }
+              }
+            ],
+            "statement": 2
+          },
+          {
+            "asked": 1,
+            "borderline": false,
+            "choice": "and-list",
+            "confidences": [
+              0.46
+            ],
+            "criterion": "A list of items joined by and or commas. Fix: split into one statement per item.",
+            "gating": true,
+            "median": 0.46,
+            "question": "joined_by",
+            "runner_up": {
+              "choice": "none",
+              "criterion": "One obligation; nothing is joined.",
+              "probability": 0.43
+            },
+            "runs": [
+              {
+                "choice": "and-list",
+                "confidence": 0.46,
+                "criterion": "A list of items joined by and or commas. Fix: split into one statement per item.",
+                "runner_up": {
+                  "choice": "none",
+                  "criterion": "One obligation; nothing is joined.",
+                  "probability": 0.43
+                }
+              }
+            ],
+            "statement": 2
+          },
+          {
+            "asked": 1,
+            "borderline": false,
+            "choice": "3",
+            "confidences": [
+              0.29
+            ],
+            "criterion": "Three distinct duties, rather than three parts or properties of one output or action.",
+            "gating": false,
+            "median": 0.29,
+            "question": "obligations",
+            "routing": true,
+            "runner_up": {
+              "choice": "1",
+              "criterion": "One duty, including the required parts, content, sources and conditions of a single output or action.",
+              "probability": 0.36
+            },
+            "runs": [
+              {
+                "choice": "3",
+                "confidence": 0.29,
+                "criterion": "Three distinct duties, rather than three parts or properties of one output or action.",
+                "runner_up": {
+                  "choice": "1",
+                  "criterion": "One duty, including the required parts, content, sources and conditions of a single output or action.",
+                  "probability": 0.36
+                }
+              }
+            ],
+            "statement": 2
+          },
+          {
+            "asked": 1,
+            "borderline": false,
+            "choice": "yes",
+            "confidences": [
+              0.98
+            ],
+            "criterion": "Yes, by a test, a command run, or reading files.",
+            "gating": true,
+            "median": 0.98,
+            "question": "checkable",
+            "runner_up": {
+              "choice": "needs a measure",
+              "criterion": "A check exists only once a measure is stated.",
+              "probability": 0.01
+            },
+            "runs": [
+              {
+                "choice": "yes",
+                "confidence": 0.98,
+                "criterion": "Yes, by a test, a command run, or reading files.",
+                "runner_up": {
+                  "choice": "needs a measure",
+                  "criterion": "A check exists only once a measure is stated.",
+                  "probability": 0.01
+                }
+              }
+            ],
+            "statement": 3
+          },
+          {
+            "asked": 1,
+            "borderline": false,
+            "choice": "and-list",
+            "confidences": [
+              0.76
+            ],
+            "criterion": "A list of items joined by and or commas. Fix: split into one statement per item.",
+            "gating": true,
+            "median": 0.76,
+            "question": "joined_by",
+            "runner_up": {
+              "choice": "none",
+              "criterion": "One obligation; nothing is joined.",
+              "probability": 0.18
+            },
+            "runs": [
+              {
+                "choice": "and-list",
+                "confidence": 0.76,
+                "criterion": "A list of items joined by and or commas. Fix: split into one statement per item.",
+                "runner_up": {
+                  "choice": "none",
+                  "criterion": "One obligation; nothing is joined.",
+                  "probability": 0.18
+                }
+              }
+            ],
+            "statement": 3
+          },
+          {
+            "asked": 1,
+            "borderline": false,
+            "choice": "4+",
+            "confidences": [
+              0.36
+            ],
+            "criterion": "Four or more distinct duties, rather than parts or properties of one output or action.",
+            "gating": false,
+            "median": 0.36,
+            "question": "obligations",
+            "routing": true,
+            "runner_up": {
+              "choice": "2",
+              "criterion": "Two distinct duties, rather than two parts or properties of one output or action.",
+              "probability": 0.31
+            },
+            "runs": [
+              {
+                "choice": "4+",
+                "confidence": 0.36,
+                "criterion": "Four or more distinct duties, rather than parts or properties of one output or action.",
+                "runner_up": {
+                  "choice": "2",
+                  "criterion": "Two distinct duties, rather than two parts or properties of one output or action.",
+                  "probability": 0.31
+                }
+              }
+            ],
+            "statement": 3
+          },
+          {
+            "asked": 1,
+            "borderline": false,
+            "choice": "yes",
+            "confidences": [
+              0.98
+            ],
+            "criterion": "Yes, by a test, a command run, or reading files.",
+            "gating": true,
+            "median": 0.98,
+            "question": "checkable",
+            "runner_up": {
+              "choice": "needs a measure",
+              "criterion": "A check exists only once a measure is stated.",
+              "probability": 0.01
+            },
+            "runs": [
+              {
+                "choice": "yes",
+                "confidence": 0.98,
+                "criterion": "Yes, by a test, a command run, or reading files.",
+                "runner_up": {
+                  "choice": "needs a measure",
+                  "criterion": "A check exists only once a measure is stated.",
+                  "probability": 0.01
+                }
+              }
+            ],
+            "statement": 4
+          },
+          {
+            "asked": 1,
+            "borderline": false,
+            "choice": "and-list",
+            "confidences": [
+              0.65
+            ],
+            "criterion": "A list of items joined by and or commas. Fix: split into one statement per item.",
+            "gating": true,
+            "median": 0.65,
+            "question": "joined_by",
+            "runner_up": {
+              "choice": "none",
+              "criterion": "One obligation; nothing is joined.",
+              "probability": 0.28
+            },
+            "runs": [
+              {
+                "choice": "and-list",
+                "confidence": 0.65,
+                "criterion": "A list of items joined by and or commas. Fix: split into one statement per item.",
+                "runner_up": {
+                  "choice": "none",
+                  "criterion": "One obligation; nothing is joined.",
+                  "probability": 0.28
+                }
+              }
+            ],
+            "statement": 4
+          },
+          {
+            "asked": 1,
+            "borderline": false,
+            "choice": "4+",
+            "confidences": [
+              0.63
+            ],
+            "criterion": "Four or more distinct duties, rather than parts or properties of one output or action.",
+            "gating": false,
+            "median": 0.63,
+            "question": "obligations",
+            "routing": true,
+            "runner_up": {
+              "choice": "1",
+              "criterion": "One duty, including the required parts, content, sources and conditions of a single output or action.",
+              "probability": 0.26
+            },
+            "runs": [
+              {
+                "choice": "4+",
+                "confidence": 0.63,
+                "criterion": "Four or more distinct duties, rather than parts or properties of one output or action.",
+                "runner_up": {
+                  "choice": "1",
+                  "criterion": "One duty, including the required parts, content, sources and conditions of a single output or action.",
+                  "probability": 0.26
+                }
+              }
+            ],
+            "statement": 4
+          }
+        ],
+        "borderline": false,
+        "borderline_answers": [],
+        "comparable": true,
+        "id": "REQ-CFG-0007",
+        "kind": "req",
+        "low": [
+          {
+            "asked": 1,
+            "borderline": false,
+            "choice": "and-list",
+            "confidences": [
+              0.46
+            ],
+            "criterion": "A list of items joined by and or commas. Fix: split into one statement per item.",
+            "gating": true,
+            "median": 0.46,
+            "question": "joined_by",
+            "runner_up": {
+              "choice": "none",
+              "criterion": "One obligation; nothing is joined.",
+              "probability": 0.43
+            },
+            "runs": [
+              {
+                "choice": "and-list",
+                "confidence": 0.46,
+                "criterion": "A list of items joined by and or commas. Fix: split into one statement per item.",
+                "runner_up": {
+                  "choice": "none",
+                  "criterion": "One obligation; nothing is joined.",
+                  "probability": 0.43
+                }
+              }
+            ],
+            "statement": 2
+          }
+        ],
+        "lowest": {
+          "asked": 1,
+          "borderline": false,
+          "choice": "and-list",
+          "confidences": [
+            0.46
+          ],
+          "criterion": "A list of items joined by and or commas. Fix: split into one statement per item.",
+          "gating": true,
+          "median": 0.46,
+          "question": "joined_by",
+          "runner_up": {
+            "choice": "none",
+            "criterion": "One obligation; nothing is joined.",
+            "probability": 0.43
+          },
+          "runs": [
+            {
+              "choice": "and-list",
+              "confidence": 0.46,
+              "criterion": "A list of items joined by and or commas. Fix: split into one statement per item.",
+              "runner_up": {
+                "choice": "none",
+                "criterion": "One obligation; nothing is joined.",
+                "probability": 0.43
+              }
+            }
+          ],
+          "statement": 2
+        },
+        "pass": false,
+        "verdicts": [
+          "no"
+        ]
+      }
+    ],
+    "runs": 1,
+    "threshold": 0.6
+  },
+  "error": null,
+  "success": true
+}

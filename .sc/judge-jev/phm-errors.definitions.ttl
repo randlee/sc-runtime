@@ -1,0 +1,94 @@
+@prefix jj: <urn:judge-jev:ontology#> .
+@prefix d:  <urn:judge-jev:definition:> .
+@prefix a:  <urn:judge-jev:attachment:> .
+
+# phase-m sc-error records (REQ-RUN-0707, REQ-RUN-0708)
+d:phm-sc-runtime-code a jj:Definition ; jj:term "sc-runtime code" ; jj:text "The source of every published sc-runtime crate and the source the sc-runtime template generates into a new project, excluding test code." ;
+    jj:source "docs/plans/phase-m/anchors.json#ANC-006" ; jj:attachedTo a:phm-sc-runtime-code-0707 .
+a:phm-sc-runtime-code-0707 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0707> .
+d:phm-secret-value a jj:Definition ; jj:term "secret value" ; jj:text "A config value marked secret, a credential such as a password, token or key, or a connection URL that contains a password." ;
+    jj:source "docs/plans/phase-m/anchors.json#ANC-006" ; jj:attachedTo a:phm-secret-value-0707 .
+a:phm-secret-value-0707 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0707> .
+d:phm-sc-error-constructor a jj:Definition ; jj:term "sc-error constructor" ; jj:text "A function or enum variant that creates an `sc_error::Error` or a generated error enum value, including the constructor functions and variants `sc_error::error_codes!` generates and the `sc_error::Error` builders such as `with_field` and `with_detail`." ;
+    jj:source "docs/plans/phase-m/anchors.json#ANC-002" ; jj:attachedTo a:phm-sc-error-constructor-0707 .
+a:phm-sc-error-constructor-0707 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0707> .
+d:phm-typed-parameter a jj:Definition ; jj:term "typed parameter" ; jj:text "An argument of an sc-error constructor that the error stores and writes into its message, its details or its `to_json()` output." ;
+    jj:source "docs/plans/phase-m/anchors.json#ANC-006" ; jj:attachedTo a:phm-typed-parameter-0707 .
+a:phm-typed-parameter-0707 a jj:Attachment ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0707> .
+<urn:judge-jev:attachment:phm/published-0708> a jj:Attachment ; jj:definition d:nfr-run-0009-scoped ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0708> .
+<urn:judge-jev:attachment:phm/published-adr6> a jj:Attachment ; jj:definition d:nfr-run-0009-scoped ; jj:record <urn:raptor:repo:sc-runtime#ADR-RUN-0006> .
+<urn:judge-jev:attachment:phm/generated-adr6> a jj:Attachment ; jj:definition d:nfr-run-0009-table ; jj:record <urn:raptor:repo:sc-runtime#ADR-RUN-0006> .
+<urn:judge-jev:attachment:phm/sc-error-1-nfr9> a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-cmd-0002:sc-error-1-document> ; jj:record <urn:raptor:repo:sc-runtime#NFR-RUN-0009> .
+<urn:judge-jev:attachment:phm/published-0002> a jj:Attachment ; jj:definition d:nfr-run-0009-scoped ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0002> .
+<urn:judge-jev:attachment:phm/published-0003> a jj:Attachment ; jj:definition d:nfr-run-0009-scoped ; jj:record <urn:raptor:repo:sc-runtime#REQ-RUN-0003> .
+<urn:judge-jev:attachment:phm/opaque-cfg1> a jj:Attachment ; jj:definition d:nfr-run-0009-opaque ; jj:record <urn:raptor:repo:sc-runtime#NFR-CFG-0001> .
+<urn:judge-jev:attachment:phm/banned-cfg7> a jj:Attachment ; jj:definition d:nfr-run-0009-banned ; jj:record <urn:raptor:repo:sc-runtime#NFR-CFG-0007> .
+
+# phase-m splits (req-author, 2026-12-27): parent attachments carried to split records
+<urn:judge-jev:attachment:phm-split/REQ-CRON-0118/17573911> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:1> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0118> .  # None
+<urn:judge-jev:attachment:phm-split/REQ-CRON-0119/17573911> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:1> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0119> .  # None
+<urn:judge-jev:attachment:phm-split/REQ-CRON-0120/17573911> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:1> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0120> .  # None
+<urn:judge-jev:attachment:phm-split/REQ-CRON-0118/8764703> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:37> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0118> .  # None
+<urn:judge-jev:attachment:phm-split/REQ-CRON-0119/8764703> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:37> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0119> .  # None
+<urn:judge-jev:attachment:phm-split/REQ-CRON-0120/8764703> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:37> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0120> .  # None
+<urn:judge-jev:attachment:phm-split/REQ-CRON-0118/22062682> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:38> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0118> .  # None
+<urn:judge-jev:attachment:phm-split/REQ-CRON-0119/22062682> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:38> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0119> .  # None
+<urn:judge-jev:attachment:phm-split/REQ-CRON-0120/22062682> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:38> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0120> .  # None
+<urn:judge-jev:attachment:phm-split/REQ-CRON-0118/43015755> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:44> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0118> .  # None
+<urn:judge-jev:attachment:phm-split/REQ-CRON-0119/43015755> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:44> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0119> .  # None
+<urn:judge-jev:attachment:phm-split/REQ-CRON-0120/43015755> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:44> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0120> .  # None
+<urn:judge-jev:attachment:phm-split/REQ-CRON-0118/64399620> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:45> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0118> .  # None
+<urn:judge-jev:attachment:phm-split/REQ-CRON-0119/64399620> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:45> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0119> .  # None
+<urn:judge-jev:attachment:phm-split/REQ-CRON-0120/64399620> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:45> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0120> .  # None
+<urn:judge-jev:attachment:phm-split/REQ-CRON-0118/61410916> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:46> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0118> .  # None
+<urn:judge-jev:attachment:phm-split/REQ-CRON-0119/61410916> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:46> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0119> .  # None
+<urn:judge-jev:attachment:phm-split/REQ-CRON-0120/61410916> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:46> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0120> .  # None
+<urn:judge-jev:attachment:phm-split/REQ-CRON-0118/83085953> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:55> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0118> .  # None
+<urn:judge-jev:attachment:phm-split/REQ-CRON-0119/83085953> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:55> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0119> .  # None
+<urn:judge-jev:attachment:phm-split/REQ-CRON-0120/83085953> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:55> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0120> .  # None
+<urn:judge-jev:attachment:phm-split/REQ-CRON-0118/34266036> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:57> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0118> .  # None
+<urn:judge-jev:attachment:phm-split/REQ-CRON-0119/34266036> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:57> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0119> .  # None
+<urn:judge-jev:attachment:phm-split/REQ-CRON-0120/34266036> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:57> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0120> .  # None
+<urn:judge-jev:attachment:phm-split/REQ-CRON-0118/46100584> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:58> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0118> .  # None
+<urn:judge-jev:attachment:phm-split/REQ-CRON-0119/46100584> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:58> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0119> .  # None
+<urn:judge-jev:attachment:phm-split/REQ-CRON-0120/46100584> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:58> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0120> .  # None
+<urn:judge-jev:attachment:phm-split/REQ-CRON-0118/52541243> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:59> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0118> .  # None
+<urn:judge-jev:attachment:phm-split/REQ-CRON-0119/52541243> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:59> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0119> .  # None
+<urn:judge-jev:attachment:phm-split/REQ-CRON-0120/52541243> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:definition:59> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0120> .  # None
+<urn:judge-jev:attachment:phm-split/REQ-CRON-0118/19660200> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:34> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0118> .  # None
+<urn:judge-jev:attachment:phm-split/REQ-CRON-0119/19660200> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:34> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0119> .  # None
+<urn:judge-jev:attachment:phm-split/REQ-CRON-0120/19660200> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:34> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0120> .  # None
+<urn:judge-jev:attachment:phm-split/REQ-CRON-0118/33349113> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:35> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0118> .  # None
+<urn:judge-jev:attachment:phm-split/REQ-CRON-0119/33349113> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:35> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0119> .  # None
+<urn:judge-jev:attachment:phm-split/REQ-CRON-0120/33349113> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:gate:def:35> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0120> .  # None
+<urn:judge-jev:attachment:phm-split/REQ-CRON-0118/78352519> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:rev3:1> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0118> .  # None
+<urn:judge-jev:attachment:phm-split/REQ-CRON-0119/78352519> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:rev3:1> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0119> .  # None
+<urn:judge-jev:attachment:phm-split/REQ-CRON-0120/78352519> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:rev3:1> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0120> .  # None
+<urn:judge-jev:attachment:phm-split/REQ-CRON-0118/32245405> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:rev3:2> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0118> .  # None
+<urn:judge-jev:attachment:phm-split/REQ-CRON-0119/32245405> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:rev3:2> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0119> .  # None
+<urn:judge-jev:attachment:phm-split/REQ-CRON-0120/32245405> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:rev3:2> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0120> .  # None
+<urn:judge-jev:attachment:phm-split/REQ-CRON-0118/57153264> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:rev3:4> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0118> .  # None
+<urn:judge-jev:attachment:phm-split/REQ-CRON-0119/57153264> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:rev3:4> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0119> .  # None
+<urn:judge-jev:attachment:phm-split/REQ-CRON-0120/57153264> a jj:Attachment ; jj:definition <urn:judge-jev:phase-h:rev3:4> ; jj:record <urn:raptor:repo:sc-runtime#REQ-CRON-0120> .  # None
+<urn:judge-jev:attachment:phm-split/REQ-DBSX-0006/37111595> a jj:Attachment ; jj:definition <urn:judge-jev:definition:amend1207-dbsx-crate> ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSX-0006> .  # None
+<urn:judge-jev:attachment:phm-split/REQ-DBSX-0007/37111595> a jj:Attachment ; jj:definition <urn:judge-jev:definition:amend1207-dbsx-crate> ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSX-0007> .  # None
+<urn:judge-jev:attachment:phm-split/REQ-DBSX-0006/49684969> a jj:Attachment ; jj:definition <urn:judge-jev:definition:jhxb-REQ-STO-0004/storageerror> ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSX-0006> .  # None
+<urn:judge-jev:attachment:phm-split/REQ-DBSX-0007/49684969> a jj:Attachment ; jj:definition <urn:judge-jev:definition:jhxb-REQ-STO-0004/storageerror> ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSX-0007> .  # None
+<urn:judge-jev:attachment:phm-split/REQ-DBSX-0006/66243378> a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-dbsx-0002-attempt> ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSX-0006> .  # None
+<urn:judge-jev:attachment:phm-split/REQ-DBSX-0007/66243378> a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-dbsx-0002-attempt> ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSX-0007> .  # None
+<urn:judge-jev:attachment:phm-split/REQ-DBSX-0006/82548996> a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-dbsx-0002-operation> ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSX-0006> .  # None
+<urn:judge-jev:attachment:phm-split/REQ-DBSX-0007/82548996> a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-dbsx-0002-operation> ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSX-0007> .  # None
+<urn:judge-jev:attachment:phm-split/REQ-DBSX-0006/15373915> a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-dbsx-0002-pool> ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSX-0006> .  # None
+<urn:judge-jev:attachment:phm-split/REQ-DBSX-0007/15373915> a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-dbsx-0002-pool> ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSX-0007> .  # None
+<urn:judge-jev:attachment:phm-split/REQ-DBSX-0006/41273870> a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-dbsx-0002-pool-deadline> ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSX-0006> .  # None
+<urn:judge-jev:attachment:phm-split/REQ-DBSX-0007/41273870> a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-dbsx-0002-pool-deadline> ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSX-0007> .  # None
+<urn:judge-jev:attachment:phm-split/REQ-DBSX-0006/91955478> a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-dbsx-0002-retryable> ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSX-0006> .  # None
+<urn:judge-jev:attachment:phm-split/REQ-DBSX-0007/91955478> a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-dbsx-0002-retryable> ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSX-0007> .  # None
+<urn:judge-jev:attachment:phm-split/REQ-DBSX-0006/9721236> a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-dbsx-0002-serializable-isolation-level> ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSX-0006> .  # None
+<urn:judge-jev:attachment:phm-split/REQ-DBSX-0007/9721236> a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-dbsx-0002-serializable-isolation-level> ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSX-0007> .  # None
+<urn:judge-jev:attachment:phm-split/REQ-DBSX-0006/83973839> a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-dbsx-0002-serialization-failure> ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSX-0006> .  # None
+<urn:judge-jev:attachment:phm-split/REQ-DBSX-0007/83973839> a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-dbsx-0002-serialization-failure> ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSX-0007> .  # None
+<urn:judge-jev:attachment:phm-split/REQ-DBSX-0006/74260046> a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-dbsx-0002-transaction> ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSX-0006> .  # None
+<urn:judge-jev:attachment:phm-split/REQ-DBSX-0007/74260046> a jj:Attachment ; jj:definition <urn:judge-jev:definition:req-dbsx-0002-transaction> ; jj:record <urn:raptor:repo:sc-runtime#REQ-DBSX-0007> .  # None
+
+# phase-m splits (req-author, 2026-12-27): parent attachments carried to split records

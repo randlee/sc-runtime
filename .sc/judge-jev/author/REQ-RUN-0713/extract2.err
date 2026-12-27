@@ -1,0 +1,1440 @@
+docs/architecture.md:1670:3: error[UNKNOWN_LABEL]: Found 'Source'; expected ['ID', 'Title', 'Status', 'Version', 'Created', 'Last Updated', 'Owner', 'Supersedes', 'Superseded By', 'ID Range', 'Decision Date'].
+    --> docs/architecture.md:1670:3
+     |
+1670 | **Source:** sc-runtime design, 2026-09-19: "everything is async end to end: handler, service function, sqlx pool" stated by the owner and carried unchanged from the earlier SC scaffold decisions; the synchronous `sc-config` follows from the design's dependency list for that crate. Point 4 (library crates, and what is outside the request path) is decided in this document; not stated by the sc-runtime design  
+     |   ^
+     = note: record ADR-RUN-0007, field Source
+     = help: rename `Source` on line 1670 to one of `ID`, `Title`, `Status`, `Version`, `Created`, `Last Updated`, `Owner`, `Supersedes`, `Superseded By`, `ID Range`, `Decision Date`, or delete line 1670
+
+docs/architecture.md:1671:1: error[MISSING_FIELD]: header field 'Version' of ADR-RUN-0007 is missing; expected a version in N.N.N format.
+    --> docs/architecture.md:1671:1
+     |
+1671 | 
+     | ^
+     = note: record ADR-RUN-0007, field Version
+     = help: write `**Version:** <value>` after line 1670, where <value> is a version in N.N.N format
+
+docs/architecture.md:1719:1: error[MISSING_FIELD]: section 'Rationale' of ADR-RUN-0007 is missing; expected a `### Rationale` section with its content.
+    --> docs/architecture.md:1719:1
+     |
+1719 | ### Consequences
+     | ^
+     = note: record ADR-RUN-0007, field Rationale
+     = help: add `### Rationale` before line 1719 and write at least one list item under it
+
+docs/architecture.md:1738:3: error[UNKNOWN_LABEL]: Found 'Enforced by' under 'Implementation'; expected a label defined at this level.
+    --> docs/architecture.md:1738:3
+     |
+1738 | **Enforced by:** the inspection and grep criteria of
+     |   ^
+     = note: record ADR-RUN-0007, field Implementation
+     = help: rename `Enforced by` on line 1738 to one of `Key Components`, `Integration Points`, `Code Examples`, or delete line 1738
+
+docs/architecture.md:1764:3: error[UNKNOWN_LABEL]: Found 'Source'; expected ['ID', 'Title', 'Status', 'Version', 'Created', 'Last Updated', 'Owner', 'Supersedes', 'Superseded By', 'ID Range', 'Decision Date'].
+    --> docs/architecture.md:1764:3
+     |
+1764 | **Source:** sc-runtime design, 2026-09-19: stated by the owner as the design's third principle ("standardise below the application layer, with general code, not extra requirements") and as "prefer standard designs over hand-rolled pieces"  
+     |   ^
+     = note: record ADR-RUN-0008, field Source
+     = help: rename `Source` on line 1764 to one of `ID`, `Title`, `Status`, `Version`, `Created`, `Last Updated`, `Owner`, `Supersedes`, `Superseded By`, `ID Range`, `Decision Date`, or delete line 1764
+
+docs/architecture.md:1765:1: error[MISSING_FIELD]: header field 'Version' of ADR-RUN-0008 is missing; expected a version in N.N.N format.
+    --> docs/architecture.md:1765:1
+     |
+1765 | 
+     | ^
+     = note: record ADR-RUN-0008, field Version
+     = help: write `**Version:** <value>` after line 1764, where <value> is a version in N.N.N format
+
+docs/architecture.md:1793:1: error[MISSING_FIELD]: section 'Rationale' of ADR-RUN-0008 is missing; expected a `### Rationale` section with its content.
+    --> docs/architecture.md:1793:1
+     |
+1793 | ### Consequences
+     | ^
+     = note: record ADR-RUN-0008, field Rationale
+     = help: add `### Rationale` before line 1793 and write at least one list item under it
+
+docs/architecture.md:1812:3: error[UNKNOWN_LABEL]: Found 'Enforced by' under 'Implementation'; expected a label defined at this level.
+    --> docs/architecture.md:1812:3
+     |
+1812 | **Enforced by:** [NFR-RUN-0004](requirements.md), by review of each sprint plan and of each
+     |   ^
+     = note: record ADR-RUN-0008, field Implementation
+     = help: rename `Enforced by` on line 1812 to one of `Key Components`, `Integration Points`, `Code Examples`, or delete line 1812
+
+docs/architecture.md:1831:3: error[UNKNOWN_LABEL]: Found 'Source'; expected ['ID', 'Title', 'Status', 'Version', 'Created', 'Last Updated', 'Owner', 'Supersedes', 'Superseded By', 'ID Range', 'Decision Date'].
+    --> docs/architecture.md:1831:3
+     |
+1831 | **Source:** decided by the owner on 2026-09-20, from experience in another SC project; not stated in the sc-runtime design  
+     |   ^
+     = note: record ADR-RUN-0009, field Source
+     = help: rename `Source` on line 1831 to one of `ID`, `Title`, `Status`, `Version`, `Created`, `Last Updated`, `Owner`, `Supersedes`, `Superseded By`, `ID Range`, `Decision Date`, or delete line 1831
+
+docs/architecture.md:1832:1: error[MISSING_FIELD]: header field 'Version' of ADR-RUN-0009 is missing; expected a version in N.N.N format.
+    --> docs/architecture.md:1832:1
+     |
+1832 | 
+     | ^
+     = note: record ADR-RUN-0009, field Version
+     = help: write `**Version:** <value>` after line 1831, where <value> is a version in N.N.N format
+
+docs/architecture.md:1888:3: error[UNKNOWN_LABEL]: Found 'OPEN' under 'Decision'; expected a label defined at this level.
+    --> docs/architecture.md:1888:3
+     |
+1888 | **OPEN:** beyond Phase B's fixed generated SIGINT/SIGTERM job, how other
+     |   ^
+     = note: record ADR-RUN-0009, field Decision
+     = help: rename `OPEN` on line 1888 to one of `Chosen Approach`, `Key Principles`, or delete line 1888
+
+docs/architecture.md:1895:1: error[MISSING_FIELD]: section 'Rationale' of ADR-RUN-0009 is missing; expected a `### Rationale` section with its content.
+    --> docs/architecture.md:1895:1
+     |
+1895 | ### Consequences
+     | ^
+     = note: record ADR-RUN-0009, field Rationale
+     = help: add `### Rationale` before line 1895 and write at least one list item under it
+
+docs/architecture.md:1923:3: error[UNKNOWN_LABEL]: Found 'Enforced by' under 'Implementation'; expected a label defined at this level.
+    --> docs/architecture.md:1923:3
+     |
+1923 | **Enforced by:** the success criteria of [NFR-RUN-0010](requirements.md)
+     |   ^
+     = note: record ADR-RUN-0009, field Implementation
+     = help: rename `Enforced by` on line 1923 to one of `Key Components`, `Integration Points`, `Code Examples`, or delete line 1923
+
+docs/architecture.md:1943:3: error[UNKNOWN_LABEL]: Found 'Source'; expected ['ID', 'Title', 'Status', 'Version', 'Created', 'Last Updated', 'Owner', 'Supersedes', 'Superseded By', 'ID Range', 'Decision Date'].
+    --> docs/architecture.md:1943:3
+     |
+1943 | **Source:** sprint a-1, recorded before a-2, a-3, or a-5 freezes a facade. ADR-RUN-0006 stays the typed-error rule and does not carry this decision  
+     |   ^
+     = note: record ADR-RUN-0010, field Source
+     = help: rename `Source` on line 1943 to one of `ID`, `Title`, `Status`, `Version`, `Created`, `Last Updated`, `Owner`, `Supersedes`, `Superseded By`, `ID Range`, `Decision Date`, or delete line 1943
+
+docs/architecture.md:1944:1: error[MISSING_FIELD]: header field 'Version' of ADR-RUN-0010 is missing; expected a version in N.N.N format.
+    --> docs/architecture.md:1944:1
+     |
+1944 | 
+     | ^
+     = note: record ADR-RUN-0010, field Version
+     = help: write `**Version:** <value>` after line 1943, where <value> is a version in N.N.N format
+
+docs/architecture.md:1973:1: error[MISSING_FIELD]: section 'Rationale' of ADR-RUN-0010 is missing; expected a `### Rationale` section with its content.
+    --> docs/architecture.md:1973:1
+     |
+1973 | ### Consequences
+     | ^
+     = note: record ADR-RUN-0010, field Rationale
+     = help: add `### Rationale` before line 1973 and write at least one list item under it
+
+docs/architecture.md:1989:3: error[UNKNOWN_LABEL]: Found 'Enforced by' under 'Implementation'; expected a label defined at this level.
+    --> docs/architecture.md:1989:3
+     |
+1989 | **Enforced by:** a-2, a-3, and a-6 tests that load
+     |   ^
+     = note: record ADR-RUN-0010, field Implementation
+     = help: rename `Enforced by` on line 1989 to one of `Key Components`, `Integration Points`, `Code Examples`, or delete line 1989
+
+docs/architecture.md:2467:13: error[BAD_VALUE]: Found 'Deferred — post-core application layer'; expected ['Draft', 'Proposed', 'Active', 'Approved', 'Deprecated', 'Superseded'].
+    --> docs/architecture.md:2467:13
+     |
+2467 | **Status:** Deferred — post-core application layer
+     |             ^
+     = note: record ADR-RUN-0204, field Status
+     = help: replace `Deferred — post-core application layer` on line 2467 with one of `Draft`, `Proposed`, `Active`, `Approved`, `Deprecated`, `Superseded`
+
+docs/architecture.md:2469:3: error[UNKNOWN_LABEL]: Found 'Source'; expected ['ID', 'Title', 'Status', 'Version', 'Created', 'Last Updated', 'Owner', 'Supersedes', 'Superseded By', 'ID Range', 'Decision Date'].
+    --> docs/architecture.md:2469:3
+     |
+2469 | **Source:** decided by the owner on 2026-09-20. The sc-runtime design, 2026-09-19, records report-only as the default and lists auto-start as undecided; this ADR replaces that default  
+     |   ^
+     = note: record ADR-RUN-0204, field Source
+     = help: rename `Source` on line 2469 to one of `ID`, `Title`, `Status`, `Version`, `Created`, `Last Updated`, `Owner`, `Supersedes`, `Superseded By`, `ID Range`, `Decision Date`, or delete line 2469
+
+docs/architecture.md:2470:3: error[UNKNOWN_LABEL]: Found 'Amends'; expected ['ID', 'Title', 'Status', 'Version', 'Created', 'Last Updated', 'Owner', 'Supersedes', 'Superseded By', 'ID Range', 'Decision Date'].
+    --> docs/architecture.md:2470:3
+     |
+2470 | **Amends:** [ADR-RUN-0201](architecture.md) point 6 (the CLI never starts the daemon)  
+     |   ^
+     = note: record ADR-RUN-0204, field Amends
+     = help: rename `Amends` on line 2470 to one of `ID`, `Title`, `Status`, `Version`, `Created`, `Last Updated`, `Owner`, `Supersedes`, `Superseded By`, `ID Range`, `Decision Date`, or delete line 2470
+
+docs/architecture.md:2472:3: error[UNKNOWN_LABEL]: Found 'Disposition Date'; expected ['ID', 'Title', 'Status', 'Version', 'Created', 'Last Updated', 'Owner', 'Supersedes', 'Superseded By', 'ID Range', 'Decision Date'].
+    --> docs/architecture.md:2472:3
+     |
+2472 | **Disposition Date:** 2026-09-21
+     |   ^
+     = note: record ADR-RUN-0204, field Disposition Date
+     = help: rename `Disposition Date` on line 2472 to one of `ID`, `Title`, `Status`, `Version`, `Created`, `Last Updated`, `Owner`, `Supersedes`, `Superseded By`, `ID Range`, `Decision Date`, or delete line 2472
+
+docs/architecture.md:2473:3: error[UNKNOWN_LABEL]: Found 'Disposition'; expected ['ID', 'Title', 'Status', 'Version', 'Created', 'Last Updated', 'Owner', 'Supersedes', 'Superseded By', 'ID Range', 'Decision Date'].
+    --> docs/architecture.md:2473:3
+     |
+2473 | **Disposition:** The owner-directed Phase A recut restores report-only as the
+     |   ^
+     = note: record ADR-RUN-0204, field Disposition
+     = help: rename `Disposition` on line 2473 to one of `ID`, `Title`, `Status`, `Version`, `Created`, `Last Updated`, `Owner`, `Supersedes`, `Superseded By`, `ID Range`, `Decision Date`, or delete line 2473
+
+docs/architecture.md:2474:1: error[MISSING_FIELD]: header field 'Version' of ADR-RUN-0204 is missing; expected a version in N.N.N format.
+    --> docs/architecture.md:2474:1
+     |
+2474 | minimal core/template behavior and defers auto-start to a later optional
+     | ^
+     = note: record ADR-RUN-0204, field Version
+     = help: write `**Version:** <value>` after line 2473, where <value> is a version in N.N.N format
+
+docs/architecture.md:2535:3: error[UNKNOWN_LABEL]: Found 'OPEN' under 'Decision'; expected a label defined at this level.
+    --> docs/architecture.md:2535:3
+     |
+2535 | **OPEN:** what auto-start does when the CLI's resolved endpoint or instance
+     |   ^
+     = note: record ADR-RUN-0204, field Decision
+     = help: rename `OPEN` on line 2535 to one of `Chosen Approach`, `Key Principles`, or delete line 2535
+
+docs/architecture.md:2539:3: error[UNKNOWN_LABEL]: Found 'OPEN' under 'Decision'; expected a label defined at this level.
+    --> docs/architecture.md:2539:3
+     |
+2539 | **OPEN:** the carrier for the explicit values of point 4 (daemon command-line
+     |   ^
+     = note: record ADR-RUN-0204, field Decision
+     = help: rename `OPEN` on line 2539 to one of `Chosen Approach`, `Key Principles`, or delete line 2539
+
+docs/architecture.md:2541:3: error[UNKNOWN_LABEL]: Found 'OPEN' under 'Decision'; expected a label defined at this level.
+    --> docs/architecture.md:2541:3
+     |
+2541 | **OPEN:** the launch mechanism is undecided: ask launchd to start the
+     |   ^
+     = note: record ADR-RUN-0204, field Decision
+     = help: rename `OPEN` on line 2541 to one of `Chosen Approach`, `Key Principles`, or delete line 2541
+
+docs/architecture.md:2545:3: error[UNKNOWN_LABEL]: Found 'OPEN' under 'Decision'; expected a label defined at this level.
+    --> docs/architecture.md:2545:3
+     |
+2545 | **OPEN:** the Linux and Windows equivalents, whether the template ships the
+     |   ^
+     = note: record ADR-RUN-0204, field Decision
+     = help: rename `OPEN` on line 2545 to one of `Chosen Approach`, `Key Principles`, or delete line 2545
+
+docs/architecture.md:2548:3: error[UNKNOWN_LABEL]: Found 'OPEN' under 'Decision'; expected a label defined at this level.
+    --> docs/architecture.md:2548:3
+     |
+2548 | **OPEN:** which crate holds the auto-start code is undecided. The generated
+     |   ^
+     = note: record ADR-RUN-0204, field Decision
+     = help: rename `OPEN` on line 2548 to one of `Chosen Approach`, `Key Principles`, or delete line 2548
+
+docs/architecture.md:2557:1: error[MISSING_FIELD]: section 'Rationale' of ADR-RUN-0204 is missing; expected a `### Rationale` section with its content.
+    --> docs/architecture.md:2557:1
+     |
+2557 | ### Consequences
+     | ^
+     = note: record ADR-RUN-0204, field Rationale
+     = help: add `### Rationale` before line 2557 and write at least one list item under it
+
+docs/architecture.md:2585:3: error[UNKNOWN_LABEL]: Found 'Enforced by' under 'Implementation'; expected a label defined at this level.
+    --> docs/architecture.md:2585:3
+     |
+2585 | **Enforced by:** the success criteria of [REQ-RUN-0206](requirements.md), in
+     |   ^
+     = note: record ADR-RUN-0204, field Implementation
+     = help: rename `Enforced by` on line 2585 to one of `Key Components`, `Integration Points`, `Code Examples`, or delete line 2585
+
+docs/architecture.md:2606:3: error[UNKNOWN_LABEL]: Found 'Source'; expected ['ID', 'Title', 'Status', 'Version', 'Created', 'Last Updated', 'Owner', 'Supersedes', 'Superseded By', 'ID Range', 'Decision Date'].
+    --> docs/architecture.md:2606:3
+     |
+2606 | **Source:** arch-qa ARCH-002, 2026-10-27. The upsert contract is recorded here so the earlier sentence stays intact.  
+     |   ^
+     = note: record ADR-RUN-0307, field Source
+     = help: rename `Source` on line 2606 to one of `ID`, `Title`, `Status`, `Version`, `Created`, `Last Updated`, `Owner`, `Supersedes`, `Superseded By`, `ID Range`, `Decision Date`, or delete line 2606
+
+docs/architecture.md:2607:3: error[UNKNOWN_LABEL]: Found 'Amends'; expected ['ID', 'Title', 'Status', 'Version', 'Created', 'Last Updated', 'Owner', 'Supersedes', 'Superseded By', 'ID Range', 'Decision Date'].
+    --> docs/architecture.md:2607:3
+     |
+2607 | **Amends:** [ADR-RUN-0301](architecture.md) point 2  
+     |   ^
+     = note: record ADR-RUN-0307, field Amends
+     = help: rename `Amends` on line 2607 to one of `ID`, `Title`, `Status`, `Version`, `Created`, `Last Updated`, `Owner`, `Supersedes`, `Superseded By`, `ID Range`, `Decision Date`, or delete line 2607
+
+docs/architecture.md:2608:1: error[MISSING_FIELD]: header field 'Version' of ADR-RUN-0307 is missing; expected a version in N.N.N format.
+    --> docs/architecture.md:2608:1
+     |
+2608 | 
+     | ^
+     = note: record ADR-RUN-0307, field Version
+     = help: write `**Version:** <value>` after line 2607, where <value> is a version in N.N.N format
+
+docs/architecture.md:2628:1: error[MISSING_FIELD]: section 'Rationale' of ADR-RUN-0307 is missing; expected a `### Rationale` section with its content.
+    --> docs/architecture.md:2628:1
+     |
+2628 | ### Consequences
+     | ^
+     = note: record ADR-RUN-0307, field Rationale
+     = help: add `### Rationale` before line 2628 and write at least one list item under it
+
+docs/architecture.md:2702:3: error[UNKNOWN_LABEL]: Found 'Source'; expected ['ID', 'Title', 'Status', 'Version', 'Created', 'Last Updated', 'Owner', 'Supersedes', 'Superseded By', 'ID Range', 'Decision Date'].
+    --> docs/architecture.md:2702:3
+     |
+2702 | **Source:** sc-runtime design, 2026-09-19: design recommendations accepted for sprint planning; the allowance for differing edge shapes was stated by the owner. The clause that one struct carries both schema derives and is the rmcp `Parameters<T>` input is unverified and is held in ADR-RUN-0203  
+     |   ^
+     = note: record ADR-RUN-0302, field Source
+     = help: rename `Source` on line 2702 to one of `ID`, `Title`, `Status`, `Version`, `Created`, `Last Updated`, `Owner`, `Supersedes`, `Superseded By`, `ID Range`, `Decision Date`, or delete line 2702
+
+docs/architecture.md:2703:1: error[MISSING_FIELD]: header field 'Version' of ADR-RUN-0302 is missing; expected a version in N.N.N format.
+    --> docs/architecture.md:2703:1
+     |
+2703 | 
+     | ^
+     = note: record ADR-RUN-0302, field Version
+     = help: write `**Version:** <value>` after line 2702, where <value> is a version in N.N.N format
+
+docs/architecture.md:2731:1: error[MISSING_FIELD]: section 'Rationale' of ADR-RUN-0302 is missing; expected a `### Rationale` section with its content.
+    --> docs/architecture.md:2731:1
+     |
+2731 | ### Consequences
+     | ^
+     = note: record ADR-RUN-0302, field Rationale
+     = help: add `### Rationale` before line 2731 and write at least one list item under it
+
+docs/architecture.md:2748:3: error[UNKNOWN_LABEL]: Found 'Enforced by' under 'Implementation'; expected a label defined at this level.
+    --> docs/architecture.md:2748:3
+     |
+2748 | **Enforced by:** `arch-qa` review of `template/` for points 1 to 4; the
+     |   ^
+     = note: record ADR-RUN-0302, field Implementation
+     = help: rename `Enforced by` on line 2748 to one of `Key Components`, `Integration Points`, `Code Examples`, or delete line 2748
+
+docs/architecture.md:2932:13: error[BAD_VALUE]: Found 'Deferred — architecture reopened'; expected ['Draft', 'Proposed', 'Active', 'Approved', 'Deprecated', 'Superseded'].
+    --> docs/architecture.md:2932:13
+     |
+2932 | **Status:** Deferred — architecture reopened
+     |             ^
+     = note: record ADR-RUN-0304, field Status
+     = help: replace `Deferred — architecture reopened` on line 2932 with one of `Draft`, `Proposed`, `Active`, `Approved`, `Deprecated`, `Superseded`
+
+docs/architecture.md:2934:3: error[UNKNOWN_LABEL]: Found 'Source'; expected ['ID', 'Title', 'Status', 'Version', 'Created', 'Last Updated', 'Owner', 'Supersedes', 'Superseded By', 'ID Range', 'Decision Date'].
+    --> docs/architecture.md:2934:3
+     |
+2934 | **Source:** direction given by the owner on 2026-09-20 (reduce the complexity of testing a CLI that posts and gets over HTTP; generated code with generated tests can be proven in a unit test without a daemon); the two-function shape is decided in this document and is pending the owner's confirmation  
+     |   ^
+     = note: record ADR-RUN-0304, field Source
+     = help: rename `Source` on line 2934 to one of `ID`, `Title`, `Status`, `Version`, `Created`, `Last Updated`, `Owner`, `Supersedes`, `Superseded By`, `ID Range`, `Decision Date`, or delete line 2934
+
+docs/architecture.md:2936:3: error[UNKNOWN_LABEL]: Found 'Disposition Date'; expected ['ID', 'Title', 'Status', 'Version', 'Created', 'Last Updated', 'Owner', 'Supersedes', 'Superseded By', 'ID Range', 'Decision Date'].
+    --> docs/architecture.md:2936:3
+     |
+2936 | **Disposition Date:** 2026-09-21
+     |   ^
+     = note: record ADR-RUN-0304, field Disposition Date
+     = help: rename `Disposition Date` on line 2936 to one of `ID`, `Title`, `Status`, `Version`, `Created`, `Last Updated`, `Owner`, `Supersedes`, `Superseded By`, `ID Range`, `Decision Date`, or delete line 2936
+
+docs/architecture.md:2937:3: error[UNKNOWN_LABEL]: Found 'Disposition'; expected ['ID', 'Title', 'Status', 'Version', 'Created', 'Last Updated', 'Owner', 'Supersedes', 'Superseded By', 'ID Range', 'Decision Date'].
+    --> docs/architecture.md:2937:3
+     |
+2937 | **Disposition:** The pending two-function shape is not part of Phase A. The
+     |   ^
+     = note: record ADR-RUN-0304, field Disposition
+     = help: rename `Disposition` on line 2937 to one of `ID`, `Title`, `Status`, `Version`, `Created`, `Last Updated`, `Owner`, `Supersedes`, `Superseded By`, `ID Range`, `Decision Date`, or delete line 2937
+
+docs/architecture.md:2938:1: error[MISSING_FIELD]: header field 'Version' of ADR-RUN-0304 is missing; expected a version in N.N.N format.
+    --> docs/architecture.md:2938:1
+     |
+2938 | post-core direction is attribute-generated CLI testing, to be evaluated using
+     | ^
+     = note: record ADR-RUN-0304, field Version
+     = help: write `**Version:** <value>` after line 2937, where <value> is a version in N.N.N format
+
+docs/architecture.md:2976:3: error[UNKNOWN_LABEL]: Found 'OPEN' under 'Decision'; expected a label defined at this level.
+    --> docs/architecture.md:2976:3
+     |
+2976 | **OPEN:** how the route path is kept the same in the CLI and the daemon (a
+     |   ^
+     = note: record ADR-RUN-0304, field Decision
+     = help: rename `OPEN` on line 2976 to one of `Chosen Approach`, `Key Principles`, or delete line 2976
+
+docs/architecture.md:2980:1: error[MISSING_FIELD]: section 'Rationale' of ADR-RUN-0304 is missing; expected a `### Rationale` section with its content.
+    --> docs/architecture.md:2980:1
+     |
+2980 | ### Consequences
+     | ^
+     = note: record ADR-RUN-0304, field Rationale
+     = help: add `### Rationale` before line 2980 and write at least one list item under it
+
+docs/architecture.md:3005:3: error[UNKNOWN_LABEL]: Found 'Enforced by' under 'Implementation'; expected a label defined at this level.
+    --> docs/architecture.md:3005:3
+     |
+3005 | **Enforced by:** the success criteria of [REQ-RUN-0312](requirements.md)
+     |   ^
+     = note: record ADR-RUN-0304, field Implementation
+     = help: rename `Enforced by` on line 3005 to one of `Key Components`, `Integration Points`, `Code Examples`, or delete line 3005
+
+docs/architecture.md:3030:3: error[UNKNOWN_LABEL]: Found 'Source'; expected ['ID', 'Title', 'Status', 'Version', 'Created', 'Last Updated', 'Owner', 'Supersedes', 'Superseded By', 'ID Range', 'Decision Date'].
+    --> docs/architecture.md:3030:3
+     |
+3030 | **Source:** sc-runtime design, 2026-09-19: the Wyvern wizard and the tool-per-job rule stated by the owner; the schema contract, rendering by `cargo-generate` and `sc-compose`, the Python driver and fixture-matrix CI are design recommendations accepted for sprint planning. The `cargo-generate` behaviour the design marks as unverified is held separately in ADR-RUN-0402  
+     |   ^
+     = note: record ADR-RUN-0401, field Source
+     = help: rename `Source` on line 3030 to one of `ID`, `Title`, `Status`, `Version`, `Created`, `Last Updated`, `Owner`, `Supersedes`, `Superseded By`, `ID Range`, `Decision Date`, or delete line 3030
+
+docs/architecture.md:3031:1: error[MISSING_FIELD]: header field 'Version' of ADR-RUN-0401 is missing; expected a version in N.N.N format.
+    --> docs/architecture.md:3031:1
+     |
+3031 | 
+     | ^
+     = note: record ADR-RUN-0401, field Version
+     = help: write `**Version:** <value>` after line 3030, where <value> is a version in N.N.N format
+
+docs/architecture.md:3128:1: error[MISSING_FIELD]: section 'Rationale' of ADR-RUN-0401 is missing; expected a `### Rationale` section with its content.
+    --> docs/architecture.md:3128:1
+     |
+3128 | ### Consequences
+     | ^
+     = note: record ADR-RUN-0401, field Rationale
+     = help: add `### Rationale` before line 3128 and write at least one list item under it
+
+docs/architecture.md:3156:3: error[UNKNOWN_LABEL]: Found 'Enforced by' under 'Implementation'; expected a label defined at this level.
+    --> docs/architecture.md:3156:3
+     |
+3156 | **Enforced by:** the `tests/unit/` tests (schema validity, key-set equality
+     |   ^
+     = note: record ADR-RUN-0401, field Implementation
+     = help: rename `Enforced by` on line 3156 to one of `Key Components`, `Integration Points`, `Code Examples`, or delete line 3156
+
+docs/architecture.md:3340:3: error[UNKNOWN_LABEL]: Found 'Source'; expected ['ID', 'Title', 'Status', 'Version', 'Created', 'Last Updated', 'Owner', 'Supersedes', 'Superseded By', 'ID Range', 'Decision Date'].
+    --> docs/architecture.md:3340:3
+     |
+3340 | **Source:** Owner, 2026-10-25. These crates run on macOS, Linux, and Windows, and some sit on a high-rate write path. The rusqlite writer drains with `yield_now` inside a 1 ms budget. [sc-lint#640](https://github.com/randlee/sc-lint/issues/640) asks `sc-lint-runtime` for the rules. sc-lint 0.8.0 does not have them.
+     |   ^
+     = note: record ADR-RUN-0011, field Source
+     = help: rename `Source` on line 3340 to one of `ID`, `Title`, `Status`, `Version`, `Created`, `Last Updated`, `Owner`, `Supersedes`, `Superseded By`, `ID Range`, `Decision Date`, or delete line 3340
+
+docs/architecture.md:3341:1: error[MISSING_FIELD]: header field 'Version' of ADR-RUN-0011 is missing; expected a version in N.N.N format.
+    --> docs/architecture.md:3341:1
+     |
+3341 | 
+     | ^
+     = note: record ADR-RUN-0011, field Version
+     = help: write `**Version:** <value>` after line 3340, where <value> is a version in N.N.N format
+
+docs/architecture.md:3357:1: error[MISSING_FIELD]: section 'Rationale' of ADR-RUN-0011 is missing; expected a `### Rationale` section with its content.
+    --> docs/architecture.md:3357:1
+     |
+3357 | ### Consequences
+     | ^
+     = note: record ADR-RUN-0011, field Rationale
+     = help: add `### Rationale` before line 3357 and write at least one list item under it
+
+docs/architecture.md:3422:3: error[UNKNOWN_LABEL]: Found 'Source'; expected ['ID', 'Title', 'Status', 'Version', 'Created', 'Last Updated', 'Owner', 'Supersedes', 'Superseded By', 'ID Range', 'Decision Date'].
+    --> docs/architecture.md:3422:3
+     |
+3422 | **Source:** Owner, 2026-10-25, recorded as [REQ-RUN-0331](requirements.md).
+     |   ^
+     = note: record ADR-RUN-0306, field Source
+     = help: rename `Source` on line 3422 to one of `ID`, `Title`, `Status`, `Version`, `Created`, `Last Updated`, `Owner`, `Supersedes`, `Superseded By`, `ID Range`, `Decision Date`, or delete line 3422
+
+docs/architecture.md:3423:1: error[MISSING_FIELD]: header field 'Version' of ADR-RUN-0306 is missing; expected a version in N.N.N format.
+    --> docs/architecture.md:3423:1
+     |
+3423 | 
+     | ^
+     = note: record ADR-RUN-0306, field Version
+     = help: write `**Version:** <value>` after line 3422, where <value> is a version in N.N.N format
+
+docs/architecture.md:3424:1: error[MISSING_FIELD]: section 'Context' of ADR-RUN-0306 is missing; expected a `### Context` section with its content.
+    --> docs/architecture.md:3424:1
+     |
+3424 | ### Decision
+     | ^
+     = note: record ADR-RUN-0306, field Context
+     = help: add `### Context` before line 3424 and write at least one list item under it
+
+docs/architecture.md:3434:1: error[MISSING_FIELD]: section 'Rationale' of ADR-RUN-0306 is missing; expected a `### Rationale` section with its content.
+    --> docs/architecture.md:3434:1
+     |
+3434 | 
+     | ^
+     = note: record ADR-RUN-0306, field Rationale
+     = help: add `### Rationale` before line 3434 and write at least one list item under it
+
+docs/architecture.md:3434:1: error[MISSING_FIELD]: section 'Consequences' of ADR-RUN-0306 is missing; expected a `### Consequences` section with its content.
+    --> docs/architecture.md:3434:1
+     |
+3434 | 
+     | ^
+     = note: record ADR-RUN-0306, field Consequences
+     = help: add `### Consequences` before line 3434 and write at least one list item under it
+
+docs/requirements.md:470:1: error[MISSING_FIELD]: header field 'Version' of REQ-RUN-0101 is missing; expected a version in N.N.N format.
+   --> docs/requirements.md:470:1
+    |
+470 | 
+    | ^
+    = note: record REQ-RUN-0101, field Version
+    = help: write `**Version:** <value>` after line 469, where <value> is a version in N.N.N format
+
+docs/requirements.md:498:3: error[UNKNOWN_LABEL]: Found 'OPEN' under 'Requirement Statement'; expected a label defined at this level.
+   --> docs/requirements.md:498:3
+    |
+498 | **OPEN:** what the spike's one operation does, its route path and its MCP
+    |   ^
+    = note: record REQ-RUN-0101, field Requirement Statement
+    = help: rename `OPEN` on line 498 to one of `MUST statements`, `SHOULD statements`, `MUST NOT statements`, or delete line 498
+
+docs/requirements.md:502:3: error[UNKNOWN_LABEL]: Found 'OPEN' under 'Requirement Statement'; expected a label defined at this level.
+   --> docs/requirements.md:502:3
+    |
+502 | **OPEN:** which MCP client is used for the proof is not stated; any client
+    |   ^
+    = note: record REQ-RUN-0101, field Requirement Statement
+    = help: rename `OPEN` on line 502 to one of `MUST statements`, `SHOULD statements`, `MUST NOT statements`, or delete line 502
+
+docs/requirements.md:536:1: error[MISSING_FIELD]: header field 'Version' of REQ-RUN-0102 is missing; expected a version in N.N.N format.
+   --> docs/requirements.md:536:1
+    |
+536 | 
+    | ^
+    = note: record REQ-RUN-0102, field Version
+    = help: write `**Version:** <value>` after line 535, where <value> is a version in N.N.N format
+
+docs/requirements.md:631:1: error[MISSING_FIELD]: header field 'Version' of REQ-RUN-0103 is missing; expected a version in N.N.N format.
+   --> docs/requirements.md:631:1
+    |
+631 | 
+    | ^
+    = note: record REQ-RUN-0103, field Version
+    = help: write `**Version:** <value>` after line 630, where <value> is a version in N.N.N format
+
+docs/requirements.md:836:1: error[MISSING_FIELD]: header field 'Version' of REQ-RUN-0204 is missing; expected a version in N.N.N format.
+   --> docs/requirements.md:836:1
+    |
+836 | 
+    | ^
+    = note: record REQ-RUN-0204, field Version
+    = help: write `**Version:** <value>` after line 835, where <value> is a version in N.N.N format
+
+docs/requirements.md:886:1: error[MISSING_FIELD]: header field 'Version' of REQ-RUN-0205 is missing; expected a version in N.N.N format.
+   --> docs/requirements.md:886:1
+    |
+886 | 
+    | ^
+    = note: record REQ-RUN-0205, field Version
+    = help: write `**Version:** <value>` after line 885, where <value> is a version in N.N.N format
+
+docs/requirements.md:946:13: error[BAD_VALUE]: Found 'Deferred — post-core application layer'; expected ['Draft', 'Proposed', 'Active', 'Approved', 'Deprecated', 'Superseded'].
+   --> docs/requirements.md:946:13
+    |
+946 | **Status:** Deferred — post-core application layer
+    |             ^
+    = note: record REQ-RUN-0206, field Status
+    = help: replace `Deferred — post-core application layer` on line 946 with one of `Draft`, `Proposed`, `Active`, `Approved`, `Deprecated`, `Superseded`
+
+docs/requirements.md:948:3: error[UNKNOWN_LABEL]: Found 'Disposition (2026-09-21)'; expected ['ID', 'Title', 'Status', 'Version', 'Created', 'Last Updated', 'Owner', 'Supersedes', 'Superseded By', 'ID Range'].
+   --> docs/requirements.md:948:3
+    |
+948 | **Disposition (2026-09-21):** The owner-directed Phase A recut returns to the
+    |   ^
+    = note: record REQ-RUN-0206, field Disposition (2026-09-21)
+    = help: rename `Disposition (2026-09-21)` on line 948 to one of `ID`, `Title`, `Status`, `Version`, `Created`, `Last Updated`, `Owner`, `Supersedes`, `Superseded By`, `ID Range`, or delete line 948
+
+docs/requirements.md:949:1: error[MISSING_FIELD]: header field 'Version' of REQ-RUN-0206 is missing; expected a version in N.N.N format.
+   --> docs/requirements.md:949:1
+    |
+949 | original five-milestone core plan. Auto-start is not required to prove or
+    | ^
+    = note: record REQ-RUN-0206, field Version
+    = help: write `**Version:** <value>` after line 948, where <value> is a version in N.N.N format
+
+docs/requirements.md:1029:3: error[UNKNOWN_LABEL]: Found 'OPEN' under 'Requirement Statement'; expected a label defined at this level.
+    --> docs/requirements.md:1029:3
+     |
+1029 | **OPEN:** which directory the fixed startup directory is (for example
+     |   ^
+     = note: record REQ-RUN-0206, field Requirement Statement
+     = help: rename `OPEN` on line 1029 to one of `MUST statements`, `SHOULD statements`, `MUST NOT statements`, or delete line 1029
+
+docs/requirements.md:1037:3: error[UNKNOWN_LABEL]: Found 'OPEN' under 'Requirement Statement'; expected a label defined at this level.
+    --> docs/requirements.md:1037:3
+     |
+1037 | **OPEN:** what auto-start does when the CLI's resolved endpoint or instance
+     |   ^
+     = note: record REQ-RUN-0206, field Requirement Statement
+     = help: rename `OPEN` on line 1037 to one of `MUST statements`, `SHOULD statements`, `MUST NOT statements`, or delete line 1037
+
+docs/requirements.md:1045:3: error[UNKNOWN_LABEL]: Found 'OPEN' under 'Requirement Statement'; expected a label defined at this level.
+    --> docs/requirements.md:1045:3
+     |
+1045 | **OPEN:** the carrier by which the CLI passes a resolved endpoint and
+     |   ^
+     = note: record REQ-RUN-0206, field Requirement Statement
+     = help: rename `OPEN` on line 1045 to one of `MUST statements`, `SHOULD statements`, `MUST NOT statements`, or delete line 1045
+
+docs/requirements.md:1051:3: error[UNKNOWN_LABEL]: Found 'OPEN' under 'Requirement Statement'; expected a label defined at this level.
+    --> docs/requirements.md:1051:3
+     |
+1051 | **OPEN:** the mechanism that satisfies obligation 2 is not decided: asking
+     |   ^
+     = note: record REQ-RUN-0206, field Requirement Statement
+     = help: rename `OPEN` on line 1051 to one of `MUST statements`, `SHOULD statements`, `MUST NOT statements`, or delete line 1051
+
+docs/requirements.md:1059:3: error[UNKNOWN_LABEL]: Found 'OPEN' under 'Requirement Statement'; expected a label defined at this level.
+    --> docs/requirements.md:1059:3
+     |
+1059 | **OPEN:** the equivalent on Linux (for example a systemd user unit) and on
+     |   ^
+     = note: record REQ-RUN-0206, field Requirement Statement
+     = help: rename `OPEN` on line 1059 to one of `MUST statements`, `SHOULD statements`, `MUST NOT statements`, or delete line 1059
+
+docs/requirements.md:1061:3: error[UNKNOWN_LABEL]: Found 'OPEN' under 'Requirement Statement'; expected a label defined at this level.
+    --> docs/requirements.md:1061:3
+     |
+1061 | **OPEN:** whether the generated project ships a launchd service definition
+     |   ^
+     = note: record REQ-RUN-0206, field Requirement Statement
+     = help: rename `OPEN` on line 1061 to one of `MUST statements`, `SHOULD statements`, `MUST NOT statements`, or delete line 1061
+
+docs/requirements.md:1071:3: error[UNKNOWN_LABEL]: Found 'OPEN' under 'Requirement Statement'; expected a label defined at this level.
+    --> docs/requirements.md:1071:3
+     |
+1071 | **OPEN:** how auto-start is disabled (a command-line option, a configuration
+     |   ^
+     = note: record REQ-RUN-0206, field Requirement Statement
+     = help: rename `OPEN` on line 1071 to one of `MUST statements`, `SHOULD statements`, `MUST NOT statements`, or delete line 1071
+
+docs/requirements.md:1073:3: error[UNKNOWN_LABEL]: Found 'OPEN' under 'Requirement Statement'; expected a label defined at this level.
+    --> docs/requirements.md:1073:3
+     |
+1073 | **OPEN:** how long the CLI waits for the started daemon to accept a
+     |   ^
+     = note: record REQ-RUN-0206, field Requirement Statement
+     = help: rename `OPEN` on line 1073 to one of `MUST statements`, `SHOULD statements`, `MUST NOT statements`, or delete line 1073
+
+docs/requirements.md:1075:3: error[UNKNOWN_LABEL]: Found 'OPEN' under 'Requirement Statement'; expected a label defined at this level.
+    --> docs/requirements.md:1075:3
+     |
+1075 | **OPEN:** which crate holds the auto-start code is not decided. Each option
+     |   ^
+     = note: record REQ-RUN-0206, field Requirement Statement
+     = help: rename `OPEN` on line 1075 to one of `MUST statements`, `SHOULD statements`, `MUST NOT statements`, or delete line 1075
+
+docs/requirements.md:1088:3: error[UNKNOWN_LABEL]: Found 'OPEN' under 'Requirement Statement'; expected a label defined at this level.
+    --> docs/requirements.md:1088:3
+     |
+1088 | **OPEN:** whether the generated CLI also provides explicit `daemon start`
+     |   ^
+     = note: record REQ-RUN-0206, field Requirement Statement
+     = help: rename `OPEN` on line 1088 to one of `MUST statements`, `SHOULD statements`, `MUST NOT statements`, or delete line 1088
+
+docs/requirements.md:1235:1: error[MISSING_FIELD]: header field 'Version' of REQ-RUN-0305 is missing; expected a version in N.N.N format.
+    --> docs/requirements.md:1235:1
+     |
+1235 | 
+     | ^
+     = note: record REQ-RUN-0305, field Version
+     = help: write `**Version:** <value>` after line 1234, where <value> is a version in N.N.N format
+
+docs/requirements.md:1260:3: error[UNKNOWN_LABEL]: Found 'OPEN' under 'Requirement Statement'; expected a label defined at this level.
+    --> docs/requirements.md:1260:3
+     |
+1260 | **OPEN:** the exact `sc-compose` command line (how the answers JSON and the
+     |   ^
+     = note: record REQ-RUN-0305, field Requirement Statement
+     = help: rename `OPEN` on line 1260 to one of `MUST statements`, `SHOULD statements`, `MUST NOT statements`, or delete line 1260
+
+docs/requirements.md:1263:3: error[UNKNOWN_LABEL]: Found 'OPEN' under 'Requirement Statement'; expected a label defined at this level.
+    --> docs/requirements.md:1263:3
+     |
+1263 | **OPEN:** the frontmatter keys these two files must carry are not stated;
+     |   ^
+     = note: record REQ-RUN-0305, field Requirement Statement
+     = help: rename `OPEN` on line 1263 to one of `MUST statements`, `SHOULD statements`, `MUST NOT statements`, or delete line 1263
+
+docs/requirements.md:1291:1: error[MISSING_FIELD]: header field 'Version' of REQ-RUN-0306 is missing; expected a version in N.N.N format.
+    --> docs/requirements.md:1291:1
+     |
+1291 | 
+     | ^
+     = note: record REQ-RUN-0306, field Version
+     = help: write `**Version:** <value>` after line 1290, where <value> is a version in N.N.N format
+
+docs/requirements.md:1318:3: error[UNKNOWN_LABEL]: Found 'OPEN' under 'Requirement Statement'; expected a label defined at this level.
+    --> docs/requirements.md:1318:3
+     |
+1318 | **OPEN:** in this path nothing runs `sc-compose`, so the generated project
+     |   ^
+     = note: record REQ-RUN-0306, field Requirement Statement
+     = help: rename `OPEN` on line 1318 to one of `MUST statements`, `SHOULD statements`, `MUST NOT statements`, or delete line 1318
+
+docs/requirements.md:1323:3: error[UNKNOWN_LABEL]: Found 'OPEN' under 'Requirement Statement'; expected a label defined at this level.
+    --> docs/requirements.md:1323:3
+     |
+1323 | **OPEN:** the default values of the options are not decided, so which variant
+     |   ^
+     = note: record REQ-RUN-0306, field Requirement Statement
+     = help: rename `OPEN` on line 1323 to one of `MUST statements`, `SHOULD statements`, `MUST NOT statements`, or delete line 1323
+
+docs/requirements.md:1603:1: error[MISSING_FIELD]: header field 'Version' of REQ-RUN-0310 is missing; expected a version in N.N.N format.
+    --> docs/requirements.md:1603:1
+     |
+1603 | 
+     | ^
+     = note: record REQ-RUN-0310, field Version
+     = help: write `**Version:** <value>` after line 1602, where <value> is a version in N.N.N format
+
+docs/requirements.md:1665:3: error[UNKNOWN_LABEL]: Found 'OPEN' under 'Requirement Statement'; expected a label defined at this level.
+    --> docs/requirements.md:1665:3
+     |
+1665 | **OPEN:** whether the binaries also accept an option for an explicit instance
+     |   ^
+     = note: record REQ-RUN-0310, field Requirement Statement
+     = help: rename `OPEN` on line 1665 to one of `MUST statements`, `SHOULD statements`, `MUST NOT statements`, or delete line 1665
+
+docs/requirements.md:1720:13: error[BAD_VALUE]: Found 'Deferred — follows generated test architecture'; expected ['Draft', 'Proposed', 'Active', 'Approved', 'Deprecated', 'Superseded'].
+    --> docs/requirements.md:1720:13
+     |
+1720 | **Status:** Deferred — follows generated test architecture
+     |             ^
+     = note: record REQ-RUN-0311, field Status
+     = help: replace `Deferred — follows generated test architecture` on line 1720 with one of `Draft`, `Proposed`, `Active`, `Approved`, `Deprecated`, `Superseded`
+
+docs/requirements.md:1722:3: error[UNKNOWN_LABEL]: Found 'Disposition (2026-09-21)'; expected ['ID', 'Title', 'Status', 'Version', 'Created', 'Last Updated', 'Owner', 'Supersedes', 'Superseded By', 'ID Range'].
+    --> docs/requirements.md:1722:3
+     |
+1722 | **Disposition (2026-09-21):** The process-isolation safety rule remains Active
+     |   ^
+     = note: record REQ-RUN-0311, field Disposition (2026-09-21)
+     = help: rename `Disposition (2026-09-21)` on line 1722 to one of `ID`, `Title`, `Status`, `Version`, `Created`, `Last Updated`, `Owner`, `Supersedes`, `Superseded By`, `ID Range`, or delete line 1722
+
+docs/requirements.md:1723:1: error[MISSING_FIELD]: header field 'Version' of REQ-RUN-0311 is missing; expected a version in N.N.N format.
+    --> docs/requirements.md:1723:1
+     |
+1723 | in NFR-RUN-0010, but prescribing generated agent-document wording is deferred
+     | ^
+     = note: record REQ-RUN-0311, field Version
+     = help: write `**Version:** <value>` after line 1722, where <value> is a version in N.N.N format
+
+docs/requirements.md:1787:13: error[BAD_VALUE]: Found 'Deferred — architecture reopened'; expected ['Draft', 'Proposed', 'Active', 'Approved', 'Deprecated', 'Superseded'].
+    --> docs/requirements.md:1787:13
+     |
+1787 | **Status:** Deferred — architecture reopened
+     |             ^
+     = note: record REQ-RUN-0312, field Status
+     = help: replace `Deferred — architecture reopened` on line 1787 with one of `Draft`, `Proposed`, `Active`, `Approved`, `Deprecated`, `Superseded`
+
+docs/requirements.md:1789:3: error[UNKNOWN_LABEL]: Found 'Disposition (2026-09-21)'; expected ['ID', 'Title', 'Status', 'Version', 'Created', 'Last Updated', 'Owner', 'Supersedes', 'Superseded By', 'ID Range'].
+    --> docs/requirements.md:1789:3
+     |
+1789 | **Disposition (2026-09-21):** The two-pure-function shape was pending owner
+     |   ^
+     = note: record REQ-RUN-0312, field Disposition (2026-09-21)
+     = help: rename `Disposition (2026-09-21)` on line 1789 to one of `ID`, `Title`, `Status`, `Version`, `Created`, `Last Updated`, `Owner`, `Supersedes`, `Superseded By`, `ID Range`, or delete line 1789
+
+docs/requirements.md:1790:1: error[MISSING_FIELD]: header field 'Version' of REQ-RUN-0312 is missing; expected a version in N.N.N format.
+    --> docs/requirements.md:1790:1
+     |
+1790 | confirmation and is not part of the recut Phase A. The intended direction is
+     | ^
+     = note: record REQ-RUN-0312, field Version
+     = help: write `**Version:** <value>` after line 1789, where <value> is a version in N.N.N format
+
+docs/requirements.md:1862:3: error[UNKNOWN_LABEL]: Found 'OPEN' under 'Requirement Statement'; expected a label defined at this level.
+    --> docs/requirements.md:1862:3
+     |
+1862 | **OPEN:** how the CLI and the daemon are kept to the same route path is not
+     |   ^
+     = note: record REQ-RUN-0312, field Requirement Statement
+     = help: rename `OPEN` on line 1862 to one of `MUST statements`, `SHOULD statements`, `MUST NOT statements`, or delete line 1862
+
+docs/requirements.md:1868:3: error[UNKNOWN_LABEL]: Found 'OPEN' under 'Requirement Statement'; expected a label defined at this level.
+    --> docs/requirements.md:1868:3
+     |
+1868 | **OPEN:** the names and signatures of the two functions, and the names of the
+     |   ^
+     = note: record REQ-RUN-0312, field Requirement Statement
+     = help: rename `OPEN` on line 1868 to one of `MUST statements`, `SHOULD statements`, `MUST NOT statements`, or delete line 1868
+
+docs/requirements.md:1909:1: error[MISSING_FIELD]: header field 'Version' of REQ-RUN-0313 is missing; expected a version in N.N.N format.
+    --> docs/requirements.md:1909:1
+     |
+1909 | 
+     | ^
+     = note: record REQ-RUN-0313, field Version
+     = help: write `**Version:** <value>` after line 1908, where <value> is a version in N.N.N format
+
+docs/requirements.md:1914:1: error[MISSING_FIELD]: section 'Rationale' of REQ-RUN-0313 is missing; expected a `### Rationale` section with its content.
+    --> docs/requirements.md:1914:1
+     |
+1914 | ### Success Criteria
+     | ^
+     = note: record REQ-RUN-0313, field Rationale
+     = help: add `### Rationale` before line 1914 and write at least one sentence under it
+
+docs/requirements.md:1921:1: error[MISSING_FIELD]: header field 'Version' of REQ-RUN-0314 is missing; expected a version in N.N.N format.
+    --> docs/requirements.md:1921:1
+     |
+1921 | 
+     | ^
+     = note: record REQ-RUN-0314, field Version
+     = help: write `**Version:** <value>` after line 1920, where <value> is a version in N.N.N format
+
+docs/requirements.md:1926:1: error[MISSING_FIELD]: section 'Rationale' of REQ-RUN-0314 is missing; expected a `### Rationale` section with its content.
+    --> docs/requirements.md:1926:1
+     |
+1926 | ### Success Criteria
+     | ^
+     = note: record REQ-RUN-0314, field Rationale
+     = help: add `### Rationale` before line 1926 and write at least one sentence under it
+
+docs/requirements.md:1933:1: error[MISSING_FIELD]: header field 'Version' of REQ-RUN-0315 is missing; expected a version in N.N.N format.
+    --> docs/requirements.md:1933:1
+     |
+1933 | 
+     | ^
+     = note: record REQ-RUN-0315, field Version
+     = help: write `**Version:** <value>` after line 1932, where <value> is a version in N.N.N format
+
+docs/requirements.md:1938:1: error[MISSING_FIELD]: section 'Rationale' of REQ-RUN-0315 is missing; expected a `### Rationale` section with its content.
+    --> docs/requirements.md:1938:1
+     |
+1938 | ### Success Criteria
+     | ^
+     = note: record REQ-RUN-0315, field Rationale
+     = help: add `### Rationale` before line 1938 and write at least one sentence under it
+
+docs/requirements.md:1945:1: error[MISSING_FIELD]: header field 'Version' of REQ-RUN-0316 is missing; expected a version in N.N.N format.
+    --> docs/requirements.md:1945:1
+     |
+1945 | 
+     | ^
+     = note: record REQ-RUN-0316, field Version
+     = help: write `**Version:** <value>` after line 1944, where <value> is a version in N.N.N format
+
+docs/requirements.md:1950:1: error[MISSING_FIELD]: section 'Rationale' of REQ-RUN-0316 is missing; expected a `### Rationale` section with its content.
+    --> docs/requirements.md:1950:1
+     |
+1950 | ### Success Criteria
+     | ^
+     = note: record REQ-RUN-0316, field Rationale
+     = help: add `### Rationale` before line 1950 and write at least one sentence under it
+
+docs/requirements.md:1957:1: error[MISSING_FIELD]: header field 'Version' of REQ-RUN-0317 is missing; expected a version in N.N.N format.
+    --> docs/requirements.md:1957:1
+     |
+1957 | 
+     | ^
+     = note: record REQ-RUN-0317, field Version
+     = help: write `**Version:** <value>` after line 1956, where <value> is a version in N.N.N format
+
+docs/requirements.md:1962:1: error[MISSING_FIELD]: section 'Rationale' of REQ-RUN-0317 is missing; expected a `### Rationale` section with its content.
+    --> docs/requirements.md:1962:1
+     |
+1962 | ### Success Criteria
+     | ^
+     = note: record REQ-RUN-0317, field Rationale
+     = help: add `### Rationale` before line 1962 and write at least one sentence under it
+
+docs/requirements.md:1969:1: error[MISSING_FIELD]: header field 'Version' of REQ-RUN-0318 is missing; expected a version in N.N.N format.
+    --> docs/requirements.md:1969:1
+     |
+1969 | 
+     | ^
+     = note: record REQ-RUN-0318, field Version
+     = help: write `**Version:** <value>` after line 1968, where <value> is a version in N.N.N format
+
+docs/requirements.md:1974:1: error[MISSING_FIELD]: section 'Rationale' of REQ-RUN-0318 is missing; expected a `### Rationale` section with its content.
+    --> docs/requirements.md:1974:1
+     |
+1974 | ### Success Criteria
+     | ^
+     = note: record REQ-RUN-0318, field Rationale
+     = help: add `### Rationale` before line 1974 and write at least one sentence under it
+
+docs/requirements.md:1981:1: error[MISSING_FIELD]: header field 'Version' of REQ-RUN-0319 is missing; expected a version in N.N.N format.
+    --> docs/requirements.md:1981:1
+     |
+1981 | 
+     | ^
+     = note: record REQ-RUN-0319, field Version
+     = help: write `**Version:** <value>` after line 1980, where <value> is a version in N.N.N format
+
+docs/requirements.md:1986:1: error[MISSING_FIELD]: section 'Rationale' of REQ-RUN-0319 is missing; expected a `### Rationale` section with its content.
+    --> docs/requirements.md:1986:1
+     |
+1986 | ### Success Criteria
+     | ^
+     = note: record REQ-RUN-0319, field Rationale
+     = help: add `### Rationale` before line 1986 and write at least one sentence under it
+
+docs/requirements.md:1993:1: error[MISSING_FIELD]: header field 'Version' of REQ-RUN-0320 is missing; expected a version in N.N.N format.
+    --> docs/requirements.md:1993:1
+     |
+1993 | 
+     | ^
+     = note: record REQ-RUN-0320, field Version
+     = help: write `**Version:** <value>` after line 1992, where <value> is a version in N.N.N format
+
+docs/requirements.md:1998:1: error[MISSING_FIELD]: section 'Rationale' of REQ-RUN-0320 is missing; expected a `### Rationale` section with its content.
+    --> docs/requirements.md:1998:1
+     |
+1998 | ### Success Criteria
+     | ^
+     = note: record REQ-RUN-0320, field Rationale
+     = help: add `### Rationale` before line 1998 and write at least one sentence under it
+
+docs/requirements.md:2005:1: error[MISSING_FIELD]: header field 'Version' of REQ-RUN-0321 is missing; expected a version in N.N.N format.
+    --> docs/requirements.md:2005:1
+     |
+2005 | 
+     | ^
+     = note: record REQ-RUN-0321, field Version
+     = help: write `**Version:** <value>` after line 2004, where <value> is a version in N.N.N format
+
+docs/requirements.md:2010:1: error[MISSING_FIELD]: section 'Rationale' of REQ-RUN-0321 is missing; expected a `### Rationale` section with its content.
+    --> docs/requirements.md:2010:1
+     |
+2010 | ### Success Criteria
+     | ^
+     = note: record REQ-RUN-0321, field Rationale
+     = help: add `### Rationale` before line 2010 and write at least one sentence under it
+
+docs/requirements.md:2017:1: error[MISSING_FIELD]: header field 'Version' of REQ-RUN-0322 is missing; expected a version in N.N.N format.
+    --> docs/requirements.md:2017:1
+     |
+2017 | 
+     | ^
+     = note: record REQ-RUN-0322, field Version
+     = help: write `**Version:** <value>` after line 2016, where <value> is a version in N.N.N format
+
+docs/requirements.md:2022:1: error[MISSING_FIELD]: section 'Rationale' of REQ-RUN-0322 is missing; expected a `### Rationale` section with its content.
+    --> docs/requirements.md:2022:1
+     |
+2022 | ### Success Criteria
+     | ^
+     = note: record REQ-RUN-0322, field Rationale
+     = help: add `### Rationale` before line 2022 and write at least one sentence under it
+
+docs/requirements.md:2029:1: error[MISSING_FIELD]: header field 'Version' of REQ-RUN-0323 is missing; expected a version in N.N.N format.
+    --> docs/requirements.md:2029:1
+     |
+2029 | 
+     | ^
+     = note: record REQ-RUN-0323, field Version
+     = help: write `**Version:** <value>` after line 2028, where <value> is a version in N.N.N format
+
+docs/requirements.md:2034:1: error[MISSING_FIELD]: section 'Rationale' of REQ-RUN-0323 is missing; expected a `### Rationale` section with its content.
+    --> docs/requirements.md:2034:1
+     |
+2034 | ### Success Criteria
+     | ^
+     = note: record REQ-RUN-0323, field Rationale
+     = help: add `### Rationale` before line 2034 and write at least one sentence under it
+
+docs/requirements.md:2041:1: error[MISSING_FIELD]: header field 'Version' of REQ-RUN-0324 is missing; expected a version in N.N.N format.
+    --> docs/requirements.md:2041:1
+     |
+2041 | 
+     | ^
+     = note: record REQ-RUN-0324, field Version
+     = help: write `**Version:** <value>` after line 2040, where <value> is a version in N.N.N format
+
+docs/requirements.md:2046:1: error[MISSING_FIELD]: section 'Rationale' of REQ-RUN-0324 is missing; expected a `### Rationale` section with its content.
+    --> docs/requirements.md:2046:1
+     |
+2046 | ### Success Criteria
+     | ^
+     = note: record REQ-RUN-0324, field Rationale
+     = help: add `### Rationale` before line 2046 and write at least one sentence under it
+
+docs/requirements.md:2053:1: error[MISSING_FIELD]: header field 'Version' of REQ-RUN-0325 is missing; expected a version in N.N.N format.
+    --> docs/requirements.md:2053:1
+     |
+2053 | 
+     | ^
+     = note: record REQ-RUN-0325, field Version
+     = help: write `**Version:** <value>` after line 2052, where <value> is a version in N.N.N format
+
+docs/requirements.md:2058:1: error[MISSING_FIELD]: section 'Rationale' of REQ-RUN-0325 is missing; expected a `### Rationale` section with its content.
+    --> docs/requirements.md:2058:1
+     |
+2058 | ### Success Criteria
+     | ^
+     = note: record REQ-RUN-0325, field Rationale
+     = help: add `### Rationale` before line 2058 and write at least one sentence under it
+
+docs/requirements.md:2065:1: error[MISSING_FIELD]: header field 'Version' of REQ-RUN-0326 is missing; expected a version in N.N.N format.
+    --> docs/requirements.md:2065:1
+     |
+2065 | 
+     | ^
+     = note: record REQ-RUN-0326, field Version
+     = help: write `**Version:** <value>` after line 2064, where <value> is a version in N.N.N format
+
+docs/requirements.md:2085:1: error[MISSING_FIELD]: section 'Rationale' of REQ-RUN-0326 is missing; expected a `### Rationale` section with its content.
+    --> docs/requirements.md:2085:1
+     |
+2085 | ### Success Criteria
+     | ^
+     = note: record REQ-RUN-0326, field Rationale
+     = help: add `### Rationale` before line 2085 and write at least one sentence under it
+
+docs/requirements.md:2094:1: error[MISSING_FIELD]: header field 'Version' of REQ-RUN-0327 is missing; expected a version in N.N.N format.
+    --> docs/requirements.md:2094:1
+     |
+2094 | 
+     | ^
+     = note: record REQ-RUN-0327, field Version
+     = help: write `**Version:** <value>` after line 2093, where <value> is a version in N.N.N format
+
+docs/requirements.md:2099:1: error[MISSING_FIELD]: section 'Rationale' of REQ-RUN-0327 is missing; expected a `### Rationale` section with its content.
+    --> docs/requirements.md:2099:1
+     |
+2099 | ### Success Criteria
+     | ^
+     = note: record REQ-RUN-0327, field Rationale
+     = help: add `### Rationale` before line 2099 and write at least one sentence under it
+
+docs/requirements.md:2106:1: error[MISSING_FIELD]: header field 'Version' of REQ-RUN-0328 is missing; expected a version in N.N.N format.
+    --> docs/requirements.md:2106:1
+     |
+2106 | 
+     | ^
+     = note: record REQ-RUN-0328, field Version
+     = help: write `**Version:** <value>` after line 2105, where <value> is a version in N.N.N format
+
+docs/requirements.md:2111:1: error[MISSING_FIELD]: section 'Rationale' of REQ-RUN-0328 is missing; expected a `### Rationale` section with its content.
+    --> docs/requirements.md:2111:1
+     |
+2111 | ### Success Criteria
+     | ^
+     = note: record REQ-RUN-0328, field Rationale
+     = help: add `### Rationale` before line 2111 and write at least one sentence under it
+
+docs/requirements.md:2142:1: error[MISSING_FIELD]: header field 'Version' of REQ-RUN-0330 is missing; expected a version in N.N.N format.
+    --> docs/requirements.md:2142:1
+     |
+2142 | 
+     | ^
+     = note: record REQ-RUN-0330, field Version
+     = help: write `**Version:** <value>` after line 2141, where <value> is a version in N.N.N format
+
+docs/requirements.md:2149:1: error[MISSING_FIELD]: section 'Rationale' of REQ-RUN-0330 is missing; expected a `### Rationale` section with its content.
+    --> docs/requirements.md:2149:1
+     |
+2149 | ### Success Criteria
+     | ^
+     = note: record REQ-RUN-0330, field Rationale
+     = help: add `### Rationale` before line 2149 and write at least one sentence under it
+
+docs/requirements.md:2158:1: error[MISSING_FIELD]: header field 'Version' of REQ-RUN-0331 is missing; expected a version in N.N.N format.
+    --> docs/requirements.md:2158:1
+     |
+2158 | 
+     | ^
+     = note: record REQ-RUN-0331, field Version
+     = help: write `**Version:** <value>` after line 2157, where <value> is a version in N.N.N format
+
+docs/requirements.md:2165:1: error[MISSING_FIELD]: section 'Rationale' of REQ-RUN-0331 is missing; expected a `### Rationale` section with its content.
+    --> docs/requirements.md:2165:1
+     |
+2165 | ### Success Criteria
+     | ^
+     = note: record REQ-RUN-0331, field Rationale
+     = help: add `### Rationale` before line 2165 and write at least one sentence under it
+
+docs/requirements.md:2207:1: error[MISSING_FIELD]: header field 'Version' of REQ-RUN-0402 is missing; expected a version in N.N.N format.
+    --> docs/requirements.md:2207:1
+     |
+2207 | 
+     | ^
+     = note: record REQ-RUN-0402, field Version
+     = help: write `**Version:** <value>` after line 2206, where <value> is a version in N.N.N format
+
+docs/requirements.md:2237:3: error[UNKNOWN_LABEL]: Found 'OPEN' under 'Requirement Statement'; expected a label defined at this level.
+    --> docs/requirements.md:2237:3
+     |
+2237 | **OPEN:** `cargo generate` receives the project name through its `--name`
+     |   ^
+     = note: record REQ-RUN-0402, field Requirement Statement
+     = help: rename `OPEN` on line 2237 to one of `MUST statements`, `SHOULD statements`, `MUST NOT statements`, or delete line 2237
+
+docs/requirements.md:2242:3: error[UNKNOWN_LABEL]: Found 'OPEN' under 'Requirement Statement'; expected a label defined at this level.
+    --> docs/requirements.md:2242:3
+     |
+2242 | **OPEN:** the language and test runner of `tests/unit/` are not decided (the
+     |   ^
+     = note: record REQ-RUN-0402, field Requirement Statement
+     = help: rename `OPEN` on line 2242 to one of `MUST statements`, `SHOULD statements`, `MUST NOT statements`, or delete line 2242
+
+docs/requirements.md:2274:1: error[MISSING_FIELD]: header field 'Version' of REQ-RUN-0403 is missing; expected a version in N.N.N format.
+    --> docs/requirements.md:2274:1
+     |
+2274 | 
+     | ^
+     = note: record REQ-RUN-0403, field Version
+     = help: write `**Version:** <value>` after line 2273, where <value> is a version in N.N.N format
+
+docs/requirements.md:2319:3: error[UNKNOWN_LABEL]: Found 'OPEN' under 'Requirement Statement'; expected a label defined at this level.
+    --> docs/requirements.md:2319:3
+     |
+2319 | **OPEN:** the directory that holds the refused answers files is not decided.  
+     |   ^
+     = note: record REQ-RUN-0403, field Requirement Statement
+     = help: rename `OPEN` on line 2319 to one of `MUST statements`, `SHOULD statements`, `MUST NOT statements`, or delete line 2319
+
+docs/requirements.md:2320:3: error[UNKNOWN_LABEL]: Found 'OPEN' under 'Requirement Statement'; expected a label defined at this level.
+    --> docs/requirements.md:2320:3
+     |
+2320 | **OPEN:** the file name of the `mcp = false` fixture, and the file names of
+     |   ^
+     = note: record REQ-RUN-0403, field Requirement Statement
+     = help: rename `OPEN` on line 2320 to one of `MUST statements`, `SHOULD statements`, `MUST NOT statements`, or delete line 2320
+
+docs/requirements.md:2324:3: error[UNKNOWN_LABEL]: Found 'OPEN' under 'Requirement Statement'; expected a label defined at this level.
+    --> docs/requirements.md:2324:3
+     |
+2324 | **OPEN:** the language and test runner of `tests/unit/` are not decided (the
+     |   ^
+     = note: record REQ-RUN-0403, field Requirement Statement
+     = help: rename `OPEN` on line 2324 to one of `MUST statements`, `SHOULD statements`, `MUST NOT statements`, or delete line 2324
+
+docs/requirements.md:2361:1: error[MISSING_FIELD]: header field 'Version' of REQ-RUN-0501 is missing; expected a version in N.N.N format.
+    --> docs/requirements.md:2361:1
+     |
+2361 | 
+     | ^
+     = note: record REQ-RUN-0501, field Version
+     = help: write `**Version:** <value>` after line 2360, where <value> is a version in N.N.N format
+
+docs/requirements.md:2408:3: error[UNKNOWN_LABEL]: Found 'OPEN' under 'Requirement Statement'; expected a label defined at this level.
+    --> docs/requirements.md:2408:3
+     |
+2408 | **OPEN:** how `<dest>` maps onto `cargo generate`'s `--name` and output
+     |   ^
+     = note: record REQ-RUN-0501, field Requirement Statement
+     = help: rename `OPEN` on line 2408 to one of `MUST statements`, `SHOULD statements`, `MUST NOT statements`, or delete line 2408
+
+docs/requirements.md:2410:3: error[UNKNOWN_LABEL]: Found 'OPEN' under 'Requirement Statement'; expected a label defined at this level.
+    --> docs/requirements.md:2410:3
+     |
+2410 | **OPEN:** the exact `sc-compose` command line (how the answers and the two
+     |   ^
+     = note: record REQ-RUN-0501, field Requirement Statement
+     = help: rename `OPEN` on line 2410 to one of `MUST statements`, `SHOULD statements`, `MUST NOT statements`, or delete line 2410
+
+docs/requirements.md:2412:3: error[UNKNOWN_LABEL]: Found 'OPEN' under 'Requirement Statement'; expected a label defined at this level.
+    --> docs/requirements.md:2412:3
+     |
+2412 | **OPEN:** where the values TOML file is written, and whether it is deleted
+     |   ^
+     = note: record REQ-RUN-0501, field Requirement Statement
+     = help: rename `OPEN` on line 2412 to one of `MUST statements`, `SHOULD statements`, `MUST NOT statements`, or delete line 2412
+
+docs/requirements.md:2414:3: error[UNKNOWN_LABEL]: Found 'OPEN' under 'Requirement Statement'; expected a label defined at this level.
+    --> docs/requirements.md:2414:3
+     |
+2414 | **OPEN:** whether the project-name answer is also written into the `[values]`
+     |   ^
+     = note: record REQ-RUN-0501, field Requirement Statement
+     = help: rename `OPEN` on line 2414 to one of `MUST statements`, `SHOULD statements`, `MUST NOT statements`, or delete line 2414
+
+docs/requirements.md:2457:1: error[MISSING_FIELD]: header field 'Version' of REQ-RUN-0502 is missing; expected a version in N.N.N format.
+    --> docs/requirements.md:2457:1
+     |
+2457 | 
+     | ^
+     = note: record REQ-RUN-0502, field Version
+     = help: write `**Version:** <value>` after line 2456, where <value> is a version in N.N.N format
+
+docs/requirements.md:2523:1: error[MISSING_FIELD]: header field 'Version' of REQ-RUN-0503 is missing; expected a version in N.N.N format.
+    --> docs/requirements.md:2523:1
+     |
+2523 | 
+     | ^
+     = note: record REQ-RUN-0503, field Version
+     = help: write `**Version:** <value>` after line 2522, where <value> is a version in N.N.N format
+
+docs/requirements.md:2604:1: error[MISSING_FIELD]: header field 'Version' of REQ-RUN-0601 is missing; expected a version in N.N.N format.
+    --> docs/requirements.md:2604:1
+     |
+2604 | 
+     | ^
+     = note: record REQ-RUN-0601, field Version
+     = help: write `**Version:** <value>` after line 2603, where <value> is a version in N.N.N format
+
+docs/requirements.md:2666:1: error[MISSING_FIELD]: header field 'Version' of REQ-RUN-0602 is missing; expected a version in N.N.N format.
+    --> docs/requirements.md:2666:1
+     |
+2666 | 
+     | ^
+     = note: record REQ-RUN-0602, field Version
+     = help: write `**Version:** <value>` after line 2665, where <value> is a version in N.N.N format
+
+docs/requirements.md:2752:1: error[MISSING_FIELD]: header field 'Version' of REQ-RUN-0603 is missing; expected a version in N.N.N format.
+    --> docs/requirements.md:2752:1
+     |
+2752 | 
+     | ^
+     = note: record REQ-RUN-0603, field Version
+     = help: write `**Version:** <value>` after line 2751, where <value> is a version in N.N.N format
+
+docs/requirements.md:3142:3: error[UNKNOWN_LABEL]: Found '2026-10-31 clarification'; expected ['ID', 'Title', 'Status', 'Version', 'Created', 'Last Updated', 'Owner', 'Supersedes', 'Superseded By', 'ID Range'].
+    --> docs/requirements.md:3142:3
+     |
+3142 | **2026-10-31 clarification:** ADR-RUN-0017 permits only application-adapter
+     |   ^
+     = note: record NFR-RUN-0002, field 2026-10-31 clarification
+     = help: rename `2026-10-31 clarification` on line 3142 to one of `ID`, `Title`, `Status`, `Version`, `Created`, `Last Updated`, `Owner`, `Supersedes`, `Superseded By`, `ID Range`, or delete line 3142
+
+docs/requirements.md:3147:1: error[MISSING_FIELD]: header field 'Version' of NFR-RUN-0002 is missing; expected a version in N.N.N format.
+    --> docs/requirements.md:3147:1
+     |
+3147 | 
+     | ^
+     = note: record NFR-RUN-0002, field Version
+     = help: write `**Version:** <value>` after line 3146, where <value> is a version in N.N.N format
+
+docs/requirements.md:3226:1: error[MISSING_FIELD]: header field 'Version' of NFR-RUN-0004 is missing; expected a version in N.N.N format.
+    --> docs/requirements.md:3226:1
+     |
+3226 | 
+     | ^
+     = note: record NFR-RUN-0004, field Version
+     = help: write `**Version:** <value>` after line 3225, where <value> is a version in N.N.N format
+
+docs/requirements.md:3272:1: error[MISSING_FIELD]: header field 'Version' of NFR-RUN-0005 is missing; expected a version in N.N.N format.
+    --> docs/requirements.md:3272:1
+     |
+3272 | 
+     | ^
+     = note: record NFR-RUN-0005, field Version
+     = help: write `**Version:** <value>` after line 3271, where <value> is a version in N.N.N format
+
+docs/requirements.md:3402:1: error[MISSING_FIELD]: header field 'Version' of NFR-RUN-0007 is missing; expected a version in N.N.N format.
+    --> docs/requirements.md:3402:1
+     |
+3402 | 
+     | ^
+     = note: record NFR-RUN-0007, field Version
+     = help: write `**Version:** <value>` after line 3401, where <value> is a version in N.N.N format
+
+docs/requirements.md:3447:1: error[MISSING_FIELD]: header field 'Version' of NFR-RUN-0008 is missing; expected a version in N.N.N format.
+    --> docs/requirements.md:3447:1
+     |
+3447 | 
+     | ^
+     = note: record NFR-RUN-0008, field Version
+     = help: write `**Version:** <value>` after line 3446, where <value> is a version in N.N.N format
+
+docs/requirements.md:3472:3: error[UNKNOWN_LABEL]: Found 'OPEN' under 'Requirement Statement'; expected a label defined at this level.
+    --> docs/requirements.md:3472:3
+     |
+3472 | **OPEN:** whether the limit also applies to non-Rust source (for example
+     |   ^
+     = note: record NFR-RUN-0008, field Requirement Statement
+     = help: rename `OPEN` on line 3472 to one of `MUST statements`, `SHOULD statements`, `MUST NOT statements`, or delete line 3472
+
+docs/requirements.md:3475:3: error[UNKNOWN_LABEL]: Found 'OPEN' under 'Requirement Statement'; expected a label defined at this level.
+    --> docs/requirements.md:3475:3
+     |
+3475 | **OPEN:** whether a Rust file that holds only a `#[cfg(test)]` module inside
+     |   ^
+     = note: record NFR-RUN-0008, field Requirement Statement
+     = help: rename `OPEN` on line 3475 to one of `MUST statements`, `SHOULD statements`, `MUST NOT statements`, or delete line 3475
+
+docs/sc-config-py/architecture.md:51:1: error[MISSING_FIELD]: section 'Rationale' of ADR-CFGPY-0001 is missing; expected a `### Rationale` section with its content.
+  --> docs/sc-config-py/architecture.md:51:1
+   |
+51 | ### Consequences
+   | ^
+   = note: record ADR-CFGPY-0001, field Rationale
+   = help: add `### Rationale` before line 51 and write at least one list item under it
+
+docs/sc-config/architecture.md:266:1: error[MISSING_FIELD]: section 'Rationale' of ADR-CFG-0002 is missing; expected a `### Rationale` section with its content.
+   --> docs/sc-config/architecture.md:266:1
+    |
+266 | ### Consequences
+    | ^
+    = note: record ADR-CFG-0002, field Rationale
+    = help: add `### Rationale` before line 266 and write at least one list item under it
+
+docs/sc-config/architecture.md:514:1: error[MISSING_FIELD]: section 'Rationale' of ADR-CFG-0004 is missing; expected a `### Rationale` section with its content.
+   --> docs/sc-config/architecture.md:514:1
+    |
+514 | ### Consequences
+    | ^
+    = note: record ADR-CFG-0004, field Rationale
+    = help: add `### Rationale` before line 514 and write at least one list item under it
+
+docs/sc-config/architecture.md:593:1: error[MISSING_FIELD]: section 'Rationale' of ADR-CFG-0005 is missing; expected a `### Rationale` section with its content.
+   --> docs/sc-config/architecture.md:593:1
+    |
+593 | ### Consequences
+    | ^
+    = note: record ADR-CFG-0005, field Rationale
+    = help: add `### Rationale` before line 593 and write at least one list item under it
+
+docs/sc-runtime-cli/architecture.md:1:1: error[MISSING_ID]: Found ''; expected ['a record heading'].
+ --> docs/sc-runtime-cli/architecture.md:1:1
+  |
+1 | # `sc-runtime-cli` Architecture
+  | ^
+  = note: no record
+  = help: Add the required field (line 1)
+
+docs/sc-runtime-cli/requirements.md:1:1: error[MISSING_ID]: Found ''; expected ['a record heading'].
+ --> docs/sc-runtime-cli/requirements.md:1:1
+  |
+1 | # `sc-runtime-cli` Requirements
+  | ^
+  = note: no record
+  = help: Add the required field (line 1)
+
+docs/sc-runtime-core/architecture.md:1:1: error[MISSING_ID]: Found ''; expected ['a record heading'].
+ --> docs/sc-runtime-core/architecture.md:1:1
+  |
+1 | # `sc-runtime-core` Architecture
+  | ^
+  = note: no record
+  = help: Add the required field (line 1)
+
+docs/sc-runtime-core/requirements.md:1:1: error[MISSING_ID]: Found ''; expected ['a record heading'].
+ --> docs/sc-runtime-core/requirements.md:1:1
+  |
+1 | # `sc-runtime-core` Requirements
+  | ^
+  = note: no record
+  = help: Add the required field (line 1)
+
+docs/sc-runtime-daemon/architecture.md:1:1: error[MISSING_ID]: Found ''; expected ['a record heading'].
+ --> docs/sc-runtime-daemon/architecture.md:1:1
+  |
+1 | # `sc-runtime-daemon` Architecture
+  | ^
+  = note: no record
+  = help: Add the required field (line 1)
+
+docs/sc-runtime-daemon/requirements.md:1:1: error[MISSING_ID]: Found ''; expected ['a record heading'].
+ --> docs/sc-runtime-daemon/requirements.md:1:1
+  |
+1 | # `sc-runtime-daemon` Requirements
+  | ^
+  = note: no record
+  = help: Add the required field (line 1)
+
+docs/sc-runtime-db-sqlite/architecture.md:1:1: error[MISSING_ID]: Found ''; expected ['a record heading'].
+ --> docs/sc-runtime-db-sqlite/architecture.md:1:1
+  |
+1 | # sc-runtime-db-sqlite Architecture
+  | ^
+  = note: no record
+  = help: Add the required field (line 1)
+
+docs/sc-runtime-mcp-stdio/architecture.md:1:1: error[MISSING_ID]: Found ''; expected ['a record heading'].
+ --> docs/sc-runtime-mcp-stdio/architecture.md:1:1
+  |
+1 | # `sc-runtime-mcp-stdio` Architecture
+  | ^
+  = note: no record
+  = help: Add the required field (line 1)
+
+docs/sc-runtime-mcp-stdio/requirements.md:1:1: error[MISSING_ID]: Found ''; expected ['a record heading'].
+ --> docs/sc-runtime-mcp-stdio/requirements.md:1:1
+  |
+1 | # `sc-runtime-mcp-stdio` Requirements
+  | ^
+  = note: no record
+  = help: Add the required field (line 1)
+
+docs/sc-runtime-web/architecture.md:1:1: error[MISSING_ID]: Found ''; expected ['a record heading'].
+ --> docs/sc-runtime-web/architecture.md:1:1
+  |
+1 | # `sc-runtime-web` Architecture
+  | ^
+  = note: no record
+  = help: Add the required field (line 1)
+
+docs/sc-runtime-web/requirements.md:1:1: error[MISSING_ID]: Found ''; expected ['a record heading'].
+ --> docs/sc-runtime-web/requirements.md:1:1
+  |
+1 | # `sc-runtime-web` Requirements
+  | ^
+  = note: no record
+  = help: Add the required field (line 1)
+
+docs/sc-transport/architecture.md:247:1: error[MISSING_FIELD]: section 'Rationale' of ADR-TRN-0002 is missing; expected a `### Rationale` section with its content.
+   --> docs/sc-transport/architecture.md:247:1
+    |
+247 | ### Consequences
+    | ^
+    = note: record ADR-TRN-0002, field Rationale
+    = help: add `### Rationale` before line 247 and write at least one list item under it
+
+docs/sc-transport/architecture.md:440:1: error[MISSING_FIELD]: section 'Rationale' of ADR-TRN-0004 is missing; expected a `### Rationale` section with its content.
+   --> docs/sc-transport/architecture.md:440:1
+    |
+440 | ### Consequences
+    | ^
+    = note: record ADR-TRN-0004, field Rationale
+    = help: add `### Rationale` before line 440 and write at least one list item under it
+
+docs/sc-transport/architecture.md:533:1: error[MISSING_FIELD]: section 'Rationale' of ADR-TRN-0005 is missing; expected a `### Rationale` section with its content.
+   --> docs/sc-transport/architecture.md:533:1
+    |
+533 | ### Consequences
+    | ^
+    = note: record ADR-TRN-0005, field Rationale
+    = help: add `### Rationale` before line 533 and write at least one list item under it
+
+docs/sc-transport/architecture.md:622:1: error[MISSING_FIELD]: section 'Rationale' of ADR-TRN-0006 is missing; expected a `### Rationale` section with its content.
+   --> docs/sc-transport/architecture.md:622:1
+    |
+622 | ### Consequences
+    | ^
+    = note: record ADR-TRN-0006, field Rationale
+    = help: add `### Rationale` before line 622 and write at least one list item under it
+
+docs/sc-transport/requirements.md:39:1: error[MISSING_FIELD]: header field 'Version' of REQ-TRN-0001 is missing; expected a version in N.N.N format.
+  --> docs/sc-transport/requirements.md:39:1
+   |
+39 | 
+   | ^
+   = note: record REQ-TRN-0001, field Version
+   = help: write `**Version:** <value>` after line 38, where <value> is a version in N.N.N format
+
+docs/sc-transport/requirements.md:211:1: error[MISSING_FIELD]: header field 'Version' of REQ-TRN-0002 is missing; expected a version in N.N.N format.
+   --> docs/sc-transport/requirements.md:211:1
+    |
+211 | 
+    | ^
+    = note: record REQ-TRN-0002, field Version
+    = help: write `**Version:** <value>` after line 210, where <value> is a version in N.N.N format
+
+docs/sc-transport/requirements.md:305:1: error[MISSING_FIELD]: header field 'Version' of REQ-TRN-0003 is missing; expected a version in N.N.N format.
+   --> docs/sc-transport/requirements.md:305:1
+    |
+305 | 
+    | ^
+    = note: record REQ-TRN-0003, field Version
+    = help: write `**Version:** <value>` after line 304, where <value> is a version in N.N.N format
+
+docs/sc-transport/requirements.md:384:1: error[MISSING_FIELD]: header field 'Version' of REQ-TRN-0004 is missing; expected a version in N.N.N format.
+   --> docs/sc-transport/requirements.md:384:1
+    |
+384 | 
+    | ^
+    = note: record REQ-TRN-0004, field Version
+    = help: write `**Version:** <value>` after line 383, where <value> is a version in N.N.N format
+
+docs/sc-transport/requirements.md:1133:1: error[MISSING_FIELD]: header field 'Version' of NFR-TRN-0001 is missing; expected a version in N.N.N format.
+    --> docs/sc-transport/requirements.md:1133:1
+     |
+1133 | 
+     | ^
+     = note: record NFR-TRN-0001, field Version
+     = help: write `**Version:** <value>` after line 1132, where <value> is a version in N.N.N format
+
+docs/sc-transport/requirements.md:1204:1: error[MISSING_FIELD]: header field 'Version' of NFR-TRN-0002 is missing; expected a version in N.N.N format.
+    --> docs/sc-transport/requirements.md:1204:1
+     |
+1204 | 
+     | ^
+     = note: record NFR-TRN-0002, field Version
+     = help: write `**Version:** <value>` after line 1203, where <value> is a version in N.N.N format
+

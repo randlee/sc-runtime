@@ -149,16 +149,18 @@ PRD-STO-3 and PRD-STO-4: the connection settings are atm-core's, as copied; WAL 
 ## REQ-DBSQ-0028: Public failures use StorageError
 
 **Status:** Proposed
-**Version:** 0.3.0
+**Version:** 0.4.0
 **Created:** 2026-12-04
-**Last Updated:** 2026-12-05
+**Last Updated:** 2026-12-27
 **Owner:** sc-runtime maintainers
 
 ### Requirement Statement
 
+Amended 2026-12-27 (owner, phase-m, ANC-002; ruling pyr R1): `StorageError` is the generated enum of `sc-storage`, another crate, so failures cross into callers as `sc_error::Error` carrying a `StorageError` code (REQ-STO-0004).
+
 **MUST statements:**
 
-- Every fallible public function of `sc-runtime-db-sqlite` MUST return `Result<T, StorageError>` for some type `T`.
+- Every fallible public function of `sc-runtime-db-sqlite` MUST return `Result<T, sc_error::Error>` for some type `T`.
 
 **MUST NOT statements:**
 
@@ -209,16 +211,19 @@ Owner ruling 2026-12-09: beads-cache store-sqlite needs several reads that agree
 ## REQ-DBSQ-0031: Snapshot read failures
 
 **Status:** Proposed
-**Version:** 0.1.0
+**Version:** 0.2.0
 **Created:** 2026-12-09
-**Last Updated:** 2026-12-09
+**Last Updated:** 2026-12-27
 **Owner:** sc-runtime maintainers
 
 ### Requirement Statement
 
+Amended 2026-12-27 (owner, phase-m, ANC-002): the adapter returns
+`sc_error::Error` ([REQ-DBSQ-0028](requirements.md)).
+
 **MUST statements:**
 
-- A snapshot read call MUST return a `StorageError` with code `STO.INVALID` when its closure runs a statement that is not read-only.
+- A snapshot read call MUST return an `sc_error::Error` carrying the `StorageError` code `STO.INVALID` when its closure runs a statement that is not read-only.
 - A snapshot read call MUST return the error that its closure returns.
 - After a closure error, the reader connection of that snapshot read call MUST hold no open transaction.
 - A snapshot read call MUST return an error when its closure ends the read transaction itself.

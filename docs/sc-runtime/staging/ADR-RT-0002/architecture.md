@@ -26,7 +26,7 @@ both start. Both need clean-up code that does not run on a crash.
 the file `<instance-root>/daemon.lock`. The lock is taken in `run()` before
 the project's stores closure is called and before any listener is bound, and
 is held for the life of the process. If the lock is already held, `run()`
-returns a `RuntimeError` with kind `RuntimeErrorKind::LockHeld` without
+returns an `sc_error::Error` whose `RuntimeError::of` value is `LockHeld`, without
 waiting: the attempt is a non-blocking try-lock (decided in this document; the design
 states the exclusive lock but not whether the attempt waits). The crate
 writes no PID file and probes no port.
