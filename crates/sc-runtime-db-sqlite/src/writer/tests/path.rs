@@ -1,6 +1,6 @@
 #![cfg(test)]
 use super::*;
-use sc_storage::compat::StorageError;
+use sc_error::Error as StorageError;
 fn queued(
     op: WriteOp,
 ) -> (
@@ -37,8 +37,8 @@ fn batch_savepoints_rollback_only_the_failed_statement_and_its_trigger() {
     batch::process_batch(&target(), &mut connection, vec![first, bad, third]);
     assert_eq!(one.blocking_recv().unwrap().unwrap(), 1);
     assert_eq!(
-        two.blocking_recv().unwrap().unwrap_err().kind(),
-        sc_storage::compat::StorageErrorKind::Constraint
+        two.blocking_recv().unwrap().unwrap_err().code(),
+        sc_storage::codes::CONSTRAINT
     );
     assert_eq!(three.blocking_recv().unwrap().unwrap(), 1);
     for table in ["item", "audit"] {
@@ -61,12 +61,12 @@ fn failed_outer_commit_reaches_every_successful_batch_caller() {
     batch::process_batch(&target(), &mut connection, vec![first, second]);
     for reply in [one, two] {
         let error = reply.blocking_recv().unwrap().unwrap_err();
+        assert_eq!(error.code(), sc_storage::codes::CONSTRAINT);
         assert_eq!(
-            error.kind(),
-            sc_storage::compat::StorageErrorKind::Constraint
+            crate::error::diagnostic(&error),
+            crate::constants::CODE_SQLITE
         );
-        assert_eq!(error.adapter_code(), crate::constants::CODE_SQLITE);
-        assert!(!error.retryable());
+        assert!(!sc_storage::StorageError::of(&error).unwrap().retryable());
         let source = std::error::Error::source(&error)
             .unwrap()
             .downcast_ref::<rusqlite::Error>()
@@ -156,12 +156,12 @@ fn panic_replies_are_typed_and_shutdown_drains_queued_work_and_joins() {
         .blocking_recv()
         .unwrap()
         .unwrap_err();
+    assert_eq!(error.code(), sc_storage::codes::STORE_UNAVAILABLE);
     assert_eq!(
-        error.kind(),
-        sc_storage::compat::StorageErrorKind::Unavailable
+        crate::error::diagnostic(&error),
+        crate::constants::CODE_SQLITE
     );
-    assert_eq!(error.adapter_code(), crate::constants::CODE_SQLITE);
-    assert!(!error.retryable());
+    assert!(!sc_storage::StorageError::of(&error).unwrap().retryable());
     let source = std::error::Error::source(&error).expect("retained operation panic");
     assert_eq!(source.to_string(), "controlled native operation panic");
     assert_eq!(replies.next().unwrap().blocking_recv().unwrap().unwrap(), 1);
@@ -192,12 +192,12 @@ async fn admitted_write_reply_expiry_is_not_safe_to_retry() {
         .expect("operation was admitted before expiry");
     tokio::time::advance(Duration::from_secs(1)).await;
     let error = call.await.unwrap_err();
-    assert_eq!(error.kind(), sc_storage::compat::StorageErrorKind::Timeout);
+    assert_eq!(error.code(), sc_storage::codes::STORE_UNAVAILABLE);
     assert_eq!(
-        error.adapter_code(),
+        crate::error::diagnostic(&error),
         crate::constants::CODE_DEADLINE_EXCEEDED
     );
-    assert!(!error.retryable());
+    assert!(!sc_storage::StorageError::of(&error).unwrap().retryable());
     drop(accepted);
 }
 
@@ -263,13 +263,13 @@ fn trigger_rollback_case(synchronous: bool) {
         }
         for (index, reply) in replies.into_iter().enumerate() {
             let error = reply.result().unwrap_err();
-            assert!(!error.retryable());
-            assert_eq!(error.adapter_code(), crate::constants::CODE_SQLITE);
+            assert!(!sc_storage::StorageError::of(&error).unwrap().retryable());
+            assert_eq!(
+                crate::error::diagnostic(&error),
+                crate::constants::CODE_SQLITE
+            );
             if index < rollback_key as usize {
-                assert_eq!(
-                    error.kind(),
-                    sc_storage::compat::StorageErrorKind::Constraint
-                );
+                assert_eq!(error.code(), sc_storage::codes::CONSTRAINT);
                 let native = std::error::Error::source(&error)
                     .unwrap()
                     .downcast_ref::<rusqlite::Error>()
@@ -279,16 +279,13 @@ fn trigger_rollback_case(synchronous: bool) {
                     rusqlite::ffi::SQLITE_CONSTRAINT_TRIGGER
                 );
             } else {
-                assert_eq!(error.kind(), sc_storage::compat::StorageErrorKind::Other);
+                assert_eq!(error.code(), sc_storage::codes::OTHER);
                 assert!(error.to_string().contains("not attempted"));
                 let cause = std::error::Error::source(&error)
                     .unwrap()
                     .downcast_ref::<StorageError>()
                     .unwrap();
-                assert_eq!(
-                    cause.kind(),
-                    sc_storage::compat::StorageErrorKind::Constraint
-                );
+                assert_eq!(cause.code(), sc_storage::codes::CONSTRAINT);
             }
         }
         assert!(connection.is_autocommit());

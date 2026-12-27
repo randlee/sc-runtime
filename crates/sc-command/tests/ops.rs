@@ -12,8 +12,7 @@ use rmcp::{
     service::{RequestContext, serve_directly},
     transport::OneshotTransport,
 };
-use sc_command::{AccessMode, ErrorKind, OpError, OpName, Ops, Surfaces};
-use sc_observability_types::ErrorCode;
+use sc_command::{AccessMode, OpName, Ops, Surfaces, codes};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -38,13 +37,9 @@ struct Widget {
     name: String,
 }
 
-async fn create(request: Create) -> Result<Widget, OpError> {
+async fn create(request: Create) -> Result<Widget, sc_error::Error> {
     if request.name.is_empty() {
-        return Err(OpError::new(
-            ErrorKind::InvalidInput,
-            ErrorCode::new_static("INPUT.INVALID"),
-            "Provide a name",
-        ));
+        return Err(codes::input_invalid("Provide a name"));
     }
     Ok(Widget { name: request.name })
 }
@@ -191,8 +186,8 @@ fn assert_duplicate(first: &'static str, second: &'static str) {
     let Err(error) = ops.build() else {
         panic!("expected conflicting registration")
     };
-    assert_eq!(error.code.to_string(), "OPS.DUPLICATE_NAME");
-    assert_eq!(error.kind, ErrorKind::InvalidInput);
+    assert_eq!(error.code().wire(), "OPS.DUPLICATE_NAME");
+    assert_eq!(error.class().name(), "INVALID_INPUT");
 }
 
 #[test]

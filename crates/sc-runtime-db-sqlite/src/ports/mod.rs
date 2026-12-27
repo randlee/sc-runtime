@@ -3,11 +3,9 @@ use crate::{
     transaction::Driver,
     writer::ops::{ReadOp, RowType, WriteOp},
 };
-#[cfg(test)]
-use sc_storage::compat::StorageErrorKind as K;
-use sc_storage::{
-    Dir, Filter, Op, Query, StorageRow, StorageValue as V, compat::StorageError as E,
-};
+
+use sc_error::Error as E;
+use sc_storage::{Dir, Filter, Op, Query, StorageRow, StorageValue as V};
 #[macro_use]
 mod body;
 use crate::sql::{names, quote};

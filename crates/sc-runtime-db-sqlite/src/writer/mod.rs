@@ -1,5 +1,4 @@
 include!("../copied/writer_mod.rs");
-use sc_storage::compat::AdapterError as _;
 pub(crate) mod ops;
 mod shutdown_support;
 
@@ -11,7 +10,7 @@ use crate::shared_db::{
 };
 pub(crate) use ops::{WriteOp, WriteOpResult};
 use rusqlite::TransactionBehavior;
-use sc_storage::compat::StorageError as Error;
+use sc_error::Error;
 use shutdown_support::{
     checkpoint_writer_connection, drain_submit_replies, writer_channel_closed_error,
     writer_queue_timeout_error, writer_reply_timeout_error,
@@ -29,7 +28,7 @@ use std::time::{Duration, Instant};
 struct StorageError(Error);
 impl StorageError {
     fn code(&self) -> &'static str {
-        self.0.adapter_code()
+        crate::error::diagnostic(&self.0)
     }
 
     fn message(&self) -> String {
@@ -220,7 +219,7 @@ impl SqliteWriter {
         let (sender, receiver) = tokio::sync::mpsc::channel(channel_capacity);
         let worker_runtime = build_runtime().map_err(|error| {
             let error = crate::error::failure(
-                sc_storage::compat::StorageErrorKind::Unavailable,
+                sc_storage::codes::store_unavailable,
                 crate::constants::CODE_OPEN,
                 format!("failed to initialize sqlite writer timer: {error}"),
             )
@@ -229,7 +228,7 @@ impl SqliteWriter {
                 "writer_start",
                 SqliteObservabilityOutcome::Failed,
                 error.to_string(),
-                Some(error.adapter_code()),
+                Some(crate::error::diagnostic(&error)),
             ));
             error
         })?;
@@ -248,7 +247,7 @@ impl SqliteWriter {
             })
             .map_err(|error| {
                 let error = crate::error::failure(
-                    sc_storage::compat::StorageErrorKind::Unavailable,
+                    sc_storage::codes::store_unavailable,
                     crate::constants::CODE_OPEN,
                     format!("failed to start sqlite writer thread: {error}"),
                 )
@@ -257,7 +256,7 @@ impl SqliteWriter {
                     "writer_start",
                     SqliteObservabilityOutcome::Failed,
                     error.to_string(),
-                    Some(error.adapter_code()),
+                    Some(crate::error::diagnostic(&error)),
                 ));
                 error
             })?;
@@ -331,7 +330,7 @@ impl SqliteWriter {
             "writer_reply",
             SqliteObservabilityOutcome::Timeout,
             error.to_string(),
-            Some(error.adapter_code()),
+            Some(crate::error::diagnostic(&error)),
         );
         event.queue_wait_ms = Some(queue_wait_ms);
         event.run_time_ms = Some(run_time_ms);
@@ -423,10 +422,7 @@ mod tests {
     struct RecordingObservability(Mutex<Vec<SqliteObservabilityEvent>>);
 
     impl SqliteObservability for RecordingObservability {
-        fn emit(
-            &self,
-            event: SqliteObservabilityEvent,
-        ) -> Result<(), sc_storage::compat::StorageError> {
+        fn emit(&self, event: SqliteObservabilityEvent) -> Result<(), sc_error::Error> {
             self.0
                 .lock()
                 .expect("observability events lock")
@@ -492,7 +488,7 @@ mod tests {
         let observability = RecordingObservability::default();
         let error = writer_reply_timeout_error(Duration::from_secs(1));
         let message = error.to_string();
-        let code = error.adapter_code();
+        let code = crate::error::diagnostic(&error);
 
         let returned = submit_failure(
             &observability,
@@ -502,7 +498,7 @@ mod tests {
         );
 
         assert_eq!(returned.to_string(), message);
-        assert_eq!(returned.adapter_code(), code);
+        assert_eq!(crate::error::diagnostic(&returned), code);
         let events = observability.0.lock().expect("observability events lock");
         assert_eq!(events.len(), 1);
         assert_eq!(events[0].action, "writer_reply");
@@ -529,12 +525,12 @@ mod tests {
         )
         .expect_err("injected writer runtime failure must be surfaced");
 
-        assert_eq!(error.adapter_code(), crate::constants::CODE_OPEN);
         assert_eq!(
-            error.kind(),
-            sc_storage::compat::StorageErrorKind::Unavailable
+            crate::error::diagnostic(&error),
+            crate::constants::CODE_OPEN
         );
-        assert!(!error.retryable());
+        assert_eq!(error.code(), sc_storage::codes::STORE_UNAVAILABLE);
+        assert!(!sc_storage::StorageError::of(&error).unwrap().retryable());
         assert!(
             std::error::Error::source(&error)
                 .unwrap()
@@ -574,12 +570,16 @@ mod tests {
             })
             .await
             .unwrap_err();
-        assert_eq!(error.kind(), sc_storage::compat::StorageErrorKind::Closed);
-        assert_eq!(error.adapter_code(), crate::constants::CODE_CHANNEL_CLOSED);
-        assert!(!error.retryable());
+        assert_eq!(error.code(), sc_storage::codes::CLOSED);
+        assert_eq!(
+            crate::error::diagnostic(&error),
+            crate::constants::CODE_CHANNEL_CLOSED
+        );
+        assert!(!sc_storage::StorageError::of(&error).unwrap().retryable());
     }
 
     #[tokio::test(start_paused = true)]
+    // REQ-DBSQ-0028, REQ-STO-0004. Admission makes a replay unsafe.
     async fn admitted_write_timeout_does_not_cancel_a_later_native_commit() {
         let _guard = HangGuard::new();
         let (sender, mut receiver) = tokio::sync::mpsc::channel(1);
@@ -597,14 +597,15 @@ mod tests {
         poll_pending(pending.as_mut()).await;
         tokio::time::advance(Duration::from_secs(1)).await;
         let error = pending.await.unwrap_err();
-        assert_eq!(error.kind(), sc_storage::compat::StorageErrorKind::Timeout);
+        assert_eq!(error.code(), sc_storage::codes::STORE_UNAVAILABLE);
         assert_eq!(
-            error.adapter_code(),
+            crate::error::diagnostic(&error),
             crate::constants::CODE_DEADLINE_EXCEEDED
         );
-        assert!(!error.retryable());
-        assert!(error.recovery().contains("may still commit"));
-        assert!(error.recovery().contains("do not retry automatically"));
+        assert!(!sc_storage::StorageError::of(&error).unwrap().retryable());
+        assert!(error.fields().hints[0].contains("may already have committed"));
+        assert!(error.fields().hints[0].contains("may still commit"));
+        assert!(error.fields().hints[0].contains("do not retry automatically"));
         let queued = first_queued_write(&mut receiver);
         // Clock control covered only a held channel reply. The retained work
         // now runs through the real native batch path on the real clock.
@@ -648,9 +649,12 @@ mod tests {
         poll_pending(pending.as_mut()).await;
         tokio::time::advance(Duration::from_secs(1)).await;
         let error = pending.await.unwrap_err();
-        assert_eq!(error.kind(), sc_storage::compat::StorageErrorKind::Timeout);
-        assert_eq!(error.adapter_code(), crate::constants::CODE_QUEUE_FULL);
-        assert!(error.retryable());
+        assert_eq!(error.code(), sc_storage::codes::TIMEOUT);
+        assert_eq!(
+            crate::error::diagnostic(&error),
+            crate::constants::CODE_QUEUE_FULL
+        );
+        assert!(sc_storage::StorageError::of(&error).unwrap().retryable());
         assert!(matches!(
             receiver.try_recv(),
             Ok(WriterMessage::Submit { .. })
@@ -686,12 +690,12 @@ mod tests {
         };
         let (_reply, result) = batch::process_queued_write(&target, &mut transaction, queued);
         let error = result.unwrap_err();
+        assert_eq!(error.code(), sc_storage::codes::CONSTRAINT);
         assert_eq!(
-            error.kind(),
-            sc_storage::compat::StorageErrorKind::Constraint
+            crate::error::diagnostic(&error),
+            crate::constants::CODE_SQLITE
         );
-        assert_eq!(error.adapter_code(), crate::constants::CODE_SQLITE);
-        assert!(!error.retryable());
+        assert!(!sc_storage::StorageError::of(&error).unwrap().retryable());
         // The earlier ops::execute -> written check failed and the savepoint
         // was rolled back before an outer commit or any public reply mapper.
         assert_eq!(
