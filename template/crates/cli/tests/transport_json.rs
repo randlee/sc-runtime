@@ -192,7 +192,7 @@ async fn not_a_socket_vector() {
 
 fn assert_mapped(error: &sc_error::Error) {
     let operation = {{project-name | replace: "-", "_"}}_cli::map_transport(error);
-    let envelope: Envelope<Value> = Envelope::failure(operation);
+    let envelope: Envelope<Value> = Err(operation).into();
     let value = serde_json::to_value(&envelope).expect("envelope");
     assert_eq!(value["ok"], false);
     assert!(value["data"].is_null());
@@ -201,17 +201,16 @@ fn assert_mapped(error: &sc_error::Error) {
     assert_eq!(body["code"], error.code().wire());
     assert!(body["message"].is_string());
     assert!(body.get("details").is_some());
-    assert!(body.get("suggested_action").is_some());
+    assert!(body.get("hints").is_some());
     if matches!(TransportError::of(error), Some(TransportError::DaemonNotRunning { .. })) {
-        assert_eq!(body["kind"], "unavailable");
+        assert_eq!(body["class"], "UNAVAILABLE");
         assert_eq!(body["message"], "the daemon is not running");
-        assert_eq!(
-            body["suggested_action"],
-            format!("run {APP_NAME} daemon start")
-        );
+        assert!(body["hints"].as_array().is_some_and(|hints| {
+            hints.iter().any(|hint| hint == &format!("run {APP_NAME} daemon start"))
+        }));
     } else {
-        assert_eq!(body["kind"], "internal");
-        assert!(body["suggested_action"].is_null());
+        assert_eq!(body["class"], error.class().name());
+        assert!(body["hints"].is_array());
         let message = body["message"].as_str().expect("message");
         assert!(
             message.starts_with(&format!("transport failure {} at ", error.code())),

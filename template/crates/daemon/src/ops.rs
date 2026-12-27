@@ -2,7 +2,8 @@
 
 #[cfg(feature = "general-db")]
 use api_types::DeleteRow;
-use sc_command::{Built, ErrorKind, OpError, Ops, Surfaces};
+use sc_command::{Built, Ops, Surfaces};
+use sc_error::Error;
 use serde_json::{Value, json};
 use service::Stores;
 
@@ -18,7 +19,7 @@ pub fn build_with_scripts(
     stores: Stores,
     #[cfg(feature = "scripts")] scripts: std::sync::Arc<service::scripts::Scripts>,
     #[cfg(feature = "cron")] cron: Option<crate::cron::Scheduler>,
-) -> Result<Built<crate::Server>, OpError> {
+) -> Result<Built<crate::Server>, Error> {
     registrations(
         Binding::Live(stores),
         #[cfg(feature = "scripts")]
@@ -32,7 +33,7 @@ pub fn build_with_scripts(
 ///
 /// # Errors
 /// Returns an operation error if the registration names conflict.
-pub fn describe() -> Result<(utoipa::openapi::OpenApi, Vec<Value>), OpError> {
+pub fn describe() -> Result<(utoipa::openapi::OpenApi, Vec<Value>), Error> {
     let built = registrations(
         Binding::Describe,
         #[cfg(feature = "scripts")]
@@ -71,11 +72,7 @@ macro_rules! bind {
                 let binding = binding.clone();
                 async move {
                     let Binding::Live(state) = binding else {
-                        return Err(OpError::from_code(
-                            ErrorKind::Internal,
-                            "OPS.BINDING_MISSING",
-                            "the operation was built for API description only",
-                        ));
+                        return Err(crate::codes::ops_binding_missing());
                     };
                     ($handler)(state, request).await
                 }
@@ -88,7 +85,7 @@ fn registrations(
     stores: Binding<Stores>,
     #[cfg(feature = "scripts")] scripts: Binding<std::sync::Arc<service::scripts::Scripts>>,
     #[cfg(feature = "cron")] cron: Option<Binding<crate::cron::Scheduler>>,
-) -> Result<Built<crate::Server>, OpError> {
+) -> Result<Built<crate::Server>, Error> {
     let mut ops = Ops::new();
     ops.add(
         api_types::WIDGET_CREATE,

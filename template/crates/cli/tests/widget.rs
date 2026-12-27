@@ -40,7 +40,7 @@ async fn create_and_get_match_across_rest_and_cli() {
     )
     .await;
     assert_eq!(rest_missing, cli_missing);
-    assert_widget_error(&rest_missing, "WIDGET.NOT_FOUND", "not_found");
+    assert_widget_error(&rest_missing, "WIDGET.NOT_FOUND", "NOT_FOUND");
 
     for name in ["", "  "] {
         let rest_blank = rest(&fixture, "/ops/widget.create", json!({ "name": name })).await;
@@ -55,9 +55,9 @@ async fn create_and_get_match_across_rest_and_cli() {
         )
         .await;
         assert_eq!(rest_blank, cli_blank);
-        assert_widget_error(&rest_blank, "INPUT.INVALID", "invalid_input");
+        assert_widget_error(&rest_blank, "INPUT.INVALID", "INVALID_INPUT");
         assert!(rest_blank["error"]["details"].is_object());
-        assert!(rest_blank["error"]["suggested_action"].is_string());
+        assert!(rest_blank["error"]["hints"].as_array().is_some_and(|hints| !hints.is_empty()));
     }
 
     fixture.shutdown().await.expect("shutdown");
@@ -78,7 +78,7 @@ async fn cli_rejects_what_server_rejects() {
         assert_eq!(envelope["ok"], false);
         assert!(envelope["data"].is_null());
         assert_eq!(envelope["error"]["code"], "INPUT.INVALID");
-        assert_eq!(envelope["error"]["kind"], "invalid_input");
+        assert_eq!(envelope["error"]["class"], "INVALID_INPUT");
     }
     let cause = cli_error["error"]["message"].as_str().expect("CLI cause");
     let message = rest_error["error"]["message"]
@@ -122,7 +122,7 @@ async fn assert_report_only(endpoint: &str) {
     assert!(body["data"].is_null());
     assert_eq!(body["error"]["code"], "DAEMON.NOT_RUNNING");
     assert_eq!(
-        body["error"]["suggested_action"],
+        body["error"]["hints"][0],
         format!("run {APP_NAME} daemon start")
     );
     assert!(matches!(
@@ -304,11 +304,11 @@ async fn read_http_request(stream: &mut tokio::net::TcpStream) {
     }
 }
 
-fn assert_widget_error(body: &Value, code: &str, kind: &str) {
+fn assert_widget_error(body: &Value, code: &str, class: &str) {
     assert_eq!(body["ok"], false);
     assert!(body["data"].is_null());
     assert_eq!(body["error"]["code"], code);
-    assert_eq!(body["error"]["kind"], kind);
+    assert_eq!(body["error"]["class"], class);
     assert!(body["error"]["details"]["cause"].is_string());
-    assert!(body["error"]["suggested_action"].is_string());
+    assert!(body["error"]["hints"].as_array().is_some_and(|hints| !hints.is_empty()));
 }

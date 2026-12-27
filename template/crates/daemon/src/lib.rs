@@ -12,6 +12,7 @@ type Server = ();
 /// Whether this build registers MCP tools.
 pub const MCP_ENABLED: bool = cfg!(feature = "mcp");
 pub mod composition;
+pub mod codes;
 #[cfg(feature = "scripts")]
 pub mod scripts {
     include!("scripts.rs");

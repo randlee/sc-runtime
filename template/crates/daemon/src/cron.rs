@@ -5,7 +5,7 @@ use std::sync::Arc;
 use api_types::{
     CronAdd, CronId, CronInvokeError, CronJob, CronList, CronOutput, CronSchedule, CronScheduleId,
 };
-use sc_command::{ErrorKind, OpError};
+use sc_error::Error;
 use sc_cron::{Cron, CronApp, CronError, LogLevel, NewSchedule, Schedule};
 use sc_error::Error as InvokeError;
 use sc_invoke::{Env, Invoker, Invokers, Job, JobKind, codes};
@@ -128,7 +128,7 @@ fn startup_failure(error: impl std::fmt::Display) -> sc_runtime::RuntimeError {
 /// The scheduler on the application's shared SQLite database.
 pub type Scheduler = Cron<SharedDb>;
 
-pub(crate) async fn add(cron: Scheduler, request: CronAdd) -> Result<CronScheduleId, OpError> {
+pub(crate) async fn add(cron: Scheduler, request: CronAdd) -> Result<CronScheduleId, Error> {
     let job = request.job;
     let kind = JobKind::new(&job.kind).map_err(|error| api_types::input_error(&error.message()))?;
     let id = cron
@@ -147,7 +147,7 @@ pub(crate) async fn add(cron: Scheduler, request: CronAdd) -> Result<CronSchedul
     Ok(CronScheduleId { id: id.get() })
 }
 
-pub(crate) async fn list(cron: Scheduler, _: CronList) -> Result<Vec<CronSchedule>, OpError> {
+pub(crate) async fn list(cron: Scheduler, _: CronList) -> Result<Vec<CronSchedule>, Error> {
     Ok(cron
         .list()
         .await
@@ -157,23 +157,23 @@ pub(crate) async fn list(cron: Scheduler, _: CronList) -> Result<Vec<CronSchedul
         .collect())
 }
 
-pub(crate) async fn remove(cron: Scheduler, request: CronId) -> Result<(), OpError> {
+pub(crate) async fn remove(cron: Scheduler, request: CronId) -> Result<(), Error> {
     cron.remove(&request.id.into()).await.map_err(map_error)
 }
 
-pub(crate) async fn enable(cron: Scheduler, request: CronId) -> Result<(), OpError> {
+pub(crate) async fn enable(cron: Scheduler, request: CronId) -> Result<(), Error> {
     cron.set_enabled(&request.id.into(), true)
         .await
         .map_err(map_error)
 }
 
-pub(crate) async fn disable(cron: Scheduler, request: CronId) -> Result<(), OpError> {
+pub(crate) async fn disable(cron: Scheduler, request: CronId) -> Result<(), Error> {
     cron.set_enabled(&request.id.into(), false)
         .await
         .map_err(map_error)
 }
 
-pub(crate) async fn trigger(cron: Scheduler, request: CronId) -> Result<CronOutput, OpError> {
+pub(crate) async fn trigger(cron: Scheduler, request: CronId) -> Result<CronOutput, Error> {
     cron.trigger(&request.id.into())
         .await
         .map(CronOutput)
@@ -213,35 +213,24 @@ fn schedule(value: Schedule) -> CronSchedule {
     }
 }
 
-fn map_error(error: CronError) -> OpError {
+fn map_error(error: CronError) -> Error {
     match error {
-        CronError::InvalidCron(_) => OpError::from_code(
-            ErrorKind::InvalidInput,
-            "CRON.INVALID_CRON",
-            "the cron expression is invalid",
-        ),
+        CronError::InvalidCron(expression) => crate::codes::cron_invalid_cron(expression),
         CronError::Invoke(error) => {
-            let (kind, code) = match error.code().wire() {
+            let message = error.to_string();
+            match error.code().wire() {
                 "INVOKE.INVALID_SPEC" | "INVOKE.UNKNOWN_KIND" => {
-                    (ErrorKind::InvalidInput, "CRON.INVALID_JOB")
+                    crate::codes::cron_invalid_job(&message).with_message(message)
                 }
-                _ => (ErrorKind::Internal, "CRON.JOB_FAILED"),
-            };
-            OpError::from_code(kind, code, error.to_string())
+                _ => crate::codes::cron_job_failed(&message).with_message(message),
+            }
         }
-        CronError::NotFound(_) => OpError::from_code(
-            ErrorKind::NotFound,
-            "CRON.NOT_FOUND",
-            "the schedule does not exist",
-        ),
+        CronError::NotFound(_) => crate::codes::cron_not_found(),
         CronError::Storage(error) => {
-            OpError::from_code(ErrorKind::Internal, "CRON.STORAGE", error.to_string())
+            let cause = error.to_string();
+            crate::codes::cron_storage(&cause).with_message(cause)
         }
-        CronError::LimitReached { limit } => OpError::from_code(
-            ErrorKind::Conflict,
-            "CRON.LIMIT_REACHED",
-            format!("the schedule limit of {limit} has been reached"),
-        ),
+        CronError::LimitReached { limit } => crate::codes::cron_limit_reached(limit),
     }
 }
 
@@ -402,10 +391,10 @@ mod tests {
                     .await
                 };
                 let expected_status = if validation { 400 } else { 500 };
-                let expected_kind = if validation {
-                    "invalid_input"
+                let expected_class = if validation {
+                    "INVALID_INPUT"
                 } else {
-                    "internal"
+                    "INTERNAL"
                 };
                 let expected_code = if validation {
                     "CRON.INVALID_JOB"
@@ -427,11 +416,11 @@ mod tests {
                 };
                 if status != expected_status
                     || envelope["ok"] != false
-                    || envelope["error"]["kind"] != expected_kind
+                    || envelope["error"]["class"] != expected_class
                     || envelope["error"]["code"] != expected_code
                     || envelope["error"]["message"] != expected_message
                 {
-                    failures.push(format!("{kind:?}: expected {expected_kind}/{expected_code}/{expected_message}, got {envelope}"));
+                    failures.push(format!("{kind:?}: expected {expected_class}/{expected_code}/{expected_message}, got {envelope}"));
                 }
             }
             assert!(failures.is_empty(), "{}", failures.join("\n"));

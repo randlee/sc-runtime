@@ -145,7 +145,7 @@ async fn http_and_mcp_operation_envelopes_match() {
         for (http, mcp) in http.iter().zip(mcp) {
             assert_eq!(http["ok"], mcp["ok"], "http={http} mcp={mcp}");
             assert_eq!(
-                http["error"]["kind"], mcp["error"]["kind"],
+                http["error"]["class"], mcp["error"]["class"],
                 "http={http} mcp={mcp}"
             );
             assert_eq!(
