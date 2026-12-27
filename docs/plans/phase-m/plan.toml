@@ -80,7 +80,7 @@ depends = []
 id = "ext-ts"
 wave = 1  # no dependency: earliest wave (skeleton step g); ANC-007 names no wave for extensions
 module = "sc-error-ts"
-paths = ["packages/sc-error-ts/**", ".github/workflows/sc-error-ext.yml"]
+paths = ["packages/sc-error-ts/**", "docs/sc-error-ts/**", ".github/workflows/sc-error-ext.yml"]
 items = ["ScError type generated from sc-error schema/error-1.json with json-schema-to-typescript (REQ-SET-0002; D15)", "type guard for ScError (REQ-SET-0002)", "build check fails on a stale generated type (REQ-SET-0003)", "own tests and README; npm package @synaptic-canvas/sc-error 0.2.0, no sc-runtime dependency (REQ-SET-0001); records moved into the module docs/ (D7)", "pull-request workflow .github/workflows/sc-error-ext.yml runs this module's tests from its own folder (D33)", "MIT licence in package.json (REQ-RUN-0396)"]
 records = ["REQ-SET-0001..0004", "NFR-RUN-0003", "NFR-RUN-0204", "REQ-RUN-0335", "REQ-RUN-0395", "REQ-RUN-0396"]
 depends = []
@@ -202,7 +202,7 @@ wave = 3
 module = "template"
 paths = ["template/**", ".github/workflows/template.yml"]
 items = ["each error-bearing generated crate declares its codes with error_codes! and depends on sc-error directly (REQ-RUN-0713, REQ-RUN-0354; D5): schema StoreError/StoreCode, api-types WidgetNameError, cli ParseError, daemon StartupError, service StoreOpenError", "remove map_err tables (service store_map.rs:8-53, daemon cron.rs:196-240, scripts.rs) in favour of ?", "generated CLI maps failures through sc-error-cli (REQ-RUN-0709); template CI resolves sc-error-cli from the checkout (REQ-RUN-0369)", "committed api/openapi.json and api/mcp-tools.json regenerated for the sc-error/1 failure shape (REQ-RUN-0338, 0342)", "every cargo-generate variant builds and tests, including db, mcp, mcp_app, cron, script_endpoints and ui (REQ-RUN-0368, 0370)"]
-records = ["REQ-RUN-0201..0203", "REQ-RUN-0301..0303", "REQ-RUN-0308", "REQ-RUN-0334..0346", "REQ-RUN-0350", "REQ-RUN-0354..0361", "REQ-RUN-0363..0372", "REQ-RUN-0379", "REQ-RUN-0380", "REQ-RUN-0384", "REQ-RUN-0391..0393", "REQ-RUN-0401", "REQ-RUN-0701", "REQ-RUN-0704", "REQ-RUN-0709..0713", "ADR-RUN-0001", "ADR-RUN-0301", "ADR-RUN-0303", "NFR-RUN-0003", "NFR-RUN-0009", "NFR-RUN-0201", "NFR-RUN-0202", "REQ-RT-0033", "REQ-SCR-0008", "REQ-SCR-0009", "REQ-SCR-0016", "REQ-TRN-0006", "REQ-RUN-0351", "REQ-RUN-0708", "REQ-RUN-0707", "REQ-RUN-0003", "REQ-TRN-0019"]
+records = ["REQ-RUN-0002", "REQ-RUN-0309", "REQ-RUN-0201..0203", "REQ-RUN-0301..0303", "REQ-RUN-0308", "REQ-RUN-0334..0346", "REQ-RUN-0350", "REQ-RUN-0354..0361", "REQ-RUN-0363..0372", "REQ-RUN-0379", "REQ-RUN-0380", "REQ-RUN-0384", "REQ-RUN-0391..0393", "REQ-RUN-0401", "REQ-RUN-0701", "REQ-RUN-0704", "REQ-RUN-0709..0713", "ADR-RUN-0001", "ADR-RUN-0301", "ADR-RUN-0303", "NFR-RUN-0003", "NFR-RUN-0009", "NFR-RUN-0201", "NFR-RUN-0202", "REQ-RT-0033", "REQ-SCR-0008", "REQ-SCR-0009", "REQ-SCR-0016", "REQ-TRN-0006", "REQ-RUN-0351", "REQ-RUN-0708", "REQ-RUN-0707", "REQ-RUN-0003", "REQ-TRN-0019"]
 depends = ["every wave-2 track", "ext-cli: exit code table"]
 
 [[tracks]]
