@@ -1,10 +1,9 @@
 #![cfg(any(feature = "async", feature = "sync"))]
+use sc_error::Error as E;
 use sc_runtime_db_sqlite::{
     SharedDb, SharedReadPoolConfig, SqliteObservability, SqliteObservabilityEvent,
 };
-use sc_storage::{
-    StorageRow, StorageValue as V, compat::StorageError as E, compat::StorageErrorKind as K,
-};
+use sc_storage::{StorageRow, StorageValue as V};
 use std::sync::Arc;
 #[derive(Debug, Clone, PartialEq)]
 struct Item {
@@ -36,7 +35,7 @@ impl StorageRow for Item {
                 name: name.clone(),
                 score: None,
             }),
-            _ => Err(failure(K::SchemaMismatch, "invalid item")),
+            _ => Err(sc_storage::codes::schema_mismatch("invalid item")),
         }
     }
 }
@@ -64,13 +63,13 @@ impl StorageRow for Pair {
                 b: *b,
                 body: body.clone(),
             }),
-            _ => Err(failure(K::SchemaMismatch, "invalid pair")),
+            _ => Err(sc_storage::codes::schema_mismatch("invalid pair")),
         }
     }
 }
 struct Observer;
 impl SqliteObservability for Observer {
-    fn emit(&self, _: SqliteObservabilityEvent) -> Result<(), sc_storage::compat::StorageError> {
+    fn emit(&self, _: SqliteObservabilityEvent) -> Result<(), sc_error::Error> {
         Ok(())
     }
 }
@@ -92,9 +91,6 @@ fn item(name: &str, score: Option<i64>) -> Item {
         score,
     }
 }
-fn failure(kind: K, message: &str) -> E {
-    sc_storage::compat::new(kind, "TEST", message, kind == K::Conflict, "inspect test")
-}
 #[cfg(feature = "async")]
 #[path = "ports/async.rs"]
 mod async_contract;
@@ -111,8 +107,7 @@ impl StorageRow for BadGenerated {
         Ok(vec![V::Null, V::Text("must not persist".into())])
     }
     fn decode(_: Vec<V>) -> Result<Self, E> {
-        Err(failure(
-            K::SchemaMismatch,
+        Err(sc_storage::codes::schema_mismatch(
             "test refuses text generated key",
         ))
     }

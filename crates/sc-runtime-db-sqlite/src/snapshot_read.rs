@@ -3,7 +3,8 @@
 //! sees one consistent view without queueing behind a writer transaction.
 use crate::{SharedDb, error::writer_error, ports::sync::SqlReader, writer::ops::ReadOp};
 use rusqlite::{Connection, Transaction, TransactionBehavior};
-use sc_storage::{StorageValue, compat::StorageError};
+use sc_error::Error as StorageError;
+use sc_storage::StorageValue;
 use std::time::Duration;
 
 /// Private handle to one read snapshot, lent to the closure as `&mut dyn
@@ -98,7 +99,6 @@ impl SharedDb {
 mod tests {
     use super::*;
     use sc_storage::StorageValue as V;
-    use sc_storage::compat::AdapterError as _;
     use std::sync::mpsc;
 
     const D: Duration = Duration::from_secs(30);
@@ -235,12 +235,13 @@ mod tests {
                 })
                 .await
                 .unwrap_err();
-            assert_eq!(error.adapter_code(), "STO.INVALID");
+            assert_eq!(error.code().wire(), "STO.INVALID");
             // A transaction left open would fail the next BEGIN on that reader.
             assert_eq!(db.read_snapshot_async(D, count).await.unwrap(), 1);
         }
     }
 
+    // REQ-DBSQ-0031
     #[tokio::test]
     async fn write_statement_is_refused_and_leaves_nothing_behind() {
         let (_dir, db) = db();
@@ -251,7 +252,7 @@ mod tests {
             })
             .await
             .unwrap_err();
-        assert_eq!(error.adapter_code(), "STO.INVALID");
+        assert_eq!(error.code().wire(), "STO.INVALID");
         assert_eq!(db.read_snapshot_async(D, count).await.unwrap(), 1);
     }
 
@@ -301,10 +302,10 @@ mod tests {
             let result = db.read_snapshot(D, move |r| {
                 count(r)?;
                 let refused = r.query(ending, &[]).expect_err("transaction end refused");
-                assert_eq!(refused.adapter_code(), "STO.INVALID");
+                assert_eq!(refused.code().wire(), "STO.INVALID");
                 // Re-opening a snapshot mid-closure is refused as well.
                 let begin = r.query("BEGIN", &[]).expect_err("BEGIN refused");
-                assert_eq!(begin.adapter_code(), "STO.INVALID");
+                assert_eq!(begin.code().wire(), "STO.INVALID");
                 count(r)
             });
             assert_eq!(result.unwrap(), 1, "{ending} did not end the snapshot");
@@ -332,7 +333,7 @@ mod tests {
                 let error = db
                     .read_snapshot(D, move |r| r.query(sql, &[]))
                     .expect_err(sql);
-                assert_eq!(error.adapter_code(), "STO.INVALID", "{sql}");
+                assert_eq!(error.code().wire(), "STO.INVALID", "{sql}");
             }
             let rows = db.read_snapshot(D, query_only).unwrap();
             assert_eq!(
@@ -353,10 +354,7 @@ mod tests {
                 panic!("closure panic");
             })
             .unwrap_err();
-        assert_eq!(
-            error.kind(),
-            sc_storage::compat::StorageErrorKind::Unavailable
-        );
+        assert_eq!(error.code(), sc_storage::codes::STORE_UNAVAILABLE);
         assert_eq!(db.read_snapshot(D, count).unwrap(), 1);
         let rows = db.read_snapshot(D, query_only).unwrap();
         assert_eq!(rows, vec![vec![V::Integer(1)]]);

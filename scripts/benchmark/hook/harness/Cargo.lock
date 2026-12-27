@@ -1780,6 +1780,7 @@ dependencies = [
  "async-trait",
  "futures",
  "rusqlite",
+ "sc-error",
  "sc-lint-attributes 0.8.9",
  "sc-storage",
  "tokio",

@@ -5,9 +5,8 @@ use crate::{
     error::{prepare_error, writer_error},
 };
 use rusqlite::{Connection, params_from_iter};
-use sc_storage::{
-    Filter, StorageRow, StorageValue, compat::StorageError, compat::StorageErrorKind,
-};
+use sc_error::Error as StorageError;
+use sc_storage::{Filter, StorageRow, StorageValue};
 
 #[derive(Clone)]
 pub(crate) struct RowType {
@@ -221,11 +220,11 @@ pub(crate) fn execute(
 ) -> Result<WriteOpResult, StorageError> {
     let changed = op.execute(connection)?;
     if matches!(op, WriteOp::Write { .. }) && changed != 1 {
-        return Err(sc_storage::compat::new(
-            StorageErrorKind::Constraint,
+        return Err(crate::error::context(
+            sc_storage::codes::constraint(
+                "row was not stored; its unique key conflicts under a different comparison",
+            ),
             crate::constants::CODE_SQLITE,
-            "row was not stored; its unique key conflicts under a different comparison",
-            false,
             "Use a binary primary or unique key for the row's declared key columns.",
         ));
     }
@@ -253,11 +252,9 @@ fn delete(
             .and_then(|mut statement| statement.exists(params_from_iter(params)))
             .map_err(writer_error)?;
         if remains {
-            return Err(sc_storage::compat::new(
-                StorageErrorKind::Constraint,
+            return Err(crate::error::context(
+                sc_storage::codes::constraint("row was not deleted; its full key still exists"),
                 crate::constants::CODE_SQLITE,
-                "row was not deleted; its full key still exists",
-                false,
                 "Inspect DELETE triggers and table constraints that refused this operation.",
             ));
         }
@@ -273,7 +270,6 @@ fn panic_operation_for_test() -> ! {
 
 #[cfg(test)]
 mod read_only_test {
-    use sc_storage::compat::AdapterError as _;
     #[test]
     fn raw_reader_refuses_delete_returning_without_changing_rows() {
         let connection = rusqlite::Connection::open_in_memory().unwrap();
@@ -283,9 +279,9 @@ mod read_only_test {
         let op =
             super::ReadOp::raw("DELETE FROM items RETURNING id".into(), vec![]).read_only(true);
         let error = op.execute(&connection).unwrap_err();
-        assert_eq!(error.kind(), sc_storage::compat::StorageErrorKind::Other);
-        assert_eq!(error.adapter_code(), "STO.INVALID");
-        assert!(!error.retryable());
+        assert_eq!(error.code(), sc_storage::codes::INVALID);
+        assert_eq!(error.code().wire(), "STO.INVALID");
+        assert!(!sc_storage::StorageError::of(&error).unwrap().retryable());
         assert_eq!(
             connection
                 .query_row("SELECT COUNT(*) FROM items", [], |row| row.get::<_, i64>(0))

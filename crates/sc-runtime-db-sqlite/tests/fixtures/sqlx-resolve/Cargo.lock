@@ -714,6 +714,7 @@ dependencies = [
  "async-trait",
  "futures",
  "rusqlite",
+ "sc-error",
  "sc-lint-attributes",
  "sc-storage",
  "tokio",
