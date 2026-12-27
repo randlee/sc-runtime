@@ -58,7 +58,7 @@ async fn host_entries_match_authorities_and_ports() {
             let body: serde_json::Value =
                 serde_json::from_slice(&to_bytes(response.into_body(), usize::MAX).await.unwrap())
                     .unwrap();
-            assert_eq!(body["error"]["kind"], "invalid_input");
+            assert_eq!(body["error"]["class"], "INVALID_INPUT");
             assert_eq!(body["error"]["code"], "RUNTIME.HOST_REJECTED");
         }
     }
