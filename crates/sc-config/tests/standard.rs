@@ -6,8 +6,7 @@ use std::fs;
 use std::path::Path;
 
 use sc_config::{
-    AppName, ConfigError, EnvSource, Layer, LayerSource, Layers, Slot, Source, StandardContext,
-    StandardLayers,
+    AppName, EnvSource, Layer, LayerSource, Layers, Slot, Source, StandardContext, StandardLayers,
 };
 use serde_json::{Value, json};
 use support::{TempDir, environment};
@@ -131,7 +130,7 @@ fn calling_a_slot_again_replaces_the_earlier_value() {
 struct Inserted(&'static str);
 
 impl LayerSource for Inserted {
-    fn load(&self, _base: &Value) -> Result<Option<Layer>, ConfigError> {
+    fn load(&self, _base: &Value) -> Result<Option<Layer>, sc_error::Error> {
         Ok(Some(Layer::new(
             Source::custom("test", self.0),
             json!({"v": self.0}),
@@ -221,7 +220,7 @@ fn accepts_applies_to_one_products_files_in_every_slot() {
         .accepts(&name("decidr"), [["model"]])
         .load::<Value>()
         .unwrap_err();
-    assert_eq!(error.code(), "CFG.UNKNOWN_KEY");
+    assert_eq!(error.code().wire(), "CFG.UNKNOWN_KEY");
     let ignored = StandardLayers::new(context)
         .project()
         .accepts(&name("other"), [["model"]])

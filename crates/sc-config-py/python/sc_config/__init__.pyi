@@ -7,10 +7,20 @@ _Path: _TypeAlias = str | _PathLike[str]
 # JSON arrays are heterogeneous: each row is [list[str], str, str].
 _Row: _TypeAlias = list[list[str] | str]
 
-class _Error(_TypedDict):
-    code: str
-    message: str
-    recovery: str
+class _ScError:
+    @property
+    def code(self) -> str: ...
+    @property
+    def class_(self) -> str: ...
+    @property
+    def severity(self) -> str: ...
+    @property
+    def message(self) -> str: ...
+    @property
+    def details(self) -> dict[str, _Json]: ...
+    @property
+    def hints(self) -> list[str]: ...
+    def to_json(self) -> str: ...
 
 class _Success(_TypedDict):
     ok: _Literal[True]
@@ -19,7 +29,7 @@ class _Success(_TypedDict):
 
 class _Failure(_TypedDict):
     ok: _Literal[False]
-    error: _Error
+    error: _ScError
 
 _LoadResult: _TypeAlias = _Success | _Failure
 

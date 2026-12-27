@@ -103,9 +103,9 @@ class WritingTests(unittest.TestCase):
                 result = sc_config.write_file(path, value)
                 self.assertEqual(set(result), {"ok", "error"})
                 self.assertIs(result["ok"], False)
-                self.assertEqual(result["error"]["code"], "CFG.WRITE")
-                self.assertIn(str(path), result["error"]["message"])
-                self.assertTrue(result["error"]["recovery"])
+                self.assertEqual(result["error"].code, "CFG.WRITE")
+                self.assertIn(str(path), result["error"].message)
+                self.assertTrue(result["error"].hints)
                 self.assertFalse(path.exists())
 
 

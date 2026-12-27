@@ -41,9 +41,9 @@ fn path_at_65_segments_is_an_override_error_naming_the_variable() {
     for alias in [false, true] {
         let (source, variable) = source(alias, 65);
         let error = Layers::new().push(source).resolve().unwrap_err();
-        assert_eq!(error.code(), "CFG.OVERRIDE");
-        assert!(error.recovery().contains("64"));
-        match error {
+        assert_eq!(error.code().wire(), "CFG.OVERRIDE");
+        assert!(error.code().hint().contains("64"));
+        match sc_config::ConfigError::of(&error).unwrap() {
             ConfigError::Override { variable: actual } => assert_eq!(actual, variable),
             other => panic!("expected Override, got {other}"),
         }

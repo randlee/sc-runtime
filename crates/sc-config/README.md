@@ -5,12 +5,16 @@ overrides and per-value provenance. `sc-config` is the configuration crate of
 [sc-runtime](https://github.com/randlee/sc-runtime): it merges ordered sources
 (files, environment variables, built values) into one JSON value, tracks which
 source supplied every leaf, and deserialises the result into your serde type
-once. It reports `ConfigError` instead of panicking and never changes the
-process environment; callers pass environment pairs explicitly.
+once. Callers pass environment pairs explicitly. The loader leaves the process
+environment unchanged.
+
+Failures return `sc_error::Error`. Use `ConfigError::of(&error)` to match a
+configuration variant, `error.code().wire()` for its stable identifier and
+`error.code().hint()` for recovery guidance.
 
 ```toml
 [dependencies]
-sc-config = { version = "0.5", features = ["yaml", "toml"] }
+sc-config = { version = "0.8", features = ["yaml", "toml"] }
 ```
 
 ## Example
@@ -24,7 +28,7 @@ struct Settings {
     port: u16,
 }
 
-fn main() -> Result<(), sc_config::ConfigError> {
+fn main() -> Result<(), sc_error::Error> {
     let settings: Settings = Layers::new()
         // Lowest layer first; later layers override earlier ones.
         .push(ValueSource::new(
@@ -48,7 +52,7 @@ a `config show` command.
 - `load(AppName)` reads `./config/default.json`, merges optional
   `local.json`, then applies `<APP>__` environment variables.
 - `Layers` with `FileSource`, `EnvSource`, `ValueSource`, or your own
-  `LayerSource` implementation (report failures with `ConfigError::SourceFailed`).
+  `LayerSource` implementation (report failures with `sc_config::codes::source_failed`).
 - `StandardLayers` and `StandardContext` enforce one order for product
   families: defaults, system, user, project, local, env, flags.
 - `AppName::env_prefix` turns `my-app` into `MY_APP__`.

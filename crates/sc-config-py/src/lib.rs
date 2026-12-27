@@ -7,8 +7,8 @@ use std::path::PathBuf;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use sc_config::{
-    AppName, ConfigError, EnvSource, FileSource, Layers, Resolved, Source, StandardContext,
-    StandardLayers, ValueSource,
+    AppName, EnvSource, FileSource, Layers, Resolved, Source, StandardContext, StandardLayers,
+    ValueSource,
 };
 use serde_json::{Value, json};
 
@@ -40,14 +40,10 @@ fn environment(
     Ok(values.into_iter().collect())
 }
 
-fn failure(error: ConfigError) -> Value {
-    json!({"ok": false, "error": {
-        "code": error.code(), "message": error.to_string(), "recovery": error.recovery()
-    }})
-}
-
-fn outcome(load: impl FnOnce() -> Result<Resolved, ConfigError>) -> Value {
-    let result = load().and_then(|resolved| {
+fn outcome(
+    load: impl FnOnce() -> Result<Resolved, sc_error::Error>,
+) -> Result<Value, sc_error::Error> {
+    load().and_then(|resolved| {
         let rows: Vec<_> = resolved
             .rows()
             .into_iter()
@@ -56,18 +52,23 @@ fn outcome(load: impl FnOnce() -> Result<Resolved, ConfigError>) -> Value {
         resolved
             .deserialize::<Value>()
             .map(|value| json!({"ok": true, "value": value, "provenance": rows}))
-    });
-    match result {
-        Ok(value) => value,
-        Err(error) => failure(error),
-    }
+    })
 }
 
-fn finish(py: Python<'_>, value: Value) -> PyResult<Py<PyAny>> {
-    Ok(py
-        .import("json")?
-        .call_method1("loads", (value.to_string(),))?
-        .unbind())
+// REQ-CFGPY-0001/0002: only argument and interpreter errors raise.
+fn finish(py: Python<'_>, result: Result<Value, sc_error::Error>) -> PyResult<Py<PyAny>> {
+    match result {
+        Ok(value) => Ok(py
+            .import("json")?
+            .call_method1("loads", (value.to_string(),))?
+            .unbind()),
+        Err(error) => {
+            let failure = pyo3::types::PyDict::new(py);
+            failure.set_item("ok", false)?;
+            failure.set_item("error", Py::new(py, sc_error_py::ScError::from(&error))?)?;
+            Ok(failure.into_any().unbind())
+        }
+    }
 }
 
 /// Load the standard slots with explicit context and JSON defaults and flags.
@@ -172,10 +173,8 @@ fn load_files(
 #[pyfunction]
 fn write_file(py: Python<'_>, path: PathBuf, value: &Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
     let value = decode(value)?;
-    let result = match sc_config::write_file(&path, &value) {
-        Ok(()) => json!({"ok": true, "value": null, "provenance": []}),
-        Err(error) => failure(error),
-    };
+    let result = sc_config::write_file(&path, &value)
+        .map(|()| json!({"ok": true, "value": null, "provenance": []}));
     finish(py, result)
 }
 
