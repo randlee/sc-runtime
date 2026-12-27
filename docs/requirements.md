@@ -1043,7 +1043,7 @@ explicitly supplied path; its default location is undecided
 `<instance-root>`, or a directory the service definition names) is not
 decided. It matters beyond auto-start: `sc_config::load` reads the `config`
 directory relative to the current working directory
-([REQ-CFG-0003](sc-config/requirements.md)), so the startup directory decides
+([REQ-CFG-0031](sc-config/requirements.md)), so the startup directory decides
 which configuration files the daemon reads unless the daemon is given the
 config directory explicitly.
 
