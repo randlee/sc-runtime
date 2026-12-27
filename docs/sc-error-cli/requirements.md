@@ -1,10 +1,10 @@
 # `sc-error-cli` Requirements
 
 **ID Range:** REQ-SEC-0001 through REQ-SEC-0004
-**Status:** Draft  
-**Created:** 2026-12-27  
-**Last Updated:** 2026-12-27  
-**Owner:** sc-runtime maintainers  
+**Status:** Draft
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
+**Owner:** sc-runtime maintainers
 
 ---
 
@@ -31,9 +31,9 @@ sc-runtime, so its ownership can move to the sc-error repository later.
 
 ## REQ-SEC-0001: Self-contained crate published as `sc-error-cli` 0.2.1
 
-**Status:** Active  
-**Version:** 1.3.0  
-**Last Updated:** 2026-12-27  
+**Status:** Active
+**Version:** 1.3.0
+**Last Updated:** 2026-12-27
 
 ### Requirement Statement
 
@@ -75,8 +75,8 @@ Amended 2026-12-27 (version 1.3.0, decisions D64 and D65): the crate is a member
 
 ## REQ-SEC-0002: Exit code from a caller-supplied class-to-exit-code table
 
-**Status:** Active  
-**Version:** 1.0.0  
+**Status:** Active
+**Version:** 1.0.0
 
 ### Requirement Statement
 
@@ -114,9 +114,9 @@ usage, 1 for failure. Success is exit code 0 and is not this crate's concern.
 
 ## REQ-SEC-0003: stderr rendering as text or as the sc-error/1 document
 
-**Status:** Active  
-**Version:** 1.2.0  
-**Last Updated:** 2026-12-27  
+**Status:** Active
+**Version:** 1.2.0
+**Last Updated:** 2026-12-27
 
 ### Requirement Statement
 
@@ -148,10 +148,10 @@ per-CLI renderer. Amended 2026-12-27 (decision D29): the bare document on stderr
 
 ## REQ-SEC-0004: `sc-error-cli` is a self-contained module outside the sc-runtime workspace
 
-**Status:** Active  
-**Version:** 1.3.0  
-**Created:** 2026-12-27  
-**Last Updated:** 2026-12-27  
+**Status:** Active
+**Version:** 1.3.0
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
 
 ### Requirement Statement
 

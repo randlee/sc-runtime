@@ -1,17 +1,17 @@
 # Decision: One store crate per database backend
 
-**Status:** Active  
-**Version:** 1.1.0  
-**Created:** 2026-09-19  
-**Last Updated:** 2026-12-19  
-**Owner:** Rand Lee  
-**Decision Date:** 2026-09-19  
+**Status:** Active
+**Version:** 1.1.0
+**Created:** 2026-09-19
+**Last Updated:** 2026-12-19
+**Owner:** Rand Lee
+**Decision Date:** 2026-09-19
 
 ---
 
 ## ADR-RUN-0301: One store crate per database backend
 
-**Status:** Active  
+**Status:** Active
 
 ### Context
 
@@ -136,4 +136,3 @@ Amended 2026-10-25.
 - [REQ-RT-0003](../../sc-runtime/requirements.md): `sc-runtime` never inspects `Stores`.
 - [ADR-RUN-0303](../../architecture.md): the full crate graph of a generated project.
 - [ADR-RUN-0305](../../architecture.md): the consumer adaptor that moves rows between the two stores.
-

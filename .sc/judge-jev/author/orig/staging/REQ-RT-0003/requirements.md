@@ -1,10 +1,10 @@
 ## REQ-RT-0003: The project's `Stores` type is opaque to `sc-runtime`
 
-**Status:** Active  
-**Version:** 1.1.0  
-**Created:** 2026-09-19  
-**Last Updated:** 2026-12-19  
-**Owner:** Rand Lee  
+**Status:** Active
+**Version:** 1.1.0
+**Created:** 2026-09-19
+**Last Updated:** 2026-12-19
+**Owner:** Rand Lee
 
 ### Requirement Statement
 

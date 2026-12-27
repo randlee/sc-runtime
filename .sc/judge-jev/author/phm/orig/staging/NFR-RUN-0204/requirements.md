@@ -1,16 +1,16 @@
 # Requirement: No registry, generator or portable query layer of its own
 
-**Status:** Active  
-**Version:** 1.1.0  
-**Created:** 2026-09-19  
-**Last Updated:** 2026-12-19  
-**Owner:** Rand Lee  
+**Status:** Active
+**Version:** 1.1.0
+**Created:** 2026-09-19
+**Last Updated:** 2026-12-19
+**Owner:** Rand Lee
 
 ---
 
 ## NFR-RUN-0204: No registry, generator or portable query layer of its own
 
-**Status:** Active  
+**Status:** Active
 
 ### Requirement Statement
 

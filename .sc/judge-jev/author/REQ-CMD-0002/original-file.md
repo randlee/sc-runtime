@@ -1,10 +1,10 @@
 # `sc-command` Requirements
 
 **ID Range:** REQ-CMD-0001 through REQ-CMD-0018; NFR-CMD-0001 through NFR-CMD-0003
-**Status:** Draft  
-**Created:** 2026-09-19  
-**Last Updated:** 2026-12-19  
-**Owner:** sc-runtime maintainers  
+**Status:** Draft
+**Created:** 2026-09-19
+**Last Updated:** 2026-12-19
+**Owner:** sc-runtime maintainers
 
 ---
 
@@ -34,8 +34,8 @@ uses it to parse the answer and to print it for `--json`.
 
 ## REQ-CMD-0001: Response envelope type `Envelope<T>` and its JSON shape
 
-**Status:** Active  
-**Version:** 1.0.0  
+**Status:** Active
+**Version:** 1.0.0
 
 ### Requirement Statement
 
@@ -155,7 +155,7 @@ sides agree on the shape at compile time.
 
 ## REQ-CMD-0002: Typed error `OpError` and its five wire keys
 
-**Status:** Active  
+**Status:** Active
 **Version:** 2.0.0
 
 ### Requirement Statement
@@ -211,8 +211,8 @@ The traits `OpError` and `ErrorKind` implement are owned by [REQ-CMD-0007](requi
 
 ## REQ-CMD-0003: `From<Result<T, OpError>>` for `Envelope<T>`
 
-**Status:** Active  
-**Version:** 1.0.0  
+**Status:** Active
+**Version:** 1.0.0
 
 ### Requirement Statement
 
@@ -269,8 +269,8 @@ project writes its own success-or-failure wrapping code.
 
 ## REQ-CMD-0004: axum `IntoResponse` for `Envelope<T>` (`server` feature)
 
-**Status:** Active  
-**Version:** 1.0.0  
+**Status:** Active
+**Version:** 1.0.0
 
 ### Requirement Statement
 
@@ -345,8 +345,8 @@ crate means every SC daemon maps the same error kind to the same status.
 
 ## REQ-CMD-0005: `into_mcp()` to rmcp `CallToolResult` (`server` feature)
 
-**Status:** Active  
-**Version:** 1.0.1  
+**Status:** Active
+**Version:** 1.0.1
 
 ### Requirement Statement
 
@@ -458,8 +458,8 @@ the same JSON as a string.
 
 ## REQ-CMD-0006: `Envelope` JSON round-trip is lossless for CLI `--json`
 
-**Status:** Active  
-**Version:** 1.0.0  
+**Status:** Active
+**Version:** 1.0.0
 
 ### Requirement Statement
 
@@ -675,8 +675,8 @@ The Rust field behind wire `suggested_action` is `Option<sc_observability_types:
 
 ## REQ-CMD-0011: MCP App helpers under the `server` feature
 
-**Status:** Active  
-**Version:** 1.2.0  
+**Status:** Active
+**Version:** 1.2.0
 
 ### Requirement Statement
 
@@ -719,8 +719,8 @@ Public items, all in the module `mcp_app` (`#[cfg(feature = "server")]`): `MIME`
 
 ## REQ-CMD-0014: MCP server capabilities for MCP Apps under the `server` feature
 
-**Status:** Active  
-**Version:** 1.0.0  
+**Status:** Active
+**Version:** 1.0.0
 
 ### Requirement Statement
 
@@ -755,7 +755,7 @@ Amended 2026-12-23 in phase-l (architect ruling, pass 2): an operation whose ope
 
 Amended 2026-12-24 in phase-l (architect ruling pyr, plan gate run-phase-l.37/.45): the access mode is taken by `Ops::add_with_access`, the sibling of `Ops::add` with an extra `AccessMode` argument; the signature of `Ops::add` is unchanged and it registers no access mode.
 
-**Status:** Active  
+**Status:** Active
 **Version:** 2.3.0
 **Last Updated:** 2026-12-24
 
@@ -809,7 +809,7 @@ Amended 2026-12-23 in phase-l (architect ruling R6): an operation with an operat
 
 Amended 2026-12-24 in phase-l (architect ruling pyr, plan gate run-phase-l.37/.45): the access mode is taken by `Ops::add_with_access`, which registers the route as `Ops::add` does and adds `x-access-mode`; the signature of `Ops::add` is unchanged.
 
-**Status:** Active  
+**Status:** Active
 **Version:** 1.2.0
 **Last Updated:** 2026-12-24
 
@@ -845,8 +845,8 @@ One typed call replaces a hand-written route attribute per operation, built from
 
 ## REQ-CMD-0018: MCP registration by `Ops::add`
 
-**Status:** Active  
-**Version:** 1.0.0  
+**Status:** Active
+**Version:** 1.0.0
 
 ### Requirement Statement
 
@@ -876,8 +876,8 @@ One typed call replaces a hand-written `#[tool]` per operation (ANC-008, ANC-021
 
 ## REQ-CMD-0015: Operation names, HTTP paths and MCP tool names
 
-**Status:** Active  
-**Version:** 1.0.0  
+**Status:** Active
+**Version:** 1.0.0
 
 ### Requirement Statement
 
@@ -912,8 +912,8 @@ One name gives one HTTP path segment and one MCP tool name, so the same operatio
 
 ## REQ-CMD-0016: Operation descriptions copied from the request schema
 
-**Status:** Active  
-**Version:** 1.0.0  
+**Status:** Active
+**Version:** 1.0.0
 
 ### Requirement Statement
 
@@ -943,8 +943,8 @@ The request type's doc comment is the one place an operation is described, so th
 
 ## REQ-CMD-0013: `Envelope` and `OpError` schemas as OpenAPI components
 
-**Status:** Active  
-**Version:** 1.0.0  
+**Status:** Active
+**Version:** 1.0.0
 
 ### Requirement Statement
 
@@ -984,8 +984,8 @@ The daemon sends `{version, ok, data, error}` for every response, but today the 
 
 2026-12-19 amendment (phase-j, A7, REQ-CMD-0012): the `server` feature also enables `schema` and the optional crate `utoipa-axum`, because `Ops::add` builds the utoipa path. It stays out of the default graph.
 
-**Status:** Active  
-**Version:** 1.1.0  
+**Status:** Active
+**Version:** 1.1.0
 
 ### Requirement Statement
 
@@ -1113,7 +1113,7 @@ transitive identities for every production feature, not just direct normal edges
 
 Amended 2026-12-23 in phase-l (architect ruling R6, [ADR-RUN-0034](../architecture.md)): `sc-script` is an allowed dependent of `sc-command`; the statements are restated in MUST list form with no change of obligation.
 
-**Status:** Active  
+**Status:** Active
 **Version:** 1.1.0
 **Last Updated:** 2026-12-23
 
@@ -1191,8 +1191,8 @@ never caller/environment data. `CanonicalLog::emit` returns canonical foreign
 EventError. The rest of this panic/error rule remains in force; moving an
 existing expect into command without this amendment would violate it.
 
-**Status:** Active  
-**Version:** 1.1.0  
+**Status:** Active
+**Version:** 1.1.0
 
 ### Requirement Statement
 

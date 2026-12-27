@@ -1,16 +1,16 @@
 # Requirement: `run` reports every failure as a `RuntimeError` of the matching kind
 
-**Status:** Active  
-**Version:** 1.1.0  
-**Created:** 2026-09-19  
-**Last Updated:** 2026-12-27  
-**Owner:** Rand Lee  
+**Status:** Active
+**Version:** 1.1.0
+**Created:** 2026-09-19
+**Last Updated:** 2026-12-27
+**Owner:** Rand Lee
 
 ---
 
 ## REQ-RT-0032: `run` reports every failure as a `RuntimeError` of the matching kind
 
-**Status:** Active  
+**Status:** Active
 
 ### Requirement Statement
 

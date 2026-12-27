@@ -77,7 +77,7 @@ return the same envelope); they are not repeated here.
 
 Open question: whether `sc-command` needs an error enum of its own is not decided.
 Its one fallible public function known so far is `into_mcp`, which is covered
-by the exception above.  
+by the exception above.
 Open question: whether a response the framework produces before any service
 function runs is an envelope is not decided
 ([REQ-RUN-0203](requirements.md) owns the question). Such responses are: an
@@ -137,4 +137,3 @@ into four different lists of banned constructs.
    [NFR-CMD-0003](sc-command/requirements.md),
    [NFR-RT-0004](sc-runtime/requirements.md)) references this item and does
    not restate a different list of banned constructs or a weaker rule.
-

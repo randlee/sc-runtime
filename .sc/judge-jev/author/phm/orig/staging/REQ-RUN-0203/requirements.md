@@ -1,16 +1,16 @@
 # Requirement: REST, MCP and CLI `--json` return the same envelope
 
-**Status:** Active  
-**Version:** 1.1.0  
-**Created:** 2026-09-19  
-**Last Updated:** 2026-12-19  
-**Owner:** Rand Lee  
+**Status:** Active
+**Version:** 1.1.0
+**Created:** 2026-09-19
+**Last Updated:** 2026-12-19
+**Owner:** Rand Lee
 
 ---
 
 ## REQ-RUN-0203: REST, MCP and CLI `--json` return the same envelope
 
-**Status:** Active  
+**Status:** Active
 
 ### Requirement Statement
 

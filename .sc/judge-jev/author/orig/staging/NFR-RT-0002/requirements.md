@@ -1,16 +1,16 @@
 # Requirement: No `sqlx` and no `sc-observability` in the `sc-runtime` dependency tree
 
-**Status:** Active  
-**Version:** 1.1.0  
-**Created:** 2026-09-19  
-**Last Updated:** 2026-12-19  
-**Owner:** Rand Lee  
+**Status:** Active
+**Version:** 1.1.0
+**Created:** 2026-09-19
+**Last Updated:** 2026-12-19
+**Owner:** Rand Lee
 
 ---
 
 ## NFR-RT-0002: No `sqlx` and no `sc-observability` in the `sc-runtime` dependency tree
 
-**Status:** Active  
+**Status:** Active
 
 ### Requirement Statement
 

@@ -1,16 +1,16 @@
 # Requirement: Template options in v0.1: project name and `db`
 
-**Status:** Active  
-**Version:** 1.1.0  
-**Created:** 2026-09-19  
-**Last Updated:** 2026-12-19  
-**Owner:** Rand Lee  
+**Status:** Active
+**Version:** 1.1.0
+**Created:** 2026-09-19
+**Last Updated:** 2026-12-19
+**Owner:** Rand Lee
 
 ---
 
 ## REQ-RUN-0303: Template options in v0.1: project name and `db`
 
-**Status:** Active  
+**Status:** Active
 
 ### Requirement Statement
 

@@ -1,16 +1,16 @@
 # Requirement: Template CI: one matrix entry per answers fixture
 
-**Status:** Active  
-**Version:** 1.0.0  
-**Created:** 2026-12-19  
-**Last Updated:** 2026-12-19  
-**Owner:** Rand Lee  
+**Status:** Active
+**Version:** 1.0.0
+**Created:** 2026-12-19
+**Last Updated:** 2026-12-19
+**Owner:** Rand Lee
 
 ---
 
 ## REQ-RUN-0368: Template CI: one matrix entry per answers fixture
 
-**Status:** Active  
+**Status:** Active
 
 ### Requirement Statement
 

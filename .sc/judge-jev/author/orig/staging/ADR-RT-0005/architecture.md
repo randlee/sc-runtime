@@ -1,17 +1,17 @@
 # Decision: Await application cleanup before releasing runtime ownership
 
-**Status:** Active  
-**Version:** 1.2.0  
-**Created:** 2026-09-19  
-**Last Updated:** 2026-12-27  
-**Owner:** Rand Lee  
-**Decision Date:** 2026-10-30  
+**Status:** Active
+**Version:** 1.2.0
+**Created:** 2026-09-19
+**Last Updated:** 2026-12-27
+**Owner:** Rand Lee
+**Decision Date:** 2026-10-30
 
 ---
 
 ## ADR-RT-0005: Await application cleanup before releasing runtime ownership
 
-**Status:** Active  
+**Status:** Active
 
 ### Related Documents
 

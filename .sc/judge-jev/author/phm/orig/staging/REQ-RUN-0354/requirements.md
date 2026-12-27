@@ -1,16 +1,16 @@
 # Requirement: Dependencies each crate of the rendered workspace declares
 
-**Status:** Active  
+**Status:** Active
 **Version:** 1.7.0
-**Created:** 2026-12-19  
+**Created:** 2026-12-19
 **Last Updated:** 2026-12-27
-**Owner:** Rand Lee  
+**Owner:** Rand Lee
 
 ---
 
 ## REQ-RUN-0354: Dependencies each crate of the rendered workspace declares
 
-**Status:** Active  
+**Status:** Active
 
 ### Requirement Statement
 

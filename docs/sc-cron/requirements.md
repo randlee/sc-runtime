@@ -34,9 +34,9 @@ sc-cron is an independent crate layered on sc-runtime (phase-g plan decision 5),
 ## REQ-CRON-0005: One error enum
 
 **Status:** Proposed  
-**Version:** 0.3.0  
+**Version:** 0.3.0
 **Created:** 2026-10-25  
-**Last Updated:** 2026-12-27  
+**Last Updated:** 2026-12-27
 **Owner:** arch-ai  
 
 ### Requirement Statement
@@ -657,11 +657,11 @@ Implemented at `crates/sc-cron/src/lib.rs`: `pub type Timestamp = jiff::Timestam
 
 ## NFR-CRON-0003: sc-cron's crates.io dependencies
 
-**Status:** Active  
-**Version:** 1.0.0  
-**Created:** 2026-12-27  
-**Last Updated:** 2026-12-27  
-**Owner:** sc-runtime maintainers  
+**Status:** Active
+**Version:** 1.0.0
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
+**Owner:** sc-runtime maintainers
 
 ### Requirement Statement
 

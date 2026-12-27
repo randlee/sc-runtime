@@ -1,10 +1,10 @@
 ## REQ-TRN-0006: Typed error `DaemonNotRunning` (`DAEMON.NOT_RUNNING`)
 
-**Status:** Active  
-**Version:** 2.0.0  
-**Created:** 2026-09-19  
-**Last Updated:** 2026-12-20  
-**Owner:** sc-runtime maintainers  
+**Status:** Active
+**Version:** 2.0.0
+**Created:** 2026-09-19
+**Last Updated:** 2026-12-20
+**Owner:** sc-runtime maintainers
 
 ### Requirement Statement
 
@@ -68,4 +68,3 @@ prints for the other `TransportError` variants is recorded in
 - [REQ-TRN-0005](requirements.md): the client.
 
 ---
-

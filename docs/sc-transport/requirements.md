@@ -1,6 +1,6 @@
 # `sc-transport` Requirements
 
-**ID Range:** REQ-TRN-0001 through REQ-TRN-0019; NFR-TRN-0001 through NFR-TRN-0004, NFR-TRN-0007 through NFR-TRN-0008  
+**ID Range:** REQ-TRN-0001 through REQ-TRN-0019; NFR-TRN-0001 through NFR-TRN-0004, NFR-TRN-0007 through NFR-TRN-0008
 **Status:** Draft  
 **Created:** 2026-09-19  
 **Last Updated:** 2026-12-27
@@ -545,9 +545,9 @@ endpoint logic in one resolver ([REQ-TRN-0001](requirements.md)).
 ## REQ-TRN-0006: Typed error `DaemonNotRunning` (`DAEMON.NOT_RUNNING`)
 
 **Status:** Active  
-**Version:** 2.1.1  
+**Version:** 2.1.1
 **Created:** 2026-09-19  
-**Last Updated:** 2026-12-27  
+**Last Updated:** 2026-12-27
 **Owner:** sc-runtime maintainers  
 
 ### Requirement Statement
@@ -714,11 +714,11 @@ preview let a caller report what came back without holding an unbounded body.
 
 ## REQ-TRN-0019: Callers recognise a down daemon by the generated `TransportError` code, not the string
 
-**Status:** Active  
-**Version:** 1.0.0  
-**Created:** 2026-12-27  
-**Last Updated:** 2026-12-27  
-**Owner:** sc-runtime maintainers  
+**Status:** Active
+**Version:** 1.0.0
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
+**Owner:** sc-runtime maintainers
 
 ### Requirement Statement
 
@@ -882,9 +882,9 @@ One call per operation is all a CLI needs after the constructor
 ## REQ-TRN-0010: `sc-transport` independent of response types
 
 **Status:** Active  
-**Version:** 1.1.0  
+**Version:** 1.1.0
 **Created:** 2026-12-20  
-**Last Updated:** 2026-12-27  
+**Last Updated:** 2026-12-27
 **Owner:** sc-runtime maintainers  
 
 ### Requirement Statement
@@ -1185,10 +1185,10 @@ surface.
 ## NFR-TRN-0001: `sc-transport` direct dependencies, with and without `server`
 
 **Status:** Active  
-**Version:** 2.0.0  
-**Created:** 2026-09-19  
-**Last Updated:** 2026-12-27  
-**Owner:** sc-runtime maintainers  
+**Version:** 2.0.0
+**Created:** 2026-09-19
+**Last Updated:** 2026-12-27
+**Owner:** sc-runtime maintainers
 
 ### Requirement Statement
 
@@ -1227,11 +1227,11 @@ keeps that binary small and makes any new dependency a reviewed change.
 
 ## NFR-TRN-0007: The `server` feature of `sc-transport` gates axum and listener binding
 
-**Status:** Active  
-**Version:** 1.0.0  
-**Created:** 2026-12-27  
-**Last Updated:** 2026-12-27  
-**Owner:** sc-runtime maintainers  
+**Status:** Active
+**Version:** 1.0.0
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
+**Owner:** sc-runtime maintainers
 
 ### Requirement Statement
 
@@ -1269,11 +1269,11 @@ the daemon's stack, which would multiply its build time and binary size.
 
 ## NFR-TRN-0008: `sc-transport` is tested with and without `server`
 
-**Status:** Active  
-**Version:** 1.0.0  
-**Created:** 2026-12-27  
-**Last Updated:** 2026-12-27  
-**Owner:** sc-runtime maintainers  
+**Status:** Active
+**Version:** 1.0.0
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
+**Owner:** sc-runtime maintainers
 
 ### Requirement Statement
 
@@ -1341,9 +1341,9 @@ Standard crates used the documented way mean less code to own and review.
 ## NFR-TRN-0003: `sc-transport` depends on no other workspace crate
 
 **Status:** Active  
-**Version:** 1.2.0  
+**Version:** 1.2.0
 **Created:** 2026-09-19  
-**Last Updated:** 2026-12-27  
+**Last Updated:** 2026-12-27
 **Owner:** sc-runtime maintainers  
 
 ### Requirement Statement
@@ -1447,8 +1447,8 @@ workspace depends on it ([ADR-RUN-0004](../architecture.md)).
 ## NFR-TRN-0004: `sc-transport` returns `TransportError`, never panics
 
 **Status:** Active  
-**Version:** 1.2.0  
-**Last Updated:** 2026-12-27  
+**Version:** 1.2.0
+**Last Updated:** 2026-12-27
 
 ### Requirement Statement
 

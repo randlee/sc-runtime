@@ -1,16 +1,16 @@
 # Requirement: Template CI: services and tools given to each answers fixture
 
-**Status:** Active  
-**Version:** 1.0.0  
-**Created:** 2026-12-19  
-**Last Updated:** 2026-12-19  
-**Owner:** Rand Lee  
+**Status:** Active
+**Version:** 1.0.0
+**Created:** 2026-12-19
+**Last Updated:** 2026-12-19
+**Owner:** Rand Lee
 
 ---
 
 ## REQ-RUN-0370: Template CI: services and tools given to each answers fixture
 
-**Status:** Active  
+**Status:** Active
 
 ### Requirement Statement
 

@@ -1,15 +1,15 @@
 ## ADR-RT-0004: `DaemonFixture` runs the real daemon
 
-**Status:** Active  
-**Version:** 1.2.0  
-**Created:** 2026-09-19  
-**Last Updated:** 2026-12-19  
-**Owner:** Rand Lee  
-**Decision Date:** 2026-09-19  
+**Status:** Active
+**Version:** 1.2.0
+**Created:** 2026-09-19
+**Last Updated:** 2026-12-19
+**Owner:** Rand Lee
+**Decision Date:** 2026-09-19
 
 2026-12-19 Phase J amendment (PRD-UI-01, `docs/plans/phase-j/ui-presentations-prd.md` §7.1): point 4 of the Decision now stops the fixture's daemon through its own token passed to the public `DaemonBuilder::shutdown_on` instead of a crate-private trigger; it still never sends a process signal.
 
-Source: sc-runtime design, 2026-09-19, section "The crates" (`DaemonFixture` starts a daemon on a tempdir instance root per test)  
+Source: sc-runtime design, 2026-09-19, section "The crates" (`DaemonFixture` starts a daemon on a tempdir instance root per test)
 
 ### Context
 

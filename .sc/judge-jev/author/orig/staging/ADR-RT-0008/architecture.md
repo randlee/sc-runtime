@@ -1,17 +1,17 @@
 # Decision: The sc-runtime router ends project event streams, serves the UI fallback and rewrites malformed-input rejections
 
-**Status:** Approved  
-**Version:** 1.1.0  
-**Created:** 2026-12-19  
-**Last Updated:** 2026-12-19  
-**Owner:** Rand Lee  
-**Decision Date:** 2026-12-19  
+**Status:** Approved
+**Version:** 1.1.0
+**Created:** 2026-12-19
+**Last Updated:** 2026-12-19
+**Owner:** Rand Lee
+**Decision Date:** 2026-12-19
 
 ---
 
 ## ADR-RT-0008: The sc-runtime router ends project event streams, serves the UI fallback and rewrites malformed-input rejections
 
-**Status:** Approved  
+**Status:** Approved
 
 ### Related Documents
 

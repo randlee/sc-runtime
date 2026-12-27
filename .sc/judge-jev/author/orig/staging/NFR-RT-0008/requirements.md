@@ -1,16 +1,16 @@
 # Requirement: `mcp_request_body` reads only the retained original MCP POST body
 
-**Status:** Active  
-**Version:** 1.0.0  
-**Created:** 2026-12-19  
-**Last Updated:** 2026-12-19  
-**Owner:** Rand Lee  
+**Status:** Active
+**Version:** 1.0.0
+**Created:** 2026-12-19
+**Last Updated:** 2026-12-19
+**Owner:** Rand Lee
 
 ---
 
 ## NFR-RT-0008: `mcp_request_body` reads only the retained original MCP POST body
 
-**Status:** Active  
+**Status:** Active
 
 ### Requirement Statement
 

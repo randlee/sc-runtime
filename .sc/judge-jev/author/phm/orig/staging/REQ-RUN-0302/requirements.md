@@ -1,16 +1,16 @@
 # Requirement: Template example operations `widget.create`, `widget.get`
 
-**Status:** Active  
+**Status:** Active
 **Version:** 0.5.0
-**Created:** 2026-09-19  
+**Created:** 2026-09-19
 **Last Updated:** 2026-12-27
-**Owner:** Rand Lee  
+**Owner:** Rand Lee
 
 ---
 
 ## REQ-RUN-0302: Template example operations `widget.create`, `widget.get`
 
-**Status:** Active  
+**Status:** Active
 
 ### Requirement Statement
 

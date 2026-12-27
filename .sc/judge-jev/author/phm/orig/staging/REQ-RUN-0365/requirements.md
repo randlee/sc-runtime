@@ -1,16 +1,16 @@
 # Requirement: Options contract: the schema states conditional requirements between options
 
-**Status:** Active  
+**Status:** Active
 **Version:** 1.3.0
-**Created:** 2026-12-19  
+**Created:** 2026-12-19
 **Last Updated:** 2026-12-24
-**Owner:** Rand Lee  
+**Owner:** Rand Lee
 
 ---
 
 ## REQ-RUN-0365: Options contract: the schema states conditional requirements between options
 
-**Status:** Active  
+**Status:** Active
 
 ### Requirement Statement
 

@@ -1,16 +1,16 @@
 # Requirement: Template CI: answers-fixture matrix workflow
 
-**Status:** Active  
-**Version:** 1.1.0  
-**Created:** 2026-09-19  
-**Last Updated:** 2026-12-19  
-**Owner:** Rand Lee  
+**Status:** Active
+**Version:** 1.1.0
+**Created:** 2026-09-19
+**Last Updated:** 2026-12-19
+**Owner:** Rand Lee
 
 ---
 
 ## REQ-RUN-0701: Template CI: answers-fixture matrix workflow
 
-**Status:** Active  
+**Status:** Active
 
 ### Requirement Statement
 

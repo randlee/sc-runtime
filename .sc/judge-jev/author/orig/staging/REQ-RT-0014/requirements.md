@@ -1,10 +1,10 @@
 ## REQ-RT-0014: The served OpenAPI document declares the runtime's envelopes
 
-**Status:** Active  
-**Version:** 1.1.0  
-**Created:** 2026-12-19  
-**Last Updated:** 2026-12-27  
-**Owner:** Rand Lee  
+**Status:** Active
+**Version:** 1.1.0
+**Created:** 2026-12-19
+**Last Updated:** 2026-12-27
+**Owner:** Rand Lee
 
 ### Requirement Statement
 

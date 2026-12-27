@@ -1,10 +1,10 @@
 ## REQ-DSK-0006: Desktop shell aborts a host task that misses the stop deadline
 
-**Status:** Proposed  
-**Version:** 1.0.0  
-**Created:** 2026-12-20  
-**Last Updated:** 2026-12-20  
-**Owner:** sc-runtime maintainers  
+**Status:** Proposed
+**Version:** 1.0.0
+**Created:** 2026-12-20
+**Last Updated:** 2026-12-20
+**Owner:** sc-runtime maintainers
 
 ### Requirement Statement
 

@@ -1,17 +1,17 @@
 # Decision: The daemon's Host admission check lives in the sc-runtime router
 
-**Status:** Approved  
-**Version:** 1.1.0  
-**Created:** 2026-12-19  
-**Last Updated:** 2026-12-19  
-**Owner:** Rand Lee  
-**Decision Date:** 2026-12-19  
+**Status:** Approved
+**Version:** 1.1.0
+**Created:** 2026-12-19
+**Last Updated:** 2026-12-19
+**Owner:** Rand Lee
+**Decision Date:** 2026-12-19
 
 ---
 
 ## ADR-RT-0006: The daemon's Host admission check lives in the sc-runtime router
 
-**Status:** Approved  
+**Status:** Approved
 
 ### Related Documents
 

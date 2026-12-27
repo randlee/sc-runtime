@@ -1,16 +1,16 @@
 # Requirement: Wizard answers `ui` and `mcp_app` include or exclude whole files
 
-**Status:** Proposed  
+**Status:** Proposed
 **Version:** 1.1.0
-**Created:** 2026-12-19  
+**Created:** 2026-12-19
 **Last Updated:** 2026-12-23
-**Owner:** Rand Lee  
+**Owner:** Rand Lee
 
 ---
 
 ## REQ-RUN-0334: Wizard answers `ui` and `mcp_app` include or exclude whole files
 
-**Status:** Proposed  
+**Status:** Proposed
 
 ### Requirement Statement
 

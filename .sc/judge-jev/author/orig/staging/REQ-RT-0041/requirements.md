@@ -1,16 +1,16 @@
 # Requirement: `sc-runtime` contains no endpoint logic of its own
 
-**Status:** Active  
-**Version:** 1.0.0  
-**Created:** 2026-09-19  
-**Last Updated:** 2026-12-19  
-**Owner:** Rand Lee  
+**Status:** Active
+**Version:** 1.0.0
+**Created:** 2026-09-19
+**Last Updated:** 2026-12-19
+**Owner:** Rand Lee
 
 ---
 
 ## REQ-RT-0041: `sc-runtime` contains no endpoint logic of its own
 
-**Status:** Active  
+**Status:** Active
 
 ### Requirement Statement
 

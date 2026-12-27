@@ -1,10 +1,10 @@
 # `sc-error-http` Requirements
 
 **ID Range:** REQ-SEH-0001 through REQ-SEH-0006
-**Status:** Draft  
-**Created:** 2026-12-27  
-**Last Updated:** 2026-12-27  
-**Owner:** sc-runtime maintainers  
+**Status:** Draft
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
+**Owner:** sc-runtime maintainers
 
 ---
 
@@ -31,8 +31,8 @@ sc-runtime, so its ownership can move to the sc-error repository later.
 
 ## REQ-SEH-0001: Self-contained crate published as `sc-error-http` 0.2.0
 
-**Status:** Active  
-**Version:** 1.0.0  
+**Status:** Active
+**Version:** 1.0.0
 
 ### Requirement Statement
 
@@ -75,8 +75,8 @@ later sc-error releases stay usable.
 
 ## REQ-SEH-0002: HTTP status from a caller-supplied class-to-status table
 
-**Status:** Active  
-**Version:** 1.0.0  
+**Status:** Active
+**Version:** 1.0.0
 
 ### Requirement Statement
 
@@ -120,8 +120,8 @@ classes without code in this crate.
 
 ## REQ-SEH-0003: Response body is the sc-error/1 document
 
-**Status:** Active  
-**Version:** 1.0.0  
+**Status:** Active
+**Version:** 1.0.0
 
 ### Requirement Statement
 
@@ -153,8 +153,8 @@ reusing `Error::to_json` keeps one serialisation.
 
 ## REQ-SEH-0004: axum `IntoResponse` adapter behind the optional `axum` feature
 
-**Status:** Active  
-**Version:** 1.0.0  
+**Status:** Active
+**Version:** 1.0.0
 
 ### Requirement Statement
 
@@ -191,8 +191,8 @@ adapter optional leaves the crate free of axum for other users.
 
 Added 2026-12-27 (architect answers pyr, phase-m planning, under ANC-003 and ANC-009; reversible, reported to Rand): `sc_error::Error` has no `Deserialize` in sc-error 0.2.0, so a client parses the sc-error/1 document into this crate's `ErrorDocument`.
 
-**Status:** Active  
-**Version:** 1.0.0  
+**Status:** Active
+**Version:** 1.0.0
 
 ### Requirement Statement
 
@@ -236,10 +236,10 @@ sc-error 0.2.0 has no third-party dependencies and so no `Deserialize`; a client
 
 ## REQ-SEH-0006: `sc-error-http` is a self-contained module outside the sc-runtime workspace
 
-**Status:** Active  
-**Version:** 1.1.0  
-**Created:** 2026-12-27  
-**Last Updated:** 2026-12-27  
+**Status:** Active
+**Version:** 1.1.0
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
 
 ### Requirement Statement
 

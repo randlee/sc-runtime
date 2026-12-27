@@ -1,10 +1,10 @@
 # `sc-error-py` Requirements
 
 **ID Range:** REQ-SEP-0001 through REQ-SEP-0003
-**Status:** Draft  
-**Created:** 2026-12-27  
-**Last Updated:** 2026-12-27  
-**Owner:** sc-runtime maintainers  
+**Status:** Draft
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
+**Owner:** sc-runtime maintainers
 
 ---
 
@@ -32,8 +32,8 @@ to the sc-error repository later.
 
 ## REQ-SEP-0001: Self-contained crate published as `sc-error-py` 0.2.0
 
-**Status:** Active  
-**Version:** 1.0.0  
+**Status:** Active
+**Version:** 1.0.0
 
 ### Requirement Statement
 
@@ -78,8 +78,8 @@ bound so later sc-error releases stay usable.
 
 ## REQ-SEP-0002: Frozen Python value class `ScError`
 
-**Status:** Active  
-**Version:** 1.0.0  
+**Status:** Active
+**Version:** 1.0.0
 
 ### Requirement Statement
 
@@ -120,8 +120,8 @@ attribute, so codes stay text.
 
 ## REQ-SEP-0003: Library failures returned as `ScError` values
 
-**Status:** Active  
-**Version:** 1.0.0  
+**Status:** Active
+**Version:** 1.0.0
 
 ### Requirement Statement
 

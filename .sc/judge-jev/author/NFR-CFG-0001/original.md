@@ -1,8 +1,8 @@
 ## NFR-CFG-0001: Public API returns `Result<T, ConfigError>`; no panics
 
-**Status:** Active  
-**Version:** 1.1.0  
-**Last Updated:** 2026-12-27  
+**Status:** Active
+**Version:** 1.1.0
+**Last Updated:** 2026-12-27
 
 ### Requirement Statement
 
@@ -94,4 +94,3 @@ code.
 8. `cargo test -p sc-config` reports no test that fails with "panicked".
 
 ---
-

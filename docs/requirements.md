@@ -1,9 +1,9 @@
 # sc-runtime Requirements
 
-**ID Range:** REQ-RUN-0001 through REQ-RUN-0715; NFR-RUN-0001 through NFR-RUN-0010  
+**ID Range:** REQ-RUN-0001 through REQ-RUN-0715; NFR-RUN-0001 through NFR-RUN-0010
 **Status:** Draft  
 **Created:** 2026-09-19  
-**Last Updated:** 2026-12-27  
+**Last Updated:** 2026-12-27
 **Owner:** sc-runtime maintainers  
 
 ---
@@ -709,8 +709,8 @@ second example that nobody maintains.
 ## REQ-RUN-0202: CLI reports `DAEMON.NOT_RUNNING`; no database fallback
 
 **Status:** Active  
-**Version:** 3.2.0  
-**Last Updated:** 2026-12-27  
+**Version:** 3.2.0
+**Last Updated:** 2026-12-27
 
 ### Requirement Statement
 
@@ -785,11 +785,11 @@ spawning the binary.
 
 ## REQ-RUN-0710: The generated CLI reaches data only through the daemon
 
-**Status:** Active  
-**Version:** 1.0.0  
-**Created:** 2026-12-27  
-**Last Updated:** 2026-12-27  
-**Owner:** Rand Lee  
+**Status:** Active
+**Version:** 1.0.0
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
+**Owner:** Rand Lee
 
 ### Requirement Statement
 
@@ -817,11 +817,11 @@ The daemon is the only process allowed to open the local database. A CLI that fe
 
 ## REQ-RUN-0711: Report-only CLI commands do not start the daemon
 
-**Status:** Active  
-**Version:** 1.0.0  
-**Created:** 2026-12-27  
-**Last Updated:** 2026-12-27  
-**Owner:** Rand Lee  
+**Status:** Active
+**Version:** 1.0.0
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
+**Owner:** Rand Lee
 
 ### Requirement Statement
 
@@ -845,11 +845,11 @@ A command that silently started a daemon would behave differently depending on w
 
 ## REQ-RUN-0712: Other CLI transport failures are not `DAEMON.NOT_RUNNING`
 
-**Status:** Active  
-**Version:** 1.0.0  
-**Created:** 2026-12-27  
-**Last Updated:** 2026-12-27  
-**Owner:** Rand Lee  
+**Status:** Active
+**Version:** 1.0.0
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
+**Owner:** Rand Lee
 
 ### Requirement Statement
 
@@ -1512,8 +1512,8 @@ evidence records the 0.8.4 exit-3 behavior and remains unchanged.
 ## REQ-RUN-0309: Generated daemon initialises `sc-observability` directly
 
 **Status:** Active  
-**Version:** 1.1.1  
-**Last Updated:** 2026-12-27  
+**Version:** 1.1.1
+**Last Updated:** 2026-12-27
 
 ### Requirement Statement
 
@@ -2852,11 +2852,11 @@ the template, the driver or CI.
 
 ## REQ-RUN-0707: Error details never carry secret values
 
-**Status:** Active  
-**Version:** 0.1.0  
-**Created:** 2026-12-27  
-**Last Updated:** 2026-12-27  
-**Owner:** Rand  
+**Status:** Active
+**Version:** 0.1.0
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
+**Owner:** Rand
 
 ### Requirement Statement
 
@@ -2889,11 +2889,11 @@ Source: owner decision ANC-006 (Rand, 2026-12-27, docs/plans/phase-m/anchors.jso
 
 ## REQ-RUN-0708: sc-error dependency has a minimum version and no upper bound
 
-**Status:** Active  
-**Version:** 0.1.0  
-**Created:** 2026-12-27  
-**Last Updated:** 2026-12-27  
-**Owner:** Rand  
+**Status:** Active
+**Version:** 0.1.0
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
+**Owner:** Rand
 
 ### Requirement Statement
 
@@ -2924,11 +2924,11 @@ The owner chose a minimum version of 0.2.0 with no upper bound (ANC-004, 2026-12
 
 ## REQ-RUN-0709: Generated CLI maps failures through sc-error-cli
 
-**Status:** Active  
-**Version:** 0.2.0  
-**Created:** 2026-12-27  
-**Last Updated:** 2026-12-27  
-**Owner:** pyr  
+**Status:** Active
+**Version:** 0.2.0
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
+**Owner:** pyr
 
 ### Requirement Statement
 
@@ -2973,11 +2973,11 @@ wrapper. One exit-code mapping and one stderr rendering of errors outside an ope
 
 ## REQ-RUN-0713: Generated project crates use sc-error directly
 
-**Status:** Active  
-**Version:** 0.2.0  
-**Created:** 2026-12-27  
-**Last Updated:** 2026-12-27  
-**Owner:** Rand  
+**Status:** Active
+**Version:** 0.2.0
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
+**Owner:** Rand
 
 ### Requirement Statement
 
@@ -3018,11 +3018,11 @@ The goal of sc-error is to "simplify error passing between crates", and the owne
 
 ## REQ-RUN-0714: Each published crate's error codes are documented for consumers
 
-**Status:** Active  
-**Version:** 0.1.0  
-**Created:** 2026-12-27  
-**Last Updated:** 2026-12-27  
-**Owner:** Rand  
+**Status:** Active
+**Version:** 0.1.0
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
+**Owner:** Rand
 
 ### Requirement Statement
 
@@ -3055,9 +3055,9 @@ A consumer that branches on an error code needs the list of codes each crate can
 
 **Status:** Active  
 **Version:** 0.1.0  
-**Created:** 2026-12-27  
-**Last Updated:** 2026-12-27  
-**Owner:** Rand  
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
+**Owner:** Rand
 
 ### Requirement Statement
 
@@ -3091,9 +3091,9 @@ Replacing `OpError` with the sc-error/1 document is a breaking change for every 
 
 ## NFR-RUN-0001: A CLI never links server-side dependencies
 
-**Status:** Active  
-**Version:** 0.2.0  
-**Last Updated:** 2026-12-27  
+**Status:** Active
+**Version:** 0.2.0
+**Last Updated:** 2026-12-27
 
 ### Requirement Statement
 

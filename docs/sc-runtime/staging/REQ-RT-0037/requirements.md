@@ -1,9 +1,9 @@
 ## REQ-RT-0037: Instance-lock failure other than contention
 
 **Status:** Active  
-**Version:** 1.2.0  
+**Version:** 1.2.0
 **Created:** 2026-09-19  
-**Last Updated:** 2026-12-27  
+**Last Updated:** 2026-12-27
 **Owner:** Rand Lee  
 
 ### Requirement Statement

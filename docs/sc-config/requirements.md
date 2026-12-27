@@ -55,10 +55,10 @@ they agree on the endpoint and the instance root.
 ## REQ-CFG-0001: `load` reads `default.json` and `local.json`
 
 **Status:** Active  
-**Version:** 2.0.0  
-**Created:** 2026-09-19  
-**Last Updated:** 2026-12-27  
-**Owner:** sc-runtime maintainers  
+**Version:** 2.0.0
+**Created:** 2026-09-19
+**Last Updated:** 2026-12-27
+**Owner:** sc-runtime maintainers
 
 ### Requirement Statement
 
@@ -97,11 +97,11 @@ holds one machine's differences. The failure variants are listed in
 
 ## REQ-CFG-0024: `load` merges `local.json` over `default.json`, then applies overrides
 
-**Status:** Active  
-**Version:** 1.0.0  
-**Created:** 2026-12-27  
-**Last Updated:** 2026-12-27  
-**Owner:** sc-runtime maintainers  
+**Status:** Active
+**Version:** 1.0.0
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
+**Owner:** sc-runtime maintainers
 
 ### Requirement Statement
 
@@ -180,9 +180,9 @@ can change a setting without editing a file ([REQ-CFG-0002](requirements.md)).
 
 **Status:** Active  
 **Version:** 1.0.0  
-**Created:** 2026-12-27  
-**Last Updated:** 2026-12-27  
-**Owner:** sc-runtime maintainers  
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
+**Owner:** sc-runtime maintainers
 
 ### Requirement Statement
 
@@ -224,11 +224,11 @@ surprise a user who runs it in a checked-in directory.
 
 ## REQ-CFG-0002: Environment override names start with the app prefix
 
-**Status:** Active  
-**Version:** 2.0.0  
-**Created:** 2026-09-19  
-**Last Updated:** 2026-12-27  
-**Owner:** sc-runtime maintainers  
+**Status:** Active
+**Version:** 2.0.0
+**Created:** 2026-09-19
+**Last Updated:** 2026-12-27
+**Owner:** sc-runtime maintainers
 
 ### Requirement Statement
 
@@ -280,11 +280,11 @@ per app keeps one app's variables from reaching another; `my-app` and
 
 ## REQ-CFG-0026: An override name after the prefix is a `__`-separated key path
 
-**Status:** Active  
-**Version:** 1.0.0  
-**Created:** 2026-12-27  
-**Last Updated:** 2026-12-27  
-**Owner:** sc-runtime maintainers  
+**Status:** Active
+**Version:** 1.0.0
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
+**Owner:** sc-runtime maintainers
 
 ### Requirement Statement
 
@@ -317,11 +317,11 @@ JSON keys stay snake case.
 
 ## REQ-CFG-0027: An override value is parsed as JSON, else kept as a string
 
-**Status:** Active  
-**Version:** 1.0.0  
-**Created:** 2026-12-27  
-**Last Updated:** 2026-12-27  
-**Owner:** sc-runtime maintainers  
+**Status:** Active
+**Version:** 1.0.0
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
+**Owner:** sc-runtime maintainers
 
 ### Requirement Statement
 
@@ -355,9 +355,9 @@ and log levels free of quoting.
 
 **Status:** Active  
 **Version:** 1.0.0  
-**Created:** 2026-12-27  
-**Last Updated:** 2026-12-27  
-**Owner:** sc-runtime maintainers  
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
+**Owner:** sc-runtime maintainers
 
 ### Requirement Statement
 
@@ -389,10 +389,10 @@ override replaces rather than merges, so the result is what the variable says.
 
 ## REQ-CFG-0003: An explicit `Layers` stack takes caller-supplied file and environment sources
 
-**Status:** Active  
-**Version:** 2.0.0  
-**Last Updated:** 2026-12-27  
-**Owner:** sc-runtime maintainers  
+**Status:** Active
+**Version:** 2.0.0
+**Last Updated:** 2026-12-27
+**Owner:** sc-runtime maintainers
 
 ### Requirement Statement
 
@@ -436,11 +436,11 @@ their own temporary directories ([NFR-RUN-0005](../requirements.md)).
 
 ## REQ-CFG-0029: `sc-config` exports the explicit-composition types
 
-**Status:** Active  
-**Version:** 1.0.0  
-**Created:** 2026-12-27  
-**Last Updated:** 2026-12-27  
-**Owner:** sc-runtime maintainers  
+**Status:** Active
+**Version:** 1.0.0
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
+**Owner:** sc-runtime maintainers
 
 ### Requirement Statement
 
@@ -465,11 +465,11 @@ A caller that composes its own stack needs these four names from the crate root.
 
 ## REQ-CFG-0030: An explicit `Layers` stack reads only its supplied sources
 
-**Status:** Active  
-**Version:** 1.0.0  
-**Created:** 2026-12-27  
-**Last Updated:** 2026-12-27  
-**Owner:** sc-runtime maintainers  
+**Status:** Active
+**Version:** 1.0.0
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
+**Owner:** sc-runtime maintainers
 
 ### Requirement Statement
 
@@ -495,11 +495,11 @@ A stack that read the process environment would make tests race on global state;
 
 ## REQ-CFG-0031: The free function `load` is the explicit stack over `./config` and the process environment
 
-**Status:** Active  
-**Version:** 1.0.0  
-**Created:** 2026-12-27  
-**Last Updated:** 2026-12-27  
-**Owner:** sc-runtime maintainers  
+**Status:** Active
+**Version:** 1.0.0
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
+**Owner:** sc-runtime maintainers
 
 ### Requirement Statement
 
@@ -533,9 +533,9 @@ names `config/default.json` and `config/local.json`.
 
 **Status:** Active  
 **Version:** 1.0.0  
-**Created:** 2026-12-27  
-**Last Updated:** 2026-12-27  
-**Owner:** sc-runtime maintainers  
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
+**Owner:** sc-runtime maintainers
 
 ### Requirement Statement
 
@@ -574,9 +574,9 @@ A test that sets a variable or changes directory races with every other test in 
 
 ## REQ-CFG-0004: `ConfigError` variants name the file or variable at fault
 
-**Status:** Active  
-**Version:** 3.2.0  
-**Last Updated:** 2026-12-27  
+**Status:** Active
+**Version:** 3.2.0
+**Last Updated:** 2026-12-27
 
 ### Requirement Statement
 
@@ -664,9 +664,9 @@ directory and an in-memory environment.
 
 ## REQ-CFG-0021: A missing `local.json` is not an error; an unreadable one is
 
-**Status:** Active  
-**Version:** 1.0.0  
-**Last Updated:** 2026-12-27  
+**Status:** Active
+**Version:** 1.0.0
+**Last Updated:** 2026-12-27
 
 ### Requirement Statement
 
@@ -696,9 +696,9 @@ Split 2026-12-27 from [REQ-CFG-0004](requirements.md) (ruling pyr, phase-m). Fai
 
 ## REQ-CFG-0022: `ConfigError` text names the file or variable at fault
 
-**Status:** Active  
-**Version:** 1.1.0  
-**Last Updated:** 2026-12-27  
+**Status:** Active
+**Version:** 1.1.0
+**Last Updated:** 2026-12-27
 
 ### Requirement Statement
 
@@ -727,11 +727,11 @@ In a generated project `main.rs` prints this error to the terminal before any lo
 
 **Status:** Active  
 **Version:** 1.0.0  
-**Last Updated:** 2026-12-27  
+**Last Updated:** 2026-12-27
 
 ### Requirement Statement
 
-Split 2026-12-27 from [REQ-CFG-0004](requirements.md) (ruling pyr, phase-m). 
+Split 2026-12-27 from [REQ-CFG-0004](requirements.md) (ruling pyr, phase-m).
 
 **MUST statements:**
 
@@ -751,10 +751,10 @@ A caller prints the error and passes it on through `?`, which needs the standard
 
 ## REQ-CFG-0005: `LayerSource` is the public extension trait of the layered engine
 
-**Status:** Active  
-**Version:** 2.0.0  
-**Last Updated:** 2026-12-27  
-**Owner:** sc-runtime maintainers  
+**Status:** Active
+**Version:** 2.0.0
+**Last Updated:** 2026-12-27
+**Owner:** sc-runtime maintainers
 
 ### Requirement Statement
 
@@ -804,9 +804,9 @@ keychain, a remote store or another file format writes a source.
 
 **Status:** Active  
 **Version:** 1.0.0  
-**Created:** 2026-12-27  
-**Last Updated:** 2026-12-27  
-**Owner:** sc-runtime maintainers  
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
+**Owner:** sc-runtime maintainers
 
 ### Requirement Statement
 
@@ -835,11 +835,11 @@ Each source sees what lies below it, so a source can depend on lower layers; sto
 
 ## REQ-CFG-0034: `Layers::resolve` folds layers with `merge` and lists contributors on failure
 
-**Status:** Active  
-**Version:** 1.1.0  
-**Created:** 2026-12-27  
-**Last Updated:** 2026-12-27  
-**Owner:** sc-runtime maintainers  
+**Status:** Active
+**Version:** 1.1.0
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
+**Owner:** sc-runtime maintainers
 
 ### Requirement Statement
 
@@ -868,11 +868,11 @@ One fold with one merge function gives every stack the same layering; listing co
 
 ## REQ-CFG-0035: `Layers::load` deserialises the final value once
 
-**Status:** Active  
-**Version:** 1.0.0  
-**Created:** 2026-12-27  
-**Last Updated:** 2026-12-27  
-**Owner:** sc-runtime maintainers  
+**Status:** Active
+**Version:** 1.0.0
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
+**Owner:** sc-runtime maintainers
 
 ### Requirement Statement
 
@@ -898,10 +898,10 @@ No layer is deserialised into `T` on its own ([ADR-CFG-0002](architecture.md) it
 
 ## REQ-CFG-0006: `FileSource` reads one file
 
-**Status:** Active  
-**Version:** 2.0.0  
-**Last Updated:** 2026-12-27  
-**Owner:** sc-runtime maintainers  
+**Status:** Active
+**Version:** 2.0.0
+**Last Updated:** 2026-12-27
+**Owner:** sc-runtime maintainers
 
 ### Requirement Statement
 
@@ -936,11 +936,11 @@ These are the sources the template and sc-agent use. `accepts` is sc-agent's per
 
 ## REQ-CFG-0036: `EnvSource` applies prefixed and aliased variables from a supplied environment
 
-**Status:** Active  
-**Version:** 1.0.1  
-**Created:** 2026-12-27  
-**Last Updated:** 2026-12-27  
-**Owner:** sc-runtime maintainers  
+**Status:** Active
+**Version:** 1.0.1
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
+**Owner:** sc-runtime maintainers
 
 ### Requirement Statement
 
@@ -973,11 +973,11 @@ An environment value and a file value for the same setting reach `T` the same wa
 
 ## REQ-CFG-0037: `ValueSource` contributes a caller-built value
 
-**Status:** Active  
-**Version:** 1.0.0  
-**Created:** 2026-12-27  
-**Last Updated:** 2026-12-27  
-**Owner:** sc-runtime maintainers  
+**Status:** Active
+**Version:** 1.0.0
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
+**Owner:** sc-runtime maintainers
 
 ### Requirement Statement
 
@@ -1001,10 +1001,10 @@ A program that parses its own flags or computes defaults adds them as a layer wi
 
 ## REQ-CFG-0007: Provenance source types
 
-**Status:** Active  
-**Version:** 2.0.0  
-**Last Updated:** 2026-12-27  
-**Owner:** sc-runtime maintainers  
+**Status:** Active
+**Version:** 2.0.0
+**Last Updated:** 2026-12-27
+**Owner:** sc-runtime maintainers
 
 ### Requirement Statement
 
@@ -1052,11 +1052,11 @@ sc-agent's `config show` needs to say where each setting came from.
 
 ## REQ-CFG-0041: `Resolved::rows()` reports the source of each leaf
 
-**Status:** Active  
-**Version:** 1.0.0  
-**Created:** 2026-12-27  
-**Last Updated:** 2026-12-27  
-**Owner:** sc-runtime maintainers  
+**Status:** Active
+**Version:** 1.0.0
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
+**Owner:** sc-runtime maintainers
 
 ### Requirement Statement
 
@@ -1098,8 +1098,8 @@ sc-agent's `config show` needs to say where each setting came from.
 ## REQ-CFG-0008: `load` runs on the layered engine
 
 **Status:** Active  
-**Version:** 1.0.2  
-**Last Updated:** 2026-12-27  
+**Version:** 1.0.2
+**Last Updated:** 2026-12-27
 
 ### Requirement Statement
 
@@ -1247,9 +1247,9 @@ not only `default.json`.
 ## REQ-CFG-0010: `StandardLayers` loads its slots in one fixed order
 
 **Status:** Active  
-**Version:** 2.0.0  
-**Last Updated:** 2026-12-27  
-**Owner:** sc-runtime maintainers  
+**Version:** 2.0.0
+**Last Updated:** 2026-12-27
+**Owner:** sc-runtime maintainers
 
 ### Requirement Statement
 
@@ -1297,11 +1297,11 @@ Tests use temporary directories passed with `with_home`,
 
 ## REQ-CFG-0038: `StandardContext` sets the folders of the standard slots
 
-**Status:** Active  
-**Version:** 1.0.0  
-**Created:** 2026-12-27  
-**Last Updated:** 2026-12-27  
-**Owner:** sc-runtime maintainers  
+**Status:** Active
+**Version:** 1.0.0
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
+**Owner:** sc-runtime maintainers
 
 ### Requirement Statement
 
@@ -1346,11 +1346,11 @@ the user folder; it is not a setting.
 
 ## REQ-CFG-0039: `StandardLayers` reads each product's file and local file in every folder
 
-**Status:** Active  
-**Version:** 1.0.1  
-**Created:** 2026-12-27  
-**Last Updated:** 2026-12-27  
-**Owner:** sc-runtime maintainers  
+**Status:** Active
+**Version:** 1.0.1
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
+**Owner:** sc-runtime maintainers
 
 ### Requirement Statement
 
@@ -1387,11 +1387,11 @@ earlier one, and reading the local files last lets a per-machine file win.
 
 ## REQ-CFG-0040: The `Env` slot applies prefixes in list order, then aliases
 
-**Status:** Active  
-**Version:** 1.0.0  
-**Created:** 2026-12-27  
-**Last Updated:** 2026-12-27  
-**Owner:** sc-runtime maintainers  
+**Status:** Active
+**Version:** 1.0.0
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
+**Owner:** sc-runtime maintainers
 
 ### Requirement Statement
 
@@ -1423,9 +1423,9 @@ earlier one; an alias names one exact variable and so wins over prefixes.
 ## REQ-CFG-0011: `FileSource` picks the parser by extension
 
 **Status:** Active  
-**Version:** 2.0.0  
-**Last Updated:** 2026-12-27  
-**Owner:** sc-runtime maintainers  
+**Version:** 2.0.0
+**Last Updated:** 2026-12-27
+**Owner:** sc-runtime maintainers
 
 ### Requirement Statement
 
@@ -1478,11 +1478,11 @@ Tests run with `--all-features` unless stated.
 
 ## REQ-CFG-0042: `StandardLayers` probes each stem with the enabled extensions
 
-**Status:** Active  
-**Version:** 1.0.0  
-**Created:** 2026-12-27  
-**Last Updated:** 2026-12-27  
-**Owner:** sc-runtime maintainers  
+**Status:** Active
+**Version:** 1.0.0
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
+**Owner:** sc-runtime maintainers
 
 ### Requirement Statement
 
@@ -1520,11 +1520,11 @@ exactly as before formats were added.
 
 ## REQ-CFG-0043: Every format parses to one `serde_json::Value`
 
-**Status:** Active  
-**Version:** 1.0.0  
-**Created:** 2026-12-27  
-**Last Updated:** 2026-12-27  
-**Owner:** sc-runtime maintainers  
+**Status:** Active
+**Version:** 1.0.0
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
+**Owner:** sc-runtime maintainers
 
 ### Requirement Statement
 
@@ -1556,11 +1556,11 @@ Tests run with `--all-features`.
 
 ## REQ-CFG-0044: One private table names every file format
 
-**Status:** Active  
-**Version:** 1.0.0  
-**Created:** 2026-12-27  
-**Last Updated:** 2026-12-27  
-**Owner:** sc-runtime maintainers  
+**Status:** Active
+**Version:** 1.0.0
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
+**Owner:** sc-runtime maintainers
 
 ### Requirement Statement
 
@@ -1590,11 +1590,11 @@ One table makes adding a format a one-row change.
 
 ## REQ-CFG-0045: Format features do not change the error type or `load`
 
-**Status:** Active  
-**Version:** 1.0.0  
-**Created:** 2026-12-27  
-**Last Updated:** 2026-12-27  
-**Owner:** sc-runtime maintainers  
+**Status:** Active
+**Version:** 1.0.0
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
+**Owner:** sc-runtime maintainers
 
 ### Requirement Statement
 
@@ -1844,8 +1844,8 @@ Owner ruling, 2026-12-10 (GitHub #419): if writing fails, the original file is u
 ## NFR-CFG-0001: Public API returns `Result<T, ConfigError>` or `Result<T, sc_error::Error>`
 
 **Status:** Active  
-**Version:** 2.0.0  
-**Last Updated:** 2026-12-27  
+**Version:** 2.0.0
+**Last Updated:** 2026-12-27
 
 ### Requirement Statement
 
@@ -1904,10 +1904,10 @@ and an exit code.
 
 ## NFR-CFG-0007: No public `sc-config` function panics
 
-**Status:** Active  
-**Version:** 1.0.0  
-**Created:** 2026-12-27  
-**Last Updated:** 2026-12-27  
+**Status:** Active
+**Version:** 1.0.0
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
 
 ### Requirement Statement
 
@@ -1962,10 +1962,10 @@ JSON file, and an agent driving the program gets output it cannot parse.
 
 ## NFR-CFG-0008: `sc-config` uses no assert macros and no `std::env::vars()`
 
-**Status:** Active  
-**Version:** 1.0.0  
-**Created:** 2026-12-27  
-**Last Updated:** 2026-12-27  
+**Status:** Active
+**Version:** 1.0.0
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
 
 ### Requirement Statement
 

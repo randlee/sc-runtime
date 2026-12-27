@@ -1,16 +1,16 @@
 # Requirement: A generated project registers every operation once and exposes it on all three surfaces
 
-**Status:** Proposed  
-**Version:** 1.0.0  
-**Created:** 2026-12-19  
-**Last Updated:** 2026-12-19  
-**Owner:** Rand Lee  
+**Status:** Proposed
+**Version:** 1.0.0
+**Created:** 2026-12-19
+**Last Updated:** 2026-12-19
+**Owner:** Rand Lee
 
 ---
 
 ## REQ-RUN-0346: A generated project registers every operation once and exposes it on all three surfaces
 
-**Status:** Proposed  
+**Status:** Proposed
 
 ### Requirement Statement
 
