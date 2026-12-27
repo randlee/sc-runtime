@@ -93,7 +93,7 @@ readme = "README.md"
 [dependencies]
 sc-error = ">=0.2.0"
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }  # D49
 axum = { version = "0.8", optional = true, default-features = false }
 http = "1"
 
@@ -204,8 +204,14 @@ impl ErrorDocument {
 
 Choices:
 
-- Field order is the sc-error/1 key order, so `serde_json::to_string` produces
-  the same key order as `to_json()`; serde emits exactly the eight keys.
+- Field order is the sc-error/1 key order; `preserve_order` keeps the key order
+  inside `details` and nested causes (without it `Value` sorts keys). [D49]
+- `ErrorDocument::to_json` serializes through `serde_json::Serializer::with_formatter`
+  with a private `Formatter` overriding `write_char_escape` (U+0008/U+000C as
+  `\u0008`/`\u000c`, not `\b`/`\f`) and `write_f64` (`{:?}`, so `1e21` not
+  `1e+21`). Only `ErrorDocument::to_json` is byte-equal to `Error::to_json`;
+  other serializations of the struct (axum `Json`, sc-command's envelope body)
+  are semantically equal JSON, not byte-equal. [D49, prototype ca80783]
 - Unknown keys on input are ignored (no `deny_unknown_fields`): sc-error/1 says
   readers ignore keys they do not know.
 - `From<&Error>` parses `error.to_json()`. A parse failure cannot happen for
@@ -221,8 +227,8 @@ ignores unknown values must not fail on a future severity.
 **Prototype (P1):** round trip `From<&Error>` == parse of `to_json` and
 deserialize->serialize byte equality for an error with an `f64` detail, a
 `u64` above `i64::MAX`, a `ulid` detail, two hints, and a two-level cause
-(error cause plus io cause). serde_json `Value` number handling for large `u64`
-and float formatting is the unproven part.
+(error cause plus io cause). Proven in `scratch/phase-m-wave-1-proto` commit
+ca80783 (4 document + 3 http tests); it found the D49 formatter and features.
 
 ### 1.6 Docs, README, CI [REQ-SEH-0006, D7, D33]
 
@@ -231,6 +237,12 @@ and float formatting is the unproven part.
 - `.github/workflows/sc-error-ext.yml` (shared by the four ext modules): one job
   per module, `working-directory: crates/sc-error-http`, `cargo test --all-features`
   and `cargo test --no-default-features`; path filter on the module folder.
+- Root `Cargo.toml` `[workspace]` gains `exclude = ["crates/sc-error-http",
+  "crates/sc-error-cli", "crates/sc-error-py"]`: an in-tree path dependency
+  otherwise makes the crate a member and clashes with its own `[workspace]`
+  ("multiple workspace roots"). Each ext crate keeps its own `Cargo.lock`, so CI
+  runs `cargo test` in its folder. Owned by the sc-command track (first path
+  user); the cli and py tracks verify their entries. [D50, prototype c277710]
 
 Item count: 8 (manifest, StatusTable/DEFAULT_STATUS, status fns, response,
 HttpError, ErrorDocument, docs move, CI job).
@@ -666,8 +678,15 @@ hand-writes the schema and inserts it:
 ```rust
 // server feature
 pub(crate) fn sc_error_schema() -> utoipa::openapi::schema::Schema;  // object, 8 required keys,
-//   cause.items = oneOf[$ref "#/components/schemas/ScError", {message, kind?, os_error?}]
+//   cause.items = anyOf[$ref "#/components/schemas/ScError",
+//     {type: object, required: [message], properties {message, kind, os_error},
+//      additionalProperties: false}]            // D51, prototype c277710
 // EnvelopeFailure.error -> $ref "#/components/schemas/ScError"
+// oneOf is wrong (a nested document also has `message`, matching both); utoipa 6
+// drops `not` silently and rejects boolean schemas, so the second branch is
+// closed with additionalProperties: false. A test validates a real nested
+// ErrorDocument against the generated component, so a dropped keyword fails.
+// envelope.openapi.json is regenerated in the same bead as the Envelope change.
 // schemars JsonSchema for Envelope<T> uses a "ScError" definition with the same shape.
 ```
 
@@ -725,7 +744,7 @@ sc_error::error_codes! {
     STORE_UNAVAILABLE(detail) wire "STO.UNAVAILABLE"
         => UNAVAILABLE, Error, "storage is unavailable: {detail}",
            "Retry the operation later.";
-    CONFLICT(detail) wire "STO.CONFLICT"
+    WRITE_CONFLICT(detail) wire "STO.CONFLICT"
         => CONFLICT, Error, "write conflict: {detail}",
            "Retry the whole operation.";
     SCHEMA_MISMATCH(detail) wire "STO.SCHEMA_MISMATCH"
@@ -740,33 +759,14 @@ sc_error::error_codes! {
 }
 ```
 
-Name collision, proven from source: `sc-error-macros` 0.2.0 `code_name()`
-(parse.rs:243-278) rejects a row whose name equals a declared class name
-("clashes with another generated name"). REQ-STO-0113 requires the variant
-`StorageError::Conflict`, so the row must be `CONFLICT`, and storage cannot
-also declare a class named `CONFLICT`. The `UNAVAILABLE` kind has no record
-naming its variant, so that row is renamed `STORE_UNAVAILABLE` (variant
-`StoreUnavailable`) keeping wire `STO.UNAVAILABLE`.
-
-Final form of the two affected lines (replacing the fallback names above):
-
-```rust
-    classes { INVALID_INPUT = "..", STORAGE_CONFLICT = "A write conflicted with a concurrent transaction; retrying may succeed.",
-              UNAVAILABLE = "..", INTERNAL = ".." }
-    CONFLICT(detail) wire "STO.CONFLICT"
-        => STORAGE_CONFLICT, Error, "write conflict: {detail}", "Retry the whole operation.";
-    STORE_UNAVAILABLE(detail) wire "STO.UNAVAILABLE"
-        => UNAVAILABLE, Error, "storage is unavailable: {detail}", "Retry the operation later.";
-```
-
-and `CONSTRAINT` uses class `STORAGE_CONFLICT` too.
-
-**OPEN (S1):** the CONFLICT row/class clash. Recommend a storage-only class
-`STORAGE_CONFLICT` (keeps REQ-STO-0113's variant name, no record edit). Cost:
-sc-command's five-row table (REQ-CMD-0022) has no row for it, so a storage
-conflict reaching HTTP unchanged gets 500; wave-2 sc-runtime decides whether its
-own table adds `STORAGE_CONFLICT -> 409`. Alternative needing a record
-amendment: rename the variant (e.g. `WriteConflict`) and use class `CONFLICT`.
+Name collision, proven (prototype 07f3aa4): a row and a class both named
+`CONFLICT` fail ("clashes with another generated name"). Per D44 the row is
+`WRITE_CONFLICT` (variant `StorageError::WriteConflict`, wire `STO.CONFLICT`,
+class `CONFLICT`) and the `UNAVAILABLE` row is `STORE_UNAVAILABLE` (variant
+`StoreUnavailable`, wire `STO.UNAVAILABLE`). `CONSTRAINT` keeps class `CONFLICT`.
+Rows as listed above are final. `#[sc_lint(record(..))]` on the macro call
+compiles (S2, against the in-repo stub attribute crate; whether real sc-lint
+reads it is checked when sc-lint ships it).
 
 Message text: `detail` is the adapter's text; the 4,096-byte cap is not a
 storage requirement. `retryable` is not a field any more.
@@ -775,11 +775,11 @@ storage requirement. `retryable` is not a field any more.
 
 ```rust
 impl StorageError<'_> {
-    /// True for Conflict and Timeout (pool deadline). [D9]
+    /// True for WriteConflict and Timeout (pool deadline). [D9]
     pub fn retryable(&self) -> bool;
 }
 
-/// Counts a completed attempt; true when the error is a Conflict and
+/// Counts a completed attempt; true when the error is a WriteConflict and
 /// fewer than 5 attempts are done. Replaces `StorageError::retry(&mut self, ..)`.
 #[sc_lint(record("REQ-STO-0112"))]
 pub fn retry_conflict(error: &sc_error::Error, attempts: &mut usize) -> bool;
@@ -810,19 +810,16 @@ REQ-STO-0108). No signature other than the error type changes
 
 ### 6.5 Conformance [REQ-STO-0006, REQ-STO-0113]
 
-`conformance.rs:134` asserts `StorageError::of(&err) == Some(StorageError::Conflict { .. })`
+`conformance.rs:134` asserts `StorageError::of(&err) == Some(StorageError::WriteConflict { .. })`
 and `retryable()`; test adapters' `"STO.TEST_CONFLICT"`/`TEST.*` strings become
-`codes::conflict(..)` etc. Test for REQ-STO-0004: adapter failure ->
+`codes::write_conflict(..)` etc. Test for REQ-STO-0004: adapter failure ->
 `StorageError::of` returns a variant and `err.class() == codes::<CLASS>`.
 
 ### 6.6 Records in code [REQ-STO-0106, REQ-STO-0108, D21]
 
 `StorageErrorKind` (which carried `#[sc_record(record("REQ-STO-0004"))]`) is
 deleted. The generated enum is exempt; attribute on the macro call per 6.2.
-**OPEN (S2):** if sc-lint does not yet read attributes on macro calls, an
-attribute on a macro call is still legal Rust only for `#[sc_lint]` if it is a
-tool/inert attribute; recommend placing it and checking it compiles, else omit
-(REQ-STO-0108 statement 3 is conditional).
+Decided S2 (D46): placed; compiles (prototype 07f3aa4).
 
 ### 6.7 Snapshot [D22]
 
@@ -869,6 +866,8 @@ sc_error::error_codes! {
            "Check the program path and permissions.";
     EXITED(#[detail] code: i64, stderr) wire "INVOKE.EXITED"          // REQ-INV-0006, 0008
         => INTERNAL, Error, "{stderr}", "Read the message for the child's error output.";
+    KILLED(stderr) wire "INVOKE.KILLED"                                // REQ-INV-0006, D45
+        => UNAVAILABLE, Error, "{stderr}", "Run the job again if it is still needed.";
     BAD_OUTPUT(item: usize, detail) wire "INVOKE.BAD_OUTPUT"          // REQ-INV-0003
         => INTERNAL, Error, "output line {item} is not usable: {detail}",
            "Write one JSON object per standard output line, within MAX_OUTPUT_BYTES.";
@@ -885,22 +884,14 @@ sc_error::error_codes! {
 `InvokeError`, `ErrorKind`, their Display/Error impls. `Invoker::invoke` and
 `Invokers::register` return `Result<_, sc_error::Error>` (REQ-INV-0001, 0002).
 
-**OPEN (I1):** `Exited { code: Option<i32> }` (REQ-INV-0006: `code: None` on
-signal). 0.2.0 typed params have no `Option`. Recommend `#[detail] code: i64`
-plus a separate `#[detail] signalled: bool` param is not expressible as
-"absent", so: `EXITED(#[detail] code: i64, stderr)` for a numeric exit and a
-second row `KILLED(stderr) shares EXITED` for signal termination (same wire
-`INVOKE.EXITED`, no `code` detail = "None"). Tests read
-`err.detail`/`fields().details` for the absent key. The record's `Exited {
-code: None }` spelling then maps to "code EXITED wire, no code detail"; the
-architect records this mapping on the decision bead. **Prototype (P5):** prove
-`shares` and `#[detail]` give two variants with one wire and the expected
-details.
+Decided D45 (prototype 94f1b56): numeric exit is `Exited { code: i64, .. }`
+with `details.code`; signal termination is the separate `Killed` row (no code
+detail). `InvokeError::of` recovers both; `Killed` never decodes as `Exited`.
 
 **OPEN (I2):** classes per row (no record gives them). Recommend the table
 above; `CANCELLED` UNAVAILABLE vs a 499-like class has no record; keep UNAVAILABLE.
 
-### 7.3 Message rules [REQ-INV-0006]
+### 7.3 Message rules [REQ-INV-0011, D48]
 
 Messages are capped at 4,096 bytes on a char boundary before construction:
 
@@ -932,6 +923,7 @@ returning `Result<(), sc_error::Error>` does `Err(InvokeError::Exited { .. })?`
 and asserts `err.code() == codes::EXITED` (Catalog entry,
 `codes::CATALOG.errors` contains it). REQ-INV-0006 tests: `exit 3` stderr `bad`
 -> `InvokeError::of(&err) == Some(Exited { code: 3, .. })`, `err.message() == "bad"`;
+child killed by SIGKILL -> `InvokeError::of(&err) == Some(Killed { .. })`;
 10,000 bytes stderr -> 4,096-byte message. All process tests use controlled
 child scripts; timeout tests use `tokio::time::pause` (no wall-clock sleeps).
 
@@ -959,9 +951,9 @@ form, Exited/Killed mapping, tests, snapshot).
 | M3 | sc-command | INPUT.INVALID / OPS.DUPLICATE_NAME hint texts as written |
 | M4 | sc-command | remove `&str` code constants; keep ENVELOPE_VERSION |
 | M5 | sc-command | re-export `ErrorDocument` |
-| S1 | sc-storage | CONFLICT row/class clash (proven by macro source): storage-only class `STORAGE_CONFLICT`; row UNAVAILABLE renamed STORE_UNAVAILABLE |
+| S1 | sc-storage | Decided D44: row `WRITE_CONFLICT` (class CONFLICT, wire STO.CONFLICT); `STORE_UNAVAILABLE` |
 | S2 | sc-storage | record attribute on macro call only if it compiles |
-| I1 | sc-invoke | `EXITED(#[detail] code: i64, ..)` + `KILLED shares EXITED` for signal |
+| I1 | sc-invoke | Decided D45: `EXITED(#[detail] code: i64, ..)` + `KILLED` row, wire INVOKE.KILLED |
 | I2 | sc-invoke | row classes as tabled |
 | I3 | sc-invoke/sc-cron | `last_error: Option<serde_json::Value>` (wave 2) |
 
@@ -969,8 +961,12 @@ form, Exited/Killed mapping, tests, snapshot).
 
 | Id | Track | What to prove |
 |---|---|---|
-| P1 | ext-http | ErrorDocument round trip with f64, large u64, ulid, nested cause |
-| P2 | ext-py | pyo3 0.30 frozen pyclass, `class_` getter, Python tests under `cargo test` |
-| P3 | ext-ts | json2ts output for recursive `cause` `$ref: "#"` |
-| P4 | sc-command | schemars/utoipa `ScError` component with recursive `$ref`, deterministic |
-| P5 | sc-invoke | `shares` + `#[detail]` rows giving two variants on one wire |
+| P1 | ext-http | ErrorDocument round trip — proven ca80783 (D49) |
+| P2 | ext-py | pyo3 frozen pyclass — proven 5c5fe3a (D47) |
+| P3 | ext-ts | json2ts recursive cause — proven f7f4eee |
+| P4 | sc-command | recursive ScError schemars/utoipa component — proven c277710, aea553d (D51) |
+| S | sc-storage / sc-invoke | D44 / D45 enums — proven 07f3aa4, 94f1b56 |
+
+All prototypes are on `scratch/phase-m-wave-1-proto` and `scratch/phase-m-wave-1-pyts`;
+the dev bead for each track starts from its prototype commit.
+
