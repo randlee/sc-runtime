@@ -1,6 +1,7 @@
 #![cfg(test)]
 //! Consumer-defined rows and native fixtures, compiled only in tests.
-use sc_storage::{StorageRow, StorageValue as V, compat::StorageError};
+use sc_error::Error as StorageError;
+use sc_storage::{StorageRow, StorageValue as V};
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Scalar {

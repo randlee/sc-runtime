@@ -1,7 +1,7 @@
 #![cfg(any(feature = "async", feature = "sync"))]
+use sc_error::Error as StorageError;
 use sc_runtime_db_sqlite::{SharedDb, SqliteObservability, SqliteObservabilityEvent};
-use sc_storage::compat::AdapterError as _;
-use sc_storage::{StorageRow, StorageValue as V, compat::StorageError};
+use sc_storage::{StorageRow, StorageValue as V};
 use std::sync::Arc;
 
 #[derive(Debug, Clone)]
@@ -64,7 +64,7 @@ fn native(error: &StorageError) -> &rusqlite::Error {
         .expect("original SQLite error")
 }
 fn invalid(error: StorageError) {
-    assert_eq!(error.adapter_code(), "STO.INVALID");
+    assert_eq!(error.code().wire(), "STO.INVALID");
 }
 
 #[cfg(feature = "async")]

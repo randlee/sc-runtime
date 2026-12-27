@@ -1,33 +1,32 @@
 //! Small writer shutdown and reply helpers kept outside the lane implementation.
 
-use sc_storage::compat::AdapterError as _;
 use std::time::Duration;
 
 use crate::observability::{
     SqliteObservability, SqliteObservabilityEvent, SqliteObservabilityOutcome,
 };
 use crate::shared_db::{SharedDbTarget, SqliteConnection, sqlite_error};
-use sc_storage::compat::StorageError;
+use sc_error::Error as StorageError;
 
 use super::{WriterMessage, WriterMessage::Submit};
 
 pub(super) fn writer_channel_closed_error() -> StorageError {
     crate::error::failure(
-        sc_storage::compat::StorageErrorKind::Closed,
+        sc_storage::codes::closed,
         crate::constants::CODE_CHANNEL_CLOSED,
         "SQLite writer submission channel closed",
     )
 }
 pub(super) fn writer_queue_timeout_error(deadline: Duration) -> StorageError {
     crate::error::failure(
-        sc_storage::compat::StorageErrorKind::Timeout,
+        sc_storage::codes::timeout,
         crate::constants::CODE_QUEUE_FULL,
         format!("SQLite submission capacity did not become available within {deadline:?}"),
     )
 }
 pub(super) fn writer_reply_timeout_error(deadline: Duration) -> StorageError {
     crate::error::failure(
-        sc_storage::compat::StorageErrorKind::Timeout,
+        sc_storage::codes::store_unavailable,
         crate::constants::CODE_DEADLINE_EXCEEDED,
         format!("SQLite writer reply did not arrive within {deadline:?}"),
     )
@@ -71,7 +70,7 @@ pub(super) fn checkpoint_writer_connection(
             "writer_shutdown_checkpoint",
             SqliteObservabilityOutcome::Failed,
             error.to_string(),
-            Some(error.adapter_code()),
+            Some(crate::error::diagnostic(&error)),
         ));
     }
 }

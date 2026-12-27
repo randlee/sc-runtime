@@ -80,7 +80,6 @@ impl Driver {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sc_storage::compat::AdapterError as _;
     #[tokio::test]
     async fn open_reports_closed_bridge_and_dropped_ready_as_closed() {
         for accept_one in [false, true] {
@@ -88,8 +87,11 @@ mod tests {
             let db = crate::test_rows::open(path).unwrap();
             crate::transaction::Bridge::install_closed_for_test(&db, accept_one);
             let error = SqliteTx::open(&db).await.err().expect("closed bridge");
-            assert_eq!(error.kind(), K::Closed);
-            assert_eq!(error.adapter_code(), crate::constants::CODE_CHANNEL_CLOSED);
+            assert_eq!(error.code(), sc_storage::codes::CLOSED);
+            assert_eq!(
+                crate::error::diagnostic(&error),
+                crate::constants::CODE_CHANNEL_CLOSED
+            );
         }
     }
     #[tokio::test]

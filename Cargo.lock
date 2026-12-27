@@ -3902,6 +3902,7 @@ dependencies = [
  "futures",
  "hexide-testing",
  "rusqlite",
+ "sc-error",
  "sc-lint-attributes 0.8.9",
  "sc-runtime-db-sqlite",
  "sc-storage",

@@ -21,6 +21,18 @@ Amended 2026-12-07 (phase-h, ADR-RUN-0026, REQ-DBSQ-0021, REQ-DBSQ-0022, REQ-DBS
 - The crate-root exports are `SharedDb`, `SharedReadPoolConfig`, `SqliteObservability`, `SqliteObservabilityEvent`, `SqliteObservabilityOutcome`, `ReaderLaneMetricsSnapshot`, `ReaderLanesMetricsSnapshot`, `SqliteTx`, `SqlReader` and `SqlWriter`, plus the module `sync` with the cargo feature `sync` (REQ-DBSQ-0021).
 - Sync calls made on a native writer or bridge thread are still refused with `DBSQ.BLOCKING_CONTEXT`.
 
+## Phase M differences from atm-core at `08db61f4`
+
+For REQ-DBSQ-0023 and REQ-DBSQ-0028, the SQLite adapter uses `sc_error::Error`
+with the codes declared by `sc-storage`. The source fragments in `src/copied`
+remain unchanged. These changes supersede the older error mappings below.
+
+| Files | Difference and reason |
+| --- | --- |
+| `error.rs`, `shared_db*.rs`, `writer/`, `batch.rs`, `reply.rs`, `observability.rs` | The serial writer and replies carry the storage error directly. Native errors remain attached as sources. The SQLite operation code stays available to observers and in the `adapter_code` detail. An unaccepted submission reports retryable `STO.TIMEOUT`. A missing reply after admission reports `STO.UNAVAILABLE` and warns that the write may have committed. |
+| `reader_pool.rs`, `read_lane_error.rs`, `snapshot_read.rs`, `sql/raw_guard.rs` | Reader saturation reports `STO.TIMEOUT`, expiry or worker loss reports `STO.UNAVAILABLE`, and closure reports `STO.CLOSED`. The source preserves the lane failure. A write attempted during a snapshot read returns `STO.INVALID` (REQ-DBSQ-0031). |
+| `ports/`, `transaction.rs`, `transaction/bridge.rs` | Both transaction drivers call `sc_storage::retry_conflict` after rollback. Only `SQLITE_BUSY_SNAPSHOT` among SQLite lock failures maps to `STO.CONFLICT`. Ordinary busy and locked failures return `STO.UNAVAILABLE`. The fifth conflict remains retryable by the caller (REQ-STO-0113). |
+
 ## Differences from the copy
 
 The following changes implement REQ-DBSQ-0023. The initial import
