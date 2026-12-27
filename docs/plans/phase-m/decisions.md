@@ -118,3 +118,7 @@ Option (a). crates.io already has sc-runtime-db-sqlite 0.8.0, and template/Cargo
 The 1 ms wall-clock timeout on an infinite loop is replaced: a test calls `MontyInvoker::invoke_value` with a deadline that has already expired (or a zero turn/step budget) on a script that would otherwise run, and asserts the returned error has the code of `InvokeError::TimedOut`. No wall-clock duration, sleep or load assumption. The MUST statement is unchanged. Required by the owner's no-flaky-tests rule.
 
 **D74 amendment:** invoke_value has no deadline or turn-budget parameter and rejects timeouts under 1 ms, so the criterion uses the controlled-clock option: paused tokio clock, script awaits a never-completing async host function, the test advances the clock past the job timeout, asserts InvokeError::TimedOut (REQ-MINV-0008 1.1.0, 6d6e6a5).
+
+## D75 — npm source for unpublished @synaptic-canvas/sc-error 0.2.1 (run-phase-m.31)
+
+Option (b): `npm pack` packages/sc-error-ts at randlee/sc-error rev 02d2d76 (the D70 rev) and commit the .tgz under the npm-ui tree as a `file:` dependency, with its integrity hash in the lockfile. The version requirement stays 0.2.1. Rejected: (a) git subdirectory dependencies are poorly supported by npm and need a build at install time; (c) publishing is a release action outside this phase's control and would block .21. The publish of sc-error-ts is the trigger to remove the tarball and switch to the registry (removal bead filed alongside run-phase-m.27). A generated app must not be released while it references the vendored tarball.
