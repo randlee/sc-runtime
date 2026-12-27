@@ -3787,6 +3787,7 @@ dependencies = [
  "async-trait",
  "hexide-testing",
  "process-wrap",
+ "sc-error",
  "serde",
  "serde_json",
  "tempfile",
