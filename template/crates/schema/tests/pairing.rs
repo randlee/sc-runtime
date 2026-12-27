@@ -269,7 +269,7 @@ struct EngineStub {
 }
 
 impl EngineStub {
-    fn open(engine: &'static str, cfg: &OpenConfig) -> Result<Self, StoreError> {
+    fn open(engine: &'static str, cfg: &OpenConfig) -> Result<Self, sc_error::Error> {
         let url = match &cfg.target {
             schema::StoreTarget::SqlitePath(path) => path.display().to_string(),
             schema::StoreTarget::PostgresUrl(url) | schema::StoreTarget::MysqlUrl(url) => {
@@ -290,7 +290,7 @@ impl EngineStub {
         })
     }
 
-    fn read_rows(&self, table: &TableName) -> Result<Vec<RowRecord>, StoreError> {
+    fn read_rows(&self, table: &TableName) -> Result<Vec<RowRecord>, sc_error::Error> {
         let rows: Vec<RowRecord> = self
             .rows
             .lock()
@@ -303,7 +303,7 @@ impl EngineStub {
         Ok(rows)
     }
 
-    fn write_rows(&self, table: &TableName, rows: &[RowRecord]) -> Result<(), StoreError> {
+    fn write_rows(&self, table: &TableName, rows: &[RowRecord]) -> Result<(), sc_error::Error> {
         check_write_limit(rows)?;
         if rows.iter().any(|row| &row.table != table) {
             return Err(StoreError::new(
@@ -326,7 +326,7 @@ struct MysqlStub(EngineStub);
 impl EngineStore for PostgresStub {
     fn open(
         cfg: &OpenConfig,
-    ) -> impl std::future::Future<Output = Result<Self, StoreError>> + Send {
+    ) -> impl std::future::Future<Output = Result<Self, sc_error::Error>> + Send {
         let opened = EngineStub::open("postgres", cfg);
         async move { opened.map(Self) }
     }
@@ -334,7 +334,7 @@ impl EngineStore for PostgresStub {
     fn read_rows(
         &self,
         table: &TableName,
-    ) -> impl std::future::Future<Output = Result<Vec<RowRecord>, StoreError>> + Send {
+    ) -> impl std::future::Future<Output = Result<Vec<RowRecord>, sc_error::Error>> + Send {
         let rows = self.0.read_rows(table);
         async move { rows }
     }
@@ -343,7 +343,7 @@ impl EngineStore for PostgresStub {
         &self,
         table: &TableName,
         rows: &[RowRecord],
-    ) -> impl std::future::Future<Output = Result<(), StoreError>> + Send {
+    ) -> impl std::future::Future<Output = Result<(), sc_error::Error>> + Send {
         let written = self.0.write_rows(table, rows);
         async move { written }
     }
@@ -352,7 +352,7 @@ impl EngineStore for PostgresStub {
 impl EngineStore for MysqlStub {
     fn open(
         cfg: &OpenConfig,
-    ) -> impl std::future::Future<Output = Result<Self, StoreError>> + Send {
+    ) -> impl std::future::Future<Output = Result<Self, sc_error::Error>> + Send {
         let opened = EngineStub::open("mysql", cfg);
         async move { opened.map(Self) }
     }
@@ -360,7 +360,7 @@ impl EngineStore for MysqlStub {
     fn read_rows(
         &self,
         table: &TableName,
-    ) -> impl std::future::Future<Output = Result<Vec<RowRecord>, StoreError>> + Send {
+    ) -> impl std::future::Future<Output = Result<Vec<RowRecord>, sc_error::Error>> + Send {
         let rows = self.0.read_rows(table);
         async move { rows }
     }
@@ -369,7 +369,7 @@ impl EngineStore for MysqlStub {
         &self,
         table: &TableName,
         rows: &[RowRecord],
-    ) -> impl std::future::Future<Output = Result<(), StoreError>> + Send {
+    ) -> impl std::future::Future<Output = Result<(), sc_error::Error>> + Send {
         let written = self.0.write_rows(table, rows);
         async move { written }
     }

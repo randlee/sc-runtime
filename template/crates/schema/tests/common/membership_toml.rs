@@ -14,7 +14,7 @@ use schema::{EngineMembership, Membership, StoreCode, StoreError};
 /// Returns [`StoreCode::Membership`] when `text` is not the membership document
 /// or the document is not a valid [`Membership`]. The remediation names
 /// `membership.toml` and the engine, table, and column rule.
-pub(crate) fn membership_from_toml(text: &str) -> Result<Membership, StoreError> {
+pub(crate) fn membership_from_toml(text: &str) -> Result<Membership, sc_error::Error> {
     let file: MembershipFile = toml::from_str(text).map_err(|err| {
         StoreError::new(
             StoreCode::Membership,
