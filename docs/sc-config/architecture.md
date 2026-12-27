@@ -67,7 +67,7 @@ them. The same steps run as `Loader`'s preset stack on the layered engine
 ## ADR-CFG-0001: `sc-config` returns `ConfigError` values and never panics
 
 **Status:** Active  
-**Version:** 1.3.1
+**Version:** 1.3.2  
 **Last Updated:** 2026-12-27
 **Decision Date:** 2026-09-19  
 Source: sc-runtime design, 2026-09-19; applies the repository rule that library errors are typed values ([ADR-RUN-0006](../architecture.md)); the `ConfigError` variant set is decided in this document  
@@ -191,8 +191,10 @@ gives every crate one error type that passes between crates through `?`
 ### Implementation
 
 Enforced by: the `req-qa` review agent (`.claude/agents/req-qa.md`)
-checking code changes against [NFR-CFG-0001](requirements.md), which holds the
-grep patterns and malformed-input tests; the `rust-best-practices-agent`
+checking code changes against [NFR-CFG-0007](requirements.md), which holds the
+panic-construct grep patterns and the malformed-input tests, and
+[NFR-CFG-0008](requirements.md), which holds the assert-macro and
+`std::env::vars()` grep patterns; the `rust-best-practices-agent`
 review agent (`.claude/agents/rust-best-practices-agent.md`) checking for
 panicking constructs and opaque error types in the public API.
 
@@ -200,6 +202,9 @@ panicking constructs and opaque error types in the public API.
 
 - [NFR-CFG-0001](requirements.md): public API returns
   `Result<T, ConfigError>`; no panics
+- [NFR-CFG-0007](requirements.md): no public function panics; panic-construct
+  grep patterns and malformed-input tests
+- [NFR-CFG-0008](requirements.md): no assert macros and no `std::env::vars()`
 - [REQ-CFG-0004](requirements.md): the `ConfigError` variants and the data
   each carries
 - [ADR-RUN-0006](../architecture.md): the repository-wide rule that public

@@ -289,9 +289,12 @@ anywhere.
 ## ADR-TRN-0003: Response types belong to the caller; transport errors pass on as `sc_error::Error`
 
 **Status:** Active  
-**Version:** 2.0.1  
+**Version:** 2.1.0  
 **Last Updated:** 2026-12-27  
 **Decision Date:** 2026-09-19  
+Amended: 2026-12-27 (owner, phase-m, D39). Under `--json`, a transport
+failure while a chosen operation runs is a failure envelope on stdout; only an
+error before an operation is chosen goes to stderr.  
 Amended: 2026-12-27 (owner, phase-m, ANC-002, ANC-003). `TransportError` is
 the enum of `sc-transport`'s `sc_error::error_codes!` invocation; its errors
 cross crates as `sc_error::Error` through `?`. The `sc-command` constructor
@@ -333,6 +336,12 @@ so each can be published and used alone
    through `?`. Neither `sc-command` nor the `cli` crate contains conversion
    code for `TransportError`; the failure envelope carries the error's
    sc-error/1 document ([REQ-CMD-0002](../sc-command/requirements.md)).
+   Under `--json`, a `TransportError` returned while a chosen operation runs,
+   `DAEMON.NOT_RUNNING` or any other variant, is an operation failure: the CLI
+   prints it as a failure envelope on stdout
+   ([REQ-RUN-0202](../requirements.md)). Only an error raised before an
+   operation is chosen goes to stderr, as the bare sc-error/1 document that
+   `sc-error-cli` renders ([REQ-SEC-0003](../sc-error-cli/requirements.md)).
 4. `crates/sc-transport/Cargo.toml` lists `sc-error` directly and does not list `sc-command`,
    `sc-observability`, `sc-observability-types`, or `sc-observability-otlp`.
 
@@ -393,6 +402,9 @@ inspection criterion of [REQ-TRN-0005](requirements.md).
 - [REQ-TRN-0005](requirements.md)
 - [REQ-TRN-0006](requirements.md)
 - [NFR-TRN-0003](requirements.md)
+- [REQ-TRN-0019](requirements.md)
+- [REQ-RUN-0202](../requirements.md)
+- [REQ-SEC-0003](../sc-error-cli/requirements.md)
 
 ---
 

@@ -545,7 +545,7 @@ endpoint logic in one resolver ([REQ-TRN-0001](requirements.md)).
 ## REQ-TRN-0006: Typed error `DaemonNotRunning` (`DAEMON.NOT_RUNNING`)
 
 **Status:** Active  
-**Version:** 2.1.0  
+**Version:** 2.1.1  
 **Created:** 2026-09-19  
 **Last Updated:** 2026-12-27  
 **Owner:** sc-runtime maintainers  
@@ -595,9 +595,16 @@ from every other failure so that an agent or a person can branch on the
 stable code `DAEMON.NOT_RUNNING`. The code is declared once in this crate's
 `sc_error::error_codes!` invocation and the error passes to the CLI as
 `sc_error::Error` through `?`, so no crate converts it and this crate still
-depends on neither `sc-observability-types` nor `sc-command` (ANC-002). Which envelope a CLI
-prints for the other `TransportError` variants is recorded in
-[REQ-RUN-0202](../requirements.md).
+depends on neither `sc-observability-types` nor `sc-command` (ANC-002).
+
+Under `--json`, a `TransportError` returned while a chosen operation runs,
+`DAEMON.NOT_RUNNING` or any other variant, is an operation failure that the
+CLI prints as a failure envelope on stdout ([REQ-RUN-0202](../requirements.md)).
+Only an error raised before an operation is chosen goes to stderr, as the bare
+sc-error/1 document that `sc-error-cli` renders
+([REQ-SEC-0003](../sc-error-cli/requirements.md)) (D39). Callers recognise a
+down daemon by the generated code or variant, not by the string
+([REQ-TRN-0019](requirements.md), D40).
 
 ### Success Criteria
 
@@ -614,6 +621,7 @@ prints for the other `TransportError` variants is recorded in
 
 - [REQ-TRN-0017](requirements.md): the client only reports a down daemon.
 - [REQ-TRN-0018](requirements.md): the decode failure `ResponseDecode`.
+- [REQ-TRN-0019](requirements.md): callers recognise a down daemon by its code, not its string.
 - [REQ-TRN-0005](requirements.md): the client.
 
 ---
@@ -701,6 +709,53 @@ preview let a caller report what came back without holding an unbounded body.
 - [REQ-TRN-0006](requirements.md): the down-daemon signal.
 - [REQ-TRN-0017](requirements.md): the report-only client.
 - [REQ-TRN-0009](requirements.md): decoding at every status.
+
+---
+
+## REQ-TRN-0019: Callers recognise a down daemon by the generated `TransportError` code, not the string
+
+**Status:** Active  
+**Version:** 1.0.0  
+**Created:** 2026-12-27  
+**Last Updated:** 2026-12-27  
+**Owner:** sc-runtime maintainers  
+
+### Requirement Statement
+
+Added 2026-12-27 (owner, phase-m, D40). REQ-TRN-0006 already holds three
+statements, so this obligation has its own record. The definition site of
+`DAEMON.NOT_RUNNING`, the `sc_error::error_codes!` invocation in
+`crates/sc-transport`, is exempt. Tests in those trees are caller code too: a
+test that asserts an error's code, such as the down-daemon tests of
+[ADR-RUN-0201](../architecture.md) and [REQ-DSK-0001](../sc-runtime-desktop/requirements.md),
+compares it with the generated code, not with the literal.
+
+**MUST statements:**
+
+- Caller code that checks whether an error is a down daemon MUST identify it by the `TransportError::DaemonNotRunning` variant or by its generated code.
+
+**MUST NOT statements:**
+
+- Caller code MUST NOT compare a value with the string literal `"DAEMON.NOT_RUNNING"`.
+
+### Rationale
+
+The code string is declared once, in `sc-transport`'s
+`sc_error::error_codes!` invocation ([REQ-TRN-0006](requirements.md)). A
+caller that repeats the string would keep compiling if the code were renamed
+and silently stop recognising a down daemon; matching the generated variant
+or code makes that rename a compile error.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A source search of `crates/sc-command`, `crates/sc-runtime-desktop` and `template/` for the string `"DAEMON.NOT_RUNNING"` finds no comparison with it (`==`, `!=`, `matches!` or a `match` arm); the definition site in `crates/sc-transport` is exempt.
+
+### Related Documents
+
+- [REQ-TRN-0006](requirements.md): the down-daemon error and its code.
+- [ADR-TRN-0003](architecture.md): transport errors pass on as `sc_error::Error`.
 
 ---
 
