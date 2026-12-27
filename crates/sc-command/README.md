@@ -2,30 +2,26 @@
 
 Lossless JSON response envelope for a CLI or API, part of
 [sc-runtime](https://github.com/randlee/sc-runtime). `Envelope<T>` carries
-either success data or a structured `OpError` (kind, stable code, message,
-details, suggested action) and round-trips through serde without losing
-fields. With the `server` feature the same envelope converts to an Axum
-response (HTTP status derived from the error kind) and to an rmcp tool result.
+either success data or an sc-error/1 `ErrorDocument` and round-trips through
+serde. Handlers return `sc_error::Error`; `Envelope::from` converts failures to
+their wire document. With the `server` feature the same envelope converts to
+an Axum response (HTTP status derived from the declared error class) and to an
+rmcp tool result.
 The `observability` module defines an application-owned canonical logging
 receiver port without linking a logging runtime.
 
 ```rust
-use sc_command::{Envelope, ErrorKind, OpError};
-use sc_observability_types::ErrorCode;
+use sc_command::{Envelope, codes};
 
 fn main() -> Result<(), serde_json::Error> {
-    let error = OpError::new(
-        ErrorKind::Unavailable,
-        ErrorCode::new_static("DAEMON.NOT_RUNNING"),
-        "the daemon is not running",
-    )
-    .with_suggestion("run my-app daemon start");
+    let error = codes::input_invalid("name is required").with_hint("provide a name");
     let envelope = Envelope::from(Err::<(), _>(error));
 
     let value = serde_json::to_value(&envelope)?;
     assert_eq!(value["ok"], false);
     assert_eq!(value["data"], serde_json::Value::Null);
-    assert_eq!(value["error"]["suggested_action"], "run my-app daemon start");
+    assert_eq!(value["error"]["schema"], "sc-error/1");
+    assert_eq!(value["error"]["hints"][0], "provide a name");
 
     let again: Envelope<()> = serde_json::from_value(value)?;
     assert!(!again.is_ok());
@@ -33,14 +29,14 @@ fn main() -> Result<(), serde_json::Error> {
 }
 ```
 
-`with_suggestion` stores a `sc_observability_types::Remediation`; the wire
-field `suggested_action` is that remediation as a JSON string, or `null` when
-unset. Use `Envelope::success`, `Envelope::failure`, and
-`Envelope::into_result` for the other directions.
+Use `Envelope::success`, `Envelope::failure`, and `Envelope::into_result` for
+the other directions. `into_result` returns a boxed `ErrorDocument` for a
+received failure because the shared error value is not reconstructed from wire
+data.
 
 ## Feature flags
 
-- `default`: none enabled; envelope, `OpError`, `ErrorKind`, `observability`.
+- `default`: envelope, `ErrorDocument`, generated `codes`, and `observability`.
 - `server`: Axum `IntoResponse` for `Envelope<T>` and the sealed `IntoMcp`
   conversion (`McpError` alias) for rmcp tool results.
 - `schema`: JSON Schema (`schemars`) and OpenAPI (`utoipa`) schemas for
@@ -86,7 +82,7 @@ The result gives you an `OpenApiRouter` and a `ToolRouter` you can extend direct
 
 ```
 # #[cfg(feature = "server")]
-# fn register() -> Result<(), sc_command::OpError> {
+# fn register() -> Result<(), sc_error::Error> {
 use sc_command::{OpName, Ops, Surfaces};
 
 const WIDGET_CREATE: OpName = match OpName::new("widget.create") {
