@@ -1,7 +1,7 @@
 # Decision: One store crate per database backend
 
 **Status:** Active  
-**Version:** 1.2.0  
+**Version:** 1.3.0  
 **Created:** 2026-09-19  
 **Last Updated:** 2026-12-27  
 **Owner:** Rand Lee  
@@ -55,8 +55,10 @@ engines, and both stores must build in one workspace. Amended 2026-12-07.
    `PostgresUrl(String)`, or `MysqlUrl(String)`, constructed with
    `OpenConfig::sqlite`, `OpenConfig::postgres`, or `OpenConfig::mysql`. A
    store's `open` accepts only its own variant. Engine options stay in a URL's
-   query until a second field is justified. A store declares its codes with
-   `sc_error::error_codes!` and its fallible functions return
+   query until a second field is justified. The generated schema crate owns
+   the store's `sc_error::error_codes!` enum, `StoreError` (amended
+   2026-12-27, phase-m pass 2, architect decision D27), and a store's
+   fallible functions return
    `sc_error::Error` (amended 2026-12-27, phase-m, ANC-002, ANC-005, architect
    decision D2; this replaces the hand-written `StoreError`/`StoreCode` pair).
    The codes are `Connection`, `Query`, `Migration`, `NotFound`, `Conflict`,

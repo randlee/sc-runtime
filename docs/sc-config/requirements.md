@@ -3,7 +3,7 @@
 **ID Range:** REQ-CFG-0001 through REQ-CFG-0028; NFR-CFG-0001 through NFR-CFG-0008
 **Status:** Draft  
 **Created:** 2026-09-19  
-**Last Updated:** 2026-12-10
+**Last Updated:** 2026-12-27
 **Owner:** sc-runtime maintainers  
 
 ---
@@ -384,7 +384,8 @@ override replaces rather than merges, so the result is what the variable says.
 ## REQ-CFG-0003: `Layers` takes explicit file and environment sources
 
 **Status:** Active  
-**Version:** 1.0.0  
+**Version:** 1.0.1  
+**Last Updated:** 2026-12-27  
 
 ### Requirement Statement
 
@@ -406,8 +407,9 @@ This item covers explicit configuration composition with `Layers` in
 6. That explicit stack MUST read only the supplied file paths and environment
    pairs. It MUST NOT read the process environment.
 7. That stack MUST apply the same file merge
-   ([REQ-CFG-0001](requirements.md)) and override rules
-   ([REQ-CFG-0002](requirements.md)) as the free function `load`.
+   ([REQ-CFG-0024](requirements.md)) and override rules
+   ([REQ-CFG-0026](requirements.md) through
+   [REQ-CFG-0028](requirements.md)) as the free function `load`.
 8. The free function `load::<T>(app)` MUST be the convenience form. It MUST
    behave exactly as that stack with app name `app`, the directory `config`
    resolved against the current working directory, and the process
@@ -665,7 +667,8 @@ A caller prints the error and passes it on through `?`, which needs the standard
 ## REQ-CFG-0005: One layered engine over caller-supplied sources
 
 **Status:** Active  
-**Version:** 1.0.0  
+**Version:** 1.0.1  
+**Last Updated:** 2026-12-27  
 
 ### Requirement Statement
 
@@ -696,7 +699,7 @@ other load pipeline ([ADR-CFG-0004](architecture.md)).
 4. `Layers::resolve()` MUST call each source's `load` once, lowest first,
    with the value accumulated so far; skip `Ok(None)`; return the first
    `Err` unchanged; and fold each layer onto the accumulated value with
-   `merge` from [REQ-CFG-0001](requirements.md). It starts from `{}` and
+   `merge` from [REQ-CFG-0024](requirements.md). It starts from `{}` and
    returns a `Resolved`. On a deserialise failure, `Deserialize.files` and
    `Deserialize.variables` list the files and variables that contributed
    (REQ-CFG-0004 criterion 7).
@@ -735,7 +738,8 @@ Tests live in `crates/sc-config/tests` and use `ValueSource`
 ## REQ-CFG-0006: Built-in file, environment and value sources
 
 **Status:** Active  
-**Version:** 1.0.0  
+**Version:** 1.0.1  
+**Last Updated:** 2026-12-27  
 
 ### Requirement Statement
 
@@ -763,7 +767,8 @@ This item covers the three sources `sc-config` ships. Each implements
    `MY_APP__`) and matches it literally against each variable name in the
    explicit `Vec<(OsString, OsString)>`. The rest of the name is turned
    into a key path and the value parsed exactly as in
-   [REQ-CFG-0002](requirements.md) items 4 onward: same splitting on `__`,
+   [REQ-CFG-0026](requirements.md) through [REQ-CFG-0028](requirements.md):
+   same splitting on `__`,
    same JSON or string parsing, same order and the same errors. It never
    reads the process environment. An empty prefix matches every variable.
    `load` passes `app.env_prefix()`, so its behaviour is unchanged.
@@ -771,7 +776,7 @@ This item covers the three sources `sc-config` ships. Each implements
    with the same value parsing. Aliases are applied after prefixed
    variables, in ascending byte order of the variable name.
 6. An override through a non-object in `base` fails with `CFG.OVERRIDE`,
-   as in REQ-CFG-0002; each overridden path is replaced whole and reported
+   as in REQ-CFG-0028; each overridden path is replaced whole and reported
    in provenance under its variable.
 
 **`ValueSource`**
@@ -795,7 +800,7 @@ set (REQ-SAG-0019).
    `Ok(None)`. A directory at the path returns `Read`.
 2. `.accepts([["a"]])` over `{"a":1,"b":2}` returns `UnknownKey` naming
    `b`; `.accepts([["laya"]])` over `{"laya":{"port":1}}` loads.
-3. The REQ-CFG-0002 success criteria pass against
+3. The REQ-CFG-0026 through REQ-CFG-0028 success criteria pass against
    `EnvSource::new("MY_APP__", env)`, and with prefix `DECIDR_` the
    variable `DECIDR_LAYA__PORT=1` sets `{"laya":{"port":1}}`.
 4. `.alias("SC_PROJECT", ["project"])` with `SC_PROJECT=x` sets
@@ -844,13 +849,19 @@ sc-agent's `config show` needs to say where each setting came from.
 ## REQ-CFG-0008: `load` runs on the layered engine
 
 **Status:** Active  
-**Version:** 1.0.0  
+**Version:** 1.0.1  
+**Last Updated:** 2026-12-27  
 
 ### Requirement Statement
 
-`load` MUST run on `Layers` ([REQ-CFG-0005](requirements.md)) and
-MUST behave as [REQ-CFG-0001](requirements.md) through
-[REQ-CFG-0004](requirements.md) state.
+Repaired 2026-12-27 (owner, phase-m, D25): the two obligations are listed one
+per statement, and the behaviour reference names the records split from
+REQ-CFG-0001, REQ-CFG-0002 and REQ-CFG-0004.
+
+**MUST statements:**
+
+- `load` MUST resolve its configuration through `Layers` ([REQ-CFG-0005](requirements.md)).
+- `load` MUST behave as [REQ-CFG-0001](requirements.md) through [REQ-CFG-0004](requirements.md) and [REQ-CFG-0021](requirements.md) through [REQ-CFG-0028](requirements.md) state.
 
 ### Rationale
 
@@ -858,7 +869,10 @@ Running `load` on the engine leaves one pipeline.
 
 ### Success Criteria
 
-1. Every existing test in `crates/sc-config/tests` passes without edits.
+**Acceptance Criteria:**
+
+- [ ] Every existing test in `crates/sc-config/tests` passes without edits.
+- [ ] Inspection: the body of `load` builds a `Layers` stack and calls `Layers::load`.
 
 ---
 

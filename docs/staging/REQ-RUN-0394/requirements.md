@@ -1,7 +1,7 @@
 ## REQ-RUN-0394: Published crates carry their own packaging metadata
 
 **Status:** Proposed
-**Version:** 0.3.0
+**Version:** 0.4.0
 **Created:** 2026-12-23
 **Last Updated:** 2026-12-27
 **Owner:** pyr
@@ -10,7 +10,7 @@
 
 Split from [REQ-RUN-0002](requirements.md) obligations 4, 5 and 6 on
 2026-12-23 in phase-l (owner ruling pyr, [ADR-RUN-0034](architecture.md)).
-It applies to each published runtime crate. Amended 2026-12-27 (owner, phase-m, ANC-006; ruling pyr R2): the published runtime crates are `sc-command`, `sc-storage`, `sc-runtime-db-sqlite`, `sc-runtime-db-sqlx`, `sc-invoke`, `monty-invoke`, `sc-script`, `sc-config`, `sc-cron`, `sc-transport`, `sc-runtime` and `sc-runtime-desktop`, each under `crates/<crate>/`; before phase-m they were `sc-config`, `sc-transport`, `sc-command`, `sc-runtime`, `sc-cron` and `sc-script`. Amended 2026-12-27 (phase-m, architect decision D7, ANC-011): the metadata statement also applies to each extension module published on crates.io (`sc-error-http`, `sc-error-cli` and `sc-error-py`), each in its own self-contained crate folder `crates/<module>/`. Version 0.3.0 also removes a duplicate header block.
+It applies to each published runtime crate. Amended 2026-12-27 (owner, phase-m, ANC-006; ruling pyr R2): the published runtime crates are `sc-command`, `sc-storage`, `sc-runtime-db-sqlx`, `sc-invoke`, `monty-invoke`, `sc-script`, `sc-config`, `sc-cron`, `sc-transport`, `sc-runtime` and `sc-runtime-desktop`, each under `crates/<crate>/`; before phase-m they were `sc-config`, `sc-transport`, `sc-command`, `sc-runtime`, `sc-cron` and `sc-script`. Amended 2026-12-27 (phase-m, architect decision D7, ANC-011): the metadata statement also applies to each extension module published on crates.io (`sc-error-http`, `sc-error-cli` and `sc-error-py`), each in its own self-contained crate folder `crates/<module>/`. Version 0.3.0 also removes a duplicate header block. Amended 2026-12-27 (phase-m, architect decision D18): `sc-runtime-db-sqlite` stays unpublished ([REQ-RUN-0706](../REQ-RUN-0706/requirements.md)), so it is removed from the published runtime crates, and criterion 4 adds a package listing for each crate published for the first time in phase-m.
 
 The README example uses that crate alone; for `sc-runtime` it may use the
 other three, since `sc-runtime` assembles them. The sc-runtime design requires
@@ -54,5 +54,6 @@ example compiled as a doctest documents the crate and cannot rot.
    `sc-runtime` is checked with `cargo publish --dry-run --workspace`
    (exits 0, no metadata warning); after that, with
    `cargo publish --dry-run -p sc-runtime`. This split is decided in this
-   document. For `sc-cron` and `sc-script`, `cargo package --list -p <crate>`
-   exits 0.
+   document. For `sc-cron`, `sc-script`, `sc-storage`, `sc-runtime-db-sqlx`,
+   `sc-invoke`, `monty-invoke` and `sc-runtime-desktop`,
+   `cargo package --list -p <crate>` exits 0.

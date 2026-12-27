@@ -387,17 +387,21 @@ Showing the mode in the op metadata lets a later HTTP or MCP session layer enfor
 ## REQ-SCR-0014: `MontyRunner::shutdown` stops Monty calls and refuses later calls
 
 **Status:** Proposed
-**Version:** 0.6.0
+**Version:** 0.7.0
 **Created:** 2026-12-23
-**Last Updated:** 2026-12-24
+**Last Updated:** 2026-12-27
 **Owner:** pyr
 
 ### Requirement Statement
 
+Amended 2026-12-27 (owner, phase-m, ANC-002): `ScriptError` is the enum that
+sc-script declares with `sc_error::error_codes!`, and calls fail with
+`sc_error::Error`.
+
 **MUST statements:**
 
 - `MontyRunner::shutdown` MUST return only after every Monty call has stopped.
-- After `MontyRunner::shutdown` returns, a new Monty call MUST fail with `ScriptError::ShutDown`.
+- After `MontyRunner::shutdown` returns, a new Monty call MUST fail with an `sc_error::Error` whose `ScriptError::of` value is `ShutDown`.
 
 ### Rationale
 
@@ -408,7 +412,7 @@ The application cleanup callback of `run_with_cleanup` (REQ-RT-0026) needs a way
 **Acceptance Criteria:**
 
 - [ ] A deterministic test, with no sleeps, starts a Monty call held at a host function, awaits `MontyRunner::shutdown`, and observes that the Monty call has stopped when shutdown returns.
-- [ ] A test makes a Monty call after `MontyRunner::shutdown` returns and observes `ScriptError::ShutDown`.
+- [ ] A test makes a Monty call after `MontyRunner::shutdown` returns and asserts `ScriptError::of` on the returned `sc_error::Error` is `Some(ScriptError::ShutDown)`.
 
 ## REQ-SCR-0015: Scripts read the application's live data through named objects and host functions
 
@@ -532,17 +536,24 @@ sc-script supports CPython 3.14 and later in both the standard and the free-thre
 ## REQ-SCR-0019: Script failures reach the caller as sc-error codes
 
 **Status:** Active
-**Version:** 1.0.0
+**Version:** 1.1.0
 **Created:** 2026-12-27
 **Last Updated:** 2026-12-27
 **Owner:** pyr
 
 ### Requirement Statement
 
+Amended 2026-12-27 (owner, phase-m, ANC-002, D14): sc-script returns an
+`sc_error::Error`, and sc-error-py builds the Python `ScError` from that error
+([REQ-SEP-0002](../sc-error-py/requirements.md)). `ScriptError` is the enum
+that sc-script declares with `sc_error::error_codes!`; each variant is a
+`SCRIPT.*` code row with its class, and the script code is the row of the
+`Script` variant.
+
 **MUST statements:**
 
-- When a Python script function raises an exception, sc-script MUST return an sc-error-py `ScError` with the script code.
-- The `message` of that `ScError` MUST be the text of the exception.
+- When a Python script function raises an exception, sc-script MUST return an `sc_error::Error` whose `ScriptError::of` value is `Script`.
+- The message of that `sc_error::Error` MUST be the text of the exception.
 - When a Monty script call fails, the error sc-script returns MUST carry the code of the `InvokeError` variant that sc-invoke returned for it.
 
 ### Rationale
@@ -553,5 +564,5 @@ Script failures, Python exceptions and Monty errors, become sc-error codes (phas
 
 **Acceptance Criteria:**
 
-- [ ] A test calls a Python script endpoint whose function runs `raise ValueError("bad input")` and asserts the error is an `ScError` whose `code` is the script code and whose `message` is `bad input`.
+- [ ] A test calls a Python script endpoint whose function runs `raise ValueError("bad input")` and asserts `ScriptError::of` on the returned `sc_error::Error` is `Some(ScriptError::Script)` and its message is `bad input`.
 - [ ] A test calls a Monty script endpoint whose script runs `raise ValueError("x")` and asserts the returned error's code is the code of `InvokeError::Panicked`.

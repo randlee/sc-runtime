@@ -3,7 +3,7 @@
 **ID Range:** ADR-TRN-0001 through ADR-TRN-0006  
 **Status:** Draft  
 **Created:** 2026-09-19  
-**Last Updated:** 2026-12-20
+**Last Updated:** 2026-12-27
 **Owner:** sc-runtime maintainers  
 
 ---
@@ -399,8 +399,9 @@ inspection criterion of [REQ-TRN-0005](requirements.md).
 ## ADR-TRN-0004: The `server` cargo feature gates axum and listener binding
 
 **Status:** Active  
-**Version:** 1.0.0  
+**Version:** 1.0.1  
 **Decision Date:** 2026-09-19  
+**Last Updated:** 2026-12-27  
 Source: sc-runtime design, 2026-09-19; applies repo [ADR-RUN-0003](../architecture.md)  
 
 ### Context
@@ -436,6 +437,15 @@ use `Listener::local_endpoint` and `axum::serve`.
 the crate. a-5 deletes that `[workspace]` table, `[workspace.package]`, and
 `Cargo.lock` when it adds the member. A package cannot belong to two
 workspaces. Do not copy the leaf workspace into a generated consumer.
+
+### Rationale
+
+- Endpoint resolution and listener binding must agree on endpoints, so they
+  stay in one crate, and a feature that is off by default keeps axum out of a
+  CLI that depends on that crate, as [ADR-RUN-0003](../architecture.md)
+  requires.
+- A feature costs one crate to publish and version, where a client and server
+  split costs two or three.
 
 ### Consequences
 
@@ -478,7 +488,8 @@ decision; it enforces only the inter-crate edges of
 
 ### Related Documents
 
-- [NFR-TRN-0001](requirements.md)
+- [NFR-TRN-0007](requirements.md)
+- [NFR-TRN-0008](requirements.md)
 - [REQ-TRN-0003](requirements.md)
 
 ---
@@ -576,8 +587,9 @@ default TCP address other than `127.0.0.1`.
 ## ADR-TRN-0006: endpoint lock guards UDS replacement and listener lifetime
 
 **Status:** Active  
-**Version:** 1.0.0  
+**Version:** 1.0.1  
 **Decision Date:** 2026-09-19  
+**Last Updated:** 2026-12-27  
 Source: decided in this document; the sc-runtime design does not state it  
 
 ### Context
@@ -619,16 +631,26 @@ endpoint itself and must also protect standalone users of `sc-transport`.
 7. When the existing path is not a socket, `bind` returns
    `TransportError::NotASocket` and leaves the path in place.
 
+### Rationale
+
+- An OS-exclusive lock on a file scoped to the endpoint tells a live owner
+  from a stale socket file without the race of a connect probe, and it covers
+  two instance roots that an endpoint override points at the same socket.
+- Never deleting `S.lock` means every contender locks the same inode, so an
+  old and a new contender cannot both hold the lock.
+
 ### Consequences
 
 A daemon restarts cleanly after a crash with no manual step, and endpoint
-overrides cannot let a second instance unlink a live listener. The server
-feature gains one small locking dependency and `Listener` retains one guard.
+overrides cannot let a second instance unlink a live listener. The lock is
+`std::fs::File::try_lock`, so the server feature gains no dependency, and
+`Listener` retains one guard.
 The lock, unlink of a stale socket, and permission change run inside
 `tokio::task::spawn_blocking` during `bind`, so the async caller does not
-stall a runtime worker. Drop of the listener still unlinks the socket
-synchronously: `Drop` cannot await, and the unlink must happen while this
-listener still holds the lock. Accept errors are retried using axum's handling;
+stall a runtime worker. Costs: the `S.lock` file stays beside the socket after
+every shutdown, because it is never deleted, and drop of the listener unlinks
+the socket synchronously on the dropping thread: `Drop` cannot await, and the
+unlink must happen while this listener still holds the lock. Accept errors are retried using axum's handling;
 errors other than connection failures use backoff while the listener stays bound.
 
 ### Alternatives Considered

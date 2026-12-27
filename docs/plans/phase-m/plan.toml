@@ -210,7 +210,7 @@ id = "npm-ui"
 wave = 3
 module = "sc-runtime-ui"
 paths = ["packages/sc-runtime-ui/**", "template/ui/**"]
-items = ["failure Envelope error typed as ScError from sc-error-ts; Envelope generated from the sc-command schema (REQ-UI-0002; D17; src/generated/envelope.ts:28-58)", "client failure builders and MCP mapping emit sc-error/1 (client.ts:17-27; mcp.ts:8-21)", "template UI reads message/hints (template/ui/src/WidgetForm.vue:13)"]
+items = ["failure Envelope error typed as ScError from sc-error-ts; Envelope generated from the sc-command schema (REQ-UI-0002; D17; src/generated/envelope.ts:28-58)", "client failure builders and MCP mapping emit sc-error/1 (client.ts:17-27; mcp.ts:8-21)", "template UI reads message/hints (template/ui/src/WidgetForm.vue:13)", "packages/sc-runtime-ui/package.json declares @synaptic-canvas/sc-error as its only dependency (REQ-UI-0001)"]
 records = ["REQ-UI-0001", "REQ-UI-0002", "REQ-CMD-0013", "REQ-RT-0014", "REQ-RUN-0334", "REQ-RUN-0335", "REQ-RUN-0337", "REQ-RUN-0350", "REQ-RUN-0352", "REQ-RUN-0361", "REQ-RUN-0368", "REQ-RUN-0370", "REQ-RUN-0375"]
 depends = ["ext-ts: ScError type", "sc-command: sc-error/1 envelope"]
 

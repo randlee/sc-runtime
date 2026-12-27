@@ -1,7 +1,7 @@
 # Requirement: Generated `store-sqlite` crate
 
 **Status:** Active  
-**Version:** 0.5.0
+**Version:** 0.6.0
 **Created:** 2026-09-19  
 **Last Updated:** 2026-12-27
 **Owner:** Rand Lee  
@@ -49,19 +49,24 @@ project makes it configurable are not stated. Amended 2026-12-07.
 
 Amended 2026-12-27 (phase-m, ANC-002, ANC-005, architect decision D2): the
 hand-written `StoreError`/`StoreCode` pair is replaced by the store's
-`sc_error::error_codes!` enum. `open` takes `OpenConfig { url: String }` and
-returns `sc_error::Error` on failure. The store declares its codes
-(`Connection`, `Query`, `Migration`, `NotFound`, `Conflict`, `Unavailable`)
-with `sc_error::error_codes!`; each variant holds plain values only, and the
+`sc_error::error_codes!` enum. Amended 2026-12-27 (phase-m pass 2, architect
+decision D27): this paragraph follows [ADR-RUN-0301](../ADR-RUN-0301/architecture.md)
+point 2. The generated schema crate owns that enum, `StoreError`. `open` takes
+an `OpenConfig` and returns `sc_error::Error` on failure. `OpenConfig`
+carries `target: StoreTarget`; `StoreTarget` is `SqlitePath(PathBuf)`,
+`PostgresUrl(String)` or `MysqlUrl(String)`, constructed with
+`OpenConfig::sqlite`, `OpenConfig::postgres` or `OpenConfig::mysql`, and a
+store's `open` accepts only its own variant. The codes are `Connection`,
+`Query`, `Migration`, `NotFound`, `Conflict`, `Unavailable` and
+`Membership`; each variant holds plain values only, and the
 recovery text is an sc-error hint of the code, not a `remediation` method.
-`Unavailable` is retryable. The driver error is the `sc_error::Error` source,
-so no public signature names a driver type. SQLite reads a file path from `url`. Postgres
-and MySQL read a database URL. Crates other than the schema crate construct
-the config with `OpenConfig::new`. The adaptor calls `read_rows` and
+`Unavailable` is the only retryable code. `Membership` names
+`membership.toml` and the engine, table and column rule. The driver error is the `sc_error::Error` source,
+so no public signature names a driver type. The adaptor calls `read_rows` and
 `write_rows` on `EngineStore`. Those calls reject more than 10_000 rows or a
 payload over 1 MiB. `RowRecord.payload` is UTF-8 JSON whose keys are column
 names. Amended 2026-10-26.
-How the application chooses that path (a config key, or a default under
+How the application chooses the `SqlitePath` file path (a config key, or a default under
 `<instance-root>`) is not stated. `<instance-root>` is the per-application,
 per-user directory resolved by sc-transport, or an explicitly supplied path;
 its default location is undecided

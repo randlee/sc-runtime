@@ -3,7 +3,7 @@
 **ID Range:** REQ-CFGPY-0001 through REQ-CFGPY-0007; NFR-CFGPY-0001 through NFR-CFGPY-0003. Decisions: [ADR-CFGPY-0001](architecture.md)
 **Status:** Draft  
 **Created:** 2026-11-28  
-**Last Updated:** 2026-12-10
+**Last Updated:** 2026-12-27
 **Owner:** sc-runtime maintainers  
 
 ---
@@ -226,9 +226,9 @@ no error class and no exception type.
 ## REQ-CFGPY-0007: One build of the wheel
 
 **Status:** Active
-**Version:** 1.0.0
+**Version:** 1.0.1
 **Created:** 2026-12-10
-**Last Updated:** 2026-12-10
+**Last Updated:** 2026-12-27
 **Owner:** sc-runtime maintainers
 
 ### Requirement Statement
@@ -245,7 +245,7 @@ no error class and no exception type.
 ### Rationale
 
 Split from REQ-CFGPY-0001 on 2026-12-10; the obligations are unchanged.
-The platforms are those of [NFR-CFGPY-0001](requirements.md).
+The platforms are those of [NFR-CFGPY-0002](requirements.md).
 
 ### Success Criteria
 

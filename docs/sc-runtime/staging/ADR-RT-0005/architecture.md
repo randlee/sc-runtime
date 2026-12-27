@@ -1,7 +1,7 @@
 # Decision: Await application cleanup before releasing runtime ownership
 
 **Status:** Active  
-**Version:** 1.2.0  
+**Version:** 1.3.0  
 **Created:** 2026-09-19  
 **Last Updated:** 2026-12-27  
 **Owner:** Rand Lee  
@@ -71,7 +71,7 @@ logger shutdown are application policy that the SDK must not own.
 4. Any acquired instance lock, the successful `Stores` owner, and the
    retained runtime logger remain alive through cleanup. Teardown order is
    application cleanup, retained `Stores`, instance lock, retained runtime
-   logger, then return the original `RuntimeError` or success. Cleanup
+   logger, then return the original `sc_error::Error` or success. Cleanup
    returns unit and does not replace that primary result.
 
 5. The application owns worker drain/join and concrete logger shutdown. The

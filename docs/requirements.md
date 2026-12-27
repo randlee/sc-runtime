@@ -1,9 +1,9 @@
 # sc-runtime Requirements
 
-**ID Range:** REQ-RUN-0001 through REQ-RUN-0712; NFR-RUN-0001 through NFR-RUN-0010  
+**ID Range:** REQ-RUN-0001 through REQ-RUN-0715; NFR-RUN-0001 through NFR-RUN-0010  
 **Status:** Draft  
 **Created:** 2026-09-19  
-**Last Updated:** 2026-09-19  
+**Last Updated:** 2026-12-27  
 **Owner:** sc-runtime maintainers  
 
 ---
@@ -58,6 +58,7 @@ Three principles decide what belongs here:
 | REQ-RUN-0601 through REQ-RUN-0603 | Wizard | - |
 | REQ-RUN-0701 through REQ-RUN-0706 | Release | - |
 | REQ-RUN-0707 through REQ-RUN-0708 | Errors through `sc-error` (phase-m) | - |
+| REQ-RUN-0709 | Generated CLI maps failures through `sc-error-cli` (phase-m) | - |
 | REQ-RUN-0710 through REQ-RUN-0712 | Split from REQ-RUN-0202 (phase-m) | - |
 | REQ-RUN-0713 through REQ-RUN-0715 | Template adoption, error-code docs and upgrade notes for `sc-error` (phase-m) | - |
 | NFR-RUN-0001 through NFR-RUN-0010 | Non-functional requirements | - |
@@ -315,7 +316,7 @@ are never renamed or aliased was dropped from this record because
 
 
 **Status:** Active  
-**Version:** 0.9.0
+**Version:** 0.9.1
 **Last Updated:** 2026-12-27
 
 2026-10-31 amendment: ADR-RUN-0017 permits exactly cron -> command
@@ -326,6 +327,8 @@ minimum checks and no longer sufficient proof. All tool-crate exclusions remain
 ([REQ-RUN-0382](staging/REQ-RUN-0382/requirements.md)).
 
 ### Requirement Statement
+
+Amended 2026-12-27 (phase-m pass 2): the `sc-config-py` third-party list is owned by NFR-CFGPY-0003, which replaces the former reference to NFR-CFGPY-0001.
 
 Amended 2026-12-27 (owner, phase-m, ANC-004, ANC-006, ANC-009, ANC-011): the edge `sc-command` -> `sc-error-http` is added, and `sc-error` is a dependency of every published crate. Amended 2026-12-27 (phase-m, architect decisions D7 and D12): the edges `sc-config-py` -> `sc-error-py` and `sc-script` -> `sc-error-py` are added, `sc-error` is added to the `sc-invoke` row, and the `sc-error-http` row is removed, because the extension modules are not workspace members. Amended 2026-12-23 in phase-l (version 0.5.0, ruling pyr 4): success criterion 1
 now lists the same `allowed_dependents` as the paragraph below, including the
@@ -385,7 +388,7 @@ for the other edges, and sprint a-5 for this absent edge.
 This item does not list the third-party crates each crate may depend on.
 Each list is owned by that crate's own requirement:
 [NFR-CFG-0002](sc-config/requirements.md) for `sc-config`,
-   [NFR-CFGPY-0001](sc-config-py/requirements.md) for `sc-config-py`,
+   [NFR-CFGPY-0003](sc-config-py/requirements.md) for `sc-config-py`,
    [NFR-TRN-0001](sc-transport/requirements.md) for `sc-transport`,
    [NFR-CMD-0001](sc-command/requirements.md) for `sc-command`,
    [NFR-RT-0003](sc-runtime/requirements.md) for `sc-runtime`,
@@ -680,7 +683,7 @@ second example that nobody maintains.
 ## REQ-RUN-0202: CLI reports `DAEMON.NOT_RUNNING`; no database fallback
 
 **Status:** Active  
-**Version:** 3.0.0  
+**Version:** 3.1.0  
 **Last Updated:** 2026-12-27  
 
 ### Requirement Statement
@@ -695,6 +698,12 @@ former kind, message and `suggested_action` table is removed. Split
 rule moved to [REQ-RUN-0710](requirements.md), the no-auto-start rule to
 [REQ-RUN-0711](requirements.md), and the other transport failures to
 [REQ-RUN-0712](requirements.md).
+
+Amended 2026-12-27 (phase-m, architect decision D29): the envelope on stdout
+is the `--json` form of an operation failure. An error outside an operation,
+such as an argument error or a connection-setup error, is written by
+`sc-error-cli` to stderr as the bare sc-error/1 document, with no envelope
+([REQ-SEC-0003](sc-error-cli/requirements.md)).
 
 This applies to the `cli` crate of a project generated from `template/`.
 `<app>` below is the project's application name. The daemon cannot be reached
@@ -3507,10 +3516,14 @@ comments and spacing are never a reason to split a file or to strip comments.
 ## NFR-RUN-0009: Library errors are values
 
 **Status:** Active
-**Version:** 0.5.0
+**Version:** 0.6.0
 **Last Updated:** 2026-12-27
 
 ### Requirement Statement
+
+Amended 2026-12-27 (phase-m, architect decision D28): a published crate has
+at most one `sc_error::error_codes!` invocation. A crate whose errors are
+another crate's codes (`monty-invoke`, `sc-runtime-db-sqlite`) declares none.
 
 Amended 2026-12-27 (phase-m, architect decisions D10 and D20): a function
 that parses the wire form may return `ErrorDocument`, a third recorded
@@ -3578,8 +3591,9 @@ it cannot fail. Test code is exempt.
 **Error rule.** Every public operation of a published sc-runtime crate that
 can fail MUST return `Result<T, E>`, where `E` is either the crate's
 generated error enum or `sc_error::Error`. A crate's generated error enum is
-the one enum its single `sc_error::error_codes!` invocation declares; the
-crate defines no other error enum or struct. An error from another published
+the one enum its `sc_error::error_codes!` invocation declares; a crate has at
+most one such invocation, and a crate whose errors are another crate's codes
+has none. The crate defines no other error enum or struct. An error from another published
 sc-runtime crate passes on through `?` into `sc_error::Error`, with no
 `From` implementation and no `map_err` between two crates' error types.
 
@@ -3650,7 +3664,9 @@ conversion code, which was the purpose of `sc-error` (ANC-001).
 3. Inspection of the public API of each published sc-runtime crate: every
    fallible public function returns `Result<_, E>` with `E` equal to that
    crate's generated error enum or `sc_error::Error`, and the crate's source
-   contains exactly one `sc_error::error_codes!` invocation.
+   contains at most one `sc_error::error_codes!` invocation (none in
+   `monty-invoke` and `sc-runtime-db-sqlite`, whose errors are another
+   crate's codes).
 4. Inspection of the public API of `sc-command`: the only public signatures
    that name an error type outside criterion 3 are
    `IntoMcp::into_mcp` (returning `McpError`), `Envelope::into_result`

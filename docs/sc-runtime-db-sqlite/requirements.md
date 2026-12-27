@@ -211,16 +211,19 @@ Owner ruling 2026-12-09: beads-cache store-sqlite needs several reads that agree
 ## REQ-DBSQ-0031: Snapshot read failures
 
 **Status:** Proposed
-**Version:** 0.1.0
+**Version:** 0.2.0
 **Created:** 2026-12-09
-**Last Updated:** 2026-12-09
+**Last Updated:** 2026-12-27
 **Owner:** sc-runtime maintainers
 
 ### Requirement Statement
 
+Amended 2026-12-27 (owner, phase-m, ANC-002): the adapter returns
+`sc_error::Error` ([REQ-DBSQ-0028](requirements.md)).
+
 **MUST statements:**
 
-- A snapshot read call MUST return a `StorageError` with code `STO.INVALID` when its closure runs a statement that is not read-only.
+- A snapshot read call MUST return an `sc_error::Error` carrying the `StorageError` code `STO.INVALID` when its closure runs a statement that is not read-only.
 - A snapshot read call MUST return the error that its closure returns.
 - After a closure error, the reader connection of that snapshot read call MUST hold no open transaction.
 - A snapshot read call MUST return an error when its closure ends the read transaction itself.

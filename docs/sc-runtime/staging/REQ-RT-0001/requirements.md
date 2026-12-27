@@ -1,9 +1,9 @@
 ## REQ-RT-0001: `DaemonBuilder` call sequence and terminal run methods
 
 **Status:** Active  
-**Version:** 1.1.0  
+**Version:** 1.2.0  
 **Created:** 2026-09-19  
-**Last Updated:** 2026-12-19  
+**Last Updated:** 2026-12-27  
 **Owner:** Rand Lee  
 
 ### Requirement Statement
@@ -39,7 +39,7 @@ The optional logger is a `SharedCanonicalLog` retained through `stores`,
 `routes`, and `run` without adding a typestate. Repeated `.logger()` calls
 replace and drop the prior handle; only explicit injection changes the fixed
 `sc-runtime` identity. Library code never flushes or shuts down the logger.
-Emission errors are best effort and cannot replace an HTTP or `RuntimeError`
+Emission errors are best effort and cannot replace an HTTP or run error
 result. 
 `.logger(...)` only replaces the event handle carried by the builder. It is
 available on `NeedStores`, `NeedRoutes`, and `Ready`, adds no typestate, and
@@ -52,7 +52,7 @@ Intended use, in the `daemon/src/main.rs` of a generated project:
 #[tokio::main]
 async fn main() -> ExitCode {
     // config is loaded by the project with sc-config, before the builder
-    let cfg: AppConfig = match sc_config::load("my-app") {
+    let cfg: AppConfig = match sc_config::load(AppName::new("my-app")?) {
         Ok(cfg) => cfg,
         Err(e) => return report(e),
     };
@@ -88,6 +88,8 @@ async fn main() -> ExitCode {
 - A terminal run method of `DaemonBuilder` MUST be callable only in the builder state reached after `stores` and then `routes`.
 
 ### Rationale
+
+Amended 2026-12-27 (phase-m): the example loads configuration with `sc_config::load(AppName::new("my-app")?)` ([REQ-CFG-0025](../../../sc-config/requirements.md)); `RuntimeError` is no longer the run result type, so the logger sentence names a run error.
 
 Before this crate, every project hand-assembled lock, stores, router and listener, each slightly differently. One builder with a fixed call sequence makes start-up identical in every project, and the typestate makes a daemon without stores and routes fail to compile.
 

@@ -3,7 +3,7 @@
 **ID Range:** ADR-CFG-0001 through ADR-CFG-0005  
 **Status:** Draft  
 **Created:** 2026-09-19  
-**Last Updated:** 2026-11-29  
+**Last Updated:** 2026-12-27  
 **Owner:** sc-runtime maintainers  
 
 ---
@@ -212,8 +212,9 @@ panicking constructs and opaque error types in the public API.
 ## ADR-CFG-0002: Merge layers as `serde_json::Value`, deserialise once
 
 **Status:** Active  
-**Version:** 1.0.0  
+**Version:** 1.0.1  
 **Decision Date:** 2026-09-19  
+**Last Updated:** 2026-12-27  
 Source: sc-runtime design, 2026-09-19 (JSON files with environment overrides); merge strategy and environment-variable naming scheme decided in this document  
 
 Amended by: [ADR-CFG-0004](#adr-cfg-0004-one-layered-engine-consumers-extend-it-with-sources-and-names) item 5 amends the Context and item 3. The other items stay binding, and the Enforced-by check of one `serde_json::from_value::<T>` call applies to the single call in `Resolved::deserialize`.
@@ -227,7 +228,8 @@ result must be the caller's own serde type, for example a generated project's
 `AppConfig` struct. The design fixes the layers and the JSON format. It does
 not say how layers are combined, and it states no naming scheme for the
 environment variables. The naming scheme `<APP>__<KEY>__<KEY>` is decided in
-this document ([REQ-CFG-0002](requirements.md)).
+this document ([REQ-CFG-0002](requirements.md)). The problem decided here is
+how the three layers combine into one value of the caller's type.
 
 Layering can be done in two places. It can be done on typed structs: each
 layer is deserialised into a "partial" version of the caller's type in which
@@ -243,11 +245,11 @@ one.
 2. The `local.json` value is merged over the `default.json` value as untyped
    JSON: two objects merge key by key, recursively; in every other case the
    upper layer's value replaces the lower layer's value, arrays and `null`
-   included ([REQ-CFG-0001](requirements.md)).
+   included ([REQ-CFG-0024](requirements.md)).
 3. Each environment override is applied to the same `serde_json::Value`: the
    variable name gives a key path, the variable's value is parsed as JSON or
    else taken as a string, and it is set at that path
-   ([REQ-CFG-0002](requirements.md)).
+   ([REQ-CFG-0026](requirements.md) through [REQ-CFG-0028](requirements.md)).
 4. The final `serde_json::Value` is deserialised into the caller's
    `T: serde::de::DeserializeOwned` exactly once, with
    `serde_json::from_value`. No layer is deserialised into `T` on its own.
@@ -264,6 +266,14 @@ one.
    deserialiser turns an integer outside `i64` and `u64`, and an integer
    with a leading zero, into a float, which REQ-CFG-0012 forbids. The
    library is still used for parsing and for its budget.
+
+### Rationale
+
+- Merging untyped JSON lets every project keep one config struct: typed
+  layering would need a parallel all-`Option` struct per config struct, or a
+  derive macro in this crate.
+- Converting every format to one `serde_json::Value` keeps one merge
+  function for all formats, so adding a format changes no merge code.
 
 ### Consequences
 

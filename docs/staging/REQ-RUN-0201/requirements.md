@@ -1,7 +1,7 @@
 # Requirement: One operation, three surfaces, one service function
 
 **Status:** Active  
-**Version:** 1.2.0  
+**Version:** 1.3.0  
 **Created:** 2026-09-19  
 **Last Updated:** 2026-12-27  
 **Owner:** Rand Lee  
@@ -50,7 +50,9 @@ Amended 2026-12-27 (owner, phase-m, ANC-002, ANC-005): a service function
 returns `sc_error::Error` in place of `OpError`, and the `service` crate
 depends on `sc-error` directly; it uses `sc-command` for the operation
 registration; `Stores` is defined in the `service` crate. Both facts, and
-the rest of the generated crate graph, are owned by REQ-RUN-0301.
+the rest of the generated crate graph, are owned by REQ-RUN-0354,
+REQ-RUN-0356 and ADR-RUN-0303 (amended 2026-12-27, phase-m pass 2; this
+replaces the former owner reference REQ-RUN-0301).
 
 Which derives the struct carries, and that the same struct is the rmcp
 `Parameters<T>` input, is conditional on
@@ -102,7 +104,9 @@ and every client gets it.
 
 **Related:**
 
-- REQ-RUN-0301
+- REQ-RUN-0354
+- REQ-RUN-0356
+- ADR-RUN-0303
 - REQ-RUN-0346
 - REQ-RUN-0355
 

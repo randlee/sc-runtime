@@ -1,0 +1,1857 @@
+{
+  "data": {
+    "band": {
+      "lower": 0.55,
+      "upper": 0.65
+    },
+    "failed": 2,
+    "passed": 8,
+    "records": [
+      {
+        "answers": [
+          {
+            "asked": 1,
+            "borderline": false,
+            "choice": "named with reasons rejected",
+            "confidences": [
+              1.0
+            ],
+            "criterion": "Names alternatives and why each was rejected.",
+            "gating": true,
+            "median": 1.0,
+            "question": "alternatives",
+            "runner_up": null,
+            "runs": [
+              {
+                "choice": "named with reasons rejected",
+                "confidence": 1.0,
+                "criterion": "Names alternatives and why each was rejected.",
+                "runner_up": null
+              }
+            ],
+            "statement": null
+          },
+          {
+            "asked": 1,
+            "borderline": false,
+            "choice": "positive and negative",
+            "confidences": [
+              0.92
+            ],
+            "criterion": "Names benefits and costs.",
+            "gating": true,
+            "median": 0.92,
+            "question": "consequences",
+            "runner_up": {
+              "choice": "missing",
+              "criterion": "Names no consequence. Fix: add benefits and costs.",
+              "probability": 0.03
+            },
+            "runs": [
+              {
+                "choice": "positive and negative",
+                "confidence": 0.92,
+                "criterion": "Names benefits and costs.",
+                "runner_up": {
+                  "choice": "missing",
+                  "criterion": "Names no consequence. Fix: add benefits and costs.",
+                  "probability": 0.03
+                }
+              }
+            ],
+            "statement": null
+          },
+          {
+            "asked": 1,
+            "borderline": false,
+            "choice": "problem and forces",
+            "confidences": [
+              0.43
+            ],
+            "criterion": "Names the problem and the forces or constraints that shaped the decision.",
+            "gating": true,
+            "median": 0.43,
+            "question": "context",
+            "runner_up": {
+              "choice": "background only",
+              "criterion": "Gives background but no problem. Fix: state the problem.",
+              "probability": 0.33
+            },
+            "runs": [
+              {
+                "choice": "problem and forces",
+                "confidence": 0.43,
+                "criterion": "Names the problem and the forces or constraints that shaped the decision.",
+                "runner_up": {
+                  "choice": "background only",
+                  "criterion": "Gives background but no problem. Fix: state the problem.",
+                  "probability": 0.33
+                }
+              }
+            ],
+            "statement": null
+          }
+        ],
+        "borderline": false,
+        "borderline_answers": [],
+        "comparable": true,
+        "id": "ADR-CFG-0002",
+        "kind": "adr",
+        "low": [
+          {
+            "asked": 1,
+            "borderline": false,
+            "choice": "problem and forces",
+            "confidences": [
+              0.43
+            ],
+            "criterion": "Names the problem and the forces or constraints that shaped the decision.",
+            "gating": true,
+            "median": 0.43,
+            "question": "context",
+            "runner_up": {
+              "choice": "background only",
+              "criterion": "Gives background but no problem. Fix: state the problem.",
+              "probability": 0.33
+            },
+            "runs": [
+              {
+                "choice": "problem and forces",
+                "confidence": 0.43,
+                "criterion": "Names the problem and the forces or constraints that shaped the decision.",
+                "runner_up": {
+                  "choice": "background only",
+                  "criterion": "Gives background but no problem. Fix: state the problem.",
+                  "probability": 0.33
+                }
+              }
+            ],
+            "statement": null
+          }
+        ],
+        "lowest": {
+          "asked": 1,
+          "borderline": false,
+          "choice": "problem and forces",
+          "confidences": [
+            0.43
+          ],
+          "criterion": "Names the problem and the forces or constraints that shaped the decision.",
+          "gating": true,
+          "median": 0.43,
+          "question": "context",
+          "runner_up": {
+            "choice": "background only",
+            "criterion": "Gives background but no problem. Fix: state the problem.",
+            "probability": 0.33
+          },
+          "runs": [
+            {
+              "choice": "problem and forces",
+              "confidence": 0.43,
+              "criterion": "Names the problem and the forces or constraints that shaped the decision.",
+              "runner_up": {
+                "choice": "background only",
+                "criterion": "Gives background but no problem. Fix: state the problem.",
+                "probability": 0.33
+              }
+            }
+          ],
+          "statement": null
+        },
+        "pass": false,
+        "verdicts": [
+          "yes"
+        ]
+      },
+      {
+        "answers": [
+          {
+            "asked": 1,
+            "borderline": false,
+            "choice": "named with reasons rejected",
+            "confidences": [
+              1.0
+            ],
+            "criterion": "Names alternatives and why each was rejected.",
+            "gating": true,
+            "median": 1.0,
+            "question": "alternatives",
+            "runner_up": null,
+            "runs": [
+              {
+                "choice": "named with reasons rejected",
+                "confidence": 1.0,
+                "criterion": "Names alternatives and why each was rejected.",
+                "runner_up": null
+              }
+            ],
+            "statement": null
+          },
+          {
+            "asked": 1,
+            "borderline": false,
+            "choice": "positive and negative",
+            "confidences": [
+              0.86
+            ],
+            "criterion": "Names benefits and costs.",
+            "gating": true,
+            "median": 0.86,
+            "question": "consequences",
+            "runner_up": {
+              "choice": "missing",
+              "criterion": "Names no consequence. Fix: add benefits and costs.",
+              "probability": 0.06
+            },
+            "runs": [
+              {
+                "choice": "positive and negative",
+                "confidence": 0.86,
+                "criterion": "Names benefits and costs.",
+                "runner_up": {
+                  "choice": "missing",
+                  "criterion": "Names no consequence. Fix: add benefits and costs.",
+                  "probability": 0.06
+                }
+              }
+            ],
+            "statement": null
+          },
+          {
+            "asked": 1,
+            "borderline": false,
+            "choice": "problem and forces",
+            "confidences": [
+              0.98
+            ],
+            "criterion": "Names the problem and the forces or constraints that shaped the decision.",
+            "gating": true,
+            "median": 0.98,
+            "question": "context",
+            "runner_up": {
+              "choice": "background only",
+              "criterion": "Gives background but no problem. Fix: state the problem.",
+              "probability": 0.01
+            },
+            "runs": [
+              {
+                "choice": "problem and forces",
+                "confidence": 0.98,
+                "criterion": "Names the problem and the forces or constraints that shaped the decision.",
+                "runner_up": {
+                  "choice": "background only",
+                  "criterion": "Gives background but no problem. Fix: state the problem.",
+                  "probability": 0.01
+                }
+              }
+            ],
+            "statement": null
+          }
+        ],
+        "borderline": false,
+        "borderline_answers": [],
+        "comparable": true,
+        "id": "ADR-CFGPY-0001",
+        "kind": "adr",
+        "low": [],
+        "lowest": {
+          "asked": 1,
+          "borderline": false,
+          "choice": "positive and negative",
+          "confidences": [
+            0.86
+          ],
+          "criterion": "Names benefits and costs.",
+          "gating": true,
+          "median": 0.86,
+          "question": "consequences",
+          "runner_up": {
+            "choice": "missing",
+            "criterion": "Names no consequence. Fix: add benefits and costs.",
+            "probability": 0.06
+          },
+          "runs": [
+            {
+              "choice": "positive and negative",
+              "confidence": 0.86,
+              "criterion": "Names benefits and costs.",
+              "runner_up": {
+                "choice": "missing",
+                "criterion": "Names no consequence. Fix: add benefits and costs.",
+                "probability": 0.06
+              }
+            }
+          ],
+          "statement": null
+        },
+        "pass": true,
+        "verdicts": [
+          "yes"
+        ]
+      },
+      {
+        "answers": [
+          {
+            "asked": 1,
+            "borderline": false,
+            "choice": "named with reasons rejected",
+            "confidences": [
+              1.0
+            ],
+            "criterion": "Names alternatives and why each was rejected.",
+            "gating": true,
+            "median": 1.0,
+            "question": "alternatives",
+            "runner_up": null,
+            "runs": [
+              {
+                "choice": "named with reasons rejected",
+                "confidence": 1.0,
+                "criterion": "Names alternatives and why each was rejected.",
+                "runner_up": null
+              }
+            ],
+            "statement": null
+          },
+          {
+            "asked": 1,
+            "borderline": false,
+            "choice": "positive and negative",
+            "confidences": [
+              0.7
+            ],
+            "criterion": "Names benefits and costs.",
+            "gating": true,
+            "median": 0.7,
+            "question": "consequences",
+            "runner_up": {
+              "choice": "missing",
+              "criterion": "Names no consequence. Fix: add benefits and costs.",
+              "probability": 0.14
+            },
+            "runs": [
+              {
+                "choice": "positive and negative",
+                "confidence": 0.7,
+                "criterion": "Names benefits and costs.",
+                "runner_up": {
+                  "choice": "missing",
+                  "criterion": "Names no consequence. Fix: add benefits and costs.",
+                  "probability": 0.14
+                }
+              }
+            ],
+            "statement": null
+          },
+          {
+            "asked": 1,
+            "borderline": false,
+            "choice": "problem and forces",
+            "confidences": [
+              0.85
+            ],
+            "criterion": "Names the problem and the forces or constraints that shaped the decision.",
+            "gating": true,
+            "median": 0.85,
+            "question": "context",
+            "runner_up": {
+              "choice": "background only",
+              "criterion": "Gives background but no problem. Fix: state the problem.",
+              "probability": 0.1
+            },
+            "runs": [
+              {
+                "choice": "problem and forces",
+                "confidence": 0.85,
+                "criterion": "Names the problem and the forces or constraints that shaped the decision.",
+                "runner_up": {
+                  "choice": "background only",
+                  "criterion": "Gives background but no problem. Fix: state the problem.",
+                  "probability": 0.1
+                }
+              }
+            ],
+            "statement": null
+          }
+        ],
+        "borderline": false,
+        "borderline_answers": [],
+        "comparable": true,
+        "id": "ADR-TRN-0004",
+        "kind": "adr",
+        "low": [],
+        "lowest": {
+          "asked": 1,
+          "borderline": false,
+          "choice": "positive and negative",
+          "confidences": [
+            0.7
+          ],
+          "criterion": "Names benefits and costs.",
+          "gating": true,
+          "median": 0.7,
+          "question": "consequences",
+          "runner_up": {
+            "choice": "missing",
+            "criterion": "Names no consequence. Fix: add benefits and costs.",
+            "probability": 0.14
+          },
+          "runs": [
+            {
+              "choice": "positive and negative",
+              "confidence": 0.7,
+              "criterion": "Names benefits and costs.",
+              "runner_up": {
+                "choice": "missing",
+                "criterion": "Names no consequence. Fix: add benefits and costs.",
+                "probability": 0.14
+              }
+            }
+          ],
+          "statement": null
+        },
+        "pass": true,
+        "verdicts": [
+          "yes"
+        ]
+      },
+      {
+        "answers": [
+          {
+            "asked": 1,
+            "borderline": false,
+            "choice": "named with reasons rejected",
+            "confidences": [
+              1.0
+            ],
+            "criterion": "Names alternatives and why each was rejected.",
+            "gating": true,
+            "median": 1.0,
+            "question": "alternatives",
+            "runner_up": null,
+            "runs": [
+              {
+                "choice": "named with reasons rejected",
+                "confidence": 1.0,
+                "criterion": "Names alternatives and why each was rejected.",
+                "runner_up": null
+              }
+            ],
+            "statement": null
+          },
+          {
+            "asked": 1,
+            "borderline": false,
+            "choice": "positive only",
+            "confidences": [
+              0.66
+            ],
+            "criterion": "Names only benefits. Fix: add the costs.",
+            "gating": true,
+            "median": 0.66,
+            "question": "consequences",
+            "runner_up": {
+              "choice": "positive and negative",
+              "criterion": "Names benefits and costs.",
+              "probability": 0.2
+            },
+            "runs": [
+              {
+                "choice": "positive only",
+                "confidence": 0.66,
+                "criterion": "Names only benefits. Fix: add the costs.",
+                "runner_up": {
+                  "choice": "positive and negative",
+                  "criterion": "Names benefits and costs.",
+                  "probability": 0.2
+                }
+              }
+            ],
+            "statement": null
+          },
+          {
+            "asked": 1,
+            "borderline": false,
+            "choice": "problem and forces",
+            "confidences": [
+              0.98
+            ],
+            "criterion": "Names the problem and the forces or constraints that shaped the decision.",
+            "gating": true,
+            "median": 0.98,
+            "question": "context",
+            "runner_up": {
+              "choice": "background only",
+              "criterion": "Gives background but no problem. Fix: state the problem.",
+              "probability": 0.01
+            },
+            "runs": [
+              {
+                "choice": "problem and forces",
+                "confidence": 0.98,
+                "criterion": "Names the problem and the forces or constraints that shaped the decision.",
+                "runner_up": {
+                  "choice": "background only",
+                  "criterion": "Gives background but no problem. Fix: state the problem.",
+                  "probability": 0.01
+                }
+              }
+            ],
+            "statement": null
+          }
+        ],
+        "borderline": false,
+        "borderline_answers": [],
+        "comparable": true,
+        "id": "ADR-TRN-0006",
+        "kind": "adr",
+        "low": [],
+        "lowest": {
+          "asked": 1,
+          "borderline": false,
+          "choice": "positive only",
+          "confidences": [
+            0.66
+          ],
+          "criterion": "Names only benefits. Fix: add the costs.",
+          "gating": true,
+          "median": 0.66,
+          "question": "consequences",
+          "runner_up": {
+            "choice": "positive and negative",
+            "criterion": "Names benefits and costs.",
+            "probability": 0.2
+          },
+          "runs": [
+            {
+              "choice": "positive only",
+              "confidence": 0.66,
+              "criterion": "Names only benefits. Fix: add the costs.",
+              "runner_up": {
+                "choice": "positive and negative",
+                "criterion": "Names benefits and costs.",
+                "probability": 0.2
+              }
+            }
+          ],
+          "statement": null
+        },
+        "pass": false,
+        "verdicts": [
+          "no"
+        ]
+      },
+      {
+        "answers": [
+          {
+            "asked": 1,
+            "borderline": false,
+            "choice": "yes",
+            "confidences": [
+              0.97
+            ],
+            "criterion": "Yes, by a test, a command run, or reading files.",
+            "gating": true,
+            "median": 0.97,
+            "question": "checkable",
+            "runner_up": {
+              "choice": "needs a measure",
+              "criterion": "A check exists only once a measure is stated.",
+              "probability": 0.02
+            },
+            "runs": [
+              {
+                "choice": "yes",
+                "confidence": 0.97,
+                "criterion": "Yes, by a test, a command run, or reading files.",
+                "runner_up": {
+                  "choice": "needs a measure",
+                  "criterion": "A check exists only once a measure is stated.",
+                  "probability": 0.02
+                }
+              }
+            ],
+            "statement": 1
+          },
+          {
+            "asked": 1,
+            "borderline": false,
+            "choice": "1",
+            "confidences": [
+              1.0
+            ],
+            "criterion": "One duty, including the required parts, content, sources and conditions of a single output or action.",
+            "gating": false,
+            "median": 1.0,
+            "question": "obligations",
+            "routing": true,
+            "runner_up": null,
+            "runs": [
+              {
+                "choice": "1",
+                "confidence": 1.0,
+                "criterion": "One duty, including the required parts, content, sources and conditions of a single output or action.",
+                "runner_up": null
+              }
+            ],
+            "statement": 1
+          },
+          {
+            "asked": 1,
+            "borderline": false,
+            "choice": "yes",
+            "confidences": [
+              0.76
+            ],
+            "criterion": "Yes, by a test, a command run, or reading files.",
+            "gating": true,
+            "median": 0.76,
+            "question": "checkable",
+            "runner_up": {
+              "choice": "needs a measure",
+              "criterion": "A check exists only once a measure is stated.",
+              "probability": 0.09
+            },
+            "runs": [
+              {
+                "choice": "yes",
+                "confidence": 0.76,
+                "criterion": "Yes, by a test, a command run, or reading files.",
+                "runner_up": {
+                  "choice": "needs a measure",
+                  "criterion": "A check exists only once a measure is stated.",
+                  "probability": 0.09
+                }
+              }
+            ],
+            "statement": 2
+          },
+          {
+            "asked": 1,
+            "borderline": false,
+            "choice": "1",
+            "confidences": [
+              0.77
+            ],
+            "criterion": "One duty, including the required parts, content, sources and conditions of a single output or action.",
+            "gating": false,
+            "median": 0.77,
+            "question": "obligations",
+            "routing": true,
+            "runner_up": {
+              "choice": "4+",
+              "criterion": "Four or more distinct duties, rather than parts or properties of one output or action.",
+              "probability": 0.13
+            },
+            "runs": [
+              {
+                "choice": "1",
+                "confidence": 0.77,
+                "criterion": "One duty, including the required parts, content, sources and conditions of a single output or action.",
+                "runner_up": {
+                  "choice": "4+",
+                  "criterion": "Four or more distinct duties, rather than parts or properties of one output or action.",
+                  "probability": 0.13
+                }
+              }
+            ],
+            "statement": 2
+          }
+        ],
+        "borderline": false,
+        "borderline_answers": [],
+        "comparable": true,
+        "id": "REQ-CFG-0008",
+        "kind": "req",
+        "low": [],
+        "lowest": {
+          "asked": 1,
+          "borderline": false,
+          "choice": "yes",
+          "confidences": [
+            0.76
+          ],
+          "criterion": "Yes, by a test, a command run, or reading files.",
+          "gating": true,
+          "median": 0.76,
+          "question": "checkable",
+          "runner_up": {
+            "choice": "needs a measure",
+            "criterion": "A check exists only once a measure is stated.",
+            "probability": 0.09
+          },
+          "runs": [
+            {
+              "choice": "yes",
+              "confidence": 0.76,
+              "criterion": "Yes, by a test, a command run, or reading files.",
+              "runner_up": {
+                "choice": "needs a measure",
+                "criterion": "A check exists only once a measure is stated.",
+                "probability": 0.09
+              }
+            }
+          ],
+          "statement": 2
+        },
+        "pass": true,
+        "verdicts": [
+          "yes"
+        ]
+      },
+      {
+        "answers": [
+          {
+            "asked": 1,
+            "borderline": false,
+            "choice": "yes",
+            "confidences": [
+              1.0
+            ],
+            "criterion": "Yes, by a test, a command run, or reading files.",
+            "gating": true,
+            "median": 1.0,
+            "question": "checkable",
+            "runner_up": null,
+            "runs": [
+              {
+                "choice": "yes",
+                "confidence": 1.0,
+                "criterion": "Yes, by a test, a command run, or reading files.",
+                "runner_up": null
+              }
+            ],
+            "statement": 1
+          },
+          {
+            "asked": 1,
+            "borderline": false,
+            "choice": "1",
+            "confidences": [
+              1.0
+            ],
+            "criterion": "One duty, including the required parts, content, sources and conditions of a single output or action.",
+            "gating": false,
+            "median": 1.0,
+            "question": "obligations",
+            "routing": true,
+            "runner_up": null,
+            "runs": [
+              {
+                "choice": "1",
+                "confidence": 1.0,
+                "criterion": "One duty, including the required parts, content, sources and conditions of a single output or action.",
+                "runner_up": null
+              }
+            ],
+            "statement": 1
+          },
+          {
+            "asked": 1,
+            "borderline": false,
+            "choice": "yes",
+            "confidences": [
+              0.79
+            ],
+            "criterion": "Yes, by a test, a command run, or reading files.",
+            "gating": true,
+            "median": 0.79,
+            "question": "checkable",
+            "runner_up": {
+              "choice": "needs a measure",
+              "criterion": "A check exists only once a measure is stated.",
+              "probability": 0.14
+            },
+            "runs": [
+              {
+                "choice": "yes",
+                "confidence": 0.79,
+                "criterion": "Yes, by a test, a command run, or reading files.",
+                "runner_up": {
+                  "choice": "needs a measure",
+                  "criterion": "A check exists only once a measure is stated.",
+                  "probability": 0.14
+                }
+              }
+            ],
+            "statement": 2
+          },
+          {
+            "asked": 1,
+            "borderline": false,
+            "choice": "1",
+            "confidences": [
+              0.96
+            ],
+            "criterion": "One duty, including the required parts, content, sources and conditions of a single output or action.",
+            "gating": false,
+            "median": 0.96,
+            "question": "obligations",
+            "routing": true,
+            "runner_up": {
+              "choice": "4+",
+              "criterion": "Four or more distinct duties, rather than parts or properties of one output or action.",
+              "probability": 0.02
+            },
+            "runs": [
+              {
+                "choice": "1",
+                "confidence": 0.96,
+                "criterion": "One duty, including the required parts, content, sources and conditions of a single output or action.",
+                "runner_up": {
+                  "choice": "4+",
+                  "criterion": "Four or more distinct duties, rather than parts or properties of one output or action.",
+                  "probability": 0.02
+                }
+              }
+            ],
+            "statement": 2
+          },
+          {
+            "asked": 1,
+            "borderline": false,
+            "choice": "yes",
+            "confidences": [
+              0.97
+            ],
+            "criterion": "Yes, by a test, a command run, or reading files.",
+            "gating": true,
+            "median": 0.97,
+            "question": "checkable",
+            "runner_up": {
+              "choice": "needs a measure",
+              "criterion": "A check exists only once a measure is stated.",
+              "probability": 0.02
+            },
+            "runs": [
+              {
+                "choice": "yes",
+                "confidence": 0.97,
+                "criterion": "Yes, by a test, a command run, or reading files.",
+                "runner_up": {
+                  "choice": "needs a measure",
+                  "criterion": "A check exists only once a measure is stated.",
+                  "probability": 0.02
+                }
+              }
+            ],
+            "statement": 3
+          },
+          {
+            "asked": 1,
+            "borderline": false,
+            "choice": "1",
+            "confidences": [
+              1.0
+            ],
+            "criterion": "One duty, including the required parts, content, sources and conditions of a single output or action.",
+            "gating": false,
+            "median": 1.0,
+            "question": "obligations",
+            "routing": true,
+            "runner_up": null,
+            "runs": [
+              {
+                "choice": "1",
+                "confidence": 1.0,
+                "criterion": "One duty, including the required parts, content, sources and conditions of a single output or action.",
+                "runner_up": null
+              }
+            ],
+            "statement": 3
+          }
+        ],
+        "borderline": false,
+        "borderline_answers": [],
+        "comparable": true,
+        "id": "REQ-CFGPY-0007",
+        "kind": "req",
+        "low": [],
+        "lowest": {
+          "asked": 1,
+          "borderline": false,
+          "choice": "yes",
+          "confidences": [
+            0.79
+          ],
+          "criterion": "Yes, by a test, a command run, or reading files.",
+          "gating": true,
+          "median": 0.79,
+          "question": "checkable",
+          "runner_up": {
+            "choice": "needs a measure",
+            "criterion": "A check exists only once a measure is stated.",
+            "probability": 0.14
+          },
+          "runs": [
+            {
+              "choice": "yes",
+              "confidence": 0.79,
+              "criterion": "Yes, by a test, a command run, or reading files.",
+              "runner_up": {
+                "choice": "needs a measure",
+                "criterion": "A check exists only once a measure is stated.",
+                "probability": 0.14
+              }
+            }
+          ],
+          "statement": 2
+        },
+        "pass": true,
+        "verdicts": [
+          "yes"
+        ]
+      },
+      {
+        "answers": [
+          {
+            "asked": 1,
+            "borderline": false,
+            "choice": "yes",
+            "confidences": [
+              0.98
+            ],
+            "criterion": "Yes, by a test, a command run, or reading files.",
+            "gating": true,
+            "median": 0.98,
+            "question": "checkable",
+            "runner_up": {
+              "choice": "needs a measure",
+              "criterion": "A check exists only once a measure is stated.",
+              "probability": 0.01
+            },
+            "runs": [
+              {
+                "choice": "yes",
+                "confidence": 0.98,
+                "criterion": "Yes, by a test, a command run, or reading files.",
+                "runner_up": {
+                  "choice": "needs a measure",
+                  "criterion": "A check exists only once a measure is stated.",
+                  "probability": 0.01
+                }
+              }
+            ],
+            "statement": 1
+          },
+          {
+            "asked": 1,
+            "borderline": false,
+            "choice": "1",
+            "confidences": [
+              0.95
+            ],
+            "criterion": "One duty, including the required parts, content, sources and conditions of a single output or action.",
+            "gating": false,
+            "median": 0.95,
+            "question": "obligations",
+            "routing": true,
+            "runner_up": {
+              "choice": "2",
+              "criterion": "Two distinct duties, rather than two parts or properties of one output or action.",
+              "probability": 0.03
+            },
+            "runs": [
+              {
+                "choice": "1",
+                "confidence": 0.95,
+                "criterion": "One duty, including the required parts, content, sources and conditions of a single output or action.",
+                "runner_up": {
+                  "choice": "2",
+                  "criterion": "Two distinct duties, rather than two parts or properties of one output or action.",
+                  "probability": 0.03
+                }
+              }
+            ],
+            "statement": 1
+          },
+          {
+            "asked": 1,
+            "borderline": false,
+            "choice": "yes",
+            "confidences": [
+              0.96
+            ],
+            "criterion": "Yes, by a test, a command run, or reading files.",
+            "gating": true,
+            "median": 0.96,
+            "question": "checkable",
+            "runner_up": {
+              "choice": "needs a measure",
+              "criterion": "A check exists only once a measure is stated.",
+              "probability": 0.03
+            },
+            "runs": [
+              {
+                "choice": "yes",
+                "confidence": 0.96,
+                "criterion": "Yes, by a test, a command run, or reading files.",
+                "runner_up": {
+                  "choice": "needs a measure",
+                  "criterion": "A check exists only once a measure is stated.",
+                  "probability": 0.03
+                }
+              }
+            ],
+            "statement": 2
+          },
+          {
+            "asked": 1,
+            "borderline": false,
+            "choice": "1",
+            "confidences": [
+              1.0
+            ],
+            "criterion": "One duty, including the required parts, content, sources and conditions of a single output or action.",
+            "gating": false,
+            "median": 1.0,
+            "question": "obligations",
+            "routing": true,
+            "runner_up": null,
+            "runs": [
+              {
+                "choice": "1",
+                "confidence": 1.0,
+                "criterion": "One duty, including the required parts, content, sources and conditions of a single output or action.",
+                "runner_up": null
+              }
+            ],
+            "statement": 2
+          },
+          {
+            "asked": 1,
+            "borderline": false,
+            "choice": "yes",
+            "confidences": [
+              0.98
+            ],
+            "criterion": "Yes, by a test, a command run, or reading files.",
+            "gating": true,
+            "median": 0.98,
+            "question": "checkable",
+            "runner_up": {
+              "choice": "needs a measure",
+              "criterion": "A check exists only once a measure is stated.",
+              "probability": 0.01
+            },
+            "runs": [
+              {
+                "choice": "yes",
+                "confidence": 0.98,
+                "criterion": "Yes, by a test, a command run, or reading files.",
+                "runner_up": {
+                  "choice": "needs a measure",
+                  "criterion": "A check exists only once a measure is stated.",
+                  "probability": 0.01
+                }
+              }
+            ],
+            "statement": 3
+          },
+          {
+            "asked": 1,
+            "borderline": false,
+            "choice": "1",
+            "confidences": [
+              0.99
+            ],
+            "criterion": "One duty, including the required parts, content, sources and conditions of a single output or action.",
+            "gating": false,
+            "median": 0.99,
+            "question": "obligations",
+            "routing": true,
+            "runner_up": {
+              "choice": "2",
+              "criterion": "Two distinct duties, rather than two parts or properties of one output or action.",
+              "probability": 0.01
+            },
+            "runs": [
+              {
+                "choice": "1",
+                "confidence": 0.99,
+                "criterion": "One duty, including the required parts, content, sources and conditions of a single output or action.",
+                "runner_up": {
+                  "choice": "2",
+                  "criterion": "Two distinct duties, rather than two parts or properties of one output or action.",
+                  "probability": 0.01
+                }
+              }
+            ],
+            "statement": 3
+          },
+          {
+            "asked": 1,
+            "borderline": false,
+            "choice": "yes",
+            "confidences": [
+              0.91
+            ],
+            "criterion": "Yes, by a test, a command run, or reading files.",
+            "gating": true,
+            "median": 0.91,
+            "question": "checkable",
+            "runner_up": {
+              "choice": "needs a measure",
+              "criterion": "A check exists only once a measure is stated.",
+              "probability": 0.05
+            },
+            "runs": [
+              {
+                "choice": "yes",
+                "confidence": 0.91,
+                "criterion": "Yes, by a test, a command run, or reading files.",
+                "runner_up": {
+                  "choice": "needs a measure",
+                  "criterion": "A check exists only once a measure is stated.",
+                  "probability": 0.05
+                }
+              }
+            ],
+            "statement": 4
+          },
+          {
+            "asked": 1,
+            "borderline": false,
+            "choice": "1",
+            "confidences": [
+              1.0
+            ],
+            "criterion": "One duty, including the required parts, content, sources and conditions of a single output or action.",
+            "gating": false,
+            "median": 1.0,
+            "question": "obligations",
+            "routing": true,
+            "runner_up": null,
+            "runs": [
+              {
+                "choice": "1",
+                "confidence": 1.0,
+                "criterion": "One duty, including the required parts, content, sources and conditions of a single output or action.",
+                "runner_up": null
+              }
+            ],
+            "statement": 4
+          }
+        ],
+        "borderline": false,
+        "borderline_answers": [],
+        "comparable": true,
+        "id": "REQ-CRON-0103",
+        "kind": "req",
+        "low": [],
+        "lowest": {
+          "asked": 1,
+          "borderline": false,
+          "choice": "yes",
+          "confidences": [
+            0.91
+          ],
+          "criterion": "Yes, by a test, a command run, or reading files.",
+          "gating": true,
+          "median": 0.91,
+          "question": "checkable",
+          "runner_up": {
+            "choice": "needs a measure",
+            "criterion": "A check exists only once a measure is stated.",
+            "probability": 0.05
+          },
+          "runs": [
+            {
+              "choice": "yes",
+              "confidence": 0.91,
+              "criterion": "Yes, by a test, a command run, or reading files.",
+              "runner_up": {
+                "choice": "needs a measure",
+                "criterion": "A check exists only once a measure is stated.",
+                "probability": 0.05
+              }
+            }
+          ],
+          "statement": 4
+        },
+        "pass": true,
+        "verdicts": [
+          "yes"
+        ]
+      },
+      {
+        "answers": [
+          {
+            "asked": 1,
+            "borderline": false,
+            "choice": "yes",
+            "confidences": [
+              0.98
+            ],
+            "criterion": "Yes, by a test, a command run, or reading files.",
+            "gating": true,
+            "median": 0.98,
+            "question": "checkable",
+            "runner_up": {
+              "choice": "needs a measure",
+              "criterion": "A check exists only once a measure is stated.",
+              "probability": 0.01
+            },
+            "runs": [
+              {
+                "choice": "yes",
+                "confidence": 0.98,
+                "criterion": "Yes, by a test, a command run, or reading files.",
+                "runner_up": {
+                  "choice": "needs a measure",
+                  "criterion": "A check exists only once a measure is stated.",
+                  "probability": 0.01
+                }
+              }
+            ],
+            "statement": 1
+          },
+          {
+            "asked": 1,
+            "borderline": false,
+            "choice": "1",
+            "confidences": [
+              0.97
+            ],
+            "criterion": "One duty, including the required parts, content, sources and conditions of a single output or action.",
+            "gating": false,
+            "median": 0.97,
+            "question": "obligations",
+            "routing": true,
+            "runner_up": {
+              "choice": "2",
+              "criterion": "Two distinct duties, rather than two parts or properties of one output or action.",
+              "probability": 0.01
+            },
+            "runs": [
+              {
+                "choice": "1",
+                "confidence": 0.97,
+                "criterion": "One duty, including the required parts, content, sources and conditions of a single output or action.",
+                "runner_up": {
+                  "choice": "2",
+                  "criterion": "Two distinct duties, rather than two parts or properties of one output or action.",
+                  "probability": 0.01
+                }
+              }
+            ],
+            "statement": 1
+          },
+          {
+            "asked": 1,
+            "borderline": false,
+            "choice": "yes",
+            "confidences": [
+              0.98
+            ],
+            "criterion": "Yes, by a test, a command run, or reading files.",
+            "gating": true,
+            "median": 0.98,
+            "question": "checkable",
+            "runner_up": {
+              "choice": "needs a measure",
+              "criterion": "A check exists only once a measure is stated.",
+              "probability": 0.01
+            },
+            "runs": [
+              {
+                "choice": "yes",
+                "confidence": 0.98,
+                "criterion": "Yes, by a test, a command run, or reading files.",
+                "runner_up": {
+                  "choice": "needs a measure",
+                  "criterion": "A check exists only once a measure is stated.",
+                  "probability": 0.01
+                }
+              }
+            ],
+            "statement": 2
+          },
+          {
+            "asked": 1,
+            "borderline": false,
+            "choice": "1",
+            "confidences": [
+              0.99
+            ],
+            "criterion": "One duty, including the required parts, content, sources and conditions of a single output or action.",
+            "gating": false,
+            "median": 0.99,
+            "question": "obligations",
+            "routing": true,
+            "runner_up": {
+              "choice": "2",
+              "criterion": "Two distinct duties, rather than two parts or properties of one output or action.",
+              "probability": 0.01
+            },
+            "runs": [
+              {
+                "choice": "1",
+                "confidence": 0.99,
+                "criterion": "One duty, including the required parts, content, sources and conditions of a single output or action.",
+                "runner_up": {
+                  "choice": "2",
+                  "criterion": "Two distinct duties, rather than two parts or properties of one output or action.",
+                  "probability": 0.01
+                }
+              }
+            ],
+            "statement": 2
+          },
+          {
+            "asked": 1,
+            "borderline": false,
+            "choice": "yes",
+            "confidences": [
+              0.92
+            ],
+            "criterion": "Yes, by a test, a command run, or reading files.",
+            "gating": true,
+            "median": 0.92,
+            "question": "checkable",
+            "runner_up": {
+              "choice": "needs a measure",
+              "criterion": "A check exists only once a measure is stated.",
+              "probability": 0.05
+            },
+            "runs": [
+              {
+                "choice": "yes",
+                "confidence": 0.92,
+                "criterion": "Yes, by a test, a command run, or reading files.",
+                "runner_up": {
+                  "choice": "needs a measure",
+                  "criterion": "A check exists only once a measure is stated.",
+                  "probability": 0.05
+                }
+              }
+            ],
+            "statement": 3
+          },
+          {
+            "asked": 1,
+            "borderline": false,
+            "choice": "1",
+            "confidences": [
+              0.99
+            ],
+            "criterion": "One duty, including the required parts, content, sources and conditions of a single output or action.",
+            "gating": false,
+            "median": 0.99,
+            "question": "obligations",
+            "routing": true,
+            "runner_up": {
+              "choice": "2",
+              "criterion": "Two distinct duties, rather than two parts or properties of one output or action.",
+              "probability": 0.01
+            },
+            "runs": [
+              {
+                "choice": "1",
+                "confidence": 0.99,
+                "criterion": "One duty, including the required parts, content, sources and conditions of a single output or action.",
+                "runner_up": {
+                  "choice": "2",
+                  "criterion": "Two distinct duties, rather than two parts or properties of one output or action.",
+                  "probability": 0.01
+                }
+              }
+            ],
+            "statement": 3
+          },
+          {
+            "asked": 1,
+            "borderline": false,
+            "choice": "yes",
+            "confidences": [
+              0.98
+            ],
+            "criterion": "Yes, by a test, a command run, or reading files.",
+            "gating": true,
+            "median": 0.98,
+            "question": "checkable",
+            "runner_up": {
+              "choice": "needs a measure",
+              "criterion": "A check exists only once a measure is stated.",
+              "probability": 0.01
+            },
+            "runs": [
+              {
+                "choice": "yes",
+                "confidence": 0.98,
+                "criterion": "Yes, by a test, a command run, or reading files.",
+                "runner_up": {
+                  "choice": "needs a measure",
+                  "criterion": "A check exists only once a measure is stated.",
+                  "probability": 0.01
+                }
+              }
+            ],
+            "statement": 4
+          },
+          {
+            "asked": 1,
+            "borderline": false,
+            "choice": "1",
+            "confidences": [
+              0.99
+            ],
+            "criterion": "One duty, including the required parts, content, sources and conditions of a single output or action.",
+            "gating": false,
+            "median": 0.99,
+            "question": "obligations",
+            "routing": true,
+            "runner_up": {
+              "choice": "2",
+              "criterion": "Two distinct duties, rather than two parts or properties of one output or action.",
+              "probability": 0.01
+            },
+            "runs": [
+              {
+                "choice": "1",
+                "confidence": 0.99,
+                "criterion": "One duty, including the required parts, content, sources and conditions of a single output or action.",
+                "runner_up": {
+                  "choice": "2",
+                  "criterion": "Two distinct duties, rather than two parts or properties of one output or action.",
+                  "probability": 0.01
+                }
+              }
+            ],
+            "statement": 4
+          }
+        ],
+        "borderline": false,
+        "borderline_answers": [],
+        "comparable": true,
+        "id": "REQ-DBSQ-0031",
+        "kind": "req",
+        "low": [],
+        "lowest": {
+          "asked": 1,
+          "borderline": false,
+          "choice": "yes",
+          "confidences": [
+            0.92
+          ],
+          "criterion": "Yes, by a test, a command run, or reading files.",
+          "gating": true,
+          "median": 0.92,
+          "question": "checkable",
+          "runner_up": {
+            "choice": "needs a measure",
+            "criterion": "A check exists only once a measure is stated.",
+            "probability": 0.05
+          },
+          "runs": [
+            {
+              "choice": "yes",
+              "confidence": 0.92,
+              "criterion": "Yes, by a test, a command run, or reading files.",
+              "runner_up": {
+                "choice": "needs a measure",
+                "criterion": "A check exists only once a measure is stated.",
+                "probability": 0.05
+              }
+            }
+          ],
+          "statement": 3
+        },
+        "pass": true,
+        "verdicts": [
+          "yes"
+        ]
+      },
+      {
+        "answers": [
+          {
+            "asked": 1,
+            "borderline": false,
+            "choice": "yes",
+            "confidences": [
+              0.94
+            ],
+            "criterion": "Yes, by a test, a command run, or reading files.",
+            "gating": true,
+            "median": 0.94,
+            "question": "checkable",
+            "runner_up": {
+              "choice": "needs a measure",
+              "criterion": "A check exists only once a measure is stated.",
+              "probability": 0.04
+            },
+            "runs": [
+              {
+                "choice": "yes",
+                "confidence": 0.94,
+                "criterion": "Yes, by a test, a command run, or reading files.",
+                "runner_up": {
+                  "choice": "needs a measure",
+                  "criterion": "A check exists only once a measure is stated.",
+                  "probability": 0.04
+                }
+              }
+            ],
+            "statement": 1
+          },
+          {
+            "asked": 1,
+            "borderline": false,
+            "choice": "1",
+            "confidences": [
+              0.87
+            ],
+            "criterion": "One duty, including the required parts, content, sources and conditions of a single output or action.",
+            "gating": false,
+            "median": 0.87,
+            "question": "obligations",
+            "routing": true,
+            "runner_up": {
+              "choice": "2",
+              "criterion": "Two distinct duties, rather than two parts or properties of one output or action.",
+              "probability": 0.09
+            },
+            "runs": [
+              {
+                "choice": "1",
+                "confidence": 0.87,
+                "criterion": "One duty, including the required parts, content, sources and conditions of a single output or action.",
+                "runner_up": {
+                  "choice": "2",
+                  "criterion": "Two distinct duties, rather than two parts or properties of one output or action.",
+                  "probability": 0.09
+                }
+              }
+            ],
+            "statement": 1
+          },
+          {
+            "asked": 1,
+            "borderline": false,
+            "choice": "yes",
+            "confidences": [
+              1.0
+            ],
+            "criterion": "Yes, by a test, a command run, or reading files.",
+            "gating": true,
+            "median": 1.0,
+            "question": "checkable",
+            "runner_up": null,
+            "runs": [
+              {
+                "choice": "yes",
+                "confidence": 1.0,
+                "criterion": "Yes, by a test, a command run, or reading files.",
+                "runner_up": null
+              }
+            ],
+            "statement": 2
+          },
+          {
+            "asked": 1,
+            "borderline": false,
+            "choice": "1",
+            "confidences": [
+              0.79
+            ],
+            "criterion": "One duty, including the required parts, content, sources and conditions of a single output or action.",
+            "gating": false,
+            "median": 0.79,
+            "question": "obligations",
+            "routing": true,
+            "runner_up": {
+              "choice": "2",
+              "criterion": "Two distinct duties, rather than two parts or properties of one output or action.",
+              "probability": 0.13
+            },
+            "runs": [
+              {
+                "choice": "1",
+                "confidence": 0.79,
+                "criterion": "One duty, including the required parts, content, sources and conditions of a single output or action.",
+                "runner_up": {
+                  "choice": "2",
+                  "criterion": "Two distinct duties, rather than two parts or properties of one output or action.",
+                  "probability": 0.13
+                }
+              }
+            ],
+            "statement": 2
+          }
+        ],
+        "borderline": false,
+        "borderline_answers": [],
+        "comparable": true,
+        "id": "REQ-SCR-0014",
+        "kind": "req",
+        "low": [],
+        "lowest": {
+          "asked": 1,
+          "borderline": false,
+          "choice": "yes",
+          "confidences": [
+            0.94
+          ],
+          "criterion": "Yes, by a test, a command run, or reading files.",
+          "gating": true,
+          "median": 0.94,
+          "question": "checkable",
+          "runner_up": {
+            "choice": "needs a measure",
+            "criterion": "A check exists only once a measure is stated.",
+            "probability": 0.04
+          },
+          "runs": [
+            {
+              "choice": "yes",
+              "confidence": 0.94,
+              "criterion": "Yes, by a test, a command run, or reading files.",
+              "runner_up": {
+                "choice": "needs a measure",
+                "criterion": "A check exists only once a measure is stated.",
+                "probability": 0.04
+              }
+            }
+          ],
+          "statement": 1
+        },
+        "pass": true,
+        "verdicts": [
+          "yes"
+        ]
+      },
+      {
+        "answers": [
+          {
+            "asked": 1,
+            "borderline": false,
+            "choice": "yes",
+            "confidences": [
+              0.98
+            ],
+            "criterion": "Yes, by a test, a command run, or reading files.",
+            "gating": true,
+            "median": 0.98,
+            "question": "checkable",
+            "runner_up": {
+              "choice": "needs a measure",
+              "criterion": "A check exists only once a measure is stated.",
+              "probability": 0.01
+            },
+            "runs": [
+              {
+                "choice": "yes",
+                "confidence": 0.98,
+                "criterion": "Yes, by a test, a command run, or reading files.",
+                "runner_up": {
+                  "choice": "needs a measure",
+                  "criterion": "A check exists only once a measure is stated.",
+                  "probability": 0.01
+                }
+              }
+            ],
+            "statement": 1
+          },
+          {
+            "asked": 1,
+            "borderline": false,
+            "choice": "1",
+            "confidences": [
+              0.91
+            ],
+            "criterion": "One duty, including the required parts, content, sources and conditions of a single output or action.",
+            "gating": false,
+            "median": 0.91,
+            "question": "obligations",
+            "routing": true,
+            "runner_up": {
+              "choice": "2",
+              "criterion": "Two distinct duties, rather than two parts or properties of one output or action.",
+              "probability": 0.07
+            },
+            "runs": [
+              {
+                "choice": "1",
+                "confidence": 0.91,
+                "criterion": "One duty, including the required parts, content, sources and conditions of a single output or action.",
+                "runner_up": {
+                  "choice": "2",
+                  "criterion": "Two distinct duties, rather than two parts or properties of one output or action.",
+                  "probability": 0.07
+                }
+              }
+            ],
+            "statement": 1
+          },
+          {
+            "asked": 1,
+            "borderline": false,
+            "choice": "yes",
+            "confidences": [
+              0.96
+            ],
+            "criterion": "Yes, by a test, a command run, or reading files.",
+            "gating": true,
+            "median": 0.96,
+            "question": "checkable",
+            "runner_up": {
+              "choice": "needs a measure",
+              "criterion": "A check exists only once a measure is stated.",
+              "probability": 0.02
+            },
+            "runs": [
+              {
+                "choice": "yes",
+                "confidence": 0.96,
+                "criterion": "Yes, by a test, a command run, or reading files.",
+                "runner_up": {
+                  "choice": "needs a measure",
+                  "criterion": "A check exists only once a measure is stated.",
+                  "probability": 0.02
+                }
+              }
+            ],
+            "statement": 2
+          },
+          {
+            "asked": 1,
+            "borderline": false,
+            "choice": "1",
+            "confidences": [
+              0.99
+            ],
+            "criterion": "One duty, including the required parts, content, sources and conditions of a single output or action.",
+            "gating": false,
+            "median": 0.99,
+            "question": "obligations",
+            "routing": true,
+            "runner_up": {
+              "choice": "2",
+              "criterion": "Two distinct duties, rather than two parts or properties of one output or action.",
+              "probability": 0.01
+            },
+            "runs": [
+              {
+                "choice": "1",
+                "confidence": 0.99,
+                "criterion": "One duty, including the required parts, content, sources and conditions of a single output or action.",
+                "runner_up": {
+                  "choice": "2",
+                  "criterion": "Two distinct duties, rather than two parts or properties of one output or action.",
+                  "probability": 0.01
+                }
+              }
+            ],
+            "statement": 2
+          },
+          {
+            "asked": 1,
+            "borderline": false,
+            "choice": "yes",
+            "confidences": [
+              0.98
+            ],
+            "criterion": "Yes, by a test, a command run, or reading files.",
+            "gating": true,
+            "median": 0.98,
+            "question": "checkable",
+            "runner_up": {
+              "choice": "needs a measure",
+              "criterion": "A check exists only once a measure is stated.",
+              "probability": 0.01
+            },
+            "runs": [
+              {
+                "choice": "yes",
+                "confidence": 0.98,
+                "criterion": "Yes, by a test, a command run, or reading files.",
+                "runner_up": {
+                  "choice": "needs a measure",
+                  "criterion": "A check exists only once a measure is stated.",
+                  "probability": 0.01
+                }
+              }
+            ],
+            "statement": 3
+          },
+          {
+            "asked": 1,
+            "borderline": false,
+            "choice": "1",
+            "confidences": [
+              0.99
+            ],
+            "criterion": "One duty, including the required parts, content, sources and conditions of a single output or action.",
+            "gating": false,
+            "median": 0.99,
+            "question": "obligations",
+            "routing": true,
+            "runner_up": {
+              "choice": "2",
+              "criterion": "Two distinct duties, rather than two parts or properties of one output or action.",
+              "probability": 0.01
+            },
+            "runs": [
+              {
+                "choice": "1",
+                "confidence": 0.99,
+                "criterion": "One duty, including the required parts, content, sources and conditions of a single output or action.",
+                "runner_up": {
+                  "choice": "2",
+                  "criterion": "Two distinct duties, rather than two parts or properties of one output or action.",
+                  "probability": 0.01
+                }
+              }
+            ],
+            "statement": 3
+          }
+        ],
+        "borderline": false,
+        "borderline_answers": [],
+        "comparable": true,
+        "id": "REQ-SCR-0019",
+        "kind": "req",
+        "low": [],
+        "lowest": {
+          "asked": 1,
+          "borderline": false,
+          "choice": "yes",
+          "confidences": [
+            0.96
+          ],
+          "criterion": "Yes, by a test, a command run, or reading files.",
+          "gating": true,
+          "median": 0.96,
+          "question": "checkable",
+          "runner_up": {
+            "choice": "needs a measure",
+            "criterion": "A check exists only once a measure is stated.",
+            "probability": 0.02
+          },
+          "runs": [
+            {
+              "choice": "yes",
+              "confidence": 0.96,
+              "criterion": "Yes, by a test, a command run, or reading files.",
+              "runner_up": {
+                "choice": "needs a measure",
+                "criterion": "A check exists only once a measure is stated.",
+                "probability": 0.02
+              }
+            }
+          ],
+          "statement": 2
+        },
+        "pass": true,
+        "verdicts": [
+          "yes"
+        ]
+      }
+    ],
+    "runs": 1,
+    "threshold": 0.6
+  },
+  "error": null,
+  "success": true
+}

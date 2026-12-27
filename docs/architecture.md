@@ -1172,14 +1172,14 @@ enforced by the `just test` recipe ([REQ-RUN-0004](requirements.md)).
 ## ADR-RUN-0004: `sc-observability` is initialised by the project, not wrapped
 
 **Status:** Active  
-**Version:** 1.3.0
+**Version:** 1.3.1
 **Created:** 2026-09-19
 **Last Updated:** 2026-12-27
 **Decision Date:** 2026-09-19  
 
 ### Context
 
-Amended 2026-12-27 (owner, phase-m, ANC-002, ANC-003; ruling pyr R1): `sc-command` carries no `ErrorCode` and no `suggested_action`; hints are declared on the code, and point 5 is restated.
+Amended 2026-12-27 (owner, phase-m, ANC-002, ANC-003; ruling pyr R1): `sc-command` carries no `ErrorCode` and no `suggested_action`; hints are declared on the code, and point 5 is restated. Amended 2026-12-27 (phase-m pass 2): point 3 no longer says error remediation stays on `sc-command`; recovery text is a hint declared on an sc-error code ([ADR-CMD-0004](sc-command/architecture.md)).
 
 Source: sc-runtime design, 2026-09-19, stated by the owner. This ADR amends ADR-TRN-0003 (the Phase A `DaemonNotRunning` field inventory). Amended 2026-12-23 in phase-l (architect ruling, pass 2): point 3 also allows `sc-observability-types` on `sc-script`, for the `CanonicalLog` port only, matching the crate graph and ADR-RUN-0034. Amended 2026-12-24 by architect ruling (pyr, 2026-12-24) under the owner's principle (Rand, 2026-12-24: "you don't need to write wrappers for everything. you act like this is a plug-in." and "the more code you write, the more restrictions you add and the less flexable/usable the resulting product is."): that allowance is withdrawn; sc-script has no log API, and a script logs through the logger the application passes to it.
 
@@ -1205,7 +1205,7 @@ loaded.
    command contract and private generated-application adapter.
 3. `sc-observability-types` is allowed on `sc-command`, `sc-runtime`
    and `sc-cron`. Runtime and cron use only the command-owned
-   `CanonicalLog`/`SharedCanonicalLog` port and canonical published event types; error remediation stays on `sc-command`.
+   `CanonicalLog`/`SharedCanonicalLog` port and canonical published event types.
    It is not allowed on `sc-config` or `sc-transport`. The logging runtime
    and OTel export stay forbidden on all library crates.
 4. The generated `daemon/src/main.rs` MUST, in this order: load config with
@@ -2121,12 +2121,13 @@ test in [REQ-RT-0002](sc-runtime/requirements.md).
 ## ADR-RUN-0202: One Axum router carries REST, OpenAPI and MCP
 
 **Status:** Active  
-**Version:** 1.1.0  
+**Version:** 1.2.0  
+**Last Updated:** 2026-12-27  
 **Decision Date:** 2026-09-19  
 
 ### Context
 
-Source: sc-runtime design, 2026-09-19: MCP inside the daemon over HTTP, same binary and same port, stated by the owner; rmcp over `mcpkit-axum`, stateless mode, `utoipa` with `utoipa-axum`, and the rmcp minor pin are design recommendations accepted for sprint planning. The two facts the design marks as unverified are held separately in ADR-RUN-0203. The manifest grep in Enforced by is decided in this document. Former points 5 and 6 (the rmcp minor pin and the excluded libraries) moved to [ADR-RUN-0030](#adr-run-0030-rmcp-is-pinned-to-a-minor-version-and-mcpkit-axum-and-aide-are-not-used) on 2026-12-20.
+Source: sc-runtime design, 2026-09-19: MCP inside the daemon over HTTP, same binary and same port, stated by the owner; rmcp over `mcpkit-axum`, stateless mode, `utoipa` with `utoipa-axum`, and the rmcp minor pin are design recommendations accepted for sprint planning. The two facts the design marks as unverified are held separately in ADR-RUN-0203. The manifest grep in Enforced by is decided in this document. Former points 5 and 6 (the rmcp minor pin and the excluded libraries) moved to [ADR-RUN-0030](#adr-run-0030-rmcp-is-pinned-to-a-minor-version-and-mcpkit-axum-and-aide-are-not-used) on 2026-12-20. Amended 2026-12-27 (phase-m pass 2): a reserved-route conflict is reported as an `sc_error::Error` whose `RuntimeError::of` value is `RouteConflict`.
 
 A REST API with an OpenAPI document and an MCP server are usually separate
 processes or separate ports. In an sc-runtime daemon they must be one binary
@@ -2168,7 +2169,8 @@ The OpenAPI document route is `GET /openapi.json`. The health route is
 `GET /health`, status 200, body the `sc_command` success envelope with data
 `{ "status": "ok" }`. Those paths are reserved: a project router that already
 defines them, or `/mcp` when `.mcp(...)` was called, makes `run()` return
-`RuntimeError` with code `RUNTIME.ROUTE_CONFLICT` instead of panicking in axum.
+an `sc_error::Error` whose `RuntimeError::of` value is `RouteConflict` (code
+`RUNTIME.ROUTE_CONFLICT`) instead of panicking in axum.
 
 ### Rationale
 

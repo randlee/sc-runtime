@@ -24,7 +24,7 @@ The desktop window is a client of the daemon. `Bridge` attaches to a running dae
 ## REQ-DSK-0001: Desktop shell attaches to or hosts the daemon, forwards `call` and stops what it hosts
 
 **Status:** Approved  
-**Version:** 1.4.0  
+**Version:** 1.5.0  
 **Last Updated:** 2026-12-27  
 
 ### Requirement Statement
@@ -76,7 +76,7 @@ One crate keeps the desktop shell free of operation logic, so desktop calls retu
 - On a signal, the embedded daemon's cron work is cancelled after the drain, not before, so in-flight requests finish first (wave-architect ruling, hex-arch-1, 20 Dec 2026).
 - `Bridge::attach_or_host` attaches when a daemon answers. `Bridge::call` builds its path with `sc_command::op_path(name: &str) -> Option<String>`, which returns `"/ops/" + name` when `name` satisfies the `OpName` charset (which excludes `/` and `%`) and `None` otherwise; `call` maps `None` to a failure envelope with the code `INPUT.INVALID` and sends no HTTP request. Path building lives with the UI-client contract in `sc-command` (Rand 18 Dec: "isn't this part of how ui clients are built?").
 - The generated desktop app grants the Tauri capability `sc:allow-call`, which maps to the command `plugin:sc|call`.
-- An unreachable daemon is returned by `call` as a failure envelope with the code `DAEMON.NOT_RUNNING`; a host closure whose future returns an `sc_error::Error`, with no daemon answering, returns that `sc_error::Error` unchanged; `DESKTOP.HOST_FAILED` covers only failures the bridge detects itself, a host panic included; a transport timeout on `call` is returned as a failure envelope with the code `DESKTOP.OUTCOME_UNKNOWN`, whose suggested action is to verify the outcome before retrying (REQ-DSK-0002).
+- An unreachable daemon is returned by `call` as a failure envelope with the code `DAEMON.NOT_RUNNING`; a host closure whose future returns an `sc_error::Error`, with no daemon answering, returns that `sc_error::Error` unchanged; `DESKTOP.HOST_FAILED` covers only failures the bridge detects itself, a host panic included; a transport timeout on `call` is returned as a failure envelope with the code `DESKTOP.OUTCOME_UNKNOWN` with class `UNAVAILABLE` and a hint to verify the outcome before retrying (REQ-DSK-0002, ADR-CMD-0004).
 - When the window closes, the plugin exits the process with status 1 if `Bridge::shutdown` fails and otherwise with the requested exit code (REQ-DSK-0003).
 - The plugin's `call` command takes `tauri::State<Bridge>`; Tauri rejects the command when no `Bridge` is managed, so the crate defines no code of its own for a missing bridge (ruling R3-F5, bead run-phase-j.246.6).
 - `Bridge::shutdown` cancels the token of a daemon the bridge hosts, and does nothing for an attached daemon.

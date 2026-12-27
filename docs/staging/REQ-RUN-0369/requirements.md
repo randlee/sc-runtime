@@ -1,7 +1,7 @@
 # Requirement: Template CI: crates resolved from the checkout under test
 
 **Status:** Active  
-**Version:** 1.3.0
+**Version:** 1.3.1
 **Created:** 2026-12-19  
 **Last Updated:** 2026-12-27
 **Owner:** Rand Lee  
@@ -13,6 +13,8 @@
 **Status:** Active  
 
 ### Requirement Statement
+
+Amended 2026-12-27 (phase-m pass 2): criterion 3 names the crates of statement 1, which are now five, in place of "the four crates".
 
 Amended 2026-12-27 (phase-m, ANC-010, REQ-RUN-0709): each generated project also resolves the extension module `sc-error-cli`, which its `cli` crate depends on, from the checkout under test.
 
@@ -35,7 +37,7 @@ The phase-l amendment adds `sc-script`, which a generated project with `script_e
 
 - [ ] In a pull-request run, the `Cargo.lock` of each generated project lists the packages `sc-config`, `sc-transport`, `sc-command`, `sc-runtime` and `sc-error-cli` with no `source` line (a package resolved from a path has none; one resolved from crates.io has `source = "registry+https://github.com/rust-lang/crates.io-index"`).
 - [ ] In a pull-request run, the `Cargo.lock` of each generated project whose `script_endpoints` answer is `true` lists the packages `sc-script`, `monty-invoke` and `sc-command` with no `source` line. Added 2026-12-23 (phase-l); amended 2026-12-24.
-- [ ] A pull request that renames a public function in one of the four crates and updates the template's call to it, with no other change, produces a green matrix.
+- [ ] A pull request that renames a public function in one of the crates of statement 1 and updates the template's call to it, with no other change, produces a green matrix.
 
 ### Implementation Notes
 

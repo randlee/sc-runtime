@@ -32,7 +32,8 @@ sc-runtime, so its ownership can move to the sc-error repository later.
 ## REQ-SEC-0001: Self-contained crate published as `sc-error-cli` 0.2.0
 
 **Status:** Active  
-**Version:** 1.0.0  
+**Version:** 1.1.0  
+**Last Updated:** 2026-12-27  
 
 ### Requirement Statement
 
@@ -42,13 +43,14 @@ The crate lives in `crates/sc-error-cli` and depends on `sc-error` only.
 
 - The only normal dependency that the `crates/sc-error-cli/Cargo.toml` manifest declares MUST be `sc-error`.
 - The crate MUST be published to crates.io under the name `sc-error-cli` at version `0.2.0`.
+- The `crates/sc-error-cli/Cargo.toml` manifest MUST declare a dependency on `sc-error` with the version requirement `>=0.2.0`.
 
 ### Rationale
 
 Owner words, ANC-010: "You can build a cli extension as well if it is a
 cleaner design." Owner words, ANC-011: "Yes.  Use same version as sc-error
 0.2.0". A crate with no path into sc-runtime can move to the sc-error
-repository without change.
+repository without change. Amended 2026-12-27 (phase-m, ANC-004): the owner chose a minimum `sc-error` version of 0.2.0 with no upper bound, as REQ-SEH-0001 states for sc-error-http.
 
 ### Success Criteria
 
@@ -56,6 +58,7 @@ repository without change.
 
 - [ ] `cargo metadata` for `crates/sc-error-cli` lists `sc-error` as its only normal dependency.
 - [ ] `cargo package -p sc-error-cli` produces `sc-error-cli-0.2.0.crate`.
+- [ ] `cargo metadata --format-version 1 --no-deps` for `crates/sc-error-cli` reports the `sc-error` dependency with `req` equal to `>=0.2.0`.
 
 ### Related Documents
 
@@ -108,11 +111,12 @@ usage, 1 for failure. Success is exit code 0 and is not this crate's concern.
 ## REQ-SEC-0003: stderr rendering as text or as the sc-error/1 document
 
 **Status:** Active  
-**Version:** 1.0.0  
+**Version:** 1.1.0  
+**Last Updated:** 2026-12-27  
 
 ### Requirement Statement
 
-The caller selects text or JSON rendering.
+The caller selects text or JSON rendering. This rendering applies to an error outside an operation, such as an argument or connection-setup error. An operation failure under `--json` is an envelope on stdout (REQ-RUN-0202), not this stderr document.
 
 **MUST statements:**
 
@@ -123,7 +127,7 @@ The caller selects text or JSON rendering.
 
 Owner words, ANC-010: "You can build a cli extension as well if it is a
 cleaner design." One stderr rendering shared by every CLI replaces a
-per-CLI renderer.
+per-CLI renderer. Amended 2026-12-27 (decision D29): the bare document on stderr is limited to errors outside an operation.
 
 ### Success Criteria
 

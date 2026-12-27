@@ -1,6 +1,6 @@
 # sc-storage Requirements
 
-**Status:** Phase-h (2026-12-06): REQ-STO-0101..0106 define the Reader/Writer/Transactional contract (ADR-RUN-0026). REQ-STO-0002, 0004 and 0006 remain active; 0001, 0003, 0005 and 0012 are retired. Record numbers REQ-STO-0007 to REQ-STO-0011 are not used.
+**Status:** Phase-h (2026-12-06): REQ-STO-0101..0106 define the Reader/Writer/Transactional contract (ADR-RUN-0026). REQ-STO-0107 (2026-12-24) defines the raw SQL pair `SqlReader` and `SqlWriter`. Phase-m (2026-12-27, D21): REQ-STO-0108 is split from REQ-STO-0106. REQ-STO-0002, 0004 and 0006 remain active; 0001, 0003, 0005 and 0012 are retired. Record numbers REQ-STO-0007 to REQ-STO-0011 are not used.
 
 ## REQ-STO-0002: A row type describes its own table
 
@@ -192,12 +192,16 @@ The MySQL adapter uses the `utf8mb4_0900_as_ci` collation (`crates/sc-runtime-db
 ## REQ-STO-0104: Groups of reads and writes can run atomically
 
 **Status:** Active
-**Version:** 0.2.0
+**Version:** 0.3.0
 **Created:** 2026-12-06
-**Last Updated:** 2026-12-06
+**Last Updated:** 2026-12-27
 **Owner:** arch-ai
 
 ### Requirement Statement
+
+Amended 2026-12-27 (owner, phase-m, ANC-002, D8, D9): the adapter returns
+`sc_error::Error`; the conflict is identified by `StorageError::of`, and
+`retryable()` stays a method of the generated `StorageError` enum.
 
 **MUST statements:**
 
@@ -215,8 +219,8 @@ The MySQL adapter uses the `utf8mb4_0900_as_ci` collation (`crates/sc-runtime-db
 - After a write conflict, the adapter MUST roll back the transaction.
 - When another attempt is allowed after it rolls back a write conflict, the storage adapter MUST rerun the closure.
 - The storage adapter MUST document its transaction attempt limit.
-- If a write conflict occurs on the last allowed transaction attempt, `Transactional::transaction` MUST return the conflict error.
-- If a write conflict occurs on the last allowed transaction attempt, the returned conflict error MUST have `retryable()` true.
+- If a write conflict occurs on the last allowed transaction attempt, `Transactional::transaction` MUST return an `sc_error::Error` whose `StorageError::of` value is `Conflict`.
+- If a write conflict occurs on the last allowed transaction attempt, the `StorageError` value of the returned error MUST have `retryable()` true.
 
 ### Rationale
 

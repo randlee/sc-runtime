@@ -44,3 +44,4 @@ Decided by pyr (hexide-bd-architect, run) on 2026-12-27 under the locked anchors
 - D29: an operation failure under `--json` is an envelope on stdout (REQ-RUN-0202); sc-error-cli writes the bare sc-error/1 document to stderr only for errors outside an operation (argument, connection-setup). REQ-SEC-0003 is aligned.
 - D30: a Proposed record listed on a track binds that track's work this phase (unlike Deprecated/Deferred, D6).
 - D31: sc-runtime needs no sc-error-http dependency (D12 stands); NFR-RT-0003 is correct without it.
+- D32: REQ-CFG-0003, REQ-CFG-0005, REQ-CFG-0006 and REQ-STO-0104 are split by concern as proposed in pass 2 (next free ids), per the standing Raptor/Jev rule. sc-script's failure code is the SCRIPT.* row of the `Script` variant of ScriptError (REQ-SCR-0019). The lock in ADR-TRN-0006 uses std `File::try_lock`; no new dependency.

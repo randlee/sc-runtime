@@ -160,16 +160,20 @@ Split from REQ-CRON-0102 on 2026-12-10 so that each record holds at most four st
 ## REQ-CRON-0103: add rejects a job no registered invoker accepts
 
 **Status:** Active
-**Version:** 0.1.0
+**Version:** 0.2.0
 **Created:** 2026-12-06
-**Last Updated:** 2026-12-06
+**Last Updated:** 2026-12-27
 **Owner:** arch-ai
 
 ### Requirement Statement
 
+Amended 2026-12-27 (owner, phase-m, ANC-002): `CronError` no longer wraps
+sc-invoke errors ([REQ-CRON-0005](requirements.md)), so the unknown-kind
+failure is an `sc_error::Error` instead of `Invoke(UnknownKind)`.
+
 **MUST statements:**
 
-- When no invoker is registered for the job's kind, `add` MUST return `Invoke(UnknownKind)`.
+- When no invoker is registered for the job's kind, `add` MUST return an `sc_error::Error` carrying the sc-invoke `UnknownKind` code.
 - When no invoker is registered for the job's kind, `add` MUST write no row.
 - When invoker validation fails, `add` MUST return the invoker's `validate` error.
 - When invoker validation fails, `add` MUST write no row.
@@ -182,7 +186,7 @@ A schedule that cannot run is refused when it is added, not when it is due.
 
 **Acceptance Criteria:**
 
-- [ ] With only `ProcessInvoker` registered, adding a `monty` job returns `UnknownKind`.
+- [ ] With only `ProcessInvoker` registered, adding a `monty` job returns an `sc_error::Error` carrying the sc-invoke `UnknownKind` code, and `list` returns no row for it.
 
 ## REQ-CRON-0104: Every schedule can be listed, removed, enabled and disabled
 

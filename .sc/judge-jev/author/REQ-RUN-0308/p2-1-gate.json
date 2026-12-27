@@ -1,0 +1,10 @@
+{
+  "data": null,
+  "error": {
+    "code": "INPUT.RUN_MISSING",
+    "message": "no run .sc/judge-jev/author/REQ-RUN-0308/p2-1-r1.json in the session database",
+    "recoverable": false,
+    "suggested_action": "Pass the run_id a live judge-jev command printed, under the same SC_AGENT_HOME."
+  },
+  "success": false
+}
