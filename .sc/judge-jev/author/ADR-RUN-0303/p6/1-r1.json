@@ -1,0 +1,85 @@
+{
+  "success": true,
+  "error": null,
+  "data": {
+    "dry_run": false,
+    "run_id": "01MAWDEV0D9ZHRQBBKFAK67YAR",
+    "results": [
+      {
+        "record": {
+          "id": "ADR-RUN-0303",
+          "kind": "adr",
+          "source": {
+            "raptor_index": ".sc/judge-jev/author/ADR-RUN-0307/p6/index.json"
+          }
+        },
+        "tree": {
+          "id": "quality-adr",
+          "sha256": "2ee15b3641c6e3effae3eb7892151a110f0eda740080f83a0a1be9e2cd257fc1",
+          "source": "shipped",
+          "path": ".claude/skills/judge-jev/assets/questions/quality-adr.json"
+        },
+        "verdict": "yes",
+        "path": [
+          "wave-1"
+        ],
+        "waves": [
+          {
+            "node": "wave-1",
+            "request_id": "quality/ADR-RUN-0303/wave-1/r1",
+            "reason": [
+              {
+                "id": "context",
+                "text": "`item.text` is one architecture decision record as JSON. Does its context name the problem and the forces behind the decision?",
+                "choice": "problem and forces",
+                "criterion": "Names the problem and the forces or constraints that shaped the decision.",
+                "confidence": 1.0,
+                "probabilities": {
+                  "background only": 0.0,
+                  "missing": 0.0,
+                  "problem and forces": 1.0
+                },
+                "runner_up": null
+              },
+              {
+                "id": "alternatives",
+                "text": "`item.text` is one architecture decision record as JSON. Does it name the alternatives considered?",
+                "choice": "named with reasons rejected",
+                "criterion": "Names alternatives and why each was rejected.",
+                "confidence": 1.0,
+                "probabilities": {
+                  "named only": 0.0,
+                  "named with reasons rejected": 1.0,
+                  "none": 0.0
+                },
+                "runner_up": null
+              },
+              {
+                "id": "consequences",
+                "text": "`item.text` is one architecture decision record as JSON. Does it name the decision's consequences?",
+                "choice": "positive and negative",
+                "criterion": "Names benefits and costs.",
+                "confidence": 0.89,
+                "probabilities": {
+                  "missing": 0.06,
+                  "positive and negative": 0.93,
+                  "positive only": 0.01
+                },
+                "runner_up": {
+                  "choice": "missing",
+                  "probability": 0.06,
+                  "criterion": "Names no consequence. Fix: add benefits and costs."
+                }
+              }
+            ],
+            "next": null,
+            "verdict": "yes",
+            "models": [
+              "jev-1.14.0"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

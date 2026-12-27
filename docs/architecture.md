@@ -2687,19 +2687,25 @@ process spawn that inherits the caller's environment.
 ## ADR-RUN-0307: write_rows upserts one row identity
 
 **Status:** Active  
+**Version:** 1.0.0  
+**Created:** 2026-10-27  
+**Last Updated:** 2026-12-27  
+**Owner:** Rand Lee  
 **Decision Date:** 2026-10-27  
-**Source:** arch-qa ARCH-002, 2026-10-27. The upsert contract is recorded here so the earlier sentence stays intact.  
-**Amends:** [ADR-RUN-0301](architecture.md) point 2  
+
+Source: arch-qa ARCH-002, 2026-10-27. The upsert contract is recorded here so the earlier sentence stays intact.
+Amends: this record amends the `write_rows` sentence of [ADR-RUN-0301](architecture.md) point 2.
+Amended: 2026-12-27 (phase-m P6, architect decision D55): `StoreError` declares the classes `NOT_FOUND`, `CONFLICT` and `UNAVAILABLE`; its colliding rows are renamed `RowNotFound`, `StoreConflict` and `StoreUnavailable`, with wire codes unchanged. 2026-12-27 (phase-m P6, architect decision D59): version 1.0.0 adds the Raptor header fields, the Rationale and Alternatives sections, and moves the Amends line into the body; the decision points are unchanged.
 
 ### Context
-
-Amended 2026-12-27 (phase-m P6, architect decision D55): `StoreError` declares the classes `NOT_FOUND`, `CONFLICT` and `UNAVAILABLE`; its colliding rows are renamed `RowNotFound`, `StoreConflict` and `StoreUnavailable`, with wire codes unchanged.
 
 [ADR-RUN-0301](architecture.md) point 2 says `write_rows` replaces the named
 table: it clears the rows, then inserts the batch, so a second copy does not
 return `StoreConflict`. The generated stores upsert one row identity and do not
-clear the table. Writing that contract into the Active sentence of point 2
-is not how an ADR changes. A later ADR names the decision it amends.
+clear the table. The problem is that the Active record and the generated stores
+disagree about what a write does to rows already in the table. Two forces apply:
+the record must describe the stores as they behave, and an Active ADR sentence is
+not rewritten in place, because a later ADR names the decision it amends.
 
 ### Decision
 
@@ -2712,11 +2718,54 @@ is not how an ADR changes. A later ADR names the decision it amends.
    written, including optional `EngineStore`, `StoreTarget`, `StoreCode`, and
    `TableName`.
 
+### Rationale
+
+The upsert contract is the contract the generated stores already follow, so
+recording it makes the ADR match the code instead of the code matching a
+sentence nobody implemented. An upsert keeps the property point 2 wanted from
+the replace: writing the same rows a second time succeeds and does not return
+`StoreConflict`. Recording it in a new ADR keeps the earlier sentence of
+ADR-RUN-0301 intact, as an ADR change requires.
+
 ### Consequences
 
-Distinct identities stay in the destination table. A second write of the same
-identity replaces that row and does not return `StoreConflict`. The template
-stores follow this contract. They do not clear the table before the write.
+**Positive:**
+
+- A second write of the same identity replaces that row and does not return
+  `StoreConflict`, so repeating a copy is safe.
+- The template stores follow this contract. They do not clear the table
+  before the write, so the record and the code agree.
+
+**Negative:**
+
+- Distinct identities stay in the destination table: a row absent from the
+  batch is not removed, and `abc` and `ABC` both remain as separate rows.
+- A reader of ADR-RUN-0301 point 2 must also read this record to learn the
+  current `write_rows` contract.
+
+### Alternatives Considered
+
+#### Alternative 1: Keep the replace contract of ADR-RUN-0301 point 2
+
+**Description:**
+
+`write_rows` clears the named table, then inserts the batch.
+
+**Why Rejected:**
+
+The generated stores upsert one row identity and do not clear the table, so
+the record would not describe the stores.
+
+#### Alternative 2: Rewrite the Active sentence of ADR-RUN-0301 point 2
+
+**Description:**
+
+Write the upsert contract into the `write_rows` sentence of point 2 itself.
+
+**Why Rejected:**
+
+Writing that contract into the Active sentence of point 2 is not how an ADR
+changes. A later ADR names the decision it amends.
 
 ### Related Documents
 
@@ -2854,12 +2903,12 @@ built from the one `api-types` struct; for point 4, inspection of the rendered
 ## ADR-RUN-0303: Crate graph of the generated workspace
 
 **Status:** Active  
-**Version:** 0.13.0
+**Version:** 1.0.0
 **Created:** 2026-09-19
 **Last Updated:** 2026-12-27
 **Owner:** Rand Lee
 **Decision Date:** 2026-09-19  
-Amended: 2026-10-25 by [ADR-RUN-0305](architecture.md), [REQ-RUN-0329](requirements.md), and [REQ-RUN-0330](requirements.md); 2026-12-19 by the owner's decision "new desktop crate adr approved" (plan phase-j P8, P10 and section 2: the `desktop` crate and the bridge parity test); 2026-12-23 in phase-l (architect ruling R13: the `sc-script` edges of `service` and `daemon` under `script_endpoints`, and the `pyext` crate under `python_wheel`; point 2 aligned with ADR-RUN-0026 for the `store-sqlite` migrations edge); 2026-12-23 by the owner's ruling (pyr): the `daemon` row's conditional `sc-script` edge moved into its "MUST depend on" cell, matching the `service` row; the `service` row gains `sc-config` and `sc-observability-types` under `script_endpoints` (phase-l R17, REQ-SCR-0004); the edge owners named as REQ-RUN-0354 and REQ-RUN-0355 instead of REQ-RUN-0301 (owner ruling, pyr); 2026-12-24 in phase-l (architect rulings pyr, plan gate run-phase-l.48 and task run-phase-l.66: the Python connection is a second path to SQL; the template wires it read-only only; `pyext`, `python_wheel` and maturin deferred)
+Amended: 2026-10-25 by [ADR-RUN-0305](architecture.md), [REQ-RUN-0329](requirements.md), and [REQ-RUN-0330](requirements.md); 2026-12-19 by the owner's decision "new desktop crate adr approved" (plan phase-j P8, P10 and section 2: the `desktop` crate and the bridge parity test); 2026-12-23 in phase-l (architect ruling R13: the `sc-script` edges of `service` and `daemon` under `script_endpoints`, and the `pyext` crate under `python_wheel`; point 2 aligned with ADR-RUN-0026 for the `store-sqlite` migrations edge); 2026-12-23 by the owner's ruling (pyr): the `daemon` row's conditional `sc-script` edge moved into its "MUST depend on" cell, matching the `service` row; the `service` row gains `sc-config` and `sc-observability-types` under `script_endpoints` (phase-l R17, REQ-SCR-0004); the edge owners named as REQ-RUN-0354 and REQ-RUN-0355 instead of REQ-RUN-0301 (owner ruling, pyr); 2026-12-24 in phase-l (architect rulings pyr, plan gate run-phase-l.48 and task run-phase-l.66: the Python connection is a second path to SQL; the template wires it read-only only; `pyext`, `python_wheel` and maturin deferred); 2026-12-27 (phase-m P6, architect decision D59: version 1.0.0 replaces 0.13.0 because Raptor rejects two-digit version parts; content unchanged)
 Source: sc-runtime design, 2026-09-19: the generated-project crate table is a design recommendation accepted for sprint planning. The edges to `sc-command`, the edge `daemon` -> `api-types` and the location of `Stores` are not in that table; they follow necessarily from the design's own code for a service function, a REST handler and an MCP tool, as stated in each point  
 
 The crate names in this ADR are the roles, which are also the workspace dependency keys. The published package name is the project name, a hyphen, and the role; the `[lib]` name is `<project>_<role>` with hyphens turned into underscores ([ADR-RUN-0305](architecture.md) point 12). `<project>-schema` holds the table description and the row structs. `<project>-api-types` holds non-database types. Amended 2026-12-25 (issue #533, owner-backed ruling pyr, run-phase-l.waves-wave_1.rn). The adaptor depends on `<project>-schema` and on the store crates whose rows it moves. `service` depends on the adaptor. `daemon` and `cli` do not.
