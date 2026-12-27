@@ -1,6 +1,6 @@
 # `sc-error` Requirements
 
-**ID Range:** REQ-SER-0001 through REQ-SER-0001
+**ID Range:** REQ-SER-0001 through REQ-SER-0003
 **Status:** Draft
 **Created:** 2026-12-27
 **Last Updated:** 2026-12-27
@@ -25,7 +25,7 @@ source of for every consuming crate.
 
 | Range | Area | Scope |
 |---|---|---|
-| REQ-SER-0001 through REQ-SER-0001 | Requirements | - |
+| REQ-SER-0001 through REQ-SER-0003 | Requirements | - |
 
 ---
 
@@ -62,3 +62,83 @@ Amended 2026-12-27 (phase-m, architect decision D78): release target 0.2.2: `ERR
 - [ ] A test in the randlee/sc-error repository asserts that `ERROR_SCHEMA` equals the bytes of `crates/sc-error/schema/error-1.json`.
 - [ ] `cargo package --list -p sc-error` output includes `schema/error-1.json`.
 - [ ] A search of the published crates other than `sc-error` finds no `pub use` of `ERROR_SCHEMA`.
+
+---
+
+## REQ-SER-0002: `Error::is` and `Error::class_is` compare an error's code and class
+
+**Status:** Active
+**Version:** 1.0.0
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
+
+### Requirement Statement
+
+Source: architect decision D80 (`docs/plans/phase-m/decisions.md`), from the atm-core review by fenix, requested by owner Rand. `sc_error::Error` gains two public methods: `pub fn is(&self, code: Code) -> bool` and `pub fn class_is(&self, class: Class) -> bool`, where `Code` and `Class` are `sc_error::Code` and `sc_error::Class` (the types of the constants `error_codes!` generates and of `Error::code()` and `Error::class()`).
+
+**MUST statements:**
+
+- `Error::is(code)` MUST return true exactly when `Error::code()` equals `code`.
+- `Error::class_is(class)` MUST return true exactly when `Error::class()` equals `class`.
+
+**MUST NOT statements:**
+
+- `sc_error::Error` MUST NOT implement `PartialEq`.
+
+### Rationale
+
+Consumers such as atm-core branch on an error's code or class; a named test reads better than `error.code() == CODE` and keeps comparison on the code, not on the whole error. Two errors with the same code differ in message, fields and source, so whole-error equality stays undefined (D79 item 4).
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A test builds an error from a generated code `A` and asserts `is(A)` is true and `is(B)` is false for another generated code `B`.
+- [ ] A test asserts `class_is` is true for the error's class and false for another class.
+- [ ] A compile-fail test asserts `error_a == error_b` does not compile.
+
+### Related Documents
+
+**External References:**
+
+- [D80](../plans/phase-m/decisions.md)
+
+---
+
+## REQ-SER-0003: Optional `serde` feature: `Serialize for Error` writes the `to_json` document
+
+**Status:** Active
+**Version:** 1.0.0
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
+
+### Requirement Statement
+
+Source: architect decision D80 (`docs/plans/phase-m/decisions.md`), from the atm-core review by fenix, requested by owner Rand. The `sc-error` crate has an optional cargo feature named `serde`, off by default. With the feature on, `sc_error::Error` implements `serde::Serialize`. Consumers that read sc-error/1 documents use `sc_error_http::ErrorDocument`.
+
+**MUST statements:**
+
+- With the `serde` feature on, serializing an `sc_error::Error` with `serde_json::to_value` MUST produce a JSON value equal to the value parsed from `Error::to_json()` of the same error.
+- With the `serde` feature off, `cargo tree -p sc-error -e normal` MUST list no `serde` crate.
+
+**MUST NOT statements:**
+
+- `sc_error::Error` MUST NOT implement `serde::Deserialize`.
+
+### Rationale
+
+Consumers that embed an error in a larger serde structure need `Serialize`. An `Error` holds static codes that cannot be rebuilt from text, so `Deserialize` is declined; `ErrorDocument` in sc-error-http is the read form. Keeping the feature optional leaves default builds free of serde.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] With `--features serde`, a test asserts `serde_json::to_value(&error)` equals `serde_json::from_str(&error.to_json())` for an error with fields, hints and a cause.
+- [ ] `cargo tree -p sc-error -e normal` without features lists no `serde` crate.
+- [ ] A compile-fail test asserts `serde_json::from_str::<sc_error::Error>` does not compile with `--features serde`.
+
+### Related Documents
+
+**External References:**
+
+- [D80](../plans/phase-m/decisions.md)

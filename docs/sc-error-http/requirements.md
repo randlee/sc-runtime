@@ -1,6 +1,6 @@
 # `sc-error-http` Requirements
 
-**ID Range:** REQ-SEH-0001 through REQ-SEH-0006
+**ID Range:** REQ-SEH-0001 through REQ-SEH-0007
 **Status:** Draft
 **Created:** 2026-12-27
 **Last Updated:** 2026-12-27
@@ -25,7 +25,7 @@ sc-runtime, so its ownership can move to the sc-error repository later.
 
 | Range | Area | Scope |
 |---|---|---|
-| REQ-SEH-0001 through REQ-SEH-0006 | Requirements | - |
+| REQ-SEH-0001 through REQ-SEH-0007 | Requirements | - |
 
 ---
 
@@ -290,3 +290,36 @@ Amended 2026-12-27 (phase-m, architect decision D78): release target 0.2.2.
 - [ANC-011](../plans/phase-m/anchors.json)
 
 ---
+
+## REQ-SEH-0007: Caller-supplied default status for unmapped classes
+
+**Status:** Active
+**Version:** 1.0.0
+**Created:** 2026-12-27
+**Last Updated:** 2026-12-27
+
+### Requirement Statement
+
+Source: architect decision D80 (`docs/plans/phase-m/decisions.md`), from the atm-core review by fenix, requested by owner Rand. It reverses D79 item 2. The crate adds `pub fn status_or(error: &Error, table: &StatusTable, default: u16) -> u16` and `pub fn status_for_class_or(class: &str, table: &StatusTable, default: u16) -> u16`. A class that has an entry in the class-to-status table keeps that entry's status. `status` and `status_for_class` keep 500 for an unmapped class (REQ-SEH-0002).
+
+**MUST statements:**
+
+- `status_or` and `status_for_class_or` MUST return `default` for a class that has no entry in the class-to-status table.
+
+### Rationale
+
+A service whose unmapped classes should not be 500 (atm-core asked for this) can state its fallback without listing every class. The functions without a default stay as they are, so existing callers see no change.
+
+### Success Criteria
+
+**Acceptance Criteria:**
+
+- [ ] A test asserts `status_or` with default 503 returns 503 for an error whose class is absent from the table, and the table's status for a mapped class.
+- [ ] A test asserts `status_for_class_or` with default 503 returns 503 for an absent class name.
+- [ ] A test asserts `status` still returns 500 for an absent class.
+
+### Related Documents
+
+**External References:**
+
+- [D80](../plans/phase-m/decisions.md)
