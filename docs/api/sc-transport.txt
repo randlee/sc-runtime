@@ -158,6 +158,7 @@ pub sc_transport::TransportConfig::instance_root: core::option::Option<std::path
 pub sc_transport::TransportConfig::tcp_port: core::option::Option<u16>
 pub const sc_transport::HANDLER_TIMEOUT: core::time::Duration
 pub async fn sc_transport::bind(&sc_transport::Endpoint) -> core::result::Result<sc_transport::Listener, sc_error::error::Error>
+pub fn sc_transport::cause_text(&sc_error::error::Error) -> alloc::string::String
 pub fn sc_transport::instance_root(&sc_transport::AppName) -> core::result::Result<std::path::PathBuf, sc_error::error::Error>
 pub fn sc_transport::resolve_endpoint(&sc_transport::AppName, core::option::Option<&std::ffi::os_str::OsStr>, core::option::Option<&std::ffi::os_str::OsStr>, &sc_transport::TransportConfig) -> core::result::Result<sc_transport::Endpoint, sc_error::error::Error>
 pub fn sc_transport::resolve_endpoint_from_env(&sc_transport::AppName, core::option::Option<&std::ffi::os_str::OsStr>, &sc_transport::TransportConfig) -> core::result::Result<sc_transport::Endpoint, sc_error::error::Error>

@@ -36,6 +36,27 @@ impl fmt::Display for TransportCause {
 
 impl std::error::Error for TransportCause {}
 
+/// Formats the cause for runtime and desktop diagnostics. The caller supplies
+/// the endpoint separately. Decode failures identify the HTTP response.
+pub fn cause_text(error: &Error) -> String {
+    use TransportError::{InvalidEndpoint, InvalidName, ResponseDecode};
+    match (TransportError::of(error), std::error::Error::source(error)) {
+        (
+            Some(ResponseDecode {
+                status,
+                body_preview,
+            }),
+            Some(source),
+        ) => {
+            let separator = if body_preview.is_empty() { "" } else { ": " };
+            format!("http {status}: {source}{separator}{body_preview}")
+        }
+        (Some(InvalidName { detail, .. } | InvalidEndpoint { detail }), _) => detail.to_owned(),
+        (_, Some(source)) => source.to_string(),
+        (_, None) => error.message().into_owned(),
+    }
+}
+
 impl TransportError<'_> {
     pub(crate) fn invalid_name(name: impl Into<String>, detail: impl Into<String>) -> Error {
         let name = name.into();

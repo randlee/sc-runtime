@@ -13,38 +13,13 @@ const INSTANCE_FAILED_MESSAGE: &str = "the instance root could not be prepared";
 
 pub(crate) fn transport_cause(error: &sc_error::Error) -> String {
     let fields = error.fields();
-    let text = |key| {
-        fields.details.iter().find_map(|(name, value)| {
-            if *name == key
-                && let sc_error::Field::Text(text) = value
-            {
-                return Some(text.as_str());
-            }
-            None
+    let subject = ["name", "source", "endpoint"].into_iter().find_map(|key| {
+        fields.details.iter().find_map(|(name, value)| match value {
+            sc_error::Field::Text(text) if *name == key => Some(text.as_str()),
+            _ => None,
         })
-    };
-    let subject = text("name")
-        .or_else(|| text("source"))
-        .or_else(|| text("endpoint"))
-        .map(str::to_owned)
-        .or_else(|| {
-            fields.details.iter().find_map(|(name, value)| {
-                if *name == "status" {
-                    Some(format!("http {}", value.to_json()))
-                } else {
-                    None
-                }
-            })
-        });
-    let mut detail = text("detail").map(str::to_owned).unwrap_or_else(|| {
-        std::error::Error::source(error)
-            .map(ToString::to_string)
-            .unwrap_or_else(|| error.message().into_owned())
     });
-    if let Some(preview) = text("body_preview").filter(|preview| !preview.is_empty()) {
-        detail.push_str(": ");
-        detail.push_str(preview);
-    }
+    let detail = sc_transport::cause_text(error);
     match subject {
         Some(subject) => format!("{}: {subject}: {detail}", error.code()),
         None => format!("{}: {detail}", error.code()),
@@ -413,6 +388,16 @@ mod tests {
         let io = source.downcast_ref::<std::io::Error>().expect("io::Error");
         assert_eq!(io.kind(), std::io::ErrorKind::ConnectionRefused);
         assert!(err.to_string().contains("listener closed"));
+    }
+
+    #[test]
+    fn transport_decode_failure_preserves_http_status_and_preview() {
+        let error = sc_transport::codes::response_decode(502, "bad gateway")
+            .with_source(std::io::Error::other("invalid JSON"));
+        assert_eq!(
+            transport_cause(&error),
+            "TRANSPORT.RESPONSE_DECODE: http 502: invalid JSON: bad gateway"
+        );
     }
 
     #[test]

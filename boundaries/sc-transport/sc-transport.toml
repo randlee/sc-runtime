@@ -4,7 +4,7 @@ owner_crate_path = "sc_transport"
 name = "sc-transport"
 
 [public]
-facade = "codes, AppName, Client, TransportConfig, Endpoint, HANDLER_TIMEOUT, TransportCause, TransportError, instance_root, resolve_endpoint, resolve_endpoint_from_env, bind, Listener"
+facade = "codes, AppName, Client, TransportConfig, Endpoint, HANDLER_TIMEOUT, TransportCause, TransportError, cause_text, instance_root, resolve_endpoint, resolve_endpoint_from_env, bind, Listener"
 notes = "server items bind and Listener exist only with the server feature. Listener Io and Addr are doc(hidden) associated types and are not facade items. axum is allowed only behind server; this manifest omits it because sc-lint 0.8.0 has no feature key."
 
 [implementation]

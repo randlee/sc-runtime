@@ -164,18 +164,7 @@ fn host_result(result: tauri::Result<Result<(), Error>>) -> Result<(), Error> {
 }
 
 fn transport(error: &Error, endpoint: &Endpoint) -> Error {
-    let mut cause = std::error::Error::source(error)
-        .map(ToString::to_string)
-        .unwrap_or_else(|| error.message().into_owned());
-    for (key, value) in error.fields().details {
-        if key == "body_preview"
-            && let sc_error::Field::Text(preview) = value
-            && !preview.is_empty()
-        {
-            cause.push_str(": ");
-            cause.push_str(&preview);
-        }
-    }
+    let cause = sc_transport::cause_text(error);
     let projected = if error.code() == codes::TIMED_OUT {
         compatibility_codes::outcome_unknown().with_source(error.clone())
     } else {
@@ -335,6 +324,19 @@ mod tests {
         dropped_rx
             .await
             .expect("aborted host was dropped before return");
+    }
+
+    #[test]
+    fn transport_decode_failure_preserves_http_status_and_preview() {
+        let endpoint = Endpoint::Tcp("127.0.0.1:9".parse().unwrap());
+        let error = codes::response_decode(502, "bad gateway")
+            .with_source(std::io::Error::other("invalid JSON"));
+        let wire: Value = serde_json::from_str(&transport(&error, &endpoint).to_json()).unwrap();
+        assert_eq!(
+            wire["details"]["cause"],
+            "http 502: invalid JSON: bad gateway"
+        );
+        assert_eq!(wire["details"]["status"], 502);
     }
 
     // ADR-RUN-0006: a forwarded shared error retains all occurrence data.
