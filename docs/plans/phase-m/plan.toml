@@ -32,3 +32,171 @@ x = "apyr"
 # Hot path (ADR-HXB-0002): the SQLite writer. Error-type changes there carry the
 # benchmark run (skill benchmark-run); storage crates return their generated enum
 # on the hot path and convert at the edge.
+
+# ---------------------------------------------------------------------------
+# Skeleton (plan-skeleton, pyr). Laid out by crate, lowest layer first.
+# Evidence at origin/develop f95b9ef (survey 2026-12-27). Every crate below has a
+# hand-written error type except sc-script (thiserror, crates/sc-script/Cargo.toml:26).
+# Cross-crate conversion today: 7 From impls, ~250 map_err sites, string matches
+# on codes (DAEMON.NOT_RUNNING in sc-command error.rs:225, desktop bridge.rs:36,
+# template cli lib.rs:315). No HOT PATH marker exists in code; the SQLite writer
+# path returns StorageError (writer/batch.rs, writer/ops.rs, writer/mod.rs).
+# git log --diff-filter=D: old error catalogs removed earlier (11228ec, b0599ec,
+# eec9cfe, ee11a06); nothing to restore.
+# ---------------------------------------------------------------------------
+
+# Extension modules (ANC-008..011): self-contained, depend on sc-error only.
+[[tracks]]
+id = "ext-http"
+wave = 1
+module = "sc-error-http"
+paths = ["crates/sc-error-http/**", "boundaries/sc-error-http/**", "docs/sc-error-http/**"]
+items = ["class -> HTTP status table (replaces sc-command ErrorKind::http_status, crates/sc-command/src/error.rs:61-69)", "sc-error/1 response body", "optional axum IntoResponse behind a feature", "own tests and README"]
+depends = []
+
+[[tracks]]
+id = "ext-cli"
+wave = 1
+module = "sc-error-cli"
+paths = ["crates/sc-error-cli/**", "boundaries/sc-error-cli/**", "docs/sc-error-cli/**"]
+items = ["class -> exit code table (replaces template cli exit codes, template/crates/cli/src/lib.rs:332-393, 96, 107, 513)", "stderr text (message, hints) and --json sc-error/1 rendering", "own tests and README"]
+depends = []
+
+[[tracks]]
+id = "ext-py"
+wave = 2
+module = "sc-error-py"
+paths = ["crates/sc-error-py/**", "boundaries/sc-error-py/**", "docs/sc-error-py/**"]
+items = ["pyo3 frozen ScError value class (code, message, details, hints, to_json); errors returned as values, not raised (sc-error strategies s8)", "own tests"]
+depends = []
+
+[[tracks]]
+id = "ext-ts"
+wave = 3
+module = "sc-error-ts"
+paths = ["packages/sc-error-ts/**"]
+items = ["ScError type generated from sc-error schema/error-1.json", "code constants generated from each crate's Catalog", "drift check in build", "own tests"]
+depends = []
+
+# Wave 1: lowest layer and the wire path.
+[[tracks]]
+id = "sc-command"
+wave = 1
+module = "sc-command"
+paths = ["crates/sc-command/**", "docs/sc-command/**"]
+items = ["handlers return sc_error::Error; OpError, ErrorKind and from_transport_strings removed (error.rs:42,98,219-245)", "envelope error = sc-error/1 document (envelope.rs:192; OP_ERROR_KEYS constants.rs)", "HTTP via sc-error-http (server.rs:98-130); MCP structured_error carries sc-error/1 (server.rs:72-95)", "own codes via error_codes! (ENVELOPE.*, INPUT.INVALID, OPS.DUPLICATE_NAME)", "drop sc-observability-types ErrorCode from the error path"]
+depends = ["ext-http: status table and body"]
+
+[[tracks]]
+id = "sc-storage"
+wave = 1
+module = "sc-storage"
+paths = ["crates/sc-storage/**", "docs/sc-storage/**"]
+items = ["StorageError/StorageErrorKind -> error_codes! enum (error.rs:10,31)", "retry keeps Conflict-only, 5 attempts (error.rs:88-95; REQ-STO-0104) via the generated enum", "conformance expects the Conflict code (conformance.rs:134)", "hot path: adapters keep returning the generated enum; convert at the edge"]
+depends = []
+
+[[tracks]]
+id = "sc-invoke"
+wave = 1
+module = "sc-invoke"
+paths = ["crates/sc-invoke/**", "docs/sc-invoke/**"]
+items = ["InvokeError/ErrorKind -> error_codes! enum (lib.rs:47,52)", "serialized form for sc-cron Schedule.last_error becomes sc-error/1 (sc-cron lib.rs:78)"]
+depends = []
+
+# Wave 2: crates above wave 1.
+[[tracks]]
+id = "db-sqlite"
+wave = 2
+module = "sc-runtime-db-sqlite"
+paths = ["crates/sc-runtime-db-sqlite/**", "docs/sc-runtime-db-sqlite/**"]
+items = ["DBSQ.* codes via error_codes! (constants.rs:2-9; error.rs:33-152); ReadLaneError folded in (read_lane_error.rs:7)", "HOT PATH: writer path error type change carries the benchmark run (skill benchmark-run)", "transaction rerun via sc-storage retry (ports/body.rs:121)"]
+depends = ["sc-storage: generated error enum and retry"]
+
+[[tracks]]
+id = "db-sqlx"
+wave = 2
+module = "sc-runtime-db-sqlx"
+paths = ["crates/sc-runtime-db-sqlx/**", "docs/sc-runtime-db-sqlx/**"]
+items = ["STO.SQLX driver mapping (common.rs:2-32) onto sc-storage codes", "rerun via retry (adapter.rs:69)"]
+depends = ["sc-storage: generated error enum and retry"]
+
+[[tracks]]
+id = "monty-invoke"
+wave = 2
+module = "monty-invoke"
+paths = ["crates/monty-invoke/**", "docs/monty-invoke/**"]
+items = ["MontyException and error() helper -> sc-invoke codes (engine.rs:271; lib.rs:133-140)"]
+depends = ["sc-invoke: generated error enum"]
+
+[[tracks]]
+id = "sc-script"
+wave = 2
+module = "sc-script"
+paths = ["crates/sc-script/**", "docs/sc-script/**"]
+items = ["ScriptError -> error_codes! enum; drop thiserror (error.rs:4)", "Python failures returned through sc-error-py values", "Monty failures from sc-invoke codes (monty.rs:139-151)"]
+depends = ["sc-invoke: generated error enum", "ext-py: ScError value class", "sc-command: handlers return sc_error::Error"]
+
+[[tracks]]
+id = "sc-config"
+wave = 2
+module = "sc-config"
+paths = ["crates/sc-config/**", "crates/sc-config-py/**", "docs/sc-config/**"]
+items = ["ConfigError -> error_codes! enum (error.rs:14,112-162)", "APP.INVALID_NAME duplicate with sc-transport resolved (error.rs:122 vs transport constants.rs:19)", "secrets never typed parameters (sensitive-data rule)", "sc-config-py error dict -> sc-error-py value (sc-config-py lib.rs:43-47)"]
+depends = ["ext-py: ScError value class"]
+
+[[tracks]]
+id = "sc-cron"
+wave = 2
+module = "sc-cron"
+paths = ["crates/sc-cron/**", "docs/sc-cron/**"]
+items = ["CronError -> error_codes! enum; storage and invoke errors pass through ? (lib.rs:87-123)"]
+depends = ["sc-storage: generated error enum", "sc-invoke: generated error enum", "sc-command: handlers return sc_error::Error"]
+
+[[tracks]]
+id = "sc-transport"
+wave = 2
+module = "sc-transport"
+paths = ["crates/sc-transport/**", "docs/sc-transport/**"]
+items = ["TransportError -> error_codes! enum (error.rs:58,164-279)", "DAEMON.NOT_RUNNING matched through the generated enum, not string compare"]
+depends = []
+
+[[tracks]]
+id = "sc-runtime"
+wave = 2
+module = "sc-runtime"
+paths = ["crates/sc-runtime/**", "docs/sc-runtime/**"]
+items = ["RuntimeError -> error_codes! enum; transport errors via ? (error.rs:47,89,192-215)", "deadline responses via sc-error-http (router.rs:580-584)"]
+depends = ["sc-transport: generated error enum", "sc-command: handlers return sc_error::Error", "ext-http: status table and body"]
+
+[[tracks]]
+id = "sc-runtime-desktop"
+wave = 2
+module = "sc-runtime-desktop"
+paths = ["crates/sc-runtime-desktop/**", "docs/sc-runtime-desktop/**"]
+items = ["bridge passes sc_error::Error; DESKTOP.* codes via error_codes! (bridge.rs:36,83,150-174,236)", "exit code via sc-error-cli (plugin.rs:24,65)"]
+depends = ["sc-transport: generated error enum", "sc-command: handlers return sc_error::Error", "ext-cli: exit code table"]
+
+# Wave 3: consumers.
+[[tracks]]
+id = "template"
+wave = 3
+module = "template"
+paths = ["template/**"]
+items = ["each generated crate declares its codes with error_codes! (schema StoreError/StoreCode, api-types WidgetNameError, cli ParseError, daemon StartupError, service StoreOpenError)", "remove map_err tables (service store_map.rs:8-53, daemon cron.rs:196-240, scripts.rs) in favour of ?", "generated CLI uses sc-error-cli; every cargo-generate db/mcp/cron/script_endpoints variant builds and tests"]
+depends = ["every wave-2 track", "ext-cli: exit code table"]
+
+[[tracks]]
+id = "npm-ui"
+wave = 3
+module = "sc-runtime-ui"
+paths = ["packages/sc-runtime-ui/**", "template/ui/**"]
+items = ["envelope error type = sc-error/1 from sc-error-ts (src/generated/envelope.ts:28-58; schema/envelope.openapi.json)", "client failure builders and MCP mapping emit sc-error/1 (client.ts:17-27; mcp.ts:8-21)", "template UI reads message/hints (template/ui/src/WidgetForm.vue:13)"]
+depends = ["ext-ts: ScError type", "sc-command: sc-error/1 envelope"]
+
+[[tracks]]
+id = "docs-upgrade"
+wave = 3
+module = "docs"
+paths = ["docs/upgrade/**", "site/announcements/**"]
+items = ["error-code docs generated from each crate's Catalog", "0.9.0 upgrade notes for the sc-error/1 wire change and every public error type change"]
+depends = ["every wave-1 and wave-2 track"]
