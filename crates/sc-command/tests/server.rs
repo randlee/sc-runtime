@@ -156,11 +156,16 @@ async fn tool_result_carries_same_envelope_as_http() {
     assert_eq!(envelope, http);
 }
 
-#[test]
-fn mcp_serialization_failure_has_the_shared_document() {
+#[tokio::test]
+async fn mcp_serialization_failure_has_the_shared_document() {
     let error = Ok::<_, Error>(Boom).into_mcp().expect_err("MCP error");
     let data = error.data.expect("error document");
-    let expected = serde_json::to_value(ErrorDocument::from(&codes::envelope_serialization()))
-        .expect("document");
+    let expected = serde_json::to_value(ErrorDocument::from(
+        &codes::envelope_serialization()
+            .with_source(std::io::Error::other("payload serialization failed")),
+    ))
+    .expect("document");
     assert_eq!(data, expected);
+    let (_, http) = response_json(Envelope::success(Boom)).await;
+    assert_eq!(data, http["error"]);
 }
