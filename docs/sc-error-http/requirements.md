@@ -29,20 +29,20 @@ sc-runtime, so its ownership can move to the sc-error repository later.
 
 ---
 
-## REQ-SEH-0001: Self-contained crate published as `sc-error-http` 0.2.0
+## REQ-SEH-0001: Self-contained crate published as `sc-error-http` 0.2.1
 
 **Status:** Active  
-**Version:** 1.0.0  
+**Version:** 1.1.0  
 
 ### Requirement Statement
 
-The crate lives in `crates/sc-error-http`. It depends on `sc-error` and on
+The crate lives in `crates/sc-error-http` of the randlee/sc-error repository. It depends on `sc-error` and on
 nothing in sc-runtime.
 
 **MUST statements:**
 
 - The `crates/sc-error-http/Cargo.toml` manifest MUST declare a dependency on `sc-error` with the version requirement `>=0.2.0`.
-- The crate MUST be published to crates.io under the name `sc-error-http` at version `0.2.0`.
+- The crate MUST be published to crates.io under the name `sc-error-http` at version `0.2.1`.
 
 **MUST NOT statements:**
 
@@ -56,13 +56,15 @@ sc-error 0.2.0". A crate with no path into sc-runtime can move to the
 sc-error repository without change. The requirement has no upper bound so
 later sc-error releases stay usable.
 
+Amended 2026-12-27 (phase-m, decisions D62 and D60): the extension module takes the sc-error release version, 0.2.1, while its `sc-error` dependency floor stays `>=0.2.0`; the module is written in the randlee/sc-error repository, so its paths (`crates/sc-error-http`) are in that repository and its tests run in that repository's pull-request CI, superseding the in-tree location of D7 and the `sc-error-ext.yml` workflow of D33.
+
 ### Success Criteria
 
 **Acceptance Criteria:**
 
 - [ ] `cargo metadata` for `crates/sc-error-http` lists `sc-error` with requirement `>=0.2.0`.
 - [ ] `cargo metadata` for `crates/sc-error-http` lists no dependency whose package is a member of the sc-runtime workspace.
-- [ ] `cargo package -p sc-error-http` produces `sc-error-http-0.2.0.crate`.
+- [ ] `cargo package -p sc-error-http` produces `sc-error-http-0.2.1.crate`.
 
 ### Related Documents
 
@@ -237,7 +239,7 @@ sc-error 0.2.0 has no third-party dependencies and so no `Deserialize`; a client
 ## REQ-SEH-0006: `sc-error-http` is a self-contained module outside the sc-runtime workspace
 
 **Status:** Active  
-**Version:** 1.1.0  
+**Version:** 1.2.0  
 **Created:** 2026-12-27  
 **Last Updated:** 2026-12-27  
 
@@ -247,9 +249,9 @@ Added 2026-12-27 (phase-m, architect decision D7; the module record [REQ-SEH-000
 
 **MUST statements:**
 
-- The `crates/sc-error-http` folder MUST hold the requirement records of `sc-error-http` in its own `crates/sc-error-http/docs/` folder.
-- `sc-error-http` 0.2.0 MUST be published to crates.io before every sc-runtime crate that depends on it is published.
-- The pull-request workflow `.github/workflows/sc-error-ext.yml` MUST run the tests of `sc-error-http` with `crates/sc-error-http` as the working directory.
+- The `crates/sc-error-http` folder of the randlee/sc-error repository MUST hold the requirement records of `sc-error-http` in its own `crates/sc-error-http/docs/` folder.
+- `sc-error-http` 0.2.1 MUST be published to crates.io before every sc-runtime crate that depends on it is published.
+- The pull-request CI of the randlee/sc-error repository MUST run the tests of `sc-error-http` with `crates/sc-error-http` as the working directory.
 
 **MUST NOT statements:**
 
@@ -259,14 +261,16 @@ Added 2026-12-27 (phase-m, architect decision D7; the module record [REQ-SEH-000
 
 Owner words, ANC-011: "Yes.  Use same version as sc-error 0.2.0". Architect decision D7: the extension modules are outside the sc-runtime workspace, so they are not in its shared-version release and can move to the sc-error repository with their records. crates.io rejects a crate whose dependency is not yet published, so this crate goes first. Amended 2026-12-27 (version 1.1.0, architect decision D33): the module is outside the sc-runtime workspace, so the workspace test run does not reach it; one pull-request workflow, `.github/workflows/sc-error-ext.yml`, runs each extension module's tests from its own folder, and this module's track owns its job in it.
 
+Amended 2026-12-27 (phase-m, decisions D62 and D60): the extension module takes the sc-error release version, 0.2.1, while its `sc-error` dependency floor stays `>=0.2.0`; the module is written in the randlee/sc-error repository, so its paths (`crates/sc-error-http`) are in that repository and its tests run in that repository's pull-request CI, superseding the in-tree location of D7 and the `sc-error-ext.yml` workflow of D33.
+
 ### Success Criteria
 
 **Acceptance Criteria:**
 
 - [ ] `cargo metadata --manifest-path Cargo.toml` at the repository root lists no package from `crates/sc-error-http`.
 - [ ] `crates/sc-error-http/docs/requirements.md` exists and holds every `REQ-SEH` record.
-- [ ] The crates.io publish time of `sc-error-http` 0.2.0 is earlier than that of every sc-runtime crate whose manifest depends on `sc-error-http`.
-- [ ] `.github/workflows/sc-error-ext.yml` runs on `pull_request` and has a job step that runs `cargo test` with `working-directory: crates/sc-error-http`, and that job passes on the pull request that adds it.
+- [ ] The crates.io publish time of `sc-error-http` 0.2.1 is earlier than that of every sc-runtime crate whose manifest depends on `sc-error-http`.
+- [ ] A randlee/sc-error workflow that runs on `pull_request` has a job step that runs `cargo test` with `working-directory: crates/sc-error-http`, and that job passes on the pull request that adds it.
 
 ### Related Documents
 

@@ -29,20 +29,20 @@ sc-runtime, so its ownership can move to the sc-error repository later.
 
 ---
 
-## REQ-SEC-0001: Self-contained crate published as `sc-error-cli` 0.2.0
+## REQ-SEC-0001: Self-contained crate published as `sc-error-cli` 0.2.1
 
 **Status:** Active  
-**Version:** 1.1.0  
+**Version:** 1.2.0  
 **Last Updated:** 2026-12-27  
 
 ### Requirement Statement
 
-The crate lives in `crates/sc-error-cli` and depends on `sc-error` only.
+The crate lives in `crates/sc-error-cli` of the randlee/sc-error repository and depends on `sc-error` only.
 
 **MUST statements:**
 
 - The only normal dependency that the `crates/sc-error-cli/Cargo.toml` manifest declares MUST be `sc-error`.
-- The crate MUST be published to crates.io under the name `sc-error-cli` at version `0.2.0`.
+- The crate MUST be published to crates.io under the name `sc-error-cli` at version `0.2.1`.
 - The `crates/sc-error-cli/Cargo.toml` manifest MUST declare a dependency on `sc-error` with the version requirement `>=0.2.0`.
 
 ### Rationale
@@ -52,12 +52,14 @@ cleaner design." Owner words, ANC-011: "Yes.  Use same version as sc-error
 0.2.0". A crate with no path into sc-runtime can move to the sc-error
 repository without change. Amended 2026-12-27 (phase-m, ANC-004): the owner chose a minimum `sc-error` version of 0.2.0 with no upper bound, as REQ-SEH-0001 states for sc-error-http.
 
+Amended 2026-12-27 (phase-m, decisions D62 and D60): the extension module takes the sc-error release version, 0.2.1, while its `sc-error` dependency floor stays `>=0.2.0`; the module is written in the randlee/sc-error repository, so its paths (`crates/sc-error-cli`) are in that repository and its tests run in that repository's pull-request CI, superseding the in-tree location of D7 and the `sc-error-ext.yml` workflow of D33.
+
 ### Success Criteria
 
 **Acceptance Criteria:**
 
 - [ ] `cargo metadata` for `crates/sc-error-cli` lists `sc-error` as its only normal dependency.
-- [ ] `cargo package -p sc-error-cli` produces `sc-error-cli-0.2.0.crate`.
+- [ ] `cargo package -p sc-error-cli` produces `sc-error-cli-0.2.1.crate`.
 - [ ] `cargo metadata --format-version 1 --no-deps` for `crates/sc-error-cli` reports the `sc-error` dependency with `req` equal to `>=0.2.0`.
 
 ### Related Documents
@@ -145,7 +147,7 @@ per-CLI renderer. Amended 2026-12-27 (decision D29): the bare document on stderr
 ## REQ-SEC-0004: `sc-error-cli` is a self-contained module outside the sc-runtime workspace
 
 **Status:** Active  
-**Version:** 1.1.0  
+**Version:** 1.2.0  
 **Created:** 2026-12-27  
 **Last Updated:** 2026-12-27  
 
@@ -155,9 +157,9 @@ Added 2026-12-27 (phase-m, architect decision D7; the module record [REQ-SEC-000
 
 **MUST statements:**
 
-- The `crates/sc-error-cli` folder MUST hold the requirement records of `sc-error-cli` in its own `crates/sc-error-cli/docs/` folder.
-- `sc-error-cli` 0.2.0 MUST be published to crates.io before every sc-runtime crate that depends on it is published.
-- The pull-request workflow `.github/workflows/sc-error-ext.yml` MUST run the tests of `sc-error-cli` with `crates/sc-error-cli` as the working directory.
+- The `crates/sc-error-cli` folder of the randlee/sc-error repository MUST hold the requirement records of `sc-error-cli` in its own `crates/sc-error-cli/docs/` folder.
+- `sc-error-cli` 0.2.1 MUST be published to crates.io before every sc-runtime crate that depends on it is published.
+- The pull-request CI of the randlee/sc-error repository MUST run the tests of `sc-error-cli` with `crates/sc-error-cli` as the working directory.
 
 **MUST NOT statements:**
 
@@ -167,14 +169,16 @@ Added 2026-12-27 (phase-m, architect decision D7; the module record [REQ-SEC-000
 
 Owner words, ANC-011: "Yes.  Use same version as sc-error 0.2.0". Architect decision D7: the extension modules are outside the sc-runtime workspace, so they are not in its shared-version release and can move to the sc-error repository with their records. crates.io rejects a crate whose dependency is not yet published, so this crate goes first. Amended 2026-12-27 (version 1.1.0, architect decision D33): the module is outside the sc-runtime workspace, so the workspace test run does not reach it; one pull-request workflow, `.github/workflows/sc-error-ext.yml`, runs each extension module's tests from its own folder, and this module's track owns its job in it.
 
+Amended 2026-12-27 (phase-m, decisions D62 and D60): the extension module takes the sc-error release version, 0.2.1, while its `sc-error` dependency floor stays `>=0.2.0`; the module is written in the randlee/sc-error repository, so its paths (`crates/sc-error-cli`) are in that repository and its tests run in that repository's pull-request CI, superseding the in-tree location of D7 and the `sc-error-ext.yml` workflow of D33.
+
 ### Success Criteria
 
 **Acceptance Criteria:**
 
 - [ ] `cargo metadata --manifest-path Cargo.toml` at the repository root lists no package from `crates/sc-error-cli`.
 - [ ] `crates/sc-error-cli/docs/requirements.md` exists and holds every `REQ-SEC` record.
-- [ ] The crates.io publish time of `sc-error-cli` 0.2.0 is earlier than that of every sc-runtime crate whose manifest depends on `sc-error-cli`.
-- [ ] `.github/workflows/sc-error-ext.yml` runs on `pull_request` and has a job step that runs `cargo test` with `working-directory: crates/sc-error-cli`, and that job passes on the pull request that adds it.
+- [ ] The crates.io publish time of `sc-error-cli` 0.2.1 is earlier than that of every sc-runtime crate whose manifest depends on `sc-error-cli`.
+- [ ] A randlee/sc-error workflow that runs on `pull_request` has a job step that runs `cargo test` with `working-directory: crates/sc-error-cli`, and that job passes on the pull request that adds it.
 
 ### Related Documents
 

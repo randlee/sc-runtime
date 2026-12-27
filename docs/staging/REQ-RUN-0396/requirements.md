@@ -1,7 +1,7 @@
 ## REQ-RUN-0396: The repository and its published crates are MIT licensed
 
 **Status:** Proposed
-**Version:** 0.4.0
+**Version:** 0.5.0
 **Created:** 2026-12-23
 **Last Updated:** 2026-12-27
 **Owner:** pyr
@@ -29,11 +29,13 @@ licence file is not decided.
 The owner decided on 2026-09-20 that this repository and every crate it
 publishes are MIT licensed.
 
+Amended 2026-12-27 (phase-m, decisions D62 and D60): the extension modules take the sc-error release version, 0.2.1 (their `sc-error` floor stays `>=0.2.0`), and are written and tested in the randlee/sc-error repository.
+
 ### Success Criteria
 
 1. Each `crates/<crate>/Cargo.toml` of a published runtime crate resolves
    `license` to `MIT` (directly or through `license.workspace = true`).
 2. The repository root `LICENSE` file is the MIT licence text.
-3. The `Cargo.toml` of `crates/sc-error-http`, `crates/sc-error-cli` and
+3. In the randlee/sc-error repository, the `Cargo.toml` of `crates/sc-error-http`, `crates/sc-error-cli` and
    `crates/sc-error-py`, and the `package.json` of `packages/sc-error-ts`, each
    set `license` to `MIT`.

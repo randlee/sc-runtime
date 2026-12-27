@@ -1,7 +1,7 @@
 ## REQ-RUN-0395: Each published crate is published separately in dependency order
 
 **Status:** Proposed
-**Version:** 0.5.0
+**Version:** 0.6.0
 **Created:** 2026-12-23
 **Last Updated:** 2026-12-27
 **Owner:** pyr
@@ -17,7 +17,7 @@ and optionally on the crates.io crate `pyo3` (ADR-RUN-0034).
 
 Amended 2026-12-27 (phase-m, architect decision D18): `sc-runtime-db-sqlite` stays unpublished ([REQ-RUN-0706](../REQ-RUN-0706/requirements.md)), so it is not a published runtime crate; the earlier phase-m list that named it is corrected. Version 0.4.0 also removes a duplicate header block. Amended 2026-12-27 (phase-m pass 2): a statement places each published runtime crate after every workspace crate it depends on.
 
-Amended 2026-12-27 (phase-m, architect decision D7, ANC-011): the extension modules `sc-error-http`, `sc-error-cli` and `sc-error-py` (crates.io) and `sc-error-ts` (npm package `@synaptic-canvas/sc-error`, D4) are not in the shared-version release and are not published by this record's commands. Each is published at 0.2.0 by its own release, before every package that depends on it, as [REQ-SEH-0006](../../sc-error-http/requirements.md), [REQ-SEC-0004](../../sc-error-cli/requirements.md), [REQ-SEP-0004](../../sc-error-py/requirements.md) and [REQ-SET-0004](../../sc-error-ts/requirements.md) require: `sc-error-http` before `sc-command`, `sc-error-py` before `sc-config-py` and `sc-script`, and `sc-error-ts` before `sc-runtime-ui`. `sc-error-cli` has no dependent among the sc-runtime packages; a generated `cli` crate resolves it from crates.io.
+Amended 2026-12-27 (phase-m, architect decision D7, ANC-011): the extension modules `sc-error-http`, `sc-error-cli` and `sc-error-py` (crates.io) and `sc-error-ts` (npm package `@synaptic-canvas/sc-error`, D4) are not in the shared-version release and are not published by this record's commands. Each is published at the sc-error release version, 0.2.1, by its own release, before every package that depends on it, as [REQ-SEH-0006](../../sc-error-http/requirements.md), [REQ-SEC-0004](../../sc-error-cli/requirements.md), [REQ-SEP-0004](../../sc-error-py/requirements.md) and [REQ-SET-0004](../../sc-error-ts/requirements.md) require: `sc-error-http` before `sc-command`, `sc-error-py` before `sc-config-py` and `sc-script`, and `sc-error-ts` before `sc-runtime-ui`. `sc-error-cli` has no dependent among the sc-runtime packages; a generated `cli` crate resolves it from crates.io.
 
 **MUST statements:**
 
@@ -31,6 +31,8 @@ Amended 2026-12-27 (phase-m, architect decision D7, ANC-011): the extension modu
 Publishing each crate on its own keeps the crates independent deliverables.
 crates.io rejects a crate whose dependency is not yet published, so a crate
 is published after the workspace crates it depends on. Amended 2026-12-24 (architect ruling, pyr): `sc-script` no longer depends on `sc-storage` or `sc-observability-types` (ADR-RUN-0034, REQ-RUN-0005), so `sc-storage` is removed from its publish order.
+
+Amended 2026-12-27 (phase-m, decisions D62 and D60): the extension modules take the sc-error release version, 0.2.1 (their `sc-error` floor stays `>=0.2.0`), and are written and tested in the randlee/sc-error repository.
 
 ### Success Criteria
 
