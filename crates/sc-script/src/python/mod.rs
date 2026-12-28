@@ -1,6 +1,6 @@
 //! Embedded Python calls run on a bounded pool. Timeout and cancellation end
 //! the caller's wait; Python continues on its pool thread until it returns.
-use crate::{Script, ScriptEndpoint, ScriptError};
+use crate::{Script, ScriptEndpoint, error};
 use pyo3::{
     prelude::*,
     types::{PyDict, PyModule},
@@ -25,7 +25,7 @@ struct Work {
     input: Value,
     objects: Py<PyDict>,
     slot: OwnedSemaphorePermit,
-    reply: oneshot::Sender<Result<Value, ScriptError>>,
+    reply: oneshot::Sender<Result<Value, sc_error::Error>>,
 }
 
 /// Runs trusted Python scripts on an application-sized pool of threads.
@@ -36,7 +36,7 @@ pub struct PythonRunner {
 
 impl PythonRunner {
     /// Creates a fixed pool. Connections are opened on the executing thread.
-    pub fn new(threads: NonZeroUsize, connect: Option<Py<PyAny>>) -> Result<Self, ScriptError> {
+    pub fn new(threads: NonZeroUsize, connect: Option<Py<PyAny>>) -> Result<Self, sc_error::Error> {
         if threads.get() > Semaphore::MAX_PERMITS {
             return Err(script_error("thread count exceeds the supported pool size"));
         }
@@ -58,7 +58,7 @@ impl PythonRunner {
                         execute_work(work, connect.as_deref());
                     }
                 })
-                .map_err(|error| script_error(error.to_string()))?;
+                .map_err(script_error)?;
         }
         Ok(Self {
             slots: Arc::new(Semaphore::new(threads.get())),
@@ -71,12 +71,12 @@ impl PythonRunner {
         ep: &ScriptEndpoint,
         input: Value,
         objects: Py<PyDict>,
-    ) -> Result<oneshot::Receiver<Result<Value, ScriptError>>, ScriptError> {
+    ) -> Result<oneshot::Receiver<Result<Value, sc_error::Error>>, sc_error::Error> {
         let slot = self
             .slots
             .clone()
             .try_acquire_owned()
-            .map_err(|_| ScriptError::Busy)?;
+            .map_err(|_| error::busy())?;
         let Script::Python(path) = &ep.script else {
             return Err(script_error("endpoint is not a Python script"));
         };
@@ -91,32 +91,34 @@ impl PythonRunner {
                 slot,
                 reply,
             })
-            .map_err(|_| ScriptError::ShutDown)?;
+            .map_err(|_| error::shut_down())?;
         Ok(receiver)
     }
 
     /// Calls a Python endpoint until completion, timeout, or cancellation.
+    /// Convert the returned error with [`sc_error_py::ScError::from`] to expose
+    /// its code and exception text to Python.
     pub async fn call(
         &self,
         ep: &ScriptEndpoint,
         input: Value,
         objects: Py<PyDict>,
         cancel: CancellationToken,
-    ) -> Result<Value, ScriptError> {
+    ) -> Result<Value, sc_error::Error> {
         let deadline = tokio::time::Instant::now().checked_add(ep.timeout);
         if deadline.is_some_and(|deadline| deadline <= tokio::time::Instant::now()) {
-            return Err(ScriptError::Timeout);
+            return Err(error::timeout());
         }
         let result = self.call_until(ep, input, objects, cancel, std::future::pending());
         match deadline {
             Some(deadline) => tokio::time::timeout_at(deadline, result)
                 .await
-                .map_err(|_| ScriptError::Timeout)?,
+                .map_err(|_| error::timeout())?,
             None => result.await,
         }
     }
 
-    /// Calls a Python endpoint, ending with [`ScriptError::Timeout`] when the
+    /// Calls a Python endpoint, ending with [`crate::ScriptError::Timeout`] when the
     /// deadline completes first; `call()` is `call_until` with the endpoint timeout.
     pub async fn call_until(
         &self,
@@ -125,31 +127,29 @@ impl PythonRunner {
         objects: Py<PyDict>,
         cancel: CancellationToken,
         deadline: impl Future<Output = ()>,
-    ) -> Result<Value, ScriptError> {
+    ) -> Result<Value, sc_error::Error> {
         let result = wait(self.submit(ep, input, objects)?, cancel);
         tokio::select! {
             biased;
             result = result => result,
-            () = deadline => Err(ScriptError::Timeout),
+            () = deadline => Err(error::timeout()),
         }
     }
 }
 
 async fn wait(
-    result: oneshot::Receiver<Result<Value, ScriptError>>,
+    result: oneshot::Receiver<Result<Value, sc_error::Error>>,
     cancel: CancellationToken,
-) -> Result<Value, ScriptError> {
+) -> Result<Value, sc_error::Error> {
     tokio::select! {
         biased;
-        () = cancel.cancelled() => Err(ScriptError::Cancelled),
-        result = result => result.map_err(|_| ScriptError::ShutDown)?,
+        () = cancel.cancelled() => Err(error::cancelled()),
+        result = result => result.map_err(|_| error::shut_down())?,
     }
 }
 
-fn script_error(message: impl Into<String>) -> ScriptError {
-    ScriptError::Script {
-        message: message.into(),
-    }
+fn script_error(message: impl std::fmt::Display) -> sc_error::Error {
+    error::script().with_message(message)
 }
 
 fn execute_work(work: Work, connect: Option<&Py<PyAny>>) {
@@ -161,24 +161,21 @@ fn execute_work(work: Work, connect: Option<&Py<PyAny>>) {
     let _ = work.reply.send(result);
 }
 
-fn run(work: &Work, connect: Option<&Py<PyAny>>) -> Result<Value, ScriptError> {
+fn run(work: &Work, connect: Option<&Py<PyAny>>) -> Result<Value, sc_error::Error> {
     if !work.input.is_object() {
         return Err(script_error("Python input must be a JSON object"));
     }
-    let source = std::fs::read_to_string(&work.path).map_err(|error| ScriptError::Source {
-        path: work.path.display().to_string(),
-        message: error.to_string(),
-    })?;
-    let source = CString::new(source).map_err(|error| script_error(error.to_string()))?;
-    let filename = CString::new(work.path.to_string_lossy().as_bytes())
-        .map_err(|error| script_error(error.to_string()))?;
+    let source = std::fs::read_to_string(&work.path)
+        .map_err(|error| error::source(work.path.display(), &error).with_source(error))?;
+    let source = CString::new(source).map_err(script_error)?;
+    let filename = CString::new(work.path.to_string_lossy().as_bytes()).map_err(script_error)?;
     let module_name = CString::new(format!(
         "_sc_script_{}_{}",
         std::process::id(),
         NEXT_MODULE.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
     ))
-    .map_err(|error| script_error(error.to_string()))?;
-    Python::attach(|py| -> Result<Value, ScriptError> {
+    .map_err(script_error)?;
+    Python::attach(|py| -> Result<Value, sc_error::Error> {
         let execute = || -> PyResult<String> {
             let module = PyModule::from_code(py, &source, &filename, &module_name)?;
             let json = PyModule::import(py, "json")?;
@@ -205,9 +202,13 @@ fn run(work: &Work, connect: Option<&Py<PyAny>>) -> Result<Value, ScriptError> {
                 .call_method1("pop", (module_name.to_string_lossy().as_ref(), py.None()))?;
             Ok(())
         });
-        let encoded = result.map_err(|error| script_error(error.to_string()))?;
-        cleanup.map_err(|error| script_error(error.to_string()))?;
-        serde_json::from_str(&encoded).map_err(|error| script_error(error.to_string()))
+        let exception = |error: PyErr| match error.value(py).str() {
+            Ok(text) => script_error(text.to_string_lossy()),
+            Err(_) => script_error(error),
+        };
+        let encoded = result.map_err(exception)?;
+        cleanup.map_err(exception)?;
+        serde_json::from_str(&encoded).map_err(script_error)
     })
 }
 

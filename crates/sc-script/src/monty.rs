@@ -1,8 +1,7 @@
 //! Monty calls using host functions registered by the application.
 
-use crate::{Script, ScriptEndpoint, ScriptError};
+use crate::{Script, ScriptEndpoint, error};
 use monty_invoke::{Env, Invoker, Job, MontyInvoker};
-use sc_error::Error;
 use serde_json::{Value, json};
 use std::future::Future;
 use std::time::Duration;
@@ -35,11 +34,11 @@ impl MontyRunner {
         ep: &ScriptEndpoint,
         input: Value,
         cancel: CancellationToken,
-    ) -> Result<Value, ScriptError> {
+    ) -> Result<Value, sc_error::Error> {
         self.calls
             .track_future(async {
                 if self.closed.is_cancelled() {
-                    return Err(ScriptError::ShutDown);
+                    return Err(error::shut_down());
                 }
                 self.run(ep, input, cancel).await
             })
@@ -58,23 +57,17 @@ impl MontyRunner {
         ep: &ScriptEndpoint,
         input: Value,
         caller: CancellationToken,
-    ) -> Result<Value, ScriptError> {
+    ) -> Result<Value, sc_error::Error> {
         let Script::Monty(path) = &ep.script else {
-            return Err(ScriptError::Script {
-                message: "MontyRunner requires a Monty endpoint".into(),
-            });
+            return Err(error::script().with_message("MontyRunner requires a Monty endpoint"));
         };
         let source_path = path.clone();
         let source_display = path.display().to_string();
         let source_read = async move {
             tokio::task::spawn_blocking(move || std::fs::read_to_string(source_path))
                 .await
-                .map_err(|error| error.to_string())
-                .and_then(|read| read.map_err(|error| error.to_string()))
-                .map_err(|message| ScriptError::Source {
-                    path: source_display,
-                    message,
-                })
+                .map_err(|err| error::source(&source_display, &err).with_source(err))?
+                .map_err(|err| error::source(source_display, &err).with_source(err))
         };
         self.run_with_source(ep, input, caller, source_read).await
     }
@@ -85,16 +78,16 @@ impl MontyRunner {
         input: Value,
         caller: CancellationToken,
         source_read: F,
-    ) -> Result<Value, ScriptError>
+    ) -> Result<Value, sc_error::Error>
     where
-        F: Future<Output = Result<String, ScriptError>> + Send,
+        F: Future<Output = Result<String, sc_error::Error>> + Send,
     {
         if caller.is_cancelled() {
-            return Err(ScriptError::Cancelled);
+            return Err(error::cancelled());
         }
         // Preserve sub-millisecond endpoint behavior before source reading.
         if ep.timeout < MIN_JOB_TIMEOUT {
-            return Err(ScriptError::Timeout);
+            return Err(error::timeout());
         }
         let timeout = ep.timeout.min(MAX_JOB_TIMEOUT);
         let deadline = Instant::now() + timeout;
@@ -106,17 +99,17 @@ impl MontyRunner {
             biased;
             () = caller.cancelled() => {
                 cancel.cancel();
-                return Err(ScriptError::Cancelled);
+                return Err(error::cancelled());
             },
-            () = self.closed.cancelled() => return Err(ScriptError::ShutDown),
+            () = self.closed.cancelled() => return Err(error::shut_down()),
             result = tokio::time::timeout_at(deadline, source_read) => match result {
                 Ok(source) => source?,
-                Err(_) => return Err(ScriptError::Timeout),
+                Err(_) => return Err(error::timeout()),
             },
         };
         let remaining = deadline.saturating_duration_since(Instant::now());
         if remaining < MIN_JOB_TIMEOUT {
-            return Err(ScriptError::Timeout);
+            return Err(error::timeout());
         }
         let job = Job {
             kind: self.invoker.kind(),
@@ -128,32 +121,13 @@ impl MontyRunner {
             .invoker
             .invoke_value(&job, &input, &env, cancel.clone());
         tokio::pin!(invocation);
-        let result = tokio::select! {
+        tokio::select! {
             biased;
             () = caller.cancelled() => {
                 cancel.cancel();
                 invocation.await
             },
             result = &mut invocation => result,
-        };
-        result.map_err(|error| {
-            if error.code() == monty_invoke::codes::CANCELLED && self.closed.is_cancelled() {
-                ScriptError::ShutDown
-            } else {
-                script_error(error)
-            }
-        })
-    }
-}
-
-fn script_error(error: Error) -> ScriptError {
-    if error.code() == monty_invoke::codes::TIMED_OUT {
-        ScriptError::Timeout
-    } else if error.code() == monty_invoke::codes::CANCELLED {
-        ScriptError::Cancelled
-    } else {
-        ScriptError::Script {
-            message: error.to_string(),
         }
     }
 }
@@ -192,7 +166,7 @@ mod deadline_tests {
                 Box::pin(async move {
                     let _dropped = Dropped(dropped);
                     let _ = started.send(deadline);
-                    std::future::pending::<Result<Value, Error>>().await
+                    std::future::pending::<Result<Value, sc_error::Error>>().await
                 })
             })
             .unwrap();
@@ -205,7 +179,7 @@ mod deadline_tests {
         let start = Instant::now();
         let source_read = async move {
             let _ = source_started.send(());
-            source_rx.await.map_err(|_| ScriptError::Cancelled)
+            source_rx.await.map_err(|_| error::cancelled())
         };
         let invocation =
             runner.run_with_source(&endpoint, json!({}), CancellationToken::new(), source_read);
@@ -224,7 +198,7 @@ mod deadline_tests {
         };
         assert_eq!(host_deadline, start + Duration::from_secs(30));
         tokio::time::advance(Duration::from_secs(10)).await;
-        assert!(matches!(invocation.await, Err(ScriptError::Timeout)));
+        assert!(matches!(invocation.await, Err(e) if e.code() == monty_invoke::codes::TIMED_OUT));
         assert!(dropped.load(Ordering::SeqCst));
     }
 
@@ -240,7 +214,7 @@ mod deadline_tests {
         .timeout(Duration::from_secs(30));
         let source_read = async move {
             let _ = source_started.send(());
-            source_rx.await.map_err(|_| ScriptError::Cancelled)
+            source_rx.await.map_err(|_| error::cancelled())
         };
         let invocation =
             runner.run_with_source(&endpoint, json!({}), CancellationToken::new(), source_read);
@@ -255,6 +229,8 @@ mod deadline_tests {
         )
         .await;
         source_tx.send("input".into()).unwrap();
-        assert!(matches!(invocation.await, Err(ScriptError::Timeout)));
+        assert!(
+            matches!(invocation.await, Err(e) if crate::ScriptError::of(&e) == Some(crate::ScriptError::Timeout {}))
+        );
     }
 }

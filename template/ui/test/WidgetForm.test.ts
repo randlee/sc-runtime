@@ -14,6 +14,18 @@ describe('WidgetForm', () => {
     expect(input).toEqual({ name: 'a' });
     expect(wrapper.get('[data-testid="widget"]').text()).toContain('w1 a');
   });
+  it('displays the failure message and recovery hints', async () => {
+    const client = fakeClient({ 'widget.create': () => ({
+      version: '1', ok: false, data: null,
+      error: { schema: 'sc-error/1', code: 'STORE.FAILED', class: 'UNAVAILABLE', severity: 'error',
+        message: 'store is unavailable', details: {}, hints: ['Check the connection'], cause: [] }
+    }) });
+    const wrapper = mount(WidgetForm, { props: { client } });
+    await wrapper.get('form').trigger('submit');
+    await flushPromises();
+    expect(wrapper.get('[data-testid="error"]').text()).toBe('store is unavailable');
+    expect(wrapper.get('[data-testid="hints"]').text()).toContain('Check the connection');
+  });
   it('displays failure envelopes', async () => {
     const client = fakeClient({});
     const wrapper = mount(WidgetForm, { props: { client } });

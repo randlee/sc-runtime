@@ -329,6 +329,7 @@ version = "0.0.0"
 dependencies = [
  "chrono",
  "rusqlite",
+ "sc-error",
  "sc-runtime-db-sqlite",
  "sc-storage",
  "serde_json",
@@ -407,18 +408,16 @@ checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
 
 [[package]]
 name = "sc-error"
-version = "0.2.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9c06760f33f722762b863c65ea5de99d268dded66d9c620b377633b13e349eac"
+version = "0.2.2"
+source = "git+https://github.com/randlee/sc-error?rev=34cb5b365290d15f14f3ce6de01484e1565631d1#34cb5b365290d15f14f3ce6de01484e1565631d1"
 dependencies = [
  "sc-error-macros",
 ]
 
 [[package]]
 name = "sc-error-macros"
-version = "0.2.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "762b3680f49c9e3bdc5ae08971a5465bcc31fe2046861d46dda64c1389ef3ac6"
+version = "0.2.2"
+source = "git+https://github.com/randlee/sc-error?rev=34cb5b365290d15f14f3ce6de01484e1565631d1#34cb5b365290d15f14f3ce6de01484e1565631d1"
 
 [[package]]
 name = "sc-lint-attributes"

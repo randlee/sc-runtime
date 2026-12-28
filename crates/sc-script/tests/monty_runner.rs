@@ -58,7 +58,7 @@ async fn call(
     runner: &MontyRunner,
     ep: &ScriptEndpoint,
     input: Value,
-) -> Result<Value, ScriptError> {
+) -> Result<Value, sc_error::Error> {
     tokio::time::timeout(HANG_GUARD, runner.call(ep, input, CancellationToken::new()))
         .await
         .expect("Monty call hung")
@@ -117,7 +117,7 @@ async fn pure_compute_loop_uses_the_invokers_controlled_timeout() {
     let source = Source::new("while True:\n    pass");
     assert!(matches!(
         call(&runner, &source.endpoint(), json!({})).await,
-        Err(ScriptError::Timeout)
+        Err(e) if e.code() == monty_invoke::codes::TIMED_OUT
     ));
 }
 
@@ -129,17 +129,28 @@ async fn missing_source_unknown_host_and_script_exception_are_typed() {
         .await
         .unwrap_err();
     assert!(
-        matches!(&error, ScriptError::Script { message } if message.contains("unregistered_cache")),
+        error.code().wire() == "INVOKE.INVALID_SPEC"
+            && error.message().contains("unregistered_cache"),
         "{error}"
     );
-    fs::write(&source.0, "1 / 0").unwrap();
-    assert!(matches!(
-        call(&runner, &source.endpoint(), json!({})).await,
-        Err(ScriptError::Script { .. })
-    ));
+    for expression in ["1 / 0", r#"raise ValueError("x")"#] {
+        fs::write(&source.0, expression).unwrap();
+        assert!(matches!(
+            call(&runner, &source.endpoint(), json!({})).await,
+            Err(e) if e.code().wire() == "INVOKE.PANICKED"
+        ));
+    }
     fs::remove_file(&source.0).unwrap();
+    let missing = call(&runner, &source.endpoint(), json!({}))
+        .await
+        .unwrap_err();
     assert!(
-        matches!(call(&runner, &source.endpoint(), json!({})).await, Err(ScriptError::Source { path, .. }) if path == source.0.display().to_string())
+        matches!(ScriptError::of(&missing), Some(ScriptError::Source { path, .. }) if path == source.0.display().to_string())
+    );
+    let cause = std::error::Error::source(&missing).unwrap();
+    assert_eq!(
+        cause.downcast_ref::<std::io::Error>().unwrap().kind(),
+        std::io::ErrorKind::NotFound
     );
 }
 
@@ -203,7 +214,7 @@ async fn already_cancelled_call_never_enters_the_host() {
     )
     .await
     .expect("pre-cancelled call hung");
-    assert!(matches!(result, Err(ScriptError::Cancelled)));
+    assert!(matches!(result, Err(e) if ScriptError::of(&e) == Some(ScriptError::Cancelled {})));
     assert_eq!(gate.calls.load(Ordering::SeqCst), 0);
 }
 
@@ -221,7 +232,7 @@ async fn caller_cancellation_drops_the_held_host_future() {
             entered = gate.entered.recv() => assert_eq!(entered, Some(())),
         }
         cancel.cancel();
-        assert!(matches!(invocation.await, Err(ScriptError::Cancelled)));
+        assert!(matches!(invocation.await, Err(e) if e.code() == monty_invoke::codes::CANCELLED));
     })
     .await
     .expect("cancellation test hung");
@@ -271,13 +282,13 @@ async fn shutdown_waits_for_host_drop_and_refuses_later_calls() {
             );
         };
         let ((), result) = tokio::join!(shutdown, invocation);
-        assert!(matches!(result, Err(ScriptError::ShutDown)));
+        assert!(matches!(result, Err(e) if e.code() == monty_invoke::codes::CANCELLED));
     })
     .await
     .expect("shutdown test hung");
     assert!(matches!(
         call(&runner, &endpoint, json!({})).await,
-        Err(ScriptError::ShutDown)
+        Err(e) if ScriptError::of(&e) == Some(ScriptError::ShutDown {})
     ));
 }
 
@@ -314,7 +325,7 @@ async fn timeout_above_invoker_cap_is_clamped() {
     let zero = source.endpoint().timeout(Duration::ZERO);
     assert!(matches!(
         call(&runner, &zero, json!(1)).await,
-        Err(ScriptError::Timeout)
+        Err(e) if ScriptError::of(&e) == Some(ScriptError::Timeout {})
     ));
     let too_long = source.endpoint().timeout(Duration::MAX);
     assert_eq!(call(&runner, &too_long, json!(1)).await.unwrap(), json!(1));

@@ -1,4 +1,37 @@
 pub mod sc_runtime_desktop
+pub mod sc_runtime_desktop::codes
+pub enum sc_runtime_desktop::codes::DesktopError<'a>
+pub sc_runtime_desktop::codes::DesktopError::HostFailed
+pub sc_runtime_desktop::codes::DesktopError::HostFailed::detail: &'a str
+pub sc_runtime_desktop::codes::DesktopError::OutcomeUnknown
+impl<'a> sc_runtime_desktop::codes::DesktopError<'a>
+pub const fn sc_runtime_desktop::codes::DesktopError<'a>::code(&self) -> sc_error::row::Code
+pub fn sc_runtime_desktop::codes::DesktopError<'a>::of(&'a sc_error::error::Error) -> core::option::Option<Self>
+impl<'a> core::convert::From<sc_runtime_desktop::codes::DesktopError<'a>> for sc_error::error::Error
+pub fn sc_error::error::Error::from(sc_runtime_desktop::codes::DesktopError<'a>) -> Self
+impl<'a> core::error::Error for sc_runtime_desktop::codes::DesktopError<'a>
+impl<'a> core::fmt::Display for sc_runtime_desktop::codes::DesktopError<'a>
+pub fn sc_runtime_desktop::codes::DesktopError<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub const sc_runtime_desktop::codes::ALL: &[sc_error::row::Code]
+pub const sc_runtime_desktop::codes::CATALOG: sc_error::macros::Catalog
+pub const sc_runtime_desktop::codes::CLASSES: &[sc_error::row::Class]
+pub const sc_runtime_desktop::codes::HOST_FAILED: sc_error::row::Code
+pub const sc_runtime_desktop::codes::OUTCOME_UNKNOWN: sc_error::row::Code
+pub const sc_runtime_desktop::codes::UNAVAILABLE: sc_error::row::Class
+pub fn sc_runtime_desktop::codes::host_failed(impl core::fmt::Display) -> sc_error::error::Error
+pub fn sc_runtime_desktop::codes::outcome_unknown() -> sc_error::error::Error
+pub enum sc_runtime_desktop::DesktopError<'a>
+pub sc_runtime_desktop::DesktopError::HostFailed
+pub sc_runtime_desktop::DesktopError::HostFailed::detail: &'a str
+pub sc_runtime_desktop::DesktopError::OutcomeUnknown
+impl<'a> sc_runtime_desktop::codes::DesktopError<'a>
+pub const fn sc_runtime_desktop::codes::DesktopError<'a>::code(&self) -> sc_error::row::Code
+pub fn sc_runtime_desktop::codes::DesktopError<'a>::of(&'a sc_error::error::Error) -> core::option::Option<Self>
+impl<'a> core::convert::From<sc_runtime_desktop::codes::DesktopError<'a>> for sc_error::error::Error
+pub fn sc_error::error::Error::from(sc_runtime_desktop::codes::DesktopError<'a>) -> Self
+impl<'a> core::error::Error for sc_runtime_desktop::codes::DesktopError<'a>
+impl<'a> core::fmt::Display for sc_runtime_desktop::codes::DesktopError<'a>
+pub fn sc_runtime_desktop::codes::DesktopError<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct sc_runtime_desktop::Bridge
 impl sc_runtime_desktop::Bridge
 pub async fn sc_runtime_desktop::Bridge::attach_or_host<H, Fut>(sc_transport::endpoint::Endpoint, H) -> core::result::Result<Self, sc_error::error::Error> where H: core::ops::function::FnOnce(tokio_util::sync::cancellation_token::CancellationToken, alloc::boxed::Box<(dyn core::ops::function::FnOnce(sc_transport::endpoint::Endpoint) + core::marker::Send)>) -> Fut, Fut: core::future::future::Future<Output = core::result::Result<(), sc_error::error::Error>> + core::marker::Send + 'static

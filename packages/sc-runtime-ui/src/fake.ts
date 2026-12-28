@@ -14,7 +14,7 @@ export function fakeClient(
       const handler = handlers[op];
       if (!handler)
         return failure(
-          "not_found",
+          "NOT_FOUND",
           "CLIENT.UNKNOWN_OP",
           `no handler for ${op}`,
         );

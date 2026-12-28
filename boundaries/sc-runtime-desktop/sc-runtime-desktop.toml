@@ -4,8 +4,8 @@ owner_crate_path = "sc_runtime_desktop"
 name = "sc-runtime-desktop"
 
 [public]
-facade = "Bridge, plugin"
-notes = "Bridge::{attach_or_host, call, shutdown} and the Tauri plugin `sc` with the one command `call`. Errors are sc_command::OpError. The crate has no edge to sc-runtime: the application supplies the hosting closure. Allowed dependents are generated projects outside this workspace."
+facade = "Bridge, plugin, codes, DesktopError"
+notes = "Bridge::{attach_or_host, call, shutdown} and the Tauri plugin `sc` with the one command `call`. Errors are sc_error::Error; desktop-owned codes are exposed through DesktopError. The crate has no edge to sc-runtime: the application supplies the hosting closure. Allowed dependents are generated projects outside this workspace."
 
 [implementation]
 type = "library"

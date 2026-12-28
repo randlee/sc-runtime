@@ -15,11 +15,14 @@ const unreachable = {
   ok: false,
   data: null,
   error: {
-    kind: "unavailable",
+    schema: "sc-error/1",
+    class: "UNAVAILABLE",
+    severity: "error",
     code: "CLIENT.UNREACHABLE",
     message: "offline",
-    details: null,
-    suggested_action: null,
+    details: {},
+    hints: [],
+    cause: [],
   },
 } as const;
 const toolError = {
@@ -27,11 +30,14 @@ const toolError = {
   ok: false,
   data: null,
   error: {
-    kind: "internal",
+    schema: "sc-error/1",
+    class: "INTERNAL",
+    severity: "error",
     code: "CLIENT.TOOL_ERROR",
     message: "Tool returned no envelope",
-    details: null,
-    suggested_action: null,
+    details: {},
+    hints: [],
+    cause: [],
   },
 } as const;
 
@@ -54,11 +60,14 @@ describe("mcpClient", () => {
       throw { code: -32602, message: "invalid params" };
     });
     expect((await client.call("x", {})).error).toEqual({
-      kind: "invalid_input",
+      schema: "sc-error/1",
+      class: "INVALID_INPUT",
+      severity: "error",
       code: "INPUT.INVALID",
       message: "invalid params",
-      details: null,
-      suggested_action: null,
+      details: {},
+      hints: [],
+      cause: [],
     });
   });
   it("reads invalid params without stringifying the error object", async () => {
@@ -69,7 +78,9 @@ describe("mcpClient", () => {
       });
     });
     expect((await client.call("x", {})).error).toMatchObject({
-      kind: "invalid_input",
+      schema: "sc-error/1",
+      class: "INVALID_INPUT",
+      severity: "error",
       code: "INPUT.INVALID",
       message: "invalid params",
     });

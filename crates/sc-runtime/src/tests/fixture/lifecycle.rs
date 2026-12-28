@@ -25,8 +25,8 @@ async fn cleanup_blocks_restart(startup_error: bool) {
                 });
                 worker_tx.send(worker).expect("worker owner");
                 if startup_error {
-                    Err(RuntimeError::stores_failed(
-                        "STORE.OPEN",
+                    Err(crate::tests::store_errors::make(
+                        crate::tests::store_errors::OPEN,
                         "failed",
                         "retry",
                         None,
@@ -76,7 +76,9 @@ async fn cleanup_blocks_restart(startup_error: bool) {
         .with_control(RunControl::detached())
         .run();
     let result = hexide_testing::await_guarded(second, &"contender bound").await;
-    assert!(matches!(result, Err(ref error) if error.kind() == crate::RuntimeErrorKind::LockHeld));
+    assert!(
+        matches!(result, Err(ref error) if matches!(crate::RuntimeError::of(error), Some(crate::RuntimeError::LockHeld { .. })))
+    );
     assert!(
         !opened.load(Ordering::SeqCst),
         "replacement cannot start its worker while old worker drains"
@@ -198,7 +200,7 @@ fn spawn_run(
     token: tokio_util::sync::CancellationToken,
     replacement: Option<tokio_util::sync::CancellationToken>,
 ) -> (
-    tokio::task::JoinHandle<Result<(), RuntimeError>>,
+    tokio::task::JoinHandle<Result<(), sc_error::Error>>,
     oneshot::Receiver<sc_transport::Endpoint>,
 ) {
     let (bound, ready) = oneshot::channel();
@@ -319,6 +321,9 @@ async fn on_bound_not_called_when_lock_held() {
         )
         .await
         .unwrap_err();
-    assert_eq!(error.kind(), crate::RuntimeErrorKind::LockHeld);
+    assert!(matches!(
+        crate::RuntimeError::of(&error),
+        Some(crate::RuntimeError::LockHeld { .. })
+    ));
     assert!(!bound.load(Ordering::SeqCst));
 }

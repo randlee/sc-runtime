@@ -16,6 +16,7 @@ fn nested_document() -> Value {
         std::io::Error::other("disk gone"),
     );
     let outer = Error::internal("outer")
+        .with_field("context", "detail")
         .with_source(inner)
         .with_hint("retry");
     let doc = ErrorDocument::from(&outer);
@@ -40,6 +41,10 @@ fn openapi_component_refs_itself_and_is_byte_identical_across_runs() {
     assert_eq!(
         schemas.keys().map(String::as_str).collect::<Vec<_>>(),
         ["Envelope", "EnvelopeFailure", "EnvelopeSuccess", "ScError"]
+    );
+    assert_eq!(
+        schemas["ScError"]["properties"]["details"]["additionalProperties"],
+        true
     );
     assert_eq!(
         schemas["EnvelopeFailure"]["properties"]["error"]["$ref"],

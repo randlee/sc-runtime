@@ -19,8 +19,6 @@ pub mod codes {
             => NOT_FOUND, Error, "{cause}", "create the row, then delete the returned id";
         ROW_UNKNOWN_TABLE(cause) wire "ROW.UNKNOWN_TABLE"
             => NOT_FOUND, Error, "{cause}", "delete a row from widgets";
-        SCRIPT_FAILED(cause) wire "SCRIPT.FAILED"
-            => INTERNAL, Error, "{cause}", "check the script source and application objects";
         STORE_QUERY(cause) wire "STORE.QUERY"
             => INTERNAL, Error, "{cause}", "check the database path, permissions, and free disk; a pool acquire timeout means the store is saturated";
         STORE_CONNECTION(cause) wire "STORE.CONNECTION"

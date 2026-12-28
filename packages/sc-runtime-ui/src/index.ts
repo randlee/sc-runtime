@@ -1,4 +1,4 @@
-export type { Envelope, OpError, AppClient } from "./client.js";
+export type { Envelope, ScError, AppClient } from "./client.js";
 export { httpClient } from "./http.js";
 export { tauriClient } from "./tauri.js";
 export type { Invoke } from "./tauri.js";

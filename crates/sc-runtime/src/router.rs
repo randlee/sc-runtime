@@ -5,8 +5,8 @@
 //! `GET /ready`. That path is left unreserved, and `/health` stays liveness.
 
 use crate::constants::{
-    CODE_DRAIN_TIMEOUT, CODE_REQUEST_TIMEOUT, DRAIN_TIMEOUT_BODY, DRAIN_TIMEOUT_RECOVERY, HEALTH,
-    MCP, METRICS, OPENAPI, REQUEST_ID, REQUEST_TIMEOUT_BODY, REQUEST_TIMEOUT_RECOVERY,
+    DRAIN_TIMEOUT_BODY, DRAIN_TIMEOUT_RECOVERY, HEALTH, MCP, METRICS, OPENAPI, REQUEST_ID,
+    REQUEST_TIMEOUT_BODY, REQUEST_TIMEOUT_RECOVERY,
 };
 use std::error::Error as _;
 use std::future::Future;
@@ -37,23 +37,6 @@ use utoipa_axum::router::OpenApiRouter;
 
 use crate::config::host_authority;
 use crate::error::RuntimeError;
-
-mod compatibility_codes {
-    sc_error::error_codes! {
-        classes {
-            INVALID_INPUT = "The request or input is invalid; correct it before retrying.",
-            UNAVAILABLE = "A dependency or resource is unavailable or timed out; retrying later may succeed.",
-        }
-        pub enum RuntimeHttpError;
-
-        HOST_REJECTED wire "RUNTIME.HOST_REJECTED"
-            => INVALID_INPUT, Error, "Host is not allowed", "Correct the request Host header.";
-        REQUEST_TIMEOUT wire "RUNTIME.REQUEST_TIMEOUT"
-            => UNAVAILABLE, Error, "the handler exceeded its time limit", "";
-        DRAIN_TIMEOUT wire "RUNTIME.DRAIN_TIMEOUT"
-            => UNAVAILABLE, Error, "shutdown finished waiting for this request", "";
-    }
-}
 
 pub(crate) fn has_media_type(headers: &HeaderMap, expected: &str) -> bool {
     headers
@@ -136,16 +119,16 @@ struct DeadlineCode {
 }
 
 const REQUEST_DEADLINE: DeadlineCode = DeadlineCode {
-    code: CODE_REQUEST_TIMEOUT,
+    code: crate::codes::REQUEST_TIMEOUT.wire(),
     message: REQUEST_TIMEOUT_BODY,
     recovery: REQUEST_TIMEOUT_RECOVERY,
-    error: compatibility_codes::request_timeout,
+    error: crate::codes::request_timeout,
 };
 const DRAIN_DEADLINE: DeadlineCode = DeadlineCode {
-    code: CODE_DRAIN_TIMEOUT,
+    code: crate::codes::DRAIN_TIMEOUT.wire(),
     message: DRAIN_TIMEOUT_BODY,
     recovery: DRAIN_TIMEOUT_RECOVERY,
-    error: compatibility_codes::drain_timeout,
+    error: crate::codes::drain_timeout,
 };
 
 /// Test-only expiry input: real-I/O tests retain production cancellation and cleanup.
@@ -266,13 +249,13 @@ pub(crate) fn with_request_tracking(
 ///
 /// # Errors
 ///
-/// Returns [`crate::RuntimeErrorKind::RouteConflict`] when the project router already
+/// Returns [`crate::RuntimeError::RouteConflict`] when the project router already
 /// defines a reserved path, so axum does not panic on the later `route`.
 pub(crate) fn with_runtime_routes(
     openapi: OpenApiRouter,
     check_mcp: bool,
     drain: &CancellationToken,
-) -> Result<axum::Router, RuntimeError> {
+) -> Result<axum::Router, sc_error::Error> {
     let (router, mut api) = openapi.split_for_parts();
     let router = if router.has_routes() {
         router.route_layer(axum::middleware::from_fn(invalid_input_envelopes))
@@ -454,14 +437,14 @@ pub(crate) fn with_host_check(router: axum::Router, allowed: Vec<Authority>) -> 
                 if accepted {
                     next.run(request).await
                 } else {
-                    Envelope::<()>::from(Err(compatibility_codes::host_rejected())).into_response()
+                    Envelope::<()>::from(Err(crate::codes::host_rejected())).into_response()
                 }
             }
         },
     ))
 }
 
-fn route_conflict_or_resume(path: &str, payload: Box<dyn std::any::Any + Send>) -> RuntimeError {
+fn route_conflict_or_resume(path: &str, payload: Box<dyn std::any::Any + Send>) -> sc_error::Error {
     let message = payload
         .downcast_ref::<String>()
         .map(String::as_str)
@@ -588,9 +571,7 @@ async fn drain_handler(
 
 /// Failure envelope whose status comes from the shared error class table.
 fn deadline_response(row: DeadlineCode) -> Response {
-    let error = (row.error)()
-        .with_message(row.message)
-        .with_hint(row.recovery);
+    let error = (row.error)();
     let mut response = Envelope::<()>::from(Err(error)).into_response();
     response.extensions_mut().insert(row);
     response
@@ -644,7 +625,7 @@ mod tests {
     fn shared_class_descriptions_match_command() {
         let conflicts = sc_error::conflicting_classes(&[
             command_codes::CATALOG,
-            compatibility_codes::CATALOG,
+            crate::codes::CATALOG,
             sc_transport::codes::CATALOG,
         ]);
         assert!(conflicts.is_empty(), "conflicting classes: {conflicts:?}");
@@ -696,8 +677,11 @@ mod tests {
             "Invalid route /x: Insertion failed due to conflict with previously registered route: /y",
         ] {
             let error = route_conflict_or_resume(HEALTH, Box::new(message));
-            assert_eq!(error.code(), "RUNTIME.ROUTE_CONFLICT");
-            assert_eq!(error.cause(), Some(HEALTH));
+            assert_eq!(error.code().wire(), "RUNTIME.ROUTE_CONFLICT");
+            assert_eq!(
+                RuntimeError::of(&error),
+                Some(RuntimeError::RouteConflict { path: HEALTH })
+            );
         }
         let panic = std::panic::catch_unwind(|| route_conflict_or_resume(HEALTH, Box::new(42_u32)))
             .unwrap_err();
@@ -736,7 +720,7 @@ mod tests {
             &tokio_util::sync::CancellationToken::new(),
         )
         .expect_err("reserved");
-        assert_eq!(error.code(), "RUNTIME.ROUTE_CONFLICT");
+        assert_eq!(error.code().wire(), "RUNTIME.ROUTE_CONFLICT");
     }
 
     #[test]
@@ -754,7 +738,7 @@ mod tests {
             let error =
                 with_runtime_routes(router, true, &tokio_util::sync::CancellationToken::new())
                     .expect_err("reserved path");
-            assert_eq!(error.code(), "RUNTIME.ROUTE_CONFLICT", "{path}");
+            assert_eq!(error.code().wire(), "RUNTIME.ROUTE_CONFLICT", "{path}");
         }
     }
 
@@ -800,7 +784,7 @@ mod tests {
         assert_unavailable_envelope(
             &status,
             &body,
-            CODE_REQUEST_TIMEOUT,
+            crate::codes::REQUEST_TIMEOUT.wire(),
             REQUEST_TIMEOUT_BODY,
             REQUEST_TIMEOUT_RECOVERY,
         );
@@ -842,7 +826,7 @@ mod tests {
         assert_unavailable_envelope(
             &status,
             &body,
-            CODE_DRAIN_TIMEOUT,
+            crate::codes::DRAIN_TIMEOUT.wire(),
             DRAIN_TIMEOUT_BODY,
             DRAIN_TIMEOUT_RECOVERY,
         );
@@ -878,7 +862,7 @@ mod tests {
         assert_unavailable_envelope(
             &status,
             &body,
-            CODE_REQUEST_TIMEOUT,
+            crate::codes::REQUEST_TIMEOUT.wire(),
             REQUEST_TIMEOUT_BODY,
             REQUEST_TIMEOUT_RECOVERY,
         );
@@ -905,7 +889,7 @@ mod tests {
         let openapi = OpenApiRouter::new().route(HEALTH, get(|| async { "nope" }));
         let err = with_runtime_routes(openapi, false, &tokio_util::sync::CancellationToken::new())
             .expect_err("overlap");
-        assert_eq!(err.code(), "RUNTIME.ROUTE_CONFLICT");
+        assert_eq!(err.code().wire(), "RUNTIME.ROUTE_CONFLICT");
     }
 
     #[tokio::test]

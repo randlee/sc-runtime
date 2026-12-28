@@ -14,9 +14,9 @@ pub(crate) struct InstanceLock {
 /// Creates the instance root when it is missing and try-locks `daemon.lock`.
 ///
 /// Called only from startup, before the stores closure. A file at `root` is
-/// [`crate::RuntimeErrorKind::InstanceFailed`]. Lock contention is
-/// [`crate::RuntimeErrorKind::LockHeld`] and does not wait.
-pub(crate) fn acquire(root: &Path) -> Result<InstanceLock, RuntimeError> {
+/// [`crate::RuntimeError::InstanceFailed`]. Lock contention is
+/// [`crate::RuntimeError::LockHeld`] and does not wait.
+pub(crate) fn acquire(root: &Path) -> Result<InstanceLock, sc_error::Error> {
     std::fs::create_dir_all(root)
         .map_err(|error| RuntimeError::instance_failed_at("create instance root", root, error))?;
     let path = root.join(LOCK_FILE);
@@ -51,7 +51,7 @@ mod tests {
             Ok(_) => panic!("directory cannot be a lock file"),
             Err(error) => error,
         };
-        let cause = error.cause().expect("cause");
+        let cause = error.to_json();
         assert!(cause.contains("open instance lock"));
         assert!(cause.contains(&path.display().to_string()));
         assert!(

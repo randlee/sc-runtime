@@ -3,28 +3,35 @@ pub use sc_script::pyo3
 pub mod sc_script::monty
 pub struct sc_script::monty::MontyRunner
 impl sc_script::monty::MontyRunner
-pub async fn sc_script::monty::MontyRunner::call(&self, &sc_script::ScriptEndpoint, serde_json::value::Value, tokio_util::sync::cancellation_token::CancellationToken) -> core::result::Result<serde_json::value::Value, sc_script::ScriptError>
+pub async fn sc_script::monty::MontyRunner::call(&self, &sc_script::ScriptEndpoint, serde_json::value::Value, tokio_util::sync::cancellation_token::CancellationToken) -> core::result::Result<serde_json::value::Value, sc_error::error::Error>
 pub fn sc_script::monty::MontyRunner::new(monty_invoke::MontyInvoker) -> Self
 pub async fn sc_script::monty::MontyRunner::shutdown(&self)
 pub mod sc_script::python
 pub struct sc_script::python::PythonRunner
 impl sc_script::python::PythonRunner
-pub async fn sc_script::python::PythonRunner::call(&self, &sc_script::ScriptEndpoint, serde_json::value::Value, pyo3::instance::Py<pyo3::types::dict::PyDict>, tokio_util::sync::cancellation_token::CancellationToken) -> core::result::Result<serde_json::value::Value, sc_script::ScriptError>
-pub async fn sc_script::python::PythonRunner::call_until(&self, &sc_script::ScriptEndpoint, serde_json::value::Value, pyo3::instance::Py<pyo3::types::dict::PyDict>, tokio_util::sync::cancellation_token::CancellationToken, impl core::future::future::Future<Output = ()>) -> core::result::Result<serde_json::value::Value, sc_script::ScriptError>
-pub fn sc_script::python::PythonRunner::new(core::num::nonzero::NonZeroUsize, core::option::Option<pyo3::instance::Py<pyo3::types::any::PyAny>>) -> core::result::Result<Self, sc_script::ScriptError>
+pub async fn sc_script::python::PythonRunner::call(&self, &sc_script::ScriptEndpoint, serde_json::value::Value, pyo3::instance::Py<pyo3::types::dict::PyDict>, tokio_util::sync::cancellation_token::CancellationToken) -> core::result::Result<serde_json::value::Value, sc_error::error::Error>
+pub async fn sc_script::python::PythonRunner::call_until(&self, &sc_script::ScriptEndpoint, serde_json::value::Value, pyo3::instance::Py<pyo3::types::dict::PyDict>, tokio_util::sync::cancellation_token::CancellationToken, impl core::future::future::Future<Output = ()>) -> core::result::Result<serde_json::value::Value, sc_error::error::Error>
+pub fn sc_script::python::PythonRunner::new(core::num::nonzero::NonZeroUsize, core::option::Option<pyo3::instance::Py<pyo3::types::any::PyAny>>) -> core::result::Result<Self, sc_error::error::Error>
 #[non_exhaustive] pub enum sc_script::Script
 pub sc_script::Script::Monty(std::path::PathBuf)
 pub sc_script::Script::Python(std::path::PathBuf)
-#[non_exhaustive] pub enum sc_script::ScriptError
+#[non_exhaustive] pub enum sc_script::ScriptError<'a>
 pub sc_script::ScriptError::Busy
 pub sc_script::ScriptError::Cancelled
 pub sc_script::ScriptError::Script
-pub sc_script::ScriptError::Script::message: alloc::string::String
 pub sc_script::ScriptError::ShutDown
 pub sc_script::ScriptError::Source
-pub sc_script::ScriptError::Source::message: alloc::string::String
-pub sc_script::ScriptError::Source::path: alloc::string::String
+pub sc_script::ScriptError::Source::message: &'a str
+pub sc_script::ScriptError::Source::path: &'a str
 pub sc_script::ScriptError::Timeout
+impl<'a> sc_script::ScriptError<'a>
+pub const fn sc_script::ScriptError<'a>::code(&self) -> sc_error::row::Code
+pub fn sc_script::ScriptError<'a>::of(&'a sc_error::error::Error) -> core::option::Option<Self>
+impl<'a> core::convert::From<sc_script::ScriptError<'a>> for sc_error::error::Error
+pub fn sc_error::error::Error::from(sc_script::ScriptError<'a>) -> Self
+impl<'a> core::error::Error for sc_script::ScriptError<'a>
+impl<'a> core::fmt::Display for sc_script::ScriptError<'a>
+pub fn sc_script::ScriptError<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct sc_script::ScriptEndpoint
 pub sc_script::ScriptEndpoint::access: sc_command::access::AccessMode
 pub sc_script::ScriptEndpoint::name: sc_command::op_name::OpName
