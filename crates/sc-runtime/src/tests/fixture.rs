@@ -256,10 +256,11 @@ async fn file_instance_root_is_not_lock_held() {
     let source = std::error::Error::source(&err).expect("instance I/O source");
     let io = source.downcast_ref::<std::io::Error>().expect("OS error");
     assert!(io.raw_os_error().is_some());
-    let cause = err.to_json();
-    assert!(cause.contains("create instance root"));
-    assert!(cause.contains(&file.display().to_string()));
-    assert!(cause.contains(&io.to_string()));
+    let document: serde_json::Value = serde_json::from_str(&err.to_json()).expect("error document");
+    assert_eq!(document["details"]["operation"], "create instance root");
+    assert_eq!(document["details"]["path"], file.display().to_string());
+    assert_eq!(document["cause"][0]["message"], io.to_string());
+    assert_eq!(document["cause"][0]["os_error"], io.raw_os_error().unwrap());
     assert!(!*called.lock().expect("flag"));
 }
 
