@@ -70,8 +70,8 @@ Amended 2026-12-27 (phase-m, architect decision D78): release target 0.2.2.
 
 **External References:**
 
-- [ANC-010](../plans/phase-m/anchors.json)
-- [ANC-011](../plans/phase-m/anchors.json)
+- [ANC-010](https://github.com/randlee/sc-runtime/blob/develop/docs/plans/phase-m/anchors.json)
+- [ANC-011](https://github.com/randlee/sc-runtime/blob/develop/docs/plans/phase-m/anchors.json)
 
 ---
 
@@ -110,7 +110,7 @@ usage, 1 for failure. Success is exit code 0 and is not this crate's concern.
 
 **External References:**
 
-- [ANC-010](../plans/phase-m/anchors.json)
+- [ANC-010](https://github.com/randlee/sc-runtime/blob/develop/docs/plans/phase-m/anchors.json)
 
 ---
 
@@ -146,7 +146,7 @@ per-CLI renderer. Amended 2026-12-27 (decision D29): the bare document on stderr
 
 **External References:**
 
-- [ANC-010](../plans/phase-m/anchors.json)
+- [ANC-010](https://github.com/randlee/sc-runtime/blob/develop/docs/plans/phase-m/anchors.json)
 
 ## REQ-SEC-0004: `sc-error-cli` is a self-contained module outside the sc-runtime workspace
 
@@ -194,8 +194,8 @@ Amended 2026-12-27 (phase-m, architect decision D78): release target 0.2.2.
 
 **External References:**
 
-- [ANC-010](../plans/phase-m/anchors.json)
-- [ANC-011](../plans/phase-m/anchors.json)
+- [ANC-010](https://github.com/randlee/sc-runtime/blob/develop/docs/plans/phase-m/anchors.json)
+- [ANC-011](https://github.com/randlee/sc-runtime/blob/develop/docs/plans/phase-m/anchors.json)
 
 ---
 
