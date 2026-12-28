@@ -19,7 +19,7 @@ default = []
 test-util = ["dep:hexide-testing", "dep:tempfile", "sc-transport/test-hooks"]
 
 [dependencies]
-sc-error = ">=0.2.2"
+sc-error = ">=0.2.3"
 sc-observability-types.workspace = true
 sc-transport = { workspace = true, features = ["server"] }
 sc-command = { workspace = true, features = ["server"] }

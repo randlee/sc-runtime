@@ -21,7 +21,7 @@ sync = ["sc-storage/sync"]
 test-util = ["dep:hexide-testing"]
 
 [dependencies]
-sc-error = ">=0.2.2"
+sc-error = ">=0.2.3"
 hexide-testing = { workspace = true, optional = true }
 async-trait = { version = "0.1.89", optional = true }
 futures = { version = "0.3.31", optional = true }
