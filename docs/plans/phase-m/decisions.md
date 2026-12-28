@@ -187,3 +187,11 @@ REQ-SEP-0001 said `serde_json` `>=1`, which admits an untested serde_json 2. The
 ## D86 — sc-runtime-desktop public codes (.87 F2)
 
 Same rule as D83 item 3: `sc_runtime_desktop::codes` stays public so consumers can match `DESKTOP.*` errors with `Error::is`; the root re-export `pub use codes::DesktopError` is dropped (no consumer). The two statements go in a new record REQ-DSK-0007 (REQ-DSK-0002 is at the four-statement limit); REQ-DSK-0002 only links to it.
+
+## D87 — sc-script codes (.88 F1/F2/F3/F4/F8), with hex-arch-1
+
+1. F2: the Monty runner's own timeout and cancel paths (before and around the invocation) return `monty_invoke::codes::TIMED_OUT` / `CANCELLED`, so one Monty condition has one code. SCRIPT.TIMEOUT and SCRIPT.CANCELLED are Python-runner codes only.
+2. F1: REQ-SCR-0019 gains rows for SCRIPT.CANCELLED (Python call cancelled, UNAVAILABLE) and SCRIPT.SOURCE (script file cannot be loaded, both runners).
+3. F4: SCRIPT.SOURCE takes sc-error's standard class `IO` (redeclared), not UNAVAILABLE.
+4. F3: a new code SCRIPT.INVALID_INPUT, standard class `ARGUMENT`, for caller and configuration errors: input not a JSON object, endpoint of the wrong kind, thread count over the limit. SCRIPT.FAILED (INTERNAL) keeps the script's own failures: exception raised, non-JSON output, NUL byte in source, thread spawn failure; its "used when" is widened to say so.
+5. F8: REQ-SCR-0014 states that a Monty call in flight when `shutdown()` is called ends with INVOKE.CANCELLED, and calls made after it with SCRIPT.SHUT_DOWN. README says the same.
