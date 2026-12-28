@@ -312,19 +312,17 @@ impl<S: Writer<Schedule> + Transactional + 'static> Cron<S> {
         };
         let result = future.await;
         let when = self.clock.now();
-        let error = result
+        let error_json = result
             .as_ref()
             .err()
-            .map(|error| {
-                serde_json::from_str(&sc_invoke::bound_error(error.clone()).to_json())
-                    .map_err(codec_error)
-            })
-            .transpose()?;
+            .map(|error| sc_invoke::bound_error(error.clone()).to_json());
         let written = self
             .storage
             .transaction(|tx| {
-                let error = error.clone();
+                // Handle codec errors with write failures so the run still reaches on_result.
+                let error = error_json.as_deref().map(serde_json::from_str).transpose();
                 Box::pin(async move {
+                    let error = error.map_err(codec_error)?;
                     if let Some(mut current) = tx
                         .get::<Schedule>(&[StorageValue::Integer(row.id.0)])
                         .await?
