@@ -43,3 +43,5 @@ Amended 2026-12-27 (phase-m, decisions D62 and D60): the extension modules take 
 Amended 2026-12-27 (phase-m, version 0.6.0, decision D65: in-repo lockstep dependency on `sc-error` 0.2.1).
 
 Amended 2026-12-27 (phase-m, architect decision D78): the sc-error release version is 0.2.2, superseding 0.2.1 above; inside randlee/sc-error the workspace lockstep version is 0.2.2, and sc-runtime crates require `sc-error` `>=0.2.2`.
+
+Amended 2026-12-28 (phase-m, decision D95): the sc-error release version is 0.2.3, superseding 0.2.2 above; inside randlee/sc-error the crates require each other at `=0.2.3`, and sc-runtime crates require `sc-error` `>=0.2.3`.

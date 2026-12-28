@@ -29,7 +29,7 @@ sc-runtime, so its ownership can move to the sc-error repository later.
 
 ---
 
-## REQ-SEC-0001: Self-contained crate published as `sc-error-cli` 0.2.2
+## REQ-SEC-0001: Self-contained crate published as `sc-error-cli` 0.2.3
 
 **Status:** Active
 **Version:** 1.4.0
@@ -42,8 +42,8 @@ The crate lives in `crates/sc-error-cli` of the randlee/sc-error repository and 
 **MUST statements:**
 
 - The only normal dependency that the `crates/sc-error-cli/Cargo.toml` manifest declares MUST be `sc-error`.
-- The crate MUST be published to crates.io under the name `sc-error-cli` at version `0.2.2`.
-- The `crates/sc-error-cli/Cargo.toml` manifest MUST declare its `sc-error` dependency as `sc-error.workspace = true`, the randlee/sc-error workspace dependency at version `0.2.2`.
+- The crate MUST be published to crates.io under the name `sc-error-cli` at version `0.2.3`.
+- The `crates/sc-error-cli/Cargo.toml` manifest MUST declare its `sc-error` dependency as `sc-error.workspace = true`, the randlee/sc-error workspace dependency at version `0.2.3`.
 
 ### Rationale
 
@@ -58,13 +58,15 @@ Amended 2026-12-27 (version 1.3.0, decisions D64 and D65): the crate is a member
 
 Amended 2026-12-27 (phase-m, architect decision D78): release target 0.2.2.
 
+Amended 2026-12-28 (phase-m, decision D95): release target 0.2.3, all sc-error crates pinned to each other at `=0.2.3`.
+
 ### Success Criteria
 
 **Acceptance Criteria:**
 
 - [ ] `cargo metadata` for `crates/sc-error-cli` lists `sc-error` as its only normal dependency.
-- [ ] `cargo package -p sc-error-cli` produces `sc-error-cli-0.2.2.crate`.
-- [ ] `cargo metadata --format-version 1 --no-deps` for `crates/sc-error-cli` reports the `sc-error` dependency with `req` equal to `=0.2.2`, resolved to the `crates/sc-error` path of the workspace.
+- [ ] `cargo package -p sc-error-cli` produces `sc-error-cli-0.2.3.crate`.
+- [ ] `cargo metadata --format-version 1 --no-deps` for `crates/sc-error-cli` reports the `sc-error` dependency with `req` equal to `=0.2.3`, resolved to the `crates/sc-error` path of the workspace.
 
 ### Related Documents
 
@@ -168,7 +170,7 @@ Added 2026-12-27 (phase-m, architect decision D7; the module record [REQ-SEC-000
 **MUST statements:**
 
 - The `crates/sc-error-cli` folder of the randlee/sc-error repository MUST hold the requirement records of `sc-error-cli` in its own `crates/sc-error-cli/docs/` folder.
-- `sc-error-cli` 0.2.2 MUST be published to crates.io before every sc-runtime crate that depends on it is published.
+- `sc-error-cli` 0.2.3 MUST be published to crates.io before every sc-runtime crate that depends on it is published.
 - The pull-request CI of the randlee/sc-error repository MUST run the tests of `sc-error-cli` with `crates/sc-error-cli` as the working directory.
 - The `crates/sc-error-cli/Cargo.toml` manifest MUST declare `version.workspace = true`, as a member of the randlee/sc-error repository's Cargo workspace.
 
@@ -183,13 +185,15 @@ Amended 2026-12-27 (version 1.3.0, decision D64): `sc-error-cli` is a member of 
 
 Amended 2026-12-27 (phase-m, architect decision D78): release target 0.2.2.
 
+Amended 2026-12-28 (phase-m, decision D95): release target 0.2.3, all sc-error crates pinned to each other at `=0.2.3`.
+
 ### Success Criteria
 
 **Acceptance Criteria:**
 
 - [ ] `cargo metadata --no-deps` at the randlee/sc-error repository root lists `sc-error-cli` among `workspace_members`, with the same version as `sc-error`.
 - [ ] `crates/sc-error-cli/docs/requirements.md` exists and holds every `REQ-SEC` record.
-- [ ] The crates.io publish time of `sc-error-cli` 0.2.2 is earlier than that of every sc-runtime crate whose manifest depends on `sc-error-cli`.
+- [ ] The crates.io publish time of `sc-error-cli` 0.2.3 is earlier than that of every sc-runtime crate whose manifest depends on `sc-error-cli`.
 - [ ] A randlee/sc-error workflow that runs on `pull_request` has a job step that runs `cargo test` with `working-directory: crates/sc-error-cli`, and that job passes on the pull request that adds it.
 
 ### Related Documents

@@ -432,7 +432,7 @@ kinds of rule are enforced as follows:
 | `sc-runtime` wraps no `axum` or `rmcp` type ([NFR-RT-0001](sc-runtime/requirements.md)) | architecture review of the pull request |
 
 Every published sc-runtime crate (ANC-006) also depends on the crates.io
-package `sc-error` with the version requirement `>=0.2.2`
+package `sc-error` with the version requirement `>=0.2.3`
 ([REQ-RUN-0708](requirements.md)); it is part of each crate's third-party
 list, not an edge of the table.
 
@@ -2890,9 +2890,9 @@ Source: owner decision ANC-006 (Rand, 2026-12-27, docs/plans/phase-m/anchors.jso
 ## REQ-RUN-0708: sc-error dependency has a minimum version and no upper bound
 
 **Status:** Active
-**Version:** 0.2.0
+**Version:** 0.3.0
 **Created:** 2026-12-27
-**Last Updated:** 2026-12-27
+**Last Updated:** 2026-12-28
 **Owner:** Rand
 
 ### Requirement Statement
@@ -2901,7 +2901,7 @@ Source: owner decision ANC-004 (Rand, 2026-12-27, docs/plans/phase-m/anchors.jso
 
 **MUST statements:**
 
-- The `sc-error` dependency of each published sc-runtime crate MUST have the version requirement `>=0.2.2`.
+- The `sc-error` dependency of each published sc-runtime crate MUST have the version requirement `>=0.2.3`.
 
 ### Rationale
 
@@ -2909,11 +2909,13 @@ The owner chose a minimum version of 0.2.0 with no upper bound (ANC-004, 2026-12
 
 Amended 2026-12-27 (phase-m, architect decision D78): release target 0.2.2, superseding the 0.2.0 floor of ANC-004 because sc-command uses `sc_error::ERROR_SCHEMA`, which 0.2.1 lacks.
 
+Amended 2026-12-28 (phase-m, decision D95, finding .128): floor 0.2.3, because sc-error-http 0.2.2 turns on serde_json features that change every serde_json user in a consumer's build; with the sc-error crates pinned to each other (D94), the 0.2.3 floor excludes that set.
+
 ### Success Criteria
 
 **Acceptance Criteria:**
 
-- [ ] For each published sc-runtime crate, `cargo metadata --format-version 1 --no-deps` reports exactly one dependency named `sc-error`, and its `req` field is `>=0.2.2`.
+- [ ] For each published sc-runtime crate, `cargo metadata --format-version 1 --no-deps` reports exactly one dependency named `sc-error`, and its `req` field is `>=0.2.3`.
 
 ### Dependencies
 
