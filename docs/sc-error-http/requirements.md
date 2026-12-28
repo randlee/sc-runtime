@@ -206,7 +206,7 @@ Added 2026-12-27 (architect answers pyr, phase-m planning, under ANC-003 and ANC
 **MUST statements:**
 
 - The crate MUST export a public type `ErrorDocument` whose serialised JSON object has exactly the keys of the sc-error/1 document.
-- `ErrorDocument` MUST implement every trait in the `ErrorDocument` trait set.
+- `ErrorDocument` MUST implement the `ErrorDocument` trait set.
 - For every `sc_error::Error`, serialising the `ErrorDocument` built from it with `From<&sc_error::Error>` MUST yield a JSON string byte-equal to `Error::to_json` of that error.
 - For an sc-error/1 document that `Error::to_json` wrote and whose `details` and `cause` nest at most 128 levels, deserialising an `ErrorDocument` from it and serialising it again MUST yield a JSON value equal to the input.
 
