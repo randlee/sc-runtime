@@ -361,16 +361,24 @@ fn transport_fields(error: &sc_error::Error) -> (Option<String>, String) {
 ///
 /// # Errors
 ///
-/// The returned status is non-zero when the command fails. The string is the
-/// JSON envelope when `--json` is set.
+/// The returned status is non-zero when the command fails. An operation's
+/// returned string is its JSON envelope when `--json` is set. Configuration
+/// failures are reported to stderr and return an empty string.
 pub async fn execute(operation: Operation) -> (ExitCode, String) {
+    let json = operation.json;
     execute_inner(operation, post_widget)
         .await
-        .unwrap_or_else(|error| (ExitCode::from(1), config_error(&error)))
+        .unwrap_or_else(|error| {
+            (
+                sc_error_cli::report_exit(&error, json, sc_error_cli::DEFAULT_EXIT),
+                String::new(),
+            )
+        })
 }
 
 /// Runs a report-only command, printing configuration failures to stderr.
 pub async fn run(operation: Operation) -> ExitCode {
+    let json = operation.json;
     match execute_inner(operation, post_widget).await {
         Ok((code, text)) => {
             if !text.is_empty() {
@@ -378,15 +386,8 @@ pub async fn run(operation: Operation) -> ExitCode {
             }
             code
         }
-        Err(error) => {
-            eprintln!("{}", config_error(&error));
-            ExitCode::from(1)
-        }
+        Err(error) => sc_error_cli::report_exit(&error, json, sc_error_cli::DEFAULT_EXIT),
     }
-}
-
-fn config_error(error: &sc_error::Error) -> String {
-    api_types::agent_line(error.code().wire(), error, error.code().hint())
 }
 
 async fn execute_inner(
@@ -407,7 +408,13 @@ async fn execute_inner(
                 String::new()
             };
             let code = if failed {
-                ExitCode::from(1)
+                let class = value
+                    .get("error")
+                    .and_then(|error| error.get("class"))
+                    .and_then(Value::as_str);
+                ExitCode::from(class.map_or(1, |class| {
+                    sc_error_cli::exit_code_for_class(class, sc_error_cli::DEFAULT_EXIT)
+                }))
             } else {
                 ExitCode::SUCCESS
             };
@@ -435,7 +442,10 @@ fn transport_report(error: &sc_error::Error, json: bool) -> (ExitCode, String) {
             format!("{line}; {recovery}")
         }
     };
-    (ExitCode::from(1), text)
+    (
+        ExitCode::from(sc_error_cli::exit_code(error, sc_error_cli::DEFAULT_EXIT)),
+        text,
+    )
 }
 
 /// Example choice: the daemon binary is `{app}-daemon` beside this executable.

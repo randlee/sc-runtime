@@ -4,6 +4,41 @@
 use super::*;
 
 #[tokio::test]
+async fn failed_envelope_without_a_class_uses_default_status() {
+    let operation = Operation {
+        path: "/ops/widget.get".into(),
+        body: serde_json::json!({"id": "item"}),
+        endpoint: None,
+        json: true,
+    };
+    let failure = serde_json::json!({"ok": false, "error": {"message": "failure"}});
+    let expected = failure.clone();
+    let (code, text) = execute_inner(operation, async |_, _, _, _| Ok(Reply::Value(failure)))
+        .await
+        .expect("operation");
+    assert_eq!(code, ExitCode::from(1));
+    assert_eq!(
+        serde_json::from_str::<Value>(&text).expect("envelope"),
+        expected
+    );
+}
+
+#[tokio::test]
+async fn failed_envelope_uses_error_class_status() {
+    let operation = Operation {
+        path: "/ops/widget.get".into(),
+        body: serde_json::json!({"id": "item"}),
+        endpoint: None,
+        json: true,
+    };
+    let failure = serde_json::json!({"ok": false, "error": {"class": "ARGUMENT"}});
+    let (code, _) = execute_inner(operation, async |_, _, _, _| Ok(Reply::Value(failure)))
+        .await
+        .expect("operation");
+    assert_eq!(code, ExitCode::from(2));
+}
+
+#[tokio::test]
 async fn report_only_keeps_an_injected_daemon_down_report() {
     let endpoint = "tcp:127.0.0.1:0";
     let action = format!("run {APP_NAME} daemon start");
