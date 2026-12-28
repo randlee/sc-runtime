@@ -217,3 +217,10 @@ D89 amendment (run-phase-m.91): `error_codes!` forbids a class and a code with t
 
 1. The RawValue-based Serialize fails inside internally tagged enums and leaks a private key under `#[serde(flatten)]` and in non-JSON formats (TOML). `Serialize for Error` writes a plain map with `to_json`'s keys, order and values (hex-arch-1's fix). REQ-SER-0003's first statement tightens from value equality to byte equality (`serde_json::to_string(&e) == e.to_json()`, per D81), and its criteria add: Error as a `#[derive(Serialize)]` field, under `#[serde(flatten)]`, inside an internally tagged enum, and serialized to TOML with no key outside the sc-error/1 document.
 2. The sc-error records link this file by full URL (sc-runtime develop), since the copies in randlee/sc-error cannot resolve the relative path. Decisions stay in one place (sc-runtime); they are not copied.
+
+## D92 — sc-error canonical JSON spelling, depth limit, CLI helpers (arch-comp review 2, .103)
+
+1. One canonical spelling: serde_json's (ryu floats, serde_json string escapes). `Error::to_json`, `ErrorDocument::to_json`, sc-error-http's `json_text` and `Serialize for Error` all produce it, so D91's byte equality holds. Amends D49: the private Formatter's `{:?}` float spelling (and any escape that differs from serde_json's) is dropped. Wire bytes change only in those cases; the sc-error/1 wire is new in phase m and unpublished at 0.2.2.
+2. One nesting-depth limit of 128 for `details` and `cause`, serde_json's default: `validate_document` and the `ErrorDocument` parse (and sc-error-py `from_json`) both reject a deeper document with the same error. REQ-SEH-0005's round trip is limited to documents sc-error writes within that limit; numbers beyond f64 precision and unknown top-level keys are outside it.
+3. `exit_code_for_class` and `write_text_parts` stay public; REQ-SEC-0002 and REQ-SEC-0003 name them, with the generated CLI of REQ-RUN-0709 as their user (hex-arch-1's .78 F3 ruling).
+4. Test gaps (arch-comp items 2, 4, 6: deep-error serialize case, nested-details round-trip test, ScError type-import test) are code work on the .103 fix, not record changes.
