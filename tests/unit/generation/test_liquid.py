@@ -29,6 +29,14 @@ def conditional_lines(text: str) -> list[str]:
 
 
 class LiquidTests(unittest.TestCase):
+    def test_widget_vue_hint_is_allowed_but_unknown_liquid_is_not(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            widget = Path(tmp) / "WidgetForm.vue"
+            widget.write_text("<li>{{ hint }}</li>")
+            self.assertEqual(remaining_liquid(widget, "ui/src/WidgetForm.vue"), [])
+            widget.write_text("<li>{{ hint }}</li>{{ unexpected }}")
+            self.assertEqual(remaining_liquid(widget, "ui/src/WidgetForm.vue"), ["{{"])
+
     def test_rust_conditionals_are_small_and_do_not_vary_bodies(self):
         lines = []
         for path in sorted((ROOT / "template").rglob("*.rs")):

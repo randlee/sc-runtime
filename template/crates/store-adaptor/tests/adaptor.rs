@@ -328,13 +328,8 @@ async fn copy_shared_rows_refuses_one_sided_tables() {
         let err = copy_shared_rows(&source, &dest, &name, &flags, &KeepRows)
             .await
             .expect_err(table);
-        assert_eq!(StoreError::of(&err), Some(StoreError::TableMissing {}));
+        assert_eq!(StoreError::of(&err), Some(StoreError::RowNotFound {}));
         assert!(!err.fields().hints.join(" ").is_empty());
-        assert!(
-            !StoreError::of(&err)
-                .expect("declared store error")
-                .is_retryable()
-        );
     }
     assert_eq!(dest.write_count(), 1);
     assert!(
@@ -348,7 +343,7 @@ async fn copy_shared_rows_refuses_one_sided_tables() {
 #[tokio::test]
 async fn copy_shared_rows_propagates_store_errors_without_a_partial_write() {
     let flags = TableFlags::from_membership(&Membership::empty(), "mysql").expect("flags");
-    let source = MemoryStore::failing_read(StoreError::TableMissing {}, "unknown table extra");
+    let source = MemoryStore::failing_read(StoreError::RowNotFound {}, "unknown table extra");
     let dest = MemoryStore::with_rows(Vec::new());
     let err = copy_shared_rows(
         &source,
@@ -359,15 +354,12 @@ async fn copy_shared_rows_propagates_store_errors_without_a_partial_write() {
     )
     .await
     .expect_err("read");
-    assert_eq!(StoreError::of(&err), Some(StoreError::TableMissing {}));
+    assert_eq!(StoreError::of(&err), Some(StoreError::RowNotFound {}));
     assert_eq!(dest.write_count(), 0);
 
     let source = MemoryStore::with_rows(vec![row("widgets", r#"{"id":"w1"}"#)]);
-    let dest = MemoryStore::failing_write(
-        Vec::new(),
-        StoreError::StoreUnavailable {},
-        "pool acquire timed out",
-    );
+    let mut dest = MemoryStore::with_rows(Vec::new());
+    dest.fail_write = Some(sc_storage::codes::timeout("pool acquire timed out"));
     let err = copy_shared_rows(
         &source,
         &dest,
@@ -377,11 +369,11 @@ async fn copy_shared_rows_propagates_store_errors_without_a_partial_write() {
     )
     .await
     .expect_err("write");
-    assert_eq!(StoreError::of(&err), Some(StoreError::StoreUnavailable {}));
+    assert_eq!(err.code(), sc_storage::codes::TIMEOUT);
     assert!(
-        StoreError::of(&err)
-            .expect("declared store error")
-            .is_retryable()
+        sc_storage::StorageError::of(&err)
+            .expect("storage timeout")
+            .retryable()
     );
     assert_eq!(dest.write_count(), 0);
     assert!(
@@ -464,7 +456,7 @@ async fn rollup_refuses_one_sided_tables_before_reading() {
         let err = copy_shared_rows(&host, &remote, &name, &flags, &CountRows)
             .await
             .expect_err(table);
-        assert_eq!(StoreError::of(&err), Some(StoreError::TableMissing {}));
+        assert_eq!(StoreError::of(&err), Some(StoreError::RowNotFound {}));
         assert!(err.to_string().contains(table));
     }
     assert_eq!(host.read_count(), 0);

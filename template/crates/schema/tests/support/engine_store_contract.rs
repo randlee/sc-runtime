@@ -70,7 +70,6 @@ pub async fn run<S: EngineStore>(config: &OpenConfig) {
     assert_eq!(StoreError::of(&error), Some(StoreError::Query {}));
     assert_eq!(error.code().wire(), "STORE.QUERY");
     assert!(std::error::Error::source(&error).is_none());
-    assert!(!StoreError::of(&error).expect("query error").is_retryable());
     assert_eq!(
         sorted_rows(
             store
@@ -83,12 +82,12 @@ pub async fn run<S: EngineStore>(config: &OpenConfig) {
 
     let missing = TableName::new("missing").expect("table");
     let error = store.read_rows(&missing).await.expect_err("missing");
-    assert_eq!(StoreError::of(&error), Some(StoreError::TableMissing {}));
+    assert_eq!(StoreError::of(&error), Some(StoreError::RowNotFound {}));
     let error = store
         .write_rows(&missing, &[])
         .await
         .expect_err("missing write");
-    assert_eq!(StoreError::of(&error), Some(StoreError::TableMissing {}));
+    assert_eq!(StoreError::of(&error), Some(StoreError::RowNotFound {}));
 
     let too_many = vec![
         RowRecord {

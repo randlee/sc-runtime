@@ -20,7 +20,6 @@
 //! # Examples
 //!
 //! ```
-//! use {{project-name | replace: "-", "_"}}_schema as schema;
 //! use schema::{EngineStore, OpenConfig, RowRecord, StoreError, TableName};
 //!
 //! struct MemoryStore {
@@ -62,7 +61,6 @@
 //! A type that does not implement [`EngineStore`] cannot be used as one:
 //!
 //! ```compile_fail
-//! use {{project-name | replace: "-", "_"}}_schema as schema;
 //! use schema::EngineStore;
 //!
 //! struct PathStore;
@@ -193,114 +191,12 @@ sc_error::error_codes! {
         => INTERNAL, Error, "the store query failed", "Fix the table, payload, or batch size; do not retry the same request.";
     MIGRATION wire "STORE.MIGRATION"
         => INTERNAL, Error, "the store migration failed", "Repair the migration files; do not retry a failed migration unchanged.";
-    TABLE_MISSING wire "STORE.NOT_FOUND"
+    ROW_NOT_FOUND wire "STORE.NOT_FOUND"
         => NOT_FOUND, Error, "the named table is not stored by this engine", "Use a table this engine stores.";
-    CONFLICT_REJECTED wire "STORE.CONFLICT"
+    STORE_CONFLICT wire "STORE.CONFLICT"
         => CONFLICT, Error, "the store rejected the conflicting write", "Change the row so it meets the table constraints.";
-    STORE_UNAVAILABLE wire "STORE.UNAVAILABLE"
-        => UNAVAILABLE, Error, "the store is temporarily unavailable", "Retry after a short wait; the pool or engine was temporarily unavailable.";
-    MEMBERSHIP_INVALID wire "STORE.MEMBERSHIP"
-        => INTERNAL, Error, "the store membership is invalid", "Edit membership.toml: engine keys are sqlite, postgres, or mysql.";
-}
-
-/// Which store operation failed. The wire definition is in [`StoreError`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum StoreCode {
-    /// Opening the database or a pooled connection failed.
-    Connection,
-    /// Reading or writing rows failed.
-    Query,
-    /// Applying migrations failed.
-    Migration,
-    /// The named table is not stored by this engine.
-    NotFound,
-    /// A constraint rejected the write.
-    Conflict,
-    /// The pool or engine was temporarily unavailable.
-    Unavailable,
-    /// Store membership data is invalid.
-    Membership,
-}
-
-impl StoreCode {
-    #[must_use]
-    pub fn remediation(self) -> &'static str {
-        match self {
-            Self::Connection => {
-                "check the database path or URL, credentials, permissions, and free disk"
-            }
-            Self::Query => "fix the table, payload, or batch size; do not retry the same request",
-            Self::Migration => {
-                "repair the migration files; do not retry a failed migration unchanged"
-            }
-            Self::NotFound => {
-                "use a table this engine stores; one-sided tables are named by membership"
-            }
-            Self::Conflict => {
-                "change the row so it meets the table constraints; do not retry the same write"
-            }
-            Self::Unavailable => {
-                "retry after a short wait; the pool or engine was temporarily unavailable"
-            }
-            Self::Membership => {
-                "edit membership.toml: engine keys are sqlite, postgres, or mysql; tables are bare names; columns are table.column"
-            }
-        }
-    }
-
-    #[must_use]
-    pub fn is_retryable(self) -> bool {
-        matches!(self, Self::Unavailable)
-    }
-}
-
-impl StoreError {
-    pub fn connection(detail: impl std::fmt::Display) -> sc_error::Error {
-        Self::from_code(StoreCode::Connection, detail)
-    }
-
-    pub fn query(detail: impl std::fmt::Display) -> sc_error::Error {
-        Self::from_code(StoreCode::Query, detail)
-    }
-
-    pub fn migration(detail: impl std::fmt::Display) -> sc_error::Error {
-        Self::from_code(StoreCode::Migration, detail)
-    }
-
-    pub fn not_found(detail: impl std::fmt::Display) -> sc_error::Error {
-        Self::from_code(StoreCode::NotFound, detail)
-    }
-
-    pub fn conflict(detail: impl std::fmt::Display) -> sc_error::Error {
-        Self::from_code(StoreCode::Conflict, detail)
-    }
-
-    pub fn unavailable(detail: impl std::fmt::Display) -> sc_error::Error {
-        Self::from_code(StoreCode::Unavailable, detail)
-    }
-
-    pub fn membership(detail: impl std::fmt::Display) -> sc_error::Error {
-        Self::from_code(StoreCode::Membership, detail)
-    }
-
-    /// Whether retrying may make an unavailable store succeed.
-    #[must_use]
-    pub fn is_retryable(&self) -> bool {
-        matches!(self, Self::StoreUnavailable {})
-    }
-
-    pub fn from_code(code: StoreCode, detail: impl std::fmt::Display) -> sc_error::Error {
-        let error: sc_error::Error = match code {
-            StoreCode::Connection => Self::Connection {}.into(),
-            StoreCode::Query => Self::Query {}.into(),
-            StoreCode::Migration => Self::Migration {}.into(),
-            StoreCode::NotFound => Self::TableMissing {}.into(),
-            StoreCode::Conflict => Self::ConflictRejected {}.into(),
-            StoreCode::Unavailable => Self::StoreUnavailable {}.into(),
-            StoreCode::Membership => Self::MembershipInvalid {}.into(),
-        };
-        error.with_message(detail.to_string())
-    }
+    MEMBERSHIP wire "STORE.MEMBERSHIP"
+        => INTERNAL, Error, "the store membership is invalid", "Edit membership.toml: engine keys are sqlite, postgres, or mysql; tables are bare names; columns are table.column.";
 }
 
 /// Identity of one store table.
@@ -325,7 +221,7 @@ impl TableName {
     pub fn new(name: impl AsRef<str>) -> Result<Self, sc_error::Error> {
         let name = name.as_ref();
         if !valid_identifier(name) {
-            return Err(StoreError::not_found(format!(
+            return Err(row_not_found().with_message(format!(
                 "table name {name:?} must be one identifier, not a column or an empty name"
             )));
         }
@@ -346,7 +242,7 @@ impl TableName {
         if self.as_str() == WIDGETS_TABLE {
             Ok(())
         } else {
-            Err(StoreError::not_found(format!("unknown table {self}")))
+            Err(row_not_found().with_message(format!("unknown table {self}")))
         }
     }
 
@@ -486,7 +382,7 @@ impl sc_storage::StorageRow for WidgetRow {
                 id: WidgetId::from_column(id.clone()),
                 name: name.clone(),
             }),
-            _ => Err(StoreError::query("widget row columns")),
+            _ => Err(query().with_message("widget row columns")),
         }
     }
 }
@@ -531,7 +427,7 @@ fn redact_authority(authority: &str) -> String {
 /// Returns [`STORE.QUERY`] if the payload exceeds the limit.
 fn widget_record(payload: Vec<u8>) -> Result<RowRecord, sc_error::Error> {
     if payload.len() > MAX_ROW_PAYLOAD_BYTES {
-        return Err(StoreError::query(format!(
+        return Err(query().with_message(format!(
             "row payload of {} bytes exceeds the limit of {MAX_ROW_PAYLOAD_BYTES}",
             payload.len()
         )));
@@ -551,7 +447,7 @@ pub fn widget_record_from_columns(id: String, name: String) -> Result<RowRecord,
         id: WidgetId::from_column(id),
         name,
     })
-    .map_err(|error| StoreError::query(error.to_string()))?;
+    .map_err(|error| query().with_message(error.to_string()))?;
     widget_record(payload)
 }
 
@@ -560,7 +456,7 @@ pub fn widget_record_from_columns(id: String, name: String) -> Result<RowRecord,
 /// # Errors
 /// Returns [`STORE.QUERY`] when the payload is invalid.
 pub fn widget_from_payload(payload: &[u8]) -> Result<WidgetRow, sc_error::Error> {
-    serde_json::from_slice(payload).map_err(|error| StoreError::query(error.to_string()))
+    serde_json::from_slice(payload).map_err(|error| query().with_message(error.to_string()))
 }
 
 /// Rejects a [`EngineStore::write_rows`] batch that is over the pairing limits.
@@ -571,14 +467,14 @@ pub fn widget_from_payload(payload: &[u8]) -> Result<WidgetRow, sc_error::Error>
 /// or one payload is longer than [`MAX_ROW_PAYLOAD_BYTES`].
 pub fn check_write_limit(rows: &[RowRecord]) -> Result<(), sc_error::Error> {
     if rows.len() > MAX_PAIRING_ROWS {
-        return Err(StoreError::query(format!(
+        return Err(query().with_message(format!(
             "batch of {} rows exceeds the limit of {MAX_PAIRING_ROWS}",
             rows.len()
         )));
     }
     for row in rows {
         if row.payload.len() > MAX_ROW_PAYLOAD_BYTES {
-            return Err(StoreError::query(format!(
+            return Err(query().with_message(format!(
                 "row payload of {} bytes exceeds the limit of {MAX_ROW_PAYLOAD_BYTES}",
                 row.payload.len()
             )));
@@ -596,7 +492,7 @@ pub fn check_write_limit(rows: &[RowRecord]) -> Result<(), sc_error::Error> {
 /// Returns [`STORE.QUERY`] when `rows` is greater than [`MAX_PAIRING_ROWS`].
 pub fn check_read_limit(table: &TableName, rows: usize) -> Result<(), sc_error::Error> {
     if rows > MAX_PAIRING_ROWS {
-        return Err(StoreError::query(format!(
+        return Err(query().with_message(format!(
             "table {table} exceeds the limit of {MAX_PAIRING_ROWS} rows"
         )));
     }
@@ -618,7 +514,7 @@ pub trait EngineStore: Send + Sync {
     ///
     /// Preserves the storage producer's error classification. Invalid targets or
     /// driver setup can return [`STORE.CONNECTION`]; pool acquire timeouts
-    /// return [`STORE.UNAVAILABLE`], and migrations can return [`STORE.MIGRATION`].
+    /// return `STO.TIMEOUT`, and migrations can return [`STORE.MIGRATION`].
     fn open(
         cfg: &OpenConfig,
     ) -> impl std::future::Future<Output = Result<Self, sc_error::Error>> + Send

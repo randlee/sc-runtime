@@ -22,16 +22,6 @@ pub mod codes {
     }
 }
 
-sc_error::error_codes! {
-    classes {
-        UNAVAILABLE = "A store needed by this application could not be opened.",
-    }
-    pub enum StoreOpenError;
-
-    OPEN_FAILED wire "STORE.OPEN"
-        => UNAVAILABLE, Error, "a store could not be opened", "Check the database path or URL and restart the daemon.";
-}
-
 const WIDGETS: &str = "widgets";
 
 /// One widget row after the layout has parsed it.

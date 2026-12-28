@@ -3,8 +3,9 @@ use std::path::Path;
 use std::sync::Mutex;
 
 use schema::{
-    EngineMembership, EngineStore, Membership, MembershipError, OpenConfig, RowRecord, StoreCode,
-    StoreError, TableName, WidgetId, WidgetRow, check_read_limit, check_write_limit,
+    EngineMembership, EngineStore, Membership, MembershipError, OpenConfig, RowRecord, StoreError,
+    TableName, WidgetId, WidgetRow, check_read_limit, check_write_limit, connection, query,
+    row_not_found, store_conflict,
 };
 
 mod common;
@@ -49,6 +50,25 @@ fn empty_membership_is_valid_and_shared_schema_needs_no_file() {
     assert!(membership.only_in().is_empty());
     let parsed = common::membership_from_toml("shared = []\n").expect("empty document");
     assert_eq!(parsed, Membership::empty());
+}
+
+#[test]
+fn membership_error_hint_describes_the_membership_format() {
+    let error = common::membership_from_toml(
+        "shared = []\n\n[only_in]\n\"not.an.engine\" = { tables = [] }\n",
+    )
+    .expect_err("invalid engine");
+    assert_eq!(error.code().wire(), "STORE.MEMBERSHIP");
+    assert_eq!(StoreError::of(&error), Some(StoreError::Membership {}));
+    let hint = error.fields().hints.join(" ");
+    for rule in [
+        "membership.toml",
+        "engine keys are sqlite, postgres, or mysql",
+        "tables are bare names",
+        "columns are table.column",
+    ] {
+        assert!(hint.contains(rule), "missing {rule:?} from {hint:?}");
+    }
 }
 
 #[test]
@@ -118,21 +138,31 @@ fn membership_errors_have_structured_categories() {
 }
 
 #[test]
-fn store_error_preserves_code_and_message_without_a_source() {
-    let err = StoreError::from_code(StoreCode::Query, "missing column");
+fn store_error_codes_preserve_code_and_message_without_a_source() {
+    let err = query().with_message("missing column");
     assert_eq!(err.code().wire(), "STORE.QUERY");
     assert_eq!(err.message(), "missing column");
     assert!(std::error::Error::source(&err).is_none());
-    let query = StoreError::of(&err).expect("query error");
-    assert!(!query.is_retryable());
     assert!(!err.fields().hints.is_empty());
-    let retry = StoreError::from_code(StoreCode::Unavailable, "sqlite pool acquire timed out");
-    assert!(
-        StoreError::of(&retry)
-            .expect("unavailable error")
-            .is_retryable()
+    assert_eq!(StoreError::of(&err), Some(StoreError::Query {}));
+
+    let missing = row_not_found().with_message("table is not stored");
+    assert_eq!(missing.code().wire(), "STORE.NOT_FOUND");
+    assert_eq!(StoreError::of(&missing), Some(StoreError::RowNotFound {}));
+
+    let invalid_target = connection().with_message("unknown target");
+    assert_eq!(invalid_target.code().wire(), "STORE.CONNECTION");
+    assert_eq!(
+        StoreError::of(&invalid_target),
+        Some(StoreError::Connection {})
     );
-    assert_eq!(retry.code().wire(), "STORE.UNAVAILABLE");
+
+    let conflict = store_conflict().with_message("unique id");
+    assert_eq!(conflict.code().wire(), "STORE.CONFLICT");
+    assert_eq!(
+        StoreError::of(&conflict),
+        Some(StoreError::StoreConflict {})
+    );
 }
 
 #[test]
@@ -276,17 +306,11 @@ impl EngineStub {
                 schema::redact_url_credentials(url)
             }
             _ => {
-                return Err(StoreError::from_code(
-                    StoreCode::Connection,
-                    "unknown target",
-                ));
+                return Err(connection().with_message("unknown target"));
             }
         };
         if url.is_empty() {
-            return Err(StoreError::from_code(
-                StoreCode::Connection,
-                format!("{engine} url is empty"),
-            ));
+            return Err(connection().with_message(format!("{engine} url is empty")));
         }
         Ok(Self {
             engine,
@@ -311,10 +335,9 @@ impl EngineStub {
     fn write_rows(&self, table: &TableName, rows: &[RowRecord]) -> Result<(), sc_error::Error> {
         check_write_limit(rows)?;
         if rows.iter().any(|row| &row.table != table) {
-            return Err(StoreError::from_code(
-                StoreCode::Query,
-                format!("{} row table does not match {table}", self.engine),
-            ));
+            return Err(
+                query().with_message(format!("{} row table does not match {table}", self.engine))
+            );
         }
         let mut guard = self.rows.lock().unwrap_or_else(|err| err.into_inner());
         guard.extend(rows.iter().cloned());
@@ -498,7 +521,7 @@ async fn stub_write_rejects_a_later_table_mismatch_without_partial_rows() {
 fn require_widgets_rejects_other_tables() {
     let table = TableName::new("other").unwrap();
     let error = table.require_widgets().expect_err("other table");
-    assert_eq!(StoreError::of(&error), Some(StoreError::TableMissing {}));
+    assert_eq!(StoreError::of(&error), Some(StoreError::RowNotFound {}));
     assert_eq!(error.message(), "unknown table other");
     assert!(TableName::widgets().require_widgets().is_ok());
 }

@@ -27,7 +27,7 @@ fn stores_failed_retains_original_code_message_hints_fields_and_source() {
         .with_hint("check the database path")
         .with_field("path", "/data/store.db")
         .with_source(std::io::Error::other("disk full"));
-    let error = RuntimeError::stores_failed(original.clone());
+    let error = codes::stores_failed().with_source(original.clone());
     assert_eq!(error.code(), codes::STORES_FAILED);
     assert_eq!(
         RuntimeError::of(&error),

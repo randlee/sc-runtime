@@ -335,7 +335,9 @@ where
             tokio::pin!(stopping);
             let (router, listener) = async {
                 *retained_instance = Some(lock::acquire(&root)?);
-                let stores = stores().await.map_err(RuntimeError::stores_failed)?;
+                let stores = stores()
+                    .await
+                    .map_err(|error| crate::codes::stores_failed().with_source(error))?;
                 *stores_for_cleanup = Some(stores.clone());
                 let router =
                     router::with_runtime_routes(routes(stores.clone()), mount.is_some(), &drain)?;

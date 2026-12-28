@@ -146,6 +146,13 @@ impl Invoker for TestInvoker {
                 format!("a{}", "é".repeat(4000)),
             ));
         }
+        if job.spec == serde_json::json!("deep-error") {
+            // Exceed serde_json's default nesting limit with a valid sc-error detail.
+            let detail = (0..130).fold(sc_error::Field::Null, |field, _| {
+                sc_error::Field::List(vec![field])
+            });
+            return Err(sc_invoke::codes::exited(3, "failed").with_field("nested", detail));
+        }
         if job.spec == serde_json::json!("fail") {
             return Err(sc_invoke::codes::exited(3, "failed"));
         }

@@ -10,7 +10,7 @@
 //! names a sqlite-only table, a remote-only table, and a column that exists on
 //! only one side. [`TableFlags::from_membership`] takes the remote engine as a
 //! string. A name that is not `postgres`, `mysql`, or an engine key in the
-//! file fails closed with [`schema::StoreError::MembershipInvalid`]. Sprint `b-8`
+//! file fails closed with [`schema::StoreError::Membership`]. Sprint `b-8`
 //! renders the layout key as a generated constant.
 //!
 //! Each call moves one whole table through [`copy_shared_rows`], passing
@@ -21,7 +21,7 @@
 //! does not insert a second copy of those identities, and it does not keep a
 //! watermark. [`schema::EngineStore::write_rows`] upserts the batch and leaves
 //! every other identity in the table (ADR-RUN-0307), so a second scheduled run
-//! does not return [`schema::StoreError::ConflictRejected`]. A watermark, or
+//! does not return [`schema::StoreError::StoreConflict`]. A watermark, or
 //! aggregation that can fail, is a third adaptor the consumer writes.
 //!
 //! The crate depends on the schema crate. It does not depend on sqlx or on a

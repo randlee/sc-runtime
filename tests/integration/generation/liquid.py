@@ -13,7 +13,7 @@ def remaining_liquid(path: Path, relative: str) -> list[str]:
     if relative in ("AGENTS.md.j2", "CLAUDE.md.j2"):
         text = re.sub(r"\{\{\s*(?:project_name|db|mcp|licence)\s*\}\}", "", text)
     elif relative == "ui/src/WidgetForm.vue":
-        text = re.sub(r"\{\{\s*(?:widget\.id|widget\.name|error)\s*\}\}", "", text)
+        text = re.sub(r"\{\{\s*(?:widget\.id|widget\.name|error|hint)\s*\}\}", "", text)
     elif relative == "Justfile":
         text = re.sub(r"\{\{(?:python|profile|layer|mode)\}\}", "", text)
     elif relative.startswith(".github/workflows/"):
