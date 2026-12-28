@@ -77,8 +77,8 @@ Amended 2026-12-27 (decision D82): the `serde_json` requirement is the caret req
 
 **Acceptance Criteria:**
 
-- [ ] `cargo metadata` for `crates/sc-error-py` lists `sc-error` with requirement `^0.2.2`, resolved to the `crates/sc-error` path of the workspace, and lists `pyo3`.
-- [ ] `cargo metadata` for `crates/sc-error-py` lists `sc-error-http` with requirement `^0.2.2`, resolved to the randlee/sc-error workspace.
+- [ ] `cargo metadata` for `crates/sc-error-py` lists `sc-error` with requirement `=0.2.2`, resolved to the `crates/sc-error` path of the workspace, and lists `pyo3`.
+- [ ] `cargo metadata` for `crates/sc-error-py` lists `sc-error-http` with requirement `=0.2.2`, resolved to the randlee/sc-error workspace.
 - [ ] `cargo metadata` for `crates/sc-error-py` lists `serde_json` with requirement `^1`.
 - [ ] `cargo metadata` for `crates/sc-error-py` lists no dependency whose package is a member of the sc-runtime workspace.
 - [ ] `cargo package -p sc-error-py` produces `sc-error-py-0.2.2.crate`.

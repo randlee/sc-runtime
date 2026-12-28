@@ -695,7 +695,20 @@ async fn exception_text_survives_python_error_conversion() {
     .unwrap_err();
     assert_eq!(ScriptError::of(&failure), Some(ScriptError::Script {}));
     assert_eq!(failure.message(), "bad input");
-    let value = sc_error_py::ScError::from(&failure);
-    assert_eq!(value.code, "SCRIPT.FAILED");
-    assert_eq!(value.message, "bad input");
+    Python::attach(|py| {
+        let value = Py::new(py, sc_error_py::ScError::from(&failure)).unwrap();
+        let value = value.bind(py);
+        assert_eq!(
+            value.getattr("code").unwrap().extract::<String>().unwrap(),
+            "SCRIPT.FAILED"
+        );
+        assert_eq!(
+            value
+                .getattr("message")
+                .unwrap()
+                .extract::<String>()
+                .unwrap(),
+            "bad input"
+        );
+    });
 }

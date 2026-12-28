@@ -44,16 +44,20 @@ mod tests {
 
     #[test]
     fn opening_a_directory_as_lock_reports_operation_path_and_os_source() {
-        let root = tempfile::tempdir().expect("root");
-        let path = root.path().join(LOCK_FILE);
+        let directory = tempfile::tempdir().expect("root");
+        // Exercise JSON escaping on Unix too; Windows treats this as two components.
+        let root = directory.path().join(r"instance\root");
+        std::fs::create_dir_all(&root).expect("instance root");
+        let path = root.join(LOCK_FILE);
         std::fs::create_dir(&path).expect("directory at lock path");
-        let error = match acquire(root.path()) {
+        let error = match acquire(&root) {
             Ok(_) => panic!("directory cannot be a lock file"),
             Err(error) => error,
         };
-        let cause = error.to_json();
-        assert!(cause.contains("open instance lock"));
-        assert!(cause.contains(&path.display().to_string()));
+        let document: serde_json::Value =
+            serde_json::from_str(&error.to_json()).expect("error document");
+        assert_eq!(document["details"]["operation"], "open instance lock");
+        assert_eq!(document["details"]["path"], path.display().to_string());
         assert!(
             std::error::Error::source(&error)
                 .and_then(|source| source.downcast_ref::<std::io::Error>())
