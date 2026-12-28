@@ -972,7 +972,7 @@ dependencies = [
 
 [[package]]
 name = "monty-invoke"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "async-trait",
  "monty",
@@ -1674,7 +1674,7 @@ dependencies = [
 
 [[package]]
 name = "sc-command"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "sc-error",
  "sc-error-http",
@@ -1685,7 +1685,7 @@ dependencies = [
 
 [[package]]
 name = "sc-cron"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "async-trait",
  "croner",
@@ -1731,7 +1731,7 @@ checksum = "8372d6c7a0a39a20760ba098461f179be6999da8f4eca38fddd5d3f96795d3e0"
 
 [[package]]
 name = "sc-invoke"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "async-trait",
  "process-wrap",
@@ -1800,11 +1800,11 @@ dependencies = [
 
 [[package]]
 name = "sc-record-attr"
-version = "0.8.0"
+version = "0.9.0"
 
 [[package]]
 name = "sc-runtime-db-sqlite"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "async-trait",
  "futures",
@@ -1818,7 +1818,7 @@ dependencies = [
 
 [[package]]
 name = "sc-storage"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "async-trait",
  "futures",

@@ -7,6 +7,28 @@ a minor bump may break the API). All published SDK crates share one version.
 
 Releases before 0.3.0 are described in `site/announcements/`.
 
+## [0.9.0] - 2026-12-28
+
+### Changed
+
+- **Breaking:** SDK and generated-app failure paths adopt `sc_error::Error`
+  and the `sc-error/1` wire document. Callers inspect stable wire codes or the
+  typed catalog views instead of matching the former crate-specific error
+  values; attached source errors, details and recovery hints survive adapters.
+- Require `sc-error >=0.2.3` without an upper bound (D78), with caret `0.2.3`
+  requirements for the Rust HTTP, CLI and Python extensions. The 0.2.3 HTTP
+  adapter retains ordered fields and exact float parsing locally without
+  enabling serde_json's `preserve_order`, `float_roundtrip` or
+  `unbounded_depth` features for consumers.
+- Generated CLI failures use `sc-error-cli` reporting and class-based exit
+  codes, including the shared error document in JSON mode.
+- Advance Rust SDK, Python binding, template and npm UI package versions to
+  0.9.0 (`@synaptic-canvas/runtime-ui` 0.9.0).
+- Generated-project tests default Cargo output to the worktree's
+  `target/generated`; `SC_RUNTIME_GENERATED_TARGET_DIR` remains an override.
+  Interrupted runs leave build artifacts in that prunable root rather than
+  in each temporary project. Wizard generation commands own descendant cleanup.
+
 ## [0.8.0] - 2026-12-26
 
 ### Added
