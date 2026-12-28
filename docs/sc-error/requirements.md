@@ -108,18 +108,18 @@ Consumers such as atm-core branch on an error's code or class; a named test read
 ## REQ-SER-0003: Optional `serde` feature: `Serialize for Error` writes the `to_json` document
 
 **Status:** Active
-**Version:** 1.2.0
+**Version:** 1.3.0
 **Created:** 2026-12-27
 **Last Updated:** 2026-12-27
 
 ### Requirement Statement
 
-Source: architect decision D80 ([sc-runtime decisions](https://github.com/randlee/sc-runtime/blob/develop/docs/plans/phase-m/decisions.md)), from the atm-core review by fenix, requested by owner Rand. The `sc-error` crate has an optional cargo feature named `serde`, off by default. With the feature on, `sc_error::Error` implements `serde::Serialize`. Consumers that read sc-error/1 documents use `sc_error_http::ErrorDocument`. In `crates/sc-error/Cargo.toml`, `serde` and `serde_json` are dependencies declared `optional = true`.
+Source: architect decision D80 ([sc-runtime decisions](https://github.com/randlee/sc-runtime/blob/develop/docs/plans/phase-m/decisions.md)), from the atm-core review by fenix, requested by owner Rand. The `sc-error` crate has an optional cargo feature named `serde`, off by default. With the feature on, `sc_error::Error` implements `serde::Serialize`. Consumers that read sc-error/1 documents use `sc_error_http::ErrorDocument`. In `crates/sc-error/Cargo.toml`, `serde` is a dependency declared `optional = true`, and `serde_json` is a dev-dependency.
 
 **MUST statements:**
 
-- With the `serde` feature on, `serde_json::to_string(&error)` MUST produce exactly the string `Error::to_json()` returns for the same error.
-- The `serde` feature of `crates/sc-error/Cargo.toml` MUST enable both optional dependencies `serde` and `serde_json`.
+- With the `serde` feature on, `serde_json::to_value(&error)` MUST equal the JSON value parsed from `Error::to_json()` of the same error.
+- The `serde` feature of `crates/sc-error/Cargo.toml` MUST enable only the optional dependency `serde`.
 - With the `serde` feature off, `cargo tree -p sc-error -e normal` MUST list neither the `serde` crate nor the `serde_json` crate.
 
 **MUST NOT statements:**
@@ -128,22 +128,25 @@ Source: architect decision D80 ([sc-runtime decisions](https://github.com/randle
 
 ### Rationale
 
-Consumers that embed an error in a larger serde structure need `Serialize`. An `Error` holds static codes that cannot be rebuilt from text, so `Deserialize` is declined; `ErrorDocument` in sc-error-http is the read form. Keeping the feature optional leaves default builds free of serde and serde_json.
+Consumers that embed an error in a larger serde structure need `Serialize`. An `Error` holds static codes that cannot be rebuilt from text, so `Deserialize` is declined; `ErrorDocument` in sc-error-http is the read form. Keeping the feature optional leaves default builds free of serde and serde_json. `Serialize` writes a plain map whose keys, order and values are those of the sc-error/1 document, so an `Error` serializes correctly as a struct field, under `#[serde(flatten)]`, inside an internally tagged enum and in non-JSON formats such as TOML, with no private key. sc-error ADR-0001 section 1 keeps the default build dependent only on `sc-error-macros`, with sc-error writing its JSON itself, so byte equality across formatters is not required; value equality is the contract.
 
 Amended 2026-12-27 (phase-m, ruling run-phase-m.67): the `serde` feature enables two optional dependencies, `serde` and `serde_json`, both activated only by that feature; with the feature off neither is a dependency.
 
 Amended 2026-12-27 (decision D91): the first statement tightens from value equality to byte equality (per D81). `Serialize` writes a plain map whose keys, order and values are those of the sc-error/1 document, so an `Error` serializes correctly as a struct field, under `#[serde(flatten)]`, inside an internally tagged enum and in non-JSON formats such as TOML, with no private key.
 
+Amended 2026-12-27 (decision D93): the first statement returns to value equality (withdrawing the D91 byte equality), and the manifest is stated as it is: the `serde` feature enables the optional `serde` dependency only; `serde_json` is a dev-dependency, not a normal one. The run-phase-m.67 amendment's two-optional-dependency wording is superseded.
+
 ### Success Criteria
 
 **Acceptance Criteria:**
 
-- [ ] With `--features serde`, a test asserts `serde_json::to_string(&error)` equals `error.to_json()` byte for byte for an error with fields (including a non-integer `f64` detail), hints and a cause.
+- [ ] With `--features serde`, a test asserts `serde_json::to_value(&error)` equals `serde_json::from_str::<serde_json::Value>(&error.to_json())` for an error with fields (including a non-integer `f64` detail), hints and a cause.
+- [ ] With `--features serde`, a test asserts the same value equality for an error whose details nest 130 levels deep.
 - [ ] With `--features serde`, a test serializes an `Error` as a field of a `#[derive(Serialize)]` struct and asserts the field holds the sc-error/1 document.
 - [ ] With `--features serde`, a test serializes an `Error` under `#[serde(flatten)]` and asserts the output holds the sc-error/1 document's keys and no other key from the error.
 - [ ] With `--features serde`, a test serializes an `Error` inside an internally tagged enum (`#[serde(tag = "...")]`) and asserts serialization succeeds with the sc-error/1 document's keys.
-- [ ] With `--features serde`, a test serializes an `Error` to TOML and asserts the output holds no key outside the sc-error/1 document's keys.
-- [ ] `crates/sc-error/Cargo.toml` declares `serde` and `serde_json` with `optional = true`, and its `serde` feature lists both.
+- [ ] With `--features serde`, a test serializes an `Error` to TOML and asserts the output holds no key outside the sc-error/1 document's keys. An error with a null detail makes TOML serialization fail, because TOML has no null; the rustdoc names this.
+- [ ] `crates/sc-error/Cargo.toml` declares `serde` with `optional = true` and `serde_json` under `[dev-dependencies]` only, and its `serde` feature lists only `dep:serde`.
 - [ ] `cargo tree -p sc-error -e normal` without features lists neither `serde` nor `serde_json`.
 - [ ] A compile-fail test asserts `serde_json::from_str::<sc_error::Error>` does not compile with `--features serde`.
 
@@ -153,3 +156,4 @@ Amended 2026-12-27 (decision D91): the first statement tightens from value equal
 
 - [D80](https://github.com/randlee/sc-runtime/blob/develop/docs/plans/phase-m/decisions.md)
 - [D91](https://github.com/randlee/sc-runtime/blob/develop/docs/plans/phase-m/decisions.md)
+- [D93](https://github.com/randlee/sc-runtime/blob/develop/docs/plans/phase-m/decisions.md)
