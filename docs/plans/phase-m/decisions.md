@@ -199,3 +199,7 @@ Same rule as D83 item 3: `sc_runtime_desktop::codes` stays public so consumers c
 ## D88 — sc-command status table maps ARGUMENT to 400 (.86, run-lead approved scope)
 
 D84 moves sc-cron to the standard `ARGUMENT` class (and D87 adds SCRIPT.INVALID_INPUT with `ARGUMENT`), so without a row those errors would get 500 over HTTP. The sc-command class-to-status table gains `ARGUMENT` → 400; `INVALID_INPUT` → 400 stays for crates that still declare it. REQ-CMD-0022 is amended to six entries.
+
+## D89 — CRON.NOT_FOUND uses class NOT_FOUND (amends D84; overrides hex-arch-1's SCHEDULE_MISSING → 404 row)
+
+sc-command's status table must not name one crate's private classes. sc-cron declares `NOT_FOUND = ...` (same wire name as sc-command's table entry, so it maps to 404) in place of `SCHEDULE_MISSING`; `CONFLICT` already matches the table (409). REQ-CRON-0005's table changes CRON.NOT_FOUND's class to NOT_FOUND; REQ-CMD-0022 stays at six entries, with no SCHEDULE_MISSING row.
