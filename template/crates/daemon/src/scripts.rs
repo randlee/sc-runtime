@@ -1,6 +1,7 @@
 // Registers the application's plain service handlers on HTTP and MCP.
 use api_types::scripts::{SCRIPT_EXAMPLES, ScriptExampleReq, ScriptKind};
-use sc_command::{OpError, Ops, Surfaces, observability::SharedCanonicalLog};
+use sc_command::{Ops, Surfaces, observability::SharedCanonicalLog};
+use sc_error::Error;
 use service::{
     Stores,
     scripts::{AppObjects, Scripts},
@@ -15,7 +16,7 @@ pub fn app(
     config: serde_json::Value,
     logger: SharedCanonicalLog,
     database: Option<PathBuf>,
-) -> Result<AppObjects, OpError> {
+) -> Result<AppObjects, Error> {
     let directory = directory(&config)?;
     Ok(AppObjects {
         cache: Arc::new(AtomicU64::new(config["cache"].as_u64().unwrap_or_default())),
@@ -27,7 +28,7 @@ pub fn app(
     })
 }
 
-fn directory(config: &serde_json::Value) -> Result<PathBuf, OpError> {
+fn directory(config: &serde_json::Value) -> Result<PathBuf, Error> {
     let configured = config["directory"]
         .as_str()
         .filter(|path| !path.is_empty())
@@ -46,7 +47,7 @@ fn directory(config: &serde_json::Value) -> Result<PathBuf, OpError> {
     Ok(path)
 }
 
-pub fn build(app: AppObjects) -> Result<Scripts, OpError> {
+pub fn build(app: AppObjects) -> Result<Scripts, Error> {
     #[cfg(feature = "python")]
     let threads = python_threads(&app.config)?;
     let invoker =
@@ -62,20 +63,21 @@ pub fn build(app: AppObjects) -> Result<Scripts, OpError> {
     ))
 }
 
-fn config_error(message: &str) -> OpError {
-    OpError::from_code(sc_command::ErrorKind::Internal, "SCRIPT.CONFIG", message)
+fn config_error(message: &str) -> Error {
+    crate::codes::script_config()
+        .with_field("cause", message)
+        .with_message(message)
 }
 
-fn startup_error(error: impl std::fmt::Display) -> OpError {
-    OpError::from_code(
-        sc_command::ErrorKind::Internal,
-        "SCRIPT.STARTUP",
-        error.to_string(),
-    )
+fn startup_error(error: impl std::fmt::Display) -> Error {
+    let cause = error.to_string();
+    crate::codes::script_startup()
+        .with_field("cause", cause.as_str())
+        .with_message(cause)
 }
 
 #[cfg(feature = "python")]
-fn python_threads(config: &serde_json::Value) -> Result<std::num::NonZeroUsize, OpError> {
+fn python_threads(config: &serde_json::Value) -> Result<std::num::NonZeroUsize, Error> {
     config["python_threads"]
         .as_u64()
         .and_then(|count| usize::try_from(count).ok())
@@ -124,11 +126,7 @@ pub fn register(
                 let scripts = scripts.clone();
                 async move {
                     let Some(scripts) = scripts else {
-                        return Err(OpError::from_code(
-                            sc_command::ErrorKind::Internal,
-                            "OPS.BINDING_MISSING",
-                            "API description only",
-                        ));
+                        return Err(crate::codes::ops_binding_missing());
                     };
                     scripts.call(spec, request).await
                 }
@@ -154,8 +152,8 @@ mod tests {
             json!({"directory":root.path().join("file")}),
         ] {
             let error = directory(&config).unwrap_err();
-            assert_eq!(error.code.as_str(), "SCRIPT.CONFIG");
-            assert!(error.message.contains("config/default.json"));
+            assert_eq!(error.code().wire(), "SCRIPT.CONFIG");
+            assert!(error.message().contains("config/default.json"));
         }
         std::fs::create_dir(root.path().join("application-scripts")).unwrap();
         let expected = root
@@ -179,7 +177,7 @@ mod tests {
             json!({"python_threads":"3"}),
         ] {
             assert_eq!(
-                python_threads(&config).unwrap_err().code.as_str(),
+                python_threads(&config).unwrap_err().code().wire(),
                 "SCRIPT.CONFIG"
             );
         }

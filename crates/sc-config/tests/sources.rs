@@ -6,7 +6,7 @@ use sc_config::{ConfigError, EnvSource, FileSource, LayerSource, Layers, Source,
 use serde_json::{Value, json};
 use support::{TempDir, environment, write_file};
 
-fn load(layers: Layers) -> Result<Value, ConfigError> {
+fn load(layers: Layers) -> Result<Value, sc_error::Error> {
     layers.load()
 }
 
@@ -14,8 +14,11 @@ fn load(layers: Layers) -> Result<Value, ConfigError> {
 fn a_required_file_that_is_absent_is_missing_default() {
     let dir = TempDir::new();
     let path = dir.path().join("a.json");
-    match load(Layers::new().push(FileSource::new(&path))).unwrap_err() {
-        ConfigError::MissingDefault { path: reported } => assert_eq!(reported, path),
+    let error = load(Layers::new().push(FileSource::new(&path))).unwrap_err();
+    match ConfigError::of(&error).unwrap() {
+        ConfigError::MissingDefault { path: reported } => {
+            assert_eq!(reported, path.to_string_lossy())
+        }
         other => panic!("unexpected {other}"),
     }
 }
@@ -32,7 +35,7 @@ fn an_optional_file_that_is_absent_contributes_nothing() {
 fn a_directory_at_the_path_is_a_read_error() {
     let dir = TempDir::new();
     let error = load(Layers::new().push(FileSource::new(dir.path()).optional())).unwrap_err();
-    assert_eq!(error.code(), "CFG.READ");
+    assert_eq!(error.code().wire(), "CFG.READ");
 }
 
 #[test]
@@ -41,17 +44,17 @@ fn accepts_rejects_keys_outside_the_accepted_paths() {
     write_file(dir.path(), "a.json", r#"{"a":1,"b":2}"#);
     let path = dir.path().join("a.json");
     let error = load(Layers::new().push(FileSource::new(&path).accepts([["a"]]))).unwrap_err();
-    match &error {
+    match sc_config::ConfigError::of(&error).unwrap() {
         ConfigError::UnknownKey {
             path: reported,
             key,
         } => {
-            assert_eq!(reported, &path);
+            assert_eq!(reported, path.to_string_lossy());
             assert_eq!(key, "b");
         }
         other => panic!("unexpected {other}"),
     }
-    assert_eq!(error.code(), "CFG.UNKNOWN_KEY");
+    assert_eq!(error.code().wire(), "CFG.UNKNOWN_KEY");
     let text = error.to_string();
     let expected = format!("key b in {} is not accepted", path.display());
     assert!(text.contains(&expected), "{text}");
@@ -68,7 +71,7 @@ fn accepts_allows_a_path_and_everything_under_it() {
     );
     let narrower = FileSource::new(dir.path().join("a.json")).accepts([["laya", "host"]]);
     let error = load(Layers::new().push(narrower)).unwrap_err();
-    assert_eq!(error.code(), "CFG.UNKNOWN_KEY");
+    assert_eq!(error.code().wire(), "CFG.UNKNOWN_KEY");
 }
 
 #[test]
@@ -103,7 +106,7 @@ fn an_override_through_a_non_object_below_is_an_override_error() {
     let below = ValueSource::new(Source::default("d"), json!({"a": 1}));
     let env = EnvSource::new("MY_APP__", environment(&[("MY_APP__A__B", "2")]));
     let error = load(Layers::new().push(below).push(env)).unwrap_err();
-    match error {
+    match sc_config::ConfigError::of(&error).unwrap() {
         ConfigError::Override { variable } => assert_eq!(variable, "MY_APP__A__B"),
         other => panic!("unexpected {other}"),
     }
@@ -141,11 +144,8 @@ fn value_source_contributes_its_value() {
 
 #[test]
 fn new_error_variants_have_codes_and_name_what_they_carry() {
-    let failed = ConfigError::SourceFailed {
-        origin: Source::custom("keychain", "login"),
-        message: "locked".to_owned(),
-    };
-    assert_eq!(failed.code(), "CFG.SOURCE");
+    let failed = sc_config::codes::source_failed(Source::custom("keychain", "login"), "locked");
+    assert_eq!(failed.code().wire(), "CFG.SOURCE");
     assert!(failed.to_string().contains("keychain login"));
 }
 
@@ -173,10 +173,16 @@ fn deserialize_lists_the_real_file_paths_and_only_files() {
     let path = dir.path().join("a.json");
     let labelled = ValueSource::new(Source::file("not-a-file.json"), json!({}));
     let layers = Layers::new().push(FileSource::new(&path)).push(labelled);
-    match layers.load::<Strict>().unwrap_err() {
-        ConfigError::Deserialize { files, .. } => assert_eq!(files, vec![path]),
-        other => panic!("unexpected {other}"),
-    }
+    let error = layers.load::<Strict>().unwrap_err();
+    assert!(matches!(
+        ConfigError::of(&error),
+        Some(ConfigError::Deserialize { .. })
+    ));
+    let files: Vec<std::path::PathBuf> = support::detail_list(&error, "files")
+        .into_iter()
+        .map(Into::into)
+        .collect();
+    assert_eq!(files, vec![path]);
 }
 
 // macOS file systems reject non-UTF-8 names, so only Linux can create this file.
@@ -195,12 +201,17 @@ fn a_non_utf8_path_is_reported_unchanged() {
     raw.extend_from_slice(b"/\xff.json");
     let path = std::path::PathBuf::from(OsString::from_vec(raw));
     std::fs::write(&path, r#"{"_n":"x"}"#).unwrap();
-    match Layers::new()
+    let error = Layers::new()
         .push(FileSource::new(&path))
         .load::<Strict>()
-        .unwrap_err()
-    {
-        ConfigError::Deserialize { files, .. } => assert_eq!(files, vec![path]),
-        other => panic!("unexpected {other}"),
-    }
+        .unwrap_err();
+    assert!(matches!(
+        ConfigError::of(&error),
+        Some(ConfigError::Deserialize { .. })
+    ));
+    let files: Vec<std::path::PathBuf> = support::detail_list(&error, "files")
+        .into_iter()
+        .map(Into::into)
+        .collect();
+    assert_eq!(files, vec![path]);
 }

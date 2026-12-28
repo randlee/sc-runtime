@@ -527,7 +527,11 @@ mod tests {
         let error = Writer::<Item>::upsert(&store, &other)
             .await
             .expect_err("secondary uniqueness must fail");
-        assert_eq!(error.kind(), sc_storage::StorageErrorKind::Constraint);
+        use sc_storage::compat::AdapterError as _;
+        assert_eq!(
+            error.kind(),
+            sc_storage::compat::StorageErrorKind::Constraint
+        );
         assert!(
             Reader::<Item>::get(&store, &[StorageValue::Integer(2)])
                 .await

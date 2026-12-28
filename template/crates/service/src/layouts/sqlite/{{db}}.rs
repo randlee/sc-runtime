@@ -31,18 +31,18 @@ impl Stores {
         Ok(Self { sqlite })
     }
 
-    async fn check_connectivity(&self) -> Result<(), OpError> {
+    async fn check_connectivity(&self) -> Result<(), sc_error::Error> {
         store_sqlite::probe(&self.sqlite).await.map_err(store_query)
     }
 
-    async fn insert_widget_row(&self, name: &str) -> Result<RowText, OpError> {
+    async fn insert_widget_row(&self, name: &str) -> Result<RowText, sc_error::Error> {
         let row: WidgetRow = store_sqlite::insert_widget(&self.sqlite, name)
             .await
             .map_err(store_query)?;
         text_row(row)
     }
 
-    async fn fetch_widget_row(&self, id: &str) -> Result<Option<RowText>, OpError> {
+    async fn fetch_widget_row(&self, id: &str) -> Result<Option<RowText>, sc_error::Error> {
         match store_sqlite::get_widget(&self.sqlite, id)
             .await
             .map_err(store_query)?
@@ -52,7 +52,7 @@ impl Stores {
         }
     }
 
-    async fn remove_widget_row(&self, id: &str) -> Result<Remove, OpError> {
+    async fn remove_widget_row(&self, id: &str) -> Result<Remove, sc_error::Error> {
         let removed = store_sqlite::delete_widget(&self.sqlite, id)
             .await
             .map_err(store_query)?;
@@ -82,15 +82,15 @@ mod tests {
         assert_eq!(deleted.table, "widgets");
         assert_eq!(deleted.id, id);
         let error = delete_row(&stores, "widgets", id).await.expect_err("missing");
-        assert_eq!(error.code.as_str(), "ROW.NOT_FOUND");
+        assert_eq!(error.code().wire(), "ROW.NOT_FOUND");
         let error = get_widget(&stores, GetWidget { id: widget.id }).await.expect_err("missing widget");
-        assert_eq!(error.code.as_str(), "WIDGET.NOT_FOUND");
+        assert_eq!(error.code().wire(), "WIDGET.NOT_FOUND");
         let second = create_widget(&stores, CreateWidget { name: WidgetName::parse("two").unwrap() })
             .await.expect("create second");
         let second_id = second.id.clone();
         let deleted = delete_widget(&stores, DeleteWidget { id: second.id }).await.expect("delete widget");
         assert_eq!(deleted.id, second_id.as_str());
         let error = get_widget(&stores, GetWidget { id: second_id }).await.expect_err("missing second widget");
-        assert_eq!(error.code.as_str(), "WIDGET.NOT_FOUND");
+        assert_eq!(error.code().wire(), "WIDGET.NOT_FOUND");
     }
 }

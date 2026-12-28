@@ -3,13 +3,16 @@
   "ok": false,
   "data": null,
   "error": {
-    "kind": "not_found",
+    "schema": "sc-error/1",
     "code": "SAMPLE.MISSING",
+    "class": "NOT_FOUND",
+    "severity": "error",
     "message": "sample is missing",
     "details": {
       "path": { "id": "s1" },
       "attempts": [1, 2]
     },
-    "suggested_action": "check the id"
+    "hints": ["check the id"],
+    "cause": []
   }
 }

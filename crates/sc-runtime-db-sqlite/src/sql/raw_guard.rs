@@ -34,8 +34,8 @@ pub(crate) fn install_reader(connection: &mut Connection) -> rusqlite::Result<()
 }
 pub(crate) fn scope<T>(
     connection: &mut Connection,
-    operation: impl FnOnce(&mut Connection) -> Result<T, sc_storage::StorageError>,
-) -> Result<T, sc_storage::StorageError> {
+    operation: impl FnOnce(&mut Connection) -> Result<T, sc_error::Error>,
+) -> Result<T, sc_error::Error> {
     connection
         .authorizer(Some(|context: AuthContext<'_>| authorize(context, false)))
         .map_err(crate::error::writer_error)?;
@@ -61,7 +61,8 @@ impl Drop for Guard {
 #[cfg(test)]
 mod tests {
     use crate::SharedDb;
-    use sc_storage::{StorageError, StorageValue as V, conformance::Item};
+    use sc_error::Error as StorageError;
+    use sc_storage::{StorageValue as V, conformance::Item};
     #[test]
     fn authorizer_is_cleared_after_success_error_and_recovered_panic() {
         let mut connection = rusqlite::Connection::open_in_memory().unwrap();

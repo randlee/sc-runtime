@@ -49,7 +49,7 @@ pub struct Ready {
 ///
 /// let app = AppName::new("my-app")?;
 /// let _builder = Daemon::builder(&app, &DaemonConfig::default());
-/// # Ok::<(), sc_transport::TransportError>(())
+/// # Ok::<(), sc_error::Error>(())
 /// ```
 #[derive(Debug)]
 pub struct Daemon {
@@ -244,7 +244,7 @@ where
     /// use sc_runtime::{Daemon, DaemonConfig};
     /// use sc_transport::AppName;
     ///
-    /// fn demo() -> Result<(), sc_transport::TransportError> {
+    /// fn demo() -> Result<(), sc_error::Error> {
     ///     let app = AppName::new("my-app")?;
     ///     let _ = Daemon::builder(&app, &DaemonConfig::default()).run();
     ///     Ok(())

@@ -1,6 +1,6 @@
 use crate::{
-    Env, ErrorKind, InvokeError, Job, Output,
-    process::{ChildSpec, supervise},
+    Env, Job, Output, codes,
+    process::{ChildSpec, StopReason, supervise},
 };
 use serde::Deserialize;
 use serde_json::Value;
@@ -21,13 +21,13 @@ struct PythonSpec {
     cwd: Option<String>,
     interpreter: Option<String>,
 }
-fn invalid(message: impl Into<String>) -> InvokeError {
-    InvokeError::new(ErrorKind::InvalidSpec, message)
+fn invalid(message: impl AsRef<str>) -> sc_error::Error {
+    crate::bound_error(codes::invalid_spec(message.as_ref()))
 }
-pub(crate) fn process(spec: &Value) -> Result<ProcessSpec, InvokeError> {
+pub(crate) fn process(spec: &Value) -> Result<ProcessSpec, sc_error::Error> {
     validate(ProcessSpec::deserialize(spec).map_err(|e| invalid(e.to_string()))?)
 }
-fn validate(spec: ProcessSpec) -> Result<ProcessSpec, InvokeError> {
+fn validate(spec: ProcessSpec) -> Result<ProcessSpec, sc_error::Error> {
     let first = std::path::Path::new(spec.argv.first().map_or("", String::as_str));
     if first.as_os_str().is_empty()
         || (first.is_relative() && first.components().count() > 1)
@@ -40,7 +40,7 @@ fn validate(spec: ProcessSpec) -> Result<ProcessSpec, InvokeError> {
     }
     Ok(spec)
 }
-pub(crate) fn python(spec: &Value) -> Result<ProcessSpec, InvokeError> {
+pub(crate) fn python(spec: &Value) -> Result<ProcessSpec, sc_error::Error> {
     let spec = PythonSpec::deserialize(spec).map_err(|e| invalid(e.to_string()))?;
     if spec.script.is_empty() {
         return Err(invalid("script must not be empty"));
@@ -83,7 +83,7 @@ pub(crate) async fn execute(
     input: &Value,
     env: &Env,
     cancel: CancellationToken,
-) -> Result<Output, InvokeError> {
+) -> Result<Output, sc_error::Error> {
     execute_with(job, launch, input, env, cancel, &ProcessSupervisor).await
 }
 
@@ -94,7 +94,7 @@ async fn execute_with<S: Supervisor>(
     env: &Env,
     cancel: CancellationToken,
     supervisor: &S,
-) -> Result<Output, InvokeError> {
+) -> Result<Output, sc_error::Error> {
     if !(Duration::from_millis(1)..=Duration::from_secs(86400)).contains(&job.timeout) {
         return Err(invalid("timeout must be 1ms..=24h"));
     }
@@ -105,10 +105,9 @@ async fn execute_with<S: Supervisor>(
         return Err(invalid("invalid environment entry"));
     }
     if cancel.is_cancelled() {
-        return Err(InvokeError::new(ErrorKind::Cancelled, "invoke cancelled"));
+        return Err(codes::cancelled("invoke cancelled"));
     }
-    let program = resolve_program(&launch.argv[0])
-        .map_err(|e| InvokeError::new(ErrorKind::SpawnFailed, e.to_string()))?;
+    let program = resolve_program(&launch.argv[0]).map_err(spawn_failed)?;
     let cwd = match launch.cwd {
         Some(path) => PathBuf::from(path),
         None => std::env::current_dir().map_err(|e| invalid(e.to_string()))?,
@@ -124,17 +123,17 @@ async fn execute_with<S: Supervisor>(
     let captured = supervisor
         .supervise(&spec, job.timeout, cancel)
         .await
-        .map_err(|e| InvokeError::new(ErrorKind::SpawnFailed, e.to_string()))?;
-    let status = captured
-        .outcome
-        .map_err(|(kind, message)| InvokeError::new(kind, message))?;
+        .map_err(spawn_failed)?;
+    let status = captured.outcome.map_err(|(kind, message)| match kind {
+        StopReason::TimedOut => crate::bound_error(codes::timed_out(&message)),
+        StopReason::Cancelled => crate::bound_error(codes::cancelled(&message)),
+    })?;
     if !status.success() {
-        return Err(InvokeError::new(
-            ErrorKind::Exited {
-                code: status.code(),
-            },
-            String::from_utf8_lossy(&captured.stderr.bytes),
-        ));
+        let stderr = String::from_utf8_lossy(&captured.stderr.bytes);
+        return Err(match status.code() {
+            Some(code) => crate::bound_error(codes::exited(i64::from(code), &stderr)),
+            None => crate::bound_error(codes::killed(&stderr)),
+        });
     }
     if captured.stdout.truncated {
         let item = 1 + captured
@@ -143,14 +142,15 @@ async fn execute_with<S: Supervisor>(
             .iter()
             .filter(|&&c| c == b'\n')
             .count();
-        return Err(InvokeError::new(
-            ErrorKind::BadOutput { item },
-            "stdout exceeds MAX_OUTPUT_BYTES",
-        ));
+        return Err(codes::bad_output(item, "stdout exceeds MAX_OUTPUT_BYTES"));
     }
     output(&captured.stdout.bytes)
 }
-fn output(stdout: &[u8]) -> Result<Output, InvokeError> {
+fn spawn_failed(error: std::io::Error) -> sc_error::Error {
+    let message = error.to_string();
+    crate::bound_error(codes::spawn_failed(&message))
+}
+fn output(stdout: &[u8]) -> Result<Output, sc_error::Error> {
     stdout
         .split(|&c| c == b'\n')
         .enumerate()
@@ -159,12 +159,7 @@ fn output(stdout: &[u8]) -> Result<Output, InvokeError> {
             serde_json::from_slice::<Value>(bytes)
                 .ok()
                 .filter(Value::is_object)
-                .ok_or_else(|| {
-                    InvokeError::new(
-                        ErrorKind::BadOutput { item: line + 1 },
-                        "stdout line must be a JSON object",
-                    )
-                })
+                .ok_or_else(|| codes::bad_output(line + 1, "stdout line must be a JSON object"))
         })
         .collect()
 }
@@ -199,10 +194,10 @@ pub(crate) fn resolve_program(program: &str) -> std::io::Result<PathBuf> {
     ))
 }
 
-async fn stop_reason(timeout: Duration, cancel: CancellationToken) -> ErrorKind {
+async fn stop_reason(timeout: Duration, cancel: CancellationToken) -> StopReason {
     match tokio::time::timeout(timeout, cancel.cancelled()).await {
-        Ok(()) => ErrorKind::Cancelled,
-        Err(_) => ErrorKind::TimedOut,
+        Ok(()) => StopReason::Cancelled,
+        Err(_) => StopReason::TimedOut,
     }
 }
 
@@ -300,12 +295,12 @@ mod tests {
         })
         .await;
         tokio::time::advance(Duration::from_secs(7)).await;
-        assert_eq!(expiry.await, ErrorKind::TimedOut);
+        assert_eq!(expiry.await, StopReason::TimedOut);
         let cancel = CancellationToken::new();
         cancel.cancel();
         assert_eq!(
             stop_reason(Duration::from_secs(7), cancel).await,
-            ErrorKind::Cancelled
+            StopReason::Cancelled
         );
         let cancel = CancellationToken::new();
         let both = stop_reason(Duration::from_secs(7), cancel.clone());
@@ -317,6 +312,6 @@ mod tests {
         .await;
         tokio::time::advance(Duration::from_secs(7)).await;
         cancel.cancel();
-        assert_eq!(both.await, ErrorKind::Cancelled);
+        assert_eq!(both.await, StopReason::Cancelled);
     }
 }

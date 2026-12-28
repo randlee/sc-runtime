@@ -49,7 +49,7 @@ pub fn sc_runtime::RuntimeError::kind(&self) -> sc_runtime::RuntimeErrorKind
 pub fn sc_runtime::RuntimeError::message(&self) -> &str
 pub fn sc_runtime::RuntimeError::remediation(&self) -> &str
 pub fn sc_runtime::RuntimeError::stores_failed(&'static str, impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>, core::option::Option<alloc::string::String>) -> Self
-pub fn sc_runtime::RuntimeError::transport(&self) -> core::option::Option<&sc_transport::error::TransportError>
+pub fn sc_runtime::RuntimeError::transport(&self) -> core::option::Option<&sc_error::error::Error>
 impl core::error::Error for sc_runtime::RuntimeError
 pub fn sc_runtime::RuntimeError::source(&self) -> core::option::Option<&(dyn core::error::Error + 'static)>
 impl core::fmt::Display for sc_runtime::RuntimeError

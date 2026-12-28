@@ -1,7 +1,9 @@
 // Application-owned script endpoints and the objects they can reach.
 use api_types::scripts::{ScriptExampleReq, ScriptExampleResp, ScriptKind, ScriptSpec};
-use monty_invoke::{AsyncHostFn, ErrorKind, InvokeError, MontyInvoker};
-use sc_command::{OpError, observability::SharedCanonicalLog};
+use monty_invoke::{AsyncHostFn, MontyInvoker};
+use sc_command::observability::SharedCanonicalLog;
+use sc_error::Error;
+use sc_invoke::codes;
 use sc_script::{Script, ScriptEndpoint, ScriptError, monty::MontyRunner};
 use serde_json::{Value, json};
 use std::{
@@ -50,7 +52,7 @@ impl Scripts {
         &self,
         spec: ScriptSpec,
         req: ScriptExampleReq,
-    ) -> Result<ScriptExampleResp, OpError> {
+    ) -> Result<ScriptExampleResp, sc_error::Error> {
         let path = self.app.directory.join(spec.file);
         let script = match spec.kind {
             ScriptKind::Monty => Script::Monty(path),
@@ -117,18 +119,14 @@ pub fn register_hosts(
     Ok(invoker)
 }
 
-pub(super) fn host_error(error: impl std::fmt::Display) -> InvokeError {
-    InvokeError {
-        kind: ErrorKind::Panicked,
-        message: error.to_string(),
-    }
+pub(super) fn host_error(error: impl std::fmt::Display) -> Error {
+    codes::panicked(error.to_string())
 }
 
-fn log_message(logger: &SharedCanonicalLog, message: &Value) -> Result<Value, InvokeError> {
-    let message = message.as_str().ok_or_else(|| InvokeError {
-        kind: ErrorKind::InvalidSpec,
-        message: "log requires a string argument".into(),
-    })?;
+fn log_message(logger: &SharedCanonicalLog, message: &Value) -> Result<Value, Error> {
+    let message = message
+        .as_str()
+        .ok_or_else(|| codes::invalid_spec("log requires a string argument"))?;
     log(logger, message).map_err(host_error)?;
     Ok(Value::Null)
 }
@@ -164,13 +162,8 @@ fn script_error(error: impl std::fmt::Display) -> ScriptError {
         message: error.to_string(),
     }
 }
-fn op_error(error: impl std::fmt::Display) -> OpError {
-    OpError::from_code(
-        sc_command::ErrorKind::Internal,
-        "SCRIPT.FAILED",
-        error.to_string(),
-    )
-    .with_suggestion("check the script source and application objects")
+fn op_error(error: impl std::fmt::Display) -> sc_error::Error {
+    crate::codes::script_failed(error)
 }
 
 #[cfg(feature = "python")]
@@ -224,8 +217,8 @@ mod tests {
     fn log_requires_a_string_argument() {
         let logger: SharedCanonicalLog = Arc::new(NoopCanonicalLog::named_or_default("test"));
         let error = log_message(&logger, &json!(42)).unwrap_err();
-        assert_eq!(error.kind, ErrorKind::InvalidSpec);
-        assert!(error.message.contains("string"));
+        assert_eq!(error.code(), codes::INVALID_SPEC);
+        assert!(error.message().contains("string"));
         assert_eq!(log_message(&logger, &json!("hello")).unwrap(), Value::Null);
     }
 }

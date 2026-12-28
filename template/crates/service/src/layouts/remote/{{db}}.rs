@@ -24,18 +24,18 @@ impl Stores {
         Ok(Self { {{ db | remove: "sqlite-" }} })
     }
 
-    async fn check_connectivity(&self) -> Result<(), OpError> {
+    async fn check_connectivity(&self) -> Result<(), sc_error::Error> {
         store_{{ db | remove: "sqlite-" }}::probe(&self.{{ db | remove: "sqlite-" }}).await.map_err(store_query)
     }
 
-    async fn insert_widget_row(&self, name: &str) -> Result<RowText, OpError> {
+    async fn insert_widget_row(&self, name: &str) -> Result<RowText, sc_error::Error> {
         let row: WidgetRow = store_{{ db | remove: "sqlite-" }}::insert_widget(&self.{{ db | remove: "sqlite-" }}, name)
             .await
             .map_err(store_query)?;
         text_row(row)
     }
 
-    async fn fetch_widget_row(&self, id: &str) -> Result<Option<RowText>, OpError> {
+    async fn fetch_widget_row(&self, id: &str) -> Result<Option<RowText>, sc_error::Error> {
         match store_{{ db | remove: "sqlite-" }}::get_widget(&self.{{ db | remove: "sqlite-" }}, id)
             .await
             .map_err(store_query)?
@@ -45,7 +45,7 @@ impl Stores {
         }
     }
 
-    async fn remove_widget_row(&self, id: &str) -> Result<Remove, OpError> {
+    async fn remove_widget_row(&self, id: &str) -> Result<Remove, sc_error::Error> {
         let removed = store_{{ db | remove: "sqlite-" }}::delete_widget(&self.{{ db | remove: "sqlite-" }}, id)
             .await
             .map_err(store_query)?;

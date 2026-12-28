@@ -7,7 +7,7 @@ macro_rules! bind_value {
             V::Real(n) => $sink.$method(*n),
             V::Text(s) => $sink.$method(s.as_str()),
             V::Blob(s) => $sink.$method(s.as_slice()),
-            _ => return Err(E::invalid("unsupported value")),
+            _ => return Err(sc_storage::codes::invalid("unsupported value")),
         }
     };
 }
@@ -65,8 +65,8 @@ macro_rules! adapter_traits {
                         }
                     };
                     match result {
-                        Err(mut error) => {
-                            if error.retry(&mut attempt) {
+                        Err(error) => {
+                            if sc_storage::retry_conflict(&error, &mut attempt) {
                                 continue;
                             }
                             return Err(error);
@@ -144,7 +144,9 @@ macro_rules! value_codec {
                 } else if let Ok(x) = row.try_get::<Vec<u8>, _>(i) {
                     v.push(V::Blob(x))
                 } else {
-                    return Err(E::invalid("unsupported database column type"));
+                    return Err(sc_storage::codes::invalid(
+                        "unsupported database column type",
+                    ));
                 }
             }
             Ok(v)
@@ -161,10 +163,12 @@ macro_rules! query_ops {
                 b.push(" LIMIT ")
                     .push_bind(
                         i64::try_from(limit.unwrap_or(i64::MAX as u64))
-                            .map_err(|_| E::invalid("limit"))?,
+                            .map_err(|_| sc_storage::codes::invalid("limit"))?,
                     )
                     .push(" OFFSET ")
-                    .push_bind(i64::try_from(offset).map_err(|_| E::invalid("offset"))?);
+                    .push_bind(
+                        i64::try_from(offset).map_err(|_| sc_storage::codes::invalid("offset"))?,
+                    );
             }
             Ok(())
         }
@@ -254,7 +258,7 @@ macro_rules! query_ops {
             filter(&mut b, f, &text_columns)?;
             let r = b.build().fetch_one(c).await.map_err(driver)?;
             let n: i64 = r.try_get(0).map_err(driver)?;
-            u64::try_from(n).map_err(|_| E::invalid("negative count"))
+            u64::try_from(n).map_err(|_| sc_storage::codes::invalid("negative count"))
         }
         async fn delete<T: StorageRow>(c: &mut $connection, f: &Filter) -> Result<u64, E> {
             f.validate::<T>()?;
@@ -361,7 +365,7 @@ macro_rules! engine_store {
                 Self { pool }
             }
         }
-        /// Exclusive transaction handle. Conflicts are retried at most five times.
+        /// Exclusive transaction handle. Write conflicts allow at most five total attempts.
         pub struct $tx {
             tx: sqlx::Transaction<'static, $database>,
         }

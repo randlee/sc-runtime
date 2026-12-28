@@ -12,6 +12,7 @@ type Server = ();
 /// Whether this build registers MCP tools.
 pub const MCP_ENABLED: bool = cfg!(feature = "mcp");
 pub mod composition;
+pub mod codes;
 #[cfg(feature = "scripts")]
 pub mod scripts {
     include!("scripts.rs");
@@ -27,7 +28,7 @@ pub mod routes;
 use std::path::PathBuf;
 
 use sc_runtime::DaemonConfig;
-use sc_transport::{AppName, TransportError};
+use sc_transport::AppName;
 use serde::Deserialize;
 
 /// Generated application name. cargo-generate fills this from `--name`.
@@ -40,7 +41,7 @@ pub const APP_NAME: &str = "{{project-name}}";
 /// # Errors
 ///
 /// Returns the transport error when the instance root cannot be resolved.
-pub fn instance_root(config: &AppConfig, app: &AppName) -> Result<PathBuf, TransportError> {
+pub fn instance_root(config: &AppConfig, app: &AppName) -> Result<PathBuf, sc_error::Error> {
     if let Some(root) = &config.daemon.transport.instance_root {
         return Ok(root.clone());
     }

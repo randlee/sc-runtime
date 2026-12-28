@@ -56,13 +56,15 @@ impl std::fmt::Display for StartupError {
 
 impl std::error::Error for StartupError {}
 
-impl From<StartupError> for sc_command::OpError {
+impl From<StartupError> for sc_error::Error {
     fn from(error: StartupError) -> Self {
-        let mut result =
-            Self::from_code(sc_command::ErrorKind::Unavailable, error.code, error.cause)
-                .with_suggestion(error.recovery);
+        let mut result = crate::codes::startup_failed(error.code)
+            .with_message(&error.cause)
+            .with_hint(&error.recovery)
+            .with_field("code", error.code)
+            .with_field("cause", error.cause);
         if let Some(secondary) = error.secondary {
-            result = result.with_details(serde_json::json!({"secondary": secondary}));
+            result = result.with_field("secondary", secondary);
         }
         result
     }
@@ -76,8 +78,17 @@ fn runtime_error(error: &RuntimeError) -> StartupError {
     StartupError::new(error.code(), cause, error.remediation())
 }
 
-fn transport_error(error: &sc_transport::TransportError) -> StartupError {
-    StartupError::new(error.code(), error.fact_text(), error.recovery())
+fn transport_error(error: &sc_error::Error) -> StartupError {
+    let fields = error.fields();
+    let text = |key| fields.details.iter().find_map(|(name, value)| {
+        if *name == key && let sc_error::Field::Text(text) = value { Some(text.as_str()) } else { None }
+    });
+    let detail = text("detail").unwrap_or(fields.message.as_ref());
+    let cause = match text("name").or_else(|| text("source")) {
+        Some(subject) => format!("{subject}: {detail}"),
+        None => detail.to_owned(),
+    };
+    StartupError::new(error.code().wire(), cause, &fields.hints.join(" "))
 }
 
 /// Runs the application until its runtime shuts down.
@@ -127,7 +138,7 @@ pub async fn run(
                         .and_then(crate::scripts::build)
                         .map(std::sync::Arc::new)
                         .map_err(|error| {
-                            let code = if error.code.as_str() == "SCRIPT.CONFIG" {
+                            let code = if error.code().wire() == "SCRIPT.CONFIG" {
                                 "SCRIPT.CONFIG"
                             } else {
                                 "SCRIPT.STARTUP"
@@ -304,13 +315,13 @@ fn load_config(
     environment: Vec<(std::ffi::OsString, std::ffi::OsString)>,
 ) -> Result<crate::AppConfig, StartupError> {
     let app = sc_config::AppName::new(crate::APP_NAME)
-        .map_err(|error| StartupError::new(error.code(), error.cause(), error.recovery()))?;
+        .map_err(|error| StartupError::new(error.code().wire(), &error, error.code().hint()))?;
     let config: crate::AppConfig = sc_config::Layers::new()
         .push(sc_config::FileSource::new(config_dir.join("default.json")))
         .push(sc_config::FileSource::new(config_dir.join("local.json")).optional())
         .push(sc_config::EnvSource::new(app.env_prefix(), environment))
         .load()
-        .map_err(|error| StartupError::new(error.code(), error.cause(), error.recovery()))?;
+        .map_err(|error| StartupError::new(error.code().wire(), &error, error.code().hint()))?;
     #[cfg(feature = "scripts")]
     let config = {
         let mut config = config;
@@ -486,9 +497,9 @@ impl RuntimeStores {
     }
 }
 
-fn operations_failed(error: sc_command::OpError) -> sc_runtime::RuntimeError {
+fn operations_failed(error: sc_error::Error) -> sc_runtime::RuntimeError {
     sc_runtime::RuntimeError::stores_failed(
-        sc_command::DUPLICATE_NAME_CODE,
+        sc_command::codes::OPS_DUPLICATE_NAME.wire(),
         error.to_string(),
         "use distinct operation names",
         None,
@@ -600,23 +611,15 @@ mod startup_tests {
             secondary.contains("DAEMON.OBSERVABILITY_SHUTDOWN sink failure"),
             "{secondary}"
         );
-        let operation: sc_command::OpError = error.into();
-        let details = operation
-            .details
-            .as_deref()
+        let operation: sc_error::Error = error.into();
+        let details = operation.fields().details;
+        let secondary = details
+            .iter()
+            .find(|(name, _)| *name == "secondary")
+            .map(|(_, value)| value.to_json())
             .expect("desktop sees secondary failures");
-        assert!(
-            details["secondary"]
-                .as_str()
-                .unwrap()
-                .contains("CRON.WORKER_FAILED")
-        );
-        assert!(
-            details["secondary"]
-                .as_str()
-                .unwrap()
-                .contains("DAEMON.OBSERVABILITY_SHUTDOWN")
-        );
+        assert!(secondary.contains("CRON.WORKER_FAILED"));
+        assert!(secondary.contains("DAEMON.OBSERVABILITY_SHUTDOWN"));
     }
 
     #[test]
@@ -651,7 +654,7 @@ mod startup_tests {
             fn emit(
                 &self,
                 _: sc_runtime_db_sqlite::SqliteObservabilityEvent,
-            ) -> Result<(), sc_storage::StorageError> {
+            ) -> Result<(), sc_storage::compat::StorageError> {
                 Ok(())
             }
         }
@@ -748,10 +751,14 @@ mod startup_tests {
             "instance locked",
             "stop the other daemon",
         );
-        let operation: sc_command::OpError = error.into();
-        assert_eq!(operation.code.as_str(), "RUNTIME.LOCK_HELD");
-        assert_eq!(operation.message, "instance locked");
-        assert_eq!(operation.suggested_action(), Some("stop the other daemon"));
+        let operation: sc_error::Error = error.into();
+        let fields = operation.fields();
+        assert_eq!(operation.code().wire(), "DAEMON.STARTUP_FAILED");
+        assert_eq!(fields.message, "instance locked");
+        assert!(fields.hints.contains(&"stop the other daemon".to_owned()));
+        assert!(fields.details.iter().any(|(name, value)| {
+            *name == "code" && value.to_json() == "\"RUNTIME.LOCK_HELD\""
+        }));
     }
 
     #[test]

@@ -210,8 +210,8 @@ async fn shutdown_closes_the_listener() {
         .await
         .expect_err("down");
     assert!(matches!(
-        err,
-        sc_transport::TransportError::DaemonNotRunning { .. }
+        sc_transport::TransportError::of(&err),
+        Some(sc_transport::TransportError::DaemonNotRunning { .. })
     ));
     if let sc_transport::Endpoint::Uds(path) = endpoint {
         assert!(!path.exists(), "{}", path.display());

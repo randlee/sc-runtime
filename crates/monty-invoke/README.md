@@ -15,15 +15,14 @@ and its final expression is the result, which must be a list of JSON objects.
   from `monty-types`) and extended with `with_host_fn`. It implements
   `sc_invoke::Invoker` (async-only).
 - `HostFn`: `Arc<dyn Fn(&HostCtx, serde_json::Value) -> Result<Value,
-  InvokeError> + Send + Sync>`, callable from the script by name.
+  sc_error::Error> + Send + Sync>`, callable from the script by name.
 - `HostCtx`: passed to each host function; carries `env`, the call `deadline`
   and the `cancel` token. Host functions are cooperative and must honour them.
 
 Compiled bytecode is cached per invoker by SHA-256 of the source. Every call
 starts from a fresh heap. The deadline is fixed at call start; the job timeout
-yields `ErrorKind::TimedOut`, and cancellation is observed at the next host
-call and yields `ErrorKind::Cancelled`. Script exceptions return
-`ErrorKind::Panicked`.
+yields `INVOKE.TIMED_OUT`, and cancellation is observed at the next host call
+and yields `INVOKE.CANCELLED`. Script exceptions return `INVOKE.PANICKED`.
 
 ## Example
 

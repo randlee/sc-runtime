@@ -1,9 +1,9 @@
 #![forbid(unsafe_code)]
-use sc_invoke::{Env, InvokeError, Job, Output};
-use sc_invoke::{ErrorKind, Invokers};
+use sc_error::Error as InvokeError;
+use sc_invoke::{Env, Invokers, Job, Output, codes};
 use sc_observability_types::Level::{Error, Info};
 use sc_storage::{Filter, Query, Transactional, Tx, Writer};
-use sc_storage::{StorageError, StorageErrorKind, StorageRow, StorageValue};
+use sc_storage::{StorageRow, StorageValue, compat::StorageError, compat::StorageErrorKind};
 use serde::{Deserialize, Serialize};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
@@ -75,7 +75,7 @@ pub struct Schedule {
     pub enabled: bool,
     pub next_due_at: Timestamp,
     pub last_run_at: Option<Timestamp>,
-    pub last_error: Option<InvokeError>,
+    pub last_error: Option<serde_json::Value>,
 }
 pub struct NewSchedule {
     pub name: String,
@@ -116,11 +116,6 @@ impl From<StorageError> for CronError {
         Self::Storage(e)
     }
 }
-impl From<InvokeError> for CronError {
-    fn from(e: InvokeError) -> Self {
-        Self::Invoke(e)
-    }
-}
 impl StorageRow for Schedule {
     const TABLE: &'static str = "sc_cron_schedules";
     const COLUMNS: &'static [&'static str] = &["id", "name", "body"];
@@ -153,13 +148,33 @@ impl StorageRow for Schedule {
     }
 }
 fn codec_error(e: impl std::fmt::Display) -> StorageError {
-    StorageError::new(
+    sc_storage::compat::new(
         StorageErrorKind::SchemaMismatch,
         "CRON.ROW",
         e.to_string(),
         false,
         "Check schedule schema.",
     )
+}
+
+fn outcome_kind(error: &InvokeError) -> String {
+    match sc_invoke::InvokeError::of(error) {
+        Some(sc_invoke::InvokeError::InvalidSpec { .. }) => "InvalidSpec".into(),
+        Some(sc_invoke::InvokeError::UnknownKind { .. }) => "UnknownKind".into(),
+        Some(sc_invoke::InvokeError::DuplicateKind { .. }) => "DuplicateKind".into(),
+        Some(sc_invoke::InvokeError::SpawnFailed { .. }) => "SpawnFailed".into(),
+        Some(sc_invoke::InvokeError::Exited { code, .. }) => {
+            format!("Exited {{ code: Some({code}) }}")
+        }
+        Some(sc_invoke::InvokeError::Killed { .. }) => "Exited { code: None }".into(),
+        Some(sc_invoke::InvokeError::BadOutput { item, .. }) => {
+            format!("BadOutput {{ item: {item} }}")
+        }
+        Some(sc_invoke::InvokeError::Panicked { .. }) => "Panicked".into(),
+        Some(sc_invoke::InvokeError::TimedOut { .. }) => "TimedOut".into(),
+        Some(sc_invoke::InvokeError::Cancelled { .. }) => "Cancelled".into(),
+        None => error.code().wire().to_owned(),
+    }
 }
 #[async_trait::async_trait]
 pub trait CronApp: Send + Sync {
@@ -191,13 +206,6 @@ impl Clock for SystemClock {
 }
 #[cfg(test)]
 mod tests;
-
-fn invoke_error(kind: sc_invoke::ErrorKind, message: &str) -> InvokeError {
-    InvokeError {
-        kind,
-        message: message.into(),
-    }
-}
 
 pub struct Cron<S> {
     storage: Arc<S>,
@@ -257,14 +265,14 @@ impl<S: Writer<Schedule> + Transactional + 'static> Cron<S> {
         let invoker = self
             .invokers
             .get(&new.job.kind)
-            .ok_or_else(|| invoke_error(ErrorKind::UnknownKind, "Unregistered job kind"))?;
-        invoker.validate(&new.job.spec)?;
+            .ok_or_else(|| CronError::Invoke(codes::unknown_kind(new.job.kind.as_str())))?;
+        invoker.validate(&new.job.spec).map_err(CronError::Invoke)?;
         if !(std::time::Duration::from_millis(1)..=std::time::Duration::from_secs(86400))
             .contains(&new.job.timeout)
         {
-            return Err(
-                invoke_error(ErrorKind::InvalidSpec, "Timeout must be 1 ms through 24 h").into(),
-            );
+            return Err(CronError::Invoke(codes::invalid_spec(
+                "Timeout must be 1 ms through 24 h",
+            )));
         }
         let next_due_at = due_after(&cron, self.clock.now());
         let limit = self.max_schedules;
@@ -355,16 +363,19 @@ impl<S: Writer<Schedule> + Transactional + 'static> Cron<S> {
             let invoker = self
                 .invokers
                 .get(&row.job.kind)
-                .ok_or_else(|| invoke_error(ErrorKind::UnknownKind, "Unregistered job kind"))?;
+                .ok_or_else(|| codes::unknown_kind(row.job.kind.as_str()))?;
             invoker.invoke(&row.job, &row.input, &env, cancel).await
         };
         let result = future.await;
         let when = self.clock.now();
-        let mut error = result.as_ref().err().cloned();
-        // App invokers set the message freely; keep the stored text within sc-invoke's bound.
-        if let Some(e) = &mut error {
-            e.message.truncate(e.message.floor_char_boundary(4096));
-        }
+        let error = result
+            .as_ref()
+            .err()
+            .map(|error| {
+                serde_json::from_str(&sc_invoke::bound_error(error.clone()).to_json())
+                    .map_err(codec_error)
+            })
+            .transpose()?;
         let written = self
             .storage
             .transaction(|tx| {
@@ -415,7 +426,7 @@ impl<S: Writer<Schedule> + Transactional + 'static> Cron<S> {
                         "outcome_kind".into(),
                         serde_json::json!(match result {
                             Ok(_) => "Ok".into(),
-                            Err(error) => format!("{:?}", error.kind),
+                            Err(error) => outcome_kind(error),
                         }),
                     ),
                     (
@@ -428,7 +439,10 @@ impl<S: Writer<Schedule> + Transactional + 'static> Cron<S> {
                     ),
                 ]);
                 if let Err(error) = result {
-                    fields.insert("error".into(), serde_json::json!(error));
+                    let document = serde_json::from_str(&error.to_json()).unwrap_or_else(
+                        |failure| serde_json::json!({"serialization_error": failure.to_string()}),
+                    );
+                    fields.insert("error".into(), document);
                 }
             }
             if let Some(error) = failure {

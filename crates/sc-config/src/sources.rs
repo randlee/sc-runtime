@@ -6,7 +6,6 @@ use std::path::PathBuf;
 use serde_json::{Map, Value};
 
 use crate::constants::MAX_NESTING_DEPTH;
-use crate::error::ConfigError;
 use crate::layers::{Layer, LayerSource};
 use crate::provenance::{Source, leaves};
 
@@ -22,7 +21,7 @@ use crate::provenance::{Source, leaves};
 /// let layers = Layers::new().push(FileSource::new("config/app.json").optional());
 /// let value: serde_json::Value = layers.load()?;
 /// # let _ = value;
-/// # Ok::<(), sc_config::ConfigError>(())
+/// # Ok::<(), sc_error::Error>(())
 /// ```
 #[derive(Clone, Debug)]
 pub struct FileSource {
@@ -51,7 +50,7 @@ impl FileSource {
     /// Limits the file to the given key paths, each a slice of segments.
     ///
     /// A leaf at or below one of `paths` is accepted; any other leaf is
-    /// [`ConfigError::UnknownKey`]. Without this call every key is allowed.
+    /// [`crate::ConfigError::UnknownKey`]. Without this call every key is allowed.
     #[must_use]
     pub fn accepts<'a, P: AsRef<[&'a str]>>(mut self, paths: impl IntoIterator<Item = P>) -> Self {
         self.accepts = Some(paths.into_iter().map(strs).collect());
@@ -63,18 +62,17 @@ impl FileSource {
         self
     }
 
-    fn read(&self) -> Result<Option<Value>, ConfigError> {
+    fn read(&self) -> Result<Option<Value>, sc_error::Error> {
         let parser = crate::formats::parser(&self.path)?;
         if let Ok(metadata) = std::fs::metadata(&self.path)
             && !metadata.is_file()
         {
-            return Err(ConfigError::Read {
-                path: self.path.clone(),
-                source: std::io::Error::new(
+            return Err(
+                crate::codes::read(self.path.display()).with_source(std::io::Error::new(
                     std::io::ErrorKind::InvalidInput,
                     "configuration path is not a regular file",
-                ),
-            });
+                )),
+            );
         }
         let bytes = match std::fs::read(&self.path) {
             Ok(bytes) => bytes,
@@ -82,30 +80,25 @@ impl FileSource {
                 return Ok(None);
             }
             Err(source) if source.kind() == std::io::ErrorKind::NotFound => {
-                return Err(ConfigError::MissingDefault {
-                    path: self.path.clone(),
-                });
+                return Err(crate::codes::missing_default(self.path.display()).with_source(source));
             }
             Err(source) => {
-                return Err(ConfigError::Read {
-                    path: self.path.clone(),
-                    source,
-                });
+                return Err(crate::codes::read(self.path.display()).with_source(source));
             }
         };
         parser(&self.path, &bytes).map(Some)
     }
 
-    fn check_accepted(&self, value: &Value) -> Result<(), ConfigError> {
+    fn check_accepted(&self, value: &Value) -> Result<(), sc_error::Error> {
         let Some(accepted) = &self.accepts else {
             return Ok(());
         };
         for (segments, _) in leaves(value) {
             if !accepted.iter().any(|ok| segments.starts_with(ok)) {
-                return Err(ConfigError::UnknownKey {
-                    path: self.path.clone(),
-                    key: segments.join("."),
-                });
+                return Err(crate::codes::unknown_key(
+                    self.path.display(),
+                    segments.join("."),
+                ));
             }
         }
         Ok(())
@@ -113,7 +106,7 @@ impl FileSource {
 }
 
 impl LayerSource for FileSource {
-    fn load(&self, _base: &Value) -> Result<Option<Layer>, ConfigError> {
+    fn load(&self, _base: &Value) -> Result<Option<Layer>, sc_error::Error> {
         let Some(value) = self.read()? else {
             return Ok(None);
         };
@@ -132,8 +125,8 @@ impl LayerSource for FileSource {
 /// or taken as a string when it is not JSON. Variables apply in ascending
 /// order of their names' bytes, and a set value replaces what is below it. An
 /// empty segment, or a path through a value that is not an object, is
-/// [`ConfigError::Override`]; a matching name or value that is not Unicode is
-/// [`ConfigError::NonUnicode`]. An empty prefix matches every variable.
+/// [`crate::ConfigError::Override`]; a matching name or value that is not Unicode is
+/// [`crate::ConfigError::NonUnicode`]. An empty prefix matches every variable.
 ///
 /// # Examples
 ///
@@ -147,7 +140,7 @@ impl LayerSource for FileSource {
 ///     .push(EnvSource::new("MY_APP__", environment))
 ///     .load()?;
 /// assert_eq!(value, serde_json::json!({"a": {"b": 2}}));
-/// # Ok::<(), sc_config::ConfigError>(())
+/// # Ok::<(), sc_error::Error>(())
 /// ```
 #[derive(Clone, Debug)]
 pub struct EnvSource {
@@ -225,7 +218,7 @@ impl EnvSource {
 }
 
 impl LayerSource for EnvSource {
-    fn load(&self, base: &Value) -> Result<Option<Layer>, ConfigError> {
+    fn load(&self, base: &Value) -> Result<Option<Layer>, sc_error::Error> {
         let matches = self.matches();
         if matches.is_empty() {
             return Ok(None);
@@ -237,9 +230,7 @@ impl LayerSource for EnvSource {
         for (name, value, alias) in matches {
             let unicode = name.to_str().zip(value.to_str());
             let Some((name, value)) = unicode else {
-                return Err(ConfigError::NonUnicode {
-                    variable: name.clone(),
-                });
+                return Err(crate::codes::non_unicode(name.to_string_lossy()));
             };
             let segments = match alias {
                 Some(path) => path.clone(),
@@ -247,9 +238,7 @@ impl LayerSource for EnvSource {
             };
             let parsed =
                 serde_json::from_str(value).unwrap_or_else(|_| Value::String(value.to_owned()));
-            let failed = || ConfigError::Override {
-                variable: name.to_owned(),
-            };
+            let failed = || crate::codes::r#override(name);
             set_path(&mut scratch, &segments, parsed.clone()).map_err(|()| failed())?;
             set_path(&mut overlay, &segments, parsed).map_err(|()| failed())?;
             applied.push((segments, Source::env(name)));
@@ -317,7 +306,7 @@ fn set_path(root: &mut Value, path: &[String], value: Value) -> Result<(), ()> {
 /// );
 /// let value: serde_json::Value = Layers::new().push(flags).load()?;
 /// assert_eq!(value, serde_json::json!({"port": 9000}));
-/// # Ok::<(), sc_config::ConfigError>(())
+/// # Ok::<(), sc_error::Error>(())
 /// ```
 #[derive(Clone, Debug)]
 pub struct ValueSource {
@@ -333,7 +322,7 @@ impl ValueSource {
 }
 
 impl LayerSource for ValueSource {
-    fn load(&self, _base: &Value) -> Result<Option<Layer>, ConfigError> {
+    fn load(&self, _base: &Value) -> Result<Option<Layer>, sc_error::Error> {
         Ok(Some(Layer::new(self.source.clone(), self.value.clone())))
     }
 }

@@ -12,6 +12,7 @@ readme = "README.md"
 links = "tauri-plugin-sc"
 
 [dependencies]
+sc-error = ">=0.2.2"
 sc-command.workspace = true
 sc-transport.workspace = true
 tauri = { version = "=2.13.1", default-features = false }

@@ -4,7 +4,7 @@ use sc_runtime_db_sqlite::{SharedDb, SqliteObservability, SqliteObservabilityEve
 use std::sync::Arc;
 struct Observer;
 impl SqliteObservability for Observer {
-    fn emit(&self, _: SqliteObservabilityEvent) -> Result<(), sc_storage::StorageError> {
+    fn emit(&self, _: SqliteObservabilityEvent) -> Result<(), sc_error::Error> {
         Ok(())
     }
 }
@@ -23,7 +23,6 @@ async fn full_async_suite() {
 }
 #[tokio::test]
 async fn producer_conflict_retries_and_exhausts_the_same_five_attempt_cap() {
-    use sc_storage::{StorageError, StorageErrorKind};
     for failures in [1, 5] {
         let db =
             SharedDb::open_in_memory_with_observability(std::sync::Arc::new(Observer)).unwrap();
@@ -33,13 +32,11 @@ async fn producer_conflict_retries_and_exhausts_the_same_five_attempt_cap() {
             let attempt = attempts;
             Box::pin(async move {
                 if attempt <= failures {
-                    Err(StorageError::new(
-                        StorageErrorKind::Conflict,
-                        "PRODUCER.CONFLICT",
-                        "producer refused this run",
-                        true,
-                        "Retry the producer.",
-                    ))
+                    Err(
+                        sc_storage::codes::write_conflict("producer refused this run")
+                            .with_field("adapter_code", "PRODUCER.CONFLICT")
+                            .with_hint("Retry the producer."),
+                    )
                 } else {
                     Ok(attempt)
                 }
@@ -50,7 +47,10 @@ async fn producer_conflict_retries_and_exhausts_the_same_five_attempt_cap() {
             assert_eq!(result.unwrap(), 2);
             assert_eq!(attempts, 2);
         } else {
-            assert_eq!(result.unwrap_err().kind(), StorageErrorKind::Conflict);
+            assert_eq!(
+                result.unwrap_err().code(),
+                sc_storage::codes::WRITE_CONFLICT
+            );
             assert_eq!(attempts, 5);
         }
     }
@@ -62,16 +62,16 @@ impl sc_storage::Reader<sc_storage::conformance::Item> for ReadOnly {
     async fn get(
         &self,
         key: &[sc_storage::StorageValue],
-    ) -> Result<Option<sc_storage::conformance::Item>, sc_storage::StorageError> {
+    ) -> Result<Option<sc_storage::conformance::Item>, sc_error::Error> {
         sc_storage::Reader::get(&self.0, key).await
     }
     async fn select(
         &self,
         query: &sc_storage::Query,
-    ) -> Result<Vec<sc_storage::conformance::Item>, sc_storage::StorageError> {
+    ) -> Result<Vec<sc_storage::conformance::Item>, sc_error::Error> {
         sc_storage::Reader::select(&self.0, query).await
     }
-    async fn count(&self, filter: &sc_storage::Filter) -> Result<u64, sc_storage::StorageError> {
+    async fn count(&self, filter: &sc_storage::Filter) -> Result<u64, sc_error::Error> {
         sc_storage::Reader::<sc_storage::conformance::Item>::count(&self.0, filter).await
     }
 }

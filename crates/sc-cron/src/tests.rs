@@ -1,6 +1,6 @@
 #![cfg(test)]
 use super::*;
-use sc_invoke::{ErrorKind, Invoker, Invokers, JobKind};
+use sc_invoke::{Invoker, Invokers, JobKind};
 #[path = "tests/memory.rs"]
 mod memory;
 use memory::MemoryStorage;
@@ -94,7 +94,7 @@ struct App {
 impl CronApp for App {
     fn env(&self, row: &Schedule) -> Result<Env, InvokeError> {
         if self.fail_env.load(Ordering::SeqCst) {
-            Err(invoke_error(ErrorKind::InvalidSpec, "env denied"))
+            Err(codes::invalid_spec("env denied"))
         } else {
             Ok(Env::from([("SCHEDULE".into(), row.name.clone())]))
         }
@@ -115,7 +115,7 @@ impl Invoker for TestInvoker {
     }
     fn validate(&self, spec: &serde_json::Value) -> Result<(), InvokeError> {
         if spec == &serde_json::json!("invalid") {
-            Err(invoke_error(ErrorKind::InvalidSpec, "bad spec"))
+            Err(codes::invalid_spec("bad spec"))
         } else {
             Ok(())
         }
@@ -135,19 +135,16 @@ impl Invoker for TestInvoker {
             cancel.cancelled().await;
             self.cancelled.send(()).unwrap();
             self.finish.cancelled().await;
-            return Err(invoke_error(ErrorKind::Cancelled, "cancelled"));
+            return Err(codes::cancelled("cancelled"));
         }
         if job.spec == serde_json::json!("release") {
             self.finish.cancelled().await;
         }
         if job.spec == serde_json::json!("long-error") {
-            return Err(invoke_error(
-                ErrorKind::Exited { code: Some(3) },
-                &format!("a{}", "é".repeat(4000)),
-            ));
+            return Err(codes::exited(3, format!("a{}", "é".repeat(4000))));
         }
         if job.spec == serde_json::json!("fail") {
-            return Err(invoke_error(ErrorKind::Exited { code: Some(3) }, "failed"));
+            return Err(codes::exited(3, "failed"));
         }
         if job.spec == serde_json::json!("two-lines") {
             return Ok(vec![
@@ -271,10 +268,7 @@ async fn validation_is_before_write_and_concurrent_add_is_atomic() {
         unknown.job.kind = JobKind::new("missing").unwrap();
         assert!(matches!(
             c.add(unknown).await,
-            Err(CronError::Invoke(InvokeError {
-                kind: ErrorKind::UnknownKind,
-                ..
-            }))
+            Err(CronError::Invoke(error)) if error.code() == codes::UNKNOWN_KIND
         ));
         assert!(c.add(new("bad", "invalid")).await.is_err());
         assert!(c.list().await.unwrap().is_empty());
@@ -325,10 +319,14 @@ async fn trigger_delivers_output_errors_environment_and_logging() {
         assert!(c.trigger(&failed).await.is_err());
         assert_eq!(r.started.recv().await.unwrap()["SCHEDULE"], "beta");
         assert!(r.results.recv().await.unwrap().1.is_err());
-        assert!(matches!(
-            c.list().await.unwrap()[1].last_error.as_ref().unwrap().kind,
-            ErrorKind::Exited { code: Some(3) }
-        ));
+        assert_eq!(
+            c.list().await.unwrap()[1].last_error.as_ref().unwrap()["code"],
+            "INVOKE.EXITED"
+        );
+        assert_eq!(
+            c.list().await.unwrap()[1].last_error.as_ref().unwrap()["details"]["code"],
+            3
+        );
         r.app.fail_env.store(true, Ordering::SeqCst);
         assert!(c.trigger(&id).await.is_err());
         assert!(r.results.recv().await.unwrap().1.is_err());
@@ -380,12 +378,9 @@ async fn manual_clock_drives_due_catchup_disabled_and_shutdown_join() {
     runner.await.unwrap();
     assert!(matches!(
         r.results.recv().await.unwrap().1,
-        Err(InvokeError {
-            kind: ErrorKind::Cancelled,
-            ..
-        })
+        Err(error) if error.code() == codes::CANCELLED
     ));
-    assert!(matches!(r.results.recv().await.unwrap().1, Err(InvokeError { kind: ErrorKind::Cancelled, .. })));
+    assert!(matches!(r.results.recv().await.unwrap().1, Err(error) if error.code() == codes::CANCELLED));
     assert!(
         c.list()
             .await
@@ -677,14 +672,10 @@ async fn stored_error_text_is_bounded_on_a_char_boundary() {
         let id = c.add(new("long", "long-error")).await.unwrap();
         assert!(c.trigger(&id).await.is_err());
         r.started.recv().await.unwrap();
-        let stored = c
-            .list()
-            .await
+        let stored = c.list().await.unwrap().remove(0).last_error.unwrap()["message"]
+            .as_str()
             .unwrap()
-            .remove(0)
-            .last_error
-            .unwrap()
-            .message;
+            .to_owned();
         assert_eq!(stored, format!("a{}", "é".repeat(2047)));
     })
     .await;
@@ -741,9 +732,10 @@ async fn log_levels_emit_each_run_output_and_original_error_without_persisting_l
         let events = log.events();
         assert_eq!(events.len(), 1);
         assert_eq!(events[0].level, sc_observability_types::Level::Error);
+        assert_eq!(events[0].fields["outcome_kind"], "Exited { code: Some(3) }");
         assert_eq!(
             events[0].fields["error"],
-            serde_json::to_value(error).unwrap()
+            serde_json::from_str::<serde_json::Value>(&error.to_json()).unwrap()
         );
         log.clear();
         let off = cron.with_log(log.clone(), LogLevel::Off);
@@ -773,8 +765,11 @@ async fn add_rejects_unrunnable_timeouts_before_writing() {
             let Err(CronError::Invoke(error)) = cron.add(schedule).await else {
                 panic!("expected add-time validation error");
             };
-            assert_eq!(error.kind, ErrorKind::InvalidSpec);
-            assert_eq!(error.message, "Timeout must be 1 ms through 24 h");
+            assert_eq!(error.code(), codes::INVALID_SPEC);
+            assert_eq!(
+                error.message(),
+                "invalid job spec: Timeout must be 1 ms through 24 h"
+            );
             assert!(cron.list().await.unwrap().is_empty());
             assert!(r.results.try_recv().is_err());
         }
@@ -863,7 +858,7 @@ fn cron_error_displays_each_variant_and_exposes_storage_source() {
         CronError::LimitReached { limit: 3 }.to_string(),
         "schedule limit 3 reached"
     );
-    let storage = StorageError::invalid("bad row");
+    let storage = sc_storage::codes::invalid("bad row");
     let expected = format!("storage failed: {storage}");
     let error = CronError::from(storage);
     assert_eq!(error.to_string(), expected);

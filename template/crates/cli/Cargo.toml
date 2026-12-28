@@ -21,6 +21,7 @@ general-db = ["daemon/general-db"]
 cron = [{% if db == "sqlite" or db == "sqlite-postgres" or db == "sqlite-mysql" %}"daemon/cron"{% endif %}]
 
 [dependencies]
+sc-error.workspace = true
 api-types = { path = "../api-types", version = "0.1.1", features = ["cli"] }
 clap.workspace = true
 sc-command.workspace = true

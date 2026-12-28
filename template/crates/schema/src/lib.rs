@@ -272,14 +272,14 @@ impl StoreError {
     }
 }
 
-impl From<sc_storage::StorageError> for StoreError {
-    fn from(error: sc_storage::StorageError) -> Self {
+impl From<sc_storage::compat::StorageError> for StoreError {
+    fn from(error: sc_storage::compat::StorageError) -> Self {
         map_storage_error(error)
     }
 }
 
-fn map_storage_error(error: sc_storage::StorageError) -> StoreError {
-    use sc_storage::StorageErrorKind as Kind;
+fn map_storage_error(error: sc_storage::compat::StorageError) -> StoreError {
+    use sc_storage::compat::{AdapterError as _, StorageErrorKind as Kind};
 
     let code = match error.kind() {
         Kind::Constraint => StoreCode::Conflict,
@@ -472,14 +472,16 @@ impl sc_storage::StorageRow for WidgetRow {
     const COLUMNS: &'static [&'static str] = &["id", "name"];
     const KEY_COLUMNS: &'static [&'static str] = &["id"];
 
-    fn encode(&self) -> Result<Vec<sc_storage::StorageValue>, sc_storage::StorageError> {
+    fn encode(&self) -> Result<Vec<sc_storage::StorageValue>, sc_storage::compat::StorageError> {
         Ok(vec![
             sc_storage::StorageValue::Text(self.id.to_string()),
             sc_storage::StorageValue::Text(self.name.clone()),
         ])
     }
 
-    fn decode(values: Vec<sc_storage::StorageValue>) -> Result<Self, sc_storage::StorageError> {
+    fn decode(
+        values: Vec<sc_storage::StorageValue>,
+    ) -> Result<Self, sc_storage::compat::StorageError> {
         match values.as_slice() {
             [
                 sc_storage::StorageValue::Text(id),
@@ -488,7 +490,7 @@ impl sc_storage::StorageRow for WidgetRow {
                 id: WidgetId::from_column(id.clone()),
                 name: name.clone(),
             }),
-            _ => Err(sc_storage::StorageError::invalid("widget row columns")),
+            _ => Err(sc_storage::codes::invalid("widget row columns")),
         }
     }
 }

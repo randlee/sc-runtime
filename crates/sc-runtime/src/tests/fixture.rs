@@ -266,11 +266,11 @@ async fn bad_endpoint_does_not_bind() {
     assert!(err.kind() == crate::RuntimeErrorKind::EndpointFailed);
     assert_eq!(err.code(), "RUNTIME.ENDPOINT_FAILED");
     let transport = err.transport().expect("structured transport error");
-    assert_eq!(transport.code(), sc_transport::CODE_INVALID_ENDPOINT);
-    assert_eq!(err.remediation(), transport.recovery());
+    assert_eq!(transport.code(), sc_transport::codes::INVALID_ENDPOINT);
+    assert_eq!(err.remediation(), transport.fields().hints.join(" "));
     let cause = err.cause().expect("cause");
     assert!(cause.contains("not-an-endpoint"), "{cause}");
-    assert!(cause.contains(transport.code()), "{cause}");
+    assert!(cause.contains(transport.code().wire()), "{cause}");
     assert_ne!(cause, transport.to_string());
     assert!(!*called.lock().expect("flag"));
 }
@@ -309,20 +309,23 @@ async fn busy_tcp_port_is_bind_failed() {
     assert!(err.kind() == crate::RuntimeErrorKind::BindFailed);
     assert_eq!(err.code(), "RUNTIME.BIND_FAILED");
     let transport = err.transport().expect("structured transport error");
-    assert_eq!(transport.code(), sc_transport::CODE_BIND);
-    assert_eq!(err.remediation(), transport.recovery());
+    assert_eq!(transport.code(), sc_transport::codes::BIND);
+    assert_eq!(err.remediation(), transport.fields().hints.join(" "));
     let cause = err.cause().expect("cause");
-    assert!(cause.contains(transport.code()), "{cause}");
+    assert!(cause.contains(transport.code().wire()), "{cause}");
     assert!(cause.contains(&addr.to_string()), "{cause}");
-    match transport {
-        sc_transport::TransportError::Bind {
-            endpoint, cause, ..
-        } => {
+    match sc_transport::TransportError::of(transport) {
+        Some(sc_transport::TransportError::Bind { endpoint }) => {
             assert!(
                 endpoint.to_string().contains(&addr.to_string()),
                 "{endpoint}"
             );
-            assert!(!cause.as_str().is_empty());
+            assert!(
+                !std::error::Error::source(transport)
+                    .expect("transport source")
+                    .to_string()
+                    .is_empty()
+            );
         }
         other => panic!("expected TransportError::Bind, got {other:?}"),
     }

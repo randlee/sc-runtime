@@ -40,7 +40,7 @@ mod tests {
         let error = db
             .sync_query("PRAGMA query_only=0".into(), vec![])
             .unwrap_err();
-        assert_eq!(error.code(), "STO.INVALID");
+        assert_eq!(error.code().wire(), "STO.INVALID");
     }
 
     #[test]
@@ -50,8 +50,11 @@ mod tests {
                 .unwrap();
             crate::transaction::Bridge::install_closed_for_test(&db, accept_one);
             let error = SqliteTx::open(&db).err().expect("closed bridge");
-            assert_eq!(error.kind(), K::Closed);
-            assert_eq!(error.code(), crate::constants::CODE_CHANNEL_CLOSED);
+            assert_eq!(error.code(), sc_storage::codes::CLOSED);
+            assert_eq!(
+                crate::error::diagnostic(&error),
+                crate::constants::CODE_CHANNEL_CLOSED
+            );
         }
     }
 }

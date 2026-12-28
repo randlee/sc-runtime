@@ -34,29 +34,21 @@ impl Stores {
         }
     }
 
-    async fn check_connectivity(&self) -> Result<(), OpError> {
+    async fn check_connectivity(&self) -> Result<(), sc_error::Error> {
         let _ = self;
         Ok(())
     }
 
-    async fn insert_widget_row(&self, name: &str) -> Result<RowText, OpError> {
+    async fn insert_widget_row(&self, name: &str) -> Result<RowText, sc_error::Error> {
         let mut rows = self.rows.lock().unwrap_or_else(|err| err.into_inner());
         rows.next_id = rows.next_id.saturating_add(1);
         let raw = format!("{:032x}", rows.next_id);
-        let id = WidgetId::parse(&raw).map_err(|_| {
-            widget_error(
-                ErrorKind::Internal,
-                "STORE.QUERY",
-                "the stored id is not a widget id",
-                STORE_RECOVERY,
-            )
-        })?;
+        let id = WidgetId::parse(&raw)
+            .map_err(|_| widget_error(codes::store_query, "the stored id is not a widget id"))?;
         let stored_name = WidgetName::try_from(name.to_owned()).map_err(|_| {
             widget_error(
-                ErrorKind::Internal,
-                "STORE.QUERY",
+                codes::store_query,
                 "the stored name is longer than the widget name limit",
-                STORE_RECOVERY,
             )
         })?;
         rows.rows.insert(raw, stored_name.as_str().to_owned());
@@ -67,31 +59,23 @@ impl Stores {
         })
     }
 
-    async fn fetch_widget_row(&self, id: &str) -> Result<Option<RowText>, OpError> {
+    async fn fetch_widget_row(&self, id: &str) -> Result<Option<RowText>, sc_error::Error> {
         let rows = self.rows.lock().unwrap_or_else(|err| err.into_inner());
         let Some(name) = rows.rows.get(id) else {
             return Ok(None);
         };
-        let id = WidgetId::parse(id).map_err(|_| {
-            widget_error(
-                ErrorKind::Internal,
-                "STORE.QUERY",
-                "the stored id is not a widget id",
-                STORE_RECOVERY,
-            )
-        })?;
+        let id = WidgetId::parse(id)
+            .map_err(|_| widget_error(codes::store_query, "the stored id is not a widget id"))?;
         let name = WidgetName::try_from(name.clone()).map_err(|_| {
             widget_error(
-                ErrorKind::Internal,
-                "STORE.QUERY",
+                codes::store_query,
                 "the stored name is longer than the widget name limit",
-                STORE_RECOVERY,
             )
         })?;
         Ok(Some(RowText { id, name }))
     }
 
-    async fn remove_widget_row(&self, id: &str) -> Result<Remove, OpError> {
+    async fn remove_widget_row(&self, id: &str) -> Result<Remove, sc_error::Error> {
         let mut rows = self.rows.lock().unwrap_or_else(|err| err.into_inner());
         if rows.rows.remove(id).is_none() {
             return Ok(Remove::Missing);

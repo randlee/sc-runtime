@@ -15,7 +15,7 @@ default = [{% if script_endpoints %}"scripts", {% endif %}{% if mcp %}"mcp"{% en
 {% else %}
 default = [{% if script_endpoints %}"scripts", {% endif %}"general-db"{% if cron %}, "cron"{% endif %}{% if mcp %}, "mcp"{% endif %}{% if ui == "web-desktop" %}, "ui-desktop"{% endif %}{% if mcp_app %}, "mcp-app"{% endif %}]
 {% endif %}
-scripts = ["api-types/scripts", "service/scripts"{% if script_endpoints %}, "dep:sc-script", "dep:monty-invoke"{% endif %}]
+scripts = ["api-types/scripts", "service/scripts"{% if script_endpoints %}, "dep:sc-script", "dep:monty-invoke", "dep:sc-invoke"{% endif %}]
 python = [{% if script_endpoints %}"scripts", "sc-script/python", "service/python"{% endif %}]
 general-db = []
 ui-desktop = []
@@ -31,6 +31,7 @@ unexpected_cfgs = { level = "warn", check-cfg = ['cfg(feature, values("mcp"))'] 
 {% endunless %}
 
 [dependencies]
+sc-error.workspace = true
 api-types = { path = "../api-types", version = "0.1.1", features = ["schema"] }
 service = { path = "../service", version = "0.1.1" }
 clap.workspace = true

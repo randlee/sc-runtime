@@ -3,9 +3,9 @@ use crate::{
     transaction::Driver,
     writer::ops::{ReadOp, RowType, WriteOp},
 };
-#[cfg(test)]
-use sc_storage::StorageErrorKind as K;
-use sc_storage::{Dir, Filter, Op, Query, StorageError as E, StorageRow, StorageValue as V};
+
+use sc_error::Error as E;
+use sc_storage::{Dir, Filter, Op, Query, StorageRow, StorageValue as V};
 #[macro_use]
 mod body;
 use crate::sql::{names, quote};
@@ -102,12 +102,12 @@ pub(crate) fn select_sql<T: StorageRow>(query: &Query) -> Result<(String, Vec<V>
             limit
                 .map(i64::try_from)
                 .transpose()
-                .map_err(|_| E::invalid("limit exceeds SQLite integer"))?
+                .map_err(|_| sc_storage::codes::invalid("limit exceeds SQLite integer"))?
                 .unwrap_or(-1),
         ));
-        values.push(V::Integer(
-            i64::try_from(offset).map_err(|_| E::invalid("offset exceeds SQLite integer"))?,
-        ));
+        values.push(V::Integer(i64::try_from(offset).map_err(|_| {
+            sc_storage::codes::invalid("offset exceeds SQLite integer")
+        })?));
     }
     Ok((sql, values))
 }
@@ -140,21 +140,25 @@ fn insert_sql<T: StorageRow>(row: &T) -> Result<(String, Vec<V>), E> {
 fn count_row(rows: Vec<Vec<V>>) -> Result<u64, E> {
     match rows.as_slice() {
         [row] => match row.as_slice() {
-            [V::Integer(n)] => u64::try_from(*n).map_err(|_| E::invalid("negative count")),
-            _ => Err(E::invalid("invalid count")),
+            [V::Integer(n)] => {
+                u64::try_from(*n).map_err(|_| sc_storage::codes::invalid("negative count"))
+            }
+            _ => Err(sc_storage::codes::invalid("invalid count")),
         },
-        _ => Err(E::invalid("missing count")),
+        _ => Err(sc_storage::codes::invalid("missing count")),
     }
 }
 fn inserted<T: StorageRow>(mut rows: Vec<Vec<V>>) -> Result<Vec<V>, E> {
     if rows.len() != 1 {
-        return Err(E::invalid("insert returned no unique row"));
+        return Err(sc_storage::codes::invalid("insert returned no unique row"));
     }
     let key = rows
         .pop()
-        .ok_or_else(|| E::invalid("missing inserted key"))?;
+        .ok_or_else(|| sc_storage::codes::invalid("missing inserted key"))?;
     if T::GENERATED_KEY && !matches!(key.as_slice(), [V::Integer(_)]) {
-        return Err(E::invalid("generated key is not one integer"));
+        return Err(sc_storage::codes::invalid(
+            "generated key is not one integer",
+        ));
     }
     Ok(key)
 }

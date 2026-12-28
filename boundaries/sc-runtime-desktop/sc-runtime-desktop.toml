@@ -23,6 +23,7 @@ allowed_dependents = []
 allowed_dev_dependents = []
 allowed_dev_dependencies = ["hexide-testing", "sc-runtime", "axum", "utoipa-axum", "tempfile", "socket2", "tauri-utils", "toml"]
 allowed_dependencies = [
+  "sc-error",
   "sc-transport",
   "sc-command",
   "tauri",

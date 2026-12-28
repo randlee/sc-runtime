@@ -7,13 +7,15 @@ use super::*;
 async fn report_only_keeps_an_injected_daemon_down_report() {
     let endpoint = "tcp:127.0.0.1:0";
     let action = format!("run {APP_NAME} daemon start");
-    let operation = OpError::from_transport_strings(
-        sc_transport::CODE_DAEMON_NOT_RUNNING,
-        endpoint,
-        "controlled refusal",
-        Some(&action),
-    );
-    let failure: Envelope<Value> = Envelope::failure(operation);
+    let operation = sc_error::Error::from_code(
+        sc_transport::codes::DAEMON_NOT_RUNNING,
+        "the daemon is not running",
+    )
+    .with_field("endpoint", endpoint)
+    .with_field("cause", "controlled refusal")
+    .with_field("action", action.clone())
+    .with_hint(action.clone());
+    let failure: Envelope<Value> = Err(operation).into();
     let report = serde_json::to_string(&failure).expect("failure report");
     let args = [
         "--json".into(),
@@ -55,9 +57,9 @@ async fn report_only_keeps_an_injected_daemon_down_report() {
     assert!(body["data"].is_null());
     assert_eq!(body["version"], "1");
     assert_eq!(body["error"]["code"], "DAEMON.NOT_RUNNING");
-    assert_eq!(body["error"]["kind"], "unavailable");
+    assert_eq!(body["error"]["class"], "UNAVAILABLE");
     assert_eq!(body["error"]["message"], "the daemon is not running");
-    assert_eq!(body["error"]["suggested_action"], action);
+    assert_eq!(body["error"]["hints"][0], action);
     assert_eq!(body["error"]["details"]["endpoint"], endpoint);
     assert_eq!(body["error"]["details"]["cause"], "controlled refusal");
     assert!(matches!(

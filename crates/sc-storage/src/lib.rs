@@ -1,10 +1,21 @@
 //! Async ports are at the crate root; sync ports always use `sync` when enabled.
 #![forbid(unsafe_code)]
+#![cfg_attr(feature = "async", doc = include_str!("../README.md"))]
 use sc_lint_attributes::sc_lint as sc_record;
-mod error;
+pub mod codes;
+#[doc(hidden)]
+pub mod compat;
 mod query;
 mod value;
-pub use error::{StorageError, StorageErrorKind};
+pub use codes::StorageError;
+
+/// Count this completed attempt. Only a write conflict can rerun a transaction,
+/// and only while fewer than five attempts have completed.
+#[sc_record(record("REQ-STO-0112"))]
+pub fn retry_conflict(error: &sc_error::Error, attempts: &mut usize) -> bool {
+    *attempts = attempts.saturating_add(1);
+    error.code() == codes::WRITE_CONFLICT && *attempts < 5
+}
 pub use query::{Dir, Filter, Op, Query};
 pub use value::StorageValue;
 #[sc_record(record("REQ-STO-0002"))]
@@ -13,10 +24,10 @@ pub trait StorageRow: Sized + Send + Sync + 'static {
     const COLUMNS: &'static [&'static str];
     const KEY_COLUMNS: &'static [&'static str];
     const GENERATED_KEY: bool = false;
-    fn encode(&self) -> Result<Vec<StorageValue>, StorageError>;
-    fn decode(values: Vec<StorageValue>) -> Result<Self, StorageError>;
+    fn encode(&self) -> Result<Vec<StorageValue>, sc_error::Error>;
+    fn decode(values: Vec<StorageValue>) -> Result<Self, sc_error::Error>;
     /// Checks the engine-neutral table and key description.
-    fn check() -> Result<(), StorageError> {
+    fn check() -> Result<(), sc_error::Error> {
         let unique = |xs: &[&str]| xs.iter().enumerate().all(|(i, x)| !xs[..i].contains(x));
         if Self::TABLE.is_empty()
             || Self::KEY_COLUMNS.is_empty()
@@ -25,16 +36,16 @@ pub trait StorageRow: Sized + Send + Sync + 'static {
             || Self::KEY_COLUMNS.iter().any(|k| !Self::COLUMNS.contains(k))
             || (Self::GENERATED_KEY && Self::KEY_COLUMNS.len() != 1)
         {
-            return Err(StorageError::invalid("invalid row description"));
+            return Err(codes::invalid("invalid row description"));
         }
         Ok(())
     }
     /// Encodes and validates one complete row.
-    fn values(&self) -> Result<Vec<StorageValue>, StorageError> {
+    fn values(&self) -> Result<Vec<StorageValue>, sc_error::Error> {
         Self::check()?;
         let values = self.encode()?;
         if values.len() != Self::COLUMNS.len() {
-            return Err(StorageError::invalid("encoded row width"));
+            return Err(codes::invalid("encoded row width"));
         }
         values.iter().try_for_each(StorageValue::validate)?;
         if !Self::GENERATED_KEY {
@@ -43,7 +54,7 @@ pub trait StorageRow: Sized + Send + Sync + 'static {
         Ok(values)
     }
     /// Extracts keys from an encoded row in the declared key order.
-    fn key_values(values: &[StorageValue]) -> Result<Vec<StorageValue>, StorageError> {
+    fn key_values(values: &[StorageValue]) -> Result<Vec<StorageValue>, sc_error::Error> {
         Self::KEY_COLUMNS
             .iter()
             .map(|key| {
@@ -53,7 +64,7 @@ pub trait StorageRow: Sized + Send + Sync + 'static {
                     .and_then(|i| values.get(i))
                     .filter(|value| !matches!(value, StorageValue::Null))
                     .cloned()
-                    .ok_or_else(|| StorageError::invalid("missing or NULL key value"))
+                    .ok_or_else(|| codes::invalid("missing or NULL key value"))
             })
             .collect()
     }

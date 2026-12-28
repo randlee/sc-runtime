@@ -110,7 +110,7 @@ fn descent_through_a_number_names_the_variable() {
     let dir = TempDir::new();
     write_file(dir.path(), "default.json", r#"{"daemon":{"port":7400}}"#);
     let error = load_value(dir.path(), "my-app", &[("MY_APP__DAEMON__PORT__X", "1")]).unwrap_err();
-    match error {
+    match sc_config::ConfigError::of(&error).unwrap() {
         sc_config::ConfigError::Override { variable } => {
             assert_eq!(variable, "MY_APP__DAEMON__PORT__X");
         }
@@ -179,7 +179,7 @@ fn empty_segments_cannot_be_applied() {
         let dir = TempDir::new();
         write_file(dir.path(), "default.json", "{}");
         let error = load_value(dir.path(), "my-app", &[(name, "1")]).unwrap_err();
-        match error {
+        match sc_config::ConfigError::of(&error).unwrap() {
             sc_config::ConfigError::Override { variable } => assert_eq!(variable, name),
             other => panic!("unexpected {other}"),
         }
@@ -223,7 +223,7 @@ fn non_unicode_prefix_match_is_an_error_and_other_names_are_ignored() {
     )
     .load::<serde_json::Value>()
     .unwrap_err();
-    assert_eq!(error.code(), "CFG.NON_UNICODE");
+    assert_eq!(error.code().wire(), "CFG.NON_UNICODE");
 
     let value_error = sc_config::Loader::new(
         sc_config::AppName::new("my-app").unwrap(),
@@ -235,6 +235,6 @@ fn non_unicode_prefix_match_is_an_error_and_other_names_are_ignored() {
     )
     .load::<serde_json::Value>()
     .unwrap_err();
-    assert_eq!(value_error.code(), "CFG.NON_UNICODE");
+    assert_eq!(value_error.code().wire(), "CFG.NON_UNICODE");
     assert!(value_error.to_string().contains("MY_APP__A"));
 }

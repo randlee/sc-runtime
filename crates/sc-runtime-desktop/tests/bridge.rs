@@ -7,14 +7,29 @@ use axum::{
     Json, Router, middleware,
     routing::{get, post},
 };
-use sc_command::{Envelope, ErrorKind, OpError, observability::NoopCanonicalLog};
+use sc_command::{Envelope, observability::NoopCanonicalLog};
+use sc_error::Error;
 use sc_runtime::{Daemon, DaemonConfig, RuntimeError, testing::DaemonFixture};
 use sc_runtime_desktop::Bridge;
-use sc_transport::{AppName, CODE_DAEMON_NOT_RUNNING, Client, Endpoint};
+use sc_transport::{AppName, Client, Endpoint, codes};
 use serde_json::{Value, json};
 use tokio::sync::oneshot;
 use tokio_util::sync::CancellationToken;
 use utoipa_axum::router::OpenApiRouter;
+
+// Test-owned codes preserve the original host-error vectors during the API replacement.
+mod host_errors {
+    sc_error::error_codes! {
+        classes {
+            UNAVAILABLE = "A dependency or resource is unavailable or timed out; retrying later may succeed.",
+            INTERNAL = "An unexpected internal failure, including a panic caught at an adapter boundary.",
+        }
+        LOCK_HELD(detail) wire "RUNTIME.LOCK_HELD" => UNAVAILABLE, Error, "{detail}", "";
+        STORE_FAILED(detail) wire "STORE.FAILED" => UNAVAILABLE, Error, "{detail}", "";
+        UNEXPECTED_HOST(detail) wire "TEST.UNEXPECTED_HOST" => INTERNAL, Error, "{detail}", "";
+        HOST_FAILED(detail) wire "TEST.HOST_FAILED" => UNAVAILABLE, Error, "{detail}", "";
+    }
+}
 
 fn config(root: &std::path::Path) -> DaemonConfig {
     let mut config = DaemonConfig::default();
@@ -32,14 +47,10 @@ fn app() -> AppName {
 
 #[test]
 fn daemon_not_running_transport_code_maps_to_unavailable() {
-    let error = OpError::from_transport_strings(
-        CODE_DAEMON_NOT_RUNNING,
-        "tcp:127.0.0.1:9",
-        "connection refused",
-        None,
-    );
-    assert_eq!(error.kind, ErrorKind::Unavailable);
-    assert_eq!(error.code.as_str(), CODE_DAEMON_NOT_RUNNING);
+    let error = codes::daemon_not_running("tcp:127.0.0.1:9")
+        .with_source(std::io::Error::other("connection refused"));
+    assert_eq!(error.class(), host_errors::UNAVAILABLE);
+    assert_eq!(error.code().wire(), codes::DAEMON_NOT_RUNNING.wire());
 }
 
 fn routes() -> OpenApiRouter {
@@ -69,7 +80,7 @@ async fn host(
     root: std::path::PathBuf,
     stop: CancellationToken,
     bound: Box<dyn FnOnce(Endpoint) + Send>,
-) -> Result<(), OpError> {
+) -> Result<(), Error> {
     Daemon::builder(&app(), &config(&root))
         .logger(Arc::new(NoopCanonicalLog::named_or_default("desktop-test")))
         .stores(|| async { Ok(()) })
@@ -80,11 +91,15 @@ async fn host(
         .map_err(startup_error)
 }
 
-fn startup_error(error: RuntimeError) -> OpError {
-    let mut result = OpError::from_code(ErrorKind::Unavailable, error.code(), error.message())
-        .with_suggestion(error.remediation());
+fn startup_error(error: RuntimeError) -> Error {
+    let code = match error.code() {
+        "RUNTIME.LOCK_HELD" => host_errors::LOCK_HELD,
+        "STORE.FAILED" => host_errors::STORE_FAILED,
+        other => panic!("unexpected runtime failure in host fixture: {other}: {error}"),
+    };
+    let mut result = Error::from_code(code, error.message()).with_hint(error.remediation());
     if let Some(cause) = error.cause() {
-        result = result.with_details(json!({"cause": cause}));
+        result = result.with_field("cause", cause);
     }
     result
 }
@@ -161,13 +176,7 @@ async fn attaches_to_a_running_daemon() {
             let (sent, mut received) = oneshot::channel();
             let bridge = Bridge::attach_or_host(fixture.endpoint().clone(), move |_, _| {
                 let _ = sent.send(());
-                async {
-                    Err(OpError::from_code(
-                        ErrorKind::Internal,
-                        "TEST.UNEXPECTED_HOST",
-                        "must not run",
-                    ))
-                }
+                async { Err(host_errors::unexpected_host("must not run")) }
             })
             .await
             .expect("attach");
@@ -240,13 +249,10 @@ async fn host_preserves_structured_startup_error() {
     hexide_testing::await_guarded(
         async {
             let unavailable = absent();
-            let expected = OpError::from_code(
-                ErrorKind::Unavailable,
-                "RUNTIME.LOCK_HELD",
-                "another daemon holds the instance lock",
-            )
-            .with_details(json!({"cause": "lock held"}))
-            .with_suggestion("connect to the running daemon");
+            let expected = host_errors::lock_held("another daemon holds the instance lock")
+                .with_field("cause", "lock held")
+                .with_hint("connect to the running daemon")
+                .with_source(std::io::Error::other("original host cause"));
             let returned = expected.clone();
             let error =
                 Bridge::attach_or_host(unavailable.endpoint.clone(), move |_, bound| async move {
@@ -256,8 +262,8 @@ async fn host_preserves_structured_startup_error() {
                 .await
                 .err()
                 .expect("host startup error");
-            assert_eq!(error, expected);
-            assert_eq!(error.code.as_str(), "RUNTIME.LOCK_HELD");
+            assert_eq!(error.to_json(), expected.to_json());
+            assert_eq!(error.code().wire(), "RUNTIME.LOCK_HELD");
         },
         &"structured startup error",
     )
@@ -297,8 +303,8 @@ async fn host_error_is_returned() {
             .await
             .err()
             .expect("host error");
-            assert_eq!(error.code.as_str(), "STORE.FAILED");
-            assert_eq!(error, expected);
+            assert_eq!(error.code().wire(), "STORE.FAILED");
+            assert_eq!(error.to_json(), expected.to_json());
         },
         &"sc-runtime-desktop bridge test",
     )
@@ -414,16 +420,16 @@ async fn before_binding_success_and_panic_are_errors() {
             .await
             .err()
             .expect("before bind");
-            assert_eq!(error.code.as_str(), "DESKTOP.HOST_FAILED");
-            assert_eq!(error.message, "host stopped before binding");
+            assert_eq!(error.code().wire(), "DESKTOP.HOST_FAILED");
+            assert_eq!(error.message(), "host stopped before binding");
             let error = Bridge::attach_or_host(endpoint.clone(), |_, _bound| async {
                 panic!("host panic")
             })
             .await
             .err()
             .expect("panic");
-            assert_eq!(error.code.as_str(), "DESKTOP.HOST_FAILED");
-            assert!(error.message.contains("host panic"), "{error}");
+            assert_eq!(error.code().wire(), "DESKTOP.HOST_FAILED");
+            assert!(error.message().contains("host panic"), "{error}");
         },
         &"sc-runtime-desktop bridge test",
     )
@@ -448,13 +454,7 @@ async fn probe_attaches_to_non_success_json_and_rejects_invalid_json() {
                 let (sent, mut received) = oneshot::channel();
                 let result = Bridge::attach_or_host(endpoint, move |_, _| {
                     let _ = sent.send(());
-                    async {
-                        Err(OpError::from_code(
-                            ErrorKind::Internal,
-                            "TEST.UNEXPECTED_HOST",
-                            "must not host",
-                        ))
-                    }
+                    async { Err(host_errors::unexpected_host("must not host")) }
                 })
                 .await;
                 assert_eq!(
@@ -469,7 +469,7 @@ async fn probe_attaches_to_non_success_json_and_rejects_invalid_json() {
                         .expect("shutdown");
                 } else {
                     match result {
-                        Err(error) => assert_eq!(error.code.as_str(), "TRANSPORT.RESPONSE_DECODE"),
+                        Err(error) => assert_eq!(error.code().wire(), "TRANSPORT.RESPONSE_DECODE"),
                         Ok(_) => panic!("invalid JSON must fail"),
                     }
                 }
@@ -497,11 +497,7 @@ async fn shutdown_waits_and_preserves_host_failure() {
                 stop.cancelled().await;
                 let _ = cancelled.send(());
                 released.await.expect("release");
-                Err(OpError::from_code(
-                    ErrorKind::Unavailable,
-                    "TEST.HOST_FAILED",
-                    "shutdown failed verbatim",
-                ))
+                Err(host_errors::host_failed("shutdown failed verbatim"))
             })
             .await
             .expect("host");
@@ -513,8 +509,8 @@ async fn shutdown_waits_and_preserves_host_failure() {
             }
             release.send(()).expect("release");
             let error = shutdown.await.expect_err("host failure");
-            assert_eq!(error.code.as_str(), "TEST.HOST_FAILED");
-            assert_eq!(error.message, "shutdown failed verbatim");
+            assert_eq!(error.code().wire(), "TEST.HOST_FAILED");
+            assert_eq!(error.message(), "shutdown failed verbatim");
             peer.shutdown().await.expect("peer shutdown");
         },
         &"sc-runtime-desktop bridge test",
@@ -540,8 +536,8 @@ async fn panic_after_binding_returns_host_failed_with_the_panic_cause() {
             .await
             .expect("host");
             let error = bridge.shutdown().await.expect_err("host panicked");
-            assert_eq!(error.code.as_str(), "DESKTOP.HOST_FAILED");
-            assert!(error.message.contains("controlled host panic"), "{error}");
+            assert_eq!(error.code().wire(), "DESKTOP.HOST_FAILED");
+            assert!(error.message().contains("controlled host panic"), "{error}");
             peer.shutdown().await.expect("peer shutdown");
         },
         &"sc-runtime-desktop bridge test",
@@ -572,11 +568,7 @@ async fn final_probe_attaches_when_another_peer_binds() {
                 .expect("winning peer");
                 assert!(sent.send(peer).is_ok());
                 drop(bound);
-                Err(OpError::from_code(
-                    ErrorKind::Unavailable,
-                    "RUNTIME.LOCK_HELD",
-                    "another instance won",
-                ))
+                Err(host_errors::lock_held("another instance won"))
             })
             .await
             .expect("attach after losing startup");

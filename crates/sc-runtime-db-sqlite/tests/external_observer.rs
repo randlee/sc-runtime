@@ -1,9 +1,9 @@
 #![cfg(any(feature = "async", feature = "sync"))]
 //! This integration crate can name only the adapter's public facade.
+use sc_error::Error as StorageError;
 use sc_runtime_db_sqlite::{
     SharedDb, SharedReadPoolConfig, SqliteObservability, SqliteObservabilityEvent,
 };
-use sc_storage::StorageError;
 use std::sync::Arc;
 
 struct Observer;
@@ -41,13 +41,9 @@ mod storage {
         fn decode(values: Vec<StorageValue>) -> Result<Self, StorageError> {
             match values.as_slice() {
                 [StorageValue::Integer(id)] => Ok(Self(*id)),
-                _ => Err(StorageError::new(
-                    sc_storage::StorageErrorKind::Other,
-                    "TEST.ROW",
-                    "expected one integer",
-                    false,
-                    "Supply one integer.",
-                )),
+                _ => Err(sc_storage::codes::other("expected one integer")
+                    .with_field("adapter_code", "TEST.ROW")
+                    .with_hint("Supply one integer.")),
             }
         }
     }

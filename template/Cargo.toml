@@ -19,6 +19,7 @@ publish = false
 rust-version = "1.98.1"
 
 [workspace.dependencies]
+sc-error = ">=0.2.2"
 hexide-testing = { version = "0.2", features = ["tokio"] }
 sc-script = { version = "0.8.0" }
 monty-invoke = { version = "0.8.0" }

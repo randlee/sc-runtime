@@ -3,7 +3,7 @@
 //! The slots, lowest first: defaults, system, user, project, local,
 //! environment, flags. A family names the folder and each product names its
 //! files (the enabled extension is selected per stem; competing files are
-//! [`ConfigError::AmbiguousFile`]):
+//! [`crate::ConfigError::AmbiguousFile`]):
 //!
 //! - system: `<system_dir>/<product>.<ext>`
 //! - user: `<home>/.<family>/<product>.<ext>` (see [`StandardContext::with_home`])
@@ -25,7 +25,6 @@ use serde_json::Value;
 
 use crate::app_name::AppName;
 use crate::constants::SLOTS;
-use crate::error::ConfigError;
 use crate::layers::{Layer, LayerSource, Layers, Resolved};
 use crate::provenance::Source;
 use crate::sources::{EnvSource, FileSource, ValueSource, strs};
@@ -161,7 +160,7 @@ impl StandardContext {
 ///     .env(["MY_SUITE__"])
 ///     .load()?;
 /// assert_eq!(value["port"], 7400);
-/// # Ok::<(), sc_config::ConfigError>(())
+/// # Ok::<(), sc_error::Error>(())
 /// ```
 pub struct StandardLayers {
     context: StandardContext,
@@ -286,7 +285,7 @@ impl StandardLayers {
     /// # Errors
     ///
     /// Returns the first error of [`Layers::resolve`].
-    pub fn resolve(self) -> Result<Resolved, ConfigError> {
+    pub fn resolve(self) -> Result<Resolved, sc_error::Error> {
         self.into_layers().resolve()
     }
 
@@ -296,7 +295,7 @@ impl StandardLayers {
     ///
     /// Returns the errors of [`StandardLayers::resolve`] and
     /// [`Resolved::deserialize`].
-    pub fn load<T: DeserializeOwned>(self) -> Result<T, ConfigError> {
+    pub fn load<T: DeserializeOwned>(self) -> Result<T, sc_error::Error> {
         self.resolve()?.deserialize()
     }
 
@@ -388,7 +387,7 @@ struct StemSource {
 }
 
 impl LayerSource for StemSource {
-    fn load(&self, base: &Value) -> Result<Option<Layer>, ConfigError> {
+    fn load(&self, base: &Value) -> Result<Option<Layer>, sc_error::Error> {
         let Some(path) = crate::formats::probe(&self.folder, &self.stem)? else {
             return Ok(None);
         };

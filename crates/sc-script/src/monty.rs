@@ -1,7 +1,8 @@
 //! Monty calls using host functions registered by the application.
 
 use crate::{Script, ScriptEndpoint, ScriptError};
-use monty_invoke::{Env, ErrorKind, InvokeError, Invoker, Job, MontyInvoker};
+use monty_invoke::{Env, Invoker, Job, MontyInvoker};
+use sc_error::Error;
 use serde_json::{Value, json};
 use std::future::Future;
 use std::time::Duration;
@@ -135,27 +136,31 @@ impl MontyRunner {
             },
             result = &mut invocation => result,
         };
-        result.map_err(|error| match error.kind {
-            ErrorKind::Cancelled if self.closed.is_cancelled() => ScriptError::ShutDown,
-            _ => script_error(error),
+        result.map_err(|error| {
+            if error.code() == monty_invoke::codes::CANCELLED && self.closed.is_cancelled() {
+                ScriptError::ShutDown
+            } else {
+                script_error(error)
+            }
         })
     }
 }
 
-fn script_error(error: InvokeError) -> ScriptError {
-    match error.kind {
-        ErrorKind::TimedOut => ScriptError::Timeout,
-        ErrorKind::Cancelled => ScriptError::Cancelled,
-        _ => ScriptError::Script {
+fn script_error(error: Error) -> ScriptError {
+    if error.code() == monty_invoke::codes::TIMED_OUT {
+        ScriptError::Timeout
+    } else if error.code() == monty_invoke::codes::CANCELLED {
+        ScriptError::Cancelled
+    } else {
+        ScriptError::Script {
             message: error.to_string(),
-        },
+        }
     }
 }
 
 #[cfg(test)]
 mod deadline_tests {
     use super::*;
-    use monty_invoke::InvokeError;
     use sc_command::OpName;
     use serde_json::json;
     use std::path::PathBuf;
@@ -187,7 +192,7 @@ mod deadline_tests {
                 Box::pin(async move {
                     let _dropped = Dropped(dropped);
                     let _ = started.send(deadline);
-                    std::future::pending::<Result<Value, InvokeError>>().await
+                    std::future::pending::<Result<Value, Error>>().await
                 })
             })
             .unwrap();

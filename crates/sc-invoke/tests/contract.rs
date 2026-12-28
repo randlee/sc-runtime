@@ -1,5 +1,6 @@
+//! Invocation contracts. [REQ-INV-0001, REQ-INV-0002, REQ-INV-0003, REQ-INV-0006, REQ-INV-0007, REQ-INV-0011]
 use sc_invoke::{
-    Env, ErrorKind, InvokeError, Invoker, Invokers, Job, JobKind, ProcessInvoker, PythonInvoker,
+    Env, InvokeError, Invoker, Invokers, Job, JobKind, ProcessInvoker, PythonInvoker, codes,
 };
 use serde_json::{Value, json};
 use std::time::Duration;
@@ -25,14 +26,11 @@ impl Invoker for Echo {
     fn kind(&self) -> JobKind {
         JobKind::new(self.0).unwrap()
     }
-    fn validate(&self, spec: &Value) -> Result<(), InvokeError> {
+    fn validate(&self, spec: &Value) -> Result<(), sc_error::Error> {
         if spec.is_object() {
             Ok(())
         } else {
-            Err(InvokeError {
-                kind: ErrorKind::InvalidSpec,
-                message: "object required".into(),
-            })
+            Err(codes::invalid_spec("object required"))
         }
     }
     async fn invoke(
@@ -41,7 +39,7 @@ impl Invoker for Echo {
         input: &Value,
         _: &Env,
         _: CancellationToken,
-    ) -> Result<Vec<Value>, InvokeError> {
+    ) -> Result<Vec<Value>, sc_error::Error> {
         Ok(vec![input.clone()])
     }
 }
@@ -54,8 +52,8 @@ async fn registry_runs_two_objects_and_rejects_duplicates_and_invalid_kinds() {
         registry
             .register(Box::new(Echo("process")))
             .unwrap_err()
-            .kind,
-        ErrorKind::DuplicateKind
+            .code(),
+        codes::DUPLICATE_KIND
     );
     assert!(registry.get(&JobKind::new("missing").unwrap()).is_none());
     let job = job("print('{}')");
@@ -91,8 +89,8 @@ async fn registry_runs_two_objects_and_rejects_duplicates_and_invalid_kinds() {
             ProcessInvoker
                 .validate(&json!({"argv": [relative]}))
                 .unwrap_err()
-                .kind,
-            ErrorKind::InvalidSpec
+                .code(),
+            codes::INVALID_SPEC
         );
     }
 }
@@ -114,22 +112,28 @@ async fn json_input_output_and_bad_line_number() {
         vec![json!({"first": 1}), json!({"second": 2})]
     );
     let j = job("print(); print('oops')");
+    let error = ProcessInvoker
+        .invoke(&j, &json!(null), &Env::new(), CancellationToken::new())
+        .await
+        .unwrap_err();
     assert_eq!(
-        ProcessInvoker
-            .invoke(&j, &json!(null), &Env::new(), CancellationToken::new())
-            .await
-            .unwrap_err()
-            .kind,
-        ErrorKind::BadOutput { item: 2 }
+        InvokeError::of(&error),
+        Some(InvokeError::BadOutput {
+            item: 2,
+            detail: "stdout line must be a JSON object"
+        })
     );
     let j = job("print('[]')");
+    let error = ProcessInvoker
+        .invoke(&j, &json!(null), &Env::new(), CancellationToken::new())
+        .await
+        .unwrap_err();
     assert_eq!(
-        ProcessInvoker
-            .invoke(&j, &json!(null), &Env::new(), CancellationToken::new())
-            .await
-            .unwrap_err()
-            .kind,
-        ErrorKind::BadOutput { item: 1 }
+        InvokeError::of(&error),
+        Some(InvokeError::BadOutput {
+            item: 1,
+            detail: "stdout line must be a JSON object"
+        })
     );
 }
 #[tokio::test]
@@ -181,8 +185,8 @@ async fn environment_is_exact_and_arguments_are_literal_and_cwd_is_used() {
             .invoke(&j, &json!(null), &bad, CancellationToken::new())
             .await
             .unwrap_err()
-            .kind,
-        ErrorKind::InvalidSpec
+            .code(),
+        codes::INVALID_SPEC
     );
 }
 #[tokio::test]
@@ -193,11 +197,11 @@ async fn exits_messages_and_python_share_process_path() {
         .await
         .unwrap_err();
     assert_eq!(
-        error,
-        InvokeError {
-            kind: ErrorKind::Exited { code: Some(3) },
-            message: "bad".into()
-        }
+        InvokeError::of(&error),
+        Some(InvokeError::Exited {
+            code: 3,
+            stderr: "bad"
+        })
     );
     let j = job("import sys; sys.stderr.write('€'*10000); sys.exit(4)");
     let error = ProcessInvoker
@@ -209,8 +213,8 @@ async fn exits_messages_and_python_share_process_path() {
         )
         .await
         .unwrap_err();
-    assert!(error.message.len() <= 4096);
-    assert!(error.message.is_char_boundary(error.message.len()));
+    assert!(error.message().len() <= 4096);
+    assert!(error.message().is_char_boundary(error.message().len()));
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("hook.py");
     std::fs::write(
@@ -241,8 +245,8 @@ async fn exits_messages_and_python_share_process_path() {
             .invoke(&j, &json!(null), &Env::new(), CancellationToken::new())
             .await
             .unwrap_err()
-            .kind,
-        ErrorKind::Exited { code: Some(2) }
+            .code(),
+        codes::EXITED
     );
     j.timeout = Duration::ZERO;
     assert_eq!(
@@ -250,8 +254,8 @@ async fn exits_messages_and_python_share_process_path() {
             .invoke(&j, &json!(null), &Env::new(), CancellationToken::new())
             .await
             .unwrap_err()
-            .kind,
-        ErrorKind::InvalidSpec
+            .code(),
+        codes::INVALID_SPEC
     );
     assert!(PythonInvoker.validate(&json!({"script": ""})).is_err());
 }
@@ -267,8 +271,8 @@ async fn spawn_and_pre_cancel_fail_without_successful_output() {
             .invoke(&j, &json!(null), &Env::new(), CancellationToken::new())
             .await
             .unwrap_err()
-            .kind,
-        ErrorKind::SpawnFailed
+            .code(),
+        codes::SPAWN_FAILED
     );
     let cancel = CancellationToken::new();
     cancel.cancel();
@@ -277,8 +281,8 @@ async fn spawn_and_pre_cancel_fail_without_successful_output() {
             .invoke(&job("print('{}')"), &json!(null), &Env::new(), cancel)
             .await
             .unwrap_err()
-            .kind,
-        ErrorKind::Cancelled
+            .code(),
+        codes::CANCELLED
     );
 }
 // The child points its stdout and stderr at FIFOs the test reads, then forks;
@@ -286,7 +290,7 @@ async fn spawn_and_pre_cancel_fail_without_successful_output() {
 // has exited. Both processes then block reading a FIFO the test holds open.
 #[cfg(unix)]
 struct Tree {
-    task: tokio::task::JoinHandle<Result<Vec<Value>, InvokeError>>,
+    task: tokio::task::JoinHandle<Result<Vec<Value>, sc_error::Error>>,
     child: u32,
     streams: [std::thread::JoinHandle<()>; 2],
     _hold: std::fs::File,
@@ -388,8 +392,8 @@ async fn cancellation_and_future_drop_kill_a_ready_parent_and_grandchild() {
     let tree = running_tree(hexide_testing::HANG_GUARD, cancel.clone()).await;
     cancel.cancel();
     assert_eq!(
-        tree.task.await.unwrap().unwrap_err().kind,
-        ErrorKind::Cancelled
+        tree.task.await.unwrap().unwrap_err().code(),
+        codes::CANCELLED
     );
     streams_closed(tree.streams).await;
     assert!(!exists(tree.child));
@@ -403,14 +407,17 @@ async fn cancellation_and_future_drop_kill_a_ready_parent_and_grandchild() {
 #[tokio::test]
 async fn signal_exit_has_no_code() {
     let j = job("import os,signal; os.kill(os.getpid(),signal.SIGTERM)");
-    assert_eq!(
-        ProcessInvoker
-            .invoke(&j, &json!(null), &Env::new(), CancellationToken::new())
-            .await
-            .unwrap_err()
-            .kind,
-        ErrorKind::Exited { code: None }
-    );
+    let error = ProcessInvoker
+        .invoke(&j, &json!(null), &Env::new(), CancellationToken::new())
+        .await
+        .unwrap_err();
+    assert!(matches!(
+        InvokeError::of(&error),
+        Some(InvokeError::Killed { .. })
+    ));
+    assert_eq!(error.code(), codes::KILLED);
+    let document: Value = serde_json::from_str(&error.to_json()).unwrap();
+    assert!(document["details"].get("code").is_none());
 }
 
 #[tokio::test]
@@ -421,26 +428,26 @@ async fn bounded_capture_drains_megabyte_streams_and_reports_incomplete_line() {
         "import sys; sys.stdout.write('x'*(1024*1024)); sys.stdout.flush(); open(sys.argv[1],'w').write('finished')",
     );
     j.spec["argv"].as_array_mut().unwrap().push(json!(witness));
-    assert_eq!(
-        ProcessInvoker
-            .invoke(&j, &json!(null), &Env::new(), CancellationToken::new())
-            .await
-            .unwrap_err()
-            .kind,
-        ErrorKind::BadOutput { item: 1 }
-    );
+    let error = ProcessInvoker
+        .invoke(&j, &json!(null), &Env::new(), CancellationToken::new())
+        .await
+        .unwrap_err();
+    assert!(matches!(
+        InvokeError::of(&error),
+        Some(InvokeError::BadOutput { item: 1, .. })
+    ));
     assert_eq!(std::fs::read_to_string(&witness).unwrap(), "finished");
     let j = job(
         "import sys; sys.stdout.write('{}\\n'+'x'*(1024*1024)); sys.stderr.write('e'*(1024*1024))",
     );
-    assert_eq!(
-        ProcessInvoker
-            .invoke(&j, &json!(null), &Env::new(), CancellationToken::new())
-            .await
-            .unwrap_err()
-            .kind,
-        ErrorKind::BadOutput { item: 2 }
-    );
+    let error = ProcessInvoker
+        .invoke(&j, &json!(null), &Env::new(), CancellationToken::new())
+        .await
+        .unwrap_err();
+    assert!(matches!(
+        InvokeError::of(&error),
+        Some(InvokeError::BadOutput { item: 2, .. })
+    ));
     let j = job("import sys; sys.stderr.write('e'*(1024*1024)); print('{}')");
     assert_eq!(
         ProcessInvoker
@@ -454,8 +461,15 @@ async fn bounded_capture_drains_megabyte_streams_and_reports_incomplete_line() {
         .invoke(&j, &json!(null), &Env::new(), CancellationToken::new())
         .await
         .unwrap_err();
-    assert_eq!(error.kind, ErrorKind::Exited { code: Some(3) });
-    assert_eq!(error.message.len(), 4096);
+    assert_eq!(
+        InvokeError::of(&error).map(|e| e.code()),
+        Some(codes::EXITED)
+    );
+    assert!(matches!(
+        InvokeError::of(&error),
+        Some(InvokeError::Exited { code: 3, .. })
+    ));
+    assert_eq!(error.message().len(), 4096);
     assert_eq!(sc_invoke::MAX_OUTPUT_BYTES, 65536);
 }
 
@@ -555,7 +569,7 @@ async fn bare_program_name_uses_daemon_path_with_empty_env() {
             )
             .await
             .unwrap_err()
-            .kind,
-        ErrorKind::SpawnFailed
+            .code(),
+        codes::SPAWN_FAILED
     );
 }

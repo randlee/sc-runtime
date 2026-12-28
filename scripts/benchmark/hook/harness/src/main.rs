@@ -3,7 +3,7 @@ use sc_invoke::{
     Env, InvokeError, Invoker, Invokers, Job, JobKind, Output, ProcessInvoker, PythonInvoker,
 };
 use sc_runtime_db_sqlite::{SharedDb, SqliteObservability, SqliteObservabilityEvent};
-use sc_storage::StorageError;
+use sc_storage::compat::StorageError;
 use serde_json::json;
 use std::{
     sync::Arc,

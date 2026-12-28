@@ -329,7 +329,7 @@ async fn daemon_cleanup_stops_a_channel_gated_monty_call() {
                     Box::pin(async move {
                         let _dropped = Dropped(observed);
                         entered.send(()).unwrap();
-                        std::future::pending::<Result<Value, monty_invoke::InvokeError>>().await
+                        std::future::pending::<Result<Value, sc_error::Error>>().await
                     })
                 })
                 .unwrap();

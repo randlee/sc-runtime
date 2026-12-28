@@ -1,6 +1,7 @@
 use sc_cron::{Clock, Cron, CronApp, CronError, NewSchedule, Schedule, Timestamp};
-use sc_invoke::{Env, ErrorKind, InvokeError, Invoker, Invokers, Job, JobKind, Output};
-use sc_storage::StorageError;
+use sc_error::Error as InvokeError;
+use sc_invoke::{Env, Invoker, Invokers, Job, JobKind, Output, codes};
+use sc_storage::compat::StorageError;
 use std::{sync::Arc, time::Duration};
 use tokio_util::sync::CancellationToken;
 
@@ -38,10 +39,7 @@ impl Invoker for TestInvoker {
         _: CancellationToken,
     ) -> Result<Output, InvokeError> {
         if job.spec == serde_json::json!("fail") {
-            Err(InvokeError {
-                kind: ErrorKind::Exited { code: Some(3) },
-                message: "failed".into(),
-            })
+            Err(codes::exited(3, "failed"))
         } else {
             Ok(vec![input.clone()])
         }
@@ -160,7 +158,7 @@ async fn real_sqlite_limit_and_completion_survive_reopen() {
         assert!(!rows[0].enabled);
         assert_eq!(rows[0].next_due_at, due);
         assert_eq!(rows[0].last_run_at, Some(r.clock.now()));
-        assert_eq!(serde_json::to_value(&rows[0].last_error).unwrap(), serde_json::json!(error));
+        assert_eq!(rows[0].last_error.as_ref().unwrap(), &serde_json::from_str::<serde_json::Value>(&error.to_json()).unwrap());
         reopened.remove(&id).await.unwrap();
         assert!(reopened.add(new("replacement", "ok")).await.unwrap().get() > id.get());
     }).await;

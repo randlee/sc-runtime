@@ -137,13 +137,13 @@ async fn exercise() {
     assert_eq!(rest_missing, mcp_missing);
     assert_eq!(rest_missing, cli_missing);
     assert_eq!(rest_missing["error"]["code"], "WIDGET.NOT_FOUND");
-    assert_eq!(rest_missing["error"]["kind"], "not_found");
+    assert_eq!(rest_missing["error"]["class"], "NOT_FOUND");
     assert_eq!(
         rest_missing["error"]["details"]["cause"],
         "the id is not in the store"
     );
     assert_eq!(
-        rest_missing["error"]["suggested_action"],
+        rest_missing["error"]["hints"][0],
         "create the widget, then get the returned id"
     );
 
@@ -163,13 +163,13 @@ async fn exercise() {
     assert_eq!(rest_blank, mcp_blank);
     assert_eq!(rest_blank, cli_blank);
     assert_eq!(rest_blank["error"]["code"], "INPUT.INVALID");
-    assert_eq!(rest_blank["error"]["kind"], "invalid_input");
+    assert_eq!(rest_blank["error"]["class"], "INVALID_INPUT");
     assert_eq!(
         rest_blank["error"]["details"]["cause"],
         "name is empty or only whitespace"
     );
     assert_eq!(
-        rest_blank["error"]["suggested_action"],
+        rest_blank["error"]["hints"][0],
         "send a non-empty name"
     );
 
@@ -250,7 +250,7 @@ async fn exercise() {
         assert_eq!(rest_row, mcp_row);
         assert_eq!(rest_row, cli_row);
         assert_eq!(rest_delete["error"]["code"], rest_row["error"]["code"]);
-        assert_eq!(rest_delete["error"]["kind"], rest_row["error"]["kind"]);
+        assert_eq!(rest_delete["error"]["class"], rest_row["error"]["class"]);
         assert_eq!(
             rest_delete["error"]["details"],
             rest_row["error"]["details"]

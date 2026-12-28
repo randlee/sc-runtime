@@ -60,21 +60,19 @@ fn usage(err: clap::Error) -> ExitCode {
 
 #[cfg(test)]
 mod tests {
-    use std::ffi::OsString;
-    use std::path::Path;
 
-    use sc_config::ConfigError;
+    use sc_config::codes;
 
     use super::{CancellationToken, report_bound};
 
-    fn startup_line(err: &ConfigError) -> String {
-        api_types::agent_line(err.code(), err.cause(), err.recovery())
+    fn startup_line(err: &sc_error::Error) -> String {
+        api_types::agent_line(err.code().wire(), err, err.code().hint())
     }
 
-    fn assert_library_line(err: &ConfigError) {
+    fn assert_library_line(err: &sc_error::Error) {
         let line = startup_line(err);
-        let code = err.code();
-        let recovery = err.recovery();
+        let code = err.code().wire();
+        let recovery = err.code().hint();
         assert!(line.starts_with(&format!("{code} ")), "{line}");
         let (head, tail) = line
             .split_once(" — ")
@@ -84,7 +82,7 @@ mod tests {
         assert!(!head[code.len()..].contains(code), "{line}");
         assert!(!head.contains(recovery), "{line}");
         assert!(!line.contains("DAEMON.CONFIG"), "{line}");
-        assert!(!err.cause().is_empty(), "{line}");
+        assert!(!err.to_string().is_empty(), "{line}");
     }
 
     #[tokio::test]
@@ -205,34 +203,15 @@ mod tests {
 
     #[test]
     fn config_startup_uses_each_library_code_once() {
+        let path = "config/default.json";
         let errors = [
-            ConfigError::MissingDefault {
-                path: Path::new("config/default.json").to_path_buf(),
-            },
-            ConfigError::Read {
-                path: Path::new("config/default.json").to_path_buf(),
-                source: std::io::Error::other("denied"),
-            },
-            ConfigError::Parse {
-                path: Path::new("config/default.json").to_path_buf(),
-                line: 2,
-                column: 4,
-                message: "unexpected ; token".to_owned(),
-            },
-            ConfigError::Override {
-                variable: "MY_APP__A__B".to_owned(),
-            },
-            ConfigError::Deserialize {
-                message: "type".to_owned(),
-                files: vec![Path::new("config/default.json").to_path_buf()],
-                variables: vec!["MY_APP__A".to_owned()],
-            },
-            ConfigError::InvalidName {
-                name: "my app".to_owned(),
-            },
-            ConfigError::NonUnicode {
-                variable: OsString::from("MY_APP__NAME"),
-            },
+            codes::missing_default(path),
+            codes::read(path).with_source(std::io::Error::other("denied")),
+            codes::parse(path, 2, 4, "unexpected ; token"),
+            codes::r#override("MY_APP__A__B"),
+            codes::deserialize("type"),
+            codes::invalid_name("my app"),
+            codes::non_unicode("MY_APP__NAME"),
         ];
         for err in &errors {
             assert_library_line(err);

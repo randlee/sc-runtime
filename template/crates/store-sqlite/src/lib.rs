@@ -4,9 +4,9 @@ use sc_runtime_db_sqlite::{
     SharedDb, SharedReadPoolConfig, SqliteObservability, SqliteObservabilityEvent,
 };
 #[cfg(test)]
-use sc_storage::StorageErrorKind;
+use sc_storage::compat::{AdapterError as _, StorageErrorKind};
 use sc_storage::{
-    Dir, Filter, Query, Reader, StorageError, StorageValue, Transactional, Tx, Writer,
+    Dir, Filter, Query, Reader, StorageValue, Transactional, Tx, Writer, compat::StorageError,
 };
 use schema::{EngineStore, RowRecord, StoreTarget, TableName, check_read_limit, check_write_limit};
 use sqlx::{Connection, SqliteConnection, sqlite::SqliteConnectOptions};
@@ -105,7 +105,7 @@ impl Store {
         if let Some(parent) = path.parent() {
             tokio::fs::create_dir_all(parent).await.map_err(|error| {
                 StoreError::from(
-                    StorageError::invalid(format!(
+                    sc_storage::codes::invalid(format!(
                         "failed to create sqlite parent directory {}: {error}",
                         parent.display()
                     ))
@@ -328,7 +328,7 @@ mod tests {
             (StorageErrorKind::Timeout, false, StoreCode::Unavailable),
             (StorageErrorKind::Conflict, true, StoreCode::Unavailable),
         ] {
-            let cause = StorageError::new(
+            let cause = sc_storage::compat::new(
                 cause_kind,
                 "TEST.CAUSE",
                 "original operation failed",
@@ -348,7 +348,7 @@ mod tests {
         let cause = SharedDb::new(&path, Arc::new(LogSqlite), SharedReadPoolConfig::default())
             .expect_err("producer rejects blocked parent");
         assert_eq!(cause.kind(), StorageErrorKind::Other);
-        assert_eq!(cause.code(), "STO.INVALID");
+        assert_eq!(cause.code().wire(), "STO.INVALID");
         let err = open(&OpenConfig::sqlite(path.to_string_lossy().into_owned()))
             .await
             .expect_err("open");

@@ -138,14 +138,14 @@ impl fmt::Display for WidgetNameError {
 
 impl std::error::Error for WidgetNameError {}
 
-impl From<WidgetNameError> for sc_command::OpError {
+impl From<WidgetNameError> for sc_error::Error {
     fn from(error: WidgetNameError) -> Self {
         let cause = error.to_string();
         let envelope = input_error(&cause);
         match error {
             WidgetNameError::Blank => envelope
-                .with_details(serde_json::json!({"cause": cause}))
-                .with_suggestion("send a non-empty name"),
+                .with_field("cause", cause)
+                .with_hint("send a non-empty name"),
             WidgetNameError::TooLong => envelope,
         }
     }
@@ -285,12 +285,8 @@ fn is_id_byte(byte: u8) -> bool {
 }
 
 /// Encodes a request validation failure with the common input error code.
-pub fn input_error(cause: &str) -> sc_command::OpError {
-    sc_command::OpError::from_code(
-        sc_command::ErrorKind::InvalidInput,
-        sc_command::CODE_INPUT_INVALID,
-        cause,
-    )
+pub fn input_error(cause: &str) -> sc_error::Error {
+    sc_command::codes::input_invalid(cause)
 }
 
 /// Formats a stable code, cause, and recovery for an agent-facing error.
@@ -302,6 +298,24 @@ pub fn agent_line(code: &str, cause: impl fmt::Display, recovery: &str) -> Strin
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn blank_name_retains_the_cause_and_recovery_hint() {
+        let error = sc_error::Error::from(WidgetNameError::Blank);
+        let document: serde_json::Value = serde_json::from_str(&error.to_json()).unwrap();
+        assert_eq!(error.code(), sc_command::codes::INPUT_INVALID);
+        assert_eq!(
+            document["details"]["cause"],
+            WidgetNameError::Blank.to_string()
+        );
+        assert!(
+            error
+                .fields()
+                .hints
+                .iter()
+                .any(|hint| hint == "send a non-empty name")
+        );
+    }
 
     #[test]
     fn widget_id_rejects_oversize_blank_and_odd_bytes() {

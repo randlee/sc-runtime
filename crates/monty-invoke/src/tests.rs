@@ -6,6 +6,30 @@ use serde_json::json;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
+#[derive(Debug, PartialEq, Eq)]
+pub(super) enum ErrorKind {
+    InvalidSpec,
+    BadOutput { item: usize },
+    Panicked,
+    TimedOut,
+    Cancelled,
+}
+pub(super) trait ErrorKindExt {
+    fn kind(&self) -> ErrorKind;
+}
+impl ErrorKindExt for Error {
+    fn kind(&self) -> ErrorKind {
+        match sc_invoke::InvokeError::of(self) {
+            Some(sc_invoke::InvokeError::InvalidSpec { .. }) => ErrorKind::InvalidSpec,
+            Some(sc_invoke::InvokeError::BadOutput { item, .. }) => ErrorKind::BadOutput { item },
+            Some(sc_invoke::InvokeError::Panicked { .. }) => ErrorKind::Panicked,
+            Some(sc_invoke::InvokeError::TimedOut { .. }) => ErrorKind::TimedOut,
+            Some(sc_invoke::InvokeError::Cancelled { .. }) => ErrorKind::Cancelled,
+            other => panic!("unexpected invocation error: {other:?}"),
+        }
+    }
+}
+
 pub(super) struct DropFlag(pub(super) Arc<AtomicBool>);
 
 impl Drop for DropFlag {
@@ -21,11 +45,7 @@ fn job(source: &str) -> Job {
         timeout: HANG_GUARD,
     }
 }
-fn call(
-    invoker: &MontyInvoker,
-    source: &str,
-    input: Value,
-) -> Result<sc_invoke::Output, InvokeError> {
+fn call(invoker: &MontyInvoker, source: &str, input: Value) -> Result<sc_invoke::Output, Error> {
     invoker.state.execute_at(
         &job(source),
         &input,
@@ -47,7 +67,7 @@ fn validation_compiles_and_reuses_success() {
             invoker
                 .validate(&json!({"source": "def invalid_source("}))
                 .unwrap_err()
-                .kind,
+                .kind(),
             ErrorKind::InvalidSpec
         );
     }
@@ -65,18 +85,70 @@ fn minv_0001_input_final_expression_shape_and_script_exception() {
         vec![json!({"n": 1}), json!({"n": 2})]
     );
     assert_eq!(
-        call(&invoker, "5", json!({})).unwrap_err().kind,
+        call(&invoker, "5", json!({})).unwrap_err().kind(),
         ErrorKind::BadOutput { item: 0 }
     );
     assert_eq!(
-        call(&invoker, "[{}, 3]", json!({})).unwrap_err().kind,
+        call(&invoker, "[{}, 3]", json!({})).unwrap_err().kind(),
         ErrorKind::BadOutput { item: 2 }
     );
     let error = call(&invoker, "raise ValueError('script failure')", json!({})).unwrap_err();
-    assert_eq!(error.kind, ErrorKind::Panicked);
-    assert!(error.message.contains("script failure"));
-    assert!(!error.message.starts_with("runtime panic:"));
+    assert_eq!(error.kind(), ErrorKind::Panicked);
+    assert!(error.message().contains("script failure"));
+    assert!(
+        !error
+            .message()
+            .starts_with("script panicked: runtime panic:")
+    );
 }
+// REQ-MINV-0008: a real Monty exception carries the shared invocation code.
+#[tokio::test]
+async fn minv_0008_script_exception_returns_panicked_code() {
+    let invoker = MontyInvoker::new(ResourceLimits::default());
+    let error = invoker
+        .invoke_value(
+            &job("raise ValueError('x')"),
+            &json!({}),
+            &Env::new(),
+            CancellationToken::new(),
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(error.code(), sc_invoke::codes::PANICKED);
+    assert!(error.message().contains("ValueError: x"));
+}
+
+// REQ-MINV-0008: the public value path returns the shared timeout code.
+#[tokio::test(start_paused = true)]
+async fn minv_0008_invoke_value_returns_timed_out_code() {
+    let (sender, entered) = tokio::sync::oneshot::channel();
+    let sender = std::sync::Mutex::new(Some(sender));
+    let invoker = MontyInvoker::new(ResourceLimits::default())
+        .with_async_host_fn("wait", move |_, _| {
+            let sender = sender.lock().unwrap().take().unwrap();
+            Box::pin(async move {
+                sender.send(()).unwrap();
+                std::future::pending().await
+            })
+        })
+        .unwrap();
+    let mut schedule = job("wait(input)");
+    schedule.timeout = Duration::from_secs(3600);
+    let input = json!({});
+    let env = Env::new();
+    let invocation = invoker.invoke_value(&schedule, &input, &env, CancellationToken::new());
+    tokio::pin!(invocation);
+    tokio::select! {
+        ready = entered => ready.unwrap(),
+        result = &mut invocation => panic!("host did not suspend: {result:?}"),
+    }
+    tokio::time::advance(schedule.timeout + Duration::from_nanos(1)).await;
+    assert_eq!(
+        invocation.await.unwrap_err().code(),
+        sc_invoke::codes::TIMED_OUT
+    );
+}
+
 #[tokio::test]
 async fn invoke_value_returns_any_json_final_expression() {
     let invoker = MontyInvoker::new(ResourceLimits::default());
@@ -99,11 +171,11 @@ async fn invoke_value_returns_any_json_final_expression() {
     assert_eq!(value("[1, 'x']", json!({})).await.unwrap(), json!([1, "x"]));
     let oversized = json!("x".repeat(sc_invoke::MAX_OUTPUT_BYTES));
     assert_eq!(
-        value("input", oversized).await.unwrap_err().kind,
+        value("input", oversized).await.unwrap_err().kind(),
         ErrorKind::BadOutput { item: 0 }
     );
     assert_eq!(
-        value("len", json!({})).await.unwrap_err().kind,
+        value("len", json!({})).await.unwrap_err().kind(),
         ErrorKind::BadOutput { item: 0 }
     );
     // The Invoker path still requires a list of objects.
@@ -112,7 +184,7 @@ async fn invoke_value_returns_any_json_final_expression() {
             .invoke(&job("5"), &json!({}), &Env::new(), CancellationToken::new())
             .await
             .unwrap_err()
-            .kind,
+            .kind(),
         ErrorKind::BadOutput { item: 0 }
     );
 }
@@ -138,8 +210,8 @@ fn minv_0001_script_timeout_exception_is_a_panicked_run() {
                 Instant::now() + schedule.timeout,
             )
             .unwrap_err();
-        assert_eq!(error.kind, ErrorKind::Panicked, "{source}");
-        assert!(error.message.ends_with("TimeoutError: script failure"));
+        assert_eq!(error.kind(), ErrorKind::Panicked, "{source}");
+        assert!(error.message().ends_with("TimeoutError: script failure"));
     }
 }
 #[test]
@@ -153,12 +225,12 @@ fn minv_0001_json_encoding_limit_is_shared_with_sc_invoke() {
     );
     let oversized = json!({"text": "x".repeat(sc_invoke::MAX_OUTPUT_BYTES - empty_bytes + 1)});
     assert_eq!(
-        call(&invoker, "[input]", oversized).unwrap_err().kind,
+        call(&invoker, "[input]", oversized).unwrap_err().kind(),
         ErrorKind::BadOutput { item: 0 }
     );
     let escaped = json!({"text": "\n".repeat(sc_invoke::MAX_OUTPUT_BYTES / 2)});
     assert_eq!(
-        call(&invoker, "[input]", escaped).unwrap_err().kind,
+        call(&invoker, "[input]", escaped).unwrap_err().kind(),
         ErrorKind::BadOutput { item: 0 }
     );
 }
@@ -192,7 +264,7 @@ fn minv_0002_each_call_has_a_fresh_heap_and_no_previous_global() {
         vec![json!({"value": 7})]
     );
     let absent = call(&invoker, source, json!(false)).unwrap_err();
-    assert!(absent.message.contains("private_marker"));
+    assert!(absent.message().contains("private_marker"));
     assert_eq!(invoker.state.compiles.load(Ordering::Relaxed), 1);
 }
 #[test]
@@ -205,12 +277,12 @@ fn minv_0003_registered_hosts_unknown_names_and_os_denial() {
         vec![json!({"a": 1})]
     );
     let error = call(&invoker, "[rm(input)]", json!({})).unwrap_err();
-    assert_eq!(error.kind, ErrorKind::InvalidSpec);
-    assert!(error.message.contains("rm"));
+    assert_eq!(error.kind(), ErrorKind::InvalidSpec);
+    assert!(error.message().contains("rm"));
     assert_eq!(
         call(&invoker, "open('/tmp/monty-denied')", json!({}))
             .unwrap_err()
-            .kind,
+            .kind(),
         ErrorKind::InvalidSpec
     );
     assert!(
@@ -299,7 +371,7 @@ fn minv_0004_host_checkpoint_cancels_the_actual_infinite_host_loop() {
             Instant::now() + HANG_GUARD,
         )
         .unwrap_err();
-    assert_eq!(error.kind, ErrorKind::Cancelled);
+    assert_eq!(error.kind(), ErrorKind::Cancelled);
     assert!(token.is_cancelled());
 }
 #[test]
@@ -317,18 +389,18 @@ fn minv_0004_zero_turn_budget_forces_the_actual_vm_timeout_branch() {
             Instant::now() + HANG_GUARD,
         )
         .unwrap_err();
-    assert_eq!(error.kind, ErrorKind::TimedOut);
+    assert_eq!(error.kind(), ErrorKind::TimedOut);
     assert!(
-        error.message.contains("turn time limit exceeded"),
+        error.message().contains("turn time limit exceeded"),
         "{}",
-        error.message
+        error.message()
     );
-    assert_ne!(error.message, "Monty invocation timed out");
+    assert_ne!(error.message(), "Monty invocation timed out");
 }
 #[test]
 fn minv_0004_sub_millisecond_timeout_is_invalid() {
     let error = engine::deadline_at(Instant::now(), Duration::ZERO).unwrap_err();
-    assert_eq!(error.kind, ErrorKind::InvalidSpec);
+    assert_eq!(error.kind(), ErrorKind::InvalidSpec);
 }
 #[tokio::test]
 async fn minv_0004_expired_deadline_stops_before_compilation() {
@@ -348,7 +420,7 @@ async fn minv_0004_expired_deadline_stops_before_compilation() {
     )
     .await
     .unwrap_err();
-    assert_eq!(error.kind, ErrorKind::TimedOut);
+    assert_eq!(error.kind(), ErrorKind::TimedOut);
     assert_eq!(invoker.state.compiles.load(Ordering::Relaxed), 0);
 }
 
@@ -356,7 +428,7 @@ async fn minv_0004_expired_deadline_stops_before_compilation() {
 fn minv_0004_invalid_timeout_is_rejected_before_deadline_arithmetic() {
     for timeout in [Duration::ZERO, Duration::MAX] {
         let error = engine::deadline_at(Instant::now(), timeout).unwrap_err();
-        assert_eq!(error.kind, ErrorKind::InvalidSpec);
+        assert_eq!(error.kind(), ErrorKind::InvalidSpec);
     }
 }
 
@@ -401,9 +473,13 @@ fn host_panics_are_failed_runs_and_messages_are_bounded() {
         )
         .unwrap();
     let error = call(&invoker, "[panic_here(input)]", json!({})).unwrap_err();
-    assert_eq!(error.kind, ErrorKind::Panicked);
-    assert!(error.message.starts_with("runtime panic:"));
-    assert!(error.message.len() <= 4096);
+    assert_eq!(error.kind(), ErrorKind::Panicked);
+    assert!(
+        error
+            .message()
+            .starts_with("script panicked: runtime panic:")
+    );
+    assert!(error.message().len() <= 4096);
 }
 #[test]
 fn explicit_environment_and_json_integer_boundaries_are_preserved() {
@@ -517,7 +593,7 @@ async fn minv_0004_invoker_cancels_and_drops_pending_async_host() {
         )
         .await
         .unwrap_err();
-    assert_eq!(failure.kind, ErrorKind::Cancelled);
+    assert_eq!(failure.kind(), ErrorKind::Cancelled);
     assert!(dropped.load(Ordering::SeqCst));
 }
 
@@ -537,8 +613,12 @@ async fn async_host_panic_is_a_failed_run() {
         )
         .await
         .unwrap_err();
-    assert_eq!(failure.kind, ErrorKind::Panicked);
-    assert!(failure.message.starts_with("runtime panic:"));
+    assert_eq!(failure.kind(), ErrorKind::Panicked);
+    assert!(
+        failure
+            .message()
+            .starts_with("script panicked: runtime panic:")
+    );
 }
 
 #[tokio::test]
@@ -570,6 +650,6 @@ async fn minv_0004_invoker_times_out_and_drops_pending_async_host() {
     }
     tokio::time::pause();
     tokio::time::advance(Duration::from_secs(3600)).await;
-    assert_eq!(invocation.await.unwrap_err().kind, ErrorKind::TimedOut);
+    assert_eq!(invocation.await.unwrap_err().kind(), ErrorKind::TimedOut);
     assert!(dropped.load(Ordering::SeqCst));
 }

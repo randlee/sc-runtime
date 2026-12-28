@@ -5,9 +5,8 @@
 //! `GET /ready`. That path is left unreserved, and `/health` stays liveness.
 
 use crate::constants::{
-    CODE_DRAIN_TIMEOUT, CODE_HOST_REJECTED, CODE_REQUEST_TIMEOUT, DRAIN_TIMEOUT_BODY,
-    DRAIN_TIMEOUT_RECOVERY, HEALTH, MCP, METRICS, OPENAPI, REQUEST_ID, REQUEST_TIMEOUT_BODY,
-    REQUEST_TIMEOUT_RECOVERY,
+    CODE_DRAIN_TIMEOUT, CODE_REQUEST_TIMEOUT, DRAIN_TIMEOUT_BODY, DRAIN_TIMEOUT_RECOVERY, HEALTH,
+    MCP, METRICS, OPENAPI, REQUEST_ID, REQUEST_TIMEOUT_BODY, REQUEST_TIMEOUT_RECOVERY,
 };
 use std::error::Error as _;
 use std::future::Future;
@@ -27,7 +26,8 @@ use axum::routing::get;
 use futures_util::StreamExt;
 use rmcp::transport::streamable_http_server::StreamableHttpService;
 use sc_command::observability::SharedCanonicalLog;
-use sc_command::{Envelope, ErrorKind, OpError};
+use sc_command::{Envelope, codes as command_codes};
+use sc_error::Error;
 use sc_observability_types::{CorrelationId, Level, LogEvent, ServiceName};
 use serde::Serialize;
 use tokio_util::sync::CancellationToken;
@@ -37,6 +37,23 @@ use utoipa_axum::router::OpenApiRouter;
 
 use crate::config::host_authority;
 use crate::error::RuntimeError;
+
+mod compatibility_codes {
+    sc_error::error_codes! {
+        classes {
+            INVALID_INPUT = "The request or input is invalid; correct it before retrying.",
+            UNAVAILABLE = "A dependency or resource is unavailable or timed out; retrying later may succeed.",
+        }
+        pub enum RuntimeHttpError;
+
+        HOST_REJECTED wire "RUNTIME.HOST_REJECTED"
+            => INVALID_INPUT, Error, "Host is not allowed", "Correct the request Host header.";
+        REQUEST_TIMEOUT wire "RUNTIME.REQUEST_TIMEOUT"
+            => UNAVAILABLE, Error, "the handler exceeded its time limit", "";
+        DRAIN_TIMEOUT wire "RUNTIME.DRAIN_TIMEOUT"
+            => UNAVAILABLE, Error, "shutdown finished waiting for this request", "";
+    }
+}
 
 pub(crate) fn has_media_type(headers: &HeaderMap, expected: &str) -> bool {
     headers
@@ -115,17 +132,20 @@ struct DeadlineCode {
     code: &'static str,
     message: &'static str,
     recovery: &'static str,
+    error: fn() -> Error,
 }
 
 const REQUEST_DEADLINE: DeadlineCode = DeadlineCode {
     code: CODE_REQUEST_TIMEOUT,
     message: REQUEST_TIMEOUT_BODY,
     recovery: REQUEST_TIMEOUT_RECOVERY,
+    error: compatibility_codes::request_timeout,
 };
 const DRAIN_DEADLINE: DeadlineCode = DeadlineCode {
     code: CODE_DRAIN_TIMEOUT,
     message: DRAIN_TIMEOUT_BODY,
     recovery: DRAIN_TIMEOUT_RECOVERY,
+    error: compatibility_codes::drain_timeout,
 };
 
 /// Test-only expiry input: real-I/O tests retain production cancellation and cleanup.
@@ -401,12 +421,7 @@ pub(crate) async fn invalid_input_envelopes(request: Request, next: Next) -> Res
     } else {
         String::from_utf8_lossy(&bytes)
     };
-    Envelope::<()>::failure(OpError::from_code(
-        ErrorKind::InvalidInput,
-        sc_command::CODE_INPUT_INVALID,
-        message,
-    ))
-    .into_response()
+    Envelope::<()>::from(Err(command_codes::input_invalid(message))).into_response()
 }
 
 /// Replaces the router fallback after all explicit project/runtime routes are present.
@@ -439,12 +454,7 @@ pub(crate) fn with_host_check(router: axum::Router, allowed: Vec<Authority>) -> 
                 if accepted {
                     next.run(request).await
                 } else {
-                    Envelope::<()>::failure(OpError::from_code(
-                        ErrorKind::InvalidInput,
-                        CODE_HOST_REJECTED,
-                        "Host is not allowed",
-                    ))
-                    .into_response()
+                    Envelope::<()>::from(Err(compatibility_codes::host_rejected())).into_response()
                 }
             }
         },
@@ -473,10 +483,9 @@ fn route_conflict_or_resume(path: &str, payload: Box<dyn std::any::Any + Send>) 
 /// `shutdown` becomes true when the daemon starts graceful shutdown. A handler
 /// still running then has `drain` left. A handler that exceeds `limit` from
 /// the start of the request is the request-timeout case. Both failures use
-/// [`ErrorKind::Unavailable`]. [`ErrorKind::http_status_code`] selects the
-/// HTTP status, which is 503 for that kind. The codes are
+/// unavailable class, which selects HTTP status 503. The codes are
 /// `RUNTIME.REQUEST_TIMEOUT` and `RUNTIME.DRAIN_TIMEOUT`. Each envelope
-/// sets `suggested_action` to the recovery for that code.
+/// carries the recovery text as an error hint.
 ///
 /// When `limit` elapses, the middleware returns that 503 and drops the handler
 /// future. Drop cancels the future at its next `.await`. Cancellation is
@@ -577,13 +586,12 @@ async fn drain_handler(
     }
 }
 
-/// Failure envelope whose status comes only from [`ErrorKind::http_status_code`].
+/// Failure envelope whose status comes from the shared error class table.
 fn deadline_response(row: DeadlineCode) -> Response {
-    let mut response = Envelope::<()>::failure(
-        OpError::from_code(ErrorKind::Unavailable, row.code, row.message)
-            .with_suggestion(row.recovery),
-    )
-    .into_response();
+    let error = (row.error)()
+        .with_message(row.message)
+        .with_hint(row.recovery);
+    let mut response = Envelope::<()>::from(Err(error)).into_response();
     response.extensions_mut().insert(row);
     response
 }
@@ -630,6 +638,17 @@ mod tests {
 
     use crate::constants::HANG_GUARD;
     use sc_transport::HANDLER_TIMEOUT;
+
+    // D46/C1: the router and transport share the command status classes.
+    #[test]
+    fn shared_class_descriptions_match_command() {
+        let conflicts = sc_error::conflicting_classes(&[
+            command_codes::CATALOG,
+            compatibility_codes::CATALOG,
+            sc_transport::codes::CATALOG,
+        ]);
+        assert!(conflicts.is_empty(), "conflicting classes: {conflicts:?}");
+    }
 
     fn blocked_route() -> (axum::Router, oneshot::Receiver<()>, oneshot::Sender<()>) {
         let (entered, started) = oneshot::channel();
@@ -873,12 +892,12 @@ mod tests {
         message: &str,
         recovery: &str,
     ) {
-        assert_eq!(status.as_u16(), ErrorKind::Unavailable.http_status_code());
+        assert_eq!(status.as_u16(), 503);
         assert_eq!(body["ok"], false);
-        assert_eq!(body["error"]["kind"], "unavailable");
+        assert_eq!(body["error"]["class"], "UNAVAILABLE");
         assert_eq!(body["error"]["code"], code);
         assert_eq!(body["error"]["message"], message);
-        assert_eq!(body["error"]["suggested_action"], recovery);
+        assert_eq!(body["error"]["hints"][0], recovery);
     }
 
     #[test]
