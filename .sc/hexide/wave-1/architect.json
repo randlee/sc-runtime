@@ -1,0 +1,215 @@
+{
+ "reviewer": "hexide-bd-architect hex-arch-1",
+ "mode": "triage",
+ "wave": "1",
+ "scope": [
+  "sc-command",
+  "sc-error-cli",
+  "sc-error-http",
+  "sc-error-py",
+  "sc-error-ts",
+  "sc-invoke",
+  "sc-storage"
+ ],
+ "frozen_head": "a4346fd96396e797e48234af686bcd09623ef3c2",
+ "triage": [
+  {
+   "finding": "F1",
+   "call": "duplicate",
+   "fix_bead": "-",
+   "reason": "Fixed by run-phase-m.79 F4 (sc-error c1cd9c0): the package schema copy is gone; only crates/sc-error/schema/error-1.json remains at sc-error wave/phase-m-2 b6fea12."
+  },
+  {
+   "finding": "F2",
+   "call": "duplicate",
+   "fix_bead": "-",
+   "reason": "Fixed by run-phase-m.52/.54 (83ddd77): sc_error_schema.rs now parses sc_error::ERROR_SCHEMA (REQ-SER-0001); no hand-written copy."
+  },
+  {
+   "finding": "F3",
+   "call": "duplicate",
+   "fix_bead": "-",
+   "reason": "Fixed by run-phase-m.76 F3: ErrorDocument Deserialize calls validation::validate (document.rs:29-33 at b6fea12); one validator per D76."
+  },
+  {
+   "finding": "F4",
+   "call": "duplicate",
+   "fix_bead": "-",
+   "reason": "Fixed by run-phase-m.77/.76: sc-error-py deserializes sc_error_http::ErrorDocument (lib.rs:54); valid_* helpers removed."
+  },
+  {
+   "finding": "F5",
+   "call": "duplicate",
+   "fix_bead": "-",
+   "reason": "Fixed on sc-error wave/phase-m-2: sc-error-py Cargo.toml has serde_json = \"1\" with no arbitrary_precision."
+  },
+  {
+   "finding": "F6",
+   "call": "duplicate",
+   "fix_bead": "-",
+   "reason": "Fixed by run-phase-m.80: server.rs:50/89 keeps the serde source via with_source, as failure_body does."
+  },
+  {
+   "finding": "F7",
+   "call": "duplicate",
+   "fix_bead": "-",
+   "reason": "Removed with F2 (83ddd77); the object fallback arm no longer exists."
+  },
+  {
+   "finding": "F8",
+   "call": "declined",
+   "fix_bead": "-",
+   "reason": "declined: D46/C1 makes sc-command own class descriptions, copied with an agreement test; same ruling as run-phase-m.82 F2. A shared table is a cross-repo owner decision."
+  },
+  {
+   "finding": "F9",
+   "call": "duplicate",
+   "fix_bead": "-",
+   "reason": "Fixed in wave 3 (run-phase-m.82 F1, 22801f1): spec.rs at wave/phase-m-3 7e7664d has no 4096 cap or cap()."
+  },
+  {
+   "finding": "F10",
+   "call": "duplicate",
+   "fix_bead": "-",
+   "reason": "Ruled in run-phase-m.78 F1 (94af949): report keeps its REQ-SEC-0003 signature, best-effort stderr with an explicit reason; report_exit added."
+  },
+  {
+   "finding": "F11",
+   "call": "declined",
+   "fix_bead": "-",
+   "reason": "declined: low confidence; json_text exists to keep D49 float spelling, and collapsing it needs a Value<->Field conversion sc-error does not provide (cross-repo API addition for ~25 lines). run-phase-m.76 F3 kept raw values for D76 lexical cases."
+  },
+  {
+   "finding": "F12",
+   "call": "fix",
+   "fix_bead": "run-phase-m.waves-wave_3.fixes_w1-envelope_vacuous",
+   "reason": "Still present at wave/phase-m-3 7e7664d envelope.rs:362-365. Vacuous assertion kept only to silence dead code; fix without #[allow] (lead refused suppression). P4, non-blocking, runl, budget -5."
+  }
+ ],
+ "overages": [
+  {
+   "crate": "sc-storage",
+   "plan_followed": "yes",
+   "over_designed": "no",
+   "wrong_layer": "no",
+   "missed_in_plan": "compat shim not planned",
+   "action": "approved under run-phase-m.23; removed in wave 2.1; limit not widened"
+  },
+  {
+   "crate": "sc-command",
+   "plan_followed": "yes",
+   "over_designed": "no",
+   "wrong_layer": "no",
+   "missed_in_plan": "yes: utoipa transforms in .54 estimate",
+   "action": "call (a) approved; limit not widened"
+  }
+ ],
+ "limit_changes": [],
+ "net_line_delta": 0,
+ "summary": "Wave-1 triage of phase m. Decider hex-arch-1; triage bead run-phase-m.waves-wave_1.wave_end-hexide_wave_triage. Frozen a4346fd (sc-error 02d2d76), base b9a2238. All 7 dev beads (.4-.10) closed. QA filed no findings (quality_wave_review: no reviewers).\n\nfinding|call|fix bead|reason\n---|---|---|---\nF1|duplicate|-|Fixed by run-phase-m.79 F4 (sc-error c1cd9c0): the package schema copy is gone; only crates/sc-error/schema/error-1.json remains at sc-error wave/phase-m-2 b6fea12.\nF2|duplicate|-|Fixed by run-phase-m.52/.54 (83ddd77): sc_error_schema.rs now parses sc_error::ERROR_SCHEMA (REQ-SER-0001); no hand-written copy.\nF3|duplicate|-|Fixed by run-phase-m.76 F3: ErrorDocument Deserialize calls validation::validate (document.rs:29-33 at b6fea12); one validator per D76.\nF4|duplicate|-|Fixed by run-phase-m.77/.76: sc-error-py deserializes sc_error_http::ErrorDocument (lib.rs:54); valid_* helpers removed.\nF5|duplicate|-|Fixed on sc-error wave/phase-m-2: sc-error-py Cargo.toml has serde_json = \"1\" with no arbitrary_precision.\nF6|duplicate|-|Fixed by run-phase-m.80: server.rs:50/89 keeps the serde source via with_source, as failure_body does.\nF7|duplicate|-|Removed with F2 (83ddd77); the object fallback arm no longer exists.\nF8|declined|-|declined: D46/C1 makes sc-command own class descriptions, copied with an agreement test; same ruling as run-phase-m.82 F2. A shared table is a cross-repo owner decision.\nF9|duplicate|-|Fixed in wave 3 (run-phase-m.82 F1, 22801f1): spec.rs at wave/phase-m-3 7e7664d has no 4096 cap or cap().\nF10|duplicate|-|Ruled in run-phase-m.78 F1 (94af949): report keeps its REQ-SEC-0003 signature, best-effort stderr with an explicit reason; report_exit added.\nF11|declined|-|declined: low confidence; json_text exists to keep D49 float spelling, and collapsing it needs a Value<->Field conversion sc-error does not provide (cross-repo API addition for ~25 lines). run-phase-m.76 F3 kept raw values for D76 lexical cases.\nF12|fix|run-phase-m.waves-wave_3.fixes_w1-envelope_vacuous|Still present at wave/phase-m-3 7e7664d envelope.rs:362-365. Vacuous assertion kept only to silence dead code; fix without #[allow] (lead refused suppression). P4, non-blocking, runl, budget -5.\n\nCounts: 12 findings, 1 fix, 9 duplicate (already fixed by the slice-review beads .52/.54/.76-.80/.82 before triage ran), 2 declined. The fix is in wave 3 (waves 1-2 frozen), related to this triage bead, and blocks wave 3's QA and hexide review beads. Overages: no new limit changes. Recorded in-wave: sc_storage compat shim 457/400 (approved .23, removed by run-phase-m.waves-wave_2.1); sc-command +72 vs -10 for .54 (call a, approved); sc-runtime 1254/1235 and desktop 217/180 are phase-j carryovers (run-fu3k). Not independently verified: scripts/check_crate_budgets.py fails at a4346fd with a JSONDecodeError from the line-count step, so the numbers above are the ones recorded on .25 and .54, not rerun.\n\nCritical evaluation: the aggressive review was accurate but ran after the slice reviews had already fixed 9 of 12 findings; the slice pass and the wave pass covered the same scope. The formula created run-phase-m.waves-wave_3.fixes_w1-wave_pr, which is not needed; I removed its edge and run-lead (assignee) should close it.",
+ "crates": [
+  {
+   "crate": "sc-storage",
+   "lines": 457,
+   "limit": 400
+  }
+ ],
+ "findings": [
+  {
+   "id": "F1",
+   "severity": "minor",
+   "location": "see .sc/hexide/wave-1/hexide_wave_review_1.json",
+   "summary": "Fixed by run-phase-m.79 F4 (sc-error c1cd9c0): the package schema copy is gone; only crates/sc-error/schema/error-1.json",
+   "net_line_delta": 0,
+   "outcome": "duplicate"
+  },
+  {
+   "id": "F2",
+   "severity": "minor",
+   "location": "see .sc/hexide/wave-1/hexide_wave_review_1.json",
+   "summary": "Fixed by run-phase-m.52/.54 (83ddd77): sc_error_schema.rs now parses sc_error::ERROR_SCHEMA (REQ-SER-0001); no hand-writ",
+   "net_line_delta": 0,
+   "outcome": "duplicate"
+  },
+  {
+   "id": "F3",
+   "severity": "minor",
+   "location": "see .sc/hexide/wave-1/hexide_wave_review_1.json",
+   "summary": "Fixed by run-phase-m.76 F3: ErrorDocument Deserialize calls validation::validate (document.rs:29-33 at b6fea12); one val",
+   "net_line_delta": 0,
+   "outcome": "duplicate"
+  },
+  {
+   "id": "F4",
+   "severity": "minor",
+   "location": "see .sc/hexide/wave-1/hexide_wave_review_1.json",
+   "summary": "Fixed by run-phase-m.77/.76: sc-error-py deserializes sc_error_http::ErrorDocument (lib.rs:54); valid_* helpers removed.",
+   "net_line_delta": 0,
+   "outcome": "duplicate"
+  },
+  {
+   "id": "F5",
+   "severity": "minor",
+   "location": "see .sc/hexide/wave-1/hexide_wave_review_1.json",
+   "summary": "Fixed on sc-error wave/phase-m-2: sc-error-py Cargo.toml has serde_json = \"1\" with no arbitrary_precision.",
+   "net_line_delta": 0,
+   "outcome": "duplicate"
+  },
+  {
+   "id": "F6",
+   "severity": "minor",
+   "location": "see .sc/hexide/wave-1/hexide_wave_review_1.json",
+   "summary": "Fixed by run-phase-m.80: server.rs:50/89 keeps the serde source via with_source, as failure_body does.",
+   "net_line_delta": 0,
+   "outcome": "duplicate"
+  },
+  {
+   "id": "F7",
+   "severity": "minor",
+   "location": "see .sc/hexide/wave-1/hexide_wave_review_1.json",
+   "summary": "Removed with F2 (83ddd77); the object fallback arm no longer exists.",
+   "net_line_delta": 0,
+   "outcome": "duplicate"
+  },
+  {
+   "id": "F8",
+   "severity": "minor",
+   "location": "see .sc/hexide/wave-1/hexide_wave_review_1.json",
+   "summary": "declined: D46/C1 makes sc-command own class descriptions, copied with an agreement test; same ruling as run-phase-m.82 F",
+   "net_line_delta": 0,
+   "outcome": "declined"
+  },
+  {
+   "id": "F9",
+   "severity": "minor",
+   "location": "see .sc/hexide/wave-1/hexide_wave_review_1.json",
+   "summary": "Fixed in wave 3 (run-phase-m.82 F1, 22801f1): spec.rs at wave/phase-m-3 7e7664d has no 4096 cap or cap().",
+   "net_line_delta": 0,
+   "outcome": "duplicate"
+  },
+  {
+   "id": "F10",
+   "severity": "minor",
+   "location": "see .sc/hexide/wave-1/hexide_wave_review_1.json",
+   "summary": "Ruled in run-phase-m.78 F1 (94af949): report keeps its REQ-SEC-0003 signature, best-effort stderr with an explicit reaso",
+   "net_line_delta": 0,
+   "outcome": "duplicate"
+  },
+  {
+   "id": "F11",
+   "severity": "minor",
+   "location": "see .sc/hexide/wave-1/hexide_wave_review_1.json",
+   "summary": "declined: low confidence; json_text exists to keep D49 float spelling, and collapsing it needs a Value<->Field conversio",
+   "net_line_delta": 0,
+   "outcome": "declined"
+  },
+  {
+   "id": "F12",
+   "severity": "minor",
+   "location": "see .sc/hexide/wave-1/hexide_wave_review_1.json",
+   "summary": "Still present at wave/phase-m-3 7e7664d envelope.rs:362-365. Vacuous assertion kept only to silence dead code; fix witho",
+   "net_line_delta": 0,
+   "outcome": "fix"
+  }
+ ]
+}

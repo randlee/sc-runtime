@@ -1,0 +1,57 @@
+{
+  "reviewer": "hexide-bd-reviewer-aggressive sc-error-ts",
+  "mode": "aggressive",
+  "scope": "packages/sc-error-ts",
+  "frozen_head": "34cb5b365290d15f14f3ce6de01484e1565631d1",
+  "crates": [
+    {
+      "crate": "packages/sc-error-ts",
+      "lines": 37,
+      "limit": 0
+    }
+  ],
+  "net_line_delta": -7,
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "nit",
+      "location": "packages/sc-error-ts/scripts/sync-schema.mjs:6",
+      "summary": "generate.mjs already writes schema/error-1.json from the same canonical file (outputs line 17). Two scripts own the same copy. Worse, check:gen runs sync:schema first, so generate --check compares the schema copy with a file it just copied, and that comparison can never fail.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F2",
+      "severity": "important",
+      "location": "packages/sc-error-ts/src/index.ts:9",
+      "summary": "The bare catch turns every exception into 'not an ScError'. That covers the intended stack overflow on a cyclic cause, but it also hides a broken generated validator or a TypeError. A real failure comes back looking like a normal answer.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F3",
+      "severity": "important",
+      "location": "packages/sc-error-ts/package.json:3",
+      "summary": "REQ-SET-0001 requires version `0.2.1` and the pack name `synaptic-canvas-sc-error-0.2.1.tgz`. The manifest says 0.2.2, so the record and the code disagree.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F4",
+      "severity": "question",
+      "location": "packages/sc-error-ts/package.json:10",
+      "summary": "The tarball ships schema/error-1.json, but no export, record or consumer refers to it. sc-runtime-ui at c4ad073 does not import the package. If nothing needs the file, the schema copy, prepack and the gitignore entry can all go. Kept as a question because no record says why the schema is shipped.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F5",
+      "severity": "nit",
+      "location": "packages/sc-error-ts/tsconfig.json:10",
+      "summary": "No source file imports JSON. The test reads the corpus with readFileSync, so this setting has nothing to serve.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    }
+  ],
+  "summary": "5 findings"
+}
