@@ -83,6 +83,21 @@ mod tests {
         assert_eq!(CATALOG.classes.len(), 4);
         assert!(ALL.contains(&WRITE_CONFLICT));
     }
+
+    #[test]
+    fn schema_mismatch_hint_matches_the_published_catalog() {
+        let expected = format!(
+            "- `{}` — {}",
+            SCHEMA_MISMATCH.wire(),
+            SCHEMA_MISMATCH.hint()
+        );
+        assert!(
+            include_str!("../../../docs/errors/sc-storage.md")
+                .lines()
+                .any(|line| line == expected),
+            "published schema mismatch hint must match the wire hint"
+        );
+    }
 }
 
 #[cfg(test)]
