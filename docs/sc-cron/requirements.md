@@ -34,7 +34,7 @@ sc-cron is an independent crate layered on sc-runtime (phase-g plan decision 5),
 ## REQ-CRON-0005: One error enum
 
 **Status:** Proposed  
-**Version:** 0.5.0
+**Version:** 0.6.0
 **Created:** 2026-10-25  
 **Last Updated:** 2026-12-27
 **Owner:** arch-ai  
@@ -47,7 +47,7 @@ declares with `sc_error::error_codes!`. It no longer wraps
 `Storage` variants and their `From` implementations are removed, and an
 `sc-invoke` or `sc-storage` error passes on as `sc_error::Error` through `?`.
 The remaining variants carry the same values as named fields: `InvalidCron`
-the cron expression, `NotFound` the schedule id, `LimitReached` the `limit`.
+the cron expression, `ScheduleNotFound` the schedule id, `LimitReached` the `limit`.
 
 Amended 2026-12-27 (decision D84): the `sc_error::error_codes!` invocation in
 `crates/sc-cron/src/codes.rs` declares these wire codes. `ARGUMENT` redeclares
@@ -57,6 +57,9 @@ sc-error's standard class under the same name; sc-cron declares no class named
 Amended 2026-12-27 (decision D89): `CRON.NOT_FOUND` uses class `NOT_FOUND`,
 the same wire name as sc-command's status-table entry, so it maps to HTTP 404;
 sc-cron declares no class named `SCHEDULE_MISSING`.
+
+Amended 2026-12-27 (decision D89 amendment): the variant `NotFound` is renamed
+`ScheduleNotFound`; the wire code `CRON.NOT_FOUND` and class `NOT_FOUND` are unchanged.
 
 | Wire code | Field | Class | Severity | Message | Hint |
 |---|---|---|---|---|---|
@@ -68,7 +71,7 @@ sc-cron declares no class named `SCHEDULE_MISSING`.
 
 - Each fallible public sc-cron method MUST return `Result<_, CronError>` or `Result<_, sc_error::Error>`.
 - `CronError` MUST be the enum that the `sc_error::error_codes!` invocation of sc-cron declares.
-- `CronError` MUST have exactly the variants `InvalidCron`, `NotFound` and `LimitReached`.
+- `CronError` MUST have exactly the variants `InvalidCron`, `ScheduleNotFound` and `LimitReached`.
 - An sc-cron method that receives an `sc-invoke` or `sc-storage` error MUST return it as `sc_error::Error` through `?`.
 
 ### Rationale
@@ -207,21 +210,23 @@ A schedule that cannot run is refused when it is added, not when it is due.
 ## REQ-CRON-0104: Every schedule can be listed, removed, enabled and disabled
 
 **Status:** Active
-**Version:** 0.1.0
+**Version:** 0.2.0
 **Created:** 2026-12-06
-**Last Updated:** 2026-12-06
+**Last Updated:** 2026-12-27
 **Owner:** arch-ai
 
 ### Requirement Statement
+
+Amended 2026-12-27 (decision D89 amendment): `NotFound` is renamed `ScheduleNotFound`.
 
 **MUST statements:**
 
 - `list` MUST return every schedule.
 - `list` MUST order the returned schedules by `name`.
 - `remove` MUST delete the schedule with the supplied id if it exists.
-- For an unknown id, `remove` MUST return `NotFound`.
+- For an unknown id, `remove` MUST return `ScheduleNotFound`.
 - `set_enabled` MUST set `enabled` on the schedule with the supplied id if it exists.
-- For an unknown id, `set_enabled` MUST return `NotFound`.
+- For an unknown id, `set_enabled` MUST return `ScheduleNotFound`.
 
 ### Rationale
 
