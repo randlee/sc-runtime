@@ -553,9 +553,9 @@ The app supplies a function that builds each run's environment (phase-h PRD sect
 ## REQ-CRON-0110: Runs are logged unless the app turns logging down
 
 **Status:** Active
-**Version:** 0.2.0
+**Version:** 0.3.0
 **Created:** 2026-12-06
-**Last Updated:** 2026-12-07
+**Last Updated:** 2026-12-27
 **Owner:** arch-ai
 
 ### Requirement Statement
@@ -564,7 +564,7 @@ The app supplies a function that builds each run's environment (phase-h PRD sect
 
 - At `LogLevel::All` with a log receiver supplied, sc-cron MUST emit exactly one log event for each run.
 - Each event emitted at `LogLevel::All` MUST contain the schedule id.
-- Each event emitted at `LogLevel::All` MUST contain the outcome kind.
+- Each event emitted at `LogLevel::All` MUST contain the outcome kind: the text `Ok` when the run succeeded, and otherwise the wire code of the run's `sc_error::Error` (`error.code().wire()`, for example `INVOKE.TIMED_OUT` or `CRON.INVALID_CRON`). Amended 2026-12-27 (decision D84).
 - Each event emitted at `LogLevel::All` MUST contain the run duration.
 - Each event emitted at `LogLevel::All` MUST contain the output lines returned by the hook.
 - At `LogLevel::Errors`, sc-cron MUST emit events only for failed runs.
@@ -593,6 +593,7 @@ Cron logs the lines a hook returns instead of storing them (REQ-CRON-0108). Logg
 - [ ] A recording receiver sees 1 event for one failure at `Errors`, and that event contains the run error.
 - [ ] At `All`, a run whose hook returns two lines produces an event that contains both lines.
 - [ ] A recording receiver sees 0 events at `Off`.
+- [ ] At `All`, a successful run produces an event whose outcome kind is `Ok`, and a failing run produces an event whose outcome kind is its error's wire code (`error.code().wire()`).
 - [ ] A daemon generated with its default configuration emits one cron run event for each run to its sc-observability log.
 
 ## REQ-CRON-0111: Shutdown cancels and joins within a bounded grace
