@@ -186,4 +186,4 @@ REQ-SEP-0001 said `serde_json` `>=1`, which admits an untested serde_json 2. The
 
 ## D86 — sc-runtime-desktop public codes (.87 F2)
 
-Same rule as D83 item 3: `sc_runtime_desktop::codes` stays public so consumers can match `DESKTOP.*` errors with `Error::is`; the root re-export `pub use codes::DesktopError` is dropped (no consumer). REQ-DSK-0002 is amended to state the public `codes` module.
+Same rule as D83 item 3: `sc_runtime_desktop::codes` stays public so consumers can match `DESKTOP.*` errors with `Error::is`; the root re-export `pub use codes::DesktopError` is dropped (no consumer). The two statements go in a new record REQ-DSK-0007 (REQ-DSK-0002 is at the four-statement limit); REQ-DSK-0002 only links to it.
