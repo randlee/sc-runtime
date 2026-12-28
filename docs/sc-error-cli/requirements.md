@@ -78,7 +78,8 @@ Amended 2026-12-27 (phase-m, architect decision D78): release target 0.2.2.
 ## REQ-SEC-0002: Exit code from a caller-supplied class-to-exit-code table
 
 **Status:** Active
-**Version:** 1.0.0
+**Version:** 1.1.0
+**Last Updated:** 2026-12-27
 
 ### Requirement Statement
 
@@ -91,12 +92,14 @@ class. The table is data the caller supplies. The crate's default table maps
 - The exit code for an `sc_error::Error` MUST be the exit code that the class-to-exit-code table gives for the error's class.
 - The default class-to-exit-code table MUST map the classes `ARGUMENT` and `USAGE` to exit code 2.
 - The exit code for an `sc_error::Error` whose class has no entry in the class-to-exit-code table MUST be 1.
+- The crate MUST export the public function `exit_code_for_class(class: &str, table: &ExitTable) -> u8`, which returns the exit code for a class name, for the generated CLI of REQ-RUN-0709.
 
 ### Rationale
 
 Owner words, ANC-010: "You can build a cli extension as well if it is a
 cleaner design." The defaults keep today's generated CLI exit codes: 2 for
 usage, 1 for failure. Success is exit code 0 and is not this crate's concern.
+Amended 2026-12-27 (decision D92): `exit_code_for_class` stays public because the generated CLI of REQ-RUN-0709 maps a class name it holds without an `sc_error::Error`.
 
 ### Success Criteria
 
@@ -105,6 +108,7 @@ usage, 1 for failure. Success is exit code 0 and is not this crate's concern.
 - [ ] A test supplies a table mapping a test class to 3 and asserts an error of that class maps to 3.
 - [ ] A test asserts the default table maps `ARGUMENT` and `USAGE` to 2.
 - [ ] A test asserts errors of class `IO`, `INTERNAL` and a class absent from the table map to 1.
+- [ ] A test calls `exit_code_for_class("USAGE", DEFAULT_EXIT)` and asserts 2, and with an absent class name asserts 1.
 
 ### Related Documents
 
@@ -117,7 +121,7 @@ usage, 1 for failure. Success is exit code 0 and is not this crate's concern.
 ## REQ-SEC-0003: stderr rendering as text or as the sc-error/1 document
 
 **Status:** Active
-**Version:** 1.2.0
+**Version:** 1.3.0
 **Last Updated:** 2026-12-27
 
 ### Requirement Statement
@@ -128,12 +132,13 @@ The caller selects text or JSON rendering. This rendering applies only to an arg
 
 - In text rendering, the crate MUST write to stderr the error message on the first line, followed by each hint of the error on its own line.
 - In JSON rendering, the crate MUST write to stderr the string `Error::to_json` returns for the error, on one line.
+- The crate MUST export the public function `write_text_parts(out: &mut dyn Write, message: &str, hints: impl IntoIterator<Item = impl AsRef<str>>) -> io::Result<()>`, which writes the text rendering from a message and hints, for the generated CLI of REQ-RUN-0709.
 
 ### Rationale
 
 Owner words, ANC-010: "You can build a cli extension as well if it is a
 cleaner design." One stderr rendering shared by every CLI replaces a
-per-CLI renderer. Amended 2026-12-27 (decision D29): the bare document on stderr is limited to errors outside an operation. Amended 2026-12-27 (decision D39): a transport failure while running a chosen operation is an operation failure, so the bare stderr document is limited to argument errors and errors before an operation is chosen.
+per-CLI renderer. Amended 2026-12-27 (decision D29): the bare document on stderr is limited to errors outside an operation. Amended 2026-12-27 (decision D39): a transport failure while running a chosen operation is an operation failure, so the bare stderr document is limited to argument errors and errors before an operation is chosen. Amended 2026-12-27 (decision D92): `write_text_parts` stays public because the generated CLI of REQ-RUN-0709 renders a message and hints it holds without an `sc_error::Error`.
 
 ### Success Criteria
 
@@ -141,6 +146,7 @@ per-CLI renderer. Amended 2026-12-27 (decision D29): the bare document on stderr
 
 - [ ] A test renders an error with two hints as text and asserts the output is three lines: the message, then the two hints in order.
 - [ ] A test renders an error as JSON and asserts the output is one line equal to `Error::to_json` of that error.
+- [ ] A test calls `write_text_parts` with a message and two hints and asserts the output is three lines: the message, then the two hints in order.
 
 ### Related Documents
 
