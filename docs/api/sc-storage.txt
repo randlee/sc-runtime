@@ -198,6 +198,7 @@ pub fn sc_storage::Query::order(self, &str, sc_storage::Dir) -> Self
 pub fn sc_storage::Query::ordering(&self) -> &[(alloc::string::String, sc_storage::Dir)]
 pub fn sc_storage::Query::page(&self) -> (core::option::Option<u64>, u64)
 pub fn sc_storage::Query::validate<T: sc_storage::StorageRow>(&self) -> core::result::Result<(), sc_error::error::Error>
+pub const sc_storage::MAX_CONFLICT_ATTEMPTS: usize
 pub trait sc_storage::Reader<T: sc_storage::StorageRow>: core::marker::Send + core::marker::Sync
 pub fn sc_storage::Reader::count<'life0, 'life1, 'async_trait>(&'life0 self, &'life1 sc_storage::Filter) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<u64, sc_error::error::Error>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait
 pub fn sc_storage::Reader::get<'life0, 'life1, 'async_trait>(&'life0 self, &'life1 [sc_storage::StorageValue]) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<core::option::Option<T>, sc_error::error::Error>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait

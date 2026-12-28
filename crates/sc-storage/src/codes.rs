@@ -29,7 +29,7 @@ sc_error::error_codes! {
            "Retry the whole operation.";
     SCHEMA_MISMATCH(detail) wire "STO.SCHEMA_MISMATCH"
         => INTERNAL, Error, "schema mismatch: {detail}",
-           "Apply the expected schema before retrying.";
+           "Report the failure with its cause.";
     INVALID(detail) wire "STO.INVALID"
         => INVALID_INPUT, Error, "{detail}",
            "Correct the row description or input before retrying.";
