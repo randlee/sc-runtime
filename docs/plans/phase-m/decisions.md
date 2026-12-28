@@ -195,3 +195,7 @@ Same rule as D83 item 3: `sc_runtime_desktop::codes` stays public so consumers c
 3. F4: SCRIPT.SOURCE takes sc-error's standard class `IO` (redeclared), not UNAVAILABLE.
 4. F3: a new code SCRIPT.INVALID_INPUT, standard class `ARGUMENT`, for caller and configuration errors: input not a JSON object, endpoint of the wrong kind, thread count over the limit. SCRIPT.FAILED (INTERNAL) keeps the script's own failures: exception raised, non-JSON output, NUL byte in source, thread spawn failure; its "used when" is widened to say so.
 5. F8: REQ-SCR-0014 states that a Monty call in flight when `shutdown()` is called ends with INVOKE.CANCELLED, and calls made after it with SCRIPT.SHUT_DOWN. README says the same.
+
+## D88 — sc-command status table maps ARGUMENT to 400 (.86, run-lead approved scope)
+
+D84 moves sc-cron to the standard `ARGUMENT` class (and D87 adds SCRIPT.INVALID_INPUT with `ARGUMENT`), so without a row those errors would get 500 over HTTP. The sc-command class-to-status table gains `ARGUMENT` → 400; `INVALID_INPUT` → 400 stays for crates that still declare it. REQ-CMD-0022 is amended to six entries.
