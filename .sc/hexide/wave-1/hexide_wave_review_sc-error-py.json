@@ -1,0 +1,57 @@
+{
+  "reviewer": "hexide-bd-reviewer-aggressive sc-error-py",
+  "mode": "aggressive",
+  "scope": "crates/sc-error-py",
+  "frozen_head": "34cb5b365290d15f14f3ce6de01484e1565631d1",
+  "crates": [
+    {
+      "crate": "crates/sc-error-py",
+      "lines": 81,
+      "limit": 0
+    }
+  ],
+  "net_line_delta": -9,
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "nit",
+      "location": "crates/sc-error-py/src/lib.rs:57",
+      "summary": "After calling sc_error_http::validate_document, parse() writes a second hand-rolled sc-error/1 field decoder (map of RawValue plus a per-key string closure). sc-error-http already exports ErrorDocument, whose Deserialize runs the same validator and returns typed code/class/severity/message/hints. D76 asks for one validator in sc-error-http. A second decoder in the binding is a duplicated adapter decode in a surface crate.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F2",
+      "severity": "important",
+      "location": "crates/sc-error-py/src/lib.rs:54",
+      "summary": "validate_document returns a typed argument Error that names the invalid part of the document. parse() throws it away (is_err -> None), and from_json puts a fixed generic error in its place: Error::argument(\"text\", \"an sc-error/1 document\", \"invalid document\"). The Python caller loses the diagnostic the validator already produced. Errors-as-values means passing that value through, not hiding it behind Option.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F3",
+      "severity": "important",
+      "location": "crates/sc-error-py/Cargo.toml:26",
+      "summary": "This requirement has no upper bound, so it would accept a breaking serde_json 2.x. Every other crate in the workspace pins \"1\" (sc-error, sc-error-http). The code uses serde_json::value::RawValue, and sc-error-py does not enable the raw_value feature itself; it builds only because sc-error-http enables that feature through Cargo feature unification.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F4",
+      "severity": "nit",
+      "location": "crates/sc-error-py/src/lib.rs:9",
+      "summary": "code, class, severity, message and hints are pub Rust fields. They are also copied into the private json field, and to_json returns that field. A Rust caller can build or mutate an ScError (it is Clone, and the fields are pub) whose fields disagree with to_json(), which breaks the docstring 'Equals sc_error::Error::to_json'. The only consumer (sc-runtime crates/sc-config-py/src/lib.rs:68) builds it only through From<&sc_error::Error>.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F5",
+      "severity": "question",
+      "location": "crates/sc-error-py/src/lib.rs:26",
+      "summary": "Every read of .details imports the Python json module and parses the whole document, causes included, to pull out one key. It is correct and small. The question is whether a record requires a lazy re-parse rather than storing details as JSON text and parsing only that.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    }
+  ],
+  "summary": "5 findings"
+}

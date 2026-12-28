@@ -1,0 +1,57 @@
+{
+  "reviewer": "hexide-bd-reviewer-aggressive sc-invoke",
+  "mode": "aggressive",
+  "scope": "crates/sc-invoke",
+  "frozen_head": "c4ad07388e87c11084207375d74222f4acf7f13e",
+  "crates": [
+    {
+      "crate": "crates/sc-invoke",
+      "lines": 514,
+      "limit": 630
+    }
+  ],
+  "net_line_delta": -25,
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "nit",
+      "location": "crates/sc-invoke/src/spec.rs:128",
+      "summary": "The REQ-INV-0011 message bound is applied by hand at each construction site: spec.rs lines 25, 128, 129, 134, 135 and 151, plus five wrappers in monty-invoke/src/lib.rs:134-146. Sites that skip it stay unbounded (spec.rs:145 and :162 bad_output). The rule has no single owner, so every new code or Invoker implementation must remember to apply it.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F2",
+      "severity": "nit",
+      "location": "crates/sc-invoke/src/codes.rs:5",
+      "summary": "The same class table, word for word, is copied into sc-command, sc-transport, sc-runtime/router.rs, sc-storage, sc-config and sc-invoke. Six copies of one contract can drift, and the class meanings belong to the error contract owner (sc-error). sc-error's standard.rs ships a different class set (INTERNAL, ARGUMENT, IO, USAGE).",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F3",
+      "severity": "important",
+      "location": "crates/sc-invoke/Cargo.toml:15",
+      "summary": "The published crate accepts any future sc-error, including breaking majors (1.x). InvokeError, the codes and Invoker's return type are sc_error types in sc-invoke's public API, so a breaking sc-error release would break consumers that resolve it. The [patch.crates-io] git override is approved, but it does not bound this requirement for consumers outside the workspace. The same text appears in 14 crates.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F4",
+      "severity": "question",
+      "location": "crates/sc-invoke/src/process.rs:147",
+      "summary": "Write and shutdown errors on the child's stdin are dropped. A broken pipe from a child that exits without reading is expected. Other I/O failures go unreported, though: the job can succeed on partial input with no error value.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F5",
+      "severity": "question",
+      "location": "crates/sc-invoke/src/spec.rs:58",
+      "summary": "The Supervisor trait, ProcessSupervisor and the execute/execute_with split (lines 58-88, about 22 production lines) exist only so one unit test can record the arguments it forwards. The deterministic-test rule in the global CLAUDE.md may justify the seam. No record names it.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    }
+  ],
+  "summary": "5 findings"
+}

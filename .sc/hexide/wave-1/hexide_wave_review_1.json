@@ -1,0 +1,107 @@
+{
+  "reviewer": "hexide-bd-reviewer-aggressive 1",
+  "mode": "aggressive",
+  "scope": "crates/sc-command; crates/sc-invoke; crates/sc-storage; sc-error:crates/sc-error-http; sc-error:crates/sc-error-cli; sc-error:crates/sc-error-py; sc-error:packages/sc-error-ts",
+  "frozen_head": "sc-runtime a4346fd96396e797e48234af686bcd09623ef3c2 (base b9a2238b8e77ed3ab786cadb5660ff7a5e208ceb); sc-error 02d2d7699e1e30765f637e59fa025d15f7038f7b (base origin/develop)",
+  "crates": [],
+  "net_line_delta": -172,
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "important",
+      "location": "sc-error:packages/sc-error-ts/schema/error-1.json:1",
+      "summary": "The sc-error/1 wire schema is committed twice. The TS guard test validates against the package copy, the Rust/Python tests against the crate copy, so the two can drift with every suite still green.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F2",
+      "severity": "important",
+      "location": "crates/sc-command/src/sc_error_schema.rs:28",
+      "summary": "This is a third, hand-written copy of the sc-error/1 schema, and it already differs from error-1.json: the cause alternative is closed instead of using 'not'. The only check is a test against this file's own required list (envelope.rs tests::schema_required_lists_match_decoder_keys), not against the canonical schema.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F3",
+      "severity": "important",
+      "location": "sc-error:crates/sc-error-http/src/document.rs:7",
+      "summary": "Deserialize accepts any schema string, any severity and any code shape. sc_command::Envelope decodes its error through this type, so an envelope carrying {\"schema\":\"bogus\",\"severity\":\"fatal\"} decodes as a valid failure. Meanwhile sc-error-py (valid_document) and sc-error-ts (isScError) each enforce the rules separately. The sc-command and sc-error-http tests contain no negative case for this.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F4",
+      "severity": "nit",
+      "location": "sc-error:crates/sc-error-py/src/lib.rs:64",
+      "summary": "This is a hand-written copy of the schema validation (see F3). parse() then re-reads each field with ? guards that valid_document already guarantees ('code: doc[\"code\"].as_str()?.to_owned()').",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F5",
+      "severity": "important",
+      "location": "sc-error:crates/sc-error-py/Cargo.toml:25",
+      "summary": "A library that enables serde_json/arbitrary_precision turns it on for every crate in the consumer's graph, sc-runtime included (sc-script python, the template). That changes how Number behaves and is known to break #[serde(untagged)] and #[serde(flatten)] numeric deserialization in unrelated crates. No record in docs/requirements.md (REQ-SEP-*) asks for it.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F6",
+      "severity": "important",
+      "location": "crates/sc-command/src/server.rs:44",
+      "summary": "The MCP edge discards the serde error. Before this diff it carried \"cause\": error.to_string(), and the HTTP edge (failure_body) still attaches it through with_source, so the two surfaces now report the same failure differently. The message literal also duplicates, with different words, the declared message for ENVELOPE_SERIALIZATION in codes.rs. unwrap_or(Null) guards a conversion that cannot fail for this struct.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F7",
+      "severity": "nit",
+      "location": "crates/sc-command/src/sc_error_schema.rs:43",
+      "summary": "json!({...}) of an object literal is always an Object, so the fallback arm can't run. If it ever did, it would silently publish an empty schema.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F8",
+      "severity": "nit",
+      "location": "crates/sc-command/src/codes.rs:4",
+      "summary": "The same class rows (INVALID_INPUT, CONFLICT, UNAVAILABLE, INTERNAL), with identical description text, are declared again in crates/sc-invoke/src/codes.rs:4-9 and crates/sc-storage/src/codes.rs:7-12. Each crate defines its own distinct Class constants for what is one taxonomy, and sc-command's STATUS table (server.rs:211) matches classes by name string.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F9",
+      "severity": "nit",
+      "location": "crates/sc-invoke/src/spec.rs:24",
+      "summary": "The magic number 4096 and the prefix-length arithmetic (\"invalid job spec: \".len(), \"the process could not be started: \".len()) repeat each message template from codes.rs by hand, so editing a template there silently breaks the cap. No sc-invoke record names a 4096-byte message limit; if sc-error enforces a message length, this is duplicated.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F10",
+      "severity": "question",
+      "location": "sc-error:crates/sc-error-cli/src/lib.rs:67",
+      "summary": "The public entry point named by REQ-SEC-0003 and REQ-RUN-0709 has no test. It discards stderr write errors with let _ (failure hidden). Its parts (write_json, write_text, exit_code) are tested.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F11",
+      "severity": "question",
+      "location": "sc-error:crates/sc-error-http/src/document.rs:124",
+      "summary": "This hand-written JSON serializer duplicates serde_json output only to match sc-error's float spelling and escaping (D49). If sc-error exposed Field from or to serde_json Value, or ErrorDocument converted back into a Field::Object, json_text, field_value and object would collapse into a single Field::to_json call.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F12",
+      "severity": "nit",
+      "location": "crates/sc-command/src/envelope.rs:317",
+      "summary": "These lines assert nothing about the code under test. They exist only to silence dead-code warnings on the test fixtures, which amounts to lint suppression through code. This code predates the diff, which edited the surrounding module.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    }
+  ],
+  "summary": "12 findings"
+}
