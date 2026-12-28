@@ -205,3 +205,10 @@ D84 moves sc-cron to the standard `ARGUMENT` class (and D87 adds SCRIPT.INVALID_
 sc-command's status table must not name one crate's private classes. sc-cron declares `NOT_FOUND = ...` (same wire name as sc-command's table entry, so it maps to 404) in place of `SCHEDULE_MISSING`; `CONFLICT` already matches the table (409). REQ-CRON-0005's table changes CRON.NOT_FOUND's class to NOT_FOUND; REQ-CMD-0022 stays at six entries, with no SCHEDULE_MISSING row.
 
 D89 amendment (run-phase-m.91): `error_codes!` forbids a class and a code with the same identifier. The sc-cron code is renamed `SCHEDULE_NOT_FOUND(id: i64) wire "CRON.NOT_FOUND"` (Rust items `codes::SCHEDULE_NOT_FOUND`, `codes::schedule_not_found`, `CronError::ScheduleNotFound`); the wire code `CRON.NOT_FOUND` is unchanged, and the class stays `NOT_FOUND`. sc-cron's codes module is new in phase m and unpublished, so no released API breaks. REQ-CRON-0005 names the Rust identifier only if it already does.
+
+## D90 — template store errors (.94 F3/F4/F5/F8)
+
+1. F3: the code follows D55: the rows are `RowNotFound`, `StoreConflict` and `Membership` (wire codes unchanged). No record change.
+2. F4: store operations propagate sc-storage's `STO.*` errors unchanged (classify with `sc_storage::StorageError::of`, or by class with `Error::class_is`). `StoreUnavailable` / `STORE.UNAVAILABLE` and `StoreError::is_retryable` are deleted. REQ-RUN-0308 and ADR-RUN-0301 point 2 are amended to say so and drop `StoreUnavailable` from the code list.
+3. F5: connect and migrate errors carry the driver's text with URL credentials redacted and attach no source, because the driver error can contain the connection URL. REQ-RUN-0308 and ADR-RUN-0301 replace "the driver error is the source" with this.
+4. F8: ADR-RUN-0307 (docs/architecture.md:2717) names `StoreError` (declared with `sc_error::error_codes!`) in place of `StoreCode`.
