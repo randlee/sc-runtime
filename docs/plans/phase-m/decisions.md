@@ -168,3 +168,14 @@ fenix@atm-dev reviewed sc-error wave/phase-m-2 @ f491c54: no blocking gaps for a
 ## D82 — sc-error-py serde_json requirement is caret "1" (run-phase-m.77 F3)
 
 REQ-SEP-0001 said `serde_json` `>=1`, which admits an untested serde_json 2. The hexide finding (F3) is right: declare `serde_json = "1"` (caret, major-capped), as pyo3 stays caret under D79. REQ-SEP-0001 is amended to the requirement `1` (`^1`). F4 (private Rust fields, Python getters kept) needs no record change.
+
+## D83 — wave-2 record findings (.84 F1, .85 F3/F4)
+
+1. .85 F3 (REQ-SET-0001 at 0.2.1): already amended to 0.2.2 under D78 (61838ab, PR #560); sc-error copy synced in randlee/sc-error#7. No new work.
+2. .85 F4: `docs/framework-charter.md` "Actionable errors" row names the removed `OpError` and transport `ErrorCode`. Updated to `sc_error::Error` codes declared with `error_codes!` and the sc-error/1 document (charter is not a REQ/NFR/ADR record).
+3. .84 F1: `sc_runtime::codes` stays public: consumers need its code constants to match errors with `Error::is` (REQ-SER-0002). The facade record (docs/sc-runtime/requirements.md, success criterion 2 and the public-surface table) is amended to list `codes` as the generated code-constant module.
+
+## D84 — sc-cron codes and outcome kind (.86 F4/F5)
+
+1. F4: sc-cron's `INVALID_INPUT` class duplicates sc-error's standard `ARGUMENT`; redeclare `ARGUMENT` (same wire name, so it equals the standard class) instead. `SCHEDULE_MISSING` and `CONFLICT` stay crate classes. REQ-CRON-0005 gains the wire-code table: CRON.INVALID_CRON → ARGUMENT, CRON.NOT_FOUND → SCHEDULE_MISSING, CRON.LIMIT_REACHED → CONFLICT, with their hints.
+2. F5: REQ-CRON-0110 requires the "outcome kind" in each All-level event but does not fix its spelling. Approved: log `error.code().wire()` for every error and delete the hand-written variant table.
