@@ -5,7 +5,7 @@
 - `STO.CLOSED` — Reopen the store.
 - `STO.UNAVAILABLE` — The storage service is unavailable.
 - `STO.CONFLICT` — A concurrent write conflicted with this operation.
-- `STO.SCHEMA_MISMATCH` — Check the database schema against the row definition.
+- `STO.SCHEMA_MISMATCH` — Report the failure with its cause.
 - `STO.INVALID` — Correct the input or row description.
 - `STO.OTHER` — Inspect the underlying cause.
 
