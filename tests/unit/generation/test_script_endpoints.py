@@ -253,6 +253,10 @@ class ScriptEndpointGenerationTests(unittest.TestCase):
                 "--",
                 "--if-missing",
             )
+            self.assertEqual(
+                {path.name for path in (root / "api").glob("*.json")},
+                {"openapi.json", "mcp-tools.json"},
+            )
             snapshots = {
                 path: path.read_bytes() for path in (root / "api").glob("*.json")
             }
