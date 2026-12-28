@@ -1,0 +1,49 @@
+{
+  "reviewer": "hexide-bd-reviewer-aggressive sc-error-http",
+  "mode": "aggressive",
+  "scope": "crates/sc-error-http",
+  "frozen_head": "34cb5b365290d15f14f3ce6de01484e1565631d1",
+  "crates": [
+    {
+      "crate": "crates/sc-error-http",
+      "lines": 340,
+      "limit": 1000
+    }
+  ],
+  "net_line_delta": -70,
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "nit",
+      "location": "crates/sc-error-http/src/document.rs:164",
+      "summary": "ErrorDocument::from re-walks the source chain and re-encodes io/other causes and details (causes, field_value, object) although Error::fields() at crates/sc-error/src/error.rs:335-358 and Error::to_json() at :399 already produce the same ordered sc-error/1 document. Two encoders of one wire shape can drift.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F2",
+      "severity": "important",
+      "location": "crates/sc-error-http/src/lib.rs:41",
+      "summary": "StatusTable rows are bare u16, so an invalid table entry (e.g. 1000) is silently rewritten to 500 at response time instead of being impossible or reported. Consumer sc-command repeats the same guard (rv-rt crates/sc-command/src/server.rs:79 fn status_code(code: u16) -> StatusCode).",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F3",
+      "severity": "nit",
+      "location": "crates/sc-error-http/src/document.rs:64",
+      "summary": "The visitor re-serializes every entry into a new JSON string, validates it (a full parse inside validate_document), then parses it again into a Map and again per field via take(): three parses and a hand-built object text for one document.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F4",
+      "severity": "question",
+      "location": "crates/sc-error-http/src/lib.rs:33",
+      "summary": "Public one-line wrapper over status_for_class; the only consumer (sc-command) calls status_for_class. Used internally by response(). Is a public export required by a record?",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    }
+  ],
+  "summary": "4 findings"
+}

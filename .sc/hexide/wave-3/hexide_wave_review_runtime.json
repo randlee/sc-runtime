@@ -1,0 +1,67 @@
+{
+  "reviewer": "hexide-bd-reviewer-aggressive runtime",
+  "mode": "aggressive",
+  "scope": "git diff origin/wave/phase-m-2 ab99fa4 -- crates/sc-runtime crates/sc-runtime-desktop crates/sc-storage docs/api docs/upgrade scripts/benchmark",
+  "frozen_head": "ab99fa4af32e5c93b1fb4f007640cc777ada3119",
+  "crates": [],
+  "net_line_delta": -7,
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "important",
+      "location": "docs/upgrade/0.9.0.md:228",
+      "summary": "docs/api/sc-cron.txt in this same diff renames the variant to `CronError::ScheduleNotFound { id }` and the constructor to `schedule_not_found`, and `NOT_FOUND` is now a Class, not a Code. The upgrade guide tells consumers to match a variant that does not exist. responses.rs checks only the JSON examples, so nothing catches the table.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F2",
+      "severity": "important",
+      "location": "crates/sc-storage/src/codes.rs:32",
+      "summary": "This changes the public hint for STO.SCHEMA_MISMATCH, which is part of the sc-error/1 wire document. docs/errors/sc-storage.md:8 still says `STO.SCHEMA_MISMATCH` — Check the database schema against the row definition. docs/errors/catalog.rs compares codes only, so the doc and the hint drift without any test failing. The change appears nowhere in docs/upgrade/0.9.0.md.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F3",
+      "severity": "question",
+      "location": "crates/sc-runtime-desktop/src/lib.rs:8",
+      "summary": "This removes the crate-root re-export `sc_runtime_desktop::DesktopError`, a breaking change for consumers. The upgrade table names only the `codes::` path and does not say the root path is gone. sc-storage and sc-cron keep both root and codes paths (pub use codes::StorageError; sc_cron::CronError), so desktop is now the odd one out.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F4",
+      "severity": "question",
+      "location": "docs/api/sc-storage.txt:208",
+      "summary": "This is a new public constant, but the upgrade guide's sc-storage row says 'Replace retry(&mut budget) with your own bounded retry policy ... Only write conflicts and timeouts qualify'. Meanwhile the public `retry_conflict` helper and MAX_CONFLICT_ATTEMPTS retry write conflicts only, never timeouts. Consumers get two different retry stories. REQ-STO-0112 asks the adapter to document its limit; whether a shared crate constant is the requirement-backed owner is not stated.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F5",
+      "severity": "nit",
+      "location": "crates/sc-runtime/src/error.rs:8",
+      "summary": "The wave removed the wrappers lock_held, serve_failed and from_transport in favour of calling `codes::x().with_source(..)` directly. These one-line pass-through wrappers do the same and are left behind, so runtime errors are now built two ways (builder.rs:156 calls codes directly; builder.rs:338 and testing.rs:74 go through the wrappers).",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F6",
+      "severity": "nit",
+      "location": "crates/sc-runtime/src/builder.rs:156",
+      "summary": "serve() at line 165 defines the same closure: `let bind_error = |err| crate::codes::bind_failed().with_source(err);`. The bind mapping is written twice in one file.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F7",
+      "severity": "question",
+      "location": "crates/sc-runtime-desktop/src/bridge.rs:56",
+      "summary": "The old code set the request timeout for the self-hosted path in daemon_client; it now relies on Self::new to apply `with_request_timeout(daemon_request_timeout())` on every path. Behaviour looks unchanged, but I found no test asserting that the request timeout is set on all three construction paths (attached, hosted, lost race). An unbounded wait is a hardening concern.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    }
+  ],
+  "summary": "7 findings"
+}

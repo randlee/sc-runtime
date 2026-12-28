@@ -1,0 +1,49 @@
+{
+  "reviewer": "hexide-bd-reviewer-aggressive sc-command",
+  "mode": "aggressive",
+  "scope": "crates/sc-command",
+  "frozen_head": "c4ad07388e87c11084207375d74222f4acf7f13e",
+  "crates": [
+    {
+      "crate": "crates/sc-command",
+      "lines": 940,
+      "limit": 0
+    }
+  ],
+  "net_line_delta": -20,
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "nit",
+      "location": "crates/sc-command/src/server.rs:95",
+      "summary": "Serializing Envelope<()>::failure(ErrorDocument) to a Vec cannot fail: every field is a String, Vec<String> or serde_json Value, with no map keys that are not strings and no I/O. The fallback guards a failure that serde_json already rules out. Its constant (constants.rs:16) also writes the ENVELOPE.SERIALIZATION message and hint out by hand a second time, next to codes.rs:17-19. A test exists only to keep the two copies in step.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F2",
+      "severity": "important",
+      "location": "crates/sc-command/src/server.rs:52",
+      "summary": "If the conversion fails, the McpError silently loses its sc-error/1 data and carries null. The failure is hidden instead of returned. Under F1's reasoning the conversion cannot fail, so the guard is dead weight either way.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F3",
+      "severity": "question",
+      "location": "crates/sc-command/src/envelope.rs:283",
+      "summary": "A schema that fails to convert is turned into a null-typed placeholder carrying a description. The published OpenAPI document then degrades silently instead of reporting the failure. Only the test all_handwritten_openapi_wire_schemas_convert_without_fallback catches it. This is the same situation as X6 (an infallible utoipa trait over compile-time JSON), but X6 does not cover this site.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F4",
+      "severity": "nit",
+      "location": "crates/sc-command/src/server.rs:113",
+      "summary": "This test sits at module level without a #[cfg(test)] module, unlike the test just above it (line 98). A line counter that excludes cfg(test) blocks may count these 13 lines as production. The test also restates the STATUS table row for row.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    }
+  ],
+  "summary": "4 findings"
+}

@@ -1,0 +1,46 @@
+{
+ "reviewer": "quality-mgr run-qa",
+ "mode": "quality",
+ "scope": [
+  "phase-m",
+  "wave-2"
+ ],
+ "frozen_head": "7ecd271384b2270a8f3289f5d11d4d8905b1e07f",
+ "crates": [],
+ "findings": [
+  {
+   "id": "run-phase-m.95",
+   "severity": "blocking",
+   "location": "crates/daemon/src/composition.rs:508",
+   "summary": "generated daemon crates fail to compile against new RuntimeError",
+   "net_line_delta": 15,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-m.96",
+   "severity": "important",
+   "location": "template/ui/src/WidgetForm.vue:20",
+   "summary": "unrendered Liquid braces in generated output",
+   "net_line_delta": 3,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-m.97",
+   "severity": "minor",
+   "location": "boundaries:1",
+   "summary": "boundary facade missing export codes",
+   "net_line_delta": 1,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-m.98",
+   "severity": "minor",
+   "location": "tests/unit/ci/test_sc_config_py_wheel_recipe.py:1",
+   "summary": "wheel recipe binding function/feature assertion fails",
+   "net_line_delta": 2,
+   "outcome": "open"
+  }
+ ],
+ "net_line_delta": 21,
+ "summary": "FAIL at 7ecd271: just lint 0; just test 5 (generation step 15 failures, 4 errors). Wave-3 head ab99fa4 may already fix some; re-check there."
+}

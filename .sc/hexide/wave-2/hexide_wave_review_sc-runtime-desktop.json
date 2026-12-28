@@ -1,0 +1,65 @@
+{
+  "reviewer": "hexide-bd-reviewer-aggressive sc-runtime-desktop",
+  "mode": "aggressive",
+  "scope": "git diff origin/wave/phase-m-1 7ecd271 -- crates/sc-runtime-desktop docs/sc-runtime-desktop scripts/benchmark",
+  "frozen_head": "7ecd271384b2270a8f3289f5d11d4d8905b1e07f",
+  "crates": [
+    {
+      "crate": "crates/sc-runtime-desktop",
+      "lines": 0,
+      "limit": 0
+    }
+  ],
+  "net_line_delta": -8,
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "nit",
+      "location": "crates/sc-runtime-desktop/src/bridge.rs:167",
+      "summary": "Before this wave the wrapper hid the private compatibility_codes module. Now it only forwards to the public generated constructor, so the same code has two names.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F2",
+      "severity": "important",
+      "location": "crates/sc-runtime-desktop/src/lib.rs:5",
+      "summary": "The crate's public API gains the codes module (HOST_FAILED, OUTCOME_UNKNOWN, UNAVAILABLE, ALL and the constructors) and the DesktopError enum. docs/sc-runtime-desktop/requirements.md names the wire codes but no record states that these Rust items are public or what they guarantee. Only errors.md, which is not a record, describes them. Nothing outside the crate uses DesktopError, so no consumer or record calls for the re-export.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F3",
+      "severity": "question",
+      "location": "crates/sc-runtime-desktop/src/bridge.rs:176",
+      "summary": "errors.md says DESKTOP.HOST_FAILED covers a host panic, a stop before binding and a missed shutdown deadline. The diff adds a test only for the constructor (codes.rs host_failure_has_a_typed_code_and_recovery_hint). No new test drives the bridge down the deadline or panic paths and checks the code it returns. I did not check whether existing tests outside the diff cover those paths.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F4",
+      "severity": "nit",
+      "location": "scripts/benchmark/hook/harness/src/main.rs:2",
+      "summary": "Two aliases name the same type. They keep the old names of the separate error types, which no longer exist, and so suggest a difference that isn't there.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F5",
+      "severity": "nit",
+      "location": "scripts/benchmark/sqlite/runtime/src/main.rs:49",
+      "summary": "The message overwrite copies the code and the hint into the text, although each also travels as a structured field (adapter_code, hint). The benchmark's error text is reformatted by hand instead of left to the structured fields.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F6",
+      "severity": "nit",
+      "location": "scripts/benchmark/hook/harness/Cargo.toml:25",
+      "summary": "The harness never names sc-error-http directly. The patch entry is needed only if a path dependency pulls in sc-error-http from crates.io. The lock does contain one sc-error-http package, so the entry may be load-bearing. The sqlite benchmark has no such entry.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    }
+  ],
+  "summary": "6 findings"
+}

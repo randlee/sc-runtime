@@ -1,0 +1,41 @@
+{
+  "reviewer": "hexide-bd-reviewer-aggressive sc-storage",
+  "mode": "aggressive",
+  "scope": "crates/sc-storage",
+  "frozen_head": "c4ad07388e87c11084207375d74222f4acf7f13e",
+  "crates": [
+    {
+      "crate": "crates/sc-storage",
+      "lines": 478,
+      "limit": 400
+    }
+  ],
+  "net_line_delta": -0,
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "nit",
+      "location": "sc-lint.toml:160",
+      "summary": "Four line-count exclusions (lines 160-163: async_impl/conformance.rs, async_impl/conformance/concurrency.rs, async_impl/conformance/transaction.rs, blocking/conformance.rs) name files that don't exist at c4ad073. The real files are async/ and sync/, and lines 148-149 already exclude them. Stale exclusions widen what the budget gate exempts with no requirement behind them, so a file added later at those paths would skip the production count without notice.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F2",
+      "severity": "nit",
+      "location": "crates/sc-storage/src/lib.rs:17",
+      "summary": "The retry bound shared by both adapters (sc-runtime-db-sqlx adapter.rs:69 and sc-runtime-db-sqlite ports/body.rs:121) is a bare literal inside the function. The Transactional docs (async/mod.rs and sync/mod.rs) say the adapter's documented attempt bound, but no named, exported value documents it, so adapters and consumers can't cite the single source of truth.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F3",
+      "severity": "question",
+      "location": "crates/sc-storage/src/codes.rs:31",
+      "summary": "SCHEMA_MISMATCH is classed INTERNAL (an unexpected internal failure), but its recovery text tells the caller to apply a schema and retry, which is caller-correctable. Consumers (sc-runtime-db-sqlite tests/ports.rs:38, tests/errors.rs:55) raise it for row-decode failures. The class and the recovery contradict each other, and the class determines how callers react.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    }
+  ],
+  "summary": "3 findings"
+}

@@ -1,0 +1,158 @@
+{
+ "reviewer": "quality-mgr run-qa",
+ "mode": "quality",
+ "scope": [
+  "phase-m",
+  "wave-1"
+ ],
+ "frozen_head": "c4ad07388e87c11084207375d74222f4acf7f13e",
+ "crates": [],
+ "findings": [
+  {
+   "id": "run-phase-m.33",
+   "severity": "important",
+   "location": "crates/sc-error-http/src/document.rs:1",
+   "summary": "ErrorDocument deserialization accepts invalid sc-error/1 documents",
+   "net_line_delta": 12,
+   "outcome": "fixed"
+  },
+  {
+   "id": "run-phase-m.34",
+   "severity": "important",
+   "location": "crates/sc-error-py/Cargo.toml:1",
+   "summary": "sc-error-py enables serde_json arbitrary_precision",
+   "net_line_delta": -1,
+   "outcome": "fixed"
+  },
+  {
+   "id": "run-phase-m.35",
+   "severity": "minor",
+   "location": "crates/sc-command/src/sc_error_schema.rs:1",
+   "summary": "sc-error/1 schema committed twice",
+   "net_line_delta": -40,
+   "outcome": "fixed"
+  },
+  {
+   "id": "run-phase-m.36",
+   "severity": "minor",
+   "location": "crates/sc-command/src/server.rs:1",
+   "summary": "MCP edge drops the serde cause",
+   "net_line_delta": 3,
+   "outcome": "fixed"
+  },
+  {
+   "id": "run-phase-m.37",
+   "severity": "minor",
+   "location": "crates/sc-command/src/sc_error_schema.rs:1",
+   "summary": "third schema copy with unreachable arm; SCB-CYCLE-003 self-loop",
+   "net_line_delta": -20,
+   "outcome": "fixed"
+  },
+  {
+   "id": "run-phase-m.38",
+   "severity": "minor",
+   "location": "crates/monty-invoke/src/lib.rs:1",
+   "summary": "stale ErrorKind in monty-invoke facade",
+   "net_line_delta": -5,
+   "outcome": "fixed"
+  },
+  {
+   "id": "run-phase-m.39",
+   "severity": "important",
+   "location": "crates/monty-invoke/src/lib.rs:1",
+   "summary": "monty-invoke re-exports sc_error::Error as InvokeError (D71/ANC-005)",
+   "net_line_delta": 5,
+   "outcome": "fixed"
+  },
+  {
+   "id": "run-phase-m.40",
+   "severity": "important",
+   "location": "crates/sc-command/src/envelope.rs:1",
+   "summary": "Envelope decode no longer rejects a positional array",
+   "net_line_delta": 8,
+   "outcome": "fixed"
+  },
+  {
+   "id": "run-phase-m.41",
+   "severity": "important",
+   "location": "crates/sc-command/tests:1",
+   "summary": "missing named sc-command acceptance tests",
+   "net_line_delta": 60,
+   "outcome": "fixed"
+  },
+  {
+   "id": "run-phase-m.42",
+   "severity": "minor",
+   "location": "crates/sc-command/tests:1",
+   "summary": "no cross-crate class-description comparison test",
+   "net_line_delta": 25,
+   "outcome": "fixed"
+  },
+  {
+   "id": "run-phase-m.43",
+   "severity": "important",
+   "location": "crates/sc-storage/src/compat.rs:1",
+   "summary": "sc-storage compat shim",
+   "net_line_delta": 0,
+   "outcome": "declined: approved temporary shim, removal tracked by run-phase-m.waves-wave_2.1"
+  },
+  {
+   "id": "run-phase-m.44",
+   "severity": "minor",
+   "location": "crates/sc-transport/src/error.rs:1",
+   "summary": "duplicate transport cause text plus dead status branch",
+   "net_line_delta": -8,
+   "outcome": "fixed"
+  },
+  {
+   "id": "run-phase-m.45",
+   "severity": "minor",
+   "location": "crates/sc-script/src/monty.rs:1",
+   "summary": "4096-byte cap duplicated; literal wire strings",
+   "net_line_delta": -6,
+   "outcome": "fixed"
+  },
+  {
+   "id": "run-phase-m.58",
+   "severity": "blocking",
+   "location": "crates/sc-command/tests/sc_error_schema.rs:15",
+   "summary": "PORT-001 hardcoded /tmp/x",
+   "net_line_delta": 2,
+   "outcome": "fixed 99b5536"
+  },
+  {
+   "id": "run-phase-m.69",
+   "severity": "blocking",
+   "location": "template/crates/daemon/src/cron.rs:218",
+   "summary": "generated cron projects fail E0308 (needs &expression)",
+   "net_line_delta": 1,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-m.70",
+   "severity": "blocking",
+   "location": "packages/sc-runtime-ui/src/client.ts:1",
+   "summary": "imports removed OpError (TS2305); UI fixtures fail",
+   "net_line_delta": 6,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-m.71",
+   "severity": "important",
+   "location": "Cargo.toml:1",
+   "summary": "sc-error >=0.2.2 not on crates.io; fixtures resolve without git patch",
+   "net_line_delta": 2,
+   "outcome": "open"
+  },
+  {
+   "id": "run-phase-m.72",
+   "severity": "minor",
+   "location": "tests/unit/ci/test_sc_config_py_wheel_recipe.py:1",
+   "summary": "wheel-recipe test expects old dependency set",
+   "net_line_delta": 3,
+   "outcome": "fixed 4215c5f"
+  }
+ ],
+ "net_line_delta": 47,
+ "summary": "FAIL at c4ad073: just lint 0; just test 5 and generation suite 1 (18 failures from .69/.70, open); sc-error gates green."
+}
