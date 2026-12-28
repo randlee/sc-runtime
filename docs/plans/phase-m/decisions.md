@@ -203,3 +203,5 @@ D84 moves sc-cron to the standard `ARGUMENT` class (and D87 adds SCRIPT.INVALID_
 ## D89 — CRON.NOT_FOUND uses class NOT_FOUND (amends D84; overrides hex-arch-1's SCHEDULE_MISSING → 404 row)
 
 sc-command's status table must not name one crate's private classes. sc-cron declares `NOT_FOUND = ...` (same wire name as sc-command's table entry, so it maps to 404) in place of `SCHEDULE_MISSING`; `CONFLICT` already matches the table (409). REQ-CRON-0005's table changes CRON.NOT_FOUND's class to NOT_FOUND; REQ-CMD-0022 stays at six entries, with no SCHEDULE_MISSING row.
+
+D89 amendment (run-phase-m.91): `error_codes!` forbids a class and a code with the same identifier. The sc-cron code is renamed `SCHEDULE_NOT_FOUND(id: i64) wire "CRON.NOT_FOUND"` (Rust items `codes::SCHEDULE_NOT_FOUND`, `codes::schedule_not_found`, `CronError::ScheduleNotFound`); the wire code `CRON.NOT_FOUND` is unchanged, and the class stays `NOT_FOUND`. sc-cron's codes module is new in phase m and unpublished, so no released API breaks. REQ-CRON-0005 names the Rust identifier only if it already does.
