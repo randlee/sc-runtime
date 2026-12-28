@@ -300,7 +300,7 @@ Amended 2026-12-27 (phase-m, architect decision D78): release target 0.2.2.
 
 ### Requirement Statement
 
-Source: architect decision D80 (`docs/plans/phase-m/decisions.md`), from the atm-core review by fenix, requested by owner Rand. It reverses D79 item 2. The crate adds `pub fn status_or(error: &Error, table: &StatusTable, default: u16) -> u16` and `pub fn status_for_class_or(class: &str, table: &StatusTable, default: u16) -> u16`. A class that has an entry in the class-to-status table keeps that entry's status. `status` and `status_for_class` keep 500 for an unmapped class (REQ-SEH-0002).
+Source: architect decision D80 ([sc-runtime decisions](https://github.com/randlee/sc-runtime/blob/develop/docs/plans/phase-m/decisions.md)), from the atm-core review by fenix, requested by owner Rand. It reverses D79 item 2. The crate adds `pub fn status_or(error: &Error, table: &StatusTable, default: u16) -> u16` and `pub fn status_for_class_or(class: &str, table: &StatusTable, default: u16) -> u16`. A class that has an entry in the class-to-status table keeps that entry's status. `status` and `status_for_class` keep 500 for an unmapped class (REQ-SEH-0002).
 
 **MUST statements:**
 
@@ -322,4 +322,4 @@ A service whose unmapped classes should not be 500 (atm-core asked for this) can
 
 **External References:**
 
-- [D80](../plans/phase-m/decisions.md)
+- [D80](https://github.com/randlee/sc-runtime/blob/develop/docs/plans/phase-m/decisions.md)

@@ -208,7 +208,7 @@ Amended 2026-12-27 (phase-m, architect decision D78): release target 0.2.2.
 
 ### Requirement Statement
 
-Source: architect decision D80 (`docs/plans/phase-m/decisions.md`), from the atm-core review by fenix, requested by owner Rand. The crate adds `pub fn report_exit(error: &Error, json: bool, table: &ExitTable) -> std::process::ExitCode`, so a `main` can return the result directly.
+Source: architect decision D80 ([sc-runtime decisions](https://github.com/randlee/sc-runtime/blob/develop/docs/plans/phase-m/decisions.md)), from the atm-core review by fenix, requested by owner Rand. The crate adds `pub fn report_exit(error: &Error, json: bool, table: &ExitTable) -> std::process::ExitCode`, so a `main` can return the result directly.
 
 **MUST statements:**
 
@@ -230,4 +230,4 @@ Every CLI `main` converts the `u8` from `report` into `ExitCode`; one helper rem
 
 **External References:**
 
-- [D80](../plans/phase-m/decisions.md)
+- [D80](https://github.com/randlee/sc-runtime/blob/develop/docs/plans/phase-m/decisions.md)
