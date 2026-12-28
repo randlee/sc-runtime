@@ -14,6 +14,7 @@ description = "Moves rows between the SQLite store and the Postgres store."
 name = "store_adaptor"
 
 [dependencies]
+sc-error.workspace = true
 schema = { path = "../schema", version = "0.1.1" }
 store-sqlite = { path = "../store-sqlite", version = "0.1.1" }
 store-postgres = { path = "../store-postgres", version = "0.1.1" }

@@ -18,11 +18,10 @@ impl Rollup for CopyRollup {
 ///
 /// # Errors
 ///
-/// Returns [`schema::StoreError`] when `membership.toml` is not a valid
-/// description or [`REMOTE_ENGINE`] is not a membership key. The code is
-/// [`schema::StoreCode::Membership`]. Call [`schema::StoreError::remediation`]
-/// for the engine, table, and column rule.
-pub fn layout_flags() -> Result<TableFlags, schema::StoreError> {
+/// Returns `sc_error::Error` when `membership.toml` is not a valid description
+/// or [`REMOTE_ENGINE`] is not a membership key. Its code identifies invalid
+/// store membership, and its recovery hint names the engine, table, and column rule.
+pub fn layout_flags() -> Result<TableFlags, sc_error::Error> {
     let membership =
         membership_toml::membership_from_toml(include_str!("../../schema/membership.toml"))?;
     TableFlags::from_membership(&membership, REMOTE_ENGINE)

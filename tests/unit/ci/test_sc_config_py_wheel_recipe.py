@@ -3,14 +3,14 @@
 import importlib.util
 import io
 import re
-import sys
 import subprocess
-import tempfile
+import sys
 import tarfile
+import tempfile
 import tomllib
 import unittest
-from unittest import mock
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[3]
 ARM = "sc-config-py-wheel"
@@ -194,7 +194,8 @@ class RecipeWiringTests(unittest.TestCase):
         manifest = tomllib.loads((crate / "Cargo.toml").read_text())
         self.assertEqual(manifest.get("features", {}), {"default": []})
         self.assertEqual(
-            set(manifest["dependencies"]), {"sc-config", "pyo3", "serde_json"}
+            set(manifest["dependencies"]),
+            {"sc-config", "sc-error", "sc-error-py", "pyo3", "serde_json"},
         )
         self.assertEqual(
             sorted(p.name for p in (crate / "src").glob("*.rs")), ["lib.rs"]
