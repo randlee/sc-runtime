@@ -198,7 +198,7 @@ adapter optional leaves the crate free of axum for other users.
 Added 2026-12-27 (architect answers pyr, phase-m planning, under ANC-003 and ANC-009; reversible, reported to Rand): `sc_error::Error` has no `Deserialize` in sc-error 0.2.0, so a client parses the sc-error/1 document into this crate's `ErrorDocument`.
 
 **Status:** Active
-**Version:** 1.1.0
+**Version:** 1.1.1
 **Last Updated:** 2026-12-27
 
 ### Requirement Statement
@@ -207,7 +207,7 @@ Added 2026-12-27 (architect answers pyr, phase-m planning, under ANC-003 and ANC
 
 - The crate MUST export a public type `ErrorDocument` whose serialised JSON object has exactly the keys of the sc-error/1 document.
 - `ErrorDocument` MUST implement the `ErrorDocument` trait set.
-- For every `sc_error::Error`, serialising the `ErrorDocument` built from it with `From<&sc_error::Error>` MUST yield a JSON string byte-equal to `Error::to_json` of that error.
+- For every `sc_error::Error`, `ErrorDocument::to_json` of the `ErrorDocument` built from it with `From<&sc_error::Error>` MUST return a JSON string byte-equal to `Error::to_json` of that error.
 - For an sc-error/1 document that `Error::to_json` wrote and whose `details` and `cause` nest at most 128 levels, deserialising an `ErrorDocument` from it and serialising it again MUST yield a JSON value equal to the input.
 
 ### Rationale
@@ -216,13 +216,15 @@ sc-error 0.2.0 has no third-party dependencies and so no `Deserialize`; a client
 
 Amended 2026-12-27 (decision D92): serialisation uses serde_json's spelling, so it is byte-equal to `Error::to_json`; the round trip covers documents sc-error writes within the nesting-depth limit of 128 (serde_json's default); numbers beyond f64 precision and unknown top-level keys are outside it. `validate_document` and the `ErrorDocument` parse both reject a document nested deeper than 128 levels with the same error; the acceptance criteria test that rejection.
 
+Amended 2026-12-27 (decision D93): the D92 note's first clause is withdrawn. Only `ErrorDocument::to_json`, which uses the same private formatter as `Error::to_json` (decision D49), is byte-equal to `Error::to_json`; `serde_json::to_string` of an `ErrorDocument` is equal in value only, since serde_json spells some numbers and escapes (for example `1e21`, `\b` and `\f`) differently. The depth-128 limit and its rejection stand.
+
 ### Success Criteria
 
 **Acceptance Criteria:**
 
 - [ ] A unit test serialises an `ErrorDocument` with `serde_json::to_value` and asserts its keys are exactly `schema`, `code`, `class`, `severity`, `message`, `details`, `hints` and `cause`.
 - [ ] A compile-time check requires `ErrorDocument: serde::Serialize + serde::de::DeserializeOwned + Clone + PartialEq + Debug`.
-- [ ] A unit test builds an `sc_error::Error` with a hint and a field, converts it with `ErrorDocument::from(&error)`, and asserts the serialised string is byte-equal to `error.to_json()`.
+- [ ] A unit test builds an `sc_error::Error` with a hint and a field, converts it with `ErrorDocument::from(&error)`, and asserts the string `ErrorDocument::to_json` returns is byte-equal to `error.to_json()`.
 - [ ] A unit test deserialises a document whose `details` is a nested object holding an array, a number, a string, a boolean and `null`, serialises it again, and asserts equality with the input.
 - [ ] A unit test round-trips a document whose `details` nest exactly 128 levels and asserts equality with the input.
 - [ ] A unit test asserts that a document nested 129 levels is rejected by `validate_document` and by `ErrorDocument` deserialisation, with the same error.
