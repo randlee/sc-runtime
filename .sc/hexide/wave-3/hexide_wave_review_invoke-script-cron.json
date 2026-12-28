@@ -1,0 +1,67 @@
+{
+  "reviewer": "hexide-bd-reviewer-aggressive invoke-script-cron",
+  "mode": "aggressive",
+  "scope": "git diff origin/wave/phase-m-2 ab99fa4 -- crates/sc-invoke crates/monty-invoke crates/sc-script crates/sc-cron crates/sc-command docs/errors",
+  "frozen_head": "ab99fa4af32e5c93b1fb4f007640cc777ada3119",
+  "crates": [],
+  "net_line_delta": -2,
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "important",
+      "location": "docs/sc-command/requirements.md:293",
+      "summary": "crates/sc-command/src/server.rs:17 adds `(sc_error::standard::ARGUMENT, 400)` (D88) and the test `exactly_six_http_status_mappings` is tagged REQ-CMD-0022, but REQ-CMD-0022 (and the prose at line 149) still lists five mappings. Public HTTP behaviour is undocumented in its record and the test cites a record it contradicts.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F2",
+      "severity": "important",
+      "location": "docs/sc-script/requirements.md:555",
+      "summary": "REQ-SCR-0019's ScriptError table lists only Script, ShutDown, Busy, Timeout. The diff adds `INVALID_INPUT wire \"SCRIPT.INVALID_INPUT\" => ARGUMENT` and moves `SCRIPT.SOURCE` from UNAVAILABLE to the standard `IO` class (crates/sc-script/src/error.rs:22-26); docs/errors/sc-script.md documents them but the governing record does not (Cancelled is also absent). Two sources disagree.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F3",
+      "severity": "important",
+      "location": "crates/sc-command/src/server.rs:98",
+      "summary": "`json!(expr)` expands to `serde_json::to_value(&expr).unwrap()`. The diff deleted the static SERIALIZATION_FAILURE_BODY fallback and its wire-contract test, so the serialization-failure path now carries a hidden unwrap (panic in a response handler). Same pattern at line 53 (`let data = serde_json::json!(document);`), replacing `unwrap_or(Value::Null)`. The removed test `static_serialization_failure_preserves_the_wire_contract` covered REQ-CMD-0023 bytes; no replacement test drives failure_body.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F4",
+      "severity": "question",
+      "location": "crates/sc-command/src/envelope.rs:282",
+      "summary": "Fallback replaced by expect in OpenAPI schema generation. Acceptable only if every input is the static handwritten schema set covered by the named test; a consumer-supplied T schema reaching this path would panic.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F5",
+      "severity": "important",
+      "location": "crates/sc-cron/src/lib.rs:373",
+      "summary": "The `outcome_kind` log field (REQ at docs/sc-cron/requirements.md:546, 'MUST contain the outcome kind') changes value from variant names (`Exited { code: Some(3) }`, `TimedOut`) to wire codes (`INVOKE.EXITED`). Log consumers see a format change; the record does not define the value set, so the new format is undocumented.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F6",
+      "severity": "question",
+      "location": "crates/sc-cron/src/lib.rs:455",
+      "summary": "The run result is discarded. invoke() logs the run and the write error (line 339 inspect_err) before returning, so this appears safe, but a discarded Result relies on that invariant silently; any early `?` in invoke before log_result would lose the error.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F7",
+      "severity": "nit",
+      "location": "crates/sc-invoke/src/invoker.rs:56",
+      "summary": "bound_error moved from each code site to the trait boundary (good), but monty-invoke repeats `.map_err(sc_invoke::bound_error)` at lib.rs:75 and :85 by hand. Two places apply the boundary wrap.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    }
+  ],
+  "summary": "7 findings"
+}
