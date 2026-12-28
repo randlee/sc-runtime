@@ -229,15 +229,15 @@ async fn roundtrip<S: sc_storage::Writer<Schedule> + sc_storage::Transactional +
     cron.remove(&id).await.unwrap();
     assert!(matches!(
         cron.remove(&id).await,
-        Err(error) if error.code() == codes::NOT_FOUND
+        Err(error) if error.code() == codes::SCHEDULE_NOT_FOUND
     ));
     assert!(matches!(
         cron.set_enabled(&id, true).await,
-        Err(error) if error.code() == codes::NOT_FOUND
+        Err(error) if error.code() == codes::SCHEDULE_NOT_FOUND
     ));
     assert!(matches!(
         cron.trigger(&id).await,
-        Err(error) if error.code() == codes::NOT_FOUND
+        Err(error) if error.code() == codes::SCHEDULE_NOT_FOUND
     ));
 }
 #[tokio::test]
@@ -247,6 +247,21 @@ async fn row_commands_memory() {
         roundtrip(&memory(&r)).await;
     })
     .await;
+}
+
+#[tokio::test]
+async fn removing_missing_schedule_returns_http_404() {
+    use axum::response::IntoResponse;
+
+    let rig = rig();
+    let error = memory(&rig)
+        .remove(&ScheduleId::from(123))
+        .await
+        .unwrap_err();
+    assert_eq!(error.code(), codes::SCHEDULE_NOT_FOUND);
+    assert_eq!(error.class().name(), "NOT_FOUND");
+    let response = sc_command::Envelope::<()>::from(Err(error)).into_response();
+    assert_eq!(response.status(), axum::http::StatusCode::NOT_FOUND);
 }
 #[tokio::test]
 async fn validation_is_before_write_and_concurrent_add_is_atomic() {
@@ -854,9 +869,12 @@ fn cron_error_codes_round_trip_declared_fields() {
         CronError::of(&invalid),
         Some(CronError::InvalidCron { expression: "* *" })
     );
-    let missing = codes::not_found(7);
+    let missing = codes::schedule_not_found(7);
     assert_eq!(missing.to_string(), "schedule 7 not found");
-    assert_eq!(CronError::of(&missing), Some(CronError::NotFound { id: 7 }));
+    assert_eq!(
+        CronError::of(&missing),
+        Some(CronError::ScheduleNotFound { id: 7 })
+    );
     let limit = codes::limit_reached(3);
     assert_eq!(limit.to_string(), "schedule limit 3 reached");
     assert_eq!(

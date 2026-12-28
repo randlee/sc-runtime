@@ -260,7 +260,7 @@ impl<S: Writer<Schedule> + Transactional + 'static> Cron<S> {
     }
     pub async fn remove(&self, id: &ScheduleId) -> Result<(), Error> {
         if !self.storage.delete(&[StorageValue::Integer(id.0)]).await? {
-            return Err(codes::not_found(id.get()));
+            return Err(codes::schedule_not_found(id.get()));
         }
         self.wake.notify_one();
         Ok(())
@@ -286,7 +286,7 @@ impl<S: Writer<Schedule> + Transactional + 'static> Cron<S> {
             })
             .await?;
         if !found {
-            return Err(codes::not_found(id.get()));
+            return Err(codes::schedule_not_found(id.get()));
         }
         self.wake.notify_one();
         Ok(())
@@ -296,7 +296,7 @@ impl<S: Writer<Schedule> + Transactional + 'static> Cron<S> {
             .storage
             .get(&[StorageValue::Integer(id.0)])
             .await?
-            .ok_or_else(|| codes::not_found(id.get()))?;
+            .ok_or_else(|| codes::schedule_not_found(id.get()))?;
         let _activity = Activity::enter(self.active.clone(), *id);
         self.invoke(row, CancellationToken::new()).await
     }

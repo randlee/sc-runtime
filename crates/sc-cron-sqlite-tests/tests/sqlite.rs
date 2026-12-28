@@ -93,15 +93,15 @@ async fn roundtrip<S: sc_storage::Writer<Schedule> + sc_storage::Transactional +
     cron.remove(&id).await.unwrap();
     assert!(matches!(
         cron.remove(&id).await,
-        Err(error) if matches!(CronError::of(&error), Some(CronError::NotFound { .. }))
+        Err(error) if matches!(CronError::of(&error), Some(CronError::ScheduleNotFound { .. }))
     ));
     assert!(matches!(
         cron.set_enabled(&id, true).await,
-        Err(error) if matches!(CronError::of(&error), Some(CronError::NotFound { .. }))
+        Err(error) if matches!(CronError::of(&error), Some(CronError::ScheduleNotFound { .. }))
     ));
     assert!(matches!(
         cron.trigger(&id).await,
-        Err(error) if matches!(CronError::of(&error), Some(CronError::NotFound { .. }))
+        Err(error) if matches!(CronError::of(&error), Some(CronError::ScheduleNotFound { .. }))
     ));
 }
 
