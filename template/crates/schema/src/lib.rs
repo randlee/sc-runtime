@@ -20,7 +20,6 @@
 //! # Examples
 //!
 //! ```
-//! use {{project-name | replace: "-", "_"}}_schema as schema;
 //! use schema::{EngineStore, OpenConfig, RowRecord, StoreError, TableName};
 //!
 //! struct MemoryStore {
@@ -62,7 +61,6 @@
 //! A type that does not implement [`EngineStore`] cannot be used as one:
 //!
 //! ```compile_fail
-//! use {{project-name | replace: "-", "_"}}_schema as schema;
 //! use schema::EngineStore;
 //!
 //! struct PathStore;
