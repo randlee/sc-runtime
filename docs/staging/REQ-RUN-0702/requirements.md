@@ -54,7 +54,7 @@ extension modules `sc-error-http`, `sc-error-cli` and `sc-error-py` (crates.io)
 and `sc-error-ts` (npm package `@synaptic-canvas/sc-error`) are not members of the
 [REQ-RUN-0001](../REQ-RUN-0001/requirements.md) member table and are not in
 the shared-version release. Each is published at the sc-error release version,
-0.2.2, by its own release,
+0.2.3 (decision D95), by its own release,
 before every sc-runtime crate that depends on it; `sc-error-ts` is published
 before `sc-runtime-ui`. REQ-SEH-0006, REQ-SEC-0004, REQ-SEP-0004 and
 REQ-SET-0004 own that order.
