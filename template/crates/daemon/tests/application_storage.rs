@@ -70,6 +70,8 @@ async fn application_database_preserves_rows_and_rolls_back_failed_transactions(
         sc_storage::StorageError::of(&error),
         Some(sc_storage::StorageError::Other { .. })
     ));
+    assert_eq!(error.code(), sc_storage::codes::OTHER);
+    assert_eq!(error.message(), "producer refused");
     assert!(
         <SharedDb as Reader<Widget>>::get(&db, &[StorageValue::Text("doomed".into())])
             .await
