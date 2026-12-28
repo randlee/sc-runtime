@@ -2686,7 +2686,7 @@ process spawn that inherits the caller's environment.
 ## ADR-RUN-0307: write_rows upserts one row identity
 
 **Status:** Active  
-**Version:** 1.0.0
+**Version:** 1.1.0
 **Created:** 2026-10-27
 **Last Updated:** 2026-12-27
 **Owner:** Rand Lee
@@ -2694,7 +2694,7 @@ process spawn that inherits the caller's environment.
 
 Source: arch-qa ARCH-002, 2026-10-27. The upsert contract is recorded here so the earlier sentence stays intact.
 Amends: this record amends the `write_rows` sentence of [ADR-RUN-0301](architecture.md) point 2.
-Amended: 2026-12-27 (phase-m P6, architect decision D55): `StoreError` declares the classes `NOT_FOUND`, `CONFLICT` and `UNAVAILABLE`; its colliding rows are renamed `RowNotFound`, `StoreConflict` and `StoreUnavailable`, with wire codes unchanged. 2026-12-27 (phase-m P6, architect decision D59): version 1.0.0 adds the Raptor header fields, the Rationale and Alternatives sections, and moves the Amends line into the body; the decision points are unchanged.
+Amended: 2026-12-27 (phase-m P6, architect decision D55): `StoreError` declares the classes `NOT_FOUND`, `CONFLICT` and `UNAVAILABLE`; its colliding rows are renamed `RowNotFound`, `StoreConflict` and `StoreUnavailable`, with wire codes unchanged. 2026-12-27 (phase-m P6, architect decision D59): version 1.0.0 adds the Raptor header fields, the Rationale and Alternatives sections, and moves the Amends line into the body; the decision points are unchanged. 2026-12-27 (decision D90): point 2 names `StoreError` (declared with `sc_error::error_codes!`) in place of `StoreCode`.
 
 ### Context
 
@@ -2714,7 +2714,8 @@ not rewritten in place, because a later ADR names the decision it amends.
    `StoreConflict`.
 2. This decision amends the `write_rows` sentence of
    [ADR-RUN-0301](architecture.md) point 2. The rest of that point stays as
-   written, including optional `EngineStore`, `StoreTarget`, `StoreCode`, and
+   written, including optional `EngineStore`, `StoreTarget`, `StoreError` (declared with
+   `sc_error::error_codes!`), and
    `TableName`.
 
 ### Rationale
