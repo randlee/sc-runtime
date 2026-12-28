@@ -12,7 +12,11 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from tests.integration.generation.liquid import unrendered_files
-from tests.integration.generation.owned_process import FAILURE_GUARD, run
+from tests.integration.generation.owned_process import (
+    FAILURE_GUARD,
+    generated_environment,
+    run,
+)
 
 SMOKE_FIXTURES = {"sqlite-ui-web.json", "sqlite-ui-desktop-mcp-app.json"}
 
@@ -36,11 +40,11 @@ def main() -> None:
     node = shutil.which("node")
     if node is None:
         raise RuntimeError("Node 22 is required for the generated UI smoke tests")
-    env = dict(os.environ, SC_UI_NODE=node, SC_RUNTIME_RELEASE="0")
+    env = generated_environment(
+        dict(os.environ, SC_UI_NODE=node, SC_RUNTIME_RELEASE="0")
+    )
     with tempfile.TemporaryDirectory(prefix="sc-runtime-generation-e2e-") as temporary:
         base = Path(temporary)
-        target = Path(env.get("SC_RUNTIME_GENERATED_TARGET_DIR", base / "target"))
-        env["CARGO_TARGET_DIR"] = str(target.resolve())
         installed_browser = False
         for fixture in sorted((ROOT / "wizard/fixtures").glob("*.json")):
             answers = json.loads(fixture.read_text())

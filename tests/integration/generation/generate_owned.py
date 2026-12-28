@@ -8,7 +8,7 @@ import sys
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
-from tests.integration.generation.owned_process import run
+from tests.integration.generation.owned_process import run_generated as run
 
 
 def run_generation(command, *, timeout=None, **kwargs):

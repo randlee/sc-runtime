@@ -327,6 +327,12 @@ class OwnedProcessTests(unittest.TestCase):
     def test_nonzero_reaps_ready_descendant(self):
         self.witness(True)
 
+    def test_generated_guard_reaps_ready_descendant(self):
+        self.witness(False, owned_process.run_generated)
+
+    def test_generated_nonzero_reaps_ready_descendant(self):
+        self.witness(True, owned_process.run_generated)
+
 
 if __name__ == "__main__":
     unittest.main()
