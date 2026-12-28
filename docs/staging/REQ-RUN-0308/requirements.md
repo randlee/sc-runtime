@@ -1,7 +1,7 @@
 # Requirement: Generated `store-sqlite` crate
 
 **Status:** Active  
-**Version:** 0.8.0
+**Version:** 0.9.0
 **Created:** 2026-09-19  
 **Last Updated:** 2026-12-27
 **Owner:** Rand Lee  
@@ -13,6 +13,8 @@
 **Status:** Active  
 
 ### Requirement Statement
+
+Amended 2026-12-27 (decision D90): store operations (`read_rows`, `write_rows`, `insert`, `get`, `delete`, `probe`) return sc-storage's `STO.*` errors unchanged; `StoreUnavailable` (`STORE.UNAVAILABLE`) and `is_retryable` are removed; connect and migrate errors carry the driver's message with URL credentials redacted and attach no source.
 
 Amended 2026-12-27 (phase-m P6, architect decision D55): `StoreError` declares the classes `NOT_FOUND`, `CONFLICT` and `UNAVAILABLE`; its colliding rows are renamed `RowNotFound`, `StoreConflict` and `StoreUnavailable`, with wire codes unchanged.
 
@@ -61,12 +63,13 @@ carries `target: StoreTarget`; `StoreTarget` is `SqlitePath(PathBuf)`,
 `PostgresUrl(String)` or `MysqlUrl(String)`, constructed with
 `OpenConfig::sqlite`, `OpenConfig::postgres` or `OpenConfig::mysql`, and a
 store's `open` accepts only its own variant. The codes are `Connection`,
-`Query`, `Migration`, `RowNotFound`, `StoreConflict`, `StoreUnavailable` and
+`Query`, `Migration`, `RowNotFound`, `StoreConflict` and
 `Membership`; each variant holds plain values only, and the
 recovery text is an sc-error hint of the code, not a `remediation` method.
-`StoreUnavailable` is the only retryable code. `Membership` names
-`membership.toml` and the engine, table and column rule. The driver error is the `sc_error::Error` source,
-so no public signature names a driver type. The adaptor calls `read_rows` and
+Store operations (`read_rows`, `write_rows`, `insert`, `get`, `delete`,
+`probe`) return sc-storage's `STO.*` errors unchanged. `Membership` names
+`membership.toml` and the engine, table and column rule. Connect and migrate errors carry the driver's message with URL credentials
+redacted and attach no source, so no public signature names a driver type. The adaptor calls `read_rows` and
 `write_rows` on `EngineStore`. Those calls reject more than 10_000 rows or a
 payload over 1 MiB. `RowRecord.payload` is UTF-8 JSON whose keys are column
 names. Amended 2026-10-26.
