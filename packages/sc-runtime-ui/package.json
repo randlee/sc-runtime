@@ -32,6 +32,6 @@
     "access": "public"
   },
   "dependencies": {
-    "@synaptic-canvas/sc-error": "0.2.2"
+    "@synaptic-canvas/sc-error": "^0.2.2"
   }
 }
