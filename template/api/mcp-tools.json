@@ -1,4 +1,30 @@
 [
+  {%- if db != "none" %}
+  {
+    "description": "Body of `delete row <table> <id>`.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "description": "Body of `delete row <table> <id>`.",
+      "properties": {
+        "id": {
+          "description": "Row id.",
+          "type": "string"
+        },
+        "table": {
+          "description": "Table name. The example store accepts `widgets`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "table",
+        "id"
+      ],
+      "title": "DeleteRow",
+      "type": "object"
+    },
+    "name": "delete_row"
+  },
+  {%- endif %}
   {
     "description": "Input to a script example.",
     "inputSchema": {
@@ -44,6 +70,35 @@
     },
     "name": "widget_create"
   },
+  {%- if db != "none" %}
+  {
+    "description": "Body of `widget.delete`. It calls the same delete as [`DeleteRow`] on `widgets`.",
+    "inputSchema": {
+      "$defs": {
+        "WidgetId": {
+          "description": "Validated widget identifier.\n\nIds are 1 to [`MAX_WIDGET_ID_LEN`] ASCII letters, digits, hyphens, or\nunderscores. The store assigns 32 hex characters.",
+          "maxLength": 64,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "description": "Body of `widget.delete`. It calls the same delete as [`DeleteRow`] on `widgets`.",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/WidgetId",
+          "description": "Identifier returned by `widget.create`."
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "DeleteWidget",
+      "type": "object"
+    },
+    "name": "widget_delete"
+  },
+  {%- endif %}
   {
     "description": "Body of `widget.get`.",
     "inputSchema": {

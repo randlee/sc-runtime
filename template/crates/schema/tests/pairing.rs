@@ -119,14 +119,14 @@ fn membership_errors_have_structured_categories() {
 
 #[test]
 fn store_error_preserves_code_and_message_without_a_source() {
-    let err = StoreError::new(StoreCode::Query, "missing column");
+    let err = StoreError::from_code(StoreCode::Query, "missing column");
     assert_eq!(err.code().wire(), "STORE.QUERY");
     assert_eq!(err.message(), "missing column");
     assert!(std::error::Error::source(&err).is_none());
     let query = StoreError::of(&err).expect("query error");
     assert!(!query.is_retryable());
     assert!(!err.fields().hints.is_empty());
-    let retry = StoreError::new(StoreCode::Unavailable, "sqlite pool acquire timed out");
+    let retry = StoreError::from_code(StoreCode::Unavailable, "sqlite pool acquire timed out");
     assert!(
         StoreError::of(&retry)
             .expect("unavailable error")
@@ -275,10 +275,15 @@ impl EngineStub {
             schema::StoreTarget::PostgresUrl(url) | schema::StoreTarget::MysqlUrl(url) => {
                 schema::redact_url_credentials(url)
             }
-            _ => return Err(StoreError::new(StoreCode::Connection, "unknown target")),
+            _ => {
+                return Err(StoreError::from_code(
+                    StoreCode::Connection,
+                    "unknown target",
+                ));
+            }
         };
         if url.is_empty() {
-            return Err(StoreError::new(
+            return Err(StoreError::from_code(
                 StoreCode::Connection,
                 format!("{engine} url is empty"),
             ));
@@ -306,7 +311,7 @@ impl EngineStub {
     fn write_rows(&self, table: &TableName, rows: &[RowRecord]) -> Result<(), sc_error::Error> {
         check_write_limit(rows)?;
         if rows.iter().any(|row| &row.table != table) {
-            return Err(StoreError::new(
+            return Err(StoreError::from_code(
                 StoreCode::Query,
                 format!("{} row table does not match {table}", self.engine),
             ));

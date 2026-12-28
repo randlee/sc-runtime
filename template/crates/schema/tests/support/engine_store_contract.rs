@@ -1,4 +1,4 @@
-use schema::{EngineStore, OpenConfig, RowRecord, StoreCode, StoreError, TableName};
+use schema::{EngineStore, OpenConfig, RowRecord, StoreError, TableName};
 
 const VALID_ROW: &[u8] = br#"{"id":"abc","name":"bolt"}"#;
 

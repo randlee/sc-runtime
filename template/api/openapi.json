@@ -14,6 +14,61 @@
         ],
         "type": "object"
       },
+      {%- if db != "none" %}
+      "DeleteRow": {
+        "description": "Body of `delete row <table> <id>`.",
+        "properties": {
+          "id": {
+            "description": "Row id.",
+            "type": "string"
+          },
+          "table": {
+            "description": "Table name. The example store accepts `widgets`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "table",
+          "id"
+        ],
+        "type": "object"
+      },
+      {%- endif %}
+      {%- if db != "none" %}
+      "DeleteWidget": {
+        "description": "Body of `widget.delete`. It calls the same delete as [`DeleteRow`] on `widgets`.",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/WidgetId",
+            "description": "Identifier returned by `widget.create`."
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      {%- endif %}
+      {%- if db != "none" %}
+      "DeletedRow": {
+        "description": "Row a delete command removed.",
+        "properties": {
+          "id": {
+            "description": "Id the command addressed.",
+            "type": "string"
+          },
+          "table": {
+            "description": "Table the command addressed.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "table",
+          "id"
+        ],
+        "type": "object"
+      },
+      {%- endif %}
       "EnvelopeFailure": {
         "additionalProperties": false,
         "properties": {
@@ -41,6 +96,50 @@
         ],
         "type": "object"
       },
+      {%- if db != "none" %}
+      "EnvelopeSuccess_DeletedRow": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "description": "Row a delete command removed.",
+            "properties": {
+              "id": {
+                "description": "Id the command addressed.",
+                "type": "string"
+              },
+              "table": {
+                "description": "Table the command addressed.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "table",
+              "id"
+            ],
+            "type": "object"
+          },
+          "error": {
+            "type": "null"
+          },
+          "ok": {
+            "enum": [
+              true
+            ],
+            "type": "boolean"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "ok",
+          "data",
+          "error"
+        ],
+        "type": "object"
+      },
+      {%- endif %}
       "EnvelopeSuccess_Option": {
         "additionalProperties": false,
         "properties": {
@@ -212,6 +311,18 @@
         ],
         "type": "object"
       },
+      {%- if db != "none" %}
+      "Envelope_DeletedRow": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/EnvelopeSuccess_DeletedRow"
+          },
+          {
+            "$ref": "#/components/schemas/EnvelopeFailure"
+          }
+        ]
+      },
+      {%- endif %}
       "Envelope_Option": {
         "oneOf": [
           {
@@ -452,6 +563,37 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    {%- if db != "none" %}
+    "/ops/delete.row": {
+      "post": {
+        "description": "Body of `delete row <table> <id>`.",
+        "operationId": "delete.row",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteRow"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_DeletedRow"
+                }
+              }
+            },
+            "description": "Operation envelope"
+          }
+        },
+        "summary": "Body of `delete row <table> <id>`."
+      }
+    },
+    {%- endif %}
     "/ops/script.monty_example": {
       "post": {
         "description": "Input to a script example.",
@@ -511,6 +653,37 @@
         "summary": "Body of `widget.create`."
       }
     },
+    {%- if db != "none" %}
+    "/ops/widget.delete": {
+      "post": {
+        "description": "Body of `widget.delete`. It calls the same delete as [`DeleteRow`] on `widgets`.",
+        "operationId": "widget.delete",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteWidget"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_DeletedRow"
+                }
+              }
+            },
+            "description": "Operation envelope"
+          }
+        },
+        "summary": "Body of `widget.delete`. It calls the same delete as [`DeleteRow`] on `widgets`."
+      }
+    },
+    {%- endif %}
     "/ops/widget.get": {
       "post": {
         "description": "Body of `widget.get`.",

@@ -20,6 +20,7 @@
 //! # Examples
 //!
 //! ```
+//! use {{project-name | replace: "-", "_"}}_schema as schema;
 //! use schema::{EngineStore, OpenConfig, RowRecord, StoreError, TableName};
 //!
 //! struct MemoryStore {
@@ -61,6 +62,7 @@
 //! A type that does not implement [`EngineStore`] cannot be used as one:
 //!
 //! ```compile_fail
+//! use {{project-name | replace: "-", "_"}}_schema as schema;
 //! use schema::EngineStore;
 //!
 //! struct PathStore;
@@ -254,31 +256,31 @@ impl StoreCode {
 
 impl StoreError {
     pub fn connection(detail: impl std::fmt::Display) -> sc_error::Error {
-        Self::new(StoreCode::Connection, detail)
+        Self::from_code(StoreCode::Connection, detail)
     }
 
     pub fn query(detail: impl std::fmt::Display) -> sc_error::Error {
-        Self::new(StoreCode::Query, detail)
+        Self::from_code(StoreCode::Query, detail)
     }
 
     pub fn migration(detail: impl std::fmt::Display) -> sc_error::Error {
-        Self::new(StoreCode::Migration, detail)
+        Self::from_code(StoreCode::Migration, detail)
     }
 
     pub fn not_found(detail: impl std::fmt::Display) -> sc_error::Error {
-        Self::new(StoreCode::NotFound, detail)
+        Self::from_code(StoreCode::NotFound, detail)
     }
 
     pub fn conflict(detail: impl std::fmt::Display) -> sc_error::Error {
-        Self::new(StoreCode::Conflict, detail)
+        Self::from_code(StoreCode::Conflict, detail)
     }
 
     pub fn unavailable(detail: impl std::fmt::Display) -> sc_error::Error {
-        Self::new(StoreCode::Unavailable, detail)
+        Self::from_code(StoreCode::Unavailable, detail)
     }
 
     pub fn membership(detail: impl std::fmt::Display) -> sc_error::Error {
-        Self::new(StoreCode::Membership, detail)
+        Self::from_code(StoreCode::Membership, detail)
     }
 
     /// Whether retrying may make an unavailable store succeed.
@@ -287,7 +289,7 @@ impl StoreError {
         matches!(self, Self::StoreUnavailable {})
     }
 
-    pub fn new(code: StoreCode, detail: impl std::fmt::Display) -> sc_error::Error {
+    pub fn from_code(code: StoreCode, detail: impl std::fmt::Display) -> sc_error::Error {
         let error: sc_error::Error = match code {
             StoreCode::Connection => Self::Connection {}.into(),
             StoreCode::Query => Self::Query {}.into(),

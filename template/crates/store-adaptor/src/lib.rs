@@ -10,7 +10,7 @@
 //! names a sqlite-only table, a remote-only table, and a column that exists on
 //! only one side. [`TableFlags::from_membership`] takes the remote engine as a
 //! string. A name that is not `postgres`, `mysql`, or an engine key in the
-//! file fails closed with [`schema::StoreCode::Membership`]. Sprint `b-8`
+//! file fails closed with [`schema::StoreError::MembershipInvalid`]. Sprint `b-8`
 //! renders the layout key as a generated constant.
 //!
 //! Each call moves one whole table through [`copy_shared_rows`], passing
@@ -21,7 +21,7 @@
 //! does not insert a second copy of those identities, and it does not keep a
 //! watermark. [`schema::EngineStore::write_rows`] upserts the batch and leaves
 //! every other identity in the table (ADR-RUN-0307), so a second scheduled run
-//! does not return [`schema::StoreCode::Conflict`]. A watermark, or
+//! does not return [`schema::StoreError::ConflictRejected`]. A watermark, or
 //! aggregation that can fail, is a third adaptor the consumer writes.
 //!
 //! The crate depends on the schema crate. It does not depend on sqlx or on a
@@ -30,7 +30,8 @@
 //! # Examples
 //!
 //! ```
-//! use schema::{EngineStore, OpenConfig, RowRecord, StoreError, TableName};
+//! use schema::{EngineStore, OpenConfig, RowRecord, TableName};
+//! use sc_error::Error;
 //! use store_adaptor::{Rollup, TableFlags, copy_shared_rows};
 //!
 //! # struct Memory {
@@ -40,7 +41,7 @@
 //! # impl EngineStore for Memory {
 //! #     fn open(
 //! #         cfg: &OpenConfig,
-//! #     ) -> impl std::future::Future<Output = Result<Self, StoreError>> + Send {
+//! #     ) -> impl std::future::Future<Output = Result<Self, Error>> + Send {
 //! #         let _ = cfg;
 //! #         async { Ok(Self { rows: std::sync::Mutex::new(Vec::new()) }) }
 //! #     }
@@ -48,7 +49,7 @@
 //! #     fn read_rows(
 //! #         &self,
 //! #         table: &schema::TableName,
-//! #     ) -> impl std::future::Future<Output = Result<Vec<RowRecord>, StoreError>> + Send {
+//! #     ) -> impl std::future::Future<Output = Result<Vec<RowRecord>, Error>> + Send {
 //! #         let rows = self
 //! #             .rows
 //! #             .lock()
@@ -64,7 +65,7 @@
 //! #         &self,
 //! #         table: &schema::TableName,
 //! #         rows: &[RowRecord],
-//! #     ) -> impl std::future::Future<Output = Result<(), StoreError>> + Send {
+//! #     ) -> impl std::future::Future<Output = Result<(), Error>> + Send {
 //! #         let copied: Vec<_> = rows
 //! #             .iter()
 //! #             .map(|row| RowRecord {
@@ -98,7 +99,7 @@
 //! # }
 //! #
 //! # #[tokio::main(flavor = "current_thread")]
-//! # async fn main() -> Result<(), StoreError> {
+//! # async fn main() -> Result<(), Error> {
 //! let flags = TableFlags {
 //!     sqlite_only: vec!["local_notes".to_owned()],
 //!     remote_only: vec!["remote_audit".to_owned()],
