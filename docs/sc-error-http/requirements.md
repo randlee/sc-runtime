@@ -29,7 +29,7 @@ sc-runtime, so its ownership can move to the sc-error repository later.
 
 ---
 
-## REQ-SEH-0001: Self-contained crate published as `sc-error-http` 0.2.2
+## REQ-SEH-0001: Self-contained crate published as `sc-error-http` 0.2.3
 
 **Status:** Active
 **Version:** 1.3.0
@@ -41,8 +41,8 @@ nothing in sc-runtime.
 
 **MUST statements:**
 
-- The `crates/sc-error-http/Cargo.toml` manifest MUST declare its `sc-error` dependency as `sc-error.workspace = true`, the randlee/sc-error workspace dependency at version `0.2.2`.
-- The crate MUST be published to crates.io under the name `sc-error-http` at version `0.2.2`.
+- The `crates/sc-error-http/Cargo.toml` manifest MUST declare its `sc-error` dependency as `sc-error.workspace = true`, the randlee/sc-error workspace dependency at version `0.2.3`.
+- The crate MUST be published to crates.io under the name `sc-error-http` at version `0.2.3`.
 
 **MUST NOT statements:**
 
@@ -62,13 +62,15 @@ Amended 2026-12-27 (version 1.2.0, decisions D64 and D65): the crate is a member
 
 Amended 2026-12-27 (phase-m, architect decision D78): release target 0.2.2.
 
+Amended 2026-12-28 (phase-m, decision D95): release target 0.2.3, all sc-error crates pinned to each other at `=0.2.3`.
+
 ### Success Criteria
 
 **Acceptance Criteria:**
 
-- [ ] `cargo metadata` for `crates/sc-error-http` lists `sc-error` with requirement `=0.2.2`, resolved to the `crates/sc-error` path of the workspace.
+- [ ] `cargo metadata` for `crates/sc-error-http` lists `sc-error` with requirement `=0.2.3`, resolved to the `crates/sc-error` path of the workspace.
 - [ ] `cargo metadata` for `crates/sc-error-http` lists no dependency whose package is a member of the sc-runtime workspace.
-- [ ] `cargo package -p sc-error-http` produces `sc-error-http-0.2.2.crate`.
+- [ ] `cargo package -p sc-error-http` produces `sc-error-http-0.2.3.crate`.
 
 ### Related Documents
 
@@ -231,7 +233,7 @@ Amended 2026-12-27 (decision D93): the D92 note's first clause is withdrawn. Onl
 
 ### Implementation Notes
 
-`details` is held as `serde_json::Value`, so arbitrary JSON survives unchanged.
+`details` is held as an ordered `sc_error::Field` object (decision D95), so key order and values survive unchanged; the spelling of numbers is not kept.
 
 ### Related Documents
 
@@ -261,7 +263,7 @@ Added 2026-12-27 (phase-m, architect decision D7; the module record [REQ-SEH-000
 **MUST statements:**
 
 - The `crates/sc-error-http` folder of the randlee/sc-error repository MUST hold the requirement records of `sc-error-http` in its own `crates/sc-error-http/docs/` folder.
-- `sc-error-http` 0.2.2 MUST be published to crates.io before every sc-runtime crate that depends on it is published.
+- `sc-error-http` 0.2.3 MUST be published to crates.io before every sc-runtime crate that depends on it is published.
 - The pull-request CI of the randlee/sc-error repository MUST run the tests of `sc-error-http` with `crates/sc-error-http` as the working directory.
 - The `crates/sc-error-http/Cargo.toml` manifest MUST declare `version.workspace = true`, as a member of the randlee/sc-error repository's Cargo workspace.
 
@@ -276,13 +278,15 @@ Amended 2026-12-27 (version 1.3.0, decision D64): `sc-error-http` is a member of
 
 Amended 2026-12-27 (phase-m, architect decision D78): release target 0.2.2.
 
+Amended 2026-12-28 (phase-m, decision D95): release target 0.2.3, all sc-error crates pinned to each other at `=0.2.3`.
+
 ### Success Criteria
 
 **Acceptance Criteria:**
 
 - [ ] `cargo metadata --no-deps` at the randlee/sc-error repository root lists `sc-error-http` among `workspace_members`, with the same version as `sc-error`.
 - [ ] `crates/sc-error-http/docs/requirements.md` exists and holds every `REQ-SEH` record.
-- [ ] The crates.io publish time of `sc-error-http` 0.2.2 is earlier than that of every sc-runtime crate whose manifest depends on `sc-error-http`.
+- [ ] The crates.io publish time of `sc-error-http` 0.2.3 is earlier than that of every sc-runtime crate whose manifest depends on `sc-error-http`.
 - [ ] A randlee/sc-error workflow that runs on `pull_request` has a job step that runs `cargo test` with `working-directory: crates/sc-error-http`, and that job passes on the pull request that adds it.
 
 ### Related Documents
