@@ -15,6 +15,7 @@ sc-error.workspace = true
 schema = { path = "../schema", version = "0.1.1" }
 
 [dev-dependencies]
+sc-storage.workspace = true
 serde = { workspace = true }
 tokio = { workspace = true, features = ["macros", "rt"] }
 toml = { workspace = true }

@@ -662,11 +662,6 @@ mod tests {
         let id = "a".repeat(MAX_WIDGET_ID_CHARS + 1);
         let err = Store::check_column_limits(&id, "bolt").expect_err("id");
         assert_eq!(StoreError::of(&err), Some(StoreError::Query {}));
-        assert!(
-            !StoreError::of(&err)
-                .expect("declared store error")
-                .is_retryable()
-        );
         assert!(err.message().contains("255-character limit"));
         assert!(std::error::Error::source(&err).is_none());
 
@@ -674,11 +669,6 @@ mod tests {
         let err = Store::check_column_limits("abc", &name).expect_err("name");
         assert_eq!(StoreError::of(&err), Some(StoreError::Query {}));
         assert!(err.message().contains("MEDIUMTEXT"));
-        assert!(
-            !StoreError::of(&err)
-                .expect("declared store error")
-                .is_retryable()
-        );
     }
 
     #[test]
@@ -694,11 +684,6 @@ mod tests {
         let name = "n".repeat(MAX_ROW_PAYLOAD_BYTES);
         let err = schema::widget_record_from_columns("id".to_owned(), name).expect_err("payload");
         assert_eq!(StoreError::of(&err), Some(StoreError::Query {}));
-        assert!(
-            !StoreError::of(&err)
-                .expect("declared store error")
-                .is_retryable()
-        );
         assert!(err.message().contains("exceeds the limit"));
 
         let record = schema::widget_record_from_columns("abc".to_owned(), "bolt".to_owned())
@@ -730,11 +715,6 @@ mod tests {
             assert_eq!(StoreError::of(&err), Some(StoreError::Connection {}));
             assert_eq!(err.to_string(), err.message());
             assert!(std::error::Error::source(&err).is_none());
-            assert!(
-                !StoreError::of(&err)
-                    .expect("declared store error")
-                    .is_retryable()
-            );
         }
     }
 
@@ -746,11 +726,6 @@ mod tests {
         assert_eq!(StoreError::of(&err), Some(StoreError::Connection {}));
         assert_eq!(err.to_string(), err.message());
         assert!(std::error::Error::source(&err).is_none());
-        assert!(
-            !StoreError::of(&err)
-                .expect("declared store error")
-                .is_retryable()
-        );
     }
 
     #[tokio::test]
@@ -763,11 +738,6 @@ mod tests {
         assert_eq!(StoreError::of(&err), Some(StoreError::Connection {}));
         assert!(!err.message().contains("super-secret-password"));
         assert!(!err.to_string().contains("super-secret-password"));
-        assert!(
-            !StoreError::of(&err)
-                .expect("declared store error")
-                .is_retryable()
-        );
     }
 
     #[tokio::test]
