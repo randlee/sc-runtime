@@ -74,8 +74,8 @@ Amended 2026-12-27 (phase-m, architect decision D78): release target 0.2.2.
 
 **External References:**
 
-- [ANC-009](../plans/phase-m/anchors.json)
-- [ANC-011](../plans/phase-m/anchors.json)
+- [ANC-009](https://github.com/randlee/sc-runtime/blob/develop/docs/plans/phase-m/anchors.json)
+- [ANC-011](https://github.com/randlee/sc-runtime/blob/develop/docs/plans/phase-m/anchors.json)
 
 ---
 
@@ -120,7 +120,7 @@ classes without code in this crate.
 
 **External References:**
 
-- [ANC-009](../plans/phase-m/anchors.json)
+- [ANC-009](https://github.com/randlee/sc-runtime/blob/develop/docs/plans/phase-m/anchors.json)
 
 ---
 
@@ -153,7 +153,7 @@ reusing `Error::to_json` keeps one serialisation.
 
 **External References:**
 
-- [ANC-009](../plans/phase-m/anchors.json)
+- [ANC-009](https://github.com/randlee/sc-runtime/blob/develop/docs/plans/phase-m/anchors.json)
 
 ---
 
@@ -189,7 +189,7 @@ adapter optional leaves the crate free of axum for other users.
 
 **External References:**
 
-- [ANC-009](../plans/phase-m/anchors.json)
+- [ANC-009](https://github.com/randlee/sc-runtime/blob/develop/docs/plans/phase-m/anchors.json)
 
 ---
 
@@ -237,8 +237,8 @@ sc-error 0.2.0 has no third-party dependencies and so no `Deserialize`; a client
 
 **External References:**
 
-- [ANC-003](../plans/phase-m/anchors.json)
-- [ANC-009](../plans/phase-m/anchors.json)
+- [ANC-003](https://github.com/randlee/sc-runtime/blob/develop/docs/plans/phase-m/anchors.json)
+- [ANC-009](https://github.com/randlee/sc-runtime/blob/develop/docs/plans/phase-m/anchors.json)
 
 ## REQ-SEH-0006: `sc-error-http` is a self-contained module outside the sc-runtime workspace
 
@@ -286,8 +286,8 @@ Amended 2026-12-27 (phase-m, architect decision D78): release target 0.2.2.
 
 **External References:**
 
-- [ANC-009](../plans/phase-m/anchors.json)
-- [ANC-011](../plans/phase-m/anchors.json)
+- [ANC-009](https://github.com/randlee/sc-runtime/blob/develop/docs/plans/phase-m/anchors.json)
+- [ANC-011](https://github.com/randlee/sc-runtime/blob/develop/docs/plans/phase-m/anchors.json)
 
 ---
 

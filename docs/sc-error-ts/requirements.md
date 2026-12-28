@@ -71,8 +71,8 @@ Amended 2026-12-27 (phase-m, architect decision D78): release target 0.2.2.
 
 **External References:**
 
-- [ANC-008](../plans/phase-m/anchors.json)
-- [ANC-011](../plans/phase-m/anchors.json)
+- [ANC-008](https://github.com/randlee/sc-runtime/blob/develop/docs/plans/phase-m/anchors.json)
+- [ANC-011](https://github.com/randlee/sc-runtime/blob/develop/docs/plans/phase-m/anchors.json)
 
 ---
 
@@ -106,7 +106,7 @@ schema keeps one definition of the sc-error/1 document.
 
 **External References:**
 
-- [ANC-008](../plans/phase-m/anchors.json)
+- [ANC-008](https://github.com/randlee/sc-runtime/blob/develop/docs/plans/phase-m/anchors.json)
 
 ---
 
@@ -136,7 +136,7 @@ differently from sc-error; failing the build makes the drift visible.
 
 **External References:**
 
-- [ANC-008](../plans/phase-m/anchors.json)
+- [ANC-008](https://github.com/randlee/sc-runtime/blob/develop/docs/plans/phase-m/anchors.json)
 
 ## REQ-SET-0004: `@synaptic-canvas/sc-error` keeps its own records and is published before sc-runtime-ui
 
@@ -179,7 +179,7 @@ Amended 2026-12-27 (phase-m, architect decision D78): release target 0.2.2.
 
 **External References:**
 
-- [ANC-008](../plans/phase-m/anchors.json)
-- [ANC-011](../plans/phase-m/anchors.json)
+- [ANC-008](https://github.com/randlee/sc-runtime/blob/develop/docs/plans/phase-m/anchors.json)
+- [ANC-011](https://github.com/randlee/sc-runtime/blob/develop/docs/plans/phase-m/anchors.json)
 
 ---

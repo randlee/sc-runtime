@@ -87,8 +87,8 @@ Amended 2026-12-27 (decision D82): the `serde_json` requirement is the caret req
 
 **External References:**
 
-- [ANC-008](../plans/phase-m/anchors.json)
-- [ANC-011](../plans/phase-m/anchors.json)
+- [ANC-008](https://github.com/randlee/sc-runtime/blob/develop/docs/plans/phase-m/anchors.json)
+- [ANC-011](https://github.com/randlee/sc-runtime/blob/develop/docs/plans/phase-m/anchors.json)
 - [D47](https://github.com/randlee/sc-runtime/blob/develop/docs/plans/phase-m/decisions.md)
 - [D76](https://github.com/randlee/sc-runtime/blob/develop/docs/plans/phase-m/decisions.md)
 
@@ -134,7 +134,7 @@ the JSON key stays `class` (architect decision, 2026-12-27).
 
 **External References:**
 
-- [ANC-008](../plans/phase-m/anchors.json)
+- [ANC-008](https://github.com/randlee/sc-runtime/blob/develop/docs/plans/phase-m/anchors.json)
 
 ---
 
@@ -165,7 +165,7 @@ library failure".
 
 **External References:**
 
-- [ANC-008](../plans/phase-m/anchors.json)
+- [ANC-008](https://github.com/randlee/sc-runtime/blob/develop/docs/plans/phase-m/anchors.json)
 
 ## REQ-SEP-0004: `sc-error-py` is a self-contained module outside the sc-runtime workspace
 
@@ -213,7 +213,7 @@ Amended 2026-12-27 (phase-m, architect decision D78): release target 0.2.2.
 
 **External References:**
 
-- [ANC-008](../plans/phase-m/anchors.json)
-- [ANC-011](../plans/phase-m/anchors.json)
+- [ANC-008](https://github.com/randlee/sc-runtime/blob/develop/docs/plans/phase-m/anchors.json)
+- [ANC-011](https://github.com/randlee/sc-runtime/blob/develop/docs/plans/phase-m/anchors.json)
 
 ---
