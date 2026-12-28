@@ -63,16 +63,18 @@ fn success_and_failure_envelopes_keep_the_four_key_contract() {
 #[test]
 fn failure_document_matches_the_shared_error_json() {
     let error = codes::input_invalid("bad input").with_hint("correct the field");
-    let expected: Value = serde_json::from_str(&error.to_json()).expect("sc-error JSON");
+    let expected_json = error.to_json();
+    let expected: Value = serde_json::from_str(&expected_json).expect("sc-error JSON");
     let envelope: Envelope<()> = Err(error).into();
-    let value = serde_json::to_value(envelope).expect("failure envelope");
+    let value = serde_json::to_value(&envelope).expect("failure envelope");
     assert_eq!(value["error"], expected);
-    let fields = value["error"].as_object().expect("error object");
+    let serialized = serde_json::to_string(&envelope).expect("failure wire JSON");
     assert_eq!(
-        fields.keys().map(String::as_str).collect::<Vec<_>>(),
-        [
-            "schema", "code", "class", "severity", "message", "details", "hints", "cause"
-        ]
+        serialized,
+        format!(
+            r#"{{"version":"{ENVELOPE_VERSION}","ok":false,"data":null,"error":{expected_json}}}"#
+        ),
+        "wire field order matches the shared error JSON"
     );
 }
 
