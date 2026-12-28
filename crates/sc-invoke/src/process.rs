@@ -54,13 +54,14 @@ pub(crate) async fn supervise(
     let (mut out, mut err) = (Capped::default(), Capped::default());
     let finished = {
         let io = async {
-            let (status, (), out_error, err_error) = tokio::join!(
+            let (status, in_error, out_error, err_error) = tokio::join!(
                 tree.child.wait(),
                 feed(stdin, spec.input),
                 drain(stdout, &mut out),
                 drain(stderr, &mut err),
             );
             let status = status?;
+            in_error?;
             out_error?;
             err_error?;
             Ok::<_, io::Error>(status)
@@ -142,10 +143,23 @@ fn termination_result(kill: Option<io::Error>, reap: io::Result<()>) -> io::Resu
     }
 }
 
-async fn feed(stdin: Option<tokio::process::ChildStdin>, input: &[u8]) {
-    let Some(mut stdin) = stdin else { return };
-    let _ = stdin.write_all(input).await;
-    let _ = stdin.shutdown().await;
+async fn feed(stdin: Option<tokio::process::ChildStdin>, input: &[u8]) -> io::Result<()> {
+    let Some(mut stdin) = stdin else {
+        return Ok(());
+    };
+    feed_result(stdin.write_all(input).await, stdin.shutdown().await)
+}
+
+fn feed_result(write: io::Result<()>, shutdown: io::Result<()>) -> io::Result<()> {
+    // A child may exit without consuming its input.
+    for result in [write, shutdown] {
+        if let Err(error) = result
+            && error.kind() != io::ErrorKind::BrokenPipe
+        {
+            return Err(error);
+        }
+    }
+    Ok(())
 }
 #[derive(Default)]
 pub(crate) struct Capped {
@@ -174,6 +188,27 @@ mod tests {
     use super::*;
     use std::future;
     use tokio::io::AsyncWriteExt;
+
+    #[test]
+    fn feed_ignores_only_broken_pipes_on_write_and_shutdown() {
+        use io::ErrorKind::{BrokenPipe, PermissionDenied, WriteZero};
+        let failed = |kind: io::ErrorKind| Err(io::Error::from(kind));
+        feed_result(Ok(()), Ok(())).unwrap();
+        feed_result(failed(BrokenPipe), Ok(())).unwrap();
+        feed_result(Ok(()), failed(BrokenPipe)).unwrap();
+        assert_eq!(
+            feed_result(failed(WriteZero), failed(BrokenPipe))
+                .unwrap_err()
+                .kind(),
+            WriteZero
+        );
+        assert_eq!(
+            feed_result(failed(BrokenPipe), failed(PermissionDenied))
+                .unwrap_err()
+                .kind(),
+            PermissionDenied
+        );
+    }
 
     #[tokio::test]
     async fn capture_keeps_exactly_the_limit_while_draining_excess() {
