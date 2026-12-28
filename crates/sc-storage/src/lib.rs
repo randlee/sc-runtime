@@ -3,8 +3,6 @@
 #![cfg_attr(feature = "async", doc = include_str!("../README.md"))]
 use sc_lint_attributes::sc_lint as sc_record;
 pub mod codes;
-#[doc(hidden)]
-pub mod compat;
 mod query;
 mod value;
 pub use codes::StorageError;

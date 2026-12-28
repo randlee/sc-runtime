@@ -14,16 +14,6 @@ pub(crate) const MCP: &str = "/mcp";
 
 pub(crate) const REQUEST_ID: &str = "x-request-id";
 
-pub(crate) const REQUEST_TIMEOUT_BODY: &str = crate::codes::REQUEST_TIMEOUT.message();
-
-pub(crate) const DRAIN_TIMEOUT_BODY: &str = crate::codes::DRAIN_TIMEOUT.message();
-
-/// Wire hint for [`crate::codes::REQUEST_TIMEOUT`].
-pub(crate) const REQUEST_TIMEOUT_RECOVERY: &str = crate::codes::REQUEST_TIMEOUT.hint();
-
-/// Wire hint for [`crate::codes::DRAIN_TIMEOUT`].
-pub(crate) const DRAIN_TIMEOUT_RECOVERY: &str = crate::codes::DRAIN_TIMEOUT.hint();
-
 /// How long in-flight requests may finish after shutdown starts.
 pub(crate) const DRAIN_TIMEOUT: Duration = Duration::from_secs(30);
 

@@ -164,7 +164,7 @@ async fn cleanup_fixture_preserves_primary_startup_failure_and_runs_once() {
     let cleaned = Arc::new(AtomicUsize::new(0));
     let observed = cleaned.clone();
     let error = crate::tests::store_errors::make(
-        crate::tests::store_errors::CAUSAL,
+        crate::tests::store_errors::TEST_STORES,
         "primary failure",
         "fix application",
         None,

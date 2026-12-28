@@ -198,11 +198,11 @@ async fn connect_ready(
     let ready = async {
         let endpoint = serving
             .map_err(|_| {
-                RuntimeError::serve_failed(format!(
+                crate::codes::serve_failed(format!(
                     "daemon did not become ready within {HANG_GUARD:?}"
                 ))
             })?
-            .map_err(|_| RuntimeError::serve_failed(EXITED_BEFORE_READY))?;
+            .map_err(|_| crate::codes::serve_failed(EXITED_BEFORE_READY))?;
         let client = Client::new_with_test_timeouts(endpoint.clone(), HANG_GUARD, HANG_GUARD)
             .map_err(RuntimeError::serve_failed_error)?;
         let health = client.get::<serde::de::IgnoredAny>(HEALTH);
@@ -271,7 +271,7 @@ impl JoinGuard {
         };
         thread
             .join()
-            .map_err(|_| RuntimeError::serve_failed(JOIN_PANIC))?
+            .map_err(|_| crate::codes::serve_failed(JOIN_PANIC))?
     }
 }
 
@@ -297,7 +297,7 @@ fn join_failure(error: tokio::task::JoinError) -> sc_error::Error {
     } else {
         error.to_string()
     };
-    RuntimeError::serve_failed(detail).with_source(error)
+    crate::codes::serve_failed(detail).with_source(error)
 }
 
 async fn run_until_stopped<S, FStores, Fut, FRoutes, FCleanup, Cleanup>(
@@ -449,7 +449,7 @@ mod join_tests {
 
     #[test]
     fn join_preserves_the_actual_thread_error_after_physical_completion() {
-        let error = RuntimeError::serve_failed("joined worker's primary error");
+        let error = crate::codes::serve_failed("joined worker's primary error");
         let expected = error.clone();
         let finished = Arc::new(AtomicBool::new(false));
         let observed = finished.clone();

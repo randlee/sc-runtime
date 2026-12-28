@@ -51,10 +51,19 @@ def npm_lines(root):
     return count
 
 
-totals = {
-    crate["crate"]: crate["prod"]
-    for crate in json.load(sys.stdin)["data"]["crate_totals"]
-}
+usage = (
+    "Usage: sc-lint lint line-counts --root . --config sc-lint.toml --json | "
+    "python3 scripts/check_crate_budgets.py docs/plans/phase-j/plan.toml"
+)
+if len(sys.argv) != 2 or sys.stdin.isatty():
+    sys.exit(usage)
+try:
+    report = json.load(sys.stdin)
+except json.JSONDecodeError as error:
+    reason = "invalid JSON" if error.doc.strip() else "empty input"
+    sys.exit(f"crate budgets: {reason} from stdin.\n{usage}")
+
+totals = {crate["crate"]: crate["prod"] for crate in report["data"]["crate_totals"]}
 with open(sys.argv[1], "rb") as plan_file:
     plan = tomllib.load(plan_file)
 with open("Cargo.toml", "rb") as workspace_file:

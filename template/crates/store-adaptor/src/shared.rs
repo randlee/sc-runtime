@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use schema::{EngineStore, Membership, RowRecord, StoreError, TableName};
+use schema::{EngineStore, Membership, RowRecord, TableName};
 
 /// Tables and columns that exist on only one of the two stores.
 ///
@@ -40,7 +40,7 @@ impl TableFlags {
     ///
     /// # Errors
     ///
-    /// Returns [`StoreError::MembershipInvalid`] when `remote_engine` is not a
+    /// Returns [`schema::StoreError::MembershipInvalid`] when `remote_engine` is not a
     /// membership key. The message names the valid keys; the shared error hints
     /// explain the `membership.toml` rule.
     ///
@@ -98,7 +98,7 @@ impl TableFlags {
     ///
     /// # Errors
     ///
-    /// Returns [`StoreError::TableMissing`] when `table` is sqlite-only or
+    /// Returns [`schema::StoreError::TableMissing`] when `table` is sqlite-only or
     /// remote-only. The message names which side stores it; the shared error hints
     /// explain how to choose a table both stores share.
     pub fn ensure_shared_table(&self, table: impl AsRef<str>) -> Result<(), sc_error::Error> {
@@ -193,7 +193,7 @@ pub trait Rollup {
 ///
 /// # Errors
 ///
-/// Returns [`StoreError::TableMissing`] from [`TableFlags::ensure_shared_table`]
+/// Returns [`schema::StoreError::TableMissing`] from [`TableFlags::ensure_shared_table`]
 /// when `table` is sqlite-only or remote-only, before either store is called.
 /// Otherwise returns the source read error or the destination write error.
 /// [`Rollup::rollup`] does not fail.
