@@ -66,7 +66,7 @@ async fn rejecting_receiver_preserves_runtime_failure() {
         .logger(receiver)
         .stores(|| async {
             Err::<(), _>(store_errors::make(
-                store_errors::SENTINEL,
+                store_errors::TEST_STORES,
                 "sentinel",
                 "retry",
                 None,

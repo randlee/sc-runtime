@@ -508,14 +508,11 @@ async fn shutdown_drain_is_bounded() {
     );
     let diagnostic = events[1].diagnostic.as_ref().expect("diagnostic");
     assert_eq!(diagnostic.code.as_str(), "RUNTIME.DRAIN_TIMEOUT");
-    assert_eq!(diagnostic.message, crate::constants::DRAIN_TIMEOUT_BODY);
+    assert_eq!(diagnostic.message, crate::codes::DRAIN_TIMEOUT.message());
     let sc_observability_types::Remediation::Recoverable { steps } = &diagnostic.remediation else {
         panic!("expected drain recovery");
     };
-    assert_eq!(
-        steps.first_step(),
-        Some(crate::constants::DRAIN_TIMEOUT_RECOVERY)
-    );
+    assert_eq!(steps.first_step(), Some(crate::codes::DRAIN_TIMEOUT.hint()));
 }
 
 struct CancelOnDrop(Arc<AtomicBool>);
