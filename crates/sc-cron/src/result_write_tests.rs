@@ -200,3 +200,32 @@ async fn scheduler_logs_completion_write_and_join_failures_and_keeps_running() {
         }
     }).await;
 }
+
+#[tokio::test]
+async fn unpersistable_detail_still_delivers_and_logs_the_run_and_codec_failure() {
+    let mut r = rig();
+    let (events, mut logged) = mpsc::unbounded_channel();
+    let log = Arc::new(ChannelLog {
+        service: sc_observability_types::ServiceName::new("codec-failure").unwrap(),
+        events,
+    });
+    let cron = memory(&r).with_log(log, LogLevel::Errors);
+    let id = cron.add(new("deep-error", "deep-error")).await.unwrap();
+    let error = cron.trigger(&id).await.unwrap_err();
+    assert_eq!(error.code(), sc_storage::codes::SCHEMA_MISMATCH);
+    let (seen, result) = r.results.try_recv().unwrap();
+    assert_eq!(seen, id.0);
+    assert_eq!(result.unwrap_err().code(), sc_invoke::codes::EXITED);
+    let run = logged.try_recv().unwrap();
+    assert_eq!(run.fields["schedule_id"], id.0);
+    assert_eq!(run.fields["outcome_kind"], "INVOKE.EXITED");
+    assert_eq!(
+        logged.try_recv().unwrap().fields["error"],
+        error.to_string()
+    );
+    assert!(matches!(
+        logged.try_recv(),
+        Err(mpsc::error::TryRecvError::Empty)
+    ));
+    assert!(cron.list().await.unwrap()[0].last_run_at.is_none());
+}
