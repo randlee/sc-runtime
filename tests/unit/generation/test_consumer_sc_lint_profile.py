@@ -11,6 +11,7 @@ import unittest
 from unittest.mock import patch
 
 from tests.integration.generation.generate_owned import cargo_generate, run_generation
+from tests.integration.generation.owned_process import generated_environment
 
 ROOT = Path(__file__).resolve().parents[3]
 ANALYZERS = ("sc-boundary", "sc-portability", "sc-runtime")
@@ -51,7 +52,7 @@ class ConsumerProfileTests(unittest.TestCase):
         self.env = self.environment(self.state)
 
     def environment(self, state):
-        """Give each regression an independent installation and writable caches."""
+        """Isolate tool installs and caches; keep Cargo builds in the bounded target."""
         state = Path(state)
         state.mkdir(parents=True, exist_ok=True)
         original_home = Path.home()
@@ -71,7 +72,6 @@ class ConsumerProfileTests(unittest.TestCase):
                 "PIP_CACHE_DIR": str(state / "pip-cache"),
                 "SC_LINT_INSTALL_DIR": str(state / "install" / "bin"),
                 "CARGO_HOME": str(state / "cargo"),
-                "CARGO_TARGET_DIR": str(state / "target"),
                 "RUSTUP_HOME": os.environ.get(
                     "RUSTUP_HOME", str(original_home / ".rustup")
                 ),
@@ -109,7 +109,7 @@ class ConsumerProfileTests(unittest.TestCase):
             "keep this installation unchanged\n"
         )
         env["PATH"] = str(ambient) + os.pathsep + env.get("PATH", "")
-        return env
+        return generated_environment(env)
 
     def execute(self, root, argv, *, env=None):
         return run_generation(
