@@ -557,7 +557,7 @@ mod tests {
         let error = add(capped.clone(), schedule_body("schedule-10"))
             .await
             .expect_err("the default limit rejects the eleventh row");
-        assert_eq!(error.code.as_str(), "CRON.LIMIT_REACHED");
+        assert_eq!(error.code().wire(), "CRON.LIMIT_REACHED");
 
         let unlimited = open_with_config(json!({"max_schedule_rows": 0}));
         for index in 0..11 {
@@ -596,18 +596,18 @@ mod tests {
         let failed = trigger(cron.clone(), CronId { id: process.id })
             .await
             .expect_err("the process invoker runs and cannot spawn a missing program");
-        assert_eq!(failed.code.as_str(), "CRON.JOB_FAILED");
+        assert_eq!(failed.code().wire(), "CRON.JOB_FAILED");
         assert!(
-            failed.message.contains("could not be started"),
+            failed.message().contains("could not be started"),
             "{}",
-            failed.message
+            failed.message()
         );
         let mut unknown = schedule_body("unknown-kind");
         unknown.job.kind = "missing".into();
         let error = add(cron.clone(), unknown)
             .await
             .expect_err("an unregistered kind is refused");
-        assert_eq!(error.code.as_str(), "CRON.INVALID_JOB");
+        assert_eq!(error.code().wire(), "CRON.INVALID_JOB");
         let monty = run_job(
             &cron,
             "monty",

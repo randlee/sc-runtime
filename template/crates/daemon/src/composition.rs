@@ -148,7 +148,7 @@ pub async fn run(
 #[cfg(feature = "cron")]
 async fn join_cron_after_cancel(
     cancel: CancellationToken,
-    worker: tokio::task::JoinHandle<Result<(), sc_cron::CronError>>,
+    worker: tokio::task::JoinHandle<Result<(), sc_error::Error>>,
 ) -> Option<String> {
     cancel.cancelled().await;
     // Match sc-runtime: 30 seconds of drain plus its 1-second backstop.
@@ -181,7 +181,7 @@ fn finish_cron(
     );
     Err(match primary {
         Ok(()) => worker,
-        Err(mut primary) => with_secondary(primary, &worker),
+        Err(primary) => with_secondary(primary, &worker),
     })
 }
 
@@ -651,7 +651,7 @@ mod startup_tests {
         let worker = tokio::spawn(async move {
             let _lifetime = lifetime;
             entered.send(()).expect("worker started");
-            std::future::pending::<Result<(), sc_cron::CronError>>().await
+            std::future::pending::<Result<(), sc_error::Error>>().await
         });
         started.await.expect("controlled worker start");
         let join = super::join_cron_after_cancel(cancel, worker);
@@ -920,7 +920,7 @@ mod startup_tests {
         let worker = tokio::spawn(async move {
             let _lifetime = lifetime;
             entered.send(()).expect("worker started");
-            std::future::pending::<Result<(), sc_cron::CronError>>().await
+            std::future::pending::<Result<(), sc_error::Error>>().await
         });
         started.await.expect("controlled worker start");
         cancel.cancel();
@@ -977,6 +977,6 @@ mod startup_tests {
                 .wire(),
             primary.code().wire()
         );
-        assert_eq!(super::finish_cron(Ok(()), None), Ok(()));
+        assert!(super::finish_cron(Ok(()), None).is_ok());
     }
 }
