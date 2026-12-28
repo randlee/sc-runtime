@@ -1,0 +1,51 @@
+{
+  "reviewer": "hexide-bd-reviewer-aggressive sc-cron",
+  "mode": "aggressive",
+  "scope": "git diff origin/wave/phase-m-1 7ecd271 -- crates/sc-cron crates/sc-cron-sqlite-tests crates/sc-command template/crates",
+  "frozen_head": "7ecd271",
+  "crates": [],
+  "net_line_delta": -19,
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "important",
+      "location": "crates/sc-cron/src/lib.rs:484",
+      "summary": "Before the migration the arm matched only Err(CronError::Storage(_)). Now it matches every error a job task returns, including a failed invocation or env() error that invoke() has already logged as the run event via log_result(Some(..)). Every failing scheduled run now gives a run event plus an extra non-run error event. That breaks 'exactly one log event for each run', and REQ-CRON-0110 limits non-run events to storage or join failures. This is a public behaviour change that no record documents.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F2",
+      "severity": "important",
+      "location": "crates/sc-cron/src/result_write_tests.rs:129",
+      "summary": "The scheduler logging test only covers specs whose task error is a storage failure or a panic. No test schedules an invocation that fails and counts the events, so F1 went unnoticed.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F3",
+      "severity": "nit",
+      "location": "template/crates/service/src/scripts.rs:152",
+      "summary": "The same construction appears in template/crates/daemon/src/scripts.rs:108 (`sc_error::Error::from(sc_script::ScriptError::Script {}).with_message(error)`). sc-script owns ScriptError, and its error_codes! table could give the template a generated constructor (codes::script(..)), so the template does not need to rebuild it.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F4",
+      "severity": "question",
+      "location": "crates/sc-cron/src/codes.rs:4",
+      "summary": "`pub mod codes` publishes three class constants (INVALID_INPUT, SCHEDULE_MISSING, CONFLICT), the wire codes CRON.INVALID_CRON, CRON.NOT_FOUND and CRON.LIMIT_REACHED, and the hint texts. REQ-CRON-0005 names the variants and fields but no wire strings or classes, so the wire contract is defined only in code. INVALID_INPUT and CONFLICT look like generic classes; check whether sc-error already provides shared classes they should reuse.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F5",
+      "severity": "nit",
+      "location": "crates/sc-cron/src/lib.rs:123",
+      "summary": "Now that every error is an sc_error::Error with a wire code, this hand-written variant-name table repeats what sc-invoke's code table already has (the code's wire or variant name). It is about 18 lines that have to track each sc-invoke variant by hand.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    }
+  ],
+  "summary": "5 findings"
+}
