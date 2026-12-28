@@ -1703,18 +1703,19 @@ dependencies = [
 
 [[package]]
 name = "sc-error"
-version = "0.2.2"
+version = "0.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a4f5cc057e4a4d2844ff7f7645d0dc6e75c1309c8cc867ddbe1709081f504f79"
+checksum = "4a37aff77542c390fe68c2471eed3fbcdc44b6823f55f0cd600919a114387005"
 dependencies = [
  "sc-error-macros",
+ "serde",
 ]
 
 [[package]]
 name = "sc-error-http"
-version = "0.2.2"
+version = "0.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c3091b6ecf0645260bd284160787544cb9c3bd9dbfd53ccf4acfdaac367112ee"
+checksum = "49d2b02741b073c0a67147330317d7d8ef7c337b6cc56ed5b53eec9f16ac2130"
 dependencies = [
  "http",
  "sc-error",
@@ -1724,9 +1725,9 @@ dependencies = [
 
 [[package]]
 name = "sc-error-macros"
-version = "0.2.2"
+version = "0.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b0ac77a563cd2932419adebd0e07825df258d241ad37eaf0f70d59cd029afe48"
+checksum = "8372d6c7a0a39a20760ba098461f179be6999da8f4eca38fddd5d3f96795d3e0"
 
 [[package]]
 name = "sc-invoke"
@@ -1871,8 +1872,6 @@ version = "1.0.154"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e7e9cc8b1b85264074fbcc02a88680c4096b1e47df8f739dceb03bf482f04bd6"
 dependencies = [
- "foldhash",
- "indexmap",
  "itoa",
  "memchr",
  "serde",

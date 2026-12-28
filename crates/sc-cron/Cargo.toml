@@ -13,7 +13,7 @@ categories = ["date-and-time", "asynchronous"]
 rust-version.workspace = true
 
 [dependencies]
-sc-error = ">=0.2.2"
+sc-error = ">=0.2.3"
 sc-invoke = { workspace = true }
 sc-storage = { workspace = true, features = ["async"] }
 sc-command = { workspace = true, default-features = false }

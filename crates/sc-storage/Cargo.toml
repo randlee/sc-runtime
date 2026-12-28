@@ -20,7 +20,7 @@ sync = []
 conformance = []
 
 [dependencies]
-sc-error = ">=0.2.2"
+sc-error = ">=0.2.3"
 # Stub until sc-lint-attributes with record(...) is on crates.io; swap back to the real crate here.
 sc-lint-attributes.workspace = true
 async-trait = { version = "0.1.89", optional = true }
