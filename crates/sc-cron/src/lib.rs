@@ -1,9 +1,10 @@
 #![forbid(unsafe_code)]
-use sc_invoke::{Env, InvokeError, Job, Output};
-use sc_invoke::{ErrorKind, Invokers};
-use sc_observability_types::Level::{Error, Info};
+pub mod codes;
+use sc_error::Error;
+use sc_invoke::{Env, Invokers, Job, Output};
+use sc_observability_types::Level::{Error as LogError, Info};
 use sc_storage::{Filter, Query, Transactional, Tx, Writer};
-use sc_storage::{StorageError, StorageErrorKind, StorageRow, StorageValue};
+use sc_storage::{StorageRow, StorageValue};
 use serde::{Deserialize, Serialize};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
@@ -16,11 +17,11 @@ pub type Timestamp = jiff::Timestamp;
 #[derive(Clone, Debug)]
 pub struct CronExpr(String, croner::Cron);
 impl CronExpr {
-    pub fn parse(s: &str) -> Result<Self, CronError> {
+    pub fn parse(s: &str) -> Result<Self, Error> {
         if s.trim_start().starts_with('@')
             && !matches!(s, "@hourly" | "@daily" | "@weekly" | "@monthly" | "@yearly")
         {
-            return Err(CronError::InvalidCron(s.into()));
+            return Err(codes::invalid_cron(s));
         }
         croner::parser::CronParser::builder()
             .seconds(croner::parser::Seconds::Required)
@@ -31,7 +32,7 @@ impl CronExpr {
             .build()
             .parse(s)
             .map(|x| Self(s.into(), x))
-            .map_err(|_| CronError::InvalidCron(s.into()))
+            .map_err(|_| codes::invalid_cron(s))
     }
     pub fn as_str(&self) -> &str {
         &self.0
@@ -75,7 +76,7 @@ pub struct Schedule {
     pub enabled: bool,
     pub next_due_at: Timestamp,
     pub last_run_at: Option<Timestamp>,
-    pub last_error: Option<InvokeError>,
+    pub last_error: Option<serde_json::Value>,
 }
 pub struct NewSchedule {
     pub name: String,
@@ -83,57 +84,20 @@ pub struct NewSchedule {
     pub job: Job,
     pub input: serde_json::Value,
 }
-#[derive(Debug)]
-pub enum CronError {
-    InvalidCron(String),
-    Invoke(InvokeError),
-    NotFound(ScheduleId),
-    Storage(StorageError),
-    LimitReached { limit: u64 },
-}
-impl std::fmt::Display for CronError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::InvalidCron(expr) => write!(f, "invalid cron expression `{expr}`"),
-            Self::Invoke(e) => write!(f, "invocation failed: {e}"),
-            Self::NotFound(id) => write!(f, "schedule {} not found", id.0),
-            Self::Storage(e) => write!(f, "storage failed: {e}"),
-            Self::LimitReached { limit } => write!(f, "schedule limit {limit} reached"),
-        }
-    }
-}
-impl std::error::Error for CronError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Invoke(e) => Some(e),
-            Self::Storage(e) => Some(e),
-            _ => None,
-        }
-    }
-}
-impl From<StorageError> for CronError {
-    fn from(e: StorageError) -> Self {
-        Self::Storage(e)
-    }
-}
-impl From<InvokeError> for CronError {
-    fn from(e: InvokeError) -> Self {
-        Self::Invoke(e)
-    }
-}
+pub use codes::CronError;
 impl StorageRow for Schedule {
     const TABLE: &'static str = "sc_cron_schedules";
     const COLUMNS: &'static [&'static str] = &["id", "name", "body"];
     const KEY_COLUMNS: &'static [&'static str] = &["id"];
     const GENERATED_KEY: bool = true;
-    fn encode(&self) -> Result<Vec<StorageValue>, StorageError> {
+    fn encode(&self) -> Result<Vec<StorageValue>, Error> {
         Ok(vec![
             StorageValue::Integer(self.id.0),
             StorageValue::Text(self.name.clone()),
             StorageValue::Text(serde_json::to_string(self).map_err(codec_error)?),
         ])
     }
-    fn decode(values: Vec<StorageValue>) -> Result<Self, StorageError> {
+    fn decode(values: Vec<StorageValue>) -> Result<Self, Error> {
         match values.as_slice() {
             [
                 StorageValue::Integer(id),
@@ -152,19 +116,14 @@ impl StorageRow for Schedule {
         }
     }
 }
-fn codec_error(e: impl std::fmt::Display) -> StorageError {
-    StorageError::new(
-        StorageErrorKind::SchemaMismatch,
-        "CRON.ROW",
-        e.to_string(),
-        false,
-        "Check schedule schema.",
-    )
+fn codec_error(e: impl std::fmt::Display) -> Error {
+    sc_storage::codes::schema_mismatch(e.to_string())
 }
+
 #[async_trait::async_trait]
 pub trait CronApp: Send + Sync {
-    fn env(&self, schedule: &Schedule) -> Result<Env, InvokeError>;
-    async fn on_result(&self, _schedule: &Schedule, _result: &Result<Output, InvokeError>) {}
+    fn env(&self, schedule: &Schedule) -> Result<Env, Error>;
+    async fn on_result(&self, _schedule: &Schedule, _result: &Result<Output, Error>) {}
 }
 #[derive(Clone, Copy, Debug, serde::Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -191,13 +150,6 @@ impl Clock for SystemClock {
 }
 #[cfg(test)]
 mod tests;
-
-fn invoke_error(kind: sc_invoke::ErrorKind, message: &str) -> InvokeError {
-    InvokeError {
-        kind,
-        message: message.into(),
-    }
-}
 
 pub struct Cron<S> {
     storage: Arc<S>,
@@ -252,19 +204,19 @@ impl<S: Writer<Schedule> + Transactional + 'static> Cron<S> {
         self.max_schedules = Some(limit);
         self
     }
-    pub async fn add(&self, new: NewSchedule) -> Result<ScheduleId, CronError> {
+    pub async fn add(&self, new: NewSchedule) -> Result<ScheduleId, Error> {
         let cron = CronExpr::parse(&new.cron)?;
         let invoker = self
             .invokers
             .get(&new.job.kind)
-            .ok_or_else(|| invoke_error(ErrorKind::UnknownKind, "Unregistered job kind"))?;
+            .ok_or_else(|| sc_invoke::codes::unknown_kind(new.job.kind.as_str()))?;
         invoker.validate(&new.job.spec)?;
         if !(std::time::Duration::from_millis(1)..=std::time::Duration::from_secs(86400))
             .contains(&new.job.timeout)
         {
-            return Err(
-                invoke_error(ErrorKind::InvalidSpec, "Timeout must be 1 ms through 24 h").into(),
-            );
+            return Err(sc_invoke::codes::invalid_spec(
+                "Timeout must be 1 ms through 24 h",
+            ));
         }
         let next_due_at = due_after(&cron, self.clock.now());
         let limit = self.max_schedules;
@@ -297,23 +249,23 @@ impl<S: Writer<Schedule> + Transactional + 'static> Cron<S> {
                 })
             })
             .await?
-            .map_err(|limit| CronError::LimitReached { limit })?;
+            .map_err(codes::limit_reached)?;
         self.wake.notify_one();
         Ok(id)
     }
-    pub async fn list(&self) -> Result<Vec<Schedule>, CronError> {
+    pub async fn list(&self) -> Result<Vec<Schedule>, Error> {
         let mut rows = self.storage.select(&Query::new(Filter::all())).await?;
         rows.sort_by(|a, b| a.name.cmp(&b.name).then(a.id.0.cmp(&b.id.0)));
         Ok(rows)
     }
-    pub async fn remove(&self, id: &ScheduleId) -> Result<(), CronError> {
+    pub async fn remove(&self, id: &ScheduleId) -> Result<(), Error> {
         if !self.storage.delete(&[StorageValue::Integer(id.0)]).await? {
-            return Err(CronError::NotFound(*id));
+            return Err(codes::schedule_not_found(id.get()));
         }
         self.wake.notify_one();
         Ok(())
     }
-    pub async fn set_enabled(&self, id: &ScheduleId, enabled: bool) -> Result<(), CronError> {
+    pub async fn set_enabled(&self, id: &ScheduleId, enabled: bool) -> Result<(), Error> {
         let id = *id;
         let now = self.clock.now();
         let found = self
@@ -334,42 +286,43 @@ impl<S: Writer<Schedule> + Transactional + 'static> Cron<S> {
             })
             .await?;
         if !found {
-            return Err(CronError::NotFound(id));
+            return Err(codes::schedule_not_found(id.get()));
         }
         self.wake.notify_one();
         Ok(())
     }
-    pub async fn trigger(&self, id: &ScheduleId) -> Result<Output, CronError> {
+    pub async fn trigger(&self, id: &ScheduleId) -> Result<Output, Error> {
         let row = self
             .storage
             .get(&[StorageValue::Integer(id.0)])
             .await?
-            .ok_or(CronError::NotFound(*id))?;
+            .ok_or_else(|| codes::schedule_not_found(id.get()))?;
         let _activity = Activity::enter(self.active.clone(), *id);
         self.invoke(row, CancellationToken::new()).await
     }
-    async fn invoke(&self, row: Schedule, cancel: CancellationToken) -> Result<Output, CronError> {
+    async fn invoke(&self, row: Schedule, cancel: CancellationToken) -> Result<Output, Error> {
         let start = Instant::now();
         let future = async {
             let env = self.app.env(&row)?;
             let invoker = self
                 .invokers
                 .get(&row.job.kind)
-                .ok_or_else(|| invoke_error(ErrorKind::UnknownKind, "Unregistered job kind"))?;
+                .ok_or_else(|| sc_invoke::codes::unknown_kind(row.job.kind.as_str()))?;
             invoker.invoke(&row.job, &row.input, &env, cancel).await
         };
         let result = future.await;
         let when = self.clock.now();
-        let mut error = result.as_ref().err().cloned();
-        // App invokers set the message freely; keep the stored text within sc-invoke's bound.
-        if let Some(e) = &mut error {
-            e.message.truncate(e.message.floor_char_boundary(4096));
-        }
+        let error_json = result
+            .as_ref()
+            .err()
+            .map(|error| sc_invoke::bound_error(error.clone()).to_json());
         let written = self
             .storage
             .transaction(|tx| {
-                let error = error.clone();
+                // Handle codec errors with write failures so the run still reaches on_result.
+                let error = error_json.as_deref().map(serde_json::from_str).transpose();
                 Box::pin(async move {
+                    let error = error.map_err(codec_error)?;
                     if let Some(mut current) = tx
                         .get::<Schedule>(&[StorageValue::Integer(row.id.0)])
                         .await?
@@ -384,12 +337,12 @@ impl<S: Writer<Schedule> + Transactional + 'static> Cron<S> {
             .await;
         self.app.on_result(&row, &result).await;
         self.log_result(Some((row.id, &result, start.elapsed())), None);
-        written?;
-        result.map_err(CronError::Invoke)
+        written.inspect_err(|error| self.log_result(None, Some(error.to_string())))?;
+        result
     }
     fn log_result(
         &self,
-        run: Option<(ScheduleId, &Result<Output, InvokeError>, Duration)>,
+        run: Option<(ScheduleId, &Result<Output, Error>, Duration)>,
         failure: Option<String>,
     ) {
         let Some((log, level)) = &self.log else {
@@ -403,7 +356,7 @@ impl<S: Writer<Schedule> + Transactional + 'static> Cron<S> {
             log.service_name().clone(),
             "cron.run",
             "invoke",
-            if failed { Error } else { Info },
+            if failed { LogError } else { Info },
             Some(if failed { "failure" } else { "success" }),
             None,
         ) {
@@ -414,8 +367,8 @@ impl<S: Writer<Schedule> + Transactional + 'static> Cron<S> {
                     (
                         "outcome_kind".into(),
                         serde_json::json!(match result {
-                            Ok(_) => "Ok".into(),
-                            Err(error) => format!("{:?}", error.kind),
+                            Ok(_) => "Ok",
+                            Err(error) => error.code().wire(),
                         }),
                     ),
                     (
@@ -428,7 +381,10 @@ impl<S: Writer<Schedule> + Transactional + 'static> Cron<S> {
                     ),
                 ]);
                 if let Err(error) = result {
-                    fields.insert("error".into(), serde_json::json!(error));
+                    let document = serde_json::from_str(&error.to_json()).unwrap_or_else(
+                        |failure| serde_json::json!({"serialization_error": failure.to_string()}),
+                    );
+                    fields.insert("error".into(), document);
                 }
             }
             if let Some(error) = failure {
@@ -437,7 +393,7 @@ impl<S: Writer<Schedule> + Transactional + 'static> Cron<S> {
             let _ = log.emit(event);
         }
     }
-    pub async fn run(&self, cancel: CancellationToken) -> Result<(), CronError> {
+    pub async fn run(&self, cancel: CancellationToken) -> Result<(), Error> {
         let jobs_cancel = cancel.child_token();
         let mut tasks = JoinSet::new();
         let result = self.run_loop(&cancel, &jobs_cancel, &mut tasks).await;
@@ -447,13 +403,8 @@ impl<S: Writer<Schedule> + Transactional + 'static> Cron<S> {
         let _ = tokio::time::timeout(DRAIN_GRACE, drain).await;
         result
     }
-    async fn advance_due(
-        &self,
-        id: ScheduleId,
-        now: Timestamp,
-    ) -> Result<Option<Schedule>, CronError> {
-        Ok(self
-            .storage
+    async fn advance_due(&self, id: ScheduleId, now: Timestamp) -> Result<Option<Schedule>, Error> {
+        self.storage
             .transaction(|tx| {
                 Box::pin(async move {
                     let Some(mut row) = tx.get::<Schedule>(&[StorageValue::Integer(id.0)]).await?
@@ -468,14 +419,14 @@ impl<S: Writer<Schedule> + Transactional + 'static> Cron<S> {
                     Ok(Some(row))
                 })
             })
-            .await?)
+            .await
     }
     async fn run_loop(
         &self,
         cancel: &CancellationToken,
         jobs_cancel: &CancellationToken,
-        tasks: &mut JoinSet<Result<Output, CronError>>,
-    ) -> Result<(), CronError> {
+        tasks: &mut JoinSet<()>,
+    ) -> Result<(), Error> {
         while !cancel.is_cancelled() {
             let now = self.clock.now();
             let mut next = now + jiff::SignedDuration::from_hours(24);
@@ -499,7 +450,7 @@ impl<S: Writer<Schedule> + Transactional + 'static> Cron<S> {
                     let token = jobs_cancel.child_token();
                     tasks.spawn(async move {
                         let _activity = activity;
-                        this.invoke(row, token).await
+                        let _ = this.invoke(row, token).await;
                     });
                 }
             }
@@ -508,10 +459,8 @@ impl<S: Writer<Schedule> + Transactional + 'static> Cron<S> {
                 _ = self.wake.notified() => {},
                 _ = self.clock.sleep_until(if retry { next.min(now + jiff::SignedDuration::from_mins(1)) } else { next }) => {},
                 result = tasks.join_next(), if !tasks.is_empty() => {
-                    match result {
-                        Some(Ok(Err(CronError::Storage(error)))) => self.log_result(None, Some(error.to_string())),
-                        Some(Err(error)) => self.log_result(None, Some(error.to_string())),
-                        _ => {},
+                    if let Some(Err(error)) = result {
+                        self.log_result(None, Some(error.to_string()));
                     }
                 }
             }

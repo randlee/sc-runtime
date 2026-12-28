@@ -1,18 +1,18 @@
-use crate::{Env, InvokeError, Job, JobKind, Output};
+use crate::{Env, Job, JobKind, Output, codes};
 use std::collections::btree_map::{BTreeMap, Entry};
 use tokio_util::sync::CancellationToken;
 
 #[async_trait::async_trait]
 pub trait Invoker: Send + Sync {
     fn kind(&self) -> JobKind;
-    fn validate(&self, spec: &serde_json::Value) -> Result<(), InvokeError>;
+    fn validate(&self, spec: &serde_json::Value) -> Result<(), sc_error::Error>;
     async fn invoke(
         &self,
         job: &Job,
         input: &serde_json::Value,
         env: &Env,
         cancel: CancellationToken,
-    ) -> Result<Output, InvokeError>;
+    ) -> Result<Output, sc_error::Error>;
 }
 #[derive(Default)]
 pub struct Invokers {
@@ -22,16 +22,13 @@ impl Invokers {
     pub fn new() -> Self {
         Self::default()
     }
-    pub fn register(&mut self, invoker: Box<dyn Invoker>) -> Result<(), InvokeError> {
+    pub fn register(&mut self, invoker: Box<dyn Invoker>) -> Result<(), sc_error::Error> {
         match self.items.entry(invoker.kind()) {
             Entry::Vacant(entry) => {
                 entry.insert(invoker);
                 Ok(())
             }
-            Entry::Occupied(_) => Err(InvokeError::new(
-                crate::ErrorKind::DuplicateKind,
-                "kind already registered",
-            )),
+            Entry::Occupied(entry) => Err(codes::duplicate_kind(entry.key().as_str())),
         }
     }
     pub fn get(&self, kind: &JobKind) -> Option<&dyn Invoker> {
@@ -44,10 +41,10 @@ macro_rules! spec_invoker {
         #[async_trait::async_trait]
         impl Invoker for $name {
             fn kind(&self) -> JobKind {
-                JobKind::new($kind).unwrap()
+                JobKind($kind.to_owned())
             }
-            fn validate(&self, spec: &serde_json::Value) -> Result<(), InvokeError> {
-                $parse(spec).map(|_| ())
+            fn validate(&self, spec: &serde_json::Value) -> Result<(), sc_error::Error> {
+                $parse(spec).map(|_| ()).map_err(crate::bound_error)
             }
             async fn invoke(
                 &self,
@@ -55,8 +52,10 @@ macro_rules! spec_invoker {
                 input: &serde_json::Value,
                 env: &Env,
                 cancel: CancellationToken,
-            ) -> Result<Output, InvokeError> {
-                crate::spec::execute(job, $parse(&job.spec)?, input, env, cancel).await
+            ) -> Result<Output, sc_error::Error> {
+                async { crate::spec::execute(job, $parse(&job.spec)?, input, env, cancel).await }
+                    .await
+                    .map_err(crate::bound_error)
             }
         }
     };

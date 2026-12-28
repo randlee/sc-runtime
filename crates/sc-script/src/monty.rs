@@ -1,7 +1,7 @@
 //! Monty calls using host functions registered by the application.
 
-use crate::{Script, ScriptEndpoint, ScriptError};
-use monty_invoke::{Env, ErrorKind, InvokeError, Invoker, Job, MontyInvoker};
+use crate::{Script, ScriptEndpoint, error};
+use monty_invoke::{Env, Invoker, Job, MontyInvoker};
 use serde_json::{Value, json};
 use std::future::Future;
 use std::time::Duration;
@@ -34,11 +34,11 @@ impl MontyRunner {
         ep: &ScriptEndpoint,
         input: Value,
         cancel: CancellationToken,
-    ) -> Result<Value, ScriptError> {
+    ) -> Result<Value, sc_error::Error> {
         self.calls
             .track_future(async {
                 if self.closed.is_cancelled() {
-                    return Err(ScriptError::ShutDown);
+                    return Err(error::shut_down());
                 }
                 self.run(ep, input, cancel).await
             })
@@ -57,23 +57,19 @@ impl MontyRunner {
         ep: &ScriptEndpoint,
         input: Value,
         caller: CancellationToken,
-    ) -> Result<Value, ScriptError> {
+    ) -> Result<Value, sc_error::Error> {
         let Script::Monty(path) = &ep.script else {
-            return Err(ScriptError::Script {
-                message: "MontyRunner requires a Monty endpoint".into(),
-            });
+            return Err(
+                error::invalid_input().with_message("MontyRunner requires a Monty endpoint")
+            );
         };
         let source_path = path.clone();
         let source_display = path.display().to_string();
         let source_read = async move {
             tokio::task::spawn_blocking(move || std::fs::read_to_string(source_path))
                 .await
-                .map_err(|error| error.to_string())
-                .and_then(|read| read.map_err(|error| error.to_string()))
-                .map_err(|message| ScriptError::Source {
-                    path: source_display,
-                    message,
-                })
+                .map_err(source_worker_error)?
+                .map_err(|err| error::source(source_display, &err).with_source(err))
         };
         self.run_with_source(ep, input, caller, source_read).await
     }
@@ -84,16 +80,16 @@ impl MontyRunner {
         input: Value,
         caller: CancellationToken,
         source_read: F,
-    ) -> Result<Value, ScriptError>
+    ) -> Result<Value, sc_error::Error>
     where
-        F: Future<Output = Result<String, ScriptError>> + Send,
+        F: Future<Output = Result<String, sc_error::Error>> + Send,
     {
         if caller.is_cancelled() {
-            return Err(ScriptError::Cancelled);
+            return Err(monty_cancelled());
         }
         // Preserve sub-millisecond endpoint behavior before source reading.
         if ep.timeout < MIN_JOB_TIMEOUT {
-            return Err(ScriptError::Timeout);
+            return Err(monty_timed_out());
         }
         let timeout = ep.timeout.min(MAX_JOB_TIMEOUT);
         let deadline = Instant::now() + timeout;
@@ -105,17 +101,17 @@ impl MontyRunner {
             biased;
             () = caller.cancelled() => {
                 cancel.cancel();
-                return Err(ScriptError::Cancelled);
+                return Err(monty_cancelled());
             },
-            () = self.closed.cancelled() => return Err(ScriptError::ShutDown),
+            () = self.closed.cancelled() => return Err(monty_cancelled()),
             result = tokio::time::timeout_at(deadline, source_read) => match result {
                 Ok(source) => source?,
-                Err(_) => return Err(ScriptError::Timeout),
+                Err(_) => return Err(monty_timed_out()),
             },
         };
         let remaining = deadline.saturating_duration_since(Instant::now());
         if remaining < MIN_JOB_TIMEOUT {
-            return Err(ScriptError::Timeout);
+            return Err(monty_timed_out());
         }
         let job = Job {
             kind: self.invoker.kind(),
@@ -127,35 +123,34 @@ impl MontyRunner {
             .invoker
             .invoke_value(&job, &input, &env, cancel.clone());
         tokio::pin!(invocation);
-        let result = tokio::select! {
+        tokio::select! {
             biased;
             () = caller.cancelled() => {
                 cancel.cancel();
                 invocation.await
             },
             result = &mut invocation => result,
-        };
-        result.map_err(|error| match error.kind {
-            ErrorKind::Cancelled if self.closed.is_cancelled() => ScriptError::ShutDown,
-            _ => script_error(error),
-        })
+        }
     }
 }
 
-fn script_error(error: InvokeError) -> ScriptError {
-    match error.kind {
-        ErrorKind::TimedOut => ScriptError::Timeout,
-        ErrorKind::Cancelled => ScriptError::Cancelled,
-        _ => ScriptError::Script {
-            message: error.to_string(),
-        },
-    }
+fn monty_cancelled() -> sc_error::Error {
+    sc_error::Error::from_code(monty_invoke::codes::CANCELLED, "Monty invocation cancelled")
+}
+
+fn monty_timed_out() -> sc_error::Error {
+    sc_error::Error::from_code(monty_invoke::codes::TIMED_OUT, "Monty invocation timed out")
+}
+
+fn source_worker_error(error: tokio::task::JoinError) -> sc_error::Error {
+    error::script()
+        .with_message(format!("source read worker failed: {error}"))
+        .with_source(error)
 }
 
 #[cfg(test)]
 mod deadline_tests {
     use super::*;
-    use monty_invoke::InvokeError;
     use sc_command::OpName;
     use serde_json::json;
     use std::path::PathBuf;
@@ -187,7 +182,7 @@ mod deadline_tests {
                 Box::pin(async move {
                     let _dropped = Dropped(dropped);
                     let _ = started.send(deadline);
-                    std::future::pending::<Result<Value, InvokeError>>().await
+                    std::future::pending::<Result<Value, sc_error::Error>>().await
                 })
             })
             .unwrap();
@@ -200,7 +195,7 @@ mod deadline_tests {
         let start = Instant::now();
         let source_read = async move {
             let _ = source_started.send(());
-            source_rx.await.map_err(|_| ScriptError::Cancelled)
+            source_rx.await.map_err(|_| monty_cancelled())
         };
         let invocation =
             runner.run_with_source(&endpoint, json!({}), CancellationToken::new(), source_read);
@@ -219,7 +214,7 @@ mod deadline_tests {
         };
         assert_eq!(host_deadline, start + Duration::from_secs(30));
         tokio::time::advance(Duration::from_secs(10)).await;
-        assert!(matches!(invocation.await, Err(ScriptError::Timeout)));
+        assert!(matches!(invocation.await, Err(e) if e.code() == monty_invoke::codes::TIMED_OUT));
         assert!(dropped.load(Ordering::SeqCst));
     }
 
@@ -235,7 +230,7 @@ mod deadline_tests {
         .timeout(Duration::from_secs(30));
         let source_read = async move {
             let _ = source_started.send(());
-            source_rx.await.map_err(|_| ScriptError::Cancelled)
+            source_rx.await.map_err(|_| monty_cancelled())
         };
         let invocation =
             runner.run_with_source(&endpoint, json!({}), CancellationToken::new(), source_read);
@@ -250,6 +245,51 @@ mod deadline_tests {
         )
         .await;
         source_tx.send("input".into()).unwrap();
-        assert!(matches!(invocation.await, Err(ScriptError::Timeout)));
+        assert!(matches!(invocation.await, Err(e) if e.code() == monty_invoke::codes::TIMED_OUT));
+    }
+
+    #[tokio::test]
+    async fn shutdown_during_source_read_returns_invoker_cancellation() {
+        let runner = MontyRunner::new(MontyInvoker::new(Default::default()));
+        let endpoint = ScriptEndpoint::new(
+            OpName::new("example.script").unwrap(),
+            Script::Monty(PathBuf::new()),
+        );
+        let (started, mut started_rx) = oneshot::channel();
+        let source = async move {
+            let _ = started.send(());
+            std::future::pending::<Result<String, sc_error::Error>>().await
+        };
+        let invocation =
+            runner.run_with_source(&endpoint, json!({}), CancellationToken::new(), source);
+        tokio::pin!(invocation);
+        tokio::select! {
+            biased;
+            result = &mut invocation => panic!("source read ended before shutdown: {result:?}"),
+            signal = &mut started_rx => signal.unwrap(),
+        }
+        runner.closed.cancel();
+        assert_eq!(
+            invocation.await.unwrap_err().code(),
+            monty_invoke::codes::CANCELLED
+        );
+    }
+
+    #[tokio::test]
+    async fn source_worker_failure_keeps_join_error() {
+        let join = tokio::task::spawn_blocking(|| panic!("source worker failure"))
+            .await
+            .unwrap_err();
+        let error = source_worker_error(join);
+        assert_eq!(
+            crate::ScriptError::of(&error),
+            Some(crate::ScriptError::Script {})
+        );
+        assert!(error.message().contains("source read worker failed"));
+        assert!(
+            std::error::Error::source(&error)
+                .unwrap()
+                .is::<tokio::task::JoinError>()
+        );
     }
 }

@@ -58,7 +58,7 @@ async fn host_entries_match_authorities_and_ports() {
             let body: serde_json::Value =
                 serde_json::from_slice(&to_bytes(response.into_body(), usize::MAX).await.unwrap())
                     .unwrap();
-            assert_eq!(body["error"]["kind"], "invalid_input");
+            assert_eq!(body["error"]["class"], "INVALID_INPUT");
             assert_eq!(body["error"]["code"], "RUNTIME.HOST_REJECTED");
         }
     }
@@ -204,8 +204,8 @@ async fn malformed_host_entry_fails_before_stores() {
         let app = sc_transport::AppName::new("bad-host-test").unwrap();
         let error = crate::Daemon::builder(&app, &config)
             .stores(|| async {
-                Err::<(), _>(crate::RuntimeError::stores_failed(
-                    "TEST.STORES",
+                Err::<(), _>(crate::tests::store_errors::make(
+                    crate::tests::store_errors::TEST_STORES,
                     "unexpected stores",
                     "check validation",
                     None,
@@ -215,12 +215,14 @@ async fn malformed_host_entry_fails_before_stores() {
             .run()
             .await
             .unwrap_err();
-        assert_eq!(
-            error.kind(),
-            crate::RuntimeErrorKind::HostEntryInvalid,
+        assert!(
+            matches!(
+                crate::RuntimeError::of(&error),
+                Some(crate::RuntimeError::HostEntryInvalid { .. })
+            ),
             "{host}"
         );
-        assert_eq!(error.code(), "RUNTIME.HOST_ENTRY_INVALID");
+        assert_eq!(error.code().wire(), "RUNTIME.HOST_ENTRY_INVALID");
         assert!(!root.path().join("daemon.lock").exists());
     }
 }

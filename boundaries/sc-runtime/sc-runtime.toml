@@ -4,7 +4,7 @@ owner_crate_path = "sc_runtime"
 name = "sc-runtime"
 
 [public]
-facade = "Daemon, DaemonBuilder, DaemonConfig, RuntimeError, RuntimeErrorKind, mcp_request_body, testing"
+facade = "Daemon, DaemonBuilder, DaemonConfig, RuntimeError, codes, mcp_request_body, testing"
 notes = "DaemonBuilder::shutdown_on takes a tokio_util CancellationToken in every state. DaemonConfig allowed_hosts and ui_dir are optional. testing::DaemonFixture is behind the non-default test-util feature. There is no sc_runtime::AppName. NeedStores, NeedRoutes, and Ready are doc(hidden) typestate markers in the builder signature."
 
 [implementation]
@@ -25,6 +25,7 @@ allowed_dev_dependencies = ["hexide-testing", "jsonschema", "tempfile", "serde_j
 allowed_dependents = []
 allowed_dev_dependents = ["sc-runtime-desktop"]
 allowed_dependencies = [
+  "sc-error",
   # Optional dependency enabled only by test-util.
   "hexide-testing",
   "sc-observability-types",

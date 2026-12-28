@@ -23,7 +23,8 @@ use utoipa::{
 };
 use utoipa_axum::router::OpenApiRouter;
 
-use crate::{AccessMode, Envelope, ErrorKind, IntoMcp, OpError, OpName, op_path, tool_name};
+use crate::{AccessMode, Envelope, IntoMcp, OpName, op_path, tool_name};
+use sc_error::Error;
 
 /// Selects the surfaces on which to register an operation.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -93,22 +94,22 @@ impl<S: Send + Sync + 'static> Ops<S> {
     /// The handler input must be the declared request type:
     ///
     /// ```compile_fail,E0631
-    /// use sc_command::{OpError, OpName, Ops, Surfaces};
+    /// use sc_command::{OpName, Ops, Surfaces};
     /// let mut ops = Ops::<()>::new();
     /// ops.add::<String, String, _, _>(
     ///     OpName::new("widget.create").unwrap(), Surfaces::ALL,
-    ///     |_: u64| async { Ok::<String, OpError>(String::new()) },
+    ///     |_: u64| async { Ok::<String, sc_error::Error>(String::new()) },
     /// );
     /// ```
     ///
     /// The handler result must contain the declared response type:
     ///
     /// ```compile_fail,E0271
-    /// use sc_command::{OpError, OpName, Ops, Surfaces};
+    /// use sc_command::{OpName, Ops, Surfaces};
     /// let mut ops = Ops::<()>::new();
     /// ops.add::<String, String, _, _>(
     ///     OpName::new("widget.create").unwrap(), Surfaces::ALL,
-    ///     |_: String| async { Ok::<u64, OpError>(0) },
+    ///     |_: String| async { Ok::<u64, sc_error::Error>(0) },
     /// );
     /// ```
     pub fn add<Req, Resp, H, Fut>(
@@ -121,7 +122,7 @@ impl<S: Send + Sync + 'static> Ops<S> {
         Req: DeserializeOwned + JsonSchema + ToSchema + Send + 'static,
         Resp: Serialize + JsonSchema + ToSchema + Send + 'static,
         H: Fn(Req) -> Fut + Clone + Send + Sync + 'static,
-        Fut: Future<Output = Result<Resp, OpError>> + Send + 'static,
+        Fut: Future<Output = Result<Resp, Error>> + Send + 'static,
     {
         self.register(name, surfaces, None, handler)
     }
@@ -142,7 +143,7 @@ impl<S: Send + Sync + 'static> Ops<S> {
         Req: DeserializeOwned + JsonSchema + ToSchema + Send + 'static,
         Resp: Serialize + JsonSchema + ToSchema + Send + 'static,
         H: Fn(Req) -> Fut + Clone + Send + Sync + 'static,
-        Fut: Future<Output = Result<Resp, OpError>> + Send + 'static,
+        Fut: Future<Output = Result<Resp, Error>> + Send + 'static,
     {
         self.register(name, surfaces, Some(access), handler)
     }
@@ -158,7 +159,7 @@ impl<S: Send + Sync + 'static> Ops<S> {
         Req: DeserializeOwned + JsonSchema + ToSchema + Send + 'static,
         Resp: Serialize + JsonSchema + ToSchema + Send + 'static,
         H: Fn(Req) -> Fut + Clone + Send + Sync + 'static,
-        Fut: Future<Output = Result<Resp, OpError>> + Send + 'static,
+        Fut: Future<Output = Result<Resp, Error>> + Send + 'static,
     {
         let dotted = name.as_str();
         let tool = tool_name(&name);
@@ -223,13 +224,9 @@ impl<S: Send + Sync + 'static> Ops<S> {
     ///
     /// Returns `OPS.DUPLICATE_NAME` when names repeat, a name is a dotted prefix of
     /// another name, or names collide after translation to MCP tool names.
-    pub fn build(self) -> Result<Built<S>, OpError> {
+    pub fn build(self) -> Result<Built<S>, Error> {
         match self.duplicate {
-            Some(name) => Err(OpError::from_code(
-                ErrorKind::InvalidInput,
-                crate::DUPLICATE_NAME_CODE,
-                name.as_str(),
-            )),
+            Some(name) => Err(crate::codes::ops_duplicate_name(name.as_str())),
             None => Ok(self.built),
         }
     }

@@ -3,8 +3,9 @@ use std::path::Path;
 use std::sync::Mutex;
 
 use schema::{
-    EngineMembership, EngineStore, Membership, MembershipError, OpenConfig, RowRecord, StoreCode,
-    StoreError, TableName, WidgetId, WidgetRow, check_read_limit, check_write_limit,
+    EngineMembership, EngineStore, Membership, MembershipError, OpenConfig, RowRecord, StoreError,
+    TableName, WidgetId, WidgetRow, check_read_limit, check_write_limit, connection, query,
+    row_not_found, store_conflict,
 };
 
 mod common;
@@ -49,6 +50,25 @@ fn empty_membership_is_valid_and_shared_schema_needs_no_file() {
     assert!(membership.only_in().is_empty());
     let parsed = common::membership_from_toml("shared = []\n").expect("empty document");
     assert_eq!(parsed, Membership::empty());
+}
+
+#[test]
+fn membership_error_hint_describes_the_membership_format() {
+    let error = common::membership_from_toml(
+        "shared = []\n\n[only_in]\n\"not.an.engine\" = { tables = [] }\n",
+    )
+    .expect_err("invalid engine");
+    assert_eq!(error.code().wire(), "STORE.MEMBERSHIP");
+    assert_eq!(StoreError::of(&error), Some(StoreError::Membership {}));
+    let hint = error.fields().hints.join(" ");
+    for rule in [
+        "membership.toml",
+        "engine keys are sqlite, postgres, or mysql",
+        "tables are bare names",
+        "columns are table.column",
+    ] {
+        assert!(hint.contains(rule), "missing {rule:?} from {hint:?}");
+    }
 }
 
 #[test]
@@ -118,18 +138,31 @@ fn membership_errors_have_structured_categories() {
 }
 
 #[test]
-fn store_error_display_includes_the_code_and_has_no_source() {
-    let err = StoreError {
-        code: StoreCode::Query,
-        message: "missing column".to_owned(),
-    };
-    assert_eq!(err.to_string(), "Query: missing column");
+fn store_error_codes_preserve_code_and_message_without_a_source() {
+    let err = query().with_message("missing column");
+    assert_eq!(err.code().wire(), "STORE.QUERY");
+    assert_eq!(err.message(), "missing column");
     assert!(std::error::Error::source(&err).is_none());
-    assert!(!err.code.is_retryable());
-    assert!(!err.code.remediation().is_empty());
-    let retry = StoreError::new(StoreCode::Unavailable, "sqlite pool acquire timed out");
-    assert!(retry.code.is_retryable());
-    assert!(retry.to_string().starts_with("Unavailable:"));
+    assert!(!err.fields().hints.is_empty());
+    assert_eq!(StoreError::of(&err), Some(StoreError::Query {}));
+
+    let missing = row_not_found().with_message("table is not stored");
+    assert_eq!(missing.code().wire(), "STORE.NOT_FOUND");
+    assert_eq!(StoreError::of(&missing), Some(StoreError::RowNotFound {}));
+
+    let invalid_target = connection().with_message("unknown target");
+    assert_eq!(invalid_target.code().wire(), "STORE.CONNECTION");
+    assert_eq!(
+        StoreError::of(&invalid_target),
+        Some(StoreError::Connection {})
+    );
+
+    let conflict = store_conflict().with_message("unique id");
+    assert_eq!(conflict.code().wire(), "STORE.CONFLICT");
+    assert_eq!(
+        StoreError::of(&conflict),
+        Some(StoreError::StoreConflict {})
+    );
 }
 
 #[test]
@@ -166,16 +199,16 @@ fn pairing_limits_reject_unbounded_batches() {
     };
     let too_many = vec![row; schema::MAX_PAIRING_ROWS + 1];
     let err = check_write_limit(&too_many).expect_err("rows");
-    assert_eq!(err.code, StoreCode::Query);
+    assert_eq!(StoreError::of(&err), Some(StoreError::Query {}));
     let huge = RowRecord {
         table: TableName::widgets(),
         payload: vec![b'x'; schema::MAX_ROW_PAYLOAD_BYTES + 1],
     };
     let err = check_write_limit(std::slice::from_ref(&huge)).expect_err("bytes");
-    assert_eq!(err.code, StoreCode::Query);
+    assert_eq!(StoreError::of(&err), Some(StoreError::Query {}));
     let widgets = TableName::widgets();
     let err = check_read_limit(&widgets, schema::MAX_PAIRING_ROWS + 1).expect_err("read");
-    assert_eq!(err.code, StoreCode::Query);
+    assert_eq!(StoreError::of(&err), Some(StoreError::Query {}));
     assert!(check_read_limit(&widgets, schema::MAX_PAIRING_ROWS).is_ok());
 }
 
@@ -266,19 +299,18 @@ struct EngineStub {
 }
 
 impl EngineStub {
-    fn open(engine: &'static str, cfg: &OpenConfig) -> Result<Self, StoreError> {
+    fn open(engine: &'static str, cfg: &OpenConfig) -> Result<Self, sc_error::Error> {
         let url = match &cfg.target {
             schema::StoreTarget::SqlitePath(path) => path.display().to_string(),
             schema::StoreTarget::PostgresUrl(url) | schema::StoreTarget::MysqlUrl(url) => {
                 schema::redact_url_credentials(url)
             }
-            _ => return Err(StoreError::new(StoreCode::Connection, "unknown target")),
+            _ => {
+                return Err(connection().with_message("unknown target"));
+            }
         };
         if url.is_empty() {
-            return Err(StoreError::new(
-                StoreCode::Connection,
-                format!("{engine} url is empty"),
-            ));
+            return Err(connection().with_message(format!("{engine} url is empty")));
         }
         Ok(Self {
             engine,
@@ -287,7 +319,7 @@ impl EngineStub {
         })
     }
 
-    fn read_rows(&self, table: &TableName) -> Result<Vec<RowRecord>, StoreError> {
+    fn read_rows(&self, table: &TableName) -> Result<Vec<RowRecord>, sc_error::Error> {
         let rows: Vec<RowRecord> = self
             .rows
             .lock()
@@ -300,13 +332,12 @@ impl EngineStub {
         Ok(rows)
     }
 
-    fn write_rows(&self, table: &TableName, rows: &[RowRecord]) -> Result<(), StoreError> {
+    fn write_rows(&self, table: &TableName, rows: &[RowRecord]) -> Result<(), sc_error::Error> {
         check_write_limit(rows)?;
         if rows.iter().any(|row| &row.table != table) {
-            return Err(StoreError::new(
-                StoreCode::Query,
-                format!("{} row table does not match {table}", self.engine),
-            ));
+            return Err(
+                query().with_message(format!("{} row table does not match {table}", self.engine))
+            );
         }
         let mut guard = self.rows.lock().unwrap_or_else(|err| err.into_inner());
         guard.extend(rows.iter().cloned());
@@ -323,7 +354,7 @@ struct MysqlStub(EngineStub);
 impl EngineStore for PostgresStub {
     fn open(
         cfg: &OpenConfig,
-    ) -> impl std::future::Future<Output = Result<Self, StoreError>> + Send {
+    ) -> impl std::future::Future<Output = Result<Self, sc_error::Error>> + Send {
         let opened = EngineStub::open("postgres", cfg);
         async move { opened.map(Self) }
     }
@@ -331,7 +362,7 @@ impl EngineStore for PostgresStub {
     fn read_rows(
         &self,
         table: &TableName,
-    ) -> impl std::future::Future<Output = Result<Vec<RowRecord>, StoreError>> + Send {
+    ) -> impl std::future::Future<Output = Result<Vec<RowRecord>, sc_error::Error>> + Send {
         let rows = self.0.read_rows(table);
         async move { rows }
     }
@@ -340,7 +371,7 @@ impl EngineStore for PostgresStub {
         &self,
         table: &TableName,
         rows: &[RowRecord],
-    ) -> impl std::future::Future<Output = Result<(), StoreError>> + Send {
+    ) -> impl std::future::Future<Output = Result<(), sc_error::Error>> + Send {
         let written = self.0.write_rows(table, rows);
         async move { written }
     }
@@ -349,7 +380,7 @@ impl EngineStore for PostgresStub {
 impl EngineStore for MysqlStub {
     fn open(
         cfg: &OpenConfig,
-    ) -> impl std::future::Future<Output = Result<Self, StoreError>> + Send {
+    ) -> impl std::future::Future<Output = Result<Self, sc_error::Error>> + Send {
         let opened = EngineStub::open("mysql", cfg);
         async move { opened.map(Self) }
     }
@@ -357,7 +388,7 @@ impl EngineStore for MysqlStub {
     fn read_rows(
         &self,
         table: &TableName,
-    ) -> impl std::future::Future<Output = Result<Vec<RowRecord>, StoreError>> + Send {
+    ) -> impl std::future::Future<Output = Result<Vec<RowRecord>, sc_error::Error>> + Send {
         let rows = self.0.read_rows(table);
         async move { rows }
     }
@@ -366,7 +397,7 @@ impl EngineStore for MysqlStub {
         &self,
         table: &TableName,
         rows: &[RowRecord],
-    ) -> impl std::future::Future<Output = Result<(), StoreError>> + Send {
+    ) -> impl std::future::Future<Output = Result<(), sc_error::Error>> + Send {
         let written = self.0.write_rows(table, rows);
         async move { written }
     }
@@ -419,8 +450,8 @@ async fn stub_open_rejects_an_empty_url() {
     let err = PostgresStub::open(&OpenConfig::postgres(String::new()))
         .await
         .expect_err("empty url");
-    assert_eq!(err.code, StoreCode::Connection);
-    assert!(err.to_string().starts_with("Connection:"));
+    assert_eq!(StoreError::of(&err), Some(StoreError::Connection {}));
+    assert_eq!(err.code().wire(), "STORE.CONNECTION");
     assert!(std::error::Error::source(&err).is_none());
 }
 
@@ -437,7 +468,7 @@ async fn stub_rejects_an_oversized_write() {
         .write_rows(&TableName::widgets(), &[row])
         .await
         .expect_err("limit");
-    assert_eq!(err.code, StoreCode::Query);
+    assert_eq!(StoreError::of(&err), Some(StoreError::Query {}));
 }
 
 async fn mismatched_batch_leaves_stub_unchanged<S>(store: &S)
@@ -464,7 +495,7 @@ where
         .write_rows(&TableName::widgets(), &[accepted, rejected])
         .await
         .expect_err("table mismatch");
-    assert_eq!(err.code, StoreCode::Query);
+    assert_eq!(StoreError::of(&err), Some(StoreError::Query {}));
     let rows = store.read_rows(&TableName::widgets()).await.expect("read");
     assert_eq!(rows, vec![kept]);
     let other = store
@@ -490,8 +521,8 @@ async fn stub_write_rejects_a_later_table_mismatch_without_partial_rows() {
 fn require_widgets_rejects_other_tables() {
     let table = TableName::new("other").unwrap();
     let error = table.require_widgets().expect_err("other table");
-    assert_eq!(error.code, StoreCode::NotFound);
-    assert_eq!(error.message, "unknown table other");
+    assert_eq!(StoreError::of(&error), Some(StoreError::RowNotFound {}));
+    assert_eq!(error.message(), "unknown table other");
     assert!(TableName::widgets().require_widgets().is_ok());
 }
 

@@ -1,6 +1,6 @@
 include!("support/conformance_schema.rs");
+use sc_error::Error as StorageError;
 use sc_runtime_db_sqlite::{SharedDb, SqliteObservability, SqliteObservabilityEvent};
-use sc_storage::StorageError;
 use std::sync::Arc;
 struct Observer;
 impl SqliteObservability for Observer {
@@ -23,7 +23,6 @@ fn blocking_suite_without_runtime() {
 
 #[test]
 fn confirmed_producer_rollback_retains_the_failure_and_the_writer() {
-    use sc_storage::StorageErrorKind;
     use sc_storage::conformance::Item;
     use sc_storage::sync::{Transactional, Tx, Writer};
 
@@ -39,17 +38,20 @@ fn confirmed_producer_rollback_retains_the_failure_and_the_writer() {
     let error = db
         .transaction(|tx| {
             tx.upsert(&item(1, "discarded", None))?;
-            Err::<(), _>(StorageError::new(
-                StorageErrorKind::Other,
-                "TEST.VETO",
-                "refused",
-                false,
-                "inspect",
-            ))
+            Err::<(), _>(
+                sc_storage::codes::other("refused")
+                    .with_field("adapter_code", "TEST.VETO")
+                    .with_hint("inspect"),
+            )
         })
         .unwrap_err();
-    assert_eq!(error.kind(), StorageErrorKind::Other);
-    assert_eq!(error.code(), "TEST.VETO");
+    assert_eq!(error.code(), sc_storage::codes::OTHER);
+    assert!(
+        error
+            .fields()
+            .details
+            .contains(&("adapter_code", "TEST.VETO".into()))
+    );
     assert!(
         <SharedDb as sc_storage::sync::Reader<Item>>::select(
             &db,
@@ -72,20 +74,17 @@ fn confirmed_producer_rollback_retains_the_failure_and_the_writer() {
 #[test]
 fn producer_conflict_retries_and_exhausts_the_same_five_attempt_cap() {
     let _guard = hexide_testing::HangGuard::new();
-    use sc_storage::StorageErrorKind;
     for failures in [1, 5] {
         let db = SharedDb::open_in_memory_with_observability(Arc::new(Observer)).unwrap();
         let mut attempts = 0;
         let result = sc_storage::sync::Transactional::transaction(&db, |_| {
             attempts += 1;
             if attempts <= failures {
-                Err(StorageError::new(
-                    StorageErrorKind::Conflict,
-                    "PRODUCER.CONFLICT",
-                    "producer refused this run",
-                    true,
-                    "Retry the producer.",
-                ))
+                Err(
+                    sc_storage::codes::write_conflict("producer refused this run")
+                        .with_field("adapter_code", "PRODUCER.CONFLICT")
+                        .with_hint("Retry the producer."),
+                )
             } else {
                 Ok(attempts)
             }
@@ -94,7 +93,10 @@ fn producer_conflict_retries_and_exhausts_the_same_five_attempt_cap() {
             assert_eq!(result.unwrap(), 2);
             assert_eq!(attempts, 2);
         } else {
-            assert_eq!(result.unwrap_err().kind(), StorageErrorKind::Conflict);
+            assert_eq!(
+                result.unwrap_err().code(),
+                sc_storage::codes::WRITE_CONFLICT
+            );
             assert_eq!(attempts, 5);
         }
     }
@@ -112,8 +114,8 @@ fn schema_with_if_not_exists_applies_twice() {
 #[test]
 fn failed_statement_is_rolled_back_alone_and_producer_commits_the_rest() {
     let _guard = hexide_testing::HangGuard::new();
+    use sc_storage::conformance::Item;
     use sc_storage::sync::{Transactional, Tx};
-    use sc_storage::{StorageErrorKind, conformance::Item};
     let db = SharedDb::open_in_memory_with_observability(Arc::new(Observer)).unwrap();
     db.apply_schema("CREATE TABLE conformance_items(id INTEGER PRIMARY KEY CHECK(id>=0),label TEXT NOT NULL,score INTEGER,ratio REAL NOT NULL)").unwrap();
     let item = |id| Item {
@@ -124,8 +126,8 @@ fn failed_statement_is_rolled_back_alone_and_producer_commits_the_rest() {
     };
     db.transaction(|tx| {
         assert_eq!(
-            tx.upsert(&item(-1)).unwrap_err().kind(),
-            StorageErrorKind::Constraint
+            tx.upsert(&item(-1)).unwrap_err().code(),
+            sc_storage::codes::CONSTRAINT
         );
         tx.upsert(&item(2))
     })
@@ -145,16 +147,16 @@ impl sc_storage::sync::Reader<sc_storage::conformance::Item> for ReadOnly {
     fn get(
         &self,
         key: &[sc_storage::StorageValue],
-    ) -> Result<Option<sc_storage::conformance::Item>, sc_storage::StorageError> {
+    ) -> Result<Option<sc_storage::conformance::Item>, sc_error::Error> {
         sc_storage::sync::Reader::get(&self.0, key)
     }
     fn select(
         &self,
         query: &sc_storage::Query,
-    ) -> Result<Vec<sc_storage::conformance::Item>, sc_storage::StorageError> {
+    ) -> Result<Vec<sc_storage::conformance::Item>, sc_error::Error> {
         sc_storage::sync::Reader::select(&self.0, query)
     }
-    fn count(&self, filter: &sc_storage::Filter) -> Result<u64, sc_storage::StorageError> {
+    fn count(&self, filter: &sc_storage::Filter) -> Result<u64, sc_error::Error> {
         sc_storage::sync::Reader::<sc_storage::conformance::Item>::count(&self.0, filter)
     }
 }

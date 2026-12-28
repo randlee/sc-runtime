@@ -121,8 +121,8 @@ fn reader_writer_generated_keys_filters_and_paging() {
         },
     )
     .unwrap_err();
-    assert_eq!(error.kind(), K::Constraint);
-    assert!(!error.retryable());
+    assert_eq!(error.code(), sc_storage::codes::CONSTRAINT);
+    assert!(!sc_storage::StorageError::of(&error).unwrap().retryable());
     assert!(Reader::<Item>::get(&db, &[]).is_err());
     assert!(Reader::<Item>::count(&db, &Filter::all().eq("missing", V::Integer(1))).is_err());
     assert!(Reader::<Item>::count(&db, &Filter::all().eq("score", V::Real(f64::NAN))).is_err());
@@ -140,7 +140,7 @@ fn typed_and_parameterized_raw_share_commit_and_rollback() {
                 "DELETE FROM items WHERE name=?",
                 &[V::Text("seed".into())],
             )?;
-            Err::<(), E>(failure(K::Other, "rollback requested"))
+            Err::<(), E>(sc_storage::codes::other("rollback requested"))
         })
         .is_err()
     );
@@ -181,7 +181,7 @@ fn raw_cannot_escape_adapter_transaction_and_commit_errors_are_truthful() {
                 Tx::insert(tx, &item("must-rollback", None))?;
                 assert!(SqlWriter::execute(tx, sql, &[]).is_err());
                 assert!(SqlReader::query(tx, "/* parser sees this */ COMMIT", &[]).is_err());
-                Err::<(), E>(failure(K::Other, "rollback after refused control"))
+                Err::<(), E>(sc_storage::codes::other("rollback after refused control"))
             })
             .is_err()
         );
@@ -193,10 +193,11 @@ fn raw_cannot_escape_adapter_transaction_and_commit_errors_are_truthful() {
         Ok(())
     })
     .unwrap_err();
-    assert_eq!(error.kind(), K::Constraint);
+    assert_eq!(error.code(), sc_storage::codes::CONSTRAINT);
     assert_eq!(Reader::<Item>::count(&db, &Filter::all()).unwrap(), 0);
     Writer::<Item>::insert(&db, &item("usable", None)).unwrap();
 }
+// REQ-STO-0109 through REQ-STO-0113. Replay follows confirmed rollback.
 #[test]
 fn conflict_replays_closure_after_actual_rollback_with_finite_limit() {
     let (_directory, db) = database();
@@ -205,7 +206,7 @@ fn conflict_replays_closure_after_actual_rollback_with_finite_limit() {
         attempts += 1;
         let key = Tx::insert(tx, &item(&format!("attempt-{attempts}"), None))?;
         if attempts == 1 {
-            Err(failure(K::Conflict, "observed write conflict"))
+            Err(sc_storage::codes::write_conflict("observed write conflict"))
         } else {
             Ok(key)
         }
@@ -221,18 +222,16 @@ fn conflict_replays_closure_after_actual_rollback_with_finite_limit() {
     let error = Transactional::transaction(&db, |tx| {
         exhausted_calls += 1;
         Tx::insert(tx, &item("never-committed", None))?;
-        Err::<(), E>(E::new(
-            K::Conflict,
-            "TEST.CONFLICT",
-            "always conflict",
-            false,
-            "retry",
-        ))
+        Err::<(), E>(
+            sc_storage::codes::write_conflict("always conflict")
+                .with_field("adapter_code", "TEST.CONFLICT")
+                .with_hint("retry"),
+        )
     })
     .unwrap_err();
     assert_eq!(exhausted_calls, 5);
-    assert_eq!(error.kind(), K::Conflict);
-    assert!(error.retryable());
+    assert_eq!(error.code(), sc_storage::codes::WRITE_CONFLICT);
+    assert!(sc_storage::StorageError::of(&error).unwrap().retryable());
     assert_eq!(Reader::<Item>::count(&db, &Filter::all()).unwrap(), 1);
 }
 #[test]
@@ -261,9 +260,9 @@ fn sql_reader_refuses_writes_with_returning_and_transaction_remains_usable() {
             "INSERT INTO items(id,name) VALUES(2,'injected') RETURNING id",
         ] {
             let error = SqlReader::query(tx, sql, &[]).unwrap_err();
-            assert_eq!(error.kind(), K::Other);
-            assert_eq!(error.code(), "STO.INVALID");
-            assert!(!error.retryable());
+            assert_eq!(error.code(), sc_storage::codes::INVALID);
+            assert_eq!(error.code().wire(), "STO.INVALID");
+            assert!(!sc_storage::StorageError::of(&error).unwrap().retryable());
         }
         assert_eq!(
             SqlReader::query(tx, "SELECT id FROM items ORDER BY id", &[])?,
@@ -281,11 +280,14 @@ fn rejected_insert_rolls_back_its_trigger_effects_when_error_is_caught() {
     db.apply_schema("CREATE TABLE audit(message TEXT); CREATE TABLE text_keys(id TEXT PRIMARY KEY DEFAULT 'bad', body TEXT); CREATE TRIGGER ignore_item BEFORE INSERT ON items WHEN NEW.name='refused' BEGIN INSERT INTO audit VALUES('leaked'); SELECT RAISE(IGNORE); END;").unwrap();
     Transactional::transaction(&db, |tx| {
         assert_eq!(
-            Tx::insert(tx, &item("refused", None)).unwrap_err().code(),
+            Tx::insert(tx, &item("refused", None))
+                .unwrap_err()
+                .code()
+                .wire(),
             "STO.INVALID"
         );
         assert_eq!(
-            Tx::insert(tx, &BadGenerated).unwrap_err().code(),
+            Tx::insert(tx, &BadGenerated).unwrap_err().code().wire(),
             "STO.INVALID"
         );
         Tx::insert(tx, &item("accepted", None))?;

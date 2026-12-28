@@ -22,14 +22,7 @@ async fn exercise() {
                 let scripts = {
                     let config: Value =
                         serde_json::from_str(include_str!("../../../config/default.json"))
-                            .map_err(|error| {
-                                sc_runtime::RuntimeError::stores_failed(
-                                    "SCRIPT.CONFIG",
-                                    error.to_string(),
-                                    "check fixture config",
-                                    None,
-                                )
-                            })?;
+                            .map_err(|error| sc_error::standard::err_internal(error.to_string()))?;
                     let mut config = config["scripts"].clone();
                     config["directory"] = json!(
                         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../scripts")
@@ -38,15 +31,7 @@ async fn exercise() {
                         sc_command::observability::NoopCanonicalLog::named_or_default(APP_NAME),
                     );
                     let scripts = daemon::scripts::app(&stores, config, logger, None)
-                        .and_then(daemon::scripts::build)
-                        .map_err(|error| {
-                            sc_runtime::RuntimeError::stores_failed(
-                                "SCRIPT.STARTUP",
-                                error.to_string(),
-                                "check fixture scripts",
-                                None,
-                            )
-                        })?;
+                        .and_then(daemon::scripts::build)?;
                     std::sync::Arc::new(scripts)
                 };
                 #[cfg(feature = "cron")]
@@ -137,13 +122,13 @@ async fn exercise() {
     assert_eq!(rest_missing, mcp_missing);
     assert_eq!(rest_missing, cli_missing);
     assert_eq!(rest_missing["error"]["code"], "WIDGET.NOT_FOUND");
-    assert_eq!(rest_missing["error"]["kind"], "not_found");
+    assert_eq!(rest_missing["error"]["class"], "NOT_FOUND");
     assert_eq!(
         rest_missing["error"]["details"]["cause"],
         "the id is not in the store"
     );
     assert_eq!(
-        rest_missing["error"]["suggested_action"],
+        rest_missing["error"]["hints"][0],
         "create the widget, then get the returned id"
     );
 
@@ -163,15 +148,9 @@ async fn exercise() {
     assert_eq!(rest_blank, mcp_blank);
     assert_eq!(rest_blank, cli_blank);
     assert_eq!(rest_blank["error"]["code"], "INPUT.INVALID");
-    assert_eq!(rest_blank["error"]["kind"], "invalid_input");
-    assert_eq!(
-        rest_blank["error"]["details"]["cause"],
-        "name is empty or only whitespace"
-    );
-    assert_eq!(
-        rest_blank["error"]["suggested_action"],
-        "send a non-empty name"
-    );
+    assert_eq!(rest_blank["error"]["class"], "INVALID_INPUT");
+    assert_eq!(rest_blank["error"]["message"], "name is empty or only whitespace");
+    assert_eq!(rest_blank["error"]["hints"][0], "Send a non-empty name.");
 
     let rejected_cursor = mcp_rpc(
         &fixture,
@@ -250,7 +229,7 @@ async fn exercise() {
         assert_eq!(rest_row, mcp_row);
         assert_eq!(rest_row, cli_row);
         assert_eq!(rest_delete["error"]["code"], rest_row["error"]["code"]);
-        assert_eq!(rest_delete["error"]["kind"], rest_row["error"]["kind"]);
+        assert_eq!(rest_delete["error"]["class"], rest_row["error"]["class"]);
         assert_eq!(
             rest_delete["error"]["details"],
             rest_row["error"]["details"]
@@ -347,11 +326,11 @@ async fn cli_json(endpoint: &str, tail: &[String]) -> Value {
             let (_code, text) = {{project-name | replace: "-", "_"}}_cli::execute(operation).await;
             serde_json::from_str(&text).expect("cli json")
         }
-        Ok({{project-name | replace: "-", "_"}}_cli::Command::DaemonStart { .. }) => {
+        Ok({{project-name | replace: "-", "_"}}_cli::Command::DaemonStart { .. })
+        | Ok({{project-name | replace: "-", "_"}}_cli::Command::Help { .. }) => {
             panic!("expected a report-only operation")
         }
-        Err(error) => serde_json::to_value(error.input_envelope().expect("input failure envelope"))
-            .expect("serialize input failure"),
+        Err(error) => panic!("unexpected CLI parse failure: {error}"),
     }
 }
 

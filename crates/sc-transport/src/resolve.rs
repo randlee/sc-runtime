@@ -31,9 +31,9 @@ use crate::error::TransportError;
 /// let app = AppName::new("my-app")?;
 /// let root = instance_root(&app)?;
 /// # let _ = root;
-/// # Ok::<(), sc_transport::TransportError>(())
+/// # Ok::<(), sc_error::Error>(())
 /// ```
-pub fn instance_root(app: &AppName) -> Result<PathBuf, TransportError> {
+pub fn instance_root(app: &AppName) -> Result<PathBuf, sc_error::Error> {
     let base = user_base()?;
     instance_root_from_base(app, Some(&base))
 }
@@ -47,7 +47,7 @@ pub fn instance_root(app: &AppName) -> Result<PathBuf, TransportError> {
 pub(crate) fn instance_root_from_base(
     app: &AppName,
     base: Option<&Path>,
-) -> Result<PathBuf, TransportError> {
+) -> Result<PathBuf, sc_error::Error> {
     let Some(base) = base else {
         return Err(TransportError::instance_root(
             "per-user base directory is absent",
@@ -91,14 +91,14 @@ pub(crate) fn instance_root_from_base(
 ///     &TransportConfig::default(),
 /// )?;
 /// assert_eq!(endpoint, "tcp:127.0.0.1:9".parse::<Endpoint>()?);
-/// # Ok::<(), sc_transport::TransportError>(())
+/// # Ok::<(), sc_error::Error>(())
 /// ```
 pub fn resolve_endpoint(
     app: &AppName,
     flag: Option<&OsStr>,
     environment: Option<&OsStr>,
     config: &TransportConfig,
-) -> Result<Endpoint, TransportError> {
+) -> Result<Endpoint, sc_error::Error> {
     if let Some(flag) = flag {
         return Endpoint::parse_os(flag);
     }
@@ -123,12 +123,12 @@ pub fn resolve_endpoint_from_env(
     app: &AppName,
     flag: Option<&OsStr>,
     config: &TransportConfig,
-) -> Result<Endpoint, TransportError> {
+) -> Result<Endpoint, sc_error::Error> {
     let environment = std::env::var_os("SC_ENDPOINT");
     resolve_endpoint(app, flag, environment.as_deref(), config)
 }
 
-fn platform_default(app: &AppName, config: &TransportConfig) -> Result<Endpoint, TransportError> {
+fn platform_default(app: &AppName, config: &TransportConfig) -> Result<Endpoint, sc_error::Error> {
     #[cfg(unix)]
     {
         let root = match &config.instance_root {
@@ -145,14 +145,14 @@ fn platform_default(app: &AppName, config: &TransportConfig) -> Result<Endpoint,
 }
 
 #[cfg_attr(all(unix, not(test)), allow(dead_code))]
-pub(crate) fn windows_default_endpoint(port: Option<u16>) -> Result<Endpoint, TransportError> {
+pub(crate) fn windows_default_endpoint(port: Option<u16>) -> Result<Endpoint, sc_error::Error> {
     let Some(port) = port else {
         return Err(TransportError::missing_tcp_port());
     };
     Ok(Endpoint::Tcp(SocketAddr::from((Ipv4Addr::LOCALHOST, port))))
 }
 
-fn user_base() -> Result<PathBuf, TransportError> {
+fn user_base() -> Result<PathBuf, sc_error::Error> {
     #[cfg(unix)]
     {
         if let Some(runtime) = std::env::var_os("XDG_RUNTIME_DIR")
@@ -189,11 +189,11 @@ mod tests {
     #[test]
     fn missing_windows_port_is_an_error() {
         let err = windows_default_endpoint(None).unwrap_err();
-        assert!(matches!(
-            &err,
-            TransportError::MissingTcpPort { code, detail }
-                if *code == "TRANSPORT.MISSING_TCP_PORT" && *detail == crate::constants::MISSING_TCP_PORT_DETAIL
-        ));
+        assert!(
+            matches!(TransportError::of(&err), Some(TransportError::MissingTcpPort { detail })
+                if detail == crate::constants::MISSING_TCP_PORT_DETAIL)
+        );
+        assert_eq!(err.code(), crate::codes::MISSING_TCP_PORT);
         assert!(err.to_string().contains("tcp_port"), "{err}");
     }
 
@@ -215,10 +215,10 @@ mod tests {
         for base in [None, Some(Path::new(""))] {
             let error = instance_root_from_base(&name, base).unwrap_err();
             assert!(matches!(
-                error,
-                TransportError::InstanceRootUnavailable { .. }
+                TransportError::of(&error),
+                Some(TransportError::InstanceRootUnavailable { .. })
             ));
-            assert_eq!(error.code(), "TRANSPORT.INSTANCE_ROOT_UNAVAILABLE");
+            assert_eq!(error.code().wire(), "TRANSPORT.INSTANCE_ROOT_UNAVAILABLE");
         }
     }
 

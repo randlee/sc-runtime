@@ -34,8 +34,9 @@ fn constructor_uses_the_shared_vectors() {
 
     for name in &vectors.reject {
         let error = AppName::new(name).unwrap_err();
-        assert_eq!(error.code(), vectors.code);
-        assert_eq!(error.code(), "APP.INVALID_NAME");
+        // D13: names share acceptance vectors, only transport uses APP.INVALID_NAME.
+        assert_eq!(vectors.code, "APP.INVALID_NAME");
+        assert_eq!(error.code().wire(), "CONFIG.INVALID_NAME");
         assert!(error.to_string().contains(name));
     }
 }

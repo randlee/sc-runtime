@@ -9,7 +9,10 @@ connections. It implements the `sc-storage` `Reader<T>`, `Writer<T>` and
 `sc_storage::sync` ports (with the `sync` feature).
 
 - Transactions hand out an exclusive `SqliteTx`, commit on `Ok`, roll back on
-  `Err`, and make at most five attempts when the producer returns `Conflict`.
+  `Err`, and make at most five attempts when the producer returns `STO.CONFLICT`.
+- Failures return `sc_error::Error`. Match `sc_storage::StorageError::of(&error)`
+  to classify them. A full queue can be retried. If an accepted write times out,
+  inspect the database before retrying because the write may already have committed.
 - `SqlReader::query` and `SqlWriter::execute` run raw SQL with positional
   parameters inside a transaction. `query` refuses anything SQLite does not
   report as read-only; PRAGMA, ATTACH/DETACH and transaction or savepoint
@@ -25,14 +28,15 @@ connections. It implements the `sc-storage` `Reader<T>`, `Writer<T>` and
 
 ## Example
 
-Requires `sc-storage`, `sc-runtime-db-sqlite` and `tokio` (with `macros` and
+Requires `sc-error`, `sc-storage`, `sc-runtime-db-sqlite` and `tokio` (with `macros` and
 `rt-multi-thread`) as dependencies.
 
 ```rust
 use sc_runtime_db_sqlite::{
     SharedDb, SharedReadPoolConfig, SqliteObservability, SqliteObservabilityEvent,
 };
-use sc_storage::{Reader, StorageError, StorageRow, StorageValue, Writer};
+use sc_error::Error;
+use sc_storage::{Reader, StorageRow, StorageValue, Writer};
 use std::sync::Arc;
 
 struct Note {
@@ -45,17 +49,17 @@ impl StorageRow for Note {
     const COLUMNS: &'static [&'static str] = &["id", "body"];
     const KEY_COLUMNS: &'static [&'static str] = &["id"];
 
-    fn encode(&self) -> Result<Vec<StorageValue>, StorageError> {
+    fn encode(&self) -> Result<Vec<StorageValue>, Error> {
         Ok(vec![
             StorageValue::Integer(self.id),
             StorageValue::Text(self.body.clone()),
         ])
     }
 
-    fn decode(values: Vec<StorageValue>) -> Result<Self, StorageError> {
+    fn decode(values: Vec<StorageValue>) -> Result<Self, Error> {
         match <[StorageValue; 2]>::try_from(values) {
             Ok([StorageValue::Integer(id), StorageValue::Text(body)]) => Ok(Self { id, body }),
-            _ => Err(StorageError::invalid("bad notes row")),
+            _ => Err(sc_storage::codes::invalid("bad notes row")),
         }
     }
 }
@@ -63,13 +67,13 @@ impl StorageRow for Note {
 struct Quiet;
 
 impl SqliteObservability for Quiet {
-    fn emit(&self, _event: SqliteObservabilityEvent) -> Result<(), StorageError> {
+    fn emit(&self, _event: SqliteObservabilityEvent) -> Result<(), Error> {
         Ok(())
     }
 }
 
 #[tokio::main]
-async fn main() -> Result<(), StorageError> {
+async fn main() -> Result<(), Error> {
     let db = SharedDb::new(
         "notes.sqlite3",
         Arc::new(Quiet),

@@ -290,8 +290,7 @@ def cargo_generate(root: Path, dest: Path, name: str, values: Path) -> None:
     run_command(["cargo", "fmt", "--all"], dest, "cargo-generate")
 
 
-def checkout_crates(root: Path) -> dict[str, Path]:
-    workspace = tomllib.loads((root / "Cargo.toml").read_text())["workspace"]
+def checkout_crates(root: Path, workspace: dict) -> dict[str, Path]:
     excluded = {
         path.resolve()
         for pattern in workspace.get("exclude", [])
@@ -321,11 +320,27 @@ def apply_checkout_patch(dest: Path, root: Path) -> None:
     except OSError:
         fail_step("cargo-generate")
     existing = tomllib.loads(text).get("patch", {}).get("crates-io", {})
+    checkout = tomllib.loads((root / "Cargo.toml").read_text(encoding="utf-8"))
+    local = checkout_crates(root, checkout["workspace"])
     lines = [
         f"{name} = {{ path = {json.dumps(crate.as_posix())} }}"
-        for name, crate in checkout_crates(root).items()
+        for name, crate in local.items()
         if name not in existing
     ]
+    # Cargo reads patches only from the top-level workspace. Keep application
+    # overrides and checkout members ahead of the SDK's transitive Git pins.
+    for name, entry in checkout.get("patch", {}).get("crates-io", {}).items():
+        if (
+            name in existing
+            or name in local
+            or not isinstance(entry, dict)
+            or "git" not in entry
+        ):
+            continue
+        fields = ", ".join(
+            f"{key} = {toml_scalar(value)}" for key, value in entry.items()
+        )
+        lines.append(f"{name} = {{ {fields} }}")
     if lines:
         section = re.search(r"(?m)^\[patch\.crates-io\][ \t]*(?:#.*)?$", text)
         if section:

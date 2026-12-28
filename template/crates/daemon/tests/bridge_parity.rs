@@ -30,11 +30,7 @@ async fn desktop_bridge_preserves_http_envelopes() {
             let bridge = Bridge::attach_or_host(fixture.endpoint().clone(), |_, _| {
                 host_called.set(true);
                 async {
-                    Err(sc_command::OpError::from_code(
-                        sc_command::ErrorKind::Internal,
-                        "TEST.UNEXPECTED_HOST",
-                        "the fixture is already running",
-                    ))
+                    Err(sc_error::Error::internal("the fixture is already running"))
                 }
             })
             .await

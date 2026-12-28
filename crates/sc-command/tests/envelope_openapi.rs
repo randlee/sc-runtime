@@ -29,13 +29,7 @@ fn example_document_is_deterministic_and_has_exact_components() {
         .collect::<Vec<_>>();
     assert_eq!(
         keys,
-        [
-            "Envelope",
-            "EnvelopeFailure",
-            "EnvelopeSuccess",
-            "ErrorKind",
-            "OpError"
-        ]
+        ["Envelope", "EnvelopeFailure", "EnvelopeSuccess", "ScError"]
     );
 }
 

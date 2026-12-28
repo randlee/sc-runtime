@@ -1,8 +1,9 @@
 #![cfg(any(feature = "async", feature = "sync"))]
+use sc_error::Error as StorageError;
 use sc_runtime_db_sqlite::{
     SharedDb, SharedReadPoolConfig, SqliteObservability, SqliteObservabilityEvent,
 };
-use sc_storage::{StorageError, StorageErrorKind, StorageValue, conformance::Item};
+use sc_storage::{StorageValue, conformance::Item};
 use std::{path::Path, sync::Arc};
 struct Observer;
 impl SqliteObservability for Observer {
@@ -50,9 +51,14 @@ fn assert_refusal(path: &Path, result: Result<bool, StorageError>) {
         "a refused delete must roll back earlier trigger writes"
     );
     let error = result.unwrap_err();
-    assert_eq!(error.kind(), StorageErrorKind::Constraint);
-    assert_eq!(error.code(), "DBSQ.SQLITE");
-    assert!(!error.retryable());
+    assert_eq!(error.code(), sc_storage::codes::CONSTRAINT);
+    assert!(
+        error
+            .fields()
+            .details
+            .contains(&("adapter_code", "DBSQ.SQLITE".into()))
+    );
+    assert!(!sc_storage::StorageError::of(&error).unwrap().retryable());
 }
 #[cfg(feature = "async")]
 #[tokio::test]

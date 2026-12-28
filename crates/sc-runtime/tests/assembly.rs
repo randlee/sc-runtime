@@ -210,8 +210,8 @@ async fn shutdown_closes_the_listener() {
         .await
         .expect_err("down");
     assert!(matches!(
-        err,
-        sc_transport::TransportError::DaemonNotRunning { .. }
+        sc_transport::TransportError::of(&err),
+        Some(sc_transport::TransportError::DaemonNotRunning { .. })
     ));
     if let sc_transport::Endpoint::Uds(path) = endpoint {
         assert!(!path.exists(), "{}", path.display());
@@ -252,7 +252,10 @@ async fn second_root_cannot_replace_a_live_socket() {
         .run()
         .await
         .expect_err("second");
-    assert!(err.kind() == sc_runtime::RuntimeErrorKind::BindFailed);
+    assert!(matches!(
+        sc_runtime::RuntimeError::of(&err),
+        Some(sc_runtime::RuntimeError::BindFailed { .. })
+    ));
     assert!(sock.exists(), "failed startup removed the live socket");
     let body: String = fixture.client().get("/project").await.expect("still up");
     assert_eq!(body, "project");
@@ -285,7 +288,10 @@ async fn explicit_root_defaults_to_daemon_sock() {
         .run()
         .await
         .expect_err("lock");
-    assert!(err.kind() == sc_runtime::RuntimeErrorKind::LockHeld);
+    assert!(matches!(
+        sc_runtime::RuntimeError::of(&err),
+        Some(sc_runtime::RuntimeError::LockHeld { .. })
+    ));
     fixture.shutdown().await.expect("shutdown");
 }
 

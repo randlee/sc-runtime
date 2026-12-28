@@ -7,6 +7,7 @@ publish = false
 [workspace]
 
 [dependencies]
+sc-error = ">=0.2.3"
 sc-cron = { path = "../../../../crates/sc-cron" }
 sc-invoke = { path = "../../../../crates/sc-invoke" }
 monty-invoke = { path = "../../../../crates/monty-invoke" }

@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use axum::Json;
 use sc_command::observability::{NoopCanonicalLog, SharedCanonicalLog};
-use sc_runtime::{Daemon, DaemonConfig, RuntimeError};
+use sc_runtime::{Daemon, DaemonConfig};
 use sc_transport::AppName;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt};
 use utoipa_axum::router::OpenApiRouter;
@@ -46,7 +46,7 @@ async fn slow() -> Json<&'static str> {
     Json("done")
 }
 
-async fn child() -> Result<(), RuntimeError> {
+async fn child() -> Result<(), sc_error::Error> {
     let app = AppName::new("sc-runtime-console-test").expect("name");
     let mut config = DaemonConfig::default();
     config.transport.instance_root = Some(
@@ -67,7 +67,10 @@ async fn child() -> Result<(), RuntimeError> {
             .run()
             .await
             .expect_err("old owner still holds lock during cleanup");
-        assert!(error.kind() == sc_runtime::RuntimeErrorKind::LockHeld);
+        assert!(matches!(
+            sc_runtime::RuntimeError::of(&error),
+            Some(sc_runtime::RuntimeError::LockHeld { .. })
+        ));
         assert!(!opened.load(Ordering::SeqCst));
         return Ok(());
     }

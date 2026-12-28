@@ -1,5 +1,3 @@
-use crate::error::ConfigError;
-
 /// Validated application name used as the configuration identity.
 ///
 /// Construction is the only validation site. The allowed characters are ASCII
@@ -16,7 +14,7 @@ use crate::error::ConfigError;
 ///
 /// let app = AppName::new("my-app")?;
 /// let _name = app.as_str();
-/// # Ok::<(), sc_config::ConfigError>(())
+/// # Ok::<(), sc_error::Error>(())
 /// ```
 #[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
 pub struct AppName(String);
@@ -26,16 +24,14 @@ impl AppName {
     ///
     /// # Errors
     ///
-    /// Returns [`ConfigError::InvalidName`] with code `APP.INVALID_NAME` when
+    /// Returns [`crate::ConfigError::InvalidName`] with code `CONFIG.INVALID_NAME` when
     /// `name` is empty, longer than 64 bytes, or contains a character outside
     /// ASCII letters, digits, `-`, and `_`.
-    pub fn new(name: &str) -> Result<Self, ConfigError> {
+    pub fn new(name: &str) -> Result<Self, sc_error::Error> {
         if is_valid(name) {
             Ok(Self(name.to_owned()))
         } else {
-            Err(ConfigError::InvalidName {
-                name: name.to_owned(),
-            })
+            Err(crate::codes::invalid_name(name))
         }
     }
 
@@ -59,7 +55,7 @@ impl AppName {
     /// let underscored = AppName::new("my_app")?;
     /// assert_eq!(dashed.env_prefix(), "MY_APP__");
     /// assert_eq!(underscored.env_prefix(), dashed.env_prefix());
-    /// # Ok::<(), sc_config::ConfigError>(())
+    /// # Ok::<(), sc_error::Error>(())
     /// ```
     pub fn env_prefix(&self) -> String {
         format!("{}__", self.env_stem())
@@ -83,7 +79,7 @@ impl std::fmt::Display for AppName {
 }
 
 impl TryFrom<&str> for AppName {
-    type Error = ConfigError;
+    type Error = sc_error::Error;
 
     fn try_from(name: &str) -> Result<Self, Self::Error> {
         Self::new(name)

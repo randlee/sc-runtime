@@ -33,8 +33,8 @@ fn vectors_accept_and_reject_at_construction() {
             Ok(_) => panic!("reject vector must fail"),
             Err(err) => err,
         };
-        assert_eq!(err.code(), vectors.code);
-        assert_eq!(err.code(), sc_transport::CODE_INVALID_NAME);
+        assert_eq!(err.code().wire(), vectors.code);
+        assert_eq!(err.code(), sc_transport::codes::INVALID_NAME);
         let rendered = err.to_string();
         assert!(
             rendered.contains("empty")
@@ -42,9 +42,9 @@ fn vectors_accept_and_reject_at_construction() {
                 || rendered.contains("contains"),
             "{rendered}"
         );
-        match err {
-            TransportError::InvalidName { name: rejected, .. } => {
-                assert_eq!(rejected, *name);
+        match TransportError::of(&err) {
+            Some(TransportError::InvalidName { name: rejected, .. }) => {
+                assert_eq!(rejected, name.as_str());
             }
             other => panic!("unexpected {other:?}"),
         }

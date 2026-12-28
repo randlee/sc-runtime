@@ -1,6 +1,7 @@
 #![cfg(test)]
 //! Crate tests that need the private shutdown trigger or a known instance root.
 
+use std::error::Error as _;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -161,8 +162,11 @@ async fn lock_contention_skips_stores() {
         .run()
         .await
         .expect_err("second daemon");
-    assert!(err.kind() == crate::RuntimeErrorKind::LockHeld);
-    assert_eq!(err.code(), "RUNTIME.LOCK_HELD");
+    assert!(matches!(
+        crate::RuntimeError::of(&err),
+        Some(crate::RuntimeError::LockHeld { .. })
+    ));
+    assert_eq!(err.code().wire(), "RUNTIME.LOCK_HELD");
     assert!(!*called.lock().expect("flag"));
     stop_tx.cancel();
     hexide_testing::await_guarded(held, &"holder shutdown hang guard")
@@ -185,8 +189,8 @@ async fn stores_error_skips_routes_and_bind() {
     let flag = Arc::clone(&routes_called);
     let err = Daemon::builder(&app(), &config)
         .stores(|| async {
-            Err(RuntimeError::stores_failed(
-                "STORE.OPEN",
+            Err(crate::tests::store_errors::make(
+                crate::tests::store_errors::OPEN,
                 "the store did not open",
                 "check the database path",
                 Some("disk full".to_owned()),
@@ -199,11 +203,20 @@ async fn stores_error_skips_routes_and_bind() {
         .run()
         .await
         .expect_err("stores");
-    assert_eq!(err.kind(), crate::RuntimeErrorKind::StoresFailed);
-    let _code: &'static str = err.code();
-    let _message: String = err.message().to_owned();
-    let _remediation: String = err.remediation().to_owned();
-    let _cause: Option<String> = err.cause().map(str::to_owned);
+    assert!(matches!(
+        crate::RuntimeError::of(&err),
+        Some(crate::RuntimeError::StoresFailed { .. })
+    ));
+    assert_eq!(err.code(), crate::codes::STORES_FAILED);
+    let original = err
+        .source()
+        .unwrap()
+        .downcast_ref::<sc_error::Error>()
+        .unwrap();
+    let _code = original.code().wire();
+    let _message = original.message();
+    let _remediation = original.fields().hints.join(" ");
+    let _cause = original.source().map(ToString::to_string);
     assert_eq!(_code, "STORE.OPEN");
     assert_eq!(_message, "the store did not open");
     assert_eq!(_remediation, "check the database path");
@@ -232,15 +245,22 @@ async fn file_instance_root_is_not_lock_held() {
         .run()
         .await
         .expect_err("file root");
-    assert!(err.kind() == crate::RuntimeErrorKind::InstanceFailed);
-    assert_ne!(err.kind(), crate::RuntimeErrorKind::LockHeld);
+    assert!(matches!(
+        crate::RuntimeError::of(&err),
+        Some(crate::RuntimeError::InstanceFailed { .. })
+    ));
+    assert_ne!(
+        crate::RuntimeError::of(&err),
+        Some(crate::RuntimeError::LockHeld {})
+    );
     let source = std::error::Error::source(&err).expect("instance I/O source");
     let io = source.downcast_ref::<std::io::Error>().expect("OS error");
     assert!(io.raw_os_error().is_some());
-    let cause = err.cause().expect("instance failure cause");
-    assert!(cause.contains("create instance root"));
-    assert!(cause.contains(&file.display().to_string()));
-    assert!(cause.contains(&io.to_string()));
+    let document: serde_json::Value = serde_json::from_str(&err.to_json()).expect("error document");
+    assert_eq!(document["details"]["operation"], "create instance root");
+    assert_eq!(document["details"]["path"], file.display().to_string());
+    assert_eq!(document["cause"][0]["message"], io.to_string());
+    assert_eq!(document["cause"][0]["os_error"], io.raw_os_error().unwrap());
     assert!(!*called.lock().expect("flag"));
 }
 
@@ -263,14 +283,24 @@ async fn bad_endpoint_does_not_bind() {
         .run()
         .await
         .expect_err("endpoint");
-    assert!(err.kind() == crate::RuntimeErrorKind::EndpointFailed);
-    assert_eq!(err.code(), "RUNTIME.ENDPOINT_FAILED");
-    let transport = err.transport().expect("structured transport error");
-    assert_eq!(transport.code(), sc_transport::CODE_INVALID_ENDPOINT);
-    assert_eq!(err.remediation(), transport.recovery());
-    let cause = err.cause().expect("cause");
+    assert!(matches!(
+        crate::RuntimeError::of(&err),
+        Some(crate::RuntimeError::EndpointFailed { .. })
+    ));
+    assert_eq!(err.code().wire(), "RUNTIME.ENDPOINT_FAILED");
+    let transport = err
+        .source()
+        .unwrap()
+        .downcast_ref::<sc_error::Error>()
+        .expect("structured transport error");
+    assert_eq!(transport.code(), sc_transport::codes::INVALID_ENDPOINT);
+    assert_eq!(
+        serde_json::from_str::<serde_json::Value>(&err.to_json()).unwrap()["cause"][0]["hints"],
+        serde_json::to_value(transport.fields().hints).unwrap()
+    );
+    let cause = err.to_json();
     assert!(cause.contains("not-an-endpoint"), "{cause}");
-    assert!(cause.contains(transport.code()), "{cause}");
+    assert!(cause.contains(transport.code().wire()), "{cause}");
     assert_ne!(cause, transport.to_string());
     assert!(!*called.lock().expect("flag"));
 }
@@ -286,11 +316,17 @@ async fn reserved_health_route_is_route_conflict() {
         .await
         .expect_err("overlap");
     assert!(
-        err.kind() == crate::RuntimeErrorKind::RouteConflict,
+        matches!(
+            crate::RuntimeError::of(&err),
+            Some(crate::RuntimeError::RouteConflict { .. })
+        ),
         "{err:?}"
     );
-    assert_eq!(err.code(), "RUNTIME.ROUTE_CONFLICT");
-    assert_eq!(err.remediation(), "remove /health from the project router");
+    assert_eq!(err.code().wire(), "RUNTIME.ROUTE_CONFLICT");
+    assert_eq!(
+        err.fields().hints.join(" "),
+        "remove /health from the project router"
+    );
 }
 
 #[tokio::test]
@@ -306,23 +342,36 @@ async fn busy_tcp_port_is_bind_failed() {
         .run()
         .await
         .expect_err("bind");
-    assert!(err.kind() == crate::RuntimeErrorKind::BindFailed);
-    assert_eq!(err.code(), "RUNTIME.BIND_FAILED");
-    let transport = err.transport().expect("structured transport error");
-    assert_eq!(transport.code(), sc_transport::CODE_BIND);
-    assert_eq!(err.remediation(), transport.recovery());
-    let cause = err.cause().expect("cause");
-    assert!(cause.contains(transport.code()), "{cause}");
+    assert!(matches!(
+        crate::RuntimeError::of(&err),
+        Some(crate::RuntimeError::BindFailed { .. })
+    ));
+    assert_eq!(err.code().wire(), "RUNTIME.BIND_FAILED");
+    let transport = err
+        .source()
+        .unwrap()
+        .downcast_ref::<sc_error::Error>()
+        .expect("structured transport error");
+    assert_eq!(transport.code(), sc_transport::codes::BIND);
+    assert_eq!(
+        serde_json::from_str::<serde_json::Value>(&err.to_json()).unwrap()["cause"][0]["hints"],
+        serde_json::to_value(transport.fields().hints).unwrap()
+    );
+    let cause = err.to_json();
+    assert!(cause.contains(transport.code().wire()), "{cause}");
     assert!(cause.contains(&addr.to_string()), "{cause}");
-    match transport {
-        sc_transport::TransportError::Bind {
-            endpoint, cause, ..
-        } => {
+    match sc_transport::TransportError::of(transport) {
+        Some(sc_transport::TransportError::Bind { endpoint }) => {
             assert!(
                 endpoint.to_string().contains(&addr.to_string()),
                 "{endpoint}"
             );
-            assert!(!cause.as_str().is_empty());
+            assert!(
+                !std::error::Error::source(transport)
+                    .expect("transport source")
+                    .to_string()
+                    .is_empty()
+            );
         }
         other => panic!("expected TransportError::Bind, got {other:?}"),
     }
@@ -460,14 +509,11 @@ async fn shutdown_drain_is_bounded() {
     );
     let diagnostic = events[1].diagnostic.as_ref().expect("diagnostic");
     assert_eq!(diagnostic.code.as_str(), "RUNTIME.DRAIN_TIMEOUT");
-    assert_eq!(diagnostic.message, crate::constants::DRAIN_TIMEOUT_BODY);
+    assert_eq!(diagnostic.message, crate::codes::DRAIN_TIMEOUT.message());
     let sc_observability_types::Remediation::Recoverable { steps } = &diagnostic.remediation else {
         panic!("expected drain recovery");
     };
-    assert_eq!(
-        steps.first_step(),
-        Some(crate::constants::DRAIN_TIMEOUT_RECOVERY)
-    );
+    assert_eq!(steps.first_step(), Some(crate::codes::DRAIN_TIMEOUT.hint()));
 }
 
 struct CancelOnDrop(Arc<AtomicBool>);

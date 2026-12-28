@@ -1,5 +1,5 @@
 use crate::SharedDb;
-use sc_storage::{StorageError as E, StorageErrorKind as K};
+use sc_error::Error as E;
 use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
 fn locked_database(busy: fn(i32) -> bool) -> (tempfile::TempDir, SharedDb, rusqlite::Connection) {
     let directory = tempfile::tempdir().unwrap();
@@ -18,8 +18,8 @@ fn locked_database(busy: fn(i32) -> bool) -> (tempfile::TempDir, SharedDb, rusql
 }
 fn refused(result: Result<(), E>, busy_calls: usize, producer_calls: usize) {
     let error = result.unwrap_err();
-    assert_eq!(error.kind(), K::Timeout);
-    assert!(!error.retryable());
+    assert_eq!(error.code(), sc_storage::codes::STORE_UNAVAILABLE);
+    assert!(!sc_storage::StorageError::of(&error).unwrap().retryable());
     assert_eq!(busy_calls, 1, "native transaction begin was retried");
     assert_eq!(
         producer_calls, 0,
@@ -36,7 +36,7 @@ fn refused(result: Result<(), E>, busy_calls: usize, producer_calls: usize) {
 }
 #[cfg(feature = "async")]
 #[tokio::test]
-async fn async_external_writer_lock_is_timeout_without_retry() {
+async fn async_external_writer_lock_is_unavailable_without_retry() {
     let _guard = hexide_testing::HangGuard::new();
     static BUSY: AtomicUsize = AtomicUsize::new(0);
     fn busy(_: i32) -> bool {
@@ -55,7 +55,7 @@ async fn async_external_writer_lock_is_timeout_without_retry() {
 }
 #[cfg(feature = "sync")]
 #[test]
-fn sync_external_writer_lock_is_timeout_without_retry() {
+fn sync_external_writer_lock_is_unavailable_without_retry() {
     let _guard = hexide_testing::HangGuard::new();
     static BUSY: AtomicUsize = AtomicUsize::new(0);
     fn busy(_: i32) -> bool {

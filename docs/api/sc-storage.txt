@@ -1,4 +1,55 @@
 pub mod sc_storage
+pub mod sc_storage::codes
+pub enum sc_storage::codes::StorageError<'a>
+pub sc_storage::codes::StorageError::Closed
+pub sc_storage::codes::StorageError::Closed::detail: &'a str
+pub sc_storage::codes::StorageError::Constraint
+pub sc_storage::codes::StorageError::Constraint::detail: &'a str
+pub sc_storage::codes::StorageError::Invalid
+pub sc_storage::codes::StorageError::Invalid::detail: &'a str
+pub sc_storage::codes::StorageError::Other
+pub sc_storage::codes::StorageError::Other::detail: &'a str
+pub sc_storage::codes::StorageError::SchemaMismatch
+pub sc_storage::codes::StorageError::SchemaMismatch::detail: &'a str
+pub sc_storage::codes::StorageError::StoreUnavailable
+pub sc_storage::codes::StorageError::StoreUnavailable::detail: &'a str
+pub sc_storage::codes::StorageError::Timeout
+pub sc_storage::codes::StorageError::Timeout::detail: &'a str
+pub sc_storage::codes::StorageError::WriteConflict
+pub sc_storage::codes::StorageError::WriteConflict::detail: &'a str
+impl sc_storage::codes::StorageError<'_>
+pub fn sc_storage::codes::StorageError<'_>::retryable(&self) -> bool
+impl<'a> sc_storage::codes::StorageError<'a>
+pub const fn sc_storage::codes::StorageError<'a>::code(&self) -> sc_error::row::Code
+pub fn sc_storage::codes::StorageError<'a>::of(&'a sc_error::error::Error) -> core::option::Option<Self>
+impl<'a> core::convert::From<sc_storage::codes::StorageError<'a>> for sc_error::error::Error
+pub fn sc_error::error::Error::from(sc_storage::codes::StorageError<'a>) -> Self
+impl<'a> core::error::Error for sc_storage::codes::StorageError<'a>
+impl<'a> core::fmt::Display for sc_storage::codes::StorageError<'a>
+pub fn sc_storage::codes::StorageError<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub const sc_storage::codes::ALL: &[sc_error::row::Code]
+pub const sc_storage::codes::CATALOG: sc_error::macros::Catalog
+pub const sc_storage::codes::CLASSES: &[sc_error::row::Class]
+pub const sc_storage::codes::CLOSED: sc_error::row::Code
+pub const sc_storage::codes::CONFLICT: sc_error::row::Class
+pub const sc_storage::codes::CONSTRAINT: sc_error::row::Code
+pub const sc_storage::codes::INTERNAL: sc_error::row::Class
+pub const sc_storage::codes::INVALID: sc_error::row::Code
+pub const sc_storage::codes::INVALID_INPUT: sc_error::row::Class
+pub const sc_storage::codes::OTHER: sc_error::row::Code
+pub const sc_storage::codes::SCHEMA_MISMATCH: sc_error::row::Code
+pub const sc_storage::codes::STORE_UNAVAILABLE: sc_error::row::Code
+pub const sc_storage::codes::TIMEOUT: sc_error::row::Code
+pub const sc_storage::codes::UNAVAILABLE: sc_error::row::Class
+pub const sc_storage::codes::WRITE_CONFLICT: sc_error::row::Code
+pub fn sc_storage::codes::closed(impl core::fmt::Display) -> sc_error::error::Error
+pub fn sc_storage::codes::constraint(impl core::fmt::Display) -> sc_error::error::Error
+pub fn sc_storage::codes::invalid(impl core::fmt::Display) -> sc_error::error::Error
+pub fn sc_storage::codes::other(impl core::fmt::Display) -> sc_error::error::Error
+pub fn sc_storage::codes::schema_mismatch(impl core::fmt::Display) -> sc_error::error::Error
+pub fn sc_storage::codes::store_unavailable(impl core::fmt::Display) -> sc_error::error::Error
+pub fn sc_storage::codes::timeout(impl core::fmt::Display) -> sc_error::error::Error
+pub fn sc_storage::codes::write_conflict(impl core::fmt::Display) -> sc_error::error::Error
 pub mod sc_storage::conformance
 pub struct sc_storage::conformance::Generated
 pub sc_storage::conformance::Generated::id: i64
@@ -8,11 +59,11 @@ pub const sc_storage::conformance::Generated::COLUMNS: &'static [&'static str]
 pub const sc_storage::conformance::Generated::GENERATED_KEY: bool
 pub const sc_storage::conformance::Generated::KEY_COLUMNS: &'static [&'static str]
 pub const sc_storage::conformance::Generated::TABLE: &'static str
-pub fn sc_storage::conformance::Generated::check() -> core::result::Result<(), sc_storage::StorageError>
-pub fn sc_storage::conformance::Generated::decode(alloc::vec::Vec<sc_storage::StorageValue>) -> core::result::Result<Self, sc_storage::StorageError>
-pub fn sc_storage::conformance::Generated::encode(&self) -> core::result::Result<alloc::vec::Vec<sc_storage::StorageValue>, sc_storage::StorageError>
-pub fn sc_storage::conformance::Generated::key_values(&[sc_storage::StorageValue]) -> core::result::Result<alloc::vec::Vec<sc_storage::StorageValue>, sc_storage::StorageError>
-pub fn sc_storage::conformance::Generated::values(&self) -> core::result::Result<alloc::vec::Vec<sc_storage::StorageValue>, sc_storage::StorageError>
+pub fn sc_storage::conformance::Generated::check() -> core::result::Result<(), sc_error::error::Error>
+pub fn sc_storage::conformance::Generated::decode(alloc::vec::Vec<sc_storage::StorageValue>) -> core::result::Result<Self, sc_error::error::Error>
+pub fn sc_storage::conformance::Generated::encode(&self) -> core::result::Result<alloc::vec::Vec<sc_storage::StorageValue>, sc_error::error::Error>
+pub fn sc_storage::conformance::Generated::key_values(&[sc_storage::StorageValue]) -> core::result::Result<alloc::vec::Vec<sc_storage::StorageValue>, sc_error::error::Error>
+pub fn sc_storage::conformance::Generated::values(&self) -> core::result::Result<alloc::vec::Vec<sc_storage::StorageValue>, sc_error::error::Error>
 pub struct sc_storage::conformance::Item
 pub sc_storage::conformance::Item::id: i64
 pub sc_storage::conformance::Item::label: alloc::string::String
@@ -23,11 +74,11 @@ pub const sc_storage::conformance::Item::COLUMNS: &'static [&'static str]
 pub const sc_storage::conformance::Item::GENERATED_KEY: bool
 pub const sc_storage::conformance::Item::KEY_COLUMNS: &'static [&'static str]
 pub const sc_storage::conformance::Item::TABLE: &'static str
-pub fn sc_storage::conformance::Item::check() -> core::result::Result<(), sc_storage::StorageError>
-pub fn sc_storage::conformance::Item::decode(alloc::vec::Vec<sc_storage::StorageValue>) -> core::result::Result<Self, sc_storage::StorageError>
-pub fn sc_storage::conformance::Item::encode(&self) -> core::result::Result<alloc::vec::Vec<sc_storage::StorageValue>, sc_storage::StorageError>
-pub fn sc_storage::conformance::Item::key_values(&[sc_storage::StorageValue]) -> core::result::Result<alloc::vec::Vec<sc_storage::StorageValue>, sc_storage::StorageError>
-pub fn sc_storage::conformance::Item::values(&self) -> core::result::Result<alloc::vec::Vec<sc_storage::StorageValue>, sc_storage::StorageError>
+pub fn sc_storage::conformance::Item::check() -> core::result::Result<(), sc_error::error::Error>
+pub fn sc_storage::conformance::Item::decode(alloc::vec::Vec<sc_storage::StorageValue>) -> core::result::Result<Self, sc_error::error::Error>
+pub fn sc_storage::conformance::Item::encode(&self) -> core::result::Result<alloc::vec::Vec<sc_storage::StorageValue>, sc_error::error::Error>
+pub fn sc_storage::conformance::Item::key_values(&[sc_storage::StorageValue]) -> core::result::Result<alloc::vec::Vec<sc_storage::StorageValue>, sc_error::error::Error>
+pub fn sc_storage::conformance::Item::values(&self) -> core::result::Result<alloc::vec::Vec<sc_storage::StorageValue>, sc_error::error::Error>
 pub struct sc_storage::conformance::Pair
 pub sc_storage::conformance::Pair::payload: alloc::vec::Vec<u8>
 pub sc_storage::conformance::Pair::sequence: i64
@@ -37,41 +88,41 @@ pub const sc_storage::conformance::Pair::COLUMNS: &'static [&'static str]
 pub const sc_storage::conformance::Pair::GENERATED_KEY: bool
 pub const sc_storage::conformance::Pair::KEY_COLUMNS: &'static [&'static str]
 pub const sc_storage::conformance::Pair::TABLE: &'static str
-pub fn sc_storage::conformance::Pair::check() -> core::result::Result<(), sc_storage::StorageError>
-pub fn sc_storage::conformance::Pair::decode(alloc::vec::Vec<sc_storage::StorageValue>) -> core::result::Result<Self, sc_storage::StorageError>
-pub fn sc_storage::conformance::Pair::encode(&self) -> core::result::Result<alloc::vec::Vec<sc_storage::StorageValue>, sc_storage::StorageError>
-pub fn sc_storage::conformance::Pair::key_values(&[sc_storage::StorageValue]) -> core::result::Result<alloc::vec::Vec<sc_storage::StorageValue>, sc_storage::StorageError>
-pub fn sc_storage::conformance::Pair::values(&self) -> core::result::Result<alloc::vec::Vec<sc_storage::StorageValue>, sc_storage::StorageError>
+pub fn sc_storage::conformance::Pair::check() -> core::result::Result<(), sc_error::error::Error>
+pub fn sc_storage::conformance::Pair::decode(alloc::vec::Vec<sc_storage::StorageValue>) -> core::result::Result<Self, sc_error::error::Error>
+pub fn sc_storage::conformance::Pair::encode(&self) -> core::result::Result<alloc::vec::Vec<sc_storage::StorageValue>, sc_error::error::Error>
+pub fn sc_storage::conformance::Pair::key_values(&[sc_storage::StorageValue]) -> core::result::Result<alloc::vec::Vec<sc_storage::StorageValue>, sc_error::error::Error>
+pub fn sc_storage::conformance::Pair::values(&self) -> core::result::Result<alloc::vec::Vec<sc_storage::StorageValue>, sc_error::error::Error>
 pub fn sc_storage::conformance::reader_rows() -> alloc::vec::Vec<sc_storage::conformance::Item>
-pub async fn sc_storage::conformance::run_async_reader_suite<R: sc_storage::Reader<sc_storage::conformance::Item>>(&R) -> core::result::Result<(), sc_storage::StorageError>
-pub async fn sc_storage::conformance::run_async_suite<A, F>(F) -> core::result::Result<(), sc_storage::StorageError> where A: sc_storage::Writer<sc_storage::conformance::Item> + sc_storage::Writer<sc_storage::conformance::Pair> + sc_storage::Writer<sc_storage::conformance::Generated> + sc_storage::Transactional, F: core::ops::function::Fn() -> A
-pub fn sc_storage::conformance::run_sync_reader_suite<R: sc_storage::sync::Reader<sc_storage::conformance::Item>>(&R) -> core::result::Result<(), sc_storage::StorageError>
-pub fn sc_storage::conformance::run_sync_suite<A, F>(F) -> core::result::Result<(), sc_storage::StorageError> where A: sc_storage::sync::Writer<sc_storage::conformance::Item> + sc_storage::sync::Writer<sc_storage::conformance::Pair> + sc_storage::sync::Writer<sc_storage::conformance::Generated> + sc_storage::sync::Transactional, F: core::ops::function::Fn() -> A
+pub async fn sc_storage::conformance::run_async_reader_suite<R: sc_storage::Reader<sc_storage::conformance::Item>>(&R) -> core::result::Result<(), sc_error::error::Error>
+pub async fn sc_storage::conformance::run_async_suite<A, F>(F) -> core::result::Result<(), sc_error::error::Error> where A: sc_storage::Writer<sc_storage::conformance::Item> + sc_storage::Writer<sc_storage::conformance::Pair> + sc_storage::Writer<sc_storage::conformance::Generated> + sc_storage::Transactional, F: core::ops::function::Fn() -> A
+pub fn sc_storage::conformance::run_sync_reader_suite<R: sc_storage::sync::Reader<sc_storage::conformance::Item>>(&R) -> core::result::Result<(), sc_error::error::Error>
+pub fn sc_storage::conformance::run_sync_suite<A, F>(F) -> core::result::Result<(), sc_error::error::Error> where A: sc_storage::sync::Writer<sc_storage::conformance::Item> + sc_storage::sync::Writer<sc_storage::conformance::Pair> + sc_storage::sync::Writer<sc_storage::conformance::Generated> + sc_storage::sync::Transactional, F: core::ops::function::Fn() -> A
 pub mod sc_storage::sync
 pub trait sc_storage::sync::Reader<T: sc_storage::StorageRow>: core::marker::Send + core::marker::Sync
-pub fn sc_storage::sync::Reader::count(&self, &sc_storage::Filter) -> core::result::Result<u64, sc_storage::StorageError>
-pub fn sc_storage::sync::Reader::get(&self, &[sc_storage::StorageValue]) -> core::result::Result<core::option::Option<T>, sc_storage::StorageError>
-pub fn sc_storage::sync::Reader::select(&self, &sc_storage::Query) -> core::result::Result<alloc::vec::Vec<T>, sc_storage::StorageError>
+pub fn sc_storage::sync::Reader::count(&self, &sc_storage::Filter) -> core::result::Result<u64, sc_error::error::Error>
+pub fn sc_storage::sync::Reader::get(&self, &[sc_storage::StorageValue]) -> core::result::Result<core::option::Option<T>, sc_error::error::Error>
+pub fn sc_storage::sync::Reader::select(&self, &sc_storage::Query) -> core::result::Result<alloc::vec::Vec<T>, sc_error::error::Error>
 pub trait sc_storage::sync::SqlReader
-pub fn sc_storage::sync::SqlReader::query(&mut self, &str, &[sc_storage::StorageValue]) -> core::result::Result<alloc::vec::Vec<alloc::vec::Vec<sc_storage::StorageValue>>, sc_storage::StorageError>
+pub fn sc_storage::sync::SqlReader::query(&mut self, &str, &[sc_storage::StorageValue]) -> core::result::Result<alloc::vec::Vec<alloc::vec::Vec<sc_storage::StorageValue>>, sc_error::error::Error>
 pub trait sc_storage::sync::SqlWriter: sc_storage::sync::SqlReader
-pub fn sc_storage::sync::SqlWriter::execute(&mut self, &str, &[sc_storage::StorageValue]) -> core::result::Result<u64, sc_storage::StorageError>
+pub fn sc_storage::sync::SqlWriter::execute(&mut self, &str, &[sc_storage::StorageValue]) -> core::result::Result<u64, sc_error::error::Error>
 pub trait sc_storage::sync::Transactional: core::marker::Send + core::marker::Sync
 pub type sc_storage::sync::Transactional::Tx: sc_storage::sync::Tx
-pub fn sc_storage::sync::Transactional::transaction<R: core::marker::Send, F>(&self, F) -> core::result::Result<R, sc_storage::StorageError> where F: core::ops::function::FnMut(&mut Self::Tx) -> core::result::Result<R, sc_storage::StorageError> + core::marker::Send
+pub fn sc_storage::sync::Transactional::transaction<R: core::marker::Send, F>(&self, F) -> core::result::Result<R, sc_error::error::Error> where F: core::ops::function::FnMut(&mut Self::Tx) -> core::result::Result<R, sc_error::error::Error> + core::marker::Send
 pub trait sc_storage::sync::Tx: core::marker::Send
-pub fn sc_storage::sync::Tx::count<T: sc_storage::StorageRow>(&mut self, &sc_storage::Filter) -> core::result::Result<u64, sc_storage::StorageError>
-pub fn sc_storage::sync::Tx::delete<T: sc_storage::StorageRow>(&mut self, &[sc_storage::StorageValue]) -> core::result::Result<bool, sc_storage::StorageError>
-pub fn sc_storage::sync::Tx::delete_where<T: sc_storage::StorageRow>(&mut self, &sc_storage::Filter) -> core::result::Result<u64, sc_storage::StorageError>
-pub fn sc_storage::sync::Tx::get<T: sc_storage::StorageRow>(&mut self, &[sc_storage::StorageValue]) -> core::result::Result<core::option::Option<T>, sc_storage::StorageError>
-pub fn sc_storage::sync::Tx::insert<T: sc_storage::StorageRow>(&mut self, &T) -> core::result::Result<alloc::vec::Vec<sc_storage::StorageValue>, sc_storage::StorageError>
-pub fn sc_storage::sync::Tx::select<T: sc_storage::StorageRow>(&mut self, &sc_storage::Query) -> core::result::Result<alloc::vec::Vec<T>, sc_storage::StorageError>
-pub fn sc_storage::sync::Tx::upsert<T: sc_storage::StorageRow>(&mut self, &T) -> core::result::Result<(), sc_storage::StorageError>
+pub fn sc_storage::sync::Tx::count<T: sc_storage::StorageRow>(&mut self, &sc_storage::Filter) -> core::result::Result<u64, sc_error::error::Error>
+pub fn sc_storage::sync::Tx::delete<T: sc_storage::StorageRow>(&mut self, &[sc_storage::StorageValue]) -> core::result::Result<bool, sc_error::error::Error>
+pub fn sc_storage::sync::Tx::delete_where<T: sc_storage::StorageRow>(&mut self, &sc_storage::Filter) -> core::result::Result<u64, sc_error::error::Error>
+pub fn sc_storage::sync::Tx::get<T: sc_storage::StorageRow>(&mut self, &[sc_storage::StorageValue]) -> core::result::Result<core::option::Option<T>, sc_error::error::Error>
+pub fn sc_storage::sync::Tx::insert<T: sc_storage::StorageRow>(&mut self, &T) -> core::result::Result<alloc::vec::Vec<sc_storage::StorageValue>, sc_error::error::Error>
+pub fn sc_storage::sync::Tx::select<T: sc_storage::StorageRow>(&mut self, &sc_storage::Query) -> core::result::Result<alloc::vec::Vec<T>, sc_error::error::Error>
+pub fn sc_storage::sync::Tx::upsert<T: sc_storage::StorageRow>(&mut self, &T) -> core::result::Result<(), sc_error::error::Error>
 pub trait sc_storage::sync::Writer<T: sc_storage::StorageRow>: sc_storage::sync::Reader<T>
-pub fn sc_storage::sync::Writer::delete(&self, &[sc_storage::StorageValue]) -> core::result::Result<bool, sc_storage::StorageError>
-pub fn sc_storage::sync::Writer::delete_where(&self, &sc_storage::Filter) -> core::result::Result<u64, sc_storage::StorageError>
-pub fn sc_storage::sync::Writer::insert(&self, &T) -> core::result::Result<alloc::vec::Vec<sc_storage::StorageValue>, sc_storage::StorageError>
-pub fn sc_storage::sync::Writer::upsert(&self, &T) -> core::result::Result<(), sc_storage::StorageError>
+pub fn sc_storage::sync::Writer::delete(&self, &[sc_storage::StorageValue]) -> core::result::Result<bool, sc_error::error::Error>
+pub fn sc_storage::sync::Writer::delete_where(&self, &sc_storage::Filter) -> core::result::Result<u64, sc_error::error::Error>
+pub fn sc_storage::sync::Writer::insert(&self, &T) -> core::result::Result<alloc::vec::Vec<sc_storage::StorageValue>, sc_error::error::Error>
+pub fn sc_storage::sync::Writer::upsert(&self, &T) -> core::result::Result<(), sc_error::error::Error>
 pub enum sc_storage::Dir
 pub sc_storage::Dir::Asc
 pub sc_storage::Dir::Desc
@@ -86,14 +137,33 @@ pub sc_storage::Op::Le
 pub sc_storage::Op::Like
 pub sc_storage::Op::Lt
 pub sc_storage::Op::Ne
-#[non_exhaustive] pub enum sc_storage::StorageErrorKind
-pub sc_storage::StorageErrorKind::Closed
-pub sc_storage::StorageErrorKind::Conflict
-pub sc_storage::StorageErrorKind::Constraint
-pub sc_storage::StorageErrorKind::Other
-pub sc_storage::StorageErrorKind::SchemaMismatch
-pub sc_storage::StorageErrorKind::Timeout
-pub sc_storage::StorageErrorKind::Unavailable
+pub enum sc_storage::StorageError<'a>
+pub sc_storage::StorageError::Closed
+pub sc_storage::StorageError::Closed::detail: &'a str
+pub sc_storage::StorageError::Constraint
+pub sc_storage::StorageError::Constraint::detail: &'a str
+pub sc_storage::StorageError::Invalid
+pub sc_storage::StorageError::Invalid::detail: &'a str
+pub sc_storage::StorageError::Other
+pub sc_storage::StorageError::Other::detail: &'a str
+pub sc_storage::StorageError::SchemaMismatch
+pub sc_storage::StorageError::SchemaMismatch::detail: &'a str
+pub sc_storage::StorageError::StoreUnavailable
+pub sc_storage::StorageError::StoreUnavailable::detail: &'a str
+pub sc_storage::StorageError::Timeout
+pub sc_storage::StorageError::Timeout::detail: &'a str
+pub sc_storage::StorageError::WriteConflict
+pub sc_storage::StorageError::WriteConflict::detail: &'a str
+impl sc_storage::codes::StorageError<'_>
+pub fn sc_storage::codes::StorageError<'_>::retryable(&self) -> bool
+impl<'a> sc_storage::codes::StorageError<'a>
+pub const fn sc_storage::codes::StorageError<'a>::code(&self) -> sc_error::row::Code
+pub fn sc_storage::codes::StorageError<'a>::of(&'a sc_error::error::Error) -> core::option::Option<Self>
+impl<'a> core::convert::From<sc_storage::codes::StorageError<'a>> for sc_error::error::Error
+pub fn sc_error::error::Error::from(sc_storage::codes::StorageError<'a>) -> Self
+impl<'a> core::error::Error for sc_storage::codes::StorageError<'a>
+impl<'a> core::fmt::Display for sc_storage::codes::StorageError<'a>
+pub fn sc_storage::codes::StorageError<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 #[non_exhaustive] pub enum sc_storage::StorageValue
 pub sc_storage::StorageValue::Blob(alloc::vec::Vec<u8>)
 pub sc_storage::StorageValue::Integer(i64)
@@ -101,7 +171,7 @@ pub sc_storage::StorageValue::Null
 pub sc_storage::StorageValue::Real(f64)
 pub sc_storage::StorageValue::Text(alloc::string::String)
 impl sc_storage::StorageValue
-pub fn sc_storage::StorageValue::validate(&self) -> core::result::Result<(), sc_storage::StorageError>
+pub fn sc_storage::StorageValue::validate(&self) -> core::result::Result<(), sc_error::error::Error>
 pub struct sc_storage::Filter(_)
 impl sc_storage::Filter
 pub fn sc_storage::Filter::all() -> Self
@@ -111,13 +181,13 @@ pub fn sc_storage::Filter::gt(self, &str, sc_storage::StorageValue) -> Self
 pub fn sc_storage::Filter::in(self, &str, alloc::vec::Vec<sc_storage::StorageValue>) -> Self
 pub fn sc_storage::Filter::is_not_null(self, &str) -> Self
 pub fn sc_storage::Filter::is_null(self, &str) -> Self
-pub fn sc_storage::Filter::key<T: sc_storage::StorageRow>(&[sc_storage::StorageValue]) -> core::result::Result<Self, sc_storage::StorageError>
+pub fn sc_storage::Filter::key<T: sc_storage::StorageRow>(&[sc_storage::StorageValue]) -> core::result::Result<Self, sc_error::error::Error>
 pub fn sc_storage::Filter::le(self, &str, sc_storage::StorageValue) -> Self
 pub fn sc_storage::Filter::like(self, &str, sc_storage::StorageValue) -> Self
 pub fn sc_storage::Filter::lt(self, &str, sc_storage::StorageValue) -> Self
 pub fn sc_storage::Filter::ne(self, &str, sc_storage::StorageValue) -> Self
 pub fn sc_storage::Filter::terms(&self) -> impl core::iter::traits::iterator::Iterator<Item = (&str, sc_storage::Op, &[sc_storage::StorageValue])>
-pub fn sc_storage::Filter::validate<T: sc_storage::StorageRow>(&self) -> core::result::Result<(), sc_storage::StorageError>
+pub fn sc_storage::Filter::validate<T: sc_storage::StorageRow>(&self) -> core::result::Result<(), sc_error::error::Error>
 pub struct sc_storage::Query
 impl sc_storage::Query
 pub fn sc_storage::Query::filter(&self) -> &sc_storage::Filter
@@ -127,82 +197,70 @@ pub fn sc_storage::Query::offset(self, u64) -> Self
 pub fn sc_storage::Query::order(self, &str, sc_storage::Dir) -> Self
 pub fn sc_storage::Query::ordering(&self) -> &[(alloc::string::String, sc_storage::Dir)]
 pub fn sc_storage::Query::page(&self) -> (core::option::Option<u64>, u64)
-pub fn sc_storage::Query::validate<T: sc_storage::StorageRow>(&self) -> core::result::Result<(), sc_storage::StorageError>
-pub struct sc_storage::StorageError
-impl sc_storage::StorageError
-pub const fn sc_storage::StorageError::code(&self) -> &'static str
-pub fn sc_storage::StorageError::invalid(impl core::convert::Into<alloc::string::String>) -> Self
-pub const fn sc_storage::StorageError::kind(&self) -> sc_storage::StorageErrorKind
-pub fn sc_storage::StorageError::new(sc_storage::StorageErrorKind, &'static str, impl core::convert::Into<alloc::string::String>, bool, impl core::convert::Into<alloc::string::String>) -> Self
-pub fn sc_storage::StorageError::recovery(&self) -> &str
-pub fn sc_storage::StorageError::retry(&mut self, &mut usize) -> bool
-pub const fn sc_storage::StorageError::retryable(&self) -> bool
-pub fn sc_storage::StorageError::with_source(self, impl core::error::Error + core::marker::Send + core::marker::Sync + 'static) -> Self
-impl core::error::Error for sc_storage::StorageError
-pub fn sc_storage::StorageError::source(&self) -> core::option::Option<&(dyn core::error::Error + 'static)>
-impl core::fmt::Display for sc_storage::StorageError
-pub fn sc_storage::StorageError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub fn sc_storage::Query::validate<T: sc_storage::StorageRow>(&self) -> core::result::Result<(), sc_error::error::Error>
+pub const sc_storage::MAX_CONFLICT_ATTEMPTS: usize
 pub trait sc_storage::Reader<T: sc_storage::StorageRow>: core::marker::Send + core::marker::Sync
-pub fn sc_storage::Reader::count<'life0, 'life1, 'async_trait>(&'life0 self, &'life1 sc_storage::Filter) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<u64, sc_storage::StorageError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait
-pub fn sc_storage::Reader::get<'life0, 'life1, 'async_trait>(&'life0 self, &'life1 [sc_storage::StorageValue]) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<core::option::Option<T>, sc_storage::StorageError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait
-pub fn sc_storage::Reader::select<'life0, 'life1, 'async_trait>(&'life0 self, &'life1 sc_storage::Query) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<alloc::vec::Vec<T>, sc_storage::StorageError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait
+pub fn sc_storage::Reader::count<'life0, 'life1, 'async_trait>(&'life0 self, &'life1 sc_storage::Filter) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<u64, sc_error::error::Error>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait
+pub fn sc_storage::Reader::get<'life0, 'life1, 'async_trait>(&'life0 self, &'life1 [sc_storage::StorageValue]) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<core::option::Option<T>, sc_error::error::Error>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait
+pub fn sc_storage::Reader::select<'life0, 'life1, 'async_trait>(&'life0 self, &'life1 sc_storage::Query) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<alloc::vec::Vec<T>, sc_error::error::Error>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait
 pub trait sc_storage::SqlReader
-pub fn sc_storage::SqlReader::query<'life0, 'life1, 'life2, 'async_trait>(&'life0 mut self, &'life1 str, &'life2 [sc_storage::StorageValue]) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<alloc::vec::Vec<alloc::vec::Vec<sc_storage::StorageValue>>, sc_storage::StorageError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait, 'life2: 'async_trait
+pub fn sc_storage::SqlReader::query<'life0, 'life1, 'life2, 'async_trait>(&'life0 mut self, &'life1 str, &'life2 [sc_storage::StorageValue]) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<alloc::vec::Vec<alloc::vec::Vec<sc_storage::StorageValue>>, sc_error::error::Error>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait, 'life2: 'async_trait
 pub trait sc_storage::SqlWriter: sc_storage::SqlReader
-pub fn sc_storage::SqlWriter::execute<'life0, 'life1, 'life2, 'async_trait>(&'life0 mut self, &'life1 str, &'life2 [sc_storage::StorageValue]) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<u64, sc_storage::StorageError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait, 'life2: 'async_trait
+pub fn sc_storage::SqlWriter::execute<'life0, 'life1, 'life2, 'async_trait>(&'life0 mut self, &'life1 str, &'life2 [sc_storage::StorageValue]) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<u64, sc_error::error::Error>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait, 'life2: 'async_trait
 pub trait sc_storage::StorageRow: core::marker::Sized + core::marker::Send + core::marker::Sync + 'static
 pub const sc_storage::StorageRow::COLUMNS: &'static [&'static str]
 pub const sc_storage::StorageRow::GENERATED_KEY: bool
 pub const sc_storage::StorageRow::KEY_COLUMNS: &'static [&'static str]
 pub const sc_storage::StorageRow::TABLE: &'static str
-pub fn sc_storage::StorageRow::check() -> core::result::Result<(), sc_storage::StorageError>
-pub fn sc_storage::StorageRow::decode(alloc::vec::Vec<sc_storage::StorageValue>) -> core::result::Result<Self, sc_storage::StorageError>
-pub fn sc_storage::StorageRow::encode(&self) -> core::result::Result<alloc::vec::Vec<sc_storage::StorageValue>, sc_storage::StorageError>
-pub fn sc_storage::StorageRow::key_values(&[sc_storage::StorageValue]) -> core::result::Result<alloc::vec::Vec<sc_storage::StorageValue>, sc_storage::StorageError>
-pub fn sc_storage::StorageRow::values(&self) -> core::result::Result<alloc::vec::Vec<sc_storage::StorageValue>, sc_storage::StorageError>
+pub fn sc_storage::StorageRow::check() -> core::result::Result<(), sc_error::error::Error>
+pub fn sc_storage::StorageRow::decode(alloc::vec::Vec<sc_storage::StorageValue>) -> core::result::Result<Self, sc_error::error::Error>
+pub fn sc_storage::StorageRow::encode(&self) -> core::result::Result<alloc::vec::Vec<sc_storage::StorageValue>, sc_error::error::Error>
+pub fn sc_storage::StorageRow::key_values(&[sc_storage::StorageValue]) -> core::result::Result<alloc::vec::Vec<sc_storage::StorageValue>, sc_error::error::Error>
+pub fn sc_storage::StorageRow::values(&self) -> core::result::Result<alloc::vec::Vec<sc_storage::StorageValue>, sc_error::error::Error>
 impl sc_storage::StorageRow for sc_storage::conformance::Generated
 pub const sc_storage::conformance::Generated::COLUMNS: &'static [&'static str]
 pub const sc_storage::conformance::Generated::GENERATED_KEY: bool
 pub const sc_storage::conformance::Generated::KEY_COLUMNS: &'static [&'static str]
 pub const sc_storage::conformance::Generated::TABLE: &'static str
-pub fn sc_storage::conformance::Generated::check() -> core::result::Result<(), sc_storage::StorageError>
-pub fn sc_storage::conformance::Generated::decode(alloc::vec::Vec<sc_storage::StorageValue>) -> core::result::Result<Self, sc_storage::StorageError>
-pub fn sc_storage::conformance::Generated::encode(&self) -> core::result::Result<alloc::vec::Vec<sc_storage::StorageValue>, sc_storage::StorageError>
-pub fn sc_storage::conformance::Generated::key_values(&[sc_storage::StorageValue]) -> core::result::Result<alloc::vec::Vec<sc_storage::StorageValue>, sc_storage::StorageError>
-pub fn sc_storage::conformance::Generated::values(&self) -> core::result::Result<alloc::vec::Vec<sc_storage::StorageValue>, sc_storage::StorageError>
+pub fn sc_storage::conformance::Generated::check() -> core::result::Result<(), sc_error::error::Error>
+pub fn sc_storage::conformance::Generated::decode(alloc::vec::Vec<sc_storage::StorageValue>) -> core::result::Result<Self, sc_error::error::Error>
+pub fn sc_storage::conformance::Generated::encode(&self) -> core::result::Result<alloc::vec::Vec<sc_storage::StorageValue>, sc_error::error::Error>
+pub fn sc_storage::conformance::Generated::key_values(&[sc_storage::StorageValue]) -> core::result::Result<alloc::vec::Vec<sc_storage::StorageValue>, sc_error::error::Error>
+pub fn sc_storage::conformance::Generated::values(&self) -> core::result::Result<alloc::vec::Vec<sc_storage::StorageValue>, sc_error::error::Error>
 impl sc_storage::StorageRow for sc_storage::conformance::Item
 pub const sc_storage::conformance::Item::COLUMNS: &'static [&'static str]
 pub const sc_storage::conformance::Item::GENERATED_KEY: bool
 pub const sc_storage::conformance::Item::KEY_COLUMNS: &'static [&'static str]
 pub const sc_storage::conformance::Item::TABLE: &'static str
-pub fn sc_storage::conformance::Item::check() -> core::result::Result<(), sc_storage::StorageError>
-pub fn sc_storage::conformance::Item::decode(alloc::vec::Vec<sc_storage::StorageValue>) -> core::result::Result<Self, sc_storage::StorageError>
-pub fn sc_storage::conformance::Item::encode(&self) -> core::result::Result<alloc::vec::Vec<sc_storage::StorageValue>, sc_storage::StorageError>
-pub fn sc_storage::conformance::Item::key_values(&[sc_storage::StorageValue]) -> core::result::Result<alloc::vec::Vec<sc_storage::StorageValue>, sc_storage::StorageError>
-pub fn sc_storage::conformance::Item::values(&self) -> core::result::Result<alloc::vec::Vec<sc_storage::StorageValue>, sc_storage::StorageError>
+pub fn sc_storage::conformance::Item::check() -> core::result::Result<(), sc_error::error::Error>
+pub fn sc_storage::conformance::Item::decode(alloc::vec::Vec<sc_storage::StorageValue>) -> core::result::Result<Self, sc_error::error::Error>
+pub fn sc_storage::conformance::Item::encode(&self) -> core::result::Result<alloc::vec::Vec<sc_storage::StorageValue>, sc_error::error::Error>
+pub fn sc_storage::conformance::Item::key_values(&[sc_storage::StorageValue]) -> core::result::Result<alloc::vec::Vec<sc_storage::StorageValue>, sc_error::error::Error>
+pub fn sc_storage::conformance::Item::values(&self) -> core::result::Result<alloc::vec::Vec<sc_storage::StorageValue>, sc_error::error::Error>
 impl sc_storage::StorageRow for sc_storage::conformance::Pair
 pub const sc_storage::conformance::Pair::COLUMNS: &'static [&'static str]
 pub const sc_storage::conformance::Pair::GENERATED_KEY: bool
 pub const sc_storage::conformance::Pair::KEY_COLUMNS: &'static [&'static str]
 pub const sc_storage::conformance::Pair::TABLE: &'static str
-pub fn sc_storage::conformance::Pair::check() -> core::result::Result<(), sc_storage::StorageError>
-pub fn sc_storage::conformance::Pair::decode(alloc::vec::Vec<sc_storage::StorageValue>) -> core::result::Result<Self, sc_storage::StorageError>
-pub fn sc_storage::conformance::Pair::encode(&self) -> core::result::Result<alloc::vec::Vec<sc_storage::StorageValue>, sc_storage::StorageError>
-pub fn sc_storage::conformance::Pair::key_values(&[sc_storage::StorageValue]) -> core::result::Result<alloc::vec::Vec<sc_storage::StorageValue>, sc_storage::StorageError>
-pub fn sc_storage::conformance::Pair::values(&self) -> core::result::Result<alloc::vec::Vec<sc_storage::StorageValue>, sc_storage::StorageError>
+pub fn sc_storage::conformance::Pair::check() -> core::result::Result<(), sc_error::error::Error>
+pub fn sc_storage::conformance::Pair::decode(alloc::vec::Vec<sc_storage::StorageValue>) -> core::result::Result<Self, sc_error::error::Error>
+pub fn sc_storage::conformance::Pair::encode(&self) -> core::result::Result<alloc::vec::Vec<sc_storage::StorageValue>, sc_error::error::Error>
+pub fn sc_storage::conformance::Pair::key_values(&[sc_storage::StorageValue]) -> core::result::Result<alloc::vec::Vec<sc_storage::StorageValue>, sc_error::error::Error>
+pub fn sc_storage::conformance::Pair::values(&self) -> core::result::Result<alloc::vec::Vec<sc_storage::StorageValue>, sc_error::error::Error>
 pub trait sc_storage::Transactional: core::marker::Send + core::marker::Sync
 pub type sc_storage::Transactional::Tx: sc_storage::Tx
-pub fn sc_storage::Transactional::transaction<'life0, 'async_trait, R, F>(&'life0 self, F) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<R, sc_storage::StorageError>> + core::marker::Send + 'async_trait)>> where F: for<'t> core::ops::function::FnMut(&'t mut Self::Tx) -> futures_core::future::BoxFuture<'t, core::result::Result<R, sc_storage::StorageError>> + core::marker::Send + 'async_trait, R: 'async_trait + core::marker::Send, Self: 'async_trait, 'life0: 'async_trait
+pub fn sc_storage::Transactional::transaction<'life0, 'async_trait, R, F>(&'life0 self, F) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<R, sc_error::error::Error>> + core::marker::Send + 'async_trait)>> where F: for<'t> core::ops::function::FnMut(&'t mut Self::Tx) -> futures_core::future::BoxFuture<'t, core::result::Result<R, sc_error::error::Error>> + core::marker::Send + 'async_trait, R: 'async_trait + core::marker::Send, Self: 'async_trait, 'life0: 'async_trait
 pub trait sc_storage::Tx: core::marker::Send
-pub fn sc_storage::Tx::count<'life0, 'life1, 'async_trait, T>(&'life0 mut self, &'life1 sc_storage::Filter) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<u64, sc_storage::StorageError>> + core::marker::Send + 'async_trait)>> where T: 'async_trait + sc_storage::StorageRow, Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait
-pub fn sc_storage::Tx::delete<'life0, 'life1, 'async_trait, T>(&'life0 mut self, &'life1 [sc_storage::StorageValue]) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<bool, sc_storage::StorageError>> + core::marker::Send + 'async_trait)>> where T: 'async_trait + sc_storage::StorageRow, Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait
-pub fn sc_storage::Tx::delete_where<'life0, 'life1, 'async_trait, T>(&'life0 mut self, &'life1 sc_storage::Filter) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<u64, sc_storage::StorageError>> + core::marker::Send + 'async_trait)>> where T: 'async_trait + sc_storage::StorageRow, Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait
-pub fn sc_storage::Tx::get<'life0, 'life1, 'async_trait, T>(&'life0 mut self, &'life1 [sc_storage::StorageValue]) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<core::option::Option<T>, sc_storage::StorageError>> + core::marker::Send + 'async_trait)>> where T: 'async_trait + sc_storage::StorageRow, Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait
-pub fn sc_storage::Tx::insert<'life0, 'life1, 'async_trait, T>(&'life0 mut self, &'life1 T) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<alloc::vec::Vec<sc_storage::StorageValue>, sc_storage::StorageError>> + core::marker::Send + 'async_trait)>> where T: 'async_trait + sc_storage::StorageRow, Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait
-pub fn sc_storage::Tx::select<'life0, 'life1, 'async_trait, T>(&'life0 mut self, &'life1 sc_storage::Query) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<alloc::vec::Vec<T>, sc_storage::StorageError>> + core::marker::Send + 'async_trait)>> where T: 'async_trait + sc_storage::StorageRow, Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait
-pub fn sc_storage::Tx::upsert<'life0, 'life1, 'async_trait, T>(&'life0 mut self, &'life1 T) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<(), sc_storage::StorageError>> + core::marker::Send + 'async_trait)>> where T: 'async_trait + sc_storage::StorageRow, Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait
+pub fn sc_storage::Tx::count<'life0, 'life1, 'async_trait, T>(&'life0 mut self, &'life1 sc_storage::Filter) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<u64, sc_error::error::Error>> + core::marker::Send + 'async_trait)>> where T: 'async_trait + sc_storage::StorageRow, Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait
+pub fn sc_storage::Tx::delete<'life0, 'life1, 'async_trait, T>(&'life0 mut self, &'life1 [sc_storage::StorageValue]) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<bool, sc_error::error::Error>> + core::marker::Send + 'async_trait)>> where T: 'async_trait + sc_storage::StorageRow, Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait
+pub fn sc_storage::Tx::delete_where<'life0, 'life1, 'async_trait, T>(&'life0 mut self, &'life1 sc_storage::Filter) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<u64, sc_error::error::Error>> + core::marker::Send + 'async_trait)>> where T: 'async_trait + sc_storage::StorageRow, Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait
+pub fn sc_storage::Tx::get<'life0, 'life1, 'async_trait, T>(&'life0 mut self, &'life1 [sc_storage::StorageValue]) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<core::option::Option<T>, sc_error::error::Error>> + core::marker::Send + 'async_trait)>> where T: 'async_trait + sc_storage::StorageRow, Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait
+pub fn sc_storage::Tx::insert<'life0, 'life1, 'async_trait, T>(&'life0 mut self, &'life1 T) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<alloc::vec::Vec<sc_storage::StorageValue>, sc_error::error::Error>> + core::marker::Send + 'async_trait)>> where T: 'async_trait + sc_storage::StorageRow, Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait
+pub fn sc_storage::Tx::select<'life0, 'life1, 'async_trait, T>(&'life0 mut self, &'life1 sc_storage::Query) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<alloc::vec::Vec<T>, sc_error::error::Error>> + core::marker::Send + 'async_trait)>> where T: 'async_trait + sc_storage::StorageRow, Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait
+pub fn sc_storage::Tx::upsert<'life0, 'life1, 'async_trait, T>(&'life0 mut self, &'life1 T) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<(), sc_error::error::Error>> + core::marker::Send + 'async_trait)>> where T: 'async_trait + sc_storage::StorageRow, Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait
 pub trait sc_storage::Writer<T: sc_storage::StorageRow>: sc_storage::Reader<T>
-pub fn sc_storage::Writer::delete<'life0, 'life1, 'async_trait>(&'life0 self, &'life1 [sc_storage::StorageValue]) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<bool, sc_storage::StorageError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait
-pub fn sc_storage::Writer::delete_where<'life0, 'life1, 'async_trait>(&'life0 self, &'life1 sc_storage::Filter) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<u64, sc_storage::StorageError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait
-pub fn sc_storage::Writer::insert<'life0, 'life1, 'async_trait>(&'life0 self, &'life1 T) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<alloc::vec::Vec<sc_storage::StorageValue>, sc_storage::StorageError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait
-pub fn sc_storage::Writer::upsert<'life0, 'life1, 'async_trait>(&'life0 self, &'life1 T) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<(), sc_storage::StorageError>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait
+pub fn sc_storage::Writer::delete<'life0, 'life1, 'async_trait>(&'life0 self, &'life1 [sc_storage::StorageValue]) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<bool, sc_error::error::Error>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait
+pub fn sc_storage::Writer::delete_where<'life0, 'life1, 'async_trait>(&'life0 self, &'life1 sc_storage::Filter) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<u64, sc_error::error::Error>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait
+pub fn sc_storage::Writer::insert<'life0, 'life1, 'async_trait>(&'life0 self, &'life1 T) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<alloc::vec::Vec<sc_storage::StorageValue>, sc_error::error::Error>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait
+pub fn sc_storage::Writer::upsert<'life0, 'life1, 'async_trait>(&'life0 self, &'life1 T) -> core::pin::Pin<alloc::boxed::Box<(dyn core::future::future::Future<Output = core::result::Result<(), sc_error::error::Error>> + core::marker::Send + 'async_trait)>> where Self: 'async_trait, 'life0: 'async_trait, 'life1: 'async_trait
+pub fn sc_storage::retry_conflict(&sc_error::error::Error, &mut usize) -> bool

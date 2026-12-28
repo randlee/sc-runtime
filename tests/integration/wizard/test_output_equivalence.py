@@ -20,7 +20,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tests.integration.generation.owned_process import HANG_GUARD
+from tests.integration.generation.owned_process import HANG_GUARD, run_generated
 
 ROOT = Path(__file__).resolve().parents[3]
 DRIVER = ROOT / "scripts" / "new_project.py"
@@ -219,7 +219,7 @@ class OutputEquivalenceTests(unittest.TestCase):
             env.pop("SC_RUNTIME_RELEASE", None)
             # Exercise the canonical shim template with the normal SDK checkout patches.
         try:
-            return subprocess.run(
+            return run_generated(
                 [sys.executable, str(DRIVER), *args],
                 cwd=ROOT,
                 env=env,

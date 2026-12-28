@@ -179,9 +179,8 @@ class MontyExampleTests(unittest.TestCase):
                     if isinstance(spec, dict)
                 )
             )
-            members = tomllib.loads((ROOT / "Cargo.toml").read_text())["workspace"][
-                "members"
-            ]
+            root_manifest = tomllib.loads((ROOT / "Cargo.toml").read_text())
+            members = root_manifest["workspace"]["members"]
             local = {
                 tomllib.loads((ROOT / member / "Cargo.toml").read_text())["package"][
                     "name"
@@ -190,7 +189,17 @@ class MontyExampleTests(unittest.TestCase):
             }
             generation.apply_checkout_patch(output, ROOT)
             checkout = tomllib.loads((output / "Cargo.toml").read_text())
-            self.assertEqual(set(checkout["patch"]["crates-io"]), local)
+            git_pins = {
+                name: entry
+                for name, entry in root_manifest.get("patch", {})
+                .get("crates-io", {})
+                .items()
+                if isinstance(entry, dict) and "git" in entry and name not in local
+            }
+            patches = checkout["patch"]["crates-io"]
+            self.assertEqual(set(patches), local | git_pins.keys())
+            for name, pin in git_pins.items():
+                self.assertEqual(patches[name], pin)
             source = (output / "crates/daemon/src/observability.rs").read_text()
             self.assertIn("struct LoggerAdapter", source)
             self.assertIn("self.logger.try_log(event)", source)
@@ -245,6 +254,41 @@ class MontyExampleTests(unittest.TestCase):
                 Path(patches["monty-invoke"]["path"]),
                 (root / "members/engine").resolve(),
             )
+
+    def test_checkout_inherits_only_git_patches_without_replacing_existing_names(self):
+        generation = driver()
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            member = root / "member"
+            member.mkdir()
+            (member / "Cargo.toml").write_text('[package]\nname = "local"\n')
+            (root / "Cargo.toml").write_text(
+                '[workspace]\nmembers = ["member"]\n[patch.crates-io]\n'
+                'external = { git = "https://example.test/sdk", rev = "abc", package = "sdk" }\n'
+                'local = { git = "https://example.test/shadow" }\n'
+                'owned = { git = "https://example.test/overwrite" }\n'
+                'stray = { path = "../not-a-member" }\n'
+            )
+            app = root / "app"
+            app.mkdir()
+            manifest = app / "Cargo.toml"
+            manifest.write_text('[patch.crates-io]\nowned = { path = "../mine" }\n')
+            generation.apply_checkout_patch(app, root)
+            once = manifest.read_text()
+            self.assertEqual(
+                tomllib.loads(once)["patch"]["crates-io"],
+                {
+                    "external": {
+                        "git": "https://example.test/sdk",
+                        "rev": "abc",
+                        "package": "sdk",
+                    },
+                    "local": {"path": member.resolve().as_posix()},
+                    "owned": {"path": "../mine"},
+                },
+            )
+            generation.apply_checkout_patch(app, root)
+            self.assertEqual(manifest.read_text(), once)
 
     def test_checkout_patch_fills_existing_section_and_is_repeatable(self):
         generation = driver()

@@ -5,7 +5,7 @@ name = "sc-command"
 
 [public]
 # IntoMcp, McpError, Ops, Surfaces and Built require `server`.
-facade = "AccessMode, Envelope, OpError, ErrorKind, observability, ENVELOPE_VERSION, DISCRIMINANT_CODE, SERIALIZATION_CODE, IntoMcp, McpError, CODE_INPUT_INVALID, OpName, op_path, tool_name, Ops, Surfaces, Built, DUPLICATE_NAME_CODE, mcp_app"
+facade = "AccessMode, Envelope, ErrorDocument, CommandError, codes, observability, ENVELOPE_VERSION, IntoMcp, McpError, OpName, op_path, tool_name, Ops, Surfaces, Built, mcp_app"
 
 [implementation]
 type = "marker"
@@ -22,9 +22,9 @@ roots = []
 # dev-only test/benchmark references remain permitted (REQ-RUN-0005).
 [dependencies]
 allowed_dependents = ["sc-runtime-desktop", "sc-runtime", "sc-cron", "sc-script"]
-allowed_dependencies = ["serde", "serde_json", "sc-observability-types", "schemars", "utoipa", "utoipa-axum", "axum", "rmcp"]
+allowed_dependencies = ["serde", "serde_json", "sc-observability-types", "sc-error", "sc-error-http", "schemars", "utoipa", "utoipa-axum", "axum", "rmcp"]
 allowed_dev_dependencies = ["jsonschema", "tower", "tokio"]
-allowed_dev_dependents = ["sc-runtime", "sc-runtime-desktop", "sc-cron"]
+allowed_dev_dependents = ["sc-runtime", "sc-runtime-desktop", "sc-cron", "sc-cron-sqlite-tests"]
 # `sc-observability` and `sc-observability-otlp` are not workspace members.
 # sc-lint 0.8.0 rejects a forbidden edge whose target is absent, so cargo tree
 # enforces those edges. `sc-observability-types` is not a forbidden edge.

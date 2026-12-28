@@ -15,14 +15,14 @@ use serde_json::Value;
 fn invalid_name_vector() {
     let error = AppName::new("my app").expect_err("name");
     assert_mapped(&error);
-    assert_eq!(error.code(), "APP.INVALID_NAME");
+    assert_eq!(error.code().wire(), "APP.INVALID_NAME");
 }
 
 #[test]
 fn invalid_endpoint_vector() {
     let error = "not-an-endpoint".parse::<Endpoint>().expect_err("endpoint");
     assert_mapped(&error);
-    assert_eq!(error.code(), "TRANSPORT.INVALID_ENDPOINT");
+    assert_eq!(error.code().wire(), "TRANSPORT.INVALID_ENDPOINT");
 }
 
 #[test]
@@ -33,7 +33,7 @@ fn missing_tcp_port_vector() {
         sc_transport::resolve_endpoint(&app, None, None, &sc_transport::TransportConfig::default())
             .expect_err("port");
     assert_mapped(&error);
-    assert_eq!(error.code(), "TRANSPORT.MISSING_TCP_PORT");
+    assert_eq!(error.code().wire(), "TRANSPORT.MISSING_TCP_PORT");
 }
 
 #[test]
@@ -43,7 +43,7 @@ fn instance_root_unavailable_vector() {
         let app = AppName::new(APP_NAME).expect("app");
         let error = sc_transport::instance_root(&app).expect_err("base");
         assert_mapped(&error);
-        assert_eq!(error.code(), "TRANSPORT.INSTANCE_ROOT_UNAVAILABLE");
+        assert_eq!(error.code().wire(), "TRANSPORT.INSTANCE_ROOT_UNAVAILABLE");
         return;
     }
     let mut environment = declared_env(&[
@@ -85,7 +85,7 @@ async fn assert_not_running(endpoint: Endpoint) {
     let client = Client::new(endpoint).expect("client");
     let error = client.get::<Value>("/health").await.expect_err("down");
     assert_mapped(&error);
-    assert_eq!(error.code(), "DAEMON.NOT_RUNNING");
+    assert_eq!(error.code().wire(), "DAEMON.NOT_RUNNING");
 }
 
 #[tokio::test]
@@ -114,7 +114,7 @@ async fn response_decode_vector() {
     let client = Client::new(endpoint).expect("client");
     let error = client.get::<Value>("/health").await.expect_err("decode");
     assert_mapped(&error);
-    assert_eq!(error.code(), "TRANSPORT.RESPONSE_DECODE");
+    assert_eq!(error.code().wire(), "TRANSPORT.RESPONSE_DECODE");
     server.abort();
 }
 
@@ -138,7 +138,7 @@ async fn timed_out_vector() {
         .with_request_timeout(Duration::ZERO);
     let error = client.get::<Value>("/health").await.expect_err("timeout");
     assert_mapped(&error);
-    assert_eq!(error.code(), "TRANSPORT.TIMED_OUT");
+    assert_eq!(error.code().wire(), "TRANSPORT.TIMED_OUT");
     server.abort();
 }
 
@@ -152,8 +152,8 @@ async fn request_vector() {
         .await
         .expect_err("request");
     assert_mapped(&error);
-    assert_eq!(error.code(), "TRANSPORT.REQUEST");
-    assert_eq!(error.detail(), "builder error");
+    assert_eq!(error.code().wire(), "TRANSPORT.REQUEST");
+    assert_eq!(std::error::Error::source(&error).expect("request source").to_string(), "builder error");
 }
 
 #[tokio::test]
@@ -163,7 +163,7 @@ async fn bind_vector() {
     let endpoint = Endpoint::Uds(path);
     let error = sc_transport::bind(&endpoint).await.expect_err("bind");
     assert_mapped(&error);
-    assert_eq!(error.code(), "TRANSPORT.BIND");
+    assert_eq!(error.code().wire(), "TRANSPORT.BIND");
 }
 
 #[tokio::test]
@@ -174,7 +174,7 @@ async fn endpoint_busy_vector() {
     let held = sc_transport::bind(&endpoint).await.expect("first");
     let error = sc_transport::bind(&endpoint).await.expect_err("busy");
     assert_mapped(&error);
-    assert_eq!(error.code(), "TRANSPORT.ENDPOINT_BUSY");
+    assert_eq!(error.code().wire(), "TRANSPORT.ENDPOINT_BUSY");
     drop(held);
 }
 
@@ -187,31 +187,30 @@ async fn not_a_socket_vector() {
     let endpoint = Endpoint::Uds(path);
     let error = sc_transport::bind(&endpoint).await.expect_err("file");
     assert_mapped(&error);
-    assert_eq!(error.code(), "TRANSPORT.NOT_A_SOCKET");
+    assert_eq!(error.code().wire(), "TRANSPORT.NOT_A_SOCKET");
 }
 
-fn assert_mapped(error: &TransportError) {
+fn assert_mapped(error: &sc_error::Error) {
     let operation = {{project-name | replace: "-", "_"}}_cli::map_transport(error);
-    let envelope: Envelope<Value> = Envelope::failure(operation);
+    let envelope: Envelope<Value> = Err(operation).into();
     let value = serde_json::to_value(&envelope).expect("envelope");
     assert_eq!(value["ok"], false);
     assert!(value["data"].is_null());
     assert_eq!(value["version"], "1");
     let body = &value["error"];
-    assert_eq!(body["code"], error.code());
+    assert_eq!(body["code"], error.code().wire());
     assert!(body["message"].is_string());
     assert!(body.get("details").is_some());
-    assert!(body.get("suggested_action").is_some());
-    if error.code() == "DAEMON.NOT_RUNNING" {
-        assert_eq!(body["kind"], "unavailable");
+    assert!(body.get("hints").is_some());
+    if matches!(TransportError::of(error), Some(TransportError::DaemonNotRunning { .. })) {
+        assert_eq!(body["class"], "UNAVAILABLE");
         assert_eq!(body["message"], "the daemon is not running");
-        assert_eq!(
-            body["suggested_action"],
-            format!("run {APP_NAME} daemon start")
-        );
+        assert!(body["hints"].as_array().is_some_and(|hints| {
+            hints.iter().any(|hint| hint == &format!("run {APP_NAME} daemon start"))
+        }));
     } else {
-        assert_eq!(body["kind"], "internal");
-        assert!(body["suggested_action"].is_null());
+        assert_eq!(body["class"], error.class().name());
+        assert!(body["hints"].is_array());
         let message = body["message"].as_str().expect("message");
         assert!(
             message.starts_with(&format!("transport failure {} at ", error.code())),

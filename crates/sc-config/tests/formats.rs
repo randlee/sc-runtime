@@ -4,7 +4,7 @@ use sc_config::{AppName, ConfigError, FileSource, Layers, StandardContext, Stand
 use serde_json::{Value, json};
 use support::{TempDir, write_file};
 
-fn read(dir: &TempDir, name: &str, bytes: impl AsRef<[u8]>) -> Result<Value, ConfigError> {
+fn read(dir: &TempDir, name: &str, bytes: impl AsRef<[u8]>) -> Result<Value, sc_error::Error> {
     write_file(dir.path(), name, bytes);
     Layers::new()
         .push(FileSource::new(dir.path().join(name)))
@@ -24,9 +24,9 @@ fn standard(dir: &TempDir) -> StandardLayers {
 }
 
 #[cfg(any(feature = "yaml", feature = "toml"))]
-fn parse_error(dir: &TempDir, name: &str, bytes: impl AsRef<[u8]>) -> ConfigError {
+fn parse_error(dir: &TempDir, name: &str, bytes: impl AsRef<[u8]>) -> sc_error::Error {
     let error = read(dir, name, bytes).unwrap_err();
-    assert_eq!(error.code(), "CFG.PARSE", "{error}");
+    assert_eq!(error.code().wire(), "CFG.PARSE", "{error}");
     assert!(
         error
             .to_string()
@@ -45,9 +45,12 @@ fn toml_parse_error_does_not_expose_source_line() {
         "valid = 1\nsecret = [SENTINEL_SECRET\n",
     );
     let text = error.to_string();
+    assert!(!error.to_json().contains("SENTINEL_SECRET"));
     assert!(!text.contains("SENTINEL_SECRET"), "{text}");
     assert!(!text.contains('\n'), "{text}");
-    assert!(matches!(error, ConfigError::Parse { line: 2, column, .. } if column > 0));
+    assert!(
+        matches!(sc_config::ConfigError::of(&error).unwrap(), ConfigError::Parse { line: 2, column, .. } if column > 0)
+    );
 }
 
 #[test]
@@ -83,16 +86,16 @@ fn disabled_formats_fail_before_optional_missing_check() {
                 .push(FileSource::new(&path).optional())
                 .load::<Value>()
                 .unwrap_err();
-            assert_eq!(error.code(), "CFG.UNSUPPORTED_FORMAT");
+            assert_eq!(error.code().wire(), "CFG.UNSUPPORTED_FORMAT");
             assert!(error.to_string().contains(feature));
             assert!(error.to_string().contains(&path.display().to_string()));
-            match error {
+            match sc_config::ConfigError::of(&error).unwrap() {
                 ConfigError::UnsupportedFormat {
                     path: actual,
                     extension: actual_ext,
                     feature: actual_feature,
                 } => {
-                    assert_eq!(actual, path);
+                    assert_eq!(actual, path.to_string_lossy());
                     assert_eq!(actual_ext, extension);
                     assert_eq!(actual_feature, feature);
                 }
@@ -107,8 +110,8 @@ fn loader_keeps_its_json_names() {
     let dir = TempDir::new();
     write_file(dir.path(), "default.yaml", "a: 1");
     assert!(matches!(
-        support::load_value(dir.path(), "p", &[]),
-        Err(ConfigError::MissingDefault { .. })
+        ConfigError::of(&support::load_value(dir.path(), "p", &[]).unwrap_err()),
+        Some(ConfigError::MissingDefault { .. })
     ));
     write_file(dir.path(), "default.json", r#"{"a":2}"#);
     write_file(dir.path(), "local.toml", "a = 3");
@@ -342,7 +345,7 @@ fn toml_integers_cover_i64_and_u64_and_reject_beyond() {
         ("a = 1\nb = 1e999", 5),
         ("a = 1\nb = nan", 5),
     ] {
-        match parse_error(&dir, "bad.toml", input) {
+        match ConfigError::of(&parse_error(&dir, "bad.toml", input)).unwrap() {
             ConfigError::Parse { line, column, .. } => {
                 assert_eq!((line, column), (2, expected_column), "{input}");
             }
@@ -364,12 +367,12 @@ fn non_utf8_and_parser_locations_are_typed() {
             continue;
         }
         let name = format!("a.{ext}");
-        match parse_error(&dir, &name, [0xff, 0xfe]) {
+        match ConfigError::of(&parse_error(&dir, &name, [0xff, 0xfe])).unwrap() {
             ConfigError::Parse { line, column, .. } => assert_eq!((line, column), (0, 0)),
             other => panic!("{other}"),
         }
         let error = parse_error(&dir, &name, malformed);
-        match error {
+        match sc_config::ConfigError::of(&error).unwrap() {
             ConfigError::Parse { line, column, .. } => {
                 assert_eq!(line, 2);
                 assert!(column > 0);
@@ -388,14 +391,24 @@ fn standard_ambiguity_lists_all_paths_and_local_stems_remain_distinct() {
             write_file(dir.path(), name, "{}");
         }
         let error = standard(&dir).user().load::<Value>().unwrap_err();
-        assert_eq!(error.code(), "CFG.AMBIGUOUS_FILE");
+        assert_eq!(error.code().wire(), "CFG.AMBIGUOUS_FILE");
         let mut expected: Vec<_> = names.iter().map(|name| dir.path().join(name)).collect();
         expected.sort();
         for path in &expected {
             assert!(error.to_string().contains(&path.display().to_string()));
         }
-        match error {
-            ConfigError::AmbiguousFile { paths } => assert_eq!(paths, expected),
+        assert_eq!(
+            ConfigError::of(&error).unwrap().to_string(),
+            error.to_string()
+        );
+        match sc_config::ConfigError::of(&error).unwrap() {
+            ConfigError::AmbiguousFile { .. } => assert_eq!(
+                support::detail_list(&error, "paths"),
+                expected
+                    .iter()
+                    .map(|p| p.display().to_string())
+                    .collect::<Vec<_>>()
+            ),
             other => panic!("{other}"),
         }
         for name in names {
@@ -454,7 +467,9 @@ fn formats_share_merge_provenance_accepts_and_deserialization() {
             .push(FileSource::new(&path).accepts([["a"]]))
             .load::<Value>()
             .unwrap_err();
-        assert!(matches!(error, ConfigError::UnknownKey { key, .. } if key == "d"));
+        assert!(
+            matches!(sc_config::ConfigError::of(&error).unwrap(), ConfigError::UnknownKey { key, .. } if key == "d")
+        );
     }
 }
 
@@ -505,10 +520,11 @@ fn project_probes_every_enabled_extension_and_all_competing_paths() {
         .project()
         .load::<Value>()
         .unwrap_err();
-    match error {
-        ConfigError::AmbiguousFile { paths } => assert_eq!(
-            paths,
-            ["p.json", "p.toml", "p.yaml", "p.yml"].map(|name| folder.join(name))
+    match sc_config::ConfigError::of(&error).unwrap() {
+        ConfigError::AmbiguousFile { .. } => assert_eq!(
+            support::detail_list(&error, "paths"),
+            ["p.json", "p.toml", "p.yaml", "p.yml"]
+                .map(|name| folder.join(name).display().to_string())
         ),
         other => panic!("{other}"),
     }
@@ -553,8 +569,10 @@ fn yaml_anchor_retention_is_bounded_without_alias_uses() {
     input.push_str(&"]".repeat(62));
     let error = read(&dir, "anchors.yaml", input)
         .expect_err("retained anchor copies must share the YAML allocation budget");
-    assert_eq!(error.code(), "CFG.PARSE");
-    assert!(matches!(error, ConfigError::Parse { message, .. } if message.contains("budget")));
+    assert_eq!(error.code().wire(), "CFG.PARSE");
+    assert!(
+        matches!(sc_config::ConfigError::of(&error).unwrap(), ConfigError::Parse { message, .. } if message.contains("budget"))
+    );
 }
 
 #[cfg(feature = "yaml")]
@@ -599,7 +617,10 @@ fn enabled_formats_reject_directories_even_when_optional() {
             .push(FileSource::new(&path).optional())
             .load::<Value>()
             .unwrap_err();
-        assert!(matches!(error, ConfigError::Read { .. }));
+        assert!(matches!(
+            sc_config::ConfigError::of(&error).unwrap(),
+            ConfigError::Read { .. }
+        ));
         assert!(error.to_string().contains(&path.display().to_string()));
     }
 }
@@ -608,10 +629,11 @@ fn enabled_formats_reject_directories_even_when_optional() {
 #[test]
 fn yaml_limit_messages_name_the_rule() {
     let dir = TempDir::new();
-    let message = |input: String| match parse_error(&dir, "a.yaml", input) {
-        ConfigError::Parse { message, .. } => message,
-        other => panic!("{other}"),
-    };
+    let message =
+        |input: String| match ConfigError::of(&parse_error(&dir, "a.yaml", input)).unwrap() {
+            ConfigError::Parse { message, .. } => message.to_owned(),
+            other => panic!("{other}"),
+        };
     assert_eq!(
         message(format!("{}1{}", "[".repeat(65), "]".repeat(65))),
         "nesting depth exceeds 64"
@@ -636,8 +658,10 @@ fn yaml_plain_merge_key_aliases_are_rejected() {
     ] {
         let error = parse_error(&dir, "alias.yaml", input);
         assert!(error.to_string().contains("merge"));
-        assert!(matches!(error, ConfigError::Parse { line, column, .. }
-            if line == expected_line && column > 0));
+        assert!(
+            matches!(sc_config::ConfigError::of(&error).unwrap(), ConfigError::Parse { line, column, .. }
+            if line == expected_line && column > 0)
+        );
     }
 }
 
@@ -665,7 +689,8 @@ fn yaml_merge_key_is_only_the_unquoted_spelling_and_bare_tags_are_rejected() {
     // REQ-CFG-0012 item 4: `<<` as a merge key is `Parse`; a string key spelled
     // `<<` is an ordinary key.
     for input in ["<<: {b: 2}\n", "a: 1\n<<: {b: 2}\n", "a: {<<: {b: 2}}\n"] {
-        let ConfigError::Parse { message, .. } = parse_error(&dir, "a.yaml", input) else {
+        let error = parse_error(&dir, "a.yaml", input);
+        let Some(ConfigError::Parse { message, .. }) = ConfigError::of(&error) else {
             panic!("{input}");
         };
         assert_eq!(message, "YAML merge keys are not allowed", "{input}");
@@ -687,7 +712,8 @@ fn yaml_merge_key_is_only_the_unquoted_spelling_and_bare_tags_are_rejected() {
         "! 1: a\n",
         "!!merge <<: {b: 2}\n",
     ] {
-        let ConfigError::Parse { message, .. } = parse_error(&dir, "a.yaml", input) else {
+        let error = parse_error(&dir, "a.yaml", input);
+        let Some(ConfigError::Parse { message, .. }) = ConfigError::of(&error) else {
             panic!("{input}");
         };
         assert_eq!(message, "only YAML core-schema tags are allowed", "{input}");

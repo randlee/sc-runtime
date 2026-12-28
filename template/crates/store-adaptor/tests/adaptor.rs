@@ -3,8 +3,8 @@ use std::path::Path;
 use std::sync::Mutex;
 
 use schema::{
-    EngineMembership, EngineStore, MAX_PAIRING_ROWS, Membership, OpenConfig, RowRecord, StoreCode,
-    StoreError, TableName, check_read_limit, check_write_limit,
+    EngineMembership, EngineStore, MAX_PAIRING_ROWS, Membership, OpenConfig, RowRecord, StoreError,
+    TableName, check_read_limit, check_write_limit,
 };
 use store_adaptor::{Rollup, TableFlags, copy_shared_rows};
 
@@ -12,19 +12,32 @@ use store_adaptor::{Rollup, TableFlags, copy_shared_rows};
 mod schema_membership;
 
 fn asymmetric_membership() -> Membership {
-    Membership::try_new(vec!["widgets".into()], BTreeMap::from([
-        ("sqlite".into(), EngineMembership::new(vec!["local_notes".into()], vec!["widgets.host_id".into()])),
-        ("postgres".into(), EngineMembership::new(vec!["remote_audit".into()], Vec::new())),
-        ("mysql".into(), EngineMembership::new(vec!["remote_audit".into()], Vec::new())),
-    ])).expect("asymmetric membership")
+    Membership::try_new(
+        vec!["widgets".into()],
+        BTreeMap::from([
+            (
+                "sqlite".into(),
+                EngineMembership::new(vec!["local_notes".into()], vec!["widgets.host_id".into()]),
+            ),
+            (
+                "postgres".into(),
+                EngineMembership::new(vec!["remote_audit".into()], Vec::new()),
+            ),
+            (
+                "mysql".into(),
+                EngineMembership::new(vec!["remote_audit".into()], Vec::new()),
+            ),
+        ]),
+    )
+    .expect("asymmetric membership")
 }
 
 struct MemoryStore {
     rows: Mutex<Vec<RowRecord>>,
     reads: Mutex<u32>,
     writes: Mutex<u32>,
-    fail_read: Option<(StoreCode, &'static str)>,
-    fail_write: Option<(StoreCode, &'static str)>,
+    fail_read: Option<sc_error::Error>,
+    fail_write: Option<sc_error::Error>,
 }
 
 impl MemoryStore {
@@ -38,15 +51,15 @@ impl MemoryStore {
         }
     }
 
-    fn failing_read(code: StoreCode, message: &'static str) -> Self {
+    fn failing_read(code: StoreError, message: &'static str) -> Self {
         let mut store = Self::with_rows(Vec::new());
-        store.fail_read = Some((code, message));
+        store.fail_read = Some(sc_error::Error::from(code).with_message(message));
         store
     }
 
-    fn failing_write(rows: Vec<RowRecord>, code: StoreCode, message: &'static str) -> Self {
+    fn failing_write(rows: Vec<RowRecord>, code: StoreError, message: &'static str) -> Self {
         let mut store = Self::with_rows(rows);
-        store.fail_write = Some((code, message));
+        store.fail_write = Some(sc_error::Error::from(code).with_message(message));
         store
     }
 
@@ -71,16 +84,16 @@ impl MemoryStore {
 }
 
 impl EngineStore for MemoryStore {
-    async fn open(_cfg: &OpenConfig) -> Result<Self, StoreError> {
+    async fn open(_cfg: &OpenConfig) -> Result<Self, sc_error::Error> {
         Ok(Self::with_rows(Vec::new()))
     }
 
     fn read_rows(
         &self,
         table: &TableName,
-    ) -> impl std::future::Future<Output = Result<Vec<RowRecord>, StoreError>> + Send {
-        let result = if let Some((code, message)) = self.fail_read {
-            Err(StoreError::new(code, message))
+    ) -> impl std::future::Future<Output = Result<Vec<RowRecord>, sc_error::Error>> + Send {
+        let result = if let Some(error) = &self.fail_read {
+            Err(error.clone())
         } else {
             *self.reads.lock().expect("reads") += 1;
             let matched: Vec<_> = self
@@ -100,16 +113,13 @@ impl EngineStore for MemoryStore {
         &self,
         table: &TableName,
         rows: &[RowRecord],
-    ) -> impl std::future::Future<Output = Result<(), StoreError>> + Send {
-        let result = if let Some((code, message)) = self.fail_write {
-            Err(StoreError::new(code, message))
+    ) -> impl std::future::Future<Output = Result<(), sc_error::Error>> + Send {
+        let result = if let Some(error) = &self.fail_write {
+            Err(error.clone())
         } else if let Err(err) = check_write_limit(rows) {
             Err(err)
         } else if rows.iter().any(|row| &row.table != table) {
-            Err(StoreError::new(
-                StoreCode::Query,
-                "row table does not match the destination table",
-            ))
+            Err(schema::query().with_message("row table does not match the destination table"))
         } else {
             self.rows.lock().expect("rows").extend(rows.iter().cloned());
             *self.writes.lock().expect("writes") += 1;
@@ -318,9 +328,8 @@ async fn copy_shared_rows_refuses_one_sided_tables() {
         let err = copy_shared_rows(&source, &dest, &name, &flags, &KeepRows)
             .await
             .expect_err(table);
-        assert_eq!(err.code, StoreCode::NotFound);
-        assert!(!err.code.remediation().is_empty());
-        assert!(!err.code.is_retryable());
+        assert_eq!(StoreError::of(&err), Some(StoreError::RowNotFound {}));
+        assert!(!err.fields().hints.join(" ").is_empty());
     }
     assert_eq!(dest.write_count(), 1);
     assert!(
@@ -334,7 +343,7 @@ async fn copy_shared_rows_refuses_one_sided_tables() {
 #[tokio::test]
 async fn copy_shared_rows_propagates_store_errors_without_a_partial_write() {
     let flags = TableFlags::from_membership(&Membership::empty(), "mysql").expect("flags");
-    let source = MemoryStore::failing_read(StoreCode::NotFound, "unknown table extra");
+    let source = MemoryStore::failing_read(StoreError::RowNotFound {}, "unknown table extra");
     let dest = MemoryStore::with_rows(Vec::new());
     let err = copy_shared_rows(
         &source,
@@ -345,12 +354,12 @@ async fn copy_shared_rows_propagates_store_errors_without_a_partial_write() {
     )
     .await
     .expect_err("read");
-    assert_eq!(err.code, StoreCode::NotFound);
+    assert_eq!(StoreError::of(&err), Some(StoreError::RowNotFound {}));
     assert_eq!(dest.write_count(), 0);
 
     let source = MemoryStore::with_rows(vec![row("widgets", r#"{"id":"w1"}"#)]);
-    let dest =
-        MemoryStore::failing_write(Vec::new(), StoreCode::Unavailable, "pool acquire timed out");
+    let mut dest = MemoryStore::with_rows(Vec::new());
+    dest.fail_write = Some(sc_storage::codes::timeout("pool acquire timed out"));
     let err = copy_shared_rows(
         &source,
         &dest,
@@ -360,8 +369,12 @@ async fn copy_shared_rows_propagates_store_errors_without_a_partial_write() {
     )
     .await
     .expect_err("write");
-    assert_eq!(err.code, StoreCode::Unavailable);
-    assert!(err.code.is_retryable());
+    assert_eq!(err.code(), sc_storage::codes::TIMEOUT);
+    assert!(
+        sc_storage::StorageError::of(&err)
+            .expect("storage timeout")
+            .retryable()
+    );
     assert_eq!(dest.write_count(), 0);
     assert!(
         dest.read_rows(&TableName::new("widgets").expect("table"))
@@ -389,8 +402,8 @@ async fn copy_shared_rows_rejects_a_source_over_the_pairing_bound() {
         .await
         .expect_err("over-bound source");
 
-    assert_eq!(error.code, StoreCode::Query);
-    assert!(error.message.contains(&MAX_PAIRING_ROWS.to_string()));
+    assert_eq!(StoreError::of(&error), Some(StoreError::Query {}));
+    assert!(error.message().contains(&MAX_PAIRING_ROWS.to_string()));
     assert_eq!(remote.write_count(), 0);
 }
 
@@ -435,14 +448,15 @@ async fn copy_shared_rows_writes_the_consumer_rollup() {
 #[tokio::test]
 async fn rollup_refuses_one_sided_tables_before_reading() {
     let flags = TableFlags::from_membership(&asymmetric_membership(), "mysql").expect("flags");
-    let host = MemoryStore::failing_read(StoreCode::Query, "should not be read");
-    let remote = MemoryStore::failing_write(Vec::new(), StoreCode::Query, "should not be written");
+    let host = MemoryStore::failing_read(StoreError::Query {}, "should not be read");
+    let remote =
+        MemoryStore::failing_write(Vec::new(), StoreError::Query {}, "should not be written");
     for table in ["local_notes", "remote_audit"] {
         let name = TableName::new(table).expect("table");
         let err = copy_shared_rows(&host, &remote, &name, &flags, &CountRows)
             .await
             .expect_err(table);
-        assert_eq!(err.code, StoreCode::NotFound);
+        assert_eq!(StoreError::of(&err), Some(StoreError::RowNotFound {}));
         assert!(err.to_string().contains(table));
     }
     assert_eq!(host.read_count(), 0);
@@ -564,17 +578,14 @@ async fn paired_delete_retries_after_sqlite_failure_without_requiring_remote_row
     };
     let sqlite_delete = || async {
         if fail_sqlite.replace(false) {
-            return Err(StoreError::new(
-                StoreCode::Query,
-                "controlled sqlite failure",
-            ));
+            return Err(schema::query().with_message("controlled sqlite failure"));
         }
         Ok(sqlite.replace(false))
     };
     let error = store_adaptor::delete_paired(remote_delete(), sqlite_delete())
         .await
         .unwrap_err();
-    assert_eq!(error.code, StoreCode::Query);
+    assert_eq!(StoreError::of(&error), Some(StoreError::Query {}));
     assert!(!remote.get());
     assert!(sqlite.get());
     assert!(
@@ -595,12 +606,7 @@ async fn paired_delete_retries_after_sqlite_failure_without_requiring_remote_row
 async fn paired_delete_does_not_poll_sqlite_after_remote_failure() {
     use std::cell::Cell;
     let sqlite_called = Cell::new(false);
-    let remote = async {
-        Err(StoreError::new(
-            StoreCode::Connection,
-            "controlled remote failure",
-        ))
-    };
+    let remote = async { Err(schema::connection().with_message("controlled remote failure")) };
     let sqlite = async {
         sqlite_called.set(true);
         Ok(true)
@@ -608,6 +614,6 @@ async fn paired_delete_does_not_poll_sqlite_after_remote_failure() {
     let error = store_adaptor::delete_paired(remote, sqlite)
         .await
         .unwrap_err();
-    assert_eq!(error.code, StoreCode::Connection);
+    assert_eq!(StoreError::of(&error), Some(StoreError::Connection {}));
     assert!(!sqlite_called.get());
 }

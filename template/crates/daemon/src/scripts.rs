@@ -1,6 +1,7 @@
 // Registers the application's plain service handlers on HTTP and MCP.
 use api_types::scripts::{SCRIPT_EXAMPLES, ScriptExampleReq, ScriptKind};
-use sc_command::{OpError, Ops, Surfaces, observability::SharedCanonicalLog};
+use sc_command::{Ops, Surfaces, observability::SharedCanonicalLog};
+use sc_error::Error;
 use service::{
     Stores,
     scripts::{AppObjects, Scripts},
@@ -15,7 +16,7 @@ pub fn app(
     config: serde_json::Value,
     logger: SharedCanonicalLog,
     database: Option<PathBuf>,
-) -> Result<AppObjects, OpError> {
+) -> Result<AppObjects, Error> {
     let directory = directory(&config)?;
     Ok(AppObjects {
         cache: Arc::new(AtomicU64::new(config["cache"].as_u64().unwrap_or_default())),
@@ -27,7 +28,7 @@ pub fn app(
     })
 }
 
-fn directory(config: &serde_json::Value) -> Result<PathBuf, OpError> {
+fn directory(config: &serde_json::Value) -> Result<PathBuf, Error> {
     let configured = config["directory"]
         .as_str()
         .filter(|path| !path.is_empty())
@@ -46,14 +47,14 @@ fn directory(config: &serde_json::Value) -> Result<PathBuf, OpError> {
     Ok(path)
 }
 
-pub fn build(app: AppObjects) -> Result<Scripts, OpError> {
+pub fn build(app: AppObjects) -> Result<Scripts, Error> {
     #[cfg(feature = "python")]
     let threads = python_threads(&app.config)?;
     let invoker =
         service::scripts::register_hosts(monty_invoke::MontyInvoker::new(Default::default()), &app)
-            .map_err(startup_error)?;
+            ?;
     #[cfg(feature = "python")]
-    let python = python_runner(&app, threads).map_err(startup_error)?;
+    let python = python_runner(&app, threads)?;
     Ok(Scripts::with_runners(
         sc_script::monty::MontyRunner::new(invoker),
         #[cfg(feature = "python")]
@@ -62,20 +63,14 @@ pub fn build(app: AppObjects) -> Result<Scripts, OpError> {
     ))
 }
 
-fn config_error(message: &str) -> OpError {
-    OpError::from_code(sc_command::ErrorKind::Internal, "SCRIPT.CONFIG", message)
-}
-
-fn startup_error(error: impl std::fmt::Display) -> OpError {
-    OpError::from_code(
-        sc_command::ErrorKind::Internal,
-        "SCRIPT.STARTUP",
-        error.to_string(),
-    )
+fn config_error(message: &str) -> Error {
+    crate::codes::script_config()
+        .with_field("cause", message)
+        .with_message(message)
 }
 
 #[cfg(feature = "python")]
-fn python_threads(config: &serde_json::Value) -> Result<std::num::NonZeroUsize, OpError> {
+fn python_threads(config: &serde_json::Value) -> Result<std::num::NonZeroUsize, Error> {
     config["python_threads"]
         .as_u64()
         .and_then(|count| usize::try_from(count).ok())
@@ -89,7 +84,7 @@ fn python_threads(config: &serde_json::Value) -> Result<std::num::NonZeroUsize, 
 fn python_runner(
     app: &AppObjects,
     threads: std::num::NonZeroUsize,
-) -> Result<sc_script::python::PythonRunner, sc_script::ScriptError> {
+) -> Result<sc_script::python::PythonRunner, sc_error::Error> {
     let connect = app.database.as_deref().map(connect).transpose()?;
     sc_script::python::PythonRunner::new(threads, connect)
 }
@@ -97,13 +92,13 @@ fn python_runner(
 #[cfg(feature = "python")]
 fn connect(
     path: &std::path::Path,
-) -> Result<sc_script::pyo3::Py<sc_script::pyo3::PyAny>, sc_script::ScriptError> {
+) -> Result<sc_script::pyo3::Py<sc_script::pyo3::PyAny>, sc_error::Error> {
     use sc_script::pyo3::{prelude::*, types::PyModule};
     Python::attach(|py| -> PyResult<Py<PyAny>> {
         let module = PyModule::from_code(py, c"import sqlite3\nfrom pathlib import Path\ndef connect(access, timeout):\n    return sqlite3.connect(Path(database).resolve().as_uri() + '?mode=ro', uri=True, timeout=timeout)\n", c"app_connect.py", c"app_connect")?;
         module.setattr("database", path.to_string_lossy().as_ref())?;
         Ok(module.getattr("connect")?.unbind())
-    }).map_err(|error| sc_script::ScriptError::Script { message: error.to_string() })
+    }).map_err(|error| sc_error::Error::from(sc_script::ScriptError::Script {}).with_message(error))
 }
 
 pub fn register(
@@ -124,11 +119,7 @@ pub fn register(
                 let scripts = scripts.clone();
                 async move {
                     let Some(scripts) = scripts else {
-                        return Err(OpError::from_code(
-                            sc_command::ErrorKind::Internal,
-                            "OPS.BINDING_MISSING",
-                            "API description only",
-                        ));
+                        return Err(crate::codes::ops_binding_missing());
                     };
                     scripts.call(spec, request).await
                 }
@@ -154,8 +145,8 @@ mod tests {
             json!({"directory":root.path().join("file")}),
         ] {
             let error = directory(&config).unwrap_err();
-            assert_eq!(error.code.as_str(), "SCRIPT.CONFIG");
-            assert!(error.message.contains("config/default.json"));
+            assert_eq!(error.code().wire(), "SCRIPT.CONFIG");
+            assert!(error.message().contains("config/default.json"));
         }
         std::fs::create_dir(root.path().join("application-scripts")).unwrap();
         let expected = root
@@ -179,7 +170,7 @@ mod tests {
             json!({"python_threads":"3"}),
         ] {
             assert_eq!(
-                python_threads(&config).unwrap_err().code.as_str(),
+                python_threads(&config).unwrap_err().code().wire(),
                 "SCRIPT.CONFIG"
             );
         }

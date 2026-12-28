@@ -10,7 +10,7 @@ use crate::shared_db::{
 };
 use crate::writer::{SerialWriterQueue, SqliteWriter};
 use rusqlite::{Connection, OpenFlags};
-use sc_storage::StorageError;
+use sc_error::Error as StorageError;
 use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -63,7 +63,7 @@ impl SharedDb {
         let path = path.as_ref().to_path_buf();
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent).map_err(|error| {
-                sc_storage::StorageError::invalid(format!(
+                sc_storage::codes::invalid(format!(
                     "failed to create sqlite parent directory {}: {error}",
                     parent.display()
                 ))

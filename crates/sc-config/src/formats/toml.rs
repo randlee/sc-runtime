@@ -11,7 +11,6 @@ use serde_json::Value;
 use toml::Spanned;
 use toml::de::{DeFloat, DeInteger, DeTable, DeValue};
 
-use crate::ConfigError;
 use crate::constants::MAX_NESTING_DEPTH;
 
 /// A value the parser accepted and JSON cannot hold, with where it is.
@@ -20,10 +19,12 @@ struct Rejected {
     message: String,
 }
 
-pub(super) fn parse(path: &Path, bytes: &[u8]) -> Result<Value, ConfigError> {
+pub(super) fn parse(path: &Path, bytes: &[u8]) -> Result<Value, sc_error::Error> {
     let input = super::text(path, bytes)?;
-    let document = DeTable::parse(input)
-        .map_err(|error| located(path, input, error.span(), error.message()))?;
+    let document = DeTable::parse(input).map_err(|mut error| {
+        error.set_input(None);
+        located(path, input, error.span(), error.message()).with_source(error)
+    })?;
     let span = document.span();
     table(document.into_inner(), span, 0)
         .map_err(|rejected| located(path, input, Some(rejected.span), rejected.message))
@@ -34,7 +35,7 @@ fn located(
     input: &str,
     span: Option<Range<usize>>,
     message: impl Into<String>,
-) -> ConfigError {
+) -> sc_error::Error {
     let (line, column) = span
         .and_then(|span| input.get(..span.start))
         .map(|prefix| {

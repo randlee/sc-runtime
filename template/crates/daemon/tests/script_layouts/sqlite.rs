@@ -11,10 +11,7 @@ async fn database(root: &Path) -> Data {
             sc_storage::Reader::<store_sqlite::WidgetRow>::count(&db, &sc_storage::Filter::all())
                 .await
                 .map(|count| json!(count))
-                .map_err(|error| monty_invoke::InvokeError {
-                    kind: monty_invoke::ErrorKind::Panicked,
-                    message: error.to_string(),
-                })
+                .map_err(|error| sc_invoke::codes::panicked(error.to_string()))
         })
     });
     Data {

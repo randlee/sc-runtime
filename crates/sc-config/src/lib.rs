@@ -1,8 +1,8 @@
 #![doc = include_str!("../README.md")]
 
 mod app_name;
+pub mod codes;
 mod constants;
-mod error;
 mod formats;
 mod layers;
 mod load;
@@ -12,7 +12,7 @@ mod standard;
 mod write;
 
 pub use app_name::AppName;
-pub use error::ConfigError;
+pub use codes::ConfigError;
 pub use layers::{Layer, LayerSource, Layers, Resolved};
 #[cfg(test)]
 pub(crate) use load::Loader;

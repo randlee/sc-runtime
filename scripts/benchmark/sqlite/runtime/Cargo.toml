@@ -7,6 +7,7 @@ publish = false
 [workspace]
 
 [dependencies]
+sc-error = ">=0.2.3"
 sc-runtime-db-sqlite = { path = "../../../../crates/sc-runtime-db-sqlite", default-features = false, features = ["async"] }
 sc-storage = { path = "../../../../crates/sc-storage", default-features = false, features = ["async"] }
 rusqlite = { version = "=0.43.0", default-features = false, features = ["bundled", "hooks", "cache"] }

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { isScError } from "@synaptic-canvas/sc-error";
 import { failure, isEnvelope, VERSION } from "../src/client.js";
 
 describe("isEnvelope", () => {
@@ -7,10 +8,11 @@ describe("isEnvelope", () => {
   });
 
   it("checks the success and failure shapes", () => {
-    const invalid = failure("invalid_input", "INPUT.INVALID", "bad");
+    const invalid = failure("INVALID_INPUT", "INPUT.INVALID", "bad");
     const valid = { version: VERSION, ok: true, data: 42, error: null };
     expect(isEnvelope(valid)).toBe(true);
     expect(isEnvelope(invalid)).toBe(true);
+    expect(isScError(invalid.error)).toBe(true);
     expect(isEnvelope({ ...valid, version: 1 })).toBe(false);
     expect(isEnvelope({ ...valid, error: invalid.error })).toBe(false);
     expect(isEnvelope({ version: VERSION, ok: true, error: null })).toBe(false);
@@ -18,5 +20,13 @@ describe("isEnvelope", () => {
     expect(isEnvelope({ ...invalid, error: null })).toBe(false);
     expect(isEnvelope({ ...invalid, error: "not an object" })).toBe(false);
     expect(isEnvelope({ ...invalid, error: [] })).toBe(false);
+    const { code: _code, ...withoutCode } = invalid.error;
+    expect(isEnvelope({ ...invalid, error: withoutCode })).toBe(false);
+    expect(
+      isEnvelope({
+        ...invalid,
+        error: { ...invalid.error, schema: "sc-error/2" },
+      }),
+    ).toBe(false);
   });
 });

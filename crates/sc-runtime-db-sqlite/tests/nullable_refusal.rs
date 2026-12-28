@@ -1,6 +1,7 @@
 #![cfg(any(feature = "async", feature = "sync"))]
+use sc_error::Error as StorageError;
 use sc_runtime_db_sqlite::{SharedDb, SqliteObservability, SqliteObservabilityEvent};
-use sc_storage::{StorageError, StorageRow, StorageValue as V};
+use sc_storage::{StorageRow, StorageValue as V};
 use std::sync::Arc;
 
 #[derive(Debug, Clone)]
@@ -18,7 +19,7 @@ impl StorageRow for Keyed {
     fn decode(values: Vec<V>) -> Result<Self, StorageError> {
         match <[V; 2]>::try_from(values) {
             Ok([key, V::Integer(n)]) => Ok(Self { key, n }),
-            _ => Err(StorageError::invalid("bad row")),
+            _ => Err(sc_storage::codes::invalid("bad row")),
         }
     }
 }
@@ -37,7 +38,7 @@ impl StorageRow for Generated {
             values
                 .into_iter()
                 .next()
-                .ok_or_else(|| StorageError::invalid("missing id"))?,
+                .ok_or_else(|| sc_storage::codes::invalid("missing id"))?,
         ))
     }
 }
@@ -63,7 +64,7 @@ fn native(error: &StorageError) -> &rusqlite::Error {
         .expect("original SQLite error")
 }
 fn invalid(error: StorageError) {
-    assert_eq!(error.code(), "STO.INVALID");
+    assert_eq!(error.code().wire(), "STO.INVALID");
 }
 
 #[cfg(feature = "async")]

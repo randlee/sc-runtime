@@ -1,9 +1,7 @@
 use sc_cron::{Cron, CronApp, LogLevel, NewSchedule, Schedule};
-use sc_invoke::{
-    Env, InvokeError, Invoker, Invokers, Job, JobKind, Output, ProcessInvoker, PythonInvoker,
-};
+use sc_error::Error;
+use sc_invoke::{Env, Invoker, Invokers, Job, JobKind, Output, ProcessInvoker, PythonInvoker};
 use sc_runtime_db_sqlite::{SharedDb, SqliteObservability, SqliteObservabilityEvent};
-use sc_storage::StorageError;
 use serde_json::json;
 use std::{
     sync::Arc,
@@ -12,17 +10,17 @@ use std::{
 
 struct Observer;
 impl SqliteObservability for Observer {
-    fn emit(&self, _: SqliteObservabilityEvent) -> Result<(), StorageError> {
+    fn emit(&self, _: SqliteObservabilityEvent) -> Result<(), Error> {
         Ok(())
     }
 }
 struct App;
 #[async_trait::async_trait]
 impl CronApp for App {
-    fn env(&self, _: &Schedule) -> Result<Env, InvokeError> {
+    fn env(&self, _: &Schedule) -> Result<Env, Error> {
         Ok(Env::new())
     }
-    async fn on_result(&self, _: &Schedule, _: &Result<Output, InvokeError>) {}
+    async fn on_result(&self, _: &Schedule, _: &Result<Output, Error>) {}
 }
 fn cron(db: &SharedDb, kind: &str) -> Cron<SharedDb> {
     let invoker: Box<dyn Invoker> = match kind {

@@ -11,6 +11,7 @@ from contextlib import ExitStack
 from enum import Enum
 import errno
 import os
+from pathlib import Path
 import signal
 import subprocess
 import tempfile
@@ -52,6 +53,24 @@ def tool_environment():
     # cargo-generate requires an author even when the host has no USER.
     environment.update(USER="sc-runtime-test", USERNAME="sc-runtime-test")
     return environment
+
+
+def generated_environment(environment=None):
+    """Keep generated build output in one worktree-local, prunable target."""
+    environment = tool_environment() if environment is None else dict(environment)
+    target = Path(
+        environment.get("SC_RUNTIME_GENERATED_TARGET_DIR")
+        or Path(__file__).resolve().parents[3] / "target" / "generated"
+    ).resolve()
+    environment.update(
+        SC_RUNTIME_GENERATED_TARGET_DIR=str(target), CARGO_TARGET_DIR=str(target)
+    )
+    return environment
+
+
+def run_generated(args, *, env=None, **options):
+    """Own generated command descendants and keep their build artifacts bounded."""
+    return run(args, env=generated_environment(env), **options)
 
 
 class Cleanup(Enum):
