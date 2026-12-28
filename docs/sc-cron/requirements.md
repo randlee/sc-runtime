@@ -34,7 +34,7 @@ sc-cron is an independent crate layered on sc-runtime (phase-g plan decision 5),
 ## REQ-CRON-0005: One error enum
 
 **Status:** Proposed  
-**Version:** 0.3.0
+**Version:** 0.6.0
 **Created:** 2026-10-25  
 **Last Updated:** 2026-12-27
 **Owner:** arch-ai  
@@ -47,13 +47,31 @@ declares with `sc_error::error_codes!`. It no longer wraps
 `Storage` variants and their `From` implementations are removed, and an
 `sc-invoke` or `sc-storage` error passes on as `sc_error::Error` through `?`.
 The remaining variants carry the same values as named fields: `InvalidCron`
-the cron expression, `NotFound` the schedule id, `LimitReached` the `limit`.
+the cron expression, `ScheduleNotFound` the schedule id, `LimitReached` the `limit`.
+
+Amended 2026-12-27 (decision D84): the `sc_error::error_codes!` invocation in
+`crates/sc-cron/src/codes.rs` declares these wire codes. `ARGUMENT` redeclares
+sc-error's standard class under the same name; sc-cron declares no class named
+`INVALID_INPUT`.
+
+Amended 2026-12-27 (decision D89): `CRON.NOT_FOUND` uses class `NOT_FOUND`,
+the same wire name as sc-command's status-table entry, so it maps to HTTP 404;
+sc-cron declares no class named `SCHEDULE_MISSING`.
+
+Amended 2026-12-27 (decision D89 amendment): the variant `NotFound` is renamed
+`ScheduleNotFound`; the wire code `CRON.NOT_FOUND` and class `NOT_FOUND` are unchanged.
+
+| Wire code | Field | Class | Severity | Message | Hint |
+|---|---|---|---|---|---|
+| `CRON.INVALID_CRON` | `expression` | `ARGUMENT` (sc-error standard) | Error | ``invalid cron expression `{expression}` `` | Correct the cron expression. |
+| `CRON.NOT_FOUND` | `id: i64` | `NOT_FOUND`: "The requested resource does not exist." | Error | `schedule {id} not found` | Use an existing schedule id. |
+| `CRON.LIMIT_REACHED` | `limit: u64` | `CONFLICT`: "The operation conflicts with the current state; it may succeed if retried later." | Error | `schedule limit {limit} reached` | Remove a schedule before adding another. |
 
 **MUST statements:**
 
 - Each fallible public sc-cron method MUST return `Result<_, CronError>` or `Result<_, sc_error::Error>`.
 - `CronError` MUST be the enum that the `sc_error::error_codes!` invocation of sc-cron declares.
-- `CronError` MUST have exactly the variants `InvalidCron`, `NotFound` and `LimitReached`.
+- `CronError` MUST have exactly the variants `InvalidCron`, `ScheduleNotFound` and `LimitReached`.
 - An sc-cron method that receives an `sc-invoke` or `sc-storage` error MUST return it as `sc_error::Error` through `?`.
 
 ### Rationale
@@ -67,6 +85,7 @@ sc-cron keeps one error enum (phase-h PRD section 6 keeps REQ-CRON-0005). PRD re
 - [ ] The `sc_error::error_codes!` declaration of `CronError` lists exactly the rows `INVALID_CRON` (cron expression), `NOT_FOUND` (schedule id) and `LIMIT_REACHED` (`limit: u64`), and `crates/sc-cron/src` has no hand-written `enum CronError`.
 - [ ] Every public method of `Cron` that can fail returns `Result<_, CronError>` or `Result<_, sc_error::Error>`.
 - [ ] `crates/sc-cron/src` contains no `impl From<sc_invoke::InvokeError>`, no `impl From<sc_storage::StorageError>` and no `map_err` from either type; a test makes the invoker fail and asserts the returned `sc_error::Error` has the `sc-invoke` code.
+- [ ] `crates/sc-cron/src/codes.rs` declares each wire code with the class, severity, message and hint in the table above, and declares no class named `INVALID_INPUT` and no class named `SCHEDULE_MISSING`.
 
 ## Phase C approved target contract (planned, not implemented)
 
@@ -191,21 +210,23 @@ A schedule that cannot run is refused when it is added, not when it is due.
 ## REQ-CRON-0104: Every schedule can be listed, removed, enabled and disabled
 
 **Status:** Active
-**Version:** 0.1.0
+**Version:** 0.2.0
 **Created:** 2026-12-06
-**Last Updated:** 2026-12-06
+**Last Updated:** 2026-12-27
 **Owner:** arch-ai
 
 ### Requirement Statement
+
+Amended 2026-12-27 (decision D89 amendment): `NotFound` is renamed `ScheduleNotFound`.
 
 **MUST statements:**
 
 - `list` MUST return every schedule.
 - `list` MUST order the returned schedules by `name`.
 - `remove` MUST delete the schedule with the supplied id if it exists.
-- For an unknown id, `remove` MUST return `NotFound`.
+- For an unknown id, `remove` MUST return `ScheduleNotFound`.
 - `set_enabled` MUST set `enabled` on the schedule with the supplied id if it exists.
-- For an unknown id, `set_enabled` MUST return `NotFound`.
+- For an unknown id, `set_enabled` MUST return `ScheduleNotFound`.
 
 ### Rationale
 
@@ -532,9 +553,9 @@ The app supplies a function that builds each run's environment (phase-h PRD sect
 ## REQ-CRON-0110: Runs are logged unless the app turns logging down
 
 **Status:** Active
-**Version:** 0.2.0
+**Version:** 0.3.0
 **Created:** 2026-12-06
-**Last Updated:** 2026-12-07
+**Last Updated:** 2026-12-27
 **Owner:** arch-ai
 
 ### Requirement Statement
@@ -543,7 +564,7 @@ The app supplies a function that builds each run's environment (phase-h PRD sect
 
 - At `LogLevel::All` with a log receiver supplied, sc-cron MUST emit exactly one log event for each run.
 - Each event emitted at `LogLevel::All` MUST contain the schedule id.
-- Each event emitted at `LogLevel::All` MUST contain the outcome kind.
+- Each event emitted at `LogLevel::All` MUST contain the outcome kind: the text `Ok` when the run succeeded, and otherwise the wire code of the run's `sc_error::Error` (`error.code().wire()`, for example `INVOKE.TIMED_OUT` or `CRON.INVALID_CRON`). Amended 2026-12-27 (decision D84).
 - Each event emitted at `LogLevel::All` MUST contain the run duration.
 - Each event emitted at `LogLevel::All` MUST contain the output lines returned by the hook.
 - At `LogLevel::Errors`, sc-cron MUST emit events only for failed runs.
@@ -572,6 +593,7 @@ Cron logs the lines a hook returns instead of storing them (REQ-CRON-0108). Logg
 - [ ] A recording receiver sees 1 event for one failure at `Errors`, and that event contains the run error.
 - [ ] At `All`, a run whose hook returns two lines produces an event that contains both lines.
 - [ ] A recording receiver sees 0 events at `Off`.
+- [ ] At `All`, a successful run produces an event whose outcome kind is `Ok`, and a failing run produces an event whose outcome kind is its error's wire code (`error.code().wire()`).
 - [ ] A daemon generated with its default configuration emits one cron run event for each run to its sc-observability log.
 
 ## REQ-CRON-0111: Shutdown cancels and joins within a bounded grace

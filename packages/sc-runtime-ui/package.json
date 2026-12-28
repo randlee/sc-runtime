@@ -26,12 +26,12 @@
     "openapi-typescript": "7.13.0",
     "prettier": "3.6.2",
     "typescript": "5.9.3",
-    "vitest": "3.2.4"
+    "vitest": "4.1.12"
   },
   "publishConfig": {
     "access": "public"
   },
   "dependencies": {
-    "@synaptic-canvas/sc-error": "file:vendor/synaptic-canvas-sc-error-0.2.2.tgz"
+    "@synaptic-canvas/sc-error": "^0.2.2"
   }
 }

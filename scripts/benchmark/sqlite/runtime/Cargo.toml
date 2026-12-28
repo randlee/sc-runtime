@@ -15,6 +15,3 @@ chrono = "=0.4.45"
 serde_json = "=1.0.154"
 tempfile = "=3.27.0"
 tokio = { version = "=1.54.1", features = ["rt-multi-thread", "macros", "time"] }
-
-[patch.crates-io]
-sc-error = { git = "https://github.com/randlee/sc-error", rev = "34cb5b365290d15f14f3ce6de01484e1565631d1" }

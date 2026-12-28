@@ -84,5 +84,4 @@ allow-registry = ["https://github.com/rust-lang/crates.io-index"]
 # sc-lint's unreleased record directive (run-phase-h.10); remove when it is
 # released and the dependency moves to crates.io. Publishing sc-storage with
 # this git dependency remains owner-only.
-# D70: run-phase-m.27 removes the sc-error exception with the temporary patch.
-allow-git = ["https://github.com/randlee/sc-error", "https://github.com/randlee/sc-lint"]
+allow-git = ["https://github.com/randlee/sc-lint"]

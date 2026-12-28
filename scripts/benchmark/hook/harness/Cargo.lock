@@ -1704,7 +1704,8 @@ dependencies = [
 [[package]]
 name = "sc-error"
 version = "0.2.2"
-source = "git+https://github.com/randlee/sc-error?rev=34cb5b365290d15f14f3ce6de01484e1565631d1#34cb5b365290d15f14f3ce6de01484e1565631d1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a4f5cc057e4a4d2844ff7f7645d0dc6e75c1309c8cc867ddbe1709081f504f79"
 dependencies = [
  "sc-error-macros",
 ]
@@ -1712,7 +1713,8 @@ dependencies = [
 [[package]]
 name = "sc-error-http"
 version = "0.2.2"
-source = "git+https://github.com/randlee/sc-error?rev=34cb5b365290d15f14f3ce6de01484e1565631d1#34cb5b365290d15f14f3ce6de01484e1565631d1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c3091b6ecf0645260bd284160787544cb9c3bd9dbfd53ccf4acfdaac367112ee"
 dependencies = [
  "http",
  "sc-error",
@@ -1723,7 +1725,8 @@ dependencies = [
 [[package]]
 name = "sc-error-macros"
 version = "0.2.2"
-source = "git+https://github.com/randlee/sc-error?rev=34cb5b365290d15f14f3ce6de01484e1565631d1#34cb5b365290d15f14f3ce6de01484e1565631d1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b0ac77a563cd2932419adebd0e07825df258d241ad37eaf0f70d59cd029afe48"
 
 [[package]]
 name = "sc-invoke"

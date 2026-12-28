@@ -89,7 +89,13 @@ class LiquidTests(unittest.TestCase):
         )
         self.assertEqual(
             cargo["template"]["ignore"],
-            ["Cargo.lock", "config/cron.schema.json", "tools/bin"],
+            [
+                "Cargo.lock",
+                "api/openapi.json",
+                "api/mcp-tools.json",
+                "config/cron.schema.json",
+                "tools/bin",
+            ],
         )
 
     def test_exclusions_do_not_copy_liquid_without_rendering(self):

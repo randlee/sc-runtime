@@ -1,7 +1,7 @@
 # Decision: One store crate per database backend
 
 **Status:** Active  
-**Version:** 1.4.0
+**Version:** 1.5.0
 **Created:** 2026-09-19  
 **Last Updated:** 2026-12-27
 **Owner:** Rand Lee  
@@ -14,6 +14,8 @@
 **Status:** Active  
 
 ### Context
+
+Amended 2026-12-27 (decision D90): store operations (`read_rows`, `write_rows`, `insert`, `get`, `delete`, `probe`) return sc-storage's `STO.*` errors unchanged; `StoreUnavailable` (`STORE.UNAVAILABLE`) and `is_retryable` are removed; connect and migrate errors carry the driver's message with URL credentials redacted and attach no source.
 
 Amended 2026-12-27 (phase-m P6, architect decision D55): `StoreError` declares the classes `NOT_FOUND`, `CONFLICT` and `UNAVAILABLE`; its colliding rows are renamed `RowNotFound`, `StoreConflict` and `StoreUnavailable`, with wire codes unchanged.
 
@@ -64,11 +66,13 @@ engines, and both stores must build in one workspace. Amended 2026-12-07.
    `sc_error::Error` (amended 2026-12-27, phase-m, ANC-002, ANC-005, architect
    decision D2; this replaces the hand-written `StoreError`/`StoreCode` pair).
    The codes are `Connection`, `Query`, `Migration`, `RowNotFound`, `StoreConflict`,
-   `StoreUnavailable`, and `Membership`; each variant holds plain values only.
-   `StoreUnavailable` is the only retryable code. A code's recovery text is an
+   and `Membership`; each variant holds plain values only.
+   Store operations (`read_rows`, `write_rows`, `insert`, `get`, `delete`,
+   `probe`) return sc-storage's `STO.*` errors unchanged. A code's recovery text is an
    sc-error hint, not a `remediation` method. `Membership` names
-   `membership.toml` and the engine, table, and column rule. The driver error
-   is the `sc_error::Error` source, so the schema crate's public signatures
+   `membership.toml` and the engine, table, and column rule. Connect and
+   migrate errors carry the driver's message with URL credentials redacted
+   and attach no source, so the schema crate's public signatures
    name no driver type.
    `RowRecord.table` is `TableName`. `RowRecord.payload` is UTF-8 JSON whose
    keys are column names, using the encoding table in the sprint `b-4` sample.
