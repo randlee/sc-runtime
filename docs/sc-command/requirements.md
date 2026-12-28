@@ -281,8 +281,10 @@ The envelope in the body stays the source of truth for agents, so the body is ex
 
 Split from REQ-CMD-0004 on 2026-12-27 (owner, phase-m, ANC-003; architect answers pyr 2026-12-27, reversible, reported to Rand, ANC-009): the status comes from the `sc-error-http` class-to-status table instead of `ErrorKind::http_status_code`; the statuses do not change.
 
+Amended 2026-12-27 (decision D88): the table also maps `ARGUMENT`, sc-error's standard class, to 400, because sc-cron and sc-script errors now use `ARGUMENT` and would otherwise get 500; the five existing entries stay.
+
 **Status:** Active
-**Version:** 1.0.0
+**Version:** 1.1.0
 **Last Updated:** 2026-12-27
 
 ### Requirement Statement
@@ -290,7 +292,7 @@ Split from REQ-CMD-0004 on 2026-12-27 (owner, phase-m, ANC-003; architect answer
 **MUST statements:**
 
 - With the `server` feature, the HTTP status of the response for a failure case MUST be the status that the sc-command class-to-status table gives for the `class` of its `error`.
-- The sc-command class-to-status table MUST map `INVALID_INPUT` to 400, `NOT_FOUND` to 404, `CONFLICT` to 409, `UNAVAILABLE` to 503 and `INTERNAL` to 500.
+- The sc-command class-to-status table MUST map `ARGUMENT` to 400, `INVALID_INPUT` to 400, `NOT_FOUND` to 404, `CONFLICT` to 409, `UNAVAILABLE` to 503 and `INTERNAL` to 500.
 
 ### Rationale
 
@@ -300,8 +302,9 @@ REST clients, proxies and monitoring that look only at the status still behave s
 
 **Acceptance Criteria:**
 
-- [ ] For each of the five classes, a test compiled with `--features server` builds a failure envelope from an `sc_error::Error` of that class, calls `.into_response()`, and asserts the status from the table.
-- [ ] A test asserts the sc-command class-to-status table has exactly those five entries.
+- [ ] For each of the six classes, a test compiled with `--features server` builds a failure envelope from an `sc_error::Error` of that class, calls `.into_response()`, and asserts the status from the table.
+- [ ] A test asserts the sc-command class-to-status table has exactly those six entries.
+- [ ] A test compiled with `--features server` asserts that an error with code `CRON.INVALID_CRON` produces HTTP status 400.
 
 ### Implementation Notes
 
