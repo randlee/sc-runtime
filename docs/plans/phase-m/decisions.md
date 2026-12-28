@@ -237,3 +237,5 @@ sc-error ADR-0001 section 1 (accepted by Rand) says the default build depends on
 3. REQ-SER-0003 states the real manifest: the `serde` feature enables the optional `serde` dependency only; `serde_json` is a dev-dependency.
 4. D92 items 2-4 (depth limit 128, CLI helpers named, test gaps) stand.
 5. For the owner: ADR-0001 section 1 still describes `Serialize` as passing on `to_json`'s text, with the flatten/tagged/depth "known gap"; the plain map closes that gap. Updating the ADR text is Rand's.
+
+D92 item 2 note (.105, runs): sc-error-http may enable serde_json's `unbounded_depth` feature, used only to call `disable_recursion_limit` after an iterative preflight has checked every fragment to depth ≤128 (one private constant; Python delegates to sc-error-http). No record lists sc-error-http's serde_json features, so no record change.
