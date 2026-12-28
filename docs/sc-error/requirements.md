@@ -74,7 +74,7 @@ Amended 2026-12-27 (phase-m, architect decision D78): release target 0.2.2: `ERR
 
 ### Requirement Statement
 
-Source: architect decision D80 (`docs/plans/phase-m/decisions.md`), from the atm-core review by fenix, requested by owner Rand. `sc_error::Error` gains two public methods: `pub fn is(&self, code: Code) -> bool` and `pub fn class_is(&self, class: Class) -> bool`, where `Code` and `Class` are `sc_error::Code` and `sc_error::Class` (the types of the constants `error_codes!` generates and of `Error::code()` and `Error::class()`).
+Source: architect decision D80 ([sc-runtime decisions](https://github.com/randlee/sc-runtime/blob/develop/docs/plans/phase-m/decisions.md)), from the atm-core review by fenix, requested by owner Rand. `sc_error::Error` gains two public methods: `pub fn is(&self, code: Code) -> bool` and `pub fn class_is(&self, class: Class) -> bool`, where `Code` and `Class` are `sc_error::Code` and `sc_error::Class` (the types of the constants `error_codes!` generates and of `Error::code()` and `Error::class()`).
 
 **MUST statements:**
 
@@ -101,7 +101,7 @@ Consumers such as atm-core branch on an error's code or class; a named test read
 
 **External References:**
 
-- [D80](../plans/phase-m/decisions.md)
+- [D80](https://github.com/randlee/sc-runtime/blob/develop/docs/plans/phase-m/decisions.md)
 
 ---
 
@@ -114,7 +114,7 @@ Consumers such as atm-core branch on an error's code or class; a named test read
 
 ### Requirement Statement
 
-Source: architect decision D80 (`docs/plans/phase-m/decisions.md`), from the atm-core review by fenix, requested by owner Rand. The `sc-error` crate has an optional cargo feature named `serde`, off by default. With the feature on, `sc_error::Error` implements `serde::Serialize`. Consumers that read sc-error/1 documents use `sc_error_http::ErrorDocument`. In `crates/sc-error/Cargo.toml`, `serde` and `serde_json` are dependencies declared `optional = true`.
+Source: architect decision D80 ([sc-runtime decisions](https://github.com/randlee/sc-runtime/blob/develop/docs/plans/phase-m/decisions.md)), from the atm-core review by fenix, requested by owner Rand. The `sc-error` crate has an optional cargo feature named `serde`, off by default. With the feature on, `sc_error::Error` implements `serde::Serialize`. Consumers that read sc-error/1 documents use `sc_error_http::ErrorDocument`. In `crates/sc-error/Cargo.toml`, `serde` and `serde_json` are dependencies declared `optional = true`.
 
 **MUST statements:**
 
@@ -145,4 +145,4 @@ Amended 2026-12-27 (phase-m, ruling run-phase-m.67): the `serde` feature enables
 
 **External References:**
 
-- [D80](../plans/phase-m/decisions.md)
+- [D80](https://github.com/randlee/sc-runtime/blob/develop/docs/plans/phase-m/decisions.md)

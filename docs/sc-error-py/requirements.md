@@ -89,8 +89,8 @@ Amended 2026-12-27 (decision D82): the `serde_json` requirement is the caret req
 
 - [ANC-008](../plans/phase-m/anchors.json)
 - [ANC-011](../plans/phase-m/anchors.json)
-- [D47](../plans/phase-m/decisions.md)
-- [D76](../plans/phase-m/decisions.md)
+- [D47](https://github.com/randlee/sc-runtime/blob/develop/docs/plans/phase-m/decisions.md)
+- [D76](https://github.com/randlee/sc-runtime/blob/develop/docs/plans/phase-m/decisions.md)
 
 ---
 
