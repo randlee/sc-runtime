@@ -6,5 +6,4 @@ pub mod codes;
 mod plugin;
 
 pub use bridge::Bridge;
-pub use codes::DesktopError;
 pub use plugin::plugin;
