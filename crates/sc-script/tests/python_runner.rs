@@ -34,6 +34,33 @@ fn runner(threads: usize, connect: Option<Py<PyAny>>) -> PythonRunner {
 fn objects() -> Py<PyDict> {
     Python::attach(|py| PyDict::new(py).unbind())
 }
+
+#[tokio::test]
+async fn invalid_input_and_configuration_use_argument_code() {
+    let invalid_threads = PythonRunner::new(
+        NonZeroUsize::new(tokio::sync::Semaphore::MAX_PERMITS + 1).unwrap(),
+        None,
+    );
+    let error = match invalid_threads {
+        Err(error) => error,
+        Ok(_) => panic!("invalid pool size accepted"),
+    };
+    assert_eq!(ScriptError::of(&error), Some(ScriptError::InvalidInput {}));
+    assert_eq!(error.class(), sc_error::standard::ARGUMENT);
+
+    let runner = runner(1, None);
+    let wrong = ScriptEndpoint::new(
+        OpName::new("example.wrong").unwrap(),
+        Script::Monty(PathBuf::new()),
+    );
+    for (ep, input) in [(wrong, json!({})), (endpoint("basic.py"), json!([]))] {
+        let error = guarded(runner.call(&ep, input, objects(), CancellationToken::new()))
+            .await
+            .unwrap_err();
+        assert_eq!(ScriptError::of(&error), Some(ScriptError::InvalidInput {}));
+        assert_eq!(error.class(), sc_error::standard::ARGUMENT);
+    }
+}
 fn callable(code: &str) -> (Py<PyAny>, Py<PyModule>) {
     Python::attach(|py| {
         let code = CString::new(code).unwrap();
