@@ -2,9 +2,7 @@
 sc_error::error_codes! {
     classes { INTERNAL = "An unexpected internal failure, including a panic caught at an adapter boundary.", }
     OPEN(detail) wire "STORE.OPEN" => INTERNAL, Error, "{detail}", "";
-    CAUSAL(detail) wire "STORE.CAUSAL" => INTERNAL, Error, "{detail}", "";
     TEST_STORES(detail) wire "TEST.STORES" => INTERNAL, Error, "{detail}", "";
-    SENTINEL(detail) wire "SENTINEL" => INTERNAL, Error, "{detail}", "";
 }
 
 pub fn make(

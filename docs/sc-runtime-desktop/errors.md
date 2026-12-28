@@ -1,6 +1,6 @@
 # Desktop error codes
 
-Desktop APIs return `sc_error::Error`. Use `DesktopError::of(&error)` or the
+Desktop APIs return `sc_error::Error`. Use `sc_runtime_desktop::codes::DesktopError::of(&error)` or the
 constants in `sc_runtime_desktop::codes` to identify desktop-owned failures.
 Transport and host errors retain their original codes.
 

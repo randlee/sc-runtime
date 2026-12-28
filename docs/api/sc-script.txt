@@ -18,6 +18,7 @@ pub sc_script::Script::Python(std::path::PathBuf)
 #[non_exhaustive] pub enum sc_script::ScriptError<'a>
 pub sc_script::ScriptError::Busy
 pub sc_script::ScriptError::Cancelled
+pub sc_script::ScriptError::InvalidInput
 pub sc_script::ScriptError::Script
 pub sc_script::ScriptError::ShutDown
 pub sc_script::ScriptError::Source

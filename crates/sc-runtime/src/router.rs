@@ -4,10 +4,7 @@
 //! HTTP. Store and dependency readiness stay on a project route such as
 //! `GET /ready`. That path is left unreserved, and `/health` stays liveness.
 
-use crate::constants::{
-    DRAIN_TIMEOUT_BODY, DRAIN_TIMEOUT_RECOVERY, HEALTH, MCP, METRICS, OPENAPI, REQUEST_ID,
-    REQUEST_TIMEOUT_BODY, REQUEST_TIMEOUT_RECOVERY,
-};
+use crate::constants::{HEALTH, MCP, METRICS, OPENAPI, REQUEST_ID};
 use std::error::Error as _;
 use std::future::Future;
 use std::pin::Pin;
@@ -112,22 +109,16 @@ fn request_id_from(request: &Request, metrics: &RequestMetrics) -> HeaderValue {
 
 #[derive(Clone, Copy)]
 struct DeadlineCode {
-    code: &'static str,
-    message: &'static str,
-    recovery: &'static str,
+    code: sc_error::Code,
     error: fn() -> Error,
 }
 
 const REQUEST_DEADLINE: DeadlineCode = DeadlineCode {
-    code: crate::codes::REQUEST_TIMEOUT.wire(),
-    message: REQUEST_TIMEOUT_BODY,
-    recovery: REQUEST_TIMEOUT_RECOVERY,
+    code: crate::codes::REQUEST_TIMEOUT,
     error: crate::codes::request_timeout,
 };
 const DRAIN_DEADLINE: DeadlineCode = DeadlineCode {
-    code: crate::codes::DRAIN_TIMEOUT.wire(),
-    message: DRAIN_TIMEOUT_BODY,
-    recovery: DRAIN_TIMEOUT_RECOVERY,
+    code: crate::codes::DRAIN_TIMEOUT,
     error: crate::codes::drain_timeout,
 };
 
@@ -208,7 +199,13 @@ fn request_event(
         action,
         level,
         outcome,
-        deadline.map(|deadline| (deadline.code, deadline.message, deadline.recovery)),
+        deadline.map(|deadline| {
+            (
+                deadline.code.wire(),
+                deadline.code.message(),
+                deadline.code.hint(),
+            )
+        }),
     )?;
     event.request_id = Some(request_id);
     event.fields.insert("method".into(), method.into());
@@ -785,8 +782,8 @@ mod tests {
             &status,
             &body,
             crate::codes::REQUEST_TIMEOUT.wire(),
-            REQUEST_TIMEOUT_BODY,
-            REQUEST_TIMEOUT_RECOVERY,
+            crate::codes::REQUEST_TIMEOUT.message(),
+            crate::codes::REQUEST_TIMEOUT.hint(),
         );
         assert!(
             release.send(()).is_err(),
@@ -827,8 +824,8 @@ mod tests {
             &status,
             &body,
             crate::codes::DRAIN_TIMEOUT.wire(),
-            DRAIN_TIMEOUT_BODY,
-            DRAIN_TIMEOUT_RECOVERY,
+            crate::codes::DRAIN_TIMEOUT.message(),
+            crate::codes::DRAIN_TIMEOUT.hint(),
         );
         assert!(release.send(()).is_err(), "drained handler was dropped");
     }
@@ -863,8 +860,8 @@ mod tests {
             &status,
             &body,
             crate::codes::REQUEST_TIMEOUT.wire(),
-            REQUEST_TIMEOUT_BODY,
-            REQUEST_TIMEOUT_RECOVERY,
+            crate::codes::REQUEST_TIMEOUT.message(),
+            crate::codes::REQUEST_TIMEOUT.hint(),
         );
         assert!(release.send(()).is_err(), "expired handler was dropped");
     }

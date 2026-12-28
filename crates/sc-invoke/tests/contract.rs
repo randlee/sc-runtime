@@ -573,3 +573,23 @@ async fn bare_program_name_uses_daemon_path_with_empty_env() {
         codes::SPAWN_FAILED
     );
 }
+
+#[tokio::test]
+async fn oversized_spec_errors_are_bounded_before_launch() {
+    for invoker in [&ProcessInvoker as &dyn Invoker, &PythonInvoker] {
+        let job = Job {
+            kind: invoker.kind(),
+            spec: json!({("x".repeat(5000)): true}),
+            timeout: hexide_testing::HANG_GUARD,
+        };
+        let error = invoker.validate(&job.spec).unwrap_err();
+        assert_eq!(error.code(), codes::INVALID_SPEC);
+        assert_eq!(error.message().len(), 4096);
+        let invoked = invoker
+            .invoke(&job, &Value::Null, &Env::new(), CancellationToken::new())
+            .await
+            .unwrap_err();
+        assert_eq!(invoked.message(), error.message());
+        assert_eq!(invoked.code(), error.code());
+    }
+}

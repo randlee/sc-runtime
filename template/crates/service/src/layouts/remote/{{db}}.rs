@@ -17,28 +17,28 @@ impl Stores {
     ///
     /// # Errors
     ///
-    /// Returns [`StoreOpenError`] when the database cannot be opened.
-    pub async fn open(url: String) -> Result<Self, StoreOpenError> {
+    /// Returns `sc_error::Error` when the database cannot be opened.
+    pub async fn open(url: String) -> Result<Self, sc_error::Error> {
         let config = schema::OpenConfig::{{ db | remove: "sqlite-" }}(url);
-        let {{ db | remove: "sqlite-" }} = store_{{ db | remove: "sqlite-" }}::open(&config).await.map_err(open_error)?;
+        let {{ db | remove: "sqlite-" }} = store_{{ db | remove: "sqlite-" }}::open(&config).await?;
         Ok(Self { {{ db | remove: "sqlite-" }} })
     }
 
     async fn check_connectivity(&self) -> Result<(), sc_error::Error> {
-        store_{{ db | remove: "sqlite-" }}::probe(&self.{{ db | remove: "sqlite-" }}).await.map_err(store_query)
+        store_{{ db | remove: "sqlite-" }}::probe(&self.{{ db | remove: "sqlite-" }}).await
     }
 
     async fn insert_widget_row(&self, name: &str) -> Result<RowText, sc_error::Error> {
         let row: WidgetRow = store_{{ db | remove: "sqlite-" }}::insert_widget(&self.{{ db | remove: "sqlite-" }}, name)
             .await
-            .map_err(store_query)?;
+            ?;
         text_row(row)
     }
 
     async fn fetch_widget_row(&self, id: &str) -> Result<Option<RowText>, sc_error::Error> {
         match store_{{ db | remove: "sqlite-" }}::get_widget(&self.{{ db | remove: "sqlite-" }}, id)
             .await
-            .map_err(store_query)?
+            ?
         {
             Some(row) => Ok(Some(text_row(row)?)),
             None => Ok(None),
@@ -48,7 +48,7 @@ impl Stores {
     async fn remove_widget_row(&self, id: &str) -> Result<Remove, sc_error::Error> {
         let removed = store_{{ db | remove: "sqlite-" }}::delete_widget(&self.{{ db | remove: "sqlite-" }}, id)
             .await
-            .map_err(store_query)?;
+            ?;
         Ok(if removed { Remove::Gone } else { Remove::Missing })
     }
 }

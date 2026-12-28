@@ -72,6 +72,7 @@ impl MontyInvoker {
     /// Registers a synchronous host function that runs on the blocking worker.
     pub fn with_host_fn(self, name: &str, f: HostFn) -> Result<Self, Error> {
         self.register(name, Host::Sync(f))
+            .map_err(sc_invoke::bound_error)
     }
     /// Registers an asynchronous host function. At a script call the invoker
     /// leaves the blocking worker, awaits the returned future (abandoning it on
@@ -81,6 +82,7 @@ impl MontyInvoker {
         F: for<'a> Fn(&'a HostCtx<'a>, Value) -> HostFuture<'a> + Send + Sync + 'static,
     {
         self.register(name, Host::Async(Arc::new(f)))
+            .map_err(sc_invoke::bound_error)
     }
     fn register(mut self, name: &str, f: Host) -> Result<Self, Error> {
         let state = Arc::get_mut(&mut self.state)
@@ -131,19 +133,19 @@ fn source(spec: &Value) -> Result<&str, Error> {
         .ok_or_else(|| crate::invalid_spec("monty spec requires non-empty source"))
 }
 fn invalid_spec(message: impl AsRef<str>) -> Error {
-    sc_invoke::bound_error(sc_invoke::codes::invalid_spec(message.as_ref()))
+    sc_invoke::codes::invalid_spec(message.as_ref())
 }
 fn panicked(message: impl AsRef<str>) -> Error {
-    sc_invoke::bound_error(sc_invoke::codes::panicked(message.as_ref()))
+    sc_invoke::codes::panicked(message.as_ref())
 }
 fn timed_out(message: impl AsRef<str>) -> Error {
-    sc_invoke::bound_error(sc_invoke::codes::timed_out(message.as_ref()))
+    sc_invoke::codes::timed_out(message.as_ref())
 }
 fn cancelled(message: impl AsRef<str>) -> Error {
-    sc_invoke::bound_error(sc_invoke::codes::cancelled(message.as_ref()))
+    sc_invoke::codes::cancelled(message.as_ref())
 }
 fn bad_output(item: usize, message: impl AsRef<str>) -> Error {
-    sc_invoke::bound_error(sc_invoke::codes::bad_output(item, message.as_ref()))
+    sc_invoke::codes::bad_output(item, message.as_ref())
 }
 
 #[cfg(test)]

@@ -19,21 +19,17 @@ pub mod codes {
             => NOT_FOUND, Error, "{cause}", "create the row, then delete the returned id";
         ROW_UNKNOWN_TABLE(cause) wire "ROW.UNKNOWN_TABLE"
             => NOT_FOUND, Error, "{cause}", "delete a row from widgets";
-        STORE_QUERY(cause) wire "STORE.QUERY"
-            => INTERNAL, Error, "{cause}", "check the database path, permissions, and free disk; a pool acquire timeout means the store is saturated";
-        STORE_CONNECTION(cause) wire "STORE.CONNECTION"
-            => UNAVAILABLE, Error, "{cause}", "check the database path or URL, credentials, permissions, and free disk";
-        STORE_MIGRATION(cause) wire "STORE.MIGRATION"
-            => INTERNAL, Error, "{cause}", "repair the migration files; do not retry a failed migration unchanged";
-        STORE_NOT_FOUND(cause) wire "STORE.NOT_FOUND"
-            => NOT_FOUND, Error, "{cause}", "use a table this engine stores; one-sided tables are named by membership";
-        STORE_CONFLICT(cause) wire "STORE.CONFLICT"
-            => CONFLICT, Error, "{cause}", "change the row so it meets the table constraints; do not retry the same write";
-        STORE_UNAVAILABLE(cause) wire "STORE.UNAVAILABLE"
-            => UNAVAILABLE, Error, "{cause}", "retry after a short wait; the pool or engine was temporarily unavailable";
-        STORE_MEMBERSHIP(cause) wire "STORE.MEMBERSHIP"
-            => INTERNAL, Error, "{cause}", "edit membership.toml: engine keys are sqlite, postgres, or mysql; tables are bare names; columns are table.column";
     }
+}
+
+sc_error::error_codes! {
+    classes {
+        UNAVAILABLE = "A store needed by this application could not be opened.",
+    }
+    pub enum StoreOpenError;
+
+    OPEN_FAILED wire "STORE.OPEN"
+        => UNAVAILABLE, Error, "a store could not be opened", "Check the database path or URL and restart the daemon.";
 }
 
 const WIDGETS: &str = "widgets";
@@ -54,34 +50,6 @@ enum Remove {
     /// The layout removed the row.
     Gone,
 }
-
-/// Failure opening the widget database.
-///
-/// The daemon maps this into `sc_runtime::RuntimeError`. This crate does not
-/// depend on `sc-runtime`.
-#[derive(Debug)]
-pub struct StoreOpenError {
-    /// Stable code. v0.1 uses `STORE.OPEN`.
-    pub code: &'static str,
-    /// What happened. This is the store error's message.
-    pub cause: String,
-    /// How to recover.
-    pub recovery: &'static str,
-    /// Store detail.
-    pub detail: String,
-}
-
-impl std::fmt::Display for StoreOpenError {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter.write_str(&api_types::agent_line(
-            self.code,
-            &self.cause,
-            self.recovery,
-        ))
-    }
-}
-
-impl std::error::Error for StoreOpenError {}
 
 /// Checks that this process can reach its stores.
 ///

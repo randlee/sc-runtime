@@ -13,7 +13,7 @@ use tokio_util::sync::CancellationToken;
 use utoipa_axum::router::OpenApiRouter;
 
 use crate::config::DaemonConfig;
-use crate::error::{RuntimeError, TransportStep};
+use crate::error::RuntimeError;
 use crate::lock;
 use crate::router;
 use crate::shutdown::{self, RunControl};
@@ -349,7 +349,7 @@ where
                     .fold(router, |router, dir| router::with_ui(router, dir));
                 let listener = sc_transport::bind(&endpoint)
                     .await
-                    .map_err(|err| RuntimeError::from_transport(TransportStep::Bind, err))?;
+                    .map_err(|err| crate::codes::bind_failed().with_source(err))?;
                 Ok::<_, sc_error::Error>((router, listener))
             }
             .await?;
@@ -389,7 +389,7 @@ async fn serve(
     drain_token: CancellationToken,
     mut allowed_hosts: Vec<axum::http::uri::Authority>,
 ) -> Result<(), sc_error::Error> {
-    let bind_error = |err| RuntimeError::from_transport(TransportStep::Bind, err);
+    let bind_error = |err| crate::codes::bind_failed().with_source(err);
     let bound = listener.local_endpoint().map_err(bind_error)?;
     allowed_hosts.retain(|_| matches!(bound, Endpoint::Tcp(_)));
     if let Some(on_bound) = control.on_bound.take() {
@@ -434,7 +434,7 @@ fn backstop_outcome(
 ) -> Result<(), sc_error::Error> {
     match waited {
         Some(result) => result.map_err(RuntimeError::serve_failed_io),
-        None => Err(RuntimeError::serve_failed(format!(
+        None => Err(crate::codes::serve_failed(format!(
             "server did not finish within {bound:?} after shutdown"
         ))),
     }
@@ -456,8 +456,7 @@ fn resolve_root(app: &AppName, config: &DaemonConfig) -> Result<PathBuf, sc_erro
     if let Some(root) = &config.transport.instance_root {
         return Ok(root.clone());
     }
-    sc_transport::instance_root(app)
-        .map_err(|err| RuntimeError::from_transport(TransportStep::Instance, err))
+    sc_transport::instance_root(app).map_err(|err| crate::codes::instance_failed().with_source(err))
 }
 
 fn resolve_endpoint(
@@ -469,7 +468,7 @@ fn resolve_endpoint(
     transport.instance_root = Some(root.to_path_buf());
     let flag = config.endpoint_flag.as_ref().map(std::ffi::OsString::from);
     sc_transport::resolve_endpoint_from_env(app, flag.as_deref(), &transport)
-        .map_err(|err| RuntimeError::from_transport(TransportStep::Endpoint, err))
+        .map_err(|err| crate::codes::endpoint_failed().with_source(err))
 }
 
 #[cfg(test)]

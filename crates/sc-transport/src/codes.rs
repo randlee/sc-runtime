@@ -35,3 +35,7 @@ sc_error::error_codes! {
 }
 
 impl Eq for TransportError<'_> {}
+
+#[cfg(test)]
+#[path = "../../../docs/errors/catalog.rs"]
+mod catalog_docs;

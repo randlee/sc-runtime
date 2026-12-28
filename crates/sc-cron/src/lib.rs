@@ -120,25 +120,6 @@ fn codec_error(e: impl std::fmt::Display) -> Error {
     sc_storage::codes::schema_mismatch(e.to_string())
 }
 
-fn outcome_kind(error: &Error) -> String {
-    match sc_invoke::InvokeError::of(error) {
-        Some(sc_invoke::InvokeError::InvalidSpec { .. }) => "InvalidSpec".into(),
-        Some(sc_invoke::InvokeError::UnknownKind { .. }) => "UnknownKind".into(),
-        Some(sc_invoke::InvokeError::DuplicateKind { .. }) => "DuplicateKind".into(),
-        Some(sc_invoke::InvokeError::SpawnFailed { .. }) => "SpawnFailed".into(),
-        Some(sc_invoke::InvokeError::Exited { code, .. }) => {
-            format!("Exited {{ code: Some({code}) }}")
-        }
-        Some(sc_invoke::InvokeError::Killed { .. }) => "Exited { code: None }".into(),
-        Some(sc_invoke::InvokeError::BadOutput { item, .. }) => {
-            format!("BadOutput {{ item: {item} }}")
-        }
-        Some(sc_invoke::InvokeError::Panicked { .. }) => "Panicked".into(),
-        Some(sc_invoke::InvokeError::TimedOut { .. }) => "TimedOut".into(),
-        Some(sc_invoke::InvokeError::Cancelled { .. }) => "Cancelled".into(),
-        None => error.code().wire().to_owned(),
-    }
-}
 #[async_trait::async_trait]
 pub trait CronApp: Send + Sync {
     fn env(&self, schedule: &Schedule) -> Result<Env, Error>;
@@ -279,7 +260,7 @@ impl<S: Writer<Schedule> + Transactional + 'static> Cron<S> {
     }
     pub async fn remove(&self, id: &ScheduleId) -> Result<(), Error> {
         if !self.storage.delete(&[StorageValue::Integer(id.0)]).await? {
-            return Err(codes::not_found(id.get()));
+            return Err(codes::schedule_not_found(id.get()));
         }
         self.wake.notify_one();
         Ok(())
@@ -305,7 +286,7 @@ impl<S: Writer<Schedule> + Transactional + 'static> Cron<S> {
             })
             .await?;
         if !found {
-            return Err(codes::not_found(id.get()));
+            return Err(codes::schedule_not_found(id.get()));
         }
         self.wake.notify_one();
         Ok(())
@@ -315,7 +296,7 @@ impl<S: Writer<Schedule> + Transactional + 'static> Cron<S> {
             .storage
             .get(&[StorageValue::Integer(id.0)])
             .await?
-            .ok_or_else(|| codes::not_found(id.get()))?;
+            .ok_or_else(|| codes::schedule_not_found(id.get()))?;
         let _activity = Activity::enter(self.active.clone(), *id);
         self.invoke(row, CancellationToken::new()).await
     }
@@ -358,7 +339,7 @@ impl<S: Writer<Schedule> + Transactional + 'static> Cron<S> {
             .await;
         self.app.on_result(&row, &result).await;
         self.log_result(Some((row.id, &result, start.elapsed())), None);
-        written?;
+        written.inspect_err(|error| self.log_result(None, Some(error.to_string())))?;
         result
     }
     fn log_result(
@@ -388,8 +369,8 @@ impl<S: Writer<Schedule> + Transactional + 'static> Cron<S> {
                     (
                         "outcome_kind".into(),
                         serde_json::json!(match result {
-                            Ok(_) => "Ok".into(),
-                            Err(error) => outcome_kind(error),
+                            Ok(_) => "Ok",
+                            Err(error) => error.code().wire(),
                         }),
                     ),
                     (
@@ -446,7 +427,7 @@ impl<S: Writer<Schedule> + Transactional + 'static> Cron<S> {
         &self,
         cancel: &CancellationToken,
         jobs_cancel: &CancellationToken,
-        tasks: &mut JoinSet<Result<Output, Error>>,
+        tasks: &mut JoinSet<()>,
     ) -> Result<(), Error> {
         while !cancel.is_cancelled() {
             let now = self.clock.now();
@@ -471,7 +452,7 @@ impl<S: Writer<Schedule> + Transactional + 'static> Cron<S> {
                     let token = jobs_cancel.child_token();
                     tasks.spawn(async move {
                         let _activity = activity;
-                        this.invoke(row, token).await
+                        let _ = this.invoke(row, token).await;
                     });
                 }
             }
@@ -480,10 +461,8 @@ impl<S: Writer<Schedule> + Transactional + 'static> Cron<S> {
                 _ = self.wake.notified() => {},
                 _ = self.clock.sleep_until(if retry { next.min(now + jiff::SignedDuration::from_mins(1)) } else { next }) => {},
                 result = tasks.join_next(), if !tasks.is_empty() => {
-                    match result {
-                        Some(Ok(Err(error))) => self.log_result(None, Some(error.to_string())),
-                        Some(Err(error)) => self.log_result(None, Some(error.to_string())),
-                        _ => {},
+                    if let Some(Err(error)) = result {
+                        self.log_result(None, Some(error.to_string()));
                     }
                 }
             }

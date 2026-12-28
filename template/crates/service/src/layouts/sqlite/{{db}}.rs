@@ -24,28 +24,28 @@ impl Stores {
     ///
     /// # Errors
     ///
-    /// Returns [`StoreOpenError`] when the database cannot be opened.
-    pub async fn open(path: PathBuf) -> Result<Self, StoreOpenError> {
+    /// Returns `sc_error::Error` when the database cannot be opened.
+    pub async fn open(path: PathBuf) -> Result<Self, sc_error::Error> {
         let config = schema::OpenConfig::sqlite(path);
-        let sqlite = store_sqlite::open(&config).await.map_err(open_error)?;
+        let sqlite = store_sqlite::open(&config).await?;
         Ok(Self { sqlite })
     }
 
     async fn check_connectivity(&self) -> Result<(), sc_error::Error> {
-        store_sqlite::probe(&self.sqlite).await.map_err(store_query)
+        store_sqlite::probe(&self.sqlite).await
     }
 
     async fn insert_widget_row(&self, name: &str) -> Result<RowText, sc_error::Error> {
         let row: WidgetRow = store_sqlite::insert_widget(&self.sqlite, name)
             .await
-            .map_err(store_query)?;
+            ?;
         text_row(row)
     }
 
     async fn fetch_widget_row(&self, id: &str) -> Result<Option<RowText>, sc_error::Error> {
         match store_sqlite::get_widget(&self.sqlite, id)
             .await
-            .map_err(store_query)?
+            ?
         {
             Some(row) => Ok(Some(text_row(row)?)),
             None => Ok(None),
@@ -55,7 +55,7 @@ impl Stores {
     async fn remove_widget_row(&self, id: &str) -> Result<Remove, sc_error::Error> {
         let removed = store_sqlite::delete_widget(&self.sqlite, id)
             .await
-            .map_err(store_query)?;
+            ?;
         Ok(if removed { Remove::Gone } else { Remove::Missing })
     }
 }

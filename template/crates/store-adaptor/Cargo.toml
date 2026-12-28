@@ -11,6 +11,7 @@ rust-version.workspace = true
 description = "Moves rows between a local SQLite store and one remote SQL engine."
 
 [dependencies]
+sc-error.workspace = true
 schema = { path = "../schema", version = "0.1.1" }
 
 [dev-dependencies]

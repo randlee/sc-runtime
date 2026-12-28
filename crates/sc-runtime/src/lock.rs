@@ -29,7 +29,7 @@ pub(crate) fn acquire(root: &Path) -> Result<InstanceLock, sc_error::Error> {
         .map_err(|error| RuntimeError::instance_failed_at("open instance lock", &path, error))?;
     match file.try_lock() {
         Ok(()) => Ok(InstanceLock { _file: file }),
-        Err(std::fs::TryLockError::WouldBlock) => Err(RuntimeError::lock_held()),
+        Err(std::fs::TryLockError::WouldBlock) => Err(crate::codes::lock_held()),
         Err(std::fs::TryLockError::Error(error)) => Err(RuntimeError::instance_failed_at(
             "lock instance file",
             &path,

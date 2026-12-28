@@ -48,13 +48,4 @@ pub fn instance_root(config: &AppConfig, app: &AppName) -> Result<PathBuf, sc_er
     sc_transport::instance_root(app)
 }
 
-/// Maps a service store-open error into [`sc_runtime::RuntimeErrorKind::StoresFailed`].
-///
-/// `service` does not depend on `sc-runtime`. The daemon stores closure is the
-/// one place that performs this mapping.
-#[must_use]
-pub fn map_store_open(err: service::StoreOpenError) -> sc_runtime::RuntimeError {
-    sc_runtime::RuntimeError::stores_failed(err.code, err.cause, err.recovery, Some(err.detail))
-}
-
 include!("open/{{ db | replace: "postgres", "remote" | replace: "mysql", "remote" }}/{{db}}.rs");

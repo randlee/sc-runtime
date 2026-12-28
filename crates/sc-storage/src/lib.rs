@@ -3,18 +3,19 @@
 #![cfg_attr(feature = "async", doc = include_str!("../README.md"))]
 use sc_lint_attributes::sc_lint as sc_record;
 pub mod codes;
-#[doc(hidden)]
-pub mod compat;
 mod query;
 mod value;
 pub use codes::StorageError;
 
+/// Maximum completed attempts for a transaction that retries write conflicts.
+pub const MAX_CONFLICT_ATTEMPTS: usize = 5;
+
 /// Count this completed attempt. Only a write conflict can rerun a transaction,
-/// and only while fewer than five attempts have completed.
+/// while fewer than [`MAX_CONFLICT_ATTEMPTS`] attempts have completed.
 #[sc_record(record("REQ-STO-0112"))]
 pub fn retry_conflict(error: &sc_error::Error, attempts: &mut usize) -> bool {
     *attempts = attempts.saturating_add(1);
-    error.code() == codes::WRITE_CONFLICT && *attempts < 5
+    error.code() == codes::WRITE_CONFLICT && *attempts < MAX_CONFLICT_ATTEMPTS
 }
 pub use query::{Dir, Filter, Op, Query};
 pub use value::StorageValue;

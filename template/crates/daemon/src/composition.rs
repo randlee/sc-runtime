@@ -2,93 +2,48 @@
 use std::path::Path;
 use std::{future::Future, io::Write};
 
-use sc_runtime::{DaemonBuilder, NeedRoutes, Ready, RuntimeError};
+use sc_runtime::{DaemonBuilder, NeedRoutes, Ready};
 use tokio_util::sync::CancellationToken;
 use utoipa_axum::router::OpenApiRouter;
 
-/// A startup failure with its stable code, cause, and recovery kept separate.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct StartupError {
-    /// Stable machine-readable code.
-    pub code: &'static str,
-    /// Human-readable cause.
-    pub cause: String,
-    /// Action that can resolve the failure.
-    pub recovery: String,
-    secondary: Option<String>,
+sc_error::error_codes! {
+    classes {
+        UNAVAILABLE = "A dependency or resource is unavailable or timed out; retrying later may succeed.",
+    }
+    pub enum StartupError;
+
+    FAILED wire "DAEMON.STARTUP_FAILED"
+        => UNAVAILABLE, Error, "daemon startup failed", "inspect the reported startup cause";
 }
 
-impl StartupError {
-    fn new(code: &'static str, cause: impl std::fmt::Display, recovery: &str) -> Self {
-        Self {
-            code,
-            cause: cause.to_string(),
-            recovery: recovery.to_owned(),
-            secondary: None,
-        }
-    }
-
-    fn add_secondary(&mut self, error: impl std::fmt::Display) {
-        let error = error.to_string();
-        match &mut self.secondary {
-            Some(existing) => {
-                existing.push_str("; ");
-                existing.push_str(&error);
-            }
-            None => self.secondary = Some(error),
-        }
-    }
+fn startup_error(code: &str, cause: impl std::fmt::Display, recovery: &str) -> sc_error::Error {
+    let cause = cause.to_string();
+    let base: sc_error::Error = StartupError::Failed {}.into();
+    base.with_message(cause.clone())
+        .with_hint(recovery)
+        .with_field("original_code", code)
+        .with_field("cause", cause)
 }
 
-impl std::fmt::Display for StartupError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(
-            f,
-            "{}",
-            api_types::agent_line(self.code, &self.cause, &self.recovery)
-        )?;
-        if let Some(secondary) = &self.secondary {
-            write!(f, "; {secondary}")?;
-        }
-        Ok(())
-    }
-}
-
-impl std::error::Error for StartupError {}
-
-impl From<StartupError> for sc_error::Error {
-    fn from(error: StartupError) -> Self {
-        let mut result = crate::codes::startup_failed(error.code)
-            .with_message(&error.cause)
-            .with_hint(&error.recovery)
-            .with_field("code", error.code)
-            .with_field("cause", error.cause);
-        if let Some(secondary) = error.secondary {
-            result = result.with_field("secondary", secondary);
-        }
-        result
-    }
-}
-
-fn runtime_error(error: &RuntimeError) -> StartupError {
-    let cause = match error.cause() {
-        Some(cause) => format!("{}: {cause}", error.message()),
-        None => error.message().to_owned(),
+fn with_secondary(error: sc_error::Error, secondary: &sc_error::Error) -> sc_error::Error {
+    let previous = error
+        .fields()
+        .details
+        .iter()
+        .find_map(|(key, value)| (*key == "secondary").then(|| value.to_json()));
+    let secondary = match previous {
+        Some(previous) => format!("{previous}; {}", secondary.to_json()),
+        None => secondary.to_json(),
     };
-    StartupError::new(error.code(), cause, error.remediation())
+    error.with_field("secondary", secondary)
 }
 
-fn transport_error(error: &sc_error::Error) -> StartupError {
-    let fields = error.fields();
-    let text = |key| fields.details.iter().find_map(|(name, value)| {
-        if *name == key && let sc_error::Field::Text(text) = value { Some(text.as_str()) } else { None }
-    });
-    let detail = text("detail").unwrap_or(fields.message.as_ref());
-    let cause = match text("name").or_else(|| text("source")) {
-        Some(subject) => format!("{subject}: {detail}"),
-        None => detail.to_owned(),
-    };
-    StartupError::new(error.code().wire(), cause, &fields.hints.join(" "))
+fn runtime_error(error: &sc_error::Error) -> sc_error::Error {
+    error.clone()
+}
+
+fn transport_error(error: &sc_error::Error) -> sc_error::Error {
+    error.clone()
 }
 
 /// Runs the application until its runtime shuts down.
@@ -101,7 +56,7 @@ pub async fn run(
     observability: &crate::observability::Observability,
     shutdown: CancellationToken,
     on_bound: impl FnOnce(sc_transport::Endpoint) + Send + 'static,
-) -> Result<(), StartupError> {
+) -> Result<(), sc_error::Error> {
     let targets =
         crate::store_targets(config, transport_name).map_err(|error| transport_error(&error))?;
     #[cfg(feature = "scripts")]
@@ -136,20 +91,7 @@ pub async fn run(
                 let scripts =
                     crate::scripts::app(&stores, script_config, script_logger, script_database)
                         .and_then(crate::scripts::build)
-                        .map(std::sync::Arc::new)
-                        .map_err(|error| {
-                            let code = if error.code().wire() == "SCRIPT.CONFIG" {
-                                "SCRIPT.CONFIG"
-                            } else {
-                                "SCRIPT.STARTUP"
-                            };
-                            sc_runtime::RuntimeError::stores_failed(
-                                code,
-                                error.to_string(),
-                                "check script configuration in config/default.json",
-                                None,
-                            )
-                        })?;
+                        .map(std::sync::Arc::new)?;
                 #[cfg(feature = "scripts")]
                 let _ = scripts_tx.send(scripts.clone());
                 let state = RuntimeStores::new(
@@ -206,7 +148,7 @@ pub async fn run(
 #[cfg(feature = "cron")]
 async fn join_cron_after_cancel(
     cancel: CancellationToken,
-    worker: tokio::task::JoinHandle<Result<(), sc_cron::CronError>>,
+    worker: tokio::task::JoinHandle<Result<(), sc_error::Error>>,
 ) -> Option<String> {
     cancel.cancelled().await;
     // Match sc-runtime: 30 seconds of drain plus its 1-second backstop.
@@ -228,21 +170,18 @@ async fn join_cron_after_cancel(
 
 #[cfg(feature = "cron")]
 fn finish_cron(
-    primary: Result<(), StartupError>,
+    primary: Result<(), sc_error::Error>,
     worker: Option<String>,
-) -> Result<(), StartupError> {
+) -> Result<(), sc_error::Error> {
     let Some(cause) = worker else { return primary };
-    let worker = StartupError::new(
+    let worker = startup_error(
         "CRON.WORKER_FAILED",
         cause,
         "inspect the cron worker failure and restart the daemon",
     );
     Err(match primary {
         Ok(()) => worker,
-        Err(mut primary) => {
-            primary.add_secondary(worker);
-            primary
-        }
+        Err(primary) => with_secondary(primary, &worker),
     })
 }
 
@@ -254,7 +193,7 @@ pub async fn start(
     endpoint_flag: Option<String>,
     shutdown: CancellationToken,
     on_bound: impl FnOnce(sc_transport::Endpoint) + Send + 'static,
-) -> Result<(), StartupError> {
+) -> Result<(), sc_error::Error> {
     let mut config = load_config(Path::new("config"), std::env::vars_os().collect())?;
     config.daemon.endpoint_flag = endpoint_flag;
     resolve_ui_dir(&mut config, Path::new("config"))?;
@@ -267,7 +206,7 @@ pub async fn start(
     let observability =
         crate::observability::Observability::init(crate::APP_NAME, &config.logging, log_root)
             .map_err(|error| {
-                StartupError::new(
+                startup_error(
                     "DAEMON.OBSERVABILITY",
                     error,
                     "fix logging configuration or sink paths and retry",
@@ -278,21 +217,18 @@ pub async fn start(
 }
 
 fn finish_startup(
-    result: Result<(), StartupError>,
+    result: Result<(), sc_error::Error>,
     shutdown: Result<(), crate::observability::ObservabilityShutdown>,
-) -> Result<(), StartupError> {
+) -> Result<(), sc_error::Error> {
     let shutdown = shutdown.map_err(|error| {
-        StartupError::new(
+        startup_error(
             "DAEMON.OBSERVABILITY_SHUTDOWN",
             error,
             "inspect sink health and retry shutdown",
         )
     });
     match (result, shutdown) {
-        (Err(mut primary), Err(secondary)) => {
-            primary.add_secondary(secondary);
-            Err(primary)
-        }
+        (Err(primary), Err(secondary)) => Err(with_secondary(primary, &secondary)),
         (Err(primary), Ok(())) => Err(primary),
         (Ok(()), shutdown) => shutdown,
     }
@@ -302,7 +238,7 @@ fn finish_startup(
 ///
 /// # Errors
 /// Returns the same agent-formatted startup errors as the daemon process.
-pub fn endpoint(endpoint_flag: Option<String>) -> Result<sc_transport::Endpoint, StartupError> {
+pub fn endpoint(endpoint_flag: Option<String>) -> Result<sc_transport::Endpoint, sc_error::Error> {
     endpoint_in(
         Path::new("config"),
         std::env::vars_os().collect(),
@@ -313,15 +249,15 @@ pub fn endpoint(endpoint_flag: Option<String>) -> Result<sc_transport::Endpoint,
 fn load_config(
     config_dir: &Path,
     environment: Vec<(std::ffi::OsString, std::ffi::OsString)>,
-) -> Result<crate::AppConfig, StartupError> {
+) -> Result<crate::AppConfig, sc_error::Error> {
     let app = sc_config::AppName::new(crate::APP_NAME)
-        .map_err(|error| StartupError::new(error.code().wire(), &error, error.code().hint()))?;
+        .map_err(|error| startup_error(error.code().wire(), &error, error.code().hint()))?;
     let config: crate::AppConfig = sc_config::Layers::new()
         .push(sc_config::FileSource::new(config_dir.join("default.json")))
         .push(sc_config::FileSource::new(config_dir.join("local.json")).optional())
         .push(sc_config::EnvSource::new(app.env_prefix(), environment))
         .load()
-        .map_err(|error| StartupError::new(error.code().wire(), &error, error.code().hint()))?;
+        .map_err(|error| startup_error(error.code().wire(), &error, error.code().hint()))?;
     #[cfg(feature = "scripts")]
     let config = {
         let mut config = config;
@@ -335,12 +271,12 @@ fn load_config(
 fn resolve_script_directory(
     config: &mut crate::AppConfig,
     config_dir: &Path,
-) -> Result<(), StartupError> {
+) -> Result<(), sc_error::Error> {
     let configured = config.scripts["directory"]
         .as_str()
         .filter(|value| !value.is_empty())
         .ok_or_else(|| {
-            StartupError::new(
+            startup_error(
                 "SCRIPT.CONFIG",
                 "scripts.directory is required",
                 "set scripts.directory in config/default.json",
@@ -356,7 +292,7 @@ fn resolve_script_directory(
     } else {
         std::env::current_dir()
             .map_err(|error| {
-                StartupError::new(
+                startup_error(
                     "SCRIPT.CONFIG",
                     error,
                     "resolve config/default.json from a valid project directory",
@@ -366,7 +302,7 @@ fn resolve_script_directory(
     };
     let path = project.join(path);
     let text = path.to_str().ok_or_else(|| {
-        StartupError::new(
+        startup_error(
             "SCRIPT.CONFIG",
             "script directory is not UTF-8",
             "use a UTF-8 scripts.directory in config/default.json",
@@ -380,7 +316,7 @@ fn endpoint_in(
     config_dir: &Path,
     environment: Vec<(std::ffi::OsString, std::ffi::OsString)>,
     endpoint_flag: Option<String>,
-) -> Result<sc_transport::Endpoint, StartupError> {
+) -> Result<sc_transport::Endpoint, sc_error::Error> {
     let config = load_config(config_dir, environment)?;
     let app =
         sc_transport::AppName::new(crate::APP_NAME).map_err(|error| transport_error(&error))?;
@@ -392,7 +328,7 @@ fn endpoint_in(
     .map_err(|error| transport_error(&error))
 }
 
-fn resolve_ui_dir(config: &mut crate::AppConfig, config_dir: &Path) -> Result<(), StartupError> {
+fn resolve_ui_dir(config: &mut crate::AppConfig, config_dir: &Path) -> Result<(), sc_error::Error> {
     let Some(path) = config.daemon.ui_dir.as_mut() else {
         return Ok(());
     };
@@ -415,19 +351,19 @@ fn resolve_ui_path(
     config_file_parent: &Path,
     from_env: bool,
     current_dir: impl FnOnce() -> std::io::Result<std::path::PathBuf>,
-) -> Result<(), StartupError> {
+) -> Result<(), sc_error::Error> {
     if path.is_absolute() {
         return Ok(());
     }
     if from_env {
-        return Err(StartupError::new(
+        return Err(startup_error(
             "RUNTIME.UI_DIR_RELATIVE",
             "ui_dir from environment is relative",
             "set an absolute ui_dir path",
         ));
     }
     let root = current_dir().map_err(|error| {
-        StartupError::new(
+        startup_error(
             "RUNTIME.CURRENT_DIR_FAILED",
             error,
             "run from the project directory that contains config/default.json",
@@ -443,7 +379,7 @@ pub fn wire<F, Fut>(
 ) -> DaemonBuilder<Ready, RuntimeStores, F, fn(RuntimeStores) -> OpenApiRouter>
 where
     F: FnOnce() -> Fut + Send + 'static,
-    Fut: Future<Output = Result<RuntimeStores, RuntimeError>> + Send + 'static,
+    Fut: Future<Output = Result<RuntimeStores, sc_error::Error>> + Send + 'static,
 {
     let routes = RuntimeStores::routes as fn(RuntimeStores) -> OpenApiRouter;
     #[cfg(feature = "mcp")]
@@ -475,15 +411,14 @@ impl RuntimeStores {
         stores: service::Stores,
         #[cfg(feature = "scripts")] scripts: std::sync::Arc<service::scripts::Scripts>,
         #[cfg(feature = "cron")] cron: Option<crate::cron::Scheduler>,
-    ) -> Result<Self, RuntimeError> {
+    ) -> Result<Self, sc_error::Error> {
         let built = crate::ops::build_with_scripts(
             stores.clone(),
             #[cfg(feature = "scripts")]
             scripts,
             #[cfg(feature = "cron")]
             cron,
-        )
-        .map_err(operations_failed)?;
+        )?;
         Ok(Self {
             stores,
             http: built.http,
@@ -495,15 +430,6 @@ impl RuntimeStores {
     fn routes(self) -> OpenApiRouter {
         crate::routes::router(self.stores, self.http)
     }
-}
-
-fn operations_failed(error: sc_error::Error) -> sc_runtime::RuntimeError {
-    sc_runtime::RuntimeError::stores_failed(
-        sc_command::codes::OPS_DUPLICATE_NAME.wire(),
-        error.to_string(),
-        "use distinct operation names",
-        None,
-    )
 }
 
 fn readiness_line(endpoint: &sc_transport::Endpoint) -> String {
@@ -544,75 +470,76 @@ mod startup_tests {
 
     #[test]
     fn structured_runtime_and_transport_errors_keep_exact_library_recovery() {
-        let error = sc_runtime::RuntimeError::stores_failed(
-            "STORE.OPEN",
-            "opening application stores failed",
-            "repair the database path",
-            Some("permission denied".to_owned()),
+        let error = sc_runtime::codes::stores_failed()
+            .with_source(sc_error::standard::err_internal("permission denied"))
+            .with_message("opening application stores failed")
+            .with_hint("repair the database path");
+        let projected = super::runtime_error(&error);
+        assert_eq!(projected.code().wire(), "RUNTIME.STORES_FAILED");
+        assert!(projected.to_json().contains("permission denied"));
+        assert!(
+            projected
+                .fields()
+                .hints
+                .contains(&"repair the database path".to_owned())
         );
+        let error = sc_runtime::codes::stores_failed()
+            .with_message("opening stores failed")
+            .with_hint("repair stores");
         assert_eq!(
-            super::runtime_error(&error).to_string(),
-            "STORE.OPEN opening application stores failed: permission denied — repair the database path"
-        );
-        let error = sc_runtime::RuntimeError::stores_failed(
-            "STORE.OPEN",
-            "opening stores failed",
-            "repair stores",
-            None,
-        );
-        assert_eq!(
-            super::runtime_error(&error).to_string(),
-            "STORE.OPEN opening stores failed — repair stores"
+            super::runtime_error(&error).code().wire(),
+            "RUNTIME.STORES_FAILED"
         );
         let error = "invalid-endpoint"
             .parse::<sc_transport::Endpoint>()
             .expect_err("endpoint rejected");
-        assert_eq!(
-            super::transport_error(&error).to_string(),
-            "TRANSPORT.INVALID_ENDPOINT invalid-endpoint: endpoint must start with uds: or tcp: — Use uds:<path> or tcp:<socket-addr>."
-        );
+        let projected = super::transport_error(&error);
+        assert_eq!(projected.code().wire(), "TRANSPORT.INVALID_ENDPOINT");
+        assert!(projected.to_json().contains("invalid-endpoint"));
     }
 
     #[test]
     fn empty_transport_subjects_keep_the_separator_in_agent_text() {
-        let cases = [
-            (
-                sc_transport::AppName::new("").unwrap_err(),
-                "APP.INVALID_NAME : name is empty; use 1..=64 bytes of ASCII letters, digits, '-' or '_' — Use 1 to 64 bytes of ASCII letters, digits, '-', and '_'.",
-            ),
-            (
-                "".parse::<sc_transport::Endpoint>().unwrap_err(),
-                "TRANSPORT.INVALID_ENDPOINT : endpoint text is empty — Use uds:<path> or tcp:<socket-addr>.",
-            ),
-        ];
-        for (error, expected) in cases {
-            assert_eq!(super::transport_error(&error).to_string(), expected);
-        }
+        let name_error = sc_transport::AppName::new("").unwrap_err();
+        assert_eq!(
+            super::transport_error(&name_error).code().wire(),
+            "APP.INVALID_NAME"
+        );
+        let endpoint_error = "".parse::<sc_transport::Endpoint>().unwrap_err();
+        assert_eq!(
+            super::transport_error(&endpoint_error).code().wire(),
+            "TRANSPORT.INVALID_ENDPOINT"
+        );
     }
 
     #[test]
     fn startup_error_preserves_cron_and_observability_failures() {
-        let mut primary = super::StartupError::new("RUNTIME.LOCK_HELD", "lock held", "retry");
-        primary.secondary = Some("CRON.WORKER_FAILED worker failure — inspect cron".into());
+        let worker = super::startup_error("CRON.WORKER_FAILED", "worker failure", "inspect cron");
+        let primary = super::with_secondary(
+            super::startup_error("RUNTIME.LOCK_HELD", "lock held", "retry"),
+            &worker,
+        );
         let shutdown = crate::observability::ObservabilityShutdown("sink failure".into());
         let error = super::finish_startup(Err(primary), Err(shutdown)).expect_err("startup failed");
-        assert_eq!(error.code, "RUNTIME.LOCK_HELD");
-        assert_eq!(error.cause, "lock held");
-        assert_eq!(error.recovery, "retry");
-        let secondary = error
-            .secondary
-            .as_deref()
+        assert_eq!(error.code().wire(), "DAEMON.STARTUP_FAILED");
+        let details = error.fields().details;
+        assert!(
+            details.iter().any(|(name, value)| *name == "original_code"
+                && value.to_json() == "\"RUNTIME.LOCK_HELD\"")
+        );
+        let secondary = details
+            .iter()
+            .find(|(name, _)| *name == "secondary")
+            .map(|(_, value)| value.to_json())
             .expect("secondary failures retained");
+        assert!(secondary.contains("CRON.WORKER_FAILED"), "{secondary}");
+        assert!(secondary.contains("worker failure"), "{secondary}");
         assert!(
-            secondary.contains("CRON.WORKER_FAILED worker failure"),
+            secondary.contains("DAEMON.OBSERVABILITY_SHUTDOWN"),
             "{secondary}"
         );
-        assert!(
-            secondary.contains("DAEMON.OBSERVABILITY_SHUTDOWN sink failure"),
-            "{secondary}"
-        );
-        let operation: sc_error::Error = error.into();
-        let details = operation.fields().details;
+        assert!(secondary.contains("sink failure"), "{secondary}");
+        let details = error.fields().details;
         let secondary = details
             .iter()
             .find(|(name, _)| *name == "secondary")
@@ -625,25 +552,25 @@ mod startup_tests {
     #[test]
     fn observability_shutdown_failure_remains_visible_with_or_without_primary() {
         let shutdown = || crate::observability::ObservabilityShutdown("sink failure".into());
-        let primary = super::StartupError::new("RUNTIME.LOCK_HELD", "lock held", "retry");
+        let primary = super::startup_error("RUNTIME.LOCK_HELD", "lock held", "retry");
         let combined = super::finish_startup(Err(primary), Err(shutdown())).unwrap_err();
-        assert_eq!(combined.code, "RUNTIME.LOCK_HELD");
-        assert!(
-            combined
-                .secondary
-                .unwrap()
-                .contains("DAEMON.OBSERVABILITY_SHUTDOWN")
-        );
-        let primary_only = super::StartupError::new("RUNTIME.BIND_FAILED", "occupied", "retry");
+        assert_eq!(combined.code().wire(), "DAEMON.STARTUP_FAILED");
+        assert!(combined.to_json().contains("DAEMON.OBSERVABILITY_SHUTDOWN"));
+        let primary_only = super::startup_error("RUNTIME.BIND_FAILED", "occupied", "retry");
         assert_eq!(
-            super::finish_startup(Err(primary_only.clone()), Ok(())),
-            Err(primary_only)
+            super::finish_startup(Err(primary_only.clone()), Ok(()))
+                .unwrap_err()
+                .to_json(),
+            primary_only.to_json()
         );
         let only = super::finish_startup(Ok(()), Err(shutdown())).unwrap_err();
-        assert_eq!(only.code, "DAEMON.OBSERVABILITY_SHUTDOWN");
-        assert_eq!(only.cause, "sink failure");
-        assert_eq!(only.recovery, "inspect sink health and retry shutdown");
-        assert_eq!(super::finish_startup(Ok(()), Ok(())), Ok(()));
+        assert_eq!(only.code().wire(), "DAEMON.STARTUP_FAILED");
+        assert!(only.to_json().contains("sink failure"));
+        assert!(
+            only.to_json()
+                .contains("inspect sink health and retry shutdown")
+        );
+        assert!(super::finish_startup(Ok(()), Ok(())).is_ok());
     }
 
     #[cfg(feature = "cron")]
@@ -654,7 +581,7 @@ mod startup_tests {
             fn emit(
                 &self,
                 _: sc_runtime_db_sqlite::SqliteObservabilityEvent,
-            ) -> Result<(), sc_storage::compat::StorageError> {
+            ) -> Result<(), sc_error::Error> {
                 Ok(())
             }
         }
@@ -724,7 +651,7 @@ mod startup_tests {
         let worker = tokio::spawn(async move {
             let _lifetime = lifetime;
             entered.send(()).expect("worker started");
-            std::future::pending::<Result<(), sc_cron::CronError>>().await
+            std::future::pending::<Result<(), sc_error::Error>>().await
         });
         started.await.expect("controlled worker start");
         let join = super::join_cron_after_cancel(cancel, worker);
@@ -746,18 +673,17 @@ mod startup_tests {
 
     #[test]
     fn startup_error_becomes_an_operation_error_without_losing_fields() {
-        let error = super::StartupError::new(
+        let error = super::startup_error(
             "RUNTIME.LOCK_HELD",
             "instance locked",
             "stop the other daemon",
         );
-        let operation: sc_error::Error = error.into();
-        let fields = operation.fields();
-        assert_eq!(operation.code().wire(), "DAEMON.STARTUP_FAILED");
+        let fields = error.fields();
+        assert_eq!(error.code().wire(), "DAEMON.STARTUP_FAILED");
         assert_eq!(fields.message, "instance locked");
         assert!(fields.hints.contains(&"stop the other daemon".to_owned()));
         assert!(fields.details.iter().any(|(name, value)| {
-            *name == "code" && value.to_json() == "\"RUNTIME.LOCK_HELD\""
+            *name == "original_code" && value.to_json() == "\"RUNTIME.LOCK_HELD\""
         }));
     }
 
@@ -781,8 +707,8 @@ mod startup_tests {
             std::env::current_dir,
         )
         .expect_err("relative environment path refused");
-        assert_eq!(error.code, "RUNTIME.UI_DIR_RELATIVE");
-        assert!(error.to_string().starts_with("RUNTIME.UI_DIR_RELATIVE "));
+        assert_eq!(error.code().wire(), "DAEMON.STARTUP_FAILED");
+        assert!(error.to_json().contains("RUNTIME.UI_DIR_RELATIVE"));
         assert_eq!(ui, std::path::Path::new("ui/dist"));
     }
 
@@ -793,8 +719,8 @@ mod startup_tests {
             Err(std::io::Error::other("current directory unavailable"))
         })
         .expect_err("current directory unavailable");
-        assert_eq!(error.code, "RUNTIME.CURRENT_DIR_FAILED");
-        assert!(error.to_string().starts_with("RUNTIME.CURRENT_DIR_FAILED "));
+        assert_eq!(error.code().wire(), "DAEMON.STARTUP_FAILED");
+        assert!(error.to_json().contains("RUNTIME.CURRENT_DIR_FAILED"));
         assert_eq!(ui, std::path::Path::new("ui/dist"));
     }
 
@@ -994,17 +920,17 @@ mod startup_tests {
         let worker = tokio::spawn(async move {
             let _lifetime = lifetime;
             entered.send(()).expect("worker started");
-            std::future::pending::<Result<(), sc_cron::CronError>>().await
+            std::future::pending::<Result<(), sc_error::Error>>().await
         });
         started.await.expect("controlled worker start");
         cancel.cancel();
         let failure = super::join_cron_after_cancel(cancel, worker).await;
         let error = super::finish_cron(Ok(()), failure).expect_err("worker deadline reported");
-        assert_eq!(error.code, "CRON.WORKER_FAILED");
+        assert_eq!(error.code().wire(), "DAEMON.STARTUP_FAILED");
         assert!(
             error
-                .to_string()
-                .starts_with("CRON.WORKER_FAILED cron worker did not stop within 31s")
+                .to_json()
+                .contains("cron worker did not stop within 31s")
         );
         assert!(
             matches!(
@@ -1018,35 +944,39 @@ mod startup_tests {
     #[cfg(feature = "cron")]
     #[test]
     fn cron_failure_appends_to_existing_secondary_failure() {
-        let mut primary = super::StartupError::new("RUNTIME.BIND_FAILED", "occupied", "retry");
-        primary.secondary = Some("earlier failure".into());
+        let earlier = sc_error::standard::err_internal("earlier failure");
+        let primary = super::with_secondary(
+            super::startup_error("RUNTIME.BIND_FAILED", "occupied", "retry"),
+            &earlier,
+        );
         let error = super::finish_cron(Err(primary), Some("worker failed".into()))
             .expect_err("primary remains a failure");
-        assert_eq!(error.code, "RUNTIME.BIND_FAILED");
-        assert_eq!(
-            error.secondary.as_deref(),
-            Some(
-                "earlier failure; CRON.WORKER_FAILED worker failed — inspect the cron worker failure and restart the daemon"
-            )
-        );
+        assert_eq!(error.code().wire(), "DAEMON.STARTUP_FAILED");
+        assert!(error.to_json().contains("earlier failure"));
+        assert!(error.to_json().contains("worker failed"));
     }
 
     #[cfg(feature = "cron")]
     #[test]
     fn cron_failure_preserves_the_primary_and_has_recovery() {
         let primary =
-            super::StartupError::new("RUNTIME.BIND_FAILED", "occupied", "choose another endpoint");
+            super::startup_error("RUNTIME.BIND_FAILED", "occupied", "choose another endpoint");
         let worker = "CRON.WORKER_FAILED worker failed — inspect the cron worker failure and restart the daemon";
         let combined =
             super::finish_cron(Err(primary.clone()), Some("worker failed".into())).unwrap_err();
-        assert_eq!(combined.code, primary.code);
-        assert_eq!(combined.cause, primary.cause);
-        assert_eq!(combined.recovery, primary.recovery);
-        assert_eq!(combined.to_string(), format!("{primary}; {worker}"));
+        assert_eq!(combined.code().wire(), primary.code().wire());
+        assert!(combined.to_json().contains("occupied"));
+        assert!(combined.to_json().contains("worker failed"));
         let worker_error = super::finish_cron(Ok(()), Some("worker failed".into())).unwrap_err();
-        assert_eq!(worker_error.code, "CRON.WORKER_FAILED");
-        assert_eq!(worker_error.to_string(), worker);
-        assert_eq!(super::finish_cron(Err(primary.clone()), None), Err(primary));
-        assert_eq!(super::finish_cron(Ok(()), None), Ok(()));
+        assert_eq!(worker_error.code().wire(), "DAEMON.STARTUP_FAILED");
+        assert!(worker_error.to_json().contains(worker));
+        assert_eq!(
+            super::finish_cron(Err(primary.clone()), None)
+                .unwrap_err()
+                .code()
+                .wire(),
+            primary.code().wire()
+        );
+        assert!(super::finish_cron(Ok(()), None).is_ok());
     }
 }

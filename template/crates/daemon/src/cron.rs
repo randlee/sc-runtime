@@ -5,8 +5,8 @@ use std::sync::Arc;
 use api_types::{
     CronAdd, CronId, CronInvokeError, CronJob, CronList, CronOutput, CronSchedule, CronScheduleId,
 };
+use sc_cron::{Cron, CronApp, LogLevel, NewSchedule, Schedule};
 use sc_error::Error;
-use sc_cron::{Cron, CronApp, CronError, LogLevel, NewSchedule, Schedule};
 use sc_error::Error as InvokeError;
 use sc_invoke::{Env, Invoker, Invokers, Job, JobKind, codes};
 use sc_runtime_db_sqlite::SharedDb;
@@ -81,7 +81,7 @@ pub fn open(
     value: &Value,
     database: SharedDb,
     logger: sc_command::observability::SharedCanonicalLog,
-) -> Result<Scheduler, sc_runtime::RuntimeError> {
+) -> Result<Scheduler, sc_error::Error> {
     let config = if value.is_null() {
         Config::default()
     } else {
@@ -116,13 +116,9 @@ pub fn open(
     Ok(cron)
 }
 
-fn startup_failure(error: impl std::fmt::Display) -> sc_runtime::RuntimeError {
-    sc_runtime::RuntimeError::stores_failed(
-        "CRON.STARTUP",
-        error.to_string(),
-        "check the cron configuration and SQLite database, then restart the daemon",
-        None,
-    )
+fn startup_failure(error: impl std::fmt::Display) -> Error {
+    let cause = error.to_string();
+    crate::codes::cron_startup(&cause).with_message(cause)
 }
 
 /// The scheduler on the application's shared SQLite database.
@@ -142,42 +138,28 @@ pub(crate) async fn add(cron: Scheduler, request: CronAdd) -> Result<CronSchedul
             },
             input: request.input,
         })
-        .await
-        .map_err(map_error)?;
+        .await?;
     Ok(CronScheduleId { id: id.get() })
 }
 
 pub(crate) async fn list(cron: Scheduler, _: CronList) -> Result<Vec<CronSchedule>, Error> {
-    Ok(cron
-        .list()
-        .await
-        .map_err(map_error)?
-        .into_iter()
-        .map(schedule)
-        .collect())
+    Ok(cron.list().await?.into_iter().map(schedule).collect())
 }
 
 pub(crate) async fn remove(cron: Scheduler, request: CronId) -> Result<(), Error> {
-    cron.remove(&request.id.into()).await.map_err(map_error)
+    cron.remove(&request.id.into()).await
 }
 
 pub(crate) async fn enable(cron: Scheduler, request: CronId) -> Result<(), Error> {
-    cron.set_enabled(&request.id.into(), true)
-        .await
-        .map_err(map_error)
+    cron.set_enabled(&request.id.into(), true).await
 }
 
 pub(crate) async fn disable(cron: Scheduler, request: CronId) -> Result<(), Error> {
-    cron.set_enabled(&request.id.into(), false)
-        .await
-        .map_err(map_error)
+    cron.set_enabled(&request.id.into(), false).await
 }
 
 pub(crate) async fn trigger(cron: Scheduler, request: CronId) -> Result<CronOutput, Error> {
-    cron.trigger(&request.id.into())
-        .await
-        .map(CronOutput)
-        .map_err(map_error)
+    cron.trigger(&request.id.into()).await.map(CronOutput)
 }
 
 fn schedule(value: Schedule) -> CronSchedule {
@@ -213,36 +195,15 @@ fn schedule(value: Schedule) -> CronSchedule {
     }
 }
 
-fn map_error(error: CronError) -> Error {
-    match error {
-        CronError::InvalidCron(expression) => crate::codes::cron_invalid_cron(expression),
-        CronError::Invoke(error) => {
-            let message = error.to_string();
-            match error.code().wire() {
-                "INVOKE.INVALID_SPEC" | "INVOKE.UNKNOWN_KIND" => {
-                    crate::codes::cron_invalid_job(&message).with_message(message)
-                }
-                _ => crate::codes::cron_job_failed(&message).with_message(message),
-            }
-        }
-        CronError::NotFound(_) => crate::codes::cron_not_found(),
-        CronError::Storage(error) => {
-            let cause = error.to_string();
-            crate::codes::cron_storage(&cause).with_message(cause)
-        }
-        CronError::LimitReached { limit } => crate::codes::cron_limit_reached(limit),
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::{InvokeError, add, codes, list, open, trigger};
     use api_types::{CronAdd, CronId, CronList};
     use sc_command::observability::{CanonicalLog, SharedCanonicalLog};
     use sc_cron::CronApp;
+    use sc_error::Error as StorageError;
     use sc_observability_types::{LogEvent, ServiceName, v2};
     use sc_runtime_db_sqlite::{SharedDb, SqliteObservability, SqliteObservabilityEvent};
-    use sc_storage::compat::StorageError;
     use serde_json::{Value, json};
     use std::sync::{Arc, Mutex};
     use tower::ServiceExt;
@@ -321,6 +282,39 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn invalid_cron_expression_is_a_bad_request() {
+        let cron = open_with_config(default_cron_config());
+        let mut ops = sc_command::Ops::new();
+        crate::ops::register_cron(&mut ops, crate::ops::Binding::Live(cron));
+        let (router, _) = ops
+            .build()
+            .expect("cron registrations")
+            .http
+            .split_for_parts();
+        let mut request = schedule_body("invalid-expression");
+        request.cron = "invalid".into();
+        let (status, envelope) = post_json(
+            router,
+            api_types::CRON_ADD,
+            serde_json::to_value(request).expect("cron request"),
+        )
+        .await;
+        assert_eq!(status, 400);
+        assert_eq!(envelope["ok"], false);
+        assert_eq!(envelope["error"]["schema"], "sc-error/1");
+        assert_eq!(envelope["error"]["code"], "CRON.INVALID_CRON");
+        assert_eq!(envelope["error"]["class"], "ARGUMENT");
+        assert_eq!(
+            envelope["error"]["message"],
+            "invalid cron expression `invalid`"
+        );
+        assert_eq!(
+            envelope["error"]["hints"],
+            json!(["Correct the cron expression."])
+        );
+    }
+
+    #[tokio::test]
     async fn http_errors_distinguish_invalid_jobs_from_failed_runs() {
         let check = async {
             use sc_invoke::Invokers;
@@ -390,16 +384,62 @@ mod tests {
                     )
                     .await
                 };
-                let expected_status = if validation { 400 } else { 500 };
-                let expected_class = if validation {
-                    "INVALID_INPUT"
-                } else {
-                    "INTERNAL"
+                let (expected_class, expected_code, expected_hint) = match &kind {
+                    Kind::InvalidSpec => (
+                        "INVALID_INPUT",
+                        "INVOKE.INVALID_SPEC",
+                        "Correct the job spec.",
+                    ),
+                    Kind::UnknownKind => (
+                        "INVALID_INPUT",
+                        "INVOKE.UNKNOWN_KIND",
+                        "Register an invoker for the kind or use a registered kind.",
+                    ),
+                    Kind::Exited { code: Some(_) } => (
+                        "INTERNAL",
+                        "INVOKE.EXITED",
+                        "Read the message for the child's error output.",
+                    ),
+                    Kind::Exited { code: None } => (
+                        "UNAVAILABLE",
+                        "INVOKE.KILLED",
+                        "Run the job again if it is still needed.",
+                    ),
+                    Kind::TimedOut => (
+                        "UNAVAILABLE",
+                        "INVOKE.TIMED_OUT",
+                        "Raise the timeout or shorten the job.",
+                    ),
+                    Kind::Cancelled => (
+                        "UNAVAILABLE",
+                        "INVOKE.CANCELLED",
+                        "Run the job again if it is still needed.",
+                    ),
+                    Kind::Panicked => (
+                        "INTERNAL",
+                        "INVOKE.PANICKED",
+                        "Report the failure with its message.",
+                    ),
+                    Kind::SpawnFailed => (
+                        "UNAVAILABLE",
+                        "INVOKE.SPAWN_FAILED",
+                        "Check the program path and permissions.",
+                    ),
+                    Kind::BadOutput { .. } => (
+                        "INTERNAL",
+                        "INVOKE.BAD_OUTPUT",
+                        "Write one JSON object per standard output line, within MAX_OUTPUT_BYTES.",
+                    ),
                 };
-                let expected_code = if validation {
-                    "CRON.INVALID_JOB"
-                } else {
-                    "CRON.JOB_FAILED"
+                let expected_status = match expected_class {
+                    "INVALID_INPUT" => 400,
+                    "UNAVAILABLE" => 503,
+                    _ => 500,
+                };
+                let expected_details = match &kind {
+                    Kind::Exited { code: Some(code) } => json!({"code": code}),
+                    Kind::BadOutput { item } => json!({"item": item}),
+                    _ => json!({}),
                 };
                 let expected_message = match &kind {
                     Kind::InvalidSpec => "invalid job spec: original failure detail",
@@ -419,6 +459,10 @@ mod tests {
                     || envelope["error"]["class"] != expected_class
                     || envelope["error"]["code"] != expected_code
                     || envelope["error"]["message"] != expected_message
+                    || envelope["error"]["schema"] != "sc-error/1"
+                    || envelope["error"]["severity"] != "error"
+                    || envelope["error"]["details"] != expected_details
+                    || envelope["error"]["hints"] != json!([expected_hint])
                 {
                     failures.push(format!("{kind:?}: expected {expected_class}/{expected_code}/{expected_message}, got {envelope}"));
                 }
@@ -596,7 +640,7 @@ mod tests {
         let error = add(capped.clone(), schedule_body("schedule-10"))
             .await
             .expect_err("the default limit rejects the eleventh row");
-        assert_eq!(error.code.as_str(), "CRON.LIMIT_REACHED");
+        assert_eq!(error.code().wire(), "CRON.LIMIT_REACHED");
 
         let unlimited = open_with_config(json!({"max_schedule_rows": 0}));
         for index in 0..11 {
@@ -635,18 +679,18 @@ mod tests {
         let failed = trigger(cron.clone(), CronId { id: process.id })
             .await
             .expect_err("the process invoker runs and cannot spawn a missing program");
-        assert_eq!(failed.code.as_str(), "CRON.JOB_FAILED");
+        assert_eq!(failed.code().wire(), "INVOKE.SPAWN_FAILED");
         assert!(
-            failed.message.contains("could not be started"),
+            failed.message().contains("could not be started"),
             "{}",
-            failed.message
+            failed.message()
         );
         let mut unknown = schedule_body("unknown-kind");
         unknown.job.kind = "missing".into();
         let error = add(cron.clone(), unknown)
             .await
             .expect_err("an unregistered kind is refused");
-        assert_eq!(error.code.as_str(), "CRON.INVALID_JOB");
+        assert_eq!(error.code().wire(), "INVOKE.UNKNOWN_KIND");
         let monty = run_job(
             &cron,
             "monty",
@@ -662,7 +706,7 @@ mod tests {
                 .all(|event| event.target.as_str() == "cron.run"
                     && event.action.as_str() == "invoke")
         );
-        assert_eq!(events[0].fields["outcome_kind"], "SpawnFailed");
+        assert_eq!(events[0].fields["outcome_kind"], "INVOKE.SPAWN_FAILED");
         assert_eq!(events[0].fields["output"], json!([]));
         assert_eq!(events[1].fields["output"], monty);
         assert_eq!(monty, json!([{"line": "monty-one"}, {"line": "monty-two"}]));

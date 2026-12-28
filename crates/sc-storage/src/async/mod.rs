@@ -39,8 +39,8 @@ pub trait Tx: Send {
         filter: &Filter,
     ) -> Result<u64, sc_error::Error>;
 }
-/// Commits on `Ok`; rolls back on `Err`. Conflicts replay the producer within the adapter's
-/// documented attempt bound, returning a retryable conflict at exhaustion. Keep all effects
+/// Commits on `Ok`; rolls back on `Err`. Conflicts replay the producer for at most
+/// [`crate::MAX_CONFLICT_ATTEMPTS`] attempts, returning a retryable conflict at exhaustion. Keep all effects
 /// inside `tx`: the producer may run more than once, so external side effects are unsafe.
 #[async_trait::async_trait]
 #[sc_record(record("REQ-STO-0104"))]

@@ -32,7 +32,7 @@ use sqlx::mysql::MySqlPool;
 use sqlx::mysql::MySqlPoolOptions;
 
 #[doc(inline)]
-pub use schema::{OpenConfig, StoreCode, StoreError, WidgetId, WidgetRow};
+pub use schema::{OpenConfig, StoreError, WidgetId, WidgetRow};
 
 /// Example choice: how many connections the single pool opens.
 const POOL_SIZE: u32 = 10;
@@ -70,17 +70,16 @@ impl Store {
 impl EngineStore for Store {
     fn open(
         cfg: &OpenConfig,
-    ) -> impl std::future::Future<Output = Result<Self, StoreError>> + Send {
+    ) -> impl std::future::Future<Output = Result<Self, sc_error::Error>> + Send {
         Self::connect(cfg)
     }
 
-    async fn read_rows(&self, table: &TableName) -> Result<Vec<RowRecord>, StoreError> {
+    async fn read_rows(&self, table: &TableName) -> Result<Vec<RowRecord>, sc_error::Error> {
         table.require_widgets()?;
         let limit = u64::try_from(schema::MAX_PAIRING_ROWS + 1).expect("pairing limit fits u64");
         let widgets =
             Reader::<WidgetRow>::select(&self.storage, &Query::new(Filter::all()).limit(limit))
-                .await
-                .map_err(StoreError::from)?;
+                .await?;
         schema::check_read_limit(&TableName::widgets(), widgets.len())?;
         widgets
             .into_iter()
@@ -88,17 +87,19 @@ impl EngineStore for Store {
             .collect()
     }
 
-    async fn write_rows(&self, table: &TableName, rows: &[RowRecord]) -> Result<(), StoreError> {
+    async fn write_rows(
+        &self,
+        table: &TableName,
+        rows: &[RowRecord],
+    ) -> Result<(), sc_error::Error> {
         table.require_widgets()?;
         check_write_limit(rows)?;
         let widgets = rows
             .iter()
             .map(|row| {
                 if row.table != TableName::widgets() {
-                    return Err(StoreError::new(
-                        StoreCode::Query,
-                        "row table does not match the destination table",
-                    ));
+                    return Err(schema::query()
+                        .with_message("row table does not match the destination table"));
                 }
                 schema::widget_from_payload(&row.payload)
             })
@@ -117,7 +118,6 @@ impl EngineStore for Store {
                 })
             })
             .await
-            .map_err(StoreError::from)
     }
 }
 
@@ -136,7 +136,7 @@ impl EngineStore for Store {
 /// ```no_run
 /// use store_mysql::{OpenConfig, open};
 ///
-/// # async fn demo() -> Result<(), store_mysql::StoreError> {
+/// # async fn demo() -> Result<(), sc_error::Error> {
 /// let store = open(&OpenConfig::mysql("mysql://localhost/widgets")).await?;
 /// let row = store_mysql::insert_widget(&store, "bolt").await?;
 /// let loaded = store_mysql::get_widget(&store, &row.id).await?;
@@ -147,10 +147,9 @@ impl EngineStore for Store {
 ///
 /// # Errors
 ///
-/// Returns [`StoreCode::Connection`] when `url` is not a MySQL URL or a pool
-/// cannot be opened, [`StoreCode::Unavailable`] when the pool or engine is
-/// temporarily unavailable, and [`StoreCode::Migration`] when a migration fails.
-pub async fn open(config: &OpenConfig) -> Result<Store, StoreError> {
+/// Returns [`StoreError::Connection`] for an invalid database URL/configuration
+/// or a connection failure, and [`StoreError::Migration`] for a failed migration.
+pub async fn open(config: &OpenConfig) -> Result<Store, sc_error::Error> {
     Store::connect(config).await
 }
 
@@ -161,11 +160,10 @@ pub async fn open(config: &OpenConfig) -> Result<Store, StoreError> {
 ///
 /// # Errors
 ///
-/// Returns [`StoreCode::Query`] when the insert fails, the name exceeds the
-/// `MEDIUMTEXT` limit, or the generated id exceeds the 255-character limit,
-/// [`StoreCode::Conflict`] when a constraint rejects it, and
-/// [`StoreCode::Unavailable`] when the pool or engine is temporarily unavailable.
-pub async fn insert_widget(store: &Store, name: &str) -> Result<WidgetRow, StoreError> {
+/// Returns [`StoreError::Query`] when the widget exceeds its column limits.
+/// Propagates the original storage code and cause for write failures; classify
+/// them with [`sc_storage::StorageError::of`].
+pub async fn insert_widget(store: &Store, name: &str) -> Result<WidgetRow, sc_error::Error> {
     store.insert_widget(name).await
 }
 
@@ -176,12 +174,12 @@ pub async fn insert_widget(store: &Store, name: &str) -> Result<WidgetRow, Store
 ///
 /// # Errors
 ///
-/// Returns [`StoreCode::Query`] when the query fails and
-/// [`StoreCode::Unavailable`] when the pool or engine is temporarily unavailable.
+/// Propagates the database error with its original code and cause; classify
+/// it with [`sc_storage::StorageError::of`].
 pub async fn get_widget(
     store: &Store,
     id: impl AsRef<str>,
-) -> Result<Option<WidgetRow>, StoreError> {
+) -> Result<Option<WidgetRow>, sc_error::Error> {
     store.get_widget(id).await
 }
 
@@ -189,24 +187,22 @@ pub async fn get_widget(
 ///
 /// # Errors
 ///
-/// Returns a mapped store error when the delete statement fails.
-pub async fn delete_widget(store: &Store, id: &str) -> Result<bool, StoreError> {
-    Writer::<WidgetRow>::delete(&store.storage, &[StorageValue::Text(id.to_owned())])
-        .await
-        .map_err(StoreError::from)
+/// Propagates the database error with its original code and cause; classify
+/// it with [`sc_storage::StorageError::of`].
+pub async fn delete_widget(store: &Store, id: &str) -> Result<bool, sc_error::Error> {
+    Writer::<WidgetRow>::delete(&store.storage, &[StorageValue::Text(id.to_owned())]).await
 }
 
 /// Checks that the pool can run a statement.
 ///
 /// # Errors
 ///
-/// Returns [`StoreCode::Query`] when the probe statement fails, and
-/// [`StoreCode::Unavailable`] when the pool times out.
-pub async fn probe(store: &Store) -> Result<(), StoreError> {
+/// Propagates the database error with its original code and cause; classify
+/// it with [`sc_storage::StorageError::of`].
+pub async fn probe(store: &Store) -> Result<(), sc_error::Error> {
     Reader::<WidgetRow>::count(&store.storage, &Filter::all())
         .await
         .map(|_| ())
-        .map_err(StoreError::from)
 }
 
 impl Store {
@@ -214,38 +210,31 @@ impl Store {
     ///
     /// # Errors
     ///
-    /// Returns [`StoreCode::Query`] when `id` is longer than
+    /// Returns [`StoreError::Query`] when `id` is longer than
     /// [`MAX_WIDGET_ID_CHARS`] or `name` is longer than [`MAX_WIDGET_NAME_BYTES`].
-    fn check_column_limits(id: &str, name: &str) -> Result<(), StoreError> {
+    fn check_column_limits(id: &str, name: &str) -> Result<(), sc_error::Error> {
         let id_chars = id.chars().count();
         if id_chars > MAX_WIDGET_ID_CHARS {
-            return Err(StoreError::new(
-                StoreCode::Query,
-                format!(
+            return Err(schema::query().with_message(format!(
                     "widget id of {id_chars} characters exceeds the {MAX_WIDGET_ID_CHARS}-character limit"
                 ),
             ));
         }
         if name.len() > MAX_WIDGET_NAME_BYTES {
-            return Err(StoreError::new(
-                StoreCode::Query,
-                format!(
-                    "widget name of {} bytes exceeds the MEDIUMTEXT limit of {MAX_WIDGET_NAME_BYTES}",
-                    name.len()
-                ),
-            ));
+            return Err(schema::query().with_message(format!(
+                "widget name of {} bytes exceeds the MEDIUMTEXT limit of {MAX_WIDGET_NAME_BYTES}",
+                name.len()
+            )));
         }
         Ok(())
     }
 
-    fn require_mysql_url(url: &str) -> Result<(), StoreError> {
+    fn require_mysql_url(url: &str) -> Result<(), sc_error::Error> {
         if url.starts_with("mysql://") {
             Ok(())
         } else {
-            Err(StoreError::new(
-                StoreCode::Connection,
-                "mysql OpenConfig.url must be a mysql:// database URL",
-            ))
+            Err(schema::connection()
+                .with_message("mysql OpenConfig.url must be a mysql:// database URL"))
         }
     }
 
@@ -264,7 +253,7 @@ impl Store {
     /// ```no_run
     /// use store_mysql::{OpenConfig, open};
     ///
-    /// # async fn demo() -> Result<(), store_mysql::StoreError> {
+    /// # async fn demo() -> Result<(), sc_error::Error> {
     /// let store = open(&OpenConfig::mysql("mysql://localhost/widgets")).await?;
     /// let row = store_mysql::insert_widget(&store, "bolt").await?;
     /// let loaded = store_mysql::get_widget(&store, &row.id).await?;
@@ -275,17 +264,12 @@ impl Store {
     ///
     /// # Errors
     ///
-    /// Returns [`StoreCode::Connection`] when `url` is not a MySQL URL or a pool
-    /// cannot be opened, [`StoreCode::Unavailable`] when a pool acquire times out,
-    /// the pool is closed, the driver reports an I/O failure, or MySQL returns
-    /// SQLSTATE `40001`, `08S01`, or `08004` (or error number 1040, 1205, 1213,
-    /// 2006, or 2013), and [`StoreCode::Migration`] when a migration fails.
-    async fn connect(config: &OpenConfig) -> Result<Store, StoreError> {
+    /// Returns [`StoreError::Connection`] for an invalid database URL/configuration
+    /// or a connection failure, and [`StoreError::Migration`] for a failed migration.
+    async fn connect(config: &OpenConfig) -> Result<Store, sc_error::Error> {
         let StoreTarget::MysqlUrl(url) = &config.target else {
-            return Err(StoreError::new(
-                StoreCode::Connection,
-                "mysql OpenConfig must be a mysql:// database URL",
-            ));
+            return Err(schema::connection()
+                .with_message("mysql OpenConfig must be a mysql:// database URL"));
         };
         Self::require_mysql_url(url)?;
         let pool = MySqlPoolOptions::new()
@@ -294,19 +278,13 @@ impl Store {
             .connect(url)
             .await
             .map_err(|err| {
-                StoreError::new(
-                    StoreCode::Connection,
-                    schema::redact_url_credentials(&err.to_string()),
-                )
+                schema::connection().with_message(schema::redact_url_credentials(&err.to_string()))
             })?;
         sqlx::migrate!("./migrations")
             .run(&pool)
             .await
             .map_err(|err| {
-                StoreError::new(
-                    StoreCode::Migration,
-                    schema::redact_url_credentials(&err.to_string()),
-                )
+                schema::migration().with_message(schema::redact_url_credentials(&err.to_string()))
             })?;
         let storage = sc_runtime_db_sqlx::MySqlStore::new(pool.clone());
         Ok(Store {
@@ -323,19 +301,16 @@ impl Store {
     ///
     /// # Errors
     ///
-    /// Returns [`StoreCode::Query`] when the insert fails, the name exceeds the
-    /// `MEDIUMTEXT` limit, or the generated id exceeds the 255-character limit,
-    /// [`StoreCode::Conflict`] when a constraint rejects it, and
-    /// [`StoreCode::Unavailable`] when the pool or engine is temporarily unavailable.
-    async fn insert_widget(&self, name: &str) -> Result<WidgetRow, StoreError> {
+    /// Returns [`StoreError::Query`] when the widget exceeds its column limits.
+    /// Propagates the original storage code and cause for write failures; classify
+    /// them with [`sc_storage::StorageError::of`].
+    async fn insert_widget(&self, name: &str) -> Result<WidgetRow, sc_error::Error> {
         let row = WidgetRow {
             id: WidgetId::from_column(uuid::Uuid::new_v4().to_string()),
             name: name.to_owned(),
         };
         Self::check_column_limits(row.id.as_str(), &row.name)?;
-        Writer::<WidgetRow>::insert(&self.storage, &row)
-            .await
-            .map_err(StoreError::from)?;
+        Writer::<WidgetRow>::insert(&self.storage, &row).await?;
         Ok(row)
     }
 
@@ -346,24 +321,21 @@ impl Store {
     ///
     /// # Errors
     ///
-    /// Returns [`StoreCode::Query`] when the query fails and
-    /// [`StoreCode::Unavailable`] when the pool or engine is temporarily unavailable.
-    async fn get_widget(&self, id: impl AsRef<str>) -> Result<Option<WidgetRow>, StoreError> {
-        Reader::<WidgetRow>::get(&self.storage, &[StorageValue::Text(id.as_ref().to_owned())])
-            .await
-            .map_err(StoreError::from)
+    /// Propagates the database error with its original code and cause; classify
+    /// it with [`sc_storage::StorageError::of`].
+    async fn get_widget(&self, id: impl AsRef<str>) -> Result<Option<WidgetRow>, sc_error::Error> {
+        Reader::<WidgetRow>::get(&self.storage, &[StorageValue::Text(id.as_ref().to_owned())]).await
     }
 
     /// Counts widgets.
     ///
     /// # Errors
     ///
-    /// Returns [`StoreCode::Query`] when the query fails.
+    /// Propagates the database error with its original code and cause; classify
+    /// it with [`sc_storage::StorageError::of`].
     #[cfg(test)]
-    async fn count_widgets(&self) -> Result<u64, StoreError> {
-        let count = Reader::<WidgetRow>::count(&self.storage, &Filter::all())
-            .await
-            .map_err(StoreError::from)?;
+    async fn count_widgets(&self) -> Result<u64, sc_error::Error> {
+        let count = Reader::<WidgetRow>::count(&self.storage, &Filter::all()).await?;
         Ok(count)
     }
 }
@@ -527,11 +499,10 @@ mod tests {
         let error = Writer::<Item>::upsert(&store, &other)
             .await
             .expect_err("secondary uniqueness must fail");
-        use sc_storage::compat::AdapterError as _;
-        assert_eq!(
-            error.kind(),
-            sc_storage::compat::StorageErrorKind::Constraint
-        );
+        assert!(matches!(
+            sc_storage::StorageError::of(&error),
+            Some(sc_storage::StorageError::Constraint { .. })
+        ));
         assert!(
             Reader::<Item>::get(&store, &[StorageValue::Integer(2)])
                 .await
@@ -690,16 +661,24 @@ mod tests {
 
         let id = "a".repeat(MAX_WIDGET_ID_CHARS + 1);
         let err = Store::check_column_limits(&id, "bolt").expect_err("id");
-        assert_eq!(err.code, StoreCode::Query);
-        assert!(!err.code.is_retryable());
-        assert!(err.message.contains("255-character limit"));
+        assert_eq!(StoreError::of(&err), Some(StoreError::Query {}));
+        assert!(
+            !StoreError::of(&err)
+                .expect("declared store error")
+                .is_retryable()
+        );
+        assert!(err.message().contains("255-character limit"));
         assert!(std::error::Error::source(&err).is_none());
 
         let name = "n".repeat(MAX_WIDGET_NAME_BYTES + 1);
         let err = Store::check_column_limits("abc", &name).expect_err("name");
-        assert_eq!(err.code, StoreCode::Query);
-        assert!(err.message.contains("MEDIUMTEXT"));
-        assert!(!err.code.is_retryable());
+        assert_eq!(StoreError::of(&err), Some(StoreError::Query {}));
+        assert!(err.message().contains("MEDIUMTEXT"));
+        assert!(
+            !StoreError::of(&err)
+                .expect("declared store error")
+                .is_retryable()
+        );
     }
 
     #[test]
@@ -714,9 +693,13 @@ mod tests {
     fn read_rows_rejects_payload_over_one_mib() {
         let name = "n".repeat(MAX_ROW_PAYLOAD_BYTES);
         let err = schema::widget_record_from_columns("id".to_owned(), name).expect_err("payload");
-        assert_eq!(err.code, StoreCode::Query);
-        assert!(!err.code.is_retryable());
-        assert!(err.message.contains("exceeds the limit"));
+        assert_eq!(StoreError::of(&err), Some(StoreError::Query {}));
+        assert!(
+            !StoreError::of(&err)
+                .expect("declared store error")
+                .is_retryable()
+        );
+        assert!(err.message().contains("exceeds the limit"));
 
         let record = schema::widget_record_from_columns("abc".to_owned(), "bolt".to_owned())
             .expect("record");
@@ -744,10 +727,14 @@ mod tests {
     async fn open_rejects_a_non_mysql_url() {
         for url in ["widgets.db", "", "postgres://localhost/widgets"] {
             let err = open(&OpenConfig::mysql(url)).await.expect_err("open");
-            assert_eq!(err.code, StoreCode::Connection);
-            assert!(err.to_string().starts_with("Connection:"));
+            assert_eq!(StoreError::of(&err), Some(StoreError::Connection {}));
+            assert_eq!(err.to_string(), err.message());
             assert!(std::error::Error::source(&err).is_none());
-            assert!(!err.code.is_retryable());
+            assert!(
+                !StoreError::of(&err)
+                    .expect("declared store error")
+                    .is_retryable()
+            );
         }
     }
 
@@ -756,10 +743,14 @@ mod tests {
         let err = open(&OpenConfig::mysql("mysql://localhost:not-a-port/widgets"))
             .await
             .expect_err("open");
-        assert_eq!(err.code, StoreCode::Connection);
-        assert!(err.to_string().starts_with("Connection:"));
+        assert_eq!(StoreError::of(&err), Some(StoreError::Connection {}));
+        assert_eq!(err.to_string(), err.message());
         assert!(std::error::Error::source(&err).is_none());
-        assert!(!err.code.is_retryable());
+        assert!(
+            !StoreError::of(&err)
+                .expect("declared store error")
+                .is_retryable()
+        );
     }
 
     #[tokio::test]
@@ -769,10 +760,14 @@ mod tests {
         ))
         .await
         .expect_err("open");
-        assert_eq!(err.code, StoreCode::Connection);
-        assert!(!err.message.contains("super-secret-password"));
+        assert_eq!(StoreError::of(&err), Some(StoreError::Connection {}));
+        assert!(!err.message().contains("super-secret-password"));
         assert!(!err.to_string().contains("super-secret-password"));
-        assert!(!err.code.is_retryable());
+        assert!(
+            !StoreError::of(&err)
+                .expect("declared store error")
+                .is_retryable()
+        );
     }
 
     #[tokio::test]

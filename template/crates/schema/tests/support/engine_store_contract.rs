@@ -1,4 +1,4 @@
-use schema::{EngineStore, OpenConfig, RowRecord, StoreCode, TableName};
+use schema::{EngineStore, OpenConfig, RowRecord, StoreError, TableName};
 
 const VALID_ROW: &[u8] = br#"{"id":"abc","name":"bolt"}"#;
 
@@ -67,10 +67,10 @@ pub async fn run<S: EngineStore>(config: &OpenConfig) {
         .write_rows(&TableName::widgets(), &[good, bad])
         .await
         .expect_err("bad payload");
-    assert_eq!(error.code, StoreCode::Query);
-    assert!(error.to_string().starts_with("Query:"));
+    assert_eq!(StoreError::of(&error), Some(StoreError::Query {}));
+    assert_eq!(error.code().wire(), "STORE.QUERY");
     assert!(std::error::Error::source(&error).is_none());
-    assert!(!error.code.is_retryable());
+    assert!(!StoreError::of(&error).expect("query error").is_retryable());
     assert_eq!(
         sorted_rows(
             store
@@ -83,12 +83,12 @@ pub async fn run<S: EngineStore>(config: &OpenConfig) {
 
     let missing = TableName::new("missing").expect("table");
     let error = store.read_rows(&missing).await.expect_err("missing");
-    assert_eq!(error.code, StoreCode::NotFound);
+    assert_eq!(StoreError::of(&error), Some(StoreError::TableMissing {}));
     let error = store
         .write_rows(&missing, &[])
         .await
         .expect_err("missing write");
-    assert_eq!(error.code, StoreCode::NotFound);
+    assert_eq!(StoreError::of(&error), Some(StoreError::TableMissing {}));
 
     let too_many = vec![
         RowRecord {
@@ -101,7 +101,7 @@ pub async fn run<S: EngineStore>(config: &OpenConfig) {
         .write_rows(&TableName::widgets(), &too_many)
         .await
         .expect_err("batch");
-    assert_eq!(error.code, StoreCode::Query);
+    assert_eq!(StoreError::of(&error), Some(StoreError::Query {}));
     assert_eq!(
         sorted_rows(
             store
@@ -120,7 +120,7 @@ pub async fn run<S: EngineStore>(config: &OpenConfig) {
         .write_rows(&TableName::widgets(), &[huge])
         .await
         .expect_err("payload");
-    assert_eq!(error.code, StoreCode::Query);
+    assert_eq!(StoreError::of(&error), Some(StoreError::Query {}));
     assert_eq!(
         sorted_rows(
             store

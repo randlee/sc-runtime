@@ -2,6 +2,8 @@ sc_error::error_codes! {
     classes {
         INTERNAL = "An unexpected internal failure, including a panic caught at an adapter boundary.",
         UNAVAILABLE = "A dependency or resource is unavailable or timed out; retrying later may succeed.",
+        ARGUMENT = "An argument does not satisfy the stated input contract.",
+        IO = "A filesystem operation failed at the path in details.",
     }
     /// Failures originating in script endpoint runners (REQ-SCR-0019).
     #[non_exhaustive]
@@ -17,8 +19,10 @@ sc_error::error_codes! {
         => UNAVAILABLE, Error, "script timed out", "Shorten the script or raise its timeout.";
     CANCELLED wire "SCRIPT.CANCELLED"
         => UNAVAILABLE, Error, "script cancelled", "Run the script again if still needed.";
+    INVALID_INPUT wire "SCRIPT.INVALID_INPUT"
+        => ARGUMENT, Error, "invalid script input", "Correct the script input or configuration.";
     SOURCE(path, message) wire "SCRIPT.SOURCE"
-        => UNAVAILABLE, Error, "cannot load {path}: {message}", "Check the script path and permissions.";
+        => IO, Error, "cannot load {path}: {message}", "Check the script path and permissions.";
 }
 
 #[cfg(test)]
@@ -27,6 +31,8 @@ mod tests {
 
     #[test]
     fn script_codes_and_classes() {
+        assert_eq!(ARGUMENT, sc_error::standard::ARGUMENT);
+        assert_eq!(IO, sc_error::standard::IO);
         for (variant, code, class) in [
             (ScriptError::Script {}, "SCRIPT.FAILED", INTERNAL),
             (ScriptError::ShutDown {}, "SCRIPT.SHUT_DOWN", UNAVAILABLE),
@@ -34,12 +40,17 @@ mod tests {
             (ScriptError::Timeout {}, "SCRIPT.TIMEOUT", UNAVAILABLE),
             (ScriptError::Cancelled {}, "SCRIPT.CANCELLED", UNAVAILABLE),
             (
+                ScriptError::InvalidInput {},
+                "SCRIPT.INVALID_INPUT",
+                ARGUMENT,
+            ),
+            (
                 ScriptError::Source {
                     path: "p",
                     message: "m",
                 },
                 "SCRIPT.SOURCE",
-                UNAVAILABLE,
+                IO,
             ),
         ] {
             let error: sc_error::Error = variant.into();
@@ -49,3 +60,7 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "../../../docs/errors/catalog.rs"]
+mod catalog_docs;

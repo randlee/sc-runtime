@@ -52,9 +52,9 @@ pub fn build(app: AppObjects) -> Result<Scripts, Error> {
     let threads = python_threads(&app.config)?;
     let invoker =
         service::scripts::register_hosts(monty_invoke::MontyInvoker::new(Default::default()), &app)
-            .map_err(startup_error)?;
+            ?;
     #[cfg(feature = "python")]
-    let python = python_runner(&app, threads).map_err(startup_error)?;
+    let python = python_runner(&app, threads)?;
     Ok(Scripts::with_runners(
         sc_script::monty::MontyRunner::new(invoker),
         #[cfg(feature = "python")]
@@ -67,13 +67,6 @@ fn config_error(message: &str) -> Error {
     crate::codes::script_config()
         .with_field("cause", message)
         .with_message(message)
-}
-
-fn startup_error(error: impl std::fmt::Display) -> Error {
-    let cause = error.to_string();
-    crate::codes::script_startup()
-        .with_field("cause", cause.as_str())
-        .with_message(cause)
 }
 
 #[cfg(feature = "python")]

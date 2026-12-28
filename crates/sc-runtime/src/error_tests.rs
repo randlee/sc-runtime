@@ -1,4 +1,4 @@
-use super::{RuntimeError, TransportStep};
+use super::RuntimeError;
 use crate::codes;
 use axum::response::IntoResponse;
 use std::error::Error as _;
@@ -101,12 +101,21 @@ fn transport_sources_keep_the_original_document_even_for_empty_inputs() {
             .parse::<sc_transport::Endpoint>()
             .unwrap_err(),
     ] {
-        for (step, variant) in [
-            (TransportStep::Instance, RuntimeError::InstanceFailed {}),
-            (TransportStep::Endpoint, RuntimeError::EndpointFailed {}),
-            (TransportStep::Bind, RuntimeError::BindFailed {}),
+        for (make_error, variant) in [
+            (
+                codes::instance_failed as fn() -> sc_error::Error,
+                RuntimeError::InstanceFailed {},
+            ),
+            (
+                codes::endpoint_failed as fn() -> sc_error::Error,
+                RuntimeError::EndpointFailed {},
+            ),
+            (
+                codes::bind_failed as fn() -> sc_error::Error,
+                RuntimeError::BindFailed {},
+            ),
         ] {
-            let error = RuntimeError::from_transport(step, original.clone());
+            let error = make_error().with_source(original.clone());
             assert_eq!(RuntimeError::of(&error), Some(variant));
             let source = error
                 .source()
@@ -159,7 +168,7 @@ fn error_document_lists_the_catalog_exactly() {
 fn transport_decode_keeps_status_preview_and_original_cause() {
     let original = sc_transport::codes::response_decode(502, "bad gateway")
         .with_source(std::io::Error::other("invalid JSON"));
-    let error = RuntimeError::from_transport(TransportStep::Endpoint, original.clone());
+    let error = codes::endpoint_failed().with_source(original.clone());
     let source = error
         .source()
         .unwrap()
@@ -180,12 +189,12 @@ fn transport_decode_keeps_status_preview_and_original_cause() {
 fn transport_mapping_keeps_differences_in_fields_and_sources() {
     let original = sc_transport::codes::bind("tcp:127.0.0.1:9")
         .with_source(std::io::Error::other("bind refused"));
-    let baseline = RuntimeError::from_transport(TransportStep::Bind, original.clone());
+    let baseline = codes::bind_failed().with_source(original.clone());
     for changed in [
         original.clone().with_field("extra", "different"),
         original.with_source(std::io::Error::other("different source")),
     ] {
-        let mapped = RuntimeError::from_transport(TransportStep::Bind, changed);
+        let mapped = codes::bind_failed().with_source(changed);
         assert_eq!(RuntimeError::of(&mapped), RuntimeError::of(&baseline));
         assert_ne!(mapped.to_json(), baseline.to_json());
     }

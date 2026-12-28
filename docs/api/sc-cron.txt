@@ -5,8 +5,8 @@ pub sc_cron::codes::CronError::InvalidCron
 pub sc_cron::codes::CronError::InvalidCron::expression: &'a str
 pub sc_cron::codes::CronError::LimitReached
 pub sc_cron::codes::CronError::LimitReached::limit: u64
-pub sc_cron::codes::CronError::NotFound
-pub sc_cron::codes::CronError::NotFound::id: i64
+pub sc_cron::codes::CronError::ScheduleNotFound
+pub sc_cron::codes::CronError::ScheduleNotFound::id: i64
 impl<'a> sc_cron::codes::CronError<'a>
 pub const fn sc_cron::codes::CronError<'a>::code(&self) -> sc_error::row::Code
 pub fn sc_cron::codes::CronError<'a>::of(&'a sc_error::error::Error) -> core::option::Option<Self>
@@ -16,24 +16,24 @@ impl<'a> core::error::Error for sc_cron::codes::CronError<'a>
 impl<'a> core::fmt::Display for sc_cron::codes::CronError<'a>
 pub fn sc_cron::codes::CronError<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub const sc_cron::codes::ALL: &[sc_error::row::Code]
+pub const sc_cron::codes::ARGUMENT: sc_error::row::Class
 pub const sc_cron::codes::CATALOG: sc_error::macros::Catalog
 pub const sc_cron::codes::CLASSES: &[sc_error::row::Class]
 pub const sc_cron::codes::CONFLICT: sc_error::row::Class
 pub const sc_cron::codes::INVALID_CRON: sc_error::row::Code
-pub const sc_cron::codes::INVALID_INPUT: sc_error::row::Class
 pub const sc_cron::codes::LIMIT_REACHED: sc_error::row::Code
-pub const sc_cron::codes::NOT_FOUND: sc_error::row::Code
-pub const sc_cron::codes::SCHEDULE_MISSING: sc_error::row::Class
+pub const sc_cron::codes::NOT_FOUND: sc_error::row::Class
+pub const sc_cron::codes::SCHEDULE_NOT_FOUND: sc_error::row::Code
 pub fn sc_cron::codes::invalid_cron(impl core::fmt::Display) -> sc_error::error::Error
 pub fn sc_cron::codes::limit_reached(u64) -> sc_error::error::Error
-pub fn sc_cron::codes::not_found(i64) -> sc_error::error::Error
+pub fn sc_cron::codes::schedule_not_found(i64) -> sc_error::error::Error
 pub enum sc_cron::CronError<'a>
 pub sc_cron::CronError::InvalidCron
 pub sc_cron::CronError::InvalidCron::expression: &'a str
 pub sc_cron::CronError::LimitReached
 pub sc_cron::CronError::LimitReached::limit: u64
-pub sc_cron::CronError::NotFound
-pub sc_cron::CronError::NotFound::id: i64
+pub sc_cron::CronError::ScheduleNotFound
+pub sc_cron::CronError::ScheduleNotFound::id: i64
 impl<'a> sc_cron::codes::CronError<'a>
 pub const fn sc_cron::codes::CronError<'a>::code(&self) -> sc_error::row::Code
 pub fn sc_cron::codes::CronError<'a>::of(&'a sc_error::error::Error) -> core::option::Option<Self>

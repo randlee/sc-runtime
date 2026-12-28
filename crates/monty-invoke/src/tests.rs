@@ -464,15 +464,23 @@ async fn minv_0004_waiting_before_engine_entry_does_not_restart_deadline() {
     assert_eq!(result, json!([{}]));
     assert_eq!(*observed.lock().unwrap(), Some(deadline));
 }
-#[test]
-fn host_panics_are_failed_runs_and_messages_are_bounded() {
+#[tokio::test]
+async fn host_panics_are_failed_runs_and_messages_are_bounded() {
     let invoker = MontyInvoker::new(ResourceLimits::default())
         .with_host_fn(
             "panic_here",
             Arc::new(|_, _| panic!("{}", "界".repeat(4000))),
         )
         .unwrap();
-    let error = call(&invoker, "[panic_here(input)]", json!({})).unwrap_err();
+    let error = invoker
+        .invoke(
+            &job("[panic_here(input)]"),
+            &json!({}),
+            &Env::new(),
+            CancellationToken::new(),
+        )
+        .await
+        .unwrap_err();
     assert_eq!(error.kind(), ErrorKind::Panicked);
     assert!(
         error
@@ -480,6 +488,77 @@ fn host_panics_are_failed_runs_and_messages_are_bounded() {
             .starts_with("script panicked: runtime panic:")
     );
     assert!(error.message().len() <= 4096);
+}
+
+#[tokio::test]
+async fn public_invocation_boundaries_bound_host_errors_and_keep_context() {
+    let invoker = MontyInvoker::new(ResourceLimits::default())
+        .with_host_fn(
+            "fail",
+            Arc::new(|_, _| {
+                Err(Error::internal("界".repeat(2000))
+                    .with_field("context", "retained")
+                    .with_hint("retry")
+                    .with_source(std::io::Error::other("source retained")))
+            }),
+        )
+        .unwrap();
+    let schedule = job("[fail(input)]");
+    let input = json!({});
+    let env = Env::new();
+    let original = Error::internal("界".repeat(2000)).message().into_owned();
+    let expected = &original[..original.floor_char_boundary(4096)];
+    for error in [
+        invoker
+            .invoke(&schedule, &input, &env, CancellationToken::new())
+            .await
+            .unwrap_err(),
+        invoker
+            .invoke_value(&schedule, &input, &env, CancellationToken::new())
+            .await
+            .unwrap_err(),
+    ] {
+        assert_eq!(error.code(), sc_error::standard::ERR_INTERNAL);
+        assert_eq!(error.message(), expected);
+        let fields = error.fields();
+        assert!(
+            fields.details.iter().any(
+                |(key, value)| *key == "context" && *value == sc_error::Field::from("retained")
+            )
+        );
+        assert!(fields.hints.iter().any(|hint| hint == "retry"));
+        assert_eq!(
+            std::error::Error::source(&error).unwrap().to_string(),
+            "source retained"
+        );
+    }
+    let asynchronous = MontyInvoker::new(ResourceLimits::default())
+        .with_async_host_fn("fail", |_, _| {
+            Box::pin(async {
+                Err(Error::internal("界".repeat(2000)).with_field("context", "async"))
+            })
+        })
+        .unwrap();
+    let error = asynchronous
+        .invoke_value(&schedule, &input, &env, CancellationToken::new())
+        .await
+        .unwrap_err();
+    assert!(error.message().len() <= 4096);
+    assert!(
+        error
+            .fields()
+            .details
+            .iter()
+            .any(|(key, value)| *key == "context" && *value == sc_error::Field::from("async"))
+    );
+    assert!(
+        invoker
+            .validate(&json!({"source": null}))
+            .unwrap_err()
+            .message()
+            .len()
+            <= 4096
+    );
 }
 #[test]
 fn explicit_environment_and_json_integer_boundaries_are_preserved() {

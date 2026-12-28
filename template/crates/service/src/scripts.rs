@@ -111,15 +111,11 @@ pub fn register_hosts(invoker: MontyInvoker, app: &AppObjects) -> Result<MontyIn
     Ok(invoker)
 }
 
-pub(super) fn host_error(error: impl std::fmt::Display) -> Error {
-    codes::panicked(error.to_string())
-}
-
 fn log_message(logger: &SharedCanonicalLog, message: &Value) -> Result<Value, Error> {
     let message = message
         .as_str()
         .ok_or_else(|| codes::invalid_spec("log requires a string argument"))?;
-    log(logger, message).map_err(host_error)?;
+    log(logger, message)?;
     Ok(Value::Null)
 }
 

@@ -54,10 +54,8 @@ pub fn store_targets(config: &AppConfig, app: &AppName) -> Result<StoreTargets, 
 /// Returns the daemon stores error when the file cannot be opened.
 pub async fn open_stores(
     targets: StoreTargets,
-) -> Result<service::Stores, sc_runtime::RuntimeError> {
-    service::Stores::open(targets.path)
-        .await
-        .map_err(map_store_open)
+) -> Result<service::Stores, sc_error::Error> {
+    service::Stores::open(targets.path).await
 }
 
 #[cfg(feature = "scripts")]

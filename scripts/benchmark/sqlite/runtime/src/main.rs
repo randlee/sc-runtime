@@ -47,9 +47,6 @@ impl StorageRow for Row {
 }
 fn row_error(message: &str) -> StorageError {
     sc_storage::codes::schema_mismatch(message)
-        .with_message(format!(
-            "BENCH.ROW: {message}. Check the benchmark row schema."
-        ))
         .with_hint("Check the benchmark row schema.")
         .with_field("adapter_code", "BENCH.ROW")
 }
@@ -102,4 +99,14 @@ impl Store for Database {
 #[tokio::main]
 async fn main() -> Result<(), Error> {
     workload::entry::<Database>().await
+}
+
+#[test]
+fn malformed_row_keeps_adapter_code_and_hint_separate_from_message() {
+    let error = Row::decode(vec![]).err().expect("empty row");
+    assert_eq!(error.code(), sc_storage::codes::SCHEMA_MISMATCH);
+    assert_eq!(error.message(), "schema mismatch: benchmark row width");
+    let doc: serde_json::Value = serde_json::from_str(&error.to_json()).expect("error document");
+    assert_eq!(doc["details"]["adapter_code"], "BENCH.ROW");
+    assert_eq!(doc["hints"][0], "Check the benchmark row schema.");
 }

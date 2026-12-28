@@ -88,6 +88,58 @@ impl sc_command::observability::CanonicalLog for ChannelLog {
 }
 
 #[tokio::test]
+async fn scheduled_run_failure_emits_one_event_after_its_task_is_joined() {
+    guard(async {
+        for (fail_env, code) in [(false, "INVOKE.EXITED"), (true, "INVOKE.INVALID_SPEC")] {
+            let mut r = rig();
+            r.app.fail_env.store(fail_env, Ordering::SeqCst);
+            let (events, mut logged) = mpsc::unbounded_channel();
+            let log = Arc::new(ChannelLog {
+                service: sc_observability_types::ServiceName::new("scheduler-failure").unwrap(),
+                events,
+            });
+            let cron = memory(&r).with_log(log, LogLevel::All);
+            let id = cron.add(new("failure", "fail")).await.unwrap();
+            r.clock.advance(60);
+            let cancel = CancellationToken::new();
+            let mut tasks = JoinSet::new();
+            let mut completed = None;
+            // Drive the scheduler until it consumes the completed task. Receiving the
+            // run event alone would not prove that the join arm emitted no extra event.
+            std::future::poll_fn(|cx| {
+                {
+                    let mut runner = std::pin::pin!(cron.run_loop(&cancel, &cancel, &mut tasks));
+                    assert!(std::future::Future::poll(runner.as_mut(), cx).is_pending());
+                }
+                if completed.is_none() {
+                    completed = r.results.try_recv().ok();
+                }
+                if completed.is_some() && tasks.is_empty() {
+                    std::task::Poll::Ready(())
+                } else {
+                    std::task::Poll::Pending
+                }
+            })
+            .await;
+            let (seen, result) = completed.unwrap();
+            assert_eq!(seen, id.0);
+            assert_eq!(result.unwrap_err().code().wire(), code);
+            let event = logged.try_recv().unwrap();
+            assert_eq!(event.level, sc_observability_types::Level::Error);
+            assert_eq!(event.fields["schedule_id"], id.0);
+            assert_eq!(event.fields["outcome_kind"], code);
+            assert!(event.fields.contains_key("error"));
+            assert!(matches!(
+                logged.try_recv(),
+                Err(mpsc::error::TryRecvError::Empty)
+            ));
+            assert!(cron.list().await.unwrap()[0].last_error.is_some());
+        }
+    })
+    .await;
+}
+
+#[tokio::test]
 async fn scheduler_logs_completion_write_and_join_failures_and_keeps_running() {
     guard(async {
         for spec in ["release", "panic"] {

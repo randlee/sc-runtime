@@ -32,7 +32,7 @@ async fn main() -> ExitCode {
     match {{project-name | replace: "-", "_"}}_daemon::composition::start(args.endpoint, shutdown, report_bound).await {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
-            eprintln!("{error}");
+            eprintln!("{}", api_types::agent_line(error.code().wire(), &error, error.code().hint()));
             ExitCode::from(1)
         }
     }
@@ -116,16 +116,9 @@ mod tests {
         )
         .await
         .expect_err("endpoint rejected");
-        assert_eq!(error.code, "RUNTIME.ENDPOINT_FAILED");
-        assert_eq!(
-            error.cause,
-            "the endpoint could not be resolved: TRANSPORT.INVALID_ENDPOINT: invalid-endpoint: endpoint must start with uds: or tcp:"
-        );
-        assert_eq!(error.recovery, "Use uds:<path> or tcp:<socket-addr>.");
-        assert_eq!(
-            error.to_string(),
-            "RUNTIME.ENDPOINT_FAILED the endpoint could not be resolved: TRANSPORT.INVALID_ENDPOINT: invalid-endpoint: endpoint must start with uds: or tcp: — Use uds:<path> or tcp:<socket-addr>."
-        );
+        assert_eq!(error.code().wire(), "RUNTIME.ENDPOINT_FAILED");
+        assert!(error.to_json().contains("invalid-endpoint"));
+        assert_eq!(error.code().hint(), "Inspect the transport error source and correct the endpoint configuration.");
         assert!(
             !root.path().join("invalid-endpoint-application.db").exists(),
             "endpoint failure must not open the database"
@@ -176,16 +169,9 @@ mod tests {
         )
         .await
         .expect_err("lock held");
-        assert_eq!(error.code, "RUNTIME.LOCK_HELD");
-        assert_eq!(error.cause, "a daemon already holds the instance lock");
-        assert_eq!(
-            error.recovery,
-            "stop the other daemon for this instance root, or choose a different instance root"
-        );
-        assert_eq!(
-            error.to_string(),
-            "RUNTIME.LOCK_HELD a daemon already holds the instance lock — stop the other daemon for this instance root, or choose a different instance root"
-        );
+        assert_eq!(error.code().wire(), "RUNTIME.LOCK_HELD");
+        assert_eq!(error.message(), "a daemon already holds the instance lock");
+        assert_eq!(error.code().hint(), "stop the other daemon for this instance root, or choose a different instance root");
         assert!(
             !root.join("losing-invocation-application.db").exists(),
             "losing invocation must not open its database"
