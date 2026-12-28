@@ -132,3 +132,112 @@ Option (b): `npm pack` packages/sc-error-ts at randlee/sc-error rev 02d2d76 (the
 ## D77 — REQ-CMD-0009 hints: call-site hints, then the row hint (finding .41)
 
 sc-error-macros accepts exactly one literal hint per error_codes! row. sc-error (src/error.rs:361-368, documented :212, tested tests/envelope.rs:54) orders a document's hints as each `with_hint` hint in call order, then the row hint last. REQ-CMD-0009's MUST and AC follow sc-error. AC: code declared with row hint `retry`, failure built with `.with_hint("run my-app daemon start")`, envelope serialised, `error.hints` equals ["run my-app daemon start", "retry"]. (Corrected the same day: the first wording had the order reversed.)
+
+## D78 — sc-error release target moves to 0.2.2 (run-phase-m.60)
+
+sc-command uses `sc_error::ERROR_SCHEMA` (REQ-SER-0001, added at sc-error da4f07e), which published 0.2.1 lacks. Adding a public constant is backward compatible, so the release is 0.2.2, not 0.3.0. The whole randlee/sc-error workspace (sc-error-macros, sc-error, sc-error-http, sc-error-cli, sc-error-py) and `@synaptic-canvas/sc-error` move to 0.2.2 in lockstep (D64/D65 workspace version and `[workspace.dependencies] sc-error = { path, version = "0.2.2" }`). sc-runtime's `sc-error` requirement becomes `>=0.2.2` for every published crate (REQ-RUN-0708), and each extension requirement is `0.2.2`. Supersedes the 0.2.1 target of D62/D65.
+- D70/.27: the `[patch.crates-io]` override stays until all of sc-error, -py, -http, -cli 0.2.2 are on crates.io; its rev follows the wave's sc-error head.
+- D75/.32: the vendored tarball is replaced by `@synaptic-canvas/sc-error` 0.2.2 from npm.
+- Publish order (Rand): 1 sc-error-macros 0.2.2, 2 sc-error 0.2.2, 3 sc-error-http 0.2.2, 4 sc-error-cli 0.2.2, 5 sc-error-py 0.2.2 (crates.io), 6 @synaptic-canvas/sc-error 0.2.2 (npm); then the sc-runtime release (.27 and .32 land first).
+
+## D79 — atm-core (fenix) review of sc-error wave/phase-m-1 @ 34cb5b3
+
+1. sc-error-py `pyo3 = "0.30.1"` stays: in Cargo that is `^0.30.1`, which already accepts every 0.30.x. A `>=0.30` floor would admit 0.31, a breaking pyo3 minor, and pyo3-ffi links one Python per graph. atm-core's block is its own 0.29 → 0.30 move (its phase bx).
+2. No caller default status in sc-error-http now; unmapped class stays 500. atm-core maps every class (non-blocking). Revisit if a second consumer needs it.
+3. Class-only mapping stays (REQ-SEH-0002, REQ-SEC-0002); per-code overrides only on a concrete case.
+4. No serde/Eq on `sc_error::Error`: deliberate (sc-error design; wire form is ErrorDocument in sc-error-http).
+5. Accepted: sc-error CI builds sc-error-py once with pyo3 `abi3-py311` to prove abi3 works (bead filed, wave 2).
+6. D67 helpers (IntoPyReturn, assert_sc_error, REQ-SEP-0005) remain open for atm-core to contribute after .6; not in 0.2.2.
+
+## D80 — Shared-library requests from atm-core (fenix follow-up; Rand asked for them)
+
+Accepted for sc-error 0.2.2 (wave 2, before the D78 publish), each as a record and a bead:
+- REQ-SER-0002: `Error::is(code)` (true when the error's code equals the given generated code) and `Error::class_is(class)`. No PartialEq on Error (unchanged).
+- REQ-SER-0003: optional `serde` cargo feature on sc-error: `Serialize for Error` writes exactly the sc-error/1 document `to_json` writes. Deserialize is declined: an Error holds static codes that cannot be rebuilt from text; consumers that read documents use sc-error-http's `ErrorDocument`.
+- REQ-SEH-0007: the class→status table takes a caller default status for unmapped classes; without one it stays 500 (D79 item 2 reversed on Rand's request).
+- REQ-SEC-0005: sc-error-cli helper that renders the error (text or --json, as `report`) and returns `std::process::ExitCode` from the class→exit table.
+Unchanged from D79: pyo3 stays `0.30.1` (caret already admits 0.30.x); class-only mapping; abi3 CI build is run-phase-m.62.
+
+## D81 — fenix review of D80 APIs (run-phase-m.73)
+
+fenix@atm-dev reviewed sc-error wave/phase-m-2 @ f491c54: no blocking gaps for atm-core. Rulings on the non-blocking notes:
+1. Serialize goes through `serde_json::Value`, so keys come out sorted and f64 details can drift; REQ-SER-0003 says it writes exactly what `to_json` writes, so this is a defect. Fix before the 0.2.2 publish: serialize in `to_json` order with float round-trip (enable `preserve_order` and `float_roundtrip` on the optional serde_json, or serialize from the fields), and test byte equality with `to_json`, including a non-integer f64 detail.
+2. Same bead adds a test with Error as a field of a `#[derive(Serialize)]` struct.
+3. `report_exit` writing stderr is as specified; consumers that render themselves use `exit_code` + `ExitCode::from`. No change.
+
+## D82 — sc-error-py serde_json requirement is caret "1" (run-phase-m.77 F3)
+
+REQ-SEP-0001 said `serde_json` `>=1`, which admits an untested serde_json 2. The hexide finding (F3) is right: declare `serde_json = "1"` (caret, major-capped), as pyo3 stays caret under D79. REQ-SEP-0001 is amended to the requirement `1` (`^1`). F4 (private Rust fields, Python getters kept) needs no record change.
+
+## D83 — wave-2 record findings (.84 F1, .85 F3/F4)
+
+1. .85 F3 (REQ-SET-0001 at 0.2.1): already amended to 0.2.2 under D78 (61838ab, PR #560); sc-error copy synced in randlee/sc-error#7. No new work.
+2. .85 F4: `docs/framework-charter.md` "Actionable errors" row names the removed `OpError` and transport `ErrorCode`. Updated to `sc_error::Error` codes declared with `error_codes!` and the sc-error/1 document (charter is not a REQ/NFR/ADR record).
+3. .84 F1: `sc_runtime::codes` stays public: consumers need its code constants to match errors with `Error::is` (REQ-SER-0002). The facade record (docs/sc-runtime/requirements.md, success criterion 2 and the public-surface table) is amended to list `codes` as the generated code-constant module.
+
+## D84 — sc-cron codes and outcome kind (.86 F4/F5)
+
+1. F4: sc-cron's `INVALID_INPUT` class duplicates sc-error's standard `ARGUMENT`; redeclare `ARGUMENT` (same wire name, so it equals the standard class) instead. `SCHEDULE_MISSING` and `CONFLICT` stay crate classes. REQ-CRON-0005 gains the wire-code table: CRON.INVALID_CRON → ARGUMENT, CRON.NOT_FOUND → SCHEDULE_MISSING, CRON.LIMIT_REACHED → CONFLICT, with their hints.
+2. F5: REQ-CRON-0110 requires the "outcome kind" in each All-level event but does not fix its spelling. Approved: log `error.code().wire()` for every error and delete the hand-written variant table.
+
+## D85 — sc-runtime-ui re-exports ScError (.85 F5)
+
+`Envelope`'s failure carries `ScError`, so sc-runtime-ui keeps the type-only re-export `export type { ScError }`: a UI consumer needs no second import to name its envelope's error. REQ-UI-0002 is amended to state it. The OpError→ScError rename goes in the phase-m upgrade notes (required by docs/requirements.md:3073) as part of .85's code fix; no record change for that.
+
+## D86 — sc-runtime-desktop public codes (.87 F2)
+
+Same rule as D83 item 3: `sc_runtime_desktop::codes` stays public so consumers can match `DESKTOP.*` errors with `Error::is`; the root re-export `pub use codes::DesktopError` is dropped (no consumer). The two statements go in a new record REQ-DSK-0007 (REQ-DSK-0002 is at the four-statement limit); REQ-DSK-0002 only links to it.
+
+## D87 — sc-script codes (.88 F1/F2/F3/F4/F8), with hex-arch-1
+
+1. F2: the Monty runner's own timeout and cancel paths (before and around the invocation) return `monty_invoke::codes::TIMED_OUT` / `CANCELLED`, so one Monty condition has one code. SCRIPT.TIMEOUT and SCRIPT.CANCELLED are Python-runner codes only.
+2. F1: REQ-SCR-0019 gains rows for SCRIPT.CANCELLED (Python call cancelled, UNAVAILABLE) and SCRIPT.SOURCE (script file cannot be loaded, both runners).
+3. F4: SCRIPT.SOURCE takes sc-error's standard class `IO` (redeclared), not UNAVAILABLE.
+4. F3: a new code SCRIPT.INVALID_INPUT, standard class `ARGUMENT`, for caller and configuration errors: input not a JSON object, endpoint of the wrong kind, thread count over the limit. SCRIPT.FAILED (INTERNAL) keeps the script's own failures: exception raised, non-JSON output, NUL byte in source, thread spawn failure; its "used when" is widened to say so.
+5. F8: REQ-SCR-0014 states that a Monty call in flight when `shutdown()` is called ends with INVOKE.CANCELLED, and calls made after it with SCRIPT.SHUT_DOWN. README says the same.
+
+## D88 — sc-command status table maps ARGUMENT to 400 (.86, run-lead approved scope)
+
+D84 moves sc-cron to the standard `ARGUMENT` class (and D87 adds SCRIPT.INVALID_INPUT with `ARGUMENT`), so without a row those errors would get 500 over HTTP. The sc-command class-to-status table gains `ARGUMENT` → 400; `INVALID_INPUT` → 400 stays for crates that still declare it. REQ-CMD-0022 is amended to six entries.
+
+## D89 — CRON.NOT_FOUND uses class NOT_FOUND (amends D84; overrides hex-arch-1's SCHEDULE_MISSING → 404 row)
+
+sc-command's status table must not name one crate's private classes. sc-cron declares `NOT_FOUND = ...` (same wire name as sc-command's table entry, so it maps to 404) in place of `SCHEDULE_MISSING`; `CONFLICT` already matches the table (409). REQ-CRON-0005's table changes CRON.NOT_FOUND's class to NOT_FOUND; REQ-CMD-0022 stays at six entries, with no SCHEDULE_MISSING row.
+
+D89 amendment (run-phase-m.91): `error_codes!` forbids a class and a code with the same identifier. The sc-cron code is renamed `SCHEDULE_NOT_FOUND(id: i64) wire "CRON.NOT_FOUND"` (Rust items `codes::SCHEDULE_NOT_FOUND`, `codes::schedule_not_found`, `CronError::ScheduleNotFound`); the wire code `CRON.NOT_FOUND` is unchanged, and the class stays `NOT_FOUND`. sc-cron's codes module is new in phase m and unpublished, so no released API breaks. REQ-CRON-0005 names the Rust identifier only if it already does.
+
+## D90 — template store errors (.94 F3/F4/F5/F8)
+
+1. F3: the code follows D55: the rows are `RowNotFound`, `StoreConflict` and `Membership` (wire codes unchanged). No record change.
+2. F4: store operations propagate sc-storage's `STO.*` errors unchanged (classify with `sc_storage::StorageError::of`, or by class with `Error::class_is`). `StoreUnavailable` / `STORE.UNAVAILABLE` and `StoreError::is_retryable` are deleted. REQ-RUN-0308 and ADR-RUN-0301 point 2 are amended to say so and drop `StoreUnavailable` from the code list.
+3. F5: connect and migrate errors carry the driver's text with URL credentials redacted and attach no source, because the driver error can contain the connection URL. REQ-RUN-0308 and ADR-RUN-0301 replace "the driver error is the source" with this.
+4. F8: ADR-RUN-0307 (docs/architecture.md:2717) names `StoreError` (declared with `sc_error::error_codes!`) in place of `StoreCode`.
+
+## D91 — sc-error serde Serialize is a plain map; decision links (arch-comp review via hex-arch-1)
+
+1. The RawValue-based Serialize fails inside internally tagged enums and leaks a private key under `#[serde(flatten)]` and in non-JSON formats (TOML). `Serialize for Error` writes a plain map with `to_json`'s keys, order and values (hex-arch-1's fix). REQ-SER-0003's first statement tightens from value equality to byte equality (`serde_json::to_string(&e) == e.to_json()`, per D81), and its criteria add: Error as a `#[derive(Serialize)]` field, under `#[serde(flatten)]`, inside an internally tagged enum, and serialized to TOML with no key outside the sc-error/1 document.
+2. The sc-error records link this file by full URL (sc-runtime develop), since the copies in randlee/sc-error cannot resolve the relative path. Decisions stay in one place (sc-runtime); they are not copied.
+
+## D92 — sc-error canonical JSON spelling, depth limit, CLI helpers (arch-comp review 2, .103)
+
+1. One canonical spelling: serde_json's (ryu floats, serde_json string escapes). `Error::to_json`, `ErrorDocument::to_json`, sc-error-http's `json_text` and `Serialize for Error` all produce it, so D91's byte equality holds. Amends D49: the private Formatter's `{:?}` float spelling (and any escape that differs from serde_json's) is dropped. Wire bytes change only in those cases; the sc-error/1 wire is new in phase m and unpublished at 0.2.2.
+2. One nesting-depth limit of 128 for `details` and `cause`, serde_json's default: `validate_document` and the `ErrorDocument` parse (and sc-error-py `from_json`) both reject a deeper document with the same error. REQ-SEH-0005's round trip is limited to documents sc-error writes within that limit; numbers beyond f64 precision and unknown top-level keys are outside it.
+3. `exit_code_for_class` and `write_text_parts` stay public; REQ-SEC-0002 and REQ-SEC-0003 name them, with the generated CLI of REQ-RUN-0709 as their user (hex-arch-1's .78 F3 ruling).
+4. Test gaps (arch-comp items 2, 4, 6: deep-error serialize case, nested-details round-trip test, ScError type-import test) are code work on the .103 fix, not record changes.
+
+D92 addendum (.103, runs): serde_json does NOT become a default sc-error dependency: it pulls in serde, which REQ-SER-0003 forbids with the feature off. The core writer gets the canonical spelling without it: floats through `ryu` (the formatter serde_json itself uses; no dependencies), non-finite floats as serde_json writes them, and a hand-written string escaper matching serde_json (`\"`, `\\`, `\b`, `\f`, `\n`, `\r`, `\t`, other controls below U+0020 as lowercase `\u00xx`). The writer is shared by `to_json` with and without the feature, so the spelling never depends on cfg. A test compares the core writer's output with serde_json's for the same values (floats incl. exponents, escapes) under `--features serde`. `Serialize for Error` stays feature-gated as a normal SerializeMap. No record change: no record limits core to zero dependencies.
+
+D92 addendum 2 (.103, runs): serde_json 1.0.157 formats floats with `zmij`, not `ryu` (`1e20` → `1e+20` vs ryu's `1e20`). The core writer uses `zmij` (no dependencies) in place of `ryu`, as a normal dependency with a caret requirement on the version serde_json resolves to. The `--features serde` comparison test against serde_json stays the guard: if serde_json changes formatter, that test fails rather than the wire drifting silently.
+
+## D93 — sc-error ADR-0001 wins: no new default dependency, value equality (withdraws D91 byte equality, D92 item 1 and both addenda)
+
+sc-error ADR-0001 section 1 (accepted by Rand) says the default build depends only on `sc-error-macros`, and sc-error writes its JSON itself. D92's claim that no record limits core dependencies was wrong. So:
+1. No `zmij`/`ryu`; `to_json`, `ErrorDocument::to_json` and `json_text` keep the 0.2.1 spelling (D49 stands). No published wire bytes change, so no changelog line is needed for spelling.
+2. REQ-SER-0003 returns to value equality: `serde_json::to_value(&error)` equals the value parsed from `to_json()`. The plain-map `Serialize` and its tests stay (derive field, flatten, internally tagged enum, 130-level nesting, TOML with no private key; a null detail makes TOML fail, as TOML has no null, which the rustdoc names).
+3. REQ-SER-0003 states the real manifest: the `serde` feature enables the optional `serde` dependency only; `serde_json` is a dev-dependency.
+4. D92 items 2-4 (depth limit 128, CLI helpers named, test gaps) stand.
+5. For the owner: ADR-0001 section 1 still describes `Serialize` as passing on `to_json`'s text, with the flatten/tagged/depth "known gap"; the plain map closes that gap. Updating the ADR text is Rand's.
+
+D92 item 2 note (.105, runs): sc-error-http may enable serde_json's `unbounded_depth` feature, used only to call `disable_recursion_limit` after an iterative preflight has checked every fragment to depth ≤128 (one private constant; Python delegates to sc-error-http). No record lists sc-error-http's serde_json features, so no record change.
+
+D93 approved by Rand (2026-12-28): no new default dependency in sc-error, value equality for Serialize, 0.2.1 spelling kept. arch-comp's hold on publishing 0.2.2 pending this answer is released.

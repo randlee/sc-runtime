@@ -89,7 +89,7 @@ One port and three adapters let the same screens run unchanged as a browser page
 ## REQ-UI-0002: The client's wire types come from the sc-command schema and sc-error-ts
 
 **Status:** Proposed
-**Version:** 1.0.1
+**Version:** 1.1.0
 
 ### Requirement Statement
 
@@ -97,10 +97,11 @@ One port and three adapters let the same screens run unchanged as a browser page
 
 - The TypeScript type `Envelope` MUST be generated from the sc-command schema, not written by hand.
 - The `error` of a failure `Envelope` MUST have the type `ScError` imported from sc-error-ts.
+- `packages/sc-runtime-ui/src/index.ts` MUST re-export `ScError` from sc-error-ts with `export type`.
 
 ### Rationale
 
-Generated envelope types cannot drift from the daemon's `Envelope` (ANC-019). Failed operations are typed with sc-error-ts's `ScError` (REQ-SET-0002), because the CLI, HTTP and MCP return the sc-error/1 document in place of the `OpError` wire form and the npm UI package moves in the same phase (phase-m ANC-003, ANC-008). Split from REQ-UI-0001, 2026-12-27. Amended 2026-12-27 (decision D17): the generated envelope file's structurally equal schema type is allowed.
+Generated envelope types cannot drift from the daemon's `Envelope` (ANC-019). Failed operations are typed with sc-error-ts's `ScError` (REQ-SET-0002), because the CLI, HTTP and MCP return the sc-error/1 document in place of the `OpError` wire form and the npm UI package moves in the same phase (phase-m ANC-003, ANC-008). Split from REQ-UI-0001, 2026-12-27. Amended 2026-12-27 (decision D17): the generated envelope file's structurally equal schema type is allowed. Re-exporting `ScError` from the package entry lets a consumer name its envelope's error without a second import of sc-error-ts; a type-only export adds no runtime value. Amended 2026-12-27 (decision D85): added the `ScError` type re-export.
 
 ### Success Criteria
 
@@ -108,6 +109,7 @@ Generated envelope types cannot drift from the daemon's `Envelope` (ANC-019). Fa
 
 - [ ] `npm run check:generated` regenerates `src/generated/envelope.ts` from the committed sc-command schema document into a temporary file and fails when it differs from the committed file.
 - [ ] A `tsc --noEmit` type test assigns the `error` of a failure `Envelope` to a variable of sc-error-ts's `ScError` and passes, and `src` declares no error type of its own outside `src/generated/envelope.ts`; that generated file may contain a schema type structurally equal to `ScError` (decision D17).
+- [ ] A `tsc --noEmit` type test imports `ScError` from `@synaptic-canvas/runtime-ui`, assigns a value of it to sc-error-ts's `ScError` and a value of sc-error-ts's `ScError` to it, and passes; `packages/sc-runtime-ui/src/index.ts` contains `export type { ScError }` from sc-error-ts (decision D85).
 
 ### Dependencies
 
