@@ -65,7 +65,7 @@ impl Scripts {
             ScriptKind::Monty => self.monty.call(&endpoint, input, cancel).await,
             #[cfg(feature = "python")]
             ScriptKind::Python => {
-                let objects = python::objects(&self.app)?;
+                let objects = python::objects(&self.app).map_err(script_error)?;
                 self.python.call(&endpoint, input, objects, cancel).await
             }
             #[cfg(not(feature = "python"))]
