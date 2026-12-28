@@ -209,9 +209,6 @@ fn a_non_utf8_path_is_reported_unchanged() {
         ConfigError::of(&error),
         Some(ConfigError::Deserialize { .. })
     ));
-    let files: Vec<std::path::PathBuf> = support::detail_list(&error, "files")
-        .into_iter()
-        .map(Into::into)
-        .collect();
-    assert_eq!(files, vec![path]);
+    let files = support::detail_list(&error, "files");
+    assert_eq!(files, vec![path.to_string_lossy().into_owned()]);
 }
