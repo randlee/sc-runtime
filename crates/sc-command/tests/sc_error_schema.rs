@@ -19,13 +19,13 @@ fn nested_document() -> Value {
         .with_field("context", "detail")
         .with_source(inner)
         .with_hint("retry");
-    let doc = ErrorDocument::from(&outer);
+    let doc = serde_json::to_value(ErrorDocument::from(&outer)).unwrap();
     assert_eq!(
-        doc.cause[0]["schema"], "sc-error/1",
+        doc["cause"][0]["schema"], "sc-error/1",
         "nested error is a full document"
     );
-    assert_eq!(doc.cause[0]["cause"][0]["kind"], "Other", "io cause");
-    serde_json::to_value(doc).unwrap()
+    assert_eq!(doc["cause"][0]["cause"][0]["kind"], "Other", "io cause");
+    doc
 }
 
 fn failure(error: Value) -> Value {
