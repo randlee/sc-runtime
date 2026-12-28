@@ -735,7 +735,7 @@ async fn log_levels_emit_each_run_output_and_original_error_without_persisting_l
         let events = log.events();
         assert_eq!(events.len(), 1);
         assert_eq!(events[0].level, sc_observability_types::Level::Error);
-        assert_eq!(events[0].fields["outcome_kind"], "Exited { code: Some(3) }");
+        assert_eq!(events[0].fields["outcome_kind"], "INVOKE.EXITED");
         assert_eq!(
             events[0].fields["error"],
             serde_json::from_str::<serde_json::Value>(&error.to_json()).unwrap()

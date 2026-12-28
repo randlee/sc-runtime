@@ -16,11 +16,11 @@ impl<'a> core::error::Error for sc_cron::codes::CronError<'a>
 impl<'a> core::fmt::Display for sc_cron::codes::CronError<'a>
 pub fn sc_cron::codes::CronError<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub const sc_cron::codes::ALL: &[sc_error::row::Code]
+pub const sc_cron::codes::ARGUMENT: sc_error::row::Class
 pub const sc_cron::codes::CATALOG: sc_error::macros::Catalog
 pub const sc_cron::codes::CLASSES: &[sc_error::row::Class]
 pub const sc_cron::codes::CONFLICT: sc_error::row::Class
 pub const sc_cron::codes::INVALID_CRON: sc_error::row::Code
-pub const sc_cron::codes::INVALID_INPUT: sc_error::row::Class
 pub const sc_cron::codes::LIMIT_REACHED: sc_error::row::Code
 pub const sc_cron::codes::NOT_FOUND: sc_error::row::Code
 pub const sc_cron::codes::SCHEDULE_MISSING: sc_error::row::Class
