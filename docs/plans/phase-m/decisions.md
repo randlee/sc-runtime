@@ -183,3 +183,7 @@ REQ-SEP-0001 said `serde_json` `>=1`, which admits an untested serde_json 2. The
 ## D85 — sc-runtime-ui re-exports ScError (.85 F5)
 
 `Envelope`'s failure carries `ScError`, so sc-runtime-ui keeps the type-only re-export `export type { ScError }`: a UI consumer needs no second import to name its envelope's error. REQ-UI-0002 is amended to state it. The OpError→ScError rename goes in the phase-m upgrade notes (required by docs/requirements.md:3073) as part of .85's code fix; no record change for that.
+
+## D86 — sc-runtime-desktop public codes (.87 F2)
+
+Same rule as D83 item 3: `sc_runtime_desktop::codes` stays public so consumers can match `DESKTOP.*` errors with `Error::is`; the root re-export `pub use codes::DesktopError` is dropped (no consumer). REQ-DSK-0002 is amended to state the public `codes` module.
