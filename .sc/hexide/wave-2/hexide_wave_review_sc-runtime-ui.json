@@ -1,0 +1,59 @@
+{
+  "reviewer": "hexide-bd-reviewer-aggressive sc-runtime-ui",
+  "mode": "aggressive",
+  "scope": "git diff origin/wave/phase-m-1 7ecd271 -- packages/sc-runtime-ui template/ui",
+  "frozen_head": "7ecd271384b2270a8f3289f5d11d4d8905b1e07f",
+  "crates": [],
+  "net_line_delta": -0,
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "important",
+      "location": "packages/sc-runtime-ui/package.json:35",
+      "summary": "The runtime dependency points at a local tarball, but \"files\": [\"dist\"] means vendor/ is not in the packed package. The published runtime-ui tgz (which template/ui installs from the GitHub release) carries a file: dependency that cannot resolve on a consumer machine, so npm install fails at runtime-ui's import of isScError. REQ-SET-0004 says sc-error is published first so runtime-ui can depend on it from the registry. The current CI check (npm pack --dry-run) does not catch this.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F2",
+      "severity": "nit",
+      "location": "packages/sc-runtime-ui/vendor/synaptic-canvas-sc-error-0.2.2.tgz:1",
+      "summary": "The repository commits a binary copy of a package whose source is in this repository (packages/sc-error-ts). That is a second, unreviewable copy that can drift from the source. The tarball also ships dist/test/guard.test.js.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F3",
+      "severity": "important",
+      "location": "docs/sc-error-ts/requirements.md:45",
+      "summary": "runtime-ui pins sc-error 0.2.2 (package.json, package-lock.json), but the governing record pins 0.2.1. The code and its record disagree about which version is the contract.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F4",
+      "severity": "important",
+      "location": "docs/framework-charter.md:37",
+      "summary": "Phase m removes OpError and ErrorCode, and runtime-ui no longer exports OpError. The charter still names them as the obligation for actionable errors. This file is outside the slice; it is cited as evidence.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F5",
+      "severity": "question",
+      "location": "packages/sc-runtime-ui/src/index.ts:1",
+      "summary": "Removing the OpError export breaks consumers that imported it. No upgrade note for runtime-ui was found in this slice (requirements.md:3073 requires upgrade notes for the OpError replacement). The re-export of ScError is also undocumented in REQ-UI-0001 and REQ-UI-0002.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F6",
+      "severity": "nit",
+      "location": "template/ui/src/WidgetForm.vue:14",
+      "summary": "Clearing stale hints after a later success is new behaviour, and no test covers it. WidgetForm.test.ts only tests a single failure.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    }
+  ],
+  "summary": "6 findings"
+}

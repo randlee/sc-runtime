@@ -1,0 +1,83 @@
+{
+  "reviewer": "hexide-bd-reviewer-aggressive template",
+  "mode": "aggressive",
+  "scope": "git diff origin/wave/phase-m-2 ab99fa4 -- template",
+  "frozen_head": "ab99fa4af32e5c93b1fb4f007640cc777ada3119",
+  "crates": [],
+  "net_line_delta": -125,
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "important",
+      "location": "template/crates/schema/src/lib.rs:208",
+      "summary": "The migration kept the second code table (StoreCode) beside the error_codes! enum, plus StoreCode::remediation() whose text duplicates and already diverges from the declared hints (e.g. Membership: hint 'Edit membership.toml: engine keys are sqlite, postgres, or mysql.' vs remediation adds 'tables are bare names; columns are table.column'). StoreCode::is_retryable duplicates StoreError::is_retryable. Outside schema/src it is used only by tests (schema/tests/pairing.rs, tests/common/membership_toml.rs).",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F2",
+      "severity": "nit",
+      "location": "template/crates/schema/src/lib.rs:258",
+      "summary": "Seven hand-written StoreError::connection/query/migration/not_found/conflict/unavailable/membership helpers duplicate the macro-generated constructors; the same wave uses both forms (store-postgres/mysql/sqlite call schema::connection().with_message(..), schema/src calls StoreError::query(..)). StoreError::unavailable/conflict/membership have no production caller.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F3",
+      "severity": "important",
+      "location": "template/crates/schema/src/lib.rs:196",
+      "summary": "Public variants are TableMissing, ConflictRejected and MembershipInvalid; the records (and docs/architecture.md:2697 D55 amendment) name RowNotFound, StoreConflict and Membership. Undocumented public names; code and record disagree.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F4",
+      "severity": "important",
+      "location": "template/crates/store-postgres/src/lib.rs:177",
+      "summary": "The removed map_storage_error (schema, 'Kind::Timeout | Kind::Closed | Kind::Unavailable => StoreCode::Unavailable') is not replaced: read_rows/write_rows/insert/get/delete/probe now return sc_storage codes (STO.*), so StoreError::of returns None, STORE.UNAVAILABLE is never produced by any production path, and StoreError::is_retryable is false for every real timeout. Docs now say 'classify it with sc_storage::StorageError::of' - public behaviour the records do not state. Same in store-mysql and store-sqlite.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F5",
+      "severity": "important",
+      "location": "template/crates/store-postgres/src/lib.rs:241",
+      "summary": "Driver errors are flattened to text, and tests assert the opposite of the record: store-postgres/src/lib.rs:598 and store-mysql/src/lib.rs:671 'assert!(std::error::Error::source(&err).is_none());'. Redaction is a real reason, but it is not recorded.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F6",
+      "severity": "nit",
+      "location": "template/crates/service/src/layouts/common.rs:25",
+      "summary": "Nothing in template/, tests/ or docs references StoreOpenError, open_failed or STORE.OPEN; store open failures now pass through as the store's own sc_error::Error (store_map.rs: 'Storage failures already use sc-error and pass through'). Template code has no external consumers before generation.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F7",
+      "severity": "nit",
+      "location": "template/crates/service/src/layouts/store_map.rs:32",
+      "summary": "Removing '.map_err(scripts::host_error)' left a whitespace-only line inside the chain; generated projects fail cargo fmt --check unless rustfmt runs after generation.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F8",
+      "severity": "important",
+      "location": "docs/architecture.md:2717",
+      "summary": "Active ADR (write_rows upsert amendment) still lists StoreCode as part of ADR-RUN-0301 point 2, which phase m replaced; once F1 lands the record names a type that does not exist.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F9",
+      "severity": "question",
+      "location": "template/crates/daemon/tests/application_storage.rs:1",
+      "summary": "The rollback test previously asserted the producer's own code survived the transaction (adapter_code() == \"TEST.ROLLBACK\"); it now only checks the generic Other class, so it no longer proves the producer's error is returned unchanged. Also no test covers a storage timeout from a store crate (the retryable path F4 changed).",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    }
+  ],
+  "summary": "9 findings"
+}

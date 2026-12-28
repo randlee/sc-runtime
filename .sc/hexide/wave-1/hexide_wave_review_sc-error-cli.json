@@ -1,0 +1,41 @@
+{
+  "reviewer": "hexide-bd-reviewer-aggressive sc-error-cli",
+  "mode": "aggressive",
+  "scope": "crates/sc-error-cli",
+  "frozen_head": "34cb5b365290d15f14f3ce6de01484e1565631d1",
+  "crates": [
+    {
+      "crate": "crates/sc-error-cli",
+      "lines": 40,
+      "limit": 1000
+    }
+  ],
+  "net_line_delta": -1,
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "important",
+      "location": "crates/sc-error-cli/src/lib.rs:70",
+      "summary": "report discards the io::Error from both renderers, so a failed stderr write (closed pipe, EBADF) is hidden rather than returned as a value; the caller cannot tell the diagnostic was lost. The crate's other functions return io::Result, so this is the one place the error rule is broken.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F2",
+      "severity": "nit",
+      "location": "crates/sc-error-cli/src/lib.rs:37",
+      "summary": "write_text allocates a Vec only to adapt Vec<String> to write_text_parts' &[&str]. The adapter exists because the parts signature is narrower than its two callers' data (Error fields hold String; ErrorDocument fields also hold String).",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    },
+    {
+      "id": "F3",
+      "severity": "question",
+      "location": "crates/sc-error-cli/src/lib.rs:23",
+      "summary": "exit_code_for_class and write_text_parts (line 46) exist for the generated CLI's daemon ErrorDocument path (wave-1.md 2.2/2.3, REQ-RUN-0709), but the consumer at c4ad073 only declares the dependency (Cargo.toml:46); no code in rv-rt (template included) calls any sc_error_cli item yet. They are published facade items listed in boundaries/sc-error-cli/shared-library.toml, so per consumers.md they count as used; not proposed for deletion.",
+      "net_line_delta": 0,
+      "outcome": "fixed"
+    }
+  ],
+  "summary": "3 findings"
+}
