@@ -66,7 +66,7 @@ Amended 2026-12-27 (phase-m, architect decision D78): release target 0.2.2.
 
 **Acceptance Criteria:**
 
-- [ ] `cargo metadata` for `crates/sc-error-http` lists `sc-error` with requirement `^0.2.2`, resolved to the `crates/sc-error` path of the workspace.
+- [ ] `cargo metadata` for `crates/sc-error-http` lists `sc-error` with requirement `=0.2.2`, resolved to the `crates/sc-error` path of the workspace.
 - [ ] `cargo metadata` for `crates/sc-error-http` lists no dependency whose package is a member of the sc-runtime workspace.
 - [ ] `cargo package -p sc-error-http` produces `sc-error-http-0.2.2.crate`.
 

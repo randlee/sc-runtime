@@ -64,7 +64,7 @@ Amended 2026-12-27 (phase-m, architect decision D78): release target 0.2.2.
 
 - [ ] `cargo metadata` for `crates/sc-error-cli` lists `sc-error` as its only normal dependency.
 - [ ] `cargo package -p sc-error-cli` produces `sc-error-cli-0.2.2.crate`.
-- [ ] `cargo metadata --format-version 1 --no-deps` for `crates/sc-error-cli` reports the `sc-error` dependency with `req` equal to `^0.2.2`, resolved to the `crates/sc-error` path of the workspace.
+- [ ] `cargo metadata --format-version 1 --no-deps` for `crates/sc-error-cli` reports the `sc-error` dependency with `req` equal to `=0.2.2`, resolved to the `crates/sc-error` path of the workspace.
 
 ### Related Documents
 
