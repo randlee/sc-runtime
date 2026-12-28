@@ -179,3 +179,7 @@ REQ-SEP-0001 said `serde_json` `>=1`, which admits an untested serde_json 2. The
 
 1. F4: sc-cron's `INVALID_INPUT` class duplicates sc-error's standard `ARGUMENT`; redeclare `ARGUMENT` (same wire name, so it equals the standard class) instead. `SCHEDULE_MISSING` and `CONFLICT` stay crate classes. REQ-CRON-0005 gains the wire-code table: CRON.INVALID_CRON → ARGUMENT, CRON.NOT_FOUND → SCHEDULE_MISSING, CRON.LIMIT_REACHED → CONFLICT, with their hints.
 2. F5: REQ-CRON-0110 requires the "outcome kind" in each All-level event but does not fix its spelling. Approved: log `error.code().wire()` for every error and delete the hand-written variant table.
+
+## D85 — sc-runtime-ui re-exports ScError (.85 F5)
+
+`Envelope`'s failure carries `ScError`, so sc-runtime-ui keeps the type-only re-export `export type { ScError }`: a UI consumer needs no second import to name its envelope's error. REQ-UI-0002 is amended to state it. The OpError→ScError rename goes in the phase-m upgrade notes (required by docs/requirements.md:3073) as part of .85's code fix; no record change for that.
