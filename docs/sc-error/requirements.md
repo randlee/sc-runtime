@@ -108,7 +108,7 @@ Consumers such as atm-core branch on an error's code or class; a named test read
 ## REQ-SER-0003: Optional `serde` feature: `Serialize for Error` writes the `to_json` document
 
 **Status:** Active
-**Version:** 1.3.0
+**Version:** 1.3.1
 **Created:** 2026-12-27
 **Last Updated:** 2026-12-27
 
@@ -136,11 +136,13 @@ Amended 2026-12-27 (decision D91): the first statement tightens from value equal
 
 Amended 2026-12-27 (decision D93): the first statement returns to value equality (withdrawing the D91 byte equality), and the manifest is stated as it is: the `serde` feature enables the optional `serde` dependency only; `serde_json` is a dev-dependency, not a normal one. The run-phase-m.67 amendment's two-optional-dependency wording is superseded.
 
+Amended 2026-12-27 (decision D93, arch-comp recheck): the value-equality comparison parses `Error::to_json()` with `serde_json`'s `float_roundtrip` feature enabled, as sc-error's dev-dependency does, because without it some floats parse inexactly.
+
 ### Success Criteria
 
 **Acceptance Criteria:**
 
-- [ ] With `--features serde`, a test asserts `serde_json::to_value(&error)` equals `serde_json::from_str::<serde_json::Value>(&error.to_json())` for an error with fields (including a non-integer `f64` detail), hints and a cause.
+- [ ] With `--features serde`, a test asserts `serde_json::to_value(&error)` equals `serde_json::from_str::<serde_json::Value>(&error.to_json())` for an error with fields (including a non-integer `f64` detail), hints and a cause, with `serde_json`'s `float_roundtrip` feature enabled for the parse, as sc-error's dev-dependency does.
 - [ ] With `--features serde`, a test asserts the same value equality for an error whose details nest 130 levels deep.
 - [ ] With `--features serde`, a test serializes an `Error` as a field of a `#[derive(Serialize)]` struct and asserts the field holds the sc-error/1 document.
 - [ ] With `--features serde`, a test serializes an `Error` under `#[serde(flatten)]` and asserts the output holds the sc-error/1 document's keys and no other key from the error.
