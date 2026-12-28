@@ -38,7 +38,9 @@ impl PythonRunner {
     /// Creates a fixed pool. Connections are opened on the executing thread.
     pub fn new(threads: NonZeroUsize, connect: Option<Py<PyAny>>) -> Result<Self, sc_error::Error> {
         if threads.get() > Semaphore::MAX_PERMITS {
-            return Err(script_error("thread count exceeds the supported pool size"));
+            return Err(
+                error::invalid_input().with_message("thread count exceeds the supported pool size")
+            );
         }
         let (sender, receiver) = mpsc::channel::<Work>();
         let receiver = Arc::new(Mutex::new(receiver));
@@ -78,7 +80,7 @@ impl PythonRunner {
             .try_acquire_owned()
             .map_err(|_| error::busy())?;
         let Script::Python(path) = &ep.script else {
-            return Err(script_error("endpoint is not a Python script"));
+            return Err(error::invalid_input().with_message("endpoint is not a Python script"));
         };
         let (reply, receiver) = oneshot::channel();
         self.sender
@@ -163,7 +165,7 @@ fn execute_work(work: Work, connect: Option<&Py<PyAny>>) {
 
 fn run(work: &Work, connect: Option<&Py<PyAny>>) -> Result<Value, sc_error::Error> {
     if !work.input.is_object() {
-        return Err(script_error("Python input must be a JSON object"));
+        return Err(error::invalid_input().with_message("Python input must be a JSON object"));
     }
     let source = std::fs::read_to_string(&work.path)
         .map_err(|error| error::source(work.path.display(), &error).with_source(error))?;

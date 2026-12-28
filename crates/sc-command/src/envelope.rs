@@ -324,7 +324,11 @@ mod typed_projection_schema {
     }
 
     #[utoipa::path(post, path = "/typed", responses((status = 200, body = Envelope<Body>)))]
-    fn typed_route() {}
+    fn typed_route(value: &str) -> Envelope<Body> {
+        Envelope::from(Ok(Body {
+            value: value.into(),
+        }))
+    }
 
     #[derive(utoipa::OpenApi)]
     #[openapi(paths(typed_route))]
@@ -342,13 +346,9 @@ mod typed_projection_schema {
             "components": spec["components"]
         });
         let validator = jsonschema::validator_for(&schema).unwrap();
-        for result in [
-            Ok(Body {
-                value: "typed".into(),
-            }),
-            Err(crate::codes::input_invalid("bad input")),
-        ] {
-            let wire = serde_json::to_value(Envelope::from(result)).unwrap();
+        let failure = Err(crate::codes::input_invalid("bad input"));
+        for envelope in [typed_route("typed"), Envelope::from(failure)] {
+            let wire = serde_json::to_value(envelope).unwrap();
             validator.validate(&wire).unwrap();
         }
         assert!(!validator.is_valid(&serde_json::json!({
@@ -358,11 +358,6 @@ mod typed_projection_schema {
 
     #[test]
     fn actual_typed_path_preserves_generic_envelope_payload_schema() {
-        typed_route();
-        let body = Body {
-            value: "typed".into(),
-        };
-        assert_eq!(body.value, "typed");
         let specification = serde_json::to_value(Api::openapi()).expect("OpenAPI");
         let response = &specification["paths"]["/typed"]["post"]["responses"]["200"];
         assert!(response.to_string().contains("Envelope_Body"));

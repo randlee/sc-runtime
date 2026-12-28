@@ -147,6 +147,7 @@ async fn missing_source_unknown_host_and_script_exception_are_typed() {
     assert!(
         matches!(ScriptError::of(&missing), Some(ScriptError::Source { path, .. }) if path == source.0.display().to_string())
     );
+    assert_eq!(missing.class(), sc_error::standard::IO);
     let cause = std::error::Error::source(&missing).unwrap();
     assert_eq!(
         cause.downcast_ref::<std::io::Error>().unwrap().kind(),
@@ -214,8 +215,23 @@ async fn already_cancelled_call_never_enters_the_host() {
     )
     .await
     .expect("pre-cancelled call hung");
-    assert!(matches!(result, Err(e) if ScriptError::of(&e) == Some(ScriptError::Cancelled {})));
+    assert!(matches!(result, Err(e) if e.code() == monty_invoke::codes::CANCELLED));
     assert_eq!(gate.calls.load(Ordering::SeqCst), 0);
+}
+
+#[tokio::test]
+async fn wrong_endpoint_kind_is_invalid_input() {
+    let runner = MontyRunner::new(MontyInvoker::new(Default::default()));
+    let endpoint = ScriptEndpoint::new(
+        OpName::new("example.wrong").unwrap(),
+        Script::Python(PathBuf::new()),
+    );
+    let error = runner
+        .call(&endpoint, json!({}), CancellationToken::new())
+        .await
+        .unwrap_err();
+    assert_eq!(ScriptError::of(&error), Some(ScriptError::InvalidInput {}));
+    assert_eq!(error.class(), sc_error::standard::ARGUMENT);
 }
 
 #[tokio::test]
@@ -325,7 +341,7 @@ async fn timeout_above_invoker_cap_is_clamped() {
     let zero = source.endpoint().timeout(Duration::ZERO);
     assert!(matches!(
         call(&runner, &zero, json!(1)).await,
-        Err(e) if ScriptError::of(&e) == Some(ScriptError::Timeout {})
+        Err(e) if e.code() == monty_invoke::codes::TIMED_OUT
     ));
     let too_long = source.endpoint().timeout(Duration::MAX);
     assert_eq!(call(&runner, &too_long, json!(1)).await.unwrap(), json!(1));
