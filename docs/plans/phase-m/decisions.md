@@ -239,3 +239,5 @@ sc-error ADR-0001 section 1 (accepted by Rand) says the default build depends on
 5. For the owner: ADR-0001 section 1 still describes `Serialize` as passing on `to_json`'s text, with the flatten/tagged/depth "known gap"; the plain map closes that gap. Updating the ADR text is Rand's.
 
 D92 item 2 note (.105, runs): sc-error-http may enable serde_json's `unbounded_depth` feature, used only to call `disable_recursion_limit` after an iterative preflight has checked every fragment to depth ≤128 (one private constant; Python delegates to sc-error-http). No record lists sc-error-http's serde_json features, so no record change.
+
+D93 approved by Rand (2026-12-28): no new default dependency in sc-error, value equality for Serialize, 0.2.1 spelling kept. arch-comp's hold on publishing 0.2.2 pending this answer is released.
