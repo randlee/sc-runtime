@@ -1,5 +1,6 @@
 use std::{future::Future, time::Duration};
 
+use crate::codes::host_failed;
 use sc_command::Envelope;
 use sc_error::Error;
 use sc_transport::{Client, Endpoint, codes};
@@ -33,7 +34,7 @@ impl Bridge {
     {
         let client = Client::new(endpoint.clone()).map_err(|e| transport(&e, &endpoint))?;
         match client.get::<Value>("/health").await {
-            Ok(_) => return Ok(Self::attached(client, endpoint)),
+            Ok(_) => return Ok(Self::new(client, endpoint, None)),
             Err(e)
                 if matches!(
                     sc_transport::TransportError::of(&e),
@@ -52,13 +53,9 @@ impl Bridge {
         match wait_ready(ready, &mut task).await {
             Ok(endpoint) => {
                 let client =
-                    client_or_stop(daemon_client(endpoint.clone()), &endpoint, &stop, &mut task)
+                    client_or_stop(Client::new(endpoint.clone()), &endpoint, &stop, &mut task)
                         .await?;
-                Ok(Self {
-                    client,
-                    endpoint,
-                    host: Mutex::new(Some((stop, task))),
-                })
+                Ok(Self::new(client, endpoint, Some((stop, task))))
             }
             Err(completed) => {
                 // Binding lost to another instance: exactly one final probe.
@@ -68,10 +65,10 @@ impl Bridge {
                     None => joined(&mut task).await,
                 };
                 if reachable {
-                    Ok(Self::attached(client, endpoint))
+                    Ok(Self::new(client, endpoint, None))
                 } else {
                     result?;
-                    Err(host_failed("host stopped before binding".into()))
+                    Err(host_failed("host stopped before binding"))
                 }
             }
         }
@@ -104,11 +101,15 @@ impl Bridge {
         Ok(())
     }
 
-    fn attached(client: Client, endpoint: Endpoint) -> Self {
+    fn new(
+        client: Client,
+        endpoint: Endpoint,
+        host: Option<(CancellationToken, HostTask)>,
+    ) -> Self {
         Self {
             client: client.with_request_timeout(daemon_request_timeout()),
             endpoint,
-            host: Mutex::new(None),
+            host: Mutex::new(host),
         }
     }
 }
@@ -119,22 +120,16 @@ async fn client_or_stop(
     stop: &CancellationToken,
     task: &mut HostTask,
 ) -> Result<Client, Error> {
-    match client {
-        Ok(client) => Ok(client),
-        Err(error) => {
-            stop.cancel();
-            let _ = joined(task).await;
-            Err(transport(&error, endpoint))
-        }
+    if let Err(error) = client {
+        stop.cancel();
+        let _ = joined(task).await;
+        return Err(transport(&error, endpoint));
     }
+    client
 }
 
 fn daemon_request_timeout() -> Duration {
     sc_transport::HANDLER_TIMEOUT + DAEMON_RESPONSE_MARGIN
-}
-
-fn daemon_client(endpoint: Endpoint) -> Result<Client, sc_error::Error> {
-    Ok(Client::new(endpoint)?.with_request_timeout(daemon_request_timeout()))
 }
 
 async fn wait_ready(
@@ -164,16 +159,12 @@ fn transport(error: &Error, endpoint: &Endpoint) -> Error {
         .with_field("cause", cause)
 }
 
-fn host_failed(message: String) -> Error {
-    crate::codes::host_failed(message)
-}
-
 async fn joined(task: &mut HostTask) -> Result<(), Error> {
     match tokio::time::timeout(HOST_LIFECYCLE_TIMEOUT, &mut *task).await {
         Err(_) => {
             task.abort();
             let _ = (&mut *task).await;
-            Err(host_failed("host did not stop before deadline".into()))
+            Err(host_failed("host did not stop before deadline"))
         }
         Ok(result) => host_result(result),
     }
