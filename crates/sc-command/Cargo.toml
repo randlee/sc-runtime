@@ -22,7 +22,7 @@ test-util = []
 
 [dependencies]
 sc-error = ">=0.2.2"
-sc-error-http = ">=0.2.2"
+sc-error-http = "0.2.2"
 # ADR-RUN-0017 fixed-validator bridge; remove with upstream capability cleanup.
 # https://github.com/randlee/sc-runtime/issues/97
 sc-observability-types = "=1.5.0"

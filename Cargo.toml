@@ -39,10 +39,3 @@ sc-command = { default-features = false, path = "crates/sc-command", version = "
 sc-transport = { default-features = false, path = "crates/sc-transport", version = "0.8.0" }
 sc-lint-attributes = { default-features = false, package = "sc-record-attr", path = "crates/sc-record-attr", version = "0.8.0" }
 sc-runtime-desktop = { default-features = false, path = "crates/sc-runtime-desktop", version = "0.8.0" }
-
-# D70: remove after the 0.2.1 release (run-phase-m.27).
-[patch.crates-io]
-sc-error = { git = "https://github.com/randlee/sc-error", rev = "34cb5b365290d15f14f3ce6de01484e1565631d1" }
-sc-error-cli = { git = "https://github.com/randlee/sc-error", rev = "34cb5b365290d15f14f3ce6de01484e1565631d1" }
-sc-error-http = { git = "https://github.com/randlee/sc-error", rev = "34cb5b365290d15f14f3ce6de01484e1565631d1" }
-sc-error-py = { git = "https://github.com/randlee/sc-error", rev = "34cb5b365290d15f14f3ce6de01484e1565631d1" }
