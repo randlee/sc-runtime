@@ -13,13 +13,18 @@ impl Invoker for MontyInvoker {
         JobKind::new("monty").expect("literal kind")
     }
     fn validate(&self, spec: &Value) -> Result<(), Error> {
-        self.state
-            .compiled(crate::source(spec)?)
-            .map(|_| ())
-            .map_err(|failure| match sc_invoke::InvokeError::of(&failure) {
-                Some(sc_invoke::InvokeError::Panicked { detail }) => crate::invalid_spec(detail),
-                _ => crate::invalid_spec(failure.message()),
-            })
+        (|| {
+            self.state
+                .compiled(crate::source(spec)?)
+                .map(|_| ())
+                .map_err(|failure| match sc_invoke::InvokeError::of(&failure) {
+                    Some(sc_invoke::InvokeError::Panicked { detail }) => {
+                        crate::invalid_spec(detail)
+                    }
+                    _ => crate::invalid_spec(failure.message()),
+                })
+        })()
+        .map_err(sc_invoke::bound_error)
     }
     async fn invoke(
         &self,
@@ -29,11 +34,15 @@ impl Invoker for MontyInvoker {
         cancel: CancellationToken,
     ) -> Result<Output, Error> {
         // Time spent queued for the blocking worker counts against the job.
-        let deadline = crate::engine::deadline_at(Instant::now(), job.timeout)?;
-        crate::engine::rows(
-            self.invoke_started(job, input, env, cancel, deadline)
-                .await?,
-        )
+        async {
+            let deadline = crate::engine::deadline_at(Instant::now(), job.timeout)?;
+            crate::engine::rows(
+                self.invoke_started(job, input, env, cancel, deadline)
+                    .await?,
+            )
+        }
+        .await
+        .map_err(sc_invoke::bound_error)
     }
 }
 impl MontyInvoker {
@@ -46,8 +55,12 @@ impl MontyInvoker {
         env: &Env,
         cancel: CancellationToken,
     ) -> Result<Value, Error> {
-        let deadline = crate::engine::deadline_at(Instant::now(), job.timeout)?;
-        self.invoke_started(job, input, env, cancel, deadline).await
+        async {
+            let deadline = crate::engine::deadline_at(Instant::now(), job.timeout)?;
+            self.invoke_started(job, input, env, cancel, deadline).await
+        }
+        .await
+        .map_err(sc_invoke::bound_error)
     }
     pub(crate) async fn invoke_started(
         &self,

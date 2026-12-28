@@ -278,14 +278,8 @@ impl<T: utoipa::ToSchema> utoipa::__dev::ComposeSchema for Envelope<T> {
 
 #[cfg(feature = "schema")]
 pub(crate) fn openapi_object(schema: serde_json::Value) -> utoipa::openapi::schema::Object {
-    use utoipa::openapi::schema::{ObjectBuilder, Type};
-
-    serde_json::from_value(schema).unwrap_or_else(|error| {
-        ObjectBuilder::new()
-            .schema_type(Type::Null)
-            .description(Some(format!("Invalid sc-command wire schema: {error}")))
-            .build()
-    })
+    serde_json::from_value(schema)
+        .expect("static wire schemas are checked by all_handwritten_openapi_wire_schemas_convert_without_fallback")
 }
 
 #[cfg(feature = "schema")]

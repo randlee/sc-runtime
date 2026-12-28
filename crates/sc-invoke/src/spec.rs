@@ -21,11 +21,8 @@ struct PythonSpec {
     cwd: Option<String>,
     interpreter: Option<String>,
 }
-fn invalid(message: impl AsRef<str>) -> sc_error::Error {
-    crate::bound_error(codes::invalid_spec(message.as_ref()))
-}
 pub(crate) fn process(spec: &Value) -> Result<ProcessSpec, sc_error::Error> {
-    validate(ProcessSpec::deserialize(spec).map_err(|e| invalid(e.to_string()))?)
+    validate(ProcessSpec::deserialize(spec).map_err(|e| codes::invalid_spec(e.to_string()))?)
 }
 fn validate(spec: ProcessSpec) -> Result<ProcessSpec, sc_error::Error> {
     let first = std::path::Path::new(spec.argv.first().map_or("", String::as_str));
@@ -34,16 +31,16 @@ fn validate(spec: ProcessSpec) -> Result<ProcessSpec, sc_error::Error> {
         || spec.argv.iter().any(|s| s.contains('\0'))
         || spec.cwd.as_ref().is_some_and(|s| s.contains('\0'))
     {
-        return Err(invalid(
+        return Err(codes::invalid_spec(
             "argv[0] must be an absolute path or a bare name, and no argument may contain NUL",
         ));
     }
     Ok(spec)
 }
 pub(crate) fn python(spec: &Value) -> Result<ProcessSpec, sc_error::Error> {
-    let spec = PythonSpec::deserialize(spec).map_err(|e| invalid(e.to_string()))?;
+    let spec = PythonSpec::deserialize(spec).map_err(|e| codes::invalid_spec(e.to_string()))?;
     if spec.script.is_empty() {
-        return Err(invalid("script must not be empty"));
+        return Err(codes::invalid_spec("script must not be empty"));
     }
     let mut argv = vec![
         spec.interpreter.unwrap_or_else(|| "python3".into()),
@@ -96,23 +93,24 @@ async fn execute_with<S: Supervisor>(
     supervisor: &S,
 ) -> Result<Output, sc_error::Error> {
     if !(Duration::from_millis(1)..=Duration::from_secs(86400)).contains(&job.timeout) {
-        return Err(invalid("timeout must be 1ms..=24h"));
+        return Err(codes::invalid_spec("timeout must be 1ms..=24h"));
     }
     if env
         .iter()
         .any(|(key, value)| key.is_empty() || key.contains(['=', '\0']) || value.contains('\0'))
     {
-        return Err(invalid("invalid environment entry"));
+        return Err(codes::invalid_spec("invalid environment entry"));
     }
     if cancel.is_cancelled() {
         return Err(codes::cancelled("invoke cancelled"));
     }
-    let program = resolve_program(&launch.argv[0]).map_err(spawn_failed)?;
+    let program =
+        resolve_program(&launch.argv[0]).map_err(|e| codes::spawn_failed(e.to_string()))?;
     let cwd = match launch.cwd {
         Some(path) => PathBuf::from(path),
-        None => std::env::current_dir().map_err(|e| invalid(e.to_string()))?,
+        None => std::env::current_dir().map_err(|e| codes::invalid_spec(e.to_string()))?,
     };
-    let input = serde_json::to_vec(input).map_err(|e| invalid(e.to_string()))?;
+    let input = serde_json::to_vec(input).map_err(|e| codes::invalid_spec(e.to_string()))?;
     let spec = ChildSpec {
         program: &program,
         args: launch.argv[1..].iter().map(OsString::from).collect(),
@@ -123,16 +121,16 @@ async fn execute_with<S: Supervisor>(
     let captured = supervisor
         .supervise(&spec, job.timeout, cancel)
         .await
-        .map_err(spawn_failed)?;
+        .map_err(|e| codes::spawn_failed(e.to_string()))?;
     let status = captured.outcome.map_err(|(kind, message)| match kind {
-        StopReason::TimedOut => crate::bound_error(codes::timed_out(&message)),
-        StopReason::Cancelled => crate::bound_error(codes::cancelled(&message)),
+        StopReason::TimedOut => codes::timed_out(&message),
+        StopReason::Cancelled => codes::cancelled(&message),
     })?;
     if !status.success() {
         let stderr = String::from_utf8_lossy(&captured.stderr.bytes);
         return Err(match status.code() {
-            Some(code) => crate::bound_error(codes::exited(i64::from(code), &stderr)),
-            None => crate::bound_error(codes::killed(&stderr)),
+            Some(code) => codes::exited(i64::from(code), &stderr),
+            None => codes::killed(&stderr),
         });
     }
     if captured.stdout.truncated {
@@ -145,10 +143,6 @@ async fn execute_with<S: Supervisor>(
         return Err(codes::bad_output(item, "stdout exceeds MAX_OUTPUT_BYTES"));
     }
     output(&captured.stdout.bytes)
-}
-fn spawn_failed(error: std::io::Error) -> sc_error::Error {
-    let message = error.to_string();
-    crate::bound_error(codes::spawn_failed(&message))
 }
 fn output(stdout: &[u8]) -> Result<Output, sc_error::Error> {
     stdout
