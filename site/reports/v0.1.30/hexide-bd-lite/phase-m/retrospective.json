@@ -1,0 +1,109 @@
+{
+ "reviewer": "hex-arch-1",
+ "mode": "retrospective",
+ "scope": [
+  "phase m: waves 1-9 and phase end"
+ ],
+ "frozen_head": "b15925853079f68b56b12ffd5ed2413385ea4b69",
+ "crates": [
+  {
+   "crate": "monty-invoke",
+   "lines": 572,
+   "limit": 580
+  },
+  {
+   "crate": "sc-command",
+   "lines": 777,
+   "limit": 950
+  },
+  {
+   "crate": "sc-config",
+   "lines": 1560,
+   "limit": 1727
+  },
+  {
+   "crate": "sc-config-py",
+   "lines": 173,
+   "limit": 174
+  },
+  {
+   "crate": "sc-cron",
+   "lines": 511,
+   "limit": 620
+  },
+  {
+   "crate": "sc-cron-sqlite-tests",
+   "lines": 0,
+   "limit": 0
+  },
+  {
+   "crate": "sc-invoke",
+   "lines": 522,
+   "limit": 630
+  },
+  {
+   "crate": "sc-record-attr",
+   "lines": 5,
+   "limit": 5
+  },
+  {
+   "crate": "sc-runtime",
+   "lines": 1257,
+   "limit": 1235
+  },
+  {
+   "crate": "sc-runtime-db-sqlite",
+   "lines": 3861,
+   "limit": 4080
+  },
+  {
+   "crate": "sc-runtime-db-sqlx",
+   "lines": 610,
+   "limit": 660
+  },
+  {
+   "crate": "sc-storage",
+   "lines": 367,
+   "limit": 400
+  },
+  {
+   "crate": "sc-transport",
+   "lines": 1006,
+   "limit": 1024
+  },
+  {
+   "crate": "sc-runtime-desktop",
+   "lines": 217,
+   "limit": 180
+  },
+  {
+   "crate": "sc-script",
+   "lines": 393,
+   "limit": 820
+  }
+ ],
+ "findings": [],
+ "summary": "Phase m moved sc-runtime and its generated apps to sc-error: every crate declares codes with error_codes!, CLI/HTTP/MCP return the sc-error/1 document, and the four extension modules (http, cli, py, ts) were built and then moved to the sc-error repository, which published 0.2.3 under D95. Three planned waves became nine: waves 4-9 were fix-only rounds driven by quality reviews (FAIL at 4, 5, 7; PASS at 6, 8, 9), mostly generation-harness and release-lineup defects, not error-model design. 43 hexide findings were triaged (wave 1: 1 fix, 9 duplicates, 2 declined; wave 2: 8 fix, 1 duplicate; wave 3: all fix) and all closed. Production shrank by 318 lines (sc-config -167, sc-command -164, sc-cron -36, sc-storage -33; sc-transport +46): sc-command is 777/950 and sc-script 393/820; only the phase-j carryovers sc-runtime 1257/1235 and sc-runtime-desktop 217/180 are over (run-fu3k). Two defects reached phase end. First, sc-runtime still resolved sc-error-http 0.2.2 after D95 (.128, fixed by .129 / PR #577), because version requirements were checked bead by bead and never as one cross-repo matrix. Second, #577 was merged with a failing check: sc-config's serde_json preserve_order, unified across the workspace, hid a key-order assertion made through Value. That left integrate red until .133 (PR #580) asserted the exact wire bytes. arch-comp's cross-repo reviews caught three real defects that our own wave reviews missed. The removal estimate (35 findings, about 337 lines) was never measured.",
+ "retrospective": {
+  "went_sideways": "(1) The three planned waves grew to nine fix waves, and only waves 1-3 had hexide reviews and architect triage; waves 4-9 ran on quality reviews alone. (2) Owner decisions D84-D95 superseded several architect rulings (.86 F4/F5, the CRON.NOT_FOUND class, zmij versus value equality, exact =0.2.2 pins), so the work was redone. (3) The sc-error 0.2.3 version requirement never reached sc-runtime's lock (.128), and it was found only at phase end. (4) #577 was merged with a failing check, which left integrate red at cff4a7c. (5) I crashed the budget script by running it without its piped input (.89), and my reports failed schema validation three times (fix_bead null, missing crates, short frozen_head).",
+  "helped": "- Owner decisions came back fast as numbered D-records and bead notes, so a superseded ruling cost one note rather than a stall.\n- Cross-repo review by arch-comp found defects (the depth limit, the details/cause Field type, and the fallback message) that same-repo reviews missed.\n- Asserting the exact wire bytes instead of round-tripping through Value removes the feature-unification masking.\n- Deterministic container-depth tests (128 accepted, 129 rejected) and float tests that read the raw text kept the sc-error equality work free of flakiness.\n- Triage that marked duplicates and declined non-record findings (F8 under D46) kept wave 1 to one fix bead.",
+  "real_issues": "- Version requirements across repos (crates.io and npm) have no matrix check, so a decided version can stay unresolved in a lock (.128).\n- Workspace feature unification (sc-config preserve_order) can hide wire-format assertions; tests pass in the workspace and fail per crate.\n- A red check did not stop a merge into the integration branch.\n- sc-runtime and sc-runtime-desktop are still over budget from phase j (run-fu3k).\n- The removal estimates (337 lines) were never measured, so nobody knows whether simplify paid off.",
+  "recommendations": "- Add a wave-end check that compares resolved lock versions with every version a decision names (hxd-fctj).\n- Run wire-format and serde tests per crate with cargo test -p, without workspace unification (run-fdr5).\n- Merge into the integration branch only with every check green; a red merge counts as an incident even when the fix is small.\n- When the plan grows past its waves, give each fix wave a short architect triage, so findings are not judged by QA alone.\n- Measure the removal estimates at phase end, or stop making them.",
+  "beads": [
+   {
+    "repo": "/Users/randlee/github/hexide-bd",
+    "ids": [
+     "hxd-fctj"
+    ]
+   },
+   {
+    "repo": ".",
+    "ids": [
+     "run-fdr5"
+    ]
+   }
+  ],
+  "cancelled": []
+ },
+ "net_line_delta": -318
+}

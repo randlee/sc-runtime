@@ -1,0 +1,164 @@
+{
+ "reviewer": "hexide-bd-architect hex-arch-1",
+ "mode": "triage",
+ "wave": "2",
+ "scope": [
+  "sc-runtime",
+  "sc-runtime-ui",
+  "sc-cron",
+  "sc-runtime-desktop",
+  "sc-script",
+  "template"
+ ],
+ "frozen_head": "7ecd271384b2270a8f3289f5d11d4d8905b1e07f",
+ "crates": [
+  {
+   "crate": "sc-runtime-desktop",
+   "lines": 223,
+   "limit": 180
+  }
+ ],
+ "findings": [
+  {
+   "id": "run-phase-m.84",
+   "severity": "important",
+   "location": "crates/sc-runtime",
+   "summary": "facade codes missing from record; wrappers/aliases; hint style",
+   "net_line_delta": 0,
+   "outcome": "fix"
+  },
+  {
+   "id": "run-phase-m.85",
+   "severity": "minor",
+   "location": "packages/sc-runtime-ui",
+   "summary": "vendored tarball; record pins; OpError rename note",
+   "net_line_delta": 0,
+   "outcome": "fix"
+  },
+  {
+   "id": "run-phase-m.86",
+   "severity": "important",
+   "location": "crates/sc-cron/src/lib.rs:484",
+   "summary": "duplicate error log per failed run (REQ-CRON-0110)",
+   "net_line_delta": 0,
+   "outcome": "fix"
+  },
+  {
+   "id": "run-phase-m.87",
+   "severity": "minor",
+   "location": "crates/sc-runtime-desktop",
+   "summary": "host_failed wrapper; public codes with no record; HOST_FAILED tests",
+   "net_line_delta": 0,
+   "outcome": "fix"
+  },
+  {
+   "id": "run-phase-m.88",
+   "severity": "important",
+   "location": "crates/sc-script",
+   "summary": "two codes for one Monty timeout/cancel; classes; records",
+   "net_line_delta": 0,
+   "outcome": "fix"
+  },
+  {
+   "id": "run-phase-m.95",
+   "severity": "important",
+   "location": "template daemon crates",
+   "summary": "generated daemon fails to compile against new RuntimeError",
+   "net_line_delta": 0,
+   "outcome": "fix"
+  },
+  {
+   "id": "run-phase-m.96",
+   "severity": "important",
+   "location": "template/ui/src/WidgetForm.vue",
+   "summary": "unrendered Liquid braces fail test_liquid",
+   "net_line_delta": 0,
+   "outcome": "fix"
+  },
+  {
+   "id": "run-phase-m.97",
+   "severity": "important",
+   "location": "boundaries facade",
+   "summary": "facade manifest missing codes export",
+   "net_line_delta": 0,
+   "outcome": "fix"
+  },
+  {
+   "id": "run-phase-m.98",
+   "severity": "minor",
+   "location": "sc-config-py wheel recipe test",
+   "summary": "binding function/feature set mismatch",
+   "net_line_delta": 0,
+   "outcome": "duplicate"
+  }
+ ],
+ "triage": [
+  {
+   "finding": "run-phase-m.84",
+   "call": "fix",
+   "fix_bead": "run-phase-m.84",
+   "reason": "Fixed 03cf75c (wave-3 c3ad500); F1 record via NFR-RT-0001 (PR 560); F5 hint style declined (no record sets a style)."
+  },
+  {
+   "finding": "run-phase-m.85",
+   "call": "fix",
+   "fix_bead": "run-phase-m.85",
+   "reason": "Fixed 39582f9 (wave 3); F5 per D85 (type-only ScError re-export, upgrade note); F1/F2 via .32; records via pyr."
+  },
+  {
+   "finding": "run-phase-m.86",
+   "call": "fix",
+   "fix_bead": "run-phase-m.86",
+   "reason": "Fixed 3fe310f (wave 3) per D84/D88; F3 declined (no new sc-script API); F4/F5 per D84; follow-ons .91 (D89 NOT_FOUND) and the ARGUMENT->400 status row."
+  },
+  {
+   "finding": "run-phase-m.87",
+   "call": "fix",
+   "fix_bead": "run-phase-m.87",
+   "reason": "Fixed 078bc46 per D86 (codes public, root re-export dropped; REQ-DSK-0007); F3 existing deterministic tests confirmed."
+  },
+  {
+   "finding": "run-phase-m.88",
+   "call": "fix",
+   "fix_bead": "run-phase-m.88",
+   "reason": "Fixed 86dec78 (wave-3 2b86aad) per D87; records REQ-SCR-0014/0019 e7640a2 (PR 560)."
+  },
+  {
+   "finding": "run-phase-m.95",
+   "call": "fix",
+   "fix_bead": "run-phase-m.95",
+   "reason": "Real gate failure (just test step 14). In progress on wave/phase-m-4 (apyr). Blocking."
+  },
+  {
+   "finding": "run-phase-m.96",
+   "call": "fix",
+   "fix_bead": "run-phase-m.96",
+   "reason": "Fixed 933fe11 on wave 4; only Vue {{ hint }} allowed, unknown Liquid still rejected."
+  },
+  {
+   "finding": "run-phase-m.97",
+   "call": "fix",
+   "fix_bead": "run-phase-m.97",
+   "reason": "Real gate failure; in progress on wave/phase-m-4 (runs). Blocking."
+  },
+  {
+   "finding": "run-phase-m.98",
+   "call": "duplicate",
+   "fix_bead": "-",
+   "reason": "Already fixed at wave/phase-m-4 5ca4984; cited test passes. No change needed."
+  }
+ ],
+ "overages": [
+  {
+   "crate": "sc-runtime-desktop",
+   "plan_followed": "yes",
+   "over_designed": "no",
+   "wrong_layer": "no",
+   "missed_in_plan": "phase-j carryover (run-fu3k)",
+   "action": "recorded; limit not widened"
+  }
+ ],
+ "limit_changes": [],
+ "net_line_delta": 0,
+ "summary": "Wave-2 triage of phase m. Decider hex-arch-1 (reassigned from hex-arch-2 by run-lead); triage bead run-phase-m.waves-wave_2.wave_end-hexide_wave_triage. Frozen 7ecd271. All 9 dev beads (.11-.19) closed.\n\nfinding|call|fix bead|reason\n---|---|---|---\nrun-phase-m.84|fix|run-phase-m.84|Fixed 03cf75c (wave-3 c3ad500); F1 record via NFR-RT-0001 (PR 560); F5 hint style declined (no record sets a style).\nrun-phase-m.85|fix|run-phase-m.85|Fixed 39582f9 (wave 3); F5 per D85 (type-only ScError re-export, upgrade note); F1/F2 via .32; records via pyr.\nrun-phase-m.86|fix|run-phase-m.86|Fixed 3fe310f (wave 3) per D84/D88; F3 declined (no new sc-script API); F4/F5 per D84; follow-ons .91 (D89 NOT_FOUND) and the ARGUMENT->400 status row.\nrun-phase-m.87|fix|run-phase-m.87|Fixed 078bc46 per D86 (codes public, root re-export dropped; REQ-DSK-0007); F3 existing deterministic tests confirmed.\nrun-phase-m.88|fix|run-phase-m.88|Fixed 86dec78 (wave-3 2b86aad) per D87; records REQ-SCR-0014/0019 e7640a2 (PR 560).\nrun-phase-m.95|fix|run-phase-m.95|Real gate failure (just test step 14). In progress on wave/phase-m-4 (apyr). Blocking.\nrun-phase-m.96|fix|run-phase-m.96|Fixed 933fe11 on wave 4; only Vue {{ hint }} allowed, unknown Liquid still rejected.\nrun-phase-m.97|fix|run-phase-m.97|Real gate failure; in progress on wave/phase-m-4 (runs). Blocking.\nrun-phase-m.98|duplicate|-|Already fixed at wave/phase-m-4 5ca4984; cited test passes. No change needed.\n\nCounts: 9 finding beads (5 slice reviews, 4 QA). 8 fix (each finding bead is its own fix bead, assigned by run-lead to wave 3 or 4), 1 duplicate (.98). No new fix beads poured: everything is already filed. Open: .95 and .97, both blocking gate failures in progress on wave/phase-m-4. Owner decisions taken mid-wave: D84-D89. They supersede several of my declines (.86 F4/F5, the SCHEDULE_MISSING row), as recorded on the beads. Overages: sc-runtime-desktop 217/180 (now 223/180 after .87) is the phase-j carryover run-fu3k; recorded, no limit change. Budget check not rerun: .89 fixed the tool's empty-stdin handling; the numbers above are the devs' reported ones.\n\nCritical evaluation: the QA pass found two real compile/gate failures (.95, .97) that the slice reviews missed, because the slice reviews read code at one revision without running the generated-project gates. Several of my rulings were reversed by owner decisions within the hour. Routing cross-module class questions to pyr first would have saved a round."
+}
