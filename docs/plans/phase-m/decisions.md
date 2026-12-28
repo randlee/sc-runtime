@@ -212,3 +212,8 @@ D89 amendment (run-phase-m.91): `error_codes!` forbids a class and a code with t
 2. F4: store operations propagate sc-storage's `STO.*` errors unchanged (classify with `sc_storage::StorageError::of`, or by class with `Error::class_is`). `StoreUnavailable` / `STORE.UNAVAILABLE` and `StoreError::is_retryable` are deleted. REQ-RUN-0308 and ADR-RUN-0301 point 2 are amended to say so and drop `StoreUnavailable` from the code list.
 3. F5: connect and migrate errors carry the driver's text with URL credentials redacted and attach no source, because the driver error can contain the connection URL. REQ-RUN-0308 and ADR-RUN-0301 replace "the driver error is the source" with this.
 4. F8: ADR-RUN-0307 (docs/architecture.md:2717) names `StoreError` (declared with `sc_error::error_codes!`) in place of `StoreCode`.
+
+## D91 — sc-error serde Serialize is a plain map; decision links (arch-comp review via hex-arch-1)
+
+1. The RawValue-based Serialize fails inside internally tagged enums and leaks a private key under `#[serde(flatten)]` and in non-JSON formats (TOML). `Serialize for Error` writes a plain map with `to_json`'s keys, order and values (hex-arch-1's fix). REQ-SER-0003's first statement tightens from value equality to byte equality (`serde_json::to_string(&e) == e.to_json()`, per D81), and its criteria add: Error as a `#[derive(Serialize)]` field, under `#[serde(flatten)]`, inside an internally tagged enum, and serialized to TOML with no key outside the sc-error/1 document.
+2. The sc-error records link this file by full URL (sc-runtime develop), since the copies in randlee/sc-error cannot resolve the relative path. Decisions stay in one place (sc-runtime); they are not copied.
