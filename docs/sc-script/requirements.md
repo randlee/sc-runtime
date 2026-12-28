@@ -389,7 +389,7 @@ Showing the mode in the op metadata lets a later HTTP or MCP session layer enfor
 ## REQ-SCR-0014: `MontyRunner::shutdown` stops Monty calls and refuses later calls
 
 **Status:** Proposed
-**Version:** 0.7.0
+**Version:** 0.8.0
 **Created:** 2026-12-23
 **Last Updated:** 2026-12-27
 **Owner:** pyr
@@ -400,20 +400,25 @@ Amended 2026-12-27 (owner, phase-m, ANC-002): `ScriptError` is the enum that
 sc-script declares with `sc_error::error_codes!`, and calls fail with
 `sc_error::Error`.
 
+Amended 2026-12-27 (decision D87): a Monty call in flight when
+`MontyRunner::shutdown` is called ends with `INVOKE.CANCELLED`; a Monty call
+made after shutdown ends with `SCRIPT.SHUT_DOWN`.
+
 **MUST statements:**
 
 - `MontyRunner::shutdown` MUST return only after every Monty call has stopped.
+- A Monty call in flight when `MontyRunner::shutdown` is called MUST fail with an error whose code is `INVOKE.CANCELLED`.
 - After `MontyRunner::shutdown` returns, a new Monty call MUST fail with an `sc_error::Error` whose `ScriptError::of` value is `ShutDown`.
 
 ### Rationale
 
-The application cleanup callback of `run_with_cleanup` (REQ-RT-0026) needs a way to stop script work before the instance lock is released. Created 2026-12-23 in phase-l (ruling R14). Amended 2026-12-24 by the owner's recut 3 (Rand: "you simply get a read-only db-connection or a read-write db-connection. Done. the more code you write, the more restrictions you add and the less flexable/usable the resulting product is."), ruling 3: the shutdown grace for Python calls and its log are dropped; a Python thread cannot be stopped and ends with the process (REQ-SCR-0007). Amended 2026-12-24 by architect ruling (pyr, 2026-12-24) under the owner's principle (Rand, 2026-12-24: "you don't need to write wrappers for everything. you act like this is a plug-in." and "the more code you write, the more restrictions you add and the less flexable/usable the resulting product is."): the record was briefly deprecated and is restored for Monty only, on the stricter reading of the final scope pass at f483cbf. Only `MontyRunner` has a shutdown API; `PythonRunner` has none, and Python shutdown stays dropped by the owner's recut 3.
+The application cleanup callback of `run_with_cleanup` (REQ-RT-0026) needs a way to stop script work before the instance lock is released. Created 2026-12-23 in phase-l (ruling R14). Amended 2026-12-24 by the owner's recut 3 (Rand: "you simply get a read-only db-connection or a read-write db-connection. Done. the more code you write, the more restrictions you add and the less flexable/usable the resulting product is."), ruling 3: the shutdown grace for Python calls and its log are dropped; a Python thread cannot be stopped and ends with the process (REQ-SCR-0007). Amended 2026-12-24 by architect ruling (pyr, 2026-12-24) under the owner's principle (Rand, 2026-12-24: "you don't need to write wrappers for everything. you act like this is a plug-in." and "the more code you write, the more restrictions you add and the less flexable/usable the resulting product is."): the record was briefly deprecated and is restored for Monty only, on the stricter reading of the final scope pass at f483cbf. Only `MontyRunner` has a shutdown API; `PythonRunner` has none, and Python shutdown stays dropped by the owner's recut 3. Version 0.8.0 (decision D87) names the code of a cancelled in-flight Monty call: it is the monty_invoke code `INVOKE.CANCELLED`, so one Monty condition has one code.
 
 ### Success Criteria
 
 **Acceptance Criteria:**
 
-- [ ] A deterministic test, with no sleeps, starts a Monty call held at a host function, awaits `MontyRunner::shutdown`, and observes that the Monty call has stopped when shutdown returns.
+- [ ] A deterministic test, with no sleeps, starts a Monty call held at a host function, awaits `MontyRunner::shutdown`, and observes that the Monty call has stopped when shutdown returns and that its error code is `INVOKE.CANCELLED`.
 - [ ] A test makes a Monty call after `MontyRunner::shutdown` returns and asserts `ScriptError::of` on the returned `sc_error::Error` is `Some(ScriptError::ShutDown)`.
 
 ## REQ-SCR-0015: Scripts read the application's live data through named objects and host functions
@@ -538,7 +543,7 @@ sc-script supports CPython 3.14 and later in both the standard and the free-thre
 ## REQ-SCR-0019: Script failures reach the caller as sc-error codes
 
 **Status:** Active
-**Version:** 1.2.0
+**Version:** 1.3.0
 **Created:** 2026-12-27
 **Last Updated:** 2026-12-27
 **Owner:** pyr
@@ -552,23 +557,34 @@ that sc-script declares with `sc_error::error_codes!`; each variant is a
 `SCRIPT.*` code row with its class, and the script code is the row of the
 `Script` variant.
 
-| `ScriptError` variant | Code | Class | Used when |
-|---|---|---|---|
-| `Script` | `SCRIPT.FAILED` | `INTERNAL` | a Python script function raised an exception |
-| `ShutDown` | `SCRIPT.SHUT_DOWN` | `UNAVAILABLE` | a Monty call was made after `MontyRunner::shutdown` returned ([REQ-SCR-0014](#req-scr-0014-montyrunnershutdown-stops-monty-calls-and-refuses-later-calls)) |
-| `Busy` | `SCRIPT.BUSY` | `UNAVAILABLE` | every thread of the Python thread pool was busy ([REQ-SCR-0007](#req-scr-0007-python-script-endpoints-run-embedded-in-the-daemon-on-one-python-thread-pool)) |
-| `Timeout` | `SCRIPT.TIMEOUT` | `UNAVAILABLE` | a Python script call passed its call timeout ([REQ-SCR-0007](#req-scr-0007-python-script-endpoints-run-embedded-in-the-daemon-on-one-python-thread-pool)) |
+Amended 2026-12-27 (decision D87): a failed Monty call, including one ended by
+the Monty runner's own timeout or cancel, carries a monty_invoke code from the
+`InvokeError` variants (`INVOKE.TIMED_OUT`, `INVOKE.CANCELLED` for the runner's
+own paths); `SCRIPT.TIMEOUT` and `SCRIPT.CANCELLED` are Python-runner codes only.
+The table gains `SCRIPT.CANCELLED`, `SCRIPT.SOURCE` and `SCRIPT.INVALID_INPUT`,
+and `SCRIPT.FAILED` covers all of the script's own failures. `IO` and `ARGUMENT`
+are sc-error's standard classes, redeclared by `ScriptError`.
+
+| `ScriptError` variant | Code | Class | Used when | Hint |
+|---|---|---|---|---|
+| `Script` | `SCRIPT.FAILED` | `INTERNAL` | a Python script function raised an exception, returned output that is not JSON, or its source holds a NUL byte, or a script thread could not be spawned | |
+| `ShutDown` | `SCRIPT.SHUT_DOWN` | `UNAVAILABLE` | a Monty call was made after `MontyRunner::shutdown` returned ([REQ-SCR-0014](#req-scr-0014-montyrunnershutdown-stops-monty-calls-and-refuses-later-calls)) | |
+| `Busy` | `SCRIPT.BUSY` | `UNAVAILABLE` | every thread of the Python thread pool was busy ([REQ-SCR-0007](#req-scr-0007-python-script-endpoints-run-embedded-in-the-daemon-on-one-python-thread-pool)) | |
+| `Timeout` | `SCRIPT.TIMEOUT` | `UNAVAILABLE` | a Python script call passed its call timeout ([REQ-SCR-0007](#req-scr-0007-python-script-endpoints-run-embedded-in-the-daemon-on-one-python-thread-pool)) | |
+| `Cancelled` | `SCRIPT.CANCELLED` | `UNAVAILABLE` | a Python script call was cancelled | Run the script again if still needed. |
+| `Source { path, message }` | `SCRIPT.SOURCE` | `IO` | the script file cannot be loaded, by either runner | Check the script path and permissions. |
+| `InvalidInput` | `SCRIPT.INVALID_INPUT` | `ARGUMENT` | the call input is not a JSON object, the endpoint is of the wrong kind, or the thread count is over the limit | |
 
 **MUST statements:**
 
 - When a Python script function raises an exception, sc-script MUST return an `sc_error::Error` whose `ScriptError::of` value is `Script`.
 - The message of that `sc_error::Error` MUST be the text of the exception.
-- When a Monty script call fails, the error sc-script returns MUST carry the code of the `InvokeError` variant that sc-invoke returned for it.
+- When a Monty script call fails, the error sc-script returns MUST carry a monty_invoke code.
 - Each `ScriptError` variant in the table above MUST have the code and class of its row.
 
 ### Rationale
 
-Script failures, Python exceptions and Monty errors, become sc-error codes (phase-m ANC-006). Decision D14 states the two rules: Monty errors are sc-invoke codes, and a Python exception becomes an sc-error-py `ScError` with the script code and the exception text as its message. A caller then branches on one code set for every script endpoint, whatever its script kind. Version 1.2.0 adds the `ScriptError` code table (decisions D13 and D32): the script code is `SCRIPT.FAILED`, and a refused call (shut down, saturated pool or passed call timeout) is class `UNAVAILABLE` because the caller can retry it later. A Monty script exception is `InvokeError::Panicked` by REQ-MINV-0001 ("If the script raises an exception, `MontyInvoker` MUST return `Panicked`"), and its code is an sc-invoke code by REQ-MINV-0008.
+Script failures, Python exceptions and Monty errors, become sc-error codes (phase-m ANC-006). Decision D14 states the two rules: Monty errors are sc-invoke codes, and a Python exception becomes an sc-error-py `ScError` with the script code and the exception text as its message. A caller then branches on one code set for every script endpoint, whatever its script kind. Version 1.2.0 adds the `ScriptError` code table (decisions D13 and D32): the script code is `SCRIPT.FAILED`, and a refused call (shut down, saturated pool or passed call timeout) is class `UNAVAILABLE` because the caller can retry it later. A Monty script exception is `InvokeError::Panicked` by REQ-MINV-0001 ("If the script raises an exception, `MontyInvoker` MUST return `Panicked`"), and its code is an sc-invoke code by REQ-MINV-0008. Version 1.3.0 (decision D87): the Monty runner's own timeout and cancel paths also return monty_invoke codes, so one Monty condition has one code; caller and configuration errors get their own `ARGUMENT` code, `SCRIPT.INVALID_INPUT`, apart from the script's own failures in `SCRIPT.FAILED`; a script file that cannot be loaded is an `IO` failure.
 
 ### Success Criteria
 
@@ -576,4 +592,5 @@ Script failures, Python exceptions and Monty errors, become sc-error codes (phas
 
 - [ ] A test calls a Python script endpoint whose function runs `raise ValueError("bad input")` and asserts `ScriptError::of` on the returned `sc_error::Error` is `Some(ScriptError::Script)` and its message is `bad input`.
 - [ ] A test calls a Monty script endpoint whose script runs `raise ValueError("x")` and asserts the returned error's code is the code of `InvokeError::Panicked` (REQ-MINV-0001, REQ-MINV-0008).
+- [ ] A test lets a Monty call pass the Monty runner's own call timeout and asserts its code is `INVOKE.TIMED_OUT`, not `SCRIPT.TIMEOUT`.
 - [ ] A test asserts, for each row of the `ScriptError` table, that the `sc_error::Error` made from that variant has the row's code and class.
