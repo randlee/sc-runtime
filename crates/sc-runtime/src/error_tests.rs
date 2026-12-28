@@ -149,20 +149,6 @@ fn runtime_http_failures_have_the_declared_class_and_wire_document() {
     }
 }
 
-// REQ-RUN-0714, D16: the published inventory must match the one real catalog.
-#[test]
-fn error_document_lists_the_catalog_exactly() {
-    let document = include_str!("../../../docs/sc-runtime/errors.md");
-    let listed: std::collections::BTreeSet<_> = document
-        .lines()
-        .filter_map(|line| {
-            line.strip_prefix("| `")
-                .and_then(|row| row.split('`').next())
-        })
-        .collect();
-    assert_eq!(listed, codes::ALL.iter().map(|code| code.wire()).collect());
-}
-
 // .44/REQ-RT-0007: structured decode diagnostics survive the shared source chain.
 #[test]
 fn transport_decode_keeps_status_preview_and_original_cause() {

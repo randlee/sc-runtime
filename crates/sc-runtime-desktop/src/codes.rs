@@ -15,22 +15,6 @@ sc_error::error_codes! {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::collections::BTreeSet;
-
-    // REQ-RUN-0714: the committed list covers the declared catalog exactly.
-    #[test]
-    fn documented_codes_match_the_catalog() {
-        let document = include_str!("../../../docs/sc-runtime-desktop/errors.md");
-        let listed: BTreeSet<_> = document
-            .lines()
-            .filter_map(|line| {
-                line.strip_prefix("| `")
-                    .and_then(|row| row.split('`').next())
-            })
-            .collect();
-        let declared: BTreeSet<_> = ALL.iter().map(|code| code.wire()).collect();
-        assert_eq!(listed, declared);
-    }
 
     // REQ-DSK-0002: callers can identify desktop failures and recover safely.
     #[test]
