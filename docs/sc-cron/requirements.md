@@ -34,7 +34,7 @@ sc-cron is an independent crate layered on sc-runtime (phase-g plan decision 5),
 ## REQ-CRON-0005: One error enum
 
 **Status:** Proposed  
-**Version:** 0.4.0
+**Version:** 0.5.0
 **Created:** 2026-10-25  
 **Last Updated:** 2026-12-27
 **Owner:** arch-ai  
@@ -54,10 +54,14 @@ Amended 2026-12-27 (decision D84): the `sc_error::error_codes!` invocation in
 sc-error's standard class under the same name; sc-cron declares no class named
 `INVALID_INPUT`.
 
+Amended 2026-12-27 (decision D89): `CRON.NOT_FOUND` uses class `NOT_FOUND`,
+the same wire name as sc-command's status-table entry, so it maps to HTTP 404;
+sc-cron declares no class named `SCHEDULE_MISSING`.
+
 | Wire code | Field | Class | Severity | Message | Hint |
 |---|---|---|---|---|---|
 | `CRON.INVALID_CRON` | `expression` | `ARGUMENT` (sc-error standard) | Error | ``invalid cron expression `{expression}` `` | Correct the cron expression. |
-| `CRON.NOT_FOUND` | `id: i64` | `SCHEDULE_MISSING`: "The requested schedule does not exist." | Error | `schedule {id} not found` | Use an existing schedule id. |
+| `CRON.NOT_FOUND` | `id: i64` | `NOT_FOUND`: "The requested resource does not exist." | Error | `schedule {id} not found` | Use an existing schedule id. |
 | `CRON.LIMIT_REACHED` | `limit: u64` | `CONFLICT`: "The operation conflicts with the current state; it may succeed if retried later." | Error | `schedule limit {limit} reached` | Remove a schedule before adding another. |
 
 **MUST statements:**
@@ -78,7 +82,7 @@ sc-cron keeps one error enum (phase-h PRD section 6 keeps REQ-CRON-0005). PRD re
 - [ ] The `sc_error::error_codes!` declaration of `CronError` lists exactly the rows `INVALID_CRON` (cron expression), `NOT_FOUND` (schedule id) and `LIMIT_REACHED` (`limit: u64`), and `crates/sc-cron/src` has no hand-written `enum CronError`.
 - [ ] Every public method of `Cron` that can fail returns `Result<_, CronError>` or `Result<_, sc_error::Error>`.
 - [ ] `crates/sc-cron/src` contains no `impl From<sc_invoke::InvokeError>`, no `impl From<sc_storage::StorageError>` and no `map_err` from either type; a test makes the invoker fail and asserts the returned `sc_error::Error` has the `sc-invoke` code.
-- [ ] `crates/sc-cron/src/codes.rs` declares each wire code with the class, severity, message and hint in the table above, and declares no class named `INVALID_INPUT`.
+- [ ] `crates/sc-cron/src/codes.rs` declares each wire code with the class, severity, message and hint in the table above, and declares no class named `INVALID_INPUT` and no class named `SCHEDULE_MISSING`.
 
 ## Phase C approved target contract (planned, not implemented)
 
