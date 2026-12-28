@@ -32,6 +32,6 @@
     "access": "public"
   },
   "dependencies": {
-    "@synaptic-canvas/sc-error": "file:vendor/synaptic-canvas-sc-error-0.2.2.tgz"
+    "@synaptic-canvas/sc-error": "^0.2.2"
   }
 }
