@@ -55,7 +55,6 @@ impl Stores {
             ?;
         store_adaptor::probe_{{ db | remove: "sqlite-" }}(&self.remote)
             .await
-            ?
     }
 
     async fn insert_widget_row(&self, name: &str) -> Result<RowText, sc_error::Error> {
