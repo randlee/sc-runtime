@@ -4,6 +4,13 @@
 use sc_runtime_db_sqlite::SharedDb;
 use sc_storage::{Reader, StorageRow, StorageValue, Transactional, Tx, Writer};
 
+mod producer {
+    sc_error::error_codes! {
+        classes { INTERNAL = "An unexpected internal failure, including a panic caught at an adapter boundary." }
+        TEST_ROLLBACK wire "TEST.ROLLBACK" => INTERNAL, Error, "producer refused", "";
+    }
+}
+
 #[derive(Debug, PartialEq)]
 struct Widget {
     id: String,
@@ -61,15 +68,14 @@ async fn application_database_preserves_rows_and_rolls_back_failed_transactions(
                     name: "rollback".into(),
                 })
                 .await?;
-                Err::<(), _>(sc_storage::codes::other("producer refused"))
+                Err::<(), _>(producer::test_rollback())
             })
         })
         .await
         .expect_err("producer failure");
-    assert!(matches!(
-        sc_storage::StorageError::of(&error),
-        Some(sc_storage::StorageError::Other { .. })
-    ));
+    assert!(sc_storage::StorageError::of(&error).is_none());
+    assert_eq!(error.code(), producer::TEST_ROLLBACK);
+    assert_eq!(error.message(), "producer refused");
     assert!(
         <SharedDb as Reader<Widget>>::get(&db, &[StorageValue::Text("doomed".into())])
             .await

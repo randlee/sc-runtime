@@ -5,10 +5,6 @@ pub(crate) use crate::codes::RuntimeError;
 use sc_error::Error;
 
 impl RuntimeError<'_> {
-    pub(crate) fn stores_failed(source: Error) -> Error {
-        codes::stores_failed().with_source(source)
-    }
-
     pub(crate) fn ui_dir_relative(dir: &std::path::Path) -> Error {
         codes::ui_dir_relative(dir.display()).with_field("path", dir)
     }
@@ -17,16 +13,13 @@ impl RuntimeError<'_> {
         codes::host_entry_invalid(host).with_field("host", host)
     }
 
-    pub(crate) fn instance_failed(source: std::io::Error) -> Error {
-        codes::instance_failed().with_source(source)
-    }
-
     pub(crate) fn instance_failed_at(
         operation: &str,
         path: &std::path::Path,
         source: std::io::Error,
     ) -> Error {
-        Self::instance_failed(source)
+        codes::instance_failed()
+            .with_source(source)
             .with_field("operation", operation)
             .with_field("path", path)
     }
