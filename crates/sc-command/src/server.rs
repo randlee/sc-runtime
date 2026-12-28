@@ -14,6 +14,7 @@ pub type McpError = ErrorData;
 
 /// Class-to-status mapping used by sc-command's HTTP adapter.
 pub(crate) const STATUS: &sc_error_http::StatusTable = &[
+    (sc_error::standard::ARGUMENT, 400),
     (codes::INVALID_INPUT, 400),
     (codes::NOT_FOUND, 404),
     (codes::CONFLICT, 409),
@@ -102,8 +103,9 @@ mod tests {
 
     // REQ-CMD-0022
     #[test]
-    fn exactly_five_http_status_mappings() {
+    fn exactly_six_http_status_mappings() {
         let expected = [
+            (sc_error::standard::ARGUMENT, 400),
             (codes::INVALID_INPUT, 400),
             (codes::NOT_FOUND, 404),
             (codes::CONFLICT, 409),
@@ -114,5 +116,13 @@ mod tests {
         for row in expected {
             assert!(STATUS.contains(&row));
         }
+    }
+
+    #[test]
+    fn standard_argument_failures_are_bad_requests() {
+        use axum::response::IntoResponse;
+        let error = sc_error::standard::err_argument("name", "nonempty", "empty");
+        let response = crate::Envelope::from(Err::<(), _>(error)).into_response();
+        assert_eq!(response.status(), axum::http::StatusCode::BAD_REQUEST);
     }
 }
