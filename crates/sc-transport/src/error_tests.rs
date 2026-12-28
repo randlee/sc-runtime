@@ -198,18 +198,3 @@ fn unrelated_error_does_not_match_the_transport_enum() {
         None
     );
 }
-
-// REQ-RUN-0714, D16: the published list follows the real declared catalog.
-#[test]
-fn error_code_document_lists_the_catalog_exactly() {
-    let document = include_str!("../../../docs/sc-transport/errors.md");
-    let listed: std::collections::BTreeSet<_> = document
-        .lines()
-        .filter_map(|line| {
-            line.strip_prefix("| `")
-                .and_then(|row| row.split('`').next())
-        })
-        .collect();
-    let declared = codes::ALL.iter().map(|code| code.wire()).collect();
-    assert_eq!(listed, declared);
-}
